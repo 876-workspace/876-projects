@@ -1,0 +1,11 @@
+[Unit]
+Description=Run fleet-reap report every 15 minutes
+
+[Timer]
+OnCalendar=*:0/15
+Persistent=true
+AccuracySec=1min
+Unit=fleet-reap.service
+
+[Install]
+WantedBy=timers.target

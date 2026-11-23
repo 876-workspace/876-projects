@@ -1,0 +1,879 @@
+#!/usr/bin/env bash
+# fleet-reap: remove what agent runs leave behind on a fleet machine.
+#
+#   fleet-reap            report only (default)
+#   fleet-reap --kill     stop leftovers, remove clean ended worktrees, and free disk
+#
+# What counts as a leftover / condition checked:
+#   1. tmux sessions whose panes all sit at a shell or `sleep` (the job ended).
+#   2. tmux sessions with no output for REAP_IDLE_HOURS (default 3), and
+#      headless agent runs older than REAP_MAX_HOURS (default 12). Services are
+#      never touched:
+#      remote-control/rc sessions, cloud sessions (--sdk-url), the eight76
+#      daemon, codex app-server, opencode serve, agy --hub and VS Code.
+#   3. Orphaned 876 MCP servers (`node … dist/index.js` whose parent is init).
+#   4. When / is over REAP_DISK_PERCENT (default 85): prune the pnpm store,
+#      Docker build cache and journals, and delete /tmp exports older than 2 days.
+#   5. Memory pressure (report only, never killed): warn when MemAvailable is
+#      under REAP_MEM_MB (default 15% of RAM) or swap use is over
+#      REAP_SWAP_PERCENT (default 80), naming the top 5 process trees by RSS.
+#   6. Worker worktrees under REAP_WORKTREE_ROOT (default /root/wt) whose worker
+#      has ended (matched via `eight76 children --json` by cwd, or no live
+#      process cwd inside the worktree). With --kill, remove only clean
+#      worktrees (no uncommitted changes, branch pushed or merged); dirty or
+#      unpushed worktrees are always reported and never deleted.
+#   7. Stopped process trees (report only, never resumed or killed): processes
+#      in state T (SIGSTOP) for more than REAP_STOPPED_MINUTES (default 60).
+#   8. Ghost 876 executions (report only): executions shown as connected/running
+#      by `eight76 children --json` for this machine with no live process.
+# Every action is logged to /var/log/fleet-reap.log (override via REAP_LOG).
+set -uo pipefail
+
+kill_mode=0
+[[ "${1:-}" == "--kill" ]] && kill_mode=1
+
+idle_hours="${REAP_IDLE_HOURS:-3}"
+max_hours="${REAP_MAX_HOURS:-12}"
+disk_limit="${REAP_DISK_PERCENT:-85}"
+mem_mb_override="${REAP_MEM_MB:-}"
+swap_limit="${REAP_SWAP_PERCENT:-80}"
+stopped_minutes="${REAP_STOPPED_MINUTES:-60}"
+worktree_root="${REAP_WORKTREE_ROOT:-/root/wt}"
+worktree_root="${worktree_root%/}"
+proc_root="${REAP_PROC_ROOT:-/proc}"
+proc_root="${proc_root%/}"
+eight76_bin="${REAP_EIGHT76_BIN-eight76}"
+free_bin="${REAP_FREE_BIN:-}"
+log="${REAP_LOG:-/var/log/fleet-reap.log}"
+host_name="${REAP_HOSTNAME:-$(hostname)}"
+host_short="${host_name%%.*}"
+now="${REAP_NOW:-$(date +%s)}"
+
+# When REAP_PROC_ROOT is overridden to a synthetic proc tree for testing,
+# default host-inspecting commands (tmux, ps, df) off unless explicitly set so
+# tests never interact with real host processes, tmux sessions, or disk.
+if [[ "$proc_root" == "/proc" ]]; then
+  tmux_bin="${REAP_TMUX_BIN-tmux}"
+  ps_bin="${REAP_PS_BIN-ps}"
+  df_bin="${REAP_DF_BIN-df}"
+else
+  tmux_bin="${REAP_TMUX_BIN-}"
+  ps_bin="${REAP_PS_BIN-}"
+  df_bin="${REAP_DF_BIN-}"
+fi
+
+say() {
+  local line
+  line=$(printf '%s %s %s' "$(date -u +%FT%TZ)" "$host_name" "$*")
+  printf '%s\n' "$line"
+  if [[ -n "$log" ]]; then
+    printf '%s\n' "$line" >> "$log" 2>/dev/null || true
+  fi
+}
+
+act() { if ((kill_mode)); then say "STOP $*"; else say "WOULD STOP $*"; fi; }
+
+protected='remote-control| rc$| rc |--sdk-url|daemon\.js|app-server|opencode serve|agy --hub|\.vscode|fleet-reap'
+agents='(^|/)(claude|claude\.exe|codex|agy|agy\.real|grok|opencode)( |$)'
+
+# 1. Finished tmux sessions.
+if [[ -n "$tmux_bin" ]] && command -v "$tmux_bin" >/dev/null && "$tmux_bin" ls >/dev/null 2>&1; then
+  while read -r s; do
+    [[ -n "$s" ]] || continue
+    busy=0
+    for pp in $("$tmux_bin" list-panes -t "$s" -F '#{pane_pid}'); do
+      # Busy when anything other than a shell or sleep runs under the pane.
+      if pgrep -P "$pp" >/dev/null && ps -o comm= --ppid "$pp" | grep -qvE '^(bash|sh|zsh|sleep)$'; then busy=1; fi
+      for c in $(pgrep -P "$pp"); do ps -o comm= --ppid "$c" | grep -qvE '^(sleep)?$' && busy=1; done
+    done
+    if [[ "$busy" == 0 ]]; then
+      act "tmux session $s (job finished)"
+      ((kill_mode)) && "$tmux_bin" kill-session -t "$s"
+    fi
+  done < <("$tmux_bin" ls -F '#{session_name}')
+fi
+
+# 2. Idle agent sessions.
+#    a. tmux sessions with no output for REAP_IDLE_HOURS (an interactive agent
+#       left at its prompt, like a finished `agy -i` worker).
+#    b. Headless agent runs (-p, --print, exec) older than REAP_MAX_HOURS: hung.
+#    Agents outside tmux that run interactively are reported, never stopped.
+if [[ -n "$tmux_bin" ]] && command -v "$tmux_bin" >/dev/null && "$tmux_bin" ls >/dev/null 2>&1; then
+  while read -r s act_at; do
+    [[ -n "$s" ]] || continue
+    "$tmux_bin" has-session -t "$s" 2>/dev/null || continue
+    if (( now - act_at > idle_hours * 3600 )); then
+      act "tmux session $s (no output for $(( (now - act_at) / 3600 ))h)"
+      ((kill_mode)) && "$tmux_bin" kill-session -t "$s"
+    fi
+  done < <("$tmux_bin" ls -F '#{session_name} #{session_activity}')
+fi
+if [[ -n "$ps_bin" ]] && command -v "$ps_bin" >/dev/null; then
+  while read -r pid etimes tty args; do
+    [[ -n "${pid:-}" ]] || continue
+    [[ "$args" =~ $protected ]] && continue
+    [[ "$args" =~ $agents ]] || continue
+    if [[ "$args" =~ (\ -p\ |--print|\ exec\ |--single) ]]; then
+      if (( etimes > max_hours * 3600 )); then
+        act "hung headless agent pid $pid ($(( etimes / 3600 ))h): $(cut -c1-100 <<<"$args")"
+        ((kill_mode)) && { pkill -TERM -P "$pid" 2>/dev/null; kill -TERM "$pid" 2>/dev/null; }
+      fi
+    elif [[ "$tty" != "?" ]] && (( etimes > idle_hours * 3600 )); then
+      say "NOTE interactive agent pid $pid on $tty for $(( etimes / 3600 ))h (not stopped): $(cut -c1-80 <<<"$args")"
+    fi
+  done < <("$ps_bin" -eo pid=,etimes=,tty=,args=)
+
+  # 3. Orphaned MCP servers.
+  while read -r pid ppid args; do
+    [[ -n "${pid:-}" ]] || continue
+    [[ "$ppid" == 1 && "$args" == *"dist/index.js"* ]] || continue
+    act "orphaned MCP server pid $pid"
+    ((kill_mode)) && kill -TERM "$pid" 2>/dev/null
+  done < <("$ps_bin" -eo pid=,ppid=,args=)
+fi
+
+# 4. Disk.
+if [[ -n "$df_bin" ]] && command -v "$df_bin" >/dev/null; then
+  used=$("$df_bin" --output=pcent / | tail -1 | tr -dc 0-9)
+  if [[ -n "$used" ]] && (( used > disk_limit )); then
+    say "disk / at ${used}% (limit ${disk_limit}%)"
+    if ((kill_mode)); then
+      command -v pnpm >/dev/null && pnpm store prune >/dev/null 2>&1
+      command -v docker >/dev/null && docker builder prune -f >/dev/null 2>&1
+      command -v journalctl >/dev/null && journalctl --vacuum-size=100M >/dev/null 2>&1
+      find /tmp -maxdepth 1 \( -name 'deploy-*' -o -name '*-src.*' -o -name 'tsx-*' \) -mtime +2 -exec rm -rf {} + 2>/dev/null
+      say "disk / now at $("$df_bin" --output=pcent / | tail -1 | tr -d ' ')"
+    fi
+  fi
+fi
+
+# ---------------------------------------------------------------------------
+# Shared /proc snapshot and eight76 children loader for checks 5-8.
+# ---------------------------------------------------------------------------
+page_kb=$(( $(getconf PAGESIZE 2>/dev/null || echo 4096) / 1024 ))
+(( page_kb > 0 )) || page_kb=4
+clk_tck=$(getconf CLK_TCK 2>/dev/null || echo 100)
+(( clk_tck > 0 )) || clk_tck=100
+
+declare -a proc_pids=()
+declare -A p_ppid=()
+declare -A p_state=()
+declare -A p_comm=()
+declare -A p_rss_kb=()
+declare -A p_starttime=()
+declare -A p_exec_start_ms=()
+declare -A p_cmd=()
+declare -A p_cwd=()
+declare -a live_exec_ids=()
+uptime_sec=""
+
+proc_loaded=0
+load_proc_table() {
+  ((proc_loaded)) && return 0
+  proc_loaded=1
+  [[ -d "$proc_root" ]] || return 0
+
+  if [[ -r "$proc_root/uptime" ]]; then
+    local up_raw=""
+    IFS= read -r up_raw _ 2>/dev/null < "$proc_root/uptime" || true
+    up_raw="${up_raw%%.*}"
+    [[ "$up_raw" =~ ^[0-9]+$ ]] && uptime_sec="$up_raw"
+  fi
+
+  local d pid stat_line after_open comm rest sline arg kv cwd_target
+  local -a sf=()
+  shopt -s nullglob
+  for d in "$proc_root"/[0-9]*; do
+    [[ -d "$d" ]] || continue
+    pid="${d##*/}"
+    [[ "$pid" =~ ^[0-9]+$ ]] || continue
+    [[ -r "$d/stat" ]] || continue
+
+    IFS= read -r stat_line 2>/dev/null < "$d/stat" || continue
+    [[ "$stat_line" == *"("*")"* ]] || continue
+    after_open="${stat_line#*(}"
+    comm="${after_open%)*}"
+    rest="${stat_line##*) }"
+    read -r -a sf <<< "$rest"
+
+    local state="${sf[0]:-}"
+    local ppid="${sf[1]:-0}"
+    local starttime="${sf[19]:-0}"
+    local rss_pages="${sf[21]:-0}"
+    [[ "$ppid" =~ ^[0-9]+$ ]] || ppid=0
+    [[ "$starttime" =~ ^[0-9]+$ ]] || starttime=0
+    [[ "$rss_pages" =~ ^-?[0-9]+$ ]] || rss_pages=0
+    (( rss_pages < 0 )) && rss_pages=0
+
+    local rss_kb=""
+    if [[ -r "$d/status" ]]; then
+      {
+        while IFS= read -r sline; do
+          if [[ "$sline" == VmRSS:* ]]; then
+            sline="${sline#VmRSS:}"
+            sline="${sline%%kB*}"
+            rss_kb="${sline//[!0-9]/}"
+            break
+          fi
+        done < "$d/status"
+      } 2>/dev/null || true
+    fi
+    if [[ -z "$rss_kb" ]]; then
+      rss_kb=$(( rss_pages * page_kb ))
+    fi
+
+    local cmd=""
+    if [[ -r "$d/cmdline" ]]; then
+      {
+        while IFS= read -r -d '' arg || [[ -n "$arg" ]]; do
+          cmd+="${cmd:+ }$arg"
+        done < "$d/cmdline"
+      } 2>/dev/null || true
+    fi
+    [[ -z "$cmd" ]] && cmd="[$comm]"
+    cmd="${cmd//$'\n'/ }"
+    cmd="${cmd//$'\r'/ }"
+    cmd="${cmd//$'\t'/ }"
+
+    local exec_start_ms=""
+    if [[ "$state" == "T" && -r "$d/sched" ]]; then
+      {
+        while IFS= read -r sline; do
+          if [[ "$sline" == se.exec_start* ]]; then
+            sline="${sline#*:}"
+            sline="${sline%%.*}"
+            exec_start_ms="${sline//[!0-9]/}"
+            break
+          fi
+        done < "$d/sched"
+      } 2>/dev/null || true
+    fi
+
+    cwd_target=""
+    if [[ -L "$d/cwd" ]]; then
+      cwd_target=$(readlink "$d/cwd" 2>/dev/null || true)
+    elif [[ -f "$d/cwd" && -r "$d/cwd" ]]; then
+      IFS= read -r cwd_target 2>/dev/null < "$d/cwd" || true
+    fi
+    if [[ -n "$cwd_target" ]]; then
+      cwd_target="${cwd_target%/}"
+      [[ -z "$cwd_target" ]] && cwd_target="/"
+    fi
+
+    if [[ "$state" != "Z" && "$pid" != "2" && "$ppid" != "2" && -r "$d/environ" ]]; then
+      {
+        while IFS= read -r -d '' kv || [[ -n "$kv" ]]; do
+          if [[ "$kv" == PROJECTS_EXECUTION_ID=* ]]; then
+            local eid="${kv#PROJECTS_EXECUTION_ID=}"
+            [[ -n "$eid" ]] && live_exec_ids+=("$eid")
+            break
+          fi
+        done < "$d/environ"
+      } 2>/dev/null || true
+    fi
+
+    proc_pids+=("$pid")
+    p_ppid[$pid]="$ppid"
+    p_state[$pid]="$state"
+    p_comm[$pid]="$comm"
+    p_rss_kb[$pid]="$rss_kb"
+    p_starttime[$pid]="$starttime"
+    p_exec_start_ms[$pid]="$exec_start_ms"
+    p_cmd[$pid]="$cmd"
+    p_cwd[$pid]="$cwd_target"
+  done
+  shopt -u nullglob
+}
+
+# Parsed eight76 children entries (parallel indexed arrays).
+declare -a ch_id=()
+declare -a ch_status=()
+declare -a ch_cwd=()
+declare -a ch_pid=()
+declare -a ch_machine=()
+eight76_available=0
+
+parse_children_json() {
+  local raw="$1"
+  if command -v jq >/dev/null 2>&1; then
+    jq -r '
+      (if type == "array" then .
+       elif type == "object" and (.children | type == "array") then .children
+       else [] end)
+      | .[]
+      | [
+          ([.executionId, .id, .taskId] | map(select(. != null and . != "")) | .[0] // ""),
+          (([.status, .state, .runtimeStatus, .phase] | map(select(. != null and . != "")) | .[0] // "") | tostring | ascii_downcase),
+          ([.cwd, .workingDirectory, .workdir] | map(select(. != null and . != "")) | .[0] // ""),
+          ((.pid // "") | tostring),
+          ([
+            (if (.machine | type) == "object" then (.machine.hostname // .machine.name) else .machine end),
+            .hostname, .host, .machineName
+          ] | map(select(. != null and . != "")) | .[0] // "")
+        ]
+      | map(tostring | gsub("[\u001f\r\n]"; " "))
+      | join("\u001f")
+    ' <<<"$raw" 2>/dev/null
+  elif command -v python3 >/dev/null 2>&1; then
+    python3 -c '
+import json, sys
+try:
+    data = json.load(sys.stdin)
+except Exception:
+    sys.exit(1)
+items = data if isinstance(data, list) else (data.get("children", []) if isinstance(data, dict) else [])
+if not isinstance(items, list):
+    items = []
+def pick(*vals):
+    for v in vals:
+        if v is not None and v != "":
+            return str(v)
+    return ""
+for it in items:
+    if not isinstance(it, dict):
+        continue
+    m = it.get("machine")
+    mval = pick(m.get("hostname"), m.get("name")) if isinstance(m, dict) else m
+    row = [
+        pick(it.get("executionId"), it.get("id"), it.get("taskId")),
+        pick(it.get("status"), it.get("state"), it.get("runtimeStatus"), it.get("phase")).lower(),
+        pick(it.get("cwd"), it.get("workingDirectory"), it.get("workdir")),
+        "" if it.get("pid") is None else str(it.get("pid")),
+        pick(mval, it.get("hostname"), it.get("host"), it.get("machineName")),
+    ]
+    print("\x1f".join(s.replace("\x1f", " ").replace("\r", " ").replace("\n", " ") for s in row))
+' <<<"$raw" 2>/dev/null
+  fi
+}
+
+load_eight76_children() {
+  [[ -n "$eight76_bin" ]] || return 0
+  command -v "$eight76_bin" >/dev/null 2>&1 || return 0
+  local raw=""
+  raw=$("$eight76_bin" children --json 2>/dev/null) || return 0
+  [[ -n "$raw" ]] || return 0
+  local parsed=""
+  parsed=$(parse_children_json "$raw") || return 0
+  eight76_available=1
+  [[ -n "$parsed" ]] || return 0
+
+  local line id status cwd pid machine
+  while IFS= read -r line; do
+    [[ -n "$line" ]] || continue
+    IFS=$'\x1f' read -r id status cwd pid machine <<<"$line"
+    cwd="${cwd%/}"
+    ch_id+=("${id:-}")
+    ch_status+=("${status:-}")
+    ch_cwd+=("${cwd:-}")
+    ch_pid+=("${pid:-}")
+    ch_machine+=("${machine:-}")
+  done <<<"$parsed"
+}
+
+is_active_status() {
+  case "${1:-}" in
+    running|connected|starting|pending|active|queued) return 0 ;;
+    *) return 1 ;;
+  esac
+}
+
+is_supervisor_proc() {
+  local pid="$1"
+  (( pid <= 1 )) && return 0
+  local comm="${p_comm[$pid]:-}"
+  local cmd="${p_cmd[$pid]:-}"
+  case "$comm" in
+    systemd|init|kthreadd|sshd|login|su|sudo|tmux|"tmux: server"|screen|SCREEN|cron|crond|dockerd|containerd|containerd-shim*)
+      return 0 ;;
+  esac
+  [[ "$cmd" =~ (daemon\.js|remote-control|\ rc$|\ rc\ |agy\ --hub|opencode\ serve|codex\ app-server) ]] && return 0
+  return 1
+}
+
+is_shell_comm() {
+  case "${1:-}" in
+    bash|sh|zsh|dash|fish) return 0 ;;
+    *) return 1 ;;
+  esac
+}
+
+is_supervisor_shell() {
+  local cur="$1"
+  local hops=0
+  is_shell_comm "${p_comm[$cur]:-}" || return 1
+  while (( hops < 32 )); do
+    local pp="${p_ppid[$cur]:-0}"
+    (( pp <= 1 )) && return 0
+    [[ -n "${p_state[$pp]:-}" ]] || return 0
+    is_supervisor_proc "$pp" && return 0
+    is_shell_comm "${p_comm[$pp]:-}" || return 1
+    cur="$pp"
+    (( hops++ ))
+  done
+  return 1
+}
+
+workload_tags_for_proc() {
+  local text="${1,,}"
+  local tags=""
+  local t
+  for t in claude codex agy grok opencode vitest tsc next esbuild webpack turbo playwright chromium; do
+    case "$t" in
+      tsc)
+        [[ "$text" =~ (^|[/[:space:]])tsc($|[[:space:]])|typescript/bin/tsc ]] && tags+="${tags:+,}$t"
+        ;;
+      next)
+        [[ "$text" =~ (^|[/[:space:]])next($|[[:space:]])|next-server ]] && tags+="${tags:+,}$t"
+        ;;
+      *)
+        [[ "$text" == *"$t"* ]] && tags+="${tags:+,}$t"
+        ;;
+    esac
+  done
+  printf '%s' "$tags"
+}
+
+# ---------------------------------------------------------------------------
+# 5. Memory pressure (report only, never killed).
+# ---------------------------------------------------------------------------
+mem_total_mb=""
+mem_avail_mb=""
+swap_total_mb=""
+swap_used_mb=""
+
+read_mem_stats() {
+  local free_out=""
+  if [[ -n "$free_bin" ]] && command -v "$free_bin" >/dev/null 2>&1; then
+    free_out=$(LC_ALL=C "$free_bin" -m 2>/dev/null || true)
+  elif [[ -r "$proc_root/meminfo" ]]; then
+    local k v _
+    local mt="" ma="" mf="" mb="" mc="" st="" sf=""
+    {
+      while IFS=': ' read -r k v _; do
+        case "$k" in
+          MemTotal) mt="$v" ;;
+          MemAvailable) ma="$v" ;;
+          MemFree) mf="$v" ;;
+          Buffers) mb="$v" ;;
+          Cached) mc="$v" ;;
+          SwapTotal) st="$v" ;;
+          SwapFree) sf="$v" ;;
+        esac
+      done < "$proc_root/meminfo"
+    } 2>/dev/null || true
+    if [[ -n "$mt" ]]; then
+      [[ -z "$ma" ]] && ma=$(( ${mf:-0} + ${mb:-0} + ${mc:-0} ))
+      mem_total_mb=$(( mt / 1024 ))
+      mem_avail_mb=$(( ma / 1024 ))
+      swap_total_mb=$(( ${st:-0} / 1024 ))
+      local su_kb=$(( ${st:-0} - ${sf:-0} ))
+      (( su_kb < 0 )) && su_kb=0
+      swap_used_mb=$(( su_kb / 1024 ))
+      return 0
+    fi
+  elif [[ "$proc_root" == "/proc" ]] && command -v free >/dev/null 2>&1; then
+    free_out=$(LC_ALL=C free -m 2>/dev/null || true)
+  fi
+
+  if [[ -n "$free_out" ]]; then
+    local line
+    while IFS= read -r line; do
+      if [[ "$line" == Mem:* ]]; then
+        read -r _ mem_total_mb _ _ _ _ mem_avail_mb _ <<<"$line"
+        if [[ -z "${mem_avail_mb:-}" ]]; then
+          read -r _ mem_total_mb _ mem_avail_mb _ <<<"$line"
+        fi
+      elif [[ "$line" == Swap:* ]]; then
+        read -r _ swap_total_mb swap_used_mb _ <<<"$line"
+      fi
+    done <<<"$free_out"
+    [[ "${mem_total_mb:-}" =~ ^[0-9]+$ && "${mem_avail_mb:-}" =~ ^[0-9]+$ ]] && return 0
+  fi
+  return 1
+}
+
+report_top_rss_trees() {
+  load_proc_table
+  (( ${#proc_pids[@]} > 0 )) || return 0
+
+  declare -A tree_rss_kb=()
+  declare -A tree_procs=()
+  declare -A tree_tags=()
+
+  local pid cur pp hops root tags tag
+  for pid in "${proc_pids[@]}"; do
+    [[ "${p_state[$pid]:-}" == "Z" ]] && continue
+    (( ${p_rss_kb[$pid]:-0} > 0 )) || continue
+
+    if is_supervisor_proc "$pid"; then
+      (( pid <= 1 )) && continue
+      root="$pid"
+    else
+      cur="$pid"
+      hops=0
+      while (( hops < 64 )); do
+        pp="${p_ppid[$cur]:-0}"
+        (( pp <= 1 || pp == cur )) && break
+        [[ -n "${p_state[$pp]:-}" ]] || break
+        is_supervisor_proc "$pp" && break
+        is_supervisor_shell "$pp" && break
+        cur="$pp"
+        (( hops++ ))
+      done
+      root="$cur"
+    fi
+
+    tree_rss_kb[$root]=$(( ${tree_rss_kb[$root]:-0} + ${p_rss_kb[$pid]:-0} ))
+    tree_procs[$root]=$(( ${tree_procs[$root]:-0} + 1 ))
+    tags=$(workload_tags_for_proc "${p_comm[$pid]:-} ${p_cmd[$pid]:-}")
+    if [[ -n "$tags" ]]; then
+      IFS=',' read -r -a tag_arr <<<"$tags"
+      for tag in "${tag_arr[@]}"; do
+        if [[ "/${tree_tags[$root]:-}/" != *"/$tag/"* ]]; then
+          tree_tags[$root]="${tree_tags[$root]:+${tree_tags[$root]}/}$tag"
+        fi
+      done
+    fi
+  done
+
+  (( ${#tree_rss_kb[@]} > 0 )) || return 0
+
+  local rank=0 rss_kb rpid
+  while IFS=$'\t' read -r rss_kb rpid; do
+    [[ -n "$rpid" ]] || continue
+    (( rank++ ))
+    local rss_mb=$(( rss_kb / 1024 ))
+    local nprocs="${tree_procs[$rpid]:-1}"
+    local tag_str="${tree_tags[$rpid]:-}"
+    local label="${nprocs} proc"
+    (( nprocs != 1 )) && label="${nprocs} procs"
+    [[ -n "$tag_str" ]] && label+=", ${tag_str}"
+    local cmd_snip="${p_cmd[$rpid]:-[${p_comm[$rpid]:-unknown}]}"
+    cmd_snip="${cmd_snip:0:100}"
+    say "NOTE top RSS #${rank}: pid ${rpid} ${rss_mb}MB (${label}): ${cmd_snip}"
+  done < <(
+    for rpid in "${!tree_rss_kb[@]}"; do
+      printf '%d\t%s\n' "${tree_rss_kb[$rpid]}" "$rpid"
+    done | sort -rn -k1,1 | head -n 5
+  )
+}
+
+if read_mem_stats && (( mem_total_mb > 0 )); then
+  if [[ -n "$mem_mb_override" ]]; then
+    mem_limit_mb="$mem_mb_override"
+  else
+    mem_limit_mb=$(( mem_total_mb * 15 / 100 ))
+  fi
+  swap_total_mb="${swap_total_mb:-0}"
+  swap_used_mb="${swap_used_mb:-0}"
+  swap_pct=0
+  if (( swap_total_mb > 0 )); then
+    swap_pct=$(( swap_used_mb * 100 / swap_total_mb ))
+  fi
+
+  mem_reasons=""
+  if (( mem_avail_mb < mem_limit_mb )); then
+    mem_reasons="low MemAvailable"
+  fi
+  if (( swap_total_mb > 0 && swap_pct > swap_limit )); then
+    mem_reasons+="${mem_reasons:+, }high swap"
+  fi
+
+  if [[ -n "$mem_reasons" ]]; then
+    say "WARN memory pressure (${mem_reasons}): MemAvailable ${mem_avail_mb}MB/${mem_total_mb}MB (min ${mem_limit_mb}MB), swap ${swap_used_mb}MB/${swap_total_mb}MB (${swap_pct}%, limit ${swap_limit}%) (report only, not killed)"
+    report_top_rss_trees
+  fi
+fi
+
+# Load eight76 children once for checks 6 and 8.
+load_eight76_children
+
+# ---------------------------------------------------------------------------
+# 6. Worker worktrees under REAP_WORKTREE_ROOT (default /root/wt).
+# ---------------------------------------------------------------------------
+path_is_within() {
+  local candidate="${1%/}"
+  local root="${2%/}"
+  [[ -n "$candidate" && -n "$root" ]] || return 1
+  [[ "$candidate" == "$root" || "$candidate" == "$root/"* ]]
+}
+
+worktree_has_live_proc() {
+  local wt="$1"
+  local wt_real="$2"
+  load_proc_table
+  local pid cwd
+  for pid in "${proc_pids[@]}"; do
+    [[ "${p_state[$pid]:-}" == "Z" ]] && continue
+    cwd="${p_cwd[$pid]:-}"
+    [[ -n "$cwd" ]] || continue
+    if path_is_within "$cwd" "$wt" || path_is_within "$cwd" "$wt_real"; then
+      return 0
+    fi
+  done
+  return 1
+}
+
+worktree_is_pushed_or_merged() {
+  local wt="$1"
+  local common_dir="$2"
+  local branch="$3"
+  local head_sha="$4"
+
+  # 1. Check configured upstream tracking branch if present.
+  local upstream=""
+  upstream=$(git -C "$wt" rev-parse --abbrev-ref --symbolic-full-name '@{u}' 2>/dev/null || true)
+  if [[ -n "$upstream" ]] && git -C "$wt" merge-base --is-ancestor "$head_sha" "$upstream" 2>/dev/null; then
+    return 0
+  fi
+
+  # 2. Check whether any remote-tracking branch already contains HEAD (pushed or merged remotely).
+  local remote_match=""
+  remote_match=$(git -C "$wt" branch -r --contains "$head_sha" 2>/dev/null || true)
+  if [[ -n "${remote_match//[[:space:]]/}" ]]; then
+    return 0
+  fi
+
+  # 3. Check whether HEAD is merged into local main/master or the primary worktree's branch.
+  local main_branch=""
+  main_branch=$(git --git-dir="$common_dir" symbolic-ref --short -q HEAD 2>/dev/null || true)
+  local base
+  for base in "$main_branch" main master; do
+    [[ -n "$base" ]] || continue
+    [[ "$base" == "$branch" ]] && continue
+    if git -C "$wt" rev-parse -q --verify "refs/heads/$base" >/dev/null 2>&1 \
+      && git -C "$wt" merge-base --is-ancestor "$head_sha" "refs/heads/$base" 2>/dev/null; then
+      return 0
+    fi
+  done
+
+  return 1
+}
+
+if [[ -n "$worktree_root" && -d "$worktree_root" ]] && command -v git >/dev/null 2>&1; then
+  shopt -s nullglob
+  for wt in "$worktree_root"/*; do
+    [[ -d "$wt" ]] || continue
+    # Linked git worktrees always have a regular .git file pointing to gitdir.
+    [[ -f "$wt/.git" ]] || continue
+    wt="${wt%/}"
+    wt_real=$(cd "$wt" 2>/dev/null && pwd -P || printf '%s' "$wt")
+    wt_real="${wt_real%/}"
+
+    git_dir=$(git -C "$wt" rev-parse --path-format=absolute --git-dir 2>/dev/null || true)
+    common_dir=$(git -C "$wt" rev-parse --path-format=absolute --git-common-dir 2>/dev/null || true)
+    if [[ -z "$git_dir" || -z "$common_dir" ]]; then
+      say "WARN dirty worktree $wt (broken git metadata, not removed)"
+      continue
+    fi
+    # Never treat a primary repository checkout as a linked worker worktree.
+    [[ "$git_dir" != "$common_dir" ]] || continue
+
+    # Determine whether the worker for this worktree has ended.
+    # Only a worktree an 876 worker ran in counts as a worker's worktree;
+    # orchestrator and hand-made worktrees are never removed.
+    active_eight76=0
+    known_worker=0
+    if ((eight76_available)) && (( ${#ch_cwd[@]} > 0 )); then
+      for i in "${!ch_cwd[@]}"; do
+        c="${ch_cwd[$i]}"
+        [[ -n "$c" ]] || continue
+        if path_is_within "$c" "$wt" || path_is_within "$c" "$wt_real"; then
+          known_worker=1
+          if is_active_status "${ch_status[$i]:-}"; then
+            active_eight76=1
+            break
+          fi
+        fi
+      done
+    fi
+
+    if ((active_eight76)); then
+      continue
+    fi
+    if ((!known_worker)); then
+      say "NOTE worktree $wt has no known 876 worker (not removed)"
+      continue
+    fi
+    if worktree_has_live_proc "$wt" "$wt_real"; then
+      continue
+    fi
+
+    # Worker has ended; verify whether the worktree is clean and pushed/merged.
+    branch=$(git -C "$wt" symbolic-ref --short -q HEAD 2>/dev/null || true)
+    head_sha=$(git -C "$wt" rev-parse -q --verify HEAD 2>/dev/null || true)
+    dirty_reason=""
+
+    if [[ -z "$head_sha" ]]; then
+      dirty_reason="unborn or invalid HEAD"
+    else
+      porcelain=""
+      if ! porcelain=$(git -C "$wt" status --porcelain 2>/dev/null); then
+        dirty_reason="git status failed"
+      elif [[ -n "$porcelain" ]]; then
+        dirty_reason="uncommitted changes"
+      elif ! worktree_is_pushed_or_merged "$wt" "$common_dir" "$branch" "$head_sha"; then
+        dirty_reason="branch ${branch:-detached} not pushed or merged"
+      fi
+    fi
+
+    if [[ -n "$dirty_reason" ]]; then
+      say "WARN dirty worktree $wt (ended worker, ${dirty_reason}, not removed)"
+    else
+      act "worktree $wt (ended worker, clean, branch ${branch:-detached})"
+      if ((kill_mode)); then
+        if [[ "$(git --git-dir="$common_dir" rev-parse --is-bare-repository 2>/dev/null || true)" == "true" ]]; then
+          git --git-dir="$common_dir" worktree remove "$wt" >/dev/null 2>&1 \
+            || say "WARN failed to remove worktree $wt"
+        else
+          git -C "$(dirname "$common_dir")" worktree remove "$wt" >/dev/null 2>&1 \
+            || say "WARN failed to remove worktree $wt"
+        fi
+      fi
+    fi
+  done
+  shopt -u nullglob
+fi
+
+# ---------------------------------------------------------------------------
+# 7. Stopped process trees (state T / SIGSTOP > REAP_STOPPED_MINUTES; report only).
+# ---------------------------------------------------------------------------
+check_stopped_processes() {
+  load_proc_table
+  [[ -n "$uptime_sec" ]] || return 0
+  (( ${#proc_pids[@]} > 0 )) || return 0
+
+  local min_sec=$(( stopped_minutes * 60 ))
+  declare -A stopped_sec_map=()
+  declare -A stopped_tree_procs=()
+  declare -A stopped_tree_rss=()
+  declare -A stopped_tree_max_sec=()
+
+  local pid exec_ms start_sec s_sec
+  for pid in "${proc_pids[@]}"; do
+    [[ "${p_state[$pid]:-}" == "T" ]] || continue
+    exec_ms="${p_exec_start_ms[$pid]:-}"
+    if [[ -n "$exec_ms" && "$exec_ms" =~ ^[0-9]+$ && "$exec_ms" -gt 0 ]]; then
+      s_sec=$(( uptime_sec - (exec_ms / 1000) ))
+    else
+      start_sec=$(( ${p_starttime[$pid]:-0} / clk_tck ))
+      s_sec=$(( uptime_sec - start_sec ))
+    fi
+    (( s_sec < 0 )) && s_sec=0
+    stopped_sec_map[$pid]="$s_sec"
+  done
+
+  (( ${#stopped_sec_map[@]} > 0 )) || return 0
+
+  local cur pp hops root
+  for pid in "${!stopped_sec_map[@]}"; do
+    s_sec="${stopped_sec_map[$pid]}"
+    (( s_sec > min_sec )) || continue
+
+    cur="$pid"
+    hops=0
+    while (( hops < 64 )); do
+      pp="${p_ppid[$cur]:-0}"
+      (( pp <= 1 || pp == cur )) && break
+      [[ "${p_state[$pp]:-}" == "T" ]] || break
+      cur="$pp"
+      (( hops++ ))
+    done
+    root="$cur"
+
+    stopped_tree_procs[$root]=$(( ${stopped_tree_procs[$root]:-0} + 1 ))
+    stopped_tree_rss[$root]=$(( ${stopped_tree_rss[$root]:-0} + ${p_rss_kb[$pid]:-0} ))
+    if (( s_sec > ${stopped_tree_max_sec[$root]:-0} )); then
+      stopped_tree_max_sec[$root]="$s_sec"
+    fi
+  done
+
+  (( ${#stopped_tree_procs[@]} > 0 )) || return 0
+
+  # Include root's own metrics if root itself is in state T and wasn't already counted above.
+  for root in "${!stopped_tree_procs[@]}"; do
+    if [[ -n "${stopped_sec_map[$root]:-}" ]] && (( ${stopped_sec_map[$root]} <= min_sec )); then
+      stopped_tree_procs[$root]=$(( ${stopped_tree_procs[$root]} + 1 ))
+      stopped_tree_rss[$root]=$(( ${stopped_tree_rss[$root]} + ${p_rss_kb[$root]:-0} ))
+    fi
+  done
+
+  while IFS= read -r root; do
+    [[ -n "$root" ]] || continue
+    local mins=$(( ${stopped_tree_max_sec[$root]} / 60 ))
+    local nprocs="${stopped_tree_procs[$root]}"
+    local rss_mb=$(( ${stopped_tree_rss[$root]} / 1024 ))
+    local label="${nprocs} proc"
+    (( nprocs != 1 )) && label="${nprocs} procs"
+    local cmd_snip="${p_cmd[$root]:-[${p_comm[$root]:-unknown}]}"
+    cmd_snip="${cmd_snip:0:100}"
+    say "WARN stopped process tree pid ${root} (state T for ${mins}m, ${label}, ${rss_mb}MB, not resumed/killed): ${cmd_snip}"
+  done < <(printf '%s\n' "${!stopped_tree_procs[@]}" | sort -n)
+}
+check_stopped_processes
+
+# ---------------------------------------------------------------------------
+# 8. Ghost 876 executions (connected/running on this machine with no live process).
+# ---------------------------------------------------------------------------
+check_ghost_executions() {
+  ((eight76_available)) || return 0
+  (( ${#ch_id[@]} > 0 )) || return 0
+  load_proc_table
+
+  local i id status cwd pid machine m_short live eid p
+  for i in "${!ch_id[@]}"; do
+    id="${ch_id[$i]}"
+    status="${ch_status[$i]}"
+    cwd="${ch_cwd[$i]}"
+    pid="${ch_pid[$i]}"
+    machine="${ch_machine[$i]}"
+
+    case "$status" in
+      connected|running) ;;
+      *) continue ;;
+    esac
+
+    if [[ -n "$machine" ]]; then
+      m_short="${machine%%.*}"
+      if [[ "$machine" != "$host_name" && "$m_short" != "$host_short" ]]; then
+        continue
+      fi
+    fi
+
+    live=0
+    if [[ "$pid" =~ ^[0-9]+$ ]] && [[ -n "${p_state[$pid]:-}" && "${p_state[$pid]}" != "Z" ]]; then
+      live=1
+    fi
+
+    if (( ! live )) && [[ -n "$id" ]]; then
+      if (( ${#live_exec_ids[@]} > 0 )); then
+        for eid in "${live_exec_ids[@]}"; do
+          if [[ "$eid" == "$id" ]]; then
+            live=1
+            break
+          fi
+        done
+      fi
+    fi
+
+    if (( ! live )) && [[ -n "$id" ]] && (( ${#proc_pids[@]} > 0 )); then
+      for p in "${proc_pids[@]}"; do
+        [[ "${p_state[$p]:-}" == "Z" ]] && continue
+        if [[ "${p_cmd[$p]:-}" == *"$id"* ]]; then
+          live=1
+          break
+        fi
+      done
+    fi
+
+    if (( ! live )); then
+      local detail="status ${status}, machine ${machine:-$host_name}"
+      [[ -n "$pid" ]] && detail+=", pid ${pid}"
+      [[ -n "$cwd" ]] && detail+=", cwd ${cwd}"
+      say "WARN ghost 876 execution ${id:-unknown} (${detail}): no live process"
+    fi
+  done
+}
+check_ghost_executions
+
+exit 0
