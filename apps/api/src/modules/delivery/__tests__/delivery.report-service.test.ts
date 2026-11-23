@@ -39,7 +39,11 @@ vi.mock('../../docs/docs.reconcile.js', () => ({
   docsPublishedByExecution: mocks.published,
 }))
 vi.mock('../../projects/index.js', () => ({ resolveProject: vi.fn() }))
-vi.mock('../../issues/index.js', () => ({ retrieve: vi.fn() }))
+const advance = vi.hoisted(() => vi.fn())
+vi.mock('../../issues/index.js', () => ({
+  retrieve: vi.fn(),
+  advanceForDeliverySafely: advance,
+}))
 const service = await import('../delivery.report-service.js')
 const { createExecutionReportBodySchema, finalizeExecutionReportBodySchema } =
   await import('../delivery.schemas.js')
@@ -327,6 +331,27 @@ describe('execution report domain', () => {
         reportId: result.data?.id,
         executionId: 'agex_1',
       })
+    )
+  })
+
+  it('moves the Issues to In review on a final completed report only', async () => {
+    mocks.delivery.retrieveExecution.mockResolvedValue({
+      id: 'agex_1',
+      runId: 'run_1',
+      assignedIssueId: 'iss_2',
+    })
+    mocks.delivery.retrieveRun.mockResolvedValue({
+      id: 'run_1',
+      issueId: 'iss_1',
+    })
+    await create({ status: 'final', result: 'failed' })
+    expect(advance).not.toHaveBeenCalled()
+    await create({ status: 'final', result: 'completed' })
+    expect(advance).toHaveBeenCalledWith(
+      expect.any(String),
+      ['iss_2', 'iss_1'],
+      'in-review',
+      { type: 'agent', id: 'agex_1' }
     )
   })
 

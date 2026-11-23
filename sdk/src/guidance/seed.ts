@@ -595,6 +595,7 @@ const cards = [
     summary: 'Submit an Execution Report before ending the session.',
     rules: [
       'Statuses of Briefs, phases, Runs, Issues, Plans and Goals follow from final reports and Run completion on their own.',
+      'Issues move forward live: In progress when work starts, In review when the PR opens, Done when it merges.',
       'List each check as command, result, and observed, not-run or could-not-run-here.',
       'Run the docs.check workflow on your changed paths first.',
       'After a delivery, run plan.reconcile (dryRun) and see nothing left before removing a plan folder.',
@@ -864,6 +865,7 @@ translate meaning, not word order.`,
 **Skip when:** making a small untracked edit with no plan, Run, Decision, or 876 Projects lifecycle step.
 
 - **Import plans with the existing Issue and Goal.** Pass \`--issue\` and \`--goal\` (or set \`Goal:\` in \`plan.md\` / \`goal\` in \`manifest.json\`) when running \`plan.import\` or \`eight76 plans import\`, so the Plan, existing Issue, and Goal link together instead of creating duplicates.
+- **Issue status is live.** An Issue moves to In progress (\`in-progress\`) when a worker or orchestrator starts it, In review (\`in-review\`) when its PR opens or only owner-led verification remains, and Done (\`done\`) when its PR merges; back to To do or Canceled when work is abandoned. 876 makes these moves automatically (delegation start, a final completed report, a merged linked PR, finalize and reconcile); they only go forward, never touch Canceled Issues, and are recorded in Issue history with the actor.
 - **Statuses flow on their own.** Briefs, phases/Steps, Runs, Plans, Run-linked Issues, and Goals update server-side from final Execution Reports, Run completion, and Issue state transitions. Submit a final Execution Report and complete the Run instead of closing each layer by hand.
 - **Starting implementation accepts agreed Decisions.** When implementation of a Run starts, its Plan becomes active and every Decision agreed in discussion (or recorded as the default under delegated authority) becomes accepted.
 - **An open Decision blocks only its own part.** Mark unresolved Decisions open (\`kind: "open-question"\` or a title starting with \`OPEN:\`) and propose a recommended default in the decision text. Only the Briefs or phases referencing that open Decision wait; keep going on every unblocked part. Launching a worker on a blocked Brief is refused with \`projects/brief-blocked-by-decision\` unless \`--allow-open-decisions\` (or \`allowOpenDecisions: true\`) is passed on purpose.

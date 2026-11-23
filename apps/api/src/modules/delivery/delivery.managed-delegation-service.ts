@@ -29,7 +29,7 @@ import { OpenChildLimitReachedError } from './delivery.delegation-errors.js'
 import * as repository from './delivery.repository.js'
 import { budgetStatus } from './delivery.usage.js'
 import { checkDelegation } from './delivery.execution-policy-service.js'
-import { resolveIssue } from '../issues/index.js'
+import { advanceForDeliverySafely, resolveIssue } from '../issues/index.js'
 import type {
   CreateDelegationBody,
   ListDelegationsQuery,
@@ -560,6 +560,14 @@ export async function createDelegation(
   await cascadeBriefExecutionBoundSafely(tenantId, targetRun.id, executionId, {
     organizationId,
   })
+
+  // A started worker moves its unstarted Issues to In progress (forward only).
+  await advanceForDeliverySafely(
+    organizationId,
+    [targetRun.issueId, resolvedIssue?.id ?? targetRun.issueId],
+    'in-progress',
+    { type: 'agent', id: parent.id }
+  )
 
   return { data: toStatusFromSnapshot(snapshot), error: null }
 }

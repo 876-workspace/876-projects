@@ -7,6 +7,8 @@ import {
 import { parsePlanningFolder } from '@876/projects/planning-folder'
 import { generateId } from '../../platform/ids.js'
 import { nowUnixSeconds, toDbUnixSeconds } from '../../platform/timestamps.js'
+import { advanceForDeliverySafely } from '../issues/index.js'
+import { cascadeGoalStatusForIssueSafely } from './delivery.status-cascade.js'
 import * as codeService from '../code/code.service.js'
 import * as developmentLinks from '../development-links/development-links.service.js'
 import * as docsUnits from '../docs/docs.units.js'
@@ -538,6 +540,18 @@ export async function finalizeRun(
 
   let currentRunStatus: string = run.status
   let completionBlocker: string | null = null
+  if (!dryRun && prState === 'merged' && prStateFromReconcile) {
+    const [advanced] = await advanceForDeliverySafely(
+      organizationId,
+      [run.issueId],
+      'done',
+      { type: 'system', id: 'run-finalize' }
+    )
+    if (advanced?.moved)
+      await cascadeGoalStatusForIssueSafely(tenantId, run.issueId, {
+        organizationId,
+      })
+  }
   if (
     !dryRun &&
     prState === 'merged' &&

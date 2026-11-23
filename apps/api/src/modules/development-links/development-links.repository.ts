@@ -197,9 +197,28 @@ export async function applyMergedPullRequest(
         },
       })
     }
+    // Issues whose merged link is closing-tier and has no other open closing
+    // pull request: only these may move to Done.
+    const doneIssueIds: string[] = []
+    for (const link of links) {
+      if (link.tier !== 'closing' || doneIssueIds.includes(link.workItemId))
+        continue
+      const stillOpen = await tx.workItemDevelopmentLink.count({
+        where: {
+          tenantId,
+          workItemId: link.workItemId,
+          kind: 'pull-request',
+          tier: 'closing',
+          state: 'open',
+          id: { not: link.id },
+        },
+      })
+      if (stillOpen === 0) doneIssueIds.push(link.workItemId)
+    }
     return {
       updated: links.length,
       runIds: links.map((link) => link.runId),
+      doneIssueIds,
     }
   })
 }

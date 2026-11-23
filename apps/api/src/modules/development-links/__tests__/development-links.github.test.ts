@@ -3,8 +3,13 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 const mocks = vi.hoisted(() => ({
   applyMergedPullRequest: vi.fn(),
 }))
+const issues = vi.hoisted(() => ({ advanceForDeliverySafely: vi.fn() }))
 
 vi.mock('../development-links.repository.js', () => mocks)
+vi.mock('../../issues/index.js', () => issues)
+vi.mock('../../tenants/index.js', () => ({
+  resolveOrganizationId: vi.fn().mockResolvedValue('org_1'),
+}))
 
 const github = await import('../development-links.github.js')
 
@@ -29,6 +34,7 @@ beforeEach(() => {
   mocks.applyMergedPullRequest.mockResolvedValue({
     updated: 1,
     runIds: ['imprun_1'],
+    doneIssueIds: [],
   })
 })
 
@@ -37,6 +43,7 @@ describe('reconcileSignedMerge', () => {
     mocks.applyMergedPullRequest.mockResolvedValue({
       updated: 3,
       runIds: ['imprun_1', 'imprun_1', null, 'imprun_2'],
+      doneIssueIds: [],
     })
     const result = await github.reconcileSignedMerge(
       'tenant1',
@@ -56,6 +63,36 @@ describe('reconcileSignedMerge', () => {
     expect(result.runIds).toEqual(['imprun_1', 'imprun_2'])
     expect(result.updated).toBe(3)
     expect(result.event.pull_request.number).toBe(832)
+  })
+
+  it('moves Issues with a merged closing pull request to Done, with a system actor', async () => {
+    mocks.applyMergedPullRequest.mockResolvedValue({
+      updated: 1,
+      runIds: [],
+      doneIssueIds: ['iss_1'],
+    })
+    await github.reconcileSignedMerge(
+      'tenant1',
+      'repo1',
+      '876-workspace/876',
+      payload()
+    )
+    expect(issues.advanceForDeliverySafely).toHaveBeenCalledWith(
+      'org_1',
+      ['iss_1'],
+      'done',
+      { type: 'system', id: 'github-merge' }
+    )
+  })
+
+  it('leaves Issues alone when the gate keeps none eligible', async () => {
+    await github.reconcileSignedMerge(
+      'tenant1',
+      'repo1',
+      '876-workspace/876',
+      payload()
+    )
+    expect(issues.advanceForDeliverySafely).not.toHaveBeenCalled()
   })
 
   it('accepts receipts enqueued before the base revision existed', async () => {

@@ -51,6 +51,7 @@ const {
   },
   issues: {
     resolveIssue: vi.fn(),
+    advanceForDeliverySafely: vi.fn(),
   },
   usage: {
     budgetStatus: vi.fn(),
@@ -80,6 +81,7 @@ const {
 describe('delivery.managed-delegation-service', () => {
   beforeEach(() => {
     vi.clearAllMocks()
+    issues.advanceForDeliverySafely.mockResolvedValue([])
     prisma.decisionReference.findMany.mockResolvedValue([])
     prisma.decision.findMany.mockResolvedValue([])
     prisma.run.findFirst.mockResolvedValue(null)
@@ -108,7 +110,10 @@ describe('delivery.managed-delegation-service', () => {
     repository.countOpenChildren.mockResolvedValue(0)
     preferences.resolveForProject.mockResolvedValue([])
     usage.budgetStatus.mockResolvedValue(null)
-    executionPolicy.checkDelegation.mockResolvedValue({ data: null, error: null })
+    executionPolicy.checkDelegation.mockResolvedValue({
+      data: null,
+      error: null,
+    })
     aiCatalog.resolveCatalogModel.mockResolvedValue({
       canonicalModelKey: 'gemini-3.8-flash-high',
       modelFamily: 'gemini-3.8-flash',
@@ -243,6 +248,12 @@ describe('delivery.managed-delegation-service', () => {
       expect(result.data?.status).toBe('queued')
       expect(result.data?.workState).toBe('none')
       expect(result.data?.taskId).toBeDefined()
+      expect(issues.advanceForDeliverySafely).toHaveBeenCalledWith(
+        'org_1',
+        expect.any(Array),
+        'in-progress',
+        { type: 'agent', id: 'exec_parent' }
+      )
       expect(repository.createManagedDelegation).toHaveBeenCalledWith(
         expect.objectContaining({
           tenantId: 'tnt_1',

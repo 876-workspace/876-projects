@@ -278,7 +278,9 @@ async function validateParentHierarchy(
   if (parentIssueId === null) return null
   if (parentIssueId === childIssueId)
     return getError('projects/issue-parent-self')
-  const retrieve = transaction ? transaction.retrieveIssueForUpdate : repository.retrieve
+  const retrieve = transaction
+    ? transaction.retrieveIssueForUpdate
+    : repository.retrieve
   const parent = await retrieve(tenantId, parentIssueId)
   if (!parent || parent.deletedAt != null || parent.archivedAt != null)
     return getError('projects/issue-parent-not-found')
@@ -326,12 +328,15 @@ export async function resolveTriageEntry(
   const team = await repository.getTriageSettings(tenantId, teamId)
   if (!team?.triageEnabled) return null
   const source = context?.createSource
-  const membershipId = context?.membershipId ?? await context?.resolveMembershipId?.()
+  const membershipId =
+    context?.membershipId ?? (await context?.resolveMembershipId?.())
   const member = membershipId
     ? await repository.findTriageMember(tenantId, teamId, membershipId)
     : null
   const nonMember = membershipId !== undefined && !member
-  const eligible = source === 'integration' || source === 'import' ||
+  const eligible =
+    source === 'integration' ||
+    source === 'import' ||
     (source === 'mcp' && !hasProject) ||
     (source === 'api' && team.triageApiEnabled) ||
     nonMember
@@ -408,7 +413,10 @@ export async function list(
   organizationId: string,
   query: ListIssuesQuery,
   readableTeamIds?: readonly string[],
-  idScope: { issueIds?: readonly string[]; excludeIssueIds?: readonly string[] } = {}
+  idScope: {
+    issueIds?: readonly string[]
+    excludeIssueIds?: readonly string[]
+  } = {}
 ): Promise<ServiceResult<PaginatedIssues>> {
   const tenantResolution = await resolveTenant(organizationId)
   if (tenantResolution.error !== null)
@@ -595,18 +603,28 @@ export async function create(
     resolvedLabelIds = collapsed.data
   }
 
-  const templateParent = context?.transaction && body.parentIssueId && !body.typeKey
-    ? await context.transaction.retrieveIssueForUpdate(tenant.id, body.parentIssueId)
-    : null
+  const templateParent =
+    context?.transaction && body.parentIssueId && !body.typeKey
+      ? await context.transaction.retrieveIssueForUpdate(
+          tenant.id,
+          body.parentIssueId
+        )
+      : null
   const childType = templateParent
-    ? await resolveChildWorkItemType(organizationId, tenant.id, templateParent.typeKey)
+    ? await resolveChildWorkItemType(
+        organizationId,
+        tenant.id,
+        templateParent.typeKey
+      )
     : null
   if (childType?.error) return { data: null, error: childType.error }
-  const workItemType = childType?.type ?? await resolveCreateType(
-    tenant.id,
-    targetProject?.defaultWorkItemTypeId,
-    body.typeKey
-  )
+  const workItemType =
+    childType?.type ??
+    (await resolveCreateType(
+      tenant.id,
+      targetProject?.defaultWorkItemTypeId,
+      body.typeKey
+    ))
   if (!workItemType)
     return { data: null, error: getError('projects/work-item-type-not-found') }
   const typeKey = workItemType.key
@@ -706,7 +724,8 @@ export async function create(
 
   try {
     const transact = context?.transaction
-      ? <T>(callback: (tx: repository.TransactionRepo) => Promise<T>) => callback(context.transaction!)
+      ? <T>(callback: (tx: repository.TransactionRepo) => Promise<T>) =>
+          callback(context.transaction!)
       : repository.transaction
     createdRow = await transact(async (tx) => {
       if (goal) {
@@ -728,7 +747,12 @@ export async function create(
         throw new IssueMutationError(getError('projects/team-not-in-project'))
       if (cycle?.teamId && cycle.teamId !== allocation.teamId)
         throw new IssueMutationError(getError('projects/cycle-not-found'))
-      if (cycle && !cycle.teamId && allocation.teamId && await workStructure.isTeamCycleEnabled(tenant.id, allocation.teamId))
+      if (
+        cycle &&
+        !cycle.teamId &&
+        allocation.teamId &&
+        (await workStructure.isTeamCycleEnabled(tenant.id, allocation.teamId))
+      )
         throw new IssueMutationError(getError('projects/cycle-not-found'))
       const triage = allocation.teamId
         ? await resolveTriageEntry(
@@ -811,16 +835,17 @@ export async function create(
         createdAt: timestamp,
       })
 
-      if (cycle) await tx.createEvent({
-        id: generateId('issueEvent'),
-        tenantId: tenant.id,
-        issueId: issue.id,
-        ...eventActor(actor),
-        type: 'cycle-changed',
-        fromValue: null,
-        toValue: cycle.id,
-        createdAt: timestamp,
-      })
+      if (cycle)
+        await tx.createEvent({
+          id: generateId('issueEvent'),
+          tenantId: tenant.id,
+          issueId: issue.id,
+          ...eventActor(actor),
+          type: 'cycle-changed',
+          fromValue: null,
+          toValue: cycle.id,
+          createdAt: timestamp,
+        })
 
       await automation.appendOutboxEvent(tx.transactionClient, {
         tenantId: tenant.id,
@@ -899,13 +924,14 @@ export async function create(
     throw error
   }
 
-  const notifyMentions = () => collaboration.notifyMentionedUsers({
-    tenantId: tenant.id,
-    userIds: createdMentionedUserIds,
-    subjectType: 'work-item',
-    subjectId: createdRow.id,
-    title: `You were mentioned in ${createdRow.identifier}`,
-  })
+  const notifyMentions = () =>
+    collaboration.notifyMentionedUsers({
+      tenantId: tenant.id,
+      userIds: createdMentionedUserIds,
+      subjectType: 'work-item',
+      subjectId: createdRow.id,
+      title: `You were mentioned in ${createdRow.identifier}`,
+    })
   if (context?.transaction && context.deferredNotifications)
     context.deferredNotifications.push(notifyMentions)
   else {
@@ -914,7 +940,12 @@ export async function create(
   }
 
   if (context?.transaction)
-    return { data: serializeIssue(createdRow, { projectKey: targetProject?.key ?? '' }), error: null }
+    return {
+      data: serializeIssue(createdRow, {
+        projectKey: targetProject?.key ?? '',
+      }),
+      error: null,
+    }
 
   if (createdRow.goalId) {
     await cascadeGoalsSafely(tenant.id, organizationId, [createdRow.goalId])
@@ -1165,14 +1196,17 @@ async function updateWithoutOutbound(
   const targetStatus =
     body.status === undefined
       ? null
-      : (await workStructure.resolveWorkflowStateByKey(
+      : ((await workStructure.resolveWorkflowStateByKey(
           tenant.id,
           body.status,
           targetTeamId
         )) ??
         (fallbackToOrgWorkflowState && targetTeamId
-          ? await workStructure.resolveWorkflowStateByKey(tenant.id, body.status)
-          : null)
+          ? await workStructure.resolveWorkflowStateByKey(
+              tenant.id,
+              body.status
+            )
+          : null))
   if (body.status !== undefined && !targetStatus) {
     const states = await workStructure.listWorkflowStates(
       organizationId,
@@ -1252,7 +1286,9 @@ async function updateWithoutOutbound(
     body.cycleId !== null &&
     (!targetCycle ||
       (targetCycle.teamId && targetCycle.teamId !== targetTeamId) ||
-      (!targetCycle.teamId && targetTeamId && await workStructure.isTeamCycleEnabled(tenant.id, targetTeamId)) ||
+      (!targetCycle.teamId &&
+        targetTeamId &&
+        (await workStructure.isTeamCycleEnabled(tenant.id, targetTeamId))) ||
       (targetCycle.projectId && targetCycle.projectId !== targetProjectId))
   )
     return { data: null, error: getError('projects/cycle-not-found') }
@@ -1407,8 +1443,17 @@ async function updateWithoutOutbound(
     if (body.releaseId === undefined) body = { ...body, releaseId: null }
   }
   if (teamChanged && body.cycleId === undefined && existing.cycleId) {
-    const oldCycle = await workStructure.resolveCycleById(tenant.id, existing.cycleId)
-    if (oldCycle && ((oldCycle.teamId && oldCycle.teamId !== targetTeamId) || (!oldCycle.teamId && targetTeamId && await workStructure.isTeamCycleEnabled(tenant.id, targetTeamId))))
+    const oldCycle = await workStructure.resolveCycleById(
+      tenant.id,
+      existing.cycleId
+    )
+    if (
+      oldCycle &&
+      ((oldCycle.teamId && oldCycle.teamId !== targetTeamId) ||
+        (!oldCycle.teamId &&
+          targetTeamId &&
+          (await workStructure.isTeamCycleEnabled(tenant.id, targetTeamId))))
+    )
       body = { ...body, cycleId: null }
   }
 
@@ -2084,7 +2129,8 @@ export async function transitionForDelivery(
   issueRef: string,
   category: 'started' | 'completed',
   transaction: repository.TransactionRepo,
-  actorUserId?: string | null
+  actorUserId?: string | null,
+  actor?: IssueActor
 ): Promise<ServiceResult<SerializedIssue>> {
   const current = await transaction.transactionClient.issue.findFirst({
     where: { id: issueRef, tenant: { organizationId } },
@@ -2164,12 +2210,113 @@ export async function transitionForDelivery(
   return updateWithoutOutbound(
     organizationId,
     issueRef,
-    { status: target.key, actorUserId },
+    { status: target.key, actorUserId, ...(actor ? { actor } : {}) },
     undefined,
     transaction,
     0,
     fellBackToOrgStates
   )
+}
+
+export type DeliveryAdvanceTarget = 'in-progress' | 'in-review' | 'done'
+
+export type DeliveryAdvanceResult =
+  | { moved: true; from: string; to: string }
+  | { moved: false; reason: 'not-found' | 'not-forward' | 'no-state' | 'error' }
+
+/**
+ * Moves an Issue forward along To do -> In progress -> In review -> Done as
+ * delegated work advances. Never moves an Issue backwards, never touches a
+ * canceled or already-completed Issue, and records the actor in Issue history.
+ */
+export async function advanceForDelivery(
+  organizationId: string,
+  issueRef: string,
+  target: DeliveryAdvanceTarget,
+  transaction: repository.TransactionRepo,
+  actor: IssueActor
+): Promise<DeliveryAdvanceResult> {
+  const current = await transaction.transactionClient.issue.findFirst({
+    where: { id: issueRef, tenant: { organizationId }, deletedAt: null },
+    select: { id: true, status: true, teamId: true },
+  })
+  if (!current) return { moved: false, reason: 'not-found' }
+  const states = current.teamId
+    ? await workStructure.listWorkflowStates(organizationId, current.teamId)
+    : await workStructure.listWorkflowStates(organizationId)
+  if (states.error) return { moved: false, reason: 'error' }
+  let known = states.data.find((state) => state.key === current.status)
+  if (!known && current.teamId) {
+    const orgStates = await workStructure.listWorkflowStates(organizationId)
+    if (!orgStates.error)
+      known = orgStates.data.find((state) => state.key === current.status)
+  }
+  if (!known) return { moved: false, reason: 'no-state' }
+  if (known.category === 'canceled' || known.category === 'completed')
+    return { moved: false, reason: 'not-forward' }
+  const inReview = known.key === 'in-review'
+  const started = known.category === 'started'
+  if (target === 'in-progress' && (started || inReview))
+    return { moved: false, reason: 'not-forward' }
+  if (target === 'in-review' && inReview)
+    return { moved: false, reason: 'not-forward' }
+  let result: ServiceResult<SerializedIssue>
+  if (target === 'in-review') {
+    const candidates = states.data.filter(
+      (state) =>
+        state.key === 'in-review' &&
+        state.category === 'started' &&
+        !state.archivedAt
+    )
+    const review = candidates[0]
+    if (!review) return { moved: false, reason: 'no-state' }
+    result = await updateWithoutOutbound(
+      organizationId,
+      current.id,
+      { status: review.key, actor },
+      undefined,
+      transaction
+    )
+  } else {
+    result = await transitionForDelivery(
+      organizationId,
+      current.id,
+      target === 'done' ? 'completed' : 'started',
+      transaction,
+      null,
+      actor
+    )
+  }
+  if (result.error) return { moved: false, reason: 'error' }
+  if (result.data.status === current.status)
+    return { moved: false, reason: 'not-forward' }
+  return { moved: true, from: current.status, to: result.data.status }
+}
+
+/** Opens its own transaction; failures never block the caller's work. */
+export async function advanceForDeliverySafely(
+  organizationId: string,
+  issueRefs: readonly string[],
+  target: DeliveryAdvanceTarget,
+  actor: IssueActor
+): Promise<DeliveryAdvanceResult[]> {
+  const results: DeliveryAdvanceResult[] = []
+  for (const issueRef of new Set(issueRefs)) {
+    try {
+      results.push(
+        await repository.transaction((tx) =>
+          advanceForDelivery(organizationId, issueRef, target, tx, actor)
+        )
+      )
+    } catch (error) {
+      getLogger('delivery-workflow').warn(
+        { issueRef, target, err: error },
+        'delivery.issue_advance_failed'
+      )
+      results.push({ moved: false, reason: 'error' })
+    }
+  }
+  return results
 }
 
 export async function listDueSoon(
@@ -2944,7 +3091,16 @@ export async function assignIssueStructure(
               if (
                 !cycle ||
                 (cycle.teamId && cycle.teamId !== issue.teamId) ||
-                (!cycle.teamId && issue.teamId && (await tx.transactionClient.teamCycleSettings.findUnique({ where: { tenantId_teamId: { tenantId, teamId: issue.teamId } }, select: { enabled: true } }))?.enabled) ||
+                (!cycle.teamId &&
+                  issue.teamId &&
+                  (
+                    await tx.transactionClient.teamCycleSettings.findUnique({
+                      where: {
+                        tenantId_teamId: { tenantId, teamId: issue.teamId },
+                      },
+                      select: { enabled: true },
+                    })
+                  )?.enabled) ||
                 (cycle.projectId && cycle.projectId !== issue.projectId)
               )
                 throw new IssueMutationError(
