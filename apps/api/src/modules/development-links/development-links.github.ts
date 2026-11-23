@@ -1,6 +1,7 @@
 import { z } from 'zod'
 import { referencesSchema } from './magic-words.js'
 import * as repository from './development-links.repository.js'
+import * as tenants from '../tenants/index.js'
 
 const shaSchema = z.string().regex(/^[a-f0-9]{40,64}$/)
 
@@ -58,6 +59,18 @@ export async function reconcileSignedMerge(
     pr.merge_commit_sha,
     pr.base?.sha
   )
+  if (applied.doneIssueIds.length > 0) {
+    const organizationId = await tenants.resolveOrganizationId(tenantId)
+    if (organizationId) {
+      const { advanceForDeliverySafely } = await import('../issues/index.js')
+      await advanceForDeliverySafely(
+        organizationId,
+        applied.doneIssueIds,
+        'done',
+        { type: 'system', id: 'github-merge' }
+      )
+    }
+  }
   // Explicitly linked Runs drive post-merge Docs reconciliation. Links
   // without a Run stay link-only; deduplication keeps one Docs call per Run.
   const runIds = [

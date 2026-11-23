@@ -36,6 +36,7 @@ import {
 } from '../docs/docs.reconcile.js'
 import { softwareModuleEnabled } from '../software/index.js'
 import { cascadeExecutionReportFinalSafely } from './delivery.status-cascade.js'
+import { advanceForDeliverySafely } from '../issues/index.js'
 
 const log = getLogger('delivery-report-service')
 
@@ -245,6 +246,26 @@ function sameSubmission(
   )
 }
 
+/** A final completed report means only review remains: move the Issues to In review (forward only). */
+export async function advanceIssuesForFinalReport(
+  tenantId: string,
+  organizationId: string,
+  executionId: string,
+  result: string | null
+) {
+  if (result !== 'completed') return
+  const execution = await delivery.retrieveExecution(tenantId, executionId)
+  if (!execution) return
+  const run = await delivery.retrieveRun(tenantId, execution.runId)
+  const issueIds = [execution.assignedIssueId, run?.issueId].filter(
+    (id): id is string => Boolean(id)
+  )
+  await advanceForDeliverySafely(organizationId, issueIds, 'in-review', {
+    type: 'agent',
+    id: executionId,
+  })
+}
+
 export async function createExecutionReport(
   organizationId: string,
   executionId: string,
@@ -440,6 +461,14 @@ export async function createExecutionReport(
       result.data.result
     )
   }
+  if (result?.data && createdFinal) {
+    await advanceIssuesForFinalReport(
+      tenant.data.id,
+      organizationId,
+      executionId,
+      result.data.result
+    )
+  }
   return (
     result ?? {
       data: null,
@@ -545,6 +574,14 @@ export async function finalizeExecutionReport(
   if (result?.data && finalizedNow && executionBriefId) {
     await cascadeExecutionReportFinalSafely(
       tenant.data.id,
+      existing.executionId,
+      result.data.result
+    )
+  }
+  if (result?.data && finalizedNow) {
+    await advanceIssuesForFinalReport(
+      tenant.data.id,
+      organizationId,
       existing.executionId,
       result.data.result
     )

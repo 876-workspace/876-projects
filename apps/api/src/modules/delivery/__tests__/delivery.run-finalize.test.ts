@@ -33,6 +33,8 @@ const mocks = vi.hoisted(() => ({
   docsDebtForRun: vi.fn(),
   appendOutboxEvent: vi.fn(),
   cascadeRunCompletedSafely: vi.fn(),
+  advanceForDeliverySafely: vi.fn(),
+  cascadeGoalStatusForIssueSafely: vi.fn(),
 }))
 
 vi.mock('../delivery.service.js', () => ({
@@ -76,6 +78,7 @@ vi.mock('../delivery.repository.js', () => ({
 vi.mock('../../issues/index.js', () => ({
   createIssueTransaction: (tx: unknown) => tx,
   transitionForDelivery: mocks.transitionForDelivery,
+  advanceForDeliverySafely: mocks.advanceForDeliverySafely,
 }))
 
 vi.mock('../../docs/index.js', () => ({
@@ -88,6 +91,7 @@ vi.mock('../../automation/index.js', () => ({
 
 vi.mock('../delivery.status-cascade.js', () => ({
   cascadeRunCompletedSafely: mocks.cascadeRunCompletedSafely,
+  cascadeGoalStatusForIssueSafely: mocks.cascadeGoalStatusForIssueSafely,
 }))
 
 vi.mock('../delivery.attribution.js', () => ({
@@ -144,6 +148,7 @@ describe('delivery.run-finalize', () => {
       error: null,
     })
     mocks.resolveRun.mockResolvedValue({ data: makeRun(), error: null })
+    mocks.advanceForDeliverySafely.mockResolvedValue([])
     mocks.updateRun.mockImplementation(
       async (_orgId: string, _runId: string, body: { status?: string }) => ({
         data: makeRun({ status: body.status ?? 'verifying' }),
@@ -269,6 +274,12 @@ describe('delivery.run-finalize', () => {
     const first = await finalizeRun(ORG_ID, RUN_ID, input)
     expect(first.error).toBeNull()
     expect(first.data?.prState).toBe('merged')
+    expect(mocks.advanceForDeliverySafely).toHaveBeenCalledWith(
+      ORG_ID,
+      [expect.any(String)],
+      'done',
+      { type: 'system', id: 'run-finalize' }
+    )
     expect(first.data?.steps.map((s) => s.name)).toEqual([
       'plan-import',
       'decisions',

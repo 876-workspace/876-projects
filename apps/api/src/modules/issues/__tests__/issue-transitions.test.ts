@@ -33,7 +33,11 @@ const {
     workflows: { checkTransition: vi.fn() },
     automation: {
       appendOutboxEvent: vi.fn(),
-      filterEnabledRecipients: async (_t: string, _k: string, ids: readonly string[]) => [...ids],
+      filterEnabledRecipients: async (
+        _t: string,
+        _k: string,
+        ids: readonly string[]
+      ) => [...ids],
       isNotificationEnabled: async () => true,
     },
     workStructure: {
@@ -421,17 +425,34 @@ describe('transitionForDelivery', () => {
   it('leaves an already canceled Issue unchanged when transitioning to completed', async () => {
     workStructure.listWorkflowStates.mockResolvedValue({
       data: [
-        { id: 'wfs_done', key: 'done', category: 'completed', position: 1, archivedAt: null },
-        { id: 'wfs_can', key: 'canceled', category: 'canceled', position: 2, archivedAt: null },
+        {
+          id: 'wfs_done',
+          key: 'done',
+          category: 'completed',
+          position: 1,
+          archivedAt: null,
+        },
+        {
+          id: 'wfs_can',
+          key: 'canceled',
+          category: 'canceled',
+          position: 2,
+          archivedAt: null,
+        },
       ],
       error: null,
     })
-    const canceledIssue = issueRow({ status: 'canceled', workflowStateId: 'wfs_can' })
+    const canceledIssue = issueRow({
+      status: 'canceled',
+      workflowStateId: 'wfs_can',
+    })
     const deliveryTx = {
       ...activeTx,
       transactionClient: {
         issue: { findFirst: vi.fn().mockResolvedValue(canceledIssue) },
-        projectDevelopmentPolicy: { findUnique: vi.fn().mockResolvedValue(null) },
+        projectDevelopmentPolicy: {
+          findUnique: vi.fn().mockResolvedValue(null),
+        },
       },
     }
 
@@ -439,7 +460,9 @@ describe('transitionForDelivery', () => {
       'org_1',
       'iss_1',
       'completed',
-      deliveryTx as unknown as Parameters<typeof service.transitionForDelivery>[3]
+      deliveryTx as unknown as Parameters<
+        typeof service.transitionForDelivery
+      >[3]
     )
 
     expect(result.error).toBeNull()
@@ -509,7 +532,9 @@ describe('transitionForDelivery', () => {
       retrieveIssueForUpdate: vi.fn().mockResolvedValue(teamIssue),
       transactionClient: {
         issue: { findFirst: vi.fn().mockResolvedValue(teamIssue) },
-        projectDevelopmentPolicy: { findUnique: vi.fn().mockResolvedValue(null) },
+        projectDevelopmentPolicy: {
+          findUnique: vi.fn().mockResolvedValue(null),
+        },
       },
     }
 
@@ -517,7 +542,9 @@ describe('transitionForDelivery', () => {
       'org_1',
       'iss_1',
       'completed',
-      deliveryTx as unknown as Parameters<typeof service.transitionForDelivery>[3]
+      deliveryTx as unknown as Parameters<
+        typeof service.transitionForDelivery
+      >[3]
     )
 
     expect(result.error).toBeNull()
@@ -598,7 +625,9 @@ describe('transitionForDelivery', () => {
       retrieveIssueForUpdate: vi.fn().mockResolvedValue(teamIssue),
       transactionClient: {
         issue: { findFirst: vi.fn().mockResolvedValue(teamIssue) },
-        projectDevelopmentPolicy: { findUnique: vi.fn().mockResolvedValue(null) },
+        projectDevelopmentPolicy: {
+          findUnique: vi.fn().mockResolvedValue(null),
+        },
       },
     }
 
@@ -606,7 +635,9 @@ describe('transitionForDelivery', () => {
       'org_1',
       'iss_1',
       'completed',
-      deliveryTx as unknown as Parameters<typeof service.transitionForDelivery>[3]
+      deliveryTx as unknown as Parameters<
+        typeof service.transitionForDelivery
+      >[3]
     )
 
     expect(result.error).toBeNull()
@@ -663,7 +694,9 @@ describe('transitionForDelivery', () => {
       retrieveIssueForUpdate: vi.fn().mockResolvedValue(orgIssue),
       transactionClient: {
         issue: { findFirst: vi.fn().mockResolvedValue(orgIssue) },
-        projectDevelopmentPolicy: { findUnique: vi.fn().mockResolvedValue(null) },
+        projectDevelopmentPolicy: {
+          findUnique: vi.fn().mockResolvedValue(null),
+        },
       },
     }
 
@@ -671,7 +704,9 @@ describe('transitionForDelivery', () => {
       'org_1',
       'iss_1',
       'completed',
-      deliveryTx as unknown as Parameters<typeof service.transitionForDelivery>[3]
+      deliveryTx as unknown as Parameters<
+        typeof service.transitionForDelivery
+      >[3]
     )
 
     expect(result.error).toBeNull()
@@ -686,4 +721,131 @@ describe('transitionForDelivery', () => {
       })
     )
   })
+})
+
+describe('advanceForDelivery', () => {
+  const actor = { type: 'agent' as const, id: 'exe_1' }
+  const states = [
+    {
+      id: 'wfs_todo',
+      key: 'todo',
+      category: 'unstarted',
+      position: 1,
+      archivedAt: null,
+    },
+    {
+      id: 'wfs_in-progress',
+      key: 'in-progress',
+      category: 'started',
+      position: 2,
+      archivedAt: null,
+    },
+    {
+      id: 'wfs_in-review',
+      key: 'in-review',
+      category: 'started',
+      position: 3,
+      archivedAt: null,
+    },
+    {
+      id: 'wfs_done',
+      key: 'done',
+      category: 'completed',
+      position: 4,
+      archivedAt: null,
+    },
+    {
+      id: 'wfs_canceled',
+      key: 'canceled',
+      category: 'canceled',
+      position: 5,
+      archivedAt: null,
+    },
+  ]
+
+  async function advance(
+    status: string,
+    target: 'in-progress' | 'in-review' | 'done'
+  ) {
+    workStructure.listWorkflowStates.mockReset()
+    workStructure.listWorkflowStates.mockResolvedValue({
+      data: states,
+      error: null,
+    })
+    const row = issueRow({ status, workflowStateId: `wfs_${status}` })
+    repository.retrieve.mockResolvedValue(row)
+    const tx = {
+      ...activeTx,
+      retrieveIssueForUpdate: vi.fn().mockResolvedValue(row),
+      transactionClient: {
+        issue: { findFirst: vi.fn().mockResolvedValue(row) },
+        projectDevelopmentPolicy: {
+          findUnique: vi.fn().mockResolvedValue(null),
+        },
+      },
+    }
+    const result = await service.advanceForDelivery(
+      'org_1',
+      'iss_1',
+      target,
+      tx as unknown as Parameters<typeof service.advanceForDelivery>[3],
+      actor
+    )
+    return result
+  }
+
+  it('moves To do to In progress when work starts', async () => {
+    const result = await advance('todo', 'in-progress')
+    expect(result).toMatchObject({ moved: true, from: 'todo' })
+    expect(activeTx.updateIssue).toHaveBeenCalledWith(
+      'iss_1',
+      expect.objectContaining({ status: 'in-progress' })
+    )
+  })
+
+  it('moves In progress to In review and records the actor', async () => {
+    const result = await advance('in-progress', 'in-review')
+    expect(result).toMatchObject({ moved: true, from: 'in-progress' })
+    expect(activeTx.updateIssue).toHaveBeenCalledWith(
+      'iss_1',
+      expect.objectContaining({ status: 'in-review' })
+    )
+    expect(activeTx.createEvent).toHaveBeenCalledWith(
+      expect.objectContaining({ actorType: 'agent', actorId: 'exe_1' })
+    )
+  })
+
+  it('moves In review to Done when the PR merges', async () => {
+    const result = await advance('in-review', 'done')
+    expect(result).toMatchObject({ moved: true, from: 'in-review' })
+    expect(activeTx.updateIssue).toHaveBeenCalledWith(
+      'iss_1',
+      expect.objectContaining({ status: 'done' })
+    )
+  })
+
+  it.each([
+    ['in-progress', 'in-progress'],
+    ['in-review', 'in-progress'],
+    ['in-review', 'in-review'],
+    ['done', 'in-progress'],
+    ['done', 'in-review'],
+    ['done', 'done'],
+  ] as const)(
+    'never moves %s backwards or sideways to %s',
+    async (status, target) => {
+      const result = await advance(status, target)
+      expect(result).toEqual({ moved: false, reason: 'not-forward' })
+      expect(activeTx.updateIssue).not.toHaveBeenCalled()
+    }
+  )
+
+  it.each(['in-progress', 'in-review', 'done'] as const)(
+    'never touches a canceled Issue (%s)',
+    async (target) => {
+      const result = await advance('canceled', target)
+      expect(result).toEqual({ moved: false, reason: 'not-forward' })
+      expect(activeTx.updateIssue).not.toHaveBeenCalled()
+    }
+  )
 })

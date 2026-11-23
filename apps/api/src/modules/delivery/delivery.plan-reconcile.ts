@@ -5,6 +5,7 @@ import type {
 } from '@876/projects'
 import { isSuccessfulRun, type DocumentLink } from '@876/projects/contracts'
 import { prisma } from '../../db/index.js'
+import * as issuesService from '../issues/index.js'
 import { getError, type ProjectsError } from '../../http/errors.js'
 import { generateId } from '../../platform/ids.js'
 import { nowUnixSeconds, toDbUnixSeconds } from '../../platform/timestamps.js'
@@ -1831,6 +1832,75 @@ export async function reconcileProjectPlans(
         to: `link:${link.targetType}:${link.targetId}:${link.relation}`,
         reason: `Pinned Run links Plan ${plan.id} to ${link.targetType} ${link.targetId}.`,
       })
+    }
+  }
+
+  // 2c. Issue status follows linked closing pull requests: a merged one means
+  // Done, an open one means In review. Forward-only and idempotent, so it runs
+  // in every batch; canceled and completed Issues are never touched.
+  {
+    const candidateIssues = issuesInScope.filter(
+      (issue) =>
+        issue.archivedAt == null &&
+        !['completed', 'canceled'].includes(
+          simIssueCategory.get(issue.id) ?? issue.workflowState.category
+        )
+    )
+    const prLinks =
+      candidateIssues.length === 0
+        ? []
+        : await prisma.workItemDevelopmentLink.findMany({
+            where: {
+              tenantId,
+              workItemId: { in: candidateIssues.map((issue) => issue.id) },
+              kind: 'pull-request',
+              tier: 'closing',
+              state: { in: ['open', 'merged'] },
+            },
+            select: { workItemId: true, state: true },
+          })
+    for (const issue of candidateIssues) {
+      const states = prLinks
+        .filter((link) => link.workItemId === issue.id)
+        .map((link) => link.state)
+      const target = states.includes('open')
+        ? 'in-review'
+        : states.includes('merged')
+          ? 'done'
+          : null
+      if (!target) continue
+      if (target === 'in-review' && issue.status === 'in-review') continue
+      if (dryRun) {
+        simIssueCategory.set(
+          issue.id,
+          target === 'done' ? 'completed' : 'started'
+        )
+        changes.push({
+          record: `issue:${issue.identifier}`,
+          from: issue.status,
+          to: target,
+          reason: `Linked pull request is ${target === 'done' ? 'merged' : 'open'}.`,
+        })
+        continue
+      }
+      const [advanced] = await issuesService.advanceForDeliverySafely(
+        organizationId,
+        [issue.id],
+        target,
+        { type: 'system', id: 'plan-reconcile' }
+      )
+      if (advanced?.moved) {
+        simIssueCategory.set(
+          issue.id,
+          target === 'done' ? 'completed' : 'started'
+        )
+        changes.push({
+          record: `issue:${issue.identifier}`,
+          from: advanced.from,
+          to: advanced.to,
+          reason: `Linked pull request is ${target === 'done' ? 'merged' : 'open'}.`,
+        })
+      }
     }
   }
 
