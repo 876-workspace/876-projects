@@ -5,15 +5,16 @@ Orchestrator: one session on hz-main. Workers edit and report; the orchestrator 
 | Phase | Needs | Worker | Where | Status |
 |---|---|---|---|---|
 | Research | — | Gemini Neon ×4 (agy, agy2, agy3) | hz-main | all four reports applied |
-| 1 Workers | — | claude-sonnet (high) | hz-main | reviewed; commits with Phase 2; live checks and full typecheck pending |
-| 2 Docs publishing | — | neon xhigh (agy) | hz-main | running |
-| DB 1 Rules and IDs | — | claude-sonnet (high) | hz-main | accepted; full typecheck pending |
-| DB 2 Census | — | neon xhigh | hz-main | running |
-| 3 Data model | DB 1 | claude-sonnet (high) | hz-main | not started |
+| 1 Workers | — | claude-sonnet (high) | hz-main | reviewed; committed; live checks pending |
+| 2 Docs publishing | — | neon xhigh (agy) | hz-main | committed |
+| DB 1 Rules and IDs | — | claude-sonnet (high) | hz-main | committed |
+| DB 2 Census | — | neon xhigh | hz-main | done; owner answers pending |
+| 3 Data model | DB 1 | claude-sonnet (high) | hz-main | running |
 | 4 Decisions and glossary | 3 | claude-sonnet (high) | foxy-boxy | not started |
 | 5 One Brief | 3 | claude-sonnet (high) | hz-main | not started |
 | 6 Module pages | 3 | claude-sonnet (high) | hz-main | not started |
-| 9 Contract words | — | neon xhigh (agy3) | foxy-boxy, branch feature/contract-words | running |
+| 9 Contract words | — | neon xhigh (agy3) | foxy-boxy, c582cd0c1 | customers done; 8 resources and full typecheck left |
+| INV-218 to 222 | — | neon xhigh (agy3) | foxy-boxy, fix/invoice-survey-defects | running |
 | DB 3, 4, 5 | 3 and their order | see the linked plan | one at a time | not started |
 | 7 Quotes and invoices | 6 | agy neon, claude-sonnet, owner | — | not started |
 | 8 Daily review | 6 | claude-sonnet (high) | — | not started |
@@ -31,11 +32,29 @@ Neon xhigh fixes by default; Sonnet only for security, tenancy or the daemon. On
 
 | Batch | Issues | Status |
 |---|---|---|
-| Phase 1 | 111, 112, 113, 114, 128, 131, 136, 138, 159 | running |
-| Phase 2 | 130, 135, 137 | running |
-| A | 97, 125, 126 | running |
-| B, after Phase 2 (owns mcp/src) | 158, 120, 161 | queued |
-| C, after Phase 1 (owns the daemon and CLI) | 107, 108, 109, 115, 116, 117, 118, 160 | queued |
+| Phase 1 | 111, 112, 113, 114, 128, 131, 136, 138, 159 | committed |
+| Phase 2 | 130, 135, 137 | committed |
+| A | 97, 125, 126 | committed |
+| B, after Phase 2 (owns mcp/src) | 158, 120, 161 | finished; review with Phase 3 |
+| C, after Phase 1 (owns the daemon and CLI) | 107, 108, 109, 115, 116, 117, 118, 160 | running |
 | Check and close | 4, 59, 88, 98, 101, 124 | queued |
 | Omitted by the owner: fleet, quota, resources | 1, 105, 119, 129 | not in this work |
 | Other sessions' branches | 100, 103 | check before touching |
+
+## Handoff (2026-11-24): read this first
+
+**Owner:** "Your usage is finishing too fast. All approved." Claude usage is nearly out. From now on:
+- No new Claude or Sonnet workers. Neon xhigh implements every remaining phase; a second Neon on another account reviews the diff (security, tenancy, deleted tests, scope) and fixes; the orchestrator reads only the review, runs the checks and commits.
+- One worker per agy account, at most three on hz-main and one on foxy-boxy. One schema worker at a time.
+- Wake only when a worker ends. No progress polling, no long reports.
+- The census recommendations in the last summary are approved: remove custom modules and dashboard widgets, docs teamspaces, plan exhibits, the 14 dead tables and logs, and the Community time, finance and client-portal copies; merge Goal and Project custom fields into Issue custom fields; keep the rest, including GitHub, webhooks, templates and calendar. Importers and agent transcripts stay until asked. "Unless you use them" items: check for rows and recent use first.
+- Not covered: push, pull request, deployment and production migrations. Ask once, at the end.
+
+**State**
+- 876-projects, `feature/software-understanding`: 4ad1e596 (database phase 1), 5ed284fb (phases 1 and 2, census), 5cec5894 (batch A). Uncommitted: Phase 3 (Sonnet, running), batch B (finished; rerun its mcp suites after Phase 3), batch C (running on cli).
+- 876 on foxy-boxy: `feature/contract-words` c582cd0c1; `fix/invoice-survey-defects` on top (running). Neither is pushed. Full Billing typecheck still to run on hz-main.
+- foxy-boxy agy2 and agy3 cannot reach 876 until PROJ-160 is live: put the Brief in the checkout and use `eight76 run <profile> --name x --cwd … -- "Read <file>"`.
+- Sub-agents share the MCP connection until PROJ-158 is live: give them no MCP calls.
+- 252 API type errors predate the branch (PROJ-162).
+
+**Order:** commit Phase 3 with B, then C → phases 5 and 4 → 6 → database 3 → 11 → 8 → 7 (owner questions, at most five a day) → database 4, 5 → 10 → remaining Phase 9 resources on foxy-boxy throughout → 12 → database 6 when Neon opens → 13.
