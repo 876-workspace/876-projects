@@ -7,7 +7,7 @@ const mocks = vi.hoisted(() => ({
   retrieveBrief: vi.fn(),
   listBriefsByRun: vi.fn(),
   countBriefExecutions: vi.fn(),
-  briefHasRunningExecution: vi.fn(),
+  listLiveBriefExecutions: vi.fn(),
   listReferencesToTarget: vi.fn(),
   listDecisionsByScope: vi.fn(),
   retrieveDecision: vi.fn(),
@@ -58,7 +58,7 @@ vi.mock('../delivery.repository.js', () => ({
   retrieveBrief: mocks.retrieveBrief,
   listBriefsByRun: mocks.listBriefsByRun,
   countBriefExecutions: mocks.countBriefExecutions,
-  briefHasRunningExecution: mocks.briefHasRunningExecution,
+  listLiveBriefExecutions: mocks.listLiveBriefExecutions,
   listReferencesToTarget: mocks.listReferencesToTarget,
   listDecisionsByScope: mocks.listDecisionsByScope,
   retrieveDecision: mocks.retrieveDecision,
@@ -75,6 +75,10 @@ vi.mock('../delivery.repository.js', () => ({
   listCriteriaByIssue: mocks.listCriteriaByIssue,
   listChecksByRun: mocks.listChecksByRun,
   listBriefAttemptSummaries: mocks.listBriefAttemptSummaries,
+  listBriefRevisions: async () => [],
+  retrieveBriefRevision: async () => null,
+  listBriefNotes: async () => [],
+  retrieveLatestReport: async () => null,
 }))
 
 vi.mock('../delivery.service.js', () => ({
@@ -320,7 +324,7 @@ describe('Phase 5b: Brief and Execution snapshots', () => {
 
     mocks.listBriefsByRun.mockResolvedValue([])
     mocks.countBriefExecutions.mockResolvedValue(0)
-    mocks.briefHasRunningExecution.mockResolvedValue(false)
+    mocks.listLiveBriefExecutions.mockResolvedValue([])
     mocks.listReferencesToTarget.mockResolvedValue([])
     mocks.listDecisionsByScope.mockResolvedValue([])
 
@@ -481,7 +485,7 @@ describe('Phase 5b: Brief and Execution snapshots', () => {
       expect(stored?.snapshot?.preferences).toHaveLength(4)
     })
 
-    it('does not re-take snapshot on updateBrief when Brief has an Execution', async () => {
+    it('re-takes snapshot for the new revision on content edit even when Brief has an Execution', async () => {
       const initialSnapshot = { takenAt: 500, preferences: [], decisions: [] }
       const initial = makeBriefRow('b_1', {
         snapshot: initialSnapshot,
@@ -491,6 +495,32 @@ describe('Phase 5b: Brief and Execution snapshots', () => {
 
       const result = await updateBrief('org_1', 'b_1', {
         title: 'Updated Title on Executed Brief',
+        revisionNote: 'Clarify title after first attempt',
+      })
+
+      expect(result.error).toBeNull()
+      const stored = storedBriefs.get('b_1')
+      expect(stored?.snapshot?.preferences).toHaveLength(4)
+      expect(mocks.updateBrief).toHaveBeenCalledWith(
+        'b_1',
+        expect.objectContaining({
+          revision: expect.objectContaining({
+            note: 'Clarify title after first attempt',
+          }),
+        })
+      )
+    })
+
+    it('does not re-take snapshot on non-content updateBrief when Brief has an Execution', async () => {
+      const initialSnapshot = { takenAt: 500, preferences: [], decisions: [] }
+      const initial = makeBriefRow('b_1', {
+        snapshot: initialSnapshot,
+      })
+      storedBriefs.set('b_1', initial)
+      mocks.countBriefExecutions.mockResolvedValue(1)
+
+      const result = await updateBrief('org_1', 'b_1', {
+        status: 'dispatched',
       })
 
       expect(result.error).toBeNull()

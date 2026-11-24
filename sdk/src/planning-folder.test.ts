@@ -193,11 +193,13 @@ attempt: 2
     expect(parsed.problems).toEqual([
       {
         path: 'briefs/bad-brief-name.md',
-        message: 'Brief file name must be NN-slug.md or NNa-slug.md.',
+        message:
+          'Brief file name must be NN-slug.md, NNa-slug.md, or NN-slug.notes.md.',
       },
       {
         path: 'chunks/invalid-chunk.md',
-        message: 'Brief file name must be NN-slug.md or NNa-slug.md.',
+        message:
+          'Brief file name must be NN-slug.md, NNa-slug.md, or NN-slug.notes.md.',
       },
     ])
   })
@@ -385,5 +387,66 @@ attempt: 2
       },
     ])
     expect(ignoresCodeBlockAndDash.goal).toBeNull()
+  })
+
+  it('parses companion briefs/NN-slug.notes.md files and skips the read-brief-first lead-in', () => {
+    const parsed = parsePlanningFolder([
+      {
+        path: 'briefs/05-one-brief.md',
+        content: '# Phase 5: One Brief',
+      },
+      {
+        path: 'briefs/05-one-brief.notes.md',
+        content: [
+          '# Notes for 05-one-brief',
+          '',
+          'Read `05-one-brief.md` first.',
+          '',
+          '## 2026-11-24 [continuation] (r2)',
+          '### Done',
+          '- Added revisions',
+          '',
+          '## 2026-11-24 [blocker] (r2) Waiting on review',
+          'Need sign-off on API route.',
+        ].join('\n'),
+      },
+    ])
+    expect(parsed.problems).toEqual([])
+    expect(parsed.notes).toEqual([
+      {
+        path: 'briefs/05-one-brief.notes.md',
+        briefKey: '05-one-brief',
+        kind: 'continuation',
+        briefRevision: 2,
+        date: '2026-11-24',
+        title: null,
+        body: '### Done\n- Added revisions',
+      },
+      {
+        path: 'briefs/05-one-brief.notes.md',
+        briefKey: '05-one-brief',
+        kind: 'blocker',
+        briefRevision: 2,
+        date: '2026-11-24',
+        title: 'Waiting on review',
+        body: '**Waiting on review**\n\nNeed sign-off on API route.',
+      },
+    ])
+  })
+
+  it('reports an import problem when two parentless briefs share one phase number', () => {
+    const parsed = parsePlanningFolder([
+      { path: 'briefs/05-alpha.md', content: '# Phase 5 Alpha' },
+      { path: 'briefs/05-beta.md', content: '# Phase 5 Beta' },
+      { path: 'briefs/05a-child.md', content: '# Phase 5a Child' },
+    ])
+    expect(parsed.briefs.map((b) => b.key)).toEqual(['05-alpha', '05a-child'])
+    expect(parsed.problems).toEqual([
+      {
+        path: 'briefs/05-beta.md',
+        message:
+          'Phase 05 already has a brief (briefs/05-alpha.md). One Brief per phase is allowed; use a child brief (05a-slug.md) for a split.',
+      },
+    ])
   })
 })

@@ -178,20 +178,27 @@ model PhaseNote {
   tenantId          String  @map("tenant_id")
   phaseId           String? @map("phase_id")
   briefId           String? @map("brief_id")
+  briefRevisionId   String? @map("brief_revision_id")
+  briefRevision     Int?    @map("brief_revision")
   kind              String
   bodyMarkdown      String  @map("body_markdown")
   issueId           String? @map("issue_id")
   authorExecutionId String? @map("author_execution_id")
   authorUserId      String? @map("author_user_id")
+  resolvedAt        BigInt? @map("resolved_at")
+  sourceRef         String? @map("source_ref")
   createdAt         BigInt  @map("created_at")
 
-  tenant Tenant    @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  phase  PlanPhase? @relation(fields: [phaseId], references: [id], onDelete: Cascade)
-  brief  Brief?     @relation(fields: [tenantId, briefId], references: [tenantId, id], onDelete: Cascade)
-  issue  Issue?     @relation(fields: [issueId], references: [id], onDelete: SetNull)
+  tenant              Tenant         @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  phase               PlanPhase?     @relation(fields: [phaseId], references: [id], onDelete: Cascade)
+  brief               Brief?         @relation(fields: [tenantId, briefId], references: [tenantId, id], onDelete: Cascade)
+  briefRevisionRecord BriefRevision? @relation(fields: [tenantId, briefRevisionId], references: [tenantId, id], onDelete: SetNull)
+  issue               Issue?         @relation(fields: [issueId], references: [id], onDelete: SetNull)
 
+  @@unique([tenantId, sourceRef])
   @@index([tenantId, phaseId, createdAt])
   @@index([tenantId, briefId, createdAt])
+  @@index([tenantId, briefRevisionId])
   @@map("projects_phase_notes")
 }
 

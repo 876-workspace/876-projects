@@ -616,9 +616,16 @@ async function authorizeGrantedWorkerRequest(
   if (
     route === 'GET /delivery/briefs/:briefId/context' ||
     route === 'GET /delivery/briefs/:briefId' ||
-    route === 'POST /delivery/briefs/:briefId/attempts'
+    route === 'GET /delivery/briefs/:briefId/revisions' ||
+    route === 'GET /delivery/briefs/:briefId/notes' ||
+    route === 'POST /delivery/briefs/:briefId/attempts' ||
+    route === 'POST /delivery/briefs/:briefId/notes'
   ) {
-    if (!allowed('run.read') || typeof input.params.briefId !== 'string')
+    const requiredCap =
+      route === 'POST /delivery/briefs/:briefId/notes'
+        ? 'delivery.self.create'
+        : 'run.read'
+    if (!allowed(requiredCap) || typeof input.params.briefId !== 'string')
       return false
     if (route === 'POST /delivery/briefs/:briefId/attempts') {
       if (
@@ -627,6 +634,15 @@ async function authorizeGrantedWorkerRequest(
       )
         return false
       input.body.sessionId ??= grant.executionId
+    }
+    if (route === 'POST /delivery/briefs/:briefId/notes') {
+      if (
+        input.body.authorUserId != null ||
+        (input.body.authorExecutionId != null &&
+          input.body.authorExecutionId !== grant.executionId)
+      )
+        return false
+      input.body.authorExecutionId ??= grant.executionId
     }
     const brief = await retrieveBrief(
       input.organizationId,

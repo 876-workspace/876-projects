@@ -20,26 +20,6 @@ import {
 
 type Scope = { planId: string } | { phaseId: string }
 
-/**
- * A phase has one top-level Brief per Run (without a parent); its edits are
- * revisions of it, and retries on a new Run keep their own top-level Brief.
- * Child Briefs (small steps) follow their parent.
- */
-export function selectCurrentBrief<
-  T extends {
-    createdAt: bigint | number
-    id: string
-    parentBriefId?: string | null
-  },
->(briefs: readonly T[]): T | null {
-  const live = briefs.filter((brief) => !brief.parentBriefId)
-  live.sort((a, b) => {
-    const delta = Number(b.createdAt) - Number(a.createdAt)
-    return delta !== 0 ? delta : b.id.localeCompare(a.id)
-  })
-  return live[0] ?? null
-}
-
 export async function listPhaseBriefs(
   organizationId: string,
   phaseId: string,
@@ -55,7 +35,9 @@ export async function listPhaseBriefs(
     phase.id
   )
   const selected = options.current
-    ? [selectCurrentBrief(rows)].filter((row) => row !== null)
+    ? [rows.find((row) => !row.parentBriefId)].filter(
+        (row): row is BriefRow => row !== undefined
+      )
     : rows
   return { data: selected.map(serializeBrief), error: null }
 }

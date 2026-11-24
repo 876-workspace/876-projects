@@ -10,6 +10,7 @@ export * from './notices.js'
 export * from './run-milestones.js'
 export * from './issue-filters.js'
 export * from './brief-kind.js'
+export * from './brief-diff.js'
 export * from './types/external-work-item.js'
 export * from './project-identity.js'
 export * from './types/execution-metadata.js'
@@ -162,6 +163,9 @@ export {
   runTaskDeletedSchema,
   briefSchema,
   briefListSchema,
+  briefRevisionSchema,
+  briefRevisionListSchema,
+  briefResumeContextSchema,
   runDependencySchema,
   runDependencyListSchema,
   decisionAlternativesSchema,
@@ -787,6 +791,9 @@ export type {
   RunTaskDeleted,
   Brief,
   BriefList,
+  BriefRevision,
+  BriefRevisionList,
+  BriefResumeContext,
   CreateBriefInput,
   UpdateBriefInput,
   RunDependency,

@@ -49,9 +49,11 @@ export {
   type ServiceResult,
 } from './plans.service.js'
 export {
+  buildContinuationNote,
   buildEndCheckpoint,
   recordEndCheckpoint,
   recordEndCheckpointSafely,
+  recordRecoveryContinuationNoteSafely,
 } from './plan-phases.checkpoint.js'
 export { resolvePhase } from './plan-phases.service.js'
 export { countPhaseProgress } from './plan-phases.progress.js'

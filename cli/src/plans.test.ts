@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { PlanDocumentKind, PlanImportInput } from '@876/projects'
 import { parsePlanningFolder } from '@876/projects/planning-folder'
 import {
+  formatBriefNotesFile,
   plansExportCommand,
   plansImportCommand,
   plansReconcileCommand,
@@ -1394,6 +1395,42 @@ describe('Planning folder CLI (eight76 plans)', () => {
       expect(code).toBe(1)
       expect(printed[0]).toBe('Could not list runs for issue iss_1: no access')
       expect(fs.existsSync(path.join(tempDir, 'out'))).toBe(false)
+    })
+
+    it('formats briefs/NN-slug.notes.md telling readers to read the Brief first and round-trips through parsePlanningFolder', () => {
+      const content = formatBriefNotesFile('05-one-brief', 'Phase 5', [
+        {
+          kind: 'blocker',
+          briefRevision: 2,
+          createdAt: 1732406400,
+          bodyMarkdown: 'Waiting on review.',
+        },
+        {
+          kind: 'continuation',
+          briefRevision: 1,
+          createdAt: 1732320000,
+          bodyMarkdown: 'Done: schema.',
+        },
+      ])
+      expect(content).toContain('Read `05-one-brief.md` first.')
+      const parsed = parsePlanningFolder([
+        { path: 'briefs/05-one-brief.md', content: '# Phase 5' },
+        { path: 'briefs/05-one-brief.notes.md', content },
+      ])
+      expect(parsed.problems).toEqual([])
+      expect(parsed.notes).toHaveLength(2)
+      expect(parsed.notes[0]).toMatchObject({
+        briefKey: '05-one-brief',
+        kind: 'continuation',
+        briefRevision: 1,
+        body: 'Done: schema.',
+      })
+      expect(parsed.notes[1]).toMatchObject({
+        briefKey: '05-one-brief',
+        kind: 'blocker',
+        briefRevision: 2,
+        body: 'Waiting on review.',
+      })
     })
   })
 

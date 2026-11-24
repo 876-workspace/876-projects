@@ -390,6 +390,7 @@ model BriefRevision {
   tenant     Tenant      @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   brief      Brief       @relation(fields: [tenantId, briefId], references: [tenantId, id], onDelete: Cascade)
   executions Execution[]
+  phaseNotes PhaseNote[]
 
   @@unique([tenantId, id])
   @@unique([briefId, revision])

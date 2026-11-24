@@ -11,6 +11,7 @@ export * from './delivery-capabilities.js'
 export * from './run-milestones.js'
 export * from './issue-filters.js'
 export * from './brief-kind.js'
+export * from './brief-diff.js'
 export { createProjectsClient } from './client.js'
 export { createProjectsServiceCredential } from './service-credential.js'
 export { isProjectsApiUnavailable, isProjectsOutageStatus, projectsApiUnavailable } from './api-availability.js'
@@ -146,6 +147,9 @@ export {
   runTaskDeletedSchema,
   briefSchema,
   briefListSchema,
+  briefRevisionSchema,
+  briefRevisionListSchema,
+  briefResumeContextSchema,
   runDependencySchema,
   runDependencyListSchema,
   decisionAlternativesSchema,
@@ -490,6 +494,9 @@ export type {
   RunTaskDeleted,
   Brief,
   BriefList,
+  BriefRevision,
+  BriefRevisionList,
+  BriefResumeContext,
   CreateBriefInput,
   UpdateBriefInput,
   RunDependency,

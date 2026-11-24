@@ -117,6 +117,35 @@ export function formatBriefFile(
   return `${fm.join('\n')}\n\n${body}`
 }
 
+export function formatBriefNotesFile(
+  briefKey: string,
+  briefTitle: string,
+  notes: readonly {
+    kind: string
+    briefRevision?: number | null
+    createdAt?: number | null
+    bodyMarkdown: string
+  }[]
+): string {
+  const lines: string[] = [
+    `# Notes for ${briefKey}${briefTitle ? ` — ${briefTitle}` : ''}`,
+    '',
+    `Read \`${briefKey}.md\` first.`,
+  ]
+  const chronological = [...notes].reverse()
+  for (const note of chronological) {
+    const datePart = note.createdAt ? `${formatDateYYYYMMDD(note.createdAt)} ` : ''
+    const revPart = note.briefRevision ? ` (r${note.briefRevision})` : ''
+    lines.push(
+      '',
+      `## ${datePart}[${note.kind}]${revPart}`,
+      '',
+      note.bodyMarkdown.trim()
+    )
+  }
+  return `${lines.join('\n')}\n`
+}
+
 export function formatDecisionFile(decision: {
   number: number
   /** The number of the Decision this one replaces; the folder format records one. */
@@ -683,6 +712,21 @@ export async function plansExportCommand(
       kind: 'brief',
       id: b.id,
     })
+    if (api.projects.delivery.briefs.notes?.list) {
+      const notesRes = await api.projects.delivery.briefs.notes.list(
+        api.organizationId,
+        b.id,
+        { limit: 100 }
+      )
+      if (!notesRes.error && notesRes.data.data.length > 0) {
+        filesToWrite.push({
+          path: `briefs/${b.key}.notes.md`,
+          content: formatBriefNotesFile(b.key, b.title, notesRes.data.data),
+          kind: 'note',
+          id: b.id,
+        })
+      }
+    }
   }
 
   const numberById = new Map(decisions.map((d) => [d.id, d.number]))

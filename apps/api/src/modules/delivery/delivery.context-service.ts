@@ -80,11 +80,18 @@ import type {
 } from '@876/projects/contracts'
 import {
   compactRunContextSchema,
+  diffBriefRevisions,
   planWebUrl,
   trackingWarningSchema,
   workIntentSchema,
   effectiveTaskProjection,
+  type BriefResumeContext,
+  type PhaseNoteKind,
 } from '@876/projects/contracts'
+import {
+  fromDbUnixSeconds,
+  nullableFromDbUnixSeconds,
+} from '../../platform/timestamps.js'
 import * as runTaskService from '../run-tasks/index.js'
 import {
   bindExecutionToCorrection,
@@ -150,6 +157,7 @@ export type ExecutionContextPayload = {
 export type CompactRunContextPayload = CompactRunContext
 
 export type BriefContextPayload = {
+  resume?: BriefResumeContext
   comments: comments.SerializedComment[]
   predecessorReport: {
     id: string
@@ -161,6 +169,8 @@ export type BriefContextPayload = {
   attempts: Array<{
     executionId: string
     attempt: number
+    briefRevisionId?: string | null
+    briefRevision?: number | null
     status: string
     processStatus: string | null
     reportStatus: string | null
@@ -865,6 +875,141 @@ export async function formatModelGuidance(
   }
 }
 
+const RESUME_SECTION_LIMITS = {
+  briefBody: 1000,
+  changed: 380,
+  notes: 620,
+  lastResult: 340,
+  links: 260,
+} as const
+
+function clipResumeText(text: string, max: number): string {
+  const trimmed = text.trim()
+  if (trimmed.length <= max) return trimmed
+  return `${trimmed.slice(0, Math.max(0, max - 1)).trimEnd()}…`
+}
+
+function buildBriefResumeMarkdown(params: {
+  brief: SerializedBrief
+  resume: BriefResumeContext
+  decisionBlockerCount: number
+}): string {
+  const { brief, resume } = params
+  const briefLines = [
+    `## Brief ${brief.key} (r${resume.revision}) — ${brief.title}`,
+  ]
+  if (resume.isStale) {
+    briefLines.push(
+      `Notice: Your attempt is pinned to r${resume.revision}; head is now r${resume.latestRevision}. Instructions were not silently replaced.`
+    )
+  }
+  if (params.decisionBlockerCount > 0) {
+    briefLines.push(
+      `Blocked by ${params.decisionBlockerCount} open Decision(s); see details below.`
+    )
+  }
+  if (brief.objective) {
+    briefLines.push(`Objective: ${clipResumeText(brief.objective, 180)}`)
+  }
+  if (brief.scopePaths.length > 0) {
+    briefLines.push(`Scope: ${brief.scopePaths.slice(0, 8).join(', ')}`)
+  }
+  if (brief.forbiddenPaths.length > 0) {
+    briefLines.push(
+      `Forbidden: ${brief.forbiddenPaths.slice(0, 8).join(', ')}`
+    )
+  }
+  if (brief.bodyMarkdown.trim()) {
+    briefLines.push(
+      '',
+      clipResumeText(brief.bodyMarkdown, RESUME_SECTION_LIMITS.briefBody)
+    )
+  }
+
+  const changedLines = ['## Changed since last attempt']
+  if (resume.changedSinceLastAttempt) {
+    const ch = resume.changedSinceLastAttempt
+    const noteLines = ch.revisionNotes.map((n) => `r${n.revision}: ${n.note}`)
+    const combined = [ch.summary, ...noteLines].join(' ')
+    changedLines.push(clipResumeText(combined, RESUME_SECTION_LIMITS.changed))
+  } else {
+    changedLines.push('No Brief revision changes since the last attempt.')
+  }
+
+  const notesLines = ['## Notes']
+  if (resume.notes.length === 0) {
+    notesLines.push('No continuation notes or unresolved blockers.')
+  } else {
+    let used = 0
+    for (const note of resume.notes) {
+      const revTag = note.briefRevision ? ` · r${note.briefRevision}` : ''
+      const stateTag =
+        note.kind === 'blocker' && note.resolvedAt === null
+          ? ' · unresolved'
+          : ''
+      const remaining = RESUME_SECTION_LIMITS.notes - used
+      if (remaining < 40) break
+      const flat = clipResumeText(
+        note.bodyMarkdown.replace(/\s+/g, ' '),
+        Math.min(280, remaining)
+      )
+      const line = `- [${note.kind}${revTag}${stateTag}] ${flat}`
+      notesLines.push(line)
+      used += line.length + 1
+    }
+  }
+
+  const resultLines = ['## Last result and checks']
+  if (resume.lastResult) {
+    const lr = resume.lastResult
+    const revLabel = lr.briefRevision ? `r${lr.briefRevision}, ` : ''
+    const reportPart = lr.reportStatus
+      ? ` · report ${lr.reportStatus}${lr.reportResult ? `/${lr.reportResult}` : ''}${lr.reportKind === 'recovery' ? ' (recovery)' : ''}`
+      : ''
+    const summaryPart = lr.summary
+      ? ` — ${clipResumeText(lr.summary.replace(/\s+/g, ' '), 160)}`
+      : ''
+    resultLines.push(
+      clipResumeText(
+        `Attempt #${lr.attempt} (${revLabel}${lr.status}${reportPart})${summaryPart}`,
+        RESUME_SECTION_LIMITS.lastResult
+      )
+    )
+  } else {
+    resultLines.push('No earlier attempts recorded.')
+  }
+  const { total, passed, failed, pending, items } = resume.checks
+  if (total > 0) {
+    const notable = items
+      .filter((item) => item.status !== 'passed')
+      .slice(0, 3)
+      .map((item) => `${item.name} [${item.status}]`)
+    const suffix = notable.length ? ` (${notable.join('; ')})` : ''
+    resultLines.push(
+      `Checks: ${passed}/${total} passed, ${failed} failed, ${pending} pending${suffix}.`
+    )
+  } else {
+    resultLines.push('Checks: none recorded.')
+  }
+
+  const linkLines = [
+    '## Links',
+    `- Brief: ${resume.links.briefPath}`,
+    `- Revisions: ${resume.links.revisions}`,
+    `- Notes: ${resume.links.notes}`,
+    `- Reports: ${resume.links.reports}`,
+    ...(resume.links.run ? [`- Run: ${resume.links.run}`] : []),
+  ]
+
+  return [
+    briefLines.join('\n'),
+    changedLines.join('\n'),
+    notesLines.join('\n'),
+    resultLines.join('\n'),
+    clipResumeText(linkLines.join('\n'), RESUME_SECTION_LIMITS.links + 60),
+  ].join('\n\n')
+}
+
 export async function getBriefContext(
   organizationId: string,
   briefId: string,
@@ -912,11 +1057,12 @@ export async function getBriefContext(
     }
   }
 
+  const executionRow = options.executionId
+    ? await repository.retrieveExecution(tenant.id, options.executionId)
+    : null
+
   let correction: BriefContextPayload['correction'] | undefined
   if (options.executionId || options.correction) {
-    const executionRow = options.executionId
-      ? await repository.retrieveExecution(tenant.id, options.executionId)
-      : null
     const assignedTaskId = executionRow?.taskId ?? options.correction ?? null
     if (assignedTaskId) {
       const taskResult = await runTaskService.retrieveTask(
@@ -980,17 +1126,63 @@ export async function getBriefContext(
     }
   }
 
-  const [steps, briefs, decisions, dependencies, criteria, checks] =
-    await Promise.all([
-      repository.listStepsByRun(tenant.id, run.data.id),
-      repository.listBriefsByRun(tenant.id, run.data.id),
-      repository.listDecisionsByRun(tenant.id, run.data.id),
-      repository.listDependenciesByRun(tenant.id, run.data.id),
-      repository.listCriteriaByIssue(tenant.id, run.data.issueId),
-      repository.listChecksByRun(tenant.id, run.data.id),
-    ])
+  const [
+    steps,
+    briefs,
+    decisions,
+    dependencies,
+    criteria,
+    checks,
+    allRevisions,
+    rawBriefNotes,
+  ] = await Promise.all([
+    repository.listStepsByRun(tenant.id, run.data.id),
+    repository.listBriefsByRun(tenant.id, run.data.id),
+    repository.listDecisionsByRun(tenant.id, run.data.id),
+    repository.listDependenciesByRun(tenant.id, run.data.id),
+    repository.listCriteriaByIssue(tenant.id, run.data.issueId),
+    repository.listChecksByRun(tenant.id, run.data.id),
+    repository.listBriefRevisions
+      ? repository.listBriefRevisions(tenant.id, briefRow.id)
+      : Promise.resolve([]),
+    repository.listBriefNotes
+      ? repository.listBriefNotes(
+          tenant.id,
+          { briefId: briefRow.id, phaseId: briefRow.phaseId ?? null },
+          30
+        )
+      : Promise.resolve([]),
+  ])
 
-  const serializedBrief = serializeBrief(briefRow)
+  // Work 2: a running worker stays pinned to the revision its attempt received;
+  // never silently hand it newer revision text.
+  const latestRevision = briefRow.currentRevision ?? 1
+  const pinnedRevisionRow = executionRow?.briefRevisionId
+    ? (allRevisions.find((r) => r.id === executionRow.briefRevisionId) ??
+      (repository.retrieveBriefRevision
+        ? await repository.retrieveBriefRevision(
+            tenant.id,
+            executionRow.briefRevisionId
+          )
+        : null))
+    : (allRevisions.find((r) => r.revision === latestRevision) ??
+      allRevisions.at(-1) ??
+      null)
+  const effectiveBriefRow = pinnedRevisionRow
+    ? {
+        ...briefRow,
+        title: pinnedRevisionRow.title,
+        objective: pinnedRevisionRow.objective,
+        bodyMarkdown: pinnedRevisionRow.bodyMarkdown,
+        scopePaths: [...pinnedRevisionRow.scopePaths],
+        forbiddenPaths: [...pinnedRevisionRow.forbiddenPaths],
+        snapshot: pinnedRevisionRow.snapshot ?? briefRow.snapshot,
+      }
+    : briefRow
+  const attemptRevision = pinnedRevisionRow?.revision ?? latestRevision
+  const isStale = latestRevision > attemptRevision
+
+  const serializedBrief = serializeBrief(effectiveBriefRow)
   const commentResult = await comments.list(organizationId, issue.id, {
     limit: 100,
   })
@@ -1022,7 +1214,7 @@ export async function getBriefContext(
       tenant.id,
       run.data.projectId,
       run.data.id,
-      briefRow.scopePaths
+      effectiveBriefRow.scopePaths
     ),
     software.softwareModuleEnabled(tenant.id),
   ])
@@ -1030,7 +1222,7 @@ export async function getBriefContext(
     ? await docs.knownForPaths(
         tenant.id,
         run.data.projectId,
-        briefRow.scopePaths.map(docs.scopeLiteralPrefix)
+        effectiveBriefRow.scopePaths.map(docs.scopeLiteralPrefix)
       )
     : undefined
   const attempts = await repository.listBriefAttemptSummaries(
@@ -1038,7 +1230,9 @@ export async function getBriefContext(
     briefRow.id
   )
   const serializedSteps = steps.map(serializeRunStep)
-  const serializedBriefs = briefs.map(serializeBrief)
+  const serializedBriefs = briefs.map((candidate) =>
+    candidate.id === briefRow.id ? serializedBrief : serializeBrief(candidate)
+  )
   const serializedDecisions = decisions.map(serializeDecision)
   const serializedDependencies = dependencies.map(serializeRunDependency)
   const serializedCriteria = criteria.map(serializeAcceptanceCriterion)
@@ -1051,6 +1245,144 @@ export async function getBriefContext(
       : (serializedSteps.find(
           (candidate) => candidate.id === serializedBrief.stepId
         ) ?? null)
+
+  // Work 3: compute what changed since the previous attempt, ordered notes
+  // (latest continuation first, then unresolved blockers), last result & checks, and links.
+  const currentAttemptIndex = options.executionId
+    ? attempts.findIndex((item) => item.executionId === options.executionId)
+    : -1
+  const previousAttempt =
+    currentAttemptIndex > 0
+      ? attempts[currentAttemptIndex - 1]
+      : currentAttemptIndex === -1
+        ? attempts.at(-1)
+        : undefined
+  const previousAttemptReport =
+    previousAttempt && repository.retrieveLatestReport
+      ? await repository.retrieveLatestReport(
+          tenant.id,
+          previousAttempt.executionId
+        )
+      : null
+
+  let changedSinceLastAttempt: BriefResumeContext['changedSinceLastAttempt'] =
+    null
+  if (
+    previousAttempt?.briefRevision != null &&
+    previousAttempt.briefRevision !== attemptRevision
+  ) {
+    const fromRev = allRevisions.find(
+      (r) => r.revision === previousAttempt.briefRevision
+    )
+    const toRev = pinnedRevisionRow ?? {
+      revision: attemptRevision,
+      title: effectiveBriefRow.title,
+      objective: effectiveBriefRow.objective,
+      bodyMarkdown: effectiveBriefRow.bodyMarkdown,
+      scopePaths: effectiveBriefRow.scopePaths,
+      forbiddenPaths: effectiveBriefRow.forbiddenPaths,
+    }
+    if (fromRev) {
+      const diff = diffBriefRevisions(fromRev, toRev)
+      const low = Math.min(fromRev.revision, attemptRevision)
+      const high = Math.max(fromRev.revision, attemptRevision)
+      const revisionNotes = allRevisions
+        .filter((r) => r.revision > low && r.revision <= high && r.note?.trim())
+        .map((r) => ({ revision: r.revision, note: r.note!.trim() }))
+      changedSinceLastAttempt = {
+        fromRevision: fromRev.revision,
+        toRevision: attemptRevision,
+        fieldsChanged: diff.fieldsChanged,
+        revisionNotes,
+        summary: diff.summary,
+      }
+    }
+  }
+
+  const latestContinuationNote =
+    rawBriefNotes.find((n) => n.kind === 'continuation') ??
+    rawBriefNotes.find((n) => n.kind === 'checkpoint') ??
+    null
+  const unresolvedBlockerNotes = rawBriefNotes.filter(
+    (n) => n.kind === 'blocker' && n.resolvedAt == null
+  )
+  const orderedResumeNotes = [
+    ...(latestContinuationNote ? [latestContinuationNote] : []),
+    ...unresolvedBlockerNotes.filter(
+      (n) => n.id !== latestContinuationNote?.id
+    ),
+  ].map((note) => ({
+    id: note.id,
+    kind: note.kind as PhaseNoteKind,
+    briefRevision: note.briefRevision ?? null,
+    resolvedAt: nullableFromDbUnixSeconds(note.resolvedAt ?? null),
+    bodyMarkdown: note.bodyMarkdown,
+    createdAt: fromDbUnixSeconds(note.createdAt),
+  }))
+
+  const lastResult: BriefResumeContext['lastResult'] = previousAttempt
+    ? {
+        executionId: previousAttempt.executionId,
+        attempt: previousAttempt.attempt,
+        briefRevision: previousAttempt.briefRevision ?? null,
+        status: previousAttempt.status,
+        reportId: previousAttemptReport?.id ?? null,
+        reportKind: previousAttemptReport?.kind ?? null,
+        reportStatus:
+          previousAttemptReport?.status ?? previousAttempt.reportStatus ?? null,
+        reportResult: previousAttemptReport?.result ?? null,
+        summary:
+          previousAttemptReport?.summary ||
+          previousAttempt.continuationNote ||
+          null,
+      }
+    : predecessorReport
+      ? {
+          executionId: '',
+          attempt: 1,
+          briefRevision: null,
+          status: predecessorReport.result ?? 'completed',
+          reportId: predecessorReport.id,
+          reportKind: predecessorReport.kind,
+          reportStatus: 'final',
+          reportResult: predecessorReport.result,
+          summary: predecessorReport.summary,
+        }
+      : null
+
+  const checksSummary: BriefResumeContext['checks'] = {
+    total: briefChecks.length,
+    passed: briefChecks.filter((c) => c.status === 'passed').length,
+    failed: briefChecks.filter((c) => c.status === 'failed').length,
+    pending: briefChecks.filter(
+      (c) => c.status === 'pending' || c.status === 'running'
+    ).length,
+    items: briefChecks.slice(0, 10).map((c) => ({
+      id: c.id,
+      name: c.name,
+      status: c.status,
+      result: c.status,
+      summary: c.summary || null,
+    })),
+  }
+
+  const resume: BriefResumeContext = {
+    revision: attemptRevision,
+    revisionId: pinnedRevisionRow?.id ?? executionRow?.briefRevisionId ?? null,
+    latestRevision,
+    isStale,
+    changedSinceLastAttempt,
+    notes: orderedResumeNotes,
+    lastResult,
+    checks: checksSummary,
+    links: {
+      briefPath: `/runs/briefs/${briefRow.id}`,
+      revisions: `/runs/briefs/${briefRow.id}#revisions`,
+      notes: `/runs/briefs/${briefRow.id}#notes`,
+      reports: `/runs/briefs/${briefRow.id}#attempts`,
+      run: `/runs/${run.data.id}`,
+    },
+  }
 
   const markdown = formatBrief({
     issue: {
@@ -1103,8 +1435,8 @@ export async function getBriefContext(
     ...(correction ? { correction } : {}),
   })
 
-  const snapshot = briefRow.snapshot
-    ? briefSnapshotSchema.catch(null).parse(briefRow.snapshot)
+  const snapshot = effectiveBriefRow.snapshot
+    ? briefSnapshotSchema.catch(null).parse(effectiveBriefRow.snapshot)
     : null
   const size =
     (briefRow.size as 'small' | 'medium' | 'large' | null | undefined) ?? null
@@ -1460,9 +1792,28 @@ export async function getBriefContext(
     }
   }
 
+  const staleWarnings = isStale
+    ? [
+        `Your attempt is pinned to r${attemptRevision}, while Brief ${serializedBrief.key} head is now r${latestRevision}. Instructions were not silently replaced.`,
+      ]
+    : []
+  const allWarnings = [
+    ...new Set([
+      ...staleWarnings,
+      ...decisionBlockerWarnings,
+      ...modelGuidanceWarnings,
+    ]),
+  ]
+  const resumeMarkdown = buildBriefResumeMarkdown({
+    brief: serializedBrief,
+    resume,
+    decisionBlockerCount: decisionBlockers.length,
+  })
+
   return {
     data: {
       object: 'projects.brief-context',
+      resume,
       comments: commentResult.data.items,
       predecessorReport,
       reportContract: reportContract(serializedBrief.kind),
@@ -1482,16 +1833,7 @@ export async function getBriefContext(
         ? { modelGuidance: modelGuides.guidance }
         : {}),
       ...(decisionBlockers.length > 0 ? { decisionBlockers } : {}),
-      ...(modelGuidanceWarnings.length + decisionBlockerWarnings.length > 0
-        ? {
-            warnings: [
-              ...new Set([
-                ...decisionBlockerWarnings,
-                ...modelGuidanceWarnings,
-              ]),
-            ],
-          }
-        : {}),
+      ...(allWarnings.length > 0 ? { warnings: allWarnings } : {}),
       snapshot,
       size,
       parent,
@@ -1502,6 +1844,7 @@ export async function getBriefContext(
       ...(upgradeNotes.length > 0 ? { upgradeNotes } : {}),
       ...(correction ? { correction } : {}),
       markdown: [
+        resumeMarkdown,
         decisionBlockersMarkdown,
         [
           phase ? formatPhaseSection(phase).slice(0, 6000) : '',

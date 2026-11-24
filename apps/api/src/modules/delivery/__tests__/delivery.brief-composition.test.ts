@@ -7,10 +7,10 @@ const mocks = vi.hoisted(() => ({
   retrieveBrief: vi.fn(),
   retrieveBriefParentChain: vi.fn(),
   listBriefsByRun: vi.fn(),
-  briefHasRunningExecution: vi.fn(),
   countBriefExecutions: vi.fn(),
   listActiveProjectBriefs: vi.fn(),
-  listProjectBriefLineage: vi.fn(),
+  listLiveBriefExecutions: vi.fn(),
+  createExecutionNotice: vi.fn(),
   resolveEnabledTenant: vi.fn(),
   resolveRun: vi.fn(),
   validateExecution: vi.fn(),
@@ -23,10 +23,10 @@ vi.mock('../delivery.repository.js', () => ({
   retrieveBrief: mocks.retrieveBrief,
   retrieveBriefParentChain: mocks.retrieveBriefParentChain,
   listBriefsByRun: mocks.listBriefsByRun,
-  briefHasRunningExecution: mocks.briefHasRunningExecution,
   countBriefExecutions: mocks.countBriefExecutions,
   listActiveProjectBriefs: mocks.listActiveProjectBriefs,
-  listProjectBriefLineage: mocks.listProjectBriefLineage,
+  listLiveBriefExecutions: mocks.listLiveBriefExecutions,
+  createExecutionNotice: mocks.createExecutionNotice,
 }))
 
 vi.mock('../../preferences/index.js', () => ({
@@ -109,8 +109,9 @@ describe('Brief composition (05a)', () => {
     })
     mocks.validateExecution.mockResolvedValue(null)
     mocks.listBriefsByRun.mockResolvedValue([])
-    mocks.briefHasRunningExecution.mockResolvedValue(false)
     mocks.countBriefExecutions.mockResolvedValue(0)
+    mocks.listLiveBriefExecutions.mockResolvedValue([])
+    mocks.createExecutionNotice.mockResolvedValue(null)
     mocks.createBrief.mockImplementation(async (params) => {
       const r = row(params.id, {
         ...params,
@@ -122,12 +123,28 @@ describe('Brief composition (05a)', () => {
     })
     mocks.updateBrief.mockImplementation(async (id, params) => {
       const existing = currentRows.get(id) ?? row(id)
-      const updated = { ...existing, ...params }
+      const changed =
+        (params.title !== undefined && params.title !== existing.title) ||
+        (params.objective !== undefined &&
+          params.objective !== existing.objective) ||
+        (params.bodyMarkdown !== undefined &&
+          params.bodyMarkdown !== existing.bodyMarkdown) ||
+        (params.scopePaths !== undefined &&
+          params.scopePaths.join('\n') !== existing.scopePaths.join('\n')) ||
+        (params.forbiddenPaths !== undefined &&
+          params.forbiddenPaths.join('\n') !==
+            existing.forbiddenPaths.join('\n'))
+      const updated = {
+        ...existing,
+        ...params,
+        currentRevision: changed
+          ? (existing.currentRevision ?? 1) + 1
+          : (existing.currentRevision ?? 1),
+      }
       currentRows.set(id, updated)
       return updated
     })
     mocks.listActiveProjectBriefs.mockResolvedValue([])
-    mocks.listProjectBriefLineage.mockResolvedValue([])
     mocks.retrieveBriefParentChain.mockResolvedValue([])
   })
 
@@ -316,30 +333,43 @@ describe('Brief composition (05a)', () => {
     })
   })
 
-  // 4. Changing size after an Execution exists -> projects/brief-immutable
-  describe('Immutability after execution', () => {
-    it('returns projects/brief-immutable when changing size on an executed brief', async () => {
-      const existing = row('b_1', { size: 'small' })
+  // 4. Editing a Brief that has run makes a revision instead of a conflict and notifies running workers
+  describe('Revisions after execution', () => {
+    it('allows editing an executed brief, records a revision note, and notifies running workers', async () => {
+      const existing = row('b_1', {
+        bodyMarkdown: '## Goal\nOld body',
+        size: 'small',
+      })
+      currentRows.set(existing.id, existing)
       mocks.retrieveBrief.mockResolvedValue(existing)
-      mocks.briefHasRunningExecution.mockResolvedValue(true)
+      mocks.countBriefExecutions.mockResolvedValue(1)
+      mocks.listLiveBriefExecutions.mockResolvedValue([
+        { id: 'exe_worker_1', briefRevisionId: 'impbrfr_1', briefRevision: { revision: 1 } },
+      ])
 
       const result = await updateBrief('org', 'b_1', {
-        size: 'medium',
+        bodyMarkdown: '## Goal\nUpdated body',
+        revisionNote: 'Clarify scope',
       })
-      expect(result.error?.code).toBe('projects/brief-immutable')
-      expect(result.error?.httpStatus).toBe(409)
+      expect(result.error).toBeNull()
+      expect(result.data?.currentRevision).toBe(2)
+      expect(mocks.updateBrief).toHaveBeenCalledWith(
+        'b_1',
+        expect.objectContaining({
+          bodyMarkdown: '## Goal\nUpdated body',
+          revision: expect.objectContaining({ note: 'Clarify scope' }),
+        })
+      )
+      expect(mocks.createExecutionNotice).toHaveBeenCalledWith(
+        expect.objectContaining({
+          recipientExecutionId: 'exe_worker_1',
+          kind: 'brief.changed',
+          dedupeKey: 'brief-changed:b_1:r2:exe_worker_1',
+        })
+      )
     })
 
-    it('returns projects/brief-immutable when changing dataLevel on an executed brief', async () => {
-      const existing = row('b_1', { dataLevel: 'restricted' })
-      mocks.retrieveBrief.mockResolvedValue(existing)
-      mocks.briefHasRunningExecution.mockResolvedValue(true)
-
-      const result = await updateBrief('org', 'b_1', { dataLevel: 'internal' })
-      expect(result.error?.code).toBe('projects/brief-immutable')
-    })
-
-    it('stores the data level on creation and before execution starts', async () => {
+    it('stores the data level on creation and update', async () => {
       const created = await createBrief('org', 'run_1', {
         key: '01-data',
         title: 'Data',
@@ -351,59 +381,11 @@ describe('Brief composition (05a)', () => {
         expect.objectContaining({ dataLevel: 'restricted' })
       )
       mocks.retrieveBrief.mockResolvedValue(row('b_2', { dataLevel: null }))
-      mocks.briefHasRunningExecution.mockResolvedValue(false)
       await updateBrief('org', 'b_2', { dataLevel: 'confidential' })
       expect(mocks.updateBrief).toHaveBeenCalledWith(
         'b_2',
         expect.objectContaining({ dataLevel: 'confidential' })
       )
-    })
-
-    it('returns projects/brief-immutable when changing parentBriefId on an executed brief', async () => {
-      const existing = row('b_1', { parentBriefId: 'parent_1' })
-      mocks.retrieveBrief.mockResolvedValue(existing)
-      mocks.briefHasRunningExecution.mockResolvedValue(true)
-
-      const result = await updateBrief('org', 'b_1', {
-        parentBriefId: 'parent_2',
-      })
-      expect(result.error?.code).toBe('projects/brief-immutable')
-      expect(result.error?.httpStatus).toBe(409)
-    })
-
-    it('returns projects/brief-immutable when changing parentSections on an executed brief', async () => {
-      const existing = row('b_1', {
-        parentBriefId: 'parent_1',
-        parentSections: ['Contracts'],
-      })
-      mocks.retrieveBrief.mockResolvedValue(existing)
-      mocks.briefHasRunningExecution.mockResolvedValue(true)
-
-      const result = await updateBrief('org', 'b_1', {
-        parentSections: ['Contracts', 'Implementation'],
-      })
-      expect(result.error?.code).toBe('projects/brief-immutable')
-      expect(result.error?.httpStatus).toBe(409)
-    })
-
-    it('allows updating non-instruction fields (e.g. title, status) on an executed brief', async () => {
-      const existing = row('b_1', {
-        size: 'small',
-        parentBriefId: 'parent_1',
-        parentSections: ['Contracts'],
-      })
-      mocks.retrieveBrief.mockResolvedValue(existing)
-      mocks.briefHasRunningExecution.mockResolvedValue(true)
-      mocks.countBriefExecutions.mockResolvedValue(1)
-      mocks.updateBrief.mockImplementation(async (id, params) =>
-        row(id, { ...existing, ...params })
-      )
-
-      const result = await updateBrief('org', 'b_1', {
-        title: 'New Title',
-      })
-      expect(result.error).toBeNull()
-      expect(result.data?.title).toBe('New Title')
     })
   })
 })

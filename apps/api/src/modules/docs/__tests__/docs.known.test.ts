@@ -119,6 +119,11 @@ vi.mock('../../delivery/delivery.repository.js', () => ({
   listDecisionsByScope: mocks.listDecisionsByScope,
   retrieveDecision: mocks.retrieveDecision,
   listDecisionRevisions: mocks.listDecisionRevisions,
+  listBriefRevisions: vi.fn().mockResolvedValue([]),
+  listBriefNotes: vi.fn().mockResolvedValue([]),
+  retrieveLatestReport: vi.fn().mockResolvedValue(null),
+  listLiveBriefExecutions: vi.fn().mockResolvedValue([]),
+  createExecutionNotice: vi.fn().mockResolvedValue(null),
 }))
 
 const {
@@ -195,7 +200,7 @@ const baseExecutionRow = {
   assignedIssueId: null,
   stepId: null,
   briefId: 'brf_1',
-  briefContentHash: null,
+  briefRevisionId: null,
   parentExecutionId: null,
   delegationDepth: 0,
   harnessSessionId: 'hses_1',

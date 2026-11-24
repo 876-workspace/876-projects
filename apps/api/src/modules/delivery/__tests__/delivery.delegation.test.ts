@@ -781,7 +781,7 @@ describe('launching onto a Brief blocked by open Decisions (joinBriefAttempt & c
     continuationOfExecutionId: null,
     continuationNote: null,
     briefSnapshot: null,
-    briefContentHash: null,
+    briefRevisionId: null,
     role: 'implementer',
     harnessKey: null,
     harnessVersion: null,

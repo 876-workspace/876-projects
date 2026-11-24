@@ -152,7 +152,7 @@ When a worker ends without a report, 876 writes one titled "Recovery report (syn
 
 ## Retrying
 
-Retry on the same Brief: the \`delegate.start\` workflow with \`{ brief, continuationNote }\`, where the note says what is done, what is left and what to avoid. The new worker sees earlier attempts and their reports in \`projects_context\` and continues from the existing changes. Create a new Brief only when the assignment itself changes. Do not retry a route before its reset time, and do not repeat an identical launch after a non-transient failure; fix the cause first.
+Retry on the same Brief: the \`delegate.start\` workflow with \`{ brief, continuationNote }\`, where the note says what is done, what is left and what to avoid. The new worker sees earlier attempts and their reports in \`projects_context\` and continues from the existing changes. Edit the Brief to create a new revision when the assignment changes; running workers keep their original revision and receive a change notice. Do not retry a route before its reset time, and do not repeat an identical launch after a non-transient failure; fix the cause first.
 
 ## Reviewing and accepting
 
@@ -442,7 +442,8 @@ This layout is the plan convention in every repository, unless the user says oth
     ├── reports/                  <brief file stem>-report.md; the reviewer appends the review
     ├── briefs/                   delegated work only
     │   ├── 00-shared-rules.md    rules every worker reads first
-    │   ├── NN-slug.md            a phase: the full brief, or an index when the phase is split
+    │   ├── NN-slug.md            one Brief per phase: the full brief, or an index when split
+    │   ├── NN-slug.notes.md      notes for NN-slug.md (continuation, blockers, review); read NN-slug.md first
     │   └── NNa-slug.md           child brief of phase NN, with all the implementation detail
     ├── runbook.md                delegated work only: who runs which brief on which model, order, launch, review, status
     ├── guidance/                 when needed
@@ -471,7 +472,7 @@ Do not create an empty folder. Do not put the same content in two files.
 
 ## What workers read
 
-A worker reads the shared rules and its own Brief. A Brief quotes the Decision sentences and the guidance text it needs. Never tell a worker to read research/, references/ or another Brief; if a worker needs a fact from them, write the fact into its Brief.
+A worker reads the shared rules and its own Brief first, then any companion \`NN-slug.notes.md\` notes for that Brief. A Brief quotes the Decision sentences and the guidance text it needs. Never tell a worker to read research/, references/ or another Brief; if a worker needs a fact from them, write the fact into its Brief.
 
 ## Uploading
 
@@ -693,7 +694,7 @@ const troubleshooting = [
     ],
     rules: [
       'brief-attempt-conflict: finish the current Brief first, or start a separate worker for the other one.',
-      'brief-closed: create a new Brief if the assignment changed; otherwise ask the orchestrator to reopen it.',
+      'brief-closed: ask the orchestrator to reopen the Brief and update it to a new revision if the assignment changed.',
       'execution-brief-run-mismatch: omit runId; the Brief decides the Run.',
     ],
   },

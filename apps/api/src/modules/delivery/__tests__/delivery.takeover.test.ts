@@ -136,9 +136,12 @@ vi.mock('../delivery.repository.js', () => ({
   listDependenciesByRun: async () => [],
   listCriteriaByIssue: async () => [],
   listActiveProjectBriefs: async () => [],
-  listProjectBriefLineage: async () => [],
   listChecksByRun: async () => [],
   listBriefAttemptSummaries: async () => [],
+  listBriefRevisions: async () => [],
+  retrieveBriefRevision: async () => null,
+  listBriefNotes: async () => [],
+  retrieveLatestReport: async () => null,
   listReferencesToTarget: async () => [],
   listDecisionsByScope: async () => [],
   retrieveDecision: async (_t: string, id: string) =>
@@ -304,12 +307,12 @@ describe('takeover after a usage limit', () => {
     })
   })
 
-  it('computes phase progress counts for completed, failed, running and superseded Briefs', async () => {
+  it('computes phase progress counts for completed, failed, running and canceled Briefs', async () => {
     store.briefs = [
       brief('brief_completed', 'run_1', 100, { status: 'completed' }),
       brief('brief_failed', 'run_1', 200, { status: 'failed' }),
       brief('brief_running', 'run_1', 300, { status: 'running' }),
-      brief('brief_superseded', 'run_1', 400, { status: 'superseded' }),
+      brief('brief_canceled', 'run_1', 400, { status: 'canceled' }),
     ]
     const result = await getBriefContext('org', 'brief_running')
     expect(result.error).toBeNull()

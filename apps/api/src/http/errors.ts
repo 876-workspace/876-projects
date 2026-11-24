@@ -549,10 +549,6 @@ export const PROJECTS_ERRORS = {
     message: 'A question needs a recommended answer so work can continue.',
     httpStatus: 422 as HttpStatusCode,
   },
-  'projects/brief-immutable': {
-    message: 'An executed brief cannot change its assigned instructions.',
-    httpStatus: 409 as HttpStatusCode,
-  },
   'projects/brief-parent-invalid': {
     message:
       'The parent Brief must belong to the same Run and cannot be this Brief or one of its children.',

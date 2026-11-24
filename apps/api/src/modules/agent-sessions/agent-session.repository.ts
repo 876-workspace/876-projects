@@ -392,6 +392,7 @@ export async function reconcile(
       terminationReason: formatEndReason('auto-ended', 'The issue was closed.'),
     },
   })
+  const reconciledIds = new Set(pending.map((row) => row.id))
   if (hasBindingQueries) {
     const lostCandidates = await tx.execution.findMany({
       where: lostBinding,
@@ -412,6 +413,7 @@ export async function reconcile(
       take: RECONCILE_CHECKPOINT_LIMIT,
     })
     for (const candidate of lostCandidates) {
+      reconciledIds.add(candidate.id)
       const lostReason = formatEndReason(
         'lost',
         'No process heartbeat for 10 minutes.'
@@ -514,6 +516,7 @@ export async function reconcile(
       take: RECONCILE_CHECKPOINT_LIMIT,
     })
     for (const candidate of terminalCandidates) {
+      reconciledIds.add(candidate.id)
       const binding = candidate.runtimeBinding
       if (!binding) continue
       const finalReport = candidate.reports.find((r) => r.status === 'final')
@@ -622,7 +625,7 @@ export async function reconcile(
       }
     }
   }
-  return pending.map((row) => row.id)
+  return [...reconciledIds]
 }
 export async function touch(tenantId: string, id: string) {
   const timestamp = BigInt(Math.floor(Date.now() / 1000))

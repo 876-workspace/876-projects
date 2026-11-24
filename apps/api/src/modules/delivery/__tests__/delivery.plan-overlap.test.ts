@@ -5,9 +5,8 @@ const mocks = vi.hoisted(() => ({
   updateBrief: vi.fn(),
   retrieveBrief: vi.fn(),
   listBriefsByRun: vi.fn(),
-  briefHasRunningExecution: vi.fn(),
   listActiveProjectBriefs: vi.fn(),
-  listProjectBriefLineage: vi.fn(),
+  listLiveBriefExecutions: vi.fn(),
   resolveEnabledTenant: vi.fn(),
   resolveRun: vi.fn(),
   validateExecution: vi.fn(),
@@ -19,9 +18,8 @@ vi.mock('../delivery.repository.js', () => ({
   updateBrief: mocks.updateBrief,
   retrieveBrief: mocks.retrieveBrief,
   listBriefsByRun: mocks.listBriefsByRun,
-  briefHasRunningExecution: mocks.briefHasRunningExecution,
   listActiveProjectBriefs: mocks.listActiveProjectBriefs,
-  listProjectBriefLineage: mocks.listProjectBriefLineage,
+  listLiveBriefExecutions: mocks.listLiveBriefExecutions,
   countBriefExecutions: mocks.countBriefExecutions,
 }))
 vi.mock('../delivery.brief-snapshot.js', () => ({
@@ -99,8 +97,7 @@ beforeEach(() => {
   })
   mocks.validateExecution.mockResolvedValue(null)
   mocks.listBriefsByRun.mockResolvedValue([])
-  mocks.briefHasRunningExecution.mockResolvedValue(false)
-  mocks.listProjectBriefLineage.mockResolvedValue([])
+  mocks.listLiveBriefExecutions.mockResolvedValue([])
 })
 
 describe('createBrief overlap warnings', () => {
@@ -130,7 +127,7 @@ describe('createBrief overlap warnings', () => {
     ])
   })
 
-  it('excludes the parent-child brief lineage', async () => {
+  it('excludes direct parent brief when creating a child brief', async () => {
     mocks.retrieveBrief.mockResolvedValue(
       row('parent', { runId: 'run_1', scopePaths: ['src/a'] })
     )
@@ -142,14 +139,7 @@ describe('createBrief overlap warnings', () => {
     )
     mocks.listActiveProjectBriefs.mockResolvedValue([
       candidate('parent', ['src/a']),
-      candidate('sibling', ['src/a']),
       candidate('other', ['src/a']),
-    ])
-    mocks.listProjectBriefLineage.mockResolvedValue([
-      { id: 'parent', parentBriefId: null },
-      { id: 'sibling', parentBriefId: 'parent' },
-      { id: 'child', parentBriefId: 'parent' },
-      { id: 'other', parentBriefId: null },
     ])
     const result = await createBrief('org', 'run_1', {
       key: 'child',
@@ -201,13 +191,8 @@ describe('updateBrief overlap warnings', () => {
     mocks.updateBrief.mockResolvedValue({ ...existing, scopePaths: ['src/a'] })
     mocks.listActiveProjectBriefs.mockResolvedValue([
       candidate('me', ['src/a']),
-      candidate('descendant', ['src/a']),
+      { ...candidate('child', ['src/a']), parentBriefId: 'me' },
       candidate('other', ['src/a/b.ts'], 1),
-    ])
-    mocks.listProjectBriefLineage.mockResolvedValue([
-      { id: 'me', parentBriefId: null },
-      { id: 'descendant', parentBriefId: 'me' },
-      { id: 'other', parentBriefId: null },
     ])
     const result = await updateBrief('org', 'me', {
       scopePaths: ['src/a'],

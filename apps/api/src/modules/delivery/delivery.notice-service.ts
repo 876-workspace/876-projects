@@ -762,6 +762,56 @@ export async function produceBudgetWarningNotice(params: {
   return created
 }
 
+export async function produceBriefChangedNotices(params: {
+  tenantId: string
+  brief: { id: string; key: string; title: string }
+  toRevision: number
+  note?: string | null
+  actorExecutionId?: string | null
+  timestamp?: bigint
+}): Promise<repository.ExecutionNoticeRow[]> {
+  const workers = await repository.listLiveBriefExecutions(
+    params.tenantId,
+    params.brief.id
+  )
+  if (workers.length === 0) return []
+  const createdAt = params.timestamp ?? toDbUnixSeconds(nowUnixSeconds())
+  const noteSuffix = params.note?.trim() ? ` (${params.note.trim()})` : ''
+  const created: repository.ExecutionNoticeRow[] = []
+  for (const worker of workers) {
+    if (params.actorExecutionId && worker.id === params.actorExecutionId)
+      continue
+    const fromRevision = worker.briefRevision?.revision ?? null
+    const pinnedText = fromRevision
+      ? `r${fromRevision}`
+      : 'its original revision'
+    const summary =
+      `Brief ${params.brief.key} moved to r${params.toRevision}${noteSuffix}. Your attempt stays pinned to ${pinnedText}; instructions were not silently replaced.`.slice(
+        0,
+        300
+      )
+    const notice = await repository.createExecutionNotice({
+      id: generateId('executionNotice'),
+      tenantId: params.tenantId,
+      recipientExecutionId: worker.id,
+      subjectExecutionId: params.actorExecutionId ?? null,
+      kind: 'brief.changed',
+      summary,
+      payload: {
+        briefId: params.brief.id,
+        briefKey: params.brief.key,
+        fromRevision,
+        toRevision: params.toRevision,
+        note: params.note ?? null,
+      },
+      dedupeKey: `brief-changed:${params.brief.id}:r${params.toRevision}:${worker.id}`,
+      createdAt,
+    })
+    if (notice) created.push(notice)
+  }
+  return created
+}
+
 export async function listExecutionNotices(
   organizationId: string,
   executionId: string,

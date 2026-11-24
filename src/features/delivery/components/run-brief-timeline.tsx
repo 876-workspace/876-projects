@@ -51,8 +51,16 @@ export function RunBriefTimeline({
                   {brief.kind}
                 </span>
                 <BriefSizeBadge size={brief.size} />
+                <span className="border-line text-fg-muted rounded-control border px-1.5 py-0.5 font-mono text-[0.6875rem]">
+                  r{brief.currentRevision ?? 1}
+                </span>
                 <h3 className="text-fg text-small font-medium">
-                  {brief.title}
+                  <Link
+                    href={`/runs/briefs/${encodeURIComponent(brief.id)}`}
+                    className="underline-offset-4 hover:underline"
+                  >
+                    {brief.title}
+                  </Link>
                 </h3>
                 <span className="text-fg-muted text-caption">
                   {brief.status}

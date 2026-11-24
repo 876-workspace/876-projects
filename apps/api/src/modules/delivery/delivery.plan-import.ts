@@ -1241,15 +1241,11 @@ export async function importPlanningFolder(
   }
 
   for (const pb of phaseBriefs) {
-    // Two briefs can share a number (`01-billing` and `01-fix-billing`): they
-    // belong to the one phase with that number, so the second one reuses it.
     const sharedPhaseId = phasesByNumber.get(pb.number)
     if (sharedPhaseId) {
-      items.push({
+      problems.push({
         path: pb.path,
-        kind: 'phase',
-        action: 'unchanged',
-        id: sharedPhaseId,
+        message: `Phase ${String(pb.number).padStart(2, '0')} already has a brief. One Brief per phase is allowed; use a child brief (${String(pb.number).padStart(2, '0')}a-slug.md).`,
       })
       continue
     }
@@ -1408,6 +1404,14 @@ export async function importPlanningFolder(
             )
         )
         if (createBriefRes.error) {
+          if (createBriefRes.error.code === 'projects/brief-phase-has-brief') {
+            problems.push({
+              path: brief.path,
+              message:
+                'This phase already has a Brief in this Run. Edit the existing Brief or use a child brief (NNa-slug.md).',
+            })
+            continue
+          }
           return { data: null, error: createBriefRes.error }
         }
         allBriefsByKey.set(brief.key, createBriefRes.data)
@@ -1441,24 +1445,12 @@ export async function importPlanningFolder(
         // An unknown parent leaves the stored parent alone.
         (parentKnown && existingBrief.parentBriefId !== wantedParentId)
       if (differs) {
-        const executionCount = await repository.countBriefExecutions(
-          tenantId,
-          existingBrief.id
-        )
-        if (executionCount > 0) {
-          items.push({
-            path: brief.path,
-            kind: 'brief',
-            action: 'conflict',
-            id: existingBrief.id,
-            reason: 'The Brief has run; create a new Brief instead.',
-          })
-        } else if (input.dryRun) {
+        if (input.dryRun) {
           items.push({
             path: brief.path,
             kind: 'brief',
             action: 'updated',
-            id: null,
+            id: existingBrief.id,
           })
         } else {
           const updateBriefRes = await writePlanningFile(
@@ -1477,6 +1469,7 @@ export async function importPlanningFolder(
                   parentSections: brief.parentSections,
                   scopePaths: brief.scopePaths,
                   forbiddenPaths: brief.forbiddenPaths,
+                  revisionNote: 'Imported from planning folder.',
                 },
                 { isIndex: indexKeys.has(brief.key) }
               )
@@ -1516,6 +1509,63 @@ export async function importPlanningFolder(
         })
       }
     }
+  }
+
+  // Step 7b: Companion Brief notes (briefs/NN-slug.notes.md)
+  for (const note of parsed.notes) {
+    const targetBrief = allBriefsByKey.get(note.briefKey)
+    if (!targetBrief) {
+      problems.push({
+        path: note.path,
+        message: `Notes file names Brief ${note.briefKey}, which is not in the folder or Run.`,
+      })
+      continue
+    }
+    const digest = createHash('sha256')
+      .update(`${note.kind}\0${note.briefRevision ?? ''}\0${note.body}`)
+      .digest('hex')
+      .slice(0, 16)
+    const sourceRef = `note:${projectId}:${input.folder}/${note.path}#${digest}`
+    const existingNote = repository.findBriefNoteBySourceRef
+      ? await repository.findBriefNoteBySourceRef(tenantId, sourceRef)
+      : null
+    if (existingNote) {
+      items.push({
+        path: note.path,
+        kind: 'note',
+        action: 'unchanged',
+        id: existingNote.id,
+      })
+      continue
+    }
+    if (input.dryRun || !targetBrief.id) {
+      items.push({
+        path: note.path,
+        kind: 'note',
+        action: 'created',
+        id: null,
+      })
+      continue
+    }
+    const createdNote = await writePlanningFile(note.path, 'brief-note-create', () =>
+      planService.addBriefNote(organizationId, targetBrief.id!, {
+        kind: note.kind,
+        bodyMarkdown: note.body,
+        ...(note.briefRevision != null
+          ? { briefRevision: note.briefRevision }
+          : {}),
+        sourceRef,
+      })
+    )
+    if (createdNote.error) {
+      return { data: null, error: createdNote.error }
+    }
+    items.push({
+      path: note.path,
+      kind: 'note',
+      action: 'created',
+      id: createdNote.data.id,
+    })
   }
 
   // Dependencies

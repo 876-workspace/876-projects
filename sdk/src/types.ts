@@ -16,6 +16,7 @@ import {
   briefPhaseContextSchema,
   briefScopeOverlapSchema,
 } from './work-context.js'
+import { phaseNoteKindSchema } from './plan-phases.js'
 export {
   briefScopeOverlapSchema,
   type BriefScopeOverlap,
@@ -5377,6 +5378,27 @@ export type CreateBriefInput = {
   parentSections?: string[]
   executionId?: string | null
 }
+export const briefRevisionSchema = z.object({
+  object: z.literal('projects.brief-revision'),
+  id: z.string(),
+  tenantId: z.string(),
+  briefId: z.string(),
+  revision: z.number().int().positive(),
+  title: z.string(),
+  objective: z.string().nullable(),
+  bodyMarkdown: z.string(),
+  scopePaths: z.array(z.string()),
+  forbiddenPaths: z.array(z.string()),
+  snapshot: z.record(z.string(), z.unknown()).nullable(),
+  note: z.string().nullable(),
+  authorUserId: z.string().nullable(),
+  authorExecutionId: z.string().nullable(),
+  createdAt: z.number(),
+})
+export type BriefRevision = z.infer<typeof briefRevisionSchema>
+export const briefRevisionListSchema = createListSchema(briefRevisionSchema)
+export type BriefRevisionList = z.infer<typeof briefRevisionListSchema>
+
 export type UpdateBriefInput = {
   kind?: BriefKind
   title?: string
@@ -5392,6 +5414,7 @@ export type UpdateBriefInput = {
   dataLevel?: DataLevel | null
   parentBriefId?: string | null
   parentSections?: string[]
+  revisionNote?: string | null
   executionId?: string | null
 }
 
@@ -5677,7 +5700,8 @@ export const executionSchema = z.object({
   assignedIssueId: z.string().nullable().optional(),
   stepId: z.string().nullable(),
   briefId: z.string().nullable(),
-  briefContentHash: z.string().nullable().optional(),
+  briefRevisionId: z.string().nullable().optional(),
+  briefRevision: z.number().int().positive().nullable().optional(),
   parentExecutionId: z.string().nullable(),
   delegationDepth: z.number().int().nonnegative().default(0),
   harnessSessionId: z.string().nullable().default(null),
@@ -6465,6 +6489,8 @@ export type RunContext = z.infer<typeof runContextSchema>
 export const briefAttemptSummarySchema = z.object({
   executionId: z.string(),
   attempt: z.number().int().min(1),
+  briefRevisionId: z.string().nullable().optional(),
+  briefRevision: z.number().int().positive().nullable().optional(),
   status: z.string(),
   processStatus: z.string().nullable().optional(),
   reportStatus: z.string().nullable().optional(),
@@ -6521,7 +6547,75 @@ export const briefSnapshotSchema = z.object({
 })
 export type BriefSnapshot = z.infer<typeof briefSnapshotSchema>
 
+export const briefResumeContextSchema = z.object({
+  revision: z.number().int().positive(),
+  revisionId: z.string().nullable(),
+  latestRevision: z.number().int().positive(),
+  isStale: z.boolean(),
+  changedSinceLastAttempt: z
+    .object({
+      fromRevision: z.number().int().positive(),
+      toRevision: z.number().int().positive(),
+      fieldsChanged: z.array(z.string()),
+      revisionNotes: z.array(
+        z.object({
+          revision: z.number().int().positive(),
+          note: z.string(),
+        })
+      ),
+      summary: z.string(),
+    })
+    .nullable(),
+  notes: z.array(
+    z.object({
+      id: z.string(),
+      kind: phaseNoteKindSchema,
+      briefRevision: z.number().int().positive().nullable(),
+      resolvedAt: z.number().nullable(),
+      bodyMarkdown: z.string(),
+      createdAt: z.number(),
+    })
+  ),
+  lastResult: z
+    .object({
+      executionId: z.string(),
+      attempt: z.number().int().min(1),
+      briefRevision: z.number().int().positive().nullable(),
+      status: z.string(),
+      reportId: z.string().nullable(),
+      reportKind: z.string().nullable(),
+      reportStatus: z.string().nullable(),
+      reportResult: z.string().nullable(),
+      summary: z.string().nullable(),
+    })
+    .nullable(),
+  checks: z.object({
+    total: z.number().int().nonnegative(),
+    passed: z.number().int().nonnegative(),
+    failed: z.number().int().nonnegative(),
+    pending: z.number().int().nonnegative(),
+    items: z.array(
+      z.object({
+        id: z.string(),
+        name: z.string(),
+        status: z.string(),
+        result: z.string(),
+        summary: z.string().nullable(),
+      })
+    ),
+  }),
+  links: z.object({
+    briefPath: z.string(),
+    revisions: z.string(),
+    notes: z.string(),
+    reports: z.string(),
+    run: z.string().nullable(),
+  }),
+})
+export type BriefResumeContext = z.infer<typeof briefResumeContextSchema>
+
 export const briefContextSchema = z.object({
+  resume: briefResumeContextSchema.optional(),
   comments: z.array(commentSchema).optional(),
   predecessorReport: z
     .object({
@@ -6818,6 +6912,7 @@ export const planImportItemSchema = z.object({
     'plan',
     'phase',
     'brief',
+    'note',
     'decision',
     'report',
     'execution',

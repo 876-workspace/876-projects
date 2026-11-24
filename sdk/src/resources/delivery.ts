@@ -1,4 +1,9 @@
 import {
+  phaseNoteListSchema,
+  phaseNoteSchema,
+  type CreatePhaseNoteInput,
+} from '../plan-phases.js'
+import {
   planCoordinatorSummarySchema,
   workContextSchema,
   type ClaimPlanCoordinatorInput,
@@ -113,6 +118,7 @@ import {
   type BriefAttemptInput,
   briefContextSchema,
   briefListSchema,
+  briefRevisionListSchema,
   briefSchema,
   runContextSchema,
   decisionListSchema,
@@ -849,6 +855,56 @@ export function createDeliveryResource(
         },
         briefAttemptResultSchema
       )
+    },
+    revisions(
+      organizationId: string,
+      briefId: string,
+      options: RequestOptions = {}
+    ) {
+      return request(
+        runtime,
+        {
+          method: 'GET',
+          path: `${base(organizationId)}/briefs/${encodeURIComponent(briefId)}/revisions`,
+          signal: options.signal,
+        },
+        briefRevisionListSchema
+      )
+    },
+    notes: {
+      list(
+        organizationId: string,
+        briefId: string,
+        options: RequestOptions & { limit?: number } = {}
+      ) {
+        return request(
+          runtime,
+          {
+            method: 'GET',
+            path: `${base(organizationId)}/briefs/${encodeURIComponent(briefId)}/notes`,
+            query: { limit: options.limit },
+            signal: options.signal,
+          },
+          phaseNoteListSchema
+        )
+      },
+      create(
+        organizationId: string,
+        briefId: string,
+        input: CreatePhaseNoteInput,
+        options: RequestOptions = {}
+      ) {
+        return request(
+          runtime,
+          {
+            method: 'POST',
+            path: `${base(organizationId)}/briefs/${encodeURIComponent(briefId)}/notes`,
+            body: input,
+            signal: options.signal,
+          },
+          phaseNoteSchema
+        )
+      },
     },
   }
 

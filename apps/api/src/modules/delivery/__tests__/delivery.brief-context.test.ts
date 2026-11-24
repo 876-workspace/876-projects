@@ -140,6 +140,10 @@ vi.mock('../delivery.repository.js', () => ({
   getCompletionRequirements: (...args: unknown[]) =>
     mocks.getCompletionRequirements(...args),
   listBriefAttemptSummaries: mocks.attempts,
+  listBriefRevisions: async () => [],
+  retrieveBriefRevision: async () => null,
+  listBriefNotes: async () => [],
+  retrieveLatestReport: async () => null,
   listReferencesToTarget: (...args: unknown[]) =>
     mocks.listReferencesToTarget(...args),
   listDecisionsByScope: (...args: unknown[]) =>

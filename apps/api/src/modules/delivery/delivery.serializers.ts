@@ -249,7 +249,8 @@ export type ExecutionRow = {
   assignedIssueId?: string | null
   stepId: string | null
   briefId: string | null
-  briefContentHash?: string | null
+  briefRevisionId?: string | null
+  briefRevision?: { revision: number } | number | null
   parentExecutionId: string | null
   delegationDepth?: number
   harnessSessionId: string | null
@@ -794,9 +795,79 @@ export function serializeDecision(row: DecisionRow): SerializedDecision {
   }
 }
 
+export type BriefRevisionRow = {
+  id: string
+  tenantId: string
+  briefId: string
+  revision: number
+  title: string
+  objective: string | null
+  bodyMarkdown: string
+  scopePaths: string[]
+  forbiddenPaths: string[]
+  snapshot: unknown
+  note: string | null
+  authorUserId: string | null
+  authorExecutionId: string | null
+  createdAt: DbTime
+}
+
+export type SerializedBriefRevision = {
+  object: 'projects.brief-revision'
+  id: string
+  tenantId: string
+  briefId: string
+  revision: number
+  title: string
+  objective: string | null
+  bodyMarkdown: string
+  scopePaths: string[]
+  forbiddenPaths: string[]
+  snapshot: Record<string, unknown> | null
+  note: string | null
+  authorUserId: string | null
+  authorExecutionId: string | null
+  createdAt: number
+}
+
+export function serializeBriefRevision(
+  row: BriefRevisionRow
+): SerializedBriefRevision {
+  return {
+    object: 'projects.brief-revision',
+    id: row.id,
+    tenantId: row.tenantId,
+    briefId: row.briefId,
+    revision: row.revision,
+    title: row.title,
+    objective: row.objective,
+    bodyMarkdown: row.bodyMarkdown,
+    scopePaths: [...row.scopePaths],
+    forbiddenPaths: [...row.forbiddenPaths],
+    snapshot:
+      row.snapshot &&
+      typeof row.snapshot === 'object' &&
+      !Array.isArray(row.snapshot)
+        ? (row.snapshot as Record<string, unknown>)
+        : null,
+    note: row.note,
+    authorUserId: row.authorUserId,
+    authorExecutionId: row.authorExecutionId,
+    createdAt: fromDbUnixSeconds(row.createdAt),
+  }
+}
+
 export function serializeExecution(row: ExecutionRow): SerializedExecution {
+  const briefRevision =
+    typeof row.briefRevision === 'number'
+      ? row.briefRevision
+      : row.briefRevision && typeof row.briefRevision === 'object'
+        ? row.briefRevision.revision
+        : null
   return executionSchema.parse({
     ...row,
+    briefRevisionId: row.briefRevisionId ?? null,
+    briefRevision,
     object: 'projects.execution',
     startedAt: nullableFromDbUnixSeconds(row.startedAt),
     finishedAt: nullableFromDbUnixSeconds(row.finishedAt),

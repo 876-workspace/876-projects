@@ -118,6 +118,8 @@ import {
   stepParamsSchema,
   submitReportBodySchema,
   updateBriefBodySchema,
+  createBriefNoteBodySchema,
+  briefNotesQuerySchema,
   updateCheckBodySchema,
   updateCriterionBodySchema,
   updateDecisionBodySchema,
@@ -643,8 +645,46 @@ export async function updateBrief(req: Request, res: Response) {
     await planService.updateBrief(
       params.organizationId,
       params.briefId,
-      updateBriefBodySchema.parse(req.body)
+      updateBriefBodySchema.parse(req.body),
+      { actorUserId: actorUserId(req, res) }
     )
+  )
+}
+
+export async function listBriefRevisions(req: Request, res: Response) {
+  const params = briefParamsSchema.parse(req.params)
+  return sendProjectsList(
+    res,
+    await planService.listBriefRevisions(params.organizationId, params.briefId),
+    `/v1/organizations/${params.organizationId}/delivery/briefs/${params.briefId}/revisions`
+  )
+}
+
+export async function listBriefNotes(req: Request, res: Response) {
+  const params = briefParamsSchema.parse(req.params)
+  const query = briefNotesQuerySchema.parse(req.query)
+  return sendProjectsList(
+    res,
+    await planService.listBriefNotes(
+      params.organizationId,
+      params.briefId,
+      query.limit
+    ),
+    `/v1/organizations/${params.organizationId}/delivery/briefs/${params.briefId}/notes`
+  )
+}
+
+export async function createBriefNote(req: Request, res: Response) {
+  const params = briefParamsSchema.parse(req.params)
+  return sendProjectsResult(
+    res,
+    await planService.addBriefNote(
+      params.organizationId,
+      params.briefId,
+      createBriefNoteBodySchema.parse(req.body),
+      { actorUserId: actorUserId(req, res) }
+    ),
+    201
   )
 }
 

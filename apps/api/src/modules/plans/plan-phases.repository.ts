@@ -202,6 +202,9 @@ export async function createNote(params: {
   tenantId: string
   planId: string
   phaseId: string
+  briefId?: string | null
+  briefRevisionId?: string | null
+  briefRevision?: number | null
   kind: string
   bodyMarkdown: string
   issueId: string | null
@@ -214,7 +217,46 @@ export async function createNote(params: {
     if (await isPlanImmutableInTx(tx, params.tenantId, planId)) {
       return { status: 'completed-run' } as const
     }
-    const row = await tx.phaseNote.create({ data })
+    let briefId = data.briefId ?? null
+    let briefRevisionId = data.briefRevisionId ?? null
+    let briefRevision = data.briefRevision ?? null
+    if (!briefId) {
+      const brief = await tx.brief.findFirst({
+        where: { tenantId: params.tenantId, phaseId: params.phaseId, parentBriefId: null },
+        orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+        select: { id: true, currentRevision: true },
+      })
+      if (brief) {
+        briefId = brief.id
+        if (briefRevision == null) briefRevision = brief.currentRevision
+      }
+    }
+    if (briefId && !briefRevisionId) {
+      const brief =
+        briefRevision == null
+          ? await tx.brief.findFirst({
+              where: { tenantId: params.tenantId, id: briefId },
+              select: { currentRevision: true },
+            })
+          : null
+      const revNum = briefRevision ?? brief?.currentRevision ?? null
+      if (revNum != null) {
+        briefRevision = revNum
+        const rev = await tx.briefRevision.findFirst({
+          where: { tenantId: params.tenantId, briefId, revision: revNum },
+          select: { id: true },
+        })
+        briefRevisionId = rev?.id ?? null
+      }
+    }
+    const row = await tx.phaseNote.create({
+      data: {
+        ...data,
+        briefId,
+        briefRevisionId,
+        briefRevision,
+      },
+    })
     return { status: 'ok', row } as const
   })
 }

@@ -512,7 +512,6 @@ model Execution {
   stepId                String? @map("step_id")
   briefId               String? @map("brief_id")
   briefRevisionId       String? @map("brief_revision_id")
-  briefContentHash      String? @map("brief_content_hash")
   briefSnapshot         Json?   @map("brief_snapshot")
   parentExecutionId     String? @map("parent_execution_id")
   delegationDepth       Int     @default(0) @map("delegation_depth")

@@ -253,7 +253,7 @@ describe('phase notes', () => {
 })
 
 describe('phase progress', () => {
-  it('computes progress counts for a phase with completed, failed, running and superseded Briefs', async () => {
+  it('computes progress counts for a phase with completed, failed, running and canceled Briefs', async () => {
     mocks.repo.listPhases.mockResolvedValue([phaseRow({ id: 'pphase_1' })])
     mocks.repo.countBriefsByPhase.mockResolvedValue(
       new Map([
@@ -263,7 +263,7 @@ describe('phase progress', () => {
             { status: 'completed', count: 1 },
             { status: 'failed', count: 1 },
             { status: 'running', count: 1 },
-            { status: 'superseded', count: 1 },
+            { status: 'canceled', count: 1 },
           ],
         ],
       ])

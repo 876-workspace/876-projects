@@ -37,6 +37,7 @@ import {
   AI_ROUTE_KEY_MAX,
   AI_RAW_MODEL_IDENTIFIER_MAX,
   STEP_KINDS,
+  PHASE_NOTE_KINDS,
 } from '@876/projects/contracts'
 
 export const RUN_STATUSES = [
@@ -789,11 +790,27 @@ export const updateBriefBodySchema = z
       .array(z.string().trim().min(1).max(200))
       .max(20)
       .optional(),
+    revisionNote: z.string().trim().max(1000).nullable().optional(),
     ...executionIdField,
   })
   .refine((body) => Object.keys(body).length > 0, {
     message: 'At least one brief field must be provided.',
   })
+
+export const createBriefNoteBodySchema = z.strictObject({
+  kind: z.enum(PHASE_NOTE_KINDS),
+  bodyMarkdown: z.string().trim().min(1).max(50000),
+  briefRevisionId: z.string().trim().min(1).nullable().optional(),
+  briefRevision: z.number().int().positive().nullable().optional(),
+  issueId: z.string().trim().min(1).nullable().optional(),
+  authorExecutionId: z.string().trim().min(1).nullable().optional(),
+  authorUserId: z.string().trim().min(1).nullable().optional(),
+})
+export type CreateBriefNoteBody = z.infer<typeof createBriefNoteBodySchema>
+
+export const briefNotesQuerySchema = z.strictObject({
+  limit: z.coerce.number().int().min(1).max(100).optional(),
+})
 
 export const createDependencyBodySchema = z.strictObject({
   fromType: dependencyNodeTypeSchema,

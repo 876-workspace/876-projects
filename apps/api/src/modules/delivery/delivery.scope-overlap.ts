@@ -149,36 +149,3 @@ export function isActiveBrief(brief: {
     )
   )
 }
-
-/** The brief, its ancestors and every descendant, from parent edges. */
-export function collectLineageIds(
-  edges: readonly { id: string; parentBriefId: string | null }[],
-  seedIds: readonly string[]
-): Set<string> {
-  const parentOf = new Map(edges.map((e) => [e.id, e.parentBriefId]))
-  const childrenOf = new Map<string, string[]>()
-  for (const edge of edges) {
-    if (!edge.parentBriefId) continue
-    const list = childrenOf.get(edge.parentBriefId) ?? []
-    list.push(edge.id)
-    childrenOf.set(edge.parentBriefId, list)
-  }
-  const result = new Set<string>()
-  for (const seed of seedIds) {
-    for (
-      let id: string | null | undefined = seed;
-      id && !result.has(id);
-      id = parentOf.get(id)
-    )
-      result.add(id)
-  }
-  const queue = [...result]
-  while (queue.length) {
-    for (const child of childrenOf.get(queue.pop() as string) ?? [])
-      if (!result.has(child)) {
-        result.add(child)
-        queue.push(child)
-      }
-  }
-  return result
-}

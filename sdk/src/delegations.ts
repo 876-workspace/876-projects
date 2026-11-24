@@ -81,6 +81,8 @@ export const delegationStatusSchema = z.object({
   taskId: z.string(),
   executionId: z.string(),
   briefId: z.string().nullable(),
+  briefRevisionId: z.string().nullable().optional(),
+  briefRevision: z.number().int().positive().nullable().optional(),
   runId: z.string(),
   status: delegationStatusValueSchema,
   workState: delegationWorkStateSchema,
@@ -161,6 +163,8 @@ export interface DelegationStatusExecutionInput {
   id: string
   runId: string
   briefId: string | null
+  briefRevisionId?: string | null
+  briefRevision?: { revision: number } | number | null
   status: string
   sessionStage?: string | null
   sessionOutcome?: string | null
@@ -521,10 +525,21 @@ export function toDelegationStatus(
       undefined)
     : undefined
 
+  const briefRevisionNumber =
+    typeof execution.briefRevision === 'number'
+      ? execution.briefRevision
+      : execution.briefRevision?.revision ?? undefined
+
   return {
     taskId: execution.id,
     executionId: execution.id,
     briefId: execution.briefId,
+    ...(execution.briefRevisionId !== undefined
+      ? { briefRevisionId: execution.briefRevisionId }
+      : {}),
+    ...(briefRevisionNumber !== undefined
+      ? { briefRevision: briefRevisionNumber }
+      : {}),
     runId: execution.runId,
     status,
     workState,

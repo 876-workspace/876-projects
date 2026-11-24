@@ -2805,7 +2805,7 @@ export const briefsGetSchema = z
   .strict()
 export const briefsUpdateSchema = z
   .object({
-    kind: briefKindSchema.optional().describe('Updated kind (before start).'),
+    kind: briefKindSchema.optional().describe('Updated kind.'),
     brief: deliveryRunRef('Brief ID.'),
     title: deliveryTitleField('Updated title.'),
     objective: deliveryNullableString(
@@ -2815,7 +2815,7 @@ export const briefsUpdateSchema = z
     bodyMarkdown: trimmedString
       .max(100000)
       .optional()
-      .describe('Updated Brief body.'),
+      .describe('Updated Brief body (creates a new revision when changed).'),
     stepId: deliveryStepIdField('Updated Step ID (null to detach).'),
     status: deliveryStatusField(deliveryBriefStatuses, 'Updated status.'),
     scopePaths: briefScopePathsField,
@@ -2829,6 +2829,10 @@ export const briefsUpdateSchema = z
     dataLevel: briefDataLevelField,
     parentBriefId: briefParentBriefIdField,
     parentSections: briefParentSectionsField,
+    revisionNote: deliveryNullableString(
+      1000,
+      'Short reason for this revision when changing Brief instructions.'
+    ),
     executionId: deliveryExecutionField,
   })
   .strict()

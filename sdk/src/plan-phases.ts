@@ -61,11 +61,16 @@ export const phaseNoteSchema = z.object({
   /** A note belongs to a phase, a Brief, or both. */
   phaseId: z.string().nullable(),
   briefId: z.string().nullable(),
+  /** The Brief revision ID and number this note was written against. */
+  briefRevisionId: z.string().nullable().optional(),
+  briefRevision: z.number().int().positive().nullable().optional(),
   kind: phaseNoteKindSchema,
   bodyMarkdown: z.string(),
   issueId: z.string().nullable(),
   authorExecutionId: z.string().nullable(),
   authorUserId: z.string().nullable(),
+  resolvedAt: z.number().nullable().optional(),
+  sourceRef: z.string().nullable().optional(),
   createdAt: z.number(),
 })
 export type PhaseNote = z.infer<typeof phaseNoteSchema>
@@ -91,6 +96,9 @@ export type UpdatePlanPhaseInput = {
 export type CreatePhaseNoteInput = {
   kind: PhaseNoteKind
   bodyMarkdown: string
+  briefId?: string
+  briefRevisionId?: string
+  briefRevision?: number
   issueId?: string
   authorExecutionId?: string
   authorUserId?: string

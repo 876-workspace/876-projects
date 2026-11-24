@@ -2,6 +2,7 @@ import { getError, type ProjectsError } from '../../http/errors.js'
 import { generateId } from '../../platform/ids.js'
 import {
   fromDbUnixSeconds,
+  nullableFromDbUnixSeconds,
   nowUnixSeconds,
   toDbUnixSeconds,
 } from '../../platform/timestamps.js'
@@ -46,11 +47,15 @@ export type SerializedPhaseNote = {
   tenantId: string
   phaseId: string | null
   briefId: string | null
+  briefRevisionId: string | null
+  briefRevision: number | null
   kind: string
   bodyMarkdown: string
   issueId: string | null
   authorExecutionId: string | null
   authorUserId: string | null
+  resolvedAt: number | null
+  sourceRef: string | null
   createdAt: number
 }
 
@@ -91,11 +96,15 @@ export function serializeNote(
     tenantId: row.tenantId,
     phaseId: row.phaseId,
     briefId: row.briefId,
+    briefRevisionId: row.briefRevisionId ?? null,
+    briefRevision: row.briefRevision ?? null,
     kind: row.kind,
     bodyMarkdown: row.bodyMarkdown,
     issueId: row.issueId,
     authorExecutionId: row.authorExecutionId,
     authorUserId: row.authorUserId,
+    resolvedAt: nullableFromDbUnixSeconds(row.resolvedAt ?? null),
+    sourceRef: row.sourceRef ?? null,
     createdAt: fromDbUnixSeconds(row.createdAt),
   }
 }
@@ -415,6 +424,9 @@ export async function addNote(
     tenantId,
     planId: resolved.data.planId,
     phaseId: resolved.data.phase.id,
+    briefId: input.briefId ?? null,
+    briefRevisionId: input.briefRevisionId ?? null,
+    briefRevision: input.briefRevision ?? null,
     kind: input.kind,
     bodyMarkdown: input.bodyMarkdown,
     issueId: input.issueId ?? null,

@@ -78,8 +78,15 @@ describe('planImportBatches', () => {
     )
   })
 
-  it('keeps a phase brief and its children in the same request', () => {
-    const { batches } = planImportBatches(folder(12, 30))
+  it('keeps a phase brief, its children, and companion notes in the same request', () => {
+    const files = [
+      ...folder(12, 30),
+      file(
+        'briefs/01-phase.notes.md',
+        '# Notes\n\nRead `01-phase.md` first.\n\n## [progress]\nWorking.'
+      ),
+    ]
+    const { batches } = planImportBatches(files)
     for (let n = 1; n <= 12; n++) {
       const key = String(n).padStart(2, '0')
       const holders = batches.filter((batch) =>
@@ -88,7 +95,7 @@ describe('planImportBatches', () => {
       expect(holders).toHaveLength(1)
       expect(
         holders[0]!.filter((f) => f.path.startsWith(`briefs/${key}`))
-      ).toHaveLength(2)
+      ).toHaveLength(n === 1 ? 3 : 2)
     }
   })
 

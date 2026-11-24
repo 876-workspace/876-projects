@@ -719,18 +719,6 @@ export function listActiveProjectBriefs(tenantId: string, projectId: string) {
   })
 }
 
-/** Parent edges of every brief in a project, used to exclude a brief's own family from overlap warnings. */
-export function listProjectBriefLineage(tenantId: string, projectId: string) {
-  return prisma.brief.findMany({
-    where: {
-      tenantId,
-      OR: [{ run: { projectId } }, { phase: { projectId } }],
-    },
-    select: { id: true, parentBriefId: true },
-    take: 5000,
-  })
-}
-
 export async function retrieveBrief(
   tenantId: string,
   id: string
@@ -773,6 +761,7 @@ export async function listBriefExecutions(
 ): Promise<ExecutionRow[]> {
   const rows = await prisma.execution.findMany({
     where: { tenantId, briefId },
+    include: { briefRevision: { select: { revision: true } } },
     orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
   })
   return sortBriefAttempts(rows)
@@ -787,6 +776,7 @@ export async function listBriefAttemptSummaries(
       where: { tenantId, briefId },
       orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
       include: {
+        briefRevision: { select: { revision: true } },
         runtimeBinding: { select: { runtimeStatus: true } },
         reports: {
           orderBy: [{ submittedAt: 'desc' }, { sequence: 'desc' }],
@@ -800,12 +790,122 @@ export async function listBriefAttemptSummaries(
     .map((row, index) => ({
       executionId: row.id,
       attempt: index + 1,
+      briefRevisionId: row.briefRevisionId ?? null,
+      briefRevision: row.briefRevision?.revision ?? null,
       status: row.status,
       processStatus: row.runtimeBinding?.runtimeStatus ?? null,
       reportStatus: row.reports[0]?.status ?? null,
       continuationNote: row.continuationNote ?? null,
     }))
     .slice(-10)
+}
+
+export async function listBriefRevisions(tenantId: string, briefId: string) {
+  return prisma.briefRevision.findMany({
+    where: { tenantId, briefId },
+    orderBy: [{ revision: 'asc' }, { id: 'asc' }],
+  })
+}
+
+export async function retrieveBriefRevision(
+  tenantId: string,
+  revisionId: string
+) {
+  return prisma.briefRevision.findFirst({
+    where: { tenantId, id: revisionId },
+  })
+}
+
+export async function retrieveBriefRevisionByNumber(
+  tenantId: string,
+  briefId: string,
+  revision: number
+) {
+  return prisma.briefRevision.findFirst({
+    where: { tenantId, briefId, revision },
+  })
+}
+
+export async function listLiveBriefExecutions(
+  tenantId: string,
+  briefId: string
+) {
+  return prisma.execution.findMany({
+    where: {
+      tenantId,
+      briefId,
+      finishedAt: null,
+      status: { in: ['queued', 'running'] },
+    },
+    select: {
+      id: true,
+      briefRevisionId: true,
+      briefRevision: { select: { revision: true } },
+    },
+  })
+}
+
+export async function listBriefNotes(
+  tenantId: string,
+  scope: { briefId: string; phaseId: string | null },
+  limit = 50
+) {
+  const where: Prisma.PhaseNoteWhereInput = scope.phaseId
+    ? {
+        tenantId,
+        OR: [{ briefId: scope.briefId }, { phaseId: scope.phaseId }],
+      }
+    : { tenantId, briefId: scope.briefId }
+  return prisma.phaseNote.findMany({
+    where,
+    orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+    take: limit,
+  })
+}
+
+export async function findBriefNoteBySourceRef(
+  tenantId: string,
+  sourceRef: string
+) {
+  return prisma.phaseNote.findFirst({
+    where: { tenantId, sourceRef },
+  })
+}
+
+export async function createBriefNote(params: {
+  id: string
+  tenantId: string
+  briefId: string
+  phaseId: string | null
+  briefRevisionId: string | null
+  briefRevision: number | null
+  kind: string
+  bodyMarkdown: string
+  issueId: string | null
+  authorExecutionId: string | null
+  authorUserId: string | null
+  resolvedAt?: bigint | null
+  sourceRef?: string | null
+  createdAt: bigint
+}) {
+  return prisma.phaseNote.create({
+    data: {
+      id: params.id,
+      tenantId: params.tenantId,
+      briefId: params.briefId,
+      phaseId: params.phaseId,
+      briefRevisionId: params.briefRevisionId,
+      briefRevision: params.briefRevision,
+      kind: params.kind,
+      bodyMarkdown: params.bodyMarkdown,
+      issueId: params.issueId,
+      authorExecutionId: params.authorExecutionId,
+      authorUserId: params.authorUserId,
+      resolvedAt: params.resolvedAt ?? null,
+      sourceRef: params.sourceRef ?? null,
+      createdAt: params.createdAt,
+    },
+  })
 }
 
 export async function findOpenExecutionByNativeRef(
@@ -1075,17 +1175,6 @@ export async function applyWorkflowBriefs(
   })
 }
 
-export async function briefHasRunningExecution(
-  tenantId: string,
-  briefId: string
-) {
-  return (
-    (await prisma.execution.count({
-      where: { tenantId, briefId, startedAt: { not: null } },
-    })) > 0
-  )
-}
-
 export async function countBriefExecutions(tenantId: string, briefId: string) {
   return prisma.execution.count({ where: { tenantId, briefId } })
 }
@@ -1144,7 +1233,7 @@ export async function updateBrief(
       },
       include: { _count: { select: { executions: true } } },
     })
-    if (changed)
+    if (changed) {
       await tx.briefRevision.create({
         data: briefRevisionData(
           updated,
@@ -1154,6 +1243,16 @@ export async function updateBrief(
           revision
         ),
       })
+    } else if (
+      snapshot !== undefined &&
+      current.currentRevision === 1 &&
+      current.snapshot === null
+    ) {
+      await tx.briefRevision.updateMany({
+        where: { tenantId: current.tenantId, briefId: current.id, revision: 1 },
+        data: { snapshot: snapshot ?? Prisma.DbNull },
+      })
+    }
     return updated
   })
   return row as BriefRow
@@ -1787,6 +1886,7 @@ export async function listExecutionsByRun(
 ): Promise<ExecutionRow[]> {
   const rows = await prisma.execution.findMany({
     where: { tenantId, runId },
+    include: { briefRevision: { select: { revision: true } } },
     orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
   })
   return rows as ExecutionRow[]
@@ -1820,6 +1920,7 @@ export async function retrieveExecution(
 ): Promise<ExecutionRow | null> {
   const row = await prisma.execution.findFirst({
     where: { id, tenantId },
+    include: { briefRevision: { select: { revision: true } } },
   })
   return row as ExecutionRow | null
 }
@@ -2694,6 +2795,7 @@ export async function createExecution(
 }
 
 export async function attachChildExecutionToBrief(params: {
+  tenantId: string
   id: string
   briefId: string
   runId: string
@@ -2709,28 +2811,37 @@ export async function attachChildExecutionToBrief(params: {
   role?: string
   updatedAt: bigint
 }): Promise<ExecutionRow> {
-  const { id, ...data } = params
-  const row = await prisma.execution.update({
-    where: { id },
-    data: {
-      ...data,
-      ...(params.nativeRef !== undefined
-        ? { nativeRef: params.nativeRef }
-        : {}),
-      ...(params.harnessKey !== undefined
-        ? { harnessKey: params.harnessKey }
-        : {}),
-      ...(params.harnessVersion !== undefined
-        ? { harnessVersion: params.harnessVersion }
-        : {}),
-      ...(params.rawModelIdentifier !== undefined
-        ? { rawModelIdentifier: params.rawModelIdentifier }
-        : {}),
-      ...(params.rawReasoningEffort !== undefined
-        ? { rawReasoningEffort: params.rawReasoningEffort }
-        : {}),
-      ...(params.role !== undefined ? { role: params.role } : {}),
-    },
+  const { tenantId, id, ...data } = params
+  const row = await prisma.$transaction(async (tx) => {
+    const briefRevisionId = await currentBriefRevisionId(
+      tx,
+      tenantId,
+      params.briefId
+    )
+    return tx.execution.update({
+      where: { id },
+      data: {
+        ...data,
+        briefRevisionId,
+        ...(params.nativeRef !== undefined
+          ? { nativeRef: params.nativeRef }
+          : {}),
+        ...(params.harnessKey !== undefined
+          ? { harnessKey: params.harnessKey }
+          : {}),
+        ...(params.harnessVersion !== undefined
+          ? { harnessVersion: params.harnessVersion }
+          : {}),
+        ...(params.rawModelIdentifier !== undefined
+          ? { rawModelIdentifier: params.rawModelIdentifier }
+          : {}),
+        ...(params.rawReasoningEffort !== undefined
+          ? { rawReasoningEffort: params.rawReasoningEffort }
+          : {}),
+        ...(params.role !== undefined ? { role: params.role } : {}),
+      },
+      include: { briefRevision: { select: { revision: true } } },
+    })
   })
   return row as ExecutionRow
 }
@@ -2774,7 +2885,6 @@ export type ExecutionUpdate = {
   modelKey?: string | null
   reasoningEffort?: string | null
   status?: string
-  briefContentHash?: string | null
   harnessSessionId?: string | null
   harnessVersion?: string | null
   controllerHarnessKey?: string | null
@@ -3343,6 +3453,7 @@ export async function deleteCriterion(
 }
 
 const delegationSnapshotInclude = {
+  briefRevision: { select: { revision: true } },
   runtimeBinding: true,
   launchProvenance: true,
   reports: {

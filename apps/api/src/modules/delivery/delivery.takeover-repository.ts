@@ -83,7 +83,11 @@ export function listPhaseNotes(
 
 export function latestPhaseCheckpoint(tenantId: string, phaseId: string) {
   return prisma.phaseNote.findFirst({
-    where: { tenantId, phaseId, kind: 'checkpoint' },
+    where: {
+      tenantId,
+      phaseId,
+      kind: { in: ['continuation', 'checkpoint'] },
+    },
     orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
   })
 }
@@ -176,6 +180,7 @@ export function listPhaseBriefHeads(tenantId: string, phaseIds: string[]) {
       title: true,
       status: true,
       phaseId: true,
+      parentBriefId: true,
       runId: true,
       createdAt: true,
     },

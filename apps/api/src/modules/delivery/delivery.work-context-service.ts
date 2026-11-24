@@ -20,11 +20,9 @@ import {
   type CompactDecision,
   type CompactPhaseNote,
 } from './delivery.phase-context.js'
-import { selectCurrentBrief } from './delivery.phase-service.js'
 import * as repository from './delivery.repository.js'
 import {
   buildScopeOverlapWarnings,
-  collectLineageIds,
   isActiveBrief,
   type ScopeOverlapWarning,
 } from './delivery.scope-overlap.js'
@@ -70,7 +68,7 @@ export type WorkContextPhase = {
     id: string
     title: string
     status: string
-    runId: string
+    runId: string | null
   } | null
   latestNote: CompactPhaseNote | null
   /** Latest attempt ended without completing and nothing is live on it. */
@@ -246,22 +244,21 @@ export async function getWorkContext(
         .catch(() => [])
     ).map((issue) => [issue.id, issue])
   )
-  const [activeBriefs, lineageEdges] = await Promise.all([
-    repository
-      .listActiveProjectBriefs(tenantId, plan.projectId)
-      .catch(() => []),
-    repository
-      .listProjectBriefLineage(tenantId, plan.projectId)
-      .catch(() => []),
-  ])
+  const activeBriefs = await repository
+    .listActiveProjectBriefs(tenantId, plan.projectId)
+    .catch(() => [])
   const overlapsFor = (briefId: string | undefined): ScopeOverlapWarning[] => {
     const own = activeBriefs.find((brief) => brief.id === briefId)
     if (!own || !isActiveBrief(own)) return []
-    const lineage = collectLineageIds(lineageEdges, [own.id])
     return buildScopeOverlapWarnings(
       own,
       activeBriefs
-        .filter((brief) => !lineage.has(brief.id))
+        .filter(
+          (brief) =>
+            brief.id !== own.id &&
+            brief.id !== own.parentBriefId &&
+            brief.parentBriefId !== own.id
+        )
         .map((brief) => ({
           ...brief,
           phaseNumber: brief.phase?.number ?? null,
@@ -279,9 +276,14 @@ export async function getWorkContext(
     },
     focusPhaseId,
     phases: phases.map((phase) => {
-      const current = selectCurrentBrief(
-        briefs.filter((brief) => brief.phaseId === phase.id)
-      )
+      const topLevel = briefs
+        .filter((brief) => brief.phaseId === phase.id && !brief.parentBriefId)
+        .sort(
+          (a, b) =>
+            Number(b.createdAt) - Number(a.createdAt) ||
+            b.id.localeCompare(a.id)
+        )
+      const current = topLevel[0] ?? null
       const latest = noteByPhase.get(phase.id)
       return {
         id: phase.id,

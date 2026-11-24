@@ -194,8 +194,8 @@ async function runInTransaction<T>(
 }
 
 /**
- * Returns true when every non-superseded Brief in the set has reached a
- * terminal status and at least one Brief completed.
+ * Returns true when every Brief in the set has reached a terminal status and
+ * at least one Brief completed.
  */
 export function shouldCompleteFromBriefs(
   briefs: ReadonlyArray<{ status: string }>
@@ -262,9 +262,9 @@ export type BriefTerminalCascadeResult = {
 }
 
 /**
- * Rule 2: When every non-superseded Brief on a RunStep (`stepId`) or PlanPhase
- * (`phaseId`) is terminal and at least one is `completed`, move the Step to
- * `completed` (emitting `step.status-changed`) and the PlanPhase to `done`.
+ * Rule 2: When every Brief on a RunStep (`stepId`) or PlanPhase (`phaseId`) is
+ * terminal and at least one is `completed`, move the Step to `completed`
+ * (emitting `step.status-changed`) and the PlanPhase to `done`.
  */
 export async function cascadeBriefTerminal(
   tenantId: string,
@@ -393,7 +393,6 @@ export type ExecutionReportCascadeResult = {
  * - `failed` | `blocked` -> Brief becomes `failed` (keeps `closedAt` unset for retries) only if
  *   no other attempt on the Brief completed and the Brief is not already `completed`; then cascades Step/Phase.
  * - `partial` -> leaves Brief unchanged and never regresses it.
- * - `superseded` Briefs are never modified.
  */
 export async function cascadeExecutionReportFinal(
   tenantId: string,

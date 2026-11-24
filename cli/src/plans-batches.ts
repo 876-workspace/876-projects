@@ -75,7 +75,10 @@ export function planImportBatches(files: FolderFile[]): PlanImportBatches {
     return { batches: [files], notUploaded: [] }
 
   const parsed = parsePlanningFolder(files)
-  const briefPaths = new Set(parsed.briefs.map((brief) => brief.path))
+  const briefPaths = new Set([
+    ...parsed.briefs.map((brief) => brief.path),
+    ...parsed.notes.map((note) => note.path),
+  ])
   const decisionPaths = new Set(parsed.decisions.map((d) => d.path))
   const reportPaths = new Set(parsed.reports.map((r) => r.path))
   const documentPaths = parsed.documents.map((d) => d.path)
@@ -121,8 +124,12 @@ export function mergePlanImportResults(
   const missing: NonNullable<PlanImportResult['missingSections']> = []
   const seenMissing = new Set<string>()
   for (const result of results) {
+    let noteIndex = 0
     for (const item of result.items) {
-      const key = `${item.kind}:${item.path}`
+      const key =
+        item.kind === 'note'
+          ? `${item.kind}:${item.path}:${item.id ?? `n${noteIndex++}`}`
+          : `${item.kind}:${item.path}`
       const previous = items.get(key)
       // The plan.md of every group reports `unchanged`; keep the first real action.
       if (!previous || (previous.action === 'unchanged' && item.id)) {

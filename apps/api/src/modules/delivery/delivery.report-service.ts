@@ -461,6 +461,14 @@ export async function createExecutionReport(
       result.data.result
     )
   }
+  if (result?.data && result.data.kind === 'recovery') {
+    const { recordRecoveryContinuationNoteSafely } =
+      await import('../plans/index.js')
+    await recordRecoveryContinuationNoteSafely(tenant.data.id, executionId, {
+      summary: result.data.summary,
+      bodyMarkdown: result.data.bodyMarkdown,
+    })
+  }
   if (result?.data && createdFinal) {
     await advanceIssuesForFinalReport(
       tenant.data.id,

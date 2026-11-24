@@ -29,6 +29,7 @@ const mocks = vi.hoisted(() => ({
   planServiceCreateBrief: vi.fn(),
   planServiceUpdateBrief: vi.fn(),
   planServiceListBriefs: vi.fn(),
+  planServiceAddBriefNote: vi.fn(),
   planServiceCreateDependency: vi.fn(),
   planServiceUpdateDecision: vi.fn(),
   phaseServiceCreateScopedDecision: vi.fn(),
@@ -48,6 +49,7 @@ const mocks = vi.hoisted(() => ({
   repositoryRetrieveDecision: vi.fn(),
   repositoryRetrieveRunExecutionBySourceRef: vi.fn(),
   repositoryListImportedReports: vi.fn(),
+  repositoryFindBriefNoteBySourceRef: vi.fn(),
 }))
 
 vi.mock('../../db/index.js', () => ({
@@ -132,6 +134,7 @@ vi.mock('./delivery.plan-service.js', () => ({
   createBrief: mocks.planServiceCreateBrief,
   updateBrief: mocks.planServiceUpdateBrief,
   listBriefs: mocks.planServiceListBriefs,
+  addBriefNote: mocks.planServiceAddBriefNote,
   createDependency: mocks.planServiceCreateDependency,
   updateDecision: mocks.planServiceUpdateDecision,
 }))
@@ -158,6 +161,7 @@ vi.mock('./delivery.repository.js', () => ({
   findCompletedRunForPlan: mocks.repositoryFindCompletedRunForPlan,
   countBriefExecutions: mocks.repositoryCountBriefExecutions,
   listDependenciesByRun: mocks.repositoryListDependenciesByRun,
+  findBriefNoteBySourceRef: mocks.repositoryFindBriefNoteBySourceRef,
   findPlanDecisionBySourceRef: mocks.repositoryFindPlanDecisionBySourceRef,
   retrieveDecision: mocks.repositoryRetrieveDecision,
   retrieveRunExecutionBySourceRef:
@@ -917,14 +921,14 @@ describe('delivery.plan-import', () => {
     }
   })
 
-  it('creates one phase for two phase briefs that share a number', async () => {
+  it('reports an import problem when two parentless phase briefs share one phase number', async () => {
     mockFresh()
     const files = [
       minimalFiles[0]!,
       minimalFiles[1]!,
       {
         path: 'briefs/01-fix-phase-one.md',
-        content: '# Fix Phase One\n\nA follow-up brief for phase 1.',
+        content: '# Fix Phase One\n\nA duplicate parentless brief for phase 1.',
       },
     ]
     const result = await importPlanningFolder(orgId, projectId, {
@@ -934,17 +938,71 @@ describe('delivery.plan-import', () => {
 
     expect(result.error).toBeNull()
     expect(mocks.planPhasesCreatePhase).toHaveBeenCalledTimes(1)
-    const phases = result.data!.items.filter((item) => item.kind === 'phase')
-    expect(phases.map((item) => item.id)).toEqual(['phase_1', 'phase_1'])
-    expect(mocks.planServiceCreateBrief).toHaveBeenCalledWith(
-      orgId,
-      'run_1',
-      expect.objectContaining({
-        key: '01-fix-phase-one',
-        phaseId: 'phase_1',
-      }),
-      expect.anything()
+    expect(mocks.planServiceCreateBrief).toHaveBeenCalledTimes(1)
+    expect(result.data!.problems).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          path: 'briefs/01-phase-one.md',
+          message: expect.stringContaining('Phase 01 already has a brief'),
+        }),
+      ])
     )
+  })
+
+  it('imports companion briefs/NN-slug.notes.md entries as notes idempotently', async () => {
+    mockFresh()
+    const createdNotes = new Map<string, { id: string }>()
+    mocks.repositoryFindBriefNoteBySourceRef.mockImplementation(
+      async (_t: string, sourceRef: string) => createdNotes.get(sourceRef) ?? null
+    )
+    mocks.planServiceAddBriefNote.mockImplementation(
+      async (_org: string, _briefId: string, body: { sourceRef?: string }) => {
+        const id = `pnote_${createdNotes.size + 1}`
+        if (body.sourceRef) createdNotes.set(body.sourceRef, { id })
+        return ok({ id })
+      }
+    )
+    const files = [
+      minimalFiles[0]!,
+      minimalFiles[1]!,
+      {
+        path: 'briefs/01-phase-one.notes.md',
+        content: [
+          '# Notes for 01-phase-one',
+          '',
+          'Read `01-phase-one.md` first.',
+          '',
+          '## 2026-11-24 [continuation] (r1)',
+          'Finished schema.',
+          '',
+          '## 2026-11-24 [blocker] (r1)',
+          'Need migration review.',
+        ].join('\n'),
+      },
+    ]
+    const first = await importPlanningFolder(orgId, projectId, {
+      folder: 'test-folder',
+      files,
+    })
+    expect(first.error).toBeNull()
+    const noteItems = first.data!.items.filter((item) => item.kind === 'note')
+    expect(noteItems).toHaveLength(2)
+    expect(noteItems.every((item) => item.action === 'created')).toBe(true)
+    expect(mocks.planServiceAddBriefNote).toHaveBeenCalledTimes(2)
+
+    const second = await importPlanningFolder(orgId, projectId, {
+      folder: 'test-folder',
+      files,
+    })
+    expect(second.error).toBeNull()
+    const secondNoteItems = second.data!.items.filter(
+      (item) => item.kind === 'note'
+    )
+    expect(secondNoteItems).toHaveLength(2)
+    expect(secondNoteItems.every((item) => item.action === 'unchanged')).toBe(
+      true
+    )
+    expect(mocks.planServiceAddBriefNote).toHaveBeenCalledTimes(2)
   })
 
   it('finishes a queued Execution through its report, never a status update', async () => {
@@ -1403,7 +1461,7 @@ describe('delivery.plan-import', () => {
     expect(mocks.plansUpdate).not.toHaveBeenCalled()
   })
 
-  it('12. a Brief with an Execution and a changed file gives a brief conflict', async () => {
+  it('12. a Brief with an Execution and a changed file creates a new revision instead of a conflict', async () => {
     mocks.repositoryFindPlanBySourceRef.mockResolvedValue({
       id: 'plan_1',
       updatedAt: 1000n,
@@ -1433,6 +1491,9 @@ describe('delivery.plan-import', () => {
         },
       ])
     )
+    mocks.planServiceUpdateBrief.mockResolvedValue(
+      ok({ id: 'brief_1', currentRevision: 2 })
+    )
     mocks.repositoryCountBriefExecutions.mockResolvedValue(1)
 
     const result = await importPlanningFolder(orgId, projectId, {
@@ -1450,11 +1511,18 @@ describe('delivery.plan-import', () => {
     expect(result.data?.items.find((i) => i.kind === 'brief')).toEqual({
       path: 'briefs/01-phase-one.md',
       kind: 'brief',
-      action: 'conflict',
+      action: 'updated',
       id: 'brief_1',
-      reason: 'The Brief has run; create a new Brief instead.',
     })
-    expect(mocks.planServiceUpdateBrief).not.toHaveBeenCalled()
+    expect(mocks.planServiceUpdateBrief).toHaveBeenCalledWith(
+      orgId,
+      'brief_1',
+      expect.objectContaining({
+        bodyMarkdown: '# Phase 01: Phase One\n\nNew file body',
+        revisionNote: 'Imported from planning folder.',
+      }),
+      expect.anything()
+    )
   })
 
   it('13. dryRun on an empty project writes nothing and predicts created for each item', async () => {

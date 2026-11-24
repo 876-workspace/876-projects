@@ -96,7 +96,11 @@ function toStatusFromSnapshot(
   snapshot: repository.DelegationSnapshotRow
 ): DelegationStatus {
   return toDelegationStatus(
-    snapshot,
+    {
+      ...snapshot,
+      briefRevisionId: snapshot.briefRevisionId ?? null,
+      briefRevision: snapshot.briefRevision?.revision ?? null,
+    },
     snapshot.runtimeBinding,
     snapshot.reports,
     snapshot.pendingAccessRequests
