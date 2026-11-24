@@ -44,7 +44,6 @@ const existing = {
   createdByUserId: null,
   createdByExecutionId: 'exe_1',
   bodyMarkdown: 'Queue it.',
-  rationaleMarkdown: 'Because.',
   status: 'proposed',
   supersededById: null,
   createdAt: 1n,
@@ -195,7 +194,7 @@ describe('updateDecision approval policy', () => {
       'dec_1',
       expect.objectContaining({
         status: 'rejected',
-        rationaleMarkdown: 'Because.\n\nReview note: Too costly.',
+        bodyMarkdown: 'Queue it.\n\nReview note: Too costly.',
       })
     )
   })

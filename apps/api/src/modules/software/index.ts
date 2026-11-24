@@ -7,6 +7,13 @@ export {
   type KnowledgeActor,
 } from './knowledge.actor.js'
 export {
+  listEntityStatements,
+  listUndecidedStatements,
+  renderBusinessRuleFieldsFromStatements,
+  stripBusinessRuleStatementFields,
+  syncBusinessRulePageStatements,
+} from './knowledge.statements.js'
+export {
   findProjectSource,
   projectCapabilities,
   observeProjectSource,

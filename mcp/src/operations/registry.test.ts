@@ -341,6 +341,7 @@ describe('registrar helpers', () => {
         'code_pull_request.get',
         'github_issue.get',
         'github_issue.update',
+        'knowledge_source.update',
         'plan_exhibit.get',
         'planning_capability.get',
         'preference.get',

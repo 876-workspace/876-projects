@@ -533,7 +533,7 @@ export async function createBrief(
     tenantId,
     run.data.projectId,
     row,
-    []
+    row.parentBriefId ? [row.id, row.parentBriefId] : [row.id]
   )
   await syncDecisionMentions(
     tenantId,

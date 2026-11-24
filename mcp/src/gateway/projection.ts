@@ -9,6 +9,7 @@ const KEEP = new Set([
   'title',
   'name',
   'term',
+  'statement',
   'text',
   'summary',
   'path',
@@ -110,6 +111,7 @@ export function recordLine(record: Json): string {
       record.name ??
       record.entityName ??
       record.term ??
+      record.statement ??
       record.text ??
       record.summary ??
       record.path

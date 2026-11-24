@@ -3,6 +3,11 @@ import { DOCS_DEPTHS, DOCS_UNIT_KINDS } from '../docs-templates.js'
 import { docsCollectorSnapshotSchema } from './docs-collectors.js'
 import { projectIdentityObservationSchema } from '../project-identity.js'
 import { decisionStatusSchema } from '../delivery-enums.js'
+import {
+  behaviourChangeSchema,
+  softwareStatementSchema,
+  statementRiskSchema,
+} from './knowledge.js'
 import { shippedStateSchema } from './shipped.js'
 
 export const docsWhySchema = z.object({
@@ -25,6 +30,7 @@ export const docsWhySchema = z.object({
       ),
     })
   ),
+  statements: z.array(softwareStatementSchema).default([]),
   changedBy: z.array(
     z.object({
       runId: z.string(),
@@ -60,6 +66,7 @@ export const docsChangeEntrySchema = z.object({
       title: z.string(),
     })
   ),
+  behaviourChanges: z.array(behaviourChangeSchema).default([]),
 })
 export const docsChangesSchema = z.object({
   object: z.literal('projects.docs-changes'),
@@ -79,6 +86,9 @@ export const undecidedItemSchema = z.object({
   proposedDecisionId: z.string().nullable(),
   // The Run a proposed Decision attaches to; null means no action is offered.
   runId: z.string().nullable(),
+  statementId: z.string().nullable().optional(),
+  recommendedAnswer: z.string().nullable().optional(),
+  risk: statementRiskSchema.nullable().optional(),
 })
 export const docsProposedDecisionSchema = z.object({
   object: z.literal('projects.docs-proposed-decision'),

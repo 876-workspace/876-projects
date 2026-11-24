@@ -261,3 +261,23 @@ export async function listBehaviourChanges(
     error: null,
   }
 }
+
+/** Bounded behaviour changes attached to a set of Issues inside one project. */
+export async function listBehaviourChangesForIssues(
+  tenantId: string,
+  projectId: string,
+  issueIds: readonly string[],
+  limit = 100
+): Promise<BehaviourChange[]> {
+  if (issueIds.length === 0) return []
+  const rows = await prisma.behaviourChange.findMany({
+    where: {
+      tenantId,
+      projectId,
+      issueId: { in: [...new Set(issueIds)] },
+    },
+    orderBy: [{ createdAt: 'desc' }, { id: 'asc' }],
+    take: limit,
+  })
+  return rows.map(serializeBehaviourChange)
+}

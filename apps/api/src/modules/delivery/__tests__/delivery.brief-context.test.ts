@@ -5,7 +5,6 @@ const mocks = vi.hoisted(() => ({
     id: 'brief',
     runId: 'run',
     kind: 'implementation',
-    predecessorBriefId: 'research',
     key: 'implement',
     title: 'Implement',
     bodyMarkdown: 'Build from research',
@@ -333,7 +332,7 @@ describe('delegate pull context', () => {
     })
     expect(result.data?.markdown).toContain('Use the documented pull contract.')
     expect(result.data?.markdown).toContain('Use the verified findings.')
-    expect(mocks.predecessor).toHaveBeenCalledWith('tenant', 'run', 'research')
+    expect(mocks.predecessor).toHaveBeenCalledWith('tenant', 'run', 'brief')
   })
 
   it('includes prior brief attempts in structured context', async () => {

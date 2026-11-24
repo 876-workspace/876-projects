@@ -2881,13 +2881,13 @@ const decisionAlternativesField = z
   .optional()
   .describe('Options you rejected, each with the reason.')
 
+const decisionBodyDesc =
+  'One to three short paragraphs: the situation, what was chosen (stated so it can be checked), and why.'
 const decisionBodyField = z
   .string()
   .trim()
   .max(50000)
-  .describe(
-    'One to three short paragraphs: the situation, what was chosen (stated so it can be checked), and why.'
-  )
+  .describe(decisionBodyDesc)
 const decisionCategoryField = decisionCategorySchema
   .nullable()
   .optional()
@@ -2955,7 +2955,7 @@ export const decisionsCreateSchema = z
       ])
       .optional()
       .describe('Record type.'),
-    bodyMarkdown: decisionBodyField.min(1),
+    bodyMarkdown: decisionBodyField.min(1).describe(decisionBodyDesc),
     category: decisionCategoryField,
     adrNumber: decisionAdrNumberField,
     alternatives: decisionAlternativesField,
@@ -2986,7 +2986,10 @@ export const decisionsUpdateSchema = z
   .object({
     decision: deliveryRunRef('Decision ID.'),
     title: deliveryTitleField('Updated title.'),
-    bodyMarkdown: decisionBodyField.min(1).optional(),
+    bodyMarkdown: decisionBodyField
+      .min(1)
+      .optional()
+      .describe(decisionBodyDesc),
     category: decisionCategoryField,
     adrNumber: decisionAdrNumberField,
     alternatives: decisionAlternativesField,

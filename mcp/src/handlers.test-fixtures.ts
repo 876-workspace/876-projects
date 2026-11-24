@@ -105,6 +105,7 @@ export const mockProject: Project = {
   description: 'Console product',
   leadUserId: 'usr_lead',
   leadMembershipId: null,
+  visibility: 'organization',
   priority: 'none',
   startDatePrecision: 'day',
   targetDatePrecision: 'day',

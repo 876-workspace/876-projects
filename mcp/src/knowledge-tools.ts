@@ -22,7 +22,10 @@ import {
   statementObservedSchema,
 } from '@876/projects/contracts'
 
-import { requireWriteCapability } from './authorization.js'
+import {
+  requireReadCapability,
+  requireWriteCapability,
+} from './authorization.js'
 import type { Config } from './config.js'
 import { toolError, toolSuccess, withToolErrorBoundary } from './format.js'
 
@@ -103,6 +106,10 @@ export function registerKnowledgeTools(
       annotations: read,
     },
     withToolErrorBoundary(async (args) => {
+      const denied = requireReadCapability(config, 'software.read', {
+        projectId: args.projectId,
+      })
+      if (denied) return denied
       const result = await client.knowledge.statements.list(
         config.organizationId,
         args.projectId,
@@ -141,6 +148,10 @@ export function registerKnowledgeTools(
       annotations: read,
     },
     withToolErrorBoundary(async (args) => {
+      const denied = requireReadCapability(config, 'software.read', {
+        projectId: args.projectId,
+      })
+      if (denied) return denied
       const result = await client.knowledge.statements.retrieve(
         config.organizationId,
         args.projectId,
@@ -168,6 +179,10 @@ export function registerKnowledgeTools(
       annotations: read,
     },
     withToolErrorBoundary(async (args) => {
+      const denied = requireReadCapability(config, 'software.read', {
+        projectId: args.projectId,
+      })
+      if (denied) return denied
       const result = await client.knowledge.statements.history(
         config.organizationId,
         args.projectId,
@@ -275,6 +290,10 @@ export function registerKnowledgeTools(
       annotations: read,
     },
     withToolErrorBoundary(async (args) => {
+      const denied = requireReadCapability(config, 'software.read', {
+        projectId: args.projectId,
+      })
+      if (denied) return denied
       const result = await client.knowledge.examples.list(
         config.organizationId,
         args.projectId,
@@ -309,6 +328,10 @@ export function registerKnowledgeTools(
       annotations: read,
     },
     withToolErrorBoundary(async (args) => {
+      const denied = requireReadCapability(config, 'software.read', {
+        projectId: args.projectId,
+      })
+      if (denied) return denied
       const result = await client.knowledge.examples.retrieve(
         config.organizationId,
         args.projectId,
@@ -401,6 +424,10 @@ export function registerKnowledgeTools(
       annotations: read,
     },
     withToolErrorBoundary(async (args) => {
+      const denied = requireReadCapability(config, 'software.read', {
+        projectId: args.projectId,
+      })
+      if (denied) return denied
       const result = await client.knowledge.settings.list(
         config.organizationId,
         args.projectId,
@@ -430,6 +457,10 @@ export function registerKnowledgeTools(
       annotations: read,
     },
     withToolErrorBoundary(async (args) => {
+      const denied = requireReadCapability(config, 'software.read', {
+        projectId: args.projectId,
+      })
+      if (denied) return denied
       const result = await client.knowledge.settings.retrieve(
         config.organizationId,
         args.projectId,
@@ -484,16 +515,24 @@ export function registerKnowledgeTools(
       outputSchema: z.object({
         lifecycles: z.array(z.object({ entityId: z.string() })),
         hasMore: z.boolean(),
+        nextCursor: z.string().optional(),
       }),
       annotations: read,
     },
     withToolErrorBoundary(async (args) => {
+      const denied = requireReadCapability(config, 'software.read', {
+        projectId: args.projectId,
+      })
+      if (denied) return denied
       const result = await client.knowledge.lifecycles.list(
         config.organizationId,
         args.projectId,
         { limit: args.limit, starting_after: args.startingAfter }
       )
       if (result.error) return toolError(result.error)
+      const nextCursor = result.data.has_more
+        ? result.data.data.at(-1)?.entityId
+        : undefined
       return toolSuccess(
         result.data.data
           .map(
@@ -501,7 +540,11 @@ export function registerKnowledgeTools(
               `entity=${row.entityId}: ${row.states.length} states, ${row.transitions.length} transitions`
           )
           .join('\n') || 'No lifecycles.',
-        { lifecycles: result.data.data, hasMore: result.data.has_more }
+        {
+          lifecycles: result.data.data,
+          hasMore: result.data.has_more,
+          ...(nextCursor ? { nextCursor } : {}),
+        }
       )
     })
   )
@@ -518,6 +561,10 @@ export function registerKnowledgeTools(
       annotations: read,
     },
     withToolErrorBoundary(async (args) => {
+      const denied = requireReadCapability(config, 'software.read', {
+        projectId: args.projectId,
+      })
+      if (denied) return denied
       const result = await client.knowledge.lifecycles.retrieve(
         config.organizationId,
         args.projectId,
@@ -591,6 +638,12 @@ export function registerKnowledgeTools(
       annotations: read,
     },
     withToolErrorBoundary(async (args) => {
+      const denied = requireReadCapability(
+        config,
+        'software.read',
+        args.project ? { projectId: args.project } : undefined
+      )
+      if (denied) return denied
       const result = await client.knowledge.glossaryTerms.list(
         config.organizationId,
         {
@@ -626,12 +679,20 @@ export function registerKnowledgeTools(
       annotations: read,
     },
     withToolErrorBoundary(async (args) => {
+      const denied = requireReadCapability(config, 'software.read')
+      if (denied) return denied
       const result = await client.knowledge.glossaryTerms.retrieve(
         config.organizationId,
         args.id
       )
       if (result.error) return toolError(result.error)
       const row = result.data
+      if (row.projectId) {
+        const projectDenied = requireReadCapability(config, 'software.read', {
+          projectId: row.projectId,
+        })
+        if (projectDenied) return projectDenied
+      }
       return toolSuccess(
         `${row.id} ${row.term} [${row.status}] (r${row.revision})\n${row.definition}`,
         { term: row }
@@ -655,12 +716,19 @@ export function registerKnowledgeTools(
       annotations: write,
     },
     withToolErrorBoundary(async (args) => {
-      const denied = args.project
-        ? requireWriteCapability(config, 'software_change.propose', {
-            projectId: args.project,
-          })
-        : requireWriteCapability(config, 'software.manage')
+      const denied = requireWriteCapability(
+        config,
+        'software_change.propose',
+        args.project ? { projectId: args.project } : undefined
+      )
       if (denied) return denied
+      if (!args.project && requireWriteCapability(config, 'software.manage')) {
+        return toolError({
+          code: 'auth/forbidden-capability',
+          message:
+            'Shared glossary terms require project scope; provide project for your granted project.',
+        })
+      }
       const result = await client.knowledge.glossaryTerms.create(
         config.organizationId,
         args
@@ -739,6 +807,10 @@ export function registerKnowledgeTools(
       annotations: read,
     },
     withToolErrorBoundary(async (args) => {
+      const denied = requireReadCapability(config, 'software.read', {
+        projectId: args.projectId,
+      })
+      if (denied) return denied
       const result = await client.knowledge.behaviourChanges.list(
         config.organizationId,
         args.projectId,
@@ -774,6 +846,10 @@ export function registerKnowledgeTools(
       annotations: read,
     },
     withToolErrorBoundary(async (args) => {
+      const denied = requireReadCapability(config, 'software.read', {
+        projectId: args.projectId,
+      })
+      if (denied) return denied
       const result = await client.knowledge.behaviourChanges.retrieve(
         config.organizationId,
         args.projectId,
@@ -878,6 +954,8 @@ export function registerKnowledgeTools(
       annotations: read,
     },
     withToolErrorBoundary(async (args) => {
+      const denied = requireReadCapability(config, 'software.read')
+      if (denied) return denied
       const result = await client.knowledge.knowledgeSources.list(
         config.organizationId,
         {
@@ -909,6 +987,8 @@ export function registerKnowledgeTools(
       annotations: read,
     },
     withToolErrorBoundary(async (args) => {
+      const denied = requireReadCapability(config, 'software.read')
+      if (denied) return denied
       const result = await client.knowledge.knowledgeSources.retrieve(
         config.organizationId,
         args.id

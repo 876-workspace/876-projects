@@ -26,6 +26,12 @@ import { advanceUnitEntityDocDepth } from './docs.unit-doc-depth.js'
 import { resolveUnitEntity, unitContainerPath } from './docs.unit-entity.js'
 import { lockDocsHierarchy } from './docs.hierarchy.repository.js'
 import { resolveForProject } from '../preferences/index.js'
+import {
+  listEntityStatements,
+  renderBusinessRuleFieldsFromStatements,
+  stripBusinessRuleStatementFields,
+  syncBusinessRulePageStatements,
+} from '../software/index.js'
 import { parseFieldsMarkdown } from './docs.catalog.js'
 import {
   DOCS_INVALID_MARKDOC_CODE,
@@ -195,14 +201,46 @@ export async function checkState(
         },
       },
     })
-    const pages = rawPages.map(({ sections, revisions, ...page }) => ({
-      ...page,
-      fields: parseFieldsMarkdown(
+    const ruleEntityIds = [
+      ...new Set(
+        rawPages.flatMap((page) =>
+          page.unitKind === 'business-rule' && page.entityId
+            ? [page.entityId]
+            : []
+        )
+      ),
+    ]
+    const ruleStatements =
+      ruleEntityIds.length > 0
+        ? await listEntityStatements(tenantId, projectId, ruleEntityIds, 200)
+        : []
+    const statementsByEntity = new Map<string, typeof ruleStatements>()
+    for (const stmt of ruleStatements) {
+      const list = statementsByEntity.get(stmt.entityId) ?? []
+      list.push(stmt)
+      statementsByEntity.set(stmt.entityId, list)
+    }
+    const pages = rawPages.map(({ sections, revisions, ...page }) => {
+      const baseFields = parseFieldsMarkdown(
         revisions?.[0]?.sections?.[0]?.bodyMarkdown ??
           sections?.[0]?.bodyMarkdown ??
           null
-      ),
-    }))
+      )
+      const entityStatements =
+        page.unitKind === 'business-rule' && page.entityId
+          ? (statementsByEntity.get(page.entityId) ?? [])
+          : []
+      return {
+        ...page,
+        fields:
+          entityStatements.length > 0
+            ? renderBusinessRuleFieldsFromStatements(
+                baseFields,
+                entityStatements
+              )
+            : baseFields,
+      }
+    })
     return {
       profile: config?.profile
         ? (docsProjectProfileSchema.parse(config.profile) as DocsProjectProfile)
@@ -427,11 +465,15 @@ export async function writeBatch(
             ...(symbol ? { symbol } : {}),
             ...(hash ? { revision: hash } : {}),
           }))
+          const storedFields =
+            unit.kind === 'business-rule'
+              ? stripBusinessRuleStatementFields(unit.fields)
+              : unit.fields
           const sections = [
             {
               heading: 'Structured fields',
               markdown:
-                '```json\n' + JSON.stringify(unit.fields, null, 2) + '\n```',
+                '```json\n' + JSON.stringify(storedFields, null, 2) + '\n```',
             },
             ...unit.sections,
           ].map((section, order) => {
@@ -526,6 +568,19 @@ export async function writeBatch(
               unitStatus: page.unitStatus ?? target.unitStatus ?? null,
             },
           })
+          const owningEntityId = page.entityId ?? target.entityId ?? null
+          if (unit.kind === 'business-rule' && owningEntityId) {
+            await syncBusinessRulePageStatements(tx, {
+              tenantId,
+              projectId,
+              entityId: owningEntityId,
+              unitKey: unit.unitKey,
+              title: unit.title,
+              fields: unit.fields,
+              executionId: input.executionId,
+              at: BigInt(now),
+            })
+          }
           published.push({
             unitKey: unit.unitKey,
             pageId: page.id,

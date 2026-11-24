@@ -62,9 +62,9 @@ function row(id: string, overrides: Record<string, unknown> = {}) {
     kind: 'implementation',
     bodyMarkdown: '',
     objective: null,
-    predecessorBriefId: null,
-    lineageKind: null,
-    continuationReason: null,
+    parentBriefId: null,
+    parentSections: [],
+    currentRevision: 1,
     issuedAt: null,
     closedAt: null,
     authorExecutionId: null,
@@ -130,13 +130,13 @@ describe('createBrief overlap warnings', () => {
     ])
   })
 
-  it('excludes the predecessor lineage', async () => {
+  it('excludes the parent-child brief lineage', async () => {
     mocks.retrieveBrief.mockResolvedValue(
       row('parent', { runId: 'run_1', scopePaths: ['src/a'] })
     )
     mockCreated(
       row('child', {
-        predecessorBriefId: 'parent',
+        parentBriefId: 'parent',
         scopePaths: ['src/a'],
       })
     )
@@ -146,18 +146,17 @@ describe('createBrief overlap warnings', () => {
       candidate('other', ['src/a']),
     ])
     mocks.listProjectBriefLineage.mockResolvedValue([
-      { id: 'parent', predecessorBriefId: null },
-      { id: 'sibling', predecessorBriefId: 'parent' },
-      { id: 'child', predecessorBriefId: 'parent' },
-      { id: 'other', predecessorBriefId: null },
+      { id: 'parent', parentBriefId: null },
+      { id: 'sibling', parentBriefId: 'parent' },
+      { id: 'child', parentBriefId: 'parent' },
+      { id: 'other', parentBriefId: null },
     ])
     const result = await createBrief('org', 'run_1', {
       key: 'child',
       title: 'Child',
       bodyMarkdown: 'x',
       scopePaths: ['src/a'],
-      predecessorBriefId: 'parent',
-      lineageKind: 'continuation',
+      parentBriefId: 'parent',
     } as never)
     expect(result.data?.warnings.map((w) => w.briefId)).toEqual(['other'])
   })
@@ -206,9 +205,9 @@ describe('updateBrief overlap warnings', () => {
       candidate('other', ['src/a/b.ts'], 1),
     ])
     mocks.listProjectBriefLineage.mockResolvedValue([
-      { id: 'me', predecessorBriefId: null },
-      { id: 'descendant', predecessorBriefId: 'me' },
-      { id: 'other', predecessorBriefId: null },
+      { id: 'me', parentBriefId: null },
+      { id: 'descendant', parentBriefId: 'me' },
+      { id: 'other', parentBriefId: null },
     ])
     const result = await updateBrief('org', 'me', {
       scopePaths: ['src/a'],

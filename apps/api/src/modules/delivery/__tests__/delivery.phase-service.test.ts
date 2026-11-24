@@ -42,7 +42,7 @@ function brief(
   id: string,
   runId: string,
   createdAt: number,
-  status = 'dispatched'
+  options: { status?: string; parentBriefId?: string | null } = {}
 ) {
   return {
     id,
@@ -54,14 +54,14 @@ function brief(
     title: id,
     bodyMarkdown: '',
     objective: null,
-    predecessorBriefId: null,
-    lineageKind: null,
-    continuationReason: null,
+    parentBriefId: options.parentBriefId ?? null,
+    parentSections: [],
+    currentRevision: 1,
     issuedAt: null,
     closedAt: null,
     authorExecutionId: null,
     authorUserId: null,
-    status,
+    status: options.status ?? 'dispatched',
     scopePaths: [],
     forbiddenPaths: [],
     recommendedCapability: null,
@@ -171,19 +171,21 @@ describe('decision scope', () => {
 })
 
 describe('current phase brief', () => {
-  it('is the newest non-superseded brief across runs', () => {
+  it('is the newest top-level brief across runs, ignoring child briefs', () => {
     const current = selectCurrentBrief([
-      brief('b_run1_old', 'run_1', 100, 'superseded'),
+      brief('b_run1_child', 'run_1', 100, { parentBriefId: 'b_run1' }),
       brief('b_run1', 'run_1', 200),
       brief('b_run2', 'run_2', 300),
-      brief('b_run2_replaced', 'run_2', 400, 'superseded'),
+      brief('b_run2_child', 'run_2', 400, { parentBriefId: 'b_run2' }),
     ])
     expect(current?.id).toBe('b_run2')
   })
 
-  it('is null when every brief is superseded', () => {
+  it('is null when every brief is a child brief', () => {
     expect(
-      selectCurrentBrief([brief('b', 'run_1', 1, 'superseded')])
+      selectCurrentBrief([
+        brief('b', 'run_1', 1, { parentBriefId: 'b_parent' }),
+      ])
     ).toBeNull()
   })
 

@@ -26,6 +26,12 @@ import type {
 } from '../../db/generated/prisma/client.js'
 import { getError, type ProjectsError } from '../../http/errors.js'
 import * as projects from '../projects/index.js'
+import {
+  canReadProject,
+  listEntityStatements,
+  renderBusinessRuleFieldsFromStatements,
+  type KnowledgeActor,
+} from '../software/index.js'
 import * as tenants from '../tenants/index.js'
 import * as pages from './docs.repository.js'
 import * as repository from './docs.reads.repository.js'
@@ -35,6 +41,7 @@ import {
   buildSetMenu,
   createPlacer,
   generatorForSections,
+  parseFieldsMarkdown,
   selectPlacedPages,
   toPlacement,
 } from './docs.catalog.js'
@@ -251,13 +258,30 @@ function toRevision(row: DocsRevisionRow): DocsRevision {
   }
 }
 
-async function resolveScope(organizationId: string, projectRef: string) {
+async function resolveScope(
+  organizationId: string,
+  projectRef: string,
+  actor?: KnowledgeActor
+) {
   const tenant = await tenants.resolveTenant(organizationId)
   if (!tenant)
     return { data: null, error: getError('projects/tenant-not-found') }
   const project = await projects.resolveProject(tenant.id, projectRef)
   if (!project)
     return { data: null, error: getError('projects/project-not-found') }
+  if (actor && actor.kind !== 'service' && project.visibility === 'private') {
+    if (
+      !(await canReadProject(
+        {
+          id: project.id,
+          tenantId: project.tenantId,
+          visibility: project.visibility,
+        },
+        actor
+      ))
+    )
+      return { data: null, error: getError('projects/project-not-found') }
+  }
   return { data: { tenant, project }, error: null }
 }
 
@@ -276,9 +300,9 @@ export async function docsPageExists(
 export async function listNav(
   organizationId: string,
   projectRef: string,
-  options: { includeArchived?: boolean } = {}
+  options: { includeArchived?: boolean; actor?: KnowledgeActor } = {}
 ): Promise<ServiceResult<DocsNavPage[]>> {
-  const scope = await resolveScope(organizationId, projectRef)
+  const scope = await resolveScope(organizationId, projectRef, options.actor)
   if (!scope.data) return scope
   const includeArchived = Boolean(options.includeArchived)
   const rows = includeArchived
@@ -315,9 +339,9 @@ export async function listNav(
 export async function readCatalog(
   organizationId: string,
   projectRef: string,
-  options: { includeArchived?: boolean } = {}
+  options: { includeArchived?: boolean; actor?: KnowledgeActor } = {}
 ): Promise<ServiceResult<DocsCatalog>> {
-  const scope = await resolveScope(organizationId, projectRef)
+  const scope = await resolveScope(organizationId, projectRef, options.actor)
   if (!scope.data) return scope
   const { tenant, project } = scope.data
   const [entities, pages] = await Promise.all([
@@ -350,9 +374,9 @@ export async function readSetMenu(
   projectRef: string,
   setRef: string,
   productKey: string | null,
-  options: { includeArchived?: boolean } = {}
+  options: { includeArchived?: boolean; actor?: KnowledgeActor } = {}
 ): Promise<ServiceResult<DocsSetMenu>> {
-  const scope = await resolveScope(organizationId, projectRef)
+  const scope = await resolveScope(organizationId, projectRef, options.actor)
   if (!scope.data) return scope
   const { tenant, project } = scope.data
   const setKey = docsSetKeySchema.safeParse(setRef)
@@ -407,6 +431,7 @@ export async function retrieveDetail(
   pageRef: string,
   options: DocsPageReadOptions & {
     verifiedUserId?: string | null
+    actor?: KnowledgeActor
     /**
      * Who the read is for, or how to find out once the page is known to be
      * readable. Omitted by in-process callers, which receive every tier; the
@@ -422,7 +447,7 @@ export async function retrieveDetail(
     )
     if (!actor.data) return actor
   }
-  const scope = await resolveScope(organizationId, projectRef)
+  const scope = await resolveScope(organizationId, projectRef, options.actor)
   if (!scope.data) return scope
   const { tenant, project } = scope.data
   // Archived pages are excluded by resolvePageRef (LIVE_PAGE) and
@@ -537,6 +562,29 @@ export async function retrieveDetail(
           ]
         })
     : full.sections.map(toSection)
+  const renderedSections =
+    full.unitKind === 'business-rule' && full.entityId
+      ? await (async () => {
+          const statements = await listEntityStatements(
+            tenant.id,
+            project.id,
+            [full.entityId!],
+            50
+          )
+          if (statements.length === 0) return sections
+          return sections.map((section) => {
+            if (section.key !== 'fields') return section
+            const rendered = renderBusinessRuleFieldsFromStatements(
+              parseFieldsMarkdown(section.bodyMarkdown),
+              statements
+            )
+            return {
+              ...section,
+              bodyMarkdown: `\`\`\`json\n${JSON.stringify(rendered, null, 2)}\n\`\`\``,
+            }
+          })
+        })()
+      : sections
   const placer = createPlacer(
     await catalogRepository.listCatalogEntities(tenant.id, project.id)
   )
@@ -584,7 +632,7 @@ export async function retrieveDetail(
     },
     incomplete: full.entity?.docDepth === 'outline',
     page: toPage(full),
-    sections,
+    sections: renderedSections,
     parents,
   }
   return {
@@ -597,9 +645,10 @@ export async function listRevisions(
   organizationId: string,
   projectRef: string,
   pageRef: string,
-  limit: number
+  limit: number,
+  actor?: KnowledgeActor
 ): Promise<ServiceResult<DocsRevision[]>> {
-  const scope = await resolveScope(organizationId, projectRef)
+  const scope = await resolveScope(organizationId, projectRef, actor)
   if (!scope.data) return scope
   const { tenant, project } = scope.data
   const resolved = await pages.resolvePageRef(tenant.id, project.id, pageRef)
@@ -617,14 +666,15 @@ export async function listRevisions(
 export async function search(
   organizationId: string,
   projectRef: string,
-  query: string
+  query: string,
+  actor?: KnowledgeActor
 ): Promise<
   ServiceResult<{
     object: 'projects.docs-search-results'
     items: DocsSearchResult[]
   }>
 > {
-  const scope = await resolveScope(organizationId, projectRef)
+  const scope = await resolveScope(organizationId, projectRef, actor)
   if (!scope.data) return scope
   const { tenant, project } = scope.data
   const needle = query.trim().toLowerCase()

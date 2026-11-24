@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto'
 import type {
   SoftwareStatement,
   SoftwareStatementInput,
@@ -543,4 +544,297 @@ export async function listStatements(
     },
     error: null,
   }
+}
+
+const DEFAULT_RECOMMENDED_ANSWER = 'Confirm intended behaviour with the team.'
+
+/** Removes rule facts and open questions now owned by SoftwareStatement (D15). */
+export function stripBusinessRuleStatementFields(
+  fields: Record<string, unknown>
+): Record<string, unknown> {
+  const {
+    rule: _rule,
+    status: _status,
+    openQuestions: _openQuestions,
+    ...rest
+  } = fields
+  void _rule
+  void _status
+  void _openQuestions
+  return rest
+}
+
+/**
+ * Projects an entity's statements back onto a business-rule page's structured
+ * fields so SoftwareStatement is the single source of truth for rule text,
+ * status and open questions (D15).
+ */
+export function renderBusinessRuleFieldsFromStatements(
+  baseFields: Record<string, unknown>,
+  statements: readonly SoftwareStatement[]
+): Record<string, unknown> {
+  if (statements.length === 0) return baseFields
+  const rest = stripBusinessRuleStatementFields(baseFields)
+  const primary = statements.find((row) => row.kind !== 'unknown') ?? null
+  const openQuestions = statements
+    .filter(
+      (row) =>
+        row.question !== null &&
+        row.question.trim().length > 0 &&
+        !['agreed', 'rejected', 'retired'].includes(row.intent)
+    )
+    .map((row) => row.question!.trim())
+  const status = primary
+    ? primary.intent === 'agreed' || primary.intent === 'proposed'
+      ? 'specified'
+      : primary.intent === 'undecided' && primary.observed === 'matches'
+        ? 'observed'
+        : 'undefined'
+    : undefined
+  return {
+    ...rest,
+    ...(primary ? { rule: primary.statement, status } : {}),
+    ...(openQuestions.length > 0 ? { openQuestions } : {}),
+  }
+}
+
+/**
+ * Moves a business-rule unit write's rule fact and open questions into
+ * SoftwareStatement rows on the owning entity (D15). Never overwrites a
+ * person-agreed or person-rejected statement (D02).
+ */
+export async function syncBusinessRulePageStatements(
+  tx: Prisma.TransactionClient,
+  input: {
+    tenantId: string
+    projectId: string
+    entityId: string
+    unitKey: string
+    title: string
+    fields: Record<string, unknown>
+    executionId?: string
+    at: bigint
+  }
+): Promise<void> {
+  const actor: KnowledgeActor = input.executionId
+    ? {
+        kind: 'agent',
+        userId: null,
+        executionId: input.executionId,
+        delegatedProjectId: null,
+      }
+    : {
+        kind: 'service',
+        userId: null,
+        executionId: null,
+        delegatedProjectId: null,
+      }
+  const rule =
+    typeof input.fields.rule === 'string' ? input.fields.rule.trim() : ''
+  const rawStatus =
+    typeof input.fields.status === 'string' ? input.fields.status : ''
+  if (rule) {
+    const ruleKey = slug(input.unitKey.replace(/^business-rule:/, ''))
+    const desiredIntent = rawStatus === 'specified' ? 'proposed' : 'undecided'
+    const desiredObserved = rawStatus === 'undefined' ? 'unknown' : 'matches'
+    const desiredTitle = input.title.trim().slice(0, 160) || 'Business rule'
+    const existing = await tx.softwareStatement.findUnique({
+      where: {
+        tenantId_entityId_key: {
+          tenantId: input.tenantId,
+          entityId: input.entityId,
+          key: ruleKey,
+        },
+      },
+    })
+    if (!existing) {
+      const created = await tx.softwareStatement.create({
+        data: {
+          id: generateId('softwareStatement'),
+          tenantId: input.tenantId,
+          projectId: input.projectId,
+          entityId: input.entityId,
+          key: ruleKey,
+          kind: 'rule',
+          title: desiredTitle,
+          statement: rule,
+          scope: 'organization',
+          intent: desiredIntent,
+          observed: desiredObserved,
+          risk: 'low',
+          createdByUserId: null,
+          createdByExecutionId: actor.executionId,
+          createdAt: input.at,
+          updatedAt: input.at,
+        },
+      })
+      await recordKnowledgeEvent(tx, {
+        tenantId: input.tenantId,
+        projectId: input.projectId,
+        actor,
+        entityType: 'software-statement',
+        entityId: created.id,
+        eventType: 'software_statement.created',
+        at: input.at,
+        metadata: {
+          entityId: input.entityId,
+          kind: created.kind,
+          intent: created.intent,
+        },
+      })
+    } else if (
+      existing.intent !== 'agreed' &&
+      existing.intent !== 'rejected' &&
+      (existing.statement !== rule ||
+        existing.title !== desiredTitle ||
+        existing.intent !== desiredIntent ||
+        existing.observed !== desiredObserved)
+    ) {
+      await tx.softwareStatementRevision.create({
+        data: {
+          id: generateId('softwareStatementRevision'),
+          tenantId: input.tenantId,
+          statementId: existing.id,
+          revision: existing.revision,
+          content: revisionContent(existing),
+          note: `Synced from ${input.unitKey}`,
+          createdByUserId: null,
+          createdByExecutionId: actor.executionId,
+          createdAt: input.at,
+        },
+      })
+      const textChanged = existing.statement !== rule
+      const updated = await tx.softwareStatement.update({
+        where: { id: existing.id },
+        data: {
+          title: desiredTitle,
+          statement: rule,
+          intent: desiredIntent,
+          observed:
+            existing.observed === 'differs' ? existing.observed : desiredObserved,
+          ...(textChanged ? { reviewedByUserId: null, reviewedAt: null } : {}),
+          revision: existing.revision + 1,
+          updatedAt: input.at,
+        },
+      })
+      await recordKnowledgeEvent(tx, {
+        tenantId: input.tenantId,
+        projectId: input.projectId,
+        actor,
+        entityType: 'software-statement',
+        entityId: updated.id,
+        eventType: 'software_statement.updated',
+        at: input.at,
+        metadata: {
+          revision: updated.revision,
+          intent: updated.intent,
+          observed: updated.observed,
+        },
+      })
+    }
+  }
+
+  if (Array.isArray(input.fields.openQuestions)) {
+    for (const raw of input.fields.openQuestions) {
+      const question = typeof raw === 'string' ? raw.trim() : ''
+      if (!question || question.toLowerCase() === 'none') continue
+      const questionKey = `q-${createHash('sha256').update(question).digest('hex').slice(0, 12)}`
+      const existing = await tx.softwareStatement.findUnique({
+        where: {
+          tenantId_entityId_key: {
+            tenantId: input.tenantId,
+            entityId: input.entityId,
+            key: questionKey,
+          },
+        },
+      })
+      if (existing) continue
+      const created = await tx.softwareStatement.create({
+        data: {
+          id: generateId('softwareStatement'),
+          tenantId: input.tenantId,
+          projectId: input.projectId,
+          entityId: input.entityId,
+          key: questionKey,
+          kind: 'unknown',
+          title: question.slice(0, 160),
+          statement: question,
+          scope: 'organization',
+          intent: 'undecided',
+          observed: 'unknown',
+          risk: 'low',
+          question,
+          recommendedAnswer: DEFAULT_RECOMMENDED_ANSWER,
+          createdByUserId: null,
+          createdByExecutionId: actor.executionId,
+          createdAt: input.at,
+          updatedAt: input.at,
+        },
+      })
+      await recordKnowledgeEvent(tx, {
+        tenantId: input.tenantId,
+        projectId: input.projectId,
+        actor,
+        entityType: 'software-statement',
+        entityId: created.id,
+        eventType: 'software_statement.created',
+        at: input.at,
+        metadata: {
+          entityId: input.entityId,
+          kind: created.kind,
+          intent: created.intent,
+        },
+      })
+    }
+  }
+}
+
+/** Bounded serialized statements (with derived four facts) for a set of entities. */
+export async function listEntityStatements(
+  tenantId: string,
+  projectId: string,
+  entityIds: readonly string[],
+  limit = 50
+): Promise<SoftwareStatement[]> {
+  if (entityIds.length === 0) return []
+  const rows = await prisma.softwareStatement.findMany({
+    where: {
+      tenantId,
+      projectId,
+      entityId: { in: [...new Set(entityIds)] },
+      archivedAt: null,
+    },
+    orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+    take: limit,
+  })
+  return serializeStatements(tenantId, rows)
+}
+
+/** Bounded undecided statements or open-question statements for a project or entity set. */
+export function listUndecidedStatements(
+  tenantId: string,
+  projectId: string,
+  options: { entityIds?: readonly string[]; limit?: number } = {}
+) {
+  if (options.entityIds && options.entityIds.length === 0)
+    return Promise.resolve([])
+  return prisma.softwareStatement.findMany({
+    where: {
+      tenantId,
+      projectId,
+      archivedAt: null,
+      ...(options.entityIds
+        ? { entityId: { in: [...new Set(options.entityIds)] } }
+        : {}),
+      OR: [
+        { intent: 'undecided' },
+        {
+          question: { not: null },
+          intent: { notIn: ['agreed', 'rejected', 'retired'] },
+        },
+      ],
+    },
+    orderBy: [{ updatedAt: 'desc' }, { id: 'asc' }],
+    take: options.limit ?? 200,
+  })
 }

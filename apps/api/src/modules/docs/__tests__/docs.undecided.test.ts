@@ -153,8 +153,8 @@ describe('Docs undecided', () => {
       'run-rule',
       expect.objectContaining({
         title: 'Decide: Refunds after 30 days',
-        contextMarkdown:
-          'The code currently does this: Refunds after 30 days. No person stated it. Source: src/refunds.ts.',
+        bodyMarkdown:
+          'The code currently does this: Refunds after 30 days. No person stated it. Source: src/refunds.ts.\n\nRefunds after 30 days',
         status: 'proposed',
         sourceRef: undecidedSourceRef(id),
       }),

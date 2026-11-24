@@ -297,7 +297,15 @@ describe('scope enforcement', () => {
     expect(mocks.listPortfolioProjects).toHaveBeenCalledWith(
       ORG,
       { v: 1, status: ['active'] },
-      { cursor: '250' }
+      {
+        cursor: '250',
+        actor: {
+          kind: 'person',
+          userId: USER,
+          executionId: null,
+          delegatedProjectId: null,
+        },
+      }
     )
   })
 
