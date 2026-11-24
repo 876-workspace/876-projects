@@ -1,0 +1,231 @@
+{
+  "schemaVersion": 1,
+  "importedAt": 1795489423,
+  "project": "PROJ",
+  "planId": "wpg_12461de0df6d4fffb495f6cf802debce",
+  "runId": "imprun_97047f41c5114a009dfcc609764c5b78",
+  "issueId": "iss_68b93fc5e0624f9aba346fc5eec518d2",
+  "goalId": "ms_508e086a0c8d470a9f2448db36fc0a87",
+  "files": {
+    "plan.md": {
+      "kind": "plan",
+      "id": "wpg_12461de0df6d4fffb495f6cf802debce",
+      "action": "updated"
+    },
+    "plan.md#goal": {
+      "kind": "goal",
+      "id": "ms_508e086a0c8d470a9f2448db36fc0a87",
+      "action": "unchanged"
+    },
+    "plan.md#issue": {
+      "kind": "issue",
+      "id": "iss_68b93fc5e0624f9aba346fc5eec518d2",
+      "action": "updated"
+    },
+    "briefs/01-workers-survive.md": {
+      "kind": "brief",
+      "id": "impbrf_e88d8d059aa249b49c853df5d460cfaa",
+      "action": "unchanged"
+    },
+    "briefs/02-docs-publish-and-show.md": {
+      "kind": "brief",
+      "id": "impbrf_2c87638c546c46cf9441c2fb4d8acc6a",
+      "action": "unchanged"
+    },
+    "briefs/03-knowledge-data-model.md": {
+      "kind": "brief",
+      "id": "impbrf_cfa56642158042cf946b3864b6ee1426",
+      "action": "unchanged"
+    },
+    "briefs/00-shared-rules.md": {
+      "kind": "brief",
+      "id": "impbrf_7bea13d5fdc34432b0523c7e322fdd0a",
+      "action": "unchanged"
+    },
+    "briefs/04-decisions-and-glossary.md": {
+      "kind": "brief",
+      "id": "impbrf_3848bbc38d734dd4843e5b23e0166391",
+      "action": "unchanged"
+    },
+    "briefs/05-one-brief.md": {
+      "kind": "brief",
+      "id": "impbrf_c0cf823c906244c397f4f28e23fbce86",
+      "action": "updated"
+    },
+    "briefs/06-module-pages.md": {
+      "kind": "brief",
+      "id": "impbrf_47e6abe386004014b67fd0ac57743fd7",
+      "action": "unchanged"
+    },
+    "briefs/07-quotes-and-invoices.md": {
+      "kind": "brief",
+      "id": "impbrf_7e5c7120264e425284672ae251427a5f",
+      "action": "updated"
+    },
+    "briefs/08-daily-review.md": {
+      "kind": "brief",
+      "id": "impbrf_74fe1ce2e2b7462481a4ae565d8655de",
+      "action": "unchanged"
+    },
+    "briefs/09-contract-words.md": {
+      "kind": "brief",
+      "id": "impbrf_f043ca811a7f4b55b4defecf7a16b0af",
+      "action": "updated"
+    },
+    "briefs/10-references.md": {
+      "kind": "brief",
+      "id": "impbrf_d6f4f3cd694e4fb493aa184ab40b51ae",
+      "action": "updated"
+    },
+    "briefs/11-people-and-projects.md": {
+      "kind": "brief",
+      "id": "impbrf_f58df55229fc44269882c5cf34a851c3",
+      "action": "updated"
+    },
+    "briefs/12-remaining-books.md": {
+      "kind": "brief",
+      "id": "impbrf_454979288f8147ee8d081821e023cf5e",
+      "action": "unchanged"
+    },
+    "briefs/13-document-deploy-finalize.md": {
+      "kind": "brief",
+      "id": "impbrf_58a5d428fdc5444c8f5788f6d975fe62",
+      "action": "unchanged"
+    },
+    "decisions/D01-content-before-polish.md": {
+      "kind": "decision",
+      "id": "impdec_5c66acb9802b4409a1d990f69657b4a0",
+      "action": "unchanged"
+    },
+    "decisions/D02-four-kinds-of-truth.md": {
+      "kind": "decision",
+      "id": "impdec_79950ba38acd41a7ab8e75b2eb73a960",
+      "action": "unchanged"
+    },
+    "decisions/D03-extend-the-software-model.md": {
+      "kind": "decision",
+      "id": "impdec_0f77139d9b0f4bdbb41f9a53373c241b",
+      "action": "unchanged"
+    },
+    "decisions/D04-git-owns-decisions-and-terms.md": {
+      "kind": "decision",
+      "id": "impdec_f467d561b46240c3a10ceabf2c6daded",
+      "action": "unchanged"
+    },
+    "decisions/D05-short-decisions.md": {
+      "kind": "decision",
+      "id": "impdec_4c74533e7cc648f78502cd274946dc0a",
+      "action": "unchanged"
+    },
+    "decisions/D06-one-brief-per-phase.md": {
+      "kind": "decision",
+      "id": "impdec_0c5a838be4dc4a93b0008663d175fe9f",
+      "action": "unchanged"
+    },
+    "decisions/D07-words-in-code-schemas.md": {
+      "kind": "decision",
+      "id": "impdec_c4513296754c44759eb58a187cf0a0b6",
+      "action": "unchanged"
+    },
+    "decisions/D08-generated-references.md": {
+      "kind": "decision",
+      "id": "impdec_e508dc8d2ff44abfb6f44e24abed9283",
+      "action": "unchanged"
+    },
+    "decisions/D09-earlier-pages-are-sources.md": {
+      "kind": "decision",
+      "id": "impdec_a6125db7fd6b4d6eaefd66809af910cd",
+      "action": "unchanged"
+    },
+    "decisions/D10-one-projects-project.md": {
+      "kind": "decision",
+      "id": "impdec_9257b3174fdf4f1187683d7cfd276d24",
+      "action": "unchanged"
+    },
+    "decisions/D11-project-visibility.md": {
+      "kind": "decision",
+      "id": "impdec_17a48cba1c7d4fd0bbe5849ff1269bba",
+      "action": "updated"
+    },
+    "decisions/D12-five-questions.md": {
+      "kind": "decision",
+      "id": "impdec_8b2137c293cc4461810245aced4313e9",
+      "action": "unchanged"
+    },
+    "decisions/D13-database-sweep-after-new-tables.md": {
+      "kind": "decision",
+      "id": "impdec_96643b4cd6c94943a0d1355720a7b050",
+      "action": "unchanged"
+    },
+    "decisions/D14-left-out.md": {
+      "kind": "decision",
+      "id": "impdec_e5b0aa19875747e4aa11a2d6247bddab",
+      "action": "unchanged"
+    },
+    "decisions/D15-one-home-for-a-rule.md": {
+      "kind": "decision",
+      "id": "impdec_f37b357bb50f44f9b9736cc27d0898ed",
+      "action": "unchanged"
+    },
+    "decisions/D16-catalog-fills-itself.md": {
+      "kind": "decision",
+      "id": "impdec_53744bdaefe14649be8c580022e11b6e",
+      "action": "unchanged"
+    },
+    "runbook.md": {
+      "kind": "runbook",
+      "id": "pdoc_55267f9bd08e456bb8c5ca13f2412e90",
+      "action": "unchanged"
+    },
+    "research/decisions-glossary-briefs-access.md": {
+      "kind": "research",
+      "id": "pdoc_9f8f301498744c3095c64bf22f979a89",
+      "action": "unchanged"
+    },
+    "research/invoice-understanding-survey.md": {
+      "kind": "research",
+      "id": "pdoc_74bcf93b3f95444fa14265ed97e16229",
+      "action": "unchanged"
+    },
+    "research/reference-documentation-components.md": {
+      "kind": "research",
+      "id": "pdoc_e2eeea1a91fa42749a343c1299e5ac98",
+      "action": "unchanged"
+    },
+    "research/software-understanding-features.md": {
+      "kind": "research",
+      "id": "pdoc_07726253b68f4138be2bf461aac9ccc4",
+      "action": "unchanged"
+    },
+    "references/chatgpt-proposal.md": {
+      "kind": "reference",
+      "id": "pdoc_d13471c3a74e414a80539e08a2849da5",
+      "action": "unchanged"
+    },
+    "references/research-briefs/00-shared-rules.md": {
+      "kind": "reference",
+      "id": "pdoc_9ff5166b136547d68a0e87dd09cd8da5",
+      "action": "unchanged"
+    },
+    "references/research-briefs/01-software-understanding-features.md": {
+      "kind": "reference",
+      "id": "pdoc_29cba329d4d04965a2b4095a5a36e71b",
+      "action": "unchanged"
+    },
+    "references/research-briefs/02-reference-documentation-components.md": {
+      "kind": "reference",
+      "id": "pdoc_d53b8c41c08349048ae8ceb8af364faf",
+      "action": "unchanged"
+    },
+    "references/research-briefs/03-decisions-glossary-briefs-access.md": {
+      "kind": "reference",
+      "id": "pdoc_c037c941a7c74488818d4e0d1f219c31",
+      "action": "unchanged"
+    },
+    "references/research-briefs/04-invoice-understanding-survey.md": {
+      "kind": "reference",
+      "id": "pdoc_6e0371f1914646719278c250c3a73e59",
+      "action": "unchanged"
+    }
+  }
+}
