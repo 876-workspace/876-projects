@@ -26,6 +26,7 @@ export {
   type KnownEntity,
 } from './docs.known.js'
 export { checkUnits } from './docs.units.js'
+export { migrateBusinessRulePagesToStatements } from './docs.units.repository.js'
 export { lintUnitWarnings } from './docs.content-contracts.js'
 export { parseFieldsMarkdown } from './docs.catalog.js'
 export * from './docs.routes.js'

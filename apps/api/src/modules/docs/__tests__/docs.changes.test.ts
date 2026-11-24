@@ -11,13 +11,19 @@ const mocks = vi.hoisted(() => ({
   reports: vi.fn(),
   pages: vi.fn(),
   decisions: vi.fn(),
+  behaviourChanges: vi.fn(),
+  canReadProject: vi.fn(),
 }))
 vi.mock('../../releases/index.js', () => ({
   shippedStateForIssues: async () => new Map(),
 }))
 vi.mock('../../tenants/index.js', () => ({ resolveTenant: mocks.tenant }))
 vi.mock('../../projects/index.js', () => ({ resolveProject: mocks.project }))
+vi.mock('../../behaviour/index.js', () => ({
+  listBehaviourChangesForIssues: mocks.behaviourChanges,
+}))
 vi.mock('../../software/index.js', () => ({
+  canReadProject: mocks.canReadProject,
   findEntityById: mocks.entity,
   findEntityByKey: mocks.entityByKey,
 }))
@@ -40,6 +46,7 @@ const run = (id: string, completedAt: number) => ({
   completedAt: BigInt(completedAt),
   startedAt: BigInt(completedAt - 100),
   createdAt: BigInt(completedAt - 200),
+  issueId: `iss_${id}`,
   issue: { identifier: `PROJ-${id}` },
 })
 
@@ -63,6 +70,8 @@ beforeEach(() => {
   mocks.reports.mockResolvedValue([])
   mocks.pages.mockResolvedValue([])
   mocks.decisions.mockResolvedValue([])
+  mocks.behaviourChanges.mockResolvedValue([])
+  mocks.canReadProject.mockResolvedValue(true)
 })
 
 describe('Docs changes', () => {
@@ -211,5 +220,60 @@ describe('Docs changes', () => {
     const result = await changes('org', 'project', { entity: 'missing' })
     expect(result.data).toBeNull()
     expect(result.error).not.toBeNull()
+  })
+
+  it('attaches issue behaviour changes scoped to the entity tree and hides private projects', async () => {
+    const inScope = {
+      object: 'projects.behaviour-change' as const,
+      id: 'bchg_1',
+      projectId: 'project',
+      entityId: 'part',
+      statementId: null,
+      category: 'changed' as const,
+      summary: 'Voided invoices now release credit.',
+      before: 'Credit stayed locked.',
+      after: 'Credit is released immediately.',
+      risk: 'high' as const,
+      pullRequest: null,
+      commit: null,
+      issueId: 'iss_b',
+      needsReview: true,
+      reviewedByUserId: null,
+      reviewedAt: null,
+      surprised: false,
+      createdAt: 1990,
+      updatedAt: 1990,
+    }
+    const outOfScope = {
+      ...inScope,
+      id: 'bchg_2',
+      entityId: 'other',
+      summary: 'Unrelated module change',
+    }
+    mocks.behaviourChanges.mockResolvedValue([inScope, outOfScope])
+
+    const scoped = await changes('org', 'project', { entity: 'app' })
+    expect(scoped.error).toBeNull()
+    expect(mocks.behaviourChanges).toHaveBeenCalledWith('tenant', 'project', [
+      'iss_b',
+      'iss_a',
+    ])
+    expect(scoped.data?.entries[0]?.behaviourChanges).toEqual([inScope])
+    expect(scoped.data?.entries[1]?.behaviourChanges).toEqual([])
+
+    mocks.project.mockResolvedValue({
+      id: 'project',
+      tenantId: 'tenant',
+      visibility: 'private',
+    })
+    mocks.canReadProject.mockResolvedValue(false)
+    const denied = await changes('org', 'project', {}, {
+      kind: 'person',
+      userId: 'usr_outsider',
+      executionId: null,
+      delegatedProjectId: null,
+    })
+    expect(denied.data).toBeNull()
+    expect(denied.error?.code).toBe('projects/project-not-found')
   })
 })

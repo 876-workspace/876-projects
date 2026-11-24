@@ -49,6 +49,7 @@ describe('ReleaseShippedPill and surface integrations', () => {
     const whyData: DocsWhy = {
       object: 'projects.docs-why',
       decisions: [],
+      statements: [],
       changedBy: [
         {
           runId: 'run_1',
@@ -81,6 +82,7 @@ describe('ReleaseShippedPill and surface integrations', () => {
           howItWorks: null,
           pages: [],
           decisions: [],
+          behaviourChanges: [],
         },
       ],
     }

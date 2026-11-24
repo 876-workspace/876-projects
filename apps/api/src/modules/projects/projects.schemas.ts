@@ -57,6 +57,7 @@ export const projectMemberRoleSchema = z.enum(['lead', 'editor', 'member', 'view
 export const listProjectsQuerySchema = z
   .strictObject({
     status: projectStatusSchema.optional(),
+    visibility: projectVisibilitySchema.optional(),
     lead: z.string().trim().min(1).optional(),
     q: z.string().trim().min(1).optional(),
     include_archived: z.enum(['true', 'false']).optional(),

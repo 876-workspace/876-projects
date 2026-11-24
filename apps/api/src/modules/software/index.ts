@@ -3,6 +3,7 @@ export { createKnowledgeRouter } from './knowledge.routes.js'
 export {
   actorFromRequest,
   canReadProject,
+  canWriteProject,
   hiddenProjectIds,
   type KnowledgeActor,
 } from './knowledge.actor.js'

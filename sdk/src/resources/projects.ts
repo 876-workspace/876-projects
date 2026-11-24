@@ -50,6 +50,7 @@ function toQueryString(params?: ListProjectsQuery): string {
   if (!params) return ''
   const search = new URLSearchParams()
   if (params.status) search.set('status', params.status)
+  if (params.visibility) search.set('visibility', params.visibility)
   if (params.lead) search.set('lead', params.lead)
   if (params.q) search.set('q', params.q)
   if (typeof params.includeArchived === 'boolean') {

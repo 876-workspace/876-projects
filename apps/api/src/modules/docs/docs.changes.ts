@@ -6,7 +6,13 @@ import { extractSections, findTemplate } from '@876/projects/guidance'
 import { getError } from '../../http/errors.js'
 import * as tenants from '../tenants/index.js'
 import * as projects from '../projects/index.js'
-import { findEntityById, findEntityByKey } from '../software/index.js'
+import { listBehaviourChangesForIssues } from '../behaviour/index.js'
+import {
+  canReadProject,
+  findEntityById,
+  findEntityByKey,
+  type KnowledgeActor,
+} from '../software/index.js'
 import { shippedStateForIssues } from '../releases/index.js'
 import * as repository from './docs.changes.repository.js'
 
@@ -15,6 +21,7 @@ const OUTCOME_MAX = 600
 const HOW_IT_WORKS_MAX = 4000
 const MAX_PAGES_PER_RUN = 50
 const MAX_DECISIONS_PER_RUN = 50
+const MAX_BEHAVIOUR_CHANGES_PER_RUN = 20
 
 function parseCursor(value: string | undefined): repository.RunCursor | null {
   if (!value) return null
@@ -82,7 +89,8 @@ function orderReports<
 export async function changes(
   organizationId: string,
   projectRef: string,
-  query: { entity?: string; limit?: number; startingAfter?: string }
+  query: { entity?: string; limit?: number; startingAfter?: string },
+  actor?: KnowledgeActor
 ) {
   const tenant = await tenants.resolveTenant(organizationId)
   if (!tenant)
@@ -90,6 +98,23 @@ export async function changes(
   const project = await projects.resolveProject(tenant.id, projectRef)
   if (!project)
     return { data: null, error: getError('projects/project-not-found') }
+  if (
+    actor &&
+    actor.kind !== 'service' &&
+    (project.visibility === 'private' || actor.delegatedProjectId)
+  ) {
+    if (
+      !(await canReadProject(
+        {
+          id: project.id,
+          tenantId: project.tenantId ?? tenant.id,
+          visibility: project.visibility ?? 'organization',
+        },
+        actor
+      ))
+    )
+      return { data: null, error: getError('projects/project-not-found') }
+  }
   let scope: Set<string> | null = null
   if (query.entity) {
     const entity =
@@ -154,15 +179,22 @@ export async function changes(
         ? formatCursor(lastScanned)
         : null
   const runIds = page.map((run) => run.id)
-  const [reports, revisions, decisions] = await Promise.all([
+  const issueIds = page.map((run) => run.issueId).filter(Boolean)
+  const [reports, revisions, decisions, behaviourChanges] = await Promise.all([
     repository.listFinalReports(tenant.id, runIds),
     repository.listRunPages(tenant.id, project.id, runIds),
     repository.listRunDecisions(tenant.id, runIds),
+    listBehaviourChangesForIssues(tenant.id, project.id, issueIds),
   ])
-  const shipped = await shippedStateForIssues(
-    tenant.id,
-    page.map((run) => run.issueId)
-  )
+  const changesByIssue = new Map<string, typeof behaviourChanges>()
+  for (const change of behaviourChanges) {
+    if (!change.issueId) continue
+    if (scope && change.entityId && !scope.has(change.entityId)) continue
+    const list = changesByIssue.get(change.issueId) ?? []
+    if (list.length < MAX_BEHAVIOUR_CHANGES_PER_RUN) list.push(change)
+    changesByIssue.set(change.issueId, list)
+  }
+  const shipped = await shippedStateForIssues(tenant.id, issueIds)
   const entries: DocsChangeEntry[] = page.map((run) => {
     const runReports = orderReports(
       reports.filter((report) => report.execution.runId === run.id)
@@ -199,6 +231,7 @@ export async function changes(
           displayId: decision.displayId,
           title: decision.title,
         })),
+      behaviourChanges: changesByIssue.get(run.issueId) ?? [],
     }
   })
   return {

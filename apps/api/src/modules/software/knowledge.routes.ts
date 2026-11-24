@@ -36,5 +36,10 @@ export function createKnowledgeRouter(): Router {
   router.get('/lifecycles', readGuard, controller.listLifecycles)
   router.put('/lifecycles', writeGuard, controller.replaceLifecycle)
   router.get('/lifecycles/:entityRef', readGuard, controller.getLifecycle)
+  router.get('/walkthroughs', readGuard, controller.listWalkthroughs)
+  router.post('/walkthroughs', writeGuard, controller.createWalkthrough)
+  router.get('/walkthroughs/:id', readGuard, controller.getWalkthrough)
+  router.patch('/walkthroughs/:id', writeGuard, controller.updateWalkthrough)
+  router.delete('/walkthroughs/:id', writeGuard, controller.deleteWalkthrough)
   return router
 }

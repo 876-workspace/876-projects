@@ -74,6 +74,7 @@ export const statementScopeSchema = z.enum(STATEMENT_SCOPES)
 export const statementIntentSchema = z.enum(STATEMENT_INTENTS)
 export const statementObservedSchema = z.enum(STATEMENT_OBSERVATIONS)
 export const knowledgeRiskSchema = z.enum(KNOWLEDGE_RISKS)
+export type KnowledgeRisk = z.infer<typeof knowledgeRiskSchema>
 export const settingValueTypeSchema = z.enum(SETTING_VALUE_TYPES)
 export const settingEffectSchema = z.enum(SETTING_EFFECTS)
 export const behaviourCategorySchema = z.enum(BEHAVIOUR_CATEGORIES)
@@ -604,6 +605,90 @@ export const knowledgeSourceInputSchema = z.strictObject({
     .describe('Current synchronization state of the tracked file.'),
 })
 export type KnowledgeSourceInput = z.infer<typeof knowledgeSourceInputSchema>
+
+// -- Walkthroughs -----------------------------------------------------------
+
+export const walkthroughStepSchema = z.object({
+  id: z.string(),
+  position: z.number().int().nonnegative(),
+  instruction: z.string(),
+  expected: z.string(),
+  attachmentId: z.string().nullable(),
+})
+export type WalkthroughStep = z.infer<typeof walkthroughStepSchema>
+
+export const walkthroughSchema = z.object({
+  object: z.literal('projects.walkthrough'),
+  id: z.string(),
+  projectId: z.string(),
+  entityId: z.string(),
+  title: z.string(),
+  demoOrganizationNote: z.string().nullable(),
+  steps: z.array(walkthroughStepSchema),
+  createdAt: z.number(),
+  updatedAt: z.number(),
+})
+export type Walkthrough = z.infer<typeof walkthroughSchema>
+export const walkthroughListSchema = createListSchema(walkthroughSchema)
+
+export const walkthroughStepInputSchema = z.strictObject({
+  instruction: text(2000).describe(
+    'Plain-language instruction for the person running this step.'
+  ),
+  expected: text(2000).describe(
+    'Expected visible outcome after carrying out the instruction.'
+  ),
+  attachmentId: ref
+    .nullable()
+    .optional()
+    .describe('Optional AttachmentLink ID in the same Project for this step.'),
+})
+export type WalkthroughStepInput = z.infer<typeof walkthroughStepInputSchema>
+
+export const walkthroughInputSchema = z.strictObject({
+  entity: ref.describe('Software Entity ID, key or slug.'),
+  title: text(300).describe('Short title naming the walkthrough.'),
+  demoOrganizationNote: optionalText(2000)
+    .optional()
+    .describe('Optional note describing the demo organization or setup.'),
+  steps: z
+    .array(walkthroughStepInputSchema)
+    .min(1)
+    .max(50)
+    .describe('Ordered steps of the walkthrough.'),
+})
+export type WalkthroughInput = z.infer<typeof walkthroughInputSchema>
+
+export const walkthroughPatchSchema = z
+  .strictObject({
+    title: text(300)
+      .optional()
+      .describe('Updated short title naming the walkthrough.'),
+    demoOrganizationNote: optionalText(2000)
+      .optional()
+      .describe('Updated demo organization or setup note.'),
+    steps: z
+      .array(walkthroughStepInputSchema)
+      .min(1)
+      .max(50)
+      .optional()
+      .describe('Complete replacement ordered steps of the walkthrough.'),
+  })
+  .refine(
+    (value) =>
+      value.title !== undefined ||
+      value.demoOrganizationNote !== undefined ||
+      value.steps !== undefined,
+    'Provide at least one field to update.'
+  )
+export type WalkthroughPatch = z.infer<typeof walkthroughPatchSchema>
+
+export const walkthroughDeletedSchema = z.object({
+  object: z.literal('projects.walkthrough'),
+  id: z.string(),
+  deleted: z.literal(true),
+})
+export type WalkthroughDeleted = z.infer<typeof walkthroughDeletedSchema>
 
 // -- The derived read model -------------------------------------------------
 

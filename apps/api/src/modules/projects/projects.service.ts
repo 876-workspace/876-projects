@@ -293,6 +293,7 @@ export async function list(
 
   const options: repository.ListProjectsOptions = {
     status: query.status,
+    visibility: query.visibility,
     lead: query.lead,
     q: query.q,
     includeArchived,
@@ -307,6 +308,7 @@ export async function list(
   const pagedRows = hasMore ? rows.slice(0, limit) : rows
   const totalCount = await repository.count(tenant.id, {
     status: query.status,
+    visibility: query.visibility,
     lead: query.lead,
     q: query.q,
     includeArchived,

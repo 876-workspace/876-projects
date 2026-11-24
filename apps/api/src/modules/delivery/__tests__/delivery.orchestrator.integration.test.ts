@@ -157,21 +157,17 @@ describe.runIf(process.env.PROJECTS_DELIVERY_DB_TESTS === '1')(
         })
       expect(brief.status, JSON.stringify(brief.body)).toBe(201)
       const retry = await request(app)
-        .post(`${base}/delivery/runs/${runId}/briefs`)
+        .patch(`${base}/delivery/briefs/${brief.body.data.id}`)
         .set(auth)
         .send({
-          key: 'retry-results',
           title: 'Retry results',
-          stepId: phase.body.data.id,
           bodyMarkdown: 'Continue with the missing verification.',
-          predecessorBriefId: brief.body.data.id,
-          lineageKind: 'continuation',
-          continuationReason: 'Complete verification evidence',
+          note: 'Complete verification evidence',
           scopePaths: ['src/server/modules/results'],
           forbiddenPaths: ['src/server/providers'],
           executionId,
         })
-      expect(retry.status, JSON.stringify(retry.body)).toBe(201)
+      expect(retry.status, JSON.stringify(retry.body)).toBe(200)
       const context = await request(app)
         .get(`${base}/delivery/briefs/${retry.body.data.id}/context`)
         .set(auth)
@@ -181,8 +177,8 @@ describe.runIf(process.env.PROJECTS_DELIVERY_DB_TESTS === '1')(
         description: 'Users can inspect verified results.',
       })
       expect(context.body.data.brief).toMatchObject({
-        predecessorBriefId: brief.body.data.id,
-        continuationReason: 'Complete verification evidence',
+        id: brief.body.data.id,
+        currentRevision: 2,
         scopePaths: ['src/server/modules/results'],
         forbiddenPaths: ['src/server/providers'],
       })

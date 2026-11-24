@@ -33,6 +33,7 @@ import * as coverageService from './docs.coverage.js'
 import * as projectConfigService from './docs.project-config.js'
 import * as mergeService from './docs.merge.js'
 import * as reads from './docs.reads.js'
+import * as pageReads from './docs.page-reads.js'
 import { resolveDocsReadScope } from './docs.reads.scope.js'
 import * as revisions from './docs.revisions.js'
 import {
@@ -206,6 +207,7 @@ export async function why(req: Request, res: Response) {
     res,
     await readWhy(params.organizationId, params.projectId, query.entity, {
       canReadPlans: modules?.includes('delivery') ?? false,
+      actor: actorFromRequest(req, res),
     })
   )
 }
@@ -221,7 +223,12 @@ export async function changes(req: Request, res: Response) {
     .parse(req.query)
   return sendProjectsResult(
     res,
-    await readChanges(params.organizationId, params.projectId, query)
+    await readChanges(
+      params.organizationId,
+      params.projectId,
+      query,
+      actorFromRequest(req, res)
+    )
   )
 }
 
@@ -235,7 +242,12 @@ export async function undecided(req: Request, res: Response) {
     .parse(req.query)
   return sendProjectsResult(
     res,
-    await readUndecided(params.organizationId, params.projectId, query)
+    await readUndecided(
+      params.organizationId,
+      params.projectId,
+      query,
+      actorFromRequest(req, res)
+    )
   )
 }
 
@@ -251,6 +263,7 @@ export async function proposeDecision(req: Request, res: Response) {
       agentCaller: isAgentCaller((name) => req.header(name), res.locals),
       actorUserId:
         getSessionUserId(res) ?? req.header('x-actor-user-id')?.trim() ?? null,
+      actor: actorFromRequest(req, res),
     }
   )
   if (result.error) return sendProjectsResult(res, result)
@@ -398,6 +411,39 @@ export async function retrieve(req: Request, res: Response) {
         actor: actorFromRequest(req, res),
         scope: () => resolveDocsReadScope(req, res, params.organizationId),
       }
+    )
+  )
+}
+
+const pageReadsQuerySchema = z.strictObject({
+  days: z.coerce.number().int().min(1).max(400).optional(),
+  pageRef: z.string().trim().min(1).max(200).optional(),
+})
+
+export async function recordPageRead(req: Request, res: Response) {
+  const params = pageRefParamsSchema.parse(req.params)
+  return sendProjectsResult(
+    res,
+    await pageReads.recordPageRead(
+      actorFromRequest(req, res),
+      params.organizationId,
+      params.projectId,
+      params.pageRef
+    ),
+    201
+  )
+}
+
+export async function getPageReads(req: Request, res: Response) {
+  const params = projectParamsSchema.parse(req.params)
+  const query = pageReadsQuerySchema.parse(req.query)
+  return sendProjectsResult(
+    res,
+    await pageReads.getPageReadsSummary(
+      actorFromRequest(req, res),
+      params.organizationId,
+      params.projectId,
+      query
     )
   )
 }

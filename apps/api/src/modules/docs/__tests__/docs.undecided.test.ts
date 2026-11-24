@@ -10,6 +10,9 @@ const mocks = vi.hoisted(() => ({
   create: vi.fn(),
   retrieve: vi.fn(),
   reference: vi.fn(),
+  statements: vi.fn(),
+  canReadProject: vi.fn(),
+  canWriteProject: vi.fn(),
 }))
 vi.mock('../../delivery/index.js', () => ({ createDecision: mocks.create }))
 vi.mock('../../delivery/delivery.plan-service.js', () => ({
@@ -17,6 +20,11 @@ vi.mock('../../delivery/delivery.plan-service.js', () => ({
 }))
 vi.mock('../../delivery/delivery.decision-references.js', () => ({
   updateDecisionReferences: mocks.reference,
+}))
+vi.mock('../../software/index.js', () => ({
+  listUndecidedStatements: mocks.statements,
+  canReadProject: mocks.canReadProject,
+  canWriteProject: mocks.canWriteProject,
 }))
 vi.mock('../../tenants/index.js', () => ({ resolveTenant: mocks.tenant }))
 vi.mock('../../projects/index.js', () => ({ resolveProject: mocks.project }))
@@ -76,6 +84,9 @@ beforeEach(() => {
   mocks.create.mockResolvedValue({ data: { id: 'dec-new' }, error: null })
   mocks.retrieve.mockResolvedValue({ data: { id: 'd1' }, error: null })
   mocks.reference.mockResolvedValue({ data: {}, error: null })
+  mocks.statements.mockResolvedValue([])
+  mocks.canReadProject.mockResolvedValue(true)
+  mocks.canWriteProject.mockResolvedValue({ ok: true })
 })
 
 describe('Docs undecided', () => {
@@ -225,5 +236,105 @@ describe('Docs undecided', () => {
     ])
     const result = await proposeDecision('org', 'proj', id, {})
     expect(result.error).toMatchObject({ code: 'projects/invalid-request' })
+  })
+
+  it('reads undecided statements, ranks riskier rules first, deduplicates with legacy fields, and hides private projects', async () => {
+    mocks.pages.mockResolvedValue([
+      {
+        ...rulePage,
+        sections: fields({}),
+      },
+    ])
+    mocks.reports.mockResolvedValue([])
+    mocks.statements.mockResolvedValue([
+      {
+        id: 'swst_low',
+        entityId: 'ent1',
+        kind: 'rule',
+        statement: 'Low risk rule',
+        intent: 'undecided',
+        observed: 'unknown',
+        observedText: null,
+        risk: 'low',
+        question: null,
+        recommendedAnswer: null,
+        decisionId: null,
+        updatedAt: 500n,
+      },
+      {
+        id: 'swst_crit',
+        entityId: 'ent1',
+        kind: 'rule',
+        statement: 'Tax rounding on credit notes',
+        intent: 'undecided',
+        observed: 'matches',
+        observedText: 'Rounds half-up',
+        risk: 'critical',
+        question: 'Should credit notes round half-up?',
+        recommendedAnswer: 'Round half-up per EU VAT rules.',
+        decisionId: null,
+        updatedAt: 100n,
+      },
+      {
+        id: 'swst_q',
+        entityId: 'ent_other',
+        kind: 'unknown',
+        statement: 'Keep legacy export?',
+        intent: 'undecided',
+        observed: 'unknown',
+        observedText: null,
+        risk: 'high',
+        question: 'Keep legacy export?',
+        recommendedAnswer: 'Drop after June.',
+        decisionId: 'dec_prop',
+        updatedAt: 200n,
+      },
+    ])
+
+    const result = await undecided('org', 'proj', {})
+    expect(result.error).toBeNull()
+    expect(mocks.statements).toHaveBeenCalledWith('tenant', 'project')
+    expect(result.data!.items).toEqual([
+      expect.objectContaining({
+        source: 'undefined-rule',
+        question: 'Should credit notes round half-up?',
+        behaviour: 'Rounds half-up',
+        statementId: 'swst_crit',
+        recommendedAnswer: 'Round half-up per EU VAT rules.',
+        risk: 'critical',
+        pageKey: 'rule:refunds',
+        runId: 'run-rule',
+      }),
+      expect.objectContaining({
+        source: 'undefined-rule',
+        question: 'Low risk rule',
+        statementId: 'swst_low',
+        risk: 'low',
+      }),
+      expect.objectContaining({
+        source: 'open-question',
+        question: 'Keep legacy export?',
+        statementId: 'swst_q',
+        recommendedAnswer: 'Drop after June.',
+        risk: 'high',
+        proposedDecisionId: 'dec_prop',
+        pageKey: null,
+      }),
+    ])
+
+    mocks.project.mockResolvedValue({
+      id: 'project',
+      tenantId: 'tenant',
+      visibility: 'private',
+    })
+    mocks.canReadProject.mockResolvedValue(false)
+    const denied = await undecided('org', 'proj', {}, {
+      kind: 'person',
+      userId: 'usr_outsider',
+      executionId: null,
+      delegatedProjectId: null,
+    })
+    expect(denied.data).toBeNull()
+    expect(denied.error?.code).toBe('projects/project-not-found')
   })
 })

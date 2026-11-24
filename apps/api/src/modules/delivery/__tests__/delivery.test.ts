@@ -253,8 +253,9 @@ function decisionRow(overrides: Record<string, unknown> = {}) {
     runId: 'imprun_1',
     stepId: null,
     title: 'Use stripe',
-    bodyMarkdown: 'Use Stripe',
-    rationaleMarkdown: 'Already integrated',
+    bodyMarkdown: 'Use Stripe\n\nAlready integrated',
+    category: null,
+    adrNumber: null,
     status: 'proposed',
     supersededById: null,
     createdAt: CREATED_AT,
@@ -405,8 +406,6 @@ describe('Runs', () => {
         number: 1,
         outcome: 'partial',
         briefId: null,
-        predecessorBriefId: null,
-        continuationReason: null,
       },
     ]
     attemptReader.mockResolvedValue(new Map([[run.id, attempts]]))

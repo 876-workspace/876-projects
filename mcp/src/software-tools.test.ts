@@ -192,4 +192,120 @@ describe('software relation tool input', () => {
     expect(stmtSpy).not.toHaveBeenCalled()
     expect(termSpy).not.toHaveBeenCalled()
   })
+
+  it('includes behaviour changes and statements in change_tour.get text summary', async () => {
+    const { client } = createClient()
+    const tools = new Map<
+      string,
+      {
+        inputSchema: z.ZodType
+        handler: (args: never) => Promise<{
+          content: Array<{ type: string; text: string }>
+        }>
+      }
+    >()
+    registerSoftwareTools(
+      {
+        registerTool(
+          name: string,
+          definition: { inputSchema: z.ZodType },
+          handler: (args: never) => Promise<unknown>
+        ) {
+          tools.set(name, {
+            inputSchema: definition.inputSchema,
+            handler: handler as never,
+          })
+        },
+      } as never,
+      client,
+      config
+    )
+    vi.spyOn(client.software, 'changeTour').mockResolvedValue({
+      data: {
+        object: 'projects.change-tour',
+        issue: { id: 'iss_1', identifier: 'PROJ-1', title: 'Invoices' },
+        run: { id: 'run_1', number: 1, status: 'completed', docsStatus: 'current' },
+        otherRuns: [],
+        plan: null,
+        whatChanged: 'Updated void logic.',
+        why: 'Prevent double credit.',
+        howItWorksNow: 'Invoices: Void releases credit once.',
+        codeAreas: ['apps/api/invoices.ts'],
+        decisions: [],
+        deviations: [],
+        verification: [],
+        followUp: [],
+        links: [],
+        entities: [{ id: 'swent_1', key: 'invoices', name: 'Invoices' }],
+        behaviourChanges: [
+          {
+            object: 'projects.behaviour-change',
+            id: 'bchg_1',
+            projectId: 'prj_1',
+            entityId: 'swent_1',
+            statementId: null,
+            category: 'changed',
+            summary: 'Void releases credit once.',
+            before: null,
+            after: null,
+            risk: 'high',
+            pullRequest: null,
+            commit: null,
+            issueId: 'iss_1',
+            needsReview: true,
+            reviewedByUserId: null,
+            reviewedAt: null,
+            surprised: false,
+            createdAt: 100,
+            updatedAt: 100,
+          },
+        ],
+        statements: [
+          {
+            object: 'projects.software-statement',
+            id: 'swst_1',
+            projectId: 'prj_1',
+            entityId: 'swent_1',
+            key: 'single-credit',
+            kind: 'invariant',
+            title: 'Single credit release',
+            statement: 'Credit is released at most once.',
+            why: null,
+            scope: 'record',
+            intent: 'agreed',
+            observed: 'matches',
+            observedText: null,
+            observedCommit: null,
+            risk: 'high',
+            question: null,
+            recommendedAnswer: null,
+            answeredByUserId: 'usr_1',
+            answeredAt: 100,
+            reviewedByUserId: null,
+            reviewedAt: null,
+            decisionId: null,
+            issueId: null,
+            revision: 1,
+            facts: {
+              agreed: 'agreed',
+              observed: 'matches',
+              verified: true,
+              reviewed: false,
+            },
+            createdAt: 100,
+            updatedAt: 100,
+          },
+        ],
+      },
+      error: null,
+    })
+
+    const tool = tools.get('change_tour.get')!
+    const res = await tool.handler(
+      tool.inputSchema.parse({ projectId: 'prj_1', issueRef: 'PROJ-1' }) as never
+    )
+    const text = res.content[0]?.text ?? ''
+    expect(text).toContain('Behaviour changes: [changed/high] Void releases credit once.')
+    expect(text).toContain('Statements: Single credit release (agreed/matches)')
+  })
 })

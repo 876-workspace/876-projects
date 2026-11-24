@@ -827,6 +827,8 @@ async function authorizeGrantedWorkerRequest(
       'GET /projects/:projectId/settings/:entityRef',
       'GET /projects/:projectId/lifecycles',
       'GET /projects/:projectId/lifecycles/:entityRef',
+      'GET /projects/:projectId/walkthroughs',
+      'GET /projects/:projectId/walkthroughs/:id',
       'GET /projects/:projectId/behaviour-changes',
       'GET /projects/:projectId/behaviour-changes/:id',
     ].includes(route)
@@ -843,6 +845,8 @@ async function authorizeGrantedWorkerRequest(
       'PATCH /projects/:projectId/examples/:id',
       'PUT /projects/:projectId/settings',
       'PUT /projects/:projectId/lifecycles',
+      'POST /projects/:projectId/walkthroughs',
+      'PATCH /projects/:projectId/walkthroughs/:id',
       'POST /projects/:projectId/behaviour-changes',
       'PATCH /projects/:projectId/behaviour-changes/:id',
     ].includes(route)

@@ -46,6 +46,8 @@ import {
   docsMergeResultSchema,
   docsNavPageSchema,
   docsPageDetailSchema,
+  docsPageReadRecordSchema,
+  docsPageReadsSummarySchema,
   docsProjectConfigInputSchema,
   docsProjectConfigSchema,
   docsReviewDraftSchema,
@@ -555,6 +557,42 @@ export function createDocsResource(runtime: Runtime) {
           signal: options.signal,
         },
         docsMergeResultSchema
+      )
+    },
+    recordPageRead(
+      organizationId: string,
+      projectId: string,
+      pageRef: string,
+      options: RequestOptions = {}
+    ) {
+      return request(
+        runtime,
+        {
+          method: 'POST',
+          path: `${root(organizationId, projectId)}/pages/${encodeURIComponent(pageRef)}/reads`,
+          signal: options.signal,
+        },
+        docsPageReadRecordSchema
+      )
+    },
+    pageReads(
+      organizationId: string,
+      projectId: string,
+      query: { days?: number; pageRef?: string } = {},
+      options: RequestOptions = {}
+    ) {
+      const params = new URLSearchParams()
+      if (query.days !== undefined) params.set('days', String(query.days))
+      if (query.pageRef !== undefined) params.set('pageRef', query.pageRef)
+      const suffix = params.size ? `?${params.toString()}` : ''
+      return request(
+        runtime,
+        {
+          method: 'GET',
+          path: `${root(organizationId, projectId)}/page-reads${suffix}`,
+          signal: options.signal,
+        },
+        docsPageReadsSummarySchema
       )
     },
   }

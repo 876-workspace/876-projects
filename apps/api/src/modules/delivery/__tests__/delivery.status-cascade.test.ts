@@ -80,7 +80,6 @@ type MockDecision = {
   title: string
   kind: string
   bodyMarkdown: string
-  rationaleMarkdown: string
   status: string
   supersededById: string | null
   decidedAt: bigint | null
@@ -882,7 +881,6 @@ function seedDecision(overrides: Partial<MockDecision> = {}): MockDecision {
     title: 'Agreed decision',
     kind: 'decision',
     bodyMarkdown: 'Use default design.',
-    rationaleMarkdown: '',
     status: 'proposed',
     supersededById: null,
     decidedAt: null,

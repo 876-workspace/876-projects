@@ -56,6 +56,7 @@ function makeProject(): Project {
     description: null,
     leadUserId: null,
     leadMembershipId: null,
+    visibility: 'organization',
     priority: 'none',
     startDatePrecision: 'day',
     targetDatePrecision: 'day',

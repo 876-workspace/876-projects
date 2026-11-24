@@ -38,6 +38,8 @@ function item(overrides: Partial<DecisionInboxItem> = {}): DecisionInboxItem {
     createdByUserId: null,
     createdByExecutionId: 'exe_1',
     bodyMarkdown: 'Queue all writes.',
+    category: null,
+    adrNumber: null,
     status: 'proposed',
     supersededById: null,
     number: 1,

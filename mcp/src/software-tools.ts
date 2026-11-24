@@ -559,6 +559,24 @@ export function registerSoftwareTools(
         `Code: ${tour.codeAreas.join(', ') || 'No change set recorded.'}`,
         `Deviations: ${tour.deviations.map((item) => item.title).join('; ') || 'None recorded.'}`,
         `Verification: ${tour.verification.map((item) => `${item.name} ${item.status}`).join('; ') || 'No checks recorded.'}`,
+        ...(tour.behaviourChanges.length > 0
+          ? [
+              `Behaviour changes: ${tour.behaviourChanges
+                .map((item) => `[${item.category}/${item.risk}] ${item.summary}`)
+                .join('; ')}`,
+            ]
+          : []),
+        ...(tour.statements.length > 0
+          ? [
+              `Statements: ${tour.statements
+                .slice(0, 8)
+                .map(
+                  (item) =>
+                    `${item.title} (${item.facts.agreed}/${item.facts.observed})`
+                )
+                .join('; ')}`,
+            ]
+          : []),
       ].join('\n')
       return toolSuccess(content.slice(0, 12000), { tour })
     })

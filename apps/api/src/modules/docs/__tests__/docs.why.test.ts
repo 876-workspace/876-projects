@@ -12,6 +12,8 @@ const mocks = vi.hoisted(() => ({
   runIds: vi.fn(),
   runs: vi.fn(),
   reports: vi.fn(),
+  statements: vi.fn(),
+  canReadProject: vi.fn(),
 }))
 vi.mock('../../releases/index.js', () => ({
   shippedStateForIssues: async () => new Map(),
@@ -19,9 +21,11 @@ vi.mock('../../releases/index.js', () => ({
 vi.mock('../../tenants/index.js', () => ({ resolveTenant: mocks.tenant }))
 vi.mock('../../projects/index.js', () => ({ resolveProject: mocks.project }))
 vi.mock('../../software/index.js', () => ({
+  canReadProject: mocks.canReadProject,
   findEntityById: mocks.entity,
   findEntityByKey: mocks.entityByKey,
   listEntityRunIds: mocks.runIds,
+  listEntityStatements: mocks.statements,
 }))
 vi.mock('../docs.why.repository.js', () => ({
   listChangingRuns: mocks.runs,
@@ -75,6 +79,8 @@ beforeEach(() => {
   mocks.runIds.mockResolvedValue([])
   mocks.runs.mockResolvedValue([])
   mocks.reports.mockResolvedValue([])
+  mocks.statements.mockResolvedValue([])
+  mocks.canReadProject.mockResolvedValue(true)
 })
 
 describe('Docs why', () => {
@@ -227,5 +233,81 @@ describe('Docs why', () => {
         hasWalkthrough: false,
       },
     ])
+  })
+
+  it('includes entity statements, pulls statement-linked decisions in project scope, and hides private projects', async () => {
+    const stmt = {
+      object: 'projects.software-statement' as const,
+      id: 'swst_1',
+      projectId: 'project',
+      entityId: 'entity',
+      key: 'late-fees',
+      kind: 'rule' as const,
+      title: 'Late fees',
+      statement: 'Late fees apply after 30 days.',
+      why: 'Covers overdue balances.',
+      scope: 'organization' as const,
+      intent: 'agreed' as const,
+      observed: 'matches' as const,
+      observedText: null,
+      observedCommit: null,
+      risk: 'high' as const,
+      question: null,
+      recommendedAnswer: null,
+      answeredByUserId: 'usr_1',
+      answeredAt: 100,
+      reviewedByUserId: 'usr_1',
+      reviewedAt: 100,
+      decisionId: 'dec_from_stmt',
+      issueId: null,
+      revision: 1,
+      facts: {
+        agreed: 'agreed' as const,
+        observed: 'matches' as const,
+        verified: true,
+        reviewed: true,
+      },
+      createdAt: 100,
+      updatedAt: 100,
+    }
+    mocks.statements.mockResolvedValue([stmt])
+    mocks.successor.mockImplementation(async (_org, id) =>
+      id === 'dec_from_stmt'
+        ? {
+            data: {
+              ...accepted,
+              id: 'dec_from_stmt',
+              projectId: 'project',
+              displayId: 'D09',
+              title: 'Late fee schedule',
+            },
+            error: null,
+          }
+        : { data: accepted, error: null }
+    )
+
+    const result = await why('org', 'project', 'entity', { canReadPlans: true })
+    expect(result.error).toBeNull()
+    expect(mocks.statements).toHaveBeenCalledWith('tenant', 'project', ['entity'], 50)
+    expect(result.data?.statements).toEqual([stmt])
+    expect(result.data?.decisions.map((d) => d.id)).toContain('dec_from_stmt')
+
+    mocks.project.mockResolvedValue({
+      id: 'project',
+      tenantId: 'tenant',
+      visibility: 'private',
+    })
+    mocks.canReadProject.mockResolvedValue(false)
+    const denied = await why('org', 'project', 'entity', {
+      canReadPlans: true,
+      actor: {
+        kind: 'person',
+        userId: 'usr_outsider',
+        executionId: null,
+        delegatedProjectId: null,
+      },
+    })
+    expect(denied.data).toBeNull()
+    expect(denied.error?.code).toBe('projects/project-not-found')
   })
 })

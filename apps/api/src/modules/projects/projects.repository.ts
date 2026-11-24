@@ -18,6 +18,7 @@ import { applyProjectLead, type ProjectLead } from './project-lead.js'
 
 export type ListProjectsOptions = {
   status?: string
+  visibility?: string
   lead?: string
   q?: string
   includeArchived?: boolean
@@ -29,6 +30,7 @@ export type ListProjectsOptions = {
 
 export type CountProjectsOptions = {
   status?: string
+  visibility?: string
   lead?: string
   q?: string
   includeArchived?: boolean
@@ -39,6 +41,7 @@ function buildWhereClause(
   tenantId: string,
   options: {
     status?: string
+    visibility?: string
     lead?: string
     q?: string
     includeArchived?: boolean
@@ -48,6 +51,7 @@ function buildWhereClause(
   return {
     tenantId,
     ...(options.status ? { status: options.status } : {}),
+    ...(options.visibility ? { visibility: options.visibility } : {}),
     ...(options.lead ? { leadUserId: options.lead } : {}),
     ...(options.q
       ? { name: { contains: options.q, mode: 'insensitive' as const } }

@@ -2032,6 +2032,7 @@ export interface EnsureTenantInput {
 
 export interface ListProjectsQuery {
   status?: ProjectStatus
+  visibility?: ProjectVisibility
   lead?: string
   q?: string
   includeArchived?: boolean

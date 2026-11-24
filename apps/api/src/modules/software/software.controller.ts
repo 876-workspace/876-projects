@@ -23,6 +23,7 @@ import {
 import * as seed from './software.seed.js'
 import * as service from './software.service.js'
 import * as changeTour from './software.change-tour.js'
+import { actorFromRequest } from './knowledge.actor.js'
 import * as overviewService from './software.overview.js'
 
 export async function list(req: Request, res: Response) {
@@ -177,7 +178,8 @@ export async function tour(req: Request, res: Response) {
     params.organizationId,
     params.projectId,
     query.issue,
-    query.run
+    query.run,
+    actorFromRequest(req, res)
   )
   return sendProjectsResult(res, result)
 }

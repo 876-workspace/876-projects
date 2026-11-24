@@ -9,6 +9,8 @@ import {
   statementIntentSchema,
   statementKindSchema,
   statementObservedSchema,
+  walkthroughInputSchema,
+  walkthroughPatchSchema,
 } from '@876/projects/contracts'
 import { z } from 'zod'
 
@@ -18,6 +20,7 @@ import { actorFromRequest } from './knowledge.actor.js'
 import * as parts from './knowledge.parts.js'
 import * as statements from './knowledge.statements.js'
 import { entityUnderstanding } from './knowledge.understanding.js'
+import * as walkthroughs from './knowledge.walkthroughs.js'
 
 const project = z.strictObject({
   organizationId: z.string().trim().min(1),
@@ -43,6 +46,10 @@ const exampleQuery = z.strictObject({
   ...page,
 })
 const pageQuery = z.strictObject(page)
+const walkthroughQuery = z.strictObject({
+  entity: z.string().trim().min(1).optional(),
+  ...page,
+})
 
 export async function listStatements(req: Request, res: Response) {
   const params = project.parse(req.params)
@@ -243,6 +250,74 @@ export async function getLifecycle(req: Request, res: Response) {
       params.organizationId,
       params.projectId,
       params.entityRef
+    )
+  )
+}
+
+export async function listWalkthroughs(req: Request, res: Response) {
+  const params = project.parse(req.params)
+  const query = walkthroughQuery.parse(req.query)
+  return sendProjectsResult(
+    res,
+    await walkthroughs.listWalkthroughs(
+      actorFromRequest(req, res),
+      params.organizationId,
+      params.projectId,
+      { entity: query.entity, limit: query.limit, after: query.starting_after }
+    )
+  )
+}
+
+export async function createWalkthrough(req: Request, res: Response) {
+  const params = project.parse(req.params)
+  return sendProjectsResult(
+    res,
+    await walkthroughs.createWalkthrough(
+      actorFromRequest(req, res),
+      params.organizationId,
+      params.projectId,
+      walkthroughInputSchema.parse(req.body)
+    ),
+    201
+  )
+}
+
+export async function getWalkthrough(req: Request, res: Response) {
+  const params = withId.parse(req.params)
+  return sendProjectsResult(
+    res,
+    await walkthroughs.getWalkthrough(
+      actorFromRequest(req, res),
+      params.organizationId,
+      params.projectId,
+      params.id
+    )
+  )
+}
+
+export async function updateWalkthrough(req: Request, res: Response) {
+  const params = withId.parse(req.params)
+  return sendProjectsResult(
+    res,
+    await walkthroughs.updateWalkthrough(
+      actorFromRequest(req, res),
+      params.organizationId,
+      params.projectId,
+      params.id,
+      walkthroughPatchSchema.parse(req.body)
+    )
+  )
+}
+
+export async function deleteWalkthrough(req: Request, res: Response) {
+  const params = withId.parse(req.params)
+  return sendProjectsResult(
+    res,
+    await walkthroughs.deleteWalkthrough(
+      actorFromRequest(req, res),
+      params.organizationId,
+      params.projectId,
+      params.id
     )
   )
 }

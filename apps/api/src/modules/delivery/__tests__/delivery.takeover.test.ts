@@ -184,7 +184,7 @@ function brief(
     forbiddenPaths: [],
     recommendedCapability: null,
     position: 0,
-    predecessorBriefId: null,
+    currentRevision: 1,
     createdAt: BigInt(createdAt),
     ...extra,
   }
@@ -204,7 +204,6 @@ function decision(
     planId: 'plan_1',
     phaseId: 'pphase_1',
     bodyMarkdown: `Rule ${id}`,
-    rationaleMarkdown: '',
     createdAt: 1n,
     ...extra,
   }
@@ -212,8 +211,8 @@ function decision(
 
 beforeEach(() => {
   store.briefs = [
-    brief('brief_a', 'run_a', 100, { status: 'superseded' }),
-    brief('brief_b', 'run_b', 200, { predecessorBriefId: 'brief_a' }),
+    brief('brief_a', 'run_a', 100, { status: 'failed' }),
+    brief('brief_b', 'run_b', 200),
   ]
   store.decisions = [
     decision('dec_proposed', 'proposed', { id: 'dec_proposed', createdAt: 5n }),
@@ -300,7 +299,7 @@ describe('takeover after a usage limit', () => {
     expect(section.progress).toEqual({
       briefs: 2,
       completed: 0,
-      failed: 0,
+      failed: 1,
       open: 1,
     })
   })

@@ -20,6 +20,9 @@ import {
   softwareStatementListSchema,
   softwareStatementSchema,
   statementRevisionSchema,
+  walkthroughDeletedSchema,
+  walkthroughListSchema,
+  walkthroughSchema,
   type BehaviourChangeInput,
   type BehaviourChangePatch,
   type GlossaryTermInput,
@@ -31,6 +34,8 @@ import {
   type SoftwareSettingInput,
   type SoftwareStatementInput,
   type SoftwareStatementPatch,
+  type WalkthroughInput,
+  type WalkthroughPatch,
 } from '../types/knowledge.js'
 
 type Query = Record<string, string | number | boolean | undefined>
@@ -63,6 +68,12 @@ export function createKnowledgeResource(runtime: Runtime) {
     schema: z.ZodType<T>,
     options: RequestOptions = {}
   ) => request(runtime, { method, path, body, signal: options.signal }, schema)
+  const del = <T>(
+    path: string,
+    schema: z.ZodType<T>,
+    options: RequestOptions = {}
+  ) =>
+    request(runtime, { method: 'DELETE', path, signal: options.signal }, schema)
 
   return {
     statements: {
@@ -408,6 +419,72 @@ export function createKnowledgeResource(runtime: Runtime) {
           `${base(organizationId)}/knowledge-sources`,
           input,
           knowledgeSourceSchema,
+          options
+        ),
+    },
+    walkthroughs: {
+      list: (
+        organizationId: string,
+        projectId: string,
+        query: {
+          entity?: string
+          limit?: number
+          starting_after?: string
+        } = {},
+        options?: RequestOptions
+      ) =>
+        get(
+          withQuery(`${project(organizationId, projectId)}/walkthroughs`, query),
+          walkthroughListSchema,
+          options
+        ),
+      retrieve: (
+        organizationId: string,
+        projectId: string,
+        id: string,
+        options?: RequestOptions
+      ) =>
+        get(
+          `${project(organizationId, projectId)}/walkthroughs/${enc(id)}`,
+          walkthroughSchema,
+          options
+        ),
+      create: (
+        organizationId: string,
+        projectId: string,
+        input: WalkthroughInput,
+        options?: RequestOptions
+      ) =>
+        send(
+          'POST',
+          `${project(organizationId, projectId)}/walkthroughs`,
+          input,
+          walkthroughSchema,
+          options
+        ),
+      update: (
+        organizationId: string,
+        projectId: string,
+        id: string,
+        input: WalkthroughPatch,
+        options?: RequestOptions
+      ) =>
+        send(
+          'PATCH',
+          `${project(organizationId, projectId)}/walkthroughs/${enc(id)}`,
+          input,
+          walkthroughSchema,
+          options
+        ),
+      delete: (
+        organizationId: string,
+        projectId: string,
+        id: string,
+        options?: RequestOptions
+      ) =>
+        del(
+          `${project(organizationId, projectId)}/walkthroughs/${enc(id)}`,
+          walkthroughDeletedSchema,
           options
         ),
     },

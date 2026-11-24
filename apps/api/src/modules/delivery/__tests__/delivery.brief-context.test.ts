@@ -644,7 +644,6 @@ describe('brief context builder (05c)', () => {
       id: 'brief_05c',
       runId: 'run',
       kind: 'implementation',
-      predecessorBriefId: null,
       key: '05c-brief-context-builder',
       title: 'Brief Context Builder and phase progress',
       bodyMarkdown: 'Implement getBriefContext additions.',
@@ -1359,7 +1358,6 @@ describe('brief context corrections (17d)', () => {
         kind: 'open-question',
         status: 'proposed',
         bodyMarkdown: 'OPEN: Default to staging only until Monday.',
-        rationaleMarkdown: '',
       },
       {
         id: 'dec_step_scoped',
@@ -1372,7 +1370,6 @@ describe('brief context corrections (17d)', () => {
         kind: 'open-question',
         status: 'proposed',
         bodyMarkdown: 'Default: step choice.',
-        rationaleMarkdown: '',
       },
     ])
     mocks.listDecisionsByScope.mockResolvedValue([
@@ -1387,7 +1384,6 @@ describe('brief context corrections (17d)', () => {
         kind: 'open-question',
         status: 'proposed',
         bodyMarkdown: 'Default: Prometheus.',
-        rationaleMarkdown: '',
       },
       {
         id: 'dec_brief_ref',
@@ -1400,7 +1396,6 @@ describe('brief context corrections (17d)', () => {
         kind: 'open-question',
         status: 'proposed',
         bodyMarkdown: 'Default: brief choice.',
-        rationaleMarkdown: '',
       },
       {
         id: 'dec_accepted_wide',
@@ -1413,7 +1408,6 @@ describe('brief context corrections (17d)', () => {
         kind: 'open-question',
         status: 'accepted',
         bodyMarkdown: 'Already decided.',
-        rationaleMarkdown: '',
       },
     ])
     mocks.prismaDecisionReferenceFindMany.mockResolvedValue([

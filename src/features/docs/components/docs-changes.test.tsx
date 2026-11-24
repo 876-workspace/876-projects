@@ -23,6 +23,7 @@ const data: DocsChanges = {
         { unitKey: 'feature:invoices', title: 'Invoices', change: 'created' },
       ],
       decisions: [{ id: 'd1', displayId: 'PLAN/D01', title: 'Use PDF' }],
+      behaviourChanges: [],
     },
     {
       runId: 'run2',
@@ -33,6 +34,7 @@ const data: DocsChanges = {
       howItWorks: null,
       pages: [],
       decisions: [],
+      behaviourChanges: [],
     },
   ],
 }

@@ -522,6 +522,10 @@ export const PROJECTS_ERRORS = {
     message: 'The knowledge source could not be found.',
     httpStatus: 404 as HttpStatusCode,
   },
+  'projects/walkthrough-not-found': {
+    message: 'The walkthrough could not be found.',
+    httpStatus: 404 as HttpStatusCode,
+  },
   'projects/knowledge-conflict': {
     message:
       'The record changed since it was read. Read it again and repeat the change.',

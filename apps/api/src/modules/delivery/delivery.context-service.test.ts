@@ -307,7 +307,7 @@ describe('compact run context', () => {
         },
       ],
       briefs: [{ bodyMarkdown: 'worker instructions '.repeat(500) }],
-      decisions: [{ rationaleMarkdown: 'Decision rationale '.repeat(200) }],
+      decisions: [{ bodyMarkdown: 'Decision rationale '.repeat(200) }],
       dependencies: [],
       criteria: [],
       checks: [],

@@ -601,6 +601,73 @@ export async function writeBatch(
   )
   return docsWriteUnitsResultSchema.parse(result)
 }
+
+/**
+ * Moves existing business-rule page facts (`rule`, `status`) and `openQuestions`
+ * into SoftwareStatement rows and strips the duplicated fields from the page's
+ * stored `fields` section so SoftwareStatement is the single source of truth (D15).
+ */
+export async function migrateBusinessRulePagesToStatements(
+  tenantId: string,
+  projectId: string
+): Promise<{ pagesScanned: number; pagesMigrated: number }> {
+  const pages = await prisma.docsPage.findMany({
+    where: {
+      tenantId,
+      projectId,
+      unitKind: 'business-rule',
+      entityId: { not: null },
+      archivedAt: null,
+    },
+    select: {
+      id: true,
+      entityId: true,
+      unitKey: true,
+      key: true,
+      title: true,
+      sections: {
+        where: { key: 'fields' },
+        select: { id: true, bodyMarkdown: true },
+      },
+    },
+    take: 500,
+  })
+  let pagesMigrated = 0
+  const at = BigInt(Math.floor(Date.now() / 1000))
+  for (const page of pages) {
+    const fieldsSection = page.sections[0]
+    if (!fieldsSection || !page.entityId) continue
+    const parsed = parseFieldsMarkdown(fieldsSection.bodyMarkdown)
+    const hasLegacyRule =
+      typeof parsed.rule === 'string' && parsed.rule.trim().length > 0
+    const hasLegacyStatus = typeof parsed.status === 'string'
+    const hasLegacyQuestions =
+      Array.isArray(parsed.openQuestions) && parsed.openQuestions.length > 0
+    if (!hasLegacyRule && !hasLegacyStatus && !hasLegacyQuestions) continue
+    const stripped = stripBusinessRuleStatementFields(parsed)
+    await prisma.$transaction(async (tx) => {
+      await syncBusinessRulePageStatements(tx, {
+        tenantId,
+        projectId,
+        entityId: page.entityId!,
+        unitKey: page.unitKey ?? page.key,
+        title: page.title,
+        fields: parsed,
+        at,
+      })
+      await tx.docsSection.update({
+        where: { id: fieldsSection.id },
+        data: {
+          bodyMarkdown: `\`\`\`json\n${JSON.stringify(stripped, null, 2)}\n\`\`\``,
+          updatedAt: at,
+        },
+      })
+    })
+    pagesMigrated += 1
+  }
+  return { pagesScanned: pages.length, pagesMigrated }
+}
+
 export function anchors(
   value: unknown
 ): z.infer<typeof docsUnitSourceSchema>[] {

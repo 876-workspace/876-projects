@@ -10,6 +10,8 @@ import {
   docsCoverageSchema,
   docsMergeResultSchema,
   docsPageDetailSchema,
+  docsPageReadRecordSchema,
+  docsPageReadsSummarySchema,
   docsReviewDraftSchema,
   docsSearchResultListSchema,
 } from '../types/docs.js'
@@ -414,5 +416,35 @@ describe('docs bulk archive, restore and delete resource', () => {
         pageIds: Array.from({ length: 101 }, (_, i) => `dpg_${i}`),
       })
     ).toThrow()
+  })
+
+  it('records page reads and fetches page-read analytics summaries', async () => {
+    const signal = new AbortController().signal
+    await resource.recordPageRead('org/1', 'project/key', 'page/ref', { signal })
+    expect(request).toHaveBeenLastCalledWith(
+      expect.anything(),
+      {
+        method: 'POST',
+        path: '/v1/organizations/org%2F1/projects/project%2Fkey/docs/pages/page%2Fref/reads',
+        signal,
+      },
+      docsPageReadRecordSchema
+    )
+
+    await resource.pageReads(
+      'org/1',
+      'project/key',
+      { days: 60, pageRef: 'module/invoices' },
+      { signal }
+    )
+    expect(request).toHaveBeenLastCalledWith(
+      expect.anything(),
+      {
+        method: 'GET',
+        path: '/v1/organizations/org%2F1/projects/project%2Fkey/docs/page-reads?days=60&pageRef=module%2Finvoices',
+        signal,
+      },
+      docsPageReadsSummarySchema
+    )
   })
 })

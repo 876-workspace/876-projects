@@ -1,5 +1,6 @@
 import type { DocsUnitKind, SoftwareEntityKind } from '@876/projects/contracts'
 import { prisma } from '../../db/index.js'
+import { listUndecidedStatements } from '../software/index.js'
 import { scopeLiteralPrefix } from './docs.brief.js'
 import { parseFieldsMarkdown } from './docs.catalog.js'
 import { ownerEntitiesForPaths } from './docs.requirements.repository.js'
@@ -35,8 +36,9 @@ const STATUS_DISPLAY_ORDER = [
 function extractUndecided(
   pages: Array<{
     unitKind: string | null
-    sections: Array<{ key?: string; bodyMarkdown: string }>
-  }>
+    sections: Array<{ key?: string; bodyMarkdown: string | null }>
+  }>,
+  statements: ReadonlyArray<{ question: string | null; statement: string }> = []
 ): string[] {
   const items: string[] = []
   const seen = new Set<string>()
@@ -48,6 +50,11 @@ function extractUndecided(
     if (!trimmed || seen.has(trimmed)) return
     seen.add(trimmed)
     items.push(trimmed)
+  }
+
+  for (const stmt of statements) {
+    if (items.length >= MAX_UNDECIDED_PER_ENTITY) break
+    pushItem(stmt.question?.trim() || stmt.statement)
   }
 
   for (const page of pages) {
@@ -125,7 +132,7 @@ export async function knownForPaths(
       byEntity.set(match.entityId, {
         entityId: match.entityId,
         entityName: match.entityName,
-        entityKind: match.entityKind,
+        entityKind: match.entityKind as SoftwareEntityKind,
         count: 1,
         order: byEntity.size,
       })
@@ -142,7 +149,7 @@ export async function knownForPaths(
   }
 
   const entityIds = selectedOwners.map((owner) => owner.entityId)
-  const [pageRows, decisionRefRows] = await Promise.all([
+  const [pageRows, decisionRefRows, undecidedStatementRows] = await Promise.all([
     prisma.docsPage.findMany({
       where: {
         tenantId,
@@ -191,7 +198,21 @@ export async function knownForPaths(
         },
       },
     }),
+    listUndecidedStatements(tenantId, projectId, {
+      entityIds,
+      limit: KNOWN_MAX_ENTITIES * MAX_UNDECIDED_PER_ENTITY,
+    }),
   ])
+
+  const statementsByEntity = new Map<
+    string,
+    Array<{ question: string | null; statement: string }>
+  >()
+  for (const stmt of undecidedStatementRows) {
+    const list = statementsByEntity.get(stmt.entityId) ?? []
+    list.push(stmt)
+    statementsByEntity.set(stmt.entityId, list)
+  }
 
   const pagesByEntity = new Map<string, typeof pageRows>()
   for (const page of pageRows) {
@@ -247,7 +268,10 @@ export async function knownForPaths(
       pages,
       pageCount: entityPages.length,
       decisions: decisionsByEntity.get(owner.entityId) ?? [],
-      undecided: extractUndecided(entityPages),
+      undecided: extractUndecided(
+        entityPages,
+        statementsByEntity.get(owner.entityId) ?? []
+      ),
     }
   })
 
