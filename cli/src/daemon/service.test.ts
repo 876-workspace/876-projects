@@ -27,11 +27,12 @@ const input = () => ({
   daemonEntry: '/opt/eight76/daemon.js',
   path: '/usr/bin:/bin',
   uid: 501,
+  username: 'alice',
   runner,
 })
 
 describe('daemon service', () => {
-  it('writes a systemd user unit that always restarts, leaves workers running and drops session variables', async () => {
+  it('writes a systemd user unit that always restarts, leaves workers running, drops session variables, and enables linger', async () => {
     const file = await installService({ ...input(), platform: 'linux' })
     expect(file).toBe(systemdUnitPath(home))
     const unit = await readFile(file, 'utf8')
@@ -42,6 +43,25 @@ describe('daemon service', () => {
     expect(calls).toEqual([
       'systemctl --user daemon-reload',
       'systemctl --user enable --now eight76-daemon.service',
+      'loginctl enable-linger alice',
+    ])
+  })
+
+  it('still succeeds when loginctl enable-linger is unavailable', async () => {
+    const flakyRunner: ServiceRunner = async (file, args) => {
+      calls.push([file, ...args].join(' '))
+      if (file === 'loginctl') throw new Error('System has not been booted with systemd')
+    }
+    const file = await installService({
+      ...input(),
+      platform: 'linux',
+      runner: flakyRunner,
+    })
+    expect(file).toBe(systemdUnitPath(home))
+    expect(calls).toEqual([
+      'systemctl --user daemon-reload',
+      'systemctl --user enable --now eight76-daemon.service',
+      'loginctl enable-linger alice',
     ])
   })
 

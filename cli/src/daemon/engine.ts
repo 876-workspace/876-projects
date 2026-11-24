@@ -131,6 +131,8 @@ export type EngineTiming = {
   admissionMs: number
   startupWindowMs: number
   startupPollMs: number
+  /** How often a connected managed worker checks the API for server-side cancellation. */
+  sessionPollMs: number
   reportWaitMs: number
   reportPollMs: number
   killGraceMs: number
@@ -146,11 +148,24 @@ export const DEFAULT_TIMING: EngineTiming = {
   admissionMs: ADMISSION_RECHECK_MS,
   startupWindowMs: 240_000,
   startupPollMs: 30_000,
+  sessionPollMs: 15_000,
   reportWaitMs: 30_000,
   reportPollMs: 5000,
   killGraceMs: 10_000,
   reportStableMs: 60_000,
   retainMs: 24 * 3_600_000,
+}
+
+/**
+ * Returns a cancellation detail when the server explicitly cancelled the
+ * execution, or null. An Issue closing or a Run ending is not a cancellation.
+ */
+export function serverCancellationReason(session: AgentSession): string | null {
+  if (session.processStatus === 'cancelled') {
+    return session.endReason?.detail ?? 'Execution cancelled on server'
+  }
+  // Closing an Issue or ending a Run never stops a live worker (PROJ-107).
+  return null
 }
 
 export type LaunchTapRuntime = {
@@ -310,6 +325,7 @@ export class Engine {
   private readonly connected = new Set<string>()
   private readonly bound = new Set<string>()
   private readonly pollingStartup = new Map<string, number>()
+  private readonly pollingSession = new Map<string, number>()
   private readonly consumed = new Map<string, number>()
   private readonly finalizing = new Set<string>()
   private readonly retrying = new Set<string>()
@@ -337,7 +353,8 @@ export class Engine {
   >()
   private waiters: Waiter[] = []
   private routeEvents: DaemonEvent[] = []
-  private busy = false
+  private admitRunning: Promise<void> | null = null
+  private admitAgain = false
   private stopped = false
 
   constructor(private readonly options: EngineOptions) {
@@ -401,6 +418,109 @@ export class Engine {
     every(timing.admissionMs, () => this.admitQueued())
     every(1000, () => this.options.outbox.flush())
     await this.scan()
+    await this.reconcileOrphanedSessions()
+  }
+
+  /**
+   * Reconciles server-live executions bound to this machine whose processes are
+   * already gone and absent from the local journal/PID registry (for example
+   * after both process and daemon died and state was lost).
+   */
+  private async reconcileOrphanedSessions() {
+    if (this.stopped) return
+    const sessions = await this.options
+      .api()
+      ?.liveSessions?.()
+      .catch(() => null)
+    if (!sessions?.length || this.stopped) return
+    const now = this.now()
+    for (const session of sessions) {
+      if (this.stopped) return
+      if (session.endedAt != null || session.state === 'ended') continue
+      const runtime = session.runtime
+      if (!runtime || runtime.machineId !== this.options.machineId) continue
+      if (runtime.provider === 't3') continue
+      if (this.byExecution(session.id)) continue
+      const runtimeMeta = runtime as typeof runtime & {
+        pidStartTime?: string | null
+        updatedAt?: string | null
+      }
+      const pid =
+        typeof runtime.pid === 'number' &&
+        Number.isInteger(runtime.pid) &&
+        runtime.pid > 0
+          ? runtime.pid
+          : null
+      if (pid !== null) {
+        if (await isProcessAlive(pid, runtimeMeta.pidStartTime ?? null))
+          continue
+      } else {
+        if (
+          session.processStatus !== 'starting' &&
+          session.processStatus !== 'running'
+        )
+          continue
+        const refTs = Date.parse(runtimeMeta.updatedAt ?? session.startedAt)
+        if (!Number.isFinite(refTs) || now - refTs < 60_000) continue
+      }
+      await this.recoverLostEntry({
+        id: `lost:${session.id}`,
+        pid,
+        startTime: runtimeMeta.pidStartTime ?? null,
+        executionId: session.id,
+        parentExecutionId: session.parentId ?? null,
+        briefId: session.briefId ?? null,
+        nativeRef: session.nativeRef ?? null,
+        cwd: '',
+        detail:
+          pid === null
+            ? 'process binding had no live PID after daemon restart'
+            : 'process ended while the daemon was not running',
+      })
+    }
+  }
+
+  private async recoverLostEntry(input: {
+    id: string
+    pid: number | null
+    startTime: string | null
+    executionId: string
+    parentExecutionId: string | null
+    briefId: string | null
+    nativeRef: string | null
+    cwd: string
+    detail: string
+  }) {
+    if (this.stopped || this.state.entries[input.id]) return
+    const entry: Entry = {
+      id: input.id,
+      managed: false,
+      phase: 'running',
+      pid: input.pid,
+      startTime: input.startTime,
+      executionId: input.executionId,
+      parentExecutionId: input.parentExecutionId,
+      briefId: input.briefId,
+      nativeRef: input.nativeRef,
+      cwd: input.cwd,
+      registeredAt: this.now(),
+      spawnedAt: null,
+      baseline: null,
+      launch: null,
+      deadlineAt: null,
+      startupUnconfirmed: false,
+      sharedTree: false,
+      exit: null,
+      recoveryReportId: null,
+      reportReadyAt: null,
+      runtimeStatus: null,
+      endReason: null,
+      reportId: null,
+      seq: null,
+      finalizedAt: null,
+    }
+    await this.record({ type: 'watch.registered', id: input.id, entry })
+    await this.markExited(entry, { cause: 'lost', detail: input.detail })
   }
 
   /** True when the machine booted after the process started, so no process survived. */
@@ -729,6 +849,7 @@ export class Engine {
     this.connected.delete(entry.id)
     this.modelRecorded.delete(entry.id)
     this.pollingStartup.delete(entry.id)
+    this.pollingSession.delete(entry.id)
     this.startupEvidence.delete(entry.id)
     this.sawHarnessEvent.delete(entry.id)
     this.worked.delete(entry.id)
@@ -741,58 +862,87 @@ export class Engine {
 
   async admitQueued() {
     if (this.stopped || this.options.machine?.isDraining) return
-    if (this.busy) return
-    this.busy = true
-    try {
-      for (const entry of this.entries()) {
-        if (this.stopped) return
-        if (entry.phase !== 'queued' || !entry.launch) continue
-        const now = this.now()
-        const running = this.entries().filter(
-          (other) => other.managed && other.phase === 'running'
-        )
-        const admission = decideAdmission({
-          minMemoryMb: entry.launch.minMemoryMb,
-          availableMb: await availableMemoryMb(this.options.readMeminfo),
-          // A worker that just started has not used its memory yet.
-          reservedMb: running
-            .filter(
-              (other) =>
-                other.spawnedAt !== null &&
-                now - other.spawnedAt < NEW_WORKER_RESERVE_MS
-            )
-            .reduce(
-              (total, other) =>
-                total + (other.launch?.minMemoryMb ?? DEFAULT_MIN_MEMORY_MB),
-              0
-            ),
-          ...(this.options.maxWorkers
-            ? {
-                workers: {
-                  running: running.length,
-                  max: this.options.maxWorkers,
-                },
-              }
-            : {}),
-          after: entry.launch.after,
-          isTerminal: (executionId) => {
-            const dependency = this.byExecution(executionId)
-            return !dependency || isTerminal(dependency)
-          },
-        })
-        if (admission.admit) await this.spawn(entry)
-        else if (this.queuedReason.get(entry.id) !== admission.reason) {
-          this.queuedReason.set(entry.id, admission.reason)
-          await this.record({
-            type: 'launch.queued',
-            id: entry.id,
-            message: admission.reason,
-          })
-        }
-      }
-    } finally {
-      this.busy = false
+    if (this.admitRunning) {
+      this.admitAgain = true
+      await this.admitRunning
+      return
     }
+    const run = async () => {
+      do {
+        this.admitAgain = false
+        for (const entry of this.entries()) {
+          if (this.stopped || this.options.machine?.isDraining) return
+          if (entry.phase !== 'queued' || !entry.launch) continue
+          const now = this.now()
+          const running = this.entries().filter(
+            (other) => other.managed && other.phase === 'running'
+          )
+          const admission = decideAdmission({
+            minMemoryMb: entry.launch.minMemoryMb,
+            availableMb: await availableMemoryMb(this.options.readMeminfo),
+            // A worker that just started has not used its memory yet.
+            reservedMb: running
+              .filter(
+                (other) =>
+                  other.spawnedAt !== null &&
+                  now - other.spawnedAt < NEW_WORKER_RESERVE_MS
+              )
+              .reduce(
+                (total, other) =>
+                  total + (other.launch?.minMemoryMb ?? DEFAULT_MIN_MEMORY_MB),
+                0
+              ),
+            ...(this.options.maxWorkers
+              ? {
+                  workers: {
+                    running: running.length,
+                    max: this.options.maxWorkers,
+                  },
+                }
+              : {}),
+            after: entry.launch.after,
+            isTerminal: (executionId) => {
+              const dependency = this.byExecution(executionId)
+              return !dependency || isTerminal(dependency)
+            },
+          })
+          if (admission.admit) {
+            if (entry.executionId) {
+              const session = await this.options
+                .api()
+                ?.session(entry.executionId)
+                .catch(() => null)
+              if (session) {
+                const cancelReason = serverCancellationReason(session)
+                if (
+                  cancelReason ||
+                  session.endedAt != null ||
+                  session.state === 'ended'
+                ) {
+                  await this.cancel(
+                    entry.executionId,
+                    cancelReason ?? 'Execution already ended on server'
+                  )
+                  continue
+                }
+              }
+            }
+            await this.spawn(entry)
+          } else if (this.queuedReason.get(entry.id) !== admission.reason) {
+            this.queuedReason.set(entry.id, admission.reason)
+            await this.record({
+              type: 'launch.queued',
+              id: entry.id,
+              message: admission.reason,
+            })
+          }
+        }
+      } while (this.admitAgain && !this.stopped && !this.options.machine?.isDraining)
+    }
+    this.admitRunning = run().finally(() => {
+      this.admitRunning = null
+    })
+    await this.admitRunning
   }
 
   private async spawn(entry: Entry) {
@@ -1020,6 +1170,32 @@ export class Engine {
         !known &&
         !(await isProcessAlive(registered.pid, registered.startTime))
       ) {
+        if (
+          registered.executionId &&
+          !this.byExecution(registered.executionId)
+        ) {
+          const session = await this.options
+            .api()
+            ?.session(registered.executionId)
+            .catch(() => null)
+          if (
+            !session ||
+            (session.endedAt == null && session.state !== 'ended')
+          ) {
+            await this.recoverLostEntry({
+              id,
+              pid: registered.pid,
+              startTime: registered.startTime,
+              executionId: registered.executionId,
+              parentExecutionId: session?.parentId ?? null,
+              briefId: session?.briefId ?? null,
+              nativeRef: registered.nativeRef ?? null,
+              cwd: registered.cwd,
+              detail: 'process ended while the daemon was not running',
+            })
+            continue
+          }
+        }
         await removePidEntry(this.options.homeDir, registered.pid)
         continue
       }
@@ -1137,7 +1313,10 @@ export class Engine {
         this.intents.set(entry.id, { cause: 'max-runtime', detail: null })
         terminateGroup(entry.pid, this.timing.killGraceMs)
       }
-      if (entry.managed) await this.watchStartup(entry, now)
+      if (entry.managed) {
+        await this.watchStartup(entry, now)
+        await this.watchServerCancel(entry, now)
+      }
       if (entry.executionId && entry.launch?.reportPath && !entry.reportReadyAt)
         await this.watchReport(entry, now)
     }
@@ -1198,8 +1377,16 @@ export class Engine {
     const last = this.pollingStartup.get(entry.id) ?? 0
     if (now - last < this.timing.startupPollMs) return
     this.pollingStartup.set(entry.id, now)
-    const status = (await this.options.api()?.session(entry.executionId))
-      ?.processStatus
+    this.pollingSession.set(entry.id, now)
+    const session = await this.options.api()?.session(entry.executionId)
+    if (session) {
+      const cancelReason = serverCancellationReason(session)
+      if (cancelReason) {
+        await this.cancel(entry.executionId, cancelReason)
+        return
+      }
+    }
+    const status = session?.processStatus
     if (status === 'connected' || status === 'running') {
       this.connected.add(entry.id)
       return
@@ -1234,6 +1421,26 @@ export class Engine {
         )
       }
     }
+  }
+
+  /** Stops a running managed worker when the server cancels or auto-ends its Execution (e.g. Issue closed). */
+  private async watchServerCancel(entry: Entry, now: number) {
+    if (
+      !this.connected.has(entry.id) ||
+      !entry.executionId ||
+      this.intents.has(entry.id)
+    )
+      return
+    const last = this.pollingSession.get(entry.id) ?? 0
+    if (now - last < this.timing.sessionPollMs) return
+    this.pollingSession.set(entry.id, now)
+    const session = await this.options
+      .api()
+      ?.session(entry.executionId)
+      .catch(() => null)
+    if (!session || this.stopped) return
+    const cancelReason = serverCancellationReason(session)
+    if (cancelReason) await this.cancel(entry.executionId, cancelReason)
   }
 
   private async recordModelStarted(entry: Entry): Promise<void> {
@@ -1595,8 +1802,9 @@ export class Engine {
       await outbox.flush()
       reportId =
         reportId ?? this.state.entries[entry.id]?.recoveryReportId ?? null
-      // The server also finalizes; end the session only while it is still open.
-      if (session && session.endedAt === null && session.state !== 'ended')
+      // The server also finalizes; end the session unless the server already
+      // confirmed it ended (enqueue even when the read failed so the outbox retries).
+      if (!session || (session.endedAt == null && session.state !== 'ended'))
         await outbox.enqueue(`end:${executionId}`, executionId, {
           kind: 'end-session',
           body: {
@@ -1643,6 +1851,7 @@ export class Engine {
     if (entry.pid) await removePidEntry(this.options.homeDir, entry.pid)
     this.children.delete(entry.id)
     this.startupEvidence.delete(entry.id)
+    this.pollingSession.delete(entry.id)
     this.modelRecorded.delete(entry.id)
     this.intents.delete(entry.id)
     this.notify(this.state.entries[entry.id]!)
@@ -1728,7 +1937,7 @@ export class Engine {
 
   private eventOf(entry: Entry): DaemonEvent {
     return {
-      seq: entry.seq!,
+      seq: entry.seq ?? 0,
       executionId: entry.executionId,
       parentExecutionId: entry.parentExecutionId,
       runtimeStatus: entry.runtimeStatus!,
@@ -1783,7 +1992,11 @@ export class Engine {
    * The next terminal event after `after`. Without `after`, a parent-wide wait
    * continues from the last event it returned in this daemon run.
    */
-  nextEvent(params: EventsNextParams): Promise<DaemonEvent | null> {
+  nextEvent(
+    params: EventsNextParams,
+    signal?: AbortSignal
+  ): Promise<DaemonEvent | null> {
+    if (signal?.aborted) return Promise.resolve(null)
     const cursorKey = params.parentExecutionId
     const after =
       params.after ??
@@ -1791,7 +2004,9 @@ export class Engine {
       0
     const matches = (entry: Entry) =>
       isTerminal(entry) &&
-      entry.seq! > after &&
+      (entry.seq !== null
+        ? entry.seq > after
+        : Boolean(params.executionId) && after === 0) &&
       (params.executionId
         ? entry.executionId === params.executionId
         : params.parentExecutionId
@@ -1812,16 +2027,27 @@ export class Engine {
       (a, b) => a.seq - b.seq
     )[0]
     if (ready) return Promise.resolve(advance(ready))
+    if (params.timeoutMs <= 0) return Promise.resolve(null)
     return new Promise((resolve) => {
+      let settled = false
+      const settle = (event: DaemonEvent | null, shouldAdvance: boolean) => {
+        if (settled) return
+        settled = true
+        clearTimeout(waiter.timer)
+        signal?.removeEventListener('abort', onAbort)
+        this.waiters = this.waiters.filter((item) => item !== waiter)
+        resolve(shouldAdvance ? advance(event) : event)
+      }
+      const onAbort = () => settle(null, false)
       const waiter: Waiter = {
         filter: matches,
         any: Boolean(params.any),
         after,
-        resolve: (event) => resolve(advance(event)),
-        timer: setTimeout(() => {
-          this.waiters = this.waiters.filter((item) => item !== waiter)
-          resolve(null)
-        }, params.timeoutMs),
+        resolve: (event) => settle(event, true),
+        timer: setTimeout(() => settle(null, false), params.timeoutMs),
+      }
+      if (signal) {
+        signal.addEventListener('abort', onAbort, { once: true })
       }
       this.waiters.push(waiter)
     })

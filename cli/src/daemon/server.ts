@@ -11,9 +11,15 @@ import {
   type DaemonRequest,
 } from '@876/projects/agent-daemon'
 
+export type DaemonHandlerContext = {
+  /** Aborted when the client socket closes before the handler finishes. */
+  signal: AbortSignal
+}
+
 export type DaemonHandlers = {
   [M in DaemonMethod]: (
-    params: DaemonMethods[M]['params']
+    params: DaemonMethods[M]['params'],
+    context?: DaemonHandlerContext
   ) => Promise<DaemonMethods[M]['result']>
 }
 
@@ -37,17 +43,23 @@ export async function startServer(
 ): Promise<Server> {
   await rm(socketPath, { force: true })
   const server = createServer((socket) => {
-    socket.on('error', () => undefined)
+    const controller = new AbortController()
+    const abort = () => {
+      if (!controller.signal.aborted) controller.abort()
+    }
+    socket.on('error', abort)
+    socket.once('close', abort)
     socket.on(
       'data',
       createFrameReader((line) => {
-        void respond(line).then((frame) => {
-          if (!socket.destroyed) socket.write(frame)
+        void respond(line, controller.signal).then((frame) => {
+          if (!socket.destroyed && !controller.signal.aborted)
+            socket.write(frame)
         })
       })
     )
   })
-  async function respond(line: string): Promise<string> {
+  async function respond(line: string, signal: AbortSignal): Promise<string> {
     let request: DaemonRequest
     try {
       request = JSON.parse(line) as DaemonRequest
@@ -68,7 +80,10 @@ export async function startServer(
     const handler = (
       handlers as Record<
         string,
-        (params: unknown) => Promise<unknown> | undefined
+        (
+          params: unknown,
+          context?: DaemonHandlerContext
+        ) => Promise<unknown> | undefined
       >
     )[request.method]
     if (!handler)
@@ -79,7 +94,7 @@ export async function startServer(
     try {
       return encodeFrame({
         id: request.id,
-        result: await handler(request.params ?? {}),
+        result: await handler(request.params ?? {}, { signal }),
       })
     } catch (error) {
       return encodeFrame({

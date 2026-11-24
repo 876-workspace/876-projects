@@ -29,6 +29,8 @@ import type {
   MachineSnapshot,
 } from '@876/projects'
 
+import { nonInteractiveGitEnv } from './git-env.js'
+
 export type MachineHeavyState = {
   entries: MachineHeavySnapshot['entries']
   waiters: MachineHeavySnapshot['waiters']
@@ -396,7 +398,12 @@ export async function warmCheckouts(
   const checkouts: MachineInventories['checkouts'] = []
   const git = async (cwd: string, args: string[]) =>
     (
-      await exec('git', args, { cwd, timeout: 5000, maxBuffer: 1024 * 1024 })
+      await exec('git', args, {
+        cwd,
+        timeout: 5000,
+        maxBuffer: 1024 * 1024,
+        env: nonInteractiveGitEnv(),
+      })
     ).stdout.trim()
   let visited = 0
   async function scan(path: string, depth: number): Promise<void> {

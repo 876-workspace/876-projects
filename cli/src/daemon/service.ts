@@ -1,5 +1,7 @@
 import { execFile } from 'node:child_process'
+import { existsSync } from 'node:fs'
 import { mkdir, rm, writeFile } from 'node:fs/promises'
+import { userInfo } from 'node:os'
 import { dirname, join } from 'node:path'
 import { promisify } from 'node:util'
 
@@ -9,7 +11,16 @@ const run = promisify(execFile)
 
 export type ServiceRunner = (file: string, args: string[]) => Promise<void>
 export const execRunner: ServiceRunner = async (file, args) => {
-  await run(file, args, { timeout: 15_000 })
+  const uid = process.getuid?.()
+  const runtimeDir =
+    process.env.XDG_RUNTIME_DIR ??
+    (uid !== undefined && existsSync(`/run/user/${uid}`)
+      ? `/run/user/${uid}`
+      : undefined)
+  const env = runtimeDir
+    ? { ...process.env, XDG_RUNTIME_DIR: runtimeDir }
+    : process.env
+  await run(file, args, { timeout: 15_000, env })
 }
 
 export const SYSTEMD_UNIT = 'eight76-daemon.service'
@@ -72,6 +83,7 @@ export async function installService(input: {
   daemonEntry: string
   path: string
   uid: number
+  username?: string
   runner?: ServiceRunner
 }): Promise<string> {
   const runner = input.runner ?? execRunner
@@ -87,6 +99,21 @@ export async function installService(input: {
   await writeFile(file, systemdUnit(input))
   await runner('systemctl', ['--user', 'daemon-reload'])
   await runner('systemctl', ['--user', 'enable', '--now', SYSTEMD_UNIT])
+  // Enable user lingering so systemd --user keeps the daemon alive after the
+  // starting SSH/login session disconnects. Best-effort for environments without logind.
+  const user =
+    input.username ??
+    (() => {
+      try {
+        return userInfo().username
+      } catch {
+        return undefined
+      }
+    })()
+  await runner(
+    'loginctl',
+    user ? ['enable-linger', user] : ['enable-linger']
+  ).catch(() => undefined)
   return file
 }
 

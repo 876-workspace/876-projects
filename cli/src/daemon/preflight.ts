@@ -16,9 +16,17 @@ import {
 import { resolveMcpLaunch, type McpLaunch } from '../canonical.js'
 import { hostEnvironmentFromProcess, type HostEnvironment } from '../env.js'
 import type { HarnessId } from '../harness.js'
+import { harnessConfigPaths } from '../harnesses/adapters.js'
+import { findBinary } from '../harnesses/shared.js'
 import { isValidModelToken } from '../model-token.js'
+import { registrationStatus } from '../registration.js'
+import { nonInteractiveGitEnv } from './git-env.js'
 import { accountInstance } from './observer.js'
-import { checkSecretLookingEnv, type LaunchProfileEntry } from './profiles.js'
+import {
+  checkSecretLookingEnv,
+  readProfilesConfig,
+  type LaunchProfileEntry,
+} from './profiles.js'
 import {
   runEligibilityStep,
   type EligibilityCandidate,
@@ -43,7 +51,8 @@ export type ProbeMcpFn = (host: HostEnvironment) => Promise<string | null>
 
 export type ProbeVersionFn = (
   harnessId: HarnessId,
-  host: HostEnvironment
+  host: HostEnvironment,
+  profileEnv?: Record<string, string>
 ) => Promise<string | null>
 
 export const HARNESS_VERSION_COMMANDS = Object.fromEntries(
@@ -57,11 +66,13 @@ const VERSION_PATTERN = /(\d+\.\d+\.\d+[^\s]*)/
 
 export async function probeHarnessVersion(
   harnessId: HarnessId,
-  host: HostEnvironment
+  host: HostEnvironment,
+  profileEnv?: Record<string, string>
 ): Promise<string | null> {
   const command = HARNESS_VERSION_COMMANDS[harnessId]
   if (!command) return null
   const path = [
+    ...(profileEnv?.PATH?.split(host.pathSeparator) ?? []),
     ...host.pathDirs,
     ...(process.env.PATH?.split(host.pathSeparator) ?? []),
   ]
@@ -70,7 +81,7 @@ export async function probeHarnessVersion(
   let child: ReturnType<typeof nodeSpawn>
   try {
     child = nodeSpawn(command[0], command.slice(1), {
-      env: { ...process.env, PATH: path },
+      env: { ...process.env, ...(profileEnv ?? {}), PATH: path },
       stdio: ['ignore', 'pipe', 'pipe'],
     })
   } catch {
@@ -247,6 +258,8 @@ export interface PreflightResult {
   message?: string
   details?: Record<string, unknown>
   warning?: string
+  /** True when the profile's effective HOME/config lacks working 876 MCP tools. */
+  mcpToolsMissing?: boolean
   /** The candidate the usage step picked, when it is not the one asked for. */
   chosen?: UsageCandidate
   /** `chose claude2 (agy* claude exhausted)` for the delegate result. */
@@ -1028,6 +1041,8 @@ export interface RunPreflightOptions {
   }
   now?: number
   skipMcp?: boolean
+  /** Skips workspace-not-installed when an isolated worktree will be provisioned after preflight. */
+  skipWorkspaceInstallCheck?: boolean
   /** Standalone availability check; launch callers continue through all checks. */
   usageOnly?: boolean
   probes?: {
@@ -1159,7 +1174,11 @@ export async function runPreflight(
           details: { cwd },
         }
       }
-      if (ws.hasPackageJson && !ws.hasNodeModules) {
+      if (
+        !options.skipWorkspaceInstallCheck &&
+        ws.hasPackageJson &&
+        !ws.hasNodeModules
+      ) {
         return {
           ok: false,
           code: 'workspace-not-installed',
@@ -1178,7 +1197,11 @@ export async function runPreflight(
       }
       const hasPackageJson = existsSync(join(cwd, 'package.json'))
       const hasNodeModules = existsSync(join(cwd, 'node_modules'))
-      if (hasPackageJson && !hasNodeModules) {
+      if (
+        !options.skipWorkspaceInstallCheck &&
+        hasPackageJson &&
+        !hasNodeModules
+      ) {
         return {
           ok: false,
           code: 'workspace-not-installed',
@@ -1275,7 +1298,15 @@ export async function runPreflight(
     if (failure) return failure
   }
 
-  // 4. Access mode check
+  // 4. Access mode and profile environment checks
+  if (profile.env?.HOME && !existsSync(profile.env.HOME)) {
+    return {
+      ok: false,
+      code: 'workspace-missing',
+      message: `Profile ${profileName} sets HOME=${profile.env.HOME}, which does not exist.`,
+      details: { profile: profileName, home: profile.env.HOME },
+    }
+  }
   const accessMode = profile.access ?? 'standard'
   if (accessMode === 'trusted') {
     if (profile.harness !== 'codex' && profile.harness !== 'claude') {
@@ -1296,7 +1327,11 @@ export async function runPreflight(
 
   // 5. Harness availability check
   const probeVersion = probes.probeVersion ?? probeHarnessVersion
-  const harnessVersion = await probeVersion(profile.harness as HarnessId, host)
+  const harnessVersion = await probeVersion(
+    profile.harness as HarnessId,
+    host,
+    profile.env
+  )
   if (harnessVersion === null) {
     const detail = 'binary not found or exited with failure'
     return {
@@ -1430,12 +1465,394 @@ export async function runPreflight(
     }
   }
 
-  if (profile.harness === 'claude') {
-    const missing = await claudeProfileMissingMcp(profile, cwd, host)
-    if (missing) warnings.push(missing)
+  const mcpTools = await checkProfileMcpTools(profile, cwd, host)
+  if (mcpTools.warning) warnings.push(mcpTools.warning)
+
+  return withUsage({
+    ok: true,
+    harnessVersion,
+    ...(mcpTools.status === 'missing' || mcpTools.status === 'broken'
+      ? { mcpToolsMissing: true }
+      : {}),
+  })
+}
+
+export type ProfileMcpToolsStatus =
+  | 'registered'
+  | 'missing'
+  | 'broken'
+  | 'unknown'
+  | 'unsupported'
+
+export type ProfileMcpToolsResult = {
+  status: ProfileMcpToolsStatus
+  warning: string | null
+  configPaths: string[]
+  effectiveHome: string
+}
+
+function claudeTextHas876Mcp(text: string): boolean {
+  try {
+    const parsed = JSON.parse(text) as Record<string, unknown>
+    const hasInMap = (map: unknown): boolean => {
+      if (!map || typeof map !== 'object' || Array.isArray(map)) return false
+      for (const [key, value] of Object.entries(
+        map as Record<string, unknown>
+      )) {
+        if (!/876[-_ ]?projects/i.test(key)) continue
+        if (
+          value &&
+          typeof value === 'object' &&
+          !Array.isArray(value) &&
+          (value as { enabled?: unknown; disabled?: unknown }).enabled !==
+            false &&
+          (value as { enabled?: unknown; disabled?: unknown }).disabled !== true
+        ) {
+          return true
+        }
+      }
+      return false
+    }
+    if (hasInMap(parsed.mcpServers)) return true
+    if (
+      parsed.projects &&
+      typeof parsed.projects === 'object' &&
+      !Array.isArray(parsed.projects)
+    ) {
+      for (const proj of Object.values(
+        parsed.projects as Record<string, unknown>
+      )) {
+        if (
+          proj &&
+          typeof proj === 'object' &&
+          hasInMap((proj as Record<string, unknown>).mcpServers)
+        ) {
+          return true
+        }
+      }
+    }
+  } catch {
+    return /876[-_ ]?projects/i.test(text)
+  }
+  return false
+}
+
+/**
+ * Inspects the harness MCP configuration that a launch profile will actually
+ * see at runtime (honoring custom `HOME`, `CLAUDE_CONFIG_DIR`, `CODEX_HOME`,
+ * and project `.mcp.json` for Claude). Reports when 876 MCP tools are missing
+ * or broken so the launcher can warn and inline the Brief text in the prompt.
+ */
+export async function checkProfileMcpTools(
+  profile: { harness: HarnessId | string; env?: Record<string, string> },
+  cwd: string,
+  host: HostEnvironment
+): Promise<ProfileMcpToolsResult> {
+  const harness = profile.harness as HarnessId
+  const effectiveHome = profile.env?.HOME || host.homeDir
+  const launchProfile = HARNESS_LAUNCH_PROFILES[harness]
+  if (!launchProfile?.mcp) {
+    return {
+      status: 'unsupported',
+      warning: null,
+      configPaths: [],
+      effectiveHome,
+    }
+  }
+  const hasCustomHome = Boolean(
+    profile.env?.HOME && resolve(profile.env.HOME) !== resolve(host.homeDir)
+  )
+  let files: string[]
+  let configDir: string
+  if (harness === 'claude') {
+    const dir =
+      profile.env?.CLAUDE_CONFIG_DIR ??
+      (profile.env?.HOME
+        ? join(effectiveHome, '.claude')
+        : (process.env.CLAUDE_CONFIG_DIR ?? join(effectiveHome, '.claude')))
+    configDir = dir
+    files = [
+      join(dir, '.claude.json'),
+      ...(basename(dir) === '.claude'
+        ? [join(dirname(dir), '.claude.json')]
+        : []),
+      join(cwd, '.mcp.json'),
+    ]
+  } else if (harness === 'codex') {
+    const dir =
+      profile.env?.CODEX_HOME ??
+      (profile.env?.HOME
+        ? join(effectiveHome, '.codex')
+        : (process.env.CODEX_HOME ?? join(effectiveHome, '.codex')))
+    configDir = dir
+    files = [join(dir, 'config.toml')]
+  } else {
+    files = harnessConfigPaths({ ...host, homeDir: effectiveHome }, harness)
+    configDir = files[0] ? dirname(files[0]) : effectiveHome
   }
 
-  return withUsage({ ok: true, harnessVersion })
+  let sawAnyFile = false
+  let brokenPath: string | null = null
+  for (const file of files) {
+    const text = await readFile(file, 'utf8').catch(() => null)
+    if (text === null) continue
+    sawAnyFile = true
+    const state = registrationStatus(text, harness)
+    if (state === 'registered') {
+      return {
+        status: 'registered',
+        warning: null,
+        configPaths: files,
+        effectiveHome,
+      }
+    }
+    if (harness === 'claude' && state === 'missing' && claudeTextHas876Mcp(text)) {
+      return {
+        status: 'registered',
+        warning: null,
+        configPaths: files,
+        effectiveHome,
+      }
+    }
+    if (state === 'broken' && !brokenPath) brokenPath = file
+  }
+
+  if (brokenPath) {
+    return {
+      status: 'broken',
+      warning: `Warning: 876 MCP server registered in ${brokenPath} for ${harness} cannot launch; the worker may run without 876 tools. Run eight76 setup with HOME=${effectiveHome}.`,
+      configPaths: files,
+      effectiveHome,
+    }
+  }
+
+  const canJudge = hasCustomHome || sawAnyFile || existsSync(configDir)
+  if (!canJudge) {
+    return {
+      status: 'unknown',
+      warning: null,
+      configPaths: files,
+      effectiveHome,
+    }
+  }
+
+  return {
+    status: 'missing',
+    warning: `Warning: no 876 MCP server is registered for ${harness} in ${files.join(' or ')}, so a ${harness} worker with this profile will run without 876 tools. Run eight76 setup with HOME=${effectiveHome}.`,
+    configPaths: files,
+    effectiveHome,
+  }
+}
+
+/**
+ * Validates a local launch profile before creating a server Execution so
+ * missing profiles, unsupported access modes, invalid models, missing custom
+ * HOME directories, missing binaries, or failing `authCheck` commands refuse
+ * immediately without leaving an orphaned queued Execution in 876 Projects.
+ */
+export async function checkLocalProfileBeforeLaunch(options: {
+  env: HostEnvironment
+  target?: {
+    profile?: string
+    harness?: string
+    model?: string
+    effort?: string
+  }
+  cwd?: string
+  profiles?: Record<string, LaunchProfileEntry>
+  checkBinary?: boolean
+  checkAuth?: boolean
+}): Promise<PreflightResult> {
+  const { env, target } = options
+  if (!target?.profile && !target?.harness) return { ok: true }
+  const profiles = options.profiles ?? (await readProfilesConfig(env)).profiles
+  let profile: LaunchProfileEntry
+  let profileName: string
+  if (target.profile) {
+    const found = profiles[target.profile]
+    if (!found) {
+      const available = Object.keys(profiles).join(', ') || 'none'
+      return {
+        ok: false,
+        code: 'profile-not-found',
+        message: `No launch profile named "${target.profile}" on this machine. Available: ${available}. Add one with eight76 profiles add.`,
+        details: { profile: target.profile, profiles: Object.keys(profiles) },
+      }
+    }
+    profile = target.effort ? { ...found, effort: target.effort } : found
+    profileName = target.profile
+  } else {
+    const harness = target.harness!
+    if (!Object.hasOwn(HARNESS_LAUNCH_PROFILES, harness)) {
+      return {
+        ok: false,
+        code: 'harness-unavailable',
+        message: `Unsupported harness "${harness}".`,
+        details: { harness },
+      }
+    }
+    const model = target.model ?? 'default'
+    profile = {
+      harness: harness as HarnessId,
+      model,
+      ...(target.effort ? { effort: target.effort } : {}),
+      access: 'standard',
+    }
+    profileName = harness
+  }
+
+  if (profile.runtime === 't3') return { ok: true }
+
+  if (!Object.hasOwn(HARNESS_LAUNCH_PROFILES, profile.harness)) {
+    return {
+      ok: false,
+      code: 'harness-unavailable',
+      message: `Profile ${profileName} uses unsupported harness "${profile.harness}".`,
+      details: { profile: profileName, harness: profile.harness },
+    }
+  }
+  if (!isValidModelToken(profile.model)) {
+    return {
+      ok: false,
+      code: 'invalid-model',
+      message: `Invalid model "${profile.model}" for ${profile.harness}: model must be a single non-empty value and must not start with "-".`,
+      details: { harness: profile.harness, model: profile.model },
+    }
+  }
+  if (profile.env?.HOME && !existsSync(profile.env.HOME)) {
+    return {
+      ok: false,
+      code: 'workspace-missing',
+      message: `Profile ${profileName} sets HOME=${profile.env.HOME}, which does not exist.`,
+      details: { profile: profileName, home: profile.env.HOME },
+    }
+  }
+  const accessMode = profile.access ?? 'standard'
+  if (
+    accessMode === 'trusted' &&
+    profile.harness !== 'codex' &&
+    profile.harness !== 'claude'
+  ) {
+    const detail = `${profile.harness} cannot represent trusted access`
+    return {
+      ok: false,
+      code: 'access-unsupported',
+      message: `Profile ${profileName} needs ${accessMode} access, which ${profile.harness} cannot provide here (${detail}). Choose another profile or access mode.`,
+      details: {
+        profile: profileName,
+        access: accessMode,
+        harness: profile.harness,
+        detail,
+      },
+    }
+  }
+
+  if (options.checkBinary) {
+    const launchProfile = HARNESS_LAUNCH_PROFILES[profile.harness]
+    const searchDirs = [
+      ...(profile.env?.PATH?.split(env.pathSeparator) ?? []),
+      ...env.pathDirs,
+    ].filter(Boolean)
+    if (searchDirs.length > 0) {
+      const binary = await findBinary(
+        { ...env, pathDirs: searchDirs },
+        launchProfile.binaries
+      )
+      if (!binary) {
+        const detail = `binary not found (${launchProfile.binaries.join(', ')})`
+        return {
+          ok: false,
+          code: 'harness-unavailable',
+          message: `${profile.harness} is not installed or did not start (${detail}). Install it or choose another profile.`,
+          details: { harness: profile.harness, detail },
+        }
+      }
+    }
+  }
+
+  if (options.checkAuth && profile.authCheck && profile.authCheck.length > 0) {
+    const authCmd = profile.authCheck
+    const authExit = await new Promise<{ ok: boolean; detail?: string }>(
+      (resolvePromise) => {
+        let stderr = ''
+        let settled = false
+        const timer = setTimeout(() => {
+          if (!settled) {
+            settled = true
+            try {
+              child.kill('SIGKILL')
+            } catch {}
+            resolvePromise({ ok: false, detail: 'authCheck timed out' })
+          }
+        }, 10_000)
+        timer.unref?.()
+        const path = [
+          ...(profile.env?.PATH?.split(env.pathSeparator) ?? []),
+          ...env.pathDirs,
+          ...(process.env.PATH?.split(env.pathSeparator) ?? []),
+        ]
+          .filter(Boolean)
+          .join(env.pathSeparator)
+        const child = nodeSpawn(authCmd[0]!, authCmd.slice(1), {
+          env: { ...process.env, ...(profile.env ?? {}), PATH: path },
+          stdio: ['ignore', 'pipe', 'pipe'],
+        })
+        child.stderr?.on('data', (d) => {
+          stderr = (stderr + String(d)).slice(-500)
+        })
+        child.on('error', (err) => {
+          if (!settled) {
+            settled = true
+            clearTimeout(timer)
+            resolvePromise({ ok: false, detail: err.message })
+          }
+        })
+        child.on('exit', (code) => {
+          if (!settled) {
+            settled = true
+            clearTimeout(timer)
+            resolvePromise(
+              code === 0
+                ? { ok: true }
+                : {
+                    ok: false,
+                    detail: stderr.trim() || `command exited with code ${code}`,
+                  }
+            )
+          }
+        })
+      }
+    )
+    if (!authExit.ok) {
+      const accountLabel =
+        profile.account ??
+        accountInstance(profile.harness, profile.env ?? {}, env.homeDir) ??
+        profileName
+      return {
+        ok: false,
+        code: 'auth-required',
+        message: `auth: ${accountLabel} on ${hostname()} is signed out`,
+        details: {
+          profile: profileName,
+          harness: profile.harness,
+          detail: authExit.detail ?? 'authCheck exited non-zero',
+        },
+      }
+    }
+  }
+
+  const mcpTools = await checkProfileMcpTools(
+    profile,
+    options.cwd ?? process.cwd(),
+    env
+  )
+  return {
+    ok: true,
+    ...(mcpTools.warning ? { warning: mcpTools.warning } : {}),
+    ...(mcpTools.status === 'missing' || mcpTools.status === 'broken'
+      ? { mcpToolsMissing: true }
+      : {}),
+  }
 }
 
 /**
@@ -1505,7 +1922,7 @@ export async function runWorkspaceInstall(
       child = spawnFn('pnpm', ['install', '--frozen-lockfile'], {
         cwd,
         stdio: ['ignore', 'pipe', 'pipe'],
-        env: process.env,
+        env: nonInteractiveGitEnv(process.env),
       })
       child.stderr?.on('data', (d) => {
         stderr = (stderr + String(d)).slice(-2000)

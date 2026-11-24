@@ -119,6 +119,7 @@ function fakeApi(
   }[] = []
   const now = () => Math.floor(Date.now() / 1000)
   const api = {
+    baseUrl: 'https://projects.example.test',
     organizationId: 'org_test',
     userId,
     projects: {
@@ -185,6 +186,7 @@ function fakeApi(
               key: 'PRJ-42',
               title: 'Test Brief',
               objective: briefObjective,
+              bodyMarkdown: 'Detailed brief instructions for offline/no-MCP workers.',
               scopePaths: ['src/'],
               forbiddenPaths: [],
             }),
@@ -1315,6 +1317,127 @@ if (args.includes('gpt-5.4')) {
         cwd: work,
       })
       expect(launchedTaps[3]).toMatchObject({ level: 'tool-metadata' })
+    })
+
+    it('passes PROJECTS_API_URL, PROJECTS_ORGANIZATION_ID, token, non-interactive SSH env, and inline Brief text for custom-HOME agy profile missing 876 MCP tools', async () => {
+      const agyHome = join(home, 'agy3-home')
+      await mkdir(agyHome, { recursive: true })
+      const agyBin = join(work, 'bin', 'agy')
+      await writeFile(
+        agyBin,
+        `#!/bin/sh\nexec "${process.execPath}" "${join(work, 'fake-harness.js')}" "$@"\n`
+      )
+      chmodSync(agyBin, 0o755)
+
+      await writeProfilesConfig({ homeDir: home } as HostEnvironment, {
+        profiles: {
+          agy3: {
+            harness: 'agy',
+            model: 'gemini-4-argon-high',
+            env: { HOME: agyHome },
+          },
+        },
+      })
+
+      const fake = fakeApi([{ ...initial, rawProfile: 'agy3' }])
+      const client = await startDaemon(fake, {
+        ...PROBES,
+        listModels: async () => ['gemini-4-argon-high'],
+      })
+
+      const started = await client.call('delegation.start', {
+        executionId: 'exec_initial',
+        cwd: work,
+      })
+      expect(started).toMatchObject({
+        ok: true,
+        profile: 'agy3',
+        warnings: expect.arrayContaining([
+          expect.stringContaining('no 876 MCP server is registered'),
+        ]),
+      })
+      await nextEvent(client, 'exec_initial')
+
+      const launched = JSON.parse(
+        await readFile(join(work, 'launch.json'), 'utf8')
+      ) as { args: string[]; env: Record<string, string> }
+      expect(launched.env.HOME).toBe(agyHome)
+      expect(launched.env.PROJECTS_API_URL).toBe(
+        'https://projects.example.test'
+      )
+      expect(launched.env.PROJECTS_ORGANIZATION_ID).toBe('org_test')
+      expect(launched.env.PROJECTS_DELEGATION_TOKEN).toBe('secret-token')
+      expect(launched.env.PROJECTS_DAEMON_DIR).toBe(
+        daemonPaths(home, env).dir
+      )
+      expect(launched.env.GIT_TERMINAL_PROMPT).toBe('0')
+      expect(launched.env.GIT_SSH_COMMAND).toContain('BatchMode=yes')
+
+      const prompt = launched.args.at(-1)!
+      expect(prompt).toContain(
+        'Detailed brief instructions for offline/no-MCP workers.'
+      )
+    }, 20_000)
+
+    it('launches inside an isolated worktree and returns its cwd when worktree: true is requested', async () => {
+      const { execFile: nodeExecFile } = await import('node:child_process')
+      const { promisify } = await import('node:util')
+      const execGit = promisify(nodeExecFile)
+      const repoDir = join(work, 'wt-repo')
+      await mkdir(repoDir, { recursive: true })
+      await execGit('git', ['init', '-b', 'main'], { cwd: repoDir })
+      await writeFile(join(repoDir, 'README.md'), 'hello\n')
+      await execGit('git', ['add', 'README.md'], { cwd: repoDir })
+      await execGit(
+        'git',
+        [
+          '-c',
+          'user.name=Fixture',
+          '-c',
+          'user.email=fixture@example.test',
+          'commit',
+          '-m',
+          'init',
+        ],
+        { cwd: repoDir }
+      )
+
+      const launchedCwds: string[] = []
+      const fakeEngine = {
+        launch: vi.fn(async (params: { cwd: string }) => {
+          launchedCwds.push(params.cwd)
+          return { accepted: true, state: 'running' as const, warnings: [] }
+        }),
+      } as unknown as Engine
+
+      await writeProfilesConfig({ homeDir: home } as HostEnvironment, {
+        profiles: {
+          codex_wt: {
+            harness: 'codex',
+            model: 'gpt-5.1',
+            workspaceStrategy: 'worktree',
+          },
+        },
+      })
+      const fake = fakeApi([{ ...initial, rawProfile: 'codex_wt' }])
+      const result = await startDelegation({
+        api: fake.api,
+        engine: fakeEngine,
+        homeDir: home,
+        env,
+        usage: hermeticUsage(fake),
+        probes: PROBES,
+        executionId: 'exec_initial',
+        cwd: repoDir,
+      })
+
+      expect(result).toMatchObject({ ok: true, profile: 'codex_wt' })
+      if (result.ok) {
+        expect(result.cwd).toBeDefined()
+        expect(result.cwd).not.toBe(repoDir)
+        expect(result.cwd).toContain('.876/worktrees')
+        expect(launchedCwds[0]).toBe(result.cwd)
+      }
     })
   })
 })

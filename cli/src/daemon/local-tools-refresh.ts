@@ -6,6 +6,7 @@ import { promisify } from 'node:util'
 
 import { processStartTime } from '@876/projects/agent-lineage'
 
+import { nonInteractiveGitEnv } from './git-env.js'
 import type { HeavyQueue } from './queue.js'
 
 const exec = promisify(execFile)
@@ -88,6 +89,7 @@ export const execCommandRunner: CommandRunner = async (file, args, cwd) =>
       cwd,
       timeout: COMMAND_TIMEOUT_MS,
       maxBuffer: 8 << 20,
+      env: nonInteractiveGitEnv(),
     })
   ).stdout
 

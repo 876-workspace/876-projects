@@ -662,6 +662,7 @@ export async function runDaemon(
         executionId: params.executionId,
         cwd: params.cwd,
         install: params.install,
+        worktree: params.worktree,
         maxRuntimeMs: params.maxRuntimeMs,
         reportPath: params.reportPath,
       })
@@ -677,11 +678,14 @@ export async function runDaemon(
     children: async (params) => ({
       children: await running.childrenOf(params),
     }),
-    'events.next': async (params) => ({
-      event: await running.nextEvent({
-        ...params,
-        timeoutMs: clampWait(params.timeoutMs),
-      }),
+    'events.next': async (params, context) => ({
+      event: await running.nextEvent(
+        {
+          ...params,
+          timeoutMs: clampWait(params.timeoutMs),
+        },
+        context?.signal
+      ),
     }),
     'notices.unseen': async (params) => {
       if (!params.executionId)

@@ -2,6 +2,8 @@ import { execFile } from 'node:child_process'
 import { matchesGlob } from 'node:path'
 import { promisify } from 'node:util'
 
+import { nonInteractiveGitEnv } from './git-env.js'
+
 const run = promisify(execFile)
 const GIT_TIMEOUT_MS = 5000
 
@@ -18,6 +20,7 @@ async function git(cwd: string, args: string[]): Promise<string> {
       cwd,
       timeout: GIT_TIMEOUT_MS,
       maxBuffer: 16 * 1024 * 1024,
+      env: nonInteractiveGitEnv(),
     })
   ).stdout
 }

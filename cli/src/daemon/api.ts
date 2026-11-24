@@ -111,6 +111,8 @@ export type DaemonApi = {
   runCleanup?(runId: string): Promise<MachineCommand[]>
   activity?(executionId: string, text: string, running: boolean): Promise<void>
   session(executionId: string): Promise<AgentSession | null>
+  /** Live sessions in this organization, used to reconcile dead bindings on this machine. */
+  liveSessions?(): Promise<AgentSession[] | null>
   reports(executionId: string): Promise<ExecutionReport[] | null>
   briefScope(briefId: string): Promise<BriefScope | null>
   deliver(op: QueuedOp): Promise<Delivery>
@@ -369,6 +371,14 @@ export function createDaemonApi(
     },
     async session(executionId) {
       return (await http.session(executionId, read())).data
+    },
+    async liveSessions() {
+      const result = await http.get<{ data: AgentSession[] } | AgentSession[]>(
+        '/delivery/agent-sessions?state=live&limit=200',
+        read()
+      )
+      if (!result.data) return null
+      return Array.isArray(result.data) ? result.data : result.data.data
     },
     async reports(executionId) {
       return (await http.reports(executionId, read())).data?.data ?? null

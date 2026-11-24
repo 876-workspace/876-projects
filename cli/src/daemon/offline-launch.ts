@@ -13,18 +13,23 @@ import {
 } from '../harnesses/command.js'
 import { findBinary } from '../harnesses/shared.js'
 import { buildChildEnv, OFFLINE_EXECUTION_ENV } from './child-env.js'
+import { nonInteractiveGitEnv } from './git-env.js'
 import {
   offlineParentHint,
   recordOfflineExit,
   saveOfflineExecution,
 } from './offline-executions.js'
-import { runWorkspaceInstall } from './preflight.js'
+import {
+  checkLocalProfileBeforeLaunch,
+  runWorkspaceInstall,
+} from './preflight.js'
 import { runLogPath, spawnManaged, terminateGroup } from './processes.js'
 import {
   readProfilesConfig,
   resolveLaunchProfile,
   type LaunchProfileEntry,
 } from './profiles.js'
+import { prepareIsolatedWorktree } from './worktree.js'
 
 type LocalLaunch = {
   command: string[]
@@ -45,6 +50,7 @@ type Options = {
   prompt?: string
   json: boolean
   install?: boolean
+  worktree?: boolean
   reportPath?: string
   maxRuntimeMs?: number
   waitMs?: number
@@ -68,16 +74,17 @@ export async function launchOffline(
   try {
     const { id, request } = options
     if (request.role) delegationRoleSchema.parse(request.role)
-    const cwd = resolve(options.cwd)
+    let cwd = resolve(options.cwd)
     if (!(await stat(cwd).catch(() => null))?.isDirectory())
       throw new Error(`Working directory does not exist: ${cwd}`)
     const profilesConfig = await readProfilesConfig(env)
-    const { profile: selected } = resolveLaunchProfile({
+    const effectiveProfiles = options.profiles
+      ? { ...profilesConfig, profiles: options.profiles }
+      : profilesConfig
+    const { profileName, profile: selected } = resolveLaunchProfile({
       target: request.target,
       role: request.role,
-      profilesConfig: options.profiles
-        ? { ...profilesConfig, profiles: options.profiles }
-        : profilesConfig,
+      profilesConfig: effectiveProfiles,
     })
     const profile = request.target?.effort
       ? { ...selected, effort: request.target.effort }
@@ -87,6 +94,28 @@ export async function launchOffline(
       throw new Error(
         `Offline launch requires a local harness. Select one with --profile or --harness.`
       )
+    const profileCheck = await checkLocalProfileBeforeLaunch({
+      env,
+      cwd,
+      profiles: { [profileName]: profile },
+      target: { profile: profileName },
+      checkBinary: true,
+      checkAuth: true,
+    })
+    if (!profileCheck.ok) {
+      throw new Error(profileCheck.message ?? 'Profile preflight failed.')
+    }
+    const paths = daemonPaths(env.homeDir, process.env)
+    if (options.worktree || profile.workspaceStrategy === 'worktree') {
+      const prepared = await prepareIsolatedWorktree({
+        repoCwd: cwd,
+        executionId: id,
+        homeDir: env.homeDir,
+        daemonDir: paths.dir,
+        env: process.env,
+      })
+      cwd = prepared.cwd
+    }
     const searchEnv = profile.env?.PATH
       ? { ...env, pathDirs: profile.env.PATH.split(env.pathSeparator) }
       : env
@@ -105,7 +134,11 @@ export async function launchOffline(
         ? { PROJECTS_DAEMON_DIR: process.env.PROJECTS_DAEMON_DIR }
         : {}),
     }
-    const child = buildChildEnv(process.env, injection, profile.env)
+    const child = buildChildEnv(
+      nonInteractiveGitEnv(process.env),
+      injection,
+      profile.env
+    )
     if (child.error) throw new Error(child.error)
     // A launched harness is a new session even if the caller is Claude Code.
     for (const key of [
@@ -167,7 +200,6 @@ export async function launchOffline(
       command[0] = binary
       command = forwardCodexMcpEnv(command, Object.keys(injection))
     }
-    const paths = daemonPaths(env.homeDir, process.env)
     await mkdir(paths.runs, { recursive: true, mode: 0o700 })
     const startedAt = Date.now()
     const logFile = runLogPath(paths.runs, id)

@@ -10,12 +10,15 @@ import type { HostEnvironment } from '../env.js'
 import {
   HARNESS_MODEL_ALIASES,
   PREFLIGHT_ERROR_CODES,
+  checkLocalProfileBeforeLaunch,
+  checkProfileMcpTools,
   computeHarnessLoginFingerprint,
   getCatalogModelsForHarness,
   getHarnessAuthCheckCommand,
   getHarnessModelListingCommand,
   isValidModelToken,
   parseModelsOutput,
+  probeHarnessVersion,
   readConfiguredDefaultModel,
   recordLaunchedHarnessModel,
   resolveHarnessModelAlias,
@@ -1071,6 +1074,108 @@ describe('runPreflight', () => {
       expect(outcome.ok).toBe(false)
       expect(outcome.error).toContain('failed with code 1')
       expect(outcome.error).toContain('ERR_PNPM_LOCKFILE_MISSING')
+    })
+  })
+
+  describe('custom HOME MCP tool detection and pre-launch profile checks', () => {
+    it('flags missing 876 MCP tools for an agy profile with its own HOME and clears once configured', async () => {
+      const agyHome = join(tempDir, 'agy3-home')
+      await mkdir(agyHome, { recursive: true })
+      const profile: LaunchProfileEntry = {
+        harness: 'agy',
+        model: 'gemini-4-argon-high',
+        env: { HOME: agyHome },
+      }
+
+      const missing = await runPreflight({
+        profile,
+        profileName: 'agy3',
+        cwd: tempDir,
+        env: host,
+        probes: {
+          probeVersion: async () => '1.5.9',
+          listModels: async () => ['gemini-4-argon-high'],
+          probeMcp: async () => null,
+        },
+      })
+      expect(missing.ok).toBe(true)
+      expect(missing.mcpToolsMissing).toBe(true)
+      expect(missing.warning).toContain('no 876 MCP server is registered')
+      expect(missing.warning).toContain(agyHome)
+
+      const cfgDir = join(agyHome, '.gemini', 'config')
+      await mkdir(cfgDir, { recursive: true })
+      await writeFile(
+        join(cfgDir, 'mcp_config.json'),
+        JSON.stringify({
+          mcpServers: {
+            '876-projects': {
+              command: '876-projects-mcp',
+              args: [],
+            },
+          },
+        })
+      )
+      const registered = await checkProfileMcpTools(profile, tempDir, host)
+      expect(registered.status).toBe('registered')
+      expect(registered.warning).toBeNull()
+    })
+
+    it('honors profile.env.PATH in probeHarnessVersion and rejects broken profiles before launch', async () => {
+      const customBin = join(tempDir, 'custom-bin')
+      await mkdir(customBin, { recursive: true })
+      await writeFile(
+        join(customBin, 'agy'),
+        '#!/bin/sh\necho "agy 2.3.4"\n',
+        { mode: 0o755 }
+      )
+      expect(
+        await probeHarnessVersion('agy', { ...host, pathDirs: [] }, {
+          PATH: customBin,
+        })
+      ).toBe('2.3.4')
+
+      const missingProfile = await checkLocalProfileBeforeLaunch({
+        env: host,
+        target: { profile: 'does-not-exist' },
+        profiles: {},
+      })
+      expect(missingProfile).toMatchObject({
+        ok: false,
+        code: 'profile-not-found',
+      })
+
+      const badHome = await checkLocalProfileBeforeLaunch({
+        env: host,
+        target: { profile: 'agy3' },
+        profiles: {
+          agy3: {
+            harness: 'agy',
+            model: 'gemini-4-argon-high',
+            env: { HOME: join(tempDir, 'no-such-home') },
+          },
+        },
+      })
+      expect(badHome).toMatchObject({
+        ok: false,
+        code: 'workspace-missing',
+      })
+
+      const badAccess = await checkLocalProfileBeforeLaunch({
+        env: host,
+        target: { profile: 'agy_trusted' },
+        profiles: {
+          agy_trusted: {
+            harness: 'agy',
+            model: 'gemini-4-argon-high',
+            access: 'trusted',
+          },
+        },
+      })
+      expect(badAccess).toMatchObject({
+        ok: false,
+        code: 'access-unsupported',
+      })
     })
   })
 })

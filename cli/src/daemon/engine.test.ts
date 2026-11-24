@@ -17,7 +17,11 @@ import { daemonPaths, type DaemonHttpApi } from '@876/projects/agent-daemon'
 import { processStartTime } from '@876/projects/agent-lineage'
 
 import { createDaemonApi, type DaemonApi } from './api.js'
-import { Engine, type EngineOptions } from './engine.js'
+import {
+  Engine,
+  serverCancellationReason,
+  type EngineOptions,
+} from './engine.js'
 import { Journal } from './journal.js'
 import type { ProcessTable } from './observer.js'
 import { Outbox, type QueuedOp } from './outbox.js'
@@ -1285,5 +1289,211 @@ describe('Engine stream tap', () => {
       expect(checkDefault.warning).toContain('gemini-profile1-only-high')
     }
     expect(probeDefault).toHaveBeenCalledTimes(1)
+  })
+})
+
+describe('Engine issue-closure cancellation, lost-execution recovery, and waiter abort', () => {
+  it('never stops a connected worker because its Issue closed', async () => {
+    expect(
+      serverCancellationReason({
+        state: 'ended',
+        endedAt: '2026-11-24T04:00:00Z',
+        processStatus: 'running',
+        outcome: 'completed',
+        endReason: null,
+      } as unknown as AgentSession)
+    ).toBeNull()
+    expect(
+      serverCancellationReason({
+        state: 'ended',
+        endedAt: '2026-11-24T04:00:00Z',
+        processStatus: 'running',
+        outcome: 'cancelled',
+        endReason: { reason: 'auto-ended', detail: 'Issue closed' },
+      } as unknown as AgentSession)
+    ).toBeNull()
+
+    let closed = false
+    const { engine, outbox } = await createEngine({
+      timing: { ...TIMING, startupPollMs: 25, sessionPollMs: 25 },
+      api: () => ({
+        async session(id: string) {
+          if (id !== 'exe_issue_closed') return null
+          return (
+            closed
+              ? {
+                  id,
+                  parentId: null,
+                  state: 'ended',
+                  endedAt: '2026-11-24T04:00:00Z',
+                  processStatus: 'running',
+                  outcome: 'cancelled',
+                  endReason: { reason: 'auto-ended', detail: 'Issue closed' },
+                  children: [],
+                }
+              : {
+                  id,
+                  parentId: null,
+                  state: 'active',
+                  endedAt: null,
+                  processStatus: 'connected',
+                  outcome: null,
+                  endReason: null,
+                  children: [],
+                }
+          ) as unknown as AgentSession
+        },
+        async reports() {
+          return []
+        },
+        async briefScope() {
+          return null
+        },
+        async deliver(op) {
+          delivered.push(op)
+          return { ok: true }
+        },
+      }),
+    })
+    await engine.start()
+    await engine.launch({
+      executionId: 'exe_issue_closed',
+      command: [process.execPath, '-e', 'setInterval(() => {}, 1000)'],
+      env: {},
+      cwd,
+    })
+
+    // Let watchStartup observe connected status, then simulate Issue closure on the server.
+    await pause(80)
+    closed = true
+
+    await pause(200)
+    expect(engine.state.entries['exec:exe_issue_closed']?.phase).not.toBe(
+      'finalized'
+    )
+    await engine.cancel('exe_issue_closed', 'test finished')
+  })
+
+  it('recovers dead PID registry entries and dead server-live bindings on this machine as lost with end-session', async () => {
+    // 1. Seed a dead PID registry entry unknown to the journal (both process & daemon died).
+    const pidDir = join(home, '.876', 'pids')
+    await mkdir(pidDir, { recursive: true })
+    await writeFile(
+      join(pidDir, '999999.json'),
+      JSON.stringify({
+        pid: 999999,
+        startTime: '12345',
+        nativeRef: 'claude-code:dead-session',
+        cwd,
+        executionId: 'exe_dead_pid',
+      })
+    )
+
+    const { engine, outbox } = await createEngine({
+      api: () => ({
+        async session(id: string) {
+          // Return null for exe_dead_pid to also verify end-session is queued even if API read fails transiently.
+          if (id === 'exe_dead_pid') return null
+          return {
+            id,
+            parentId: null,
+            state: 'active',
+            endedAt: null,
+            processStatus: 'running',
+            outcome: null,
+            endReason: null,
+            children: [],
+          } as unknown as AgentSession
+        },
+        async liveSessions() {
+          return [
+            {
+              id: 'exe_orphaned_server',
+              parentId: 'exe_parent',
+              briefId: null,
+              nativeRef: null,
+              state: 'active',
+              endedAt: null,
+              startedAt: '2026-11-24T01:00:00Z',
+              processStatus: 'running',
+              outcome: null,
+              endReason: null,
+              runtime: {
+                machineId: 'machine_test',
+                provider: 'local',
+                pid: 999998,
+                pidStartTime: '67890',
+                updatedAt: '2026-11-24T01:00:00Z',
+              },
+            },
+          ] as unknown as AgentSession[]
+        },
+        async reports() {
+          return []
+        },
+        async briefScope() {
+          return null
+        },
+        async deliver(op) {
+          delivered.push(op)
+          return { ok: true }
+        },
+      }),
+    })
+    await engine.start()
+
+    await until(
+      () =>
+        engine.state.entries['pid:999999:12345']?.phase === 'finalized' &&
+        engine.state.entries['lost:exe_orphaned_server']?.phase === 'finalized'
+    )
+    await outbox.flush()
+
+    const deadPidEnd = delivered.find(
+      (op) => op.kind === 'end-session' && op.executionId === 'exe_dead_pid'
+    )
+    expect(deadPidEnd).toBeDefined()
+    const deadPidUpdate = delivered.find(
+      (op) => op.kind === 'runtime-update' && op.executionId === 'exe_dead_pid'
+    )
+    expect(deadPidUpdate?.body).toMatchObject({ runtimeStatus: 'lost' })
+
+    const orphanEnd = delivered.find(
+      (op) =>
+        op.kind === 'end-session' && op.executionId === 'exe_orphaned_server'
+    )
+    expect(orphanEnd).toBeDefined()
+    const orphanUpdate = delivered.find(
+      (op) =>
+        op.kind === 'runtime-update' && op.executionId === 'exe_orphaned_server'
+    )
+    expect(orphanUpdate?.body).toMatchObject({ runtimeStatus: 'lost' })
+  })
+
+  it('does not advance consumed cursor when a nextEvent waiter aborts before an event arrives', async () => {
+    const { engine } = await createEngine()
+    await engine.start()
+
+    const controller = new AbortController()
+    const abortedWait = engine.nextEvent(
+      { parentExecutionId: 'exe_parent', timeoutMs: 5000 },
+      controller.signal
+    )
+    controller.abort()
+    expect(await abortedWait).toBeNull()
+
+    await engine.launch({
+      executionId: 'exe_after_abort',
+      parentExecutionId: 'exe_parent',
+      command: [process.execPath, '-e', 'process.exit(0)'],
+      env: {},
+      cwd,
+    })
+
+    const received = await engine.nextEvent({
+      parentExecutionId: 'exe_parent',
+      timeoutMs: 5000,
+    })
+    expect(received?.executionId).toBe('exe_after_abort')
   })
 })

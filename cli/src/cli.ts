@@ -55,6 +55,7 @@ import {
 import { daemonEntryOf } from './daemon/hook.js'
 import { buildNativeWorkerCommand } from './native-worker-command.js'
 import {
+  checkLocalProfileBeforeLaunch,
   PREFLIGHT_ERROR_CODES,
   runPreflight,
   validateHarnessModel,
@@ -667,7 +668,10 @@ export async function commandProfiles(
 
   if (subcommand === 'check') {
     const isJson = rest.includes('--json')
-    const name = rest[0] && !rest[0].startsWith('--') ? rest[0] : undefined
+    const checkCwd = flagValue(rest, '--cwd')
+    const name = rest.find(
+      (arg, index) => !arg.startsWith('--') && rest[index - 1] !== '--cwd'
+    )
     const config = await readProfilesConfig(env)
 
     if (name) {
@@ -682,6 +686,7 @@ export async function commandProfiles(
       const result = await runPreflight({
         profile,
         profileName: name,
+        cwd: checkCwd,
         env,
       })
       if (isJson) {
@@ -689,6 +694,7 @@ export async function commandProfiles(
       } else {
         if (result.ok) {
           out.log(`Profile "${name}": OK`)
+          if (result.warning) out.log(`  ${result.warning}`)
         } else {
           out.log(
             `Profile "${name}": FAILED [${result.code}] - ${result.message}`
@@ -715,6 +721,7 @@ export async function commandProfiles(
       const res = await runPreflight({
         profile: pEntry,
         profileName: pName,
+        cwd: checkCwd,
         env,
       })
       results[pName] = res
@@ -722,6 +729,7 @@ export async function commandProfiles(
       if (!isJson) {
         if (res.ok) {
           out.log(`Profile "${pName}": OK`)
+          if (res.warning) out.log(`  ${res.warning}`)
         } else {
           out.log(`Profile "${pName}": FAILED [${res.code}] - ${res.message}`)
         }
@@ -747,7 +755,7 @@ export async function commandDelegate(
   const brief = flagValue(args, '--brief')
   if (!task && !brief) {
     out.log(
-      'Usage: eight76 delegate --task <text>|--brief <id> [--parent <id>] [--role] [--profile|--harness --model --effort] [--cwd] [--scope <glob>…] [--forbid <glob>…] [--after <id>…] [--allow-open-decisions] [--max-runtime <ms>] [--wait [--timeout <ms>]] [--install] [--json]'
+      'Usage: eight76 delegate --task <text>|--brief <id> [--parent <id>] [--role] [--profile|--harness --model --effort] [--cwd] [--worktree] [--scope <glob>…] [--forbid <glob>…] [--after <id>…] [--allow-open-decisions] [--max-runtime <ms>] [--wait [--timeout <ms>]] [--install] [--json]'
     )
     return 2
   }
@@ -758,6 +766,7 @@ export async function commandDelegate(
   const model = flagValue(args, '--model')
   const effort = flagValue(args, '--effort')
   const cwd = flagValue(args, '--cwd') ?? process.cwd()
+  const worktree = args.includes('--worktree')
   const scopePaths = flagValues(args, '--scope')
   const forbiddenPaths = flagValues(args, '--forbid')
   const after = flagValues(args, '--after')
@@ -813,6 +822,7 @@ export async function commandDelegate(
       request,
       json,
       install,
+      worktree,
       maxRuntimeMs,
       ...(wait ? { waitMs: timeoutMs } : {}),
     })
@@ -824,6 +834,35 @@ export async function commandDelegate(
     out.log(message)
     if (json) emitCliError(out, message)
     return 2
+  }
+  if (target?.profile || target?.harness) {
+    const profileCheck = await checkLocalProfileBeforeLaunch({
+      env,
+      cwd,
+      target,
+      checkBinary: Boolean(target.profile),
+      checkAuth: Boolean(target.profile),
+    })
+    if (!profileCheck.ok) {
+      const code =
+        (profileCheck.code && PREFLIGHT_ERROR_CODES[profileCheck.code]) ??
+        profileCheck.code ??
+        'projects/startup-failed'
+      const line = `Error [${code}]: ${profileCheck.message || 'Profile check failed.'}`
+      if (json) {
+        out.log(
+          JSON.stringify(
+            { ok: false, code, error: profileCheck.message },
+            null,
+            2
+          )
+        )
+        emitCliError(out, line)
+      } else {
+        out.log(line)
+      }
+      return 1
+    }
   }
   const createdRes = await api.projects.delivery.delegations.create(
     api.organizationId,
@@ -909,6 +948,7 @@ export async function commandDelegate(
         executionId: created.executionId,
         cwd,
         install,
+        ...(worktree ? { worktree: true } : {}),
         maxRuntimeMs,
       },
       DELEGATION_START_TIMEOUT_MS

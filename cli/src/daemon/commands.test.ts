@@ -11,6 +11,7 @@ import {
   commandChildren,
   commandDaemon,
   commandWait,
+  terminalLine,
 } from './commands.js'
 import { runDaemon, type RunningDaemon } from './index.js'
 
@@ -177,5 +178,201 @@ describe('daemon commands', () => {
         /* already exited */
       }
     }
+  })
+
+  it('treats ended sessions as terminal even when processStatus is still running', () => {
+    const closedIssueSession = {
+      id: 'agex_closed',
+      parentId: 'agex_p',
+      state: 'ended',
+      endedAt: '2026-11-24T04:00:00Z',
+      processStatus: 'running',
+      outcome: 'cancelled',
+      endReason: { reason: 'auto-ended', detail: 'Issue closed' },
+      report: null,
+    } as never
+    expect(terminalLine(closedIssueSession)).toEqual({
+      seq: 0,
+      executionId: 'agex_closed',
+      parentExecutionId: 'agex_p',
+      runtimeStatus: 'cancelled',
+      endReason: 'auto-ended',
+      reportId: null,
+    })
+  })
+
+  it('ignores baseline already-terminal API children during --any and waits for the still-running child', async () => {
+    let pollCount = 0
+    const mockApi: DaemonApi = {
+      session: async () => {
+        pollCount++
+        return {
+          id: 'agex_p',
+          parentId: null,
+          state: 'active',
+          endedAt: null,
+          processStatus: 'connected',
+          children: [
+            {
+              id: 'agex_old_done',
+              parentId: 'agex_p',
+              state: 'ended',
+              endedAt: '2026-11-24T03:00:00Z',
+              processStatus: 'exited',
+              outcome: 'completed',
+              endReason: null,
+              report: { id: 'rep_old' },
+            },
+            {
+              id: 'agex_still_running',
+              parentId: 'agex_p',
+              state: pollCount >= 3 ? 'ended' : 'active',
+              endedAt: pollCount >= 3 ? '2026-11-24T04:05:00Z' : null,
+              processStatus: pollCount >= 3 ? 'exited' : 'running',
+              outcome: pollCount >= 3 ? 'completed' : null,
+              endReason: null,
+              report: pollCount >= 3 ? { id: 'rep_new' } : null,
+            },
+          ],
+        } as never
+      },
+      reports: async () => [],
+      briefScope: async () => null,
+      deliver: async () => ({ ok: true }),
+    }
+
+    const code = await commandWait(
+      host(),
+      out,
+      ['--any', '--parent', 'agex_p', '--timeout', '2000'],
+      { api: mockApi, pollMs: 50 }
+    )
+    expect(code).toBe(0)
+    expect(lines).toEqual(['agex_still_running exited reason=none report=rep_new'])
+  })
+
+  it('exits immediately on --any when all API children are already terminal and daemon has none live', async () => {
+    const mockApi: DaemonApi = {
+      session: async () =>
+        ({
+          id: 'agex_p',
+          parentId: null,
+          state: 'active',
+          endedAt: null,
+          processStatus: 'connected',
+          children: [
+            {
+              id: 'agex_done_1',
+              parentId: 'agex_p',
+              state: 'ended',
+              endedAt: '2026-11-24T03:00:00Z',
+              processStatus: 'exited',
+              outcome: 'completed',
+              endReason: null,
+              report: null,
+            },
+          ],
+        }) as never,
+      reports: async () => [],
+      briefScope: async () => null,
+      deliver: async () => ({ ok: true }),
+    }
+    const started = Date.now()
+    const code = await commandWait(
+      host(),
+      out,
+      ['--any', '--parent', 'agex_p', '--timeout', '10000'],
+      { api: mockApi, pollMs: 50 }
+    )
+    expect(code).toBe(2)
+    expect(Date.now() - started).toBeLessThan(2000)
+    expect(lines[0]).toMatch(/^timeout after \d+s; children still running: 0$/)
+  })
+
+  it('checks the API immediately without sleeping when the daemon is unreachable and rejects invalid --timeout', async () => {
+    expect(
+      await commandWait(host(), out, ['agex_bad', '--timeout', 'abc'])
+    ).toBe(2)
+    expect(lines.at(-1)).toContain('Invalid --timeout')
+
+    lines = []
+    const failingClient = {
+      call: async () => {
+        throw new Error('ECONNREFUSED')
+      },
+    }
+    const mockApi: DaemonApi = {
+      session: async () =>
+        ({
+          id: 'agex_remote_done',
+          parentId: 'agex_p',
+          state: 'ended',
+          endedAt: '2026-11-24T04:00:00Z',
+          processStatus: 'running',
+          outcome: 'completed',
+          endReason: null,
+          report: { id: 'rep_remote' },
+        }) as never,
+      reports: async () => [],
+      briefScope: async () => null,
+      deliver: async () => ({ ok: true }),
+    }
+    const started = Date.now()
+    const code = await commandWait(
+      host(),
+      out,
+      ['agex_remote_done', '--timeout', '5000'],
+      { client: failingClient as never, api: mockApi, pollMs: 5000 }
+    )
+    expect(code).toBe(0)
+    expect(Date.now() - started).toBeLessThan(1000)
+    expect(lines).toEqual(['agex_remote_done exited reason=none report=rep_remote'])
+  })
+
+  it('does not lose an event when an earlier events.next client disconnects mid-wait', async () => {
+    const { createConnection } = await import('node:net')
+    const { daemonPaths, DAEMON_PROTOCOL, encodeFrame } =
+      await import('@876/projects/agent-daemon')
+    const socketPath = daemonPaths(home, {
+      PROJECTS_DAEMON_DIR: join(home, 'daemon'),
+    }).socket
+
+    await launch('agex_after_drop', [
+      process.execPath,
+      '-e',
+      'setTimeout(() => process.exit(0), 250)',
+    ])
+
+    // Open a raw events.next wait and abruptly destroy the socket before the child exits.
+    await new Promise<void>((resolve, reject) => {
+      const sock = createConnection(socketPath)
+      sock.once('error', reject)
+      sock.once('connect', () => {
+        sock.write(
+          encodeFrame({
+            id: 'dropped_waiter',
+            method: 'events.next',
+            params: { parentExecutionId: 'agex_p', timeoutMs: 5000 },
+            protocol: DAEMON_PROTOCOL,
+          })
+        )
+        setTimeout(() => {
+          sock.destroy()
+          resolve()
+        }, 40)
+      })
+    })
+
+    // A subsequent real waiter must still receive agex_after_drop's terminal event.
+    expect(
+      await commandWait(host(), out, [
+        '--any',
+        '--parent',
+        'agex_p',
+        '--timeout',
+        '5000',
+      ])
+    ).toBe(0)
+    expect(lines[0]).toMatch(/^agex_after_drop /)
   })
 })

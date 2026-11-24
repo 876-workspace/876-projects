@@ -102,6 +102,7 @@ function setup(
     cwd,
     profiles: options.profiles ?? DEFAULT_PROFILES,
     api: {
+      baseUrl: 'https://projects.example.test',
       organizationId: 'org_1',
       projects: {
         delivery: {
@@ -461,6 +462,26 @@ describe('commandRun', () => {
     expect(create).not.toHaveBeenCalled()
     expect(lines[1]).toMatch(/^Usage: eight76 run/)
   })
+
+  it('refuses unknown profile before creating an Execution for non-attach runs and forwards --worktree', async () => {
+    const { run, create, lines } = setup()
+    expect(await run('missing-profile', '--name', 'n', '--', 'Do it')).toBe(1)
+    expect(create).not.toHaveBeenCalled()
+    expect(lines[0]).toContain('No launch profile named "missing-profile"')
+
+    const wt = setup()
+    expect(
+      await wt.run('claude2', '--name', 'wt1', '--worktree', '--', 'Do work')
+    ).toBe(0)
+    expect(wt.call).toHaveBeenCalledWith(
+      'delegation.start',
+      expect.objectContaining({
+        executionId: 'exe_child',
+        worktree: true,
+      }),
+      120_000
+    )
+  })
 })
 
 describe('commandRun --attach', () => {
@@ -511,6 +532,8 @@ describe('commandRun --attach', () => {
     expect(tmux.setEnv).toMatchObject({
       PROJECTS_EXECUTION_ID: 'exe_child',
       PROJECTS_PARENT_SESSION: 'exe_parent',
+      PROJECTS_ORGANIZATION_ID: 'org_1',
+      PROJECTS_API_URL: 'https://projects.example.test',
       PROJECTS_RUN_ID: 'run_1',
       PROJECTS_DELEGATION_TOKEN: 'pjdt_secret_token',
       CLAUDE_CONFIG_DIR: '/home/dev/.claude-2',
