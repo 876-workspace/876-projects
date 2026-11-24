@@ -857,7 +857,13 @@ async function authorizeGrantedWorkerRequest(
       )
     return true
   }
-  if (route === 'GET /glossary-terms/:id') return allowed('software.read')
+  if (route === 'GET /glossary-terms/:id') {
+    if (!allowed('software.read') || typeof input.params.id !== 'string')
+      return false
+    const term = await findTermProjectId(input.organizationId, input.params.id)
+    if (!term.found) return false
+    return term.projectId === null || term.projectId === grant.projectId
+  }
   if (route === 'POST /glossary-terms') {
     if (input.body.project != null)
       return (

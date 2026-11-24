@@ -381,6 +381,32 @@ describe('knowledge restricted-person rule over HTTP', () => {
       'projects/knowledge-person-required'
     )
 
+    const createRejected = await request(app)
+      .post(stmtBase)
+      .set(headers)
+      .send({
+        entity: 'late-fees',
+        kind: 'rule',
+        title: 'Late fee',
+        statement: 'A late fee is 2 percent.',
+        intent: 'rejected',
+      })
+    expect(createRejected.status).toBe(403)
+    expect(createRejected.body.error?.code).toBe(
+      'projects/knowledge-person-required'
+    )
+
+    // Presenting both a service token and a verified person bearer stays on the service path and is refused.
+    const dualAuth = await request(app)
+      .patch(`${stmtBase}/${STATEMENT}`)
+      .set({
+        'x-876-service-token': SERVICE_TOKEN,
+        authorization: `Bearer ${PERSON_TOKEN}`,
+      })
+      .send({ expectedRevision: 1, intent: 'agreed' })
+    expect(dualAuth.status).toBe(403)
+    expect(dualAuth.body.error?.code).toBe('projects/knowledge-person-required')
+
     const patchAgreed = await request(app)
       .patch(`${stmtBase}/${STATEMENT}`)
       .set(headers)
@@ -423,6 +449,40 @@ describe('knowledge restricted-person rule over HTTP', () => {
       .send({ reviewed: true })
     expect(reviewChange.status).toBe(403)
     expect(reviewChange.body.error?.code).toBe(
+      'projects/knowledge-person-required'
+    )
+
+    const surprisedChange = await request(app)
+      .patch(`${changeBase}/${CHANGE}`)
+      .set(headers)
+      .send({ surprised: true })
+    expect(surprisedChange.status).toBe(403)
+    expect(surprisedChange.body.error?.code).toBe(
+      'projects/knowledge-person-required'
+    )
+
+    // Non-person cannot overturn a rejected or agreed statement back to proposed.
+    mocks.prisma.softwareStatement.findFirst.mockResolvedValueOnce({
+      ...baseStatementRow,
+      intent: 'rejected',
+      answeredByUserId: 'usr_verified',
+      answeredAt: NOW,
+    })
+    const overturnRejected = await request(app)
+      .patch(`${stmtBase}/${STATEMENT}`)
+      .set(headers)
+      .send({ expectedRevision: 1, intent: 'proposed' })
+    expect(overturnRejected.status).toBe(403)
+    expect(overturnRejected.body.error?.code).toBe(
+      'projects/knowledge-person-required'
+    )
+
+    const unconfirmExample = await request(app)
+      .patch(`${exBase}/${EXAMPLE}`)
+      .set(headers)
+      .send({ expectedRevision: 1, confirmed: false })
+    expect(unconfirmExample.status).toBe(403)
+    expect(unconfirmExample.body.error?.code).toBe(
       'projects/knowledge-person-required'
     )
 
@@ -508,6 +568,28 @@ describe('knowledge restricted-person rule over HTTP', () => {
     // Worker is refused on all person-only transitions.
     for (const [method, url, body] of [
       [
+        'post',
+        stmtBase,
+        {
+          entity: 'late-fees',
+          kind: 'rule',
+          title: 'Late fee',
+          statement: 'A late fee is 2 percent.',
+          intent: 'agreed',
+        },
+      ],
+      [
+        'post',
+        stmtBase,
+        {
+          entity: 'late-fees',
+          kind: 'rule',
+          title: 'Late fee',
+          statement: 'A late fee is 2 percent.',
+          intent: 'rejected',
+        },
+      ],
+      [
         'patch',
         `${stmtBase}/${STATEMENT}`,
         { expectedRevision: 1, intent: 'agreed' },
@@ -524,10 +606,26 @@ describe('knowledge restricted-person rule over HTTP', () => {
       ],
       [
         'patch',
+        `${stmtBase}/${STATEMENT}`,
+        { expectedRevision: 1, reviewed: false },
+      ],
+      [
+        'patch',
         `${exBase}/${EXAMPLE}`,
         { expectedRevision: 1, confirmed: true },
       ],
       ['patch', `${changeBase}/${CHANGE}`, { reviewed: true }],
+      ['patch', `${changeBase}/${CHANGE}`, { surprised: true }],
+      [
+        'post',
+        termBase,
+        {
+          project: PROJECT,
+          term: 'Credit note',
+          definition: 'Reduces an issued invoice.',
+          status: 'agreed',
+        },
+      ],
       [
         'patch',
         `${termBase}/${TERM}`,
@@ -540,10 +638,33 @@ describe('knowledge restricted-person rule over HTTP', () => {
         'projects/knowledge-person-required'
       )
     }
+
+    // Worker cannot read a glossary term owned by another project.
+    mocks.prisma.glossaryTerm.findFirst.mockResolvedValueOnce({
+      ...baseTermRow,
+      projectId: OTHER_PROJECT,
+    })
+    const otherProjectTerm = await request(app)
+      .get(`${termBase}/${TERM}`)
+      .set(workerHeaders)
+    expect(otherProjectTerm.status).toBe(403)
+    expect(otherProjectTerm.body.error?.code).toBe('projects/forbidden')
   })
 
   it('rejects forged actor fields in request bodies and forged bearer tokens', async () => {
     const app = buildApp()
+    const forgedCreateStatement = await request(app)
+      .post(stmtBase)
+      .set({ 'x-876-service-token': SERVICE_TOKEN })
+      .send({
+        entity: 'late-fees',
+        kind: 'rule',
+        title: 'Late fee',
+        statement: 'A late fee is 2 percent.',
+        answeredByUserId: 'usr_forged',
+      })
+    expect(forgedCreateStatement.status).toBe(400)
+
     const forgedBody = await request(app)
       .patch(`${stmtBase}/${STATEMENT}`)
       .set({ 'x-876-service-token': SERVICE_TOKEN })
@@ -562,6 +683,38 @@ describe('knowledge restricted-person rule over HTTP', () => {
         confirmedByUserId: 'usr_forged',
       })
     expect(forgedExampleBody.status).toBe(400)
+
+    const forgedCreateExample = await request(app)
+      .post(exBase)
+      .set({ 'x-876-service-token': SERVICE_TOKEN })
+      .send({
+        entity: 'late-fees',
+        title: 'Ex',
+        given: 'g',
+        when: 'w',
+        then: 't',
+        confirmed: true,
+      })
+    expect(forgedCreateExample.status).toBe(400)
+
+    const forgedChangeBody = await request(app)
+      .patch(`${changeBase}/${CHANGE}`)
+      .set({ 'x-876-service-token': SERVICE_TOKEN })
+      .send({
+        reviewedByUserId: 'usr_forged',
+      })
+    expect(forgedChangeBody.status).toBe(400)
+
+    const forgedTermBody = await request(app)
+      .post(termBase)
+      .set({ 'x-876-service-token': SERVICE_TOKEN })
+      .send({
+        project: PROJECT,
+        term: 'Invoice',
+        definition: 'A request for payment.',
+        createdByUserId: 'usr_forged',
+      })
+    expect(forgedTermBody.status).toBe(400)
 
     const forgedBearer = await request(app)
       .patch(`${stmtBase}/${STATEMENT}`)
