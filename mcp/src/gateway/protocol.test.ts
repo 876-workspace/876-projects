@@ -66,7 +66,8 @@ async function connect(name: PrincipalName = 'agent') {
         // The feature-cache hook: the refresh calls this with the new features.
         setFeatures = update
       },
-    }
+    },
+    { getDaemonClient: async () => null }
   )
   mockApiFor(operator.client)
   operator.fetchMock.mockImplementation(async () =>

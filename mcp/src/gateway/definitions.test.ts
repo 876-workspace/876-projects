@@ -15,10 +15,7 @@ type ToolsJsonEntry = {
 const toolsJson = JSON.parse(
   readFileSync(
     fileURLToPath(
-      new URL(
-        '../../../plans/mcp-tool-surface/guidance/tools.json',
-        import.meta.url
-      )
+      new URL('../__fixtures__/tool-surface.json', import.meta.url)
     ),
     'utf8'
   )

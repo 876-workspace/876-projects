@@ -44,7 +44,8 @@ export type SerializedPhaseNote = {
   object: 'projects.phase-note'
   id: string
   tenantId: string
-  phaseId: string
+  phaseId: string | null
+  briefId: string | null
   kind: string
   bodyMarkdown: string
   issueId: string | null
@@ -89,6 +90,7 @@ export function serializeNote(
     id: row.id,
     tenantId: row.tenantId,
     phaseId: row.phaseId,
+    briefId: row.briefId,
     kind: row.kind,
     bodyMarkdown: row.bodyMarkdown,
     issueId: row.issueId,

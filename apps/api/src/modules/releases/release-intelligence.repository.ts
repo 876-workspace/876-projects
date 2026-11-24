@@ -494,7 +494,7 @@ export async function retrieveNotesContextRelations(
             id: true,
             title: true,
             status: true,
-            decisionMarkdown: true,
+            bodyMarkdown: true,
           },
         },
       },
@@ -564,7 +564,7 @@ export async function retrieveNotesContextRelations(
     eventDecisionIds.length > 0
       ? await prisma.decision.findMany({
           where: { tenantId, id: { in: eventDecisionIds } },
-          select: { id: true, title: true, status: true, decisionMarkdown: true },
+          select: { id: true, title: true, status: true, bodyMarkdown: true },
         })
       : []
 

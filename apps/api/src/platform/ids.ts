@@ -203,6 +203,20 @@ export const ENTITY_PREFIXES = {
   teamNewClaim: 'ghtnc_',
   daemonCommand: 'dcmd_',
   runCleanupReceipt: 'rcr_',
+  softwareStatement: 'swst_',
+  softwareStatementRevision: 'swstr_',
+  softwareExample: 'swex_',
+  softwareSetting: 'swset_',
+  lifecycleState: 'lcst_',
+  lifecycleTransition: 'lctr_',
+  behaviourChange: 'bchg_',
+  glossaryTerm: 'glt_',
+  glossaryTermRevision: 'gltr_',
+  knowledgeSource: 'ksrc_',
+  walkthrough: 'wlk_',
+  walkthroughStep: 'wlks_',
+  docsPageRead: 'dprd_',
+  briefRevision: 'impbrfr_',
 } as const
 
 export type EntityType = keyof typeof ENTITY_PREFIXES

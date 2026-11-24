@@ -37,17 +37,14 @@ function item(overrides: Partial<DecisionInboxItem> = {}): DecisionInboxItem {
     kind: 'decision',
     createdByUserId: null,
     createdByExecutionId: 'exe_1',
-    decisionMarkdown: 'Queue all writes.',
-    rationaleMarkdown: 'Smooths bursts.',
+    bodyMarkdown: 'Queue all writes.',
     status: 'proposed',
     supersededById: null,
     number: 1,
     displayId: 'D01',
     planKey: null,
-    contextMarkdown: '',
     alternatives: [],
     consequencesMarkdown: '',
-    verificationMarkdown: '',
     decidedAt: null,
     decidedByUserId: null,
     decidedByExecutionId: null,
@@ -95,7 +92,6 @@ describe('DecisionInboxView', () => {
       '/projects/prj_1/plans/pl_1'
     )
     expect(screen.getAllByText(/Plan the API \(codex\)/)).toHaveLength(2)
-    expect(screen.getAllByText('Smooths bursts.')).toHaveLength(2)
     expect(screen.getByText('Accepted', { selector: 'span' })).toBeVisible()
     // Only proposed rows offer review actions.
     expect(screen.getAllByRole('button', { name: 'Accept' })).toHaveLength(1)

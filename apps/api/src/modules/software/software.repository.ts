@@ -208,7 +208,7 @@ export function createRelation(
       },
     },
     create: data,
-    update: { note: data.note },
+    update: { note: data.note, confidence: data.confidence },
   })
 }
 

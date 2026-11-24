@@ -1,0 +1,398 @@
+/// One agreed, observed, verified and reviewed fact about how a part of the software behaves.
+/// Verified and coverage are derived from Verification rows and binding freshness, never stored.
+/// The CHECK constraints in migration 20261124120000_knowledge_data_model carry the rules:
+/// agreed and rejected need the person who answered, a difference needs an Issue, a question needs a
+/// recommended answer, and reviewed is a person and a time together.
+model SoftwareStatement {
+  id                   String  @id
+  tenantId             String  @map("tenant_id")
+  projectId            String  @map("project_id")
+  entityId             String  @map("entity_id")
+  key                  String
+  kind                 String
+  title                String
+  statement            String
+  why                  String?
+  scope                String  @default("organization")
+  intent               String  @default("undecided")
+  observed             String  @default("unknown")
+  observedText         String? @map("observed_text")
+  observedCommit       String? @map("observed_commit")
+  risk                 String  @default("low")
+  question             String?
+  recommendedAnswer    String? @map("recommended_answer")
+  answeredByUserId     String? @map("answered_by_user_id")
+  answeredAt           BigInt? @map("answered_at")
+  reviewedByUserId     String? @map("reviewed_by_user_id")
+  reviewedAt           BigInt? @map("reviewed_at")
+  decisionId           String? @map("decision_id")
+  issueId              String? @map("issue_id")
+  revision             Int     @default(1)
+  createdByUserId      String? @map("created_by_user_id")
+  createdByExecutionId String? @map("created_by_execution_id")
+  archivedAt           BigInt? @map("archived_at")
+  createdAt            BigInt  @map("created_at")
+  updatedAt            BigInt  @map("updated_at")
+
+  tenant           Tenant                      @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  project          Project                     @relation(fields: [tenantId, projectId], references: [tenantId, id], onDelete: Cascade)
+  entity           SoftwareEntity              @relation(fields: [tenantId, entityId], references: [tenantId, id], onDelete: Cascade)
+  decision         Decision?                   @relation(fields: [tenantId, decisionId], references: [tenantId, id], onDelete: NoAction)
+  issue            Issue?                      @relation(fields: [tenantId, issueId], references: [tenantId, id], onDelete: NoAction)
+  revisions        SoftwareStatementRevision[]
+  examples         SoftwareExample[]
+  behaviourChanges BehaviourChange[]
+
+  @@unique([tenantId, id])
+  @@unique([tenantId, entityId, key])
+  @@index([tenantId, projectId, intent])
+  @@index([tenantId, projectId, observed])
+  @@index([tenantId, decisionId])
+  @@index([tenantId, issueId])
+  @@map("projects_software_statements")
+}
+
+/// Append-only history of a statement: each row is the full content before a change. Kept for the life of the statement.
+model SoftwareStatementRevision {
+  id                   String  @id
+  tenantId             String  @map("tenant_id")
+  statementId          String  @map("statement_id")
+  revision             Int
+  content              Json
+  note                 String?
+  createdByUserId      String? @map("created_by_user_id")
+  createdByExecutionId String? @map("created_by_execution_id")
+  createdAt            BigInt  @map("created_at")
+
+  tenant    Tenant            @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  statement SoftwareStatement @relation(fields: [tenantId, statementId], references: [tenantId, id], onDelete: Cascade)
+
+  @@unique([tenantId, id])
+  @@unique([statementId, revision])
+  @@index([tenantId, statementId])
+  @@map("projects_software_statement_revisions")
+}
+
+/// A concrete case that shows a statement. Only a person confirms it.
+model SoftwareExample {
+  id                   String  @id
+  tenantId             String  @map("tenant_id")
+  projectId            String  @map("project_id")
+  entityId             String  @map("entity_id")
+  statementId          String? @map("statement_id")
+  title                String
+  given                String  @map("given_text")
+  when                 String  @map("when_text")
+  then                 String  @map("then_text")
+  inputJson            Json?   @map("input_json")
+  expectedJson         Json?   @map("expected_json")
+  confirmedByUserId    String? @map("confirmed_by_user_id")
+  confirmedAt          BigInt? @map("confirmed_at")
+  revision             Int     @default(1)
+  createdByUserId      String? @map("created_by_user_id")
+  createdByExecutionId String? @map("created_by_execution_id")
+  createdAt            BigInt  @map("created_at")
+  updatedAt            BigInt  @map("updated_at")
+
+  tenant    Tenant             @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  project   Project            @relation(fields: [tenantId, projectId], references: [tenantId, id], onDelete: Cascade)
+  entity    SoftwareEntity     @relation(fields: [tenantId, entityId], references: [tenantId, id], onDelete: Cascade)
+  statement SoftwareStatement? @relation(fields: [tenantId, statementId], references: [tenantId, id], onDelete: Cascade)
+
+  @@unique([tenantId, id])
+  @@index([tenantId, entityId])
+  @@index([tenantId, projectId, entityId])
+  @@index([tenantId, statementId])
+  @@map("projects_software_examples")
+}
+
+/// The definition of one setting: never a customer's value.
+model SoftwareSetting {
+  id                   String   @id
+  tenantId             String   @map("tenant_id")
+  projectId            String   @map("project_id")
+  entityId             String   @map("entity_id")
+  scope                String   @default("organization")
+  valueType            String   @map("value_type")
+  defaultValue         Json?    @map("default_value")
+  allowedValues        Json?    @map("allowed_values")
+  owningService        String?  @map("owning_service")
+  storageLocation      String?  @map("storage_location")
+  precedence           String[] @default([])
+  readPermission       String?  @map("read_permission")
+  changePermission     String?  @map("change_permission")
+  effectOnExisting     String   @default("none") @map("effect_on_existing")
+  revision             Int      @default(1)
+  createdByUserId      String?  @map("created_by_user_id")
+  createdByExecutionId String?  @map("created_by_execution_id")
+  createdAt            BigInt   @map("created_at")
+  updatedAt            BigInt   @map("updated_at")
+
+  tenant  Tenant         @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  project Project        @relation(fields: [tenantId, projectId], references: [tenantId, id], onDelete: Cascade)
+  entity  SoftwareEntity @relation(fields: [tenantId, entityId], references: [tenantId, id], onDelete: Cascade)
+
+  @@unique([tenantId, id])
+  @@unique([tenantId, entityId])
+  @@index([tenantId, projectId])
+  @@map("projects_software_settings")
+}
+
+model LifecycleState {
+  id        String  @id
+  tenantId  String  @map("tenant_id")
+  projectId String  @map("project_id")
+  entityId  String  @map("entity_id")
+  key       String
+  label     String
+  meaning   String
+  terminal  Boolean @default(false)
+  derived   Boolean @default(false)
+  position  Int     @default(0)
+  createdAt BigInt  @map("created_at")
+  updatedAt BigInt  @map("updated_at")
+
+  tenant   Tenant                @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  project  Project               @relation(fields: [tenantId, projectId], references: [tenantId, id], onDelete: Cascade)
+  entity   SoftwareEntity        @relation(fields: [tenantId, entityId], references: [tenantId, id], onDelete: Cascade)
+  outgoing LifecycleTransition[] @relation("LifecycleTransitionFrom")
+  incoming LifecycleTransition[] @relation("LifecycleTransitionTo")
+
+  @@unique([tenantId, id])
+  @@unique([tenantId, entityId, key])
+  @@index([tenantId, projectId])
+  @@map("projects_lifecycle_states")
+}
+
+model LifecycleTransition {
+  id          String   @id
+  tenantId    String   @map("tenant_id")
+  projectId   String   @map("project_id")
+  entityId    String   @map("entity_id")
+  fromStateId String   @map("from_state_id")
+  toStateId   String   @map("to_state_id")
+  trigger     String
+  guard       String?
+  permission  String?
+  effects     String[] @default([])
+  allowed     Boolean  @default(true)
+  createdAt   BigInt   @map("created_at")
+  updatedAt   BigInt   @map("updated_at")
+
+  tenant    Tenant         @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  project   Project        @relation(fields: [tenantId, projectId], references: [tenantId, id], onDelete: Cascade)
+  entity    SoftwareEntity @relation(fields: [tenantId, entityId], references: [tenantId, id], onDelete: Cascade)
+  fromState LifecycleState @relation("LifecycleTransitionFrom", fields: [tenantId, fromStateId], references: [tenantId, id], onDelete: Cascade)
+  toState   LifecycleState @relation("LifecycleTransitionTo", fields: [tenantId, toStateId], references: [tenantId, id], onDelete: Cascade)
+
+  @@unique([tenantId, id])
+  @@unique([tenantId, entityId, fromStateId, toStateId, trigger])
+  @@index([tenantId, fromStateId])
+  @@index([tenantId, projectId])
+  @@index([tenantId, toStateId])
+  @@map("projects_lifecycle_transitions")
+}
+
+/// What a pull request or commit changed in agreed behaviour, in plain words, so the owner can check what surprised them.
+model BehaviourChange {
+  id                   String  @id
+  tenantId             String  @map("tenant_id")
+  projectId            String  @map("project_id")
+  entityId             String? @map("entity_id")
+  statementId          String? @map("statement_id")
+  category             String
+  summary              String
+  before               String?
+  after                String?
+  risk                 String  @default("low")
+  pullRequest          String? @map("pull_request")
+  commit               String?
+  issueId              String? @map("issue_id")
+  needsReview          Boolean @default(false) @map("needs_review")
+  reviewedByUserId     String? @map("reviewed_by_user_id")
+  reviewedAt           BigInt? @map("reviewed_at")
+  surprised            Boolean @default(false)
+  createdByUserId      String? @map("created_by_user_id")
+  createdByExecutionId String? @map("created_by_execution_id")
+  createdAt            BigInt  @map("created_at")
+  updatedAt            BigInt  @map("updated_at")
+
+  tenant    Tenant             @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  project   Project            @relation(fields: [tenantId, projectId], references: [tenantId, id], onDelete: Cascade)
+  entity    SoftwareEntity?    @relation(fields: [tenantId, entityId], references: [tenantId, id], onDelete: Cascade)
+  statement SoftwareStatement? @relation(fields: [tenantId, statementId], references: [tenantId, id], onDelete: Cascade)
+  issue     Issue?             @relation(fields: [tenantId, issueId], references: [tenantId, id], onDelete: NoAction)
+
+  @@unique([tenantId, id])
+  @@index([tenantId, projectId, createdAt])
+  @@index([tenantId, entityId])
+  @@index([tenantId, statementId])
+  @@index([tenantId, issueId])
+  @@map("projects_behaviour_changes")
+}
+
+/// A term of the shared language. A null project is a shared term; a repository source owns Git-written terms.
+model GlossaryTerm {
+  id                   String   @id
+  tenantId             String   @map("tenant_id")
+  projectId            String?  @map("project_id")
+  context              String   @default("")
+  term                 String
+  definition           String
+  avoid                String[] @default([])
+  status               String   @default("proposed")
+  source               String   @default("manual")
+  knowledgeSourceId    String?  @map("knowledge_source_id")
+  revision             Int      @default(1)
+  createdByUserId      String?  @map("created_by_user_id")
+  createdByExecutionId String?  @map("created_by_execution_id")
+  createdAt            BigInt   @map("created_at")
+  updatedAt            BigInt   @map("updated_at")
+
+  tenant          Tenant                 @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  project         Project?               @relation(fields: [tenantId, projectId], references: [tenantId, id], onDelete: Cascade)
+  knowledgeSource KnowledgeSource?       @relation(fields: [tenantId, knowledgeSourceId], references: [tenantId, id], onDelete: NoAction)
+  revisions       GlossaryTermRevision[]
+
+  @@unique([tenantId, id])
+  @@unique([tenantId, projectId, context, term])
+  @@index([tenantId, projectId])
+  @@index([tenantId, knowledgeSourceId])
+  @@map("projects_glossary_terms")
+}
+
+model GlossaryTermRevision {
+  id                   String   @id
+  tenantId             String   @map("tenant_id")
+  termId               String   @map("term_id")
+  revision             Int
+  term                 String
+  definition           String
+  avoid                String[] @default([])
+  status               String
+  note                 String?
+  createdByUserId      String?  @map("created_by_user_id")
+  createdByExecutionId String?  @map("created_by_execution_id")
+  createdAt            BigInt   @map("created_at")
+
+  tenant       Tenant       @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  glossaryTerm GlossaryTerm @relation(fields: [tenantId, termId], references: [tenantId, id], onDelete: Cascade)
+
+  @@unique([termId, revision])
+  @@index([tenantId, termId])
+  @@map("projects_glossary_term_revisions")
+}
+
+/// A file in a repository that owns a record (an ADR or a glossary). Sync keeps it; a missing file keeps the record.
+model KnowledgeSource {
+  id           String  @id
+  tenantId     String  @map("tenant_id")
+  repositoryId String  @map("repository_id")
+  path         String
+  kind         String
+  recordType   String? @map("record_type")
+  recordId     String? @map("record_id")
+  contentHash  String  @map("content_hash")
+  commit       String?
+  state        String  @default("current")
+  lastSeenAt   BigInt  @map("last_seen_at")
+  createdAt    BigInt  @map("created_at")
+  updatedAt    BigInt  @map("updated_at")
+
+  tenant        Tenant         @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  repository    Repository     @relation(fields: [tenantId, repositoryId], references: [tenantId, id], onDelete: Cascade)
+  glossaryTerms GlossaryTerm[]
+
+  @@unique([tenantId, id])
+  @@unique([tenantId, repositoryId, path])
+  @@index([tenantId, recordType, recordId])
+  @@map("projects_knowledge_sources")
+}
+
+model Walkthrough {
+  id                   String  @id
+  tenantId             String  @map("tenant_id")
+  projectId            String  @map("project_id")
+  entityId             String  @map("entity_id")
+  title                String
+  demoOrganizationNote String? @map("demo_organization_note")
+  createdByUserId      String? @map("created_by_user_id")
+  createdByExecutionId String? @map("created_by_execution_id")
+  createdAt            BigInt  @map("created_at")
+  updatedAt            BigInt  @map("updated_at")
+
+  tenant  Tenant            @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  project Project           @relation(fields: [tenantId, projectId], references: [tenantId, id], onDelete: Cascade)
+  entity  SoftwareEntity    @relation(fields: [tenantId, entityId], references: [tenantId, id], onDelete: Cascade)
+  steps   WalkthroughStep[]
+
+  @@unique([tenantId, id])
+  @@index([tenantId, entityId])
+  @@index([tenantId, projectId, entityId])
+  @@map("projects_walkthroughs")
+}
+
+model WalkthroughStep {
+  id            String  @id
+  tenantId      String  @map("tenant_id")
+  walkthroughId String  @map("walkthrough_id")
+  position      Int
+  instruction   String
+  expected      String
+  attachmentId  String? @map("attachment_id")
+  createdAt     BigInt  @map("created_at")
+  updatedAt     BigInt  @map("updated_at")
+
+  tenant      Tenant      @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  walkthrough Walkthrough @relation(fields: [tenantId, walkthroughId], references: [tenantId, id], onDelete: Cascade)
+
+  @@unique([walkthroughId, position])
+  @@index([tenantId, walkthroughId])
+  @@map("projects_walkthrough_steps")
+}
+
+/// Derived from page views: one row per page, person and UTC day (days since 1970-01-01). Rebuildable by dropping it; kept 400 days.
+model DocsPageRead {
+  id        String @id
+  tenantId  String @map("tenant_id")
+  pageId    String @map("page_id")
+  userId    String @map("user_id")
+  day       Int
+  count     Int    @default(1)
+  createdAt BigInt @map("created_at")
+
+  tenant Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  page   DocsPage @relation(fields: [tenantId, pageId], references: [tenantId, id], onDelete: Cascade)
+
+  @@unique([pageId, userId, day])
+  @@index([tenantId, pageId, day])
+  @@index([tenantId, day])
+  @@map("projects_docs_page_reads")
+}
+
+/// A Brief's text at one revision. Append-only; an Execution records the revision it received.
+model BriefRevision {
+  id                String   @id
+  tenantId          String   @map("tenant_id")
+  briefId           String   @map("brief_id")
+  revision          Int
+  title             String
+  objective         String?
+  bodyMarkdown      String   @map("body_markdown")
+  scopePaths        String[] @map("scope_paths")
+  forbiddenPaths    String[] @map("forbidden_paths")
+  snapshot          Json?
+  note              String?
+  authorExecutionId String?  @map("author_execution_id")
+  authorUserId      String?  @map("author_user_id")
+  createdAt         BigInt   @map("created_at")
+
+  tenant     Tenant      @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  brief      Brief       @relation(fields: [tenantId, briefId], references: [tenantId, id], onDelete: Cascade)
+  executions Execution[]
+
+  @@unique([tenantId, id])
+  @@unique([briefId, revision])
+  @@index([tenantId, briefId])
+  @@map("projects_brief_revisions")
+}

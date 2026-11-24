@@ -677,7 +677,7 @@ describe('delivery.managed-delegation-service', () => {
       title: 'OPEN: Idle session timeout',
       kind: 'open-question',
       status: 'proposed',
-      decisionMarkdown: 'OPEN: Expire idle sessions after 7 days.',
+      bodyMarkdown: 'OPEN: Expire idle sessions after 7 days.',
     }
 
     it('refuses delegation onto a Brief with open-decision blockers without allowOpenDecisions', async () => {

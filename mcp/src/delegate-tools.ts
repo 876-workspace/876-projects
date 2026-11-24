@@ -4,6 +4,7 @@ import type { McpServer } from '@modelcontextprotocol/server'
 import {
   DELEGATION_START_TIMEOUT_MS,
   ensureDaemon,
+  formatChildLines,
   type DaemonClient,
 } from '@876/projects/agent-daemon'
 import type { Brief, DelegationRole, DelegationStatus } from '@876/projects'
@@ -60,10 +61,23 @@ export function resolveCallerExecutionId(config: Config): string | null {
   return effectiveCallerExecutionId(config) || getRequestSession() || null
 }
 
+/** True when running inside a test runner or with daemon autostart disabled. */
+export function isDaemonAutoStartBlocked(
+  env: Record<string, string | undefined> = process.env
+): boolean {
+  return (
+    env.PROJECTS_DAEMON === 'off' ||
+    Boolean(env.VITEST) ||
+    env.NODE_ENV === 'test'
+  )
+}
+
 /** A client for the running daemon, starting one the way the hooks do. */
 export async function defaultGetDaemonClient(
-  env: HostEnvironment
+  env: HostEnvironment,
+  processEnv: Record<string, string | undefined> = process.env
 ): Promise<DaemonClient | null> {
+  if (isDaemonAutoStartBlocked(processEnv)) return null
   let cliEntry: string
   try {
     cliEntry = fileURLToPath(import.meta.resolve('@876/agent-runtime/cli'))
@@ -73,9 +87,29 @@ export async function defaultGetDaemonClient(
   return ensureDaemon({
     homeDir: env.homeDir,
     daemonEntry: daemonEntryOf(cliEntry),
-    env: process.env,
+    env: processEnv,
     startTimeoutMs: 3000,
   })
+}
+
+function pendingQuestionLines(child: DelegationStatus): string[] {
+  if (!child.pendingQuestions?.length) return []
+  return formatChildLines(
+    {
+      executionId: child.executionId,
+      taskId: null,
+      status: child.status,
+      route: null,
+      briefKey: null,
+      startedAt: null,
+      summary: null,
+      report: null,
+      endReason: null,
+      pendingQuestion: child.hasPendingQuestion,
+      pendingQuestions: child.pendingQuestions,
+    },
+    0
+  ).slice(2)
 }
 
 export function formatDelegationStatusLines(child: DelegationStatus): string {
@@ -128,7 +162,7 @@ export function formatDelegationStatusLines(child: DelegationStatus): string {
   }
 
   const line2 = `  report: ${reportStr}   review: ${reviewStr}   next: ${nextStepStr}`
-  const lines = [line1, line2]
+  const lines = [line1, line2, ...pendingQuestionLines(child)]
   if (child.harness === 'codex' && child.goal) {
     lines.push(`goal: ${child.goal}`)
   }
@@ -159,7 +193,8 @@ const pause = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
  * for: the task is unknown, or no child is running.
  */
 export async function waitForDelegationTerminal(options: {
-  daemonClient: DaemonClient | null
+  daemonClient?: DaemonClient | null
+  getDaemonClient?: () => Promise<DaemonClient | null>
   client: ProjectsOperatorClient
   organizationId: string
   parentExecutionId: string
@@ -168,7 +203,6 @@ export async function waitForDelegationTerminal(options: {
   timeoutMs: number
 }): Promise<DelegationStatus | null> {
   const {
-    daemonClient,
     client,
     organizationId,
     parentExecutionId,
@@ -205,6 +239,13 @@ export async function waitForDelegationTerminal(options: {
   if (first) return { ...first, waitTimedOut: false }
   if (!specific && initial.every((item) => baseline.has(item.taskId)))
     return null
+
+  const daemonClient =
+    options.daemonClient !== undefined
+      ? options.daemonClient
+      : options.getDaemonClient
+        ? await options.getDaemonClient()
+        : null
 
   while (Date.now() - started < timeoutMs) {
     const slice = Math.min(5000, timeoutMs - (Date.now() - started))
@@ -547,8 +588,12 @@ export function registerDelegateTools(
           })) ?? currentStatus
       }
 
+      const questionText =
+        input.mode === 'wait'
+          ? pendingQuestionLines(currentStatus).join('\n')
+          : ''
       return toolSuccess(
-        `${currentStatus.summary ?? summary}${startResult.chose ? `\n${startResult.chose}` : ''}\n${await fleetSummary(client, config.organizationId)}`,
+        `${currentStatus.summary ?? summary}${questionText ? `\n${questionText}` : ''}${startResult.chose ? `\n${startResult.chose}` : ''}\n${await fleetSummary(client, config.organizationId)}`,
         currentStatus
       )
     })
@@ -628,9 +673,8 @@ export function registerDelegateTools(
         return callerIdentityError()
       }
 
-      const daemonClient = await getDaemonClient()
       const status = await waitForDelegationTerminal({
-        daemonClient,
+        getDaemonClient,
         client,
         organizationId: config.organizationId,
         parentExecutionId,

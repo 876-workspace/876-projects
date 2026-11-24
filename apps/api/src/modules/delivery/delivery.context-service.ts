@@ -666,8 +666,7 @@ export async function getRunContext(
     briefs: serializedBriefs.map(toBriefInput),
     decisions: serializedDecisions.map((decision) => ({
       title: decision.title,
-      decisionMarkdown: decision.decisionMarkdown,
-      rationaleMarkdown: decision.rationaleMarkdown,
+      bodyMarkdown: decision.bodyMarkdown,
       status: decision.status,
     })),
     dependencies: serializedDependencies.map((dependency) => ({
@@ -882,6 +881,8 @@ export async function getBriefContext(
       data: null,
       error: getError('projects/brief-not-found'),
     }
+  if (!briefRow.runId)
+    return { data: null, error: getError('projects/brief-run-required') }
   const run = await resolveRun(tenant.id, briefRow.runId)
   if (run.error !== null) return run
   const issueResult = await issues.retrieve(organizationId, run.data.issueId)
@@ -995,13 +996,12 @@ export async function getBriefContext(
   })
   if (commentResult.error !== null)
     return { data: null, error: commentResult.error }
-  const predecessor = briefRow.predecessorBriefId
-    ? await reports.latestFinalReportForBrief(
-        tenant.id,
-        run.data.id,
-        briefRow.predecessorBriefId
-      )
-    : null
+  // The earlier attempt on this Brief, now that a Brief is revised instead of replaced.
+  const predecessor = await reports.latestFinalReportForBrief(
+    tenant.id,
+    run.data.id,
+    briefRow.id
+  )
   const predecessorReport = predecessor
     ? {
         id: predecessor.id,
@@ -1079,8 +1079,7 @@ export async function getBriefContext(
     focusBriefId: serializedBrief.id,
     decisions: serializedDecisions.map((decision) => ({
       title: decision.title,
-      decisionMarkdown: decision.decisionMarkdown,
-      rationaleMarkdown: decision.rationaleMarkdown,
+      bodyMarkdown: decision.bodyMarkdown,
       status: decision.status,
     })),
     dependencies: serializedDependencies.map((dependency) => ({
@@ -1143,7 +1142,7 @@ export async function getBriefContext(
       title: string
       kind?: string | null
       status: string
-      decisionMarkdown?: string | null
+      bodyMarkdown?: string | null
     },
     reason: OpenDecisionBlocker['reason']
   ) => {
@@ -1166,7 +1165,7 @@ export async function getBriefContext(
       title: string
       kind?: string | null
       status: string
-      decisionMarkdown?: string | null
+      bodyMarkdown?: string | null
     }
   >()
   for (const decision of decisions) {
@@ -1290,8 +1289,8 @@ export async function getBriefContext(
       title: pinnedRevision?.title ?? dec.title,
       revision: pin.revision,
       text: (
-        pinnedRevision?.decisionMarkdown ??
-        dec.decisionMarkdown ??
+        pinnedRevision?.bodyMarkdown ??
+        dec.bodyMarkdown ??
         ''
       ).slice(0, 1000),
       supersededBy,
@@ -1695,8 +1694,7 @@ export async function getRunHandoff(
     briefs: serializedBriefs.map(toBriefInput),
     decisions: serializedDecisions.map((decision) => ({
       title: decision.title,
-      decisionMarkdown: decision.decisionMarkdown,
-      rationaleMarkdown: decision.rationaleMarkdown,
+      bodyMarkdown: decision.bodyMarkdown,
       status: decision.status,
     })),
     criteria: serializedCriteria.map((criterion) => ({

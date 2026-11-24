@@ -89,11 +89,8 @@ export function DecisionRecordView({
 }: DecisionRecordViewProps) {
   const displayId = decision.displayId ?? decision.id
   const body: [string, string][] = [
-    ['Context', decision.contextMarkdown],
-    ['Decision', decision.decisionMarkdown],
-    ['Rationale', decision.rationaleMarkdown],
+    ['Decision', decision.bodyMarkdown],
     ['Consequences', decision.consequencesMarkdown],
-    ['Verification', decision.verificationMarkdown],
   ]
   const impactGroups = IMPACT_GROUPS.filter(([key]) => impact[key].length > 0)
   const revisions = [...history.revisions].sort(

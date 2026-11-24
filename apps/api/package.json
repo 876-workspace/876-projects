@@ -10,6 +10,7 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run --config vitest.config.ts",
     "test:coordination-db": "vitest run --config vitest.coordination-db.config.ts",
+    "test:knowledge-db": "vitest run --config vitest.knowledge-db.config.ts",
     "test:delivery-db": "vitest run --config vitest.delivery-db.config.ts",
     "generate": "node src/scripts/prisma-generate.mjs",
     "db:deploy": "prisma migrate deploy",

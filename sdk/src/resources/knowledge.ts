@@ -1,0 +1,426 @@
+import type { z } from 'zod'
+
+import { request } from '../request.js'
+import type { Runtime } from '../runtime.js'
+import type { RequestOptions } from '../types.js'
+import {
+  behaviourChangeListSchema,
+  behaviourChangeSchema,
+  entityUnderstandingSchema,
+  glossaryTermListSchema,
+  glossaryTermSchema,
+  knowledgeSourceListSchema,
+  knowledgeSourceSchema,
+  lifecycleDefinitionListSchema,
+  lifecycleDefinitionSchema,
+  softwareExampleListSchema,
+  softwareExampleSchema,
+  softwareSettingListSchema,
+  softwareSettingSchema,
+  softwareStatementListSchema,
+  softwareStatementSchema,
+  statementRevisionSchema,
+  type BehaviourChangeInput,
+  type BehaviourChangePatch,
+  type GlossaryTermInput,
+  type GlossaryTermPatch,
+  type KnowledgeSourceInput,
+  type LifecycleDefinitionInput,
+  type SoftwareExampleInput,
+  type SoftwareExamplePatch,
+  type SoftwareSettingInput,
+  type SoftwareStatementInput,
+  type SoftwareStatementPatch,
+} from '../types/knowledge.js'
+
+type Query = Record<string, string | number | boolean | undefined>
+
+const enc = encodeURIComponent
+const base = (organizationId: string) =>
+  `/v1/organizations/${enc(organizationId)}`
+const project = (organizationId: string, projectId: string) =>
+  `${base(organizationId)}/projects/${enc(projectId)}`
+
+function withQuery(path: string, query: Query = {}) {
+  const params = new URLSearchParams()
+  for (const [name, value] of Object.entries(query))
+    if (value !== undefined) params.set(name, String(value))
+  return params.size ? `${path}?${params.toString()}` : path
+}
+
+/** Agreed behaviour: statements, examples, settings, lifecycles, changes, terms and sources. */
+export function createKnowledgeResource(runtime: Runtime) {
+  const get = <S extends z.ZodTypeAny>(
+    path: string,
+    schema: S,
+    options: RequestOptions = {}
+  ) =>
+    request(runtime, { method: 'GET', path, signal: options.signal }, schema)
+  const send = <S extends z.ZodTypeAny>(
+    method: 'POST' | 'PATCH' | 'PUT',
+    path: string,
+    body: unknown,
+    schema: S,
+    options: RequestOptions = {}
+  ) => request(runtime, { method, path, body, signal: options.signal }, schema)
+
+  return {
+    statements: {
+      list: (
+        organizationId: string,
+        projectId: string,
+        query: {
+          entity?: string
+          kind?: string
+          intent?: string
+          observed?: string
+          q?: string
+          limit?: number
+          starting_after?: string
+        } = {},
+        options?: RequestOptions
+      ) =>
+        get(
+          withQuery(`${project(organizationId, projectId)}/statements`, query),
+          softwareStatementListSchema,
+          options
+        ),
+      retrieve: (
+        organizationId: string,
+        projectId: string,
+        id: string,
+        options?: RequestOptions
+      ) =>
+        get(
+          `${project(organizationId, projectId)}/statements/${enc(id)}`,
+          softwareStatementSchema,
+          options
+        ),
+      history: (
+        organizationId: string,
+        projectId: string,
+        id: string,
+        options?: RequestOptions
+      ) =>
+        get(
+          `${project(organizationId, projectId)}/statements/${enc(id)}/history`,
+          statementRevisionSchema.array(),
+          options
+        ),
+      create: (
+        organizationId: string,
+        projectId: string,
+        input: SoftwareStatementInput,
+        options?: RequestOptions
+      ) =>
+        send(
+          'POST',
+          `${project(organizationId, projectId)}/statements`,
+          input,
+          softwareStatementSchema,
+          options
+        ),
+      update: (
+        organizationId: string,
+        projectId: string,
+        id: string,
+        input: SoftwareStatementPatch,
+        options?: RequestOptions
+      ) =>
+        send(
+          'PATCH',
+          `${project(organizationId, projectId)}/statements/${enc(id)}`,
+          input,
+          softwareStatementSchema,
+          options
+        ),
+    },
+    examples: {
+      list: (
+        organizationId: string,
+        projectId: string,
+        query: {
+          entity?: string
+          statement?: string
+          limit?: number
+          starting_after?: string
+        } = {},
+        options?: RequestOptions
+      ) =>
+        get(
+          withQuery(`${project(organizationId, projectId)}/examples`, query),
+          softwareExampleListSchema,
+          options
+        ),
+      retrieve: (
+        organizationId: string,
+        projectId: string,
+        id: string,
+        options?: RequestOptions
+      ) =>
+        get(
+          `${project(organizationId, projectId)}/examples/${enc(id)}`,
+          softwareExampleSchema,
+          options
+        ),
+      create: (
+        organizationId: string,
+        projectId: string,
+        input: SoftwareExampleInput,
+        options?: RequestOptions
+      ) =>
+        send(
+          'POST',
+          `${project(organizationId, projectId)}/examples`,
+          input,
+          softwareExampleSchema,
+          options
+        ),
+      update: (
+        organizationId: string,
+        projectId: string,
+        id: string,
+        input: SoftwareExamplePatch,
+        options?: RequestOptions
+      ) =>
+        send(
+          'PATCH',
+          `${project(organizationId, projectId)}/examples/${enc(id)}`,
+          input,
+          softwareExampleSchema,
+          options
+        ),
+    },
+    settings: {
+      list: (
+        organizationId: string,
+        projectId: string,
+        query: { limit?: number; starting_after?: string } = {},
+        options?: RequestOptions
+      ) =>
+        get(
+          withQuery(`${project(organizationId, projectId)}/settings`, query),
+          softwareSettingListSchema,
+          options
+        ),
+      retrieve: (
+        organizationId: string,
+        projectId: string,
+        entityRef: string,
+        options?: RequestOptions
+      ) =>
+        get(
+          `${project(organizationId, projectId)}/settings/${enc(entityRef)}`,
+          softwareSettingSchema,
+          options
+        ),
+      upsert: (
+        organizationId: string,
+        projectId: string,
+        input: SoftwareSettingInput,
+        options?: RequestOptions
+      ) =>
+        send(
+          'PUT',
+          `${project(organizationId, projectId)}/settings`,
+          input,
+          softwareSettingSchema,
+          options
+        ),
+    },
+    lifecycles: {
+      list: (
+        organizationId: string,
+        projectId: string,
+        query: { limit?: number; starting_after?: string } = {},
+        options?: RequestOptions
+      ) =>
+        get(
+          withQuery(`${project(organizationId, projectId)}/lifecycles`, query),
+          lifecycleDefinitionListSchema,
+          options
+        ),
+      retrieve: (
+        organizationId: string,
+        projectId: string,
+        entityRef: string,
+        options?: RequestOptions
+      ) =>
+        get(
+          `${project(organizationId, projectId)}/lifecycles/${enc(entityRef)}`,
+          lifecycleDefinitionSchema,
+          options
+        ),
+      replace: (
+        organizationId: string,
+        projectId: string,
+        input: LifecycleDefinitionInput,
+        options?: RequestOptions
+      ) =>
+        send(
+          'PUT',
+          `${project(organizationId, projectId)}/lifecycles`,
+          input,
+          lifecycleDefinitionSchema,
+          options
+        ),
+    },
+    behaviourChanges: {
+      list: (
+        organizationId: string,
+        projectId: string,
+        query: {
+          entity?: string
+          category?: string
+          needs_review?: boolean
+          limit?: number
+          starting_after?: string
+        } = {},
+        options?: RequestOptions
+      ) =>
+        get(
+          withQuery(
+            `${project(organizationId, projectId)}/behaviour-changes`,
+            query
+          ),
+          behaviourChangeListSchema,
+          options
+        ),
+      retrieve: (
+        organizationId: string,
+        projectId: string,
+        id: string,
+        options?: RequestOptions
+      ) =>
+        get(
+          `${project(organizationId, projectId)}/behaviour-changes/${enc(id)}`,
+          behaviourChangeSchema,
+          options
+        ),
+      create: (
+        organizationId: string,
+        projectId: string,
+        input: BehaviourChangeInput,
+        options?: RequestOptions
+      ) =>
+        send(
+          'POST',
+          `${project(organizationId, projectId)}/behaviour-changes`,
+          input,
+          behaviourChangeSchema,
+          options
+        ),
+      update: (
+        organizationId: string,
+        projectId: string,
+        id: string,
+        input: BehaviourChangePatch,
+        options?: RequestOptions
+      ) =>
+        send(
+          'PATCH',
+          `${project(organizationId, projectId)}/behaviour-changes/${enc(id)}`,
+          input,
+          behaviourChangeSchema,
+          options
+        ),
+    },
+    glossaryTerms: {
+      list: (
+        organizationId: string,
+        query: {
+          project?: string
+          shared?: boolean
+          status?: string
+          q?: string
+          limit?: number
+          starting_after?: string
+        } = {},
+        options?: RequestOptions
+      ) =>
+        get(
+          withQuery(`${base(organizationId)}/glossary-terms`, query),
+          glossaryTermListSchema,
+          options
+        ),
+      retrieve: (organizationId: string, id: string, options?: RequestOptions) =>
+        get(
+          `${base(organizationId)}/glossary-terms/${enc(id)}`,
+          glossaryTermSchema,
+          options
+        ),
+      create: (
+        organizationId: string,
+        input: GlossaryTermInput,
+        options?: RequestOptions
+      ) =>
+        send(
+          'POST',
+          `${base(organizationId)}/glossary-terms`,
+          input,
+          glossaryTermSchema,
+          options
+        ),
+      update: (
+        organizationId: string,
+        id: string,
+        input: GlossaryTermPatch,
+        options?: RequestOptions
+      ) =>
+        send(
+          'PATCH',
+          `${base(organizationId)}/glossary-terms/${enc(id)}`,
+          input,
+          glossaryTermSchema,
+          options
+        ),
+    },
+    knowledgeSources: {
+      list: (
+        organizationId: string,
+        query: {
+          kind?: string
+          state?: string
+          repository?: string
+          limit?: number
+          starting_after?: string
+        } = {},
+        options?: RequestOptions
+      ) =>
+        get(
+          withQuery(`${base(organizationId)}/knowledge-sources`, query),
+          knowledgeSourceListSchema,
+          options
+        ),
+      retrieve: (organizationId: string, id: string, options?: RequestOptions) =>
+        get(
+          `${base(organizationId)}/knowledge-sources/${enc(id)}`,
+          knowledgeSourceSchema,
+          options
+        ),
+      upsert: (
+        organizationId: string,
+        input: KnowledgeSourceInput,
+        options?: RequestOptions
+      ) =>
+        send(
+          'PUT',
+          `${base(organizationId)}/knowledge-sources`,
+          input,
+          knowledgeSourceSchema,
+          options
+        ),
+    },
+    understanding: (
+      organizationId: string,
+      projectId: string,
+      entityRef: string,
+      options?: RequestOptions
+    ) =>
+      get(
+        `${project(organizationId, projectId)}/software-entities/${enc(entityRef)}/understanding`,
+        entityUnderstandingSchema,
+        options
+      ),
+  }
+}

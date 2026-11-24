@@ -1,6 +1,4 @@
 import { randomUUID } from 'node:crypto'
-import { readFile } from 'node:fs/promises'
-import { Client } from 'pg'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { disconnectDb, prisma } from '../../../db/index.js'
 import {
@@ -29,7 +27,7 @@ describe.runIf(process.env.PROJECTS_DELIVERY_DB_TESTS === '1')(
         id: `impdec_${suffix}_${seq}`,
         tenantId,
         title: `Decision ${seq}`,
-        decisionMarkdown: 'Decide.',
+        bodyMarkdown: 'Decide.',
         createdAt: at + BigInt(seq),
         updatedAt: at + BigInt(seq),
         ...extra,
@@ -84,10 +82,10 @@ describe.runIf(process.env.PROJECTS_DELIVERY_DB_TESTS === '1')(
 
     it('applies defaults to a new Decision', async () => {
       const row = await prisma.decision.create({ data: decisionData() })
-      expect(row.contextMarkdown).toBe('')
+      expect(row.category).toBeNull()
+      expect(row.adrNumber).toBeNull()
       expect(row.alternatives).toEqual([])
       expect(row.consequencesMarkdown).toBe('')
-      expect(row.verificationMarkdown).toBe('')
       expect(row.provenance).toBe('native')
       expect(row.currentRevision).toBe(1)
       expect(row.number).toBeNull()
@@ -150,12 +148,9 @@ describe.runIf(process.env.PROJECTS_DELIVERY_DB_TESTS === '1')(
           decisionId: decision.id,
           revision: 1,
           title: decision.title,
-          decisionMarkdown: 'x',
-          rationaleMarkdown: '',
-          contextMarkdown: '',
+          bodyMarkdown: 'x',
           alternatives: [],
           consequencesMarkdown: '',
-          verificationMarkdown: '',
           createdAt: at,
         },
       })
@@ -183,86 +178,6 @@ describe.runIf(process.env.PROJECTS_DELIVERY_DB_TESTS === '1')(
       ).toBe(0)
     })
 
-    it('backfills project, number and decided_at from the migration SQL', async () => {
-      const sql = await readFile(
-        new URL(
-          '../../../../prisma/migrations/20261109130000_decision_records/migration.sql',
-          import.meta.url
-        ),
-        'utf8'
-      )
-      const start = sql.indexOf('-- Backfill: project')
-      const end = sql.indexOf('-- Backfill: revision 1')
-      expect(start).toBeGreaterThan(-1)
-      expect(end).toBeGreaterThan(start)
-      const backfill = sql.slice(start, end)
-
-      const old = at - 1000n
-      const mk = (n: number, extra: Record<string, unknown>) =>
-        decisionData({
-          id: `impdec_${suffix}_bf${n}`,
-          createdAt: old + BigInt(n),
-          updatedAt: old + 500n,
-          ...extra,
-        })
-      const fixtures = [
-        mk(1, { planId: planC, status: 'accepted' }),
-        mk(2, { planId: planC, status: 'proposed' }),
-        mk(3, { planId: planD, status: 'rejected' }),
-      ]
-      const client = new Client({
-        connectionString: process.env.PROJECTS_DATABASE_URL,
-      })
-      await client.connect()
-      try {
-        await client.query('BEGIN')
-        for (const f of fixtures) {
-          await client.query(
-            `INSERT INTO projects_decisions (id, tenant_id, plan_id, title, decision_markdown,
-               status, created_at, updated_at)
-             VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
-            [
-              f.id,
-              tenantId,
-              f.planId,
-              f.title,
-              f.decisionMarkdown,
-              f.status,
-              f.createdAt,
-              f.updatedAt,
-            ]
-          )
-        }
-        // Restrict the renumbering to this test's rows: other rows in the
-        // scratch database keep their numbers, so scope the statement.
-        await client.query(
-          backfill.replaceAll(
-            'FROM "projects_decisions") n',
-            `FROM "projects_decisions" WHERE "tenant_id" = '${tenantId}') n`
-          )
-        )
-        const { rows } = await client.query(
-          `SELECT id, project_id, number, decided_at FROM projects_decisions
-           WHERE id = ANY($1) ORDER BY id`,
-          [fixtures.map((f) => f.id)]
-        )
-        expect(
-          rows.map((r) => [
-            r.project_id,
-            r.number,
-            r.decided_at === null ? null : String(r.decided_at),
-          ])
-        ).toEqual([
-          [projectId, 1, (old + 500n).toString()],
-          [projectId, 2, null],
-          [projectId, 1, (old + 500n).toString()],
-        ])
-      } finally {
-        await client.query('ROLLBACK')
-        await client.end()
-      }
-    })
-
     it('concurrent creates in one Plan end with numbers 1-5, none duplicated', async () => {
       const planConcurrent = `plan_conc_${suffix}`
       await prisma.plan.create({
@@ -288,8 +203,7 @@ describe.runIf(process.env.PROJECTS_DELIVERY_DB_TESTS === '1')(
           title: `Concurrent Decision ${i + 1}`,
           kind: 'decision',
           createdByExecutionId: null,
-          decisionMarkdown: `Decide ${i + 1}`,
-          rationaleMarkdown: 'Because',
+          bodyMarkdown: `Decide ${i + 1}`,
           status: 'proposed',
           revisionAuthor: { userId: null, executionId: null },
           createdAt: at + BigInt(i),
@@ -312,7 +226,7 @@ describe.runIf(process.env.PROJECTS_DELIVERY_DB_TESTS === '1')(
           projectId,
           planId: planA,
           title: 'Reference Dedup Decision',
-          decisionMarkdown: 'Decide once',
+          bodyMarkdown: 'Decide once',
           createdAt: at,
           updatedAt: at,
         },

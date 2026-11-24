@@ -24,7 +24,7 @@ const decision = {
   planKey: 'PLAN',
   title: 'Use queues',
   status: 'accepted',
-  decisionMarkdown: 'Queue all writes.',
+  bodyMarkdown: 'Queue all writes.',
   supersededBy: null,
   href: '/projects/prj_1/decisions/dec_1',
 }

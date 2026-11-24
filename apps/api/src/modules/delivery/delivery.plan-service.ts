@@ -464,45 +464,10 @@ export async function createBrief(
   }
   const timestamp = now()
   const existing = await repository.listBriefsByRun(tenantId, run.data.id)
-  let predecessor: Awaited<ReturnType<typeof repository.retrieveBrief>> = null
-  if (body.predecessorBriefId) {
-    predecessor = await repository.retrieveBrief(
-      tenantId,
-      body.predecessorBriefId
-    )
-    // A phase brief may be revised from a later Run: the predecessor is then
-    // in another Run but must belong to the same phase.
-    const samePhase = phaseId !== null && predecessor?.phaseId === phaseId
-    if (!predecessor || (predecessor.runId !== run.data.id && !samePhase))
-      return {
-        data: null,
-        error: getError('projects/brief-not-found'),
-      }
-    if (!body.lineageKind)
-      return {
-        data: null,
-        error: getError('projects/brief-lineage-invalid'),
-      }
-    if (body.lineageKind === 'replacement') {
-      const siblings = await repository.listBriefsByRun(tenantId, run.data.id)
-      if (
-        siblings.some(
-          (brief) =>
-            brief.predecessorBriefId === predecessor?.id &&
-            brief.lineageKind === 'replacement' &&
-            brief.status !== 'superseded'
-        )
-      )
-        return {
-          data: null,
-          error: getError('projects/brief-lineage-invalid'),
-        }
-    }
-  } else if (body.lineageKind || body.continuationReason) {
-    return {
-      data: null,
-      error: getError('projects/brief-lineage-invalid'),
-    }
+  if (phaseId && !body.parentBriefId) {
+    const phaseBriefs = await repository.listBriefsByPhase(tenantId, phaseId)
+    if (phaseBriefs.some((brief) => !brief.parentBriefId))
+      return { data: null, error: getError('projects/brief-phase-has-brief') }
   }
   if (body.parentBriefId) {
     const parentError = await assertBriefParent(
@@ -537,9 +502,6 @@ export async function createBrief(
     title: body.title,
     bodyMarkdown: body.bodyMarkdown,
     objective: body.objective ?? null,
-    predecessorBriefId: predecessor?.id ?? null,
-    lineageKind: body.lineageKind ?? null,
-    continuationReason: body.continuationReason ?? null,
     issuedAt: body.status && body.status !== 'draft' ? timestamp : null,
     authorExecutionId: body.executionId ?? null,
     status: body.status ?? 'draft',
@@ -556,18 +518,6 @@ export async function createBrief(
     createdAt: timestamp,
     updatedAt: timestamp,
   })
-  if (predecessor && body.lineageKind === 'replacement') {
-    await repository.updateBrief(predecessor.id, {
-      status: 'superseded',
-      closedAt: timestamp,
-      updatedAt: timestamp,
-    })
-    if (predecessor.stepId || predecessor.phaseId) {
-      const { cascadeBriefTerminalSafely } =
-        await import('./delivery.status-cascade.js')
-      await cascadeBriefTerminalSafely(tenantId, predecessor.id)
-    }
-  }
   await emitDeliveryEvent(tenantId, {
     projectId: run.data.projectId,
     issueId: run.data.issueId,
@@ -583,7 +533,7 @@ export async function createBrief(
     tenantId,
     run.data.projectId,
     row,
-    predecessor ? [predecessor.id] : []
+    []
   )
   await syncDecisionMentions(
     tenantId,
@@ -653,6 +603,8 @@ export async function updateBrief(
       data: null,
       error: getError('projects/brief-not-found'),
     }
+  if (!existing.runId)
+    return { data: null, error: getError('projects/brief-run-required') }
   const run = await resolveEnabledRun(tenantId, existing.runId)
   if (run.error !== null) return run
   const immutable = assertRunMutable(run.data)
@@ -876,6 +828,8 @@ export async function deleteBrief(
       data: null,
       error: getError('projects/brief-not-found'),
     }
+  if (!existing.runId)
+    return { data: null, error: getError('projects/brief-run-required') }
   const run = await resolveEnabledRun(tenantId, existing.runId)
   if (run.error !== null) return run
   const immutable = assertRunMutable(run.data)
@@ -1085,12 +1039,11 @@ export async function createDecision(
     title: body.title,
     kind: body.kind,
     createdByExecutionId: body.executionId ?? null,
-    decisionMarkdown: body.decisionMarkdown,
-    rationaleMarkdown: body.rationaleMarkdown ?? '',
-    contextMarkdown: body.contextMarkdown ?? '',
+    bodyMarkdown: body.bodyMarkdown,
+    category: body.category ?? null,
+    adrNumber: body.adrNumber ?? null,
     alternatives: body.alternatives ?? [],
     consequencesMarkdown: body.consequencesMarkdown ?? '',
-    verificationMarkdown: body.verificationMarkdown ?? '',
     status: body.status ?? 'proposed',
     decidedAt,
     decidedByUserId,
@@ -1270,9 +1223,9 @@ export async function updateDecision(
     if (approval !== null) return { data: null, error: approval }
   }
   const noteText = body.reviewNote?.trim()
-  const rationale = noteText
-    ? `${existing.rationaleMarkdown.trimEnd()}${existing.rationaleMarkdown ? '\n\n' : ''}Review note: ${noteText}`
-    : undefined
+  const nextBody = noteText
+    ? `${(body.bodyMarkdown ?? existing.bodyMarkdown).trimEnd()}\n\nReview note: ${noteText}`
+    : body.bodyMarkdown
 
   const isTransitionToDecided =
     (body.status === 'accepted' || body.status === 'rejected') &&
@@ -1287,19 +1240,13 @@ export async function updateDecision(
 
   const hasTextDiff =
     (body.title !== undefined && body.title !== existing.title) ||
-    (body.decisionMarkdown !== undefined &&
-      body.decisionMarkdown !== existing.decisionMarkdown) ||
-    (body.rationaleMarkdown !== undefined &&
-      (body.rationaleMarkdown ?? '') !== existing.rationaleMarkdown) ||
-    (body.contextMarkdown !== undefined &&
-      body.contextMarkdown !== (existing.contextMarkdown ?? '')) ||
+    (body.bodyMarkdown !== undefined &&
+      body.bodyMarkdown !== existing.bodyMarkdown) ||
     (body.alternatives !== undefined &&
       JSON.stringify(body.alternatives) !==
         JSON.stringify(existing.alternatives ?? [])) ||
     (body.consequencesMarkdown !== undefined &&
-      body.consequencesMarkdown !== (existing.consequencesMarkdown ?? '')) ||
-    (body.verificationMarkdown !== undefined &&
-      body.verificationMarkdown !== (existing.verificationMarkdown ?? ''))
+      body.consequencesMarkdown !== (existing.consequencesMarkdown ?? ''))
 
   const revision = hasTextDiff
     ? {
@@ -1312,25 +1259,14 @@ export async function updateDecision(
   const row = await repository.updateDecision(existing.id, {
     ...(body.title !== undefined ? { title: body.title } : {}),
     ...(body.kind !== undefined ? { kind: body.kind } : {}),
-    ...(body.decisionMarkdown !== undefined
-      ? { decisionMarkdown: body.decisionMarkdown }
-      : {}),
-    ...(rationale !== undefined
-      ? { rationaleMarkdown: rationale }
-      : body.rationaleMarkdown !== undefined
-        ? { rationaleMarkdown: body.rationaleMarkdown }
-        : {}),
-    ...(body.contextMarkdown !== undefined
-      ? { contextMarkdown: body.contextMarkdown }
-      : {}),
+    ...(nextBody !== undefined ? { bodyMarkdown: nextBody } : {}),
+    ...(body.category !== undefined ? { category: body.category } : {}),
+    ...(body.adrNumber !== undefined ? { adrNumber: body.adrNumber } : {}),
     ...(body.alternatives !== undefined
       ? { alternatives: body.alternatives }
       : {}),
     ...(body.consequencesMarkdown !== undefined
       ? { consequencesMarkdown: body.consequencesMarkdown }
-      : {}),
-    ...(body.verificationMarkdown !== undefined
-      ? { verificationMarkdown: body.verificationMarkdown }
       : {}),
     ...(body.stepId !== undefined ? { stepId: body.stepId } : {}),
     ...(body.status !== undefined ? { status: body.status } : {}),

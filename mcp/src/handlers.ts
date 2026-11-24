@@ -28,6 +28,10 @@ import {
   setCurrentSession,
   getCurrentPidEntry,
   getCurrentPidHomeDir,
+  registerOwnedChildSession,
+  registerSessionBrief,
+  isSessionBoundToBrief,
+  getOwnedBriefChildSession,
 } from './agent-session-tools.js'
 import {
   resolveLineage,
@@ -575,14 +579,52 @@ export async function handleIssuesList(
     query.updatedSince = parsed.data.updatedSince
   if (parsed.data.order !== undefined) query.order = parsed.data.order
   if (parsed.data.limit !== undefined) query.limit = parsed.data.limit
+  if (parsed.data.startingAfter !== undefined)
+    query.startingAfter = parsed.data.startingAfter
 
   const result = await client.issues.list(config.organizationId, query)
   if (result.error !== null) return toolError(result.error)
 
-  return toolSuccess(formatIssueList(result.data), {
+  if (parsed.data.startingAfter !== undefined) {
+    if (
+      result.data.data.some((issue) => issue.id === parsed.data.startingAfter)
+    ) {
+      return toolError({
+        code: 'projects/invalid-cursor',
+        message: `Invalid cursor "${parsed.data.startingAfter}": pagination did not advance past this cursor.`,
+      })
+    }
+    if (result.data.data.length === 0) {
+      const cursorCheck = await client.issues.retrieve(
+        config.organizationId,
+        parsed.data.startingAfter
+      )
+      if (
+        cursorCheck.error !== null ||
+        cursorCheck.data.id !== parsed.data.startingAfter
+      ) {
+        return toolError({
+          code: 'projects/invalid-cursor',
+          message: `Invalid cursor "${parsed.data.startingAfter}": cursor was not found in this organization.`,
+        })
+      }
+    }
+  }
+
+  const nextCursor = result.data.has_more
+    ? (result.data.data.at(-1)?.id ?? null)
+    : null
+  const formatted = formatIssueList(result.data)
+  const text = nextCursor
+    ? `${formatted}\nMore: call again with cursor "${nextCursor}".`
+    : formatted
+
+  return toolSuccess(text, {
     issues: result.data.data,
     totalCount: result.data.total_count,
     hasMore: result.data.has_more,
+    nextCursor,
+    nextStartingAfter: nextCursor,
   })
 }
 
@@ -3052,22 +3094,74 @@ export async function handleBriefContext(
       selfNativeRef: entry?.nativeRef,
       selfHarnessPid: entry?.pid,
     })
+    const principalSession = config.principal?.grant.executionId
+    const envSession = process.env.PROJECTS_EXECUTION_ID?.trim() || undefined
+    const requestSession = getRequestSession()
+    const isManagedEnvSession =
+      envSession !== undefined && requestSession === envSession
+    const existingSession = principalSession ?? requestSession
+    const sharedParentSession =
+      !principalSession && !isManagedEnvSession && requestSession
+        ? requestSession
+        : undefined
+    const reusingSelfBrief =
+      sharedParentSession !== undefined &&
+      isSessionBoundToBrief(
+        config.organizationId,
+        sharedParentSession,
+        parsed.data.brief
+      )
+    const existingChildForBrief =
+      sharedParentSession !== undefined && !reusingSelfBrief
+        ? getOwnedBriefChildSession(
+            config.organizationId,
+            sharedParentSession,
+            parsed.data.brief
+          )
+        : undefined
+    const joiningAsSharedSubagent =
+      sharedParentSession !== undefined &&
+      !reusingSelfBrief &&
+      existingChildForBrief === undefined
     const joined = await client.delivery.briefs.attempt(
       config.organizationId,
       parsed.data.brief,
-      {
-        sessionId: config.principal?.grant.executionId ?? getCurrentSession(),
-        ...(entry ? { nativeRef: entry.nativeRef } : {}),
-        ...(lineage.kind === 'parent'
-          ? { parent: parentInput(lineage.parent) }
-          : {}),
-        ...(parsed.data.correction
-          ? { correction: parsed.data.correction }
-          : {}),
-        ...(parsed.data.allowOpenDecisions !== undefined
-          ? { allowOpenDecisions: parsed.data.allowOpenDecisions }
-          : {}),
-      }
+      joiningAsSharedSubagent
+        ? {
+            parent:
+              lineage.kind === 'parent'
+                ? parentInput(lineage.parent)
+                : { sessionId: sharedParentSession },
+            ...(parsed.data.correction
+              ? { correction: parsed.data.correction }
+              : {}),
+            ...(parsed.data.allowOpenDecisions !== undefined
+              ? { allowOpenDecisions: parsed.data.allowOpenDecisions }
+              : {}),
+          }
+        : existingChildForBrief !== undefined
+          ? {
+              sessionId: existingChildForBrief,
+              ...(parsed.data.correction
+                ? { correction: parsed.data.correction }
+                : {}),
+              ...(parsed.data.allowOpenDecisions !== undefined
+                ? { allowOpenDecisions: parsed.data.allowOpenDecisions }
+                : {}),
+            }
+          : {
+              sessionId: existingSession,
+              ...(entry ? { nativeRef: entry.nativeRef } : {}),
+              ...(lineage.kind === 'parent'
+                ? { parent: parentInput(lineage.parent) }
+                : {}),
+              ...(parsed.data.correction
+                ? { correction: parsed.data.correction }
+                : {}),
+              ...(parsed.data.allowOpenDecisions !== undefined
+                ? { allowOpenDecisions: parsed.data.allowOpenDecisions }
+                : {}),
+            }
     )
     if (joined.error) {
       if (parsed.data.correction) return toolError(joined.error)
@@ -3075,15 +3169,40 @@ export async function handleBriefContext(
     }
     const id = joined.data.execution.id
     executionId = id
-    setCurrentSession(id)
-    noteSessionActivity(id)
     attempt = joined.data.attempt
-    if (entry) await updatePidEntry(pidHome, entry.pid, { executionId: id })
+    const briefRefs = [
+      parsed.data.brief,
+      joined.data.brief?.id,
+      joined.data.brief?.key,
+    ].filter((value): value is string => Boolean(value))
+    if (!existingSession) {
+      setCurrentSession(id)
+      registerSessionBrief(config.organizationId, id, briefRefs)
+      if (entry && !entry.executionId)
+        await updatePidEntry(pidHome, entry.pid, { executionId: id })
+    } else if (existingSession === id) {
+      registerSessionBrief(config.organizationId, id, briefRefs)
+    } else if (
+      sharedParentSession ||
+      config.principal?.role === 'orchestrator'
+    ) {
+      registerOwnedChildSession(
+        config.organizationId,
+        existingSession,
+        id,
+        briefRefs
+      )
+    }
+    noteSessionActivity(id)
     // Best effort: a session without a process record yet cannot be marked
     // connected, and that never makes the join itself fail.
-    await client.delivery.delegation
-      .runtimeUpdate(config.organizationId, id, { runtimeStatus: 'connected' })
-      .catch(() => undefined)
+    await withSessionActivity(id, () =>
+      client.delivery.delegation
+        .runtimeUpdate(config.organizationId, id, {
+          runtimeStatus: 'connected',
+        })
+        .catch(() => undefined)
+    )
   } catch {
     warning =
       '\nWarning: 876 could not complete the Brief join; assignment context is still available.'
@@ -3097,12 +3216,18 @@ export async function handleBriefContext(
     }
   )
   if (result.error !== null) return toolError(result.error)
-  const markdown =
-    warning && result.data.markdown.length + warning.length > 12000
-      ? `${result.data.markdown.slice(0, 12000 - warning.length)}${warning}`
-      : `${result.data.markdown}${warning}`
+  const header = executionId
+    ? `session: ${executionId}\nexecution: ${executionId}\n\n`
+    : ''
+  const budget = Math.max(0, 12000 - header.length - warning.length)
+  const body =
+    header.length + result.data.markdown.length + warning.length > 12000
+      ? result.data.markdown.slice(0, budget)
+      : result.data.markdown
+  const markdown = `${header}${body}${warning}`
   return toolSuccess(markdown, {
     briefContext: result.data,
+    ...(executionId ? { executionId, sessionId: executionId } : {}),
     ...(attempt !== undefined ? { attempt } : {}),
     attempts: result.data.attempts ?? [],
   })

@@ -236,11 +236,10 @@ export async function proposeDecision(
     {
       title: fill(PROPOSED_TITLE, { question: item.question }),
       kind: 'decision',
-      decisionMarkdown: item.question,
-      contextMarkdown: fill(PROPOSED_CONTEXT, {
+      bodyMarkdown: `${fill(PROPOSED_CONTEXT, {
         behaviour: item.behaviour ?? item.question,
         path: item.sourcePath ?? item.pageKey ?? '',
-      }),
+      })}\n\n${item.question}`,
       status: 'proposed',
       sourceRef: undecidedSourceRef(item.id),
     },

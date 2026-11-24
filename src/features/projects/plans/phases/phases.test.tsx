@@ -136,8 +136,7 @@ describe('PlanPhasesView', () => {
       status: 's',
       scope: 'plan' as const,
       binding,
-      decisionMarkdown: '',
-      rationaleMarkdown: '',
+      bodyMarkdown: '',
     })
     render(
       <PlanPhasesView

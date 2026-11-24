@@ -35,8 +35,7 @@ export type CompactDecision = {
   status: string
   scope: 'run' | 'plan' | 'phase'
   binding: boolean
-  decisionMarkdown: string
-  rationaleMarkdown: string
+  bodyMarkdown: string
 }
 
 export type CompactPhaseNote = {
@@ -87,8 +86,7 @@ export function compactDecision(row: DecisionRow): CompactDecision {
     status: row.status,
     scope: row.phaseId ? 'phase' : row.runId ? 'run' : 'plan',
     binding: row.status === 'accepted',
-    decisionMarkdown: truncate(row.decisionMarkdown, 1500),
-    rationaleMarkdown: truncate(row.rationaleMarkdown, 500),
+    bodyMarkdown: truncate(row.bodyMarkdown, 2000),
   }
 }
 
@@ -186,7 +184,7 @@ export function formatDecisions(
 ): string[] {
   return decisions.map(
     (decision) =>
-      `- [${decision.binding ? 'accepted, binding' : decision.status}; ${decision.scope}] ${decision.title}: ${decision.decisionMarkdown.replace(/\s+/g, ' ')}`
+      `- [${decision.binding ? 'accepted, binding' : decision.status}; ${decision.scope}] ${decision.title}: ${decision.bodyMarkdown.replace(/\s+/g, ' ')}`
   )
 }
 

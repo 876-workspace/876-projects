@@ -43,7 +43,7 @@ const existing = {
   kind: 'decision',
   createdByUserId: null,
   createdByExecutionId: 'exe_1',
-  decisionMarkdown: 'Queue it.',
+  bodyMarkdown: 'Queue it.',
   rationaleMarkdown: 'Because.',
   status: 'proposed',
   supersededById: null,

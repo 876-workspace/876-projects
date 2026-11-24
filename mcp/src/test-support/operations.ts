@@ -58,7 +58,9 @@ export async function buildTestServer(
 }> {
   const { server, registry } = buildProjectsMcpServerWithRegistry(
     config,
-    operator
+    operator,
+    undefined,
+    { getDaemonClient: async () => null }
   )
   const [clientTransport, serverTransport] =
     InMemoryTransport.createLinkedPair()

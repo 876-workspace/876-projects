@@ -79,7 +79,7 @@ type MockDecision = {
   number: number | null
   title: string
   kind: string
-  decisionMarkdown: string
+  bodyMarkdown: string
   rationaleMarkdown: string
   status: string
   supersededById: string | null
@@ -881,7 +881,7 @@ function seedDecision(overrides: Partial<MockDecision> = {}): MockDecision {
     number: null,
     title: 'Agreed decision',
     kind: 'decision',
-    decisionMarkdown: 'Use default design.',
+    bodyMarkdown: 'Use default design.',
     rationaleMarkdown: '',
     status: 'proposed',
     supersededById: null,
@@ -974,35 +974,10 @@ beforeEach(() => {
 })
 
 describe('pure status cascade helpers', () => {
-  it('computes Brief completion quorum ignoring superseded Briefs', () => {
+  it('computes Brief completion quorum', () => {
     expect(cascade.shouldCompleteFromBriefs([])).toBe(false)
-    expect(cascade.shouldCompleteFromBriefs([{ status: 'superseded' }])).toBe(
-      false
-    )
-    expect(
-      cascade.shouldCompleteFromBriefs([
-        { status: 'completed' },
-        { status: 'ready' },
-      ])
-    ).toBe(false)
-    expect(
-      cascade.shouldCompleteFromBriefs([
-        { status: 'failed' },
-        { status: 'failed' },
-      ])
-    ).toBe(false)
-    expect(
-      cascade.shouldCompleteFromBriefs([
-        { status: 'completed' },
-        { status: 'failed' },
-      ])
-    ).toBe(true)
-    expect(
-      cascade.shouldCompleteFromBriefs([
-        { status: 'completed' },
-        { status: 'superseded' },
-      ])
-    ).toBe(true)
+    expect(cascade.shouldCompleteFromBriefs([{ status: 'completed' }])).toBe(true)
+    expect(cascade.shouldCompleteFromBriefs([{ status: 'running' }])).toBe(false)
   })
 
   it('plans valid Run implementation hops via canTransitionRun', () => {
@@ -1217,28 +1192,6 @@ describe('Rule 1: Execution report final -> Brief', () => {
     expect(r2.briefUpdated).toBe(false)
     expect(mocks.store.briefs.get('impbrf_done')!.status).toBe('completed')
   })
-
-  it('never modifies a superseded Brief', async () => {
-    seedRun({ status: 'implementing' })
-    seedBrief({ id: 'impbrf_sup', status: 'superseded', closedAt: T0 })
-    seedExecution({ id: 'agex_sup', briefId: 'impbrf_sup' })
-
-    const rCompleted = await cascade.cascadeExecutionReportFinal(
-      TENANT_ID,
-      'agex_sup',
-      'completed'
-    )
-    expect(rCompleted.briefUpdated).toBe(false)
-    expect(mocks.store.briefs.get('impbrf_sup')!.status).toBe('superseded')
-
-    const rFailed = await cascade.cascadeExecutionReportFinal(
-      TENANT_ID,
-      'agex_sup',
-      'failed'
-    )
-    expect(rFailed.briefUpdated).toBe(false)
-    expect(mocks.store.briefs.get('impbrf_sup')!.status).toBe('superseded')
-  })
 })
 
 describe('Rule 2: Brief terminal -> RunStep and PlanPhase', () => {
@@ -1272,36 +1225,6 @@ describe('Rule 2: Brief terminal -> RunStep and PlanPhase', () => {
     expect(done).toEqual({ stepUpdated: true, phaseUpdated: true })
     expect(mocks.store.steps.get('impstp_shared')!.status).toBe('completed')
     expect(mocks.store.phases.get('pphase_shared')!.status).toBe('done')
-  })
-
-  it('completes Step and PlanPhase when non-superseded Briefs are [completed, failed] and ignores superseded Briefs', async () => {
-    seedRun({ status: 'implementing' })
-    seedPlan({ status: 'active' })
-    seedStep({ id: 'impstp_mix', status: 'running' })
-    seedPhase({ id: 'pphase_mix', status: 'active' })
-    seedBrief({
-      id: 'impbrf_ok',
-      stepId: 'impstp_mix',
-      phaseId: 'pphase_mix',
-      status: 'completed',
-    })
-    seedBrief({
-      id: 'impbrf_fail',
-      stepId: 'impstp_mix',
-      phaseId: 'pphase_mix',
-      status: 'failed',
-    })
-    seedBrief({
-      id: 'impbrf_old',
-      stepId: 'impstp_mix',
-      phaseId: 'pphase_mix',
-      status: 'superseded',
-    })
-
-    const res = await cascade.cascadeBriefTerminal(TENANT_ID, 'impbrf_fail')
-    expect(res).toEqual({ stepUpdated: true, phaseUpdated: true })
-    expect(mocks.store.steps.get('impstp_mix')!.status).toBe('completed')
-    expect(mocks.store.phases.get('pphase_mix')!.status).toBe('done')
   })
 
   it('does not override manually canceled Step or PlanPhase', async () => {
@@ -1649,7 +1572,7 @@ describe('Rule 3 (D02): Implementation start -> Run + Plan + Decisions', () => {
       number: 1,
       title: 'Use Postgres',
       kind: 'decision',
-      decisionMarkdown: 'Use Postgres.',
+      bodyMarkdown: 'Use Postgres.',
       status: 'proposed',
     })
     // Open Decision 1: kind = 'open-question' on pphase_blocked.
@@ -1661,7 +1584,7 @@ describe('Rule 3 (D02): Implementation start -> Run + Plan + Decisions', () => {
       number: 2,
       title: 'Session TTL',
       kind: 'open-question',
-      decisionMarkdown: 'Default: 7 days idle timeout.',
+      bodyMarkdown: 'Default: 7 days idle timeout.',
       status: 'proposed',
     })
     // Open Decision 2: title starts with OPEN: on impstp_blocked.
@@ -1672,10 +1595,10 @@ describe('Rule 3 (D02): Implementation start -> Run + Plan + Decisions', () => {
       number: 3,
       title: 'OPEN: Log retention window',
       kind: 'decision',
-      decisionMarkdown: 'Default: retain 30 days.',
+      bodyMarkdown: 'Default: retain 30 days.',
       status: 'proposed',
     })
-    // Open Decision 3: decisionMarkdown starts with OPEN: and references impbrf_ref.
+    // Open Decision 3: bodyMarkdown starts with OPEN: and references impbrf_ref.
     seedDecision({
       id: 'impdec_open_ref',
       planId: 'wpg_1',
@@ -1683,7 +1606,7 @@ describe('Rule 3 (D02): Implementation start -> Run + Plan + Decisions', () => {
       number: 4,
       title: 'Billing currency rounding',
       kind: 'decision',
-      decisionMarkdown: 'OPEN: Default to half-even rounding.',
+      bodyMarkdown: 'OPEN: Default to half-even rounding.',
       status: 'proposed',
     })
     mocks.store.decisionReferences.push({
@@ -1832,7 +1755,7 @@ describe('Rule 3 (D02): Implementation start -> Run + Plan + Decisions', () => {
         status: 'proposed',
         kind: 'open-question',
         title: 'Choose cache',
-        decisionMarkdown: 'Default: Redis',
+        bodyMarkdown: 'Default: Redis',
       })
     ).toBe(true)
     expect(
@@ -1840,7 +1763,7 @@ describe('Rule 3 (D02): Implementation start -> Run + Plan + Decisions', () => {
         status: 'proposed',
         kind: 'decision',
         title: 'OPEN: Choose cache',
-        decisionMarkdown: 'Redis',
+        bodyMarkdown: 'Redis',
       })
     ).toBe(true)
     expect(
@@ -1848,7 +1771,7 @@ describe('Rule 3 (D02): Implementation start -> Run + Plan + Decisions', () => {
         status: 'proposed',
         kind: 'decision',
         title: 'Choose cache',
-        decisionMarkdown: 'OPEN: Redis',
+        bodyMarkdown: 'OPEN: Redis',
       })
     ).toBe(true)
     expect(
@@ -1856,7 +1779,7 @@ describe('Rule 3 (D02): Implementation start -> Run + Plan + Decisions', () => {
         status: 'accepted',
         kind: 'open-question',
         title: 'OPEN: Choose cache',
-        decisionMarkdown: 'OPEN: Redis',
+        bodyMarkdown: 'OPEN: Redis',
       })
     ).toBe(false)
     expect(
@@ -1864,13 +1787,13 @@ describe('Rule 3 (D02): Implementation start -> Run + Plan + Decisions', () => {
         status: 'proposed',
         kind: 'decision',
         title: 'Use Postgres',
-        decisionMarkdown: 'Postgres',
+        bodyMarkdown: 'Postgres',
       })
     ).toBe(false)
     expect(
       cascade.extractDecisionDefault({
         title: 'OPEN: Choose cache',
-        decisionMarkdown: 'OPEN: Default to Redis.',
+        bodyMarkdown: 'OPEN: Default to Redis.',
       })
     ).toBe('Default to Redis.')
   })
@@ -1927,7 +1850,7 @@ describe('Rule 3 (D02): Implementation start -> Run + Plan + Decisions', () => {
       number: 5,
       title: 'OPEN: Guard check',
       kind: 'open-question',
-      decisionMarkdown: 'Default: fail loudly.',
+      bodyMarkdown: 'Default: fail loudly.',
       status: 'proposed',
     })
 
@@ -2443,7 +2366,7 @@ describe('plan-wide open Decisions and lifecycle code quality', () => {
       number: 7,
       title: 'OPEN: Telemetry vendor',
       kind: 'open-question',
-      decisionMarkdown: 'OPEN: Default to OpenTelemetry collector.',
+      bodyMarkdown: 'OPEN: Default to OpenTelemetry collector.',
       status: 'proposed',
     })
     // Run-wide open Decision: runId set, no phaseId, no stepId, no brief/phase ref.
@@ -2456,7 +2379,7 @@ describe('plan-wide open Decisions and lifecycle code quality', () => {
       number: 8,
       title: 'OPEN: Rollout window',
       kind: 'open-question',
-      decisionMarkdown: 'Default: deploy during off-peak UTC.',
+      bodyMarkdown: 'Default: deploy during off-peak UTC.',
       status: 'proposed',
     })
 
@@ -2601,7 +2524,7 @@ describe('plan-wide open Decisions and lifecycle code quality', () => {
       number: 9,
       title: 'OPEN: Terminal filter check',
       kind: 'open-question',
-      decisionMarkdown: 'Default: keep live only.',
+      bodyMarkdown: 'Default: keep live only.',
       status: 'proposed',
     })
 
@@ -2633,7 +2556,7 @@ describe('plan-wide open Decisions and lifecycle code quality', () => {
       number: 10,
       title: 'OPEN: Bogus target ref',
       kind: 'open-question',
-      decisionMarkdown: 'Default: ignored.',
+      bodyMarkdown: 'Default: ignored.',
       status: 'proposed',
     })
     seedDecision({
@@ -2645,7 +2568,7 @@ describe('plan-wide open Decisions and lifecycle code quality', () => {
       number: 11,
       title: 'OPEN: Real phase ref',
       kind: 'open-question',
-      decisionMarkdown: 'Default: matched.',
+      bodyMarkdown: 'Default: matched.',
       status: 'proposed',
     })
     mocks.store.decisionReferences.push(
@@ -3013,7 +2936,7 @@ describe('decision-approval policy in cascadeImplementationStart', () => {
       number: 1,
       title: 'OPEN: Retention policy',
       kind: 'open-question',
-      decisionMarkdown: 'Default: 30 days.',
+      bodyMarkdown: 'Default: 30 days.',
       status: 'proposed',
     })
     for (let i = 2; i <= 9; i += 1) {

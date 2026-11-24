@@ -19,8 +19,7 @@ export const compactDecisionSchema = z.object({
   scope: z.enum(['run', 'plan', 'phase']),
   /** True for accepted decisions, which a successor must follow. */
   binding: z.boolean(),
-  decisionMarkdown: z.string(),
-  rationaleMarkdown: z.string(),
+  bodyMarkdown: z.string(),
 })
 export type CompactDecision = z.infer<typeof compactDecisionSchema>
 

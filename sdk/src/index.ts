@@ -28,6 +28,7 @@ export * from './project-reads.js'
 export * from './initiatives.js'
 export * from './resources/releases.js'
 export * from './types/software.js'
+export * from './types/knowledge.js'
 export type {
   RunStatus,
   RunStrategy,
@@ -86,6 +87,8 @@ export {
   DEPENDENCY_NODE_TYPES,
   dependencyNodeTypeSchema,
   DECISION_STATUSES,
+  DECISION_CATEGORIES,
+  decisionCategorySchema,
   decisionStatusSchema,
   EXECUTION_ROLES,
   executionRoleSchema,

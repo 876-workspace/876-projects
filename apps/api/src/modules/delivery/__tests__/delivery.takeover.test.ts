@@ -203,7 +203,7 @@ function decision(
     runId: null,
     planId: 'plan_1',
     phaseId: 'pphase_1',
-    decisionMarkdown: `Rule ${id}`,
+    bodyMarkdown: `Rule ${id}`,
     rationaleMarkdown: '',
     createdAt: 1n,
     ...extra,

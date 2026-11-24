@@ -25,6 +25,11 @@ import { compactInputSchema, type Operation } from '../operations/index.js'
 import { buildProjectsMcpServerWithRegistry } from '../server.js'
 import { MCP_TOOL_POLICY } from '../tool-policy.js'
 import { policyPreview } from '../tool-authorization.js'
+import {
+  assertNoLeakedDaemon,
+  snapshotDaemonPids,
+  type DaemonSnapshot,
+} from '../test-support/no-leaked-daemon.js'
 import { resetReportedSessionRole } from './session.js'
 
 const extra = {} as ServerContext
@@ -170,7 +175,9 @@ const fail = (code: string, message = code) =>
   ({ data: null, error: { code, message } }) as never
 
 let closers: (() => Promise<void>)[] = []
+let daemonSnapshot: DaemonSnapshot | undefined
 beforeEach(() => {
+  daemonSnapshot = snapshotDaemonPids()
   setCurrentSession(undefined)
   resetReportedSessionRole()
   for (const name of [
@@ -186,6 +193,8 @@ afterEach(async () => {
   vi.unstubAllEnvs()
   for (const close of closers) await close()
   closers = []
+  if (daemonSnapshot) assertNoLeakedDaemon(daemonSnapshot)
+  daemonSnapshot = undefined
 })
 
 async function serve(
@@ -204,7 +213,8 @@ async function serve(
     operator.client,
     options.features
       ? { initial: options.features, onChange: () => undefined }
-      : undefined
+      : undefined,
+    { getDaemonClient: async () => null }
   )
   mockApiFor(operator.client)
   operator.fetchMock.mockImplementation(async () =>
@@ -963,5 +973,58 @@ describe('feature-off operations', () => {
     expect(capture.isError).toBe(true)
     expect(textOf(capture)).toContain('turned off for this organization')
     expect(spies.filter((spy) => spy.mock.calls.length > 0)).toEqual([])
+  })
+})
+
+describe('session isolation (PROJ-158)', () => {
+  it('refuses a worker acting on another session via projects_session', async () => {
+    const g = await serve('workerA')
+    const update = vi.spyOn(g.operator.agentSessions, 'update')
+    const end = vi.spyOn(g.operator.agentSessions, 'end')
+
+    const badUpdate = await g.call('projects_session', {
+      action: 'update',
+      session: 'exec_b',
+      stage: 'verifying',
+    })
+    expect(badUpdate.isError).toBe(true)
+    expect(allText(badUpdate)).toContain('auth/forbidden-capability')
+
+    const badEnd = await g.call('projects_session', {
+      action: 'end',
+      session: 'exec_b',
+      outcome: 'completed',
+      summary: 'Spoofed',
+    })
+    expect(badEnd.isError).toBe(true)
+    expect(allText(badEnd)).toContain('auth/forbidden-capability')
+
+    expect(update).not.toHaveBeenCalled()
+    expect(end).not.toHaveBeenCalled()
+  })
+
+  it('refuses an orchestrator acting on an unrelated session and blocks cross-org reuse', async () => {
+    const g1 = await serve('orchestrator')
+    setCurrentSession('exec_orch')
+    const update1 = vi.spyOn(g1.operator.agentSessions, 'update')
+    const foreign = await g1.call('projects_session', {
+      action: 'update',
+      session: 'exec_stranger',
+      stage: 'implementing',
+    })
+    expect(foreign.isError).toBe(true)
+    expect(allText(foreign)).toContain('does not match the bound session')
+    expect(update1).not.toHaveBeenCalled()
+
+    // A second organization cannot act on a session in org_test_123.
+    const g2 = await serve('otherOrg')
+    const update2 = vi.spyOn(g2.operator.agentSessions, 'update')
+    const crossOrg = await g2.call('projects_session', {
+      action: 'update',
+      session: 'exec_orch',
+      stage: 'implementing',
+    })
+    expect(crossOrg.isError).toBe(true)
+    expect(update2).not.toHaveBeenCalled()
   })
 })

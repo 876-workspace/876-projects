@@ -253,7 +253,7 @@ async function resolveScopedBrief(
       error: getError('projects/execution-brief-run-mismatch', {
         params: {
           briefKey: brief.key,
-          briefRunId: brief.runId,
+          briefRunId: brief.runId ?? 'none',
           runId,
         },
       }),
@@ -1154,6 +1154,22 @@ export async function createCheck(
         error: getError('projects/execution-not-found'),
       }
   }
+  if (body.subject) {
+    const subject = await repository.retrieveKnowledgeSubject(
+      tenantId,
+      run.data.projectId,
+      body.subject.type,
+      body.subject.id
+    )
+    if (!subject)
+      return {
+        data: null,
+        error: getError('projects/invalid-request', {
+          param: 'subject',
+          description: 'The statement or example is not in this Project.',
+        }),
+      }
+  }
   // P9: runtime telemetry can inform display state but never satisfies
   // a semantic verification gate.
   const provenance = assertSemanticGateProvenance(body.evidenceProvenance)
@@ -1172,6 +1188,9 @@ export async function createCheck(
     stepId: body.stepId ?? null,
     briefId: body.briefId ?? null,
     executionId: body.executionId ?? null,
+    ...(body.subject
+      ? { subjectType: body.subject.type, subjectId: body.subject.id }
+      : {}),
     name: body.name,
     kind: body.kind,
     level: body.level ?? 'worker',
@@ -1377,6 +1396,8 @@ export async function joinBriefAttempt(
   const tenantId = tenantResolution.data.id
   const brief = await repository.retrieveBrief(tenantId, briefId)
   if (!brief) return { data: null, error: getError('projects/brief-not-found') }
+  if (!brief.runId)
+    return { data: null, error: getError('projects/brief-run-required') }
   const run = await resolveRun(tenantId, brief.runId)
   if (run.error !== null) return run
 

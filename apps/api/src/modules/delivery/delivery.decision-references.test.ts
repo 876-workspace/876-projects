@@ -72,7 +72,7 @@ describe('delivery.decision-references service (04c)', () => {
     kind: 'decision',
     createdByUserId: 'usr_1',
     createdByExecutionId: null,
-    decisionMarkdown: 'Decision markdown',
+    bodyMarkdown: 'Decision markdown',
     rationaleMarkdown: 'Rationale',
     status: 'accepted',
     supersededById: null,

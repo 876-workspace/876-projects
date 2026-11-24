@@ -27,7 +27,7 @@ const base: PhaseDocsDraftInput = {
   phase: { number: 2, title: 'Schema', objectiveMarkdown: 'Add tables' },
   issues: [{ identifier: 'PROJ-1', title: 'Tables' }],
   decisions: [
-    { title: 'Use ids', scope: 'phase', decisionMarkdown: 'Prefixed ids' },
+    { title: 'Use ids', scope: 'phase', bodyMarkdown: 'Prefixed ids' },
   ],
   reports: ['Added the tables'],
   walkthroughs: [],

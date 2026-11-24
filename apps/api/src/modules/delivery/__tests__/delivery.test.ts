@@ -253,7 +253,7 @@ function decisionRow(overrides: Record<string, unknown> = {}) {
     runId: 'imprun_1',
     stepId: null,
     title: 'Use stripe',
-    decisionMarkdown: 'Use Stripe',
+    bodyMarkdown: 'Use Stripe',
     rationaleMarkdown: 'Already integrated',
     status: 'proposed',
     supersededById: null,

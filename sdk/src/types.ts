@@ -72,6 +72,7 @@ import {
   briefStatusSchema,
   dependencyNodeTypeSchema,
   decisionStatusSchema,
+  decisionCategorySchema,
   executionRoleSchema,
   executionRoleReadSchema,
   reasoningEffortSchema,
@@ -244,7 +245,7 @@ export const DATE_PRECISIONS = [
 export const datePrecisionSchema = z.enum(DATE_PRECISIONS)
 export type DatePrecision = z.infer<typeof datePrecisionSchema>
 
-export const PROJECT_MEMBER_ROLES = ['lead', 'member', 'viewer'] as const
+export const PROJECT_MEMBER_ROLES = ['lead', 'editor', 'member', 'viewer'] as const
 export const projectMemberRoleSchema = z.enum(PROJECT_MEMBER_ROLES)
 export type ProjectMemberRole = z.infer<typeof projectMemberRoleSchema>
 
@@ -681,7 +682,7 @@ export const releaseNotesContextSchema = z.object({
         id: z.string(),
         title: z.string(),
         status: z.string(),
-        decisionMarkdown: z.string(),
+        bodyMarkdown: z.string(),
       })
       .nullable(),
     waiverNote: z.string().nullable(),
@@ -4909,8 +4910,7 @@ export const runSchema = z.object({
         number: z.number().int().positive(),
         outcome: z.enum(['partial', 'completed', 'failed']).nullable(),
         briefId: z.string().nullable(),
-        predecessorBriefId: z.string().nullable(),
-        continuationReason: z.string().nullable(),
+        briefRevision: z.number().int().nullable(),
       })
     )
     .optional(),
@@ -5317,24 +5317,19 @@ export const briefSchema = z.object({
   object: z.literal('projects.brief'),
   id: z.string(),
   tenantId: z.string(),
-  runId: z.string(),
+  /** A Brief belongs to a Run, a plan phase, or both. */
+  runId: z.string().nullable(),
   phaseId: z.string().nullable().optional(),
   stepId: z.string().nullable(),
   key: z.string(),
   title: z.string(),
   bodyMarkdown: z.string(),
   objective: z.string().nullable(),
-  predecessorBriefId: z.string().nullable().optional(),
-  lineageKind: z
-    .enum(['continuation', 'follow-up', 'replacement'])
-    .nullable()
-    .optional(),
-  continuationReason: z.string().nullable().optional(),
+  currentRevision: z.number().int().positive().optional(),
   issuedAt: z.number().nullable().optional(),
   closedAt: z.number().nullable().optional(),
   authorExecutionId: z.string().nullable().optional(),
   authorUserId: z.string().nullable().optional(),
-  successorCount: z.number().int().nonnegative().optional(),
   executionCount: z.number().int().nonnegative().optional(),
   status: briefStatusSchema,
   scopePaths: z.array(z.string()),
@@ -5360,9 +5355,6 @@ export type CreateBriefInput = {
   title: string
   bodyMarkdown: string
   objective?: string | null
-  predecessorBriefId?: string | null
-  lineageKind?: 'continuation' | 'follow-up' | 'replacement' | null
-  continuationReason?: string | null
   stepId?: string | null
   /** Plan phase this Brief implements; survives across Runs. */
   phaseId?: string | null
@@ -5445,18 +5437,17 @@ export const decisionSchema = z.object({
   ]),
   createdByUserId: z.string().nullable(),
   createdByExecutionId: z.string().nullable(),
-  decisionMarkdown: z.string(),
-  rationaleMarkdown: z.string(),
+  bodyMarkdown: z.string(),
   status: decisionStatusSchema,
   supersededById: z.string().nullable(),
   projectId: z.string().nullable(),
   number: z.number().int().nullable(),
   displayId: z.string().nullable(),
   planKey: z.string().nullable(),
-  contextMarkdown: z.string(),
+  category: decisionCategorySchema.nullable(),
+  adrNumber: z.number().int().nullable(),
   alternatives: decisionAlternativesSchema,
   consequencesMarkdown: z.string(),
-  verificationMarkdown: z.string(),
   decidedAt: z.number().nullable(),
   decidedByUserId: z.string().nullable(),
   decidedByExecutionId: z.string().nullable(),
@@ -5500,12 +5491,11 @@ export type CreateDecisionInput = {
     | 'constraint'
     | 'assumption'
     | 'open-question'
-  decisionMarkdown: string
-  rationaleMarkdown?: string
-  contextMarkdown?: string
+  bodyMarkdown: string
+  category?: z.infer<typeof decisionCategorySchema> | null
+  adrNumber?: number | null
   alternatives?: z.infer<typeof decisionAlternativesSchema>
   consequencesMarkdown?: string
-  verificationMarkdown?: string
   stepId?: string | null
   planId?: string | null
   phaseId?: string | null
@@ -5528,12 +5518,11 @@ export type UpdateDecisionInput = {
     | 'constraint'
     | 'assumption'
     | 'open-question'
-  decisionMarkdown?: string
-  rationaleMarkdown?: string | null
-  contextMarkdown?: string
+  bodyMarkdown?: string
+  category?: z.infer<typeof decisionCategorySchema> | null
+  adrNumber?: number | null
   alternatives?: z.infer<typeof decisionAlternativesSchema>
   consequencesMarkdown?: string
-  verificationMarkdown?: string
   stepId?: string | null
   status?: z.infer<typeof decisionStatusSchema>
   supersededById?: string | null
@@ -5616,12 +5605,9 @@ export const decisionRevisionSchema = z.object({
   decisionId: z.string(),
   revision: z.number().int(),
   title: z.string(),
-  decisionMarkdown: z.string(),
-  rationaleMarkdown: z.string(),
-  contextMarkdown: z.string(),
+  bodyMarkdown: z.string(),
   alternatives: decisionAlternativesSchema,
   consequencesMarkdown: z.string(),
-  verificationMarkdown: z.string(),
   note: z.string().nullable(),
   createdByUserId: z.string().nullable(),
   createdByExecutionId: z.string().nullable(),
@@ -5948,6 +5934,8 @@ export type VerificationList = z.infer<typeof verificationListSchema>
 export type CreateVerificationInput = {
   name: string
   kind: z.infer<typeof checkKindSchema>
+  /** Proves one statement or example of agreed behaviour instead of the Run. */
+  subject?: { type: 'statement' | 'example'; id: string }
   level?: z.infer<typeof checkLevelSchema>
   command?: string
   stepId?: string | null

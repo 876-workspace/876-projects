@@ -176,7 +176,8 @@ model PlanPhaseIssue {
 model PhaseNote {
   id                String  @id
   tenantId          String  @map("tenant_id")
-  phaseId           String  @map("phase_id")
+  phaseId           String? @map("phase_id")
+  briefId           String? @map("brief_id")
   kind              String
   bodyMarkdown      String  @map("body_markdown")
   issueId           String? @map("issue_id")
@@ -185,10 +186,12 @@ model PhaseNote {
   createdAt         BigInt  @map("created_at")
 
   tenant Tenant    @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  phase  PlanPhase @relation(fields: [phaseId], references: [id], onDelete: Cascade)
-  issue  Issue?    @relation(fields: [issueId], references: [id], onDelete: SetNull)
+  phase  PlanPhase? @relation(fields: [phaseId], references: [id], onDelete: Cascade)
+  brief  Brief?     @relation(fields: [tenantId, briefId], references: [tenantId, id], onDelete: Cascade)
+  issue  Issue?     @relation(fields: [issueId], references: [id], onDelete: SetNull)
 
   @@index([tenantId, phaseId, createdAt])
+  @@index([tenantId, briefId, createdAt])
   @@map("projects_phase_notes")
 }
 

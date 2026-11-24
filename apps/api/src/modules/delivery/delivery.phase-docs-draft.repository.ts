@@ -24,7 +24,7 @@ export function listAcceptedDecisions(
       supersededById: null,
       OR: [{ phaseId: scope.phaseId }, { planId: scope.planId, phaseId: null }],
     },
-    select: { id: true, title: true, phaseId: true, decisionMarkdown: true },
+    select: { id: true, title: true, phaseId: true, bodyMarkdown: true },
     orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
     take: limit,
   })

@@ -1,10 +1,16 @@
+import { EventEmitter } from 'node:events'
 import { mkdtemp, rm } from 'node:fs/promises'
 import { createServer, type Server } from 'node:net'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
 
-import { createDaemonClient, DaemonCallError, ensureDaemon } from './client.js'
+import {
+  createDaemonClient,
+  DaemonCallError,
+  daemonSpawnCommand,
+  ensureDaemon,
+} from './client.js'
 import { createFrameReader, encodeFrame } from './protocol.js'
 
 let dir: string
@@ -77,5 +83,69 @@ describe('daemon client', () => {
         startTimeoutMs: 300,
       })
     ).toBeNull()
+  })
+
+  it('wraps daemon startup in a transient systemd scope when scope support is available', () => {
+    expect(
+      daemonSpawnCommand('/usr/bin/node', '/opt/daemon.js', 'system', 'abc123')
+    ).toEqual([
+      'systemd-run',
+      '--scope',
+      '--quiet',
+      '--collect',
+      '--unit=eight76-daemon-abc123',
+      '--',
+      '/usr/bin/node',
+      '/opt/daemon.js',
+    ])
+    expect(
+      daemonSpawnCommand('/usr/bin/node', '/opt/daemon.js', 'user', 'abc123')
+    ).toEqual([
+      'systemd-run',
+      '--user',
+      '--scope',
+      '--quiet',
+      '--collect',
+      '--unit=eight76-daemon-abc123',
+      '--',
+      '/usr/bin/node',
+      '/opt/daemon.js',
+    ])
+    expect(
+      daemonSpawnCommand('/usr/bin/node', '/opt/daemon.js', null, 'abc123')
+    ).toEqual(['/usr/bin/node', '/opt/daemon.js'])
+  })
+
+  it('spawns via systemd-run --scope and falls back to direct detached spawn if systemd-run fails', async () => {
+    dir = await mkdtemp(join(tmpdir(), '876-sock-'))
+    const calls: Array<{ file: string; args: string[] }> = []
+    const fakeSpawn = ((file: string, args: string[]) => {
+      calls.push({ file, args })
+      const child = new EventEmitter() as EventEmitter & { unref: () => void }
+      child.unref = () => undefined
+      if (file === 'systemd-run') {
+        setImmediate(() => child.emit('error', new Error('ENOENT')))
+      }
+      return child
+    }) as unknown as typeof import('node:child_process').spawn
+
+    await ensureDaemon({
+      homeDir: dir,
+      daemonEntry: join(dir, 'daemon.js'),
+      env: { PROJECTS_DAEMON_DIR: dir },
+      scopeSupport: 'user',
+      spawn: fakeSpawn,
+      startTimeoutMs: 150,
+    })
+
+    expect(calls).toHaveLength(2)
+    expect(calls[0]!.file).toBe('systemd-run')
+    expect(calls[0]!.args).toEqual(
+      expect.arrayContaining(['--user', '--scope', '--quiet', '--collect'])
+    )
+    expect(calls[1]).toEqual({
+      file: process.execPath,
+      args: [join(dir, 'daemon.js')],
+    })
   })
 })

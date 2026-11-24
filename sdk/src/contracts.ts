@@ -14,6 +14,7 @@ export * from './types/external-work-item.js'
 export * from './project-identity.js'
 export * from './types/execution-metadata.js'
 export * from './types/software.js'
+export * from './types/knowledge.js'
 export * from './types/docs-progressive.js'
 export * from './types/software-detection.js'
 export * from './types/project-source-detection.js'
@@ -93,6 +94,8 @@ export {
   DEPENDENCY_NODE_TYPES,
   dependencyNodeTypeSchema,
   DECISION_STATUSES,
+  DECISION_CATEGORIES,
+  decisionCategorySchema,
   decisionStatusSchema,
   EXECUTION_ROLES,
   executionRoleSchema,

@@ -3,6 +3,7 @@ model SoftwareEntity {
   tenantId             String   @map("tenant_id")
   projectId            String   @map("project_id")
   key                  String
+  slug                 String?
   name                 String
   aliases              String[] @default([])
   kind                 String
@@ -35,8 +36,17 @@ model SoftwareEntity {
   links             SoftwareEntityLink[]
   docsPages         DocsPage[]
   releaseUnit       ReleaseUnit?
+  statements        SoftwareStatement[]
+  examples          SoftwareExample[]
+  setting           SoftwareSetting?
+  lifecycleStates   LifecycleState[]
+  lifecycleTransitions LifecycleTransition[]
+  behaviourChanges  BehaviourChange[]
+  walkthroughs      Walkthrough[]
 
+  @@unique([tenantId, id])
   @@unique([tenantId, projectId, key])
+  @@unique([tenantId, projectId, slug])
   @@index([tenantId, projectId, kind])
   @@index([tenantId, projectId, parentEntityId])
   @@index([tenantId, projectId, reviewState])
@@ -49,6 +59,7 @@ model SoftwareEntityRelation {
   fromEntityId String  @map("from_entity_id")
   toEntityId   String  @map("to_entity_id")
   type         String
+  confidence   String  @default("confirmed")
   note         String?
   createdAt    BigInt  @map("created_at")
 

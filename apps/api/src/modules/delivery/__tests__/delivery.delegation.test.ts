@@ -761,7 +761,7 @@ describe('launching onto a Brief blocked by open Decisions (joinBriefAttempt & c
     title: 'OPEN: Session TTL',
     kind: 'open-question',
     status: 'proposed',
-    decisionMarkdown: 'OPEN: Default to 7 days.',
+    bodyMarkdown: 'OPEN: Default to 7 days.',
   }
   const createdExecutionRow = {
     id: 'agex_new',

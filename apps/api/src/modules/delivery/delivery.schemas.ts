@@ -20,6 +20,7 @@ import { TAP_LEVELS } from '@876/projects/runtime/tap'
 import {
   executionMetadataSchema,
   briefKindSchema,
+  decisionCategorySchema,
   executionReportKindSchema,
   executionReportStatusSchema,
   executionPatternSchema,
@@ -84,7 +85,6 @@ export const BRIEF_STATUSES = [
   'running',
   'completed',
   'failed',
-  'superseded',
 ] as const
 export const briefStatusSchema = z.enum(BRIEF_STATUSES)
 
@@ -730,12 +730,6 @@ export const createBriefBodySchema = z
     title: requiredText(300),
     bodyMarkdown: z.string().trim().min(1).max(100000),
     objective: z.string().trim().min(1).max(500).nullable().optional(),
-    predecessorBriefId: z.string().trim().min(1).nullable().optional(),
-    lineageKind: z
-      .enum(['continuation', 'follow-up', 'replacement'])
-      .nullable()
-      .optional(),
-    continuationReason: z.string().trim().max(1000).nullable().optional(),
     stepId: z.string().trim().min(1).nullable().optional(),
     /** Plan phase this Brief implements; survives across Runs. */
     phaseId: z.string().trim().min(1).nullable().optional(),
@@ -814,12 +808,11 @@ export const createDecisionBodySchema = z.strictObject({
   kind: z
     .enum(['decision', 'deviation', 'constraint', 'assumption', 'open-question'])
     .default('decision'),
-  decisionMarkdown: z.string().trim().min(1).max(50000),
-  rationaleMarkdown: z.string().max(50000).optional(),
-  contextMarkdown: z.string().max(50000).optional(),
+  bodyMarkdown: z.string().trim().min(1).max(50000),
+  category: decisionCategorySchema.nullable().optional(),
+  adrNumber: z.number().int().positive().nullable().optional(),
   alternatives: decisionAlternativesSchema.optional(),
   consequencesMarkdown: z.string().max(50000).optional(),
-  verificationMarkdown: z.string().max(50000).optional(),
   provenance: z.enum(['native', 'imported']).optional(),
   sourceRef: z.string().trim().min(1).max(500).optional(),
   number: z.number().int().positive().optional(),
@@ -890,16 +883,15 @@ export const updateDecisionBodySchema = z
         'open-question',
       ])
       .optional(),
-    decisionMarkdown: z.string().trim().min(1).max(50000).optional(),
-    rationaleMarkdown: z.string().max(50000).nullable().optional(),
-    contextMarkdown: z.string().max(50000).optional(),
+    bodyMarkdown: z.string().trim().min(1).max(50000).optional(),
+    category: decisionCategorySchema.nullable().optional(),
+    adrNumber: z.number().int().positive().nullable().optional(),
     alternatives: decisionAlternativesSchema.optional(),
     consequencesMarkdown: z.string().max(50000).optional(),
-    verificationMarkdown: z.string().max(50000).optional(),
     stepId: z.string().trim().min(1).nullable().optional(),
     status: decisionStatusSchema.optional(),
     supersededById: z.string().trim().min(1).nullable().optional(),
-    /** Short note from a person accepting or rejecting; appended to the rationale. */
+    /** Short note from a person accepting or rejecting; appended to the body. */
     reviewNote: z.string().trim().max(500).optional(),
     revisionNote: z.string().trim().max(500).optional(),
     ...executionIdField,
@@ -1015,6 +1007,13 @@ export const submitReportBodySchema = z
 export const createCheckBodySchema = z.strictObject({
   name: requiredText(300),
   kind: checkKindSchema,
+  /** Proves one statement or example of agreed behaviour instead of the Run. */
+  subject: z
+    .strictObject({
+      type: z.enum(['statement', 'example']),
+      id: z.string().trim().min(1),
+    })
+    .optional(),
   level: checkLevelSchema.optional(),
   command: z.string().max(2000).optional(),
   stepId: z.string().trim().min(1).nullable().optional(),

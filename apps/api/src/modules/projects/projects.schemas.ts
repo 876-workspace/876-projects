@@ -50,7 +50,7 @@ export const datePrecisionSchema = z.enum([
   'day',
 ])
 
-export const projectMemberRoleSchema = z.enum(['lead', 'member', 'viewer'])
+export const projectMemberRoleSchema = z.enum(['lead', 'editor', 'member', 'viewer'])
 
 export const listProjectsQuerySchema = z
   .strictObject({

@@ -99,7 +99,7 @@ type MockDecision = {
   number: number | null
   title: string
   kind: string
-  decisionMarkdown: string
+  bodyMarkdown: string
   status: string
   decidedAt?: bigint | null
   decidedByUserId?: string | null
@@ -1128,7 +1128,7 @@ function seedDecision(overrides: Partial<MockDecision> = {}): MockDecision {
     number: 1,
     title: 'Agreed decision',
     kind: 'decision',
-    decisionMarkdown: 'Use server cascade.',
+    bodyMarkdown: 'Use server cascade.',
     status: 'proposed',
     ...overrides,
   }
@@ -1818,7 +1818,7 @@ describe('plan.reconcile', () => {
       number: 2,
       title: 'OPEN: Retention period',
       kind: 'open-question',
-      decisionMarkdown: 'Default: 30 days.',
+      bodyMarkdown: 'Default: 30 days.',
       status: 'proposed',
     })
 
@@ -3077,7 +3077,7 @@ describe('plan.reconcile', () => {
       number: 14,
       title: 'OPEN: Needs user confirmation',
       kind: 'open-question',
-      decisionMarkdown: 'Default: option A.',
+      bodyMarkdown: 'Default: option A.',
       status: 'proposed',
     })
     mocks.store.executionNotices.push({
@@ -3298,7 +3298,7 @@ describe('plan.reconcile', () => {
       number: 3,
       title: 'OPEN: Retention window',
       kind: 'open-question',
-      decisionMarkdown: 'Default: 30 days.',
+      bodyMarkdown: 'Default: 30 days.',
       status: 'proposed',
     })
 

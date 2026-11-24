@@ -117,12 +117,12 @@ export async function getChangeTour(
     decisions: separateDecisions.slice(0, 5).map((item) => ({
       id: item.id,
       title: truncate(item.title, 100),
-      explanation: truncate(item.decisionMarkdown, 180),
+      explanation: truncate(item.bodyMarkdown, 180),
     })),
     deviations: deviations.slice(0, 5).map((item) => ({
       id: item.id,
       title: truncate(item.title, 100),
-      explanation: truncate(item.decisionMarkdown, 180),
+      explanation: truncate(item.bodyMarkdown, 180),
     })),
     verification: checks.slice(0, 6).map((item) => ({
       name: truncate(item.name, 100),

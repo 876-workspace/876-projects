@@ -1,0 +1,205 @@
+import type { Request, Response } from 'express'
+
+import { prisma } from '../../db/index.js'
+import type { Prisma } from '../../db/generated/prisma/client.js'
+import { getError, type ProjectsError } from '../../http/errors.js'
+import { getSessionUserId } from '../../http/session-auth.js'
+import { generateId } from '../../platform/ids.js'
+import { isAgentCaller } from '../delivery/delivery.decision-approval.js'
+import * as projects from '../projects/index.js'
+import * as tenants from '../tenants/index.js'
+
+/**
+ * Who is writing. Only a signed-in person can mark something agreed, rejected,
+ * confirmed or reviewed (D02); an agent proposes and observes.
+ */
+export type KnowledgeActor = {
+  kind: 'person' | 'agent' | 'service'
+  userId: string | null
+  executionId: string | null
+  /** The project a delegated worker credential is limited to. */
+  delegatedProjectId: string | null
+}
+
+export function actorFromRequest(req: Request, res: Response): KnowledgeActor {
+  const delegation = res.locals.projectsDelegation as
+    | { executionId?: string; claims?: { projectId?: string | null } }
+    | undefined
+  const userId =
+    getSessionUserId(res) ?? req.header('x-actor-user-id')?.trim() ?? null
+  const agent = isAgentCaller((name) => req.header(name), res.locals)
+  const executionId = agent
+    ? (delegation?.executionId ?? req.header('x-issue-actor-id')?.trim() ?? null)
+    : null
+  return {
+    kind: agent ? 'agent' : userId ? 'person' : 'service',
+    userId: agent ? null : userId,
+    executionId,
+    delegatedProjectId: delegation?.claims?.projectId ?? null,
+  }
+}
+
+export const isPerson = (actor: KnowledgeActor): actor is KnowledgeActor & {
+  userId: string
+} => actor.kind === 'person' && actor.userId !== null
+
+export function requirePerson(actor: KnowledgeActor): ProjectsError | null {
+  return isPerson(actor) ? null : getError('projects/knowledge-person-required')
+}
+
+export type ProjectScope = {
+  tenantId: string
+  projectId: string
+  projectKey: string
+}
+
+/**
+ * A private project is read only by its members, a worker credential issued
+ * for it, and a service credential with no person behind it (a service key
+ * reads the whole organization today; the access function that replaces this
+ * arrives with the people-and-projects phase). A hidden project is "not
+ * found", never "locked".
+ */
+async function canRead(
+  project: { id: string; tenantId: string; visibility: string },
+  actor: KnowledgeActor
+): Promise<boolean> {
+  if (project.visibility !== 'private') return true
+  if (actor.delegatedProjectId) return actor.delegatedProjectId === project.id
+  if (actor.userId === null) return actor.kind === 'service'
+  const member = await prisma.projectMember.findFirst({
+    where: { projectId: project.id, userId: actor.userId },
+    select: { id: true },
+  })
+  return member !== null
+}
+
+export async function resolveTenantId(
+  organizationId: string
+): Promise<{ tenantId: string; error: null } | { tenantId: null; error: ProjectsError }> {
+  const tenant = await tenants.resolveTenant(organizationId)
+  return tenant
+    ? { tenantId: tenant.id, error: null }
+    : { tenantId: null, error: getError('projects/tenant-not-found') }
+}
+
+export async function resolveProjectScope(
+  organizationId: string,
+  projectRef: string,
+  actor: KnowledgeActor
+): Promise<
+  { scope: ProjectScope; error: null } | { scope: null; error: ProjectsError }
+> {
+  const tenant = await resolveTenantId(organizationId)
+  if (tenant.error) return { scope: null, error: tenant.error }
+  const project = await projects.resolveProject(tenant.tenantId, projectRef)
+  const visibility = project
+    ? await prisma.project.findFirst({
+        where: { id: project.id, tenantId: tenant.tenantId },
+        select: { id: true, tenantId: true, visibility: true },
+      })
+    : null
+  if (!project || !visibility || !(await canRead(visibility, actor)))
+    return { scope: null, error: getError('projects/project-not-found') }
+  return {
+    scope: {
+      tenantId: tenant.tenantId,
+      projectId: project.id,
+      projectKey: project.key,
+    },
+    error: null,
+  }
+}
+
+/** Projects the actor may not read, to leave out of organization-wide lists. */
+export async function hiddenProjectIds(
+  tenantId: string,
+  actor: KnowledgeActor
+): Promise<string[]> {
+  const privateProjects = await prisma.project.findMany({
+    where: { tenantId, visibility: 'private' },
+    select: { id: true, tenantId: true, visibility: true },
+  })
+  const hidden: string[] = []
+  for (const project of privateProjects)
+    if (!(await canRead(project, actor))) hidden.push(project.id)
+  return hidden
+}
+
+export function resolveEntity(
+  tx: Prisma.TransactionClient | typeof prisma,
+  scope: ProjectScope,
+  entityRef: string
+) {
+  return tx.softwareEntity.findFirst({
+    where: {
+      tenantId: scope.tenantId,
+      projectId: scope.projectId,
+      ...(entityRef.startsWith('swent_')
+        ? { id: entityRef }
+        : { OR: [{ key: entityRef }, { slug: entityRef }] }),
+    },
+    select: { id: true, key: true, name: true, kind: true },
+  })
+}
+
+/** An audit event on the shared activity log, written in the caller's transaction. */
+export async function recordKnowledgeEvent(
+  tx: Prisma.TransactionClient,
+  params: {
+    tenantId: string
+    projectId: string | null
+    actor: KnowledgeActor
+    entityType: string
+    entityId: string
+    eventType: string
+    at: bigint
+    metadata?: Record<string, string | number | boolean | null>
+  }
+): Promise<void> {
+  await tx.activityEvent.create({
+    data: {
+      id: generateId('activityEvent'),
+      tenantId: params.tenantId,
+      actorType:
+        params.actor.kind === 'person'
+          ? 'user'
+          : params.actor.kind === 'agent'
+            ? 'agent'
+            : 'system',
+      actorId: params.actor.userId ?? params.actor.executionId,
+      entityType: params.entityType,
+      entityId: params.entityId,
+      eventType: params.eventType,
+      metadata: { projectId: params.projectId, ...params.metadata },
+      createdAt: params.at,
+    },
+  })
+}
+
+/** A unique-constraint failure from Prisma. */
+export function isUniqueViolation(error: unknown): boolean {
+  return (
+    typeof error === 'object' &&
+    error !== null &&
+    (error as { code?: unknown }).code === 'P2002'
+  )
+}
+
+export function pageOf<T extends { id: string }>(
+  rows: T[],
+  limit: number,
+  url: string
+) {
+  const hasMore = rows.length > limit
+  return {
+    object: 'list' as const,
+    data: hasMore ? rows.slice(0, limit) : rows,
+    has_more: hasMore,
+    total_count: null,
+    url,
+  }
+}
+
+export const DEFAULT_PAGE = 25
+export const MAX_PAGE = 50

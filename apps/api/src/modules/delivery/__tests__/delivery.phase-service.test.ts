@@ -35,7 +35,7 @@ import {
 const decisionBody = {
   title: 'Use phases',
   kind: 'decision' as const,
-  decisionMarkdown: 'Phases are plan-owned.',
+  bodyMarkdown: 'Phases are plan-owned.',
 }
 
 function brief(

@@ -137,31 +137,31 @@ export function buildScopeOverlapWarnings(
   return warnings
 }
 
-/** Not draft, superseded, finished or closed. */
+/** Not draft, finished or closed. */
 export function isActiveBrief(brief: {
   status: string
   closedAt: bigint | number | null
 }): boolean {
   return (
     brief.closedAt == null &&
-    !['draft', 'superseded', 'completed', 'failed', 'canceled'].includes(
+    !['draft', 'completed', 'failed', 'canceled'].includes(
       brief.status
     )
   )
 }
 
-/** The brief, its ancestors and every descendant, from lineage edges. */
+/** The brief, its ancestors and every descendant, from parent edges. */
 export function collectLineageIds(
-  edges: readonly { id: string; predecessorBriefId: string | null }[],
+  edges: readonly { id: string; parentBriefId: string | null }[],
   seedIds: readonly string[]
 ): Set<string> {
-  const parentOf = new Map(edges.map((e) => [e.id, e.predecessorBriefId]))
+  const parentOf = new Map(edges.map((e) => [e.id, e.parentBriefId]))
   const childrenOf = new Map<string, string[]>()
   for (const edge of edges) {
-    if (!edge.predecessorBriefId) continue
-    const list = childrenOf.get(edge.predecessorBriefId) ?? []
+    if (!edge.parentBriefId) continue
+    const list = childrenOf.get(edge.parentBriefId) ?? []
     list.push(edge.id)
-    childrenOf.set(edge.predecessorBriefId, list)
+    childrenOf.set(edge.parentBriefId, list)
   }
   const result = new Set<string>()
   for (const seed of seedIds) {

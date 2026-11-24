@@ -77,7 +77,7 @@ export async function GET(request: Request) {
     planKey: decision.planKey,
     title: decision.title,
     status: decision.status,
-    decisionMarkdown: decision.decisionMarkdown.slice(0, EXCERPT_LENGTH),
+    bodyMarkdown: decision.bodyMarkdown.slice(0, EXCERPT_LENGTH),
     supersededBy,
     href: `/projects/${encodeURIComponent(projectId)}/decisions/${encodeURIComponent(decision.id)}`,
   })

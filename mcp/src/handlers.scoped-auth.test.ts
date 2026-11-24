@@ -301,7 +301,7 @@ describe('worker resource scoping', () => {
     const allowed = await handleDecisionsCreate(client, workerConfig, {
       run: 'run_own',
       title: 'chose X',
-      decisionMarkdown: 'because',
+      bodyMarkdown: 'because',
     })
     expect(errorCode(allowed)).not.toContain('auth/')
     expect(create).toHaveBeenCalledTimes(1)
@@ -309,7 +309,7 @@ describe('worker resource scoping', () => {
     const denied = await handleDecisionsCreate(client, workerConfig, {
       run: 'run_other',
       title: 'chose Y',
-      decisionMarkdown: 'because',
+      bodyMarkdown: 'because',
     })
     expect(errorCode(denied)).toContain('auth/forbidden-capability')
     expect(create).toHaveBeenCalledTimes(1)

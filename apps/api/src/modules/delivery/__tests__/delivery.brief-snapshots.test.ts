@@ -265,7 +265,7 @@ function makeDecisionRow(id: string, overrides: Record<string, unknown> = {}) {
     number: 1,
     kind: 'decision',
     status: 'accepted',
-    decisionMarkdown: 'Decision text',
+    bodyMarkdown: 'Decision text',
     rationaleMarkdown: 'Rationale',
     currentRevision: 1,
     createdAt: 1000n,

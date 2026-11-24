@@ -179,17 +179,9 @@ function DecisionRow({
       </button>
       <div id={bodyId} hidden={!expanded} className="flex flex-col gap-2">
         <p className="text-fg text-sm whitespace-pre-wrap">
-          {item.decisionMarkdown}
+          {item.bodyMarkdown}
         </p>
       </div>
-      {item.rationaleMarkdown ? (
-        <div>
-          <p className="text-caption text-fg-muted font-medium">Rationale</p>
-          <p className="text-fg text-sm whitespace-pre-wrap">
-            {item.rationaleMarkdown}
-          </p>
-        </div>
-      ) : null}
       {review ? (
         <div className="flex flex-col gap-2">
           <label

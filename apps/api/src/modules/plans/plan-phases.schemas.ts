@@ -12,6 +12,9 @@ export const PHASE_NOTE_KINDS = [
   'checkpoint',
   'blocker',
   'review',
+  'clarification',
+  'scope-change',
+  'continuation',
 ] as const
 
 export const planPhaseParamsSchema = planIdParamsSchema.extend({

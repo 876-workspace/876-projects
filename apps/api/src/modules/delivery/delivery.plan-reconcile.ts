@@ -883,7 +883,7 @@ export async function reconcileProjectPlans(
         runBriefs.map((brief) => [brief.id, brief.stepId])
       )
       for (const brief of runBriefs) {
-        if (brief.status === 'superseded' || !brief.phaseId || brief.stepId) {
+        if (!brief.phaseId || brief.stepId) {
           continue
         }
         const stepId = mirroredStepByPhaseId.get(brief.phaseId)
@@ -997,7 +997,7 @@ export async function reconcileProjectPlans(
             title: true,
             kind: true,
             status: true,
-            decisionMarkdown: true,
+            bodyMarkdown: true,
           },
         })
         const decisionById = new Map(proposedDecisions.map((d) => [d.id, d]))
@@ -1210,7 +1210,6 @@ export async function reconcileProjectPlans(
       let cascadedAnyBrief = false
 
       for (const brief of runBriefs) {
-        if (brief.status === 'superseded') continue
         const briefExecs = runExecutions.filter((e) => e.briefId === brief.id)
         const completedExec =
           briefExecs.find(

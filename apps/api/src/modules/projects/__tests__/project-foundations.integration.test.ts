@@ -515,6 +515,7 @@ describe.runIf(process.env.PROJECTS_PROJECT_DB_TESTS === '1')(
         await prisma.projectMember.createMany({
           data: Array.from({ length: 30 }, (_, i) => ({
             id: generateId('projectMember'),
+            tenantId: tenantA,
             projectId: project,
             userId: `usr_ov_${i}`,
             createdAt: BigInt(now + i),

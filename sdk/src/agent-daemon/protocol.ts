@@ -94,6 +94,8 @@ export type DelegationStartResult =
       profile: string
       state: DaemonEntryPhase
       warnings: string[]
+      /** Effective working directory (differs from requested cwd when an isolated worktree was created). */
+      cwd?: string
       chose?: string
       /** Why a queued worker is not running yet, such as the workers it waits for. */
       queuedReason?: string
@@ -311,6 +313,7 @@ export type DaemonMethods = {
       executionId: string
       cwd?: string
       install?: boolean
+      worktree?: boolean
       maxRuntimeMs?: number
       reportPath?: string
     }

@@ -12,6 +12,11 @@ import {
   type DaemonResponse,
 } from './protocol.js'
 import { cleanDaemonEnv } from './clean-env.js'
+import {
+  detectScopeSupport,
+  scopedUnitCommand,
+  type ScopeSupport,
+} from './scope.js'
 
 /** delegation.start resolves routing, fleet, policy and preflight against the API before it answers. */
 export const DELEGATION_START_TIMEOUT_MS = 120_000
@@ -89,6 +94,23 @@ export function createDaemonClient(socketPath: string): DaemonClient {
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
 
 /**
+ * Builds the argv to start the daemon detached from the caller's session cgroup
+ * when systemd transient scopes are available on Linux.
+ */
+export function daemonSpawnCommand(
+  node: string,
+  daemonEntry: string,
+  support: ScopeSupport = detectScopeSupport(),
+  unitSuffix: string = randomUUID().slice(0, 8)
+): string[] {
+  return scopedUnitCommand(
+    [node, daemonEntry],
+    `eight76-daemon-${unitSuffix}`,
+    support
+  )
+}
+
+/**
  * A client for the running daemon, starting one when none answers. Fails open:
  * returns null when the daemon is disabled or does not come up in time.
  */
@@ -98,6 +120,10 @@ export async function ensureDaemon(options: {
   daemonEntry: string
   env?: Record<string, string | undefined>
   startTimeoutMs?: number
+  /** Override systemd scope detection (primarily for tests). */
+  scopeSupport?: ScopeSupport
+  /** Override child spawn (primarily for tests). */
+  spawn?: typeof spawn
 }): Promise<DaemonClient | null> {
   const env = options.env ?? process.env
   if (env.PROJECTS_DAEMON === 'off') return null
@@ -108,13 +134,55 @@ export async function ensureDaemon(options: {
       () => false
     )
   if (await reachable()) return client
-  try {
-    spawn(process.execPath, [options.daemonEntry], {
-      detached: true,
-      stdio: 'ignore',
-      env: cleanDaemonEnv(env) as NodeJS.ProcessEnv,
-    }).unref()
-  } catch {
+  const spawnFn = options.spawn ?? spawn
+  const cleanEnv = cleanDaemonEnv(env) as NodeJS.ProcessEnv
+  const support =
+    options.scopeSupport !== undefined
+      ? options.scopeSupport
+      : env.PROJECTS_DAEMON_DIR
+        ? null
+        : detectScopeSupport(env)
+  const launchDirect = () => {
+    try {
+      const direct = spawnFn(process.execPath, [options.daemonEntry], {
+        detached: true,
+        stdio: 'ignore',
+        env: cleanEnv,
+      })
+      direct.on?.('error', () => undefined)
+      direct.unref?.()
+      return true
+    } catch {
+      return false
+    }
+  }
+  let fellBack = false
+  const fallbackDirect = () => {
+    if (fellBack) return
+    fellBack = true
+    launchDirect()
+  }
+  if (support) {
+    const [file, ...args] = daemonSpawnCommand(
+      process.execPath,
+      options.daemonEntry,
+      support
+    )
+    try {
+      const scoped = spawnFn(file!, args, {
+        detached: true,
+        stdio: 'ignore',
+        env: cleanEnv,
+      })
+      scoped.on?.('error', () => fallbackDirect())
+      scoped.once?.('exit', (code) => {
+        if (code !== null && code !== 0) fallbackDirect()
+      })
+      scoped.unref?.()
+    } catch {
+      if (!launchDirect()) return null
+    }
+  } else if (!launchDirect()) {
     return null
   }
   const deadline = Date.now() + (options.startTimeoutMs ?? 2000)

@@ -56,13 +56,139 @@ export const withSessionActivity = <T>(id: string, fn: () => T): T =>
 let currentSession: string | undefined
 const lastActivityAt = new Map<string, number>()
 const endedSessions = new Set<string>()
+/** Child sessions minted or joined on this MCP connection, keyed by `${org}:${parentId}`. */
+const ownedChildSessions = new Map<string, Set<string>>()
+/** Brief refs joined by a session on this connection, keyed by `${org}:${sessionId}`. */
+const sessionBriefRefs = new Map<string, Set<string>>()
+/** Live child session joined for a Brief under a parent, keyed by `${org}:${parentId}:${briefRef}`. */
+const ownedBriefChildren = new Map<string, string>()
 let attemptedRequestPidAdoption = false
+
+function pruneOwnedForParent(parentId?: string) {
+  if (!parentId) {
+    ownedChildSessions.clear()
+    sessionBriefRefs.clear()
+    ownedBriefChildren.clear()
+    return
+  }
+  const suffix = `:${parentId}`
+  for (const key of ownedChildSessions.keys()) {
+    if (key.endsWith(suffix)) ownedChildSessions.delete(key)
+  }
+  const briefPrefixToken = `:${parentId}:`
+  for (const key of ownedBriefChildren.keys()) {
+    if (key.includes(briefPrefixToken)) ownedBriefChildren.delete(key)
+  }
+  for (const key of sessionBriefRefs.keys()) {
+    if (key.endsWith(suffix)) sessionBriefRefs.delete(key)
+  }
+}
 
 export const getCurrentSession = () => currentSession
 export function setCurrentSession(id?: string) {
+  const previous = currentSession
   currentSession = id
-  if (id) endedSessions.delete(id)
-  else attemptedRequestPidAdoption = false
+  if (id) {
+    endedSessions.delete(id)
+    if (previous && previous !== id) pruneOwnedForParent(previous)
+  } else {
+    attemptedRequestPidAdoption = false
+    pruneOwnedForParent()
+  }
+}
+
+function addBoundedSetEntry(
+  map: Map<string, Set<string>>,
+  key: string,
+  value: string
+) {
+  let entries = map.get(key)
+  if (!entries) {
+    if (map.size >= MAX_TRACKED_SESSIONS) {
+      const oldest = map.keys().next().value
+      if (oldest !== undefined) map.delete(oldest)
+    }
+    entries = new Set<string>()
+    map.set(key, entries)
+  }
+  entries.add(value)
+}
+
+export function registerSessionBrief(
+  organizationId: string,
+  sessionId: string,
+  briefRefs: readonly string[]
+) {
+  if (!organizationId || !sessionId) return
+  const key = `${organizationId}:${sessionId}`
+  for (const ref of briefRefs) {
+    const trimmed = ref.trim()
+    if (trimmed) addBoundedSetEntry(sessionBriefRefs, key, trimmed)
+  }
+}
+
+export function isSessionBoundToBrief(
+  organizationId: string,
+  sessionId: string,
+  briefRef: string
+): boolean {
+  const trimmed = briefRef.trim()
+  if (!organizationId || !sessionId || !trimmed) return false
+  return sessionBriefRefs.get(`${organizationId}:${sessionId}`)?.has(trimmed) ?? false
+}
+
+export function registerOwnedChildSession(
+  organizationId: string,
+  parentSessionId: string,
+  childSessionId: string,
+  briefRefs: readonly string[] = []
+) {
+  if (!organizationId || !parentSessionId || !childSessionId) return
+  endedSessions.delete(childSessionId)
+  addBoundedSetEntry(
+    ownedChildSessions,
+    `${organizationId}:${parentSessionId}`,
+    childSessionId
+  )
+  registerSessionBrief(organizationId, childSessionId, briefRefs)
+  for (const ref of briefRefs) {
+    const trimmed = ref.trim()
+    if (!trimmed) continue
+    const briefKey = `${organizationId}:${parentSessionId}:${trimmed}`
+    ownedBriefChildren.delete(briefKey)
+    ownedBriefChildren.set(briefKey, childSessionId)
+    if (ownedBriefChildren.size > MAX_TRACKED_SESSIONS) {
+      const oldest = ownedBriefChildren.keys().next().value
+      if (oldest !== undefined) ownedBriefChildren.delete(oldest)
+    }
+  }
+}
+
+export function isOwnedChildSession(
+  organizationId: string,
+  parentSessionId: string,
+  childSessionId: string
+): boolean {
+  if (!organizationId || !parentSessionId || !childSessionId) return false
+  return (
+    ownedChildSessions
+      .get(`${organizationId}:${parentSessionId}`)
+      ?.has(childSessionId) ?? false
+  )
+}
+
+export function getOwnedBriefChildSession(
+  organizationId: string,
+  parentSessionId: string,
+  briefRef: string
+): string | undefined {
+  const trimmed = briefRef.trim()
+  if (!organizationId || !parentSessionId || !trimmed) return undefined
+  const childId = ownedBriefChildren.get(
+    `${organizationId}:${parentSessionId}:${trimmed}`
+  )
+  if (!childId || isSessionEnded(childId)) return undefined
+  return childId
 }
 
 export function noteSessionActivity(id: string, at = Date.now()) {
@@ -411,9 +537,28 @@ export function registerAgentSessionTools(
               { sessionId: record.executionId }
             )
           }
+          const envBound =
+            process.env.PROJECTS_EXECUTION_ID?.trim() ||
+            process.env.PROJECTS_CALLER_EXECUTION_ID?.trim() ||
+            undefined
+          const boundSession =
+            config.principal?.grant.executionId ??
+            envBound ??
+            getRequestSession() ??
+            getCurrentSession()
           if (
             config.principal &&
             a.parent !== config.principal.grant.executionId
+          )
+            return toolError(
+              'auth/forbidden-capability',
+              'parent: use your bound session to create a child'
+            )
+          if (
+            !config.principal &&
+            a.parent &&
+            boundSession &&
+            a.parent !== boundSession
           )
             return toolError(
               'auth/forbidden-capability',
@@ -581,6 +726,8 @@ export function registerAgentSessionTools(
             if (!a.parent) {
               setCurrentSession(session.id)
               noteSessionActivity(session.id)
+            } else {
+              registerOwnedChildSession(org, a.parent, session.id)
             }
             if (nativeId)
               await writeState(homedir(), nativeId, {
@@ -685,7 +832,14 @@ export function registerAgentSessionTools(
             { sessions: page, hasMore, nextStartingAfter }
           )
         }
-        const id = a.session ?? getCurrentSession()
+        const envBound =
+          process.env.PROJECTS_EXECUTION_ID?.trim() ||
+          process.env.PROJECTS_CALLER_EXECUTION_ID?.trim() ||
+          undefined
+        const requestBound = getRequestSession()
+        const boundSession =
+          config.principal?.grant.executionId ?? requestBound ?? envBound
+        const id = a.session ?? boundSession
         if (!id)
           return toolError(
             'projects/invalid-request',
@@ -698,6 +852,16 @@ export function registerAgentSessionTools(
             { executionId: id }
           )
           if (denial) return denial
+        }
+        if (a.session && boundSession && a.session !== boundSession) {
+          const mayTargetOwnedChild =
+            (!config.principal || config.principal.role === 'orchestrator') &&
+            isOwnedChildSession(org, boundSession, a.session)
+          if (!mayTargetOwnedChild)
+            return toolError(
+              'auth/forbidden-capability',
+              `session "${a.session}" does not match the bound session "${boundSession}".`
+            )
         }
         const r =
           name === 'session.update'
@@ -729,7 +893,7 @@ export function registerAgentSessionTools(
         if (r.error) return toolError(r.error)
         if (name === 'session.update') {
           noteSessionActivity(id)
-          if (!getCurrentSession()) setCurrentSession(id)
+          if (!boundSession && !getCurrentSession()) setCurrentSession(id)
         }
         const unfinished =
           name === 'session.update' && r.data.identity?.role === 'orchestrator'

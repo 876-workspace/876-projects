@@ -861,6 +861,7 @@ export async function relate(
     fromEntityId: from.id,
     toEntityId: to.id,
     type: input.type,
+    confidence: input.confidence ?? 'confirmed',
     note: input.note ?? null,
     createdAt: toDbUnixSeconds(nowUnixSeconds()),
   })

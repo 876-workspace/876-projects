@@ -135,12 +135,9 @@ describe('decision service (04b)', () => {
         decisionId: row.id,
         revision: 1,
         title: row.title,
-        decisionMarkdown: row.decisionMarkdown,
-        rationaleMarkdown: row.rationaleMarkdown,
-        contextMarkdown: row.contextMarkdown,
+        bodyMarkdown: row.bodyMarkdown,
         alternatives: row.alternatives,
         consequencesMarkdown: row.consequencesMarkdown,
-        verificationMarkdown: row.verificationMarkdown,
         note: null,
         createdByUserId: params.revisionAuthor?.userId ?? null,
         createdByExecutionId: params.revisionAuthor?.executionId ?? null,
@@ -158,16 +155,11 @@ describe('decision service (04b)', () => {
           decisionId: id,
           revision: currentRevision,
           title: params.title ?? existing.title,
-          decisionMarkdown:
-            params.decisionMarkdown ?? existing.decisionMarkdown,
-          rationaleMarkdown:
-            params.rationaleMarkdown ?? existing.rationaleMarkdown,
-          contextMarkdown: params.contextMarkdown ?? existing.contextMarkdown,
+          bodyMarkdown:
+            params.bodyMarkdown ?? existing.bodyMarkdown,
           alternatives: params.alternatives ?? existing.alternatives,
           consequencesMarkdown:
             params.consequencesMarkdown ?? existing.consequencesMarkdown,
-          verificationMarkdown:
-            params.verificationMarkdown ?? existing.verificationMarkdown,
           note: params.revision.note,
           createdByUserId: params.revision.userId,
           createdByExecutionId: params.revision.executionId,
@@ -200,7 +192,7 @@ describe('decision service (04b)', () => {
     const d1 = await createScopedDecision(
       'org_1',
       { planId: 'plan_A' },
-      { title: 'Decision 1', decisionMarkdown: 'Markdown 1' }
+      { title: 'Decision 1', bodyMarkdown: 'Markdown 1' }
     )
     expect(d1.error).toBeNull()
     expect(d1.data?.number).toBe(1)
@@ -208,7 +200,7 @@ describe('decision service (04b)', () => {
     const d2 = await createScopedDecision(
       'org_1',
       { planId: 'plan_A' },
-      { title: 'Decision 2', decisionMarkdown: 'Markdown 2' }
+      { title: 'Decision 2', bodyMarkdown: 'Markdown 2' }
     )
     expect(d2.error).toBeNull()
     expect(d2.data?.number).toBe(2)
@@ -216,21 +208,21 @@ describe('decision service (04b)', () => {
     const d3 = await createScopedDecision(
       'org_1',
       { planId: 'plan_B' },
-      { title: 'Decision 3', decisionMarkdown: 'Markdown 3' }
+      { title: 'Decision 3', bodyMarkdown: 'Markdown 3' }
     )
     expect(d3.error).toBeNull()
     expect(d3.data?.number).toBe(1)
 
     const d4 = await createDecision('org_1', 'run_1', {
       title: 'Run Decision 1',
-      decisionMarkdown: 'Markdown 4',
+      bodyMarkdown: 'Markdown 4',
     })
     expect(d4.error).toBeNull()
     expect(d4.data?.number).toBe(1)
 
     const d5 = await createDecision('org_1', 'run_1', {
       title: 'Run Decision 2',
-      decisionMarkdown: 'Markdown 5',
+      bodyMarkdown: 'Markdown 5',
     })
     expect(d5.error).toBeNull()
     expect(d5.data?.number).toBe(2)
@@ -241,7 +233,7 @@ describe('decision service (04b)', () => {
     })
     const d6 = await createDecision('org_1', 'run_2', {
       title: 'Other Project Run Decision 1',
-      decisionMarkdown: 'Markdown 6',
+      bodyMarkdown: 'Markdown 6',
     })
     expect(d6.error).toBeNull()
     expect(d6.data?.number).toBe(1)
@@ -251,7 +243,7 @@ describe('decision service (04b)', () => {
     const res = await createScopedDecision(
       'org_1',
       { planId: 'plan_A' },
-      { title: 'Decision 1', decisionMarkdown: 'Markdown 1' }
+      { title: 'Decision 1', bodyMarkdown: 'Markdown 1' }
     )
     expect(res.error).toBeNull()
     expect(res.data?.displayId).toBe('D01')
@@ -259,7 +251,7 @@ describe('decision service (04b)', () => {
 
     const runRes = await createDecision('org_1', 'run_1', {
       title: 'Run Decision 1',
-      decisionMarkdown: 'Markdown 1',
+      bodyMarkdown: 'Markdown 1',
     })
     expect(runRes.error).toBeNull()
     expect(runRes.data?.displayId).toBe('D01')
@@ -272,63 +264,59 @@ describe('decision service (04b)', () => {
       { planId: 'plan_A' },
       {
         title: 'ADR Title',
-        decisionMarkdown: 'Use PostgreSQL',
-        rationaleMarkdown: 'Because of JSONB',
-        contextMarkdown: 'High throughput',
+        bodyMarkdown: 'Use PostgreSQL',
+        category: 'architecture',
+        adrNumber: 7,
         alternatives: [
           { option: 'MySQL', reason: 'Less flexible' },
           { option: 'SQLite', reason: 'Not distributed' },
         ],
         consequencesMarkdown: 'Good reliability',
-        verificationMarkdown: 'Load tests passed',
       },
       { actorUserId: 'usr_1' }
     )
     expect(res.error).toBeNull()
     expect(res.data?.currentRevision).toBe(1)
-    expect(res.data?.contextMarkdown).toBe('High throughput')
+    expect(res.data?.category).toBe('architecture')
+    expect(res.data?.adrNumber).toBe(7)
     expect(res.data?.alternatives).toEqual([
       { option: 'MySQL', reason: 'Less flexible' },
       { option: 'SQLite', reason: 'Not distributed' },
     ])
     expect(res.data?.consequencesMarkdown).toBe('Good reliability')
-    expect(res.data?.verificationMarkdown).toBe('Load tests passed')
 
     expect(revisions).toHaveLength(1)
     expect(revisions[0]).toMatchObject({
       revision: 1,
       title: 'ADR Title',
-      decisionMarkdown: 'Use PostgreSQL',
-      rationaleMarkdown: 'Because of JSONB',
-      contextMarkdown: 'High throughput',
+      bodyMarkdown: 'Use PostgreSQL',
       alternatives: [
         { option: 'MySQL', reason: 'Less flexible' },
         { option: 'SQLite', reason: 'Not distributed' },
       ],
       consequencesMarkdown: 'Good reliability',
-      verificationMarkdown: 'Load tests passed',
       createdByUserId: 'usr_1',
     })
   })
 
-  it('4. update with a changed decisionMarkdown and a revisionNote writes revision 2 and sets currentRevision to 2; update with only status writes no revision; update with an unchanged title writes no revision', async () => {
+  it('4. update with a changed bodyMarkdown and a revisionNote writes revision 2 and sets currentRevision to 2; update with only status writes no revision; update with an unchanged title writes no revision', async () => {
     const created = await createScopedDecision(
       'org_1',
       { planId: 'plan_A' },
       {
         title: 'Initial Title',
-        decisionMarkdown: 'Initial Markdown',
+        bodyMarkdown: 'Initial Markdown',
       }
     )
     expect(created.data?.currentRevision).toBe(1)
     expect(revisions).toHaveLength(1)
 
-    // A: Update with changed decisionMarkdown and revisionNote -> writes revision 2
+    // A: Update with changed bodyMarkdown and revisionNote -> writes revision 2
     const res1 = await updateDecision(
       'org_1',
       created.data!.id,
       {
-        decisionMarkdown: 'Updated Markdown',
+        bodyMarkdown: 'Updated Markdown',
         revisionNote: 'Fix clarification',
       },
       { actorUserId: 'usr_editor' }
@@ -338,7 +326,7 @@ describe('decision service (04b)', () => {
     expect(revisions).toHaveLength(2)
     expect(revisions[1]).toMatchObject({
       revision: 2,
-      decisionMarkdown: 'Updated Markdown',
+      bodyMarkdown: 'Updated Markdown',
       note: 'Fix clarification',
       createdByUserId: 'usr_editor',
     })
@@ -364,7 +352,7 @@ describe('decision service (04b)', () => {
     const created = await createScopedDecision(
       'org_1',
       { planId: 'plan_A' },
-      { title: 'Decision 1', decisionMarkdown: 'Markdown 1' }
+      { title: 'Decision 1', bodyMarkdown: 'Markdown 1' }
     )
     const id = created.data!.id
 
@@ -395,7 +383,7 @@ describe('decision service (04b)', () => {
     const rejectedDec = await createScopedDecision(
       'org_1',
       { planId: 'plan_A' },
-      { title: 'Decision To Reject', decisionMarkdown: 'Markdown' }
+      { title: 'Decision To Reject', bodyMarkdown: 'Markdown' }
     )
     const rejectRes = await updateDecision('org_1', rejectedDec.data!.id, {
       status: 'rejected',
@@ -431,8 +419,7 @@ describe('decision service (04b)', () => {
       number: 1,
       title: 'Target in other project',
       kind: 'decision',
-      decisionMarkdown: 'M',
-      rationaleMarkdown: '',
+      bodyMarkdown: 'M',
       status: 'accepted',
       createdAt: 1000n,
       updatedAt: 1000n,
@@ -457,8 +444,7 @@ describe('decision service (04b)', () => {
       number: 3,
       title: 'Target in same project',
       kind: 'decision',
-      decisionMarkdown: 'M',
-      rationaleMarkdown: '',
+      bodyMarkdown: 'M',
       status: 'proposed',
       createdAt: 1000n,
       updatedAt: 1000n,
@@ -475,7 +461,7 @@ describe('decision service (04b)', () => {
   it('6. create with status superseded -> invalid with from: new', async () => {
     const resRun = await createDecision('org_1', 'run_1', {
       title: 'Superseded Decision',
-      decisionMarkdown: 'Markdown',
+      bodyMarkdown: 'Markdown',
       status: 'superseded',
     })
     expect(resRun.error?.code).toBe('projects/decision-transition-invalid')
@@ -488,7 +474,7 @@ describe('decision service (04b)', () => {
       { planId: 'plan_A' },
       {
         title: 'Superseded Scoped Decision',
-        decisionMarkdown: 'Markdown',
+        bodyMarkdown: 'Markdown',
         status: 'superseded',
       }
     )
@@ -501,7 +487,7 @@ describe('decision service (04b)', () => {
   it('7. imported accepted create: provenance: imported, decidedAt null', async () => {
     const res = await createDecision('org_1', 'run_1', {
       title: 'Imported Decision',
-      decisionMarkdown: 'Imported ADR',
+      bodyMarkdown: 'Imported ADR',
       status: 'accepted',
       provenance: 'imported',
       sourceRef: 'docs/adr/001.md',
@@ -524,8 +510,7 @@ describe('decision service (04b)', () => {
       number: 2,
       title: 'Decision 2',
       kind: 'decision',
-      decisionMarkdown: 'Markdown 2',
-      rationaleMarkdown: '',
+      bodyMarkdown: 'Markdown 2',
       status: 'proposed',
       currentRevision: 1,
       createdAt: 1000n,
@@ -551,7 +536,7 @@ describe('decision service (04b)', () => {
     const created = await createScopedDecision(
       'org_1',
       { planId: 'plan_A' },
-      { title: 'Decision Stale Test', decisionMarkdown: 'Initial Markdown' }
+      { title: 'Decision Stale Test', bodyMarkdown: 'Initial Markdown' }
     )
     const id = created.data!.id
 
@@ -564,7 +549,7 @@ describe('decision service (04b)', () => {
 
     // Text revision on accepted decision: DOES mark docs stale
     const revised = await updateDecision('org_1', id, {
-      decisionMarkdown: 'Updated Markdown Content',
+      bodyMarkdown: 'Updated Markdown Content',
     })
     expect(revised.error).toBeNull()
     expect(mocks.markDecisionDocsStale).toHaveBeenCalledWith('ten_1', id)
@@ -575,7 +560,7 @@ describe('decision service (04b)', () => {
     const target = await createScopedDecision(
       'org_1',
       { planId: 'plan_A' },
-      { title: 'Successor Decision', decisionMarkdown: 'New Way' }
+      { title: 'Successor Decision', bodyMarkdown: 'New Way' }
     )
     const targetId = target.data!.id
 
@@ -593,7 +578,7 @@ describe('decision service (04b)', () => {
     const toReject = await createScopedDecision(
       'org_1',
       { planId: 'plan_A' },
-      { title: 'Decision To Reject', decisionMarkdown: 'Reject Me' }
+      { title: 'Decision To Reject', bodyMarkdown: 'Reject Me' }
     )
     const rejectId = toReject.data!.id
     const rejected = await updateDecision('org_1', rejectId, {

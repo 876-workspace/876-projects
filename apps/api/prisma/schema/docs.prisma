@@ -1,4 +1,5 @@
 model DocsPage {
+  reads               DocsPageRead[]
   id                  String   @id
   tenantId            String   @map("tenant_id")
   projectId           String   @map("project_id")

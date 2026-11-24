@@ -683,11 +683,7 @@ export function RunDecisionsPanel({
                       </span>
                     </summary>
                     <div className="max-w-full min-w-0 pt-2">
-                      <Markdown content={decision.decisionMarkdown} />
-                      <h4 className="text-fg text-small mt-3 font-medium">
-                        Rationale
-                      </h4>
-                      <Markdown content={decision.rationaleMarkdown} />
+                      <Markdown content={decision.bodyMarkdown} />
                     </div>
                   </details>
                 </ProjectsCard>

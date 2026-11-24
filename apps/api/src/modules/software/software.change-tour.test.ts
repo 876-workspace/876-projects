@@ -118,7 +118,7 @@ describe('Change Tour projection', () => {
         id: 'decision-1',
         kind: 'deviation',
         title: 'Changed API',
-        decisionMarkdown: 'Used a different boundary.',
+        bodyMarkdown: 'Used a different boundary.',
       },
     ])
     const result = await getChangeTour('org-1', 'project-1', 'PROJ-1', 'run-1')

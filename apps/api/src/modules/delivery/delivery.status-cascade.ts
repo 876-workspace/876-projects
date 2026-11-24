@@ -97,7 +97,7 @@ export function isOpenDecision(decision: {
   status?: string | null
   kind?: string | null
   title?: string | null
-  decisionMarkdown?: string | null
+  bodyMarkdown?: string | null
 }): boolean {
   if (
     decision.status !== undefined &&
@@ -114,8 +114,8 @@ export function isOpenDecision(decision: {
     return true
   }
   if (
-    typeof decision.decisionMarkdown === 'string' &&
-    OPEN_DECISION_PREFIX_RE.test(decision.decisionMarkdown)
+    typeof decision.bodyMarkdown === 'string' &&
+    OPEN_DECISION_PREFIX_RE.test(decision.bodyMarkdown)
   ) {
     return true
   }
@@ -124,14 +124,14 @@ export function isOpenDecision(decision: {
 
 /**
  * Extracts the recorded default choice for an open Decision from its
- * `decisionMarkdown` (stripping any leading `OPEN:` prefix), falling back to
+ * `bodyMarkdown` (stripping any leading `OPEN:` prefix), falling back to
  * its cleaned `title`.
  */
 export function extractDecisionDefault(decision: {
   title?: string | null
-  decisionMarkdown?: string | null
+  bodyMarkdown?: string | null
 }): string {
-  const fromBody = (decision.decisionMarkdown ?? '')
+  const fromBody = (decision.bodyMarkdown ?? '')
     .trim()
     .replace(/^\s*OPEN:\s*/i, '')
     .trim()
@@ -160,7 +160,6 @@ export function deriveBriefStatusFromReport(
   reportResult: string | null | undefined,
   anotherAttemptCompleted: boolean
 ): 'completed' | 'failed' | null {
-  if (briefStatus === 'superseded') return null
   if (reportResult === 'completed') {
     return briefStatus === 'completed' ? null : 'completed'
   }
@@ -201,10 +200,9 @@ async function runInTransaction<T>(
 export function shouldCompleteFromBriefs(
   briefs: ReadonlyArray<{ status: string }>
 ): boolean {
-  const active = briefs.filter((brief) => brief.status !== 'superseded')
-  if (active.length === 0) return false
+  if (briefs.length === 0) return false
   let hasCompleted = false
-  for (const brief of active) {
+  for (const brief of briefs) {
     if (brief.status === 'completed') hasCompleted = true
     else if (!TERMINAL_BRIEF_STATUSES.has(brief.status)) return false
   }
@@ -435,7 +433,7 @@ export async function cascadeExecutionReportFinal(
         closedAt: true,
       },
     })
-    if (!brief || brief.status === 'superseded') return noop
+    if (!brief) return noop
 
     const timestamp = now()
 
@@ -689,7 +687,7 @@ export async function findOpenDecisionBlockersForBrief(
       title: true,
       kind: true,
       status: true,
-      decisionMarkdown: true,
+      bodyMarkdown: true,
     },
   })
 
@@ -736,7 +734,7 @@ export async function findUnscopedOpenDecisions(
     title?: string | null
     kind?: string | null
     status?: string | null
-    decisionMarkdown?: string | null
+    bodyMarkdown?: string | null
   }>,
   tx?: Prisma.TransactionClient
 ): Promise<RunOpenDecision[]> {
@@ -1183,7 +1181,7 @@ export async function cascadeImplementationStart(
         title: true,
         kind: true,
         status: true,
-        decisionMarkdown: true,
+        bodyMarkdown: true,
       },
     })
 
@@ -1221,8 +1219,7 @@ export async function cascadeImplementationStart(
       ])
 
       const activeBriefs = runBriefs.filter(
-        (b) =>
-          b.status !== 'superseded' && !TERMINAL_BRIEF_STATUSES.has(b.status)
+        (b) => !TERMINAL_BRIEF_STATUSES.has(b.status)
       )
       const openExecutions = runExecutions.filter(
         (e) => !e.status || !isTerminalExecutionStatus(e.status)

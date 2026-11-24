@@ -471,7 +471,7 @@ describe.skipIf(!process.env.PROJECTS_RELEASES_DB_TESTS)(
           id: decisionId,
           tenantId,
           title: 'Ship despite the open item',
-          decisionMarkdown: 'Ship it.',
+          bodyMarkdown: 'Ship it.',
           status: 'accepted',
           createdAt: now,
           updatedAt: now,

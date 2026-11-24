@@ -21,14 +21,17 @@ import {
 type Scope = { planId: string } | { phaseId: string }
 
 /**
- * A phase's current Brief is the newest Brief with that phase that is not
- * superseded, across all Runs. Revisions are new Briefs linked through
- * predecessorBriefId whose predecessor becomes `superseded`.
+ * A phase has one Brief without a parent; its edits are revisions of it.
+ * Child Briefs (small steps) follow it.
  */
 export function selectCurrentBrief<
-  T extends { status: string; createdAt: bigint | number; id: string },
+  T extends {
+    createdAt: bigint | number
+    id: string
+    parentBriefId?: string | null
+  },
 >(briefs: readonly T[]): T | null {
-  const live = briefs.filter((brief) => brief.status !== 'superseded')
+  const live = briefs.filter((brief) => !brief.parentBriefId)
   live.sort((a, b) => {
     const delta = Number(b.createdAt) - Number(a.createdAt)
     return delta !== 0 ? delta : b.id.localeCompare(a.id)
@@ -161,12 +164,11 @@ export async function createScopedDecision(
     title: body.title,
     kind: body.kind,
     createdByExecutionId: body.executionId ?? null,
-    decisionMarkdown: body.decisionMarkdown,
-    rationaleMarkdown: body.rationaleMarkdown ?? '',
-    contextMarkdown: body.contextMarkdown ?? '',
+    bodyMarkdown: body.bodyMarkdown,
+    category: body.category ?? null,
+    adrNumber: body.adrNumber ?? null,
     alternatives: body.alternatives ?? [],
     consequencesMarkdown: body.consequencesMarkdown ?? '',
-    verificationMarkdown: body.verificationMarkdown ?? '',
     status: body.status ?? 'proposed',
     decidedAt,
     decidedByUserId,

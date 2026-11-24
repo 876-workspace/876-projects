@@ -1,4 +1,10 @@
 export * from './software.routes.js'
+export { createKnowledgeRouter } from './knowledge.routes.js'
+export {
+  actorFromRequest,
+  hiddenProjectIds,
+  type KnowledgeActor,
+} from './knowledge.actor.js'
 export {
   findProjectSource,
   projectCapabilities,

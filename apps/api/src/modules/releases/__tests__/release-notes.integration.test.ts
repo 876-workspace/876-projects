@@ -306,7 +306,7 @@ describe.skipIf(!process.env.PROJECTS_RELEASES_DB_TESTS)(
           runId,
           projectId,
           title: 'Approve 0.1.0 launch window',
-          decisionMarkdown: 'Ship 0.1.0 with card checkout behind billing toggle.',
+          bodyMarkdown: 'Ship 0.1.0 with card checkout behind billing toggle.',
           status: 'accepted',
           createdAt: nowSec,
           updatedAt: nowSec,

@@ -212,18 +212,17 @@ describe('delivery handlers', () => {
     kind: 'decision',
     createdByUserId: null,
     createdByExecutionId: null,
-    decisionMarkdown: 'Unix seconds as BigInt.',
-    rationaleMarkdown: 'Matches conventions.',
+    bodyMarkdown: 'Unix seconds as BigInt.',
     status: 'accepted',
     supersededById: null,
     projectId: 'prj_1',
     number: 1,
     displayId: 'D01',
     planKey: null,
-    contextMarkdown: '',
+    category: null,
+    adrNumber: null,
     alternatives: [],
     consequencesMarkdown: '',
-    verificationMarkdown: '',
     decidedAt: null,
     decidedByUserId: null,
     decidedByExecutionId: null,
@@ -884,8 +883,7 @@ describe('delivery handlers', () => {
       decisions: [
         {
           title: mockDecision.title,
-          decisionMarkdown: mockDecision.decisionMarkdown,
-          rationaleMarkdown: mockDecision.rationaleMarkdown,
+          bodyMarkdown: mockDecision.bodyMarkdown,
           status: mockDecision.status,
         },
       ],
@@ -1026,6 +1024,8 @@ describe('delivery handlers', () => {
       expect(updatedEntry?.executionId).toBe('agex_joined')
       expect(joined.structuredContent).toEqual(
         expect.objectContaining({
+          executionId: 'agex_joined',
+          sessionId: 'agex_joined',
           attempt: 2,
           attempts: attemptsList,
         })
@@ -1067,6 +1067,101 @@ describe('delivery handlers', () => {
         'Warning: 876 could not complete the Brief join; assignment context is still available.'
       )
       expect(textOf(fallback).length).toBeLessThanOrEqual(12000)
+    } finally {
+      setCurrentPidEntry(null)
+      setCurrentSession(undefined)
+      await rm(homeDir, { recursive: true, force: true })
+    }
+  })
+
+  it('context.assignment does not rebind parent session or PID entry when joining a Brief on a shared MCP connection (PROJ-158)', async () => {
+    const homeDir = await mkdtemp(join(tmpdir(), 'mcp-brief-shared-'))
+    try {
+      const startTime = (await processStartTime(process.pid)) ?? '999'
+      const pidEntry = {
+        pid: process.pid,
+        startTime,
+        harness: 'claude-code' as const,
+        nativeSessionId: 'native_parent',
+        nativeRef: 'claude-code:native_parent',
+        executionId: 'agex_parent',
+        cwd: homeDir,
+        registeredAt: 1,
+      }
+      await registerPid(homeDir, pidEntry)
+      setCurrentSession('agex_parent')
+      setCurrentPidEntry(pidEntry, homeDir)
+
+      const attemptSpy = vi
+        .spyOn(client.delivery.briefs, 'attempt')
+        .mockResolvedValueOnce({
+          data: {
+            execution: { ...mockExecution, id: 'agex_subagent_1' },
+            brief: mockBrief,
+            attempt: 1,
+            created: true,
+          },
+          error: null,
+        })
+        .mockResolvedValueOnce({
+          data: {
+            execution: { ...mockExecution, id: 'agex_subagent_1' },
+            brief: mockBrief,
+            attempt: 1,
+            created: false,
+          },
+          error: null,
+        })
+      vi.spyOn(client.delivery.delegation, 'runtimeUpdate').mockResolvedValue({
+        data: { updated: true },
+        error: null,
+      })
+      vi.spyOn(client.delivery.briefs, 'context').mockResolvedValue({
+        data: {
+          object: 'projects.brief-context',
+          issue: mockIssue,
+          run: mockRun,
+          brief: mockBrief,
+          step: mockStep,
+          decisions: [],
+          dependencies: [],
+          criteria: [],
+          checks: [],
+          attempts: [],
+          markdown: '# Subagent brief',
+        },
+        error: null,
+      })
+
+      const first = await handleBriefContext(client, config, {
+        brief: 'impbrf_1',
+      })
+      expect(first.isError).toBeFalsy()
+      expect(attemptSpy).toHaveBeenNthCalledWith(1, 'org_test_123', 'impbrf_1', {
+        parent: { sessionId: 'agex_parent' },
+      })
+      expect(getCurrentSession()).toBe('agex_parent')
+      expect((await readPidEntry(homeDir, process.pid))?.executionId).toBe(
+        'agex_parent'
+      )
+      expect(textOf(first)).toContain('session: agex_subagent_1')
+      expect(textOf(first)).toContain('execution: agex_subagent_1')
+      expect(first.structuredContent).toEqual(
+        expect.objectContaining({
+          executionId: 'agex_subagent_1',
+          sessionId: 'agex_subagent_1',
+        })
+      )
+
+      // Repeat context call for the same Brief reuses the live child idempotently without rebinding parent.
+      const second = await handleBriefContext(client, config, {
+        brief: 'impbrf_1',
+      })
+      expect(second.isError).toBeFalsy()
+      expect(attemptSpy).toHaveBeenNthCalledWith(2, 'org_test_123', 'impbrf_1', {
+        sessionId: 'agex_subagent_1',
+      })
+      expect(getCurrentSession()).toBe('agex_parent')
     } finally {
       setCurrentPidEntry(null)
       setCurrentSession(undefined)
@@ -1266,11 +1361,11 @@ describe('delivery handlers', () => {
     const result = await handleDecisionsCreate(client, config, {
       run: 'imprun_1',
       title: 'Use BigInt timestamps',
-      decisionMarkdown: 'Unix seconds as BigInt.',
+      bodyMarkdown: 'Unix seconds as BigInt.',
     })
     expect(createSpy).toHaveBeenCalledWith('org_test_123', 'imprun_1', {
       title: 'Use BigInt timestamps',
-      decisionMarkdown: 'Unix seconds as BigInt.',
+      bodyMarkdown: 'Unix seconds as BigInt.',
     })
     expect(textOf(result)).toContain('Use BigInt timestamps')
   })

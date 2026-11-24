@@ -1,5 +1,6 @@
 export * from './client.js'
 export * from './clean-env.js'
+export * from './scope.js'
 export * from './protocol.js'
 export * from './format.js'
 export * from './http-api.js'

@@ -15,6 +15,7 @@ model Project {
   detectedIdentity       Json?                  @map("detected_identity")
   identityObservation    Json?                  @map("identity_observation")
   leadUserId             String?                @map("lead_user_id")
+  visibility             String                 @default("organization") // organization|private
   status                 String                 @default("planned") // planned|active|paused|completed|canceled
   health                 String                 @default("no-signal") // no-signal|on-track|at-risk|off-track
   priority               String                 @default("none") // none|low|medium|high|urgent
@@ -78,6 +79,15 @@ model Project {
   dependencies              ProjectDependency[]            @relation("ProjectDependencies")
   blockedBy                 ProjectDependency[]            @relation("ProjectBlockedBy")
 
+  softwareStatements   SoftwareStatement[]
+  softwareExamples     SoftwareExample[]
+  softwareSettings     SoftwareSetting[]
+  lifecycleStates      LifecycleState[]
+  lifecycleTransitions LifecycleTransition[]
+  behaviourChanges     BehaviourChange[]
+  glossaryTerms        GlossaryTerm[]
+  walkthroughs         Walkthrough[]
+
   githubConfig        GitHubProjectConfig?
   docsBaselines       DocsBaseline[]
   docsBaselineEntries DocsBaselineEntry[]
@@ -93,14 +103,16 @@ model Project {
 
 model ProjectMember {
   id        String @id
+  tenantId  String @map("tenant_id")
   projectId String @map("project_id")
   userId    String @map("user_id")
-  role      String @default("member") // lead|member|viewer
+  role      String @default("member") // lead|editor|member|viewer
   createdAt BigInt @map("created_at")
 
-  project Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  project Project @relation(fields: [tenantId, projectId], references: [tenantId, id], onDelete: Cascade)
 
   @@unique([projectId, userId])
+  @@index([tenantId, projectId])
   @@index([userId])
   @@map("projects_project_members")
 }

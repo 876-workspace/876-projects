@@ -375,6 +375,27 @@ function moveExecution(
   })
 }
 
+/** A decision file's context, decision, rationale and verification read as one body, in that order. */
+function decisionBody(decision: {
+  body: string
+  sections: {
+    context?: string
+    decision?: string
+    rationale?: string
+    verification?: string
+  }
+}): string {
+  return [
+    decision.sections.context,
+    decision.sections.decision || decision.body,
+    decision.sections.rationale,
+    decision.sections.verification,
+  ]
+    .map((part) => part?.trim())
+    .filter((part): part is string => Boolean(part))
+    .join('\n\n')
+}
+
 export type MirrorPlanPhaseInput = {
   id: string
   number: number
@@ -1571,11 +1592,8 @@ export async function importPlanningFolder(
               { planId },
               {
                 title: d.title,
-                decisionMarkdown: d.sections.decision || d.body,
-                rationaleMarkdown: d.sections.rationale || undefined,
-                contextMarkdown: d.sections.context || undefined,
+                bodyMarkdown: decisionBody(d),
                 consequencesMarkdown: d.sections.consequences || undefined,
-                verificationMarkdown: d.sections.verification || undefined,
                 status: d.status === 'superseded' ? 'accepted' : d.status,
                 provenance: 'imported',
                 sourceRef: decisionSourceRef,
@@ -1596,8 +1614,8 @@ export async function importPlanningFolder(
       }
     } else {
       decisionsByNumber.set(d.number, existingDecision.id)
-      const incomingMarkdown = d.sections.decision || d.body
-      const differs = existingDecision.decisionMarkdown !== incomingMarkdown
+      const incomingMarkdown = decisionBody(d)
+      const differs = existingDecision.bodyMarkdown !== incomingMarkdown
       if (differs) {
         const isConflict =
           input.lastImportedAt !== undefined &&
@@ -1624,11 +1642,8 @@ export async function importPlanningFolder(
             () =>
               planService.updateDecision(organizationId, existingDecision.id, {
                 title: d.title,
-                decisionMarkdown: incomingMarkdown,
-                rationaleMarkdown: d.sections.rationale || undefined,
-                contextMarkdown: d.sections.context || undefined,
+                bodyMarkdown: incomingMarkdown,
                 consequencesMarkdown: d.sections.consequences || undefined,
-                verificationMarkdown: d.sections.verification || undefined,
               })
           )
           if (updateDecRes.error) {

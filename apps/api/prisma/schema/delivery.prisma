@@ -22,7 +22,9 @@ model Repository {
   harnessSessions      HarnessSession[]
   softwareBindings     SoftwareBinding[]
   changes              RepositoryChange[]
+  knowledgeSources     KnowledgeSource[]
 
+  @@unique([tenantId, id])
   @@index([tenantId, name])
   @@map("projects_repositories")
 }
@@ -328,7 +330,7 @@ model Brief {
   kind                  String   @default("implementation")
   id                    String   @id
   tenantId              String   @map("tenant_id")
-  runId                 String   @map("run_id")
+  runId                 String?  @map("run_id")
   phaseId               String?  @map("phase_id")
   stepId                String?  @map("step_id")
   key                   String
@@ -348,31 +350,29 @@ model Brief {
   snapshot              Json?
   authorExecutionId     String?  @map("author_execution_id") // orchestrator execution that wrote this brief
   authorUserId          String?  @map("author_user_id") // human author when origin is manual
-  predecessorBriefId    String?  @map("predecessor_brief_id")
-  lineageKind           String?  @map("lineage_kind")
-  continuationReason    String?  @map("continuation_reason")
+  currentRevision       Int      @default(1) @map("current_revision")
   issuedAt              BigInt?  @map("issued_at")
   closedAt              BigInt?  @map("closed_at")
   createdAt             BigInt   @map("created_at")
   updatedAt             BigInt   @map("updated_at")
 
   tenant          Tenant         @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  run             Run            @relation(fields: [runId], references: [id], onDelete: Cascade)
+  run             Run?           @relation(fields: [runId], references: [id], onDelete: Cascade)
   step            RunStep?       @relation(fields: [stepId], references: [id], onDelete: SetNull)
   phase           PlanPhase?     @relation(fields: [phaseId], references: [id], onDelete: SetNull)
   authorExecution Execution?     @relation("BriefAuthor", fields: [authorExecutionId], references: [id], onDelete: SetNull)
-  predecessor     Brief?         @relation("BriefLineage", fields: [predecessorBriefId], references: [id], onDelete: SetNull)
-  successors      Brief[]        @relation("BriefLineage")
+  revisions       BriefRevision[]
+  notes           PhaseNote[]
   parent          Brief?         @relation("BriefComposition", fields: [parentBriefId], references: [id], onDelete: SetNull)
   children        Brief[]        @relation("BriefComposition")
   executions      Execution[]
   verifications   Verification[]
 
+  @@unique([tenantId, id])
   @@unique([runId, key])
   @@index([tenantId, runId])
   @@index([tenantId, phaseId, createdAt])
   @@index([tenantId, authorExecutionId])
-  @@index([tenantId, predecessorBriefId])
   @@index([tenantId, parentBriefId])
   @@map("projects_briefs")
 }
@@ -407,16 +407,15 @@ model Decision {
   kind                 String  @default("decision")
   createdByUserId      String? @map("created_by_user_id")
   createdByExecutionId String? @map("created_by_execution_id")
-  decisionMarkdown     String  @map("decision_markdown")
-  rationaleMarkdown    String  @default("") @map("rationale_markdown")
+  bodyMarkdown         String  @map("body_markdown")
   status               String  @default("proposed")
   supersededById       String? @map("superseded_by_id")
   projectId            String? @map("project_id")
   number               Int?
-  contextMarkdown      String  @default("") @map("context_markdown")
+  category             String?
+  adrNumber            Int?    @map("adr_number")
   alternatives         Json    @default("[]")
   consequencesMarkdown String  @default("") @map("consequences_markdown")
-  verificationMarkdown String  @default("") @map("verification_markdown")
   decidedAt            BigInt? @map("decided_at")
   decidedByUserId      String? @map("decided_by_user_id")
   decidedByExecutionId String? @map("decided_by_execution_id")
@@ -435,7 +434,9 @@ model Decision {
   supersedes   Decision[]          @relation("DecisionSupersede")
   revisions    DecisionRevision[]
   references   DecisionReference[]
+  statements   SoftwareStatement[]
 
+  @@unique([tenantId, id])
   @@index([tenantId, runId])
   @@index([tenantId, planId])
   @@index([tenantId, phaseId])
@@ -450,12 +451,9 @@ model DecisionRevision {
   decisionId           String  @map("decision_id")
   revision             Int
   title                String
-  decisionMarkdown     String  @map("decision_markdown")
-  rationaleMarkdown    String  @map("rationale_markdown")
-  contextMarkdown      String  @map("context_markdown")
+  bodyMarkdown         String  @map("body_markdown")
   alternatives         Json
   consequencesMarkdown String  @map("consequences_markdown")
-  verificationMarkdown String  @map("verification_markdown")
   note                 String?
   createdByUserId      String? @map("created_by_user_id")
   createdByExecutionId String? @map("created_by_execution_id")
@@ -512,6 +510,7 @@ model Execution {
   taskId                String? @map("task_id")
   stepId                String? @map("step_id")
   briefId               String? @map("brief_id")
+  briefRevisionId       String? @map("brief_revision_id")
   briefContentHash      String? @map("brief_content_hash")
   briefSnapshot         Json?   @map("brief_snapshot")
   parentExecutionId     String? @map("parent_execution_id")
@@ -567,6 +566,7 @@ model Execution {
   task               RunTask?                  @relation("TaskWorkers", fields: [taskId], references: [id], onDelete: SetNull)
   step               RunStep?                  @relation(fields: [stepId], references: [id], onDelete: SetNull)
   brief              Brief?                    @relation(fields: [briefId], references: [id], onDelete: SetNull)
+  briefRevision      BriefRevision?            @relation(fields: [tenantId, briefRevisionId], references: [tenantId, id], onDelete: NoAction)
   harnessSession     HarnessSession?           @relation(fields: [harnessSessionId], references: [id], onDelete: SetNull)
   parent             Execution?                @relation("ExecutionTree", fields: [parentExecutionId], references: [id], onDelete: SetNull)
   children           Execution[]               @relation("ExecutionTree")
@@ -599,6 +599,7 @@ model Execution {
   @@index([tenantId, taskId])
   @@index([tenantId, runId])
   @@index([tenantId, briefId])
+  @@index([tenantId, briefRevisionId])
   @@index([tenantId, harnessSessionId])
   @@index([tenantId, canonicalModelKey])
   @@index([tenantId, nativeRef])

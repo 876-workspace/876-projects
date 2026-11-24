@@ -119,7 +119,7 @@ export type ReleaseNotesContext = {
       id: string
       title: string
       status: string
-      decisionMarkdown: string
+      bodyMarkdown: string
     } | null
     waiverNote: string | null
   }
@@ -511,7 +511,7 @@ export async function getNotesContext(
               id: approvalDecision.id,
               title: approvalDecision.title,
               status: approvalDecision.status,
-              decisionMarkdown: approvalDecision.decisionMarkdown,
+              bodyMarkdown: approvalDecision.bodyMarkdown,
             }
           : null,
         waiverNote,

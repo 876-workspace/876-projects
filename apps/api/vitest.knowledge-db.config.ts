@@ -1,0 +1,22 @@
+import { defineConfig } from 'vitest/config'
+import base from './vitest.config.js'
+
+const databaseUrl = process.env.PROJECTS_TEST_DATABASE_URL
+if (!databaseUrl || new URL(databaseUrl).hostname !== '127.0.0.1')
+  throw new Error(
+    'Knowledge DB tests need PROJECTS_TEST_DATABASE_URL on a loopback test database.'
+  )
+
+export default defineConfig({
+  ...base,
+  test: {
+    ...base.test,
+    include: ['src/modules/software/knowledge.integration.test.ts'],
+    maxWorkers: 1,
+    env: {
+      ...base.test?.env,
+      PROJECTS_DATABASE_URL: databaseUrl,
+      PROJECTS_KNOWLEDGE_DB_TESTS: '1',
+    },
+  },
+})

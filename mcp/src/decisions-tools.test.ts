@@ -69,18 +69,17 @@ function makeDecision(overrides: Partial<Decision> = {}): Decision {
     kind: 'decision',
     createdByUserId: 'usr_1',
     createdByExecutionId: null,
-    decisionMarkdown: 'Decision text',
-    rationaleMarkdown: 'Rationale text',
+    bodyMarkdown: 'Decision text',
     status: 'accepted',
     supersededById: null,
     projectId: 'prj_1',
     number: 8,
     displayId: 'D08',
     planKey: 'PLAN',
-    contextMarkdown: 'Context text',
+    category: null,
+    adrNumber: null,
     alternatives: [{ option: 'Alt 1', reason: 'Too slow' }],
     consequencesMarkdown: 'Consequences text',
-    verificationMarkdown: '',
     decidedAt: 1700000000,
     decidedByUserId: 'usr_1',
     decidedByExecutionId: null,
@@ -198,12 +197,9 @@ describe('2. History, impact and reference formatters', () => {
           decisionId: 'dec_3',
           revision: 1,
           title: 'Title',
-          decisionMarkdown: 'Decision text',
-          rationaleMarkdown: 'Rationale',
-          contextMarkdown: '',
+          bodyMarkdown: 'Decision text',
           alternatives: [],
           consequencesMarkdown: '',
-          verificationMarkdown: '',
           note: 'initial revision',
           createdByUserId: 'usr_1',
           createdByExecutionId: null,
@@ -215,12 +211,9 @@ describe('2. History, impact and reference formatters', () => {
           decisionId: 'dec_3',
           revision: 2,
           title: 'Title',
-          decisionMarkdown: 'Decision text',
-          rationaleMarkdown: 'Rationale',
-          contextMarkdown: '',
+          bodyMarkdown: 'Decision text',
           alternatives: [],
           consequencesMarkdown: '',
-          verificationMarkdown: '',
           note: null,
           createdByUserId: null,
           createdByExecutionId: 'ex_1',
@@ -349,7 +342,7 @@ describe('3. decision.create with references and error handling', () => {
     const result = await handleDecisionsCreate(client, testConfig(), {
       run: 'run_1',
       title: 'New Decision',
-      decisionMarkdown: 'We decide X',
+      bodyMarkdown: 'We decide X',
       references: [
         {
           targetType: 'doc',
@@ -398,7 +391,7 @@ describe('3. decision.create with references and error handling', () => {
     const result = await handleDecisionsCreate(client, testConfig(), {
       run: 'run_1',
       title: 'New Decision',
-      decisionMarkdown: 'We decide X',
+      bodyMarkdown: 'We decide X',
       references: [
         {
           targetType: 'doc',
@@ -482,14 +475,8 @@ describe('5. Descriptions equal tools.md strings exactly', () => {
   it('matches parameter descriptions in schemas', () => {
     // decisionsCreateSchema
     const createShape = decisionsCreateSchema.shape
-    expect(createShape.contextMarkdown.description).toBe(
-      'The problem, evidence and constraints that made this choice necessary.'
-    )
-    expect(createShape.decisionMarkdown.description).toBe(
-      'What was chosen, stated so it can be checked.'
-    )
-    expect(createShape.rationaleMarkdown.description).toBe(
-      'Why this option over the alternatives.'
+    expect(createShape.bodyMarkdown.description).toBe(
+      'One to three short paragraphs: the situation, what was chosen (stated so it can be checked), and why.'
     )
     expect(createShape.alternatives.description).toBe(
       'Options you rejected, each with the reason.'
@@ -503,8 +490,8 @@ describe('5. Descriptions equal tools.md strings exactly', () => {
 
     // decisionsUpdateSchema
     const updateShape = decisionsUpdateSchema.shape
-    expect(updateShape.contextMarkdown.description).toBe(
-      'The problem, evidence and constraints that made this choice necessary.'
+    expect(updateShape.bodyMarkdown.description).toBe(
+      'One to three short paragraphs: the situation, what was chosen (stated so it can be checked), and why.'
     )
     expect(updateShape.alternatives.description).toBe(
       'Options you rejected, each with the reason.'
@@ -761,12 +748,9 @@ describe('7. Additional handler tests for decision tools', () => {
             decisionId: 'dec_1',
             revision: 1,
             title: 'Test',
-            decisionMarkdown: 'Markdown',
-            rationaleMarkdown: 'Rationale',
-            contextMarkdown: '',
+            bodyMarkdown: 'Markdown',
             alternatives: [],
             consequencesMarkdown: '',
-            verificationMarkdown: '',
             note: 'Initial',
             createdByUserId: 'usr_1',
             createdByExecutionId: null,

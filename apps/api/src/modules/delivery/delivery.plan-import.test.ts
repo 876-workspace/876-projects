@@ -740,7 +740,7 @@ describe('delivery.plan-import', () => {
         return d
           ? {
               id: `dec_${d.number}`,
-              decisionMarkdown: d.decisionMarkdown,
+              bodyMarkdown: d.bodyMarkdown,
               updatedAt: 1000n,
             }
           : null

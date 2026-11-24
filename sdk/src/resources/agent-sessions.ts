@@ -93,8 +93,7 @@ const sessionSchema: z.ZodType<AgentSession> = z.lazy(() =>
           number: z.number().int().positive(),
           outcome: z.enum(['partial', 'completed', 'failed']).nullable(),
           briefId: z.string().nullable(),
-          predecessorBriefId: z.string().nullable(),
-          continuationReason: z.string().nullable(),
+          briefRevision: z.number().int().nullable(),
         })
       )
       .optional(),

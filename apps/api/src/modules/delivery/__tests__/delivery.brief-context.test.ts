@@ -572,12 +572,12 @@ describe('brief context builder (05c)', () => {
       {
         revision: 2,
         title: 'Renamed later',
-        decisionMarkdown: 'Current text after a later edit.',
+        bodyMarkdown: 'Current text after a later edit.',
       },
       {
         revision: 1,
         title: 'Pin Decision revisions on Briefs',
-        decisionMarkdown: 'Store pinned revisions in snapshot.',
+        bodyMarkdown: 'Store pinned revisions in snapshot.',
       },
     ])
     const parentBrief = {
@@ -718,7 +718,7 @@ describe('brief context builder (05c)', () => {
             id: 'dec_2',
             displayId: 'D02',
             title: 'Pin Decision revisions on Briefs',
-            decisionMarkdown: 'Current text after a later edit.',
+            bodyMarkdown: 'Current text after a later edit.',
             status: 'superseded',
             supersededById: 'dec_3',
             currentRevision: 2,
@@ -729,7 +729,7 @@ describe('brief context builder (05c)', () => {
             id: 'dec_3',
             displayId: 'D03',
             title: 'Updated Decision revision policy',
-            decisionMarkdown: 'Supersedes D02.',
+            bodyMarkdown: 'Supersedes D02.',
             status: 'accepted',
             supersededById: null,
             currentRevision: 1,
@@ -1245,7 +1245,7 @@ describe('brief context corrections (17d)', () => {
           title: 'OPEN: Retention period',
           kind: 'open-question',
           status: 'proposed',
-          decisionMarkdown: 'OPEN: Keep audit logs for 30 days by default.',
+          bodyMarkdown: 'OPEN: Keep audit logs for 30 days by default.',
         },
         {
           id: 'dec_open_2',
@@ -1253,7 +1253,7 @@ describe('brief context corrections (17d)', () => {
           title: 'OPEN: Region pinning',
           kind: 'open-question',
           status: 'proposed',
-          decisionMarkdown: 'Default: us-east-1.',
+          bodyMarkdown: 'Default: us-east-1.',
         },
       ])
 
@@ -1321,7 +1321,7 @@ describe('brief context corrections (17d)', () => {
           title: 'OPEN: Retention period',
           kind: 'open-question',
           status: 'accepted',
-          decisionMarkdown: 'OPEN: Keep audit logs for 30 days by default.',
+          bodyMarkdown: 'OPEN: Keep audit logs for 30 days by default.',
         },
         {
           id: 'dec_open_2',
@@ -1329,7 +1329,7 @@ describe('brief context corrections (17d)', () => {
           title: 'OPEN: Region pinning',
           kind: 'open-question',
           status: 'accepted',
-          decisionMarkdown: 'Default: us-east-1.',
+          bodyMarkdown: 'Default: us-east-1.',
         },
       ])
 
@@ -1359,7 +1359,7 @@ describe('brief context corrections (17d)', () => {
         title: 'OPEN: Deployment freeze exception',
         kind: 'open-question',
         status: 'proposed',
-        decisionMarkdown: 'OPEN: Default to staging only until Monday.',
+        bodyMarkdown: 'OPEN: Default to staging only until Monday.',
         rationaleMarkdown: '',
       },
       {
@@ -1372,7 +1372,7 @@ describe('brief context corrections (17d)', () => {
         title: 'OPEN: Step-specific choice',
         kind: 'open-question',
         status: 'proposed',
-        decisionMarkdown: 'Default: step choice.',
+        bodyMarkdown: 'Default: step choice.',
         rationaleMarkdown: '',
       },
     ])
@@ -1387,7 +1387,7 @@ describe('brief context corrections (17d)', () => {
         title: 'OPEN: Metrics backend',
         kind: 'open-question',
         status: 'proposed',
-        decisionMarkdown: 'Default: Prometheus.',
+        bodyMarkdown: 'Default: Prometheus.',
         rationaleMarkdown: '',
       },
       {
@@ -1400,7 +1400,7 @@ describe('brief context corrections (17d)', () => {
         title: 'OPEN: Brief-specific choice',
         kind: 'open-question',
         status: 'proposed',
-        decisionMarkdown: 'Default: brief choice.',
+        bodyMarkdown: 'Default: brief choice.',
         rationaleMarkdown: '',
       },
       {
@@ -1413,7 +1413,7 @@ describe('brief context corrections (17d)', () => {
         title: 'Accepted wide decision',
         kind: 'open-question',
         status: 'accepted',
-        decisionMarkdown: 'Already decided.',
+        bodyMarkdown: 'Already decided.',
         rationaleMarkdown: '',
       },
     ])

@@ -3,6 +3,7 @@ import { Router } from 'express'
 
 import { requireInternalKey } from '../../http/internal-auth.js'
 import * as controller from './software.controller.js'
+import * as knowledge from './knowledge.controller.js'
 
 export function createSoftwareRouter(): Router {
   const router = Router({ mergeParams: true })
@@ -45,6 +46,11 @@ export function createSoftwareRouter(): Router {
     '/overview',
     [requireInternalKey, requireModules('documentation')],
     controller.overview
+  )
+  router.get(
+    '/:entityRef/understanding',
+    [requireInternalKey, requireModules('documentation')],
+    knowledge.understanding
   )
   router.get(
     '/:entityRef',

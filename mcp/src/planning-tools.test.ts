@@ -948,7 +948,7 @@ describe('withSubjectOnlyTitle', () => {
       decisionsCreateSchema.safeParse({
         run: 'run_1',
         title: 'Scope',
-        decisionMarkdown: 'Plan scoped',
+        bodyMarkdown: 'Plan scoped',
         plan: 'plan_1',
         phase: 'pphase_1',
       }).success
@@ -956,21 +956,21 @@ describe('withSubjectOnlyTitle', () => {
     expect(
       decisionsCreateSchema.safeParse({
         title: 'Scope',
-        decisionMarkdown: 'Plan scoped',
+        bodyMarkdown: 'Plan scoped',
         plan: 'plan_1',
       }).success
     ).toBe(true)
     expect(
       decisionsCreateSchema.safeParse({
         title: 'Scope',
-        decisionMarkdown: 'No scope',
+        bodyMarkdown: 'No scope',
       }).success
     ).toBe(false)
     expect(
       decisionsCreateSchema.safeParse({
         run: 'run_1',
         title: 'Scope',
-        decisionMarkdown: 'No scope needed',
+        bodyMarkdown: 'No scope needed',
       }).success
     ).toBe(true)
   })
@@ -1037,6 +1037,7 @@ describe('withSubjectOnlyTitle', () => {
       id: 'pnote_1',
       tenantId: 'tnt_123',
       phaseId: 'pphase_1',
+      briefId: null,
       kind: 'checkpoint' as const,
       bodyMarkdown: 'Schema merged',
       issueId: null,
@@ -1137,18 +1138,17 @@ describe('withSubjectOnlyTitle', () => {
       kind: 'decision' as const,
       createdByUserId: null,
       createdByExecutionId: null,
-      decisionMarkdown: 'D',
-      rationaleMarkdown: '',
+      bodyMarkdown: 'D',
       status: 'proposed' as const,
       supersededById: null,
       projectId: 'prj_1',
       number: 1,
       displayId: 'D01',
       planKey: null,
-      contextMarkdown: '',
+      category: null,
+      adrNumber: null,
       alternatives: [],
       consequencesMarkdown: '',
-      verificationMarkdown: '',
       decidedAt: null,
       decidedByUserId: null,
       decidedByExecutionId: null,
@@ -1167,7 +1167,7 @@ describe('withSubjectOnlyTitle', () => {
     const byPlan = vi
       .spyOn(operatorClient.delivery.planDecisions, 'create')
       .mockResolvedValue({ data: decision, error: null })
-    const body = { title: 'T', decisionMarkdown: 'D' }
+    const body = { title: 'T', bodyMarkdown: 'D' }
     await callOperation(registry, 'decision.create', {
       ...body,
       run: 'run_1',

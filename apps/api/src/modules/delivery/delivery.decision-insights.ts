@@ -16,12 +16,9 @@ export type DecisionRevision = {
   decisionId: string
   revision: number
   title: string
-  decisionMarkdown: string
-  rationaleMarkdown: string
-  contextMarkdown: string
+  bodyMarkdown: string
   alternatives: { option: string; reason: string }[]
   consequencesMarkdown: string
-  verificationMarkdown: string
   note: string | null
   createdByUserId: string | null
   createdByExecutionId: string | null
@@ -91,12 +88,9 @@ export function serializeDecisionRevision(
     decisionId: row.decisionId,
     revision: row.revision,
     title: row.title,
-    decisionMarkdown: row.decisionMarkdown,
-    rationaleMarkdown: row.rationaleMarkdown,
-    contextMarkdown: row.contextMarkdown,
+    bodyMarkdown: row.bodyMarkdown,
     alternatives: decisionAlternativesSchema.catch([]).parse(row.alternatives),
     consequencesMarkdown: row.consequencesMarkdown,
-    verificationMarkdown: row.verificationMarkdown,
     note: row.note ?? null,
     createdByUserId: row.createdByUserId ?? null,
     createdByExecutionId: row.createdByExecutionId ?? null,

@@ -89,7 +89,7 @@ export function isBriefClosedForAttempts(brief: {
 }): boolean {
   return (
     brief.closedAt !== null ||
-    ['completed', 'superseded', 'canceled', 'cancelled'].includes(brief.status)
+    ['completed', 'canceled', 'cancelled'].includes(brief.status)
   )
 }
 

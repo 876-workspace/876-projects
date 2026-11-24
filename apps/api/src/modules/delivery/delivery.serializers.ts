@@ -9,6 +9,7 @@ import {
   executionSchema,
   runDocumentationEvidenceSchema,
   decisionAlternativesSchema,
+  decisionCategorySchema,
   cleanupReceiptSchema,
   type CleanupReceipt,
   type DataLevel,
@@ -171,21 +172,19 @@ export type BriefRow = {
   kind?: string
   id: string
   tenantId: string
-  runId: string
+  runId: string | null
   phaseId?: string | null
   stepId: string | null
   key: string
   title: string
   bodyMarkdown: string
   objective: string | null
-  predecessorBriefId: string | null
-  lineageKind: string | null
-  continuationReason: string | null
+  currentRevision?: number
   issuedAt: DbTime | null
   closedAt: DbTime | null
   authorExecutionId: string | null
   authorUserId: string | null
-  _count?: { successors: number; executions: number }
+  _count?: { executions: number }
   status: string
   scopePaths: string[]
   forbiddenPaths: string[]
@@ -224,12 +223,11 @@ export type DecisionRow = {
   kind: string
   createdByUserId: string | null
   createdByExecutionId: string | null
-  decisionMarkdown: string
-  rationaleMarkdown: string
-  contextMarkdown?: string
+  bodyMarkdown: string
+  category?: string | null
+  adrNumber?: number | null
   alternatives?: unknown
   consequencesMarkdown?: string
-  verificationMarkdown?: string
   status: string
   supersededById: string | null
   decidedAt?: DbTime | null
@@ -444,21 +442,18 @@ export type SerializedBrief = {
   object: 'projects.brief'
   id: string
   tenantId: string
-  runId: string
+  runId: string | null
   phaseId: string | null
   stepId: string | null
   key: string
   title: string
   bodyMarkdown: string
   objective: string | null
-  predecessorBriefId: string | null
-  lineageKind: 'continuation' | 'follow-up' | 'replacement' | null
-  continuationReason: string | null
+  currentRevision: number
   issuedAt: number | null
   closedAt: number | null
   authorExecutionId: string | null
   authorUserId: string | null
-  successorCount: number
   executionCount: number
   status: string
   scopePaths: string[]
@@ -521,8 +516,7 @@ export type SerializedDecision = {
   kind: string
   createdByUserId: string | null
   createdByExecutionId: string | null
-  decisionMarkdown: string
-  rationaleMarkdown: string
+  bodyMarkdown: string
   status: string
   supersededById: string | null
   createdAt: number
@@ -531,10 +525,10 @@ export type SerializedDecision = {
   number: number | null
   displayId: string | null
   planKey: string | null
-  contextMarkdown: string
+  category: 'architecture' | 'domain' | 'product' | 'operations' | 'implementation' | null
+  adrNumber: number | null
   alternatives: { option: string; reason: string }[]
   consequencesMarkdown: string
-  verificationMarkdown: string
   decidedAt: number | null
   decidedByUserId: string | null
   decidedByExecutionId: string | null
@@ -723,14 +717,11 @@ export function serializeBrief(row: BriefRow): SerializedBrief {
     title: row.title,
     bodyMarkdown: row.bodyMarkdown,
     objective: row.objective ?? null,
-    predecessorBriefId: row.predecessorBriefId ?? null,
-    lineageKind: (row.lineageKind as SerializedBrief['lineageKind']) ?? null,
-    continuationReason: row.continuationReason ?? null,
+    currentRevision: row.currentRevision ?? 1,
     issuedAt: nullableFromDbUnixSeconds(row.issuedAt),
     closedAt: nullableFromDbUnixSeconds(row.closedAt),
     authorExecutionId: row.authorExecutionId ?? null,
     authorUserId: row.authorUserId ?? null,
-    successorCount: row._count?.successors ?? 0,
     executionCount: row._count?.executions ?? 0,
     status: row.status,
     scopePaths: [...row.scopePaths],
@@ -775,8 +766,7 @@ export function serializeDecision(row: DecisionRow): SerializedDecision {
     kind: row.kind ?? 'decision',
     createdByUserId: row.createdByUserId ?? null,
     createdByExecutionId: row.createdByExecutionId ?? null,
-    decisionMarkdown: row.decisionMarkdown,
-    rationaleMarkdown: row.rationaleMarkdown,
+    bodyMarkdown: row.bodyMarkdown,
     status: row.status,
     supersededById: row.supersededById,
     createdAt: fromDbUnixSeconds(row.createdAt),
@@ -788,10 +778,10 @@ export function serializeDecision(row: DecisionRow): SerializedDecision {
         ? null
         : `D${String(row.number).padStart(2, '0')}`,
     planKey: row.plan?.key ?? null,
-    contextMarkdown: row.contextMarkdown ?? '',
+    category: decisionCategorySchema.nullable().catch(null).parse(row.category ?? null),
+    adrNumber: row.adrNumber ?? null,
     alternatives: decisionAlternativesSchema.catch([]).parse(row.alternatives),
     consequencesMarkdown: row.consequencesMarkdown ?? '',
-    verificationMarkdown: row.verificationMarkdown ?? '',
     decidedAt:
       row.decidedAt === null || row.decidedAt === undefined
         ? null

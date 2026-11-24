@@ -57,6 +57,7 @@ describe('MCP client launch contract', () => {
           PATH: process.env.PATH ?? '',
           API_876_SECRET_KEY: '876_sk_test',
           PROJECTS_ORGANIZATION_ID: 'org_test',
+          PROJECTS_DAEMON: 'off',
         },
       }
     )

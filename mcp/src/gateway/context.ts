@@ -146,9 +146,33 @@ function built(result: CallToolResult, detail: boolean): Built {
           view: 'summary',
         }
       )
+  let data: unknown = projected.structuredContent ?? null
+  if (
+    !detail &&
+    result.structuredContent &&
+    typeof result.structuredContent === 'object' &&
+    !Array.isArray(result.structuredContent)
+  ) {
+    const raw = result.structuredContent as Record<string, unknown>
+    const executionId =
+      typeof raw.executionId === 'string' ? raw.executionId : undefined
+    const sessionId =
+      typeof raw.sessionId === 'string' ? raw.sessionId : undefined
+    if (executionId || sessionId) {
+      const base =
+        data && typeof data === 'object' && !Array.isArray(data)
+          ? (data as Record<string, unknown>)
+          : {}
+      data = {
+        ...base,
+        ...(executionId ? { executionId } : {}),
+        ...(sessionId ? { sessionId } : {}),
+      }
+    }
+  }
   return {
     text: resultText(result),
-    data: projected.structuredContent ?? null,
+    data,
     appended: appendedContent(result),
   }
 }

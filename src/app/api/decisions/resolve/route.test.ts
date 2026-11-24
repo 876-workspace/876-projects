@@ -34,7 +34,7 @@ const decision = {
   status: 'superseded',
   projectId: 'prj_1',
   supersededById: 'dec_2',
-  decisionMarkdown: 'x'.repeat(500),
+  bodyMarkdown: 'x'.repeat(500),
 }
 
 afterEach(() => vi.clearAllMocks())
@@ -62,7 +62,7 @@ describe('GET /api/decisions/resolve', () => {
     expect(response.status).toBe(200)
     const { data } = await response.json()
     expect(byNumber).toHaveBeenCalledWith('org_1', 'pl_1', 8)
-    expect(data.decisionMarkdown).toHaveLength(400)
+    expect(data.bodyMarkdown).toHaveLength(400)
     expect(data.supersededBy).toEqual({ displayId: 'D09' })
     expect(data.href).toBe('/projects/prj_1/decisions/dec_1')
   })

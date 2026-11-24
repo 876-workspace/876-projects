@@ -71,7 +71,6 @@ export const BRIEF_STATUSES = [
   'running',
   'completed',
   'failed',
-  'superseded',
 ] as const
 export const briefStatusSchema = z.enum(BRIEF_STATUSES)
 export const DEPENDENCY_NODE_TYPES = ['step', 'brief'] as const
@@ -83,6 +82,14 @@ export const DECISION_STATUSES = [
   'superseded',
 ] as const
 export const decisionStatusSchema = z.enum(DECISION_STATUSES)
+export const DECISION_CATEGORIES = [
+  'architecture',
+  'domain',
+  'product',
+  'operations',
+  'implementation',
+] as const
+export const decisionCategorySchema = z.enum(DECISION_CATEGORIES)
 export const EXECUTION_ROLES = [
   'orchestrator',
   'planner',
@@ -180,7 +187,12 @@ export const CHECK_KINDS = [
   'standards-check',
 ] as const
 export const checkKindSchema = z.enum(CHECK_KINDS)
-export const VERIFICATION_SUBJECT_TYPES = ['run', 'repository'] as const
+export const VERIFICATION_SUBJECT_TYPES = [
+  'run',
+  'repository',
+  'statement',
+  'example',
+] as const
 export const verificationSubjectTypeSchema = z.enum(
   VERIFICATION_SUBJECT_TYPES
 )

@@ -120,6 +120,76 @@ describe('handlers', () => {
     expect(invalid.isError).toBe(true)
   })
 
+  it('issue.list forwards startingAfter, returns nextCursor, and rejects invalid or stalled cursors (PROJ-120)', async () => {
+    const issue2 = { ...mockIssue, id: 'iss_2', identifier: 'CONSOLE-13' }
+    const listSpy = vi
+      .spyOn(client.issues, 'list')
+      .mockResolvedValueOnce({
+        data: {
+          object: 'list',
+          data: [issue2],
+          has_more: true,
+          total_count: 60,
+          url: '/v1/organizations/org_test_123/issues',
+        },
+        error: null,
+      })
+      .mockResolvedValueOnce({
+        data: {
+          object: 'list',
+          data: [mockIssue],
+          has_more: false,
+          total_count: 1,
+          url: '/v1/organizations/org_test_123/issues',
+        },
+        error: null,
+      })
+      .mockResolvedValueOnce({
+        data: {
+          object: 'list',
+          data: [],
+          has_more: false,
+          total_count: 60,
+          url: '/v1/organizations/org_test_123/issues',
+        },
+        error: null,
+      })
+    vi.spyOn(client.issues, 'retrieve').mockResolvedValueOnce({
+      data: null,
+      error: { code: 'projects/not-found', message: 'Issue not found' },
+    })
+
+    const paged = await handleIssuesList(client, config, {
+      limit: 50,
+      startingAfter: mockIssue.id,
+    })
+    expect(paged.isError).toBeUndefined()
+    expect(listSpy).toHaveBeenNthCalledWith(1, 'org_test_123', {
+      limit: 50,
+      startingAfter: mockIssue.id,
+    })
+    expect(paged.structuredContent).toMatchObject({
+      hasMore: true,
+      nextCursor: 'iss_2',
+      nextStartingAfter: 'iss_2',
+    })
+    expect(textOf(paged)).toContain('More: call again with cursor "iss_2".')
+
+    // Stalled cursor (page echoed the supplied cursor itself) is rejected
+    const stalled = await handleIssuesList(client, config, {
+      startingAfter: mockIssue.id,
+    })
+    expect(stalled.isError).toBe(true)
+    expect(textOf(stalled)).toContain('pagination did not advance')
+
+    // Nonexistent cursor returning empty list is rejected
+    const missing = await handleIssuesList(client, config, {
+      startingAfter: 'iss_nonexistent',
+    })
+    expect(missing.isError).toBe(true)
+    expect(textOf(missing)).toContain('Invalid cursor "iss_nonexistent"')
+  })
+
   it('issue.get includes comments by default and can skip them', async () => {
     const retrieveSpy = vi.spyOn(client.issues, 'retrieve').mockResolvedValue({
       data: mockIssue,

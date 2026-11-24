@@ -93,8 +93,11 @@ import {
 } from '../modules/coordination/index.js'
 import {
   createSoftwareRouter,
+  createKnowledgeRouter,
   createReconciliationRouter,
 } from '../modules/software/index.js'
+import { createBehaviourRouter } from '../modules/behaviour/index.js'
+import { createGlossaryRouter } from '../modules/glossary/index.js'
 import { createSoftwareInternalRouter } from '../modules/software/software.internal-routes.js'
 import {
   createPlansRouter,
@@ -296,6 +299,15 @@ export function buildRoutes(
     '/v1/organizations/:organizationId/projects/:projectId/software-entities',
     createSoftwareRouter()
   )
+  router.use(
+    '/v1/organizations/:organizationId/projects/:projectId',
+    createKnowledgeRouter()
+  )
+  router.use(
+    '/v1/organizations/:organizationId/projects/:projectId/behaviour-changes',
+    createBehaviourRouter()
+  )
+  router.use('/v1/organizations/:organizationId', createGlossaryRouter())
   router.use(
     '/v1/organizations/:organizationId/docs',
     createOrganizationDocsRouter()

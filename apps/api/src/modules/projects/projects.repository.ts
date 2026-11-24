@@ -465,7 +465,7 @@ export async function addMember(params: {
         events: diffProjectEvents(before, after),
       })
     } else {
-      await tx.projectMember.create({ data: member })
+      await tx.projectMember.create({ data: { ...member, tenantId } })
     }
     await recordProjectEvents(tx, {
       tenantId,

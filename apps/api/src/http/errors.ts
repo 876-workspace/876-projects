@@ -484,8 +484,65 @@ export const PROJECTS_ERRORS = {
     message: 'The Brief could not be found.',
     httpStatus: 404 as HttpStatusCode,
   },
-  'projects/brief-lineage-invalid': {
-    message: 'The Brief lineage is invalid for this Run.',
+  'projects/brief-phase-has-brief': {
+    message:
+      'This phase already has a Brief. Edit it instead; each edit is kept as a revision.',
+    httpStatus: 409 as HttpStatusCode,
+  },
+  'projects/brief-run-required': {
+    message:
+      'This Brief belongs to a phase and has no Run yet. Start a Run for the phase first.',
+    httpStatus: 409 as HttpStatusCode,
+  },
+  'projects/software-statement-not-found': {
+    message: 'The statement could not be found.',
+    httpStatus: 404 as HttpStatusCode,
+  },
+  'projects/software-example-not-found': {
+    message: 'The example could not be found.',
+    httpStatus: 404 as HttpStatusCode,
+  },
+  'projects/software-setting-not-found': {
+    message: 'The setting could not be found.',
+    httpStatus: 404 as HttpStatusCode,
+  },
+  'projects/software-lifecycle-not-found': {
+    message: 'The lifecycle could not be found.',
+    httpStatus: 404 as HttpStatusCode,
+  },
+  'projects/glossary-term-not-found': {
+    message: 'The term could not be found.',
+    httpStatus: 404 as HttpStatusCode,
+  },
+  'projects/behaviour-change-not-found': {
+    message: 'The behaviour change could not be found.',
+    httpStatus: 404 as HttpStatusCode,
+  },
+  'projects/knowledge-source-not-found': {
+    message: 'The knowledge source could not be found.',
+    httpStatus: 404 as HttpStatusCode,
+  },
+  'projects/knowledge-conflict': {
+    message:
+      'The record changed since it was read. Read it again and repeat the change.',
+    httpStatus: 409 as HttpStatusCode,
+  },
+  'projects/knowledge-duplicate': {
+    message: 'A record with this key already exists.',
+    httpStatus: 409 as HttpStatusCode,
+  },
+  'projects/knowledge-person-required': {
+    message:
+      'Only a signed-in person can mark something agreed, rejected, confirmed or reviewed.',
+    httpStatus: 403 as HttpStatusCode,
+  },
+  'projects/knowledge-issue-required': {
+    message:
+      'A statement that differs from the code needs a linked Issue. Link one or create it first.',
+    httpStatus: 422 as HttpStatusCode,
+  },
+  'projects/knowledge-recommendation-required': {
+    message: 'A question needs a recommended answer so work can continue.',
     httpStatus: 422 as HttpStatusCode,
   },
   'projects/brief-immutable': {

@@ -65,6 +65,7 @@ export async function applyProjectLead(
     where: { projectId_userId: { projectId, userId: lead.userId } },
     create: {
       id: generateId('projectMember'),
+      tenantId,
       projectId,
       userId: lead.userId,
       role: 'lead',

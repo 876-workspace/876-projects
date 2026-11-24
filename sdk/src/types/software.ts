@@ -11,6 +11,10 @@ const reconcileHintSchema = z.strictObject({
 })
 
 export const SOFTWARE_ENTITY_KINDS = [
+  'system',
+  'capability',
+  'setting',
+  'lifecycle',
   'application',
   'area',
   'subsystem',
@@ -41,7 +45,20 @@ export const SOFTWARE_RELATION_TYPES = [
   'writes-to',
   'integrates-with',
   'related',
+  'contains',
+  'implements',
+  'configures',
+  'authorizes',
+  'triggers',
+  'handles',
+  'verifies',
+  'documents',
+  'replaces',
 ] as const
+export const SOFTWARE_RELATION_CONFIDENCES = ['confirmed', 'inferred'] as const
+export const softwareRelationConfidenceSchema = z.enum(
+  SOFTWARE_RELATION_CONFIDENCES
+)
 export type SoftwareRelationType = (typeof SOFTWARE_RELATION_TYPES)[number]
 
 export const SOFTWARE_BINDING_KINDS = [
@@ -111,7 +128,17 @@ export const softwareBindingRoleSchema = z.enum([
   'test',
   'config',
   'example',
+  'implements',
+  'enforces',
+  'tests',
 ])
+/** What a binding can describe: an entity, or a statement, example or lifecycle transition under it. */
+export const SOFTWARE_BINDING_OWNER_TYPES = [
+  'software-entity',
+  'statement',
+  'example',
+  'transition',
+] as const
 export const softwareLinkRoleSchema = z.enum([
   'primary',
   'affects',
@@ -269,6 +296,7 @@ export const softwareRelationInputSchema = z.strictObject({
       'Project ID or key that owns the target entity, when it is not this Project. You must be able to read that Project.'
     ),
   type: softwareRelationTypeSchema,
+  confidence: softwareRelationConfidenceSchema.optional(),
   note: z.string().max(500).nullable().optional(),
 })
 

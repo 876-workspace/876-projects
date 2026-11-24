@@ -191,7 +191,7 @@ export async function createDelegation(
         error: getError('projects/execution-brief-run-mismatch', {
           params: {
             briefKey: brief.key,
-            briefRunId: brief.runId,
+            briefRunId: brief.runId ?? 'none',
             runId: body.runId,
           },
         }),
@@ -206,6 +206,8 @@ export async function createDelegation(
       }
     }
 
+    if (!brief.runId)
+      return { data: null, error: getError('projects/brief-run-required') }
     const run = await resolveRun(tenantId, brief.runId)
     if (run.error !== null) return run
     targetRun = run.data

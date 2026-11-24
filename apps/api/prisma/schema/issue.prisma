@@ -76,6 +76,8 @@ model Issue {
   runTasks RunTask[]
   planPhaseLinks PlanPhaseIssue[]
   phaseNotes PhaseNote[]
+  softwareStatements SoftwareStatement[]
+  behaviourChanges BehaviourChange[]
   acceptanceCriteria IssueAcceptanceCriterion[]
   sections           IssueSection[]
   triage             IssueTriage?
