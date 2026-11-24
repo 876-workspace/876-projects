@@ -37,13 +37,14 @@ export async function getProjectConfig(
     scope.data.tenant.id,
     scope.data.project.id
   )
-  const capabilities = row
+  const hasExplicitConfig = row !== null && row.archetypes.length > 0
+  const capabilities = hasExplicitConfig
     ? []
     : await software.projectCapabilities(
         scope.data.tenant.id,
         scope.data.project.id
       )
-  const inferredArchetypes = row
+  const inferredArchetypes = hasExplicitConfig
     ? null
     : [
         ...new Set([
@@ -59,14 +60,17 @@ export async function getProjectConfig(
           ),
         ]),
       ]
-  const config = row
+  const config = hasExplicitConfig
     ? docsProjectConfigSchema.parse({
         object: 'projects.docs-project-config' as const,
         archetypes: row.archetypes,
         categoryGroups: row.categoryGroups,
         updatedAt: Number(row.updatedAt),
       })
-    : defaultDocsProjectConfig(inferredArchetypes ?? [])
+    : defaultDocsProjectConfig(
+        inferredArchetypes ?? [],
+        row ? Number(row.updatedAt) : undefined
+      )
   return { data: config, error: null }
 }
 

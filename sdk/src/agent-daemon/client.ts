@@ -11,6 +11,7 @@ import {
   type DaemonMethods,
   type DaemonResponse,
 } from './protocol.js'
+import { cleanDaemonEnv } from './clean-env.js'
 
 /** delegation.start resolves routing, fleet, policy and preflight against the API before it answers. */
 export const DELEGATION_START_TIMEOUT_MS = 120_000
@@ -111,7 +112,7 @@ export async function ensureDaemon(options: {
     spawn(process.execPath, [options.daemonEntry], {
       detached: true,
       stdio: 'ignore',
-      env: env as NodeJS.ProcessEnv,
+      env: cleanDaemonEnv(env) as NodeJS.ProcessEnv,
     }).unref()
   } catch {
     return null

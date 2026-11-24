@@ -1,6 +1,8 @@
 import { rm } from 'node:fs/promises'
+import { cpus, totalmem } from 'node:os'
 
 import {
+  cleanDaemonEnv,
   createDaemonClient,
   daemonPaths,
   ensureDaemon,
@@ -27,6 +29,8 @@ import {
   readRefreshRecord,
 } from './local-tools-refresh.js'
 import { readLock, type LockRecord } from './lock.js'
+import { machineConfig } from './machine.js'
+import { defaultWorkerCap } from './queue.js'
 import { installService, uninstallService } from './service.js'
 import { isProcessAlive } from './watcher.js'
 
@@ -89,10 +93,19 @@ export async function commandDaemon(
   const daemonEntry = daemonEntryOf(process.argv[1] ?? '')
   switch (action) {
     case 'run': {
+      // A daemon started from inside a session must not hand that session's
+      // variables to every worker it launches.
+      const clean = cleanDaemonEnv(process.env)
+      for (const name of Object.keys(process.env))
+        if (!(name in clean)) delete process.env[name]
       const daemon = await runDaemon({
         homeDir: env.homeDir,
         env: process.env,
         version: agentRuntimeProvenance().version,
+        workerScopes: true,
+        maxWorkers:
+          (await machineConfig(env.homeDir)).maxWorkers ??
+          defaultWorkerCap(totalmem() / 1024 / 1024, cpus().length),
       })
       if (!daemon) return 0
       for (const signal of ['SIGINT', 'SIGTERM'] as const)
@@ -377,7 +390,8 @@ async function childrenOf(
     ...local
       .filter((child) => child.executionId && !known.has(child.executionId))
       .map((child) => ({
-        taskId: child.executionId!,
+        executionId: child.executionId!,
+        taskId: null,
         status: child.runtimeStatus ?? child.phase,
         route: null,
         briefKey: null,

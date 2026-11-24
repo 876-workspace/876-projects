@@ -82,11 +82,29 @@ describe('toDelegationStatus', () => {
         harness: 'claude-code',
       },
       [],
-      [{ id: 'req_1', status: 'pending' }]
+      [
+        {
+          id: 'req_1',
+          status: 'pending',
+          issueId: 'iss_1',
+          capability: 'issue.read',
+          reason: 'Need the Issue',
+        },
+      ]
     )
     expect(waiting.status).toBe('running')
     expect(waiting.workState).toBe('waiting')
     expect(waiting.hasPendingQuestion).toBe(true)
+    expect(waiting.pendingQuestions).toEqual([
+      {
+        requestId: 'req_1',
+        capability: 'issue.read',
+        issueId: 'iss_1',
+        reason: 'Need the Issue',
+        answer:
+          'access_request.grant requestId=req_1 approve=true (or approve=false to deny)',
+      },
+    ])
   })
 
   it('maps completed, partial, failed, and synthetic recovery reports with terminal metadata', () => {

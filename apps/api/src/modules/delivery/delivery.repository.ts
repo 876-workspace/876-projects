@@ -2309,6 +2309,8 @@ export async function createDelegationToken(params: {
   runId: string
   projectId: string
   issueIds: string[]
+  /** Issues the worker may read but not change. */
+  readIssueIds?: string[]
   capabilities: string[] | null
   scopeRole: 'worker' | 'orchestrator'
   tokenHash: string
@@ -2322,10 +2324,28 @@ export async function createDelegationToken(params: {
     data: {
       ...rest,
       issueIds: params.issueIds,
+      readIssueIds: params.readIssueIds ?? [],
       capabilities: capabilities ?? Prisma.DbNull,
     },
   })
   return row as DelegationTokenRow
+}
+
+/** The Issues linked to the plan phase a Brief belongs to, within one tenant. */
+export async function listBriefPhaseIssueIds(
+  tenantId: string,
+  briefId: string
+): Promise<string[]> {
+  const brief = await prisma.brief.findFirst({
+    where: { tenantId, id: briefId },
+    select: { phaseId: true },
+  })
+  if (!brief?.phaseId) return []
+  const links = await prisma.planPhaseIssue.findMany({
+    where: { tenantId, phaseId: brief.phaseId },
+    select: { issueId: true },
+  })
+  return links.map((link) => link.issueId)
 }
 
 export async function retrieveDelegationTokenByHash(
@@ -3249,7 +3269,13 @@ const delegationSnapshotInclude = {
 export type DelegationSnapshotRow = Prisma.ExecutionGetPayload<{
   include: typeof delegationSnapshotInclude
 }> & {
-  pendingAccessRequests: Array<{ id: string; status: string }>
+  pendingAccessRequests: Array<{
+    id: string
+    status: string
+    issueId: string
+    capability: string
+    reason: string
+  }>
 }
 
 async function attachPendingAccessRequests(
@@ -3271,12 +3297,24 @@ async function attachPendingAccessRequests(
       id: true,
       executionId: true,
       status: true,
+      issueId: true,
+      capability: true,
+      reason: true,
     },
   })
-  const byExecution = new Map<string, Array<{ id: string; status: string }>>()
+  const byExecution = new Map<
+    string,
+    DelegationSnapshotRow['pendingAccessRequests']
+  >()
   for (const item of pending) {
     const list = byExecution.get(item.executionId) ?? []
-    list.push({ id: item.id, status: item.status })
+    list.push({
+      id: item.id,
+      status: item.status,
+      issueId: item.issueId,
+      capability: item.capability,
+      reason: item.reason,
+    })
     byExecution.set(item.executionId, list)
   }
   return rows.map((row) => ({

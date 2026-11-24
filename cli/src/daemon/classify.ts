@@ -22,6 +22,11 @@ export type ExitFacts = {
   connected: boolean
   /** Only managed processes can fail to start; watched ones are already running. */
   managed: boolean
+  /**
+   * The worker did work without ever connecting to 876: it changed files,
+   * wrote its report file or ran past the startup window and exited cleanly.
+   */
+  worked?: boolean
   outputTail: string
   /** Result of a worker-filed final report, if any. */
   reportResult: string | null
@@ -122,8 +127,27 @@ export function classifyExit(facts: ExitFacts): ExitClassification {
       endClass: 'killed',
       quota: null,
     }
+  // A managed process whose exit nobody saw and that filed no report is lost,
+  // not a clean exit: the daemon restarted, or the process was killed from outside.
+  if (
+    facts.managed &&
+    !facts.exitKnown &&
+    facts.cause === 'exit' &&
+    facts.reportResult === null &&
+    !facts.worked
+  )
+    return {
+      outcome: 'failed',
+      runtimeStatus: 'lost',
+      endReason: 'lost',
+      endDetail: 'The process ended and nothing saw how; it filed no report.',
+      endClass: 'crash',
+      quota: null,
+    }
   const runtimeStatus =
-    facts.managed && !facts.connected ? 'startup_failed' : 'exited'
+    facts.managed && !facts.connected && !facts.worked
+      ? 'startup_failed'
+      : 'exited'
   if (facts.oomKilled && facts.exitKnown && facts.signal === 'SIGKILL')
     return {
       outcome: 'failed',

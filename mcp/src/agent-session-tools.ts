@@ -533,6 +533,14 @@ export function registerAgentSessionTools(
                 'projects/invalid-manifest',
                 `Invalid project manifest (${manifestResult.path}): ${manifestResult.error}`
               )
+            if (
+              manifestResult?.status === 'ok' &&
+              manifestResult.manifest.organization !== org
+            )
+              return toolError(
+                'projects/invalid-manifest',
+                `Project manifest (${manifestResult.path}) belongs to organization "${manifestResult.manifest.organization}", which does not match the caller's organization "${org}".`
+              )
             const project =
               a.project ??
               envProject ??

@@ -1,6 +1,7 @@
 import type { Metadata } from 'next'
 import { Suspense } from 'react'
 
+import { canAccess } from '@/lib/auth/access-context'
 import { ProjectsSkeleton } from '@/design-system/surfaces/projects-skeleton'
 import { SystemMapData } from '@/features/docs/components/system-map-data'
 import { DocsHubData } from '@/features/docs/components/docs-hub-data'
@@ -14,11 +15,12 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 export default async function DocsHubPage() {
-  await requireAppAccess({
+  const access = await requireAppAccess({
     module: 'documentation',
     permission: 'projects.view',
   })
   const { orgId } = await requireProjectsContext()
+  const canMaintain = access ? canAccess(access, 'docs.maintain') : false
   return (
     <div className="projects-page">
       <h1 className="text-fg text-[22px] font-semibold tracking-tight">Docs</h1>
@@ -26,7 +28,7 @@ export default async function DocsHubPage() {
         <SystemMapData orgId={orgId} />
       </Suspense>
       <Suspense fallback={<ProjectsSkeleton className="h-64" />}>
-        <DocsHubData orgId={orgId} />
+        <DocsHubData orgId={orgId} canMaintain={canMaintain} />
       </Suspense>
     </div>
   )

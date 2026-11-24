@@ -95,6 +95,8 @@ export type DelegationStartResult =
       state: DaemonEntryPhase
       warnings: string[]
       chose?: string
+      /** Why a queued worker is not running yet, such as the workers it waits for. */
+      queuedReason?: string
     }
   | {
       ok: false
@@ -300,6 +302,7 @@ export type DaemonMethods = {
       accepted: boolean
       state: DaemonEntryPhase
       warnings: string[]
+      queuedReason?: string
     }
   }
   /** Starts a queued delegation Execution: profile, preflight, launch. */

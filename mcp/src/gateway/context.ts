@@ -310,12 +310,17 @@ async function buildContext(
     ? undefined
     : assignment?.structuredContent
   const manifestResult = readProjectManifest(process.cwd())
+  const manifestOrgMismatch =
+    manifestResult.status === 'ok' &&
+    manifestResult.manifest.organization !== deps.config.organizationId
+      ? `Project manifest (${manifestResult.path}) belongs to organization "${manifestResult.manifest.organization}", which does not match the caller's organization "${deps.config.organizationId}". Update .876/project.json to match this organization.`
+      : undefined
   const manifestError =
     manifestResult.status === 'invalid'
       ? `Invalid project manifest (${manifestResult.path}): ${manifestResult.error}`
-      : undefined
+      : manifestOrgMismatch
   const manifestProject =
-    manifestResult.status === 'ok'
+    manifestResult.status === 'ok' && !manifestOrgMismatch
       ? manifestResult.manifest.project
       : undefined
   const envProject = process.env.PROJECTS_PROJECT_ID?.trim() || undefined
@@ -359,7 +364,9 @@ async function buildContext(
         : undefined,
     guidance: async () => {
       const resolved = await run(deps, extra, 'context.guidance', {
-        repoContract: repoContractFromManifest(manifestResult),
+        repoContract: manifestOrgMismatch
+          ? 'stale'
+          : repoContractFromManifest(manifestResult),
         ...(issueProject ? { projectId: issueProject } : {}),
       })
       const defaults = ROLE_DEFAULTS[role]
@@ -412,6 +419,9 @@ async function buildContext(
 
   const blocks: { name: ContextSection; built: Built }[] = []
   const appended: NonNullable<CallToolResult['content']> = []
+  if (manifestOrgMismatch) {
+    appended.push({ type: 'text', text: `Warning: ${manifestOrgMismatch}` })
+  }
   for (const name of CONTEXT_SECTIONS) {
     if (!wanted(name)) continue
     const result =

@@ -1,6 +1,7 @@
 import {
   decodeRunFinalizationSnapshot,
   DOCS_MESSAGES,
+  isSemanticTaskClass,
   runStatusSchema,
 } from '@876/projects/contracts'
 import { getError } from '../../http/errors.js'
@@ -277,6 +278,31 @@ export async function completeRun(
           taskResolutions.set(alias, { ...resolution, taskId: alias })
         }
       }
+      // Tasks workers left open must not hold a finished Run: a human, a
+      // server-side finalization or an explicit request closes them as
+      // canceled and the finalization records them as unfinished work.
+      const unfinishedTasks: NonNullable<
+        typeof completionState.taskAttempts
+      >[number][] = []
+      if (
+        (body.result ?? 'completed') === 'completed' &&
+        (humanUserId || systemActor || body.recordOpenTasksUnfinished)
+      )
+        for (const task of completionState.taskAttempts ?? []) {
+          if (
+            !isSemanticTaskClass(task.taskClass) ||
+            ['completed', 'canceled'].includes(task.status)
+          )
+            continue
+          unfinishedTasks.push({ ...task })
+          task.status = 'canceled'
+          for (const alias of task.aliases ?? [task.id])
+            taskResolutions.set(alias, {
+              taskId: alias,
+              status: 'canceled',
+              reason: 'Left open by a worker when the Run finished.',
+            })
+        }
       const blockers = resolveResultCompletionBlockers(
         completionState,
         body.result ?? 'completed',
@@ -402,9 +428,12 @@ export async function completeRun(
         },
         finalization,
         unresolvedWorkSnapshot: {
-          tasks: (completionState.taskAttempts ?? []).filter(
-            (task) => !['completed', 'canceled'].includes(task.status)
-          ),
+          tasks: [
+            ...unfinishedTasks,
+            ...(completionState.taskAttempts ?? []).filter(
+              (task) => !['completed', 'canceled'].includes(task.status)
+            ),
+          ],
           checks: completionState.checks.filter(
             (check) => !['passed', 'waived'].includes(check.status)
           ),

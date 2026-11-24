@@ -26,10 +26,12 @@ export type DocsGapState = 'missing' | 'stub' | 'stale' | 'incomplete' | 'ok'
 export interface DocsGap {
   entityId: string
   entityKey: string
+  entityName: string
   kind: DocsUnitKind
   unitKey: string | null
   suggestedUnitKey: string
   state: DocsGapState
+  reason: string
   missingFields: string[]
   paths: string[]
   rule: string
@@ -54,8 +56,29 @@ const GAP_STATE_RANK: Record<Exclude<DocsGapState, 'ok'>, number> = {
 interface EntityRow {
   id: string
   key: string
+  name?: string | null
   kind: string
   parentEntityId: string | null
+}
+
+function buildGapReason(
+  state: Exclude<DocsGapState, 'ok'>,
+  kind: DocsUnitKind,
+  requires: string,
+  missingFields: readonly string[]
+): string {
+  switch (state) {
+    case 'missing':
+      return requires.trim() || `No ${kind} documentation page covers this entity.`
+    case 'stub':
+      return 'Page exists only as a stub and has not been written yet.'
+    case 'stale':
+      return 'Source files changed since this page was last written.'
+    case 'incomplete':
+      return missingFields.length > 0
+        ? `Missing required fields: ${missingFields.join(', ')}.`
+        : 'Page is missing required documentation content.'
+  }
 }
 
 function collectTargetEntities(
@@ -225,6 +248,7 @@ export async function computeDocsGaps(input: {
       select: {
         id: true,
         key: true,
+        name: true,
         kind: true,
         parentEntityId: true,
       },
@@ -378,10 +402,17 @@ export async function computeDocsGaps(input: {
         allGaps.push({
           entityId: entity.id,
           entityKey: entity.key,
+          entityName: entity.name?.trim() || entity.key,
           kind: evalReq.kind,
           unitKey: matchingPage?.unitKey ?? null,
           suggestedUnitKey: evalReq.suggestedUnitKey,
           state,
+          reason: buildGapReason(
+            state,
+            evalReq.kind,
+            evalReq.requires,
+            missingFields
+          ),
           missingFields,
           paths: evalReq.paths.slice(0, 20),
           rule: evalReq.rule,

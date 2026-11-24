@@ -31,12 +31,14 @@ const input = () => ({
 })
 
 describe('daemon service', () => {
-  it('writes a systemd user unit that restarts on failure', async () => {
+  it('writes a systemd user unit that always restarts, leaves workers running and drops session variables', async () => {
     const file = await installService({ ...input(), platform: 'linux' })
     expect(file).toBe(systemdUnitPath(home))
     const unit = await readFile(file, 'utf8')
     expect(unit).toContain('ExecStart=/usr/bin/node /opt/eight76/daemon.js')
-    expect(unit).toContain('Restart=on-failure')
+    expect(unit).toContain('Restart=always')
+    expect(unit).toContain('KillMode=process')
+    expect(unit).toMatch(/UnsetEnvironment=.*CLAUDE_CONFIG_DIR/)
     expect(calls).toEqual([
       'systemctl --user daemon-reload',
       'systemctl --user enable --now eight76-daemon.service',

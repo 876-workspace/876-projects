@@ -87,10 +87,12 @@ const gapsData: DocsGapsResponse = {
     {
       entityId: 'entity',
       entityKey: 'api',
+      entityName: 'Projects API',
       kind: 'module',
       unitKey: null,
       suggestedUnitKey: 'module:api/server',
       state: 'missing',
+      reason: 'Publish a module page covering this code.',
       missingFields: [],
       paths: ['api/server.ts', 'api/index.ts'],
       rule: 'module',
@@ -98,10 +100,12 @@ const gapsData: DocsGapsResponse = {
     {
       entityId: 'entity',
       entityKey: 'api',
+      entityName: 'Projects API',
       kind: 'endpoint',
       unitKey: 'endpoint:api/users',
       suggestedUnitKey: 'endpoint:api/users',
       state: 'incomplete',
+      reason: 'Missing required fields: auth, permissions.',
       missingFields: ['auth', 'permissions'],
       paths: ['api/users.routes.ts'],
       rule: 'endpoint',
@@ -178,8 +182,8 @@ it('reads gaps without write scope and formats gaps, missing fields, unbound ent
   expect(response.content[0].text).toBe(
     [
       'Depth: standard. 1 missing, 0 stubs, 0 stale, 1 incomplete, 4 complete.',
-      'missing module module:api/server — api — api/server.ts, api/index.ts',
-      'incomplete endpoint endpoint:api/users — api — api/users.routes.ts',
+      'missing module module:api/server — api (Projects API) — Publish a module page covering this code. [api/server.ts, api/index.ts]',
+      'incomplete endpoint endpoint:api/users — api (Projects API) — Missing required fields: auth, permissions. [api/users.routes.ts]',
       '  missing fields: auth, permissions',
       'Not bound to source: unbound-api',
       'Templates:',
@@ -904,4 +908,122 @@ it('routes docs.archive, docs.restore and docs.delete through client.docs and re
   })
   expect(denied.isError).toBe(true)
   expect(archiveSpy).not.toHaveBeenCalled()
+})
+
+it('allows a worker with a documentation Brief to call docs.write only within its project and path scope', async () => {
+  const dir = await directory()
+  await mkdir(join(dir, 'apps/api/docs'), { recursive: true })
+  await mkdir(join(dir, 'apps/api/billing'), { recursive: true })
+  await writeFile(join(dir, 'apps/api/docs/guide.ts'), 'export const a = 1')
+  await writeFile(join(dir, 'apps/api/docs/secret.ts'), 'export const s = 2')
+  await writeFile(join(dir, 'apps/api/billing/inv.ts'), 'export const b = 3')
+  vi.stubEnv('INIT_CWD', dir)
+
+  const { client } = createClient()
+  const writeSpy = vi.spyOn(client.docs, 'writeUnits').mockResolvedValue({
+    data: {
+      published: [
+        {
+          unitKey: 'concept:apps/api/guide',
+          pageId: 'dpg_1',
+          status: 'draft',
+          missingFields: [],
+          findings: [],
+        },
+      ],
+      errors: [],
+      replayed: false,
+      approvalEnabled: false,
+      depth: 'standard',
+    },
+    error: null,
+  })
+  vi.spyOn(client.agentSessions, 'retrieve').mockResolvedValue({
+    data: { runId: 'run_1' } as never,
+    error: null,
+  })
+
+  const docWorkerConfig = {
+    ...config,
+    principal: {
+      role: 'worker' as const,
+      briefKind: 'documentation',
+      briefScopePaths: ['apps/api/docs/**'],
+      briefForbiddenPaths: ['apps/api/docs/secret.ts'],
+      grant: { projectId: 'prj_1', runId: 'run_1', executionId: 'exec_doc' },
+      capabilities: null,
+      expiresAt: Math.floor(Date.now() / 1000) + 3600,
+    },
+  }
+  const { server, tools } = registry()
+  registerDocsUnitTools(server, client, docWorkerConfig)
+
+  const makeUnit = (path: string) => ({
+    unitKey: 'concept:apps/api/guide',
+    kind: 'concept' as const,
+    title: 'How guide works',
+    summary: 'Explains the guide.',
+    fields: {},
+    sections: [{ heading: 'Overview', markdown: 'Guide details.' }],
+    sources: [{ path }],
+    confidence: 'observed' as const,
+  })
+
+  // In-scope write succeeds.
+  const ok = await tools.get('docs.write')!.handler({
+    project: 'prj_1',
+    units: [makeUnit('apps/api/docs/guide.ts')],
+  })
+  expect(ok.isError).not.toBe(true)
+  expect(writeSpy).toHaveBeenCalledTimes(1)
+
+  // Out-of-scope path denied.
+  writeSpy.mockClear()
+  const outsidePath = await tools.get('docs.write')!.handler({
+    project: 'prj_1',
+    units: [makeUnit('apps/api/billing/inv.ts')],
+  })
+  expect(outsidePath.isError).toBe(true)
+  expect(outsidePath.content[0]!.text).toContain('outside the documentation Brief')
+  expect(writeSpy).not.toHaveBeenCalled()
+
+  // Forbidden path denied.
+  const forbiddenPath = await tools.get('docs.write')!.handler({
+    project: 'prj_1',
+    units: [makeUnit('apps/api/docs/secret.ts')],
+  })
+  expect(forbiddenPath.isError).toBe(true)
+  expect(writeSpy).not.toHaveBeenCalled()
+
+  // Different project denied.
+  vi.spyOn(client.projects, 'retrieve').mockResolvedValue({
+    data: { id: 'prj_other' } as never,
+    error: null,
+  })
+  const wrongProject = await tools.get('docs.write')!.handler({
+    project: 'OTHER',
+    units: [makeUnit('apps/api/docs/guide.ts')],
+  })
+  expect(wrongProject.isError).toBe(true)
+  expect(writeSpy).not.toHaveBeenCalled()
+
+  // Non-documentation worker is denied docs.write even for matching project/path.
+  const implRegistry = registry()
+  registerDocsUnitTools(implRegistry.server, client, {
+    ...config,
+    principal: {
+      role: 'worker',
+      briefKind: 'implementation',
+      briefScopePaths: ['apps/api/docs/**'],
+      grant: { projectId: 'prj_1', runId: 'run_1', executionId: 'exec_impl' },
+      capabilities: null,
+      expiresAt: Math.floor(Date.now() / 1000) + 3600,
+    },
+  })
+  const implDenied = await implRegistry.tools.get('docs.write')!.handler({
+    project: 'prj_1',
+    units: [makeUnit('apps/api/docs/guide.ts')],
+  })
+  expect(implDenied.isError).toBe(true)
+  expect(writeSpy).not.toHaveBeenCalled()
 })

@@ -114,15 +114,30 @@ export function parseHarnessEnd(input: QuotaParseInput): QuotaParse {
     if (quotaLine) {
       const now = input.now ?? Math.floor(Date.now() / 1000)
       const buckets = input.buckets ?? createBucketMap()
-      const bucket = buckets.bucketOf(input.launch.harness, input.launch.model)
+      // A launch on one model can hit another bucket's limit (an agy session
+      // on a Gemini model that calls a Claude model); when the error names the
+      // model that ran out, that model's bucket is the one that is spent.
+      const named = /quota reached for (?!this model|model\b)([^.…]+?)\s*\./i.exec(
+        quotaLine
+      )?.[1]
+      const namedBucket = named
+        ? buckets.bucketOf(
+            input.launch.harness,
+            named.trim().toLowerCase().replace(/\s+/g, '-')
+          )
+        : null
+      const bucket =
+        namedBucket && namedBucket !== input.launch.harness
+          ? namedBucket
+          : buckets.bucketOf(input.launch.harness, input.launch.model)
       // The reset may sit on the quota line or on a line after it.
       const context = lines.slice(lines.indexOf(quotaLine)).join(' ')
       const resetsAt =
         parseQuotaReset(quotaLine, now, { timeZone: input.timeZone }) ??
         parseQuotaReset(context, now, { timeZone: input.timeZone })
-      const named = matcher.window?.(quotaLine) ?? null
+      const namedWindow = matcher.window?.(quotaLine) ?? null
       const inferred =
-        named === null && resetsAt !== null
+        namedWindow === null && resetsAt !== null
           ? inferWindowKind(
               buckets.windowsOf(input.launch.harness, bucket),
               resetsAt - now
@@ -132,8 +147,8 @@ export function parseHarnessEnd(input: QuotaParseInput): QuotaParse {
         class: 'quota',
         bucket,
         ...(resetsAt !== null ? { resetsAt } : {}),
-        ...(named
-          ? { windowKind: named }
+        ...(namedWindow
+          ? { windowKind: namedWindow }
           : inferred
             ? { windowKind: inferred.kind, windowInferred: inferred.inferred }
             : {}),

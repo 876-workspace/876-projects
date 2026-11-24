@@ -3,7 +3,7 @@ import { spawn as nodeSpawn } from 'node:child_process'
 import { existsSync } from 'node:fs'
 import { mkdir, readFile, stat, writeFile } from 'node:fs/promises'
 import { hostname } from 'node:os'
-import { dirname, join, resolve } from 'node:path'
+import { basename, dirname, join, resolve } from 'node:path'
 import { parse as parseToml } from 'smol-toml'
 import {
   CATALOG_LAUNCH_IDS,
@@ -1430,7 +1430,43 @@ export async function runPreflight(
     }
   }
 
+  if (profile.harness === 'claude') {
+    const missing = await claudeProfileMissingMcp(profile, cwd, host)
+    if (missing) warnings.push(missing)
+  }
+
   return withUsage({ ok: true, harnessVersion })
+}
+
+/**
+ * Warns when the Claude config a profile runs under registers no 876 MCP
+ * server: such a worker runs but never reaches 876 and is later reported as
+ * a failed start.
+ */
+export async function claudeProfileMissingMcp(
+  profile: { env?: Record<string, string> },
+  cwd: string,
+  host: HostEnvironment
+): Promise<string | null> {
+  const dir =
+    profile.env?.CLAUDE_CONFIG_DIR ??
+    process.env.CLAUDE_CONFIG_DIR ??
+    join(host.homeDir, '.claude')
+  const files = [
+    join(dir, '.claude.json'),
+    ...(basename(dir) === '.claude' ? [join(dirname(dir), '.claude.json')] : []),
+    join(cwd, '.mcp.json'),
+  ]
+  let read = false
+  for (const file of files) {
+    const text = await readFile(file, 'utf8').catch(() => null)
+    if (text === null) continue
+    read = true
+    if (/876[-_ ]?projects/i.test(text)) return null
+  }
+  return read
+    ? `Warning: no 876 MCP server is registered in ${dir} or ${cwd}/.mcp.json, so a Claude worker with this profile would run without reaching 876. Run eight76 setup for this config directory.`
+    : null
 }
 
 /**

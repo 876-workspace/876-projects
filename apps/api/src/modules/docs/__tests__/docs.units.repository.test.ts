@@ -330,6 +330,12 @@ it('records each refusal on the Execution and escalates on the second', async ()
   expect(
     tx.activityEvent.create.mock.calls.map(([args]) => args.data.eventType)
   ).toEqual(['docs.unit-refused', 'docs.unit-refused', 'docs.unit-escalated'])
+  expect(
+    tx.activityEvent.create.mock.calls.every(
+      ([args]) =>
+        args.data.actorType === 'agent' && args.data.actorId === 'exec_1'
+    )
+  ).toBe(true)
 })
 
 it('rejects writing into an archived unit page while still storing other units in the batch', async () => {

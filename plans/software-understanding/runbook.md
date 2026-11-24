@@ -5,7 +5,7 @@ Orchestrator: one session on hz-main. Workers edit and report; the orchestrator 
 | Phase | Needs | Worker | Where | Status |
 |---|---|---|---|---|
 | Research | — | Gemini Neon ×4 (agy, agy2, agy3) | hz-main | all four reports applied |
-| 1 Workers | — | claude-sonnet (high) | hz-main | running |
+| 1 Workers | — | claude-sonnet (high) | hz-main | reviewed; commits with Phase 2; live checks and full typecheck pending |
 | 2 Docs publishing | — | neon xhigh (agy) | hz-main | running |
 | DB 1 Rules and IDs | — | claude-sonnet (high) | hz-main | accepted; full typecheck pending |
 | DB 2 Census | — | neon xhigh | hz-main | running |
@@ -34,8 +34,8 @@ Neon xhigh fixes by default; Sonnet only for security, tenancy or the daemon. On
 | Phase 1 | 111, 112, 113, 114, 128, 131, 136, 138, 159 | running |
 | Phase 2 | 130, 135, 137 | running |
 | A | 97, 125, 126 | running |
-| B, after Phase 2 (owns mcp/src) | 158, 120 | queued |
-| C, after Phase 1 (owns the daemon and CLI) | 107, 108, 109, 115, 116, 117, 118 | queued |
+| B, after Phase 2 (owns mcp/src) | 158, 120, 161 | queued |
+| C, after Phase 1 (owns the daemon and CLI) | 107, 108, 109, 115, 116, 117, 118, 160 | queued |
 | Check and close | 4, 59, 88, 98, 101, 124 | queued |
 | Omitted by the owner: fleet, quota, resources | 1, 105, 119, 129 | not in this work |
 | Other sessions' branches | 100, 103 | check before touching |

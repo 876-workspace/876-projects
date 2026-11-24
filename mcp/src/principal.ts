@@ -20,6 +20,9 @@ export interface DelegationPrincipal {
   role: 'worker' | 'orchestrator'
   readIssueIds?: string[]
   extraIssueGrants?: { issueId: string; capability: string }[]
+  briefKind?: string | null
+  briefScopePaths?: string[]
+  briefForbiddenPaths?: string[]
   grant: AgentResourceScope
   /** Null means the full worker capability set. */
   capabilities: AgentCapability[] | null
@@ -60,6 +63,13 @@ export async function resolveDelegationPrincipal(
       : {}),
     ...(claims.extraIssueGrants !== undefined
       ? { extraIssueGrants: claims.extraIssueGrants }
+      : {}),
+    ...(claims.briefKind !== undefined ? { briefKind: claims.briefKind } : {}),
+    ...(claims.briefScopePaths !== undefined
+      ? { briefScopePaths: claims.briefScopePaths }
+      : {}),
+    ...(claims.briefForbiddenPaths !== undefined
+      ? { briefForbiddenPaths: claims.briefForbiddenPaths }
       : {}),
     grant: {
       projectId: claims.projectId,

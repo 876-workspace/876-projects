@@ -8,6 +8,7 @@ import type {
 import { Prisma } from '../../db/generated/prisma/client.js'
 import { generateId } from '../../platform/ids.js'
 import { nowUnixSeconds, toDbUnixSeconds } from '../../platform/timestamps.js'
+import { ensureDefaultProjectConfig } from '../docs/docs.project-config.repository.js'
 import {
   diffProjectEvents,
   recordProjectEvents,
@@ -195,6 +196,11 @@ export async function create(params: {
           select: { members: true },
         },
       },
+    })
+    await ensureDefaultProjectConfig(tx, {
+      tenantId: params.tenantId,
+      projectId: params.id,
+      now: params.createdAt,
     })
     if (leadTeamId) {
       await tx.projectTeam.create({

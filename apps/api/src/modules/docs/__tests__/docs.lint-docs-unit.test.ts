@@ -234,6 +234,57 @@ describe('lintDocsUnit', () => {
         })
       ).not.toContain('DW-06e')
     })
+    it('refuses file and folder paths as titles for every kind, including module, with a teaching message', () => {
+      const pathTitles: Array<[DocsUnitKind, string]> = [
+        ['module', 'apps/invoice-web/src/features/invoices'],
+        ['module', 'apps/api'],
+        ['symbol', './packages/billing/src/invoices.ts'],
+        ['runbook', '../scripts/deploy.sh'],
+        ['concept', 'billing/invoices/create'],
+        ['feature', 'billing/invoices'],
+        ['endpoint', 'invoice.service.ts'],
+        ['module', 'src\\features\\docs'],
+        ['overview', 'Guide for schema.prisma'],
+      ]
+      for (const [kind, title] of pathTitles) {
+        const finding = lint({
+          kind,
+          unitKey: `${kind}:apps/api/x`,
+          title,
+          sections: [],
+        }).find((f) => f.ruleId === 'DW-06e')
+        expect(finding, `${kind}: ${title}`).toMatchObject({
+          ruleId: 'DW-06e',
+          severity: 'error',
+          section: 'title',
+        })
+        expect(finding?.message, `${kind}: ${title}`).toContain(
+          'file or folder path'
+        )
+        expect(finding?.message, `${kind}: ${title}`).toContain('sources')
+      }
+      expect(
+        lint({
+          kind: 'module',
+          unitKey: 'module:apps/api/x',
+          title: 'Billing module',
+          fields: { sidebarLabel: 'apps/api/billing' },
+          sections: [],
+        }).find((f) => f.ruleId === 'DW-06e')
+      ).toMatchObject({ section: 'sidebarLabel', severity: 'error' })
+    })
+    it('does not flag plain slash pairs or dotted product names as file paths', () => {
+      for (const title of [
+        'Next.js app router',
+        'Node.js runtime settings',
+        'Read/write permissions',
+        'CI/CD pipeline',
+        'HTTP/2 connections',
+        'OAuth/OIDC sign-in',
+      ]) {
+        expect(rules({ title }), title).not.toContain('DW-06e')
+      }
+    })
   })
 
   describe('DW-06 title shape and words (warning)', () => {

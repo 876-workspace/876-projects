@@ -103,6 +103,10 @@ export type RunDaemonOptions = {
   usage?: DelegationContext['usage']
   timing?: EngineOptions['timing']
   readMeminfo?: EngineOptions['readMeminfo']
+  /** Give each worker its own systemd scope; the installed daemon turns this on. */
+  workerScopes?: boolean
+  /** Most managed workers at once; the installed daemon passes the machine's limit. */
+  maxWorkers?: number
   heavyCapacity?: () => Promise<Capacity>
   heavyScan?: ProcScanner
 }
@@ -380,6 +384,10 @@ export async function runDaemon(
     }),
     timing: options.timing,
     readMeminfo: options.readMeminfo,
+    workerScopes: options.workerScopes ?? false,
+    ...(options.maxWorkers !== undefined
+      ? { maxWorkers: options.maxWorkers }
+      : {}),
     resolveT3Thread: (cwd) =>
       matchT3ThreadByCwd(options.homeDir, cwd, {
         log: (message) => void log(message),

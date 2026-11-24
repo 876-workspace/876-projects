@@ -83,6 +83,8 @@ type StoredExecution = {
   harnessKey?: string | null
   rawModelIdentifier?: string | null
   continuationNote?: string | null
+  /** What `eight76 delegate --after` recorded when the delegation was created. */
+  after?: string[]
 }
 
 /** A Projects API double that records writes; cast once at this boundary. */
@@ -213,6 +215,19 @@ function fakeApi(
           },
         },
         delegations: {
+          list: async (
+            _org: string,
+            _parent: string,
+            query: { taskId?: string }
+          ) =>
+            ok({
+              data: [...store.values()]
+                .filter((execution) => execution.id === query.taskId)
+                .map((execution) => ({
+                  executionId: execution.id,
+                  ...(execution.after ? { after: execution.after } : {}),
+                })),
+            }),
           create: async (_org: string, body: Record<string, unknown>) => {
             created.push(body)
             const id = `exec_fallback_${created.length}`
@@ -1168,6 +1183,38 @@ if (args.includes('gpt-5.4')) {
       expect(launched.args).toContain('text')
       expect(launched.args).not.toContain('stream-json')
     }, 20_000)
+
+    it('hands the recorded --after list to the launch so the worker waits', async () => {
+      const launched: { after?: string[] }[] = []
+      const fakeEngine = {
+        launch: vi.fn(async (params: { after?: string[] }) => {
+          launched.push(params)
+          return { accepted: true, state: 'queued' as const, warnings: [] }
+        }),
+      } as unknown as Engine
+      await writeProfilesConfig({ homeDir: home } as HostEnvironment, {
+        profiles: { claude_tap: { harness: 'claude', model: 'sonnet' } },
+      })
+      const fake = fakeApi([
+        {
+          ...initial,
+          rawProfile: 'claude_tap',
+          after: ['agex_first'],
+        },
+      ])
+      const result = await startDelegation({
+        api: fake.api,
+        engine: fakeEngine,
+        homeDir: home,
+        env,
+        usage: hermeticUsage(fake),
+        probes: { ...PROBES, listModels: async () => ['sonnet'] },
+        executionId: 'exec_initial',
+        cwd: work,
+      })
+      expect(result).toMatchObject({ ok: true, state: 'queued' })
+      expect(launched[0]?.after).toEqual(['agex_first'])
+    })
 
     it('caches project liveCapture policy for 60s and falls back to tool-metadata when unreadable', async () => {
       let currentTime = 1_700_000_000

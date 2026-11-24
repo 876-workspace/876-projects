@@ -1,4 +1,5 @@
 import {
+  isPathWithinBriefScope,
   ROLE_CAPABILITIES,
   type AgentCapability,
 } from '@876/projects/agent-authority'
@@ -14,6 +15,7 @@ import {
 import { retrieveSession } from '../harness-sessions/index.js'
 import { listRunTasks } from '../run-tasks/index.js'
 import { retrieve as retrieveIssue } from '../issues/index.js'
+import { retrieve as retrieveProject } from '../projects/index.js'
 import { retrieveBrief, retrieveStep } from './delivery.plan-service.js'
 import {
   listReportsByExecution,
@@ -107,6 +109,17 @@ function resolveDelegatedScope(
       canWriteIssue(organizationId, grant, issueRef),
     orchestrator: grant.scopeRole === 'orchestrator',
   }
+}
+
+async function matchesGrantedProject(
+  organizationId: string,
+  grant: DelegationTokenClaims,
+  projectRef: unknown
+): Promise<boolean> {
+  if (typeof projectRef !== 'string' || !projectRef) return false
+  if (projectRef === grant.projectId) return true
+  const project = await retrieveProject(organizationId, projectRef)
+  return !project.error && project.data.id === grant.projectId
 }
 
 /** Exact route allowlist. Operator routes remain denied even when MCP policy is bypassed. */
@@ -730,9 +743,74 @@ async function authorizeGrantedWorkerRequest(
       ? scope.canReadIssue(input.params.issueRef)
       : scope.canWriteIssue(input.params.issueRef)
   }
+  if (route === 'POST /projects/:projectId/docs/units') {
+    if (
+      !(await matchesGrantedProject(
+        input.organizationId,
+        grant,
+        input.params.projectId
+      ))
+    )
+      return false
+    if (
+      input.body.executionId !== undefined &&
+      input.body.executionId !== grant.executionId
+    )
+      return false
+    if (orchestrator) {
+      if (!allowed('documentation.manage')) return false
+      input.body.executionId ??= grant.executionId
+      return true
+    }
+    if (
+      grant.briefKind !== 'documentation' ||
+      !(allowed('documentation.propose') || allowed('documentation.manage'))
+    )
+      return false
+    const units = input.body.units
+    if (!Array.isArray(units) || units.length === 0) return false
+    const scopeSpec = {
+      scopePaths: grant.briefScopePaths ?? [],
+      forbiddenPaths: grant.briefForbiddenPaths ?? [],
+    }
+    for (const unit of units) {
+      if (typeof unit !== 'object' || unit === null) return false
+      const sources = (unit as { sources?: unknown }).sources
+      if (!Array.isArray(sources) || sources.length === 0) return false
+      for (const source of sources) {
+        const sourcePath =
+          typeof source === 'object' && source !== null
+            ? (source as { path?: unknown }).path
+            : undefined
+        if (
+          typeof sourcePath !== 'string' ||
+          !isPathWithinBriefScope(sourcePath, scopeSpec)
+        )
+          return false
+      }
+    }
+    input.body.executionId ??= grant.executionId
+    return true
+  }
+  if (
+    [
+      'POST /projects/:projectId/docs/check',
+      'GET /projects/:projectId/docs/gaps',
+      'GET /projects/:projectId/docs/pages',
+      'GET /projects/:projectId/docs/pages/by-key',
+      'GET /projects/:projectId/docs/pages/:pageRef',
+      'GET /projects/:projectId/docs/catalog',
+      'GET /projects/:projectId/docs/search',
+    ].includes(route)
+  )
+    return (
+      allowed('documentation.read') &&
+      matchesGrantedProject(input.organizationId, grant, input.params.projectId)
+    )
   if (route === 'GET /projects/:projectId')
     return (
-      allowed('projects.read') && input.params.projectId === grant.projectId
+      allowed('projects.read') &&
+      matchesGrantedProject(input.organizationId, grant, input.params.projectId)
     )
   if (route === 'POST /delivery/harness-sessions')
     return (

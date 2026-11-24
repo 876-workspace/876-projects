@@ -31,6 +31,34 @@ describe('classifyExit', () => {
     ).toMatchObject({ endReason: 'exited-without-report' })
   })
 
+  it('marks a managed worker whose exit nobody saw and that filed no report as lost', () => {
+    expect(
+      classifyExit(facts({ exitKnown: false, exitCode: null, connected: true }))
+    ).toMatchObject({ runtimeStatus: 'lost', endReason: 'lost' })
+  })
+
+  it('keeps a worker lost-proof once it filed a report or did work', () => {
+    expect(
+      classifyExit(
+        facts({ exitKnown: false, exitCode: null, reportResult: 'completed' })
+      )
+    ).toMatchObject({ runtimeStatus: 'exited' })
+    expect(
+      classifyExit(
+        facts({ exitKnown: false, exitCode: null, worked: true })
+      )
+    ).toMatchObject({ runtimeStatus: 'exited' })
+  })
+
+  it('does not report a worker that edited files as a startup failure', () => {
+    expect(
+      classifyExit(facts({ connected: false, worked: false }))
+    ).toMatchObject({ runtimeStatus: 'startup_failed' })
+    expect(
+      classifyExit(facts({ connected: false, worked: true }))
+    ).toMatchObject({ runtimeStatus: 'exited' })
+  })
+
   it('reuses the worker end classification for usage limits', () => {
     expect(
       classifyExit(

@@ -744,6 +744,52 @@ const PLACEHOLDER_TEXT =
 
 const HTTP_METHOD = /\b(?:GET|POST|PUT|PATCH|DELETE|HEAD|OPTIONS)\b/
 const URL_PATH = /(?:^|[\s("'])(\/[\w{}:.-]+(?:\/[\w{}:.-]*)*)/
+const DOTTED_PRODUCT_NAMES = new Set([
+  'next.js',
+  'node.js',
+  'vue.js',
+  'react.js',
+  'three.js',
+  'd3.js',
+  'chart.js',
+  'express.js',
+  'nuxt.js',
+  'svelte.js',
+  'preact.js',
+  'alpine.js',
+  'nest.js',
+  'ember.js',
+  'solid.js',
+])
+const RELATIVE_PREFIX_PATH =
+  /(?:^|[\s("'`])(\.{1,2}\/[\w.@-]+(?:\/[\w.@-]*)*)/
+const WINDOWS_PATH = /(?:^|[\s("'`])([A-Za-z0-9._-]+\\[\w.\\@-]+)/
+const REPO_ROOT_PATH =
+  /(?:^|[\s("'`])((?:apps|packages|src|lib|mcp|sdk|cli|features|modules|components|routes|services|pages|app|api|db|prisma|scripts|config|server|client|internal|cmd|web|public|tests?|__tests__)\/[\w.@-]+(?:\/[\w.@-]*)*)/
+const MULTI_SEGMENT_PATH = /(?:^|[\s("'`])([\w.@-]+(?:\/[\w.@-]+){2,})/
+const CODE_FILE_NAME =
+  /(?:^|[\s("'`])([\w./@-]+\.(?:tsx?|jsx?|mjs|cjs|mts|cts|py|go|rb|rs|java|kt|swift|sql|prisma|ya?ml|json|toml|ini|env|sh|bash|zsh|css|scss|less|html|md|mdx|xml|graphql|gql|proto))(?=$|[\s)"'`,.:;!?])/gi
+const WHOLE_LOWER_PATH = /^\.?[a-z0-9][a-z0-9._-]*\/[a-z0-9][a-z0-9._-]*$/
+
+function filePathInTitle(text: string): string | null {
+  const trimmed = text.trim()
+  const prefixed = trimmed.match(RELATIVE_PREFIX_PATH)?.[1]
+  if (prefixed) return prefixed
+  const win = trimmed.match(WINDOWS_PATH)?.[1]
+  if (win) return win
+  const root = trimmed.match(REPO_ROOT_PATH)?.[1]
+  if (root) return root
+  const multi = trimmed.match(MULTI_SEGMENT_PATH)?.[1]
+  if (multi) return multi
+  for (const match of trimmed.matchAll(CODE_FILE_NAME)) {
+    const candidate = match[1]
+    if (candidate && !DOTTED_PRODUCT_NAMES.has(candidate.toLowerCase())) {
+      return candidate
+    }
+  }
+  if (WHOLE_LOWER_PATH.test(trimmed)) return trimmed
+  return null
+}
 
 const BANNED_TITLE_WORDS =
   /\b(?:endpoints?|routes?|routers?|controllers?|handlers?|services?|evaluators?|BFF|modules?|helpers?)\b/i
@@ -1275,7 +1321,7 @@ export function lintDocsUnit(
   for (const { section, text } of titles) {
     const method = text.match(HTTP_METHOD)?.[0]
     const path = text.match(URL_PATH)?.[1]
-    if (method || path)
+    if (method || path) {
       add(
         'DW-06e',
         'error',
@@ -1284,6 +1330,19 @@ export function lintDocsUnit(
         `Title "${text}" names an HTTP method or path. Title the page by what it does, for example "Retrieve fleet status", and keep the method and path in the method and path fields.`,
         `Retitle it like "${titleExample}" and keep "${method ?? path}" in the method and path fields.`
       )
+      continue
+    }
+    const filePath = filePathInTitle(text)
+    if (filePath) {
+      add(
+        'DW-06e',
+        'error',
+        section,
+        filePath,
+        `Title "${text}" is or contains a file or folder path ("${clip(filePath)}"). Titles must name what the page explains or lets a reader do in plain words, for example "${titleExample}". Put file and folder paths in the sources field instead.`,
+        `Retitle it like "${titleExample}" and move "${clip(filePath)}" to sources.`
+      )
+    }
   }
   if (input.title !== undefined) {
     const title = input.title.trim()

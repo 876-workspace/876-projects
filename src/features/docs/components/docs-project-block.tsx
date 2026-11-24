@@ -149,11 +149,18 @@ function CardGrid({ cards }: { cards: readonly Card[] }) {
   )
 }
 
+export type DocsEmptyProjectMaintainerDetail = {
+  summary: string
+  maintainHref: string
+  createHref: string
+}
+
 /**
  * One Project's block of the Docs catalog (D27): its name, a Start here row, a
  * card per product and a Reference row. Never the Project's work-tracking
- * description (D03), and no page counts. Renders nothing for a Project with no
- * visible pages.
+ * description (D03), and no page counts. For a Project with no visible pages,
+ * shows its name, "No pages yet", and — for maintainers only — what is missing,
+ * without inventing pages or empty categories.
  *
  * `base` is the Project's docs base (`/projects/{id}/docs`).
  */
@@ -161,19 +168,68 @@ export function DocsProjectBlock({
   catalog,
   base,
   headingHref,
+  emptyMaintainerDetail,
 }: {
   catalog: DocsCatalog
   base: string
   /** Makes the Project name a link (the hub links it to the Project's Docs). */
   headingHref?: string
+  /** Maintainer-only missing details shown when the Project has no pages yet. */
+  emptyMaintainerDetail?: DocsEmptyProjectMaintainerDetail | null
 }) {
   const mode = useDocsLayerMode()
-  if (!catalogHasPages(catalog)) return null
+  const headingId = `docs-project-${catalog.project.id}`
+  if (!catalogHasPages(catalog)) {
+    return (
+      <section aria-labelledby={headingId} className="flex flex-col gap-2">
+        <header>
+          <h2
+            id={headingId}
+            className="text-fg text-heading font-semibold tracking-tight"
+          >
+            {headingHref ? (
+              <Link
+                href={withLayerModeHref(headingHref, mode)}
+                className="hover:underline"
+              >
+                {catalog.project.name}
+              </Link>
+            ) : (
+              catalog.project.name
+            )}
+          </h2>
+        </header>
+        <div className="border-line rounded-lg border border-dashed px-4 py-3">
+          <p className="text-fg-muted text-small">No pages yet</p>
+          {emptyMaintainerDetail ? (
+            <div className="mt-2 flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
+              <p className="text-fg-muted text-small">
+                {emptyMaintainerDetail.summary}
+              </p>
+              <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                <Link
+                  href={emptyMaintainerDetail.maintainHref}
+                  className="text-fg text-small focus-visible:outline-info rounded-sm underline underline-offset-4 focus-visible:outline-2"
+                >
+                  Maintain
+                </Link>
+                <Link
+                  href={emptyMaintainerDetail.createHref}
+                  className="text-fg text-small focus-visible:outline-info rounded-sm underline underline-offset-4 focus-visible:outline-2"
+                >
+                  Create page
+                </Link>
+              </div>
+            </div>
+          ) : null}
+        </div>
+      </section>
+    )
+  }
   const start = startHereCards(catalog, base, mode)
   const products = catalog.products.filter(productHasPages)
   const reference = referenceCards(catalog, base, mode)
   const internals = internalsCards(catalog, base, mode)
-  const headingId = `docs-project-${catalog.project.id}`
   return (
     <section aria-labelledby={headingId} className="flex flex-col gap-5">
       <header>

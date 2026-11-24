@@ -23,6 +23,7 @@ const { prisma, repository, service, eventWrite, aiCatalog } = vi.hoisted(
       createExecution: vi.fn(),
       updateExecutionSnapshot: vi.fn(),
       createDelegationToken: vi.fn(),
+      listBriefPhaseIssueIds: vi.fn(async (..._args: unknown[]): Promise<string[]> => []),
       retrieveDelegationTokenByHash: vi.fn(),
       retrieveDelegationTokenBySourceRef: vi.fn(),
       listLiveDelegationTokensByExecution: vi.fn(),
@@ -190,6 +191,36 @@ describe('delegation tokens', () => {
     expect(repository.createDelegationToken).toHaveBeenCalledWith(
       expect.objectContaining({ runId: 'imprun_1', issueIds: ['iss_child'] })
     )
+  })
+
+  it('lets the worker read the Run Issue and the Issues its Brief phase lists, nothing else', async () => {
+    repository.retrieveExecution.mockResolvedValue(
+      executionRow({ assignedIssueId: 'iss_child', briefId: 'impbrf_1' })
+    )
+    repository.listBriefPhaseIssueIds.mockResolvedValue([
+      'iss_child',
+      'iss_listed',
+    ])
+    repository.createDelegationToken.mockImplementation(async (params) => ({
+      ...tokenRow(),
+      ...params,
+    }))
+    const result = await delegationService.issueDelegationToken(
+      'org_1',
+      'agex_child',
+      {}
+    )
+    expect(result.error).toBeNull()
+    expect(repository.listBriefPhaseIssueIds).toHaveBeenCalledWith(
+      'ten_1',
+      'impbrf_1'
+    )
+    const stored = repository.createDelegationToken.mock.calls[0][0] as {
+      issueIds: string[]
+      readIssueIds: string[]
+    }
+    expect(stored.issueIds).toEqual(['iss_child'])
+    expect(stored.readIssueIds.sort()).toEqual(['iss_1', 'iss_listed'])
   })
 
   it('rejects capability grants outside the worker set', async () => {
@@ -489,6 +520,29 @@ describe('delegation tokens', () => {
       projectId: 'prj_1',
       runId: 'imprun_1',
       issueIds: ['iss_1'],
+    })
+  })
+
+  it('includes brief kind and path scope on verified claims when the execution has a Brief', async () => {
+    repository.retrieveDelegationTokenByHash.mockResolvedValue(tokenRow())
+    repository.retrieveExecution.mockResolvedValue(
+      executionRow({ briefId: 'impbrf_doc_1' })
+    )
+    repository.retrieveBrief.mockResolvedValue({
+      id: 'impbrf_doc_1',
+      kind: 'documentation',
+      scopePaths: ['apps/api/src/modules/docs/**'],
+      forbiddenPaths: ['apps/api/src/modules/docs/secret.ts'],
+    })
+    const result = await delegationService.verifyDelegationToken(
+      'org_1',
+      'pjdt_raw'
+    )
+    expect(result.error).toBeNull()
+    expect(result.data).toMatchObject({
+      briefKind: 'documentation',
+      briefScopePaths: ['apps/api/src/modules/docs/**'],
+      briefForbiddenPaths: ['apps/api/src/modules/docs/secret.ts'],
     })
   })
 

@@ -542,6 +542,64 @@ describe('projects_context', () => {
         expect.objectContaining({ repoContract: 'stale' }),
         expect.anything()
       )
+
+      // Organization mismatch: never silently apply the foreign project; report the mismatch both without and with a Brief/env project.
+      const mismatchDir = mkdtempSync(join(tmpdir(), 'mcp-ctx-mismatch-'))
+      try {
+        mkdirSync(join(mismatchDir, '.876'), { recursive: true })
+        writeFileSync(
+          join(mismatchDir, '.876', 'project.json'),
+          JSON.stringify({
+            organization: 'org_other_999',
+            project: 'FOREIGN',
+            profile: 'standard-development',
+          })
+        )
+        cwdSpy.mockReturnValue(mismatchDir)
+        stubs.overview.mockClear()
+        const withoutProject = await g.client.callTool({
+          name: 'projects_context',
+          arguments: { paths: ['apps/api/src'] },
+        })
+        expect(stubs.overview).not.toHaveBeenCalled()
+        expect(allText(withoutProject)).toContain('org_other_999')
+        expect(allText(withoutProject)).toContain('org_test_123')
+        expect(textOf(withoutProject)).toContain(
+          '## Project\nUnavailable: Project manifest ('
+        )
+        expect(textOf(withoutProject)).toContain(
+          '## Docs\nUnavailable: Project manifest ('
+        )
+        expect(stubs.resolve).toHaveBeenLastCalledWith(
+          expect.objectContaining({ repoContract: 'stale' }),
+          expect.anything()
+        )
+        expect(
+          (stubs.resolve.mock.calls.at(-1)?.[0] as Record<string, unknown>)
+            ?.projectId
+        ).toBeUndefined()
+
+        // Even when PROJECTS_PROJECT_ID provides the project, the manifest org mismatch is still reported.
+        vi.stubEnv('PROJECTS_PROJECT_ID', 'ENV_PROJ')
+        const withEnvProject = await g.client.callTool({
+          name: 'projects_context',
+          arguments: {},
+        })
+        expect(stubs.overview).toHaveBeenLastCalledWith(
+          { project: 'ENV_PROJ' },
+          expect.anything()
+        )
+        expect(allText(withEnvProject)).toContain('Warning: Project manifest (')
+        expect(allText(withEnvProject)).toContain('org_other_999')
+        expect(allText(withEnvProject)).toContain('org_test_123')
+        expect(stubs.resolve).toHaveBeenLastCalledWith(
+          expect.objectContaining({ repoContract: 'stale', projectId: 'ENV_PROJ' }),
+          expect.anything()
+        )
+        vi.stubEnv('PROJECTS_PROJECT_ID', '')
+      } finally {
+        rmSync(mismatchDir, { recursive: true, force: true })
+      }
     } finally {
       rmSync(validDir, { recursive: true, force: true })
       rmSync(missingDir, { recursive: true, force: true })

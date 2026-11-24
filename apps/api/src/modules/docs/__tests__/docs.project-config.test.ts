@@ -314,6 +314,30 @@ describe('D07 docs defaults and project config', () => {
     expect(mocks.software.listEntities).not.toHaveBeenCalled()
   })
 
+  it('still infers archetypes when a newly created default DocsProjectConfig row has empty archetypes', async () => {
+    mocks.configRepo.getProjectConfig.mockResolvedValue({
+      id: 'dcfg_default',
+      tenantId: TENANT.id,
+      projectId: PROJECT.id,
+      archetypes: [],
+      categoryGroups: [],
+      repoWrites: false,
+      updatedAt: 1700000000n,
+    })
+    mocks.software.listEntities.mockResolvedValue([{ profile: 'http-api' }])
+    const inferred = await projectConfig.getProjectConfig(
+      TENANT.organizationId,
+      PROJECT.id
+    )
+    expect(inferred.error).toBeNull()
+    expect(inferred.data).toMatchObject({
+      object: 'projects.docs-project-config',
+      archetypes: ['api-first'],
+      updatedAt: 1700000000,
+    })
+    expect(inferred.data?.categoryGroups).toContain('API reference')
+  })
+
   it('persists valid archetype updates and rejects empty archetype lists', async () => {
     const invalid = await projectConfig.updateProjectConfig(
       TENANT.organizationId,

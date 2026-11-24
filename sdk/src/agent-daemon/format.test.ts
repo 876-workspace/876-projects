@@ -9,6 +9,7 @@ import {
 } from './format.js'
 
 const child = (change: Partial<ChildStatus> = {}): ChildStatus => ({
+  executionId: 'agex_1',
   taskId: 'task_1',
   status: 'running',
   route: 'codex/gpt',
@@ -30,7 +31,7 @@ describe('status lines', () => {
 
   it('prints the child line and its detail line', () => {
     expect(formatChildLines(child(), 61_000)).toEqual([
-      'task_1  running  codex/gpt  Brief B-1  1m 1s  working',
+      'agex_1  running  codex/gpt  Brief B-1  1m 1s  working  task task_1',
       '  report: none   review: not reviewed   next: wait',
     ])
   })
@@ -51,6 +52,38 @@ describe('status lines', () => {
   it('asks the orchestrator to answer a pending question first', () => {
     expect(formatChildLines(child({ pendingQuestion: true }), 0)[1]).toContain(
       'next: answer question'
+    )
+  })
+
+  it('always leads with the execution ID, even when a task is linked', () => {
+    const [line] = formatChildLines(child({ taskId: 'itask_9' }), 0)
+    expect(line?.startsWith('agex_1  ')).toBe(true)
+    expect(line).toContain('task itask_9')
+    expect(formatChildLines(child({ taskId: null }), 0)[0]).not.toContain(
+      'task '
+    )
+  })
+
+  it('prints the pending question and the command that answers it', () => {
+    const lines = formatChildLines(
+      child({
+        pendingQuestion: true,
+        pendingQuestions: [
+          {
+            requestId: 'dar_1',
+            capability: 'issue.read',
+            issueId: 'iss_7',
+            reason: 'Need the acceptance criteria',
+          },
+        ],
+      }),
+      0
+    )
+    expect(lines).toContain(
+      '  question dar_1: issue.read on iss_7: Need the acceptance criteria'
+    )
+    expect(lines.at(-1)).toBe(
+      '  answer: access_request.grant requestId=dar_1 approve=true (or approve=false to deny)'
     )
   })
 

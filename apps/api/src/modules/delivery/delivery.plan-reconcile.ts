@@ -1480,6 +1480,7 @@ export async function reconcileProjectPlans(
                 {
                   result: 'completed',
                   completionSummary: completionReason,
+                  recordOpenTasksUnfinished: true,
                   ...(runningRoot
                     ? { finalizingExecutionId: runningRoot.id }
                     : {}),

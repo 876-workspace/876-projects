@@ -35,7 +35,6 @@ const READER_WHERE = {
         {
           entity: {
             docDepth: { in: ['outline', 'documented'] },
-            reviewState: 'accepted',
           },
         },
       ],

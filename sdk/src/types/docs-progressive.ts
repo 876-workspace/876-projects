@@ -204,10 +204,12 @@ export type DocsGapState = z.infer<typeof docsGapStateSchema>
 export const docsGapSchema = z.strictObject({
   entityId: z.string(),
   entityKey: z.string(),
+  entityName: z.string(),
   kind: z.enum(DOCS_UNIT_KINDS),
   unitKey: z.string().nullable(),
   suggestedUnitKey: z.string(),
   state: docsGapStateSchema,
+  reason: z.string(),
   missingFields: z.array(z.string()),
   paths: z.array(z.string()).max(20),
   rule: z.string(),

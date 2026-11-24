@@ -1,5 +1,5 @@
 import { spawn } from 'node:child_process'
-import { closeSync, openSync } from 'node:fs'
+import { closeSync, existsSync, openSync } from 'node:fs'
 import { mkdir, readdir, readFile, rm, stat } from 'node:fs/promises'
 import { join } from 'node:path'
 
@@ -21,6 +21,43 @@ export function managedCommand(command: string[], platform = process.platform) {
     : command
 }
 
+export type ScopeSupport = 'system' | 'user' | null
+
+/** Which systemd manager can give a worker its own scope on this machine. */
+export function detectScopeSupport(
+  env: NodeJS.ProcessEnv = process.env,
+  platform: NodeJS.Platform = process.platform,
+  uid: number | null = process.getuid?.() ?? null,
+  exists: (path: string) => boolean = existsSync
+): ScopeSupport {
+  if (platform !== 'linux' || uid === null) return null
+  if (uid === 0 && exists('/run/systemd/system')) return 'system'
+  if (env.XDG_RUNTIME_DIR && exists(`/run/user/${uid}/systemd`)) return 'user'
+  return null
+}
+
+/**
+ * Runs a worker in its own systemd scope, outside the daemon's cgroup, so a
+ * daemon crash or restart leaves the worker running.
+ */
+export function scopedWorkerCommand(
+  command: string[],
+  unit: string,
+  support: ScopeSupport = detectScopeSupport()
+): string[] {
+  if (!support) return command
+  return [
+    'systemd-run',
+    ...(support === 'user' ? ['--user'] : []),
+    '--scope',
+    '--quiet',
+    '--collect',
+    `--unit=eight76-worker-${unit.replace(/[^A-Za-z0-9_.-]/g, '-')}`,
+    '--',
+    ...command,
+  ]
+}
+
 export const runLogPath = (runsDir: string, executionId: string) =>
   join(runsDir, `${executionId}.log`)
 
@@ -39,8 +76,13 @@ export async function spawnManaged(input: {
   logFile: string
   unref?: boolean
   inheritEnv?: false
+  /** Names the worker's systemd scope; without it the worker stays in the daemon's cgroup. */
+  scope?: { unit: string; support?: ScopeSupport }
 }): Promise<Spawned> {
-  const [file, ...args] = managedCommand(input.command)
+  const wrapped = managedCommand(input.command)
+  const [file, ...args] = input.scope
+    ? scopedWorkerCommand(wrapped, input.scope.unit, input.scope.support)
+    : wrapped
   const { env } = buildChildEnv(
     input.inheritEnv === false ? {} : process.env,
     input.env

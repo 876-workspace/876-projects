@@ -89,8 +89,8 @@ describe('DocsProjectBlock', () => {
     )
   })
 
-  it('renders nothing for a Project with no visible pages', () => {
-    const { container } = render(
+  it('renders the Project name and "No pages yet" without inventing categories for a Project with no visible pages', () => {
+    render(
       <DocsProjectBlock
         catalog={catalogFixture({
           products: [
@@ -105,7 +105,14 @@ describe('DocsProjectBlock', () => {
         base={base}
       />
     )
-    expect(container).toBeEmptyDOMElement()
+    expect(
+      screen.getByRole('heading', { level: 2, name: 'PROJ' })
+    ).toBeInTheDocument()
+    expect(screen.getByText('No pages yet')).toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: 'Start here' })).toBeNull()
+    expect(screen.queryByRole('heading', { name: 'Reference' })).toBeNull()
+    expect(screen.queryByText('The Projects product.')).toBeNull()
+    expect(screen.queryByRole('link', { name: 'Maintain' })).toBeNull()
   })
 
   it('lists a Project reference set under Reference by its set name alone', () => {

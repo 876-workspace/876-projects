@@ -3,6 +3,8 @@ import { mkdir, rm, writeFile } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 import { promisify } from 'node:util'
 
+import { SESSION_ENV_NAMES } from '@876/projects/agent-daemon'
+
 const run = promisify(execFile)
 
 export type ServiceRunner = (file: string, args: string[]) => Promise<void>
@@ -29,8 +31,12 @@ Description=876 agent daemon
 [Service]
 ExecStart=${input.node} ${input.daemonEntry}
 Environment=PATH=${input.path}
-Restart=on-failure
+# A service never keeps the variables of whichever session installed or imported them.
+UnsetEnvironment=${SESSION_ENV_NAMES.join(' ')}
+Restart=always
 RestartSec=5
+# Workers run in their own scopes; stopping or losing the daemon leaves them running.
+KillMode=process
 OOMScoreAdjust=-500
 
 [Install]
@@ -52,7 +58,7 @@ export function launchdPlist(input: {
   <array><string>${input.node}</string><string>${input.daemonEntry}</string></array>
   <key>EnvironmentVariables</key><dict><key>PATH</key><string>${input.path}</string></dict>
   <key>RunAtLoad</key><true/>
-  <key>KeepAlive</key><dict><key>SuccessfulExit</key><false/></dict>
+  <key>KeepAlive</key><true/>
 </dict>
 </plist>
 `

@@ -13,11 +13,14 @@ import { generateId } from '../../../platform/ids.js'
 import { checkUnits, writeUnits } from '../docs.units.js'
 import type { DocsWriteUnitsInput } from '@876/projects/contracts'
 import * as preferences from '../../preferences/index.js'
-import { retrieveDetail, search } from '../docs.reads.js'
+import { readCatalog, retrieveDetail, search } from '../docs.reads.js'
+import { listReaderPages } from '../docs.reads.repository.js'
 import { getProjectConfig } from '../docs.project-config.js'
+import { backfillMissingProjectConfigs } from '../docs.project-config.repository.js'
 import { approvePending } from '../docs.approval.repository.js'
 import { getProjectDocsReadiness } from '../../projects/project-docs.service.js'
 import { getProjectProgress } from '../../projects/project-progress.service.js'
+import * as projectsRepository from '../../projects/projects.repository.js'
 import { listDraftsForRun } from '../docs.merge.repository.js'
 
 describe.runIf(process.env.PROJECTS_DOCS_DB_TESTS === '1')(
@@ -55,7 +58,18 @@ describe.runIf(process.env.PROJECTS_DOCS_DB_TESTS === '1')(
       kind: 'endpoint' as const,
       title: 'List users',
       summary: 'Lists project users.',
-      fields: { method: 'GET', path: '/users' },
+      fields: {
+        method: 'GET',
+        path: '/users',
+        auth: 'Session or API key',
+        permissions: ['projects.view'],
+        dataScope: 'Caller organization',
+        params: [],
+        requestBody: 'No request body.',
+        responses: { '200': 'List of users.' },
+        errors: ['auth/unauthenticated'],
+        sideEffects: [],
+      },
       sections: [
         {
           heading: 'Request',
@@ -232,12 +246,20 @@ describe.runIf(process.env.PROJECTS_DOCS_DB_TESTS === '1')(
             ...unit,
             kind: 'config',
             unitKey: 'config:unowned/settings',
+            fields: {},
+            sections: [
+              { heading: 'Keys', markdown: 'Settings for the unowned config.' },
+            ],
             sources: [{ path: 'unowned/settings.ts' }],
           },
           {
             ...unit,
             kind: 'job',
             unitKey: 'job:separate/cleanup',
+            fields: {},
+            sections: [
+              { heading: 'Trigger', markdown: 'Runs nightly to clean up expired rows.' },
+            ],
             sources: [{ path: 'separate/cleanup.ts' }],
           },
         ],
@@ -341,7 +363,7 @@ describe.runIf(process.env.PROJECTS_DOCS_DB_TESTS === '1')(
         /bodyMarkdown|Returns the users/
       )
     })
-    it('rolls the entire batch back when one unit fails content validation', async () => {
+    it('refuses a unit that fails documentation checks with findings while storing valid sibling units', async () => {
       const result = await writeUnits(organizationId, projectId, {
         batchId: 'invalid',
         units: [
@@ -350,17 +372,35 @@ describe.runIf(process.env.PROJECTS_DOCS_DB_TESTS === '1')(
             ...unit,
             unitKey: 'module:apps/api/invalid',
             kind: 'module',
+            fields: {},
             sections: [
-              { heading: 'Todo', markdown: '- [ ] Implement this later' },
+              { heading: 'Purpose', markdown: '- [ ] Implement this later' },
             ],
           },
         ],
       })
-      expect(result.error).not.toBeNull()
-      expect(await prisma.docsPage.count({ where: { projectId } })).toBe(0)
+      expect(result.error).toBeNull()
+      expect(result.data?.published.map((entry) => entry.unitKey)).toEqual([
+        unit.unitKey,
+      ])
+      expect(result.data?.errors).toEqual([
+        expect.objectContaining({
+          unitKey: 'module:apps/api/invalid',
+          code: 'projects/invalid-request',
+          httpStatus: 400,
+          findings: expect.arrayContaining([
+            expect.objectContaining({
+              ruleId: 'DW-01',
+              severity: 'error',
+            }),
+          ]),
+        }),
+      ])
       expect(
-        await prisma.docsPublicationBatch.count({ where: { projectId } })
-      ).toBe(0)
+        await prisma.docsPage.findFirst({
+          where: { projectId, unitKey: 'module:apps/api/invalid' },
+        })
+      ).toBeNull()
     })
     it('preserves inferred section provenance and rejects changed payloads with a reused batch id', async () => {
       const body: DocsWriteUnitsInput = {
@@ -393,6 +433,490 @@ describe.runIf(process.env.PROJECTS_DOCS_DB_TESTS === '1')(
       expect(config.data).toMatchObject({
         object: 'projects.docs-project-config',
       })
+    })
+    it('records a docs.write refusal with an allowed Postgres actor_type, returns findings, escalates on second refusal, and isolates tenants', async () => {
+      const workflowStateId = generateId('workflowState')
+      const issueId = generateId('issue')
+      const runId = generateId('run')
+      const executionId = generateId('execution')
+      await prisma.workflowState.create({
+        data: {
+          id: workflowStateId,
+          tenantId,
+          key: 'todo',
+          name: 'To do',
+          category: 'unstarted',
+          color: '#6b7280',
+          createdAt: now,
+          updatedAt: now,
+        },
+      })
+      await prisma.issue.create({
+        data: {
+          id: issueId,
+          tenantId,
+          projectId,
+          workflowStateId,
+          number: 1,
+          identifier: 'UNIT-1',
+          title: 'Test refusal recording',
+          createdAt: now,
+          updatedAt: now,
+        },
+      })
+      await prisma.run.create({
+        data: {
+          id: runId,
+          tenantId,
+          projectId,
+          issueId,
+          number: 1,
+          title: 'Test refusal run',
+          status: 'active',
+          targets: [],
+          createdAt: now,
+          updatedAt: now,
+        },
+      })
+      await prisma.execution.create({
+        data: {
+          id: executionId,
+          tenantId,
+          runId,
+          role: 'documenter',
+          status: 'running',
+          createdAt: now,
+          updatedAt: now,
+        },
+      })
+      const refusedUnit = {
+        ...unit,
+        unitKey: 'module:apps/api/bad-title',
+        kind: 'module' as const,
+        title: 'apps/api/src/routes/users.ts',
+      }
+      const first = await writeUnits(organizationId, projectId, {
+        batchId: 'refusal-first',
+        executionId,
+        units: [refusedUnit],
+      })
+      expect(first.error).toBeNull()
+      expect(first.data?.published).toEqual([])
+      expect(first.data?.errors).toHaveLength(1)
+      expect(first.data?.errors[0]).toMatchObject({
+        unitKey: refusedUnit.unitKey,
+        code: 'projects/invalid-request',
+        httpStatus: 400,
+      })
+      expect(first.data?.errors[0]?.findings).toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({
+            ruleId: 'DW-06e',
+            severity: 'error',
+            section: 'title',
+          }),
+        ])
+      )
+      expect(first.data?.errors[0]?.escalation).toBeUndefined()
+
+      const second = await writeUnits(organizationId, projectId, {
+        batchId: 'refusal-second',
+        executionId,
+        units: [refusedUnit],
+      })
+      expect(second.error).toBeNull()
+      expect(second.data?.errors[0]?.escalation).toContain('failed the documentation checks twice')
+
+      const events = await prisma.activityEvent.findMany({
+        where: { tenantId, entityType: 'execution', entityId: executionId },
+        orderBy: { createdAt: 'asc' },
+      })
+      expect(events.map((e) => e.eventType)).toEqual([
+        'docs.unit-refused',
+        'docs.unit-refused',
+        'docs.unit-escalated',
+      ])
+      expect(events.every((e) => e.actorType === 'agent' && e.actorId === executionId)).toBe(true)
+
+      // Second organization cannot see or record refusals against this execution.
+      const otherTenantId = generateId('tenant')
+      const otherOrgId = `other-${randomUUID()}`
+      const otherProjectId = generateId('project')
+      await prisma.tenant.create({
+        data: { id: otherTenantId, organizationId: otherOrgId, createdAt: now, updatedAt: now },
+      })
+      await prisma.project.create({
+        data: {
+          id: otherProjectId,
+          tenantId: otherTenantId,
+          key: 'OTH',
+          slug: otherOrgId,
+          name: 'Other',
+          createdAt: now,
+          updatedAt: now,
+        },
+      })
+      try {
+        const crossTenant = await writeUnits(otherOrgId, otherProjectId, {
+          batchId: 'cross-tenant-refusal',
+          executionId,
+          units: [refusedUnit],
+        })
+        expect(crossTenant.error).toBeNull()
+        expect(crossTenant.data?.errors[0]?.escalation).toBeUndefined()
+        expect(
+          await prisma.activityEvent.count({ where: { tenantId: otherTenantId } })
+        ).toBe(0)
+        expect(
+          await prisma.activityEvent.count({
+            where: { tenantId, entityId: executionId },
+          })
+        ).toBe(3)
+      } finally {
+        await prisma.tenant.delete({ where: { id: otherTenantId } })
+      }
+    })
+    it('makes a docs.write page on a proposed stub entity immediately readable without manual depth or reviewState changes', async () => {
+      const entityId = generateId('softwareEntity')
+      const repoId = generateId('repository')
+      const bindingId = generateId('softwareBinding')
+      await prisma.repository.create({
+        data: {
+          id: repoId,
+          tenantId,
+          name: 'app-repo',
+          createdAt: now,
+          updatedAt: now,
+        },
+      })
+      await prisma.softwareEntity.create({
+        data: {
+          id: entityId,
+          tenantId,
+          projectId,
+          key: 'users-api',
+          name: 'Users API',
+          kind: 'application',
+          profile: 'http-api',
+          docDepth: 'stub',
+          reviewState: 'proposed',
+          createdAt: now,
+          updatedAt: now,
+        },
+      })
+      await prisma.softwareBinding.create({
+        data: {
+          id: bindingId,
+          tenantId,
+          repositoryId: repoId,
+          kind: 'path',
+          locator: 'apps/api/routes',
+          identityKey: `path:${repoId}:apps/api/routes`,
+          createdAt: now,
+        },
+      })
+      await prisma.softwareBindingLink.create({
+        data: {
+          id: generateId('softwareBindingLink'),
+          tenantId,
+          projectId,
+          bindingId,
+          ownerType: 'software-entity',
+          ownerId: entityId,
+          role: 'implementation',
+          createdAt: now,
+          updatedAt: now,
+        },
+      })
+
+      const written = await writeUnits(organizationId, projectId, {
+        batchId: 'proposed-entity-publish',
+        units: [unit],
+      })
+      expect(written.error).toBeNull()
+      const pageId = written.data!.published[0]!.pageId
+
+      const updatedEntity = await prisma.softwareEntity.findUniqueOrThrow({
+        where: { id: entityId },
+      })
+      expect(updatedEntity.docDepth).toBe('documented')
+      expect(updatedEntity.reviewState).toBe('proposed')
+
+      const navPages = await listReaderPages(tenantId, projectId)
+      expect(navPages.some((p) => p.id === pageId)).toBe(true)
+
+      const detail = await retrieveDetail(organizationId, projectId, pageId)
+      expect(detail.error).toBeNull()
+      expect(detail.data?.page.id).toBe(pageId)
+
+      const catalog = await readCatalog(organizationId, projectId)
+      expect(catalog.error).toBeNull()
+      expect(
+        catalog.data?.products.some(
+          (product) => product.entityId === entityId && product.sets.length > 0
+        )
+      ).toBe(true)
+
+      const found = await search(organizationId, projectId, 'visible to the caller')
+      expect(found.error).toBeNull()
+      expect(found.data?.items.some((item) => item.pageId === pageId)).toBe(true)
+
+      // Approving a pending docs.write page on a proposed stub entity also raises docDepth and makes it readable.
+      const approvalEntityId = generateId('softwareEntity')
+      const approvalBindingId = generateId('softwareBinding')
+      await prisma.softwareEntity.create({
+        data: {
+          id: approvalEntityId,
+          tenantId,
+          projectId,
+          key: 'teams-api',
+          name: 'Teams API',
+          kind: 'application',
+          profile: 'http-api',
+          docDepth: 'stub',
+          reviewState: 'proposed',
+          createdAt: now,
+          updatedAt: now,
+        },
+      })
+      await prisma.softwareBinding.create({
+        data: {
+          id: approvalBindingId,
+          tenantId,
+          repositoryId: repoId,
+          kind: 'path',
+          locator: 'apps/api/teams',
+          identityKey: `path:${repoId}:apps/api/teams`,
+          createdAt: now,
+        },
+      })
+      await prisma.softwareBindingLink.create({
+        data: {
+          id: generateId('softwareBindingLink'),
+          tenantId,
+          projectId,
+          bindingId: approvalBindingId,
+          ownerType: 'software-entity',
+          ownerId: approvalEntityId,
+          role: 'implementation',
+          createdAt: now,
+          updatedAt: now,
+        },
+      })
+      vi.mocked(preferences.resolveForProject).mockResolvedValue([
+        {
+          key: 'docs.approval',
+          value: 'on',
+          source: 'project',
+          sourceScopeId: projectId,
+          lockedBy: null,
+          revision: 1,
+          enforced: true,
+        },
+      ])
+      const pendingWrite = await writeUnits(organizationId, projectId, {
+        batchId: 'proposed-entity-approval',
+        units: [
+          {
+            ...unit,
+            unitKey: 'endpoint:apps/api/teams',
+            title: 'List teams',
+            sources: [{ path: 'apps/api/teams/routes.ts', hash: 'abcdef1234567890' }],
+          },
+        ],
+      })
+      expect(pendingWrite.error).toBeNull()
+      const approvedPageId = pendingWrite.data!.published[0]!.pageId
+      expect(
+        await approvePending(
+          tenantId,
+          projectId,
+          approvedPageId,
+          { membershipId: 'mem_1', userId: 'usr_1' },
+          now
+        )
+      ).toBe('approved')
+      expect(
+        (await prisma.softwareEntity.findUniqueOrThrow({ where: { id: approvalEntityId } }))
+          .docDepth
+      ).toBe('documented')
+      expect(
+        (await retrieveDetail(organizationId, projectId, approvedPageId)).error
+      ).toBeNull()
+
+      // Second organization cannot read the published page.
+      const otherTenantId = generateId('tenant')
+      const otherOrgId = `other-${randomUUID()}`
+      await prisma.tenant.create({
+        data: { id: otherTenantId, organizationId: otherOrgId, createdAt: now, updatedAt: now },
+      })
+      try {
+        expect(
+          (await retrieveDetail(otherOrgId, projectId, pageId)).error
+        ).not.toBeNull()
+        expect(await listReaderPages(otherTenantId, projectId)).toEqual([])
+      } finally {
+        await prisma.tenant.delete({ where: { id: otherTenantId } })
+      }
+    })
+    it('creates docs config on project creation and idempotently backfills existing projects without overwriting configs or pages', async () => {
+      const createdProject = await projectsRepository.create({
+        id: generateId('project'),
+        tenantId,
+        name: 'Auto Configured',
+        key: 'AUTO',
+        slug: `auto-${randomUUID()}`,
+        status: 'planned',
+        health: 'on-track',
+        nextIssueNumber: 1,
+        position: 1,
+        createdAt: now,
+        updatedAt: now,
+      })
+      expect(createdProject).not.toBeNull()
+      const autoConfig = await prisma.docsProjectConfig.findUnique({
+        where: { projectId: createdProject!.id },
+      })
+      expect(autoConfig).toMatchObject({
+        tenantId,
+        projectId: createdProject!.id,
+        archetypes: [],
+        categoryGroups: [],
+        repoWrites: false,
+      })
+
+      // Existing project (created directly without config) plus an existing configured project with a page.
+      const configuredProjectId = generateId('project')
+      await prisma.project.create({
+        data: {
+          id: configuredProjectId,
+          tenantId,
+          key: 'CONF',
+          slug: `conf-${randomUUID()}`,
+          name: 'Configured',
+          createdAt: now,
+          updatedAt: now,
+        },
+      })
+      await prisma.docsProjectConfig.create({
+        data: {
+          id: generateId('docsProjectConfig'),
+          tenantId,
+          projectId: configuredProjectId,
+          archetypes: ['sdk'],
+          categoryGroups: ['Install', 'Quickstart'],
+          repoWrites: true,
+          updatedAt: 1700000000n,
+        },
+      })
+      const existingPageId = generateId('docsPage')
+      await prisma.docsPage.create({
+        data: {
+          id: existingPageId,
+          tenantId,
+          projectId: configuredProjectId,
+          key: 'existing-page',
+          title: 'Existing page',
+          mode: 'explanation',
+          audience: 'developer',
+          createdAt: now,
+          updatedAt: now,
+        },
+      })
+
+      // Second tenant with a missing-config project must not be touched by tenant-scoped backfill.
+      const otherTenantId = generateId('tenant')
+      const otherProjectId = generateId('project')
+      await prisma.tenant.create({
+        data: {
+          id: otherTenantId,
+          organizationId: `other-${randomUUID()}`,
+          createdAt: now,
+          updatedAt: now,
+        },
+      })
+      await prisma.project.create({
+        data: {
+          id: otherProjectId,
+          tenantId: otherTenantId,
+          key: 'OTH2',
+          slug: `oth2-${randomUUID()}`,
+          name: 'Other Legacy',
+          createdAt: now,
+          updatedAt: now,
+        },
+      })
+
+      try {
+        const dryRun = await backfillMissingProjectConfigs({
+          tenantId,
+          apply: false,
+          now,
+        })
+        expect(dryRun).toEqual({
+          projectsScanned: 3,
+          missing: 1,
+          created: 0,
+          existing: 2,
+        })
+        expect(
+          await prisma.docsProjectConfig.findUnique({ where: { projectId } })
+        ).toBeNull()
+
+        const applied = await backfillMissingProjectConfigs({
+          tenantId,
+          apply: true,
+          now,
+        })
+        expect(applied).toEqual({
+          projectsScanned: 3,
+          missing: 1,
+          created: 1,
+          existing: 2,
+        })
+        expect(
+          await prisma.docsProjectConfig.findUnique({ where: { projectId } })
+        ).toMatchObject({
+          tenantId,
+          projectId,
+          archetypes: [],
+          categoryGroups: [],
+          repoWrites: false,
+        })
+
+        // Re-running is idempotent and leaves existing config and pages untouched.
+        const secondRun = await backfillMissingProjectConfigs({
+          tenantId,
+          apply: true,
+          now: now + 100n,
+        })
+        expect(secondRun).toEqual({
+          projectsScanned: 3,
+          missing: 0,
+          created: 0,
+          existing: 3,
+        })
+        expect(
+          await prisma.docsProjectConfig.findUnique({
+            where: { projectId: configuredProjectId },
+          })
+        ).toMatchObject({
+          archetypes: ['sdk'],
+          categoryGroups: ['Install', 'Quickstart'],
+          repoWrites: true,
+          updatedAt: 1700000000n,
+        })
+        expect(
+          await prisma.docsPage.findUnique({ where: { id: existingPageId } })
+        ).toMatchObject({ title: 'Existing page' })
+        expect(
+          await prisma.docsProjectConfig.findUnique({
+            where: { projectId: otherProjectId },
+          })
+        ).toBeNull()
+      } finally {
+        await prisma.tenant.delete({ where: { id: otherTenantId } })
+      }
     })
   }
 )

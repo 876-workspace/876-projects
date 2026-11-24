@@ -322,10 +322,12 @@ describe('docs contracts', () => {
         {
           entityId: 'swent_1',
           entityKey: 'api',
+          entityName: 'Projects API',
           kind: 'endpoint',
           unitKey: null,
           suggestedUnitKey: 'endpoint:apps/api/routes',
           state: 'missing',
+          reason: 'Publish an endpoint page covering this route.',
           missingFields: [],
           paths: ['apps/api/src/routes.ts'],
           rule: 'http-route',

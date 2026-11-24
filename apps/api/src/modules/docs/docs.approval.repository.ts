@@ -1,6 +1,7 @@
 import { prisma } from '../../db/index.js'
 import { lockDocsHierarchy } from './docs.hierarchy.repository.js'
 import { publishRevision } from './docs.revisions.repository.js'
+import { advanceUnitEntityDocDepth } from './docs.unit-doc-depth.js'
 
 export function pendingApproval(
   tenantId: string,
@@ -51,6 +52,18 @@ export function approvePending(
       tx
     )
     if (!published) return 'conflict' as const
+    const page = await tx.docsPage.findFirst({
+      where: { id: pageId, tenantId, projectId },
+      select: {
+        id: true,
+        entityId: true,
+        publishedRevisionId: true,
+        unitStatus: true,
+      },
+    })
+    if (page) {
+      await advanceUnitEntityDocDepth(tx, { tenantId, projectId, page })
+    }
     return 'approved' as const
   })
 }

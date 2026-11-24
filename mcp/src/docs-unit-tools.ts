@@ -18,8 +18,11 @@ import {
   normalizeRepositoryPath,
 } from '@876/projects/contracts'
 import { readCollectorEntry } from './docs-collectors.js'
+import { isPathWithinBriefScope } from '@876/projects/agent-authority'
 import {
+  isDocumentationBriefWorker,
   requireReadCapability,
+  requireToolCapability,
   requireWriteCapability,
 } from './authorization.js'
 import type { Config } from './config.js'
@@ -38,10 +41,14 @@ export function formatDocsGaps(data: DocsGapsResponse): string {
     `Depth: ${data.depth}. ${missing} missing, ${stub} stubs, ${stale} stale, ${incomplete} incomplete, ${ok} complete.`,
   ]
   for (const gap of data.gaps) {
+    const entityLabel =
+      gap.entityName && gap.entityName !== gap.entityKey
+        ? `${gap.entityKey} (${gap.entityName})`
+        : gap.entityKey
     lines.push(
-      `${gap.state} ${gap.kind} ${gap.suggestedUnitKey} — ${gap.entityKey} — ${gap.paths.join(', ')}`
+      `${gap.state} ${gap.kind} ${gap.suggestedUnitKey} — ${entityLabel} — ${gap.reason}${gap.paths.length ? ` [${gap.paths.join(', ')}]` : ''}`
     )
-    if (gap.state === 'incomplete')
+    if (gap.state === 'incomplete' && gap.missingFields.length > 0)
       lines.push(`  missing fields: ${gap.missingFields.join(', ')}`)
   }
   if (data.unbound.length)
@@ -502,10 +509,57 @@ export function registerDocsUnitTools(
           'projects/invalid-request',
           'Supply project or set PROJECTS_PROJECT_ID.'
         )
-      const denial = requireWriteCapability(config, 'documentation.manage', {
-        projectId: ref,
-      })
-      if (denial) return denial
+      let targetProjectRef = ref
+      if (isDocumentationBriefWorker(config)) {
+        const denial = requireToolCapability(
+          config,
+          'documentation.propose',
+          'write'
+        )
+        if (denial) return denial
+        const grantedProjectId = config.principal!.grant.projectId
+        if (!grantedProjectId) {
+          return toolError(
+            'auth/forbidden-capability',
+            'Documentation worker lacks a bound project scope.'
+          )
+        }
+        if (ref !== grantedProjectId) {
+          const resolvedProject = await client.projects.retrieve(
+            config.organizationId,
+            ref
+          )
+          if (
+            resolvedProject.error ||
+            resolvedProject.data.id !== grantedProjectId
+          ) {
+            return toolError(
+              'auth/forbidden-capability',
+              `Project '${ref}' is outside the documentation Brief's project scope.`
+            )
+          }
+          targetProjectRef = resolvedProject.data.id
+        }
+        const scopeSpec = {
+          scopePaths: config.principal!.briefScopePaths ?? [],
+          forbiddenPaths: config.principal!.briefForbiddenPaths ?? [],
+        }
+        for (const unit of args.units) {
+          for (const source of unit.sources) {
+            if (!isPathWithinBriefScope(source.path, scopeSpec)) {
+              return toolError(
+                'auth/forbidden-capability',
+                `Source path '${source.path}' in unit '${unit.unitKey}' is outside the documentation Brief's scope.`
+              )
+            }
+          }
+        }
+      } else {
+        const denial = requireWriteCapability(config, 'documentation.manage', {
+          projectId: ref,
+        })
+        if (denial) return denial
+      }
       const directory = process.env.INIT_CWD ?? process.cwd()
       let units: typeof args.units
       try {
@@ -527,11 +581,15 @@ export function registerDocsUnitTools(
         )
       }
       const executionId = currentExecutionId(config)
-      const result = await client.docs.writeUnits(config.organizationId, ref, {
-        batchId: docsUnitsBatchId(units),
-        ...(executionId ? { executionId } : {}),
-        units,
-      })
+      const result = await client.docs.writeUnits(
+        config.organizationId,
+        targetProjectRef,
+        {
+          batchId: docsUnitsBatchId(units),
+          ...(executionId ? { executionId } : {}),
+          units,
+        }
+      )
       if (result.error) return toolError(result.error)
       const runId = await resolveRunId(client, config, undefined)
       return toolSuccess(

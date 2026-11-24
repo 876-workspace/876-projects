@@ -3,6 +3,7 @@ import type { ProjectsOperatorClient } from '@876/projects/operator'
 
 import {
   effectiveAuthorityRole,
+  isDocumentationBriefWorker,
   requireToolCapability,
 } from './authorization.js'
 import type { Config } from './config.js'
@@ -116,6 +117,8 @@ export function toolPolicyDenial(
     ['access_request.create', 'access_request.get'].includes(name)
   )
     return null
+  if (name === 'docs.write' && isDocumentationBriefWorker(config))
+    return requireToolCapability(config, 'documentation.propose', 'write')
   const role = effectiveAuthorityRole(config)
   if (policy.roles && !policy.roles.includes(role))
     return toolError({

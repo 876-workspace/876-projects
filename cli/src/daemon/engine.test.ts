@@ -1,3 +1,4 @@
+import { spawn } from 'node:child_process'
 import {
   mkdir,
   mkdtemp,
@@ -213,6 +214,44 @@ describe('supervised launches', () => {
     await launch(engine, outbox, sh('exit 0'))
     expect(await until(ended)).toMatchObject({ endClass: 'ok', exitCode: 0 })
     void outbox
+  })
+
+  it('queues a launch past the worker limit, says why, and starts it when a slot frees', async () => {
+    const { engine, outbox } = await createEngine({
+      maxWorkers: 1,
+      timing: { ...TIMING, admissionMs: 30 },
+    })
+    await engine.start()
+    await engine.launch({
+      executionId: 'exe_1',
+      parentExecutionId: 'exe_parent',
+      command: sh('sleep 30'),
+      env: {},
+      cwd,
+    })
+    const second = await engine.launch({
+      executionId: 'exe_2',
+      parentExecutionId: 'exe_parent',
+      command: sh('exit 0'),
+      env: {},
+      cwd,
+    })
+    expect(second).toMatchObject({
+      state: 'queued',
+      queuedReason: '1 workers running, this machine allows 1',
+    })
+    await engine.cancel('exe_1')
+    await outbox.flush()
+    // Only the second worker exits 0; it can start once the first one's slot frees.
+    const deadline = Date.now() + 5000
+    while (
+      !runtimeUpdates().some((body) => body.exitCode === 0) &&
+      Date.now() < deadline
+    ) {
+      await pause(30)
+      await outbox.flush()
+    }
+    expect(runtimeUpdates().some((body) => body.exitCode === 0)).toBe(true)
   })
 
   it('classifies a failing exit as error', async () => {
@@ -593,6 +632,40 @@ describe('reboot recovery', () => {
       runtimeStatus: 'lost',
       endDetail: 'process ended while the daemon was not running',
     })
+  })
+
+  it('keeps a worker that outlived the daemon, then marks it lost when it is killed from outside', async () => {
+    const child = spawn('sleep', ['30'], { detached: true, stdio: 'ignore' })
+    child.unref()
+    const startTime = (await processStartTime(child.pid!))!
+    const state = emptyState()
+    state.entries['exec:exe_gone'] = {
+      ...orphan(Date.now()),
+      pid: child.pid!,
+      startTime,
+    }
+    const { engine, outbox } = await createEngine(
+      { oomKilled: async () => false },
+      state
+    )
+    try {
+      await engine.start()
+      await pause(150)
+      // The daemon restarted and found the worker still running: nothing ends.
+      expect(ended()).toBeUndefined()
+      process.kill(child.pid!, 'SIGKILL')
+      await outbox.flush()
+      expect(await until(ended)).toMatchObject({
+        runtimeStatus: 'lost',
+        endReason: 'lost',
+      })
+    } finally {
+      try {
+        process.kill(child.pid!, 'SIGKILL')
+      } catch {
+        /* Already gone. */
+      }
+    }
   })
 
   it('binds T3-hosted observed processes with provider t3 and resolves missing threadRef by cwd', async () => {

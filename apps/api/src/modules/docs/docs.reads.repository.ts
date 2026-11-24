@@ -45,7 +45,6 @@ export const READER_PAGE_INCLUDING_ARCHIVED = {
         {
           entity: {
             docDepth: { in: ['outline', 'documented'] },
-            reviewState: 'accepted',
           },
         },
       ],

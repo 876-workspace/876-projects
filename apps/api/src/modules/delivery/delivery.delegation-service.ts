@@ -201,6 +201,17 @@ export async function issueDelegationToken(
       await repository.releaseDelegationTokenSourceRef(tenantId, prior.id)
     }
   }
+  // A worker reads the Issues its Brief's phase lists and the Run's own Issue
+  // without an access request. Read only: writes stay on the assigned Issue.
+  const ownIssueId = execution.assignedIssueId ?? run.data.issueId
+  const readIssueIds = [
+    ...new Set([
+      run.data.issueId,
+      ...(execution.briefId
+        ? await repository.listBriefPhaseIssueIds(tenantId, execution.briefId)
+        : []),
+    ]),
+  ].filter((issueId) => issueId !== ownIssueId)
   const rawToken =
     DELEGATION_TOKEN_PREFIX + randomBytes(32).toString('base64url')
   let row: Awaited<ReturnType<typeof repository.createDelegationToken>>
@@ -211,7 +222,8 @@ export async function issueDelegationToken(
       executionId: execution.id,
       runId: execution.runId,
       projectId: run.data.projectId,
-      issueIds: [execution.assignedIssueId ?? run.data.issueId],
+      issueIds: [ownIssueId],
+      readIssueIds,
       capabilities,
       scopeRole,
       tokenHash: hashDelegationToken(rawToken),
@@ -246,7 +258,8 @@ export async function issueDelegationToken(
       executionId: execution.id,
       runId: execution.runId,
       projectId: run.data.projectId,
-      issueIds: [execution.assignedIssueId ?? run.data.issueId],
+      issueIds: [ownIssueId],
+      readIssueIds,
       capabilities,
       scopeRole,
       tokenHash: hashDelegationToken(rawToken),
@@ -311,6 +324,9 @@ export async function verifyDelegationToken(
     row.executionId
   )
   if (!execution || isTerminalExecutionStatus(execution.status)) return invalid
+  const brief = execution.briefId
+    ? await repository.retrieveBrief(tenantId, execution.briefId)
+    : null
   return {
     data: {
       object: 'projects.delegation-claims',
@@ -328,6 +344,13 @@ export async function verifyDelegationToken(
       capabilities: (row.capabilities ?? null) as string[] | null,
       scopeRole:
         row.scopeRole === 'orchestrator' ? 'orchestrator' : 'worker',
+      ...(brief
+        ? {
+            briefKind: brief.kind,
+            briefScopePaths: brief.scopePaths ?? [],
+            briefForbiddenPaths: brief.forbiddenPaths ?? [],
+          }
+        : {}),
       expiresAt: fromDbUnixSeconds(row.expiresAt),
     },
     error: null,

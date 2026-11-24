@@ -12,6 +12,7 @@ vi.mock('../delivery.execution-service.js', () => ({
 }))
 vi.mock('../../harness-sessions/index.js', () => ({ retrieveSession: vi.fn() }))
 vi.mock('../../issues/index.js', () => ({ retrieve: vi.fn() }))
+vi.mock('../../projects/index.js', () => ({ retrieve: vi.fn() }))
 vi.mock('../../run-tasks/index.js', () => ({ listRunTasks: vi.fn() }))
 vi.mock('../delivery.plan-service.js', () => ({
   retrieveBrief: vi.fn(),
@@ -28,6 +29,7 @@ vi.mock('../delivery.commands-service.js', () => ({
   retrieveDaemonCommand: retrieveDaemonCommandMock,
 }))
 import { retrieve as retrieveIssue } from '../../issues/index.js'
+import { retrieve as retrieveProject } from '../../projects/index.js'
 import {
   listRunAssignedIssueIds,
   retrieveExecution,
@@ -52,6 +54,10 @@ beforeEach(() => {
   vi.mocked(listRunAssignedIssueIds).mockResolvedValue({
     data: [],
     error: null,
+  } as never)
+  vi.mocked(retrieveProject).mockResolvedValue({
+    data: null,
+    error: { code: 'projects/project-not-found', message: 'Not found' },
   } as never)
 })
 
@@ -211,6 +217,32 @@ describe('delegated hook session authority', () => {
         body: { parentExecutionId: 'worker', approve: false },
       })
     ).toBe(true)
+  })
+  it('reads the Issues its Brief lists without an access request and nothing outside them', async () => {
+    verify.mockResolvedValue({
+      data: { ...grant, readIssueIds: ['listed'] },
+      error: null,
+    })
+    vi.mocked(retrieveIssue).mockImplementation(
+      async (_org, ref) =>
+        ({
+          data: { id: ref, projectId: 'project', parentIssueId: null },
+          error: null,
+        }) as never
+    )
+    const read = (issueRef: string, method = 'GET') =>
+      authorizeWorkerRequest({
+        organizationId: 'org',
+        token: 'scoped',
+        method,
+        route: '/issues/:issueRef',
+        params: { issueRef },
+        body: {},
+      })
+    expect(await read('listed')).toBe(true)
+    expect(await read('outside')).toBe(false)
+    // The read list never allows a change.
+    expect(await read('listed', 'PATCH')).toBe(false)
   })
   it('allows only the explicitly granted operation on the exact extra issue', async () => {
     verify.mockResolvedValue({
@@ -1003,5 +1035,135 @@ describe('delegated hook session authority', () => {
         },
       })
     ).toBe(false)
+  })
+
+  it('allows a worker with a documentation Brief to call docs.write only within its project and path scope', async () => {
+    const docGrant: DelegationTokenClaims = {
+      ...grant,
+      scopeRole: 'worker',
+      briefKind: 'documentation',
+      briefScopePaths: ['apps/api/src/modules/docs/**'],
+      briefForbiddenPaths: ['apps/api/src/modules/docs/secret.ts'],
+    }
+    verify.mockResolvedValue({ data: docGrant, error: null })
+
+    const writeInput = {
+      organizationId: 'org',
+      token: 'pjdt_doc',
+      method: 'POST',
+      route: '/projects/:projectId/docs/units',
+      params: { projectId: 'project' },
+      body: {
+        batchId: 'b1',
+        units: [
+          {
+            unitKey: 'concept:apps/api/docs-guide',
+            sources: [{ path: 'apps/api/src/modules/docs/docs.units.ts' }],
+          },
+        ],
+      },
+    }
+    expect(await authorizeWorkerRequest(writeInput)).toBe(true)
+    expect((writeInput.body as Record<string, unknown>).executionId).toBe('worker')
+
+    // Outside scopePaths -> denied.
+    expect(
+      await authorizeWorkerRequest({
+        ...writeInput,
+        body: {
+          batchId: 'b2',
+          units: [
+            {
+              unitKey: 'concept:apps/api/billing',
+              sources: [{ path: 'apps/api/src/modules/billing/invoices.ts' }],
+            },
+          ],
+        },
+      })
+    ).toBe(false)
+
+    // Inside forbiddenPaths -> denied.
+    expect(
+      await authorizeWorkerRequest({
+        ...writeInput,
+        body: {
+          batchId: 'b3',
+          units: [
+            {
+              unitKey: 'concept:apps/api/secret',
+              sources: [{ path: 'apps/api/src/modules/docs/secret.ts' }],
+            },
+          ],
+        },
+      })
+    ).toBe(false)
+
+    // Wrong project -> denied.
+    vi.mocked(retrieveProject).mockResolvedValueOnce({
+      data: { id: 'other-project' },
+      error: null,
+    } as never)
+    expect(
+      await authorizeWorkerRequest({
+        ...writeInput,
+        params: { projectId: 'other-project' },
+      })
+    ).toBe(false)
+
+    // Matching project key resolves to granted projectId -> allowed.
+    vi.mocked(retrieveProject).mockResolvedValueOnce({
+      data: { id: 'project' },
+      error: null,
+    } as never)
+    expect(
+      await authorizeWorkerRequest({
+        ...writeInput,
+        params: { projectId: 'PROJ' },
+      })
+    ).toBe(true)
+
+    // Spoofed executionId -> denied.
+    expect(
+      await authorizeWorkerRequest({
+        ...writeInput,
+        body: { ...writeInput.body, executionId: 'other-worker' },
+      })
+    ).toBe(false)
+
+    // Destructive docs routes remain denied even for a documentation worker.
+    expect(
+      await authorizeWorkerRequest({
+        organizationId: 'org',
+        token: 'pjdt_doc',
+        method: 'POST',
+        route: '/projects/:projectId/docs/pages/delete',
+        params: { projectId: 'project' },
+        body: { pageIds: ['dpg_1'] },
+      })
+    ).toBe(false)
+
+    // Docs reads/checks in the granted project are permitted.
+    expect(
+      await authorizeWorkerRequest({
+        organizationId: 'org',
+        token: 'pjdt_doc',
+        method: 'GET',
+        route: '/projects/:projectId/docs/gaps',
+        params: { projectId: 'project' },
+        body: {},
+      })
+    ).toBe(true)
+
+    // Non-documentation worker is still denied docs.write.
+    verify.mockResolvedValue({
+      data: {
+        ...grant,
+        scopeRole: 'worker',
+        briefKind: 'implementation',
+        briefScopePaths: ['apps/api/src/modules/docs/**'],
+      },
+      error: null,
+    })
+    expect(await authorizeWorkerRequest(writeInput)).toBe(false)
   })
 })

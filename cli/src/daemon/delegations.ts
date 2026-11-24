@@ -418,6 +418,27 @@ export async function startDelegation(
       error: executionResult.error.message,
     }
   const execution = executionResult.data
+  // `--after` is recorded with the Execution when the delegation is created;
+  // every start path reads it here so none can launch the worker early.
+  const recorded = execution.parentExecutionId
+    ? await projects.delivery.delegations.list(
+        organizationId,
+        execution.parentExecutionId,
+        { taskId: executionId }
+      )
+    : null
+  if (recorded?.error)
+    return await failStartup(
+      {
+        ok: false,
+        executionId,
+        error: `Could not read what ${executionId} waits for: ${recorded.error.message}`,
+      },
+      'crashed'
+    )
+  const after =
+    recorded?.data.data.find((status) => status.executionId === executionId)
+      ?.after ?? []
   const briefResult = execution.briefId
     ? await projects.delivery.briefs.retrieve(organizationId, execution.briefId)
     : null
@@ -775,6 +796,7 @@ export async function startDelegation(
         env: childEnv.env,
         cwd,
         maxRuntimeMs,
+        ...(after.length ? { after } : {}),
         minMemoryMb: profile.minMemoryMb,
         profile: profileName,
         harness: profile.harness,
@@ -806,6 +828,7 @@ export async function startDelegation(
     profile: profileName,
     state: launched.state,
     warnings: [...warnings, ...launched.warnings],
+    ...(launched.queuedReason ? { queuedReason: launched.queuedReason } : {}),
     ...(preflight.chose ? { chose: preflight.chose } : {}),
   }
 }

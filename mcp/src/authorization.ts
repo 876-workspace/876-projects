@@ -134,6 +134,24 @@ export function effectiveAuthorityRole(config: Config): AgentAuthorityRole {
   return config.principal?.role ?? 'orchestrator'
 }
 
+/**
+ * Whether the caller is a delegated worker whose Brief is a documentation
+ * Brief and whose delegated capability subset still permits documentation
+ * proposals or management.
+ */
+export function isDocumentationBriefWorker(config: Config): boolean {
+  const principal = config.principal
+  if (!principal || principal.role !== 'worker') return false
+  if (principal.briefKind !== 'documentation') return false
+  if (
+    principal.capabilities !== null &&
+    !principal.capabilities.includes('documentation.propose') &&
+    !principal.capabilities.includes('documentation.manage')
+  )
+    return false
+  return true
+}
+
 /** Verified principal identity wins over the transitional env channel. */
 export function effectiveCallerExecutionId(
   config: Config,

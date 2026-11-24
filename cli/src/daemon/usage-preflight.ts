@@ -316,6 +316,60 @@ async function evaluate(
     deps.now,
     buckets
   )
+  const subjectFor = async (): Promise<UsageSubject> => {
+    const resolvedInfo =
+      candidate.accountRef && !(profile.runtime === 't3' && deps.t3Source)
+        ? null
+        : await resolveProfileAccount(deps.host, profile)
+    return {
+      harness: profile.harness,
+      accountRef,
+      account,
+      model: profile.model,
+      env: profile.env ?? {},
+      ...(resolvedInfo?.instance?.apiKeyEnv
+        ? { apiKeyEnv: resolvedInfo.instance.apiKeyEnv }
+        : {}),
+      ...(resolvedInfo?.instance?.t3InstanceId
+        ? { t3InstanceId: resolvedInfo.instance.t3InstanceId }
+        : {}),
+      ...(resolvedInfo ? { confidence: resolvedInfo.confidence } : {}),
+    }
+  }
+  const readLive = async (subject: UsageSubject) =>
+    (deps.reader ?? readHarnessUsage)(subject, {
+      host: deps.host,
+      run: deps.run,
+      buckets,
+      now: deps.now,
+      machineId: deps.machineId,
+      t3Source: deps.t3Source,
+      fetch: deps.fetch,
+    }).catch(() => null)
+  // A refusal that rests on a guess (an error's own text, a route suspended for
+  // quota) is checked against the harness's live reading of this bucket first.
+  // A live reading that still says exhausted refuses; one that says available
+  // wins over the guess. When nothing can be read the guess stands.
+  let liveChecked: Awaited<ReturnType<typeof readLive>> | undefined
+  const quotaGuess =
+    (suspension.suspended && suspension.record?.reason === 'quota') ||
+    (status.state === 'exhausted' &&
+      status.provenance !== null &&
+      ['error', 'inferred', 'probed'].includes(status.provenance))
+  if (
+    quotaGuess &&
+    profile.runtime !== 't3' &&
+    !(suspension.suspended && suspension.record?.reason === 'auth')
+  ) {
+    liveChecked = await readLive(await subjectFor())
+    if (liveChecked && Array.isArray(liveChecked) && liveChecked.length) {
+      await deps.ledger.record(liveChecked)
+      rows = mergeRows(rows, liveChecked)
+      status = bucketStatus(rows, scope, deps.now)
+      if (status.state === 'exhausted') return verdict('exhausted', status)
+      if (status.settled) return verdict('go', status)
+    }
+  }
   if (suspension.suspended && suspension.record)
     if (!(suspension.record.reason === 'auth' &&
       await deps.recoverAuth?.(candidate, suspension.record))) return verdict(
@@ -337,34 +391,9 @@ async function evaluate(
     return verdict('unverified', status)
   }
 
-  const resolvedInfo =
-    candidate.accountRef && !(profile.runtime === 't3' && deps.t3Source)
-      ? null
-      : await resolveProfileAccount(deps.host, profile)
-  const subject: UsageSubject = {
-    harness: profile.harness,
-    accountRef,
-    account,
-    model: profile.model,
-    env: profile.env ?? {},
-    ...(resolvedInfo?.instance?.apiKeyEnv
-      ? { apiKeyEnv: resolvedInfo.instance.apiKeyEnv }
-      : {}),
-    ...(resolvedInfo?.instance?.t3InstanceId
-      ? { t3InstanceId: resolvedInfo.instance.t3InstanceId }
-      : {}),
-    ...(resolvedInfo ? { confidence: resolvedInfo.confidence } : {}),
-  }
-  const read = deps.reader ?? readHarnessUsage
-  const reading = await read(subject, {
-    host: deps.host,
-    run: deps.run,
-    buckets,
-    now: deps.now,
-    machineId: deps.machineId,
-    t3Source: deps.t3Source,
-    fetch: deps.fetch,
-  }).catch(() => null)
+  const subject = await subjectFor()
+  const reading =
+    liveChecked !== undefined ? liveChecked : await readLive(subject)
   if (reading && !Array.isArray(reading)) return auth(reading.auth)
   if (reading) {
     await deps.ledger.record(reading)

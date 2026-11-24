@@ -277,4 +277,84 @@ describe('projects_read', () => {
     expect(result.isError).toBe(true)
     expect(textOf(result)).toContain('Send at most 25 items per call.')
   })
+
+  it('returns entity, name, kind and reason for docs_gap.list in summary view', async () => {
+    const g = await gateway()
+    vi.spyOn(g.operator.docs, 'gaps').mockResolvedValue({
+      data: {
+        depth: 'standard',
+        totals: { missing: 1, stub: 0, stale: 0, incomplete: 1, ok: 2 },
+        unbound: [],
+        gaps: [
+          {
+            entityId: 'swent_1',
+            entityKey: 'billing-api',
+            entityName: 'Billing API',
+            kind: 'endpoint',
+            unitKey: null,
+            suggestedUnitKey: 'endpoint:apps/api/billing',
+            state: 'missing',
+            reason: 'Publish an endpoint page covering this route.',
+            missingFields: [],
+            paths: ['apps/api/src/billing.routes.ts'],
+            rule: 'http-route',
+          },
+          {
+            entityId: 'swent_2',
+            entityKey: 'invoices',
+            entityName: 'Invoices',
+            kind: 'concept',
+            unitKey: 'concept:apps/api/invoices',
+            suggestedUnitKey: 'concept:apps/api/invoices',
+            state: 'incomplete',
+            reason: 'Missing required fields: audience.',
+            missingFields: ['audience'],
+            paths: ['apps/api/src/invoices.ts'],
+            rule: 'concept',
+          },
+        ],
+        templates: { endpoint: 'EP', concept: 'CON' },
+        hasMore: false,
+        nextCursor: null,
+      },
+      error: null,
+    })
+    const result = await g.client.callTool({
+      name: 'projects_read',
+      arguments: {
+        resource: 'docs_gap',
+        action: 'list',
+        filter: { projectId: 'PROJ' },
+      },
+    })
+    expect(result.isError).not.toBe(true)
+    const text = textOf(result)
+    expect(text.split('\n')[0]).toBe('docs_gap.list: 2 record(s)')
+    expect(text).toContain(
+      'billing-api — Billing API (endpoint, missing) — Publish an endpoint page covering this route.'
+    )
+    expect(text).toContain(
+      'invoices — Invoices (concept, incomplete) — Missing required fields: audience.'
+    )
+    expect(result.structuredContent).toMatchObject({
+      gaps: [
+        {
+          entityId: 'swent_1',
+          entityKey: 'billing-api',
+          entityName: 'Billing API',
+          kind: 'endpoint',
+          state: 'missing',
+          reason: 'Publish an endpoint page covering this route.',
+        },
+        {
+          entityId: 'swent_2',
+          entityKey: 'invoices',
+          entityName: 'Invoices',
+          kind: 'concept',
+          state: 'incomplete',
+          reason: 'Missing required fields: audience.',
+        },
+      ],
+    })
+  })
 })

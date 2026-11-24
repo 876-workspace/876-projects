@@ -41,10 +41,12 @@ const gaps: DocsGapsResponse = {
     {
       entityId: 'billing',
       entityKey: 'billing',
+      entityName: 'Billing',
       kind: 'endpoint',
       unitKey: 'billing/create',
       suggestedUnitKey: 'billing/create',
       state: 'incomplete',
+      reason: 'Missing required fields: request, response.',
       missingFields: ['request', 'response'],
       paths: ['api/billing.ts'],
       rule: 'http-api',

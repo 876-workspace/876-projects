@@ -26,6 +26,7 @@ import {
   availableMemoryMb,
   DEFAULT_MIN_MEMORY_MB,
   decideAdmission,
+  NEW_WORKER_RESERVE_MS,
 } from './queue.js'
 import type { BriefScope, DaemonApi } from './api.js'
 import {
@@ -203,6 +204,10 @@ export type EngineOptions = {
   now?: () => number
   timing?: Partial<EngineTiming>
   readMeminfo?: () => Promise<string>
+  /** Most managed workers that run at once; without it nothing caps them. */
+  maxWorkers?: number
+  /** Give each worker its own systemd scope so a daemon crash leaves it running. */
+  workerScopes?: boolean
   /** Whether the kernel log names the pid as an out-of-memory kill; tests inject it. */
   oomKilled?: (pid: number, sinceMs: number) => Promise<boolean>
   /** The process table, for the live-children check; tests inject it. */
@@ -312,6 +317,8 @@ export class Engine {
   private readonly startupEvidence = new Map<string, QuotaParse>()
   /** Entries whose run log has shown a JSON harness event; a truncated tail never resets it. */
   private readonly sawHarnessEvent = new Set<string>()
+  /** Workers seen changing files or writing their report, whether or not they reached 876. */
+  private readonly worked = new Set<string>()
   private heartbeatTicks = 0
   /** Per entry: the running usage capture, the transcript path and how many readings were posted. */
   private readonly usageCaptures = new Map<
@@ -686,6 +693,9 @@ export class Engine {
       accepted: true,
       state: current.phase,
       warnings: current.sharedTree ? [SHARED_TREE_WARNING(current.cwd)] : [],
+      ...(current.phase === 'queued' && this.queuedReason.get(id)
+        ? { queuedReason: this.queuedReason.get(id) }
+        : {}),
     }
   }
 
@@ -721,6 +731,7 @@ export class Engine {
     this.pollingStartup.delete(entry.id)
     this.startupEvidence.delete(entry.id)
     this.sawHarnessEvent.delete(entry.id)
+    this.worked.delete(entry.id)
     this.finalizing.delete(entry.id)
     this.retrying.add(executionId)
     await writeFile(runLogPath(this.options.paths.runs, executionId), '', {
@@ -736,9 +747,33 @@ export class Engine {
       for (const entry of this.entries()) {
         if (this.stopped) return
         if (entry.phase !== 'queued' || !entry.launch) continue
+        const now = this.now()
+        const running = this.entries().filter(
+          (other) => other.managed && other.phase === 'running'
+        )
         const admission = decideAdmission({
           minMemoryMb: entry.launch.minMemoryMb,
           availableMb: await availableMemoryMb(this.options.readMeminfo),
+          // A worker that just started has not used its memory yet.
+          reservedMb: running
+            .filter(
+              (other) =>
+                other.spawnedAt !== null &&
+                now - other.spawnedAt < NEW_WORKER_RESERVE_MS
+            )
+            .reduce(
+              (total, other) =>
+                total + (other.launch?.minMemoryMb ?? DEFAULT_MIN_MEMORY_MB),
+              0
+            ),
+          ...(this.options.maxWorkers
+            ? {
+                workers: {
+                  running: running.length,
+                  max: this.options.maxWorkers,
+                },
+              }
+            : {}),
           after: entry.launch.after,
           isTerminal: (executionId) => {
             const dependency = this.byExecution(executionId)
@@ -772,6 +807,9 @@ export class Engine {
         cwd: entry.cwd,
         env: env ?? {},
         logFile: runLogPath(this.options.paths.runs, entry.executionId!),
+        ...(this.options.workerScopes
+          ? { scope: { unit: entry.executionId! } }
+          : {}),
       })
       this.children.set(entry.id, child)
       this.startTap(entry, env)
@@ -1145,6 +1183,15 @@ export class Engine {
     )
   }
 
+  private async hasWorked(entry: Entry): Promise<boolean> {
+    const report = entry.launch?.reportPath
+    if (report && (await stat(report).then(() => true, () => false)))
+      return true
+    if (!entry.baseline) return false
+    const changes = await changesSince(entry.baseline).catch(() => null)
+    return (changes?.paths.length ?? 0) > 0
+  }
+
   /** Never kills: an unconfirmed start is journaled for a later notice. */
   private async watchStartup(entry: Entry, now: number) {
     if (this.connected.has(entry.id) || !entry.executionId) return
@@ -1156,6 +1203,16 @@ export class Engine {
     if (status === 'connected' || status === 'running') {
       this.connected.add(entry.id)
       return
+    }
+    // A worker that edits files or writes its report is running even when it
+    // never reached 876 (for example a harness reading the wrong MCP config).
+    if (!this.worked.has(entry.id) && (await this.hasWorked(entry))) {
+      this.worked.add(entry.id)
+      await this.options.outbox.enqueue(
+        `ru:${entry.executionId}:working`,
+        entry.executionId,
+        { kind: 'runtime-update', body: { runtimeStatus: 'running' } }
+      )
     }
     if (
       !entry.startupUnconfirmed &&
@@ -1352,6 +1409,15 @@ export class Engine {
         session?.processStatus === 'connected' ||
         session?.processStatus === 'running',
       managed: entry.managed,
+      worked:
+        this.worked.has(entry.id) ||
+        (changes?.paths.length ?? 0) > 0 ||
+        reportReady !== null ||
+        entry.reportReadyAt !== null ||
+        (exit.known &&
+          exit.code === 0 &&
+          exit.at - (entry.spawnedAt ?? entry.registeredAt) >=
+            this.timing.startupWindowMs),
       outputTail: outputTail ?? '',
       reportResult: workerReport?.result ?? null,
       maxRuntimeMs: entry.launch?.maxRuntimeMs ?? null,
@@ -1464,6 +1530,11 @@ export class Engine {
               changes,
               scope,
               sharedTree: entry.sharedTree,
+              writtenReport: entry.launch?.reportPath
+                ? await readFile(entry.launch.reportPath, 'utf8').catch(
+                    () => null
+                  )
+                : null,
               outputTail: entry.launch?.tap
                 ? 'Harness output stays on the machine; live capture sends metadata only.'
                 : outputTail,

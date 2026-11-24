@@ -34,3 +34,8 @@ export type { RunDocsEvaluation } from './docs.reconcile.js'
 export { reconcilePostMerge } from './docs.merge.js'
 export { applyDocsTeamspaceMembershipSnapshot } from './docs.teamspace-membership-sync.js'
 export { reconcileDocsTeamspaceBindings } from './docs.teamspace-reconciliation.js'
+export {
+  backfillMissingProjectConfigs,
+  ensureDefaultProjectConfig,
+  type DocsProjectConfigBackfillResult,
+} from './docs.project-config.repository.js'

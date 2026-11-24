@@ -624,6 +624,8 @@ export const completeRunBodySchema = z.strictObject({
   // The coordinator terminalizes this admitted root in the same transaction.
   finalizingExecutionId: z.string().trim().min(1).optional(),
   taskResolutions: z.array(finalTaskResolutionSchema).max(100).optional(),
+  /** Close tasks left open as canceled and record them as unfinished work. */
+  recordOpenTasksUnfinished: z.boolean().optional(),
   waivers: z.array(finalizationWaiverSchema).max(100).optional(),
 })
 export type CompleteRunBody = z.infer<typeof completeRunBodySchema>
