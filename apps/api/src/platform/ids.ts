@@ -1,4 +1,4 @@
-import { randomUUID } from 'node:crypto'
+import { uuidv7Hex } from '@876/projects/shared/core/lib/id/index'
 
 export const ENTITY_PREFIXES = {
   team: 'team_',
@@ -211,5 +211,5 @@ export function generateId(entityType: EntityType): string {
   const prefix = ENTITY_PREFIXES[entityType]
   if (!prefix) throw new Error(`Unknown entity type: ${entityType}`)
 
-  return `${prefix}${randomUUID().replaceAll('-', '')}`
+  return `${prefix}${uuidv7Hex()}`
 }

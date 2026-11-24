@@ -142,7 +142,7 @@ Conventions: `prefix_` + UUIDv7; `tenant_id` required; `@@unique([tenantId, id])
 
 | Issues | Place |
 |---|---|
-| PROJ-111, 112, 113, 114, 119, 128, 131, 136, 138 | Phase 1 |
+| PROJ-111, 112, 113, 114, 128, 131, 136, 138, 159 | Phase 1 |
 | PROJ-130, 135, 137 | Phase 2 |
 | PROJ-133 | Phase 4 |
 | PROJ-121 | Phase 5, replaced by D06 |
@@ -150,7 +150,8 @@ Conventions: `prefix_` + UUIDv7; `tenant_id` required; `@@unique([tenantId, id])
 | PROJ-134 | database plan, phase 6 |
 | BILL-1 | Phase 9 |
 | Five INV defects filed from the survey on 2026-11-24 | fixed as INV work; their rules enter Phase 7 |
-| PROJ-107, 108, 109, 115 to 118, 120, 129 | separate reliability plan, after Phase 1 |
+| PROJ-1, 105, 119, 129 | omitted by the owner (fleet, quota, resources) |
+| PROJ-107, 108, 109, 115 to 118, 120 | separate reliability plan, after Phase 1 |
 | PROJ-4, 59, 88, 98, 101, 124 | check, then close as shipped or duplicate |
 
 ## 9. Risks

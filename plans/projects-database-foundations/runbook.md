@@ -2,7 +2,7 @@
 
 | Phase | Needs | Worker | Status |
 |---|---|---|---|
-| 1 Rules, IDs, guard, check | — | claude-sonnet (high) | not started |
+| 1 Rules, IDs, guard, check | — | claude-sonnet (high) | accepted; full typecheck pending |
 | 2 Table census | — | Neon xhigh | not started |
 | Owner answers the census | 2 | owner | not started |
 | 3 Tenant keys and indexes | 1, software-understanding phase 3 merged | claude-sonnet (high) | not started |

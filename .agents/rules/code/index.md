@@ -15,6 +15,7 @@ Paths below are relative to this index. A companion reference is not a preload l
 | adding environment variables, credentials, or service base URLs                | [env-configuration.md](../env-configuration.md)   |
 | using or recommending external APIs, providers, frameworks, protocols, or CLIs | [external-docs.md](../external-docs.md)           |
 | choosing repository editing or connector tools                                 | [harness-tools.md](../harness-tools.md)           |
+| adding or changing a Prisma model, column, index, constraint, relation, ID generator, or migration | [database-schema.md](../database-schema.md)       |
 | deciding whether authorized work is complete                                   | [execution-autonomy.md](../execution-autonomy.md) |
 | adding or changing a version, manifest format, API prefix, or anything named *Version | [versions.md](../versions.md)                     |
 | changing timer, timesheet, approval, or time-to-invoice integrations           | [time-tracking.md](../time-tracking.md)           |
