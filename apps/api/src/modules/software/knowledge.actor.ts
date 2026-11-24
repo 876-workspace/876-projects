@@ -3,7 +3,7 @@ import type { Request, Response } from 'express'
 import { prisma } from '../../db/index.js'
 import type { Prisma } from '../../db/generated/prisma/client.js'
 import { getError, type ProjectsError } from '../../http/errors.js'
-import { getSessionUserId } from '../../http/session-auth.js'
+import { getSessionPrincipal } from '../../http/session-auth.js'
 import { generateId } from '../../platform/ids.js'
 import { isAgentCaller } from '../delivery/delivery.decision-approval.js'
 import * as projects from '../projects/index.js'
@@ -25,17 +25,37 @@ export function actorFromRequest(req: Request, res: Response): KnowledgeActor {
   const delegation = res.locals.projectsDelegation as
     | { executionId?: string; claims?: { projectId?: string | null } }
     | undefined
-  const userId =
-    getSessionUserId(res) ?? req.header('x-actor-user-id')?.trim() ?? null
+  if (delegation) {
+    return {
+      kind: 'agent',
+      userId: null,
+      executionId: delegation.executionId ?? null,
+      delegatedProjectId: delegation.claims?.projectId ?? null,
+    }
+  }
+  const session = getSessionPrincipal(res)
+  if (session && session.organizationId === req.params.organizationId) {
+    return {
+      kind: 'person',
+      userId: session.userId,
+      executionId: null,
+      delegatedProjectId: null,
+    }
+  }
+  // Service-tier credentials never attest a person via caller headers or body
+  // fields: agreed, rejected, reviewed and confirmed require a server-verified
+  // user session.
   const agent = isAgentCaller((name) => req.header(name), res.locals)
   const executionId = agent
-    ? (delegation?.executionId ?? req.header('x-issue-actor-id')?.trim() ?? null)
+    ? (req.header('x-issue-actor-id')?.trim() ||
+        req.header('x-876-agent-session')?.trim() ||
+        null)
     : null
   return {
-    kind: agent ? 'agent' : userId ? 'person' : 'service',
-    userId: agent ? null : userId,
+    kind: agent ? 'agent' : 'service',
+    userId: null,
     executionId,
-    delegatedProjectId: delegation?.claims?.projectId ?? null,
+    delegatedProjectId: null,
   }
 }
 
@@ -60,7 +80,7 @@ export type ProjectScope = {
  * arrives with the people-and-projects phase). A hidden project is "not
  * found", never "locked".
  */
-async function canRead(
+export async function canReadProject(
   project: { id: string; tenantId: string; visibility: string },
   actor: KnowledgeActor
 ): Promise<boolean> {
@@ -68,7 +88,11 @@ async function canRead(
   if (actor.delegatedProjectId) return actor.delegatedProjectId === project.id
   if (actor.userId === null) return actor.kind === 'service'
   const member = await prisma.projectMember.findFirst({
-    where: { projectId: project.id, userId: actor.userId },
+    where: {
+      tenantId: project.tenantId,
+      projectId: project.id,
+      userId: actor.userId,
+    },
     select: { id: true },
   })
   return member !== null
@@ -99,7 +123,7 @@ export async function resolveProjectScope(
         select: { id: true, tenantId: true, visibility: true },
       })
     : null
-  if (!project || !visibility || !(await canRead(visibility, actor)))
+  if (!project || !visibility || !(await canReadProject(visibility, actor)))
     return { scope: null, error: getError('projects/project-not-found') }
   return {
     scope: {
@@ -116,13 +140,14 @@ export async function hiddenProjectIds(
   tenantId: string,
   actor: KnowledgeActor
 ): Promise<string[]> {
+  if (actor.kind === 'service') return []
   const privateProjects = await prisma.project.findMany({
     where: { tenantId, visibility: 'private' },
     select: { id: true, tenantId: true, visibility: true },
   })
   const hidden: string[] = []
   for (const project of privateProjects)
-    if (!(await canRead(project, actor))) hidden.push(project.id)
+    if (!(await canReadProject(project, actor))) hidden.push(project.id)
   return hidden
 }
 

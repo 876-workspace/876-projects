@@ -1,2 +1,6 @@
 export { createGlossaryRouter } from './glossary.routes.js'
-export { listTerms, serializeTerm } from './glossary.service.js'
+export {
+  findTermProjectId,
+  listTerms,
+  serializeTerm,
+} from './glossary.service.js'

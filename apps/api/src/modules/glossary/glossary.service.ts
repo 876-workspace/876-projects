@@ -159,7 +159,14 @@ export async function updateTerm(
     }
   if (current.revision !== patch.expectedRevision)
     return { data: null, error: getError('projects/knowledge-conflict') }
-  if (patch.status === 'agreed' && current.status !== 'agreed') {
+  if (
+    (patch.status === 'agreed' && current.status !== 'agreed') ||
+    (current.status === 'agreed' &&
+      (patch.status !== undefined ||
+        patch.term !== undefined ||
+        patch.definition !== undefined ||
+        patch.avoid !== undefined))
+  ) {
     const refusal = requirePerson(actor)
     if (refusal) return { data: null, error: refusal }
   }
@@ -222,6 +229,19 @@ export async function updateTerm(
 }
 
 class ConflictError extends Error {}
+
+export async function findTermProjectId(
+  organizationId: string,
+  termId: string
+): Promise<{ found: true; projectId: string | null } | { found: false }> {
+  const tenant = await resolveTenantId(organizationId)
+  if (tenant.error) return { found: false }
+  const row = await prisma.glossaryTerm.findFirst({
+    where: { id: termId, tenantId: tenant.tenantId },
+    select: { projectId: true },
+  })
+  return row ? { found: true, projectId: row.projectId } : { found: false }
+}
 
 export async function getTerm(
   actor: KnowledgeActor,

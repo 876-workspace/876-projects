@@ -293,11 +293,14 @@ const statusUpdate = (ref: string) => ({
 describe('authorization equivalence with the removed profiles (D03)', () => {
   const ids = (ops: Operation[]) => ops.map((op) => op.id).sort()
 
+const isLegacyOperation = (id: string) =>
+  Object.prototype.hasOwnProperty.call(legacyProfiles, id)
+
   it('covers exactly the 36 operations the profiles hid and a capability lets through', async () => {
     const g = await serve('workerA')
     const derived = g.registry
       .list()
-      .filter((op) => op.route !== 'cli')
+      .filter((op) => op.route !== 'cli' && isLegacyOperation(op.id))
       .filter((op) => {
         const entry = MCP_TOOL_POLICY[op.registeredName]
         return (
@@ -316,7 +319,9 @@ describe('authorization equivalence with the removed profiles (D03)', () => {
       it('lets Worker A call an operation iff the profiles did, and the tool-level check agrees', async () => {
         const g = await serve('workerA')
         const mismatches: string[] = []
-        for (const op of g.registry.list().filter((o) => o.route === route)) {
+        for (const op of g.registry
+          .list()
+          .filter((o) => o.route === route && isLegacyOperation(o.id))) {
           const legacy = legacyAllowsWorker(op)
           const preview = policyPreview(op.registeredName, g.config).allowed
           const dispatched = !toolDenied(await op.handler({}, extra))
@@ -1026,5 +1031,84 @@ describe('session isolation (PROJ-158)', () => {
     })
     expect(crossOrg.isError).toBe(true)
     expect(update2).not.toHaveBeenCalled()
+  })
+})
+
+describe('knowledge resource authorization (Phase 3)', () => {
+  it('enforces project scope for workers and denies writes to reader', async () => {
+    const worker = await serve('workerA')
+    const listStatements = vi
+      .spyOn(worker.operator.knowledge, 'listStatements')
+      .mockResolvedValue(ok({ items: [] }))
+    const createStatement = vi
+      .spyOn(worker.operator.knowledge, 'createStatement')
+      .mockResolvedValue(ok({ id: 'stmt_1' }))
+    const updateSource = vi
+      .spyOn(worker.operator.knowledge, 'updateKnowledgeSource')
+      .mockResolvedValue(ok({ id: 'src_1' }))
+
+    // Worker A is bound to proj_a: foreign project reads/writes are refused before API call.
+    const foreignRead = await worker.read({
+      resource: 'statement',
+      action: 'list',
+      filter: { projectId: 'proj_b', entityRef: 'billing' },
+    })
+    expect(foreignRead.isError).toBe(true)
+    expect(listStatements).not.toHaveBeenCalled()
+
+    const foreignWrite = await worker.write({
+      resource: 'statement',
+      action: 'create',
+      items: [{ input: { projectId: 'proj_b', entityRef: 'billing', text: 'Rule' } }],
+    })
+    expect(foreignWrite.isError).toBe(true)
+    expect(createStatement).not.toHaveBeenCalled()
+
+    // Worker A lacks software.manage so knowledge_source.update is refused.
+    const workerSourceUpdate = await worker.write({
+      resource: 'knowledge_source',
+      action: 'update',
+      items: [{ ref: 'src_1', input: { projectId: 'proj_a', status: 'retired' } }],
+    })
+    expect(workerSourceUpdate.isError).toBe(true)
+    expect(updateSource).not.toHaveBeenCalled()
+
+    // Reader cannot create statements or glossary terms.
+    const reader = await serve('reader')
+    const readerCreate = vi
+      .spyOn(reader.operator.knowledge, 'createStatement')
+      .mockResolvedValue(ok({ id: 'stmt_r' }))
+    const denied = await reader.write({
+      resource: 'statement',
+      action: 'create',
+      items: [{ input: { projectId: 'proj_a', entityRef: 'billing', text: 'Rule' } }],
+    })
+    expect(denied.isError).toBe(true)
+    expect(readerCreate).not.toHaveBeenCalled()
+
+    // Orchestrator can update a knowledge source in its org; otherOrg is isolated to its own orgId.
+    const orch = await serve('orchestrator')
+    const orchUpdate = vi
+      .spyOn(orch.operator.knowledge, 'updateKnowledgeSource')
+      .mockResolvedValue(ok({ id: 'src_1', path: 'docs/rules.md', status: 'retired' }))
+    const allowed = await orch.write({
+      resource: 'knowledge_source',
+      action: 'update',
+      items: [{ ref: 'src_1', input: { projectId: 'proj_a', status: 'retired' } }],
+    })
+    expect(allowed.isError).not.toBe(true)
+    expect(orchUpdate).toHaveBeenCalledWith(
+      'org_test_123',
+      'proj_a',
+      'src_1',
+      { status: 'retired' }
+    )
+
+    const otherOrg = await serve('otherOrg')
+    const otherList = vi
+      .spyOn(otherOrg.operator.knowledge, 'listGlossaryTerms')
+      .mockResolvedValue(ok({ items: [] }))
+    await otherOrg.read({ resource: 'glossary_term', action: 'list' })
+    expect(otherList).toHaveBeenCalledWith('org_other_999', {})
   })
 })

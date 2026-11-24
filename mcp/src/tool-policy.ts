@@ -200,6 +200,65 @@ export const MCP_TOOL_POLICY: Record<string, McpToolPolicyEntry> = {
   'software_entity.list': read('software.read'),
   'software_entity.get': read('software.read'),
   'context.docs': read('software.read'),
+  'statement.list': read('software.read'),
+  'statement.get': read('software.read'),
+  'statement.history': read('software.read'),
+  'statement.create': workerWrite(
+    'software_change.propose',
+    'authorize args.projectId against the project grant'
+  ),
+  'statement.update': workerWrite(
+    'software_change.propose',
+    'authorize args.projectId against the project grant'
+  ),
+  'example.list': read('software.read'),
+  'example.get': read('software.read'),
+  'example.create': workerWrite(
+    'software_change.propose',
+    'authorize args.projectId against the project grant'
+  ),
+  'example.update': workerWrite(
+    'software_change.propose',
+    'authorize args.projectId against the project grant'
+  ),
+  'setting.list': read('software.read'),
+  'setting.get': read('software.read'),
+  'setting.update': workerWrite(
+    'software_change.propose',
+    'authorize args.projectId against the project grant'
+  ),
+  'lifecycle.list': read('software.read'),
+  'lifecycle.get': read('software.read'),
+  'lifecycle.update': workerWrite(
+    'software_change.propose',
+    'authorize args.projectId against the project grant'
+  ),
+  'glossary_term.list': read('software.read'),
+  'glossary_term.get': read('software.read'),
+  'glossary_term.create': workerWrite(
+    'software_change.propose',
+    'authorize args.project against the project grant, or software.manage for shared terms'
+  ),
+  'glossary_term.update': workerWrite(
+    'software_change.propose',
+    'retrieve args.id and authorize its projectId, or software.manage for shared terms'
+  ),
+  'behaviour_change.list': read('software.read'),
+  'behaviour_change.get': read('software.read'),
+  'behaviour_change.create': workerWrite(
+    'software_change.propose',
+    'authorize args.projectId against the project grant'
+  ),
+  'behaviour_change.update': workerWrite(
+    'software_change.propose',
+    'authorize args.projectId against the project grant'
+  ),
+  'knowledge_source.list': read('software.read'),
+  'knowledge_source.get': read('software.read'),
+  'knowledge_source.update': orchestratorWrite(
+    'software.manage',
+    'Repository knowledge source'
+  ),
 
   'docs.collect_reference': orchestratorWrite(
     'documentation.manage',

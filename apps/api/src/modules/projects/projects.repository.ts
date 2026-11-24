@@ -21,6 +21,7 @@ export type ListProjectsOptions = {
   lead?: string
   q?: string
   includeArchived?: boolean
+  excludeIds?: string[]
   limit: number
   startingAfter?: string
   endingBefore?: string
@@ -31,6 +32,7 @@ export type CountProjectsOptions = {
   lead?: string
   q?: string
   includeArchived?: boolean
+  excludeIds?: string[]
 }
 
 function buildWhereClause(
@@ -40,6 +42,7 @@ function buildWhereClause(
     lead?: string
     q?: string
     includeArchived?: boolean
+    excludeIds?: string[]
   }
 ) {
   return {
@@ -50,6 +53,9 @@ function buildWhereClause(
       ? { name: { contains: options.q, mode: 'insensitive' as const } }
       : {}),
     ...(options.includeArchived ? {} : { archivedAt: null }),
+    ...(options.excludeIds?.length
+      ? { id: { notIn: options.excludeIds } }
+      : {}),
   }
 }
 
@@ -157,6 +163,7 @@ export async function create(params: {
   slug: string
   description?: string | null
   leadUserId?: string | null
+  visibility?: string
   status: string
   health: string
   priority?: string
@@ -244,6 +251,7 @@ export async function update(
     detectedIdentity?: ProjectIdentity
     identityObservation?: ProjectIdentityObservation
     leadUserId?: string | null
+    visibility?: string
     status?: string
     health?: string
     priority?: string

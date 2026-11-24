@@ -66,6 +66,7 @@ const RESOURCE_BOUND_DIMENSIONS: Record<string, (keyof AgentResourceRef)[]> = {
   'issue.progress.write': ['runId'],
   'decision.propose': ['runId'],
   'documentation.propose': ['runId'],
+  'software_change.propose': ['projectId'],
   'verification.self.create': ['runId', 'executionId'],
   'verification.self.update': ['runId', 'executionId'],
   'development_link.create.assigned': ['issueId'],

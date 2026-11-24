@@ -14,6 +14,7 @@ import {
 } from '../../platform/timestamps.js'
 import * as customFields from '../custom-fields/index.js'
 import { openBlockedProjectIssuesWhere } from '../issues/issue-filter-query.js'
+import type { KnowledgeActor } from '../software/knowledge.actor.js'
 import * as tenants from '../tenants/index.js'
 import { getProjectProgressMany } from './project-progress.service.js'
 import {
@@ -87,7 +88,7 @@ export function parsePortfolioFilters(
 export async function listPortfolioProjects(
   organizationId: string,
   rawFilters?: Partial<ProjectViewFilter> | Record<string, unknown>,
-  options: { cursor?: string } = {}
+  options: { cursor?: string; actor?: KnowledgeActor } = {}
 ): Promise<
   | { data: PortfolioListResult; error: null }
   | { data: null; error: ProjectsError }
@@ -104,10 +105,17 @@ export async function listPortfolioProjects(
   }
   const filters = parsed.filters
   const nowSec = nowUnixSeconds()
+  const hiddenIds =
+    options.actor && options.actor.kind !== 'service'
+      ? await (
+          await import('../software/knowledge.actor.js')
+        ).hiddenProjectIds(tenantId, options.actor)
+      : []
 
   const where: Prisma.ProjectWhereInput = {
     tenantId,
     archivedAt: null,
+    ...(hiddenIds.length > 0 ? { id: { notIn: hiddenIds } } : {}),
   }
 
   if (

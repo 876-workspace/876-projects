@@ -8,6 +8,10 @@ const KEEP = new Set([
   'number',
   'title',
   'name',
+  'term',
+  'text',
+  'summary',
+  'path',
   'entityId',
   'entityKey',
   'entityName',
@@ -16,6 +20,9 @@ const KEEP = new Set([
   'suggestedUnitKey',
   'status',
   'state',
+  'intent',
+  'observed',
+  'verified',
   'reason',
   'priority',
   'updatedAt',
@@ -98,9 +105,17 @@ export function recordLine(record: Json): string {
       record.id ??
       record.entityId
   )
-  const title = labelOf(record.title ?? record.name ?? record.entityName)
+  const title = labelOf(
+    record.title ??
+      record.name ??
+      record.entityName ??
+      record.term ??
+      record.text ??
+      record.summary ??
+      record.path
+  )
   const kind = labelOf(record.kind)
-  const status = labelOf(record.status ?? record.state)
+  const status = labelOf(record.status ?? record.state ?? record.intent)
   const reason = labelOf(record.reason)
   const badge =
     record.entityKey !== undefined && kind

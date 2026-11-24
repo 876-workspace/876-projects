@@ -127,6 +127,24 @@ export const OPERATION_CATALOG: Readonly<Record<string, CatalogRecord>> = {
     effect: 'write',
     legacy: 'authorization_record',
   },
+  'behaviour_change.create': {
+    route: 'write',
+    effect: 'write',
+  },
+  'behaviour_change.get': {
+    route: 'read',
+    effect: 'read',
+    refParam: 'id',
+  },
+  'behaviour_change.list': {
+    route: 'read',
+    effect: 'read',
+  },
+  'behaviour_change.update': {
+    route: 'write',
+    effect: 'write',
+    refParam: 'id',
+  },
   'brief.create': {
     route: 'write',
     effect: 'write',
@@ -444,6 +462,24 @@ export const OPERATION_CATALOG: Readonly<Record<string, CatalogRecord>> = {
     effect: 'write',
     legacy: 'escaped_defect_record',
   },
+  'example.create': {
+    route: 'write',
+    effect: 'write',
+  },
+  'example.get': {
+    route: 'read',
+    effect: 'read',
+    refParam: 'id',
+  },
+  'example.list': {
+    route: 'read',
+    effect: 'read',
+  },
+  'example.update': {
+    route: 'write',
+    effect: 'write',
+    refParam: 'id',
+  },
   'execution.create': {
     route: 'write',
     effect: 'write',
@@ -557,6 +593,24 @@ export const OPERATION_CATALOG: Readonly<Record<string, CatalogRecord>> = {
     route: 'read',
     effect: 'read',
     legacy: 'github_repositories_list',
+  },
+  'glossary_term.create': {
+    route: 'write',
+    effect: 'write',
+  },
+  'glossary_term.get': {
+    route: 'read',
+    effect: 'read',
+    refParam: 'id',
+  },
+  'glossary_term.list': {
+    route: 'read',
+    effect: 'read',
+  },
+  'glossary_term.update': {
+    route: 'write',
+    effect: 'write',
+    refParam: 'id',
   },
   'goal.create': {
     route: 'write',
@@ -733,6 +787,19 @@ export const OPERATION_CATALOG: Readonly<Record<string, CatalogRecord>> = {
     effect: 'destructive',
     legacy: 'issue_relation_delete',
   },
+  'knowledge_source.get': {
+    route: 'read',
+    effect: 'read',
+    refParam: 'id',
+  },
+  'knowledge_source.list': {
+    route: 'read',
+    effect: 'read',
+  },
+  'knowledge_source.update': {
+    route: 'write',
+    effect: 'write',
+  },
   'label.create': {
     route: 'cli',
     effect: 'write',
@@ -743,6 +810,20 @@ export const OPERATION_CATALOG: Readonly<Record<string, CatalogRecord>> = {
     route: 'read',
     effect: 'read',
     legacy: 'labels_list',
+  },
+  'lifecycle.get': {
+    route: 'read',
+    effect: 'read',
+    refParam: 'entityRef',
+  },
+  'lifecycle.list': {
+    route: 'read',
+    effect: 'read',
+  },
+  'lifecycle.update': {
+    route: 'write',
+    effect: 'write',
+    refParam: 'entity',
   },
   'phase_note.create': {
     route: 'write',
@@ -1165,6 +1246,20 @@ export const OPERATION_CATALOG: Readonly<Record<string, CatalogRecord>> = {
     refParam: 'session',
     legacy: 'session_update',
   },
+  'setting.get': {
+    route: 'read',
+    effect: 'read',
+    refParam: 'entityRef',
+  },
+  'setting.list': {
+    route: 'read',
+    effect: 'read',
+  },
+  'setting.update': {
+    route: 'write',
+    effect: 'write',
+    refParam: 'entity',
+  },
   'software.structural_seed': {
     route: 'workflow',
     effect: 'write',
@@ -1185,6 +1280,29 @@ export const OPERATION_CATALOG: Readonly<Record<string, CatalogRecord>> = {
     route: 'write',
     effect: 'write',
     legacy: 'software_entity_upsert',
+  },
+  'statement.create': {
+    route: 'write',
+    effect: 'write',
+  },
+  'statement.get': {
+    route: 'read',
+    effect: 'read',
+    refParam: 'id',
+  },
+  'statement.history': {
+    route: 'read',
+    effect: 'read',
+    refParam: 'id',
+  },
+  'statement.list': {
+    route: 'read',
+    effect: 'read',
+  },
+  'statement.update': {
+    route: 'write',
+    effect: 'write',
+    refParam: 'id',
   },
   'task_list.list': {
     route: 'read',

@@ -1,13 +1,12 @@
 import { Router } from 'express'
 
-import { requireModules } from '../../http/module-access.js'
-import { requireInternalKey } from '../../http/internal-auth.js'
+import { requireInternalKeyOrSession } from '../../http/session-auth.js'
 import * as controller from './glossary.controller.js'
 
 /** The shared language of an organization and its repository-written sources. */
 export function createGlossaryRouter(): Router {
   const router = Router({ mergeParams: true })
-  const guard = [requireInternalKey, requireModules('documentation')]
+  const guard = requireInternalKeyOrSession({ module: 'documentation' })
   router.get('/glossary-terms', guard, controller.listTerms)
   router.post('/glossary-terms', guard, controller.createTerm)
   router.get('/glossary-terms/:id', guard, controller.getTerm)

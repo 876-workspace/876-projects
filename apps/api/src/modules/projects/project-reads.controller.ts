@@ -4,6 +4,7 @@ import { projectViewFilterSchema } from '@876/projects/contracts'
 
 import { getError, type ProjectsError } from '../../http/errors.js'
 import { sendProjectsResult } from '../../http/result.js'
+import { actorFromRequest } from '../software/knowledge.actor.js'
 import * as tenants from '../tenants/index.js'
 import { listProjectActivityUnion } from './project-activity.js'
 import {
@@ -91,6 +92,7 @@ export async function portfolio(req: Request, res: Response) {
     withObject(
       await listPortfolioProjects(params.organizationId, filters.data, {
         cursor: query.cursor,
+        actor: actorFromRequest(req, res),
       }),
       'projects.project-portfolio'
     )

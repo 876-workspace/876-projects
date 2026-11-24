@@ -16,6 +16,7 @@ import { retrieveSession } from '../harness-sessions/index.js'
 import { listRunTasks } from '../run-tasks/index.js'
 import { retrieve as retrieveIssue } from '../issues/index.js'
 import { retrieve as retrieveProject } from '../projects/index.js'
+import { findTermProjectId } from '../glossary/index.js'
 import { retrieveBrief, retrieveStep } from './delivery.plan-service.js'
 import {
   listReportsByExecution,
@@ -807,6 +808,82 @@ async function authorizeGrantedWorkerRequest(
       allowed('documentation.read') &&
       matchesGrantedProject(input.organizationId, grant, input.params.projectId)
     )
+  if (
+    [
+      'GET /projects/:projectId/software-entities',
+      'GET /projects/:projectId/software-entities/:entityRef',
+      'GET /projects/:projectId/software-entities/:entityRef/detail',
+      'GET /projects/:projectId/software-entities/:entityRef/understanding',
+      'GET /projects/:projectId/statements',
+      'GET /projects/:projectId/statements/:id',
+      'GET /projects/:projectId/statements/:id/history',
+      'GET /projects/:projectId/examples',
+      'GET /projects/:projectId/examples/:id',
+      'GET /projects/:projectId/settings',
+      'GET /projects/:projectId/settings/:entityRef',
+      'GET /projects/:projectId/lifecycles',
+      'GET /projects/:projectId/lifecycles/:entityRef',
+      'GET /projects/:projectId/behaviour-changes',
+      'GET /projects/:projectId/behaviour-changes/:id',
+    ].includes(route)
+  )
+    return (
+      allowed('software.read') &&
+      matchesGrantedProject(input.organizationId, grant, input.params.projectId)
+    )
+  if (
+    [
+      'POST /projects/:projectId/statements',
+      'PATCH /projects/:projectId/statements/:id',
+      'POST /projects/:projectId/examples',
+      'PATCH /projects/:projectId/examples/:id',
+      'PUT /projects/:projectId/settings',
+      'PUT /projects/:projectId/lifecycles',
+      'POST /projects/:projectId/behaviour-changes',
+      'PATCH /projects/:projectId/behaviour-changes/:id',
+    ].includes(route)
+  )
+    return (
+      (allowed('software_change.propose') || allowed('software.manage')) &&
+      matchesGrantedProject(input.organizationId, grant, input.params.projectId)
+    )
+  if (route === 'GET /glossary-terms') {
+    if (!allowed('software.read')) return false
+    if (input.query?.project !== undefined)
+      return matchesGrantedProject(
+        input.organizationId,
+        grant,
+        input.query.project
+      )
+    return true
+  }
+  if (route === 'GET /glossary-terms/:id') return allowed('software.read')
+  if (route === 'POST /glossary-terms') {
+    if (input.body.project != null)
+      return (
+        (allowed('software_change.propose') || allowed('software.manage')) &&
+        matchesGrantedProject(input.organizationId, grant, input.body.project)
+      )
+    return orchestrator && allowed('software.manage')
+  }
+  if (route === 'PATCH /glossary-terms/:id') {
+    if (typeof input.params.id !== 'string') return false
+    const term = await findTermProjectId(input.organizationId, input.params.id)
+    if (!term.found) return false
+    if (term.projectId === null)
+      return orchestrator && allowed('software.manage')
+    return (
+      (allowed('software_change.propose') || allowed('software.manage')) &&
+      term.projectId === grant.projectId
+    )
+  }
+  if (
+    route === 'GET /knowledge-sources' ||
+    route === 'GET /knowledge-sources/:id'
+  )
+    return allowed('software.read')
+  if (route === 'PUT /knowledge-sources')
+    return orchestrator && allowed('software.manage')
   if (route === 'GET /projects/:projectId')
     return (
       allowed('projects.read') &&

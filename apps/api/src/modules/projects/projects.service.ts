@@ -21,6 +21,7 @@ import { resolveOwnedWorkItemType } from '../work-structure/work-item-type-acces
 import * as labels from '../labels/index.js'
 import { loadCoreTeamPeople } from '../../platform/team-identity.js'
 import { SessionIdentityUnavailable } from '../../platform/identity-unavailable.js'
+import type { KnowledgeActor } from '../software/knowledge.actor.js'
 import { SYSTEM_ACTOR, type ProjectActor } from './project-activity.js'
 import type { ProjectLead } from './project-lead.js'
 import * as repository from './projects.repository.js'
@@ -274,7 +275,8 @@ async function cadenceStatesFor(
 
 export async function list(
   organizationId: string,
-  query: ListProjectsQuery
+  query: ListProjectsQuery,
+  actor?: KnowledgeActor
 ): Promise<ServiceResult<PaginatedProjects>> {
   const resolved = await resolveTenant(organizationId)
   if (resolved.error !== null) return { data: null, error: resolved.error }
@@ -282,12 +284,19 @@ export async function list(
 
   const limit = Math.min(Math.max(query.limit ?? 25, 1), 100)
   const includeArchived = query.include_archived === 'true'
+  const excludeIds =
+    actor && actor.kind !== 'service'
+      ? await (
+          await import('../software/knowledge.actor.js')
+        ).hiddenProjectIds(tenant.id, actor)
+      : undefined
 
   const options: repository.ListProjectsOptions = {
     status: query.status,
     lead: query.lead,
     q: query.q,
     includeArchived,
+    ...(excludeIds?.length ? { excludeIds } : {}),
     limit,
     startingAfter: query.starting_after,
     endingBefore: query.ending_before,
@@ -301,6 +310,7 @@ export async function list(
     lead: query.lead,
     q: query.q,
     includeArchived,
+    ...(excludeIds?.length ? { excludeIds } : {}),
   })
 
   const valuesByProject = await attachCustomFields(tenant.id, pagedRows)
@@ -447,6 +457,7 @@ export async function create(
     slug,
     description: body.description ?? null,
     ...(lead ? { lead } : {}),
+    ...(body.visibility !== undefined ? { visibility: body.visibility } : {}),
     status: body.status ?? 'planned',
     health: body.health ?? 'no-signal',
     priority: body.priority ?? 'none',
@@ -472,12 +483,23 @@ export async function create(
 
 export async function retrieve(
   organizationId: string,
-  projectId: string
+  projectId: string,
+  actor?: KnowledgeActor
 ): Promise<ServiceResult<SerializedProject>> {
   const resolved = await resolveTenant(organizationId)
   if (resolved.error !== null) return { data: null, error: resolved.error }
   const row = await repository.retrieve(resolved.tenant.id, projectId)
   if (!row) return { data: null, error: getError('projects/project-not-found') }
+  if (actor && actor.kind !== 'service' && row.visibility === 'private') {
+    const { canReadProject } = await import('../software/knowledge.actor.js')
+    if (
+      !(await canReadProject(
+        { id: row.id, tenantId: row.tenantId, visibility: row.visibility },
+        actor
+      ))
+    )
+      return { data: null, error: getError('projects/project-not-found') }
+  }
   const values = await customFields.listCustomFieldValuesForTenant(
     resolved.tenant.id,
     row.id
@@ -595,6 +617,7 @@ export async function update(
   if (body.key !== undefined) updatedParams.key = body.key
   if (body.description !== undefined)
     updatedParams.description = body.description
+  if (body.visibility !== undefined) updatedParams.visibility = body.visibility
   if (body.status !== undefined) updatedParams.status = body.status
   if (body.health !== undefined) updatedParams.health = body.health
   if (body.priority !== undefined) updatedParams.priority = body.priority

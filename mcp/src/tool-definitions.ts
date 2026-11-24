@@ -22,6 +22,7 @@ import { registerWorkAuthorizationTools } from './work-authorization-tools.js'
 import { registerReconciliationCandidateTools } from './reconciliation-candidate-tools.js'
 import { registerRuntimeTimelineTools } from './runtime-timeline-tools.js'
 import { registerSoftwareTools } from './software-tools.js'
+import { registerKnowledgeTools } from './knowledge-tools.js'
 import { registerDocsCollectorTools } from './docs-collector-tools.js'
 import { registerExtensionToolPacks } from './extensions/register.js'
 import {
@@ -424,6 +425,7 @@ export function registerProjectTools(
   registerRuntimeTimelineTools(server, client, config)
   registerResearchWorkflowTools(server, client, config)
   registerSoftwareTools(server, client, config)
+  registerKnowledgeTools(server, client, config)
   registerDocsUnitTools(server, client, config)
   registerDocsInitTool(server, client, config)
   registerDelegationAccessTools(server, client, config)

@@ -245,6 +245,10 @@ export const DATE_PRECISIONS = [
 export const datePrecisionSchema = z.enum(DATE_PRECISIONS)
 export type DatePrecision = z.infer<typeof datePrecisionSchema>
 
+export const PROJECT_VISIBILITIES = ['organization', 'private'] as const
+export const projectVisibilitySchema = z.enum(PROJECT_VISIBILITIES)
+export type ProjectVisibility = z.infer<typeof projectVisibilitySchema>
+
 export const PROJECT_MEMBER_ROLES = ['lead', 'editor', 'member', 'viewer'] as const
 export const projectMemberRoleSchema = z.enum(PROJECT_MEMBER_ROLES)
 export type ProjectMemberRole = z.infer<typeof projectMemberRoleSchema>
@@ -1180,6 +1184,7 @@ export const projectSchema = z.object({
   description: z.string().nullable(),
   leadUserId: z.string().nullable(),
   leadMembershipId: z.string().nullable(),
+  visibility: projectVisibilitySchema.default('organization'),
   status: projectStatusSchema,
   health: projectHealthSchema,
   priority: projectPrioritySchema,
@@ -2042,6 +2047,7 @@ export interface CreateProjectInput {
   key?: string
   description?: string | null
   leadUserId?: string | null
+  visibility?: ProjectVisibility
   status?: ProjectStatus
   health?: ProjectHealth
   priority?: ProjectPriority
@@ -2064,6 +2070,7 @@ export interface UpdateProjectInput {
   key?: string
   description?: string | null
   leadUserId?: string | null
+  visibility?: ProjectVisibility
   status?: ProjectStatus
   health?: ProjectHealth
   priority?: ProjectPriority

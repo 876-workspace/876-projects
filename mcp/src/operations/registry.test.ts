@@ -74,11 +74,37 @@ describe('operation registry', () => {
           .map(([name]) => name)
           .sort()
       ).toEqual([
+        'behaviour_change.create',
+        'behaviour_change.get',
+        'behaviour_change.list',
+        'behaviour_change.update',
         'docs.archive',
         'docs.delete',
         'docs.restore',
+        'example.create',
+        'example.get',
+        'example.list',
+        'example.update',
+        'glossary_term.create',
+        'glossary_term.get',
+        'glossary_term.list',
+        'glossary_term.update',
         'goal.delete',
+        'knowledge_source.get',
+        'knowledge_source.list',
+        'knowledge_source.update',
+        'lifecycle.get',
+        'lifecycle.list',
+        'lifecycle.update',
         'plan.reconcile',
+        'setting.get',
+        'setting.list',
+        'setting.update',
+        'statement.create',
+        'statement.get',
+        'statement.history',
+        'statement.list',
+        'statement.update',
       ])
       for (const op of registry.list()) {
         expect(op.id).toBe(op.registeredName)

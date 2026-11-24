@@ -150,6 +150,15 @@ export function registerSoftwareTools(
         entities: z.array(
           z.object({ id: z.string(), key: z.string(), name: z.string() })
         ),
+        terms: z
+          .array(
+            z.object({
+              id: z.string(),
+              term: z.string(),
+              definition: z.string(),
+            })
+          )
+          .optional(),
       }),
       annotations: read,
     },
@@ -160,68 +169,132 @@ export function registerSoftwareTools(
         { q: args.q, path: args.path, limit: 5 }
       )
       if (result.error) return toolError(result.error)
-      const entities = await Promise.all(
-        result.data.data.slice(0, 3).map(async (entity) => {
-          const detail = await client.software.detail(
-            config.organizationId,
-            args.projectId,
-            entity.id
-          )
-          if (detail.error)
+      const [entities, termsResult] = await Promise.all([
+        Promise.all(
+          result.data.data.slice(0, 3).map(async (entity) => {
+            const [detail, rulesResult] = await Promise.all([
+              client.software.detail(
+                config.organizationId,
+                args.projectId,
+                entity.id
+              ),
+              client.knowledge?.statements
+                ?.list(config.organizationId, args.projectId, {
+                  entity: entity.id,
+                  intent: 'agreed',
+                  limit: 5,
+                })
+                .catch(() => ({ data: null, error: null })),
+            ])
+            const agreedRules =
+              rulesResult && !rulesResult.error && rulesResult.data
+                ? rulesResult.data.data.slice(0, 5).map((rule) => ({
+                    id: rule.id,
+                    key: rule.key,
+                    kind: rule.kind,
+                    title: rule.title.slice(0, 120),
+                    statement: rule.statement.slice(0, 200),
+                    verified: rule.facts.verified,
+                  }))
+                : []
+            if (detail.error)
+              return {
+                id: entity.id,
+                key: entity.key,
+                name: entity.name,
+                kind: entity.kind,
+                summary: entity.summary,
+                verificationState: entity.verificationState,
+                docPageId: entity.docPageId,
+                parentEntityId: entity.parentEntityId,
+                bindings: [],
+                relations: [],
+                recentRuns: [],
+                agreedRules,
+              }
             return {
               id: entity.id,
               key: entity.key,
               name: entity.name,
               kind: entity.kind,
-              summary: entity.summary,
+              summary: entity.summary?.slice(0, 400) ?? null,
               verificationState: entity.verificationState,
               docPageId: entity.docPageId,
               parentEntityId: entity.parentEntityId,
-              bindings: [],
-              relations: [],
-              recentRuns: [],
+              bindings: detail.data.bindings.slice(0, 8).map((binding) => ({
+                kind: binding.binding.kind,
+                locator: binding.binding.locator.slice(0, 160),
+                symbolName: binding.binding.symbolName?.slice(0, 80) ?? null,
+                role: binding.role,
+                freshness: binding.freshness,
+                observedRevision: binding.observedRevision,
+              })),
+              relations: detail.data.relations.slice(0, 8).map((relation) => ({
+                type: relation.type,
+                fromEntityId: relation.fromEntityId,
+                toEntityId: relation.toEntityId,
+                otherProject: relation.otherProject,
+              })),
+              recentRuns: detail.data.links
+                .filter((link) => link.subjectType === 'run')
+                .slice(0, 5)
+                .map((link) => link.subjectId),
+              agreedRules,
             }
-          return {
-            id: entity.id,
-            key: entity.key,
-            name: entity.name,
-            kind: entity.kind,
-            summary: entity.summary?.slice(0, 400) ?? null,
-            verificationState: entity.verificationState,
-            docPageId: entity.docPageId,
-            parentEntityId: entity.parentEntityId,
-            bindings: detail.data.bindings.slice(0, 8).map((binding) => ({
-              kind: binding.binding.kind,
-              locator: binding.binding.locator.slice(0, 160),
-              symbolName: binding.binding.symbolName?.slice(0, 80) ?? null,
-              role: binding.role,
-              freshness: binding.freshness,
-              observedRevision: binding.observedRevision,
-            })),
-            relations: detail.data.relations.slice(0, 8).map((relation) => ({
-              type: relation.type,
-              fromEntityId: relation.fromEntityId,
-              toEntityId: relation.toEntityId,
-              otherProject: relation.otherProject,
-            })),
-            recentRuns: detail.data.links
-              .filter((link) => link.subjectType === 'run')
-              .slice(0, 5)
-              .map((link) => link.subjectId),
-          }
-        })
-      )
-      return toolSuccess(
-        (
-          entities
-            .map(
-              (entity) =>
-                `${entity.name} (${softwareKindLabel(entity.kind)}, ${entity.verificationState}): ${entity.summary ?? ''}\nDocumentation: ${entity.docPageId ?? 'none'}; parent: ${entity.parentEntityId ?? 'none'}\nEntry points: ${entity.bindings.map((binding) => `${binding.locator} [${binding.freshness}]`).join(', ') || 'none'}\nRecent ${termLabel('run', { plural: true })}: ${entity.recentRuns.join(', ') || 'none'}`
-            )
-            .join('\n\n') || 'No known software context.'
-        ).slice(0, 6000),
-        { entities }
-      )
+          })
+        ),
+        client.knowledge?.glossaryTerms
+          ?.list(config.organizationId, {
+            project: args.projectId,
+            status: 'agreed',
+            limit: 8,
+          })
+          .catch(() => ({ data: null, error: null })),
+      ])
+      const terms =
+        termsResult && !termsResult.error && termsResult.data
+          ? termsResult.data.data.slice(0, 8).map((term) => ({
+              id: term.id,
+              term: term.term,
+              definition: term.definition.slice(0, 140),
+              avoid: term.avoid.slice(0, 5),
+            }))
+          : []
+      const entityBlocks = entities.map((entity) => {
+        const lines = [
+          `${entity.name} (${softwareKindLabel(entity.kind)}, ${entity.verificationState}): ${entity.summary ?? ''}`,
+          `Documentation: ${entity.docPageId ?? 'none'}; parent: ${entity.parentEntityId ?? 'none'}`,
+          `Entry points: ${entity.bindings.map((binding) => `${binding.locator} [${binding.freshness}]`).join(', ') || 'none'}`,
+          `Recent ${termLabel('run', { plural: true })}: ${entity.recentRuns.join(', ') || 'none'}`,
+        ]
+        if (entity.agreedRules.length > 0) {
+          lines.push(
+            `Agreed rules: ${entity.agreedRules
+              .map(
+                (rule) =>
+                  `${rule.title}: ${rule.statement}${rule.verified ? ' [verified]' : ''}`
+              )
+              .join('; ')}`
+          )
+        }
+        return lines.join('\n')
+      })
+      const termsBlock =
+        terms.length > 0
+          ? `Glossary terms: ${terms
+              .map(
+                (term) =>
+                  `${term.term}: ${term.definition}${term.avoid.length ? ` (avoid: ${term.avoid.join(', ')})` : ''}`
+              )
+              .join('; ')}`
+          : ''
+      const text =
+        [...entityBlocks, termsBlock].filter(Boolean).join('\n\n') ||
+        'No known software context.'
+      return toolSuccess(text.slice(0, 6000), {
+        entities,
+        ...(terms.length > 0 ? { terms } : {}),
+      })
     })
   )
 

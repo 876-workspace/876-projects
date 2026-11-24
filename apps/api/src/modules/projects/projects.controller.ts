@@ -4,6 +4,7 @@ import { getError } from '../../http/errors.js'
 
 import { sendProjectsList, sendProjectsResult } from '../../http/result.js'
 import { getSessionUserId } from '../../http/session-auth.js'
+import { actorFromRequest } from '../software/knowledge.actor.js'
 import * as labels from '../labels/index.js'
 import * as tenants from '../tenants/index.js'
 import type { ProjectActor } from './project-activity.js'
@@ -54,7 +55,11 @@ export async function backfillIdentities(req: Request, res: Response) {
 export async function list(req: Request, res: Response) {
   const params = organizationParamsSchema.parse(req.params)
   const query = listProjectsQuerySchema.parse(req.query)
-  const result = await service.list(params.organizationId, query)
+  const result = await service.list(
+    params.organizationId,
+    query,
+    actorFromRequest(req, res)
+  )
   return sendProjectsList(
     res,
     result,
@@ -71,7 +76,11 @@ export async function create(req: Request, res: Response) {
 
 export async function retrieve(req: Request, res: Response) {
   const params = projectParamsSchema.parse(req.params)
-  const result = await service.retrieve(params.organizationId, params.projectId)
+  const result = await service.retrieve(
+    params.organizationId,
+    params.projectId,
+    actorFromRequest(req, res)
+  )
   return sendProjectsResult(res, result)
 }
 

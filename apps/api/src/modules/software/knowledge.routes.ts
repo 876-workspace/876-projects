@@ -1,13 +1,12 @@
 import { Router } from 'express'
 
-import { requireModules } from '../../http/module-access.js'
-import { requireInternalKey } from '../../http/internal-auth.js'
+import { requireInternalKeyOrSession } from '../../http/session-auth.js'
 import * as controller from './knowledge.controller.js'
 
 /** Agreed behaviour of one project: statements, examples, settings and lifecycles. */
 export function createKnowledgeRouter(): Router {
   const router = Router({ mergeParams: true })
-  const guard = [requireInternalKey, requireModules('documentation')]
+  const guard = requireInternalKeyOrSession({ module: 'documentation' })
   router.get('/statements', guard, controller.listStatements)
   router.post('/statements', guard, controller.createStatement)
   router.get('/statements/:id', guard, controller.getStatement)

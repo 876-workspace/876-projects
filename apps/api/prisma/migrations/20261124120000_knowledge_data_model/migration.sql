@@ -345,19 +345,25 @@ FROM "projects_projects" p WHERE p."id" = m."project_id";
 -- first Brief of its chain plus a continuation note; everything else keeps its own Brief.
 CREATE TEMP TABLE brief_fold ON COMMIT DROP AS
 WITH RECURSIVE chain AS (
-  SELECT b."id", b."id" AS root_id, 0 AS depth
+  SELECT b."id", b."id" AS root_id, 0 AS depth, ARRAY[b."id"] AS path
   FROM "projects_briefs" b
   WHERE NOT EXISTS (
     SELECT 1 FROM "projects_briefs" p
-    WHERE p."id" = b."predecessor_brief_id" AND b."phase_id" IS NOT NULL AND p."phase_id" = b."phase_id")
+    WHERE p."id" = b."predecessor_brief_id"
+      AND p."tenant_id" = b."tenant_id"
+      AND b."phase_id" IS NOT NULL
+      AND p."phase_id" = b."phase_id")
   UNION ALL
-  SELECT s."id", c.root_id, c.depth + 1
+  SELECT s."id", c.root_id, c.depth + 1, c.path || s."id"
   FROM "projects_briefs" s
   JOIN chain c ON s."predecessor_brief_id" = c."id"
   JOIN "projects_briefs" r ON r."id" = c.root_id
-  WHERE s."phase_id" IS NOT NULL AND s."phase_id" = r."phase_id")
+  WHERE s."tenant_id" = r."tenant_id"
+    AND s."phase_id" IS NOT NULL
+    AND s."phase_id" = r."phase_id"
+    AND NOT (s."id" = ANY(c.path)))
 SELECT c."id", c.root_id,
-  row_number() OVER (PARTITION BY c.root_id ORDER BY b."created_at", b."id") + 1 AS revision
+  row_number() OVER (PARTITION BY c.root_id ORDER BY c.depth, b."created_at", b."id") + 1 AS revision
 FROM chain c JOIN "projects_briefs" b ON b."id" = c."id"
 WHERE c."id" <> c.root_id;
 
@@ -408,12 +414,89 @@ WHERE b."id" = l.root_id AND l.revision > 1;
 
 -- Work that pointed at a folded Brief now points at the Brief that kept its history.
 UPDATE "projects_verifications" v SET "brief_id" = f.root_id FROM brief_fold f WHERE v."brief_id" = f."id";
+UPDATE "projects_verifications" v SET "subject_id" = f.root_id FROM brief_fold f WHERE v."subject_type" = 'brief' AND v."subject_id" = f."id";
 UPDATE "projects_executions" x SET "brief_id" = f.root_id FROM brief_fold f WHERE x."brief_id" = f."id";
 UPDATE "projects_delivery_events" x SET "brief_id" = f.root_id FROM brief_fold f WHERE x."brief_id" = f."id";
+UPDATE "projects_delivery_events" x SET "subject_id" = f.root_id FROM brief_fold f WHERE x."subject_type" = 'brief' AND x."subject_id" = f."id";
 UPDATE "projects_execution_launch_provenance" x SET "brief_id" = f.root_id FROM brief_fold f WHERE x."brief_id" = f."id";
 UPDATE "projects_review_findings" x SET "brief_id" = f.root_id FROM brief_fold f WHERE x."brief_id" = f."id";
 UPDATE "projects_run_dispatch_items" x SET "brief_id" = f.root_id FROM brief_fold f WHERE x."brief_id" = f."id";
-UPDATE "projects_briefs" c SET "parent_brief_id" = f.root_id FROM brief_fold f WHERE c."parent_brief_id" = f."id";
+UPDATE "projects_briefs" c SET "parent_brief_id" = CASE WHEN c."id" = f.root_id THEN NULL ELSE f.root_id END
+FROM brief_fold f WHERE c."parent_brief_id" = f."id";
+
+-- Polymorphic references to folded Briefs: deduplicate against unique keys before repointing.
+DELETE FROM "projects_decision_references" r USING brief_fold f
+WHERE r."target_type" = 'brief' AND r."target_id" = f."id"
+  AND (
+    EXISTS (
+      SELECT 1 FROM "projects_decision_references" e
+      WHERE e."decision_id" = r."decision_id" AND e."target_type" = 'brief'
+        AND e."target_id" = f.root_id AND e."target_block_id" = r."target_block_id"
+        AND e."relation" = r."relation"
+    )
+    OR r."id" <> (
+      SELECT min(r2."id") FROM "projects_decision_references" r2
+      JOIN brief_fold f2 ON r2."target_type" = 'brief' AND r2."target_id" = f2."id"
+      WHERE f2.root_id = f.root_id AND r2."decision_id" = r."decision_id"
+        AND r2."target_block_id" = r."target_block_id" AND r2."relation" = r."relation"
+    )
+  );
+UPDATE "projects_decision_references" r SET "target_id" = f.root_id
+FROM brief_fold f WHERE r."target_type" = 'brief' AND r."target_id" = f."id";
+
+DELETE FROM "projects_software_entity_links" l USING brief_fold f
+WHERE l."subject_type" = 'brief' AND l."subject_id" = f."id"
+  AND (
+    EXISTS (
+      SELECT 1 FROM "projects_software_entity_links" e
+      WHERE e."entity_id" = l."entity_id" AND e."subject_type" = 'brief'
+        AND e."subject_id" = f.root_id AND e."relation" = l."relation"
+    )
+    OR l."id" <> (
+      SELECT min(l2."id") FROM "projects_software_entity_links" l2
+      JOIN brief_fold f2 ON l2."subject_type" = 'brief' AND l2."subject_id" = f2."id"
+      WHERE f2.root_id = f.root_id AND l2."entity_id" = l."entity_id"
+        AND l2."relation" = l."relation"
+    )
+  );
+UPDATE "projects_software_entity_links" l SET "subject_id" = f.root_id
+FROM brief_fold f WHERE l."subject_type" = 'brief' AND l."subject_id" = f."id";
+
+DELETE FROM "projects_plan_associations" a USING brief_fold f
+WHERE a."target_type" = 'brief' AND a."target_id" = f."id"
+  AND (
+    EXISTS (
+      SELECT 1 FROM "projects_plan_associations" e
+      WHERE e."plan_id" = a."plan_id" AND e."target_type" = 'brief'
+        AND e."target_id" = f.root_id AND e."relation" = a."relation"
+    )
+    OR a."id" <> (
+      SELECT min(a2."id") FROM "projects_plan_associations" a2
+      JOIN brief_fold f2 ON a2."target_type" = 'brief' AND a2."target_id" = f2."id"
+      WHERE f2.root_id = f.root_id AND a2."plan_id" = a."plan_id"
+        AND a2."relation" = a."relation"
+    )
+  );
+UPDATE "projects_plan_associations" a SET "target_id" = f.root_id
+FROM brief_fold f WHERE a."target_type" = 'brief' AND a."target_id" = f."id";
+
+DELETE FROM "projects_docs_page_links" p USING brief_fold f
+WHERE p."target_type" = 'brief' AND p."target_id" = f."id"
+  AND (
+    EXISTS (
+      SELECT 1 FROM "projects_docs_page_links" e
+      WHERE e."page_id" = p."page_id" AND e."target_type" = 'brief'
+        AND e."target_id" = f.root_id AND e."relation" = p."relation"
+    )
+    OR p."id" <> (
+      SELECT min(p2."id") FROM "projects_docs_page_links" p2
+      JOIN brief_fold f2 ON p2."target_type" = 'brief' AND p2."target_id" = f2."id"
+      WHERE f2.root_id = f.root_id AND p2."page_id" = p."page_id"
+        AND p2."relation" = p."relation"
+    )
+  );
+UPDATE "projects_docs_page_links" p SET "target_id" = f.root_id
+FROM brief_fold f WHERE p."target_type" = 'brief' AND p."target_id" = f."id";
 
 -- Dependencies between Briefs: map both ends, drop the ones that became self-loops or duplicates.
 CREATE TEMP TABLE dependency_map ON COMMIT DROP AS

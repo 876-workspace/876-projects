@@ -2,6 +2,7 @@ import { requireModules } from '../../http/module-access.js'
 import { Router } from 'express'
 
 import { requireInternalKey } from '../../http/internal-auth.js'
+import { requireInternalKeyOrSession } from '../../http/session-auth.js'
 import * as controller from './software.controller.js'
 import * as knowledge from './knowledge.controller.js'
 
@@ -49,7 +50,7 @@ export function createSoftwareRouter(): Router {
   )
   router.get(
     '/:entityRef/understanding',
-    [requireInternalKey, requireModules('documentation')],
+    requireInternalKeyOrSession({ module: 'documentation' }),
     knowledge.understanding
   )
   router.get(

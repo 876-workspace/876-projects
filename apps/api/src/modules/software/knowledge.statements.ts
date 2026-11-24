@@ -326,8 +326,11 @@ export async function updateStatement(
     const textChanged = (
       ['statement', 'title', 'kind', 'scope'] as const
     ).some((name) => next[name] !== current[name])
-    // Once agreed, only a person changes what was agreed.
-    if (current.intent === 'agreed' && textChanged) {
+    // Once agreed, only a person changes what was agreed or its intent.
+    if (
+      current.intent === 'agreed' &&
+      (textChanged || next.intent !== current.intent)
+    ) {
       const refusal = requirePerson(actor)
       if (refusal) return { error: refusal }
     }
