@@ -16,7 +16,11 @@ import { retrieveSession } from '../harness-sessions/index.js'
 import { listRunTasks } from '../run-tasks/index.js'
 import { retrieve as retrieveIssue } from '../issues/index.js'
 import { retrieve as retrieveProject } from '../projects/index.js'
-import { findTermProjectId } from '../glossary/index.js'
+import {
+  findTermProjectId,
+  isKnowledgeSourceInProject,
+  isRepositoryInProject,
+} from '../glossary/index.js'
 import { retrieveBrief, retrieveStep } from './delivery.plan-service.js'
 import {
   listReportsByExecution,
@@ -855,7 +859,9 @@ async function authorizeGrantedWorkerRequest(
         grant,
         input.query.project
       )
-    return true
+    if (input.query?.shared === 'true' || input.query?.shared === true)
+      return true
+    return orchestrator
   }
   if (route === 'GET /glossary-terms/:id') {
     if (!allowed('software.read') || typeof input.params.id !== 'string')
@@ -883,13 +889,42 @@ async function authorizeGrantedWorkerRequest(
       term.projectId === grant.projectId
     )
   }
-  if (
-    route === 'GET /knowledge-sources' ||
-    route === 'GET /knowledge-sources/:id'
-  )
-    return allowed('software.read')
-  if (route === 'PUT /knowledge-sources')
-    return orchestrator && allowed('software.manage')
+  if (route === 'GET /knowledge-sources') {
+    if (!allowed('software.read')) return false
+    if (input.query?.repository !== undefined) {
+      if (typeof input.query.repository !== 'string' || !input.query.repository)
+        return false
+      return isRepositoryInProject(
+        input.organizationId,
+        input.query.repository,
+        grant.projectId
+      )
+    }
+    return true
+  }
+  if (route === 'GET /knowledge-sources/:id') {
+    if (!allowed('software.read') || typeof input.params.id !== 'string')
+      return false
+    return isKnowledgeSourceInProject(
+      input.organizationId,
+      input.params.id,
+      grant.projectId
+    )
+  }
+  if (route === 'PUT /knowledge-sources') {
+    if (
+      !orchestrator ||
+      !allowed('software.manage') ||
+      typeof input.body.repositoryId !== 'string' ||
+      !input.body.repositoryId
+    )
+      return false
+    return isRepositoryInProject(
+      input.organizationId,
+      input.body.repositoryId,
+      grant.projectId
+    )
+  }
   if (route === 'GET /projects/:projectId')
     return (
       allowed('projects.read') &&

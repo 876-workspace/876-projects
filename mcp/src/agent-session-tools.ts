@@ -58,6 +58,10 @@ const lastActivityAt = new Map<string, number>()
 const endedSessions = new Set<string>()
 /** Child sessions minted or joined on this MCP connection, keyed by `${org}:${parentId}`. */
 const ownedChildSessions = new Map<string, Set<string>>()
+/** Live child sessions whose parent ended on this connection, keyed by `${org}`. */
+const detachedOwnedChildren = new Map<string, Set<string>>()
+/** Organizations whose bound parent session ended on this connection. */
+const endedBoundSessionOrgs = new Set<string>()
 /** Brief refs joined by a session on this connection, keyed by `${org}:${sessionId}`. */
 const sessionBriefRefs = new Map<string, Set<string>>()
 /** Live child session joined for a Brief under a parent, keyed by `${org}:${parentId}:${briefRef}`. */
@@ -67,6 +71,8 @@ let attemptedRequestPidAdoption = false
 function pruneOwnedForParent(parentId?: string) {
   if (!parentId) {
     ownedChildSessions.clear()
+    detachedOwnedChildren.clear()
+    endedBoundSessionOrgs.clear()
     sessionBriefRefs.clear()
     ownedBriefChildren.clear()
     return
@@ -82,6 +88,49 @@ function pruneOwnedForParent(parentId?: string) {
   for (const key of sessionBriefRefs.keys()) {
     if (key.endsWith(suffix)) sessionBriefRefs.delete(key)
   }
+}
+
+function releaseEndedCurrentSession(organizationId: string, endedId: string) {
+  const key = `${organizationId}:${endedId}`
+  const children = ownedChildSessions.get(key)
+  if (children) {
+    for (const childId of children) {
+      if (!endedSessions.has(childId))
+        addBoundedSetEntry(detachedOwnedChildren, organizationId, childId)
+    }
+    ownedChildSessions.delete(key)
+  }
+  const briefPrefixToken = `:${endedId}:`
+  for (const briefKey of ownedBriefChildren.keys()) {
+    if (briefKey.includes(briefPrefixToken))
+      ownedBriefChildren.delete(briefKey)
+  }
+  sessionBriefRefs.delete(key)
+  endedBoundSessionOrgs.add(organizationId)
+  if (currentSession === endedId) {
+    currentSession = undefined
+    attemptedRequestPidAdoption = false
+  }
+}
+
+function removeOwnedChild(organizationId: string, childId: string) {
+  const prefix = `${organizationId}:`
+  for (const [key, set] of ownedChildSessions.entries()) {
+    if (key.startsWith(prefix)) set.delete(childId)
+  }
+  detachedOwnedChildren.get(organizationId)?.delete(childId)
+  for (const [briefKey, id] of ownedBriefChildren.entries()) {
+    if (briefKey.startsWith(prefix) && id === childId)
+      ownedBriefChildren.delete(briefKey)
+  }
+}
+
+export function isDetachedOwnedChildSession(
+  organizationId: string,
+  childSessionId: string
+): boolean {
+  if (!organizationId || !childSessionId) return false
+  return detachedOwnedChildren.get(organizationId)?.has(childSessionId) ?? false
 }
 
 export const getCurrentSession = () => currentSession
@@ -556,9 +605,9 @@ export function registerAgentSessionTools(
             )
           if (
             !config.principal &&
-            a.parent &&
             boundSession &&
-            a.parent !== boundSession
+            ((a.parent && a.parent !== boundSession) ||
+              (!a.parent && envBound !== undefined))
           )
             return toolError(
               'auth/forbidden-capability',
@@ -655,6 +704,16 @@ export function registerAgentSessionTools(
                 { session: updated.data, sessionId: bound.data.id }
               )
             }
+            if (
+              !config.principal &&
+              !a.parent &&
+              boundSession &&
+              !isSessionEnded(boundSession)
+            )
+              return toolError(
+                'auth/forbidden-capability',
+                'parent: use your bound session to create a child'
+              )
             const resolvedHarness = a.parent
               ? a.harness
               : (discovered.observedHarness ?? a.harness ?? discovered.harness)
@@ -724,6 +783,7 @@ export function registerAgentSessionTools(
             if (result.error) return toolError(result.error)
             const { session, url } = result.data
             if (!a.parent) {
+              endedBoundSessionOrgs.delete(org)
               setCurrentSession(session.id)
               noteSessionActivity(session.id)
             } else {
@@ -838,7 +898,7 @@ export function registerAgentSessionTools(
           undefined
         const requestBound = getRequestSession()
         const boundSession =
-          config.principal?.grant.executionId ?? requestBound ?? envBound
+          config.principal?.grant.executionId ?? envBound ?? requestBound
         const id = a.session ?? boundSession
         if (!id)
           return toolError(
@@ -862,6 +922,17 @@ export function registerAgentSessionTools(
               'auth/forbidden-capability',
               `session "${a.session}" does not match the bound session "${boundSession}".`
             )
+        }
+        if (
+          a.session &&
+          !boundSession &&
+          (config.principal || endedBoundSessionOrgs.has(org)) &&
+          !isDetachedOwnedChildSession(org, a.session)
+        ) {
+          return toolError(
+            'auth/forbidden-capability',
+            `session "${a.session}" is not an owned session on this connection.`
+          )
         }
         const r =
           name === 'session.update'
@@ -893,7 +964,6 @@ export function registerAgentSessionTools(
         if (r.error) return toolError(r.error)
         if (name === 'session.update') {
           noteSessionActivity(id)
-          if (!boundSession && !getCurrentSession()) setCurrentSession(id)
         }
         const unfinished =
           name === 'session.update' && r.data.identity?.role === 'orchestrator'
@@ -904,7 +974,11 @@ export function registerAgentSessionTools(
           : ''
         if (name === 'session.end') {
           markSessionEnded(id)
-          if (id === getCurrentSession()) setCurrentSession()
+          if (id === getCurrentSession()) {
+            releaseEndedCurrentSession(org, id)
+          } else {
+            removeOwnedChild(org, id)
+          }
         }
         const docsLine =
           name === 'session.end'

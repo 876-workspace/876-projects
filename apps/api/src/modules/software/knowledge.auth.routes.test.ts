@@ -2,6 +2,7 @@ import express from 'express'
 import request from 'supertest'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { Prisma } from '../../db/generated/prisma/client.js'
 import { errorHandler } from '../../http/error-handler.js'
 import { setServiceAuthenticatorForTests } from '../../http/scoped-auth.js'
 import { providers, setProvidersForTest } from '../../providers/index.js'
@@ -19,12 +20,24 @@ const mocks = vi.hoisted(() => ({
   resolveTenant: vi.fn(),
   resolveProject: vi.fn(),
   retrieveProject: vi.fn(),
+  resolveTeamFlags: vi.fn(),
   prisma: {
     project: { findFirst: vi.fn(), findMany: vi.fn() },
     projectMember: { findFirst: vi.fn() },
-    softwareEntity: { findFirst: vi.fn() },
+    projectTeam: { findMany: vi.fn() },
+    projectRepository: { findFirst: vi.fn(), findMany: vi.fn() },
+    repository: { findFirst: vi.fn() },
+    issue: { findFirst: vi.fn(), findMany: vi.fn() },
+    decision: { findFirst: vi.fn(), findMany: vi.fn() },
+    decisionReference: { findMany: vi.fn() },
+    softwareEntity: { findFirst: vi.fn(), findMany: vi.fn() },
+    softwareEntityRelation: { findMany: vi.fn() },
+    softwareEntityLink: { findMany: vi.fn() },
+    docsPage: { findMany: vi.fn() },
     softwareStatement: {
       findFirst: vi.fn(),
+      findMany: vi.fn(),
+      groupBy: vi.fn(),
       create: vi.fn(),
       updateMany: vi.fn(),
       findUniqueOrThrow: vi.fn(),
@@ -32,18 +45,42 @@ const mocks = vi.hoisted(() => ({
     softwareStatementRevision: { create: vi.fn() },
     softwareExample: {
       findFirst: vi.fn(),
+      findMany: vi.fn(),
       create: vi.fn(),
       updateMany: vi.fn(),
       findUniqueOrThrow: vi.fn(),
     },
-    behaviourChange: { findFirst: vi.fn(), update: vi.fn(), create: vi.fn() },
+    softwareSetting: {
+      findFirst: vi.fn(),
+      findUnique: vi.fn(),
+      findMany: vi.fn(),
+      create: vi.fn(),
+      updateMany: vi.fn(),
+      findUniqueOrThrow: vi.fn(),
+    },
+    lifecycleState: { findMany: vi.fn(), deleteMany: vi.fn(), create: vi.fn() },
+    lifecycleTransition: { findMany: vi.fn(), deleteMany: vi.fn(), create: vi.fn() },
+    behaviourChange: {
+      findFirst: vi.fn(),
+      findMany: vi.fn(),
+      update: vi.fn(),
+      create: vi.fn(),
+    },
     glossaryTerm: {
       findFirst: vi.fn(),
+      findMany: vi.fn(),
       create: vi.fn(),
       updateMany: vi.fn(),
       findUniqueOrThrow: vi.fn(),
     },
     glossaryTermRevision: { create: vi.fn() },
+    knowledgeSource: {
+      findFirst: vi.fn(),
+      findUnique: vi.fn(),
+      findMany: vi.fn(),
+      create: vi.fn(),
+      update: vi.fn(),
+    },
     verification: { findMany: vi.fn() },
     softwareBindingLink: { findMany: vi.fn() },
     activityEvent: { create: vi.fn() },
@@ -78,24 +115,34 @@ import { createBehaviourRouter } from '../behaviour/behaviour.routes.js'
 import '../delivery/index.js'
 import { createGlossaryRouter } from '../glossary/glossary.routes.js'
 import { createKnowledgeRouter } from './knowledge.routes.js'
+import { createSoftwareRouter } from './software.routes.js'
 
 const ORG = 'org_1'
 const TENANT = 'ten_1'
 const PROJECT = 'prj_1'
 const OTHER_PROJECT = 'prj_2'
+const PRIVATE_PROJECT = 'prj_private'
 const ENTITY = 'swent_1'
 const STATEMENT = 'swstmt_1'
 const EXAMPLE = 'swex_1'
 const CHANGE = 'bchg_1'
 const TERM = 'glos_1'
+const SOURCE = 'ksrc_1'
+const REPO_1 = 'repo_1'
+const REPO_PRIVATE = 'repo_private'
 const SERVICE_TOKEN = 'scoped-service-token'
 const WORKER_TOKEN = 'pjdt_worker_secret'
+const ORCH_TOKEN = 'pjdt_orch_secret'
 const PERSON_TOKEN = 'verified-person-session'
 const NOW = 1792199000n
 
 function buildApp() {
   const app = express()
   app.use(express.json())
+  app.use(
+    '/v1/organizations/:organizationId/projects/:projectId/software-entities',
+    createSoftwareRouter()
+  )
   app.use(
     '/v1/organizations/:organizationId/projects/:projectId',
     createKnowledgeRouter()
@@ -213,7 +260,7 @@ beforeEach(() => {
   mocks.resolveTenant.mockResolvedValue({ id: TENANT, organizationId: ORG })
   mocks.resolveProject.mockImplementation(
     async (_tenantId: string, ref: string) =>
-      ref === PROJECT || ref === OTHER_PROJECT
+      ref === PROJECT || ref === OTHER_PROJECT || ref === PRIVATE_PROJECT
         ? { id: ref, key: ref.toUpperCase() }
         : null
   )
@@ -227,21 +274,49 @@ beforeEach(() => {
     async ({ where }: { where: { id: string } }) => ({
       id: where.id,
       tenantId: TENANT,
-      visibility: 'organization',
+      visibility: where.id === PRIVATE_PROJECT ? 'private' : 'organization',
     })
   )
   mocks.prisma.project.findMany.mockResolvedValue([])
   mocks.prisma.projectMember.findFirst.mockResolvedValue(null)
+  mocks.prisma.projectTeam.findMany.mockResolvedValue([])
+  mocks.prisma.projectRepository.findFirst.mockResolvedValue(null)
+  mocks.prisma.projectRepository.findMany.mockResolvedValue([
+    {
+      id: 'prepo_1',
+      tenantId: TENANT,
+      projectId: PROJECT,
+      repositoryId: REPO_1,
+      project: { id: PROJECT, tenantId: TENANT, visibility: 'organization' },
+    },
+  ])
+  mocks.prisma.repository.findFirst.mockImplementation(
+    async ({ where }: { where: { id: string } }) =>
+      where.id === REPO_1 || where.id === REPO_PRIVATE
+        ? { id: where.id }
+        : null
+  )
+  mocks.prisma.issue.findFirst.mockResolvedValue(null)
+  mocks.prisma.issue.findMany.mockResolvedValue([])
+  mocks.prisma.decision.findFirst.mockResolvedValue(null)
+  mocks.prisma.decision.findMany.mockResolvedValue([])
+  mocks.prisma.decisionReference.findMany.mockResolvedValue([])
   mocks.prisma.softwareEntity.findFirst.mockResolvedValue({
     id: ENTITY,
     key: 'late-fees',
     name: 'Late fees',
     kind: 'business-rule',
   })
+  mocks.prisma.softwareEntity.findMany.mockResolvedValue([])
+  mocks.prisma.softwareEntityRelation.findMany.mockResolvedValue([])
+  mocks.prisma.softwareEntityLink.findMany.mockResolvedValue([])
+  mocks.prisma.docsPage.findMany.mockResolvedValue([])
   mocks.prisma.verification.findMany.mockResolvedValue([])
   mocks.prisma.softwareBindingLink.findMany.mockResolvedValue([])
   mocks.prisma.activityEvent.create.mockResolvedValue({})
   mocks.prisma.softwareStatement.findFirst.mockResolvedValue(baseStatementRow)
+  mocks.prisma.softwareStatement.findMany.mockResolvedValue([])
+  mocks.prisma.softwareStatement.groupBy.mockResolvedValue([])
   mocks.prisma.softwareStatement.create.mockImplementation(
     async ({ data }: { data: Record<string, unknown> }) => ({
       ...baseStatementRow,
@@ -262,6 +337,7 @@ beforeEach(() => {
   )
   mocks.prisma.softwareStatementRevision.create.mockResolvedValue({})
   mocks.prisma.softwareExample.findFirst.mockResolvedValue(baseExampleRow)
+  mocks.prisma.softwareExample.findMany.mockResolvedValue([])
   mocks.prisma.softwareExample.updateMany.mockResolvedValue({ count: 1 })
   mocks.prisma.softwareExample.findUniqueOrThrow.mockResolvedValue({
     ...baseExampleRow,
@@ -269,7 +345,59 @@ beforeEach(() => {
     confirmedByUserId: 'usr_verified',
     confirmedAt: NOW,
   })
+  mocks.prisma.softwareSetting.findFirst.mockResolvedValue(null)
+  mocks.prisma.softwareSetting.findUnique.mockResolvedValue(null)
+  mocks.prisma.softwareSetting.findMany.mockResolvedValue([])
+  mocks.prisma.softwareSetting.updateMany.mockResolvedValue({ count: 1 })
+  mocks.prisma.softwareSetting.create.mockImplementation(
+    async ({ data }: { data: Record<string, unknown> }) => ({
+      id: 'swset_1',
+      tenantId: TENANT,
+      projectId: PROJECT,
+      entityId: ENTITY,
+      scope: 'organization',
+      valueType: 'boolean',
+      defaultValue: null,
+      allowedValues: null,
+      owningService: null,
+      storageLocation: null,
+      precedence: [],
+      readPermission: null,
+      changePermission: null,
+      effectOnExisting: 'none',
+      revision: 1,
+      createdAt: NOW,
+      updatedAt: NOW,
+      ...data,
+    })
+  )
+  mocks.prisma.softwareSetting.findUniqueOrThrow.mockResolvedValue({
+    id: 'swset_1',
+    tenantId: TENANT,
+    projectId: PROJECT,
+    entityId: ENTITY,
+    scope: 'organization',
+    valueType: 'boolean',
+    defaultValue: null,
+    allowedValues: null,
+    owningService: null,
+    storageLocation: null,
+    precedence: [],
+    readPermission: null,
+    changePermission: null,
+    effectOnExisting: 'none',
+    revision: 2,
+    createdAt: NOW,
+    updatedAt: NOW,
+  })
+  mocks.prisma.lifecycleState.findMany.mockResolvedValue([])
+  mocks.prisma.lifecycleState.deleteMany.mockResolvedValue({ count: 0 })
+  mocks.prisma.lifecycleState.create.mockResolvedValue({})
+  mocks.prisma.lifecycleTransition.findMany.mockResolvedValue([])
+  mocks.prisma.lifecycleTransition.deleteMany.mockResolvedValue({ count: 0 })
+  mocks.prisma.lifecycleTransition.create.mockResolvedValue({})
   mocks.prisma.behaviourChange.findFirst.mockResolvedValue(baseChangeRow)
+  mocks.prisma.behaviourChange.findMany.mockResolvedValue([])
   mocks.prisma.behaviourChange.update.mockResolvedValue({
     ...baseChangeRow,
     reviewedByUserId: 'usr_verified',
@@ -277,6 +405,7 @@ beforeEach(() => {
     needsReview: false,
   })
   mocks.prisma.glossaryTerm.findFirst.mockResolvedValue(baseTermRow)
+  mocks.prisma.glossaryTerm.findMany.mockResolvedValue([])
   mocks.prisma.glossaryTerm.create.mockImplementation(
     async ({ data }: { data: Record<string, unknown> }) => ({
       ...baseTermRow,
@@ -290,6 +419,42 @@ beforeEach(() => {
     status: 'agreed',
   })
   mocks.prisma.glossaryTermRevision.create.mockResolvedValue({})
+  mocks.prisma.knowledgeSource.findFirst.mockResolvedValue({
+    id: SOURCE,
+    tenantId: TENANT,
+    repositoryId: REPO_1,
+    path: 'docs/adr/001.md',
+    kind: 'adr',
+    recordType: null,
+    recordId: null,
+    contentHash: 'sha256:abc',
+    commit: null,
+    state: 'current',
+    lastSeenAt: NOW,
+    createdAt: NOW,
+    updatedAt: NOW,
+  })
+  mocks.prisma.knowledgeSource.findUnique.mockResolvedValue(null)
+  mocks.prisma.knowledgeSource.findMany.mockResolvedValue([])
+  mocks.prisma.knowledgeSource.create.mockImplementation(
+    async ({ data }: { data: Record<string, unknown> }) => ({
+      id: SOURCE,
+      tenantId: TENANT,
+      repositoryId: REPO_1,
+      path: 'docs/adr/001.md',
+      kind: 'adr',
+      recordType: null,
+      recordId: null,
+      contentHash: 'sha256:abc',
+      commit: null,
+      state: 'current',
+      lastSeenAt: NOW,
+      createdAt: NOW,
+      updatedAt: NOW,
+      ...data,
+    })
+  )
+  mocks.resolveTeamFlags.mockResolvedValue(new Set())
   mocks.effectiveModules.mockResolvedValue({
     data: ['documentation', 'projects'],
     error: null,
@@ -309,6 +474,10 @@ beforeEach(() => {
       resolveModules: async () => ['documentation', 'projects'],
       resolveTeamEntitlements: async () => null,
     },
+    flags: {
+      ...providers.flags,
+      resolveTeamFlags: mocks.resolveTeamFlags,
+    },
   })
   mocks.verifySessionToken.mockImplementation(async (token: string) =>
     token === PERSON_TOKEN
@@ -321,30 +490,52 @@ beforeEach(() => {
       userId: 'usr_verified',
       organizationId: ORG,
       modules: ['documentation', 'projects'],
-      permissions: ['docs.view', 'docs.maintain'],
+      permissions: ['projects.view', 'docs.maintain'],
     },
   })
   mocks.verifyDelegationToken.mockImplementation(
-    async (organizationId: string, token: string) =>
-      organizationId === ORG && token === WORKER_TOKEN
-        ? {
-            data: {
-              tokenId: 'dtok_1',
-              executionId: 'agex_worker_1',
-              runId: 'run_1',
-              projectId: PROJECT,
-              issueIds: ['iss_1'],
-              scopeRole: 'worker',
-              capabilities: [
-                'projects.read',
-                'software.read',
-                'software_change.propose',
-                'documentation.read',
-              ],
-            },
-            error: null,
-          }
-        : { data: null, error: { code: 'projects/unauthorized' } }
+    async (organizationId: string, token: string) => {
+      if (organizationId === ORG && token === WORKER_TOKEN) {
+        return {
+          data: {
+            tokenId: 'dtok_1',
+            executionId: 'agex_worker_1',
+            runId: 'run_1',
+            projectId: PROJECT,
+            issueIds: ['iss_1'],
+            scopeRole: 'worker',
+            capabilities: [
+              'projects.read',
+              'software.read',
+              'software_change.propose',
+              'documentation.read',
+            ],
+          },
+          error: null,
+        }
+      }
+      if (organizationId === ORG && token === ORCH_TOKEN) {
+        return {
+          data: {
+            tokenId: 'dtok_orch',
+            executionId: 'agex_orch_1',
+            runId: 'run_1',
+            projectId: PROJECT,
+            issueIds: ['iss_1'],
+            scopeRole: 'orchestrator',
+            capabilities: [
+              'projects.read',
+              'software.read',
+              'software_change.propose',
+              'software.manage',
+              'documentation.read',
+            ],
+          },
+          error: null,
+        }
+      }
+      return { data: null, error: { code: 'projects/unauthorized' } }
+    }
   )
 })
 
@@ -789,5 +980,557 @@ describe('knowledge restricted-person rule over HTTP', () => {
       .set(headers)
       .send({ expectedRevision: 1, status: 'agreed' })
     expect(agreedTerm.status).toBe(200)
+  })
+
+  it('enforces user permissions, private-project non-member 404, and viewer write 403 across all new routes (Blocker 1)', async () => {
+    const app = buildApp()
+    const personHeaders = { authorization: `Bearer ${PERSON_TOKEN}` }
+    const understandingUrl = `/v1/organizations/${ORG}/projects/${PROJECT}/software-entities/late-fees/understanding`
+    const privateStmtBase = `/v1/organizations/${ORG}/projects/${PRIVATE_PROJECT}/statements`
+    const privateUnderstanding = `/v1/organizations/${ORG}/projects/${PRIVATE_PROJECT}/software-entities/late-fees/understanding`
+
+    // 1. Signed-in user with permissions: [] is denied on reads AND writes.
+    mocks.resolveSessionAccess.mockResolvedValueOnce({
+      status: 'ok',
+      access: {
+        userId: 'usr_verified',
+        organizationId: ORG,
+        modules: ['documentation', 'projects'],
+        permissions: [],
+      },
+    })
+    expect((await request(app).get(stmtBase).set(personHeaders)).status).toBe(403)
+
+    mocks.resolveSessionAccess.mockResolvedValueOnce({
+      status: 'ok',
+      access: {
+        userId: 'usr_verified',
+        organizationId: ORG,
+        modules: ['documentation', 'projects'],
+        permissions: [],
+      },
+    })
+    expect(
+      (await request(app).get(understandingUrl).set(personHeaders)).status
+    ).toBe(403)
+
+    mocks.resolveSessionAccess.mockResolvedValueOnce({
+      status: 'ok',
+      access: {
+        userId: 'usr_verified',
+        organizationId: ORG,
+        modules: ['documentation', 'projects'],
+        permissions: [],
+      },
+    })
+    expect(
+      (
+        await request(app)
+          .patch(`${stmtBase}/${STATEMENT}`)
+          .set(personHeaders)
+          .send({ expectedRevision: 1, intent: 'agreed' })
+      ).status
+    ).toBe(403)
+
+    // 2. User with projects.view only can read, but cannot write.
+    mocks.resolveSessionAccess.mockResolvedValue({
+      status: 'ok',
+      access: {
+        userId: 'usr_verified',
+        organizationId: ORG,
+        modules: ['documentation', 'projects'],
+        permissions: ['projects.view'],
+      },
+    })
+    expect((await request(app).get(stmtBase).set(personHeaders)).status).toBe(200)
+    expect(
+      (await request(app).get(understandingUrl).set(personHeaders)).status
+    ).toBe(200)
+    expect(
+      (
+        await request(app)
+          .post(stmtBase)
+          .set(personHeaders)
+          .send({
+            entity: 'late-fees',
+            kind: 'rule',
+            title: 'Late fee',
+            statement: 'A late fee is 2 percent.',
+          })
+      ).status
+    ).toBe(403)
+    expect(
+      (
+        await request(app)
+          .patch(`${changeBase}/${CHANGE}`)
+          .set(personHeaders)
+          .send({ reviewed: true })
+      ).status
+    ).toBe(403)
+    expect(
+      (
+        await request(app)
+          .post(termBase)
+          .set(personHeaders)
+          .send({ term: 'Fee', definition: 'A charge.' })
+      ).status
+    ).toBe(403)
+
+    // 3. Maintainer who is a non-member of a private project gets 404 on BOTH read and write.
+    mocks.resolveSessionAccess.mockResolvedValue({
+      status: 'ok',
+      access: {
+        userId: 'usr_verified',
+        organizationId: ORG,
+        modules: ['documentation', 'projects'],
+        permissions: ['projects.view', 'docs.maintain'],
+      },
+    })
+    mocks.prisma.projectMember.findFirst.mockResolvedValue(null)
+    expect(
+      (await request(app).get(privateStmtBase).set(personHeaders)).status
+    ).toBe(404)
+    expect(
+      (await request(app).get(privateUnderstanding).set(personHeaders)).status
+    ).toBe(404)
+    expect(
+      (
+        await request(app)
+          .post(privateStmtBase)
+          .set(personHeaders)
+          .send({
+            entity: 'late-fees',
+            kind: 'rule',
+            title: 'Secret',
+            statement: 'Cannot write as non-member.',
+          })
+      ).status
+    ).toBe(404)
+
+    // 4. Maintainer whose ProjectMember role is 'viewer' can read the private project,
+    //    but is refused 403 on writes across statements, examples, behaviour-changes, glossary, knowledge-sources.
+    mocks.prisma.projectMember.findFirst.mockResolvedValue({
+      id: 'prjmem_viewer',
+      role: 'viewer',
+    })
+    expect(
+      (await request(app).get(privateStmtBase).set(personHeaders)).status
+    ).toBe(200)
+    expect(
+      (await request(app).get(privateUnderstanding).set(personHeaders)).status
+    ).toBe(200)
+    const viewerStmtWrite = await request(app)
+      .post(privateStmtBase)
+      .set(personHeaders)
+      .send({
+        entity: 'late-fees',
+        kind: 'rule',
+        title: 'Viewer edit',
+        statement: 'Should fail.',
+      })
+    expect(viewerStmtWrite.status).toBe(403)
+    expect(viewerStmtWrite.body.error?.code).toBe('projects/forbidden')
+
+    const viewerPatch = await request(app)
+      .patch(`${stmtBase}/${STATEMENT}`)
+      .set(personHeaders)
+      .send({ expectedRevision: 1, intent: 'agreed' })
+    expect(viewerPatch.status).toBe(403)
+
+    const viewerExample = await request(app)
+      .patch(`${exBase}/${EXAMPLE}`)
+      .set(personHeaders)
+      .send({ expectedRevision: 1, confirmed: true })
+    expect(viewerExample.status).toBe(403)
+
+    const viewerChange = await request(app)
+      .patch(`${changeBase}/${CHANGE}`)
+      .set(personHeaders)
+      .send({ reviewed: true })
+    expect(viewerChange.status).toBe(403)
+
+    const viewerTerm = await request(app)
+      .patch(`${termBase}/${TERM}`)
+      .set(personHeaders)
+      .send({ expectedRevision: 1, status: 'agreed' })
+    expect(viewerTerm.status).toBe(403)
+
+    const viewerSource = await request(app)
+      .put(`/v1/organizations/${ORG}/knowledge-sources`)
+      .set(personHeaders)
+      .send({
+        repositoryId: REPO_1,
+        path: 'docs/adr/001.md',
+        kind: 'adr',
+        contentHash: 'sha256:abc',
+      })
+    expect(viewerSource.status).toBe(403)
+
+    // 5. Maintainer with role 'member' on private project can write.
+    mocks.prisma.projectMember.findFirst.mockResolvedValue({
+      id: 'prjmem_member',
+      role: 'member',
+    })
+    const memberWrite = await request(app)
+      .post(privateStmtBase)
+      .set(personHeaders)
+      .send({
+        entity: 'late-fees',
+        kind: 'rule',
+        title: 'Member rule',
+        statement: 'Allowed.',
+      })
+    expect(memberWrite.status).toBe(201)
+  })
+
+  it('blocks cross-project Issue/Decision links and filters hidden projects in entityUnderstanding (Blocker 2)', async () => {
+    const app = buildApp()
+    const personHeaders = { authorization: `Bearer ${PERSON_TOKEN}` }
+
+    // Issue lookup must include projectId: PROJECT; returning null simulates an issue in private Project B.
+    mocks.prisma.issue.findFirst.mockResolvedValue(null)
+    const crossIssueStmt = await request(app)
+      .post(stmtBase)
+      .set(personHeaders)
+      .send({
+        entity: 'late-fees',
+        kind: 'rule',
+        title: 'Differs',
+        statement: 'Code differs.',
+        observed: 'differs',
+        issueId: 'iss_private_b',
+      })
+    expect(crossIssueStmt.status).toBe(404)
+    expect(crossIssueStmt.body.error?.code).toBe('projects/issue-not-found')
+    expect(mocks.prisma.issue.findFirst).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({
+          id: 'iss_private_b',
+          tenantId: TENANT,
+          projectId: PROJECT,
+        }),
+      })
+    )
+
+    // Same projectId check on BehaviourChange issueId link.
+    const crossIssueChange = await request(app)
+      .post(changeBase)
+      .set(personHeaders)
+      .send({
+        category: 'changed',
+        summary: 'Probe private issue',
+        issueId: 'iss_private_b',
+      })
+    expect(crossIssueChange.status).toBe(404)
+    expect(mocks.prisma.issue.findFirst).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({
+          id: 'iss_private_b',
+          tenantId: TENANT,
+          projectId: PROJECT,
+        }),
+      })
+    )
+
+    // Decision lookup scopes to current project (or org-wide null for non-workers).
+    mocks.prisma.decision.findFirst.mockResolvedValue(null)
+    const crossDecStmt = await request(app)
+      .post(stmtBase)
+      .set(personHeaders)
+      .send({
+        entity: 'late-fees',
+        kind: 'rule',
+        title: 'Linked',
+        statement: 'Linked to private decision.',
+        decisionId: 'dec_private_b',
+      })
+    expect(crossDecStmt.status).toBe(404)
+    expect(mocks.prisma.decision.findFirst).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({
+          id: 'dec_private_b',
+          tenantId: TENANT,
+          OR: [{ projectId: PROJECT }, { projectId: null }],
+        }),
+      })
+    )
+
+    // entityUnderstanding filters out hiddenProjectIds on decisions, issues, and relations.
+    mocks.prisma.project.findMany.mockResolvedValueOnce([
+      { id: PRIVATE_PROJECT, tenantId: TENANT, visibility: 'private' },
+    ])
+    mocks.prisma.decisionReference.findMany.mockResolvedValueOnce([
+      { decisionId: 'dec_private_b' },
+    ])
+    mocks.prisma.softwareEntityLink.findMany.mockResolvedValueOnce([
+      { subjectId: 'iss_private_b' },
+    ])
+    const understandingRes = await request(app)
+      .get(
+        `/v1/organizations/${ORG}/projects/${PROJECT}/software-entities/late-fees/understanding`
+      )
+      .set(personHeaders)
+    expect(understandingRes.status).toBe(200)
+    expect(mocks.prisma.decision.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({
+          OR: [{ projectId: null }, { projectId: { notIn: [PRIVATE_PROJECT] } }],
+        }),
+      })
+    )
+    expect(mocks.prisma.issue.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({
+          OR: [{ projectId: null }, { projectId: { notIn: [PRIVATE_PROJECT] } }],
+        }),
+      })
+    )
+
+    // Worker token on entityUnderstanding restricts relations, decisions, and issues strictly to grant.projectId.
+    mocks.prisma.decisionReference.findMany.mockResolvedValueOnce([
+      { decisionId: 'dec_other' },
+    ])
+    mocks.prisma.softwareEntityLink.findMany.mockResolvedValueOnce([
+      { subjectId: 'iss_other' },
+    ])
+    const workerUnderstanding = await request(app)
+      .get(
+        `/v1/organizations/${ORG}/projects/${PROJECT}/software-entities/late-fees/understanding`
+      )
+      .set({ authorization: `Bearer ${WORKER_TOKEN}` })
+    expect(workerUnderstanding.status).toBe(200)
+    expect(mocks.prisma.softwareEntityRelation.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({
+          toEntity: { projectId: PROJECT },
+        }),
+      })
+    )
+    expect(mocks.prisma.decision.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({ projectId: PROJECT }),
+      })
+    )
+    expect(mocks.prisma.issue.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({ projectId: PROJECT }),
+      })
+    )
+  })
+
+  it('enforces worker and private-project scoping on Glossary and Knowledge Sources (Blocker 3)', async () => {
+    const app = buildApp()
+    const workerHeaders = { authorization: `Bearer ${WORKER_TOKEN}` }
+    const orchHeaders = { authorization: `Bearer ${ORCH_TOKEN}` }
+    const personHeaders = { authorization: `Bearer ${PERSON_TOKEN}` }
+    const sourceBase = `/v1/organizations/${ORG}/knowledge-sources`
+
+    // Worker cannot list all org glossary terms without ?project or ?shared=true.
+    const unscopedWorkerTerms = await request(app)
+      .get(termBase)
+      .set(workerHeaders)
+    expect(unscopedWorkerTerms.status).toBe(403)
+
+    // Worker CAN list ?shared=true.
+    const sharedWorkerTerms = await request(app)
+      .get(`${termBase}?shared=true`)
+      .set(workerHeaders)
+    expect(sharedWorkerTerms.status).toBe(200)
+
+    // Worker cannot list/get KnowledgeSources for a repository outside its granted project.
+    mocks.prisma.projectRepository.findFirst.mockResolvedValue(null)
+    expect(
+      (
+        await request(app)
+          .get(`${sourceBase}?repository=${REPO_PRIVATE}`)
+          .set(workerHeaders)
+      ).status
+    ).toBe(403)
+    expect(
+      (await request(app).get(`${sourceBase}/${SOURCE}`).set(workerHeaders))
+        .status
+    ).toBe(403)
+
+    // Delegated orchestrator cannot PUT a KnowledgeSource in a repository not linked to grant.projectId.
+    const foreignOrchSource = await request(app)
+      .put(sourceBase)
+      .set(orchHeaders)
+      .send({
+        repositoryId: REPO_PRIVATE,
+        path: 'docs/adr/002.md',
+        kind: 'adr',
+        contentHash: 'sha256:def',
+      })
+    expect(foreignOrchSource.status).toBe(403)
+
+    // Non-member person cannot read or overwrite a KnowledgeSource in a private project's repository.
+    mocks.prisma.projectRepository.findMany.mockResolvedValue([
+      {
+        id: 'prepo_priv',
+        tenantId: TENANT,
+        projectId: PRIVATE_PROJECT,
+        repositoryId: REPO_PRIVATE,
+        project: { id: PRIVATE_PROJECT, tenantId: TENANT, visibility: 'private' },
+      },
+    ])
+    mocks.prisma.knowledgeSource.findFirst.mockResolvedValueOnce({
+      id: 'ksrc_priv',
+      tenantId: TENANT,
+      repositoryId: REPO_PRIVATE,
+      path: 'docs/secret.md',
+      kind: 'adr',
+      recordType: null,
+      recordId: null,
+      contentHash: 'sha256:sec',
+      commit: null,
+      state: 'current',
+      lastSeenAt: NOW,
+      createdAt: NOW,
+      updatedAt: NOW,
+    })
+    mocks.prisma.projectMember.findFirst.mockResolvedValue(null)
+    expect(
+      (await request(app).get(`${sourceBase}/ksrc_priv`).set(personHeaders))
+        .status
+    ).toBe(404)
+    expect(
+      (
+        await request(app)
+          .put(sourceBase)
+          .set(personHeaders)
+          .send({
+            repositoryId: REPO_PRIVATE,
+            path: 'docs/secret.md',
+            kind: 'adr',
+            contentHash: 'sha256:sec',
+          })
+      ).status
+    ).toBe(400)
+  })
+
+  it('rejects foreign or hidden cursors without passing cursor to Prisma on all 7 list endpoints (Finding 8)', async () => {
+    const app = buildApp()
+    const personHeaders = { authorization: `Bearer ${PERSON_TOKEN}` }
+
+    mocks.prisma.softwareStatement.findFirst.mockResolvedValue(null)
+    mocks.prisma.softwareExample.findFirst.mockResolvedValue(null)
+    mocks.prisma.softwareSetting.findFirst.mockResolvedValue(null)
+    mocks.prisma.softwareEntity.findFirst.mockResolvedValue(null)
+    mocks.prisma.behaviourChange.findFirst.mockResolvedValue(null)
+    mocks.prisma.glossaryTerm.findFirst.mockResolvedValue(null)
+    mocks.prisma.knowledgeSource.findFirst.mockResolvedValue(null)
+
+    const endpoints = [
+      `${stmtBase}?starting_after=swstmt_foreign`,
+      `${exBase}?starting_after=swex_foreign`,
+      `/v1/organizations/${ORG}/projects/${PROJECT}/settings?starting_after=swset_foreign`,
+      `/v1/organizations/${ORG}/projects/${PROJECT}/lifecycles?starting_after=swent_foreign`,
+      `${changeBase}?starting_after=bchg_foreign`,
+      `${termBase}?starting_after=glos_foreign`,
+      `/v1/organizations/${ORG}/knowledge-sources?starting_after=ksrc_foreign`,
+    ]
+    for (const url of endpoints) {
+      const res = await request(app).get(url).set(personHeaders)
+      expect(res.status, url).toBe(200)
+      expect(res.body.data.data, url).toEqual([])
+      expect(res.body.data.has_more, url).toBe(false)
+    }
+    expect(mocks.prisma.softwareStatement.findMany).not.toHaveBeenCalled()
+    expect(mocks.prisma.softwareExample.findMany).not.toHaveBeenCalled()
+    expect(mocks.prisma.softwareSetting.findMany).not.toHaveBeenCalled()
+    expect(mocks.prisma.softwareEntity.findMany).not.toHaveBeenCalled()
+    expect(mocks.prisma.behaviourChange.findMany).not.toHaveBeenCalled()
+    expect(mocks.prisma.glossaryTerm.findMany).not.toHaveBeenCalled()
+    expect(mocks.prisma.knowledgeSource.findMany).not.toHaveBeenCalled()
+  })
+
+  it('prevents revision-insert race, clears setting JSON nulls, and blocks agent editing confirmed examples (Finding 9)', async () => {
+    const app = buildApp()
+    const personHeaders = { authorization: `Bearer ${PERSON_TOKEN}` }
+    const workerHeaders = { authorization: `Bearer ${WORKER_TOKEN}` }
+
+    // 1. Concurrent PATCH conflict on updateStatement claims row before creating revision -> 409, no revision row.
+    mocks.prisma.softwareStatement.updateMany.mockResolvedValueOnce({ count: 0 })
+    const stmtConflict = await request(app)
+      .patch(`${stmtBase}/${STATEMENT}`)
+      .set(personHeaders)
+      .send({ expectedRevision: 1, title: 'Race' })
+    expect(stmtConflict.status).toBe(409)
+    expect(stmtConflict.body.error?.code).toBe('projects/knowledge-conflict')
+    expect(mocks.prisma.softwareStatementRevision.create).not.toHaveBeenCalled()
+
+    // 2. Concurrent PATCH conflict on updateTerm claims row before creating revision -> 409, no revision row.
+    mocks.prisma.glossaryTerm.updateMany.mockResolvedValueOnce({ count: 0 })
+    const termConflict = await request(app)
+      .patch(`${termBase}/${TERM}`)
+      .set(personHeaders)
+      .send({ expectedRevision: 1, definition: 'Race' })
+    expect(termConflict.status).toBe(409)
+    expect(termConflict.body.error?.code).toBe('projects/knowledge-conflict')
+    expect(mocks.prisma.glossaryTermRevision.create).not.toHaveBeenCalled()
+
+    // 3. upsertSetting checks revision atomically in updateMany and uses Prisma.DbNull for null JSON fields.
+    mocks.prisma.softwareEntity.findFirst.mockResolvedValueOnce({
+      id: ENTITY,
+      key: 'late-fee-enabled',
+      name: 'Late fee enabled',
+      kind: 'setting',
+    })
+    mocks.prisma.softwareSetting.findUnique.mockResolvedValueOnce({
+      id: 'swset_1',
+      tenantId: TENANT,
+      projectId: PROJECT,
+      entityId: ENTITY,
+      scope: 'organization',
+      valueType: 'boolean',
+      defaultValue: true,
+      allowedValues: [true, false],
+      owningService: null,
+      storageLocation: null,
+      precedence: [],
+      readPermission: null,
+      changePermission: null,
+      effectOnExisting: 'none',
+      revision: 1,
+      createdAt: NOW,
+      updatedAt: NOW,
+    })
+    const clearSetting = await request(app)
+      .put(`/v1/organizations/${ORG}/projects/${PROJECT}/settings`)
+      .set(personHeaders)
+      .send({
+        entity: 'late-fee-enabled',
+        valueType: 'boolean',
+        defaultValue: null,
+        allowedValues: null,
+        expectedRevision: 1,
+      })
+    expect(clearSetting.status).toBe(200)
+    expect(mocks.prisma.softwareSetting.updateMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { id: 'swset_1', revision: 1 },
+        data: expect.objectContaining({
+          defaultValue: Prisma.DbNull,
+          allowedValues: Prisma.DbNull,
+          revision: 2,
+        }),
+      })
+    )
+
+    // 4. Agent cannot edit a person-confirmed example.
+    mocks.prisma.softwareExample.findFirst.mockResolvedValueOnce({
+      ...baseExampleRow,
+      confirmedByUserId: 'usr_verified',
+      confirmedAt: NOW,
+    })
+    const agentEditConfirmed = await request(app)
+      .patch(`${exBase}/${EXAMPLE}`)
+      .set(workerHeaders)
+      .send({ expectedRevision: 1, title: 'Agent tamper' })
+    expect(agentEditConfirmed.status).toBe(403)
+    expect(agentEditConfirmed.body.error?.code).toBe(
+      'projects/knowledge-person-required'
+    )
+    expect(mocks.prisma.softwareExample.updateMany).not.toHaveBeenCalled()
   })
 })

@@ -173,18 +173,29 @@ const CONTENT_FIELDS = [
 
 async function checkLinks(
   scope: ProjectScope,
+  actor: KnowledgeActor,
   next: { issueId: string | null; decisionId: string | null }
 ) {
   if (next.issueId) {
     const issue = await prisma.issue.findFirst({
-      where: { id: next.issueId, tenantId: scope.tenantId },
+      where: {
+        id: next.issueId,
+        tenantId: scope.tenantId,
+        projectId: scope.projectId,
+      },
       select: { id: true },
     })
     if (!issue) return getError('projects/issue-not-found')
   }
   if (next.decisionId) {
     const decision = await prisma.decision.findFirst({
-      where: { id: next.decisionId, tenantId: scope.tenantId },
+      where: {
+        id: next.decisionId,
+        tenantId: scope.tenantId,
+        ...(actor.delegatedProjectId
+          ? { projectId: scope.projectId }
+          : { OR: [{ projectId: scope.projectId }, { projectId: null }] }),
+      },
       select: { id: true },
     })
     if (!decision) return getError('projects/decision-not-found')
@@ -223,7 +234,12 @@ export async function createStatement(
   projectRef: string,
   input: SoftwareStatementInput
 ): Promise<ServiceResult<SoftwareStatement>> {
-  const resolved = await resolveProjectScope(organizationId, projectRef, actor)
+  const resolved = await resolveProjectScope(
+    organizationId,
+    projectRef,
+    actor,
+    'write'
+  )
   if (resolved.error) return { data: null, error: resolved.error }
   const scope = resolved.scope
   const entity = await resolveEntity(prisma, scope, input.entity)
@@ -239,7 +255,8 @@ export async function createStatement(
     question: input.question ?? null,
     recommendedAnswer: input.recommendedAnswer ?? null,
   }
-  const broken = checkRules(actor, next, null) ?? (await checkLinks(scope, next))
+  const broken =
+    checkRules(actor, next, null) ?? (await checkLinks(scope, actor, next))
   if (broken) return { data: null, error: broken }
   const decided = intent === 'agreed' || intent === 'rejected'
   try {
@@ -300,7 +317,12 @@ export async function updateStatement(
   statementId: string,
   patch: SoftwareStatementPatch
 ): Promise<ServiceResult<SoftwareStatement>> {
-  const resolved = await resolveProjectScope(organizationId, projectRef, actor)
+  const resolved = await resolveProjectScope(
+    organizationId,
+    projectRef,
+    actor,
+    'write'
+  )
   if (resolved.error) return { data: null, error: resolved.error }
   const scope = resolved.scope
   const at = toDbUnixSeconds(nowUnixSeconds())
@@ -336,7 +358,8 @@ export async function updateStatement(
       if (refusal) return { error: refusal }
     }
     const broken =
-      checkRules(actor, next, current.intent) ?? (await checkLinks(scope, next))
+      checkRules(actor, next, current.intent) ??
+      (await checkLinks(scope, actor, next))
     if (broken) return { error: broken }
     const decidedNow =
       (next.intent === 'agreed' || next.intent === 'rejected') &&
@@ -360,19 +383,7 @@ export async function updateStatement(
       CONTENT_FIELDS.some((name) => next[name] !== current[name]) ||
       next.reviewedAt !== current.reviewedAt
     if (!changed) return { row: current }
-    await tx.softwareStatementRevision.create({
-      data: {
-        id: generateId('softwareStatementRevision'),
-        tenantId: scope.tenantId,
-        statementId: current.id,
-        revision: current.revision,
-        content: revisionContent(current),
-        note: note ?? null,
-        createdByUserId: actor.userId,
-        createdByExecutionId: actor.executionId,
-        createdAt: at,
-      },
-    })
+    // Claim the revision before writing history so concurrent PATCHes fail with 409 conflict, never P2002.
     const claimed = await tx.softwareStatement.updateMany({
       where: { id: current.id, revision: current.revision },
       data: {
@@ -400,6 +411,19 @@ export async function updateStatement(
     })
     if (claimed.count !== 1)
       return { error: getError('projects/knowledge-conflict') }
+    await tx.softwareStatementRevision.create({
+      data: {
+        id: generateId('softwareStatementRevision'),
+        tenantId: scope.tenantId,
+        statementId: current.id,
+        revision: current.revision,
+        content: revisionContent(current),
+        note: note ?? null,
+        createdByUserId: actor.userId,
+        createdByExecutionId: actor.executionId,
+        createdAt: at,
+      },
+    })
     const row = await tx.softwareStatement.findUniqueOrThrow({
       where: { id: current.id },
     })
@@ -512,6 +536,23 @@ export async function listStatements(
   if (filters.entity && !entity)
     return { data: null, error: getError('projects/software-entity-not-found') }
   const limit = Math.min(filters.limit ?? DEFAULT_PAGE, MAX_PAGE)
+  if (
+    filters.after &&
+    !(await prisma.softwareStatement.findFirst({
+      where: {
+        id: filters.after,
+        tenantId: scope.tenantId,
+        projectId: scope.projectId,
+        archivedAt: null,
+      },
+      select: { id: true },
+    }))
+  ) {
+    return {
+      data: pageOf<SoftwareStatement>([], limit, `/projects/${scope.projectId}/statements`),
+      error: null,
+    }
+  }
   const rows = await prisma.softwareStatement.findMany({
     where: {
       tenantId: scope.tenantId,

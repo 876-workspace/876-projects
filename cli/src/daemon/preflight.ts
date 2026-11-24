@@ -1856,37 +1856,6 @@ export async function checkLocalProfileBeforeLaunch(options: {
 }
 
 /**
- * Warns when the Claude config a profile runs under registers no 876 MCP
- * server: such a worker runs but never reaches 876 and is later reported as
- * a failed start.
- */
-export async function claudeProfileMissingMcp(
-  profile: { env?: Record<string, string> },
-  cwd: string,
-  host: HostEnvironment
-): Promise<string | null> {
-  const dir =
-    profile.env?.CLAUDE_CONFIG_DIR ??
-    process.env.CLAUDE_CONFIG_DIR ??
-    join(host.homeDir, '.claude')
-  const files = [
-    join(dir, '.claude.json'),
-    ...(basename(dir) === '.claude' ? [join(dirname(dir), '.claude.json')] : []),
-    join(cwd, '.mcp.json'),
-  ]
-  let read = false
-  for (const file of files) {
-    const text = await readFile(file, 'utf8').catch(() => null)
-    if (text === null) continue
-    read = true
-    if (/876[-_ ]?projects/i.test(text)) return null
-  }
-  return read
-    ? `Warning: no 876 MCP server is registered in ${dir} or ${cwd}/.mcp.json, so a Claude worker with this profile would run without reaching 876. Run eight76 setup for this config directory.`
-    : null
-}
-
-/**
  * Run pnpm install --frozen-lockfile in cwd when only workspace-not-installed failed.
  * Time-boxed to 10 minutes (600,000 ms).
  */

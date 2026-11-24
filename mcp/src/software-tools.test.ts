@@ -54,4 +54,69 @@ describe('software relation tool input', () => {
     )
     expect(result).not.toMatchObject({ isError: true })
   })
+
+  it('surfaces agreed-rule and glossary errors as warnings in context.docs instead of silently swallowing them (Finding 14)', async () => {
+    const { client } = createClient()
+    const tools = new Map<
+      string,
+      {
+        inputSchema: z.ZodType
+        handler: (args: never) => Promise<unknown>
+      }
+    >()
+    registerSoftwareTools(
+      {
+        registerTool(
+          name: string,
+          definition: { inputSchema: z.ZodType },
+          handler: (args: never) => Promise<unknown>
+        ) {
+          tools.set(name, { inputSchema: definition.inputSchema, handler })
+        },
+      } as never,
+      client,
+      config
+    )
+    vi.spyOn(client.software, 'list').mockResolvedValue({
+      data: {
+        object: 'list',
+        data: [
+          {
+            id: 'swent_1',
+            key: 'billing',
+            name: 'Billing',
+            kind: 'feature',
+            summary: 'Handles invoices.',
+            verificationState: 'verified',
+            docPageId: null,
+            parentEntityId: null,
+          } as never,
+        ],
+        has_more: false,
+        total_count: null,
+        url: '/software-entities',
+      },
+      error: null,
+    })
+    vi.spyOn(client.software, 'detail').mockResolvedValue({
+      data: { bindings: [], relations: [], links: [] } as never,
+      error: null,
+    })
+    vi.spyOn(client.knowledge.statements, 'list').mockResolvedValue({
+      data: null,
+      error: { code: 'projects/forbidden', message: 'Statements denied' },
+    })
+    vi.spyOn(client.knowledge.glossaryTerms, 'list').mockResolvedValue({
+      data: null,
+      error: { code: 'projects/forbidden', message: 'Glossary denied' },
+    })
+
+    const tool = tools.get('context.docs')!
+    const result = (await tool.handler(
+      tool.inputSchema.parse({ projectId: 'prj_1', q: 'billing' }) as never
+    )) as { content: Array<{ type: string; text: string }> }
+    const text = result.content[0]?.text ?? ''
+    expect(text).toContain('Warning: could not load agreed rules for Billing: Statements denied')
+    expect(text).toContain('Warning: could not load glossary terms: Glossary denied')
+  })
 })

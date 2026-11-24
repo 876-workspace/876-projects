@@ -23,6 +23,7 @@ import { errorAnnotationInputSchema } from '@876/projects/contracts'
 
 import { parseRequestInput, sendProjectsResult } from '../../http/result.js'
 import { getError } from '../../http/errors.js'
+import { actorFromRequest } from '../software/knowledge.actor.js'
 import { systemMap as readSystemMap } from '../software/software.system-map.js'
 import { READABLE_DOCS_PROJECT_IDS } from './docs-team-authorization.js'
 import * as archiveService from './docs.archive.js'
@@ -289,6 +290,7 @@ export async function updateProjectConfig(req: Request, res: Response) {
 export async function listNav(req: Request, res: Response) {
   const params = projectParamsSchema.parse(req.params)
   const query = listPagesQuerySchema.parse(req.query)
+  const actor = actorFromRequest(req, res)
   if (query.includeArchived) {
     if (!(await ensureMaintainerReadScope(req, res, params.organizationId)))
       return
@@ -296,18 +298,20 @@ export async function listNav(req: Request, res: Response) {
       res,
       await reads.listNav(params.organizationId, params.projectId, {
         includeArchived: true,
+        actor,
       })
     )
   }
   return sendProjectsResult(
     res,
-    await reads.listNav(params.organizationId, params.projectId)
+    await reads.listNav(params.organizationId, params.projectId, { actor })
   )
 }
 
 export async function catalog(req: Request, res: Response) {
   const params = projectParamsSchema.parse(req.params)
   const query = catalogQuerySchema.parse(req.query)
+  const actor = actorFromRequest(req, res)
   if (query.includeArchived) {
     if (!(await ensureMaintainerReadScope(req, res, params.organizationId)))
       return
@@ -315,18 +319,20 @@ export async function catalog(req: Request, res: Response) {
       res,
       await reads.readCatalog(params.organizationId, params.projectId, {
         includeArchived: true,
+        actor,
       })
     )
   }
   return sendProjectsResult(
     res,
-    await reads.readCatalog(params.organizationId, params.projectId)
+    await reads.readCatalog(params.organizationId, params.projectId, { actor })
   )
 }
 
 export async function catalogSet(req: Request, res: Response) {
   const params = setMenuParamsSchema.parse(req.params)
   const query = setMenuQuerySchema.parse(req.query)
+  const actor = actorFromRequest(req, res)
   if (query.includeArchived) {
     if (!(await ensureMaintainerReadScope(req, res, params.organizationId)))
       return
@@ -337,7 +343,7 @@ export async function catalogSet(req: Request, res: Response) {
         params.projectId,
         params.setKey,
         query.product ?? null,
-        { includeArchived: true }
+        { includeArchived: true, actor }
       )
     )
   }
@@ -347,7 +353,8 @@ export async function catalogSet(req: Request, res: Response) {
       params.organizationId,
       params.projectId,
       params.setKey,
-      query.product ?? null
+      query.product ?? null,
+      { actor }
     )
   )
 }
@@ -364,6 +371,7 @@ export async function retrieveByKey(req: Request, res: Response) {
       {
         includePending: query.includePending,
         verifiedUserId: getSessionPrincipal(res)?.userId ?? null,
+        actor: actorFromRequest(req, res),
         scope: () => resolveDocsReadScope(req, res, params.organizationId),
       }
     )
@@ -382,6 +390,7 @@ export async function retrieve(req: Request, res: Response) {
       {
         includePending: query.includePending,
         verifiedUserId: getSessionPrincipal(res)?.userId ?? null,
+        actor: actorFromRequest(req, res),
         scope: () => resolveDocsReadScope(req, res, params.organizationId),
       }
     )
@@ -397,7 +406,8 @@ export async function listRevisions(req: Request, res: Response) {
       params.organizationId,
       params.projectId,
       params.pageRef,
-      query.limit ?? 25
+      query.limit ?? 25,
+      actorFromRequest(req, res)
     )
   )
 }
@@ -434,7 +444,12 @@ export async function search(req: Request, res: Response) {
   const query = searchQuerySchema.parse(req.query)
   return sendProjectsResult(
     res,
-    await reads.search(params.organizationId, params.projectId, query.q)
+    await reads.search(
+      params.organizationId,
+      params.projectId,
+      query.q,
+      actorFromRequest(req, res)
+    )
   )
 }
 

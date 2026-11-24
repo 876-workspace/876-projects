@@ -565,14 +565,12 @@ describe('Planning folder CLI (eight76 plans)', () => {
                       title: 'Use SQLite For Local Storage',
                       status: 'accepted',
                       decidedAt: 1700000000,
-                      contextMarkdown: 'Need local storage.',
-                      decisionMarkdown: 'Use SQLite.',
-                      rationaleMarkdown: 'Fast and embeddable.',
+                      bodyMarkdown:
+                        'Need local storage.\n\nUse SQLite.\n\nFast and embeddable.',
                       alternatives: [
                         { option: 'Postgres', reason: 'Too heavy for CLI.' },
                       ],
                       consequencesMarkdown: 'Single local file.',
-                      verificationMarkdown: 'Unit tests pass.',
                     },
                   ],
                 },
@@ -645,14 +643,13 @@ describe('Planning folder CLI (eight76 plans)', () => {
       expect(decisionMd).toContain('date: 2023-11-14')
       expect(decisionMd).toContain('# D01: Use SQLite For Local Storage')
       expect(decisionMd).toContain('## Status\n\naccepted')
-      expect(decisionMd).toContain('## Context\n\nNeed local storage.')
-      expect(decisionMd).toContain('## Decision\n\nUse SQLite.')
-      expect(decisionMd).toContain('## Rationale\n\nFast and embeddable.')
+      expect(decisionMd).toContain(
+        '## Decision\n\nNeed local storage.\n\nUse SQLite.\n\nFast and embeddable.'
+      )
       expect(decisionMd).toContain(
         '## Alternatives considered\n\n- Postgres: Too heavy for CLI.'
       )
       expect(decisionMd).toContain('## Consequences\n\nSingle local file.')
-      expect(decisionMd).toContain('## Verification\n\nUnit tests pass.')
 
       // 5. manifest.json
       const manifest = JSON.parse(

@@ -269,7 +269,11 @@ async function resolveScope(
   const project = await projects.resolveProject(tenant.id, projectRef)
   if (!project)
     return { data: null, error: getError('projects/project-not-found') }
-  if (actor && actor.kind !== 'service' && project.visibility === 'private') {
+  if (
+    actor &&
+    actor.kind !== 'service' &&
+    (project.visibility === 'private' || actor.delegatedProjectId)
+  ) {
     if (
       !(await canReadProject(
         {
@@ -440,6 +444,8 @@ export async function retrieveDetail(
     scope?: DocsReadScope | (() => Promise<DocsReadScope>)
   } = {}
 ): Promise<ServiceResult<DocsPageDetail>> {
+  const scope = await resolveScope(organizationId, projectRef, options.actor)
+  if (!scope.data) return scope
   if (options.includePending) {
     const actor = await resolveApprovalActor(
       organizationId,
@@ -447,8 +453,6 @@ export async function retrieveDetail(
     )
     if (!actor.data) return actor
   }
-  const scope = await resolveScope(organizationId, projectRef, options.actor)
-  if (!scope.data) return scope
   const { tenant, project } = scope.data
   // Archived pages are excluded by resolvePageRef (LIVE_PAGE) and
   // getPageWithSections/getPendingPageWithSections (READER_PAGE/LIVE_PAGE).

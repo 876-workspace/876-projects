@@ -3,7 +3,7 @@
 -- walkthroughs, page reads and Brief revisions; Decision body; one Brief per phase; project visibility.
 
 -- Time-ordered ids for backfilled rows: UUIDv7 shape (48-bit millisecond timestamp, version 7, variant 10).
-CREATE FUNCTION pg_temp.uuidv7_hex() RETURNS text LANGUAGE sql AS $fn$
+CREATE OR REPLACE FUNCTION pg_temp.uuidv7_hex() RETURNS text LANGUAGE sql AS $fn$
   SELECT lpad(to_hex((extract(epoch FROM clock_timestamp()) * 1000)::bigint), 12, '0')
     || '7' || substr(md5(random()::text || clock_timestamp()::text), 1, 3)
     || substr('89ab', floor(random() * 4)::int + 1, 1)
@@ -341,9 +341,11 @@ SET "body_markdown" = concat_ws(E'\n\n',
 UPDATE "projects_project_members" m SET "tenant_id" = p."tenant_id"
 FROM "projects_projects" p WHERE p."id" = m."project_id";
 
--- One Brief per phase. A successor that shares its predecessor's phase becomes a revision of the
--- first Brief of its chain plus a continuation note; everything else keeps its own Brief.
-CREATE TEMP TABLE brief_fold ON COMMIT DROP AS
+-- One Brief per phase within a Run. A successor that shares its predecessor's phase and Run
+-- becomes a revision of the first Brief of its chain plus a continuation note; everything else
+-- keeps its own Brief and records its lineage as a continuation note on itself.
+DROP TABLE IF EXISTS pg_temp.brief_fold;
+CREATE TEMP TABLE brief_fold AS
 WITH RECURSIVE chain AS (
   SELECT b."id", b."id" AS root_id, 0 AS depth, ARRAY[b."id"] AS path
   FROM "projects_briefs" b
@@ -352,7 +354,8 @@ WITH RECURSIVE chain AS (
     WHERE p."id" = b."predecessor_brief_id"
       AND p."tenant_id" = b."tenant_id"
       AND b."phase_id" IS NOT NULL
-      AND p."phase_id" = b."phase_id")
+      AND p."phase_id" = b."phase_id"
+      AND p."run_id" IS NOT DISTINCT FROM b."run_id")
   UNION ALL
   SELECT s."id", c.root_id, c.depth + 1, c.path || s."id"
   FROM "projects_briefs" s
@@ -361,6 +364,7 @@ WITH RECURSIVE chain AS (
   WHERE s."tenant_id" = r."tenant_id"
     AND s."phase_id" IS NOT NULL
     AND s."phase_id" = r."phase_id"
+    AND s."run_id" IS NOT DISTINCT FROM r."run_id"
     AND NOT (s."id" = ANY(c.path)))
 SELECT c."id", c.root_id,
   row_number() OVER (PARTITION BY c.root_id ORDER BY c.depth, b."created_at", b."id") + 1 AS revision
@@ -368,7 +372,8 @@ FROM chain c JOIN "projects_briefs" b ON b."id" = c."id"
 WHERE c."id" <> c.root_id;
 
 -- Revision 1 of every Brief that stays, then one revision per folded successor.
-CREATE TEMP TABLE brief_revision_seed ON COMMIT DROP AS
+DROP TABLE IF EXISTS pg_temp.brief_revision_seed;
+CREATE TEMP TABLE brief_revision_seed AS
 SELECT pg_temp.uuidv7_hex() AS hex, b."tenant_id", b."id" AS brief_id, COALESCE(f.root_id, b."id") AS root_id,
   COALESCE(f.revision, 1) AS revision, b."title", b."objective", b."body_markdown", b."scope_paths",
   b."forbidden_paths", b."snapshot", b."author_execution_id", b."author_user_id", b."created_at",
@@ -384,6 +389,7 @@ SELECT 'impbrfr_' || hex, "tenant_id", root_id, revision, "title", "objective", 
   "author_execution_id", "author_user_id", "created_at"
 FROM brief_revision_seed;
 
+-- Keep continuation notes for every folded Brief.
 INSERT INTO "projects_phase_notes"
   ("id", "tenant_id", "phase_id", "brief_id", "kind", "body_markdown", "author_execution_id", "author_user_id", "created_at")
 SELECT 'pnote_' || pg_temp.uuidv7_hex(), "tenant_id", "phase_id", root_id, 'continuation',
@@ -392,24 +398,47 @@ SELECT 'pnote_' || pg_temp.uuidv7_hex(), "tenant_id", "phase_id", root_id, 'cont
   "author_execution_id", "author_user_id", "created_at"
 FROM brief_revision_seed WHERE revision > 1;
 
+-- Keep continuation notes for non-folded successor Briefs (phase-less, cross-phase or cross-Run) before dropping lineage columns.
+INSERT INTO "projects_phase_notes"
+  ("id", "tenant_id", "phase_id", "brief_id", "kind", "body_markdown", "author_execution_id", "author_user_id", "created_at")
+SELECT 'pnote_' || pg_temp.uuidv7_hex(), b."tenant_id", b."phase_id", b."id", 'continuation',
+  'Followed Brief ' || COALESCE(pred."key", b."predecessor_brief_id", 'predecessor')
+    || ' as a ' || COALESCE(b."lineage_kind", 'follow-up') || '.'
+    || COALESCE(' ' || NULLIF(btrim(b."continuation_reason"), ''), ''),
+  b."author_execution_id", b."author_user_id", b."created_at"
+FROM "projects_briefs" b
+LEFT JOIN "projects_briefs" pred ON pred."id" = b."predecessor_brief_id" AND pred."tenant_id" = b."tenant_id"
+WHERE b."id" NOT IN (SELECT "id" FROM brief_fold)
+  AND (
+    b."predecessor_brief_id" IS NOT NULL
+    OR b."lineage_kind" IS NOT NULL
+    OR NULLIF(btrim(b."continuation_reason"), '') IS NOT NULL
+  );
+
 -- Each Execution records the revision it received.
 UPDATE "projects_executions" e SET "brief_revision_id" = r."id"
 FROM brief_revision_seed s
 JOIN "projects_brief_revisions" r ON r."brief_id" = s.root_id AND r."revision" = s.revision
 WHERE e."brief_id" = s.brief_id;
 
--- The surviving Brief carries the latest content, status and revision number.
+-- The surviving Brief carries the latest content, newest non-superseded status, revision number and updated_at.
 UPDATE "projects_briefs" b SET
   "title" = l."title", "objective" = l."objective", "body_markdown" = l."body_markdown",
   "scope_paths" = l."scope_paths", "forbidden_paths" = l."forbidden_paths", "snapshot" = l."snapshot",
-  "status" = CASE WHEN l."status" = 'superseded' THEN b."status" ELSE l."status" END,
+  "status" = COALESCE(
+    (SELECT s2."status" FROM brief_revision_seed s2
+     WHERE s2.root_id = l.root_id AND s2."status" <> 'superseded'
+     ORDER BY s2.revision DESC LIMIT 1),
+    'completed'
+  ),
   "current_revision" = l.revision,
-  "closed_at" = l_closed."closed_at"
+  "closed_at" = l_meta."closed_at",
+  "updated_at" = GREATEST(b."updated_at", l_meta."updated_at")
 FROM (
   SELECT DISTINCT ON (root_id) root_id, revision, "title", "objective", "body_markdown", "scope_paths",
     "forbidden_paths", "snapshot", "status", brief_id
   FROM brief_revision_seed ORDER BY root_id, revision DESC) l
-JOIN LATERAL (SELECT "closed_at" FROM "projects_briefs" WHERE "id" = l.brief_id) l_closed ON true
+JOIN LATERAL (SELECT "closed_at", "updated_at" FROM "projects_briefs" WHERE "id" = l.brief_id) l_meta ON true
 WHERE b."id" = l.root_id AND l.revision > 1;
 
 -- Work that pointed at a folded Brief now points at the Brief that kept its history.
@@ -499,7 +528,8 @@ UPDATE "projects_docs_page_links" p SET "target_id" = f.root_id
 FROM brief_fold f WHERE p."target_type" = 'brief' AND p."target_id" = f."id";
 
 -- Dependencies between Briefs: map both ends, drop the ones that became self-loops or duplicates.
-CREATE TEMP TABLE dependency_map ON COMMIT DROP AS
+DROP TABLE IF EXISTS pg_temp.dependency_map;
+CREATE TEMP TABLE dependency_map AS
 SELECT d."id", d."run_id", d."from_type", d."to_type",
   CASE WHEN d."from_type" = 'brief' THEN COALESCE(ff.root_id, d."from_id") ELSE d."from_id" END AS from_id,
   CASE WHEN d."to_type" = 'brief' THEN COALESCE(ft.root_id, d."to_id") ELSE d."to_id" END AS to_id
@@ -516,6 +546,7 @@ UPDATE "projects_run_dependencies" d SET "from_id" = m.from_id, "to_id" = m.to_i
 FROM dependency_map m WHERE m."id" = d."id";
 
 DELETE FROM "projects_briefs" WHERE "id" IN (SELECT "id" FROM brief_fold);
+DROP TABLE IF EXISTS pg_temp.dependency_map, pg_temp.brief_revision_seed, pg_temp.brief_fold;
 
 -- A phase keeps one top-level Brief; any other unlinked Brief in it becomes a child of the earliest.
 UPDATE "projects_briefs" b SET "parent_brief_id" = top.first_id
@@ -525,20 +556,25 @@ FROM (
   FROM "projects_briefs" WHERE "phase_id" IS NOT NULL AND "parent_brief_id" IS NULL) top
 WHERE b."id" = top."id" AND top.rn > 1;
 
--- The superseded status is gone: what remains of it counts as completed.
-UPDATE "projects_briefs" SET "status" = 'completed' WHERE "status" = 'superseded';
+-- The superseded and canceled statuses are gone: superseded counts as completed, canceled/cancelled as failed.
+UPDATE "projects_briefs"
+  SET "status" = 'completed', "closed_at" = COALESCE("closed_at", "updated_at")
+  WHERE "status" = 'superseded';
+UPDATE "projects_briefs"
+  SET "status" = 'failed', "closed_at" = COALESCE("closed_at", "updated_at")
+  WHERE "status" IN ('canceled', 'cancelled');
 
 -- Tenants of existing phase notes and members are set; old columns go.
 ALTER TABLE "projects_project_members" ALTER COLUMN "tenant_id" SET NOT NULL;
 ALTER TABLE "projects_decisions" ALTER COLUMN "body_markdown" SET NOT NULL,
-  DROP COLUMN "context_markdown", DROP COLUMN "decision_markdown", DROP COLUMN "rationale_markdown", DROP COLUMN "verification_markdown";
+  DROP COLUMN IF EXISTS "context_markdown", DROP COLUMN IF EXISTS "decision_markdown", DROP COLUMN IF EXISTS "rationale_markdown", DROP COLUMN IF EXISTS "verification_markdown";
 ALTER TABLE "projects_decision_revisions" ALTER COLUMN "body_markdown" SET NOT NULL,
-  DROP COLUMN "context_markdown", DROP COLUMN "decision_markdown", DROP COLUMN "rationale_markdown", DROP COLUMN "verification_markdown";
-ALTER TABLE "projects_briefs" DROP CONSTRAINT "projects_briefs_predecessor_brief_id_fkey";
-DROP INDEX "projects_briefs_tenant_id_predecessor_brief_id_idx";
-ALTER TABLE "projects_briefs" DROP COLUMN "predecessor_brief_id", DROP COLUMN "lineage_kind", DROP COLUMN "continuation_reason";
-ALTER TABLE "projects_project_members" DROP CONSTRAINT "projects_project_members_project_id_fkey";
-ALTER TABLE "projects_project_members" DROP CONSTRAINT "projects_project_members_role_check";
+  DROP COLUMN IF EXISTS "context_markdown", DROP COLUMN IF EXISTS "decision_markdown", DROP COLUMN IF EXISTS "rationale_markdown", DROP COLUMN IF EXISTS "verification_markdown";
+ALTER TABLE "projects_briefs" DROP CONSTRAINT IF EXISTS "projects_briefs_predecessor_brief_id_fkey";
+DROP INDEX IF EXISTS "projects_briefs_tenant_id_predecessor_brief_id_idx";
+ALTER TABLE "projects_briefs" DROP COLUMN IF EXISTS "predecessor_brief_id", DROP COLUMN IF EXISTS "lineage_kind", DROP COLUMN IF EXISTS "continuation_reason";
+ALTER TABLE "projects_project_members" DROP CONSTRAINT IF EXISTS "projects_project_members_project_id_fkey";
+ALTER TABLE "projects_project_members" DROP CONSTRAINT IF EXISTS "projects_project_members_role_check";
 
 -- Indexes
 -- CreateIndex
@@ -646,8 +682,9 @@ CREATE INDEX "projects_software_examples_tenant_id_entity_id_idx" ON "projects_s
 CREATE INDEX "projects_walkthroughs_tenant_id_entity_id_idx" ON "projects_walkthroughs"("tenant_id", "entity_id");
 
 -- Foreign keys
+-- SET NULL (<col>) clears only the nullable link column; plain SET NULL would also null tenant_id.
 -- AddForeignKey
-ALTER TABLE "projects_executions" ADD CONSTRAINT "projects_executions_tenant_id_brief_revision_id_fkey" FOREIGN KEY ("tenant_id", "brief_revision_id") REFERENCES "projects_brief_revisions"("tenant_id", "id") ON DELETE NO ACTION ON UPDATE CASCADE;
+ALTER TABLE "projects_executions" ADD CONSTRAINT "projects_executions_tenant_id_brief_revision_id_fkey" FOREIGN KEY ("tenant_id", "brief_revision_id") REFERENCES "projects_brief_revisions"("tenant_id", "id") ON DELETE SET NULL ("brief_revision_id") ON UPDATE CASCADE;
 
 -- AddForeignKey
 ALTER TABLE "projects_software_statements" ADD CONSTRAINT "projects_software_statements_tenant_id_fkey" FOREIGN KEY ("tenant_id") REFERENCES "projects_tenants"("id") ON DELETE CASCADE ON UPDATE CASCADE;
@@ -659,10 +696,10 @@ ALTER TABLE "projects_software_statements" ADD CONSTRAINT "projects_software_sta
 ALTER TABLE "projects_software_statements" ADD CONSTRAINT "projects_software_statements_tenant_id_entity_id_fkey" FOREIGN KEY ("tenant_id", "entity_id") REFERENCES "projects_software_entities"("tenant_id", "id") ON DELETE CASCADE ON UPDATE CASCADE;
 
 -- AddForeignKey
-ALTER TABLE "projects_software_statements" ADD CONSTRAINT "projects_software_statements_tenant_id_decision_id_fkey" FOREIGN KEY ("tenant_id", "decision_id") REFERENCES "projects_decisions"("tenant_id", "id") ON DELETE NO ACTION ON UPDATE CASCADE;
+ALTER TABLE "projects_software_statements" ADD CONSTRAINT "projects_software_statements_tenant_id_decision_id_fkey" FOREIGN KEY ("tenant_id", "decision_id") REFERENCES "projects_decisions"("tenant_id", "id") ON DELETE SET NULL ("decision_id") ON UPDATE CASCADE;
 
 -- AddForeignKey
-ALTER TABLE "projects_software_statements" ADD CONSTRAINT "projects_software_statements_tenant_id_issue_id_fkey" FOREIGN KEY ("tenant_id", "issue_id") REFERENCES "projects_issues"("tenant_id", "id") ON DELETE NO ACTION ON UPDATE CASCADE;
+ALTER TABLE "projects_software_statements" ADD CONSTRAINT "projects_software_statements_tenant_id_issue_id_fkey" FOREIGN KEY ("tenant_id", "issue_id") REFERENCES "projects_issues"("tenant_id", "id") ON DELETE SET NULL ("issue_id") ON UPDATE CASCADE;
 
 -- AddForeignKey
 ALTER TABLE "projects_software_statement_revisions" ADD CONSTRAINT "projects_software_statement_revisions_tenant_id_fkey" FOREIGN KEY ("tenant_id") REFERENCES "projects_tenants"("id") ON DELETE CASCADE ON UPDATE CASCADE;
@@ -728,7 +765,7 @@ ALTER TABLE "projects_behaviour_changes" ADD CONSTRAINT "projects_behaviour_chan
 ALTER TABLE "projects_behaviour_changes" ADD CONSTRAINT "projects_behaviour_changes_tenant_id_statement_id_fkey" FOREIGN KEY ("tenant_id", "statement_id") REFERENCES "projects_software_statements"("tenant_id", "id") ON DELETE CASCADE ON UPDATE CASCADE;
 
 -- AddForeignKey
-ALTER TABLE "projects_behaviour_changes" ADD CONSTRAINT "projects_behaviour_changes_tenant_id_issue_id_fkey" FOREIGN KEY ("tenant_id", "issue_id") REFERENCES "projects_issues"("tenant_id", "id") ON DELETE NO ACTION ON UPDATE CASCADE;
+ALTER TABLE "projects_behaviour_changes" ADD CONSTRAINT "projects_behaviour_changes_tenant_id_issue_id_fkey" FOREIGN KEY ("tenant_id", "issue_id") REFERENCES "projects_issues"("tenant_id", "id") ON DELETE SET NULL ("issue_id") ON UPDATE CASCADE;
 
 -- AddForeignKey
 ALTER TABLE "projects_glossary_terms" ADD CONSTRAINT "projects_glossary_terms_tenant_id_fkey" FOREIGN KEY ("tenant_id") REFERENCES "projects_tenants"("id") ON DELETE CASCADE ON UPDATE CASCADE;
@@ -737,7 +774,7 @@ ALTER TABLE "projects_glossary_terms" ADD CONSTRAINT "projects_glossary_terms_te
 ALTER TABLE "projects_glossary_terms" ADD CONSTRAINT "projects_glossary_terms_tenant_id_project_id_fkey" FOREIGN KEY ("tenant_id", "project_id") REFERENCES "projects_projects"("tenant_id", "id") ON DELETE CASCADE ON UPDATE CASCADE;
 
 -- AddForeignKey
-ALTER TABLE "projects_glossary_terms" ADD CONSTRAINT "projects_glossary_terms_tenant_id_knowledge_source_id_fkey" FOREIGN KEY ("tenant_id", "knowledge_source_id") REFERENCES "projects_knowledge_sources"("tenant_id", "id") ON DELETE NO ACTION ON UPDATE CASCADE;
+ALTER TABLE "projects_glossary_terms" ADD CONSTRAINT "projects_glossary_terms_tenant_id_knowledge_source_id_fkey" FOREIGN KEY ("tenant_id", "knowledge_source_id") REFERENCES "projects_knowledge_sources"("tenant_id", "id") ON DELETE CASCADE ON UPDATE CASCADE;
 
 -- AddForeignKey
 ALTER TABLE "projects_glossary_term_revisions" ADD CONSTRAINT "projects_glossary_term_revisions_tenant_id_fkey" FOREIGN KEY ("tenant_id") REFERENCES "projects_tenants"("id") ON DELETE CASCADE ON UPDATE CASCADE;
@@ -822,6 +859,24 @@ ALTER TABLE "projects_software_statements" ADD CONSTRAINT "projects_software_sta
   CHECK ("intent" NOT IN ('agreed', 'rejected') OR "answered_by_user_id" IS NOT NULL);
 ALTER TABLE "projects_software_statements" ADD CONSTRAINT "projects_software_statements_differs_issue_check"
   CHECK ("observed" <> 'differs' OR "issue_id" IS NOT NULL);
+
+-- Clearing a deleted Issue on a statement whose observed='differs' would otherwise violate
+-- projects_software_statements_differs_issue_check during Issue or Tenant/Project deletion.
+CREATE OR REPLACE FUNCTION projects_clear_differs_statements_on_issue_delete()
+RETURNS trigger LANGUAGE plpgsql AS $$
+BEGIN
+  UPDATE "projects_software_statements"
+  SET "observed" = 'unknown', "issue_id" = NULL
+  WHERE "tenant_id" = OLD."tenant_id"
+    AND "issue_id" = OLD."id"
+    AND "observed" = 'differs';
+  RETURN OLD;
+END;
+$$;
+DROP TRIGGER IF EXISTS "projects_issues_clear_differs_statements_trigger" ON "projects_issues";
+CREATE TRIGGER "projects_issues_clear_differs_statements_trigger"
+  BEFORE DELETE ON "projects_issues"
+  FOR EACH ROW EXECUTE FUNCTION projects_clear_differs_statements_on_issue_delete();
 ALTER TABLE "projects_software_statements" ADD CONSTRAINT "projects_software_statements_question_answer_check"
   CHECK ("question" IS NULL OR ("recommended_answer" IS NOT NULL AND btrim("recommended_answer") <> ''));
 ALTER TABLE "projects_software_statements" ADD CONSTRAINT "projects_software_statements_reviewed_pair_check"

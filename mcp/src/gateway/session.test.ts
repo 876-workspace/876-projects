@@ -482,7 +482,14 @@ describe('projects_session', () => {
             assignment?: { data?: { executionId?: string; sessionId?: string } }
           }
         ).assignment?.data
-      ).toMatchObject({ executionId: 'agex_child', sessionId: 'agex_child' })
+      ).toMatchObject({ executionId: 'agex_child' })
+      expect(
+        (
+          joined.structuredContent as {
+            assignment?: { data?: Record<string, unknown> }
+          }
+        ).assignment?.data
+      ).not.toHaveProperty('sessionId')
 
       // 4. Sub-agent updates and ends its own session with explicit session: 'agex_child'
       const updateSpy = vi
@@ -595,8 +602,8 @@ describe('projects_session', () => {
         await otherOrg.close()
       }
 
-      // 7. Env-bound worker (PROJECTS_EXECUTION_ID) cannot act on another session
-      setCurrentSession(undefined)
+      // 7. Env-bound worker (PROJECTS_EXECUTION_ID) cannot act on another session, even if currentSession is set
+      setCurrentSession('agex_stale_local')
       vi.stubEnv('PROJECTS_EXECUTION_ID', 'agex_env_worker')
       const envMismatch = await g.client.callTool({
         name: 'projects_session',
@@ -607,9 +614,103 @@ describe('projects_session', () => {
         },
       })
       expect(envMismatch.isError).toBe(true)
-      expect(textOf(envMismatch)).toContain('does not match the bound session')
+      expect(textOf(envMismatch)).toContain('agex_env_worker')
       expect(updateSpy).not.toHaveBeenCalled()
+
+      // Env-bound worker calling start without parent cannot replace PROJECTS_EXECUTION_ID
+      const envStartReplace = await g.client.callTool({
+        name: 'projects_session',
+        arguments: { action: 'start', title: 'Hijack' },
+      })
+      expect(envStartReplace.isError).toBe(true)
+      expect(textOf(envStartReplace)).toContain('use your bound session')
       vi.stubEnv('PROJECTS_EXECUTION_ID', '')
+
+      // 8. Finding 7: child start with parent does not clobber parent reportedRole,
+      //    parent-less start while parent is bound is refused, and ending parent preserves two live children
+      setCurrentSession(undefined)
+      const startSpy = vi
+        .spyOn(g.operator.agentSessions, 'start')
+        .mockResolvedValueOnce({
+          data: {
+            session: { ...sessionData, id: 'agex_p2', identity: { role: 'orchestrator' } },
+            url: 'https://example.test/agents',
+          },
+          error: null,
+        } as never)
+        .mockResolvedValueOnce({
+          data: {
+            session: { ...sessionData, id: 'agex_c1' },
+            url: 'https://example.test/agents',
+          },
+          error: null,
+        } as never)
+        .mockResolvedValueOnce({
+          data: {
+            session: { ...sessionData, id: 'agex_c2' },
+            url: 'https://example.test/agents',
+          },
+          error: null,
+        } as never)
+      const p2 = await g.client.callTool({
+        name: 'projects_session',
+        arguments: { action: 'start', title: 'P2', project: 'PRJ', role: 'orchestrator' },
+      })
+      expect(p2.isError).not.toBe(true)
+      expect(getReportedSessionRole()).toBe('orchestrator')
+
+      const c1 = await g.client.callTool({
+        name: 'projects_session',
+        arguments: { action: 'start', title: 'C1', parent: 'agex_p2', role: 'agent' },
+      })
+      expect(c1.isError).not.toBe(true)
+      expect(getReportedSessionRole()).toBe('orchestrator')
+
+      const c2 = await g.client.callTool({
+        name: 'projects_session',
+        arguments: { action: 'start', title: 'C2', parent: 'agex_p2', role: 'agent' },
+      })
+      expect(c2.isError).not.toBe(true)
+      expect(getReportedSessionRole()).toBe('orchestrator')
+
+      // Calling start without parent while agex_p2 is live is refused without replacing agex_p2
+      const startCountBefore = startSpy.mock.calls.length
+      const hijackStart = await g.client.callTool({
+        name: 'projects_session',
+        arguments: { action: 'start', title: 'Unparented subagent' },
+      })
+      expect(hijackStart.isError).toBe(true)
+      expect(startSpy.mock.calls.length).toBe(startCountBefore)
+      expect(getCurrentSession()).toBe('agex_p2')
+
+      // Ending parent keeps c1 and c2 active without c1 adopting currentSession; stranger is refused
+      const endP2 = await g.client.callTool({
+        name: 'projects_session',
+        arguments: { action: 'end', outcome: 'completed', summary: 'P2 done' },
+      })
+      expect(endP2.isError).not.toBe(true)
+      expect(getCurrentSession()).toBeUndefined()
+
+      const c1Upd = await g.client.callTool({
+        name: 'projects_session',
+        arguments: { action: 'update', session: 'agex_c1', stage: 'verifying' },
+      })
+      expect(c1Upd.isError).not.toBe(true)
+      expect(getCurrentSession()).toBeUndefined()
+
+      const c2Upd = await g.client.callTool({
+        name: 'projects_session',
+        arguments: { action: 'update', session: 'agex_c2', stage: 'verifying' },
+      })
+      expect(c2Upd.isError).not.toBe(true)
+
+      updateSpy.mockClear()
+      const strangerAfterEnd = await g.client.callTool({
+        name: 'projects_session',
+        arguments: { action: 'update', session: 'agex_stranger', stage: 'blocked' },
+      })
+      expect(strangerAfterEnd.isError).toBe(true)
+      expect(updateSpy).not.toHaveBeenCalled()
     } finally {
       setCurrentPidEntry(null)
       setCurrentSession(undefined)

@@ -67,7 +67,11 @@ async function links(
     return { error: getError('projects/software-statement-not-found') }
   if (input.issueId) {
     const issue = await prisma.issue.findFirst({
-      where: { id: input.issueId, tenantId: scope.tenantId },
+      where: {
+        id: input.issueId,
+        tenantId: scope.tenantId,
+        projectId: scope.projectId,
+      },
       select: { id: true },
     })
     if (!issue) return { error: getError('projects/issue-not-found') }
@@ -84,7 +88,12 @@ export async function createBehaviourChange(
   projectRef: string,
   input: BehaviourChangeInput
 ): Promise<ServiceResult<BehaviourChange>> {
-  const resolved = await resolveProjectScope(organizationId, projectRef, actor)
+  const resolved = await resolveProjectScope(
+    organizationId,
+    projectRef,
+    actor,
+    'write'
+  )
   if (resolved.error) return { data: null, error: resolved.error }
   const scope = resolved.scope
   const found = await links(scope, input)
@@ -135,7 +144,12 @@ export async function updateBehaviourChange(
   changeId: string,
   patch: BehaviourChangePatch
 ): Promise<ServiceResult<BehaviourChange>> {
-  const resolved = await resolveProjectScope(organizationId, projectRef, actor)
+  const resolved = await resolveProjectScope(
+    organizationId,
+    projectRef,
+    actor,
+    'write'
+  )
   if (resolved.error) return { data: null, error: resolved.error }
   const scope = resolved.scope
   if (patch.reviewed !== undefined || patch.surprised !== undefined) {
@@ -241,6 +255,26 @@ export async function listBehaviourChanges(
   if (filters.entity && !entity)
     return { data: null, error: getError('projects/software-entity-not-found') }
   const limit = Math.min(filters.limit ?? DEFAULT_PAGE, MAX_PAGE)
+  if (
+    filters.after &&
+    !(await prisma.behaviourChange.findFirst({
+      where: {
+        id: filters.after,
+        tenantId: scope.tenantId,
+        projectId: scope.projectId,
+      },
+      select: { id: true },
+    }))
+  ) {
+    return {
+      data: pageOf<BehaviourChange>(
+        [],
+        limit,
+        `/projects/${scope.projectId}/behaviour-changes`
+      ),
+      error: null,
+    }
+  }
   const rows = await prisma.behaviourChange.findMany({
     where: {
       tenantId: scope.tenantId,

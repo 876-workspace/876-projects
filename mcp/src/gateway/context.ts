@@ -156,17 +156,14 @@ function built(result: CallToolResult, detail: boolean): Built {
     const raw = result.structuredContent as Record<string, unknown>
     const executionId =
       typeof raw.executionId === 'string' ? raw.executionId : undefined
-    const sessionId =
-      typeof raw.sessionId === 'string' ? raw.sessionId : undefined
-    if (executionId || sessionId) {
+    if (executionId) {
       const base =
         data && typeof data === 'object' && !Array.isArray(data)
           ? (data as Record<string, unknown>)
           : {}
       data = {
         ...base,
-        ...(executionId ? { executionId } : {}),
-        ...(sessionId ? { sessionId } : {}),
+        executionId,
       }
     }
   }

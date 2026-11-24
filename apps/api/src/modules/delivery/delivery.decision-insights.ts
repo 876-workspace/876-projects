@@ -196,7 +196,7 @@ export async function decisionImpact(
   const releases: ImpactItem[] = []
   const conflicts: ImpactItem[] = []
 
-  const TERMINAL_BRIEF_STATUSES = new Set(['completed', 'failed', 'superseded'])
+  const TERMINAL_BRIEF_STATUSES = new Set(['completed', 'failed'])
 
   for (const ref of references) {
     if (ref.targetType === 'doc') {

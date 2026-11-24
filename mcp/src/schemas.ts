@@ -1435,7 +1435,6 @@ export const issuesListOutputSchema = z.object({
   totalCount: z.number().int().nullable().optional(),
   hasMore: z.boolean(),
   nextCursor: z.string().nullable().optional(),
-  nextStartingAfter: z.string().nullable().optional(),
 })
 
 export const issueGetOutputSchema = z.object({
@@ -3743,7 +3742,6 @@ export const briefDeletedOutputSchema = z.object({
 export const briefContextOutputSchema = z.object({
   briefContext: briefContextPayloadSchema,
   executionId: z.string().optional(),
-  sessionId: z.string().optional(),
   attempt: z.number().int().positive().optional(),
   attempts: briefContextPayloadSchema.shape.attempts,
 })

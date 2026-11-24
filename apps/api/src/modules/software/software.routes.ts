@@ -3,6 +3,7 @@ import { Router } from 'express'
 
 import { requireInternalKey } from '../../http/internal-auth.js'
 import { requireInternalKeyOrSession } from '../../http/session-auth.js'
+import { docsTeamAuthorization } from '../docs/docs-team-authorization.js'
 import * as controller from './software.controller.js'
 import * as knowledge from './knowledge.controller.js'
 
@@ -50,7 +51,13 @@ export function createSoftwareRouter(): Router {
   )
   router.get(
     '/:entityRef/understanding',
-    requireInternalKeyOrSession({ module: 'documentation' }),
+    [
+      requireInternalKeyOrSession({
+        module: 'documentation',
+        anyPermission: ['projects.view', 'docs.maintain'],
+      }),
+      docsTeamAuthorization(),
+    ],
     knowledge.understanding
   )
   router.get(

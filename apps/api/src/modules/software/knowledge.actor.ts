@@ -19,9 +19,17 @@ export type KnowledgeActor = {
   executionId: string | null
   /** The project a delegated worker credential is limited to. */
   delegatedProjectId: string | null
+  /** Team-enforced readable project IDs for organization-level reads, when active. */
+  readableProjectIds?: ReadonlySet<string> | null
 }
 
-export function actorFromRequest(req: Request, res: Response): KnowledgeActor {
+const WRITABLE_PROJECT_ROLES = new Set(['lead', 'editor', 'member'])
+
+export function actorFromRequest(
+  req: Request,
+  res: Response,
+  readableProjectIds: ReadonlySet<string> | null = null
+): KnowledgeActor {
   const delegation = res.locals.projectsDelegation as
     | { executionId?: string; claims?: { projectId?: string | null } }
     | undefined
@@ -31,6 +39,7 @@ export function actorFromRequest(req: Request, res: Response): KnowledgeActor {
       userId: null,
       executionId: delegation.executionId ?? null,
       delegatedProjectId: delegation.claims?.projectId ?? null,
+      ...(readableProjectIds ? { readableProjectIds } : {}),
     }
   }
   const session = getSessionPrincipal(res)
@@ -40,6 +49,7 @@ export function actorFromRequest(req: Request, res: Response): KnowledgeActor {
       userId: session.userId,
       executionId: null,
       delegatedProjectId: null,
+      ...(readableProjectIds ? { readableProjectIds } : {}),
     }
   }
   // Service-tier credentials never attest a person via caller headers or body
@@ -56,6 +66,7 @@ export function actorFromRequest(req: Request, res: Response): KnowledgeActor {
     userId: null,
     executionId,
     delegatedProjectId: null,
+    ...(readableProjectIds ? { readableProjectIds } : {}),
   }
 }
 
@@ -84,8 +95,10 @@ export async function canReadProject(
   project: { id: string; tenantId: string; visibility: string },
   actor: KnowledgeActor
 ): Promise<boolean> {
-  if (project.visibility !== 'private') return true
   if (actor.delegatedProjectId) return actor.delegatedProjectId === project.id
+  if (actor.readableProjectIds && !actor.readableProjectIds.has(project.id))
+    return false
+  if (project.visibility !== 'private') return true
   if (actor.userId === null) return actor.kind === 'service'
   const member = await prisma.projectMember.findFirst({
     where: {
@@ -96,6 +109,40 @@ export async function canReadProject(
     select: { id: true },
   })
   return member !== null
+}
+
+/**
+ * Writes require project read access (hidden private projects still appear as
+ * not found) and, for people, a project role above viewer.
+ */
+export async function canWriteProject(
+  project: { id: string; tenantId: string; visibility: string },
+  actor: KnowledgeActor
+): Promise<{ ok: true } | { ok: false; error: ProjectsError }> {
+  if (actor.delegatedProjectId)
+    return actor.delegatedProjectId === project.id
+      ? { ok: true }
+      : { ok: false, error: getError('projects/project-not-found') }
+  if (actor.readableProjectIds && !actor.readableProjectIds.has(project.id))
+    return { ok: false, error: getError('projects/project-not-found') }
+  if (actor.kind === 'service') return { ok: true }
+  if (actor.userId === null)
+    return project.visibility === 'private'
+      ? { ok: false, error: getError('projects/project-not-found') }
+      : { ok: true }
+  const member = await prisma.projectMember.findFirst({
+    where: {
+      tenantId: project.tenantId,
+      projectId: project.id,
+      userId: actor.userId,
+    },
+    select: { id: true, role: true },
+  })
+  if (project.visibility === 'private' && !member)
+    return { ok: false, error: getError('projects/project-not-found') }
+  if (member && !WRITABLE_PROJECT_ROLES.has(member.role))
+    return { ok: false, error: getError('projects/forbidden') }
+  return { ok: true }
 }
 
 export async function resolveTenantId(
@@ -110,7 +157,8 @@ export async function resolveTenantId(
 export async function resolveProjectScope(
   organizationId: string,
   projectRef: string,
-  actor: KnowledgeActor
+  actor: KnowledgeActor,
+  access: 'read' | 'write' = 'read'
 ): Promise<
   { scope: ProjectScope; error: null } | { scope: null; error: ProjectsError }
 > {
@@ -123,8 +171,14 @@ export async function resolveProjectScope(
         select: { id: true, tenantId: true, visibility: true },
       })
     : null
-  if (!project || !visibility || !(await canReadProject(visibility, actor)))
+  if (!project || !visibility)
     return { scope: null, error: getError('projects/project-not-found') }
+  if (access === 'write') {
+    const writeAccess = await canWriteProject(visibility, actor)
+    if (!writeAccess.ok) return { scope: null, error: writeAccess.error }
+  } else if (!(await canReadProject(visibility, actor))) {
+    return { scope: null, error: getError('projects/project-not-found') }
+  }
   return {
     scope: {
       tenantId: tenant.tenantId,
@@ -140,13 +194,22 @@ export async function hiddenProjectIds(
   tenantId: string,
   actor: KnowledgeActor
 ): Promise<string[]> {
-  if (actor.kind === 'service') return []
-  const privateProjects = await prisma.project.findMany({
-    where: { tenantId, visibility: 'private' },
+  if (actor.kind === 'service' && !actor.readableProjectIds) return []
+  if (actor.delegatedProjectId) {
+    const otherProjects = await prisma.project.findMany({
+      where: { tenantId, id: { not: actor.delegatedProjectId } },
+      select: { id: true },
+    })
+    return otherProjects.map((project) => project.id)
+  }
+  const candidates = await prisma.project.findMany({
+    where: actor.readableProjectIds
+      ? { tenantId }
+      : { tenantId, visibility: 'private' },
     select: { id: true, tenantId: true, visibility: true },
   })
   const hidden: string[] = []
-  for (const project of privateProjects)
+  for (const project of candidates)
     if (!(await canReadProject(project, actor))) hidden.push(project.id)
   return hidden
 }

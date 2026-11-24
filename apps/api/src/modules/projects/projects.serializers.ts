@@ -22,7 +22,7 @@ export type ProjectRow = {
   description: string | null
   leadUserId: string | null
   leadMembershipId: string | null
-  visibility?: string
+  visibility: string
   status: string
   health: string
   priority: string
@@ -63,7 +63,7 @@ export type SerializedProject = {
   description: string | null
   leadUserId: string | null
   leadMembershipId: string | null
-  visibility?: string
+  visibility: string
   status: string
   health: string
   priority: string
@@ -134,7 +134,7 @@ export function serializeProject(
     description: row.description,
     leadUserId: row.leadUserId,
     leadMembershipId: row.leadMembershipId,
-    visibility: row.visibility === 'private' ? 'private' : 'organization',
+    visibility: row.visibility,
     status: row.status,
     health: row.health,
     priority: row.priority,

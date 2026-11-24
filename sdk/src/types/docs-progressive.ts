@@ -5,8 +5,8 @@ import { projectIdentityObservationSchema } from '../project-identity.js'
 import { decisionStatusSchema } from '../delivery-enums.js'
 import {
   behaviourChangeSchema,
+  knowledgeRiskSchema,
   softwareStatementSchema,
-  statementRiskSchema,
 } from './knowledge.js'
 import { shippedStateSchema } from './shipped.js'
 
@@ -88,7 +88,7 @@ export const undecidedItemSchema = z.object({
   runId: z.string().nullable(),
   statementId: z.string().nullable().optional(),
   recommendedAnswer: z.string().nullable().optional(),
-  risk: statementRiskSchema.nullable().optional(),
+  risk: knowledgeRiskSchema.nullable().optional(),
 })
 export const docsProposedDecisionSchema = z.object({
   object: z.literal('projects.docs-proposed-decision'),

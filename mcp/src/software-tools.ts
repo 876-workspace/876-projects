@@ -169,6 +169,7 @@ export function registerSoftwareTools(
         { q: args.q, path: args.path, limit: 5 }
       )
       if (result.error) return toolError(result.error)
+      const warnings: string[] = []
       const [entities, termsResult] = await Promise.all([
         Promise.all(
           result.data.data.slice(0, 3).map(async (entity) => {
@@ -178,16 +179,23 @@ export function registerSoftwareTools(
                 args.projectId,
                 entity.id
               ),
-              client.knowledge?.statements
-                ?.list(config.organizationId, args.projectId, {
+              client.knowledge.statements.list(
+                config.organizationId,
+                args.projectId,
+                {
                   entity: entity.id,
                   intent: 'agreed',
                   limit: 5,
-                })
-                .catch(() => ({ data: null, error: null })),
+                }
+              ),
             ])
+            if (rulesResult.error) {
+              warnings.push(
+                `Warning: could not load agreed rules for ${entity.name}: ${rulesResult.error.message}`
+              )
+            }
             const agreedRules =
-              rulesResult && !rulesResult.error && rulesResult.data
+              !rulesResult.error && rulesResult.data
                 ? rulesResult.data.data.slice(0, 5).map((rule) => ({
                     id: rule.id,
                     key: rule.key,
@@ -243,16 +251,19 @@ export function registerSoftwareTools(
             }
           })
         ),
-        client.knowledge?.glossaryTerms
-          ?.list(config.organizationId, {
-            project: args.projectId,
-            status: 'agreed',
-            limit: 8,
-          })
-          .catch(() => ({ data: null, error: null })),
+        client.knowledge.glossaryTerms.list(config.organizationId, {
+          project: args.projectId,
+          status: 'agreed',
+          limit: 8,
+        }),
       ])
+      if (termsResult.error) {
+        warnings.push(
+          `Warning: could not load glossary terms: ${termsResult.error.message}`
+        )
+      }
       const terms =
-        termsResult && !termsResult.error && termsResult.data
+        !termsResult.error && termsResult.data
           ? termsResult.data.data.slice(0, 8).map((term) => ({
               id: term.id,
               term: term.term,
@@ -288,9 +299,11 @@ export function registerSoftwareTools(
               )
               .join('; ')}`
           : ''
+      const warningsBlock = warnings.join('\n')
       const text =
-        [...entityBlocks, termsBlock].filter(Boolean).join('\n\n') ||
-        'No known software context.'
+        [...entityBlocks, termsBlock, warningsBlock]
+          .filter(Boolean)
+          .join('\n\n') || 'No known software context.'
       return toolSuccess(text.slice(0, 6000), {
         entities,
         ...(terms.length > 0 ? { terms } : {}),

@@ -978,6 +978,24 @@ describe('pure status cascade helpers', () => {
     expect(cascade.shouldCompleteFromBriefs([])).toBe(false)
     expect(cascade.shouldCompleteFromBriefs([{ status: 'completed' }])).toBe(true)
     expect(cascade.shouldCompleteFromBriefs([{ status: 'running' }])).toBe(false)
+    expect(
+      cascade.shouldCompleteFromBriefs([
+        { status: 'completed' },
+        { status: 'ready' },
+      ])
+    ).toBe(false)
+    expect(
+      cascade.shouldCompleteFromBriefs([
+        { status: 'failed' },
+        { status: 'failed' },
+      ])
+    ).toBe(false)
+    expect(
+      cascade.shouldCompleteFromBriefs([
+        { status: 'completed' },
+        { status: 'failed' },
+      ])
+    ).toBe(true)
   })
 
   it('plans valid Run implementation hops via canTransitionRun', () => {
@@ -1225,6 +1243,30 @@ describe('Rule 2: Brief terminal -> RunStep and PlanPhase', () => {
     expect(done).toEqual({ stepUpdated: true, phaseUpdated: true })
     expect(mocks.store.steps.get('impstp_shared')!.status).toBe('completed')
     expect(mocks.store.phases.get('pphase_shared')!.status).toBe('done')
+  })
+
+  it('completes Step and PlanPhase when Briefs are [completed, failed]', async () => {
+    seedRun({ status: 'implementing' })
+    seedPlan({ status: 'active' })
+    seedStep({ id: 'impstp_mix', status: 'running' })
+    seedPhase({ id: 'pphase_mix', status: 'active' })
+    seedBrief({
+      id: 'impbrf_ok',
+      stepId: 'impstp_mix',
+      phaseId: 'pphase_mix',
+      status: 'completed',
+    })
+    seedBrief({
+      id: 'impbrf_fail',
+      stepId: 'impstp_mix',
+      phaseId: 'pphase_mix',
+      status: 'failed',
+    })
+
+    const res = await cascade.cascadeBriefTerminal(TENANT_ID, 'impbrf_fail')
+    expect(res).toEqual({ stepUpdated: true, phaseUpdated: true })
+    expect(mocks.store.steps.get('impstp_mix')!.status).toBe('completed')
+    expect(mocks.store.phases.get('pphase_mix')!.status).toBe('done')
   })
 
   it('does not override manually canceled Step or PlanPhase', async () => {

@@ -624,7 +624,6 @@ export async function handleIssuesList(
     totalCount: result.data.total_count,
     hasMore: result.data.has_more,
     nextCursor,
-    nextStartingAfter: nextCursor,
   })
 }
 
@@ -3096,14 +3095,17 @@ export async function handleBriefContext(
     })
     const principalSession = config.principal?.grant.executionId
     const envSession = process.env.PROJECTS_EXECUTION_ID?.trim() || undefined
+    const envBrief = process.env.PROJECTS_BRIEF_ID?.trim() || undefined
     const requestSession = getRequestSession()
-    const isManagedEnvSession =
-      envSession !== undefined && requestSession === envSession
-    const existingSession = principalSession ?? requestSession
+    const existingSession = principalSession ?? envSession ?? requestSession
+    const isDedicatedWorkerSession =
+      config.principal?.role === 'worker' ||
+      (envSession !== undefined &&
+        existingSession === envSession &&
+        envBrief !== undefined &&
+        envBrief === parsed.data.brief)
     const sharedParentSession =
-      !principalSession && !isManagedEnvSession && requestSession
-        ? requestSession
-        : undefined
+      existingSession && !isDedicatedWorkerSession ? existingSession : undefined
     const reusingSelfBrief =
       sharedParentSession !== undefined &&
       isSessionBoundToBrief(
@@ -3128,10 +3130,7 @@ export async function handleBriefContext(
       parsed.data.brief,
       joiningAsSharedSubagent
         ? {
-            parent:
-              lineage.kind === 'parent'
-                ? parentInput(lineage.parent)
-                : { sessionId: sharedParentSession },
+            parent: { sessionId: sharedParentSession },
             ...(parsed.data.correction
               ? { correction: parsed.data.correction }
               : {}),
@@ -3227,7 +3226,7 @@ export async function handleBriefContext(
   const markdown = `${header}${body}${warning}`
   return toolSuccess(markdown, {
     briefContext: result.data,
-    ...(executionId ? { executionId, sessionId: executionId } : {}),
+    ...(executionId ? { executionId } : {}),
     ...(attempt !== undefined ? { attempt } : {}),
     attempts: result.data.attempts ?? [],
   })

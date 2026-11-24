@@ -426,6 +426,114 @@ describe('knowledge MCP resources (Phase 3)', () => {
       },
     })
     expect(sourceWrite.isError).toBe(true)
+
+    // Blocker 3: worker cannot list unscoped org glossary terms or read knowledge sources.
+    const listTermsSpy = vi.spyOn(g.operator.knowledge.glossaryTerms, 'list')
+    const unscopedGlossary = await g.client.callTool({
+      name: 'projects_read',
+      arguments: { resource: 'glossary_term', action: 'list' },
+    })
+    expect(unscopedGlossary.isError).toBe(true)
+    expect(listTermsSpy).not.toHaveBeenCalled()
+
+    const listSourcesSpy = vi.spyOn(g.operator.knowledge.knowledgeSources, 'list')
+    const workerSources = await g.client.callTool({
+      name: 'projects_read',
+      arguments: { resource: 'knowledge_source', action: 'list' },
+    })
+    expect(workerSources.isError).toBe(true)
+    expect(listSourcesSpy).not.toHaveBeenCalled()
+
+    const getSourceSpy = vi.spyOn(g.operator.knowledge.knowledgeSources, 'retrieve')
+    const workerSourceGet = await g.client.callTool({
+      name: 'projects_read',
+      arguments: { resource: 'knowledge_source', action: 'get', refs: ['ksrc_1'] },
+    })
+    expect(workerSourceGet.isError).toBe(true)
+    expect(getSourceSpy).not.toHaveBeenCalled()
+
+    // Finding 10: project keys resolve to project IDs for worker scope checks.
+    const retrieveProject = vi
+      .spyOn(g.operator.projects, 'retrieve')
+      .mockImplementation(async (_org, ref) => ({
+        data: { id: ref === 'PROJ' ? 'prj_1' : 'prj_other', key: ref } as never,
+        error: null,
+      }))
+    const listStmts = vi
+      .spyOn(g.operator.knowledge.statements, 'list')
+      .mockResolvedValue({
+        data: {
+          object: 'list',
+          data: [],
+          has_more: false,
+          total_count: null,
+          url: '/projects/prj_1/statements',
+        },
+        error: null,
+      })
+    const keyRead = await g.client.callTool({
+      name: 'projects_read',
+      arguments: {
+        resource: 'statement',
+        action: 'list',
+        filter: { projectId: 'PROJ' },
+      },
+    })
+    expect(keyRead.isError).not.toBe(true)
+    expect(retrieveProject).toHaveBeenCalledWith('org_test_123', 'PROJ')
+    expect(listStmts).toHaveBeenCalledWith(
+      'org_test_123',
+      'prj_1',
+      expect.any(Object)
+    )
+
+    listStmts.mockClear()
+    const foreignKeyRead = await g.client.callTool({
+      name: 'projects_read',
+      arguments: {
+        resource: 'statement',
+        action: 'list',
+        filter: { projectId: 'OTHER' },
+      },
+    })
+    expect(foreignKeyRead.isError).toBe(true)
+    expect(listStmts).not.toHaveBeenCalled()
+  })
+
+  it('refuses glossary_term.update before calling glossaryTerms.retrieve when caller lacks write capability (Finding 10)', async () => {
+    const reader = await connectedGateway({
+      principal: {
+        role: 'reader' as never,
+        grant: {
+          executionId: 'exec_r1',
+          projectId: 'prj_1',
+          runId: 'run_1',
+          issueIds: ['iss_1'],
+        },
+        capabilities: null,
+        expiresAt: 4_000_000_000,
+      },
+    })
+    closers.push(reader.close)
+
+    const retrieveSpy = vi.spyOn(reader.operator.knowledge.glossaryTerms, 'retrieve')
+    const updateSpy = vi.spyOn(reader.operator.knowledge.glossaryTerms, 'update')
+    const denied = await reader.client.callTool({
+      name: 'projects_write',
+      arguments: {
+        resource: 'glossary_term',
+        action: 'update',
+        items: [
+          {
+            ref: 'glos_1',
+            input: { expectedRevision: 1, definition: 'Forbidden' },
+          },
+        ],
+      },
+    })
+    expect(denied.isError).toBe(true)
+    expect(retrieveSpy).not.toHaveBeenCalled()
+    expect(updateSpy).not.toHaveBeenCalled()
   })
 
   it('returns agreed rules and glossary terms in projects_context for paths within size caps', async () => {

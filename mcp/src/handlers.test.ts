@@ -171,8 +171,8 @@ describe('handlers', () => {
     expect(paged.structuredContent).toMatchObject({
       hasMore: true,
       nextCursor: 'iss_2',
-      nextStartingAfter: 'iss_2',
     })
+    expect(paged.structuredContent).not.toHaveProperty('nextStartingAfter')
     expect(textOf(paged)).toContain('More: call again with cursor "iss_2".')
 
     // Stalled cursor (page echoed the supplied cursor itself) is rejected

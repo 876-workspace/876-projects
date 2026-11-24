@@ -10,8 +10,20 @@ import {
 import { z } from 'zod'
 
 import { sendProjectsResult } from '../../http/result.js'
+import { READABLE_DOCS_PROJECT_IDS } from '../docs/docs-team-authorization.js'
 import { actorFromRequest } from '../software/knowledge.actor.js'
 import * as service from './glossary.service.js'
+
+function glossaryActor(req: Request, res: Response) {
+  const readable = (res.locals as Record<string, unknown>)[
+    READABLE_DOCS_PROJECT_IDS
+  ]
+  return actorFromRequest(
+    req,
+    res,
+    readable instanceof Set ? (readable as ReadonlySet<string>) : null
+  )
+}
 
 const organization = z.strictObject({ organizationId: z.string().trim().min(1) })
 const withId = organization.extend({ id: z.string().trim().min(1) })
@@ -41,7 +53,7 @@ export async function listTerms(req: Request, res: Response) {
   const query = termQuery.parse(req.query)
   return sendProjectsResult(
     res,
-    await service.listTerms(actorFromRequest(req, res), params.organizationId, {
+    await service.listTerms(glossaryActor(req, res), params.organizationId, {
       ...query,
       after: query.starting_after,
     })
@@ -53,7 +65,7 @@ export async function createTerm(req: Request, res: Response) {
   return sendProjectsResult(
     res,
     await service.createTerm(
-      actorFromRequest(req, res),
+      glossaryActor(req, res),
       params.organizationId,
       glossaryTermInputSchema.parse(req.body)
     ),
@@ -66,7 +78,7 @@ export async function getTerm(req: Request, res: Response) {
   return sendProjectsResult(
     res,
     await service.getTerm(
-      actorFromRequest(req, res),
+      glossaryActor(req, res),
       params.organizationId,
       params.id
     )
@@ -78,7 +90,7 @@ export async function updateTerm(req: Request, res: Response) {
   return sendProjectsResult(
     res,
     await service.updateTerm(
-      actorFromRequest(req, res),
+      glossaryActor(req, res),
       params.organizationId,
       params.id,
       glossaryTermPatchSchema.parse(req.body)
@@ -91,7 +103,7 @@ export async function listSources(req: Request, res: Response) {
   const query = sourceQuery.parse(req.query)
   return sendProjectsResult(
     res,
-    await service.listSources(params.organizationId, {
+    await service.listSources(glossaryActor(req, res), params.organizationId, {
       ...query,
       after: query.starting_after,
     })
@@ -103,7 +115,7 @@ export async function upsertSource(req: Request, res: Response) {
   return sendProjectsResult(
     res,
     await service.upsertSource(
-      actorFromRequest(req, res),
+      glossaryActor(req, res),
       params.organizationId,
       knowledgeSourceInputSchema.parse(req.body)
     )
@@ -114,6 +126,10 @@ export async function getSource(req: Request, res: Response) {
   const params = withId.parse(req.params)
   return sendProjectsResult(
     res,
-    await service.getSource(params.organizationId, params.id)
+    await service.getSource(
+      glossaryActor(req, res),
+      params.organizationId,
+      params.id
+    )
   )
 }

@@ -253,8 +253,8 @@ export const MCP_TOOL_POLICY: Record<string, McpToolPolicyEntry> = {
     'software_change.propose',
     'authorize args.projectId against the project grant'
   ),
-  'knowledge_source.list': read('software.read'),
-  'knowledge_source.get': read('software.read'),
+  'knowledge_source.list': read('software.manage'),
+  'knowledge_source.get': read('software.manage'),
   'knowledge_source.update': orchestratorWrite(
     'software.manage',
     'Repository knowledge source'

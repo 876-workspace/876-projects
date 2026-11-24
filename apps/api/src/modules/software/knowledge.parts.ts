@@ -18,6 +18,7 @@ import {
   DEFAULT_PAGE,
   MAX_PAGE,
   isPerson,
+  isUniqueViolation,
   pageOf,
   recordKnowledgeEvent,
   requirePerson,
@@ -62,7 +63,12 @@ export async function createExample(
   projectRef: string,
   input: SoftwareExampleInput
 ): Promise<ServiceResult<SoftwareExample>> {
-  const resolved = await resolveProjectScope(organizationId, projectRef, actor)
+  const resolved = await resolveProjectScope(
+    organizationId,
+    projectRef,
+    actor,
+    'write'
+  )
   if (resolved.error) return { data: null, error: resolved.error }
   const scope = resolved.scope
   const entity = await resolveEntity(prisma, scope, input.entity)
@@ -127,7 +133,12 @@ export async function updateExample(
   exampleId: string,
   patch: SoftwareExamplePatch
 ): Promise<ServiceResult<SoftwareExample>> {
-  const resolved = await resolveProjectScope(organizationId, projectRef, actor)
+  const resolved = await resolveProjectScope(
+    organizationId,
+    projectRef,
+    actor,
+    'write'
+  )
   if (resolved.error) return { data: null, error: resolved.error }
   const scope = resolved.scope
   if (patch.confirmed !== undefined) {
@@ -150,6 +161,11 @@ export async function updateExample(
       patch.then !== undefined ||
       patch.input !== undefined ||
       patch.expected !== undefined
+    // Once a person confirms an example, only a person may change it.
+    if (current.confirmedAt !== null && edited) {
+      const refusal = requirePerson(actor)
+      if (refusal) return { error: refusal }
+    }
     const claimed = await tx.softwareExample.updateMany({
       where: { id: current.id, revision: current.revision },
       data: {
@@ -239,6 +255,22 @@ export async function listExamples(
   if (filters.entity && !entity)
     return { data: null, error: getError('projects/software-entity-not-found') }
   const limit = Math.min(filters.limit ?? DEFAULT_PAGE, MAX_PAGE)
+  if (
+    filters.after &&
+    !(await prisma.softwareExample.findFirst({
+      where: {
+        id: filters.after,
+        tenantId: scope.tenantId,
+        projectId: scope.projectId,
+      },
+      select: { id: true },
+    }))
+  ) {
+    return {
+      data: pageOf<SoftwareExample>([], limit, `/projects/${scope.projectId}/examples`),
+      error: null,
+    }
+  }
   const rows = await prisma.softwareExample.findMany({
     where: {
       tenantId: scope.tenantId,
@@ -287,7 +319,12 @@ export async function upsertSetting(
   projectRef: string,
   input: SoftwareSettingInput
 ): Promise<ServiceResult<SoftwareSetting>> {
-  const resolved = await resolveProjectScope(organizationId, projectRef, actor)
+  const resolved = await resolveProjectScope(
+    organizationId,
+    projectRef,
+    actor,
+    'write'
+  )
   if (resolved.error) return { data: null, error: resolved.error }
   const scope = resolved.scope
   const entity = await resolveEntity(prisma, scope, input.entity)
@@ -302,41 +339,49 @@ export async function upsertSetting(
       }),
     }
   const at = toDbUnixSeconds(nowUnixSeconds())
-  const outcome = await prisma.$transaction(async (tx) => {
-    const current = await tx.softwareSetting.findUnique({
-      where: { tenantId_entityId: { tenantId: scope.tenantId, entityId: entity.id } },
-    })
-    if (
-      current &&
-      input.expectedRevision !== undefined &&
-      current.revision !== input.expectedRevision
-    )
-      return { error: getError('projects/knowledge-conflict') }
-    const values = {
-      scope: input.scope ?? current?.scope ?? 'organization',
-      valueType: input.valueType,
-      defaultValue:
-        input.defaultValue === undefined || input.defaultValue === null
-          ? undefined
-          : (input.defaultValue as Prisma.InputJsonValue),
-      allowedValues:
-        input.allowedValues === undefined || input.allowedValues === null
-          ? undefined
-          : (input.allowedValues as Prisma.InputJsonValue),
-      owningService: input.owningService ?? null,
-      storageLocation: input.storageLocation ?? null,
-      precedence: input.precedence ?? [],
-      readPermission: input.readPermission ?? null,
-      changePermission: input.changePermission ?? null,
-      effectOnExisting: input.effectOnExisting ?? 'none',
-      updatedAt: at,
-    }
-    const row = current
-      ? await tx.softwareSetting.update({
-          where: { id: current.id },
+  try {
+    const outcome = await prisma.$transaction(async (tx) => {
+      const current = await tx.softwareSetting.findUnique({
+        where: { tenantId_entityId: { tenantId: scope.tenantId, entityId: entity.id } },
+      })
+      if (
+        current &&
+        input.expectedRevision !== undefined &&
+        current.revision !== input.expectedRevision
+      )
+        return { error: getError('projects/knowledge-conflict') }
+      const values = {
+        scope: input.scope ?? current?.scope ?? 'organization',
+        valueType: input.valueType,
+        defaultValue:
+          input.defaultValue === undefined || input.defaultValue === null
+            ? Prisma.DbNull
+            : (input.defaultValue as Prisma.InputJsonValue),
+        allowedValues:
+          input.allowedValues === undefined || input.allowedValues === null
+            ? Prisma.DbNull
+            : (input.allowedValues as Prisma.InputJsonValue),
+        owningService: input.owningService ?? null,
+        storageLocation: input.storageLocation ?? null,
+        precedence: input.precedence ?? [],
+        readPermission: input.readPermission ?? null,
+        changePermission: input.changePermission ?? null,
+        effectOnExisting: input.effectOnExisting ?? 'none',
+        updatedAt: at,
+      }
+      let row: SettingRow
+      if (current) {
+        const claimed = await tx.softwareSetting.updateMany({
+          where: { id: current.id, revision: current.revision },
           data: { ...values, revision: current.revision + 1 },
         })
-      : await tx.softwareSetting.create({
+        if (claimed.count !== 1)
+          return { error: getError('projects/knowledge-conflict') }
+        row = await tx.softwareSetting.findUniqueOrThrow({
+          where: { id: current.id },
+        })
+      } else {
+        row = await tx.softwareSetting.create({
           data: {
             id: generateId('softwareSetting'),
             tenantId: scope.tenantId,
@@ -348,23 +393,29 @@ export async function upsertSetting(
             ...values,
           },
         })
-    await recordKnowledgeEvent(tx, {
-      tenantId: scope.tenantId,
-      projectId: scope.projectId,
-      actor,
-      entityType: 'software-setting',
-      entityId: row.id,
-      eventType: current ? 'software_setting.updated' : 'software_setting.created',
-      at,
-      metadata: { entityId: entity.id, revision: row.revision },
+      }
+      await recordKnowledgeEvent(tx, {
+        tenantId: scope.tenantId,
+        projectId: scope.projectId,
+        actor,
+        entityType: 'software-setting',
+        entityId: row.id,
+        eventType: current ? 'software_setting.updated' : 'software_setting.created',
+        at,
+        metadata: { entityId: entity.id, revision: row.revision },
+      })
+      return { row }
     })
-    return { row }
-  })
-  if ('error' in outcome && outcome.error)
-    return { data: null, error: outcome.error }
-  return {
-    data: serializeSetting((outcome as { row: SettingRow }).row),
-    error: null,
+    if ('error' in outcome && outcome.error)
+      return { data: null, error: outcome.error }
+    return {
+      data: serializeSetting((outcome as { row: SettingRow }).row),
+      error: null,
+    }
+  } catch (error) {
+    if (isUniqueViolation(error))
+      return { data: null, error: getError('projects/knowledge-conflict') }
+    throw error
   }
 }
 
@@ -402,6 +453,22 @@ export async function listSettings(
   if (resolved.error) return { data: null, error: resolved.error }
   const scope = resolved.scope
   const limit = Math.min(filters.limit ?? DEFAULT_PAGE, MAX_PAGE)
+  if (
+    filters.after &&
+    !(await prisma.softwareSetting.findFirst({
+      where: {
+        id: filters.after,
+        tenantId: scope.tenantId,
+        projectId: scope.projectId,
+      },
+      select: { id: true },
+    }))
+  ) {
+    return {
+      data: pageOf<SoftwareSetting>([], limit, `/projects/${scope.projectId}/settings`),
+      error: null,
+    }
+  }
   const rows = await prisma.softwareSetting.findMany({
     where: { tenantId: scope.tenantId, projectId: scope.projectId },
     orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
@@ -477,7 +544,12 @@ export async function replaceLifecycle(
   projectRef: string,
   input: LifecycleDefinitionInput
 ): Promise<ServiceResult<LifecycleDefinition>> {
-  const resolved = await resolveProjectScope(organizationId, projectRef, actor)
+  const resolved = await resolveProjectScope(
+    organizationId,
+    projectRef,
+    actor,
+    'write'
+  )
   if (resolved.error) return { data: null, error: resolved.error }
   const scope = resolved.scope
   const entity = await resolveEntity(prisma, scope, input.entity)
@@ -601,6 +673,30 @@ export async function listLifecycles(
   if (resolved.error) return { data: null, error: resolved.error }
   const scope = resolved.scope
   const limit = Math.min(filters.limit ?? DEFAULT_PAGE, MAX_PAGE)
+  if (
+    filters.after &&
+    !(await prisma.softwareEntity.findFirst({
+      where: {
+        id: filters.after,
+        tenantId: scope.tenantId,
+        projectId: scope.projectId,
+        kind: 'lifecycle',
+        archivedAt: null,
+      },
+      select: { id: true },
+    }))
+  ) {
+    return {
+      data: {
+        object: 'list' as const,
+        data: [] as LifecycleDefinition[],
+        has_more: false,
+        total_count: null,
+        url: `/projects/${scope.projectId}/lifecycles`,
+      },
+      error: null,
+    }
+  }
   const entities = await prisma.softwareEntity.findMany({
     where: {
       tenantId: scope.tenantId,

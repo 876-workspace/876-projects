@@ -5,7 +5,7 @@ import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 
 import type { HostEnvironment } from '../env.js'
-import { claudeProfileMissingMcp } from './preflight.js'
+import { checkProfileMcpTools } from './preflight.js'
 
 let home: string
 let cwd: string
@@ -19,18 +19,19 @@ afterEach(async () => {
 })
 const host = () => ({ homeDir: home }) as HostEnvironment
 
-describe('claudeProfileMissingMcp', () => {
+describe('checkProfileMcpTools for Claude profiles', () => {
   it('warns when the pinned config directory registers no 876 server', async () => {
     const dir = join(home, 'pinned')
     await mkdir(dir)
     await writeFile(join(dir, '.claude.json'), JSON.stringify({ mcpServers: {} }))
-    const warning = await claudeProfileMissingMcp(
-      { env: { CLAUDE_CONFIG_DIR: dir } },
+    const result = await checkProfileMcpTools(
+      { harness: 'claude', env: { CLAUDE_CONFIG_DIR: dir } },
       cwd,
       host()
     )
-    expect(warning).toContain('no 876 MCP server')
-    expect(warning).toContain(dir)
+    expect(result.status).toBe('missing')
+    expect(result.warning).toContain('no 876 MCP server')
+    expect(result.warning).toContain(dir)
   })
 
   it('stays quiet when the config or the project registers it', async () => {
@@ -38,23 +39,48 @@ describe('claudeProfileMissingMcp', () => {
     await mkdir(dir)
     await writeFile(
       join(dir, '.claude.json'),
-      JSON.stringify({ mcpServers: { '876-projects': { command: 'x' } } })
+      JSON.stringify({
+        mcpServers: { '876-projects': { command: process.execPath } },
+      })
     )
     expect(
-      await claudeProfileMissingMcp({ env: { CLAUDE_CONFIG_DIR: dir } }, cwd, host())
+      (
+        await checkProfileMcpTools(
+          { harness: 'claude', env: { CLAUDE_CONFIG_DIR: dir } },
+          cwd,
+          host()
+        )
+      ).warning
     ).toBeNull()
     const other = join(home, 'other')
     await mkdir(other)
     await writeFile(join(other, '.claude.json'), '{}')
-    await writeFile(join(cwd, '.mcp.json'), '{"mcpServers":{"876-projects":{}}}')
+    await writeFile(
+      join(cwd, '.mcp.json'),
+      JSON.stringify({
+        mcpServers: { '876-projects': { command: process.execPath } },
+      })
+    )
     expect(
-      await claudeProfileMissingMcp({ env: { CLAUDE_CONFIG_DIR: other } }, cwd, host())
+      (
+        await checkProfileMcpTools(
+          { harness: 'claude', env: { CLAUDE_CONFIG_DIR: other } },
+          cwd,
+          host()
+        )
+      ).warning
     ).toBeNull()
   })
 
   it('says nothing when no config file exists to judge', async () => {
     expect(
-      await claudeProfileMissingMcp({ env: { CLAUDE_CONFIG_DIR: join(home, 'none') } }, cwd, host())
+      (
+        await checkProfileMcpTools(
+          { harness: 'claude', env: { CLAUDE_CONFIG_DIR: join(home, 'none') } },
+          cwd,
+          host()
+        )
+      ).warning
     ).toBeNull()
   })
 })

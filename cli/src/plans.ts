@@ -123,12 +123,11 @@ export function formatDecisionFile(decision: {
   supersedes?: number | null
   title: string
   status: string
-  contextMarkdown?: string | null
-  decisionMarkdown?: string | null
-  rationaleMarkdown?: string | null
+  category?: string | null
+  adrNumber?: number | null
+  bodyMarkdown?: string | null
   alternatives?: unknown
   consequencesMarkdown?: string | null
-  verificationMarkdown?: string | null
   decidedAt?: number | null
   createdAt?: number | null
 }): string {
@@ -141,27 +140,23 @@ export function formatDecisionFile(decision: {
     `status: ${decision.status}`,
     ...(when ? [`date: ${formatDateYYYYMMDD(when)}`] : []),
     ...(decision.supersedes ? [`supersedes: ${decision.supersedes}`] : []),
+    ...(decision.category ? [`category: ${decision.category}`] : []),
+    ...(decision.adrNumber ? [`adrNumber: ${decision.adrNumber}`] : []),
     '---',
   ].join('\n')
 
+  const body = decision.bodyMarkdown?.trim() ?? ''
   const sections: string[] = [
     `# D${nn}: ${decision.title}`,
     '',
     '## Status',
     '',
     decision.status,
-    '',
-    '## Context',
-    '',
-    decision.contextMarkdown?.trim() ?? '',
-    '',
-    '## Decision',
-    '',
-    decision.decisionMarkdown?.trim() ?? '',
-    '',
-    '## Rationale',
-    '',
-    decision.rationaleMarkdown?.trim() ?? '',
+    ...(body
+      ? body.startsWith('## ')
+        ? ['', body]
+        : ['', '## Decision', '', body]
+      : []),
   ]
 
   if (
@@ -194,15 +189,6 @@ export function formatDecisionFile(decision: {
       '## Consequences',
       '',
       decision.consequencesMarkdown.trim()
-    )
-  }
-
-  if (decision.verificationMarkdown && decision.verificationMarkdown.trim()) {
-    sections.push(
-      '',
-      '## Verification',
-      '',
-      decision.verificationMarkdown.trim()
     )
   }
 

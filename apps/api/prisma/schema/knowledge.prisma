@@ -37,8 +37,8 @@ model SoftwareStatement {
   tenant           Tenant                      @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   project          Project                     @relation(fields: [tenantId, projectId], references: [tenantId, id], onDelete: Cascade)
   entity           SoftwareEntity              @relation(fields: [tenantId, entityId], references: [tenantId, id], onDelete: Cascade)
-  decision         Decision?                   @relation(fields: [tenantId, decisionId], references: [tenantId, id], onDelete: NoAction)
-  issue            Issue?                      @relation(fields: [tenantId, issueId], references: [tenantId, id], onDelete: NoAction)
+  decision         Decision?                   @relation(fields: [tenantId, decisionId], references: [tenantId, id], onDelete: SetNull)
+  issue            Issue?                      @relation(fields: [tenantId, issueId], references: [tenantId, id], onDelete: SetNull)
   revisions        SoftwareStatementRevision[]
   examples         SoftwareExample[]
   behaviourChanges BehaviourChange[]
@@ -221,7 +221,7 @@ model BehaviourChange {
   project   Project            @relation(fields: [tenantId, projectId], references: [tenantId, id], onDelete: Cascade)
   entity    SoftwareEntity?    @relation(fields: [tenantId, entityId], references: [tenantId, id], onDelete: Cascade)
   statement SoftwareStatement? @relation(fields: [tenantId, statementId], references: [tenantId, id], onDelete: Cascade)
-  issue     Issue?             @relation(fields: [tenantId, issueId], references: [tenantId, id], onDelete: NoAction)
+  issue     Issue?             @relation(fields: [tenantId, issueId], references: [tenantId, id], onDelete: SetNull)
 
   @@unique([tenantId, id])
   @@index([tenantId, projectId, createdAt])
@@ -251,7 +251,7 @@ model GlossaryTerm {
 
   tenant          Tenant                 @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   project         Project?               @relation(fields: [tenantId, projectId], references: [tenantId, id], onDelete: Cascade)
-  knowledgeSource KnowledgeSource?       @relation(fields: [tenantId, knowledgeSourceId], references: [tenantId, id], onDelete: NoAction)
+  knowledgeSource KnowledgeSource?       @relation(fields: [tenantId, knowledgeSourceId], references: [tenantId, id], onDelete: Cascade)
   revisions       GlossaryTermRevision[]
 
   @@unique([tenantId, id])

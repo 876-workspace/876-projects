@@ -1025,11 +1025,11 @@ describe('delivery handlers', () => {
       expect(joined.structuredContent).toEqual(
         expect.objectContaining({
           executionId: 'agex_joined',
-          sessionId: 'agex_joined',
           attempt: 2,
           attempts: attemptsList,
         })
       )
+      expect(joined.structuredContent).not.toHaveProperty('sessionId')
 
       vi.spyOn(client.delivery.briefs, 'attempt').mockResolvedValueOnce({
         data: null,
@@ -1149,9 +1149,9 @@ describe('delivery handlers', () => {
       expect(first.structuredContent).toEqual(
         expect.objectContaining({
           executionId: 'agex_subagent_1',
-          sessionId: 'agex_subagent_1',
         })
       )
+      expect(first.structuredContent).not.toHaveProperty('sessionId')
 
       // Repeat context call for the same Brief reuses the live child idempotently without rebinding parent.
       const second = await handleBriefContext(client, config, {
@@ -1164,6 +1164,79 @@ describe('delivery handlers', () => {
       expect(getCurrentSession()).toBe('agex_parent')
     } finally {
       setCurrentPidEntry(null)
+      setCurrentSession(undefined)
+      await rm(homeDir, { recursive: true, force: true })
+    }
+  })
+
+  it('spawns a child under the managed orchestrator session and ignores grandparent lineage on shared connections (Finding 7)', async () => {
+    const homeDir = await mkdtemp(join(tmpdir(), 'mcp-brief-orch-'))
+    const prevGrandparent = process.env.PROJECTS_PARENT_EXECUTION_ID
+    try {
+      process.env.PROJECTS_PARENT_EXECUTION_ID = 'agex_grandparent'
+      const attemptSpy = vi
+        .spyOn(client.delivery.briefs, 'attempt')
+        .mockResolvedValue({
+          data: {
+            execution: { ...mockExecution, id: 'agex_sub_orch' },
+            brief: mockBrief,
+            attempt: 1,
+            created: true,
+          },
+          error: null,
+        })
+      vi.spyOn(client.delivery.delegation, 'runtimeUpdate').mockResolvedValue({
+        data: { updated: true },
+        error: null,
+      })
+      vi.spyOn(client.delivery.briefs, 'context').mockResolvedValue({
+        data: {
+          object: 'projects.brief-context',
+          issue: mockIssue,
+          run: mockRun,
+          brief: mockBrief,
+          step: mockStep,
+          decisions: [],
+          dependencies: [],
+          criteria: [],
+          checks: [],
+          attempts: [],
+          markdown: '# Managed orchestrator child brief',
+        },
+        error: null,
+      })
+
+      const managedOrchConfig = {
+        ...config,
+        principal: {
+          role: 'orchestrator' as const,
+          grant: {
+            executionId: 'agex_managed_orch',
+            projectId: 'prj_1',
+            runId: 'imprun_1',
+            issueIds: [],
+          },
+          capabilities: null,
+          expiresAt: 4_000_000_000,
+        },
+      }
+      const res = await handleBriefContext(client, managedOrchConfig, {
+        brief: 'impbrf_child',
+      })
+      expect(res.isError).toBeFalsy()
+      // Must attach child to agex_managed_orch, NOT grandparent lineage and NOT rebinding agex_managed_orch.
+      expect(attemptSpy).toHaveBeenCalledWith(
+        'org_test_123',
+        'impbrf_child',
+        { parent: { sessionId: 'agex_managed_orch' } }
+      )
+      expect(res.structuredContent).toEqual(
+        expect.objectContaining({ executionId: 'agex_sub_orch' })
+      )
+    } finally {
+      if (prevGrandparent === undefined)
+        delete process.env.PROJECTS_PARENT_EXECUTION_ID
+      else process.env.PROJECTS_PARENT_EXECUTION_ID = prevGrandparent
       setCurrentSession(undefined)
       await rm(homeDir, { recursive: true, force: true })
     }

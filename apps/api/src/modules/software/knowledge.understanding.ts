@@ -47,7 +47,14 @@ export async function entityUnderstanding(
     return { data: null, error: getError('projects/software-entity-not-found') }
   const tenantId = scope.tenantId
   const hidden = await hiddenProjectIds(tenantId, actor)
-  const visibleEnd = { project: { id: { notIn: hidden } } }
+  const visibleEnd = actor.delegatedProjectId
+    ? { projectId: actor.delegatedProjectId }
+    : { project: { id: { notIn: hidden } } }
+  const visibleRecordProject = actor.delegatedProjectId
+    ? { projectId: actor.delegatedProjectId }
+    : hidden.length > 0
+      ? { OR: [{ projectId: null }, { projectId: { notIn: hidden } }] }
+      : {}
 
   const [
     statementRows,
@@ -137,14 +144,18 @@ export async function entityUnderstanding(
     ]),
   ].slice(0, ISSUE_CAP)
   const [decisionRows, issueRows] = await Promise.all([
-    prisma.decision.findMany({
-      where: { tenantId, id: { in: decisionIds } },
-      select: { id: true, title: true, status: true, number: true },
-    }),
-    prisma.issue.findMany({
-      where: { tenantId, id: { in: issueIds } },
-      select: { id: true, identifier: true, title: true },
-    }),
+    decisionIds.length > 0
+      ? prisma.decision.findMany({
+          where: { tenantId, id: { in: decisionIds }, ...visibleRecordProject },
+          select: { id: true, title: true, status: true, number: true },
+        })
+      : [],
+    issueIds.length > 0
+      ? prisma.issue.findMany({
+          where: { tenantId, id: { in: issueIds }, ...visibleRecordProject },
+          select: { id: true, identifier: true, title: true },
+        })
+      : [],
   ])
 
   const total = counts.reduce((sum, row) => sum + row._count._all, 0)

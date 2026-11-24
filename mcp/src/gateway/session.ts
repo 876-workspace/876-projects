@@ -157,7 +157,9 @@ export async function handleSession(
     extra
   )
   const affectsBoundSession =
-    !args.session || !currentBefore || args.session === currentBefore
+    args.action === 'start'
+      ? !args.parent
+      : !args.session || !currentBefore || args.session === currentBefore
   if (!result.isError && affectsBoundSession && args.role)
     reportedRole = args.role
   if (!result.isError && affectsBoundSession && args.action === 'end')

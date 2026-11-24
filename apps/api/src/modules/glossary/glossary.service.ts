@@ -8,13 +8,15 @@ import type {
 
 import { prisma } from '../../db/index.js'
 import type { Prisma } from '../../db/generated/prisma/client.js'
-import { getError } from '../../http/errors.js'
+import { getError, type ProjectsError } from '../../http/errors.js'
 import type { ServiceResult } from '../../http/result.js'
 import { generateId } from '../../platform/ids.js'
 import { nowUnixSeconds, toDbUnixSeconds } from '../../platform/timestamps.js'
 import {
   DEFAULT_PAGE,
   MAX_PAGE,
+  canReadProject,
+  canWriteProject,
   hiddenProjectIds,
   isUniqueViolation,
   pageOf,
@@ -75,9 +77,14 @@ async function readableTerm(
   })
   if (!row) return null
   if (row.projectId === null) return row
-  return (await hiddenProjectIds(tenantId, actor)).includes(row.projectId)
-    ? null
-    : row
+  if (actor.delegatedProjectId)
+    return row.projectId === actor.delegatedProjectId ? row : null
+  const project = await prisma.project.findFirst({
+    where: { id: row.projectId, tenantId },
+    select: { id: true, tenantId: true, visibility: true },
+  })
+  if (!project) return null
+  return (await canReadProject(project, actor)) ? row : null
 }
 
 export async function createTerm(
@@ -89,7 +96,12 @@ export async function createTerm(
   if (tenant.error) return { data: null, error: tenant.error }
   let projectId: string | null = null
   if (input.project) {
-    const resolved = await resolveProjectScope(organizationId, input.project, actor)
+    const resolved = await resolveProjectScope(
+      organizationId,
+      input.project,
+      actor,
+      'write'
+    )
     if (resolved.error) return { data: null, error: resolved.error }
     projectId = resolved.scope.projectId
   }
@@ -149,6 +161,16 @@ export async function updateTerm(
   const current = await readableTerm(actor, tenant.tenantId, termId)
   if (!current)
     return { data: null, error: getError('projects/glossary-term-not-found') }
+  if (current.projectId !== null) {
+    const project = await prisma.project.findFirst({
+      where: { id: current.projectId, tenantId: tenant.tenantId },
+      select: { id: true, tenantId: true, visibility: true },
+    })
+    if (!project)
+      return { data: null, error: getError('projects/glossary-term-not-found') }
+    const writeAccess = await canWriteProject(project, actor)
+    if (!writeAccess.ok) return { data: null, error: writeAccess.error }
+  }
   // A term written in Git is edited in Git.
   if (current.source === 'git')
     return {
@@ -173,6 +195,21 @@ export async function updateTerm(
   const at = toDbUnixSeconds(nowUnixSeconds())
   try {
     const row = await prisma.$transaction(async (tx) => {
+      // Claim the revision before writing history so concurrent PATCHes fail with 409 conflict, never duplicate revision.
+      const claimed = await tx.glossaryTerm.updateMany({
+        where: { id: current.id, revision: current.revision },
+        data: {
+          ...(patch.term !== undefined ? { term: patch.term } : {}),
+          ...(patch.definition !== undefined
+            ? { definition: patch.definition }
+            : {}),
+          ...(patch.avoid !== undefined ? { avoid: patch.avoid } : {}),
+          ...(patch.status !== undefined ? { status: patch.status } : {}),
+          revision: current.revision + 1,
+          updatedAt: at,
+        },
+      })
+      if (claimed.count !== 1) throw new ConflictError()
       await tx.glossaryTermRevision.create({
         data: {
           id: generateId('glossaryTermRevision'),
@@ -189,20 +226,6 @@ export async function updateTerm(
           createdAt: at,
         },
       })
-      const claimed = await tx.glossaryTerm.updateMany({
-        where: { id: current.id, revision: current.revision },
-        data: {
-          ...(patch.term !== undefined ? { term: patch.term } : {}),
-          ...(patch.definition !== undefined
-            ? { definition: patch.definition }
-            : {}),
-          ...(patch.avoid !== undefined ? { avoid: patch.avoid } : {}),
-          ...(patch.status !== undefined ? { status: patch.status } : {}),
-          revision: current.revision + 1,
-          updatedAt: at,
-        },
-      })
-      if (claimed.count !== 1) throw new ConflictError()
       const updated = await tx.glossaryTerm.findUniqueOrThrow({
         where: { id: current.id },
       })
@@ -280,13 +303,29 @@ export async function listTerms(
       OR: [{ projectId: resolved.scope.projectId }, { projectId: null }],
     }
   } else if (filters.shared) projectFilter = { projectId: null }
-  else {
+  else if (actor.delegatedProjectId) {
+    projectFilter = {
+      OR: [{ projectId: null }, { projectId: actor.delegatedProjectId }],
+    }
+  } else {
     const hidden = await hiddenProjectIds(tenantId, actor)
     projectFilter = {
       OR: [{ projectId: null }, { projectId: { notIn: hidden } }],
     }
   }
   const limit = Math.min(filters.limit ?? DEFAULT_PAGE, MAX_PAGE)
+  if (
+    filters.after &&
+    !(await prisma.glossaryTerm.findFirst({
+      where: { AND: [{ id: filters.after }, { tenantId }, projectFilter] },
+      select: { id: true },
+    }))
+  ) {
+    return {
+      data: pageOf<GlossaryTerm>([], limit, '/glossary-terms'),
+      error: null,
+    }
+  }
   const rows = await prisma.glossaryTerm.findMany({
     where: {
       AND: [
@@ -320,6 +359,131 @@ export async function listTerms(
 
 // -- Knowledge sources --------------------------------------------------------
 
+/**
+ * Checks whether an actor may read or write KnowledgeSources for a repository.
+ * Delegated workers/orchestrators are scoped to their granted project; people
+ * need readable linked projects (and none hidden) for reads, plus a writable
+ * project role above viewer for writes.
+ */
+async function canAccessRepository(
+  tenantId: string,
+  repositoryId: string,
+  actor: KnowledgeActor,
+  access: 'read' | 'write'
+): Promise<{ ok: true } | { ok: false; hidden: boolean; error: ProjectsError }> {
+  if (actor.kind === 'service' && !actor.readableProjectIds) return { ok: true }
+  const links = await prisma.projectRepository.findMany({
+    where: { tenantId, repositoryId },
+    include: {
+      project: { select: { id: true, tenantId: true, visibility: true } },
+    },
+  })
+  if (actor.delegatedProjectId) {
+    const linked = links.some(
+      (link) => link.projectId === actor.delegatedProjectId
+    )
+    return linked
+      ? { ok: true }
+      : {
+          ok: false,
+          hidden: true,
+          error: getError(
+            access === 'read'
+              ? 'projects/knowledge-source-not-found'
+              : 'projects/forbidden'
+          ),
+        }
+  }
+  if (links.length === 0)
+    return {
+      ok: false,
+      hidden: true,
+      error: getError(
+        access === 'read'
+          ? 'projects/knowledge-source-not-found'
+          : 'projects/invalid-request',
+        access === 'read'
+          ? undefined
+          : {
+              param: 'repositoryId',
+              description: 'The repository is not in this organization.',
+            }
+      ),
+    }
+  for (const link of links) {
+    if (!(await canReadProject(link.project, actor)))
+      return {
+        ok: false,
+        hidden: true,
+        error: getError(
+          access === 'read'
+            ? 'projects/knowledge-source-not-found'
+            : 'projects/invalid-request',
+          access === 'read'
+            ? undefined
+            : {
+                param: 'repositoryId',
+                description: 'The repository is not in this organization.',
+              }
+        ),
+      }
+  }
+  if (access === 'write') {
+    let writable = false
+    for (const link of links) {
+      const result = await canWriteProject(link.project, actor)
+      if (result.ok) {
+        writable = true
+        break
+      }
+    }
+    if (!writable)
+      return {
+        ok: false,
+        hidden: false,
+        error: getError('projects/forbidden'),
+      }
+  }
+  return { ok: true }
+}
+
+export async function isRepositoryInProject(
+  organizationId: string,
+  repositoryId: string,
+  projectId: string
+): Promise<boolean> {
+  const tenant = await resolveTenantId(organizationId)
+  if (tenant.error) return false
+  const link = await prisma.projectRepository.findFirst({
+    where: { tenantId: tenant.tenantId, repositoryId, projectId },
+    select: { id: true },
+  })
+  return link !== null
+}
+
+export async function isKnowledgeSourceInProject(
+  organizationId: string,
+  sourceId: string,
+  projectId: string
+): Promise<boolean> {
+  const tenant = await resolveTenantId(organizationId)
+  if (tenant.error) return false
+  const row = await prisma.knowledgeSource.findFirst({
+    where: { id: sourceId, tenantId: tenant.tenantId },
+    select: { repositoryId: true },
+  })
+  if (!row) return false
+  const link = await prisma.projectRepository.findFirst({
+    where: {
+      tenantId: tenant.tenantId,
+      repositoryId: row.repositoryId,
+      projectId,
+    },
+    select: { id: true },
+  })
+  return link !== null
+}
+
 /** A repository file that owns a record. Sync creates and refreshes it; a missing file keeps the record. */
 export async function upsertSource(
   actor: KnowledgeActor,
@@ -340,6 +504,13 @@ export async function upsertSource(
         description: 'The repository is not in this organization.',
       }),
     }
+  const access = await canAccessRepository(
+    tenant.tenantId,
+    repository.id,
+    actor,
+    'write'
+  )
+  if (!access.ok) return { data: null, error: access.error }
   const at = toDbUnixSeconds(nowUnixSeconds())
   const row = await prisma.$transaction(async (tx) => {
     const existing = await tx.knowledgeSource.findUnique({
@@ -391,6 +562,7 @@ export async function upsertSource(
 }
 
 export async function getSource(
+  actor: KnowledgeActor,
   organizationId: string,
   sourceId: string
 ): Promise<ServiceResult<KnowledgeSource>> {
@@ -399,12 +571,21 @@ export async function getSource(
   const row = await prisma.knowledgeSource.findFirst({
     where: { id: sourceId, tenantId: tenant.tenantId },
   })
-  return row
-    ? { data: serializeSource(row), error: null }
-    : { data: null, error: getError('projects/knowledge-source-not-found') }
+  if (!row)
+    return { data: null, error: getError('projects/knowledge-source-not-found') }
+  const access = await canAccessRepository(
+    tenant.tenantId,
+    row.repositoryId,
+    actor,
+    'read'
+  )
+  if (!access.ok)
+    return { data: null, error: getError('projects/knowledge-source-not-found') }
+  return { data: serializeSource(row), error: null }
 }
 
 export async function listSources(
+  actor: KnowledgeActor,
   organizationId: string,
   filters: {
     kind?: string
@@ -416,10 +597,50 @@ export async function listSources(
 ) {
   const tenant = await resolveTenantId(organizationId)
   if (tenant.error) return { data: null, error: tenant.error }
+  const tenantId = tenant.tenantId
+  let repositoryAccessFilter: Prisma.KnowledgeSourceWhereInput = {}
+  if (actor.delegatedProjectId) {
+    repositoryAccessFilter = {
+      repository: {
+        projectLinks: {
+          some: { tenantId, projectId: actor.delegatedProjectId },
+        },
+      },
+    }
+  } else if (actor.kind !== 'service' || actor.readableProjectIds) {
+    const hidden = await hiddenProjectIds(tenantId, actor)
+    repositoryAccessFilter = {
+      repository: {
+        projectLinks: {
+          some: { tenantId },
+          ...(hidden.length > 0
+            ? { none: { tenantId, projectId: { in: hidden } } }
+            : {}),
+        },
+      },
+    }
+  }
   const limit = Math.min(filters.limit ?? DEFAULT_PAGE, MAX_PAGE)
+  if (
+    filters.after &&
+    !(await prisma.knowledgeSource.findFirst({
+      where: {
+        id: filters.after,
+        tenantId,
+        ...repositoryAccessFilter,
+      },
+      select: { id: true },
+    }))
+  ) {
+    return {
+      data: pageOf<KnowledgeSource>([], limit, '/knowledge-sources'),
+      error: null,
+    }
+  }
   const rows = await prisma.knowledgeSource.findMany({
     where: {
-      tenantId: tenant.tenantId,
+      tenantId,
+      ...repositoryAccessFilter,
       ...(filters.kind ? { kind: filters.kind } : {}),
       ...(filters.state ? { state: filters.state } : {}),
       ...(filters.repository ? { repositoryId: filters.repository } : {}),

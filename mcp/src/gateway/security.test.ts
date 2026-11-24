@@ -1287,10 +1287,181 @@ describe('knowledge resource authorization (Phase 3)', () => {
         },
         error: null,
       })
-    await otherOrg.read({ resource: 'glossary_term', action: 'list' })
+    const unscopedOther = await otherOrg.read({
+      resource: 'glossary_term',
+      action: 'list',
+    })
+    expect(unscopedOther.isError).toBe(true)
+    expect(otherList).not.toHaveBeenCalled()
+    await otherOrg.read({
+      resource: 'glossary_term',
+      action: 'list',
+      filter: { shared: true },
+    })
     expect(otherList).toHaveBeenCalledWith(
       'org_other',
-      expect.objectContaining({ limit: 10 })
+      expect.objectContaining({ shared: true, limit: 10 })
     )
+  })
+
+  it('sweeps every new Phase 3 operation for policy agreement, cross-project isolation, and reader write denial (Finding 12)', async () => {
+    const worker = await serve('workerA')
+    const reader = await serve('workerA', {
+      principal: {
+        role: 'reader',
+        grant: {
+          executionId: 'exec_reader',
+          projectId: 'proj_a',
+          runId: 'run_a',
+          issueIds: ['iss_a'],
+        },
+        capabilities: null,
+        expiresAt: 4_000_000_000,
+      } as unknown as ReturnType<typeof configFor>['principal'],
+    })
+    const isLegacyOp = (id: string) =>
+      Object.prototype.hasOwnProperty.call(legacyProfiles, id)
+    const phase3Ops = worker.registry
+      .list()
+      .filter((op) => op.route !== 'cli' && !isLegacyOp(op.id))
+    expect(phase3Ops.length).toBeGreaterThanOrEqual(25)
+
+    // Every new Phase 3 operation must declare a policy entry and agree with policyPreview.
+    const missingPolicy: string[] = []
+    for (const op of phase3Ops) {
+      if (!MCP_TOOL_POLICY[op.registeredName]) missingPolicy.push(op.id)
+    }
+    expect(missingPolicy).toEqual([])
+
+    // Reader is denied every Phase 3 write and every orchestrator-only read (knowledge_source.*),
+    // before any API call is made.
+    const readerFetchCallsBefore = reader.fetchMock.mock.calls.length
+    for (const op of phase3Ops) {
+      const preview = policyPreview(op.registeredName, reader.config).allowed
+      if (!preview) {
+        const readerOp = reader.registry.get(op.id)!
+        const res = await readerOp.handler(sampleInput(readerOp), extra)
+        expect(
+          toolDenied(res),
+          `reader should be denied ${op.id}`
+        ).toBe(true)
+      }
+    }
+    expect(reader.fetchMock.mock.calls.length).toBe(readerFetchCallsBefore)
+
+    // Worker A is denied every policy-disallowed Phase 3 op (including knowledge_source.list/get/update)
+    // and every project-scoped op targeting foreign project proj_b, before any API call.
+    const workerFetchBefore = worker.fetchMock.mock.calls.length
+    for (const op of phase3Ops) {
+      const preview = policyPreview(op.registeredName, worker.config).allowed
+      if (!preview) {
+        const res = await op.handler(sampleInput(op), extra)
+        expect(
+          toolDenied(res),
+          `workerA should be denied ${op.id}`
+        ).toBe(true)
+        continue
+      }
+      const input = sampleInput(op)
+      if ('projectId' in input) {
+        const foreign = await op.handler(
+          { ...input, projectId: 'proj_b' },
+          extra
+        )
+        expect(
+          foreign.isError,
+          `workerA should be denied foreign project on ${op.id}`
+        ).toBe(true)
+        expect(
+          errorOf(foreign)?.code,
+          `workerA foreign project error code on ${op.id}`
+        ).toBe('auth/forbidden-capability')
+      }
+    }
+    // Unscoped glossary_term.list and foreign glossary_term.list are denied for workers.
+    const unscopedGlossary = await worker.read({
+      resource: 'glossary_term',
+      action: 'list',
+    })
+    expect(unscopedGlossary.isError).toBe(true)
+    const foreignGlossary = await worker.read({
+      resource: 'glossary_term',
+      action: 'list',
+      filter: { project: 'proj_b' },
+    })
+    expect(foreignGlossary.isError).toBe(true)
+    const workerDataUrls = worker.fetchMock.mock.calls
+      .slice(workerFetchBefore)
+      .map((call) => String(call[0]))
+      .filter((url) => !/\/(guidance|notices)\b/.test(url))
+    expect(workerDataUrls).toEqual([])
+
+    // glossary_term.get denies a term belonging to foreign project proj_b.
+    vi.spyOn(
+      worker.operator.knowledge.glossaryTerms,
+      'retrieve'
+    ).mockResolvedValueOnce({
+      data: {
+        object: 'projects.glossary-term',
+        id: 'glos_foreign',
+        projectId: 'proj_b',
+        context: '',
+        term: 'Secret',
+        definition: 'Foreign project term.',
+        avoid: [],
+        status: 'agreed',
+        source: 'manual',
+        knowledgeSourceId: null,
+        revision: 1,
+        createdAt: 1000,
+        updatedAt: 1000,
+      },
+      error: null,
+    })
+    const foreignTermGet = await worker.read({
+      resource: 'glossary_term',
+      action: 'get',
+      refs: ['glos_foreign'],
+    })
+    expect(foreignTermGet.isError).toBe(true)
+
+    // glossary_term.update denies updating a foreign project's term.
+    vi.spyOn(
+      worker.operator.knowledge.glossaryTerms,
+      'retrieve'
+    ).mockResolvedValueOnce({
+      data: {
+        object: 'projects.glossary-term',
+        id: 'glos_foreign',
+        projectId: 'proj_b',
+        context: '',
+        term: 'Secret',
+        definition: 'Foreign project term.',
+        avoid: [],
+        status: 'proposed',
+        source: 'manual',
+        knowledgeSourceId: null,
+        revision: 1,
+        createdAt: 1000,
+        updatedAt: 1000,
+      },
+      error: null,
+    })
+    const updateTermSpy = vi.spyOn(
+      worker.operator.knowledge.glossaryTerms,
+      'update'
+    )
+    const foreignTermUpdate = await worker.write({
+      resource: 'glossary_term',
+      action: 'update',
+      items: [
+        {
+          ref: 'glos_foreign',
+          input: { expectedRevision: 1, definition: 'Tampered' },
+        },
+      ],
+    })
+    expect(foreignTermUpdate.isError).toBe(true)
+    expect(updateTermSpy).not.toHaveBeenCalled()
   })
 })

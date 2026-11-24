@@ -566,7 +566,7 @@ model Execution {
   task               RunTask?                  @relation("TaskWorkers", fields: [taskId], references: [id], onDelete: SetNull)
   step               RunStep?                  @relation(fields: [stepId], references: [id], onDelete: SetNull)
   brief              Brief?                    @relation(fields: [briefId], references: [id], onDelete: SetNull)
-  briefRevision      BriefRevision?            @relation(fields: [tenantId, briefRevisionId], references: [tenantId, id], onDelete: NoAction)
+  briefRevision      BriefRevision?            @relation(fields: [tenantId, briefRevisionId], references: [tenantId, id], onDelete: SetNull)
   harnessSession     HarnessSession?           @relation(fields: [harnessSessionId], references: [id], onDelete: SetNull)
   parent             Execution?                @relation("ExecutionTree", fields: [parentExecutionId], references: [id], onDelete: SetNull)
   children           Execution[]               @relation("ExecutionTree")
