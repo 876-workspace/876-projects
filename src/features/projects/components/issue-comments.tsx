@@ -1,7 +1,14 @@
 'use client'
 
 import type { Comment, IssueEvent } from '@876/projects/contracts'
+import {
+  activityAgentLabels,
+  issueEventExecutionId,
+  resolveActivityAgentIcon,
+  type ActivityAgentIdentity,
+} from '@/features/projects/activity-agent'
 import { buildIssueTimeline, issueEventActor, issueEventGroupText } from '@/features/projects/issue-timeline'
+import { ActivityAgentMark } from './activity-agent-mark.js'
 import { validateRichDoc, type RichDoc } from '@876/projects/richdoc'
 import { formatDateTime } from '@/features/projects/format-date'
 import {
@@ -65,6 +72,7 @@ export type IssueCommentsProps = {
   comments: readonly Comment[]
   events?: readonly IssueEvent[]
   agentLabels?: Readonly<Record<string, string>>
+  agentActors?: Readonly<Record<string, ActivityAgentIdentity>>
   currentUserId?: string | null
   userLabels?: Readonly<Record<string, string>>
   members?: readonly RichDocEditorMember[]
@@ -109,6 +117,7 @@ export function IssueComments({
   comments,
   events = [],
   agentLabels = {},
+  agentActors = {},
   currentUserId,
   userLabels = {},
   members = [],
@@ -188,37 +197,86 @@ export function IssueComments({
           </p>
         ) : (
           <div>
-            {buildIssueTimeline(events, items).map((entry) => entry.kind === 'event' ? (
-              <article key={`event-${entry.events[0].id}`} className="border-line border-b py-4 first:pt-0 last:border-b-0">
-                <div className="flex items-baseline justify-between gap-3">
-                  <p className="text-fg text-small"><span className="font-medium">{issueEventActor(entry.events[0], userLabels, agentLabels)}</span>{' '}{issueEventGroupText(entry.events)}</p>
-                  <time className="text-fg-muted text-caption shrink-0" dateTime={new Date(entry.createdAt * 1000).toISOString()}>{formatDateTime(entry.createdAt)}</time>
-                </div>
-              </article>
-            ) : (
-              <CommentItem
-                key={entry.comment.id}
-                comment={entry.comment}
-                canModify={
-                  currentUserId != null &&
-                  entry.comment.authorUserId === currentUserId
+            {(() => {
+              const mergedAgentLabels = {
+                ...activityAgentLabels(agentActors),
+                ...agentLabels,
+              }
+              return buildIssueTimeline(events, items).map((entry) => {
+                if (entry.kind === 'event') {
+                  const first = entry.events[0]
+                  const actorText = issueEventActor(
+                    first,
+                    userLabels,
+                    mergedAgentLabels
+                  )
+                  const executionId = issueEventExecutionId(first)
+                  const agentMark =
+                    first.actorType === 'agent'
+                      ? resolveActivityAgentIcon({
+                          actor: executionId ? agentActors[executionId] : null,
+                          label:
+                            (executionId
+                              ? mergedAgentLabels[executionId]
+                              : null) ?? actorText,
+                          metadata: first.metadata,
+                        })
+                      : null
+                  return (
+                    <article
+                      key={`event-${first.id}`}
+                      className="border-line border-b py-4 first:pt-0 last:border-b-0"
+                    >
+                      <div className="flex items-baseline justify-between gap-3">
+                        <p className="text-fg text-small">
+                          <span className="inline-flex items-center gap-1.5 font-medium">
+                            {agentMark ? (
+                              <ActivityAgentMark
+                                iconKey={agentMark.iconKey}
+                                name={agentMark.iconName}
+                              />
+                            ) : null}
+                            {actorText}
+                          </span>{' '}
+                          {issueEventGroupText(entry.events)}
+                        </p>
+                        <time
+                          className="text-fg-muted text-caption shrink-0"
+                          dateTime={new Date(entry.createdAt * 1000).toISOString()}
+                        >
+                          {formatDateTime(entry.createdAt)}
+                        </time>
+                      </div>
+                    </article>
+                  )
                 }
-                authorLabel={
-                  entry.comment.authorUserId
-                    ? (userLabels[entry.comment.authorUserId] ?? 'Unknown member')
-                    : 'Unknown member'
-                }
-                members={members}
-                userLabels={userLabels}
-                currentUserId={currentUserId}
-                onUpdateComment={onUpdateComment}
-                onDeleteComment={onDeleteComment}
-                onUpdated={replaceComment}
-                onDeleted={removeComment}
-                onPickReference={onPickReference}
-                resolveReference={resolveReference}
-              />
-            ))}
+                return (
+                  <CommentItem
+                    key={entry.comment.id}
+                    comment={entry.comment}
+                    canModify={
+                      currentUserId != null &&
+                      entry.comment.authorUserId === currentUserId
+                    }
+                    authorLabel={
+                      entry.comment.authorUserId
+                        ? (userLabels[entry.comment.authorUserId] ??
+                          'Unknown member')
+                        : 'Unknown member'
+                    }
+                    members={members}
+                    userLabels={userLabels}
+                    currentUserId={currentUserId}
+                    onUpdateComment={onUpdateComment}
+                    onDeleteComment={onDeleteComment}
+                    onUpdated={replaceComment}
+                    onDeleted={removeComment}
+                    onPickReference={onPickReference}
+                    resolveReference={resolveReference}
+                  />
+                )
+              })
+            })()}
           </div>
         )}
         <section

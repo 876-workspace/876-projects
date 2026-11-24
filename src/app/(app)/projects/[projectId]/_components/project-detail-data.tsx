@@ -7,6 +7,7 @@ import { SubscribeButton } from '@/features/collaboration/components/subscribe-b
 import { AttachmentsData } from '@/features/projects/components/attachments-data'
 import { ProjectCustomFieldsPanel } from '@/features/projects/components/project-custom-fields-panel'
 import { WorkBreakdownData } from '@/features/projects/components/work-breakdown-data'
+import { loadActivityAgentMap } from '@/features/projects/load-activity-agents'
 import { loadMemberLabels } from '@/features/projects/member-labels'
 import { ProjectOverview } from '@/features/projects/overview/project-overview'
 import { projects } from '@/lib/clients/projects'
@@ -66,6 +67,15 @@ export async function ProjectDetailData({
 
   const overview = overviewResult.data
   const project = overview.project
+  const agentActors = await loadActivityAgentMap(
+    orgId,
+    overview.recentActivity
+      .filter(
+        (event) =>
+          event.actorType === 'agent' || event.actorType === 'execution'
+      )
+      .map((event) => event.actorId)
+  )
   const enrichmentError =
     updatesResult.error ??
     pinsResult.error ??
@@ -121,6 +131,7 @@ export async function ProjectDetailData({
         progress={overview.progress}
         history={historyResult.data ?? null}
         recentActivity={overview.recentActivity}
+        agentActors={agentActors}
         activeIssues={activeIssues}
         now={now}
         blockedIssues={overview.totals.blockedIssues}

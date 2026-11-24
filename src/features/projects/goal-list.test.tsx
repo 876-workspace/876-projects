@@ -206,4 +206,28 @@ describe('GoalList', () => {
       })
     ).toHaveAttribute('href', `${GOALS_HREF}/ms_1`)
   })
+
+  it('renders the goal summary on desktop and mobile rows when present', () => {
+    const { container } = renderList({
+      goals: [
+        makeGoal({
+          id: 'ms_1',
+          name: 'Discovery',
+          summary: 'Validate the onboarding flow with five pilot teams.',
+        }),
+      ],
+    })
+
+    expect(
+      within(screen.getByRole('table')).getByText(
+        'Validate the onboarding flow with five pilot teams.'
+      )
+    ).toBeInTheDocument()
+    const subtitle = mobileRows(container)[0].querySelector(
+      '[data-cell-content] > p'
+    )
+    expect(subtitle?.textContent).toContain(
+      'Validate the onboarding flow with five pilot teams.'
+    )
+  })
 })

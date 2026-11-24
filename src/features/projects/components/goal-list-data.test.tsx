@@ -92,4 +92,22 @@ describe('GoalListData', () => {
 
     expect(markup).toContain('>Target</th>')
   })
+
+  it('renders the goal summary when present and falls back to key when absent', async () => {
+    mocks.listGoals.mockResolvedValue({
+      data: {
+        data: [
+          { ...GOAL, summary: 'Ship every launch gate before November.' },
+          { ...GOAL, id: 'goal-2', key: 'M2', name: 'Follow-up', summary: null },
+        ],
+      },
+      error: null,
+    })
+    const markup = renderToStaticMarkup(
+      await GoalListData({ filterStatus: 'active' })
+    )
+
+    expect(markup).toContain('Ship every launch gate before November.')
+    expect(markup).toContain('M2')
+  })
 })

@@ -787,6 +787,64 @@ describe('goals', () => {
     expect(patch?.completedAt).toBeNull()
   })
 
+  it('trims goal summaries on update and clears whitespace-only summaries to null', async () => {
+    repository.retrieveGoal.mockResolvedValue({
+      ...goalRow,
+      summary: 'Old summary',
+    })
+
+    const trimmed = await service.updateGoal('org_1', 'ms_1', {
+      summary: '  Clear one-sentence outcome  ',
+    })
+    expect(trimmed.error).toBeNull()
+    expect(repository.updateGoal).toHaveBeenLastCalledWith(
+      tenant.id,
+      'ms_1',
+      expect.objectContaining({ summary: 'Clear one-sentence outcome' }),
+      undefined
+    )
+    expect(trimmed.data?.summary).toBe('Clear one-sentence outcome')
+
+    const cleared = await service.updateGoal('org_1', 'ms_1', {
+      summary: '   ',
+    })
+    expect(cleared.error).toBeNull()
+    expect(repository.updateGoal).toHaveBeenLastCalledWith(
+      tenant.id,
+      'ms_1',
+      expect.objectContaining({ summary: null }),
+      undefined
+    )
+    expect(cleared.data?.summary).toBeNull()
+  })
+
+  it('prevents a second organization from retrieving or updating another organization goal', async () => {
+    const otherTenant = {
+      id: 'prjten_2',
+      organizationId: 'org_2',
+      presetKey: 'software-development',
+    }
+    tenants.resolveTenant.mockImplementation(async (orgId: string) =>
+      orgId === 'org_2' ? otherTenant : tenant
+    )
+    repository.retrieveGoal.mockImplementation(async (tenantId, id) =>
+      tenantId === tenant.id && id === 'ms_1'
+        ? { ...goalRow, summary: 'Org 1 summary' }
+        : null
+    )
+
+    const retrieved = await service.retrieveGoal('org_2', 'ms_1')
+    expect(retrieved.data).toBeNull()
+    expect(retrieved.error?.code).toBe('projects/goal-not-found')
+
+    const updated = await service.updateGoal('org_2', 'ms_1', {
+      summary: 'Unauthorized edit',
+    })
+    expect(updated.data).toBeNull()
+    expect(updated.error?.code).toBe('projects/goal-not-found')
+    expect(repository.updateGoal).not.toHaveBeenCalled()
+  })
+
   it('reports goal-not-found for an unknown id', async () => {
     const result = await service.retrieveGoal('org_1', 'ms_missing')
 

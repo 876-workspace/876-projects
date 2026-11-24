@@ -1,3 +1,8 @@
+import {
+  resolveActivityAgentIcon,
+  type ActivityAgentIdentity,
+} from '@/features/projects/activity-agent'
+import { loadActivityAgentMap } from '@/features/projects/load-activity-agents'
 import { loadMemberLabels } from '@/features/projects/member-labels'
 import { projects } from '@/lib/clients/projects'
 import { ProjectActivityUnionView } from '@/features/projects/activity/project-activity-union-view'
@@ -49,6 +54,17 @@ export async function ProjectActivityData({
       />
     )
 
+  const agentActors = await loadActivityAgentMap(
+    orgId,
+    unionResult.data.items
+      .filter((item) => item.actorKind === 'agent')
+      .map((item) =>
+        typeof item.metadata?.executionId === 'string'
+          ? item.metadata.executionId
+          : item.actorId
+      )
+  )
+
   return (
     <ProjectActivityUnionView
       projectId={unionResult.data.projectId}
@@ -56,6 +72,7 @@ export async function ProjectActivityData({
       nextCursor={unionResult.data.nextCursor}
       hasMore={unionResult.data.hasMore}
       userLabels={membersResult.labels}
+      agentActors={agentActors}
     />
   )
 }
@@ -78,18 +95,51 @@ export async function GlobalActivityData({
   const merged = feeds
     .filter((feed) => feed.result.error === null && feed.result.data !== null)
     .flatMap((feed) =>
-      (feed.result.data?.items ?? []).map((item) => ({
-        item: mapActivityItem(item, membersResult.labels),
+      (feed.result.data?.items ?? []).map((rawItem) => ({
+        rawItem,
+        item: mapActivityItem(rawItem, membersResult.labels),
         projectKey: feed.project.key,
       }))
     )
     .sort((a, b) => b.item.createdAt - a.item.createdAt)
     .slice(0, 50)
 
+  const executionActors = await loadActivityAgentMap(
+    orgId,
+    merged.map(({ rawItem }) => {
+      const actor = rawItem.actor as Record<string, unknown> | null | undefined
+      if (actor?.kind !== 'agent') return null
+      return typeof actor.executionId === 'string' ? actor.executionId : null
+    })
+  )
+  const agentActors: Record<string, ActivityAgentIdentity> = {}
+  for (const { rawItem, item } of merged) {
+    const actor = rawItem.actor as Record<string, unknown> | null | undefined
+    if (actor?.kind !== 'agent') continue
+    const execId =
+      typeof actor.executionId === 'string' ? actor.executionId : null
+    const loaded = execId ? executionActors[execId] : undefined
+    if (loaded) {
+      agentActors[item.id] = loaded
+    } else {
+      const label =
+        typeof actor.label === 'string' && actor.label.trim().length > 0
+          ? actor.label.trim()
+          : 'AI agent'
+      const icon = resolveActivityAgentIcon({ label, metadata: actor })
+      agentActors[item.id] = {
+        label,
+        iconKey: icon.iconKey,
+        iconName: icon.iconName,
+      }
+    }
+  }
+
   const items: UiActivityItem[] = merged.map(({ item }) => item)
   return (
     <ActivityFeed
       items={items}
+      agentActors={agentActors}
       hrefBases={{
         project: '/projects',
         goal: '/goals',

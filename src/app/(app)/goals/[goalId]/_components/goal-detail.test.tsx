@@ -85,6 +85,27 @@ describe('GoalDetailView', () => {
     expect(screen.getByText('Everything needed to ship.')).toBeInTheDocument()
   })
 
+  it('renders the goal summary below the title when present', () => {
+    render(
+      <GoalDetailView
+        goal={{ ...goal, summary: 'All launch blockers resolved and verified.' }}
+        projectName="Acme"
+        projectKey="ACME"
+        summary={summary}
+        issues={issues}
+        planning={planning}
+        events={events}
+        fields={[]}
+        fieldValues={[]}
+        ownerLabels={{ 'user-1': 'Raheem' }}
+      />
+    )
+
+    expect(
+      screen.getByText('All launch blockers resolved and verified.')
+    ).toBeInTheDocument()
+  })
+
   it('renders progress from the summary with an accessible progressbar', () => {
     const { container } = render(
       <GoalDetailView

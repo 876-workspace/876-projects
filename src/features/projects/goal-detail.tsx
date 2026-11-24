@@ -117,6 +117,11 @@ export function GoalDetail({
               <h1 className="text-foreground min-w-0 text-xl font-semibold tracking-tight [overflow-wrap:anywhere] break-words sm:text-2xl">
                 {goal.name}
               </h1>
+              {goal.summary ? (
+                <p className="text-foreground max-w-full text-sm leading-6 [overflow-wrap:anywhere] break-words sm:max-w-3xl">
+                  {goal.summary}
+                </p>
+              ) : null}
               {goal.description ? (
                 <p className="text-muted-foreground max-w-full text-sm leading-6 [overflow-wrap:anywhere] break-words sm:max-w-3xl">
                   {goal.description}

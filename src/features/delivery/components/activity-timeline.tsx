@@ -1,5 +1,10 @@
 import Link from 'next/link'
 import type { Execution, DeliveryEvent } from '@876/projects/contracts'
+import {
+  executionToActivityAgent,
+  resolveActivityAgentIcon,
+} from '@/features/projects/activity-agent'
+import { ActivityAgentMark } from '@/features/projects/components/activity-agent-mark'
 import { resolveExecutionAttribution } from '../lib/execution-attribution.js'
 
 function subjectHref(event: DeliveryEvent) {
@@ -39,6 +44,11 @@ export function ActivityTimeline({
         const worker = event.actorExecutionId
           ? workers.get(event.actorExecutionId)
           : undefined
+        const workerAgent = worker ? executionToActivityAgent(worker) : null
+        const isAgentActor =
+          Boolean(worker) ||
+          Boolean(event.actorExecutionId) ||
+          event.actorType === 'execution'
         const actor = worker
           ? resolveExecutionAttribution(worker).model.name
           : event.actorType === 'user'
@@ -48,6 +58,16 @@ export function ActivityTimeline({
             : event.actorType === 'execution'
               ? 'Agent execution'
               : 'System'
+        const agentMark = isAgentActor
+          ? resolveActivityAgentIcon({
+              actor: workerAgent,
+              label: actor,
+              metadata:
+                event.metadata && typeof event.metadata === 'object'
+                  ? (event.metadata as Record<string, unknown>)
+                  : null,
+            })
+          : null
         const description = event.eventType
           .replace('.', ' ')
           .replaceAll('-', ' ')
@@ -80,7 +100,13 @@ export function ActivityTimeline({
                 UTC
               </time>
             </div>
-            <p className="text-fg-muted mt-1">
+            <p className="text-fg-muted mt-1 flex flex-wrap items-center gap-1.5">
+              {agentMark ? (
+                <ActivityAgentMark
+                  iconKey={agentMark.iconKey}
+                  name={agentMark.iconName}
+                />
+              ) : null}
               {event.actorExecutionId ? (
                 <Link
                   href={`/runs/executions/${event.actorExecutionId}`}
