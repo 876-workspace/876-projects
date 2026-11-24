@@ -326,6 +326,7 @@ model RunTaskAttempt {
   @@map("projects_run_task_attempts")
 }
 
+/// One top-level Brief per (run_id, phase_id) — and one run-less draft Brief per phase_id — enforced by partial unique indexes projects_briefs_phase_root_key and projects_briefs_phase_draft_root_key in migration 20261124120000_knowledge_data_model; child Briefs carry parentBriefId.
 model Brief {
   kind                  String   @default("implementation")
   id                    String   @id

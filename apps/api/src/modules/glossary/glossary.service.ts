@@ -192,6 +192,16 @@ export async function updateTerm(
     const refusal = requirePerson(actor)
     if (refusal) return { data: null, error: refusal }
   }
+  const avoidChanged =
+    patch.avoid !== undefined &&
+    (patch.avoid.length !== current.avoid.length ||
+      patch.avoid.some((item, index) => item !== current.avoid[index]))
+  const changed =
+    (patch.term !== undefined && patch.term !== current.term) ||
+    (patch.definition !== undefined && patch.definition !== current.definition) ||
+    avoidChanged ||
+    (patch.status !== undefined && patch.status !== current.status)
+  if (!changed) return { data: serializeTerm(current), error: null }
   const at = toDbUnixSeconds(nowUnixSeconds())
   try {
     const row = await prisma.$transaction(async (tx) => {

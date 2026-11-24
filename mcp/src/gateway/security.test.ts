@@ -1175,7 +1175,7 @@ describe('knowledge resource authorization (Phase 3)', () => {
         },
         capabilities: null,
         expiresAt: 4_000_000_000,
-      },
+      } as unknown as ReturnType<typeof configFor>['principal'],
     })
     const readerCreate = vi
       .spyOn(reader.operator.knowledge.statements, 'create')
@@ -1228,8 +1228,31 @@ describe('knowledge resource authorization (Phase 3)', () => {
     expect(deniedTerm.isError).toBe(true)
     expect(readerTermCreate).not.toHaveBeenCalled()
 
-    // Orchestrator can update a knowledge source in its org; otherOrg is isolated to its own orgId.
+    // Orchestrator can update a knowledge source in its granted project's repository; otherOrg is isolated to its own orgId.
     const orch = await serve('orchestrator')
+    vi.spyOn(
+      orch.operator.delivery.repositories,
+      'listByProject'
+    ).mockResolvedValue({
+      data: {
+        object: 'list',
+        data: [
+          {
+            object: 'projects.project-repository',
+            id: 'prepo_1',
+            tenantId: 'ten_1',
+            projectId: 'prj_1',
+            repositoryId: 'repo_1',
+            createdAt: 1000,
+            updatedAt: 1000,
+          },
+        ],
+        has_more: false,
+        total_count: 1,
+        url: '/projects/prj_1/repositories',
+      },
+      error: null,
+    })
     const orchUpdate = vi
       .spyOn(orch.operator.knowledge.knowledgeSources, 'upsert')
       .mockResolvedValue({

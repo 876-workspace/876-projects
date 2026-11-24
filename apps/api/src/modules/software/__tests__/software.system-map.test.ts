@@ -8,6 +8,14 @@ const repository = vi.hoisted(() => ({
   listSystemMapRelations: vi.fn(),
   listSystemMapUnitPages: vi.fn(),
   listSystemMapWorkflowEntities: vi.fn(),
+  prismaProjects: vi.fn(),
+  prismaProjectMember: vi.fn(),
+}))
+vi.mock('../../../db/index.js', () => ({
+  prisma: {
+    project: { findMany: repository.prismaProjects },
+    projectMember: { findFirst: repository.prismaProjectMember },
+  },
 }))
 vi.mock('../software.repository.js', () => repository)
 vi.mock('../../tenants/index.js', () => ({
@@ -45,9 +53,19 @@ const svcA = entity('svc_a', 'prj_a', 'service', { parentEntityId: 'app_a' })
 beforeEach(() => {
   vi.clearAllMocks()
   repository.listSystemMapProjects.mockImplementation(
-    async (_t: string, restrict: Set<string> | null) =>
-      [projectA, projectB].filter((p) => !restrict || restrict.has(p.id))
+    async (
+      _t: string,
+      restrict: Set<string> | null,
+      excludeIds: readonly string[] = []
+    ) => {
+      const excluded = new Set(excludeIds)
+      return [projectA, projectB].filter(
+        (p) => (!restrict || restrict.has(p.id)) && !excluded.has(p.id)
+      )
+    }
   )
+  repository.prismaProjects.mockResolvedValue([])
+  repository.prismaProjectMember.mockResolvedValue(null)
   repository.listSystemMapApplications.mockImplementation(
     async (_t: string, ids: string[]) =>
       [appA, appB].filter((a) => ids.includes(a.projectId))
@@ -197,5 +215,27 @@ describe('systemMap', () => {
     const result = await systemMap('org_1', null)
     expect(result.data?.applications).toHaveLength(200)
     expect(result.data?.truncated).toBe(true)
+  })
+
+  it('excludes private projects for a non-member person actor (Should fix 2)', async () => {
+    repository.prismaProjects.mockResolvedValueOnce([
+      { id: 'prj_b', tenantId: 'tenant_1', visibility: 'private' },
+    ])
+    repository.prismaProjectMember.mockResolvedValueOnce(null)
+
+    const result = await systemMap('org_1', null, {
+      kind: 'person',
+      userId: 'usr_nonmember',
+      executionId: null,
+      delegatedProjectId: null,
+    })
+    expect(result.error).toBeNull()
+    expect(result.data?.applications.map((a) => a.entityId)).toEqual(['app_a'])
+    expect(repository.listSystemMapProjects).toHaveBeenCalledWith(
+      'tenant_1',
+      null,
+      ['prj_b']
+    )
+    expect(JSON.stringify(result.data)).not.toContain('prj_b')
   })
 })

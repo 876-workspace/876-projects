@@ -1141,16 +1141,23 @@ export function listBindingLinkStateFor(bindingIds: string[]) {
 
 export const SYSTEM_MAP_ENTITY_LIMIT = 5000
 
-/** Non-archived Projects, optionally restricted to the ids the caller may read. */
+/** Non-archived Projects, optionally restricted to readable ids and excluding hidden private projects. */
 export function listSystemMapProjects(
   tenantId: string,
-  restrictTo: ReadonlySet<string> | null
+  restrictTo: ReadonlySet<string> | null,
+  excludeIds: readonly string[] = []
 ) {
+  const excluded = new Set(excludeIds)
+  const idFilter = restrictTo
+    ? { id: { in: [...restrictTo].filter((id) => !excluded.has(id)) } }
+    : excludeIds.length > 0
+      ? { id: { notIn: [...excludeIds] } }
+      : {}
   return prisma.project.findMany({
     where: {
       tenantId,
       archivedAt: null,
-      ...(restrictTo ? { id: { in: [...restrictTo] } } : {}),
+      ...idFilter,
     },
     select: { id: true, key: true, name: true },
     orderBy: [{ key: 'asc' }, { id: 'asc' }],

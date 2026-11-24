@@ -171,4 +171,40 @@ describe('Issue Team authorization middleware', () => {
     mocks.people.mockRejectedValue(new Error('Core unavailable'))
     await request(appFor()).get('/v1/organizations/org1/issues').expect(500)
   })
+
+  it('passes service keys without an actor and delegated workers when Team enforcement is ON (Blocker 1)', async () => {
+    mocks.people.mockRejectedValue(
+      new Error('Core directory must not be consulted for non-person credentials')
+    )
+    const makeNonPersonApp = (role: 'service' | 'worker') => {
+      const app = express()
+      app.use((_req, res, next) => {
+        res.locals.projectsAuth = { userId: null, role }
+        next()
+      })
+      app.get(
+        '/v1/organizations/:organizationId/issues/:issueRef',
+        issueTeamAuthorization(),
+        (_req, res) => res.json({ ok: true })
+      )
+      app.use(errorHandler)
+      return app
+    }
+
+    await request(makeNonPersonApp('service'))
+      .get('/v1/organizations/org1/issues/ISS-1')
+      .expect(200)
+    await request(makeNonPersonApp('worker'))
+      .get('/v1/organizations/org1/issues/ISS-1')
+      .expect(200)
+    expect(mocks.people).not.toHaveBeenCalled()
+
+    // Service key WITH x-actor-membership-id still runs Team checks.
+    mocks.people.mockResolvedValue([person])
+    mocks.canRead.mockResolvedValue(false)
+    await request(makeNonPersonApp('service'))
+      .get('/v1/organizations/org1/issues/ISS-1')
+      .set('x-actor-membership-id', 'm1')
+      .expect(404)
+  })
 })

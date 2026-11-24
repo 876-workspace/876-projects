@@ -23,6 +23,8 @@ import { errorAnnotationInputSchema } from '@876/projects/contracts'
 
 import { parseRequestInput, sendProjectsResult } from '../../http/result.js'
 import { getError } from '../../http/errors.js'
+import { SessionIdentityUnavailable } from '../../platform/identity-unavailable.js'
+import { loadCoreTeamPeople } from '../../platform/team-identity.js'
 import { actorFromRequest } from '../software/knowledge.actor.js'
 import { systemMap as readSystemMap } from '../software/software.system-map.js'
 import { READABLE_DOCS_PROJECT_IDS } from './docs-team-authorization.js'
@@ -91,7 +93,8 @@ export async function approve(req: Request, res: Response) {
       params.organizationId,
       params.projectId,
       params.pageRef,
-      getSessionPrincipal(res)?.userId ?? null
+      getSessionPrincipal(res)?.userId ?? null,
+      actorFromRequest(req, res)
     )
   )
 }
@@ -120,7 +123,8 @@ export async function archivePages(req: Request, res: Response) {
       params.organizationId,
       params.projectId,
       body.data.pageIds,
-      getSessionPrincipal(res)?.userId ?? null
+      getSessionPrincipal(res)?.userId ?? null,
+      actorFromRequest(req, res)
     )
   )
 }
@@ -135,7 +139,8 @@ export async function restorePages(req: Request, res: Response) {
       params.organizationId,
       params.projectId,
       body.data.pageIds,
-      getSessionPrincipal(res)?.userId ?? null
+      getSessionPrincipal(res)?.userId ?? null,
+      actorFromRequest(req, res)
     )
   )
 }
@@ -151,7 +156,7 @@ export async function deletePages(req: Request, res: Response) {
       params.projectId,
       body.data.pageIds,
       getSessionPrincipal(res)?.userId ?? null,
-      { confirm: body.data.confirm }
+      { confirm: body.data.confirm, actor: actorFromRequest(req, res) }
     )
   )
 }
@@ -520,11 +525,32 @@ export async function systemMap(req: Request, res: Response) {
   const readable = (res.locals as Record<string, unknown>)[
     READABLE_DOCS_PROJECT_IDS
   ]
+  const readableSet = readable instanceof Set ? (readable as Set<string>) : null
+  let actor = actorFromRequest(req, res, readableSet)
+  const membershipId = req.header('x-actor-membership-id')?.trim()
+  if (actor.kind === 'service' && membershipId) {
+    const people = await loadCoreTeamPeople(params.organizationId).catch(
+      (error: unknown) => {
+        if (error instanceof SessionIdentityUnavailable) return null
+        throw error
+      }
+    )
+    const matches = people
+      ? people.filter(
+          (person) =>
+            person.membershipId === membershipId &&
+            person.status === 'active' &&
+            person.projectsAccess
+        )
+      : []
+    actor = {
+      ...actor,
+      kind: 'person',
+      userId: matches.length === 1 ? matches[0]!.userId : '',
+    }
+  }
   return sendProjectsResult(
     res,
-    await readSystemMap(
-      params.organizationId,
-      readable instanceof Set ? (readable as Set<string>) : null
-    )
+    await readSystemMap(params.organizationId, readableSet, actor)
   )
 }

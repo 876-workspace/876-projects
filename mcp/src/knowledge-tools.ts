@@ -38,17 +38,34 @@ import {
 
 const PROJECT_ID_PATTERN = /^(?:prj_|proj_)/i
 
+const hiddenGlossaryTermError = () =>
+  toolError({
+    code: 'projects/glossary-term-not-found',
+    message: 'The term could not be found.',
+  })
+
+const hiddenKnowledgeSourceError = () =>
+  toolError({
+    code: 'projects/knowledge-source-not-found',
+    message: 'The knowledge source could not be found.',
+  })
+
 /**
  * Checks capability/write scope first, resolves a project key (e.g. `PROJ`)
  * to its canonical project ID when a non-orchestrator needs project-grant
  * verification, then enforces the resource-scoped capability check.
  */
-async function authorizeProjectRef(
+export async function authorizeProjectRef(
   client: ProjectsOperatorClient,
   config: Config,
   projectRef: string,
-  capability: 'software.read' | 'software_change.propose',
-  access: 'read' | 'write'
+  capability:
+    | 'software.read'
+    | 'software_change.propose'
+    | 'run.read'
+    | 'software.manage',
+  access: 'read' | 'write',
+  extraResource?: { runId?: string }
 ): Promise<
   { projectId: string; error: null } | { projectId: null; error: ToolResult }
 > {
@@ -67,12 +84,41 @@ async function authorizeProjectRef(
       return { projectId: null, error: toolError(project.error) }
     canonicalId = project.data.id
   }
+  const resource = {
+    projectId: canonicalId,
+    ...(extraResource?.runId ? { runId: extraResource.runId } : {}),
+  }
   const denied =
     access === 'write'
-      ? requireWriteCapability(config, capability, { projectId: canonicalId })
-      : requireReadCapability(config, capability, { projectId: canonicalId })
+      ? requireWriteCapability(config, capability, resource)
+      : requireReadCapability(config, capability, resource)
   if (denied) return { projectId: null, error: denied }
   return { projectId: canonicalId, error: null }
+}
+
+/**
+ * Resolves the repository IDs linked to a delegated principal's granted project
+ * so knowledge_source operations enforce `grant.projectId` even when MCP runs
+ * with a service key + `config.principal`.
+ */
+async function grantedRepositoryIds(
+  client: ProjectsOperatorClient,
+  config: Config
+): Promise<
+  | { repositoryIds: Set<string> | null; error: null }
+  | { repositoryIds: null; error: ToolResult }
+> {
+  const grantProjectId = config.principal?.grant.projectId
+  if (!grantProjectId) return { repositoryIds: null, error: null }
+  const repos = await client.delivery.repositories.listByProject(
+    config.organizationId,
+    grantProjectId
+  )
+  if (repos.error) return { repositoryIds: null, error: toolError(repos.error) }
+  return {
+    repositoryIds: new Set(repos.data.data.map((link) => link.repositoryId)),
+    error: null,
+  }
 }
 
 const projectId = z
@@ -813,13 +859,18 @@ export function registerKnowledgeTools(
         config.organizationId,
         args.id
       )
-      if (result.error) return toolError(result.error)
+      if (result.error) {
+        if (result.error.code === 'projects/glossary-term-not-found')
+          return hiddenGlossaryTermError()
+        return toolError(result.error)
+      }
       const row = result.data
       if (row.projectId) {
         const projectDenied = requireReadCapability(config, 'software.read', {
           projectId: row.projectId,
         })
-        if (projectDenied) return projectDenied
+        // Return the same not-found error as a missing ID to avoid a 404-vs-403 existence oracle.
+        if (projectDenied) return hiddenGlossaryTermError()
       }
       return toolSuccess(
         `${row.id} ${row.term} [${row.status}] (r${row.revision})\n${row.definition}`,
@@ -908,13 +959,23 @@ export function registerKnowledgeTools(
         config.organizationId,
         args.id
       )
-      if (existing.error) return toolError(existing.error)
-      const denied = existing.data.projectId
-        ? requireWriteCapability(config, 'software_change.propose', {
-            projectId: existing.data.projectId,
-          })
-        : requireWriteCapability(config, 'software.manage')
-      if (denied) return denied
+      if (existing.error) {
+        if (existing.error.code === 'projects/glossary-term-not-found')
+          return hiddenGlossaryTermError()
+        return toolError(existing.error)
+      }
+      if (existing.data.projectId) {
+        const projectDenied = requireWriteCapability(
+          config,
+          'software_change.propose',
+          { projectId: existing.data.projectId }
+        )
+        // Return the same not-found error as a missing ID to avoid a 404-vs-403 existence oracle.
+        if (projectDenied) return hiddenGlossaryTermError()
+      } else {
+        const sharedDenied = requireWriteCapability(config, 'software.manage')
+        if (sharedDenied) return sharedDenied
+      }
       const { id: targetId, ...patch } = args
       const result = await client.knowledge.glossaryTerms.update(
         config.organizationId,
@@ -1123,8 +1184,27 @@ export function registerKnowledgeTools(
       annotations: read,
     },
     withToolErrorBoundary(async (args) => {
+      if (effectiveAuthorityRole(config) !== 'orchestrator') {
+        return toolError({
+          code: 'auth/forbidden-capability',
+          message:
+            "role may not call 'knowledge_source.list' (orchestrator authority required)",
+        })
+      }
       const denied = requireReadCapability(config, 'software.manage')
       if (denied) return denied
+      const grantRepos = await grantedRepositoryIds(client, config)
+      if (grantRepos.error) return grantRepos.error
+      if (
+        grantRepos.repositoryIds &&
+        args.repository &&
+        !grantRepos.repositoryIds.has(args.repository)
+      ) {
+        return toolError({
+          code: 'auth/forbidden-capability',
+          message: 'Repository is outside the granted project.',
+        })
+      }
       const result = await client.knowledge.knowledgeSources.list(
         config.organizationId,
         {
@@ -1136,11 +1216,16 @@ export function registerKnowledgeTools(
         }
       )
       if (result.error) return toolError(result.error)
+      const visible = grantRepos.repositoryIds
+        ? result.data.data.filter((row) =>
+            grantRepos.repositoryIds!.has(row.repositoryId)
+          )
+        : result.data.data
       return toolSuccess(
-        result.data.data
+        visible
           .map((row) => `${row.id} [${row.kind}, ${row.state}] ${row.path}`)
           .join('\n') || 'No knowledge sources.',
-        { sources: result.data.data, hasMore: result.data.has_more }
+        { sources: visible, hasMore: result.data.has_more }
       )
     })
   )
@@ -1156,14 +1241,33 @@ export function registerKnowledgeTools(
       annotations: read,
     },
     withToolErrorBoundary(async (args) => {
+      if (effectiveAuthorityRole(config) !== 'orchestrator') {
+        return toolError({
+          code: 'auth/forbidden-capability',
+          message:
+            "role may not call 'knowledge_source.get' (orchestrator authority required)",
+        })
+      }
       const denied = requireReadCapability(config, 'software.manage')
       if (denied) return denied
+      const grantRepos = await grantedRepositoryIds(client, config)
+      if (grantRepos.error) return grantRepos.error
       const result = await client.knowledge.knowledgeSources.retrieve(
         config.organizationId,
         args.id
       )
-      if (result.error) return toolError(result.error)
+      if (result.error) {
+        if (result.error.code === 'projects/knowledge-source-not-found')
+          return hiddenKnowledgeSourceError()
+        return toolError(result.error)
+      }
       const row = result.data
+      if (
+        grantRepos.repositoryIds &&
+        !grantRepos.repositoryIds.has(row.repositoryId)
+      ) {
+        return hiddenKnowledgeSourceError()
+      }
       return toolSuccess(
         `${row.id} [${row.kind}, ${row.state}] ${row.path} (${row.contentHash})`,
         { source: row }
@@ -1187,8 +1291,26 @@ export function registerKnowledgeTools(
       annotations: upsert,
     },
     withToolErrorBoundary(async (args) => {
+      if (effectiveAuthorityRole(config) !== 'orchestrator') {
+        return toolError({
+          code: 'auth/forbidden-capability',
+          message:
+            "role may not call 'knowledge_source.update' (orchestrator authority required)",
+        })
+      }
       const denied = requireWriteCapability(config, 'software.manage')
       if (denied) return denied
+      const grantRepos = await grantedRepositoryIds(client, config)
+      if (grantRepos.error) return grantRepos.error
+      if (
+        grantRepos.repositoryIds &&
+        !grantRepos.repositoryIds.has(args.repositoryId)
+      ) {
+        return toolError({
+          code: 'auth/forbidden-capability',
+          message: 'Repository is outside the granted project.',
+        })
+      }
       const result = await client.knowledge.knowledgeSources.upsert(
         config.organizationId,
         args

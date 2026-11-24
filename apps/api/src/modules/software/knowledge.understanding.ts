@@ -110,7 +110,12 @@ export async function entityUnderstanding(
       take: ISSUE_CAP,
     }),
     prisma.docsPage.findMany({
-      where: { tenantId, entityId: entity.id, archivedAt: null },
+      where: {
+        tenantId,
+        projectId: scope.projectId,
+        entityId: entity.id,
+        archivedAt: null,
+      },
       select: { id: true, title: true, unitKey: true },
       orderBy: { id: 'asc' },
       take: PAGE_CAP,

@@ -23,6 +23,7 @@ const sampleProject: Project = {
   description: 'Console application project',
   leadUserId: 'usr_lead',
   leadMembershipId: null,
+  visibility: 'organization',
   priority: 'none',
   startDatePrecision: 'day',
   targetDatePrecision: 'day',

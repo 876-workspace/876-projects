@@ -17,6 +17,7 @@ import {
 import { hasWriteScope, type Config } from './config.js'
 import { requireWriteCapability } from './authorization.js'
 import { toolError, toolSuccess, withToolErrorBoundary } from './format.js'
+import { authorizeProjectRef } from './knowledge-tools.js'
 
 const projectId = z
   .string()
@@ -83,9 +84,17 @@ export function registerSoftwareTools(
       annotations: read,
     },
     withToolErrorBoundary(async (args) => {
+      const auth = await authorizeProjectRef(
+        client,
+        config,
+        args.projectId,
+        'software.read',
+        'read'
+      )
+      if (auth.error) return auth.error
       const result = await client.software.list(
         config.organizationId,
-        args.projectId,
+        auth.projectId,
         args
       )
       if (result.error) return toolError(result.error)
@@ -113,9 +122,17 @@ export function registerSoftwareTools(
       annotations: read,
     },
     withToolErrorBoundary(async (args) => {
+      const auth = await authorizeProjectRef(
+        client,
+        config,
+        args.projectId,
+        'software.read',
+        'read'
+      )
+      if (auth.error) return auth.error
       const result = await client.software.detail(
         config.organizationId,
-        args.projectId,
+        auth.projectId,
         args.entityRef
       )
       if (result.error) return toolError(result.error)
@@ -163,9 +180,17 @@ export function registerSoftwareTools(
       annotations: read,
     },
     withToolErrorBoundary(async (args) => {
+      const auth = await authorizeProjectRef(
+        client,
+        config,
+        args.projectId,
+        'software.read',
+        'read'
+      )
+      if (auth.error) return auth.error
       const result = await client.software.list(
         config.organizationId,
-        args.projectId,
+        auth.projectId,
         { q: args.q, path: args.path, limit: 5 }
       )
       if (result.error) return toolError(result.error)
@@ -176,12 +201,12 @@ export function registerSoftwareTools(
             const [detail, rulesResult] = await Promise.all([
               client.software.detail(
                 config.organizationId,
-                args.projectId,
+                auth.projectId,
                 entity.id
               ),
               client.knowledge.statements.list(
                 config.organizationId,
-                args.projectId,
+                auth.projectId,
                 {
                   entity: entity.id,
                   intent: 'agreed',
@@ -252,7 +277,7 @@ export function registerSoftwareTools(
           })
         ),
         client.knowledge.glossaryTerms.list(config.organizationId, {
-          project: args.projectId,
+          project: auth.projectId,
           status: 'agreed',
           limit: 8,
         }),
@@ -509,9 +534,18 @@ export function registerSoftwareTools(
       annotations: read,
     },
     withToolErrorBoundary(async (args) => {
+      const auth = await authorizeProjectRef(
+        client,
+        config,
+        args.projectId,
+        'run.read',
+        'read',
+        args.runId ? { runId: args.runId } : undefined
+      )
+      if (auth.error) return auth.error
       const result = await client.software.changeTour(
         config.organizationId,
-        args.projectId,
+        auth.projectId,
         args.issueRef,
         args.runId
       )

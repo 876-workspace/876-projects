@@ -1,6 +1,9 @@
 import type { NextFunction, Request, RequestHandler, Response } from 'express'
 import { getSessionPrincipal } from '../../http/session-auth.js'
-import { isOperatorRead } from '../../http/authority.js'
+import {
+  hasNoPersonTeamIdentity,
+  isOperatorRead,
+} from '../../http/authority.js'
 import { sendProjectsError } from '../../http/result.js'
 import { prisma } from '../../db/index.js'
 import { SessionIdentityUnavailable } from '../../platform/identity-unavailable.js'
@@ -68,6 +71,8 @@ export async function resolveIssueTeamIdentity(
   res: Response
 ): Promise<IssueTeamIdentity | null> {
   if (isOperatorRead(req, res)) return null
+  const session = getSessionPrincipal(res)
+  if (!session && hasNoPersonTeamIdentity(req, res)) return null
   const organizationId = routeParam(req.params.organizationId)
   if (!organizationId) return null
   const flags = await resolveTeamFlags(organizationId)
@@ -75,12 +80,10 @@ export async function resolveIssueTeamIdentity(
   const tenant = await tenants.resolveTenant(organizationId)
   if (!tenant) return null
   const people = await loadCoreTeamPeople(organizationId)
-  const session = getSessionPrincipal(res)
+  const membershipId = req.header('x-actor-membership-id')?.trim()
   const matches = session
     ? people.filter((person) => person.userId === session.userId)
-    : people.filter(
-        (person) => person.membershipId === req.header('x-actor-membership-id')
-      )
+    : people.filter((person) => person.membershipId === membershipId)
   if (matches.length !== 1 || !matches[0].projectsAccess)
     throw new SessionIdentityUnavailable()
   return {

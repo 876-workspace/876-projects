@@ -481,6 +481,18 @@ export async function create(
   return { data: serializeProject(created, 0, []), error: null }
 }
 
+export async function resolveProjectRow(
+  tenantId: string,
+  projectIdOrKey: string
+): Promise<ProjectRow | null> {
+  return (
+    (await resolveProject(tenantId, projectIdOrKey)) ??
+    (!projectIdOrKey.startsWith('prj_')
+      ? await repository.retrieve(tenantId, projectIdOrKey)
+      : null)
+  )
+}
+
 export async function retrieve(
   organizationId: string,
   projectId: string,
@@ -488,7 +500,7 @@ export async function retrieve(
 ): Promise<ServiceResult<SerializedProject>> {
   const resolved = await resolveTenant(organizationId)
   if (resolved.error !== null) return { data: null, error: resolved.error }
-  const row = await repository.retrieve(resolved.tenant.id, projectId)
+  const row = await resolveProjectRow(resolved.tenant.id, projectId)
   if (!row) return { data: null, error: getError('projects/project-not-found') }
   if (actor && actor.kind !== 'service' && row.visibility === 'private') {
     const { canReadProject } = await import('../software/knowledge.actor.js')

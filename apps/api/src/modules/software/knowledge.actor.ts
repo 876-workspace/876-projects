@@ -21,6 +21,8 @@ export type KnowledgeActor = {
   delegatedProjectId: string | null
   /** Team-enforced readable project IDs for organization-level reads, when active. */
   readableProjectIds?: ReadonlySet<string> | null
+  /** Team-enforced editable project IDs for organization-level writes, when active. */
+  editableProjectIds?: ReadonlySet<string> | null
 }
 
 const WRITABLE_PROJECT_ROLES = new Set(['lead', 'editor', 'member'])
@@ -28,8 +30,13 @@ const WRITABLE_PROJECT_ROLES = new Set(['lead', 'editor', 'member'])
 export function actorFromRequest(
   req: Request,
   res: Response,
-  readableProjectIds: ReadonlySet<string> | null = null
+  readableProjectIds: ReadonlySet<string> | null = null,
+  editableProjectIds: ReadonlySet<string> | null = null
 ): KnowledgeActor {
+  const scopeSets = {
+    ...(readableProjectIds ? { readableProjectIds } : {}),
+    ...(editableProjectIds ? { editableProjectIds } : {}),
+  }
   const delegation = res.locals.projectsDelegation as
     | { executionId?: string; claims?: { projectId?: string | null } }
     | undefined
@@ -39,7 +46,7 @@ export function actorFromRequest(
       userId: null,
       executionId: delegation.executionId ?? null,
       delegatedProjectId: delegation.claims?.projectId ?? null,
-      ...(readableProjectIds ? { readableProjectIds } : {}),
+      ...scopeSets,
     }
   }
   const session = getSessionPrincipal(res)
@@ -49,7 +56,7 @@ export function actorFromRequest(
       userId: session.userId,
       executionId: null,
       delegatedProjectId: null,
-      ...(readableProjectIds ? { readableProjectIds } : {}),
+      ...scopeSets,
     }
   }
   // Service-tier credentials never attest a person via caller headers or body
@@ -66,7 +73,7 @@ export function actorFromRequest(
     userId: null,
     executionId,
     delegatedProjectId: null,
-    ...(readableProjectIds ? { readableProjectIds } : {}),
+    ...scopeSets,
   }
 }
 
@@ -125,6 +132,8 @@ export async function canWriteProject(
       : { ok: false, error: getError('projects/project-not-found') }
   if (actor.readableProjectIds && !actor.readableProjectIds.has(project.id))
     return { ok: false, error: getError('projects/project-not-found') }
+  if (actor.editableProjectIds && !actor.editableProjectIds.has(project.id))
+    return { ok: false, error: getError('projects/forbidden') }
   if (actor.kind === 'service') return { ok: true }
   if (actor.userId === null)
     return project.visibility === 'private'

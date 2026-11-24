@@ -50,17 +50,17 @@ function withQuery(path: string, query: Query = {}) {
 
 /** Agreed behaviour: statements, examples, settings, lifecycles, changes, terms and sources. */
 export function createKnowledgeResource(runtime: Runtime) {
-  const get = <S extends z.ZodTypeAny>(
+  const get = <T>(
     path: string,
-    schema: S,
+    schema: z.ZodType<T>,
     options: RequestOptions = {}
   ) =>
     request(runtime, { method: 'GET', path, signal: options.signal }, schema)
-  const send = <S extends z.ZodTypeAny>(
+  const send = <T>(
     method: 'POST' | 'PATCH' | 'PUT',
     path: string,
     body: unknown,
-    schema: S,
+    schema: z.ZodType<T>,
     options: RequestOptions = {}
   ) => request(runtime, { method, path, body, signal: options.signal }, schema)
 

@@ -2,6 +2,7 @@ import type { SystemMap } from '@876/projects/contracts'
 import { systemMapSchema } from '@876/projects/contracts'
 import { getError } from '../../http/errors.js'
 import * as tenants from '../tenants/index.js'
+import { hiddenProjectIds, type KnowledgeActor } from './knowledge.actor.js'
 import * as repository from './software.repository.js'
 
 export const SYSTEM_MAP_MAX_APPLICATIONS = 200
@@ -47,14 +48,17 @@ function participantKeys(fields: Record<string, unknown>): string[] {
  */
 export async function systemMap(
   organizationId: string,
-  readableProjectIds: ReadonlySet<string> | null
+  readableProjectIds: ReadonlySet<string> | null,
+  actor?: KnowledgeActor
 ) {
   const tenant = await tenants.resolveTenant(organizationId)
   if (!tenant)
     return { data: null, error: getError('projects/tenant-not-found') }
+  const hidden = actor ? await hiddenProjectIds(tenant.id, actor) : []
   const projects = await repository.listSystemMapProjects(
     tenant.id,
-    readableProjectIds
+    readableProjectIds,
+    hidden
   )
   const projectById = new Map(projects.map((project) => [project.id, project]))
   const projectIds = [...projectById.keys()]

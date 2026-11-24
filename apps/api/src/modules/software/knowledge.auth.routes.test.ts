@@ -14,6 +14,9 @@ import {
 const mocks = vi.hoisted(() => ({
   verifySessionToken: vi.fn(),
   resolveSessionAccess: vi.fn(),
+  loadCoreTeamPeople: vi.fn(),
+  canReadTeamIssue: vi.fn(),
+  canEditTeamIssue: vi.fn(),
   effectiveModules: vi.fn(),
   verifyDelegationToken: vi.fn(),
   recordAuthenticatedExecutionActivity: vi.fn(),
@@ -98,6 +101,11 @@ vi.mock('../tenants/index.js', () => ({
 vi.mock('../projects/index.js', () => ({
   resolveProject: mocks.resolveProject,
   retrieve: mocks.retrieveProject,
+}))
+vi.mock('../teams/index.js', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../teams/index.js')>()),
+  canReadTeamIssue: mocks.canReadTeamIssue,
+  canEditTeamIssue: mocks.canEditTeamIssue,
 }))
 vi.mock('../delivery/delivery.delegation-service.js', () => ({
   verifyDelegationToken: mocks.verifyDelegationToken,
@@ -455,6 +463,19 @@ beforeEach(() => {
     })
   )
   mocks.resolveTeamFlags.mockResolvedValue(new Set())
+  mocks.loadCoreTeamPeople.mockResolvedValue([
+    {
+      userId: 'usr_verified',
+      membershipId: 'mem_verified',
+      organizationRole: 'staff',
+      status: 'active',
+      memberType: 'member',
+      projectsAccess: true,
+      permissions: ['projects.view', 'docs.maintain'],
+    },
+  ])
+  mocks.canReadTeamIssue.mockResolvedValue(true)
+  mocks.canEditTeamIssue.mockResolvedValue(true)
   mocks.effectiveModules.mockResolvedValue({
     data: ['documentation', 'projects'],
     error: null,
@@ -469,6 +490,7 @@ beforeEach(() => {
       ...providers.identity,
       verifySessionToken: mocks.verifySessionToken,
       resolveSessionAccess: mocks.resolveSessionAccess,
+      loadCoreTeamPeople: mocks.loadCoreTeamPeople,
     },
     entitlements: {
       resolveModules: async () => ['documentation', 'projects'],
@@ -1532,5 +1554,320 @@ describe('knowledge restricted-person rule over HTTP', () => {
       'projects/knowledge-person-required'
     )
     expect(mocks.prisma.softwareExample.updateMany).not.toHaveBeenCalled()
+  })
+
+  it('passes service keys without an actor and delegated workers through Team middlewares when enforcement is ON, while still checking persons (Blocker 1)', async () => {
+    const app = buildApp()
+    const serviceHeaders = { 'x-876-service-token': SERVICE_TOKEN }
+    const workerHeaders = { authorization: `Bearer ${WORKER_TOKEN}` }
+    const personHeaders = { authorization: `Bearer ${PERSON_TOKEN}` }
+    const understandingUrl = `/v1/organizations/${ORG}/projects/${PROJECT}/software-entities/late-fees/understanding`
+
+    mocks.resolveTeamFlags.mockResolvedValue(
+      new Set(['projects_team_access_enforcement'])
+    )
+    mocks.prisma.project.findMany.mockResolvedValue([
+      { id: PROJECT, tenantId: TENANT, visibility: 'organization' },
+    ])
+    mocks.prisma.projectTeam.findMany.mockResolvedValue([
+      { projectId: PROJECT, teamId: 'team_1' },
+    ])
+
+    // 1. Service key without x-actor-membership-id passes Team middleware (never 503).
+    expect((await request(app).get(stmtBase).set(serviceHeaders)).status).toBe(200)
+    expect((await request(app).get(understandingUrl).set(serviceHeaders)).status).toBe(200)
+    expect((await request(app).get(termBase).set(serviceHeaders)).status).toBe(200)
+    expect(
+      (
+        await request(app)
+          .post(stmtBase)
+          .set(serviceHeaders)
+          .send({
+            entity: 'late-fees',
+            kind: 'rule',
+            title: 'Service rule',
+            statement: 'Written by service key.',
+          })
+      ).status
+    ).toBe(201)
+    expect(mocks.loadCoreTeamPeople).not.toHaveBeenCalled()
+
+    // 2. Delegated worker (pjdt_) passes Team middleware (never 503).
+    expect((await request(app).get(stmtBase).set(workerHeaders)).status).toBe(200)
+    expect((await request(app).get(understandingUrl).set(workerHeaders)).status).toBe(200)
+    expect(
+      (await request(app).get(`${termBase}?project=${PROJECT}`).set(workerHeaders))
+        .status
+    ).toBe(200)
+    expect(
+      (
+        await request(app)
+          .post(stmtBase)
+          .set(workerHeaders)
+          .send({
+            entity: 'late-fees',
+            kind: 'rule',
+            title: 'Worker rule',
+            statement: 'Proposed by worker.',
+          })
+      ).status
+    ).toBe(201)
+    expect(mocks.loadCoreTeamPeople).not.toHaveBeenCalled()
+
+    // 3. Person WITHOUT Team access is denied by Team middleware.
+    mocks.canReadTeamIssue.mockResolvedValue(false)
+    mocks.canEditTeamIssue.mockResolvedValue(false)
+    expect((await request(app).get(stmtBase).set(personHeaders)).status).toBe(404)
+    expect((await request(app).get(understandingUrl).set(personHeaders)).status).toBe(404)
+    expect(
+      (await request(app).get(`${termBase}?project=${PROJECT}`).set(personHeaders))
+        .status
+    ).toBe(404)
+
+    // 4. Person WITH Team access passes both reads and writes.
+    mocks.canReadTeamIssue.mockResolvedValue(true)
+    mocks.canEditTeamIssue.mockResolvedValue(true)
+    expect((await request(app).get(stmtBase).set(personHeaders)).status).toBe(200)
+    expect((await request(app).get(understandingUrl).set(personHeaders)).status).toBe(200)
+    expect(
+      (
+        await request(app)
+          .post(stmtBase)
+          .set(personHeaders)
+          .send({
+            entity: 'late-fees',
+            kind: 'rule',
+            title: 'Person rule',
+            statement: 'Written by person with team access.',
+          })
+      ).status
+    ).toBe(201)
+  })
+
+  it('enforces Team EDIT access on glossary and knowledge-source writes under Team enforcement (Should fix 1)', async () => {
+    const app = buildApp()
+    const personHeaders = { authorization: `Bearer ${PERSON_TOKEN}` }
+
+    mocks.resolveTeamFlags.mockResolvedValue(
+      new Set(['projects_team_access_enforcement'])
+    )
+    mocks.prisma.project.findMany.mockResolvedValue([
+      { id: PROJECT, tenantId: TENANT, visibility: 'organization' },
+    ])
+    mocks.prisma.projectTeam.findMany.mockResolvedValue([
+      { projectId: PROJECT, teamId: 'team_readonly' },
+    ])
+    mocks.canReadTeamIssue.mockResolvedValue(true)
+    mocks.canEditTeamIssue.mockResolvedValue(false)
+
+    // Person with Team read-only access can read glossary terms...
+    expect(
+      (await request(app).get(`${termBase}?project=${PROJECT}`).set(personHeaders))
+        .status
+    ).toBe(200)
+
+    // ...but cannot create/update terms or upsert knowledge sources in that project.
+    const createRes = await request(app)
+      .post(termBase)
+      .set(personHeaders)
+      .send({ project: PROJECT, term: 'Fee', definition: 'A charge.' })
+    expect(createRes.status).toBe(403)
+    expect(createRes.body.error?.code).toBe('projects/forbidden')
+
+    const patchRes = await request(app)
+      .patch(`${termBase}/${TERM}`)
+      .set(personHeaders)
+      .send({ expectedRevision: 1, definition: 'Updated.' })
+    expect(patchRes.status).toBe(403)
+    expect(patchRes.body.error?.code).toBe('projects/forbidden')
+
+    const sourceRes = await request(app)
+      .put(`/v1/organizations/${ORG}/knowledge-sources`)
+      .set(personHeaders)
+      .send({
+        repositoryId: REPO_1,
+        path: 'docs/adr/001.md',
+        kind: 'adr',
+        contentHash: 'sha256:abc',
+      })
+    expect(sourceRes.status).toBe(403)
+    expect(sourceRes.body.error?.code).toBe('projects/forbidden')
+
+    // Granting Team edit access allows writes.
+    mocks.canEditTeamIssue.mockResolvedValue(true)
+    expect(
+      (
+        await request(app)
+          .post(termBase)
+          .set(personHeaders)
+          .send({ project: PROJECT, term: 'Fee', definition: 'A charge.' })
+      ).status
+    ).toBe(201)
+  })
+
+  it('protects person-reviewed BehaviourChange from agent rewrites and clears review on person substantive edits (Should fix 3)', async () => {
+    const app = buildApp()
+    const workerHeaders = { authorization: `Bearer ${WORKER_TOKEN}` }
+    const serviceHeaders = { 'x-876-service-token': SERVICE_TOKEN }
+    const personHeaders = { authorization: `Bearer ${PERSON_TOKEN}` }
+    const reviewedChange = {
+      ...baseChangeRow,
+      needsReview: false,
+      reviewedByUserId: 'usr_verified',
+      reviewedAt: NOW,
+    }
+
+    // Delegated worker and service key cannot rewrite a person-reviewed behaviour change.
+    mocks.prisma.behaviourChange.findFirst.mockResolvedValueOnce(reviewedChange)
+    const workerEdit = await request(app)
+      .patch(`${changeBase}/${CHANGE}`)
+      .set(workerHeaders)
+      .send({ summary: 'Tampered by worker', risk: 'low' })
+    expect(workerEdit.status).toBe(403)
+    expect(workerEdit.body.error?.code).toBe('projects/knowledge-person-required')
+
+    mocks.prisma.behaviourChange.findFirst.mockResolvedValueOnce(reviewedChange)
+    const serviceEdit = await request(app)
+      .patch(`${changeBase}/${CHANGE}`)
+      .set(serviceHeaders)
+      .send({ before: 'old', after: 'new', category: 'fixed' })
+    expect(serviceEdit.status).toBe(403)
+    expect(serviceEdit.body.error?.code).toBe('projects/knowledge-person-required')
+    expect(mocks.prisma.behaviourChange.update).not.toHaveBeenCalled()
+
+    // Person substantive edit without reviewed: true clears reviewedByUserId/reviewedAt and sets needsReview: true.
+    mocks.prisma.behaviourChange.findFirst.mockResolvedValueOnce(reviewedChange)
+    mocks.prisma.behaviourChange.update.mockResolvedValueOnce({
+      ...reviewedChange,
+      summary: 'Updated by person',
+      reviewedByUserId: null,
+      reviewedAt: null,
+      needsReview: true,
+    })
+    const personEdit = await request(app)
+      .patch(`${changeBase}/${CHANGE}`)
+      .set(personHeaders)
+      .send({ summary: 'Updated by person' })
+    expect(personEdit.status).toBe(200)
+    expect(mocks.prisma.behaviourChange.update).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({
+          summary: 'Updated by person',
+          reviewedByUserId: null,
+          reviewedAt: null,
+          needsReview: true,
+        }),
+      })
+    )
+  })
+
+  it('filters Team-restricted projects in entityUnderstanding and scopes docsPage to the project (Should fix 6)', async () => {
+    const app = buildApp()
+    const personHeaders = { authorization: `Bearer ${PERSON_TOKEN}` }
+
+    mocks.resolveTeamFlags.mockResolvedValue(
+      new Set(['projects_team_access_enforcement'])
+    )
+    mocks.prisma.project.findMany.mockResolvedValue([
+      { id: PROJECT, tenantId: TENANT, visibility: 'organization' },
+      { id: OTHER_PROJECT, tenantId: TENANT, visibility: 'organization' },
+    ])
+    mocks.prisma.projectTeam.findMany.mockImplementation(
+      async (args?: { where?: { projectId?: string } }) =>
+        args?.where?.projectId === PROJECT
+          ? [{ projectId: PROJECT, teamId: 'team_allowed' }]
+          : [
+              { projectId: PROJECT, teamId: 'team_allowed' },
+              { projectId: OTHER_PROJECT, teamId: 'team_denied' },
+            ]
+    )
+    mocks.canReadTeamIssue.mockImplementation(
+      async (_principal: unknown, teamId: string) => teamId === 'team_allowed'
+    )
+    mocks.prisma.decisionReference.findMany.mockResolvedValueOnce([
+      { decisionId: 'dec_team_restricted' },
+    ])
+    mocks.prisma.softwareEntityLink.findMany.mockResolvedValueOnce([
+      { subjectId: 'iss_team_restricted' },
+    ])
+
+    const res = await request(app)
+      .get(
+        `/v1/organizations/${ORG}/projects/${PROJECT}/software-entities/late-fees/understanding`
+      )
+      .set(personHeaders)
+    expect(res.status).toBe(200)
+    expect(mocks.prisma.softwareEntityRelation.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({
+          toEntity: { project: { id: { notIn: [OTHER_PROJECT] } } },
+        }),
+      })
+    )
+    expect(mocks.prisma.decision.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({
+          OR: [{ projectId: null }, { projectId: { notIn: [OTHER_PROJECT] } }],
+        }),
+      })
+    )
+    expect(mocks.prisma.issue.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({
+          OR: [{ projectId: null }, { projectId: { notIn: [OTHER_PROJECT] } }],
+        }),
+      })
+    )
+    expect(mocks.prisma.docsPage.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({
+          tenantId: TENANT,
+          projectId: PROJECT,
+          entityId: ENTITY,
+          archivedAt: null,
+        }),
+      })
+    )
+  })
+
+  it('short-circuits no-op PATCH on agreed glossary term and rejects upsertSetting expectedRevision on initial create (Nits)', async () => {
+    const app = buildApp()
+    const workerHeaders = { authorization: `Bearer ${WORKER_TOKEN}` }
+    const personHeaders = { authorization: `Bearer ${PERSON_TOKEN}` }
+
+    // 1. No-op PATCH ({ expectedRevision, note }) on an agreed glossary term does not bump revision or append history.
+    mocks.prisma.glossaryTerm.findFirst.mockResolvedValue({
+      ...baseTermRow,
+      status: 'agreed',
+      revision: 2,
+    })
+    const noopTerm = await request(app)
+      .patch(`${termBase}/${TERM}`)
+      .set(workerHeaders)
+      .send({ expectedRevision: 2, note: 'No-op note' })
+    expect(noopTerm.status).toBe(200)
+    expect(noopTerm.body.data.revision).toBe(2)
+    expect(mocks.prisma.glossaryTerm.updateMany).not.toHaveBeenCalled()
+    expect(mocks.prisma.glossaryTermRevision.create).not.toHaveBeenCalled()
+
+    // 2. upsertSetting with expectedRevision on initial create returns 409 conflict.
+    mocks.prisma.softwareEntity.findFirst.mockResolvedValueOnce({
+      id: ENTITY,
+      key: 'late-fee-enabled',
+      name: 'Late fee enabled',
+      kind: 'setting',
+    })
+    mocks.prisma.softwareSetting.findUnique.mockResolvedValueOnce(null)
+    const createConflict = await request(app)
+      .put(`/v1/organizations/${ORG}/projects/${PROJECT}/settings`)
+      .set(personHeaders)
+      .send({
+        entity: 'late-fee-enabled',
+        valueType: 'boolean',
+        expectedRevision: 3,
+      })
+    expect(createConflict.status).toBe(409)
+    expect(createConflict.body.error?.code).toBe('projects/knowledge-conflict')
+    expect(mocks.prisma.softwareSetting.create).not.toHaveBeenCalled()
   })
 })

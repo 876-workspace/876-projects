@@ -13,6 +13,7 @@ import {
 import { z } from 'zod'
 
 import { sendProjectsResult } from '../../http/result.js'
+import { READABLE_DOCS_PROJECT_IDS } from '../docs/docs-team-authorization.js'
 import { actorFromRequest } from './knowledge.actor.js'
 import * as parts from './knowledge.parts.js'
 import * as statements from './knowledge.statements.js'
@@ -248,10 +249,17 @@ export async function getLifecycle(req: Request, res: Response) {
 
 export async function understanding(req: Request, res: Response) {
   const params = withEntity.parse(req.params)
+  const readable = (res.locals as Record<string, unknown>)[
+    READABLE_DOCS_PROJECT_IDS
+  ]
   return sendProjectsResult(
     res,
     await entityUnderstanding(
-      actorFromRequest(req, res),
+      actorFromRequest(
+        req,
+        res,
+        readable instanceof Set ? (readable as ReadonlySet<string>) : null
+      ),
       params.organizationId,
       params.projectId,
       params.entityRef

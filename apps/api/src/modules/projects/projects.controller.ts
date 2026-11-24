@@ -4,7 +4,11 @@ import { getError } from '../../http/errors.js'
 
 import { sendProjectsList, sendProjectsResult } from '../../http/result.js'
 import { getSessionUserId } from '../../http/session-auth.js'
-import { actorFromRequest } from '../software/knowledge.actor.js'
+import {
+  actorFromRequest,
+  canReadProject,
+  canWriteProject,
+} from '../software/knowledge.actor.js'
 import * as labels from '../labels/index.js'
 import * as tenants from '../tenants/index.js'
 import type { ProjectActor } from './project-activity.js'
@@ -142,28 +146,80 @@ export async function removeMember(req: Request, res: Response) {
   return sendProjectsResult(res, result)
 }
 
-async function ownedProject(organizationId: string, projectId: string) {
+async function ownedProject(
+  req: Request,
+  res: Response,
+  organizationId: string,
+  projectRef: string,
+  access: 'read' | 'write' = 'read'
+) {
   const tenant = await tenants.resolveTenant(organizationId)
   if (!tenant)
-    return { tenantId: null, error: getError('projects/tenant-not-found') }
-  return { tenantId: tenant.id, error: null }
+    return {
+      tenantId: null,
+      project: null,
+      error: getError('projects/tenant-not-found'),
+    }
+  const project = await service.resolveProjectRow(tenant.id, projectRef)
+  if (!project)
+    return {
+      tenantId: null,
+      project: null,
+      error: getError('projects/project-not-found'),
+    }
+  const actor = actorFromRequest(req, res)
+  if (actor.kind !== 'service') {
+    const scopeRow = {
+      id: project.id,
+      tenantId: project.tenantId ?? tenant.id,
+      visibility: project.visibility ?? 'organization',
+    }
+    if (access === 'write') {
+      const writeAccess = await canWriteProject(scopeRow, actor)
+      if (!writeAccess.ok)
+        return { tenantId: null, project: null, error: writeAccess.error }
+    } else if (
+      (scopeRow.visibility === 'private' || actor.delegatedProjectId) &&
+      !(await canReadProject(scopeRow, actor))
+    ) {
+      return {
+        tenantId: null,
+        project: null,
+        error: getError('projects/project-not-found'),
+      }
+    }
+  }
+  return { tenantId: tenant.id, project, error: null }
 }
 
 export async function overview(req: Request, res: Response) {
   const params = projectParamsSchema.parse(req.params)
+  const owner = await ownedProject(
+    req,
+    res,
+    params.organizationId,
+    params.projectId
+  )
+  if (owner.error)
+    return sendProjectsResult(res, { data: null, error: owner.error })
   return sendProjectsResult(
     res,
-    await getProjectOverview(params.organizationId, params.projectId)
+    await getProjectOverview(params.organizationId, owner.project.id)
   )
 }
 
 export async function runsRollup(req: Request, res: Response) {
   const params = projectParamsSchema.parse(req.params)
   const query = projectRunsRollupQuerySchema.parse(req.query)
-  const owner = await ownedProject(params.organizationId, params.projectId)
+  const owner = await ownedProject(
+    req,
+    res,
+    params.organizationId,
+    params.projectId
+  )
   if (owner.error)
     return sendProjectsResult(res, { data: null, error: owner.error })
-  const result = await getProjectRunsRollup(owner.tenantId, params.projectId, {
+  const result = await getProjectRunsRollup(owner.tenantId, owner.project.id, {
     teamId: query.team,
     issueId: query.issue,
     agent: query.agent,
@@ -181,12 +237,17 @@ export async function runsRollup(req: Request, res: Response) {
 
 export async function verificationRollup(req: Request, res: Response) {
   const params = projectParamsSchema.parse(req.params)
-  const owner = await ownedProject(params.organizationId, params.projectId)
+  const owner = await ownedProject(
+    req,
+    res,
+    params.organizationId,
+    params.projectId
+  )
   if (owner.error)
     return sendProjectsResult(res, { data: null, error: owner.error })
   const result = await getProjectVerificationRollup(
     owner.tenantId,
-    params.projectId
+    owner.project.id
   )
   return sendProjectsResult(
     res,
@@ -204,10 +265,15 @@ export async function verificationRollup(req: Request, res: Response) {
 
 export async function progress(req: Request, res: Response) {
   const params = projectParamsSchema.parse(req.params)
-  const owner = await ownedProject(params.organizationId, params.projectId)
+  const owner = await ownedProject(
+    req,
+    res,
+    params.organizationId,
+    params.projectId
+  )
   if (owner.error)
     return sendProjectsResult(res, { data: null, error: owner.error })
-  const data = await getProjectProgress(owner.tenantId, params.projectId)
+  const data = await getProjectProgress(owner.tenantId, owner.project.id)
   return sendProjectsResult(
     res,
     data
@@ -219,14 +285,19 @@ export async function progress(req: Request, res: Response) {
 export async function progressDrilldown(req: Request, res: Response) {
   const params = progressParamsSchema.parse(req.params)
   const query = progressDrilldownQuerySchema.parse(req.query)
-  const owner = await ownedProject(params.organizationId, params.projectId)
+  const owner = await ownedProject(
+    req,
+    res,
+    params.organizationId,
+    params.projectId
+  )
   if (owner.error)
     return sendProjectsResult(res, { data: null, error: owner.error })
   return sendProjectsResult(
     res,
     await getProjectProgressDrilldown(
       owner.tenantId,
-      params.projectId,
+      owner.project.id,
       params.dimension,
       query.bucket,
       query.limit
@@ -237,14 +308,19 @@ export async function progressDrilldown(req: Request, res: Response) {
 export async function progressHistory(req: Request, res: Response) {
   const params = projectParamsSchema.parse(req.params)
   const query = progressHistoryQuerySchema.parse(req.query)
-  const owner = await ownedProject(params.organizationId, params.projectId)
+  const owner = await ownedProject(
+    req,
+    res,
+    params.organizationId,
+    params.projectId
+  )
   if (owner.error)
     return sendProjectsResult(res, { data: null, error: owner.error })
   return sendProjectsResult(
     res,
     await getProjectProgressHistory(
       owner.tenantId,
-      params.projectId,
+      owner.project.id,
       query.days
     )
   )
@@ -252,18 +328,18 @@ export async function progressHistory(req: Request, res: Response) {
 
 export async function listLabels(req: Request, res: Response) {
   const params = projectParamsSchema.parse(req.params)
-  const owner = await ownedProject(params.organizationId, params.projectId)
+  const owner = await ownedProject(
+    req,
+    res,
+    params.organizationId,
+    params.projectId
+  )
   if (owner.error)
     return sendProjectsResult(res, { data: null, error: owner.error })
-  if (!(await service.projectExists(owner.tenantId, params.projectId)))
-    return sendProjectsResult(res, {
-      data: null,
-      error: getError('projects/project-not-found'),
-    })
   const { labels: items, total } = await labels.listEntityLabels(
     owner.tenantId,
     'project',
-    params.projectId
+    owner.project.id
   )
   return sendProjectsList(
     res,
@@ -278,18 +354,16 @@ export async function listLabels(req: Request, res: Response) {
 export async function setLabels(req: Request, res: Response) {
   const params = projectParamsSchema.parse(req.params)
   const body = projectLabelsBodySchema.parse(req.body)
-  const owner = await ownedProject(params.organizationId, params.projectId)
+  const owner = await ownedProject(
+    req,
+    res,
+    params.organizationId,
+    params.projectId,
+    'write'
+  )
   if (owner.error)
     return sendProjectsResult(res, { data: null, error: owner.error })
-  const project = await service.resolveProject(
-    owner.tenantId,
-    params.projectId
-  )
-  if (!project)
-    return sendProjectsResult(res, {
-      data: null,
-      error: getError('projects/project-not-found'),
-    })
+  const project = owner.project
   if (
     body.expectedRevision !== undefined &&
     project.revision !== body.expectedRevision
@@ -309,7 +383,7 @@ export async function setLabels(req: Request, res: Response) {
   const result = await labels.setEntityLabels(
     owner.tenantId,
     'project',
-    params.projectId,
+    project.id,
     body.labelIds
   )
   if (result.error) return sendProjectsResult(res, result)

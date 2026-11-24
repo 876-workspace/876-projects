@@ -11,6 +11,11 @@ const mocks = vi.hoisted(() => ({
   people: vi.fn(),
   approve: vi.fn(),
   detail: vi.fn(),
+  resolveProject: vi.fn(),
+  projectMember: vi.fn(),
+}))
+vi.mock('../../../db/index.js', () => ({
+  prisma: { projectMember: { findFirst: mocks.projectMember } },
 }))
 vi.mock('../../../platform/team-identity.js', () => ({
   loadCoreTeamPeople: mocks.people,
@@ -19,7 +24,7 @@ vi.mock('../../tenants/index.js', () => ({
   resolveTenant: vi.fn(async () => ({ id: 'tenant' })),
 }))
 vi.mock('../../projects/index.js', () => ({
-  resolveProject: vi.fn(async () => ({ id: 'project' })),
+  resolveProject: mocks.resolveProject,
 }))
 vi.mock('../docs.repository.js', () => ({
   resolvePageRef: vi.fn(async () => ({ page: { id: 'page' } })),
@@ -100,6 +105,12 @@ beforeEach(() => {
       memberType: 'member',
     },
   ])
+  mocks.resolveProject.mockResolvedValue({
+    id: 'project',
+    tenantId: 'tenant',
+    visibility: 'organization',
+  })
+  mocks.projectMember.mockResolvedValue(null)
   mocks.approve.mockResolvedValue('approved')
   mocks.detail.mockResolvedValue({
     data: {
@@ -166,4 +177,36 @@ it('returns an identity outage without publishing when the person directory is u
   expect(result.status).toBe(503)
   expect(result.body.error?.code).toBe('projects/identity-unavailable')
   expect(mocks.approve).not.toHaveBeenCalled()
+})
+
+it('hides private-project approval from non-members (404), blocks viewers (403), and passes actor to retrieveDetail (Should fix 2)', async () => {
+  mocks.resolveProject.mockResolvedValue({
+    id: 'project',
+    tenantId: 'tenant',
+    visibility: 'private',
+  })
+  mocks.projectMember.mockResolvedValueOnce(null)
+  const nonMember = await post({ authorization: 'Bearer person' })
+  expect(nonMember.status).toBe(404)
+  expect(nonMember.body.error?.code).toBe('projects/project-not-found')
+  expect(mocks.approve).not.toHaveBeenCalled()
+  expect(mocks.detail).not.toHaveBeenCalled()
+
+  mocks.projectMember.mockResolvedValueOnce({ id: 'pm_v', role: 'viewer' })
+  const viewer = await post({ authorization: 'Bearer person' })
+  expect(viewer.status).toBe(403)
+  expect(viewer.body.error?.code).toBe('projects/forbidden')
+  expect(mocks.approve).not.toHaveBeenCalled()
+
+  mocks.projectMember.mockResolvedValueOnce({ id: 'pm_m', role: 'member' })
+  const member = await post({ authorization: 'Bearer person' })
+  expect(member.status).toBe(200)
+  expect(mocks.detail).toHaveBeenCalledWith(
+    'org',
+    'project',
+    'page',
+    expect.objectContaining({
+      actor: expect.objectContaining({ kind: 'person', userId: 'user' }),
+    })
+  )
 })

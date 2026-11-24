@@ -56,6 +56,15 @@ function app() {
     (_req, res) =>
       res.json({ readable: [...(res.locals.readableDocsProjectIds ?? [])] })
   )
+  application.post(
+    '/:organizationId/glossary-terms',
+    organizationDocsTeamAuthorization(),
+    (_req, res) =>
+      res.json({
+        readable: [...(res.locals.readableDocsProjectIds ?? [])],
+        editable: [...(res.locals.editableDocsProjectIds ?? [])],
+      })
+  )
   return application
 }
 
@@ -138,6 +147,33 @@ describe('Docs Team authorization', () => {
     expect(response.status).toBe(404)
     expect(canEditTeamIssue).toHaveBeenCalledTimes(2)
     expect(canReadTeamIssue).not.toHaveBeenCalled()
+  })
+
+  it('populates editableDocsProjectIds using canEditTeamIssue on organization-level writes (Should fix 1)', async () => {
+    prisma.project.findMany.mockResolvedValue([
+      { id: 'prj_readonly' },
+      { id: 'prj_editable' },
+      { id: 'prj_hidden' },
+    ])
+    prisma.projectTeam.findMany.mockResolvedValue([
+      { projectId: 'prj_readonly', teamId: 'team_ro' },
+      { projectId: 'prj_editable', teamId: 'team_rw' },
+      { projectId: 'prj_hidden', teamId: 'team_none' },
+    ])
+    canReadTeamIssue.mockImplementation(
+      async (_principal: unknown, teamId: string) =>
+        teamId === 'team_ro' || teamId === 'team_rw'
+    )
+    canEditTeamIssue.mockImplementation(
+      async (_principal: unknown, teamId: string) => teamId === 'team_rw'
+    )
+
+    const response = await request('/org_1/glossary-terms', 'POST')
+    expect(response.status).toBe(200)
+    expect(await response.json()).toEqual({
+      readable: ['prj_readonly', 'prj_editable'],
+      editable: ['prj_editable'],
+    })
   })
 })
 

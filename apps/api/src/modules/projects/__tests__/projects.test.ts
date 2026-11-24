@@ -677,4 +677,31 @@ describe('projects service', () => {
     expect(result.error?.code).toBe('projects/tenant-not-found')
     expect(repository.retrieve).not.toHaveBeenCalled()
   })
+
+  it('retrieves projects by opaque id or project key through the real service (Blocker 3)', async () => {
+    // Repository retrieve matches strictly by id; retrieveByKey matches strictly by uppercase key.
+    repository.retrieve.mockImplementation(async (_tenantId: string, id: string) =>
+      id === mockProjectRow.id ? mockProjectRow : null
+    )
+    repository.retrieveByKey.mockImplementation(
+      async (_tenantId: string, key: string) =>
+        key === mockProjectRow.key ? mockProjectRow : null
+    )
+
+    const byId = await service.retrieve('org_test_1', mockProjectRow.id)
+    expect(byId.error).toBeNull()
+    expect(byId.data?.id).toBe(mockProjectRow.id)
+
+    const byUpperKey = await service.retrieve('org_test_1', 'CONSOLE')
+    expect(byUpperKey.error).toBeNull()
+    expect(byUpperKey.data?.id).toBe(mockProjectRow.id)
+
+    const byLowerKey = await service.retrieve('org_test_1', 'console')
+    expect(byLowerKey.error).toBeNull()
+    expect(byLowerKey.data?.id).toBe(mockProjectRow.id)
+
+    const missing = await service.retrieve('org_test_1', 'UNKNOWN')
+    expect(missing.data).toBeNull()
+    expect(missing.error?.code).toBe('projects/project-not-found')
+  })
 })

@@ -10,18 +10,22 @@ import {
 import { z } from 'zod'
 
 import { sendProjectsResult } from '../../http/result.js'
-import { READABLE_DOCS_PROJECT_IDS } from '../docs/docs-team-authorization.js'
+import {
+  EDITABLE_DOCS_PROJECT_IDS,
+  READABLE_DOCS_PROJECT_IDS,
+} from '../docs/docs-team-authorization.js'
 import { actorFromRequest } from '../software/knowledge.actor.js'
 import * as service from './glossary.service.js'
 
 function glossaryActor(req: Request, res: Response) {
-  const readable = (res.locals as Record<string, unknown>)[
-    READABLE_DOCS_PROJECT_IDS
-  ]
+  const locals = res.locals as Record<string, unknown>
+  const readable = locals[READABLE_DOCS_PROJECT_IDS]
+  const editable = locals[EDITABLE_DOCS_PROJECT_IDS]
   return actorFromRequest(
     req,
     res,
-    readable instanceof Set ? (readable as ReadonlySet<string>) : null
+    readable instanceof Set ? (readable as ReadonlySet<string>) : null,
+    editable instanceof Set ? (editable as ReadonlySet<string>) : null
   )
 }
 

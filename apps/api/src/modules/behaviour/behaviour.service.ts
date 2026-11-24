@@ -163,6 +163,31 @@ export async function updateBehaviourChange(
     return { data: null, error: getError('projects/behaviour-change-not-found') }
   const found = await links(scope, patch)
   if ('error' in found && found.error) return { data: null, error: found.error }
+  const nextEntityId =
+    patch.entity !== undefined && 'entityId' in found
+      ? found.entityId
+      : current.entityId
+  const nextStatementId =
+    patch.statement !== undefined && 'statementId' in found
+      ? found.statementId
+      : current.statementId
+  const contentChanged =
+    (patch.category !== undefined && patch.category !== current.category) ||
+    (patch.summary !== undefined && patch.summary !== current.summary) ||
+    (patch.before !== undefined && patch.before !== current.before) ||
+    (patch.after !== undefined && patch.after !== current.after) ||
+    (patch.risk !== undefined && patch.risk !== current.risk) ||
+    (patch.pullRequest !== undefined &&
+      patch.pullRequest !== current.pullRequest) ||
+    (patch.commit !== undefined && patch.commit !== current.commit) ||
+    (patch.issueId !== undefined && patch.issueId !== current.issueId) ||
+    nextEntityId !== current.entityId ||
+    nextStatementId !== current.statementId
+  // Once a person reviews a behaviour change, only a person may alter its substance (D02).
+  if (current.reviewedAt !== null && contentChanged) {
+    const refusal = requirePerson(actor)
+    if (refusal) return { data: null, error: refusal }
+  }
   const at = toDbUnixSeconds(nowUnixSeconds())
   const row = await prisma.$transaction(async (tx) => {
     const updated = await tx.behaviourChange.update({
@@ -186,6 +211,16 @@ export async function updateBehaviourChange(
           : {}),
         ...(patch.statement !== undefined && 'statementId' in found
           ? { statementId: found.statementId }
+          : {}),
+        // Altering a reviewed change invalidates the earlier review unless re-reviewed in the same patch.
+        ...(contentChanged &&
+        current.reviewedAt !== null &&
+        patch.reviewed === undefined
+          ? {
+              reviewedByUserId: null,
+              reviewedAt: null,
+              ...(patch.needsReview === undefined ? { needsReview: true } : {}),
+            }
           : {}),
         ...(patch.reviewed !== undefined
           ? patch.reviewed && isPerson(actor)

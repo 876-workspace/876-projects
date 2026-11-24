@@ -119,4 +119,77 @@ describe('software relation tool input', () => {
     expect(text).toContain('Warning: could not load agreed rules for Billing: Statements denied')
     expect(text).toContain('Warning: could not load glossary terms: Glossary denied')
   })
+
+  it('denies cross-project reads for a worker principal on software_entity.list, software_entity.get, context.docs, and change_tour.get with zero API calls (Should fix 4)', async () => {
+    const { client } = createClient()
+    const tools = new Map<
+      string,
+      {
+        inputSchema: z.ZodType
+        handler: (args: never) => Promise<{
+          isError?: boolean
+          structuredContent?: { error?: { code?: string } }
+        }>
+      }
+    >()
+    const workerConfig = {
+      ...config,
+      principal: {
+        role: 'worker' as const,
+        grant: {
+          executionId: 'exec_w1',
+          projectId: 'proj_a',
+          runId: 'run_a',
+          issueIds: ['iss_a'],
+        },
+        capabilities: null,
+        expiresAt: 4_000_000_000,
+      },
+    }
+    registerSoftwareTools(
+      {
+        registerTool(
+          name: string,
+          definition: { inputSchema: z.ZodType },
+          handler: (args: never) => Promise<unknown>
+        ) {
+          tools.set(name, {
+            inputSchema: definition.inputSchema,
+            handler: handler as never,
+          })
+        },
+      } as never,
+      client,
+      workerConfig
+    )
+    const listSpy = vi.spyOn(client.software, 'list')
+    const detailSpy = vi.spyOn(client.software, 'detail')
+    const tourSpy = vi.spyOn(client.software, 'changeTour')
+    const stmtSpy = vi.spyOn(client.knowledge.statements, 'list')
+    const termSpy = vi.spyOn(client.knowledge.glossaryTerms, 'list')
+
+    for (const [name, rawArgs] of [
+      ['software_entity.list', { projectId: 'proj_b' }],
+      ['software_entity.get', { projectId: 'proj_b', entityRef: 'billing' }],
+      ['context.docs', { projectId: 'proj_b', q: 'billing' }],
+      ['change_tour.get', { projectId: 'proj_b', issueRef: 'ISS-1' }],
+      [
+        'change_tour.get',
+        { projectId: 'proj_a', issueRef: 'ISS-1', runId: 'run_b' },
+      ],
+    ] as const) {
+      const tool = tools.get(name)!
+      const res = await tool.handler(tool.inputSchema.parse(rawArgs) as never)
+      expect(res.isError, `${name} ${JSON.stringify(rawArgs)}`).toBe(true)
+      expect(res.structuredContent?.error?.code).toBe(
+        'auth/forbidden-capability'
+      )
+    }
+
+    expect(listSpy).not.toHaveBeenCalled()
+    expect(detailSpy).not.toHaveBeenCalled()
+    expect(tourSpy).not.toHaveBeenCalled()
+    expect(stmtSpy).not.toHaveBeenCalled()
+    expect(termSpy).not.toHaveBeenCalled()
+  })
 })

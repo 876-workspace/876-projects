@@ -251,7 +251,7 @@ model GlossaryTerm {
 
   tenant          Tenant                 @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   project         Project?               @relation(fields: [tenantId, projectId], references: [tenantId, id], onDelete: Cascade)
-  knowledgeSource KnowledgeSource?       @relation(fields: [tenantId, knowledgeSourceId], references: [tenantId, id], onDelete: Cascade)
+  knowledgeSource KnowledgeSource?       @relation(fields: [tenantId, knowledgeSourceId], references: [tenantId, id], onDelete: SetNull)
   revisions       GlossaryTermRevision[]
 
   @@unique([tenantId, id])

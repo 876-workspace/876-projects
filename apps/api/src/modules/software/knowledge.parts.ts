@@ -345,9 +345,8 @@ export async function upsertSetting(
         where: { tenantId_entityId: { tenantId: scope.tenantId, entityId: entity.id } },
       })
       if (
-        current &&
         input.expectedRevision !== undefined &&
-        current.revision !== input.expectedRevision
+        (!current || current.revision !== input.expectedRevision)
       )
         return { error: getError('projects/knowledge-conflict') }
       const values = {

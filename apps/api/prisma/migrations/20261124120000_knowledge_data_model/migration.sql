@@ -548,11 +548,11 @@ FROM dependency_map m WHERE m."id" = d."id";
 DELETE FROM "projects_briefs" WHERE "id" IN (SELECT "id" FROM brief_fold);
 DROP TABLE IF EXISTS pg_temp.dependency_map, pg_temp.brief_revision_seed, pg_temp.brief_fold;
 
--- A phase keeps one top-level Brief; any other unlinked Brief in it becomes a child of the earliest.
+-- A phase keeps one top-level Brief per Run (and one run-less draft Brief); any other unlinked Brief in that (run_id, phase_id) becomes a child of the earliest.
 UPDATE "projects_briefs" b SET "parent_brief_id" = top.first_id
 FROM (
-  SELECT "id", first_value("id") OVER (PARTITION BY "phase_id" ORDER BY "created_at", "id") AS first_id,
-    row_number() OVER (PARTITION BY "phase_id" ORDER BY "created_at", "id") AS rn
+  SELECT "id", first_value("id") OVER (PARTITION BY "run_id", "phase_id" ORDER BY "created_at", "id") AS first_id,
+    row_number() OVER (PARTITION BY "run_id", "phase_id" ORDER BY "created_at", "id") AS rn
   FROM "projects_briefs" WHERE "phase_id" IS NOT NULL AND "parent_brief_id" IS NULL) top
 WHERE b."id" = top."id" AND top.rn > 1;
 
@@ -774,7 +774,7 @@ ALTER TABLE "projects_glossary_terms" ADD CONSTRAINT "projects_glossary_terms_te
 ALTER TABLE "projects_glossary_terms" ADD CONSTRAINT "projects_glossary_terms_tenant_id_project_id_fkey" FOREIGN KEY ("tenant_id", "project_id") REFERENCES "projects_projects"("tenant_id", "id") ON DELETE CASCADE ON UPDATE CASCADE;
 
 -- AddForeignKey
-ALTER TABLE "projects_glossary_terms" ADD CONSTRAINT "projects_glossary_terms_tenant_id_knowledge_source_id_fkey" FOREIGN KEY ("tenant_id", "knowledge_source_id") REFERENCES "projects_knowledge_sources"("tenant_id", "id") ON DELETE CASCADE ON UPDATE CASCADE;
+ALTER TABLE "projects_glossary_terms" ADD CONSTRAINT "projects_glossary_terms_tenant_id_knowledge_source_id_fkey" FOREIGN KEY ("tenant_id", "knowledge_source_id") REFERENCES "projects_knowledge_sources"("tenant_id", "id") ON DELETE SET NULL ("knowledge_source_id") ON UPDATE CASCADE;
 
 -- AddForeignKey
 ALTER TABLE "projects_glossary_term_revisions" ADD CONSTRAINT "projects_glossary_term_revisions_tenant_id_fkey" FOREIGN KEY ("tenant_id") REFERENCES "projects_tenants"("id") ON DELETE CASCADE ON UPDATE CASCADE;
@@ -836,8 +836,10 @@ ALTER TABLE "projects_briefs" ADD CONSTRAINT "projects_briefs_run_or_phase_check
   CHECK ("run_id" IS NOT NULL OR "phase_id" IS NOT NULL);
 ALTER TABLE "projects_briefs" ADD CONSTRAINT "projects_briefs_current_revision_check" CHECK ("current_revision" >= 1);
 ALTER TABLE "projects_brief_revisions" ADD CONSTRAINT "projects_brief_revisions_revision_check" CHECK ("revision" >= 1);
-CREATE UNIQUE INDEX "projects_briefs_phase_root_key" ON "projects_briefs"("phase_id")
-  WHERE "phase_id" IS NOT NULL AND "parent_brief_id" IS NULL;
+CREATE UNIQUE INDEX "projects_briefs_phase_root_key" ON "projects_briefs"("run_id", "phase_id")
+  WHERE "run_id" IS NOT NULL AND "phase_id" IS NOT NULL AND "parent_brief_id" IS NULL;
+CREATE UNIQUE INDEX "projects_briefs_phase_draft_root_key" ON "projects_briefs"("phase_id")
+  WHERE "run_id" IS NULL AND "phase_id" IS NOT NULL AND "parent_brief_id" IS NULL;
 CREATE UNIQUE INDEX "projects_briefs_phase_key_key" ON "projects_briefs"("phase_id", "key")
   WHERE "run_id" IS NULL AND "phase_id" IS NOT NULL;
 ALTER TABLE "projects_phase_notes" ADD CONSTRAINT "projects_phase_notes_target_check"
@@ -903,6 +905,24 @@ ALTER TABLE "projects_glossary_terms" ADD CONSTRAINT "projects_glossary_terms_st
   CHECK ("status" IN ('proposed', 'agreed', 'retired'));
 ALTER TABLE "projects_glossary_terms" ADD CONSTRAINT "projects_glossary_terms_source_check"
   CHECK ("source" IN ('manual', 'git') AND (("source" = 'git') = ("knowledge_source_id" IS NOT NULL)));
+
+-- Deleting a KnowledgeSource (directly or via Repository deletion) converts its Git-sourced
+-- glossary terms into manual terms so terms and revision history survive repository removal,
+-- while keeping projects_glossary_terms_source_check satisfied.
+CREATE OR REPLACE FUNCTION projects_detach_glossary_terms_on_knowledge_source_delete()
+RETURNS trigger LANGUAGE plpgsql AS $$
+BEGIN
+  UPDATE "projects_glossary_terms"
+  SET "source" = 'manual', "knowledge_source_id" = NULL
+  WHERE "tenant_id" = OLD."tenant_id"
+    AND "knowledge_source_id" = OLD."id";
+  RETURN OLD;
+END;
+$$;
+DROP TRIGGER IF EXISTS "projects_knowledge_sources_detach_glossary_terms_trigger" ON "projects_knowledge_sources";
+CREATE TRIGGER "projects_knowledge_sources_detach_glossary_terms_trigger"
+  BEFORE DELETE ON "projects_knowledge_sources"
+  FOR EACH ROW EXECUTE FUNCTION projects_detach_glossary_terms_on_knowledge_source_delete();
 ALTER TABLE "projects_glossary_term_revisions" ADD CONSTRAINT "projects_glossary_term_revisions_status_check"
   CHECK ("status" IN ('proposed', 'agreed', 'retired'));
 CREATE UNIQUE INDEX "projects_glossary_terms_shared_term_key" ON "projects_glossary_terms"("tenant_id", "context", lower("term"))

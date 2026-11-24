@@ -59,11 +59,15 @@ export function docsTeamAuthorization(): RequestHandler {
 }
 
 export const READABLE_DOCS_PROJECT_IDS = 'readableDocsProjectIds'
+export const EDITABLE_DOCS_PROJECT_IDS = 'editableDocsProjectIds'
 
 /**
- * Organization-level Docs reads: the same Team rule as {@link docsTeamAuthorization},
- * applied to every Project. Sets `res.locals.readableDocsProjectIds` to the ids of
- * the Projects the caller may read, or leaves it unset when Team access is not enforced.
+ * Organization-level Docs & knowledge routes: the same Team rule as
+ * {@link docsTeamAuthorization}, applied to every Project. Sets
+ * `res.locals.readableDocsProjectIds` to the ids of the Projects the caller
+ * may read, and on non-GET requests also sets `res.locals.editableDocsProjectIds`
+ * to the ids of the Projects the caller may edit. Leaves both unset when Team
+ * access is not enforced (or for non-person service/worker credentials).
  */
 export function organizationDocsTeamAuthorization(): RequestHandler {
   return async (req: Request, res: Response, next: NextFunction) => {
@@ -85,8 +89,11 @@ export function organizationDocsTeamAuthorization(): RequestHandler {
         where: { tenantId: identity.tenantId },
         select: { id: true },
       })
+      const isWrite = req.method !== 'GET'
       const readable = new Set<string>()
+      const editable = isWrite ? new Set<string>() : null
       const teamReadable = new Map<string, boolean>()
+      const teamEditable = new Map<string, boolean>()
       for (const { id } of projectRows) {
         const teams = teamsByProject.get(id) ?? []
         if (
@@ -94,7 +101,7 @@ export function organizationDocsTeamAuthorization(): RequestHandler {
           identity.flags.has('projects_issue_team_required')
         )
           continue
-        let allowed = true
+        let allowedRead = true
         for (const teamId of teams) {
           if (!teamReadable.has(teamId))
             teamReadable.set(
@@ -102,14 +109,34 @@ export function organizationDocsTeamAuthorization(): RequestHandler {
               await canReadTeamIssue(identity.principal, teamId)
             )
           if (!teamReadable.get(teamId)) {
-            allowed = false
+            allowedRead = false
             break
           }
         }
-        if (allowed) readable.add(id)
+        if (allowedRead) readable.add(id)
+        if (editable) {
+          let allowedEdit = allowedRead
+          if (allowedEdit) {
+            for (const teamId of teams) {
+              if (!teamEditable.has(teamId))
+                teamEditable.set(
+                  teamId,
+                  await canEditTeamIssue(identity.principal, teamId)
+                )
+              if (!teamEditable.get(teamId)) {
+                allowedEdit = false
+                break
+              }
+            }
+          }
+          if (allowedEdit) editable.add(id)
+        }
       }
       ;(res.locals as Record<string, unknown>)[READABLE_DOCS_PROJECT_IDS] =
         readable
+      if (editable)
+        (res.locals as Record<string, unknown>)[EDITABLE_DOCS_PROJECT_IDS] =
+          editable
       next()
     } catch (error) {
       if (error instanceof SessionIdentityUnavailable)

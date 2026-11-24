@@ -21,8 +21,9 @@ import {
 type Scope = { planId: string } | { phaseId: string }
 
 /**
- * A phase has one Brief without a parent; its edits are revisions of it.
- * Child Briefs (small steps) follow it.
+ * A phase has one top-level Brief per Run (without a parent); its edits are
+ * revisions of it, and retries on a new Run keep their own top-level Brief.
+ * Child Briefs (small steps) follow their parent.
  */
 export function selectCurrentBrief<
   T extends {

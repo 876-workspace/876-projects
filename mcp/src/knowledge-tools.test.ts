@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { connectedGateway, textOf } from './gateway/test-support.js'
+import { MCP_TOOL_POLICY } from './tool-policy.js'
 
 let closers: Array<() => Promise<void>> = []
 
@@ -548,29 +549,25 @@ describe('knowledge MCP resources (Phase 3)', () => {
           {
             object: 'projects.software-entity',
             id: 'swent_1',
-            tenantId: 'ten_1',
             projectId: 'prj_1',
             key: 'late-fees',
-            slug: 'late-fees',
             name: 'Late fees',
             aliases: [],
             kind: 'business-rule',
             profile: 'business-rule',
             summary: 'Calculates overdue charges.',
             lifecycle: 'active',
-            docDepth: 'standard',
+            docDepth: 'documented',
             reviewState: 'accepted',
             origin: 'manual',
             evidenceSource: 'human',
             confidence: 'high',
-            verificationState: 'verified',
+            verificationState: 'confirmed',
             parentEntityId: null,
             docPageId: null,
             attributes: null,
             clientVisible: false,
             revision: 1,
-            createdByUserId: null,
-            createdByExecutionId: null,
             archivedAt: null,
             createdAt: 1000,
             updatedAt: 1000,
@@ -682,5 +679,268 @@ describe('knowledge MCP resources (Phase 3)', () => {
     expect(text).toContain('Overdue invoice')
     expect(text.length).toBeLessThanOrEqual(8000)
     vi.unstubAllEnvs()
+  })
+
+  it('closes glossary_term.get/update existence oracle for workers (Should fix 4)', async () => {
+    const worker = await connectedGateway({
+      principal: {
+        role: 'worker',
+        grant: {
+          executionId: 'exec_w1',
+          projectId: 'prj_1',
+          runId: 'run_1',
+          issueIds: ['iss_1'],
+        },
+        capabilities: null,
+        expiresAt: 4_000_000_000,
+      },
+    })
+    closers.push(worker.close)
+
+    const retrieveTerm = vi.spyOn(
+      worker.operator.knowledge.glossaryTerms,
+      'retrieve'
+    )
+    const updateTerm = vi.spyOn(
+      worker.operator.knowledge.glossaryTerms,
+      'update'
+    )
+
+    // Missing term ID vs foreign-project term ID produce identical not-found errors on get.
+    retrieveTerm.mockResolvedValueOnce({
+      data: null,
+      error: {
+        code: 'projects/glossary-term-not-found',
+        message: 'The term could not be found.',
+      },
+    })
+    const missingGet = await worker.client.callTool({
+      name: 'projects_read',
+      arguments: {
+        resource: 'glossary_term',
+        action: 'get',
+        refs: ['glos_missing'],
+      },
+    })
+
+    retrieveTerm.mockResolvedValueOnce({
+      data: {
+        object: 'projects.glossary-term',
+        id: 'glos_foreign',
+        projectId: 'prj_other',
+        context: '',
+        term: 'Secret',
+        definition: 'Private term.',
+        avoid: [],
+        status: 'proposed',
+        source: 'manual',
+        knowledgeSourceId: null,
+        revision: 1,
+        createdAt: 1000,
+        updatedAt: 1000,
+      },
+      error: null,
+    })
+    const foreignGet = await worker.client.callTool({
+      name: 'projects_read',
+      arguments: {
+        resource: 'glossary_term',
+        action: 'get',
+        refs: ['glos_foreign'],
+      },
+    })
+    expect(missingGet.isError).toBe(true)
+    expect(foreignGet.isError).toBe(true)
+    expect(textOf(missingGet)).toContain('glos_missing: not found.')
+    expect(textOf(foreignGet)).toContain('glos_foreign: not found.')
+    expect(textOf(foreignGet)).not.toContain('auth/forbidden-capability')
+    expect(textOf(foreignGet).replaceAll('glos_foreign', '<id>')).toBe(
+      textOf(missingGet).replaceAll('glos_missing', '<id>')
+    )
+
+    // Missing term ID vs foreign-project term ID produce identical not-found errors on update.
+    retrieveTerm.mockResolvedValueOnce({
+      data: null,
+      error: {
+        code: 'projects/glossary-term-not-found',
+        message: 'The term could not be found.',
+      },
+    })
+    const missingUpdate = await worker.client.callTool({
+      name: 'projects_write',
+      arguments: {
+        resource: 'glossary_term',
+        action: 'update',
+        items: [
+          {
+            ref: 'glos_missing',
+            input: { expectedRevision: 1, definition: 'Probe' },
+          },
+        ],
+      },
+    })
+
+    retrieveTerm.mockResolvedValueOnce({
+      data: {
+        object: 'projects.glossary-term',
+        id: 'glos_foreign',
+        projectId: 'prj_other',
+        context: '',
+        term: 'Secret',
+        definition: 'Private term.',
+        avoid: [],
+        status: 'proposed',
+        source: 'manual',
+        knowledgeSourceId: null,
+        revision: 1,
+        createdAt: 1000,
+        updatedAt: 1000,
+      },
+      error: null,
+    })
+    const foreignUpdate = await worker.client.callTool({
+      name: 'projects_write',
+      arguments: {
+        resource: 'glossary_term',
+        action: 'update',
+        items: [
+          {
+            ref: 'glos_foreign',
+            input: { expectedRevision: 1, definition: 'Probe' },
+          },
+        ],
+      },
+    })
+    expect(missingUpdate.isError).toBe(true)
+    expect(foreignUpdate.isError).toBe(true)
+    expect(updateTerm).not.toHaveBeenCalled()
+    expect(textOf(foreignUpdate)).not.toContain('auth/forbidden-capability')
+    expect(textOf(foreignUpdate).replaceAll('glos_foreign', '<id>')).toBe(
+      textOf(missingUpdate).replaceAll('glos_missing', '<id>')
+    )
+  })
+
+  it('enforces grant.projectId and orchestrator policy on knowledge_source.* (Should fix 4)', async () => {
+    expect(MCP_TOOL_POLICY['knowledge_source.list']?.roles).toEqual([
+      'orchestrator',
+    ])
+    expect(MCP_TOOL_POLICY['knowledge_source.get']?.roles).toEqual([
+      'orchestrator',
+    ])
+
+    // Delegated orchestrator scoped to prj_1 can only list/get/update knowledge sources in prj_1's repositories.
+    const delegatedOrch = await connectedGateway({
+      principal: {
+        role: 'orchestrator',
+        grant: {
+          executionId: 'exec_orch1',
+          projectId: 'prj_1',
+          runId: 'run_1',
+          issueIds: ['iss_1'],
+        },
+        capabilities: null,
+        expiresAt: 4_000_000_000,
+      },
+    })
+    closers.push(delegatedOrch.close)
+
+    vi.spyOn(
+      delegatedOrch.operator.delivery.repositories,
+      'listByProject'
+    ).mockResolvedValue({
+      data: {
+        object: 'list',
+        data: [
+          {
+            object: 'projects.project-repository',
+            id: 'prepo_1',
+            tenantId: 'ten_1',
+            projectId: 'prj_1',
+            repositoryId: 'repo_granted',
+            createdAt: 1000,
+            updatedAt: 1000,
+          },
+        ],
+        has_more: false,
+        total_count: 1,
+        url: '/projects/prj_1/repositories',
+      },
+      error: null,
+    })
+    const upsertSource = vi.spyOn(
+      delegatedOrch.operator.knowledge.knowledgeSources,
+      'upsert'
+    )
+    const listSources = vi.spyOn(
+      delegatedOrch.operator.knowledge.knowledgeSources,
+      'list'
+    )
+    const getSource = vi.spyOn(
+      delegatedOrch.operator.knowledge.knowledgeSources,
+      'retrieve'
+    )
+
+    // Foreign repository filter denied on list without calling knowledgeSources.list.
+    const foreignList = await delegatedOrch.client.callTool({
+      name: 'projects_read',
+      arguments: {
+        resource: 'knowledge_source',
+        action: 'list',
+        filter: { repository: 'repo_foreign' },
+      },
+    })
+    expect(foreignList.isError).toBe(true)
+    expect(listSources).not.toHaveBeenCalled()
+
+    // Foreign repository denied on update without calling knowledgeSources.upsert.
+    const foreignUpsert = await delegatedOrch.client.callTool({
+      name: 'projects_write',
+      arguments: {
+        resource: 'knowledge_source',
+        action: 'update',
+        items: [
+          {
+            input: {
+              repositoryId: 'repo_foreign',
+              path: 'docs/secret.md',
+              kind: 'adr',
+              contentHash: 'sha256:sec',
+            },
+          },
+        ],
+      },
+    })
+    expect(foreignUpsert.isError).toBe(true)
+    expect(upsertSource).not.toHaveBeenCalled()
+
+    // Foreign repository source on get returns not-found.
+    getSource.mockResolvedValueOnce({
+      data: {
+        object: 'projects.knowledge-source',
+        id: 'ksrc_foreign',
+        repositoryId: 'repo_foreign',
+        path: 'docs/secret.md',
+        kind: 'adr',
+        recordType: null,
+        recordId: null,
+        contentHash: 'sha256:sec',
+        commit: null,
+        state: 'current',
+        lastSeenAt: 1000,
+        createdAt: 1000,
+        updatedAt: 1000,
+      },
+      error: null,
+    })
+    const foreignSourceGet = await delegatedOrch.client.callTool({
+      name: 'projects_read',
+      arguments: {
+        resource: 'knowledge_source',
+        action: 'get',
+        refs: ['ksrc_foreign'],
+      },
+    })
+    expect(foreignSourceGet.isError).toBe(true)
+    expect(textOf(foreignSourceGet)).toContain('ksrc_foreign: not found.')
   })
 })
