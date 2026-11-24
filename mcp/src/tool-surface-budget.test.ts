@@ -1,3 +1,6 @@
+import { mkdtempSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { Client } from '@modelcontextprotocol/client'
 import {
   InMemoryTransport,
@@ -60,8 +63,11 @@ async function connect() {
 }
 
 let close: (() => Promise<void>) | undefined
+let cleanCwd: string | undefined
 beforeEach(() => {
   setCurrentSession(undefined)
+  cleanCwd = mkdtempSync(join(tmpdir(), 'mcp-budget-cwd-'))
+  vi.spyOn(process, 'cwd').mockReturnValue(cleanCwd)
   for (const name of [
     'PROJECTS_BRIEF_ID',
     'PROJECTS_PROJECT_ID',
@@ -75,6 +81,10 @@ afterEach(async () => {
   vi.unstubAllEnvs()
   await close?.()
   close = undefined
+  if (cleanCwd) {
+    rmSync(cleanCwd, { recursive: true, force: true })
+    cleanCwd = undefined
+  }
 })
 
 const ok = (text: string): CallToolResult => ({

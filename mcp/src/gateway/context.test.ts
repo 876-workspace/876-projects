@@ -28,8 +28,12 @@ const orchestrator = {
 }
 
 let close: (() => Promise<void>) | undefined
+let cleanCwd: string | undefined
 beforeEach(() => {
   setCurrentSession(undefined)
+  // Isolate default cwd from the repository's `.876/project.json` (PROJ-137).
+  cleanCwd = mkdtempSync(join(tmpdir(), 'mcp-ctx-cwd-'))
+  vi.spyOn(process, 'cwd').mockReturnValue(cleanCwd)
   for (const name of [
     'PROJECTS_BRIEF_ID',
     'PROJECTS_PROJECT_ID',
@@ -43,6 +47,10 @@ afterEach(async () => {
   vi.unstubAllEnvs()
   await close?.()
   close = undefined
+  if (cleanCwd) {
+    rmSync(cleanCwd, { recursive: true, force: true })
+    cleanCwd = undefined
+  }
 })
 
 const ok = (

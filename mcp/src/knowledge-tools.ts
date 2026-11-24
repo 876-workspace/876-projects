@@ -269,7 +269,8 @@ export function registerKnowledgeTools(
   server.registerTool(
     'statement.history',
     {
-      description: 'Read previous revisions of a statement.',
+      description:
+        'Read previous revisions of a statement in a Project, including revision notes and timestamps.',
       inputSchema: z.strictObject({ projectId, id }),
       outputSchema: z.object({
         revisions: z.array(
@@ -438,7 +439,8 @@ export function registerKnowledgeTools(
   server.registerTool(
     'example.get',
     {
-      description: 'Read one concrete example.',
+      description:
+        'Read one concrete Given/When/Then example and its structured input and expected output.',
       inputSchema: z.strictObject({ projectId, id }),
       outputSchema: z.object({
         example: z.object({ id: z.string(), title: z.string() }),
@@ -655,7 +657,8 @@ export function registerKnowledgeTools(
   server.registerTool(
     'lifecycle.list',
     {
-      description: 'List lifecycle definitions in a Project.',
+      description:
+        'List lifecycle state and transition definitions across Software Entities in a Project.',
       inputSchema: z.strictObject({ projectId, limit, startingAfter }),
       outputSchema: z.object({
         lifecycles: z.array(z.object({ entityId: z.string() })),
@@ -845,7 +848,8 @@ export function registerKnowledgeTools(
   server.registerTool(
     'glossary_term.get',
     {
-      description: 'Read one glossary term.',
+      description:
+        'Read one glossary term, its plain-language definition, avoided words and revision metadata.',
       inputSchema: z.strictObject({ id }),
       outputSchema: z.object({
         term: z.object({ id: z.string(), term: z.string() }),
@@ -1054,7 +1058,8 @@ export function registerKnowledgeTools(
   server.registerTool(
     'behaviour_change.get',
     {
-      description: 'Read one behaviour change record.',
+      description:
+        'Read one plain-language behaviour change record, including before/after state and review status.',
       inputSchema: z.strictObject({ projectId, id }),
       outputSchema: z.object({
         change: z.object({ id: z.string(), summary: z.string() }),

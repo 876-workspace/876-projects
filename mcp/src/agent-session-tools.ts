@@ -393,7 +393,7 @@ export async function adoptSessionForRequest(
       ? record.executionId
       : undefined
   }
-  if (!env.PROJECTS_EXECUTION_ID) {
+  if (!env.PROJECTS_EXECUTION_ID && !env.PROJECTS_CALLER_EXECUTION_ID) {
     const stateSession = await readOpenStateSession(
       organizationId,
       env,

@@ -320,6 +320,7 @@ describe('other schemas', () => {
       description: 'Platform engineering',
       leadUserId: 'usr_lead',
       leadMembershipId: null,
+      visibility: 'organization',
       status: 'active',
       health: 'on-track',
       priority: 'none',

@@ -6,6 +6,7 @@ import {
   readPidEntry,
   registerPid,
 } from '@876/projects/agent-lineage'
+import { writeState } from '@876/projects/agent-session-state'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import {
@@ -714,6 +715,58 @@ describe('projects_session', () => {
     } finally {
       setCurrentPidEntry(null)
       setCurrentSession(undefined)
+      rmSync(homeDir, { recursive: true, force: true })
+    }
+  })
+
+  it('never adopts an ambient native session over a delegated worker principal', async () => {
+    const homeDir = mkdtempSync(join(tmpdir(), 'mcp-worker-ambient-'))
+    try {
+      vi.stubEnv('HOME', homeDir)
+      vi.stubEnv('CLAUDE_CODE_SESSION_ID', 'ambient-orchestrator-native')
+      await writeState(homeDir, 'ambient-orchestrator-native', {
+        organizationId: 'org_test_123',
+        harness: 'claude-code',
+        sessionId: 'agex_ambient_orchestrator',
+      })
+
+      const g = await connectedGateway({
+        principal: {
+          role: 'worker',
+          grant: { executionId: 'agex_worker_1' },
+          capabilities: ['execution.self.read', 'execution.self.write'],
+          expiresAt: 2_000_000_000,
+        },
+      })
+      close = g.close
+
+      const retrieveSpy = vi
+        .spyOn(g.operator.agentSessions, 'retrieve')
+        .mockResolvedValue({
+          data: { ...sessionData, id: 'agex_worker_1' },
+          error: null,
+        } as never)
+      const updateSpy = vi
+        .spyOn(g.operator.agentSessions, 'update')
+        .mockResolvedValue({
+          data: { ...sessionData, id: 'agex_worker_1', stage: 'verifying' },
+          error: null,
+        } as never)
+
+      const res = await g.client.callTool({
+        name: 'projects_session',
+        arguments: { action: 'update', stage: 'verifying', note: 'Worker step' },
+      })
+      expect(res.isError).not.toBe(true)
+      expect(updateSpy).toHaveBeenCalledWith(
+        'org_test_123',
+        'agex_worker_1',
+        expect.objectContaining({ stage: 'verifying', note: 'Worker step' })
+      )
+      for (const call of retrieveSpy.mock.calls) {
+        expect(call[1]).not.toBe('agex_ambient_orchestrator')
+      }
+    } finally {
       rmSync(homeDir, { recursive: true, force: true })
     }
   })

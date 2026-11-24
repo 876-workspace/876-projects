@@ -140,25 +140,53 @@ export const softwareStatementListSchema = createListSchema(
 )
 
 export const softwareStatementInputSchema = z.strictObject({
-  entity: ref,
-  key: key.optional(),
-  kind: statementKindSchema,
-  title: text(300),
-  statement: text(8000),
-  why: optionalText(4000).optional(),
-  scope: statementScopeSchema.optional(),
+  entity: ref.describe('Software Entity ID, key or slug.'),
+  key: key
+    .optional()
+    .describe('Stable statement key within the entity; generated if omitted.'),
+  kind: statementKindSchema.describe('Statement category.'),
+  title: text(300).describe('Short plain-language summary of the statement.'),
+  statement: text(8000).describe('Full statement text.'),
+  why: optionalText(4000)
+    .optional()
+    .describe('Rationale or background explaining why the statement exists.'),
+  scope: statementScopeSchema
+    .optional()
+    .describe('Level at which this behaviour applies.'),
   /** `agreed` and `rejected` are refused unless a signed-in person writes. */
-  intent: statementIntentSchema.optional(),
-  observed: statementObservedSchema.optional(),
-  observedText: optionalText(4000).optional(),
-  observedCommit: optionalText(80).optional(),
-  risk: knowledgeRiskSchema.optional(),
+  intent: statementIntentSchema
+    .optional()
+    .describe(
+      'Decision intent; only a signed-in person may set agreed or rejected.'
+    ),
+  observed: statementObservedSchema
+    .optional()
+    .describe('Whether observed code behaviour matches this statement.'),
+  observedText: optionalText(4000)
+    .optional()
+    .describe('Plain-language note describing what the code currently does.'),
+  observedCommit: optionalText(80)
+    .optional()
+    .describe('Git commit SHA where the behaviour was observed.'),
+  risk: knowledgeRiskSchema
+    .optional()
+    .describe('Risk level if this behaviour breaks or drifts.'),
   /** A question to the owner; it needs `recommendedAnswer`. */
-  question: optionalText(2000).optional(),
-  recommendedAnswer: optionalText(4000).optional(),
-  decisionId: ref.nullable().optional(),
+  question: optionalText(2000)
+    .optional()
+    .describe('Open question for the owner; requires recommendedAnswer.'),
+  recommendedAnswer: optionalText(4000)
+    .optional()
+    .describe('Recommended answer paired with an open question.'),
+  decisionId: ref
+    .nullable()
+    .optional()
+    .describe('Linked Decision ID that settled this statement.'),
   /** Required when `observed` is `differs`. */
-  issueId: ref.nullable().optional(),
+  issueId: ref
+    .nullable()
+    .optional()
+    .describe('Linked Issue ID; required when observed is differs.'),
 })
 export type SoftwareStatementInput = z.infer<
   typeof softwareStatementInputSchema
@@ -168,10 +196,19 @@ export const softwareStatementPatchSchema = softwareStatementInputSchema
   .omit({ entity: true, key: true })
   .partial()
   .extend({
-    expectedRevision: z.number().int().positive(),
+    expectedRevision: z
+      .number()
+      .int()
+      .positive()
+      .describe('Current statement revision for optimistic concurrency.'),
     /** A person marks the statement read and correct. */
-    reviewed: z.boolean().optional(),
-    note: optionalText(500).optional(),
+    reviewed: z
+      .boolean()
+      .optional()
+      .describe('Mark the statement reviewed (signed-in person only).'),
+    note: optionalText(500)
+      .optional()
+      .describe('Short revision note explaining the update.'),
   })
 export type SoftwareStatementPatch = z.infer<
   typeof softwareStatementPatchSchema
@@ -212,23 +249,39 @@ export type SoftwareExample = z.infer<typeof softwareExampleSchema>
 export const softwareExampleListSchema = createListSchema(softwareExampleSchema)
 
 export const softwareExampleInputSchema = z.strictObject({
-  entity: ref,
-  statement: ref.nullable().optional(),
-  title: text(300),
-  given: text(4000),
-  when: text(4000),
-  then: text(4000),
-  input: jsonValue.nullable().optional(),
-  expected: jsonValue.nullable().optional(),
+  entity: ref.describe('Software Entity ID, key or slug.'),
+  statement: ref
+    .nullable()
+    .optional()
+    .describe('Optional Statement ID illustrated by this example.'),
+  title: text(300).describe('Short title naming the scenario.'),
+  given: text(4000).describe('Starting context or preconditions (Given).'),
+  when: text(4000).describe('Action or trigger under test (When).'),
+  then: text(4000).describe('Expected observable outcome (Then).'),
+  input: jsonValue
+    .nullable()
+    .optional()
+    .describe('Optional structured input payload for the example.'),
+  expected: jsonValue
+    .nullable()
+    .optional()
+    .describe('Optional structured expected output for the example.'),
 })
 export type SoftwareExampleInput = z.infer<typeof softwareExampleInputSchema>
 export const softwareExamplePatchSchema = softwareExampleInputSchema
   .omit({ entity: true })
   .partial()
   .extend({
-    expectedRevision: z.number().int().positive(),
+    expectedRevision: z
+      .number()
+      .int()
+      .positive()
+      .describe('Current example revision for optimistic concurrency.'),
     /** A person confirms the example. */
-    confirmed: z.boolean().optional(),
+    confirmed: z
+      .boolean()
+      .optional()
+      .describe('Mark the example confirmed (signed-in person only).'),
   })
 export type SoftwareExamplePatch = z.infer<typeof softwareExamplePatchSchema>
 
@@ -258,18 +311,47 @@ export const softwareSettingListSchema = createListSchema(softwareSettingSchema)
 
 /** A definition only. A customer's value never belongs here. */
 export const softwareSettingInputSchema = z.strictObject({
-  entity: ref,
-  scope: statementScopeSchema.optional(),
-  valueType: settingValueTypeSchema,
-  defaultValue: jsonValue.nullable().optional(),
-  allowedValues: z.array(jsonValue).max(200).nullable().optional(),
-  owningService: optionalText(200).optional(),
-  storageLocation: optionalText(500).optional(),
-  precedence: z.array(text(100)).max(10).optional(),
-  readPermission: optionalText(200).optional(),
-  changePermission: optionalText(200).optional(),
-  effectOnExisting: settingEffectSchema.optional(),
-  expectedRevision: z.number().int().positive().optional(),
+  entity: ref.describe('Software Entity ID, key or slug of kind setting.'),
+  scope: statementScopeSchema
+    .optional()
+    .describe('Scope at which the setting applies.'),
+  valueType: settingValueTypeSchema.describe('Data type of the setting value.'),
+  defaultValue: jsonValue
+    .nullable()
+    .optional()
+    .describe('Default value when the setting is not configured.'),
+  allowedValues: z
+    .array(jsonValue)
+    .max(200)
+    .nullable()
+    .optional()
+    .describe('Allowed discrete values when constrained.'),
+  owningService: optionalText(200)
+    .optional()
+    .describe('Service that owns and validates this setting.'),
+  storageLocation: optionalText(500)
+    .optional()
+    .describe('Table, column or config location storing the setting.'),
+  precedence: z
+    .array(text(100))
+    .max(10)
+    .optional()
+    .describe('Override precedence order from highest to lowest.'),
+  readPermission: optionalText(200)
+    .optional()
+    .describe('Permission required to read the setting.'),
+  changePermission: optionalText(200)
+    .optional()
+    .describe('Permission required to modify the setting.'),
+  effectOnExisting: settingEffectSchema
+    .optional()
+    .describe('How changing the setting affects existing records.'),
+  expectedRevision: z
+    .number()
+    .int()
+    .positive()
+    .optional()
+    .describe('Expected setting revision for optimistic concurrency.'),
 })
 export type SoftwareSettingInput = z.infer<typeof softwareSettingInputSchema>
 
@@ -309,7 +391,7 @@ export const lifecycleDefinitionListSchema = createListSchema(
 
 /** The whole definition replaces the earlier one, so a state and its transitions never disagree. */
 export const lifecycleDefinitionInputSchema = z.strictObject({
-  entity: ref,
+  entity: ref.describe('Software Entity ID, key or slug of kind lifecycle.'),
   states: z
     .array(
       z.strictObject({
@@ -321,7 +403,8 @@ export const lifecycleDefinitionInputSchema = z.strictObject({
       })
     )
     .min(1)
-    .max(60),
+    .max(60)
+    .describe('Complete ordered list of states in this lifecycle.'),
   transitions: z
     .array(
       z.strictObject({
@@ -335,7 +418,8 @@ export const lifecycleDefinitionInputSchema = z.strictObject({
       })
     )
     .max(300)
-    .optional(),
+    .optional()
+    .describe('Allowed or disallowed state transitions between lifecycle states.'),
 })
 export type LifecycleDefinitionInput = z.infer<
   typeof lifecycleDefinitionInputSchema
@@ -368,25 +452,55 @@ export type BehaviourChange = z.infer<typeof behaviourChangeSchema>
 export const behaviourChangeListSchema = createListSchema(behaviourChangeSchema)
 
 export const behaviourChangeInputSchema = z.strictObject({
-  entity: ref.nullable().optional(),
-  statement: ref.nullable().optional(),
-  category: behaviourCategorySchema,
-  summary: text(1000),
-  before: optionalText(2000).optional(),
-  after: optionalText(2000).optional(),
-  risk: knowledgeRiskSchema.optional(),
-  pullRequest: optionalText(300).optional(),
-  commit: optionalText(80).optional(),
-  issueId: ref.nullable().optional(),
-  needsReview: z.boolean().optional(),
+  entity: ref
+    .nullable()
+    .optional()
+    .describe('Optional Software Entity ID, key or slug affected by the change.'),
+  statement: ref
+    .nullable()
+    .optional()
+    .describe('Optional Statement ID affected by the change.'),
+  category: behaviourCategorySchema.describe('Type of behaviour change.'),
+  summary: text(1000).describe('Plain-language summary of what changed.'),
+  before: optionalText(2000)
+    .optional()
+    .describe('How the software behaved before the change.'),
+  after: optionalText(2000)
+    .optional()
+    .describe('How the software behaves after the change.'),
+  risk: knowledgeRiskSchema
+    .optional()
+    .describe('Risk level associated with this change.'),
+  pullRequest: optionalText(300)
+    .optional()
+    .describe('Pull request URL or reference introducing the change.'),
+  commit: optionalText(80)
+    .optional()
+    .describe('Git commit SHA introducing the change.'),
+  issueId: ref
+    .nullable()
+    .optional()
+    .describe('Linked Issue ID tracking this change.'),
+  needsReview: z
+    .boolean()
+    .optional()
+    .describe('Whether the change belongs in the daily review queue.'),
 })
 export type BehaviourChangeInput = z.infer<typeof behaviourChangeInputSchema>
 export const behaviourChangePatchSchema = behaviourChangeInputSchema
   .partial()
   .extend({
     /** A person marks the change reviewed, and whether it surprised them. */
-    reviewed: z.boolean().optional(),
-    surprised: z.boolean().optional(),
+    reviewed: z
+      .boolean()
+      .optional()
+      .describe('Mark the change reviewed (signed-in person only).'),
+    surprised: z
+      .boolean()
+      .optional()
+      .describe(
+        'Flag that this behaviour change was unexpected (signed-in person only).'
+      ),
   })
 export type BehaviourChangePatch = z.infer<typeof behaviourChangePatchSchema>
 
@@ -412,20 +526,40 @@ export const glossaryTermListSchema = createListSchema(glossaryTermSchema)
 
 export const glossaryTermInputSchema = z.strictObject({
   /** A project ID or key; omit for a term shared by the organization. */
-  project: ref.nullable().optional(),
-  context: z.string().trim().max(200).optional(),
-  term: text(200),
-  definition: text(2000),
-  avoid: z.array(text(200)).max(20).optional(),
-  status: glossaryStatusSchema.optional(),
+  project: ref
+    .nullable()
+    .optional()
+    .describe('Project ID or key; omit for a shared organization term.'),
+  context: z
+    .string()
+    .trim()
+    .max(200)
+    .optional()
+    .describe('Domain context disambiguating terms with the same spelling.'),
+  term: text(200).describe('Canonical term name.'),
+  definition: text(2000).describe('Plain-language definition of the term.'),
+  avoid: z
+    .array(text(200))
+    .max(20)
+    .optional()
+    .describe('Deprecated or ambiguous synonyms to avoid using.'),
+  status: glossaryStatusSchema
+    .optional()
+    .describe('Term status; only a signed-in person may set agreed.'),
 })
 export type GlossaryTermInput = z.infer<typeof glossaryTermInputSchema>
 export const glossaryTermPatchSchema = glossaryTermInputSchema
   .omit({ project: true, context: true })
   .partial()
   .extend({
-    expectedRevision: z.number().int().positive(),
-    note: optionalText(500).optional(),
+    expectedRevision: z
+      .number()
+      .int()
+      .positive()
+      .describe('Current glossary term revision for optimistic concurrency.'),
+    note: optionalText(500)
+      .optional()
+      .describe('Short revision note explaining the edit.'),
   })
 export type GlossaryTermPatch = z.infer<typeof glossaryTermPatchSchema>
 
@@ -450,14 +584,24 @@ export type KnowledgeSource = z.infer<typeof knowledgeSourceSchema>
 export const knowledgeSourceListSchema = createListSchema(knowledgeSourceSchema)
 
 export const knowledgeSourceInputSchema = z.strictObject({
-  repositoryId: ref,
-  path: text(1024),
-  kind: knowledgeSourceKindSchema,
-  recordType: optionalText(60).optional(),
-  recordId: optionalText(200).optional(),
-  contentHash: text(200),
-  commit: optionalText(80).optional(),
-  state: knowledgeSourceStateSchema.optional(),
+  repositoryId: ref.describe('Repository ID containing the tracked file.'),
+  path: text(1024).describe('Repository-relative path of the tracked file.'),
+  kind: knowledgeSourceKindSchema.describe(
+    'Knowledge source file kind (adr, glossary, or glossary-map).'
+  ),
+  recordType: optionalText(60)
+    .optional()
+    .describe('Linked Projects record type synced from this file.'),
+  recordId: optionalText(200)
+    .optional()
+    .describe('Linked Projects record ID synced from this file.'),
+  contentHash: text(200).describe('Content hash of the last observed file.'),
+  commit: optionalText(80)
+    .optional()
+    .describe('Git commit SHA where the file was last observed.'),
+  state: knowledgeSourceStateSchema
+    .optional()
+    .describe('Current synchronization state of the tracked file.'),
 })
 export type KnowledgeSourceInput = z.infer<typeof knowledgeSourceInputSchema>
 

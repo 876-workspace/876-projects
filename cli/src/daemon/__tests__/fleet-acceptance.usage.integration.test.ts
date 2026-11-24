@@ -132,6 +132,7 @@ function fakeDelegationApi(executions: Record<string, unknown>[]) {
           },
         },
         delegations: {
+          list: async () => ok({ data: [] }),
           create: async (_o: string, body: Record<string, unknown>) => {
             created.push(body)
             return ok({ executionId: `exec_fallback_${created.length}` })
