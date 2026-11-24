@@ -4,11 +4,11 @@ Orchestrator: one session on hz-main. Workers edit and report; the orchestrator 
 
 | Phase | Needs | Worker | Where | Status |
 |---|---|---|---|---|
-| Research | — | Gemini Neon ×4 (agy, agy2, agy3) | hz-main | features report applied; three reports running |
-| 1 Workers | — | claude-sonnet (high) | foxy-boxy | not started |
-| 2 Docs publishing | — | neon xhigh (agy) | hz-main | not started |
-| DB 1 Rules and IDs | — | claude-sonnet (high) | hz-main | not started |
-| DB 2 Census | — | neon xhigh | hz-main | not started |
+| Research | — | Gemini Neon ×4 (agy, agy2, agy3) | hz-main | all four reports applied |
+| 1 Workers | — | claude-sonnet (high) | hz-main | running |
+| 2 Docs publishing | — | neon xhigh (agy) | hz-main | running |
+| DB 1 Rules and IDs | — | claude-sonnet (high) | hz-main | running |
+| DB 2 Census | — | neon xhigh | hz-main | running |
 | 3 Data model | DB 1 | claude-sonnet (high) | hz-main | not started |
 | 4 Decisions and glossary | 3 | claude-sonnet (high) | foxy-boxy | not started |
 | 5 One Brief | 3 | claude-sonnet (high) | hz-main | not started |
