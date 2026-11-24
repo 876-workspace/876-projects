@@ -9,6 +9,15 @@
 - Decision body (`bodyMarkdown`, `category`, `adrNumber`) and Brief lineage removal (`predecessorBriefId`, `lineageKind`, `continuationReason`, `superseded` gone; one top-level Brief per phase enforced, edits write `BriefRevision`, Executions record `briefRevisionId`) with callers updated in API, SDK, MCP schemas and tests.
 - Tests: `knowledge.integration.test.ts` (6 pass: person-only, differs, question, DB constraints, second organization, private project, example confirm, derived verified); run with `pnpm --filter @876/projects-api test:knowledge-db` and `PROJECTS_TEST_DATABASE_URL`. SDK tsc clean, 5 touched SDK suites pass; MCP tsc shows only earlier errors; API tsc has no new errors beyond the 252 baseline (verified by diff against a HEAD export).
 
+## Continuation progress (Neon worker)
+
+### Step 1: Server-verified person enforcement and auth tests — DONE
+- Audited `apps/api/src/http/session-auth.ts`, `apps/api/src/http/internal-auth.ts`, `apps/api/src/modules/software/knowledge.{actor,statements,parts,controller,routes}.ts`, `apps/api/src/modules/behaviour/behaviour.service.ts`, `apps/api/src/modules/glossary/glossary.service.ts`, and `apps/api/src/modules/delivery/delivery.worker-authorization.ts`.
+- Verified `actorFromRequest` grants `kind: 'person'` exclusively from a Core-verified session (`getSessionPrincipal(res)` whose `organizationId === req.params.organizationId`) and never from `x-actor-user-id` or request bodies; service tokens and `pjdt_` worker delegation tokens cannot elevate to `person`, even when paired with forged headers or a simultaneous bearer session.
+- Tightened `apps/api/src/modules/software/knowledge.statements.ts` so non-persons cannot overturn a `rejected` statement (matching `agreed`), and tightened `apps/api/src/modules/delivery/delivery.worker-authorization.ts` so `GET /glossary-terms/:id` enforces shared or granted-project scope for workers.
+- Expanded `apps/api/src/modules/software/knowledge.auth.routes.test.ts` to cover `POST`/`PATCH` for statements (`agreed`, `rejected`, `reviewed`, `reviewed: false`, overturning `rejected`), examples (`confirmed`, `confirmed: false`), behaviour changes (`reviewed`, `surprised`), glossary terms (`agreed`), dual service+session auth, cross-project worker term denial, and strict-body rejection of forged actor fields across all four resources.
+- Check: `pnpm --filter @876/projects-api exec vitest run src/modules/software/knowledge.auth.routes.test.ts --maxWorkers=1` — Passed (4/4 tests, observed).
+
 ## Not done (for the Neon worker)
 1. MCP resources (`statement`, `example`, `setting`, `lifecycle`, `glossary_term`, `behaviour_change`, `knowledge_source`): add to `mcp/src/operations/catalog.ts`, `tool-policy.ts`, a tools file beside `software-tools.ts`, `gateway/summaries.ts`; `projects_context` agreed rules and terms.
 2. Work item 6: statements from business-rule pages, render pages from them, `docs.undecided` and `docs.known` read undecided statements, extend `docs.why`, `docs.changes`, `software.change-tour`.
