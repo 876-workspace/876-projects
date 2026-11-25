@@ -41,6 +41,8 @@ const NOTICES_ARG = {
 const TODO_MATCHER_CLAUDE =
   'TodoWrite|TaskCreate|TaskUpdate|mcp__.*876.*__projects_session'
 const TODO_MATCHER_CODEX = 'update_plan|mcp__.*876.*__projects_session'
+/** agy's checklist tool; its PostToolUse entries are grouped, unlike its flat lifecycle events. */
+const TODO_MATCHER_AGY = 'update_steps'
 
 interface Spec {
   event: string
@@ -77,6 +79,7 @@ const MATCHERS: Partial<
     ],
   },
   codex: { PostToolUse: { matcher: TODO_MATCHER_CODEX } },
+  agy: { PostToolUse: { matcher: TODO_MATCHER_AGY } },
   cursor: {
     postToolUse: [
       { matcher: 'TodoWrite|MCP:.*projects_session' },
@@ -117,6 +120,18 @@ function isOursNested(entry: unknown, harness: HookHarness): boolean {
   )
 }
 
+function isOursFlat(entry: unknown, harness: HookHarness): boolean {
+  return isOurHookCommand((entry as { command?: unknown })?.command, harness)
+}
+
+/**
+ * agy writes lifecycle events flat, but tool events (PostToolUse) take the
+ * grouped `{matcher, hooks}` form (antigravity.google/docs/hooks.md).
+ */
+function isGroupedEvent(harness: HookHarness, event: string): boolean {
+  return harness === 'agy' && event === 'PostToolUse'
+}
+
 /**
  * Merge our hook entries into an existing hooks object: previous 876 entries
  * for this harness are replaced, everything else is kept untouched.
@@ -154,16 +169,18 @@ export function mergeHooks(
           }))
         )
   for (const key of Object.keys(hooks)) {
-    hooks[key] = hooks[key]!.filter((entry) =>
-      flat
-        ? !isOurHookCommand((entry as { command?: unknown })?.command, harness)
-        : !isOursNested(entry, harness)
+    hooks[key] = hooks[key]!.filter(
+      (entry) =>
+        !(flat
+          ? isOursFlat(entry, harness) ||
+            (harness === 'agy' && isOursNested(entry, harness))
+          : isOursNested(entry, harness))
     )
   }
   for (const spec of specs) {
     const list = hooks[spec.event] ?? []
     list.push(
-      flat
+      flat && !isGroupedEvent(harness, spec.event)
         ? {
             command: hookCommand(cli, harness, spec.arg),
             timeout: HOOK_TIMEOUT_SECONDS,
@@ -192,7 +209,8 @@ export function hooksPresent(harness: HookHarness, hooks: unknown): boolean {
   const entries = Object.values(hooks as Hooks).flat()
   return entries.some((entry) =>
     harness === 'cursor' || harness === 'agy'
-      ? isOurHookCommand((entry as { command?: unknown })?.command, harness)
+      ? isOursFlat(entry, harness) ||
+        (harness === 'agy' && isOursNested(entry, harness))
       : isOursNested(entry, harness)
   )
 }

@@ -170,6 +170,7 @@ export function buildWorkerPreamble({
     `Objective: ${brief.objective || 'as the Brief says'}`,
     `Scope: ${scope}. Do not edit: ${forbidden}.`,
     `Work in ${cwd}. Do not commit, push, switch branches, stash or reset. Run formatters and lint fixes only on files you changed.`,
+    "Keep your plan in your harness's native todo tool (TodoWrite, update_plan, update_steps, write_todos or todowrite) as you go; hooks sync it to 876.",
     ...(continuationNote
       ? [
           `This continues earlier work on the same Brief: ${continuationNote} Continue from the existing changes; do not start over.`,

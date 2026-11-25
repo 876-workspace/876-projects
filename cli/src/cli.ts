@@ -391,7 +391,7 @@ function usage(out: CliOutput): number {
     '       eight76 delegate --task <text>|--brief <id> [--parent <id>] [--role] [--profile|--harness --model --effort] [--cwd] [--scope <glob>…] [--forbid <glob>…] [--after <id>…] [--allow-open-decisions] [--max-runtime <ms>] [--wait [--timeout <ms>]] [--install] [--json]'
   )
   out.log(
-    '       eight76 run <profile>|--harness <h> --model <m> --name <name> [--cwd <dir>] [--brief <id>] [--allow-open-decisions] [--report <path>] [--parent <id>] [--max-runtime <ms>] [--json] -- [prompt args]'
+    '       eight76 run <profile>|--harness <h> --model <m> --name <name> [--title <text>] [--cwd <dir>] [--brief <id>] [--allow-open-decisions] [--report <path>] [--parent <id>] [--max-runtime <ms>] [--json] -- [prompt args]'
   )
   out.log(
     '       eight76 run finalize --run <id> [--pr <url>] [--plan <folder>] [--remove-plan-folder] [--dry-run]'

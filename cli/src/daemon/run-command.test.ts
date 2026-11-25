@@ -1,4 +1,4 @@
-import { mkdtemp, readdir, rm } from 'node:fs/promises'
+import { mkdtemp, readdir, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { describe, expect, it, vi } from 'vitest'
@@ -261,7 +261,6 @@ describe('commandRun', () => {
       'org_1',
       expect.objectContaining({
         parentExecutionId: 'exe_parent',
-        title: 'p3',
         task: 'Do it',
         target: { profile: 'claude2' },
       }),
@@ -353,10 +352,66 @@ describe('commandRun', () => {
     )
     expect(create.mock.calls[0]![1]).toMatchObject({
       parentExecutionId: 'exe_parent',
-      title: 'n',
       briefId: 'brf_1',
       target: { harness: 'claude', model: 'sonnet' },
     })
+  })
+
+  it('never sends the --name slug as the title: file heading, then --title, else none', async () => {
+    const dir = await mkdtemp(join(tmpdir(), 'run-title-cmd-'))
+    try {
+      await writeFile(join(dir, 'brief.md'), '# Readable brief title\n\nBody')
+      const first = setup()
+      await first.run(
+        '--harness',
+        'claude',
+        '--model',
+        'sonnet',
+        '--name',
+        'proj132-p06',
+        '--cwd',
+        dir,
+        '--',
+        'Read brief.md'
+      )
+      expect(first.create.mock.calls[0]![1]).toMatchObject({
+        title: 'Readable brief title',
+      })
+      const explicit = setup()
+      await explicit.run(
+        '--harness',
+        'claude',
+        '--model',
+        'sonnet',
+        '--name',
+        'proj132-p06',
+        '--title',
+        'Chosen title',
+        '--cwd',
+        dir,
+        '--',
+        'Read brief.md'
+      )
+      expect(explicit.create.mock.calls[0]![1]).toMatchObject({
+        title: 'Chosen title',
+      })
+      const none = setup()
+      await none.run(
+        '--harness',
+        'claude',
+        '--model',
+        'sonnet',
+        '--name',
+        'proj132-p06',
+        '--cwd',
+        dir,
+        '--',
+        'fix the flaky test'
+      )
+      expect(none.create.mock.calls[0]![1]).not.toHaveProperty('title')
+    } finally {
+      await rm(dir, { recursive: true, force: true })
+    }
   })
 
   it('forwards allowOpenDecisions: true when --allow-open-decisions is passed with --brief', async () => {
@@ -376,7 +431,6 @@ describe('commandRun', () => {
     ).toBe(0)
     expect(create.mock.calls[0]![1]).toMatchObject({
       parentExecutionId: 'exe_parent',
-      title: 'n',
       briefId: 'brf_1',
       allowOpenDecisions: true,
       target: { harness: 'claude', model: 'sonnet' },
@@ -481,7 +535,6 @@ describe('commandRun --attach', () => {
       'org_1',
       expect.objectContaining({
         parentExecutionId: 'exe_parent',
-        title: 'pair-claude',
         task: 'investigate bug',
         target: { profile: 'claude2' },
       }),
@@ -523,6 +576,7 @@ describe('commandRun --attach', () => {
       parentExecutionId: 'exe_parent',
       status: 'running',
       runtimeStatus: 'running',
+      harness: 'claude-code',
       pid: 4321,
       pidStartTime: '987654',
       account: '/home/dev/.claude-2',
@@ -557,8 +611,7 @@ describe('commandRun --attach', () => {
       'org_1',
       expect.objectContaining({
         parentExecutionId: 'exe_parent',
-        title: 'pair-codex',
-        task: 'Interactive session: pair-codex',
+        task: 'Interactive session',
         target: { profile: 'codex1' },
       }),
       expect.objectContaining({ signal: expect.any(AbortSignal) })

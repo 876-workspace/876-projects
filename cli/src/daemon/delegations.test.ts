@@ -289,6 +289,7 @@ describe('buildWorkerPreamble', () => {
         'Objective: Improve parser performance by 20%\n' +
         'Scope: src/parser.ts, src/lexer.ts. Do not edit: src/legacy/**.\n' +
         'Work in /path/to/project. Do not commit, push, switch branches, stash or reset. Run formatters and lint fixes only on files you changed.\n' +
+        "Keep your plan in your harness's native todo tool (TodoWrite, update_plan, update_steps, write_todos or todowrite) as you go; hooks sync it to 876.\n" +
         'Before you stop for any reason, call the execution.report workflow (status final, or partial naming the blocker), then projects_session end.\n' +
         'If the 876 tools are unavailable, do the work anyway and end your reply with a report: what changed, each check as command, result, and observed or not run, and what is left.'
     )

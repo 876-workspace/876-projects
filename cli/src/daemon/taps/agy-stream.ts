@@ -4,7 +4,10 @@ import type { RuntimeEventKind } from '@876/projects/runtime/envelope'
 import type { TapAttributes } from '@876/projects/runtime/tap'
 
 import { deriveToolActivity } from '../../integration/hook-activity.js'
-import type { HookEvent } from '../../integration/hook-normalize.js'
+import {
+  mapNativeTodos,
+  type HookEvent,
+} from '../../integration/hook-normalize.js'
 import { parseQuotaReset } from '../quota.js'
 import type {
   ParsedLine,
@@ -238,6 +241,20 @@ function extractUsageAttrs(
   }
 }
 
+/**
+ * The hook payload keeps parameters out, except the native checklist: its
+ * titles and statuses are what the live view shows as the agent's plan.
+ */
+function hookToolInput(
+  toolName: string,
+  params: Record<string, unknown>,
+  firstRawPath: string | undefined
+): Record<string, unknown> {
+  const todos = mapNativeTodos(toolName, params)
+  if (todos) return { steps: todos }
+  return firstRawPath ? { path: firstRawPath } : {}
+}
+
 function isToolFailure(
   state: string | undefined,
   step: Record<string, unknown>,
@@ -382,7 +399,7 @@ export function createAgyStreamParser(
         kind: 'tool',
         nativeId: nativeSessionId ?? '',
         toolName,
-        toolInput: firstRawPath ? { path: firstRawPath } : {},
+        toolInput: hookToolInput(toolName, params, firstRawPath),
         toolResponse: undefined,
         toolUseId: itemId,
       })
@@ -400,6 +417,17 @@ export function createAgyStreamParser(
       const open = openTools.get(itemId)
       if (open) openTools.delete(itemId)
       const resolvedName = open?.name ?? toolName
+      // A checklist update that only ever shows as finished still syncs.
+      const todos = open ? null : mapNativeTodos(toolName, params)
+      if (todos)
+        hooks.push({
+          kind: 'tool',
+          nativeId: nativeSessionId ?? '',
+          toolName,
+          toolInput: { steps: todos },
+          toolResponse: undefined,
+          toolUseId: itemId,
+        })
       const { failed, cancelled } = isToolFailure(state, step, toolInfo)
       const status = cancelled ? 'cancelled' : failed ? 'failed' : 'completed'
       const durationMs = durationMsFrom(step)
