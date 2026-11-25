@@ -12,7 +12,7 @@ Orchestrator: one session on hz-main. Workers edit and report; the orchestrator 
 | 3 Data model | DB 1 | neon xhigh | hz-main | committed; fixes in fix-01-03 next |
 | 4 Decisions and glossary | 3 | neon xhigh, agy Sonnet | hz-main | committed b4e8480f after four reviews |
 | 5 One Brief | 3 | neon xhigh, agy Sonnet | hz-main | committed b4e8480f after four reviews |
-| 6 Module pages | 3 | claude-sonnet (high) | hz-main | not started |
+| 6 Module pages | 3 | agy1 Neon, then Sonnet medium | hz-main | committed; browser check and History releases not done |
 | 9 Contract words | — | neon xhigh (agy3) | foxy-boxy, c582cd0c1 | customers done; 8 resources and full typecheck left |
 | INV-218 to 222 | — | neon xhigh (agy3) | foxy-boxy, fix/invoice-survey-defects | agy3 quota ended; relaunch timer 06:32 UTC on foxy-boxy |
 | DB 3, 4, 5 | 3 and their order | see the linked plan | one at a time | not started |
@@ -69,6 +69,7 @@ All quota goes to this plan's work in 876-projects: finish and accept Phases 4 a
 | PROJ-165 | Daemon delegation tests pass reliably under load | batch after Phase 12 |
 | PROJ-166 | Project manifest names the organization the API uses | Phases 1 to 3 fixes, with PROJ-137 |
 | PROJ-167 | Daemon registers workers as observers without invalid-request errors | batch after Phase 12 |
+| PROJ-168 | Workers show readable names, their harness and a live todo list in the live view | committed 75b16766 on `fix/proj-168-worker-names-todos` (not pushed); installed in `/root/wt/agent-tools-main`; agy hooks updated; restart the daemon once Phase 6 ends 
 | (plan finding) | `isPlanCompleted` treats any completed Run as a finished Plan | fixed in the Phases 4 and 5 third round |
 
 ## State, 25 November about 10:00 UTC (orchestrator: claude on hz-main, after claude2 ran out)
@@ -78,3 +79,12 @@ All quota goes to this plan's work in 876-projects: finish and accept Phases 4 a
 - Phase 11 route list: reports/fix-01-03-report.md (item 2) plus software.obligation-routes.ts.
 - End-of-plan batch adds: the four Phase 4-5 nits in reports/review-04-05-4-report.md; Prettier noise in knowledge.integration.test.ts; API typecheck 245 (was 242).
 - Next: Phase 6 (briefs/06-module-pages.md).
+
+## State, 25 November about 18:45 UTC (orchestrator: claude on hz-main, session agex_b5410a42ce6348129f7055ba1b20e406)
+- Agent tools rebuilt from clean origin/main in `/root/wt/agent-tools-main` and installed there; the feature-branch MCP build could not parse the deployed API's session start. Rebuild there after main moves, never from this branch.
+- Running: Phase 6 on agy1 Neon xhigh (`references/launch/06-launch.md`); second review of 462579aa on agy2 Neon xhigh (`references/launch/review-01-03-2.md`). On agy quota, Sonnet medium takes over.
+- `/root/projects/876-projects-fix` (fix/phase5-session-regression, October) and `/root/wt/proj100-catalog`, `/root/wt-proj103`, `/root/wt-presence` belong to other sessions; not touched.
+- 25 Nov ~19:05 UTC: agy2 and agy3 Gemini quota ended (resets ~30 Nov 20:00 UTC); the second 462579aa review wrote nothing and stays owed. PROJ-168 relaunched on agy3 Sonnet (agex_452d1ee2…). Phase 6 continues on agy1 Neon xhigh.
+- 25 Nov ~19:20 UTC: agy1 Neon stopped on quota mid item 0 of Phase 6 (12 files changed, no report); continuation note `references/launch/06-continue.md`. agy1 Sonnet exhausted to 28 Nov 11:00, claude2 to 26 Nov 23:59, agy2/agy3 Gemini to ~30 Nov. Only agy2 Sonnet has quota: PROJ-168 runs there now (agex_ecfdf088…), then Phase 6 continues there.
+- 25 Nov ~19:40 UTC: agy2 Sonnet stopped on quota during PROJ-168 (19 files changed plus `cli/src/daemon/run-title.ts`, uncommitted in `/root/wt/proj168`, no report). No agy or claude2 quota left. Next lanes: claude2 Sonnet after 26 Nov 23:59 UTC, agy1 Sonnet after 28 Nov 11:00, Gemini ~30 Nov. Resume order: PROJ-168 (finish and report from its diff), Phase 6 (`06-continue.md`), second 462579aa review.
+- Phase 6 committed (Sonnet medium after agy1 Neon stopped). End-of-plan nits: "Report a problem" creates the Issue before updating the rule, so a failed update leaves an orphan Issue; releases in History need a release-to-entity link; browser check at 390/1440 px not run.

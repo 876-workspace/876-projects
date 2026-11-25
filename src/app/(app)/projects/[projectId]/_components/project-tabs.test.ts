@@ -15,6 +15,7 @@ describe('buildProjectTabs', () => {
         'Runs',
         'Decisions',
         'Verification',
+        'Software',
         'Docs',
         'Glossary',
       ]

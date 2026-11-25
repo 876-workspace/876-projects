@@ -408,7 +408,38 @@ export function createBindingLink(
       evidenceSource: data.evidenceSource,
       confidence: data.confidence,
       verificationState: data.verificationState,
+      ...(data.observedRevision !== undefined
+        ? { observedRevision: data.observedRevision }
+        : {}),
+      ...(data.freshness !== undefined ? { freshness: data.freshness } : {}),
+      ...(data.freshnessReason !== undefined
+        ? { freshnessReason: data.freshnessReason }
+        : {}),
       updatedAt: data.updatedAt,
+    },
+  })
+}
+
+export function markEntityDiscoveryBindingsMissing(
+  tenantId: string,
+  projectId: string,
+  entityId: string,
+  repositoryId: string | null,
+  updatedAt: bigint
+) {
+  return prisma.softwareBindingLink.updateMany({
+    where: {
+      tenantId,
+      projectId,
+      ownerType: 'software-entity',
+      ownerId: entityId,
+      evidenceSource: 'repository',
+      binding: { repositoryId },
+    },
+    data: {
+      freshness: 'needs-review',
+      freshnessReason: 'deleted',
+      updatedAt,
     },
   })
 }

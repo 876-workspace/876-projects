@@ -549,42 +549,78 @@ export const softwareSeedRootSchema = z.strictObject({
 })
 export type SoftwareSeedRoot = z.infer<typeof softwareSeedRootSchema>
 
-export const softwareSeedInputSchema = z.strictObject({
-  repositoryId: z.string().trim().min(1).nullable().optional(),
-  application: z.strictObject({
-    key: softwareEntityKeySchema,
-    name: z.string().trim().min(1).max(160),
-    path: z.string().trim().min(1).max(1024).optional(),
-  }),
-  roots: z.array(softwareSeedRootSchema).min(1).max(200),
+export const SOFTWARE_CATALOG_SOURCE_KINDS = [
+  'workspace-package',
+  'express-route',
+  'prisma-model',
+  'job',
+  'nextjs-route',
+  'product-module',
+  'import-dependency',
+] as const
+export type SoftwareCatalogSourceKind =
+  (typeof SOFTWARE_CATALOG_SOURCE_KINDS)[number]
+export const softwareCatalogSourceKindSchema = z.enum(
+  SOFTWARE_CATALOG_SOURCE_KINDS
+)
+
+/**
+ * Deterministic repository discovery entity (workspace package, Express route,
+ * Prisma model, job, Next.js route, or product module). Results are confirmed,
+ * carry commit and path, and never overwrite a person's wording.
+ */
+export const softwareCatalogEntityInputSchema = z.strictObject({
+  key: softwareEntityKeySchema,
+  name: z.string().trim().min(1).max(160),
+  kind: softwareEntityKindSchema,
+  profile: softwareProfileSchema.default('generic'),
+  parentKey: softwareEntityKeySchema.nullable().optional(),
+  summary: z.string().trim().max(600).nullable().optional(),
+  path: z.string().trim().min(1).max(1024),
+  sourceKind: softwareCatalogSourceKindSchema,
+  bindingKind: softwareBindingKindSchema.optional(),
+  bindingLocator: z.string().trim().min(1).max(1024).optional(),
+  bindingRole: softwareBindingRoleSchema.optional(),
+  symbolName: z.string().trim().min(1).max(300).nullable().optional(),
+  attributes: z.record(z.string(), z.unknown()).nullable().optional(),
 })
+export type SoftwareCatalogEntityInput = z.infer<
+  typeof softwareCatalogEntityInputSchema
+>
+
+export const softwareCatalogRelationInputSchema = z.strictObject({
+  fromKey: softwareEntityKeySchema,
+  toKey: softwareEntityKeySchema,
+  type: softwareRelationTypeSchema,
+  note: z.string().trim().max(500).nullable().optional(),
+})
+export type SoftwareCatalogRelationInput = z.infer<
+  typeof softwareCatalogRelationInputSchema
+>
+
+export const softwareSeedInputSchema = z
+  .strictObject({
+    repositoryId: z.string().trim().min(1).nullable().optional(),
+    commit: z
+      .string()
+      .regex(/^[0-9a-f]{40,64}$/)
+      .nullable()
+      .optional(),
+    complete: z.boolean().optional(),
+    application: z.strictObject({
+      key: softwareEntityKeySchema,
+      name: z.string().trim().min(1).max(160),
+      path: z.string().trim().min(1).max(1024).optional(),
+    }),
+    roots: z.array(softwareSeedRootSchema).max(200).default([]),
+    entities: z.array(softwareCatalogEntityInputSchema).max(500).optional(),
+    relations: z.array(softwareCatalogRelationInputSchema).max(1000).optional(),
+  })
+  .refine(
+    (value) => value.roots.length > 0 || (value.entities?.length ?? 0) > 0,
+    'Provide at least one structural root or discovered entity.'
+  )
 export type SoftwareSeedInput = z.infer<typeof softwareSeedInputSchema>
-
-export const softwareSeedResultSchema = z.strictObject({
-  object: z.literal('projects.software-seed'),
-  application: softwareEntitySchema,
-  created: z.array(softwareEntitySchema),
-  existing: z.array(softwareEntitySchema),
-  skipped: z
-    .array(z.object({ path: z.string(), reason: z.string() }))
-    .default([]),
-  bindingsEnsured: z.number().int().nonnegative(),
-})
-export type SoftwareSeedResult = z.infer<typeof softwareSeedResultSchema>
-
-export type SoftwareEntity = z.infer<typeof softwareEntitySchema>
-export type SerializedEntity = SoftwareEntity
-export type SoftwareEntityDetail = z.infer<typeof softwareEntityDetailSchema>
-export type SoftwareEntityInput = z.infer<typeof softwareEntityInputSchema>
-export type SoftwareRelationInput = z.infer<typeof softwareRelationInputSchema>
-export type SoftwareBindingInput = z.infer<typeof softwareBindingInputSchema>
-export type SoftwareWorkLinkInput = z.infer<typeof softwareWorkLinkInputSchema>
-export type SoftwareReconcileInput = z.infer<
-  typeof softwareReconcileInputSchema
->
-export type SoftwareReconcileResult = z.infer<
-  typeof softwareReconcileResultSchema
->
 
 export const systemMapSchema = z.object({
   object: z.literal('projects.system-map'),
@@ -629,3 +665,32 @@ export const systemMapSchema = z.object({
   truncated: z.boolean(),
 })
 export type SystemMap = z.infer<typeof systemMapSchema>
+
+export const softwareSeedResultSchema = z.strictObject({
+  object: z.literal('projects.software-seed'),
+  application: softwareEntitySchema,
+  created: z.array(softwareEntitySchema),
+  existing: z.array(softwareEntitySchema),
+  missing: z.array(softwareEntitySchema).default([]),
+  skipped: z
+    .array(z.object({ path: z.string(), reason: z.string() }))
+    .default([]),
+  bindingsEnsured: z.number().int().nonnegative(),
+  relationsEnsured: z.number().int().nonnegative().default(0),
+  systemMap: systemMapSchema.nullable().optional(),
+})
+export type SoftwareSeedResult = z.infer<typeof softwareSeedResultSchema>
+
+export type SoftwareEntity = z.infer<typeof softwareEntitySchema>
+export type SerializedEntity = SoftwareEntity
+export type SoftwareEntityDetail = z.infer<typeof softwareEntityDetailSchema>
+export type SoftwareEntityInput = z.infer<typeof softwareEntityInputSchema>
+export type SoftwareRelationInput = z.infer<typeof softwareRelationInputSchema>
+export type SoftwareBindingInput = z.infer<typeof softwareBindingInputSchema>
+export type SoftwareWorkLinkInput = z.infer<typeof softwareWorkLinkInputSchema>
+export type SoftwareReconcileInput = z.infer<
+  typeof softwareReconcileInputSchema
+>
+export type SoftwareReconcileResult = z.infer<
+  typeof softwareReconcileResultSchema
+>

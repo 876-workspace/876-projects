@@ -34,6 +34,10 @@ import {
   type SoftwareBindingReviewInput,
   type SoftwareSeedInput,
 } from '../types/software.js'
+import {
+  softwareCatalogTreeSchema,
+  softwareModuleBookSchema,
+} from '../types/software-book.js'
 import { appliedDecisionSchema, type RequestOptions } from '../types.js'
 
 function root(organizationId: string, projectId: string) {
@@ -359,6 +363,37 @@ export function createSoftwareResource(runtime: Runtime) {
           signal: options.signal,
         },
         softwareOverviewSchema
+      )
+    },
+    catalog(
+      organizationId: string,
+      projectId: string,
+      options: RequestOptions = {}
+    ) {
+      return request(
+        runtime,
+        {
+          method: 'GET',
+          path: `${root(organizationId, projectId)}/catalog`,
+          signal: options.signal,
+        },
+        softwareCatalogTreeSchema
+      )
+    },
+    book(
+      organizationId: string,
+      projectId: string,
+      entityRef: string,
+      options: RequestOptions = {}
+    ) {
+      return request(
+        runtime,
+        {
+          method: 'GET',
+          path: `${root(organizationId, projectId)}/${encodeURIComponent(entityRef)}/book`,
+          signal: options.signal,
+        },
+        softwareModuleBookSchema
       )
     },
     review(

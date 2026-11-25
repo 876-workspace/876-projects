@@ -77,6 +77,24 @@ export function createSoftwareRouter(): Router {
     controller.tour
   )
   router.get(
+    '/catalog',
+    [
+      requireInternalKey,
+      requireModules('documentation'),
+      requireProjectAccess('read'),
+    ],
+    controller.catalogTree
+  )
+  router.get(
+    '/:entityRef/book',
+    [
+      requireInternalKey,
+      requireModules('documentation'),
+      requireProjectAccess('read'),
+    ],
+    controller.moduleBook
+  )
+  router.get(
     '/overview',
     [
       requireInternalKey,

@@ -94,3 +94,12 @@ export type {
   CollectedKnowledgeFiles,
   KnowledgeSyncDeps,
 } from './knowledge-sync.js'
+export {
+  collectDefaultBranchSoftwareCatalog,
+  commandSoftware,
+  commandSoftwareSync,
+} from './software-sync.js'
+export type {
+  CollectedSoftwareCatalog,
+  SoftwareSyncDeps,
+} from './software-sync.js'

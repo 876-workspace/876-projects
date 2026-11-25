@@ -25,6 +25,8 @@ import * as service from './software.service.js'
 import * as changeTour from './software.change-tour.js'
 import { actorFromRequest } from './knowledge.actor.js'
 import * as overviewService from './software.overview.js'
+import * as book from './software.book.js'
+import { requestModules } from '../../http/module-access.js'
 
 export async function list(req: Request, res: Response) {
   const params = projectParamsSchema.parse(req.params)
@@ -82,7 +84,8 @@ export async function seedStructuralMap(req: Request, res: Response) {
   const result = await seed.seedStructuralMap(
     params.organizationId,
     params.projectId,
-    body
+    body,
+    actorFromRequest(req, res)
   )
   return sendProjectsResult(
     res,
@@ -240,5 +243,32 @@ export async function decisions(req: Request, res: Response) {
       targetType: 'software-entity',
       targetId: entityId,
     })
+  )
+}
+
+export async function catalogTree(req: Request, res: Response) {
+  const params = projectParamsSchema.parse(req.params)
+  return sendProjectsResult(
+    res,
+    await book.catalog(
+      actorFromRequest(req, res),
+      params.organizationId,
+      params.projectId
+    )
+  )
+}
+
+export async function moduleBook(req: Request, res: Response) {
+  const params = entityParamsSchema.parse(req.params)
+  const modules = await requestModules(req)
+  return sendProjectsResult(
+    res,
+    await book.book(
+      actorFromRequest(req, res),
+      params.organizationId,
+      params.projectId,
+      params.entityRef,
+      { canReadPlans: modules?.includes('delivery') ?? false }
+    )
   )
 }

@@ -279,6 +279,10 @@ export function replaceRepositoryChangePaths(
 export type ServiceResult<T> =
   { data: T; error: null } | { data: null; error: ProjectsError }
 
+export function serializeEntityRow(row: repository.EntityRow) {
+  return serializeEntity(row)
+}
+
 function serializeEntity(row: repository.EntityRow) {
   return {
     object: 'projects.software-entity' as const,

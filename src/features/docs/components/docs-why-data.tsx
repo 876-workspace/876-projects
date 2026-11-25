@@ -13,5 +13,9 @@ export async function DocsWhyData({
 }) {
   const result = await projects.docs.why(orgId, projectId, entityId)
   if (result.error) return <ProjectsNotice title={result.error.message} />
-  return <DocsWhyPanel data={result.data} projectId={projectId} />
+  return <DocsWhyPanel
+      data={result.data}
+      projectId={projectId}
+      moduleRef={entityId}
+    />
 }

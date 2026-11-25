@@ -67,6 +67,7 @@ export function buildProjectTabs(
           { label: 'Verification', href: `${base}/verification` },
         ]
       : []),
+    { label: 'Software', href: `${base}/software` },
     { label: 'Docs', href: `${base}/docs` },
     { label: 'Glossary', href: `${base}/glossary` },
     { label: 'Updates', href: `${base}/updates`, overflow: true },

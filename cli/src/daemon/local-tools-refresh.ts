@@ -4,7 +4,10 @@ import { mkdir, readFile, rename, writeFile } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 import { promisify } from 'node:util'
 
-import { classifyKnowledgeFile } from '@876/projects'
+import {
+  classifyKnowledgeFile,
+  isSoftwareCatalogTriggerPath,
+} from '@876/projects'
 import { processStartTime } from '@876/projects/agent-lineage'
 
 import { nonInteractiveGitEnv } from './git-env.js'
@@ -34,6 +37,8 @@ export type LocalToolsRefreshRecord = {
   failedSha: string | null
   /** The origin/main commit whose Git knowledge files were last synced. */
   knowledgeSyncedSha: string | null
+  /** The origin/main commit whose software catalog was last discovered and synced. */
+  catalogSyncedSha: string | null
 }
 
 export const emptyRefreshRecord = (): LocalToolsRefreshRecord => ({
@@ -43,6 +48,7 @@ export const emptyRefreshRecord = (): LocalToolsRefreshRecord => ({
   error: null,
   failedSha: null,
   knowledgeSyncedSha: null,
+  catalogSyncedSha: null,
 })
 
 export const localToolsRefreshFile = (daemonDir: string) =>
@@ -189,6 +195,37 @@ export function createLocalToolsRefresher(deps: RefreshDeps) {
       }
     }
 
+    const catalogBase = record.catalogSyncedSha ?? built
+    if (catalogBase && catalogBase !== head) {
+      const catalogChanged =
+        catalogBase === built
+          ? diffFromBuilt
+          : await git('diff', '--name-only', `${catalogBase}..${head}`)
+              .then((out) => out.split('\n').filter(Boolean))
+              .catch(() => null)
+      const hasCatalogChange =
+        catalogChanged === null ||
+        catalogChanged.some((file) => isSoftwareCatalogTriggerPath(file))
+      if (hasCatalogChange) {
+        try {
+          await deps.run(
+            'eight76',
+            ['software', 'sync', '--repo', deps.repo, '--branch', 'origin/main'],
+            deps.repo
+          )
+          record = { ...record, catalogSyncedSha: head }
+          await writeRefreshRecord(deps.daemonDir, record)
+          deps.log(
+            `local tools refresh: synced software catalog at ${head.slice(0, 12)}`
+          )
+        } catch (error) {
+          deps.log(
+            `local tools refresh: software catalog sync failed for ${head.slice(0, 12)}: ${message(error)}`
+          )
+        }
+      }
+    }
+
     if (built === head) return 'up-to-date'
     if (record.failedSha === head) return 'failed-before'
 
@@ -244,6 +281,7 @@ export function createLocalToolsRefresher(deps: RefreshDeps) {
         error: null,
         failedSha: null,
         knowledgeSyncedSha: record.knowledgeSyncedSha,
+        catalogSyncedSha: record.catalogSyncedSha,
       }
       await writeRefreshRecord(deps.daemonDir, next)
       lastNotice = ''

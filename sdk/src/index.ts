@@ -29,6 +29,8 @@ export * from './project-reads.js'
 export * from './initiatives.js'
 export * from './resources/releases.js'
 export * from './types/software.js'
+export * from './types/software-book.js'
+export * from './software-catalog.js'
 export * from './types/knowledge.js'
 export * from './knowledge-files.js'
 export type {
