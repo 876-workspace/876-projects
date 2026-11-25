@@ -143,6 +143,8 @@ vi.mock('../delivery.repository.js', () => ({
   listBriefRevisions: async () => [],
   retrieveBriefRevision: async () => null,
   listBriefNotes: async () => [],
+  listResumeNotes: async () => [],
+  listBriefExecutions: async () => [],
   retrieveLatestReport: async () => null,
   listReferencesToTarget: (...args: unknown[]) =>
     mocks.listReferencesToTarget(...args),
@@ -336,7 +338,7 @@ describe('delegate pull context', () => {
     })
     expect(result.data?.markdown).toContain('Use the documented pull contract.')
     expect(result.data?.markdown).toContain('Use the verified findings.')
-    expect(mocks.predecessor).toHaveBeenCalledWith('tenant', 'run', 'brief')
+    expect(mocks.predecessor).toHaveBeenCalledWith('tenant', null, 'brief')
   })
 
   it('includes prior brief attempts in structured context', async () => {

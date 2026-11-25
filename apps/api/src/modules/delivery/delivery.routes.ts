@@ -400,6 +400,11 @@ export function createDeliveryRouter(): Router {
     controller.listBriefRevisions
   )
   router.get(
+    '/delivery/briefs/:briefId/executions',
+    [requireInternalKey, requireModules('delivery')],
+    controller.listBriefAttempts
+  )
+  router.get(
     '/delivery/briefs/:briefId/notes',
     [requireInternalKey, requireModules('delivery')],
     controller.listBriefNotes
@@ -408,6 +413,11 @@ export function createDeliveryRouter(): Router {
     '/delivery/briefs/:briefId/notes',
     [requireInternalKey, requireModules('delivery')],
     controller.createBriefNote
+  )
+  router.post(
+    '/delivery/briefs/:briefId/notes/:noteId/resolve',
+    [requireInternalKey, requireModules('delivery')],
+    controller.resolveBriefNote
   )
 
   router.get(
@@ -465,6 +475,11 @@ export function createDeliveryRouter(): Router {
     '/delivery/phases/:phaseId/briefs',
     [requireInternalKey, requireModules('delivery')],
     controller.listPhaseBriefs
+  )
+  router.post(
+    '/delivery/phases/:phaseId/briefs',
+    [requireInternalKey, requireModules('delivery')],
+    controller.createPhaseBrief
   )
   router.get(
     '/delivery/work-context',

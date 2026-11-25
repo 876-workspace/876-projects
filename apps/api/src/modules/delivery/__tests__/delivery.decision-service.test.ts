@@ -5,6 +5,7 @@ const mocks = vi.hoisted(() => ({
   updateDecision: vi.fn(),
   retrieveDecision: vi.fn(),
   retrieveDecisionByNumber: vi.fn(),
+  findDecisionKnowledgeSource: vi.fn(),
   retrievePlanPhase: vi.fn(),
   retrievePlanScope: vi.fn(),
   retrieveStep: vi.fn(),
@@ -31,6 +32,7 @@ vi.mock('../delivery.repository.js', () => ({
   updateDecision: mocks.updateDecision,
   retrieveDecision: mocks.retrieveDecision,
   retrieveDecisionByNumber: mocks.retrieveDecisionByNumber,
+  findDecisionKnowledgeSource: mocks.findDecisionKnowledgeSource,
   retrievePlanPhase: mocks.retrievePlanPhase,
   retrievePlanScope: mocks.retrievePlanScope,
   retrieveStep: mocks.retrieveStep,
@@ -113,6 +115,7 @@ describe('decision service (04b)', () => {
     mocks.assertRunMutable.mockReturnValue(null)
     mocks.retrieveDecisionApproval.mockResolvedValue(null)
     mocks.markDecisionDocsStale.mockResolvedValue(0)
+    mocks.findDecisionKnowledgeSource.mockResolvedValue(null)
 
     mocks.createDecision.mockImplementation(async (params) => {
       const inScope = decisions.filter((d) =>

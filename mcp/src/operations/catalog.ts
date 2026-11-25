@@ -171,6 +171,10 @@ export const OPERATION_CATALOG: Readonly<Record<string, CatalogRecord>> = {
     effect: 'destructive',
     legacy: 'briefs_update',
   },
+  'brief_note.resolve': {
+    route: 'write',
+    effect: 'write',
+  },
   'capture.create': {
     route: 'write',
     effect: 'write',
@@ -834,6 +838,10 @@ export const OPERATION_CATALOG: Readonly<Record<string, CatalogRecord>> = {
     route: 'read',
     effect: 'read',
     legacy: 'phase_notes_list',
+  },
+  'phase_note.resolve': {
+    route: 'write',
+    effect: 'write',
   },
   'plan.coordinator_claim': {
     route: 'workflow',

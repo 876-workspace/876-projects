@@ -179,7 +179,7 @@ describe.runIf(process.env.PROJECTS_DELIVERY_DB_TESTS === '1')(
           kind: 'implementation',
           scopePaths: [],
           forbiddenPaths: [],
-          status: 'in-progress',
+          status: 'running',
           createdAt: at,
           updatedAt: at,
         },

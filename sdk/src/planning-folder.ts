@@ -96,6 +96,10 @@ export type ParsedBriefNote = {
   briefRevision: number | null
   date: string | null
   title: string | null
+  /** The note's own reference when exported (`ref:<id>`); import is idempotent on it. */
+  ref: string | null
+  /** True when the exported heading says the blocker was resolved. */
+  resolved: boolean
   body: string
 }
 
@@ -211,6 +215,10 @@ const NOTE_BRACKET_KIND_RE = /\[([a-z-]+)\]/i
 const NOTE_PREFIX_KIND_RE = /^([a-z-]+)\s*[:—–-]\s*/i
 const NOTE_REVISION_RE = /\(\s*r(\d+)\s*\)|\br(\d+)\b/i
 const NOTE_DATE_RE = /\b(\d{4}-\d{2}-\d{2})\b/
+const NOTE_REF_RE = /\bref:([^\s]+)/
+const NOTE_RESOLVED_TAG_RE = /\[resolved\]/i
+const NOTE_FENCE_OPEN_RE = /^(`{3,}|~{3,})/
+const NOTE_BODY_FENCE_RE = /^(~{4,})note\r?\n([\s\S]*?)\r?\n\1\s*$/
 const READ_BRIEF_FIRST_RE = /^read\s+`?[^`\n]+\.md`?\s+first\.?$/i
 
 function parseNoteHeadingMeta(heading: string): {
@@ -218,9 +226,17 @@ function parseNoteHeadingMeta(heading: string): {
   briefRevision: number | null
   date: string | null
   title: string | null
+  ref: string | null
+  resolved: boolean
 } {
   let rest = heading.trim()
   let kind: PhaseNoteKind = 'progress'
+  let ref: string | null = null
+  const refMatch = rest.match(NOTE_REF_RE)
+  if (refMatch) {
+    ref = refMatch[1]!
+    rest = rest.replace(refMatch[0], ' ').trim()
+  }
 
   const bracketMatch = rest.match(NOTE_BRACKET_KIND_RE)
   if (bracketMatch && NOTE_KIND_SET.has(bracketMatch[1]!.toLowerCase())) {
@@ -251,6 +267,17 @@ function parseNoteHeadingMeta(heading: string): {
     rest = rest.replace(revMatch[0], ' ').trim()
   }
 
+  let resolved = false
+  if (kind === 'blocker') {
+    if (NOTE_RESOLVED_TAG_RE.test(rest)) {
+      resolved = true
+      rest = rest.replace(NOTE_RESOLVED_TAG_RE, ' ').trim()
+    } else if (/^resolved$/i.test(rest)) {
+      resolved = true
+      rest = ''
+    }
+  }
+
   const cleanedTitle = rest
     .replace(/^[:—–·-]+\s*/, '')
     .replace(/\s*[:—–·-]+$/, '')
@@ -262,6 +289,8 @@ function parseNoteHeadingMeta(heading: string): {
     briefRevision,
     date,
     title: cleanedTitle || null,
+    ref,
+    resolved,
   }
 }
 
@@ -281,8 +310,12 @@ function parseBriefNotesFile(
     if (currentHeading === null) return
     const meta = parseNoteHeadingMeta(currentHeading)
     const rawBody = currentLines.join('\n').trim()
-    const bodyText =
-      meta.title && rawBody
+    // An exported note keeps its text inside one fenced block, so headings in
+    // the note never start a new entry; unwrap it.
+    const fenced = rawBody.match(NOTE_BODY_FENCE_RE)
+    const bodyText = fenced
+      ? fenced[2]!
+      : meta.title && rawBody
         ? `**${meta.title}**\n\n${rawBody}`
         : rawBody || meta.title || ''
     if (bodyText) {
@@ -293,6 +326,8 @@ function parseBriefNotesFile(
         briefRevision: meta.briefRevision,
         date: meta.date,
         title: meta.title,
+        ref: meta.ref,
+        resolved: meta.resolved,
         body: bodyText,
       })
     }
@@ -300,7 +335,27 @@ function parseBriefNotesFile(
     currentLines = []
   }
 
+  let fence: { char: string; length: number } | null = null
   for (const line of lines) {
+    // A fenced block (``` or ~~~) is note text: headings inside it are not entries.
+    if (fence) {
+      const close = line.trim()
+      if (
+        close.length >= fence.length &&
+        close.split('').every((ch) => ch === fence!.char)
+      )
+        fence = null
+      if (currentHeading !== null) currentLines.push(line)
+      else preambleLines.push(line)
+      continue
+    }
+    const fenceOpen = line.trim().match(NOTE_FENCE_OPEN_RE)
+    if (fenceOpen) {
+      fence = { char: fenceOpen[1]![0]!, length: fenceOpen[1]!.length }
+      if (currentHeading !== null) currentLines.push(line)
+      else preambleLines.push(line)
+      continue
+    }
     const headingMatch = line.match(/^##\s+(.+)$/)
     if (headingMatch) {
       flush()
@@ -329,6 +384,8 @@ function parseBriefNotesFile(
         briefRevision: null,
         date: null,
         title: null,
+        ref: null,
+        resolved: false,
         body: fallbackBody,
       })
     }
@@ -540,7 +597,10 @@ export function parsePlanningFolder(
       const isSharedRules = number === 0 && slug === 'shared-rules'
 
       const headingMatch = body.match(/^#\s+(.+)$/m)
-      const title = headingMatch ? headingMatch[1].trim() : ''
+      const frontMatterTitle =
+        typeof frontMatter.title === 'string' ? frontMatter.title.trim() : ''
+      const title =
+        frontMatterTitle || (headingMatch ? headingMatch[1].trim() : '')
 
       const size = parseBriefSize(frontMatter.size)
       const explicitParent =
@@ -730,30 +790,43 @@ export function parsePlanningFolder(
     })
   }
 
-  // Check for duplicate parentless briefs sharing a phase number
-  const primaryPhaseBriefs = new Map<number, RawBrief>()
-  const duplicatePhasePaths = new Set<string>()
-  const sortedRawForPhaseCheck = [...rawBriefs].sort((a, b) =>
-    a.path.localeCompare(b.path)
-  )
-  for (const b of sortedRawForPhaseCheck) {
+  // Check for duplicate parentless briefs sharing a phase number.
+  // Never guess a winner by path order: an ambiguous phase is refused as a whole
+  // so import never overwrites or drops the Brief already stored for that phase.
+  const parentlessByPhase = new Map<number, RawBrief[]>()
+  for (const b of rawBriefs) {
     if (b.isSharedRules || b.letter !== null || b.explicitParent) continue
-    const existing = primaryPhaseBriefs.get(b.number)
-    if (existing) {
+    const list = parentlessByPhase.get(b.number) ?? []
+    list.push(b)
+    parentlessByPhase.set(b.number, list)
+  }
+  const primaryPhaseBriefs = new Map<number, RawBrief>()
+  const duplicatePhaseNumbers = new Set<number>()
+  const duplicatePhasePaths = new Set<string>()
+  for (const [phaseNumber, group] of [...parentlessByPhase.entries()].sort(
+    ([a], [b]) => a - b
+  )) {
+    if (group.length === 1) {
+      primaryPhaseBriefs.set(phaseNumber, group[0]!)
+      continue
+    }
+    duplicatePhaseNumbers.add(phaseNumber)
+    const sorted = [...group].sort((a, b) => a.path.localeCompare(b.path))
+    const nn = String(phaseNumber).padStart(2, '0')
+    const listed = sorted.map((b) => b.path).join(', ')
+    for (const b of sorted) {
       duplicatePhasePaths.add(b.path)
       problems.push({
         path: b.path,
-        message: `Phase ${String(b.number).padStart(2, '0')} already has a brief (${existing.path}). One Brief per phase is allowed; use a child brief (${String(b.number).padStart(2, '0')}a-slug.md) for a split.`,
+        message: `Phase ${nn} has more than one top-level brief (${listed}). One Brief per phase is allowed; keep one file and use child briefs (${nn}a-slug.md) for splits.`,
       })
-    } else {
-      primaryPhaseBriefs.set(b.number, b)
     }
   }
 
   // Resolve parentKey for briefs
-  const briefs: ParsedBrief[] = rawBriefs
-    .filter((b) => !duplicatePhasePaths.has(b.path))
-    .map((b) => {
+  const briefs: ParsedBrief[] = []
+  for (const b of rawBriefs) {
+    if (duplicatePhasePaths.has(b.path)) continue
     let parentKey: string | null = null
     if (b.explicitParent) {
       parentKey = b.explicitParent
@@ -761,6 +834,12 @@ export function parsePlanningFolder(
       const parentBrief = primaryPhaseBriefs.get(b.number)
       if (parentBrief) {
         parentKey = parentBrief.key
+      } else if (duplicatePhaseNumbers.has(b.number)) {
+        problems.push({
+          path: b.path,
+          message: `Child brief parent is ambiguous because phase ${String(b.number).padStart(2, '0')} has duplicate top-level briefs.`,
+        })
+        continue
       } else {
         problems.push({
           path: b.path,
@@ -783,8 +862,8 @@ export function parsePlanningFolder(
       isSharedRules: b.isSharedRules,
       body: b.body,
     }
-    return { ...parsedBrief, parentKey }
-  })
+    briefs.push({ ...parsedBrief, parentKey })
+  }
 
   // Sort
   briefs.sort((a, b) => {

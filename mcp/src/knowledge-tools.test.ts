@@ -943,4 +943,54 @@ describe('knowledge MCP resources (Phase 3)', () => {
     expect(foreignSourceGet.isError).toBe(true)
     expect(textOf(foreignSourceGet)).toContain('ksrc_foreign: not found.')
   })
+
+  it('refuses editing a Git-owned glossary term over MCP with a message naming the file', async () => {
+    const g = await connectedGateway()
+    closers.push(g.close)
+
+    vi.spyOn(g.operator.knowledge.glossaryTerms, 'retrieve').mockResolvedValue({
+      data: {
+        object: 'projects.glossary-term',
+        id: 'glos_git_1',
+        projectId: 'prj_1',
+        context: '',
+        term: 'Invoice',
+        definition: 'A request for payment.',
+        avoid: ['bill'],
+        status: 'agreed',
+        source: 'git',
+        knowledgeSourceId: 'ksrc_git_1',
+        sourcePath: 'apps/invoice/GLOSSARY.md',
+        sourceState: 'current',
+        revision: 1,
+        createdAt: 1000,
+        updatedAt: 1000,
+      },
+      error: null,
+    })
+    vi.spyOn(g.operator.knowledge.glossaryTerms, 'update').mockResolvedValue({
+      data: null,
+      error: {
+        code: 'projects/knowledge-git-owned',
+        message:
+          'This glossary term is owned by Git file apps/invoice/GLOSSARY.md. Edit apps/invoice/GLOSSARY.md in the repository instead.',
+      },
+    })
+
+    const res = await g.client.callTool({
+      name: 'projects_write',
+      arguments: {
+        resource: 'glossary_term',
+        action: 'update',
+        items: [
+          {
+            ref: 'glos_git_1',
+            input: { expectedRevision: 1, definition: 'Edited via MCP.' },
+          },
+        ],
+      },
+    })
+    expect(res.isError).toBe(true)
+    expect(textOf(res)).toContain('apps/invoice/GLOSSARY.md')
+  })
 })

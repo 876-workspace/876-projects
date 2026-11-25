@@ -4,9 +4,9 @@ import path from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
 
 import {
-  CANONICAL_CHARTER_RELATIVE_PATH,
   checkCharterBlock,
   extractCharterBlock,
+  syncCharterBlock,
 } from './charter-block.js'
 
 const tempDirs: string[] = []
@@ -92,14 +92,26 @@ describe('charter block extraction and comparison', () => {
     })
   })
 
-  it('matches the canonical charter block in this repository', () => {
+  it('syncs a drifted AGENTS.md charter block from the canonical source and matches this repository', () => {
+    const repo = makeTempDir()
+    fs.writeFileSync(
+      path.join(repo, 'AGENTS.md'),
+      `# Repo\n\n${CANONICAL_SAMPLE.replace('Presence first.', 'Outdated text.')}\n\n## Local\n`,
+      'utf8'
+    )
+    const synced = syncCharterBlock(repo)
+    expect(synced.status).toBe('updated')
+    expect(checkCharterBlock(repo).status).toBe('matches')
+    const agents = fs.readFileSync(path.join(repo, 'AGENTS.md'), 'utf8')
+    expect(agents).toContain('.agents/adr/')
+    expect(agents).toContain('GLOSSARY.md')
+    expect(agents).toContain('GLOSSARY-MAP.md')
+    expect(agents).toContain('## Local')
+
     const repoRoot = path.resolve(import.meta.dirname, '..', '..')
-    const canonicalPath = path.join(repoRoot, CANONICAL_CHARTER_RELATIVE_PATH)
-    if (!fs.existsSync(canonicalPath)) return
-    expect(checkCharterBlock(repoRoot, canonicalPath)).toEqual({
+    expect(checkCharterBlock(repoRoot)).toMatchObject({
       status: 'matches',
       agentsPath: path.join(repoRoot, 'AGENTS.md'),
-      canonicalPath,
     })
   })
 })

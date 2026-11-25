@@ -27,8 +27,6 @@ const log = getLogger('delivery-status-cascade')
 export const TERMINAL_BRIEF_STATUSES: ReadonlySet<string> = new Set([
   'completed',
   'failed',
-  'canceled',
-  'cancelled',
 ])
 
 export const OPEN_DECISION_KIND = 'open-question' as const

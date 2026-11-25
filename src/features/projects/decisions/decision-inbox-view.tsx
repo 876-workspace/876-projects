@@ -4,6 +4,7 @@ import Link from 'next/link'
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import type { DecisionInboxItem } from '@876/projects/contracts'
+import { Markdown } from '@/components/ui/components/markdown'
 import { StatusChip } from '@/design-system/data/status-dot'
 import { ProjectsButton } from '@/design-system/primitives/projects-button'
 import { ProjectsCard } from '@/design-system/primitives/projects-card'
@@ -13,6 +14,8 @@ import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
 import { deliveryClient } from '@/lib/client/delivery'
 import { decisionRecordHref } from '@/features/decisions/decision-log'
 import { decisionStatusLabel } from '@/features/decisions/decision-status'
+import { GlossaryContextProvider } from '@/features/glossary/glossary-context'
+import type { GlossaryTermEntry } from '@/features/glossary/glossary-matcher'
 import { formatDate } from '@/features/projects/format-date'
 
 export type DecisionInboxViewProps = {
@@ -20,6 +23,7 @@ export type DecisionInboxViewProps = {
   proposed: readonly DecisionInboxItem[]
   accepted: readonly DecisionInboxItem[]
   replaced: readonly DecisionInboxItem[]
+  glossaryTerms?: readonly GlossaryTermEntry[]
 }
 
 export function decisionScopeHref(
@@ -38,32 +42,41 @@ export function DecisionInboxView({
   proposed,
   accepted,
   replaced,
+  glossaryTerms = [],
 }: DecisionInboxViewProps) {
   return (
-    <div className="flex flex-col gap-8">
-      <DecisionSection
-        id="decisions-needs-review"
-        title="Needs review"
-        empty="No decisions are waiting for review."
-        items={proposed}
-        projectId={projectId}
-        review
-      />
-      <DecisionSection
-        id="decisions-accepted"
-        title="Accepted"
-        empty="No accepted decisions yet."
-        items={accepted}
-        projectId={projectId}
-      />
-      <DecisionSection
-        id="decisions-replaced"
-        title="Replaced"
-        empty="No decisions have been replaced."
-        items={replaced}
-        projectId={projectId}
-      />
-    </div>
+    <GlossaryContextProvider
+      value={{
+        projectId,
+        glossaryHref: `/projects/${encodeURIComponent(projectId)}/glossary`,
+        terms: glossaryTerms,
+      }}
+    >
+      <div className="flex flex-col gap-8">
+        <DecisionSection
+          id="decisions-needs-review"
+          title="Needs review"
+          empty="No decisions are waiting for review."
+          items={proposed}
+          projectId={projectId}
+          review
+        />
+        <DecisionSection
+          id="decisions-accepted"
+          title="Accepted"
+          empty="No accepted decisions yet."
+          items={accepted}
+          projectId={projectId}
+        />
+        <DecisionSection
+          id="decisions-replaced"
+          title="Replaced"
+          empty="No decisions have been replaced."
+          items={replaced}
+          projectId={projectId}
+        />
+      </div>
+    </GlossaryContextProvider>
   )
 }
 
@@ -178,11 +191,15 @@ function DecisionRow({
         {expanded ? 'Hide decision text' : 'Show decision text'}
       </button>
       <div id={bodyId} hidden={!expanded} className="flex flex-col gap-2">
-        <p className="text-fg text-sm whitespace-pre-wrap">
-          {item.bodyMarkdown}
-        </p>
+        <Markdown content={item.bodyMarkdown} className="text-sm" />
       </div>
-      {review ? (
+      {item.provenance === 'git' ? (
+        <p className="text-fg-muted text-xs">
+          Read-only in Projects · Owned by Git file{' '}
+          <code className="font-mono">{item.sourceRef ?? '.agents/adr/'}</code>.
+          Edit in the repository instead.
+        </p>
+      ) : review ? (
         <div className="flex flex-col gap-2">
           <label
             htmlFor={`decision-note-${item.id}`}

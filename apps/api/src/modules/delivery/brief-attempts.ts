@@ -6,7 +6,7 @@
 export function sortBriefAttempts<
   T extends {
     id: string
-    createdAt: bigint
+    createdAt: bigint | number
     continuationOfExecutionId?: string | null
   },
 >(rows: T[]): T[] {
@@ -28,7 +28,9 @@ export function sortBriefAttempts<
   }
   const depths = new Map(rows.map((r) => [r.id, depthOf(r)]))
   return [...rows].sort((a, b) => {
-    if (a.createdAt !== b.createdAt) return a.createdAt < b.createdAt ? -1 : 1
+    const ca = BigInt(a.createdAt)
+    const cb = BigInt(b.createdAt)
+    if (ca !== cb) return ca < cb ? -1 : 1
     const da = depths.get(a.id) ?? 0
     const db = depths.get(b.id) ?? 0
     if (da !== db) return da - db
@@ -83,20 +85,30 @@ export function briefKindForRole(
   }
 }
 
+/**
+ * A phase has one Brief without a parent (a database index keeps it so); child
+ * Briefs only split it. Nothing here depends on the order of the rows.
+ */
+export function phaseRootBrief<T extends { parentBriefId?: string | null }>(
+  rows: readonly T[]
+): T | null {
+  return rows.find((row) => !row.parentBriefId) ?? null
+}
+
 export function isBriefClosedForAttempts(brief: {
   status: string
   closedAt: bigint | number | null
 }): boolean {
   return (
     brief.closedAt !== null ||
-    ['completed', 'canceled', 'cancelled'].includes(brief.status)
+    brief.status === 'completed'
   )
 }
 
 export function resolveLatestBriefAttemptId<
   T extends {
     id: string
-    createdAt: bigint
+    createdAt: bigint | number
     continuationOfExecutionId?: string | null
   },
 >(attempts: readonly T[], excludeExecutionId?: string | null): string | null {

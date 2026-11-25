@@ -11,6 +11,7 @@ import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
 import { ProjectBreadcrumb } from '../../_components/project-breadcrumb.js'
 import { ProjectTabs } from '../../_components/project-tabs.js'
 import { DecisionRecordView } from '@/features/decisions/decision-record-view'
+import { loadAllGlossaryTerms } from '@/features/glossary/load-glossary-terms'
 
 export async function generateMetadata({
   params,
@@ -48,10 +49,11 @@ export default async function ProjectDecisionPage({
   if (decision.error || !decision.data || decision.data.projectId !== id)
     notFound()
 
-  const [references, history, impact] = await Promise.all([
+  const [references, history, impact, glossaryTerms] = await Promise.all([
     projects.delivery.decisions.references.list(orgId, decisionId),
     projects.delivery.decisions.history(orgId, decisionId),
     projects.delivery.decisions.impact(orgId, decisionId),
+    loadAllGlossaryTerms(orgId, { project: id }),
   ])
   const failed = references.error ?? history.error ?? impact.error
   if (failed || !references.data || !history.data || !impact.data) {
@@ -84,6 +86,7 @@ export default async function ProjectDecisionPage({
           references={references.data}
           history={history.data}
           impact={impact.data}
+          glossaryTerms={glossaryTerms}
         />
       </div>
     </div>

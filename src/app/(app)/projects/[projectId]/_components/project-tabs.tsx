@@ -68,6 +68,7 @@ export function buildProjectTabs(
         ]
       : []),
     { label: 'Docs', href: `${base}/docs` },
+    { label: 'Glossary', href: `${base}/glossary` },
     { label: 'Updates', href: `${base}/updates`, overflow: true },
     { label: 'Releases', href: `${base}/releases`, overflow: true },
     { label: 'Posts', href: `${base}/posts`, overflow: true },

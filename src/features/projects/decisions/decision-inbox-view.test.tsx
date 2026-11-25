@@ -155,6 +155,42 @@ describe('DecisionInboxView', () => {
     expect(reviewDecision).toHaveBeenCalledWith('dec_1', { status: 'rejected' })
     expect(refresh).not.toHaveBeenCalled()
   })
+
+  it('keeps Git-owned decisions read-only in the inbox and names the file', () => {
+    render(
+      <DecisionInboxView
+        projectId="prj_1"
+        proposed={[
+          item({
+            id: 'dec_git',
+            displayId: 'ADR-0001',
+            provenance: 'git',
+            sourceRef: '.agents/adr/0001-ledger.md',
+            scope: {
+              kind: 'repository',
+              label: '.agents/adr/0001-ledger.md',
+              runId: null,
+              planId: null,
+              phaseId: null,
+            },
+            author: {
+              kind: 'git',
+              label: 'Git repository',
+              executionId: null,
+              harnessKey: null,
+            },
+          }),
+        ]}
+        accepted={[]}
+        replaced={[]}
+      />
+    )
+
+    expect(screen.getByText(/Read-only in Projects/)).toBeVisible()
+    expect(screen.getByText('.agents/adr/0001-ledger.md')).toBeVisible()
+    expect(screen.queryByRole('button', { name: 'Accept' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Reject' })).toBeNull()
+  })
 })
 
 describe('decisionScopeHref', () => {

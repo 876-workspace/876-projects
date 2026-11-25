@@ -81,7 +81,9 @@ export const behaviourCategorySchema = z.enum(BEHAVIOUR_CATEGORIES)
 export const glossaryStatusSchema = z.enum(GLOSSARY_STATUSES)
 export const glossarySourceSchema = z.enum(GLOSSARY_SOURCES)
 export const knowledgeSourceKindSchema = z.enum(KNOWLEDGE_SOURCE_KINDS)
+export type KnowledgeSourceKind = z.infer<typeof knowledgeSourceKindSchema>
 export const knowledgeSourceStateSchema = z.enum(KNOWLEDGE_SOURCE_STATES)
+export type KnowledgeSourceState = z.infer<typeof knowledgeSourceStateSchema>
 
 const ref = z.string().trim().min(1).max(200)
 const text = (max: number) => z.string().trim().min(1).max(max)
@@ -518,6 +520,8 @@ export const glossaryTermSchema = z.object({
   status: glossaryStatusSchema,
   source: glossarySourceSchema,
   knowledgeSourceId: z.string().nullable(),
+  sourcePath: z.string().nullable().optional(),
+  sourceState: knowledgeSourceStateSchema.nullable().optional(),
   revision: z.number().int(),
   createdAt: z.number(),
   updatedAt: z.number(),
@@ -605,6 +609,150 @@ export const knowledgeSourceInputSchema = z.strictObject({
     .describe('Current synchronization state of the tracked file.'),
 })
 export type KnowledgeSourceInput = z.infer<typeof knowledgeSourceInputSchema>
+
+export const knowledgeSourceRebindSchema = z
+  .strictObject({
+    repositoryId: ref
+      .optional()
+      .describe('New repository ID owning this knowledge source after a split.'),
+    path: text(1024)
+      .optional()
+      .describe('Updated repository-relative path of the tracked file.'),
+  })
+  .refine(
+    (value) => value.repositoryId !== undefined || value.path !== undefined,
+    'Provide repositoryId or path.'
+  )
+export type KnowledgeSourceRebind = z.infer<typeof knowledgeSourceRebindSchema>
+
+export const knowledgeSyncParseErrorSchema = z.object({
+  path: z.string(),
+  line: z.number().int().positive(),
+  reason: z.string(),
+})
+export type KnowledgeSyncParseError = z.infer<
+  typeof knowledgeSyncParseErrorSchema
+>
+
+export const knowledgeSyncFileInputSchema = z.strictObject({
+  path: text(1024).describe('Repository-relative path of the knowledge file.'),
+  kind: knowledgeSourceKindSchema.describe('Knowledge file kind.'),
+  contentHash: text(200).describe('SHA-256 content hash of the file.'),
+  content: z
+    .string()
+    .max(256_000)
+    .optional()
+    .describe(
+      'Raw UTF-8 markdown content from the default branch. The server parses it and checks it against contentHash.'
+    ),
+  parseErrors: z
+    .array(
+      z.strictObject({
+        line: z.number().int().positive(),
+        reason: text(500),
+      })
+    )
+    .max(50)
+    .optional()
+    .describe('Parse errors already observed by the CLI.'),
+})
+export type KnowledgeSyncFileInput = z.infer<
+  typeof knowledgeSyncFileInputSchema
+>
+
+export const knowledgeSyncSplitFromSchema = z.strictObject({
+  repository: ref.describe(
+    'Previous repository ID, remote URL, or name before the split.'
+  ),
+  stripPrefix: z
+    .string()
+    .trim()
+    .max(512)
+    .optional()
+    .describe(
+      'Path prefix removed from old paths during the split (e.g. "apps/invoice/").'
+    ),
+  addPrefix: z
+    .string()
+    .trim()
+    .max(512)
+    .optional()
+    .describe('Optional path prefix added in the new repository.'),
+})
+export type KnowledgeSyncSplitFrom = z.infer<
+  typeof knowledgeSyncSplitFromSchema
+>
+
+export const knowledgeSyncInputSchema = z.strictObject({
+  repository: ref.describe('Repository ID, remote URL, or repository name.'),
+  commit: optionalText(80)
+    .optional()
+    .describe('Commit SHA on the default branch.'),
+  defaultBranch: optionalText(120)
+    .optional()
+    .describe('Default branch name read during sync.'),
+  project: ref
+    .nullable()
+    .optional()
+    .describe('Fallback project ID or key for repository files.'),
+  splitFrom: knowledgeSyncSplitFromSchema
+    .optional()
+    .describe(
+      'Transfer matching knowledge sources from an earlier repository on split.'
+    ),
+  complete: z
+    .boolean()
+    .optional()
+    .describe(
+      'True when files lists every ADR and glossary file in the repository on the default branch. Only then are tracked files absent from the list marked missing, and only in projects the caller may write.'
+    ),
+  files: z
+    .array(knowledgeSyncFileInputSchema)
+    .max(500)
+    .describe('ADR and glossary files read from the default branch.'),
+})
+export type KnowledgeSyncInput = z.infer<typeof knowledgeSyncInputSchema>
+
+export const knowledgeSyncItemOutcomeSchema = z.object({
+  sourceId: z.string().nullable(),
+  path: z.string(),
+  previousPath: z.string().nullable(),
+  previousRepositoryId: z.string().nullable(),
+  kind: knowledgeSourceKindSchema,
+  action: z.enum([
+    'created',
+    'updated',
+    'renamed',
+    'moved-repository',
+    'unchanged',
+    'missing',
+    'error',
+  ]),
+  recordType: z.string().nullable(),
+  recordId: z.string().nullable(),
+})
+export type KnowledgeSyncItemOutcome = z.infer<
+  typeof knowledgeSyncItemOutcomeSchema
+>
+
+export const knowledgeSyncResultSchema = z.object({
+  object: z.literal('projects.knowledge-sync-result'),
+  repositoryId: z.string(),
+  commit: z.string().nullable(),
+  summary: z.object({
+    created: z.number().int().nonnegative(),
+    updated: z.number().int().nonnegative(),
+    renamed: z.number().int().nonnegative(),
+    movedRepository: z.number().int().nonnegative(),
+    markedMissing: z.number().int().nonnegative(),
+    unchanged: z.number().int().nonnegative(),
+    errors: z.number().int().nonnegative(),
+  }),
+  items: z.array(knowledgeSyncItemOutcomeSchema),
+  sources: z.array(knowledgeSourceSchema),
+  errors: z.array(knowledgeSyncParseErrorSchema),
+})
+export type KnowledgeSyncResult = z.infer<typeof knowledgeSyncResultSchema>
 
 // -- Walkthroughs -----------------------------------------------------------
 

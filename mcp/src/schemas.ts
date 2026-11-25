@@ -2885,7 +2885,7 @@ const decisionAlternativesField = z
   .describe('Options you rejected, each with the reason.')
 
 const decisionBodyDesc =
-  'One to three short paragraphs: the situation, what was chosen (stated so it can be checked), and why.'
+  'One short paragraph of one to three sentences: the situation, what was chosen (stated so it can be checked), and why.'
 const decisionBodyField = z
   .string()
   .trim()

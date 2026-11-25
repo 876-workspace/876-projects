@@ -10,6 +10,7 @@ export const RESOURCE_SUMMARIES: Readonly<Record<string, string>> = {
   authorization: "The user's recorded authorization for a piece of work",
   behaviour_change: 'A change in how the software behaves',
   brief: 'A worker assignment on a Run step',
+  brief_note: 'A note on a Brief',
   capture: 'A captured idea or note waiting to be organized',
   change_entry: 'An entry in a change tour',
   change_tour: 'A guided tour of a change set',

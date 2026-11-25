@@ -489,6 +489,21 @@ export const PROJECTS_ERRORS = {
       'This phase already has a Brief. Edit it instead; each edit is kept as a revision.',
     httpStatus: 409 as HttpStatusCode,
   },
+  'projects/brief-structure-locked': {
+    message:
+      'A worker is running on Brief {briefKey}, so its {fields} cannot change now. Edit the text instead, or wait for the worker to stop.',
+    httpStatus: 409 as HttpStatusCode,
+  },
+  'projects/brief-live-attempt': {
+    message:
+      'Brief {briefKey} already has a live attempt in another Run. Wait for it to finish or stop it before starting an attempt in a different Run.',
+    httpStatus: 409 as HttpStatusCode,
+  },
+  'projects/brief-has-attempts': {
+    message:
+      'Brief {briefKey} already has recorded attempts and cannot be deleted.',
+    httpStatus: 409 as HttpStatusCode,
+  },
   'projects/brief-run-required': {
     message:
       'This Brief belongs to a phase and has no Run yet. Start a Run for the phase first.',
@@ -521,6 +536,11 @@ export const PROJECTS_ERRORS = {
   'projects/knowledge-source-not-found': {
     message: 'The knowledge source could not be found.',
     httpStatus: 404 as HttpStatusCode,
+  },
+  'projects/knowledge-git-owned': {
+    message:
+      'This {record} is owned by Git file {path}. Edit {path} in the repository instead.',
+    httpStatus: 409 as HttpStatusCode,
   },
   'projects/walkthrough-not-found': {
     message: 'The walkthrough could not be found.',

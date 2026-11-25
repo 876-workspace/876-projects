@@ -13,6 +13,7 @@ const mocks = vi.hoisted(() => ({
 vi.mock('../delivery.repository.js', () => ({
   retrieveDecision: mocks.retrieveDecision,
   updateDecision: mocks.updateDecision,
+  findDecisionKnowledgeSource: async () => null,
 }))
 vi.mock('../delivery.policy-repository.js', () => ({
   retrieveDecisionApproval: mocks.retrieveDecisionApproval,

@@ -43,9 +43,15 @@ describe('projectsErrorStatus', () => {
     expect(projectsErrorStatus('storage/upload-expired')).toBe(409)
     expect(projectsErrorStatus('storage/upload-verification-failed')).toBe(409)
     expect(projectsErrorStatus('storage/file-not-ready')).toBe(409)
+    expect(projectsErrorStatus('projects/brief-phase-has-brief')).toBe(409)
+    expect(projectsErrorStatus('projects/brief-structure-locked')).toBe(409)
+    expect(projectsErrorStatus('projects/brief-run-required')).toBe(409)
+    expect(projectsErrorStatus('projects/brief-live-attempt')).toBe(409)
+    expect(projectsErrorStatus('projects/brief-has-attempts')).toBe(409)
   })
 
   it('answers rejected input with unprocessable entity', () => {
+    expect(projectsErrorStatus('plan/completed')).toBe(422)
     expect(projectsErrorStatus('projects/timesheet-note-required')).toBe(422)
     expect(projectsErrorStatus('projects/invalid-period')).toBe(422)
     expect(projectsErrorStatus('projects/invalid-request')).toBe(422)

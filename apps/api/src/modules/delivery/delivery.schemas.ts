@@ -253,6 +253,8 @@ export const issueDelegationTokenBodySchema = z.strictObject({
     .max(60)
     .nullable()
     .optional(),
+  briefId: z.string().trim().min(1).nullable().optional(),
+  phaseId: z.string().trim().min(1).nullable().optional(),
   createdByExecutionId: z.string().trim().min(1).nullable().optional(),
   sourceRef: z.string().trim().min(1).max(300).nullable().optional(),
 })
@@ -809,7 +811,7 @@ export const createBriefNoteBodySchema = z.strictObject({
 export type CreateBriefNoteBody = z.infer<typeof createBriefNoteBodySchema>
 
 export const briefNotesQuerySchema = z.strictObject({
-  limit: z.coerce.number().int().min(1).max(100).optional(),
+  limit: z.coerce.number().int().min(1).max(500).optional(),
 })
 
 export const createDependencyBodySchema = z.strictObject({

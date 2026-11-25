@@ -3,6 +3,7 @@ import { getError, type ProjectsError } from '../../http/errors.js'
 import { generateId } from '../../platform/ids.js'
 import { nowUnixSeconds, toDbUnixSeconds } from '../../platform/timestamps.js'
 import { resolveDecisionScope } from './delivery.decision-scope.js'
+import { phaseRootBrief } from './brief-attempts.js'
 import * as repository from './delivery.repository.js'
 import {
   resolveEnabledTenant,
@@ -34,11 +35,8 @@ export async function listPhaseBriefs(
     tenant.data.id,
     phase.id
   )
-  const selected = options.current
-    ? [rows.find((row) => !row.parentBriefId)].filter(
-        (row): row is BriefRow => row !== undefined
-      )
-    : rows
+  const root = phaseRootBrief(rows)
+  const selected = options.current ? (root ? [root] : []) : rows
   return { data: selected.map(serializeBrief), error: null }
 }
 

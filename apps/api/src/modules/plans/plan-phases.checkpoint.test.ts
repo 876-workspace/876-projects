@@ -14,7 +14,7 @@ vi.mock('../../platform/logger.js', () => ({
 }))
 
 import {
-  buildEndCheckpoint,
+  buildContinuationNote,
   END_CHECKPOINT_NOTICE,
   recordEndCheckpoint,
   recordEndCheckpointSafely,
@@ -60,7 +60,7 @@ beforeEach(() => {
 
 describe('end continuation note content', () => {
   it('lists done, left, changed files, checks, where it stopped, and notice', () => {
-    const body = buildEndCheckpoint({
+    const body = buildContinuationNote({
       terminationReason: 'usage-limit: weekly cap reached',
       status: 'failed',
       reportSummary: 'Partial work.',
@@ -98,7 +98,7 @@ describe('end continuation note content', () => {
       title: `T${i}`,
       status: 'todo',
     }))
-    const body = buildEndCheckpoint({
+    const body = buildContinuationNote({
       terminationReason: null,
       status: 'killed',
       reportSummary: null,
@@ -183,6 +183,65 @@ describe('recordEndCheckpoint', () => {
     expect(body).toContain('apps/api/src/changed.ts')
     expect(body).toContain('No checks observed by recovery.')
     expect(body).toContain('SIGKILL')
+  })
+
+  it('keeps every line of a multi-line recovery section', async () => {
+    db.execution.findFirst.mockResolvedValue(
+      execution({
+        terminationReason: null,
+        runtimeConfiguration: null,
+        sessionActivityText: null,
+      })
+    )
+    db.verification.findMany.mockResolvedValue([])
+    await recordRecoveryContinuationNoteSafely('ten', 'exec_1', {
+      summary: null,
+      bodyMarkdown: [
+        '## Exit',
+        'Process killed by SIGKILL.',
+        'The host ran out of memory while linking.',
+        '',
+        '## Changes',
+        '- `a/first.ts`',
+        '- `b/second.ts`',
+        '- `c/third.ts`',
+        '',
+        '## Checks',
+        'Typecheck was not run.',
+        'Unit tests were not run.',
+        '',
+        '## Last activity',
+        'Editing b/second.ts',
+        'Then running the linker',
+      ].join('\n'),
+    })
+    const body = db.phaseNote.create.mock.calls[0][0].data.bodyMarkdown
+    expect(body).toContain('The host ran out of memory while linking.')
+    expect(body).toContain('- a/first.ts')
+    expect(body).toContain('- b/second.ts')
+    expect(body).toContain('- c/third.ts')
+    expect(body).toContain('Unit tests were not run.')
+    expect(body).toContain('Then running the linker')
+  })
+
+  it('never writes a recovery continuation note for a live or completed Execution', async () => {
+    const recovery = { summary: 'Recovered.', bodyMarkdown: '## Exit\nKilled.' }
+    db.execution.findFirst.mockResolvedValue(
+      execution({ status: 'running', finishedAt: null })
+    )
+    expect(
+      (await recordEndCheckpoint('ten', 'exec_1', { recoveryReport: recovery }))
+        .recorded
+    ).toBe(false)
+    db.execution.findFirst.mockResolvedValue(
+      execution({ status: 'completed', sessionOutcome: 'completed' })
+    )
+    expect(
+      (await recordEndCheckpoint('ten', 'exec_1', { recoveryReport: recovery }))
+        .recorded
+    ).toBe(false)
+    expect(db.phaseNote.create).not.toHaveBeenCalled()
+    expect(db.phaseNote.update).not.toHaveBeenCalled()
   })
 
   it('is idempotent and never overwrites a worker-written continuation or checkpoint note', async () => {

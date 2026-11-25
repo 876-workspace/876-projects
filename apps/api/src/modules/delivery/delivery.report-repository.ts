@@ -192,16 +192,17 @@ export function retrieveExecutionReport(tenantId: string, id: string) {
   return prisma.executionReport.findFirst({ where: { tenantId, id } })
 }
 
+/** `runId` null looks across every Run: a Brief keeps its attempts when a retry starts in a new Run. */
 export function latestFinalReportForBrief(
   tenantId: string,
-  runId: string,
+  runId: string | null,
   briefId: string
 ) {
   return prisma.executionReport.findFirst({
     where: {
       tenantId,
       status: 'final',
-      execution: { tenantId, runId, briefId },
+      execution: { tenantId, ...(runId ? { runId } : {}), briefId },
     },
     orderBy: [{ finalizedAt: 'desc' }, { id: 'desc' }],
   })

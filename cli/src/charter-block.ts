@@ -1,6 +1,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { ECOSYSTEM_CHARTER_BLOCK } from '@876/projects/guidance'
 
 export const CHARTER_BLOCK_BEGIN_PREFIX = '<!-- BEGIN:876-ecosystem'
 export const CHARTER_BLOCK_END = '<!-- END:876-ecosystem -->'
@@ -10,6 +11,13 @@ export const CANONICAL_CHARTER_RELATIVE_PATH = path.join(
   'guidance',
   'charter-block.md'
 )
+
+export type CharterBlockSyncResult =
+  | { status: 'missing-file'; agentsPath: string }
+  | { status: 'missing-block'; agentsPath: string }
+  | { status: 'no-canonical'; agentsPath: string }
+  | { status: 'unchanged'; agentsPath: string; canonicalPath: string }
+  | { status: 'updated'; agentsPath: string; canonicalPath: string }
 
 export type CharterBlockCheckResult =
   | {
@@ -116,7 +124,27 @@ export function findRepoRootForCharter(cwd: string = process.cwd()): string {
   return agentsFallback ?? start
 }
 
-/** Compare `AGENTS.md`'s 876-ecosystem charter block against the canonical file when reachable. */
+function resolveCanonicalCharterBlock(
+  repoRoot: string,
+  canonicalOverride?: string | null
+): { block: string; canonicalPath: string } | null {
+  if (canonicalOverride === null) return null
+  const canonicalPath = resolveCanonicalCharterPath(repoRoot, canonicalOverride)
+  if (canonicalPath) {
+    const canonicalText = fs.readFileSync(canonicalPath, 'utf8')
+    const expectedBlock =
+      extractCharterBlock(canonicalText) ??
+      normalizeNewlines(canonicalText).trim()
+    return { block: expectedBlock, canonicalPath }
+  }
+  if (typeof canonicalOverride === 'string') return null
+  return {
+    block: normalizeNewlines(ECOSYSTEM_CHARTER_BLOCK).trim(),
+    canonicalPath: '@876/projects/guidance',
+  }
+}
+
+/** Compare `AGENTS.md`'s 876-ecosystem charter block against the canonical source. */
 export function checkCharterBlock(
   repoRoot: string,
   canonicalOverride?: string | null
@@ -131,15 +159,62 @@ export function checkCharterBlock(
     return { status: 'missing-block', agentsPath }
   }
 
-  const canonicalPath = resolveCanonicalCharterPath(repoRoot, canonicalOverride)
-  if (!canonicalPath) {
+  const canonical = resolveCanonicalCharterBlock(repoRoot, canonicalOverride)
+  if (!canonical) {
     return { status: 'present-unverified', agentsPath }
   }
 
-  const canonicalText = fs.readFileSync(canonicalPath, 'utf8')
-  const expectedBlock =
-    extractCharterBlock(canonicalText) ?? normalizeNewlines(canonicalText).trim()
-  return actualBlock === expectedBlock
-    ? { status: 'matches', agentsPath, canonicalPath }
-    : { status: 'differs', agentsPath, canonicalPath }
+  return actualBlock === canonical.block
+    ? { status: 'matches', agentsPath, canonicalPath: canonical.canonicalPath }
+    : { status: 'differs', agentsPath, canonicalPath: canonical.canonicalPath }
+}
+
+/**
+ * Sync the `<!-- BEGIN:876-ecosystem ... --> ... <!-- END:876-ecosystem -->`
+ * block inside `AGENTS.md` from the canonical charter source.
+ */
+export function syncCharterBlock(
+  repoRoot: string,
+  canonicalOverride?: string | null
+): CharterBlockSyncResult {
+  const agentsPath = path.join(repoRoot, 'AGENTS.md')
+  if (!fs.existsSync(agentsPath)) {
+    return { status: 'missing-file', agentsPath }
+  }
+  const rawAgentsText = fs.readFileSync(agentsPath, 'utf8')
+  const usesCrlf = rawAgentsText.includes('\r\n')
+  const normalized = normalizeNewlines(rawAgentsText)
+  const startIdx = normalized.indexOf(CHARTER_BLOCK_BEGIN_PREFIX)
+  if (startIdx < 0) return { status: 'missing-block', agentsPath }
+  const openEndIdx = normalized.indexOf('-->', startIdx)
+  if (openEndIdx < 0) return { status: 'missing-block', agentsPath }
+  const endIdx = normalized.indexOf(CHARTER_BLOCK_END, openEndIdx + 3)
+  if (endIdx < 0) return { status: 'missing-block', agentsPath }
+
+  const canonical = resolveCanonicalCharterBlock(repoRoot, canonicalOverride)
+  if (!canonical) {
+    return { status: 'no-canonical', agentsPath }
+  }
+
+  const blockEnd = endIdx + CHARTER_BLOCK_END.length
+  const actualBlock = normalized.slice(startIdx, blockEnd)
+  if (actualBlock === canonical.block) {
+    return {
+      status: 'unchanged',
+      agentsPath,
+      canonicalPath: canonical.canonicalPath,
+    }
+  }
+
+  const updatedNormalized =
+    normalized.slice(0, startIdx) + canonical.block + normalized.slice(blockEnd)
+  const output = usesCrlf
+    ? updatedNormalized.replace(/\n/g, '\r\n')
+    : updatedNormalized
+  fs.writeFileSync(agentsPath, output, 'utf8')
+  return {
+    status: 'updated',
+    agentsPath,
+    canonicalPath: canonical.canonicalPath,
+  }
 }

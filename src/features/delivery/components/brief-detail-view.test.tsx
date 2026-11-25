@@ -207,7 +207,7 @@ describe('BriefDetailView', () => {
 
     expect(screen.getByText('Key: 05-one-brief')).toBeInTheDocument()
     expect(
-      screen.getByRole('link', { name: 'Run #5: Software understanding' })
+      screen.getByRole('link', { name: 'Software understanding · attempt 5' })
     ).toHaveAttribute('href', '/runs/imprun_1')
 
     const history = screen.getByRole('list', { name: 'Revision history' })
@@ -243,5 +243,35 @@ describe('BriefDetailView', () => {
       within(attemptsList).getByRole('link', { name: 'Phase 5 report' })
     ).toHaveAttribute('href', '/reports/runs/exrep_2')
     expect(screen.getByText('pnpm check:database')).toBeInTheDocument()
+  })
+
+  it('shows section load errors instead of "No ... recorded." when fetches fail (Item 12)', () => {
+    render(
+      <BriefDetailView
+        brief={brief}
+        run={null}
+        revisions={[]}
+        notes={[]}
+        executions={[]}
+        reports={[]}
+        checks={[]}
+        sectionErrors={{
+          revisions: 'Revision history could not be loaded.',
+          notes: 'Notes could not be loaded.',
+          executions: 'Attempts could not be loaded.',
+          reports: 'Reports of Run imprun_1 could not be loaded.',
+          checks: 'Checks of Run imprun_1 could not be loaded.',
+        }}
+      />
+    )
+
+    expect(screen.getByText('Revision history could not be loaded.')).toBeInTheDocument()
+    expect(screen.getByText('Notes could not be loaded.')).toBeInTheDocument()
+    expect(screen.getByText('Attempts could not be loaded.')).toBeInTheDocument()
+    expect(screen.getByText('Reports of Run imprun_1 could not be loaded.')).toBeInTheDocument()
+    expect(screen.getByText('Checks of Run imprun_1 could not be loaded.')).toBeInTheDocument()
+    expect(screen.queryByText('No revisions recorded.')).not.toBeInTheDocument()
+    expect(screen.queryByText('No notes recorded.')).not.toBeInTheDocument()
+    expect(screen.queryByText('No attempts recorded.')).not.toBeInTheDocument()
   })
 })

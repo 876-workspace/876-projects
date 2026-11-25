@@ -41,6 +41,26 @@ const {
   },
   executionService: {
     resolveDelegationDepth: vi.fn(),
+    mapBriefPlacementTxError: vi.fn(() => null),
+    validateBriefPlacement: vi.fn(
+      async (
+        _tenantId: string,
+        brief: { runId: string | null; phaseId?: string | null },
+        run: { id: string }
+      ) => {
+        if (brief.runId === run.id) return null
+        if (!brief.phaseId) {
+          return {
+            code: brief.runId
+              ? 'projects/execution-brief-run-mismatch'
+              : 'projects/brief-run-required',
+            httpStatus: 409,
+            message: 'Brief run mismatch',
+          }
+        }
+        return null
+      }
+    ),
   },
   aiCatalog: {
     attributeExecutionRuntime: vi.fn(),

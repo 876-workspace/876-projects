@@ -10,6 +10,7 @@ import { createWebhookEndpointsResource } from './resources/webhook-endpoints.js
 import type { ClientOptions } from './types.js'
 import type { ServiceCredential } from './shared/core/service-auth/client.js'
 
+/** Explicit return type avoids TS7056 declaration serialization limit on `createProjectsOperatorClient`. */
 export type ProjectsOperatorClient = ProjectsClient & {
   guidanceAdmin: ReturnType<typeof createGuidanceAdminResource>
   integrationClients: ReturnType<typeof createIntegrationClientsResource>

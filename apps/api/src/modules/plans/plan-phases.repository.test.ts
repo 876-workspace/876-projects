@@ -10,6 +10,8 @@ const mocks = vi.hoisted(() => ({
   txPlanPhaseIssueDeleteMany: vi.fn(),
   txPlanPhaseIssueCreateMany: vi.fn(),
   txPhaseNoteCreate: vi.fn(),
+  txPhaseNoteFindFirst: vi.fn(),
+  txPhaseNoteUpdateMany: vi.fn(),
 }))
 
 vi.mock('../../db/index.js', () => ({
@@ -24,6 +26,7 @@ import {
   createNote,
   createPhase,
   replacePhaseIssues,
+  resolveBlockerNote,
   updatePhase,
 } from './plan-phases.repository.js'
 
@@ -41,6 +44,8 @@ function mockTx() {
     },
     phaseNote: {
       create: mocks.txPhaseNoteCreate,
+      findFirst: mocks.txPhaseNoteFindFirst,
+      updateMany: mocks.txPhaseNoteUpdateMany,
     },
   }
 }
@@ -86,8 +91,16 @@ describe('N04: transactional plan mutability checks on phase and note writes', (
     mocks.txPhaseNoteCreate.mockResolvedValue({ id: 'pnote_1' })
   })
 
-  it('refuses createPhase, updatePhase, replacePhaseIssues, and createNote inside $transaction when a completed Run pins the Plan', async () => {
-    mocks.txRunFindFirst.mockResolvedValue({ id: 'imprun_done' })
+  it('refuses createPhase, updatePhase, replacePhaseIssues, createNote, and resolveBlockerNote inside $transaction when a completed Run pins the Plan with no open Run (N04 & S8)', async () => {
+    mocks.txRunFindFirst.mockImplementation(
+      async (args: { where?: { status?: unknown } }) =>
+        args.where?.status === 'completed' ? { id: 'imprun_done' } : null
+    )
+    mocks.txPhaseNoteFindFirst.mockResolvedValue({
+      id: 'pnote_blocker',
+      kind: 'blocker',
+      resolvedAt: null,
+    })
 
     const created = await createPhase({
       id: 'pphase_1',
@@ -140,7 +153,52 @@ describe('N04: transactional plan mutability checks on phase and note writes', (
     })
     expect(noted).toEqual({ status: 'completed-run' })
     expect(mocks.txPhaseNoteCreate).not.toHaveBeenCalled()
-    expect(mocks.transaction).toHaveBeenCalledTimes(4)
+
+    const resolved = await resolveBlockerNote({
+      tenantId: 'ten_1',
+      planId: 'plan_1',
+      phaseId: 'pphase_1',
+      noteId: 'pnote_blocker',
+      at: 50n,
+    })
+    expect(resolved).toBe('completed-run')
+    expect(mocks.txPhaseNoteUpdateMany).not.toHaveBeenCalled()
+    expect(mocks.transaction).toHaveBeenCalledTimes(5)
+  })
+
+  it('allows phase writes and blocker resolution when Run 1 is completed and Run 2 is still open (Orchestrator finding 1)', async () => {
+    mocks.txPlanFindFirst.mockResolvedValue({ status: 'active' })
+    mocks.txRunFindFirst.mockImplementation(
+      async (args: { where?: { status?: unknown } }) =>
+        args.where?.status === 'completed'
+          ? { id: 'imprun_done_1' }
+          : { id: 'imprun_open_2' }
+    )
+    mocks.txPhaseNoteFindFirst.mockResolvedValue({
+      id: 'pnote_blocker',
+      kind: 'blocker',
+      resolvedAt: null,
+    })
+    mocks.txPhaseNoteUpdateMany.mockResolvedValue({ count: 1 })
+
+    const updated = await updatePhase('ten_1', 'plan_1', 'pphase_1', {
+      title: 'Still open via Run 2',
+      updatedAt: 25n,
+    })
+    expect(updated).toEqual({
+      status: 'ok',
+      row: { id: 'pphase_1', issues: [] },
+    })
+
+    const resolved = await resolveBlockerNote({
+      tenantId: 'ten_1',
+      planId: 'plan_1',
+      phaseId: 'pphase_1',
+      noteId: 'pnote_blocker',
+      at: 50n,
+    })
+    expect(resolved).toBe('resolved')
+    expect(mocks.txPhaseNoteUpdateMany).toHaveBeenCalledTimes(1)
   })
 
   it('refuses writes inside $transaction when the Plan status itself is completed and allows writes when mutable', async () => {

@@ -44,7 +44,6 @@
       "tenant-unique:Label",
       "tenant-unique:Plan",
       "tenant-unique:PlanArtifact",
-      "tenant-unique:PlanPhase",
       "tenant-unique:PlanRevision",
       "tenant-unique:ProjectBaseline",
       "tenant-unique:ProjectCustomField",

@@ -144,8 +144,44 @@ export function isActiveBrief(brief: {
 }): boolean {
   return (
     brief.closedAt == null &&
-    !['draft', 'completed', 'failed', 'canceled'].includes(
-      brief.status
-    )
+    !['draft', 'completed', 'failed'].includes(brief.status)
   )
+}
+
+/**
+ * Every Brief in the same family as the seeds: each seed, its ancestors and
+ * every descendant of those ancestors, from parent edges. Siblings and
+ * grandchildren are one family, so splitting a Brief never warns against its
+ * own pieces.
+ */
+export function collectBriefFamilyIds(
+  edges: readonly { id: string; parentBriefId: string | null }[],
+  seedIds: readonly string[]
+): Set<string> {
+  const parentOf = new Map(edges.map((e) => [e.id, e.parentBriefId]))
+  const childrenOf = new Map<string, string[]>()
+  for (const edge of edges) {
+    if (!edge.parentBriefId) continue
+    const list = childrenOf.get(edge.parentBriefId) ?? []
+    list.push(edge.id)
+    childrenOf.set(edge.parentBriefId, list)
+  }
+  const result = new Set<string>()
+  for (const seed of seedIds) {
+    for (
+      let id: string | null | undefined = seed;
+      id && !result.has(id);
+      id = parentOf.get(id)
+    )
+      result.add(id)
+  }
+  const queue = [...result]
+  while (queue.length) {
+    for (const child of childrenOf.get(queue.pop() as string) ?? [])
+      if (!result.has(child)) {
+        result.add(child)
+        queue.push(child)
+      }
+  }
+  return result
 }

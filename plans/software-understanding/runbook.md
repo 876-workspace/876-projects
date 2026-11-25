@@ -58,3 +58,15 @@ Neon xhigh fixes by default; Sonnet only for security, tenancy or the daemon. On
 - 252 API type errors predate the branch (PROJ-162).
 
 **Order:** commit Phase 3 with B, then C → phases 5 and 4 → 6 → database 3 → 11 → 8 → 7 (owner questions, at most five a day) → database 4, 5 → 10 → remaining Phase 9 resources on foxy-boxy throughout → 12 → database 6 when Neon opens → 13.
+
+## Projects first (owner, 25 November 2026)
+All quota goes to this plan's work in 876-projects: finish and accept Phases 4 and 5, database phase 1, then `references/launch/fix-01-03-sonnet.md`, then Phase 6. Parked, do not launch: Phase 9 (resume when Phase 10 needs it) and the Invoice fixes (INV work, not this plan; they must be split from Phase 9 onto their own branch). Both are uncommitted on foxy-boxy `/root/projects/876`, branch `fix/billing-audit`, with a cherry-pick of 2dace32ff in progress; backup `/root/backups/876-billing-parked*` on hz-main; open findings in `reports/audit/review-billing-behaviour.md`.
+
+## Issues filed during implementation (owner, 25 November: file as found; fix in a phase where they fit, else one agy batch after Phase 12)
+| Issue | Title | Where it is fixed |
+|---|---|---|
+| PROJ-164 | Orchestrators can start a session with an MCP build older than the API | batch after Phase 12 (daemon and MCP) |
+| PROJ-165 | Daemon delegation tests pass reliably under load | batch after Phase 12 |
+| PROJ-166 | Project manifest names the organization the API uses | Phases 1 to 3 fixes, with PROJ-137 |
+| PROJ-167 | Daemon registers workers as observers without invalid-request errors | batch after Phase 12 |
+| (plan finding) | `isPlanCompleted` treats any completed Run as a finished Plan | fixed in the Phases 4 and 5 third round |

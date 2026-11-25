@@ -5482,8 +5482,18 @@ export const decisionSchema = z.object({
   decidedAt: z.number().nullable(),
   decidedByUserId: z.string().nullable(),
   decidedByExecutionId: z.string().nullable(),
-  provenance: z.enum(['native', 'imported']),
+  provenance: z.enum(['native', 'imported', 'git']),
   sourceRef: z.string().nullable(),
+  knowledgeSource: z
+    .object({
+      id: z.string(),
+      repositoryId: z.string(),
+      path: z.string(),
+      commit: z.string().nullable(),
+      state: z.enum(['current', 'changed', 'missing', 'conflict']),
+    })
+    .nullable()
+    .optional(),
   currentRevision: z.number().int(),
   createdAt: z.number(),
   updatedAt: z.number(),
@@ -5493,15 +5503,15 @@ export const decisionListSchema = createListSchema(decisionSchema)
 export type DecisionList = z.infer<typeof decisionListSchema>
 export const decisionInboxItemSchema = decisionSchema.extend({
   scope: z.object({
-    kind: z.enum(['plan', 'phase', 'run']),
-    /** Plan title, "Phase N · title", or the Issue key of the Run. */
+    kind: z.enum(['plan', 'phase', 'run', 'repository']),
+    /** Plan title, "Phase N · title", the Issue key of the Run, or the Git file path. */
     label: z.string(),
     runId: z.string().nullable(),
     planId: z.string().nullable(),
     phaseId: z.string().nullable(),
   }),
   author: z.object({
-    kind: z.enum(['execution', 'user']),
+    kind: z.enum(['execution', 'user', 'git']),
     label: z.string(),
     executionId: z.string().nullable(),
     harnessKey: z.string().nullable(),
@@ -5754,6 +5764,8 @@ export type ExecutionList = z.infer<typeof executionListSchema>
 export const delegationTokenIssueSchema = z.strictObject({
   ttlSeconds: z.number().int().min(60).max(86400).optional(),
   capabilities: z.array(z.string().min(1)).max(60).optional(),
+  briefId: z.string().trim().min(1).nullable().optional(),
+  phaseId: z.string().trim().min(1).nullable().optional(),
   createdByExecutionId: z.string().trim().min(1).nullable().optional(),
   sourceRef: z.string().trim().min(1).max(300).nullable().optional(),
 })
@@ -5777,6 +5789,8 @@ export const delegationTokenClaimsSchema = z.object({
   parentExecutionId: z.string().nullable(),
   projectId: z.string(),
   runId: z.string(),
+  briefId: z.string().nullable().optional(),
+  phaseId: z.string().nullable().optional(),
   issueIds: z.array(z.string()),
   readIssueIds: z.array(z.string()).optional(),
   extraIssueGrants: z
@@ -6630,8 +6644,8 @@ export const briefContextSchema = z.object({
   modelGuidance: z.array(resolvedGuidanceSchema).optional(),
   attempts: z.array(briefAttemptSummarySchema).optional(),
   object: z.literal('projects.brief-context'),
-  issue: issueSchema,
-  run: runSchema,
+  issue: issueSchema.nullable(),
+  run: runSchema.nullable(),
   brief: briefSchema,
   step: runStepSchema.nullable(),
   decisions: z.array(decisionSchema),

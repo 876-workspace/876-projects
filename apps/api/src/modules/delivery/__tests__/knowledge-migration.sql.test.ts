@@ -35,17 +35,19 @@ describe('20261124120000_knowledge_data_model migration SQL', () => {
     )
   })
 
-  it('partitions top-level Brief cleanup by (run_id, phase_id) and indexes roots per (run_id, phase_id) so multiple Runs can target a PlanPhase (Blocker 2)', async () => {
+  it('enforces D06 one top-level Brief per phase across all Runs and indexes phase-only keys', async () => {
     const sql = await readFile(MIGRATION_PATH, 'utf8')
     expect(sql).toContain(
-      'OVER (PARTITION BY "run_id", "phase_id" ORDER BY "created_at", "id")'
-    )
-    expect(sql).not.toContain('PARTITION BY "phase_id" ORDER BY')
-    expect(sql).toContain(
-      'CREATE UNIQUE INDEX "projects_briefs_phase_root_key" ON "projects_briefs"("run_id", "phase_id")\n  WHERE "run_id" IS NOT NULL AND "phase_id" IS NOT NULL AND "parent_brief_id" IS NULL;'
+      'WINDOW w AS (PARTITION BY b."phase_id" ORDER BY b."created_at", b."id");'
     )
     expect(sql).toContain(
-      'CREATE UNIQUE INDEX "projects_briefs_phase_draft_root_key" ON "projects_briefs"("phase_id")\n  WHERE "run_id" IS NULL AND "phase_id" IS NOT NULL AND "parent_brief_id" IS NULL;'
+      'OVER (PARTITION BY "phase_id" ORDER BY "created_at", "id")'
+    )
+    expect(sql).toContain(
+      'CREATE UNIQUE INDEX "projects_briefs_phase_root_key" ON "projects_briefs"("phase_id")\n  WHERE "phase_id" IS NOT NULL AND "parent_brief_id" IS NULL;'
+    )
+    expect(sql).toContain(
+      'CREATE UNIQUE INDEX "projects_briefs_phase_key_key" ON "projects_briefs"("phase_id", "key")\n  WHERE "run_id" IS NULL AND "phase_id" IS NOT NULL;'
     )
   })
 
@@ -65,10 +67,11 @@ describe('20261124120000_knowledge_data_model migration SQL', () => {
     )
   })
 
-  it('scopes brief_fold to the same Run, preserves continuation notes for non-folded Briefs, advances status/updated_at, and maps canceled Briefs (Blocker 6)', async () => {
+  it('folds same-Run chains and cross-Run same-kind phase retries without losing text/notes, advances status/updated_at, and maps canceled Briefs (Blocker 6 & D06)', async () => {
     const sql = await readFile(MIGRATION_PATH, 'utf8')
     expect(sql).toContain('AND p."run_id" IS NOT DISTINCT FROM b."run_id"')
     expect(sql).toContain('AND s."run_id" IS NOT DISTINCT FROM r."run_id"')
+    expect(sql).toContain('AND pr."run_id" IS DISTINCT FROM pr.first_run_id')
     // Non-folded successor Briefs keep continuation notes before predecessor columns are dropped.
     expect(sql).toContain('WHERE b."id" NOT IN (SELECT "id" FROM brief_fold)')
     // Newest non-superseded status + updated_at advance.
@@ -79,6 +82,29 @@ describe('20261124120000_knowledge_data_model migration SQL', () => {
     const checkIdx = sql.indexOf('ADD CONSTRAINT "projects_briefs_status_check"')
     expect(canceledIdx).toBeGreaterThan(-1)
     expect(checkIdx).toBeGreaterThan(canceledIdx)
+  })
+
+  it('keeps earliest issued_at, guarantees close date iff completed, and never folds across parent and child', async () => {
+    const sql = await readFile(MIGRATION_PATH, 'utf8')
+    expect(sql).toContain('AND p."parent_brief_id" IS NOT DISTINCT FROM b."parent_brief_id"')
+    expect(sql).toContain('AND s."parent_brief_id" IS NOT DISTINCT FROM r."parent_brief_id"')
+    expect(sql).toContain('AND b."parent_brief_id" IS DISTINCT FROM p."id"')
+    expect(sql).toContain('AND s."parent_brief_id" IS DISTINCT FROM c."id"')
+    expect(sql).toContain('MIN(s2."issued_at") AS earliest_issued_at')
+    expect(sql).toContain('"issued_at" = l_agg.earliest_issued_at')
+    expect(sql).toContain('WHERE "status" = \'completed\' AND "closed_at" IS NULL;')
+    expect(sql).toContain('WHERE "status" <> \'completed\' AND "closed_at" IS NOT NULL;')
+    // S10: cross-Run fold advances surviving run_id & step_id to the latest folded Run after DELETE, with (run_id, key) collision fallback.
+    const deleteFoldIdx = sql.indexOf('DELETE FROM "projects_briefs" WHERE "id" IN (SELECT "id" FROM brief_fold);')
+    const advanceRunIdx = sql.indexOf('WHEN a.next_run_id IS NOT NULL')
+    expect(deleteFoldIdx).toBeGreaterThan(-1)
+    expect(advanceRunIdx).toBeGreaterThan(deleteFoldIdx)
+    expect(sql).toContain('"step_id" = a.next_step_id')
+    expect(sql).toContain('WHERE o."run_id" = a.next_run_id')
+    // R3-N2: two survivors advancing into the same Run must not keep one shared key.
+    expect(sql).toContain(
+      'AND (a2.current_key = a.current_key OR a2.latest_key = a.current_key)'
+    )
   })
 
   it('uses CREATE OR REPLACE, transaction-safe temp tables, and IF EXISTS drops (Finding 11)', async () => {

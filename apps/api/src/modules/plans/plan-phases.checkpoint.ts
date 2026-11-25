@@ -71,7 +71,10 @@ function changedPathsFromRecords(
 function extractMarkdownSection(markdown: string, heading: string): string {
   const escaped = heading.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
   const match = markdown.match(
-    new RegExp(`^##\\s+${escaped}\\s*\\r?\\n([\\s\\S]*?)(?=^##\\s+|$)`, 'im')
+    new RegExp(
+      `^##\\s+${escaped}\\s*\\r?\\n([\\s\\S]*?)(?=^##\\s+|(?![\\s\\S]))`,
+      'im'
+    )
   )
   return match?.[1]?.trim() ?? ''
 }
@@ -245,8 +248,6 @@ export function buildContinuationNote(input: {
   return lines.join('\n')
 }
 
-export const buildEndCheckpoint = buildContinuationNote
-
 /**
  * Appends a server-written `continuation` note to the Execution's Brief/phase
  * when a worker stops without completing, or when a recovery report fills in
@@ -284,13 +285,15 @@ export async function recordEndCheckpoint(
   if (!execution || (!briefId && !phaseId)) return { recorded: false }
 
   const hasExplicitRecovery = Boolean(options.recoveryReport)
+  // A recovery report fills the note of a worker that stopped; it never writes
+  // one for a live or a completed Execution.
   const ended =
     execution.finishedAt !== null || !LIVE_STATUSES.has(execution.status)
   const completed =
     execution.sessionOutcome === 'completed' ||
     (execution.status === 'completed' &&
       execution.sessionOutcome !== 'handed_off')
-  if (!hasExplicitRecovery && (!ended || LIVE_STATUSES.has(execution.status) || completed))
+  if (!ended || LIVE_STATUSES.has(execution.status) || completed)
     return { recorded: false }
 
   const serverNoteId = `pnote_end_${execution.id}`
@@ -318,31 +321,25 @@ export async function recordEndCheckpoint(
       take: TASK_LOOKUP_LIMIT,
       select: { title: true, status: true },
     }),
-    prisma.verification?.findMany
-      ? prisma.verification.findMany({
-          where: { tenantId, executionId: execution.id },
-          orderBy: [{ createdAt: 'desc' }],
-          take: CHECKS_MAX,
-          select: { name: true, status: true, summary: true },
-        })
-      : Promise.resolve([]),
-    prisma.repositoryChange?.findMany
-      ? prisma.repositoryChange.findMany({
-          where: { tenantId, executionId: execution.id, invalidatedAt: null },
-          orderBy: [{ observedAt: 'desc' }],
-          take: 20,
-          select: { changedPaths: { select: { path: true } } },
-        })
-      : Promise.resolve([]),
+    prisma.verification.findMany({
+      where: { tenantId, executionId: execution.id },
+      orderBy: [{ createdAt: 'desc' }],
+      take: CHECKS_MAX,
+      select: { name: true, status: true, summary: true },
+    }),
+    prisma.repositoryChange.findMany({
+      where: { tenantId, executionId: execution.id, invalidatedAt: null },
+      orderBy: [{ observedAt: 'desc' }],
+      take: 20,
+      select: { changedPaths: { select: { path: true } } },
+    }),
     options.recoveryReport !== undefined
       ? Promise.resolve(options.recoveryReport)
-      : prisma.executionReport?.findFirst
-        ? prisma.executionReport.findFirst({
-            where: { tenantId, executionId: execution.id, kind: 'recovery' },
-            orderBy: [{ submittedAt: 'desc' }, { sequence: 'desc' }],
-            select: { summary: true, bodyMarkdown: true },
-          })
-        : Promise.resolve(null),
+      : prisma.executionReport.findFirst({
+          where: { tenantId, executionId: execution.id, kind: 'recovery' },
+          orderBy: [{ submittedAt: 'desc' }, { sequence: 'desc' }],
+          select: { summary: true, bodyMarkdown: true },
+        }),
   ])
 
   const bodyMarkdown = buildContinuationNote({
@@ -365,14 +362,11 @@ export async function recordEndCheckpoint(
   })
 
   if (existing && existing.id === serverNoteId && hasExplicitRecovery) {
-    if (prisma.phaseNote.update) {
-      await prisma.phaseNote.update({
-        where: { id: serverNoteId },
-        data: { bodyMarkdown },
-      })
-      return { recorded: true }
-    }
-    return { recorded: false }
+    await prisma.phaseNote.update({
+      where: { id: serverNoteId },
+      data: { bodyMarkdown },
+    })
+    return { recorded: true }
   }
 
   try {

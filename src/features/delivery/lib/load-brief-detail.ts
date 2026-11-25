@@ -11,6 +11,14 @@ import type {
 } from '@876/projects/contracts'
 import { projects } from '@/lib/clients/projects'
 
+export type BriefDetailSectionErrors = {
+  revisions?: string
+  notes?: string
+  executions?: string
+  reports?: string
+  checks?: string
+}
+
 export type BriefDetailData = {
   brief: Brief
   run: Run | null
@@ -19,6 +27,10 @@ export type BriefDetailData = {
   executions: Execution[]
   reports: ExecutionReportSummary[]
   checks: Verification[]
+  /** Parts of the page that could not be loaded; shown instead of "none recorded". */
+  problems: string[]
+  /** Per-section load errors so failed sections never render "No ... recorded." */
+  sectionErrors: BriefDetailSectionErrors
 }
 
 export type BriefDetailResult =
@@ -30,45 +42,89 @@ export async function loadBriefDetail(
   briefId: string
 ): Promise<BriefDetailResult> {
   const delivery = projects.delivery
-  const [briefRes, revisionsRes, notesRes] = await Promise.all([
+  const [briefRes, revisionsRes, notesRes, executionsRes] = await Promise.all([
     delivery.briefs.retrieve(orgId, briefId),
     delivery.briefs.revisions(orgId, briefId),
-    delivery.briefs.notes.list(orgId, briefId, { limit: 100 }),
+    delivery.briefs.notes.list(orgId, briefId, { limit: 500 }),
+    delivery.briefs.executions(orgId, briefId),
   ])
   if (briefRes.error) return briefRes
 
   const brief = briefRes.data
-  let run: Run | null = null
-  let executions: Execution[] = []
-  let reports: ExecutionReportSummary[] = []
-  let checks: Verification[] = []
+  const problems: string[] = []
+  const sectionErrors: BriefDetailSectionErrors = {}
+  if (revisionsRes.error) {
+    const message = 'Revision history could not be loaded.'
+    problems.push(message)
+    sectionErrors.revisions = message
+  }
+  if (notesRes.error) {
+    const message = 'Notes could not be loaded.'
+    problems.push(message)
+    sectionErrors.notes = message
+  }
+  if (executionsRes.error) {
+    const message = 'Attempts could not be loaded.'
+    problems.push(message)
+    sectionErrors.executions = message
+  }
 
-  if (brief.runId) {
-    const [runRes, executionsRes, reportsRes, checksRes] = await Promise.all([
-      delivery.runs.retrieve(orgId, brief.runId),
-      delivery.executions.list(orgId, brief.runId),
-      delivery.reports.listByRun(orgId, brief.runId, { limit: 100 }),
-      delivery.verifications.list(orgId, brief.runId),
-    ])
-    if (!runRes.error) run = runRes.data
-    if (!executionsRes.error) {
-      executions = executionsRes.data.data
-        .filter((execution) => execution.briefId === brief.id)
-        .sort(
-          (a, b) => a.createdAt - b.createdAt || a.id.localeCompare(b.id)
+  const executions = executionsRes.error
+    ? []
+    : [...executionsRes.data.data].sort(
+        (a, b) => a.createdAt - b.createdAt || a.id.localeCompare(b.id)
+      )
+  const executionIds = new Set(executions.map((execution) => execution.id))
+  // The Brief keeps its attempts when a retry starts in a new Run, so reports
+  // and checks come from every Run an attempt ran in, plus its current one.
+  const runIds = [
+    ...new Set([
+      ...(brief.runId ? [brief.runId] : []),
+      ...executions.map((execution) => execution.runId),
+    ]),
+  ]
+  const perRun = await Promise.all(
+    runIds.map(async (runId) => {
+      const [reportsRes, checksRes] = await Promise.all([
+        delivery.reports.listByRun(orgId, runId, { limit: 100 }),
+        delivery.verifications.list(orgId, runId),
+      ])
+      return { runId, reportsRes, checksRes }
+    })
+  )
+  const reports: ExecutionReportSummary[] = []
+  const checks: Verification[] = []
+  const reportErrors: string[] = []
+  const checkErrors: string[] = []
+  for (const { runId, reportsRes, checksRes } of perRun) {
+    if (reportsRes.error) {
+      const message = `Reports of Run ${runId} could not be loaded.`
+      problems.push(message)
+      reportErrors.push(message)
+    } else
+      reports.push(
+        ...reportsRes.data.data.filter((report) =>
+          executionIds.has(report.executionId)
         )
-    }
-    const executionIds = new Set(executions.map((execution) => execution.id))
-    if (!reportsRes.error) {
-      reports = reportsRes.data.data.filter((report) =>
-        executionIds.has(report.executionId)
       )
-    }
-    if (!checksRes.error) {
-      checks = checksRes.data.data.filter(
-        (check) => check.briefId === brief.id || check.briefId === null
+    if (checksRes.error) {
+      const message = `Checks of Run ${runId} could not be loaded.`
+      problems.push(message)
+      checkErrors.push(message)
+    } else
+      checks.push(
+        ...checksRes.data.data.filter((check) => check.briefId === brief.id)
       )
-    }
+  }
+  if (reportErrors.length > 0) sectionErrors.reports = reportErrors.join(' ')
+  if (checkErrors.length > 0) sectionErrors.checks = checkErrors.join(' ')
+
+  const currentRunId = brief.runId ?? executions.at(-1)?.runId ?? null
+  let run: Run | null = null
+  if (currentRunId) {
+    const runRes = await delivery.runs.retrieve(orgId, currentRunId)
+    if (runRes.error) problems.push('The Run could not be loaded.')
+    else run = runRes.data
   }
 
   return {
@@ -80,6 +136,8 @@ export async function loadBriefDetail(
       executions,
       reports,
       checks,
+      problems,
+      sectionErrors,
     },
     error: null,
   }

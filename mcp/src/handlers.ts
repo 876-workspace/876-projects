@@ -3219,10 +3219,11 @@ export async function handleBriefContext(
     ? `session: ${executionId}\nexecution: ${executionId}\n\n`
     : ''
   const budget = Math.max(0, 12000 - header.length - warning.length)
-  const body =
-    header.length + result.data.markdown.length + warning.length > 12000
-      ? result.data.markdown.slice(0, budget)
-      : result.data.markdown
+  let body = result.data.markdown
+  if (header.length + body.length + warning.length > 12000) {
+    const notice = `\n\n[Truncated at 12000 characters; read the full Brief at /runs/briefs/${parsed.data.brief}.]`
+    body = `${body.slice(0, Math.max(0, budget - notice.length)).trimEnd()}${notice}`
+  }
   const markdown = `${header}${body}${warning}`
   return toolSuccess(markdown, {
     briefContext: result.data,

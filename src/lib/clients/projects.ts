@@ -102,6 +102,9 @@ export const projects = {
   get software() {
     return getServiceClient().software
   },
+  get knowledge() {
+    return getServiceClient().knowledge
+  },
   get homeDashboard() {
     return getServiceClient().homeDashboard
   },

@@ -1333,18 +1333,41 @@ export async function importPlanningFolder(
     (b) => b.letter !== null && !b.isSharedRules
   )
 
-  let existingBriefs: SerializedBrief[] = []
-  if (runId) {
-    const listBriefsRes = await planService.listBriefs(organizationId, runId)
-    if (listBriefsRes.error) return { data: null, error: listBriefsRes.error }
-    existingBriefs = listBriefsRes.data
-  }
+  // A phase's Brief outlives any one Run, so the folder is compared with the
+  // Briefs of its phases as well as those of this Run.
+  const listBriefsRes = await planService.listBriefsForImport(
+    organizationId,
+    runId ?? null,
+    [...phasesByNumber.values()]
+  )
+  if (listBriefsRes.error) return { data: null, error: listBriefsRes.error }
+  const existingBriefs: SerializedBrief[] = listBriefsRes.data
   const existingBriefsByKey = new Map<string, (typeof existingBriefs)[number]>(
     existingBriefs.map((b) => [b.key, b])
   )
-  const allBriefsByKey = new Map<string, { id: string | null; key: string }>(
-    existingBriefs.map((b) => [b.key, b])
-  )
+  const allBriefsByKey = new Map<
+    string,
+    {
+      id: string | null
+      key: string
+      phaseId?: string | null
+      parentBriefId?: string | null
+    }
+  >(existingBriefs.map((b) => [b.key, b]))
+  const existingPhaseRootByPhaseId = new Map<
+    string,
+    {
+      id: string | null
+      key: string
+      phaseId?: string | null
+      parentBriefId?: string | null
+    }
+  >()
+  for (const existing of existingBriefs) {
+    if (existing.phaseId && !existing.parentBriefId) {
+      existingPhaseRootByPhaseId.set(existing.phaseId, existing)
+    }
+  }
   const unknownParent = (brief: {
     key: string
     path: string
@@ -1359,8 +1382,35 @@ export async function importPlanningFolder(
   for (const brief of [...pass1, ...pass2]) {
     const existingBrief = existingBriefsByKey.get(brief.key)
     if (!existingBrief) {
-      if (input.dryRun || !runId) {
-        allBriefsByKey.set(brief.key, { id: null, key: brief.key })
+      const phaseId = brief.isSharedRules
+        ? null
+        : (phasesByNumber.get(brief.number) ?? null)
+      const parentBriefId = brief.parentKey
+        ? (allBriefsByKey.get(brief.parentKey)?.id ?? null)
+        : null
+      if (phaseId && !brief.parentKey && existingPhaseRootByPhaseId.has(phaseId)) {
+        const storedRoot = existingPhaseRootByPhaseId.get(phaseId)!
+        problems.push({
+          path: brief.path,
+          message: `This phase already has Brief ${storedRoot.key}. Edit it (each edit is a revision) or use a child brief (NNa-slug.md).`,
+        })
+        continue
+      }
+      if (input.dryRun || (!runId && !phaseId)) {
+        allBriefsByKey.set(brief.key, {
+          id: null,
+          key: brief.key,
+          phaseId,
+          parentBriefId,
+        })
+        if (phaseId && !brief.parentKey) {
+          existingPhaseRootByPhaseId.set(phaseId, {
+            id: null,
+            key: brief.key,
+            phaseId,
+            parentBriefId: null,
+          })
+        }
         items.push({
           path: brief.path,
           kind: 'brief',
@@ -1368,53 +1418,71 @@ export async function importPlanningFolder(
           id: null,
         })
       } else {
-        const phaseId = brief.isSharedRules
-          ? null
-          : (phasesByNumber.get(brief.number) ?? null)
         const stepId = brief.isSharedRules
           ? null
           : (stepsByNumber.get(brief.number) ?? null)
-        const parentBriefId = brief.parentKey
-          ? (allBriefsByKey.get(brief.parentKey)?.id ?? null)
-          : null
         if (brief.parentKey && !parentBriefId) unknownParent(brief)
         const kind = brief.isSharedRules ? 'other' : 'implementation'
         const createBriefRes = await writePlanningFile(
           brief.path,
           'brief-create',
           () =>
-            planService.createBrief(
-              organizationId,
-              runId,
-              {
-                key: brief.key,
-                title: brief.title,
-                bodyMarkdown: brief.body,
-                phaseId,
-                stepId,
-                size: brief.size,
-                parentBriefId,
-                parentSections: brief.parentSections,
-                scopePaths: brief.scopePaths,
-                forbiddenPaths: brief.forbiddenPaths,
-                kind,
-                status: 'ready',
-              },
-              { isIndex: indexKeys.has(brief.key) }
-            )
+            runId
+              ? planService.createBrief(
+                  organizationId,
+                  runId,
+                  {
+                    key: brief.key,
+                    title: brief.title,
+                    bodyMarkdown: brief.body,
+                    phaseId,
+                    stepId,
+                    size: brief.size,
+                    parentBriefId,
+                    parentSections: brief.parentSections,
+                    scopePaths: brief.scopePaths,
+                    forbiddenPaths: brief.forbiddenPaths,
+                    kind,
+                    status: 'ready',
+                  },
+                  { isIndex: indexKeys.has(brief.key) }
+                )
+              : planService.createPhaseBrief(
+                  organizationId,
+                  phaseId!,
+                  {
+                    key: brief.key,
+                    title: brief.title,
+                    bodyMarkdown: brief.body,
+                    size: brief.size,
+                    parentBriefId,
+                    parentSections: brief.parentSections,
+                    scopePaths: brief.scopePaths,
+                    forbiddenPaths: brief.forbiddenPaths,
+                    kind,
+                    status: 'ready',
+                  },
+                  { isIndex: indexKeys.has(brief.key) }
+                )
         )
         if (createBriefRes.error) {
           if (createBriefRes.error.code === 'projects/brief-phase-has-brief') {
             problems.push({
               path: brief.path,
               message:
-                'This phase already has a Brief in this Run. Edit the existing Brief or use a child brief (NNa-slug.md).',
+                'This phase already has a Brief. Edit it (each edit is a revision) or use a child brief (NNa-slug.md).',
             })
             continue
           }
           return { data: null, error: createBriefRes.error }
         }
         allBriefsByKey.set(brief.key, createBriefRes.data)
+        if (createBriefRes.data.phaseId && !createBriefRes.data.parentBriefId) {
+          existingPhaseRootByPhaseId.set(
+            createBriefRes.data.phaseId,
+            createBriefRes.data
+          )
+        }
         items.push({
           path: brief.path,
           kind: 'brief',
@@ -1434,7 +1502,10 @@ export async function importPlanningFolder(
         ? null
         : (stepsByNumber.get(brief.number) ?? null)
       const needsStepBackfill =
-        wantedStepId !== null && existingBrief.stepId === null
+        runId !== null &&
+        existingBrief.runId === runId &&
+        wantedStepId !== null &&
+        existingBrief.stepId === null
       const differs =
         existingBrief.bodyMarkdown !== brief.body ||
         existingBrief.title !== brief.title ||
@@ -1525,15 +1596,56 @@ export async function importPlanningFolder(
       .update(`${note.kind}\0${note.briefRevision ?? ''}\0${note.body}`)
       .digest('hex')
       .slice(0, 16)
-    const sourceRef = `note:${projectId}:${input.folder}/${note.path}#${digest}`
-    const existingNote = repository.findBriefNoteBySourceRef
-      ? await repository.findBriefNoteBySourceRef(tenantId, sourceRef)
+    // Scope sourceRef to the target Brief so copying an exported notes file
+    // (carrying ref:<id>) into another Brief or Plan in the same organization
+    // never collides on the tenant-wide unique index (S5).
+    const rawRef = note.ref
+      ? note.ref.startsWith('note:')
+        ? note.ref.slice(5)
+        : note.ref
+      : null
+    const legacySourceRef = rawRef
+      ? `note:${rawRef}`
+      : `note:${projectId}:${input.folder}/${note.path}#${digest}`
+    const sourceRef = targetBrief.id
+      ? rawRef
+        ? `note:${targetBrief.id}:${rawRef}`
+        : `note:${targetBrief.id}:${input.folder}/${note.path}#${digest}`
+      : legacySourceRef
+    const existingNote = targetBrief.id
+      ? await repository.findBriefNoteByReference(
+          tenantId,
+          {
+            briefId: targetBrief.id,
+            phaseId: targetBrief.phaseId ?? null,
+            parentBriefId: targetBrief.parentBriefId ?? null,
+          },
+          sourceRef === legacySourceRef
+            ? [sourceRef]
+            : [sourceRef, legacySourceRef],
+          rawRef
+        )
       : null
     if (existingNote) {
+      const needsResolve =
+        note.resolved &&
+        existingNote.kind === 'blocker' &&
+        existingNote.resolvedAt === null &&
+        Boolean(targetBrief.id)
+      if (needsResolve && !input.dryRun) {
+        const resolveRes = await planService.resolveBriefNote(
+          organizationId,
+          targetBrief.id!,
+          existingNote.id
+        )
+        if (resolveRes.error) {
+          return { data: null, error: resolveRes.error }
+        }
+      }
       items.push({
         path: note.path,
         kind: 'note',
-        action: 'unchanged',
+        action: needsResolve ? 'updated' : 'unchanged',
         id: existingNote.id,
       })
       continue
@@ -1547,16 +1659,47 @@ export async function importPlanningFolder(
       })
       continue
     }
-    const createdNote = await writePlanningFile(note.path, 'brief-note-create', () =>
-      planService.addBriefNote(organizationId, targetBrief.id!, {
-        kind: note.kind,
-        bodyMarkdown: note.body,
-        ...(note.briefRevision != null
-          ? { briefRevision: note.briefRevision }
-          : {}),
-        sourceRef,
-      })
-    )
+    let createdNote: Awaited<ReturnType<typeof planService.addBriefNote>>
+    try {
+      createdNote = await writePlanningFile(note.path, 'brief-note-create', () =>
+        planService.addBriefNote(
+          organizationId,
+          targetBrief.id!,
+          {
+            kind: note.kind,
+            bodyMarkdown: note.body,
+            ...(note.briefRevision != null
+              ? { briefRevision: note.briefRevision }
+              : {}),
+            sourceRef,
+          },
+          note.resolved ? { resolved: true } : undefined
+        )
+      )
+    } catch (error) {
+      if ((error as { code?: unknown })?.code === 'P2002') {
+        const winner = await repository.findBriefNoteByReference(
+          tenantId,
+          {
+            briefId: targetBrief.id!,
+            phaseId: targetBrief.phaseId ?? null,
+            parentBriefId: targetBrief.parentBriefId ?? null,
+          },
+          [sourceRef, legacySourceRef],
+          rawRef
+        )
+        if (winner) {
+          items.push({
+            path: note.path,
+            kind: 'note',
+            action: 'unchanged',
+            id: winner.id,
+          })
+          continue
+        }
+      }
+      throw error
+    }
     if (createdNote.error) {
       return { data: null, error: createdNote.error }
     }

@@ -109,4 +109,53 @@ describe('DecisionRecordView', () => {
     expect(screen.getByText('Issues')).toBeVisible()
     expect(screen.getByText(/PRJ-1/)).toBeVisible()
   })
+
+  it('shows Git read-only notice naming the file and supports glossary hover/tap in decision text', () => {
+    const gitDecision = {
+      ...decision,
+      displayId: 'ADR-0001',
+      category: 'architecture',
+      provenance: 'git',
+      sourceRef: '.agents/adr/0001-use-queues.md',
+      knowledgeSource: {
+        id: 'ksrc_1',
+        repositoryId: 'repo_1',
+        path: '.agents/adr/0001-use-queues.md',
+        state: 'current',
+        commit: 'abc1234',
+      },
+      bodyMarkdown: 'Queue every Invoice write through the ledger.',
+      alternatives: [{ option: 'Direct SQL', reason: 'Bypasses Invoice checks.' }],
+    } as unknown as Decision
+
+    render(
+      <DecisionRecordView
+        projectId="prj_1"
+        decision={gitDecision}
+        references={references}
+        history={history}
+        impact={emptyImpact}
+        glossaryTerms={[
+          {
+            id: 'glos_1',
+            term: 'Invoice',
+            definition: 'A request for payment issued to a customer.',
+            context: '',
+            avoid: ['bill'],
+            projectId: 'prj_1',
+            status: 'agreed',
+            source: 'git',
+            sourcePath: 'GLOSSARY.md',
+            sourceState: 'current',
+          },
+        ]}
+      />
+    )
+
+    expect(screen.getAllByText('.agents/adr/0001-use-queues.md').length).toBeGreaterThan(0)
+    expect(screen.getByText(/Read-only in Projects/)).toBeVisible()
+    expect(screen.getByText('architecture')).toBeVisible()
+    expect(screen.getByRole('heading', { name: 'Considered options' })).toBeVisible()
+    expect(screen.getAllByRole('button', { name: 'Invoice' }).length).toBeGreaterThan(0)
+  })
 })

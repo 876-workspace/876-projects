@@ -4,9 +4,11 @@ import { notFound } from 'next/navigation'
 import { Suspense } from 'react'
 
 import { ProjectsPageHeader } from '@/design-system/layout/projects-page-header'
+import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
 import { ProjectsSkeleton } from '@/design-system/surfaces/projects-skeleton'
 import { BriefDetailView } from '@/features/delivery/components/brief-detail-view'
 import { loadBriefDetail } from '@/features/delivery/lib/load-brief-detail'
+import { runLabel } from '@/features/delivery/lib/run-label'
 import {
   requireAppAccess,
   requireProjectsContext,
@@ -34,12 +36,23 @@ async function BriefDetailData({
     )
   }
 
-  const { brief, run, revisions, notes, executions, reports, checks } =
-    loaded.data
+  const {
+    brief,
+    run,
+    revisions,
+    notes,
+    executions,
+    reports,
+    checks,
+    problems,
+    sectionErrors,
+  } = loaded.data
   const backHref = run
     ? `/runs/${encodeURIComponent(run.id)}`
     : '/issues'
-  const backLabel = run ? `Run #${run.number}: ${run.title}` : 'Issues'
+  const backLabel = run
+    ? runLabel({ number: run.number, title: run.title })
+    : 'Issues'
 
   return (
     <>
@@ -51,6 +64,15 @@ async function BriefDetailData({
         }
         title={brief.title}
       />
+      {problems.length > 0 ? (
+        <div className="mb-4">
+          <ProjectsNotice
+            title="Some of this page could not be loaded"
+            description={problems.join(' ')}
+            tone="warning"
+          />
+        </div>
+      ) : null}
       <BriefDetailView
         brief={brief}
         run={run}
@@ -59,6 +81,7 @@ async function BriefDetailData({
         executions={executions}
         reports={reports}
         checks={checks}
+        sectionErrors={sectionErrors}
       />
     </>
   )

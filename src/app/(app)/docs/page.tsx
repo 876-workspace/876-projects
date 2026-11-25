@@ -1,4 +1,5 @@
 import type { Metadata } from 'next'
+import Link from 'next/link'
 import { Suspense } from 'react'
 
 import { canAccess } from '@/lib/auth/access-context'
@@ -23,7 +24,15 @@ export default async function DocsHubPage() {
   const canMaintain = access ? canAccess(access, 'docs.maintain') : false
   return (
     <div className="projects-page">
-      <h1 className="text-fg text-[22px] font-semibold tracking-tight">Docs</h1>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h1 className="text-fg text-[22px] font-semibold tracking-tight">Docs</h1>
+        <Link
+          href="/glossary"
+          className="text-info text-sm font-medium underline underline-offset-4"
+        >
+          Shared glossary
+        </Link>
+      </div>
       <Suspense fallback={<ProjectsSkeleton className="h-40" />}>
         <SystemMapData orgId={orgId} />
       </Suspense>

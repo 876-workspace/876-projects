@@ -63,6 +63,7 @@ import {
   type PreflightResult,
 } from './daemon/preflight.js'
 import { commandGuidance } from './guidance-archive.js'
+import { commandKnowledge } from './knowledge-sync.js'
 import { recordCommitCommand } from './commits.js'
 import {
   plansExportCommand,
@@ -368,7 +369,7 @@ async function commandEnsure(
 
 function usage(out: CliOutput): number {
   out.log(
-    'Usage: eight76 <login|connect|setup|doctor|hook|mcp|daemon|fleet|heavy|wait|children|cancel|profiles|accounts|delegate|run|usage|resume|t3|guidance|commits|plans|release|deploy|routing|policy|repos|projects|labels|catalog>'
+    'Usage: eight76 <login|connect|setup|doctor|hook|mcp|daemon|fleet|heavy|wait|children|cancel|profiles|accounts|delegate|run|usage|resume|t3|guidance|knowledge|commits|plans|release|deploy|routing|policy|repos|projects|labels|catalog>'
   )
   out.log('       eight76 connect [--url <origin>] [--device]')
   out.log('       eight76 login --org <id> [--project <key>] [--url <origin>]')
@@ -414,6 +415,9 @@ function usage(out: CliOutput): number {
   )
   out.log(
     "       guidance import-repo --project <id|key> [--repo <path>]   Archive this repository's agent instructions in 876"
+  )
+  out.log(
+    '       knowledge sync [--repo <path>] [--branch <ref>] [--project <id|key>] [--split-from <repo>]   Sync ADRs and glossaries from the default branch to 876'
   )
   out.log(
     "       commits record [<sha>] --run <runId>   Record a commit's files for attribution"
@@ -1179,6 +1183,13 @@ export async function runCli(
   }
   if (group === 'guidance') {
     return commandGuidance(
+      env,
+      out,
+      [command, ...rest].filter((a): a is string => a !== undefined)
+    )
+  }
+  if (group === 'knowledge') {
+    return commandKnowledge(
       env,
       out,
       [command, ...rest].filter((a): a is string => a !== undefined)

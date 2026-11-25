@@ -42,10 +42,14 @@ implementation accepts agreed Decisions; an open Decision (`kind: "open-question
 elsewhere. Full shared rule: [.agents/rules/projects/index.md](.agents/rules/projects/index.md).
 
 **Docs live only in 876 Projects.** Never create a docs site, a `docs/` folder or
-docs files in a repository. Before changing code, call `projects_context` with your
-paths and read the pages it lists. The last phase of every plan is documentation:
-a Gemini writer reads the merged code first, writes Stripe-style pages and publishes
-them with the `docs.write` workflow to the owning project.
+docs files in a repository, with three exceptions owned in Git and synced one-way
+through `eight76 knowledge sync`: `.agents/adr/` (short Decisions that pass the three
+tests: hard to reverse, surprising without context, real trade-off), `GLOSSARY.md`
+(root or package-level domain vocabulary), and `GLOSSARY-MAP.md` (monorepo glossary
+index). Before changing code, call `projects_context` with your paths and read the
+pages it lists. The last phase of every plan is documentation: a Gemini writer reads
+the merged code first, writes Stripe-style pages and publishes them with the
+`docs.write` workflow to the owning project.
 
 **Finish.** When the PR is merged, run `eight76 run finalize --run <id>`: it imports
 the plan a final time, records decisions and links, runs the docs check, stops the

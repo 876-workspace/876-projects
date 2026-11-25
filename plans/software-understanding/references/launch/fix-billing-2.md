@@ -1,0 +1,3 @@
+# Billing and Invoice fixes, second round
+
+Read /root/audit-876/fix-09-invoice-sonnet.md (rules, paths and checks still bind; ignore its resume note), then /root/audit-876/review-billing-behaviour.md. Fix items 1 to 7 only, each with a test that fails without the fix. For each type error, run a scoped `tsc --noEmit` with a temporary tsconfig under `/tmp` that includes the file, `NODE_OPTIONS=--max-old-space-size=2048`, and remove it afterwards; never run the whole package. Do not weaken a type, add `any`, or cast to pass. Do not change Git state. Append a section "Second round" to plans/software-understanding/reports/fix-09-invoice-report.md with exact commands and exit codes, and correct any claim there that was wrong.

@@ -9,6 +9,9 @@ import { StatusChip } from '@/design-system/data/status-dot'
 import { ProjectsCard } from '@/design-system/primitives/projects-card'
 import { ProjectsSectionHeader } from '@/design-system/primitives/projects-section-header'
 import { formatDate } from '@/features/projects/format-date'
+import { GlossaryAnnotatedText } from '@/features/glossary/glossary-annotated-text'
+import { GlossaryContextProvider } from '@/features/glossary/glossary-context'
+import type { GlossaryTermEntry } from '@/features/glossary/glossary-matcher'
 import { DecisionContextProvider } from './decision-context'
 import { decisionStatusLabel, decisionStatusTone } from './decision-status'
 
@@ -18,6 +21,7 @@ export type DecisionRecordViewProps = {
   references: DecisionReferences
   history: DecisionHistory
   impact: DecisionImpact
+  glossaryTerms?: readonly GlossaryTermEntry[]
 }
 
 const TARGET_LABEL: Record<string, string> = {
@@ -86,12 +90,13 @@ export function DecisionRecordView({
   references,
   history,
   impact,
+  glossaryTerms = [],
 }: DecisionRecordViewProps) {
   const displayId = decision.displayId ?? decision.id
-  const body: [string, string][] = [
-    ['Decision', decision.bodyMarkdown],
-    ['Consequences', decision.consequencesMarkdown],
-  ]
+  const gitPath =
+    decision.knowledgeSource?.path ?? decision.sourceRef ?? '.agents/adr/'
+  const isGitOwned =
+    decision.provenance === 'git' || Boolean(decision.knowledgeSource)
   const impactGroups = IMPACT_GROUPS.filter(([key]) => impact[key].length > 0)
   const revisions = [...history.revisions].sort(
     (a, b) => b.revision - a.revision
@@ -100,18 +105,39 @@ export function DecisionRecordView({
     references.references.length > 0 || references.referencedBy.length > 0
 
   return (
+    <GlossaryContextProvider
+      value={{
+        projectId,
+        glossaryHref: `/projects/${encodeURIComponent(projectId)}/glossary`,
+        terms: glossaryTerms,
+      }}
+    >
     <DecisionContextProvider value={{ projectId }}>
       <div className="flex flex-col gap-8">
         <section aria-label="Overview" className="flex flex-col gap-3">
           <ProjectsSectionHeader title="Overview" />
           <ProjectsCard className="flex flex-col gap-2 p-4">
             <div className="flex flex-wrap items-start justify-between gap-2">
-              <h2 className="text-fg text-base font-semibold">
-                {displayId} {decision.title}
-              </h2>
-              <StatusChip tone={decisionStatusTone(decision.status)}>
-                {decisionStatusLabel(decision.status)}
-              </StatusChip>
+              <div className="flex flex-wrap items-center gap-2">
+                <h2 className="text-fg text-base font-semibold">
+                  {displayId} {decision.title}
+                </h2>
+                {decision.category ? (
+                  <span className="border-line bg-muted text-fg-muted rounded px-1.5 py-0.5 text-xs">
+                    {decision.category}
+                  </span>
+                ) : null}
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                {decision.knowledgeSource?.state === 'missing' ? (
+                  <StatusChip tone="warning">Missing in Git</StatusChip>
+                ) : decision.knowledgeSource?.state === 'conflict' ? (
+                  <StatusChip tone="warning">Parse error in Git</StatusChip>
+                ) : null}
+                <StatusChip tone={decisionStatusTone(decision.status)}>
+                  {decisionStatusLabel(decision.status)}
+                </StatusChip>
+              </div>
             </div>
             {decision.decidedAt !== null ? (
               <p className="text-fg-muted text-xs">
@@ -123,7 +149,14 @@ export function DecisionRecordView({
                     : ''}
               </p>
             ) : null}
-            {decision.provenance === 'imported' && decision.sourceRef ? (
+            {isGitOwned ? (
+              <p className="text-fg-muted text-xs">
+                Read-only in Projects · Owned by Git file{' '}
+                <code className="font-mono">{gitPath}</code>. Edit{' '}
+                <code className="font-mono">{gitPath}</code> in the repository
+                instead.
+              </p>
+            ) : decision.provenance === 'imported' && decision.sourceRef ? (
               <p className="text-fg-muted text-xs">
                 Imported from {decision.sourceRef}
               </p>
@@ -134,26 +167,33 @@ export function DecisionRecordView({
         <section aria-label="Decision" className="flex flex-col gap-3">
           <ProjectsSectionHeader title="Decision" />
           <ProjectsCard className="flex flex-col gap-4 p-4">
-            {body.map(([title, markdown]) =>
-              markdown.trim() ? (
-                <div key={title}>
-                  <h3 className="text-fg text-sm font-semibold">{title}</h3>
-                  <Markdown content={markdown} />
-                </div>
-              ) : null
-            )}
+            {decision.bodyMarkdown.trim() ? (
+              <div>
+                <Markdown content={decision.bodyMarkdown} />
+              </div>
+            ) : null}
             {decision.alternatives.length > 0 ? (
               <div>
-                <h3 className="text-fg text-sm font-semibold">Alternatives</h3>
-                <ul className="list-disc pl-5 text-sm">
+                <h3 className="text-fg text-sm font-semibold">
+                  Considered options
+                </h3>
+                <ul className="mt-1 list-disc pl-5 text-sm">
                   {decision.alternatives.map((alternative) => (
                     <li key={alternative.option}>
                       <strong>{alternative.option}</strong>
                       {': '}
-                      {alternative.reason}
+                      <GlossaryAnnotatedText>
+                        {alternative.reason}
+                      </GlossaryAnnotatedText>
                     </li>
                   ))}
                 </ul>
+              </div>
+            ) : null}
+            {decision.consequencesMarkdown.trim() ? (
+              <div>
+                <h3 className="text-fg text-sm font-semibold">Consequences</h3>
+                <Markdown content={decision.consequencesMarkdown} />
               </div>
             ) : null}
           </ProjectsCard>
@@ -239,5 +279,6 @@ export function DecisionRecordView({
         </section>
       </div>
     </DecisionContextProvider>
+    </GlossaryContextProvider>
   )
 }

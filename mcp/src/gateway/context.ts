@@ -212,7 +212,9 @@ function trimWithinCap(text: string, cap: number): string {
 
 /**
  * Water-fill the remaining character budget across sections weighted by `SECTION_CAPS`.
- * Sections already within their proportional share stay untrimmed.
+ * Preserves the `assignment` section (already capped at `SECTION_CAPS.assignment`)
+ * ahead of other sections whenever enough room remains for every other section to
+ * render a trimmed body, so full sibling sections never chop Brief resume sections.
  */
 function distributeBudget(
   blocks: readonly { name: ContextSection }[],
@@ -222,6 +224,18 @@ function distributeBudget(
   const caps = [...lengths]
   const active = new Set(blocks.map((_, index) => index))
   let remaining = budget
+
+  const assignmentIndex = blocks.findIndex((b) => b.name === 'assignment')
+  const otherCount = blocks.length - (assignmentIndex >= 0 ? 1 : 0)
+  const minPerOther = TRIMMED_SUFFIX.length + 20
+  if (
+    assignmentIndex >= 0 &&
+    remaining - lengths[assignmentIndex]! >= otherCount * minPerOther
+  ) {
+    caps[assignmentIndex] = lengths[assignmentIndex]!
+    remaining -= lengths[assignmentIndex]!
+    active.delete(assignmentIndex)
+  }
 
   while (active.size > 0) {
     let weightSum = 0

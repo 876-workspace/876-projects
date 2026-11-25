@@ -235,6 +235,13 @@ export type DecisionRow = {
   decidedByExecutionId?: string | null
   provenance?: string
   sourceRef?: string | null
+  knowledgeSource?: {
+    id: string
+    repositoryId: string
+    path: string
+    commit: string | null
+    state: string
+  } | null
   currentRevision?: number
   createdAt: DbTime
   updatedAt: DbTime
@@ -535,6 +542,13 @@ export type SerializedDecision = {
   decidedByExecutionId: string | null
   provenance: string
   sourceRef: string | null
+  knowledgeSource?: {
+    id: string
+    repositoryId: string
+    path: string
+    commit: string | null
+    state: 'current' | 'changed' | 'missing' | 'conflict'
+  } | null
   currentRevision: number
 }
 
@@ -775,9 +789,11 @@ export function serializeDecision(row: DecisionRow): SerializedDecision {
     projectId: row.projectId ?? null,
     number: row.number ?? null,
     displayId:
-      row.number === null || row.number === undefined
-        ? null
-        : `D${String(row.number).padStart(2, '0')}`,
+      row.adrNumber !== null && row.adrNumber !== undefined
+        ? `ADR-${String(row.adrNumber).padStart(4, '0')}`
+        : row.number === null || row.number === undefined
+          ? null
+          : `D${String(row.number).padStart(2, '0')}`,
     planKey: row.plan?.key ?? null,
     category: decisionCategorySchema.nullable().catch(null).parse(row.category ?? null),
     adrNumber: row.adrNumber ?? null,
@@ -791,6 +807,23 @@ export function serializeDecision(row: DecisionRow): SerializedDecision {
     decidedByExecutionId: row.decidedByExecutionId ?? null,
     provenance: row.provenance ?? 'native',
     sourceRef: row.sourceRef ?? null,
+    ...(row.knowledgeSource !== undefined
+      ? {
+          knowledgeSource: row.knowledgeSource
+            ? {
+                id: row.knowledgeSource.id,
+                repositoryId: row.knowledgeSource.repositoryId,
+                path: row.knowledgeSource.path,
+                commit: row.knowledgeSource.commit,
+                state: row.knowledgeSource.state as
+                  | 'current'
+                  | 'changed'
+                  | 'missing'
+                  | 'conflict',
+              }
+            : null,
+        }
+      : {}),
     currentRevision: row.currentRevision ?? 1,
   }
 }

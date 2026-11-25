@@ -718,6 +718,9 @@ const mocks = vi.hoisted(() => {
         return data
       }),
     },
+    knowledgeSource: {
+      findFirst: vi.fn(async () => null),
+    },
     $transaction: vi.fn(async <T>(cb: (tx: unknown) => Promise<T>) =>
       cb(client)
     ),

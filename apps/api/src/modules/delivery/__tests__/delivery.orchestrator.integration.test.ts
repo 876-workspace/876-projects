@@ -162,7 +162,7 @@ describe.runIf(process.env.PROJECTS_DELIVERY_DB_TESTS === '1')(
         .send({
           title: 'Retry results',
           bodyMarkdown: 'Continue with the missing verification.',
-          note: 'Complete verification evidence',
+          revisionNote: 'Complete verification evidence',
           scopePaths: ['src/server/modules/results'],
           forbiddenPaths: ['src/server/providers'],
           executionId,

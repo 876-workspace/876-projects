@@ -233,7 +233,7 @@ export async function buildBriefPhaseContext(
   tenantId: string,
   input: {
     phaseId: string
-    runId: string
+    runId: string | null
     briefId: string
   }
 ): Promise<BriefPhaseContext | null> {

@@ -50,7 +50,6 @@ export {
 } from './plans.service.js'
 export {
   buildContinuationNote,
-  buildEndCheckpoint,
   recordEndCheckpoint,
   recordEndCheckpointSafely,
   recordRecoveryContinuationNoteSafely,

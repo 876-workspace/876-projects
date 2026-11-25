@@ -41,6 +41,20 @@ export function getSessionUserId(res: Response): string | null {
   return getSessionPrincipal(res)?.userId ?? null
 }
 
+/**
+ * The human user behind a request, when known. A verified user session always
+ * names its own user. The `x-actor-user-id` header is accepted only from a
+ * first-party service credential that is not a delegated worker.
+ */
+export function getActorUserId(req: Request, res: Response): string | null {
+  const sessionUserId = getSessionUserId(res)
+  if (sessionUserId) return sessionUserId
+  if (res.locals.projectsDelegation) return null
+  if (res.locals.projectsAuth?.role !== 'service') return null
+  const attested = req.header('x-actor-user-id')?.trim()
+  return attested || null
+}
+
 function readBearerToken(req: Request): string | null {
   const authorization = req.header('authorization') ?? ''
   if (!authorization.toLowerCase().startsWith('bearer ')) return null

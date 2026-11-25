@@ -57,6 +57,7 @@ import {
   serializeRunStep,
   serializeRun,
   serializeVerification,
+  type RunRow,
   type SerializedAcceptanceCriterion,
   type SerializedExecution,
   type SerializedBrief,
@@ -177,8 +178,8 @@ export type BriefContextPayload = {
     continuationNote: string | null
   }>
   object: 'projects.brief-context'
-  issue: SerializedIssue
-  run: SerializedRun
+  issue: SerializedIssue | null
+  run: SerializedRun | null
   brief: SerializedBrief
   step: SerializedRunStep | null
   decisions: SerializedDecision[]
@@ -876,11 +877,17 @@ export async function formatModelGuidance(
 }
 
 const RESUME_SECTION_LIMITS = {
-  briefBody: 1000,
-  changed: 380,
-  notes: 620,
-  lastResult: 340,
-  links: 260,
+  // Leaves ~200 chars of headroom below MCP's 3,000-char assignment cap for
+  // UUIDv7 `session:`/`execution:` prefixes and trim suffixes (Nit 5).
+  total: 2800,
+  title: 160,
+  objective: 220,
+  pathList: 180,
+  changed: 300,
+  notes: 560,
+  lastResult: 260,
+  checks: 180,
+  links: 320,
 } as const
 
 function clipResumeText(text: string, max: number): string {
@@ -889,40 +896,110 @@ function clipResumeText(text: string, max: number): string {
   return `${trimmed.slice(0, Math.max(0, max - 1)).trimEnd()}…`
 }
 
+function formatResumePathList(
+  label: string,
+  paths: readonly string[],
+  max: number
+): string {
+  const shown = paths.slice(0, 8)
+  const hiddenCount = paths.length - shown.length
+  const suffix =
+    hiddenCount > 0 ? ` (+${hiddenCount} more; see detail)` : ''
+  const full = `${label}: ${shown.join(', ')}${suffix}`
+  if (full.length <= max) return full
+  const fitted: string[] = []
+  let len = label.length + 2
+  for (let i = 0; i < paths.length; i++) {
+    const item = paths[i]!
+    const more = paths.length - (i + 1)
+    const tail = more > 0 ? ` (+${more} more; see detail)` : ''
+    const nextLen = len + (fitted.length ? 2 : 0) + item.length
+    if (nextLen + tail.length > max) {
+      if (fitted.length === 0) {
+        const avail = max - len - tail.length
+        if (avail >= 8) {
+          fitted.push(clipResumeText(item, avail))
+        } else {
+          return clipResumeText(
+            `${label}: ${paths.length} paths (see detail)`,
+            max
+          )
+        }
+      }
+      break
+    }
+    fitted.push(item)
+    len = nextLen
+  }
+  const omitted = paths.length - fitted.length
+  const tail = omitted > 0 ? ` (+${omitted} more; see detail)` : ''
+  return clipResumeText(`${label}: ${fitted.join(', ')}${tail}`, max)
+}
+
+/**
+ * The instruction a worker is given is never cut without saying so: a clip
+ * names how much is missing and where the full text is, and fits inside `max`.
+ */
+function clipWithPointer(
+  text: string,
+  max: number,
+  fullTextAt: string
+): string {
+  const trimmed = text.trim()
+  if (trimmed.length <= max) return trimmed
+  if (max <= 0) return ''
+  const suffix = (omitted: number) =>
+    `…\n[Clipped: ${omitted} more characters of Brief text — read full text with projects_context view "detail" or ${fullTextAt}.]`
+  const reserve = suffix(trimmed.length).length
+  if (max <= reserve) return clipResumeText(trimmed, max)
+  const shown = trimmed.slice(0, max - reserve).trimEnd()
+  return `${shown}${suffix(trimmed.length - shown.length)}`
+}
+
 function buildBriefResumeMarkdown(params: {
   brief: SerializedBrief
   resume: BriefResumeContext
   decisionBlockerCount: number
 }): string {
   const { brief, resume } = params
-  const briefLines = [
-    `## Brief ${brief.key} (r${resume.revision}) — ${brief.title}`,
+  const briefHeaderLines = [
+    clipResumeText(
+      `## Brief ${brief.key} (r${resume.revision}) — ${brief.title}`,
+      RESUME_SECTION_LIMITS.title
+    ),
   ]
   if (resume.isStale) {
-    briefLines.push(
+    briefHeaderLines.push(
       `Notice: Your attempt is pinned to r${resume.revision}; head is now r${resume.latestRevision}. Instructions were not silently replaced.`
     )
   }
   if (params.decisionBlockerCount > 0) {
-    briefLines.push(
+    briefHeaderLines.push(
       `Blocked by ${params.decisionBlockerCount} open Decision(s); see details below.`
     )
   }
   if (brief.objective) {
-    briefLines.push(`Objective: ${clipResumeText(brief.objective, 180)}`)
-  }
-  if (brief.scopePaths.length > 0) {
-    briefLines.push(`Scope: ${brief.scopePaths.slice(0, 8).join(', ')}`)
-  }
-  if (brief.forbiddenPaths.length > 0) {
-    briefLines.push(
-      `Forbidden: ${brief.forbiddenPaths.slice(0, 8).join(', ')}`
+    const objPrefix = 'Objective: '
+    briefHeaderLines.push(
+      `${objPrefix}${clipWithPointer(
+        brief.objective,
+        RESUME_SECTION_LIMITS.objective - objPrefix.length,
+        resume.links.briefPath
+      )}`
     )
   }
-  if (brief.bodyMarkdown.trim()) {
-    briefLines.push(
-      '',
-      clipResumeText(brief.bodyMarkdown, RESUME_SECTION_LIMITS.briefBody)
+  if (brief.scopePaths.length > 0) {
+    briefHeaderLines.push(
+      formatResumePathList('Scope', brief.scopePaths, RESUME_SECTION_LIMITS.pathList)
+    )
+  }
+  if (brief.forbiddenPaths.length > 0) {
+    briefHeaderLines.push(
+      formatResumePathList(
+        'Forbidden',
+        brief.forbiddenPaths,
+        RESUME_SECTION_LIMITS.pathList
+      )
     )
   }
 
@@ -940,20 +1017,21 @@ function buildBriefResumeMarkdown(params: {
   if (resume.notes.length === 0) {
     notesLines.push('No continuation notes or unresolved blockers.')
   } else {
-    let used = 0
+    let used = notesLines[0]!.length
     for (const note of resume.notes) {
       const revTag = note.briefRevision ? ` · r${note.briefRevision}` : ''
       const stateTag =
         note.kind === 'blocker' && note.resolvedAt === null
           ? ' · unresolved'
           : ''
-      const remaining = RESUME_SECTION_LIMITS.notes - used
-      if (remaining < 40) break
+      const prefix = `- [${note.kind}${revTag}${stateTag}] `
+      const remaining = RESUME_SECTION_LIMITS.notes - used - 1 - prefix.length
+      if (remaining < 24) break
       const flat = clipResumeText(
         note.bodyMarkdown.replace(/\s+/g, ' '),
-        Math.min(280, remaining)
+        Math.min(240, remaining)
       )
-      const line = `- [${note.kind}${revTag}${stateTag}] ${flat}`
+      const line = `${prefix}${flat}`
       notesLines.push(line)
       used += line.length + 1
     }
@@ -967,7 +1045,7 @@ function buildBriefResumeMarkdown(params: {
       ? ` · report ${lr.reportStatus}${lr.reportResult ? `/${lr.reportResult}` : ''}${lr.reportKind === 'recovery' ? ' (recovery)' : ''}`
       : ''
     const summaryPart = lr.summary
-      ? ` — ${clipResumeText(lr.summary.replace(/\s+/g, ' '), 160)}`
+      ? ` — ${clipResumeText(lr.summary.replace(/\s+/g, ' '), 150)}`
       : ''
     resultLines.push(
       clipResumeText(
@@ -986,7 +1064,10 @@ function buildBriefResumeMarkdown(params: {
       .map((item) => `${item.name} [${item.status}]`)
     const suffix = notable.length ? ` (${notable.join('; ')})` : ''
     resultLines.push(
-      `Checks: ${passed}/${total} passed, ${failed} failed, ${pending} pending${suffix}.`
+      clipResumeText(
+        `Checks: ${passed}/${total} passed, ${failed} failed, ${pending} pending${suffix}.`,
+        RESUME_SECTION_LIMITS.checks
+      )
     )
   } else {
     resultLines.push('Checks: none recorded.')
@@ -1001,12 +1082,38 @@ function buildBriefResumeMarkdown(params: {
     ...(resume.links.run ? [`- Run: ${resume.links.run}`] : []),
   ]
 
+  const changedBlock = changedLines.join('\n')
+  const notesBlock = notesLines.join('\n')
+  const resultBlock = resultLines.join('\n')
+  const linksBlock = clipResumeText(
+    linkLines.join('\n'),
+    RESUME_SECTION_LIMITS.links
+  )
+
+  const briefLines = [...briefHeaderLines]
+  if (brief.bodyMarkdown.trim()) {
+    const fixedChars =
+      briefHeaderLines.join('\n').length +
+      changedBlock.length +
+      notesBlock.length +
+      resultBlock.length +
+      linksBlock.length +
+      10
+    const bodyBudget = Math.max(0, RESUME_SECTION_LIMITS.total - fixedChars)
+    if (bodyBudget > 0) {
+      briefLines.push(
+        '',
+        clipWithPointer(brief.bodyMarkdown, bodyBudget, resume.links.briefPath)
+      )
+    }
+  }
+
   return [
     briefLines.join('\n'),
-    changedLines.join('\n'),
-    notesLines.join('\n'),
-    resultLines.join('\n'),
-    clipResumeText(linkLines.join('\n'), RESUME_SECTION_LIMITS.links + 60),
+    changedBlock,
+    notesBlock,
+    resultBlock,
+    linksBlock,
   ].join('\n\n')
 }
 
@@ -1026,14 +1133,81 @@ export async function getBriefContext(
       data: null,
       error: getError('projects/brief-not-found'),
     }
-  if (!briefRow.runId)
-    return { data: null, error: getError('projects/brief-run-required') }
-  const run = await resolveRun(tenant.id, briefRow.runId)
-  if (run.error !== null) return run
-  const issueResult = await issues.retrieve(organizationId, run.data.issueId)
-  if (issueResult.error !== null)
-    return { data: null, error: getError('projects/issue-not-found') }
-  const issue = issueResult.data
+  // Resolve the Brief's own project and placement first so an arbitrary
+  // executionId from another Brief or project can never hijack this context.
+  let briefRunData: RunRow | null = null
+  let briefProjectId: string
+  let briefPlanId: string | null = null
+  if (briefRow.runId) {
+    const run = await resolveRun(tenant.id, briefRow.runId)
+    if (run.error !== null) return run
+    briefRunData = run.data
+    briefProjectId = briefRunData.projectId
+    briefPlanId = briefRunData.planId ?? null
+  } else {
+    const phaseRow = briefRow.phaseId
+      ? await repository.retrievePlanPhase(tenant.id, briefRow.phaseId)
+      : null
+    if (!phaseRow)
+      return { data: null, error: getError('projects/brief-run-required') }
+    briefProjectId = phaseRow.projectId
+    briefPlanId = phaseRow.planId
+  }
+
+  const callerExecution = options.executionId
+    ? await repository.retrieveExecution(tenant.id, options.executionId)
+    : null
+  if (callerExecution && callerExecution.briefId !== briefRow.id) {
+    if (callerExecution.briefId !== null) {
+      return { data: null, error: getError('projects/execution-not-found') }
+    }
+    const callerRun = callerExecution.runId
+      ? await repository.retrieveRun(tenant.id, callerExecution.runId)
+      : null
+    if (
+      !callerRun ||
+      callerRun.projectId !== briefProjectId ||
+      (!briefRow.phaseId &&
+        briefRow.runId !== null &&
+        callerExecution.runId !== briefRow.runId)
+    ) {
+      return { data: null, error: getError('projects/execution-not-found') }
+    }
+  }
+
+  // The Run is the attempt's Run when the caller IS an attempt on this Brief,
+  // else the Brief's own placement, else the Run of its latest attempt.
+  const callerIsAttempt =
+    callerExecution !== null && callerExecution.briefId === briefRow.id
+  const attemptRunId =
+    (callerIsAttempt ? callerExecution.runId : null) ??
+    briefRow.runId ??
+    (await repository.listBriefExecutions(tenant.id, briefRow.id)).at(-1)
+      ?.runId ??
+    null
+
+  let runData: RunRow | null = null
+  let projectId: string = briefProjectId
+  let planId: string | null = briefPlanId
+  let issue: SerializedIssue | null = null
+  if (attemptRunId) {
+    if (briefRunData && attemptRunId === briefRunData.id) {
+      runData = briefRunData
+    } else {
+      const run = await resolveRun(tenant.id, attemptRunId)
+      if (run.error !== null) return run
+      if (run.data.projectId !== briefProjectId) {
+        return { data: null, error: getError('projects/execution-not-found') }
+      }
+      runData = run.data
+    }
+    projectId = runData.projectId
+    planId = runData.planId ?? briefPlanId
+    const issueResult = await issues.retrieve(organizationId, runData.issueId)
+    if (issueResult.error !== null)
+      return { data: null, error: getError('projects/issue-not-found') }
+    issue = issueResult.data
+  }
 
   if (options.correction) {
     if (!options.executionId) {
@@ -1057,9 +1231,7 @@ export async function getBriefContext(
     }
   }
 
-  const executionRow = options.executionId
-    ? await repository.retrieveExecution(tenant.id, options.executionId)
-    : null
+  const executionRow = callerExecution
 
   let correction: BriefContextPayload['correction'] | undefined
   if (options.executionId || options.correction) {
@@ -1126,6 +1298,21 @@ export async function getBriefContext(
     }
   }
 
+  const phase = briefRow.phaseId
+    ? await buildBriefPhaseContext(tenant.id, {
+        phaseId: briefRow.phaseId,
+        runId: runData?.id ?? null,
+        briefId: briefRow.id,
+      })
+    : null
+  if (!issue && phase?.issues[0]?.id) {
+    const phaseIssueResult = await issues.retrieve(
+      organizationId,
+      phase.issues[0].id
+    )
+    if (phaseIssueResult.error === null) issue = phaseIssueResult.data
+  }
+
   const [
     steps,
     briefs,
@@ -1136,38 +1323,53 @@ export async function getBriefContext(
     allRevisions,
     rawBriefNotes,
   ] = await Promise.all([
-    repository.listStepsByRun(tenant.id, run.data.id),
-    repository.listBriefsByRun(tenant.id, run.data.id),
-    repository.listDecisionsByRun(tenant.id, run.data.id),
-    repository.listDependenciesByRun(tenant.id, run.data.id),
-    repository.listCriteriaByIssue(tenant.id, run.data.issueId),
-    repository.listChecksByRun(tenant.id, run.data.id),
-    repository.listBriefRevisions
-      ? repository.listBriefRevisions(tenant.id, briefRow.id)
+    runData
+      ? repository.listStepsByRun(tenant.id, runData.id)
       : Promise.resolve([]),
-    repository.listBriefNotes
-      ? repository.listBriefNotes(
-          tenant.id,
-          { briefId: briefRow.id, phaseId: briefRow.phaseId ?? null },
-          30
-        )
+    runData
+      ? repository.listBriefsByRun(tenant.id, runData.id)
+      : briefRow.phaseId
+        ? repository.listBriefsByPhase(tenant.id, briefRow.phaseId)
+        : Promise.resolve([briefRow]),
+    runData
+      ? repository.listDecisionsByRun(tenant.id, runData.id)
+      : planId
+        ? repository.listDecisionsByScope(tenant.id, { planId })
+        : Promise.resolve([]),
+    runData
+      ? repository.listDependenciesByRun(tenant.id, runData.id)
       : Promise.resolve([]),
+    issue
+      ? repository.listCriteriaByIssue(tenant.id, issue.id)
+      : Promise.resolve([]),
+    runData
+      ? repository.listChecksByRun(tenant.id, runData.id)
+      : Promise.resolve([]),
+    repository.listBriefRevisions(tenant.id, briefRow.id),
+    repository.listResumeNotes(tenant.id, {
+      briefId: briefRow.id,
+      phaseId: briefRow.phaseId ?? null,
+      parentBriefId: briefRow.parentBriefId ?? null,
+    }),
   ])
 
   // Work 2: a running worker stays pinned to the revision its attempt received;
   // never silently hand it newer revision text.
   const latestRevision = briefRow.currentRevision ?? 1
-  const pinnedRevisionRow = executionRow?.briefRevisionId
-    ? (allRevisions.find((r) => r.id === executionRow.briefRevisionId) ??
-      (repository.retrieveBriefRevision
-        ? await repository.retrieveBriefRevision(
-            tenant.id,
-            executionRow.briefRevisionId
-          )
-        : null))
-    : (allRevisions.find((r) => r.revision === latestRevision) ??
-      allRevisions.at(-1) ??
-      null)
+  const pinnedRevisionCandidate =
+    callerIsAttempt && executionRow?.briefRevisionId
+      ? (allRevisions.find((r) => r.id === executionRow.briefRevisionId) ??
+        (await repository.retrieveBriefRevision(
+          tenant.id,
+          executionRow.briefRevisionId
+        )))
+      : null
+  const pinnedRevisionRow =
+    pinnedRevisionCandidate && pinnedRevisionCandidate.briefId === briefRow.id
+      ? pinnedRevisionCandidate
+      : (allRevisions.find((r) => r.revision === latestRevision) ??
+        allRevisions.at(-1) ??
+        null)
   const effectiveBriefRow = pinnedRevisionRow
     ? {
         ...briefRow,
@@ -1183,15 +1385,15 @@ export async function getBriefContext(
   const isStale = latestRevision > attemptRevision
 
   const serializedBrief = serializeBrief(effectiveBriefRow)
-  const commentResult = await comments.list(organizationId, issue.id, {
-    limit: 100,
-  })
+  const commentResult = issue
+    ? await comments.list(organizationId, issue.id, { limit: 100 })
+    : { data: { items: [] as comments.SerializedComment[] }, error: null }
   if (commentResult.error !== null)
     return { data: null, error: commentResult.error }
   // The earlier attempt on this Brief, now that a Brief is revised instead of replaced.
   const predecessor = await reports.latestFinalReportForBrief(
     tenant.id,
-    run.data.id,
+    null,
     briefRow.id
   )
   const predecessorReport = predecessor
@@ -1202,26 +1404,21 @@ export async function getBriefContext(
         result: predecessor.result,
       }
     : null
-  const phase = serializedBrief.phaseId
-    ? await buildBriefPhaseContext(tenant.id, {
-        phaseId: serializedBrief.phaseId,
-        runId: run.data.id,
-        briefId: briefRow.id,
-      })
-    : null
   const [briefDocs, docsEnabled] = await Promise.all([
-    docs.briefDocsRequirements(
-      tenant.id,
-      run.data.projectId,
-      run.data.id,
-      effectiveBriefRow.scopePaths
-    ),
+    runData
+      ? docs.briefDocsRequirements(
+          tenant.id,
+          projectId,
+          runData.id,
+          effectiveBriefRow.scopePaths
+        )
+      : Promise.resolve<docs.BriefDocs>({ requirements: [], omitted: 0 }),
     software.softwareModuleEnabled(tenant.id),
   ])
   const known = docsEnabled
     ? await docs.knownForPaths(
         tenant.id,
-        run.data.projectId,
+        projectId,
         effectiveBriefRow.scopePaths.map(docs.scopeLiteralPrefix)
       )
     : undefined
@@ -1238,7 +1435,7 @@ export async function getBriefContext(
   const serializedCriteria = criteria.map(serializeAcceptanceCriterion)
   const briefChecks = checks
     .map((row) => serializeVerification(row))
-    .filter((check) => check.briefId === briefRow.id || check.briefId === null)
+    .filter((check) => check.briefId === briefRow.id)
   const step =
     serializedBrief.stepId === null
       ? null
@@ -1258,7 +1455,7 @@ export async function getBriefContext(
         ? attempts.at(-1)
         : undefined
   const previousAttemptReport =
-    previousAttempt && repository.retrieveLatestReport
+    previousAttempt
       ? await repository.retrieveLatestReport(
           tenant.id,
           previousAttempt.executionId
@@ -1380,60 +1577,77 @@ export async function getBriefContext(
       revisions: `/runs/briefs/${briefRow.id}#revisions`,
       notes: `/runs/briefs/${briefRow.id}#notes`,
       reports: `/runs/briefs/${briefRow.id}#attempts`,
-      run: `/runs/${run.data.id}`,
+      run: runData ? `/runs/${runData.id}` : null,
     },
   }
 
-  const markdown = formatBrief({
-    issue: {
-      identifier: issue.identifier,
-      title: issue.title,
-      description: issue.description,
-    },
-    run: {
-      number: run.data.number,
-      title: run.data.title,
-      status: run.data.status,
-      strategy: run.data.strategy,
-      baseBranch: run.data.baseBranch,
-      workingBranch: run.data.workingBranch,
-      targets: run.data.targets,
-    },
-    steps: serializedSteps.map((candidate) => ({
-      id: candidate.id,
-      key: candidate.key,
-      title: candidate.title,
-      descriptionMarkdown: candidate.descriptionMarkdown,
-      status: candidate.status,
-      position: candidate.position,
-    })),
-    briefs: serializedBriefs.map(toBriefInput),
-    focusBriefId: serializedBrief.id,
-    decisions: serializedDecisions.map((decision) => ({
-      title: decision.title,
-      bodyMarkdown: decision.bodyMarkdown,
-      status: decision.status,
-    })),
-    dependencies: serializedDependencies.map((dependency) => ({
-      fromType: dependency.fromType,
-      fromId: dependency.fromId,
-      toType: dependency.toType,
-      toId: dependency.toId,
-    })),
-    criteria: serializedCriteria.map((criterion) => ({
-      description: criterion.description,
-      status: criterion.status,
-      position: criterion.position,
-    })),
-    checks: briefChecks.map((check) => ({
-      name: check.name,
-      kind: check.kind,
-      level: check.level,
-      status: check.status,
-      summary: check.summary,
-    })),
-    ...(correction ? { correction } : {}),
-  })
+  const markdown =
+    runData && issue
+      ? formatBrief({
+          issue: {
+            identifier: issue.identifier,
+            title: issue.title,
+            description: issue.description,
+          },
+          run: {
+            number: runData.number,
+            title: runData.title,
+            status: runData.status,
+            strategy: runData.strategy,
+            baseBranch: runData.baseBranch,
+            workingBranch: runData.workingBranch,
+            targets: runData.targets,
+          },
+          steps: serializedSteps.map((candidate) => ({
+            id: candidate.id,
+            key: candidate.key,
+            title: candidate.title,
+            descriptionMarkdown: candidate.descriptionMarkdown,
+            status: candidate.status,
+            position: candidate.position,
+          })),
+          briefs: serializedBriefs.map(toBriefInput),
+          focusBriefId: serializedBrief.id,
+          decisions: serializedDecisions.map((decision) => ({
+            title: decision.title,
+            bodyMarkdown: decision.bodyMarkdown,
+            status: decision.status,
+          })),
+          dependencies: serializedDependencies.map((dependency) => ({
+            fromType: dependency.fromType,
+            fromId: dependency.fromId,
+            toType: dependency.toType,
+            toId: dependency.toId,
+          })),
+          criteria: serializedCriteria.map((criterion) => ({
+            description: criterion.description,
+            status: criterion.status,
+            position: criterion.position,
+          })),
+          checks: briefChecks.map((check) => ({
+            name: check.name,
+            kind: check.kind,
+            level: check.level,
+            status: check.status,
+            summary: check.summary,
+          })),
+          ...(correction ? { correction } : {}),
+        })
+      : [
+          `## Full Brief: ${serializedBrief.key} — ${serializedBrief.title}`,
+          serializedBrief.objective
+            ? `Objective: ${serializedBrief.objective}`
+            : '',
+          serializedBrief.scopePaths.length > 0
+            ? `Scope: ${serializedBrief.scopePaths.join(', ')}`
+            : '',
+          serializedBrief.forbiddenPaths.length > 0
+            ? `Forbidden: ${serializedBrief.forbiddenPaths.join(', ')}`
+            : '',
+          serializedBrief.bodyMarkdown.trim(),
+        ]
+          .filter(Boolean)
+          .join('\n\n')
 
   const snapshot = effectiveBriefRow.snapshot
     ? briefSnapshotSchema.catch(null).parse(effectiveBriefRow.snapshot)
@@ -1464,7 +1678,10 @@ export async function getBriefContext(
 
   const pinnedDecisions = snapshot
     ? snapshot.decisions
-    : await gatherBriefDecisions(tenant.id, briefRow)
+    : await gatherBriefDecisions(tenant.id, {
+        id: briefRow.id,
+        phaseId: briefRow.phaseId ?? null,
+      })
 
   const openDecisionBlockerMap = new Map<string, OpenDecisionBlocker>()
   const considerOpenDecision = (
@@ -1650,7 +1867,7 @@ export async function getBriefContext(
     if (!depBrief) continue
     const depReport = await reports.latestFinalReportForBrief(
       tenant.id,
-      run.data.id,
+      runData?.id ?? null,
       depBrief.id
     )
     if (!depReport?.bodyMarkdown) continue
@@ -1671,13 +1888,14 @@ export async function getBriefContext(
   }
 
   const settings =
-    snapshot?.preferences ??
-    (await agentPreferences(organizationId, run.data.projectId))
-  const upgradeNotes = await findAdoptionUpgradeNotes(
-    tenant.id,
-    issue.id,
-    issue.releaseId ?? null
-  )
+    snapshot?.preferences ?? (await agentPreferences(organizationId, projectId))
+  const upgradeNotes = issue
+    ? await findAdoptionUpgradeNotes(
+        tenant.id,
+        issue.id,
+        issue.releaseId ?? null
+      )
+    : []
   const upgradeNotesBlock =
     upgradeNotes.length > 0
       ? [
@@ -1751,7 +1969,7 @@ export async function getBriefContext(
   const modelGuides = options.executionId
     ? await modelGuidanceForExecution(organizationId, {
         executionId: options.executionId,
-        projectId: run.data.projectId,
+        projectId,
         workIntent: workIntentForBriefKind(serializedBrief.kind),
       })
     : null
@@ -1764,7 +1982,7 @@ export async function getBriefContext(
       const formatted = await formatModelGuidance(
         modelGuides.model,
         modelGuides.guidance,
-        { projectId: run.data.projectId }
+        { projectId }
       )
       modelGuidanceText = formatted.markdown
       modelGuidanceWarnings = formatted.warnings
@@ -1775,7 +1993,7 @@ export async function getBriefContext(
             options.executionId,
             formatted.deliveredRevisionIds,
             'brief_context',
-            run.data.harnessKey ?? undefined
+            runData?.harnessKey ?? undefined
           )
         } catch (err) {
           log.warn('Failed to record guidance exposure for brief context', {
@@ -1819,7 +2037,7 @@ export async function getBriefContext(
       reportContract: reportContract(serializedBrief.kind),
       attempts,
       issue,
-      run: serializeRun(run.data),
+      run: runData ? serializeRun(runData) : null,
       brief: serializedBrief,
       step,
       decisions: serializedDecisions,

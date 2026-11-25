@@ -24,6 +24,7 @@ import {
   handleDecisionsCreate,
   handleDecisionsGet,
   handleDecisionsList,
+  handleDecisionsUpdate,
 } from './handlers.js'
 import {
   decisionHistorySchema,
@@ -476,7 +477,7 @@ describe('5. Descriptions equal tools.md strings exactly', () => {
     // decisionsCreateSchema
     const createShape = decisionsCreateSchema.shape
     expect(createShape.bodyMarkdown.description).toBe(
-      'One to three short paragraphs: the situation, what was chosen (stated so it can be checked), and why.'
+      'One short paragraph of one to three sentences: the situation, what was chosen (stated so it can be checked), and why.'
     )
     expect(createShape.alternatives.description).toBe(
       'Options you rejected, each with the reason.'
@@ -491,7 +492,7 @@ describe('5. Descriptions equal tools.md strings exactly', () => {
     // decisionsUpdateSchema
     const updateShape = decisionsUpdateSchema.shape
     expect(updateShape.bodyMarkdown.description).toBe(
-      'One to three short paragraphs: the situation, what was chosen (stated so it can be checked), and why.'
+      'One short paragraph of one to three sentences: the situation, what was chosen (stated so it can be checked), and why.'
     )
     expect(updateShape.alternatives.description).toBe(
       'Options you rejected, each with the reason.'
@@ -814,6 +815,31 @@ describe('7. Additional handler tests for decision tools', () => {
       decision: 'dec_1',
     })
     expect(textOf(result)).toBe('Nothing links to D01 yet.')
+  })
+
+  it('handleDecisionsUpdate propagates Git read-only refusal naming the file', async () => {
+    const updateSpy = vi.fn().mockResolvedValue({
+      data: null,
+      error: {
+        code: 'projects/knowledge-git-owned',
+        message:
+          'This decision is owned by Git file .agents/adr/0003-ledger-immutability.md. Edit .agents/adr/0003-ledger-immutability.md in the repository instead.',
+      },
+    })
+    const client = {
+      delivery: {
+        decisions: {
+          update: updateSpy,
+        },
+      },
+    } as unknown as ProjectsOperatorClient
+
+    const result = await handleDecisionsUpdate(client, testConfig(), {
+      decision: 'dec_git_1',
+      title: 'Attempted MCP edit',
+    })
+    expect(result.isError).toBe(true)
+    expect(textOf(result)).toContain('.agents/adr/0003-ledger-immutability.md')
   })
 })
 

@@ -393,7 +393,8 @@ export async function addNote(
   projectRef: string,
   planId: string,
   phaseId: string,
-  input: PhaseNoteCreateInput
+  input: PhaseNoteCreateInput,
+  options?: { actorUserId?: string | null }
 ): Promise<Result<SerializedPhaseNote>> {
   const resolved = await resolvePhase(
     organizationId,
@@ -431,13 +432,65 @@ export async function addNote(
     bodyMarkdown: input.bodyMarkdown,
     issueId: input.issueId ?? null,
     authorExecutionId: input.authorExecutionId ?? null,
-    authorUserId: input.authorUserId ?? null,
+    authorUserId: options?.actorUserId ?? input.authorUserId ?? null,
     createdAt: toDbUnixSeconds(nowUnixSeconds()),
   })
   if (created.status === 'completed-run') {
     return { data: null, error: getError('plan/completed') }
   }
+  if (created.status === 'invalid-brief' || created.status === 'invalid-revision') {
+    return {
+      data: null,
+      error: getError('projects/invalid-request', {
+        param: created.status === 'invalid-brief' ? 'briefId' : 'briefRevisionId',
+        description:
+          created.status === 'invalid-brief'
+            ? 'The Brief must belong to this phase.'
+            : 'The revision must belong to that Brief.',
+      }),
+    }
+  }
   return { data: serializeNote(created.row), error: null }
+}
+
+/** Marks a blocker note on a phase resolved. */
+export async function resolveNote(
+  organizationId: string,
+  projectRef: string,
+  planId: string,
+  phaseId: string,
+  noteId: string
+): Promise<Result<{ id: string; resolved: true }>> {
+  const resolved = await resolvePhase(
+    organizationId,
+    projectRef,
+    planId,
+    phaseId
+  )
+  if (resolved.error) return resolved
+  if (resolved.data.planStatus === 'completed') {
+    return { data: null, error: getError('plan/completed') }
+  }
+  const outcome = await repository.resolveBlockerNote({
+    tenantId: resolved.data.tenantId,
+    planId: resolved.data.planId,
+    phaseId: resolved.data.phase.id,
+    noteId,
+    at: toDbUnixSeconds(nowUnixSeconds()),
+  })
+  if (outcome === 'completed-run')
+    return { data: null, error: getError('plan/completed') }
+  if (outcome === 'not-found')
+    return { data: null, error: getError('projects/not-found') }
+  if (outcome === 'not-a-blocker')
+    return {
+      data: null,
+      error: getError('projects/invalid-request', {
+        param: 'noteId',
+        description: 'Only a blocker note can be resolved.',
+      }),
+    }
+  return { data: { id: noteId, resolved: true }, error: null }
 }
 
 /** Newest first. */

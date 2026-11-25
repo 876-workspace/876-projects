@@ -20,6 +20,9 @@ const { prisma, repository, service, eventWrite, aiCatalog } = vi.hoisted(
       retrieveBrief: vi.fn(),
       updateBrief: vi.fn(),
       listBriefExecutions: vi.fn(),
+      hasLiveBriefAttemptInOtherRun: vi.fn(async () => false),
+      hasBriefAttemptInRun: vi.fn(async () => false),
+      isPlanCompleted: vi.fn(async () => false),
       createExecution: vi.fn(),
       updateExecutionSnapshot: vi.fn(),
       createDelegationToken: vi.fn(),
@@ -836,6 +839,9 @@ describe('launching onto a Brief blocked by open Decisions (joinBriefAttempt & c
     repository.retrieveBrief.mockResolvedValue(blockedBrief)
     repository.updateBrief.mockResolvedValue(blockedBrief)
     repository.listBriefExecutions.mockResolvedValue([])
+    repository.hasLiveBriefAttemptInOtherRun.mockResolvedValue(false)
+    repository.hasBriefAttemptInRun.mockResolvedValue(false)
+    repository.isPlanCompleted.mockResolvedValue(false)
     repository.createExecution.mockResolvedValue(createdExecutionRow)
     repository.updateExecutionSnapshot.mockResolvedValue(createdExecutionRow)
     aiCatalog.attributeExecutionRuntime.mockResolvedValue({

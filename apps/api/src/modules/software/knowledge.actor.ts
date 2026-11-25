@@ -23,6 +23,12 @@ export type KnowledgeActor = {
   readableProjectIds?: ReadonlySet<string> | null
   /** Team-enforced editable project IDs for organization-level writes, when active. */
   editableProjectIds?: ReadonlySet<string> | null
+  /**
+   * The user a service key attested with a verified membership. It applies
+   * project membership (private projects, viewer roles); it never makes the
+   * actor a person, so it cannot agree, reject or review anything.
+   */
+  attestedUserId?: string | null
 }
 
 const WRITABLE_PROJECT_ROLES = new Set(['lead', 'editor', 'member'])
@@ -31,7 +37,8 @@ export function actorFromRequest(
   req: Request,
   res: Response,
   readableProjectIds: ReadonlySet<string> | null = null,
-  editableProjectIds: ReadonlySet<string> | null = null
+  editableProjectIds: ReadonlySet<string> | null = null,
+  attestedUserId: string | null = null
 ): KnowledgeActor {
   const scopeSets = {
     ...(readableProjectIds ? { readableProjectIds } : {}),
@@ -74,6 +81,7 @@ export function actorFromRequest(
     executionId,
     delegatedProjectId: null,
     ...scopeSets,
+    ...(attestedUserId ? { attestedUserId } : {}),
   }
 }
 
@@ -106,12 +114,13 @@ export async function canReadProject(
   if (actor.readableProjectIds && !actor.readableProjectIds.has(project.id))
     return false
   if (project.visibility !== 'private') return true
-  if (actor.userId === null) return actor.kind === 'service'
+  const memberUserId = actor.userId ?? actor.attestedUserId ?? null
+  if (memberUserId === null) return actor.kind === 'service'
   const member = await prisma.projectMember.findFirst({
     where: {
       tenantId: project.tenantId,
       projectId: project.id,
-      userId: actor.userId,
+      userId: memberUserId,
     },
     select: { id: true },
   })
@@ -134,8 +143,9 @@ export async function canWriteProject(
     return { ok: false, error: getError('projects/project-not-found') }
   if (actor.editableProjectIds && !actor.editableProjectIds.has(project.id))
     return { ok: false, error: getError('projects/forbidden') }
-  if (actor.kind === 'service') return { ok: true }
-  if (actor.userId === null)
+  const memberUserId = actor.userId ?? actor.attestedUserId ?? null
+  if (actor.kind === 'service' && memberUserId === null) return { ok: true }
+  if (memberUserId === null)
     return project.visibility === 'private'
       ? { ok: false, error: getError('projects/project-not-found') }
       : { ok: true }
@@ -143,7 +153,7 @@ export async function canWriteProject(
     where: {
       tenantId: project.tenantId,
       projectId: project.id,
-      userId: actor.userId,
+      userId: memberUserId,
     },
     select: { id: true, role: true },
   })
@@ -151,6 +161,29 @@ export async function canWriteProject(
     return { ok: false, error: getError('projects/project-not-found') }
   if (member && !WRITABLE_PROJECT_ROLES.has(member.role))
     return { ok: false, error: getError('projects/forbidden') }
+  return { ok: true }
+}
+
+/**
+ * Shared (organization-wide) records belong to no project, so writing one needs
+ * write access to every project in the organization. A worker credential is
+ * limited to one project and never writes shared records through knowledge
+ * sync or rebind.
+ */
+export async function canWriteSharedScope(
+  tenantId: string,
+  actor: KnowledgeActor
+): Promise<{ ok: true } | { ok: false; error: ProjectsError }> {
+  if (actor.delegatedProjectId)
+    return { ok: false, error: getError('projects/forbidden') }
+  const all = await prisma.project.findMany({
+    where: { tenantId },
+    select: { id: true, tenantId: true, visibility: true },
+  })
+  for (const project of all) {
+    const access = await canWriteProject(project, actor)
+    if (!access.ok) return { ok: false, error: getError('projects/forbidden') }
+  }
   return { ok: true }
 }
 
@@ -203,7 +236,12 @@ export async function hiddenProjectIds(
   tenantId: string,
   actor: KnowledgeActor
 ): Promise<string[]> {
-  if (actor.kind === 'service' && !actor.readableProjectIds) return []
+  if (
+    actor.kind === 'service' &&
+    !actor.readableProjectIds &&
+    !actor.attestedUserId
+  )
+    return []
   if (actor.delegatedProjectId) {
     const otherProjects = await prisma.project.findMany({
       where: { tenantId, id: { not: actor.delegatedProjectId } },

@@ -11,12 +11,16 @@ export default defineConfig({
   ...base,
   test: {
     ...base.test,
-    include: ['src/modules/software/knowledge.integration.test.ts'],
+    include: [
+      'src/modules/software/knowledge.integration.test.ts',
+      'src/modules/delivery/__tests__/delivery.one-brief.integration.test.ts',
+    ],
     maxWorkers: 1,
     env: {
       ...base.test?.env,
       PROJECTS_DATABASE_URL: databaseUrl,
       PROJECTS_KNOWLEDGE_DB_TESTS: '1',
+      PROJECTS_DELIVERY_DB_TESTS: '1',
     },
   },
 })

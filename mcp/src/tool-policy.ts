@@ -420,6 +420,8 @@ export const MCP_TOOL_POLICY: Record<string, McpToolPolicyEntry> = {
   'plan.link': orchestratorWrite('documentation.manage'),
   'plan_phase.create': agentWrite('documentation.manage'),
   'plan_phase.update': orchestratorWrite('documentation.manage'),
+  'phase_note.resolve': orchestratorWrite('documentation.manage'),
+  'brief_note.resolve': orchestratorWrite('documentation.manage'),
   'plan.coordinator_claim': orchestratorWrite(
     'documentation.manage',
     'Plan coordinator'

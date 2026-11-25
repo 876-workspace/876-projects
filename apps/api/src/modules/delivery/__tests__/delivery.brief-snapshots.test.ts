@@ -78,7 +78,11 @@ vi.mock('../delivery.repository.js', () => ({
   listBriefRevisions: async () => [],
   retrieveBriefRevision: async () => null,
   listBriefNotes: async () => [],
+  listResumeNotes: async () => [],
   retrieveLatestReport: async () => null,
+  hasLiveBriefAttemptInOtherRun: async () => false,
+  hasBriefAttemptInRun: async () => false,
+  isPlanCompleted: async () => false,
 }))
 
 vi.mock('../delivery.service.js', () => ({

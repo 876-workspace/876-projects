@@ -27,6 +27,8 @@ export function createGlossaryRouter(): Router {
   router.patch('/glossary-terms/:id', writeGuard, controller.updateTerm)
   router.get('/knowledge-sources', readGuard, controller.listSources)
   router.put('/knowledge-sources', writeGuard, controller.upsertSource)
+  router.post('/knowledge-sources/sync', writeGuard, controller.syncSources)
   router.get('/knowledge-sources/:id', readGuard, controller.getSource)
+  router.patch('/knowledge-sources/:id', writeGuard, controller.rebindSource)
   return router
 }

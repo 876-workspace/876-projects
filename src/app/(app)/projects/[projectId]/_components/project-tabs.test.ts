@@ -16,6 +16,7 @@ describe('buildProjectTabs', () => {
         'Decisions',
         'Verification',
         'Docs',
+        'Glossary',
       ]
     )
     expect(tabs.filter((tab) => tab.overflow).map((tab) => tab.label)).toEqual([

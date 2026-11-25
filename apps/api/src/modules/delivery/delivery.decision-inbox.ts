@@ -35,6 +35,8 @@ export function describeDecisionScope(
     runId: string | null
     planId?: string | null
     phaseId?: string | null
+    provenance?: string
+    sourceRef?: string | null
   },
   rows: ScopeRows
 ): DecisionInboxItem['scope'] {
@@ -53,17 +55,34 @@ export function describeDecisionScope(
     return { ...base, kind: 'plan', label: rows.plan.title }
   if (row.runId && rows.run)
     return { ...base, kind: 'run', label: rows.run.issue.identifier }
+  if (row.provenance === 'git')
+    return {
+      ...base,
+      kind: 'repository',
+      label: row.sourceRef ?? 'Repository ADR',
+    }
   return { ...base, kind: 'run', label: 'Unknown scope' }
 }
 
 export function describeDecisionAuthor(
-  row: { createdByUserId: string | null; createdByExecutionId: string | null },
+  row: {
+    createdByUserId: string | null
+    createdByExecutionId: string | null
+    provenance?: string
+  },
   execution: {
     sessionTitle: string | null
     role: string
     harnessKey: string | null
   } | null
 ): DecisionInboxItem['author'] {
+  if (row.provenance === 'git')
+    return {
+      kind: 'git',
+      label: 'Git',
+      executionId: null,
+      harnessKey: null,
+    }
   if (row.createdByExecutionId)
     return {
       kind: 'execution',
@@ -94,6 +113,7 @@ export async function listProjectDecisions(
       tenantId: tenant.data.id,
       status: { in: query.status },
       OR: [
+        { projectId },
         { run: { projectId } },
         { plan: { projectId } },
         { phase: { projectId } },
@@ -116,17 +136,47 @@ export async function listProjectDecisions(
   const executionIds = [
     ...new Set(rows.flatMap((row) => row.createdByExecutionId ?? [])),
   ]
-  const executions = executionIds.length
-    ? await prisma.execution.findMany({
-        where: { tenantId: tenant.data.id, id: { in: executionIds } },
-        select: { id: true, sessionTitle: true, role: true, harnessKey: true },
-      })
-    : []
+  const decisionIds = rows.map((row) => row.id)
+  const [executions, sources] = await Promise.all([
+    executionIds.length
+      ? prisma.execution.findMany({
+          where: { tenantId: tenant.data.id, id: { in: executionIds } },
+          select: { id: true, sessionTitle: true, role: true, harnessKey: true },
+        })
+      : Promise.resolve([]),
+    decisionIds.length
+      ? prisma.knowledgeSource.findMany({
+          where: {
+            tenantId: tenant.data.id,
+            recordType: 'decision',
+            recordId: { in: decisionIds },
+          },
+          select: {
+            id: true,
+            repositoryId: true,
+            path: true,
+            commit: true,
+            state: true,
+            recordId: true,
+          },
+        })
+      : Promise.resolve([]),
+  ])
   const byId = new Map(executions.map((execution) => [execution.id, execution]))
+  const sourceByDecisionId = new Map(
+    sources
+      .filter((src): src is typeof src & { recordId: string } => src.recordId !== null)
+      .map((src) => [src.recordId, src])
+  )
   const data = rows.map((row) => {
     const { run, plan, phase, ...decision } = row
+    const knowledgeSource = sourceByDecisionId.get(row.id)
     return {
-      ...serializeDecision({ ...decision, plan } as unknown as DecisionRow),
+      ...serializeDecision({
+        ...decision,
+        plan,
+        ...(knowledgeSource ? { knowledgeSource } : {}),
+      } as unknown as DecisionRow),
       scope: describeDecisionScope(row, { run, plan, phase }),
       author: describeDecisionAuthor(
         row,

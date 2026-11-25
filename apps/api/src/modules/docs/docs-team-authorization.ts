@@ -1,6 +1,9 @@
 import type { NextFunction, Request, RequestHandler, Response } from 'express'
+import { isOperatorRead } from '../../http/authority.js'
 import { sendProjectsError } from '../../http/result.js'
+import { getSessionPrincipal } from '../../http/session-auth.js'
 import { SessionIdentityUnavailable } from '../../platform/identity-unavailable.js'
+import { loadCoreTeamPeople } from '../../platform/team-identity.js'
 import { prisma } from '../../db/index.js'
 import { resolveIssueTeamIdentity } from '../issues/issue-team-authorization.js'
 import {
@@ -19,7 +22,28 @@ export function docsTeamAuthorization(): RequestHandler {
   return async (req: Request, res: Response, next: NextFunction) => {
     try {
       const identity = await resolveIssueTeamIdentity(req, res)
-      if (!identity) return next()
+      if (!identity) {
+        const membershipId = req.header('x-actor-membership-id')?.trim()
+        const organizationId = param(req.params.organizationId)
+        if (
+          membershipId &&
+          organizationId &&
+          !res.locals.projectsDelegation &&
+          !getSessionPrincipal(res) &&
+          !isOperatorRead(req, res)
+        ) {
+          const people = await loadCoreTeamPeople(organizationId)
+          const matches = people.filter(
+            (person) => person.membershipId === membershipId
+          )
+          if (matches.length !== 1 || !matches[0]!.projectsAccess) {
+            throw new SessionIdentityUnavailable()
+          }
+          ;(res.locals as Record<string, unknown>)[ATTESTED_DOCS_USER_ID] =
+            matches[0]!.userId
+        }
+        return next()
+      }
 
       const projectRef = param(req.params.projectId)
       if (!projectRef) return next()
@@ -60,6 +84,8 @@ export function docsTeamAuthorization(): RequestHandler {
 
 export const READABLE_DOCS_PROJECT_IDS = 'readableDocsProjectIds'
 export const EDITABLE_DOCS_PROJECT_IDS = 'editableDocsProjectIds'
+/** The user a service key attested through its membership; used only to apply project membership, never to attest a person. */
+export const ATTESTED_DOCS_USER_ID = 'attestedDocsUserId'
 
 /**
  * Organization-level Docs & knowledge routes: the same Team rule as
@@ -73,7 +99,28 @@ export function organizationDocsTeamAuthorization(): RequestHandler {
   return async (req: Request, res: Response, next: NextFunction) => {
     try {
       const identity = await resolveIssueTeamIdentity(req, res)
-      if (!identity) return next()
+      if (!identity) {
+        const membershipId = req.header('x-actor-membership-id')?.trim()
+        const organizationId = param(req.params.organizationId)
+        if (
+          membershipId &&
+          organizationId &&
+          !res.locals.projectsDelegation &&
+          !getSessionPrincipal(res) &&
+          !isOperatorRead(req, res)
+        ) {
+          const people = await loadCoreTeamPeople(organizationId)
+          const matches = people.filter(
+            (person) => person.membershipId === membershipId
+          )
+          if (matches.length !== 1 || !matches[0]!.projectsAccess) {
+            throw new SessionIdentityUnavailable()
+          }
+          ;(res.locals as Record<string, unknown>)[ATTESTED_DOCS_USER_ID] =
+            matches[0]!.userId
+        }
+        return next()
+      }
       const associations = await prisma.projectTeam.findMany({
         where: { tenantId: identity.tenantId },
         select: { projectId: true, teamId: true },
@@ -134,6 +181,8 @@ export function organizationDocsTeamAuthorization(): RequestHandler {
       }
       ;(res.locals as Record<string, unknown>)[READABLE_DOCS_PROJECT_IDS] =
         readable
+      ;(res.locals as Record<string, unknown>)[ATTESTED_DOCS_USER_ID] =
+        identity.userId
       if (editable)
         (res.locals as Record<string, unknown>)[EDITABLE_DOCS_PROJECT_IDS] =
           editable

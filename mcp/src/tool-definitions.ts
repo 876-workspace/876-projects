@@ -1395,7 +1395,7 @@ export function registerProjectTools(
     'brief.create',
     {
       description:
-        'Create a worker Brief: kind (defaults to implementation), size (small, medium or large), scope, forbidden paths, and optionally a parent Brief when this Brief implements part of a larger one. Size small means a less capable model can do it: every step names its file and function and ends with a check. Pass only its id to the worker, which calls projects_context. Executed instructions and kind are immutable; create a new Brief when the assignment changes. Requires projects:write.',
+        'Create a worker Brief: kind (defaults to implementation), size (small, medium or large), scope, forbidden paths, and optionally a parent Brief when this Brief implements part of a larger one. Size small means a less capable model can do it: every step names its file and function and ends with a check. Pass only its id to the worker, which calls projects_context. Edit a Brief to append a new revision; structural fields lock while a worker is running. Requires projects:write.',
       inputSchema: briefsCreateSchema,
       outputSchema: briefOutputSchema,
       annotations: CREATE_ANNOTATIONS,

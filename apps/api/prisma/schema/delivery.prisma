@@ -326,7 +326,7 @@ model RunTaskAttempt {
   @@map("projects_run_task_attempts")
 }
 
-/// One top-level Brief per (run_id, phase_id) — and one run-less draft Brief per phase_id — enforced by partial unique indexes projects_briefs_phase_root_key and projects_briefs_phase_draft_root_key in migration 20261124120000_knowledge_data_model; child Briefs carry parentBriefId.
+/// One top-level Brief per phase (phase_id, across every Run), enforced by the partial unique index projects_briefs_phase_root_key in migration 20261124120000_knowledge_data_model; child Briefs carry parentBriefId. A Run does not own the Brief: attempts (Executions) carry their Run, and run_id is where the Brief is placed now.
 model Brief {
   kind                  String   @default("implementation")
   id                    String   @id
@@ -368,6 +368,7 @@ model Brief {
   children        Brief[]        @relation("BriefComposition")
   executions      Execution[]
   verifications   Verification[]
+  delegationTokens DelegationToken[]
 
   @@unique([tenantId, id])
   @@unique([runId, key])
@@ -667,6 +668,8 @@ model DelegationToken {
   executionId          String  @map("execution_id")
   runId                String  @map("run_id")
   projectId            String  @map("project_id")
+  briefId              String? @map("brief_id")
+  phaseId              String? @map("phase_id")
   issueIds             Json    @map("issue_ids")
   readIssueIds         Json    @default("[]") @map("read_issue_ids")
   extraIssueGrants     Json    @default("[]") @map("extra_issue_grants")
@@ -679,12 +682,18 @@ model DelegationToken {
   revokedAt            BigInt? @map("revoked_at")
   createdAt            BigInt  @map("created_at")
 
-  tenant    Tenant    @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  execution Execution @relation(fields: [executionId], references: [id], onDelete: Cascade)
+  tenant    Tenant     @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  execution Execution  @relation(fields: [executionId], references: [id], onDelete: Cascade)
+  // Composite tenant keys; the delete trigger in migration 20261125060000
+  // revokes a token before its Brief or phase goes, so SET NULL never widens it.
+  brief     Brief?     @relation(fields: [tenantId, briefId], references: [tenantId, id], onDelete: SetNull)
+  phase     PlanPhase? @relation(fields: [tenantId, phaseId], references: [tenantId, id], onDelete: SetNull)
 
   @@unique([tenantId, tokenHash])
   @@unique([tenantId, sourceRef])
   @@index([tenantId, executionId])
+  @@index([tenantId, briefId])
+  @@index([tenantId, phaseId])
   @@map("projects_delegation_tokens")
 }
 

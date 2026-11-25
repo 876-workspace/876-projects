@@ -275,6 +275,142 @@ describe('projects_context', () => {
     expect(section(detail, 'Assignment').length).toBeGreaterThan(3000)
   })
 
+  it('preserves all 5 Brief resume sections and explicit clip pointer under the 3000-char assignment cap, while detail returns the full Brief (Item 1)', async () => {
+    const g = await connectedGateway(worker)
+    close = g.close
+    const resumeHead = [
+      'session: agex_2',
+      'execution: agex_2',
+      '',
+      '## Brief 05-one-brief (r2) — One Brief',
+      '',
+      `${'Brief instruction line. '.repeat(60)}…`,
+      '[Clipped: 1800 more characters of Brief text — read full text with projects_context view "detail" or /runs/briefs/brf_1.]',
+      '',
+      '## Changed since last attempt',
+      'Body updated in r2.',
+      '',
+      '## Notes',
+      '- [continuation · r1] Stopped after schema.',
+      '- [blocker · r2 · unresolved] Waiting on DB check.',
+      '',
+      '## Last result and checks',
+      'Attempt #1 (r1, failed) — Exit 137.',
+      'Checks: 1/2 passed, 1 failed, 0 pending.',
+      '',
+      '## Links',
+      '- Brief: /runs/briefs/brf_1',
+      '- Revisions: /runs/briefs/brf_1#revisions',
+      '- Notes: /runs/briefs/brf_1#notes',
+      '- Reports: /runs/briefs/brf_1#attempts',
+    ].join('\n')
+    const fullDetailTail = `\n\n## Full Brief\n${'Full body line. '.repeat(120)}FINAL-DETAIL-END`
+    stub(g, 'context.assignment', ok(resumeHead + fullDetailTail, briefContext))
+    stub(g, 'context.project', ok('Project summary.'))
+    stub(g, 'context.run', ok('Run summary.'))
+    stub(g, 'context.guidance', ok('Guidance summary.'))
+
+    const summary = textOf(
+      await g.client.callTool({
+        name: 'projects_context',
+        arguments: { brief: 'brf_1' },
+      })
+    )
+    const assignmentStart = summary.indexOf('## Assignment\n')
+    const nextHeading = summary.indexOf('\n## Project', assignmentStart)
+    const assignmentBody = summary
+      .slice(assignmentStart + '## Assignment\n'.length, nextHeading)
+      .trimEnd()
+    expect(assignmentBody.length).toBeLessThanOrEqual(3000)
+    expect(assignmentBody).toContain('[Clipped: 1800 more characters of Brief text')
+    expect(assignmentBody).toContain('## Changed since last attempt')
+    expect(assignmentBody).toContain('## Notes')
+    expect(assignmentBody).toContain('## Last result and checks')
+    expect(assignmentBody).toContain('## Links')
+    expect(assignmentBody).toContain(TRIMMED_SUFFIX)
+
+    const detail = textOf(
+      await g.client.callTool({
+        name: 'projects_context',
+        arguments: { brief: 'brf_1', view: 'detail' },
+      })
+    )
+    expect(detail).toContain('FINAL-DETAIL-END')
+    expect(detail).not.toContain(TRIMMED_SUFFIX)
+  })
+
+  it('preserves a full 2800-char Brief resume plus 37-char UUIDv7 session/execution prefix even when all sibling sections fill their caps (Nit 5)', async () => {
+    const g = await connectedGateway(worker)
+    close = g.close
+    stubAll(g, 200)
+    stub(g, 'context.docs', ok(lines('docs', 200)))
+
+    const uuidExecId = 'agex_0193a8f27c4d7b1e9a2c4f8e12345678' // 37 chars
+    const prefix = `session: ${uuidExecId}\nexecution: ${uuidExecId}\n\n`
+    const fixedParts = [
+      '## Brief 05-one-brief (r2) — One Brief',
+      '',
+      '## Changed since last attempt',
+      'Body updated in r2.',
+      '',
+      '## Notes',
+      '- [continuation · r1] Stopped after schema.',
+      '- [blocker · r2 · unresolved] Waiting on DB check.',
+      '',
+      '## Last result and checks',
+      'Attempt #1 (r1, failed) — Exit 137.',
+      'Checks: 1/2 passed, 1 failed, 0 pending.',
+      '',
+      '## Links',
+      '- Brief: /runs/briefs/brf_1',
+      '- Revisions: /runs/briefs/brf_1#revisions',
+      '- Notes: /runs/briefs/brf_1#notes',
+      '- Reports: /runs/briefs/brf_1#attempts',
+    ]
+    const fillerNeeded = Math.max(0, 2800 - fixedParts.join('\n').length - 2)
+    const resume2800 = [
+      fixedParts[0],
+      '',
+      'x'.repeat(fillerNeeded),
+      ...fixedParts.slice(2),
+    ].join('\n')
+    expect(resume2800.length).toBeLessThanOrEqual(2800)
+    expect((prefix + resume2800).length).toBeLessThanOrEqual(3000)
+
+    stub(g, 'context.assignment', ok(prefix + resume2800, briefContext))
+
+    const result = await g.client.callTool({
+      name: 'projects_context',
+      arguments: {
+        brief: 'brf_1',
+        paths: ['mcp/src'],
+        include: [
+          'assignment',
+          'project',
+          'run',
+          'guidance',
+          'docs',
+          'handoff',
+        ],
+      },
+    })
+    const text = textOf(result)
+    expect(text.length).toBeLessThanOrEqual(8000)
+    expect(allText(result).length).toBeLessThanOrEqual(8000)
+    const structured = result.structuredContent as Record<
+      string,
+      { text: string }
+    >
+    const assignmentText = structured.assignment!.text
+    expect(assignmentText).not.toContain(TRIMMED_SUFFIX)
+    expect(assignmentText).toContain(`session: ${uuidExecId}`)
+    expect(assignmentText).toContain('## Changed since last attempt')
+    expect(assignmentText).toContain('## Notes')
+    expect(assignmentText).toContain('## Last result and checks')
+    expect(assignmentText).toContain('## Links')
+    expect(assignmentText).toContain('- Reports: /runs/briefs/brf_1#attempts')
+  })
+
   it('keeps the default result within 8,000 characters on large sections', async () => {
     const g = await connectedGateway(worker)
     close = g.close

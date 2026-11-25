@@ -1,14 +1,16 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 /**
- * Takeover regression: worker A stops on a usage limit, a successor Brief in a
- * NEW Run continues the same phase, and everything it needs is read back from
- * stored records (Decision, checkpoint note, A's attempt, current Brief).
+ * Takeover regression (D06): worker A stops on a usage limit, and a retry
+ * attempt in a NEW Run continues the SAME phase Brief (with optional child
+ * splits), reading everything it needs back from stored records (Decision,
+ * checkpoint note, A's attempt, current phase root Brief).
  */
 
 type Row = Record<string, unknown> & { id: string }
 const store = vi.hoisted(() => ({
   briefs: [] as Row[],
+  activeBriefs: [] as Row[],
   decisions: [] as Row[],
   notes: [] as Row[],
   executions: [] as Row[],
@@ -135,12 +137,19 @@ vi.mock('../delivery.repository.js', () => ({
   listDecisionsByRun: async () => [],
   listDependenciesByRun: async () => [],
   listCriteriaByIssue: async () => [],
-  listActiveProjectBriefs: async () => [],
+  listActiveProjectBriefs: async () => store.activeBriefs ?? [],
+  listProjectBriefParentEdges: async () =>
+    (store.activeBriefs ?? []).map((b) => ({
+      id: b.id,
+      parentBriefId: (b.parentBriefId as string | null) ?? null,
+    })),
   listChecksByRun: async () => [],
   listBriefAttemptSummaries: async () => [],
   listBriefRevisions: async () => [],
   retrieveBriefRevision: async () => null,
   listBriefNotes: async () => [],
+  listResumeNotes: async () => [],
+  listBriefExecutions: async () => [],
   retrieveLatestReport: async () => null,
   listReferencesToTarget: async () => [],
   listDecisionsByScope: async () => [],
@@ -214,8 +223,11 @@ function decision(
 
 beforeEach(() => {
   store.briefs = [
-    brief('brief_a', 'run_a', 100, { status: 'failed' }),
-    brief('brief_b', 'run_b', 200),
+    brief('brief_child', 'run_a', 100, {
+      status: 'failed',
+      parentBriefId: 'brief_b',
+    }),
+    brief('brief_b', 'run_b', 200, { parentBriefId: null }),
   ]
   store.decisions = [
     decision('dec_proposed', 'proposed', { id: 'dec_proposed', createdAt: 5n }),
@@ -365,5 +377,67 @@ describe('takeover after a usage limit', () => {
     expect(
       second.data!.recentChanges.filter((c) => c.endedAt === null)
     ).toHaveLength(1)
+  })
+
+  it('excludes sibling and grandchild Briefs from work-context overlap warnings while warning on unrelated Briefs (Item 18)', async () => {
+    store.activeBriefs = [
+      {
+        id: 'brief_b',
+        key: '05-root',
+        title: 'Root',
+        status: 'running',
+        closedAt: null,
+        phaseId: 'pphase_1',
+        parentBriefId: null,
+        scopePaths: ['apps/api/src/modules/delivery'],
+        forbiddenPaths: [],
+        phase: { number: 1 },
+      },
+      {
+        id: 'brief_child_1',
+        key: '05a-child',
+        title: 'Child 1',
+        status: 'running',
+        closedAt: null,
+        phaseId: 'pphase_1',
+        parentBriefId: 'brief_b',
+        scopePaths: ['apps/api/src/modules/delivery'],
+        forbiddenPaths: [],
+        phase: { number: 1 },
+      },
+      {
+        id: 'brief_grandchild',
+        key: '05a1-grandchild',
+        title: 'Grandchild',
+        status: 'running',
+        closedAt: null,
+        phaseId: 'pphase_1',
+        parentBriefId: 'brief_child_1',
+        scopePaths: ['apps/api/src/modules/delivery'],
+        forbiddenPaths: [],
+        phase: { number: 1 },
+      },
+      {
+        id: 'brief_unrelated',
+        key: '06-unrelated',
+        title: 'Unrelated',
+        status: 'running',
+        closedAt: null,
+        phaseId: 'phase_2',
+        parentBriefId: null,
+        scopePaths: ['apps/api/src/modules/delivery/delivery.plan-service.ts'],
+        forbiddenPaths: [],
+        phase: { number: 2 },
+      },
+    ]
+    try {
+      const ctx = await getWorkContext('org', { planId: 'plan_1' })
+      expect(ctx.error).toBeNull()
+      expect(ctx.data!.phases[0]!.overlaps.map((w) => w.briefId)).toEqual([
+        'brief_unrelated',
+      ])
+    } finally {
+      store.activeBriefs = []
+    }
   })
 })

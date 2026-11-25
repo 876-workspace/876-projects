@@ -5,27 +5,33 @@ import {
   glossaryTermPatchSchema,
   knowledgeSourceInputSchema,
   knowledgeSourceKindSchema,
+  knowledgeSourceRebindSchema,
   knowledgeSourceStateSchema,
+  knowledgeSyncInputSchema,
 } from '@876/projects/contracts'
 import { z } from 'zod'
 
 import { sendProjectsResult } from '../../http/result.js'
 import {
+  ATTESTED_DOCS_USER_ID,
   EDITABLE_DOCS_PROJECT_IDS,
   READABLE_DOCS_PROJECT_IDS,
 } from '../docs/docs-team-authorization.js'
 import { actorFromRequest } from '../software/knowledge.actor.js'
 import * as service from './glossary.service.js'
+import * as syncService from './glossary.sync.js'
 
 function glossaryActor(req: Request, res: Response) {
   const locals = res.locals as Record<string, unknown>
   const readable = locals[READABLE_DOCS_PROJECT_IDS]
   const editable = locals[EDITABLE_DOCS_PROJECT_IDS]
+  const attested = locals[ATTESTED_DOCS_USER_ID]
   return actorFromRequest(
     req,
     res,
     readable instanceof Set ? (readable as ReadonlySet<string>) : null,
-    editable instanceof Set ? (editable as ReadonlySet<string>) : null
+    editable instanceof Set ? (editable as ReadonlySet<string>) : null,
+    typeof attested === 'string' ? attested : null
   )
 }
 
@@ -134,6 +140,31 @@ export async function getSource(req: Request, res: Response) {
       glossaryActor(req, res),
       params.organizationId,
       params.id
+    )
+  )
+}
+
+export async function syncSources(req: Request, res: Response) {
+  const params = organization.parse(req.params)
+  return sendProjectsResult(
+    res,
+    await syncService.syncKnowledgeSources(
+      glossaryActor(req, res),
+      params.organizationId,
+      knowledgeSyncInputSchema.parse(req.body)
+    )
+  )
+}
+
+export async function rebindSource(req: Request, res: Response) {
+  const params = withId.parse(req.params)
+  return sendProjectsResult(
+    res,
+    await syncService.rebindSource(
+      glossaryActor(req, res),
+      params.organizationId,
+      params.id,
+      knowledgeSourceRebindSchema.parse(req.body)
     )
   )
 }

@@ -17,6 +17,7 @@ import {
 import { applyWorkflow } from './delivery.workflow-service.js'
 import { promoteExecutionReport } from './delivery.report-promotion-service.js'
 import {
+  getActorUserId,
   getSessionPrincipal,
   getSessionUserId,
 } from '../../http/session-auth.js'
@@ -660,6 +661,15 @@ export async function listBriefRevisions(req: Request, res: Response) {
   )
 }
 
+export async function listBriefAttempts(req: Request, res: Response) {
+  const params = briefParamsSchema.parse(req.params)
+  return sendProjectsList(
+    res,
+    await planService.listBriefAttempts(params.organizationId, params.briefId),
+    `/v1/organizations/${params.organizationId}/delivery/briefs/${params.briefId}/executions`
+  )
+}
+
 export async function listBriefNotes(req: Request, res: Response) {
   const params = briefParamsSchema.parse(req.params)
   const query = briefNotesQuerySchema.parse(req.query)
@@ -685,6 +695,20 @@ export async function createBriefNote(req: Request, res: Response) {
       { actorUserId: actorUserId(req, res) }
     ),
     201
+  )
+}
+
+export async function resolveBriefNote(req: Request, res: Response) {
+  const params = briefParamsSchema
+    .extend({ noteId: z.string().trim().min(1).max(320) })
+    .parse(req.params)
+  return sendProjectsResult(
+    res,
+    await planService.resolveBriefNote(
+      params.organizationId,
+      params.briefId,
+      params.noteId
+    )
   )
 }
 
@@ -791,8 +815,7 @@ export async function listDecisions(req: Request, res: Response) {
 const agentCaller = (req: Request, res: Response) =>
   isAgentCaller((name) => req.header(name), res.locals)
 
-const actorUserId = (req: Request, res: Response) =>
-  getSessionUserId(res) ?? req.header('x-actor-user-id')?.trim() ?? null
+const actorUserId = (req: Request, res: Response) => getActorUserId(req, res)
 
 export async function createDecision(req: Request, res: Response) {
   const params = runIssueParamsSchema.parse(req.params)
@@ -876,6 +899,21 @@ export async function listPhaseBriefs(req: Request, res: Response) {
       current: query.current,
     }),
     `/v1/organizations/${params.organizationId}/delivery/phases/${params.phaseId}/briefs`
+  )
+}
+
+export async function createPhaseBrief(req: Request, res: Response) {
+  const params = phaseParamsSchema.parse(req.params)
+  const parsed = createBriefBodySchema.parse(req.body)
+  const { phaseId: _ignoredPhase, stepId: _ignoredStep, ...rest } = parsed
+  return sendProjectsResult(
+    res,
+    await planService.createPhaseBrief(
+      params.organizationId,
+      params.phaseId,
+      rest
+    ),
+    201
   )
 }
 

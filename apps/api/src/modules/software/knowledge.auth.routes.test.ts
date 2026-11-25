@@ -295,6 +295,7 @@ beforeEach(() => {
       tenantId: TENANT,
       projectId: PROJECT,
       repositoryId: REPO_1,
+      rootPath: '',
       project: { id: PROJECT, tenantId: TENANT, visibility: 'organization' },
     },
   ])
@@ -1368,12 +1369,14 @@ describe('knowledge restricted-person rule over HTTP', () => {
           .set(workerHeaders)
       ).status
     ).toBe(403)
+    mocks.prisma.projectRepository.findMany.mockResolvedValueOnce([])
     expect(
       (await request(app).get(`${sourceBase}/${SOURCE}`).set(workerHeaders))
         .status
     ).toBe(403)
 
     // Delegated orchestrator cannot PUT a KnowledgeSource in a repository not linked to grant.projectId.
+    mocks.prisma.projectRepository.findMany.mockResolvedValueOnce([])
     const foreignOrchSource = await request(app)
       .put(sourceBase)
       .set(orchHeaders)
@@ -1392,6 +1395,7 @@ describe('knowledge restricted-person rule over HTTP', () => {
         tenantId: TENANT,
         projectId: PRIVATE_PROJECT,
         repositoryId: REPO_PRIVATE,
+        rootPath: '',
         project: { id: PRIVATE_PROJECT, tenantId: TENANT, visibility: 'private' },
       },
     ])

@@ -1087,6 +1087,123 @@ describe('withSubjectOnlyTitle', () => {
     )
     expect(textOf(listed)).toContain('<<<UNTRUSTED-EXTERNAL-DATA')
     expect(textOf(listed)).toContain('Schema merged')
+
+    const resolve = vi
+      .spyOn(operatorClient.plans.phases, 'resolveNote')
+      .mockResolvedValue({
+        data: { id: 'pnote_1', resolved: true as const },
+        error: null,
+      })
+    const resolved = await callOperation(registry, 'phase_note.resolve', {
+      ...base,
+      noteId: 'pnote_1',
+    })
+    expect(resolved.isError).toBeFalsy()
+    expect(resolve).toHaveBeenCalledWith(
+      config.organizationId,
+      'prj_1',
+      'plan_1',
+      'pphase_1',
+      'pnote_1'
+    )
+    expect(textOf(resolved)).toContain('Blocker pnote_1 resolved.')
+
+    const resolveBriefNote = vi
+      .spyOn(operatorClient.delivery.briefs.notes, 'resolve')
+      .mockResolvedValue({
+        data: { id: 'pnote_2', resolved: true as const },
+        error: null,
+      })
+    const briefResolved = await callOperation(registry, 'brief_note.resolve', {
+      briefId: 'impbrf_1',
+      noteId: 'pnote_2',
+    })
+    expect(briefResolved.isError).toBeFalsy()
+    expect(resolveBriefNote).toHaveBeenCalledWith(
+      config.organizationId,
+      'impbrf_1',
+      'pnote_2'
+    )
+    expect(textOf(briefResolved)).toContain('Blocker pnote_2 resolved.')
+  })
+
+  it('allows orchestrators with execution.delegate to resolve both phase and Brief blockers while denying plain workers (Nit 3)', async () => {
+    const { client: orchClient } = createClient()
+    const resolvePhase = vi
+      .spyOn(orchClient.plans.phases, 'resolveNote')
+      .mockResolvedValue({
+        data: { id: 'pnote_p', resolved: true as const },
+        error: null,
+      })
+    const resolveBrief = vi
+      .spyOn(orchClient.delivery.briefs.notes, 'resolve')
+      .mockResolvedValue({
+        data: { id: 'pnote_b', resolved: true as const },
+        error: null,
+      })
+    const { registry: delegateOrchRegistry } = buildProjectsMcpServerWithRegistry(
+      {
+        ...config,
+        principal: {
+          role: 'orchestrator',
+          grant: { projectId: 'prj_1', runId: 'imprun_1' },
+          capabilities: ['execution.delegate'],
+          expiresAt: 2_000_000_000,
+        },
+      },
+      orchClient
+    )
+    const phaseRes = await callOperation(
+      delegateOrchRegistry,
+      'phase_note.resolve',
+      {
+        projectId: 'prj_1',
+        planId: 'plan_1',
+        phaseId: 'pphase_1',
+        noteId: 'pnote_p',
+      }
+    )
+    expect(phaseRes.isError).toBeFalsy()
+    expect(resolvePhase).toHaveBeenCalledTimes(1)
+
+    const briefRes = await callOperation(
+      delegateOrchRegistry,
+      'brief_note.resolve',
+      {
+        briefId: 'impbrf_1',
+        noteId: 'pnote_b',
+      }
+    )
+    expect(briefRes.isError).toBeFalsy()
+    expect(resolveBrief).toHaveBeenCalledTimes(1)
+
+    const { client: workerClient } = createClient()
+    const workerResolveBrief = vi.spyOn(
+      workerClient.delivery.briefs.notes,
+      'resolve'
+    )
+    const { registry: workerRegistry } = buildProjectsMcpServerWithRegistry(
+      {
+        ...config,
+        principal: {
+          role: 'worker',
+          grant: { executionId: 'agex_1', projectId: 'prj_1', runId: 'imprun_1' },
+          capabilities: ['execution.delegate'],
+          expiresAt: 2_000_000_000,
+        },
+      },
+      workerClient
+    )
+    const workerDenied = await callOperation(
+      workerRegistry,
+      'brief_note.resolve',
+      {
+        briefId: 'impbrf_1',
+        noteId: 'pnote_b',
+      }
+    )
+    expect(workerDenied.isError).toBe(true)
+    expect(workerResolveBrief).not.toHaveBeenCalled()
   })
 
   it('returns the computed phase docs draft as untrusted data', async () => {

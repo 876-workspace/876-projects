@@ -32,6 +32,8 @@ export type IssueTeamAccessContext = {
 export type IssueTeamIdentity = {
   organizationId: string
   tenantId: string
+  /** The Core user behind the verified membership. */
+  userId: string
   principal: ReturnType<typeof teamPrincipal>
   flags: Awaited<ReturnType<typeof resolveTeamFlags>>
 }
@@ -89,6 +91,7 @@ export async function resolveIssueTeamIdentity(
   return {
     organizationId,
     tenantId: tenant.id,
+    userId: matches[0].userId,
     principal: teamPrincipal(tenant.id, matches[0]),
     flags,
   }

@@ -13,6 +13,7 @@ import {
 import { requireInternalKey } from '../../http/internal-auth.js'
 import {
   requireInternalKeyOrSession,
+  getActorUserId,
   getSessionUserId,
 } from '../../http/session-auth.js'
 import { requireModules } from '../../http/module-access.js'
@@ -141,9 +142,23 @@ export function createPlansRouter() {
       const body = z
         .strictObject({
           input: planWorkSchema,
-          authorUserId: z.string().min(1),
+          authorUserId: z.string().min(1).optional(),
         })
         .parse(req.body)
+      const actorUserId =
+        getActorUserId(req, res) ??
+        (!res.locals.projectsDelegation &&
+        res.locals.projectsAuth?.role === 'service'
+          ? (body.authorUserId ?? null)
+          : null)
+      if (!actorUserId) {
+        return sendProjectsError(res, {
+          code: 'projects/invalid-request',
+          httpStatus: 422,
+          message: 'authorUserId is required.',
+          param: 'authorUserId',
+        })
+      }
       return sendProjectsResult(
         res,
         await service.createWork(
@@ -151,7 +166,7 @@ export function createPlansRouter() {
           p.projectId,
           p.planId,
           body.input,
-          body.authorUserId
+          actorUserId
         ),
         201
       )
@@ -222,6 +237,12 @@ export function createPlansRouter() {
     async (req: Request, res: Response) => {
       const p = planParamsSchema.parse(req.params)
       const body = linksBodySchema.parse(req.body)
+      const actorUserId =
+        getActorUserId(req, res) ??
+        (!res.locals.projectsDelegation &&
+        res.locals.projectsAuth?.role === 'service'
+          ? body.authorUserId
+          : undefined)
       return sendProjectsResult(
         res,
         await service.linksUpdate(
@@ -229,7 +250,7 @@ export function createPlansRouter() {
           p.projectId,
           p.planId,
           body.associations,
-          body.authorUserId,
+          actorUserId,
           body.authorExecutionId
         )
       )
@@ -361,6 +382,7 @@ export function createPlansRouter() {
     phaseGuards,
     async (req: Request, res: Response) => {
       const p = planPhaseParamsSchema.parse(req.params)
+      const actorUserId = getActorUserId(req, res)
       return sendProjectsResult(
         res,
         await phases.addNote(
@@ -368,9 +390,29 @@ export function createPlansRouter() {
           p.projectId,
           p.planId,
           p.phaseId,
-          phaseNoteCreateSchema.parse(req.body)
+          phaseNoteCreateSchema.parse(req.body),
+          { actorUserId }
         ),
         201
+      )
+    }
+  )
+  router.post(
+    '/:planId/phases/:phaseId/notes/:noteId/resolve',
+    phaseGuards,
+    async (req: Request, res: Response) => {
+      const p = planPhaseParamsSchema
+        .extend({ noteId: z.string().trim().min(1).max(320) })
+        .parse(req.params)
+      return sendProjectsResult(
+        res,
+        await phases.resolveNote(
+          p.organizationId,
+          p.projectId,
+          p.planId,
+          p.phaseId,
+          p.noteId
+        )
       )
     }
   )

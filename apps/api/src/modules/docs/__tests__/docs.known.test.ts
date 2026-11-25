@@ -121,6 +121,8 @@ vi.mock('../../delivery/delivery.repository.js', () => ({
   listDecisionRevisions: mocks.listDecisionRevisions,
   listBriefRevisions: vi.fn().mockResolvedValue([]),
   listBriefNotes: vi.fn().mockResolvedValue([]),
+  listResumeNotes: vi.fn().mockResolvedValue([]),
+  listBriefExecutions: vi.fn().mockResolvedValue([]),
   retrieveLatestReport: vi.fn().mockResolvedValue(null),
   listLiveBriefExecutions: vi.fn().mockResolvedValue([]),
   createExecutionNotice: vi.fn().mockResolvedValue(null),

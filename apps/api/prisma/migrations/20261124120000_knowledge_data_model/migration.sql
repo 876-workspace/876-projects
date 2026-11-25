@@ -341,11 +341,15 @@ SET "body_markdown" = concat_ws(E'\n\n',
 UPDATE "projects_project_members" m SET "tenant_id" = p."tenant_id"
 FROM "projects_projects" p WHERE p."id" = m."project_id";
 
--- One Brief per phase within a Run. A successor that shares its predecessor's phase and Run
--- becomes a revision of the first Brief of its chain plus a continuation note; everything else
--- keeps its own Brief and records its lineage as a continuation note on itself.
-DROP TABLE IF EXISTS pg_temp.brief_fold;
-CREATE TEMP TABLE brief_fold AS
+-- One Brief per phase, for good. Runs and retries are attempts on that Brief, never new Briefs.
+-- 1. A successor that shares its predecessor's phase and Run becomes a revision of the first Brief of its chain.
+-- 2. Of the remaining parentless Briefs of a phase, those of the same kind in another Run than the earliest
+--    one (a retry in a later Run) fold into the earliest as later revisions; their Executions, reports and
+--    checks move with them. Whatever stays parentless otherwise (another kind, or the same Run) becomes a
+--    child of the earliest further below. Every Brief text survives as a revision; every note, link and
+--    Execution is repointed, none is deleted.
+DROP TABLE IF EXISTS pg_temp.brief_chain;
+CREATE TEMP TABLE brief_chain AS
 WITH RECURSIVE chain AS (
   SELECT b."id", b."id" AS root_id, 0 AS depth, ARRAY[b."id"] AS path
   FROM "projects_briefs" b
@@ -355,7 +359,10 @@ WITH RECURSIVE chain AS (
       AND p."tenant_id" = b."tenant_id"
       AND b."phase_id" IS NOT NULL
       AND p."phase_id" = b."phase_id"
-      AND p."run_id" IS NOT DISTINCT FROM b."run_id")
+      AND p."run_id" IS NOT DISTINCT FROM b."run_id"
+      AND p."parent_brief_id" IS NOT DISTINCT FROM b."parent_brief_id"
+      AND p."parent_brief_id" IS DISTINCT FROM b."id"
+      AND b."parent_brief_id" IS DISTINCT FROM p."id")
   UNION ALL
   SELECT s."id", c.root_id, c.depth + 1, c.path || s."id"
   FROM "projects_briefs" s
@@ -365,11 +372,43 @@ WITH RECURSIVE chain AS (
     AND s."phase_id" IS NOT NULL
     AND s."phase_id" = r."phase_id"
     AND s."run_id" IS NOT DISTINCT FROM r."run_id"
+    AND s."parent_brief_id" IS NOT DISTINCT FROM r."parent_brief_id"
+    AND s."parent_brief_id" IS DISTINCT FROM c."id"
+    AND r."parent_brief_id" IS DISTINCT FROM s."id"
     AND NOT (s."id" = ANY(c.path)))
-SELECT c."id", c.root_id,
-  row_number() OVER (PARTITION BY c.root_id ORDER BY c.depth, b."created_at", b."id") + 1 AS revision
-FROM chain c JOIN "projects_briefs" b ON b."id" = c."id"
-WHERE c."id" <> c.root_id;
+SELECT "id", root_id, depth FROM chain;
+
+-- Chain roots that are parentless Briefs of a phase, earliest first within the phase.
+DROP TABLE IF EXISTS pg_temp.brief_phase_roots;
+CREATE TEMP TABLE brief_phase_roots AS
+SELECT b."id", b."phase_id", b."kind", b."run_id", b."created_at",
+  first_value(b."id") OVER w AS first_id,
+  first_value(b."kind") OVER w AS first_kind,
+  first_value(b."run_id") OVER w AS first_run_id
+FROM "projects_briefs" b
+WHERE b."id" IN (SELECT root_id FROM brief_chain WHERE depth = 0)
+  AND b."phase_id" IS NOT NULL AND b."parent_brief_id" IS NULL
+WINDOW w AS (PARTITION BY b."phase_id" ORDER BY b."created_at", b."id");
+
+DROP TABLE IF EXISTS pg_temp.brief_fold;
+CREATE TEMP TABLE brief_fold AS
+WITH final_root AS (
+  SELECT c."id", c.root_id AS chain_root_id, c.depth,
+    COALESCE(
+      (SELECT CASE WHEN pr."id" <> pr.first_id AND pr."kind" = pr.first_kind
+                    AND pr."run_id" IS DISTINCT FROM pr.first_run_id
+                   THEN pr.first_id END
+       FROM brief_phase_roots pr WHERE pr."id" = c.root_id),
+      c.root_id) AS root_id
+  FROM brief_chain c),
+ranked AS (
+  SELECT f."id", f.root_id,
+    row_number() OVER (
+      PARTITION BY f.root_id
+      ORDER BY (SELECT cr."created_at" FROM "projects_briefs" cr WHERE cr."id" = f.chain_root_id),
+        f.chain_root_id, f.depth, b."created_at", b."id") AS revision
+  FROM final_root f JOIN "projects_briefs" b ON b."id" = f."id")
+SELECT "id", root_id, revision FROM ranked WHERE "id" <> root_id;
 
 -- Revision 1 of every Brief that stays, then one revision per folded successor.
 DROP TABLE IF EXISTS pg_temp.brief_revision_seed;
@@ -377,7 +416,8 @@ CREATE TEMP TABLE brief_revision_seed AS
 SELECT pg_temp.uuidv7_hex() AS hex, b."tenant_id", b."id" AS brief_id, COALESCE(f.root_id, b."id") AS root_id,
   COALESCE(f.revision, 1) AS revision, b."title", b."objective", b."body_markdown", b."scope_paths",
   b."forbidden_paths", b."snapshot", b."author_execution_id", b."author_user_id", b."created_at",
-  b."key", b."lineage_kind", b."continuation_reason", b."status", b."phase_id", b."issued_at"
+  b."key", b."lineage_kind", b."continuation_reason", b."status", b."phase_id", b."run_id", b."step_id",
+  b."issued_at", b."closed_at", b."updated_at"
 FROM "projects_briefs" b LEFT JOIN brief_fold f ON f."id" = b."id";
 
 INSERT INTO "projects_brief_revisions"
@@ -393,7 +433,7 @@ FROM brief_revision_seed;
 INSERT INTO "projects_phase_notes"
   ("id", "tenant_id", "phase_id", "brief_id", "kind", "body_markdown", "author_execution_id", "author_user_id", "created_at")
 SELECT 'pnote_' || pg_temp.uuidv7_hex(), "tenant_id", "phase_id", root_id, 'continuation',
-  'Brief ' || "key" || ' followed this Brief as a ' || COALESCE("lineage_kind", 'follow-up') || '.'
+  'Brief ' || "key" || ' followed this Brief as a ' || COALESCE("lineage_kind", 'retry or follow-up') || '.'
     || COALESCE(' ' || NULLIF(btrim("continuation_reason"), ''), ''),
   "author_execution_id", "author_user_id", "created_at"
 FROM brief_revision_seed WHERE revision > 1;
@@ -421,24 +461,58 @@ FROM brief_revision_seed s
 JOIN "projects_brief_revisions" r ON r."brief_id" = s.root_id AND r."revision" = s.revision
 WHERE e."brief_id" = s.brief_id;
 
--- The surviving Brief carries the latest content, newest non-superseded status, revision number and updated_at.
+-- The surviving Brief carries the latest content, earliest issued_at, newest non-superseded status,
+-- a close date iff finished (completed), revision number and updated_at.
 UPDATE "projects_briefs" b SET
   "title" = l."title", "objective" = l."objective", "body_markdown" = l."body_markdown",
   "scope_paths" = l."scope_paths", "forbidden_paths" = l."forbidden_paths", "snapshot" = l."snapshot",
-  "status" = COALESCE(
-    (SELECT s2."status" FROM brief_revision_seed s2
-     WHERE s2.root_id = l.root_id AND s2."status" <> 'superseded'
-     ORDER BY s2.revision DESC LIMIT 1),
-    'completed'
-  ),
+  "issued_at" = l_agg.earliest_issued_at,
+  "status" = CASE
+    WHEN l_status.effective_status IN ('canceled', 'cancelled') THEN 'failed'
+    ELSE l_status.effective_status
+  END,
   "current_revision" = l.revision,
-  "closed_at" = l_meta."closed_at",
+  "closed_at" = CASE
+    WHEN (CASE WHEN l_status.effective_status IN ('canceled', 'cancelled') THEN 'failed' ELSE l_status.effective_status END) = 'completed'
+    THEN COALESCE(
+      CASE WHEN l_status.has_non_superseded THEN l_status.closing_closed_at ELSE l_agg.latest_closed_at END,
+      GREATEST(b."updated_at", l_meta."updated_at")
+    )
+    ELSE NULL
+  END,
   "updated_at" = GREATEST(b."updated_at", l_meta."updated_at")
 FROM (
   SELECT DISTINCT ON (root_id) root_id, revision, "title", "objective", "body_markdown", "scope_paths",
     "forbidden_paths", "snapshot", "status", brief_id
   FROM brief_revision_seed ORDER BY root_id, revision DESC) l
-JOIN LATERAL (SELECT "closed_at", "updated_at" FROM "projects_briefs" WHERE "id" = l.brief_id) l_meta ON true
+JOIN LATERAL (
+  SELECT MAX(s2."updated_at") AS "updated_at"
+  FROM brief_revision_seed s2
+  WHERE s2.root_id = l.root_id
+) l_meta ON true
+JOIN LATERAL (
+  SELECT
+    MIN(s2."issued_at") AS earliest_issued_at,
+    MAX(s2."closed_at") AS latest_closed_at
+  FROM brief_revision_seed s2
+  WHERE s2.root_id = l.root_id
+) l_agg ON true
+JOIN LATERAL (
+  SELECT
+    COALESCE(
+      (SELECT s2."status" FROM brief_revision_seed s2
+       WHERE s2.root_id = l.root_id AND s2."status" <> 'superseded'
+       ORDER BY s2.revision DESC LIMIT 1),
+      'completed'
+    ) AS effective_status,
+    EXISTS (
+      SELECT 1 FROM brief_revision_seed s2
+      WHERE s2.root_id = l.root_id AND s2."status" <> 'superseded'
+    ) AS has_non_superseded,
+    (SELECT s2."closed_at" FROM brief_revision_seed s2
+     WHERE s2.root_id = l.root_id AND s2."status" <> 'superseded'
+     ORDER BY s2.revision DESC LIMIT 1) AS closing_closed_at
+) l_status ON true
 WHERE b."id" = l.root_id AND l.revision > 1;
 
 -- Work that pointed at a folded Brief now points at the Brief that kept its history.
@@ -546,23 +620,72 @@ UPDATE "projects_run_dependencies" d SET "from_id" = m.from_id, "to_id" = m.to_i
 FROM dependency_map m WHERE m."id" = d."id";
 
 DELETE FROM "projects_briefs" WHERE "id" IN (SELECT "id" FROM brief_fold);
-DROP TABLE IF EXISTS pg_temp.dependency_map, pg_temp.brief_revision_seed, pg_temp.brief_fold;
 
--- A phase keeps one top-level Brief per Run (and one run-less draft Brief); any other unlinked Brief in that (run_id, phase_id) becomes a child of the earliest.
+-- Advance run_id and step_id on cross-Run folded Briefs to the latest folded Run's
+-- revision now that the folded rows have been deleted (avoids (run_id, key) conflicts).
+-- A surviving Brief keeps its own key unless another Brief (an existing one, or another
+-- survivor advancing into the same Run in this statement) would hold it there too (R3-N2).
+WITH latest AS (
+  SELECT DISTINCT ON (root_id) root_id, revision, "run_id", "step_id", "key"
+  FROM brief_revision_seed
+  ORDER BY root_id, ("run_id" IS NULL), revision DESC
+), advance AS (
+  SELECT b."id", b."key" AS current_key, b."run_id" AS current_run_id,
+    l."run_id" AS next_run_id, l."step_id" AS next_step_id, l."key" AS latest_key
+  FROM "projects_briefs" b
+  JOIN latest l ON b."id" = l.root_id
+  WHERE EXISTS (SELECT 1 FROM brief_fold f WHERE f.root_id = b."id")
+    AND (b."run_id" IS DISTINCT FROM l."run_id" OR b."step_id" IS DISTINCT FROM l."step_id")
+)
+UPDATE "projects_briefs" b SET
+  "run_id" = a.next_run_id,
+  "step_id" = a.next_step_id,
+  "key" = CASE
+    WHEN a.next_run_id IS NOT NULL
+      AND a.next_run_id IS DISTINCT FROM a.current_run_id
+      AND (
+        EXISTS (
+          SELECT 1 FROM "projects_briefs" o
+          WHERE o."run_id" = a.next_run_id AND o."key" = a.current_key AND o."id" <> a."id"
+        )
+        OR EXISTS (
+          SELECT 1 FROM advance a2
+          WHERE a2.next_run_id = a.next_run_id
+            AND a2."id" <> a."id"
+            AND (a2.current_key = a.current_key OR a2.latest_key = a.current_key)
+        )
+      )
+    THEN a.latest_key
+    ELSE a.current_key
+  END
+FROM advance a
+WHERE b."id" = a."id";
+
+DROP TABLE IF EXISTS pg_temp.dependency_map, pg_temp.brief_revision_seed, pg_temp.brief_fold,
+  pg_temp.brief_phase_roots, pg_temp.brief_chain;
+
+-- A phase keeps one top-level Brief; any other parentless Brief of the phase (another kind, or the same Run) becomes a child of the earliest.
 UPDATE "projects_briefs" b SET "parent_brief_id" = top.first_id
 FROM (
-  SELECT "id", first_value("id") OVER (PARTITION BY "run_id", "phase_id" ORDER BY "created_at", "id") AS first_id,
-    row_number() OVER (PARTITION BY "run_id", "phase_id" ORDER BY "created_at", "id") AS rn
+  SELECT "id", first_value("id") OVER (PARTITION BY "phase_id" ORDER BY "created_at", "id") AS first_id,
+    row_number() OVER (PARTITION BY "phase_id" ORDER BY "created_at", "id") AS rn
   FROM "projects_briefs" WHERE "phase_id" IS NOT NULL AND "parent_brief_id" IS NULL) top
 WHERE b."id" = top."id" AND top.rn > 1;
 
 -- The superseded and canceled statuses are gone: superseded counts as completed, canceled/cancelled as failed.
+-- A finished Brief (completed) always carries a close date; an open Brief (including failed, open for retries) never does.
 UPDATE "projects_briefs"
   SET "status" = 'completed', "closed_at" = COALESCE("closed_at", "updated_at")
   WHERE "status" = 'superseded';
 UPDATE "projects_briefs"
-  SET "status" = 'failed', "closed_at" = COALESCE("closed_at", "updated_at")
+  SET "status" = 'failed', "closed_at" = NULL
   WHERE "status" IN ('canceled', 'cancelled');
+UPDATE "projects_briefs"
+  SET "closed_at" = "updated_at"
+  WHERE "status" = 'completed' AND "closed_at" IS NULL;
+UPDATE "projects_briefs"
+  SET "closed_at" = NULL
+  WHERE "status" <> 'completed' AND "closed_at" IS NOT NULL;
 
 -- Tenants of existing phase notes and members are set; old columns go.
 ALTER TABLE "projects_project_members" ALTER COLUMN "tenant_id" SET NOT NULL;
@@ -836,10 +959,8 @@ ALTER TABLE "projects_briefs" ADD CONSTRAINT "projects_briefs_run_or_phase_check
   CHECK ("run_id" IS NOT NULL OR "phase_id" IS NOT NULL);
 ALTER TABLE "projects_briefs" ADD CONSTRAINT "projects_briefs_current_revision_check" CHECK ("current_revision" >= 1);
 ALTER TABLE "projects_brief_revisions" ADD CONSTRAINT "projects_brief_revisions_revision_check" CHECK ("revision" >= 1);
-CREATE UNIQUE INDEX "projects_briefs_phase_root_key" ON "projects_briefs"("run_id", "phase_id")
-  WHERE "run_id" IS NOT NULL AND "phase_id" IS NOT NULL AND "parent_brief_id" IS NULL;
-CREATE UNIQUE INDEX "projects_briefs_phase_draft_root_key" ON "projects_briefs"("phase_id")
-  WHERE "run_id" IS NULL AND "phase_id" IS NOT NULL AND "parent_brief_id" IS NULL;
+CREATE UNIQUE INDEX "projects_briefs_phase_root_key" ON "projects_briefs"("phase_id")
+  WHERE "phase_id" IS NOT NULL AND "parent_brief_id" IS NULL;
 CREATE UNIQUE INDEX "projects_briefs_phase_key_key" ON "projects_briefs"("phase_id", "key")
   WHERE "run_id" IS NULL AND "phase_id" IS NOT NULL;
 ALTER TABLE "projects_phase_notes" ADD CONSTRAINT "projects_phase_notes_target_check"

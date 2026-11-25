@@ -871,6 +871,22 @@ export function createDeliveryResource(
         briefRevisionListSchema
       )
     },
+    /** Every attempt on the Brief, in whichever Run it ran, oldest first. */
+    executions(
+      organizationId: string,
+      briefId: string,
+      options: RequestOptions = {}
+    ) {
+      return request(
+        runtime,
+        {
+          method: 'GET',
+          path: `${base(organizationId)}/briefs/${encodeURIComponent(briefId)}/executions`,
+          signal: options.signal,
+        },
+        executionListSchema
+      )
+    },
     notes: {
       list(
         organizationId: string,
@@ -903,6 +919,23 @@ export function createDeliveryResource(
             signal: options.signal,
           },
           phaseNoteSchema
+        )
+      },
+      /** Marks a blocker note resolved; resolving twice keeps the first time. */
+      resolve(
+        organizationId: string,
+        briefId: string,
+        noteId: string,
+        options: RequestOptions = {}
+      ) {
+        return request(
+          runtime,
+          {
+            method: 'POST',
+            path: `${base(organizationId)}/briefs/${encodeURIComponent(briefId)}/notes/${encodeURIComponent(noteId)}/resolve`,
+            signal: options.signal,
+          },
+          z.object({ id: z.string(), resolved: z.literal(true) })
         )
       },
     },
@@ -970,6 +1003,23 @@ export function createDeliveryResource(
           signal: options.signal,
         },
         briefListSchema
+      )
+    },
+    createBrief(
+      organizationId: string,
+      phaseId: string,
+      body: Omit<CreateBriefInput, 'phaseId' | 'stepId'>,
+      options: RequestOptions = {}
+    ) {
+      return request(
+        runtime,
+        {
+          method: 'POST',
+          path: `${base(organizationId)}/phases/${encodeURIComponent(phaseId)}/briefs`,
+          body,
+          signal: options.signal,
+        },
+        briefSchema
       )
     },
     decisions: {

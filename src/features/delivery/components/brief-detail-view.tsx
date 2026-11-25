@@ -14,8 +14,11 @@ import { ProjectsCard } from '@/design-system/primitives/projects-card'
 import { ProjectsSectionHeader } from '@/design-system/primitives/projects-section-header'
 import { formatDate } from '@/features/projects/format-date'
 import { BriefSizeBadge } from '../brief-size-badge'
+import { runLabel } from '../lib/run-label'
 import { BriefRevisionDiff } from './brief-revision-diff'
 import { ExecutionAttribution } from './execution-attribution'
+
+import type { BriefDetailSectionErrors } from '../lib/load-brief-detail'
 
 export type BriefDetailViewProps = {
   brief: Brief
@@ -25,6 +28,7 @@ export type BriefDetailViewProps = {
   executions: Execution[]
   reports: ExecutionReportSummary[]
   checks?: Verification[]
+  sectionErrors?: BriefDetailSectionErrors
 }
 
 function briefStatusTone(status: string): StatusTone {
@@ -53,6 +57,7 @@ export function BriefDetailView({
   executions,
   reports,
   checks = [],
+  sectionErrors,
 }: BriefDetailViewProps) {
   const revisionById = new Map(revisions.map((rev) => [rev.id, rev]))
   const attemptsByRevisionId: Record<string, number[]> = {}
@@ -96,7 +101,7 @@ export function BriefDetailView({
                 href={`/runs/${encodeURIComponent(run.id)}`}
                 className="text-fg underline underline-offset-4"
               >
-                Run #{run.number}: {run.title}
+                {runLabel({ number: run.number, title: run.title })}
               </Link>
             ) : null}
             <span>Updated {formatDate(brief.updatedAt)}</span>
@@ -155,12 +160,19 @@ export function BriefDetailView({
         <BriefRevisionDiff
           revisions={revisions}
           attemptsByRevisionId={attemptsByRevisionId}
+          loadError={sectionErrors?.revisions}
         />
       </section>
 
       <section id="notes" aria-label="Notes" className="flex flex-col gap-3">
         <ProjectsSectionHeader title="Notes" />
-        {notes.length === 0 ? (
+        {sectionErrors?.notes ? (
+          <ProjectsCard className="p-4">
+            <p role="alert" className="text-bad text-small">
+              {sectionErrors.notes}
+            </p>
+          </ProjectsCard>
+        ) : notes.length === 0 ? (
           <ProjectsCard className="p-4">
             <p className="text-fg-muted text-small">No notes recorded.</p>
           </ProjectsCard>
@@ -213,7 +225,20 @@ export function BriefDetailView({
         className="flex flex-col gap-3"
       >
         <ProjectsSectionHeader title="Attempts and reports" />
-        {orderedExecutions.length === 0 ? (
+        {sectionErrors?.reports ? (
+          <ProjectsCard className="p-4">
+            <p role="alert" className="text-bad text-small">
+              {sectionErrors.reports}
+            </p>
+          </ProjectsCard>
+        ) : null}
+        {sectionErrors?.executions ? (
+          <ProjectsCard className="p-4">
+            <p role="alert" className="text-bad text-small">
+              {sectionErrors.executions}
+            </p>
+          </ProjectsCard>
+        ) : orderedExecutions.length === 0 ? (
           <ProjectsCard className="p-4">
             <p className="text-fg-muted text-small">No attempts recorded.</p>
           </ProjectsCard>
@@ -300,6 +325,13 @@ export function BriefDetailView({
           </ol>
         )}
 
+        {sectionErrors?.checks ? (
+          <ProjectsCard className="p-4">
+            <p role="alert" className="text-bad text-small">
+              {sectionErrors.checks}
+            </p>
+          </ProjectsCard>
+        ) : null}
         {checks.length > 0 ? (
           <ProjectsCard className="flex flex-col gap-2 p-4">
             <h3 className="text-fg text-small font-medium">Checks</h3>

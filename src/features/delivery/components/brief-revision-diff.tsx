@@ -11,11 +11,13 @@ import { formatDate } from '@/features/projects/format-date'
 export type BriefRevisionDiffProps = {
   revisions: BriefRevision[]
   attemptsByRevisionId?: Record<string, number[]>
+  loadError?: string
 }
 
 export function BriefRevisionDiff({
   revisions,
   attemptsByRevisionId = {},
+  loadError,
 }: BriefRevisionDiffProps) {
   const orderedAsc = useMemo(
     () => [...revisions].sort((a, b) => a.revision - b.revision),
@@ -47,7 +49,13 @@ export function BriefRevisionDiff({
   if (orderedAsc.length === 0) {
     return (
       <ProjectsCard className="p-4">
-        <p className="text-fg-muted text-small">No revisions recorded.</p>
+        {loadError ? (
+          <p role="alert" className="text-bad text-small">
+            {loadError}
+          </p>
+        ) : (
+          <p className="text-fg-muted text-small">No revisions recorded.</p>
+        )}
       </ProjectsCard>
     )
   }

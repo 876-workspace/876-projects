@@ -11,6 +11,7 @@ import {
   glossaryTermSchema,
   knowledgeSourceListSchema,
   knowledgeSourceSchema,
+  knowledgeSyncResultSchema,
   lifecycleDefinitionListSchema,
   lifecycleDefinitionSchema,
   softwareExampleListSchema,
@@ -28,6 +29,8 @@ import {
   type GlossaryTermInput,
   type GlossaryTermPatch,
   type KnowledgeSourceInput,
+  type KnowledgeSourceRebind,
+  type KnowledgeSyncInput,
   type LifecycleDefinitionInput,
   type SoftwareExampleInput,
   type SoftwareExamplePatch,
@@ -417,6 +420,31 @@ export function createKnowledgeResource(runtime: Runtime) {
         send(
           'PUT',
           `${base(organizationId)}/knowledge-sources`,
+          input,
+          knowledgeSourceSchema,
+          options
+        ),
+      sync: (
+        organizationId: string,
+        input: KnowledgeSyncInput,
+        options?: RequestOptions
+      ) =>
+        send(
+          'POST',
+          `${base(organizationId)}/knowledge-sources/sync`,
+          input,
+          knowledgeSyncResultSchema,
+          options
+        ),
+      rebind: (
+        organizationId: string,
+        id: string,
+        input: KnowledgeSourceRebind,
+        options?: RequestOptions
+      ) =>
+        send(
+          'PATCH',
+          `${base(organizationId)}/knowledge-sources/${enc(id)}`,
           input,
           knowledgeSourceSchema,
           options

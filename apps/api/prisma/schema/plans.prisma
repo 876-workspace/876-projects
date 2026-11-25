@@ -151,7 +151,9 @@ model PlanPhase {
   notes     PhaseNote[]
   briefs    Brief[]
   decisions Decision[]
+  delegationTokens DelegationToken[]
 
+  @@unique([tenantId, id])
   @@unique([planId, number])
   @@index([tenantId, projectId, planId])
   @@map("projects_plan_phases")
