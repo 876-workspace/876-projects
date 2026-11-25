@@ -69,7 +69,7 @@ All quota goes to this plan's work in 876-projects: finish and accept Phases 4 a
 | PROJ-165 | Daemon delegation tests pass reliably under load | batch after Phase 12 |
 | PROJ-166 | Project manifest names the organization the API uses | Phases 1 to 3 fixes, with PROJ-137 |
 | PROJ-167 | Daemon registers workers as observers without invalid-request errors | batch after Phase 12 |
-| PROJ-168 | Workers show readable names, their harness and a live todo list in the live view | committed 75b16766 on `fix/proj-168-worker-names-todos` (not pushed); installed in `/root/wt/agent-tools-main`; agy hooks updated; restart the daemon once Phase 6 ends 
+| PROJ-168 | Workers show readable names, their harness and a live todo list in the live view | committed 75b16766 on `fix/proj-168-worker-names-todos` (not pushed); installed in `/root/wt/agent-tools-main`; agy hooks updated; daemon restart deferred: it observes another session (agex_0e68f2c4…); harness recording applies at its next restart 
 | (plan finding) | `isPlanCompleted` treats any completed Run as a finished Plan | fixed in the Phases 4 and 5 third round |
 
 ## State, 25 November about 10:00 UTC (orchestrator: claude on hz-main, after claude2 ran out)
