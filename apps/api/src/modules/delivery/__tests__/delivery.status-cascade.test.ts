@@ -3034,7 +3034,7 @@ describe('decision-approval policy in cascadeImplementationStart', () => {
       ORG_ID,
       'impdec_direct',
       { status: 'accepted' },
-      { systemActor: true }
+      { systemActor: true, verifiedPersonId: null }
     )
     expect(systemResult.data).toBeNull()
     expect(systemResult.error?.code).toBe('projects/decision-approval-required')
@@ -3043,7 +3043,8 @@ describe('decision-approval policy in cascadeImplementationStart', () => {
     const personResult = await actualPlanService.updateDecision(
       ORG_ID,
       'impdec_direct',
-      { status: 'accepted' }
+      { status: 'accepted' },
+      { verifiedPersonId: 'usr_person' }
     )
     expect(personResult.error).toBeNull()
     expect(personResult.data?.status).toBe('accepted')

@@ -31,6 +31,15 @@ const mocks = vi.hoisted(() => ({
   recordAuthenticatedExecutionActivity: vi.fn(),
 }))
 
+// The project-visibility guard has its own tests (plans.access.routes.test.ts).
+vi.mock('../../software/project-access.js', () => {
+  const pass = (_req: unknown, _res: unknown, next: () => void) => next()
+  return {
+    requireProjectAccess: () => pass,
+    requireProjectAccessByMethod: pass,
+    requireProjectAccessVia: () => pass,
+  }
+})
 vi.mock('../delivery.delegation-service.js', () => ({
   verifyDelegationToken: mocks.verifyDelegationToken,
   delegationTokenOwnedByParent: vi.fn(async () => false),

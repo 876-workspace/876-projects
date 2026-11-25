@@ -35,6 +35,7 @@ const mocks = vi.hoisted(() => ({
   planServiceCreateDependency: vi.fn(),
   planServiceUpdateDecision: vi.fn(),
   phaseServiceCreateScopedDecision: vi.fn(),
+  retrieveDecisionApproval: vi.fn(),
   executionServiceCreateExecution: vi.fn(),
   executionServiceUpdateExecution: vi.fn(),
   executionServiceSubmitExecutionReport: vi.fn(),
@@ -142,6 +143,10 @@ vi.mock('./delivery.plan-service.js', () => ({
   resolveBriefNote: mocks.planServiceResolveBriefNote,
   createDependency: mocks.planServiceCreateDependency,
   updateDecision: mocks.planServiceUpdateDecision,
+}))
+
+vi.mock('./delivery.policy-repository.js', () => ({
+  retrieveDecisionApproval: mocks.retrieveDecisionApproval,
 }))
 
 vi.mock('./delivery.phase-service.js', () => ({
@@ -843,7 +848,8 @@ describe('delivery.plan-import', () => {
       expect.objectContaining({
         number: 1,
         sourceRef: 'decision:prj_test:test-folder/D01',
-      })
+      }),
+      { verifiedPersonId: null }
     )
     expect(mocks.phaseServiceCreateScopedDecision).toHaveBeenCalledWith(
       orgId,
@@ -851,7 +857,8 @@ describe('delivery.plan-import', () => {
       expect.objectContaining({
         number: 2,
         sourceRef: 'decision:prj_test:test-folder/D02',
-      })
+      }),
+      { verifiedPersonId: null }
     )
     expect(mocks.repositoryFindPlanDecisionBySourceRef).toHaveBeenCalledWith(
       tenantId,
@@ -1460,6 +1467,53 @@ describe('delivery.plan-import', () => {
     // Decision and Execution lookups are by Plan and Run of the importing Project only.
     for (const call of mocks.repositoryFindPlanDecisionBySourceRef.mock.calls)
       expect(call[1]).toBe('plan_1')
+  })
+
+  describe('imported Decisions and the human approval policy', () => {
+    const importedStatuses = () =>
+      mocks.phaseServiceCreateScopedDecision.mock.calls.map(
+        (call) => call[2].status
+      )
+
+    it('keeps imported Decisions accepted for a verified person', async () => {
+      mockFresh()
+      mocks.retrieveDecisionApproval.mockResolvedValue('human')
+      const result = await importPlanningFolder(orgId, projectId, {
+        folder: 'test-folder',
+        files: minimalFiles,
+        verifiedPersonId: 'usr_1',
+      })
+      expect(result.error).toBeNull()
+      expect(importedStatuses()).toEqual(['accepted', 'accepted'])
+      expect(mocks.phaseServiceCreateScopedDecision.mock.calls[0]?.[3]).toEqual(
+        { verifiedPersonId: 'usr_1' }
+      )
+    })
+
+    it('leaves them proposed when the caller is not a verified person (fails closed, also when the value is missing)', async () => {
+      for (const verifiedPersonId of [null, undefined]) {
+        mockFresh()
+        mocks.phaseServiceCreateScopedDecision.mockClear()
+        mocks.retrieveDecisionApproval.mockResolvedValue('human')
+        const result = await importPlanningFolder(orgId, projectId, {
+          folder: 'test-folder',
+          files: minimalFiles,
+          verifiedPersonId,
+        })
+        expect(result.error).toBeNull()
+        expect(importedStatuses()).toEqual(['proposed', 'proposed'])
+      }
+    })
+
+    it('still accepts them for any caller when the policy is not human', async () => {
+      mockFresh()
+      mocks.retrieveDecisionApproval.mockResolvedValue('agent')
+      await importPlanningFolder(orgId, projectId, {
+        folder: 'test-folder',
+        files: minimalFiles,
+      })
+      expect(importedStatuses()).toEqual(['accepted', 'accepted'])
+    })
   })
 
   it('7. a Project outside the organization is refused before any lookup', async () => {

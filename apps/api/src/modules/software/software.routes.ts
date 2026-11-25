@@ -7,6 +7,7 @@ import {
   docsTeamAuthorization,
   organizationDocsTeamAuthorization,
 } from '../docs/docs-team-authorization.js'
+import { requireProjectAccess } from './project-access.js'
 import * as controller from './software.controller.js'
 import * as knowledge from './knowledge.controller.js'
 
@@ -14,42 +15,74 @@ export function createSoftwareRouter(): Router {
   const router = Router({ mergeParams: true })
   router.get(
     '/sources',
-    [requireInternalKey, requireModules('documentation')],
+    [
+      requireInternalKey,
+      requireModules('documentation'),
+      requireProjectAccess('read'),
+    ],
     controller.listSources
   )
   router.post(
     '/sources/observe',
-    [requireInternalKey, requireModules('documentation')],
+    [
+      requireInternalKey,
+      requireModules('documentation'),
+      requireProjectAccess('write'),
+    ],
     controller.observeSource
   )
   router.get(
     '/',
-    [requireInternalKey, requireModules('documentation')],
+    [
+      requireInternalKey,
+      requireModules('documentation'),
+      requireProjectAccess('read'),
+    ],
     controller.list
   )
   router.post(
     '/',
-    [requireInternalKey, requireModules('documentation')],
+    [
+      requireInternalKey,
+      requireModules('documentation'),
+      requireProjectAccess('write'),
+    ],
     controller.upsert
   )
   router.post(
     '/seed',
-    [requireInternalKey, requireModules('documentation')],
+    [
+      requireInternalKey,
+      requireModules('documentation'),
+      requireProjectAccess('write'),
+    ],
     controller.seedStructuralMap
   )
   router.post(
     '/reconcile',
-    [requireInternalKey, requireModules('documentation')],
+    [
+      requireInternalKey,
+      requireModules('documentation'),
+      requireProjectAccess('write'),
+    ],
     controller.reconcile
   )
   router.get(
     '/change-tour',
-    [requireInternalKey, requireModules('documentation')],
+    [
+      requireInternalKey,
+      requireModules('documentation'),
+      requireProjectAccess('read'),
+    ],
     controller.tour
   )
   router.get(
     '/overview',
-    [requireInternalKey, requireModules('documentation')],
+    [
+      requireInternalKey,
+      requireModules('documentation'),
+      requireProjectAccess('read'),
+    ],
     controller.overview
   )
   router.get(
@@ -66,12 +99,20 @@ export function createSoftwareRouter(): Router {
   )
   router.get(
     '/:entityRef',
-    [requireInternalKey, requireModules('documentation')],
+    [
+      requireInternalKey,
+      requireModules('documentation'),
+      requireProjectAccess('read'),
+    ],
     controller.retrieve
   )
   router.get(
     '/:entityRef/detail',
-    [requireInternalKey, requireModules('documentation')],
+    [
+      requireInternalKey,
+      requireModules('documentation'),
+      requireProjectAccess('read'),
+    ],
     controller.detail
   )
   router.get(
@@ -80,37 +121,65 @@ export function createSoftwareRouter(): Router {
       '/entities/:entityId/decisions',
       '/software/entities/:entityId/decisions',
     ],
-    [requireInternalKey, requireModules('documentation')],
+    [
+      requireInternalKey,
+      requireModules('documentation'),
+      requireProjectAccess('read'),
+    ],
     controller.decisions
   )
   router.post(
     '/:entityRef/review',
-    [requireInternalKey, requireModules('documentation')],
+    [
+      requireInternalKey,
+      requireModules('documentation'),
+      requireProjectAccess('write'),
+    ],
     controller.review
   )
   router.post(
     '/:entityRef/relations',
-    [requireInternalKey, requireModules('documentation')],
+    [
+      requireInternalKey,
+      requireModules('documentation'),
+      requireProjectAccess('write'),
+    ],
     controller.relate
   )
   router.delete(
     '/:entityRef/relations/:relationId',
-    [requireInternalKey, requireModules('documentation')],
+    [
+      requireInternalKey,
+      requireModules('documentation'),
+      requireProjectAccess('write'),
+    ],
     controller.removeRelation
   )
   router.post(
     '/:entityRef/bindings',
-    [requireInternalKey, requireModules('documentation')],
+    [
+      requireInternalKey,
+      requireModules('documentation'),
+      requireProjectAccess('write'),
+    ],
     controller.bind
   )
   router.post(
     '/:entityRef/bindings/:linkId/review',
-    [requireInternalKey, requireModules('documentation')],
+    [
+      requireInternalKey,
+      requireModules('documentation'),
+      requireProjectAccess('write'),
+    ],
     controller.reviewBinding
   )
   router.post(
     '/:entityRef/links',
-    [requireInternalKey, requireModules('documentation')],
+    [
+      requireInternalKey,
+      requireModules('documentation'),
+      requireProjectAccess('write'),
+    ],
     controller.linkWork
   )
   return router

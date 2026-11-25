@@ -18,6 +18,9 @@ const mocks = vi.hoisted(() => ({
   docsSection: {
     update: vi.fn(),
   },
+  docsRevisionSection: {
+    update: vi.fn(),
+  },
   $transaction: vi.fn(),
 }))
 
@@ -45,6 +48,7 @@ const makeTx = () =>
     softwareStatementRevision: mocks.softwareStatementRevision,
     activityEvent: mocks.activityEvent,
     docsSection: mocks.docsSection,
+    docsRevisionSection: mocks.docsRevisionSection,
   }) as never
 
 beforeEach(() => {
@@ -65,6 +69,7 @@ beforeEach(() => {
   mocks.softwareStatementRevision.create.mockResolvedValue({})
   mocks.activityEvent.create.mockResolvedValue({})
   mocks.docsSection.update.mockResolvedValue({})
+  mocks.docsRevisionSection.update.mockResolvedValue({})
 })
 
 describe('business-rule pages single home (D15 / Work item 6)', () => {
@@ -247,6 +252,17 @@ describe('business-rule pages single home (D15 / Work item 6)', () => {
               '```json\n{"appliesTo":"Invoices","rule":"5% fee after 30 days","status":"observed","openQuestions":["Grace period?"]}\n```',
           },
         ],
+        revisions: [
+          {
+            sections: [
+              {
+                id: 'drs_1',
+                bodyMarkdown:
+                  '```json\n{"appliesTo":"Invoices","rule":"6% fee","status":"observed"}\n```',
+              },
+            ],
+          },
+        ],
       },
       {
         id: 'dpg_2',
@@ -264,6 +280,13 @@ describe('business-rule pages single home (D15 / Work item 6)', () => {
     ])
 
     const summary = await migrateBusinessRulePagesToStatements('ten_1', 'prj_1')
+    // The pending draft's `fields` section is stripped too (checkState reads it first).
+    expect(mocks.docsRevisionSection.update).toHaveBeenCalledWith({
+      where: { id: 'drs_1' },
+      data: {
+        bodyMarkdown: '```json\n{\n  "appliesTo": "Invoices"\n}\n```',
+      },
+    })
     expect(summary).toEqual({ pagesScanned: 2, pagesMigrated: 1 })
     expect(mocks.softwareStatement.create).toHaveBeenCalledTimes(2)
     expect(mocks.docsSection.update).toHaveBeenCalledWith({

@@ -1173,6 +1173,7 @@ model Verification {
   execution Execution? @relation(fields: [executionId], references: [id], onDelete: SetNull)
   findingRemediations FindingRemediation[]
 
+  @@unique([tenantId, id])
   @@index([tenantId, runId])
   @@index([tenantId, runId, fingerprint])
   @@index([tenantId, subjectType, subjectId, kind, createdAt])

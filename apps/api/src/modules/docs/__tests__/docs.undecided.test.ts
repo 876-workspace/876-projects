@@ -157,6 +157,7 @@ describe('Docs undecided', () => {
     const id = undecidedItemId('p-rule', 'Refunds after 30 days')
     const result = await proposeDecision('org', 'proj', id, {
       actorUserId: 'usr',
+      verifiedPersonId: 'usr',
     })
     expect(result).toMatchObject({ error: null, created: true })
     expect(mocks.create).toHaveBeenCalledWith(
@@ -169,7 +170,7 @@ describe('Docs undecided', () => {
         status: 'proposed',
         sourceRef: undecidedSourceRef(id),
       }),
-      { actorUserId: 'usr' }
+      { actorUserId: 'usr', verifiedPersonId: 'usr' }
     )
     expect(mocks.reference).toHaveBeenCalledWith(
       'org',
@@ -192,7 +193,7 @@ describe('Docs undecided', () => {
     mocks.decisions.mockResolvedValue([
       { id: 'd1', sourceRef: undecidedSourceRef(id), status: 'proposed' },
     ])
-    const result = await proposeDecision('org', 'proj', id, {})
+    const result = await proposeDecision('org', 'proj', id, { verifiedPersonId: null })
     expect(result).toMatchObject({
       error: null,
       created: false,
@@ -203,14 +204,14 @@ describe('Docs undecided', () => {
 
   it('uses the Run of a documentation report for a report question', async () => {
     const id = undecidedItemId('rep1', 'Keep PDF?')
-    await proposeDecision('org', 'proj', id, {})
+    await proposeDecision('org', 'proj', id, { verifiedPersonId: null })
     expect(mocks.create.mock.calls[0]![1]).toBe('run-report')
     expect(mocks.reference).not.toHaveBeenCalled()
   })
 
   it('refuses an item with no Run to attach to', async () => {
     const id = undecidedItemId('p-feature', 'Who may void?')
-    const result = await proposeDecision('org', 'proj', id, {})
+    const result = await proposeDecision('org', 'proj', id, { verifiedPersonId: null })
     expect(result.data).toBeNull()
     expect(result.error).toMatchObject({
       code: 'projects/invalid-request',
@@ -225,7 +226,7 @@ describe('Docs undecided', () => {
       error: { code: 'projects/forbidden' },
     })
     const id = undecidedItemId('p-rule', 'Refunds after 30 days')
-    const result = await proposeDecision('org', 'proj', id, {})
+    const result = await proposeDecision('org', 'proj', id, { verifiedPersonId: null })
     expect(result.error).toMatchObject({ code: 'projects/forbidden' })
   })
 
@@ -234,7 +235,7 @@ describe('Docs undecided', () => {
     mocks.decisions.mockResolvedValue([
       { id: 'd1', sourceRef: undecidedSourceRef(id), status: 'accepted' },
     ])
-    const result = await proposeDecision('org', 'proj', id, {})
+    const result = await proposeDecision('org', 'proj', id, { verifiedPersonId: null })
     expect(result.error).toMatchObject({ code: 'projects/invalid-request' })
   })
 
@@ -328,13 +329,43 @@ describe('Docs undecided', () => {
       visibility: 'private',
     })
     mocks.canReadProject.mockResolvedValue(false)
-    const denied = await undecided('org', 'proj', {}, {
-      kind: 'person',
-      userId: 'usr_outsider',
-      executionId: null,
-      delegatedProjectId: null,
-    })
+    const denied = await undecided(
+      'org',
+      'proj',
+      {},
+      {
+        kind: 'person',
+        userId: 'usr_outsider',
+        executionId: null,
+        delegatedProjectId: null,
+      }
+    )
     expect(denied.data).toBeNull()
     expect(denied.error?.code).toBe('projects/project-not-found')
+  })
+
+  it('checks write access on an organization-visible project too, so a viewer cannot propose (S4)', async () => {
+    mocks.project.mockResolvedValue({
+      id: 'project',
+      tenantId: 'tenant',
+      visibility: 'organization',
+    })
+    mocks.canWriteProject.mockResolvedValue({
+      ok: false,
+      error: { code: 'projects/forbidden', httpStatus: 403 },
+    })
+    const result = await proposeDecision('org', 'proj', 'item', {
+      verifiedPersonId: 'usr_viewer',
+      actor: {
+        kind: 'person',
+        userId: 'usr_viewer',
+        executionId: null,
+        delegatedProjectId: null,
+      },
+    })
+    expect(result.data).toBeNull()
+    expect(result.error?.code).toBe('projects/forbidden')
+    expect(mocks.canWriteProject).toHaveBeenCalled()
+    expect(mocks.create).not.toHaveBeenCalled()
   })
 })

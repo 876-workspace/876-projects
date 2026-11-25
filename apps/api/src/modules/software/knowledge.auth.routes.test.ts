@@ -62,7 +62,11 @@ const mocks = vi.hoisted(() => ({
       findUniqueOrThrow: vi.fn(),
     },
     lifecycleState: { findMany: vi.fn(), deleteMany: vi.fn(), create: vi.fn() },
-    lifecycleTransition: { findMany: vi.fn(), deleteMany: vi.fn(), create: vi.fn() },
+    lifecycleTransition: {
+      findMany: vi.fn(),
+      deleteMany: vi.fn(),
+      create: vi.fn(),
+    },
     behaviourChange: {
       findFirst: vi.fn(),
       findMany: vi.fn(),
@@ -301,9 +305,7 @@ beforeEach(() => {
   ])
   mocks.prisma.repository.findFirst.mockImplementation(
     async ({ where }: { where: { id: string } }) =>
-      where.id === REPO_1 || where.id === REPO_PRIVATE
-        ? { id: where.id }
-        : null
+      where.id === REPO_1 || where.id === REPO_PRIVATE ? { id: where.id } : null
   )
   mocks.prisma.issue.findFirst.mockResolvedValue(null)
   mocks.prisma.issue.findMany.mockResolvedValue([])
@@ -580,31 +582,25 @@ describe('knowledge restricted-person rule over HTTP', () => {
       'x-actor-user-id': 'usr_forged',
     }
 
-    const createAgreed = await request(app)
-      .post(stmtBase)
-      .set(headers)
-      .send({
-        entity: 'late-fees',
-        kind: 'rule',
-        title: 'Late fee',
-        statement: 'A late fee is 2 percent.',
-        intent: 'agreed',
-      })
+    const createAgreed = await request(app).post(stmtBase).set(headers).send({
+      entity: 'late-fees',
+      kind: 'rule',
+      title: 'Late fee',
+      statement: 'A late fee is 2 percent.',
+      intent: 'agreed',
+    })
     expect(createAgreed.status).toBe(403)
     expect(createAgreed.body.error?.code).toBe(
       'projects/knowledge-person-required'
     )
 
-    const createRejected = await request(app)
-      .post(stmtBase)
-      .set(headers)
-      .send({
-        entity: 'late-fees',
-        kind: 'rule',
-        title: 'Late fee',
-        statement: 'A late fee is 2 percent.',
-        intent: 'rejected',
-      })
+    const createRejected = await request(app).post(stmtBase).set(headers).send({
+      entity: 'late-fees',
+      kind: 'rule',
+      title: 'Late fee',
+      statement: 'A late fee is 2 percent.',
+      intent: 'rejected',
+    })
     expect(createRejected.status).toBe(403)
     expect(createRejected.body.error?.code).toBe(
       'projects/knowledge-person-required'
@@ -700,15 +696,12 @@ describe('knowledge restricted-person rule over HTTP', () => {
       'projects/knowledge-person-required'
     )
 
-    const agreeTerm = await request(app)
-      .post(termBase)
-      .set(headers)
-      .send({
-        project: PROJECT,
-        term: 'Credit note',
-        definition: 'Reduces an issued invoice.',
-        status: 'agreed',
-      })
+    const agreeTerm = await request(app).post(termBase).set(headers).send({
+      project: PROJECT,
+      term: 'Credit note',
+      definition: 'Reduces an issued invoice.',
+      status: 'agreed',
+    })
     expect(agreeTerm.status).toBe(403)
     expect(agreeTerm.body.error?.code).toBe(
       'projects/knowledge-person-required'
@@ -745,17 +738,14 @@ describe('knowledge restricted-person rule over HTTP', () => {
     }
 
     // Worker can propose in its granted project and records executionId, never forged userId.
-    const proposed = await request(app)
-      .post(stmtBase)
-      .set(workerHeaders)
-      .send({
-        entity: 'late-fees',
-        kind: 'rule',
-        title: 'Late fee',
-        statement: 'Observed 2 percent fee.',
-        intent: 'proposed',
-        observed: 'matches',
-      })
+    const proposed = await request(app).post(stmtBase).set(workerHeaders).send({
+      entity: 'late-fees',
+      kind: 'rule',
+      title: 'Late fee',
+      statement: 'Observed 2 percent fee.',
+      intent: 'proposed',
+      observed: 'matches',
+    })
     expect(proposed.status).toBe(201)
     expect(mocks.prisma.softwareStatement.create).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -846,8 +836,13 @@ describe('knowledge restricted-person rule over HTTP', () => {
         { expectedRevision: 1, status: 'agreed' },
       ],
     ] as const) {
-      const response = await request(app)[method](url).set(workerHeaders).send(body)
-      expect(response.status, `${method} ${url} ${JSON.stringify(body)}`).toBe(403)
+      const response = await request(app)
+        [method](url)
+        .set(workerHeaders)
+        .send(body)
+      expect(response.status, `${method} ${url} ${JSON.stringify(body)}`).toBe(
+        403
+      )
       expect(response.body.error?.code).toBe(
         'projects/knowledge-person-required'
       )
@@ -1022,7 +1017,9 @@ describe('knowledge restricted-person rule over HTTP', () => {
         permissions: [],
       },
     })
-    expect((await request(app).get(stmtBase).set(personHeaders)).status).toBe(403)
+    expect((await request(app).get(stmtBase).set(personHeaders)).status).toBe(
+      403
+    )
 
     mocks.resolveSessionAccess.mockResolvedValueOnce({
       status: 'ok',
@@ -1065,21 +1062,20 @@ describe('knowledge restricted-person rule over HTTP', () => {
         permissions: ['projects.view'],
       },
     })
-    expect((await request(app).get(stmtBase).set(personHeaders)).status).toBe(200)
+    expect((await request(app).get(stmtBase).set(personHeaders)).status).toBe(
+      200
+    )
     expect(
       (await request(app).get(understandingUrl).set(personHeaders)).status
     ).toBe(200)
     expect(
       (
-        await request(app)
-          .post(stmtBase)
-          .set(personHeaders)
-          .send({
-            entity: 'late-fees',
-            kind: 'rule',
-            title: 'Late fee',
-            statement: 'A late fee is 2 percent.',
-          })
+        await request(app).post(stmtBase).set(personHeaders).send({
+          entity: 'late-fees',
+          kind: 'rule',
+          title: 'Late fee',
+          statement: 'A late fee is 2 percent.',
+        })
       ).status
     ).toBe(403)
     expect(
@@ -1118,15 +1114,12 @@ describe('knowledge restricted-person rule over HTTP', () => {
     ).toBe(404)
     expect(
       (
-        await request(app)
-          .post(privateStmtBase)
-          .set(personHeaders)
-          .send({
-            entity: 'late-fees',
-            kind: 'rule',
-            title: 'Secret',
-            statement: 'Cannot write as non-member.',
-          })
+        await request(app).post(privateStmtBase).set(personHeaders).send({
+          entity: 'late-fees',
+          kind: 'rule',
+          title: 'Secret',
+          statement: 'Cannot write as non-member.',
+        })
       ).status
     ).toBe(404)
 
@@ -1297,14 +1290,20 @@ describe('knowledge restricted-person rule over HTTP', () => {
     expect(mocks.prisma.decision.findMany).toHaveBeenCalledWith(
       expect.objectContaining({
         where: expect.objectContaining({
-          OR: [{ projectId: null }, { projectId: { notIn: [PRIVATE_PROJECT] } }],
+          OR: [
+            { projectId: null },
+            { projectId: { notIn: [PRIVATE_PROJECT] } },
+          ],
         }),
       })
     )
     expect(mocks.prisma.issue.findMany).toHaveBeenCalledWith(
       expect.objectContaining({
         where: expect.objectContaining({
-          OR: [{ projectId: null }, { projectId: { notIn: [PRIVATE_PROJECT] } }],
+          OR: [
+            { projectId: null },
+            { projectId: { notIn: [PRIVATE_PROJECT] } },
+          ],
         }),
       })
     )
@@ -1396,7 +1395,11 @@ describe('knowledge restricted-person rule over HTTP', () => {
         projectId: PRIVATE_PROJECT,
         repositoryId: REPO_PRIVATE,
         rootPath: '',
-        project: { id: PRIVATE_PROJECT, tenantId: TENANT, visibility: 'private' },
+        project: {
+          id: PRIVATE_PROJECT,
+          tenantId: TENANT,
+          visibility: 'private',
+        },
       },
     ])
     mocks.prisma.knowledgeSource.findFirst.mockResolvedValueOnce({
@@ -1421,15 +1424,12 @@ describe('knowledge restricted-person rule over HTTP', () => {
     ).toBe(404)
     expect(
       (
-        await request(app)
-          .put(sourceBase)
-          .set(personHeaders)
-          .send({
-            repositoryId: REPO_PRIVATE,
-            path: 'docs/secret.md',
-            kind: 'adr',
-            contentHash: 'sha256:sec',
-          })
+        await request(app).put(sourceBase).set(personHeaders).send({
+          repositoryId: REPO_PRIVATE,
+          path: 'docs/secret.md',
+          kind: 'adr',
+          contentHash: 'sha256:sec',
+        })
       ).status
     ).toBe(400)
   })
@@ -1476,7 +1476,9 @@ describe('knowledge restricted-person rule over HTTP', () => {
     const workerHeaders = { authorization: `Bearer ${WORKER_TOKEN}` }
 
     // 1. Concurrent PATCH conflict on updateStatement claims row before creating revision -> 409, no revision row.
-    mocks.prisma.softwareStatement.updateMany.mockResolvedValueOnce({ count: 0 })
+    mocks.prisma.softwareStatement.updateMany.mockResolvedValueOnce({
+      count: 0,
+    })
     const stmtConflict = await request(app)
       .patch(`${stmtBase}/${STATEMENT}`)
       .set(personHeaders)
@@ -1578,42 +1580,49 @@ describe('knowledge restricted-person rule over HTTP', () => {
     ])
 
     // 1. Service key without x-actor-membership-id passes Team middleware (never 503).
-    expect((await request(app).get(stmtBase).set(serviceHeaders)).status).toBe(200)
-    expect((await request(app).get(understandingUrl).set(serviceHeaders)).status).toBe(200)
-    expect((await request(app).get(termBase).set(serviceHeaders)).status).toBe(200)
+    expect((await request(app).get(stmtBase).set(serviceHeaders)).status).toBe(
+      200
+    )
+    expect(
+      (await request(app).get(understandingUrl).set(serviceHeaders)).status
+    ).toBe(200)
+    expect((await request(app).get(termBase).set(serviceHeaders)).status).toBe(
+      200
+    )
     expect(
       (
-        await request(app)
-          .post(stmtBase)
-          .set(serviceHeaders)
-          .send({
-            entity: 'late-fees',
-            kind: 'rule',
-            title: 'Service rule',
-            statement: 'Written by service key.',
-          })
+        await request(app).post(stmtBase).set(serviceHeaders).send({
+          entity: 'late-fees',
+          kind: 'rule',
+          title: 'Service rule',
+          statement: 'Written by service key.',
+        })
       ).status
     ).toBe(201)
     expect(mocks.loadCoreTeamPeople).not.toHaveBeenCalled()
 
     // 2. Delegated worker (pjdt_) passes Team middleware (never 503).
-    expect((await request(app).get(stmtBase).set(workerHeaders)).status).toBe(200)
-    expect((await request(app).get(understandingUrl).set(workerHeaders)).status).toBe(200)
+    expect((await request(app).get(stmtBase).set(workerHeaders)).status).toBe(
+      200
+    )
     expect(
-      (await request(app).get(`${termBase}?project=${PROJECT}`).set(workerHeaders))
-        .status
+      (await request(app).get(understandingUrl).set(workerHeaders)).status
     ).toBe(200)
     expect(
       (
         await request(app)
-          .post(stmtBase)
+          .get(`${termBase}?project=${PROJECT}`)
           .set(workerHeaders)
-          .send({
-            entity: 'late-fees',
-            kind: 'rule',
-            title: 'Worker rule',
-            statement: 'Proposed by worker.',
-          })
+      ).status
+    ).toBe(200)
+    expect(
+      (
+        await request(app).post(stmtBase).set(workerHeaders).send({
+          entity: 'late-fees',
+          kind: 'rule',
+          title: 'Worker rule',
+          statement: 'Proposed by worker.',
+        })
       ).status
     ).toBe(201)
     expect(mocks.loadCoreTeamPeople).not.toHaveBeenCalled()
@@ -1621,29 +1630,37 @@ describe('knowledge restricted-person rule over HTTP', () => {
     // 3. Person WITHOUT Team access is denied by Team middleware.
     mocks.canReadTeamIssue.mockResolvedValue(false)
     mocks.canEditTeamIssue.mockResolvedValue(false)
-    expect((await request(app).get(stmtBase).set(personHeaders)).status).toBe(404)
-    expect((await request(app).get(understandingUrl).set(personHeaders)).status).toBe(404)
+    expect((await request(app).get(stmtBase).set(personHeaders)).status).toBe(
+      404
+    )
     expect(
-      (await request(app).get(`${termBase}?project=${PROJECT}`).set(personHeaders))
-        .status
+      (await request(app).get(understandingUrl).set(personHeaders)).status
+    ).toBe(404)
+    expect(
+      (
+        await request(app)
+          .get(`${termBase}?project=${PROJECT}`)
+          .set(personHeaders)
+      ).status
     ).toBe(404)
 
     // 4. Person WITH Team access passes both reads and writes.
     mocks.canReadTeamIssue.mockResolvedValue(true)
     mocks.canEditTeamIssue.mockResolvedValue(true)
-    expect((await request(app).get(stmtBase).set(personHeaders)).status).toBe(200)
-    expect((await request(app).get(understandingUrl).set(personHeaders)).status).toBe(200)
+    expect((await request(app).get(stmtBase).set(personHeaders)).status).toBe(
+      200
+    )
+    expect(
+      (await request(app).get(understandingUrl).set(personHeaders)).status
+    ).toBe(200)
     expect(
       (
-        await request(app)
-          .post(stmtBase)
-          .set(personHeaders)
-          .send({
-            entity: 'late-fees',
-            kind: 'rule',
-            title: 'Person rule',
-            statement: 'Written by person with team access.',
-          })
+        await request(app).post(stmtBase).set(personHeaders).send({
+          entity: 'late-fees',
+          kind: 'rule',
+          title: 'Person rule',
+          statement: 'Written by person with team access.',
+        })
       ).status
     ).toBe(201)
   })
@@ -1666,8 +1683,11 @@ describe('knowledge restricted-person rule over HTTP', () => {
 
     // Person with Team read-only access can read glossary terms...
     expect(
-      (await request(app).get(`${termBase}?project=${PROJECT}`).set(personHeaders))
-        .status
+      (
+        await request(app)
+          .get(`${termBase}?project=${PROJECT}`)
+          .set(personHeaders)
+      ).status
     ).toBe(200)
 
     // ...but cannot create/update terms or upsert knowledge sources in that project.
@@ -1728,7 +1748,9 @@ describe('knowledge restricted-person rule over HTTP', () => {
       .set(workerHeaders)
       .send({ summary: 'Tampered by worker', risk: 'low' })
     expect(workerEdit.status).toBe(403)
-    expect(workerEdit.body.error?.code).toBe('projects/knowledge-person-required')
+    expect(workerEdit.body.error?.code).toBe(
+      'projects/knowledge-person-required'
+    )
 
     mocks.prisma.behaviourChange.findFirst.mockResolvedValueOnce(reviewedChange)
     const serviceEdit = await request(app)
@@ -1736,7 +1758,9 @@ describe('knowledge restricted-person rule over HTTP', () => {
       .set(serviceHeaders)
       .send({ before: 'old', after: 'new', category: 'fixed' })
     expect(serviceEdit.status).toBe(403)
-    expect(serviceEdit.body.error?.code).toBe('projects/knowledge-person-required')
+    expect(serviceEdit.body.error?.code).toBe(
+      'projects/knowledge-person-required'
+    )
     expect(mocks.prisma.behaviourChange.update).not.toHaveBeenCalled()
 
     // Person substantive edit without reviewed: true clears reviewedByUserId/reviewedAt and sets needsReview: true.
@@ -1873,5 +1897,107 @@ describe('knowledge restricted-person rule over HTTP', () => {
     expect(createConflict.status).toBe(409)
     expect(createConflict.body.error?.code).toBe('projects/knowledge-conflict')
     expect(mocks.prisma.softwareSetting.create).not.toHaveBeenCalled()
+  })
+})
+
+describe('software-entities routes enforce private-project access (fix-01-03 item 2)', () => {
+  const entitiesBase = (project: string) =>
+    `/v1/organizations/${ORG}/projects/${project}/software-entities`
+  const serviceHeaders = { 'x-876-service-token': SERVICE_TOKEN }
+  const personViaService = {
+    ...serviceHeaders,
+    'x-actor-session-token': PERSON_TOKEN,
+  }
+
+  it('hides a private project from a non-member web user and from a viewer write, but not from a plain service', async () => {
+    const app = buildApp()
+
+    const hiddenRead = await request(app)
+      .get(entitiesBase(PRIVATE_PROJECT))
+      .set(personViaService)
+    expect(hiddenRead.status).toBe(404)
+    const hiddenWrite = await request(app)
+      .post(`${entitiesBase(PRIVATE_PROJECT)}/late-fees/relations`)
+      .set(personViaService)
+      .send({})
+    expect(hiddenWrite.status).toBe(404)
+
+    mocks.prisma.projectMember.findFirst.mockResolvedValue({
+      id: 'pmem_1',
+      role: 'viewer',
+    })
+    const viewerWrite = await request(app)
+      .post(`${entitiesBase(PRIVATE_PROJECT)}/late-fees/relations`)
+      .set(personViaService)
+      .send({})
+    expect(viewerWrite.status).toBe(403)
+    const viewerRead = await request(app)
+      .get(entitiesBase(PRIVATE_PROJECT))
+      .set(personViaService)
+    expect(viewerRead.status).not.toBe(404)
+
+    mocks.prisma.projectMember.findFirst.mockResolvedValue(null)
+    const service = await request(app)
+      .get(entitiesBase(PRIVATE_PROJECT))
+      .set(serviceHeaders)
+    expect(service.status).not.toBe(404)
+  })
+})
+
+describe('agreed statements guard every decided field (audit-a #10)', () => {
+  it.each([
+    ['why', 'A new reason'],
+    ['risk', 'high'],
+    ['question', 'A new question?'],
+    ['recommendedAnswer', 'A new answer'],
+  ])(
+    'refuses a non-person changing %s on an agreed statement',
+    async (field, value) => {
+      mocks.prisma.softwareStatement.findFirst.mockResolvedValue({
+        ...baseStatementRow,
+        intent: 'agreed',
+      })
+      const res = await request(buildApp())
+        .patch(`${stmtBase}/${STATEMENT}`)
+        .set({ 'x-876-service-token': SERVICE_TOKEN })
+        .send({ expectedRevision: 1, [field]: value })
+      expect(res.status).toBe(403)
+      expect(res.body.error?.code).toBe('projects/knowledge-person-required')
+    }
+  )
+})
+
+describe('an agent reports drift on an agreed statement (B6)', () => {
+  it('may set observed differs with the Issue that tracks it, but still not change a decided field', async () => {
+    mocks.prisma.softwareStatement.findFirst.mockResolvedValue({
+      ...baseStatementRow,
+      intent: 'agreed',
+      observed: 'matches',
+    })
+    mocks.prisma.issue.findFirst.mockResolvedValue({ id: 'iss_1' })
+    mocks.prisma.softwareStatement.updateMany.mockResolvedValue({ count: 1 })
+    mocks.prisma.softwareStatement.findUniqueOrThrow.mockResolvedValue({
+      ...baseStatementRow,
+      intent: 'agreed',
+      observed: 'differs',
+      observedText: 'Code charges 3 percent.',
+      issueId: 'iss_1',
+      revision: 2,
+    })
+    const drift = await request(buildApp())
+      .patch(`${stmtBase}/${STATEMENT}`)
+      .set({ 'x-876-service-token': SERVICE_TOKEN })
+      .send({
+        expectedRevision: 1,
+        observed: 'differs',
+        observedText: 'Code charges 3 percent.',
+        issueId: 'iss_1',
+      })
+    expect(drift.status).toBe(200)
+    const wording = await request(buildApp())
+      .patch(`${stmtBase}/${STATEMENT}`)
+      .set({ 'x-876-service-token': SERVICE_TOKEN })
+      .send({ expectedRevision: 1, why: 'A new reason' })
+    expect(wording.status).toBe(403)
   })
 })

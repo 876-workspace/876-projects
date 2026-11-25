@@ -261,8 +261,9 @@ export async function proposeDecision(req: Request, res: Response) {
     params.itemId,
     {
       agentCaller: isAgentCaller((name) => req.header(name), res.locals),
-      actorUserId:
-        getSessionUserId(res) ?? req.header('x-actor-user-id')?.trim() ?? null,
+      // Only the server-verified person; `x-actor-user-id` proves nothing.
+      actorUserId: getSessionUserId(res),
+      verifiedPersonId: getSessionUserId(res),
       actor: actorFromRequest(req, res),
     }
   )

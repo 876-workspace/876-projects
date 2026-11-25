@@ -451,6 +451,23 @@ describe('schemas', () => {
       expect(
         verificationCreateSchema.safeParse({
           run: 'imprun_1',
+          name: 'late fee rule',
+          kind: 'unit-test',
+          subject: { type: 'statement', id: 'swstmt_1' },
+        }).success
+      ).toBe(true)
+      expect(
+        verificationCreateSchema.safeParse({
+          run: 'imprun_1',
+          name: 'late fee rule',
+          kind: 'unit-test',
+          subject: { type: 'run', id: 'imprun_1' },
+        }).success
+      ).toBe(false)
+
+      expect(
+        verificationCreateSchema.safeParse({
+          run: 'imprun_1',
           name: 'unit tests',
           kind: 'unit-test',
           exitCode: 1.5,

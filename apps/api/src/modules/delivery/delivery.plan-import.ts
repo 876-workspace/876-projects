@@ -30,6 +30,7 @@ import * as planPhasesService from '../plans/plan-phases.service.js'
 import * as deliveryService from './delivery.service.js'
 import { isTerminalRunStatus } from './delivery.lifecycle.js'
 import * as planService from './delivery.plan-service.js'
+import { assertDecisionApprovalAllowed } from './delivery.decision-approval.js'
 import * as phaseService from './delivery.phase-service.js'
 import * as executionService from './delivery.execution-service.js'
 import * as reportService from './delivery.report-service.js'
@@ -497,6 +498,12 @@ export async function importPlanningFolder(
   input: PlanImportInput & {
     expectRunId?: string
     expectPlanId?: string | null
+    /**
+     * The server-verified person behind the request. Missing or null means
+     * "not a person" (fail closed): under a `human` approval policy an
+     * imported Decision then stays proposed instead of accepted.
+     */
+    verifiedPersonId?: string | null
   }
 ): Promise<ServiceResult<PlanImportResult>> {
   const tenant = await tenants.resolveTenant(organizationId)
@@ -1776,6 +1783,20 @@ export async function importPlanningFolder(
           id: null,
         })
       } else {
+        // Starting implementation accepts the plan's Decisions, but under a
+        // `human` policy only a verified person may accept: anyone else
+        // leaves them proposed for a person to review.
+        const requestedStatus = d.status === 'superseded' ? 'accepted' : d.status
+        const importedStatus =
+          (requestedStatus === 'accepted' || requestedStatus === 'rejected') &&
+          (await assertDecisionApprovalAllowed({
+            projectId,
+            status: requestedStatus,
+            executionId: null,
+            verifiedPersonId: input.verifiedPersonId ?? null,
+          })) !== null
+            ? 'proposed'
+            : requestedStatus
         const createDecRes = await writePlanningFile(
           d.path,
           'decision-create',
@@ -1787,11 +1808,12 @@ export async function importPlanningFolder(
                 title: d.title,
                 bodyMarkdown: decisionBody(d),
                 consequencesMarkdown: d.sections.consequences || undefined,
-                status: d.status === 'superseded' ? 'accepted' : d.status,
+                status: importedStatus,
                 provenance: 'imported',
                 sourceRef: decisionSourceRef,
                 number: d.number,
-              }
+              },
+              { verifiedPersonId: input.verifiedPersonId ?? null }
             )
         )
         if (createDecRes.error) {

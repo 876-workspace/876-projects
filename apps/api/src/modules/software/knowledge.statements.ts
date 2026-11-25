@@ -29,6 +29,8 @@ type StatementRow = Prisma.SoftwareStatementGetPayload<object>
 
 /** Statuses of a Verification that prove behaviour. */
 const PASSING = 'passed'
+/** Terminal results: the latest of these decides, a newer failure removes proof. */
+const DECIDING = [PASSING, 'failed']
 /** Binding freshness values that stop a proof from counting. */
 const STALE_FRESHNESS = ['possibly-stale', 'needs-review', 'unavailable']
 
@@ -40,8 +42,8 @@ const slug = (value: string) =>
     .slice(0, 80) || 'statement'
 
 /**
- * Verified is derived, never stored: a passing Verification of this statement,
- * recorded after its last change, while no bound code is stale.
+ * Verified is derived, never stored: the latest Verification of this statement
+ * passed (a newer failure removes it), recorded after its last change, while no bound code is stale.
  */
 export async function verifiedStatementIds(
   tenantId: string,
@@ -55,9 +57,14 @@ export async function verifiedStatementIds(
         tenantId,
         subjectType: 'statement',
         subjectId: { in: ids },
-        status: PASSING,
+        status: { in: DECIDING },
       },
-      select: { subjectId: true, createdAt: true, verifiedAt: true },
+      select: {
+        subjectId: true,
+        status: true,
+        createdAt: true,
+        verifiedAt: true,
+      },
     }),
     prisma.softwareBindingLink.findMany({
       where: {
@@ -71,12 +78,21 @@ export async function verifiedStatementIds(
   ])
   const blocked = new Set(stale.map((link) => link.ownerId))
   const changedAt = new Map(rows.map((row) => [row.id, row.updatedAt]))
-  const verified = new Set<string>()
+  // The latest result decides; on a tie a failure wins.
+  const latest = new Map<string, { at: bigint; passed: boolean }>()
   for (const proof of proofs) {
     const id = proof.subjectId
-    if (!id || blocked.has(id)) continue
+    if (!id) continue
     const at = proof.verifiedAt ?? proof.createdAt
-    if (at >= (changedAt.get(id) ?? 0n)) verified.add(id)
+    const passed = proof.status === PASSING
+    const current = latest.get(id)
+    if (!current || at > current.at || (at === current.at && !passed))
+      latest.set(id, { at, passed })
+  }
+  const verified = new Set<string>()
+  for (const [id, result] of latest) {
+    if (!result.passed || blocked.has(id)) continue
+    if (result.at >= (changedAt.get(id) ?? 0n)) verified.add(id)
   }
   return verified
 }
@@ -302,7 +318,10 @@ export async function createStatement(
       })
       return created
     })
-    return { data: (await serializeStatements(scope.tenantId, [row]))[0]!, error: null }
+    return {
+      data: (await serializeStatements(scope.tenantId, [row]))[0]!,
+      error: null,
+    }
   } catch (error) {
     if (isUniqueViolation(error))
       return { data: null, error: getError('projects/knowledge-duplicate') }
@@ -343,16 +362,29 @@ export async function updateStatement(
     const next: StatementRow = { ...current }
     for (const name of CONTENT_FIELDS) {
       const value = (fields as Record<string, unknown>)[name]
-      if (value !== undefined)
-        (next as Record<string, unknown>)[name] = value
+      if (value !== undefined) (next as Record<string, unknown>)[name] = value
     }
+    // Everything a person agreed to or read: changing any of it needs a person
+    // once decided, and sends the statement back to unread. Observation fields
+    // (observed, observedText, observedCommit) and the linked Issue (`issueId`,
+    // the record of why it differs) stay open to agents.
     const textChanged = (
-      ['statement', 'title', 'kind', 'scope'] as const
+      ['statement', 'title', 'kind', 'scope', 'why'] as const
     ).some((name) => next[name] !== current[name])
+    const decidedFieldChanged =
+      textChanged ||
+      (
+        [
+          'risk',
+          'question',
+          'recommendedAnswer',
+          'decisionId',
+        ] as const
+      ).some((name) => next[name] !== current[name])
     // Once agreed or rejected, only a person changes its text or intent.
     if (
       (current.intent === 'agreed' || current.intent === 'rejected') &&
-      (textChanged || next.intent !== current.intent)
+      (decidedFieldChanged || next.intent !== current.intent)
     ) {
       const refusal = requirePerson(actor)
       if (refusal) return { error: refusal }
@@ -368,8 +400,8 @@ export async function updateStatement(
       next.answeredByUserId = actor.userId
       next.answeredAt = at
     }
-    // Changing the statement sends it back to unread; only a person marks it read again.
-    if (next.statement !== current.statement) {
+    // Changing what was read sends it back to unread; only a person marks it read again.
+    if (textChanged) {
       next.reviewedByUserId = null
       next.reviewedAt = null
     }
@@ -450,7 +482,10 @@ export async function updateStatement(
   if ('error' in outcome && outcome.error)
     return { data: null, error: outcome.error }
   const row = (outcome as { row: StatementRow }).row
-  return { data: (await serializeStatements(scope.tenantId, [row]))[0]!, error: null }
+  return {
+    data: (await serializeStatements(scope.tenantId, [row]))[0]!,
+    error: null,
+  }
 }
 
 export async function getStatement(
@@ -469,7 +504,10 @@ export async function getStatement(
     },
   })
   if (!row)
-    return { data: null, error: getError('projects/software-statement-not-found') }
+    return {
+      data: null,
+      error: getError('projects/software-statement-not-found'),
+    }
   return {
     data: (await serializeStatements(resolved.scope.tenantId, [row]))[0]!,
     error: null,
@@ -486,11 +524,18 @@ export async function statementHistory(
   if (resolved.error) return { data: null, error: resolved.error }
   const scope = resolved.scope
   const statement = await prisma.softwareStatement.findFirst({
-    where: { id: statementId, tenantId: scope.tenantId, projectId: scope.projectId },
+    where: {
+      id: statementId,
+      tenantId: scope.tenantId,
+      projectId: scope.projectId,
+    },
     select: { id: true },
   })
   if (!statement)
-    return { data: null, error: getError('projects/software-statement-not-found') }
+    return {
+      data: null,
+      error: getError('projects/software-statement-not-found'),
+    }
   const revisions = await prisma.softwareStatementRevision.findMany({
     where: { tenantId: scope.tenantId, statementId },
     orderBy: { revision: 'desc' },
@@ -549,7 +594,11 @@ export async function listStatements(
     }))
   ) {
     return {
-      data: pageOf<SoftwareStatement>([], limit, `/projects/${scope.projectId}/statements`),
+      data: pageOf<SoftwareStatement>(
+        [],
+        limit,
+        `/projects/${scope.projectId}/statements`
+      ),
       error: null,
     }
   }
@@ -567,7 +616,10 @@ export async function listStatements(
             OR: [
               { title: { contains: filters.q, mode: 'insensitive' as const } },
               {
-                statement: { contains: filters.q, mode: 'insensitive' as const },
+                statement: {
+                  contains: filters.q,
+                  mode: 'insensitive' as const,
+                },
               },
             ],
           }
@@ -612,11 +664,25 @@ export function stripBusinessRuleStatementFields(
  */
 export function renderBusinessRuleFieldsFromStatements(
   baseFields: Record<string, unknown>,
-  statements: readonly SoftwareStatement[]
+  statements: readonly SoftwareStatement[],
+  unitKey?: string | null
 ): Record<string, unknown> {
   if (statements.length === 0) return baseFields
-  const rest = stripBusinessRuleStatementFields(baseFields)
-  const primary = statements.find((row) => row.kind !== 'unknown') ?? null
+  // An entity can own many rule pages: a page renders only its own rule, the
+  // statement `syncBusinessRulePageStatements` keyed from this page's unit key.
+  // Open questions belong to the entity, so every page shows them.
+  const ownKey = unitKey ? slug(unitKey.replace(/^business-rule:/, '')) : null
+  const primary =
+    (ownKey === null
+      ? statements.find((row) => row.kind !== 'unknown')
+      : statements.find(
+          (row) => row.key === ownKey && row.kind !== 'unknown'
+        )) ?? null
+  // No statement of this page's own: keep the page's rule and status.
+  const rest =
+    ownKey !== null && !primary
+      ? baseFields
+      : stripBusinessRuleStatementFields(baseFields)
   const openQuestions = statements
     .filter(
       (row) =>
@@ -752,7 +818,9 @@ export async function syncBusinessRulePageStatements(
           statement: rule,
           intent: desiredIntent,
           observed:
-            existing.observed === 'differs' ? existing.observed : desiredObserved,
+            existing.observed === 'differs'
+              ? existing.observed
+              : desiredObserved,
           ...(textChanged ? { reviewedByUserId: null, reviewedAt: null } : {}),
           revision: existing.revision + 1,
           updatedAt: input.at,

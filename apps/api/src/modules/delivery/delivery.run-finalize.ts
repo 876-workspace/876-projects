@@ -66,7 +66,8 @@ function extractRawDecisionFiles(
 export async function finalizeRun(
   organizationId: string,
   runId: string,
-  input: RunFinalizeInput = {}
+  input: RunFinalizeInput = {},
+  caller: { verifiedPersonId: string | null } = { verifiedPersonId: null }
 ): Promise<ServiceResult<RunFinalizeResult>> {
   const resolved = await resolveEnabledTenant(organizationId)
   if (resolved.error !== null) return { data: null, error: resolved.error }
@@ -92,6 +93,7 @@ export async function finalizeRun(
         dryRun,
         lastImportedAt: input.plan.lastImportedAt,
         expectRunId: run.id,
+        verifiedPersonId: caller.verifiedPersonId,
         ...(run.planId ? { expectPlanId: run.planId } : {}),
       }
     )

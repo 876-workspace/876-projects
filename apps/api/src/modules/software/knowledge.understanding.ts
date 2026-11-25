@@ -18,7 +18,10 @@ import {
   serializeExample,
   serializeSetting,
 } from './knowledge.parts.js'
-import { serializeStatements } from './knowledge.statements.js'
+import {
+  serializeStatements,
+  verifiedStatementIds,
+} from './knowledge.statements.js'
 
 const STATEMENT_CAP = 100
 const EXAMPLE_CAP = 50
@@ -139,7 +142,9 @@ export async function entityUnderstanding(
   const decisionIds = [
     ...new Set([
       ...references.map((row) => row.decisionId),
-      ...statementRows.flatMap((row) => (row.decisionId ? [row.decisionId] : [])),
+      ...statementRows.flatMap((row) =>
+        row.decisionId ? [row.decisionId] : []
+      ),
     ]),
   ].slice(0, DECISION_CAP)
   const issueIds = [
@@ -166,7 +171,18 @@ export async function entityUnderstanding(
   const total = counts.reduce((sum, row) => sum + row._count._all, 0)
   const countWhere = (match: (row: (typeof counts)[number]) => boolean) =>
     counts.filter(match).reduce((sum, row) => sum + row._count._all, 0)
-  const proven = statements.filter((row) => row.facts.verified).length
+  // The list is capped, the coverage is not: past the cap, count `verified`
+  // and `reviewed` over every statement of the entity, not the first page.
+  let proven = statements.filter((row) => row.facts.verified).length
+  let reviewed = statements.filter((row) => row.facts.reviewed).length
+  if (statementRows.length > STATEMENT_CAP) {
+    const all = await prisma.softwareStatement.findMany({
+      where: { tenantId, entityId: entity.id, archivedAt: null },
+      select: { id: true, updatedAt: true, reviewedAt: true },
+    })
+    proven = (await verifiedStatementIds(tenantId, all)).size
+    reviewed = all.filter((row) => row.reviewedAt !== null).length
+  }
 
   return {
     data: {
@@ -199,20 +215,22 @@ export async function entityUnderstanding(
       decisions: decisionRows.map((row) => ({
         id: row.id,
         displayId:
-          row.number === null ? null : `D${String(row.number).padStart(2, '0')}`,
+          row.number === null
+            ? null
+            : `D${String(row.number).padStart(2, '0')}`,
         title: row.title,
         status: row.status,
       })),
       issues: issueRows,
       pages: pageRows,
-      changes: changeRows.map(
-        (row): BehaviourChange => serializeBehaviourChange(row)
+      changes: changeRows.map((row): BehaviourChange =>
+        serializeBehaviourChange(row)
       ),
       coverage: {
         statements: total,
         agreed: countWhere((row) => row.intent === 'agreed'),
         verified: proven,
-        reviewed: statements.filter((row) => row.facts.reviewed).length,
+        reviewed,
         differs: countWhere((row) => row.observed === 'differs'),
         undecided: countWhere((row) => row.intent === 'undecided'),
       },
@@ -225,4 +243,3 @@ export async function entityUnderstanding(
     error: null,
   }
 }
-

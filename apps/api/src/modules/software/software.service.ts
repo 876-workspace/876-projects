@@ -21,6 +21,11 @@ import { nowUnixSeconds, toDbUnixSeconds } from '../../platform/timestamps.js'
 import * as delivery from '../delivery/index.js'
 import * as projects from '../projects/index.js'
 import * as tenants from '../tenants/index.js'
+import {
+  hiddenProjectIds,
+  resolveProjectScope,
+  type KnowledgeActor,
+} from './knowledge.actor.js'
 import * as repository from './software.repository.js'
 import { retargetPathBinding } from './software.binding-repair.repository.js'
 
@@ -557,10 +562,22 @@ export async function upsert(
   }
 }
 
+/**
+ * Callers inside the service (no request) are a service credential with no
+ * person behind it. Every HTTP route passes the actor of its request.
+ */
+const IN_PROCESS_ACTOR: KnowledgeActor = {
+  kind: 'service',
+  userId: null,
+  executionId: null,
+  delegatedProjectId: null,
+}
+
 export async function detail(
   organizationId: string,
   projectRef: string,
-  entityRef: string
+  entityRef: string,
+  actor: KnowledgeActor = IN_PROCESS_ACTOR
 ) {
   const scope = await resolveProject(organizationId, projectRef)
   if (scope.error || !scope.tenantId || !scope.projectId)
@@ -571,7 +588,7 @@ export async function detail(
   const found = await get(organizationId, projectRef, entityRef)
   if (found.error) return found
   const entity = found.data
-  const [relations, links, bindings, docs] = await Promise.all([
+  const [allRelations, links, bindings, docs] = await Promise.all([
     repository.listRelations(scope.tenantId, entity.id),
     repository.listLinks(scope.tenantId, entity.id),
     repository.listBindings(scope.tenantId, scope.projectId, entity.id),
@@ -587,6 +604,16 @@ export async function detail(
     scope.projectId,
     links
   )
+  // A relation to an entity of a project the actor cannot read is left out:
+  // its project, entity and the fact that it exists stay hidden (D11).
+  const hidden = new Set(await hiddenProjectIds(scope.tenantId, actor))
+  const relations = allRelations.filter((relation) => {
+    const otherProject =
+      relation.fromEntityId === entity.id
+        ? relation.toEntity.projectId
+        : relation.fromEntity.projectId
+    return !hidden.has(otherProject)
+  })
   const otherProjectIds = new Set(
     relations
       .map((relation) =>
@@ -826,7 +853,8 @@ export async function relate(
   organizationId: string,
   projectRef: string,
   entityRef: string,
-  input: SoftwareRelationInput
+  input: SoftwareRelationInput,
+  actor: KnowledgeActor = IN_PROCESS_ACTOR
 ) {
   const scope = await resolveProject(organizationId, projectRef)
   if (scope.error || !scope.tenantId || !scope.projectId)
@@ -839,10 +867,23 @@ export async function relate(
     scope.projectId,
     entityRef
   )
-  const targetScope =
-    input.toProject !== undefined
-      ? await resolveProject(organizationId, input.toProject)
-      : scope
+  // Linking into another project needs write access there: a hidden private
+  // project reads as "not found", a viewer is refused.
+  let targetScope = scope
+  if (input.toProject !== undefined) {
+    const target = await resolveProjectScope(
+      organizationId,
+      input.toProject,
+      actor,
+      'write'
+    )
+    if (target.error) return { data: null, error: target.error }
+    targetScope = {
+      ...scope,
+      tenantId: target.scope.tenantId,
+      projectId: target.scope.projectId,
+    }
+  }
   if (targetScope.error || !targetScope.tenantId || !targetScope.projectId)
     return {
       data: null,
@@ -945,6 +986,19 @@ export async function addBinding(
         error: getError('projects/project-repository-not-found'),
       }
   }
+  const owner = input.owner
+    ? await repository.resolveBindingOwner(
+        scope.tenantId,
+        scope.projectId,
+        entity.id,
+        input.owner
+      )
+    : { type: 'software-entity' as const, id: entity.id }
+  if (!owner)
+    return {
+      data: null,
+      error: getError('projects/software-binding-invalid'),
+    }
   const now = toDbUnixSeconds(nowUnixSeconds())
   const identityKey = bindingIdentityKey(
     scope.projectId,
@@ -970,8 +1024,8 @@ export async function addBinding(
     tenantId: scope.tenantId,
     projectId: scope.projectId,
     bindingId: binding.id,
-    ownerType: 'software-entity',
-    ownerId: entity.id,
+    ownerType: owner.type,
+    ownerId: owner.id,
     role: input.role,
     label: input.label ?? null,
     rangeStart: input.rangeStart ?? null,

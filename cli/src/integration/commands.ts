@@ -13,6 +13,7 @@ import {
 import { commandConnect, type ConnectOptions } from './connect.js'
 import { inspectAgentToolsBuilds } from '../build-currency.js'
 import { renderCheck, runDoctor } from './doctor.js'
+import { headroomLine } from './headroom.js'
 import { HOOK_TIMEOUT_SECONDS } from './hook-config.js'
 import { HOOK_HARNESSES, type HookHarness } from './hook-normalize.js'
 import { runHook } from './hook-run.js'
@@ -273,6 +274,7 @@ export async function runIntegrationCommand(
         { cwd: io.cwd, env: io.env }
       )
       for (const c of checks) io.log(renderCheck(c))
+      io.log(await headroomLine(env))
       return checks.every((c) => c.ok) ? 0 : 1
     }
     case 'hook': {

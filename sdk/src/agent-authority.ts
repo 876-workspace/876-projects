@@ -258,7 +258,8 @@ export function matchesBriefScopeSpec(
 /**
  * Whether a repository path is allowed by a Brief's `scopePaths` and
  * `forbiddenPaths`. Forbidden entries always win; an empty `scopePaths` list
- * allows any non-forbidden path inside the Brief's project.
+ * allows no path (fail closed), so a Brief that needs project-wide access must
+ * say so with an explicit scope entry.
  */
 export function isPathWithinBriefScope(
   rawPath: string,

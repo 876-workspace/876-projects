@@ -20,6 +20,7 @@ import {
 import { Prisma } from '../../db/generated/prisma/client.js'
 import { prisma } from '../../db/index.js'
 import { generateId } from '../../platform/ids.js'
+import { nowUnixSeconds, toDbUnixSeconds } from '../../platform/timestamps.js'
 import { getError } from '../../http/errors.js'
 import { publishBatch } from './docs.unit-publication.repository.js'
 import { advanceUnitEntityDocDepth } from './docs.unit-doc-depth.js'
@@ -236,7 +237,8 @@ export async function checkState(
           entityStatements.length > 0
             ? renderBusinessRuleFieldsFromStatements(
                 baseFields,
-                entityStatements
+                entityStatements,
+                page.unitKey
               )
             : baseFields,
       }
@@ -629,11 +631,22 @@ export async function migrateBusinessRulePagesToStatements(
         where: { key: 'fields' },
         select: { id: true, bodyMarkdown: true },
       },
+      // `checkState` reads the pending draft's `fields` section before the
+      // published one, so a draft awaiting approval is stripped too.
+      revisions: {
+        where: { state: 'draft', awaitingApproval: true },
+        select: {
+          sections: {
+            where: { key: 'fields' },
+            select: { id: true, bodyMarkdown: true },
+          },
+        },
+      },
     },
     take: 500,
   })
   let pagesMigrated = 0
-  const at = BigInt(Math.floor(Date.now() / 1000))
+  const at = toDbUnixSeconds(nowUnixSeconds())
   for (const page of pages) {
     const fieldsSection = page.sections[0]
     if (!fieldsSection || !page.entityId) continue
@@ -662,6 +675,22 @@ export async function migrateBusinessRulePagesToStatements(
           updatedAt: at,
         },
       })
+      for (const revision of page.revisions) {
+        for (const draft of revision.sections) {
+          await tx.docsRevisionSection.update({
+            where: { id: draft.id },
+            data: {
+              bodyMarkdown: `\`\`\`json\n${JSON.stringify(
+                stripBusinessRuleStatementFields(
+                  parseFieldsMarkdown(draft.bodyMarkdown)
+                ),
+                null,
+                2
+              )}\n\`\`\``,
+            },
+          })
+        }
+      }
     })
     pagesMigrated += 1
   }

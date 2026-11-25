@@ -136,6 +136,10 @@ describe('eight76 mcp', () => {
     expect(await runCli(['mcp', 'doctor'], env, doctorOut)).toBe(0)
     expect(doctorOut.lines.join('\n')).toContain('876 Projects MCP Doctor')
     expect(doctorOut.lines.join('\n')).toContain('Procedures verified:')
+    expect(doctorOut.lines.join('\n')).toContain('Worker headroom:')
+    const jsonOut = collector()
+    await runCli(['mcp', 'doctor', '--json'], env, jsonOut)
+    expect(JSON.parse(jsonOut.lines.join('\n'))).toHaveProperty('headroom')
   })
 
   it('stamps doctor output with runtime provenance', async () => {
@@ -218,7 +222,11 @@ describe('eight76 mcp', () => {
     expect(code).toBe(0)
     const parsed = JSON.parse(out.lines.join('\n'))
     expect(parsed.proposed).toEqual([
-      expect.objectContaining({ id: 'codex', harness: 'codex', confidence: 'high' }),
+      expect.objectContaining({
+        id: 'codex',
+        harness: 'codex',
+        confidence: 'high',
+      }),
     ])
   })
 
@@ -240,10 +248,14 @@ describe('eight76 mcp', () => {
 
     const relOut = collector()
     expect(await runCli(['release', '--help'], env, relOut)).toBe(0)
-    expect(relOut.lines.join('\n')).toContain('Usage: eight76 release status [unit]')
+    expect(relOut.lines.join('\n')).toContain(
+      'Usage: eight76 release status [unit]'
+    )
 
     const depOut = collector()
     expect(await runCli(['deploy', '--help'], env, depOut)).toBe(2)
-    expect(depOut.lines.join('\n')).toContain('eight76 deploy <unit> --env staging|production')
+    expect(depOut.lines.join('\n')).toContain(
+      'eight76 deploy <unit> --env staging|production'
+    )
   })
 })

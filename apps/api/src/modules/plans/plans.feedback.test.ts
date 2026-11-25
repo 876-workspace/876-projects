@@ -29,6 +29,15 @@ const mockReads = vi.hoisted(() => ({
   resolvePlanId: vi.fn(),
 }))
 
+vi.mock('../software/project-access.js', () => {
+  const pass = (_req: unknown, _res: unknown, next: () => void) => next()
+  return {
+    requireProjectAccess: () => pass,
+    requireProjectAccessByMethod: pass,
+    requireProjectAccessVia: () => pass,
+  }
+})
+
 vi.mock('../../db/index.js', () => ({ prisma: {} }))
 vi.mock('../tenants/index.js', () => mockTenants)
 vi.mock('../projects/index.js', () => mockProjects)

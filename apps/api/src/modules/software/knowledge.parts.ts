@@ -1,3 +1,5 @@
+import { isDeepStrictEqual } from 'node:util'
+
 import type {
   SoftwareExample,
   SoftwareExampleInput,
@@ -148,19 +150,49 @@ export async function updateExample(
   const at = toDbUnixSeconds(nowUnixSeconds())
   const outcome = await prisma.$transaction(async (tx) => {
     const current = await tx.softwareExample.findFirst({
-      where: { id: exampleId, tenantId: scope.tenantId, projectId: scope.projectId },
+      where: {
+        id: exampleId,
+        tenantId: scope.tenantId,
+        projectId: scope.projectId,
+      },
     })
     if (!current)
       return { error: getError('projects/software-example-not-found') }
     if (current.revision !== patch.expectedRevision)
       return { error: getError('projects/knowledge-conflict') }
+    // Only a value that differs from the stored one is an edit: a PATCH that
+    // repeats the current values changes nothing and keeps the confirmation.
     const edited =
-      patch.title !== undefined ||
-      patch.given !== undefined ||
-      patch.when !== undefined ||
-      patch.then !== undefined ||
-      patch.input !== undefined ||
-      patch.expected !== undefined
+      (patch.title !== undefined && patch.title !== current.title) ||
+      (patch.given !== undefined && patch.given !== current.given) ||
+      (patch.when !== undefined && patch.when !== current.when) ||
+      (patch.then !== undefined && patch.then !== current.then) ||
+      (patch.statement !== undefined &&
+        (patch.statement ?? null) !== current.statementId) ||
+      (patch.input !== undefined &&
+        !isDeepStrictEqual(patch.input ?? null, current.inputJson ?? null)) ||
+      (patch.expected !== undefined &&
+        !isDeepStrictEqual(
+          patch.expected ?? null,
+          current.expectedJson ?? null
+        ))
+    if (patch.statement) {
+      const statement = await tx.softwareStatement.findFirst({
+        where: {
+          id: patch.statement,
+          tenantId: scope.tenantId,
+          projectId: scope.projectId,
+          entityId: current.entityId,
+          archivedAt: null,
+        },
+        select: { id: true },
+      })
+      if (!statement)
+        return { error: getError('projects/software-statement-not-found') }
+    }
+    // Repeating the stored values changes nothing: no revision, no timestamp,
+    // no event.
+    if (!edited && patch.confirmed === undefined) return { row: current }
     // Once a person confirms an example, only a person may change it.
     if (current.confirmedAt !== null && edited) {
       const refusal = requirePerson(actor)
@@ -173,6 +205,9 @@ export async function updateExample(
         ...(patch.given !== undefined ? { given: patch.given } : {}),
         ...(patch.when !== undefined ? { when: patch.when } : {}),
         ...(patch.then !== undefined ? { then: patch.then } : {}),
+        ...(patch.statement !== undefined
+          ? { statementId: patch.statement ?? null }
+          : {}),
         ...(patch.input !== undefined
           ? { inputJson: json(patch.input) ?? Prisma.DbNull }
           : {}),
@@ -244,7 +279,12 @@ export async function listExamples(
   actor: KnowledgeActor,
   organizationId: string,
   projectRef: string,
-  filters: { entity?: string; statement?: string; limit?: number; after?: string }
+  filters: {
+    entity?: string
+    statement?: string
+    limit?: number
+    after?: string
+  }
 ) {
   const resolved = await resolveProjectScope(organizationId, projectRef, actor)
   if (resolved.error) return { data: null, error: resolved.error }
@@ -267,7 +307,11 @@ export async function listExamples(
     }))
   ) {
     return {
-      data: pageOf<SoftwareExample>([], limit, `/projects/${scope.projectId}/examples`),
+      data: pageOf<SoftwareExample>(
+        [],
+        limit,
+        `/projects/${scope.projectId}/examples`
+      ),
       error: null,
     }
   }
@@ -283,7 +327,10 @@ export async function listExamples(
     ...(filters.after ? { cursor: { id: filters.after }, skip: 1 } : {}),
   })
   const page = pageOf(rows, limit, `/projects/${scope.projectId}/examples`)
-  return { data: { ...page, data: page.data.map(serializeExample) }, error: null }
+  return {
+    data: { ...page, data: page.data.map(serializeExample) },
+    error: null,
+  }
 }
 
 // -- Settings ---------------------------------------------------------------
@@ -305,7 +352,8 @@ export function serializeSetting(row: SettingRow): SoftwareSetting {
     precedence: row.precedence,
     readPermission: row.readPermission,
     changePermission: row.changePermission,
-    effectOnExisting: row.effectOnExisting as SoftwareSetting['effectOnExisting'],
+    effectOnExisting:
+      row.effectOnExisting as SoftwareSetting['effectOnExisting'],
     revision: row.revision,
     createdAt: Number(row.createdAt),
     updatedAt: Number(row.updatedAt),
@@ -335,14 +383,17 @@ export async function upsertSetting(
       data: null,
       error: getError('projects/invalid-request', {
         param: 'entity',
-        description: 'A setting definition belongs to an entity of kind setting.',
+        description:
+          'A setting definition belongs to an entity of kind setting.',
       }),
     }
   const at = toDbUnixSeconds(nowUnixSeconds())
   try {
     const outcome = await prisma.$transaction(async (tx) => {
       const current = await tx.softwareSetting.findUnique({
-        where: { tenantId_entityId: { tenantId: scope.tenantId, entityId: entity.id } },
+        where: {
+          tenantId_entityId: { tenantId: scope.tenantId, entityId: entity.id },
+        },
       })
       if (
         input.expectedRevision !== undefined &&
@@ -399,7 +450,9 @@ export async function upsertSetting(
         actor,
         entityType: 'software-setting',
         entityId: row.id,
-        eventType: current ? 'software_setting.updated' : 'software_setting.created',
+        eventType: current
+          ? 'software_setting.updated'
+          : 'software_setting.created',
         at,
         metadata: { entityId: entity.id, revision: row.revision },
       })
@@ -464,7 +517,11 @@ export async function listSettings(
     }))
   ) {
     return {
-      data: pageOf<SoftwareSetting>([], limit, `/projects/${scope.projectId}/settings`),
+      data: pageOf<SoftwareSetting>(
+        [],
+        limit,
+        `/projects/${scope.projectId}/settings`
+      ),
       error: null,
     }
   }
@@ -475,7 +532,10 @@ export async function listSettings(
     ...(filters.after ? { cursor: { id: filters.after }, skip: 1 } : {}),
   })
   const page = pageOf(rows, limit, `/projects/${scope.projectId}/settings`)
-  return { data: { ...page, data: page.data.map(serializeSetting) }, error: null }
+  return {
+    data: { ...page, data: page.data.map(serializeSetting) },
+    error: null,
+  }
 }
 
 // -- Lifecycles -------------------------------------------------------------
@@ -580,16 +640,76 @@ export async function replaceLifecycle(
           description: `Transition ${transition.from} to ${transition.to} names a state that is not defined.`,
         }),
       }
+  const transitionKeys = (input.transitions ?? []).map(
+    (t) => `${t.from}|${t.to}|${t.trigger}`
+  )
+  if (new Set(transitionKeys).size !== transitionKeys.length)
+    return {
+      data: null,
+      error: getError('projects/invalid-request', {
+        param: 'transitions',
+        description: 'Each transition needs its own from, to and trigger.',
+      }),
+    }
   const at = toDbUnixSeconds(nowUnixSeconds())
   await prisma.$transaction(async (tx) => {
-    await tx.lifecycleTransition.deleteMany({
+    // Edit in place: a state keeps its ID by key, a transition by from, to and
+    // trigger, so bindings and references to them survive an edit.
+    const existingStates = await tx.lifecycleState.findMany({
       where: { tenantId: scope.tenantId, entityId: entity.id },
+      select: { id: true, key: true },
     })
-    await tx.lifecycleState.deleteMany({
+    const existingTransitions = await tx.lifecycleTransition.findMany({
       where: { tenantId: scope.tenantId, entityId: entity.id },
+      select: { id: true, fromStateId: true, toStateId: true, trigger: true },
     })
+    const stateIdByKey = new Map(existingStates.map((row) => [row.key, row.id]))
+    const keptStateIds = new Set<string>()
+    const keptTransitionIds = new Set<string>()
     const ids = new Map<string, string>()
+    // Drop transitions that are gone first (they may point at removed states).
+    const wanted = new Set(
+      (input.transitions ?? []).map((t) => {
+        const from = stateIdByKey.get(t.from)
+        const to = stateIdByKey.get(t.to)
+        return from && to ? `${from}|${to}|${t.trigger}` : null
+      })
+    )
+    const goneTransitions = existingTransitions.filter(
+      (row) => !wanted.has(`${row.fromStateId}|${row.toStateId}|${row.trigger}`)
+    )
+    if (goneTransitions.length > 0) {
+      const goneIds = goneTransitions.map((row) => row.id)
+      await tx.softwareBindingLink.deleteMany({
+        where: {
+          tenantId: scope.tenantId,
+          ownerType: 'transition',
+          ownerId: { in: goneIds },
+        },
+      })
+      await tx.lifecycleTransition.deleteMany({
+        where: { tenantId: scope.tenantId, id: { in: goneIds } },
+      })
+    }
     for (const [position, state] of input.states.entries()) {
+      const existing = stateIdByKey.get(state.key)
+      const fields = {
+        label: state.label,
+        meaning: state.meaning,
+        terminal: state.terminal ?? false,
+        derived: state.derived ?? false,
+        position,
+        updatedAt: at,
+      }
+      if (existing) {
+        await tx.lifecycleState.update({
+          where: { tenantId_id: { tenantId: scope.tenantId, id: existing } },
+          data: fields,
+        })
+        ids.set(state.key, existing)
+        keptStateIds.add(existing)
+        continue
+      }
       const id = generateId('lifecycleState')
       ids.set(state.key, id)
       await tx.lifecycleState.create({
@@ -599,34 +719,56 @@ export async function replaceLifecycle(
           projectId: scope.projectId,
           entityId: entity.id,
           key: state.key,
-          label: state.label,
-          meaning: state.meaning,
-          terminal: state.terminal ?? false,
-          derived: state.derived ?? false,
-          position,
           createdAt: at,
-          updatedAt: at,
+          ...fields,
         },
       })
     }
-    for (const transition of input.transitions ?? [])
+    const removedStates = existingStates
+      .filter((row) => !keptStateIds.has(row.id))
+      .map((row) => row.id)
+    if (removedStates.length > 0)
+      await tx.lifecycleState.deleteMany({
+        where: { tenantId: scope.tenantId, id: { in: removedStates } },
+      })
+    for (const transition of input.transitions ?? []) {
+      const fromStateId = ids.get(transition.from)!
+      const toStateId = ids.get(transition.to)!
+      const existing = existingTransitions.find(
+        (row) =>
+          row.fromStateId === fromStateId &&
+          row.toStateId === toStateId &&
+          row.trigger === transition.trigger
+      )
+      const fields = {
+        guard: transition.guard ?? null,
+        permission: transition.permission ?? null,
+        effects: transition.effects ?? [],
+        allowed: transition.allowed ?? true,
+        updatedAt: at,
+      }
+      if (existing && !keptTransitionIds.has(existing.id)) {
+        keptTransitionIds.add(existing.id)
+        await tx.lifecycleTransition.update({
+          where: { tenantId_id: { tenantId: scope.tenantId, id: existing.id } },
+          data: fields,
+        })
+        continue
+      }
       await tx.lifecycleTransition.create({
         data: {
           id: generateId('lifecycleTransition'),
           tenantId: scope.tenantId,
           projectId: scope.projectId,
           entityId: entity.id,
-          fromStateId: ids.get(transition.from)!,
-          toStateId: ids.get(transition.to)!,
+          fromStateId,
+          toStateId,
           trigger: transition.trigger,
-          guard: transition.guard ?? null,
-          permission: transition.permission ?? null,
-          effects: transition.effects ?? [],
-          allowed: transition.allowed ?? true,
           createdAt: at,
-          updatedAt: at,
+          ...fields,
         },
       })
+    }
     await recordKnowledgeEvent(tx, {
       tenantId: scope.tenantId,
       projectId: scope.projectId,
@@ -641,7 +783,11 @@ export async function replaceLifecycle(
       },
     })
   })
-  const lifecycle = await readLifecycle(scope.tenantId, scope.projectId, entity.id)
+  const lifecycle = await readLifecycle(
+    scope.tenantId,
+    scope.projectId,
+    entity.id
+  )
   return { data: lifecycle!, error: null }
 }
 
@@ -655,7 +801,11 @@ export async function getLifecycle(
   if (resolved.error) return { data: null, error: resolved.error }
   const entity = await resolveEntity(prisma, resolved.scope, entityRef)
   const lifecycle = entity
-    ? await readLifecycle(resolved.scope.tenantId, resolved.scope.projectId, entity.id)
+    ? await readLifecycle(
+        resolved.scope.tenantId,
+        resolved.scope.projectId,
+        entity.id
+      )
     : null
   return lifecycle
     ? { data: lifecycle, error: null }
@@ -708,7 +858,11 @@ export async function listLifecycles(
     take: limit + 1,
     ...(filters.after ? { cursor: { id: filters.after }, skip: 1 } : {}),
   })
-  const page = pageOf(entities, limit, `/projects/${scope.projectId}/lifecycles`)
+  const page = pageOf(
+    entities,
+    limit,
+    `/projects/${scope.projectId}/lifecycles`
+  )
   const lifecycles = await Promise.all(
     page.data.map((entity) =>
       readLifecycle(scope.tenantId, scope.projectId, entity.id)
@@ -717,7 +871,9 @@ export async function listLifecycles(
   return {
     data: {
       ...page,
-      data: lifecycles.filter((value): value is LifecycleDefinition => value !== null),
+      data: lifecycles.filter(
+        (value): value is LifecycleDefinition => value !== null
+      ),
     },
     error: null,
   }

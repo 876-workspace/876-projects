@@ -1,8 +1,5 @@
 import { z } from 'zod'
-import {
-  behaviourChangeSchema,
-  softwareStatementSchema,
-} from './knowledge.js'
+import { behaviourChangeSchema, softwareStatementSchema } from './knowledge.js'
 const reconcileContractSchema = z.strictObject({
   path: z.string().min(1).max(1024),
   type: z.string().min(1).max(120),
@@ -305,6 +302,13 @@ export const softwareRelationInputSchema = z.strictObject({
 })
 
 export const softwareBindingInputSchema = z.strictObject({
+  /** Bind code to a statement, example or lifecycle transition under the entity instead of the entity itself. */
+  owner: z
+    .strictObject({
+      type: z.enum(['statement', 'example', 'transition']),
+      id: z.string().trim().min(1).max(200),
+    })
+    .optional(),
   repositoryId: z.string().nullable().optional(),
   kind: softwareBindingKindSchema,
   locator: z.string().trim().min(1).max(1024),

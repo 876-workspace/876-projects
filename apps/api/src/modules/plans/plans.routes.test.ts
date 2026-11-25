@@ -10,6 +10,15 @@ const service = vi.hoisted(() => ({
   update: vi.fn(),
   describeExhibits: vi.fn(),
 }))
+vi.mock('../software/project-access.js', () => {
+  const pass = (_req: unknown, _res: unknown, next: () => void) => next()
+  return {
+    requireProjectAccess: () => pass,
+    requireProjectAccessByMethod: pass,
+    requireProjectAccessVia: () => pass,
+  }
+})
+
 vi.mock('./plans.service.js', () => service)
 vi.mock('../../http/internal-auth.js', () => ({
   requireInternalKey: (_req: unknown, _res: unknown, next: () => void) =>

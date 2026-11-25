@@ -580,7 +580,8 @@ export async function retrieveDetail(
             if (section.key !== 'fields') return section
             const rendered = renderBusinessRuleFieldsFromStatements(
               parseFieldsMarkdown(section.bodyMarkdown),
-              statements
+              statements,
+              full.unitKey
             )
             return {
               ...section,

@@ -353,7 +353,7 @@ describe('docs.gaps', () => {
         position,
         evidenceSource: 'repository',
         confidence: 'high',
-        verificationState: 'verified',
+        verificationState: 'confirmed',
         freshness: 'fresh',
         createdAt: now,
         updatedAt: now,

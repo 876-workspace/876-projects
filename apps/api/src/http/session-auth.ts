@@ -9,6 +9,7 @@ import {
   requireInternalKey,
   requireOperatorReadOrInternal,
 } from './internal-auth.js'
+import { SESSION_KEY } from './person-attestation.js'
 import { sendProjectsError } from './result.js'
 import { effectiveModules } from '../modules/module-state/index.js'
 import { requireModules } from './module-access.js'
@@ -27,7 +28,6 @@ export type SessionPrincipal = {
   modules: string[]
 }
 
-const SESSION_KEY = 'session'
 
 export function getSessionPrincipal(res: Response): SessionPrincipal | null {
   const principal = (res.locals as Record<string, unknown>)[SESSION_KEY]

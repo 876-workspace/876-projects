@@ -19,7 +19,11 @@ import {
   syncDecisionMentions,
   markDecisionDocsStale,
 } from './delivery.decision-references.js'
-import { assertDecisionApprovalAllowed } from './delivery.decision-approval.js'
+import {
+  assertDecisionApprovalAllowed,
+  NOT_A_PERSON,
+  type DecisionCaller,
+} from './delivery.decision-approval.js'
 import { resolveDecisionScope } from './delivery.decision-scope.js'
 import {
   buildScopeOverlapWarnings,
@@ -1626,7 +1630,7 @@ export async function createDecision(
   organizationId: string,
   runId: string,
   body: CreateDecisionBody,
-  options: { agentCaller?: boolean; actorUserId?: string | null } = {}
+  options: DecisionCaller = NOT_A_PERSON
 ): Promise<ServiceResult<SerializedDecision>> {
   const tenantResolution = await resolveEnabledTenant(organizationId)
   if (tenantResolution.error !== null)
@@ -1655,6 +1659,7 @@ export async function createDecision(
     status: body.status,
     executionId: body.executionId,
     agentCaller: options.agentCaller,
+    verifiedPersonId: options.verifiedPersonId,
   })
   if (approval !== null) return { data: null, error: approval }
   if (body.status === 'superseded') {
@@ -1768,11 +1773,7 @@ export async function updateDecision(
   organizationId: string,
   decisionId: string,
   body: UpdateDecisionBody,
-  options: {
-    agentCaller?: boolean
-    actorUserId?: string | null
-    systemActor?: boolean
-  } = {}
+  options: DecisionCaller = NOT_A_PERSON
 ): Promise<ServiceResult<SerializedDecision>> {
   const tenantResolution = await resolveEnabledTenant(organizationId)
   if (tenantResolution.error !== null)
@@ -1805,8 +1806,14 @@ export async function updateDecision(
     run = await resolveEnabledRun(tenantId, existing.runId)
     if (run.error !== null) return run
     // A person may review a Decision after its Run has finished.
+    // Only a server-verified person: an agent or a bare service call cannot
+    // change a finished Run's Decisions by leaving the Execution out.
     const personReview =
       !body.executionId &&
+      !options.agentCaller &&
+      !options.systemActor &&
+      typeof options.verifiedPersonId === 'string' &&
+      options.verifiedPersonId.length > 0 &&
       Object.keys(body).every((key) => key === 'status' || key === 'reviewNote')
     const immutable = personReview ? null : assertRunMutable(run.data)
     if (immutable !== null) return { data: null, error: immutable }
@@ -1898,6 +1905,7 @@ export async function updateDecision(
       status: body.status,
       executionId: body.executionId,
       agentCaller: options.agentCaller,
+      verifiedPersonId: options.verifiedPersonId,
       systemActor: options.systemActor,
     })
     if (approval !== null) return { data: null, error: approval }

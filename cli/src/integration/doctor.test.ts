@@ -444,6 +444,8 @@ describe('doctor project manifest and charter block checks', () => {
     const output = lines.join('\n')
     expect(output).toContain('FAIL project manifest:')
     expect(output).toContain('FAIL charter block:')
+    // The top-level doctor (not only `mcp doctor`) reports worker headroom.
+    expect(output).toContain('Worker headroom:')
   })
 })
 

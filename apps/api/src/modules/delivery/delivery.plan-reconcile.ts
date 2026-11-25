@@ -196,6 +196,7 @@ export async function acceptAgreedDecisionsBatched(params: {
           status: 'accepted',
           executionId: null,
           systemActor: true,
+          verifiedPersonId: null,
         })
   if (approvalError !== null) return []
 
@@ -525,6 +526,7 @@ export async function reconcileProjectPlans(
         status: 'accepted',
         executionId: null,
         systemActor: true,
+        verifiedPersonId: null,
       })
     }
     return cachedDecisionApprovalError

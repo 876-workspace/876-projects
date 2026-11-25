@@ -594,7 +594,9 @@ export const knowledgeSourceInputSchema = z.strictObject({
   kind: knowledgeSourceKindSchema.describe(
     'Knowledge source file kind (adr, glossary, or glossary-map).'
   ),
-  recordType: optionalText(60)
+  recordType: z
+    .enum(['decision', 'glossary', 'glossary-map'])
+    .nullable()
     .optional()
     .describe('Linked Projects record type synced from this file.'),
   recordId: optionalText(200)

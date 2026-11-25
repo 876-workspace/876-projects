@@ -223,9 +223,7 @@ async function collect(tenantId: string, projectId: string) {
   }
   return ranked
     .filter((entry) => !settled.has(entry.item.id))
-    .sort(
-      (a, b) => a.rank - b.rank || a.riskRank - b.riskRank || b.at - a.at
-    )
+    .sort((a, b) => a.rank - b.rank || a.riskRank - b.riskRank || b.at - a.at)
     .map((entry) => ({
       ...entry.item,
       proposedDecisionId:
@@ -251,20 +249,14 @@ async function resolveProjectRef(
       tenantId: project.tenantId ?? tenant.id,
       visibility: project.visibility ?? 'organization',
     }
+    // Every actor is checked, on public projects too: a project viewer may not
+    // write to an organization-visible project either. A service credential
+    // with no person behind it passes inside the access functions.
     if (access === 'write') {
-      if (
-        (scopeRow.visibility === 'private' || actor.delegatedProjectId) &&
-        actor.kind !== 'service'
-      ) {
-        const write = await canWriteProject(scopeRow, actor)
-        if (!write.ok) return { data: null, error: write.error }
-      }
-    } else if (
-      actor.kind !== 'service' &&
-      (scopeRow.visibility === 'private' || actor.delegatedProjectId)
-    ) {
-      if (!(await canReadProject(scopeRow, actor)))
-        return { data: null, error: getError('projects/project-not-found') }
+      const write = await canWriteProject(scopeRow, actor)
+      if (!write.ok) return { data: null, error: write.error }
+    } else if (!(await canReadProject(scopeRow, actor))) {
+      return { data: null, error: getError('projects/project-not-found') }
     }
   }
   return { data: { tenantId: tenant.id, projectId: project.id }, error: null }
@@ -315,6 +307,7 @@ export async function proposeDecision(
   caller: {
     agentCaller?: boolean
     actorUserId?: string | null
+    verifiedPersonId: string | null
     actor?: KnowledgeActor
   }
 ) {

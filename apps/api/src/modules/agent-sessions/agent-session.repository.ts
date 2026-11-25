@@ -205,17 +205,6 @@ export const accessRequests = (
     },
   })
 
-const closedIssue = {
-  issue: {
-    OR: [
-      { completedAt: { not: null } },
-      { canceledAt: { not: null } },
-      { archivedAt: { not: null } },
-      { deletedAt: { not: null } },
-    ],
-  },
-} satisfies Prisma.RunWhereInput
-
 /** Most auto-ended Executions that get a server-written checkpoint per pass. */
 const RECONCILE_CHECKPOINT_LIMIT = 50
 
@@ -253,7 +242,7 @@ export function buildServerRecoveryReport(
 }
 
 /**
- * Returns the ids probed as stale or closed (at most 50); the caller writes
+ * Returns the ids probed as stale (at most 50); the caller writes
  * their end checkpoints after the transaction commits.
  *
  * Reconciliation runs on the read paths behind the live view (list and
@@ -308,10 +297,9 @@ export async function reconcile(
       },
     ],
   } satisfies Prisma.ExecutionWhereInput
-  const closed = {
-    ...open,
-    run: { ...sessionRun, ...closedIssue },
-  } satisfies Prisma.ExecutionWhereInput
+  // Closing an Issue never ends its workers (PROJ-107): a live Execution
+  // stops on its own report, its stop signal or silence, never because the
+  // Issue closed, so its delegation token keeps working until it finishes.
   const lostCutoff = timestamp - 600n
   const lostBinding = {
     tenantId,
@@ -359,9 +347,7 @@ export async function reconcile(
   const hasBindingQueries = Boolean(tx.executionRuntimeBinding)
   const pending = await tx.execution.findMany({
     where: {
-      OR: hasBindingQueries
-        ? [stale, closed, lostBinding, terminalBinding]
-        : [stale, closed],
+      OR: hasBindingQueries ? [stale, lostBinding, terminalBinding] : [stale],
     },
     select: { id: true },
     take: RECONCILE_CHECKPOINT_LIMIT,
@@ -379,17 +365,6 @@ export async function reconcile(
         'auto-ended',
         'No server activity for one hour.'
       ),
-    },
-  })
-  const closedEnded = await tx.execution.updateMany({
-    where: closed,
-    data: {
-      status: 'cancelled',
-      sessionOutcome: 'cancelled',
-      finishedAt: timestamp,
-      updatedAt: timestamp,
-      reportSummary: 'Ended because the issue is closed.',
-      terminationReason: formatEndReason('auto-ended', 'The issue was closed.'),
     },
   })
   // Return only Executions that this call actually ended, never racing candidates.
@@ -630,7 +605,7 @@ export async function reconcile(
       }
     }
   }
-  if (staleEnded.count + closedEnded.count > 0) {
+  if (staleEnded.count > 0) {
     const nonBindingIds = pending
       .map((row) => row.id)
       .filter((id) => !bindingCandidateIds.has(id))

@@ -1,4 +1,8 @@
-import { assertDecisionApprovalAllowed } from './delivery.decision-approval.js'
+import {
+  assertDecisionApprovalAllowed,
+  NOT_A_PERSON,
+  type DecisionCaller,
+} from './delivery.decision-approval.js'
 import { getError, type ProjectsError } from '../../http/errors.js'
 import { generateId } from '../../platform/ids.js'
 import { nowUnixSeconds, toDbUnixSeconds } from '../../platform/timestamps.js'
@@ -86,7 +90,7 @@ export async function createScopedDecision(
   organizationId: string,
   scope: Scope,
   body: CreateScopedDecisionBody,
-  options: { agentCaller?: boolean; actorUserId?: string | null } = {}
+  options: DecisionCaller = NOT_A_PERSON
 ): Promise<ServiceResult<SerializedDecision>> {
   const tenant = await resolveEnabledTenant(organizationId)
   if (tenant.error !== null) return { data: null, error: tenant.error }
@@ -109,6 +113,7 @@ export async function createScopedDecision(
     status: body.status,
     executionId: body.executionId,
     agentCaller: options.agentCaller,
+    verifiedPersonId: options.verifiedPersonId,
   })
   if (approval !== null) return { data: null, error: approval }
   if (body.status === 'superseded') {

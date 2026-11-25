@@ -31,22 +31,27 @@ describe('agent session activity repository', () => {
       data: { lastServerActivityAt: expect.any(BigInt) },
     })
   })
-  it('expires only open tenant-owned executions at the cutoff and ends closed-issue work', async () => {
+  it('expires only open tenant-owned executions at the cutoff and never ends work because its issue closed (PROJ-107)', async () => {
     const update = vi.fn().mockResolvedValue({ count: 1 })
     const tx = {
       execution: {
         updateMany: update,
-        findMany: vi
-          .fn()
-          .mockResolvedValue([{ id: 'stale' }, { id: 'closed' }]),
+        findMany: vi.fn().mockResolvedValue([{ id: 'stale' }]),
       },
     } as unknown as Prisma.TransactionClient
     const ended = await reconcile(tx, 'tenant', 10_000n)
-    expect(ended).toEqual(['stale', 'closed'])
+    expect(ended).toEqual(['stale'])
     expect(tx.execution.findMany).toHaveBeenCalledWith(
       expect.objectContaining({ take: 50, select: { id: true } })
     )
-    const [expired, closed] = update.mock.calls.map(([input]) => input)
+    const [expired] = update.mock.calls.map(([input]) => input)
+    // One update only: the stale one. No update targets a closed issue.
+    expect(update).toHaveBeenCalledTimes(1)
+    expect(
+      JSON.stringify(update.mock.calls, (_k, v) =>
+        typeof v === 'bigint' ? v.toString() : v
+      )
+    ).not.toContain('completedAt')
     expect(expired.where).toEqual({
       tenantId: 'tenant',
       run: { executions: { some: { sessionTitle: { not: null } } } },
@@ -87,24 +92,8 @@ describe('agent session activity repository', () => {
       sessionOutcome: 'cancelled',
       finishedAt: 10_000n,
     })
-    expect(closed.where).toMatchObject({
-      tenantId: 'tenant',
-      finishedAt: null,
-      run: {
-        issue: {
-          OR: [
-            { completedAt: { not: null } },
-            { canceledAt: { not: null } },
-            { archivedAt: { not: null } },
-            { deletedAt: { not: null } },
-          ],
-        },
-      },
-    })
-    expect(closed.data.reportSummary).toBe('Ended because the issue is closed.')
     // Server-written reasons, so the UI never infers auto-end from summary text.
     expect(expired.data.terminationReason).toMatch(/^auto-ended: /)
-    expect(closed.data.terminationReason).toMatch(/^auto-ended: /)
     expect(expired.data).not.toHaveProperty('lastServerActivityAt')
     expect(expired.where).not.toHaveProperty('id')
   })
@@ -240,7 +229,7 @@ describe('agent session activity repository', () => {
     const whereArg = findMany.mock.calls[0]?.[0]?.where as {
       OR: unknown[]
     }
-    const lostBranch = whereArg.OR[2] as {
+    const lostBranch = whereArg.OR[1] as {
       AND: unknown[]
       runtimeBinding: { is: { provider?: unknown; OR: unknown[] } }
     }
@@ -323,7 +312,6 @@ describe('agent session activity repository', () => {
     const bindingExecUpdate = vi
       .fn()
       .mockResolvedValueOnce({ count: 0 }) // stale
-      .mockResolvedValueOnce({ count: 0 }) // closed
       .mockResolvedValueOnce({ count: 0 }) // lost candidate raced
       .mockResolvedValueOnce({ count: 0 }) // terminal candidate raced
     const findMany = vi
@@ -371,14 +359,15 @@ describe('agent session activity repository', () => {
     const partialUpdate = vi
       .fn()
       .mockResolvedValueOnce({ count: 1 }) // stale updated 1 of 2
-      .mockResolvedValueOnce({ count: 0 }) // closed updated 0
     const partialTx = {
       execution: {
         updateMany: partialUpdate,
         findMany: partialFindMany,
       },
     } as unknown as Prisma.TransactionClient
-    expect(await reconcile(partialTx, 'tenant', 10_000n)).toEqual(['ended_here'])
+    expect(await reconcile(partialTx, 'tenant', 10_000n)).toEqual([
+      'ended_here',
+    ])
     expect(partialFindMany).toHaveBeenLastCalledWith({
       where: {
         tenantId: 'tenant',

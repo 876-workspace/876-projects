@@ -828,6 +828,7 @@ export async function createDecision(req: Request, res: Response) {
       {
         agentCaller: agentCaller(req, res),
         actorUserId: actorUserId(req, res),
+        verifiedPersonId: getSessionUserId(res),
       }
     ),
     201
@@ -856,6 +857,7 @@ export async function createPlanDecision(req: Request, res: Response) {
       {
         agentCaller: agentCaller(req, res),
         actorUserId: actorUserId(req, res),
+        verifiedPersonId: getSessionUserId(res),
       }
     ),
     201
@@ -884,6 +886,7 @@ export async function createPhaseDecision(req: Request, res: Response) {
       {
         agentCaller: agentCaller(req, res),
         actorUserId: actorUserId(req, res),
+        verifiedPersonId: getSessionUserId(res),
       }
     ),
     201
@@ -973,6 +976,7 @@ export async function updateDecision(req: Request, res: Response) {
       {
         agentCaller: agentCaller(req, res),
         actorUserId: actorUserId(req, res),
+        verifiedPersonId: getSessionUserId(res),
       }
     )
   )
@@ -1069,7 +1073,10 @@ export async function importPlan(req: Request, res: Response) {
   const body = planImportInputSchema.parse(req.body)
   return sendProjectsResult(
     res,
-    await importPlanningFolder(params.organizationId, params.projectId, body)
+    await importPlanningFolder(params.organizationId, params.projectId, {
+      ...body,
+      verifiedPersonId: agentCaller(req, res) ? null : getSessionUserId(res),
+    })
   )
 }
 
@@ -1779,6 +1786,11 @@ export async function finalizeRun(req: Request, res: Response) {
       : runFinalizeBodySchema.parse(req.body)
   return sendProjectsResult(
     res,
-    await finalizeRunService(params.organizationId, params.runId, body)
+    await finalizeRunService(
+      params.organizationId,
+      params.runId,
+      body,
+      { verifiedPersonId: agentCaller(req, res) ? null : getSessionUserId(res) }
+    )
   )
 }

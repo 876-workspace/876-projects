@@ -9,9 +9,9 @@ Orchestrator: one session on hz-main. Workers edit and report; the orchestrator 
 | 2 Docs publishing | — | neon xhigh (agy) | hz-main | committed |
 | DB 1 Rules and IDs | — | claude-sonnet (high) | hz-main | committed |
 | DB 2 Census | — | neon xhigh | hz-main | done; owner answers pending |
-| 3 Data model | DB 1 | neon xhigh (agy1), after Sonnet and agy2 | hz-main | finishing; wip commits unreviewed |
-| 4 Decisions and glossary | 3 | claude-sonnet (high) | foxy-boxy | not started |
-| 5 One Brief | 3 | claude-sonnet (high) | hz-main | not started |
+| 3 Data model | DB 1 | neon xhigh | hz-main | committed; fixes in fix-01-03 next |
+| 4 Decisions and glossary | 3 | neon xhigh, agy Sonnet | hz-main | committed b4e8480f after four reviews |
+| 5 One Brief | 3 | neon xhigh, agy Sonnet | hz-main | committed b4e8480f after four reviews |
 | 6 Module pages | 3 | claude-sonnet (high) | hz-main | not started |
 | 9 Contract words | — | neon xhigh (agy3) | foxy-boxy, c582cd0c1 | customers done; 8 resources and full typecheck left |
 | INV-218 to 222 | — | neon xhigh (agy3) | foxy-boxy, fix/invoice-survey-defects | agy3 quota ended; relaunch timer 06:32 UTC on foxy-boxy |

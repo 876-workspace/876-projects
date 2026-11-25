@@ -3489,6 +3489,15 @@ export const verificationCreateSchema = z
     run: deliveryRunRef('Run ID.'),
     name: trimmedString.max(300).describe('Check name.'),
     kind: deliveryCheckKinds.describe('Check kind.'),
+    subject: z
+      .strictObject({
+        type: z.enum(['statement', 'example']),
+        id: trimmedString.max(200),
+      })
+      .optional()
+      .describe(
+        'Prove one agreed statement or example instead of the Run. The latest result for it decides whether it shows as verified.'
+      ),
     level: deliveryStatusField(deliveryCheckLevels, 'Check runner level.'),
     command: z.string().max(2000).optional().describe('Reproducing command.'),
     stepId: deliveryExecutionIdField('Verified Step ID.'),

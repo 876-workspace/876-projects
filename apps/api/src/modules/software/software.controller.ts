@@ -106,7 +106,8 @@ export async function detail(req: Request, res: Response) {
   const result = await service.detail(
     params.organizationId,
     params.projectId,
-    params.entityRef
+    params.entityRef,
+    actorFromRequest(req, res)
   )
   return sendProjectsResult(res, result)
 }
@@ -118,7 +119,8 @@ export async function relate(req: Request, res: Response) {
     params.organizationId,
     params.projectId,
     params.entityRef,
-    body
+    body,
+    actorFromRequest(req, res)
   )
   return sendProjectsResult(res, result, 201)
 }
