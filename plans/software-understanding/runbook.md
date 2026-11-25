@@ -70,3 +70,11 @@ All quota goes to this plan's work in 876-projects: finish and accept Phases 4 a
 | PROJ-166 | Project manifest names the organization the API uses | Phases 1 to 3 fixes, with PROJ-137 |
 | PROJ-167 | Daemon registers workers as observers without invalid-request errors | batch after Phase 12 |
 | (plan finding) | `isPlanCompleted` treats any completed Run as a finished Plan | fixed in the Phases 4 and 5 third round |
+
+## State, 25 November about 10:00 UTC (orchestrator: claude on hz-main, after claude2 ran out)
+- Committed, not pushed: b4e8480f Phases 4 and 5 (four review rounds); 462579aa Phases 1 to 3 fixes (one agy Neon review, its 22 findings fixed by Sonnet medium). Owed: a second independent review of 462579aa (references/launch/review-01-03.md, point it at the commit) on agy Gemini after the reset.
+- Quota: agy Gemini weekly 1-5% on all three accounts until Mon 30 Nov ~20:00 UTC; agy Claude spent (agy1 to 28 Nov, agy2 to 2 Dec, agy3 low). Owner allows the orchestrator's own Sonnet medium sub-agents when agy is out (no MCP calls, no commits).
+- Owner decisions to raise once at the end: the English framing string at cli/src/daemon/delegations.ts:506 needs a guidance-seed text; confirm hosted identity accepts the web accessToken in verifySessionToken and resolves sessions by user and organization (local identity is single-organization); delete or wire migrateBusinessRulePagesToStatements; plan import under a 'human' policy creates unverified callers' Decisions as proposed.
+- Phase 11 route list: reports/fix-01-03-report.md (item 2) plus software.obligation-routes.ts.
+- End-of-plan batch adds: the four Phase 4-5 nits in reports/review-04-05-4-report.md; Prettier noise in knowledge.integration.test.ts; API typecheck 245 (was 242).
+- Next: Phase 6 (briefs/06-module-pages.md).
