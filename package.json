@@ -21,6 +21,7 @@
     "test:issues-browser": "vitest run --config vitest.issues-browser.config.ts",
     "check:instructions": "node scripts/check-instructions.mjs",
     "check:database": "node scripts/check-database-schema.mjs",
+    "test:scripts": "node --test scripts/check-database-schema.test.mjs scripts/guard-migrate.test.mjs",
     "agent-tools:build": "node scripts/agent-tools/build.mjs",
     "verify:extension-slots": "node scripts/verify-extension-slots.mjs",
     "check:architecture": "node scripts/check-api-workspace.mjs",

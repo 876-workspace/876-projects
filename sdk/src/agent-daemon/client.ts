@@ -1,6 +1,8 @@
 import { spawn } from 'node:child_process'
 import { randomUUID } from 'node:crypto'
 import { createConnection } from 'node:net'
+import { tmpdir } from 'node:os'
+import { isAbsolute, relative, resolve } from 'node:path'
 
 import {
   createFrameReader,
@@ -110,6 +112,31 @@ export function daemonSpawnCommand(
   )
 }
 
+function isInsideDir(target: string, parent: string): boolean {
+  const rel = relative(resolve(parent), resolve(target))
+  return rel === '' || (!rel.startsWith('..') && !isAbsolute(rel))
+}
+
+/**
+ * True when this daemon is isolated to a test or temporary directory and must
+ * stay inside the caller's cgroup instead of escaping into a peer host scope.
+ * A real custom-HOME profile pointing `PROJECTS_DAEMON_DIR` at the host's
+ * daemon directory (for example `/root/.876/daemon`) is NOT isolated and keeps
+ * its transient systemd scope.
+ */
+function isIsolatedDaemonEnv(env: Record<string, string | undefined>): boolean {
+  const scopeFlag = env.PROJECTS_DAEMON_SCOPE?.trim().toLowerCase()
+  if (scopeFlag === 'off' || scopeFlag === '0' || scopeFlag === 'false')
+    return true
+  if (env.VITEST || env.NODE_ENV === 'test') return true
+  const customDir = env.PROJECTS_DAEMON_DIR?.trim()
+  if (!customDir) return false
+  if (isInsideDir(customDir, tmpdir())) return true
+  const envTmp = env.TMPDIR?.trim()
+  if (envTmp && isInsideDir(customDir, envTmp)) return true
+  return false
+}
+
 /**
  * A client for the running daemon, starting one when none answers. Fails open:
  * returns null when the daemon is disabled or does not come up in time.
@@ -122,6 +149,8 @@ export async function ensureDaemon(options: {
   startTimeoutMs?: number
   /** Override systemd scope detection (primarily for tests). */
   scopeSupport?: ScopeSupport
+  /** Override scope-support detector while exercising isolation gates (for tests). */
+  detectScope?: (env: Record<string, string | undefined>) => ScopeSupport
   /** Override child spawn (primarily for tests). */
   spawn?: typeof spawn
 }): Promise<DaemonClient | null> {
@@ -139,9 +168,9 @@ export async function ensureDaemon(options: {
   const support =
     options.scopeSupport !== undefined
       ? options.scopeSupport
-      : env.PROJECTS_DAEMON_DIR
+      : isIsolatedDaemonEnv(env)
         ? null
-        : detectScopeSupport(env)
+        : (options.detectScope ?? detectScopeSupport)(env)
   const launchDirect = () => {
     try {
       const direct = spawnFn(process.execPath, [options.daemonEntry], {

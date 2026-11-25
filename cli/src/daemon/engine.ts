@@ -140,6 +140,8 @@ export type EngineTiming = {
   reportStableMs: number
   /** Finalized entries stay available to `wait` this long. */
   retainMs: number
+  /** How long a queued launch keeps waiting when an --after dependency cannot be read from the server. */
+  dependencyUnreadableMs: number
 }
 export const DEFAULT_TIMING: EngineTiming = {
   pollMs: 2000,
@@ -154,6 +156,7 @@ export const DEFAULT_TIMING: EngineTiming = {
   killGraceMs: 10_000,
   reportStableMs: 60_000,
   retainMs: 24 * 3_600_000,
+  dependencyUnreadableMs: 10 * 60_000,
 }
 
 /**
@@ -271,6 +274,31 @@ type Waiter = {
 }
 
 const isTerminal = (entry: Entry) => entry.phase === 'finalized'
+const TERMINAL_REMOTE_STATUSES = new Set([
+  'exited',
+  'lost',
+  'startup_failed',
+  'cancelled',
+])
+
+function isRemoteSessionTerminal(session: AgentSession): boolean {
+  return (
+    session.endedAt != null ||
+    session.state === 'ended' ||
+    (session.processStatus != null &&
+      TERMINAL_REMOTE_STATUSES.has(session.processStatus))
+  )
+}
+
+type DepLookup =
+  | { state: 'terminal' }
+  | { state: 'running' }
+  | { state: 'not_found'; reason: string }
+  | { state: 'unreadable'; reason: string }
+
+/** A worker is launched here or attached to a Brief or parent Execution; a root session is not. */
+const isWorker = (entry: Entry) =>
+  entry.managed || !!entry.parentExecutionId || !!entry.briefId
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
 
 /** Owns the watched and managed processes and their lifecycle to the API. */
@@ -353,8 +381,22 @@ export class Engine {
   >()
   private waiters: Waiter[] = []
   private routeEvents: DaemonEvent[] = []
-  private admitRunning: Promise<void> | null = null
-  private admitAgain = false
+  /** Entries first discovered only via PID scan, before an explicit hook/attach registration. */
+  private readonly scanOnlyEntries = new Set<string>()
+  /** Secondary PIDs (e.g., harness child under a tmux pane or managed launcher) mapped to their Execution. */
+  private readonly pidExecutionAliases = new Map<string, string>()
+  /** Remote --after dependencies already confirmed terminal on the server (immutable). */
+  private readonly endedRemoteDeps = new Set<string>()
+  /** Shared in-flight remote dependency lookups, keyed by Execution ID. */
+  private readonly depInFlight = new Map<string, Promise<DepLookup>>()
+  /** When an unreadable remote dependency first failed to read, keyed by `entryId\0depId`. */
+  private readonly depUnreadableSince = new Map<string, number>()
+  /** Queued entries currently inside their spawn critical section (reserves worker slots synchronously). */
+  private readonly spawning = new Set<string>()
+  /** Queued entries currently being evaluated by `admitEntry`. */
+  private readonly admittingEntries = new Set<string>()
+  /** Queued entries that requested a re-check while `admitEntry` was in flight. */
+  private readonly admitEntryAgain = new Set<string>()
   private stopped = false
 
   constructor(private readonly options: EngineOptions) {
@@ -374,7 +416,10 @@ export class Engine {
   }
 
   private byExecution(executionId: string) {
-    return this.entries().find((entry) => entry.executionId === executionId)
+    return (
+      this.state.entries[`exec:${executionId}`] ??
+      this.entries().find((entry) => entry.executionId === executionId)
+    )
   }
 
   /** Replays the journal against reality, then starts the loops. */
@@ -538,7 +583,9 @@ export class Engine {
           entry.pid === pid &&
           entry.startTime === startTime &&
           entry.executionId !== null
-      )?.executionId ?? null
+      )?.executionId ??
+      this.pidExecutionAliases.get(`pid:${pid}:${startTime}`) ??
+      null
     )
   }
 
@@ -588,8 +635,73 @@ export class Engine {
 
   // --- registration -------------------------------------------------------
 
-  async register(params: WatchRegisterParams) {
+  async register(
+    params: WatchRegisterParams,
+    options: { fromScan?: boolean } = {}
+  ) {
+    const fromScan = options.fromScan ?? false
     const id = `pid:${params.pid}:${params.startTime}`
+    const liveByExec = params.executionId
+      ? this.byExecution(params.executionId)
+      : undefined
+    const existingLiveByExec =
+      liveByExec &&
+      (liveByExec.phase === 'running' || liveByExec.phase === 'queued')
+        ? liveByExec
+        : undefined
+    const managedByPid = this.entries().find(
+      (entry) =>
+        entry.managed &&
+        (entry.phase === 'running' || entry.phase === 'queued') &&
+        entry.pid === params.pid &&
+        entry.startTime === params.startTime
+    )
+
+    // Never create a duplicate `pid:...` entry for a worker that is already tracked
+    // (managed `exec:<id>` or attached under another PID such as a tmux pane shell).
+    const dedupTarget =
+      existingLiveByExec && existingLiveByExec.id !== id
+        ? existingLiveByExec
+        : managedByPid
+    if (dedupTarget) {
+      if (params.executionId && params.executionId === dedupTarget.executionId)
+        this.pidExecutionAliases.set(id, params.executionId)
+      const sameExecution =
+        !params.executionId || params.executionId === dedupTarget.executionId
+      if (!sameExecution) return
+      const isT3 = Boolean(
+        params.t3Thread ||
+          dedupTarget.t3Thread ||
+          params.threadRef ||
+          dedupTarget.threadRef
+      )
+      let resolvedThreadRef = params.threadRef ?? dedupTarget.threadRef ?? null
+      if (isT3 && !resolvedThreadRef && this.options.resolveT3Thread) {
+        resolvedThreadRef = await this.options
+          .resolveT3Thread(params.cwd)
+          .catch(() => null)
+      }
+      const patch: Partial<Entry> = {}
+      if (params.nativeRef && !dedupTarget.nativeRef)
+        patch.nativeRef = params.nativeRef
+      if (isT3 && !dedupTarget.t3Thread) patch.t3Thread = true
+      if (resolvedThreadRef && !dedupTarget.threadRef)
+        patch.threadRef = resolvedThreadRef
+      if (Object.keys(patch).length > 0)
+        await this.record({
+          type: 'watch.registered',
+          id: dedupTarget.id,
+          patch,
+        })
+      const latest = this.state.entries[dedupTarget.id] ?? dedupTarget
+      if (latest.executionId && !latest.managed) {
+        if (!this.bound.has(latest.id)) await this.ensureBinding(latest)
+        else if (patch.t3Thread || patch.threadRef)
+          await this.attachT3Binding(latest)
+      }
+      return
+    }
+
     const known = this.state.entries[id]
     const isT3 = Boolean(
       params.t3Thread || known?.t3Thread || params.threadRef || known?.threadRef
@@ -601,12 +713,37 @@ export class Engine {
         .catch(() => null)
     }
     if (known) {
+      // An in-process sub-agent or sub-session sharing a root harness PID must never
+      // overwrite the root session or flip it into a counted worker.
+      const differentExecution = Boolean(
+        params.executionId &&
+          known.executionId &&
+          params.executionId !== known.executionId
+      )
+      const differentNative = Boolean(
+        params.nativeRef &&
+          known.nativeRef &&
+          params.nativeRef !== known.nativeRef
+      )
+      const childOfKnown = Boolean(
+        params.parentExecutionId &&
+          known.executionId &&
+          params.parentExecutionId === known.executionId
+      )
+      if (differentExecution || differentNative || childOfKnown) return
+
+      const canUpgradeFromScan = !fromScan && this.scanOnlyEntries.has(id)
+      if (!fromScan) this.scanOnlyEntries.delete(id)
+
       const patch: Partial<Entry> = {}
       if (params.executionId && !known.executionId)
         patch.executionId = params.executionId
-      if (params.parentExecutionId && !known.parentExecutionId)
-        patch.parentExecutionId = params.parentExecutionId
-      if (params.briefId && !known.briefId) patch.briefId = params.briefId
+      if (canUpgradeFromScan) {
+        if (params.parentExecutionId && !known.parentExecutionId)
+          patch.parentExecutionId = params.parentExecutionId
+        if (params.briefId && !known.briefId) patch.briefId = params.briefId
+      }
+      if (params.nativeRef && !known.nativeRef) patch.nativeRef = params.nativeRef
       if (isT3 && !known.t3Thread) patch.t3Thread = true
       if (resolvedThreadRef && !known.threadRef)
         patch.threadRef = resolvedThreadRef
@@ -621,6 +758,7 @@ export class Engine {
       return
     }
     const baseline = await captureBaseline(params.cwd)
+    if (fromScan) this.scanOnlyEntries.add(id)
     const entry: Entry = {
       id,
       managed: false,
@@ -717,12 +855,17 @@ export class Engine {
   private async markSharedTree(entry: Entry) {
     const root = entry.baseline?.root
     if (!root) return
-    for (const other of this.entries())
+    for (const other of this.entries()) {
+      if (other.id === entry.id || other.phase !== 'running') continue
+      if (entry.executionId && other.executionId === entry.executionId) continue
       if (
-        other.id !== entry.id &&
-        other.phase === 'running' &&
-        other.baseline?.root === root
+        entry.pid !== null &&
+        entry.startTime !== null &&
+        other.pid === entry.pid &&
+        other.startTime === entry.startTime
       )
+        continue
+      if (other.baseline?.root === root)
         for (const target of [entry, other])
           if (!target.sharedTree)
             await this.record({
@@ -730,6 +873,7 @@ export class Engine {
               id: target.id,
               patch: { sharedTree: true },
             })
+    }
   }
 
   // --- managed launches ---------------------------------------------------
@@ -807,7 +951,7 @@ export class Engine {
     this.launchEnv.set(id, params.env)
     if (tapRuntime) this.launchTapRuntime.set(id, tapRuntime)
     await this.record({ type: 'launch.requested', id, entry })
-    await this.admitQueued()
+    await this.admitEntry(entry)
     const current = this.state.entries[id]!
     return {
       accepted: true,
@@ -860,98 +1004,428 @@ export class Engine {
     })
   }
 
+  /** Distinct running workers, deduplicated by executionId and (pid, startTime). */
+  private runningWorkerCount(): number {
+    const seenExec = new Set<string>()
+    const seenPid = new Set<string>()
+    let count = 0
+    for (const entry of this.entries()) {
+      if (!isWorker(entry) || entry.phase !== 'running') continue
+      const execKey = entry.executionId
+      const pidKey =
+        entry.pid !== null && entry.startTime !== null
+          ? `${entry.pid}:${entry.startTime}`
+          : null
+      if ((execKey && seenExec.has(execKey)) || (pidKey && seenPid.has(pidKey)))
+        continue
+      if (execKey) seenExec.add(execKey)
+      if (pidKey) seenPid.add(pidKey)
+      count += 1
+    }
+    return count
+  }
+
+  private async setQueuedReason(entry: Entry, reason: string) {
+    if (this.queuedReason.get(entry.id) === reason) return
+    this.queuedReason.set(entry.id, reason)
+    await this.record({
+      type: 'launch.queued',
+      id: entry.id,
+      message: reason,
+    })
+  }
+
+  private clearDependencyTimers(entryId: string) {
+    const prefix = `${entryId}\0`
+    for (const key of this.depUnreadableSince.keys())
+      if (key.startsWith(prefix)) this.depUnreadableSince.delete(key)
+  }
+
+  private checkCapacity(entry: Entry, availableMb: number, extraSpawning = 0) {
+    const now = this.now()
+    const running = this.entries().filter(
+      (other) => other.managed && other.phase === 'running'
+    )
+    const spawningReserve = [...this.spawning]
+      .filter((id) => id !== entry.id)
+      .reduce(
+        (total, id) =>
+          total +
+          (this.state.entries[id]?.launch?.minMemoryMb ??
+            DEFAULT_MIN_MEMORY_MB),
+        0
+      )
+    return decideAdmission({
+      minMemoryMb: entry.launch!.minMemoryMb,
+      availableMb,
+      // A worker that just started has not used its memory yet.
+      reservedMb:
+        running
+          .filter(
+            (other) =>
+              other.spawnedAt !== null &&
+              now - other.spawnedAt < NEW_WORKER_RESERVE_MS
+          )
+          .reduce(
+            (total, other) =>
+              total + (other.launch?.minMemoryMb ?? DEFAULT_MIN_MEMORY_MB),
+            0
+          ) + spawningReserve,
+      ...(this.options.maxWorkers
+        ? {
+            workers: {
+              running: this.runningWorkerCount() + extraSpawning,
+              max: this.options.maxWorkers,
+            },
+          }
+        : {}),
+      after: [],
+      isTerminal: () => true,
+    })
+  }
+
+  private evaluateDependencies(
+    entry: Entry,
+    remoteStatuses: ReadonlyMap<string, DepLookup>
+  ):
+    | { status: 'ready' }
+    | { status: 'wait'; reason: string }
+    | { status: 'fail'; reason: string } {
+    const now = this.now()
+    const waitingParts: string[] = []
+    for (const depId of entry.launch!.after) {
+      const key = `${entry.id}\0${depId}`
+      const local = this.byExecution(depId)
+      if (local) {
+        this.depUnreadableSince.delete(key)
+        if (!isTerminal(local)) waitingParts.push(depId)
+        continue
+      }
+      const remote = remoteStatuses.get(depId)
+      if (remote?.state === 'terminal') {
+        this.depUnreadableSince.delete(key)
+        continue
+      }
+      if (remote?.state === 'running') {
+        this.depUnreadableSince.delete(key)
+        waitingParts.push(depId)
+        continue
+      }
+      if (remote?.state === 'not_found') {
+        this.depUnreadableSince.delete(key)
+        return {
+          status: 'fail',
+          reason: `Dependency ${depId} does not exist: ${remote.reason}`,
+        }
+      }
+      const reason = remote?.reason ?? 'Projects API unreachable'
+      const since = this.depUnreadableSince.get(key) ?? now
+      this.depUnreadableSince.set(key, since)
+      if (now - since >= this.timing.dependencyUnreadableMs) {
+        this.depUnreadableSince.delete(key)
+        return {
+          status: 'fail',
+          reason: `Dependency ${depId} remained unreadable for ${Math.round(this.timing.dependencyUnreadableMs / 1000)}s: ${reason}`,
+        }
+      }
+      waitingParts.push(`${depId} (cannot read from server: ${reason})`)
+    }
+    if (waitingParts.length > 0)
+      return { status: 'wait', reason: `waiting for ${waitingParts.join(', ')}` }
+    return { status: 'ready' }
+  }
+
   async admitQueued() {
     if (this.stopped || this.options.machine?.isDraining) return
-    if (this.admitRunning) {
-      this.admitAgain = true
-      await this.admitRunning
+    const queued = this.entries().filter(
+      (entry) => entry.phase === 'queued' && entry.launch
+    )
+    if (queued.length === 0) return
+    // Deduplicate and resolve all remote --after dependencies once in parallel
+    // without holding any admission lock across network I/O.
+    const remoteIds = new Set<string>()
+    for (const entry of queued)
+      for (const depId of entry.launch!.after)
+        if (!this.byExecution(depId)) remoteIds.add(depId)
+    const prefetched = await this.resolveRemoteDependencies([...remoteIds])
+    if (this.stopped || this.options.machine?.isDraining) return
+    for (const entry of queued) {
+      if (this.stopped || this.options.machine?.isDraining) return
+      if (entry.phase !== 'queued' || !entry.launch) continue
+      await this.admitEntry(entry, prefetched)
+    }
+  }
+
+  private async admitEntry(
+    entry: Entry,
+    prefetchedRemote?: ReadonlyMap<string, DepLookup>
+  ) {
+    if (this.stopped || this.options.machine?.isDraining) return
+    if (entry.phase !== 'queued' || !entry.launch) return
+    if (this.spawning.has(entry.id)) return
+    if (this.admittingEntries.has(entry.id)) {
+      this.admitEntryAgain.add(entry.id)
       return
     }
-    const run = async () => {
+    this.admittingEntries.add(entry.id)
+    try {
+      let usePrefetched = prefetchedRemote
       do {
-        this.admitAgain = false
-        for (const entry of this.entries()) {
-          if (this.stopped || this.options.machine?.isDraining) return
-          if (entry.phase !== 'queued' || !entry.launch) continue
-          const now = this.now()
-          const running = this.entries().filter(
-            (other) => other.managed && other.phase === 'running'
-          )
-          const admission = decideAdmission({
-            minMemoryMb: entry.launch.minMemoryMb,
-            availableMb: await availableMemoryMb(this.options.readMeminfo),
-            // A worker that just started has not used its memory yet.
-            reservedMb: running
-              .filter(
-                (other) =>
-                  other.spawnedAt !== null &&
-                  now - other.spawnedAt < NEW_WORKER_RESERVE_MS
-              )
-              .reduce(
-                (total, other) =>
-                  total + (other.launch?.minMemoryMb ?? DEFAULT_MIN_MEMORY_MB),
-                0
-              ),
-            ...(this.options.maxWorkers
-              ? {
-                  workers: {
-                    running: running.length,
-                    max: this.options.maxWorkers,
-                  },
-                }
-              : {}),
-            after: entry.launch.after,
-            isTerminal: (executionId) => {
-              const dependency = this.byExecution(executionId)
-              return !dependency || isTerminal(dependency)
-            },
+        this.admitEntryAgain.delete(entry.id)
+        if (this.stopped || this.options.machine?.isDraining) return
+        if (entry.phase !== 'queued' || !entry.launch) return
+        const missingRemote = entry.launch.after.filter(
+          (depId) => !this.byExecution(depId) && !usePrefetched?.has(depId)
+        )
+        const remote =
+          missingRemote.length > 0
+            ? new Map<string, DepLookup>([
+                ...(usePrefetched ?? []),
+                ...(await this.resolveRemoteDependencies(missingRemote)),
+              ])
+            : (usePrefetched ?? new Map<string, DepLookup>())
+        usePrefetched = undefined
+        if (this.stopped || this.options.machine?.isDraining) return
+        if (entry.phase !== 'queued' || !entry.launch) return
+
+        const deps = this.evaluateDependencies(entry, remote)
+        if (deps.status === 'fail') {
+          await this.markExited(entry, {
+            cause: 'dependency-failed',
+            detail: deps.reason,
           })
-          if (admission.admit) {
-            if (entry.executionId) {
-              const session = await this.options
-                .api()
-                ?.session(entry.executionId)
-                .catch(() => null)
-              if (session) {
-                const cancelReason = serverCancellationReason(session)
-                if (
-                  cancelReason ||
-                  session.endedAt != null ||
-                  session.state === 'ended'
-                ) {
-                  await this.cancel(
-                    entry.executionId,
-                    cancelReason ?? 'Execution already ended on server'
-                  )
-                  continue
-                }
-              }
+          return
+        }
+        if (deps.status === 'wait') {
+          await this.setQueuedReason(entry, deps.reason)
+          continue
+        }
+
+        const availableMb = await availableMemoryMb(this.options.readMeminfo)
+        if (this.stopped || this.options.machine?.isDraining) return
+        if (entry.phase !== 'queued' || !entry.launch) return
+
+        const capacity = this.checkCapacity(
+          entry,
+          availableMb,
+          this.spawning.size
+        )
+        if (!capacity.admit) {
+          await this.setQueuedReason(entry, capacity.reason)
+          continue
+        }
+
+        if (entry.executionId) {
+          const session = await this.options
+            .api()
+            ?.session(entry.executionId)
+            .catch(() => null)
+          if (this.stopped || this.options.machine?.isDraining) return
+          if (entry.phase !== 'queued' || !entry.launch) return
+          if (session) {
+            const cancelReason = serverCancellationReason(session)
+            if (
+              cancelReason ||
+              session.endedAt != null ||
+              session.state === 'ended'
+            ) {
+              await this.cancel(
+                entry.executionId,
+                cancelReason ?? 'Execution already ended on server'
+              )
+              return
             }
-            await this.spawn(entry)
-          } else if (this.queuedReason.get(entry.id) !== admission.reason) {
-            this.queuedReason.set(entry.id, admission.reason)
-            await this.record({
-              type: 'launch.queued',
-              id: entry.id,
-              message: admission.reason,
-            })
           }
         }
-      } while (this.admitAgain && !this.stopped && !this.options.machine?.isDraining)
+
+        // Synchronous critical gate: no await between re-checking state/capacity
+        // and reserving the spawning slot.
+        if (this.stopped || this.options.machine?.isDraining) return
+        if (entry.phase !== 'queued' || !entry.launch) return
+        if (this.spawning.has(entry.id)) return
+        const recheckDeps = this.evaluateDependencies(entry, remote)
+        if (recheckDeps.status !== 'ready') {
+          if (recheckDeps.status === 'fail') {
+            await this.markExited(entry, {
+              cause: 'dependency-failed',
+              detail: recheckDeps.reason,
+            })
+            return
+          }
+          await this.setQueuedReason(entry, recheckDeps.reason)
+          continue
+        }
+        const recheckCap = this.checkCapacity(
+          entry,
+          availableMb,
+          this.spawning.size
+        )
+        if (!recheckCap.admit) {
+          await this.setQueuedReason(entry, recheckCap.reason)
+          continue
+        }
+        this.spawning.add(entry.id)
+        try {
+          await this.spawn(entry)
+        } finally {
+          this.spawning.delete(entry.id)
+        }
+        return
+      } while (
+        this.admitEntryAgain.has(entry.id) &&
+        !this.stopped &&
+        !this.options.machine?.isDraining &&
+        entry.phase === 'queued'
+      )
+    } finally {
+      this.admittingEntries.delete(entry.id)
+      this.admitEntryAgain.delete(entry.id)
     }
-    this.admitRunning = run().finally(() => {
-      this.admitRunning = null
+  }
+
+  /** Looks up one remote dependency Execution, sharing in-flight requests and caching terminal IDs. */
+  private lookupRemoteDependency(depId: string): Promise<DepLookup> {
+    if (this.endedRemoteDeps.has(depId))
+      return Promise.resolve({ state: 'terminal' })
+    const inFlight = this.depInFlight.get(depId)
+    if (inFlight) return inFlight
+    const promise = (async (): Promise<DepLookup> => {
+      const api = this.options.api()
+      if (!api)
+        return {
+          state: 'unreadable',
+          reason: 'Projects API is not configured',
+        }
+      if (api.sessionLookup) {
+        try {
+          const result = await api.sessionLookup(depId)
+          if (result.status === 'found') {
+            if (isRemoteSessionTerminal(result.session)) {
+              this.rememberEndedRemoteDep(depId)
+              return { state: 'terminal' }
+            }
+            return { state: 'running' }
+          }
+          if (result.status === 'not_found')
+            return { state: 'not_found', reason: result.reason }
+          return { state: 'unreadable', reason: result.reason }
+        } catch (error) {
+          return {
+            state: 'unreadable',
+            reason:
+              error instanceof Error && error.message
+                ? error.message
+                : String(error),
+          }
+        }
+      }
+      try {
+        const session = await api.session(depId)
+        if (!session)
+          return {
+            state: 'unreadable',
+            reason: 'could not read dependency from server',
+          }
+        if (isRemoteSessionTerminal(session)) {
+          this.rememberEndedRemoteDep(depId)
+          return { state: 'terminal' }
+        }
+        return { state: 'running' }
+      } catch (error) {
+        const err = error as {
+          code?: string
+          status?: number
+          notFound?: boolean
+          message?: string
+        }
+        const message =
+          err?.message || (error instanceof Error ? error.message : String(error))
+        if (
+          err?.notFound === true ||
+          err?.status === 404 ||
+          err?.code === 'agent-sessions/not-found' ||
+          err?.code === 'projects/not-found'
+        )
+          return { state: 'not_found', reason: message }
+        return { state: 'unreadable', reason: message }
+      }
+    })().finally(() => {
+      this.depInFlight.delete(depId)
     })
-    await this.admitRunning
+    this.depInFlight.set(depId, promise)
+    return promise
+  }
+
+  private rememberEndedRemoteDep(depId: string) {
+    if (this.endedRemoteDeps.size >= 10_000) {
+      const oldest = this.endedRemoteDeps.values().next().value
+      if (oldest) this.endedRemoteDeps.delete(oldest)
+    }
+    this.endedRemoteDeps.add(depId)
+  }
+
+  /** Resolves all unique remote dependency IDs concurrently. */
+  private async resolveRemoteDependencies(
+    ids: readonly string[]
+  ): Promise<Map<string, DepLookup>> {
+    const unique = [...new Set(ids)].filter((id) => !this.byExecution(id))
+    const entries = await Promise.all(
+      unique.map(
+        async (id): Promise<[string, DepLookup]> => [
+          id,
+          await this.lookupRemoteDependency(id),
+        ]
+      )
+    )
+    return new Map(entries)
+  }
+
+  /** How many workers run on this machine against its limit, and the memory left for the next one. */
+  async headroom() {
+    return {
+      workers: this.runningWorkerCount(),
+      maxWorkers: this.options.maxWorkers ?? null,
+      availableMb: await availableMemoryMb(this.options.readMeminfo),
+    }
   }
 
   private async spawn(entry: Entry) {
-    if (this.options.machine?.isDraining) return
+    if (
+      this.stopped ||
+      this.options.machine?.isDraining ||
+      entry.phase !== 'queued' ||
+      !entry.launch
+    )
+      return
     const env = this.launchEnv.get(entry.id)
-    const launch = entry.launch!
+    const launch = entry.launch
     const baseline = await captureBaseline(entry.cwd)
+    if (
+      this.stopped ||
+      this.options.machine?.isDraining ||
+      entry.phase !== 'queued'
+    )
+      return
     try {
       await pruneRunLogs(this.options.paths.runs)
+      if (
+        this.stopped ||
+        this.options.machine?.isDraining ||
+        entry.phase !== 'queued'
+      )
+        return
+      if (
+        this.options.maxWorkers &&
+        this.runningWorkerCount() + Math.max(0, this.spawning.size - 1) >=
+          this.options.maxWorkers
+      ) {
+        const running = this.runningWorkerCount() + Math.max(0, this.spawning.size - 1)
+        await this.setQueuedReason(
+          entry,
+          `${running} workers running, this machine allows ${this.options.maxWorkers}`
+        )
+        return
+      }
       const child = await spawnManaged({
         command: launch.command,
         cwd: entry.cwd,
@@ -961,9 +1435,15 @@ export class Engine {
           ? { scope: { unit: entry.executionId! } }
           : {}),
       })
+      if (this.stopped || entry.phase !== 'queued') {
+        terminateGroup(child.pid, this.timing.killGraceMs)
+        return
+      }
       this.children.set(entry.id, child)
       this.startTap(entry, env)
       this.launchEnv.delete(entry.id)
+      this.queuedReason.delete(entry.id)
+      this.clearDependencyTimers(entry.id)
       await this.record({
         type: 'launch.spawned',
         id: entry.id,
@@ -1002,7 +1482,7 @@ export class Engine {
       )
     } catch {
       this.launchEnv.delete(entry.id)
-      if (this.stopped) return
+      if (this.stopped || entry.phase !== 'queued') return
       await this.markExited(entry, {
         cause: 'exit',
         code: null,
@@ -1200,15 +1680,18 @@ export class Engine {
         continue
       }
       if (this.stopped) return
-      await this.register({
-        pid: registered.pid,
-        startTime: registered.startTime,
-        nativeRef: registered.nativeRef,
-        cwd: registered.cwd,
-        ...(registered.executionId
-          ? { executionId: registered.executionId }
-          : {}),
-      })
+      await this.register(
+        {
+          pid: registered.pid,
+          startTime: registered.startTime,
+          nativeRef: registered.nativeRef,
+          cwd: registered.cwd,
+          ...(registered.executionId
+            ? { executionId: registered.executionId }
+            : {}),
+        },
+        { fromScan: true }
+      )
     }
     if (this.stopped) return
     await this.admitQueued()
@@ -1423,7 +1906,7 @@ export class Engine {
     }
   }
 
-  /** Stops a running managed worker when the server cancels or auto-ends its Execution (e.g. Issue closed). */
+  /** Stops a running managed worker when the server cancels its Execution. Closing an Issue or ending a Run does not (PROJ-107). */
   private async watchServerCancel(entry: Entry, now: number) {
     if (
       !this.connected.has(entry.id) ||
@@ -1489,6 +1972,9 @@ export class Engine {
   ) {
     if (this.stopped || entry.phase === 'exited' || entry.phase === 'finalized')
       return
+    this.queuedReason.delete(entry.id)
+    this.clearDependencyTimers(entry.id)
+    this.scanOnlyEntries.delete(entry.id)
     const intent = this.intents.get(entry.id)
     const record: ExitRecord = {
       at: this.now(),
@@ -1575,8 +2061,7 @@ export class Engine {
         : false
     await this.stopTap(entry, exit, outputTail, oomKilled)
     // Only workers owe a report; a root session ending needs none.
-    const owesReport =
-      entry.managed || !!entry.parentExecutionId || !!entry.briefId
+    const owesReport = isWorker(entry)
     const workerReport =
       executionId && owesReport
         ? earlyFailure

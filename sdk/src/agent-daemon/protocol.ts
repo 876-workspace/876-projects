@@ -295,6 +295,12 @@ export type DaemonMethods = {
       outboxDepth: number
       lastApiError: string | null
       memoryRssMb: number
+      /** Workers running here against the machine's limit, and the memory left for the next one. */
+      headroom?: {
+        workers: number
+        maxWorkers: number | null
+        availableMb: number
+      }
     }
   }
   'watch.register': { params: WatchRegisterParams; result: { watching: true } }

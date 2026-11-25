@@ -629,6 +629,7 @@ export async function runDaemon(
       outboxDepth: outbox.depth,
       lastApiError,
       memoryRssMb: Math.round(process.memoryUsage().rss / 1024 / 1024),
+      headroom: await running.headroom(),
     }),
     'watch.register': async (params) => {
       await running.register(params)

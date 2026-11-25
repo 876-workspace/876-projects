@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest'
 import {
   formatChildLines,
   formatDuration,
+  formatHeadroom,
   formatWaitLine,
   formatWaitTimeout,
   type ChildStatus,
@@ -108,5 +109,16 @@ describe('status lines', () => {
     expect(formatWaitTimeout(90_000, 2)).toBe(
       'timeout after 1m 30s; children still running: 2'
     )
+  })
+})
+
+describe('formatHeadroom', () => {
+  it('shows workers against the limit and the memory left', () => {
+    expect(
+      formatHeadroom({ workers: 1, maxWorkers: 3, availableMb: 4096 })
+    ).toBe('workers 1 of 3, 4096 MB available')
+    expect(
+      formatHeadroom({ workers: 0, maxWorkers: null, availableMb: 512 })
+    ).toBe('workers 0 (no limit set), 512 MB available')
   })
 })

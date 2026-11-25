@@ -111,3 +111,11 @@ export const formatWaitLine = (event: {
 
 export const formatWaitTimeout = (waitedMs: number, running: number) =>
   `timeout after ${formatDuration(waitedMs)}; children still running: ${running}`
+
+/** One line: workers running against the machine's limit, and the memory left for the next one. */
+export const formatHeadroom = (headroom: {
+  workers: number
+  maxWorkers: number | null
+  availableMb: number
+}) =>
+  `workers ${headroom.workers}${headroom.maxWorkers === null ? ' (no limit set)' : ` of ${headroom.maxWorkers}`}, ${headroom.availableMb} MB available`

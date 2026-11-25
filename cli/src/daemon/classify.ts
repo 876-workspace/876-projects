@@ -31,7 +31,7 @@ export type ExitFacts = {
   /** Result of a worker-filed final report, if any. */
   reportResult: string | null
   maxRuntimeMs: number | null
-  cause: 'exit' | 'max-runtime' | 'cancelled' | 'lost'
+  cause: 'exit' | 'max-runtime' | 'cancelled' | 'lost' | 'dependency-failed'
   /** Cancel reason or lost detail. */
   detail: string | null
   /** The kernel log names this process as an out-of-memory kill. */
@@ -100,6 +100,15 @@ async function readKernelLog(sinceSeconds: number): Promise<string> {
 }
 
 export function classifyExit(facts: ExitFacts): ExitClassification {
+  if (facts.cause === 'dependency-failed')
+    return {
+      outcome: 'failed',
+      runtimeStatus: 'startup_failed',
+      endReason: 'crashed',
+      endDetail: facts.detail ?? 'Dependency check failed before start.',
+      endClass: 'crash',
+      quota: null,
+    }
   if (facts.cause === 'lost')
     return {
       outcome: 'failed',

@@ -217,6 +217,23 @@ export const ENTITY_PREFIXES = {
   walkthroughStep: 'wlks_',
   docsPageRead: 'dprd_',
   briefRevision: 'impbrfr_',
+  guidanceArtifact: 'gdnc_',
+  guidanceRevision: 'gdrv_',
+  guidanceAudit: 'gdau_',
+  guidanceExposure: 'gdex_',
+  preferenceValue: 'pref_',
+  preferenceAudit: 'prefaud_',
+  localFile: 'file_',
+  localUpload: 'upl_',
+  localFileVersion: 'ver_',
+  localResourceLink: 'rlink_',
+  localInvoiceLine: 'il_',
+  localExternalIdentity: 'ext_',
+  localWorkCalendar: 'cal_',
+  localWorkEvent: 'wevt_',
+  localWorkReminder: 'rem_',
+  localWorkEventParticipant: 'evp_',
+  localWorkRecurrenceRule: 'rrl_',
 } as const
 
 export type EntityType = keyof typeof ENTITY_PREFIXES

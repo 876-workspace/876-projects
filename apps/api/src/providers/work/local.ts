@@ -1,4 +1,4 @@
-import { randomUUID } from 'node:crypto'
+import { generateId } from '../../platform/ids.js'
 import { z } from 'zod'
 import {
   workCalendarSchema, workReminderSchema, workEventParticipantSchema, workRecurrenceRuleSchema, workEventResourceSchema,
@@ -68,7 +68,7 @@ function recurrence<T extends { id: string; recurrenceRuleId: string | null; cre
     async set(org: string, id: string, input: WorkRecurrenceDraft) {
       const current = await read(org, kind, id, schema)
       if (current.error) return current
-      const rule = workRecurrenceRuleSchema.parse({ object: 'recurrence_rule', id: current.data.recurrenceRuleId ?? randomUUID(),
+      const rule = workRecurrenceRuleSchema.parse({ object: 'recurrence_rule', id: current.data.recurrenceRuleId ?? generateId('localWorkRecurrenceRule'),
         organizationId: org, interval: 1, byDay: [], byMonthDay: [], byMonth: [], count: null, untilAt: null, weekStart: null,
         ...input, rrule: [
           `FREQ=${input.frequency}`, `INTERVAL=${input.interval ?? 1}`,
@@ -91,7 +91,7 @@ const client: Client = {
   calendars: {
     list: (org, filter) => list(org, 'calendar', workCalendarSchema, filter),
     async create(org, input) {
-      const id = randomUUID()
+      const id = generateId('localWorkCalendar')
       return save(org, 'calendar', workCalendarSchema.parse({ object: 'calendar', id, uid: id, organizationId: org,
         ownerUserId: null, description: null, visibility: 'ORGANIZATION', isPrimary: false, ...input, createdAt: now(), updatedAt: now() }))
     },
@@ -107,7 +107,7 @@ const client: Client = {
     },
     async create(org, input) {
       if (!await repository.get(org, 'calendar', input.calendarId)) return fail('work/calendar-not-found')
-      const id = randomUUID()
+      const id = generateId('localWorkEvent')
       return save(org, 'event', workEventResourceSchema.parse({ object: 'event', id, uid: id, organizationId: org,
         context: null, description: null, location: null, meetingUrl: null, status: 'CONFIRMED', busyStatus: 'BUSY',
         startAt: null, endAt: null, startDate: null, endDate: null, timeZone: null,
@@ -124,7 +124,7 @@ const client: Client = {
   reminders: {
     list: (org, filter) => list(org, 'reminder', workReminderSchema, filter),
     retrieve: (org, id) => read(org, 'reminder', id, workReminderSchema),
-    create: (org, input) => save(org, 'reminder', workReminderSchema.parse({ object: 'reminder', id: randomUUID(), organizationId: org,
+    create: (org, input) => save(org, 'reminder', workReminderSchema.parse({ object: 'reminder', id: generateId('localWorkReminder'), organizationId: org,
       context: null, note: null, remindAt: null, offsetMinutesBeforeDue: null, channel: 'in-app', timeZone: null,
       recurrenceRuleId: null, status: 'SCHEDULED', sentAt: null, dismissedAt: null, ...input, createdAt: now(), updatedAt: now() })),
     update: (org, id, input) => update(org, 'reminder', id, input, workReminderSchema),
@@ -134,7 +134,7 @@ const client: Client = {
   eventParticipants: {
     async create(org, eventId, input) {
       if (!await repository.get(org, 'event', eventId)) return fail('work/event-not-found')
-      return save(org, 'event_participant', workEventParticipantSchema.parse({ object: 'event_participant', id: randomUUID(), eventId,
+      return save(org, 'event_participant', workEventParticipantSchema.parse({ object: 'event_participant', id: generateId('localWorkEventParticipant'), eventId,
         participantId: null, email: null, name: null, role: 'REQUIRED', status: 'NEEDS_ACTION', delegatedTo: null,
         delegatedFrom: null, respondedAt: null, ...input, createdAt: now(), updatedAt: now() }), eventId)
     },

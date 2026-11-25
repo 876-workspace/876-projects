@@ -10,12 +10,16 @@ PlanetScale Postgres in production). Write portable Postgres 17/18 only. Decisio
 evidence: `plans/database-foundations/` (PROJ-276) in the 876 monorepo and
 `plans/projects-database-foundations/` (PROJ-139) for Projects. `pnpm check:database`
 enforces the schema rules below; the violations that existed before it are listed in
-`scripts/database-schema-baseline.json` and only shrink.
+`scripts/database-schema-baseline.json` and only shrink: `--update-baseline` refuses to add an
+entry unless `--accept-new` is also given, and a baseline entry is added only for a violation
+that already existed.
 
 ## IDs
 
 - An ID is `<prefix>_<32 lowercase hex>`, where the hex is a **UUIDv7** from the shared
-  generator (`createPrefixedId` in `@876/core`, or the service's `generateId` built on it).
+  generator: `uuidv7Hex` in `sdk/src/shared/core/lib/id/index.ts` (import it as
+  `@876/projects/shared/core/lib/id/index`), reached through `generateId` in
+  `apps/api/src/platform/ids.ts` or `createPrefixedId(prefix)`.
   New code never uses UUIDv4, nanoid, cuid, `@default(cuid())`, `@default(uuid())` or
   autoincrement for record IDs.
 - Prefixes are short and unique per entity, and registered in the service's prefix map.
@@ -51,9 +55,15 @@ enforces the schema rules below; the violations that existed before it are liste
 
 - Use `String` (`text`). `varchar(n)` is not faster; enforce lengths in Zod or with a
   `CHECK` constraint.
-- A new status, type or kind column gets a `CHECK (col IN (...))` in the migration SQL,
-  plus a TypeScript union. Billing may keep its existing Prisma enums. Do not introduce
-  Postgres enums in other services.
+- A new state column — one named or suffixed with `kind`, `status`, `state`, `role`,
+  `visibility`, `type`, `scope`, `intent`, `observed`, `risk`, `category`, or
+  `confidence` — gets a value-list `CHECK (col IN (...))` in the migration SQL, plus a
+  TypeScript union. Open media-type strings (`mimeType`, `contentType`, `mediaType`) are
+  not state enums; any other genuine exemption (such as a hybrid global/tenant optional
+  tenant column guarded by a migration `CHECK`) is declared inline above the Prisma
+  model or field with `// @schema-check-ignore <rule>: <reason>` rather than added to
+  the baseline. Billing may keep its existing Prisma enums. Do not introduce Postgres
+  enums in other services.
 - Store emails lowercased and make them unique on that normalized value.
 - `Json` (`jsonb`) is for snapshots and provider payloads, not for fields you filter on.
   Keep large payloads such as email bodies and provider events out of tables that are
@@ -107,7 +117,7 @@ enforces the schema rules below; the violations that existed before it are liste
   `prisma migrate dev`, `prisma db push` or `prisma migrate reset` against them. Generate
   SQL offline with `prisma migrate diff`, review it, and apply it with
   `pnpm db:deploy` (`prisma migrate deploy`). In Projects, `pnpm db:migrate` refuses to
-  run and prints these two steps.
+  run, with no override, and prints these two steps.
 - Applications connect through the pooled URL; migrations use the direct URL.
 - Use only extensions available on PlanetScale Postgres. Do not use `pg_uuidv7`.
 - Query tuning is a separate, later phase. Schema changes must not change API or SDK

@@ -40,6 +40,26 @@ describe('daemon service', () => {
     expect(unit).toContain('Restart=always')
     expect(unit).toContain('KillMode=process')
     expect(unit).toMatch(/UnsetEnvironment=.*CLAUDE_CONFIG_DIR/)
+    expect(unit).toMatch(/UnsetEnvironment=.*PROJECTS_OFFLINE_EXECUTION_ID/)
+    expect(unit).toMatch(/UnsetEnvironment=.*CLAUDE_SESSION_ID/)
+    expect(unit).toMatch(/UnsetEnvironment=.*CLAUDE_ENV_FILE/)
+    expect(unit).toMatch(/UnsetEnvironment=.*CLAUDE_CODE_OAUTH_TOKEN/)
+    expect(unit).toMatch(/UnsetEnvironment=.*CLAUDE_CODE_ENTRYPOINT/)
+    expect(unit).toMatch(/UnsetEnvironment=.*CLAUDE_CODE_SESSION_ID/)
+    expect(unit).toMatch(/#.*CLAUDE_CODE_\*.*PROJECTS_WORKER_\*/)
+    const unsetLine = unit
+      .split('\n')
+      .find((line) => line.startsWith('UnsetEnvironment='))
+    expect(unsetLine).toBeDefined()
+    for (const kept of [
+      'CLAUDE_CODE_USE_VERTEX',
+      'CLAUDE_CODE_USE_BEDROCK',
+      'CLAUDE_CODE_USE_FOUNDRY',
+      'CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC',
+      'CLAUDE_CODE_GIT_BASH_PATH',
+    ]) {
+      expect(unsetLine).not.toContain(kept)
+    }
     expect(calls).toEqual([
       'systemctl --user daemon-reload',
       'systemctl --user enable --now eight76-daemon.service',
@@ -50,7 +70,8 @@ describe('daemon service', () => {
   it('still succeeds when loginctl enable-linger is unavailable', async () => {
     const flakyRunner: ServiceRunner = async (file, args) => {
       calls.push([file, ...args].join(' '))
-      if (file === 'loginctl') throw new Error('System has not been booted with systemd')
+      if (file === 'loginctl')
+        throw new Error('System has not been booted with systemd')
     }
     const file = await installService({
       ...input(),

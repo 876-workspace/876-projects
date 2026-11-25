@@ -3,13 +3,14 @@ import { rm } from 'node:fs/promises'
 import { cpus, totalmem } from 'node:os'
 
 import {
-  cleanDaemonEnv,
   createDaemonClient,
   daemonPaths,
+  dropSessionEnv,
   ensureDaemon,
   formatChildLines,
   childStatusOf,
   formatWaitLine,
+  formatHeadroom,
   formatWaitTimeout,
   type DaemonClient,
   type DaemonEvent,
@@ -101,10 +102,8 @@ export async function commandDaemon(
   switch (action) {
     case 'run': {
       // A daemon started from inside a session must not hand that session's
-      // variables to every worker it launches.
-      const clean = cleanDaemonEnv(process.env)
-      for (const name of Object.keys(process.env))
-        if (!(name in clean)) delete process.env[name]
+      // variables to every worker it launches (and systemd cannot unset by prefix).
+      dropSessionEnv(process.env)
       const daemon = await runDaemon({
         homeDir: env.homeDir,
         env: process.env,
@@ -259,6 +258,8 @@ export async function commandDaemon(
           out.log(
             `${status.processes.length} processes, outbox ${status.outboxDepth}, ${status.memoryRssMb} MB`
           )
+          if (status.headroom)
+            out.log(formatHeadroom(status.headroom))
           if (status.lastApiError)
             out.log(`last API error: ${status.lastApiError}`)
           out.log(`local tools refresh: ${formatRefreshRecord(localTools)}`)
@@ -431,7 +432,9 @@ export async function commandWait(
       print(immediate)
       return 0
     }
-    const parentSession = await api?.session(parentId).catch(() => null)
+    const parentSession = await (api
+      ? api.session(parentId).catch(() => null)
+      : Promise.resolve(null))
     const initialChildren = parentSession?.children ?? []
     for (const child of initialChildren) {
       if (terminalLine(child)) baselineApiTerminal.add(child.id)
@@ -439,19 +442,22 @@ export async function commandWait(
     const hasLiveApiChild = initialChildren.some(
       (child) => !baselineApiTerminal.has(child.id)
     )
-    if (initialChildren.length > 0 && !hasLiveApiChild) {
-      const daemonLive = await client
+    // Only exit early when the server confirmed zero live children (not on a transient API outage)
+    // and the local daemon also succeeded and confirmed zero live local children.
+    if (parentSession !== null && !hasLiveApiChild) {
+      const daemonCheck = await client
         .call('children', { parentExecutionId: parentId }, 1500)
-        .then((res) =>
-          res.children.some(
+        .then((res) => ({
+          ok: true as const,
+          live: res.children.some(
             (child) =>
               child.phase === 'queued' ||
               child.phase === 'running' ||
               child.phase === 'exited'
-          )
-        )
-        .catch(() => false)
-      if (!daemonLive) {
+          ),
+        }))
+        .catch(() => ({ ok: false as const, live: false }))
+      if (daemonCheck.ok && !daemonCheck.live) {
         out.log(formatWaitTimeout(Date.now() - started, 0))
         return 2
       }

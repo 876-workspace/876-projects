@@ -4,6 +4,7 @@ import type { CleanupReport } from '@876/projects'
 import {
   createDaemonClient,
   daemonPaths,
+  formatHeadroom,
   type DaemonClient,
 } from '@876/projects/agent-daemon'
 
@@ -11,7 +12,8 @@ import { resolveDaemonApi, type DaemonApi } from './api.js'
 import { machineConfig, machineId } from './machine.js'
 
 const USAGE = [
-  'Usage: eight76 fleet drain <machine> [--off]',
+  'Usage: eight76 fleet status',
+  '       eight76 fleet drain <machine> [--off]',
   '       eight76 fleet stop <machine> <pid>:<startTime> [--yes]',
   '       eight76 fleet cleanup [--run <runId>] [--on <machine> | --all]',
 ].join('\n')
@@ -83,6 +85,24 @@ export async function commandFleet(
     return machine === self.id || machine === self.label
   }
   const [action, ...rest] = args
+
+  if (action === 'status') {
+    if (rest.length > 0) {
+      out.log(USAGE)
+      return 1
+    }
+    const self = await local()
+    try {
+      const { headroom } = await client().call('status', {})
+      out.log(
+        `${self.label}: ${headroom ? formatHeadroom(headroom) : 'headroom unknown (daemon predates it)'}`
+      )
+      return 0
+    } catch {
+      out.log(`${self.label}: daemon is not running`)
+      return 1
+    }
+  }
 
   if (action === 'drain') {
     const [machine, ...flags] = rest

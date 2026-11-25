@@ -774,4 +774,36 @@ describe('createDaemonVerificationApi', () => {
       expect.anything()
     )
   })
+
+  it('distinguishes found, not_found and unreadable in sessionLookup', async () => {
+    const sessionMock = vi
+      .fn()
+      .mockResolvedValueOnce({
+        data: { id: 'agex_1', state: 'active', endedAt: null },
+        error: null,
+      })
+      .mockResolvedValueOnce({
+        data: null,
+        error: { code: 'agent-sessions/not-found', message: 'Not found' },
+      })
+      .mockResolvedValueOnce({
+        data: null,
+        error: { code: 'network/offline', message: 'Projects is unreachable.' },
+      })
+    const http = { ...fakeHttp(), session: sessionMock }
+    const api = createDaemonApi(http)
+
+    expect(await api.sessionLookup!('agex_1')).toEqual({
+      status: 'found',
+      session: { id: 'agex_1', state: 'active', endedAt: null },
+    })
+    expect(await api.sessionLookup!('agex_missing')).toEqual({
+      status: 'not_found',
+      reason: 'Not found',
+    })
+    expect(await api.sessionLookup!('agex_down')).toEqual({
+      status: 'unreadable',
+      reason: 'network/offline: Projects is unreachable.',
+    })
+  })
 })

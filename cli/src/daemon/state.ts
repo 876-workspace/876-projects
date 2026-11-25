@@ -10,7 +10,8 @@ import type { RuntimeStatus } from '@876/projects'
 
 import type { Baseline } from './baseline.js'
 
-export type ExitCause = 'exit' | 'max-runtime' | 'cancelled' | 'lost'
+export type ExitCause =
+  'exit' | 'max-runtime' | 'cancelled' | 'lost' | 'dependency-failed'
 export type ExitRecord = {
   at: number
   code: number | null

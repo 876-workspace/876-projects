@@ -43,6 +43,7 @@ Description=876 agent daemon
 ExecStart=${input.node} ${input.daemonEntry}
 Environment=PATH=${input.path}
 # A service never keeps the variables of whichever session installed or imported them.
+# Names only: systemd cannot unset by prefix, so the daemon also drops CLAUDE_CODE_* (except host deployment settings) and PROJECTS_WORKER_* on start.
 UnsetEnvironment=${SESSION_ENV_NAMES.join(' ')}
 Restart=always
 RestartSec=5

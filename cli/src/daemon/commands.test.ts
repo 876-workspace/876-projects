@@ -68,13 +68,35 @@ async function launch(executionId: string, command: string[]) {
 }
 
 describe('daemon commands', () => {
-  it('prints status as JSON', async () => {
+  it('prints status as JSON including headroom and renders headroom in human output', async () => {
     expect(await commandDaemon(host(), out, ['status', '--json'])).toBe(0)
     expect(JSON.parse(lines[0]!)).toMatchObject({
       running: true,
       version: 'test',
       outboxDepth: 0,
+      headroom: {
+        workers: 0,
+        maxWorkers: null,
+        availableMb: 8192,
+      },
     })
+
+    lines = []
+    expect(await commandDaemon(host(), out, ['status'])).toBe(0)
+    expect(lines).toContain('workers 0 (no limit set), 8192 MB available')
+  })
+
+  it('strips session env vars inside daemon run while preserving host CLAUDE_CODE_* settings', async () => {
+    vi.stubEnv('PROJECTS_OFFLINE_EXECUTION_ID', 'offline_leak')
+    vi.stubEnv('CLAUDE_CODE_ENTRYPOINT', 'cli')
+    vi.stubEnv('PROJECTS_WORKER_RUN_ID', 'run_leak')
+    vi.stubEnv('CLAUDE_CODE_USE_VERTEX', '1')
+    // The beforeEach test daemon already holds the lock, so run exits 0 without starting a second daemon.
+    expect(await commandDaemon(host(), out, ['run'])).toBe(0)
+    expect(process.env.PROJECTS_OFFLINE_EXECUTION_ID).toBeUndefined()
+    expect(process.env.CLAUDE_CODE_ENTRYPOINT).toBeUndefined()
+    expect(process.env.PROJECTS_WORKER_RUN_ID).toBeUndefined()
+    expect(process.env.CLAUDE_CODE_USE_VERTEX).toBe('1')
   })
 
   it('waits for a child and prints one line', async () => {
@@ -287,6 +309,123 @@ describe('daemon commands', () => {
     expect(code).toBe(2)
     expect(Date.now() - started).toBeLessThan(2000)
     expect(lines[0]).toMatch(/^timeout after \d+s; children still running: 0$/)
+  })
+
+  it('exits immediately on --any when the parent has no children at all', async () => {
+    const mockApi: DaemonApi = {
+      session: async () =>
+        ({
+          id: 'agex_p',
+          parentId: null,
+          state: 'active',
+          endedAt: null,
+          processStatus: 'connected',
+          children: [],
+        }) as never,
+      reports: async () => [],
+      briefScope: async () => null,
+      deliver: async () => ({ ok: true }),
+    }
+    const started = Date.now()
+    const code = await commandWait(
+      host(),
+      out,
+      ['--any', '--parent', 'agex_p', '--timeout', '10000'],
+      { api: mockApi, pollMs: 50 }
+    )
+    expect(code).toBe(2)
+    expect(Date.now() - started).toBeLessThan(2000)
+    expect(lines[0]).toMatch(/^timeout after \d+s; children still running: 0$/)
+  })
+
+  it('does not abort --any early on a transient initial API outage when a remote child finishes next', async () => {
+    let calls = 0
+    const flakyApi: DaemonApi = {
+      session: async () => {
+        calls += 1
+        if (calls === 1) throw new Error('network timeout')
+        return {
+          id: 'agex_p',
+          parentId: null,
+          state: 'active',
+          endedAt: null,
+          processStatus: 'connected',
+          children: [
+            {
+              id: 'agex_remote_child',
+              parentId: 'agex_p',
+              state: 'ended',
+              endedAt: '2026-11-24T04:10:00Z',
+              processStatus: 'exited',
+              outcome: 'completed',
+              endReason: null,
+              report: { id: 'rep_remote_child' },
+            },
+          ],
+        } as never
+      },
+      reports: async () => [],
+      briefScope: async () => null,
+      deliver: async () => ({ ok: true }),
+    }
+    const code = await commandWait(
+      host(),
+      out,
+      ['--any', '--parent', 'agex_p', '--timeout', '2000'],
+      { api: flakyApi, pollMs: 50 }
+    )
+    expect(code).toBe(0)
+    expect(calls).toBeGreaterThanOrEqual(2)
+    expect(lines).toEqual([
+      'agex_remote_child exited reason=none report=rep_remote_child',
+    ])
+  })
+
+  it('does not abort --any early when the local daemon is unreachable during a restart', async () => {
+    let apiCalls = 0
+    const downClient = {
+      call: async () => {
+        throw new Error('ECONNREFUSED')
+      },
+    }
+    const mockApi: DaemonApi = {
+      session: async () => {
+        apiCalls += 1
+        return {
+          id: 'agex_p',
+          parentId: null,
+          state: 'active',
+          endedAt: null,
+          processStatus: 'connected',
+          children:
+            apiCalls === 1
+              ? []
+              : [
+                  {
+                    id: 'agex_reappeared',
+                    parentId: 'agex_p',
+                    state: 'ended',
+                    endedAt: '2026-11-24T04:12:00Z',
+                    processStatus: 'exited',
+                    outcome: 'completed',
+                    endReason: null,
+                    report: null,
+                  },
+                ],
+        } as never
+      },
+      reports: async () => [],
+      briefScope: async () => null,
+      deliver: async () => ({ ok: true }),
+    }
+    const code = await commandWait(
+      host(),
+      out,
+      ['--any', '--parent', 'agex_p', '--timeout', '2000'],
+      { client: downClient as never, api: mockApi, pollMs: 50 }
+    )
+    expect(code).toBe(0)
+    expect(lines).toEqual(['agex_reappeared exited reason=none report=none'])
   })
 
   it('checks the API immediately without sleeping when the daemon is unreachable and rejects invalid --timeout', async () => {

@@ -1,4 +1,4 @@
-import { mkdtemp, rm } from 'node:fs/promises'
+import { mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { beforeEach, afterEach, expect, it, vi } from 'vitest'
@@ -22,6 +22,10 @@ import {
   verifyLocalStorageUrl,
 } from './local.js'
 import type { File } from '@876/projects/shared/storage/types/files'
+import {
+  deletedResourceLinkSchema,
+  resourceLinkSchema,
+} from '@876/projects/shared/storage/types/resource-links'
 import type { UploadCreateParams } from '@876/projects/shared/storage/types/uploads'
 import { setProvidersForTest, providers } from '../index.js'
 
@@ -219,6 +223,11 @@ it('persists, lists and tombstones resource links with file authorization', asyn
     deleted: false,
   }))
   const created = await client.resourceLinks.create(params, caller)
+  expect(resourceLinkSchema.parse(created.data)).toMatchObject({
+    file_id: upload.file_id,
+    resource_id: 'issue_local',
+    created_by: 'user_local',
+  })
   expect(created).toMatchObject({
     error: null,
     data: {
@@ -258,7 +267,13 @@ it('persists, lists and tombstones resource links with file authorization', asyn
     ).error
   ).toBeTruthy()
   expect(repository.deleteLink).not.toHaveBeenCalled()
-  expect(await client.resourceLinks.delete(saved.id, caller)).toEqual({
+  const deletedLink = await client.resourceLinks.delete(saved.id, caller)
+  expect(deletedResourceLinkSchema.parse(deletedLink.data)).toEqual({
+    object: 'resource_link',
+    id: saved.id,
+    deleted: true,
+  })
+  expect(deletedLink).toEqual({
     data: { object: 'resource_link', id: saved.id, deleted: true },
     error: null,
   })
@@ -308,4 +323,54 @@ it('enforces route and size policy, and lists no links before creation', async (
       )
     ).data?.data
   ).toEqual([])
+})
+
+it('keeps stored legacy hyphenated file IDs readable and deletable', async () => {
+  const legacyId = 'file_123e4567-e89b-12d3-a456-426614174000'
+  const legacyFile: File = {
+    object: 'file',
+    id: legacyId,
+    owner_type: 'organization',
+    owner_id: 'org_local',
+    source_app_id: '876-projects',
+    purpose: 'projects_attachment',
+    category: 'attachment',
+    audience: 'organization',
+    status: 'ready',
+    original_name: 'legacy.txt',
+    content_type: 'text/plain',
+    size_bytes: 6,
+    version_id: 'ver_123e4567-e89b-12d3-a456-426614174000',
+    url: null,
+    created_at: 1700000000,
+    updated_at: 1700000000,
+  }
+  row = {
+    id: legacyId,
+    uploadId: 'upl_123e4567-e89b-12d3-a456-426614174000',
+    actorUserId: 'user_local',
+    expiresAt: new Date('2026-10-25T13:00:00Z'),
+    data: legacyFile,
+  }
+  await writeFile(join(directory, legacyId), Buffer.from('legacy'))
+
+  const client = storageLocal.createClient()
+  const caller = { sourceAppId: '876-projects', actorUserId: 'user_local' }
+  const readUrl = await client.files.createReadUrl(legacyId, caller)
+  expect(readUrl.error).toBeNull()
+  const parsedUrl = new URL(readUrl.data!.url)
+  expect(
+    verifyLocalStorageUrl(
+      legacyId,
+      'read',
+      parsedUrl.searchParams.get('expires')!,
+      parsedUrl.searchParams.get('signature')!
+    )
+  ).toBe(true)
+  expect((await readLocalFile(legacyId))?.bytes.toString()).toBe('legacy')
+  expect(await client.files.delete(legacyId, caller)).toEqual({
+    data: { object: 'file', id: legacyId, deleted: true },
+    error: null,
+  })
+  expect(await readLocalFile(legacyId)).toBeNull()
 })
