@@ -78,12 +78,70 @@ describe('usage preflight and ledger', () => {
     expect(deps.run).not.toHaveBeenCalled()
   })
 
-  it('runs for T3 before its early return and refuses a known exhausted bucket', async () => {
+  it('runs for T3 before its early return and launches unverified on a recorded exhaustion (PROJ-169)', async () => {
     await deps.ledger.record([reading()])
     const target = candidate('agy2')
     target.profile = { ...target.profile, runtime: 't3', environmentUrl: 'https://t3.example.test' }
-    expect(await runPreflight({ profile: target.profile, env: deps.host, usage: { candidates: [target], deps } })).toMatchObject({ ok: false, code: 'no-quota' })
-    expect(deps.reader).not.toHaveBeenCalled()
+    expect(await runPreflight({ profile: target.profile, env: deps.host, usage: { candidates: [target], deps } })).toMatchObject({ ok: true })
+  })
+
+  it('never refuses on a recorded exhaustion alone: it checks live and launches on trust (PROJ-169)', async () => {
+    await deps.ledger.record([reading({ resetsAt: 900000 })])
+    expect(await runUsageStep({ candidates: [candidate('agy2')] }, deps)).toMatchObject({ ok: true, unverified: true })
+    expect(deps.reader).toHaveBeenCalledTimes(1)
+    expect(deps.probe).toHaveBeenCalledTimes(1)
+  })
+
+  it('refuses when the live probe reports a fresh exhaustion (PROJ-169)', async () => {
+    await deps.ledger.record([reading({ resetsAt: 900000 })])
+    const fresh = reading({ provenance: 'probed', observedAt: 2000, resetsAt: 900000 })
+    vi.mocked(deps.probe!).mockResolvedValue({ kind: 'exhausted', rows: [fresh], evidence: 'RESOURCE_EXHAUSTED (429)' })
+    expect(await runUsageStep({ candidates: [candidate('agy2')] }, deps)).toMatchObject({ ok: false, reason: 'quota' })
+  })
+
+  it('launches when the live probe answers despite a recorded exhaustion (PROJ-169)', async () => {
+    await deps.ledger.record([reading({ resetsAt: 900000 })])
+    vi.mocked(deps.probe!).mockResolvedValue({ kind: 'available', rows: [] })
+    expect(await runUsageStep({ candidates: [candidate('agy2')] }, deps)).toMatchObject({ ok: true, unverified: false })
+  })
+
+  it('lets a newer available reading of the same window supersede an older exhaustion (PROJ-169)', () => {
+    const rows = [reading({ resetsAt: 900000, observedAt: 1000 }), reading({ state: 'available', scopeModel: 'sonnet', usedPercent: 5, observedAt: 1500 })]
+    expect(bucketStatus(rows, { harnessKey: 'agy', accountRef: 'agy2', bucket: 'claude', model: 'claude-sonnet-5-5-high' }, 2000)).toMatchObject({ state: 'available', usedPercent: 5 })
+    expect(bucketStatus([reading({ resetsAt: 900000, observedAt: 1600 }), rows[1]!], { harnessKey: 'agy', accountRef: 'agy2', bucket: 'claude', model: 'claude-sonnet-5-5-high' }, 2000).state).toBe('exhausted')
+  })
+
+  it('orders candidates known-available, then unknown, then recorded-exhausted (PROJ-169)', async () => {
+    await deps.ledger.record([reading({ accountRef: 'agy2', resetsAt: 900000 })])
+    const exhaustedFirst = candidate('agy2')
+    const unknownSecond = candidate('agy3')
+    // Unknown comes before recorded-exhausted without probing the recorded-exhausted one.
+    expect(
+      await runUsageStep({ candidates: [exhaustedFirst, unknownSecond] }, deps)
+    ).toMatchObject({
+      ok: true,
+      chosen: expect.objectContaining({ name: 'agy3' }),
+      chose: 'chose agy3 (agy2 claude exhausted)',
+      unverified: true,
+    })
+    expect(deps.reader).toHaveBeenCalledTimes(1)
+    expect(deps.probe).toHaveBeenCalledTimes(1)
+
+    // If the unknown candidate gets a live exhaustion refusal, the recorded-exhausted one is still checked live.
+    vi.mocked(deps.reader!).mockImplementation(async (subject) =>
+      subject.accountRef === 'agy3'
+        ? [reading({ accountRef: 'agy3', observedAt: 2000, resetsAt: 900000 })]
+        : null
+    )
+    vi.mocked(deps.probe!).mockResolvedValue({ kind: 'available', rows: [] })
+    expect(
+      await runUsageStep({ candidates: [exhaustedFirst, unknownSecond] }, deps)
+    ).toMatchObject({
+      ok: true,
+      chosen: expect.objectContaining({ name: 'agy2' }),
+      chose: 'chose agy2 (agy3 claude exhausted)',
+      unverified: false,
+    })
   })
 
   it('requires successful authCheck recovery before releasing an account-wide suspension', async () => {

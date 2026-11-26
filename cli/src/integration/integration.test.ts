@@ -18,7 +18,12 @@ import {
 } from './credentials.js'
 import { runIntegrationCommand, type IntegrationIo } from './commands.js'
 import { runDoctor } from './doctor.js'
-import { hookCommand, mergeHooks, opencodePluginSource } from './hook-config.js'
+import {
+  hookCommand,
+  hooksPresent,
+  mergeHooks,
+  opencodePluginSource,
+} from './hook-config.js'
 import type { HookSessionApi } from './hook-client.js'
 import {
   extractSessionId,
@@ -1906,5 +1911,98 @@ describe('live activity', () => {
         { homeDir: h, env: {}, api: failing }
       )
     ).resolves.toBe('')
+  })
+})
+
+describe('agy native checklist sync', () => {
+  const steps = [
+    { title: 'Read the brief', status: 'done' },
+    { title: 'Fix the hook', status: 'in_progress' },
+    { title: 'Ship it', status: 'pending' },
+    { title: 'Give up', status: 'failed' },
+  ]
+
+  it('maps update_steps to todos', () => {
+    expect(mapNativeTodos('update_steps', { steps })).toEqual([
+      { title: 'Read the brief', status: 'done' },
+      { title: 'Fix the hook', status: 'in_progress' },
+      { title: 'Ship it', status: 'pending' },
+      { title: 'Give up', status: 'skipped' },
+    ])
+  })
+
+  it('reads an agy PostToolUse payload for update_steps as a tool event', () => {
+    const event = normalizeHookPayload('agy', 'PostToolUse', {
+      conversationId: 'c1',
+      modelName: 'm',
+      hookEventName: 'PostToolUse',
+      toolCall: { id: 't1', name: 'update_steps', args: { steps } },
+    })
+    expect(event).toMatchObject({
+      kind: 'tool',
+      nativeId: 'c1',
+      toolName: 'update_steps',
+    })
+    if (event.kind !== 'tool') throw new Error('expected a tool event')
+    expect(mapNativeTodos(event.toolName, event.toolInput)).toHaveLength(4)
+  })
+
+  it('registers a grouped PostToolUse entry for update_steps and replaces it on re-merge', () => {
+    const cmd = ['eight76']
+    const merged = mergeHooks('agy', undefined, cmd)
+    expect(merged.PostToolUse).toEqual([
+      {
+        matcher: 'update_steps',
+        hooks: [
+          {
+            type: 'command',
+            command: 'eight76 hook agy PostToolUse',
+            timeout: 10,
+          },
+        ],
+      },
+    ])
+    expect(merged.SessionStart).toEqual([
+      { command: 'eight76 hook agy SessionStart', timeout: 10 },
+    ])
+    const again = mergeHooks('agy', merged, cmd)
+    expect(again.PostToolUse).toHaveLength(1)
+    expect(again.SessionStart).toHaveLength(1)
+    expect(hooksPresent('agy', merged)).toBe(true)
+  })
+
+  it('syncs the agy plan to the worker session through the hook', async () => {
+    const h = home()
+    const { api, calls } = mockApi()
+    const deps = { homeDir: h, env: { PROJECTS_EXECUTION_ID: 'ses_w' }, api }
+    const payload = (event: string, extra: object = {}) =>
+      JSON.stringify({
+        conversationId: 'conv-1',
+        modelName: 'gemini-3',
+        hookEventName: event,
+        ...extra,
+      })
+    await runHook('agy', 'SessionStart', payload('SessionStart'), deps)
+    calls.length = 0
+    await runHook(
+      'agy',
+      'PostToolUse',
+      payload('PostToolUse', {
+        toolCall: { id: 't1', name: 'update_steps', args: { steps } },
+      }),
+      deps
+    )
+    expect(calls).toContainEqual([
+      'update',
+      'ses_w',
+      expect.objectContaining({
+        tasks: [
+          { title: 'Read the brief', status: 'done' },
+          { title: 'Fix the hook', status: 'in_progress' },
+          { title: 'Ship it', status: 'pending' },
+          { title: 'Give up', status: 'skipped' },
+        ],
+      }),
+    ])
   })
 })

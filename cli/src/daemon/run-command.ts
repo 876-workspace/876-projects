@@ -18,7 +18,7 @@ import {
 import { isProjectsApiUnavailable, type DelegationStatus } from '@876/projects'
 
 import type { HostEnvironment } from '../env.js'
-import type { HarnessId } from '../harness.js'
+import { catalogHarnessKey, type HarnessId } from '../harness.js'
 import { forwardCodexMcpEnv } from '../harnesses/command.js'
 import { findBinary } from '../harnesses/shared.js'
 import {
@@ -43,11 +43,12 @@ import {
 } from './offline-executions.js'
 import { isValidModelToken } from '../model-token.js'
 import { readProfilesConfig, type LaunchProfileEntry } from './profiles.js'
+import { resolveRunTitle } from './run-title.js'
 
 const execFileAsync = promisify(execFile)
 
 export const RUN_USAGE =
-  'Usage: eight76 run <profile>|--harness <h> --model <m> --name <name> [--cwd <dir>] [--brief <id>] [--allow-open-decisions] [--report <path>] [--parent <id>] [--max-runtime <ms>] [--attach] [--json] -- [prompt args]'
+  'Usage: eight76 run <profile>|--harness <h> --model <m> --name <name> [--title <text>] [--cwd <dir>] [--brief <id>] [--allow-open-decisions] [--report <path>] [--parent <id>] [--max-runtime <ms>] [--attach] [--json] -- [prompt args]'
 
 export type RunArgs = {
   profile?: string
@@ -55,6 +56,7 @@ export type RunArgs = {
   model?: string
   effort?: string
   name: string
+  title?: string
   cwd: string
   brief?: string
   allowOpenDecisions?: boolean
@@ -89,6 +91,7 @@ const VALUE_FLAGS = [
   '--model',
   '--effort',
   '--name',
+  '--title',
   '--cwd',
   '--brief',
   '--report',
@@ -155,6 +158,7 @@ export function parseRunArgs(
     ...(values['--model'] ? { model: values['--model'] } : {}),
     ...(values['--effort'] ? { effort: values['--effort'] } : {}),
     name: values['--name'],
+    ...(values['--title']?.trim() ? { title: values['--title'].trim() } : {}),
     cwd: resolve(cwd, values['--cwd'] ?? '.'),
     ...(values['--brief'] ? { brief: values['--brief'] } : {}),
     ...(allowOpenDecisions ? { allowOpenDecisions: true } : {}),
@@ -767,6 +771,7 @@ async function runAttached(
       pid: launched.pid,
       pidStartTime: startTime,
       ...(account ? { account } : {}),
+      harness: catalogHarnessKey(target.harness),
       model: target.profile.model,
       ...(resolvedMachineId ? { machineId: resolvedMachineId } : {}),
       metadata: {
@@ -859,11 +864,14 @@ export async function commandRun(
         model: args.model!,
         ...(args.effort ? { effort: args.effort } : {}),
       }
+  // `--name` is the tmux/internal name; the title people read comes from the
+  // Brief, `--title` or the heading of the file the prompt names.
+  const title = await resolveRunTitle(args)
   const request = {
-    title: args.name,
+    ...(title ? { title } : {}),
     ...(args.brief
       ? { briefId: args.brief }
-      : { task: args.prompt || `Interactive session: ${args.name}` }),
+      : { task: args.prompt || 'Interactive session' }),
     ...(args.allowOpenDecisions ? { allowOpenDecisions: true } : {}),
     target,
   }

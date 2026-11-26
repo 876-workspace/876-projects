@@ -80,14 +80,20 @@ export function runtimeActivityView(
   execution: Pick<
     PresenceExecution,
     'runtimeSummary' | 'state' | 'lastActivityAt'
-  >,
+  > &
+    Partial<Pick<PresenceExecution, 'todos' | 'activity'>>,
   now: number
 ): RuntimeActivityView | null {
   const runtime = execution.runtimeSummary
   if (!runtime) return null
   const ended = execution.state === 'ended'
+  // Hook-synced harnesses have no runtime stream, yet their plan and activity
+  // arrive: they are watched, through hooks.
+  const hookSynced =
+    (execution.todos?.length ?? 0) > 0 || Boolean(execution.activity)
   const blind =
-    runtime.observerHealth === 'unsupported' || runtime.source === 'none'
+    (runtime.observerHealth === 'unsupported' || runtime.source === 'none') &&
+    !hookSynced
   const health = runtime.observerHealth
   const telemetry =
     health === 'blind' || health === 'degraded' || health === 'lost'
@@ -144,6 +150,9 @@ export function runtimeActivityView(
         ? { label: WAITING_LABELS[waiting.reason], detail: waiting.detail }
         : null,
     end: ended ? end : null,
-    source: SOURCE_LABELS[runtime.source],
+    source:
+      SOURCE_LABELS[
+        runtime.source === 'none' && hookSynced ? 'hook' : runtime.source
+      ],
   }
 }

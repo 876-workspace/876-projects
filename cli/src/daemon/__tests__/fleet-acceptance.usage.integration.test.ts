@@ -370,24 +370,37 @@ describe('fleet acceptance: quota, usage preflight and buckets', () => {
       }
     }
 
-    it('U4. a launch into an exhausted account and bucket is refused before spawn with each candidate’s reset and the accounts free now', async () => {
+    it('U4. a fresh exhaustion refuses a launch before spawn with each candidate’s reset and the accounts free now (recorded quota alone never refuses)', async () => {
       const ledger = new UsageLedger({ homeDir: home })
       await ledger.record([
         reading({ accountRef: 'agy2', resetsAt: 10_000 }),
         reading({ accountRef: 'agy3', resetsAt: 20_000 }),
         reading({ harnessKey: 'claude', accountRef: 'claude2', state: 'available', usedPercent: 41, windowKind: 'five_hour', windowMinutes: 300, resetsAt: 9000, observedAt: 1900 }),
       ])
-      const deps = stepDeps(ledger)
       const model = 'claude-sonnet-5-5-high'
+      const profiles = {
+        agy2: { harness: 'agy', account: 'agy2', model } as LaunchProfileEntry,
+        agy3: { harness: 'agy', account: 'agy3', model } as LaunchProfileEntry,
+        native: { harness: 'claude', account: 'claude2', model: 'claude-sonnet-5-5' } as LaunchProfileEntry,
+      }
+      // Recorded quota alone never refuses when no live check answers.
+      const recordedOnly = await runUsageStep(
+        { candidates: [candidate('agy2', model), candidate('agy3', model)], profiles },
+        stepDeps(ledger)
+      )
+      expect(recordedOnly).toMatchObject({ ok: true, unverified: true })
+
+      // A fresh live exhaustion reading refuses before spawn with each candidate's reset and the free accounts.
+      const deps = stepDeps(ledger)
+      vi.mocked(deps.reader!).mockImplementation(async (subject) => [
+        reading({
+          accountRef: subject.accountRef,
+          resetsAt: subject.accountRef === 'agy2' ? 10_000 : 20_000,
+          observedAt: NOW,
+        }),
+      ])
       const result = await runUsageStep(
-        {
-          candidates: [candidate('agy2', model), candidate('agy3', model)],
-          profiles: {
-            agy2: { harness: 'agy', account: 'agy2', model },
-            agy3: { harness: 'agy', account: 'agy3', model },
-            native: { harness: 'claude', account: 'claude2', model: 'claude-sonnet-5-5' },
-          },
-        },
+        { candidates: [candidate('agy2', model), candidate('agy3', model)], profiles },
         deps
       )
       expect(result.ok).toBe(false)
@@ -406,20 +419,20 @@ describe('fleet acceptance: quota, usage preflight and buckets', () => {
       expect(deps.probe).not.toHaveBeenCalled()
     })
 
-    it('U4b. the daemon refuses the same launch before it starts a process', async () => {
+    it('U4b. the daemon refuses the same launch on a fresh exhaustion before it starts a process', async () => {
       await writeProfilesConfig({ homeDir: home } as HostEnvironment, {
         profiles: { fast: { harness: 'codex', model: 'gpt-5.4', account: 'codex-a' } },
       })
       const bin = writeCodex(`echo started >> '${join(home, 'started')}'`)
       const fake = fakeDelegationApi([initial])
       const ledger = new UsageLedger({ homeDir: home })
-      await ledger.record([
-        reading({ harnessKey: 'codex', accountRef: 'codex-a', bucket: 'codex', windowKind: 'five_hour', windowMinutes: 300, resetsAt: Math.floor(Date.now() / 1000) + 3600, observedAt: Math.floor(Date.now() / 1000) }),
-      ])
+      const now = Math.floor(Date.now() / 1000)
+      const freshRow = reading({ harnessKey: 'codex', accountRef: 'codex-a', bucket: 'codex', windowKind: 'five_hour', windowMinutes: 300, resetsAt: now + 3600, observedAt: now })
       const usage: UsageStepDeps = {
         ...stepDeps(ledger),
-        now: Math.floor(Date.now() / 1000),
+        now,
         host: { homeDir: home, platform: 'linux', pathDirs: [], pathSeparator: ':' },
+        reader: vi.fn(async () => [freshRow]),
       }
       const client = await startDaemon(fake, bin, { usage })
       const result = await client.call('delegation.start', { executionId: 'exec_initial', cwd: repo })
@@ -436,9 +449,17 @@ describe('fleet acceptance: quota, usage preflight and buckets', () => {
       expect(bucketStatus(rows, { harnessKey: 'agy', accountRef: 'agy2', bucket: 'claude' }, NOW)).toMatchObject({ state: 'exhausted' })
       expect(bucketStatus(rows, { harnessKey: 'agy', accountRef: 'agy2', bucket: 'argon' }, NOW).state).not.toBe('exhausted')
 
-      const deps = stepDeps(ledger)
+      const claudeCandidate = candidate('agy2', 'claude-sonnet-5-5-high')
       const argon = candidate('agy2', 'gemini-4-argon-high')
-      expect(await runUsageStep({ candidates: [candidate('agy2', 'claude-sonnet-5-5-high')] }, deps)).toMatchObject({ ok: false })
+      // Recorded Claude exhaustion deprioritizes Claude behind Argon on the same account.
+      expect(
+        await runUsageStep({ candidates: [claudeCandidate, argon] }, stepDeps(ledger))
+      ).toMatchObject({ ok: true, chosen: expect.objectContaining({ name: argon.name }) })
+
+      // A live reading that reports Claude exhausted refuses Claude while Argon on the same account still proceeds.
+      const deps = stepDeps(ledger)
+      vi.mocked(deps.reader!).mockResolvedValue([reading({ observedAt: NOW })])
+      expect(await runUsageStep({ candidates: [claudeCandidate] }, deps)).toMatchObject({ ok: false, reason: 'quota' })
       expect(await runUsageStep({ candidates: [argon] }, deps)).toMatchObject({ ok: true, chosen: argon })
     })
 

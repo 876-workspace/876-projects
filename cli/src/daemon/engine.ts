@@ -17,6 +17,7 @@ import { parseNativeRef, removePidEntry } from '@876/projects/agent-lineage'
 import type { AgentSession, ExecutionReport } from '@876/projects'
 import type { ProbeTokens } from './usage-probe.js'
 
+import { catalogHarnessKey } from '../harness.js'
 import type { HookEvent, HookHarness } from '../integration/hook-normalize.js'
 import { handleHookEvent } from '../integration/hook-run.js'
 import type { LaunchProjectsClient } from '../projects.js'
@@ -801,6 +802,9 @@ export class Engine {
             pid: child.pid,
             pidStartTime: child.startTime,
             machineId: this.options.machineId,
+            ...(launch.harness
+              ? { harness: catalogHarnessKey(launch.harness) }
+              : {}),
             ...(launch.account ? { account: launch.account } : {}),
             ...(launch.accountRef ? { accountRef: launch.accountRef } : {}),
             ...(launch.model ? { model: launch.model } : {}),

@@ -34,6 +34,7 @@ import {
 import {
   buildRouteHealthScopeKey,
   sanitizeRouteHealthDetail,
+  type AgentRouteHealth,
 } from '@876/projects/route-health'
 import {
   DEFAULT_TAP_LEVEL,
@@ -170,6 +171,7 @@ export function buildWorkerPreamble({
     `Objective: ${brief.objective || 'as the Brief says'}`,
     `Scope: ${scope}. Do not edit: ${forbidden}.`,
     `Work in ${cwd}. Do not commit, push, switch branches, stash or reset. Run formatters and lint fixes only on files you changed.`,
+    "Keep your plan in your harness's native todo tool (TodoWrite, update_plan, update_steps, write_todos or todowrite) as you go; hooks sync it to 876.",
     ...(continuationNote
       ? [
           `This continues earlier work on the same Brief: ${continuationNote} Continue from the existing changes; do not start over.`,
@@ -229,6 +231,8 @@ export type StartDelegationOptions = DelegationContext & {
   /** A file the worker writes its report to; resolved against the working directory. */
   reportPath?: string
   startupRetry?: boolean
+  /** Routes freshly refused by the harness itself during this launch's retries. */
+  freshRefusals?: AgentRouteHealth[]
 }
 
 const parseBriefSize = (size: unknown): BriefSize | null => {
@@ -484,6 +488,7 @@ export async function startDelegation(
     })),
     now,
     suspendedRoutes: fleet.data?.suspendedRoutes ?? [],
+    ...(options.freshRefusals?.length ? { freshRefusals: options.freshRefusals } : {}),
     onTokens: (tokens) => engine.recordProbeUsage(executionId, tokens),
   }
   const preflightOptions: RunPreflightOptions = {
@@ -886,8 +891,7 @@ export async function handleDelegationExit(
     bucket: reason === 'quota' ? bucket : null,
   })
   const observedAt = options.now?.() ?? nowSeconds()
-  if (!delegation.startupEvidenceRecorded) {
-  await delegation.usage.ledger.recordRoute({
+  const routeRecord: AgentRouteHealth = {
     id: `local:${route}`, scopeKey: route,
     harnessKey: profile.harness,
     accountRef,
@@ -901,7 +905,9 @@ export async function handleDelegationExit(
     ),
     observedByExecutionId: executionId,
     observedAt, createdAt: observedAt, updatedAt: observedAt,
-  })
+  }
+  if (!delegation.startupEvidenceRecorded) {
+  await delegation.usage.ledger.recordRoute(routeRecord)
   options.engine.recordRouteEvent({
     scopeKey: route,
     status: 'suspended',
@@ -918,11 +924,12 @@ export async function handleDelegationExit(
   delegation.startupEvidenceRecorded = options.evidenceOnly
   }
   if (options.evidenceOnly) return false
+  const freshRefusals = [...(delegation.options.freshRefusals ?? []), routeRecord]
   if (delegation.hasExplicitTarget) {
     if (options.startup) {
       const result = await runUsageStep({ candidates: [{ name: profileName, profile }],
         profiles: (await readProfilesConfig(hostEnvironment(options))).profiles },
-        { ...delegation.usage, now: observedAt, recoverAuth: undefined })
+        { ...delegation.usage, now: observedAt, recoverAuth: undefined, freshRefusals })
       if (!result.ok) classification.refusal = result.message
     }
     return false
@@ -952,7 +959,7 @@ export async function handleDelegationExit(
     // Retry the same Execution: attempts during startup neither notify the
     // parent nor consume the one fallback available after useful work starts.
     await options.engine.prepareRetry(executionId)
-    const started = await startDelegation({ ...delegation.options, executionId, startupRetry: true })
+    const started = await startDelegation({ ...delegation.options, executionId, startupRetry: true, freshRefusals })
     if (!started.ok && (started.code === 'no-quota' || started.code === 'auth-required')) classification.refusal = started.error
     return started.ok
   }
@@ -981,6 +988,7 @@ export async function handleDelegationExit(
     executionId: created.data.executionId,
     cwd: delegation.cwd,
     reportPath: delegation.options.reportPath,
+    freshRefusals,
   })
   if (!started.ok)
     options.log?.(

@@ -133,7 +133,18 @@ export function bucketStatus(
       (row.scopeModel === null || model.includes(row.scopeModel.toLowerCase()))
   )
   if (!relevant.length) return UNKNOWN
-  const exhausted = relevant.filter((row) => row.state === 'exhausted')
+  // A newer reading of the same window supersedes an older exhaustion.
+  const superseded = (row: LedgerRow) =>
+    relevant.some(
+      (other) =>
+        other.state === 'available' &&
+        other.windowKind === row.windowKind &&
+        other.observedAt > row.observedAt
+    )
+  const current = relevant.filter(
+    (row) => !(row.state === 'exhausted' && superseded(row))
+  )
+  const exhausted = current.filter((row) => row.state === 'exhausted')
   const active = exhausted.filter((row) =>
     row.resetsAt === null
       ? now - row.observedAt < LEDGER_STALE_SECONDS
@@ -155,7 +166,7 @@ export function bucketStatus(
       observedAt: last.observedAt,
     }
   }
-  const newest = relevant.reduce((a, b) => (b.observedAt > a.observedAt ? b : a))
+  const newest = current.reduce((a, b) => (b.observedAt > a.observedAt ? b : a))
   if (exhausted.some((row) => row.resetsAt !== null && row.resetsAt <= now))
     return {
       state: 'presumed-available',
@@ -170,7 +181,7 @@ export function bucketStatus(
   const age = now - newest.observedAt
   if (exhausted.length) return UNKNOWN
   if (age > LEDGER_STALE_SECONDS) return UNKNOWN
-  const tightest = relevant.reduce((a, b) =>
+  const tightest = current.reduce((a, b) =>
     (b.usedPercent ?? -1) > (a.usedPercent ?? -1) ? b : a
   )
   return {

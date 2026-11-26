@@ -258,7 +258,7 @@ export const HARNESS_LAUNCH_PROFILES = {
         adapter: 'agy',
         path: '.gemini/config/hooks.json',
         format: 'flat',
-        events: ['SessionStart', 'PreInvocation', 'Stop'],
+        events: ['SessionStart', 'PreInvocation', 'PostToolUse', 'Stop'],
       },
     }
   ),

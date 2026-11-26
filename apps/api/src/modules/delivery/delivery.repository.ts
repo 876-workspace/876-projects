@@ -2061,6 +2061,14 @@ export async function updateProcessRuntime(params: {
           },
         })
       }
+      // A launch by profile names no harness on the Execution; the daemon
+      // reports it here so the live view never reads "Unknown harness".
+      if (params.harness !== undefined && !execution.harnessKey) {
+        await tx.execution.update({
+          where: { id: execution.id },
+          data: { harnessKey: params.harness, updatedAt: params.updatedAt },
+        })
+      }
       if (
         (nextStatus === 'connected' || nextStatus === 'running') &&
         execution.status === 'queued'
