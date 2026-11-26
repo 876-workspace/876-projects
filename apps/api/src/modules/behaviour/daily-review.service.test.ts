@@ -13,6 +13,8 @@ import {
 const mocks = vi.hoisted(() => ({
   verifySessionToken: vi.fn(),
   resolveSessionAccess: vi.fn(),
+  verifyDelegationToken: vi.fn(),
+  loadCoreTeamPeople: vi.fn(),
   effectiveModules: vi.fn(),
   resolveTenant: vi.fn(),
   resolveProject: vi.fn(),
@@ -62,13 +64,15 @@ vi.mock('../automation/index.js', () => ({
   isNotificationEnabled: mocks.isNotificationEnabled,
   createNotificationRecord: mocks.createNotificationRecord,
 }))
-vi.mock('../teams/index.js', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('../teams/index.js')>()),
+vi.mock('../teams/index.js', () => ({
   canReadTeamIssue: vi.fn(async () => true),
   canEditTeamIssue: vi.fn(async () => true),
+  TeamOperationError: class TeamOperationError extends Error {
+    code = 'projects/forbidden'
+  },
 }))
 vi.mock('../delivery/delivery.delegation-service.js', () => ({
-  verifyDelegationToken: vi.fn(async () => null),
+  verifyDelegationToken: mocks.verifyDelegationToken,
   delegationTokenOwnedByParent: vi.fn(async () => false),
 }))
 vi.mock('../delivery/delivery.execution-service.js', () => ({
@@ -79,7 +83,10 @@ vi.mock('../delivery/delivery.execution-service.js', () => ({
 }))
 
 import { createDailyReviewRouter } from './daily-review.routes.js'
-import { sendDailyReviewInboxForUser } from './daily-review.inbox.js'
+import {
+  notifyDailyReviewForOrganization,
+  sendDailyReviewInboxForUser,
+} from './daily-review.inbox.js'
 import {
   MAX_DAILY_QUESTIONS,
   MAX_WORTH_READING,
@@ -126,7 +133,7 @@ beforeEach(() => {
       ...providers.identity,
       verifySessionToken: mocks.verifySessionToken,
       resolveSessionAccess: mocks.resolveSessionAccess,
-      loadCoreTeamPeople: async () => [],
+      loadCoreTeamPeople: mocks.loadCoreTeamPeople,
     },
     entitlements: {
       resolveModules: async () => ['documentation', 'projects'],
@@ -137,6 +144,64 @@ beforeEach(() => {
       resolveTeamFlags: async () => new Set(),
     },
   })
+  mocks.verifyDelegationToken.mockResolvedValue({
+    data: null,
+    error: { code: 'projects/unauthorized' },
+  })
+  mocks.loadCoreTeamPeople.mockImplementation(async (orgId: string) =>
+    orgId === ORG_1
+      ? [
+          {
+            userId: 'usr_owner',
+            membershipId: 'mem_owner',
+            organizationRole: 'member',
+            memberType: 'member',
+            status: 'active',
+            projectsAccess: true,
+            permissions: ['projects.view', 'docs.maintain'],
+          },
+          {
+            userId: 'usr_admin',
+            membershipId: 'mem_admin',
+            organizationRole: 'admin',
+            memberType: 'member',
+            status: 'active',
+            projectsAccess: true,
+            permissions: ['projects.view', 'docs.maintain'],
+          },
+          {
+            userId: 'usr_guest',
+            membershipId: 'mem_guest',
+            organizationRole: 'guest',
+            memberType: 'guest',
+            status: 'active',
+            projectsAccess: true,
+            permissions: ['projects.view'],
+          },
+          {
+            userId: 'usr_revoked',
+            membershipId: 'mem_revoked',
+            organizationRole: 'member',
+            memberType: 'member',
+            status: 'inactive',
+            projectsAccess: false,
+            permissions: [],
+          },
+        ]
+      : orgId === ORG_2
+        ? [
+            {
+              userId: 'usr_org2',
+              membershipId: 'mem_org2',
+              organizationRole: 'member',
+              memberType: 'member',
+              status: 'active',
+              projectsAccess: true,
+              permissions: ['projects.view', 'docs.maintain'],
+            },
+          ]
+        : []
+  )
   mocks.effectiveModules.mockResolvedValue({
     data: ['documentation', 'projects'],
     error: null,
@@ -160,21 +225,39 @@ beforeEach(() => {
     }
   )
   mocks.prisma.project.findMany.mockImplementation(
-    async (args?: { where?: { tenantId?: string; visibility?: string } }) => {
-      if (args?.where?.tenantId === TEN_2) return []
-      if (args?.where?.visibility === 'private') {
-        return [{ id: PRJ_PRIV, tenantId: TEN_1, visibility: 'private' }]
+    async (args?: {
+      where?: {
+        tenantId?: string
+        visibility?: string
+        id?: { notIn?: string[] }
       }
-      return [{ id: PRJ_1, key: 'INV', name: 'Invoice' }]
+    }) => {
+      if (args?.where?.tenantId === TEN_2) return []
+      const all = [
+        { id: PRJ_1, tenantId: TEN_1, key: 'INV', name: 'Invoice', visibility: 'organization' },
+        { id: PRJ_PRIV, tenantId: TEN_1, key: 'SEC', name: 'Secret', visibility: 'private' },
+      ]
+      if (args?.where?.visibility === 'private') {
+        return all.filter((project) => project.visibility === 'private')
+      }
+      const excluded = new Set(args?.where?.id?.notIn ?? [])
+      return all.filter((project) => !excluded.has(project.id))
     }
   )
   mocks.prisma.project.findFirst.mockImplementation(
-    async (args: { where: { id: string; tenantId: string } }) =>
-      args.where.tenantId === TEN_1 && args.where.id === PRJ_1
-        ? { id: PRJ_1, tenantId: TEN_1, key: 'INV', name: 'Invoice', visibility: 'organization' }
-        : null
+    async (args: { where: { id: string; tenantId: string } }) => {
+      if (args.where.tenantId === TEN_1 && args.where.id === PRJ_1) {
+        return { id: PRJ_1, tenantId: TEN_1, key: 'INV', name: 'Invoice', visibility: 'organization' }
+      }
+      if (args.where.tenantId === TEN_1 && args.where.id === PRJ_PRIV) {
+        return { id: PRJ_PRIV, tenantId: TEN_1, key: 'SEC', name: 'Secret', visibility: 'private' }
+      }
+      return null
+    }
   )
   mocks.prisma.projectMember.findFirst.mockResolvedValue(null)
+  mocks.prisma.projectMember.findMany.mockResolvedValue([])
+  mocks.prisma.projectTeam.findMany.mockResolvedValue([])
   mocks.prisma.behaviourChange.findMany.mockResolvedValue([])
   mocks.prisma.softwareStatement.findMany.mockResolvedValue([])
   mocks.prisma.softwareEntity.findMany.mockResolvedValue([])
@@ -517,5 +600,160 @@ describe('daily review service, ranking, caps, empty day, inbox, and isolation',
       REVIEW_DATE
     )
     expect(privateAttempt.error?.code).toBe('projects/software-statement-not-found')
+  })
+
+  it('never leaks organization or private projects to guests or revoked users in daily inbox notifications', async () => {
+    mocks.prisma.behaviourChange.findMany.mockImplementation(
+      async (args: { where: { projectId: { in: string[] } } }) =>
+        args.where.projectId.in.includes(PRJ_1)
+          ? [
+              {
+                id: 'bchg_org',
+                tenantId: TEN_1,
+                projectId: PRJ_1,
+                entityId: null,
+                statementId: null,
+                category: 'added',
+                summary: 'Added invoice export.',
+                before: null,
+                after: null,
+                risk: 'high',
+                pullRequest: null,
+                commit: null,
+                issueId: null,
+                needsReview: true,
+                reviewedByUserId: null,
+                reviewedAt: null,
+                surprised: false,
+                createdByUserId: null,
+                createdByExecutionId: 'exec_1',
+                createdAt: DAY_NOON,
+                updatedAt: DAY_NOON,
+              },
+            ]
+          : []
+    )
+
+    // Guest not on PRJ_1 must NOT receive organization project changes in inbox.
+    const guestInbox = await sendDailyReviewInboxForUser({
+      organizationId: ORG_1,
+      tenantId: TEN_1,
+      userId: 'usr_guest',
+      date: REVIEW_DATE,
+    })
+    expect(guestInbox.created).toBe(false)
+
+    // Inactive/revoked user must NOT receive organization project changes in inbox.
+    const revokedInbox = await sendDailyReviewInboxForUser({
+      organizationId: ORG_1,
+      tenantId: TEN_1,
+      userId: 'usr_revoked',
+      date: REVIEW_DATE,
+    })
+    expect(revokedInbox.created).toBe(false)
+    expect(mocks.createNotificationRecord).not.toHaveBeenCalled()
+  })
+
+  it('blocks agents, workers, and non-admins on POST /daily-review/notify and hides private projects across all review routes', async () => {
+    const app = buildApp()
+
+    // Non-admin member probing private project via /daily-review/notify gets 404 (no oracle).
+    mocks.verifySessionToken.mockResolvedValue({
+      userId: 'usr_owner',
+      organizationId: ORG_1,
+      realm: 'enterprise',
+    })
+    mocks.resolveSessionAccess.mockResolvedValue({
+      status: 'ok',
+      access: {
+        userId: 'usr_owner',
+        organizationId: ORG_1,
+        membershipId: 'mem_owner',
+        organizationRole: 'member',
+        memberType: 'member',
+        permissions: ['projects.view', 'docs.maintain'],
+        modules: ['documentation'],
+      },
+    })
+    const notifyPrivateProbe = await request(app)
+      .post(`/v1/organizations/${ORG_1}/daily-review/notify`)
+      .set({ authorization: `Bearer ${PERSON_TOKEN}` })
+      .send({
+        date: REVIEW_DATE,
+        project: PRJ_PRIV,
+        userIds: ['usr_admin'],
+        includeEmpty: true,
+      })
+    expect(notifyPrivateProbe.status).toBe(404)
+
+    // Non-admin member cannot trigger org-wide notify.
+    const notifyNonAdmin = await request(app)
+      .post(`/v1/organizations/${ORG_1}/daily-review/notify`)
+      .set({ authorization: `Bearer ${PERSON_TOKEN}` })
+      .send({ date: REVIEW_DATE, userIds: ['usr_admin'], includeEmpty: true })
+    expect(notifyNonAdmin.status).toBe(403)
+
+    // Agent on service key cannot trigger notify.
+    const notifyAgent = await request(app)
+      .post(`/v1/organizations/${ORG_1}/daily-review/notify`)
+      .set({
+        'x-876-service-token': SERVICE_TOKEN,
+        'x-issue-actor-type': 'agent',
+      })
+      .send({ date: REVIEW_DATE, userIds: ['usr_owner'], includeEmpty: true })
+    expect(notifyAgent.status).toBe(403)
+
+    // Delegated worker cannot call /daily-review, /projects/:id/daily-review, /defer, or /notify.
+    mocks.verifyDelegationToken.mockResolvedValue({
+      data: {
+        tokenId: 'dtok_1',
+        executionId: 'agex_worker',
+        runId: 'imprun_1',
+        projectId: PRJ_1,
+        issueIds: ['iss_1'],
+        scopeRole: 'worker',
+        capabilities: ['projects.read', 'software.read'],
+      },
+      error: null,
+    })
+    for (const [method, url] of [
+      ['get', `/v1/organizations/${ORG_1}/daily-review`],
+      ['get', `/v1/organizations/${ORG_1}/projects/${PRJ_1}/daily-review`],
+      ['post', `/v1/organizations/${ORG_1}/daily-review/questions/swst_1/defer`],
+      ['post', `/v1/organizations/${ORG_1}/daily-review/notify`],
+    ] as const) {
+      const res = await request(app)[method](url).set({
+        authorization: 'Bearer pjdt_worker_secret',
+      })
+      expect(res.status).toBe(403)
+    }
+
+    // Org admin CAN trigger notify.
+    const adminNotify = await notifyDailyReviewForOrganization(
+      ORG_1,
+      { date: REVIEW_DATE, userIds: ['usr_owner'], includeEmpty: true },
+      {
+        kind: 'person',
+        userId: 'usr_admin',
+        executionId: null,
+        delegatedProjectId: null,
+        organizationId: ORG_1,
+        isAdmin: true,
+        memberType: 'member',
+      }
+    )
+    expect(adminNotify.error).toBeNull()
+    expect(adminNotify.data?.notified).toBe(1)
+
+    // Daily review queries software-entity bindings and restricts differs to agreed statements.
+    await getDailyReview(ownerActor, ORG_1, { date: REVIEW_DATE })
+    expect(mocks.prisma.softwareStatement.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({
+          intent: 'agreed',
+          observed: 'differs',
+        }),
+      })
+    )
   })
 })

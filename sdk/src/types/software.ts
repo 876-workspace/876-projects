@@ -144,6 +144,9 @@ export const SOFTWARE_BINDING_OWNER_TYPES = [
   'example',
   'transition',
 ] as const
+export const softwareBindingOwnerTypeSchema = z.enum(
+  SOFTWARE_BINDING_OWNER_TYPES
+)
 export const softwareLinkRoleSchema = z.enum([
   'primary',
   'affects',
@@ -235,6 +238,8 @@ export const softwareEntityDetailSchema = z.object({
   bindings: z.array(
     z.object({
       id: z.string(),
+      ownerType: softwareBindingOwnerTypeSchema.optional(),
+      ownerId: z.string().optional(),
       role: softwareBindingRoleSchema,
       label: z.string().nullable(),
       rangeStart: z.number().nullable(),

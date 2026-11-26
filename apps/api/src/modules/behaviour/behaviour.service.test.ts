@@ -13,6 +13,7 @@ import {
 const mocks = vi.hoisted(() => ({
   verifySessionToken: vi.fn(),
   resolveSessionAccess: vi.fn(),
+  verifyDelegationToken: vi.fn(),
   effectiveModules: vi.fn(),
   resolveTenant: vi.fn(),
   resolveProject: vi.fn(),
@@ -57,13 +58,15 @@ vi.mock('../projects/index.js', () => ({
   retrieve: mocks.retrieveProject,
 }))
 vi.mock('../issues/index.js', () => ({ create: mocks.createIssue }))
-vi.mock('../teams/index.js', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('../teams/index.js')>()),
+vi.mock('../teams/index.js', () => ({
   canReadTeamIssue: vi.fn(async () => true),
   canEditTeamIssue: vi.fn(async () => true),
+  TeamOperationError: class TeamOperationError extends Error {
+    code = 'projects/forbidden'
+  },
 }))
 vi.mock('../delivery/delivery.delegation-service.js', () => ({
-  verifyDelegationToken: vi.fn(async () => null),
+  verifyDelegationToken: mocks.verifyDelegationToken,
   delegationTokenOwnedByParent: vi.fn(async () => false),
 }))
 vi.mock('../delivery/delivery.execution-service.js', () => ({
@@ -127,7 +130,20 @@ beforeEach(() => {
       ...providers.identity,
       verifySessionToken: mocks.verifySessionToken,
       resolveSessionAccess: mocks.resolveSessionAccess,
-      loadCoreTeamPeople: async () => [],
+      loadCoreTeamPeople: async (orgId: string) =>
+        orgId === ORG_1
+          ? [
+              {
+                userId: 'usr_owner',
+                membershipId: 'mem_owner',
+                organizationRole: 'member',
+                memberType: 'member',
+                status: 'active',
+                projectsAccess: true,
+                permissions: ['projects.view', 'docs.maintain'],
+              },
+            ]
+          : [],
     },
     entitlements: {
       resolveModules: async () => ['documentation', 'projects'],
@@ -164,6 +180,10 @@ beforeEach(() => {
   mocks.prisma.projectMember.findFirst.mockResolvedValue({
     id: 'pm_1',
     role: 'lead',
+  })
+  mocks.verifyDelegationToken.mockResolvedValue({
+    data: null,
+    error: { code: 'projects/unauthorized' },
   })
   mocks.prisma.softwareBindingLink.findMany.mockResolvedValue([])
   mocks.prisma.softwareStatement.findMany.mockResolvedValue([])
@@ -579,5 +599,197 @@ describe('behaviour service recording, risk enforcement, surprise, and tenant is
       .set({ authorization: `Bearer ${PERSON_TOKEN}` })
       .send({})
     expect(crossOrgSurprise.status).toBe(404)
+  })
+
+  it('queries software-entity bindings for risk floor and enforces risk floor on unlinked changes', async () => {
+    mocks.prisma.softwareEntity.findFirst.mockResolvedValue({
+      id: 'swent_calc',
+      key: 'calc',
+      slug: 'calc',
+      name: 'Calculator',
+      kind: 'module',
+      profile: 'generic',
+      summary: 'Math helper.',
+      clientVisible: false,
+      attributes: null,
+    })
+    mocks.prisma.softwareBindingLink.findMany.mockImplementation(
+      async (args: { where: { ownerType: string } }) =>
+        args.where.ownerType === 'software-entity'
+          ? [{ binding: { locator: 'apps/invoice/src/domain/tax-rates.ts' } }]
+          : []
+    )
+    mocks.prisma.behaviourChange.create.mockImplementation(
+      async ({ data }: { data: Record<string, unknown> }) => ({
+        ...data,
+        reviewedByUserId: null,
+        reviewedAt: null,
+        surprised: false,
+      })
+    )
+
+    const viaBoundPath = await createBehaviourChange(agentActor, ORG_1, PRJ_1, {
+      entity: 'calc',
+      category: 'changed',
+      summary: 'Updated rounding mode.',
+      risk: 'low',
+      needsReview: false,
+    })
+    expect(viaBoundPath.error).toBeNull()
+    expect(viaBoundPath.data?.risk).toBe('high')
+    expect(viaBoundPath.data?.needsReview).toBe(true)
+    expect(mocks.prisma.softwareBindingLink.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({ ownerType: 'software-entity' }),
+      })
+    )
+
+    // Unlinked money change cannot be filed as low risk / needsReview false.
+    const unlinkedMoney = await createBehaviourChange(agentActor, ORG_1, PRJ_1, {
+      category: 'changed',
+      summary: 'Changes invoice late fee calculation.',
+      risk: 'low',
+      needsReview: false,
+    })
+    expect(unlinkedMoney.error).toBeNull()
+    expect(unlinkedMoney.data?.risk).toBe('high')
+    expect(unlinkedMoney.data?.needsReview).toBe(true)
+
+    // Unlinked benign change still requires review.
+    const unlinkedBenign = await createBehaviourChange(agentActor, ORG_1, PRJ_1, {
+      category: 'changed',
+      summary: 'Adjusted sidebar icon padding.',
+      risk: 'low',
+      needsReview: false,
+    })
+    expect(unlinkedBenign.error).toBeNull()
+    expect(unlinkedBenign.data?.risk).toBe('low')
+    expect(unlinkedBenign.data?.needsReview).toBe(true)
+  })
+
+  it('rejects foreign/private project runId in checkBehaviourChanges without reading its paths or plan', async () => {
+    mocks.prisma.run.findFirst.mockResolvedValueOnce(null)
+
+    const result = await checkBehaviourChanges(agentActor, ORG_1, PRJ_1, {
+      runId: 'run_from_private_project',
+      paths: [],
+    })
+    expect(result.error?.code).toBe('projects/run-not-found')
+    expect(mocks.prisma.repositoryChange.findMany).not.toHaveBeenCalled()
+    expect(mocks.prisma.planRevision.findFirst).not.toHaveBeenCalled()
+  })
+
+  it('protects already-reviewed behaviour changes from agent PATCH mutations and empty-PATCH re-flagging', async () => {
+    const reviewedRow = {
+      id: 'bchg_rev',
+      tenantId: TEN_1,
+      projectId: PRJ_1,
+      entityId: 'swent_inv',
+      statementId: null,
+      category: 'changed',
+      summary: 'Updated invoice rounding.',
+      before: null,
+      after: null,
+      risk: 'high',
+      pullRequest: null,
+      commit: null,
+      issueId: null,
+      needsReview: false,
+      reviewedByUserId: 'usr_owner',
+      reviewedAt: NOW,
+      surprised: false,
+      createdByUserId: null,
+      createdByExecutionId: 'exec_1',
+      createdAt: NOW,
+      updatedAt: NOW,
+    }
+    mocks.prisma.behaviourChange.findFirst.mockResolvedValue(reviewedRow)
+
+    // No-op PATCH returns current row without flipping needsReview back to true.
+    const noop = await updateBehaviourChange(
+      agentActor,
+      ORG_1,
+      PRJ_1,
+      'bchg_rev',
+      {}
+    )
+    expect(noop.error).toBeNull()
+    expect(noop.data?.needsReview).toBe(false)
+    expect(noop.data?.reviewedAt).toBe(Number(NOW))
+    expect(mocks.prisma.behaviourChange.update).not.toHaveBeenCalled()
+
+    // Agent attempting to mutate needsReview on an already-reviewed change is refused.
+    const mutateNeedsReview = await updateBehaviourChange(
+      agentActor,
+      ORG_1,
+      PRJ_1,
+      'bchg_rev',
+      { needsReview: true }
+    )
+    expect(mutateNeedsReview.error?.code).toBe('projects/knowledge-person-required')
+    expect(mocks.prisma.behaviourChange.update).not.toHaveBeenCalled()
+  })
+
+  it('blocks delegated workers and service-key agents from setting reviewed, calling surprise, or reading another project', async () => {
+    const app = buildApp()
+    mocks.verifyDelegationToken.mockResolvedValue({
+      data: {
+        tokenId: 'dtok_1',
+        executionId: 'agex_worker',
+        runId: 'imprun_1',
+        projectId: PRJ_1,
+        issueIds: ['iss_1'],
+        scopeRole: 'worker',
+        capabilities: [
+          'projects.read',
+          'software.read',
+          'software_change.propose',
+        ],
+      },
+      error: null,
+    })
+    mocks.retrieveProject.mockResolvedValue({
+      data: { id: 'prj_other', key: 'OTH' },
+      error: null,
+    })
+
+    // Delegated worker cannot mark reviewed.
+    const workerReview = await request(app)
+      .patch(`/v1/organizations/${ORG_1}/projects/${PRJ_1}/behaviour-changes/bchg_1`)
+      .set({ authorization: 'Bearer pjdt_worker_secret' })
+      .send({ reviewed: true })
+    expect(workerReview.status).toBe(403)
+    expect(workerReview.body.error?.code).toBe('projects/knowledge-person-required')
+
+    // Delegated worker cannot call surprise (blocked at worker allowlist).
+    const workerSurprise = await request(app)
+      .post(
+        `/v1/organizations/${ORG_1}/projects/${PRJ_1}/behaviour-changes/bchg_1/surprise`
+      )
+      .set({ authorization: 'Bearer pjdt_worker_secret' })
+      .send({})
+    expect(workerSurprise.status).toBe(403)
+
+    // Delegated worker cannot read another project's behaviour changes.
+    const workerOtherProject = await request(app)
+      .get(`/v1/organizations/${ORG_1}/projects/prj_other/behaviour-changes`)
+      .set({ authorization: 'Bearer pjdt_worker_secret' })
+    expect(workerOtherProject.status).toBe(403)
+
+    // Service-key agent with forged x-actor-user-id cannot mark reviewed or surprise.
+    const forgedAgentSurprise = await request(app)
+      .post(
+        `/v1/organizations/${ORG_1}/projects/${PRJ_1}/behaviour-changes/bchg_1/surprise`
+      )
+      .set({
+        'x-876-service-token': SERVICE_TOKEN,
+        'x-issue-actor-type': 'agent',
+        'x-actor-user-id': 'usr_owner',
+      })
+      .send({})
+    expect(forgedAgentSurprise.status).toBe(403)
+    expect(forgedAgentSurprise.body.error?.code).toBe(
+      'projects/knowledge-person-required'
+    )
   })
 })

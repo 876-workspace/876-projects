@@ -165,7 +165,11 @@ async function resolveVisibleProjects(
       error: tenant.error,
     }
   }
-  const hidden = await hiddenProjectIds(tenant.tenantId, actor)
+  const scopedActor: KnowledgeActor = {
+    ...actor,
+    organizationId: actor.organizationId ?? organizationId,
+  }
+  const hidden = await hiddenProjectIds(tenant.tenantId, scopedActor)
   const visible = await prisma.project.findMany({
     where: {
       tenantId: tenant.tenantId,
@@ -287,6 +291,7 @@ export async function getDailyReview(
         tenantId,
         projectId: { in: projectIds },
         archivedAt: null,
+        intent: 'agreed',
         observed: 'differs',
       },
       orderBy: [{ updatedAt: 'desc' }, { id: 'asc' }],
@@ -367,7 +372,11 @@ export async function getDailyReview(
     await Promise.all([
       allEntityIds.length > 0
         ? prisma.softwareEntity.findMany({
-            where: { tenantId, id: { in: allEntityIds } },
+            where: {
+              tenantId,
+              projectId: { in: projectIds },
+              id: { in: allEntityIds },
+            },
             select: {
               id: true,
               projectId: true,
@@ -384,7 +393,11 @@ export async function getDailyReview(
         : [],
       changeStatementIds.length > 0
         ? prisma.softwareStatement.findMany({
-            where: { tenantId, id: { in: changeStatementIds } },
+            where: {
+              tenantId,
+              projectId: { in: projectIds },
+              id: { in: changeStatementIds },
+            },
             select: {
               id: true,
               title: true,
@@ -400,7 +413,11 @@ export async function getDailyReview(
         : [],
       allIssueIds.length > 0
         ? prisma.issue?.findMany?.({
-            where: { tenantId, id: { in: allIssueIds } },
+            where: {
+              tenantId,
+              projectId: { in: projectIds },
+              id: { in: allIssueIds },
+            },
             select: { id: true, identifier: true },
           }) ?? []
         : [],
@@ -424,7 +441,8 @@ export async function getDailyReview(
         ? prisma.softwareBindingLink?.findMany?.({
             where: {
               tenantId,
-              ownerType: 'entity',
+              projectId: { in: projectIds },
+              ownerType: 'software-entity',
               ownerId: { in: allEntityIds },
             },
             include: { binding: { select: { locator: true } } },
@@ -543,6 +561,9 @@ export async function getDailyReview(
       entityPaths: entity ? bindingPathsByEntity.get(entity.id) ?? [] : [],
       statement: stmt,
       category: row.category as DailyReviewChange['category'],
+      summary: row.summary,
+      before: row.before,
+      after: row.after,
     })
 
     let testsPassing: DailyReviewChange['testsPassing'] = 'untested'
@@ -928,7 +949,11 @@ export async function deferDailyReviewQuestion(
       error: getError('projects/software-statement-not-found'),
     }
   }
-  if (!(await canReadProject(statement.project, actor))) {
+  const scopedActor: KnowledgeActor = {
+    ...actor,
+    organizationId: actor.organizationId ?? organizationId,
+  }
+  if (!(await canReadProject(statement.project, scopedActor))) {
     return {
       data: null,
       error: getError('projects/software-statement-not-found'),

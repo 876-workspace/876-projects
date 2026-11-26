@@ -640,8 +640,10 @@ export async function replaceLifecycle(
           description: `Transition ${transition.from} to ${transition.to} names a state that is not defined.`,
         }),
       }
-  const transitionKeys = (input.transitions ?? []).map(
-    (t) => `${t.from}|${t.to}|${t.trigger}`
+  const transitionKey = (from: string, to: string, trigger: string) =>
+    JSON.stringify([from, to, trigger])
+  const transitionKeys = (input.transitions ?? []).map((t) =>
+    transitionKey(t.from, t.to, t.trigger)
   )
   if (new Set(transitionKeys).size !== transitionKeys.length)
     return {
@@ -672,11 +674,11 @@ export async function replaceLifecycle(
       (input.transitions ?? []).map((t) => {
         const from = stateIdByKey.get(t.from)
         const to = stateIdByKey.get(t.to)
-        return from && to ? `${from}|${to}|${t.trigger}` : null
+        return from && to ? transitionKey(from, to, t.trigger) : null
       })
     )
     const goneTransitions = existingTransitions.filter(
-      (row) => !wanted.has(`${row.fromStateId}|${row.toStateId}|${row.trigger}`)
+      (row) => !wanted.has(transitionKey(row.fromStateId, row.toStateId, row.trigger))
     )
     if (goneTransitions.length > 0) {
       const goneIds = goneTransitions.map((row) => row.id)

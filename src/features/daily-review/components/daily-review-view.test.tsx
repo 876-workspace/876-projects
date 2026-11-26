@@ -184,4 +184,24 @@ describe('DailyReviewView', () => {
     )
     expect(await screen.findByText('Generation stopped')).toBeInTheDocument()
   })
+
+  it('never renders a javascript: pullRequest URL as a clickable link', () => {
+    const withUnsafePr = {
+      ...FULL_DAY_DAILY_REVIEW_FIXTURE,
+      changed: [
+        {
+          ...FULL_DAY_DAILY_REVIEW_FIXTURE.changed[0]!,
+          changes: [
+            {
+              ...FULL_DAY_DAILY_REVIEW_FIXTURE.changed[0]!.changes[0]!,
+              pullRequest: 'javascript:alert(1)',
+            },
+          ],
+        },
+      ],
+    }
+    render(<DailyReviewView review={withUnsafePr} canMaintain={false} />)
+    expect(screen.queryByRole('link', { name: 'Pull request' })).toBeNull()
+    expect(screen.getByText('Pull request javascript:alert(1)')).toBeInTheDocument()
+  })
 })

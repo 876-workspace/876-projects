@@ -129,7 +129,7 @@ async function loadRiskContext(
             where: {
               tenantId: scope.tenantId,
               projectId: scope.projectId,
-              ownerType: 'entity',
+              ownerType: 'software-entity',
               ownerId: entityId,
             },
             include: { binding: { select: { locator: true } } },
@@ -191,7 +191,12 @@ async function links(
     return { error: getError('projects/software-entity-not-found') }
   const statement = input.statement
     ? await prisma.softwareStatement.findFirst({
-        where: { id: input.statement, ...scope },
+        where: {
+          id: input.statement,
+          ...scope,
+          archivedAt: null,
+          ...(entity ? { entityId: entity.id } : {}),
+        },
         select: { id: true, entityId: true },
       })
     : null
@@ -237,6 +242,9 @@ export async function createBehaviourChange(
   const floor = evaluateBehaviourRiskFloor({
     ...riskContext,
     category: input.category,
+    summary: input.summary,
+    before: input.before ?? null,
+    after: input.after ?? null,
   })
   const enforced = enforceBehaviourRiskOnCreate(
     floor,
@@ -319,15 +327,33 @@ export async function updateBehaviourChange(
     return { data: null, error: getError('projects/behaviour-change-not-found') }
   const found = await links(scope, patch)
   if ('error' in found && found.error) return { data: null, error: found.error }
+  if (
+    patch.entity === undefined &&
+    patch.statement &&
+    current.entityId &&
+    'entityId' in found &&
+    found.entityId &&
+    found.entityId !== current.entityId
+  ) {
+    return {
+      data: null,
+      error: getError('projects/software-statement-not-found'),
+    }
+  }
   const nextEntityId =
     patch.entity !== undefined && 'entityId' in found
       ? found.entityId
-      : current.entityId
+      : patch.statement && 'entityId' in found && !current.entityId
+        ? found.entityId
+        : current.entityId
   const nextStatementId =
     patch.statement !== undefined && 'statementId' in found
       ? found.statementId
       : current.statementId
   const nextCategory = (patch.category ?? current.category) as BehaviourCategory
+  const nextSummary = patch.summary ?? current.summary
+  const nextBefore = patch.before !== undefined ? patch.before : current.before
+  const nextAfter = patch.after !== undefined ? patch.after : current.after
   const contentChanged =
     (patch.category !== undefined && patch.category !== current.category) ||
     (patch.summary !== undefined && patch.summary !== current.summary) ||
@@ -340,8 +366,20 @@ export async function updateBehaviourChange(
     (patch.issueId !== undefined && patch.issueId !== current.issueId) ||
     nextEntityId !== current.entityId ||
     nextStatementId !== current.statementId
-  // Once a person reviews a behaviour change, only a person may alter its substance (D02).
-  if (current.reviewedAt !== null && contentChanged) {
+  // No-op PATCH changes nothing and never re-flags an already-reviewed change.
+  if (
+    !contentChanged &&
+    patch.needsReview === undefined &&
+    patch.reviewed === undefined &&
+    patch.surprised === undefined
+  ) {
+    return { data: serializeBehaviourChange(current), error: null }
+  }
+  // Once a person reviews a behaviour change, only a person may alter it (D02).
+  if (
+    current.reviewedAt !== null &&
+    (contentChanged || patch.needsReview !== undefined)
+  ) {
     const refusal = requirePerson(actor)
     if (refusal) return { data: null, error: refusal }
   }
@@ -354,6 +392,9 @@ export async function updateBehaviourChange(
   const floor = evaluateBehaviourRiskFloor({
     ...riskContext,
     category: nextCategory,
+    summary: nextSummary,
+    before: nextBefore,
+    after: nextAfter,
   })
   const enforced = enforceBehaviourRiskOnUpdate({
     isPerson: isPerson(actor),
@@ -399,8 +440,8 @@ export async function updateBehaviourChange(
         patch.reviewed !== undefined
           ? { needsReview: finalNeedsReview }
           : {}),
-        ...(patch.entity !== undefined && 'entityId' in found
-          ? { entityId: found.entityId }
+        ...(nextEntityId !== current.entityId
+          ? { entityId: nextEntityId }
           : {}),
         ...(patch.statement !== undefined && 'statementId' in found
           ? { statementId: found.statementId }
@@ -527,6 +568,7 @@ export async function markBehaviourChangeSurprised(
             id: current.statementId,
             tenantId: scope.tenantId,
             projectId: scope.projectId,
+            archivedAt: null,
           },
         })
         if (statement) {
@@ -805,7 +847,7 @@ export async function findBoundEntitiesForPaths(
       where: {
         tenantId,
         projectId,
-        ownerType: 'entity',
+        ownerType: 'software-entity',
         ...(repositoryId
           ? { binding: { repositoryId } }
           : {}),
@@ -863,10 +905,11 @@ export async function findBoundEntitiesForPaths(
 
 async function resolvePlanMarkdownForRun(
   tenantId: string,
+  projectId: string,
   runId: string
 ): Promise<string | null> {
   const run = await prisma.run?.findFirst?.({
-    where: { tenantId, id: runId },
+    where: { tenantId, projectId, id: runId },
     select: {
       planId: true,
       planRevisionId: true,
@@ -911,19 +954,32 @@ export async function checkBehaviourChanges(
 
   let paths = [...(input.paths ?? [])]
   let issueId = input.issueId ?? null
+  let verifiedRunId: string | null = null
   if (input.runId) {
-    const [run, repoChanges] = await Promise.all([
-      prisma.run?.findFirst?.({
-        where: { tenantId: scope.tenantId, projectId: scope.projectId, id: input.runId },
-        select: { issueId: true },
-      }),
-      prisma.repositoryChange?.findMany?.({
-        where: { tenantId: scope.tenantId, runId: input.runId, invalidatedAt: null },
-        include: { changedPaths: { select: { path: true } } },
-      }),
-    ])
-    if (run && !issueId) issueId = run.issueId
-    if (paths.length === 0 && repoChanges) {
+    // Verify the Run belongs to this project before reading its repository
+    // changes or plan/Brief text, so a foreign or private project's Run can
+    // never be queried through another project's route.
+    const run = await prisma.run?.findFirst?.({
+      where: {
+        tenantId: scope.tenantId,
+        projectId: scope.projectId,
+        id: input.runId,
+      },
+      select: { id: true, issueId: true },
+    })
+    if (!run) return { data: null, error: getError('projects/run-not-found') }
+    verifiedRunId = run.id
+    if (!issueId) issueId = run.issueId
+    if (paths.length === 0) {
+      const repoChanges =
+        (await prisma.repositoryChange?.findMany?.({
+          where: {
+            tenantId: scope.tenantId,
+            runId: verifiedRunId,
+            invalidatedAt: null,
+          },
+          include: { changedPaths: { select: { path: true } } },
+        })) ?? []
       paths = repoChanges.flatMap((change) =>
         change.changedPaths.map((item) => item.path)
       )
@@ -975,13 +1031,45 @@ export async function checkBehaviourChanges(
       : [],
     input.planMarkdown !== undefined
       ? Promise.resolve(input.planMarkdown)
-      : input.runId
-        ? resolvePlanMarkdownForRun(scope.tenantId, input.runId)
+      : verifiedRunId
+        ? resolvePlanMarkdownForRun(
+            scope.tenantId,
+            scope.projectId,
+            verifiedRunId
+          )
         : Promise.resolve(null),
   ])
 
   const recordedChanges = (recordedRows ?? []).map(serializeBehaviourChange)
-  const entityById = new Map(touchedEntities.map((entity) => [entity.id, entity]))
+  const entityMetaById = new Map<string, { key: string; name: string }>(
+    touchedEntities.map((entity) => [
+      entity.id,
+      { key: entity.key, name: entity.name },
+    ])
+  )
+  const missingRecordedEntityIds = [
+    ...new Set(
+      recordedChanges
+        .map((change) => change.entityId)
+        .filter(
+          (id): id is string => id !== null && !entityMetaById.has(id)
+        )
+    ),
+  ]
+  if (missingRecordedEntityIds.length > 0) {
+    const extraEntities =
+      (await prisma.softwareEntity?.findMany?.({
+        where: {
+          tenantId: scope.tenantId,
+          projectId: scope.projectId,
+          id: { in: missingRecordedEntityIds },
+        },
+        select: { id: true, key: true, name: true },
+      })) ?? []
+    for (const entity of extraEntities) {
+      entityMetaById.set(entity.id, { key: entity.key, name: entity.name })
+    }
+  }
   const statementsByEntity = new Map<string, typeof statements>()
   for (const stmt of statements ?? []) {
     const list = statementsByEntity.get(stmt.entityId) ?? []
@@ -1005,12 +1093,18 @@ export async function checkBehaviourChanges(
         hasPermOrCustomer = true
       }
     }
+    const draftSummary = summaryText
+      ? `${entity.name}: ${summaryText.slice(0, 240)}`
+      : `${entity.name} behaviour changed (${entity.matchedPaths.slice(0, 3).join(', ')})`
+    const draftAfter = summaryText ? summaryText.slice(0, 500) : null
     const floor = evaluateBehaviourRiskFloor({
       entity,
       entityPaths: [...entity.bindingPaths, ...entity.matchedPaths],
       entityHighestStatementRisk: highestRisk,
       entityHasPermissionOrCustomerStatement: hasPermOrCustomer,
       category: 'changed',
+      summary: draftSummary,
+      after: draftAfter,
     })
     const enforced = enforceBehaviourRiskOnCreate(floor)
     drafts.push({
@@ -1018,11 +1112,9 @@ export async function checkBehaviourChanges(
       entityKey: entity.key,
       entityName: entity.name,
       category: 'changed',
-      summary: summaryText
-        ? `${entity.name}: ${summaryText.slice(0, 240)}`
-        : `${entity.name} behaviour changed (${entity.matchedPaths.slice(0, 3).join(', ')})`,
+      summary: draftSummary,
       before: null,
-      after: summaryText ? summaryText.slice(0, 500) : null,
+      after: draftAfter,
       risk: enforced.risk,
       needsReview: enforced.needsReview,
       alwaysForReviewReasons: floor.reasons,
@@ -1033,7 +1125,7 @@ export async function checkBehaviourChanges(
   const comparison = comparePlannedAndRecordedChanges(
     plannedChanges,
     recordedChanges.map((change) => {
-      const entity = change.entityId ? entityById.get(change.entityId) : null
+      const entity = change.entityId ? entityMetaById.get(change.entityId) : null
       return {
         id: change.id,
         entityId: change.entityId,

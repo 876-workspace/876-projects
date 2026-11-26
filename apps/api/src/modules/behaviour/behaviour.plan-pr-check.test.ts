@@ -52,10 +52,12 @@ vi.mock('../projects/index.js', () => ({
 vi.mock('../software/index.js', () => ({
   verifiedStatementIds: mocks.verifiedStatementIds,
 }))
-vi.mock('../teams/index.js', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('../teams/index.js')>()),
+vi.mock('../teams/index.js', () => ({
   canReadTeamIssue: vi.fn(async () => true),
   canEditTeamIssue: vi.fn(async () => true),
+  TeamOperationError: class TeamOperationError extends Error {
+    code = 'projects/forbidden'
+  },
 }))
 vi.mock('../delivery/delivery.delegation-service.js', () => ({
   verifyDelegationToken: vi.fn(async () => null),
@@ -273,19 +275,21 @@ describe('Item 0b: PR check listing changed bound rules and pages', () => {
   function setupTaxFixture() {
     mocks.prisma.softwareBindingLink.findMany.mockImplementation(
       async (args: { where: { ownerType: string } }) =>
-        args.where.ownerType === 'entity'
+        args.where.ownerType === 'software-entity'
           ? [
               {
                 ownerId: 'swent_tax',
                 binding: { locator: 'apps/invoice/src/tax.ts', kind: 'path' },
               },
             ]
-          : [
-              {
-                ownerId: 'swst_crit',
-                binding: { locator: 'apps/invoice/src/tax.ts', kind: 'path' },
-              },
-            ]
+          : args.where.ownerType === 'statement'
+            ? [
+                {
+                  ownerId: 'swst_crit',
+                  binding: { locator: 'apps/invoice/src/tax.ts', kind: 'path' },
+                },
+              ]
+            : []
     )
     mocks.prisma.softwareEntity.findMany.mockResolvedValue([
       {
@@ -409,5 +413,64 @@ describe('Item 0b: PR check listing changed bound rules and pages', () => {
       .set(headers)
       .send({ paths: ['apps/invoice/src/tax.ts'] })
     expect(prCrossOrg.status).toBe(404)
+  })
+
+  it('loads software-entity bound paths for entityRefs-only plan checks and rejects foreign runId in pr-check', async () => {
+    mocks.prisma.softwareEntity.findMany.mockResolvedValueOnce([
+      {
+        id: 'swent_calc',
+        key: 'calc',
+        slug: 'calc',
+        name: 'Calculator',
+        kind: 'module',
+        profile: 'generic',
+        summary: 'Math helper.',
+        clientVisible: false,
+        attributes: null,
+      },
+    ])
+    mocks.prisma.softwareBindingLink.findMany.mockImplementation(
+      async (args: { where: { ownerType: string } }) =>
+        args.where.ownerType === 'software-entity'
+          ? [
+              {
+                ownerId: 'swent_calc',
+                binding: { locator: 'apps/invoice/src/domain/tax-rates.ts' },
+              },
+            ]
+          : []
+    )
+    mocks.prisma.softwareStatement.findMany.mockResolvedValueOnce([
+      {
+        id: 'swst_1',
+        entityId: 'swent_calc',
+        intent: 'agreed',
+        risk: 'low',
+        kind: 'rule',
+        scope: 'organization',
+      },
+    ])
+
+    const planRes = await evaluatePreCodingBehaviourPlan(agentActor, ORG_1, PRJ_1, {
+      markdown: '## Behaviour change\n- Changed (calc): Adjust rounding mode.',
+      scopePaths: [],
+      entityRefs: ['calc'],
+    })
+    expect(planRes.error).toBeNull()
+    expect(planRes.data?.plannedChanges[0]?.needsOwnerQuestion).toBe(true)
+    expect(planRes.data?.plannedChanges[0]?.reasons).toContain('tax')
+
+    // PR check rejects a runId from another/private project.
+    mocks.prisma.run.findFirst.mockResolvedValueOnce(null)
+    const prForeignRun = await evaluatePullRequestBehaviourCheck(
+      agentActor,
+      ORG_1,
+      PRJ_1,
+      {
+        paths: [],
+        runId: 'run_private_other_project',
+      }
+    )
+    expect(prForeignRun.error?.code).toBe('projects/run-not-found')
   })
 })

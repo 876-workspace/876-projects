@@ -361,15 +361,21 @@ export async function subjectBelongsToProject(
   }
 }
 
-export function listBindings(
+export async function listBindings(
   tenantId: string,
   projectId: string,
   ownerId: string
 ) {
   return prisma.softwareBindingLink.findMany({
-    where: { tenantId, projectId, ownerType: 'software-entity', ownerId },
+    where: {
+      tenantId,
+      projectId,
+      ...(await entityBindingOwnerFilter(prisma, { tenantId, projectId }, [
+        ownerId,
+      ])),
+    },
     include: { binding: { include: { repository: true } } },
-    orderBy: [{ position: 'asc' }, { createdAt: 'asc' }],
+    orderBy: [{ position: 'asc' }, { createdAt: 'asc' }, { id: 'asc' }],
   })
 }
 
@@ -463,7 +469,7 @@ export async function entityBindingOwnerFilter(
     }),
     client.softwareExample.findMany({ where, select: { id: true } }),
     client.lifecycleTransition.findMany({
-      where: { tenantId: scope.tenantId, entityId: { in: entityIds } },
+      where,
       select: { id: true },
     }),
   ])

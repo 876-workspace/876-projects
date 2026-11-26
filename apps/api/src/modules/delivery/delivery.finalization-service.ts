@@ -508,7 +508,7 @@ export async function completeRun(
               kind: 'agent' as const,
               userId: null,
               executionId: body.finalizingExecutionId,
-              delegatedProjectId: null,
+              delegatedProjectId: result.data.projectId,
             }
           : {
               kind: 'service' as const,

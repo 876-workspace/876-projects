@@ -7,9 +7,14 @@ import {
 import { prisma } from '../../db/index.js'
 import { getError } from '../../http/errors.js'
 import type { ServiceResult } from '../../http/result.js'
+import { loadCoreTeamPeople } from '../../platform/team-identity.js'
 import * as automation from '../automation/index.js'
 import * as tenants from '../tenants/index.js'
-import type { KnowledgeActor } from '../software/knowledge.actor.js'
+import {
+  isOrganizationAdminRole,
+  resolveProjectScope,
+  type KnowledgeActor,
+} from '../software/knowledge.actor.js'
 import { getDailyReview, parseUtcDateWindow } from './daily-review.service.js'
 
 const plural = (n: number, one: string, many = `${one}s`) =>
@@ -58,6 +63,7 @@ export async function sendDailyReviewInboxForUser(params: {
     userId: params.userId,
     executionId: null,
     delegatedProjectId: null,
+    organizationId: params.organizationId,
   }
   const reviewRes = await getDailyReview(userActor, params.organizationId, {
     date: params.date,
@@ -94,19 +100,35 @@ export async function sendDailyReviewInboxForUser(params: {
 
 async function resolveDailyReviewRecipients(
   tenantId: string,
-  explicitUserIds?: readonly string[]
+  options: {
+    projectId?: string | null
+    explicitUserIds?: readonly string[]
+  } = {}
 ): Promise<string[]> {
-  if (explicitUserIds && explicitUserIds.length > 0) {
-    return [...new Set(explicitUserIds)]
+  if (options.explicitUserIds && options.explicitUserIds.length > 0) {
+    return [...new Set(options.explicitUserIds)]
   }
+  const projectFilter = options.projectId ? { id: options.projectId } : {}
+  const memberProjectFilter = options.projectId
+    ? { projectId: options.projectId }
+    : {}
   const [projects, members] = await Promise.all([
     prisma.project.findMany({
-      where: { tenantId, archivedAt: null, leadUserId: { not: null } },
+      where: {
+        tenantId,
+        archivedAt: null,
+        leadUserId: { not: null },
+        ...projectFilter,
+      },
       select: { leadUserId: true },
       take: 200,
     }),
     prisma.projectMember.findMany({
-      where: { tenantId, role: { in: ['lead', 'editor'] } },
+      where: {
+        tenantId,
+        role: { in: ['lead', 'editor'] },
+        ...memberProjectFilter,
+      },
       select: { userId: true },
       distinct: ['userId'],
       take: 200,
@@ -122,6 +144,31 @@ async function resolveDailyReviewRecipients(
   return [...ids]
 }
 
+async function isActiveOrganizationAdmin(
+  organizationId: string,
+  caller: KnowledgeActor
+): Promise<boolean> {
+  if (caller.denied) return false
+  if (caller.memberType !== undefined) {
+    return Boolean(caller.isAdmin && caller.memberType === 'member')
+  }
+  const lookupUserId = caller.userId ?? caller.attestedUserId ?? null
+  const people = await loadCoreTeamPeople(organizationId)
+  const matches = lookupUserId
+    ? people.filter((person) => person.userId === lookupUserId)
+    : caller.membershipId
+      ? people.filter((person) => person.membershipId === caller.membershipId)
+      : []
+  if (matches.length !== 1) return false
+  const person = matches[0]!
+  return (
+    person.status === 'active' &&
+    person.projectsAccess &&
+    person.memberType === 'member' &&
+    isOrganizationAdminRole(person.organizationRole)
+  )
+}
+
 export async function notifyDailyReviewForOrganization(
   organizationId: string,
   options: {
@@ -129,7 +176,8 @@ export async function notifyDailyReviewForOrganization(
     project?: string
     userIds?: readonly string[]
     includeEmpty?: boolean
-  } = {}
+  } = {},
+  caller?: KnowledgeActor
 ): Promise<ServiceResult<DailyReviewNotifyResult>> {
   const parsedWindow = parseUtcDateWindow(options.date)
   if (parsedWindow.error) return { data: null, error: parsedWindow.error }
@@ -137,10 +185,52 @@ export async function notifyDailyReviewForOrganization(
   if (!tenant) {
     return { data: null, error: getError('projects/tenant-not-found') }
   }
-  const recipients = await resolveDailyReviewRecipients(
-    tenant.id,
-    options.userIds
-  )
+
+  let scopedProjectId: string | null = null
+  if (caller) {
+    if (caller.kind === 'agent' || caller.operatorRead || caller.denied) {
+      return { data: null, error: getError('projects/forbidden') }
+    }
+    const isPersonBacked =
+      caller.kind === 'person' ||
+      Boolean(caller.attestedUserId) ||
+      Boolean(caller.membershipId)
+    if (options.project) {
+      const scope = await resolveProjectScope(
+        organizationId,
+        options.project,
+        { ...caller, organizationId: caller.organizationId ?? organizationId },
+        'read'
+      )
+      if (scope.error) return { data: null, error: scope.error }
+      scopedProjectId = scope.scope.projectId
+    }
+    if (
+      isPersonBacked &&
+      !(await isActiveOrganizationAdmin(organizationId, caller))
+    ) {
+      return { data: null, error: getError('projects/forbidden') }
+    }
+  } else if (options.project) {
+    const scope = await resolveProjectScope(
+      organizationId,
+      options.project,
+      {
+        kind: 'service',
+        userId: null,
+        executionId: null,
+        delegatedProjectId: null,
+      },
+      'read'
+    )
+    if (scope.error) return { data: null, error: scope.error }
+    scopedProjectId = scope.scope.projectId
+  }
+
+  const recipients = await resolveDailyReviewRecipients(tenant.id, {
+    projectId: scopedProjectId,
+    explicitUserIds: options.userIds,
+  })
   let notified = 0
   let skipped = 0
   for (const userId of recipients) {
@@ -149,7 +239,7 @@ export async function notifyDailyReviewForOrganization(
       tenantId: tenant.id,
       userId,
       date: parsedWindow.window.date,
-      project: options.project,
+      project: scopedProjectId ?? options.project,
       includeEmpty: options.includeEmpty,
     })
     if (res.created) notified += 1

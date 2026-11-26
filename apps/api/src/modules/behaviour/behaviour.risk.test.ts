@@ -178,4 +178,73 @@ describe('behaviour risk and always-for-review server policy (Item 2)', () => {
     expect(entityFallback.alwaysForReview).toBe(true)
     expect(entityFallback.minRisk).toBe('critical')
   })
+
+  it('scans summary, before, and after text when a change has no entity or statement (money/tax/security cannot be filed low risk)', () => {
+    const moneySummary = evaluateBehaviourRiskFloor({
+      entity: null,
+      statement: null,
+      category: 'changed',
+      summary: 'Rounds invoice totals up to the nearest dollar.',
+    })
+    expect(moneySummary.minRisk).toBe('high')
+    expect(moneySummary.alwaysForReview).toBe(true)
+    expect(moneySummary.reasons).toContain('money')
+    expect(moneySummary.reasons).toContain('unlinked-change')
+    expect(enforceBehaviourRiskOnCreate(moneySummary, 'low', false)).toEqual({
+      risk: 'high',
+      needsReview: true,
+    })
+
+    const taxBefore = evaluateBehaviourRiskFloor({
+      entity: null,
+      statement: null,
+      category: 'changed',
+      summary: 'Updated calculation helper.',
+      before: 'Applied 15% GCT tax per invoice.',
+      after: 'Applied per line item.',
+    })
+    expect(taxBefore.minRisk).toBe('high')
+    expect(taxBefore.alwaysForReview).toBe(true)
+    expect(taxBefore.reasons).toContain('tax')
+
+    const permissionAfter = evaluateBehaviourRiskFloor({
+      entity: { key: 'formatter', name: 'Formatter' },
+      statement: null,
+      category: 'changed',
+      summary: 'Updated helper.',
+      before: 'Checked local flag.',
+      after: 'Skips role permissions check for drafts.',
+    })
+    expect(permissionAfter.minRisk).toBe('high')
+    expect(permissionAfter.alwaysForReview).toBe(true)
+    expect(permissionAfter.reasons).toContain('permissions')
+  })
+
+  it('requires review whenever a change has neither an entity nor a statement, even with benign text', () => {
+    const unlinkedBenign = evaluateBehaviourRiskFloor({
+      entity: null,
+      statement: null,
+      category: 'changed',
+      summary: 'Adjusted button spacing on dashboard header.',
+      before: '8px gap.',
+      after: '12px gap.',
+    })
+    expect(unlinkedBenign.alwaysForReview).toBe(true)
+    expect(unlinkedBenign.reasons).toContain('unlinked-change')
+    expect(enforceBehaviourRiskOnCreate(unlinkedBenign, 'low', false)).toEqual({
+      risk: 'low',
+      needsReview: true,
+    })
+
+    const unlinkedRemoval = evaluateBehaviourRiskFloor({
+      entity: null,
+      statement: null,
+      category: 'removed',
+      summary: 'Removed legacy export option.',
+    })
+    expect(unlinkedRemoval.minRisk).toBe('high')
+    expect(unlinkedRemoval.alwaysForReview).toBe(true)
+    expect(unlinkedRemoval.reasons).toContain('deletion')
+    expect(unlinkedRemoval.reasons).toContain('unlinked-change')
+  })
 })

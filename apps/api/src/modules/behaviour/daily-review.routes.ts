@@ -5,6 +5,7 @@ import { requireInternalKeyOrCron } from '../../http/internal-auth.js'
 import { sendProjectsResult } from '../../http/result.js'
 import { requireInternalKeyOrSession } from '../../http/session-auth.js'
 import {
+  READABLE_DOCS_PROJECT_IDS,
   docsTeamAuthorization,
   organizationDocsTeamAuthorization,
 } from '../docs/docs-team-authorization.js'
@@ -72,12 +73,21 @@ export function createDailyReviewRouter(): Router {
     organizationDocsTeamAuthorization(),
   ]
 
+  const actorWithScope = (req: Request, res: Response) => {
+    const readable = (res.locals as Record<string, unknown>)[
+      READABLE_DOCS_PROJECT_IDS
+    ]
+    const readableSet =
+      readable instanceof Set ? (readable as Set<string>) : null
+    return actorFromRequest(req, res, readableSet)
+  }
+
   router.get('/daily-review', readGuard, async (req: Request, res: Response) => {
     const params = orgParams.parse(req.params)
     const query = reviewQuery.parse(req.query)
     return sendProjectsResult(
       res,
-      await getDailyReview(actorFromRequest(req, res), params.organizationId, {
+      await getDailyReview(actorWithScope(req, res), params.organizationId, {
         date: query.date,
         project: query.project,
         unreadWindowDays: query.unread_window_days,
@@ -94,7 +104,7 @@ export function createDailyReviewRouter(): Router {
       return sendProjectsResult(
         res,
         await deferDailyReviewQuestion(
-          actorFromRequest(req, res),
+          actorWithScope(req, res),
           params.organizationId,
           params.statementId,
           body.date
@@ -112,7 +122,11 @@ export function createDailyReviewRouter(): Router {
       const body = notifyBody.parse(req.body ?? {})
       return sendProjectsResult(
         res,
-        await notifyDailyReviewForOrganization(params.organizationId, body),
+        await notifyDailyReviewForOrganization(
+          params.organizationId,
+          body,
+          actorWithScope(req, res)
+        ),
         201
       )
     }

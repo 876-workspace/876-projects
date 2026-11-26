@@ -30,6 +30,7 @@ export type AlwaysForReviewReason =
   | AlwaysForReviewDomain
   | 'statement-risk'
   | 'entity-high-risk-statement'
+  | 'unlinked-change'
 
 export function parseRisk(value: string | null | undefined): KnowledgeRisk {
   if (
@@ -141,8 +142,10 @@ export type BehaviourRiskFloor = {
 
 /**
  * Authoritative server evaluation of "always for review" and minimum risk
- * from the owning entity, its bound code paths, and the statement's risk.
- * Never trusts an agent's self-assigned low risk or `needsReview: false`.
+ * from the owning entity, its bound code paths, the statement's risk, and the
+ * change's own summary/before/after text. A change linked to neither an entity
+ * nor a statement always needs review. Never trusts an agent's self-assigned
+ * low risk or `needsReview: false`.
  */
 export function evaluateBehaviourRiskFloor(input: {
   entity?: RiskEntitySnapshot | null
@@ -151,6 +154,9 @@ export function evaluateBehaviourRiskFloor(input: {
   entityHighestStatementRisk?: KnowledgeRisk | null
   entityHasPermissionOrCustomerStatement?: boolean
   category?: BehaviourCategory
+  summary?: string | null
+  before?: string | null
+  after?: string | null
 }): BehaviourRiskFloor {
   const reasons = new Set<AlwaysForReviewReason>()
   let minRisk: KnowledgeRisk = 'low'
@@ -221,8 +227,22 @@ export function evaluateBehaviourRiskFloor(input: {
     }
   }
 
-  // Removing an existing rule or entity behaviour is a deletion of behaviour.
-  if (input.category === 'removed' && (statement || entity)) {
+  // Scan the change's own summary, before, and after text so an agent cannot
+  // bypass always-for-review domains by omitting entity/statement or using a
+  // generically named entity.
+  for (const text of [input.summary, input.before, input.after]) {
+    for (const domain of detectDomainsInText(text)) reasons.add(domain)
+  }
+
+  // A change attached to neither an entity nor a statement cannot rely on
+  // entity/rule metadata for risk classification, so it always needs review.
+  if (!entity && !statement) {
+    reasons.add('unlinked-change')
+  }
+
+  // Removing behaviour is always a deletion of behaviour, even without a linked
+  // entity or statement.
+  if (input.category === 'removed') {
     reasons.add('deletion')
   }
 

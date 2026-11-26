@@ -94,9 +94,37 @@ export async function evaluatePreCodingBehaviourPlan(
           attributes: true,
         },
       })) ?? []
+    const missingBindingEntityIds = explicitRows
+      .filter((row) => !entityMap.has(row.id))
+      .map((row) => row.id)
+    const explicitBindingLinks =
+      missingBindingEntityIds.length > 0
+        ? (await prisma.softwareBindingLink?.findMany?.({
+            where: {
+              tenantId: scope.tenantId,
+              projectId: scope.projectId,
+              ownerType: 'software-entity',
+              ownerId: { in: missingBindingEntityIds },
+            },
+            include: { binding: { select: { locator: true } } },
+            take: 500,
+          })) ?? []
+        : []
+    const bindingPathsByEntity = new Map<string, string[]>()
+    for (const link of explicitBindingLinks) {
+      const locator = link.binding?.locator
+      if (!locator) continue
+      const list = bindingPathsByEntity.get(link.ownerId) ?? []
+      list.push(locator)
+      bindingPathsByEntity.set(link.ownerId, list)
+    }
     for (const row of explicitRows) {
       if (!entityMap.has(row.id)) {
-        entityMap.set(row.id, { ...row, matchedPaths: [], bindingPaths: [] })
+        entityMap.set(row.id, {
+          ...row,
+          matchedPaths: [],
+          bindingPaths: bindingPathsByEntity.get(row.id) ?? [],
+        })
       }
     }
   }
@@ -226,6 +254,8 @@ export async function evaluatePreCodingBehaviourPlan(
       entityHighestStatementRisk: highestRisk,
       entityHasPermissionOrCustomerStatement: hasPermOrCustomer,
       category: line.kind as BehaviourCategory,
+      summary: line.summary,
+      after: line.recommendedAnswer,
     })
     const needsOwnerQuestion =
       floor.alwaysForReview || RISK_RANK[floor.minRisk] >= RISK_RANK.high

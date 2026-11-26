@@ -21,6 +21,10 @@ type StatusTone = 'positive' | 'negative' | 'warning' | 'neutral' | 'info'
 const linkClass =
   'focus-visible:outline-info rounded-sm underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2'
 
+function isSafeHttpUrl(value: string | null | undefined): value is string {
+  return typeof value === 'string' && /^https?:\/\//i.test(value.trim())
+}
+
 function shiftUtcDate(date: string, deltaDays: number): string {
   const [y, m, d] = date.split('-').map(Number)
   const ms = Date.UTC(y!, m! - 1, d!) + deltaDays * 86_400_000
@@ -199,14 +203,18 @@ function ChangeRow({
               </Link>
             ) : null}
             {change.pullRequest ? (
-              <a
-                className={linkClass}
-                href={change.pullRequest}
-                rel="noreferrer"
-                target="_blank"
-              >
-                Pull request
-              </a>
+              isSafeHttpUrl(change.pullRequest) ? (
+                <a
+                  className={linkClass}
+                  href={change.pullRequest.trim()}
+                  rel="noreferrer"
+                  target="_blank"
+                >
+                  Pull request
+                </a>
+              ) : (
+                <span>Pull request {change.pullRequest}</span>
+              )
             ) : null}
             {filedIssue ? (
               <Link

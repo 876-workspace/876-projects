@@ -100,6 +100,7 @@ export async function evaluatePullRequestBehaviourCheck(
         noBehaviourChangeReason: input.noBehaviourChangeReason,
       }),
     ])
+  if (behaviourCheck.error) return { data: null, error: behaviourCheck.error }
 
   // Direct statement bindings whose bound files changed.
   const directStatementPaths = new Map<string, Set<string>>()

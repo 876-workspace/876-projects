@@ -56,10 +56,12 @@ vi.mock('../../projects/index.js', () => ({
 vi.mock('../docs.repository.js', () => ({
   resolvePageRef: mocks.resolvePageRef,
 }))
-vi.mock('../../teams/index.js', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('../../teams/index.js')>()),
+vi.mock('../../teams/index.js', () => ({
   canReadTeamIssue: vi.fn(async () => true),
   canEditTeamIssue: vi.fn(async () => true),
+  TeamOperationError: class TeamOperationError extends Error {
+    code = 'projects/forbidden'
+  },
 }))
 vi.mock('../../delivery/delivery.delegation-service.js', () => ({
   verifyDelegationToken: vi.fn(async () => null),
@@ -122,7 +124,32 @@ beforeEach(() => {
       ...providers.identity,
       verifySessionToken: mocks.verifySessionToken,
       resolveSessionAccess: mocks.resolveSessionAccess,
-      loadCoreTeamPeople: async () => [],
+      loadCoreTeamPeople: async (orgId: string) =>
+        orgId === ORG_1
+          ? [
+              {
+                userId: 'usr_owner',
+                membershipId: 'mem_owner',
+                organizationRole: 'member',
+                memberType: 'member',
+                status: 'active',
+                projectsAccess: true,
+                permissions: ['projects.view', 'docs.maintain'],
+              },
+            ]
+          : orgId === ORG_2
+            ? [
+                {
+                  userId: 'usr_org2',
+                  membershipId: 'mem_org2',
+                  organizationRole: 'member',
+                  memberType: 'member',
+                  status: 'active',
+                  projectsAccess: true,
+                  permissions: ['projects.view', 'docs.maintain'],
+                },
+              ]
+            : [],
     },
     entitlements: {
       resolveModules: async () => ['documentation', 'projects'],
