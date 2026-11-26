@@ -3,6 +3,7 @@ import { Router } from 'express'
 
 import { requireInternalKey } from '../../http/internal-auth.js'
 import { requireInternalKeyOrSession } from '../../http/session-auth.js'
+import { attachOrganizationProjectScope } from '../software/project-access.js'
 import * as controller from './automation.controller.js'
 
 export function createAutomationRouter(): Router {
@@ -54,6 +55,7 @@ export function createAutomationRouter(): Router {
       module: 'projects',
       permission: 'projects.view',
     }),
+    attachOrganizationProjectScope(),
     controller.listNotifications
   )
   router.post(
@@ -62,6 +64,7 @@ export function createAutomationRouter(): Router {
       module: 'projects',
       permission: 'projects.view',
     }),
+    attachOrganizationProjectScope(),
     controller.readNotification
   )
   const preferenceGuard = requireInternalKeyOrSession({

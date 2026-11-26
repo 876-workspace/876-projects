@@ -31,7 +31,6 @@ export const TEAM_FLAGS = [
   'projects_issue_team_required',
   'projects_team_issue_numbering',
   'projects_team_access_audit',
-  'projects_team_access_enforcement',
   'projects_closed_teams',
   'projects_private_teams',
   'projects_team_group_sync',

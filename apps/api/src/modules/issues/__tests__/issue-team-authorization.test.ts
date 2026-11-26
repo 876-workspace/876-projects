@@ -15,7 +15,12 @@ const mocks = vi.hoisted(() => ({
   canMove: vi.fn(),
   issue: vi.fn(),
   project: vi.fn(),
-  leadTeam: vi.fn(),
+  projectFindFirst: vi.fn(),
+  projectFindMany: vi.fn(),
+  projectMemberFindFirst: vi.fn(),
+  projectMemberFindMany: vi.fn(),
+  projectTeamFindFirst: vi.fn(),
+  projectTeamFindMany: vi.fn(),
 }))
 
 vi.mock('../../../platform/team-identity.js', () => ({
@@ -27,7 +32,20 @@ vi.mock('../../../platform/team-identity.js', () => ({
 vi.mock('../../tenants/index.js', () => ({ resolveTenant: mocks.tenant }))
 vi.mock('../../projects/index.js', () => ({ resolveProject: mocks.project }))
 vi.mock('../../../db/index.js', () => ({
-  prisma: { projectTeam: { findFirst: mocks.leadTeam } },
+  prisma: {
+    project: {
+      findFirst: mocks.projectFindFirst,
+      findMany: mocks.projectFindMany,
+    },
+    projectMember: {
+      findFirst: mocks.projectMemberFindFirst,
+      findMany: mocks.projectMemberFindMany,
+    },
+    projectTeam: {
+      findFirst: mocks.projectTeamFindFirst,
+      findMany: mocks.projectTeamFindMany,
+    },
+  },
 }))
 vi.mock('../../teams/index.js', () => ({
   listReadableTeamIds: mocks.readableTeams,
@@ -53,7 +71,7 @@ const person = {
   userId: 'u1',
   organizationRole: 'staff',
   status: 'active',
-  memberType: 'member',
+  memberType: 'member' as const,
   projectsAccess: true,
   permissions: ['issues.view'],
 }
@@ -62,13 +80,15 @@ function appFor(operatorRead = false) {
   const app = express()
   app.use(express.json())
   app.use((req, res, next) => {
-    if (operatorRead)
+    if (operatorRead) {
       res.locals.projectsAuth = { userId: null, role: 'operator-read' }
-    res.locals.session = {
-      userId: 'u1',
-      organizationId: 'org1',
-      permissions: [],
-      modules: [],
+    } else {
+      res.locals.session = {
+        userId: 'u1',
+        organizationId: 'org1',
+        permissions: [],
+        modules: [],
+      }
     }
     next()
   })
@@ -82,7 +102,6 @@ function appFor(operatorRead = false) {
     issueTeamAuthorization(),
     (_req, res) => res.json({ visible: true })
   )
-  // Mounted like issues.routes.ts so req.path is relative to the collection.
   const router = express.Router({ mergeParams: true })
   router.post('/', issueTeamAuthorization(), (_req, res) =>
     res.status(201).json({ created: true })
@@ -94,22 +113,46 @@ function appFor(operatorRead = false) {
 
 beforeEach(() => {
   vi.clearAllMocks()
-  mocks.flags.mockResolvedValue(new Set(['projects_team_access_enforcement']))
+  mocks.flags.mockResolvedValue(new Set())
   mocks.tenant.mockResolvedValue({ id: 'tenant1' })
   mocks.people.mockResolvedValue([person])
-  mocks.principal.mockReturnValue({ tenantId: 'tenant1', membershipId: 'm1' })
+  mocks.principal.mockReturnValue({
+    kind: 'human',
+    tenantId: 'tenant1',
+    membershipId: 'm1',
+    activeMembership: true,
+    activeAppAssignment: true,
+    memberType: 'member',
+    permissions: ['issues.view'],
+  })
   mocks.readableTeams.mockResolvedValue(['team-readable'])
   mocks.canRead.mockResolvedValue(true)
   mocks.canEdit.mockResolvedValue(true)
   mocks.canComment.mockResolvedValue(true)
   mocks.canCreate.mockResolvedValue(true)
   mocks.canMove.mockResolvedValue(true)
-  mocks.issue.mockResolvedValue({ id: 'issue1', teamId: 'team-readable' })
-  mocks.project.mockResolvedValue({ id: 'prj1' })
-  mocks.leadTeam.mockResolvedValue({ teamId: 'team-lead' })
+  mocks.issue.mockResolvedValue({
+    id: 'issue1',
+    projectId: 'prj1',
+    teamId: 'team-readable',
+  })
+  mocks.project.mockResolvedValue({ id: 'prj1', key: 'PRJ' })
+  mocks.projectFindFirst.mockResolvedValue({
+    id: 'prj1',
+    tenantId: 'tenant1',
+    visibility: 'organization',
+  })
+  mocks.projectFindMany.mockResolvedValue([
+    { id: 'prj1', tenantId: 'tenant1', visibility: 'organization' },
+    { id: 'prj_priv', tenantId: 'tenant1', visibility: 'private' },
+  ])
+  mocks.projectMemberFindFirst.mockResolvedValue(null)
+  mocks.projectMemberFindMany.mockResolvedValue([])
+  mocks.projectTeamFindFirst.mockResolvedValue({ teamId: 'team-lead' })
+  mocks.projectTeamFindMany.mockResolvedValue([])
 })
 
-describe('Issue Team authorization middleware', () => {
+describe('Issue unified project + Team authorization middleware', () => {
   it('inspects existing issue data without creating a customer membership for an operator', async () => {
     mocks.people.mockRejectedValue(
       new Error('Customer directory must not be consulted for inspection')
@@ -121,6 +164,7 @@ describe('Issue Team authorization middleware', () => {
     expect(mocks.principal).not.toHaveBeenCalled()
     expect(mocks.flags).not.toHaveBeenCalled()
   })
+
   it('does not trust a caller header claiming operator authority', async () => {
     mocks.canRead.mockResolvedValue(false)
     await request(appFor())
@@ -128,12 +172,43 @@ describe('Issue Team authorization middleware', () => {
       .set('x-projects-auth-role', 'operator-read')
       .expect(404)
   })
-  it('resolves the readable Team scope for list queries', async () => {
+
+  it('resolves both readable Project and Team scope for list queries without needing a flag', async () => {
     const response = await request(appFor())
       .get('/v1/organizations/org1/issues')
       .expect(200)
-    expect(response.body).toEqual({ readableTeamIds: ['team-readable'] })
+    expect(response.body).toEqual({
+      readableProjectIds: ['prj1'],
+      readableTeamIds: ['team-readable'],
+      allowUnassignedWorkspace: true,
+      requireTeam: false,
+    })
     expect(mocks.readableTeams).toHaveBeenCalledOnce()
+  })
+
+  it('hides an Issue in a private Project from non-members and blocks viewer writes with 403', async () => {
+    mocks.issue.mockResolvedValue({
+      id: 'issue_priv',
+      projectId: 'prj_priv',
+      teamId: null,
+    })
+    mocks.projectFindFirst.mockResolvedValue({
+      id: 'prj_priv',
+      tenantId: 'tenant1',
+      visibility: 'private',
+    })
+    await request(appFor())
+      .get('/v1/organizations/org1/issues/PRIV-1')
+      .expect(404)
+
+    mocks.projectMemberFindFirst.mockResolvedValue({ role: 'viewer' })
+    await request(appFor())
+      .get('/v1/organizations/org1/issues/PRIV-1')
+      .expect(200)
+    await request(appFor())
+      .post('/v1/organizations/org1/issues')
+      .send({ projectId: 'prj_priv', title: 'Viewer cannot create' })
+      .expect(403)
   })
 
   it('returns not-found for an Issue owned by an unreadable Team', async () => {
@@ -151,7 +226,7 @@ describe('Issue Team authorization middleware', () => {
       .send({ projectId: 'prj1', title: 'Untargeted' })
       .expect(404)
     expect(mocks.canCreate).toHaveBeenCalledWith(
-      { tenantId: 'tenant1', membershipId: 'm1' },
+      expect.objectContaining({ tenantId: 'tenant1', membershipId: 'm1' }),
       'team-lead'
     )
   })
@@ -172,7 +247,7 @@ describe('Issue Team authorization middleware', () => {
     await request(appFor()).get('/v1/organizations/org1/issues').expect(500)
   })
 
-  it('passes service keys without an actor and delegated workers when Team enforcement is ON (Blocker 1)', async () => {
+  it('passes service keys without an actor and delegated workers scoped to the project', async () => {
     mocks.people.mockRejectedValue(
       new Error('Core directory must not be consulted for non-person credentials')
     )
@@ -180,6 +255,12 @@ describe('Issue Team authorization middleware', () => {
       const app = express()
       app.use((_req, res, next) => {
         res.locals.projectsAuth = { userId: null, role }
+        if (role === 'worker') {
+          res.locals.projectsDelegation = {
+            executionId: 'agex_1',
+            claims: { projectId: 'prj1' },
+          }
+        }
         next()
       })
       app.get(
@@ -199,7 +280,7 @@ describe('Issue Team authorization middleware', () => {
       .expect(200)
     expect(mocks.people).not.toHaveBeenCalled()
 
-    // Service key WITH x-actor-membership-id still runs Team checks.
+    // Service key WITH x-actor-membership-id enforces project and Team checks.
     mocks.people.mockResolvedValue([person])
     mocks.canRead.mockResolvedValue(false)
     await request(makeNonPersonApp('service'))

@@ -301,8 +301,17 @@ function filter<T>(value: T | T[] | undefined) {
 
 export function reportListWhere(
   tenantId: string,
-  query: ListExecutionReportsQuery
+  query: ListExecutionReportsQuery,
+  readableProjectIds?: string[]
 ): Prisma.ExecutionReportWhereInput {
+  const projectFilter =
+    readableProjectIds !== undefined
+      ? query.projectId
+        ? readableProjectIds.includes(query.projectId)
+          ? query.projectId
+          : { in: [] as string[] }
+        : { in: readableProjectIds }
+      : query.projectId
   return {
     tenantId,
     executionId: query.executionId,
@@ -340,7 +349,7 @@ export function reportListWhere(
       run: {
         tenantId,
         id: query.runId,
-        projectId: query.projectId,
+        projectId: projectFilter,
       },
     },
     ...(query.q
@@ -356,10 +365,11 @@ export function reportListWhere(
 
 export function listExecutionReportSummaries(
   tenantId: string,
-  query: ListExecutionReportsQuery
+  query: ListExecutionReportsQuery,
+  readableProjectIds?: string[]
 ) {
   return prisma.executionReport.findMany({
-    where: reportListWhere(tenantId, query),
+    where: reportListWhere(tenantId, query, readableProjectIds),
     select: REPORT_SUMMARY_SELECT,
     orderBy: [{ submittedAt: 'desc' }, { id: 'desc' }],
     take: query.limit + 1,

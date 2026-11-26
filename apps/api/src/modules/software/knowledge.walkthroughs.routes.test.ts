@@ -317,6 +317,9 @@ function stubPerson(userId: string, permissions: string[], orgId = ORG_1) {
     access: {
       userId,
       organizationId: orgId,
+      membershipId: `mem_${userId}`,
+      organizationRole: 'staff',
+      memberType: 'member',
       permissions,
       modules: ['documentation'],
     },
@@ -411,11 +414,9 @@ describe('Walkthrough API routes', () => {
     expect(mocks.prisma.activityEvent.create).toHaveBeenCalledTimes(3)
   })
 
-  it('enforces worker project scoping, default-deny DELETE for workers, service-key access with Team enforcement ON, and second-org isolation', async () => {
+  it('enforces worker project scoping, default-deny DELETE for workers, service-key access, and second-org isolation', async () => {
     const app = buildApp()
-    mocks.resolveTeamFlags.mockResolvedValue(
-      new Set(['projects_team_access_enforcement'])
-    )
+    mocks.resolveTeamFlags.mockResolvedValue(new Set())
 
     // Worker granted PRJ_1 cannot touch PRJ_2 (worker-other-project -> 403)
     for (const req of [

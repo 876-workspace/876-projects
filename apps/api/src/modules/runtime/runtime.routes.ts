@@ -2,6 +2,7 @@ import { Router } from 'express'
 
 import { requireInternalKey } from '../../http/internal-auth.js'
 import { requireModules } from '../../http/module-access.js'
+import { guardExecution, guardRun } from '../delivery/delivery.access.js'
 import {
   ingestEventBatch,
   mintRuntimeObserverCredential,
@@ -35,18 +36,26 @@ export function createRuntimeRouter(): Router {
   router.get(
     '/runtime/executions/:executionId/timeline',
     ...read,
+    guardExecution,
     readExecutionTimeline
   )
   router.get(
     '/runtime/executions/:executionId/turns',
     ...read,
+    guardExecution,
     readExecutionTurns
   )
   router.get(
     '/runtime/executions/:executionId/items',
     ...read,
+    guardExecution,
     readExecutionItems
   )
-  router.get('/runtime/runs/:runId/task-rollups', ...read, readTaskRollups)
+  router.get(
+    '/runtime/runs/:runId/task-rollups',
+    ...read,
+    guardRun,
+    readTaskRollups
+  )
   return router
 }

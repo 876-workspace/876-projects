@@ -4,8 +4,28 @@ const ROLE_LABELS: Record<string, string> = {
   owner: 'Owner',
   admin: 'Admin',
   member: 'Member',
-  staff: 'Staff',
+  staff: 'Member',
+  guest: 'Guest',
+  'super-admin': 'Super admin',
   super_admin: 'Super admin',
+}
+
+export type AssignableOrgRole = 'admin' | 'member' | 'guest'
+
+export function toAssignableOrgRole(role: string): AssignableOrgRole {
+  const normalized = role.trim().toLowerCase()
+  if (normalized === 'admin') return 'admin'
+  if (normalized === 'guest') return 'guest'
+  return 'member'
+}
+
+export function isSuperAdminRole(role: string): boolean {
+  const normalized = role.trim().toLowerCase()
+  return (
+    normalized === 'super-admin' ||
+    normalized === 'super_admin' ||
+    normalized === 'owner'
+  )
 }
 
 export function memberName(

@@ -71,7 +71,8 @@ function evaluateReportFindings(
 
 export async function listExecutionReports(
   organizationId: string,
-  query: ListExecutionReportsQuery
+  query: ListExecutionReportsQuery,
+  readableProjectIds?: string[]
 ): Promise<
   ServiceResult<{
     items: ExecutionReportSummary[]
@@ -94,7 +95,8 @@ export async function listExecutionReports(
   }
   const rows = await repository.listExecutionReportSummaries(
     tenant.data.id,
-    query
+    query,
+    readableProjectIds
   )
   return {
     data: {

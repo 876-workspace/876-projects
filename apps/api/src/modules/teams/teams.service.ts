@@ -564,7 +564,6 @@ function assertAccessModeAvailable(
 ) {
   if (mode === 'open') return
   if (
-    !flags.has('projects_team_access_enforcement') ||
     !flags.has('projects_issue_team_required') ||
     (mode === 'closed' && !flags.has('projects_closed_teams')) ||
     (mode === 'private' && !flags.has('projects_private_teams'))

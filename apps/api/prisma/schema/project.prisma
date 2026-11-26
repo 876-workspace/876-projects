@@ -1,6 +1,5 @@
 model Project {
   teams                  ProjectTeam[]
-  collaborators          ProjectCollaborator[]
   leadMembershipId       String?                @map("lead_membership_id")
   docsPublicationBatches DocsPublicationBatch[]
   docsErrorAnnotations   DocsErrorAnnotation[]
@@ -103,17 +102,22 @@ model Project {
 }
 
 model ProjectMember {
-  id        String @id
-  tenantId  String @map("tenant_id")
-  projectId String @map("project_id")
-  userId    String @map("user_id")
-  role      String @default("member") // lead|editor|member|viewer
-  createdAt BigInt @map("created_at")
+  id           String  @id
+  tenantId     String  @map("tenant_id")
+  projectId    String  @map("project_id")
+  // The one roster. A person is named by the Core user, the Core membership, or both.
+  userId       String? @map("user_id")
+  membershipId String? @map("membership_id")
+  role         String  @default("member") // lead|editor|member|viewer
+  createdAt    BigInt  @map("created_at")
 
   project Project @relation(fields: [tenantId, projectId], references: [tenantId, id], onDelete: Cascade)
 
+  @@unique([tenantId, id])
   @@unique([projectId, userId])
+  @@unique([projectId, membershipId])
   @@index([tenantId, projectId])
   @@index([userId])
+  @@index([tenantId, membershipId])
   @@map("projects_project_members")
 }

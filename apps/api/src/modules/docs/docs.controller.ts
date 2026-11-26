@@ -23,9 +23,10 @@ import { errorAnnotationInputSchema } from '@876/projects/contracts'
 
 import { parseRequestInput, sendProjectsResult } from '../../http/result.js'
 import { getError } from '../../http/errors.js'
-import { SessionIdentityUnavailable } from '../../platform/identity-unavailable.js'
-import { loadCoreTeamPeople } from '../../platform/team-identity.js'
-import { actorFromRequest } from '../software/knowledge.actor.js'
+import {
+  actorFromRequest,
+  resolveProjectActor,
+} from '../software/project-access.js'
 import { systemMap as readSystemMap } from '../software/software.system-map.js'
 import { READABLE_DOCS_PROJECT_IDS } from './docs-team-authorization.js'
 import * as archiveService from './docs.archive.js'
@@ -587,28 +588,10 @@ export async function systemMap(req: Request, res: Response) {
     READABLE_DOCS_PROJECT_IDS
   ]
   const readableSet = readable instanceof Set ? (readable as Set<string>) : null
-  let actor = actorFromRequest(req, res, readableSet)
-  const membershipId = req.header('x-actor-membership-id')?.trim()
-  if (actor.kind === 'service' && membershipId) {
-    const people = await loadCoreTeamPeople(params.organizationId).catch(
-      (error: unknown) => {
-        if (error instanceof SessionIdentityUnavailable) return null
-        throw error
-      }
-    )
-    const matches = people
-      ? people.filter(
-          (person) =>
-            person.membershipId === membershipId &&
-            person.status === 'active' &&
-            person.projectsAccess
-        )
-      : []
-    actor = {
-      ...actor,
-      kind: 'person',
-      userId: matches.length === 1 ? matches[0]!.userId : '',
-    }
+  const resolved = await resolveProjectActor(req, res)
+  const actor = {
+    ...resolved,
+    ...(readableSet ? { readableProjectIds: readableSet } : {}),
   }
   return sendProjectsResult(
     res,

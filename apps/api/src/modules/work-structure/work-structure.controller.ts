@@ -2,6 +2,11 @@ import type { Request, Response } from 'express'
 
 import { sendProjectsList, sendProjectsResult } from '../../http/result.js'
 import {
+  getRequestProjectAccessScope,
+  resolveProjectActor,
+  resolveProjectScope,
+} from '../software/project-access.js'
+import {
   applyPresetBodySchema,
   createCustomFieldBodySchema,
   createGoalBodySchema,
@@ -119,9 +124,31 @@ export async function removeWorkflowState(req: Request, res: Response) {
 export async function listGoals(req: Request, res: Response) {
   const { organizationId } = organizationParamsSchema.parse(req.params)
   const query = goalListQuerySchema.parse(req.query)
+  const scope = getRequestProjectAccessScope(res)
+  if (scope && !scope.unrestricted && query.projectId) {
+    const actor = await resolveProjectActor(req, res)
+    const checked = await resolveProjectScope(
+      organizationId,
+      query.projectId,
+      actor,
+      'read'
+    )
+    if (checked.error)
+      return sendProjectsResult(res, { data: null, error: checked.error })
+  }
+  const result = await service.listGoals(
+    organizationId,
+    query.projectId,
+    query.status
+  )
+  if (result.error === null && scope && !scope.unrestricted) {
+    result.data = result.data.filter((goal) =>
+      scope.readableIds.has(goal.projectId)
+    )
+  }
   return sendProjectsList(
     res,
-    await service.listGoals(organizationId, query.projectId, query.status),
+    result,
     `/v1/organizations/${organizationId}/goals`
   )
 }

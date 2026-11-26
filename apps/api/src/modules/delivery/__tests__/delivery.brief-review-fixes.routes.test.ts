@@ -32,12 +32,35 @@ const mocks = vi.hoisted(() => ({
 }))
 
 // The project-visibility guard has its own tests (plans.access.routes.test.ts).
-vi.mock('../../software/project-access.js', () => {
+vi.mock('../../software/project-access.js', async (importOriginal) => {
+  const actual =
+    await importOriginal<typeof import('../../software/project-access.js')>()
   const pass = (_req: unknown, _res: unknown, next: () => void) => next()
   return {
+    ...actual,
     requireProjectAccess: () => pass,
     requireProjectAccessByMethod: pass,
     requireProjectAccessVia: () => pass,
+    attachOrganizationProjectScope: () => pass,
+  }
+})
+vi.mock('../delivery.access.js', () => {
+  const pass = (_req: unknown, _res: unknown, next: () => void) => next()
+  return {
+    guardRun: pass,
+    guardBrief: pass,
+    guardPhase: pass,
+    guardPlan: pass,
+    guardExecution: pass,
+    guardReport: pass,
+    guardStep: pass,
+    guardVerification: pass,
+    guardDependency: pass,
+    guardCriterion: pass,
+    guardCleanupReceipt: pass,
+    guardIssue: pass,
+    guardDelegationBody: pass,
+    guardDecision: pass,
   }
 })
 vi.mock('../delivery.delegation-service.js', () => ({

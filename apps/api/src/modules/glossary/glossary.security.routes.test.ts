@@ -1596,9 +1596,7 @@ describe('Phase 4 security route tests', () => {
 
     // Service key with x-actor-membership-id under Team enforcement respects private project membership
     state.projectMembers = []
-    mocks.resolveTeamFlags.mockResolvedValue(
-      new Set(['projects_team_access_enforcement'])
-    )
+    mocks.resolveTeamFlags.mockResolvedValue(new Set())
     const serviceAttestedPrivate = await request(app)
       .post(syncUrl())
       .set({
@@ -1621,9 +1619,7 @@ describe('Phase 4 security route tests', () => {
 
   it('4. Service key with Team enforcement on: unattested service key works; attested service key cannot write shared scope, rebind read-only project sources, or move into read-only projects', async () => {
     const app = buildApp()
-    mocks.resolveTeamFlags.mockResolvedValue(
-      new Set(['projects_team_access_enforcement'])
-    )
+    mocks.resolveTeamFlags.mockResolvedValue(new Set())
     state.projectTeams.push(
       { tenantId: TEN_A, projectId: PRJ_1, teamId: 'team_edit' },
       { tenantId: TEN_A, projectId: PRJ_2, teamId: 'team_readonly' }
@@ -2125,9 +2121,7 @@ describe('Phase 4 security route tests', () => {
 
     // Reset src2 to current and verify Team-restricted attested service key with complete: true
     state.sources.find((s) => s.id === src2.id)!.state = 'current'
-    mocks.resolveTeamFlags.mockResolvedValue(
-      new Set(['projects_team_access_enforcement'])
-    )
+    mocks.resolveTeamFlags.mockResolvedValue(new Set())
     state.projectTeams.push(
       { tenantId: TEN_A, projectId: PRJ_1, teamId: 'team_edit' },
       { tenantId: TEN_A, projectId: PRJ_2, teamId: 'team_readonly' }

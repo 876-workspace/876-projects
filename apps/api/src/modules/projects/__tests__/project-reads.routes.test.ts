@@ -25,7 +25,17 @@ const mocks = vi.hoisted(() => ({
 }))
 
 vi.mock('../../../db/index.js', () => ({
-  prisma: { projectMember: { findFirst: mocks.projectMemberFindFirst } },
+  prisma: {
+    project: {
+      findMany: vi.fn().mockResolvedValue([]),
+      findFirst: vi.fn().mockResolvedValue(null),
+    },
+    projectMember: {
+      findFirst: mocks.projectMemberFindFirst,
+      findMany: vi.fn().mockResolvedValue([]),
+    },
+    projectTeam: { findMany: vi.fn().mockResolvedValue([]) },
+  },
 }))
 
 vi.mock('../../module-state/index.js', () => ({
@@ -120,6 +130,9 @@ function allowSession(permissions: string[], modules: string[]) {
       appId: 'app_projects',
       modules,
       permissions,
+      membershipId: 'mem_session',
+      organizationRole: 'member',
+      memberType: 'member',
     },
   })
 }
@@ -309,12 +322,12 @@ describe('scope enforcement', () => {
       { v: 1, status: ['active'] },
       {
         cursor: '250',
-        actor: {
+        actor: expect.objectContaining({
           kind: 'person',
           userId: USER,
           executionId: null,
           delegatedProjectId: null,
-        },
+        }),
       }
     )
   })

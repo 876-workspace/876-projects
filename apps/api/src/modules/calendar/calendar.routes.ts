@@ -1,16 +1,39 @@
 import { requireModules } from '../../http/module-access.js'
-import { Router } from 'express'
+import { Router, type Request } from 'express'
 
 import { requireInternalKey } from '../../http/internal-auth.js'
 import { requireInternalKeyOrSession } from '../../http/session-auth.js'
+import {
+  attachOrganizationProjectScope,
+  requireProjectAccessVia,
+} from '../software/project-access.js'
+import * as tenants from '../tenants/index.js'
 import * as controller from './calendar.controller.js'
+import * as repository from './calendar.repository.js'
+
+async function projectIdForEvent(
+  req: Request,
+  organizationId: string
+): Promise<string | null> {
+  const tenant = await tenants.resolveTenant(organizationId)
+  if (!tenant) return null
+  const link = await repository.retrieveEventLink(
+    tenant.id,
+    String(req.params.eventId ?? '')
+  )
+  return link?.projectId ?? null
+}
 
 export function createCalendarRouter(): Router {
   const router = Router({ mergeParams: true })
+  const orgScope = attachOrganizationProjectScope()
+  const guardEvent = requireProjectAccessVia(projectIdForEvent, undefined, {
+    notFoundCode: 'projects/event-not-found',
+  })
 
   router.get(
     '/events',
-    [requireInternalKey, requireModules('calendar')],
+    [requireInternalKey, requireModules('calendar'), orgScope],
     controller.listEvents
   )
   router.post(
@@ -20,32 +43,32 @@ export function createCalendarRouter(): Router {
   )
   router.get(
     '/events/:eventId',
-    [requireInternalKey, requireModules('calendar')],
+    [requireInternalKey, requireModules('calendar'), guardEvent],
     controller.retrieveEvent
   )
   router.patch(
     '/events/:eventId',
-    [requireInternalKey, requireModules('calendar')],
+    [requireInternalKey, requireModules('calendar'), guardEvent],
     controller.updateEvent
   )
   router.delete(
     '/events/:eventId',
-    [requireInternalKey, requireModules('calendar')],
+    [requireInternalKey, requireModules('calendar'), guardEvent],
     controller.removeEvent
   )
   router.post(
     '/events/:eventId/attendees',
-    [requireInternalKey, requireModules('calendar')],
+    [requireInternalKey, requireModules('calendar'), guardEvent],
     controller.addAttendee
   )
   router.patch(
     '/events/:eventId/attendees/:userId',
-    [requireInternalKey, requireModules('calendar')],
+    [requireInternalKey, requireModules('calendar'), guardEvent],
     controller.respondAttendee
   )
   router.delete(
     '/events/:eventId/attendees/:userId',
-    [requireInternalKey, requireModules('calendar')],
+    [requireInternalKey, requireModules('calendar'), guardEvent],
     controller.removeAttendee
   )
   router.get(
@@ -75,7 +98,7 @@ export function createCalendarRouter(): Router {
   )
   router.get(
     '/calendar',
-    [requireInternalKey, requireModules('calendar')],
+    [requireInternalKey, requireModules('calendar'), orgScope],
     controller.getCalendar
   )
   router.get(
@@ -83,6 +106,7 @@ export function createCalendarRouter(): Router {
     requireInternalKeyOrSession({
       anyPermission: ['projects.view', 'issues.view', 'delivery.view'],
     }),
+    orgScope,
     controller.getMyWork
   )
 

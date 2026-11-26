@@ -192,7 +192,7 @@ export function computeDeliveryMetrics(
 export async function getDeliveryReport(
   organizationId: string,
   query: DeliveryReportQuery,
-  readableTeamIds?: string[]
+  access?: repository.ReportReadAccess
 ): Promise<ServiceResult<DeliveryReport>> {
   const period = toReportPeriod(query)
   if (!period) return { data: null, error: getError('projects/invalid-period') }
@@ -205,19 +205,24 @@ export async function getDeliveryReport(
     const project = await repository.retrieveReportProject(
       tenant.id,
       query.projectId,
-      readableTeamIds
+      access
     )
     if (!project)
       return { data: null, error: getError('projects/project-not-found') }
     projectId = project.id
   }
 
-  const readableProjectIds =
-    !projectId && readableTeamIds !== undefined
-      ? (await repository.listReportProjects(tenant.id, readableTeamIds)).map(
-          (project) => project.id
-        )
-      : undefined
+  const directProjectIds =
+    access && !Array.isArray(access) ? access.readableProjectIds : undefined
+  const readableProjectIds = !projectId
+    ? directProjectIds !== undefined
+      ? directProjectIds
+      : access !== undefined
+        ? (await repository.listReportProjects(tenant.id, access)).map(
+            (project) => project.id
+          )
+        : undefined
+    : undefined
 
   let releaseUnitId: string | undefined
   if (query.unit) {

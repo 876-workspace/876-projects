@@ -50,12 +50,26 @@ export const resolveAccessContext = cache(async function resolveAccessContext(
 
   // A rollout outage disables flagged surfaces without changing entitlement
   // or permissions. Organization-state outages remain unavailable, not denial.
-  const [states, features] = active
+  let [states, features] = active
     ? await Promise.all([
         projects.modules.list(organizationId),
         resolveEnabledFeatures(userId, organizationId),
       ])
     : [null, []]
+
+  // A Cloud organization provisioned directly in Core (signup, Enterprise, or
+  // Console) holds an active entitlement before its Projects tenant row exists.
+  // Self-heal once Core has confirmed active access so first entry creates the
+  // tenant, Triage project, and default work-structure preset.
+  if (active && states?.error?.code === 'projects/tenant-not-found') {
+    const ensured = await projects.tenants.ensure(organizationId, {
+      onboarding: true,
+    })
+    if (ensured.error)
+      return { status: 'unavailable', code: ensured.error.code }
+    states = await projects.modules.list(organizationId)
+  }
+
   if (states?.error)
     return { status: 'unavailable', code: states.error.code }
 

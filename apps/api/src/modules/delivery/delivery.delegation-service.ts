@@ -16,6 +16,10 @@ import {
 import * as repository from './delivery.repository.js'
 import { recordDeliveryEvent } from './delivery.event-write.js'
 import { retrieve as retrieveIssue } from '../issues/index.js'
+import {
+  evaluateLauncherProjectCeiling,
+  type KnowledgeActor,
+} from '../software/project-access.js'
 import { isTerminalExecutionStatus } from './delivery.lifecycle.js'
 import {
   resolveEnabledTenant,
@@ -48,6 +52,10 @@ function issueInput(input: {
   }
 }
 
+function isWriteAgentCapability(capability: string): boolean {
+  return !capability.endsWith('.read') && capability !== 'docs.search'
+}
+
 export async function issueDelegationToken(
   organizationId: string,
   executionId: string,
@@ -58,7 +66,8 @@ export async function issueDelegationToken(
     phaseId?: string | null
     createdByExecutionId?: string | null
     sourceRef?: string | null
-  }
+  },
+  options?: { launcher?: KnowledgeActor | null }
 ): Promise<ServiceResult<DelegationToken>> {
   const tenantResolution = await resolveEnabledTenant(organizationId)
   if (tenantResolution.error !== null) return tenantResolution
@@ -180,6 +189,38 @@ export async function issueDelegationToken(
           data: null,
           error: getError('projects/delegation-capability-invalid'),
         }
+      }
+    }
+  }
+  // Agent authority inheritance: an agent token can never exceed the live
+  // project authority of the person or Run that launched it.
+  const effectiveCapabilities = capabilities ?? [...roleCapabilities]
+  const wantsWrite = effectiveCapabilities.some(isWriteAgentCapability)
+  const ceilings: Array<KnowledgeActor | { userId: string }> = []
+  if (options?.launcher) ceilings.push(options.launcher)
+  if (run.data.createdByUserId)
+    ceilings.push({ userId: run.data.createdByUserId })
+  for (const ceilingActor of ceilings) {
+    const readDecision = await evaluateLauncherProjectCeiling(
+      organizationId,
+      tenantId,
+      run.data.projectId,
+      ceilingActor,
+      'read'
+    )
+    if (!readDecision.allowed) {
+      return { data: null, error: readDecision.error }
+    }
+    if (wantsWrite) {
+      const writeDecision = await evaluateLauncherProjectCeiling(
+        organizationId,
+        tenantId,
+        run.data.projectId,
+        ceilingActor,
+        'write'
+      )
+      if (!writeDecision.allowed) {
+        return { data: null, error: writeDecision.error }
       }
     }
   }
@@ -393,6 +434,9 @@ export async function verifyDelegationToken(
   const brief = execution.briefId
     ? await repository.retrieveBrief(tenantId, execution.briefId)
     : null
+  const run = await resolveRun(tenantId, row.runId)
+  const launchedByUserId =
+    run && run.error === null ? (run.data.createdByUserId ?? null) : null
   const grantedBriefId = execution.briefId ?? row.briefId ?? null
   // When the Execution is bound to a Brief, that Brief's own phase is
   // authoritative so a stale or mismatched token phaseId is never returned (R3-N1).
@@ -406,6 +450,7 @@ export async function verifyDelegationToken(
       runId: row.runId,
       ...(grantedBriefId !== null ? { briefId: grantedBriefId } : {}),
       ...(grantedPhaseId !== null ? { phaseId: grantedPhaseId } : {}),
+      ...(launchedByUserId !== null ? { launchedByUserId } : {}),
       issueIds: (row.issueIds ?? []) as string[],
       readIssueIds: (row.readIssueIds ?? []) as string[],
       extraIssueGrants: (row.extraIssueGrants ?? []) as {

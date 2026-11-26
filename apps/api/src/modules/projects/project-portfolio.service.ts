@@ -105,12 +105,11 @@ export async function listPortfolioProjects(
   }
   const filters = parsed.filters
   const nowSec = nowUnixSeconds()
-  const hiddenIds =
-    options.actor && options.actor.kind !== 'service'
-      ? await (
-          await import('../software/knowledge.actor.js')
-        ).hiddenProjectIds(tenantId, options.actor)
-      : []
+  const hiddenIds = options.actor
+    ? await (
+        await import('../software/project-access.js')
+      ).hiddenProjectIds(tenantId, options.actor)
+    : []
 
   const where: Prisma.ProjectWhereInput = {
     tenantId,
@@ -319,7 +318,7 @@ async function evaluatePortfolioBatch(
       orderBy: [{ role: 'asc' }, { createdAt: 'asc' }, { id: 'asc' }],
     }),
     prisma.projectMember.findMany({
-      where: { projectId: { in: projectIds } },
+      where: { tenantId, projectId: { in: projectIds }, userId: { not: null } },
       select: { projectId: true, userId: true },
     }),
     prisma.statusUpdate.groupBy({
@@ -361,6 +360,7 @@ async function evaluatePortfolioBatch(
 
   const membersByProject = new Map<string, Set<string>>()
   for (const pm of projectMembers) {
+    if (!pm.userId) continue
     const set = membersByProject.get(pm.projectId) ?? new Set<string>()
     set.add(pm.userId)
     membersByProject.set(pm.projectId, set)

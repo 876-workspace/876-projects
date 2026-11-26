@@ -2,6 +2,7 @@ import 'server-only'
 
 import { apiJson } from '@876/projects/shared/core/api'
 import * as Sentry from '@sentry/nextjs'
+import { cookies } from 'next/headers'
 import type { NextRequest } from 'next/server'
 import { z } from 'zod'
 
@@ -54,11 +55,21 @@ export async function POST(request: NextRequest) {
     )
   }
 
-  const existing = memberships.data.data.find(
+  const cookieStore = await cookies()
+  const activeOrgId = cookieStore.get('crm_active_org')?.value
+  const usable = memberships.data.data.filter(
     (membership) =>
       membership.status === 'active' &&
       membership.organization.status === 'active'
   )
+  const existing =
+    (activeOrgId
+      ? usable.find((membership) => membership.organization.id === activeOrgId)
+      : undefined) ??
+    usable.find(
+      (membership) => membership.organization.id === session.user.orgId
+    ) ??
+    usable[0]
 
   let organizationId = existing?.organization.id
 

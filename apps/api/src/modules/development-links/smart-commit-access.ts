@@ -1,10 +1,15 @@
+import { prisma } from '../../db/index.js'
 import { getLogger } from '../../platform/logger.js'
 import { SessionIdentityUnavailable } from '../../platform/identity-unavailable.js'
 import {
   loadCoreTeamPeople,
-  resolveTeamFlags,
   teamPrincipal,
 } from '../../platform/team-identity.js'
+import {
+  canWriteProject,
+  isOrganizationAdminRole,
+  type KnowledgeActor,
+} from '../software/project-access.js'
 import {
   canCommentTeamIssue,
   canCreateIssueForTeam,
@@ -15,9 +20,12 @@ import {
 const log = getLogger('smart-commits')
 
 export type LinkedUserAccess = {
+  organizationId: string
+  tenantId: string
   userId: string
   permissions: string[]
-  enforceTeams: boolean
+  isAdmin: boolean
+  actor: KnowledgeActor
   principal: ReturnType<typeof teamPrincipal>
 }
 
@@ -38,12 +46,30 @@ export async function resolveLinkedUserAccess(
     const person = matches[0]
     if (matches.length !== 1 || !person) return null
     if (person.status !== 'active' || !person.projectsAccess) return null
-    const flags = await resolveTeamFlags(organizationId)
+    const principal = teamPrincipal(tenantId, person)
+    const isAdmin =
+      person.memberType === 'member' &&
+      isOrganizationAdminRole(person.organizationRole)
+    const actor: KnowledgeActor = {
+      kind: 'service',
+      userId: null,
+      attestedUserId: person.userId,
+      membershipId: person.membershipId,
+      organizationId,
+      isAdmin,
+      memberType: person.memberType,
+      teamPrincipal: principal,
+      executionId: null,
+      delegatedProjectId: null,
+    }
     return {
+      organizationId,
+      tenantId,
       userId,
       permissions: person.permissions,
-      enforceTeams: flags.has('projects_team_access_enforcement'),
-      principal: teamPrincipal(tenantId, person),
+      isAdmin,
+      actor,
+      principal,
     }
   } catch (error) {
     if (error instanceof SessionIdentityUnavailable) {
@@ -64,36 +90,63 @@ export const SMART_COMMIT_PERMISSION: Record<SmartCommitAction, string> = {
   done: 'issues.edit',
 }
 
-/** Permission plus Team visibility for one command on one Issue. */
+/** Permission plus unified project/Team access for one command on one Issue. */
 export async function canRunSmartCommit(
   access: LinkedUserAccess,
   action: SmartCommitAction,
-  issue: { teamId: string | null }
+  issue: { projectId?: string | null; teamId: string | null }
 ): Promise<boolean> {
   if (!access.permissions.includes(SMART_COMMIT_PERMISSION[action]))
     return false
-  if (!access.enforceTeams) return true
-  // Under Team enforcement an Issue the user cannot read is hidden from them.
-  if (!issue.teamId) return false
-  if (!(await canReadTeamIssue(access.principal, issue.teamId))) return false
-  if (action === 'comment')
-    return canCommentTeamIssue(access.principal, issue.teamId)
-  if (action === 'done') return canEditTeamIssue(access.principal, issue.teamId)
+  if (access.isAdmin) return true
+  if (issue.projectId) {
+    const project = await prisma.project.findFirst({
+      where: { tenantId: access.tenantId, id: issue.projectId },
+      select: { id: true, tenantId: true, visibility: true },
+    })
+    if (!project) return false
+    const projectAccess = await canWriteProject(project, access.actor)
+    if (!projectAccess.ok) return false
+  }
+  if (issue.teamId) {
+    if (!(await canReadTeamIssue(access.principal, issue.teamId))) return false
+    if (action === 'comment')
+      return canCommentTeamIssue(access.principal, issue.teamId)
+    if (action === 'done')
+      return canEditTeamIssue(access.principal, issue.teamId)
+    return true
+  }
+  if (!issue.projectId) {
+    return access.principal.memberType === 'member'
+  }
   return true
 }
 
 /**
- * Permission plus Team access for creating an Issue on a user's behalf from a
- * pull request. Mirrors canRunSmartCommit: under Team enforcement the target
- * Team must exist and the user must be allowed to read it and create in it.
+ * Permission plus unified project/Team access for creating an Issue on a user's
+ * behalf from a pull request.
  */
 export async function canCreateIssueFromPullRequest(
   access: LinkedUserAccess,
-  target: { teamId: string | null }
+  target: { projectId?: string | null; teamId: string | null }
 ): Promise<boolean> {
   if (!access.permissions.includes('issues.create')) return false
-  if (!access.enforceTeams) return true
-  if (!target.teamId) return false
-  if (!(await canReadTeamIssue(access.principal, target.teamId))) return false
-  return canCreateIssueForTeam(access.principal, target.teamId)
+  if (access.isAdmin) return true
+  if (target.projectId) {
+    const project = await prisma.project.findFirst({
+      where: { tenantId: access.tenantId, id: target.projectId },
+      select: { id: true, tenantId: true, visibility: true },
+    })
+    if (!project) return false
+    const projectAccess = await canWriteProject(project, access.actor)
+    if (!projectAccess.ok) return false
+  }
+  if (target.teamId) {
+    if (!(await canReadTeamIssue(access.principal, target.teamId))) return false
+    return canCreateIssueForTeam(access.principal, target.teamId)
+  }
+  if (!target.projectId) {
+    return access.principal.memberType === 'member'
+  }
+  return true
 }

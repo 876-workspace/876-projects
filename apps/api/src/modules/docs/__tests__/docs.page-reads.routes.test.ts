@@ -102,6 +102,9 @@ function stubPerson(userId: string, permissions: string[], orgId = ORG_1) {
     access: {
       userId,
       organizationId: orgId,
+      membershipId: `mem_${userId}`,
+      organizationRole: 'staff',
+      memberType: 'member',
       permissions,
       modules: ['documentation'],
     },
@@ -338,10 +341,8 @@ describe('Docs page-read routes', () => {
       ).toBe(403)
     }
 
-    // Service key: POST refused (person-only, ignores forged x-actor-user-id), GET allowed even with Team enforcement ON
-    mocks.resolveTeamFlags.mockResolvedValue(
-      new Set(['projects_team_access_enforcement'])
-    )
+    // Service key: POST refused (person-only, ignores forged x-actor-user-id), GET allowed
+    mocks.resolveTeamFlags.mockResolvedValue(new Set())
     const servicePost = await request(app)
       .post(`/v1/organizations/${ORG_1}/projects/${PRJ_1}/docs/pages/dpg_1/reads`)
       .set('x-876-service-token', SERVICE_TOKEN)

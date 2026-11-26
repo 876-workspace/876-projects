@@ -23,6 +23,8 @@ const {
     projectRepository: { findFirst: vi.fn() },
     team: { findFirst: vi.fn() },
     project: { findFirst: vi.fn() },
+    projectMember: { findFirst: vi.fn() },
+    projectTeam: { findMany: vi.fn() },
     workItemDevelopmentLink: {
       findFirst: vi.fn(),
       findMany: vi.fn(),
@@ -259,6 +261,13 @@ describe('executeSmartCommitsForPush', () => {
     prismaMock.gitHubProjectConfig.findFirst.mockResolvedValue({
       smartCommitsEnabled: true,
     })
+    prismaMock.project.findFirst.mockResolvedValue({
+      id: 'prj_1',
+      tenantId: 'ten_1',
+      visibility: 'organization',
+    })
+    prismaMock.projectMember.findFirst.mockResolvedValue(null)
+    prismaMock.projectTeam.findMany.mockResolvedValue([])
     prismaMock.projectRepository.findFirst.mockResolvedValue({ id: 'pr_1' })
     prismaMock.gitHubSmartCommitExecution.createMany.mockResolvedValue({
       count: 1,
@@ -343,10 +352,7 @@ describe('executeSmartCommitsForPush', () => {
     }
   )
 
-  it('respects Team visibility when Team enforcement is on', async () => {
-    identityMock.resolveTeamFlags.mockResolvedValue(
-      new Set(['projects_team_access_enforcement'])
-    )
+  it('respects project and Team visibility unconditionally (no flag)', async () => {
     teamsMock.canReadTeamIssue.mockResolvedValue(false)
     expect(
       await executeSmartCommitsForPush(CONNECTION, push({ smartCommands: all }))
@@ -361,8 +367,13 @@ describe('executeSmartCommitsForPush', () => {
     ).toBe(2)
     expect(issuesMock.update).not.toHaveBeenCalled()
 
-    // An Issue without a Team is not readable under enforcement.
+    // An Issue in a private project is blocked for a non-member even without a Team.
     prismaMock.$queryRaw.mockResolvedValue([{ ...issueRow, team_id: null }])
+    prismaMock.project.findFirst.mockResolvedValue({
+      id: 'prj_1',
+      tenantId: 'ten_1',
+      visibility: 'private',
+    })
     commentsMock.create.mockClear()
     expect(
       await executeSmartCommitsForPush(CONNECTION, push({ smartCommands: all }))
@@ -615,16 +626,25 @@ describe('PR-created Issues ({TEAM}-NEW)', () => {
       },
     ])
     identityMock.resolveTeamFlags.mockResolvedValue(new Set())
+    teamsMock.canReadTeamIssue.mockResolvedValue(true)
+    teamsMock.canCreateIssueForTeam.mockResolvedValue(true)
     prismaMock.gitHubUserLink.findUnique.mockResolvedValue({ userId: 'usr_1' })
     prismaMock.team.findFirst.mockResolvedValue({
       id: 'team_eng',
       projectTeams: [{ projectId: 'prj_1' }],
     })
-    prismaMock.project.findFirst.mockResolvedValue(null)
+    prismaMock.project.findFirst.mockImplementation(
+      async ({ where }: { where?: { id?: string; key?: unknown } }) =>
+        where?.id === 'prj_1'
+          ? { id: 'prj_1', tenantId: 'ten_1', visibility: 'organization' }
+          : null
+    )
     prismaMock.gitHubProjectConfig.findFirst.mockResolvedValue({
       teamNewEnabled: true,
     })
     // The repository belongs to the Team's Project.
+    prismaMock.projectMember.findFirst.mockResolvedValue(null)
+    prismaMock.projectTeam.findMany.mockResolvedValue([])
     prismaMock.projectRepository.findFirst.mockResolvedValue({ id: 'pr_1' })
     prismaMock.gitHubTeamNewClaim.createMany.mockResolvedValue({ count: 1 })
     prismaMock.gitHubTeamNewClaim.updateMany.mockResolvedValue({ count: 1 })
@@ -759,9 +779,6 @@ describe('PR-created Issues ({TEAM}-NEW)', () => {
   })
 
   it('enforces Team access: no create without read and create rights on the Team', async () => {
-    identityMock.resolveTeamFlags.mockResolvedValue(
-      new Set(['projects_team_access_enforcement'])
-    )
     teamsMock.canReadTeamIssue.mockResolvedValue(true)
     teamsMock.canCreateIssueForTeam.mockResolvedValue(false)
     expect(await processTeamNewForPullRequest(CONNECTION, prInput)).toBe(0)

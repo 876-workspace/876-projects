@@ -124,6 +124,7 @@ export function createIssuesRouter(
       module: 'issues',
       permission: 'issues.edit',
     }),
+    teamAuthorization,
     controller.archive
   )
   router.post(
@@ -132,6 +133,7 @@ export function createIssuesRouter(
       module: 'issues',
       permission: 'issues.edit',
     }),
+    teamAuthorization,
     controller.restore
   )
   router.delete(

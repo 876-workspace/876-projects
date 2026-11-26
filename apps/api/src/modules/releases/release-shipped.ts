@@ -107,7 +107,8 @@ export function approvedHighlight(notes: unknown): string | null {
  */
 export async function shippedReport(
   organizationId: string,
-  query: Pick<ShippedQuery, 'from' | 'to' | 'edition' | 'projectIds'>
+  query: Pick<ShippedQuery, 'from' | 'to' | 'edition' | 'projectIds'>,
+  scope?: import('../software/project-access.js').AccessibleProjectScope | null
 ): Promise<ServiceResult<{ projects: ShippedProject[] }>> {
   const tenant = await tenants.resolveTenant(organizationId)
   if (!tenant)
@@ -128,9 +129,11 @@ export async function shippedReport(
     inWindow.map((deployment) => deployment.releaseId)
   )
   const visible = new Set(
-    await visibleProjectIds(tenant.id, [
-      ...new Set(releases.map((release) => release.projectId)),
-    ])
+    await visibleProjectIds(
+      tenant.id,
+      [...new Set(releases.map((release) => release.projectId))],
+      scope
+    )
   )
   const byRelease = new Map(releases.map((release) => [release.id, release]))
   const grouped = new Map<string, ShippedProject>()

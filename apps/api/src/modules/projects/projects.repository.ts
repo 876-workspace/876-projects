@@ -15,6 +15,7 @@ import {
   type ProjectActor,
 } from './project-activity.js'
 import { applyProjectLead, type ProjectLead } from './project-lead.js'
+import { upsertRosterPerson } from './project-roster.js'
 
 export type ListProjectsOptions = {
   status?: string
@@ -419,7 +420,7 @@ export async function listMembers(
   projectId: string
 ): Promise<ProjectMemberRow[]> {
   const rows = await prisma.projectMember.findMany({
-    where: { projectId },
+    where: { projectId, userId: { not: null } },
     orderBy: { createdAt: 'asc' },
   })
 
@@ -477,7 +478,13 @@ export async function addMember(params: {
         events: diffProjectEvents(before, after),
       })
     } else {
-      await tx.projectMember.create({ data: { ...member, tenantId } })
+      await upsertRosterPerson(tx, {
+        tenantId,
+        projectId: member.projectId,
+        person: { userId: member.userId },
+        role: member.role,
+        createdAt: member.createdAt,
+      })
     }
     await recordProjectEvents(tx, {
       tenantId,

@@ -68,7 +68,11 @@ export async function commandProjects(
     if (type !== undefined) input.defaultWorkItemTypeId = nullableString(type)
     const project = unwrap(
       context.out,
-      await api.projects.projects.create(api.organizationId, input)
+      api.userId
+        ? await api.projects.projects.create(api.organizationId, input, {
+            actorUserId: api.userId,
+          })
+        : await api.projects.projects.create(api.organizationId, input)
     )
     if (!project) return 1
     emit(context.out, parsed, project, [

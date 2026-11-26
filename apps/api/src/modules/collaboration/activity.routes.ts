@@ -2,6 +2,7 @@ import { Router } from 'express'
 
 import { requireInternalKey } from '../../http/internal-auth.js'
 import { requireModules } from '../../http/module-access.js'
+import { requireProjectAccess } from '../software/project-access.js'
 import * as controller from './activity.controller.js'
 
 export function createActivityRouter(): Router {
@@ -9,7 +10,11 @@ export function createActivityRouter(): Router {
 
   router.get(
     '/:projectId/activity',
-    [requireInternalKey, requireModules('projects')],
+    [
+      requireInternalKey,
+      requireModules('projects'),
+      requireProjectAccess('read'),
+    ],
     controller.listProjectActivity
   )
 

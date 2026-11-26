@@ -6,8 +6,9 @@ import { getError, type ProjectsError } from '../../http/errors.js'
 import { sendProjectsResult } from '../../http/result.js'
 import {
   actorFromRequest,
-  canReadProject,
-} from '../software/knowledge.actor.js'
+  evaluateProjectAccess,
+  resolveProjectActor,
+} from '../software/project-access.js'
 import * as tenants from '../tenants/index.js'
 import { listProjectActivityUnion } from './project-activity.js'
 import {
@@ -50,23 +51,17 @@ async function scopedProject(
   const project = await resolveProject(tenant.id, projectRef)
   if (!project)
     return { data: null, error: getError('projects/project-not-found') }
-  const actor = actorFromRequest(req, res)
-  if (
-    actor.kind !== 'service' &&
-    (project.visibility === 'private' || actor.delegatedProjectId)
-  ) {
-    if (
-      !(await canReadProject(
-        {
-          id: project.id,
-          tenantId: project.tenantId ?? tenant.id,
-          visibility: project.visibility ?? 'organization',
-        },
-        actor
-      ))
-    )
-      return { data: null, error: getError('projects/project-not-found') }
-  }
+  const actor = await resolveProjectActor(req, res, tenant.id)
+  const decision = await evaluateProjectAccess(
+    {
+      id: project.id,
+      tenantId: project.tenantId ?? tenant.id,
+      visibility: project.visibility ?? 'organization',
+    },
+    actor,
+    'read'
+  )
+  if (!decision.allowed) return { data: null, error: decision.error }
   return { data: { tenantId: tenant.id, projectId: project.id }, error: null }
 }
 

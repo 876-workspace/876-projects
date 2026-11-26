@@ -1,6 +1,10 @@
 import { Router } from 'express'
 
 import { requireInternalKeyOrSession } from '../../http/session-auth.js'
+import {
+  attachOrganizationProjectScope,
+  requireProjectAccess,
+} from '../software/project-access.js'
 import * as controller from './project-reads.controller.js'
 
 /**
@@ -17,6 +21,7 @@ export function createProjectReadsRouter(): Router {
       module: 'projects',
       permission: 'projects.view',
     }),
+    attachOrganizationProjectScope(),
     controller.portfolio
   )
   router.get(
@@ -25,6 +30,7 @@ export function createProjectReadsRouter(): Router {
       module: 'projects',
       permission: 'projects.view',
     }),
+    requireProjectAccess('read'),
     controller.activityUnion
   )
   router.get(
@@ -33,6 +39,7 @@ export function createProjectReadsRouter(): Router {
       module: 'documentation',
       permission: 'projects.view',
     }),
+    requireProjectAccess('read'),
     controller.docsReadiness
   )
   router.get(
@@ -41,6 +48,7 @@ export function createProjectReadsRouter(): Router {
       module: 'documentation',
       permission: 'projects.view',
     }),
+    requireProjectAccess('read'),
     controller.docsPageProvenance
   )
   return router

@@ -8,6 +8,7 @@ import { prisma } from '../../db/index.js'
 import { getError } from '../../http/errors.js'
 import { nowUnixSeconds, toDbUnixSeconds } from '../../platform/timestamps.js'
 import { getProjectProgressMany } from '../projects/project-progress.service.js'
+import type { AccessibleProjectScope } from '../software/project-access.js'
 import { visibleProjectIds } from './initiative-visibility.js'
 import {
   resolveInitiative,
@@ -32,7 +33,8 @@ type LinkRow = { initiative_id: string; project_id: string; status: string }
  */
 export async function getInitiativeRollups(
   tenantId: string,
-  rootIds: readonly string[]
+  rootIds: readonly string[],
+  scope?: AccessibleProjectScope | null
 ): Promise<Map<string, InitiativeRollup>> {
   const result = new Map<string, InitiativeRollup>()
   const roots = [...new Set(rootIds)]
@@ -67,7 +69,7 @@ export async function getInitiativeRollups(
 
   const statusOf = new Map(links.map((row) => [row.project_id, row.status]))
   const allowed = new Set(
-    await visibleProjectIds(tenantId, [...statusOf.keys()])
+    await visibleProjectIds(tenantId, [...statusOf.keys()], scope)
   )
   const projectIds = [...allowed]
   const activeIds = projectIds.filter((id) => statusOf.get(id) === 'active')
@@ -183,24 +185,27 @@ export async function getInitiativeRollups(
  */
 export async function getInitiativeRollup(
   tenantId: string,
-  initiativeId: string
+  initiativeId: string,
+  scope?: AccessibleProjectScope | null
 ): Promise<InitiativeRollup | null> {
   return (
-    (await getInitiativeRollups(tenantId, [initiativeId])).get(initiativeId) ??
-    null
+    (await getInitiativeRollups(tenantId, [initiativeId], scope)).get(
+      initiativeId
+    ) ?? null
   )
 }
 
 export async function retrieveRollup(
   organizationId: string,
-  ref: string
+  ref: string,
+  scope?: AccessibleProjectScope | null
 ): Promise<ServiceResult<InitiativeRollup>> {
   const tenant = await tenantFor(organizationId)
   if (tenant.error) return { data: null, error: tenant.error }
   const row = await resolveInitiative(tenant.tenantId, ref)
   if (!row)
     return { data: null, error: getError('projects/initiative-not-found') }
-  const rollup = await getInitiativeRollup(tenant.tenantId, row.id)
+  const rollup = await getInitiativeRollup(tenant.tenantId, row.id, scope)
   return rollup
     ? { data: rollup, error: null }
     : { data: null, error: getError('projects/initiative-not-found') }
@@ -209,12 +214,13 @@ export async function retrieveRollup(
 /** List-level rollups for up to 50 Initiatives, with no per-row queries. */
 export async function listRollups(
   organizationId: string,
-  refs: string[]
+  refs: string[],
+  scope?: AccessibleProjectScope | null
 ): Promise<ServiceResult<InitiativeRollup[]>> {
   const tenant = await tenantFor(organizationId)
   if (tenant.error) return { data: null, error: tenant.error }
   const ids = refs.filter((ref) => ref.startsWith('ini_'))
-  const rollups = await getInitiativeRollups(tenant.tenantId, ids)
+  const rollups = await getInitiativeRollups(tenant.tenantId, ids, scope)
   return {
     data: ids.flatMap((id) => {
       const rollup = rollups.get(id)

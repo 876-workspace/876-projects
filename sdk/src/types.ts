@@ -5803,6 +5803,7 @@ export const delegationTokenClaimsSchema = z.object({
   briefKind: z.string().nullable().optional(),
   briefScopePaths: z.array(z.string()).optional(),
   briefForbiddenPaths: z.array(z.string()).optional(),
+  launchedByUserId: z.string().nullable().optional(),
   expiresAt: z.number(),
 })
 export type DelegationTokenClaims = z.infer<typeof delegationTokenClaimsSchema>

@@ -12,14 +12,14 @@ export function createKnowledgeRouter(): Router {
       module: 'documentation',
       anyPermission: ['projects.view', 'docs.maintain'],
     }),
-    docsTeamAuthorization(),
+    docsTeamAuthorization({ notFoundCode: 'projects/project-not-found' }),
   ]
   const writeGuard = [
     requireInternalKeyOrSession({
       module: 'documentation',
       permission: 'docs.maintain',
     }),
-    docsTeamAuthorization(),
+    docsTeamAuthorization({ notFoundCode: 'projects/project-not-found' }),
   ]
   router.get('/statements', readGuard, controller.listStatements)
   router.post('/statements', writeGuard, controller.createStatement)

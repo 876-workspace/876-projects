@@ -1,8 +1,14 @@
 import { Router, type Request, type Response } from 'express'
 
+import { prisma } from '../../db/index.js'
 import { requireInternalKey } from '../../http/internal-auth.js'
 import { requireModules } from '../../http/module-access.js'
 import { sendProjectsResult, toClientError } from '../../http/result.js'
+import * as issues from '../issues/index.js'
+import * as projects from '../projects/index.js'
+import { requireProjectAccessVia } from '../software/project-access.js'
+import * as tenants from '../tenants/index.js'
+import * as workStructure from '../work-structure/index.js'
 import {
   listRecordAttachmentsQuerySchema,
   readRecordAttachmentContentQuerySchema,
@@ -14,12 +20,55 @@ function actorUserId(req: { header(name: string): string | undefined }) {
   return req.header('x-876-actor-user-id') ?? null
 }
 
+async function projectIdForAttachmentQuery(
+  req: Request,
+  organizationId: string
+): Promise<string | null> {
+  const tenant = await tenants.resolveTenant(organizationId)
+  if (!tenant) return null
+  const resourceType = String(req.query.resourceType ?? '')
+  const resourceId = String(req.query.resourceId ?? '')
+  if (!resourceId) return null
+  if (resourceType === 'project') {
+    const project = await projects.resolveProject(tenant.id, resourceId)
+    return project?.id ?? null
+  }
+  if (resourceType === 'issue') {
+    const issue = await issues.resolveIssue(tenant.id, resourceId)
+    return issue?.projectId ?? null
+  }
+  if (resourceType === 'goal') {
+    const goal = await workStructure.resolveGoalById(tenant.id, resourceId)
+    return (goal as { projectId?: string | null } | null)?.projectId ?? null
+  }
+  if (resourceType === 'task-list') {
+    const taskList = await workStructure.resolveTaskListById(
+      tenant.id,
+      resourceId
+    )
+    return (taskList as { projectId?: string | null } | null)?.projectId ?? null
+  }
+  if (resourceType === 'comment') {
+    const comment = await prisma.comment.findFirst({
+      where: { tenantId: tenant.id, id: resourceId },
+      select: { issue: { select: { projectId: true } } },
+    })
+    return comment?.issue?.projectId ?? null
+  }
+  return null
+}
+
 export function createRecordAttachmentsRouter() {
   const router = Router({ mergeParams: true })
+  const attachmentRead = [
+    requireInternalKey,
+    requireModules('projects'),
+    requireProjectAccessVia(projectIdForAttachmentQuery, 'read'),
+  ]
 
   router.get(
     '/',
-    [requireInternalKey, requireModules('projects')],
+    attachmentRead,
     async (req: Request, res: Response) => {
       const p = recordAttachmentParamsSchema
         .omit({ fileId: true })
@@ -44,7 +93,7 @@ export function createRecordAttachmentsRouter() {
 
   router.get(
     '/:fileId/content',
-    [requireInternalKey, requireModules('projects')],
+    attachmentRead,
     async (req: Request, res: Response) => {
       const p = recordAttachmentParamsSchema.parse(req.params)
       const query = readRecordAttachmentContentQuerySchema.parse(req.query)

@@ -5,27 +5,27 @@ import type { CoreTeamPerson } from '../../../platform/team-identity.js'
 const db = vi.hoisted(() => ({
   projectFindFirst: vi.fn(),
   projectUpdate: vi.fn(),
-  collaboratorFindMany: vi.fn(),
-  collaboratorFindUnique: vi.fn(),
-  collaboratorUpsert: vi.fn(),
-  collaboratorUpdate: vi.fn(),
-  collaboratorUpdateMany: vi.fn(),
-  collaboratorDelete: vi.fn(),
+  memberFindMany: vi.fn(),
+  memberFindUnique: vi.fn(),
+  memberCreate: vi.fn(),
+  memberUpdate: vi.fn(),
   memberUpdateMany: vi.fn(),
-  memberUpsert: vi.fn(),
+  memberDelete: vi.fn(),
+  memberDeleteMany: vi.fn(),
   eventCreateMany: vi.fn(),
   transaction: vi.fn(),
 }))
 vi.mock('../teams.repository.js', () => ({
   prisma: {
     project: { findFirst: db.projectFindFirst, update: db.projectUpdate },
-    projectCollaborator: {
-      findMany: db.collaboratorFindMany,
-      findUnique: db.collaboratorFindUnique,
-      upsert: db.collaboratorUpsert,
-      update: db.collaboratorUpdate,
-      updateMany: db.collaboratorUpdateMany,
-      delete: db.collaboratorDelete,
+    projectMember: {
+      findMany: db.memberFindMany,
+      findUnique: db.memberFindUnique,
+      create: db.memberCreate,
+      update: db.memberUpdate,
+      updateMany: db.memberUpdateMany,
+      delete: db.memberDelete,
+      deleteMany: db.memberDeleteMany,
     },
     $transaction: db.transaction,
   },
@@ -75,23 +75,22 @@ beforeEach(() => {
     archivedAt: null,
   })
   db.projectUpdate.mockResolvedValue({})
-  db.collaboratorUpsert.mockResolvedValue(row)
-  db.collaboratorFindUnique.mockResolvedValue(row)
-  db.collaboratorUpdate.mockResolvedValue(row)
-  db.collaboratorUpdateMany.mockResolvedValue({ count: 1 })
-  db.collaboratorDelete.mockResolvedValue(row)
-  db.collaboratorFindMany.mockResolvedValue([row])
+  db.memberCreate.mockResolvedValue(row)
+  db.memberFindUnique.mockResolvedValue(row)
+  db.memberUpdate.mockResolvedValue(row)
+  db.memberUpdateMany.mockResolvedValue({ count: 1 })
+  db.memberDelete.mockResolvedValue(row)
+  db.memberDeleteMany.mockResolvedValue({ count: 0 })
+  db.memberFindMany.mockResolvedValue([])
   db.transaction.mockImplementation((fn: (tx: unknown) => unknown) =>
     fn({
       project: { update: db.projectUpdate },
-      projectCollaborator: {
-        upsert: db.collaboratorUpsert,
-        update: db.collaboratorUpdate,
-        updateMany: db.collaboratorUpdateMany,
-      },
       projectMember: {
+        findMany: db.memberFindMany,
+        create: db.memberCreate,
+        update: db.memberUpdate,
         updateMany: db.memberUpdateMany,
-        upsert: db.memberUpsert,
+        deleteMany: db.memberDeleteMany,
       },
       activityEvent: { createMany: db.eventCreateMany },
     })
@@ -106,10 +105,13 @@ describe('Project collaborators', () => {
       where: { id: 'p1' },
       data: { leadUserId: 'u2', leadMembershipId: 'm2' },
     })
-    expect(db.memberUpsert).toHaveBeenCalledWith(
+    expect(db.memberCreate).toHaveBeenCalledWith(
       expect.objectContaining({
-        where: { projectId_userId: { projectId: 'p1', userId: 'u2' } },
-        create: expect.objectContaining({ userId: 'u2', role: 'lead' }),
+        data: expect.objectContaining({
+          userId: 'u2',
+          membershipId: 'm2',
+          role: 'lead',
+        }),
       })
     )
     expect(db.eventCreateMany).toHaveBeenCalledWith({
@@ -124,11 +126,6 @@ describe('Project collaborators', () => {
         }),
       ],
     })
-    expect(db.collaboratorUpsert).toHaveBeenCalledWith(
-      expect.objectContaining({
-        create: expect.objectContaining({ membershipId: 'm2', role: 'lead' }),
-      })
-    )
   })
   it('rejects a person without active Projects assignment', async () => {
     await expect(
@@ -147,7 +144,7 @@ describe('Project collaborators', () => {
     await expect(service.remove(principal, 'p1', 'm2')).rejects.toMatchObject({
       code: 'projects/project-lead-collaborator-required',
     })
-    expect(db.collaboratorDelete).not.toHaveBeenCalled()
+    expect(db.memberDelete).not.toHaveBeenCalled()
   })
   it('requires the edit permission for collaborator changes', async () => {
     await expect(

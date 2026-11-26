@@ -2,71 +2,37 @@ import { Router } from 'express'
 
 import { requireInternalKey } from '../../http/internal-auth.js'
 import { requireModules } from '../../http/module-access.js'
+import { requireProjectAccessByMethod } from '../software/project-access.js'
 import * as controller from './discussions.controller.js'
 
 export function createDiscussionsRouter(): Router {
   const router = Router({ mergeParams: true })
-  router.put(
-    '/:discussionId/issues/:issueRef',
-    [requireInternalKey, requireModules('projects')],
-    controller.setIssueLink
-  )
+  const guard = [
+    requireInternalKey,
+    requireModules('projects'),
+    requireProjectAccessByMethod,
+  ]
+  router.put('/:discussionId/issues/:issueRef', guard, controller.setIssueLink)
   router.delete(
     '/:discussionId/issues/:issueRef',
-    [requireInternalKey, requireModules('projects')],
+    guard,
     controller.setIssueLink
   )
 
-  router.get(
-    '/',
-    [requireInternalKey, requireModules('projects')],
-    controller.listDiscussions
-  )
-  router.post(
-    '/',
-    [requireInternalKey, requireModules('projects')],
-    controller.createDiscussion
-  )
-  router.get(
-    '/:discussionId',
-    [requireInternalKey, requireModules('projects')],
-    controller.retrieveDiscussion
-  )
-  router.patch(
-    '/:discussionId',
-    [requireInternalKey, requireModules('projects')],
-    controller.updateDiscussion
-  )
-  router.delete(
-    '/:discussionId',
-    [requireInternalKey, requireModules('projects')],
-    controller.removeDiscussion
-  )
+  router.get('/', guard, controller.listDiscussions)
+  router.post('/', guard, controller.createDiscussion)
+  router.get('/:discussionId', guard, controller.retrieveDiscussion)
+  router.patch('/:discussionId', guard, controller.updateDiscussion)
+  router.delete('/:discussionId', guard, controller.removeDiscussion)
   router.patch(
     '/:discussionId/client-visibility',
-    [requireInternalKey, requireModules('projects')],
+    guard,
     controller.setVisibility
   )
-  router.get(
-    '/:discussionId/posts',
-    [requireInternalKey, requireModules('projects')],
-    controller.listPosts
-  )
-  router.post(
-    '/:discussionId/posts',
-    [requireInternalKey, requireModules('projects')],
-    controller.createPost
-  )
-  router.patch(
-    '/:discussionId/posts/:postId',
-    [requireInternalKey, requireModules('projects')],
-    controller.updatePost
-  )
-  router.delete(
-    '/:discussionId/posts/:postId',
-    [requireInternalKey, requireModules('projects')],
-    controller.removePost
-  )
+  router.get('/:discussionId/posts', guard, controller.listPosts)
+  router.post('/:discussionId/posts', guard, controller.createPost)
+  router.patch('/:discussionId/posts/:postId', guard, controller.updatePost)
+  router.delete('/:discussionId/posts/:postId', guard, controller.removePost)
 
   return router
 }

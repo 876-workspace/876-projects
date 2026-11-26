@@ -15,6 +15,7 @@ export type FakePrincipalOptions = {
   boundary?: ServicePrincipal['boundary']
   environment?: ServicePrincipal['environment']
   organizationId?: string | null
+  operator?: ServicePrincipal['operator']
 }
 
 export function fakePrincipal(
@@ -28,6 +29,7 @@ export function fakePrincipal(
     boundary: options.boundary ?? 'platform',
     environment: options.environment ?? 'development',
     organizationId: options.organizationId ?? null,
+    ...(options.operator ? { operator: options.operator } : {}),
   }
 }
 

@@ -33,6 +33,8 @@ const {
     createEvent: vi.fn(),
     setLabels: vi.fn(),
     updateIssue: vi.fn(),
+    recordIdentifierAlias: vi.fn(),
+    syncProjectIssueNumber: vi.fn(),
   }
   return {
     layoutsRepo: {

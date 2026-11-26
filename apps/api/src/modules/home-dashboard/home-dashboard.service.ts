@@ -8,6 +8,10 @@ import type { ServiceResult } from '../../http/result.js'
 import { list as listIssues } from '../issues/index.js'
 import { list as listProjects } from '../projects/index.js'
 import { listExecutionReports } from '../delivery/index.js'
+import type {
+  AccessibleProjectScope,
+  KnowledgeActor,
+} from '../software/project-access.js'
 import { listWorkflowStates } from '../work-structure/index.js'
 
 const ISSUE_LIMIT = 100
@@ -18,7 +22,11 @@ const WEEK_SECONDS = 7 * 24 * 60 * 60
 export async function retrieveHomeDashboard(
   organizationId: string,
   query: HomeDashboardQuery,
-  modules: readonly string[]
+  modules: readonly string[],
+  access: {
+    actor?: KnowledgeActor | null
+    scope?: AccessibleProjectScope | null
+  } = {}
 ): Promise<ServiceResult<HomeDashboard>> {
   const issuesEnabled = modules.includes('issues')
   const projectsEnabled = modules.includes('projects')
@@ -49,25 +57,51 @@ export async function retrieveHomeDashboard(
     error: null,
   } as const
 
+  const scope = access.scope
+  const issueScope =
+    scope && !scope.unrestricted
+      ? {
+          readableProjectIds: [...scope.readableIds],
+          allowUnassignedWorkspace:
+            !access.actor?.denied &&
+            !access.actor?.delegatedProjectId &&
+            (access.actor?.memberType ?? 'member') === 'member',
+        }
+      : {}
+
   const [issuesResult, mineResult, projectsResult, reportsResult] =
     await Promise.all([
       issuesEnabled
-        ? listIssues(organizationId, {
-            status_ids: statusIds,
-            limit: ISSUE_LIMIT,
-            order: 'updated',
-          })
+        ? listIssues(
+            organizationId,
+            {
+              status_ids: statusIds,
+              limit: ISSUE_LIMIT,
+              order: 'updated',
+            },
+            undefined,
+            issueScope
+          )
         : Promise.resolve(emptyIssues),
       issuesEnabled
-        ? listIssues(organizationId, {
-            status_ids: statusIds,
-            assignee: query.assigneeUserId,
-            limit: ISSUE_LIMIT,
-            order: 'priority',
-          })
+        ? listIssues(
+            organizationId,
+            {
+              status_ids: statusIds,
+              assignee: query.assigneeUserId,
+              limit: ISSUE_LIMIT,
+              order: 'priority',
+            },
+            undefined,
+            issueScope
+          )
         : Promise.resolve(emptyIssues),
       projectsEnabled
-        ? listProjects(organizationId, { limit: PROJECT_LIMIT })
+        ? listProjects(
+            organizationId,
+            { limit: PROJECT_LIMIT },
+            access.actor ?? undefined
+          )
         : Promise.resolve(emptyProjects),
       query.includeDelivery
         ? listExecutionReports(organizationId, {
@@ -125,7 +159,12 @@ export async function retrieveHomeDashboard(
         blocked: issue.blocked,
       })),
       projects,
-      recentReports: reportsResult.data.items,
+      recentReports:
+        scope && !scope.unrestricted
+          ? reportsResult.data.items.filter((report) =>
+              scope.readableIds.has(report.projectId)
+            )
+          : reportsResult.data.items,
     }),
     error: null,
   }

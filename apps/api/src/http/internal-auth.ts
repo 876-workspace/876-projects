@@ -195,7 +195,10 @@ export async function requireInternalKey(
           ? 'projects/forbidden'
           : 'projects/unauthorized'
       )
-    res.locals.projectsAuth = { userId: null, role: 'service' }
+    res.locals.projectsAuth = {
+      userId: decision.principal.operator?.userId ?? null,
+      role: 'service',
+    }
     if (!(await attestVerifiedPerson(req, res))) return
     next()
   } catch (error) {

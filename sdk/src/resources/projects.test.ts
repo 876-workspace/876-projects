@@ -365,6 +365,31 @@ describe('resources — projects', () => {
     )
   })
 
+  it('create forwards actorUserId and actorMembershipId headers when provided', async () => {
+    fetch.mockResolvedValueOnce(jsonResponse(sampleProject, 201))
+
+    const input = { name: 'Console App' }
+    await client.projects.create('org_1', input, {
+      actorUserId: 'usr_creator',
+      actorMembershipId: 'mem_creator',
+    })
+
+    expect(fetch).toHaveBeenCalledWith(
+      'http://projects.test/v1/organizations/org_1/projects',
+      {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'x-876-service-token': 'tok_test_projects',
+          ...defaultClientHeaders,
+          'x-actor-user-id': 'usr_creator',
+          'x-actor-membership-id': 'mem_creator',
+        },
+        body: JSON.stringify(input),
+      }
+    )
+  })
+
   it('retrieve preserves the project-level default work item type', async () => {
     fetch.mockResolvedValueOnce(jsonResponse(sampleProject))
 

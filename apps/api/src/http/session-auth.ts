@@ -26,6 +26,9 @@ export type SessionPrincipal = {
   organizationId: string
   permissions: string[]
   modules: string[]
+  membershipId?: string
+  organizationRole?: string
+  memberType?: 'member' | 'guest' | 'unknown'
 }
 
 
@@ -135,6 +138,15 @@ export function requireSessionAccess(
         organizationId: access.organizationId,
         permissions: access.permissions,
         modules,
+        ...(access.membershipId !== undefined
+          ? { membershipId: access.membershipId }
+          : {}),
+        ...(access.organizationRole !== undefined
+          ? { organizationRole: access.organizationRole }
+          : {}),
+        ...(access.memberType !== undefined
+          ? { memberType: access.memberType }
+          : {}),
       } satisfies SessionPrincipal
       req.headers['x-actor-permissions'] = access.permissions.join(',')
 

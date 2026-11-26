@@ -10,6 +10,11 @@ import {
   getSessionPrincipal,
   getSessionUserId,
 } from '../../http/session-auth.js'
+import {
+  getRequestProjectAccessScope,
+  resolveProjectActor,
+  resolveProjectScope,
+} from '../software/project-access.js'
 import * as service from './calendar.service.js'
 import {
   addAttendeeBodySchema,
@@ -34,21 +39,46 @@ import {
 export async function listEvents(req: Request, res: Response) {
   const params = organizationParamsSchema.parse(req.params)
   const query = listEventsQuerySchema.parse(req.query)
+  const scope = getRequestProjectAccessScope(res)
+  if (scope && !scope.unrestricted && query.projectId) {
+    const actor = await resolveProjectActor(req, res)
+    const checked = await resolveProjectScope(
+      params.organizationId,
+      query.projectId,
+      actor,
+      'read'
+    )
+    if (checked.error)
+      return sendProjectsResult(res, { data: null, error: checked.error })
+  }
+  const result = await service.listEvents(params.organizationId, query)
+  if (result.error === null && scope && !scope.unrestricted) {
+    result.data = result.data.filter((event) =>
+      scope.readableIds.has(event.projectId)
+    )
+  }
   return sendProjectsList(
     res,
-    await service.listEvents(params.organizationId, query),
+    result,
     `/v1/organizations/${params.organizationId}/events`
   )
 }
 
 export async function createEvent(req: Request, res: Response) {
   const params = organizationParamsSchema.parse(req.params)
+  const body = createEventBodySchema.parse(req.body)
+  const actor = await resolveProjectActor(req, res)
+  const checked = await resolveProjectScope(
+    params.organizationId,
+    body.projectId,
+    actor,
+    'write'
+  )
+  if (checked.error)
+    return sendProjectsResult(res, { data: null, error: checked.error })
   return sendProjectsResult(
     res,
-    await service.createEvent(
-      params.organizationId,
-      createEventBodySchema.parse(req.body)
-    ),
+    await service.createEvent(params.organizationId, body),
     201
   )
 }
@@ -193,10 +223,28 @@ export async function getCalendar(req: Request, res: Response) {
   })
   const modules = await requestModules(req)
   if (!modules) return sendProjectsError(res, 'projects/identity-unavailable')
-  return sendProjectsResult(
-    res,
-    await service.getCalendar(params.organizationId, query, modules)
-  )
+  const scope = getRequestProjectAccessScope(res)
+  if (scope && !scope.unrestricted && query.projectId) {
+    const actor = await resolveProjectActor(req, res)
+    const checked = await resolveProjectScope(
+      params.organizationId,
+      query.projectId,
+      actor,
+      'read'
+    )
+    if (checked.error)
+      return sendProjectsResult(res, { data: null, error: checked.error })
+  }
+  const result = await service.getCalendar(params.organizationId, query, modules)
+  if (result.error === null && scope && !scope.unrestricted) {
+    result.data = {
+      ...result.data,
+      entries: result.data.entries.filter(
+        (entry) => !entry.projectId || scope.readableIds.has(entry.projectId)
+      ),
+    }
+  }
+  return sendProjectsResult(res, result)
 }
 
 export async function getMyWork(req: Request, res: Response) {
@@ -210,8 +258,22 @@ export async function getMyWork(req: Request, res: Response) {
   const modules =
     getSessionPrincipal(res)?.modules ?? (await requestModules(req))
   if (!modules) return sendProjectsError(res, 'projects/identity-unavailable')
-  return sendProjectsResult(
-    res,
-    await service.getMyWork(params.organizationId, query.userId, modules)
+  const result = await service.getMyWork(
+    params.organizationId,
+    query.userId,
+    modules
   )
+  const scope = getRequestProjectAccessScope(res)
+  if (result.error === null && scope && !scope.unrestricted) {
+    result.data = {
+      ...result.data,
+      assignedIssues: result.data.assignedIssues.filter((issue) =>
+        scope.readableIds.has(issue.projectId)
+      ),
+      upcomingEvents: result.data.upcomingEvents.filter((event) =>
+        scope.readableIds.has(event.projectId)
+      ),
+    }
+  }
+  return sendProjectsResult(res, result)
 }

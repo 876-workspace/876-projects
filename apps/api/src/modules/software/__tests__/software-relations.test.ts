@@ -40,17 +40,44 @@ vi.mock('../../../db/index.js', () => ({
       findFirst: async ({
         where,
       }: {
-        where: { userId: string; projectId: string }
+        where: {
+          userId?: string
+          projectId: string
+          OR?: Array<{ userId?: string; membershipId?: string }>
+        }
       }) => {
-        const role = mocks.memberRole.get(`${where.projectId}:${where.userId}`)
+        const userId =
+          where.userId ?? where.OR?.find((clause) => clause.userId)?.userId
+        const role = userId
+          ? mocks.memberRole.get(`${where.projectId}:${userId}`)
+          : undefined
         return role ? { id: 'm', role } : null
+      },
+      findMany: async ({
+        where,
+      }: {
+        where: {
+          OR?: Array<{ userId?: string; membershipId?: string }>
+        }
+      }) => {
+        const userId = where.OR?.find((clause) => clause.userId)?.userId
+        if (!userId) return []
+        const rows: Array<{ projectId: string; role: string }> = []
+        for (const [key, role] of mocks.memberRole.entries()) {
+          const [projectId, uid] = key.split(':')
+          if (uid === userId && projectId) rows.push({ projectId, role })
+        }
+        return rows
       },
     },
   },
 }))
-vi.mock('../project-access.js', () => {
+vi.mock('../project-access.js', async (importOriginal) => {
+  const actual =
+    await importOriginal<typeof import('../project-access.js')>()
   const pass = (_req: unknown, _res: unknown, next: () => void) => next()
   return {
+    ...actual,
     requireProjectAccess: () => pass,
     requireProjectAccessByMethod: pass,
   }

@@ -1,6 +1,11 @@
 import type { Request, Response } from 'express'
 
 import { sendProjectsList, sendProjectsResult } from '../../http/result.js'
+import {
+  getRequestProjectAccessScope,
+  resolveProjectActor,
+  resolveProjectScope,
+} from '../software/project-access.js'
 import * as service from './time.service.js'
 import {
   approveTimesheetBodySchema,
@@ -25,21 +30,46 @@ import {
 export async function listTimeEntries(req: Request, res: Response) {
   const params = organizationParamsSchema.parse(req.params)
   const query = listTimeEntriesQuerySchema.parse(req.query)
+  const scope = getRequestProjectAccessScope(res)
+  if (scope && !scope.unrestricted && query.projectId) {
+    const actor = await resolveProjectActor(req, res)
+    const checked = await resolveProjectScope(
+      params.organizationId,
+      query.projectId,
+      actor,
+      'read'
+    )
+    if (checked.error)
+      return sendProjectsResult(res, { data: null, error: checked.error })
+  }
+  const result = await service.listTimeEntries(params.organizationId, query)
+  if (result.error === null && scope && !scope.unrestricted) {
+    result.data = result.data.filter((entry) =>
+      scope.readableIds.has(entry.projectId)
+    )
+  }
   return sendProjectsList(
     res,
-    await service.listTimeEntries(params.organizationId, query),
+    result,
     `/v1/organizations/${params.organizationId}/time-entries`
   )
 }
 
 export async function createTimeEntry(req: Request, res: Response) {
   const params = organizationParamsSchema.parse(req.params)
+  const body = createTimeEntryBodySchema.parse(req.body)
+  const actor = await resolveProjectActor(req, res)
+  const checked = await resolveProjectScope(
+    params.organizationId,
+    body.projectId,
+    actor,
+    'write'
+  )
+  if (checked.error)
+    return sendProjectsResult(res, { data: null, error: checked.error })
   return sendProjectsResult(
     res,
-    await service.createTimeEntry(
-      params.organizationId,
-      createTimeEntryBodySchema.parse(req.body)
-    ),
+    await service.createTimeEntry(params.organizationId, body),
     201
   )
 }
@@ -79,12 +109,19 @@ export async function removeTimeEntry(req: Request, res: Response) {
 
 export async function startTimer(req: Request, res: Response) {
   const params = organizationParamsSchema.parse(req.params)
+  const body = startTimerBodySchema.parse(req.body)
+  const actor = await resolveProjectActor(req, res)
+  const checked = await resolveProjectScope(
+    params.organizationId,
+    body.projectId,
+    actor,
+    'write'
+  )
+  if (checked.error)
+    return sendProjectsResult(res, { data: null, error: checked.error })
   return sendProjectsResult(
     res,
-    await service.startTimer(
-      params.organizationId,
-      startTimerBodySchema.parse(req.body)
-    ),
+    await service.startTimer(params.organizationId, body),
     201
   )
 }
@@ -103,10 +140,18 @@ export async function stopTimer(req: Request, res: Response) {
 export async function currentTimer(req: Request, res: Response) {
   const params = organizationParamsSchema.parse(req.params)
   const query = currentTimerQuerySchema.parse(req.query)
-  return sendProjectsResult(
-    res,
-    await service.currentTimer(params.organizationId, query.userId)
-  )
+  const result = await service.currentTimer(params.organizationId, query.userId)
+  const scope = getRequestProjectAccessScope(res)
+  if (
+    result.error === null &&
+    result.data !== null &&
+    scope &&
+    !scope.unrestricted &&
+    !scope.readableIds.has(result.data.projectId)
+  ) {
+    result.data = null
+  }
+  return sendProjectsResult(res, result)
 }
 
 export async function listTimesheets(req: Request, res: Response) {
@@ -202,8 +247,24 @@ export async function listTimesheetEvents(req: Request, res: Response) {
 export async function getTimeSummary(req: Request, res: Response) {
   const params = organizationParamsSchema.parse(req.params)
   const query = timeSummaryQuerySchema.parse(req.query)
+  const scope = getRequestProjectAccessScope(res)
+  if (scope && !scope.unrestricted && query.projectId) {
+    const actor = await resolveProjectActor(req, res)
+    const checked = await resolveProjectScope(
+      params.organizationId,
+      query.projectId,
+      actor,
+      'read'
+    )
+    if (checked.error)
+      return sendProjectsResult(res, { data: null, error: checked.error })
+  }
   return sendProjectsResult(
     res,
-    await service.getTimeSummary(params.organizationId, query)
+    await service.getTimeSummary(
+      params.organizationId,
+      query,
+      scope && !scope.unrestricted ? scope.readableIds : undefined
+    )
   )
 }

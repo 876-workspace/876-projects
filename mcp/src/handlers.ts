@@ -483,7 +483,11 @@ export async function handleProjectCreate(
       : {}),
   }
 
-  const result = await client.projects.create(config.organizationId, input)
+  const result = config.defaultUserId
+    ? await client.projects.create(config.organizationId, input, {
+        actorUserId: config.defaultUserId,
+      })
+    : await client.projects.create(config.organizationId, input)
   if (result.error !== null) return toolError(result.error)
 
   return toolSuccess(formatProject(result.data), {

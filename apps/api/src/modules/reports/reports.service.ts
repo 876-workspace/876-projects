@@ -73,25 +73,43 @@ export type ServiceResult<T> =
 
 export function getAiResults(
   organizationId: string,
-  query: AiDeliveryReportQuery
+  query: AiDeliveryReportQuery,
+  readableProjectIds?: string[]
 ): Promise<ServiceResult<AiDeliveryResultReport>> {
-  return resolveAiReport(organizationId, query, async (tenantId) => ({
-    object: 'projects.ai-delivery-result-report',
-    from: query.from,
-    to: query.to,
-    ...(await aiRepository.retrieveAiResults(tenantId, query)),
-  }))
+  return resolveAiReport(
+    organizationId,
+    query,
+    readableProjectIds,
+    async (tenantId) => ({
+      object: 'projects.ai-delivery-result-report',
+      from: query.from,
+      to: query.to,
+      ...(await aiRepository.retrieveAiResults(
+        tenantId,
+        query,
+        readableProjectIds
+      )),
+    })
+  )
 }
 
 async function resolveAiReport<T>(
   organizationId: string,
   query: AiDeliveryReportQuery,
+  readableProjectIds: string[] | undefined,
   aggregate: (tenantId: string) => Promise<T>
 ): Promise<ServiceResult<T>> {
   const period = checkPeriod(query)
   if (period.error) return { data: null, error: period.error }
   const tenant = await resolveTenant(organizationId)
   if (tenant.error) return { data: null, error: tenant.error }
+  if (
+    query.projectId &&
+    readableProjectIds !== undefined &&
+    !readableProjectIds.includes(query.projectId)
+  ) {
+    return { data: null, error: getError('projects/project-not-found') }
+  }
   return { data: await aggregate(tenant.tenant.id), error: null }
 }
 
@@ -130,63 +148,119 @@ async function labelAiUsage(
 
 export function getAiOverview(
   organizationId: string,
-  query: AiDeliveryReportQuery
+  query: AiDeliveryReportQuery,
+  readableProjectIds?: string[]
 ): Promise<ServiceResult<AiDeliveryOverview>> {
-  return resolveAiReport(organizationId, query, async (tenantId) => ({
-    object: 'projects.ai-delivery-overview',
-    period: { from: query.from, to: query.to },
-    totals: await aiRepository.retrieveAiOverview(tenantId, query),
-  }))
+  return resolveAiReport(
+    organizationId,
+    query,
+    readableProjectIds,
+    async (tenantId) => ({
+      object: 'projects.ai-delivery-overview',
+      period: { from: query.from, to: query.to },
+      totals: await aiRepository.retrieveAiOverview(
+        tenantId,
+        query,
+        readableProjectIds
+      ),
+    })
+  )
 }
 
 export function getAiUsage(
   organizationId: string,
   query: AiDeliveryReportQuery,
-  dimension: aiRepository.AiUsageDimension
+  dimension: aiRepository.AiUsageDimension,
+  readableProjectIds?: string[]
 ): Promise<ServiceResult<AiDeliveryUsageReport>> {
-  return resolveAiReport(organizationId, query, async (tenantId) => ({
-    object: 'projects.ai-delivery-usage-report',
-    dimension,
-    from: query.from,
-    to: query.to,
-    rows: await labelAiUsage(
-      await aiRepository.retrieveAiUsage(tenantId, query, dimension),
-      dimension
-    ),
-  }))
+  return resolveAiReport(
+    organizationId,
+    query,
+    readableProjectIds,
+    async (tenantId) => ({
+      object: 'projects.ai-delivery-usage-report',
+      dimension,
+      from: query.from,
+      to: query.to,
+      rows: await labelAiUsage(
+        readableProjectIds !== undefined
+          ? await aiRepository.retrieveAiUsage(
+              tenantId,
+              query,
+              dimension,
+              false,
+              readableProjectIds
+            )
+          : await aiRepository.retrieveAiUsage(tenantId, query, dimension),
+        dimension
+      ),
+    })
+  )
 }
 
 export function getAiOrchestration(
   organizationId: string,
-  query: AiDeliveryReportQuery
+  query: AiDeliveryReportQuery,
+  readableProjectIds?: string[]
 ): Promise<ServiceResult<AiOrchestrationReport>> {
-  return resolveAiReport(organizationId, query, async (tenantId) => {
-    const [totals, models, harnesses] = await Promise.all([
-      aiRepository.retrieveAiOrchestration(tenantId, query),
-      aiRepository.retrieveAiUsage(tenantId, query, 'model', true),
-      aiRepository.retrieveAiUsage(tenantId, query, 'harness', true),
-    ])
-    return {
-      object: 'projects.ai-orchestration-report',
-      from: query.from,
-      to: query.to,
-      totals,
-      models: await labelAiUsage(models, 'model'),
-      harnesses: await labelAiUsage(harnesses, 'harness'),
+  return resolveAiReport(
+    organizationId,
+    query,
+    readableProjectIds,
+    async (tenantId) => {
+      const [totals, models, harnesses] = await Promise.all([
+        aiRepository.retrieveAiOrchestration(
+          tenantId,
+          query,
+          readableProjectIds
+        ),
+        aiRepository.retrieveAiUsage(
+          tenantId,
+          query,
+          'model',
+          true,
+          readableProjectIds
+        ),
+        aiRepository.retrieveAiUsage(
+          tenantId,
+          query,
+          'harness',
+          true,
+          readableProjectIds
+        ),
+      ])
+      return {
+        object: 'projects.ai-orchestration-report',
+        from: query.from,
+        to: query.to,
+        totals,
+        models: await labelAiUsage(models, 'model'),
+        harnesses: await labelAiUsage(harnesses, 'harness'),
+      }
     }
-  })
+  )
 }
 
 export function getAiRetries(
   organizationId: string,
-  query: AiDeliveryReportQuery
+  query: AiDeliveryReportQuery,
+  readableProjectIds?: string[]
 ): Promise<ServiceResult<AiDeliveryRetryReport>> {
-  return resolveAiReport(organizationId, query, async (tenantId) => ({
-    object: 'projects.ai-delivery-retry-report',
-    from: query.from,
-    to: query.to,
-    rows: await aiRepository.retrieveAiRetries(tenantId, query),
-  }))
+  return resolveAiReport(
+    organizationId,
+    query,
+    readableProjectIds,
+    async (tenantId) => ({
+      object: 'projects.ai-delivery-retry-report',
+      from: query.from,
+      to: query.to,
+      rows: await aiRepository.retrieveAiRetries(
+        tenantId,
+        query,
+        readableProjectIds
+      ),
+    })
+  )
 }
 
 type TenantResolution =
@@ -252,7 +326,7 @@ function entryInputFor(entry: ReportTimeEntryRow): PricedEntryInput {
 export async function getWorkReport(
   organizationId: string,
   query: WorkReportQuery,
-  readableTeamIds?: string[]
+  readableTeamIds?: repository.ReportReadAccess
 ): Promise<ServiceResult<WorkReport>> {
   const checked = checkPeriod(query)
   if (checked.error || !checked.period)
@@ -317,7 +391,7 @@ export async function getWorkReport(
 
 export async function getHealthReport(
   organizationId: string,
-  readableTeamIds?: string[]
+  readableTeamIds?: repository.ReportReadAccess
 ): Promise<ServiceResult<HealthReport>> {
   const resolved = await resolveTenant(organizationId)
   if (resolved.error || !resolved.tenant)
@@ -409,7 +483,7 @@ export async function getHealthReport(
 export async function getTimeReport(
   organizationId: string,
   query: TimeReportQuery,
-  readableTeamIds?: string[]
+  readableTeamIds?: repository.ReportReadAccess
 ): Promise<ServiceResult<TimeReport>> {
   const checked = checkPeriod(query)
   if (checked.error || !checked.period)
@@ -501,7 +575,7 @@ export async function getTimeReport(
 export async function getBudgetVarianceReport(
   organizationId: string,
   query: BudgetVarianceQuery,
-  readableTeamIds?: string[]
+  readableTeamIds?: repository.ReportReadAccess
 ): Promise<ServiceResult<BudgetVarianceReport>> {
   const checked = checkPeriod(query)
   if (checked.error || !checked.period)
@@ -590,7 +664,7 @@ export async function getBudgetVarianceReport(
 export async function getWorkloadReport(
   organizationId: string,
   query: WorkloadQuery,
-  readableTeamIds?: string[]
+  readableTeamIds?: repository.ReportReadAccess
 ): Promise<ServiceResult<WorkloadReport>> {
   const checked = checkPeriod(query)
   if (checked.error || !checked.period)

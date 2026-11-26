@@ -32,7 +32,10 @@ const mocks = vi.hoisted(() => ({
 }))
 
 vi.mock('../../../db/index.js', () => ({
-  prisma: { projectMember: { findFirst: mocks.projectMemberFindFirst } },
+  prisma: {
+    projectMember: { findFirst: mocks.projectMemberFindFirst },
+    projectTeam: { findMany: vi.fn(async () => []) },
+  },
 }))
 vi.mock('../../module-state/index.js', () => ({
   effectiveModules: mocks.effectiveModules,
@@ -141,6 +144,9 @@ beforeEach(() => {
     access: {
       userId: 'usr_1',
       organizationId: ORG,
+      membershipId: 'mem_1',
+      organizationRole: 'staff',
+      memberType: 'member',
       modules: ['projects', 'delivery'],
       permissions: ['projects.view', 'projects.edit'],
     },

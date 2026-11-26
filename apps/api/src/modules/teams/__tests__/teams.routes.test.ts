@@ -35,7 +35,7 @@ vi.mock('../teams.repository.js', () => ({
   listForPrincipal: vi.fn(async () => []),
   prisma: {
     teamMembership: { findMany: vi.fn(async () => []) },
-    projectCollaborator: { findMany: vi.fn(async () => []) },
+    projectMember: { findMany: vi.fn(async () => []) },
   },
 }))
 vi.mock('../teams.service.js', async () => ({
@@ -127,9 +127,7 @@ beforeEach(() => {
   vi.mocked(identity.loadCoreTeamPeople).mockResolvedValue([person])
   vi.mocked(repository.listForPrincipal).mockResolvedValue([])
   vi.mocked(repository.prisma.teamMembership.findMany).mockResolvedValue([])
-  vi.mocked(repository.prisma.projectCollaborator.findMany).mockResolvedValue(
-    []
-  )
+  vi.mocked(repository.prisma.projectMember.findMany).mockResolvedValue([])
   vi.mocked(identity.resolveTeamFlags).mockResolvedValue(
     new Set([
       'projects_teams_schema',
@@ -160,15 +158,13 @@ describe('gated Teams API', () => {
         sources: [],
       },
     ] as never)
-    vi.mocked(repository.prisma.projectCollaborator.findMany).mockResolvedValue(
-      [
-        {
-          membershipId: 'm1',
-          role: 'viewer',
-          project: { id: 'p1', name: 'Launch' },
-        },
-      ] as never
-    )
+    vi.mocked(repository.prisma.projectMember.findMany).mockResolvedValue([
+      {
+        membershipId: 'm1',
+        role: 'viewer',
+        project: { id: 'p1', name: 'Launch' },
+      },
+    ] as never)
     const response = await request(app).get(`${root}/people`).set(auth)
     expect(response.status).toBe(200)
     expect(response.body.data.data).toEqual([
@@ -412,11 +408,10 @@ describe('gated Teams API', () => {
     expect(response.status).toBe(404)
     expect(service.create).not.toHaveBeenCalled()
   })
-  it('requires the Core Private Team entitlement after access enforcement is enabled', async () => {
+  it('requires the Core Private Team entitlement when private teams are enabled', async () => {
     vi.mocked(identity.resolveTeamFlags).mockResolvedValue(
       new Set([
         'projects_teams_schema',
-        'projects_team_access_enforcement',
         'projects_issue_team_required',
         'projects_private_teams',
       ])
@@ -456,9 +451,7 @@ describe('gated Teams API', () => {
     vi.mocked(identity.loadCoreTeamPeople).mockResolvedValue([person])
     vi.mocked(repository.listForPrincipal).mockResolvedValue([])
     vi.mocked(repository.prisma.teamMembership.findMany).mockResolvedValue([])
-    vi.mocked(repository.prisma.projectCollaborator.findMany).mockResolvedValue(
-      []
-    )
+    vi.mocked(repository.prisma.projectMember.findMany).mockResolvedValue([])
     expect(
       (
         await request(app)

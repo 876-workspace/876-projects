@@ -6,6 +6,10 @@ import { z } from 'zod'
 import { sendProjectsResult } from '../../http/result.js'
 import { captureParamsSchema } from './captures.schemas.js'
 import { create as createPlan } from '../plans/index.js'
+import {
+  resolveProjectActor,
+  resolveProjectScope,
+} from '../software/project-access.js'
 export function createCapturesRouter(): Router {
   const router = Router({ mergeParams: true })
   router.post(
@@ -20,6 +24,15 @@ export function createCapturesRouter(): Router {
           authorExecutionId: z.string().min(1).optional(),
         })
         .parse(req.body)
+      const actor = await resolveProjectActor(req, res)
+      const checked = await resolveProjectScope(
+        p.organizationId,
+        body.projectId,
+        actor,
+        'write'
+      )
+      if (checked.error)
+        return sendProjectsResult(res, { data: null, error: checked.error })
       return sendProjectsResult(
         res,
         await createPlan(

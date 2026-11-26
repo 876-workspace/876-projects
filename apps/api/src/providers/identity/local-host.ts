@@ -93,6 +93,62 @@ export const createLocalHostWorkspaceClient: IdentityProvider['createHostWorkspa
           ? ok({ ...member(row), permissions: row.permissions })
           : denied()
       },
+      async update(org, membershipId, params) {
+        const actor = await sessionMember(token, org)
+        if (!actor) return denied()
+        if (
+          !['admin', 'owner', 'super-admin', 'super_admin'].includes(
+            actor.role.toLowerCase()
+          )
+        ) {
+          return fail(
+            'auth/forbidden',
+            'Only an organization admin can change member roles.'
+          )
+        }
+        if (actor.id === membershipId) {
+          return fail('auth/forbidden', 'You cannot change your own role.')
+        }
+        const existing = await repository.membershipById(org, membershipId)
+        if (!existing) return fail('identity/member-not-found')
+        const role = params.role.trim().toLowerCase()
+        const memberType = role === 'guest' ? 'guest' : 'member'
+        const updated = await repository.updateMembershipRole(existing.id, {
+          role,
+          memberType,
+        })
+        return ok(member(updated))
+      },
+      async delete(org, membershipId) {
+        const actor = await sessionMember(token, org)
+        if (!actor) return denied()
+        if (
+          !['admin', 'owner', 'super-admin', 'super_admin'].includes(
+            actor.role.toLowerCase()
+          )
+        ) {
+          return fail(
+            'auth/forbidden',
+            'Only an organization admin can remove members.'
+          )
+        }
+        if (actor.id === membershipId) {
+          return fail('auth/forbidden', 'You cannot remove yourself.')
+        }
+        const existing = await repository.membershipById(org, membershipId)
+        if (!existing) return fail('identity/member-not-found')
+        await repository.deleteMembership(existing.id)
+        return ok({
+          object: 'organization_member' as const,
+          id: existing.id,
+          deleted: true as const,
+        })
+      },
+    },
+    invites: {
+      list: unavailable,
+      create: unavailable,
+      revoke: unavailable,
     },
     appMemberships: {
       async listForMember(org, id) {

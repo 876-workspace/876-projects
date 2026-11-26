@@ -147,21 +147,6 @@ model ProjectTeam {
   @@map("projects_project_teams")
 }
 
-model ProjectCollaborator {
-  id           String  @id
-  tenantId     String  @map("tenant_id")
-  projectId    String  @map("project_id")
-  membershipId String  @map("membership_id")
-  role         String  @default("editor")
-  createdAt    BigInt  @map("created_at")
-  project      Project @relation(fields: [tenantId, projectId], references: [tenantId, id], onDelete: Cascade)
-
-  @@unique([projectId, membershipId])
-  @@index([tenantId, membershipId])
-  @@index([tenantId, projectId])
-  @@map("projects_project_collaborators")
-}
-
 model IssueIdentifierAlias {
   id         String @id
   tenantId   String @map("tenant_id")

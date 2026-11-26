@@ -500,6 +500,7 @@ export const sdk876InviteTokenSchema = z.strictObject({
   email: z.string(),
   role: z.string(),
   token: z.string().nullable().optional(),
+  url: z.string().nullable().optional(),
   status: z.string(),
   expires_at: z.number(),
   source_app_id: z.string().nullable(),

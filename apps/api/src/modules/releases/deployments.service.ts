@@ -379,16 +379,19 @@ export async function rollback(
 /** The organization's "What's deployed": latest succeeded deployment per unit, environment and edition. */
 export async function currentForOrganization(
   organizationId: string,
-  filter: { environment?: string; edition?: string }
+  filter: { environment?: string; edition?: string },
+  scope?: import('../software/project-access.js').AccessibleProjectScope | null
 ) {
   const tenant = await tenants.resolveTenant(organizationId)
   if (!tenant)
     return { data: null, error: getError('projects/tenant-not-found') }
   const rows = await repository.listCurrentForTenant(tenant.id, filter)
   const visible = new Set(
-    await visibleProjectIds(tenant.id, [
-      ...new Set(rows.map((row) => row.release.projectId)),
-    ])
+    await visibleProjectIds(
+      tenant.id,
+      [...new Set(rows.map((row) => row.release.projectId))],
+      scope
+    )
   )
   return {
     data: {

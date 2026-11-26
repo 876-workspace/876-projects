@@ -61,3 +61,32 @@ it('rejects arbitrary image references and unknown choices', async () => {
   ).toBe(422)
   expect(mocks.update).not.toHaveBeenCalled()
 })
+
+it('forwards a validated visibility change (organization | private) and rejects invalid values', async () => {
+  mocks.update.mockResolvedValue({
+    data: { id: 'project', visibility: 'private' },
+    error: null,
+  })
+  const okRes = await PATCH(
+    new Request('https://app.test', {
+      method: 'PATCH',
+      body: JSON.stringify({ visibility: 'private' }),
+    }),
+    context
+  )
+  expect(okRes.status).toBe(200)
+  expect(mocks.update).toHaveBeenCalledWith('org', 'project', {
+    visibility: 'private',
+  })
+
+  mocks.update.mockClear()
+  const badRes = await PATCH(
+    new Request('https://app.test', {
+      method: 'PATCH',
+      body: JSON.stringify({ visibility: 'secret' }),
+    }),
+    context
+  )
+  expect(badRes.status).toBe(422)
+  expect(mocks.update).not.toHaveBeenCalled()
+})

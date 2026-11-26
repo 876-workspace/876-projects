@@ -24,6 +24,7 @@ vi.mock('../../db/index.js', () => ({
   prisma: {
     project: { findFirst: mocks.projectFindFirst },
     projectMember: { findFirst: mocks.memberFindFirst },
+    projectTeam: { findMany: vi.fn(async () => []) },
   },
 }))
 vi.mock('../tenants/index.js', () => ({ resolveTenant: mocks.resolveTenant }))
@@ -41,6 +42,9 @@ vi.mock('../../http/internal-auth.js', () => ({
       res.locals.session = {
         userId: user,
         organizationId: 'org_1',
+        membershipId: `mem_${user}`,
+        organizationRole: 'staff',
+        memberType: 'member',
         permissions: [],
         modules: [],
       }
@@ -57,6 +61,9 @@ vi.mock('../../http/session-auth.js', async (importOriginal) => ({
         res.locals.session = {
           userId: user,
           organizationId: 'org_1',
+          membershipId: `mem_${user}`,
+          organizationRole: 'staff',
+          memberType: 'member',
           permissions: [],
           modules: [],
         }

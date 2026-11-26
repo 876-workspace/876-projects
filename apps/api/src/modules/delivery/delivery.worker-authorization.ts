@@ -18,6 +18,8 @@ import { retrieveSession } from '../harness-sessions/index.js'
 import { listRunTasks } from '../run-tasks/index.js'
 import { retrieve as retrieveIssue } from '../issues/index.js'
 import { retrieve as retrieveProject } from '../projects/index.js'
+import { evaluateLauncherProjectCeiling } from '../software/project-access.js'
+import * as tenants from '../tenants/index.js'
 import {
   findTermProjectId,
   isKnowledgeRebindInProject,
@@ -161,6 +163,24 @@ async function authorizeGrantedWorkerRequest(
       input.body.createdByExecutionId !== grant.executionId)
   )
     return false
+  // Live launcher ceiling: agents inherit the authority of the person or Run
+  // that launched them, never more. If the launching person loses project
+  // access or is demoted to viewer, live worker credentials immediately lose
+  // the corresponding read/write access on the project.
+  if (grant.launchedByUserId) {
+    const tenant = await tenants.resolveTenant(input.organizationId)
+    if (!tenant) return false
+    const access =
+      input.method === 'GET' || input.method === 'HEAD' ? 'read' : 'write'
+    const ceiling = await evaluateLauncherProjectCeiling(
+      input.organizationId,
+      tenant.id,
+      grant.projectId,
+      { userId: grant.launchedByUserId },
+      access
+    )
+    if (!ceiling.allowed) return false
+  }
   const scope = resolveDelegatedScope(input.organizationId, grant)
   const orchestrator = scope.orchestrator
   const capabilities = new Set(

@@ -234,11 +234,15 @@ export async function createProject(
   organizationId: string,
   ref: string,
   body: CreateInitiativeProjectBody,
-  actor: ProjectActor = SYSTEM_ACTOR
+  actor: ProjectActor = SYSTEM_ACTOR,
+  creator?: { userId?: string | null; membershipId?: string | null }
 ): Promise<ServiceResult<{ project: unknown; link: SerializedLink }>> {
   const ctx = await context(organizationId, ref)
   if (ctx.error) return { data: null, error: ctx.error }
-  const created = await projects.create(organizationId, body)
+  const resolvedCreator =
+    creator ??
+    (actor.type === 'user' && actor.id ? { userId: actor.id } : undefined)
+  const created = await projects.create(organizationId, body, resolvedCreator)
   if (created.error) return { data: null, error: created.error }
   try {
     const attached = await attachResolved(

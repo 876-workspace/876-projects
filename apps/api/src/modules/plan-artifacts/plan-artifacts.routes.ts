@@ -2,6 +2,7 @@ import { Router, type Request, type Response } from 'express'
 import { PLAN_ARTIFACT_SOURCE_CONTENT_TYPE } from '@876/projects/contracts'
 import { requireInternalKey } from '../../http/internal-auth.js'
 import { requireModules } from '../../http/module-access.js'
+import { requireProjectAccessByMethod } from '../software/project-access.js'
 import {
   sendProjectsList,
   sendProjectsResult,
@@ -26,7 +27,7 @@ export function createPlanArtifactsRouter() {
 
   router.post(
     '/',
-    [requireInternalKey, requireModules('delivery')],
+    [requireInternalKey, requireModules('delivery'), requireProjectAccessByMethod],
     async (req: Request, res: Response) => {
       const p = artifactParamsSchema
         .omit({ artifactRef: true })
@@ -42,7 +43,7 @@ export function createPlanArtifactsRouter() {
 
   router.get(
     '/',
-    [requireInternalKey, requireModules('delivery')],
+    [requireInternalKey, requireModules('delivery'), requireProjectAccessByMethod],
     async (req: Request, res: Response) => {
       const p = artifactParamsSchema
         .omit({ artifactRef: true })
@@ -70,7 +71,7 @@ export function createPlanArtifactsRouter() {
 
   router.get(
     '/:artifactRef',
-    [requireInternalKey, requireModules('delivery')],
+    [requireInternalKey, requireModules('delivery'), requireProjectAccessByMethod],
     async (req: Request, res: Response) => {
       const p = artifactParamsSchema.parse(req.params)
       return sendProjectsResult(
@@ -82,7 +83,7 @@ export function createPlanArtifactsRouter() {
 
   router.post(
     '/:artifactRef/uploads',
-    [requireInternalKey, requireModules('delivery')],
+    [requireInternalKey, requireModules('delivery'), requireProjectAccessByMethod],
     async (req: Request, res: Response) => {
       const p = artifactParamsSchema.parse(req.params)
       const body = artifactUploadBodySchema.parse(req.body)
@@ -102,7 +103,7 @@ export function createPlanArtifactsRouter() {
 
   router.post(
     '/:artifactRef/versions',
-    [requireInternalKey, requireModules('delivery')],
+    [requireInternalKey, requireModules('delivery'), requireProjectAccessByMethod],
     async (req: Request, res: Response) => {
       const p = artifactParamsSchema.parse(req.params)
       const body = artifactVersionBodySchema.parse(req.body)
@@ -121,7 +122,7 @@ export function createPlanArtifactsRouter() {
 
   router.get(
     '/:artifactRef/versions/:versionRef',
-    [requireInternalKey, requireModules('delivery')],
+    [requireInternalKey, requireModules('delivery'), requireProjectAccessByMethod],
     async (req: Request, res: Response) => {
       const p = artifactVersionParamsSchema.parse(req.params)
       return sendProjectsResult(
@@ -138,7 +139,7 @@ export function createPlanArtifactsRouter() {
 
   router.get(
     '/:artifactRef/versions/:versionRef/content',
-    [requireInternalKey, requireModules('delivery')],
+    [requireInternalKey, requireModules('delivery'), requireProjectAccessByMethod],
     async (req: Request, res: Response) => {
       const p = artifactVersionParamsSchema.parse(req.params)
       const result = await service.readContent(
@@ -172,7 +173,7 @@ export function createPlanArtifactsRouter() {
 
   router.post(
     '/:artifactRef/revoke',
-    [requireInternalKey, requireModules('delivery')],
+    [requireInternalKey, requireModules('delivery'), requireProjectAccessByMethod],
     async (req: Request, res: Response) => {
       const p = artifactParamsSchema.parse(req.params)
       return sendProjectsResult(
@@ -184,7 +185,7 @@ export function createPlanArtifactsRouter() {
 
   router.delete(
     '/:artifactRef',
-    [requireInternalKey, requireModules('delivery')],
+    [requireInternalKey, requireModules('delivery'), requireProjectAccessByMethod],
     async (req: Request, res: Response) => {
       const p = artifactParamsSchema.parse(req.params)
       return sendProjectsResult(

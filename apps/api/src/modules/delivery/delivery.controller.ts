@@ -143,6 +143,12 @@ import {
 import * as service from './delivery.service.js'
 import { finalizeRun as finalizeRunService } from './delivery.run-finalize.js'
 import { isAgentCaller } from './delivery.decision-approval.js'
+import { prisma } from '../../db/index.js'
+import * as tenants from '../tenants/index.js'
+import {
+  getRequestProjectAccessScope,
+  resolveProjectActor,
+} from '../software/project-access.js'
 
 export async function applyRunWorkflow(req: Request, res: Response) {
   const params = runParamsSchema.parse(req.params)
@@ -321,11 +327,14 @@ export async function listRuns(req: Request, res: Response) {
 
 export async function createRun(req: Request, res: Response) {
   const params = issueRunsParamsSchema.parse(req.params)
-  const result = await service.createRun(
-    params.organizationId,
-    params.issueRef,
-    createRunBodySchema.parse(req.body)
-  )
+  const parsed = createRunBodySchema.parse(req.body)
+  const callerUserId = getActorUserId(req, res)
+  const result = await service.createRun(params.organizationId, params.issueRef, {
+    ...parsed,
+    ...(parsed.createdByUserId === undefined && callerUserId
+      ? { createdByUserId: callerUserId }
+      : {}),
+  })
   if (result.error !== null) return sendProjectsResult(res, result)
   return sendProjectsResult(
     res,
@@ -929,6 +938,34 @@ export async function createPhaseBrief(req: Request, res: Response) {
 export async function getWorkContext(req: Request, res: Response) {
   const params = orgParamsSchema.parse(req.params)
   const query = workContextQuerySchema.parse(req.query)
+  const scope = getRequestProjectAccessScope(res)
+  if (scope && !scope.unrestricted) {
+    const tenant = await tenants.resolveTenant(params.organizationId)
+    if (tenant) {
+      let projectId: string | null = null
+      if (query.phaseId) {
+        const phase = await prisma.planPhase.findFirst({
+          where: { tenantId: tenant.id, id: query.phaseId },
+          select: { projectId: true },
+        })
+        projectId = phase?.projectId ?? null
+      } else if (query.planId) {
+        const plan = await prisma.plan.findFirst({
+          where: { tenantId: tenant.id, id: query.planId },
+          select: { projectId: true },
+        })
+        projectId = plan?.projectId ?? null
+      }
+      if (!projectId || !scope.readableIds.has(projectId)) {
+        return sendProjectsError(
+          res,
+          query.phaseId
+            ? 'projects/plan-phase-not-found'
+            : 'projects/plan-not-found'
+        )
+      }
+    }
+  }
   return sendProjectsResult(
     res,
     await workContextService.getWorkContext(
@@ -1037,10 +1074,24 @@ export async function listTargetDecisionReferences(
 ) {
   const params = orgParamsSchema.parse(req.params)
   const query = listTargetDecisionReferencesQuerySchema.parse(req.query)
-  return sendProjectsResult(
-    res,
-    await decisionReferencesService.listForTarget(params.organizationId, query)
+  const result = await decisionReferencesService.listForTarget(
+    params.organizationId,
+    query
   )
+  const scope = getRequestProjectAccessScope(res)
+  if (result.error === null && scope && !scope.unrestricted) {
+    const actor = await resolveProjectActor(req, res)
+    const allowShared =
+      !actor.denied &&
+      !actor.delegatedProjectId &&
+      (!actor.memberType || actor.memberType === 'member')
+    result.data = result.data.filter((item) =>
+      item.decision.projectId
+        ? scope.readableIds.has(item.decision.projectId)
+        : allowShared
+    )
+  }
+  return sendProjectsResult(res, result)
 }
 
 export async function decisionHistory(req: Request, res: Response) {
@@ -1178,12 +1229,14 @@ export async function updateExecution(req: Request, res: Response) {
 
 export async function issueDelegationToken(req: Request, res: Response) {
   const params = executionParamsSchema.parse(req.params)
+  const launcher = await resolveProjectActor(req, res)
   return sendProjectsResult(
     res,
     await delegationService.issueDelegationToken(
       params.organizationId,
       params.executionId,
-      issueDelegationTokenBodySchema.parse(req.body ?? {})
+      issueDelegationTokenBodySchema.parse(req.body ?? {}),
+      { launcher }
     ),
     201
   )
@@ -1390,12 +1443,19 @@ export async function acceptExecution(req: Request, res: Response) {
 
 export async function listExecutionReports(req: Request, res: Response) {
   const params = organizationParamsSchema.parse(req.params)
+  const query = listExecutionReportsQuerySchema.parse(req.query)
+  const scope = getRequestProjectAccessScope(res)
+  const readableProjectIds =
+    scope && !scope.unrestricted ? [...scope.readableIds] : undefined
   return sendProjectsList(
     res,
-    await reportService.listExecutionReports(
-      params.organizationId,
-      listExecutionReportsQuerySchema.parse(req.query)
-    ),
+    readableProjectIds
+      ? await reportService.listExecutionReports(
+          params.organizationId,
+          query,
+          readableProjectIds
+        )
+      : await reportService.listExecutionReports(params.organizationId, query),
     `/v1/organizations/${params.organizationId}/delivery/reports`
   )
 }
@@ -1742,6 +1802,19 @@ export async function recordCommit(req: Request, res: Response) {
 export async function getAttribution(req: Request, res: Response) {
   const params = organizationParamsSchema.parse(req.params)
   const query = attributionService.attributionQuerySchema.parse(req.query)
+  const scope = getRequestProjectAccessScope(res)
+  if (scope && !scope.unrestricted && query.executionId) {
+    const tenant = await tenants.resolveTenant(params.organizationId)
+    if (tenant) {
+      const exec = await prisma.execution.findFirst({
+        where: { tenantId: tenant.id, id: query.executionId },
+        select: { run: { select: { projectId: true } } },
+      })
+      if (exec?.run?.projectId && !scope.readableIds.has(exec.run.projectId)) {
+        return sendProjectsError(res, 'projects/not-found')
+      }
+    }
+  }
   const result = await attributionService.getAttribution(
     params.organizationId,
     query

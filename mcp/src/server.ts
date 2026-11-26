@@ -66,6 +66,14 @@ export function buildProjectsOperatorClient(
         'x-issue-actor-id',
         config.principal?.grant.executionId ?? 'mcp-client'
       )
+      if (
+        config.defaultUserId &&
+        !config.delegationToken &&
+        !config.connectCredential &&
+        !headers.has('x-actor-user-id')
+      ) {
+        headers.set('x-actor-user-id', config.defaultUserId)
+      }
       const activeSession = headers.get('x-876-agent-session')?.trim()
       if (activeSession) noteSessionActivity(activeSession)
       return fetch(url, { ...options, headers })
@@ -89,6 +97,14 @@ export function buildCaptureProjectsOperatorClient(
         'x-issue-actor-id',
         config.principal?.grant.executionId ?? 'mcp-client'
       )
+      if (
+        config.defaultUserId &&
+        !config.delegationToken &&
+        !config.connectCredential &&
+        !headers.has('x-actor-user-id')
+      ) {
+        headers.set('x-actor-user-id', config.defaultUserId)
+      }
       const activeSession = headers.get('x-876-agent-session')?.trim()
       if (activeSession) noteSessionActivity(activeSession)
       return fetch(url, { ...options, headers })

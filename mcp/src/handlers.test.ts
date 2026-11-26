@@ -1535,6 +1535,21 @@ describe('handlers', () => {
       defaultWorkItemTypeId: mockWorkItemType.id,
     })
 
+    createSpy.mockResolvedValueOnce({
+      data: mockProject,
+      error: null,
+    })
+    await handleProjectCreate(
+      client,
+      { ...config, defaultUserId: 'usr_mcp_owner' },
+      { name: 'Agent Owned' }
+    )
+    expect(createSpy).toHaveBeenLastCalledWith(
+      'org_test_123',
+      { name: 'Agent Owned' },
+      { actorUserId: 'usr_mcp_owner' }
+    )
+
     const listSpy = vi.spyOn(client.projects, 'list').mockResolvedValueOnce({
       data: {
         object: 'list',

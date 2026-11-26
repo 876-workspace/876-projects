@@ -1,0 +1,1850 @@
+diff --git a/apps/api/src/http/internal-auth.test.ts b/apps/api/src/http/internal-auth.test.ts
+index 49d49f81..943f6f32 100644
+--- a/apps/api/src/http/internal-auth.test.ts
++++ b/apps/api/src/http/internal-auth.test.ts
+@@ -26,7 +26,13 @@ const ORG_READ_TOKEN = 'scoped-org-read-token'
+ function buildApp() {
+   const app = express()
+   app.get('/protected', requireInternalKey, (_req, res) => {
+-    res.status(200).json({ data: { object: 'probe' }, error: null })
++    res.status(200).json({
++      data: {
++        object: 'probe',
++        userId: res.locals.projectsAuth?.userId ?? null,
++      },
++      error: null,
++    })
+   })
+   app.get('/cron', requireInternalKeyOrCron, (_req, res) => {
+     res.status(200).json({ data: { object: 'probe' }, error: null })
+@@ -111,7 +117,34 @@ describe('requireInternalKey', () => {
+       .set('x-876-service-token', PLATFORM_TOKEN)
+ 
+     expect(response.status).toBe(200)
+-    expect(response.body).toEqual({ data: { object: 'probe' }, error: null })
++    expect(response.body).toEqual({
++      data: { object: 'probe', userId: null },
++      error: null,
++    })
++  })
++
++  it('preserves the verified operator userId on res.locals.projectsAuth', async () => {
++    setServiceAuthenticatorForTests(
++      createFakeServiceAuthenticator({
++        'operator-bound-token': fakePrincipal({
++          scopes: ['projects.platform.manage'],
++          operator: {
++            userId: 'usr_verified_operator',
++            displayName: 'Operator',
++            permissions: new Set(['projects.create']),
++          },
++        }),
++      })
++    )
++    const response = await request(buildApp())
++      .get('/protected')
++      .set('x-876-service-token', 'operator-bound-token')
++
++    expect(response.status).toBe(200)
++    expect(response.body).toEqual({
++      data: { object: 'probe', userId: 'usr_verified_operator' },
++      error: null,
++    })
+   })
+ 
+   it('passes a raw scoped key holding projects.platform.manage', async () => {
+@@ -120,7 +153,10 @@ describe('requireInternalKey', () => {
+       .set('x-876-api-key', PLATFORM_KEY)
+ 
+     expect(response.status).toBe(200)
+-    expect(response.body).toEqual({ data: { object: 'probe' }, error: null })
++    expect(response.body).toEqual({
++      data: { object: 'probe', userId: null },
++      error: null,
++    })
+   })
+ 
+   it('rejects a token without the platform scope as forbidden', async () => {
+diff --git a/apps/api/src/http/internal-auth.ts b/apps/api/src/http/internal-auth.ts
+index e5543624..d53a0312 100644
+--- a/apps/api/src/http/internal-auth.ts
++++ b/apps/api/src/http/internal-auth.ts
+@@ -194,7 +194,10 @@ export async function requireInternalKey(
+           ? 'projects/forbidden'
+           : 'projects/unauthorized'
+       )
+-    res.locals.projectsAuth = { userId: null, role: 'service' }
++    res.locals.projectsAuth = {
++      userId: decision.principal.operator?.userId ?? null,
++      role: 'service',
++    }
+     next()
+   } catch (error) {
+     next(error)
+diff --git a/apps/api/src/modules/initiatives/initiative-projects.service.ts b/apps/api/src/modules/initiatives/initiative-projects.service.ts
+index a7284c76..8c34a51a 100644
+--- a/apps/api/src/modules/initiatives/initiative-projects.service.ts
++++ b/apps/api/src/modules/initiatives/initiative-projects.service.ts
+@@ -234,11 +234,14 @@ export async function createProject(
+   organizationId: string,
+   ref: string,
+   body: CreateInitiativeProjectBody,
+-  actor: ProjectActor = SYSTEM_ACTOR
++  actor: ProjectActor = SYSTEM_ACTOR,
++  creator?: { userId?: string | null; membershipId?: string | null }
+ ): Promise<ServiceResult<{ project: unknown; link: SerializedLink }>> {
+   const ctx = await context(organizationId, ref)
+   if (ctx.error) return { data: null, error: ctx.error }
+-  const created = await projects.create(organizationId, body)
++  const resolvedCreator =
++    creator ?? (actor.type === 'user' && actor.id ? { userId: actor.id } : undefined)
++  const created = await projects.create(organizationId, body, resolvedCreator)
+   if (created.error) return { data: null, error: created.error }
+   try {
+     const attached = await attachResolved(
+diff --git a/apps/api/src/modules/initiatives/initiatives.controller.ts b/apps/api/src/modules/initiatives/initiatives.controller.ts
+index ed65d150..4922e4ff 100644
+--- a/apps/api/src/modules/initiatives/initiatives.controller.ts
++++ b/apps/api/src/modules/initiatives/initiatives.controller.ts
+@@ -23,6 +23,8 @@ import {
+ } from './initiatives.schemas.js'
+ import * as service from './initiatives.service.js'
+ 
++const SYNTHETIC_OPERATOR_USER_IDS = new Set(['local-operator'])
++
+ /** Session Users act as themselves; trusted callers may attest an agent or system actor. */
+ function actorOf(req: Request, res: Response): ProjectActor {
+   const userId = getSessionUserId(res)
+@@ -33,6 +35,30 @@ function actorOf(req: Request, res: Response): ProjectActor {
+   return { type: 'system', id: null }
+ }
+ 
++function creatorOf(
++  req: Request,
++  res: Response
++): { userId?: string; membershipId?: string } | undefined {
++  const sessionUserId = getSessionUserId(res)
++  if (sessionUserId) return { userId: sessionUserId }
++  const actorUserId = req.header('x-actor-user-id')?.trim()
++  const actorMembershipId = req.header('x-actor-membership-id')?.trim()
++  if (actorUserId || actorMembershipId) {
++    return {
++      ...(actorUserId ? { userId: actorUserId } : {}),
++      ...(actorMembershipId ? { membershipId: actorMembershipId } : {}),
++    }
++  }
++  const authUserId =
++    typeof res.locals.projectsAuth?.userId === 'string'
++      ? res.locals.projectsAuth.userId.trim()
++      : ''
++  if (authUserId && !SYNTHETIC_OPERATOR_USER_IDS.has(authUserId)) {
++    return { userId: authUserId }
++  }
++  return undefined
++}
++
+ const base = (organizationId: string) =>
+   `/v1/organizations/${organizationId}/initiatives`
+ 
+@@ -197,7 +223,8 @@ export async function createProject(req: Request, res: Response) {
+       params.organizationId,
+       params.initiativeId,
+       body,
+-      actorOf(req, res)
++      actorOf(req, res),
++      creatorOf(req, res)
+     ),
+     201
+   )
+diff --git a/apps/api/src/modules/issues/__tests__/issue-foundation.integration.test.ts b/apps/api/src/modules/issues/__tests__/issue-foundation.integration.test.ts
+index d55da495..16f82b22 100644
+--- a/apps/api/src/modules/issues/__tests__/issue-foundation.integration.test.ts
++++ b/apps/api/src/modules/issues/__tests__/issue-foundation.integration.test.ts
+@@ -24,7 +24,7 @@ describe.runIf(process.env.PROJECTS_ISSUES_DB_TESTS === '1')(
+     beforeAll(async () => {
+       // This suite owns exactly one tenant in a dedicated test database.
+       await prisma.tenant.deleteMany({ where: { organizationId: org } })
+-      const result = await tenants.ensure(org)
++      const result = await tenants.ensure(org, { onboarding: true })
+       expect(result.error).toBeNull()
+       tenantId = result.data!.id
+     })
+@@ -590,7 +590,7 @@ describe.runIf(process.env.PROJECTS_ISSUES_DB_TESTS === '1')(
+     })
+ 
+     it('enforces project and status workspace ownership at the database boundary', async () => {
+-      const other = await tenants.ensure(`${org}_other`)
++      const other = await tenants.ensure(`${org}_other`, { onboarding: true })
+       expect(other.error).toBeNull()
+       const otherId = other.data!.id
+       try {
+@@ -774,5 +774,176 @@ describe.runIf(process.env.PROJECTS_ISSUES_DB_TESTS === '1')(
+       expect(result.data).toBeNull()
+       expect(result.error?.code).toBe('projects/issue-reorder-invalid')
+     })
++
++    it('keeps project nextIssueNumber in step on create, after bulk import of numbered Issues, and on move', async () => {
++      const now = BigInt(Math.floor(Date.now() / 1000))
++      const defaultState = await prisma.workflowState.findFirstOrThrow({
++        where: { tenantId, isDefault: true, archivedAt: null },
++        select: { id: true, key: true },
++      })
++
++      const invProject = await prisma.project.create({
++        data: {
++          id: 'prj_bulk_import_inv',
++          tenantId,
++          name: 'Inventory',
++          key: 'INV',
++          slug: 'inventory-numbering-test',
++          nextIssueNumber: 1,
++          createdAt: now,
++          updatedAt: now,
++        },
++      })
++
++      // Simulate a bulk import of INV-1..INV-209 inserted directly without
++      // advancing projects_projects.next_issue_number or projects_issue_sequences.
++      await prisma.issue.createMany({
++        data: Array.from({ length: 209 }, (_, idx) => {
++          const n = idx + 1
++          return {
++            id: `iss_bulk_inv_${n}`,
++            tenantId,
++            projectId: invProject.id,
++            number: n,
++            identifier: `INV-${n}`,
++            title: `Imported ${n}`,
++            status: defaultState.key,
++            workflowStateId: defaultState.id,
++            typeKey: 'task',
++            priority: 'none',
++            position: n * 1024,
++            createdAt: now,
++            updatedAt: now,
++          }
++        }),
++      })
++
++      // Concurrent creates right after bulk import must never reuse 1..209
++      // and must advance project.nextIssueNumber atomically.
++      const createdAfterImport = await Promise.all(
++        Array.from({ length: 5 }, (_, idx) =>
++          create(`After import ${idx}`, {
++            title: `After import ${idx}`,
++            projectId: invProject.id,
++          })
++        )
++      )
++      const createdNumbers = createdAfterImport
++        .map((issue) => issue.number)
++        .sort((a, b) => a - b)
++      expect(createdNumbers).toEqual([210, 211, 212, 213, 214])
++      expect(
++        createdAfterImport.map((issue) => issue.identifier).sort()
++      ).toEqual(['INV-210', 'INV-211', 'INV-212', 'INV-213', 'INV-214'])
++
++      const invAfterCreates = await prisma.project.findUniqueOrThrow({
++        where: { id: invProject.id },
++        select: { nextIssueNumber: true },
++      })
++      expect(invAfterCreates.nextIssueNumber).toBe(215)
++
++      // Existing imported Issue identifiers and numbers remain untouched.
++      const firstImported = await prisma.issue.findUniqueOrThrow({
++        where: { id: 'iss_bulk_inv_1' },
++        select: { identifier: true, number: true },
++      })
++      expect(firstImported).toEqual({ identifier: 'INV-1', number: 1 })
++
++      // Moving a higher-numbered Issue into another project preserves the
++      // Issue's key and advances the destination project's nextIssueNumber
++      // without lowering the source project's counter.
++      const dstProject = await prisma.project.create({
++        data: {
++          id: 'prj_move_dst',
++          tenantId,
++          name: 'Destination',
++          key: 'DST',
++          slug: 'destination-numbering-test',
++          nextIssueNumber: 1,
++          createdAt: now,
++          updatedAt: now,
++        },
++      })
++      const highestInv = createdAfterImport.find((i) => i.number === 214)!
++      const moved = await service.moveIssueToProject(
++        org,
++        highestInv.identifier,
++        dstProject.id,
++        { actor }
++      )
++      expect(moved.error).toBeNull()
++      expect(moved.data?.identifier).toBe('INV-214')
++      expect(moved.data?.number).toBe(214)
++      expect(moved.data?.projectId).toBe(dstProject.id)
++
++      const [srcAfterMove, dstAfterMove] = await Promise.all([
++        prisma.project.findUniqueOrThrow({
++          where: { id: invProject.id },
++          select: { nextIssueNumber: true },
++        }),
++        prisma.project.findUniqueOrThrow({
++          where: { id: dstProject.id },
++          select: { nextIssueNumber: true },
++        }),
++      ])
++      expect(srcAfterMove.nextIssueNumber).toBe(215)
++      expect(dstAfterMove.nextIssueNumber).toBe(215)
++
++      const nextInDst = await create('Next in destination', {
++        title: 'Next in destination',
++        projectId: dstProject.id,
++      })
++      expect(nextInDst.identifier).toBe('DST-215')
++      expect(nextInDst.number).toBe(215)
++      const dstAfterNextCreate = await prisma.project.findUniqueOrThrow({
++        where: { id: dstProject.id },
++        select: { nextIssueNumber: true },
++      })
++      expect(dstAfterNextCreate.nextIssueNumber).toBe(216)
++
++      // Moving a lower-numbered Issue into a project with stale nextIssueNumber
++      // heals the destination counter to max(existing) + 1.
++      const staleProject = await prisma.project.create({
++        data: {
++          id: 'prj_stale_move_target',
++          tenantId,
++          name: 'Stale',
++          key: 'STL',
++          slug: 'stale-numbering-test',
++          nextIssueNumber: 1,
++          createdAt: now,
++          updatedAt: now,
++        },
++      })
++      await prisma.issue.create({
++        data: {
++          id: 'iss_stale_existing_15',
++          tenantId,
++          projectId: staleProject.id,
++          number: 15,
++          identifier: 'STL-15',
++          title: 'Pre-existing stale issue',
++          status: defaultState.key,
++          workflowStateId: defaultState.id,
++          typeKey: 'task',
++          priority: 'none',
++          position: 1024,
++          createdAt: now,
++          updatedAt: now,
++        },
++      })
++      const movedLow = await service.moveIssueToProject(
++        org,
++        'INV-1',
++        staleProject.id,
++        { actor }
++      )
++      expect(movedLow.error).toBeNull()
++      const staleAfterMove = await prisma.project.findUniqueOrThrow({
++        where: { id: staleProject.id },
++        select: { nextIssueNumber: true },
++      })
++      expect(staleAfterMove.nextIssueNumber).toBe(16)
++    })
+   }
+ )
+diff --git a/apps/api/src/modules/issues/__tests__/issue-links.test.ts b/apps/api/src/modules/issues/__tests__/issue-links.test.ts
+index 6c9bd3b0..4765040e 100644
+--- a/apps/api/src/modules/issues/__tests__/issue-links.test.ts
++++ b/apps/api/src/modules/issues/__tests__/issue-links.test.ts
+@@ -33,6 +33,7 @@ const {
+     createEvent: vi.fn(),
+     setLabels: vi.fn(),
+     updateIssue: vi.fn(),
++    syncProjectIssueNumber: vi.fn(),
+   }
+   return {
+     layoutsRepo: {
+diff --git a/apps/api/src/modules/issues/__tests__/issue-transitions.test.ts b/apps/api/src/modules/issues/__tests__/issue-transitions.test.ts
+index e3ffbbe4..2abd45d5 100644
+--- a/apps/api/src/modules/issues/__tests__/issue-transitions.test.ts
++++ b/apps/api/src/modules/issues/__tests__/issue-transitions.test.ts
+@@ -24,6 +24,7 @@ const {
+     createEvent: vi.fn(),
+     setLabels: vi.fn(),
+     updateIssue: vi.fn(),
++    syncProjectIssueNumber: vi.fn(),
+   }
+   return {
+     tenants: { resolveTenant: vi.fn() },
+@@ -216,6 +217,7 @@ beforeEach(() => {
+       .mockImplementation(async (id: string, params: Record<string, unknown>) =>
+         issueRow({ id, ...params })
+       ),
++    syncProjectIssueNumber: vi.fn().mockResolvedValue(undefined),
+   }
+   repository.transaction.mockImplementation(
+     async (callback: (tx: unknown) => Promise<unknown>) => callback(activeTx)
+diff --git a/apps/api/src/modules/issues/__tests__/issues.test.ts b/apps/api/src/modules/issues/__tests__/issues.test.ts
+index cf3fe4de..bb051dfc 100644
+--- a/apps/api/src/modules/issues/__tests__/issues.test.ts
++++ b/apps/api/src/modules/issues/__tests__/issues.test.ts
+@@ -37,6 +37,7 @@ const {
+     createEvent: vi.fn(),
+     setLabels: vi.fn(),
+     updateIssue: vi.fn(),
++    syncProjectIssueNumber: vi.fn(),
+     teamIsActiveOnProject: vi.fn(),
+   }
+   return {
+@@ -539,6 +540,7 @@ beforeEach(() => {
+     })
+   )
+   txMock.teamIsActiveOnProject.mockResolvedValue(true)
++  txMock.syncProjectIssueNumber.mockResolvedValue(undefined)
+   txMock.transactionClient.workflowState.findFirst.mockResolvedValue(todoState)
+   txMock.transactionClient.project.findFirst.mockResolvedValue(mockProjectRow)
+ })
+diff --git a/apps/api/src/modules/issues/issues.repository.ts b/apps/api/src/modules/issues/issues.repository.ts
+index 7f95cf39..b671708e 100644
+--- a/apps/api/src/modules/issues/issues.repository.ts
++++ b/apps/api/src/modules/issues/issues.repository.ts
+@@ -235,6 +235,7 @@ export type TransactionRepo = {
+   createEvent: (params: CreateEventParams) => Promise<IssueEventRow>
+   setLabels: (issueId: string, labelIds: string[]) => Promise<void>
+   updateIssue: (issueId: string, params: UpdateIssueParams) => Promise<IssueRow>
++  syncProjectIssueNumber: (tenantId: string, projectId: string) => Promise<void>
+   teamIsActiveOnProject: (projectId: string, teamId: string) => Promise<boolean>
+ }
+ 
+@@ -728,8 +729,15 @@ export function createIssueTransaction(
+           select: { id: true, key: true },
+         })
+         if (!team) return null
++        const allocation = await allocatePrefix(
++          txPrisma,
++          project.tenantId,
++          team.key,
++          { projectId: project.id, teamId: team.id }
++        )
++        if (!allocation) return null
+         return {
+-          ...(await allocatePrefix(txPrisma, project.tenantId, team.key)),
++          ...allocation,
+           projectId: project.id,
+           teamId: team.id,
+         }
+@@ -737,8 +745,10 @@ export function createIssueTransaction(
+       const allocation = await allocatePrefix(
+         txPrisma,
+         project.tenantId,
+-        project.key
++        project.key,
++        { projectId: project.id }
+       )
++      if (!allocation) return null
+       return { ...allocation, projectId: project.id }
+     },
+     allocateWorkspaceIssueNumber: async (tenantId: string, teamId?: string) => {
+@@ -748,8 +758,12 @@ export function createIssueTransaction(
+           select: { id: true, key: true },
+         })
+         if (!team) return null
++        const allocation = await allocatePrefix(txPrisma, tenantId, team.key, {
++          teamId: team.id,
++        })
++        if (!allocation) return null
+         return {
+-          ...(await allocatePrefix(txPrisma, tenantId, team.key)),
++          ...allocation,
+           projectId: null,
+           teamId: team.id,
+         }
+@@ -757,12 +771,14 @@ export function createIssueTransaction(
+       const tenant = await txPrisma.tenant.findUniqueOrThrow({
+         where: { id: tenantId },
+       })
++      const allocation = await allocatePrefix(
++        txPrisma,
++        tenantId,
++        tenant.issuePrefix || 'ISS'
++      )
++      if (!allocation) return null
+       return {
+-        ...(await allocatePrefix(
+-          txPrisma,
+-          tenantId,
+-          tenant.issuePrefix || 'ISS'
+-        )),
++        ...allocation,
+         projectId: null,
+       }
+     },
+@@ -830,6 +846,73 @@ export function createIssueTransaction(
+       })
+       return row as unknown as IssueRow
+     },
++    syncProjectIssueNumber: async (tenantId: string, projectId: string) => {
++      await txPrisma.$queryRaw`
++        WITH locked_project AS (
++          SELECT id, key, next_issue_number
++          FROM projects_projects
++          WHERE id = ${projectId} AND tenant_id = ${tenantId}
++          FOR UPDATE
++        ),
++        target_next AS (
++          SELECT
++            lp.id,
++            lp.key,
++            GREATEST(
++              1,
++              lp.next_issue_number,
++              COALESCE(
++                (SELECT MAX(number) + 1
++                 FROM projects_issues
++                 WHERE tenant_id = ${tenantId} AND project_id = ${projectId}),
++                1
++              ),
++              COALESCE(
++                (SELECT MAX(
++                   CASE
++                     WHEN substring(identifier FROM length(lp.key) + 2) ~ '^[0-9]{1,9}$'
++                     THEN substring(identifier FROM length(lp.key) + 2)::int
++                   END
++                 ) + 1
++                 FROM projects_issues
++                 WHERE tenant_id = ${tenantId}
++                   AND left(identifier, length(lp.key) + 1) = lp.key || '-'),
++                1
++              ),
++              COALESCE(
++                (SELECT MAX(
++                   CASE
++                     WHEN substring(identifier FROM length(lp.key) + 2) ~ '^[0-9]{1,9}$'
++                     THEN substring(identifier FROM length(lp.key) + 2)::int
++                   END
++                 ) + 1
++                 FROM projects_issue_identifier_aliases
++                 WHERE tenant_id = ${tenantId}
++                   AND left(identifier, length(lp.key) + 1) = lp.key || '-'),
++                1
++              )
++            )::int AS next_number
++          FROM locked_project lp
++        ),
++        synced_sequence AS (
++          INSERT INTO projects_issue_sequences (tenant_id, prefix, next_number)
++          SELECT ${tenantId}, key, next_number
++          FROM target_next
++          ON CONFLICT (tenant_id, prefix) DO UPDATE
++          SET next_number = GREATEST(projects_issue_sequences.next_number, EXCLUDED.next_number)
++          RETURNING next_number
++        ),
++        synced_project AS (
++          UPDATE projects_projects
++          SET next_issue_number = GREATEST(
++            next_issue_number,
++            COALESCE((SELECT next_number FROM synced_sequence), (SELECT next_number FROM target_next))
++          )
++          WHERE id = (SELECT id FROM locked_project)
++        )
++        SELECT 1
++      `
++    },
+     teamIsActiveOnProject: async (projectId: string, teamId: string) => {
+       await txPrisma.$queryRaw`SELECT id FROM projects_projects WHERE id = ${projectId} FOR UPDATE`
+       const project = await txPrisma.project.findUnique({
+@@ -918,20 +1001,282 @@ export async function listVisibleIssues(
+ }
+ import type { Prisma } from '../../db/generated/prisma/client.js'
+ 
+-/** PostgreSQL upsert locks the prefix row until the Issue transaction commits. */
++type AllocationScope = {
++  projectId?: string
++  teamId?: string
++}
++
++/**
++ * Atomically allocates the next unused Issue number for `prefix`, keeping
++ * `projects_projects.next_issue_number` (and `projects_teams.next_issue_number`
++ * when Team-scoped) in step with the allocated counter.
++ *
++ * Lock order matches `teamIsActiveOnProject`:
++ * `projects_projects` -> `projects_teams` -> `projects_issue_sequences`.
++ */
+ async function allocatePrefix(
+   tx: IssueTransactionClient,
+   tenantId: string,
+-  prefix: string
+-) {
++  prefix: string,
++  scope: AllocationScope = {}
++): Promise<{ key: string; number: number } | null> {
++  const { projectId, teamId } = scope
++  if (projectId && teamId) {
++    const rows = await tx.$queryRaw<Array<{ number: number }>>`
++      WITH locked_project AS (
++        SELECT id, next_issue_number
++        FROM projects_projects
++        WHERE id = ${projectId} AND tenant_id = ${tenantId}
++        FOR UPDATE
++      ),
++      locked_team AS (
++        SELECT id, next_issue_number
++        FROM projects_teams
++        WHERE id = ${teamId}
++          AND tenant_id = ${tenantId}
++          AND EXISTS (SELECT 1 FROM locked_project)
++        FOR UPDATE
++      ),
++      floor_val AS (
++        SELECT GREATEST(
++          1,
++          lp.next_issue_number,
++          lt.next_issue_number,
++          COALESCE(
++            (SELECT MAX(number) + 1
++             FROM projects_issues
++             WHERE tenant_id = ${tenantId} AND project_id = ${projectId}),
++            1
++          ),
++          COALESCE(
++            (SELECT MAX(number) + 1
++             FROM projects_issues
++             WHERE tenant_id = ${tenantId} AND team_id = ${teamId}),
++            1
++          ),
++          COALESCE(
++            (SELECT MAX(
++               CASE
++                 WHEN substring(identifier FROM length(${prefix}) + 2) ~ '^[0-9]{1,9}$'
++                 THEN substring(identifier FROM length(${prefix}) + 2)::int
++               END
++             ) + 1
++             FROM projects_issues
++             WHERE tenant_id = ${tenantId}
++               AND left(identifier, length(${prefix}) + 1) = ${prefix} || '-'),
++            1
++          ),
++          COALESCE(
++            (SELECT MAX(
++               CASE
++                 WHEN substring(identifier FROM length(${prefix}) + 2) ~ '^[0-9]{1,9}$'
++                 THEN substring(identifier FROM length(${prefix}) + 2)::int
++               END
++             ) + 1
++             FROM projects_issue_identifier_aliases
++             WHERE tenant_id = ${tenantId}
++               AND left(identifier, length(${prefix}) + 1) = ${prefix} || '-'),
++            1
++          )
++        )::int AS min_next
++        FROM locked_project lp
++        CROSS JOIN locked_team lt
++      ),
++      allocated AS (
++        INSERT INTO projects_issue_sequences (tenant_id, prefix, next_number)
++        SELECT ${tenantId}, ${prefix}, floor_val.min_next + 1
++        FROM floor_val
++        ON CONFLICT (tenant_id, prefix) DO UPDATE
++        SET next_number = GREATEST(projects_issue_sequences.next_number, EXCLUDED.next_number - 1) + 1
++        RETURNING next_number - 1 AS number, next_number
++      ),
++      synced_project AS (
++        UPDATE projects_projects
++        SET next_issue_number = GREATEST(next_issue_number, (SELECT next_number FROM allocated))
++        WHERE id = (SELECT id FROM locked_project)
++          AND EXISTS (SELECT 1 FROM allocated)
++      ),
++      synced_team AS (
++        UPDATE projects_teams
++        SET next_issue_number = GREATEST(next_issue_number, (SELECT next_number FROM allocated))
++        WHERE id = (SELECT id FROM locked_team)
++          AND EXISTS (SELECT 1 FROM allocated)
++      )
++      SELECT number FROM allocated
++    `
++    const number = rows[0]?.number
++    return number === undefined ? null : { key: prefix, number }
++  }
++  if (projectId) {
++    const rows = await tx.$queryRaw<Array<{ number: number }>>`
++      WITH locked_project AS (
++        SELECT id, next_issue_number
++        FROM projects_projects
++        WHERE id = ${projectId} AND tenant_id = ${tenantId}
++        FOR UPDATE
++      ),
++      floor_val AS (
++        SELECT GREATEST(
++          1,
++          lp.next_issue_number,
++          COALESCE(
++            (SELECT MAX(number) + 1
++             FROM projects_issues
++             WHERE tenant_id = ${tenantId} AND project_id = ${projectId}),
++            1
++          ),
++          COALESCE(
++            (SELECT MAX(
++               CASE
++                 WHEN substring(identifier FROM length(${prefix}) + 2) ~ '^[0-9]{1,9}$'
++                 THEN substring(identifier FROM length(${prefix}) + 2)::int
++               END
++             ) + 1
++             FROM projects_issues
++             WHERE tenant_id = ${tenantId}
++               AND left(identifier, length(${prefix}) + 1) = ${prefix} || '-'),
++            1
++          ),
++          COALESCE(
++            (SELECT MAX(
++               CASE
++                 WHEN substring(identifier FROM length(${prefix}) + 2) ~ '^[0-9]{1,9}$'
++                 THEN substring(identifier FROM length(${prefix}) + 2)::int
++               END
++             ) + 1
++             FROM projects_issue_identifier_aliases
++             WHERE tenant_id = ${tenantId}
++               AND left(identifier, length(${prefix}) + 1) = ${prefix} || '-'),
++            1
++          )
++        )::int AS min_next
++        FROM locked_project lp
++      ),
++      allocated AS (
++        INSERT INTO projects_issue_sequences (tenant_id, prefix, next_number)
++        SELECT ${tenantId}, ${prefix}, floor_val.min_next + 1
++        FROM floor_val
++        ON CONFLICT (tenant_id, prefix) DO UPDATE
++        SET next_number = GREATEST(projects_issue_sequences.next_number, EXCLUDED.next_number - 1) + 1
++        RETURNING next_number - 1 AS number, next_number
++      ),
++      synced_project AS (
++        UPDATE projects_projects
++        SET next_issue_number = GREATEST(next_issue_number, (SELECT next_number FROM allocated))
++        WHERE id = (SELECT id FROM locked_project)
++          AND EXISTS (SELECT 1 FROM allocated)
++      )
++      SELECT number FROM allocated
++    `
++    const number = rows[0]?.number
++    return number === undefined ? null : { key: prefix, number }
++  }
++  if (teamId) {
++    const rows = await tx.$queryRaw<Array<{ number: number }>>`
++      WITH locked_team AS (
++        SELECT id, next_issue_number
++        FROM projects_teams
++        WHERE id = ${teamId} AND tenant_id = ${tenantId}
++        FOR UPDATE
++      ),
++      floor_val AS (
++        SELECT GREATEST(
++          1,
++          lt.next_issue_number,
++          COALESCE(
++            (SELECT MAX(number) + 1
++             FROM projects_issues
++             WHERE tenant_id = ${tenantId} AND team_id = ${teamId}),
++            1
++          ),
++          COALESCE(
++            (SELECT MAX(
++               CASE
++                 WHEN substring(identifier FROM length(${prefix}) + 2) ~ '^[0-9]{1,9}$'
++                 THEN substring(identifier FROM length(${prefix}) + 2)::int
++               END
++             ) + 1
++             FROM projects_issues
++             WHERE tenant_id = ${tenantId}
++               AND left(identifier, length(${prefix}) + 1) = ${prefix} || '-'),
++            1
++          ),
++          COALESCE(
++            (SELECT MAX(
++               CASE
++                 WHEN substring(identifier FROM length(${prefix}) + 2) ~ '^[0-9]{1,9}$'
++                 THEN substring(identifier FROM length(${prefix}) + 2)::int
++               END
++             ) + 1
++             FROM projects_issue_identifier_aliases
++             WHERE tenant_id = ${tenantId}
++               AND left(identifier, length(${prefix}) + 1) = ${prefix} || '-'),
++            1
++          )
++        )::int AS min_next
++        FROM locked_team lt
++      ),
++      allocated AS (
++        INSERT INTO projects_issue_sequences (tenant_id, prefix, next_number)
++        SELECT ${tenantId}, ${prefix}, floor_val.min_next + 1
++        FROM floor_val
++        ON CONFLICT (tenant_id, prefix) DO UPDATE
++        SET next_number = GREATEST(projects_issue_sequences.next_number, EXCLUDED.next_number - 1) + 1
++        RETURNING next_number - 1 AS number, next_number
++      ),
++      synced_team AS (
++        UPDATE projects_teams
++        SET next_issue_number = GREATEST(next_issue_number, (SELECT next_number FROM allocated))
++        WHERE id = (SELECT id FROM locked_team)
++          AND EXISTS (SELECT 1 FROM allocated)
++      )
++      SELECT number FROM allocated
++    `
++    const number = rows[0]?.number
++    return number === undefined ? null : { key: prefix, number }
++  }
+   const rows = await tx.$queryRaw<Array<{ number: number }>>`
+-    INSERT INTO projects_issue_sequences (tenant_id, prefix, next_number)
+-    VALUES (${tenantId}, ${prefix}, 2)
+-    ON CONFLICT (tenant_id, prefix) DO UPDATE
+-    SET next_number = projects_issue_sequences.next_number + 1
+-    RETURNING next_number - 1 AS number
++    WITH floor_val AS (
++      SELECT GREATEST(
++        1,
++        COALESCE(
++          (SELECT MAX(
++             CASE
++               WHEN substring(identifier FROM length(${prefix}) + 2) ~ '^[0-9]{1,9}$'
++               THEN substring(identifier FROM length(${prefix}) + 2)::int
++             END
++           ) + 1
++           FROM projects_issues
++           WHERE tenant_id = ${tenantId}
++             AND left(identifier, length(${prefix}) + 1) = ${prefix} || '-'),
++          1
++        ),
++        COALESCE(
++          (SELECT MAX(
++             CASE
++               WHEN substring(identifier FROM length(${prefix}) + 2) ~ '^[0-9]{1,9}$'
++               THEN substring(identifier FROM length(${prefix}) + 2)::int
++             END
++           ) + 1
++           FROM projects_issue_identifier_aliases
++           WHERE tenant_id = ${tenantId}
++             AND left(identifier, length(${prefix}) + 1) = ${prefix} || '-'),
++          1
++        )
++      )::int AS min_next
++    ),
++    allocated AS (
++      INSERT INTO projects_issue_sequences (tenant_id, prefix, next_number)
++      SELECT ${tenantId}, ${prefix}, floor_val.min_next + 1
++      FROM floor_val
++      ON CONFLICT (tenant_id, prefix) DO UPDATE
++      SET next_number = GREATEST(projects_issue_sequences.next_number, EXCLUDED.next_number - 1) + 1
++      RETURNING next_number - 1 AS number
++    )
++    SELECT number FROM allocated
+   `
+-  return { key: prefix, number: rows[0]!.number }
++  const number = rows[0]?.number
++  return number === undefined ? null : { key: prefix, number }
+ }
+ 
+ /** Import repair only: enriches missing type references without changing Issue semantics. */
+diff --git a/apps/api/src/modules/issues/issues.service.ts b/apps/api/src/modules/issues/issues.service.ts
+index 6c9ab607..6e516449 100644
+--- a/apps/api/src/modules/issues/issues.service.ts
++++ b/apps/api/src/modules/issues/issues.service.ts
+@@ -704,6 +704,13 @@ export async function create(
+       )
+     : []
+ 
++  // Pre-resolve tenant-level workflow state outside the transaction so
++  // concurrent Issue creates never request a second pool connection while
++  // holding the sequence lock.
++  const preResolvedState = !body.teamId
++    ? await resolveCreateState(tenant.id, body.status)
++    : undefined
++
+   try {
+     const transact = context?.transaction
+       ? <T>(callback: (tx: repository.TransactionRepo) => Promise<T>) => callback(context.transaction!)
+@@ -732,7 +739,11 @@ export async function create(
+         triageEntry = { teamId: allocation.teamId, source: triage.source }
+       const state = triage
+         ? triage.state
+-        : await resolveCreateState(tenant.id, body.status, allocation.teamId)
++        : allocation.teamId
++          ? await resolveCreateState(tenant.id, body.status, allocation.teamId)
++          : preResolvedState !== undefined
++            ? preResolvedState
++            : await resolveCreateState(tenant.id, body.status)
+       if (!state)
+         throw new IssueMutationError(
+           getError(
+@@ -1712,6 +1723,13 @@ async function updateWithoutOutbound(
+       )
+         throw new IssueMutationError(getError('projects/team-not-in-project'))
+       const issue = await tx.updateIssue(existing.id, updateParams)
++      if (
++        newProjectId !== undefined &&
++        newProjectId !== existing.projectId &&
++        newProjectId !== null
++      ) {
++        await tx.syncProjectIssueNumber(tenant.id, newProjectId)
++      }
+ 
+       if (resolvedLabelIds !== undefined)
+         await tx.setLabels(existing.id, resolvedLabelIds)
+diff --git a/apps/api/src/modules/projects/__tests__/project-foundations.integration.test.ts b/apps/api/src/modules/projects/__tests__/project-foundations.integration.test.ts
+index a917e861..73e24715 100644
+--- a/apps/api/src/modules/projects/__tests__/project-foundations.integration.test.ts
++++ b/apps/api/src/modules/projects/__tests__/project-foundations.integration.test.ts
+@@ -191,8 +191,8 @@ describe.runIf(process.env.PROJECTS_PROJECT_DB_TESTS === '1')(
+           })
+         await prisma.tenant.deleteMany({ where: { organizationId: org } })
+       }
+-      tenantA = (await tenants.ensure(orgA)).data!.id
+-      tenantB = (await tenants.ensure(orgB)).data!.id
++      tenantA = (await tenants.ensure(orgA, { onboarding: true })).data!.id
++      tenantB = (await tenants.ensure(orgB, { onboarding: true })).data!.id
+       for (const tenantId of [tenantA, tenantB]) {
+         const states = await prisma.workflowState.findMany({
+           where: { tenantId },
+@@ -669,6 +669,56 @@ describe.runIf(process.env.PROJECTS_PROJECT_DB_TESTS === '1')(
+           'projects/project-lead-collaborator-required'
+         )
+       })
++
++      it('makes the acting creator lead and member when no leadUserId is given, while respecting explicit leads and explicit null', async () => {
++        const byCreator = await service.create(
++          orgA,
++          { name: 'Creator Owned' },
++          { userId: 'usr_lead_1' }
++        )
++        expect(byCreator.error).toBeNull()
++        expect(byCreator.data).toMatchObject({
++          leadUserId: 'usr_lead_1',
++          leadMembershipId: 'mem_lead_1',
++          memberCount: 1,
++        })
++        const creatorMembers = await prisma.projectMember.findMany({
++          where: { projectId: byCreator.data!.id },
++        })
++        expect(creatorMembers.map((m) => [m.userId, m.role])).toEqual([
++          ['usr_lead_1', 'lead'],
++        ])
++        const creatorCollaborators = await prisma.projectCollaborator.findMany({
++          where: { projectId: byCreator.data!.id },
++        })
++        expect(
++          creatorCollaborators.map((c) => [c.membershipId, c.role])
++        ).toEqual([['mem_lead_1', 'lead']])
++
++        const explicitOther = await service.create(
++          orgA,
++          { name: 'Explicit Lead', leadUserId: 'usr_lead_2' },
++          { userId: 'usr_lead_1' }
++        )
++        expect(explicitOther.error).toBeNull()
++        expect(explicitOther.data).toMatchObject({
++          leadUserId: 'usr_lead_2',
++          leadMembershipId: 'mem_lead_2',
++          memberCount: 1,
++        })
++
++        const explicitNone = await service.create(
++          orgA,
++          { name: 'Explicitly Unassigned', leadUserId: null },
++          { userId: 'usr_lead_1' }
++        )
++        expect(explicitNone.error).toBeNull()
++        expect(explicitNone.data).toMatchObject({
++          leadUserId: null,
++          leadMembershipId: null,
++          memberCount: 0,
++        })
++      })
+     })
+ 
+     describe('project labels', () => {
+diff --git a/apps/api/src/modules/projects/__tests__/project-reads.integration.test.ts b/apps/api/src/modules/projects/__tests__/project-reads.integration.test.ts
+index 3cd33138..da377e30 100644
+--- a/apps/api/src/modules/projects/__tests__/project-reads.integration.test.ts
++++ b/apps/api/src/modules/projects/__tests__/project-reads.integration.test.ts
+@@ -20,6 +20,7 @@ import {
+ import { prisma } from '../../../db/index.js'
+ import { errorHandler } from '../../../http/error-handler.js'
+ import { setServiceAuthenticatorForTests } from '../../../http/scoped-auth.js'
++import { providers, setProvidersForTest } from '../../../providers/index.js'
+ import { generateId } from '../../../platform/ids.js'
+ import {
+   createFakeServiceAuthenticator,
+@@ -36,6 +37,7 @@ vi.mock('../../module-state/index.js', () => ({
+ }))
+ 
+ const { createProjectReadsRouter } = await import('../project-reads.routes.js')
++const { createProjectsRouter } = await import('../projects.routes.js')
+ const { createIssueTracesRouter } =
+   await import('../../issues/issue-traces.routes.js')
+ 
+@@ -81,7 +83,8 @@ describe.runIf(process.env.PROJECTS_PROJECT_DB_TESTS === '1')(
+     beforeAll(async () => {
+       for (const organizationId of [ORG, OTHER_ORG])
+         await prisma.tenant.deleteMany({ where: { organizationId } })
+-      otherTenantId = (await tenants.ensure(OTHER_ORG)).data!.id
++      otherTenantId = (await tenants.ensure(OTHER_ORG, { onboarding: true }))
++        .data!.id
+       otherProjectId = generateId('project')
+       await prisma.project.create({
+         data: {
+@@ -93,7 +96,7 @@ describe.runIf(process.env.PROJECTS_PROJECT_DB_TESTS === '1')(
+           ...stamp,
+         },
+       })
+-      tenantId = (await tenants.ensure(ORG)).data!.id
++      tenantId = (await tenants.ensure(ORG, { onboarding: true })).data!.id
+       const state = (await prisma.workflowState.findFirst({
+         where: { tenantId, category: 'backlog' },
+       }))!.id
+@@ -217,6 +220,10 @@ describe.runIf(process.env.PROJECTS_PROJECT_DB_TESTS === '1')(
+         '/v1/organizations/:organizationId/projects',
+         createProjectReadsRouter()
+       )
++      app.use(
++        '/v1/organizations/:organizationId/projects',
++        createProjectsRouter()
++      )
+       app.use(
+         '/v1/organizations/:organizationId/issues',
+         createIssueTracesRouter((_req, _res, next) => next())
+@@ -293,5 +300,95 @@ describe.runIf(process.env.PROJECTS_PROJECT_DB_TESTS === '1')(
+       ])
+       expect(data.runs).toHaveLength(1)
+     })
++
++    it('lists projects with no lead and no members for a non-member organization admin session', async () => {
++      const leadlessId = generateId('project')
++      await prisma.project.create({
++        data: {
++          id: leadlessId,
++          tenantId,
++          name: 'Unassigned Admin Visible',
++          key: 'UAV',
++          slug: 'uav',
++          leadUserId: null,
++          leadMembershipId: null,
++          status: 'active',
++          ...stamp,
++        },
++      })
++      const previousProviders = {
++        identity: providers.identity,
++        entitlements: providers.entitlements,
++      }
++      setProvidersForTest({
++        identity: {
++          ...providers.identity,
++          verifySessionToken: async (token) =>
++            token === 'admin-session-token'
++              ? {
++                  userId: 'usr_non_member_admin',
++                  organizationId: ORG,
++                  realm: 'enterprise',
++                }
++              : null,
++          resolveSessionAccess: async () => ({
++            status: 'ok',
++            access: {
++              userId: 'usr_non_member_admin',
++              organizationId: ORG,
++              appId: 'app_projects',
++              modules: ['projects'],
++              permissions: ['projects.view', 'projects.create', 'projects.edit'],
++            },
++          }),
++        },
++        entitlements: {
++          resolveModules: async (_organizationId, verified) => [
++            ...(verified ?? ['projects']),
++          ],
++          resolveTeamEntitlements: async () => null,
++        },
++      })
++      try {
++        const headers = { authorization: 'Bearer admin-session-token' }
++        const [portfolioRes, listRes] = await Promise.all([
++          fetch(
++            `${baseUrl}/v1/organizations/${ORG}/projects/portfolio?filters=${encodeURIComponent(JSON.stringify({ v: 1, status: ['all'] }))}`,
++            { headers }
++          ),
++          fetch(`${baseUrl}/v1/organizations/${ORG}/projects`, { headers }),
++        ])
++        expect(portfolioRes.status).toBe(200)
++        expect(listRes.status).toBe(200)
++        const portfolioBody = (await portfolioRes.json()) as {
++          data: unknown
++          error: unknown
++        }
++        const listBody = (await listRes.json()) as {
++          data: { data: Array<{ id: string; leadUserId: string | null; memberCount: number }> }
++          error: unknown
++        }
++        expect(portfolioBody.error).toBeNull()
++        expect(listBody.error).toBeNull()
++        const portfolio = projectPortfolioSchema.parse(portfolioBody.data)
++        const leadlessPortfolioItem = portfolio.items.find(
++          (item) => item.project.id === leadlessId
++        )
++        expect(leadlessPortfolioItem).toBeDefined()
++        expect(leadlessPortfolioItem?.project.leadUserId).toBeNull()
++        expect(leadlessPortfolioItem?.memberUserIds).toEqual([])
++        const leadlessListItem = listBody.data.data.find(
++          (item) => item.id === leadlessId
++        )
++        expect(leadlessListItem).toMatchObject({
++          id: leadlessId,
++          leadUserId: null,
++          memberCount: 0,
++        })
++      } finally {
++        setProvidersForTest(previousProviders)
++        await prisma.project.delete({ where: { id: leadlessId } })
++      }
++    })
+   }
+ )
+diff --git a/apps/api/src/modules/projects/projects.controller.ts b/apps/api/src/modules/projects/projects.controller.ts
+index 8b1a84a4..d9524952 100644
+--- a/apps/api/src/modules/projects/projects.controller.ts
++++ b/apps/api/src/modules/projects/projects.controller.ts
+@@ -32,6 +32,8 @@ import { getProjectVerificationRollup } from './project-verification.service.js'
+ import * as service from './projects.service.js'
+ import { projectIdentityBackfillInputSchema } from '@876/projects/project-identity'
+ 
++const SYNTHETIC_OPERATOR_USER_IDS = new Set(['local-operator'])
++
+ /** Session Users act as themselves; trusted callers may attest an agent or system actor. */
+ function actorOf(req: Request, res: Response): ProjectActor {
+   const userId = getSessionUserId(res)
+@@ -42,6 +44,36 @@ function actorOf(req: Request, res: Response): ProjectActor {
+   return { type: 'system', id: null }
+ }
+ 
++/**
++ * Resolves the acting user creating a Project so they become the default lead
++ * and member unless another lead is explicitly specified. Verified sessions
++ * never honor caller-supplied actor headers; trusted service callers may attest
++ * a user or membership header or carry an operator claim on the service token.
++ */
++function creatorOf(
++  req: Request,
++  res: Response
++): service.ProjectCreator | undefined {
++  const sessionUserId = getSessionUserId(res)
++  if (sessionUserId) return { userId: sessionUserId }
++  const actorUserId = req.header('x-actor-user-id')?.trim()
++  const actorMembershipId = req.header('x-actor-membership-id')?.trim()
++  if (actorUserId || actorMembershipId) {
++    return {
++      ...(actorUserId ? { userId: actorUserId } : {}),
++      ...(actorMembershipId ? { membershipId: actorMembershipId } : {}),
++    }
++  }
++  const authUserId =
++    typeof res.locals.projectsAuth?.userId === 'string'
++      ? res.locals.projectsAuth.userId.trim()
++      : ''
++  if (authUserId && !SYNTHETIC_OPERATOR_USER_IDS.has(authUserId)) {
++    return { userId: authUserId }
++  }
++  return undefined
++}
++
+ export async function backfillIdentities(req: Request, res: Response) {
+   const params = organizationParamsSchema.parse(req.params)
+   const body = projectIdentityBackfillInputSchema.parse(req.body)
+@@ -65,7 +97,11 @@ export async function list(req: Request, res: Response) {
+ export async function create(req: Request, res: Response) {
+   const params = organizationParamsSchema.parse(req.params)
+   const body = createProjectBodySchema.parse(req.body)
+-  const result = await service.create(params.organizationId, body)
++  const result = await service.create(
++    params.organizationId,
++    body,
++    creatorOf(req, res)
++  )
+   return sendProjectsResult(res, result, 201)
+ }
+ 
+diff --git a/apps/api/src/modules/projects/projects.routes.ts b/apps/api/src/modules/projects/projects.routes.ts
+index b3b8b690..4324334a 100644
+--- a/apps/api/src/modules/projects/projects.routes.ts
++++ b/apps/api/src/modules/projects/projects.routes.ts
+@@ -26,7 +26,10 @@ export function createProjectsRouter(): Router {
+   router.use('/:projectId/collaborators', createProjectCollaboratorsRouter())
+   router.post(
+     '/',
+-    [requireInternalKey, requireModules('projects')],
++    requireInternalKeyOrSession({
++      module: 'projects',
++      permission: 'projects.create',
++    }),
+     controller.create
+   )
+   router.post(
+diff --git a/apps/api/src/modules/projects/projects.service.ts b/apps/api/src/modules/projects/projects.service.ts
+index c79c43cd..7df6cec7 100644
+--- a/apps/api/src/modules/projects/projects.service.ts
++++ b/apps/api/src/modules/projects/projects.service.ts
+@@ -131,6 +131,11 @@ async function validateDefaultWorkItemType(
+     : getError('projects/work-item-type-not-found')
+ }
+ 
++export type ProjectCreator = {
++  userId?: string | null
++  membershipId?: string | null
++}
++
+ /**
+  * Resolves a legacy User id to the canonical Core Membership lead. Fails
+  * closed: a lead must be an active Projects user, and Core being unreachable
+@@ -160,6 +165,53 @@ async function resolveLead(
+   }
+ }
+ 
++/**
++ * Resolves the acting creator to a default ProjectLead when no lead was
++ * explicitly given. Fails closed if Core identity is unavailable; returns
++ * `undefined` when the attested actor is not an active Projects person in this
++ * organization (for example, a cross-organization platform operator).
++ */
++async function resolveCreatorLead(
++  organizationId: string,
++  creator: ProjectCreator
++): Promise<
++  | { lead: ProjectLead | undefined; error: null }
++  | { lead: null; error: ProjectsError }
++> {
++  const userId = creator.userId?.trim() || undefined
++  const membershipId = creator.membershipId?.trim() || undefined
++  if (!userId && !membershipId) return { lead: undefined, error: null }
++  try {
++    const people = await loadCoreTeamPeople(organizationId)
++    const person =
++      (userId
++        ? people.find(
++            (row) =>
++              row.userId === userId &&
++              row.status === 'active' &&
++              row.projectsAccess
++          )
++        : undefined) ??
++      (membershipId
++        ? people.find(
++            (row) =>
++              row.membershipId === membershipId &&
++              row.status === 'active' &&
++              row.projectsAccess
++          )
++        : undefined)
++    if (!person) return { lead: undefined, error: null }
++    return {
++      lead: { userId: person.userId, membershipId: person.membershipId },
++      error: null,
++    }
++  } catch (error) {
++    if (error instanceof SessionIdentityUnavailable)
++      return { lead: null, error: getError('projects/identity-unavailable') }
++    throw error
++  }
++}
++
+ function projectLayoutIncoming(body: CreateProjectBody | UpdateProjectBody) {
+   const incoming: layouts.LayoutFieldInput = {}
+   if (body.name !== undefined) incoming.title = body.name
+@@ -396,7 +448,8 @@ export async function backfillIdentities(
+ 
+ export async function create(
+   organizationId: string,
+-  body: CreateProjectBody
++  body: CreateProjectBody,
++  creator?: ProjectCreator
+ ): Promise<ServiceResult<SerializedProject>> {
+   const resolved = await resolveTenant(organizationId)
+   if (resolved.error !== null) return { data: null, error: resolved.error }
+@@ -433,6 +486,10 @@ export async function create(
+     const resolvedLead = await resolveLead(organizationId, body.leadUserId)
+     if (resolvedLead.error) return { data: null, error: resolvedLead.error }
+     lead = resolvedLead.lead
++  } else if (body.leadUserId === undefined && creator) {
++    const resolvedLead = await resolveCreatorLead(organizationId, creator)
++    if (resolvedLead.error) return { data: null, error: resolvedLead.error }
++    lead = resolvedLead.lead
+   }
+ 
+   const slug = await deriveUniqueSlug(tenant.id, body.name)
+@@ -467,7 +524,7 @@ export async function create(
+   if (!created)
+     return { data: null, error: getError('projects/team-not-found') }
+ 
+-  return { data: serializeProject(created, 0, []), error: null }
++  return { data: serializeProject(created, undefined, []), error: null }
+ }
+ 
+ export async function retrieve(
+diff --git a/apps/api/src/modules/templates/templates.repository.ts b/apps/api/src/modules/templates/templates.repository.ts
+index 640335e3..b5dc7788 100644
+--- a/apps/api/src/modules/templates/templates.repository.ts
++++ b/apps/api/src/modules/templates/templates.repository.ts
+@@ -406,7 +406,7 @@ export async function instantiateInTransaction(
+         updateCadence: input.project.updateCadence ?? 'off',
+         startDate: nullableToDbUnixSeconds(input.project.startDate),
+         targetDate: nullableToDbUnixSeconds(input.project.targetDate),
+-        nextIssueNumber: input.plan.workItems.length + 1,
++        nextIssueNumber: 1,
+         defaultWorkItemTypeId: input.project.defaultWorkItemTypeId,
+         position: 0,
+         createdAt: input.now,
+diff --git a/apps/api/src/test/fake-service-auth.ts b/apps/api/src/test/fake-service-auth.ts
+index 19cd6dab..9e4c4c59 100644
+--- a/apps/api/src/test/fake-service-auth.ts
++++ b/apps/api/src/test/fake-service-auth.ts
+@@ -15,6 +15,7 @@ export type FakePrincipalOptions = {
+   boundary?: ServicePrincipal['boundary']
+   environment?: ServicePrincipal['environment']
+   organizationId?: string | null
++  operator?: ServicePrincipal['operator']
+ }
+ 
+ export function fakePrincipal(
+@@ -28,6 +29,7 @@ export function fakePrincipal(
+     boundary: options.boundary ?? 'platform',
+     environment: options.environment ?? 'development',
+     organizationId: options.organizationId ?? null,
++    ...(options.operator ? { operator: options.operator } : {}),
+   }
+ }
+ 
+diff --git a/cli/src/operator/operator.test.ts b/cli/src/operator/operator.test.ts
+index 2090c273..e115730e 100644
+--- a/cli/src/operator/operator.test.ts
++++ b/cli/src/operator/operator.test.ts
+@@ -296,6 +296,32 @@ describe('projects and labels', () => {
+     expect(lines).toEqual(['WEB Web [planned]'])
+   })
+ 
++  it('forwards the signed-in operator userId when creating a project', async () => {
++    const create = vi.fn().mockResolvedValue(
++      ok({ id: 'prj_2', key: 'INV', name: 'Inventory', status: 'planned' })
++    )
++    const lines: string[] = []
++    const api = {
++      organizationId: 'org_1',
++      userId: 'usr_operator_1',
++      projects: { projects: { create } },
++      launch: {},
++    } as unknown as DelegationApi
++    const code = await commandOperator(
++      { homeDir: '/nonexistent' } as HostEnvironment,
++      { log: (line) => lines.push(line) },
++      'projects',
++      ['create', '--name', 'Inventory'],
++      api
++    )
++    expect(code).toBe(0)
++    expect(create).toHaveBeenCalledWith(
++      'org_1',
++      { name: 'Inventory' },
++      { actorUserId: 'usr_operator_1' }
++    )
++  })
++
+   it('rejects a bad status and date', async () => {
+     const create = vi.fn()
+     const { run } = harness({ projects: { create } })
+diff --git a/cli/src/operator/projects.ts b/cli/src/operator/projects.ts
+index b302bb66..4e8de284 100644
+--- a/cli/src/operator/projects.ts
++++ b/cli/src/operator/projects.ts
+@@ -68,7 +68,11 @@ export async function commandProjects(
+     if (type !== undefined) input.defaultWorkItemTypeId = nullableString(type)
+     const project = unwrap(
+       context.out,
+-      await api.projects.projects.create(api.organizationId, input)
++      api.userId
++        ? await api.projects.projects.create(api.organizationId, input, {
++            actorUserId: api.userId,
++          })
++        : await api.projects.projects.create(api.organizationId, input)
+     )
+     if (!project) return 1
+     emit(context.out, parsed, project, [
+diff --git a/mcp/src/handlers.test.ts b/mcp/src/handlers.test.ts
+index 4039248d..1e6743f6 100644
+--- a/mcp/src/handlers.test.ts
++++ b/mcp/src/handlers.test.ts
+@@ -1465,6 +1465,21 @@ describe('handlers', () => {
+       defaultWorkItemTypeId: mockWorkItemType.id,
+     })
+ 
++    createSpy.mockResolvedValueOnce({
++      data: mockProject,
++      error: null,
++    })
++    await handleProjectCreate(
++      client,
++      { ...config, defaultUserId: 'usr_mcp_owner' },
++      { name: 'Agent Owned' }
++    )
++    expect(createSpy).toHaveBeenLastCalledWith(
++      'org_test_123',
++      { name: 'Agent Owned' },
++      { actorUserId: 'usr_mcp_owner' }
++    )
++
+     const listSpy = vi.spyOn(client.projects, 'list').mockResolvedValueOnce({
+       data: {
+         object: 'list',
+diff --git a/mcp/src/handlers.ts b/mcp/src/handlers.ts
+index e6d76302..b1521583 100644
+--- a/mcp/src/handlers.ts
++++ b/mcp/src/handlers.ts
+@@ -479,7 +479,11 @@ export async function handleProjectCreate(
+       : {}),
+   }
+ 
+-  const result = await client.projects.create(config.organizationId, input)
++  const result = config.defaultUserId
++    ? await client.projects.create(config.organizationId, input, {
++        actorUserId: config.defaultUserId,
++      })
++    : await client.projects.create(config.organizationId, input)
+   if (result.error !== null) return toolError(result.error)
+ 
+   return toolSuccess(formatProject(result.data), {
+diff --git a/sdk/src/resources/projects.test.ts b/sdk/src/resources/projects.test.ts
+index 449b7133..3de4577e 100644
+--- a/sdk/src/resources/projects.test.ts
++++ b/sdk/src/resources/projects.test.ts
+@@ -364,6 +364,31 @@ describe('resources — projects', () => {
+     )
+   })
+ 
++  it('create forwards actorUserId and actorMembershipId headers when provided', async () => {
++    fetch.mockResolvedValueOnce(jsonResponse(sampleProject, 201))
++
++    const input = { name: 'Console App' }
++    await client.projects.create('org_1', input, {
++      actorUserId: 'usr_creator',
++      actorMembershipId: 'mem_creator',
++    })
++
++    expect(fetch).toHaveBeenCalledWith(
++      'http://projects.test/v1/organizations/org_1/projects',
++      {
++        method: 'POST',
++        headers: {
++          'Content-Type': 'application/json',
++          'x-876-service-token': 'tok_test_projects',
++          ...defaultClientHeaders,
++          'x-actor-user-id': 'usr_creator',
++          'x-actor-membership-id': 'mem_creator',
++        },
++        body: JSON.stringify(input),
++      }
++    )
++  })
++
+   it('retrieve preserves the project-level default work item type', async () => {
+     fetch.mockResolvedValueOnce(jsonResponse(sampleProject))
+ 
+diff --git a/sdk/src/resources/projects.ts b/sdk/src/resources/projects.ts
+index a564303e..9b6cc084 100644
+--- a/sdk/src/resources/projects.ts
++++ b/sdk/src/resources/projects.ts
+@@ -33,6 +33,7 @@ import {
+   projectSchema,
+   projectTemplateSchema,
+   type AddProjectMemberInput,
++  type ActorRequestOptions,
+   type CloneProjectInput,
+   type CreateProjectInput,
+   type ListProjectsQuery,
+@@ -42,6 +43,20 @@ import {
+   type UpdateProjectInput,
+ } from '../types.js'
+ 
++type CreateProjectRequestOptions = ActorRequestOptions & {
++  actorMembershipId?: string
++}
++
++function createProjectHeaders(
++  options: CreateProjectRequestOptions
++): Record<string, string> | undefined {
++  const headers: Record<string, string> = {}
++  if (options.actorUserId) headers['x-actor-user-id'] = options.actorUserId
++  if (options.actorMembershipId)
++    headers['x-actor-membership-id'] = options.actorMembershipId
++  return Object.keys(headers).length > 0 ? headers : undefined
++}
++
+ function root(organizationId: string) {
+   return `/v1/organizations/${encodeURIComponent(organizationId)}/projects`
+ }
+@@ -99,7 +114,7 @@ export function createProjectsResource(runtime: Runtime) {
+     create(
+       organizationId: string,
+       input: CreateProjectInput,
+-      options: RequestOptions = {}
++      options: CreateProjectRequestOptions = {}
+     ) {
+       return request(
+         runtime,
+@@ -108,6 +123,7 @@ export function createProjectsResource(runtime: Runtime) {
+           path: root(organizationId),
+           body: input,
+           signal: options.signal,
++          headers: createProjectHeaders(options),
+         },
+         projectSchema
+       )
+diff --git a/src/app/api/projects/route.test.ts b/src/app/api/projects/route.test.ts
+index 6be740da..beb00b8a 100644
+--- a/src/app/api/projects/route.test.ts
++++ b/src/app/api/projects/route.test.ts
+@@ -90,9 +90,13 @@ describe('POST /api/projects', () => {
+     )
+ 
+     expect(response.status).toBe(201)
+-    expect(mocks.createProject).toHaveBeenCalledWith('org_1', {
+-      name: 'Console Revamp',
+-    })
++    expect(mocks.createProject).toHaveBeenCalledWith(
++      'org_1',
++      {
++        name: 'Console Revamp',
++      },
++      { actorUserId: 'usr_1' }
++    )
+     expect(await response.json()).toEqual({
+       data: { object: 'projects.project', id: 'prj_1' },
+       error: null,
+diff --git a/src/app/api/projects/route.ts b/src/app/api/projects/route.ts
+index 02f3e3ed..55d5e85c 100644
+--- a/src/app/api/projects/route.ts
++++ b/src/app/api/projects/route.ts
+@@ -31,7 +31,9 @@ export async function POST(request: NextRequest) {
+   if (!parsed.success)
+     return apiJson({ error: 'Enter a project name.' }, { status: 422 })
+ 
+-  const result = await projects.projects.create(auth.orgId, parsed.data)
++  const result = await projects.projects.create(auth.orgId, parsed.data, {
++    actorUserId: auth.userId,
++  })
+   if (result.error)
+     return apiJson({ error: result.error.message }, { status: 400 })
+ 
+diff --git a/src/features/projects/components/projects-data.test.tsx b/src/features/projects/components/projects-data.test.tsx
+index 462766f0..c7feb2bb 100644
+--- a/src/features/projects/components/projects-data.test.tsx
++++ b/src/features/projects/components/projects-data.test.tsx
+@@ -174,4 +174,46 @@ describe('ProjectsData', () => {
+     expect(markup).toContain('No projects yet')
+     expect(markup).toContain('href="/projects/new"')
+   })
++
++  it('shows leadless and non-member projects to an organization admin without an implicit membership filter', async () => {
++    mocks.requireContext.mockResolvedValue({
++      orgId: 'org_1',
++      userId: 'usr_org_admin',
++      role: 'admin',
++    })
++    mocks.requireAccess.mockResolvedValue({
++      orgId: 'org_1',
++      permissions: ['projects.view', 'projects.create', 'projects.edit'],
++    })
++    const otherOwnerItem = {
++      ...ALPHA_ITEM,
++      project: {
++        ...ALPHA_ITEM.project,
++        id: 'project_2',
++        name: 'Other Team Project',
++        key: 'OTP',
++        slug: 'other-team-project',
++        leadUserId: 'usr_someone_else',
++        leadMembershipId: 'mem_someone_else',
++      },
++      memberUserIds: ['usr_someone_else'],
++    }
++    mocks.listPortfolio.mockResolvedValue({
++      data: {
++        items: [ALPHA_ITEM, otherOwnerItem],
++        availableTeams: [],
++        availableCustomers: [],
++        appliedFilters: { v: 1, status: ['all'] },
++      },
++      error: null,
++    })
++
++    const markup = renderToStaticMarkup(await ProjectsData({ status: 'all' }))
++
++    expect(mocks.listPortfolio).toHaveBeenCalledWith('org_1', {
++      filters: { v: 1, status: ['all'] },
++    })
++    expect(markup).toContain('Alpha')
++    expect(markup).toContain('Other Team Project')
++  })
+ })
+
+=== untracked: apps/api/src/modules/projects/__tests__/projects.routes.test.ts
+import express from 'express'
+import request from 'supertest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+
+import { errorHandler } from '../../../http/error-handler.js'
+import { setServiceAuthenticatorForTests } from '../../../http/scoped-auth.js'
+import { providers, setProvidersForTest } from '../../../providers/index.js'
+import {
+  createFakeServiceAuthenticator,
+  fakePrincipal,
+} from '../../../test/fake-service-auth.js'
+
+const mocks = vi.hoisted(() => ({
+  verifySessionToken: vi.fn(),
+  resolveSessionAccess: vi.fn(),
+  effectiveModules: vi.fn(),
+  create: vi.fn(),
+  list: vi.fn(),
+}))
+
+vi.mock('../../module-state/index.js', () => ({
+  effectiveModules: mocks.effectiveModules,
+}))
+vi.mock('../projects.service.js', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../projects.service.js')>()),
+  create: mocks.create,
+  list: mocks.list,
+}))
+
+const { createProjectsRouter } = await import('../projects.routes.js')
+
+const SERVICE_TOKEN = 'service-token'
+const OPERATOR_TOKEN = 'operator-token'
+const LOCAL_TOKEN = 'local-operator-token'
+const ORG = 'org_projects_routes'
+const BASE = `/v1/organizations/${ORG}/projects`
+
+function buildApp() {
+  const app = express()
+  app.use(express.json())
+  app.use('/v1/organizations/:organizationId/projects', createProjectsRouter())
+  app.use(errorHandler)
+  return app
+}
+
+function allowSession(
+  userId: string,
+  permissions: string[],
+  modules = ['projects']
+) {
+  mocks.verifySessionToken.mockResolvedValue({
+    userId,
+    organizationId: ORG,
+    realm: 'enterprise',
+  })
+  mocks.resolveSessionAccess.mockResolvedValue({
+    status: 'ok',
+    access: {
+      userId,
+      organizationId: ORG,
+      appId: 'app_projects',
+      modules,
+      permissions,
+    },
+  })
+}
+
+const sampleProject = {
+  object: 'projects.project',
+  id: 'prj_1',
+  tenantId: 'ten_1',
+  name: 'Example',
+  key: 'EXM',
+  slug: 'example',
+  description: null,
+  leadUserId: null,
+  leadMembershipId: null,
+  status: 'planned',
+  health: 'no-signal',
+  priority: 'none',
+  updateCadence: 'off',
+  updateStale: false,
+  nextUpdateDue: null,
+  startDate: null,
+  targetDate: null,
+  startDatePrecision: 'day',
+  targetDatePrecision: 'day',
+  revision: 0,
+  nextIssueNumber: 1,
+  customerId: null,
+  defaultWorkItemTypeId: null,
+  position: 0,
+  archivedAt: null,
+  createdAt: 1700000000,
+  updatedAt: 1700000000,
+  memberCount: 0,
+  customFields: [],
+  identity: { projectType: 'general', iconKey: 'folder', source: 'default' },
+}
+
+afterEach(() => setServiceAuthenticatorForTests(null))
+
+beforeEach(() => {
+  setProvidersForTest({
+    identity: {
+      ...providers.identity,
+      verifySessionToken: mocks.verifySessionToken,
+      resolveSessionAccess: mocks.resolveSessionAccess,
+    },
+    entitlements: {
+      resolveModules: async (_organizationId, verified) => [
+        ...(verified ?? ['projects']),
+      ],
+      resolveTeamEntitlements: async () => null,
+    },
+  })
+  vi.clearAllMocks()
+  mocks.effectiveModules.mockImplementation(
+    async (_org: string, entitled: readonly string[]) => ({
+      data: [...entitled],
+      error: null,
+    })
+  )
+  setServiceAuthenticatorForTests(
+    createFakeServiceAuthenticator({
+      [SERVICE_TOKEN]: fakePrincipal({ scopes: ['projects.platform.manage'] }),
+      [OPERATOR_TOKEN]: fakePrincipal({
+        scopes: ['projects.platform.manage'],
+        operator: {
+          userId: 'usr_operator',
+          displayName: 'Operator',
+          permissions: new Set(['projects.create']),
+        },
+      }),
+      [LOCAL_TOKEN]: fakePrincipal({
+        scopes: ['projects.platform.manage'],
+        operator: {
+          userId: 'local-operator',
+          displayName: 'Local Operator',
+          permissions: new Set(['projects.create']),
+        },
+      }),
+    })
+  )
+  mocks.create.mockResolvedValue({ data: sampleProject, error: null })
+  mocks.list.mockResolvedValue({
+    data: { items: [sampleProject], hasMore: false, totalCount: 1 },
+    error: null,
+  })
+})
+
+describe('POST /projects creator resolution', () => {
+  it('accepts a verified user session and ignores spoofed actor headers', async () => {
+    allowSession('usr_signed_in', ['projects.create'])
+
+    const res = await request(buildApp())
+      .post(BASE)
+      .set('authorization', 'Bearer session-jwt')
+      .set('x-actor-user-id', 'usr_spoofed')
+      .set('x-actor-membership-id', 'mem_spoofed')
+      .send({ name: 'From Session' })
+
+    expect(res.status).toBe(201)
+    expect(mocks.create).toHaveBeenCalledWith(
+      ORG,
+      { name: 'From Session' },
+      { userId: 'usr_signed_in' }
+    )
+  })
+
+  it('denies a user session without projects.create', async () => {
+    allowSession('usr_reader', ['projects.view'])
+
+    const res = await request(buildApp())
+      .post(BASE)
+      .set('authorization', 'Bearer session-jwt')
+      .send({ name: 'Forbidden Project' })
+
+    expect(res.status).toBe(403)
+    expect(mocks.create).not.toHaveBeenCalled()
+  })
+
+  it('forwards attested actor headers on trusted service requests', async () => {
+    const res = await request(buildApp())
+      .post(BASE)
+      .set('x-876-service-token', SERVICE_TOKEN)
+      .set('x-actor-user-id', 'usr_agent_owner')
+      .send({ name: 'Agent Created' })
+
+    expect(res.status).toBe(201)
+    expect(mocks.create).toHaveBeenCalledWith(
+      ORG,
+      { name: 'Agent Created' },
+      { userId: 'usr_agent_owner' }
+    )
+  })
+
+  it('falls back to the verified service-token operator claim when no actor header is present', async () => {
+    const res = await request(buildApp())
+      .post(BASE)
+      .set('x-876-service-token', OPERATOR_TOKEN)
+      .send({ name: 'Operator Created' })
+
+    expect(res.status).toBe(201)
+    expect(mocks.create).toHaveBeenCalledWith(
+      ORG,
+      { name: 'Operator Created' },
+      { userId: 'usr_operator' }
+    )
+  })
+
+  it('ignores synthetic local-operator and passes undefined creator when no real actor is attested', async () => {
+    const localRes = await request(buildApp())
+      .post(BASE)
+      .set('x-876-service-token', LOCAL_TOKEN)
+      .send({ name: 'Local Created' })
+    expect(localRes.status).toBe(201)
+    expect(mocks.create).toHaveBeenLastCalledWith(
+      ORG,
+      { name: 'Local Created' },
+      undefined
+    )
+
+    const systemRes = await request(buildApp())
+      .post(BASE)
+      .set('x-876-service-token', SERVICE_TOKEN)
+      .send({ name: 'System Created' })
+    expect(systemRes.status).toBe(201)
+    expect(mocks.create).toHaveBeenLastCalledWith(
+      ORG,
+      { name: 'System Created' },
+      undefined
+    )
+  })
+})
+
+describe('GET /projects non-member admin listing', () => {
+  it('lists projects with no lead and no members for an organization admin session', async () => {
+    allowSession('usr_org_admin', ['projects.view', 'projects.edit'])
+
+    const res = await request(buildApp())
+      .get(BASE)
+      .set('authorization', 'Bearer admin-jwt')
+
+    expect(res.status).toBe(200)
+    expect(res.body.data.data).toHaveLength(1)
+    expect(res.body.data.data[0]).toMatchObject({
+      id: 'prj_1',
+      leadUserId: null,
+      memberCount: 0,
+    })
+  })
+})

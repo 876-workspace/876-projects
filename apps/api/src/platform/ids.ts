@@ -12,7 +12,6 @@ export const ENTITY_PREFIXES = {
   teamAuditEvent: 'taev_',
   projectTeam: 'prjteam_',
   teamGroupBinding: 'tgb_',
-  projectCollaborator: 'prjcol_',
   issueIdentifierAlias: 'ialias_',
   docsPublicationBatch: 'dpbt_',
   projectSource: 'psrc_',

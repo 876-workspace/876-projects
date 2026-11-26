@@ -2,6 +2,8 @@ import { requireModules } from '../../http/module-access.js'
 import { Router } from 'express'
 import { requireInternalKey } from '../../http/internal-auth.js'
 import { requireInternalKeyOrSession } from '../../http/session-auth.js'
+import { guardIssue } from '../delivery/delivery.access.js'
+import { requireProjectAccessByMethod } from '../software/project-access.js'
 import { externalWorkItemsOpenApi } from './external-work-items.docs.js'
 import * as controller from './external-work-items.controller.js'
 
@@ -23,18 +25,62 @@ export function createExternalWorkItemsRouter() {
     [requireInternalKey, requireModules('integrations')],
     controller.registerInstallation
   )
-  router.get('/issues/:issueRef/external-work-items', read, controller.list)
-  router.post('/issues/:issueRef/github/preview', read, controller.preview)
-  router.post('/issues/:issueRef/github/publish', write, controller.publish)
-  router.post('/issues/:issueRef/github/link', write, controller.link)
-  router.get('/issues/:issueRef/github/:id', read, controller.get)
-  router.post('/issues/:issueRef/github/:id/refresh', write, controller.refresh)
-  router.patch('/issues/:issueRef/github/:id', write, controller.update)
-  router.delete('/issues/:issueRef/github/:id', write, controller.unlink)
-  router.get('/projects/:projectId/github', read, controller.getConfig)
+  router.get(
+    '/issues/:issueRef/external-work-items',
+    read,
+    guardIssue,
+    controller.list
+  )
+  router.post(
+    '/issues/:issueRef/github/preview',
+    read,
+    guardIssue,
+    controller.preview
+  )
+  router.post(
+    '/issues/:issueRef/github/publish',
+    write,
+    guardIssue,
+    controller.publish
+  )
+  router.post(
+    '/issues/:issueRef/github/link',
+    write,
+    guardIssue,
+    controller.link
+  )
+  router.get('/issues/:issueRef/github/:id', read, guardIssue, controller.get)
+  router.post(
+    '/issues/:issueRef/github/:id/refresh',
+    write,
+    guardIssue,
+    controller.refresh
+  )
+  router.patch(
+    '/issues/:issueRef/github/:id',
+    write,
+    guardIssue,
+    controller.update
+  )
+  router.delete(
+    '/issues/:issueRef/github/:id',
+    write,
+    guardIssue,
+    controller.unlink
+  )
+  router.get(
+    '/projects/:projectId/github',
+    read,
+    requireProjectAccessByMethod,
+    controller.getConfig
+  )
   router.put(
     '/projects/:projectId/github',
-    [requireInternalKey, requireModules('integrations')],
+    [
+      requireInternalKey,
+      requireModules('integrations'),
+      requireProjectAccessByMethod,
+    ],
     controller.saveConfig
   )
   router.put(

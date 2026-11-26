@@ -15,6 +15,7 @@ import { resolveUserStatus } from '../_lib/user-status.js'
 import type { OrgMember } from '@/types/users'
 
 import { MemberAvatar } from './member-avatar.js'
+import { MemberRoleActions } from './member-role-actions.js'
 
 function memberHref(id: string): string {
   return `/settings/users/${encodeURIComponent(id)}`
@@ -22,7 +23,17 @@ function memberHref(id: string): string {
 
 type PeopleRow = { membershipId:string; projectsAccess:boolean; memberType:'member'|'guest'|'unknown'; teams:Array<{id:string;name:string;key:string;role:string;sources:{sourceType:string;sourceId:string}[]}>; projects:Array<{id:string;name:string;role:string}> }
 
-export function UsersList({ members, people = [] }: { members: OrgMember[]; people?: PeopleRow[] }) {
+export function UsersList({
+  members,
+  people = [],
+  canManageMembers = false,
+  viewerMembershipId = null,
+}: {
+  members: OrgMember[]
+  people?: PeopleRow[]
+  canManageMembers?: boolean
+  viewerMembershipId?: string | null
+}) {
   const params = useParams()
   const searchParams = useSearchParams()
   const peopleByMembership = useMemo(() => new Map(people.map(person => [person.membershipId, person])), [people])
@@ -78,10 +89,14 @@ export function UsersList({ members, people = [] }: { members: OrgMember[]; peop
             { key: 'projectsAccess', header: 'Projects access' },
             { key: 'teams', header: 'Teams' },
             { key: 'projects', header: 'Project collaborations' },
+            ...(canManageMembers ? [{ key: 'actions', header: 'Manage' }] : []),
           ]}
         >
           {filteredRows.length === 0 ? (
-            <ProjectsTableEmpty colSpan={8} title="No users" />
+            <ProjectsTableEmpty
+              colSpan={canManageMembers ? 9 : 8}
+              title="No users"
+            />
           ) : (
             filteredRows.map((member) => {
               const name = memberName(member)
@@ -126,6 +141,14 @@ export function UsersList({ members, people = [] }: { members: OrgMember[]; peop
                   <td className="text-fg-muted text-[12.5px]">{projectsPerson ? (projectsPerson.projectsAccess ? 'Active' : 'No access') : 'Unavailable'}{projectsPerson?.memberType === 'guest' ? ' · Guest' : ''}</td>
                   <td className="text-fg-muted text-[12.5px]">{projectsPerson?.teams.length ? projectsPerson.teams.map(team => `${team.name} (${team.role})`).join(', ') : '—'}</td>
                   <td className="text-fg-muted text-[12.5px]">{projectsPerson?.projects.length ? projectsPerson.projects.map(project => `${project.name} (${project.role})`).join(', ') : '—'}</td>
+                  {canManageMembers ? (
+                    <td>
+                      <MemberRoleActions
+                        member={member}
+                        isSelf={member.id === viewerMembershipId}
+                      />
+                    </td>
+                  ) : null}
                 </tr>
               )
             })

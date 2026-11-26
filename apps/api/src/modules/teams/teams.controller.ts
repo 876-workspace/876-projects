@@ -48,7 +48,6 @@ function hasAccessModeRollout(
 ) {
   if (mode === 'open') return true
   return (
-    flags.has('projects_team_access_enforcement') &&
     flags.has('projects_issue_team_required') &&
     (mode === 'closed' || flags.has('projects_private_teams')) &&
     (mode === 'private' || flags.has('projects_closed_teams'))
@@ -216,7 +215,7 @@ export const peopleProjection = teamEndpoint(async (_req, res) => {
     teamsByMembership.set(row.membershipId, values)
   }
   const projectRows = membershipIds.length
-    ? await repository.prisma.projectCollaborator.findMany({
+    ? await repository.prisma.projectMember.findMany({
         where: {
           tenantId: principal.tenantId,
           membershipId: { in: membershipIds },
@@ -230,9 +229,14 @@ export const peopleProjection = teamEndpoint(async (_req, res) => {
     Array<{ id: string; name: string; role: string }>
   >()
   for (const row of projectRows) {
-    const values = projectsByMembership.get(row.membershipId) ?? []
-    values.push({ id: row.project.id, name: row.project.name, role: row.role })
-    projectsByMembership.set(row.membershipId, values)
+    const rowMembershipId = row.membershipId ?? ''
+    const values = projectsByMembership.get(rowMembershipId) ?? []
+    values.push({
+      id: row.project.id,
+      name: row.project.name,
+      role: row.role === 'member' ? 'editor' : row.role,
+    })
+    projectsByMembership.set(rowMembershipId, values)
   }
   const data = people.map((person) => ({
     membershipId: person.membershipId,

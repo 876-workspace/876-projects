@@ -54,10 +54,130 @@ describe('host service routes on the assembled Projects API', () => {
     expect(
       (
         await request(app)
-          .post('/v1/host/workspace/members/delete')
+          .post('/v1/host/workspace/members/nonexistent')
           .send(['org_1'])
       ).status
     ).toBe(404)
+  })
+
+  it('forwards workspace member mutations and invite operations to the identity provider', async () => {
+    const update = vi.fn().mockResolvedValue({
+      data: { object: 'organization_member', id: 'mem_2', role: 'admin' },
+      error: null,
+    })
+    const remove = vi.fn().mockResolvedValue({
+      data: { object: 'organization_member', id: 'mem_2', deleted: true },
+      error: null,
+    })
+    const invitesList = vi.fn().mockResolvedValue({
+      data: {
+        object: 'list',
+        data: [],
+        has_more: false,
+        url: '/organizations/org_1/invites',
+      },
+      error: null,
+    })
+    const invitesCreate = vi.fn().mockResolvedValue({
+      data: {
+        object: 'invite_token',
+        id: 'inv_1',
+        organization_id: 'org_1',
+        email: 'new@example.com',
+        role: 'member',
+        token: 'tok_secret',
+        url: 'https://enterprise.876.test/invite/tok_secret',
+        status: 'pending',
+        expires_at: 1_700_600_000,
+        source_app_id: 'app_projects',
+        created_at: 1_700_000_000,
+      },
+      error: null,
+    })
+    const invitesRevoke = vi.fn().mockResolvedValue({
+      data: {
+        object: 'invite_token',
+        id: 'inv_1',
+        organization_id: 'org_1',
+        email: 'new@example.com',
+        role: 'member',
+        status: 'revoked',
+        expires_at: 1_700_600_000,
+        source_app_id: 'app_projects',
+        created_at: 1_700_000_000,
+      },
+      error: null,
+    })
+    const factory = vi.fn().mockReturnValue({
+      members: { update, delete: remove },
+      invites: {
+        list: invitesList,
+        create: invitesCreate,
+        revoke: invitesRevoke,
+      },
+    })
+    setProvidersForTest({
+      identity: { ...providers.identity, createHostWorkspaceClient: factory },
+    })
+    const app = createApp()
+
+    const updateRes = await request(app)
+      .post('/v1/host/workspace/members/update')
+      .set('x-876-service-token', 'host')
+      .set('x-projects-user-token', 'user-session')
+      .send(['org_1', 'mem_2', { role: 'admin' }])
+    expect(updateRes.status).toBe(200)
+    expect(update).toHaveBeenCalledWith('org_1', 'mem_2', { role: 'admin' })
+
+    const deleteRes = await request(app)
+      .post('/v1/host/workspace/members/delete')
+      .set('x-876-service-token', 'host')
+      .set('x-projects-user-token', 'user-session')
+      .send(['org_1', 'mem_2'])
+    expect(deleteRes.status).toBe(200)
+    expect(remove).toHaveBeenCalledWith('org_1', 'mem_2')
+
+    const listRes = await request(app)
+      .post('/v1/host/workspace/invites/list')
+      .set('x-876-service-token', 'host')
+      .set('x-projects-user-token', 'user-session')
+      .send(['org_1'])
+    expect(listRes.status).toBe(200)
+    expect(invitesList).toHaveBeenCalledWith('org_1')
+
+    const createRes = await request(app)
+      .post('/v1/host/workspace/invites/create')
+      .set('x-876-service-token', 'host')
+      .set('x-projects-user-token', 'user-session')
+      .send([
+        'org_1',
+        {
+          email: 'new@example.com',
+          role: 'member',
+          source_app_slug: '876-projects',
+        },
+      ])
+    expect(createRes.status).toBe(200)
+    expect(invitesCreate).toHaveBeenCalledWith('org_1', {
+      email: 'new@example.com',
+      role: 'member',
+      source_app_slug: '876-projects',
+    })
+
+    const revokeRes = await request(app)
+      .post('/v1/host/workspace/invites/revoke')
+      .set('x-876-service-token', 'host')
+      .set('x-projects-user-token', 'user-session')
+      .send(['org_1', 'inv_1'])
+    expect(revokeRes.status).toBe(200)
+    expect(invitesRevoke).toHaveBeenCalledWith('org_1', 'inv_1')
+
+    const linkRes = await request(app)
+      .post('/v1/host/workspace/invites/link')
+      .set('x-876-service-token', 'host')
+      .set('x-projects-user-token', 'user-session')
+      .send(['org_1', 'inv_1'])
+    expect(linkRes.body.error?.code).toBe('invite/link-unavailable')
   })
 
   it('forwards the original session and organization without replacing user authority', async () => {

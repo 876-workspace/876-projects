@@ -131,20 +131,22 @@ export async function getProjectOverview(
     }),
     prisma.projectTeam.count({ where: { tenantId, projectId: row.id } }),
     prisma.projectMember.findMany({
-      where: { projectId: row.id },
+      where: { tenantId, projectId: row.id, userId: { not: null } },
       select: { userId: true, role: true },
       orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
       take: OVERVIEW_LIMITS.members,
     }),
-    prisma.projectMember.count({ where: { projectId: row.id } }),
-    prisma.projectCollaborator.findMany({
-      where: { tenantId, projectId: row.id },
+    prisma.projectMember.count({
+      where: { tenantId, projectId: row.id, userId: { not: null } },
+    }),
+    prisma.projectMember.findMany({
+      where: { tenantId, projectId: row.id, membershipId: { not: null } },
       select: { membershipId: true, role: true },
       orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
       take: OVERVIEW_LIMITS.collaborators,
     }),
-    prisma.projectCollaborator.count({
-      where: { tenantId, projectId: row.id },
+    prisma.projectMember.count({
+      where: { tenantId, projectId: row.id, membershipId: { not: null } },
     }),
     labels.listEntityLabels(
       tenantId,
@@ -210,8 +212,12 @@ export async function getProjectOverview(
         name: entry.team.name,
         role: entry.role as 'lead' | 'contributor',
       })),
-      members,
-      collaborators,
+      members: members
+        .filter((entry): entry is { userId: string; role: string } => entry.userId !== null)
+        .map((entry) => ({ userId: entry.userId, role: entry.role })),
+      collaborators: collaborators
+        .filter((entry): entry is { membershipId: string; role: string } => entry.membershipId !== null)
+        .map((entry) => ({ membershipId: entry.membershipId, role: entry.role })),
       labels: entityLabels.labels,
       progress: progress!,
       initiatives: memberOf.items,

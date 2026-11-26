@@ -54,7 +54,10 @@ export type ListIssuesOptions = {
   limit: number
   startingAfter?: string
   endingBefore?: string
+  readableProjectIds?: readonly string[]
   readableTeamIds?: readonly string[]
+  allowUnassignedWorkspace?: boolean
+  requireTeam?: boolean
   issueIds?: readonly string[]
   excludeIssueIds?: readonly string[]
 }
@@ -80,7 +83,10 @@ export type CountIssuesOptions = {
   includeDeleted: boolean
   includeArchived?: boolean
   creator?: string
+  readableProjectIds?: readonly string[]
   readableTeamIds?: readonly string[]
+  allowUnassignedWorkspace?: boolean
+  requireTeam?: boolean
   issueIds?: readonly string[]
   excludeIssueIds?: readonly string[]
 }
@@ -143,6 +149,8 @@ export type CreateEventParams = {
 
 export type UpdateIssueParams = {
   projectId?: string | null
+  number?: number
+  identifier?: string
   clientVisible?: boolean
   teamId?: string
   title?: string
@@ -240,6 +248,13 @@ export type TransactionRepo = {
     labelIds: string[]
   ) => Promise<void>
   updateIssue: (issueId: string, params: UpdateIssueParams) => Promise<IssueRow>
+  recordIdentifierAlias: (
+    tenantId: string,
+    issueId: string,
+    identifier: string,
+    createdAt: bigint
+  ) => Promise<void>
+  syncProjectIssueNumber: (tenantId: string, projectId: string) => Promise<void>
   teamIsActiveOnProject: (projectId: string, teamId: string) => Promise<boolean>
 }
 
@@ -278,7 +293,10 @@ export function buildWhereClause(
     includeDeleted?: boolean
     includeArchived?: boolean
     creator?: string
+    readableProjectIds?: readonly string[]
     readableTeamIds?: readonly string[]
+    allowUnassignedWorkspace?: boolean
+    requireTeam?: boolean
     issueIds?: readonly string[]
     excludeIssueIds?: readonly string[]
   }
@@ -365,8 +383,33 @@ export function buildWhereClause(
     })
   }
 
+  if (options.readableProjectIds !== undefined) {
+    const projectMatch = { projectId: { in: [...options.readableProjectIds] } }
+    if (options.allowUnassignedWorkspace !== false) {
+      andConditions.push({ OR: [projectMatch, { projectId: null }] })
+    } else if (options.readableTeamIds !== undefined) {
+      andConditions.push({
+        OR: [
+          projectMatch,
+          { projectId: null, teamId: { in: [...options.readableTeamIds] } },
+        ],
+      })
+    } else {
+      andConditions.push(projectMatch)
+    }
+  }
   if (options.readableTeamIds !== undefined) {
-    andConditions.push({ teamId: { in: [...options.readableTeamIds] } })
+    if (
+      options.requireTeam === true ||
+      (options.requireTeam === undefined &&
+        options.readableProjectIds === undefined)
+    ) {
+      andConditions.push({ teamId: { in: [...options.readableTeamIds] } })
+    } else {
+      andConditions.push({
+        OR: [{ teamId: null }, { teamId: { in: [...options.readableTeamIds] } }],
+      })
+    }
   }
   if (options.filter)
     andConditions.push(issueFilterToPrismaWhere(tenantId, options.filter))
@@ -733,8 +776,15 @@ export function createIssueTransaction(
           select: { id: true, key: true },
         })
         if (!team) return null
+        const allocation = await allocatePrefix(
+          txPrisma,
+          project.tenantId,
+          team.key,
+          { projectId: project.id, teamId: team.id }
+        )
+        if (!allocation) return null
         return {
-          ...(await allocatePrefix(txPrisma, project.tenantId, team.key)),
+          ...allocation,
           projectId: project.id,
           teamId: team.id,
         }
@@ -742,8 +792,10 @@ export function createIssueTransaction(
       const allocation = await allocatePrefix(
         txPrisma,
         project.tenantId,
-        project.key
+        project.key,
+        { projectId: project.id }
       )
+      if (!allocation) return null
       return { ...allocation, projectId: project.id }
     },
     allocateWorkspaceIssueNumber: async (tenantId: string, teamId?: string) => {
@@ -753,8 +805,12 @@ export function createIssueTransaction(
           select: { id: true, key: true },
         })
         if (!team) return null
+        const allocation = await allocatePrefix(txPrisma, tenantId, team.key, {
+          teamId: team.id,
+        })
+        if (!allocation) return null
         return {
-          ...(await allocatePrefix(txPrisma, tenantId, team.key)),
+          ...allocation,
           projectId: null,
           teamId: team.id,
         }
@@ -762,12 +818,14 @@ export function createIssueTransaction(
       const tenant = await txPrisma.tenant.findUniqueOrThrow({
         where: { id: tenantId },
       })
+      const allocation = await allocatePrefix(
+        txPrisma,
+        tenantId,
+        tenant.issuePrefix || 'ISS'
+      )
+      if (!allocation) return null
       return {
-        ...(await allocatePrefix(
-          txPrisma,
-          tenantId,
-          tenant.issuePrefix || 'ISS'
-        )),
+        ...allocation,
         projectId: null,
       }
     },
@@ -838,6 +896,92 @@ export function createIssueTransaction(
         include: { project: { select: { key: true } } },
       })
       return row as unknown as IssueRow
+    },
+    recordIdentifierAlias: async (
+      tenantId: string,
+      issueId: string,
+      identifier: string,
+      createdAt: bigint
+    ) => {
+      await txPrisma.issueIdentifierAlias.createMany({
+        data: [
+          {
+            id: generateId('issueIdentifierAlias'),
+            tenantId,
+            issueId,
+            identifier,
+            createdAt,
+          },
+        ],
+        skipDuplicates: true,
+      })
+    },
+    syncProjectIssueNumber: async (tenantId: string, projectId: string) => {
+      await txPrisma.$queryRaw`
+        WITH locked_project AS (
+          SELECT id, key, next_issue_number
+          FROM projects_projects
+          WHERE id = ${projectId} AND tenant_id = ${tenantId}
+          FOR UPDATE
+        ),
+        target_next AS (
+          SELECT
+            lp.id,
+            lp.key,
+            GREATEST(
+              1,
+              lp.next_issue_number,
+              COALESCE(
+                (SELECT MAX(number) + 1
+                 FROM projects_issues
+                 WHERE tenant_id = ${tenantId} AND project_id = ${projectId}),
+                1
+              ),
+              COALESCE(
+                (SELECT MAX(
+                   CASE
+                     WHEN substring(identifier FROM length(lp.key) + 2) ~ '^[0-9]{1,9}$'
+                     THEN substring(identifier FROM length(lp.key) + 2)::int
+                   END
+                 ) + 1
+                 FROM projects_issues
+                 WHERE tenant_id = ${tenantId}
+                   AND left(identifier, length(lp.key) + 1) = lp.key || '-'),
+                1
+              ),
+              COALESCE(
+                (SELECT MAX(
+                   CASE
+                     WHEN substring(identifier FROM length(lp.key) + 2) ~ '^[0-9]{1,9}$'
+                     THEN substring(identifier FROM length(lp.key) + 2)::int
+                   END
+                 ) + 1
+                 FROM projects_issue_identifier_aliases
+                 WHERE tenant_id = ${tenantId}
+                   AND left(identifier, length(lp.key) + 1) = lp.key || '-'),
+                1
+              )
+            )::int AS next_number
+          FROM locked_project lp
+        ),
+        synced_sequence AS (
+          INSERT INTO projects_issue_sequences (tenant_id, prefix, next_number)
+          SELECT ${tenantId}, key, next_number
+          FROM target_next
+          ON CONFLICT (tenant_id, prefix) DO UPDATE
+          SET next_number = GREATEST(projects_issue_sequences.next_number, EXCLUDED.next_number)
+          RETURNING next_number
+        ),
+        synced_project AS (
+          UPDATE projects_projects
+          SET next_issue_number = GREATEST(
+            next_issue_number,
+            COALESCE((SELECT next_number FROM synced_sequence), (SELECT next_number FROM target_next))
+          )
+          WHERE id = (SELECT id FROM locked_project)
+        )
+        SELECT 1
+      `
     },
     teamIsActiveOnProject: async (projectId: string, teamId: string) => {
       await txPrisma.$queryRaw`SELECT id FROM projects_projects WHERE id = ${projectId} FOR UPDATE`
@@ -927,20 +1071,283 @@ export async function listVisibleIssues(
 }
 import type { Prisma } from '../../db/generated/prisma/client.js'
 
-/** PostgreSQL upsert locks the prefix row until the Issue transaction commits. */
+type AllocationScope = {
+  projectId?: string
+  teamId?: string
+}
+
+/**
+ * Atomically allocates the next unused Issue number for `prefix`, keeping
+ * `projects_projects.next_issue_number` (and `projects_teams.next_issue_number`
+ * when Team-scoped) in step with the allocated counter. Never reuses numbers
+ * across moves, deletes, aliases, or bulk imports.
+ *
+ * Lock order matches `teamIsActiveOnProject`:
+ * `projects_projects` -> `projects_teams` -> `projects_issue_sequences`.
+ */
 async function allocatePrefix(
   tx: IssueTransactionClient,
   tenantId: string,
-  prefix: string
-) {
+  prefix: string,
+  scope: AllocationScope = {}
+): Promise<{ key: string; number: number } | null> {
+  const { projectId, teamId } = scope
+  if (projectId && teamId) {
+    const rows = await tx.$queryRaw<Array<{ number: number }>>`
+      WITH locked_project AS (
+        SELECT id, next_issue_number
+        FROM projects_projects
+        WHERE id = ${projectId} AND tenant_id = ${tenantId}
+        FOR UPDATE
+      ),
+      locked_team AS (
+        SELECT id, next_issue_number
+        FROM projects_teams
+        WHERE id = ${teamId}
+          AND tenant_id = ${tenantId}
+          AND EXISTS (SELECT 1 FROM locked_project)
+        FOR UPDATE
+      ),
+      floor_val AS (
+        SELECT GREATEST(
+          1,
+          lp.next_issue_number,
+          lt.next_issue_number,
+          COALESCE(
+            (SELECT MAX(number) + 1
+             FROM projects_issues
+             WHERE tenant_id = ${tenantId} AND project_id = ${projectId}),
+            1
+          ),
+          COALESCE(
+            (SELECT MAX(number) + 1
+             FROM projects_issues
+             WHERE tenant_id = ${tenantId} AND team_id = ${teamId}),
+            1
+          ),
+          COALESCE(
+            (SELECT MAX(
+               CASE
+                 WHEN substring(identifier FROM length(${prefix}) + 2) ~ '^[0-9]{1,9}$'
+                 THEN substring(identifier FROM length(${prefix}) + 2)::int
+               END
+             ) + 1
+             FROM projects_issues
+             WHERE tenant_id = ${tenantId}
+               AND left(identifier, length(${prefix}) + 1) = ${prefix} || '-'),
+            1
+          ),
+          COALESCE(
+            (SELECT MAX(
+               CASE
+                 WHEN substring(identifier FROM length(${prefix}) + 2) ~ '^[0-9]{1,9}$'
+                 THEN substring(identifier FROM length(${prefix}) + 2)::int
+               END
+             ) + 1
+             FROM projects_issue_identifier_aliases
+             WHERE tenant_id = ${tenantId}
+               AND left(identifier, length(${prefix}) + 1) = ${prefix} || '-'),
+            1
+          )
+        )::int AS min_next
+        FROM locked_project lp
+        CROSS JOIN locked_team lt
+      ),
+      allocated AS (
+        INSERT INTO projects_issue_sequences (tenant_id, prefix, next_number)
+        SELECT ${tenantId}, ${prefix}, floor_val.min_next + 1
+        FROM floor_val
+        ON CONFLICT (tenant_id, prefix) DO UPDATE
+        SET next_number = GREATEST(projects_issue_sequences.next_number, EXCLUDED.next_number - 1) + 1
+        RETURNING next_number - 1 AS number, next_number
+      ),
+      synced_project AS (
+        UPDATE projects_projects
+        SET next_issue_number = GREATEST(next_issue_number, (SELECT next_number FROM allocated))
+        WHERE id = (SELECT id FROM locked_project)
+          AND EXISTS (SELECT 1 FROM allocated)
+      ),
+      synced_team AS (
+        UPDATE projects_teams
+        SET next_issue_number = GREATEST(next_issue_number, (SELECT next_number FROM allocated))
+        WHERE id = (SELECT id FROM locked_team)
+          AND EXISTS (SELECT 1 FROM allocated)
+      )
+      SELECT number FROM allocated
+    `
+    const number = rows[0]?.number
+    return number === undefined ? null : { key: prefix, number }
+  }
+  if (projectId) {
+    const rows = await tx.$queryRaw<Array<{ number: number }>>`
+      WITH locked_project AS (
+        SELECT id, next_issue_number
+        FROM projects_projects
+        WHERE id = ${projectId} AND tenant_id = ${tenantId}
+        FOR UPDATE
+      ),
+      floor_val AS (
+        SELECT GREATEST(
+          1,
+          lp.next_issue_number,
+          COALESCE(
+            (SELECT MAX(number) + 1
+             FROM projects_issues
+             WHERE tenant_id = ${tenantId} AND project_id = ${projectId}),
+            1
+          ),
+          COALESCE(
+            (SELECT MAX(
+               CASE
+                 WHEN substring(identifier FROM length(${prefix}) + 2) ~ '^[0-9]{1,9}$'
+                 THEN substring(identifier FROM length(${prefix}) + 2)::int
+               END
+             ) + 1
+             FROM projects_issues
+             WHERE tenant_id = ${tenantId}
+               AND left(identifier, length(${prefix}) + 1) = ${prefix} || '-'),
+            1
+          ),
+          COALESCE(
+            (SELECT MAX(
+               CASE
+                 WHEN substring(identifier FROM length(${prefix}) + 2) ~ '^[0-9]{1,9}$'
+                 THEN substring(identifier FROM length(${prefix}) + 2)::int
+               END
+             ) + 1
+             FROM projects_issue_identifier_aliases
+             WHERE tenant_id = ${tenantId}
+               AND left(identifier, length(${prefix}) + 1) = ${prefix} || '-'),
+            1
+          )
+        )::int AS min_next
+        FROM locked_project lp
+      ),
+      allocated AS (
+        INSERT INTO projects_issue_sequences (tenant_id, prefix, next_number)
+        SELECT ${tenantId}, ${prefix}, floor_val.min_next + 1
+        FROM floor_val
+        ON CONFLICT (tenant_id, prefix) DO UPDATE
+        SET next_number = GREATEST(projects_issue_sequences.next_number, EXCLUDED.next_number - 1) + 1
+        RETURNING next_number - 1 AS number, next_number
+      ),
+      synced_project AS (
+        UPDATE projects_projects
+        SET next_issue_number = GREATEST(next_issue_number, (SELECT next_number FROM allocated))
+        WHERE id = (SELECT id FROM locked_project)
+          AND EXISTS (SELECT 1 FROM allocated)
+      )
+      SELECT number FROM allocated
+    `
+    const number = rows[0]?.number
+    return number === undefined ? null : { key: prefix, number }
+  }
+  if (teamId) {
+    const rows = await tx.$queryRaw<Array<{ number: number }>>`
+      WITH locked_team AS (
+        SELECT id, next_issue_number
+        FROM projects_teams
+        WHERE id = ${teamId} AND tenant_id = ${tenantId}
+        FOR UPDATE
+      ),
+      floor_val AS (
+        SELECT GREATEST(
+          1,
+          lt.next_issue_number,
+          COALESCE(
+            (SELECT MAX(number) + 1
+             FROM projects_issues
+             WHERE tenant_id = ${tenantId} AND team_id = ${teamId}),
+            1
+          ),
+          COALESCE(
+            (SELECT MAX(
+               CASE
+                 WHEN substring(identifier FROM length(${prefix}) + 2) ~ '^[0-9]{1,9}$'
+                 THEN substring(identifier FROM length(${prefix}) + 2)::int
+               END
+             ) + 1
+             FROM projects_issues
+             WHERE tenant_id = ${tenantId}
+               AND left(identifier, length(${prefix}) + 1) = ${prefix} || '-'),
+            1
+          ),
+          COALESCE(
+            (SELECT MAX(
+               CASE
+                 WHEN substring(identifier FROM length(${prefix}) + 2) ~ '^[0-9]{1,9}$'
+                 THEN substring(identifier FROM length(${prefix}) + 2)::int
+               END
+             ) + 1
+             FROM projects_issue_identifier_aliases
+             WHERE tenant_id = ${tenantId}
+               AND left(identifier, length(${prefix}) + 1) = ${prefix} || '-'),
+            1
+          )
+        )::int AS min_next
+        FROM locked_team lt
+      ),
+      allocated AS (
+        INSERT INTO projects_issue_sequences (tenant_id, prefix, next_number)
+        SELECT ${tenantId}, ${prefix}, floor_val.min_next + 1
+        FROM floor_val
+        ON CONFLICT (tenant_id, prefix) DO UPDATE
+        SET next_number = GREATEST(projects_issue_sequences.next_number, EXCLUDED.next_number - 1) + 1
+        RETURNING next_number - 1 AS number, next_number
+      ),
+      synced_team AS (
+        UPDATE projects_teams
+        SET next_issue_number = GREATEST(next_issue_number, (SELECT next_number FROM allocated))
+        WHERE id = (SELECT id FROM locked_team)
+          AND EXISTS (SELECT 1 FROM allocated)
+      )
+      SELECT number FROM allocated
+    `
+    const number = rows[0]?.number
+    return number === undefined ? null : { key: prefix, number }
+  }
   const rows = await tx.$queryRaw<Array<{ number: number }>>`
-    INSERT INTO projects_issue_sequences (tenant_id, prefix, next_number)
-    VALUES (${tenantId}, ${prefix}, 2)
-    ON CONFLICT (tenant_id, prefix) DO UPDATE
-    SET next_number = projects_issue_sequences.next_number + 1
-    RETURNING next_number - 1 AS number
+    WITH floor_val AS (
+      SELECT GREATEST(
+        1,
+        COALESCE(
+          (SELECT MAX(
+             CASE
+               WHEN substring(identifier FROM length(${prefix}) + 2) ~ '^[0-9]{1,9}$'
+               THEN substring(identifier FROM length(${prefix}) + 2)::int
+             END
+           ) + 1
+           FROM projects_issues
+           WHERE tenant_id = ${tenantId}
+             AND left(identifier, length(${prefix}) + 1) = ${prefix} || '-'),
+          1
+        ),
+        COALESCE(
+          (SELECT MAX(
+             CASE
+               WHEN substring(identifier FROM length(${prefix}) + 2) ~ '^[0-9]{1,9}$'
+               THEN substring(identifier FROM length(${prefix}) + 2)::int
+             END
+           ) + 1
+           FROM projects_issue_identifier_aliases
+           WHERE tenant_id = ${tenantId}
+             AND left(identifier, length(${prefix}) + 1) = ${prefix} || '-'),
+          1
+        )
+      )::int AS min_next
+    ),
+    allocated AS (
+      INSERT INTO projects_issue_sequences (tenant_id, prefix, next_number)
+      SELECT ${tenantId}, ${prefix}, floor_val.min_next + 1
+      FROM floor_val
+      ON CONFLICT (tenant_id, prefix) DO UPDATE
+      SET next_number = GREATEST(projects_issue_sequences.next_number, EXCLUDED.next_number - 1) + 1
+      RETURNING next_number - 1 AS number
+    )
+    SELECT number FROM allocated
   `
-  return { key: prefix, number: rows[0]!.number }
+  const number = rows[0]?.number
+  return number === undefined ? null : { key: prefix, number }
 }
 
 /** Import repair only: enriches missing type references without changing Issue semantics. */
@@ -1192,5 +1599,87 @@ export async function removeLabelsForGroupKeepLatest(
       metadata: { reason: 'label-group-keep-latest' },
       createdAt: input.createdAt,
     })),
+  })
+}
+
+/** Temporarily clear releaseId on moving Issues before updating projects_releases. */
+export async function clearProjectIssueReleasesInTx(
+  tx: IssueTransactionClient,
+  tenantId: string,
+  issueIds: readonly string[]
+): Promise<void> {
+  if (issueIds.length === 0) return
+  await tx.issue.updateMany({
+    where: { tenantId, id: { in: [...issueIds] } },
+    data: { releaseId: null },
+  })
+}
+
+/**
+ * Move an Issue to a target Project with a fresh monotonic identifier, preserving
+ * both old and new identifiers as aliases and recording the identifier-changed event.
+ */
+export async function rekeyMovedProjectIssueInTx(
+  tx: IssueTransactionClient,
+  input: {
+    tenantId: string
+    issueId: string
+    fromIdentifier: string
+    toProjectId: string
+    toNumber: number
+    toIdentifier: string
+    releaseId?: string
+    actorId: string
+    now: bigint
+  }
+): Promise<void> {
+  // Insert old identifier alias BEFORE updating projects_issues to satisfy
+  // the PostgreSQL projects_issue_identity_immutable() trigger.
+  await tx.issueIdentifierAlias.createMany({
+    data: [
+      {
+        id: generateId('issueIdentifierAlias'),
+        tenantId: input.tenantId,
+        issueId: input.issueId,
+        identifier: input.fromIdentifier,
+        createdAt: input.now,
+      },
+    ],
+    skipDuplicates: true,
+  })
+  await tx.issue.update({
+    where: { id: input.issueId },
+    data: {
+      projectId: input.toProjectId,
+      number: input.toNumber,
+      identifier: input.toIdentifier,
+      ...(input.releaseId ? { releaseId: input.releaseId } : {}),
+      updatedAt: input.now,
+    },
+  })
+  await tx.issueIdentifierAlias.createMany({
+    data: [
+      {
+        id: generateId('issueIdentifierAlias'),
+        tenantId: input.tenantId,
+        issueId: input.issueId,
+        identifier: input.toIdentifier,
+        createdAt: input.now,
+      },
+    ],
+    skipDuplicates: true,
+  })
+  await tx.issueEvent.create({
+    data: {
+      id: generateId('issueEvent'),
+      tenantId: input.tenantId,
+      issueId: input.issueId,
+      actorType: 'system',
+      actorId: input.actorId,
+      type: 'identifier-changed',
+      fromValue: input.fromIdentifier,
+      toValue: input.toIdentifier,
+      createdAt: input.now,
+    },
   })
 }

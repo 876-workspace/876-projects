@@ -1,6 +1,7 @@
 import { Router } from 'express'
 import { requireInternalKeyOrSession } from '../../http/session-auth.js'
-import { resolveTeamContext } from './teams.controller.js'
+import { requireProjectAccess } from '../software/project-access.js'
+import { resolvePeopleContext } from './teams.controller.js'
 import * as controller from './project-collaborators.controller.js'
 
 export function createProjectCollaboratorsRouter(): Router {
@@ -11,7 +12,8 @@ export function createProjectCollaboratorsRouter(): Router {
       module: 'projects',
       permission: 'projects.view',
     }),
-    resolveTeamContext,
+    requireProjectAccess('read'),
+    resolvePeopleContext,
     controller.list
   )
   router.post(
@@ -20,7 +22,8 @@ export function createProjectCollaboratorsRouter(): Router {
       module: 'projects',
       permission: 'projects.edit',
     }),
-    resolveTeamContext,
+    requireProjectAccess('write'),
+    resolvePeopleContext,
     controller.add
   )
   router.patch(
@@ -29,7 +32,8 @@ export function createProjectCollaboratorsRouter(): Router {
       module: 'projects',
       permission: 'projects.edit',
     }),
-    resolveTeamContext,
+    requireProjectAccess('write'),
+    resolvePeopleContext,
     controller.update
   )
   router.delete(
@@ -38,7 +42,8 @@ export function createProjectCollaboratorsRouter(): Router {
       module: 'projects',
       permission: 'projects.edit',
     }),
-    resolveTeamContext,
+    requireProjectAccess('write'),
+    resolvePeopleContext,
     controller.remove
   )
   return router

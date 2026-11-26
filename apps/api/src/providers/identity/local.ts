@@ -65,6 +65,9 @@ export const identityLocal: IdentityProvider = {
         userId,
         organizationId,
         appId: LOCAL_APP_ID,
+        membershipId: membership.id,
+        organizationRole: membership.role,
+        memberType: membership.memberType === 'guest' ? 'guest' : 'member',
         permissions: membership.permissions,
         modules: (await repository.modules(organizationId)).map(
           (row) => row.key

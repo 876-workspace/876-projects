@@ -15,10 +15,12 @@ const mocks = vi.hoisted(() => ({
   entityById: vi.fn(),
   entityByKey: vi.fn(),
   preferences: vi.fn(),
-  identity: vi.fn(),
+  people: vi.fn(),
+  flags: vi.fn(),
   read: vi.fn(),
   edit: vi.fn(),
   teams: vi.fn(),
+  projectMember: vi.fn(),
 }))
 vi.mock('../docs.gaps.js', () => ({ computeDocsGaps: mocks.compute }))
 vi.mock('../../tenants/index.js', () => ({ resolveTenant: mocks.tenant }))
@@ -30,8 +32,9 @@ vi.mock('../../software/index.js', () => ({
 vi.mock('../../preferences/index.js', () => ({
   resolveForProject: mocks.preferences,
 }))
-vi.mock('../../issues/issue-team-authorization.js', () => ({
-  resolveIssueTeamIdentity: mocks.identity,
+vi.mock('../../../platform/team-identity.js', () => ({
+  loadCoreTeamPeople: mocks.people,
+  resolveTeamFlags: mocks.flags,
 }))
 vi.mock('../../teams/index.js', () => ({
   canReadTeamIssue: mocks.read,
@@ -39,7 +42,17 @@ vi.mock('../../teams/index.js', () => ({
   TeamOperationError: class extends Error {},
 }))
 vi.mock('../../../db/index.js', () => ({
-  prisma: { projectTeam: { findMany: mocks.teams } },
+  prisma: {
+    project: {
+      findFirst: vi.fn(async () => ({
+        id: 'project-id',
+        tenantId: 'tenant',
+        visibility: 'organization',
+      })),
+    },
+    projectMember: { findFirst: mocks.projectMember },
+    projectTeam: { findMany: mocks.teams, count: vi.fn(async () => 1) },
+  },
 }))
 
 import { errorHandler } from '../../../http/error-handler.js'
@@ -98,7 +111,10 @@ function request(path = 'gaps', query = '', authenticated = true) {
     req.method = path === 'check' ? 'POST' : 'GET'
     req.url = `/v1/organizations/org/projects/project/docs/${path}${query}`
     req.headers = authenticated
-      ? { 'x-876-service-token': 'scoped-test-token' }
+      ? {
+          'x-876-service-token': 'scoped-test-token',
+          'x-actor-membership-id': 'mem_human',
+        }
       : {}
     const res = new ServerResponse(req)
     vi.spyOn(res, 'end').mockImplementation((chunk?: unknown) => {
@@ -115,18 +131,30 @@ function request(path = 'gaps', query = '', authenticated = true) {
 beforeEach(() => {
   vi.resetAllMocks()
   mocks.tenant.mockResolvedValue({ id: 'tenant' })
-  mocks.project.mockResolvedValue({ id: 'project-id' })
+  mocks.project.mockResolvedValue({
+    id: 'project-id',
+    tenantId: 'tenant',
+    visibility: 'organization',
+  })
   mocks.entityById.mockResolvedValue(null)
   mocks.entityByKey.mockResolvedValue({ id: 'entity' })
   mocks.preferences.mockResolvedValue([
     { key: 'docs.depth', value: 'extensive' },
   ])
   mocks.compute.mockResolvedValue(result)
-  mocks.identity.mockResolvedValue({
-    tenantId: 'tenant',
-    principal: { kind: 'human' },
-    flags: new Set(),
-  })
+  mocks.people.mockResolvedValue([
+    {
+      membershipId: 'mem_human',
+      userId: 'usr_human',
+      organizationRole: 'staff',
+      status: 'active',
+      memberType: 'member',
+      projectsAccess: true,
+      permissions: ['projects.view', 'docs.maintain'],
+    },
+  ])
+  mocks.flags.mockResolvedValue(new Set())
+  mocks.projectMember.mockResolvedValue(null)
   mocks.teams.mockResolvedValue([{ teamId: 'team' }])
   mocks.read.mockResolvedValue(true)
   mocks.edit.mockResolvedValue(true)

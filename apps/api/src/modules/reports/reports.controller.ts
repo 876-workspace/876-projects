@@ -1,7 +1,13 @@
 import type { Request, Response } from 'express'
 
 import { sendProjectsList, sendProjectsResult } from '../../http/result.js'
+import {
+  getRequestProjectAccessScope,
+  resolveProjectActor,
+  resolveProjectScope,
+} from '../software/project-access.js'
 import * as service from './reports.service.js'
+import type { ReportReadAccess } from './reports.repository.js'
 import * as deliveryReportService from './delivery-report.service.js'
 import {
   toCsv,
@@ -32,16 +38,64 @@ function wantsCsv(query: { format?: string }): boolean {
   return query.format === 'csv'
 }
 
-function readableTeamIds(res: Response): string[] | undefined {
+function readableProjectIds(res: Response): string[] | undefined {
+  const scope = getRequestProjectAccessScope(res)
+  return scope && !scope.unrestricted ? [...scope.readableIds] : undefined
+}
+
+async function ensureRequestedProjectReadable(
+  req: Request,
+  res: Response,
+  organizationId: string,
+  projectId: string | undefined
+): Promise<boolean> {
+  if (!projectId) return true
+  const scope = getRequestProjectAccessScope(res)
+  if (!scope || scope.unrestricted) return true
+  const actor = await resolveProjectActor(req, res)
+  const resolved = await resolveProjectScope(
+    organizationId,
+    projectId,
+    actor,
+    'read'
+  )
+  if (resolved.error) {
+    sendProjectsResult(res, { data: null, error: resolved.error })
+    return false
+  }
+  return true
+}
+
+function reportReadAccess(res: Response): ReportReadAccess | undefined {
   const context = (res.locals as Record<string, unknown>).issueTeamAccess as
-    { readableTeamIds?: string[] } | undefined
-  return context?.readableTeamIds
+    | { readableTeamIds?: string[] }
+    | undefined
+  const projects = readableProjectIds(res)
+  const teams = context?.readableTeamIds
+  if (projects === undefined && teams === undefined) return undefined
+  return {
+    ...(projects !== undefined ? { readableProjectIds: projects } : {}),
+    ...(teams !== undefined ? { readableTeamIds: teams } : {}),
+  }
 }
 
 export async function getAiResults(req: Request, res: Response) {
   const params = organizationParamsSchema.parse(req.params)
   const query = aiDeliveryReportQuerySchema.parse(req.query)
-  const result = await service.getAiResults(params.organizationId, query)
+  if (
+    !(await ensureRequestedProjectReadable(
+      req,
+      res,
+      params.organizationId,
+      query.projectId
+    ))
+  )
+    return
+  const projectScope = readableProjectIds(res)
+  const result =
+    projectScope !== undefined
+      ? await service.getAiResults(params.organizationId, query, projectScope)
+      : await service.getAiResults(params.organizationId, query)
   if (wantsCsv(query) && !result.error) {
     const headers = [
       'modelKey',
@@ -69,7 +123,20 @@ export async function getAiResults(req: Request, res: Response) {
 export async function getAiOverview(req: Request, res: Response) {
   const params = organizationParamsSchema.parse(req.params)
   const query = aiDeliveryReportQuerySchema.parse(req.query)
-  const result = await service.getAiOverview(params.organizationId, query)
+  if (
+    !(await ensureRequestedProjectReadable(
+      req,
+      res,
+      params.organizationId,
+      query.projectId
+    ))
+  )
+    return
+  const projectScope = readableProjectIds(res)
+  const result =
+    projectScope !== undefined
+      ? await service.getAiOverview(params.organizationId, query, projectScope)
+      : await service.getAiOverview(params.organizationId, query)
   if (wantsCsv(query) && !result.error)
     return res
       .type('text/csv')
@@ -80,11 +147,25 @@ export async function getAiOverview(req: Request, res: Response) {
 export async function getAiUsage(req: Request, res: Response) {
   const params = aiDeliveryUsageParamsSchema.parse(req.params)
   const query = aiDeliveryReportQuerySchema.parse(req.query)
-  const result = await service.getAiUsage(
-    params.organizationId,
-    query,
-    params.dimension
+  if (
+    !(await ensureRequestedProjectReadable(
+      req,
+      res,
+      params.organizationId,
+      query.projectId
+    ))
   )
+    return
+  const projectScope = readableProjectIds(res)
+  const result =
+    projectScope !== undefined
+      ? await service.getAiUsage(
+          params.organizationId,
+          query,
+          params.dimension,
+          projectScope
+        )
+      : await service.getAiUsage(params.organizationId, query, params.dimension)
   if (wantsCsv(query) && !result.error) {
     const rows = result.data.rows
     const headers = [
@@ -116,7 +197,24 @@ export async function getAiUsage(req: Request, res: Response) {
 export async function getAiOrchestration(req: Request, res: Response) {
   const params = organizationParamsSchema.parse(req.params)
   const query = aiDeliveryReportQuerySchema.parse(req.query)
-  const result = await service.getAiOrchestration(params.organizationId, query)
+  if (
+    !(await ensureRequestedProjectReadable(
+      req,
+      res,
+      params.organizationId,
+      query.projectId
+    ))
+  )
+    return
+  const projectScope = readableProjectIds(res)
+  const result =
+    projectScope !== undefined
+      ? await service.getAiOrchestration(
+          params.organizationId,
+          query,
+          projectScope
+        )
+      : await service.getAiOrchestration(params.organizationId, query)
   if (wantsCsv(query) && !result.error) {
     const rows: Array<Array<string | number | null>> = Object.entries(
       result.data.totals
@@ -137,7 +235,20 @@ export async function getAiOrchestration(req: Request, res: Response) {
 export async function getAiRetries(req: Request, res: Response) {
   const params = organizationParamsSchema.parse(req.params)
   const query = aiDeliveryReportQuerySchema.parse(req.query)
-  const result = await service.getAiRetries(params.organizationId, query)
+  if (
+    !(await ensureRequestedProjectReadable(
+      req,
+      res,
+      params.organizationId,
+      query.projectId
+    ))
+  )
+    return
+  const projectScope = readableProjectIds(res)
+  const result =
+    projectScope !== undefined
+      ? await service.getAiRetries(params.organizationId, query, projectScope)
+      : await service.getAiRetries(params.organizationId, query)
   if (wantsCsv(query) && !result.error) {
     const headers = [
       'modelKey',
@@ -161,10 +272,19 @@ export async function getAiRetries(req: Request, res: Response) {
 export async function getWorkReport(req: Request, res: Response) {
   const params = organizationParamsSchema.parse(req.params)
   const query = workReportQuerySchema.parse(req.query)
+  if (
+    !(await ensureRequestedProjectReadable(
+      req,
+      res,
+      params.organizationId,
+      query.projectId
+    ))
+  )
+    return
   const result = await service.getWorkReport(
     params.organizationId,
     query,
-    readableTeamIds(res)
+    reportReadAccess(res)
   )
   if (wantsCsv(query)) {
     if (result.error !== null) return sendProjectsResult(res, result)
@@ -178,7 +298,7 @@ export async function getHealthReport(req: Request, res: Response) {
   const query = healthReportQuerySchema.parse(req.query)
   const result = await service.getHealthReport(
     params.organizationId,
-    readableTeamIds(res)
+    reportReadAccess(res)
   )
   if (wantsCsv(query)) {
     if (result.error !== null) return sendProjectsResult(res, result)
@@ -190,10 +310,19 @@ export async function getHealthReport(req: Request, res: Response) {
 export async function getTimeReport(req: Request, res: Response) {
   const params = organizationParamsSchema.parse(req.params)
   const query = timeReportQuerySchema.parse(req.query)
+  if (
+    !(await ensureRequestedProjectReadable(
+      req,
+      res,
+      params.organizationId,
+      query.projectId
+    ))
+  )
+    return
   const result = await service.getTimeReport(
     params.organizationId,
     query,
-    readableTeamIds(res)
+    reportReadAccess(res)
   )
   if (wantsCsv(query)) {
     if (result.error !== null) return sendProjectsResult(res, result)
@@ -208,7 +337,7 @@ export async function getBudgetVarianceReport(req: Request, res: Response) {
   const result = await service.getBudgetVarianceReport(
     params.organizationId,
     query,
-    readableTeamIds(res)
+    reportReadAccess(res)
   )
   if (wantsCsv(query)) {
     if (result.error !== null) return sendProjectsResult(res, result)
@@ -226,7 +355,7 @@ export async function getWorkloadReport(req: Request, res: Response) {
   const result = await service.getWorkloadReport(
     params.organizationId,
     query,
-    readableTeamIds(res)
+    reportReadAccess(res)
   )
   if (wantsCsv(query)) {
     if (result.error !== null) return sendProjectsResult(res, result)
@@ -241,10 +370,19 @@ export async function getWorkloadReport(req: Request, res: Response) {
 export async function getDeliveryReport(req: Request, res: Response) {
   const params = organizationParamsSchema.parse(req.params)
   const query = deliveryReportQuerySchema.parse(req.query)
+  if (
+    !(await ensureRequestedProjectReadable(
+      req,
+      res,
+      params.organizationId,
+      query.projectId
+    ))
+  )
+    return
   const result = await deliveryReportService.getDeliveryReport(
     params.organizationId,
     query,
-    readableTeamIds(res)
+    reportReadAccess(res)
   )
   if (wantsCsv(query)) {
     if (result.error !== null) return sendProjectsResult(res, result)

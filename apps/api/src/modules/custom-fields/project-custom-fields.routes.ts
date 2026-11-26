@@ -1,6 +1,7 @@
 import { Router } from 'express'
 
 import { requireInternalKey } from '../../http/internal-auth.js'
+import { requireProjectAccess } from '../software/project-access.js'
 import * as controller from './project-custom-fields.controller.js'
 
 export function createProjectCustomFieldsRouter(): Router {
@@ -36,11 +37,13 @@ export function createProjectCustomFieldValuesRouter(): Router {
   router.get(
     '/:projectId/custom-field-values',
     requireInternalKey,
+    requireProjectAccess('read'),
     controller.listCustomFieldValues
   )
   router.put(
     '/:projectId/custom-field-values',
     requireInternalKey,
+    requireProjectAccess('write'),
     controller.setCustomFieldValues
   )
 

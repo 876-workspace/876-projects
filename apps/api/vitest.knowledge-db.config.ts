@@ -14,6 +14,8 @@ export default defineConfig({
     include: [
       'src/modules/software/knowledge.integration.test.ts',
       'src/modules/delivery/__tests__/delivery.one-brief.integration.test.ts',
+      'src/http/__tests__/project-access-matrix.integration.test.ts',
+      'src/scripts/__tests__/merge-comm-cloud-into-proj.integration.test.ts',
     ],
     maxWorkers: 1,
     env: {

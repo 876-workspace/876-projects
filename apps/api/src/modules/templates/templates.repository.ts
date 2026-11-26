@@ -406,7 +406,7 @@ export async function instantiateInTransaction(
         updateCadence: input.project.updateCadence ?? 'off',
         startDate: nullableToDbUnixSeconds(input.project.startDate),
         targetDate: nullableToDbUnixSeconds(input.project.targetDate),
-        nextIssueNumber: input.plan.workItems.length + 1,
+        nextIssueNumber: 1,
         defaultWorkItemTypeId: input.project.defaultWorkItemTypeId,
         position: 0,
         createdAt: input.now,

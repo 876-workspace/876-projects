@@ -206,7 +206,7 @@ try {
   )
   await collaboratorService.remove(projectEditor, 'pnew', 'm1')
   assert.equal(
-    await prisma.projectCollaborator.count({
+    await prisma.projectMember.count({
       where: { projectId: 'pnew', membershipId: 'm1' },
     }),
     0

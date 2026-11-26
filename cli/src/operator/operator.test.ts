@@ -296,6 +296,32 @@ describe('projects and labels', () => {
     expect(lines).toEqual(['WEB Web [planned]'])
   })
 
+  it('forwards the signed-in operator userId when creating a project', async () => {
+    const create = vi.fn().mockResolvedValue(
+      ok({ id: 'prj_2', key: 'INV', name: 'Inventory', status: 'planned' })
+    )
+    const lines: string[] = []
+    const api = {
+      organizationId: 'org_1',
+      userId: 'usr_operator_1',
+      projects: { projects: { create } },
+      launch: {},
+    } as unknown as DelegationApi
+    const code = await commandOperator(
+      { homeDir: '/nonexistent' } as HostEnvironment,
+      { log: (line) => lines.push(line) },
+      'projects',
+      ['create', '--name', 'Inventory'],
+      api
+    )
+    expect(code).toBe(0)
+    expect(create).toHaveBeenCalledWith(
+      'org_1',
+      { name: 'Inventory' },
+      { actorUserId: 'usr_operator_1' }
+    )
+  })
+
   it('rejects a bad status and date', async () => {
     const create = vi.fn()
     const { run } = harness({ projects: { create } })

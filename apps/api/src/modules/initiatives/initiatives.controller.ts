@@ -3,6 +3,11 @@ import type { Request, Response } from 'express'
 import { sendProjectsList, sendProjectsResult } from '../../http/result.js'
 import { getSessionUserId } from '../../http/session-auth.js'
 import type { ProjectActor } from '../projects/project-activity.js'
+import {
+  getRequestProjectAccessScope,
+  resolveProjectActor,
+  resolveProjectScope,
+} from '../software/project-access.js'
 import * as links from './initiative-projects.service.js'
 import * as rollups from './initiative-rollup.service.js'
 import {
@@ -23,6 +28,8 @@ import {
 } from './initiatives.schemas.js'
 import * as service from './initiatives.service.js'
 
+const SYNTHETIC_OPERATOR_USER_IDS = new Set(['local-operator'])
+
 /** Session Users act as themselves; trusted callers may attest an agent or system actor. */
 function actorOf(req: Request, res: Response): ProjectActor {
   const userId = getSessionUserId(res)
@@ -31,6 +38,30 @@ function actorOf(req: Request, res: Response): ProjectActor {
   if (type === 'agent' || type === 'system')
     return { type, id: req.header('x-issue-actor-id')?.trim() || null }
   return { type: 'system', id: null }
+}
+
+function creatorOf(
+  req: Request,
+  res: Response
+): { userId?: string; membershipId?: string } | undefined {
+  const sessionUserId = getSessionUserId(res)
+  if (sessionUserId) return { userId: sessionUserId }
+  const actorUserId = req.header('x-actor-user-id')?.trim()
+  const actorMembershipId = req.header('x-actor-membership-id')?.trim()
+  if (actorUserId || actorMembershipId) {
+    return {
+      ...(actorUserId ? { userId: actorUserId } : {}),
+      ...(actorMembershipId ? { membershipId: actorMembershipId } : {}),
+    }
+  }
+  const authUserId =
+    typeof res.locals.projectsAuth?.userId === 'string'
+      ? res.locals.projectsAuth.userId.trim()
+      : ''
+  if (authUserId && !SYNTHETIC_OPERATOR_USER_IDS.has(authUserId)) {
+    return { userId: authUserId }
+  }
+  return undefined
 }
 
 const base = (organizationId: string) =>
@@ -122,7 +153,11 @@ export async function retrieveRollup(req: Request, res: Response) {
   const params = initiativeParamsSchema.parse(req.params)
   return sendProjectsResult(
     res,
-    await rollups.retrieveRollup(params.organizationId, params.initiativeId)
+    await rollups.retrieveRollup(
+      params.organizationId,
+      params.initiativeId,
+      getRequestProjectAccessScope(res)
+    )
   )
 }
 
@@ -131,7 +166,11 @@ export async function listRollups(req: Request, res: Response) {
   const query = rollupBatchQuerySchema.parse(req.query)
   return sendProjectsList(
     res,
-    await rollups.listRollups(params.organizationId, query.ids),
+    await rollups.listRollups(
+      params.organizationId,
+      query.ids,
+      getRequestProjectAccessScope(res)
+    ),
     `${base(params.organizationId)}/rollups`
   )
 }
@@ -139,9 +178,23 @@ export async function listRollups(req: Request, res: Response) {
 export async function listProjects(req: Request, res: Response) {
   const params = initiativeParamsSchema.parse(req.params)
   const query = listChildrenQuerySchema.parse(req.query)
+  const scope = getRequestProjectAccessScope(res)
+  const result = await links.listProjects(
+    params.organizationId,
+    params.initiativeId,
+    query
+  )
+  if (result.error === null && scope && !scope.unrestricted) {
+    result.data = {
+      ...result.data,
+      items: result.data.items.filter((item) =>
+        scope.readableIds.has(item.projectId)
+      ),
+    }
+  }
   return sendProjectsList(
     res,
-    await links.listProjects(params.organizationId, params.initiativeId, query),
+    result,
     `${base(params.organizationId)}/${params.initiativeId}/projects`
   )
 }
@@ -149,6 +202,14 @@ export async function listProjects(req: Request, res: Response) {
 export async function attachProject(req: Request, res: Response) {
   const params = initiativeParamsSchema.parse(req.params)
   const body = attachProjectBodySchema.parse(req.body)
+  const actor = await resolveProjectActor(req, res)
+  const checked = await resolveProjectScope(
+    params.organizationId,
+    body.projectId,
+    actor,
+    'write'
+  )
+  if (checked.error) return sendProjectsResult(res, { data: null, error: checked.error })
   return sendProjectsResult(
     res,
     await links.attachProject(
@@ -197,7 +258,8 @@ export async function createProject(req: Request, res: Response) {
       params.organizationId,
       params.initiativeId,
       body,
-      actorOf(req, res)
+      actorOf(req, res),
+      creatorOf(req, res)
     ),
     201
   )

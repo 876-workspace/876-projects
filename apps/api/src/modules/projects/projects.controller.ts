@@ -6,9 +6,9 @@ import { sendProjectsList, sendProjectsResult } from '../../http/result.js'
 import { getSessionUserId } from '../../http/session-auth.js'
 import {
   actorFromRequest,
-  canReadProject,
-  canWriteProject,
-} from '../software/knowledge.actor.js'
+  evaluateProjectAccess,
+  resolveProjectActor,
+} from '../software/project-access.js'
 import * as labels from '../labels/index.js'
 import * as tenants from '../tenants/index.js'
 import type { ProjectActor } from './project-activity.js'
@@ -37,6 +37,8 @@ import { getProjectVerificationRollup } from './project-verification.service.js'
 import * as service from './projects.service.js'
 import { projectIdentityBackfillInputSchema } from '@876/projects/project-identity'
 
+const SYNTHETIC_OPERATOR_USER_IDS = new Set(['local-operator'])
+
 /** Session Users act as themselves; trusted callers may attest an agent or system actor. */
 function actorOf(req: Request, res: Response): ProjectActor {
   const userId = getSessionUserId(res)
@@ -45,6 +47,36 @@ function actorOf(req: Request, res: Response): ProjectActor {
   if (type === 'agent' || type === 'system')
     return { type, id: req.header('x-issue-actor-id')?.trim() || null }
   return { type: 'system', id: null }
+}
+
+/**
+ * Resolves the acting user creating a Project so they become the default lead
+ * and member unless another lead is explicitly specified. Verified sessions
+ * never honor caller-supplied actor headers; trusted service callers may attest
+ * a user or membership header or carry an operator claim on the service token.
+ */
+function creatorOf(
+  req: Request,
+  res: Response
+): service.ProjectCreator | undefined {
+  const sessionUserId = getSessionUserId(res)
+  if (sessionUserId) return { userId: sessionUserId }
+  const actorUserId = req.header('x-actor-user-id')?.trim()
+  const actorMembershipId = req.header('x-actor-membership-id')?.trim()
+  if (actorUserId || actorMembershipId) {
+    return {
+      ...(actorUserId ? { userId: actorUserId } : {}),
+      ...(actorMembershipId ? { membershipId: actorMembershipId } : {}),
+    }
+  }
+  const authUserId =
+    typeof res.locals.projectsAuth?.userId === 'string'
+      ? res.locals.projectsAuth.userId.trim()
+      : ''
+  if (authUserId && !SYNTHETIC_OPERATOR_USER_IDS.has(authUserId)) {
+    return { userId: authUserId }
+  }
+  return undefined
 }
 
 export async function backfillIdentities(req: Request, res: Response) {
@@ -74,16 +106,21 @@ export async function list(req: Request, res: Response) {
 export async function create(req: Request, res: Response) {
   const params = organizationParamsSchema.parse(req.params)
   const body = createProjectBodySchema.parse(req.body)
-  const result = await service.create(params.organizationId, body)
+  const result = await service.create(
+    params.organizationId,
+    body,
+    creatorOf(req, res)
+  )
   return sendProjectsResult(res, result, 201)
 }
 
 export async function retrieve(req: Request, res: Response) {
   const params = projectParamsSchema.parse(req.params)
+  const actor = await resolveProjectActor(req, res)
   const result = await service.retrieve(
     params.organizationId,
     params.projectId,
-    actorFromRequest(req, res)
+    actor
   )
   return sendProjectsResult(res, result)
 }
@@ -167,28 +204,15 @@ async function ownedProject(
       project: null,
       error: getError('projects/project-not-found'),
     }
-  const actor = actorFromRequest(req, res)
-  if (actor.kind !== 'service') {
-    const scopeRow = {
-      id: project.id,
-      tenantId: project.tenantId ?? tenant.id,
-      visibility: project.visibility ?? 'organization',
-    }
-    if (access === 'write') {
-      const writeAccess = await canWriteProject(scopeRow, actor)
-      if (!writeAccess.ok)
-        return { tenantId: null, project: null, error: writeAccess.error }
-    } else if (
-      (scopeRow.visibility === 'private' || actor.delegatedProjectId) &&
-      !(await canReadProject(scopeRow, actor))
-    ) {
-      return {
-        tenantId: null,
-        project: null,
-        error: getError('projects/project-not-found'),
-      }
-    }
+  const actor = await resolveProjectActor(req, res, tenant.id)
+  const scopeRow = {
+    id: project.id,
+    tenantId: project.tenantId ?? tenant.id,
+    visibility: project.visibility ?? 'organization',
   }
+  const decision = await evaluateProjectAccess(scopeRow, actor, access)
+  if (!decision.allowed)
+    return { tenantId: null, project: null, error: decision.error }
   return { tenantId: tenant.id, project, error: null }
 }
 

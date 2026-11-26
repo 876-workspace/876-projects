@@ -69,6 +69,133 @@ export const membersRetrieveMeArgsSchema = z.tuple([
 
 export const membersRetrieveMeDataSchema = membersRetrieveMeDataProjectionSchema
 
+export const membersUpdateParamsProjectionSchema = z.object({
+  role: z.string().trim().min(1).max(64),
+})
+
+export const membersUpdateArgsSchema = z.tuple([
+  z.string(),
+  z.string(),
+  membersUpdateParamsProjectionSchema,
+  z.preprocess(
+    (value) => (value === null ? undefined : value),
+    z
+      .union([z.undefined(), membersListRequestOptions1ProjectionSchema])
+      .optional()
+  ),
+])
+
+export const membersUpdateDataSchema = membersListDataDataItemProjectionSchema
+
+export const membersDeleteDataProjectionSchema = z.object({
+  object: z.literal('organization_member'),
+  id: z.string(),
+  deleted: z.literal(true),
+})
+
+export const membersDeleteArgsSchema = z.tuple([
+  z.string(),
+  z.string(),
+  z.preprocess(
+    (value) => (value === null ? undefined : value),
+    z
+      .union([z.undefined(), membersListRequestOptions1ProjectionSchema])
+      .optional()
+  ),
+])
+
+export const membersDeleteDataSchema = membersDeleteDataProjectionSchema
+
+export const inviteTokenDataProjectionSchema = z.object({
+  object: z.literal('invite_token'),
+  id: z.string(),
+  organization_id: z.string(),
+  email: z.string(),
+  role: z.string(),
+  token: z.union([z.undefined(), z.null(), z.string()]).optional(),
+  url: z.union([z.undefined(), z.null(), z.string()]).optional(),
+  status: z.string(),
+  expires_at: z.number(),
+  source_app_id: z.union([z.null(), z.string()]),
+  created_at: z.number(),
+})
+
+export const invitesListDataProjectionSchema = z.object({
+  object: z.literal('list'),
+  data: z.array(inviteTokenDataProjectionSchema),
+  has_more: z.boolean(),
+  url: z.string(),
+  total_count: z.union([z.undefined(), z.null(), z.number()]).optional(),
+})
+
+export const invitesListArgsSchema = z.tuple([
+  z.string(),
+  z.preprocess(
+    (value) => (value === null ? undefined : value),
+    z
+      .union([z.undefined(), membersListRequestOptions1ProjectionSchema])
+      .optional()
+  ),
+])
+
+export const invitesListDataSchema = invitesListDataProjectionSchema
+
+export const invitesCreateParamsProjectionSchema = z.object({
+  email: z.email(),
+  role: z.union([z.undefined(), z.string().trim().min(1)]).optional(),
+  source_app_id: z.union([z.undefined(), z.string().trim().min(1)]).optional(),
+  source_app_slug: z
+    .union([z.undefined(), z.string().trim().min(1)])
+    .optional(),
+})
+
+export const invitesCreateArgsSchema = z.tuple([
+  z.string(),
+  invitesCreateParamsProjectionSchema,
+  z.preprocess(
+    (value) => (value === null ? undefined : value),
+    z
+      .union([z.undefined(), membersListRequestOptions1ProjectionSchema])
+      .optional()
+  ),
+])
+
+export const invitesCreateDataSchema = inviteTokenDataProjectionSchema
+
+export const invitesRevokeArgsSchema = z.tuple([
+  z.string(),
+  z.string(),
+  z.preprocess(
+    (value) => (value === null ? undefined : value),
+    z
+      .union([z.undefined(), membersListRequestOptions1ProjectionSchema])
+      .optional()
+  ),
+])
+
+export const invitesRevokeDataSchema = inviteTokenDataProjectionSchema
+
+export const inviteLinkDataProjectionSchema = z.object({
+  object: z.literal('invite_link'),
+  invite_id: z.string(),
+  email: z.string(),
+  url: z.string(),
+  expires_at: z.number(),
+})
+
+export const invitesLinkArgsSchema = z.tuple([
+  z.string(),
+  z.string(),
+  z.preprocess(
+    (value) => (value === null ? undefined : value),
+    z
+      .union([z.undefined(), membersListRequestOptions1ProjectionSchema])
+      .optional()
+  ),
+])
+
+export const invitesLinkDataSchema = inviteLinkDataProjectionSchema
+
 export const appMembershipsListForMemberDataDataItemAppRole1ProjectionSchema =
   z.object({
     object: z.literal('app_role'),
@@ -358,6 +485,26 @@ export type WorkspaceOperations = {
     retrieveMe: (
       ...args: z.output<typeof membersRetrieveMeArgsSchema>
     ) => Promise<Result<z.output<typeof membersRetrieveMeDataSchema>>>
+    update: (
+      ...args: z.output<typeof membersUpdateArgsSchema>
+    ) => Promise<Result<z.output<typeof membersUpdateDataSchema>>>
+    delete: (
+      ...args: z.output<typeof membersDeleteArgsSchema>
+    ) => Promise<Result<z.output<typeof membersDeleteDataSchema>>>
+  }
+  invites: {
+    list: (
+      ...args: z.output<typeof invitesListArgsSchema>
+    ) => Promise<Result<z.output<typeof invitesListDataSchema>>>
+    create: (
+      ...args: z.output<typeof invitesCreateArgsSchema>
+    ) => Promise<Result<z.output<typeof invitesCreateDataSchema>>>
+    revoke: (
+      ...args: z.output<typeof invitesRevokeArgsSchema>
+    ) => Promise<Result<z.output<typeof invitesRevokeDataSchema>>>
+    link?: (
+      ...args: z.output<typeof invitesLinkArgsSchema>
+    ) => Promise<Result<z.output<typeof invitesLinkDataSchema>>>
   }
   appMemberships: {
     listForMember: (

@@ -62,7 +62,7 @@ export function createDocsRouter(): Router {
       module: 'documentation',
       anyPermission: ['projects.view', 'docs.maintain'],
     }),
-    docsTeamAuthorization(),
+    docsTeamAuthorization({ access: 'read' }),
   ]
   router.get('/page-reads', pageReadAccess, controller.getPageReads)
   router.post(

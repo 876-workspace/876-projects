@@ -32,6 +32,7 @@ import {
   projectOverviewSchema,
   projectSchema,
   projectTemplateSchema,
+  type ActorRequestOptions,
   type AddProjectMemberInput,
   type CloneProjectInput,
   type CreateProjectInput,
@@ -41,6 +42,20 @@ import {
   type SaveAsTemplateInput,
   type UpdateProjectInput,
 } from '../types.js'
+
+type CreateProjectRequestOptions = ActorRequestOptions & {
+  actorMembershipId?: string
+}
+
+function createProjectHeaders(
+  options: CreateProjectRequestOptions
+): Record<string, string> | undefined {
+  const headers: Record<string, string> = {}
+  if (options.actorUserId) headers['x-actor-user-id'] = options.actorUserId
+  if (options.actorMembershipId)
+    headers['x-actor-membership-id'] = options.actorMembershipId
+  return Object.keys(headers).length > 0 ? headers : undefined
+}
 
 function root(organizationId: string) {
   return `/v1/organizations/${encodeURIComponent(organizationId)}/projects`
@@ -100,7 +115,7 @@ export function createProjectsResource(runtime: Runtime) {
     create(
       organizationId: string,
       input: CreateProjectInput,
-      options: RequestOptions = {}
+      options: CreateProjectRequestOptions = {}
     ) {
       return request(
         runtime,
@@ -109,6 +124,7 @@ export function createProjectsResource(runtime: Runtime) {
           path: root(organizationId),
           body: input,
           signal: options.signal,
+          headers: createProjectHeaders(options),
         },
         projectSchema
       )

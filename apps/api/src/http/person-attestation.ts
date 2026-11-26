@@ -99,6 +99,15 @@ export async function attestVerifiedPerson(
       organizationId: access.organizationId,
       permissions: access.permissions,
       modules: access.modules,
+      ...(access.membershipId !== undefined
+        ? { membershipId: access.membershipId }
+        : {}),
+      ...(access.organizationRole !== undefined
+        ? { organizationRole: access.organizationRole }
+        : {}),
+      ...(access.memberType !== undefined
+        ? { memberType: access.memberType }
+        : {}),
     }
     return true
   } catch (error) {

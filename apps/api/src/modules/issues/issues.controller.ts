@@ -33,11 +33,25 @@ export async function list(req: Request, res: Response) {
   const params = organizationParamsSchema.parse(req.params)
   const query = listIssuesQuerySchema.parse(req.query)
   const scope = (res.locals as Record<string, unknown>).issueTeamAccess as
-    IssueTeamAccessContext | undefined
+    | IssueTeamAccessContext
+    | undefined
   const result = await service.list(
     params.organizationId,
     query,
-    scope?.readableTeamIds
+    scope?.readableTeamIds,
+    scope
+      ? {
+          ...(scope.readableProjectIds !== undefined
+            ? { readableProjectIds: scope.readableProjectIds }
+            : {}),
+          ...(scope.allowUnassignedWorkspace !== undefined
+            ? { allowUnassignedWorkspace: scope.allowUnassignedWorkspace }
+            : {}),
+          ...(scope.requireTeam !== undefined
+            ? { requireTeam: scope.requireTeam }
+            : {}),
+        }
+      : {}
   )
   return sendProjectsList(
     res,
@@ -67,7 +81,7 @@ export function mutationContext(
     IssueTeamIdentity | undefined
   const createSource = !userId && attestedType === 'agent' ? 'mcp' as const :
     userId ? undefined : 'api' as const
-  const membershipId = identity?.principal.membershipId
+  const membershipId = identity?.principal?.membershipId
   const resolveMembershipId = userId && organizationId && !membershipId
     ? async () => {
         const people = await loadCoreTeamPeople(organizationId)
@@ -159,8 +173,10 @@ export async function bulkUpdate(req: Request, res: Response) {
       ...context,
       ...(identity
         ? {
-            authorizeBulkIssue: (issue: { teamId?: string | null }) =>
-              canBulkEditIssue(identity, issue),
+            authorizeBulkIssue: (issue: {
+              projectId?: string | null
+              teamId?: string | null
+            }) => canBulkEditIssue(identity, issue),
           }
         : {}),
     })
