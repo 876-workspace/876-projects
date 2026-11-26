@@ -1,8 +1,10 @@
 # Owner answers, round 1 (26 November 2026)
 
-The owner accepted the recommended answer for all five Round 1 questions in `07-owner-questions.md`. The owner's words: "I will go with your recommendations … some of these are like settings that organizations would be able to like toggle or modify. And so I'd want to keep it open as agreeing to the default behavior."
+**All five are agreed by the owner** (26 November 2026). The owner's words: "I will go with your recommendations … some of these are like settings that organizations would be able to like toggle or modify. And so I'd want to keep it open as agreeing to the default behavior." And, to correct an earlier draft of this file: "I said I agreed with all, not proposed."
 
-So a rule that an organization could reasonably choose differently is agreed as the **default** of an organization setting. A rule that protects the ledger or the approval itself is agreed as a fixed rule. In Projects, each statement is loaded as `proposed` with this answer; the owner marks it agreed from the module page (decision D02: only a signed-in person sets agreed).
+So a rule that an organization could reasonably choose differently is agreed as the **default** of an organization setting. A rule that protects the ledger or the approval itself is agreed as a fixed rule.
+
+In Projects these statements are `intent: agreed`, answered by the owner on 2026-11-26. The server records `agreed` only for a signed-in person (decision D02), so the load that writes them runs under the owner's sign-in, not an agent's credential. Until it runs, this file is the record.
 
 | # | Question | Agreed answer | Kind |
 |---|---|---|---|
