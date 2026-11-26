@@ -17,7 +17,6 @@ import { type T3UsageWindowSource } from './usage-readers.js'
 import { isRouteSuspended, type LaunchProfileEntry } from './profiles.js'
 import {
   bucketStatus,
-  mergeRows,
   normalizeLedgerRow,
   type BucketStatus,
   type LedgerRow,
@@ -109,6 +108,8 @@ export type UsageStepDeps = {
   budget: ProbeBudget
   lock: ProbeLock
   suspendedRoutes?: AgentRouteHealth[]
+  /** Routes freshly refused by the harness itself during this launch/retry. */
+  freshRefusals?: AgentRouteHealth[]
   /** Unix seconds. */
   now: number
   log?: (message: string) => void
@@ -308,6 +309,38 @@ async function evaluate(
   }
 
   let status = bucketStatus(rows, scope, deps.now)
+  const freshRefusals = deps.freshRefusals ?? []
+  if (freshRefusals.length) {
+    const normalizedFresh = freshRefusals.map((route) =>
+      route.resetAt !== null && route.resetAt <= deps.now
+        ? { ...route, resetAt: null, observedAt: deps.now }
+        : { ...route, observedAt: deps.now }
+    )
+    const freshRefusal = isRouteSuspended(
+      profile.harness,
+      accountRef,
+      profile.model,
+      normalizedFresh,
+      deps.now,
+      buckets
+    )
+    if (freshRefusal.suspended && freshRefusal.record) {
+      const original = freshRefusals.find(
+        (route) => route.scopeKey === freshRefusal.record!.scopeKey
+      )
+      return verdict(
+        freshRefusal.record.reason === 'auth' ? 'auth' : 'exhausted',
+        status.state === 'exhausted' ? status : null,
+        {
+          resetsAt:
+            original?.resetAt ??
+            (status.state === 'exhausted' ? status.resetsAt : null),
+          windowKind: status.windowKind,
+          windowInferred: status.windowInferred,
+        }
+      )
+    }
+  }
   const suspension = isRouteSuspended(
     profile.harness,
     accountRef,
@@ -316,21 +349,32 @@ async function evaluate(
     deps.now,
     buckets
   )
-  if (suspension.suspended && suspension.record)
-    if (!(suspension.record.reason === 'auth' &&
-      await deps.recoverAuth?.(candidate, suspension.record))) return verdict(
-      suspension.record.reason === 'auth' ? 'auth' : 'exhausted',
-      status.state === 'exhausted' ? status : null,
-      {
-        resetsAt: suspension.record.resetAt,
-        windowKind: status.windowKind,
-        windowInferred: status.windowInferred,
-      }
-    )
+  if (
+    suspension.suspended &&
+    suspension.record?.reason === 'auth' &&
+    !(await deps.recoverAuth?.(candidate, suspension.record))
+  )
+    return verdict('auth', status.state === 'exhausted' ? status : null, {
+      resetsAt: suspension.record.resetAt,
+      windowKind: status.windowKind,
+      windowInferred: status.windowInferred,
+    })
 
-  // An exhausted bucket is never read or probed again before its reset.
-  if (status.state === 'exhausted') return verdict('exhausted', status)
-  if (status.settled) return verdict('go', status)
+  // Recorded quota is a hint, never a refusal (PROJ-169): an exhausted record
+  // or a quota-suspended route is read or probed live; only a fresh refusal
+  // stops the launch, and no answer launches on trust.
+  const quotaSuspended =
+    suspension.suspended &&
+    suspension.record?.reason !== 'auth' &&
+    !(
+      status.state === 'available' &&
+      status.observedAt !== null &&
+      suspension.record !== undefined &&
+      status.observedAt > suspension.record.observedAt
+    )
+  const recordedExhausted = status.state === 'exhausted' || quotaSuspended
+  if (!recordedExhausted && status.settled) return verdict('go', status)
+  const freshSince = deps.now
   // The runtime of a T3 profile owns its own readings; nothing local can ask
   // unless a T3 usage window source is provided.
   if (profile.runtime === 't3' && !deps.t3Source) {
@@ -368,7 +412,8 @@ async function evaluate(
   if (reading && !Array.isArray(reading)) return auth(reading.auth)
   if (reading) {
     await deps.ledger.record(reading)
-    status = bucketStatus(mergeRows(rows, reading), scope, deps.now)
+    // Judge on this reading alone; older records are only hints.
+    status = bucketStatus(reading, scope, deps.now)
     if (status.state === 'exhausted') return verdict('exhausted', status)
     if (status.settled) return verdict('go', status)
   }
@@ -389,7 +434,7 @@ async function evaluate(
   if (outcome.kind === 'available') return verdict('go', status)
   if (outcome.kind === 'exhausted' || outcome.kind === 'shared') {
     status = bucketStatus(
-      mergeRows(rows, outcome.rows),
+      outcome.rows.filter((row) => row.observedAt >= freshSince),
       scope,
       deps.now
     )
@@ -403,8 +448,10 @@ async function evaluate(
 /**
  * The usage step of the preflight: for each candidate in order, ask whether its
  * account has quota in its bucket now. A reader answers first, then a reset time
- * already known, then a budgeted probe. The first candidate that passes wins;
- * with an explicit target, or when none passes, the launch is refused.
+ * already known, then a budgeted probe. Recorded exhaustion is only a hint: it
+ * is checked live, and only a fresh refusal (or missing sign-in) rejects a
+ * candidate. The first candidate that passes wins; when none passes, the
+ * launch is refused.
  */
 export async function runUsageStep(
   input: {
@@ -492,79 +539,133 @@ export async function runUsageStep(
     }
   }
 
-  const refused: Verdict[] = []
-  const known = input.candidates.find((candidate) => {
+  const freshRefusals = deps.freshRefusals ?? []
+  const normalizedFreshRefusals = freshRefusals.map((route) =>
+    route.resetAt !== null && route.resetAt <= deps.now
+      ? { ...route, resetAt: null, observedAt: deps.now }
+      : { ...route, observedAt: deps.now }
+  )
+  const classified = input.candidates.map((candidate, index) => {
     const profile = candidate.profile
     const accountRef = refOf(profile, candidate.accountRef)
+    const bucket = buckets.bucketOf(profile.harness, profile.model)
     const status = bucketStatus(
       rows,
-      {
-        harnessKey: profile.harness,
-        accountRef,
-        bucket: buckets.bucketOf(profile.harness, profile.model),
-        model: profile.model,
-      },
+      { harnessKey: profile.harness, accountRef, bucket, model: profile.model },
       deps.now
     )
-    return (
-      status.settled &&
-      status.state !== 'exhausted' &&
-      !isRouteSuspended(
-        profile.harness,
-        accountRef,
-        profile.model,
-        deps.suspendedRoutes,
-        deps.now,
-        buckets
-      ).suspended
+    const suspension = isRouteSuspended(
+      profile.harness,
+      accountRef,
+      profile.model,
+      deps.suspendedRoutes,
+      deps.now,
+      buckets
     )
-  })
-  for (const candidate of input.candidates) {
-    deps = { ...deps, now: initialNow + Math.floor((Date.now() - startedAt) / 1000) }
-    const accountRef = refOf(candidate.profile, candidate.accountRef)
-    if (known && candidate !== known) {
-      const profile = candidate.profile
-      const status = bucketStatus(
-        rows,
-        {
-          harnessKey: profile.harness,
-          accountRef,
-          bucket: buckets.bucketOf(profile.harness, profile.model),
-          model: profile.model,
-        },
-        deps.now
+    const freshRefused = isRouteSuspended(
+      profile.harness,
+      accountRef,
+      profile.model,
+      normalizedFreshRefusals,
+      deps.now,
+      buckets
+    ).suspended
+    const authSuspended =
+      suspension.suspended && suspension.record?.reason === 'auth'
+    const quotaSuspended =
+      suspension.suspended &&
+      suspension.record?.reason !== 'auth' &&
+      !(
+        status.state === 'available' &&
+        status.observedAt !== null &&
+        suspension.record !== undefined &&
+        status.observedAt > suspension.record.observedAt
       )
-      if (
-        status.state !== 'exhausted' &&
-        !isRouteSuspended(
-          profile.harness,
-          accountRef,
-          profile.model,
-          deps.suspendedRoutes,
-          deps.now,
-          buckets
-        ).suspended
-      )
-        continue
+    const recordedExhausted =
+      !authSuspended && (status.state === 'exhausted' || quotaSuspended)
+    // PROJ-169 ordering: known-available (0), then unknown (1), then recorded-exhausted (2).
+    // Auth-suspended and freshly-refused routes come last.
+    const tier =
+      freshRefused || authSuspended
+        ? 3
+        : recordedExhausted
+          ? 2
+          : status.settled
+            ? 0
+            : 1
+    return {
+      candidate,
+      index,
+      accountRef,
+      bucket,
+      status,
+      recordedExhausted,
+      freshRefused,
+      tier,
     }
-    const resolvedCandidate: UsageCandidate = { ...candidate, accountRef }
+  })
+  const ordered = [...classified].sort(
+    (a, b) => a.tier - b.tier || a.index - b.index
+  )
+  const refusedEntries: Array<{ index: number; verdict: Verdict }> = []
+  for (const entry of ordered) {
+    deps = { ...deps, now: initialNow + Math.floor((Date.now() - startedAt) / 1000) }
+    const resolvedCandidate: UsageCandidate = {
+      ...entry.candidate,
+      accountRef: entry.accountRef,
+    }
     const verdict = await evaluate(resolvedCandidate, deps, buckets, rows)
-    if (verdict.outcome === 'go' || verdict.outcome === 'unverified')
+    if (verdict.outcome === 'go' || verdict.outcome === 'unverified') {
+      const evaluatedIndices = new Set(refusedEntries.map((item) => item.index))
+      const passedOver: Verdict[] = [
+        ...refusedEntries.map((item) => item.verdict),
+        ...classified
+          .filter(
+            (earlier) =>
+              earlier.index < entry.index &&
+              !evaluatedIndices.has(earlier.index) &&
+              (earlier.recordedExhausted || earlier.freshRefused)
+          )
+          .map((earlier) => ({
+            candidate: { ...earlier.candidate, accountRef: earlier.accountRef },
+            account: usageAccountLabel(earlier.candidate.profile),
+            bucket: earlier.bucket,
+            outcome: 'exhausted' as const,
+            status:
+              earlier.status.state === 'exhausted' ? earlier.status : null,
+            resetsAt:
+              earlier.status.state === 'exhausted'
+                ? earlier.status.resetsAt
+                : null,
+            windowKind:
+              earlier.status.state === 'exhausted'
+                ? earlier.status.windowKind
+                : null,
+            windowInferred:
+              earlier.status.state === 'exhausted'
+                ? earlier.status.windowInferred
+                : false,
+          })),
+      ]
       return {
         ok: true,
         chosen: resolvedCandidate,
-        chose: refused.length
-          ? chooseLine(resolvedCandidate, refused)
-          : candidate !== input.candidates[0]
-            ? `chose ${usageAccountLabel(candidate.profile)} (recent quota reading)`
+        chose: passedOver.length
+          ? chooseLine(resolvedCandidate, passedOver)
+          : entry.index !== 0
+            ? `chose ${usageAccountLabel(entry.candidate.profile)} (recent quota reading)`
             : null,
         unverified: verdict.outcome === 'unverified',
       }
-    refused.push(verdict)
+    }
+    refusedEntries.push({ index: entry.index, verdict })
     rows = await deps.ledger.read()
     for (const route of await deps.ledger.routes()) routes.set(route.scopeKey, route)
     deps = { ...deps, suspendedRoutes: [...routes.values()] }
   }
+  const refused = refusedEntries
+    .sort((a, b) => a.index - b.index)
+    .map((item) => item.verdict)
 
   // Accounts free now come from what the ledger already knows; nothing is probed for them.
   const refusedAccounts = new Set(

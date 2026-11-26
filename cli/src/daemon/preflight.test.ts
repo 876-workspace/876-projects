@@ -122,7 +122,7 @@ describe('runPreflight', () => {
     )
   })
 
-  it('refuses an exhausted bucket through the usage step before invoking the harness', async () => {
+  it('launches on trust when only a recorded quota suspension exists and no live check answers (PROJ-169)', async () => {
     const profile: LaunchProfileEntry = {
       harness: 'agy',
       model: 'gemini-3.8-flash-high',
@@ -169,10 +169,8 @@ describe('runPreflight', () => {
         probeMcp: async () => null,
       },
     })
-    expect(result.ok).toBe(false)
-    expect(result.code).toBe('no-quota')
-    expect(result.message).toContain('876-no-quota: gemini-3.8-flash-high')
-    expect(result.message).toContain('(gemini)  exhausted')
+    expect(result.ok).toBe(true)
+    expect(result.warning).toContain('could not be verified')
   })
 
   it('fails with access-unsupported when trusted access is requested for unsupported harness', async () => {

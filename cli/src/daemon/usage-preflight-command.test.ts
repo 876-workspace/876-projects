@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { commandUsage } from './usage-command.js'
-import { UsageLedger } from './usage-ledger.js'
+import { UsageLedger, normalizeLedgerRow } from './usage-ledger.js'
 import { ProbeBudget, localProbeLock, spawnRunner } from './usage-probe.js'
 import type { UsageStepDeps } from './usage-preflight.js'
 
@@ -21,11 +21,18 @@ describe('usage commands', () => {
   })
   afterEach(async () => { await rm(home, { recursive: true, force: true }) })
 
-  it('returns 75 with the refusal text and does not launch an exhausted account', async () => {
+  it('checks a recorded exhaustion live and returns 0 when nothing refuses (PROJ-169)', async () => {
     await deps.ledger.record([{ harnessKey: 'agy', accountRef: 'agy', bucket: 'claude', windowKind: 'weekly', windowMinutes: 10080, scopeModel: null, state: 'exhausted', provenance: 'reported', usedPercent: 100, observedAt: 1000, resetsAt: 9000 }])
-    expect(await commandUsage(deps.host, out, ['check', '--harness', 'agy', '--account', 'agy', '--model', 'claude-sonnet-5-5-high'], { usage: deps, now: 1000 })).toBe(75)
+    const probe = vi.fn(async () => ({ kind: 'available' as const, rows: [] }))
+    expect(await commandUsage(deps.host, out, ['check', '--harness', 'agy', '--account', 'agy', '--model', 'claude-sonnet-5-5-high'], { usage: { ...deps, probe }, now: 1000 })).toBe(0)
+    expect(probe).toHaveBeenCalledTimes(1)
+  })
+
+  it('returns 75 with the refusal text when the live check refuses', async () => {
+    const fresh = normalizeLedgerRow({ harnessKey: 'agy', accountRef: 'agy', bucket: 'claude', windowKind: 'weekly', windowMinutes: 10080, scopeModel: null, state: 'exhausted', provenance: 'probed', usedPercent: 100, observedAt: 1000, resetsAt: 9000 })
+    const probe = vi.fn(async () => ({ kind: 'exhausted' as const, rows: [fresh], evidence: 'RESOURCE_EXHAUSTED (429)' }))
+    expect(await commandUsage(deps.host, out, ['check', '--harness', 'agy', '--account', 'agy', '--model', 'claude-sonnet-5-5-high'], { usage: { ...deps, probe }, now: 1000 })).toBe(75)
     expect(out.log).toHaveBeenCalledWith(expect.stringContaining('876-no-quota: claude-sonnet-5-5-high'))
-    expect(deps.run).not.toHaveBeenCalled()
   })
 
   it('classifies a captured Codex exit tail on stdin', async () => {
