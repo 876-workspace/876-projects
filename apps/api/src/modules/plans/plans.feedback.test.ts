@@ -183,6 +183,46 @@ describe('Plan feedback HTTP boundary & principal identification', () => {
     expect(res.body.error.code).toBe('projects/forbidden')
   })
 
+  it('rejects padded/cased agent header and agent-session header even with a service credential and authorUserId', async () => {
+    const app = buildApp((_req, res, next) => {
+      res.locals.projectsAuth = { userId: null, role: 'service' }
+      next()
+    })
+
+    for (const headers of [
+      { 'x-issue-actor-type': ' Agent ' },
+      { 'x-876-agent-session': 'agex_1' },
+      { 'x-876-agent-session': '  agex_2  ' },
+    ]) {
+      const res = await request(app)
+        .post(`${basePath}/plan_1/feedback`)
+        .set(headers)
+        .send({
+          revisionId: 'wrv_1',
+          blockId: 'blk_1',
+          kind: 'decision',
+          payload: { optionId: 'opt_a' },
+          authorUserId: 'usr_attested',
+        })
+      expect(res.status, JSON.stringify(headers)).toBe(403)
+      expect(res.body.error.code).toBe('projects/forbidden')
+    }
+
+    const res = {
+      locals: { projectsAuth: { userId: null, role: 'service' } },
+    } as unknown as Parameters<typeof getFeedbackAuthorId>[1]
+    const paddedAgent = {
+      header: (name: string) =>
+        name === 'x-issue-actor-type' ? ' Agent ' : undefined,
+    } as unknown as Parameters<typeof getFeedbackAuthorId>[0]
+    const sessionAgent = {
+      header: (name: string) =>
+        name === 'x-876-agent-session' ? 'agex_1' : undefined,
+    } as unknown as Parameters<typeof getFeedbackAuthorId>[0]
+    expect(getFeedbackAuthorId(paddedAgent, res, 'usr_attested')).toBeNull()
+    expect(getFeedbackAuthorId(sessionAgent, res, 'usr_attested')).toBeNull()
+  })
+
   it('accepts a user attested by the first-party service credential only', async () => {
     const service = (
       _req: unknown,

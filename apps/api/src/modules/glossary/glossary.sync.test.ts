@@ -881,7 +881,7 @@ describe('Phase 4 knowledge sync, lifecycle fixtures, read-only enforcement, and
       'org_a',
       decision.id,
       { title: 'Tried editing via API' },
-      { actorUserId: 'user_owner' }
+      { actorUserId: 'user_owner', verifiedPersonId: 'user_owner' }
     )
     expect(decisionEdit.error?.code).toBe('projects/knowledge-git-owned')
     expect(decisionEdit.error?.httpStatus).toBe(409)

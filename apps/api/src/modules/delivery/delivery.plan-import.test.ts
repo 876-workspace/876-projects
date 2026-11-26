@@ -1514,6 +1514,130 @@ describe('delivery.plan-import', () => {
       })
       expect(importedStatuses()).toEqual(['accepted', 'accepted'])
     })
+
+    it('records pending supersede link without superseding or 422 when a non-person imports a supersede chain under human policy', async () => {
+      const filesWithSupersededD01 = minimalFiles.map((file) =>
+        file.path === 'decisions/D01-storage.md'
+          ? {
+              ...file,
+              content:
+                '---\nstatus: superseded\n---\n# D01: Storage\n\n## Decision\nUse PostgreSQL.',
+            }
+          : file
+      )
+
+      // 1. Fresh import by non-person (D01 status: superseded & accepted -> both downgraded to proposed).
+      for (const files of [minimalFiles, filesWithSupersededD01]) {
+        for (const verifiedPersonId of [null, undefined]) {
+          mockFresh()
+          mocks.phaseServiceCreateScopedDecision.mockClear()
+          mocks.planServiceUpdateDecision.mockClear()
+          mocks.retrieveDecisionApproval.mockResolvedValue('human')
+          const createdStatuses = new Map<string, string>()
+          mocks.phaseServiceCreateScopedDecision.mockImplementation(
+            async (
+              _o: string,
+              _s: unknown,
+              body: { number: number; status?: string }
+            ) => {
+              const id = `dec_${body.number}`
+              createdStatuses.set(id, body.status ?? 'proposed')
+              return ok({ id, number: body.number })
+            }
+          )
+          mocks.repositoryRetrieveDecision.mockImplementation(
+            async (_t: string, id: string) => ({
+              id,
+              status: createdStatuses.get(id) ?? 'proposed',
+              supersededById: null,
+            })
+          )
+          // Enforce real updateDecision transition rule: proposed -> superseded is 422.
+          mocks.planServiceUpdateDecision.mockImplementation(
+            async (
+              _o: string,
+              id: string,
+              body: { status?: string; supersededById?: string | null }
+            ) => {
+              const currentStatus = createdStatuses.get(id) ?? 'proposed'
+              if (
+                body.status === 'superseded' &&
+                currentStatus !== 'accepted'
+              ) {
+                return failure('projects/decision-transition-invalid')
+              }
+              return ok({ id, status: body.status ?? currentStatus, ...body })
+            }
+          )
+
+          const result = await importPlanningFolder(orgId, projectId, {
+            folder: 'test-folder',
+            files,
+            verifiedPersonId,
+          })
+
+          expect(result.error).toBeNull()
+          expect(importedStatuses()).toEqual(['proposed', 'proposed'])
+          expect(mocks.planServiceUpdateDecision).toHaveBeenCalledWith(
+            orgId,
+            'dec_1',
+            { supersededById: 'dec_2' }
+          )
+          expect(mocks.planServiceUpdateDecision).not.toHaveBeenCalledWith(
+            orgId,
+            'dec_1',
+            expect.objectContaining({ status: 'superseded' })
+          )
+        }
+      }
+
+      // 2. Non-person caller under human policy never supersedes even an already-accepted target.
+      setDefaults()
+      mockFresh()
+      mocks.retrieveDecisionApproval.mockResolvedValue('human')
+      mocks.repositoryRetrieveDecision.mockResolvedValue({
+        id: 'dec_1',
+        status: 'accepted',
+        supersededById: null,
+      })
+      const existingAcceptedRes = await importPlanningFolder(orgId, projectId, {
+        folder: 'test-folder',
+        files: minimalFiles,
+        verifiedPersonId: null,
+      })
+      expect(existingAcceptedRes.error).toBeNull()
+      expect(mocks.planServiceUpdateDecision).toHaveBeenCalledWith(
+        orgId,
+        'dec_1',
+        { supersededById: 'dec_2' }
+      )
+      expect(mocks.planServiceUpdateDecision).not.toHaveBeenCalledWith(
+        orgId,
+        'dec_1',
+        expect.objectContaining({ status: 'superseded' })
+      )
+
+      // 3. Verified person under human policy still accepts and supersedes normally.
+      setDefaults()
+      mockFresh()
+      mocks.retrieveDecisionApproval.mockResolvedValue('human')
+      mocks.repositoryRetrieveDecision.mockResolvedValue({
+        id: 'dec_1',
+        status: 'accepted',
+        supersededById: null,
+      })
+      const personRes = await importPlanningFolder(orgId, projectId, {
+        folder: 'test-folder',
+        files: filesWithSupersededD01,
+        verifiedPersonId: 'usr_1',
+      })
+      expect(personRes.error).toBeNull()
+      expect(mocks.planServiceUpdateDecision).toHaveBeenCalledWith(
+        orgId,
+        'dec_1',
+        { status: 'superseded', supersededById: 'dec_2' }
+      )
+    })
   })
 
   it('7. a Project outside the organization is refused before any lookup', async () => {

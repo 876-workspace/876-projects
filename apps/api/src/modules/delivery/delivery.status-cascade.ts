@@ -1351,7 +1351,7 @@ export async function cascadeImplementationStart(
         txResult.organizationId,
         decision.id,
         { status: 'accepted' },
-        { systemActor: true }
+        { systemActor: true, verifiedPersonId: null }
       )
       if (updated.error) {
         if (updated.error.code === DECISION_APPROVAL_REQUIRED_CODE) {

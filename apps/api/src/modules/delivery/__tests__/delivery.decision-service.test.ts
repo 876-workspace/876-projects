@@ -322,7 +322,7 @@ describe('decision service (04b)', () => {
         bodyMarkdown: 'Updated Markdown',
         revisionNote: 'Fix clarification',
       },
-      { actorUserId: 'usr_editor' }
+      { actorUserId: 'usr_editor', verifiedPersonId: 'usr_editor' }
     )
     expect(res1.error).toBeNull()
     expect(res1.data?.currentRevision).toBe(2)
@@ -364,7 +364,7 @@ describe('decision service (04b)', () => {
       'org_1',
       id,
       { status: 'accepted' },
-      { actorUserId: 'usr_approver' }
+      { actorUserId: 'usr_approver', verifiedPersonId: 'usr_approver' }
     )
     expect(acceptRes.error).toBeNull()
     expect(acceptRes.data?.status).toBe('accepted')
@@ -589,5 +589,69 @@ describe('decision service (04b)', () => {
     })
     expect(rejected.error).toBeNull()
     expect(mocks.markDecisionDocsStale).toHaveBeenCalledWith('ten_1', rejectId)
+  })
+
+  it('10. pending supersede link on a proposed Decision stores supersededById without changing status and validates the target', async () => {
+    const older = await createScopedDecision(
+      'org_1',
+      { planId: 'plan_A' },
+      {
+        title: 'Older Decision',
+        kind: 'decision',
+        bodyMarkdown: 'Original choice',
+      }
+    )
+    const newer = await createScopedDecision(
+      'org_1',
+      { planId: 'plan_A' },
+      {
+        title: 'Newer Decision',
+        kind: 'decision',
+        bodyMarkdown: 'Replacement choice',
+      }
+    )
+    const olderId = older.data!.id
+    const newerId = newer.data!.id
+
+    // Proposed -> superseded still fails with 422 transition error.
+    const directSupersede = await updateDecision('org_1', olderId, {
+      status: 'superseded',
+      supersededById: newerId,
+    })
+    expect(directSupersede.error?.code).toBe(
+      'projects/decision-transition-invalid'
+    )
+
+    // Invalid pending target (self or other project) fails with decision-supersede-invalid.
+    const selfLink = await updateDecision('org_1', olderId, {
+      supersededById: olderId,
+    })
+    expect(selfLink.error?.code).toBe('projects/decision-supersede-invalid')
+
+    decisions.push({
+      id: 'target_foreign_pending',
+      tenantId: 'ten_1',
+      projectId: 'other_project',
+      planId: null,
+      number: 99,
+      title: 'Other project',
+      kind: 'decision',
+      bodyMarkdown: 'Other',
+      status: 'proposed',
+      createdAt: 1000n,
+      updatedAt: 1000n,
+    })
+    const foreignLink = await updateDecision('org_1', olderId, {
+      supersededById: 'target_foreign_pending',
+    })
+    expect(foreignLink.error?.code).toBe('projects/decision-supersede-invalid')
+
+    // Valid pending supersede link on proposed Decision succeeds and keeps status proposed.
+    const pending = await updateDecision('org_1', olderId, {
+      supersededById: newerId,
+    })
+    expect(pending.error).toBeNull()
+    expect(pending.data?.status).toBe('proposed')
+    expect(pending.data?.supersededById).toBe(newerId)
   })
 })

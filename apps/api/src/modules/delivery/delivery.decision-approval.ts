@@ -1,4 +1,5 @@
 import { getError, type ProjectsError } from '../../http/errors.js'
+import { hasAgentCallerSignals } from '../../http/person-attestation.js'
 import { retrieveDecisionApproval } from './delivery.policy-repository.js'
 
 const REVIEW_STATUSES = new Set(['accepted', 'rejected'])
@@ -60,9 +61,5 @@ export function isAgentCaller(
   header: (name: string) => string | undefined,
   locals: Record<string, unknown>
 ): boolean {
-  return Boolean(
-    locals.projectsDelegation ||
-    Boolean(header('x-876-agent-session')?.trim()) ||
-    header('x-issue-actor-type')?.trim().toLowerCase() === 'agent'
-  )
+  return hasAgentCallerSignals(header, locals)
 }

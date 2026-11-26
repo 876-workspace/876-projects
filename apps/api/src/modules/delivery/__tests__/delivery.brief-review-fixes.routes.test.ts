@@ -127,6 +127,7 @@ vi.mock('../../agent-sessions/agent-session.activity.js', () => ({
 import { createDeliveryRouter } from '../delivery.routes.js'
 import { createPlansRouter } from '../../plans/plans.routes.js'
 import { getActorUserId } from '../../../http/session-auth.js'
+import { providers, setProvidersForTest } from '../../../providers/index.js'
 
 const BASE = '/v1/organizations/org_1/delivery'
 const PLANS_BASE = '/v1/organizations/org_1/projects/prj_1/plans'
@@ -708,7 +709,7 @@ describe('Phase 5 review fixes — HTTP route tests with worker credentials (Ite
       'org_1',
       'imprun_1',
       expect.any(Object),
-      expect.objectContaining({ actorUserId: 'usr_real_human' })
+      expect.objectContaining({ actorUserId: null, verifiedPersonId: null })
     )
 
     const svcPlanDecision = await request(app)
@@ -721,7 +722,7 @@ describe('Phase 5 review fixes — HTTP route tests with worker credentials (Ite
       'org_1',
       { planId: 'plan_1' },
       expect.any(Object),
-      expect.objectContaining({ actorUserId: 'usr_real_human' })
+      expect.objectContaining({ actorUserId: null, verifiedPersonId: null })
     )
 
     const svcPhaseDecision = await request(app)
@@ -734,7 +735,7 @@ describe('Phase 5 review fixes — HTTP route tests with worker credentials (Ite
       'org_1',
       { phaseId: 'pphase_1' },
       expect.any(Object),
-      expect.objectContaining({ actorUserId: 'usr_real_human' })
+      expect.objectContaining({ actorUserId: null, verifiedPersonId: null })
     )
 
     const svcUpdateDecision = await request(app)
@@ -747,7 +748,7 @@ describe('Phase 5 review fixes — HTTP route tests with worker credentials (Ite
       'org_1',
       'dec_1',
       expect.any(Object),
-      expect.objectContaining({ actorUserId: 'usr_real_human' })
+      expect.objectContaining({ actorUserId: null, verifiedPersonId: null })
     )
 
     const svcDecisionRefs = await request(app)
@@ -873,5 +874,101 @@ describe('Phase 5 review fixes — HTTP route tests with worker credentials (Ite
       'usr_header_actor',
       undefined
     )
+  })
+
+  it('delivery Decision create/update endpoints take actorUserId from verified session only, never x-actor-user-id', async () => {
+    setProvidersForTest({
+      identity: {
+        ...providers.identity,
+        verifySessionToken: vi.fn(async (token: string) =>
+          token === 'good-session'
+            ? {
+                userId: 'usr_verified',
+                organizationId: 'org_1',
+                realm: 'enterprise',
+              }
+            : null
+        ),
+        resolveSessionAccess: vi.fn(
+          async ({ organizationId }: { organizationId: string }) => ({
+            status: 'ok' as const,
+            access: {
+              userId: 'usr_verified',
+              organizationId,
+              appId: 'projects',
+              modules: ['delivery'],
+              permissions: ['projects.edit'],
+            },
+          })
+        ),
+      },
+    })
+    try {
+      const app = buildApp()
+      const routes = [
+        {
+          method: 'post' as const,
+          path: `${BASE}/runs/imprun_1/decisions`,
+          body: { title: 'Run D', bodyMarkdown: 'Body' },
+          mock: mocks.createDecision,
+        },
+        {
+          method: 'post' as const,
+          path: `${BASE}/plans/plan_1/decisions`,
+          body: { title: 'Plan D', bodyMarkdown: 'Body' },
+          mock: mocks.createScopedDecision,
+        },
+        {
+          method: 'post' as const,
+          path: `${BASE}/phases/pphase_1/decisions`,
+          body: { title: 'Phase D', bodyMarkdown: 'Body' },
+          mock: mocks.createScopedDecision,
+        },
+        {
+          method: 'patch' as const,
+          path: `${BASE}/decisions/dec_1`,
+          body: { status: 'accepted' },
+          mock: mocks.updateDecision,
+        },
+      ]
+
+      for (const route of routes) {
+        route.mock.mockClear()
+        const bare = await request(app)
+          [route.method](route.path)
+          .set('x-876-service-token', 'platform')
+          .set('x-actor-user-id', 'usr_forged')
+          .send(route.body)
+        expect(bare.status).toBeLessThan(300)
+        expect(route.mock).toHaveBeenLastCalledWith(
+          expect.anything(),
+          expect.anything(),
+          expect.anything(),
+          expect.objectContaining({
+            actorUserId: null,
+            verifiedPersonId: null,
+          })
+        )
+
+        const attested = await request(app)
+          [route.method](route.path)
+          .set('x-876-service-token', 'platform')
+          .set('x-actor-session-token', 'good-session')
+          .set('x-actor-user-id', 'usr_forged')
+          .send(route.body)
+        expect(attested.status).toBeLessThan(300)
+        expect(route.mock).toHaveBeenLastCalledWith(
+          expect.anything(),
+          expect.anything(),
+          expect.anything(),
+          expect.objectContaining({
+            actorUserId: 'usr_verified',
+            verifiedPersonId: 'usr_verified',
+          })
+        )
+      }
+    } finally {
+      setProvidersForTest()
+    }
   })
 })

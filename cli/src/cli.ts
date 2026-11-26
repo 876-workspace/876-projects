@@ -41,7 +41,7 @@ import {
 } from '@876/projects/agent-daemon'
 import { isProjectsApiUnavailable, type DelegationRole } from '@876/projects'
 import { commandRun } from './daemon/run-command.js'
-import { daemonHeadroom, headroomLine } from './integration/headroom.js'
+import { daemonHeadroom, formatHeadroomLine } from './integration/headroom.js'
 import { commandRunFinalize } from './run-finalize.js'
 import { commandResume } from './daemon/resume-command.js'
 import { connectT3 } from './daemon/runtimes/t3-connect.js'
@@ -219,7 +219,7 @@ async function commandDoctor(
     apiBaseUrl,
   })
   const hasProblems = problems.length > 0 || buildCurrency.stale
-  const headroom = await daemonHeadroom(env)
+  const headroom = await daemonHeadroom(env, process.env)
   if (json) {
     out.log(
       JSON.stringify(
@@ -267,7 +267,7 @@ async function commandDoctor(
   if (buildCurrency.warning) {
     out.log(`Warning: ${buildCurrency.warning}`)
   }
-  out.log(await headroomLine(env))
+  out.log(formatHeadroomLine(headroom))
   out.log('')
   out.log(
     `Canonical server: ${CANONICAL_PROJECTS_MCP.name} (${CANONICAL_PROJECTS_MCP.transport}: ${CANONICAL_PROJECTS_MCP.command} ${CANONICAL_PROJECTS_MCP.args.join(' ')})`

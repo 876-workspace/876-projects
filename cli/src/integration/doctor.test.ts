@@ -1,7 +1,13 @@
 import fs from 'node:fs'
+import { createServer } from 'node:net'
 import os from 'node:os'
 import path from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
+import {
+  createFrameReader,
+  encodeFrame,
+  type DaemonRequest,
+} from '@876/projects/agent-daemon'
 
 import type { HostEnvironment } from '../env.js'
 import { runIntegrationCommand, type IntegrationIo } from './commands.js'
@@ -446,6 +452,59 @@ describe('doctor project manifest and charter block checks', () => {
     expect(output).toContain('FAIL charter block:')
     // The top-level doctor (not only `mcp doctor`) reports worker headroom.
     expect(output).toContain('Worker headroom:')
+  })
+
+  it('passes io.env to headroom lookup instead of reading ambient process.env', async () => {
+    const homeDir = makeTempDir('home-')
+    const repoDir = makeTempDir('repo-')
+    const customDaemonDir = makeTempDir('daemon-')
+    fs.mkdirSync(path.join(repoDir, '.git'), { recursive: true })
+    const socketPath = path.join(customDaemonDir, 'daemon.sock')
+    let statusCalls = 0
+    const server = createServer((socket) => {
+      const reader = createFrameReader((line) => {
+        const req = JSON.parse(line) as DaemonRequest
+        if (req.method === 'status') {
+          statusCalls += 1
+          socket.write(
+            encodeFrame({
+              id: req.id,
+              result: {
+                headroom: {
+                  workers: 1,
+                  maxWorkers: 3,
+                  availableMb: 3072,
+                },
+              },
+            })
+          )
+        }
+      })
+      socket.on('data', reader)
+    })
+    await new Promise<void>((resolve, reject) => {
+      server.once('error', reject)
+      server.listen(socketPath, resolve)
+    })
+    try {
+      const lines: string[] = []
+      const io: IntegrationIo = {
+        log: (msg) => void lines.push(msg),
+        ask: async () => '',
+        readStdin: async () => '',
+        stdinIsTTY: false,
+        env: { PROJECTS_DAEMON_DIR: customDaemonDir },
+        cwd: repoDir,
+        fetch: (async () => new Response('', { status: 200 })) as typeof fetch,
+      }
+      await runIntegrationCommand('doctor', [], envFor(homeDir), io)
+      expect(statusCalls).toBe(1)
+      expect(lines.join('\n')).toContain(
+        'Worker headroom: workers 1 of 3, 3072 MB available'
+      )
+    } finally {
+      await new Promise<void>((resolve) => server.close(() => resolve()))
+    }
   })
 })
 

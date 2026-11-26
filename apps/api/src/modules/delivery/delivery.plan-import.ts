@@ -1762,6 +1762,19 @@ export async function importPlanningFolder(
     (a, b) => a.number - b.number
   )
   const decisionsByNumber = new Map<number, string>()
+  let decisionApprovalBlocked: boolean | undefined
+  const isDecisionApprovalBlocked = async (): Promise<boolean> => {
+    if (decisionApprovalBlocked === undefined) {
+      decisionApprovalBlocked =
+        (await assertDecisionApprovalAllowed({
+          projectId,
+          status: 'accepted',
+          executionId: null,
+          verifiedPersonId: input.verifiedPersonId ?? null,
+        })) !== null
+    }
+    return decisionApprovalBlocked
+  }
 
   for (const d of sortedDecisions) {
     const decisionSourceRef = `decision:${projectId}:${input.folder}/D${String(d.number).padStart(2, '0')}`
@@ -1789,12 +1802,7 @@ export async function importPlanningFolder(
         const requestedStatus = d.status === 'superseded' ? 'accepted' : d.status
         const importedStatus =
           (requestedStatus === 'accepted' || requestedStatus === 'rejected') &&
-          (await assertDecisionApprovalAllowed({
-            projectId,
-            status: requestedStatus,
-            executionId: null,
-            verifiedPersonId: input.verifiedPersonId ?? null,
-          })) !== null
+          (await isDecisionApprovalBlocked())
             ? 'proposed'
             : requestedStatus
         const createDecRes = await writePlanningFile(
@@ -1893,14 +1901,26 @@ export async function importPlanningFolder(
             tenantId,
             targetId
           )
-          if (targetDec && targetDec.supersededById !== currentId) {
-            const supersedeRes = await planService.updateDecision(
-              organizationId,
-              targetId,
-              { status: 'superseded', supersededById: currentId }
-            )
-            if (supersedeRes.error) {
-              return { data: null, error: supersedeRes.error }
+          if (targetDec) {
+            // Under a `human` policy a non-person caller may never set
+            // `accepted` or `superseded`, and a `proposed` target cannot
+            // transition directly to `superseded`. Record `supersededById`
+            // without changing status so the link is preserved pending review.
+            const canSupersede =
+              targetDec.status === 'accepted' &&
+              !(await isDecisionApprovalBlocked())
+            const needsLink = targetDec.supersededById !== currentId
+            if (needsLink || canSupersede) {
+              const supersedeRes = await planService.updateDecision(
+                organizationId,
+                targetId,
+                canSupersede
+                  ? { status: 'superseded', supersededById: currentId }
+                  : { supersededById: currentId }
+              )
+              if (supersedeRes.error) {
+                return { data: null, error: supersedeRes.error }
+              }
             }
           }
         }

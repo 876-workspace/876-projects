@@ -7,10 +7,13 @@ import {
 import type { HostEnvironment } from '../env.js'
 
 /** The local daemon's worker headroom, or null when it is not running. */
-export async function daemonHeadroom(env: HostEnvironment) {
+export async function daemonHeadroom(
+  env: HostEnvironment,
+  processEnv: Record<string, string | undefined> = process.env
+) {
   try {
     const { headroom } = await createDaemonClient(
-      daemonPaths(env.homeDir, process.env).socket
+      daemonPaths(env.homeDir, processEnv).socket
     ).call('status', {})
     return headroom ?? null
   } catch {
@@ -18,8 +21,17 @@ export async function daemonHeadroom(env: HostEnvironment) {
   }
 }
 
-/** The one line `eight76 doctor` and `eight76 mcp doctor` both print. */
-export async function headroomLine(env: HostEnvironment): Promise<string> {
-  const headroom = await daemonHeadroom(env)
+/** Formats already-fetched worker headroom for doctor output. */
+export function formatHeadroomLine(
+  headroom: Awaited<ReturnType<typeof daemonHeadroom>>
+): string {
   return `Worker headroom: ${headroom ? formatHeadroom(headroom) : 'unknown (daemon not running or predates it)'}`
+}
+
+/** The one line `eight76 doctor` and `eight76 mcp doctor` both print. */
+export async function headroomLine(
+  env: HostEnvironment,
+  processEnv: Record<string, string | undefined> = process.env
+): Promise<string> {
+  return formatHeadroomLine(await daemonHeadroom(env, processEnv))
 }

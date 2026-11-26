@@ -274,7 +274,7 @@ export async function runIntegrationCommand(
         { cwd: io.cwd, env: io.env }
       )
       for (const c of checks) io.log(renderCheck(c))
-      io.log(await headroomLine(env))
+      io.log(await headroomLine(env, io.env))
       return checks.every((c) => c.ok) ? 0 : 1
     }
     case 'hook': {

@@ -11,6 +11,7 @@ import {
   planFeedbackQuerySchema,
 } from '@876/projects/contracts'
 import { requireInternalKey } from '../../http/internal-auth.js'
+import { isAgentRequest } from '../../http/person-attestation.js'
 import {
   requireProjectAccess,
   requireProjectAccessByMethod,
@@ -70,8 +71,7 @@ export function getFeedbackAuthorId(
   res: Response,
   attestedUserId: string | undefined
 ): string | null {
-  if (res.locals.projectsDelegation) return null
-  if (req.header('x-issue-actor-type') === 'agent') return null
+  if (isAgentRequest(req, res)) return null
   const sessionUserId = getSessionUserId(res)
   if (sessionUserId) return sessionUserId
   if (res.locals.projectsAuth?.role !== 'service') return null

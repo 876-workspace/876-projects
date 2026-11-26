@@ -1864,20 +1864,27 @@ export async function updateDecision(
   }
 
   const finalStatus = body.status ?? existing.status
-  if (finalStatus === 'superseded') {
-    const supersededById =
-      body.supersededById !== undefined
-        ? body.supersededById
-        : existing.supersededById
-    if (!supersededById) {
-      return {
-        data: null,
-        error: getError('projects/invalid-request', {
-          description: 'Superseding a decision requires supersededById.',
-        }),
-      }
+  const effectiveSupersededById =
+    body.supersededById !== undefined
+      ? body.supersededById
+      : existing.supersededById
+  if (finalStatus === 'superseded' && !effectiveSupersededById) {
+    return {
+      data: null,
+      error: getError('projects/invalid-request', {
+        description: 'Superseding a decision requires supersededById.',
+      }),
     }
-    const target = await repository.retrieveDecision(tenantId, supersededById)
+  }
+  const supersededByIdToValidate =
+    finalStatus === 'superseded'
+      ? effectiveSupersededById
+      : (body.supersededById ?? null)
+  if (supersededByIdToValidate) {
+    const target = await repository.retrieveDecision(
+      tenantId,
+      supersededByIdToValidate
+    )
     const existingProjectId =
       existing.projectId ??
       run?.data.projectId ??

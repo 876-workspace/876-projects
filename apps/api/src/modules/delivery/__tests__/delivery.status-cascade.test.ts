@@ -1396,19 +1396,19 @@ describe('Rule 3 (D02): Implementation start -> Run + Plan + Decisions', () => {
       ORG_ID,
       'impdec_run',
       { status: 'accepted' },
-      { systemActor: true }
+      { systemActor: true, verifiedPersonId: null }
     )
     expect(mocks.updateDecision).toHaveBeenCalledWith(
       ORG_ID,
       'impdec_plan',
       { status: 'accepted' },
-      { systemActor: true }
+      { systemActor: true, verifiedPersonId: null }
     )
     expect(mocks.updateDecision).toHaveBeenCalledWith(
       ORG_ID,
       'impdec_phase',
       { status: 'accepted' },
-      { systemActor: true }
+      { systemActor: true, verifiedPersonId: null }
     )
     expect(mocks.store.decisions.get('impdec_rejected')!.status).toBe(
       'rejected'
@@ -2765,19 +2765,19 @@ describe('decision-approval policy in cascadeImplementationStart', () => {
       )
     ).toHaveLength(0)
 
-    // updateDecision received systemActor: true for every agreed Decision.
+    // updateDecision received systemActor: true (and explicit verifiedPersonId: null) for every agreed Decision.
     expect(mocks.updateDecision).toHaveBeenCalledTimes(2)
     expect(mocks.updateDecision).toHaveBeenCalledWith(
       ORG_ID,
       'impdec_run_agreed',
       { status: 'accepted' },
-      { systemActor: true }
+      { systemActor: true, verifiedPersonId: null }
     )
     expect(mocks.updateDecision).toHaveBeenCalledWith(
       ORG_ID,
       'impdec_plan_agreed',
       { status: 'accepted' },
-      { systemActor: true }
+      { systemActor: true, verifiedPersonId: null }
     )
 
     // Exactly one decision.blocked notice sent to the live orchestrator only.

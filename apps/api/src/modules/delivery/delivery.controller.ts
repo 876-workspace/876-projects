@@ -819,6 +819,7 @@ const actorUserId = (req: Request, res: Response) => getActorUserId(req, res)
 
 export async function createDecision(req: Request, res: Response) {
   const params = runIssueParamsSchema.parse(req.params)
+  const verifiedPersonId = getSessionUserId(res)
   return sendProjectsResult(
     res,
     await planService.createDecision(
@@ -827,8 +828,9 @@ export async function createDecision(req: Request, res: Response) {
       createDecisionBodySchema.parse(req.body),
       {
         agentCaller: agentCaller(req, res),
-        actorUserId: actorUserId(req, res),
-        verifiedPersonId: getSessionUserId(res),
+        // Only the server-verified person; `x-actor-user-id` proves nothing.
+        actorUserId: verifiedPersonId,
+        verifiedPersonId,
       }
     ),
     201
@@ -848,6 +850,7 @@ export async function listPlanDecisions(req: Request, res: Response) {
 
 export async function createPlanDecision(req: Request, res: Response) {
   const params = planDecisionParamsSchema.parse(req.params)
+  const verifiedPersonId = getSessionUserId(res)
   return sendProjectsResult(
     res,
     await phaseService.createScopedDecision(
@@ -856,8 +859,9 @@ export async function createPlanDecision(req: Request, res: Response) {
       createScopedDecisionBodySchema.parse(req.body),
       {
         agentCaller: agentCaller(req, res),
-        actorUserId: actorUserId(req, res),
-        verifiedPersonId: getSessionUserId(res),
+        // Only the server-verified person; `x-actor-user-id` proves nothing.
+        actorUserId: verifiedPersonId,
+        verifiedPersonId,
       }
     ),
     201
@@ -877,6 +881,7 @@ export async function listPhaseDecisions(req: Request, res: Response) {
 
 export async function createPhaseDecision(req: Request, res: Response) {
   const params = phaseParamsSchema.parse(req.params)
+  const verifiedPersonId = getSessionUserId(res)
   return sendProjectsResult(
     res,
     await phaseService.createScopedDecision(
@@ -885,8 +890,9 @@ export async function createPhaseDecision(req: Request, res: Response) {
       createScopedDecisionBodySchema.parse(req.body),
       {
         agentCaller: agentCaller(req, res),
-        actorUserId: actorUserId(req, res),
-        verifiedPersonId: getSessionUserId(res),
+        // Only the server-verified person; `x-actor-user-id` proves nothing.
+        actorUserId: verifiedPersonId,
+        verifiedPersonId,
       }
     ),
     201
@@ -967,6 +973,7 @@ export async function retrieveDecisionByNumber(req: Request, res: Response) {
 
 export async function updateDecision(req: Request, res: Response) {
   const params = decisionParamsSchema.parse(req.params)
+  const verifiedPersonId = getSessionUserId(res)
   return sendProjectsResult(
     res,
     await planService.updateDecision(
@@ -975,8 +982,9 @@ export async function updateDecision(req: Request, res: Response) {
       updateDecisionBodySchema.parse(req.body),
       {
         agentCaller: agentCaller(req, res),
-        actorUserId: actorUserId(req, res),
-        verifiedPersonId: getSessionUserId(res),
+        // Only the server-verified person; `x-actor-user-id` proves nothing.
+        actorUserId: verifiedPersonId,
+        verifiedPersonId,
       }
     )
   )

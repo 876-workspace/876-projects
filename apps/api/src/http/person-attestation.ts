@@ -17,6 +17,30 @@ export const SESSION_KEY = 'session'
 export const ACTOR_SESSION_TOKEN_HEADER = 'x-actor-session-token'
 
 /**
+ * Request signals that mark an agent or delegated caller rather than a person
+ * (delegated worker, trimmed/case-insensitive `x-issue-actor-type: agent`, or
+ * non-empty `x-876-agent-session`).
+ */
+export function hasAgentCallerSignals(
+  header: (name: string) => string | undefined,
+  locals: Record<string, unknown>
+): boolean {
+  return Boolean(
+    locals.projectsDelegation ||
+    Boolean(header('x-876-agent-session')?.trim()) ||
+    header('x-issue-actor-type')?.trim().toLowerCase() === 'agent'
+  )
+}
+
+/** Express helper wrapping `hasAgentCallerSignals`. */
+export function isAgentRequest(
+  req: Pick<Request, 'header'>,
+  res: Pick<Response, 'locals'>
+): boolean {
+  return hasAgentCallerSignals((name) => req.header(name), res.locals)
+}
+
+/**
  * After a service credential has been accepted: if the caller also presented
  * the signed-in user's session token, verify it and record the person on the
  * request exactly as a session-tier request would. Returns true when the
@@ -35,12 +59,10 @@ export async function attestVerifiedPerson(
   const token = req.header(ACTOR_SESSION_TOKEN_HEADER)?.trim()
   if (!token) return true
   if (
-    res.locals.projectsDelegation ||
+    isAgentRequest(req, res) ||
     !['service', 'operator-read'].includes(
       res.locals.projectsAuth?.role as string
-    ) ||
-    req.header('x-issue-actor-type')?.trim().toLowerCase() === 'agent' ||
-    req.header('x-876-agent-session')?.trim()
+    )
   )
     return true
 
