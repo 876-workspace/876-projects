@@ -34,7 +34,7 @@ import { docsCatalogSchema, docsSetMenuSchema } from '../types/docs-catalog.js'
 
 import { request } from '../request.js'
 import type { Runtime } from '../runtime.js'
-import type { RequestOptions } from '../types.js'
+import type { RequestOptions, Result } from '../types.js'
 import {
   docsBulkPagesInputSchema,
   docsBulkPagesResultSchema,
@@ -48,6 +48,8 @@ import {
   docsPageDetailSchema,
   docsPageReadRecordSchema,
   docsPageReadsSummarySchema,
+  docsStopGeneratingInputSchema,
+  docsStopGeneratingResultSchema,
   docsProjectConfigInputSchema,
   docsProjectConfigSchema,
   docsReviewDraftSchema,
@@ -58,6 +60,8 @@ import {
   type DocsMergeInput,
   type DocsProjectConfigInput,
   type DocsPageReadOptions,
+  type DocsStopGeneratingInput,
+  type DocsStopGeneratingResult,
 } from '../types/docs.js'
 
 function root(organizationId: string, projectId: string) {
@@ -593,6 +597,23 @@ export function createDocsResource(runtime: Runtime) {
           signal: options.signal,
         },
         docsPageReadsSummarySchema
+      )
+    },
+    stopGenerating(
+      organizationId: string,
+      projectId: string,
+      input: DocsStopGeneratingInput,
+      options: RequestOptions = {}
+    ): Promise<Result<DocsStopGeneratingResult>> {
+      return request(
+        runtime,
+        {
+          method: 'POST',
+          path: `${root(organizationId, projectId)}/page-reads/stop-generating`,
+          body: docsStopGeneratingInputSchema.parse(input),
+          signal: options.signal,
+        },
+        docsStopGeneratingResultSchema
       )
     },
   }

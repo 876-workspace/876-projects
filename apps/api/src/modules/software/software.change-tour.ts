@@ -1,5 +1,9 @@
 import { getError } from '../../http/errors.js'
-import { listBehaviourChangesForIssues } from '../behaviour/index.js'
+import {
+  comparePlannedAndRecordedChanges,
+  listBehaviourChangesForIssues,
+  parseBehaviourChangeSection,
+} from '../behaviour/index.js'
 import * as plans from '../plans/index.js'
 import * as projects from '../projects/index.js'
 import * as tenants from '../tenants/index.js'
@@ -95,6 +99,33 @@ export async function getChangeTour(
     .filter((item) => item.kind === 'deviation')
     .slice(0, 8)
   const goal = plan?.body.match(/^\*\*Goal:\*\*\s*(.+)$/m)?.[1] ?? ''
+  const entityById = new Map(
+    visibleEntities.map((entity) => [entity.id, entity])
+  )
+  const plannedChanges =
+    typeof parseBehaviourChangeSection === 'function'
+      ? (parseBehaviourChangeSection(plan?.body) ?? [])
+      : []
+  const unexpectedBehaviourChanges =
+    plannedChanges.length > 0 &&
+    typeof comparePlannedAndRecordedChanges === 'function'
+      ? comparePlannedAndRecordedChanges(
+          plannedChanges,
+          behaviourChanges.map((change) => {
+            const entity = change.entityId
+              ? entityById.get(change.entityId)
+              : null
+            return {
+              id: change.id,
+              entityId: change.entityId,
+              entityKey: entity?.key ?? null,
+              entityName: entity?.name ?? null,
+              category: change.category,
+              summary: change.summary,
+            }
+          })
+        ).unexpected
+      : []
   const data = {
     object: 'projects.change-tour' as const,
     issue: { id: issue.id, identifier: issue.identifier, title: issue.title },
@@ -184,6 +215,7 @@ export async function getChangeTour(
       .slice(0, 10)
       .map((entity) => ({ id: entity.id, key: entity.key, name: entity.name })),
     behaviourChanges,
+    unexpectedBehaviourChanges,
     statements,
   }
   return { data, error: null }

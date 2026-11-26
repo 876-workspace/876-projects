@@ -722,5 +722,25 @@ export const docsPageReadsSummarySchema = z.strictObject({
   byPage: z.array(docsPageReadPageSummarySchema),
   byKind: z.array(docsPageReadKindSummarySchema),
   unreadKinds: z.array(z.string()),
+  stoppedKinds: z.array(z.string()).default([]),
 })
 export type DocsPageReadsSummary = z.infer<typeof docsPageReadsSummarySchema>
+
+export const docsStopGeneratingInputSchema = z.strictObject({
+  kind: z.string().trim().min(1).max(100),
+  stop: z.boolean().default(true),
+})
+export type DocsStopGeneratingInput = z.input<
+  typeof docsStopGeneratingInputSchema
+>
+
+export const docsStopGeneratingResultSchema = z.strictObject({
+  object: z.literal('projects.docs-stopped-kinds'),
+  projectId: z.string(),
+  kind: z.string(),
+  stopped: z.boolean(),
+  stoppedKinds: z.array(z.string()),
+})
+export type DocsStopGeneratingResult = z.infer<
+  typeof docsStopGeneratingResultSchema
+>

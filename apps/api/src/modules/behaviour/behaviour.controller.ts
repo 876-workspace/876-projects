@@ -1,13 +1,19 @@
 import type { Request, Response } from 'express'
 import {
   behaviourCategorySchema,
+  behaviourChangeCheckInputSchema,
   behaviourChangeInputSchema,
   behaviourChangePatchSchema,
+  behaviourChangeSurpriseInputSchema,
+  behaviourPlanCheckInputSchema,
+  prBehaviourCheckInputSchema,
 } from '@876/projects/contracts'
 import { z } from 'zod'
 
 import { sendProjectsResult } from '../../http/result.js'
 import { actorFromRequest } from '../software/knowledge.actor.js'
+import { evaluatePreCodingBehaviourPlan } from './behaviour.plan-check.js'
+import { evaluatePullRequestBehaviourCheck } from './behaviour.pr-check.js'
 import * as service from './behaviour.service.js'
 
 const project = z.strictObject({
@@ -83,6 +89,60 @@ export async function update(req: Request, res: Response) {
       params.projectId,
       params.id,
       behaviourChangePatchSchema.parse(req.body)
+    )
+  )
+}
+
+export async function surprise(req: Request, res: Response) {
+  const params = withId.parse(req.params)
+  return sendProjectsResult(
+    res,
+    await service.markBehaviourChangeSurprised(
+      actorFromRequest(req, res),
+      params.organizationId,
+      params.projectId,
+      params.id,
+      behaviourChangeSurpriseInputSchema.parse(req.body ?? {})
+    ),
+    201
+  )
+}
+
+export async function check(req: Request, res: Response) {
+  const params = project.parse(req.params)
+  return sendProjectsResult(
+    res,
+    await service.checkBehaviourChanges(
+      actorFromRequest(req, res),
+      params.organizationId,
+      params.projectId,
+      behaviourChangeCheckInputSchema.parse(req.body ?? {})
+    )
+  )
+}
+
+export async function planCheck(req: Request, res: Response) {
+  const params = project.parse(req.params)
+  return sendProjectsResult(
+    res,
+    await evaluatePreCodingBehaviourPlan(
+      actorFromRequest(req, res),
+      params.organizationId,
+      params.projectId,
+      behaviourPlanCheckInputSchema.parse(req.body ?? {})
+    )
+  )
+}
+
+export async function prCheck(req: Request, res: Response) {
+  const params = project.parse(req.params)
+  return sendProjectsResult(
+    res,
+    await evaluatePullRequestBehaviourCheck(
+      actorFromRequest(req, res),
+      params.organizationId,
+      params.projectId,
+      prBehaviourCheckInputSchema.parse(req.body ?? {})
     )
   )
 }

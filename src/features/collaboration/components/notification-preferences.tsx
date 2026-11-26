@@ -56,6 +56,10 @@ export const NOTIFICATION_KIND_LABELS: Record<
     name: 'Team triage',
     description: 'A new item needs triage, or a snoozed item is back.',
   },
+  daily_review: {
+    name: 'Daily review',
+    description: 'One daily summary of behaviour changes and open questions.',
+  },
 }
 
 type State =

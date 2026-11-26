@@ -13,6 +13,7 @@ export {
   renderBusinessRuleFieldsFromStatements,
   stripBusinessRuleStatementFields,
   syncBusinessRulePageStatements,
+  verifiedStatementIds,
 } from './knowledge.statements.js'
 export {
   findProjectSource,

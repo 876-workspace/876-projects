@@ -66,6 +66,17 @@ export function createDocsRouter(): Router {
   ]
   router.get('/page-reads', pageReadAccess, controller.getPageReads)
   router.post(
+    '/page-reads/stop-generating',
+    [
+      requireInternalKeyOrSession({
+        module: 'documentation',
+        permission: 'docs.maintain',
+      }),
+      docsTeamAuthorization(),
+    ],
+    controller.stopGeneratingPageKind
+  )
+  router.post(
     '/pages/:pageRef/reads',
     pageReadAccess,
     controller.recordPageRead

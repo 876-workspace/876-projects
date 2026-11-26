@@ -23,7 +23,11 @@ export function createBehaviourRouter(): Router {
   ]
   router.get('/', readGuard, controller.list)
   router.post('/', writeGuard, controller.create)
+  router.post('/check', readGuard, controller.check)
+  router.post('/plan-check', writeGuard, controller.planCheck)
+  router.post('/pr-check', readGuard, controller.prCheck)
   router.get('/:id', readGuard, controller.retrieve)
   router.patch('/:id', writeGuard, controller.update)
+  router.post('/:id/surprise', writeGuard, controller.surprise)
   return router
 }

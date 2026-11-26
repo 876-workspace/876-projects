@@ -13,6 +13,7 @@ export const NOTIFICATION_KINDS = [
   'github_sync_conflict',
   'automation',
   'triage',
+  'daily_review',
 ] as const
 
 export const notificationKindSchema = z.enum(NOTIFICATION_KINDS)

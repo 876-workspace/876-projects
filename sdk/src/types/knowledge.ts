@@ -78,6 +78,7 @@ export type KnowledgeRisk = z.infer<typeof knowledgeRiskSchema>
 export const settingValueTypeSchema = z.enum(SETTING_VALUE_TYPES)
 export const settingEffectSchema = z.enum(SETTING_EFFECTS)
 export const behaviourCategorySchema = z.enum(BEHAVIOUR_CATEGORIES)
+export type BehaviourCategory = z.infer<typeof behaviourCategorySchema>
 export const glossaryStatusSchema = z.enum(GLOSSARY_STATUSES)
 export const glossarySourceSchema = z.enum(GLOSSARY_SOURCES)
 export const knowledgeSourceKindSchema = z.enum(KNOWLEDGE_SOURCE_KINDS)
@@ -506,6 +507,395 @@ export const behaviourChangePatchSchema = behaviourChangeInputSchema
       ),
   })
 export type BehaviourChangePatch = z.infer<typeof behaviourChangePatchSchema>
+
+export const behaviourChangeSurpriseInputSchema = z.strictObject({
+  title: text(300)
+    .optional()
+    .describe('Optional Issue title; defaults to a plain summary of the change.'),
+  note: optionalText(4000)
+    .optional()
+    .describe('Optional explanation of why this change was unexpected.'),
+})
+export type BehaviourChangeSurpriseInput = z.infer<
+  typeof behaviourChangeSurpriseInputSchema
+>
+
+export const behaviourChangeSurpriseResultSchema = z.object({
+  object: z.literal('projects.behaviour-change-surprise'),
+  change: behaviourChangeSchema,
+  issue: z.object({
+    id: z.string(),
+    identifier: z.string(),
+    title: z.string(),
+  }),
+  statement: softwareStatementSchema.nullable(),
+})
+export type BehaviourChangeSurpriseResult = z.infer<
+  typeof behaviourChangeSurpriseResultSchema
+>
+
+export const PLANNED_BEHAVIOUR_CHANGE_KINDS = [
+  'added',
+  'changed',
+  'removed',
+  'unchanged',
+] as const
+export const plannedBehaviourChangeKindSchema = z.enum(
+  PLANNED_BEHAVIOUR_CHANGE_KINDS
+)
+export type PlannedBehaviourChangeKind = z.infer<
+  typeof plannedBehaviourChangeKindSchema
+>
+
+export const plannedBehaviourChangeSchema = z.object({
+  kind: plannedBehaviourChangeKindSchema,
+  entityRef: z.string().nullable(),
+  summary: z.string(),
+  recommendedAnswer: z.string().nullable(),
+})
+export type PlannedBehaviourChange = z.infer<
+  typeof plannedBehaviourChangeSchema
+>
+
+export const behaviourChangeCheckInputSchema = z.strictObject({
+  paths: z.array(text(1024)).max(500).default([]),
+  repositoryId: ref.optional(),
+  runId: ref.optional(),
+  issueId: ref.optional(),
+  pullRequest: optionalText(300).optional(),
+  reportSummary: optionalText(8000).optional(),
+  planMarkdown: z.string().max(100_000).optional(),
+  declaredNoBehaviourChange: z.boolean().optional(),
+  noBehaviourChangeReason: optionalText(2000).optional(),
+})
+export type BehaviourChangeCheckInput = z.input<
+  typeof behaviourChangeCheckInputSchema
+>
+
+export const behaviourChangeDraftSchema = z.object({
+  entityId: z.string(),
+  entityKey: z.string(),
+  entityName: z.string(),
+  category: behaviourCategorySchema,
+  summary: z.string(),
+  before: z.string().nullable(),
+  after: z.string().nullable(),
+  risk: knowledgeRiskSchema,
+  needsReview: z.boolean(),
+  alwaysForReviewReasons: z.array(z.string()),
+})
+export type BehaviourChangeDraft = z.infer<typeof behaviourChangeDraftSchema>
+
+export const unexpectedBehaviourChangeSchema = z.object({
+  changeId: z.string(),
+  entityId: z.string().nullable(),
+  entityKey: z.string().nullable(),
+  summary: z.string(),
+  category: behaviourCategorySchema,
+  reason: z.string(),
+})
+export type UnexpectedBehaviourChange = z.infer<
+  typeof unexpectedBehaviourChangeSchema
+>
+
+export const behaviourChangeCheckResultSchema = z.object({
+  object: z.literal('projects.behaviour-change-check'),
+  status: z.enum([
+    'recorded',
+    'internal-only',
+    'needs-behaviour-change',
+    'no-bound-entity',
+  ]),
+  blocksMerge: z.literal(false),
+  message: z.string(),
+  noBehaviourChangeReason: z.string().nullable(),
+  touchedEntities: z.array(
+    z.object({
+      id: z.string(),
+      key: z.string(),
+      name: z.string(),
+      agreedRuleCount: z.number().int().nonnegative(),
+    })
+  ),
+  recordedChanges: z.array(behaviourChangeSchema),
+  drafts: z.array(behaviourChangeDraftSchema),
+  plannedChanges: z.array(plannedBehaviourChangeSchema),
+  unexpectedChanges: z.array(unexpectedBehaviourChangeSchema),
+})
+export type BehaviourChangeCheckResult = z.infer<
+  typeof behaviourChangeCheckResultSchema
+>
+
+export const behaviourPlanCheckInputSchema = z.strictObject({
+  markdown: z.string().max(100_000),
+  scopePaths: z.array(text(1024)).max(500).default([]),
+  entityRefs: z.array(ref).max(100).optional(),
+  createQuestions: z.boolean().optional(),
+})
+export type BehaviourPlanCheckInput = z.input<
+  typeof behaviourPlanCheckInputSchema
+>
+
+export const behaviourPlanCheckResultSchema = z.object({
+  object: z.literal('projects.behaviour-plan-check'),
+  status: z.enum(['ok', 'missing-list', 'no-agreed-rules']),
+  blocksMerge: z.literal(false),
+  message: z.string(),
+  modulesWithAgreedRules: z.array(
+    z.object({
+      entityId: z.string(),
+      entityKey: z.string(),
+      entityName: z.string(),
+      agreedRuleCount: z.number().int().nonnegative(),
+    })
+  ),
+  plannedChanges: z.array(
+    plannedBehaviourChangeSchema.extend({
+      entityId: z.string().nullable(),
+      entityName: z.string().nullable(),
+      risk: knowledgeRiskSchema,
+      alwaysForReview: z.boolean(),
+      reasons: z.array(z.string()),
+      needsOwnerQuestion: z.boolean(),
+    })
+  ),
+  createdQuestions: z.array(softwareStatementSchema),
+})
+export type BehaviourPlanCheckResult = z.infer<
+  typeof behaviourPlanCheckResultSchema
+>
+
+export const prTestResultInputSchema = z.strictObject({
+  statementId: ref.optional(),
+  statementKey: ref.optional(),
+  name: text(300).optional(),
+  status: z.enum(['passed', 'failed', 'pending', 'skipped']),
+})
+export type PrTestResultInput = z.infer<typeof prTestResultInputSchema>
+
+export const prBehaviourCheckInputSchema = z.strictObject({
+  paths: z.array(text(1024)).max(500),
+  repositoryId: ref.optional(),
+  runId: ref.optional(),
+  issueId: ref.optional(),
+  pullRequest: optionalText(300).optional(),
+  planMarkdown: z.string().max(100_000).optional(),
+  declaredNoBehaviourChange: z.boolean().optional(),
+  noBehaviourChangeReason: optionalText(2000).optional(),
+  testResults: z.array(prTestResultInputSchema).max(200).optional(),
+})
+export type PrBehaviourCheckInput = z.input<typeof prBehaviourCheckInputSchema>
+
+export const prAffectedRuleSchema = z.object({
+  statementId: z.string(),
+  entityId: z.string(),
+  entityKey: z.string(),
+  entityName: z.string(),
+  key: z.string(),
+  title: z.string(),
+  intent: statementIntentSchema,
+  risk: knowledgeRiskSchema,
+  verified: z.boolean(),
+  testStatus: z.enum(['passed', 'failed', 'untested']),
+  blocksMerge: z.boolean(),
+  matchedPaths: z.array(z.string()),
+})
+export type PrAffectedRule = z.infer<typeof prAffectedRuleSchema>
+
+export const prAffectedPageSchema = z.object({
+  pageId: z.string(),
+  key: z.string(),
+  unitKey: z.string().nullable(),
+  title: z.string(),
+  unitStatus: z.string().nullable(),
+  matchedPaths: z.array(z.string()),
+})
+export type PrAffectedPage = z.infer<typeof prAffectedPageSchema>
+
+export const prBehaviourCheckResultSchema = z.object({
+  object: z.literal('projects.pr-behaviour-check'),
+  conclusion: z.enum(['report', 'blocked']),
+  blocksMerge: z.boolean(),
+  affectedEntities: z.array(
+    z.object({
+      id: z.string(),
+      key: z.string(),
+      name: z.string(),
+      matchedPaths: z.array(z.string()),
+    })
+  ),
+  affectedRules: z.array(prAffectedRuleSchema),
+  affectedPages: z.array(prAffectedPageSchema),
+  failingCriticalAgreedRules: z.array(prAffectedRuleSchema),
+  behaviourChangesRecorded: z.number().int().nonnegative(),
+  needsBehaviourChangeNote: z.boolean(),
+  unexpectedChanges: z.array(unexpectedBehaviourChangeSchema),
+  summaryMarkdown: z.string(),
+})
+export type PrBehaviourCheckResult = z.infer<
+  typeof prBehaviourCheckResultSchema
+>
+
+// -- Daily review -----------------------------------------------------------
+
+export const dailyReviewChangeSchema = z.object({
+  id: z.string(),
+  projectId: z.string(),
+  projectKey: z.string(),
+  projectName: z.string(),
+  entityId: z.string().nullable(),
+  entityKey: z.string().nullable(),
+  entityName: z.string().nullable(),
+  statementId: z.string().nullable(),
+  statementTitle: z.string().nullable(),
+  statementIntent: statementIntentSchema.nullable(),
+  statementRevision: z.number().int().nullable(),
+  category: behaviourCategorySchema,
+  summary: z.string(),
+  before: z.string().nullable(),
+  after: z.string().nullable(),
+  risk: knowledgeRiskSchema,
+  pullRequest: z.string().nullable(),
+  commit: z.string().nullable(),
+  issueId: z.string().nullable(),
+  issueIdentifier: z.string().nullable(),
+  needsReview: z.boolean(),
+  reviewed: z.boolean(),
+  reviewedByUserId: z.string().nullable(),
+  reviewedAt: z.number().nullable(),
+  surprised: z.boolean(),
+  testsPassing: z.enum(['passed', 'failed', 'untested']),
+  unexpected: z.boolean(),
+  alwaysForReviewReasons: z.array(z.string()),
+  changeTourHref: z.string().nullable(),
+  createdAt: z.number(),
+})
+export type DailyReviewChange = z.infer<typeof dailyReviewChangeSchema>
+
+export const dailyReviewModuleGroupSchema = z.object({
+  groupKey: z.string(),
+  projectId: z.string(),
+  projectKey: z.string(),
+  projectName: z.string(),
+  entityId: z.string().nullable(),
+  entityKey: z.string().nullable(),
+  moduleName: z.string(),
+  moduleHref: z.string().nullable(),
+  changes: z.array(dailyReviewChangeSchema),
+})
+export type DailyReviewModuleGroup = z.infer<
+  typeof dailyReviewModuleGroupSchema
+>
+
+export const dailyReviewQuestionSchema = z.object({
+  statementId: z.string(),
+  projectId: z.string(),
+  projectKey: z.string(),
+  projectName: z.string(),
+  entityId: z.string(),
+  entityKey: z.string(),
+  entityName: z.string(),
+  title: z.string(),
+  question: z.string(),
+  recommendedAnswer: z.string(),
+  risk: knowledgeRiskSchema,
+  intent: statementIntentSchema,
+  revision: z.number().int(),
+  moduleHref: z.string(),
+})
+export type DailyReviewQuestion = z.infer<typeof dailyReviewQuestionSchema>
+
+export const dailyReviewDiffersSchema = z.object({
+  statementId: z.string(),
+  projectId: z.string(),
+  projectKey: z.string(),
+  projectName: z.string(),
+  entityId: z.string(),
+  entityKey: z.string(),
+  entityName: z.string(),
+  title: z.string(),
+  agreedText: z.string(),
+  observedText: z.string().nullable(),
+  observedCommit: z.string().nullable(),
+  risk: knowledgeRiskSchema,
+  issueId: z.string().nullable(),
+  issueIdentifier: z.string().nullable(),
+  moduleHref: z.string(),
+})
+export type DailyReviewDiffers = z.infer<typeof dailyReviewDiffersSchema>
+
+export const dailyReviewLinkSchema = z.object({
+  kind: z.enum(['doc-page', 'decision', 'change-tour', 'module']),
+  title: z.string(),
+  reason: z.string(),
+  href: z.string(),
+  projectId: z.string(),
+  projectKey: z.string(),
+})
+export type DailyReviewLink = z.infer<typeof dailyReviewLinkSchema>
+
+export const dailyReviewUnreadKindSchema = z.object({
+  projectId: z.string(),
+  projectKey: z.string(),
+  projectName: z.string(),
+  kind: z.string(),
+  pageCount: z.number().int().nonnegative(),
+  stopped: z.boolean(),
+})
+export type DailyReviewUnreadKind = z.infer<typeof dailyReviewUnreadKindSchema>
+
+export const dailyReviewSchema = z.object({
+  object: z.literal('projects.daily-review'),
+  date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+  window: z.object({
+    startAt: z.number().int().nonnegative(),
+    endAt: z.number().int().nonnegative(),
+  }),
+  project: z
+    .object({
+      id: z.string(),
+      key: z.string(),
+      name: z.string(),
+    })
+    .nullable(),
+  empty: z.boolean(),
+  emptyMessage: z.string().nullable(),
+  changed: z.array(dailyReviewModuleGroupSchema),
+  needsYou: z.array(dailyReviewQuestionSchema).max(5),
+  differs: z.array(dailyReviewDiffersSchema),
+  worthReading: z.array(dailyReviewLinkSchema).max(3),
+  waiting: z.object({
+    total: z.number().int().nonnegative(),
+    extraQuestions: z.number().int().nonnegative(),
+    deferredQuestions: z.number().int().nonnegative(),
+    unreviewedLowRiskChanges: z.number().int().nonnegative(),
+  }),
+  unreadPageKinds: z.object({
+    windowDays: z.number().int().positive(),
+    kinds: z.array(dailyReviewUnreadKindSchema),
+  }),
+})
+export type DailyReview = z.infer<typeof dailyReviewSchema>
+
+export const dailyReviewDeferResultSchema = z.object({
+  object: z.literal('projects.daily-review-deferred'),
+  statementId: z.string(),
+  date: z.string(),
+  deferredUntil: z.number().int().nonnegative(),
+})
+export type DailyReviewDeferResult = z.infer<
+  typeof dailyReviewDeferResultSchema
+>
+
+export const dailyReviewNotifyResultSchema = z.object({
+  object: z.literal('projects.daily-review-notify'),
+  date: z.string(),
+  notified: z.number().int().nonnegative(),
+  skipped: z.number().int().nonnegative(),
+})
+export type DailyReviewNotifyResult = z.infer<
+  typeof dailyReviewNotifyResultSchema
+>
 
 // -- Glossary ---------------------------------------------------------------
 

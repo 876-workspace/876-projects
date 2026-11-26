@@ -4369,6 +4369,7 @@ export const NOTIFICATION_KINDS = [
   'github_sync_conflict',
   'automation',
   'triage',
+  'daily_review',
 ] as const
 export type NotificationKind = (typeof NOTIFICATION_KINDS)[number]
 

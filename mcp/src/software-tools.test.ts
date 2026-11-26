@@ -260,6 +260,7 @@ describe('software relation tool input', () => {
             updatedAt: 100,
           },
         ],
+        unexpectedBehaviourChanges: [],
         statements: [
           {
             object: 'projects.software-statement',

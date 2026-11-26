@@ -36,6 +36,15 @@ export { reconcilePostMerge } from './docs.merge.js'
 export { applyDocsTeamspaceMembershipSnapshot } from './docs.teamspace-membership-sync.js'
 export { reconcileDocsTeamspaceBindings } from './docs.teamspace-reconciliation.js'
 export {
+  createSeedInternalDocsPage,
+  getPageReadsSummary,
+  listAnchoredInternalDocsPages,
+  listRecentInternalDocsPages,
+  loadStoppedPageKinds,
+  recordPageRead,
+  setStoppedPageKind,
+} from './docs.page-reads.js'
+export {
   backfillMissingProjectConfigs,
   ensureDefaultProjectConfig,
   type DocsProjectConfigBackfillResult,

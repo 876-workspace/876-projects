@@ -61,6 +61,7 @@ import {
 import {
   docsProjectConfigInputSchema,
   docsPublishInputSchema,
+  docsStopGeneratingInputSchema,
 } from '@876/projects/contracts'
 
 export async function publish(req: Request, res: Response) {
@@ -445,6 +446,19 @@ export async function getPageReads(req: Request, res: Response) {
       params.organizationId,
       params.projectId,
       query
+    )
+  )
+}
+
+export async function stopGeneratingPageKind(req: Request, res: Response) {
+  const params = projectParamsSchema.parse(req.params)
+  return sendProjectsResult(
+    res,
+    await pageReads.setStoppedPageKind(
+      actorFromRequest(req, res),
+      params.organizationId,
+      params.projectId,
+      docsStopGeneratingInputSchema.parse(req.body ?? {})
     )
   )
 }

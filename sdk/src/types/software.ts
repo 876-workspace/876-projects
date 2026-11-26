@@ -1,5 +1,9 @@
 import { z } from 'zod'
-import { behaviourChangeSchema, softwareStatementSchema } from './knowledge.js'
+import {
+  behaviourChangeSchema,
+  softwareStatementSchema,
+  unexpectedBehaviourChangeSchema,
+} from './knowledge.js'
 const reconcileContractSchema = z.strictObject({
   path: z.string().min(1).max(1024),
   type: z.string().min(1).max(120),
@@ -490,6 +494,9 @@ export const softwareChangeTourSchema = z.object({
     z.object({ id: z.string(), key: z.string(), name: z.string() })
   ),
   behaviourChanges: z.array(behaviourChangeSchema).default([]),
+  unexpectedBehaviourChanges: z
+    .array(unexpectedBehaviourChangeSchema)
+    .default([]),
   statements: z.array(softwareStatementSchema).default([]),
 })
 export type SoftwareChangeTour = z.infer<typeof softwareChangeTourSchema>

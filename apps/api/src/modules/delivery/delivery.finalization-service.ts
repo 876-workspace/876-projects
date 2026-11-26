@@ -7,6 +7,7 @@ import {
 import { getError } from '../../http/errors.js'
 import { generateId } from '../../platform/ids.js'
 import { nowUnixSeconds, toDbUnixSeconds } from '../../platform/timestamps.js'
+import * as behaviour from '../behaviour/index.js'
 import * as issues from '../issues/index.js'
 import * as repository from './delivery.repository.js'
 import {
@@ -353,8 +354,26 @@ export async function completeRun(
         issueCategory: null,
       }
       if (body.result === 'completed') {
+        const warnings: string[] = []
         const warning = docsAssessmentWarning(completionState)
-        if (warning) finalization.warnings = [warning]
+        if (warning) warnings.push(warning)
+        const hasBehaviourDeclaration =
+          (body.behaviourChanges?.length ?? 0) > 0 ||
+          Boolean(body.noBehaviourChangeReason?.trim())
+        if (!hasBehaviourDeclaration) {
+          const behaviourNotice =
+            await behaviour.checkRunMissingBehaviourChangeNotice({
+              tenantId: resolved.data.id,
+              projectId: store.run.projectId,
+              runId: store.run.id,
+              issueId: store.run.issueId,
+              touchedEntityIds: (completionState.touchedEntities ?? []).map(
+                (entry) => entry.entityId
+              ),
+            })
+          if (behaviourNotice) warnings.push(behaviourNotice)
+        }
+        if (warnings.length > 0) finalization.warnings = warnings
       }
       if (body.supersededByRunId) {
         const successor = transaction
@@ -477,6 +496,52 @@ export async function completeRun(
       result.data.result === 'completed' &&
       !result.data.finalization?.idempotentReplay
     ) {
+      const completionActor = humanUserId
+        ? {
+            kind: 'person' as const,
+            userId: humanUserId,
+            executionId: null,
+            delegatedProjectId: null,
+          }
+        : body.finalizingExecutionId
+          ? {
+              kind: 'agent' as const,
+              userId: null,
+              executionId: body.finalizingExecutionId,
+              delegatedProjectId: null,
+            }
+          : {
+              kind: 'service' as const,
+              userId: null,
+              executionId: null,
+              delegatedProjectId: null,
+            }
+      if (body.behaviourChanges?.length) {
+        for (const change of body.behaviourChanges) {
+          await behaviour
+            .createBehaviourChange(
+              completionActor,
+              organizationId,
+              result.data.projectId,
+              {
+                ...change,
+                issueId: change.issueId ?? result.data.issueId,
+              }
+            )
+            .catch(() => null)
+        }
+      } else if (body.noBehaviourChangeReason?.trim()) {
+        await behaviour
+          .recordInternalOnlyBehaviourNote({
+            tenantId: resolved.data.id,
+            projectId: result.data.projectId,
+            runId: result.data.id,
+            issueId: result.data.issueId,
+            reason: body.noBehaviourChangeReason.trim(),
+            actor: completionActor,
+          })
+          .catch(() => null)
+      }
       const { cascadeRunCompletedSafely } =
         await import('./delivery.status-cascade.js')
       await cascadeRunCompletedSafely(resolved.data.id, result.data.id, {

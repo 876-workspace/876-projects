@@ -24,6 +24,14 @@ export const PROJECTS_NAVIGATION: readonly ProductNavigationGroup[] = [
         },
       },
       {
+        key: 'review',
+        title: 'Review',
+        href: '/review',
+        icon: 'reports',
+        colorClassName: 'text-amber-500 dark:text-amber-400',
+        requires: { module: 'documentation', permission: 'projects.view' },
+      },
+      {
         key: 'time',
         title: 'Time',
         href: '/time',

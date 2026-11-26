@@ -22,7 +22,8 @@ vi.mock('../projects/index.js', () => ({ resolveProject: mocks.project }))
 vi.mock('../plans/index.js', () => ({
   findPlanRevisionBody: mocks.plan,
 }))
-vi.mock('../behaviour/index.js', () => ({
+vi.mock('../behaviour/index.js', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../behaviour/index.js')>()),
   listBehaviourChangesForIssues: mocks.behaviourChanges,
 }))
 vi.mock('./knowledge.statements.js', () => ({

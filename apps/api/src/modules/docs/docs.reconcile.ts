@@ -23,6 +23,7 @@ import {
 import * as requirementsRepository from './docs.requirements.repository.js'
 import { parseFieldsMarkdown } from './docs.catalog.js'
 import { computeDocsGaps, deriveEntityDocDepth } from './docs.gaps.js'
+import { loadStoppedPageKinds } from './docs.page-reads.js'
 
 function parseDocsDepth(value: unknown): DocsDepth | null {
   return typeof value === 'string' &&
@@ -393,12 +394,25 @@ export async function evaluateRunDocs(
     : null
   const profile = parsedProfile?.success ? parsedProfile.data : null
   const changedList = [...paths]
-  const [owners, resolutions, featureIssue, depth] = await Promise.all([
-    requirementsRepository.ownersForPaths(tenantId, projectId, changedList),
-    requirementsRepository.resolutionsForRun(tenantId, runId),
-    requirementsRepository.runIsFeature(tenantId, runId),
-    resolveRunDocsDepth(tenantId, projectId, runId),
-  ])
+  const [owners, resolutions, featureIssue, depth, stoppedKinds] =
+    await Promise.all([
+      requirementsRepository.ownersForPaths(tenantId, projectId, changedList),
+      requirementsRepository.resolutionsForRun(tenantId, runId),
+      requirementsRepository.runIsFeature(tenantId, runId),
+      resolveRunDocsDepth(tenantId, projectId, runId),
+      (async () => {
+        try {
+          const organizationId = await tenants.resolveOrganizationId(tenantId)
+          const kinds = await loadStoppedPageKinds(
+            organizationId ?? tenantId,
+            projectId
+          )
+          return new Set<string>(kinds)
+        } catch {
+          return new Set<string>()
+        }
+      })(),
+    ])
   const requirements = evaluateRequirements(
     resolveDocsRequirements({
       paths: changedList,
@@ -419,7 +433,7 @@ export async function evaluateRunDocs(
         : undefined,
       pages,
       featureIssue: featureIssue === true,
-    }),
+    }).filter((req) => !stoppedKinds.has(req.kind)),
     pages.map((page) => ({
       unitKey: page.unitKey,
       unitKind: page.unitKind,

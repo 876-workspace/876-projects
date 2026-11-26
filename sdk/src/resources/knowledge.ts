@@ -2,10 +2,16 @@ import type { z } from 'zod'
 
 import { request } from '../request.js'
 import type { Runtime } from '../runtime.js'
-import type { RequestOptions } from '../types.js'
+import type { RequestOptions, Result } from '../types.js'
 import {
+  behaviourChangeCheckResultSchema,
   behaviourChangeListSchema,
   behaviourChangeSchema,
+  behaviourChangeSurpriseResultSchema,
+  behaviourPlanCheckResultSchema,
+  dailyReviewDeferResultSchema,
+  dailyReviewNotifyResultSchema,
+  dailyReviewSchema,
   entityUnderstandingSchema,
   glossaryTermListSchema,
   glossaryTermSchema,
@@ -14,6 +20,7 @@ import {
   knowledgeSyncResultSchema,
   lifecycleDefinitionListSchema,
   lifecycleDefinitionSchema,
+  prBehaviourCheckResultSchema,
   softwareExampleListSchema,
   softwareExampleSchema,
   softwareSettingListSchema,
@@ -24,14 +31,26 @@ import {
   walkthroughDeletedSchema,
   walkthroughListSchema,
   walkthroughSchema,
+  type BehaviourChange,
+  type BehaviourChangeCheckInput,
+  type BehaviourChangeCheckResult,
   type BehaviourChangeInput,
   type BehaviourChangePatch,
+  type BehaviourChangeSurpriseInput,
+  type BehaviourChangeSurpriseResult,
+  type BehaviourPlanCheckInput,
+  type BehaviourPlanCheckResult,
+  type DailyReview,
+  type DailyReviewDeferResult,
+  type DailyReviewNotifyResult,
   type GlossaryTermInput,
   type GlossaryTermPatch,
   type KnowledgeSourceInput,
   type KnowledgeSourceRebind,
   type KnowledgeSyncInput,
   type LifecycleDefinitionInput,
+  type PrBehaviourCheckInput,
+  type PrBehaviourCheckResult,
   type SoftwareExampleInput,
   type SoftwareExamplePatch,
   type SoftwareSettingInput,
@@ -40,6 +59,102 @@ import {
   type WalkthroughInput,
   type WalkthroughPatch,
 } from '../types/knowledge.js'
+
+export interface BehaviourChangesResource {
+  list(
+    organizationId: string,
+    projectId: string,
+    query?: {
+      entity?: string
+      category?: string
+      needs_review?: boolean
+      limit?: number
+      starting_after?: string
+    },
+    options?: RequestOptions
+  ): Promise<Result<z.infer<typeof behaviourChangeListSchema>>>
+  retrieve(
+    organizationId: string,
+    projectId: string,
+    id: string,
+    options?: RequestOptions
+  ): Promise<Result<BehaviourChange>>
+  create(
+    organizationId: string,
+    projectId: string,
+    input: BehaviourChangeInput,
+    options?: RequestOptions
+  ): Promise<Result<BehaviourChange>>
+  update(
+    organizationId: string,
+    projectId: string,
+    id: string,
+    input: BehaviourChangePatch,
+    options?: RequestOptions
+  ): Promise<Result<BehaviourChange>>
+  surprise(
+    organizationId: string,
+    projectId: string,
+    id: string,
+    input?: BehaviourChangeSurpriseInput,
+    options?: RequestOptions
+  ): Promise<Result<BehaviourChangeSurpriseResult>>
+  check(
+    organizationId: string,
+    projectId: string,
+    input: BehaviourChangeCheckInput,
+    options?: RequestOptions
+  ): Promise<Result<BehaviourChangeCheckResult>>
+  planCheck(
+    organizationId: string,
+    projectId: string,
+    input: BehaviourPlanCheckInput,
+    options?: RequestOptions
+  ): Promise<Result<BehaviourPlanCheckResult>>
+  prCheck(
+    organizationId: string,
+    projectId: string,
+    input: PrBehaviourCheckInput,
+    options?: RequestOptions
+  ): Promise<Result<PrBehaviourCheckResult>>
+}
+
+export interface DailyReviewResource {
+  get(
+    organizationId: string,
+    query?: {
+      date?: string
+      project?: string
+      unread_window_days?: number
+    },
+    options?: RequestOptions
+  ): Promise<Result<DailyReview>>
+  forProject(
+    organizationId: string,
+    projectId: string,
+    query?: {
+      date?: string
+      unread_window_days?: number
+    },
+    options?: RequestOptions
+  ): Promise<Result<DailyReview>>
+  deferQuestion(
+    organizationId: string,
+    statementId: string,
+    input?: { date?: string },
+    options?: RequestOptions
+  ): Promise<Result<DailyReviewDeferResult>>
+  notify(
+    organizationId: string,
+    input?: {
+      date?: string
+      project?: string
+      userIds?: string[]
+      includeEmpty?: boolean
+    },
+    options?: RequestOptions
+  ): Promise<Result<DailyReviewNotifyResult>>
+}
 
 type Query = Record<string, string | number | boolean | undefined>
 
@@ -279,7 +394,7 @@ export function createKnowledgeResource(runtime: Runtime) {
           options
         ),
     },
-    behaviourChanges: {
+    behaviourChanges: ({
       list: (
         organizationId: string,
         projectId: string,
@@ -338,7 +453,123 @@ export function createKnowledgeResource(runtime: Runtime) {
           behaviourChangeSchema,
           options
         ),
-    },
+      surprise: (
+        organizationId: string,
+        projectId: string,
+        id: string,
+        input: BehaviourChangeSurpriseInput = {},
+        options?: RequestOptions
+      ) =>
+        send(
+          'POST',
+          `${project(organizationId, projectId)}/behaviour-changes/${enc(id)}/surprise`,
+          input,
+          behaviourChangeSurpriseResultSchema,
+          options
+        ),
+      check: (
+        organizationId: string,
+        projectId: string,
+        input: BehaviourChangeCheckInput,
+        options?: RequestOptions
+      ) =>
+        send(
+          'POST',
+          `${project(organizationId, projectId)}/behaviour-changes/check`,
+          input,
+          behaviourChangeCheckResultSchema,
+          options
+        ),
+      planCheck: (
+        organizationId: string,
+        projectId: string,
+        input: BehaviourPlanCheckInput,
+        options?: RequestOptions
+      ) =>
+        send(
+          'POST',
+          `${project(organizationId, projectId)}/behaviour-changes/plan-check`,
+          input,
+          behaviourPlanCheckResultSchema,
+          options
+        ),
+      prCheck: (
+        organizationId: string,
+        projectId: string,
+        input: PrBehaviourCheckInput,
+        options?: RequestOptions
+      ) =>
+        send(
+          'POST',
+          `${project(organizationId, projectId)}/behaviour-changes/pr-check`,
+          input,
+          prBehaviourCheckResultSchema,
+          options
+        ),
+    }) as BehaviourChangesResource,
+    dailyReview: ({
+      get: (
+        organizationId: string,
+        query: {
+          date?: string
+          project?: string
+          unread_window_days?: number
+        } = {},
+        options?: RequestOptions
+      ) =>
+        get(
+          withQuery(`${base(organizationId)}/daily-review`, query),
+          dailyReviewSchema,
+          options
+        ),
+      forProject: (
+        organizationId: string,
+        projectId: string,
+        query: {
+          date?: string
+          unread_window_days?: number
+        } = {},
+        options?: RequestOptions
+      ) =>
+        get(
+          withQuery(
+            `${project(organizationId, projectId)}/daily-review`,
+            query
+          ),
+          dailyReviewSchema,
+          options
+        ),
+      deferQuestion: (
+        organizationId: string,
+        statementId: string,
+        input: { date?: string } = {},
+        options?: RequestOptions
+      ) =>
+        send(
+          'POST',
+          `${base(organizationId)}/daily-review/questions/${enc(statementId)}/defer`,
+          input,
+          dailyReviewDeferResultSchema,
+          options
+        ),
+      notify: (
+        organizationId: string,
+        input: {
+          date?: string
+          project?: string
+          userIds?: string[]
+          includeEmpty?: boolean
+        } = {},
+        options?: RequestOptions
+      ) =>
+        send(
+          'POST',
+          `${base(organizationId)}/daily-review/notify`,
+          input,
+          dailyReviewNotifyResultSchema,
+          options
+        ),
+    }) as DailyReviewResource,
     glossaryTerms: {
       list: (
         organizationId: string,

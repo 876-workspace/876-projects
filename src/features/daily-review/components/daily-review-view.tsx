@@ -1,0 +1,777 @@
+'use client'
+
+import Link from 'next/link'
+import { useRouter } from 'next/navigation'
+import { useState } from 'react'
+import type {
+  DailyReview,
+  DailyReviewChange,
+  DailyReviewQuestion,
+  DailyReviewUnreadKind,
+} from '@876/projects/contracts'
+import { StatusDot } from '@/design-system/data/status-dot'
+import { ProjectsButton } from '@/design-system/primitives/projects-button'
+import { ProjectsCard } from '@/design-system/primitives/projects-card'
+import { ProjectsFieldLabel } from '@/design-system/primitives/projects-field-label'
+import { ProjectsTextarea } from '@/design-system/primitives/projects-textarea'
+import { client } from '@/lib/client'
+
+type StatusTone = 'positive' | 'negative' | 'warning' | 'neutral' | 'info'
+
+const linkClass =
+  'focus-visible:outline-info rounded-sm underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2'
+
+function shiftUtcDate(date: string, deltaDays: number): string {
+  const [y, m, d] = date.split('-').map(Number)
+  const ms = Date.UTC(y!, m! - 1, d!) + deltaDays * 86_400_000
+  return new Date(ms).toISOString().slice(0, 10)
+}
+
+function reviewHref(
+  basePath: string,
+  date: string,
+  projectFilter: string | null
+): string {
+  const params = new URLSearchParams({ date })
+  if (projectFilter) params.set('project', projectFilter)
+  return `${basePath}?${params.toString()}`
+}
+
+function riskLabel(risk: DailyReviewChange['risk']): [string, StatusTone] {
+  switch (risk) {
+    case 'critical':
+      return ['Critical risk', 'negative']
+    case 'high':
+      return ['High risk', 'warning']
+    case 'medium':
+      return ['Medium risk', 'info']
+    case 'low':
+      return ['Low risk', 'neutral']
+  }
+}
+
+function testStatusWords(
+  status: DailyReviewChange['testsPassing']
+): [string, StatusTone] {
+  switch (status) {
+    case 'passed':
+      return ['Tests passing', 'positive']
+    case 'failed':
+      return ['Tests failing', 'negative']
+    case 'untested':
+      return ['No passing test', 'neutral']
+  }
+}
+
+function categoryLabel(category: DailyReviewChange['category']): string {
+  switch (category) {
+    case 'added':
+      return 'Added'
+    case 'changed':
+      return 'Changed'
+    case 'fixed':
+      return 'Fixed'
+    case 'removed':
+      return 'Removed'
+  }
+}
+
+function linkKindLabel(
+  kind: DailyReview['worthReading'][number]['kind']
+): string {
+  switch (kind) {
+    case 'decision':
+      return 'Decision'
+    case 'change-tour':
+      return 'Change tour'
+    case 'doc-page':
+      return 'Docs'
+    case 'module':
+      return 'Module'
+  }
+}
+
+function ChangeRow({
+  change,
+  canMaintain,
+}: {
+  change: DailyReviewChange
+  canMaintain: boolean
+}) {
+  const router = useRouter()
+  const [reviewed, setReviewed] = useState(change.reviewed)
+  const [surprised, setSurprised] = useState(change.surprised)
+  const [filedIssue, setFiledIssue] = useState<{
+    id: string
+    identifier: string
+  } | null>(null)
+  const [showSurpriseForm, setShowSurpriseForm] = useState(false)
+  const [note, setNote] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+
+  const [riskText, riskTone] = riskLabel(change.risk)
+  const [testText, testTone] = testStatusWords(change.testsPassing)
+
+  async function handleMarkReviewed() {
+    setBusy(true)
+    setError(null)
+    const res = await client.dailyReview.markChangeReviewed(
+      change.projectId,
+      change.id,
+      true
+    )
+    setBusy(false)
+    if (res.error) {
+      setError(res.error.message)
+      return
+    }
+    setReviewed(true)
+    router.refresh()
+  }
+
+  async function handleSurprise(event: React.FormEvent) {
+    event.preventDefault()
+    setBusy(true)
+    setError(null)
+    const res = await client.dailyReview.markChangeSurprised(
+      change.projectId,
+      change.id,
+      note.trim() ? { note: note.trim() } : {}
+    )
+    setBusy(false)
+    if (res.error || !res.data) {
+      setError(res.error?.message ?? 'Could not report unexpected change.')
+      return
+    }
+    setSurprised(true)
+    setReviewed(true)
+    setFiledIssue({
+      id: res.data.issue.id,
+      identifier: res.data.issue.identifier,
+    })
+    setShowSurpriseForm(false)
+    setNote('')
+    router.refresh()
+  }
+
+  return (
+    <li className="border-line rounded-control border p-3">
+      <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
+        <div className="min-w-0 flex-1 space-y-1">
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-caption">
+            <span className="text-fg font-medium">
+              {categoryLabel(change.category)}
+            </span>
+            <StatusDot tone={riskTone}>{riskText}</StatusDot>
+            <StatusDot tone={testTone}>{testText}</StatusDot>
+            <StatusDot tone={reviewed ? 'positive' : 'warning'}>
+              {reviewed ? 'Reviewed by a person' : 'Not reviewed yet'}
+            </StatusDot>
+            {change.unexpected ? (
+              <StatusDot tone="warning">Not in plan</StatusDot>
+            ) : null}
+            {surprised ? (
+              <StatusDot tone="negative">Flagged as surprising</StatusDot>
+            ) : null}
+          </div>
+          <p className="text-fg text-small font-medium">{change.summary}</p>
+          {change.before || change.after ? (
+            <dl className="text-small mt-1 grid gap-1 sm:grid-cols-[4.5rem_1fr]">
+              {change.before ? (
+                <>
+                  <dt className="text-fg-muted">Before</dt>
+                  <dd className="text-fg-muted">{change.before}</dd>
+                </>
+              ) : null}
+              {change.after ? (
+                <>
+                  <dt className="text-fg-muted">After</dt>
+                  <dd className="text-fg">{change.after}</dd>
+                </>
+              ) : null}
+            </dl>
+          ) : null}
+          <div className="text-caption text-fg-muted flex flex-wrap gap-x-3 gap-y-1 pt-1">
+            {change.changeTourHref ? (
+              <Link className={linkClass} href={change.changeTourHref}>
+                Change tour{change.issueIdentifier ? ` (${change.issueIdentifier})` : ''}
+              </Link>
+            ) : null}
+            {change.pullRequest ? (
+              <a
+                className={linkClass}
+                href={change.pullRequest}
+                rel="noreferrer"
+                target="_blank"
+              >
+                Pull request
+              </a>
+            ) : null}
+            {filedIssue ? (
+              <Link
+                className={linkClass}
+                href={`/issues/${encodeURIComponent(filedIssue.identifier)}`}
+              >
+                Filed {filedIssue.identifier}
+              </Link>
+            ) : null}
+          </div>
+        </div>
+        {canMaintain ? (
+          <div className="flex shrink-0 flex-wrap gap-2">
+            {!reviewed ? (
+              <ProjectsButton
+                size="sm"
+                variant="secondary"
+                disabled={busy}
+                onClick={() => void handleMarkReviewed()}
+              >
+                Mark reviewed
+              </ProjectsButton>
+            ) : null}
+            {!surprised ? (
+              <ProjectsButton
+                size="sm"
+                variant="outline"
+                disabled={busy}
+                onClick={() => setShowSurpriseForm((open) => !open)}
+              >
+                This surprised me
+              </ProjectsButton>
+            ) : null}
+          </div>
+        ) : null}
+      </div>
+
+      {showSurpriseForm ? (
+        <form
+          className="mt-3 flex flex-col gap-2"
+          onSubmit={(event) => void handleSurprise(event)}
+        >
+          <ProjectsFieldLabel htmlFor={`surprise-note-${change.id}`}>
+            Why was this unexpected? (optional)
+          </ProjectsFieldLabel>
+          <ProjectsTextarea
+            id={`surprise-note-${change.id}`}
+            value={note}
+            onChange={(e) => setNote(e.target.value)}
+            maxLength={4000}
+          />
+          <div className="flex flex-wrap gap-2">
+            <ProjectsButton
+              type="submit"
+              size="sm"
+              variant="primary"
+              disabled={busy}
+            >
+              File issue and mark undecided
+            </ProjectsButton>
+            <ProjectsButton
+              type="button"
+              size="sm"
+              variant="ghost"
+              disabled={busy}
+              onClick={() => setShowSurpriseForm(false)}
+            >
+              Cancel
+            </ProjectsButton>
+          </div>
+        </form>
+      ) : null}
+
+      {error ? (
+        <p role="alert" className="text-bad text-caption mt-2">
+          {error}
+        </p>
+      ) : null}
+    </li>
+  )
+}
+
+function QuestionCard({
+  question,
+  date,
+  canMaintain,
+}: {
+  question: DailyReviewQuestion
+  date: string
+  canMaintain: boolean
+}) {
+  const router = useRouter()
+  const [answering, setAnswering] = useState(false)
+  const [answerText, setAnswerText] = useState(question.recommendedAnswer)
+  const [resolvedLabel, setResolvedLabel] = useState<string | null>(null)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  const [riskText, riskTone] = riskLabel(question.risk)
+
+  async function submitAnswer(text: string, note: string) {
+    setBusy(true)
+    setError(null)
+    const res = await client.software.updateStatement(
+      question.projectId,
+      question.statementId,
+      {
+        expectedRevision: question.revision,
+        statement: text.trim(),
+        intent: 'agreed',
+        question: null,
+        recommendedAnswer: null,
+        reviewed: true,
+        note,
+      }
+    )
+    setBusy(false)
+    if (res.error) {
+      setError(res.error.message)
+      return
+    }
+    setAnswering(false)
+    setResolvedLabel('Agreed')
+    router.refresh()
+  }
+
+  async function handleLater() {
+    setBusy(true)
+    setError(null)
+    const res = await client.dailyReview.deferQuestion(
+      question.statementId,
+      date
+    )
+    setBusy(false)
+    if (res.error) {
+      setError(res.error.message)
+      return
+    }
+    setResolvedLabel('Moved to waiting')
+    router.refresh()
+  }
+
+  return (
+    <ProjectsCard className="flex flex-col gap-2">
+      <div className="flex flex-wrap items-center justify-between gap-2 text-caption">
+        <div className="flex flex-wrap items-center gap-2">
+          <Link className={linkClass} href={question.moduleHref}>
+            {question.entityName}
+          </Link>
+          <span className="text-fg-muted">· {question.projectName}</span>
+        </div>
+        <StatusDot tone={riskTone}>{riskText}</StatusDot>
+      </div>
+      <p className="text-fg text-small font-medium">{question.question}</p>
+      <div className="border-line rounded-control border p-2.5 text-small">
+        <p className="text-fg-muted text-caption font-medium">
+          Recommended answer
+        </p>
+        <p className="text-fg mt-0.5">{question.recommendedAnswer}</p>
+      </div>
+      {resolvedLabel ? (
+        <p role="status" className="text-fg-muted text-caption">
+          {resolvedLabel}
+        </p>
+      ) : canMaintain ? (
+        <div
+          className="flex flex-wrap gap-2 pt-1"
+          role="group"
+          aria-label={`Actions for ${question.title}`}
+        >
+          <ProjectsButton
+            size="sm"
+            disabled={busy}
+            onClick={() =>
+              void submitAnswer(
+                question.recommendedAnswer,
+                'Accepted recommended answer in daily review.'
+              )
+            }
+          >
+            Use recommendation
+          </ProjectsButton>
+          <ProjectsButton
+            size="sm"
+            variant="secondary"
+            disabled={busy}
+            onClick={() => setAnswering((open) => !open)}
+          >
+            Answer
+          </ProjectsButton>
+          <ProjectsButton
+            size="sm"
+            variant="ghost"
+            disabled={busy}
+            onClick={() => void handleLater()}
+          >
+            Later
+          </ProjectsButton>
+        </div>
+      ) : null}
+
+      {answering ? (
+        <form
+          className="mt-2 flex flex-col gap-2"
+          onSubmit={(event) => {
+            event.preventDefault()
+            void submitAnswer(answerText, 'Answered in daily review.')
+          }}
+        >
+          <ProjectsFieldLabel htmlFor={`daily-answer-${question.statementId}`}>
+            Your answer
+          </ProjectsFieldLabel>
+          <ProjectsTextarea
+            id={`daily-answer-${question.statementId}`}
+            value={answerText}
+            onChange={(e) => setAnswerText(e.target.value)}
+            maxLength={8000}
+            required
+          />
+          <div className="flex flex-wrap gap-2">
+            <ProjectsButton
+              type="submit"
+              size="sm"
+              disabled={busy || !answerText.trim()}
+            >
+              Save answer
+            </ProjectsButton>
+            <ProjectsButton
+              type="button"
+              size="sm"
+              variant="ghost"
+              disabled={busy}
+              onClick={() => setAnswering(false)}
+            >
+              Cancel
+            </ProjectsButton>
+          </div>
+        </form>
+      ) : null}
+
+      {error ? (
+        <p role="alert" className="text-bad text-caption">
+          {error}
+        </p>
+      ) : null}
+    </ProjectsCard>
+  )
+}
+
+function UnreadPageKindsLine({
+  windowDays,
+  kinds,
+  canMaintain,
+}: {
+  windowDays: number
+  kinds: readonly DailyReviewUnreadKind[]
+  canMaintain: boolean
+}) {
+  const router = useRouter()
+  const [stoppedMap, setStoppedMap] = useState<Record<string, boolean>>(() =>
+    Object.fromEntries(
+      kinds.map((entry) => [`${entry.projectId}:${entry.kind}`, entry.stopped])
+    )
+  )
+  const [busyKey, setBusyKey] = useState<string | null>(null)
+  const [error, setError] = useState<string | null>(null)
+
+  if (kinds.length === 0) return null
+
+  async function handleStop(entry: DailyReviewUnreadKind) {
+    const key = `${entry.projectId}:${entry.kind}`
+    setBusyKey(key)
+    setError(null)
+    const res = await client.dailyReview.stopGeneratingPageKind(
+      entry.projectId,
+      entry.kind,
+      true
+    )
+    setBusyKey(null)
+    if (res.error) {
+      setError(res.error.message)
+      return
+    }
+    setStoppedMap((prev) => ({ ...prev, [key]: true }))
+    router.refresh()
+  }
+
+  return (
+    <section
+      aria-labelledby="daily-review-unread-heading"
+      className="border-line border-t pt-4"
+    >
+      <div className="flex flex-col gap-2">
+        <h2
+          id="daily-review-unread-heading"
+          className="text-fg-muted text-caption font-medium"
+        >
+          Unopened page kinds in the last {windowDays} days
+        </h2>
+        <ul className="flex flex-wrap items-center gap-3">
+          {kinds.map((entry) => {
+            const key = `${entry.projectId}:${entry.kind}`
+            const stopped = stoppedMap[key] ?? entry.stopped
+            return (
+              <li
+                key={key}
+                className="border-line rounded-control flex flex-wrap items-center gap-2 border px-2.5 py-1.5 text-small"
+              >
+                <span className="text-fg font-medium">{entry.kind}</span>
+                <span className="text-fg-muted text-caption">
+                  {entry.projectKey} · {entry.pageCount}{' '}
+                  {entry.pageCount === 1 ? 'page' : 'pages'}
+                </span>
+                {stopped ? (
+                  <StatusDot tone="neutral">Generation stopped</StatusDot>
+                ) : canMaintain ? (
+                  <ProjectsButton
+                    size="sm"
+                    variant="outline"
+                    disabled={busyKey === key}
+                    onClick={() => void handleStop(entry)}
+                  >
+                    Stop generating
+                  </ProjectsButton>
+                ) : null}
+              </li>
+            )
+          })}
+        </ul>
+        {error ? (
+          <p role="alert" className="text-bad text-caption">
+            {error}
+          </p>
+        ) : null}
+      </div>
+    </section>
+  )
+}
+
+/**
+ * Five-minute Daily Review screen (Brief 08 Items 3, 4, 5):
+ * Changed (grouped by module), Needs you (<=5), Differs from what was agreed,
+ * Worth reading (<=3), Waiting (count only), and monthly unread page kinds.
+ */
+export function DailyReviewView({
+  review,
+  canMaintain,
+  basePath = '/review',
+  projectFilter = null,
+}: {
+  review: DailyReview
+  canMaintain: boolean
+  basePath?: string
+  projectFilter?: string | null
+}) {
+  const prevDate = shiftUtcDate(review.date, -1)
+  const nextDate = shiftUtcDate(review.date, 1)
+
+  return (
+    <div className="flex min-w-0 flex-col gap-6">
+      <nav
+        aria-label="Review day"
+        className="border-line flex flex-wrap items-center justify-between gap-2 border-b pb-3 text-small"
+      >
+        <div className="flex flex-wrap items-center gap-3">
+          <Link
+            className={linkClass}
+            href={reviewHref(basePath, prevDate, projectFilter)}
+          >
+            Previous day
+          </Link>
+          <span className="text-fg font-medium" data-slot="daily-review-date">
+            {review.date}
+          </span>
+          <Link
+            className={linkClass}
+            href={reviewHref(basePath, nextDate, projectFilter)}
+          >
+            Next day
+          </Link>
+        </div>
+        {review.project ? (
+          <span className="text-fg-muted text-caption">
+            {review.project.name}
+          </span>
+        ) : null}
+      </nav>
+
+      {review.empty ? (
+        <ProjectsCard>
+          <p
+            data-slot="daily-review-empty"
+            className="text-fg-muted text-small py-6 text-center"
+          >
+            {review.emptyMessage ?? 'Nothing changed'}
+          </p>
+        </ProjectsCard>
+      ) : (
+        <>
+          <section aria-labelledby="daily-review-changed-heading" className="space-y-3">
+            <h2
+              id="daily-review-changed-heading"
+              className="text-fg text-base font-semibold"
+            >
+              Changed
+            </h2>
+            {review.changed.length === 0 ? (
+              <p className="text-fg-muted text-small">Nothing changed</p>
+            ) : (
+              <div className="flex flex-col gap-4">
+                {review.changed.map((group) => (
+                  <ProjectsCard key={group.groupKey} className="space-y-3">
+                    <div className="flex flex-wrap items-baseline justify-between gap-2">
+                      <h3 className="text-fg text-small font-semibold">
+                        {group.moduleHref ? (
+                          <Link className={linkClass} href={group.moduleHref}>
+                            {group.moduleName}
+                          </Link>
+                        ) : (
+                          group.moduleName
+                        )}
+                      </h3>
+                      <span className="text-fg-muted text-caption">
+                        {group.projectName}
+                      </span>
+                    </div>
+                    <ul className="flex flex-col gap-2">
+                      {group.changes.map((change) => (
+                        <ChangeRow
+                          key={change.id}
+                          change={change}
+                          canMaintain={canMaintain}
+                        />
+                      ))}
+                    </ul>
+                  </ProjectsCard>
+                ))}
+              </div>
+            )}
+          </section>
+
+          {review.needsYou.length > 0 ? (
+            <section aria-labelledby="daily-review-needs-heading" className="space-y-3">
+              <h2
+                id="daily-review-needs-heading"
+                className="text-fg text-base font-semibold"
+              >
+                Needs you
+              </h2>
+              <div className="flex flex-col gap-3">
+                {review.needsYou.map((question) => (
+                  <QuestionCard
+                    key={question.statementId}
+                    question={question}
+                    date={review.date}
+                    canMaintain={canMaintain}
+                  />
+                ))}
+              </div>
+            </section>
+          ) : null}
+
+          {review.differs.length > 0 ? (
+            <section aria-labelledby="daily-review-differs-heading" className="space-y-3">
+              <h2
+                id="daily-review-differs-heading"
+                className="text-fg text-base font-semibold"
+              >
+                Differs from what was agreed
+              </h2>
+              <div className="flex flex-col gap-3">
+                {review.differs.map((item) => {
+                  const [riskText, riskTone] = riskLabel(item.risk)
+                  return (
+                    <ProjectsCard key={item.statementId} className="space-y-2">
+                      <div className="flex flex-wrap items-center justify-between gap-2 text-caption">
+                        <Link className={linkClass} href={item.moduleHref}>
+                          {item.entityName}: {item.title}
+                        </Link>
+                        <StatusDot tone={riskTone}>{riskText}</StatusDot>
+                      </div>
+                      <div className="grid gap-2 sm:grid-cols-2">
+                        <div className="border-line rounded-control border p-2.5 text-small">
+                          <p className="text-fg-muted text-caption font-medium">
+                            What was agreed
+                          </p>
+                          <p className="text-fg mt-0.5">{item.agreedText}</p>
+                        </div>
+                        <div className="border-bad/40 rounded-control border p-2.5 text-small">
+                          <p className="text-fg-muted text-caption font-medium">
+                            What the code does
+                          </p>
+                          <p className="text-fg mt-0.5">
+                            {item.observedText ?? 'Differs from agreed text.'}
+                          </p>
+                        </div>
+                      </div>
+                      {item.issueIdentifier ? (
+                        <p className="text-caption">
+                          <Link
+                            className={linkClass}
+                            href={`/issues/${encodeURIComponent(item.issueIdentifier)}`}
+                          >
+                            {item.issueIdentifier}
+                          </Link>
+                        </p>
+                      ) : null}
+                    </ProjectsCard>
+                  )
+                })}
+              </div>
+            </section>
+          ) : null}
+
+          {review.worthReading.length > 0 ? (
+            <section aria-labelledby="daily-review-worth-heading" className="space-y-2">
+              <h2
+                id="daily-review-worth-heading"
+                className="text-fg text-base font-semibold"
+              >
+                Worth reading
+              </h2>
+              <ul className="divide-line border-line divide-y rounded-control border">
+                {review.worthReading.map((item) => (
+                  <li
+                    key={item.href}
+                    className="flex flex-wrap items-center justify-between gap-2 px-3 py-2.5 text-small"
+                  >
+                    <Link className={linkClass} href={item.href}>
+                      {item.title}
+                    </Link>
+                    <span className="text-fg-muted text-caption">
+                      {linkKindLabel(item.kind)} · {item.reason}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          ) : null}
+
+          <section
+            aria-labelledby="daily-review-waiting-heading"
+            className="border-line flex flex-wrap items-baseline justify-between gap-2 border-t pt-3"
+          >
+            <h2
+              id="daily-review-waiting-heading"
+              className="text-fg text-small font-medium"
+            >
+              Waiting
+            </h2>
+            <p
+              data-slot="daily-review-waiting-count"
+              className="text-fg-muted text-small"
+            >
+              {review.waiting.total}{' '}
+              {review.waiting.total === 1 ? 'item waiting' : 'items waiting'}
+            </p>
+          </section>
+        </>
+      )}
+
+      <UnreadPageKindsLine
+        windowDays={review.unreadPageKinds.windowDays}
+        kinds={review.unreadPageKinds.kinds}
+        canMaintain={canMaintain}
+      />
+    </div>
+  )
+}

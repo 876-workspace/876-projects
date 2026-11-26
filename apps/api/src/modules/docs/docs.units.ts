@@ -159,6 +159,7 @@ export async function checkUnits(
   const preferences = await resolveForProject(organizationId, projectId, [
     'docs.depth',
     'docs.gate',
+    'docs.stoppedKinds',
   ])
   const depth =
     parseDocsDepth(
@@ -170,6 +171,14 @@ export async function checkUnits(
       (preferences ?? []).find((preference) => preference.key === 'docs.gate')
         ?.value
     ) ?? 'off'
+  const rawStoppedKinds = (preferences ?? []).find(
+    (preference) => preference.key === 'docs.stoppedKinds'
+  )?.value
+  const stoppedKinds = new Set<string>(
+    Array.isArray(rawStoppedKinds)
+      ? rawStoppedKinds.filter((item): item is string => typeof item === 'string')
+      : []
+  )
   const documentedContainers = state.profile
     ? state.profile.containers
         .filter((c) =>
@@ -197,7 +206,7 @@ export async function checkUnits(
         null,
     })),
     featureIssue,
-  })
+  }).filter((req) => !stoppedKinds.has(req.kind))
   const hashes = new Map(input.paths.map((p) => [p.path, p.hash]))
   const pages = state.pages.map((page) => ({
     unitKey: page.unitKey,

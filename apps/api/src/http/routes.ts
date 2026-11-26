@@ -96,7 +96,11 @@ import {
   createKnowledgeRouter,
   createReconciliationRouter,
 } from '../modules/software/index.js'
-import { createBehaviourRouter } from '../modules/behaviour/index.js'
+import {
+  createBehaviourRouter,
+  createDailyReviewInternalRouter,
+  createDailyReviewRouter,
+} from '../modules/behaviour/index.js'
 import { createGlossaryRouter } from '../modules/glossary/index.js'
 import { createSoftwareInternalRouter } from '../modules/software/software.internal-routes.js'
 import {
@@ -307,6 +311,7 @@ export function buildRoutes(
     '/v1/organizations/:organizationId/projects/:projectId/behaviour-changes',
     createBehaviourRouter()
   )
+  router.use('/v1/organizations/:organizationId', createDailyReviewRouter())
   router.use('/v1/organizations/:organizationId', createGlossaryRouter())
   router.use(
     '/v1/organizations/:organizationId/docs',
@@ -349,6 +354,7 @@ export function buildRoutes(
   router.use('/internal', createMetricsInternalRouter())
   router.use('/internal', createAgentCaptureInternalRouter())
   router.use('/internal', createSoftwareInternalRouter())
+  router.use('/internal', createDailyReviewInternalRouter())
   router.use('/v1/integration', createIntegrationRouter())
   router.use(createLinearCompatRouter())
   router.use(

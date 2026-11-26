@@ -54,6 +54,7 @@ import { unitMetaFromPage } from '@/features/docs/docs-units'
 import { DocsPageProvenanceData } from '@/features/projects/docs/project-docs-readiness-data'
 import { GlossaryContextProvider } from '@/features/glossary/glossary-context'
 import { loadAllGlossaryTerms } from '@/features/glossary/load-glossary-terms'
+import { DocsPageReadTracker } from '@/features/docs/components/docs-page-read-tracker'
 
 export async function generateMetadata({
   params,
@@ -199,6 +200,9 @@ export default async function DocsPageDetailPage({
 
   return (
     <div className="projects-page">
+      {!archived && !hidden ? (
+        <DocsPageReadTracker projectId={projectId} pageId={detail.page.id} />
+      ) : null}
       <GlossaryContextProvider
         value={{
           projectId,

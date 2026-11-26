@@ -1041,6 +1041,9 @@ async function authorizeGrantedWorkerRequest(
       'PATCH /projects/:projectId/walkthroughs/:id',
       'POST /projects/:projectId/behaviour-changes',
       'PATCH /projects/:projectId/behaviour-changes/:id',
+      'POST /projects/:projectId/behaviour-changes/check',
+      'POST /projects/:projectId/behaviour-changes/plan-check',
+      'POST /projects/:projectId/behaviour-changes/pr-check',
     ].includes(route)
   )
     return (

@@ -126,6 +126,7 @@ describe('PREFERENCE_CATALOG', () => {
       'docs.depth',
       'docs.gate',
       'docs.approval',
+      'docs.stoppedKinds',
       'planning.completenessCheck',
       'planning.repoStorage',
       'planning.repoFolder',

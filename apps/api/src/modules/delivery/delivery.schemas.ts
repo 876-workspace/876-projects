@@ -630,6 +630,27 @@ export const completeRunBodySchema = z.strictObject({
   /** Close tasks left open as canceled and record them as unfinished work. */
   recordOpenTasksUnfinished: z.boolean().optional(),
   waivers: z.array(finalizationWaiverSchema).max(100).optional(),
+  /** Optional behaviour changes drafted by the finishing agent on Run completion. */
+  behaviourChanges: z
+    .array(
+      z.strictObject({
+        entity: z.string().trim().min(1).max(200).nullable().optional(),
+        statement: z.string().trim().min(1).max(200).nullable().optional(),
+        category: z.enum(['added', 'changed', 'fixed', 'removed']),
+        summary: z.string().trim().min(1).max(1000),
+        before: z.string().trim().max(2000).nullable().optional(),
+        after: z.string().trim().max(2000).nullable().optional(),
+        risk: z.enum(['low', 'medium', 'high', 'critical']).optional(),
+        pullRequest: z.string().trim().max(300).nullable().optional(),
+        commit: z.string().trim().max(80).nullable().optional(),
+        issueId: z.string().trim().min(1).max(200).nullable().optional(),
+        needsReview: z.boolean().optional(),
+      })
+    )
+    .max(50)
+    .optional(),
+  /** Explicit internal-only explanation when no user- or record-visible behaviour changed. */
+  noBehaviourChangeReason: z.string().trim().max(2000).nullable().optional(),
 })
 export type CompleteRunBody = z.infer<typeof completeRunBodySchema>
 export const operatorActorBodySchema = z.strictObject({
