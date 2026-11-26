@@ -211,7 +211,7 @@ const mocks = vi.hoisted(() => {
       }),
     },
     projectDevelopmentPolicy: {
-      findUnique: vi.fn(async ({ where }: { where: { projectId: string } }) => {
+      findFirst: vi.fn(async ({ where }: { where: { projectId: string } }) => {
         const row = store.policies.get(where.projectId)
         return row ? { ...row } : null
       }),
@@ -3336,7 +3336,7 @@ describe('plan.reconcile', () => {
     })
     expect(preview.error).toBeNull()
     expect(
-      mocks.prisma.projectDevelopmentPolicy.findUnique
+      mocks.prisma.projectDevelopmentPolicy.findFirst
     ).toHaveBeenCalledTimes(1)
     expect(
       preview.data!.changes.some((c) => c.record.startsWith('decision:'))
@@ -3351,7 +3351,7 @@ describe('plan.reconcile', () => {
       'Open Decision D03 ("OPEN: Retention window") left proposed; awaiting user approval.'
     )
 
-    mocks.prisma.projectDevelopmentPolicy.findUnique.mockClear()
+    mocks.prisma.projectDevelopmentPolicy.findFirst.mockClear()
 
     // Apply (dryRun: false): leaves every Decision proposed, emits the same warnings, checks policy once.
     const applied = await reconcileProjectPlans(ORG_ID, PROJECT_ID, {
@@ -3359,7 +3359,7 @@ describe('plan.reconcile', () => {
     })
     expect(applied.error).toBeNull()
     expect(
-      mocks.prisma.projectDevelopmentPolicy.findUnique
+      mocks.prisma.projectDevelopmentPolicy.findFirst
     ).toHaveBeenCalledTimes(1)
     expect(mocks.store.decisions.get('impdec_human_1')!.status).toBe('proposed')
     expect(mocks.store.decisions.get('impdec_human_2')!.status).toBe('proposed')
@@ -3447,7 +3447,7 @@ describe('plan.reconcile', () => {
     })
     expect(res.error).toBeNull()
     expect(
-      mocks.prisma.projectDevelopmentPolicy.findUnique
+      mocks.prisma.projectDevelopmentPolicy.findFirst
     ).toHaveBeenCalledTimes(1)
     expect(mocks.store.decisions.get('impdec_agent_1')!.status).toBe('accepted')
     expect(mocks.store.decisions.get('impdec_agent_2')!.status).toBe('accepted')

@@ -217,7 +217,7 @@ const mocks = vi.hoisted(() => {
       findFirst: vi.fn(async () => null),
     },
     projectDevelopmentPolicy: {
-      findUnique: vi.fn(
+      findFirst: vi.fn(
         async ({ where }: { where: { projectId: string } }) => {
           const decisionApproval = store.decisionApprovalPolicies.get(
             where.projectId

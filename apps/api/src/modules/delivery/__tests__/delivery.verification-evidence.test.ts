@@ -512,6 +512,7 @@ describe('development policy verificationReuse', () => {
     expect(updated.error).toBeNull()
     expect(updated.data?.verificationReuse).toBe('never')
     expect(mocks.updatePolicy).toHaveBeenCalledWith(
+      'ten_1',
       'prj_1',
       expect.objectContaining({ verificationReuse: 'never' })
     )

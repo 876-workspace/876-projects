@@ -24,6 +24,8 @@ const {
     createEvent: vi.fn(),
     setLabels: vi.fn(),
     updateIssue: vi.fn(),
+    recordIdentifierAlias: vi.fn(),
+    syncProjectIssueNumber: vi.fn(),
   }
   return {
     tenants: { resolveTenant: vi.fn() },
@@ -221,6 +223,8 @@ beforeEach(() => {
       .mockImplementation(async (id: string, params: Record<string, unknown>) =>
         issueRow({ id, ...params })
       ),
+    recordIdentifierAlias: vi.fn().mockResolvedValue(undefined),
+    syncProjectIssueNumber: vi.fn().mockResolvedValue(undefined),
   }
   repository.transaction.mockImplementation(
     async (callback: (tx: unknown) => Promise<unknown>) => callback(activeTx)
@@ -451,7 +455,7 @@ describe('transitionForDelivery', () => {
       transactionClient: {
         issue: { findFirst: vi.fn().mockResolvedValue(canceledIssue) },
         projectDevelopmentPolicy: {
-          findUnique: vi.fn().mockResolvedValue(null),
+          findFirst: vi.fn().mockResolvedValue(null),
         },
       },
     }
@@ -533,7 +537,7 @@ describe('transitionForDelivery', () => {
       transactionClient: {
         issue: { findFirst: vi.fn().mockResolvedValue(teamIssue) },
         projectDevelopmentPolicy: {
-          findUnique: vi.fn().mockResolvedValue(null),
+          findFirst: vi.fn().mockResolvedValue(null),
         },
       },
     }
@@ -626,7 +630,7 @@ describe('transitionForDelivery', () => {
       transactionClient: {
         issue: { findFirst: vi.fn().mockResolvedValue(teamIssue) },
         projectDevelopmentPolicy: {
-          findUnique: vi.fn().mockResolvedValue(null),
+          findFirst: vi.fn().mockResolvedValue(null),
         },
       },
     }
@@ -695,7 +699,7 @@ describe('transitionForDelivery', () => {
       transactionClient: {
         issue: { findFirst: vi.fn().mockResolvedValue(orgIssue) },
         projectDevelopmentPolicy: {
-          findUnique: vi.fn().mockResolvedValue(null),
+          findFirst: vi.fn().mockResolvedValue(null),
         },
       },
     }
@@ -780,7 +784,7 @@ describe('advanceForDelivery', () => {
       transactionClient: {
         issue: { findFirst: vi.fn().mockResolvedValue(row) },
         projectDevelopmentPolicy: {
-          findUnique: vi.fn().mockResolvedValue(null),
+          findFirst: vi.fn().mockResolvedValue(null),
         },
       },
     }

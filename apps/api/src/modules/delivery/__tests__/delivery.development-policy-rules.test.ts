@@ -80,6 +80,7 @@ describe('development policy execution rules', () => {
     expect(updated.error).toBeNull()
     expect(updated.data?.executionRules).toEqual([rule, second])
     expect(mocks.updatePolicy).toHaveBeenCalledWith(
+      'ten_1',
       'prj_1',
       expect.objectContaining({ executionRules: [rule, second] })
     )
@@ -133,7 +134,11 @@ describe('development policy live capture', () => {
     let stored = policyRow({ traceCapture: 'lifecycle' })
     mocks.ensurePolicy.mockImplementation(async () => stored)
     mocks.updatePolicy.mockImplementation(
-      async (_projectId: string, patch: Record<string, unknown>) => {
+      async (
+        _tenantId: string,
+        _projectId: string,
+        patch: Record<string, unknown>
+      ) => {
         stored = { ...stored, ...patch }
         return stored
       }
@@ -152,7 +157,7 @@ describe('development policy live capture', () => {
     expect(retrieved).toEqual(updated)
     expect(retrieved.data?.traceCapture).toBe('lifecycle')
     expect(mocks.updatePolicy).toHaveBeenCalledTimes(1)
-    expect(mocks.updatePolicy).toHaveBeenCalledWith('prj_1', {
+    expect(mocks.updatePolicy).toHaveBeenCalledWith('ten_1', 'prj_1', {
       liveCapture: 'off',
       updatedAt: expect.any(BigInt),
     })
