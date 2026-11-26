@@ -208,6 +208,7 @@ describe.runIf(process.env.PROJECTS_DELIVERY_DB_TESTS === '1')(
           where: { executionId: id },
         })
       ).toEqual({
+        tenantId,
         executionId: id,
         ...launchProvenance,
         taskId: null,
@@ -229,6 +230,7 @@ describe.runIf(process.env.PROJECTS_DELIVERY_DB_TESTS === '1')(
       )
       await prisma.executionLaunchProvenance.create({
         data: {
+          tenantId,
           executionId: child.id,
           launchSource: 'test',
           requestedHarness: 'requested',

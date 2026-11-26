@@ -21,13 +21,16 @@ model WorkItemDevelopmentLink {
   updatedAt    BigInt  @map("updated_at")
 
   tenant     Tenant      @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  workItem   Issue       @relation(fields: [workItemId], references: [id], onDelete: Cascade)
-  repository Repository? @relation(fields: [repositoryId], references: [id], onDelete: SetNull)
-  execution  Execution?  @relation(fields: [executionId], references: [id], onDelete: SetNull)
-  codePullRequest CodePullRequest? @relation(fields: [codePullRequestId], references: [id], onDelete: SetNull)
+  workItem   Issue       @relation(fields: [tenantId, workItemId], references: [tenantId, id], onDelete: Cascade)
+  repository Repository? @relation(fields: [tenantId, repositoryId], references: [tenantId, id], onDelete: SetNull)
+  execution  Execution?  @relation(fields: [tenantId, executionId], references: [tenantId, id], onDelete: SetNull)
+  codePullRequest CodePullRequest? @relation(fields: [tenantId, codePullRequestId], references: [tenantId, id], onDelete: SetNull)
 
   @@unique([workItemId, kind, externalId])
   @@index([tenantId, workItemId])
   @@index([codePullRequestId])
+  @@index([tenantId, codePullRequestId])
+  @@index([tenantId, executionId])
+  @@index([tenantId, repositoryId])
   @@map("work_item_development_links")
 }

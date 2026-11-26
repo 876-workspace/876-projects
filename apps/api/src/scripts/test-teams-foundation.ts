@@ -392,6 +392,7 @@ try {
     prisma.teamMembershipSource.create({
       data: {
         id: 'bad-group-owner',
+        tenantId: m3.tenantId,
         teamMembershipId: m3.id,
         sourceType: 'org_group',
         sourceId: 'g2',

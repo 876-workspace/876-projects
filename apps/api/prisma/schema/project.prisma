@@ -34,7 +34,7 @@ model Project {
   updatedAt              BigInt                 @map("updated_at")
 
   tenant                    Tenant                         @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  defaultWorkItemType       WorkItemType?                  @relation("ProjectDefaultWorkItemType", fields: [defaultWorkItemTypeId], references: [id], onDelete: SetNull)
+  defaultWorkItemType       WorkItemType?                  @relation("ProjectDefaultWorkItemType", fields: [tenantId, defaultWorkItemTypeId], references: [tenantId, id], onDelete: SetNull)
   members                   ProjectMember[]
   initiativeLinks           InitiativeProject[]
   issues                    Issue[]
@@ -98,6 +98,7 @@ model Project {
   @@unique([tenantId, slug])
   @@index([tenantId, status])
   @@index([defaultWorkItemTypeId])
+  @@index([tenantId, defaultWorkItemTypeId])
   @@map("projects_projects")
 }
 

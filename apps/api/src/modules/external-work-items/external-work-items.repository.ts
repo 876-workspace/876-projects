@@ -63,7 +63,7 @@ export async function saveConfig(
       where: { tenantId, projectId },
     })
     const row = await tx.gitHubProjectConfig.upsert({
-      where: { projectId },
+      where: { tenantId_projectId: { tenantId, projectId } },
       create: { tenantId, projectId, ...configFields, updatedAt: now() },
       update: { ...configFields, updatedAt: now() },
     })

@@ -320,7 +320,9 @@ export async function refreshSection(
         },
       })
       await tx.docsGeneratedSource.upsert({
-        where: { sectionId },
+        where: {
+          tenantId_sectionId: { tenantId: input.tenantId, sectionId },
+        },
         create: {
           id: input.generatedSourceId,
           tenantId: input.tenantId,

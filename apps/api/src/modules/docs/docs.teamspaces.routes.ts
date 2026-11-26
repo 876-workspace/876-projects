@@ -187,6 +187,7 @@ async function synchronizeDefault(
       },
       create: {
         id: generateId('docsTeamspaceMembershipSource'),
+        tenantId: membership.tenantId,
         membershipId: membership.id,
         sourceType: 'org_default',
         sourceId: 'default',
@@ -561,6 +562,7 @@ router.post(
       },
       create: {
         id: generateId('docsTeamspaceMembershipSource'),
+        tenantId: member.tenantId,
         membershipId: member.id,
         sourceType: 'direct',
         sourceId: 'manual',

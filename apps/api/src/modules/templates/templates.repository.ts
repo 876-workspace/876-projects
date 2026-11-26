@@ -586,6 +586,7 @@ export async function instantiateInTransaction(
       if (item.labelIds.length > 0) {
         await tx.issueLabel.createMany({
           data: item.labelIds.map((labelId) => ({
+            tenantId: input.tenantId,
             issueId,
             labelId,
           })),

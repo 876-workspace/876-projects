@@ -49,7 +49,7 @@ export async function createPage(
 
 export type DraftSectionUpsert = Omit<
   Prisma.DocsRevisionSectionUncheckedCreateInput,
-  'revisionId'
+  'revisionId' | 'tenantId'
 >
 
 /**
@@ -169,6 +169,7 @@ export async function upsertDraftSections(
         data: [
           {
             id: generateId('docsRevisionSection'),
+            tenantId: revision.tenantId,
             revisionId: id,
             sectionId: live.id,
             key: live.key,
@@ -199,6 +200,7 @@ export async function upsertDraftSections(
         create: {
           ...section,
           provenance: section.provenance ?? live?.provenance ?? Prisma.JsonNull,
+          tenantId: revision.tenantId,
           revisionId: id,
           baseVersion: live?.version ?? 0,
           baseBodyMarkdown: live?.bodyMarkdown ?? null,

@@ -234,7 +234,11 @@ export type TransactionRepo = {
   ) => Promise<IssueNumberAllocation | null>
   createIssue: (params: CreateIssueParams) => Promise<IssueRow>
   createEvent: (params: CreateEventParams) => Promise<IssueEventRow>
-  setLabels: (issueId: string, labelIds: string[]) => Promise<void>
+  setLabels: (
+    tenantId: string,
+    issueId: string,
+    labelIds: string[]
+  ) => Promise<void>
   updateIssue: (issueId: string, params: UpdateIssueParams) => Promise<IssueRow>
   teamIsActiveOnProject: (projectId: string, teamId: string) => Promise<boolean>
 }
@@ -815,11 +819,15 @@ export function createIssueTransaction(
       })
       return row as unknown as IssueEventRow
     },
-    setLabels: async (issueId: string, labelIds: string[]) => {
+    setLabels: async (
+      tenantId: string,
+      issueId: string,
+      labelIds: string[]
+    ) => {
       await txPrisma.issueLabel.deleteMany({ where: { issueId } })
       if (labelIds.length > 0) {
         await txPrisma.issueLabel.createMany({
-          data: labelIds.map((labelId) => ({ issueId, labelId })),
+          data: labelIds.map((labelId) => ({ tenantId, issueId, labelId })),
         })
       }
     },
@@ -953,7 +961,7 @@ export async function backfillIssueTypeReferences(
 
 /** The project's configured branch format, or the default when none is configured. */
 export async function getBranchFormat(projectId: string): Promise<string> {
-  const config = await prisma.gitHubProjectConfig.findUnique({
+  const config = await prisma.gitHubProjectConfig.findFirst({
     where: { projectId },
     select: { branchFormat: true },
   })
@@ -1095,6 +1103,7 @@ export function attachLabelForTenant(
 ) {
   return prisma.issueLabel.create({
     data: {
+      tenant: { connect: { id: tenantId } },
       issue: { connect: { tenantId_id: { tenantId, id: issueId } } },
       label: { connect: { id: labelId } },
     },
@@ -1115,6 +1124,7 @@ export function replaceLabelsForTenant(
       })
     return tx.issueLabel.create({
       data: {
+        tenant: { connect: { id: tenantId } },
         issue: { connect: { tenantId_id: { tenantId, id: issueId } } },
         label: { connect: { id: labelId } },
       },

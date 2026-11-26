@@ -758,6 +758,7 @@ describe.runIf(process.env.PROJECTS_PROJECT_DB_TESTS === '1')(
           await prisma.teamMembershipSource.create({
             data: {
               id: generateId('teamMembershipSource'),
+              tenantId: tenantA,
               teamMembershipId: membership.id,
               sourceType: 'direct',
               grantedRole: 'owner',

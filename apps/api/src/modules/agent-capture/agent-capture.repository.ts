@@ -96,7 +96,7 @@ export async function listUnlinkedTracesForSession(
 }
 
 export async function findPolicy(projectId: string) {
-  return prisma.projectDevelopmentPolicy.findUnique({
+  return prisma.projectDevelopmentPolicy.findFirst({
     where: { projectId },
   })
 }

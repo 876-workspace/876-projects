@@ -28,8 +28,8 @@ model SoftwareEntity {
   updatedAt            BigInt   @map("updated_at")
 
   tenant            Tenant                   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  project           Project                  @relation(fields: [projectId], references: [id], onDelete: Cascade)
-  parent            SoftwareEntity?          @relation("SoftwareEntityTree", fields: [parentEntityId], references: [id], onDelete: SetNull)
+  project           Project                  @relation(fields: [tenantId, projectId], references: [tenantId, id], onDelete: Cascade)
+  parent            SoftwareEntity?          @relation("SoftwareEntityTree", fields: [tenantId, parentEntityId], references: [tenantId, id], onDelete: SetNull)
   children          SoftwareEntity[]         @relation("SoftwareEntityTree")
   outgoingRelations SoftwareEntityRelation[] @relation("SoftwareRelationFrom")
   incomingRelations SoftwareEntityRelation[] @relation("SoftwareRelationTo")
@@ -50,6 +50,7 @@ model SoftwareEntity {
   @@index([tenantId, projectId, kind])
   @@index([tenantId, projectId, parentEntityId])
   @@index([tenantId, projectId, reviewState])
+  @@index([tenantId, parentEntityId])
   @@map("projects_software_entities")
 }
 
@@ -64,11 +65,12 @@ model SoftwareEntityRelation {
   createdAt    BigInt  @map("created_at")
 
   tenant     Tenant         @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  fromEntity SoftwareEntity @relation("SoftwareRelationFrom", fields: [fromEntityId], references: [id], onDelete: Cascade)
-  toEntity   SoftwareEntity @relation("SoftwareRelationTo", fields: [toEntityId], references: [id], onDelete: Cascade)
+  fromEntity SoftwareEntity @relation("SoftwareRelationFrom", fields: [tenantId, fromEntityId], references: [tenantId, id], onDelete: Cascade)
+  toEntity   SoftwareEntity @relation("SoftwareRelationTo", fields: [tenantId, toEntityId], references: [tenantId, id], onDelete: Cascade)
 
   @@unique([fromEntityId, toEntityId, type])
   @@index([tenantId, toEntityId])
+  @@index([tenantId, fromEntityId])
   @@map("projects_software_entity_relations")
 }
 
@@ -86,10 +88,11 @@ model SoftwareEntityLink {
   createdAt            BigInt  @map("created_at")
 
   tenant Tenant         @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  entity SoftwareEntity @relation(fields: [entityId], references: [id], onDelete: Cascade)
+  entity SoftwareEntity @relation(fields: [tenantId, entityId], references: [tenantId, id], onDelete: Cascade)
 
   @@unique([entityId, subjectType, subjectId, relation])
   @@index([tenantId, subjectType, subjectId])
+  @@index([tenantId, entityId])
   @@map("projects_software_entity_links")
 }
 
@@ -112,11 +115,12 @@ model SoftwareBinding {
   createdAt           BigInt  @map("created_at")
 
   tenant     Tenant                @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  repository Repository?           @relation(fields: [repositoryId], references: [id], onDelete: Cascade)
+  repository Repository?           @relation(fields: [tenantId, repositoryId], references: [tenantId, id], onDelete: Cascade)
   links      SoftwareBindingLink[]
 
   @@unique([tenantId, identityKey])
   @@index([tenantId, repositoryId, kind, locator])
+  @@unique([tenantId, id])
   @@map("projects_software_bindings")
 }
 
@@ -149,8 +153,8 @@ model SoftwareBindingLink {
   updatedAt             BigInt  @map("updated_at")
 
   tenant  Tenant          @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  project Project         @relation(fields: [projectId], references: [id], onDelete: Cascade)
-  binding SoftwareBinding @relation(fields: [bindingId], references: [id], onDelete: Cascade)
+  project Project         @relation(fields: [tenantId, projectId], references: [tenantId, id], onDelete: Cascade)
+  binding SoftwareBinding @relation(fields: [tenantId, bindingId], references: [tenantId, id], onDelete: Cascade)
 
   @@unique([ownerType, ownerId, bindingId, role])
   @@index([tenantId, projectId, freshness])
@@ -173,12 +177,13 @@ model RepositoryChange {
   invalidatedAt BigInt? @map("invalidated_at")
 
   tenant       Tenant                  @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  repository   Repository              @relation(fields: [repositoryId], references: [id], onDelete: Cascade)
+  repository   Repository              @relation(fields: [tenantId, repositoryId], references: [tenantId, id], onDelete: Cascade)
   changedPaths RepositoryChangedPath[]
 
   @@unique([tenantId, sourceRef])
   @@index([tenantId, repositoryId, observedAt])
   @@index([tenantId, executionId])
+  @@unique([tenantId, id])
   @@map("projects_repository_changes")
 }
 
@@ -193,8 +198,9 @@ model RepositoryChangedPath {
   observedAt   BigInt  @map("observed_at")
 
   tenant Tenant           @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  change RepositoryChange @relation(fields: [changeId], references: [id], onDelete: Cascade)
+  change RepositoryChange @relation(fields: [tenantId, changeId], references: [tenantId, id], onDelete: Cascade)
 
   @@index([tenantId, repositoryId, path, observedAt])
+  @@index([tenantId, changeId])
   @@map("projects_repository_changed_paths")
 }

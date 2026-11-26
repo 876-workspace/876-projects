@@ -49,7 +49,7 @@ model Issue {
 
   tenant   Tenant       @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   project  Project?     @relation(fields: [projectId, tenantId], references: [id, tenantId], onDelete: Restrict)
-  parent   Issue?       @relation("IssueSubIssues", fields: [parentIssueId], references: [id], onDelete: SetNull)
+  parent   Issue?       @relation("IssueSubIssues", fields: [tenantId, parentIssueId], references: [tenantId, id], onDelete: SetNull)
   children Issue[]      @relation("IssueSubIssues")
   labels   IssueLabel[]
   comments Comment[]
@@ -57,12 +57,12 @@ model Issue {
   discussionLinks DiscussionIssueLink[]
   events   IssueEvent[]
   workflowState WorkflowState  @relation(fields: [workflowStateId, tenantId], references: [id, tenantId], onDelete: Restrict)
-  workItemType WorkItemType? @relation(fields: [workItemTypeId], references: [id], onDelete: Restrict)
-  goal Goal? @relation(fields: [goalId], references: [id], onDelete: SetNull)
-  taskList TaskList? @relation(fields: [taskListId], references: [id], onDelete: SetNull)
-  cycle Cycle? @relation(fields: [cycleId], references: [id], onDelete: SetNull)
+  workItemType WorkItemType? @relation(fields: [tenantId, workItemTypeId], references: [tenantId, id], onDelete: Restrict)
+  goal Goal? @relation(fields: [tenantId, goalId], references: [tenantId, id], onDelete: SetNull)
+  taskList TaskList? @relation(fields: [tenantId, taskListId], references: [tenantId, id], onDelete: SetNull)
+  cycle Cycle? @relation(fields: [tenantId, cycleId], references: [tenantId, id], onDelete: SetNull)
   release             Release? @relation("IssueTargetRelease", fields: [releaseId, tenantId, projectId], references: [id, tenantId, projectId], onDelete: SetNull)
-  introducedInRelease Release? @relation("IssueIntroducedInRelease", fields: [introducedInReleaseId], references: [id], onDelete: SetNull)
+  introducedInRelease Release? @relation("IssueIntroducedInRelease", fields: [tenantId, introducedInReleaseId], references: [tenantId, id], onDelete: SetNull)
   customFieldValues CustomFieldValue[]
   sourceRelations IssueRelation[] @relation("IssueRelationSource")
   targetRelations IssueRelation[] @relation("IssueRelationTarget")
@@ -101,9 +101,14 @@ model Issue {
   @@index([projectId, status])
   @@index([tenantId, goalId])
   @@index([tenantId, taskListId])
-  @@index([tenantId, releaseId])
   @@index([tenantId, introducedInReleaseId])
   @@index([projectId, taskListId])
+  @@index([tenantId, cycleId])
+  @@index([tenantId, parentIssueId])
+  @@index([tenantId, projectId])
+  @@index([tenantId, releaseId, projectId])
+  @@index([tenantId, workItemTypeId])
+  @@index([tenantId, workflowStateId])
   @@map("projects_issues")
 }
 
@@ -126,10 +131,12 @@ model Comment {
   updatedAt            BigInt  @map("updated_at")
 
   tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  issue  Issue  @relation(fields: [issueId], references: [id], onDelete: Cascade)
+  issue  Issue  @relation(fields: [tenantId, issueId], references: [tenantId, id], onDelete: Cascade)
   externalCommentLinks ExternalCommentLink[]
 
   @@index([issueId, createdAt])
+  @@index([tenantId, issueId])
+  @@unique([tenantId, id])
   @@map("projects_comments")
 }
 
@@ -148,9 +155,10 @@ model IssueEvent {
   createdAt   BigInt  @map("created_at")
 
   tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  issue  Issue  @relation(fields: [issueId], references: [id], onDelete: Cascade)
+  issue  Issue  @relation(fields: [tenantId, issueId], references: [tenantId, id], onDelete: Cascade)
 
   @@index([issueId, createdAt])
+  @@index([tenantId, issueId])
   @@map("projects_issue_events")
 }
 
@@ -165,12 +173,13 @@ model IssueRelation {
   createdAt     BigInt  @map("created_at")
 
   tenant      Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  sourceIssue Issue  @relation("IssueRelationSource", fields: [sourceIssueId], references: [id], onDelete: Cascade)
-  targetIssue Issue  @relation("IssueRelationTarget", fields: [targetIssueId], references: [id], onDelete: Cascade)
+  sourceIssue Issue  @relation("IssueRelationSource", fields: [tenantId, sourceIssueId], references: [tenantId, id], onDelete: Cascade)
+  targetIssue Issue  @relation("IssueRelationTarget", fields: [tenantId, targetIssueId], references: [tenantId, id], onDelete: Cascade)
 
   @@unique([tenantId, sourceIssueId, targetIssueId, type], map: "projects_issue_relations_unique")
   @@index([sourceIssueId])
   @@index([targetIssueId])
+  @@index([tenantId, targetIssueId])
   @@map("projects_issue_relations")
 }
 
@@ -185,12 +194,13 @@ model IssueDependency {
   createdAt          BigInt  @map("created_at")
 
   tenant      Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  predecessor Issue  @relation("IssueDependencyPredecessor", fields: [predecessorIssueId], references: [id], onDelete: Cascade)
-  successor   Issue  @relation("IssueDependencySuccessor", fields: [successorIssueId], references: [id], onDelete: Cascade)
+  predecessor Issue  @relation("IssueDependencyPredecessor", fields: [tenantId, predecessorIssueId], references: [tenantId, id], onDelete: Cascade)
+  successor   Issue  @relation("IssueDependencySuccessor", fields: [tenantId, successorIssueId], references: [tenantId, id], onDelete: Cascade)
 
   @@unique([tenantId, predecessorIssueId, successorIssueId], map: "projects_issue_dependencies_unique")
   @@index([predecessorIssueId])
   @@index([successorIssueId])
+  @@index([tenantId, successorIssueId])
   @@map("projects_issue_dependencies")
 }
 
@@ -215,9 +225,10 @@ model IssueSection {
   updatedAt         BigInt  @map("updated_at")
 
   tenant          Tenant     @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  issue           Issue      @relation(fields: [issueId], references: [id], onDelete: Cascade)
-  authorExecution Execution? @relation("IssueSectionAuthor", fields: [authorExecutionId], references: [id], onDelete: SetNull)
+  issue           Issue      @relation(fields: [tenantId, issueId], references: [tenantId, id], onDelete: Cascade)
+  authorExecution Execution? @relation("IssueSectionAuthor", fields: [tenantId, authorExecutionId], references: [tenantId, id], onDelete: SetNull)
 
   @@index([tenantId, issueId, position])
+  @@index([tenantId, authorExecutionId])
   @@map("projects_issue_sections")
 }

@@ -1947,6 +1947,7 @@ describe('GitHub Issues Import and Opt-in Two-Way Sync (G4)', () => {
       const attach = (labelId: string) =>
         expect.objectContaining({
           data: {
+            tenant: { connect: { id: 'tenant_1' } },
             issue: {
               connect: {
                 tenantId_id: { tenantId: 'tenant_1', id: 'iss_labels' },

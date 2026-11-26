@@ -179,7 +179,6 @@ export async function createWalkthrough(
         steps: {
           create: input.steps.map((step, position) => ({
             id: generateId('walkthroughStep'),
-            tenantId: scope.tenantId,
             position,
             instruction: step.instruction,
             expected: step.expected,
@@ -254,7 +253,6 @@ export async function updateWalkthrough(
               steps: {
                 create: patch.steps.map((step, position) => ({
                   id: generateId('walkthroughStep'),
-                  tenantId: scope.tenantId,
                   position,
                   instruction: step.instruction,
                   expected: step.expected,

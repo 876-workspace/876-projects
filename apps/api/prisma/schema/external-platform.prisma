@@ -32,6 +32,7 @@ model WebhookEndpoint {
   deliveries WebhookDelivery[]
 
   @@index([tenantId, enabled], map: "projects_whep_tenant_enabled_idx")
+  @@unique([tenantId, id])
   @@map("projects_webhook_endpoints")
 }
 
@@ -51,10 +52,11 @@ model WebhookDelivery {
   updatedAt     BigInt  @map("updated_at")
 
   tenant   Tenant          @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  endpoint WebhookEndpoint @relation(fields: [endpointId], references: [id], onDelete: Cascade)
+  endpoint WebhookEndpoint @relation(fields: [tenantId, endpointId], references: [tenantId, id], onDelete: Cascade)
 
   @@unique([endpointId, eventId], map: "projects_whdl_endpoint_event_uidx")
   @@index([tenantId, status, nextAttemptAt], map: "projects_whdl_tenant_status_idx")
+  @@index([tenantId, endpointId])
   @@map("projects_webhook_deliveries")
 }
 
@@ -84,6 +86,7 @@ model ImportJob {
   rows   ImportJobRow[]
 
   @@index([tenantId, status], map: "projects_impj_tenant_status_idx")
+  @@unique([tenantId, id])
   @@map("projects_import_jobs")
 }
 
@@ -101,9 +104,10 @@ model ImportJobRow {
   updatedAt   BigInt  @map("updated_at")
 
   tenant Tenant    @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  job    ImportJob @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  job    ImportJob @relation(fields: [tenantId, jobId], references: [tenantId, id], onDelete: Cascade)
 
   @@unique([jobId, rowIndex], map: "projects_impr_job_row_uidx")
   @@index([jobId, status], map: "projects_impr_job_status_idx")
+  @@index([tenantId, jobId])
   @@map("projects_import_job_rows")
 }

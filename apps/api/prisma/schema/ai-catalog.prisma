@@ -117,6 +117,7 @@ model AiModelOrganization {
   organization AiOrganization @relation(fields: [organizationKey], references: [key], onDelete: Cascade)
 
   @@unique([modelKey, organizationKey, role])
+  @@index([organizationKey])
   @@map("projects_ai_model_organizations")
 }
 
@@ -149,6 +150,7 @@ model AiHarness {
   harnessModels AiHarnessModel[]
 
   @@index([organizationKey])
+  @@index([providerKey])
   @@map("projects_ai_harnesses")
 }
 
@@ -168,6 +170,7 @@ model AiRoute {
   providerModels  AiProviderModel[]
   pricing         AiModelRoutePricing[]
 
+  @@index([gatewayProviderKey])
   @@map("projects_ai_routes")
 }
 
@@ -182,6 +185,7 @@ model AiHarnessRoute {
   route   AiRoute   @relation(fields: [routeKey], references: [key], onDelete: Cascade)
 
   @@unique([harnessKey, routeKey])
+  @@index([routeKey])
   @@map("projects_ai_harness_routes")
 }
 
@@ -237,6 +241,8 @@ model AiProviderModel {
 
   @@unique([providerKey, routeIdentity, rawModelIdentifier], map: "projects_ai_provider_model_identity_key")
   @@index([modelKey])
+  @@index([routeKey])
+  @@index([sourceKey])
   @@map("projects_ai_provider_models")
 }
 
@@ -265,6 +271,7 @@ model AiModelAlias {
   @@unique([scope, tenantIdentity, harnessIdentity, routeIdentity, alias], map: "projects_ai_alias_identity_key")
   @@index([modelKey])
   @@index([alias])
+  @@index([tenantId])
   @@map("projects_ai_model_aliases")
 }
 
@@ -361,6 +368,8 @@ model AiModelObservation {
 
   @@unique([tenantIdentity, normalizedIdentifier, harnessIdentity, routeIdentity, providerIdentity], map: "projects_ai_observation_identity_key")
   @@index([resolutionStatus])
+  @@index([resolvedModelId])
+  @@index([tenantId])
   @@map("projects_ai_model_observations")
 }
 
@@ -388,5 +397,8 @@ model AiModelRoutePricing {
   source                AiCatalogSource? @relation(fields: [sourceKey], references: [key], onDelete: Restrict)
 
   @@index([modelKey, routeKey, effectiveFrom])
+  @@index([providerKey])
+  @@index([routeKey])
+  @@index([sourceKey])
   @@map("projects_ai_model_route_pricing")
 }

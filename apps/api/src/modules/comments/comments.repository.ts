@@ -233,7 +233,6 @@ export async function createWithExternalLink(params: {
       externalCommentLinks: {
         create: {
           id: params.linkId,
-          tenantId: params.tenantId,
           githubCommentId: params.githubCommentId,
           bodyHash: params.bodyHash,
           createdAt: params.createdAt,

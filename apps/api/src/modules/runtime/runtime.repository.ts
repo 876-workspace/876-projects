@@ -702,6 +702,7 @@ export async function attachItemsToExecution(
 
 export async function createModelCall(
   data: Omit<ModelCallRow, 'costUsd'> & {
+    tenantId: string
     costUsd?: Prisma.Decimal | number | string | null
   }
 ): Promise<ModelCallRow> {

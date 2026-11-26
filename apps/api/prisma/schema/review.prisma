@@ -17,11 +17,12 @@ model ExecutionReview {
   createdAt           BigInt  @map("created_at")
 
   tenant    Tenant          @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  execution Execution       @relation(fields: [executionId], references: [id], onDelete: Cascade)
+  execution Execution       @relation(fields: [tenantId, executionId], references: [tenantId, id], onDelete: Cascade)
   findings  ReviewFinding[]
 
   @@unique([tenantId, sourceRef])
   @@index([tenantId, executionId])
+  @@unique([tenantId, id])
   @@map("projects_execution_reviews")
 }
 
@@ -52,13 +53,15 @@ model ReviewFinding {
   updatedAt           BigInt  @map("updated_at")
 
   tenant       Tenant               @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  review       ExecutionReview      @relation(fields: [reviewId], references: [id], onDelete: Cascade)
+  review       ExecutionReview      @relation(fields: [tenantId, reviewId], references: [tenantId, id], onDelete: Cascade)
   remediations FindingRemediation[]
 
   @@unique([reviewId, position])
   @@unique([reviewId, machineKey])
   @@index([tenantId, executionId])
   @@index([tenantId, status])
+  @@unique([tenantId, id])
+  @@index([tenantId, reviewId])
   @@map("projects_review_findings")
 }
 
@@ -74,11 +77,14 @@ model FindingRemediation {
   createdAt        BigInt  @map("created_at")
 
   tenant         Tenant        @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  finding        ReviewFinding @relation(fields: [findingId], references: [id], onDelete: Cascade)
-  correctionTask RunTask?      @relation(fields: [correctionTaskId], references: [id], onDelete: SetNull)
-  execution      Execution?    @relation(fields: [executionId], references: [id], onDelete: SetNull)
-  verification   Verification? @relation(fields: [verificationId], references: [id], onDelete: SetNull)
+  finding        ReviewFinding @relation(fields: [tenantId, findingId], references: [tenantId, id], onDelete: Cascade)
+  correctionTask RunTask?      @relation(fields: [tenantId, correctionTaskId], references: [tenantId, id], onDelete: SetNull)
+  execution      Execution?    @relation(fields: [tenantId, executionId], references: [tenantId, id], onDelete: SetNull)
+  verification   Verification? @relation(fields: [tenantId, verificationId], references: [tenantId, id], onDelete: SetNull)
 
   @@index([tenantId, findingId])
+  @@index([tenantId, correctionTaskId])
+  @@index([tenantId, executionId])
+  @@index([tenantId, verificationId])
   @@map("projects_finding_remediations")
 }

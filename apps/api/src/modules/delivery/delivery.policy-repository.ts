@@ -10,7 +10,12 @@ export async function ensurePolicy(params: {
 }) {
   const { timestamp, ...identity } = params
   return prisma.projectDevelopmentPolicy.upsert({
-    where: { projectId: params.projectId },
+    where: {
+      tenantId_projectId: {
+        tenantId: params.tenantId,
+        projectId: params.projectId,
+      },
+    },
     create: {
       ...identity,
       ...DEVELOPMENT_POLICY_DEFAULTS,
@@ -24,11 +29,12 @@ export async function ensurePolicy(params: {
 }
 
 export async function updatePolicy(
+  tenantId: string,
   projectId: string,
   data: Record<string, unknown> & { updatedAt: bigint }
 ) {
   return prisma.projectDevelopmentPolicy.update({
-    where: { projectId },
+    where: { tenantId_projectId: { tenantId, projectId } },
     data,
   })
 }
@@ -36,7 +42,7 @@ export async function updatePolicy(
 export async function retrieveDecisionApproval(
   projectId: string
 ): Promise<string | null> {
-  const row = await prisma.projectDevelopmentPolicy.findUnique({
+  const row = await prisma.projectDevelopmentPolicy.findFirst({
     where: { projectId },
     select: { decisionApproval: true },
   })
@@ -46,7 +52,7 @@ export async function retrieveDecisionApproval(
 export async function retrieveVerificationReuse(
   projectId: string
 ): Promise<string | null> {
-  const row = await prisma.projectDevelopmentPolicy.findUnique({
+  const row = await prisma.projectDevelopmentPolicy.findFirst({
     where: { projectId },
     select: { verificationReuse: true },
   })
@@ -56,7 +62,7 @@ export async function retrieveVerificationReuse(
 export async function retrieveExecutionRules(
   projectId: string
 ): Promise<unknown> {
-  const row = await prisma.projectDevelopmentPolicy.findUnique({
+  const row = await prisma.projectDevelopmentPolicy.findFirst({
     where: { projectId },
     select: { executionRules: true },
   })

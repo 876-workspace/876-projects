@@ -3404,6 +3404,7 @@ export async function createExecution(
         await tx.executionLaunchProvenance.create({
           data: {
             ...launchProvenance,
+            tenantId: data.tenantId,
             executionId: row.id,
             taskId: data.taskId ?? null,
             briefId: data.briefId,
@@ -3619,7 +3620,12 @@ export async function upsertExecutionUsage(params: {
 }): Promise<void> {
   const { id, createdAt, ...update } = params
   await prisma.executionUsage.upsert({
-    where: { executionId: params.executionId },
+    where: {
+      tenantId_executionId: {
+        tenantId: params.tenantId,
+        executionId: params.executionId,
+      },
+    },
     create: {
       ...update,
       id,
@@ -4508,6 +4514,7 @@ export async function createManagedDelegation(params: {
     await tx.executionLaunchProvenance.create({
       data: {
         ...params.launchProvenance,
+        tenantId: params.tenantId,
         executionId: params.execution.id,
         taskId: null,
         briefId: params.execution.briefId,
@@ -4983,7 +4990,9 @@ export async function upsertCleanupReceipt(params: {
   now: bigint
 }): Promise<RunCleanupReceiptRow> {
   return prisma.runCleanupReceipt.upsert({
-    where: { runId: params.runId },
+    where: {
+      tenantId_runId: { tenantId: params.tenantId, runId: params.runId },
+    },
     create: {
       id: params.id,
       tenantId: params.tenantId,

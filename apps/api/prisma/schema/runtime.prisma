@@ -99,6 +99,7 @@ model RuntimeObserverInstance {
 
   @@unique([tenantId, harnessKey, externalSessionId, adapterInstanceId], map: "runtime_observer_native_adapter_key")
   @@index([tenantId, health])
+  @@unique([tenantId, id])
   @@map("projects_runtime_observer_instances")
 }
 
@@ -113,7 +114,7 @@ model RuntimeObserverCredential {
   createdAt          BigInt  @map("created_at")
 
   tenant   Tenant                  @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  observer RuntimeObserverInstance @relation(fields: [observerInstanceId], references: [id], onDelete: Restrict)
+  observer RuntimeObserverInstance @relation(fields: [tenantId, observerInstanceId], references: [tenantId, id], onDelete: Restrict)
 
   @@unique([tenantId, tokenHash])
   @@index([tenantId, observerInstanceId])
@@ -135,12 +136,14 @@ model RuntimeSessionBinding {
   endedAt            BigInt? @map("ended_at")
 
   tenant   Tenant                  @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  observer RuntimeObserverInstance @relation(fields: [observerInstanceId], references: [id], onDelete: Restrict)
+  observer RuntimeObserverInstance @relation(fields: [tenantId, observerInstanceId], references: [tenantId, id], onDelete: Restrict)
 
   machine Machine? @relation(fields: [tenantId, machineId], references: [tenantId, id], onDelete: Restrict)
 
   @@unique([tenantId, externalSessionId, bindingGeneration])
   @@index([tenantId, executionId])
+  @@index([tenantId, machineId])
+  @@index([tenantId, observerInstanceId])
   @@map("projects_runtime_session_bindings")
 }
 
@@ -168,7 +171,7 @@ model RuntimeEvent {
   transportAuthVersion Int     @map("transport_auth_version")
 
   tenant   Tenant                  @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  observer RuntimeObserverInstance @relation(fields: [observerInstanceId], references: [id], onDelete: Restrict)
+  observer RuntimeObserverInstance @relation(fields: [tenantId, observerInstanceId], references: [tenantId, id], onDelete: Restrict)
 
   @@unique([tenantId, observerInstanceId, sourceEventId])
   @@index([tenantId, executionId, occurredAt])
@@ -221,10 +224,13 @@ model ExecutionItem {
   @@index([tenantId, executionId, startedAt])
   @@index([tenantId, turnId])
   @@index([tenantId, externalSessionId, nativeItemId])
+  @@unique([tenantId, id])
   @@map("projects_execution_items")
 }
 
 model ModelCall {
+  tenantId String @map("tenant_id")
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   itemId       String   @id @map("item_id")
   model        String?
   tokensIn     Int?     @map("tokens_in")
@@ -235,8 +241,9 @@ model ModelCall {
   statusCode   String?  @map("status_code")
   retryOf      String?  @map("retry_of")
 
-  item ExecutionItem @relation(fields: [itemId], references: [id], onDelete: Cascade)
+  item ExecutionItem @relation(fields: [tenantId, itemId], references: [tenantId, id], onDelete: Cascade)
 
+  @@unique([tenantId, itemId])
   @@map("projects_model_calls")
 }
 
@@ -261,6 +268,7 @@ model ExecutionRuntimeProjection {
 
   tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
 
+  @@index([tenantId])
   @@map("projects_execution_runtime_projections")
 }
 
@@ -290,6 +298,5 @@ model TaskRuntimeRollup {
   tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
 
   @@unique([tenantId, runId, taskId])
-  @@index([tenantId, runId])
   @@map("projects_task_runtime_rollups")
 }

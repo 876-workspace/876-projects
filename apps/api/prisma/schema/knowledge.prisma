@@ -256,7 +256,6 @@ model GlossaryTerm {
 
   @@unique([tenantId, id])
   @@unique([tenantId, projectId, context, term])
-  @@index([tenantId, projectId])
   @@index([tenantId, knowledgeSourceId])
   @@map("projects_glossary_terms")
 }

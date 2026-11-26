@@ -812,15 +812,15 @@ describe.runIf(process.env.PROJECTS_DELIVERY_DB_TESTS === '1')(
       })
       expect(retry.data?.id).toBe(created.data.id)
       expect(
-        await prisma.executionUsage.findUnique({
+        await prisma.executionUsage.findFirst({
           where: { executionId: created.data.id },
         })
       ).toMatchObject({ inputTokens: 1000, outputTokens: 350 })
-      await prisma.executionUsage.update({
+      await prisma.executionUsage.updateMany({
         where: { executionId: created.data.id },
         data: { calculatedCost: '0.23456789', calculatedCurrency: 'USD' },
       })
-      const costs = await prisma.executionUsage.findUniqueOrThrow({
+      const costs = await prisma.executionUsage.findFirstOrThrow({
         where: { executionId: created.data.id },
       })
       expect(costs.reportedCost?.toString()).toBe('0.12345678')

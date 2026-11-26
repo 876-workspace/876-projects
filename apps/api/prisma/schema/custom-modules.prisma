@@ -22,6 +22,7 @@ model CustomModule {
 
   @@unique([tenantId, key], map: "projects_cmod_tenant_key_uidx")
   @@index([tenantId, scope], map: "projects_cmod_tenant_scope_idx")
+  @@unique([tenantId, id])
   @@map("projects_custom_modules")
 }
 
@@ -39,11 +40,13 @@ model CustomModuleField {
   updatedAt BigInt  @map("updated_at")
 
   tenant Tenant                    @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  module CustomModule              @relation(fields: [moduleId], references: [id], onDelete: Cascade)
+  module CustomModule              @relation(fields: [tenantId, moduleId], references: [tenantId, id], onDelete: Cascade)
   values CustomModuleRecordValue[]
 
   @@unique([moduleId, key], map: "projects_cmodf_module_key_uidx")
   @@index([moduleId, position], map: "projects_cmodf_module_pos_idx")
+  @@unique([tenantId, id])
+  @@index([tenantId, moduleId])
   @@map("projects_custom_module_fields")
 }
 
@@ -60,10 +63,11 @@ model CustomModuleStatus {
   updatedAt BigInt  @map("updated_at")
 
   tenant Tenant       @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  module CustomModule @relation(fields: [moduleId], references: [id], onDelete: Cascade)
+  module CustomModule @relation(fields: [tenantId, moduleId], references: [tenantId, id], onDelete: Cascade)
 
   @@unique([moduleId, key], map: "projects_cmods_module_key_uidx")
   @@index([moduleId, position], map: "projects_cmods_module_pos_idx")
+  @@index([tenantId, moduleId])
   @@map("projects_custom_module_statuses")
 }
 
@@ -82,13 +86,14 @@ model CustomModuleRecord {
   updatedAt BigInt  @map("updated_at")
 
   tenant      Tenant                    @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  module      CustomModule              @relation(fields: [moduleId], references: [id], onDelete: Cascade)
+  module      CustomModule              @relation(fields: [tenantId, moduleId], references: [tenantId, id], onDelete: Cascade)
   values      CustomModuleRecordValue[]
   sourceLinks CustomModuleLink[]        @relation("LinkSource")
 
   @@index([tenantId, moduleId], map: "projects_cmodr_tenant_module_idx")
   @@index([tenantId, moduleId, statusKey], map: "projects_cmodr_module_status_idx")
   @@index([tenantId, projectId], map: "projects_cmodr_tenant_project_idx")
+  @@unique([tenantId, id])
   @@map("projects_custom_module_records")
 }
 
@@ -109,11 +114,12 @@ model CustomModuleRecordValue {
   updatedAt    BigInt   @map("updated_at")
 
   tenant Tenant             @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  record CustomModuleRecord @relation(fields: [recordId], references: [id], onDelete: Cascade)
-  field  CustomModuleField  @relation(fields: [fieldId], references: [id], onDelete: Cascade)
+  record CustomModuleRecord @relation(fields: [tenantId, recordId], references: [tenantId, id], onDelete: Cascade)
+  field  CustomModuleField  @relation(fields: [tenantId, fieldId], references: [tenantId, id], onDelete: Cascade)
 
   @@unique([recordId, fieldId], map: "projects_cmodrv_record_field_uidx")
   @@index([tenantId, fieldId], map: "projects_cmodrv_tenant_field_idx")
+  @@index([tenantId, recordId])
   @@map("projects_custom_module_record_values")
 }
 
@@ -128,7 +134,7 @@ model CustomModuleLink {
   createdAt      BigInt  @map("created_at")
 
   tenant Tenant             @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  source CustomModuleRecord @relation("LinkSource", fields: [sourceRecordId], references: [id], onDelete: Cascade)
+  source CustomModuleRecord @relation("LinkSource", fields: [tenantId, sourceRecordId], references: [tenantId, id], onDelete: Cascade)
 
   @@unique([sourceRecordId, targetType, targetId, relation], map: "projects_cmodl_pair_relation_uidx")
   @@index([tenantId, sourceRecordId], map: "projects_cmodl_tenant_source_idx")
@@ -148,7 +154,7 @@ model DashboardWidget {
   updatedAt BigInt  @map("updated_at")
 
   tenant Tenant       @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  module CustomModule @relation(fields: [moduleId], references: [id], onDelete: Cascade)
+  module CustomModule @relation(fields: [tenantId, moduleId], references: [tenantId, id], onDelete: Cascade)
 
   @@index([tenantId, moduleId], map: "projects_dshw_tenant_module_idx")
   @@index([tenantId, userId], map: "projects_dshw_tenant_user_idx")

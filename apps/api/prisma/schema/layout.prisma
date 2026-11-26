@@ -17,6 +17,7 @@ model ProjectCustomField {
 
   @@unique([tenantId, key], map: "projects_project_cf_tenant_key_uidx")
   @@index([tenantId, position], map: "projects_project_cf_tenant_pos_idx")
+  @@unique([tenantId, id])
   @@map("projects_project_custom_fields")
 }
 
@@ -37,11 +38,12 @@ model ProjectCustomFieldValue {
   updatedAt    BigInt   @map("updated_at")
 
   tenant  Tenant             @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  project Project            @relation(fields: [projectId], references: [id], onDelete: Cascade)
-  field   ProjectCustomField @relation(fields: [fieldId], references: [id], onDelete: Cascade)
+  project Project            @relation(fields: [tenantId, projectId], references: [tenantId, id], onDelete: Cascade)
+  field   ProjectCustomField @relation(fields: [tenantId, fieldId], references: [tenantId, id], onDelete: Cascade)
 
   @@unique([projectId, fieldId], map: "projects_project_cfv_proj_field_uidx")
   @@index([tenantId, fieldId], map: "projects_project_cfv_tenant_field_idx")
+  @@index([tenantId, projectId])
   @@map("projects_project_custom_field_values")
 }
 

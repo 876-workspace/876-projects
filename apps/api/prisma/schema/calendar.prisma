@@ -9,10 +9,12 @@ model ProjectEventLink {
   updatedAt   BigInt  @map("updated_at")
 
   tenant    Tenant     @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  project   Project    @relation(fields: [projectId], references: [id], onDelete: Cascade)
-  goal Goal? @relation(fields: [goalId], references: [id], onDelete: SetNull)
-  issue     Issue?     @relation(fields: [issueId], references: [id], onDelete: SetNull)
+  project   Project    @relation(fields: [tenantId, projectId], references: [tenantId, id], onDelete: Cascade)
+  goal Goal? @relation(fields: [tenantId, goalId], references: [tenantId, id], onDelete: SetNull)
+  issue     Issue?     @relation(fields: [tenantId, issueId], references: [tenantId, id], onDelete: SetNull)
 
   @@index([tenantId, projectId])
+  @@index([tenantId, goalId])
+  @@index([tenantId, issueId])
   @@map("projects_event_links")
 }

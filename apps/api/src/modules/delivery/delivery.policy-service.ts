@@ -108,9 +108,13 @@ export async function updateDevelopmentPolicy(
   if (current.error !== null) return current
   const resolved = await resolveProject(organizationId, projectRef)
   if (resolved.error !== null) return { data: null, error: resolved.error }
-  const row = await repository.updatePolicy(resolved.data.projectId, {
-    ...input,
-    updatedAt: toDbUnixSeconds(nowUnixSeconds()),
-  })
+  const row = await repository.updatePolicy(
+    resolved.data.tenantId,
+    resolved.data.projectId,
+    {
+      ...input,
+      updatedAt: toDbUnixSeconds(nowUnixSeconds()),
+    }
+  )
   return { data: serializePolicy(row), error: null }
 }

@@ -13,9 +13,9 @@ model ProjectSource {
   snapshots            DocsCollectorSnapshot[]
 
   tenant  Tenant  @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  project Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  project Project @relation(fields: [tenantId, projectId], references: [tenantId, id], onDelete: Cascade)
 
   @@unique([tenantId, projectId, key])
-  @@index([tenantId, projectId])
+  @@unique([tenantId, id])
   @@map("projects_project_sources")
 }

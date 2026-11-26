@@ -61,6 +61,7 @@ model LocalMembership {
   organization   LocalOrganization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
   user           LocalUser @relation(fields: [userId], references: [id], onDelete: Cascade)
   @@unique([organizationId, userId])
+  @@index([userId])
   @@map("projects_local_memberships")
 }
 
@@ -91,6 +92,7 @@ model LocalSession {
   user           LocalUser @relation(fields: [userId], references: [id], onDelete: Cascade)
   organization   LocalOrganization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
   @@index([userId, organizationId])
+  @@index([organizationId])
   @@map("projects_local_sessions")
 }
 

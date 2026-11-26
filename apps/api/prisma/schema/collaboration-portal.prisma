@@ -31,12 +31,12 @@ model Discussion {
   updatedAt     BigInt  @map("updated_at")
 
   tenant     Tenant                @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  project    Project               @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  project    Project               @relation(fields: [tenantId, projectId], references: [tenantId, id], onDelete: Cascade)
   posts      DiscussionPost[]
   issueLinks DiscussionIssueLink[]
 
-  @@index([tenantId, projectId])
   @@index([tenantId, projectId, pinned(sort: Desc), createdAt(sort: Desc), id(sort: Desc)], map: "projects_discussions_feed_idx")
+  @@unique([tenantId, id])
   @@map("projects_discussions")
 }
 
@@ -45,11 +45,12 @@ model DiscussionIssueLink {
   discussionId String     @map("discussion_id")
   issueId      String     @map("issue_id")
   tenant       Tenant     @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  discussion   Discussion @relation(fields: [discussionId], references: [id], onDelete: Cascade)
-  issue        Issue      @relation(fields: [issueId], references: [id], onDelete: Cascade)
+  discussion   Discussion @relation(fields: [tenantId, discussionId], references: [tenantId, id], onDelete: Cascade)
+  issue        Issue      @relation(fields: [tenantId, issueId], references: [tenantId, id], onDelete: Cascade)
 
   @@id([discussionId, issueId])
   @@index([tenantId, issueId])
+  @@index([tenantId, discussionId])
   @@map("projects_discussion_issue_links")
 }
 
@@ -69,11 +70,12 @@ model DiscussionPost {
   updatedAt            BigInt  @map("updated_at")
 
   tenant     Tenant               @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  discussion Discussion           @relation(fields: [discussionId], references: [id], onDelete: Cascade)
+  discussion Discussion           @relation(fields: [tenantId, discussionId], references: [tenantId, id], onDelete: Cascade)
   edits      DiscussionPostEdit[]
 
-  @@index([discussionId, createdAt])
   @@index([discussionId, createdAt, id], map: "projects_discussion_posts_cursor_idx")
+  @@unique([tenantId, id])
+  @@index([tenantId, discussionId])
   @@map("projects_discussion_posts")
 }
 
@@ -89,9 +91,10 @@ model DiscussionPostEdit {
   createdAt            BigInt  @map("created_at")
 
   tenant Tenant         @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  post   DiscussionPost @relation(fields: [postId], references: [id], onDelete: Cascade)
+  post   DiscussionPost @relation(fields: [tenantId, postId], references: [tenantId, id], onDelete: Cascade)
 
   @@index([postId, createdAt])
+  @@index([tenantId, postId])
   @@map("projects_discussion_post_edits")
 }
 
@@ -109,11 +112,11 @@ model PlanArtifact {
   updatedAt         BigInt  @map("updated_at")
 
   tenant   Tenant                @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  project  Project               @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  project  Project               @relation(fields: [tenantId, projectId], references: [tenantId, id], onDelete: Cascade)
   versions PlanArtifactVersion[]
 
   @@unique([tenantId, projectId, id])
-  @@index([tenantId, projectId])
+  @@unique([tenantId, id])
   @@map("projects_plan_artifacts")
 }
 
@@ -130,7 +133,7 @@ model PlanArtifactVersion {
   authorExecutionId String? @map("author_execution_id")
   createdAt         BigInt  @map("created_at")
 
-  artifact PlanArtifact @relation(fields: [artifactId], references: [id], onDelete: Cascade)
+  artifact PlanArtifact @relation(fields: [tenantId, artifactId], references: [tenantId, id], onDelete: Cascade)
 
   @@id([artifactId, version])
   @@index([tenantId, artifactId])
@@ -153,7 +156,7 @@ model ClientGrant {
   updatedAt        BigInt  @map("updated_at")
 
   tenant  Tenant  @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  project Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  project Project @relation(fields: [tenantId, projectId], references: [tenantId, id], onDelete: Cascade)
 
   @@unique([tenantId, projectId, userId])
   @@index([tenantId, userId])
@@ -174,7 +177,7 @@ model AttachmentLink {
   updatedAt     BigInt  @map("updated_at")
 
   tenant  Tenant  @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  project Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  project Project @relation(fields: [tenantId, projectId], references: [tenantId, id], onDelete: Cascade)
 
   @@index([tenantId, projectId])
   @@map("projects_attachment_links")

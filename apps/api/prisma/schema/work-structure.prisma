@@ -19,6 +19,7 @@ model WorkItemType {
   defaultForProjects Project[]           @relation("ProjectDefaultWorkItemType")
 
   @@unique([tenantId, key])
+  @@unique([tenantId, id])
   @@map("projects_work_item_types")
 }
 
@@ -42,6 +43,7 @@ model WorkflowState {
   issues Issue[]
 
   @@unique([id, tenantId])
+  @@unique([tenantId, id])
   @@unique([tenantId, teamId, key])
   @@index([tenantId, category])
   @@map("projects_workflow_states")
@@ -68,8 +70,8 @@ model Goal {
   updatedAt     BigInt  @map("updated_at")
 
   tenant                  Tenant                         @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  project                 Project                        @relation(fields: [projectId], references: [id], onDelete: Cascade)
-  parent                  Goal?                          @relation("GoalHierarchy", fields: [parentGoalId], references: [id], onDelete: SetNull)
+  project                 Project                        @relation(fields: [tenantId, projectId], references: [tenantId, id], onDelete: Cascade)
+  parent                  Goal?                          @relation("GoalHierarchy", fields: [tenantId, parentGoalId], references: [tenantId, id], onDelete: SetNull)
   children                Goal[]                         @relation("GoalHierarchy")
   issues                  Issue[]
   projectEventLinks       ProjectEventLink[]
@@ -88,6 +90,8 @@ model Goal {
   @@index([tenantId, status])
   @@index([tenantId, ownerUserId])
   @@index([tenantId, parentGoalId])
+  @@unique([tenantId, id])
+  @@index([tenantId, projectId])
   @@map("projects_goals")
 }
 
@@ -103,7 +107,7 @@ model GoalSection {
   updatedAt    BigInt @map("updated_at")
 
   tenant    Tenant    @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  goal Goal @relation(fields: [goalId], references: [id], onDelete: Cascade)
+  goal Goal @relation(fields: [tenantId, goalId], references: [tenantId, id], onDelete: Cascade)
 
   @@unique([goalId, key])
   @@index([tenantId, goalId, position])
@@ -124,7 +128,7 @@ model GoalAcceptanceCriterion {
   updatedAt             BigInt  @map("updated_at")
 
   tenant    Tenant    @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  goal Goal @relation(fields: [goalId], references: [id], onDelete: Cascade)
+  goal Goal @relation(fields: [tenantId, goalId], references: [tenantId, id], onDelete: Cascade)
 
   @@index([tenantId, goalId, position])
   @@map("projects_goal_acceptance_criteria")
@@ -138,8 +142,8 @@ model GoalDependency {
   createdAt              BigInt @map("created_at")
 
   tenant      Tenant    @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  predecessor Goal @relation("GoalDependencyPredecessor", fields: [predecessorGoalId], references: [id], onDelete: Cascade)
-  successor   Goal @relation("GoalDependencySuccessor", fields: [successorGoalId], references: [id], onDelete: Cascade)
+  predecessor Goal @relation("GoalDependencyPredecessor", fields: [tenantId, predecessorGoalId], references: [tenantId, id], onDelete: Cascade)
+  successor   Goal @relation("GoalDependencySuccessor", fields: [tenantId, successorGoalId], references: [tenantId, id], onDelete: Cascade)
 
   @@unique([tenantId, predecessorGoalId, successorGoalId], map: "projects_goal_dep_tenant_pre_succ_key")
   @@index([tenantId, predecessorGoalId], map: "projects_goal_dep_tenant_pre_idx")
@@ -159,9 +163,10 @@ model GoalComment {
   updatedAt     BigInt  @map("updated_at")
 
   tenant    Tenant    @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  goal Goal @relation(fields: [goalId], references: [id], onDelete: Cascade)
+  goal Goal @relation(fields: [tenantId, goalId], references: [tenantId, id], onDelete: Cascade)
 
   @@index([goalId, createdAt])
+  @@index([tenantId, goalId])
   @@map("projects_goal_comments")
 }
 
@@ -176,9 +181,10 @@ model GoalEvent {
   createdAt   BigInt  @map("created_at")
 
   tenant    Tenant    @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  goal Goal @relation(fields: [goalId], references: [id], onDelete: Cascade)
+  goal Goal @relation(fields: [tenantId, goalId], references: [tenantId, id], onDelete: Cascade)
 
   @@index([goalId, createdAt])
+  @@index([tenantId, goalId])
   @@map("projects_goal_events")
 }
 
@@ -200,13 +206,15 @@ model Cycle {
   updatedAt   BigInt  @map("updated_at")
 
   tenant  Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  project Project? @relation(fields: [projectId], references: [id], onDelete: SetNull)
+  project Project? @relation(fields: [tenantId, projectId], references: [tenantId, id], onDelete: SetNull)
   team    Team?    @relation(fields: [tenantId, teamId], references: [tenantId, id], onDelete: Restrict)
   issues  Issue[]
 
   @@unique([tenantId, teamId, number])
   @@index([tenantId, startsAt])
   @@index([projectId])
+  @@unique([tenantId, id])
+  @@index([tenantId, projectId])
   @@map("projects_cycles")
 }
 
@@ -227,14 +235,16 @@ model TaskList {
   updatedAt   BigInt  @map("updated_at")
 
   tenant      Tenant      @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  project     Project     @relation(fields: [projectId], references: [id], onDelete: Cascade)
-  goal   Goal?  @relation(fields: [goalId], references: [id], onDelete: SetNull)
+  project     Project     @relation(fields: [tenantId, projectId], references: [tenantId, id], onDelete: Cascade)
+  goal   Goal?  @relation(fields: [tenantId, goalId], references: [tenantId, id], onDelete: SetNull)
   issues      Issue[]
   timeEntries TimeEntry[]
 
   @@index([tenantId, projectId])
   @@index([projectId, position])
   @@index([goalId])
+  @@unique([tenantId, id])
+  @@index([tenantId, goalId])
   @@map("projects_task_lists")
 }
 
@@ -257,17 +267,22 @@ model CustomField {
   values CustomFieldValue[]
 
   @@unique([tenantId, key])
+  @@unique([tenantId, id])
   @@map("projects_custom_fields")
 }
 
 model CustomFieldOnType {
+  tenantId String @map("tenant_id")
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   fieldId String @map("field_id")
   typeId  String @map("type_id")
 
-  field CustomField  @relation(fields: [fieldId], references: [id], onDelete: Cascade)
-  type  WorkItemType @relation(fields: [typeId], references: [id], onDelete: Cascade)
+  field CustomField  @relation(fields: [tenantId, fieldId], references: [tenantId, id], onDelete: Cascade)
+  type  WorkItemType @relation(fields: [tenantId, typeId], references: [tenantId, id], onDelete: Cascade)
 
   @@id([fieldId, typeId])
+  @@index([tenantId, fieldId])
+  @@index([tenantId, typeId])
   @@map("projects_custom_fields_on_types")
 }
 
@@ -288,11 +303,12 @@ model CustomFieldValue {
   updatedAt    BigInt   @map("updated_at")
 
   tenant Tenant      @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  issue  Issue       @relation(fields: [issueId], references: [id], onDelete: Cascade)
-  field  CustomField @relation(fields: [fieldId], references: [id], onDelete: Cascade)
+  issue  Issue       @relation(fields: [tenantId, issueId], references: [tenantId, id], onDelete: Cascade)
+  field  CustomField @relation(fields: [tenantId, fieldId], references: [tenantId, id], onDelete: Cascade)
 
   @@unique([issueId, fieldId])
   @@index([tenantId, fieldId])
+  @@index([tenantId, issueId])
   @@map("projects_custom_field_values")
 }
 
@@ -314,6 +330,7 @@ model GoalCustomField {
   values GoalCustomFieldValue[]
 
   @@unique([tenantId, key])
+  @@unique([tenantId, id])
   @@map("projects_goal_custom_fields")
 }
 
@@ -334,10 +351,11 @@ model GoalCustomFieldValue {
   updatedAt    BigInt   @map("updated_at")
 
   tenant    Tenant               @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  goal Goal            @relation(fields: [goalId], references: [id], onDelete: Cascade)
-  field     GoalCustomField @relation(fields: [fieldId], references: [id], onDelete: Cascade)
+  goal Goal            @relation(fields: [tenantId, goalId], references: [tenantId, id], onDelete: Cascade)
+  field     GoalCustomField @relation(fields: [tenantId, fieldId], references: [tenantId, id], onDelete: Cascade)
 
   @@unique([goalId, fieldId])
   @@index([tenantId, fieldId])
+  @@index([tenantId, goalId])
   @@map("projects_goal_custom_field_values")
 }

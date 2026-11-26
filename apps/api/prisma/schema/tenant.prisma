@@ -1,4 +1,11 @@
 model Tenant {
+  teamMembershipSources TeamMembershipSource[]
+  docsTeamspaceMembershipSources DocsTeamspaceMembershipSource[]
+  docsRevisionSections DocsRevisionSection[]
+  modelCalls ModelCall[]
+  executionLaunchProvenances ExecutionLaunchProvenance[]
+  issueLabels IssueLabel[]
+  customFieldOnTypes CustomFieldOnType[]
   teams                  Team[]
   initiatives            Initiative[]
   codePullRequests       CodePullRequest[]

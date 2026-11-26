@@ -98,6 +98,7 @@ export async function applyDocsTeamspaceMembershipSnapshot(input: {
         },
         create: {
           id: generateId('docsTeamspaceMembershipSource'),
+          tenantId: member.tenantId,
           membershipId: member.id,
           sourceType: input.sourceType,
           sourceId: input.sourceId,

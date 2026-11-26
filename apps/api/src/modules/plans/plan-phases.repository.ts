@@ -139,9 +139,9 @@ export async function createPhase(params: {
         createdAt,
         updatedAt: createdAt,
         issues: {
+          // The tenant comes from the phase through the composite key.
           create: issueIds.map((issueId) => ({
             issueId,
-            tenantId: params.tenantId,
             createdAt,
           })),
         },

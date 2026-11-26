@@ -863,7 +863,7 @@ export async function create(
       })
 
       if (resolvedLabelIds.length > 0)
-        await tx.setLabels(issue.id, resolvedLabelIds)
+        await tx.setLabels(issue.tenantId, issue.id, resolvedLabelIds)
 
       if (body.customFields && body.customFields.length > 0) {
         const customFields = await workStructure.setCustomFieldValuesForTenant(
@@ -1779,7 +1779,7 @@ async function updateWithoutOutbound(
       const issue = await tx.updateIssue(existing.id, updateParams)
 
       if (resolvedLabelIds !== undefined)
-        await tx.setLabels(existing.id, resolvedLabelIds)
+        await tx.setLabels(existing.tenantId, existing.id, resolvedLabelIds)
 
       for (const event of eventsToWrite) {
         await tx.createEvent({
@@ -2172,7 +2172,7 @@ export async function transitionForDelivery(
     fellBackToOrgStates = true
   }
   const policy = current.projectId
-    ? await transaction.transactionClient.projectDevelopmentPolicy.findUnique({
+    ? await transaction.transactionClient.projectDevelopmentPolicy.findFirst({
         where: { projectId: current.projectId },
       })
     : null

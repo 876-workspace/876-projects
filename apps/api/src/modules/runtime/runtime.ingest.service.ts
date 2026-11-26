@@ -202,10 +202,12 @@ async function closeOrInstantItem(
 }
 
 async function recordModelCall(
+  tenantId: string,
   itemId: string,
   safeAttributes: Record<string, unknown>
 ): Promise<void> {
   await repository.createModelCall({
+    tenantId,
     itemId,
     model: scalarAttribute(safeAttributes, 'model'),
     tokensIn:
@@ -273,7 +275,7 @@ async function maintainItem(
         title: scalarAttribute(safeAttributes, 'model') ?? 'model',
         status: kind === 'model.completed' ? 'completed' : 'failed',
       })
-      if (itemId !== null) await recordModelCall(itemId, safeAttributes)
+      if (itemId !== null) await recordModelCall(tenantId, itemId, safeAttributes)
       return itemId
     }
     case 'approval.requested': {
