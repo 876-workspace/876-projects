@@ -15,11 +15,12 @@ Orchestrator: one session on hz-main. Workers edit and report; the orchestrator 
 | 6 Module pages | 3 | agy1 Neon, then Sonnet medium | hz-main | committed; browser check and History releases not done |
 | 9 Contract words | — | neon xhigh (agy3) | foxy-boxy, c582cd0c1 | customers done; 8 resources and full typecheck left |
 | INV-218 to 222 | — | neon xhigh (agy3) | foxy-boxy, fix/invoice-survey-defects | agy3 quota ended; relaunch timer 06:32 UTC on foxy-boxy |
-| DB 3, 4, 5 | 3 and their order | see the linked plan | one at a time | not started |
-| 7 Quotes and invoices | 6 | agy neon, claude-sonnet, owner | — | not started |
-| 8 Daily review | 6 | claude-sonnet (high) | — | not started |
+| DB 3 | 3 | agy2 Sonnet, agy3 Neon | hz-main | committed 3464c730, units 6404bb4f |
+| DB 4, 5 | DB 3 | Neon xhigh | one at a time | next schema lane after the Phase 11 review |
+| 7 Quotes and invoices | 6 | agy1 Neon | hz-main, 876 `feature/invoice-agreed-rules` | step A committed 55ba9378; round 1 agreed (c4547cb4); step B running; rounds 2 to 5 next, five a day |
+| 8 Daily review | 6 | agy1 Neon, agy1 Neon review | hz-main | committed b3e44d9f, review fixes 1658b4bb; browser check and API typecheck owed |
 | 10 References | 2, 9 | claude-sonnet, agy neon | — | not started |
-| 11 People | 3 | claude-sonnet (high) | — | not started |
+| 11 People | 3 | agy2 Sonnet, agy2 and agy3 Neon | hz-main | committed 5f507359; review running on agy3; CORE-1 and CORE-2 block Cloud signup |
 | 12 Remaining books | 7, 8 | agy neon, claude-sonnet | — | not started |
 | DB 6 Retention, archive | DB 5, Neon | claude-sonnet (high) | — | not started |
 | 13 Docs, deploy, finalize | all | agy neon, orchestrator | — | not started |
@@ -94,3 +95,13 @@ All quota goes to this plan's work in 876-projects: finish and accept Phases 4 a
 - Test containers on 55444 and 55438 had stopped (host restart); started again.
 - Database phase 3 was found uncommitted and almost finished (an agy Opus continuation at 07:10 wrote only its note). Running now: agy2 Sonnet `db3f` (`plans/projects-database-foundations/briefs/03-finish.md`), agy1 Neon `p08` (`references/launch/08-launch.md`, no schema changes), agy3 Neon `f169` (`references/launch/fix-proj-169.md`).
 - Next: review each diff; fixes go back to a worker. Then the 462579aa review (agy3), Phase 11 after database 3 is committed, then 7.
+
+## Remaining order (26 November, about 23:50 UTC; owner: "Don't lose sight of this current implementation")
+1. Phase 11 review (agy3, running): fix, commit.
+2. Phase 7: step B (agy1, running) commits on the 876 branch; then rounds 2 to 5 of `research/07-owner-questions.md`, five a day, each followed by its tests; then load the book into Projects under the owner's sign-in; walkthrough (item 7).
+3. Database phases 4 and 5 (one schema worker at a time), folding in PROJ-170 and the 158-line migration drift.
+4. Phase 9 remaining resources: unpark from foxy-boxy `fix/billing-audit` (split contract words from the Invoice fixes onto `feature/contract-words`), then Phase 10 references.
+5. Phase 12 remaining books (needs 7 and 8).
+6. Before merge: PROJ-171, 172, 174; browser checks for Phases 6, 8 and 11; owed API typecheck.
+7. Database phase 6 when Neon opens; Phase 13 (docs, one deploy, finalize). Push, PR, deploy and production migrations: ask the owner once.
+Side lanes only when an account would otherwise idle: PROJ-173 (agy2, running), then PROJ-164, 165, 167.
