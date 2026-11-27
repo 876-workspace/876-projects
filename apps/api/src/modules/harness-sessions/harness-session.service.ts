@@ -245,21 +245,3 @@ export async function resolveTenantSession(
     })
   return null
 }
-
-export async function recordAuthorizedWork(
-  organizationId: string,
-  sessionId: string,
-  issueId: string,
-  activity: string
-) {
-  const session = await retrieveSession(organizationId, sessionId)
-  if (session.error) return session
-  await repository.recordAuthorizedWork(
-    session.data.tenantId,
-    sessionId,
-    issueId,
-    activity,
-    nowUnixSeconds()
-  )
-  return session
-}

@@ -43,6 +43,7 @@ describe('runtime repository', () => {
       where: {
         id: 'agex_1',
         tenantId: 'tenant_1',
+        status: { in: ['queued', 'running'] },
         OR: [
           { lastServerActivityAt: null },
           { lastServerActivityAt: { lt: 940n } },
@@ -59,5 +60,38 @@ describe('runtime repository', () => {
     // 61s later passes the 60s threshold and advances the timestamp.
     await touchExecutionActivityIfStale('tenant_1', 'agex_1', 1061n)
     expect(storedActivityAt).toBe(1061n)
+  })
+
+  it('never advances lastServerActivityAt on an ended execution', async () => {
+    // Telemetry for an ended Execution is kept as a record, but it must not
+    // revive the Execution's liveness or the Run recovery clock.
+    const stored: { status: string; lastServerActivityAt: bigint | null } = {
+      status: 'completed',
+      lastServerActivityAt: 500n,
+    }
+    updateMany.mockImplementation(
+      async ({
+        where,
+        data,
+      }: {
+        where: { status?: { in: string[] } }
+        data: { lastServerActivityAt: bigint }
+      }) => {
+        if (where.status && !where.status.in.includes(stored.status))
+          return { count: 0 }
+        stored.lastServerActivityAt = data.lastServerActivityAt
+        return { count: 1 }
+      }
+    )
+
+    await touchExecutionActivityIfStale('tenant_1', 'agex_1', 1000n)
+    expect(stored).toEqual({ status: 'completed', lastServerActivityAt: 500n })
+    expect(updateMany).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({
+          status: { in: ['queued', 'running'] },
+        }),
+      })
+    )
   })
 })
