@@ -107,5 +107,8 @@ All quota goes to this plan's work in 876-projects: finish and accept Phases 4 a
 8. Database phase 6 when Neon opens; Phase 13 (docs, one deploy, finalize). Push, merge and deploy: approved by the owner on 26 November (push completed work now; merge and deploy when done).
 Side lanes only when an account would otherwise idle: PROJ-173 parked after two agy2 attempts ended without a report (its 274-line partial work is `references/proj173-wip.patch`, against main e4db9a73; unreviewed); then PROJ-164, 165, 167. Agent tools are built from `/root/wt/agent-tools-main` on detached origin/main.
 
+## Stop (owner, 27 November about 12:30 UTC): "no cleanup, finish up then stop, no more of this"
+Finish only what was running: database phase 4 review (agy1), Phase 9 review and finish (agy3, committed on 876 `feature/contract-words`), PROJ-164/165/167 (agy2, `/root/wt/proj164`). INV-223/224 review fixes committed a9e5d07fb on `feature/invoice-agreed-rules`. Not started and dropped: database phases 5 and 6, Phase 7 rounds 2 to 5, Phases 10, 12, 13, the whole-branch review.
+
 ## Review order (owner, 27 November: no unreviewed or low-quality code)
 Worker finishes; an independent reviewer on another account reviews the uncommitted diff (security, tenancy, deleted tests, scope, code quality) and fixes; the orchestrator reads the findings and the security, tenancy, money and migration parts of the diff and runs the checks itself; only then commit and push. Phases 8 and 11 were committed before their reviews; 8 is now reviewed and fixed, 11's review is running and its fixes land before anything else is pushed.

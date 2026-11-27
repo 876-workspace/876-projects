@@ -1,4 +1,4 @@
-Verdict: NOT APPROVED YET. Three B1 blockers and three rounding gaps were found and fixed in code with tests written, but no test, typecheck, boundaries or contract command could run on this host (`876-host-busy`), so none of the fixes is verified.
+Verdict: VERIFIED, with one failing test outside these fixes. Fixes 1 to 6 each fail without their production change and pass with it; the billing-api, core money and invoice-app suites, all four typechecks, `boundaries` (158, unchanged) and `api:contract:check` are green. `@876/invoice` has one failing test (`src/session/import-guard.test.ts`) that comes from committed code (#1046), not from these fixes.
 
 # Second review of Phase 7 step B
 
@@ -50,6 +50,53 @@ Failing-first was **not demonstrated**. The tests were written before the produc
 | same suites plus `modules/approvals`, run 2 | could-not-run-here: host busy (`876-host-busy ... waited=1200s`, exit 75; `-146 MB available, 2704 MB required`) |
 | `@876/invoice-app` and `@876/billing-api` typechecks (6144 MB heap), `boundaries` (baseline 158), `api:contract:check` | not run |
 
+## Verification
+
+All heavy commands ran through `eight76 heavy`, one at a time, `--maxWorkers=1`. No commit, stash, checkout or reset. Production files were backed up to `/tmp`, edited, and restored byte for byte (`cmp` checked).
+
+### Failing first (production change undone, test run, change restored)
+
+| # | Undone change | Test | Result without the fix |
+| --- | --- | --- | --- |
+| 1 | `cancelStaleApprovedRequestsTx` removed from `updateMileageEntry` | `mileage-approval-and-rounding.test.ts` | red: "cancels an approved expense approval in the same transaction" (`expected vi.fn() to be called 1 times, but got 0 times`) |
+| 2 | three `cancelStaleApprovedRequestsTx` calls removed from `applyDocumentFieldUpdate` | `workflow-document-update-approval.test.ts` | red: 3 tests (invoice, quote, credit_note) |
+| 3 | cancel call removed from `bill.ts` | `subscriptions/__tests__/bill.test.ts` | red: "cancels an approved request when billing adds lines to an existing draft invoice" |
+| 4 | `roundingMode ?? resolveRoundingMode(tenantId)` replaced with the default | `currencies/__tests__/exchange-rates.test.ts` | red: "converts at the organization's rounding mode when the caller passes none" |
+| 5 | `roundMinorUnit(..., resolveRoundingMode)` replaced with `'HALF_UP'` | `expenses/__tests__/expenses.routes.test.ts` | red: "re-converts the base currency total at the organization's rounding mode when the rate changes" |
+| 6 | `calculateAmount` rounding forced to `DEFAULT_ROUNDING_MODE` | `mileage-approval-and-rounding.test.ts` | red: "rounds 1.005 x 100 with half-even", "... with truncate", "uses the organization rounding mode when the trip amount is recalculated" |
+
+Fix 1 was run alone. Fixes 2 to 6 were undone together, each in its own file, and run in one invocation: 9 failures, each in the test for its own fix; the other 101 tests in those files passed. With all six changes restored, those suites are green.
+
+### Commands
+
+| Command | Result |
+| --- | --- |
+| `@876/billing-api` full `vitest run --maxWorkers=1` | first run: 4758 passed, 3 failed (2 files); mock fixes below |
+| `vitest run src/modules/mileage src/modules/documents/workflows/invoice-workflows.test.ts` after the mock fixes | 4 files, 88 tests passed |
+| `@876/core` `vitest run src/lib/money/` | 3 files, 159 tests passed |
+| `@876/invoice` full `vitest run` | 161 files passed, 1 failed (1489 tests passed, 1 failed); see below |
+| `@876/invoice-app` full `vitest run` | 328 files, 2442 tests passed |
+| typechecks `@876/billing`, `@876/invoice`, `@876/invoice-app` (6144 MB heap), `@876/billing-api` (6144 MB heap) | all exit 0 |
+| `@876/billing-api` `boundaries` | 158 violations, equal to the baseline (not grown) |
+| `@876/billing-api` `api:contract:check` | exit 0 (729 frozen, 783 Express operations, no mismatches). Needs test env values (from `vitest.config.ts`) and a `postgresql://` placeholder URL; no database was contacted |
+
+The full billing-api suite ran once, before the two mock fixes. Afterwards only the touched files were re-run.
+
+### Failures fixed (test mock setup only)
+
+- `mileage/__tests__/mileage-payment-account.test.ts` (2 tests): added mocks for `@/modules/module-state` (`resolveRoundingMode`) and `@/modules/approvals` (`cancelStaleApprovedRequestsTx`).
+- `documents/workflows/invoice-workflows.test.ts` ("keeps the issue-date FX snapshot when a newer rate arrives"): added a `@/modules/module-state` mock; finalize now reaches `resolveRoundingMode` through `captureExchangeSnapshot`, which tried a real database.
+
+No test was deleted, skipped or loosened.
+
+### Not fixed
+
+`packages/invoice/src/session/import-guard.test.ts` fails with `resources/currencies.ts: @876/core/money`. That file has a type-only `import type { NumberFormat } from '@876/core/money'` from #1046 (commit 494d6c910) and is unchanged in the working tree. The guard allows only `@876/core/client`, `zod` and a short type-only list. Fixing it means either adding `@876/core/money` to that type-only allowlist (loosens the guard) or moving `NumberFormat` into `packages/invoice/src/types`. Both are boundary decisions, so I left it for the orchestrator.
+
+### Nits (re-read, unchanged, for the orchestrator)
+
+The four nits above stand as written: the second allocation helper `allocateDiscount` (pinned by tests), `divideRoundHalfUp` in project time pricing, `roundMinorUnit` beside `roundQuotient`, and the cumulative floor in `quotes/billing-stages.ts`.
+
 ## Not done
 
-Everything under Commands. Until the suites, typechecks, `boundaries` and `api:contract:check` run green, treat fixes 1 to 6 as unverified. Possible breakage to check first: existing tests that mock `@/db/client` and call the real `captureExchangeSnapshot` or mileage service now hit `resolveRoundingMode`.
+The `@876/invoice` import-guard failure above needs an owner decision. The full billing-api suite was not re-run after the two mock fixes.
