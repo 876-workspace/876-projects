@@ -488,7 +488,7 @@ describe.runIf(process.env.PROJECTS_KNOWLEDGE_DB_TESTS === '1')(
           subjectType: 'statement',
           subjectId: stmt.id,
           name: 't',
-          kind: 'test',
+          kind: 'unit-test',
           status: 'passed',
           createdAt: BigInt(Math.floor(Date.now() / 1000) + 60),
           updatedAt: now,

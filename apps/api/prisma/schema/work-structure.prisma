@@ -42,7 +42,6 @@ model WorkflowState {
   team   Team?   @relation(fields: [tenantId, teamId], references: [tenantId, id], onDelete: Restrict)
   issues Issue[]
 
-  @@unique([id, tenantId])
   @@unique([tenantId, id])
   @@unique([tenantId, teamId, key])
   @@index([tenantId, category])

@@ -200,6 +200,10 @@ export const serializedProjectTeamSchema = z.object({
 })
 export type SerializedProjectTeam = z.infer<typeof serializedProjectTeamSchema>
 
+export const BINDING_SYNC_STATUSES = ['success', 'failed'] as const
+export const bindingSyncStatusSchema = z.enum(BINDING_SYNC_STATUSES)
+export type BindingSyncStatus = z.infer<typeof bindingSyncStatusSchema>
+
 export const serializedTeamGroupBindingSchema = z.object({
   object: z.literal('projects.team_group_binding'),
   id: z.string(),
@@ -210,7 +214,7 @@ export const serializedTeamGroupBindingSchema = z.object({
   onUnbind: z.enum(['remove_group_sourced', 'convert_to_direct']),
   status: z.enum(['active', 'paused']),
   lastSyncedAt: z.number().nullable(),
-  lastSyncStatus: z.enum(['success', 'failed']).nullable(),
+  lastSyncStatus: bindingSyncStatusSchema.nullable(),
   lastSyncError: z.string().nullable(),
   createdByMembershipId: z.string(),
   createdAt: z.number(),

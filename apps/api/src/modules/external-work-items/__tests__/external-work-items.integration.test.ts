@@ -242,5 +242,19 @@ describe.runIf(process.env.PROJECTS_GITHUB_DB_TESTS === '1')(
       ).toBe('reserved')
       expect(await prisma.issueEvent.count({ where: { tenantId } })).toBe(0)
     })
+
+    it('persists integration issue events with actorType=integration under live CHECK constraints', async () => {
+      const event = await issues.createIntegrationEvent({
+        tenantId,
+        issueId: 'github_db_issue1',
+        actorId: 'github',
+        type: 'title-changed',
+        fromValue: 'Old',
+        toValue: 'New',
+        createdAt: stamp,
+      })
+      expect(event.actorType).toBe('integration')
+      expect(event.type).toBe('title-changed')
+    })
   }
 )

@@ -23,6 +23,10 @@ export const DEFAULT_SCRIPT_JOB_CLASS: Record<
   build: 'build',
 }
 
+export const DAEMON_COMMAND_KINDS = ['resume', 'heavy_job'] as const
+export type DaemonCommandKind = (typeof DAEMON_COMMAND_KINDS)[number]
+export const daemonCommandKindSchema = z.enum(DAEMON_COMMAND_KINDS)
+
 export const DAEMON_COMMAND_STATUSES = [
   'pending',
   'acknowledged',

@@ -115,15 +115,20 @@ export const planStatusSchema = z.enum([
   'superseded',
   'completed',
 ])
+export const documentLinkTargetTypeSchema = z.enum([
+  'project',
+  'goal',
+  'issue',
+  'run',
+  'software-entity',
+  'capture',
+])
+export const planAssociationTargetTypeSchema = z.enum([
+  ...documentLinkTargetTypeSchema.options,
+  'plan',
+])
 export const documentLinkSchema = z.strictObject({
-  targetType: z.enum([
-    'project',
-    'goal',
-    'issue',
-    'run',
-    'software-entity',
-    'capture',
-  ]),
+  targetType: documentLinkTargetTypeSchema,
   targetId: z.string().trim().min(1).max(200),
   relation: z.enum([
     'context',

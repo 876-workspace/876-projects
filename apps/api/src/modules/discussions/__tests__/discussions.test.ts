@@ -227,7 +227,6 @@ describe('discussions service', () => {
         body: 'Hello @[usr_2](user:usr_2)',
         contentFormat: 'richdoc',
         contentJson: { schema: '876.richdoc' },
-        contentSchemaVersion: 1,
       })
     )
 
@@ -258,7 +257,6 @@ describe('discussions service', () => {
     expect(repository.createPost).toHaveBeenCalledWith(
       expect.objectContaining({
         contentFormat: 'richdoc',
-        contentSchemaVersion: 1,
       })
     )
     expect(collaborationMocks.notifyMentionedUsers).toHaveBeenCalledWith(
@@ -311,7 +309,6 @@ describe('discussions service', () => {
         body: 'Before',
         contentFormat: 'richdoc',
         contentJson: before,
-        contentSchemaVersion: 1,
       })
     )
     repository.updatePost.mockResolvedValue(
@@ -319,7 +316,6 @@ describe('discussions service', () => {
         body: 'After',
         contentFormat: 'richdoc',
         contentJson: before,
-        contentSchemaVersion: 1,
       })
     )
 
@@ -353,7 +349,6 @@ describe('discussions service', () => {
         body: 'Before',
         contentFormat: 'richdoc',
         contentJson: before,
-        contentSchemaVersion: 1,
         editedBy: 'usr_author',
       })
     )
@@ -380,7 +375,6 @@ describe('discussions service', () => {
         body: 'Same\n',
         contentFormat: 'richdoc',
         contentJson: before,
-        contentSchemaVersion: 1,
       })
     )
     repository.updatePost.mockResolvedValue(
@@ -388,7 +382,6 @@ describe('discussions service', () => {
         body: 'Same\n',
         contentFormat: 'richdoc',
         contentJson: after,
-        contentSchemaVersion: 1,
       })
     )
     const result = await service.updatePost(

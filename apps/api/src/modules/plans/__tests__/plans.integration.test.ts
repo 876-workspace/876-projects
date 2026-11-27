@@ -2,8 +2,10 @@ import { randomUUID } from 'node:crypto'
 import { afterAll, afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { prisma, disconnectDb } from '../../../db/index.js'
 import { generateId } from '../../../platform/ids.js'
+import { createIssueFixture } from '../../../test/issue-fixture.js'
 import type { ServiceResult } from '../../../http/result.js'
 import * as plans from '../plans.service.js'
+import * as planLineage from '../lineage.service.js'
 import {
   listReaderPages,
   searchDocs,
@@ -521,6 +523,68 @@ describe.runIf(process.env.PROJECTS_PLANS_DB_TESTS === '1')(
       expect(hits.sections).toEqual([])
 
       await prisma.docsPage.delete({ where: { id: docsPage.id } })
+    })
+
+    it('supersedes an Issue plan and records a plan.superseded IssueEvent under live CHECK constraints', async () => {
+      const issueId = generateId('issue')
+      await createIssueFixture({
+        data: {
+          id: issueId,
+          tenantId,
+          projectId,
+          number: 1,
+          identifier: 'PLN-1',
+          title: 'Plan supersession target',
+          createdAt: stamp,
+          updatedAt: stamp,
+        },
+      })
+      const first = data(
+        await plans.create(organizationId, projectId, {
+          title: 'Original issue plan',
+          kind: 'exploration',
+          body: '# Original',
+          authorUserId: 'usr_human',
+          associations: [
+            { targetType: 'issue', targetId: issueId, relation: 'plans' },
+          ],
+        })
+      )
+      const second = data(
+        await plans.create(organizationId, projectId, {
+          title: 'Replacement issue plan',
+          kind: 'exploration',
+          body: '# Replacement',
+          authorUserId: 'usr_human',
+        })
+      )
+
+      const superseded = data(
+        await planLineage.supersede(organizationId, projectId, second.id, {
+          predecessorIds: [first.id],
+          targetType: 'issue',
+          targetId: issueId,
+          reason: 'Updated architecture',
+          authorUserId: 'usr_human',
+        })
+      )
+      expect(superseded.successorId).toBe(second.id)
+
+      const issueEvent = await prisma.issueEvent.findFirstOrThrow({
+        where: { tenantId, issueId, type: 'plan.superseded' },
+      })
+      expect(issueEvent.toValue).toBe(second.id)
+
+      const association = await prisma.planAssociation.findFirstOrThrow({
+        where: {
+          tenantId,
+          planId: second.id,
+          relation: 'supersedes',
+          targetId: first.id,
+        },
+      })
+      expect(association.scopeTargetType).toBe('issue')
+      expect(association.scopeTargetId).toBe(issueId)
     })
   }
 )

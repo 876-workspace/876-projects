@@ -856,7 +856,6 @@ async function findOpenByNativeRef(
         row.sessionOutcome === null &&
         row.status !== 'completed' &&
         row.status !== 'failed' &&
-        row.status !== 'cancelled' &&
         row.status !== 'canceled'
     )
     .sort(
@@ -872,7 +871,7 @@ async function findOpenByNativeRef(
         nativeRef,
         finishedAt: null,
         sessionOutcome: null,
-        status: { notIn: ['completed', 'failed', 'cancelled', 'canceled'] },
+        status: { notIn: ['completed', 'failed', 'canceled'] },
       },
       orderBy: [{ startedAt: 'desc' }, { createdAt: 'desc' }, { id: 'desc' }],
       include: sessionInclude,

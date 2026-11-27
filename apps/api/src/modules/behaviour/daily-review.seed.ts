@@ -183,7 +183,7 @@ export async function seedFullDayDailyReview(params: {
       tenantId: params.tenantId,
       subjectType: 'statement',
       subjectId: agreedStmtId,
-      kind: 'test',
+      kind: 'unit-test',
       name: 'late-fees.test.ts',
       status: 'passed',
       summary: 'All late fee grace period tests passed.',

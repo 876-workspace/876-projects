@@ -90,13 +90,13 @@ export async function lifecycleDiagnostics(
     ) SELECT
       COUNT(*) FILTER (WHERE terminal AND running_root) AS "terminalRunWithRunningRoot",
       COUNT(*) FILTER (WHERE terminal AND result = 'completed' AND category <> 'completed'
-        AND NOT EXISTS (SELECT 1 FROM projects_delivery_events e WHERE e.tenant_id = facts.tenant_id AND e.run_id = facts.id
-          AND e.event_type = 'delivery.finalized' AND e.metadata->'run'->'finalization'->>'issueLifecycle' IN ('blocked', 'unchanged'))
+        AND finalization_issue_lifecycle IS DISTINCT FROM 'blocked'
+        AND finalization_issue_lifecycle IS DISTINCT FROM 'unchanged'
         AND NOT EXISTS (SELECT 1 FROM projects_runs newer WHERE newer.tenant_id = facts.tenant_id AND newer.issue_id = facts.issue_id AND newer.number > facts.number)) AS "successfulRunWithOpenIssue",
       COUNT(*) FILTER (WHERE NOT terminal AND category = 'completed' AND status IN ('implementing', 'verifying') AND running_root) AS "completedIssueWithActiveRun",
       COUNT(*) FILTER (WHERE terminal AND result = 'completed' AND open_tasks) AS "successfulRunWithUnresolvedTasks",
       COUNT(*) FILTER (WHERE terminal AND result = 'completed'
-        AND COALESCE(tracking_policy_snapshot::jsonb->>'verificationPolicy', 'recommended') = 'required'
+        AND COALESCE(verification_policy, 'recommended') = 'required'
         AND (open_checks OR NOT EXISTS (SELECT 1 FROM projects_verifications v WHERE v.run_id = facts.id AND v.tenant_id = facts.tenant_id
           AND v.evidence_provenance IS DISTINCT FROM 'external'))) AS "successfulRunWithUnresolvedVerification",
       COUNT(*) FILTER (WHERE terminal AND open_steps) AS "terminalRunWithOpenSteps",

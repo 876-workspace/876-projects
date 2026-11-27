@@ -64,6 +64,8 @@ export const TASK_STATUSES = [
   'skipped',
 ] as const
 export const taskStatusSchema = z.enum(TASK_STATUSES)
+export const RUN_TASK_ATTEMPT_STATUSES = [...TASK_STATUSES, 'failed'] as const
+export const runTaskAttemptStatusSchema = z.enum(RUN_TASK_ATTEMPT_STATUSES)
 export const BRIEF_STATUSES = [
   'draft',
   'ready',
@@ -75,6 +77,15 @@ export const BRIEF_STATUSES = [
 export const briefStatusSchema = z.enum(BRIEF_STATUSES)
 export const DEPENDENCY_NODE_TYPES = ['step', 'brief'] as const
 export const dependencyNodeTypeSchema = z.enum(DEPENDENCY_NODE_TYPES)
+export const DECISION_KINDS = [
+  'decision',
+  'deviation',
+  'constraint',
+  'assumption',
+  'open-question',
+] as const
+export const decisionKindSchema = z.enum(DECISION_KINDS)
+export type DecisionKind = z.infer<typeof decisionKindSchema>
 export const DECISION_STATUSES = [
   'proposed',
   'accepted',
@@ -187,6 +198,34 @@ export const CHECK_KINDS = [
   'standards-check',
 ] as const
 export const checkKindSchema = z.enum(CHECK_KINDS)
+/**
+ * Persisted `Verification.kind` values: caller-submitted `CHECK_KINDS` plus
+ * `'github-checks'`, which the GitHub check-evidence writer records directly.
+ */
+export const VERIFICATION_KINDS = [...CHECK_KINDS, 'github-checks'] as const
+export const verificationKindSchema = z.enum(VERIFICATION_KINDS)
+export type VerificationKind = z.infer<typeof verificationKindSchema>
+export const CHILD_RESULT_VISIBILITIES = [
+  'status-only',
+  'summary',
+  'full-report',
+] as const
+export const childResultVisibilitySchema = z.enum(CHILD_RESULT_VISIBILITIES)
+export type ChildResultVisibility = z.infer<typeof childResultVisibilitySchema>
+export const DELEGATION_SCOPE_ROLES = ['worker', 'orchestrator'] as const
+export const delegationScopeRoleSchema = z.enum(DELEGATION_SCOPE_ROLES)
+export type DelegationScopeRole = z.infer<typeof delegationScopeRoleSchema>
+export const DELEGATION_ACCESS_REQUEST_STATUSES = [
+  'pending',
+  'approved',
+  'denied',
+] as const
+export const delegationAccessRequestStatusSchema = z.enum(
+  DELEGATION_ACCESS_REQUEST_STATUSES
+)
+export type DelegationAccessRequestStatus = z.infer<
+  typeof delegationAccessRequestStatusSchema
+>
 export const VERIFICATION_SUBJECT_TYPES = [
   'run',
   'repository',

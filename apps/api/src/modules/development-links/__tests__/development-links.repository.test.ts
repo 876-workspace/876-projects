@@ -76,6 +76,21 @@ describe('upsertGitHub', () => {
     )
   })
 
+  it('forwards payload.deliveryId to appendOutboxEvent for retry deduplication', async () => {
+    await upsertGitHub(input, 'org_1', {
+      onCreate: () => ({
+        trigger: 'development.branch.created',
+        payload: { issueId: 'iss_1', deliveryId: 'deliv_123' },
+      }),
+    })
+    expect(mocks.appendOutboxEvent).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({
+        deliveryId: 'deliv_123',
+      })
+    )
+  })
+
   it('does not reemit the creation event for an existing link', async () => {
     mocks.findUnique.mockResolvedValue({ state: 'open' })
     const result = await upsertGitHub(input, 'org_1', { onCreate })

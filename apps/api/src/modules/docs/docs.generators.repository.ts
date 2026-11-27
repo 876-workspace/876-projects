@@ -80,7 +80,7 @@ export async function prepareStatisticReferences(
             projectId,
             kind: 'area',
             archivedAt: null,
-            attributes: { path: ['moduleKey'], equals: item.entry.module },
+            moduleKey: item.entry.module,
           },
           select: { id: true },
           orderBy: { id: 'asc' },

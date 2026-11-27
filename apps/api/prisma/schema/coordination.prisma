@@ -14,7 +14,6 @@ model StatusUpdate {
   body                 String
   contentFormat        String  @default("markdown") @map("content_format")
   contentJson          Json?   @map("content_json")
-  contentSchemaVersion Int?    @map("content_schema_version")
   source               String  @default("manual") // manual|agent-draft|automation
   actor                Json?
   authorUserId         String? @map("author_user_id")
@@ -43,7 +42,6 @@ model StatusUpdateComment {
   body                 String
   contentFormat        String  @default("markdown") @map("content_format")
   contentJson          Json?   @map("content_json")
-  contentSchemaVersion Int?    @map("content_schema_version")
   actor                Json?
   authorUserId         String? @map("author_user_id")
   requestKey           String? @unique @map("request_key")

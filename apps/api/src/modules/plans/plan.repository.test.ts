@@ -116,7 +116,6 @@ describe('plan dry-run transactions', () => {
         associations: [],
         contentFormat: 'markdown',
         contentJson: null,
-        contentSchemaVersion: null,
         dryRun: true,
       },
       1n
@@ -133,7 +132,6 @@ describe('plan dry-run transactions', () => {
       body: 'Plan body',
       contentFormat: 'markdown',
       contentJson: null,
-      contentSchemaVersion: null,
       dryRun: true,
     }
     expect(

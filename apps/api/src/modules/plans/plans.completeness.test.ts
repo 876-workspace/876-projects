@@ -87,7 +87,6 @@ beforeEach(() => {
     bodyMarkdown: '',
     contentFormat: 'markdown',
     contentJson: null,
-    contentSchemaVersion: null,
     draftedByKind: 'user',
     draftedById: null,
     createdAt: 1n,

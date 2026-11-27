@@ -1,5 +1,9 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { prisma, disconnectDb } from '../../../db/index.js'
+import { generateId } from '../../../platform/ids.js'
+import { createIssueFixture } from '../../../test/issue-fixture.js'
+import { upsertDeploymentLinksForSha } from '../../development-links/development-links.repository.js'
+import { recordCheckEvidence } from '../code.check-evidence.js'
 import type { PullRequestSnapshot } from '../code.events.js'
 import * as repository from '../code.repository.js'
 
@@ -352,6 +356,119 @@ describe.runIf(process.env.PROJECTS_GITHUB_DB_TESTS === '1')(
       await prisma.gitHubUserLink.deleteMany({
         where: { tenantId: otherTenantId },
       })
+    })
+
+    it('records GitHub check evidence (kind=github-checks) and GitHub deployment link states against live CHECK constraints', async () => {
+      const projectId = generateId('project')
+      const issueId = generateId('issue')
+      const runId = generateId('run')
+      await prisma.project.create({
+        data: {
+          id: projectId,
+          tenantId,
+          name: 'Code Checks',
+          key: 'CCHK',
+          slug: `code-checks-${projectId}`,
+          createdAt: stamp,
+          updatedAt: stamp,
+        },
+      })
+      await createIssueFixture({
+        data: {
+          id: issueId,
+          tenantId,
+          projectId,
+          number: 1,
+          identifier: 'CCHK-1',
+          title: 'PR with checks and deployment',
+          createdAt: stamp,
+          updatedAt: stamp,
+        },
+      })
+      await prisma.run.create({
+        data: {
+          id: runId,
+          tenantId,
+          projectId,
+          issueId,
+          number: 1,
+          title: 'Code check run',
+          status: 'implementing',
+          targets: [],
+          createdAt: stamp,
+          updatedAt: stamp,
+        },
+      })
+      const { row: pr } = await upsert(snapshot())
+      await prisma.workItemDevelopmentLink.create({
+        data: {
+          id: generateId('developmentLink'),
+          tenantId,
+          workItemId: issueId,
+          kind: 'pull-request',
+          url: pr.url,
+          label: pr.title ?? 'PR #7',
+          externalId: '7',
+          state: 'open',
+          runId,
+          repositoryId,
+          codePullRequestId: pr.id,
+          createdAt: stamp,
+          updatedAt: stamp,
+        },
+      })
+
+      const recorded = await recordCheckEvidence({
+        id: pr.id,
+        tenantId,
+        url: pr.url,
+        checksState: 'PASSING',
+        checksHeadSha: sha('a'),
+        checksTotal: 3,
+        checksFailed: 0,
+      })
+      expect(recorded).toBe(1)
+      const verification = await prisma.verification.findFirstOrThrow({
+        where: { tenantId, runId, kind: 'github-checks' },
+      })
+      expect(verification.status).toBe('passed')
+
+      const inProgressCount = await upsertDeploymentLinksForSha({
+        idFactory: () => generateId('developmentLink'),
+        tenantId,
+        repositoryId,
+        fullName: 'org/repo',
+        deploymentId: '101',
+        sha: sha('a'),
+        environment: 'production',
+        state: 'in_progress',
+        provider: 'vercel',
+        url: 'https://app.vercel.app',
+        observedAt: 2000,
+        now: stamp,
+      })
+      expect(inProgressCount).toBe(1)
+
+      const successCount = await upsertDeploymentLinksForSha({
+        idFactory: () => generateId('developmentLink'),
+        tenantId,
+        repositoryId,
+        fullName: 'org/repo',
+        deploymentId: '102',
+        sha: sha('a'),
+        environment: 'production',
+        state: 'success',
+        provider: 'vercel',
+        url: 'https://app.vercel.app',
+        observedAt: 2001,
+        now: stamp,
+      })
+      expect(successCount).toBe(1)
+      const deploymentLink =
+        await prisma.workItemDevelopmentLink.findFirstOrThrow({
+          where: { tenantId, workItemId: issueId, kind: 'deployment' },
+        })
+      expect(deploymentLink.state).toBe('success')
     })
   }
 )

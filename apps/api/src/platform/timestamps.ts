@@ -21,3 +21,8 @@ export function nullableToDbUnixSeconds(
 ): bigint | null {
   return value === null || value === undefined ? null : BigInt(value)
 }
+
+/** ISO 8601 text for a Unix-seconds value, for API fields that are ISO strings. */
+export function unixSecondsToIso(value: bigint | number): string {
+  return new Date(Number(value) * 1000).toISOString()
+}

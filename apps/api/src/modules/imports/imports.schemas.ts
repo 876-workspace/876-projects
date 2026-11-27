@@ -3,6 +3,33 @@ import { z } from 'zod'
 import { IMPORT_SOURCES } from './import.types.js'
 
 export const importSourceSchema = z.enum(IMPORT_SOURCES)
+export const importJobStatusSchema = z.enum([
+  'preview',
+  'committing',
+  'committed',
+  'partial',
+])
+export const importFetchStatusSchema = z.enum([
+  'fetching',
+  'paused',
+  'complete',
+  'failed',
+])
+export const importJobRowKindSchema = z.enum(['work-item', 'time-entry'])
+export const importJobRowStatusSchema = z.enum([
+  'pending',
+  'invalid',
+  'succeeded',
+  'failed',
+])
+export const externalImportLinkKindSchema = z.enum([
+  'initiative',
+  'initiative-project',
+  'milestone',
+  'comment',
+  'attachment',
+  'project-team',
+])
 
 export const createImportJobBodySchema = z.strictObject({
   source: importSourceSchema,
@@ -26,7 +53,7 @@ export const importJobParamsSchema = z.object({
 })
 
 export const listImportJobsQuerySchema = z.strictObject({
-  status: z.enum(['preview', 'committing', 'committed', 'partial']).optional(),
+  status: importJobStatusSchema.optional(),
   limit: z.coerce.number().int().min(1).max(100).optional(),
 })
 

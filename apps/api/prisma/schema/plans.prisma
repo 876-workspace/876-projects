@@ -62,11 +62,10 @@ model PlanRevision {
   bodyMarkdown         String  @map("body_markdown")
   contentFormat        String  @default("markdown") @map("content_format")
   contentJson          Json?   @map("content_json")
-  contentSchemaVersion Int?    @map("content_schema_version")
   status               String?
   summary              String?
   sourceRef            String? @map("source_ref")
-  draftedByKind        String? @map("drafted_by_kind")
+  draftedByKind        String  @map("drafted_by_kind")
   draftedById          String? @map("drafted_by_id")
   createdAt            BigInt  @map("created_at")
 
@@ -93,6 +92,9 @@ model PlanAssociation {
   targetType           String  @map("target_type")
   targetId             String  @map("target_id")
   relation             String
+  /// On `supersedes` links: the Issue, Goal or Project the supersession applies to.
+  scopeTargetType      String? @map("scope_target_type")
+  scopeTargetId        String? @map("scope_target_id")
   metadata             Json?
   createdByUserId      String? @map("created_by_user_id")
   createdByExecutionId String? @map("created_by_execution_id")

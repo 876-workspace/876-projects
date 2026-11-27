@@ -394,8 +394,6 @@ export async function create(
       body: content.data.body,
       contentFormat: content.data.format,
       contentJson: content.data.format === 'richdoc' ? content.data.doc : null,
-      contentSchemaVersion:
-        content.data.format === 'richdoc' ? content.data.doc.version : null,
     },
     timestamp(),
     captureId,
@@ -567,11 +565,6 @@ export async function update(
           ? content.data.doc
           : null
         : (latest.content ?? null),
-      contentSchemaVersion: content
-        ? content.data.format === 'richdoc'
-          ? content.data.doc.version
-          : null
-        : (latest.contentSchemaVersion ?? null),
     },
     timestamp(),
     body.expectedRevisionId

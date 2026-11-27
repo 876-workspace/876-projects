@@ -30,6 +30,7 @@ vi.mock('../../preferences/index.js', () => ({
 import { disconnectDb, prisma } from '../../../db/index.js'
 import { generateId } from '../../../platform/ids.js'
 import { getBriefContext } from '../../delivery/delivery.context-service.js'
+import * as delivery from '../../delivery/delivery.execution-service.js'
 import * as tenants from '../../tenants/index.js'
 import * as changes from '../change-entries.service.js'
 import * as deployments from '../deployments.service.js'
@@ -360,22 +361,15 @@ describe.skipIf(!process.env.PROJECTS_RELEASES_DB_TESTS)(
           createdAt: nowSec,
         },
       })
-      await prisma.verification.create({
-        data: {
-          id: generateId('verification'),
-          tenantId,
-          runId,
-          subjectType: 'release',
-          subjectId: v1Draft.id,
+      // Release evidence is a check on a Run of an Issue in the Release.
+      await ok(
+        delivery.createCheck(ORG, runId, {
           name: 'Release checkout e2e',
-          kind: 'e2e',
+          kind: 'integration-test',
           status: 'passed',
           summary: '14 checkout tests passed',
-          verifiedAt: nowSec,
-          createdAt: nowSec,
-          updatedAt: nowSec,
-        },
-      })
+        })
+      )
 
       const first = await ok(
         releaseNotes.getNotesContext(ORG, projectId, v1Draft.id)

@@ -341,9 +341,12 @@ export const machineCommandRequestSchema = z.discriminatedUnion('kind', [
     })
     .strict(),
 ])
+export const machineCommandKindSchema = z.enum(['cleanup', 'stop'])
+export const machineRoleSchema = z.enum(['interactive', 'agents'])
+
 export const machineCommandSchema = z.object({
   id: z.string(),
-  kind: z.enum(['cleanup', 'stop']),
+  kind: machineCommandKindSchema,
   runId: z.string().nullable(),
   pid: z.number().int().nullable(),
   startTime: z.string().nullable(),
@@ -355,7 +358,7 @@ export const enrollMachineSchema = z
   .object({
     machineId: z.string().min(1).max(200),
     label: z.string().min(1).max(200),
-    role: z.enum(['interactive', 'agents']).default('agents'),
+    role: machineRoleSchema.default('agents'),
     facts: machineFactsSchema,
   })
   .strict()

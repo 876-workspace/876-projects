@@ -214,8 +214,6 @@ export async function createUpdate(
         contentFormat: content.data.format,
         contentJson:
           content.data.format === 'richdoc' ? content.data.doc : null,
-        contentSchemaVersion:
-          content.data.format === 'richdoc' ? content.data.doc.version : null,
         source: body.source ?? 'manual',
         actor: actor.data,
         authorUserId: body.authorUserId ?? null,
@@ -283,10 +281,6 @@ export async function editUpdate(
             contentFormat: content.data.format,
             contentJson:
               content.data.format === 'richdoc' ? content.data.doc : null,
-            contentSchemaVersion:
-              content.data.format === 'richdoc'
-                ? content.data.doc.version
-                : null,
           }
         : {}),
       editedAt: timestamp,
@@ -524,8 +518,6 @@ export async function createComment(
       body: content.data.body,
       contentFormat: content.data.format,
       contentJson: content.data.format === 'richdoc' ? content.data.doc : null,
-      contentSchemaVersion:
-        content.data.format === 'richdoc' ? content.data.doc.version : null,
       actor: actor.data,
       authorUserId: body.authorUserId ?? null,
       requestKey: key,

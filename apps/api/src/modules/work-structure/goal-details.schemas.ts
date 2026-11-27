@@ -8,6 +8,16 @@ import {
   goalStatusSchema,
 } from './work-structure.schemas.js'
 
+export const goalEventTypeSchema = z.enum([
+  'created',
+  'updated',
+  'status-changed',
+  'comment-added',
+  'comment-updated',
+  'comment-deleted',
+  'custom-fields-updated',
+])
+
 const kebabKeySchema = z.string().regex(/^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/)
 const nonEmptyUpdate = (data: Record<string, unknown>) =>
   Object.keys(data).length > 0

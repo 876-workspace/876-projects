@@ -474,6 +474,8 @@ export function withRunCompletionWrite<T>(
               updatedAt: timestamp,
               waitReason: null,
               waitExpectedUntil: null,
+              finalizationIssueLifecycle:
+                patch?.finalization?.issueLifecycle ?? null,
             },
           })
           await recordEntityEvent(tx, {

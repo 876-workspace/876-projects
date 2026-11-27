@@ -36,7 +36,7 @@ describe('operation lock repository atomicity contract', () => {
     expect(await release('tenant_one', lease)).toBe(false)
     for (const call of [prismaRef.current.$queryRaw.mock.calls[0]!, prismaRef.current.$executeRaw.mock.calls[0]!]) {
       const query = (call[0] as TemplateStringsArray).join('?')
-      for (const predicate of ['tenant_id =', 'scope =', 'holder_execution_id =', '"machineId" =', 'fencing_token =', 'expires_at >'])
+      for (const predicate of ['tenant_id =', 'scope =', 'holder_execution_id =', 'machine_id =', 'fencing_token =', 'expires_at >'])
         expect(query).toContain(predicate)
       expect(call).toContain(7n)
     }

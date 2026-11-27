@@ -25,7 +25,24 @@ export * from './types/project-source-detection.js'
 export * from './types/docs-collectors.js'
 export * from './ai-runtime.js'
 export * from './ai-execution-runtime.js'
-export { canonicalReasoningEffortSchema } from './delivery-enums.js'
+export {
+  canonicalReasoningEffortSchema,
+  CHILD_RESULT_VISIBILITIES,
+  childResultVisibilitySchema,
+  type ChildResultVisibility,
+  DECISION_KINDS,
+  decisionKindSchema,
+  type DecisionKind,
+  DELEGATION_ACCESS_REQUEST_STATUSES,
+  delegationAccessRequestStatusSchema,
+  type DelegationAccessRequestStatus,
+  DELEGATION_SCOPE_ROLES,
+  delegationScopeRoleSchema,
+  type DelegationScopeRole,
+  VERIFICATION_KINDS,
+  verificationKindSchema,
+  type VerificationKind,
+} from './delivery-enums.js'
 export * from './software-path.js'
 export * from './software-source.js'
 export {
@@ -96,6 +113,8 @@ export {
   authorizedActionSchema,
   TASK_STATUSES,
   taskStatusSchema,
+  RUN_TASK_ATTEMPT_STATUSES,
+  runTaskAttemptStatusSchema,
   BRIEF_STATUSES,
   briefStatusSchema,
   DEPENDENCY_NODE_TYPES,

@@ -146,7 +146,6 @@ describe.runIf(process.env.PROJECTS_PROJECT_DB_TESTS === '1')(
             associations: [],
             contentFormat: 'markdown',
             contentJson: null,
-            contentSchemaVersion: null,
             authorUserId: 'usr_1',
           } as never,
           BigInt(now)
@@ -275,7 +274,7 @@ describe.runIf(process.env.PROJECTS_PROJECT_DB_TESTS === '1')(
               tenantId,
               runId,
               name: 'check',
-              kind: 'test',
+              kind: 'unit-test',
               status: 'failed',
               createdAt: BigInt(now),
               updatedAt: BigInt(now),

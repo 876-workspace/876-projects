@@ -16,6 +16,7 @@ import {
   type DocsSetMenu,
   type DocsUnitKind,
 } from '@876/projects/contracts'
+import { unixSecondsToIso } from '../../platform/timestamps.js'
 import {
   INTERNAL_ROUTES,
   apiGroupTitle,
@@ -59,7 +60,7 @@ export type CatalogPage = {
   /** Who can call an endpoint page (D07); null or absent for other pages. */
   endpoint?: EndpointPlacement | null
   /** Non-null when archived; excluded unless includeArchived is explicitly true. */
-  archivedAt?: Date | null
+  archivedAt?: bigint | null
 }
 
 /** What a set menu needs from one page beyond its listing row. */
@@ -548,7 +549,7 @@ function item(
     method: null,
     depth: 0,
     ...(includeArchived
-      ? { archivedAt: page.archivedAt ? page.archivedAt.toISOString() : null }
+      ? { archivedAt: page.archivedAt == null ? null : unixSecondsToIso(page.archivedAt) }
       : {}),
     ...extra,
   }

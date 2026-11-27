@@ -2,8 +2,61 @@ import { z } from 'zod'
 
 import { customFieldValueInputSchema } from '../work-structure/work-structure.schemas.js'
 
+/** Actor types accepted on HTTP Issue mutations (excludes server-only `'integration'`). */
+export const issueActorTypeSchema = z.enum(['user', 'agent', 'system'])
+
+/** Persisted `IssueEvent.actorType` values, including GitHub/external integration syncs. */
+export const issueEventActorTypeSchema = z.enum([
+  ...issueActorTypeSchema.options,
+  'integration',
+])
+
+export const issueEventTypeSchema = z.enum([
+  'created',
+  'deleted',
+  'archived',
+  'restored',
+  'title-changed',
+  'description-changed',
+  'due-date-changed',
+  'status-changed',
+  'closed',
+  'reopened',
+  'priority-changed',
+  'work-kind-changed',
+  'assigned',
+  'unassigned',
+  'project-changed',
+  'issue.team_changed',
+  'goal-changed',
+  'task-list-changed',
+  'cycle-changed',
+  'release-changed',
+  'introduced-in-release-changed',
+  'labeled',
+  'unlabeled',
+  'properties-changed',
+  'identifier-changed',
+  'visibility-changed',
+  'parent-changed',
+  'relation-added',
+  'relation-removed',
+  'duplicate-marked',
+  'dependency-added',
+  'dependency-updated',
+  'dependency-removed',
+  'plan.superseded',
+  'github-issue-published',
+  'github-issue-linked',
+  'github-issue-updated',
+  'github-issue-closed-remotely',
+  'github-issue-reopened-remotely',
+  'github-issue-refreshed',
+  'github-issue-unlinked',
+])
+
 export const issueActorSchema = z.strictObject({
-  type: z.enum(['user', 'agent', 'system']),
+  type: issueActorTypeSchema,
   id: z.string().trim().min(1).nullable().optional(),
 })
 

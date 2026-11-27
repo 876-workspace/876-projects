@@ -78,7 +78,7 @@ async function recordRefusal(
     entityType: 'execution',
     entityId: execution.id,
     eventType: REFUSED_EVENT,
-    metadata: { path: ['unitKey'], equals: unitKey },
+    subjectKey: unitKey,
   }
   const earlier = await tx.activityEvent.count({ where })
   const event = (eventType: string, metadata: Prisma.InputJsonObject) =>
@@ -91,6 +91,7 @@ async function recordRefusal(
         entityType: 'execution',
         entityId: execution.id,
         eventType,
+        subjectKey: unitKey,
         metadata,
         createdAt: BigInt(Math.floor(Date.now() / 1000)),
       },

@@ -88,7 +88,7 @@ describe('agent session activity repository', () => {
       ],
     })
     expect(expired.data).toMatchObject({
-      status: 'cancelled',
+      status: 'canceled',
       sessionOutcome: 'cancelled',
       finishedAt: 10_000n,
     })
@@ -373,7 +373,7 @@ describe('agent session activity repository', () => {
         tenantId: 'tenant',
         id: { in: ['ended_here', 'raced_away'] },
         finishedAt: 10_000n,
-        status: 'cancelled',
+        status: 'canceled',
       },
       select: { id: true },
     })

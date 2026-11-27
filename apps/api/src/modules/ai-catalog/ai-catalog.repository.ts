@@ -234,9 +234,7 @@ export async function listModelsFiltered(filters: CatalogListFilters = {}) {
       ...(filters.family ? { family: filters.family } : {}),
       ...(filters.lifecycle ? { lifecycle: filters.lifecycle } : {}),
       ...(filters.supportsReasoning !== undefined
-        ? filters.supportsReasoning
-          ? { capabilities: { path: ['reasoning'], equals: true } }
-          : { NOT: { capabilities: { path: ['reasoning'], equals: true } } }
+        ? { supportsReasoning: filters.supportsReasoning }
         : {}),
     },
     orderBy: [{ key: 'asc' }, { id: 'asc' }],
@@ -520,6 +518,16 @@ export async function findModelRow(key: string) {
   return db().aiModel.findFirst({ where: { key } })
 }
 
+/** True when a model's capability map sets `key` to JSON `true`. */
+function capabilityEnabled(capabilities: unknown, key: string): boolean {
+  return (
+    typeof capabilities === 'object' &&
+    capabilities !== null &&
+    !Array.isArray(capabilities) &&
+    (capabilities as Record<string, unknown>)[key] === true
+  )
+}
+
 export async function upsertModelByKey(data: {
   id: string
   key: string
@@ -551,16 +559,19 @@ export async function upsertModelByKey(data: {
   const update: Record<string, unknown> = { ...data }
   delete update['id']
   delete update['createdAt']
+  const supportsReasoning = capabilityEnabled(data.capabilities, 'reasoning')
   return db().aiModel.upsert({
     where: { key: data.key },
     create: {
       ...data,
       capabilities: data.capabilities ?? undefined,
+      supportsReasoning,
       metadata: data.metadata ?? undefined,
     },
     update: {
       ...update,
       capabilities: data.capabilities ?? undefined,
+      ...(data.capabilities != null ? { supportsReasoning } : {}),
       metadata: data.metadata ?? undefined,
     },
   })

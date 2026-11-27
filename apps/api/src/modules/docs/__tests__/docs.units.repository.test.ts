@@ -325,7 +325,7 @@ it('records each refusal on the Execution and escalates on the second', async ()
     entityType: 'execution',
     entityId: 'exec_1',
     eventType: 'docs.unit-refused',
-    metadata: { path: ['unitKey'], equals: 'endpoint:apps/api/fleet' },
+    subjectKey: 'endpoint:apps/api/fleet',
   })
   expect(
     tx.activityEvent.create.mock.calls.map(([args]) => args.data.eventType)
@@ -353,7 +353,7 @@ it('rejects writing into an archived unit page while still storing other units i
           unitKey: archivedUnit.unitKey,
           entityId: 'entity_1',
           structureVersion: 1,
-          archivedAt: new Date('2026-11-18T18:20:00.000Z'),
+          archivedAt: 1795026000n,
           sections: [],
         }
       }

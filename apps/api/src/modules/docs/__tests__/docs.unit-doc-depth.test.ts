@@ -26,7 +26,7 @@ type StoredPage = {
   title: string
   summary: string | null
   structureVersion: number
-  archivedAt: Date | null
+  archivedAt: bigint | null
   sourceAnchors?: unknown
   sections: Array<{ key: string; version: number }>
 }
@@ -692,7 +692,7 @@ describe('docs.write advances owner entity docDepth', () => {
       title: 'Archived',
       summary: 'Archived',
       structureVersion: 1,
-      archivedAt: new Date('2026-11-18T18:20:00.000Z'),
+      archivedAt: 1795026000n,
       sections: [],
     })
     const archivedResult = await writeBatch(ORG_ID, TENANT_ID, PROJECT_ID, {

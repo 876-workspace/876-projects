@@ -1,5 +1,6 @@
 import { fromDbUnixSeconds } from '../../platform/timestamps.js'
 import type { ReactionSummary } from '../reactions/reactions.serializers.js'
+import { richContentVersion } from '../../platform/rich-content.js'
 
 export type CommentRow = {
   id: string
@@ -11,7 +12,6 @@ export type CommentRow = {
   body: string
   contentFormat: string
   contentJson: unknown
-  contentSchemaVersion: number | null
   clientVisible: boolean
   importAttribution?: unknown
   deletedAt: bigint | number | null
@@ -87,7 +87,7 @@ export function serializeComment(
     body: row.body,
     contentFormat: row.contentFormat ?? 'markdown',
     content: (row.contentJson as unknown) ?? null,
-    contentSchemaVersion: row.contentSchemaVersion ?? null,
+    contentSchemaVersion: richContentVersion(row.contentJson),
     reactions,
     importedFrom: parseImportedFrom(row.importAttribution),
     createdAt: fromDbUnixSeconds(row.createdAt),

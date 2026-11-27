@@ -20,8 +20,8 @@ function normalizePageIds(pageIds: readonly string[]): string[] {
 
 function partitionIdempotentPageIds(
   requestedIds: readonly string[],
-  existingRows: readonly { id: string; archivedAt: Date | null }[],
-  shouldUpdate: (row: { id: string; archivedAt: Date | null }) => boolean
+  existingRows: readonly { id: string; archivedAt: bigint | null }[],
+  shouldUpdate: (row: { id: string; archivedAt: bigint | null }) => boolean
 ): BulkPagesResult {
   const byId = new Map(existingRows.map((row) => [row.id, row]))
   const updated: string[] = []
@@ -77,7 +77,7 @@ export async function archivePages(
           archivedAt: null,
         },
         data: {
-          archivedAt: new Date(),
+          archivedAt: BigInt(nowUnixSeconds()),
           archivedBy: actorId,
           updatedAt: BigInt(nowUnixSeconds()),
         },

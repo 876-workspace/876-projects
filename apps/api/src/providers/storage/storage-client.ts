@@ -36,7 +36,7 @@ function serializeLink(row: Awaited<ReturnType<typeof repository.createLink>>) {
     resource_id: row.resourceId,
     relation: row.relation,
     created_by: row.createdBy,
-    created_at: row.createdAt,
+    created_at: Number(row.createdAt),
   }
 }
 

@@ -355,6 +355,10 @@ export async function upsertGitHub(
         type: event.trigger as never,
         subjectType: 'work-item',
         subjectId: params.workItemId,
+        deliveryId:
+          typeof event.payload['deliveryId'] === 'string'
+            ? event.payload['deliveryId']
+            : null,
         payload: { organizationId, ...event.payload },
       })
     return { row: serialized, created: !existing }
@@ -596,7 +600,7 @@ export async function withoutDeliveredEvents<
       tenantId,
       type: { in: [...new Set(events.map((event) => event.trigger))] },
       subjectId: { in: [...new Set(events.map((event) => event.workItemId))] },
-      payload: { path: ['deliveryId'], equals: deliveryId },
+      deliveryId,
     },
     select: { type: true, subjectId: true },
   })
@@ -623,6 +627,10 @@ export function appendDevelopmentEvents(
         subjectType: 'work-item',
         subjectId: event.workItemId,
         payload: event.payload,
+        deliveryId:
+          typeof event.payload['deliveryId'] === 'string'
+            ? event.payload['deliveryId']
+            : null,
       })
   })
 }

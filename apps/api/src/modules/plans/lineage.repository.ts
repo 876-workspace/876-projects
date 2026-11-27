@@ -62,20 +62,8 @@ export async function supersedePlan(
         relation: 'supersedes',
         targetType: 'plan',
         targetId: { in: [successorId, ...input.predecessorIds] },
-        AND: [
-          {
-            metadata: {
-              path: ['targetType'],
-              equals: input.targetType,
-            },
-          },
-          {
-            metadata: {
-              path: ['targetId'],
-              equals: input.targetId,
-            },
-          },
-        ],
+        scopeTargetType: input.targetType,
+        scopeTargetId: input.targetId,
       },
     })
     if (previous)
@@ -153,10 +141,10 @@ export async function supersedePlan(
         targetType: 'plan',
         targetId: predecessorId,
         relation: 'supersedes',
+        scopeTargetType: input.targetType,
+        scopeTargetId: input.targetId,
         metadata: {
           [SUPERSESSION_METADATA_KEY]: sessionId,
-          targetType: input.targetType,
-          targetId: input.targetId,
           reason: input.reason ?? null,
           provenance,
         },
@@ -188,8 +176,14 @@ export async function supersedePlan(
     return {
       lineage: {
         id: sessionId,
+        tenantId,
+        projectId,
         successorId,
         predecessorIds: input.predecessorIds,
+        targetType: input.targetType,
+        targetId: input.targetId,
+        reason: input.reason ?? null,
+        provenance,
         createdAt: now,
       },
       error: null,

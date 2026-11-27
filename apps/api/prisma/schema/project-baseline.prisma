@@ -24,6 +24,7 @@ model ProjectBaselineItem {
   plannedStartDate       BigInt? @map("planned_start_date")
   plannedFinishDate      BigInt? @map("planned_finish_date")
   plannedDurationMinutes Int?    @map("planned_duration_minutes")
+  // @schema-check-ignore state-check: snapshot of Issue.status (tenant/team-defined WorkflowState.key)
   status                 String
 
   tenant   Tenant          @relation(fields: [tenantId], references: [id], onDelete: Cascade)

@@ -91,7 +91,6 @@ export type ResolvedPlanContent = {
   body: string
   contentFormat: string
   contentJson: unknown
-  contentSchemaVersion: number | null
 }
 
 function planActor(
@@ -177,13 +176,11 @@ export async function createPlan(
           body: input.body,
           contentFormat: 'markdown',
           contentJson: null,
-          contentSchemaVersion: null,
         }
       : {
           body: input.body,
           contentFormat: input.contentFormat,
           contentJson: input.contentJson,
-          contentSchemaVersion: input.contentSchemaVersion,
         }
     const status = effectivePlanStatus(input.status)
     await tx.plan.create({
@@ -213,7 +210,6 @@ export async function createPlan(
         bodyMarkdown: content.body,
         contentFormat: content.contentFormat,
         ...optionalJson(content.contentJson),
-        contentSchemaVersion: content.contentSchemaVersion,
         status,
         summary: input.summary ?? null,
         sourceRef: null,
@@ -264,7 +260,6 @@ export async function updatePlan(
     status?: 'draft' | 'active' | 'superseded' | 'completed'
     authorUserId?: string | null
     authorExecutionId?: string | null
-    contentSchemaVersion?: number | null
     dryRun?: boolean
   } & ResolvedPlanContent,
   timestamp: bigint,
@@ -345,10 +340,6 @@ export async function updatePlan(
         bodyMarkdown: input.body,
         contentFormat: input.contentFormat,
         ...optionalJson(input.contentJson),
-        contentSchemaVersion:
-          input.contentSchemaVersion !== undefined
-            ? input.contentSchemaVersion
-            : undefined,
         status: plan.status,
         summary: plan.summary,
         sourceRef: plan.sourceRef,

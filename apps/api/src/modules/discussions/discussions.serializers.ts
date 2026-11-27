@@ -1,3 +1,4 @@
+import { richContentVersion } from '../../platform/rich-content.js'
 import type { z } from 'zod'
 import type { postActorSchema } from '@876/projects'
 import type { ReactionSummary } from '../reactions/reactions.serializers.js'
@@ -36,7 +37,6 @@ export type DiscussionPostRow = {
   body: string
   contentFormat: string
   contentJson: unknown
-  contentSchemaVersion: number | null
   deletedAt: bigint | number | null
   createdAt: bigint | number
   updatedAt: bigint | number
@@ -49,7 +49,6 @@ export type DiscussionPostEditRow = {
   body: string
   contentFormat: string
   contentJson: unknown
-  contentSchemaVersion: number | null
   editedBy: string | null
   createdAt: bigint | number
 }
@@ -152,7 +151,7 @@ export function serializeDiscussionPost(
     body: row.body,
     contentFormat: row.contentFormat ?? 'markdown',
     content: (row.contentJson as unknown) ?? null,
-    contentSchemaVersion: row.contentSchemaVersion ?? null,
+    contentSchemaVersion: richContentVersion(row.contentJson),
     editCount,
     reactions,
     createdAt: fromDbUnixSeconds(row.createdAt),
@@ -170,7 +169,7 @@ export function serializeDiscussionPostEdit(
     body: row.body,
     contentFormat: row.contentFormat ?? 'markdown',
     content: (row.contentJson as unknown) ?? null,
-    contentSchemaVersion: row.contentSchemaVersion ?? null,
+    contentSchemaVersion: richContentVersion(row.contentJson),
     editedBy: row.editedBy,
     createdAt: fromDbUnixSeconds(row.createdAt),
   }

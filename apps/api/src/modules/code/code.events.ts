@@ -1,3 +1,9 @@
+import {
+  pullRequestCheckKindSchema,
+  pullRequestCheckStateSchema,
+  pullRequestPreviewStateSchema,
+  pullRequestStateSchema,
+} from '@876/projects/code'
 import { z } from 'zod'
 import {
   githubCheckRunSchema,
@@ -18,6 +24,27 @@ const timestamp = z.iso
   .datetime({ offset: true })
   .transform((value) => Math.floor(Date.parse(value) / 1000))
 
+export const githubWebhookEventKindSchema = z.enum([
+  'issues',
+  'pull-request-merged',
+  'pull-request-updated',
+  'push-updated',
+  'pull-request-review',
+  'check',
+  'deployment-status',
+  'installation',
+  'installation-repositories',
+  'repository',
+  'issue-comment',
+  'pull-request-comment',
+])
+export const githubWebhookReceiptStatusSchema = z.enum(['pending', 'processed'])
+export const githubWorkspaceInstallationStateSchema = z.enum([
+  'active',
+  'suspended',
+  'removed',
+])
+
 export const envelopeSchema = z.object({
   installation: z.object({ id: positiveId }),
   repository: z.object({ id: positiveId }),
@@ -34,7 +61,7 @@ export const pullRequestSnapshotSchema = z.object({
   number: z.number().int().positive(),
   url: z.url(),
   title: z.string().max(300).optional(),
-  state: z.enum(['open', 'closed', 'merged']),
+  state: pullRequestStateSchema,
   draft: z.boolean(),
   authorLogin: z.string().nullable(),
   authorIsBot: z.boolean(),
@@ -126,11 +153,11 @@ export function extractReviewEvent(
 }
 
 const storedCheckSchema = z.object({
-  kind: z.enum(['check-run', 'check-suite', 'status']),
+  kind: pullRequestCheckKindSchema,
   externalId: z.string(),
   name: z.string(),
   headSha: z.string(),
-  state: z.enum(['PENDING', 'PASSING', 'FAILING', 'CANCELLED']),
+  state: pullRequestCheckStateSchema,
   url: z.string().nullable().optional(),
   observedAt: z.number().int().nullable(),
   pullRequestNumbers: z.array(z.number().int().positive()).max(20),
@@ -188,7 +215,7 @@ const deploymentStatusSchema = z.object({
     environment: z.string().min(1).max(100),
   }),
   deployment_status: z.object({
-    state: z.string().max(40),
+    state: pullRequestPreviewStateSchema,
     environment_url: z.string().max(2000).nullable().optional(),
     updated_at: timestamp.optional(),
     created_at: timestamp.optional(),
@@ -200,7 +227,7 @@ export const storedDeploymentSchema = z.object({
     deploymentId: z.string(),
     sha: z.string(),
     environment: z.string(),
-    state: z.string(),
+    state: pullRequestPreviewStateSchema,
     provider: z.enum(['vercel', 'netlify', 'cloudflare', 'amplify']).nullable(),
     url: z.string().nullable(),
     /** Validated https URL kept for development links, preview host or not. */

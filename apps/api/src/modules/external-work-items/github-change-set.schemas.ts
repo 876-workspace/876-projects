@@ -1,6 +1,14 @@
 import { z } from 'zod'
 import { referencesSchema } from '../development-links/magic-words.js'
 
+export const externalPublicationStatusSchema = z.enum([
+  'reserved',
+  'attempting',
+  'remote-created',
+  'linked',
+])
+export const externalWorkItemLinkKindSchema = z.enum(['issue', 'work-item'])
+
 export const pullRequestChangeSchema = z.object({
   action: z.enum([
     'opened',

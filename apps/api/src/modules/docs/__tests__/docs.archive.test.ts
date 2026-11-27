@@ -30,7 +30,7 @@ type StoredPage = {
   navigationOrder: number | null
   publishedRevisionId: string | null
   structureVersion: number
-  archivedAt: Date | null
+  archivedAt: bigint | null
   archivedBy: string | null
   createdAt: bigint
   updatedAt: bigint
@@ -538,7 +538,7 @@ describe('docs archive, restore and delete API', () => {
 
     // Archived metadata stored on dpg_1; foreign page untouched.
     const archivedPage = state.store.pages.find((p) => p.id === 'dpg_1')!
-    expect(archivedPage.archivedAt).toBeInstanceOf(Date)
+    expect(typeof archivedPage.archivedAt).toBe('bigint')
     expect(archivedPage.archivedBy).toBe('user_maintainer')
     expect(
       state.store.pages.find((p) => p.id === 'dpg_other_project')!.archivedAt
@@ -608,7 +608,7 @@ describe('docs archive, restore and delete API', () => {
         .parse(maintainerNav.body.data)
         .map((p) => ({ id: p.id, archivedAt: p.archivedAt }))
     ).toEqual([
-      { id: 'dpg_1', archivedAt: archivedPage.archivedAt!.toISOString() },
+      { id: 'dpg_1', archivedAt: new Date(Number(archivedPage.archivedAt!) * 1000).toISOString() },
       { id: 'dpg_2', archivedAt: null },
     ])
 
@@ -644,7 +644,7 @@ describe('docs archive, restore and delete API', () => {
         }))
       )
     ).toEqual([
-      { pageId: 'dpg_1', archivedAt: archivedPage.archivedAt!.toISOString() },
+      { pageId: 'dpg_1', archivedAt: new Date(Number(archivedPage.archivedAt!) * 1000).toISOString() },
       { pageId: 'dpg_2', archivedAt: null },
     ])
 
@@ -858,7 +858,7 @@ describe('docs archive, restore and delete API', () => {
 
     // Pre-archive other-tenant page to confirm restore under ten_1 cannot touch it.
     state.store.pages.find((p) => p.id === 'dpg_other_tenant')!.archivedAt =
-      new Date('2026-11-18T18:20:00.000Z')
+      1795026000n
     const restoreRes = await archiveRepository.restorePages('ten_1', 'prj_1', [
       'dpg_1',
       'dpg_other_tenant',
@@ -869,7 +869,7 @@ describe('docs archive, restore and delete API', () => {
     })
     expect(
       state.store.pages.find((p) => p.id === 'dpg_other_tenant')!.archivedAt
-    ).toBeInstanceOf(Date)
+    ).toBe(1795026000n)
 
     const deleteRes = await archiveRepository.deletePages('ten_1', 'prj_1', [
       'dpg_1',
@@ -888,7 +888,7 @@ describe('docs archive, restore and delete API', () => {
   })
 
   it('is idempotent when re-archiving archived pages or restoring active pages', async () => {
-    const originalArchivedAt = new Date('2026-11-18T12:00:00.000Z')
+    const originalArchivedAt = 1795003200n
     const dpg1 = state.store.pages.find((p) => p.id === 'dpg_1')!
     dpg1.archivedAt = originalArchivedAt
     dpg1.archivedBy = 'user_earlier'
@@ -922,8 +922,8 @@ describe('docs archive, restore and delete API', () => {
     expect(dpg1.archivedBy).toBe('user_earlier')
     expect(dpg1.updatedAt).toBe(555n)
     expect(
-      state.store.pages.find((p) => p.id === 'dpg_2')!.archivedAt
-    ).toBeInstanceOf(Date)
+      typeof state.store.pages.find((p) => p.id === 'dpg_2')!.archivedAt
+    ).toBe('bigint')
 
     // Restoring only an already-active page is a no-op (not updated, not missing).
     const dpg2 = state.store.pages.find((p) => p.id === 'dpg_2')!
@@ -1112,7 +1112,7 @@ describe('pure catalog archivedAt filtering', () => {
     key: 'api/archived',
     title: 'Archived',
     navigationOrder: 2,
-    archivedAt: new Date('2026-11-18T18:20:00.000Z'),
+    archivedAt: 1795026000n,
   }
 
   it('excludes archived pages by default and includes them when includeArchived is true', () => {

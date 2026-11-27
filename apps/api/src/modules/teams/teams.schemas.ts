@@ -5,6 +5,25 @@ export {
   updateTeamSchema,
   teamMemberInputSchema,
 } from '@876/projects/teams'
+export const teamAuditEventTypeSchema = z.enum([
+  'team.created',
+  'team.updated',
+  'team.parent_changed',
+  'team.retired',
+  'team.restored',
+  'team.member_added',
+  'team.member_role_changed',
+  'team.member_removed',
+  'team.owner_claimed',
+  'project.lead_team_changed',
+  'project.team_added',
+  'project.team_removed',
+  'team.group_sync_completed',
+  'team.group_binding_created',
+  'team.group_sync_failed',
+  'team.group_binding_removed',
+])
+
 export const updateTeamMemberSchema = z.strictObject({ role: teamRoleSchema })
 export const teamHierarchyPreviewSchema = z.strictObject({
   parentTeamId: z.string().trim().min(1).nullable(),

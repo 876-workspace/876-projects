@@ -11,7 +11,9 @@ model ExternalWorkItemLink {
   url               String
   repositoryName    String?     @map("repository_name")
   titleSnapshot     String      @map("title_snapshot")
+  // @schema-check-ignore state-check: remote provider issue type copied verbatim from GitHub/Linear/Jira
   externalType      String?     @map("external_type")
+  // @schema-check-ignore state-check: remote provider issue state copied verbatim from GitHub/Linear/Jira (includes custom workflow states)
   externalState     String      @map("external_state")
   publicationToken  String?     @unique @map("publication_token")
   renderedBodyHash  String?     @map("rendered_body_hash")

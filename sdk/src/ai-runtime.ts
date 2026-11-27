@@ -302,6 +302,16 @@ export const AI_HARNESS_STATUSES = [
 export const aiHarnessStatusSchema = z.enum(AI_HARNESS_STATUSES)
 export type AiHarnessStatus = z.infer<typeof aiHarnessStatusSchema>
 
+export const AI_ROUTE_KINDS = [
+  'native',
+  'gateway',
+  'subscription',
+  'local',
+] as const
+export const aiRouteKindSchema = z.enum(AI_ROUTE_KINDS)
+export type AiRouteKind = z.infer<typeof aiRouteKindSchema>
+export const aiRouteStatusSchema = aiHarnessStatusSchema
+
 // Harness + route + exposed model binding. The same canonical model may be
 // exposed with different controls by different harnesses without creating
 // fake AiModel records.
@@ -396,10 +406,20 @@ export const aiModelAliasSchema = z.strictObject({
 })
 export type AiModelAlias = z.infer<typeof aiModelAliasSchema>
 
+export const AI_CATALOG_EXTERNAL_REF_ENTITY_TYPES = [
+  'model',
+  'harness',
+  'provider',
+  'route',
+] as const
+export const aiCatalogExternalRefEntityTypeSchema = z.enum(
+  AI_CATALOG_EXTERNAL_REF_ENTITY_TYPES
+)
+
 export const aiCatalogExternalRefSchema = z.strictObject({
   object: z.literal('projects.ai-catalog-external-ref'),
   id: z.string(),
-  entityType: z.enum(['model', 'harness', 'provider', 'route']),
+  entityType: aiCatalogExternalRefEntityTypeSchema,
   entityKey: z.string(),
   sourceKey: z.string(),
   externalId: z.string(),

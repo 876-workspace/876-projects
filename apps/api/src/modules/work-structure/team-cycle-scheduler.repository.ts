@@ -39,7 +39,7 @@ export async function scheduleTeamCycles(tenantId: string, teamId: string, now: 
         for (const member of unfinished) {
           const locked = await issues.retrieveIssueForUpdate(tenantId, member.id)
           if (!locked || !locked.workflowStateId || locked.cycleId !== cycle.id || locked.teamId !== teamId) continue
-          const state = await tx.workflowState.findUnique({ where: { id_tenantId: { id: locked.workflowStateId, tenantId } }, select: { category: true } })
+          const state = await tx.workflowState.findUnique({ where: { tenantId_id: { tenantId, id: locked.workflowStateId } }, select: { category: true } })
           if (!state || ['completed', 'canceled'].includes(state.category)) continue
           await issues.updateIssue(member.id, { cycleId: next.id, updatedAt: now })
           await issues.createEvent({ id: generateId('issueEvent'), tenantId, issueId: member.id, type: 'cycle-changed', fromValue: cycle.id, toValue: next.id, createdAt: now })
@@ -54,7 +54,7 @@ export async function scheduleTeamCycles(tenantId: string, teamId: string, now: 
       for (const candidate of candidates) {
         const locked = await issues.retrieveIssueForUpdate(tenantId, candidate.id)
         if (!locked || !locked.workflowStateId || locked.teamId !== teamId || locked.cycleId !== null) continue
-        const state = await tx.workflowState.findUnique({ where: { id_tenantId: { id: locked.workflowStateId, tenantId } }, select: { category: true } })
+        const state = await tx.workflowState.findUnique({ where: { tenantId_id: { tenantId, id: locked.workflowStateId } }, select: { category: true } })
         if (state?.category !== 'started') continue
         await issues.updateIssue(candidate.id, { cycleId: active.id, updatedAt: now })
         await issues.createEvent({ id: generateId('issueEvent'), tenantId, issueId: candidate.id, type: 'cycle-changed', fromValue: null, toValue: active.id, createdAt: now })

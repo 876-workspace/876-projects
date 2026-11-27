@@ -65,7 +65,6 @@ describe('plan immutability for completed runs', () => {
         body: '# Updated',
         contentFormat: 'markdown',
         contentJson: null,
-        contentSchemaVersion: null,
       },
       1000n,
       'rev_1'
@@ -98,7 +97,6 @@ describe('plan immutability for completed runs', () => {
         body: '# Updated',
         contentFormat: 'markdown',
         contentJson: null,
-        contentSchemaVersion: null,
       },
       1000n,
       'rev_1'
@@ -121,7 +119,6 @@ describe('plan immutability for completed runs', () => {
         body: '# Revised after failed run',
         contentFormat: 'markdown',
         contentJson: null,
-        contentSchemaVersion: null,
         dryRun: true,
       },
       1000n,

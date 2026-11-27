@@ -1,5 +1,15 @@
 import { z } from 'zod'
-import { PLAN_DOCUMENT_KINDS } from '@876/projects/contracts'
+import {
+  PLAN_DOCUMENT_KINDS,
+  PLAN_PAGE_KINDS,
+  planKindSchema,
+} from '@876/projects/contracts'
+
+export const planRevisionActorKindSchema = z.enum(['user', 'execution'])
+export const planDbKindSchema = z.enum([
+  ...PLAN_PAGE_KINDS,
+  ...planKindSchema.options,
+])
 
 /**
  * Plans route params. Plans and Docs never import each other.

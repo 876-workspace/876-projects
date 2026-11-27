@@ -557,6 +557,7 @@ export async function createRun(
     result: body.result ?? null,
     completionSummary: body.completionSummary ?? null,
     trackingPolicySnapshot,
+    verificationPolicy: policyRow.verificationPolicy,
     createdAt: timestamp,
     updatedAt: timestamp,
   }

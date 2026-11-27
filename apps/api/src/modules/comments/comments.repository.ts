@@ -75,7 +75,6 @@ export async function create(params: {
   body: string
   contentFormat: string
   contentJson?: unknown
-  contentSchemaVersion?: number | null
   createdAt: bigint
   updatedAt: bigint
 }): Promise<CommentRow> {
@@ -90,7 +89,6 @@ export async function create(params: {
       body: params.body,
       contentFormat: params.contentFormat,
       contentJson: jsonValue(params.contentJson),
-      contentSchemaVersion: params.contentSchemaVersion,
       createdAt: params.createdAt,
       updatedAt: params.updatedAt,
     },
@@ -105,7 +103,6 @@ export async function update(
     body: string
     contentFormat: string
     contentJson?: unknown
-    contentSchemaVersion?: number | null
     updatedAt: bigint
   }
 ): Promise<CommentRow> {
@@ -115,7 +112,6 @@ export async function update(
       body: params.body,
       contentFormat: params.contentFormat,
       contentJson: jsonValue(params.contentJson),
-      contentSchemaVersion: params.contentSchemaVersion,
       updatedAt: params.updatedAt,
     },
   })

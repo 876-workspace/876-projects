@@ -218,7 +218,7 @@ function database() {
                 a.tenantId === where.tenantId &&
                 a.projectId === where.projectId &&
                 a.kind === where.kind &&
-                a.module === where.attributes.equals
+                a.module === where.moduleKey
             ) ?? null
         ),
     },
@@ -560,7 +560,7 @@ describe('statistics generated references', () => {
         projectId: 'project',
         kind: 'area',
         archivedAt: null,
-        attributes: { path: ['moduleKey'], equals: 'invoices' },
+        moduleKey: 'invoices',
       },
       select: { id: true },
       orderBy: { id: 'asc' },
@@ -1316,7 +1316,7 @@ describe('schema generated references', () => {
     const db = database()
     const first = schemaSnapshot()
     await collectReference('organization', 'project', { snapshot: first })
-    db.pages[0]!.archivedAt = new Date('2026-11-18T18:20:00.000Z')
+    db.pages[0]!.archivedAt = 1795026000n
     vi.clearAllMocks()
 
     const nextPayload = structuredClone(first.payload)

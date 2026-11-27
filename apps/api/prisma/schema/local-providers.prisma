@@ -1,13 +1,14 @@
 // Self-hosted records are used only by explicitly selected local providers.
 model LocalResourceLink {
   id           String @id
-  fileId       String
-  appId        String
-  resourceType String
-  resourceId   String
+  fileId       String @map("file_id")
+  appId        String @map("app_id")
+  // @schema-check-ignore state-check: local Storage mirror of Core Storage's open resource_type across apps and extensions
+  resourceType String @map("resource_type")
+  resourceId   String @map("resource_id")
   relation     String
-  createdBy    String
-  createdAt    Int
+  createdBy    String @map("created_by")
+  createdAt    BigInt @map("created_at")
   deleted      Boolean @default(false)
   @@index([appId, resourceType, resourceId])
   @@map("projects_local_resource_links")
@@ -17,7 +18,7 @@ model LocalUser {
   id           String @id
   email        String @unique
   name         String
-  passwordHash String
+  passwordHash String @map("password_hash")
   active       Boolean @default(true)
   memberships  LocalMembership[]
   sessions     LocalSession[]
@@ -30,8 +31,8 @@ model LocalExternalIdentity {
   id        String @id
   issuer    String
   subject   String
-  userId    String
-  createdAt DateTime @default(now())
+  userId    String @map("user_id")
+  createdAt DateTime @default(now()) @db.Timestamptz(3) @map("created_at")
   user      LocalUser @relation(fields: [userId], references: [id], onDelete: Cascade)
   @@unique([issuer, subject])
   @@index([userId])
@@ -52,10 +53,12 @@ model LocalOrganization {
 
 model LocalMembership {
   id             String @id
-  organizationId String
-  userId         String
+  organizationId String @map("organization_id")
+  userId         String @map("user_id")
+  // @schema-check-ignore state-check: local Identity mirror of Core's open organizationRole string
   role           String @default("member")
-  memberType     String @default("member")
+  // @schema-check-ignore state-check: local Identity mirror of Core's open memberType string
+  memberType     String @default("member") @map("member_type")
   active         Boolean @default(true)
   permissions    String[]
   organization   LocalOrganization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
@@ -66,7 +69,7 @@ model LocalMembership {
 }
 
 model LocalModule {
-  organizationId String
+  organizationId String @map("organization_id")
   key            String
   enabled        Boolean @default(true)
   organization   LocalOrganization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
@@ -75,7 +78,7 @@ model LocalModule {
 }
 
 model LocalFeatureFlag {
-  organizationId String
+  organizationId String @map("organization_id")
   key            String
   enabled        Boolean @default(false)
   organization   LocalOrganization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
@@ -85,10 +88,10 @@ model LocalFeatureFlag {
 
 model LocalSession {
   id             String @id
-  userId         String
-  organizationId String
-  expiresAt      DateTime
-  revokedAt      DateTime?
+  userId         String @map("user_id")
+  organizationId String @map("organization_id")
+  expiresAt      DateTime  @db.Timestamptz(3) @map("expires_at")
+  revokedAt      DateTime? @db.Timestamptz(3) @map("revoked_at")
   user           LocalUser @relation(fields: [userId], references: [id], onDelete: Cascade)
   organization   LocalOrganization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
   @@index([userId, organizationId])
@@ -98,9 +101,9 @@ model LocalSession {
 
 model LocalWorkRecord {
   id             String @id
-  organizationId String
+  organizationId String @map("organization_id")
   kind           String
-  parentId       String?
+  parentId       String? @map("parent_id")
   data           Json
   deleted        Boolean @default(false)
   @@index([organizationId, kind, deleted, id])
@@ -109,9 +112,9 @@ model LocalWorkRecord {
 
 model LocalInvoice {
   id             String @id
-  organizationId String
-  idempotencyKey String
-  requestHash    String
+  organizationId String @map("organization_id")
+  idempotencyKey String @map("idempotency_key")
+  requestHash    String @map("request_hash")
   data           Json
   @@unique([organizationId, idempotencyKey])
   @@map("projects_local_invoices")
@@ -119,9 +122,9 @@ model LocalInvoice {
 
 model LocalFile {
   id        String @id
-  actorUserId String
-  uploadId  String @unique
-  expiresAt DateTime
+  actorUserId String @map("actor_user_id")
+  uploadId  String @unique @map("upload_id")
+  expiresAt DateTime @db.Timestamptz(3) @map("expires_at")
   data      Json
   @@map("projects_local_files")
 }

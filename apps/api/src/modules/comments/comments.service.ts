@@ -176,8 +176,6 @@ export async function create(
     body: content.data.body,
     contentFormat: content.data.format,
     contentJson: content.data.format === 'richdoc' ? content.data.doc : null,
-    contentSchemaVersion:
-      content.data.format === 'richdoc' ? content.data.doc.version : null,
     createdAt: timestamp,
     updatedAt: timestamp,
   })
@@ -266,8 +264,6 @@ export async function update(
     body: content.data.body,
     contentFormat: content.data.format,
     contentJson: content.data.format === 'richdoc' ? content.data.doc : null,
-    contentSchemaVersion:
-      content.data.format === 'richdoc' ? content.data.doc.version : null,
     updatedAt: toDbUnixSeconds(nowUnixSeconds()),
   })
 

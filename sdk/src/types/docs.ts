@@ -172,6 +172,10 @@ export const DOCS_REVISION_STATES = [
 export const docsRevisionStateSchema = z.enum(DOCS_REVISION_STATES)
 export type DocsRevisionState = z.infer<typeof docsRevisionStateSchema>
 
+export const DOCS_ACTOR_KINDS = ['user', 'execution', 'generator'] as const
+export const docsActorKindSchema = z.enum(DOCS_ACTOR_KINDS)
+export type DocsActorKind = z.infer<typeof docsActorKindSchema>
+
 export const docsDraftedBySchema = z.strictObject({
   kind: z.enum(['execution', 'user']),
   id: z.string().min(1).nullable(),
@@ -196,7 +200,7 @@ export const docsRevisionSchema = z.object({
   headRevision: z.string().nullable(),
   mergeRevision: z.string().nullable(),
   draftedBy: docsDraftedBySchema.extend({
-    kind: z.enum(['execution', 'user', 'generator']),
+    kind: docsActorKindSchema,
   }),
   reason: z.string().nullable(),
   createdAt: z.number(),
@@ -375,7 +379,7 @@ export const docsPublicationSchema = z.object({
   revisionId: z.string(),
   visibility: docsVisibilitySchema,
   publishedAt: z.number(),
-  publishedByKind: z.enum(['execution', 'user', 'generator']).nullable(),
+  publishedByKind: docsActorKindSchema.nullable(),
   publishedById: z.string().nullable(),
   createdAt: z.number(),
 })

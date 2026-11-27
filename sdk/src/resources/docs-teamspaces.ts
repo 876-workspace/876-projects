@@ -3,6 +3,7 @@ import { request } from '../request.js'
 import { createListSchema } from '../list-schema.js'
 import type { Runtime } from '../runtime.js'
 import type { TeamRequestOptions } from './teams.js'
+import { bindingSyncStatusSchema } from '../teams/contracts.js'
 import {
   docsTeamspaceSchema,
   type CreateDocsTeamspaceInput,
@@ -110,7 +111,7 @@ export function createDocsTeamspacesResource(runtime: Runtime) {
               teamId: z.string(),
               status: z.string(),
               lastSyncedAt: z.number().nullable(),
-              lastSyncStatus: z.string().nullable(),
+              lastSyncStatus: bindingSyncStatusSchema.nullable(),
               lastSyncError: z.string().nullable(),
               createdAt: z.number(),
             })
@@ -205,7 +206,7 @@ export function createDocsTeamspacesResource(runtime: Runtime) {
               groupId: z.string(),
               status: z.string(),
               lastSyncedAt: z.number().nullable(),
-              lastSyncStatus: z.string().nullable(),
+              lastSyncStatus: bindingSyncStatusSchema.nullable(),
               lastSyncError: z.string().nullable(),
             })
           )

@@ -1028,5 +1028,54 @@ describe.runIf(process.env.PROJECTS_DELIVERY_DB_TESTS === '1')(
         await prisma.usageObservation.count({ where: { tenantId: tenantB } })
       ).toBe(0)
     })
+
+    it('preserves supportsReasoning when upsertModelByKey updates without replacing capabilities', async () => {
+      const reasoningKey = `reasoning-${randomUUID()}`
+      const baseModel = {
+        id: generateId('aiModel'),
+        key: reasoningKey,
+        name: 'Reasoning Model',
+        providerKey,
+        iconKey: null,
+        aliases: [],
+        family: null,
+        upstreamModelId: null,
+        developerOrgKey: null,
+        lifecycle: 'active',
+        recordClass: 'canonical',
+        verificationStatus: 'verified',
+        capabilities: { reasoning: true },
+        contextWindow: null,
+        maxOutputTokens: null,
+        releasedAt: null,
+        deprecatedAt: null,
+        documentationUrl: null,
+        sourceKey: null,
+        firstSeenAt: stamp,
+        lastSeenAt: stamp,
+        lastVerifiedAt: stamp,
+        metadata: null,
+        updatedAt: stamp,
+        createdAt: stamp,
+      }
+      try {
+        await repository.upsertModelByKey(baseModel)
+        // Updating with capabilities: null leaves the stored capabilities JSON
+        // untouched (`capabilities ?? undefined`), so supportsReasoning must stay true.
+        await repository.upsertModelByKey({
+          ...baseModel,
+          name: 'Reasoning Model Updated',
+          capabilities: null,
+          updatedAt: stamp + 1n,
+        })
+        const stored = await prisma.aiModel.findUniqueOrThrow({
+          where: { key: reasoningKey },
+        })
+        expect(stored.capabilities).toEqual({ reasoning: true })
+        expect(stored.supportsReasoning).toBe(true)
+      } finally {
+        await prisma.aiModel.deleteMany({ where: { key: reasoningKey } })
+      }
+    })
   }
 )

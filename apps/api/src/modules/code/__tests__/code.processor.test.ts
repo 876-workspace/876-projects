@@ -224,6 +224,20 @@ describe('ingress contract', () => {
     // Plain http and embedded credentials are never stored as a URL.
     expect((await stored('http://deploy.example.com')).deployment.linkUrl).toBeNull()
     expect((await stored('https://user:pw@deploy.example.com')).deployment.linkUrl).toBeNull()
+
+    // Unknown GitHub deployment states are ignored at ingress instead of failing DB CHECKs.
+    mocks.enqueue.mockClear()
+    expect(
+      await send('deployment_status', {
+        ...base,
+        deployment: { id: 2, sha: 'a'.repeat(40), environment: 'Preview' },
+        deployment_status: {
+          state: 'unknown-future-state',
+          environment_url: 'https://x.vercel.app',
+        },
+      })
+    ).toBe(204)
+    expect(mocks.enqueue).not.toHaveBeenCalled()
   })
 
   it('does not touch the preview row for a non-preview deployment, but still links it', async () => {

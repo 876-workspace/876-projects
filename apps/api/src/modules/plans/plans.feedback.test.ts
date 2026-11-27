@@ -289,7 +289,6 @@ describe('Plan feedback service: revision, block, option & comment profile check
       bodyMarkdown: '# Plan',
       contentFormat: 'richdoc',
       contentJson: null,
-      contentSchemaVersion: 1,
       status: 'active',
       summary: null,
       sourceRef: null,

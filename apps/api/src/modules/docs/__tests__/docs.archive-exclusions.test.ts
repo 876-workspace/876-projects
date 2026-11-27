@@ -11,7 +11,7 @@ type StoredPage = {
   title: string
   entityId: string | null
   lifecycle: string
-  archivedAt: Date | null
+  archivedAt: bigint | null
   unitKind: string | null
   unitKey: string | null
   unitStatus: string | null
@@ -206,7 +206,7 @@ describe('F01 archivedAt exclusion across reader-adjacent and progress queries',
       makePage({
         id: 'dpg_archived',
         entityId: null,
-        archivedAt: new Date('2026-11-18T18:20:00.000Z'),
+        archivedAt: 1795026000n,
       }),
     ]
     const count = await countUnboundPages('ten_1', 'prj_1')
@@ -236,7 +236,7 @@ describe('F01 archivedAt exclusion across reader-adjacent and progress queries',
       makePage({
         id: 'dpg_archived',
         entityId: null,
-        archivedAt: new Date('2026-11-18T18:20:00.000Z'),
+        archivedAt: 1795026000n,
         links: [coverLink],
       }),
     ]
@@ -255,7 +255,7 @@ describe('F01 archivedAt exclusion across reader-adjacent and progress queries',
       makePage({
         id: 'dpg_archived',
         entityId: 'ent_1',
-        archivedAt: new Date('2026-11-18T18:20:00.000Z'),
+        archivedAt: 1795026000n,
       }),
     ]
     const rows = await listPagesByEntityIds('ten_1', 'prj_1', ['ent_1'])
@@ -273,7 +273,7 @@ describe('F01 archivedAt exclusion across reader-adjacent and progress queries',
       makePage({
         id: 'dpg_archived',
         unitKind: 'endpoint',
-        archivedAt: new Date('2026-11-18T18:20:00.000Z'),
+        archivedAt: 1795026000n,
       }),
     ]
     const result = await listActiveUnits(
@@ -319,7 +319,7 @@ describe('F01 archivedAt exclusion across reader-adjacent and progress queries',
         id: 'dpg_archived',
         unitKind: 'business-rule',
         unitKey: 'rule:archived',
-        archivedAt: new Date('2026-11-18T18:20:00.000Z'),
+        archivedAt: 1795026000n,
       }),
     ]
     const rows = await listUnitPagesWithFields('ten_1', 'prj_1')
@@ -336,7 +336,7 @@ describe('F01 archivedAt exclusion across reader-adjacent and progress queries',
       makePage({ id: 'dpg_live', archivedAt: null }),
       makePage({
         id: 'dpg_archived',
-        archivedAt: new Date('2026-11-18T18:20:00.000Z'),
+        archivedAt: 1795026000n,
       }),
     ]
     const app = express()

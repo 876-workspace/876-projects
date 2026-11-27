@@ -1,5 +1,12 @@
 import { createHash } from 'node:crypto'
+import { z } from 'zod'
 import { uuidv7Hex } from '@876/projects/shared/core/lib/id/index'
+
+export const reconciliationObligationStatusSchema = z.enum([
+  'pending',
+  'fulfilled',
+  'rejected',
+])
 import { prisma } from '../../db/index.js'
 import { Prisma } from '../../db/generated/prisma/client.js'
 import type {

@@ -94,7 +94,6 @@ const mockCommentRow = {
   body: 'This is a test comment',
   contentFormat: 'markdown',
   contentJson: null,
-  contentSchemaVersion: null,
   deletedAt: null,
   createdAt: 1787767200n,
   updatedAt: 1787767200n,
@@ -308,7 +307,6 @@ describe('comments module', () => {
       body: 'Hello @[usr_2](user:usr_2)',
       contentFormat: 'richdoc',
       contentJson: richParagraph('Hello ', ['usr_2']),
-      contentSchemaVersion: 1,
     })
 
     const result = await service.create('org_test_1', mockIssueRow.id, {
@@ -319,11 +317,11 @@ describe('comments module', () => {
 
     expect(result.error).toBeNull()
     expect(result.data?.contentFormat).toBe('richdoc')
+    expect(result.data?.contentSchemaVersion).toBe(1)
     expect(result.data?.body).toContain('@[usr_2](user:usr_2)')
     expect(repository.create).toHaveBeenCalledWith(
       expect.objectContaining({
         contentFormat: 'richdoc',
-        contentSchemaVersion: 1,
       })
     )
     expect(collaboration.notifyMentionedUsers).toHaveBeenCalledWith(
@@ -432,7 +430,6 @@ describe('comments module', () => {
       body: 'Converted',
       contentFormat: 'richdoc',
       contentJson: richParagraph('Converted'),
-      contentSchemaVersion: 1,
     })
 
     const toRich = await service.update(
@@ -445,18 +442,16 @@ describe('comments module', () => {
     const richCall = repository.update.mock.calls.at(-1)?.[1] as {
       body: string
       contentFormat: string
-      contentSchemaVersion: number | null
     }
     expect(richCall.body).toContain('Converted')
     expect(richCall.contentFormat).toBe('richdoc')
-    expect(richCall.contentSchemaVersion).toBe(1)
+    expect(toRich.data?.contentSchemaVersion).toBe(1)
 
     repository.retrieve.mockResolvedValue({
       ...mockCommentRow,
       body: 'Converted',
       contentFormat: 'richdoc',
       contentJson: richParagraph('Converted'),
-      contentSchemaVersion: 1,
     })
     repository.update.mockResolvedValue({
       ...mockCommentRow,
@@ -475,7 +470,6 @@ describe('comments module', () => {
         body: 'Back to markdown',
         contentFormat: 'markdown',
         contentJson: null,
-        contentSchemaVersion: null,
       })
     )
   })

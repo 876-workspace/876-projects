@@ -356,7 +356,7 @@ export async function reconcile(
   const staleEnded = await tx.execution.updateMany({
     where: stale,
     data: {
-      status: 'cancelled',
+      status: 'canceled',
       sessionOutcome: 'cancelled',
       finishedAt: timestamp,
       updatedAt: timestamp,
@@ -615,7 +615,7 @@ export async function reconcile(
           tenantId,
           id: { in: nonBindingIds },
           finishedAt: timestamp,
-          status: 'cancelled',
+          status: 'canceled',
         },
         select: { id: true },
       })

@@ -1,7 +1,15 @@
+import { z } from 'zod'
 import type { Prisma } from '../../db/generated/prisma/client.js'
 async function db() { return (await import('../../db/index.js')).prisma }
 
-export type LocalWorkKind = 'calendar' | 'event' | 'reminder' | 'event_participant' | 'recurrence_rule'
+export const localWorkKindSchema = z.enum([
+  'calendar',
+  'event',
+  'reminder',
+  'event_participant',
+  'recurrence_rule',
+])
+export type LocalWorkKind = z.infer<typeof localWorkKindSchema>
 export const localWorkRepository = {
   async list(organizationId: string, kind: LocalWorkKind, parentId?: string) {
     return (await db()).localWorkRecord.findMany({ where: { organizationId, kind, deleted: false,

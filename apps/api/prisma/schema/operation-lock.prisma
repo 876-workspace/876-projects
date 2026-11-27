@@ -1,8 +1,9 @@
 model OperationLock {
   tenantId          String @map("tenant_id")
+  // @schema-check-ignore state-check: dynamic resource lock key (not a state enum)
   scope             String
   holderExecutionId String @map("holder_execution_id")
-  machineId         String
+  machineId         String @map("machine_id")
   fencingToken      BigInt @map("fencing_token")
   expiresAt         BigInt @map("expires_at")
 

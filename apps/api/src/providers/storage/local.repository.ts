@@ -24,7 +24,10 @@ export const localFileRepository = {
     relation: string
     createdBy: string
     createdAt: number
-  }) => (await db()).localResourceLink.create({ data }),
+  }) =>
+    (await db()).localResourceLink.create({
+      data: { ...data, createdAt: BigInt(data.createdAt) },
+    }),
   deleteLink: async (id: string) =>
     (await db()).localResourceLink.update({
       where: { id },

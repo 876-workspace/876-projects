@@ -615,7 +615,7 @@ describe.runIf(process.env.PROJECTS_KNOWLEDGE_DB_TESTS === '1')(
           runId,
           executionId,
           name: `${label} Check`,
-          kind: 'test',
+          kind: 'unit-test',
           status: 'passed',
           summary: 'ok',
           createdAt: now,

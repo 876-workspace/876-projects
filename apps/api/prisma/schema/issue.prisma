@@ -11,6 +11,7 @@ model Issue {
   title          String
   description    String?
   summary        String? // Human-facing plain-text overview (≤ 280 chars for new writes, no markdown)
+  // @schema-check-ignore state-check: mirrors tenant/team-defined WorkflowState.key (kebab-case); authoritative link is workflow_state_id
   status         String  @default("todo")      // backlog|todo|in-progress|in-review|done|canceled
   workflowStateId String  @map("workflow_state_id")
   typeKey        String  @default("task") @map("type_key")
@@ -56,7 +57,7 @@ model Issue {
   assignedExecutions Execution[] @relation("ExecutionAssignedIssue")
   discussionLinks DiscussionIssueLink[]
   events   IssueEvent[]
-  workflowState WorkflowState  @relation(fields: [workflowStateId, tenantId], references: [id, tenantId], onDelete: Restrict)
+  workflowState WorkflowState  @relation(fields: [tenantId, workflowStateId], references: [tenantId, id], onDelete: Restrict)
   workItemType WorkItemType? @relation(fields: [tenantId, workItemTypeId], references: [tenantId, id], onDelete: Restrict)
   goal Goal? @relation(fields: [tenantId, goalId], references: [tenantId, id], onDelete: SetNull)
   taskList TaskList? @relation(fields: [tenantId, taskListId], references: [tenantId, id], onDelete: SetNull)
@@ -122,7 +123,6 @@ model Comment {
   body                 String
   contentFormat        String  @default("markdown") @map("content_format")
   contentJson          Json?   @map("content_json")
-  contentSchemaVersion Int?    @map("content_schema_version")
   clientVisible        Boolean @default(false) @map("client_visible")
   /// Historical author and timestamp of a comment imported from another tool; the row is never authored by a 876 user.
   importAttribution    Json?   @map("import_attribution")
@@ -211,6 +211,7 @@ model IssueSection {
   id                String  @id
   tenantId          String  @map("tenant_id")
   issueId           String  @map("issue_id")
+  // @schema-check-ignore state-check: retired zero-code table scheduled for Phase 5 removal (census OD-15)
   kind              String // context|scope|compatibility|appendix|questions|decision-log|other
   title             String
   bodyMarkdown      String  @map("body_markdown")

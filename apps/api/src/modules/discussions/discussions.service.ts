@@ -555,8 +555,6 @@ export async function createPost(
     body: content.data.body,
     contentFormat: content.data.format,
     contentJson: content.data.format === 'richdoc' ? content.data.doc : null,
-    contentSchemaVersion:
-      content.data.format === 'richdoc' ? content.data.doc.version : null,
     createdAt: timestamp,
     updatedAt: timestamp,
   })
@@ -679,7 +677,6 @@ export async function updatePost(
       body: existing.body,
       contentFormat: existing.contentFormat ?? 'markdown',
       contentJson: (existing.contentJson as unknown) ?? null,
-      contentSchemaVersion: existing.contentSchemaVersion ?? null,
       editedBy: body.authorUserId,
       createdAt: toDbUnixSeconds(nowSeconds),
     })
@@ -689,8 +686,6 @@ export async function updatePost(
     body: content.data.body,
     contentFormat: content.data.format,
     contentJson: content.data.format === 'richdoc' ? content.data.doc : null,
-    contentSchemaVersion:
-      content.data.format === 'richdoc' ? content.data.doc.version : null,
     updatedAt: toDbUnixSeconds(nowSeconds),
   })
 

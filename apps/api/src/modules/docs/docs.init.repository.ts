@@ -97,7 +97,7 @@ export async function applyPlan(input: {
             profile: planned.profile,
             summary: planned.summary ?? null,
             parentEntityId: parent?.id,
-            attributes: planned.attributes,
+            moduleKey: planned.attributes?.moduleKey ?? null,
             lifecycle: 'active',
             docDepth: 'stub',
             reviewState: 'proposed',

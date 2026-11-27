@@ -880,7 +880,7 @@ describe('docs.gaps', () => {
         unitKind: 'overview',
         unitStatus: 'verified',
         sourceAnchors: [{ path: 'apps/archived/src/index.ts' }],
-        archivedAt: new Date('2026-11-18T18:20:00.000Z'),
+        archivedAt: 1795026000n,
         createdAt: now,
         updatedAt: now,
       },

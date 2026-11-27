@@ -153,7 +153,7 @@ async function newCheck(tenantId: string, runId: string, status: string) {
       tenantId,
       runId,
       name: `check ${status}`,
-      kind: 'test',
+      kind: 'unit-test',
       status,
       createdAt: BigInt(now),
       updatedAt: BigInt(now),

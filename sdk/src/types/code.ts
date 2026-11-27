@@ -15,19 +15,52 @@ export const checksRollupSchema = z.enum([
   'FAILING',
   'CANCELLED',
 ])
+export const pullRequestStateSchema = z.enum(['open', 'closed', 'merged'])
+export const pullRequestMergeableStateSchema = z.enum([
+  'clean',
+  'blocked',
+  'unstable',
+  'dirty',
+  'behind',
+  'draft',
+  'unknown',
+  'has_hooks',
+])
+export const pullRequestCheckKindSchema = z.enum([
+  'check-run',
+  'check-suite',
+  'status',
+])
+export const pullRequestCheckStateSchema = z.enum([
+  'PENDING',
+  'PASSING',
+  'FAILING',
+  'CANCELLED',
+])
+export const pullRequestPreviewStateSchema = z.enum([
+  'pending',
+  'queued',
+  'in_progress',
+  'success',
+  'failure',
+  'error',
+  'inactive',
+])
+export const pullRequestReviewerKindSchema = z.enum(['user', 'team'])
+export const pullRequestReviewerStateSchema = z.enum([
+  'PENDING',
+  'APPROVED',
+  'CHANGES_REQUESTED',
+  'COMMENTED',
+  'DISMISSED',
+])
 
 export const codeReviewerSchema = z.object({
   login: z.string(),
-  kind: z.enum(['user', 'team']),
+  kind: pullRequestReviewerKindSchema,
   githubUserId: z.string().nullable(),
   bot: z.boolean(),
-  state: z.enum([
-    'PENDING',
-    'APPROVED',
-    'CHANGES_REQUESTED',
-    'COMMENTED',
-    'DISMISSED',
-  ]),
+  state: pullRequestReviewerStateSchema,
   updatedAt: z.number(),
 })
 
@@ -39,7 +72,7 @@ export const codePullRequestSchema = z.object({
   number: z.number().int(),
   url: z.url(),
   title: z.string().nullable(),
-  state: z.enum(['open', 'closed', 'merged']),
+  state: pullRequestStateSchema,
   draft: z.boolean(),
   author: z.object({ login: z.string(), bot: z.boolean() }).nullable(),
   authorLogin: z.string().nullable(),

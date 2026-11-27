@@ -20,7 +20,7 @@ model DocsPage {
   unitKey             String?   @map("unit_key")
   sourceAnchors       Json?     @map("source_anchors")
   unitStatus          String?   @map("unit_status")
-  archivedAt          DateTime? @map("archived_at")
+  archivedAt          BigInt?   @map("archived_at")
   archivedBy          String?   @map("archived_by")
   // Plans live in projects_plans (modules/plans). DocsPage carries no
   // plan semantics; the mode CHECK in 20261017200000_docs_purity_contract
@@ -280,7 +280,7 @@ model DocsSection {
   order             Int
   owner             String
   bodyMarkdown      String? @map("body_markdown")
-  contentFormat     String? @map("content_format")
+  contentFormat     String  @default("markdown") @map("content_format")
   contentJson       Json?   @map("content_json")
   sourceFingerprint String? @map("source_fingerprint")
   verifiedRevision  String? @map("verified_revision")
@@ -357,7 +357,7 @@ model DocsRevisionSection {
   order            Int
   owner            String
   bodyMarkdown     String? @map("body_markdown")
-  contentFormat    String? @map("content_format")
+  contentFormat    String  @default("markdown") @map("content_format")
   contentJson      Json?   @map("content_json")
   version          Int
   removed          Boolean @default(false)
@@ -484,6 +484,7 @@ model DocsBaseline {
   tenantId      String  @map("tenant_id")
   projectId     String  @map("project_id")
   tag           String
+  // @schema-check-ignore state-check: schema-only M24 stub with zero code references; scheduled for Phase 5 removal (census OD-15)
   createdByKind String? @map("created_by_kind")
   createdById   String? @map("created_by_id")
   createdAt     BigInt  @map("created_at")

@@ -49,6 +49,7 @@ import { getProjectConfig } from './docs.project-config.js'
 import { approvalDetail } from './docs.approval-detail.js'
 import { scopedPageDetail, type DocsReadScope } from './docs.reads.tiers.js'
 import { SessionIdentityUnavailable } from '../../platform/identity-unavailable.js'
+import { unixSecondsToIso } from '../../platform/timestamps.js'
 import { resolveApprovalActor } from './docs.approval-actor.js'
 
 export function listEntityDocs(
@@ -112,7 +113,7 @@ type NavRow = {
   unitStatus?: string | null
   parentPageId: string | null
   navigationOrder: number | null
-  archivedAt?: Date | null
+  archivedAt?: bigint | null
   entity?: { docDepth: string } | null
 }
 
@@ -150,7 +151,7 @@ function toNavPage(row: NavRow, includeArchived = false): DocsNavPage {
   if (!includeArchived) return base
   return {
     ...base,
-    archivedAt: row.archivedAt ? row.archivedAt.toISOString() : null,
+    archivedAt: row.archivedAt == null ? null : unixSecondsToIso(row.archivedAt),
   }
 }
 

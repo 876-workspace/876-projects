@@ -375,6 +375,8 @@ type SupersedesRow = {
   id: string
   planId: string
   targetId: string
+  scopeTargetType: string | null
+  scopeTargetId: string | null
   metadata: unknown
   createdAt: bigint
 }
@@ -387,24 +389,17 @@ function supersedesMetadata(row: SupersedesRow): {
   provenance: unknown
 } | null {
   const metadata = row.metadata as {
-    targetType?: unknown
-    targetId?: unknown
     reason?: unknown
     provenance?: unknown
   } | null
   const sessionId = supersessionSessionId(row.metadata)
-  if (
-    !metadata ||
-    !sessionId ||
-    typeof metadata.targetType !== 'string' ||
-    typeof metadata.targetId !== 'string'
-  ) {
+  if (!metadata || !sessionId || !row.scopeTargetType || !row.scopeTargetId) {
     return null
   }
   return {
     sessionId,
-    targetType: metadata.targetType,
-    targetId: metadata.targetId,
+    targetType: row.scopeTargetType,
+    targetId: row.scopeTargetId,
     reason: typeof metadata.reason === 'string' ? metadata.reason : null,
     provenance: metadata.provenance ?? null,
   }
@@ -500,18 +495,12 @@ export async function documentStanding(
         relation: 'supersedes',
         targetType: 'plan',
         targetId: { in: planIds },
+        scopeTargetId: targetId,
       },
-      select: { targetId: true, metadata: true },
+      select: { targetId: true },
     }),
   ])
-  const previous = new Set(
-    supersedes
-      .filter((row) => {
-        const metadata = row.metadata as { targetId?: unknown } | null
-        return metadata?.targetId === targetId
-      })
-      .map((row) => row.targetId)
-  )
+  const previous = new Set(supersedes.map((row) => row.targetId))
   return new Map(
     planIds.map((id) => {
       const role =

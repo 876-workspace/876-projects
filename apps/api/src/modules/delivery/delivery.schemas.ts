@@ -20,7 +20,9 @@ import { TAP_LEVELS } from '@876/projects/runtime/tap'
 import {
   executionMetadataSchema,
   briefKindSchema,
+  childResultVisibilitySchema,
   decisionCategorySchema,
+  decisionKindSchema,
   executionReportKindSchema,
   executionReportStatusSchema,
   executionPatternSchema,
@@ -586,9 +588,7 @@ export const updateDevelopmentPolicyBodySchema = z
     developmentLinkPolicy: z
       .enum(['off', 'when-known', 'required-for-health'])
       .optional(),
-    childResultVisibility: z
-      .enum(['status-only', 'summary', 'full-report'])
-      .optional(),
+    childResultVisibility: childResultVisibilitySchema.optional(),
     repositoryBootstrapPolicy: z
       .enum(['manual', 'link-if-known', 'auto-create-on-first-use'])
       .optional(),
@@ -845,9 +845,7 @@ export const createDependencyBodySchema = z.strictObject({
 
 export const createDecisionBodySchema = z.strictObject({
   title: requiredText(300),
-  kind: z
-    .enum(['decision', 'deviation', 'constraint', 'assumption', 'open-question'])
-    .default('decision'),
+  kind: decisionKindSchema.default('decision'),
   bodyMarkdown: z.string().trim().min(1).max(50000),
   category: decisionCategorySchema.nullable().optional(),
   adrNumber: z.number().int().positive().nullable().optional(),
@@ -1262,6 +1260,13 @@ export const cleanupReceiptParamsSchema = z.strictObject({
 
 export const upsertCleanupReceiptBodySchema = upsertCleanupReceiptInputSchema
 export const runFinalizeBodySchema = runFinalizeInputSchema
+
+export const executionRuntimeBindingStatusSchema = z.enum([
+  ...RUNTIME_STATUSES,
+  'completed',
+  'failed',
+  'canceled',
+])
 
 export type UpsertCleanupReceiptBody = z.infer<
   typeof upsertCleanupReceiptBodySchema

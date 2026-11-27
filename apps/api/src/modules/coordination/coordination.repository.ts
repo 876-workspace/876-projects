@@ -41,7 +41,6 @@ export type CreateStatusUpdateRow = {
   body: string
   contentFormat: string
   contentJson: unknown
-  contentSchemaVersion: number | null
   source: string
   actor: unknown
   authorUserId: string | null
@@ -196,7 +195,6 @@ export function editStatusUpdate(
     body?: string
     contentFormat?: string
     contentJson?: unknown
-    contentSchemaVersion?: number | null
     editedAt: bigint
   }
 ) {
@@ -250,7 +248,6 @@ export function createStatusUpdateComment(row: {
   body: string
   contentFormat: string
   contentJson: unknown
-  contentSchemaVersion: number | null
   actor: unknown
   authorUserId: string | null
   requestKey: string | null

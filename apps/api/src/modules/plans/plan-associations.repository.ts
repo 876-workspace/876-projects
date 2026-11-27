@@ -91,10 +91,8 @@ export async function validateAssociationTargets(
             targetType: 'plan',
             targetId: planId,
             relation: 'supersedes',
-            AND: [
-              { metadata: { path: ['targetType'], equals: link.targetType } },
-              { metadata: { path: ['targetId'], equals: link.targetId } },
-            ],
+            scopeTargetType: link.targetType,
+            scopeTargetId: link.targetId,
           },
         }))
       )

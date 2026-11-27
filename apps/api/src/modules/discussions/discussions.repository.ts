@@ -230,7 +230,6 @@ export async function createPost(params: {
   body: string
   contentFormat: string
   contentJson?: unknown
-  contentSchemaVersion?: number | null
   createdAt: bigint
   updatedAt: bigint
 }): Promise<DiscussionPostRow> {
@@ -260,7 +259,6 @@ export async function updatePost(
     body: string
     contentFormat: string
     contentJson?: unknown
-    contentSchemaVersion?: number | null
     updatedAt: bigint
   }
 ): Promise<DiscussionPostRow> {
@@ -270,7 +268,6 @@ export async function updatePost(
       body: params.body,
       contentFormat: params.contentFormat,
       contentJson: jsonValue(params.contentJson),
-      contentSchemaVersion: params.contentSchemaVersion,
       updatedAt: params.updatedAt,
     },
   })
@@ -284,7 +281,6 @@ export async function recordPostEdit(params: {
   body: string
   contentFormat: string
   contentJson?: unknown
-  contentSchemaVersion?: number | null
   editedBy: string | null
   createdAt: bigint
 }): Promise<void> {
@@ -296,7 +292,6 @@ export async function recordPostEdit(params: {
       body: params.body,
       contentFormat: params.contentFormat,
       contentJson: jsonValue(params.contentJson),
-      contentSchemaVersion: params.contentSchemaVersion,
       editedBy: params.editedBy,
       createdAt: params.createdAt,
     },
@@ -315,7 +310,6 @@ export async function listPostEdits(postId: string): Promise<
     body: string
     contentFormat: string
     contentJson: unknown
-    contentSchemaVersion: number | null
     editedBy: string | null
     createdAt: bigint
   }>

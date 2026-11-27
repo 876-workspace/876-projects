@@ -16,9 +16,13 @@ model ActivityEvent {
   tenantId   String @map("tenant_id")
   actorType  String @map("actor_type")
   actorId    String? @map("actor_id")
+  // @schema-check-ignore state-check: cross-module shared activity log; modules and extensions append their own entity types
   entityType String @map("entity_type")
   entityId   String @map("entity_id")
+  // @schema-check-ignore state-check: open dotted event topic composed dynamically per module (<entity>.<event>)
   eventType  String @map("event_type")
+  /// The record inside the entity an event is about (a docs unit key), so counts need no JSON lookup.
+  subjectKey String? @map("subject_key")
   metadata   Json
   createdAt  BigInt @map("created_at")
 

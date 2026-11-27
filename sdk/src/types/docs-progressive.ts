@@ -146,17 +146,19 @@ const sourceRemoteSchema = z
     )
   }, 'Source remote must be an HTTPS identity without credentials or query parameters.')
 
+export const projectSourceKindSchema = z.enum([
+  'workspace',
+  'git',
+  'package',
+  'service',
+  'runtime',
+  'shared',
+  'other',
+])
+
 export const projectSourceObservationSchema = z.strictObject({
   key: z.string().min(1).max(200),
-  kind: z.enum([
-    'workspace',
-    'git',
-    'package',
-    'service',
-    'runtime',
-    'shared',
-    'other',
-  ]),
+  kind: projectSourceKindSchema,
   rootPath: z.string().max(1024).nullable(),
   worktree: docsSourceEvidenceSchema.shape.worktree,
   vcs: z

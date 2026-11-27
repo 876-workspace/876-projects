@@ -1,3 +1,4 @@
+import { pullRequestPreviewStateSchema } from '@876/projects/code'
 import { z } from 'zod'
 
 export const developmentLinkKindSchema = z.enum([
@@ -8,12 +9,26 @@ export const developmentLinkKindSchema = z.enum([
   'deployment',
 ])
 
+export const workItemDevelopmentLinkKindSchema = z.enum([
+  ...developmentLinkKindSchema.options,
+  'adoption',
+])
+
 export const developmentLinkStateSchema = z.enum([
   'open',
   'merged',
   'closed',
   'succeeded',
   'failed',
+])
+
+/**
+ * Persisted `WorkItemDevelopmentLink.state` values: manual/PR states plus the
+ * GitHub `deployment_status.state` values written by `upsertDeploymentLinksForSha`.
+ */
+export const workItemDevelopmentLinkStateSchema = z.enum([
+  ...developmentLinkStateSchema.options,
+  ...pullRequestPreviewStateSchema.options,
 ])
 
 export const issueDevelopmentLinksParamsSchema = z.strictObject({

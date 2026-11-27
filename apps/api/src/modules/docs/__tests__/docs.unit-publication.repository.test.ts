@@ -17,7 +17,7 @@ const mocks = vi.hoisted(() => ({
           id: string
           key?: string
           structureVersion?: number
-          archivedAt?: Date | null
+          archivedAt?: bigint | null
         } | null> => ({
           id: where.OR?.[0]?.id ?? 'page',
           key: where.OR?.[0]?.id ?? 'page',
@@ -182,7 +182,7 @@ it('rejects unit publication targeting an archived pageRef or archived createPag
     id: 'one',
     key: 'one',
     structureVersion: 1,
-    archivedAt: new Date('2026-11-18T18:20:00.000Z'),
+    archivedAt: 1795026000n,
   })
   await expect(write(false)).rejects.toThrow(/archived/i)
   expect(mocks.apply).not.toHaveBeenCalled()
@@ -209,7 +209,7 @@ it('rejects unit publication targeting an archived pageRef or archived createPag
   }
   mocks.tx.docsPage.findFirst.mockResolvedValueOnce({
     id: 'dpg_archived',
-    archivedAt: new Date('2026-11-18T18:20:00.000Z'),
+    archivedAt: 1795026000n,
   })
   await expect(
     publishBatch('org', 'tenant', 'project', createInput, 'fp-create', {

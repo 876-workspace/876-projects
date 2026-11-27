@@ -472,7 +472,7 @@ describe.runIf(process.env.PROJECTS_DOCS_DB_TESTS === '1')(
           issueId,
           number: 1,
           title: 'Test refusal run',
-          status: 'active',
+          status: 'implementing',
           targets: [],
           createdAt: now,
           updatedAt: now,

@@ -2,6 +2,16 @@ import { z } from 'zod'
 
 import { docsMergeInputSchema } from '@876/projects/contracts'
 
+export const docsPageLinkTargetTypeSchema = z.enum([
+  'software-entity',
+  'issue',
+  'goal',
+  'run',
+  'plan',
+  'decision',
+  'doc',
+])
+
 export const projectParamsSchema = z.strictObject({
   organizationId: z.string().trim().min(1),
   projectId: z.string().trim().min(1),

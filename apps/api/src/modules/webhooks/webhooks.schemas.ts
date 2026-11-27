@@ -65,6 +65,14 @@ export const webhookDeliveryParamsSchema = z.strictObject({
   deliveryId: z.string().trim().min(1),
 })
 
+export const webhookDeliveryStatusSchema = z.enum([
+  'pending',
+  'delivering',
+  'scheduled',
+  'delivered',
+  'failed',
+])
+
 export const listDeliveriesQuerySchema = z.strictObject({
   endpointId: z.string().trim().min(1).optional(),
   status: z.enum(['pending', 'delivered', 'failed']).optional(),

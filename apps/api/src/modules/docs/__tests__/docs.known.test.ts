@@ -664,7 +664,7 @@ describe('context integration', () => {
         unitKey: 'endpoint:apps/api/legacy-invoices',
         unitKind: 'endpoint',
         unitStatus: 'verified',
-        archivedAt: new Date('2026-11-18T18:20:00.000Z'),
+        archivedAt: 1795026000n,
         updatedAt: 1700000001n,
         sections: [],
       },

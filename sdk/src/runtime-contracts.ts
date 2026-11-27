@@ -54,6 +54,23 @@ export const modelCallSchema = z.object({
 })
 export type ModelCallContract = z.infer<typeof modelCallSchema>
 
+export const executionItemKindSchema = z.enum([
+  'tool_call',
+  'command',
+  'edit',
+  'mcp_call',
+  'model_call',
+  'approval',
+  'subagent',
+  'compaction',
+  'error',
+])
+export const executionItemStatusSchema = z.enum([
+  'in_progress',
+  'completed',
+  'failed',
+])
+
 export const executionItemSchema = z.object({
   object: z.literal('projects.execution-item'),
   id: z.string(),

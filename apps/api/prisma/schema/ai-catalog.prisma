@@ -76,6 +76,8 @@ model AiModel {
   recordClass        String   @default("canonical") @map("record_class")
   verificationStatus String   @default("unverified") @map("verification_status")
   capabilities       Json?
+  /// `capabilities.reasoning === true`, kept as a column so the catalog filter needs no JSON lookup.
+  supportsReasoning  Boolean  @default(false) @map("supports_reasoning")
   contextWindow      Int?     @map("context_window")
   maxOutputTokens    Int?     @map("max_output_tokens")
   releasedAt         BigInt?  @map("released_at")
@@ -255,6 +257,7 @@ model AiModelAlias {
   modelKey        String  @map("model_key")
   alias           String
   scope           String  @default("global")
+  /// NULL for global and harness aliases; required for `scope = 'tenant'` (enforced by `projects_ai_alias_scope_check`).
   tenantId        String? @map("tenant_id")
   tenantIdentity  String  @default("") @map("tenant_identity")
   harnessIdentity String  @default("") @map("harness_identity")
@@ -339,6 +342,7 @@ model AiCatalogSyncRun {
 // retroactively without rewriting raw execution identifiers.
 model AiModelObservation {
   id                    String  @id
+  /// NULL for global catalog observations; paired with `tenant_identity` by `projects_ai_observation_identity_check`.
   tenantId              String? @map("tenant_id")
   tenantIdentity        String  @default("") @map("tenant_identity")
   harnessIdentity       String  @default("") @map("harness_identity")

@@ -5,6 +5,21 @@ import {
   AI_ROUTE_KEY_MAX,
 } from '@876/projects/ai-runtime'
 
+export const aiCatalogSourceTypeSchema = z.enum([
+  'manual',
+  'provider-api',
+  'harness',
+  'aggregator',
+  'seed',
+  'runtime',
+])
+
+export const aiCatalogSyncRunStatusSchema = z.enum([
+  'running',
+  'completed',
+  'failed',
+])
+
 export const catalogParamsSchema = z.strictObject({
   organizationId: z.string().trim().min(1),
 })

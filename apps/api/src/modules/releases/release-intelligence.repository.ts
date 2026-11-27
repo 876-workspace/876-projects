@@ -28,7 +28,7 @@ export async function listVerificationsForCommit(
 ) {
   const or = [
     ...(commitSha
-      ? [{ toolchain: { path: ['commitSha'], equals: commitSha } }]
+      ? [{ commitSha }]
       : []),
     ...(verificationIds.length > 0 ? [{ id: { in: verificationIds } }] : []),
   ]
@@ -510,7 +510,7 @@ export async function retrieveNotesContextRelations(
             ]
           : []),
         ...(params.commitSha
-          ? [{ toolchain: { path: ['commitSha'], equals: params.commitSha } }]
+          ? [{ commitSha: params.commitSha }]
           : []),
         ...(deploymentVerificationIds.length > 0
           ? [{ id: { in: deploymentVerificationIds } }]

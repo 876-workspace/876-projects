@@ -6,6 +6,8 @@ import { z } from 'zod'
 
 import { validateExternalUrl } from '../coordination/index.js'
 
+export const projectTemplateKindSchema = z.enum(['project', 'issue'])
+
 export const DAY_SECONDS = 86400
 export const TEMPLATE_SCHEMA_VERSION = 1 as const
 

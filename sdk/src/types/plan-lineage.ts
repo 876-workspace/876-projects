@@ -19,6 +19,9 @@ export const actorProvenanceSchema = z.strictObject({
 })
 export type ActorProvenance = z.infer<typeof actorProvenanceSchema>
 
+/** The work target a plan supersession applies to. */
+export const planSupersedeTargetTypeSchema = z.enum(['project', 'issue', 'goal'])
+
 export const planSupersedeSchema = z.strictObject({
   predecessorIds: z
     .array(z.string().min(1))
@@ -29,9 +32,9 @@ export const planSupersedeSchema = z.strictObject({
       'Predecessors must be distinct.'
     )
     .describe('Existing predecessor Plan IDs linked to this target.'),
-  targetType: z
-    .enum(['project', 'issue', 'goal'])
-    .describe('Owning work target for this supersession.'),
+  targetType: planSupersedeTargetTypeSchema.describe(
+    'Owning work target for this supersession.'
+  ),
   targetId: z
     .string()
     .min(1)
@@ -62,7 +65,7 @@ export const planLineageSchema = z.object({
   projectId: z.string(),
   successorId: z.string(),
   predecessorIds: z.array(z.string()),
-  targetType: z.enum(['project', 'issue', 'goal']),
+  targetType: planSupersedeTargetTypeSchema,
   targetId: z.string(),
   reason: z.string().nullable(),
   provenance: actorProvenanceSchema,

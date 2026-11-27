@@ -54,6 +54,8 @@ model AutomationEvent {
   subjectType    String  @map("subject_type")
   subjectId      String  @map("subject_id")
   payload        Json    @default("{}")
+  /// The webhook or click delivery that produced the event; a retried delivery skips events it already wrote.
+  deliveryId     String? @map("delivery_id")
   causationDepth Int     @default(0) @map("causation_depth")
   attempts       Int     @default(0)
   claimedAt      BigInt? @map("claimed_at")
@@ -66,6 +68,7 @@ model AutomationEvent {
 
   @@index([tenantId, processedAt], map: "projects_aevents_tenant_processed_idx")
   @@index([tenantId, type, subjectType, subjectId], map: "projects_aevents_subject_idx")
+  @@index([tenantId, deliveryId])
   @@unique([tenantId, id])
   @@map("projects_automation_events")
 }
@@ -104,8 +107,10 @@ model Notification {
   id          String  @id
   tenantId    String  @map("tenant_id")
   userId      String  @map("user_id")
+  // @schema-check-ignore state-check: open notification kind (automation rules and extensions emit custom kinds; unknown kinds are always delivered)
   kind        String
   title       String
+  // @schema-check-ignore state-check: cross-module and extension-extensible notification subject type
   subjectType String? @map("subject_type")
   subjectId   String? @map("subject_id")
   readAt      BigInt? @map("read_at")

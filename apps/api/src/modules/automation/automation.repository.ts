@@ -26,6 +26,7 @@ export type OutboxEventData = {
   subjectType: string
   subjectId: string
   payload: Prisma.InputJsonValue
+  deliveryId?: string | null
   causationDepth: number
   createdAt: bigint
 }

@@ -249,10 +249,15 @@ export const guidanceRevisionSchema = guidanceRevisionInputSchema
     stats: guidanceStatsSchema.optional(),
   })
   .loose()
+export const guidanceArtifactStatusSchema = z.enum([
+  'draft',
+  'published',
+  'retired',
+])
 const guidanceArtifactObjectSchema = guidanceArtifactInputObjectSchema.extend({
   id: z.string(),
   scopeKey: z.string().default('system:*'),
-  status: z.enum(['draft', 'published', 'retired']),
+  status: guidanceArtifactStatusSchema,
   managedBy: z.enum(['seed', 'console']),
   stableRevisionId: z.string().nullable(),
   canaryRevisionId: z.string().nullable(),

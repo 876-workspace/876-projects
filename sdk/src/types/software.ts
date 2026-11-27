@@ -385,6 +385,14 @@ export type SoftwareBindingReviewInput = z.infer<
   typeof softwareBindingReviewInputSchema
 >
 
+export const reconcileChangedPathStatusSchema = z.enum([
+  'added',
+  'modified',
+  'deleted',
+  'renamed',
+  'renamed-edited',
+])
+
 export const softwareReconcileInputSchema = z.strictObject({
   runId: z.string().min(1),
   sourceRef: z.string().min(1).max(200),
@@ -413,13 +421,7 @@ export const softwareReconcileInputSchema = z.strictObject({
             z.strictObject({
               path: z.string().min(1).max(1024),
               oldPath: z.string().min(1).max(1024).optional(),
-              status: z.enum([
-                'added',
-                'modified',
-                'deleted',
-                'renamed',
-                'renamed-edited',
-              ]),
+              status: reconcileChangedPathStatusSchema,
             })
           )
           .max(5000),
@@ -433,8 +435,23 @@ export const softwareReconcileInputSchema = z.strictObject({
   behaviorChange: z.boolean().optional(),
 })
 
+export const repositoryChangedPathStatusSchema = z.enum([
+  ...reconcileChangedPathStatusSchema.options,
+  'removed',
+])
 export const docsHealthSchema = z.enum(['clean', 'needs-attention', 'failing'])
 export type DocsHealth = z.infer<typeof docsHealthSchema>
+export const runDocsStatusSchema = z.enum([
+  'pending',
+  'clean',
+  'needs-attention',
+  'failing',
+])
+export const softwareEntityLinkDocsStatusSchema = z.enum([
+  'open',
+  'resolved',
+  'no-impact',
+])
 
 export const softwareReconcileResultSchema = z.object({
   object: z.literal('projects.software-reconciliation'),

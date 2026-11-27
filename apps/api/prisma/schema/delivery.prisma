@@ -84,6 +84,10 @@ model Run {
   result                  String?
   completionSummary       String?  @map("completion_summary")
   trackingPolicySnapshot  String?  @map("tracking_policy_snapshot")
+  /// `trackingPolicySnapshot.verificationPolicy`, pinned at creation so health checks need no JSON parsing.
+  verificationPolicy      String?  @map("verification_policy")
+  /// What finalization did to the Issue (`completed`, `blocked`, `unchanged`); null until finalized.
+  finalizationIssueLifecycle String? @map("finalization_issue_lifecycle")
   waitReason              String?  @map("wait_reason")
   waitExpectedUntil       BigInt?  @map("wait_expected_until")
   summary                 String? // one-line goal for the run picker and run card
@@ -169,6 +173,7 @@ model RunDispatchItem {
   dependsOn         Json @default("[]") @map("depends_on")
   spec              Json
   policy            Json
+  // @schema-check-ignore state-check: retired zero-code dispatch queue table scheduled for Phase 5 removal (census OD-15)
   state             String @default("queued")
   attemptCount      Int @default(0) @map("attempt_count")
   leaseId           String? @map("lease_id")
@@ -194,6 +199,7 @@ model RunDispatchAttempt {
   attemptNumber  Int @map("attempt_number")
   leaseId        String @map("lease_id")
   executionId    String? @map("execution_id")
+  // @schema-check-ignore state-check: retired zero-code dispatch queue table scheduled for Phase 5 removal (census OD-15)
   status         String @default("running")
   harness        String
   modelProfile   String? @map("model_profile")
@@ -532,6 +538,7 @@ model Execution {
   sourceRef             String? @map("source_ref")
   modelProviderKey      String? @map("model_provider_key")
   gatewayProviderKey    String? @map("gateway_provider_key")
+  // @schema-check-ignore state-check: stores '' for untyped sessions and accepts arbitrary subagent/harness role labels alongside canonical roles
   role                  String
   harnessKey            String? @map("harness_key")
   harnessVersion        String? @map("harness_version")
@@ -794,9 +801,11 @@ model GoalReconciliationMapping {
   legacyGoalId     String  @map("legacy_goal_id")
   batchId          String  @map("batch_id")
   classification   String
+  // @schema-check-ignore state-check: retired zero-code migration table scheduled for Phase 5 removal (census OD-15)
   destinationKind  String? @map("destination_kind")
   destinationIds   Json?   @map("destination_ids")
   movedIssueIds    Json?   @map("moved_issue_ids")
+  // @schema-check-ignore state-check: retired zero-code migration table scheduled for Phase 5 removal (census OD-15)
   status           String  @default("proposed")
   reviewedByUserId String? @map("reviewed_by_user_id")
   appliedAt        BigInt? @map("applied_at")
@@ -1068,19 +1077,27 @@ model AgentLimitSnapshot {
   /// The quota a set of models shares on this harness (`claude`, `argon`); an open string.
   bucket              String
   /// An open string: `five_hour`, `daily`, `weekly`, `weekly_model`, `monthly`, `credits`, `balance`, etc.
+  // @schema-check-ignore state-check: provider-reported open quota window kind
   windowKind          String  @map("window_kind")
   windowMinutes       Int?    @map("window_minutes")
   /// Open limit scope: `account`, `model`, `model_family`, `tool`, `pool`, etc.
+  // @schema-check-ignore state-check: provider-reported open quota scope
   scope               String  @default("account")
   scopeModel          String? @map("scope_model")
   rawId               String? @map("raw_id")
   unit                String?
+  /// A reported measurement in `unit` (tokens, credits, requests); only shown and turned into a percentage, never summed or billed.
+  // @schema-check-ignore float: reported quota measurement, never summed or billed
   used                Float?
+  /// The reported quota in `unit`; a measurement only, never summed or billed.
+  // @schema-check-ignore float: reported quota measurement, never summed or billed
   limit               Float?
   /// `available` or `exhausted`; `presumed-available` is derived when a reset time passes.
   state               String  @default("available")
   /// `t3`, `reader`, `reported`, `probed`, `error`, `inferred`, or `manual`.
   provenance          String  @default("reported")
+  /// Percentage of the quota used, as reported or derived from `used`/`limit`; a measurement, never summed or billed.
+  // @schema-check-ignore float: usage percentage is a measurement, never summed or billed
   usedPercent         Float?  @map("used_percent")
   /// `high`, `medium`, or `low`.
   confidence          String  @default("medium")
@@ -1109,6 +1126,7 @@ model ExecutionReport {
   summary            String  @default("")
   bodyMarkdown       String  @map("body_markdown")
   sourceRef          String? @map("source_ref")
+  // @schema-check-ignore state-check: free-form optional report artifact label (z.string().min(1).max(100))
   artifactType       String? @map("artifact_type")
   artifactMetadata   Json?   @map("artifact_metadata")
   supersedesReportId String? @map("supersedes_report_id")
@@ -1194,6 +1212,8 @@ model Verification {
   startedAt          BigInt? @map("started_at")
   finishedAt         BigInt? @map("finished_at")
   toolchain          Json?
+  /// `toolchain.commitSha`, kept as a column so release evidence can find a commit's checks without a JSON lookup.
+  commitSha          String?  @map("commit_sha")
   metadata           Json?
   outputDigest       String? @map("output_digest")
   createdAt          BigInt  @map("created_at")
@@ -1212,6 +1232,7 @@ model Verification {
   @@index([tenantId, briefId])
   @@index([tenantId, executionId])
   @@index([tenantId, stepId])
+  @@index([tenantId, commitSha])
   @@map("projects_verifications")
 }
 

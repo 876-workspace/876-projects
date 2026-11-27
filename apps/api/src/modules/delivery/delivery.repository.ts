@@ -288,6 +288,7 @@ export async function createNumberedRun(
     result: string | null
     completionSummary: string | null
     trackingPolicySnapshot?: string | null
+    verificationPolicy?: string | null
     createdAt: bigint
     updatedAt: bigint
   },
@@ -4045,6 +4046,7 @@ export async function createCheck(params: {
     return tx.verification.create({
       data: {
         ...rest,
+        commitSha: toolchainCommitSha(toolchain),
         toolchain:
           toolchain === null || toolchain === undefined
             ? Prisma.DbNull
@@ -4052,6 +4054,13 @@ export async function createCheck(params: {
       },
     })
   })
+}
+
+/** The commit a check ran against, from its toolchain record. */
+function toolchainCommitSha(toolchain: unknown): string | null {
+  if (typeof toolchain !== 'object' || toolchain === null) return null
+  const sha = (toolchain as Record<string, unknown>)['commitSha']
+  return typeof sha === 'string' && sha.length > 0 ? sha : null
 }
 
 export async function updateCheck(
@@ -4093,6 +4102,7 @@ export async function updateCheck(
         ...(command !== undefined ? { command: command ?? '' } : {}),
         ...(toolchain !== undefined
           ? {
+              commitSha: toolchainCommitSha(toolchain),
               toolchain:
                 toolchain === null
                   ? Prisma.DbNull

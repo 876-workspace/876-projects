@@ -1,5 +1,13 @@
 import { z } from 'zod'
 
+export const commentActorTypeSchema = z.enum([
+  'user',
+  'agent',
+  'system',
+  'integration',
+  'untrusted-external',
+])
+
 export const organizationParamsSchema = z.strictObject({
   organizationId: z.string().trim().min(1),
 })

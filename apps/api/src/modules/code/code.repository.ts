@@ -1,8 +1,12 @@
+import type { z } from 'zod'
 import { Prisma } from '../../db/generated/prisma/client.js'
 import { prisma } from '../../db/index.js'
 import { generateId } from '../../platform/ids.js'
 import { nowUnixSeconds } from '../../platform/timestamps.js'
-import type { PullRequestSnapshot } from './code.events.js'
+import type {
+  PullRequestSnapshot,
+  githubWebhookEventKindSchema,
+} from './code.events.js'
 import type { PullRequestTrigger } from '../development-links/index.js'
 import { derivePullRequestTriggers } from './code.triggers.js'
 import { computeChecksRollup, computeReviewRollup } from './code.rollup.js'
@@ -10,19 +14,7 @@ import { computeChecksRollup, computeReviewRollup } from './code.rollup.js'
 const now = () => BigInt(nowUnixSeconds())
 const RETENTION_SECONDS = 30 * 24 * 60 * 60
 
-export type ReceiptKind =
-  | 'issues'
-  | 'pull-request-merged'
-  | 'pull-request-updated'
-  | 'push-updated'
-  | 'pull-request-review'
-  | 'check'
-  | 'deployment-status'
-  | 'installation'
-  | 'installation-repositories'
-  | 'repository'
-  | 'issue-comment'
-  | 'pull-request-comment'
+export type ReceiptKind = z.infer<typeof githubWebhookEventKindSchema>
 
 /* Webhook receipts: the durable queue, lease and retry. */
 

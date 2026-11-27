@@ -285,7 +285,7 @@ it('excludes archived pages in evaluateRunDocs and docsPublishedByExecution', as
     unitStatus: 'verified',
     sourceAnchors: [{ path: 'src/users.routes.ts' }],
     publishedRevisionId: 'rev_1',
-    archivedAt: new Date('2026-11-18T18:20:00.000Z'),
+    archivedAt: 1795026000n,
     updatedAt: 300n,
     sections: [],
   }

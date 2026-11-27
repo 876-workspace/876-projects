@@ -1,6 +1,7 @@
 import { z } from 'zod'
 
 export const EVENT_KINDS = ['event', 'meeting'] as const
+export const projectEventLinkKindSchema = z.enum(EVENT_KINDS)
 export const ATTENDEE_RESPONSES = [
   'invited',
   'accepted',

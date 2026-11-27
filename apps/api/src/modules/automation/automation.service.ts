@@ -84,6 +84,8 @@ export async function appendOutboxEvent(
       'work-item' | 'goal' | 'time-entry' | 'budget' | 'custom-record'
     subjectId: string
     payload: Record<string, unknown>
+    /** The delivery that produced the event, for retry de-duplication. */
+    deliveryId?: string | null
     causationDepth?: number
   }
 ): Promise<void> {
@@ -94,6 +96,11 @@ export async function appendOutboxEvent(
     subjectType: input.subjectType,
     subjectId: input.subjectId,
     payload: toJson(input.payload),
+    deliveryId:
+      input.deliveryId ??
+      (typeof input.payload['deliveryId'] === 'string'
+        ? input.payload['deliveryId']
+        : null),
     causationDepth: input.causationDepth ?? 0,
     createdAt: now(),
   })

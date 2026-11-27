@@ -19,6 +19,8 @@ model SoftwareEntity {
   parentEntityId       String?  @map("parent_entity_id")
   docPageId            String?  @map("doc_page_id")
   attributes           Json?
+  /// For `area` entities created by docs init: the documented module's key.
+  moduleKey            String?  @map("module_key")
   clientVisible        Boolean  @default(false) @map("client_visible")
   revision             Int      @default(1)
   createdByUserId      String?  @map("created_by_user_id")
@@ -49,6 +51,7 @@ model SoftwareEntity {
   @@unique([tenantId, projectId, slug])
   @@index([tenantId, projectId, kind])
   @@index([tenantId, projectId, parentEntityId])
+  @@index([tenantId, projectId, moduleKey])
   @@index([tenantId, projectId, reviewState])
   @@index([tenantId, parentEntityId])
   @@map("projects_software_entities")
@@ -104,12 +107,14 @@ model SoftwareBinding {
   locator             String
   identityKey         String  @map("identity_key")
   symbolName          String? @map("symbol_name")
+  // @schema-check-ignore state-check: language- and parser-specific code symbol kind (open string)
   symbolKind          String? @map("symbol_kind")
   language            String?
   // M10: the observed contract fingerprint (fp1-prefixed) of the contract
   // this binding carries, so the Docs resolver can compare stored versus
   // current without re-deriving the contract.
   contractFingerprint String? @map("contract_fingerprint")
+  // @schema-check-ignore state-check: extensible collector/contract fingerprint type string
   fingerprintType     String? @map("fingerprint_type")
   fingerprintSource   String? @map("fingerprint_source")
   createdAt           BigInt  @map("created_at")

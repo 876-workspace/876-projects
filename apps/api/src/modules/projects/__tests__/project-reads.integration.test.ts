@@ -161,7 +161,7 @@ describe.runIf(process.env.PROJECTS_PROJECT_DB_TESTS === '1')(
           mode: 'reference',
           audience: 'developer',
           entityId,
-          unitKind: 'service',
+          unitKind: 'module',
           unitStatus: 'verified',
           ...stamp,
         },

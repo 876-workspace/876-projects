@@ -171,7 +171,6 @@ describe.runIf(process.env.PROJECTS_PLANS_DB_TESTS === '1')(
         where: { id: created.id },
       })
       expect(row.contentJson).toBeNull()
-      expect(row.contentSchemaVersion).toBeNull()
     })
 
     it('rejects Plan-only blocks and notifies only added mentions on edit', async () => {
