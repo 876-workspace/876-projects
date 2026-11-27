@@ -9,13 +9,16 @@ import { requireInternalKeyOrSession } from '../../http/session-auth.js'
 import {
   attachOrganizationProjectScope,
   requireProjectAccessByMethod,
+  requireProjectAccessVia,
 } from '../software/project-access.js'
 import {
+  guardAccessRequest,
   guardBrief,
   guardCleanupReceipt,
   guardCriterion,
   guardDecision,
   guardDelegationBody,
+  guardDelegationToken,
   guardDependency,
   guardExecution,
   guardIssue,
@@ -231,7 +234,17 @@ export function createDeliveryRouter(): Router {
   )
   router.post(
     '/delivery/repositories/:repositoryId/projects',
-    [requireInternalKey, requireModules('delivery')],
+    [
+      requireInternalKey,
+      requireModules('delivery'),
+      requireProjectAccessVia(
+        async (req) => {
+          const pid = (req.body as { projectId?: unknown } | undefined)?.projectId
+          return typeof pid === 'string' && pid.trim() ? pid.trim() : null
+        },
+        'write'
+      ),
+    ],
     controller.linkProjectRepository
   )
   router.delete(
@@ -533,7 +546,11 @@ export function createDeliveryRouter(): Router {
   )
   router.get(
     '/delivery/usage/summary',
-    [requireInternalKey, requireModules('delivery')],
+    [
+      requireInternalKey,
+      requireModules('delivery'),
+      attachOrganizationProjectScope(),
+    ],
     controller.usageSummary
   )
   router.post(
@@ -670,6 +687,7 @@ export function createDeliveryRouter(): Router {
         permission: 'settings.edit',
         module: 'delivery',
       }),
+      guardAccessRequest,
     ],
     controller.retrieveAccessRequest
   )
@@ -680,6 +698,7 @@ export function createDeliveryRouter(): Router {
         permission: 'settings.edit',
         module: 'delivery',
       }),
+      guardAccessRequest,
     ],
     controller.decideAccessRequest
   )
@@ -691,13 +710,13 @@ export function createDeliveryRouter(): Router {
   )
   router.post(
     '/delivery/delegation-tokens/:tokenId/revoke',
-    [requireInternalKey, requireModules('delivery')],
+    [requireInternalKey, requireModules('delivery'), guardDelegationToken],
     delegationRateLimit('revoke'),
     controller.revokeDelegationToken
   )
   router.post(
     '/delivery/delegation-tokens/:tokenId/refresh',
-    [requireInternalKey, requireModules('delivery')],
+    [requireInternalKey, requireModules('delivery'), guardDelegationToken],
     controller.refreshDelegationToken
   )
   router.post(

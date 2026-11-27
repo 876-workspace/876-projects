@@ -502,6 +502,7 @@ export async function completeRun(
             userId: humanUserId,
             executionId: null,
             delegatedProjectId: null,
+            organizationId,
           }
         : body.finalizingExecutionId
           ? {
@@ -509,12 +510,14 @@ export async function completeRun(
               userId: null,
               executionId: body.finalizingExecutionId,
               delegatedProjectId: result.data.projectId,
+              organizationId,
             }
           : {
               kind: 'service' as const,
               userId: null,
               executionId: null,
               delegatedProjectId: null,
+              organizationId,
             }
       if (body.behaviourChanges?.length) {
         for (const change of body.behaviourChanges) {

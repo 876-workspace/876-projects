@@ -3,15 +3,22 @@ import { Router, type NextFunction, type Request, type RequestHandler, type Resp
 
 import { requireInternalKey } from '../../http/internal-auth.js'
 import { sendProjectsError, sendProjectsResult } from '../../http/result.js'
-import { SessionIdentityUnavailable } from '../../platform/identity-unavailable.js'
 import {
   attachOrganizationProjectScope,
+  canReadSharedScope,
+  effectiveTeamPrincipal,
+  isEffectiveAdmin,
+  isPlainService,
   requireProjectAccessByMethod,
   requireProjectAccessVia,
   resolveProjectActor,
   resolveProjectScope,
+  sendAccessFailure,
 } from '../software/project-access.js'
-import { TeamOperationError } from '../teams/index.js'
+import {
+  canEditTeamIssue,
+  canReadTeamIssue,
+} from '../teams/index.js'
 import * as tenants from '../tenants/index.js'
 import * as cycles from './cycles.controller.js'
 import * as cyclesRepository from './cycles.repository.js'
@@ -72,10 +79,7 @@ const guardOptionalBodyProjectWrite: RequestHandler = async (
       return sendProjectsResult(res, { data: null, error: checked.error })
     next()
   } catch (error) {
-    if (error instanceof SessionIdentityUnavailable)
-      return sendProjectsError(res, 'projects/identity-unavailable')
-    if (error instanceof TeamOperationError)
-      return sendProjectsError(res, error.code)
+    if (sendAccessFailure(res, error)) return
     next(error)
   }
 }
@@ -89,29 +93,53 @@ const guardCycle: RequestHandler = async (
     const organizationId = String(req.params.organizationId ?? '')
     const tenant = await tenants.resolveTenant(organizationId)
     if (!tenant) return next()
+    const actor = await resolveProjectActor(req, res, tenant.id)
+    if (isPlainService(actor)) {
+      if (
+        actor.operatorRead &&
+        req.method !== 'GET' &&
+        req.method !== 'HEAD'
+      ) {
+        return sendProjectsError(res, 'projects/forbidden')
+      }
+      return next()
+    }
     const cycle = await cyclesRepository.retrieveCycle(
       tenant.id,
       String(req.params.id ?? '')
     )
-    if (!cycle?.projectId) return next()
-    const actor = await resolveProjectActor(req, res, tenant.id)
+    if (!cycle) return sendProjectsError(res, 'projects/cycle-not-found')
     const access =
       req.method === 'GET' || req.method === 'HEAD' ? 'read' : 'write'
-    const checked = await resolveProjectScope(
-      organizationId,
-      cycle.projectId,
-      actor,
-      access,
-      { notFoundCode: 'projects/cycle-not-found' }
-    )
-    if (checked.error)
-      return sendProjectsResult(res, { data: null, error: checked.error })
+    if (cycle.projectId) {
+      const checked = await resolveProjectScope(
+        organizationId,
+        cycle.projectId,
+        actor,
+        access,
+        { notFoundCode: 'projects/cycle-not-found' }
+      )
+      if (checked.error)
+        return sendProjectsResult(res, { data: null, error: checked.error })
+      return next()
+    }
+    // Team-only / workspace cycle (`projectId = null`): hidden from guests, denied users, and project-scoped workers.
+    if (!canReadSharedScope(actor)) {
+      return sendProjectsError(res, 'projects/cycle-not-found')
+    }
+    const principal = effectiveTeamPrincipal(actor)
+    if (cycle.teamId && !isEffectiveAdmin(actor)) {
+      // A team-only cycle needs a Team principal that can see the team.
+      const ok =
+        principal !== null &&
+        (access === 'read'
+          ? await canReadTeamIssue(principal, cycle.teamId)
+          : await canEditTeamIssue(principal, cycle.teamId))
+      if (!ok) return sendProjectsError(res, 'projects/cycle-not-found')
+    }
     next()
   } catch (error) {
-    if (error instanceof SessionIdentityUnavailable)
-      return sendProjectsError(res, 'projects/identity-unavailable')
-    if (error instanceof TeamOperationError)
-      return sendProjectsError(res, error.code)
+    if (sendAccessFailure(res, error)) return
     next(error)
   }
 }

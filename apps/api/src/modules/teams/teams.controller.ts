@@ -155,7 +155,7 @@ export const listManageable = teamEndpoint(async (req, res) => {
   }
   return sendProjectsList(res, rows.map(serializeTeam), req.baseUrl)
 })
-export const peopleProjection = teamEndpoint(async (_req, res) => {
+export const peopleProjection = teamEndpoint(async (req, res) => {
   const { principal, people } = teamContext(res)
   if (!principal.permissions.includes('members.view'))
     return sendProjectsError(res, 'projects/forbidden')
@@ -220,15 +220,66 @@ export const peopleProjection = teamEndpoint(async (_req, res) => {
           tenantId: principal.tenantId,
           membershipId: { in: membershipIds },
         },
-        include: { project: { select: { id: true, name: true } } },
+        include: {
+          project: { select: { id: true, name: true, visibility: true } },
+        },
         orderBy: [{ membershipId: 'asc' }, { createdAt: 'asc' }],
       })
     : []
+  let visibleProjectRows = projectRows
+  if (projectRows.length > 0) {
+    const {
+      evaluateProjectAccess,
+      getAccessibleProjectScope,
+      resolveProjectActor,
+    } = await import('../software/project-access.js')
+    const actor = await resolveProjectActor(req, res, principal.tenantId)
+    if (
+      'project' in repository.prisma &&
+      typeof (repository.prisma as { project?: { findMany?: unknown } }).project
+        ?.findMany === 'function'
+    ) {
+      const scope = await getAccessibleProjectScope(principal.tenantId, actor)
+      if (!scope.unrestricted) {
+        visibleProjectRows = projectRows.filter((row) =>
+          scope.readableIds.has(row.project.id)
+        )
+      }
+    } else {
+      const callerRoleByProject = new Map<string, string>()
+      for (const row of projectRows) {
+        if (row.membershipId === principal.membershipId) {
+          callerRoleByProject.set(row.project.id, row.role)
+        }
+      }
+      const allowedProjectIds = new Set<string>()
+      const seen = new Set<string>()
+      for (const row of projectRows) {
+        if (seen.has(row.project.id)) continue
+        seen.add(row.project.id)
+        const visibility =
+          (row.project as { visibility?: string }).visibility ?? 'organization'
+        const decision = await evaluateProjectAccess(
+          { id: row.project.id, tenantId: principal.tenantId, visibility },
+          actor,
+          'read',
+          {
+            rosterRole: callerRoleByProject.get(row.project.id) ?? null,
+            teamIds: [],
+          }
+        )
+        if (decision.allowed) allowedProjectIds.add(row.project.id)
+      }
+      visibleProjectRows = projectRows.filter((row) =>
+        allowedProjectIds.has(row.project.id)
+      )
+    }
+  }
   const projectsByMembership = new Map<
     string,
     Array<{ id: string; name: string; role: string }>
   >()
-  for (const row of projectRows) {
+  for (const row of visibleProjectRows) {
     const rowMembershipId = row.membershipId ?? ''
     const values = projectsByMembership.get(rowMembershipId) ?? []
     values.push({

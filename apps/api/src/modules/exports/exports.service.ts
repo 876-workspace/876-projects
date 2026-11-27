@@ -2,9 +2,11 @@ import type { ProjectsError } from '../../http/errors.js'
 import { getLogger } from '../../platform/logger.js'
 import * as issues from '../issues/index.js'
 import { toCsv } from '../reports/index.js'
-import type {
-  AccessibleProjectScope,
-  KnowledgeActor,
+import {
+  type AccessibleProjectScope,
+  canReadSharedScope,
+  type KnowledgeActor,
+  readableTeamIdsFor,
 } from '../software/project-access.js'
 import * as time from '../time/index.js'
 import type {
@@ -40,14 +42,15 @@ export async function buildWorkItemsCsv(
   ]
   const rows: Array<Array<string | number | null>> = []
   const scope = access.scope
+  const readableTeamIds =
+    scope && !scope.unrestricted
+      ? await readableTeamIdsFor(access.actor)
+      : undefined
   const idScope =
     scope && !scope.unrestricted
       ? {
           readableProjectIds: [...scope.readableIds],
-          allowUnassignedWorkspace:
-            !access.actor?.denied &&
-            !access.actor?.delegatedProjectId &&
-            (access.actor?.memberType ?? 'member') === 'member',
+          allowUnassignedWorkspace: canReadSharedScope(access.actor),
         }
       : null
   let startingAfter: string | undefined
@@ -58,7 +61,7 @@ export async function buildWorkItemsCsv(
       ...(startingAfter ? { starting_after: startingAfter } : {}),
     }
     const result = idScope
-      ? await issues.list(organizationId, issueQuery, undefined, idScope)
+      ? await issues.list(organizationId, issueQuery, readableTeamIds, idScope)
       : await issues.list(organizationId, issueQuery)
     if (result.error) return { error: result.error }
     for (const item of result.data.items) {
@@ -94,10 +97,7 @@ export async function buildTimeEntriesCsv(
   access: ExportAccessContext = {}
 ): Promise<{ csv: string; count: number } | { error: ProjectsError }> {
   const scope = access.scope
-  const allowUnassigned =
-    !access.actor?.denied &&
-    !access.actor?.delegatedProjectId &&
-    (access.actor?.memberType ?? 'member') === 'member'
+  const allowUnassigned = canReadSharedScope(access.actor)
   const result = await time.listTimeEntries(organizationId, {
     ...(query.projectId ? { projectId: query.projectId } : {}),
     ...(query.userId ? { userId: query.userId } : {}),

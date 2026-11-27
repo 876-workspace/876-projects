@@ -8,9 +8,11 @@ import type { ServiceResult } from '../../http/result.js'
 import { list as listIssues } from '../issues/index.js'
 import { list as listProjects } from '../projects/index.js'
 import { listExecutionReports } from '../delivery/index.js'
-import type {
-  AccessibleProjectScope,
-  KnowledgeActor,
+import {
+  type AccessibleProjectScope,
+  canReadSharedScope,
+  type KnowledgeActor,
+  readableTeamIdsFor,
 } from '../software/project-access.js'
 import { listWorkflowStates } from '../work-structure/index.js'
 
@@ -58,16 +60,17 @@ export async function retrieveHomeDashboard(
   } as const
 
   const scope = access.scope
+  const readableTeamIds =
+    scope && !scope.unrestricted
+      ? await readableTeamIdsFor(access.actor)
+      : undefined
   const issueScope =
     scope && !scope.unrestricted
       ? {
           readableProjectIds: [...scope.readableIds],
-          allowUnassignedWorkspace:
-            !access.actor?.denied &&
-            !access.actor?.delegatedProjectId &&
-            (access.actor?.memberType ?? 'member') === 'member',
+          allowUnassignedWorkspace: canReadSharedScope(access.actor),
         }
-      : {}
+      : undefined
 
   const [issuesResult, mineResult, projectsResult, reportsResult] =
     await Promise.all([
@@ -79,8 +82,8 @@ export async function retrieveHomeDashboard(
               limit: ISSUE_LIMIT,
               order: 'updated',
             },
-            undefined,
-            issueScope
+            readableTeamIds,
+            issueScope ?? {}
           )
         : Promise.resolve(emptyIssues),
       issuesEnabled
@@ -92,8 +95,8 @@ export async function retrieveHomeDashboard(
               limit: ISSUE_LIMIT,
               order: 'priority',
             },
-            undefined,
-            issueScope
+            readableTeamIds,
+            issueScope ?? {}
           )
         : Promise.resolve(emptyIssues),
       projectsEnabled
@@ -104,10 +107,14 @@ export async function retrieveHomeDashboard(
           )
         : Promise.resolve(emptyProjects),
       query.includeDelivery
-        ? listExecutionReports(organizationId, {
-            status: 'final',
-            limit: REPORTS_LIMIT,
-          })
+        ? listExecutionReports(
+            organizationId,
+            {
+              status: 'final',
+              limit: REPORTS_LIMIT,
+            },
+            scope && !scope.unrestricted ? [...scope.readableIds] : undefined
+          )
         : Promise.resolve({
             data: { items: [], hasMore: false, totalCount: 0 },
             error: null,

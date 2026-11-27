@@ -31,6 +31,27 @@ vi.mock('../../tenants/index.js', () => ({
 vi.mock('../../tenants/tenants.repository.js', () => ({
   retrieveByOrganization: vi.fn(async () => ({ id: 't1' })),
 }))
+vi.mock('../../projects/projects.repository.js', () => ({
+  retrieve: vi.fn(async (_tenantId: string, projectId: string) => ({
+    id: projectId,
+    tenantId: 't1',
+    key: 'PRJ',
+    visibility: 'organization',
+  })),
+  retrieveByKey: vi.fn(async (_tenantId: string, projectRef: string) => ({
+    id: projectRef,
+    tenantId: 't1',
+    key: 'PRJ',
+    visibility: 'organization',
+  })),
+}))
+vi.mock('../../../db/index.js', () => ({
+  prisma: {
+    tenant: { findUnique: vi.fn(async () => ({ organizationId: 'org1' })) },
+    projectMember: { findMany: vi.fn(async () => []) },
+    projectTeam: { findMany: vi.fn(async () => []) },
+  },
+}))
 vi.mock('../teams.repository.js', () => ({
   listForPrincipal: vi.fn(async () => []),
   prisma: {

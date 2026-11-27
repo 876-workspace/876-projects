@@ -2,6 +2,7 @@ import type { Request, Response } from 'express'
 import { z } from 'zod'
 import { sendProjectsResult } from '../../http/result.js'
 import { getSessionUserId } from '../../http/session-auth.js'
+import { getRequestProjectAccessScope } from '../software/project-access.js'
 import {
   createCorrectionSchema,
   escapedDefectRecordSchema,
@@ -65,7 +66,14 @@ const listFindingsQuery = z.object({
 export async function listFindings(req: Request, res: Response) {
   const organizationId = req.params.organizationId
   const query = listFindingsQuery.parse(req.query)
-  const result = await service.listFindings(organizationId, query)
+  const scope = getRequestProjectAccessScope(res)
+  const readableProjectIds =
+    scope && !scope.unrestricted ? [...scope.readableIds] : undefined
+  const result = await service.listFindings(
+    organizationId,
+    query,
+    readableProjectIds
+  )
   return sendProjectsResult(res, result)
 }
 
@@ -102,27 +110,39 @@ export async function classifyReport(req: Request, res: Response) {
 
 export async function quality(req: Request, res: Response) {
   const query = modelQualityQuerySchema.parse(req.query)
+  const scope = getRequestProjectAccessScope(res)
+  const readableProjectIds =
+    scope && !scope.unrestricted ? [...scope.readableIds] : undefined
   const result = await qualityService.modelQuality(
     req.params.organizationId,
-    query
+    query,
+    readableProjectIds
   )
   return sendProjectsResult(res, result)
 }
 
 export async function unreviewed(req: Request, res: Response) {
   const query = unreviewedQuerySchema.parse(req.query)
+  const scope = getRequestProjectAccessScope(res)
+  const readableProjectIds =
+    scope && !scope.unrestricted ? [...scope.readableIds] : undefined
   const result = await qualityService.unreviewedExecutions(
     req.params.organizationId,
-    query
+    query,
+    readableProjectIds
   )
   return sendProjectsResult(res, result)
 }
 
 export async function patterns(req: Request, res: Response) {
   const query = findingPatternsQuerySchema.parse(req.query)
+  const scope = getRequestProjectAccessScope(res)
+  const readableProjectIds =
+    scope && !scope.unrestricted ? [...scope.readableIds] : undefined
   const result = await patternsService.findingPatterns(
     req.params.organizationId,
-    query
+    query,
+    readableProjectIds
   )
   return sendProjectsResult(res, result)
 }

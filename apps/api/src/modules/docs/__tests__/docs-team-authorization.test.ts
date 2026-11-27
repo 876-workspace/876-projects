@@ -178,6 +178,9 @@ describe('Docs unified project access authorization', () => {
     expect(adminOk.status).toBe(200)
 
     prisma.projectMember.findFirst.mockResolvedValue({ role: 'viewer' })
+    prisma.projectMember.findMany.mockResolvedValue([
+      { projectId: 'prj_1', role: 'viewer' },
+    ])
     const viewerRead = await request('/org_1/projects/alpha/docs/pages', 'GET', 'usr_1')
     expect(viewerRead.status).toBe(200)
     const viewerWrite = await request(

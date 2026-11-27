@@ -1566,20 +1566,47 @@ export async function end(
   }
   return result
 }
+/** Drops sessions on Projects outside `readableIds`, at every depth of the tree. */
+function sessionsInScope(
+  sessions: AgentSession[],
+  readableIds: ReadonlySet<string>
+): AgentSession[] {
+  return sessions
+    .filter(
+      (session) => !session.projectId || readableIds.has(session.projectId)
+    )
+    .map((session) =>
+      session.children?.length
+        ? {
+            ...session,
+            children: sessionsInScope(session.children, readableIds),
+          }
+        : session
+    )
+}
+
+/**
+ * Lists the agent session tree. `readableProjectIds`, when set, limits it to
+ * the caller's readable Projects before the limit is applied.
+ */
 export async function list(
   organizationId: string,
-  query: ListAgentSessionsQuery = {}
+  query: ListAgentSessionsQuery = {},
+  readableProjectIds?: ReadonlySet<string>
 ) {
   let endedIds: string[] = []
   let ownerTenantId = ''
   const result = await execute(organizationId, async (tx, tenantId) => {
     ownerTenantId = tenantId
     endedIds = await repository.reconcile(tx, tenantId, now())
-    const roots = await treeWithReports(
+    const tree = await treeWithReports(
       tx,
       tenantId,
       await repository.list(tx, tenantId)
     )
+    const roots = readableProjectIds
+      ? sessionsInScope(tree, readableProjectIds)
+      : tree
     const matches = (session: AgentSession): boolean =>
       (!query.projectId || session.projectId === query.projectId) &&
       (!query.harness || session.identity.harness.value === query.harness) &&

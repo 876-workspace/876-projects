@@ -15,13 +15,40 @@ const projectSelect = {
   archivedAt: true,
 } as const
 
+function linksWhere(
+  tenantId: string,
+  initiativeId: string,
+  readableProjectIds?: readonly string[]
+) {
+  return {
+    tenantId,
+    initiativeId,
+    ...(readableProjectIds
+      ? { projectId: { in: [...readableProjectIds] } }
+      : {}),
+  }
+}
+
+/** Counts an Initiative's Project links, within `readableProjectIds` when set. */
+export function countLinks(
+  tenantId: string,
+  initiativeId: string,
+  readableProjectIds?: readonly string[]
+): Promise<number> {
+  return prisma.initiativeProject.count({
+    where: linksWhere(tenantId, initiativeId, readableProjectIds),
+  })
+}
+
 export function listLinks(
   tenantId: string,
   initiativeId: string,
-  page: { limit: number; startingAfter?: string }
+  page: { limit: number; startingAfter?: string },
+  /** When set, only links to these Projects (the caller's readable Projects). */
+  readableProjectIds?: readonly string[]
 ): Promise<InitiativeProjectRow[]> {
   return prisma.initiativeProject.findMany({
-    where: { tenantId, initiativeId },
+    where: linksWhere(tenantId, initiativeId, readableProjectIds),
     include: { project: { select: projectSelect } },
     cursor: page.startingAfter ? { id: page.startingAfter } : undefined,
     skip: page.startingAfter ? 1 : 0,

@@ -14,6 +14,7 @@ import {
   getRequestProjectAccessScope,
   resolveProjectActor,
   resolveProjectScope,
+  sendAccessFailure,
 } from '../software/project-access.js'
 import * as service from './calendar.service.js'
 import {
@@ -41,15 +42,20 @@ export async function listEvents(req: Request, res: Response) {
   const query = listEventsQuerySchema.parse(req.query)
   const scope = getRequestProjectAccessScope(res)
   if (scope && !scope.unrestricted && query.projectId) {
-    const actor = await resolveProjectActor(req, res)
-    const checked = await resolveProjectScope(
-      params.organizationId,
-      query.projectId,
-      actor,
-      'read'
-    )
-    if (checked.error)
-      return sendProjectsResult(res, { data: null, error: checked.error })
+    try {
+      const actor = await resolveProjectActor(req, res)
+      const checked = await resolveProjectScope(
+        params.organizationId,
+        query.projectId,
+        actor,
+        'read'
+      )
+      if (checked.error)
+        return sendProjectsResult(res, { data: null, error: checked.error })
+    } catch (error) {
+      if (sendAccessFailure(res, error)) return
+      throw error
+    }
   }
   const result = await service.listEvents(params.organizationId, query)
   if (result.error === null && scope && !scope.unrestricted) {
@@ -67,15 +73,20 @@ export async function listEvents(req: Request, res: Response) {
 export async function createEvent(req: Request, res: Response) {
   const params = organizationParamsSchema.parse(req.params)
   const body = createEventBodySchema.parse(req.body)
-  const actor = await resolveProjectActor(req, res)
-  const checked = await resolveProjectScope(
-    params.organizationId,
-    body.projectId,
-    actor,
-    'write'
-  )
-  if (checked.error)
-    return sendProjectsResult(res, { data: null, error: checked.error })
+  try {
+    const actor = await resolveProjectActor(req, res)
+    const checked = await resolveProjectScope(
+      params.organizationId,
+      body.projectId,
+      actor,
+      'write'
+    )
+    if (checked.error)
+      return sendProjectsResult(res, { data: null, error: checked.error })
+  } catch (error) {
+    if (sendAccessFailure(res, error)) return
+    throw error
+  }
   return sendProjectsResult(
     res,
     await service.createEvent(params.organizationId, body),
@@ -225,15 +236,20 @@ export async function getCalendar(req: Request, res: Response) {
   if (!modules) return sendProjectsError(res, 'projects/identity-unavailable')
   const scope = getRequestProjectAccessScope(res)
   if (scope && !scope.unrestricted && query.projectId) {
-    const actor = await resolveProjectActor(req, res)
-    const checked = await resolveProjectScope(
-      params.organizationId,
-      query.projectId,
-      actor,
-      'read'
-    )
-    if (checked.error)
-      return sendProjectsResult(res, { data: null, error: checked.error })
+    try {
+      const actor = await resolveProjectActor(req, res)
+      const checked = await resolveProjectScope(
+        params.organizationId,
+        query.projectId,
+        actor,
+        'read'
+      )
+      if (checked.error)
+        return sendProjectsResult(res, { data: null, error: checked.error })
+    } catch (error) {
+      if (sendAccessFailure(res, error)) return
+      throw error
+    }
   }
   const result = await service.getCalendar(params.organizationId, query, modules)
   if (result.error === null && scope && !scope.unrestricted) {

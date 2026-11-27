@@ -27,6 +27,13 @@ describe.runIf(process.env.PROJECTS_KNOWLEDGE_DB_TESTS === '1')(
     let cloudIssue1Id = ''
     let cloudPageId = ''
     let commCollidingPageId = ''
+    let commCollidingTermId = ''
+    let commPinId = ''
+    let commFollowerId = ''
+    let commDocsConfigId = ''
+    let projBaselineId = ''
+    let commBaselineId = ''
+    let commBaselineEntryId = ''
     const now = toDbUnixSeconds(nowUnixSeconds())
 
     beforeAll(async () => {
@@ -287,6 +294,27 @@ describe.runIf(process.env.PROJECTS_KNOWLEDGE_DB_TESTS === '1')(
         ],
       })
 
+      // Docs baselines: PROJ and COMM both tag 'v1'; COMM's has an entry.
+      projBaselineId = `dbl_proj_${now}`
+      commBaselineId = `dbl_comm_${now}`
+      await prisma.docsBaseline.createMany({
+        data: [
+          { id: projBaselineId, tenantId, projectId: projId, tag: 'v1', createdAt: now },
+          { id: commBaselineId, tenantId, projectId: commId, tag: 'v1', createdAt: now },
+        ],
+      })
+      commBaselineEntryId = `dble_comm_${now}`
+      await prisma.docsBaselineEntry.create({
+        data: {
+          id: commBaselineEntryId,
+          tenantId,
+          projectId: commId,
+          baselineId: commBaselineId,
+          pageId: commCollidingPageId,
+          revisionId: 'rev_baseline_fixture',
+        },
+      })
+
       cloudPageId = generateId('docsPage')
       const cloudRevisionId = generateId('docsRevision')
       await prisma.docsPage.create({
@@ -375,6 +403,94 @@ describe.runIf(process.env.PROJECTS_KNOWLEDGE_DB_TESTS === '1')(
             createdAt: now,
           },
         ],
+      })
+
+      // S7: Colliding GlossaryTerm (must be preserved by disambiguating context, not deleted!),
+      // polymorphic ResourcePin + Follower on COMM, and colliding DocsProjectConfig (must not be deleted).
+      const projTermId = generateId('glossaryTerm')
+      commCollidingTermId = generateId('glossaryTerm')
+      await prisma.glossaryTerm.createMany({
+        data: [
+          {
+            id: projTermId,
+            tenantId,
+            projectId: projId,
+            context: '',
+            term: 'Edition',
+            definition: 'PROJ edition definition',
+            status: 'agreed',
+            createdAt: now,
+            updatedAt: now,
+          },
+          {
+            id: commCollidingTermId,
+            tenantId,
+            projectId: commId,
+            context: '',
+            term: 'Edition',
+            definition: 'COMM edition definition',
+            status: 'agreed',
+            createdAt: now,
+            updatedAt: now,
+          },
+        ],
+      })
+      await prisma.glossaryTermRevision.create({
+        data: {
+          id: generateId('glossaryTermRevision'),
+          tenantId,
+          termId: commCollidingTermId,
+          revision: 1,
+          term: 'Edition',
+          definition: 'COMM edition definition',
+          status: 'agreed',
+          createdAt: now,
+        },
+      })
+      commPinId = generateId('resourcePin')
+      await prisma.resourcePin.create({
+        data: {
+          id: commPinId,
+          tenantId,
+          subjectType: 'project',
+          subjectId: commId,
+          kind: 'external-link',
+          url: 'https://community.876.test',
+          title: 'Community portal',
+          position: 0,
+          createdAt: now,
+          updatedAt: now,
+        },
+      })
+      commFollowerId = generateId('follower')
+      await prisma.follower.create({
+        data: {
+          id: commFollowerId,
+          tenantId,
+          subjectType: 'project',
+          subjectId: commId,
+          userId: 'usr_comm_follower',
+          createdAt: now,
+        },
+      })
+      await prisma.docsProjectConfig.create({
+        data: {
+          id: generateId('docsProjectConfig'),
+          tenantId,
+          projectId: projId,
+          archetypes: ['api'],
+          updatedAt: now,
+        },
+      })
+      commDocsConfigId = generateId('docsProjectConfig')
+      await prisma.docsProjectConfig.create({
+        data: {
+          id: commDocsConfigId,
+          tenantId,
+          projectId: commId,
+          archetypes: ['guide'],
+          updatedAt: now,
+        },
       })
     })
 
@@ -530,6 +646,34 @@ describe.runIf(process.env.PROJECTS_KNOWLEDGE_DB_TESTS === '1')(
       })
       expect(archivedSources.every((p) => p.archivedAt !== null)).toBe(true)
 
+      // S7: Colliding GlossaryTerm was preserved (context disambiguated), NOT deleted,
+      // with its revision history intact; polymorphic ResourcePin & Follower re-pointed to PROJ;
+      // colliding DocsProjectConfig kept on archived COMM rather than deleted.
+      const preservedTerm = await prisma.glossaryTerm.findUnique({
+        where: { id: commCollidingTermId },
+        include: { revisions: true },
+      })
+      expect(preservedTerm).toMatchObject({
+        projectId: projId,
+        term: 'Edition',
+        context: 'comm',
+      })
+      expect(preservedTerm?.revisions).toHaveLength(1)
+
+      const movedPin = await prisma.resourcePin.findUnique({
+        where: { id: commPinId },
+      })
+      expect(movedPin?.subjectId).toBe(projId)
+      const movedFollower = await prisma.follower.findUnique({
+        where: { id: commFollowerId },
+      })
+      expect(movedFollower?.subjectId).toBe(projId)
+
+      const preservedCommConfig = await prisma.docsProjectConfig.findUnique({
+        where: { id: commDocsConfigId },
+      })
+      expect(preservedCommConfig).not.toBeNull()
+
       // Second organization was not touched.
       const otherComm = await prisma.project.findUnique({
         where: { id: otherCommId },
@@ -543,7 +687,28 @@ describe.runIf(process.env.PROJECTS_KNOWLEDGE_DB_TESTS === '1')(
         identifier: 'COMM-1',
       })
 
-      // Re-running apply is idempotent.
+      // A colliding baseline tag is renamed, never deleted, and keeps its entries.
+      const baselines = await prisma.docsBaseline.findMany({
+        where: { id: { in: [projBaselineId, commBaselineId] } },
+        orderBy: { tag: 'asc' },
+        select: { id: true, projectId: true, tag: true },
+      })
+      expect(baselines).toEqual([
+        { id: commBaselineId, projectId: projId, tag: 'comm:v1' },
+        { id: projBaselineId, projectId: projId, tag: 'v1' },
+      ])
+      expect(
+        await prisma.docsBaselineEntry.findUnique({
+          where: { id: commBaselineEntryId },
+          select: { baselineId: true, projectId: true },
+        })
+      ).toEqual({ baselineId: commBaselineId, projectId: projId })
+
+      // Re-running apply is idempotent and does not touch target updatedAt when nothing moved.
+      const targetBeforeSecondRun = await prisma.project.findUnique({
+        where: { id: projId },
+      })
+      await new Promise((r) => setTimeout(r, 1100))
       const secondRun = await mergeCommCloudIntoProj(prisma, {
         organizationId: ORG,
         apply: true,
@@ -552,6 +717,22 @@ describe.runIf(process.env.PROJECTS_KNOWLEDGE_DB_TESTS === '1')(
       expect(secondRun.tenants[0]?.docsPagesMoved).toEqual([])
       expect(secondRun.tenants[0]?.archivedSourceKeys).toEqual([])
       expect(secondRun.tenants[0]?.tableCountsAfter).toEqual({})
+      expect(
+        await prisma.docsBaseline.findMany({
+          where: { tenantId, projectId: projId },
+          orderBy: { tag: 'asc' },
+          select: { id: true, tag: true },
+        })
+      ).toEqual([
+        { id: commBaselineId, tag: 'comm:v1' },
+        { id: projBaselineId, tag: 'v1' },
+      ])
+      const targetAfterSecondRun = await prisma.project.findUnique({
+        where: { id: projId },
+      })
+      expect(targetAfterSecondRun?.updatedAt).toBe(
+        targetBeforeSecondRun?.updatedAt
+      )
     })
   }
 )

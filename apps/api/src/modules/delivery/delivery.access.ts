@@ -3,15 +3,17 @@ import type { NextFunction, Request, RequestHandler, Response } from 'express'
 import { prisma } from '../../db/index.js'
 import { getError } from '../../http/errors.js'
 import { sendProjectsError, toClientError } from '../../http/result.js'
-import { SessionIdentityUnavailable } from '../../platform/identity-unavailable.js'
 import * as issues from '../issues/index.js'
 import {
+  canReadSharedScope,
   canWriteSharedScope,
   evaluateProjectAccess,
+  isPlainService,
   requireProjectAccessVia,
   resolveProjectActor,
+  resolveProjectScope,
+  sendAccessFailure,
 } from '../software/project-access.js'
-import { TeamOperationError } from '../teams/index.js'
 import * as tenants from '../tenants/index.js'
 
 function param(req: Request, key: string): string {
@@ -179,15 +181,16 @@ export async function projectIdForIssueRef(
   return issue?.projectId ?? null
 }
 
-export async function projectIdForDelegationBody(
+export async function projectIdsForDelegationBody(
   req: Request,
   organizationId: string
-): Promise<string | null> {
+): Promise<string[]> {
   const tenantId = await tenantIdFor(organizationId)
-  if (!tenantId) return null
+  if (!tenantId) return []
   const body = req.body as
     | { parentExecutionId?: unknown; briefId?: unknown; issue?: unknown }
     | undefined
+  const found = new Set<string>()
   if (typeof body?.briefId === 'string' && body.briefId.trim()) {
     const brief = await prisma.brief.findFirst({
       where: { tenantId, id: body.briefId.trim() },
@@ -197,11 +200,11 @@ export async function projectIdForDelegationBody(
       },
     })
     const fromBrief = brief?.run?.projectId ?? brief?.phase?.projectId ?? null
-    if (fromBrief) return fromBrief
+    if (fromBrief) found.add(fromBrief)
   }
   if (typeof body?.issue === 'string' && body.issue.trim()) {
     const issue = await issues.resolveIssue(tenantId, body.issue.trim())
-    if (issue?.projectId) return issue.projectId
+    if (issue?.projectId) found.add(issue.projectId)
   }
   if (
     typeof body?.parentExecutionId === 'string' &&
@@ -211,9 +214,17 @@ export async function projectIdForDelegationBody(
       where: { tenantId, id: body.parentExecutionId.trim() },
       select: { run: { select: { projectId: true } } },
     })
-    return parent?.run?.projectId ?? null
+    if (parent?.run?.projectId) found.add(parent.run.projectId)
   }
-  return null
+  return [...found]
+}
+
+export async function projectIdForDelegationBody(
+  req: Request,
+  organizationId: string
+): Promise<string | null> {
+  const ids = await projectIdsForDelegationBody(req, organizationId)
+  return ids[0] ?? null
 }
 
 function lazyGuard(
@@ -224,6 +235,54 @@ function lazyGuard(
 ): RequestHandler {
   return (req, res, next) =>
     requireProjectAccessVia(projectIdFor)(req, res, next)
+}
+
+export async function projectIdForAccessRequest(
+  req: Request,
+  organizationId: string
+): Promise<string | null> {
+  const tenantId = await tenantIdFor(organizationId)
+  if (!tenantId) return null
+  const row = await prisma.delegationAccessRequest.findFirst({
+    where: { tenantId, id: param(req, 'requestId') },
+    select: { executionId: true, tokenId: true, issueId: true },
+  })
+  if (!row) return null
+  if (row.issueId) {
+    const issue = await prisma.issue.findFirst({
+      where: { tenantId, id: row.issueId },
+      select: { projectId: true },
+    })
+    if (issue?.projectId) return issue.projectId
+  }
+  if (row.tokenId) {
+    const token = await prisma.delegationToken.findFirst({
+      where: { tenantId, id: row.tokenId },
+      select: { projectId: true },
+    })
+    if (token?.projectId) return token.projectId
+  }
+  if (row.executionId) {
+    const execution = await prisma.execution.findFirst({
+      where: { tenantId, id: row.executionId },
+      select: { run: { select: { projectId: true } } },
+    })
+    if (execution?.run?.projectId) return execution.run.projectId
+  }
+  return null
+}
+
+export async function projectIdForDelegationToken(
+  req: Request,
+  organizationId: string
+): Promise<string | null> {
+  const tenantId = await tenantIdFor(organizationId)
+  if (!tenantId) return null
+  const row = await prisma.delegationToken.findFirst({
+    where: { tenantId, id: param(req, 'tokenId') },
+    select: { projectId: true },
+  })
+  return row?.projectId ?? null
 }
 
 export const guardRun = lazyGuard(projectIdForRun)
@@ -238,7 +297,50 @@ export const guardDependency = lazyGuard(projectIdForDependency)
 export const guardCriterion = lazyGuard(projectIdForCriterion)
 export const guardCleanupReceipt = lazyGuard(projectIdForCleanupReceipt)
 export const guardIssue = lazyGuard(projectIdForIssueRef)
-export const guardDelegationBody = lazyGuard(projectIdForDelegationBody)
+export const guardAccessRequest = lazyGuard(projectIdForAccessRequest)
+export const guardDelegationToken = lazyGuard(projectIdForDelegationToken)
+
+/** Guards delegation body across EVERY referenced project (brief, issue, parentExecution). */
+export const guardDelegationBody: RequestHandler = async (
+  req: Request,
+  res: Response,
+  next: NextFunction
+) => {
+  try {
+    const organizationId = param(req, 'organizationId')
+    if (!organizationId) {
+      return sendProjectsError(res, 'projects/project-not-found')
+    }
+    const actor = await resolveProjectActor(req, res)
+    if (isPlainService(actor)) {
+      if (actor.operatorRead) return sendProjectsError(res, 'projects/forbidden')
+      return next()
+    }
+    const projectIds = await projectIdsForDelegationBody(req, organizationId)
+    if (projectIds.length === 0) {
+      return sendProjectsError(res, 'projects/project-not-found')
+    }
+    const access =
+      req.method === 'GET' || req.method === 'HEAD' ? 'read' : 'write'
+    for (const projectId of projectIds) {
+      const checked = await resolveProjectScope(
+        organizationId,
+        projectId,
+        actor,
+        access
+      )
+      if (checked.error) {
+        return res
+          .status(checked.error.httpStatus)
+          .json({ data: null, error: toClientError(checked.error) })
+      }
+    }
+    next()
+  } catch (error) {
+    if (sendAccessFailure(res, error)) return
+    next(error)
+  }
+}
 
 /**
  * Guards `/delivery/decisions/:decisionId/*` routes. A project-owned Decision
@@ -262,15 +364,7 @@ export const guardDecision: RequestHandler = async (
         .json({ data: null, error: toClientError(missing) })
     }
     const actor = await resolveProjectActor(req, res, tenantId)
-    const isUnscopedService =
-      !actor.denied &&
-      actor.kind === 'service' &&
-      !actor.userId &&
-      !actor.attestedUserId &&
-      !actor.membershipId &&
-      !actor.readableProjectIds &&
-      !actor.editableProjectIds
-    if (isUnscopedService) {
+    if (isPlainService(actor)) {
       const access =
         req.method === 'GET' || req.method === 'HEAD' ? 'read' : 'write'
       if (actor.operatorRead && access === 'write') {
@@ -321,12 +415,8 @@ export const guardDecision: RequestHandler = async (
       }
       return next()
     }
-    // Shared Decision (`projectId = null`): hidden from guests, denied users, and project-scoped workers.
-    if (
-      actor.denied ||
-      actor.delegatedProjectId ||
-      (actor.memberType && actor.memberType !== 'member')
-    ) {
+    // Shared Decision (`projectId = null`): hidden from guests, denied users, project-scoped workers, and guest/denied-launched agents.
+    if (!canReadSharedScope(actor)) {
       const missing = getError('projects/decision-not-found')
       return res
         .status(missing.httpStatus)
@@ -342,10 +432,7 @@ export const guardDecision: RequestHandler = async (
     }
     next()
   } catch (error) {
-    if (error instanceof SessionIdentityUnavailable)
-      return sendProjectsError(res, 'projects/identity-unavailable')
-    if (error instanceof TeamOperationError)
-      return sendProjectsError(res, error.code)
+    if (sendAccessFailure(res, error)) return
     next(error)
   }
 }

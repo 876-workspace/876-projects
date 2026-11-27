@@ -51,7 +51,12 @@ export function createInitiativesRouter(): Router {
     attachOrganizationProjectScope(),
     controller.attachProject
   )
-  router.put('/:initiativeId/projects/order', edit, controller.reorderProjects)
+  router.put(
+    '/:initiativeId/projects/order',
+    edit,
+    attachOrganizationProjectScope(),
+    controller.reorderProjects
+  )
   router.post('/:initiativeId/projects/new', edit, controller.createProject)
   router.delete(
     '/:initiativeId/projects/:projectId',

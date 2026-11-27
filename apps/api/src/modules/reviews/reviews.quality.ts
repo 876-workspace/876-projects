@@ -19,6 +19,7 @@ export type ModelQualityFilter = {
   since?: bigint
   until?: bigint
   project?: string
+  projectIds?: string[]
   briefSize?: string
   briefKind?: string
   harness?: string
@@ -218,6 +219,7 @@ export async function computeModelQuality(
   // attempts off, the Briefs' Executions are read again without it.
   const inRange = await listQualityExecutions(tenantId, {
     projectId: filter.project,
+    ...(filter.projectIds !== undefined ? { projectIds: filter.projectIds } : {}),
     since: filter.since,
     until: filter.until,
   })
@@ -227,7 +229,12 @@ export async function computeModelQuality(
   ]
   const all =
     timeBounded && briefIds.length > 0
-      ? await listQualityExecutions(tenantId, { briefIds })
+      ? await listQualityExecutions(tenantId, {
+          briefIds,
+          ...(filter.projectIds !== undefined
+            ? { projectIds: filter.projectIds }
+            : {}),
+        })
       : inRange
   const scopeIds = inRange.map((row) => row.id)
   const [reviews, remediations] = await Promise.all([
@@ -421,10 +428,11 @@ export async function computeModelQuality(
  */
 export async function listUnreviewedExecutions(
   tenantId: string,
-  filter: { project?: string; since?: bigint; role?: string }
+  filter: { project?: string; projectIds?: string[]; since?: bigint; role?: string }
 ): Promise<UnreviewedExecutions> {
   const all = await listQualityExecutions(tenantId, {
     projectId: filter.project,
+    ...(filter.projectIds !== undefined ? { projectIds: filter.projectIds } : {}),
     role: filter.role,
     since: filter.since,
     hasReport: true,
@@ -481,10 +489,18 @@ export async function modelQuality(
     effort?: string
     guidance?: string
     role: QualityRole
-  }
+  },
+  readableProjectIds?: string[]
 ): Promise<ServiceResult<ModelQuality>> {
   const tenant = await resolveEnabledTenant(organizationId)
   if (tenant.error !== null) return tenant
+  if (
+    readableProjectIds !== undefined &&
+    query.project &&
+    !readableProjectIds.includes(query.project)
+  ) {
+    return { data: null, error: getError('projects/project-not-found') }
+  }
   const since = parseTimeBound(query.since, 'since')
   if (since.error !== null) return since
   const until = parseTimeBound(query.until, 'until')
@@ -492,6 +508,7 @@ export async function modelQuality(
   return {
     data: await computeModelQuality(tenant.data.id, {
       ...query,
+      projectIds: readableProjectIds,
       since: since.data,
       until: until.data,
     }),
@@ -501,15 +518,24 @@ export async function modelQuality(
 
 export async function unreviewedExecutions(
   organizationId: string,
-  query: { project?: string; since?: string; role?: string }
+  query: { project?: string; since?: string; role?: string },
+  readableProjectIds?: string[]
 ): Promise<ServiceResult<UnreviewedExecutions>> {
   const tenant = await resolveEnabledTenant(organizationId)
   if (tenant.error !== null) return tenant
+  if (
+    readableProjectIds !== undefined &&
+    query.project &&
+    !readableProjectIds.includes(query.project)
+  ) {
+    return { data: null, error: getError('projects/project-not-found') }
+  }
   const since = parseTimeBound(query.since, 'since')
   if (since.error !== null) return since
   return {
     data: await listUnreviewedExecutions(tenant.data.id, {
       ...query,
+      projectIds: readableProjectIds,
       since: since.data,
     }),
     error: null,

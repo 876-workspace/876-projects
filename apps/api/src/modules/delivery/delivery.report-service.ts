@@ -6,6 +6,7 @@ import type {
 } from '@876/projects/contracts'
 import { evaluateReport, type ReportFinding } from '@876/projects/guidance'
 import { briefKindSchema, researchSourcesSchema } from '@876/projects/contracts'
+import { prisma } from '../../db/index.js'
 import { getError } from '../../http/errors.js'
 import { generateId } from '../../platform/ids.js'
 import { nowUnixSeconds, toDbUnixSeconds } from '../../platform/timestamps.js'
@@ -92,6 +93,24 @@ export async function listExecutionReports(
         data: null,
         error: getError('projects/execution-report-not-found'),
       }
+    if (readableProjectIds !== undefined) {
+      const cursorProjectId =
+        (cursor as { execution?: { run?: { projectId?: string | null } } })
+          .execution?.run?.projectId ??
+        (
+          await prisma.executionReport.findFirst({
+            where: { tenantId: tenant.data.id, id: query.starting_after },
+            select: { execution: { select: { run: { select: { projectId: true } } } } },
+          })
+        )?.execution?.run?.projectId ??
+        null
+      if (!cursorProjectId || !readableProjectIds.includes(cursorProjectId)) {
+        return {
+          data: null,
+          error: getError('projects/execution-report-not-found'),
+        }
+      }
+    }
   }
   const rows = await repository.listExecutionReportSummaries(
     tenant.data.id,

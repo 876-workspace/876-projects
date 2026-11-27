@@ -3,10 +3,10 @@ import { getError, type ProjectsError } from '../../http/errors.js'
 import { generateId } from '../../platform/ids.js'
 import { nowUnixSeconds, toDbUnixSeconds } from '../../platform/timestamps.js'
 import {
-  canReadProject,
-  canWriteProject,
+  evaluateProjectAccess,
+  getAccessibleProjectScope,
   type KnowledgeActor,
-} from '../software/knowledge.actor.js'
+} from '../software/project-access.js'
 import * as tenants from '../tenants/index.js'
 import { recordProjectEvents, type ProjectActor } from './project-activity.js'
 import * as repository from './project-dependencies.repository.js'
@@ -26,22 +26,14 @@ async function checkProjectAccess(
   caller: KnowledgeActor | undefined,
   access: 'read' | 'write'
 ): Promise<ProjectsError | null> {
-  if (!caller || caller.kind === 'service') return null
+  if (!caller) return null
   const scopeRow = {
     id: project.id,
     tenantId: project.tenantId,
     visibility: project.visibility ?? 'organization',
   }
-  if (access === 'write') {
-    const result = await canWriteProject(scopeRow, caller)
-    return result.ok ? null : result.error
-  }
-  if (scopeRow.visibility === 'private' || caller.delegatedProjectId) {
-    return (await canReadProject(scopeRow, caller))
-      ? null
-      : getError('projects/project-not-found')
-  }
-  return null
+  const decision = await evaluateProjectAccess(scopeRow, caller, access)
+  return decision.allowed ? null : decision.error
 }
 
 export async function listDependencies(
@@ -73,8 +65,21 @@ export async function listDependencies(
     project.id
   )
 
-  const serializedBlockers = blockers.map(serializeProjectDependency)
-  const serializedBlocking = blocking.map(serializeProjectDependency)
+  const scope =
+    caller && (blockers.length > 0 || blocking.length > 0)
+      ? await getAccessibleProjectScope(tenant.id, caller)
+      : null
+  const visibleBlockers =
+    scope && !scope.unrestricted
+      ? blockers.filter((d) => scope.readableIds.has(d.blockedByProjectId))
+      : blockers
+  const visibleBlocking =
+    scope && !scope.unrestricted
+      ? blocking.filter((d) => scope.readableIds.has(d.projectId))
+      : blocking
+
+  const serializedBlockers = visibleBlockers.map(serializeProjectDependency)
+  const serializedBlocking = visibleBlocking.map(serializeProjectDependency)
 
   return {
     data: {

@@ -14,6 +14,44 @@ export async function commentIssueId(
   return row?.issueId ?? null
 }
 
+/** Owning Project ID for a non-comment reaction subject, or null if not project-scoped. */
+export async function subjectProjectId(
+  tenantId: string,
+  subjectType: ReactionSubjectType,
+  subjectId: string
+): Promise<string | null> {
+  switch (subjectType) {
+    case 'status_update': {
+      const row = await prisma.statusUpdate.findFirst({
+        where: { id: subjectId, tenantId, deletedAt: null, publishedAt: { not: null } },
+        select: { subjectType: true, subjectId: true },
+      })
+      return row?.subjectType === 'project' ? row.subjectId : null
+    }
+    case 'status_update_comment': {
+      const row = await prisma.statusUpdateComment.findFirst({
+        where: {
+          id: subjectId,
+          tenantId,
+          deletedAt: null,
+          update: { deletedAt: null, publishedAt: { not: null } },
+        },
+        select: { update: { select: { subjectType: true, subjectId: true } } },
+      })
+      return row?.update?.subjectType === 'project' ? row.update.subjectId : null
+    }
+    case 'discussion_post': {
+      const row = await prisma.discussionPost.findFirst({
+        where: { id: subjectId, tenantId, deletedAt: null, discussion: { deletedAt: null } },
+        select: { discussion: { select: { projectId: true } } },
+      })
+      return row?.discussion?.projectId ?? null
+    }
+    case 'issue_comment':
+      return null
+  }
+}
+
 /** Tenant-scoped existence lookup mirroring each subject's read visibility. */
 export async function subjectReadable(
   tenantId: string,

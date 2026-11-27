@@ -1,12 +1,17 @@
 import type { Request, Response } from 'express'
 
-import { sendProjectsList, sendProjectsResult } from '../../http/result.js'
+import {
+  sendProjectsError,
+  sendProjectsList,
+  sendProjectsResult,
+} from '../../http/result.js'
 import { getSessionUserId } from '../../http/session-auth.js'
 import type { ProjectActor } from '../projects/project-activity.js'
 import {
   getRequestProjectAccessScope,
   resolveProjectActor,
   resolveProjectScope,
+  sendAccessFailure,
 } from '../software/project-access.js'
 import * as links from './initiative-projects.service.js'
 import * as rollups from './initiative-rollup.service.js'
@@ -182,16 +187,9 @@ export async function listProjects(req: Request, res: Response) {
   const result = await links.listProjects(
     params.organizationId,
     params.initiativeId,
-    query
+    query,
+    scope && !scope.unrestricted ? [...scope.readableIds] : undefined
   )
-  if (result.error === null && scope && !scope.unrestricted) {
-    result.data = {
-      ...result.data,
-      items: result.data.items.filter((item) =>
-        scope.readableIds.has(item.projectId)
-      ),
-    }
-  }
   return sendProjectsList(
     res,
     result,
@@ -202,14 +200,20 @@ export async function listProjects(req: Request, res: Response) {
 export async function attachProject(req: Request, res: Response) {
   const params = initiativeParamsSchema.parse(req.params)
   const body = attachProjectBodySchema.parse(req.body)
-  const actor = await resolveProjectActor(req, res)
-  const checked = await resolveProjectScope(
-    params.organizationId,
-    body.projectId,
-    actor,
-    'write'
-  )
-  if (checked.error) return sendProjectsResult(res, { data: null, error: checked.error })
+  try {
+    const actor = await resolveProjectActor(req, res)
+    const checked = await resolveProjectScope(
+      params.organizationId,
+      body.projectId,
+      actor,
+      'write'
+    )
+    if (checked.error)
+      return sendProjectsResult(res, { data: null, error: checked.error })
+  } catch (error) {
+    if (sendAccessFailure(res, error)) return
+    throw error
+  }
   return sendProjectsResult(
     res,
     await links.attachProject(
@@ -238,13 +242,34 @@ export async function detachProject(req: Request, res: Response) {
 export async function reorderProjects(req: Request, res: Response) {
   const params = initiativeParamsSchema.parse(req.params)
   const body = reorderProjectsBodySchema.parse(req.body)
+  const scope = getRequestProjectAccessScope(res)
+  if (scope && !scope.unrestricted) {
+    try {
+      const actor = await resolveProjectActor(req, res)
+      for (const projectId of body.projectIds) {
+        const checked = await resolveProjectScope(
+          params.organizationId,
+          projectId,
+          actor,
+          'write'
+        )
+        if (checked.error)
+          return sendProjectsResult(res, { data: null, error: checked.error })
+      }
+    } catch (error) {
+      if (sendAccessFailure(res, error)) return
+      throw error
+    }
+  }
+  const result = await links.reorderProjects(
+    params.organizationId,
+    params.initiativeId,
+    body.projectIds,
+    scope && !scope.unrestricted ? [...scope.readableIds] : undefined
+  )
   return sendProjectsList(
     res,
-    await links.reorderProjects(
-      params.organizationId,
-      params.initiativeId,
-      body.projectIds
-    ),
+    result,
     `${base(params.organizationId)}/${params.initiativeId}/projects`
   )
 }

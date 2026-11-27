@@ -29,12 +29,14 @@ const NOT_FOUND: Record<ReactionSubjectType, string> = {
  * the caller so this service does not duplicate the policy.
  */
 export type IssueReadAccess = (issueId: string) => Promise<boolean>
+export type ProjectReadAccess = (projectId: string) => Promise<boolean>
 
 async function resolveReadable(
   organizationId: string,
   subjectType: ReactionSubjectType,
   subjectId: string,
-  canReadIssue: IssueReadAccess
+  canReadIssue: IssueReadAccess,
+  canReadProject?: ProjectReadAccess
 ): Promise<ServiceResult<{ tenantId: string }>> {
   const tenant = await tenants.resolveTenant(organizationId)
   if (!tenant)
@@ -48,6 +50,13 @@ async function resolveReadable(
   if (subjectType === 'issue_comment') {
     const issueId = await repository.commentIssueId(tenant.id, subjectId)
     if (!issueId || !(await canReadIssue(issueId))) return notFound
+  } else if (canReadProject) {
+    const projectId = await repository.subjectProjectId(
+      tenant.id,
+      subjectType,
+      subjectId
+    )
+    if (projectId && !(await canReadProject(projectId))) return notFound
   }
   return { data: { tenantId: tenant.id }, error: null }
 }
@@ -74,13 +83,15 @@ export async function list(
   organizationId: string,
   query: ListReactionsQuery,
   viewerUserId: string | null,
-  canReadIssue: IssueReadAccess
+  canReadIssue: IssueReadAccess,
+  canReadProject?: ProjectReadAccess
 ): Promise<ServiceResult<ReactionSummary[]>> {
   const readable = await resolveReadable(
     organizationId,
     query.subjectType,
     query.subjectId,
-    canReadIssue
+    canReadIssue,
+    canReadProject
   )
   if (readable.error) return { data: null, error: readable.error }
   const map = await summariesFor(
@@ -96,13 +107,15 @@ export async function toggle(
   organizationId: string,
   body: ToggleReactionBody,
   userId: string,
-  canReadIssue: IssueReadAccess
+  canReadIssue: IssueReadAccess,
+  canReadProject?: ProjectReadAccess
 ): Promise<ServiceResult<SerializedReactionToggle>> {
   const readable = await resolveReadable(
     organizationId,
     body.subjectType,
     body.subjectId,
-    canReadIssue
+    canReadIssue,
+    canReadProject
   )
   if (readable.error) return { data: null, error: readable.error }
   const { tenantId } = readable.data

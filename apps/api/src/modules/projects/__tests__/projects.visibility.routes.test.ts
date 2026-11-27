@@ -33,7 +33,15 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock('../../../db/index.js', () => ({
   prisma: {
-    projectMember: { findFirst: mocks.projectMemberFindFirst },
+    tenant: { findUnique: vi.fn(async () => ({ organizationId: 'org_1' })) },
+    project: { findMany: vi.fn(async () => []) },
+    projectMember: {
+      findFirst: mocks.projectMemberFindFirst,
+      findMany: vi.fn(async (...args: unknown[]) => {
+        const row = await mocks.projectMemberFindFirst(...args)
+        return row ? [row] : []
+      }),
+    },
     projectTeam: { findMany: vi.fn(async () => []) },
   },
 }))

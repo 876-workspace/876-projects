@@ -202,6 +202,9 @@ describe('Issue unified project + Team authorization middleware', () => {
       .expect(404)
 
     mocks.projectMemberFindFirst.mockResolvedValue({ role: 'viewer' })
+    mocks.projectMemberFindMany.mockResolvedValue([
+      { projectId: 'prj_priv', role: 'viewer' },
+    ])
     await request(appFor())
       .get('/v1/organizations/org1/issues/PRIV-1')
       .expect(200)

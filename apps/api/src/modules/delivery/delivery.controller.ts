@@ -146,6 +146,7 @@ import { isAgentCaller } from './delivery.decision-approval.js'
 import { prisma } from '../../db/index.js'
 import * as tenants from '../tenants/index.js'
 import {
+  canReadSharedScope,
   getRequestProjectAccessScope,
   resolveProjectActor,
 } from '../software/project-access.js'
@@ -1081,10 +1082,7 @@ export async function listTargetDecisionReferences(
   const scope = getRequestProjectAccessScope(res)
   if (result.error === null && scope && !scope.unrestricted) {
     const actor = await resolveProjectActor(req, res)
-    const allowShared =
-      !actor.denied &&
-      !actor.delegatedProjectId &&
-      (!actor.memberType || actor.memberType === 'member')
+    const allowShared = canReadSharedScope(actor)
     result.data = result.data.filter((item) =>
       item.decision.projectId
         ? scope.readableIds.has(item.decision.projectId)
@@ -1173,11 +1171,15 @@ export async function recordLimitSnapshots(req: Request, res: Response) {
 
 export async function usageSummary(req: Request, res: Response) {
   const params = organizationParamsSchema.parse(req.params)
+  const scope = getRequestProjectAccessScope(res)
+  const readableProjectIds =
+    scope && !scope.unrestricted ? [...scope.readableIds] : undefined
   return sendProjectsResult(
     res,
     await usageService.usageSummary(
       params.organizationId,
-      usageSummaryQuerySchema.parse(req.query)
+      usageSummaryQuerySchema.parse(req.query),
+      readableProjectIds
     )
   )
 }
@@ -1817,7 +1819,8 @@ export async function getAttribution(req: Request, res: Response) {
   }
   const result = await attributionService.getAttribution(
     params.organizationId,
-    query
+    query,
+    scope && !scope.unrestricted ? scope.readableIds : undefined
   )
   return sendProjectsResult(res, result)
 }

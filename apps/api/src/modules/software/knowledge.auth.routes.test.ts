@@ -1136,6 +1136,7 @@ describe('knowledge restricted-person rule over HTTP', () => {
       role: 'viewer',
     })
     mocks.prisma.projectMember.findMany.mockResolvedValue([
+      { projectId: PROJECT, role: 'viewer' },
       { projectId: PRIVATE_PROJECT, role: 'viewer' },
     ])
     expect(
@@ -1196,6 +1197,9 @@ describe('knowledge restricted-person rule over HTTP', () => {
       id: 'prjmem_member',
       role: 'member',
     })
+    mocks.prisma.projectMember.findMany.mockResolvedValue([
+      { projectId: PRIVATE_PROJECT, role: 'member' },
+    ])
     const memberWrite = await request(app)
       .post(privateStmtBase)
       .set(personHeaders)
@@ -1931,6 +1935,10 @@ describe('software-entities routes enforce private-project access (fix-01-03 ite
       id: 'pmem_1',
       role: 'viewer',
     })
+    mocks.prisma.projectMember.findMany.mockResolvedValue([
+      { projectId: PROJECT, role: 'viewer' },
+      { projectId: PRIVATE_PROJECT, role: 'viewer' },
+    ])
     const viewerWrite = await request(app)
       .post(`${entitiesBase(PRIVATE_PROJECT)}/late-fees/relations`)
       .set(personViaService)

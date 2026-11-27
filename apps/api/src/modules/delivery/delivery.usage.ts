@@ -553,9 +553,20 @@ async function aggregateUsage(
     until: string
     groupBy: GroupBy
     projectId?: string
+    projectIds?: string[]
     runId?: string
   }
 ): Promise<Map<string, UsageGroup>> {
+  const projectFilter =
+    query.projectId && query.projectIds !== undefined
+      ? query.projectIds.includes(query.projectId)
+        ? { projectId: query.projectId }
+        : { projectId: { in: [] as string[] } }
+      : query.projectId
+        ? { projectId: query.projectId }
+        : query.projectIds !== undefined
+          ? { projectId: { in: query.projectIds } }
+          : {}
   const stored = await prisma.usageObservation.findMany({
     where: {
       tenantId,
@@ -564,7 +575,7 @@ async function aggregateUsage(
         gte: dayStartSeconds(query.since),
         lt: dayStartSeconds(query.until) + 86400n,
       },
-      ...(query.projectId ? { projectId: query.projectId } : {}),
+      ...projectFilter,
       ...(query.runId ? { runId: query.runId } : {}),
     },
   })
@@ -642,11 +653,27 @@ async function aggregateUsage(
 
 export async function usageSummary(
   organizationId: string,
-  query: UsageSummaryQuery
+  query: UsageSummaryQuery,
+  readableProjectIds?: string[]
 ): Promise<ServiceResult<UsageSummary>> {
   const tenant = await resolveEnabledTenant(organizationId)
   if (tenant.error) return tenant
   const tenantId = tenant.data.id
+
+  if (readableProjectIds !== undefined) {
+    if (query.projectId && !readableProjectIds.includes(query.projectId)) {
+      return { data: null, error: getError('projects/project-not-found') }
+    }
+    if (query.runId) {
+      const run = await prisma.run.findFirst({
+        where: { tenantId, id: query.runId },
+        select: { projectId: true },
+      })
+      if (!run || !readableProjectIds.includes(run.projectId)) {
+        return { data: null, error: getError('projects/run-not-found') }
+      }
+    }
+  }
 
   const now = nowUnixSeconds()
   const since = query.since
@@ -660,6 +687,7 @@ export async function usageSummary(
       until,
       groupBy,
       projectId: query.projectId,
+      projectIds: readableProjectIds,
       runId: query.runId,
     }),
     prisma.agentLimitSnapshot.findMany({

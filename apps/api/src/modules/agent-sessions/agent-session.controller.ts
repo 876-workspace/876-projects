@@ -1,6 +1,7 @@
 import type { Request, Response } from 'express'
 import { z } from 'zod'
 import { parseRequestInput, sendProjectsResult } from '../../http/result.js'
+import { getRequestProjectAccessScope } from '../software/project-access.js'
 import * as service from './agent-session.service.js'
 import {
   startSchema,
@@ -32,9 +33,14 @@ export async function list(req: Request, res: Response) {
   if (params.error !== null) return sendProjectsResult(res, params)
   const query = parseRequestInput(listSchema, req.query, { rootParam: 'query' })
   if (query.error !== null) return sendProjectsResult(res, query)
+  const scope = getRequestProjectAccessScope(res)
   return sendProjectsResult(
     res,
-    await service.list(params.data.organizationId, query.data)
+    await service.list(
+      params.data.organizationId,
+      query.data,
+      scope && !scope.unrestricted ? scope.readableIds : undefined
+    )
   )
 }
 export async function retrieve(req: Request, res: Response) {

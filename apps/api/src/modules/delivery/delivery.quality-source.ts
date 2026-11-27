@@ -47,6 +47,7 @@ export type QualityExecutionFilter = {
   executionIds?: string[]
   briefIds?: string[]
   projectId?: string
+  projectIds?: string[]
   role?: string
   /** Seconds, inclusive. */
   since?: bigint
@@ -61,13 +62,23 @@ export async function listQualityExecutions(
   const created: { gte?: bigint; lte?: bigint } = {}
   if (filter.since !== undefined) created.gte = filter.since
   if (filter.until !== undefined) created.lte = filter.until
+  const runProjectFilter =
+    filter.projectId && filter.projectIds !== undefined
+      ? filter.projectIds.includes(filter.projectId)
+        ? { run: { projectId: filter.projectId } }
+        : { run: { projectId: { in: [] as string[] } } }
+      : filter.projectId
+        ? { run: { projectId: filter.projectId } }
+        : filter.projectIds !== undefined
+          ? { run: { projectId: { in: filter.projectIds } } }
+          : {}
   const rows = await prisma.execution.findMany({
     where: {
       tenantId,
       ...(filter.executionId ? { id: filter.executionId } : {}),
       ...(filter.executionIds ? { id: { in: filter.executionIds } } : {}),
       ...(filter.briefIds ? { briefId: { in: filter.briefIds } } : {}),
-      ...(filter.projectId ? { run: { projectId: filter.projectId } } : {}),
+      ...runProjectFilter,
       ...(filter.role ? { role: filter.role } : {}),
       ...(created.gte !== undefined || created.lte !== undefined
         ? { createdAt: created }

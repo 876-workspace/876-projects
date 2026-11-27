@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto'
+import { prisma } from '../../db/index.js'
 import { getError } from '../../http/errors.js'
 import { generateId } from '../../platform/ids.js'
 import { nowUnixSeconds } from '../../platform/timestamps.js'
@@ -516,7 +517,8 @@ export async function listFindings(
     status?: string
     severity?: string
     category?: string
-  } = {}
+  } = {},
+  readableProjectIds?: string[]
 ): Promise<ServiceResult<ReviewFinding[]>> {
   const tenant = await resolveEnabledTenant(organizationId)
   if (tenant.error !== null) return tenant
@@ -533,6 +535,24 @@ export async function listFindings(
     if (filters.execution) {
       executionIds = executionIds.filter((id) => id === filters.execution)
     }
+    if (executionIds.length === 0) return { data: [], error: null }
+  }
+
+  if (readableProjectIds !== undefined) {
+    if (readableProjectIds.length === 0) return { data: [], error: null }
+    const allowedExecs = await prisma.execution.findMany({
+      where: {
+        tenantId,
+        run: { projectId: { in: readableProjectIds } },
+        ...(executionIds
+          ? { id: { in: executionIds } }
+          : filters.execution
+            ? { id: filters.execution }
+            : {}),
+      },
+      select: { id: true },
+    })
+    executionIds = allowedExecs.map((e) => e.id)
     if (executionIds.length === 0) return { data: [], error: null }
   }
 

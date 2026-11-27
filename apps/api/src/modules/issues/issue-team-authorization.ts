@@ -2,17 +2,21 @@ import type { NextFunction, Request, RequestHandler, Response } from 'express'
 
 import { prisma } from '../../db/index.js'
 import { sendProjectsError } from '../../http/result.js'
-import { SessionIdentityUnavailable } from '../../platform/identity-unavailable.js'
 import {
   resolveTeamFlags,
   type CoreTeamPerson,
 } from '../../platform/team-identity.js'
 import * as projects from '../projects/index.js'
 import {
+  canReadSharedScope,
+  effectiveTeamPrincipal,
   evaluateProjectAccess,
   getAccessibleProjectScope,
-  resolveProjectActor,
+  isEffectiveAdmin,
   type KnowledgeActor,
+  readableTeamIdsFor,
+  resolveProjectActor,
+  sendAccessFailure,
 } from '../software/project-access.js'
 import * as tenants from '../tenants/index.js'
 import {
@@ -21,8 +25,6 @@ import {
   canEditTeamIssue,
   canMoveTeamIssue,
   canReadTeamIssue,
-  listReadableTeamIds,
-  TeamOperationError,
 } from '../teams/index.js'
 import * as issues from './issues.service.js'
 
@@ -75,6 +77,12 @@ function permissionFor(req: Request): 'read' | 'edit' | 'comment' {
   return 'edit'
 }
 
+function isActorDenied(actor: KnowledgeActor): boolean {
+  return Boolean(
+    actor.denied || (actor.kind === 'agent' && actor.launcher?.denied)
+  )
+}
+
 /**
  * Resolves the unified access identity for Issue routes. Always enforced
  * (the legacy `projects_team_access_enforcement` flag has been removed).
@@ -97,8 +105,9 @@ export async function resolveIssueTeamIdentity(
   ) {
     return null
   }
+  const principal = effectiveTeamPrincipal(actor)
   const flags =
-    actor.teamPrincipal && !actor.isAdmin && actor.kind !== 'agent'
+    principal && !isEffectiveAdmin(actor) && actor.kind !== 'agent'
       ? await resolveTeamFlags(organizationId)
       : new Set<never>()
   return {
@@ -106,7 +115,7 @@ export async function resolveIssueTeamIdentity(
     tenantId: tenant.id,
     userId: actor.userId ?? actor.attestedUserId ?? null,
     actor,
-    principal: actor.teamPrincipal ?? null,
+    principal,
     flags,
   }
 }
@@ -115,9 +124,8 @@ export async function canBulkEditIssue(
   identity: IssueTeamIdentity,
   issue: { projectId?: string | null; teamId?: string | null }
 ): Promise<boolean> {
-  if (identity.actor.denied) return false
-  if (identity.actor.isAdmin && identity.actor.memberType === 'member')
-    return true
+  if (isActorDenied(identity.actor)) return false
+  if (isEffectiveAdmin(identity.actor)) return true
   if (issue.projectId) {
     const project = await loadProjectAccessRow(
       identity.tenantId,
@@ -130,17 +138,15 @@ export async function canBulkEditIssue(
       'write'
     )
     if (!decision.allowed) return false
+  } else if (identity.actor.delegatedProjectId) {
+    return false
   }
-  if (issue.teamId && identity.principal && identity.actor.kind !== 'agent') {
+  if (issue.teamId && identity.principal) {
     if (!(await canEditTeamIssue(identity.principal, issue.teamId)))
       return false
   }
   if (!issue.projectId && !issue.teamId) {
-    if (
-      identity.actor.delegatedProjectId ||
-      (identity.actor.memberType && identity.actor.memberType !== 'member')
-    )
-      return false
+    if (!canReadSharedScope(identity.actor)) return false
   }
   return true
 }
@@ -153,10 +159,7 @@ export function bulkIssueTeamAuthorization(): RequestHandler {
         (res.locals as Record<string, unknown>).bulkIssueTeamIdentity = identity
       next()
     } catch (error) {
-      if (error instanceof SessionIdentityUnavailable)
-        return sendProjectsError(res, 'projects/identity-unavailable')
-      if (error instanceof TeamOperationError)
-        return sendProjectsError(res, error.code)
+      if (sendAccessFailure(res, error)) return
       next(error)
     }
   }
@@ -173,13 +176,27 @@ export function issueTeamAuthorization(): RequestHandler {
     try {
       const identity = await resolveIssueTeamIdentity(req, res)
       if (!identity) return next()
+      if (isActorDenied(identity.actor)) {
+        if (req.method === 'GET' || req.method === 'HEAD') {
+          const issueRef = routeParam(req.params.issueRef)
+          if (issueRef) return denied(res)
+          ;(res.locals as Record<string, unknown>).issueTeamAccess = {
+            readableProjectIds: [],
+            readableTeamIds: [],
+            allowUnassignedWorkspace: false,
+            requireTeam: false,
+          } satisfies IssueTeamAccessContext
+          return next()
+        }
+        return denied(res)
+      }
       const issueRef = routeParam(req.params.issueRef)
       if (!issueRef) {
         if (
           req.method === 'POST' &&
           req.path === '/' &&
           identity.flags.has('projects_issue_team_required') &&
-          !identity.actor.isAdmin &&
+          !isEffectiveAdmin(identity.actor) &&
           !req.body?.teamId
         )
           return sendProjectsError(res, 'projects/team-required')
@@ -204,19 +221,13 @@ export function issueTeamAuthorization(): RequestHandler {
             if (!decision.allowed)
               return sendProjectsError(res, decision.error.code)
           } else if (
-            !req.body?.teamId &&
-            (identity.actor.delegatedProjectId ||
-              (identity.actor.memberType &&
-                identity.actor.memberType !== 'member'))
+            identity.actor.delegatedProjectId ||
+            (!req.body?.teamId && !canReadSharedScope(identity.actor))
           ) {
             return denied(res)
           }
 
-          if (
-            identity.principal &&
-            !identity.actor.isAdmin &&
-            identity.actor.kind !== 'agent'
-          ) {
+          if (identity.principal && !isEffectiveAdmin(identity.actor)) {
             // Without an explicit Team, allocation uses the Project's lead Team.
             const teamId = req.body?.teamId
               ? String(req.body.teamId)
@@ -235,18 +246,10 @@ export function issueTeamAuthorization(): RequestHandler {
             identity.actor
           )
           const requireTeam =
-            !identity.actor.isAdmin &&
+            !isEffectiveAdmin(identity.actor) &&
             identity.flags.has('projects_issue_team_required')
-          const readableTeamIds =
-            identity.principal &&
-            !identity.actor.isAdmin &&
-            identity.actor.kind !== 'agent'
-              ? await listReadableTeamIds(identity.principal)
-              : undefined
-          const allowUnassignedWorkspace =
-            !identity.actor.denied &&
-            !identity.actor.delegatedProjectId &&
-            (identity.actor.memberType ?? 'member') === 'member'
+          const readableTeamIds = await readableTeamIdsFor(identity.actor)
+          const allowUnassignedWorkspace = canReadSharedScope(identity.actor)
           if (!projectScope.unrestricted || readableTeamIds !== undefined) {
             ;(res.locals as Record<string, unknown>).issueTeamAccess = {
               ...(projectScope.unrestricted
@@ -281,13 +284,14 @@ export function issueTeamAuthorization(): RequestHandler {
         )
         if (!decision.allowed)
           return sendProjectsError(res, decision.error.code)
+      } else if (identity.actor.delegatedProjectId) {
+        return denied(res)
       }
 
       if (
         issue.teamId &&
         identity.principal &&
-        !identity.actor.isAdmin &&
-        identity.actor.kind !== 'agent'
+        !isEffectiveAdmin(identity.actor)
       ) {
         const canAccessTeam =
           permission === 'read'
@@ -299,44 +303,46 @@ export function issueTeamAuthorization(): RequestHandler {
       } else if (
         !issue.teamId &&
         identity.flags.has('projects_issue_team_required') &&
-        !identity.actor.isAdmin &&
+        !isEffectiveAdmin(identity.actor) &&
         identity.actor.kind !== 'agent'
       ) {
         return denied(res)
       }
 
       if (!issue.projectId && !issue.teamId) {
-        if (
-          identity.actor.denied ||
-          identity.actor.delegatedProjectId ||
-          (identity.actor.memberType && identity.actor.memberType !== 'member')
-        )
-          return denied(res)
+        if (!canReadSharedScope(identity.actor)) return denied(res)
       }
 
-      // Moving an Issue to a different Project requires write access on the destination Project.
+      // Moving an Issue to a different Project requires write access on the destination Project,
+      // and moving an Issue out of a Project (`projectId: null`) requires shared workspace scope.
       if (
         req.method === 'PATCH' &&
         req.baseUrl.endsWith('/issues') &&
-        req.body?.projectId &&
+        req.body &&
+        typeof req.body === 'object' &&
+        'projectId' in req.body &&
         req.body.projectId !== issue.projectId
       ) {
-        const dest = await projects.resolveProject(
-          identity.tenantId,
-          String(req.body.projectId)
-        )
-        const destRow = dest
-          ? await loadProjectAccessRow(identity.tenantId, dest.id)
-          : null
-        if (!destRow) return denied(res)
-        const destDecision = await evaluateProjectAccess(
-          destRow,
-          identity.actor,
-          'write',
-          { notFoundCode: 'projects/issue-not-found' }
-        )
-        if (!destDecision.allowed)
-          return sendProjectsError(res, destDecision.error.code)
+        if (req.body.projectId === null) {
+          if (!canReadSharedScope(identity.actor)) return denied(res)
+        } else if (req.body.projectId) {
+          const dest = await projects.resolveProject(
+            identity.tenantId,
+            String(req.body.projectId)
+          )
+          const destRow = dest
+            ? await loadProjectAccessRow(identity.tenantId, dest.id)
+            : null
+          if (!destRow) return denied(res)
+          const destDecision = await evaluateProjectAccess(
+            destRow,
+            identity.actor,
+            'write',
+            { notFoundCode: 'projects/issue-not-found' }
+          )
+          if (!destDecision.allowed)
+            return sendProjectsError(res, destDecision.error.code)
+        }
       }
 
       if (
@@ -345,8 +351,7 @@ export function issueTeamAuthorization(): RequestHandler {
         req.body?.teamId &&
         req.body.teamId !== issue.teamId &&
         identity.principal &&
-        !identity.actor.isAdmin &&
-        identity.actor.kind !== 'agent'
+        !isEffectiveAdmin(identity.actor)
       ) {
         const canMove = issue.teamId
           ? await canMoveTeamIssue(
@@ -363,10 +368,7 @@ export function issueTeamAuthorization(): RequestHandler {
 
       next()
     } catch (error) {
-      if (error instanceof SessionIdentityUnavailable)
-        return sendProjectsError(res, 'projects/identity-unavailable')
-      if (error instanceof TeamOperationError)
-        return sendProjectsError(res, error.code)
+      if (sendAccessFailure(res, error)) return
       next(error)
     }
   }
@@ -384,7 +386,7 @@ export async function canReadIssueForRequest(
 ): Promise<boolean> {
   const identity = await resolveIssueTeamIdentity(req, res)
   if (!identity) return true
-  if (identity.actor.denied) return false
+  if (isActorDenied(identity.actor)) return false
   const issue = await issues.resolveIssue(identity.tenantId, issueId)
   if (!issue) return false
   if (issue.projectId) {
@@ -399,22 +401,15 @@ export async function canReadIssueForRequest(
       'read'
     )
     if (!decision.allowed) return false
+  } else if (identity.actor.delegatedProjectId) {
+    return false
   }
-  if (
-    issue.teamId &&
-    identity.principal &&
-    !identity.actor.isAdmin &&
-    identity.actor.kind !== 'agent'
-  ) {
+  if (issue.teamId && identity.principal && !isEffectiveAdmin(identity.actor)) {
     if (!(await canReadTeamIssue(identity.principal, issue.teamId)))
       return false
   }
   if (!issue.projectId && !issue.teamId) {
-    if (
-      identity.actor.delegatedProjectId ||
-      (identity.actor.memberType && identity.actor.memberType !== 'member')
-    )
-      return false
+    if (!canReadSharedScope(identity.actor)) return false
   }
   return true
 }

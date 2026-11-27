@@ -39,7 +39,7 @@ export function createTimeRouter(): Router {
   )
   router.post(
     '/time-entries/timer/stop',
-    [requireInternalKey, requireModules('time-tracking')],
+    [requireInternalKey, requireModules('time-tracking'), orgScope],
     controller.stopTimer
   )
   router.get(
@@ -74,42 +74,42 @@ export function createTimeRouter(): Router {
   )
   router.get(
     '/timesheets',
-    [requireInternalKey, requireModules('time-tracking')],
+    [requireInternalKey, requireModules('time-tracking'), orgScope],
     controller.listTimesheets
   )
   router.post(
     '/timesheets',
-    [requireInternalKey, requireModules('time-tracking')],
+    [requireInternalKey, requireModules('time-tracking'), orgScope],
     controller.createTimesheet
   )
   router.get(
     '/timesheets/:timesheetId',
-    [requireInternalKey, requireModules('time-tracking')],
+    [requireInternalKey, requireModules('time-tracking'), orgScope],
     controller.retrieveTimesheet
   )
   router.post(
     '/timesheets/:timesheetId/submit',
-    [requireInternalKey, requireModules('time-tracking')],
+    [requireInternalKey, requireModules('time-tracking'), orgScope],
     controller.submitTimesheet
   )
   router.post(
     '/timesheets/:timesheetId/approve',
-    [requireInternalKey, requireModules('time-tracking')],
+    [requireInternalKey, requireModules('time-tracking'), orgScope],
     controller.approveTimesheet
   )
   router.post(
     '/timesheets/:timesheetId/reject',
-    [requireInternalKey, requireModules('time-tracking')],
+    [requireInternalKey, requireModules('time-tracking'), orgScope],
     controller.rejectTimesheet
   )
   router.post(
     '/timesheets/:timesheetId/recall',
-    [requireInternalKey, requireModules('time-tracking')],
+    [requireInternalKey, requireModules('time-tracking'), orgScope],
     controller.recallTimesheet
   )
   router.get(
     '/timesheets/:timesheetId/events',
-    [requireInternalKey, requireModules('time-tracking')],
+    [requireInternalKey, requireModules('time-tracking'), orgScope],
     controller.listTimesheetEvents
   )
   router.get(

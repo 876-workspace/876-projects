@@ -318,7 +318,8 @@ export async function recordCommit(
 
 export async function getAttribution(
   organizationId: string,
-  query: AttributionQuery
+  query: AttributionQuery,
+  readableProjectIds?: ReadonlySet<string>
 ): Promise<ServiceResult<Attribution>> {
   const tenant = await resolveEnabledTenant(organizationId)
   if (tenant.error !== null) return tenant
@@ -464,9 +465,15 @@ export async function getAttribution(
       const run = runId
         ? await prisma.run.findFirst({
             where: { tenantId: tenant.data.id, id: runId },
-            select: { id: true, title: true },
+            select: { id: true, title: true, projectId: true },
           })
         : null
+      if (
+        readableProjectIds !== undefined &&
+        (!run?.projectId || !readableProjectIds.has(run.projectId))
+      ) {
+        continue
+      }
 
       const commits: Array<{ sha: string; committedAt: number }> = []
       if (runId) {
@@ -530,9 +537,15 @@ export async function getAttribution(
       const run = cp.change.runId
         ? await prisma.run.findFirst({
             where: { tenantId: tenant.data.id, id: cp.change.runId },
-            select: { id: true, title: true },
+            select: { id: true, title: true, projectId: true },
           })
         : null
+      if (
+        readableProjectIds !== undefined &&
+        (!run?.projectId || !readableProjectIds.has(run.projectId))
+      ) {
+        continue
+      }
 
       items.push({
         kind: 'commit',

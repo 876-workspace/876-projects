@@ -18,11 +18,14 @@ import {
 } from '../../platform/team-identity.js'
 import {
   rosterPersonWhere,
+  strongestRosterRole,
+  validRosterRole,
   WRITABLE_ROSTER_ROLES,
 } from '../projects/project-roster.js'
 import {
   canEditTeamIssue,
   canReadTeamIssue,
+  listReadableTeamIds,
   TeamOperationError,
 } from '../teams/index.js'
 import * as tenants from '../tenants/index.js'
@@ -92,6 +95,91 @@ export type KnowledgeActor = {
    * makes the actor a person, so it cannot agree, reject or review anything.
    */
   attestedUserId?: string | null
+}
+
+/** True when the actor names a person: a user, an attested user or a membership. */
+function namesPerson(actor: KnowledgeActor): boolean {
+  return Boolean(actor.userId || actor.attestedUserId || actor.membershipId)
+}
+
+/**
+ * A service credential with no person, no agent and no precomputed scope
+ * behind it (including operator-read). It has service authority; operator-read
+ * callers still never write.
+ */
+export function isPlainService(actor: KnowledgeActor): boolean {
+  return (
+    !actor.denied &&
+    actor.kind === 'service' &&
+    !namesPerson(actor) &&
+    !actor.readableProjectIds &&
+    !actor.editableProjectIds
+  )
+}
+
+/**
+ * True when the actor (and, for an agent, its launching person) may read
+ * shared organization records (`projectId = null`). Only plain services and
+ * active organization members may; a missing or unresolved identity, a guest,
+ * a denied person, a project-scoped worker and an agent with no launcher may
+ * not. Callers pass an actor from `resolveProjectActor`.
+ */
+export function canReadSharedScope(
+  actor: KnowledgeActor | null | undefined
+): boolean {
+  if (!actor || actor.denied || actor.delegatedProjectId) return false
+  if (actor.kind === 'agent') return canReadSharedScope(actor.launcher)
+  if (isPlainService(actor)) return true
+  return actor.memberType === 'member'
+}
+
+/** The Team principal an actor acts with: its own, or a non-delegated agent's launcher's. */
+export function effectiveTeamPrincipal(
+  actor: KnowledgeActor | null | undefined
+): HumanPrincipal | null {
+  if (!actor) return null
+  if (actor.teamPrincipal) return actor.teamPrincipal
+  return actor.kind === 'agent' && !actor.delegatedProjectId
+    ? (actor.launcher?.teamPrincipal ?? null)
+    : null
+}
+
+/** True when the actor, or a non-delegated agent's launcher, is an organization admin. */
+export function isEffectiveAdmin(
+  actor: KnowledgeActor | null | undefined
+): boolean {
+  if (!actor || actor.denied) return false
+  if (actor.kind === 'agent') {
+    return !actor.delegatedProjectId && isEffectiveAdmin(actor.launcher)
+  }
+  return Boolean(actor.isAdmin) && actor.memberType === 'member'
+}
+
+/**
+ * The Team IDs whose team-only records (`projectId = null`, `teamId` set) the
+ * actor may read, or `undefined` for no team filter (admins and plain
+ * services). Anyone else without a Team principal reads no team-only rows.
+ */
+export async function readableTeamIdsFor(
+  actor: KnowledgeActor | null | undefined
+): Promise<string[] | undefined> {
+  if (actor && (isPlainService(actor) || isEffectiveAdmin(actor)))
+    return undefined
+  const principal = effectiveTeamPrincipal(actor)
+  return principal ? listReadableTeamIds(principal) : []
+}
+
+/** Answers an access failure thrown while resolving the caller; false when it is not one. */
+export function sendAccessFailure(res: Response, error: unknown): boolean {
+  if (error instanceof SessionIdentityUnavailable) {
+    sendProjectsError(res, 'projects/identity-unavailable')
+    return true
+  }
+  if (error instanceof TeamOperationError) {
+    sendProjectsError(res, error.code)
+    return true
+  }
+  return false
 }
 
 export type ProjectScope = {
@@ -263,7 +351,22 @@ export function actorFromRequest(
     }
   }
   const session = getSessionPrincipal(res)
-  if (session && session.organizationId === organizationId) {
+  if (session) {
+    if (!organizationId || session.organizationId !== organizationId) {
+      return {
+        kind: 'person',
+        userId: session.userId,
+        executionId: null,
+        delegatedProjectId: null,
+        organizationId,
+        membershipId: null,
+        isAdmin: false,
+        memberType: 'unknown',
+        teamPrincipal: null,
+        denied: true,
+        ...scopeSets,
+      }
+    }
     const direct = sessionToDirectIdentity(null, session)
     return {
       kind: 'person',
@@ -337,6 +440,7 @@ async function resolveAgentLauncher(
   tenantId: string | null,
   options: {
     executionId?: string | null
+    explicitSessionHeader?: boolean
     launcherUserId?: string | null
     launcherMembershipId?: string | null
   }
@@ -348,18 +452,40 @@ async function resolveAgentLauncher(
   let launcherUserId = options.launcherUserId ?? null
   const launcherMembershipId = options.launcherMembershipId ?? null
 
-  if (options.executionId && tenantId && prisma.execution?.findFirst) {
-    const execution = await prisma.execution.findFirst({
-      where: { tenantId, id: options.executionId },
-      select: {
-        runId: true,
-        run: { select: { projectId: true, createdByUserId: true } },
-      },
-    })
+  const deniedLauncher = (): {
+    delegatedProjectId: null
+    launcher: KnowledgeActor
+  } => ({
+    delegatedProjectId: null,
+    launcher: {
+      kind: 'service',
+      userId: null,
+      attestedUserId: launcherUserId,
+      membershipId: launcherMembershipId,
+      executionId: null,
+      delegatedProjectId: null,
+      organizationId,
+      denied: true,
+    },
+  })
+
+  if (options.executionId) {
+    const execution = tenantId
+      ? await prisma.execution.findFirst({
+          where: { tenantId, id: options.executionId },
+          select: {
+            run: { select: { projectId: true, createdByUserId: true } },
+          },
+        })
+      : null
     if (execution) {
       delegatedProjectId = execution.run?.projectId ?? null
       if (!launcherUserId && execution.run?.createdByUserId)
         launcherUserId = execution.run.createdByUserId
+    } else if (options.explicitSessionHeader) {
+      // An explicit x-876-agent-session that is not in this tenant: fail closed,
+      // whatever launcher headers came with it.
+      return deniedLauncher()
     }
   }
 
@@ -372,21 +498,7 @@ async function resolveAgentLauncher(
     tenantId,
     { userId: launcherUserId, membershipId: launcherMembershipId }
   )
-  if (!person) {
-    return {
-      delegatedProjectId,
-      launcher: {
-        kind: 'service',
-        userId: null,
-        attestedUserId: launcherUserId,
-        membershipId: launcherMembershipId,
-        executionId: null,
-        delegatedProjectId: null,
-        organizationId,
-        denied: true,
-      },
-    }
-  }
+  if (!person) return { ...deniedLauncher(), delegatedProjectId }
   return {
     delegatedProjectId,
     launcher: {
@@ -468,23 +580,27 @@ export async function resolveProjectActor(
     return actor
   }
 
-  // 2. Operator-read inspection tier (never consults customer directory)
-  if (isOperatorRead(req, res)) {
-    const actor: KnowledgeActor = {
-      kind: 'service',
-      userId: null,
-      executionId: null,
-      delegatedProjectId: null,
-      organizationId,
-      operatorRead: true,
-    }
-    locals[RESOLVED_PROJECT_ACTOR] = actor
-    return actor
-  }
-
-  // 3. Verified human session (direct Bearer or attested x-actor-session-token)
+  // 2. Verified human session (direct Bearer or attested x-actor-session-token).
+  // Checked BEFORE operator-read so an operator-read caller attesting a restricted
+  // human session enforces that person's scope; mismatched/missing org fails closed.
   const session = getSessionPrincipal(res)
-  if (session && organizationId && session.organizationId === organizationId) {
+  if (session) {
+    if (!organizationId || session.organizationId !== organizationId) {
+      const actor: KnowledgeActor = {
+        kind: 'person',
+        userId: session.userId,
+        executionId: null,
+        delegatedProjectId: null,
+        organizationId,
+        membershipId: null,
+        isAdmin: false,
+        memberType: 'unknown',
+        teamPrincipal: null,
+        denied: true,
+      }
+      locals[RESOLVED_PROJECT_ACTOR] = actor
+      return actor
+    }
     const tenantId = await getTenantId()
     const direct = sessionToDirectIdentity(tenantId, session)
     if (direct) {
@@ -527,9 +643,26 @@ export async function resolveProjectActor(
     return actor
   }
 
+  // 3. Operator-read inspection tier (never consults customer directory)
+  if (isOperatorRead(req, res)) {
+    const actor: KnowledgeActor = {
+      kind: 'service',
+      userId: null,
+      executionId: null,
+      delegatedProjectId: null,
+      organizationId,
+      operatorRead: true,
+    }
+    locals[RESOLVED_PROJECT_ACTOR] = actor
+    return actor
+  }
+
   // 4. Non-delegated agent caller on a service credential (inherits launcher/Run authority)
   if (isAgentRequest(req, res)) {
     const tenantId = await getTenantId()
+    const explicitSessionHeader = Boolean(
+      req.header('x-876-agent-session')?.trim()
+    )
     const executionId =
       req.header('x-876-agent-session')?.trim() ||
       req.header('x-issue-actor-id')?.trim() ||
@@ -540,6 +673,7 @@ export async function resolveProjectActor(
     const inherited = organizationId
       ? await resolveAgentLauncher(organizationId, tenantId, {
           executionId,
+          explicitSessionHeader,
           launcherUserId,
           launcherMembershipId,
         })
@@ -602,7 +736,7 @@ async function ensureDirectoryIdentity(
     actor.denied ||
     actor.operatorRead ||
     actor.kind === 'agent' ||
-    (actor.kind === 'service' && !actor.attestedUserId && !actor.membershipId)
+    !namesPerson(actor)
   ) {
     return actor
   }
@@ -623,16 +757,20 @@ async function ensureDirectoryIdentity(
     }
     return actor
   }
-  if (!actor.organizationId) {
-    // Pure in-process unit call without organizationId: treat as a non-admin member.
-    return {
-      ...actor,
-      isAdmin: actor.isAdmin ?? false,
-      memberType: 'member',
-    }
+  const orgId =
+    actor.organizationId ??
+    (
+      await prisma.tenant.findUnique({
+        where: { id: tenantId },
+        select: { organizationId: true },
+      })
+    )?.organizationId ??
+    null
+  if (!orgId) {
+    return { ...actor, isAdmin: false, memberType: 'unknown', denied: true }
   }
   const { person } = await resolvePersonFromDirectory(
-    actor.organizationId,
+    orgId,
     tenantId,
     {
       userId: actor.userId ?? actor.attestedUserId,
@@ -640,10 +778,11 @@ async function ensureDirectoryIdentity(
     }
   )
   if (!person) {
-    return { ...actor, isAdmin: false, memberType: 'unknown', denied: true }
+    return { ...actor, organizationId: orgId, isAdmin: false, memberType: 'unknown', denied: true }
   }
   return {
     ...actor,
+    organizationId: orgId,
     ...(actor.kind === 'service' ? { attestedUserId: person.userId } : {}),
     ...personToIdentity(tenantId, person),
   }
@@ -708,6 +847,7 @@ async function evaluateResolvedProjectAccess(
         options
       )
       if (!ceiling.allowed) return ceiling
+      return { allowed: true, canWrite: ceiling.canWrite, source: 'agent' }
     }
     return { allowed: true, canWrite: true, source: 'agent' }
   }
@@ -723,23 +863,6 @@ async function evaluateResolvedProjectAccess(
     return { allowed: true, canWrite: true, source: 'agent' }
   }
 
-  // Plain service or operator-read with no person behind it.
-  const memberUserId = actor.userId ?? actor.attestedUserId ?? null
-  if (
-    actor.kind === 'service' &&
-    memberUserId === null &&
-    !actor.membershipId
-  ) {
-    if (actor.operatorRead && access === 'write') {
-      return { allowed: false, reason: 'forbidden', error: forbidden }
-    }
-    return {
-      allowed: true,
-      canWrite: !actor.operatorRead,
-      source: 'service',
-    }
-  }
-
   // Precomputed scope sets (if caller already constrained scope).
   if (actor.readableProjectIds && !actor.readableProjectIds.has(project.id)) {
     return { allowed: false, reason: 'not-found', error: notFound }
@@ -752,7 +875,19 @@ async function evaluateResolvedProjectAccess(
     return { allowed: false, reason: 'forbidden', error: forbidden }
   }
 
-  const memberType = actor.memberType ?? 'member'
+  // Service or operator-read with no person behind it.
+  if (actor.kind === 'service' && !namesPerson(actor)) {
+    if (actor.operatorRead && access === 'write') {
+      return { allowed: false, reason: 'forbidden', error: forbidden }
+    }
+    return {
+      allowed: true,
+      canWrite: !actor.operatorRead,
+      source: 'service',
+    }
+  }
+
+  const memberType = actor.memberType ?? 'unknown'
 
   // D11: Organization admins see (and can manage) every project.
   if (actor.isAdmin && memberType === 'member') {
@@ -760,24 +895,21 @@ async function evaluateResolvedProjectAccess(
   }
 
   // Direct roster membership (`ProjectMember`, unified from ProjectCollaborator).
-  let rosterRole = options.rosterRole
-  if (rosterRole === undefined) {
+  // Only canonical roster roles grant access; missing/unknown roles fail closed.
+  let rosterRole: string | null = null
+  if (options.rosterRole !== undefined) {
+    rosterRole = validRosterRole(options.rosterRole)
+  } else {
     const keys = rosterPersonWhere({
-      userId: memberUserId,
+      userId: actor.userId ?? actor.attestedUserId,
       membershipId: actor.membershipId,
     })
     if (keys.length > 0) {
-      const member = await prisma.projectMember.findFirst({
-        where: {
-          tenantId: project.tenantId,
-          projectId: project.id,
-          OR: keys,
-        },
+      const rows = await prisma.projectMember.findMany({
+        where: { tenantId: project.tenantId, projectId: project.id, OR: keys },
         select: { role: true },
       })
-      rosterRole = member ? (member.role ?? 'viewer') : null
-    } else {
-      rosterRole = null
+      rosterRole = strongestRosterRole(rows.map((row) => row.role))
     }
   }
 
@@ -792,15 +924,13 @@ async function evaluateResolvedProjectAccess(
   // `ProjectTeam` grants through an active team membership.
   const teamIds =
     options.teamIds ??
-    (prisma.projectTeam
-      ? (
-          await prisma.projectTeam.findMany({
-            where: { tenantId: project.tenantId, projectId: project.id },
-            select: { teamId: true },
-            orderBy: { teamId: 'asc' },
-          })
-        ).map((row) => row.teamId)
-      : [])
+    (
+      await prisma.projectTeam.findMany({
+        where: { tenantId: project.tenantId, projectId: project.id },
+        select: { teamId: true },
+        orderBy: { teamId: 'asc' },
+      })
+    ).map((row) => row.teamId)
 
   if (teamIds.length > 0 && actor.teamPrincipal) {
     // Active team membership (`canReadTeamIssue` + `canEditTeamIssue`) grants
@@ -915,21 +1045,7 @@ export async function evaluateLauncherProjectCeiling(
   if (!project) {
     return { allowed: false, reason: 'not-found', error: notFound }
   }
-  if ('kind' in launcher) {
-    const isUnscopedService =
-      !launcher.denied &&
-      launcher.kind === 'service' &&
-      !launcher.userId &&
-      !launcher.attestedUserId &&
-      !launcher.membershipId &&
-      !launcher.operatorRead &&
-      !launcher.readableProjectIds &&
-      !launcher.editableProjectIds
-    if (isUnscopedService) {
-      return { allowed: true, canWrite: true, source: 'service' }
-    }
-    return evaluateProjectAccess(project, launcher, access)
-  }
+  if ('kind' in launcher) return evaluateProjectAccess(project, launcher, access)
   const inherited = await resolveAgentLauncher(organizationId, tenantId, {
     launcherUserId: launcher.userId,
   })
@@ -951,15 +1067,6 @@ export async function getAccessibleProjectScope(
 ): Promise<AccessibleProjectScope> {
   const resolved = await ensureDirectoryIdentity(tenantId, actor)
 
-  const memberUserId = resolved.userId ?? resolved.attestedUserId ?? null
-  const isUnrestrictedService =
-    !resolved.denied &&
-    resolved.kind === 'service' &&
-    memberUserId === null &&
-    !resolved.membershipId &&
-    !resolved.readableProjectIds &&
-    !resolved.editableProjectIds
-
   const isUnrestrictedAdmin =
     !resolved.denied &&
     resolved.kind !== 'agent' &&
@@ -968,7 +1075,7 @@ export async function getAccessibleProjectScope(
     !resolved.readableProjectIds &&
     !resolved.editableProjectIds
 
-  if (isUnrestrictedService || isUnrestrictedAdmin) {
+  if (isPlainService(resolved) || isUnrestrictedAdmin) {
     return {
       unrestricted: true,
       readableIds: new Set(),
@@ -982,7 +1089,16 @@ export async function getAccessibleProjectScope(
     select: { id: true, tenantId: true, visibility: true },
   })
 
-  if (resolved.denied) {
+  const resolvedLauncher =
+    resolved.kind === 'agent' && resolved.launcher
+      ? await ensureDirectoryIdentity(tenantId, resolved.launcher)
+      : null
+  const evalActor =
+    resolvedLauncher !== null
+      ? { ...resolved, launcher: resolvedLauncher }
+      : resolved
+
+  if (resolved.denied || resolvedLauncher?.denied) {
     return {
       unrestricted: false,
       readableIds: new Set(),
@@ -991,33 +1107,33 @@ export async function getAccessibleProjectScope(
     }
   }
 
+  const rosterSubject = resolvedLauncher ?? resolved
+  const rosterUserId =
+    rosterSubject.userId ?? rosterSubject.attestedUserId ?? null
   const keys = rosterPersonWhere({
-    userId: memberUserId,
-    membershipId: resolved.membershipId,
+    userId: rosterUserId,
+    membershipId: rosterSubject.membershipId,
   })
 
   const [rosterRows, projectTeams] = await Promise.all([
-    keys.length > 0 && prisma.projectMember?.findMany
+    keys.length > 0
       ? prisma.projectMember.findMany({
           where: { tenantId, OR: keys },
           select: { projectId: true, role: true },
         })
-      : Promise.resolve([] as Array<{ projectId: string; role: string }>),
-    prisma.projectTeam?.findMany
-      ? prisma.projectTeam.findMany({
-          where: { tenantId },
-          select: { projectId: true, teamId: true },
-          orderBy: [{ projectId: 'asc' }, { teamId: 'asc' }],
-        })
-      : Promise.resolve([] as Array<{ projectId: string; teamId: string }>),
+      : [],
+    prisma.projectTeam.findMany({
+      where: { tenantId },
+      select: { projectId: true, teamId: true },
+      orderBy: [{ projectId: 'asc' }, { teamId: 'asc' }],
+    }),
   ])
 
-  const roleByProject = new Map<string, string>()
+  const rolesByProject = new Map<string, string[]>()
   for (const row of rosterRows) {
-    const existing = roleByProject.get(row.projectId)
-    if (!existing || WRITABLE_ROSTER_ROLES.has(row.role)) {
-      roleByProject.set(row.projectId, row.role)
-    }
+    const roles = rolesByProject.get(row.projectId)
+    if (roles) roles.push(row.role)
+    else rolesByProject.set(row.projectId, [row.role])
   }
   const teamsByProject = new Map<string, string[]>()
   for (const row of projectTeams) {
@@ -1034,10 +1150,10 @@ export async function getAccessibleProjectScope(
   for (const project of allProjects) {
     const decision = await evaluateResolvedProjectAccess(
       project,
-      resolved,
+      evalActor,
       'read',
       {
-        rosterRole: roleByProject.get(project.id) ?? null,
+        rosterRole: strongestRosterRole(rolesByProject.get(project.id) ?? []),
         teamIds: teamsByProject.get(project.id) ?? [],
         teamCache,
         computeCanWrite: true,
@@ -1065,24 +1181,25 @@ export async function hiddenProjectIds(
 
 /**
  * Shared (organization-wide) records belong to no project, so writing one needs
- * write access to every project in the organization. A worker credential is
- * limited to one project and never writes shared records through knowledge
- * sync or rebind.
+ * write access to every project in the organization and active `member` status
+ * (guests, denied users, project-scoped workers, and agents launched by guests
+ * or denied users are always refused, even in a 0-project organization).
  */
 export async function canWriteSharedScope(
   tenantId: string,
   actor: KnowledgeActor
 ): Promise<{ ok: true } | { ok: false; error: ProjectsError }> {
-  if (actor.delegatedProjectId)
+  if (actor.delegatedProjectId || actor.operatorRead)
     return { ok: false, error: getError('projects/forbidden') }
   const resolved = await ensureDirectoryIdentity(tenantId, actor)
-  if (resolved.denied) return { ok: false, error: getError('projects/forbidden') }
+  const launcher =
+    resolved.kind === 'agent' && resolved.launcher
+      ? await ensureDirectoryIdentity(tenantId, resolved.launcher)
+      : null
+  if (!canReadSharedScope({ ...resolved, launcher }))
+    return { ok: false, error: getError('projects/forbidden') }
   const scope = await getAccessibleProjectScope(tenantId, resolved)
-  if (scope.unrestricted) {
-    return resolved.operatorRead
-      ? { ok: false, error: getError('projects/forbidden') }
-      : { ok: true }
-  }
+  if (scope.unrestricted) return { ok: true }
   const all = await prisma.project.findMany({
     where: { tenantId },
     select: { id: true },
@@ -1110,35 +1227,8 @@ export async function resolveProjectScope(
   const project = await resolveProject(tenant.id, projectRef)
   const notFoundCode = options.notFoundCode ?? 'projects/project-not-found'
   if (!project) return { scope: null, error: getError(notFoundCode) }
-  const hasVisibility =
-    'visibility' in project && typeof project.visibility === 'string'
-  const isPlainService =
-    !actor.denied &&
-    actor.kind === 'service' &&
-    !actor.userId &&
-    !actor.attestedUserId &&
-    !actor.membershipId &&
-    !actor.readableProjectIds &&
-    !actor.editableProjectIds
-  const visibility = hasVisibility
-    ? {
-        id: project.id,
-        tenantId: tenant.id,
-        visibility: project.visibility as string,
-      }
-    : isPlainService
-      ? {
-          id: project.id,
-          tenantId: tenant.id,
-          visibility: 'organization',
-        }
-      : await prisma.project.findFirst({
-          where: { id: project.id, tenantId: tenant.id },
-          select: { id: true, tenantId: true, visibility: true },
-        })
-  if (!visibility) return { scope: null, error: getError(notFoundCode) }
   const decision = await evaluateProjectAccess(
-    visibility,
+    { id: project.id, tenantId: tenant.id, visibility: project.visibility },
     actor,
     access,
     { notFoundCode }
@@ -1185,18 +1275,9 @@ export function requireProjectAccess(
         })
       }
       const actor = await resolveProjectActor(req, res)
-      // Plain service credentials with no attested person, membership, or agent
-      // already have unrestricted service authority; let the owning controller
-      // run schema validation and its single authoritative record lookup.
-      const isUnscopedService =
-        !actor.denied &&
-        actor.kind === 'service' &&
-        !actor.userId &&
-        !actor.attestedUserId &&
-        !actor.membershipId &&
-        !actor.readableProjectIds &&
-        !actor.editableProjectIds
-      if (isUnscopedService) {
+      // Plain service credentials already have service authority; let the
+      // owning controller run validation and its one record lookup.
+      if (isPlainService(actor)) {
         if (actor.operatorRead && access === 'write') {
           return sendProjectsError(res, 'projects/forbidden')
         }
@@ -1229,11 +1310,7 @@ export function requireProjectAccess(
       }
       next()
     } catch (error) {
-      if (error instanceof SessionIdentityUnavailable)
-        return sendProjectsError(res, 'projects/identity-unavailable')
-      if (error instanceof TeamOperationError)
-        return sendProjectsError(res, error.code)
-      next(error)
+      if (!sendAccessFailure(res, error)) next(error)
     }
   }
 }
@@ -1277,8 +1354,18 @@ export function attachOrganizationProjectScope(): RequestHandler {
     try {
       const organizationId = routeParam(req.params?.organizationId)
       if (!organizationId) return next()
+      // A plain service sees everything; it needs no tenant or directory lookup.
+      const actor = await resolveProjectActor(req, res)
+      if (isPlainService(actor)) {
+        ;(res.locals as Record<string, unknown>)[PROJECT_ACCESS_SCOPE] = {
+          unrestricted: true,
+          readableIds: new Set<string>(),
+          writableIds: new Set<string>(),
+          hiddenIds: [],
+        } satisfies AccessibleProjectScope
+        return next()
+      }
       const tenant = await tenants.resolveTenant(organizationId)
-      const actor = await resolveProjectActor(req, res, tenant?.id ?? null)
       if (!tenant) return next()
       const scope = await getAccessibleProjectScope(tenant.id, actor)
       const locals = res.locals as Record<string, unknown>
@@ -1291,12 +1378,47 @@ export function attachOrganizationProjectScope(): RequestHandler {
       }
       next()
     } catch (error) {
-      if (error instanceof SessionIdentityUnavailable)
-        return sendProjectsError(res, 'projects/identity-unavailable')
-      if (error instanceof TeamOperationError)
-        return sendProjectsError(res, error.code)
-      next(error)
+      if (!sendAccessFailure(res, error)) next(error)
     }
+  }
+}
+
+/** Which rows an organization list may return; applied inside the list query. */
+export type ProjectListScope = {
+  readableProjectIds: readonly string[]
+  /** True when shared rows (`projectId = null`) are readable too. */
+  allowShared: boolean
+}
+
+/** Prisma `where` fragment that keeps a `projectId` column inside a list scope. */
+export function projectListWhere(scope: ProjectListScope | undefined) {
+  if (!scope) return {}
+  return {
+    AND: [
+      {
+        OR: [
+          { projectId: { in: [...scope.readableProjectIds] } },
+          ...(scope.allowShared ? [{ projectId: null }] : []),
+        ],
+      },
+    ],
+  }
+}
+
+/**
+ * The list scope for this request, or `undefined` when the caller may list
+ * everything. Needs `attachOrganizationProjectScope` on the route.
+ */
+export async function requestProjectListScope(
+  req: Request,
+  res: Response
+): Promise<ProjectListScope | undefined> {
+  const scope = getRequestProjectAccessScope(res)
+  if (!scope || scope.unrestricted) return undefined
+  const actor = await resolveProjectActor(req, res)
+  return {
+    readableProjectIds: [...scope.readableIds],
+    allowShared: canReadSharedScope(actor),
   }
 }
 

@@ -8,9 +8,12 @@ import {
   organizationParamsSchema,
   toggleReactionBodySchema,
 } from './reactions.schemas.js'
-import { SessionIdentityUnavailable } from '../../platform/identity-unavailable.js'
 import { canReadIssueForRequest } from '../issues/issue-team-authorization.js'
-import { TeamOperationError } from '../teams/index.js'
+import {
+  resolveProjectActor,
+  resolveProjectScope,
+  sendAccessFailure,
+} from '../software/project-access.js'
 import * as service from './reactions.service.js'
 
 export function viewerUserId(req: Request, res: Response): string | null {
@@ -21,11 +24,21 @@ function issueAccess(req: Request, res: Response) {
   return (issueId: string) => canReadIssueForRequest(req, res, issueId)
 }
 
+function projectAccess(req: Request, res: Response, organizationId: string) {
+  return async (projectId: string) => {
+    const actor = await resolveProjectActor(req, res)
+    const checked = await resolveProjectScope(
+      organizationId,
+      projectId,
+      actor,
+      'read'
+    )
+    return checked.error === null
+  }
+}
+
 function handleAccessError(res: Response, error: unknown) {
-  if (error instanceof SessionIdentityUnavailable)
-    return sendProjectsError(res, 'projects/identity-unavailable')
-  if (error instanceof TeamOperationError)
-    return sendProjectsError(res, error.code)
+  if (sendAccessFailure(res, error)) return
   throw error
 }
 
@@ -47,7 +60,8 @@ export async function toggle(req: Request, res: Response) {
         params.organizationId,
         body,
         userId,
-        issueAccess(req, res)
+        issueAccess(req, res),
+        projectAccess(req, res, params.organizationId)
       )
     )
   } catch (error) {
@@ -65,7 +79,8 @@ export async function list(req: Request, res: Response) {
         params.organizationId,
         query,
         viewerUserId(req, res),
-        issueAccess(req, res)
+        issueAccess(req, res),
+        projectAccess(req, res, params.organizationId)
       )
     )
   } catch (error) {

@@ -2,7 +2,9 @@ import type { Request, Response } from 'express'
 
 import { sendProjectsList, sendProjectsResult } from '../../http/result.js'
 import {
+  canReadSharedScope,
   getRequestProjectAccessScope,
+  readableTeamIdsFor,
   resolveProjectActor,
   resolveProjectScope,
 } from '../software/project-access.js'
@@ -40,9 +42,18 @@ export async function listCycles(req: Request, res: Response) {
     query.teamId
   )
   if (result.error === null && scope && !scope.unrestricted) {
-    result.data = result.data.filter(
-      (cycle) => !cycle.projectId || scope.readableIds.has(cycle.projectId)
-    )
+    const actor = await resolveProjectActor(req, res)
+    const allowShared = canReadSharedScope(actor)
+    const readableTeamIds = allowShared
+      ? await readableTeamIdsFor(actor)
+      : undefined
+    const teamFilter = readableTeamIds && new Set(readableTeamIds)
+    result.data = result.data.filter((cycle) => {
+      if (cycle.projectId) return scope.readableIds.has(cycle.projectId)
+      if (!allowShared) return false
+      if (cycle.teamId && teamFilter) return teamFilter.has(cycle.teamId)
+      return true
+    })
   }
   return sendProjectsList(
     res,

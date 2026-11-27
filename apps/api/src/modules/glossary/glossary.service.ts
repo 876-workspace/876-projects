@@ -98,8 +98,6 @@ async function readableTerm(
   })
   if (!row) return null
   if (row.projectId === null) return row
-  if (actor.delegatedProjectId)
-    return row.projectId === actor.delegatedProjectId ? row : null
   const project = await prisma.project.findFirst({
     where: { id: row.projectId, tenantId },
     select: { id: true, tenantId: true, visibility: true },
@@ -352,11 +350,7 @@ export async function listTerms(
       OR: [{ projectId: resolved.scope.projectId }, { projectId: null }],
     }
   } else if (filters.shared) projectFilter = { projectId: null }
-  else if (actor.delegatedProjectId) {
-    projectFilter = {
-      OR: [{ projectId: null }, { projectId: actor.delegatedProjectId }],
-    }
-  } else {
+  else {
     const hidden = await hiddenProjectIds(tenantId, actor)
     projectFilter = {
       OR: [{ projectId: null }, { projectId: { notIn: hidden } }],
@@ -430,10 +424,23 @@ export async function canAccessRepository(
   actor: KnowledgeActor,
   access: 'read' | 'write'
 ): Promise<{ ok: true } | { ok: false; hidden: boolean; error: ProjectsError }> {
+  if (actor.denied) {
+    return {
+      ok: false,
+      hidden: true,
+      error: getError(
+        access === 'read'
+          ? 'projects/knowledge-source-not-found'
+          : 'projects/forbidden'
+      ),
+    }
+  }
   if (
     actor.kind === 'service' &&
     !actor.readableProjectIds &&
-    !actor.attestedUserId
+    !actor.editableProjectIds &&
+    !actor.attestedUserId &&
+    !actor.membershipId
   )
     return { ok: true }
   const links = await prisma.projectRepository.findMany({
@@ -443,20 +450,34 @@ export async function canAccessRepository(
     },
   })
   if (actor.delegatedProjectId) {
-    const linked = links.some(
+    const matchedLink = links.find(
       (link) => link.projectId === actor.delegatedProjectId
     )
-    return linked
+    if (!matchedLink) {
+      return {
+        ok: false,
+        hidden: true,
+        error: getError(
+          access === 'read'
+            ? 'projects/knowledge-source-not-found'
+            : 'projects/forbidden'
+        ),
+      }
+    }
+    if (access === 'read') {
+      const allowed = await canReadProject(matchedLink.project, actor)
+      return allowed
+        ? { ok: true }
+        : {
+            ok: false,
+            hidden: true,
+            error: getError('projects/knowledge-source-not-found'),
+          }
+    }
+    const writeRes = await canWriteProject(matchedLink.project, actor)
+    return writeRes.ok
       ? { ok: true }
-      : {
-          ok: false,
-          hidden: true,
-          error: getError(
-            access === 'read'
-              ? 'projects/knowledge-source-not-found'
-              : 'projects/forbidden'
-          ),
-        }
+      : { ok: false, hidden: writeRes.error.httpStatus === 404, error: writeRes.error }
   }
   if (links.length === 0)
     return {

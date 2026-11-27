@@ -1,4 +1,8 @@
 import { prisma } from '../../db/index.js'
+import {
+  projectListWhere,
+  type ProjectListScope,
+} from '../software/project-access.js'
 
 export type CustomModuleTransactionClient = Omit<
   typeof prisma,
@@ -13,6 +17,8 @@ export type ListRecordsOptions = {
   limit: number
   startingAfter?: string
   endingBefore?: string
+  /** The caller's readable Projects, when the caller is restricted. */
+  listScope?: ProjectListScope
 }
 
 export async function transaction<T>(
@@ -157,6 +163,7 @@ function buildRecordWhere(
     tenantId,
     moduleId: options.moduleId,
     deletedAt: null,
+    ...projectListWhere(options.listScope),
   }
   if (options.status) where.statusKey = options.status
   if (options.projectId) where.projectId = options.projectId

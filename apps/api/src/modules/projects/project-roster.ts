@@ -1,8 +1,35 @@
 import type { Prisma } from '../../db/generated/prisma/client.js'
 import { generateId } from '../../platform/ids.js'
 
+/** Roster roles, strongest first. */
 export const PROJECT_ROSTER_ROLES = ['lead', 'editor', 'member', 'viewer'] as const
 export type ProjectRosterRole = (typeof PROJECT_ROSTER_ROLES)[number]
+
+/** The role when it is a canonical roster role; anything else grants nothing. */
+export function validRosterRole(
+  role: string | null | undefined
+): ProjectRosterRole | null {
+  return (PROJECT_ROSTER_ROLES as readonly string[]).includes(role ?? '')
+    ? (role as ProjectRosterRole)
+    : null
+}
+
+/** The strongest canonical role among a person's roster rows, or null. */
+export function strongestRosterRole(
+  roles: Iterable<string | null | undefined>
+): ProjectRosterRole | null {
+  let best: ProjectRosterRole | null = null
+  for (const role of roles) {
+    const valid = validRosterRole(role)
+    if (
+      valid &&
+      (best === null ||
+        PROJECT_ROSTER_ROLES.indexOf(valid) < PROJECT_ROSTER_ROLES.indexOf(best))
+    )
+      best = valid
+  }
+  return best
+}
 
 /** Roles that may change a project's records. A viewer reads only. */
 export const WRITABLE_ROSTER_ROLES: ReadonlySet<string> = new Set([

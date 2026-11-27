@@ -15,7 +15,11 @@ import {
   getSessionUserId,
 } from '../../http/session-auth.js'
 import { guardIssue } from '../delivery/delivery.access.js'
-import { requireProjectAccess } from '../software/project-access.js'
+import {
+  attachOrganizationProjectScope,
+  getRequestProjectAccessScope,
+  requireProjectAccess,
+} from '../software/project-access.js'
 import {
   ingestGitHubEvent,
   isGitHubEvent,
@@ -322,11 +326,15 @@ export function createCodeRouter() {
   router.get(
     '/code/overview',
     settingsRead,
+    attachOrganizationProjectScope(),
     async (req: Request, res: Response) => {
       const p = orgParams.parse(req.params)
       return sendProjectsResult(
         res,
-        await overview.getGitHubOverview(p.organizationId)
+        await overview.getGitHubOverview(
+          p.organizationId,
+          getRequestProjectAccessScope(res)
+        )
       )
     }
   )
@@ -353,11 +361,15 @@ export function createCodeRouter() {
   router.get(
     '/code/automation/shadow-results',
     automationRead,
+    attachOrganizationProjectScope(),
     async (req: Request, res: Response) => {
       const p = orgParams.parse(req.params)
       return sendProjectsResult(
         res,
-        await overview.listShadowResults(p.organizationId)
+        await overview.listShadowResults(
+          p.organizationId,
+          getRequestProjectAccessScope(res)
+        )
       )
     }
   )

@@ -173,6 +173,10 @@ describe('one project access function (D11)', () => {
   it('lets a project viewer read but refuses writes with 403 on both public and private projects', async () => {
     const actor = personActor(MEMBER.userId)
     mocks.projectMemberFindFirst.mockResolvedValue({ role: 'viewer' })
+    mocks.projectMemberFindMany.mockResolvedValue([
+      { projectId: PUBLIC_PROJECT.id, role: 'viewer' },
+      { projectId: PRIVATE_PROJECT.id, role: 'viewer' },
+    ])
 
     expect((await evaluateProjectAccess(PUBLIC_PROJECT, actor, 'read')).allowed).toBe(true)
     const pubWrite = await evaluateProjectAccess(PUBLIC_PROJECT, actor, 'write')
@@ -255,6 +259,9 @@ describe('one project access function (D11)', () => {
 
     // Worker launched by a project viewer cannot write to that project.
     mocks.projectMemberFindFirst.mockResolvedValue({ role: 'viewer' })
+    mocks.projectMemberFindMany.mockResolvedValue([
+      { projectId: PUBLIC_PROJECT.id, role: 'viewer' },
+    ])
     const viewerWorker = {
       kind: 'agent' as const,
       userId: null,

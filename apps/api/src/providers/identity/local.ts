@@ -67,7 +67,12 @@ export const identityLocal: IdentityProvider = {
         appId: LOCAL_APP_ID,
         membershipId: membership.id,
         organizationRole: membership.role,
-        memberType: membership.memberType === 'guest' ? 'guest' : 'member',
+        memberType:
+          membership.memberType === 'member'
+            ? 'member'
+            : membership.memberType === 'guest'
+              ? 'guest'
+              : 'unknown',
         permissions: membership.permissions,
         modules: (await repository.modules(organizationId)).map(
           (row) => row.key
@@ -88,7 +93,12 @@ export const identityLocal: IdentityProvider = {
         row.active && row.user.active && row.organization.active
           ? 'active'
           : 'inactive',
-      memberType: row.memberType === 'guest' ? 'guest' : 'member',
+      memberType:
+        row.memberType === 'member'
+          ? 'member'
+          : row.memberType === 'guest'
+            ? 'guest'
+            : 'unknown',
       projectsAccess: row.active && row.user.active && row.organization.active,
       permissions: row.permissions,
     }))
