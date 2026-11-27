@@ -5,7 +5,12 @@ const mocks = vi.hoisted(() => {
     run: { findFirst: vi.fn() },
     $queryRaw: vi.fn(),
     execution: { findFirst: vi.fn(), update: vi.fn() },
-    executionRuntimeBinding: { create: vi.fn(), update: vi.fn() },
+    executionRuntimeBinding: {
+      findUnique: vi.fn(),
+      create: vi.fn(),
+      update: vi.fn(),
+    },
+    executionLaunchProvenance: { updateMany: vi.fn() },
   }
   return {
     tx,
@@ -17,7 +22,10 @@ const mocks = vi.hoisted(() => {
 
 vi.mock('../../../db/index.js', () => ({ prisma: mocks.prisma }))
 
-import { updateProcessRuntime } from '../delivery.repository.js'
+import {
+  bindExecutionRuntime,
+  updateProcessRuntime,
+} from '../delivery.repository.js'
 
 describe('updateProcessRuntime', () => {
   beforeEach(() => {
@@ -132,6 +140,112 @@ describe('updateProcessRuntime', () => {
     expect(heartbeatRejected).toEqual({
       kind: 'terminal',
       currentStatus: 'exited',
+    })
+  })
+})
+
+describe('bindExecutionRuntime', () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+    mocks.tx.run.findFirst.mockResolvedValue({ issueId: 'iss_1' })
+    mocks.tx.$queryRaw.mockResolvedValue([{ id: 'iss_1' }])
+  })
+
+  const baseBinding = {
+    provider: 't3',
+    authority: 'external' as const,
+    taskRef: 'task_1',
+    threadRef: 'thr_1',
+    runRef: null,
+    nodeRef: null,
+    harness: 'codex',
+    model: 'gpt-5',
+    reasoningEffort: 'medium',
+    accessMode: 'standard',
+    metadata: null,
+  }
+
+  it('scopes runtime binding reads, updates and launch provenance writes by tenantId and tolerates non-null accountRef on retry', async () => {
+    mocks.tx.execution.findFirst.mockResolvedValueOnce({ id: 'agex_1' })
+    mocks.tx.executionRuntimeBinding.findUnique.mockResolvedValueOnce(null)
+
+    const created = await bindExecutionRuntime({
+      tenantId: 'ten_1',
+      runId: 'run_1',
+      executionId: 'agex_1',
+      parentExecutionId: 'agex_parent',
+      binding: baseBinding,
+    })
+    expect(created).toBe('bound')
+    expect(mocks.tx.executionRuntimeBinding.findUnique).toHaveBeenCalledWith({
+      where: {
+        tenantId_executionId: { tenantId: 'ten_1', executionId: 'agex_1' },
+      },
+    })
+    expect(
+      mocks.tx.executionLaunchProvenance.updateMany
+    ).toHaveBeenCalledWith({
+      where: { tenantId: 'ten_1', executionId: 'agex_1' },
+      data: {
+        resolvedHarness: 'codex',
+        resolvedModel: 'gpt-5',
+        resolvedEffort: 'medium',
+        resolvedAccess: 'standard',
+      },
+    })
+
+    mocks.tx.execution.findFirst.mockResolvedValueOnce({ id: 'agex_1' })
+    mocks.tx.executionRuntimeBinding.findUnique.mockResolvedValueOnce({
+      executionId: 'agex_1',
+      tenantId: 'ten_1',
+      ...baseBinding,
+      accountRef: 'acct_hash_1',
+      runtimeStatus: 'running',
+      runtimeUpdatedAt: 100n,
+      exitCode: null,
+      terminationReason: null,
+      pid: null,
+      pidStartTime: null,
+      account: null,
+      machineId: null,
+      heartbeatAt: 100n,
+    })
+
+    const retried = await bindExecutionRuntime({
+      tenantId: 'ten_1',
+      runId: 'run_1',
+      executionId: 'agex_1',
+      parentExecutionId: 'agex_parent',
+      binding: { ...baseBinding, pid: 4321, machineId: 'mach_1' },
+    })
+    expect(retried).toBe('bound')
+    expect(mocks.tx.executionRuntimeBinding.update).toHaveBeenCalledWith({
+      where: {
+        tenantId_executionId: { tenantId: 'ten_1', executionId: 'agex_1' },
+      },
+      data: { pid: 4321, machineId: 'mach_1' },
+    })
+
+    mocks.tx.execution.findFirst.mockResolvedValueOnce({ id: 'agex_1' })
+    mocks.tx.executionRuntimeBinding.findUnique.mockResolvedValueOnce({
+      executionId: 'agex_1',
+      tenantId: 'ten_1',
+      ...baseBinding,
+      accountRef: 'acct_hash_1',
+    })
+
+    const updated = await bindExecutionRuntime({
+      tenantId: 'ten_1',
+      runId: 'run_1',
+      executionId: 'agex_1',
+      binding: { ...baseBinding, model: 'gpt-5.4' },
+    })
+    expect(updated).toBe('bound')
+    expect(mocks.tx.executionRuntimeBinding.update).toHaveBeenLastCalledWith({
+      where: {
+        tenantId_executionId: { tenantId: 'ten_1', executionId: 'agex_1' },
+      },
+      data: expect.objectContaining({ model: 'gpt-5.4' }),
     })
   })
 })

@@ -5,9 +5,12 @@ import { usageSummaryQuerySchema, limitSnapshotInputSchema } from '@876/projects
 const m = vi.hoisted(() => ({
   createMany: vi.fn(),
   findMany: vi.fn(),
+  findFirst: vi.fn(),
   deleteMany: vi.fn(),
+  queryRaw: vi.fn(),
   executionFind: vi.fn(),
   executionFindMany: vi.fn(),
+  executionUsageFind: vi.fn(),
   pricingFind: vi.fn(),
   modelFind: vi.fn(),
   projectFind: vi.fn(),
@@ -27,15 +30,21 @@ const m = vi.hoisted(() => ({
   resolveForProject: vi.fn(),
 }))
 
-vi.mock('../../db/index.js', () => ({
-  prisma: {
+vi.mock('../../db/index.js', () => {
+  const client = {
     usageObservation: {
       createMany: m.createMany,
       findMany: m.findMany,
+      findFirst: m.findFirst,
       deleteMany: m.deleteMany,
     },
     execution: { findFirst: m.executionFind, findMany: m.executionFindMany },
-    $transaction: async (ops: Promise<unknown>[]) => Promise.all(ops),
+    executionUsage: { findFirst: m.executionUsageFind },
+    $queryRaw: m.queryRaw,
+    $transaction: async (
+      opsOrFn: Promise<unknown>[] | ((tx: unknown) => Promise<unknown>)
+    ) =>
+      typeof opsOrFn === 'function' ? opsOrFn(client) : Promise.all(opsOrFn),
     aiModelRoutePricing: { findMany: m.pricingFind },
     aiModel: { findFirst: m.modelFind },
     project: { findFirst: m.projectFind },
@@ -45,8 +54,9 @@ vi.mock('../../db/index.js', () => ({
       create: m.snapshotCreate,
       updateMany: m.snapshotUpdate,
     },
-  },
-}))
+  }
+  return { prisma: client }
+})
 vi.mock('./delivery.repository.js', () => ({
   upsertExecutionUsage: m.upsertExecutionUsage,
   retrieveExecution: m.retrieveExecution,
@@ -136,9 +146,12 @@ beforeEach(() => {
   m.executionFindMany.mockResolvedValue([
     { id: 'ex1', routeKey: 'direct', harnessSession: { userId: 'u1' } },
   ])
+  m.executionUsageFind.mockResolvedValue(null)
   m.pricingFind.mockResolvedValue([price])
   m.createMany.mockResolvedValue({ count: 1 })
   m.findMany.mockResolvedValue([stored()])
+  m.findFirst.mockResolvedValue(null)
+  m.queryRaw.mockResolvedValue([{ id: 'ex1' }])
   m.snapshotFindMany.mockResolvedValue([])
   m.listAccounts.mockResolvedValue([])
   m.clearBucketRouteSuspensions.mockResolvedValue(0)
@@ -210,10 +223,15 @@ describe('recordUsage', () => {
     })
     expect(m.upsertExecutionUsage).toHaveBeenCalledWith(
       expect.objectContaining({
+        cacheWrites: 0,
         cacheReads: 200_000,
         cachedInputTokens: 200_000,
         inputTokens: 1_000_000,
-      })
+      }),
+      expect.anything()
+    )
+    expect(m.upsertExecutionUsage.mock.calls[0]![0]).not.toHaveProperty(
+      'cacheWriteTokens'
     )
 
     m.findMany.mockResolvedValue([
@@ -310,7 +328,93 @@ describe('recordClientUsage', () => {
       modelKey: 'claude-x',
     })
     expect(m.upsertExecutionUsage).toHaveBeenCalledWith(
-      expect.objectContaining({ durationMs: 9 })
+      expect.objectContaining({ durationMs: 9 }),
+      expect.anything()
+    )
+  })
+
+  it('preserves previously reported client usage fields on partial updates', async () => {
+    const previousCost = new Prisma.Decimal('0.12345678')
+    const existingRow = stored({
+      source: 'client-report',
+      inputTokens: 1000,
+      cachedInputTokens: 100,
+      cacheWriteTokens: 50,
+      outputTokens: 300,
+      reasoningTokens: 25,
+      reportedCost: previousCost,
+    })
+    m.findFirst.mockResolvedValueOnce(existingRow)
+    m.findMany.mockResolvedValueOnce([
+      { ...existingRow, outputTokens: 350 },
+    ])
+    m.executionUsageFind.mockResolvedValueOnce({ reportedCurrency: 'EUR' })
+    await recordClientUsage('t1', 'ex1', { outputTokens: 350 })
+    expect(m.queryRaw).toHaveBeenCalledOnce()
+    expect(m.findFirst).toHaveBeenCalledWith({
+      where: { tenantId: 't1', executionId: 'ex1', source: 'client-report' },
+    })
+    const inserted = m.createMany.mock.calls[0]![0].data[0]
+    expect(inserted).toMatchObject({
+      source: 'client-report',
+      inputTokens: 1000,
+      cachedInputTokens: 100,
+      cacheWriteTokens: 50,
+      outputTokens: 350,
+      reasoningTokens: 25,
+      reportedCost: previousCost,
+    })
+    expect(m.upsertExecutionUsage).toHaveBeenCalledWith(
+      expect.objectContaining({
+        reportedCost: previousCost,
+        reportedCurrency: 'EUR',
+      }),
+      expect.anything()
+    )
+  })
+
+  it('records cacheReads when cachedInputTokens is omitted', async () => {
+    m.findFirst.mockResolvedValueOnce(null)
+    m.findMany.mockResolvedValueOnce([
+      stored({
+        source: 'client-report',
+        inputTokens: 1000,
+        cachedInputTokens: 400,
+        outputTokens: 100,
+      }),
+    ])
+    await recordClientUsage('t1', 'ex1', {
+      inputTokens: 1000,
+      cacheReads: 400,
+      outputTokens: 100,
+    })
+    const inserted = m.createMany.mock.calls[0]![0].data[0]
+    expect(inserted).toMatchObject({
+      inputTokens: 1000,
+      cachedInputTokens: 400,
+      outputTokens: 100,
+    })
+    expect(m.upsertExecutionUsage).toHaveBeenCalledWith(
+      expect.objectContaining({
+        cachedInputTokens: 400,
+        cacheReads: 400,
+      }),
+      expect.anything()
+    )
+  })
+
+  it('clears stale reportedCurrency when direct observations supersede reportedCost with null', async () => {
+    m.executionUsageFind.mockResolvedValueOnce({ reportedCurrency: 'EUR' })
+    m.findMany.mockResolvedValueOnce([
+      stored({ source: 'live-event', reportedCost: null }),
+    ])
+    await recordUsage('org', 'ex1', { observations: [observation] })
+    expect(m.upsertExecutionUsage).toHaveBeenCalledWith(
+      expect.objectContaining({
+        reportedCost: null,
+        reportedCurrency: null,
+      }),
+      expect.anything()
     )
   })
 })
@@ -352,7 +456,7 @@ describe('recordLimitSnapshots', () => {
       snapshots: [{ ...snapshot, usedPercent: 40 }],
     })
     expect(m.snapshotUpdate).toHaveBeenCalledWith({
-      where: { id: 'lmtsnap_1', observedAt: { lte: 5n } },
+      where: { id: 'lmtsnap_1', tenantId: 't1', observedAt: { lte: 5n } },
       data: expect.objectContaining({ usedPercent: 40 }),
     })
   })
@@ -396,7 +500,7 @@ describe('recordLimitSnapshots', () => {
       select: { id: true, observedAt: true },
     })
     expect(m.snapshotUpdate).toHaveBeenCalledWith({
-      where: { id: 'lmtsnap_1', observedAt: { lte: 5n } },
+      where: { id: 'lmtsnap_1', tenantId: 't1', observedAt: { lte: 5n } },
       data: expect.objectContaining({
         observedOnMachineId: 'other-machine',
         scope: 'pool',

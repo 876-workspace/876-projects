@@ -14,6 +14,7 @@ import { getAiUsage } from '../../reports/reports.service.js'
 import { resolveCatalogModel } from '../ai-catalog.resolver.js'
 import * as executions from '../../delivery/delivery.execution-service.js'
 import * as runs from '../../delivery/delivery.service.js'
+import { recordClientUsage } from '../../delivery/delivery.usage.js'
 import * as sessions from '../../harness-sessions/index.js'
 import { executionSchema } from '@876/projects/contracts'
 import { generateId } from '../../../platform/ids.js'
@@ -930,6 +931,102 @@ describe.runIf(process.env.PROJECTS_DELIVERY_DB_TESTS === '1')(
       expect(readable.data?.runtimeConfiguration).toEqual(
         terminal.data?.runtimeConfiguration
       )
+    })
+
+    it('serializes concurrent partial client usage updates without P2002, lost fields, currency drift or cross-tenant writes', async () => {
+      const projectId = generateId('project'),
+        issueId = generateId('issue')
+      await prisma.project.create({
+        data: {
+          id: projectId,
+          tenantId: tenantA,
+          key: 'USAGE',
+          slug: projectId,
+          name: 'Usage concurrency',
+          createdAt: stamp,
+          updatedAt: stamp,
+        },
+      })
+      await createIssueFixture({
+        data: {
+          id: issueId,
+          tenantId: tenantA,
+          projectId,
+          number: 1,
+          identifier: 'USAGE-1',
+          title: 'Usage concurrency',
+          createdAt: stamp,
+          updatedAt: stamp,
+        },
+      })
+      const run = await runs.createRun(orgA, issueId, {
+        title: 'Usage concurrency',
+        executionPattern: 'direct',
+      })
+      expect(run.error).toBeNull()
+      if (!run.data) throw new Error('Run missing')
+      const created = await executions.createExecution(orgA, run.data.run.id, {
+        role: 'implementer',
+        runtime: { harnessKey, modelKey: modelA, routeKey: 'native' },
+      })
+      expect(created.error).toBeNull()
+      if (!created.data) throw new Error('Execution missing')
+      const executionId = created.data.id
+
+      await Promise.all([
+        recordClientUsage(tenantA, executionId, {
+          inputTokens: 1000,
+          reportedCost: 0.12345678,
+          reportedCurrency: 'EUR',
+        }),
+        recordClientUsage(tenantA, executionId, {
+          outputTokens: 350,
+          cacheReads: 200,
+        }),
+        recordClientUsage(tenantA, executionId, {
+          cacheWrites: 50,
+          reasoningTokens: 25,
+          durationMs: 42,
+        }),
+        // Cross-tenant attempt must be ignored and must not alter tenantA usage.
+        recordClientUsage(tenantB, executionId, {
+          inputTokens: 999_999,
+          outputTokens: 999_999,
+          reportedCost: 99,
+          reportedCurrency: 'GBP',
+        }),
+      ])
+
+      const observations = await prisma.usageObservation.findMany({
+        where: { tenantId: tenantA, executionId, source: 'client-report' },
+      })
+      expect(observations).toHaveLength(1)
+      expect(observations[0]).toMatchObject({
+        inputTokens: 1000,
+        cachedInputTokens: 200,
+        cacheWriteTokens: 50,
+        outputTokens: 350,
+        reasoningTokens: 25,
+      })
+      expect(observations[0]!.reportedCost?.toString()).toBe('0.12345678')
+
+      const usage = await prisma.executionUsage.findUniqueOrThrow({
+        where: { tenantId_executionId: { tenantId: tenantA, executionId } },
+      })
+      expect(usage).toMatchObject({
+        inputTokens: 1000,
+        cachedInputTokens: 200,
+        cacheReads: 200,
+        cacheWrites: 50,
+        outputTokens: 350,
+        reasoningTokens: 25,
+        durationMs: 42,
+        reportedCurrency: 'EUR',
+      })
+      expect(usage.reportedCost?.toString()).toBe('0.12345678')
+      expect(
+        await prisma.usageObservation.count({ where: { tenantId: tenantB } })
+      ).toBe(0)
     })
   }
 )

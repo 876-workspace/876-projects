@@ -98,8 +98,9 @@ describe.runIf(process.env.PROJECTS_PROJECT_DB_TESTS === '1')(
     beforeAll(async () => {
       for (const o of [org, otherOrg])
         await prisma.tenant.deleteMany({ where: { organizationId: o } })
-      tenantId = (await tenants.ensure(org)).data!.id
-      otherTenantId = (await tenants.ensure(otherOrg)).data!.id
+      tenantId = (await tenants.ensure(org, { onboarding: true })).data!.id
+      otherTenantId = (await tenants.ensure(otherOrg, { onboarding: true }))
+        .data!.id
       state = (await prisma.workflowState.findFirst({
         where: { tenantId, category: 'backlog' },
       }))!.id
@@ -313,15 +314,21 @@ describe.runIf(process.env.PROJECTS_PROJECT_DB_TESTS === '1')(
     describe('docs readiness counts', () => {
       it('does not derive counts from capped rows', async () => {
         const project = await newProject(tenantId, 'FXDOC')
+        const pages = Array.from({ length: 260 }, (_, i) => ({
+          id: generateId('docsPage'),
+          revisionId: generateId('docsRevision'),
+          index: i,
+        }))
         await prisma.docsPage.createMany({
-          data: Array.from({ length: 260 }, (_, i) => ({
-            id: generateId('docsPage'),
+          data: pages.map(({ id, revisionId, index: i }) => ({
+            id,
             tenantId,
             projectId: project,
             key: `p${i}`,
             title: `Page ${i}`,
             mode: 'reference',
             audience: 'developer',
+            publishedRevisionId: revisionId,
             unitKind: 'module',
             unitKey: `p${i}`,
             unitStatus: i < 10 ? 'verified' : 'stale',
@@ -329,8 +336,25 @@ describe.runIf(process.env.PROJECTS_PROJECT_DB_TESTS === '1')(
             updatedAt: BigInt(now - i),
           })),
         })
+        await prisma.docsRevision.createMany({
+          data: pages.map(({ id: pageId, revisionId, index: i }) => ({
+            id: revisionId,
+            tenantId,
+            projectId: project,
+            pageId,
+            state: 'published',
+            draftedByKind: 'user',
+            createdAt: BigInt(now - i),
+            publishedAt: BigInt(now - i),
+          })),
+        })
         const docs = (await getProjectDocsReadiness(tenantId, project)).data!
         const progress = (await getProjectProgress(tenantId, project))!
+        expect(
+          await prisma.docsRevision.count({
+            where: { tenantId, projectId: project, state: 'published' },
+          })
+        ).toBe(260)
         expect(docs.rows.length).toBe(250)
         expect(docs.truncated).toBe(true)
         expect(docs.counts.current).toBe(10)

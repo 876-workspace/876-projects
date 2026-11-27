@@ -2555,24 +2555,33 @@ export async function bindExecutionRuntime(params: {
       })
       if (!execution) return 'not-found' as const
       const existing = await tx.executionRuntimeBinding.findUnique({
-        where: { executionId: execution.id },
+        where: {
+          tenantId_executionId: {
+            tenantId: params.tenantId,
+            executionId: execution.id,
+          },
+        },
       })
       const { pid = null, machineId = null, ...coreBinding } = params.binding
       if (existing) {
         if (params.parentExecutionId !== undefined) {
-          const {
-            runtimeStatus: _runtimeStatus,
-            runtimeUpdatedAt: _runtimeUpdatedAt,
-            exitCode: _exitCode,
-            terminationReason: _terminationReason,
-            pid: _pid,
-            pidStartTime: _pidStartTime,
-            account: _account,
-            machineId: _machineId,
-            tenantId: _tenantId,
-            heartbeatAt: _heartbeatAt,
-            ...immutableBinding
-          } = existing
+          const immutableBinding: Record<
+            keyof typeof coreBinding | 'executionId',
+            unknown
+          > = {
+            executionId: existing.executionId,
+            provider: existing.provider,
+            authority: existing.authority,
+            taskRef: existing.taskRef,
+            threadRef: existing.threadRef,
+            runRef: existing.runRef,
+            nodeRef: existing.nodeRef,
+            harness: existing.harness,
+            model: existing.model,
+            reasoningEffort: existing.reasoningEffort,
+            accessMode: existing.accessMode,
+            metadata: existing.metadata,
+          }
           const matches = isDeepStrictEqual(immutableBinding, {
             ...coreBinding,
             executionId: execution.id,
@@ -2580,7 +2589,12 @@ export async function bindExecutionRuntime(params: {
           if (!matches) return 'conflict' as const
           if (pid !== null || machineId !== null) {
             await tx.executionRuntimeBinding.update({
-              where: { executionId: execution.id },
+              where: {
+                tenantId_executionId: {
+                  tenantId: params.tenantId,
+                  executionId: execution.id,
+                },
+              },
               data: {
                 ...(pid !== null ? { pid } : {}),
                 ...(machineId !== null ? { machineId } : {}),
@@ -2595,7 +2609,12 @@ export async function bindExecutionRuntime(params: {
         )
           return 'conflict' as const
         await tx.executionRuntimeBinding.update({
-          where: { executionId: execution.id },
+          where: {
+            tenantId_executionId: {
+              tenantId: params.tenantId,
+              executionId: execution.id,
+            },
+          },
           data: {
             ...coreBinding,
             ...(pid !== null ? { pid } : {}),
@@ -2616,7 +2635,7 @@ export async function bindExecutionRuntime(params: {
         },
       })
       await tx.executionLaunchProvenance.updateMany({
-        where: { executionId: execution.id },
+        where: { tenantId: params.tenantId, executionId: execution.id },
         data: {
           resolvedHarness: params.binding.harness,
           resolvedModel: params.binding.model,
@@ -3598,28 +3617,48 @@ export type ExecutionUpdate = {
   updatedAt: bigint
 }
 
-export async function upsertExecutionUsage(params: {
-  id: string
-  tenantId: string
-  executionId: string
-  inputTokens: number
-  cachedInputTokens: number
-  outputTokens: number
-  reasoningTokens: number
-  cacheWrites: number
-  requestCount: number
-  durationMs?: number
-  reportedCost: Prisma.Decimal | null
-  reportedCurrency?: string
-  calculatedCost: Prisma.Decimal | null
-  calculatedCurrency: string | null
-  pricingId: string | null
-  metadata: Prisma.InputJsonValue
-  createdAt: bigint
-  updatedAt: bigint
-}): Promise<void> {
-  const { id, createdAt, ...update } = params
-  await prisma.executionUsage.upsert({
+export async function upsertExecutionUsage(
+  params: {
+    id: string
+    tenantId: string
+    executionId: string
+    inputTokens: number
+    cachedInputTokens: number
+    outputTokens: number
+    reasoningTokens: number
+    cacheWrites: number
+    cacheReads: number
+    requestCount: number
+    durationMs?: number
+    reportedCost: Prisma.Decimal | null
+    reportedCurrency?: string | null
+    calculatedCost: Prisma.Decimal | null
+    calculatedCurrency: string | null
+    pricingId: string | null
+    metadata: Prisma.InputJsonValue
+    createdAt: bigint
+    updatedAt: bigint
+  },
+  db: Prisma.TransactionClient | typeof prisma = prisma
+): Promise<void> {
+  const shared = {
+    inputTokens: params.inputTokens,
+    cachedInputTokens: params.cachedInputTokens,
+    outputTokens: params.outputTokens,
+    reasoningTokens: params.reasoningTokens,
+    cacheWrites: params.cacheWrites,
+    cacheReads: params.cacheReads,
+    requestCount: params.requestCount,
+    durationMs: params.durationMs,
+    reportedCost: params.reportedCost,
+    reportedCurrency: params.reportedCurrency,
+    calculatedCost: params.calculatedCost,
+    calculatedCurrency: params.calculatedCurrency,
+    pricingId: params.pricingId,
+    metadata: params.metadata,
+    updatedAt: params.updatedAt,
+  }
+  await db.executionUsage.upsert({
     where: {
       tenantId_executionId: {
         tenantId: params.tenantId,
@@ -3627,13 +3666,15 @@ export async function upsertExecutionUsage(params: {
       },
     },
     create: {
-      ...update,
-      id,
+      ...shared,
+      id: params.id,
+      tenantId: params.tenantId,
+      executionId: params.executionId,
       reportedCurrency: params.reportedCurrency ?? null,
       durationMs: params.durationMs ?? null,
-      createdAt,
+      createdAt: params.createdAt,
     },
-    update,
+    update: shared,
   })
 }
 

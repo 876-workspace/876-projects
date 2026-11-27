@@ -22,7 +22,7 @@ describe.runIf(process.env.PROJECTS_ISSUES_DB_TESTS === '1')(
   () => {
     beforeAll(async () => {
       await prisma.tenant.deleteMany({ where: { organizationId: org } })
-      const result = await tenants.ensure(org)
+      const result = await tenants.ensure(org, { onboarding: true })
       expect(result.error).toBeNull()
       tenantId = result.data!.id
     })

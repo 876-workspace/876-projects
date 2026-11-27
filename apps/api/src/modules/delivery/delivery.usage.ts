@@ -70,21 +70,24 @@ function priceAt(rows: PricingRow[], observedAt: bigint): PricingRow | null {
   return matching[0] ?? null
 }
 
+type UsageDb = Prisma.TransactionClient | typeof prisma
+
 /** Price rows for one model on the Execution's route, or its provider's native route. */
 async function pricingRowsFor(
   modelKey: string,
-  routeKey: string | null
+  routeKey: string | null,
+  db: UsageDb = prisma
 ): Promise<PricingRow[]> {
   if (routeKey) {
-    return prisma.aiModelRoutePricing.findMany({
+    return db.aiModelRoutePricing.findMany({
       where: { modelKey, routeKey },
     })
   }
-  const model = await prisma.aiModel.findFirst({
+  const model = await db.aiModel.findFirst({
     where: { key: modelKey },
     select: { providerKey: true },
   })
-  const rows = await prisma.aiModelRoutePricing.findMany({
+  const rows = await db.aiModelRoutePricing.findMany({
     where: model
       ? { modelKey, route: { gatewayProviderKey: model.providerKey } }
       : { modelKey },
@@ -147,13 +150,14 @@ function pricingKey(modelKey: string, routeKey: string | null): string {
 }
 
 async function loadPricing(
-  pairs: Array<{ modelKey: string; routeKey: string | null }>
+  pairs: Array<{ modelKey: string; routeKey: string | null }>,
+  db: UsageDb = prisma
 ): Promise<PricingByRoute> {
   const pricing: PricingByRoute = new Map()
   for (const { modelKey, routeKey } of pairs) {
     const key = pricingKey(modelKey, routeKey)
     if (!pricing.has(key)) {
-      pricing.set(key, await pricingRowsFor(modelKey, routeKey))
+      pricing.set(key, await pricingRowsFor(modelKey, routeKey, db))
     }
   }
   return pricing
@@ -179,15 +183,20 @@ type Rollup = RecordUsageResult['rollup']
 export async function recomputeExecutionUsage(
   tenantId: string,
   executionId: string,
-  extra: { durationMs?: number; reportedCurrency?: string } = {}
+  extra: { durationMs?: number; reportedCurrency?: string } = {},
+  db: UsageDb = prisma
 ): Promise<Rollup> {
-  const [execution, stored] = await Promise.all([
-    prisma.execution.findFirst({
+  const [execution, stored, existingUsage] = await Promise.all([
+    db.execution.findFirst({
       where: { id: executionId, tenantId },
       select: { routeKey: true },
     }),
-    prisma.usageObservation.findMany({
+    db.usageObservation.findMany({
       where: { tenantId, executionId, quality: { in: ROLLUP_QUALITIES } },
+    }),
+    db.executionUsage.findFirst({
+      where: { tenantId, executionId },
+      select: { reportedCurrency: true },
     }),
   ])
   const observations = selectObservations(stored)
@@ -208,7 +217,8 @@ export async function recomputeExecutionUsage(
   const pricing = await loadPricing(
     observations.flatMap((row) =>
       row.modelKey ? [{ modelKey: row.modelKey, routeKey }] : []
-    )
+    ),
+    db
   )
   let calculated: Prisma.Decimal | null = null
   let unpriced = 0
@@ -229,18 +239,25 @@ export async function recomputeExecutionUsage(
   const calculatedCurrency = complete ? [...currencies][0]! : null
   const pricingId = complete && used.size === 1 ? [...used.keys()][0]! : null
 
+  const reportedCurrency =
+    reportedCost === null
+      ? (extra.reportedCurrency ?? null)
+      : (extra.reportedCurrency ?? existingUsage?.reportedCurrency ?? 'USD')
+
   const timestamp = toDbUnixSeconds(nowUnixSeconds())
-  await repository.upsertExecutionUsage({
+  const usagePayload = {
     id: generateId('executionUsage'),
     tenantId,
     executionId,
-    ...totals,
+    inputTokens: totals.inputTokens,
+    cachedInputTokens: totals.cachedInputTokens,
+    outputTokens: totals.outputTokens,
+    reasoningTokens: totals.reasoningTokens,
     cacheWrites: totals.cacheWriteTokens,
     cacheReads: totals.cachedInputTokens,
     requestCount: observations.length,
     reportedCost,
-    reportedCurrency:
-      extra.reportedCurrency ?? (reportedCost !== null ? 'USD' : undefined),
+    reportedCurrency,
     durationMs: extra.durationMs,
     calculatedCost,
     calculatedCurrency,
@@ -248,7 +265,8 @@ export async function recomputeExecutionUsage(
     metadata: { byModel, sources: [...fingerprints] },
     createdAt: timestamp,
     updatedAt: timestamp,
-  })
+  }
+  await repository.upsertExecutionUsage(usagePayload, db)
   return {
     executionId,
     ...totals,
@@ -367,14 +385,15 @@ export async function recordClientUsage(
 ): Promise<void> {
   const execution = await repository.retrieveExecution(tenantId, executionId)
   if (!execution) return
+  const cachedReadsInput = usage.cachedInputTokens ?? usage.cacheReads
   const parsed = usageObservationInputSchema.safeParse({
     source: 'client-report',
     sourceEventId: `client:${executionId}`,
     inputTokens: usage.inputTokens ?? 0,
-    cachedInputTokens: usage.cachedInputTokens,
-    cacheWriteTokens: usage.cacheWrites,
+    cachedInputTokens: cachedReadsInput ?? 0,
+    cacheWriteTokens: usage.cacheWrites ?? 0,
     outputTokens: usage.outputTokens ?? 0,
-    reasoningTokens: usage.reasoningTokens,
+    reasoningTokens: usage.reasoningTokens ?? 0,
     reportedCost: usage.reportedCost,
     quality: 'reported',
     observedAt: nowUnixSeconds(),
@@ -384,15 +403,41 @@ export async function recordClientUsage(
   const { rows } = await buildObservationRows(tenantId, execution, [
     parsed.data,
   ])
-  await prisma.$transaction([
-    prisma.usageObservation.deleteMany({
+  const baseRow = rows[0]
+  if (!baseRow) return
+  await prisma.$transaction(async (tx) => {
+    await tx.$queryRaw`
+      SELECT id FROM projects_executions
+      WHERE tenant_id = ${tenantId} AND id = ${executionId} FOR UPDATE`
+    const existing = await tx.usageObservation.findFirst({
       where: { tenantId, executionId, source: 'client-report' },
-    }),
-    prisma.usageObservation.createMany({ data: rows }),
-  ])
-  await recomputeExecutionUsage(tenantId, executionId, {
-    durationMs: usage.durationMs,
-    reportedCurrency: usage.reportedCurrency,
+    })
+    const mergedRow = {
+      ...baseRow,
+      inputTokens: usage.inputTokens ?? existing?.inputTokens ?? 0,
+      cachedInputTokens: cachedReadsInput ?? existing?.cachedInputTokens ?? 0,
+      cacheWriteTokens: usage.cacheWrites ?? existing?.cacheWriteTokens ?? 0,
+      outputTokens: usage.outputTokens ?? existing?.outputTokens ?? 0,
+      reasoningTokens:
+        usage.reasoningTokens ?? existing?.reasoningTokens ?? 0,
+      reportedCost:
+        usage.reportedCost !== undefined
+          ? baseRow.reportedCost
+          : (existing?.reportedCost ?? null),
+    }
+    await tx.usageObservation.deleteMany({
+      where: { tenantId, executionId, source: 'client-report' },
+    })
+    await tx.usageObservation.createMany({ data: [mergedRow] })
+    await recomputeExecutionUsage(
+      tenantId,
+      executionId,
+      {
+        durationMs: usage.durationMs,
+        reportedCurrency: usage.reportedCurrency,
+      },
+      tx
+    )
   })
 }
 
@@ -437,7 +482,11 @@ export async function recordLimitSnapshots(
     if (existing && existing.observedAt > values.observedAt) continue
     if (existing) {
       await prisma.agentLimitSnapshot.updateMany({
-        where: { id: existing.id, observedAt: { lte: values.observedAt } },
+        where: {
+          id: existing.id,
+          tenantId,
+          observedAt: { lte: values.observedAt },
+        },
         data: values,
       })
     } else {
