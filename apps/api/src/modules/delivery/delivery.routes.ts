@@ -534,6 +534,11 @@ export function createDeliveryRouter(): Router {
     [requireInternalKey, requireModules('delivery'), requireProjectAccessByMethod],
     controller.listProjectDecisions
   )
+  router.get(
+    '/delivery/projects/:projectId/decisions/by-number/:number',
+    [requireInternalKey, requireModules('delivery'), requireProjectAccessByMethod],
+    controller.retrieveProjectDecisionByNumber
+  )
   router.post(
     '/delivery/executions/:executionId/usage',
     [requireInternalKey, requireModules('delivery'), guardExecution],

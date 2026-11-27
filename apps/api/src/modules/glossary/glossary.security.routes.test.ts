@@ -23,6 +23,7 @@ type ProjectRow = {
   tenantId: string
   key: string
   visibility: string
+  nextDecisionNumber?: number
 }
 type ProjectMemberRow = {
   id: string
@@ -73,7 +74,6 @@ type DecisionRow = {
   createdByExecutionId: string | null
   bodyMarkdown: string
   category: string | null
-  adrNumber: number | null
   alternatives: unknown
   consequencesMarkdown: string
   status: string
@@ -191,6 +191,26 @@ const mocks = vi.hoisted(() => {
             }
             return true
           })
+        }
+      ),
+      update: vi.fn(
+        async ({
+          where,
+          data,
+        }: {
+          where: { tenantId_id?: { tenantId: string; id: string }; id?: string }
+          data: { nextDecisionNumber?: { increment: number } }
+        }) => {
+          const project = state.projects.find((p) =>
+            where.tenantId_id
+              ? p.tenantId === where.tenantId_id.tenantId &&
+                p.id === where.tenantId_id.id
+              : p.id === where.id
+          )!
+          project.nextDecisionNumber =
+            (project.nextDecisionNumber ?? 1) +
+            (data.nextDecisionNumber?.increment ?? 0)
+          return { ...project }
         }
       ),
     },
@@ -412,9 +432,7 @@ const mocks = vi.hoisted(() => {
               (d) =>
                 (!where.id || d.id === where.id) &&
                 (!where.tenantId || d.tenantId === where.tenantId) &&
-                (!where.projectId || d.projectId === where.projectId) &&
-                (where.adrNumber === undefined ||
-                  d.adrNumber === where.adrNumber)
+                (!where.projectId || d.projectId === where.projectId)
             ) ?? null
           )
         }
@@ -763,7 +781,6 @@ function makeDecision(overrides: Partial<DecisionRow> & { id: string }): Decisio
     createdByExecutionId: null,
     bodyMarkdown: 'Original body.',
     category: 'architecture',
-    adrNumber: 1,
     alternatives: [],
     consequencesMarkdown: '',
     status: 'accepted',
@@ -2018,7 +2035,7 @@ describe('Phase 4 security route tests', () => {
     const dec2 = makeDecision({
       id: 'dec_p1_b',
       projectId: PRJ_1,
-      adrNumber: 2,
+      number: 2,
       sourceRef: 'apps/p1/.agents/adr/0002-b.md',
     })
     const decOther = makeDecision({

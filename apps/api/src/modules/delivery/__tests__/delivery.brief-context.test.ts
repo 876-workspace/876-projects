@@ -1293,21 +1293,21 @@ describe('brief context corrections (17d)', () => {
       expect(blocked.data?.decisionBlockers).toEqual([
         {
           decisionId: 'dec_open_1',
-          displayId: 'D02',
+          displayId: '#0002',
           title: 'OPEN: Retention period',
           defaultChoice: 'Keep audit logs for 30 days by default.',
           reason: 'reference',
         },
         {
           decisionId: 'dec_open_2',
-          displayId: 'D03',
+          displayId: '#0003',
           title: 'OPEN: Region pinning',
           defaultChoice: 'Default: us-east-1.',
           reason: 'phase',
         },
       ])
       expect(blocked.data?.warnings).toContainEqual(
-        expect.stringContaining('D02')
+        expect.stringContaining('#0002')
       )
       expect(blocked.data?.markdown).toContain('## Blocked by open Decisions')
       expect(blocked.data?.markdown).toContain(
@@ -1425,23 +1425,23 @@ describe('brief context corrections (17d)', () => {
     expect(res.data?.openDecisions).toEqual([
       {
         decisionId: 'dec_plan_wide',
-        displayId: 'D04',
+        displayId: '#0004',
         title: 'OPEN: Metrics backend',
         defaultChoice: 'Default: Prometheus.',
         scope: 'plan',
       },
       {
         decisionId: 'dec_run_wide',
-        displayId: 'D05',
+        displayId: '#0005',
         title: 'OPEN: Deployment freeze exception',
         defaultChoice: 'Default to staging only until Monday.',
         scope: 'run',
       },
     ])
     expect(res.data?.markdown).toContain('## Open Decisions')
-    expect(res.data?.markdown).toContain('D04 (dec_plan_wide)')
+    expect(res.data?.markdown).toContain('#0004 (dec_plan_wide)')
     expect(res.data?.markdown).toContain('Default: Prometheus.')
-    expect(res.data?.markdown).toContain('D05 (dec_run_wide)')
+    expect(res.data?.markdown).toContain('#0005 (dec_run_wide)')
     expect(res.data?.markdown).toContain(
       'Default to staging only until Monday.'
     )

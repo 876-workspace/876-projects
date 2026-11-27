@@ -1282,10 +1282,10 @@ describe.runIf(process.env.PROJECTS_KNOWLEDGE_DB_TESTS === '1')(
         ],
       })
       const oldDecRow = await prisma.decision.findFirstOrThrow({
-        where: { tenantId: a.tenant, projectId: a.project, adrNumber: 7 },
+        where: { tenantId: a.tenant, projectId: a.project, sourceRef: 'apps/pub/.agents/adr/0007-old.md' },
       })
       const newDecRow = await prisma.decision.findFirstOrThrow({
-        where: { tenantId: a.tenant, projectId: a.project, adrNumber: 8 },
+        where: { tenantId: a.tenant, projectId: a.project, sourceRef: 'apps/pub/.agents/adr/0008-new.md' },
       })
       expect(oldDecRow.supersededById).toBe(newDecRow.id)
 
@@ -1628,7 +1628,7 @@ describe.runIf(process.env.PROJECTS_KNOWLEDGE_DB_TESTS === '1')(
         })
       ).toBe(0)
 
-      // R3-N3: moving a Plan-owned Decision's source across projects via rebindSource keeps its Plan number.
+      // A cross-project ADR move allocates a destination number and detaches the source Plan.
       const r3PlanId = generateId('plan')
       await prisma.plan.create({
         data: {
@@ -1650,7 +1650,7 @@ describe.runIf(process.env.PROJECTS_KNOWLEDGE_DB_TESTS === '1')(
           tenantId: a.tenant,
           projectId: a.project,
           planId: r3PlanId,
-          number: 7,
+          number: 500,
           title: 'Plan-owned Decision',
           kind: 'decision',
           bodyMarkdown: 'Plan decision body.',
@@ -1687,8 +1687,9 @@ describe.runIf(process.env.PROJECTS_KNOWLEDGE_DB_TESTS === '1')(
         where: { id: planDecId },
       })
       expect(movedPlanDecision.projectId).toBe(privateProject)
-      expect(movedPlanDecision.planId).toBe(r3PlanId)
-      expect(movedPlanDecision.number).toBe(7)
+      expect(movedPlanDecision.planId).toBeNull()
+      expect(movedPlanDecision.number).toBeGreaterThan(0)
+      expect(movedPlanDecision.number).not.toBe(500)
       // Org B cannot rebind Org A's source.
       const crossOrgRebind = await rebindSource(
         serviceActor,

@@ -470,7 +470,6 @@ describe('decision schemas (04d)', () => {
     displayId: 'D01',
     planKey: 'PLAN-A',
     category: null,
-    adrNumber: null,
     alternatives: [],
     consequencesMarkdown: '',
     decidedAt: 1700000000,

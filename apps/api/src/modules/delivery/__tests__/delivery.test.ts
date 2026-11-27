@@ -259,7 +259,6 @@ function decisionRow(overrides: Record<string, unknown> = {}) {
     title: 'Use stripe',
     bodyMarkdown: 'Use Stripe\n\nAlready integrated',
     category: null,
-    adrNumber: null,
     status: 'proposed',
     supersededById: null,
     createdAt: CREATED_AT,

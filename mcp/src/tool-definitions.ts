@@ -1476,7 +1476,7 @@ export function registerProjectTools(
     'decision.create',
     {
       description:
-        "Record one choice as a Decision for a Plan, Plan phase or Run (phase wins over plan). Give the context that made the choice necessary, the decision stated so it can be checked, the rationale, the alternatives you rejected and the consequences. Decisions in a Plan are numbered D01, D02, … in order. Agents propose; whether an agent may accept depends on the project's decision approval setting. Link the Decision to what it governs with references. Requires the projects:write scope.",
+        'Record one choice as a Decision for a Plan, Plan phase or Run (phase wins over plan). Give the context that made the choice necessary, the decision stated so it can be checked, the rationale, the alternatives you rejected and the consequences. A new decision gets the next project number. Only a signed-in person may agree or supersede; agents may propose. Link the Decision to what it governs with references. Requires the projects:write scope.',
       inputSchema: decisionsCreateSchema,
       outputSchema: decisionOutputSchema,
       annotations: CREATE_ANNOTATIONS,

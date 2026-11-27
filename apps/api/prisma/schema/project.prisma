@@ -25,6 +25,7 @@ model Project {
   targetDatePrecision    String                 @default("day") @map("target_date_precision") // year|half|quarter|month|day
   revision               Int                    @default(0)
   nextIssueNumber        Int                    @default(1) @map("next_issue_number")
+  nextDecisionNumber     Int                    @default(1) @map("next_decision_number")
   customerId             String?                @map("customer_id") // opaque billing customer registry id
   defaultWorkItemTypeId  String?                @map("default_work_item_type_id")
   position               Int                    @default(0)

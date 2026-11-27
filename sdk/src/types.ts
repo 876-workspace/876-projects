@@ -5477,7 +5477,6 @@ export const decisionSchema = z.object({
   displayId: z.string().nullable(),
   planKey: z.string().nullable(),
   category: decisionCategorySchema.nullable(),
-  adrNumber: z.number().int().nullable(),
   alternatives: decisionAlternativesSchema,
   consequencesMarkdown: z.string(),
   decidedAt: z.number().nullable(),
@@ -5535,7 +5534,6 @@ export type CreateDecisionInput = {
     | 'open-question'
   bodyMarkdown: string
   category?: z.infer<typeof decisionCategorySchema> | null
-  adrNumber?: number | null
   alternatives?: z.infer<typeof decisionAlternativesSchema>
   consequencesMarkdown?: string
   stepId?: string | null
@@ -5562,7 +5560,6 @@ export type UpdateDecisionInput = {
     | 'open-question'
   bodyMarkdown?: string
   category?: z.infer<typeof decisionCategorySchema> | null
-  adrNumber?: number | null
   alternatives?: z.infer<typeof decisionAlternativesSchema>
   consequencesMarkdown?: string
   stepId?: string | null
@@ -5583,6 +5580,8 @@ export const decisionTargetTypeSchema = z.enum([
   'goal',
   'doc',
   'software-entity',
+  'software-setting',
+  'software-setting-default',
   'code-path',
   'pull-request',
   'decision',
@@ -5682,6 +5681,13 @@ export const decisionImpactSchema = z.object({
   plans: z.array(impactItem),
   phases: z.array(impactItem),
   softwareEntities: z.array(impactItem),
+  dependents: z.array(z.object({
+    type: z.enum(['statement', 'setting', 'setting-default', 'doc', 'test']),
+    id: z.string(),
+    label: z.string(),
+    status: z.string().nullable(),
+    href: z.string().nullable(),
+  })).optional(),
   codePaths: z.array(impactItem),
   pullRequests: z.array(impactItem),
   releases: z.array(impactItem).optional(),
@@ -6939,6 +6945,7 @@ export const planImportItemSchema = z.object({
   action: z.enum(['created', 'updated', 'unchanged', 'staged', 'conflict']),
   id: z.string().nullable(),
   reason: z.string().optional(),
+  decisionNumber: z.number().int().positive().optional(),
 })
 export type PlanImportItem = z.infer<typeof planImportItemSchema>
 

@@ -95,7 +95,14 @@ export async function updateDecisionReferences(
       const exists = await repository.targetExists(
         tenantId,
         item.targetType,
-        item.targetId
+        item.targetId,
+        ...(
+          item.targetType === 'doc' ||
+          item.targetType === 'software-setting' ||
+          item.targetType === 'software-setting-default'
+            ? [decision.projectId ?? null] as const
+            : [] as const
+        )
       )
       if (!exists) {
         return {
@@ -307,7 +314,7 @@ export async function syncDecisionMentions(
           )
         }
       } else {
-        if (source.planId) {
+        if (source.planId && !mention.projectNumber) {
           decision = await repository.retrieveDecisionByNumber(
             tenantId,
             source.planId,
@@ -316,7 +323,7 @@ export async function syncDecisionMentions(
         } else {
           decision = await repository.retrieveDecisionByNumber(
             tenantId,
-            { planId: null, projectId: source.projectId },
+            { projectId: source.projectId },
             mention.number
           )
         }

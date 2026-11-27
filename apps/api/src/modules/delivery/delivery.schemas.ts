@@ -850,12 +850,10 @@ export const createDecisionBodySchema = z.strictObject({
     .default('decision'),
   bodyMarkdown: z.string().trim().min(1).max(50000),
   category: decisionCategorySchema.nullable().optional(),
-  adrNumber: z.number().int().positive().nullable().optional(),
   alternatives: decisionAlternativesSchema.optional(),
   consequencesMarkdown: z.string().max(50000).optional(),
   provenance: z.enum(['native', 'imported']).optional(),
   sourceRef: z.string().trim().min(1).max(500).optional(),
-  number: z.number().int().positive().optional(),
   stepId: z.string().trim().min(1).nullable().optional(),
   planId: z.string().trim().min(1).nullable().optional(),
   phaseId: z.string().trim().min(1).nullable().optional(),
@@ -879,6 +877,12 @@ export const planDecisionNumberParamsSchema = z.strictObject({
   organizationId: z.string().trim().min(1),
   planId: z.string().trim().min(1),
   number: z.string().trim().min(1),
+})
+
+export const projectDecisionNumberParamsSchema =
+  projectDevelopmentPolicyParamsSchema.extend({ number: requiredText(32) })
+export const projectDecisionNumberQuerySchema = z.strictObject({
+  legacyPlanKey: requiredText(100).optional(),
 })
 
 export const phaseParamsSchema = z.strictObject({
@@ -925,7 +929,6 @@ export const updateDecisionBodySchema = z
       .optional(),
     bodyMarkdown: z.string().trim().min(1).max(50000).optional(),
     category: decisionCategorySchema.nullable().optional(),
-    adrNumber: z.number().int().positive().nullable().optional(),
     alternatives: decisionAlternativesSchema.optional(),
     consequencesMarkdown: z.string().max(50000).optional(),
     stepId: z.string().trim().min(1).nullable().optional(),

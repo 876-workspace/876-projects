@@ -1777,15 +1777,35 @@ export async function importPlanningFolder(
   }
 
   for (const d of sortedDecisions) {
-    const decisionSourceRef = `decision:${projectId}:${input.folder}/D${String(d.number).padStart(2, '0')}`
+    const decisionSourceRef = `decision:${projectId}:${input.folder}/D${String(d.sourceNumber ?? d.number).padStart(2, '0')}`
     // A Plan that does not exist yet has no Decisions.
-    const existingDecision = planId
-      ? await repository.findPlanDecisionBySourceRef(
-          tenantId,
-          planId,
-          decisionSourceRef
-        )
+    const recordedDecision = planId && d.recordId
+      ? await repository.retrieveDecision(tenantId, d.recordId)
       : null
+    const sourceMatchedDecision =
+      recordedDecision?.planId === planId && recordedDecision?.projectId === projectId
+        ? recordedDecision
+        : planId
+          ? await repository.findPlanDecisionBySourceRef(
+              tenantId,
+              planId,
+              decisionSourceRef
+            )
+          : null
+    const numberMatchedDecision =
+      !sourceMatchedDecision && planId
+        ? await repository.retrieveDecisionByNumber(
+            tenantId,
+            { projectId },
+            d.number
+          )
+        : null
+    const existingDecision =
+      sourceMatchedDecision ??
+      (numberMatchedDecision?.planId === planId &&
+      numberMatchedDecision?.projectId === projectId
+        ? numberMatchedDecision
+        : null)
 
     if (!existingDecision) {
       if (input.dryRun || !planId) {
@@ -1796,9 +1816,7 @@ export async function importPlanningFolder(
           id: null,
         })
       } else {
-        // Starting implementation accepts the plan's Decisions, but under a
-        // `human` policy only a verified person may accept: anyone else
-        // leaves them proposed for a person to review.
+        // An import without a verified person leaves Decisions proposed for review.
         const requestedStatus = d.status === 'superseded' ? 'accepted' : d.status
         const importedStatus =
           (requestedStatus === 'accepted' || requestedStatus === 'rejected') &&
@@ -1819,7 +1837,6 @@ export async function importPlanningFolder(
                 status: importedStatus,
                 provenance: 'imported',
                 sourceRef: decisionSourceRef,
-                number: d.number,
               },
               { verifiedPersonId: input.verifiedPersonId ?? null }
             )
@@ -1833,6 +1850,7 @@ export async function importPlanningFolder(
           kind: 'decision',
           action: 'created',
           id: createDecRes.data.id,
+          decisionNumber: createDecRes.data.number ?? undefined,
         })
       }
     } else {
@@ -1849,6 +1867,7 @@ export async function importPlanningFolder(
             kind: 'decision',
             action: 'conflict',
             id: existingDecision.id,
+            decisionNumber: existingDecision.number ?? undefined,
             reason: 'Edited in 876 since the last import.',
           })
         } else if (input.dryRun) {
@@ -1857,6 +1876,7 @@ export async function importPlanningFolder(
             kind: 'decision',
             action: 'updated',
             id: null,
+            decisionNumber: existingDecision.number ?? undefined,
           })
         } else {
           const updateDecRes = await writePlanningFile(
@@ -1877,6 +1897,7 @@ export async function importPlanningFolder(
             kind: 'decision',
             action: 'updated',
             id: existingDecision.id,
+            decisionNumber: existingDecision.number ?? undefined,
           })
         }
       } else {
@@ -1885,6 +1906,7 @@ export async function importPlanningFolder(
           kind: 'decision',
           action: 'unchanged',
           id: existingDecision.id,
+          decisionNumber: existingDecision.number ?? undefined,
         })
       }
     }
@@ -1902,7 +1924,7 @@ export async function importPlanningFolder(
             targetId
           )
           if (targetDec) {
-            // Under a `human` policy a non-person caller may never set
+            // A non-person caller may never set
             // `accepted` or `superseded`, and a `proposed` target cannot
             // transition directly to `superseded`. Record `supersededById`
             // without changing status so the link is preserved pending review.
@@ -1911,13 +1933,16 @@ export async function importPlanningFolder(
               !(await isDecisionApprovalBlocked())
             const needsLink = targetDec.supersededById !== currentId
             if (needsLink || canSupersede) {
-              const supersedeRes = await planService.updateDecision(
-                organizationId,
-                targetId,
-                canSupersede
-                  ? { status: 'superseded', supersededById: currentId }
-                  : { supersededById: currentId }
-              )
+              const supersedeRes = canSupersede
+                ? await planService.updateDecision(
+                    organizationId,
+                    targetId,
+                    { status: 'superseded', supersededById: currentId },
+                    { verifiedPersonId: input.verifiedPersonId ?? null }
+                  )
+                : await planService.updateDecision(organizationId, targetId, {
+                    supersededById: currentId,
+                  })
               if (supersedeRes.error) {
                 return { data: null, error: supersedeRes.error }
               }

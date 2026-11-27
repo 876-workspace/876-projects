@@ -3241,9 +3241,20 @@ export async function resolveDecisionRef(
   client: ProjectsOperatorClient,
   config: Config,
   decision: string,
-  plan?: string
+  plan?: string,
+  project?: string
 ): Promise<Decision | ToolResult> {
   const trimmed = decision.trim()
+  const qualified = /^([\w-]+)#(\d+)$/.exec(trimmed)
+  const projectRef = qualified?.[1] ?? project ?? (!plan ? config.principal?.grant.projectId : undefined)
+  if (projectRef && (qualified || /^#?\d+$/.test(trimmed))) {
+    const result = await client.delivery.decisions.byProjectNumber(
+      config.organizationId,
+      projectRef,
+      qualified?.[2] ?? trimmed
+    )
+    return result.error !== null ? toolError(result.error) : result.data
+  }
   if (/^D?\d+$/i.test(trimmed)) {
     if (!plan) {
       return toolError(
@@ -3334,9 +3345,7 @@ export async function handleDecisionsList(
         )
       : await client.delivery.planDecisions.list(config.organizationId, plan!)
   if (result.error !== null) return toolError(result.error)
-  const contextPlanId =
-    plan ?? result.data.data.find((d) => d.planId)?.planId ?? null
-  return toolSuccess(formatDecisionList(result.data, contextPlanId), {
+  return toolSuccess(formatDecisionList(result.data), {
     decisions: result.data.data,
     totalCount: result.data.total_count,
     hasMore: result.data.has_more,
@@ -3399,7 +3408,7 @@ export async function handleDecisionsCreate(
     }
   }
 
-  const baseText = formatDecision(result.data, result.data.planId)
+  const baseText = formatDecision(result.data)
   const text = linkWarning ? `${baseText}\n${linkWarning}` : baseText
   return toolSuccess(text, {
     decision: result.data,
@@ -3413,16 +3422,14 @@ export async function handleDecisionsGet(
 ): Promise<ToolResult> {
   const parsed = decisionsGetSchema.safeParse(args)
   if (!parsed.success) return invalidArguments(parsed.error)
-  const result = await client.delivery.decisions.retrieve(
-    config.organizationId,
-    parsed.data.decision
-  )
-  if (result.error !== null) return toolError(result.error)
+  const { decision, plan, project } = parsed.data
+  const result = await resolveDecisionRef(client, config, decision, plan, project)
+  if ('content' in result) return result
   const refsResult = await client.delivery.decisions.references.list(
     config.organizationId,
-    result.data.id
+    result.id
   )
-  const decisionText = formatDecision(result.data, result.data.planId)
+  const decisionText = formatDecision(result)
   if (
     refsResult.error === null &&
     (refsResult.data.references.length > 0 ||
@@ -3430,12 +3437,12 @@ export async function handleDecisionsGet(
   ) {
     const formattedRefs = formatDecisionReferences(refsResult.data)
     return toolSuccess(`${decisionText}\n${formattedRefs}`, {
-      decision: result.data,
+      decision: result,
       references: refsResult.data,
     })
   }
   return toolSuccess(decisionText, {
-    decision: result.data,
+    decision: result,
     ...(refsResult.data ? { references: refsResult.data } : {}),
   })
 }
@@ -3449,14 +3456,27 @@ export async function handleDecisionsUpdate(
   if (decisionAuthz) return decisionAuthz
   const parsed = decisionsUpdateSchema.safeParse(args)
   if (!parsed.success) return invalidArguments(parsed.error)
-  const { decision, ...input } = parsed.data
+  const { decision, plan, project, ...input } = parsed.data
+  const isNumberRef = (ref: string) =>
+    /^(?:D|#)?\d+$|^[\w-]+#\d+$/i.test(ref.trim())
+  const resolved = isNumberRef(decision)
+    ? await resolveDecisionRef(client, config, decision, plan, project)
+    : { id: decision, projectId: project }
+  if ('content' in resolved) return resolved
+  if (input.supersededById && isNumberRef(input.supersededById)) {
+    const replacement = await resolveDecisionRef(
+      client, config, input.supersededById, plan, project ?? resolved.projectId ?? undefined
+    )
+    if ('content' in replacement) return replacement
+    input.supersededById = replacement.id
+  }
   const result = await client.delivery.decisions.update(
     config.organizationId,
-    decision,
+    resolved.id,
     input
   )
   if (result.error !== null) return toolError(result.error)
-  return toolSuccess(formatDecision(result.data, result.data.planId), {
+  return toolSuccess(formatDecision(result.data), {
     decision: result.data,
   })
 }

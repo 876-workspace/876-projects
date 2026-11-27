@@ -1222,6 +1222,25 @@ export function createDeliveryResource(
         decisionSchema
       )
     },
+    byProjectNumber(
+      organizationId: string,
+      projectId: string,
+      number: number | string,
+      options: RequestOptions & { legacyPlanKey?: string } = {}
+    ) {
+      const legacy = options.legacyPlanKey
+        ? `?legacyPlanKey=${encodeURIComponent(options.legacyPlanKey)}`
+        : ''
+      return request(
+        runtime,
+        {
+          method: 'GET',
+          path: `${base(organizationId)}/projects/${encodeURIComponent(projectId)}/decisions/by-number/${encodeURIComponent(number)}${legacy}`,
+          signal: options.signal,
+        },
+        decisionSchema
+      )
+    },
     references: {
       update(
         organizationId: string,

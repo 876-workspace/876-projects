@@ -2897,14 +2897,6 @@ const decisionCategoryField = decisionCategorySchema
   .describe(
     'architecture, domain, product, operations or implementation; omit when unsure.'
   )
-const decisionAdrNumberField = z
-  .number()
-  .int()
-  .positive()
-  .nullable()
-  .optional()
-  .describe('The ADR number when the decision is written in Git.')
-
 const decisionConsequencesField = z
   .string()
   .trim()
@@ -2918,6 +2910,9 @@ const decisionRefDesc =
 const decisionPlanField = trimmedString
   .optional()
   .describe('Plan id or key, required when decision is a number such as D04.')
+
+const decisionProjectField = trimmedString.optional().describe('Project id or key.')
+const decisionLookupField = deliveryRunRef('Decision ID, PROJ#0010 or 0010 within the project.')
 
 export const decisionsListSchema = z
   .object({
@@ -2960,7 +2955,6 @@ export const decisionsCreateSchema = z
       .describe('Record type.'),
     bodyMarkdown: decisionBodyField.min(1).describe(decisionBodyDesc),
     category: decisionCategoryField,
-    adrNumber: decisionAdrNumberField,
     alternatives: decisionAlternativesField,
     consequencesMarkdown: decisionConsequencesField,
     references: z
@@ -2981,20 +2975,23 @@ export const decisionsCreateSchema = z
 
 export const decisionsGetSchema = z
   .object({
-    decision: deliveryRunRef('Decision ID.'),
+    decision: decisionLookupField,
+    project: decisionProjectField,
+    plan: decisionPlanField,
   })
   .strict()
 
 export const decisionsUpdateSchema = z
   .object({
-    decision: deliveryRunRef('Decision ID.'),
+    decision: decisionLookupField,
+    project: decisionProjectField,
+    plan: decisionPlanField,
     title: deliveryTitleField('Updated title.'),
     bodyMarkdown: decisionBodyField
       .min(1)
       .optional()
       .describe(decisionBodyDesc),
     category: decisionCategoryField,
-    adrNumber: decisionAdrNumberField,
     alternatives: decisionAlternativesField,
     consequencesMarkdown: decisionConsequencesField,
     revisionNote: z

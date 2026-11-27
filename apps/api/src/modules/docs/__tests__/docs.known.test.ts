@@ -390,7 +390,7 @@ describe('knownForPaths and formatKnown', () => {
           decisions: [
             {
               id: 'dec_14',
-              displayId: 'D14',
+              displayId: '#0014',
               title: 'Use integer cents for invoice totals',
             },
           ],
@@ -406,7 +406,7 @@ describe('knownForPaths and formatKnown', () => {
         '## What is known',
         '',
         'module Billing: 3 pages (2 verified, 1 stale). Read: module:apps/api/billing, business-rule:refund-approval.',
-        'Governed by: D14.',
+        'Governed by: #0014.',
         'Undecided here: Refunds over $500 require manager approval.',
       ].join('\n')
     )

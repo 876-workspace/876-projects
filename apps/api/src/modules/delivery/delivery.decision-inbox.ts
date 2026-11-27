@@ -114,9 +114,10 @@ export async function listProjectDecisions(
       status: { in: query.status },
       OR: [
         { projectId },
-        { run: { projectId } },
-        { plan: { projectId } },
-        { phase: { projectId } },
+        {
+          projectId: null,
+          OR: [{ run: { projectId } }, { plan: { projectId } }, { phase: { projectId } }],
+        },
       ],
     },
     include: {

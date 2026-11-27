@@ -273,7 +273,6 @@ function makeDecisionRow(id: string, overrides: Record<string, unknown> = {}) {
     status: 'accepted',
     bodyMarkdown: 'Decision text\n\nRationale',
     category: null,
-    adrNumber: null,
     currentRevision: 1,
     createdAt: 1000n,
     updatedAt: 1000n,
@@ -428,8 +427,8 @@ describe('Phase 5b: Brief and Execution snapshots', () => {
 
       // Decisions sorted by displayId: D01 before D02; dec_proposed is excluded
       expect(snapshot.decisions).toEqual([
-        { id: 'dec_accepted', displayId: 'D01', revision: 3 },
-        { id: 'dec_ref', displayId: 'D02', revision: 5 },
+        { id: 'dec_accepted', displayId: '#0001', revision: 3 },
+        { id: 'dec_ref', displayId: '#0002', revision: 5 },
       ])
       expect(snapshot.guidance).toEqual([])
     })

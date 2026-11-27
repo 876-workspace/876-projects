@@ -23,7 +23,6 @@ describe('decision SDK resource', () => {
     displayId: 'D01',
     planKey: 'PLAN',
     category: null,
-    adrNumber: null,
     alternatives: [{ option: 'MySQL', reason: 'Less feature rich' }],
     consequencesMarkdown: 'Good reliability',
     decidedAt: 1700000000,

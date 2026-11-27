@@ -1,4 +1,5 @@
 import type { DocsUnitKind, SoftwareEntityKind } from '@876/projects/contracts'
+import { formatProjectDecisionNumber } from '@876/projects/decision-mentions'
 import { prisma } from '../../db/index.js'
 import { listUndecidedStatements } from '../software/index.js'
 import { scopeLiteralPrefix } from './docs.brief.js'
@@ -242,7 +243,7 @@ export async function knownForPaths(
         ? decision.displayId
         : decision.number === null || decision.number === undefined
           ? null
-          : `D${String(decision.number).padStart(2, '0')}`
+          : formatProjectDecisionNumber(decision.number)
     list.push({
       id: decision.id,
       displayId,

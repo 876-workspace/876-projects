@@ -1,3 +1,4 @@
+import Link from 'next/link'
 import type {
   Decision,
   DecisionHistory,
@@ -33,6 +34,8 @@ const TARGET_LABEL: Record<string, string> = {
   goal: 'Goal',
   doc: 'Doc',
   'software-entity': 'Software entity',
+  'software-setting': 'Setting',
+  'software-setting-default': 'Setting default',
   'code-path': 'repository path',
   'pull-request': 'Pull request',
   decision: 'Decision',
@@ -53,6 +56,14 @@ const IMPACT_GROUPS = [
   ['pullRequests', 'Pull requests'],
   ['conflicts', 'Conflicts'],
 ] as const
+
+const DEPENDENT_LABELS = {
+  statement: 'Rule',
+  setting: 'Setting',
+  'setting-default': 'Setting default',
+  doc: 'Docs page',
+  test: 'Test',
+} as const
 
 function ReferenceList({
   title,
@@ -199,6 +210,25 @@ export function DecisionRecordView({
           </ProjectsCard>
         </section>
 
+        {impact.dependents?.length ? (
+          <section aria-label="Dependents" className="flex flex-col gap-3">
+            <ProjectsSectionHeader title="Dependents" />
+            <ProjectsCard className="p-4">
+              <ul className="flex flex-col gap-2 text-sm">
+                {impact.dependents.map((item) => (
+                  <li key={`${item.type}:${item.id}`}>
+                    {DEPENDENT_LABELS[item.type]}{' · '}
+                    {item.href ? (
+                      <Link href={item.href} className="underline underline-offset-4">{item.label}</Link>
+                    ) : item.label}
+                    {item.status ? ` · ${item.status}` : null}
+                  </li>
+                ))}
+              </ul>
+            </ProjectsCard>
+          </section>
+        ) : null}
+
         <section aria-label="Links" className="flex flex-col gap-3">
           <ProjectsSectionHeader title="Links" />
           <ProjectsCard className="flex flex-col gap-3 p-4">
@@ -242,14 +272,14 @@ export function DecisionRecordView({
             ) : null}
             {history.supersededBy ? (
               <p className="text-xs">
-                Superseded by{' '}
+                  {decision.status === 'superseded' ? 'Superseded by ' : 'Proposed replacement '}
                 {history.supersededBy.displayId ?? history.supersededBy.id}.
               </p>
             ) : null}
           </ProjectsCard>
         </section>
 
-        <section aria-label="Impact" className="flex flex-col gap-3">
+        {impactGroups.length || !impact.dependents?.length ? <section aria-label="Impact" className="flex flex-col gap-3">
           <ProjectsSectionHeader title="Impact" />
           <ProjectsCard className="flex flex-col gap-3 p-4">
             {impactGroups.length === 0 ? (
@@ -276,7 +306,7 @@ export function DecisionRecordView({
               ))
             )}
           </ProjectsCard>
-        </section>
+        </section> : null}
       </div>
     </DecisionContextProvider>
     </GlossaryContextProvider>

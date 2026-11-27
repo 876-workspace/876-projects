@@ -17,6 +17,7 @@ import {
   type ExecutionReport,
   type ExecutionReportSummary,
 } from '@876/projects/contracts'
+import { formatProjectDecisionNumber } from '@876/projects/decision-mentions'
 import { runLifecycleCapabilities } from './delivery.lifecycle.js'
 import type {
   ExecutionReportRow,
@@ -225,7 +226,6 @@ export type DecisionRow = {
   createdByExecutionId: string | null
   bodyMarkdown: string
   category?: string | null
-  adrNumber?: number | null
   alternatives?: unknown
   consequencesMarkdown?: string
   status: string
@@ -534,7 +534,6 @@ export type SerializedDecision = {
   displayId: string | null
   planKey: string | null
   category: 'architecture' | 'domain' | 'product' | 'operations' | 'implementation' | null
-  adrNumber: number | null
   alternatives: { option: string; reason: string }[]
   consequencesMarkdown: string
   decidedAt: number | null
@@ -789,14 +788,9 @@ export function serializeDecision(row: DecisionRow): SerializedDecision {
     projectId: row.projectId ?? null,
     number: row.number ?? null,
     displayId:
-      row.adrNumber !== null && row.adrNumber !== undefined
-        ? `ADR-${String(row.adrNumber).padStart(4, '0')}`
-        : row.number === null || row.number === undefined
-          ? null
-          : `D${String(row.number).padStart(2, '0')}`,
+      row.number == null ? null : formatProjectDecisionNumber(row.number),
     planKey: row.plan?.key ?? null,
     category: decisionCategorySchema.nullable().catch(null).parse(row.category ?? null),
-    adrNumber: row.adrNumber ?? null,
     alternatives: decisionAlternativesSchema.catch([]).parse(row.alternatives),
     consequencesMarkdown: row.consequencesMarkdown ?? '',
     decidedAt:

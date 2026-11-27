@@ -64,6 +64,7 @@ const { createScopedDecision } = await import('../delivery.phase-service.js')
 
 type TestDecision = Record<string, unknown>
 type TestRevision = Record<string, unknown>
+const reviewer = { actorUserId: 'usr_reviewer', verifiedPersonId: 'usr_reviewer' }
 
 describe('decision service (04b)', () => {
   let decisions: TestDecision[] = []
@@ -118,11 +119,7 @@ describe('decision service (04b)', () => {
     mocks.findDecisionKnowledgeSource.mockResolvedValue(null)
 
     mocks.createDecision.mockImplementation(async (params) => {
-      const inScope = decisions.filter((d) =>
-        params.planId
-          ? d.planId === params.planId
-          : d.projectId === params.projectId && !d.planId
-      )
+      const inScope = decisions.filter((d) => d.projectId === params.projectId)
       const maxNum = inScope.reduce((max, d) => Math.max(max, d.number ?? 0), 0)
       const number = maxNum + 1
       const row = {
@@ -191,7 +188,7 @@ describe('decision service (04b)', () => {
     )
   })
 
-  it('1. two plan-scoped creates in the same Plan get numbers 1 and 2, a third in another Plan gets 1, and a Run Decision without a Plan is numbered per project', async () => {
+  it('shares the project sequence across plans and runs, with a separate sequence in another project', async () => {
     const d1 = await createScopedDecision(
       'org_1',
       { planId: 'plan_A' },
@@ -214,21 +211,21 @@ describe('decision service (04b)', () => {
       { title: 'Decision 3', bodyMarkdown: 'Markdown 3' }
     )
     expect(d3.error).toBeNull()
-    expect(d3.data?.number).toBe(1)
+    expect(d3.data?.number).toBe(3)
 
     const d4 = await createDecision('org_1', 'run_1', {
       title: 'Run Decision 1',
       bodyMarkdown: 'Markdown 4',
     })
     expect(d4.error).toBeNull()
-    expect(d4.data?.number).toBe(1)
+    expect(d4.data?.number).toBe(4)
 
     const d5 = await createDecision('org_1', 'run_1', {
       title: 'Run Decision 2',
       bodyMarkdown: 'Markdown 5',
     })
     expect(d5.error).toBeNull()
-    expect(d5.data?.number).toBe(2)
+    expect(d5.data?.number).toBe(5)
 
     mocks.resolveRun.mockResolvedValueOnce({
       data: { id: 'run_2', projectId: 'prj_2', issueId: 'iss_2' },
@@ -242,14 +239,14 @@ describe('decision service (04b)', () => {
     expect(d6.data?.number).toBe(1)
   })
 
-  it('2. displayId is D01, and planKey is the Plan key', async () => {
+  it('shows the project number and the Plan key, when present', async () => {
     const res = await createScopedDecision(
       'org_1',
       { planId: 'plan_A' },
       { title: 'Decision 1', bodyMarkdown: 'Markdown 1' }
     )
     expect(res.error).toBeNull()
-    expect(res.data?.displayId).toBe('D01')
+    expect(res.data?.displayId).toBe('#0001')
     expect(res.data?.planKey).toBe('KEY_plan_A')
 
     const runRes = await createDecision('org_1', 'run_1', {
@@ -257,7 +254,7 @@ describe('decision service (04b)', () => {
       bodyMarkdown: 'Markdown 1',
     })
     expect(runRes.error).toBeNull()
-    expect(runRes.data?.displayId).toBe('D01')
+    expect(runRes.data?.displayId).toBe('#0002')
     expect(runRes.data?.planKey).toBeNull()
   })
 
@@ -269,19 +266,17 @@ describe('decision service (04b)', () => {
         title: 'ADR Title',
         bodyMarkdown: 'Use PostgreSQL',
         category: 'architecture',
-        adrNumber: 7,
         alternatives: [
           { option: 'MySQL', reason: 'Less flexible' },
           { option: 'SQLite', reason: 'Not distributed' },
         ],
         consequencesMarkdown: 'Good reliability',
       },
-      { actorUserId: 'usr_1' }
+      { actorUserId: 'usr_1', verifiedPersonId: 'usr_1' }
     )
     expect(res.error).toBeNull()
     expect(res.data?.currentRevision).toBe(1)
     expect(res.data?.category).toBe('architecture')
-    expect(res.data?.adrNumber).toBe(7)
     expect(res.data?.alternatives).toEqual([
       { option: 'MySQL', reason: 'Less flexible' },
       { option: 'SQLite', reason: 'Not distributed' },
@@ -337,7 +332,7 @@ describe('decision service (04b)', () => {
     // B: Update with only status -> writes no revision
     const res2 = await updateDecision('org_1', created.data!.id, {
       status: 'accepted',
-    })
+    }, reviewer)
     expect(res2.error).toBeNull()
     expect(res2.data?.currentRevision).toBe(2)
     expect(revisions).toHaveLength(2)
@@ -455,7 +450,7 @@ describe('decision service (04b)', () => {
     const validSupersede = await updateDecision('org_1', id, {
       status: 'superseded',
       supersededById: 'target_same_project',
-    })
+    }, reviewer)
     expect(validSupersede.error).toBeNull()
     expect(validSupersede.data?.status).toBe('superseded')
     expect(validSupersede.data?.supersededById).toBe('target_same_project')
@@ -494,7 +489,7 @@ describe('decision service (04b)', () => {
       status: 'accepted',
       provenance: 'imported',
       sourceRef: 'docs/adr/001.md',
-    })
+    }, reviewer)
     expect(res.error).toBeNull()
     expect(res.data?.status).toBe('accepted')
     expect(res.data?.provenance).toBe('imported')
@@ -524,7 +519,7 @@ describe('decision service (04b)', () => {
     const byD02 = await retrieveDecisionByNumber('org_1', 'plan_A', 'D02')
     expect(byD02.error).toBeNull()
     expect(byD02.data?.number).toBe(2)
-    expect(byD02.data?.displayId).toBe('D02')
+    expect(byD02.data?.displayId).toBe('#0002')
 
     const by2 = await retrieveDecisionByNumber('org_1', 'plan_A', '2')
     expect(by2.error).toBeNull()
@@ -546,7 +541,7 @@ describe('decision service (04b)', () => {
     mocks.markDecisionDocsStale.mockClear()
 
     // Status change from proposed to accepted: does NOT mark docs stale
-    const accepted = await updateDecision('org_1', id, { status: 'accepted' })
+    const accepted = await updateDecision('org_1', id, { status: 'accepted' }, reviewer)
     expect(accepted.error).toBeNull()
     expect(mocks.markDecisionDocsStale).not.toHaveBeenCalled()
 
@@ -571,7 +566,7 @@ describe('decision service (04b)', () => {
     const superseded = await updateDecision('org_1', id, {
       status: 'superseded',
       supersededById: targetId,
-    })
+    }, reviewer)
     expect(superseded.error).toBeNull()
     expect(mocks.markDecisionDocsStale).toHaveBeenCalledWith('ten_1', id)
 

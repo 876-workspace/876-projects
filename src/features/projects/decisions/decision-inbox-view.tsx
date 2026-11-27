@@ -12,7 +12,7 @@ import { ProjectsSectionHeader } from '@/design-system/primitives/projects-secti
 import { ProjectsTextarea } from '@/design-system/primitives/projects-textarea'
 import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
 import { deliveryClient } from '@/lib/client/delivery'
-import { decisionRecordHref } from '@/features/decisions/decision-log'
+import { decisionRecordHref } from '@/features/decisions/decision-link'
 import { decisionStatusLabel } from '@/features/decisions/decision-status'
 import { GlossaryContextProvider } from '@/features/glossary/glossary-context'
 import type { GlossaryTermEntry } from '@/features/glossary/glossary-matcher'

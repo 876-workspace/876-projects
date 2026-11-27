@@ -1,18 +1,16 @@
 import 'server-only'
 import { apiJson } from '@876/projects/shared/core/api'
 import { z } from 'zod'
-import { projectsErrorStatus } from '@/app/api/_lib/error-status'
 import { requireApiAccess } from '@/lib/auth/api-permission'
 import { projects } from '@/lib/clients/projects'
 
 export const runtime = 'nodejs'
 
 const EXCERPT_LENGTH = 400
-const ALL_STATUSES = ['proposed', 'accepted', 'rejected', 'superseded']
 
 const querySchema = z.object({
   planKey: z.string().trim().max(100).default(''),
-  number: z.coerce.number().int().min(1).max(9999),
+  number: z.coerce.number().int().min(1).max(2_147_483_647),
   projectId: z.string().trim().min(1),
 })
 
@@ -35,31 +33,10 @@ export async function GET(request: Request) {
   if (!parsed.success) return notFound()
   const { planKey, number, projectId } = parsed.data
 
-  const listed = await projects.delivery.decisions.listForProject(
-    auth.orgId,
-    projectId,
-    { status: ALL_STATUSES }
+  const found = await projects.delivery.decisions.byProjectNumber(
+    auth.orgId, projectId, number, planKey ? { legacyPlanKey: planKey } : undefined
   )
-  if (listed.error || !listed.data)
-    return apiJson(
-      { data: null, error: listed.error },
-      { status: listed.error ? projectsErrorStatus(listed.error.code) : 502 }
-    )
-  const candidate = listed.data.data.find(
-    (item) =>
-      item.number === number &&
-      item.planId &&
-      (planKey === '' || item.planKey?.toLowerCase() === planKey.toLowerCase())
-  )
-  if (!candidate?.planId) return notFound()
-
-  const found = await projects.delivery.decisions.byNumber(
-    auth.orgId,
-    candidate.planId,
-    number
-  )
-  if (found.error || !found.data || found.data.projectId !== projectId)
-    return notFound()
+  if (!found.data) return notFound()
   const decision = found.data
 
   let supersededBy: { displayId: string | null } | null = null

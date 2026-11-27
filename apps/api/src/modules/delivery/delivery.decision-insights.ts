@@ -5,9 +5,12 @@ import { getError } from '../../http/errors.js'
 import { resolveEnabledTenant, type ServiceResult } from './delivery.service.js'
 import * as repository from './delivery.repository.js'
 import { serializeDecision } from './delivery.serializers.js'
+import { listDecisionDependents } from './delivery.decision-dependents.repository.js'
+import { formatProjectDecisionNumber } from '@876/projects/decision-mentions'
 import {
   decisionAlternativesSchema,
   type Decision,
+  type DecisionImpact as DecisionImpactContract,
 } from '@876/projects/contracts'
 
 export type DecisionRevision = {
@@ -62,6 +65,7 @@ export type DecisionImpact = {
   plans: ImpactItem[]
   phases: ImpactItem[]
   softwareEntities: ImpactItem[]
+  dependents?: DecisionImpactContract['dependents']
   codePaths: ImpactItem[]
   pullRequests: ImpactItem[]
   releases: ImpactItem[]
@@ -103,7 +107,7 @@ export function getDecisionDisplayId(decision: {
   id: string
 }): string {
   if (decision.number !== null && decision.number !== undefined) {
-    return `D${String(decision.number).padStart(2, '0')}`
+    return formatProjectDecisionNumber(decision.number)
   }
   return decision.id
 }
@@ -380,6 +384,9 @@ export async function decisionImpact(
       plans,
       phases,
       softwareEntities,
+      dependents: decision.projectId
+        ? await listDecisionDependents(tenantId, decision.projectId, decisionId, references)
+        : [],
       codePaths,
       pullRequests,
       releases,

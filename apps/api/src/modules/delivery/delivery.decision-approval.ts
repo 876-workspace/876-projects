@@ -5,8 +5,8 @@ import { retrieveDecisionApproval } from './delivery.policy-repository.js'
 const REVIEW_STATUSES = new Set(['accepted', 'rejected'])
 
 /**
- * Under a `human` decision-approval policy only a person may accept or reject
- * a Decision. A change is non-human when an Execution is named, when the
+ * Acceptance and supersession require a verified person. Rejection follows
+ * the project's decision-approval policy. A caller is non-human when an Execution is named, when the
  * request came from an agent surface (the MCP actor-type or agent-session
  * header, or a delegated credential; see `isAgentCaller`), or when performed
  * by an automated system actor (`systemActor`, such as plan reconcile), or when
@@ -15,7 +15,7 @@ const REVIEW_STATUSES = new Set(['accepted', 'rejected'])
  * none of these, such as the signed-in web app, counts as a person.
  */
 export async function assertDecisionApprovalAllowed(params: {
-  projectId: string
+  projectId: string | null
   status: string | undefined
   executionId: string | null | undefined
   agentCaller?: boolean
@@ -38,7 +38,9 @@ export async function assertDecisionApprovalAllowed(params: {
     !unverified
   )
     return null
-  if (params.status === undefined || !REVIEW_STATUSES.has(params.status))
+  if (params.status === 'accepted' || params.status === 'superseded')
+    return getError('projects/decision-approval-required', { param: 'status' })
+  if (!params.projectId || params.status === undefined || !REVIEW_STATUSES.has(params.status))
     return null
   const policy = await retrieveDecisionApproval(params.projectId)
   if (policy !== 'human') return null

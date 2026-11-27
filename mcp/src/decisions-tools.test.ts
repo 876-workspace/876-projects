@@ -75,10 +75,9 @@ function makeDecision(overrides: Partial<Decision> = {}): Decision {
     supersededById: null,
     projectId: 'prj_1',
     number: 8,
-    displayId: 'D08',
+    displayId: '#0008',
     planKey: 'PLAN',
     category: null,
-    adrNumber: null,
     alternatives: [{ option: 'Alt 1', reason: 'Too slow' }],
     consequencesMarkdown: 'Consequences text',
     decidedAt: 1700000000,
@@ -94,34 +93,23 @@ function makeDecision(overrides: Partial<Decision> = {}): Decision {
 }
 
 describe('1. formatDecision and formatDecisionList', () => {
-  it('formats with D08 inside context plan', () => {
+  it('formats the project number for a Plan Decision', () => {
     const decision = makeDecision({
-      displayId: 'D08',
+      displayId: '#0008',
       planId: 'plan_1',
       planKey: 'PLAN',
     })
-    const text = formatDecision(decision, 'plan_1')
-    expect(text).toBe('D08 [accepted] Test Decision (ID: dec_1)')
+    expect(formatDecision(decision)).toBe('#0008 [accepted] Test Decision (ID: dec_1)')
   })
 
-  it('formats with PLAN/D08 outside context plan', () => {
+  it('formats the same project number without a Plan', () => {
     const decision = makeDecision({
-      displayId: 'D08',
-      planId: 'plan_1',
-      planKey: 'PLAN',
-    })
-    const text = formatDecision(decision, 'plan_2')
-    expect(text).toBe('PLAN/D08 [accepted] Test Decision (ID: dec_1)')
-  })
-
-  it('formats with D08 when planKey is null (project-scoped)', () => {
-    const decision = makeDecision({
-      displayId: 'D08',
+      displayId: '#0008',
       planId: null,
       planKey: null,
     })
     const text = formatDecision(decision)
-    expect(text).toBe('D08 [accepted] Test Decision (ID: dec_1)')
+    expect(text).toBe('#0008 [accepted] Test Decision (ID: dec_1)')
   })
 
   it('formats without label when displayId is null', () => {
@@ -222,18 +210,18 @@ describe('2. History, impact and reference formatters', () => {
         },
       ],
       supersedes: [
-        makeDecision({ id: 'dec_1', displayId: 'D01' }),
-        makeDecision({ id: 'dec_2', displayId: 'D02' }),
+        makeDecision({ id: 'dec_1', displayId: '#0001' }),
+        makeDecision({ id: 'dec_2', displayId: '#0002' }),
       ],
-      supersededBy: makeDecision({ id: 'dec_4', displayId: 'D04' }),
+      supersededBy: makeDecision({ id: 'dec_4', displayId: '#0004' }),
     }
 
-    const text = formatDecisionHistory(history, 'D03')
+    const text = formatDecisionHistory(history, '#0003')
     expect(text).toBe(
       'r1 2026-11-09 usr_1: initial revision\n' +
         'r2 2026-11-09 ex_1: (no note)\n' +
-        'supersedes: D01, D02\n' +
-        'superseded by: D04'
+        'supersedes: #0001, #0002\n' +
+        'superseded by: #0004'
     )
   })
 
@@ -313,11 +301,61 @@ describe('2. History, impact and reference formatters', () => {
   })
 })
 
+describe('project number lookup', () => {
+  it.each([
+    { decision: 'PROJ#0010' },
+    { decision: '0010', project: 'PROJ' },
+  ])('retrieves a Decision by a project number with %o', async (args) => {
+    const record = makeDecision({ number: 10, displayId: '#0010' })
+    const byProjectNumber = vi.fn().mockResolvedValue({ data: record, error: null })
+    const list = vi.fn().mockResolvedValue({ data: { references: [], referencedBy: [] }, error: null })
+    const client = { delivery: { decisions: { byProjectNumber, references: { list } } } } as unknown as ProjectsOperatorClient
+    const result = await handleDecisionsGet(client, testConfig(), args)
+    expect(byProjectNumber).toHaveBeenCalledWith('org_test', 'PROJ', '0010')
+    expect(textOf(result)).toContain('#0010 [accepted] Test Decision')
+  })
+
+  it('amends and supersedes a Decision addressed by project number', async () => {
+    const original = makeDecision({ id: 'dec_10', number: 10, displayId: '#0010', projectId: 'prj_1' })
+    const replacement = makeDecision({ id: 'dec_11', number: 11, displayId: '#0011', projectId: 'prj_1' })
+    const updated = makeDecision({
+      id: 'dec_10',
+      number: 10,
+      displayId: '#0010',
+      status: 'superseded',
+      supersededById: 'dec_11',
+    })
+    const byProjectNumber = vi
+      .fn()
+      .mockResolvedValueOnce({ data: original, error: null })
+      .mockResolvedValueOnce({ data: replacement, error: null })
+    const update = vi.fn().mockResolvedValue({ data: updated, error: null })
+    const client = {
+      delivery: { decisions: { byProjectNumber, update } },
+    } as unknown as ProjectsOperatorClient
+
+    const result = await handleDecisionsUpdate(client, testConfig(), {
+      decision: 'PROJ#0010',
+      status: 'superseded',
+      supersededById: '0011',
+      revisionNote: 'Replaced by new policy',
+    })
+    expect(byProjectNumber).toHaveBeenNthCalledWith(1, 'org_test', 'PROJ', '0010')
+    expect(byProjectNumber).toHaveBeenNthCalledWith(2, 'org_test', 'prj_1', '0011')
+    expect(update).toHaveBeenCalledWith('org_test', 'dec_10', {
+      status: 'superseded',
+      supersededById: 'dec_11',
+      revisionNote: 'Replaced by new policy',
+    })
+    expect(textOf(result)).toContain('#0010 [superseded] Test Decision')
+  })
+})
+
 describe('3. decision.create with references and error handling', () => {
   it('calls references.update after successful create', async () => {
     const mockDecision = makeDecision({
       id: 'dec_new',
-      displayId: 'D01',
+      displayId: '#0001',
       title: 'New Decision',
       planId: 'plan_1',
     })
@@ -362,11 +400,11 @@ describe('3. decision.create with references and error handling', () => {
       })
     )
     expect(result.isError).toBeUndefined()
-    expect(textOf(result)).toBe('D01 [accepted] New Decision (ID: dec_new)')
+    expect(textOf(result)).toBe('#0001 [accepted] New Decision (ID: dec_new)')
   })
 
   it('returns success line when references update fails', async () => {
-    const mockDecision = makeDecision({ id: 'dec_new', displayId: 'D01' })
+    const mockDecision = makeDecision({ id: 'dec_new', displayId: '#0001' })
     const createSpy = vi
       .fn()
       .mockResolvedValue({ data: mockDecision, error: null })
@@ -451,7 +489,7 @@ describe('5. Descriptions equal tools.md strings exactly', () => {
       'List Decisions for a Run, a Plan, a Plan phase or a whole project. Provide run, plan, phase or project; filter project lists by status.'
     )
     expect(recorded['decision.create']).toBe(
-      "Record one choice as a Decision for a Plan, Plan phase or Run (phase wins over plan). Give the context that made the choice necessary, the decision stated so it can be checked, the rationale, the alternatives you rejected and the consequences. Decisions in a Plan are numbered D01, D02, … in order. Agents propose; whether an agent may accept depends on the project's decision approval setting. Link the Decision to what it governs with references. Requires the projects:write scope."
+      'Record one choice as a Decision for a Plan, Plan phase or Run (phase wins over plan). Give the context that made the choice necessary, the decision stated so it can be checked, the rationale, the alternatives you rejected and the consequences. A new decision gets the next project number. Only a signed-in person may agree or supersede; agents may propose. Link the Decision to what it governs with references. Requires the projects:write scope.'
     )
     expect(recorded['decision.get']).toBe(
       'Retrieve one Decision with its status, rationale, alternatives, consequences, current revision, and what it references and is referenced by.'
@@ -562,7 +600,7 @@ describe('7. Additional handler tests for decision tools', () => {
   it('handleDecisionsList with project calls listForProject with statuses', async () => {
     const listForProjectSpy = vi.fn().mockResolvedValue({
       data: {
-        data: [makeDecision({ id: 'dec_1', displayId: 'D01' })],
+        data: [makeDecision({ id: 'dec_1', displayId: '#0001' })],
         total_count: 1,
         has_more: false,
       },
@@ -589,13 +627,13 @@ describe('7. Additional handler tests for decision tools', () => {
     expect(listForProjectSpy).toHaveBeenCalledWith('org_test', 'prj_1', {
       status: ['proposed'],
     })
-    expect(textOf(result)).toContain('D01 [accepted] Test Decision')
+    expect(textOf(result)).toContain('#0001 [accepted] Test Decision')
   })
 
   it('handleDecisionsGet fetches references and appends formatted references', async () => {
     const mockDecision = makeDecision({
       id: 'dec_1',
-      displayId: 'D01',
+      displayId: '#0001',
       planId: 'plan_1',
     })
     const retrieveSpy = vi
@@ -637,12 +675,12 @@ describe('7. Additional handler tests for decision tools', () => {
       decision: 'dec_1',
     })
     expect(textOf(result)).toBe(
-      'D01 [accepted] Test Decision (ID: dec_1)\ngoverns doc doc_1'
+      '#0001 [accepted] Test Decision (ID: dec_1)\ngoverns doc doc_1'
     )
   })
 
   it('handleDecisionReferencesUpdate calls references.update', async () => {
-    const mockDecision = makeDecision({ id: 'dec_1', displayId: 'D01' })
+    const mockDecision = makeDecision({ id: 'dec_1', displayId: '#0001' })
     const updateSpy = vi.fn().mockResolvedValue({
       data: {
         references: [
@@ -692,7 +730,7 @@ describe('7. Additional handler tests for decision tools', () => {
   })
 
   it('handleDecisionReferencesList by target returns applied decisions formatted list', async () => {
-    const mockDecision = makeDecision({ id: 'dec_1', displayId: 'D01' })
+    const mockDecision = makeDecision({ id: 'dec_1', displayId: '#0001' })
     const forTargetSpy = vi.fn().mockResolvedValue({
       data: [
         {
@@ -734,12 +772,12 @@ describe('7. Additional handler tests for decision tools', () => {
       relation: undefined,
     })
     expect(textOf(result)).toContain(
-      'PLAN/D01 [accepted] Test Decision (ID: dec_1)'
+      '#0001 [accepted] Test Decision (ID: dec_1)'
     )
   })
 
   it('handleDecisionHistory returns formatted revisions', async () => {
-    const mockDecision = makeDecision({ id: 'dec_1', displayId: 'D01' })
+    const mockDecision = makeDecision({ id: 'dec_1', displayId: '#0001' })
     const historySpy = vi.fn().mockResolvedValue({
       data: {
         revisions: [
@@ -782,7 +820,7 @@ describe('7. Additional handler tests for decision tools', () => {
   })
 
   it('handleDecisionImpactGet returns formatted impact', async () => {
-    const mockDecision = makeDecision({ id: 'dec_1', displayId: 'D01' })
+    const mockDecision = makeDecision({ id: 'dec_1', displayId: '#0001' })
     const impactSpy = vi.fn().mockResolvedValue({
       data: {
         decisionId: 'dec_1',
@@ -814,7 +852,7 @@ describe('7. Additional handler tests for decision tools', () => {
     const result = await handleDecisionImpactGet(client, testConfig(), {
       decision: 'dec_1',
     })
-    expect(textOf(result)).toBe('Nothing links to D01 yet.')
+    expect(textOf(result)).toBe('Nothing links to #0001 yet.')
   })
 
   it('handleDecisionsUpdate propagates Git read-only refusal naming the file', async () => {

@@ -108,14 +108,6 @@ export async function createScopedDecision(
     body.executionId
   )
   if (attribution !== null) return { data: null, error: attribution }
-  const approval = await assertDecisionApprovalAllowed({
-    projectId: owner.projectId,
-    status: body.status,
-    executionId: body.executionId,
-    agentCaller: options.agentCaller,
-    verifiedPersonId: options.verifiedPersonId,
-  })
-  if (approval !== null) return { data: null, error: approval }
   if (body.status === 'superseded') {
     return {
       data: null,
@@ -124,6 +116,14 @@ export async function createScopedDecision(
       }),
     }
   }
+  const approval = await assertDecisionApprovalAllowed({
+    projectId: owner.projectId,
+    status: body.status,
+    executionId: body.executionId,
+    agentCaller: options.agentCaller,
+    verifiedPersonId: options.verifiedPersonId,
+  })
+  if (approval !== null) return { data: null, error: approval }
   const timestamp = toDbUnixSeconds(nowUnixSeconds())
   const isImported = body.provenance === 'imported'
   const isDecided =
@@ -139,10 +139,6 @@ export async function createScopedDecision(
     id: generateId('decision'),
     tenantId,
     projectId: owner.projectId,
-    number:
-      body.provenance === 'imported'
-        ? (body as { number?: number }).number
-        : undefined,
     runId: null,
     planId: resolved.data.planId,
     phaseId: resolved.data.phaseId,
@@ -152,7 +148,6 @@ export async function createScopedDecision(
     createdByExecutionId: body.executionId ?? null,
     bodyMarkdown: body.bodyMarkdown,
     category: body.category ?? null,
-    adrNumber: body.adrNumber ?? null,
     alternatives: body.alternatives ?? [],
     consequencesMarkdown: body.consequencesMarkdown ?? '',
     status: body.status ?? 'proposed',

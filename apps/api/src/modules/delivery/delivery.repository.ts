@@ -1,4 +1,3 @@
-import { getError } from '../../http/errors.js'
 import { findPlanSummary, resolvePlanById } from '../plans/index.js'
 import { findPageSummary } from '../docs/index.js'
 import { getLogger } from '../../platform/logger.js'
@@ -24,6 +23,8 @@ import { prisma } from '../../db/index.js'
 import { recordEntityEvent } from '../projects/project-activity.js'
 import { resolveWorkerTask } from '../run-tasks/run-task.worker.repository.js'
 import { deliveryEventData } from './delivery.event-repository.js'
+import { allocateDecisionNumber } from './delivery.decision-number.repository.js'
+import { flagDecisionDependentsForReview } from './delivery.decision-dependents.repository.js'
 import {
   isTerminalExecutionStatus,
   isTerminalRunStatus,
@@ -1943,21 +1944,29 @@ export async function findDecisionKnowledgeSource(
 
 export async function retrieveDecisionByNumber(
   tenantId: string,
-  scope: string | { planId?: string | null; projectId?: string },
+  scope: string | { planId?: null; projectId: string },
   number: number
 ): Promise<DecisionRow | null> {
-  const where =
-    typeof scope === 'string'
-      ? { tenantId, planId: scope, number }
-      : {
-          tenantId,
-          ...(scope.planId ? { planId: scope.planId } : { planId: null }),
-          ...(scope.projectId ? { projectId: scope.projectId } : {}),
-          number,
-        }
+  const planScope =
+    typeof scope === 'string' ? { tenantId, planId: scope } : null
+  const include = { plan: { select: { key: true } } }
+  if (planScope) {
+    const legacy = await prisma.decision.findFirst({
+      where: {
+        ...planScope,
+        OR: [
+          { legacyPlanNumber: number },
+          { provenance: 'imported', sourceRef: { startsWith: 'decision:', endsWith: `/D${String(number).padStart(2, '0')}` } },
+        ],
+      },
+      include,
+      orderBy: [{ legacyPlanNumber: { sort: 'asc', nulls: 'last' } }, { id: 'asc' }],
+    })
+    if (legacy) return legacy as DecisionRow
+  }
   const row = await prisma.decision.findFirst({
-    where,
-    include: { plan: { select: { key: true } } },
+    where: typeof scope === 'string' ? { tenantId, planId: scope, number } : { tenantId, projectId: scope.projectId, number },
+    include,
   })
   return row as DecisionRow | null
 }
@@ -1975,7 +1984,6 @@ export async function createDecision(params: {
   createdByExecutionId?: string | null
   bodyMarkdown: string
   category?: string | null
-  adrNumber?: number | null
   alternatives?: unknown
   consequencesMarkdown?: string
   status: string
@@ -1984,54 +1992,27 @@ export async function createDecision(params: {
   decidedByExecutionId?: string | null
   provenance?: string
   sourceRef?: string | null
-  number?: number | null
   revisionAuthor: { userId: string | null; executionId: string | null }
   createdAt: bigint
   updatedAt: bigint
 }): Promise<DecisionRow> {
-  let attempts = 0
-  while (attempts < 3) {
-    try {
-      return await prisma.$transaction(async (tx) => {
-        const lockKey = params.planId
-          ? `decision-number:${params.tenantId}:plan:${params.planId}`
-          : `decision-number:${params.tenantId}:project:${params.projectId}`
-        await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${lockKey}))`
-
-        const whereClause = params.planId
-          ? { tenantId: params.tenantId, planId: params.planId }
-          : {
+  return prisma.$transaction(async (tx) => {
+        if (params.provenance === 'imported' && params.planId && params.sourceRef) {
+          const lockKey = `decision-import:${params.tenantId}:${params.planId}:${params.sourceRef}`
+          await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${lockKey}, 0))`
+          const existing = await tx.decision.findFirst({
+            where: {
               tenantId: params.tenantId,
-              projectId: params.projectId,
-              planId: null,
-            }
-        let chosenNumber: number
-        if (
-          params.provenance === 'imported' &&
-          params.number !== undefined &&
-          params.number !== null
-        ) {
-          const existingWithNumber = await tx.decision.findFirst({
-            where: { ...whereClause, number: params.number },
+              planId: params.planId,
+              sourceRef: params.sourceRef,
+            },
+            include: { plan: { select: { key: true } } },
           })
-          if (
-            existingWithNumber &&
-            existingWithNumber.sourceRef !== params.sourceRef
-          ) {
-            throw getError('projects/plan-import-invalid', {
-              params: {
-                reason: `Decision D${String(params.number).padStart(2, '0')} already exists with another source.`,
-              },
-            })
-          }
-          chosenNumber = params.number
-        } else {
-          const aggregate = await tx.decision.aggregate({
-            where: whereClause,
-            _max: { number: true },
-          })
-          chosenNumber = (aggregate._max.number ?? 0) + 1
+          if (existing) return existing as DecisionRow
         }
+        const chosenNumber = await allocateDecisionNumber(
+          tx, params.tenantId, params.projectId
+        )
 
         const row = await tx.decision.create({
           data: {
@@ -2052,7 +2033,6 @@ export async function createDecision(params: {
               null,
             bodyMarkdown: params.bodyMarkdown,
             category: params.category ?? null,
-            adrNumber: params.adrNumber ?? null,
             alternatives: (params.alternatives ?? []) as Prisma.InputJsonValue,
             consequencesMarkdown: params.consequencesMarkdown ?? '',
             status: params.status,
@@ -2090,20 +2070,7 @@ export async function createDecision(params: {
         })
 
         return row as DecisionRow
-      })
-    } catch (error: unknown) {
-      if (
-        error instanceof Prisma.PrismaClientKnownRequestError &&
-        error.code === 'P2002' &&
-        attempts < 2
-      ) {
-        attempts++
-        continue
-      }
-      throw error
-    }
-  }
-  throw new Error('createDecision failed to allocate a unique number')
+  })
 }
 
 export async function updateDecision(
@@ -2113,7 +2080,6 @@ export async function updateDecision(
     kind?: string
     bodyMarkdown?: string
     category?: string | null
-    adrNumber?: number | null
     alternatives?: unknown
     consequencesMarkdown?: string
     stepId?: string | null
@@ -2136,8 +2102,15 @@ export async function updateDecision(
     ...(revision ? { currentRevision: { increment: 1 } } : {}),
   } as Prisma.DecisionUncheckedUpdateInput
 
-  if (revision) {
+  if (revision || params.status === 'superseded') {
     return await prisma.$transaction(async (tx) => {
+      const previous =
+        params.status === 'superseded'
+          ? await tx.decision.findUnique({
+              where: { id },
+              select: { status: true },
+            })
+          : null
       const row = await tx.decision.update({
         where: { id },
         data: updateData,
@@ -2147,7 +2120,7 @@ export async function updateDecision(
           },
         },
       })
-      await tx.decisionRevision.create({
+      if (revision) await tx.decisionRevision.create({
         data: {
           id: generateId('decisionRevision'),
           tenantId: row.tenantId,
@@ -2163,6 +2136,9 @@ export async function updateDecision(
           createdAt: row.updatedAt,
         },
       })
+      if (params.status === 'superseded' && previous?.status !== 'superseded') {
+        await flagDecisionDependentsForReview(tx, row)
+      }
       return row as DecisionRow
     })
   }
@@ -2368,7 +2344,8 @@ export async function deleteParsedReferencesExcept(
 export async function targetExists(
   tenantId: string,
   targetType: string,
-  targetId: string
+  targetId: string,
+  projectId?: string | null
 ): Promise<boolean> {
   switch (targetType) {
     case 'plan':
@@ -2403,8 +2380,18 @@ export async function targetExists(
           select: { id: true },
         })
       )
-    case 'doc':
-      return Boolean(await findPageSummary(tenantId, targetId))
+    case 'doc': {
+      const page = await findPageSummary(tenantId, targetId)
+      return Boolean(page && (projectId === undefined || page.projectId === projectId))
+    }
+    case 'software-setting':
+    case 'software-setting-default':
+      return Boolean(
+        projectId !== null && await prisma.softwareSetting.findFirst({
+          where: { id: targetId, tenantId, projectId },
+          select: { id: true },
+        })
+      )
     case 'software-entity':
       return Boolean(
         await prisma.softwareEntity.findFirst({

@@ -1263,7 +1263,6 @@ describe('withSubjectOnlyTitle', () => {
       displayId: 'D01',
       planKey: null,
       category: null,
-      adrNumber: null,
       alternatives: [],
       consequencesMarkdown: '',
       decidedAt: null,

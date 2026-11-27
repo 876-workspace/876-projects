@@ -8,6 +8,7 @@ import type {
 } from '@876/projects/contracts'
 import { StatusDot } from '@/design-system/data/status-dot'
 import { ProjectsCard } from '@/design-system/primitives/projects-card'
+import { DecisionLink } from '@/features/decisions/decision-link'
 import { statementFactWords } from '../module-words'
 import { RuleActions } from './rule-actions'
 
@@ -41,6 +42,7 @@ export function RuleCard({
   proofs,
   bindings,
   issue,
+  decision,
   projectId,
   entityRef,
   canAct,
@@ -50,6 +52,7 @@ export function RuleCard({
   proofs: readonly ModuleBookProof[]
   bindings: readonly ModuleBookStatementBinding[]
   issue: Issue | null
+  decision?: NonNullable<SoftwareModuleBook['decisionLinks']>[number]
   projectId: string
   entityRef: string
   canAct: boolean
@@ -77,6 +80,7 @@ export function RuleCard({
         <h3 id={`rule-${statement.id}`} className="text-base font-semibold">
           {statement.title}
         </h3>
+        {decision ? <p className="text-small"><DecisionLink projectId={projectId} decision={decision} /></p> : null}
         {differs ? (
           <div
             className="grid gap-3 sm:grid-cols-2"

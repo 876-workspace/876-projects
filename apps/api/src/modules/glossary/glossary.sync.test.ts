@@ -13,6 +13,7 @@ type ProjectRow = {
   tenantId: string
   key: string
   visibility: string
+  nextDecisionNumber?: number
 }
 type ProjectRepoRow = {
   id: string
@@ -51,7 +52,6 @@ type DecisionRow = {
   createdByExecutionId: string | null
   bodyMarkdown: string
   category: string | null
-  adrNumber: number | null
   alternatives: unknown
   consequencesMarkdown: string
   status: string
@@ -166,6 +166,26 @@ const fakePrisma = vi.hoisted(() => {
         )
       }),
       findMany: vi.fn(async () => []),
+      update: vi.fn(
+        async ({
+          where,
+          data,
+        }: {
+          where: { tenantId_id?: { tenantId: string; id: string }; id?: string }
+          data: { nextDecisionNumber?: { increment: number } }
+        }) => {
+          const project = state.projects.find((p) =>
+            where.tenantId_id
+              ? p.tenantId === where.tenantId_id.tenantId &&
+                p.id === where.tenantId_id.id
+              : p.id === where.id
+          )!
+          project.nextDecisionNumber =
+            (project.nextDecisionNumber ?? 1) +
+            (data.nextDecisionNumber?.increment ?? 0)
+          return { ...project }
+        }
+      ),
     },
     projectMember: {
       findFirst: vi.fn(async () => null),
@@ -197,13 +217,28 @@ const fakePrisma = vi.hoisted(() => {
     knowledgeSource: {
       findFirst: vi.fn(async ({ where }: { where: Record<string, unknown> }) => {
         return (
-          state.sources.find(
-            (s) =>
-              (!where.id || s.id === where.id) &&
-              (!where.tenantId || s.tenantId === where.tenantId) &&
-              (!where.recordType || s.recordType === where.recordType) &&
-              (!where.recordId || s.recordId === where.recordId)
-          ) ?? null
+          state.sources.find((s) => {
+            if (where.id && s.id !== where.id) return false
+            if (where.tenantId && s.tenantId !== where.tenantId) return false
+            if (where.repositoryId && s.repositoryId !== where.repositoryId)
+              return false
+            if (where.recordType && s.recordType !== where.recordType)
+              return false
+            if (where.recordId && s.recordId !== where.recordId) return false
+            if (where.path) {
+              if (typeof where.path === 'string' && s.path !== where.path)
+                return false
+              if (
+                typeof where.path === 'object' &&
+                'startsWith' in (where.path as Record<string, unknown>) &&
+                !s.path.startsWith(
+                  (where.path as { startsWith: string }).startsWith
+                )
+              )
+                return false
+            }
+            return true
+          }) ?? null
         )
       }),
       findMany: vi.fn(async ({ where }: { where: Record<string, unknown> }) => {
@@ -275,8 +310,7 @@ const fakePrisma = vi.hoisted(() => {
             (d) =>
               (!where.id || d.id === where.id) &&
               (!where.tenantId || d.tenantId === where.tenantId) &&
-              (!where.projectId || d.projectId === where.projectId) &&
-              (where.adrNumber === undefined || d.adrNumber === where.adrNumber)
+              (!where.projectId || d.projectId === where.projectId)
           ) ?? null
         )
       }),
@@ -1108,7 +1142,9 @@ describe('Phase 4 knowledge sync, lifecycle fixtures, read-only enforcement, and
       ],
     })
     expect(firstPass.error).toBeNull()
-    const oldDec = state.decisions.find((d) => d.adrNumber === 5)!
+    const oldDec = state.decisions.find(
+      (d) => d.sourceRef === '.agents/adr/0005-old.md'
+    )!
     expect(oldDec.supersededById).toBeNull()
 
     const secondPass = await syncKnowledgeSources(SERVICE_ACTOR, 'org_a', {
@@ -1130,7 +1166,9 @@ describe('Phase 4 knowledge sync, lifecycle fixtures, read-only enforcement, and
       ],
     })
     expect(secondPass.error).toBeNull()
-    const newDec = state.decisions.find((d) => d.adrNumber === 6)!
+    const newDec = state.decisions.find(
+      (d) => d.sourceRef === '.agents/adr/0006-new.md'
+    )!
     expect(state.decisions.find((d) => d.id === oldDec.id)?.supersededById).toBe(
       newDec.id
     )

@@ -52,6 +52,8 @@ export type ParsedBrief = {
 export type ParsedDecision = {
   path: string
   number: number
+  sourceNumber?: number
+  recordId?: string
   title: string
   status: 'proposed' | 'accepted' | 'rejected' | 'superseded'
   supersedes: number | null
@@ -393,7 +395,7 @@ function parseBriefNotesFile(
 
   return entries
 }
-const DECISION_FILE_RE = /^D(\d{2,3})-([a-z0-9-]+)\.md$/
+const DECISION_FILE_RE = /^D(\d{2,10})-([a-z0-9-]+)\.md$/
 const REPORT_FILE_RE = /^(.+)-report\.md$/
 const WORKER_LINE_RE =
   /^Worker:\s*([^/\n]+?)\s*\/\s*([^/\n]+?)(?:\s*\/\s*([^\n]+))?\s*$/im
@@ -635,11 +637,19 @@ export function parsePlanningFolder(
       if (match) {
         const number = parseInt(match[1], 10)
         const { frontMatter, body } = parseFrontMatter(file.content)
+        const sourceMatch =
+          typeof frontMatter.id === 'string'
+            ? /^(?:D|#)(\d{2,10})$/i.exec(frontMatter.id.trim())
+            : null
+        const sourceNumber = sourceMatch ? Number(sourceMatch[1]) : number
+        const recordId = typeof frontMatter.recordId === 'string'
+          ? frontMatter.recordId.trim()
+          : null
 
         const headingMatch = body.match(/^#\s+(.+)$/m)
         const rawTitle = headingMatch ? headingMatch[1].trim() : ''
         const title = rawTitle
-          .replace(/^D\d{1,4}(?:\s*[:—–-]\s*|\s+)/i, '')
+          .replace(/^(?:D|#)\d{1,10}(?:\s*[:—–-]\s*|\s+)/i, '')
           .trim()
 
         let status: ParsedDecision['status'] = 'proposed'
@@ -688,6 +698,8 @@ export function parsePlanningFolder(
         decisions.push({
           path: normPath,
           number,
+          ...(sourceNumber !== number ? { sourceNumber } : {}),
+          ...(recordId ? { recordId } : {}),
           title,
           status,
           supersedes,
@@ -919,7 +931,7 @@ export function planFolderName(files: readonly FolderFile[]): string {
 /** The summary printed by the CLI and returned by the MCP tool (runtime-text.md section 7). */
 export function formatPlanImportSummary(
   folder: string,
-  items: readonly { path: string; action: string; reason?: string }[],
+  items: readonly { path: string; action: string; reason?: string; decisionNumber?: number }[],
   problems: readonly { path: string; message: string }[] = [],
   documentResult?: {
     documents: {
@@ -953,6 +965,11 @@ export function formatPlanImportSummary(
   for (const item of items) {
     if (item.action === 'staged') {
       lines.push(`staged: ${item.path}: ${item.reason ?? ''}`)
+    }
+  }
+  for (const item of items) {
+    if (item.decisionNumber !== undefined) {
+      lines.push(`Decision #${String(item.decisionNumber).padStart(4, '0')} · ${item.path}`)
     }
   }
   for (const problem of problems) {

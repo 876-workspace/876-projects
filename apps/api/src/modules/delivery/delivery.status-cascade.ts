@@ -4,6 +4,7 @@ import {
   type RunStatus,
 } from '@876/projects/contracts'
 import type { Prisma } from '../../db/generated/prisma/client.js'
+import { formatProjectDecisionNumber } from '@876/projects/decision-mentions'
 import { prisma } from '../../db/index.js'
 import { generateId } from '../../platform/ids.js'
 import { getLogger } from '../../platform/logger.js'
@@ -145,7 +146,7 @@ export function formatDecisionDisplayId(
   number: number | null | undefined
 ): string | null {
   return typeof number === 'number'
-    ? `D${String(number).padStart(2, '0')}`
+    ? formatProjectDecisionNumber(number)
     : null
 }
 
@@ -1009,10 +1010,8 @@ export async function clearOpenDecisionBlockerNoticesSafely(
  * - Advances the Run along `proposed -> planning -> ready -> implementing` where
  *   `canTransitionRun` allows, writing Run activity and delivery events as system.
  * - Activates any `draft` Plan pinned on `run.planId` or associated with `run.issueId` / `run.id`.
- * - Accepts every agreed (non-open) `proposed` Decision scoped to the Run, those Plans,
- *   or their phases through `updateDecision` with `systemActor: true`. When the project's
- *   `decisionApproval` policy is `human` and refuses automated acceptance, those Decisions
- *   remain `proposed` and one `decision.blocked` notice is sent to the Run's orchestrator(s).
+ * - Accepts agreed Decisions through `updateDecision` when a verified person initiated the change.
+ *   Otherwise they stay proposed and the Run's orchestrators receive a `decision.blocked` notice.
  * - Leaves open Decisions (`kind === 'open-question'` or title/body starting with `OPEN:`)
  *   `proposed` and emits `decision.blocked` notices only for Briefs whose phase, step,
  *   or references include those open Decisions. All other Briefs proceed.
@@ -1020,7 +1019,7 @@ export async function clearOpenDecisionBlockerNoticesSafely(
 export async function cascadeImplementationStart(
   tenantId: string,
   runId: string,
-  options: { organizationId?: string } = {}
+  options: { organizationId?: string; verifiedPersonId?: string | null } = {}
 ): Promise<ImplementationStartCascadeResult> {
   const timestamp = now()
 
@@ -1351,7 +1350,10 @@ export async function cascadeImplementationStart(
         txResult.organizationId,
         decision.id,
         { status: 'accepted' },
-        { systemActor: true, verifiedPersonId: null }
+        {
+          verifiedPersonId: options.verifiedPersonId ?? null,
+          actorUserId: options.verifiedPersonId ?? null,
+        }
       )
       if (updated.error) {
         if (updated.error.code === DECISION_APPROVAL_REQUIRED_CODE) {
@@ -1376,7 +1378,7 @@ export async function cascadeImplementationStart(
       acceptedDecisionIds.push(decision.id)
       if (decision.runId === null) {
         // updateDecision emits decision.accepted only when decision.runId !== null;
-        // mirror the system acceptance audit event on the triggering Run.
+        // mirror the acceptance audit event on the triggering Run.
         await prisma.deliveryEvent.create({
           data: {
             id: generateId('deliveryEvent'),
@@ -1391,8 +1393,8 @@ export async function cascadeImplementationStart(
             executionId: null,
             reportId: null,
             eventType: 'decision.accepted',
-            actorType: 'system',
-            actorUserId: null,
+            actorType: 'user',
+            actorUserId: options.verifiedPersonId ?? null,
             actorExecutionId: null,
             metadata: { fromStatus: 'proposed', toStatus: 'accepted' },
             occurredAt: timestamp,

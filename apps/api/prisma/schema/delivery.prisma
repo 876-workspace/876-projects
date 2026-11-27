@@ -407,7 +407,7 @@ model RunDependency {
   @@map("projects_run_dependencies")
 }
 
-/// number is unique per plan_id (or per project_id when plan_id is null); enforced by partial unique indexes in migration 20261109130000_decision_records.
+/// Project numbers are immutable. The old plan number is only a lookup alias.
 model Decision {
   id                   String  @id
   tenantId             String  @map("tenant_id")
@@ -424,8 +424,8 @@ model Decision {
   supersededById       String? @map("superseded_by_id")
   projectId            String? @map("project_id")
   number               Int?
+  legacyPlanNumber     Int?    @map("legacy_plan_number")
   category             String?
-  adrNumber            Int?    @map("adr_number")
   alternatives         Json    @default("[]")
   consequencesMarkdown String  @default("") @map("consequences_markdown")
   decidedAt            BigInt? @map("decided_at")
@@ -449,6 +449,7 @@ model Decision {
   statements   SoftwareStatement[]
 
   @@unique([tenantId, id])
+  @@unique([tenantId, projectId, number], map: "projects_decisions_project_number_key")
   @@index([tenantId, runId])
   @@index([tenantId, planId])
   @@index([tenantId, phaseId])

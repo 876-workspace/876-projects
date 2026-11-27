@@ -92,6 +92,8 @@ import {
   phaseParamsSchema,
   planDecisionParamsSchema,
   planDecisionNumberParamsSchema,
+  projectDecisionNumberParamsSchema,
+  projectDecisionNumberQuerySchema,
   createDependencyBodySchema,
   createExecutionBodySchema,
   createRepositoryBodySchema,
@@ -1009,6 +1011,15 @@ export async function retrieveDecisionByNumber(req: Request, res: Response) {
   )
 }
 
+export async function retrieveProjectDecisionByNumber(req: Request, res: Response) {
+  const { organizationId, projectId, number } = projectDecisionNumberParamsSchema.parse(req.params)
+  const { legacyPlanKey } = projectDecisionNumberQuerySchema.parse(req.query)
+  return sendProjectsResult(
+    res,
+    await planService.retrieveProjectDecisionByNumber(organizationId, projectId, number, legacyPlanKey)
+  )
+}
+
 export async function updateDecision(req: Request, res: Response) {
   const params = decisionParamsSchema.parse(req.params)
   const verifiedPersonId = getSessionUserId(res)
@@ -1142,7 +1153,12 @@ export async function reconcilePlans(req: Request, res: Response) {
   const body = planReconcileInputSchema.parse(req.body ?? {})
   return sendProjectsResult(
     res,
-    await reconcileProjectPlans(params.organizationId, params.projectId, body)
+    await reconcileProjectPlans(
+      params.organizationId,
+      params.projectId,
+      body,
+      agentCaller(req, res) ? null : getSessionUserId(res)
+    )
   )
 }
 

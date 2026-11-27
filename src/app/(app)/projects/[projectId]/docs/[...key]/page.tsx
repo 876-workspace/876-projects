@@ -303,15 +303,14 @@ export default async function DocsPageDetailPage({
                       <DocsSources orgId={orgId} projectId={projectId} />
                     </Suspense>
                   ) : null}
-                  {detail.page.entityId ? (
-                    <Suspense fallback={null}>
-                      <DocsWhyData
-                        orgId={orgId}
-                        projectId={projectId}
-                        entityId={detail.page.entityId}
-                      />
-                    </Suspense>
-                  ) : null}
+                  <Suspense fallback={null}>
+                    <DocsWhyData
+                      orgId={orgId}
+                      projectId={projectId}
+                      entityId={detail.page.entityId}
+                      pageId={detail.page.id}
+                    />
+                  </Suspense>
                   <Suspense fallback={null}>
                     <DocsPageProvenanceData
                       orgId={orgId}
@@ -341,15 +340,14 @@ export default async function DocsPageDetailPage({
                       <DocsSources orgId={orgId} projectId={projectId} />
                     </Suspense>
                   ) : null}
-                  {detail.page.entityId ? (
-                    <Suspense fallback={null}>
-                      <DocsWhyData
-                        orgId={orgId}
-                        projectId={projectId}
-                        entityId={detail.page.entityId}
-                      />
-                    </Suspense>
-                  ) : null}
+                  <Suspense fallback={null}>
+                    <DocsWhyData
+                      orgId={orgId}
+                      projectId={projectId}
+                      entityId={detail.page.entityId}
+                      pageId={detail.page.id}
+                    />
+                  </Suspense>
                   <Suspense fallback={null}>
                     <DocsPageProvenanceData
                       orgId={orgId}

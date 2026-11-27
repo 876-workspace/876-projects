@@ -1,10 +1,13 @@
 import { getError } from '../../http/errors.js'
+import { parseProjectDecisionNumber } from '@876/projects/decision-mentions'
+import { resolveProject } from '../projects/index.js'
 import { briefCapabilities } from './delivery.brief-policy.js'
 import {
   BriefParentChangedError,
   BriefStructureLockedError,
 } from './delivery.delegation-errors.js'
 import { checkPlanningCompleteness } from '../plans/plans.service.js'
+import { findPlanByKey } from '../plans/index.js'
 import { generateId } from '../../platform/ids.js'
 import {
   nowUnixSeconds,
@@ -1654,14 +1657,6 @@ export async function createDecision(
         error: getError('projects/run-step-not-found'),
       }
   }
-  const approval = await assertDecisionApprovalAllowed({
-    projectId: run.data.projectId,
-    status: body.status,
-    executionId: body.executionId,
-    agentCaller: options.agentCaller,
-    verifiedPersonId: options.verifiedPersonId,
-  })
-  if (approval !== null) return { data: null, error: approval }
   if (body.status === 'superseded') {
     return {
       data: null,
@@ -1670,6 +1665,14 @@ export async function createDecision(
       }),
     }
   }
+  const approval = await assertDecisionApprovalAllowed({
+    projectId: run.data.projectId,
+    status: body.status,
+    executionId: body.executionId,
+    agentCaller: options.agentCaller,
+    verifiedPersonId: options.verifiedPersonId,
+  })
+  if (approval !== null) return { data: null, error: approval }
   const scope = await resolveDecisionScope(tenantId, {
     runId: run.data.id,
     runProjectId: run.data.projectId,
@@ -1701,7 +1704,6 @@ export async function createDecision(
     createdByExecutionId: body.executionId ?? null,
     bodyMarkdown: body.bodyMarkdown,
     category: body.category ?? null,
-    adrNumber: body.adrNumber ?? null,
     alternatives: body.alternatives ?? [],
     consequencesMarkdown: body.consequencesMarkdown ?? '',
     status: body.status ?? 'proposed',
@@ -1814,7 +1816,7 @@ export async function updateDecision(
       !options.systemActor &&
       typeof options.verifiedPersonId === 'string' &&
       options.verifiedPersonId.length > 0 &&
-      Object.keys(body).every((key) => key === 'status' || key === 'reviewNote')
+      Object.keys(body).every((key) => key === 'status' || key === 'reviewNote' || (key === 'supersededById' && body.status === 'superseded'))
     const immutable = personReview ? null : assertRunMutable(run.data)
     if (immutable !== null) return { data: null, error: immutable }
     const attribution = await validateExecution(
@@ -1906,17 +1908,17 @@ export async function updateDecision(
     run?.data.projectId ??
     existing.projectId ??
     (await resolveDecisionProjectId(tenantId, existing))
-  if (projectId) {
-    const approval = await assertDecisionApprovalAllowed({
-      projectId,
-      status: body.status,
-      executionId: body.executionId,
-      agentCaller: options.agentCaller,
-      verifiedPersonId: options.verifiedPersonId,
-      systemActor: options.systemActor,
-    })
-    if (approval !== null) return { data: null, error: approval }
-  }
+  const approval = await assertDecisionApprovalAllowed({
+    projectId,
+    status: finalStatus === 'superseded' && body.supersededById !== undefined
+      ? finalStatus
+      : body.status,
+    executionId: body.executionId,
+    agentCaller: options.agentCaller,
+    verifiedPersonId: options.verifiedPersonId,
+    systemActor: options.systemActor,
+  })
+  if (approval !== null) return { data: null, error: approval }
   const noteText = body.reviewNote?.trim()
   const nextBody = noteText
     ? `${(body.bodyMarkdown ?? existing.bodyMarkdown).trimEnd()}\n\nReview note: ${noteText}`
@@ -1956,7 +1958,6 @@ export async function updateDecision(
     ...(body.kind !== undefined ? { kind: body.kind } : {}),
     ...(nextBody !== undefined ? { bodyMarkdown: nextBody } : {}),
     ...(body.category !== undefined ? { category: body.category } : {}),
-    ...(body.adrNumber !== undefined ? { adrNumber: body.adrNumber } : {}),
     ...(body.alternatives !== undefined
       ? { alternatives: body.alternatives }
       : {}),
@@ -2017,8 +2018,8 @@ export async function retrieveDecisionByNumber(
   planId: string,
   numberText: string
 ): Promise<ServiceResult<SerializedDecision>> {
-  const match = /^D?0*(\d+)$/i.exec(numberText.trim())
-  if (!match) {
+  const decisionNumber = parseProjectDecisionNumber(numberText.trim().replace(/^D/i, ''))
+  if (decisionNumber === null) {
     return {
       data: null,
       error: getError('projects/decision-number-unknown', {
@@ -2026,7 +2027,6 @@ export async function retrieveDecisionByNumber(
       }),
     }
   }
-  const decisionNumber = parseInt(match[1], 10)
   const tenantResolution = await resolveEnabledTenant(organizationId)
   if (tenantResolution.error !== null)
     return { data: null, error: tenantResolution.error }
@@ -2044,4 +2044,31 @@ export async function retrieveDecisionByNumber(
     }
   }
   return { data: serializeDecision(row), error: null }
+}
+
+export async function retrieveProjectDecisionByNumber(
+  organizationId: string,
+  projectRef: string,
+  numberText: string,
+  legacyPlanKey?: string
+): Promise<ServiceResult<SerializedDecision>> {
+  const number = parseProjectDecisionNumber(numberText)
+  if (number === null) return { data: null, error: getError('projects/decision-not-found') }
+  const tenant = await resolveEnabledTenant(organizationId)
+  if (tenant.error !== null) return { data: null, error: tenant.error }
+  const project = await resolveProject(tenant.data.id, projectRef)
+  if (!project) return { data: null, error: getError('projects/project-not-found') }
+  const plan = legacyPlanKey
+    ? await findPlanByKey(tenant.data.id, project.id, legacyPlanKey) ??
+      await findPlanByKey(tenant.data.id, project.id, legacyPlanKey.toUpperCase())
+    : null
+  if (legacyPlanKey && !plan) return { data: null, error: getError('projects/decision-not-found') }
+  const row = await repository.retrieveDecisionByNumber(
+    tenant.data.id,
+    plan?.id ?? { projectId: project.id },
+    number
+  )
+  if (!row || row.projectId !== project.id) return { data: null, error: getError('projects/decision-not-found') }
+  const knowledgeSource = await repository.findDecisionKnowledgeSource(tenant.data.id, row.id)
+  return { data: serializeDecision({ ...row, ...(knowledgeSource ? { knowledgeSource } : {}) }), error: null }
 }

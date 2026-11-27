@@ -50,6 +50,7 @@ const mocks = vi.hoisted(() => ({
   repositoryListDependenciesByRun: vi.fn(),
   repositoryFindPlanDecisionBySourceRef: vi.fn(),
   repositoryRetrieveDecision: vi.fn(),
+  repositoryRetrieveDecisionByNumber: vi.fn(),
   repositoryRetrieveRunExecutionBySourceRef: vi.fn(),
   repositoryListImportedReports: vi.fn(),
   repositoryFindBriefNoteBySourceRef: vi.fn(),
@@ -175,6 +176,7 @@ vi.mock('./delivery.repository.js', () => ({
   findBriefNoteByReference: mocks.repositoryFindBriefNoteBySourceRef,
   findPlanDecisionBySourceRef: mocks.repositoryFindPlanDecisionBySourceRef,
   retrieveDecision: mocks.repositoryRetrieveDecision,
+  retrieveDecisionByNumber: mocks.repositoryRetrieveDecisionByNumber,
   retrieveRunExecutionBySourceRef:
     mocks.repositoryRetrieveRunExecutionBySourceRef,
   listImportedReports: mocks.repositoryListImportedReports,
@@ -204,6 +206,7 @@ describe('delivery.plan-import', () => {
   function setDefaults() {
     vi.resetAllMocks()
     mocks.resolveForProject.mockResolvedValue([])
+    mocks.repositoryRetrieveDecisionByNumber.mockResolvedValue(null)
     mocks.documents.clear()
     mocks.documentCreate.mockImplementation(async ({ data }) => {
       mocks.documents.set(data.path, data)
@@ -553,8 +556,10 @@ describe('delivery.plan-import', () => {
         ok({ id: `brief_${body.key}`, key: body.key })
     )
     mocks.phaseServiceCreateScopedDecision.mockImplementation(
-      async (_o: string, _s: unknown, body: { number: number }) =>
-        ok({ id: `dec_${body.number}`, number: body.number })
+      async (_o: string, _s: unknown, body: { sourceRef: string }) => {
+        const sourceNumber = Number(body.sourceRef.split('/D').at(-1))
+        return ok({ id: `dec_${sourceNumber}`, number: 40 + sourceNumber })
+      }
     )
     mocks.repositoryRetrieveDecision.mockResolvedValue({
       id: 'dec_1',
@@ -753,9 +758,11 @@ describe('delivery.plan-import', () => {
     mocks.repositoryFindPlanDecisionBySourceRef.mockImplementation(
       async (_t: string, _p: string, ref: string) => {
         const d = written.decisions.find((x) => x.sourceRef === ref)
+        const sourceNumber = Number(ref.split('/D').at(-1))
         return d
           ? {
-              id: `dec_${d.number}`,
+              id: `dec_${sourceNumber}`,
+              number: sourceNumber + 40,
               bodyMarkdown: d.bodyMarkdown,
               updatedAt: 1000n,
             }
@@ -799,6 +806,7 @@ describe('delivery.plan-import', () => {
       runId: 'run_1',
       issueId: 'iss_1',
     })
+    expect(result.data?.items.filter((item) => item.kind === 'decision').map((item) => item.decisionNumber)).toEqual([41, 42])
 
     // The Plan is created with its source ref in one step, so a retry cannot duplicate it.
     expect(mocks.plansCreate).toHaveBeenCalledWith(
@@ -846,7 +854,6 @@ describe('delivery.plan-import', () => {
       orgId,
       { planId: 'plan_1' },
       expect.objectContaining({
-        number: 1,
         sourceRef: 'decision:prj_test:test-folder/D01',
       }),
       { verifiedPersonId: null }
@@ -855,7 +862,6 @@ describe('delivery.plan-import', () => {
       orgId,
       { planId: 'plan_1' },
       expect.objectContaining({
-        number: 2,
         sourceRef: 'decision:prj_test:test-folder/D02',
       }),
       { verifiedPersonId: null }
@@ -868,7 +874,7 @@ describe('delivery.plan-import', () => {
     expect(mocks.planServiceUpdateDecision).toHaveBeenCalledWith(
       orgId,
       'dec_1',
-      { status: 'superseded', supersededById: 'dec_2' }
+      { supersededById: 'dec_2' }
     )
 
     // The imported Execution records that its identity came from the report.
@@ -1505,14 +1511,14 @@ describe('delivery.plan-import', () => {
       }
     })
 
-    it('still accepts them for any caller when the policy is not human', async () => {
+    it('leaves them proposed even when the project policy permits agents', async () => {
       mockFresh()
       mocks.retrieveDecisionApproval.mockResolvedValue('agent')
       await importPlanningFolder(orgId, projectId, {
         folder: 'test-folder',
         files: minimalFiles,
       })
-      expect(importedStatuses()).toEqual(['accepted', 'accepted'])
+      expect(importedStatuses()).toEqual(['proposed', 'proposed'])
     })
 
     it('records pending supersede link without superseding or 422 when a non-person imports a supersede chain under human policy', async () => {
@@ -1538,11 +1544,12 @@ describe('delivery.plan-import', () => {
             async (
               _o: string,
               _s: unknown,
-              body: { number: number; status?: string }
+              body: { sourceRef: string; status?: string }
             ) => {
-              const id = `dec_${body.number}`
+              const sourceNumber = Number(body.sourceRef.split('/D').at(-1))
+              const id = `dec_${sourceNumber}`
               createdStatuses.set(id, body.status ?? 'proposed')
-              return ok({ id, number: body.number })
+              return ok({ id, number: sourceNumber + 40 })
             }
           )
           mocks.repositoryRetrieveDecision.mockImplementation(
@@ -1635,7 +1642,8 @@ describe('delivery.plan-import', () => {
       expect(mocks.planServiceUpdateDecision).toHaveBeenCalledWith(
         orgId,
         'dec_1',
-        { status: 'superseded', supersededById: 'dec_2' }
+        { status: 'superseded', supersededById: 'dec_2' },
+        { verifiedPersonId: 'usr_1' }
       )
     })
   })

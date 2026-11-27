@@ -2,6 +2,7 @@ import type {
   BehaviourChange,
   EntityUnderstanding,
 } from '@876/projects/contracts'
+import { formatProjectDecisionNumber } from '@876/projects/decision-mentions'
 
 import { prisma } from '../../db/index.js'
 import { getError } from '../../http/errors.js'
@@ -217,7 +218,7 @@ export async function entityUnderstanding(
         displayId:
           row.number === null
             ? null
-            : `D${String(row.number).padStart(2, '0')}`,
+            : formatProjectDecisionNumber(row.number),
         title: row.title,
         status: row.status,
       })),

@@ -21,6 +21,7 @@ import type { ServiceResult } from '../../http/result.js'
 import { generateId } from '../../platform/ids.js'
 import { nowUnixSeconds, toDbUnixSeconds } from '../../platform/timestamps.js'
 import { normalizeRemoteUrl } from '../guidance/guidance.remote-url.js'
+import { allocateDecisionNumber, flagDecisionDependentsForReview } from '../delivery/index.js'
 import {
   canWriteProject,
   canWriteSharedScope,
@@ -465,30 +466,19 @@ export async function rebindSource(
       })
       if (existing.recordType === 'decision' && existing.recordId) {
         const nextProjectId = destScope?.projectId
-        // Only Git-synced ADRs (no Plan) are numbered per project; a Decision
-        // that belongs to a Plan keeps its number (R3-N3).
-        const decisionRow = await tx.decision.findFirst({
-          where: { id: existing.recordId, tenantId },
-          select: { planId: true },
-        })
-        const movingProject = Boolean(
-          nextProjectId && nextProjectId !== existingOwner
-        )
-        const nextNumber =
-          movingProject && decisionRow?.planId === null
-            ? ((
-                await tx.decision.aggregate({
-                  where: { tenantId, projectId: nextProjectId!, planId: null },
-                  _max: { number: true },
-                })
-              )._max.number ?? 0) + 1
-            : undefined
+        const movingProject = nextProjectId && nextProjectId !== existingOwner
         const decPatch: Prisma.DecisionUpdateManyMutationInput = {
           ...(nextPath !== existing.path ? { sourceRef: nextPath } : {}),
           ...(movingProject
             ? {
-                projectId: nextProjectId!,
-                ...(nextNumber !== undefined ? { number: nextNumber } : {}),
+                projectId: nextProjectId,
+                number: await allocateDecisionNumber(tx, tenantId, nextProjectId),
+                runId: null,
+                planId: null,
+                phaseId: null,
+                stepId: null,
+                legacyPlanNumber: null,
+                supersededById: null,
               }
             : {}),
         }
@@ -1213,6 +1203,8 @@ export async function syncKnowledgeSources(
         : null
 
       if (existingDecision) {
+        const newlySuperseded =
+          adr.status === 'superseded' && existingDecision.status !== 'superseded'
         const textChanged =
           existingDecision.title !== adr.title ||
           existingDecision.bodyMarkdown !== adr.bodyMarkdown ||
@@ -1222,32 +1214,33 @@ export async function syncKnowledgeSources(
           existingDecision.projectId !== projectId ||
           existingDecision.status !== adr.status ||
           existingDecision.category !== adr.category ||
-          existingDecision.adrNumber !== adr.adrNumber ||
           existingDecision.sourceRef !== file.normPath ||
           existingDecision.provenance !== 'git'
 
         const movedNumber =
-          existingDecision.projectId !== projectId &&
-          existingDecision.planId === null
-            ? ((
-                await tx.decision.aggregate({
-                  where: { tenantId, projectId, planId: null },
-                  _max: { number: true },
-                })
-              )._max.number ?? 0) + 1
+          existingDecision.projectId !== projectId
+            ? await allocateDecisionNumber(tx, tenantId, projectId)
             : undefined
+        const movedScope = movedNumber === undefined ? {} : {
+          projectId,
+          number: movedNumber,
+          runId: null,
+          planId: null,
+          phaseId: null,
+          stepId: null,
+          legacyPlanNumber: null,
+          supersededById: null,
+        }
 
         if (textChanged) {
           const nextRevision = existingDecision.currentRevision + 1
           existingDecision = await tx.decision.update({
             where: { id: existingDecision.id },
             data: {
-              projectId,
-              ...(movedNumber !== undefined ? { number: movedNumber } : {}),
+              ...movedScope,
               title: adr.title,
               bodyMarkdown: adr.bodyMarkdown,
               category: adr.category,
-              adrNumber: adr.adrNumber,
               alternatives: adr.alternatives as Prisma.InputJsonValue,
               consequencesMarkdown: adr.consequencesMarkdown,
               status: adr.status,
@@ -1280,10 +1273,8 @@ export async function syncKnowledgeSources(
           existingDecision = await tx.decision.update({
             where: { id: existingDecision.id },
             data: {
-              projectId,
-              ...(movedNumber !== undefined ? { number: movedNumber } : {}),
+              ...movedScope,
               category: adr.category,
-              adrNumber: adr.adrNumber,
               status: adr.status,
               provenance: 'git',
               sourceRef: file.normPath,
@@ -1291,13 +1282,10 @@ export async function syncKnowledgeSources(
             },
           })
         }
+        if (newlySuperseded) await flagDecisionDependentsForReview(tx, existingDecision)
         decisionId = existingDecision.id
       } else {
-        const aggregate = await tx.decision.aggregate({
-          where: { tenantId, projectId, planId: null },
-          _max: { number: true },
-        })
-        const nextNumber = (aggregate._max.number ?? 0) + 1
+        const nextNumber = await allocateDecisionNumber(tx, tenantId, projectId)
         const newDecisionId = generateId('decision')
         const createdDecision = await tx.decision.create({
           data: {
@@ -1315,7 +1303,6 @@ export async function syncKnowledgeSources(
             createdByExecutionId: actor.executionId,
             bodyMarkdown: adr.bodyMarkdown,
             category: adr.category,
-            adrNumber: adr.adrNumber,
             alternatives: adr.alternatives as Prisma.InputJsonValue,
             consequencesMarkdown: adr.consequencesMarkdown,
             status: adr.status,
@@ -1918,22 +1905,29 @@ export async function syncKnowledgeSources(
     const targetId =
       target?.decisionId ??
       (
-        await prisma.decision.findFirst({
+        await prisma.knowledgeSource.findFirst({
           where: {
             tenantId,
-            projectId: adr.projectId,
-            adrNumber: adr.supersededByAdrNumber,
+            repositoryId: repo.id,
+            recordType: 'decision',
+            path: {
+              startsWith: `${syncedSources.find((source) => source.recordId === adr.decisionId)?.path.replace(/[^/]+$/, '') ?? ''}${String(adr.supersededByAdrNumber).padStart(4, '0')}-`,
+            },
           },
-          select: { id: true },
+          select: { recordId: true },
         })
-      )?.id ??
+      )?.recordId ??
       null
     if (targetId && targetId !== adr.decisionId) {
       const currentDecision = await prisma.decision.findFirst({
         where: { id: adr.decisionId, tenantId },
         select: { supersededById: true },
       })
-      if (currentDecision && currentDecision.supersededById !== targetId) {
+      const sameProject = await prisma.decision.findFirst({
+        where: { id: targetId, tenantId, projectId: adr.projectId },
+        select: { id: true },
+      })
+      if (sameProject && currentDecision && currentDecision.supersededById !== targetId) {
         await prisma.decision.updateMany({
           where: { id: adr.decisionId, tenantId },
           data: { supersededById: targetId },

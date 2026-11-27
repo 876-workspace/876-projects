@@ -9,6 +9,10 @@ export {
   listProjectUnitPages,
   markSectionsPossiblyStale,
 } from './docs.reads.js'
+export {
+  listReadableDecisionPages,
+  markDecisionPagesStale,
+} from './docs.reads.repository.js'
 export { writeReportDraft } from './docs.report-draft.js'
 export { why } from './docs.why.js'
 export {

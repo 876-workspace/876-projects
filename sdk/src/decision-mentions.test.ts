@@ -29,6 +29,13 @@ describe('parseDecisionMentions', () => {
     ])
   })
 
+  it('keeps a project number separate from the old Plan-local label', () => {
+    expect(parseDecisionMentions('[[decision:D08]] [[decision:#0008]] [[decision:#8]]')).toEqual([
+      { planKey: null, number: 8 },
+      { planKey: null, number: 8, projectNumber: true },
+    ])
+  })
+
   it('ignores D00 and zero', () => {
     const markdown =
       'Invalid [[decision:D00]], [[decision:0]], [[decision:PLAN/D0000]].'

@@ -61,6 +61,10 @@ vi.mock('./delivery.service.js', () => ({
   resolveEnabledTenant: mocks.resolveEnabledTenant,
 }))
 
+vi.mock('./delivery.decision-dependents.repository.js', () => ({
+  listDecisionDependents: async () => [],
+}))
+
 vi.mock('./delivery.repository.js', () => ({
   retrieveDecision: mocks.retrieveDecision,
   listDecisionRevisions: mocks.listDecisionRevisions,
@@ -101,7 +105,6 @@ describe('delivery.decision-insights service (04d)', () => {
     createdByExecutionId: null,
     bodyMarkdown: 'Decision markdown\n\nRationale',
     category: null,
-    adrNumber: null,
     status: 'accepted',
     supersededById: null,
     createdAt: 1000n,
@@ -131,7 +134,6 @@ describe('delivery.decision-insights service (04d)', () => {
     title: `Decision rev ${revision}`,
     bodyMarkdown: `Markdown rev ${revision}`,
     category: null,
-    adrNumber: null,
     alternatives: [{ option: 'opt', reason: 'rsn' }],
     consequencesMarkdown: 'Consequences',
     note: revision > 1 ? `Update note ${revision}` : null,
@@ -230,11 +232,11 @@ describe('delivery.decision-insights service (04d)', () => {
 
       expect(data.supersedes.length).toBe(1)
       expect(data.supersedes[0].id).toBe('dec_old')
-      expect(data.supersedes[0].displayId).toBe('D01')
+      expect(data.supersedes[0].displayId).toBe('#0001')
 
       expect(data.supersededBy).not.toBeNull()
       expect(data.supersededBy!.id).toBe('dec_new')
-      expect(data.supersededBy!.displayId).toBe('D03')
+      expect(data.supersededBy!.displayId).toBe('#0003')
     })
 
     it('returns projects/decision-not-found when decision does not exist', async () => {
@@ -494,7 +496,7 @@ describe('delivery.decision-insights service (04d)', () => {
         {
           code: 'conflicting-accepted',
           decisionId: 'dec_01',
-          detail: 'Conflicts with D02.',
+          detail: 'Conflicts with #0002.',
         },
       ])
     })
@@ -547,7 +549,7 @@ describe('delivery.decision-insights service (04d)', () => {
         {
           code: 'supersede-chain-broken',
           decisionId: 'dec_1',
-          detail: 'Superseded by D04, which is rejected.',
+          detail: 'Superseded by #0004, which is rejected.',
         },
       ])
     })
@@ -653,12 +655,12 @@ describe('delivery.decision-insights service (04d)', () => {
         {
           code: 'duplicate-source',
           decisionId: 'dec_1',
-          detail: 'Same source as D11.',
+          detail: 'Same source as #0011.',
         },
         {
           code: 'duplicate-source',
           decisionId: 'dec_2',
-          detail: 'Same source as D10.',
+          detail: 'Same source as #0010.',
         },
       ])
     })
@@ -699,17 +701,17 @@ describe('delivery.decision-insights service (04d)', () => {
         {
           code: 'duplicate-source',
           decisionId: 'dec_1',
-          detail: 'Same source as D02, D03.',
+          detail: 'Same source as #0002, #0003.',
         },
         {
           code: 'duplicate-source',
           decisionId: 'dec_2',
-          detail: 'Same source as D01, D03.',
+          detail: 'Same source as #0001, #0003.',
         },
         {
           code: 'duplicate-source',
           decisionId: 'dec_3',
-          detail: 'Same source as D01, D02.',
+          detail: 'Same source as #0001, #0002.',
         },
       ])
     })

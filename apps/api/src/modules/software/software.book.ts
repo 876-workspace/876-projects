@@ -11,6 +11,7 @@ import type {
 import { prisma } from '../../db/index.js'
 import { getError } from '../../http/errors.js'
 import type { ServiceResult } from '../../http/result.js'
+import { listModuleDecisionLinks } from '../delivery/index.js'
 import { why as readWhy } from '../docs/docs.why.js'
 import { resolveProjectScope, type KnowledgeActor } from './knowledge.actor.js'
 import { lifecycleOf, serializeSetting } from './knowledge.parts.js'
@@ -194,17 +195,18 @@ export async function book(
       take: CHILD_CAP,
     }),
   ])
-  const settingChildren = childRows.filter((row) => row.kind === 'setting')
+  const settingEntities = [entity, ...childRows].filter((row) => row.kind === 'setting')
   const lifecycleChildren = childRows.filter((row) => row.kind === 'lifecycle')
   const statementIds = understanding.data.statements.map((item) => item.id)
   const [settingRows, lifecycles, statementLinks, proofRows, why] =
     await Promise.all([
-      settingChildren.length === 0
+      settingEntities.length === 0
         ? []
         : prisma.softwareSetting.findMany({
             where: {
               tenantId,
-              entityId: { in: settingChildren.map((row) => row.id) },
+              projectId,
+              entityId: { in: settingEntities.map((row) => row.id) },
             },
           }),
       Promise.all(
@@ -242,6 +244,9 @@ export async function book(
 
   const settingByEntity = new Map(settingRows.map((row) => [row.entityId, row]))
   const statements = understanding.data.statements
+  const decisionLinks = await listModuleDecisionLinks(
+    { tenantId, projectId }, statements, settingRows.map((row) => row.id)
+  )
   const parsed = softwareModuleBookSchema.safeParse({
     object: 'projects.software-module-book',
     project,
@@ -303,10 +308,11 @@ export async function book(
           ]
         : []
     ),
-    settings: settingChildren.flatMap((row) => {
+    decisionLinks,
+    settings: settingEntities.flatMap((row) => {
       const setting = settingByEntity.get(row.id)
       return setting
-        ? [{ entity: toChild(row), setting: serializeSetting(setting) }]
+        ? [{ entity: toChild(row), setting: serializeSetting(setting), needsReview: row.reviewState === 'proposed' }]
         : []
     }),
     lifecycles: lifecycleChildren.flatMap((row, index) => {

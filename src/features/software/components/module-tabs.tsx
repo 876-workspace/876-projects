@@ -3,6 +3,7 @@ import type { SoftwareModuleBook } from '@876/projects/contracts'
 import { ProjectsCard } from '@/design-system/primitives/projects-card'
 import { formatDate } from '@/features/projects/format-date'
 import { DocsWhyPanel } from '@/features/docs/components/docs-why-panel'
+import { DecisionLink } from '@/features/decisions/decision-link'
 import { relationSentence } from '../module-words'
 import { RuleCard } from './rule-card'
 
@@ -11,6 +12,36 @@ const linkClass =
 
 function Heading({ children }: { children: string }) {
   return <h2 className="text-fg text-base font-semibold">{children}</h2>
+}
+
+function ModuleDecisionSummary({
+  book,
+  projectId,
+}: {
+  book: SoftwareModuleBook
+  projectId: string
+}) {
+  const links = book.decisionLinks ?? []
+  if (!links.length) return null
+  const names = new Map([
+    ...book.understanding.statements.map(({ id, title }) => [id, title] as const),
+    ...book.settings.map(({ setting, entity }) => [setting.id, entity.name] as const),
+  ])
+  return (
+    <section aria-label="Rule and setting decisions" className="flex flex-col gap-2">
+      <Heading>Rule and setting decisions</Heading>
+      <ul className="flex flex-col gap-1 text-sm">
+        {links.map((link) => (
+          <li key={`${link.targetType}:${link.targetId}:${link.id}`}>
+            {names.get(link.targetId)}
+            {link.targetType === 'software-setting-default' ? ' default' : ''}
+            {' · '}
+            <DecisionLink projectId={projectId} decision={link} />
+          </li>
+        ))}
+      </ul>
+    </section>
+  )
 }
 
 export function OverviewTab({
@@ -25,6 +56,15 @@ export function OverviewTab({
   const usedBy = book.understanding.relations.filter(
     (r) => r.direction === 'in'
   )
+  const decisionByTitle = new Map(
+    book.understanding.statements.flatMap((statement) => {
+      const link = book.decisionLinks?.find(
+        (item) =>
+          item.targetType === 'statement' && item.targetId === statement.id
+      )
+      return link ? [[statement.title, link] as const] : []
+    })
+  )
   return (
     <div className="flex flex-col gap-6">
       <section aria-label="Purpose" className="flex flex-col gap-2">
@@ -35,9 +75,20 @@ export function OverviewTab({
         <section aria-label="What it does" className="flex flex-col gap-2">
           <Heading>What it does</Heading>
           <ul className="list-disc pl-5">
-            {overview.whatItDoes.map((line) => (
-              <li key={line}>{line}</li>
-            ))}
+            {overview.whatItDoes.map((line) => {
+              const decision = decisionByTitle.get(line)
+              return (
+                <li key={line}>
+                  <span>{line}</span>
+                  {decision ? (
+                    <>
+                      {' · '}
+                      <DecisionLink projectId={projectId} decision={decision} />
+                    </>
+                  ) : null}
+                </li>
+              )
+            })}
           </ul>
         </section>
       ) : null}
@@ -48,9 +99,20 @@ export function OverviewTab({
         >
           <Heading>What it deliberately does not do</Heading>
           <ul className="list-disc pl-5">
-            {overview.doesNotDo.map((line) => (
-              <li key={line}>{line}</li>
-            ))}
+            {overview.doesNotDo.map((line) => {
+              const decision = decisionByTitle.get(line)
+              return (
+                <li key={line}>
+                  <span>{line}</span>
+                  {decision ? (
+                    <>
+                      {' · '}
+                      <DecisionLink projectId={projectId} decision={decision} />
+                    </>
+                  ) : null}
+                </li>
+              )
+            })}
           </ul>
         </section>
       ) : null}
@@ -88,6 +150,7 @@ export function OverviewTab({
           </div>
         </section>
       ) : null}
+      <ModuleDecisionSummary book={book} projectId={projectId} />
       {book.why && book.why.decisions.length > 0 ? (
         <DocsWhyPanel data={book.why} projectId={projectId} />
       ) : null}
@@ -121,6 +184,7 @@ export function RulesTab({
             (binding) => binding.statementId === statement.id
           )}
           issue={issues.find((issue) => issue.id === statement.issueId) ?? null}
+          decision={book.decisionLinks?.find((link) => link.targetType === 'statement' && link.targetId === statement.id)}
           projectId={projectId}
           entityRef={book.entity.key}
           canAct={canAct}
@@ -196,12 +260,16 @@ const EFFECT: Record<string, string> = {
   all: 'Existing records change too',
 }
 
-export function SettingsTab({ book }: { book: SoftwareModuleBook }) {
+export function SettingsTab({ book, projectId }: { book: SoftwareModuleBook; projectId: string }) {
   return (
     <div className="flex flex-col gap-4">
-      {book.settings.map(({ entity, setting }) => (
+      {book.settings.map(({ entity, setting, needsReview }) => (
         <ProjectsCard key={setting.id}>
-          <h2 className="text-base font-semibold">{entity.name}</h2>
+          <h2 id={`setting-${setting.id}`} className="text-base font-semibold">{entity.name}</h2>
+          {needsReview ? <p className="text-warn text-small">Needs review</p> : null}
+          {book.decisionLinks?.filter((link) => link.targetType === 'software-setting' && link.targetId === setting.id).map((link) => (
+            <p key={link.id} className="text-small"><DecisionLink projectId={projectId} decision={link} /></p>
+          ))}
           <dl className="text-small mt-2 grid gap-1 sm:grid-cols-[10rem_1fr]">
             <dt className="text-fg-muted">Applies to</dt>
             <dd>{setting.scope}</dd>
@@ -210,6 +278,9 @@ export function SettingsTab({ book }: { book: SoftwareModuleBook }) {
               {setting.defaultValue === null
                 ? 'None'
                 : JSON.stringify(setting.defaultValue)}
+              {book.decisionLinks?.filter((link) => link.targetType === 'software-setting-default' && link.targetId === setting.id).map((link) => (
+                <span key={link.id} className="block"><DecisionLink projectId={projectId} decision={link} /></span>
+              ))}
             </dd>
             <dt className="text-fg-muted">When it changes</dt>
             <dd>
@@ -315,6 +386,7 @@ export function TechnicalTab({
           </ul>
         </section>
       ) : null}
+      <ModuleDecisionSummary book={book} projectId={projectId} />
       {book.why && book.why.decisions.length > 0 ? (
         <DocsWhyPanel data={book.why} projectId={projectId} />
       ) : null}

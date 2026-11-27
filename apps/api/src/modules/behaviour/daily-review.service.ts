@@ -10,6 +10,7 @@ import {
   type DailyReviewQuestion,
   type DailyReviewUnreadKind,
 } from '@876/projects/contracts'
+import { formatProjectDecisionNumber } from '@876/projects/decision-mentions'
 
 import { prisma } from '../../db/index.js'
 import { getError, type ProjectsError } from '../../http/errors.js'
@@ -798,7 +799,7 @@ export async function getDailyReview(
     if (!proj) continue
     const decisionLabel =
       typeof decision.number === 'number'
-        ? `D${String(decision.number).padStart(2, '0')}`
+        ? formatProjectDecisionNumber(decision.number)
         : null
     addLink({
       kind: 'decision',

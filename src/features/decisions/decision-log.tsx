@@ -6,6 +6,7 @@ import type { DecisionInboxItem } from '@876/projects/contracts'
 import { StatusChip } from '@/design-system/data/status-dot'
 import { ProjectsCard } from '@/design-system/primitives/projects-card'
 import { formatDate } from '@/features/projects/format-date'
+import { decisionRecordHref } from './decision-link'
 import {
   DECISION_STATUS_LABEL,
   decisionStatusLabel,
@@ -15,10 +16,6 @@ import {
 export type DecisionLogProps = {
   projectId: string
   decisions: readonly DecisionInboxItem[]
-}
-
-export function decisionRecordHref(projectId: string, decisionId: string) {
-  return `/projects/${encodeURIComponent(projectId)}/decisions/${encodeURIComponent(decisionId)}`
 }
 
 /** Every decision of the project, filtered by status and plan. */
@@ -104,9 +101,7 @@ export function DecisionLog({ projectId, decisions }: DecisionLogProps) {
               <ProjectsCard className="flex flex-col gap-1.5 p-3">
                 <div className="flex flex-wrap items-center gap-3">
                   <span className="text-fg-muted font-mono text-xs">
-                    {item.planKey && item.displayId
-                      ? `${item.planKey}/${item.displayId}`
-                      : (item.displayId ?? item.id)}
+                    {item.displayId ?? item.id}
                   </span>
                   <Link
                     href={decisionRecordHref(projectId, item.id)}

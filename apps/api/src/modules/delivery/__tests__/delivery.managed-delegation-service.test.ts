@@ -713,7 +713,7 @@ describe('delivery.managed-delegation-service', () => {
       expect(result.error?.code).toBe('projects/brief-blocked-by-decision')
       expect(result.error?.httpStatus).toBe(409)
       expect(result.error?.message).toContain('02-auth')
-      expect(result.error?.message).toContain('D02 (impdec_open_1)')
+      expect(result.error?.message).toContain('#0002 (impdec_open_1)')
       expect(result.error?.message).toContain('OPEN: Idle session timeout')
       expect(result.error?.message).toContain(
         'Expire idle sessions after 7 days.'
@@ -724,7 +724,7 @@ describe('delivery.managed-delegation-service', () => {
         blockers: [
           {
             decisionId: 'impdec_open_1',
-            displayId: 'D02',
+            displayId: '#0002',
             title: 'OPEN: Idle session timeout',
             defaultChoice: 'Expire idle sessions after 7 days.',
             reason: 'phase',

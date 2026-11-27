@@ -252,7 +252,8 @@ export async function finalizeRun(
     } else {
       const missing = decisionList.filter((d) => {
         if (d.number === null) return true
-        const expectedRef = `decision:${run.projectId}:${input.plan!.folder}/D${String(d.number).padStart(2, '0')}`
+        const sourceNumber = parsedByPath.get(d.path)?.sourceNumber ?? d.number
+        const expectedRef = `decision:${run.projectId}:${input.plan!.folder}/D${String(sourceNumber).padStart(2, '0')}`
         return !knownNumbers.has(d.number) && !knownSourceRefs.has(expectedRef)
       })
       if (missing.length > 0) {

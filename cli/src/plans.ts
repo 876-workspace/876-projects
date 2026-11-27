@@ -226,12 +226,12 @@ export function formatBriefNotesFile(
 
 export function formatDecisionFile(decision: {
   number: number
+  id?: string
   /** The number of the Decision this one replaces; the folder format records one. */
   supersedes?: number | null
   title: string
   status: string
   category?: string | null
-  adrNumber?: number | null
   bodyMarkdown?: string | null
   alternatives?: unknown
   consequencesMarkdown?: string | null
@@ -244,11 +244,11 @@ export function formatDecisionFile(decision: {
   const fm = [
     '---',
     `id: D${nn}`,
+    ...(decision.id ? [`recordId: ${decision.id}`] : []),
     `status: ${decision.status}`,
     ...(when ? [`date: ${formatDateYYYYMMDD(when)}`] : []),
     ...(decision.supersedes ? [`supersedes: ${decision.supersedes}`] : []),
     ...(decision.category ? [`category: ${decision.category}`] : []),
-    ...(decision.adrNumber ? [`adrNumber: ${decision.adrNumber}`] : []),
     '---',
   ].join('\n')
 

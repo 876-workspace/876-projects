@@ -880,7 +880,7 @@ describe('launching onto a Brief blocked by open Decisions (joinBriefAttempt & c
     expect(res.error?.code).toBe('projects/brief-blocked-by-decision')
     expect(res.error?.httpStatus).toBe(409)
     expect(res.error?.message).toContain('02-auth')
-    expect(res.error?.message).toContain('D03 (impdec_open_2)')
+    expect(res.error?.message).toContain('#0003 (impdec_open_2)')
     expect(res.error?.message).toContain('Default to 7 days.')
     expect(repository.createExecution).not.toHaveBeenCalled()
   })
@@ -936,7 +936,7 @@ describe('launching onto a Brief blocked by open Decisions (joinBriefAttempt & c
     })
     expect(refused.data).toBeNull()
     expect(refused.error?.code).toBe('projects/brief-blocked-by-decision')
-    expect(refused.error?.message).toContain('D03 (impdec_open_2)')
+    expect(refused.error?.message).toContain('#0003 (impdec_open_2)')
     expect(refused.error?.message).toContain('Default to 7 days.')
     expect(repository.createExecution).not.toHaveBeenCalled()
 

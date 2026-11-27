@@ -158,4 +158,63 @@ describe('DecisionRecordView', () => {
     expect(screen.getByRole('heading', { name: 'Considered options' })).toBeVisible()
     expect(screen.getAllByRole('button', { name: 'Invoice' }).length).toBeGreaterThan(0)
   })
+
+  it('lists dependent rules, settings, setting defaults, docs pages and bound tests', () => {
+    view({
+      ...emptyImpact,
+      dependents: [
+        {
+          type: 'statement',
+          id: 'swst_1',
+          label: 'Apply late fee',
+          status: 'needs review',
+          href: '/projects/prj_1/software/late-fees?tab=rules#rule-swst_1',
+        },
+        {
+          type: 'setting',
+          id: 'swset_1',
+          label: 'Grace period',
+          status: 'needs review',
+          href: '/projects/prj_1/software/late-fees?tab=settings#setting-swset_1',
+        },
+        {
+          type: 'setting-default',
+          id: 'swset_1',
+          label: 'Grace period',
+          status: 'needs review',
+          href: '/projects/prj_1/software/late-fees?tab=settings#setting-swset_1',
+        },
+        {
+          type: 'doc',
+          id: 'doc_1',
+          label: 'Billing rules',
+          status: 'needs review',
+          href: '/projects/prj_1/docs/billing/rules',
+        },
+        {
+          type: 'test',
+          id: 'link_1',
+          label: 'tests/late-fee.test.ts',
+          status: 'needs review',
+          href: '/projects/prj_1/software/late-fees?tab=rules#rule-swst_1',
+        },
+      ],
+    })
+    expect(screen.getByRole('link', { name: 'Apply late fee' })).toHaveAttribute(
+      'href',
+      '/projects/prj_1/software/late-fees?tab=rules#rule-swst_1'
+    )
+    expect(screen.getAllByRole('link', { name: 'Grace period' })).toHaveLength(2)
+    expect(screen.getByRole('link', { name: 'Billing rules' })).toHaveAttribute(
+      'href',
+      '/projects/prj_1/docs/billing/rules'
+    )
+    expect(
+      screen.getByRole('link', { name: 'tests/late-fee.test.ts' })
+    ).toHaveAttribute(
+      'href',
+      '/projects/prj_1/software/late-fees?tab=rules#rule-swst_1'
+    )
+    expect(screen.getByText(/Setting default/)).toBeVisible()
+  })
 })

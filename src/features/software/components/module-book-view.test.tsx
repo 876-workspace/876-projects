@@ -279,4 +279,130 @@ describe('ModuleBookView', () => {
     expect(screen.getByText('Late fees uses Invoices.')).toBeInTheDocument()
     expect(screen.getByText('It never refunds a fee')).toBeInTheDocument()
   })
+
+  it('shows linked decision number and title on Overview, Rules, Settings and Technical tabs', () => {
+    const book = moduleBookFixture({
+      bindings: [
+        {
+          id: 'lnk_code',
+          role: 'implementation',
+          label: null,
+          rangeStart: null,
+          rangeEnd: null,
+          observedRevision: null,
+          verifiedAt: null,
+          verifiedByKind: null,
+          freshness: 'current',
+          freshnessReason: null,
+          source: null,
+          binding: {
+            id: 'bnd_1',
+            kind: 'path',
+            locator: 'src/fees.ts',
+            symbolName: null,
+            repositoryId: null,
+          },
+        },
+      ],
+      settings: [
+        {
+          entity: {
+            id: 'swent_set',
+            key: 'grace-days',
+            name: 'Grace days',
+            kind: 'setting',
+            summary: null,
+          },
+          setting: {
+            object: 'projects.software-setting',
+            id: 'swset_1',
+            projectId: 'prj_a',
+            entityId: 'swent_set',
+            scope: 'organization',
+            valueType: 'number',
+            defaultValue: 7,
+            allowedValues: null,
+            owningService: null,
+            storageLocation: null,
+            precedence: [],
+            readPermission: null,
+            changePermission: null,
+            effectOnExisting: 'new-only',
+            revision: 1,
+            createdAt: 1,
+            updatedAt: 2,
+          },
+          needsReview: true,
+        },
+      ],
+      decisionLinks: [
+        {
+          targetType: 'statement',
+          targetId: 'swst_full',
+          id: 'dec_10',
+          displayId: '#0010',
+          title: 'Charge 2 percent late fee',
+          status: 'accepted',
+        },
+        {
+          targetType: 'software-setting',
+          targetId: 'swset_1',
+          id: 'dec_11',
+          displayId: '#0011',
+          title: 'Allow configurable grace window',
+          status: 'accepted',
+        },
+        {
+          targetType: 'software-setting-default',
+          targetId: 'swset_1',
+          id: 'dec_12',
+          displayId: '#0012',
+          title: 'Default grace window is 7 days',
+          status: 'superseded',
+        },
+      ],
+    })
+
+    const { rerender } = render(
+      <ModuleBookView book={book} projectId="prj_a" tab="overview" canAct={false} />
+    )
+    expect(
+      screen.getAllByRole('link', { name: '#0010 Charge 2 percent late fee' })[0]
+    ).toHaveAttribute('href', '/projects/prj_a/decisions/dec_10')
+    expect(
+      screen.getByRole('link', { name: '#0011 Allow configurable grace window' })
+    ).toHaveAttribute('href', '/projects/prj_a/decisions/dec_11')
+    expect(
+      screen.getByRole('link', { name: '#0012 Default grace window is 7 days' })
+    ).toHaveAttribute('href', '/projects/prj_a/decisions/dec_12')
+
+    rerender(
+      <ModuleBookView book={book} projectId="prj_a" tab="rules" canAct={false} />
+    )
+    const rule = screen.getByRole('article', { name: 'A late fee is 2 percent' })
+    expect(
+      within(rule).getByRole('link', { name: '#0010 Charge 2 percent late fee' })
+    ).toHaveAttribute('href', '/projects/prj_a/decisions/dec_10')
+
+    rerender(
+      <ModuleBookView book={book} projectId="prj_a" tab="settings" canAct={false} />
+    )
+    expect(screen.getByText('Needs review')).toBeVisible()
+    expect(
+      screen.getByRole('link', { name: '#0011 Allow configurable grace window' })
+    ).toHaveAttribute('href', '/projects/prj_a/decisions/dec_11')
+    expect(
+      screen.getByRole('link', { name: '#0012 Default grace window is 7 days' })
+    ).toHaveAttribute('href', '/projects/prj_a/decisions/dec_12')
+
+    rerender(
+      <ModuleBookView book={book} projectId="prj_a" tab="technical" canAct={false} />
+    )
+    expect(
+      screen.getByRole('link', { name: '#0010 Charge 2 percent late fee' })
+    ).toHaveAttribute('href', '/projects/prj_a/decisions/dec_10')
+    expect(
+      screen.getByRole('link', { name: '#0012 Default grace window is 7 days' })
+    ).toHaveAttribute('href', '/projects/prj_a/decisions/dec_12')
+  })
 })

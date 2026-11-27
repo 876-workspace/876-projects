@@ -89,9 +89,9 @@ describe('assertDecisionApprovalAllowed', () => {
     }
   })
 
-  it('allows agents to propose or supersede under the human policy', async () => {
+  it('allows agents to propose under the human policy', async () => {
     mocks.retrieveDecisionApproval.mockResolvedValue('human')
-    for (const status of ['proposed', 'superseded', undefined]) {
+    for (const status of ['proposed', undefined]) {
       expect(
         await assertDecisionApprovalAllowed({
           projectId: 'prj_1',
@@ -103,17 +103,15 @@ describe('assertDecisionApprovalAllowed', () => {
     }
   })
 
-  it('allows agents under the agent policy and when none is stored', async () => {
+  it('requires a person to accept or supersede under every policy', async () => {
     for (const policy of ['agent', null]) {
       mocks.retrieveDecisionApproval.mockResolvedValue(policy)
-      expect(
-        await assertDecisionApprovalAllowed({
-          projectId: 'prj_1',
-          status: 'accepted',
-          executionId: 'exe_1',
-          verifiedPersonId: null,
+      for (const status of ['accepted', 'superseded']) {
+        const error = await assertDecisionApprovalAllowed({
+          projectId: 'prj_1', status, executionId: 'exe_1', verifiedPersonId: null,
         })
-      ).toBeNull()
+        expect(error?.code).toBe('projects/decision-approval-required')
+      }
     }
   })
 
@@ -241,14 +239,14 @@ describe('updateDecision approval policy', () => {
     expect(mocks.updateDecision).not.toHaveBeenCalled()
   })
 
-  it('lets an Execution accept under the agent policy', async () => {
+  it('blocks an Execution from accepting under the agent policy', async () => {
     mocks.retrieveDecisionApproval.mockResolvedValue('agent')
     const result = await updateDecision('org_1', 'dec_1', {
       status: 'accepted',
       executionId: 'exe_1',
     })
-    expect(result.error).toBeNull()
-    expect(result.data?.status).toBe('accepted')
+    expect(result.error?.code).toBe('projects/decision-approval-required')
+    expect(mocks.updateDecision).not.toHaveBeenCalled()
   })
 
   it('lets a user accept under the human policy and appends the note', async () => {

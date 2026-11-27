@@ -79,7 +79,7 @@ export function ModuleBookView({
           <RulesTab book={book} projectId={projectId} canAct={canAct} />
         ) : null}
         {current === 'flows' ? <FlowsTab book={book} /> : null}
-        {current === 'settings' ? <SettingsTab book={book} /> : null}
+        {current === 'settings' ? <SettingsTab book={book} projectId={projectId} /> : null}
         {current === 'technical' ? (
           <TechnicalTab book={book} projectId={projectId} />
         ) : null}

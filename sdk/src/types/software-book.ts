@@ -54,6 +54,7 @@ export const moduleBookSettingSchema = z.object({
     summary: z.string().nullable(),
   }),
   setting: softwareSettingSchema,
+  needsReview: z.boolean().optional(),
 })
 export type ModuleBookSetting = z.infer<typeof moduleBookSettingSchema>
 
@@ -130,6 +131,14 @@ export const softwareModuleBookSchema = z.object({
   bindings: softwareEntityDetailSchema.shape.bindings,
   statementBindings: z.array(moduleBookStatementBindingSchema),
   statementProofs: z.array(moduleBookProofSchema),
+  decisionLinks: z.array(z.object({
+    targetType: z.enum(['statement', 'software-setting', 'software-setting-default']),
+    targetId: z.string(),
+    id: z.string(),
+    displayId: z.string().nullable(),
+    title: z.string(),
+    status: z.string(),
+  })).optional(),
   settings: z.array(moduleBookSettingSchema),
   lifecycles: z.array(moduleBookLifecycleSchema),
   docsPages: z.array(

@@ -74,7 +74,6 @@ describe('delivery.decision-references service (04c)', () => {
     createdByExecutionId: null,
     bodyMarkdown: 'Decision markdown\n\nRationale',
     category: null,
-    adrNumber: null,
     status: 'accepted',
     supersededById: null,
     createdAt: 1000n,
