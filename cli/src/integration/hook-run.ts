@@ -604,7 +604,7 @@ async function handle(
         if (state[key] !== undefined)
           (latest as unknown as Record<string, unknown>)[key] = state[key]
     })
-    if (harnessPid && state.sessionId)
+    if (harnessPid && state.sessionId && !deps.env.PROJECTS_DELEGATION_TOKEN)
       await updatePidEntry(homeDir, harnessPid, {
         executionId: state.sessionId,
       })
@@ -921,7 +921,12 @@ async function handle(
       if (parent?.sessionId)
         await ensureSession('Delegated work', { sessionId: parent.sessionId })
       if (api && state.sessionId) await api.connected(state.sessionId)
-      const startTime = harnessPid ? await processStartTime(harnessPid) : null
+      // Managed delegations already have an owning process in the supervising daemon;
+      // never register a hook caller (or nested harness subprocess) as an observed watcher.
+      const startTime =
+        harnessPid && !deps.env.PROJECTS_DELEGATION_TOKEN
+          ? await processStartTime(harnessPid)
+          : null
       if (harnessPid && startTime) {
         const t3 = await detectT3()
         await watchWithDaemon(deps, {
@@ -1099,9 +1104,10 @@ async function handle(
           } else {
             state.sessionId = id
             await save()
-            const startTime = harnessPid
-              ? await processStartTime(harnessPid)
-              : null
+            const startTime =
+              harnessPid && !deps.env.PROJECTS_DELEGATION_TOKEN
+                ? await processStartTime(harnessPid)
+                : null
             if (harnessPid && startTime) {
               const t3 = await detectT3()
               await watchWithDaemon(deps, {
@@ -1403,28 +1409,30 @@ export async function runHook(
           harness,
           nativeSessionId: event.nativeId,
         })
-        const pid = await findHarnessPid(harness)
-        if (pid) {
-          const startTime = await processStartTime(pid)
-          if (startTime) {
-            await registerPid(deps.homeDir, {
-              pid,
-              startTime,
-              harness,
-              nativeSessionId: event.nativeId,
-              nativeRef,
-              executionId:
-                deps.env.PROJECTS_EXECUTION_ID ??
-                (await readState(deps.homeDir, event.nativeId))?.sessionId ??
-                null,
-              cwd: deps.env.PWD ?? process.cwd(),
-              registeredAt: Date.now(),
-            })
-            await startDaemonForHook({
-              homeDir: deps.homeDir,
-              env: deps.env,
-              daemonEntry: daemonEntryOf(process.argv[1] ?? ''),
-            })
+        if (!deps.env.PROJECTS_DELEGATION_TOKEN) {
+          const pid = await findHarnessPid(harness)
+          if (pid) {
+            const startTime = await processStartTime(pid)
+            if (startTime) {
+              await registerPid(deps.homeDir, {
+                pid,
+                startTime,
+                harness,
+                nativeSessionId: event.nativeId,
+                nativeRef,
+                executionId:
+                  deps.env.PROJECTS_EXECUTION_ID ??
+                  (await readState(deps.homeDir, event.nativeId))?.sessionId ??
+                  null,
+                cwd: deps.env.PWD ?? process.cwd(),
+                registeredAt: Date.now(),
+              })
+              await startDaemonForHook({
+                homeDir: deps.homeDir,
+                env: deps.env,
+                daemonEntry: daemonEntryOf(process.argv[1] ?? ''),
+              })
+            }
           }
         }
         if (
