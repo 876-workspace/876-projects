@@ -112,3 +112,20 @@ Finish only what was running: database phase 4 review (agy1), Phase 9 review and
 
 ## Review order (owner, 27 November: no unreviewed or low-quality code)
 Worker finishes; an independent reviewer on another account reviews the uncommitted diff (security, tenancy, deleted tests, scope, code quality) and fixes; the orchestrator reads the findings and the security, tenancy, money and migration parts of the diff and runs the checks itself; only then commit and push. Phases 8 and 11 were committed before their reviews; 8 is now reviewed and fixed, 11's review is running and its fixes land before anything else is pushed.
+
+## Scope cut and restart (owner, 27 November about 22:30 UTC)
+Owner: "I'll go with your recommendations ... we'll leave the rest as a follow-up." The point of this work: the owner opens a module in Projects (first test: credit notes) and reads what it does, which rules are agreed, what is proven, and why (the decision). Everything below serves that.
+
+**In this plan (finish, then merge #177):**
+- Phases 2, 3, 4, 6 (docs, data model, decisions and glossary, module pages): focused review and browser check before merge.
+- PROJ-177 decisions numbered once per project, PROJ-176 rules, settings and pages show their decision (lane B, Codex gpt-6.2-sol high, this tree). PROJ-178 (renumber every ADR and plan decision) follows 177.
+- Credit notes book (PROJ-150 pilot, lane D, agy3 Neon high): `research/12-credit-notes-seed.json` and `12-credit-notes-book.md`, then loaded into Projects after deploy.
+- Invoice fixes INV-218 to 222 (lane A, Codex, 876 branch `fix/invoice-credit-notes-and-approvals` from origin/main; the parked patch no longer applies cleanly).
+- eight76 fixes (lane C, agy2 Neon high, `/root/wt/proj164` on `fix/proj-164-165-167`, separate PR to main): PROJ-164, 165, 167 review and finish, PROJ-179, PROJ-183.
+- Already built and kept as is: phases 1, 5, 8, 11, database 1 to 3.
+
+**Out of this plan (follow-ups, Issues stay open):** Phase 7 rounds 2 to 5, Phase 10 references, Phase 12 books for other modules, database phases 4 (branch `wip/db4-types-constraints`), 5 and 6, PROJ-173.
+
+**Closed as merged:** INV-223, INV-224 (876 #1049); PROJ-168, 169 (#175); PROJ-180, 181 (#176).
+
+**Quota at restart:** agy Claude (Sonnet) exhausted on all agy accounts until about 2 December; Gemini Neon on agy2 and agy3; Codex gpt-6.2-sol available.
