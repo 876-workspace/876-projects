@@ -1,0 +1,464 @@
+diff --git a/cli/src/daemon/machine.ts b/cli/src/daemon/machine.ts
+index ed61596a..4049e77b 100644
+--- a/cli/src/daemon/machine.ts
++++ b/cli/src/daemon/machine.ts
+@@ -101,6 +101,10 @@ export type MachineConfig = {
+   label: string
+   role: 'interactive' | 'agents'
+   roots: string[]
++  /** Optional peer machine labels or SSH targets for fleet-wide checks. */
++  peers?: string[]
++  /** Optional map of fleet machine label -> SSH host alias. */
++  sshHosts?: Record<string, string>
+ }
+ export async function machineConfig(homeDir: string): Promise<MachineConfig> {
+   let config: Partial<MachineConfig> = {}
+@@ -120,10 +124,31 @@ export async function machineConfig(homeDir: string): Promise<MachineConfig> {
+       ))
+   )
+     throw new Error('Machine roots must be absolute directory paths.')
++  const peers = Array.isArray(config.peers)
++    ? config.peers
++        .filter((peer): peer is string => typeof peer === 'string' && peer.trim().length > 0)
++        .map((peer) => peer.trim())
++    : undefined
++  const sshHosts =
++    config.sshHosts &&
++    typeof config.sshHosts === 'object' &&
++    !Array.isArray(config.sshHosts)
++      ? Object.fromEntries(
++          Object.entries(config.sshHosts).filter(
++            (entry): entry is [string, string] =>
++              typeof entry[0] === 'string' &&
++              entry[0].trim().length > 0 &&
++              typeof entry[1] === 'string' &&
++              entry[1].trim().length > 0
++          )
++        )
++      : undefined
+   return {
+     label: config.label || hostname(),
+     role: config.role === 'interactive' ? 'interactive' : 'agents',
+     roots: config.roots ?? [join(homeDir, 'projects')],
++    ...(peers?.length ? { peers } : {}),
++    ...(sshHosts && Object.keys(sshHosts).length ? { sshHosts } : {}),
+   }
+ }
+ 
+diff --git a/cli/src/daemon/usage-ledger.ts b/cli/src/daemon/usage-ledger.ts
+index 586a550c..65e5f142 100644
+--- a/cli/src/daemon/usage-ledger.ts
++++ b/cli/src/daemon/usage-ledger.ts
+@@ -10,11 +10,40 @@ import type { AgentRouteHealth } from '@876/projects/route-health'
+ 
+ /** A reading older than this is stale: it no longer tells whether quota is left. */
+ export const LEDGER_STALE_SECONDS = 30 * 60
++/** A reading older than 15 minutes is labelled stale wherever it is printed (PROJ-173). */
++export const READING_STALE_SECONDS = 15 * 60
+ /** An `available` reading this young answers without asking again. */
+ export const LEDGER_FRESH_SECONDS = 10 * 60
+ /** API reads are reused for this long. */
+ export const LEDGER_API_CACHE_MS = 30_000
+ const PENDING_MAX = 500
++const HISTORY_MAX = 2000
++const HISTORY_RETENTION_SECONDS = 48 * 3600
++
++export function readingAgeSeconds(observedAt: number, now: number): number {
++  return Math.max(0, Math.floor(now - observedAt))
++}
++
++export function isReadingStale(observedAt: number, now: number): boolean {
++  return readingAgeSeconds(observedAt, now) > READING_STALE_SECONDS
++}
++
++/** Human-readable stale label when a reading is older than 15 minutes, else null. */
++export function formatStaleLabel(
++  observedAt: number,
++  now: number
++): string | null {
++  const age = readingAgeSeconds(observedAt, now)
++  if (age <= READING_STALE_SECONDS) return null
++  const minutes = Math.floor(age / 60)
++  if (minutes < 60) return `stale (${minutes}m old)`
++  const hours = Math.floor(minutes / 60)
++  if (hours < 48) {
++    const rem = minutes % 60
++    return rem > 0 ? `stale (${hours}h${rem}m old)` : `stale (${hours}h old)`
++  }
++  return `stale (${Math.floor(hours / 24)}d old)`
++}
+ 
+ export type LedgerRow = {
+   harnessKey: string
+@@ -134,12 +163,21 @@ export function bucketStatus(
+   )
+   if (!relevant.length) return UNKNOWN
+   // A newer reading of the same window supersedes an older exhaustion.
++  // A newer `reported` available reading also supersedes an older `unknown`-window
++  // exhaustion from an error message when no exhaustion was observed at or after it.
+   const superseded = (row: LedgerRow) =>
+     relevant.some(
+       (other) =>
+         other.state === 'available' &&
+-        other.windowKind === row.windowKind &&
+-        other.observedAt > row.observedAt
++        other.observedAt > row.observedAt &&
++        (other.windowKind === row.windowKind ||
++          (row.windowKind === 'unknown' &&
++            other.provenance === 'reported' &&
++            !relevant.some(
++              (blocking) =>
++                blocking.state === 'exhausted' &&
++                blocking.observedAt >= other.observedAt
++            )))
+     )
+   const current = relevant.filter(
+     (row) => !(row.state === 'exhausted' && superseded(row))
+diff --git a/cli/src/daemon/usage-preflight.ts b/cli/src/daemon/usage-preflight.ts
+index 6d3a598d..e97de261 100644
+--- a/cli/src/daemon/usage-preflight.ts
++++ b/cli/src/daemon/usage-preflight.ts
+@@ -17,12 +17,14 @@ import { type T3UsageWindowSource } from './usage-readers.js'
+ import { isRouteSuspended, type LaunchProfileEntry } from './profiles.js'
+ import {
+   bucketStatus,
++  formatStaleLabel,
+   normalizeLedgerRow,
+   type BucketStatus,
+   type LedgerRow,
+   UsageLedger,
+ } from './usage-ledger.js'
+ import {
++  hasFreeUsageReader,
+   probeBucket,
+   readHarnessUsage,
+   ProbeBudget,
+diff --git a/cli/src/daemon/usage-probe.ts b/cli/src/daemon/usage-probe.ts
+index 4fc6eddd..c8cb4177 100644
+--- a/cli/src/daemon/usage-probe.ts
++++ b/cli/src/daemon/usage-probe.ts
+@@ -22,6 +22,8 @@ import {
+ import {
+   readAgyUsage,
+   readClaudeUsage,
++  readCodexAppServerAuthError,
++  readCodexAppServerUsage,
+   readCodexRollout,
+   readOptionalAccountUsage,
+   type T3UsageWindowSource,
+@@ -41,12 +43,17 @@ export type RunResult = {
+ }
+ export type RunCommand = (
+   command: string[],
+-  options: { env: Record<string, string>; timeoutMs: number; stdin?: string }
++  options: {
++    env: Record<string, string>
++    timeoutMs: number
++    stdin?: string
++    cwd?: string
++  }
+ ) => Promise<RunResult>
+ 
+ /** Runs a harness command to completion; the real one spawns it with the profile's environment. */
+ export function spawnRunner(host: HostEnvironment): RunCommand {
+-  return (command, { env, timeoutMs, stdin }) =>
++  return (command, { env, timeoutMs, stdin, cwd }) =>
+     new Promise((resolve) => {
+       const path = [
+         ...host.pathDirs,
+@@ -82,6 +89,7 @@ export function spawnRunner(host: HostEnvironment): RunCommand {
+         child = spawn(command[0]!, command.slice(1), {
+           env: { ...process.env, PATH: path, ...env },
+           stdio: ['pipe', 'pipe', 'pipe'],
++          ...(cwd ? { cwd } : {}),
+         })
+         child.stdin?.on('error', () => {})
+         if (rpc) child.stdin?.write(requests[0] + '\n')
+diff --git a/cli/src/daemon/usage-readers.ts b/cli/src/daemon/usage-readers.ts
+index d658286e..47f19c59 100644
+--- a/cli/src/daemon/usage-readers.ts
++++ b/cli/src/daemon/usage-readers.ts
+@@ -341,7 +341,22 @@ export function readAgyUsage(
+   try {
+     parsed = JSON.parse(output)
+   } catch {
+-    return []
++    for (const line of output.split(/\r?\n/).reverse()) {
++      const trimmed = line.trim()
++      if (!trimmed.startsWith('{')) continue
++      try {
++        const candidate = JSON.parse(trimmed) as {
++          command?: { data?: { groups?: unknown } }
++        }
++        if (Array.isArray(candidate?.command?.data?.groups)) {
++          parsed = candidate
++          break
++        }
++      } catch {
++        // Ignore non-JSON log lines around the response.
++      }
++    }
++    if (parsed === undefined) return []
+   }
+   const groups = (
+     parsed as { command?: { data?: { groups?: unknown } } } | null
+@@ -370,10 +385,14 @@ export function readAgyUsage(
+       )
+         continue
+       const minutes = agyWindowMinutes(entry.window)
+-      const resetsAt =
+-        typeof entry.reset_time === 'string'
++      const parsedReset =
++        typeof entry.reset_time === 'string' && entry.reset_time.trim()
+           ? Math.floor(Date.parse(entry.reset_time) / 1000)
+           : null
++      const resetsAt =
++        parsedReset !== null && Number.isFinite(parsedReset) && parsedReset > 0
++          ? parsedReset
++          : null
+       const description =
+         typeof entry.description === 'string' ? entry.description : ''
+       const usedPercent =
+@@ -398,7 +417,7 @@ export function readAgyUsage(
+         provenance: 'reported',
+         confidence: ctx.confidence ?? 'high',
+         usedPercent,
+-        resetsAt: resetsAt !== null && Number.isFinite(resetsAt) ? resetsAt : null,
++        resetsAt,
+         observedAt: ctx.observedAt,
+       })
+     }
+@@ -406,6 +425,162 @@ export function readAgyUsage(
+   return rows
+ }
+ 
++type CodexAppServerWindow = {
++  usedPercent?: unknown
++  windowDurationMins?: unknown
++  resetsAt?: unknown
++}
++
++type CodexAppServerRateLimits = {
++  limitId?: unknown
++  primary?: CodexAppServerWindow | null
++  secondary?: CodexAppServerWindow | null
++}
++
++function parseCodexAppServerEvents(output: string): Array<Record<string, unknown>> {
++  const events: Array<Record<string, unknown>> = []
++  for (const line of output.split(/\r?\n/)) {
++    const trimmed = line.trim()
++    if (!trimmed.startsWith('{')) continue
++    try {
++      const parsed = JSON.parse(trimmed) as unknown
++      if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
++        events.push(parsed as Record<string, unknown>)
++      }
++    } catch {
++      // Non-protocol log lines are ignored.
++    }
++  }
++  return events
++}
++
++/**
++ * Parses `codex app-server` JSON-RPC `account/rateLimits/read` responses
++ * (zero tokens, no thread or model turn). Returns ledger rows with
++ * `provenance: 'reported'`.
++ */
++export function readCodexAppServerUsage(
++  output: string,
++  ctx: {
++    accountRef: string
++    buckets?: BucketMap
++    observedAt: number
++    confidence?: LimitConfidence
++    harnessKey?: string
++  }
++): LedgerRow[] {
++  const events = parseCodexAppServerEvents(output)
++  let rateLimits: CodexAppServerRateLimits | null = null
++  for (const event of events) {
++    const result =
++      event.result && typeof event.result === 'object'
++        ? (event.result as { rateLimits?: unknown })
++        : null
++    const candidate =
++      (event.id === 2 || event.id === undefined) &&
++      result?.rateLimits &&
++      typeof result.rateLimits === 'object'
++        ? (result.rateLimits as CodexAppServerRateLimits)
++        : !result &&
++            event.rateLimits &&
++            typeof event.rateLimits === 'object'
++          ? (event.rateLimits as CodexAppServerRateLimits)
++          : null
++    if (candidate) rateLimits = candidate
++  }
++  if (!rateLimits) return []
++
++  const harnessKey = ctx.harnessKey ?? 'codex'
++  const buckets = ctx.buckets ?? createBucketMap()
++  const bucket = buckets.bucketOf(harnessKey, null)
++  const rawId =
++    typeof rateLimits.limitId === 'string' && rateLimits.limitId.trim()
++      ? rateLimits.limitId.trim()
++      : null
++  const taken = new Set<string>()
++  const rows: LedgerRow[] = []
++  const windows: Array<{
++    window: CodexAppServerWindow | null | undefined
++    fallback: string
++  }> = [
++    { window: rateLimits.primary, fallback: 'five_hour' },
++    { window: rateLimits.secondary, fallback: 'weekly' },
++  ]
++  for (const { window, fallback } of windows) {
++    if (!window || typeof window !== 'object') continue
++    const usedPercent = window.usedPercent
++    if (
++      typeof usedPercent !== 'number' ||
++      !Number.isFinite(usedPercent) ||
++      usedPercent < 0 ||
++      usedPercent > 100
++    )
++      continue
++    const minutes =
++      typeof window.windowDurationMins === 'number' &&
++      Number.isFinite(window.windowDurationMins) &&
++      window.windowDurationMins > 0
++        ? Math.round(window.windowDurationMins)
++        : null
++    const windowKind =
++      minutes !== null ? windowKindFromMinutes(minutes) : fallback
++    if (taken.has(windowKind)) continue
++    taken.add(windowKind)
++    const resetsAt =
++      typeof window.resetsAt === 'number' &&
++      Number.isInteger(window.resetsAt) &&
++      window.resetsAt > 0
++        ? window.resetsAt
++        : null
++    rows.push({
++      harnessKey,
++      accountRef: ctx.accountRef,
++      bucket,
++      windowKind,
++      windowMinutes: minutes,
++      scope: 'account',
++      rawId,
++      scopeModel: null,
++      unit: 'percent',
++      used: usedPercent,
++      limit: 100,
++      state:
++        usedPercent >= 100 &&
++        (resetsAt === null || resetsAt > ctx.observedAt)
++          ? 'exhausted'
++          : 'available',
++      provenance: 'reported',
++      confidence: ctx.confidence ?? 'high',
++      usedPercent,
++      resetsAt,
++      observedAt: ctx.observedAt,
++    })
++  }
++  return rows
++}
++
++/** Extracts an authentication error message from a `codex app-server` rateLimits response, if any. */
++export function readCodexAppServerAuthError(output: string): string | null {
++  for (const event of parseCodexAppServerEvents(output)) {
++    if (event.id !== 2 && event.id !== undefined) continue
++    const error =
++      event.error && typeof event.error === 'object'
++        ? (event.error as { message?: unknown })
++        : null
++    const message =
++      typeof error?.message === 'string' ? error.message.trim() : ''
++    if (
++      message &&
++      /authentication required|not logged in|unauthori[sz]ed|sign in/i.test(
++        message
++      )
++    ) {
++      return message
++    }
++  }
++  return null
++}
++
+ /**
+  * Claude Code's `/usage` text: "Current session: 75% used · resets Nov 15,
+  * 1:59am (UTC)" and one line per weekly window ("Current week (all models)",
+@@ -421,9 +596,20 @@ export function readClaudeUsage(
+     confidence?: LimitConfidence
+   }
+ ): LedgerRow[] {
++  let source = text
++  const trimmed = text.trim()
++  if (trimmed.startsWith('{')) {
++    try {
++      const parsed = JSON.parse(trimmed) as { result?: unknown }
++      if (typeof parsed.result === 'string') source = parsed.result
++    } catch {
++      // Plain text output.
++    }
++  }
++  const clean = source.replace(/\u001b\[[0-9;]*[a-zA-Z]/g, '')
+   const bucket = (ctx.buckets ?? createBucketMap()).bucketOf('claude', null)
+   const rows: LedgerRow[] = []
+-  for (const line of text.split(/\r?\n/)) {
++  for (const line of clean.split(/\r?\n/)) {
+     const match =
+       /^\s*Current (session|week(?: \(([^)]+)\))?):\s*(\d+(?:\.\d+)?)%\s+used(.*)$/i.exec(
+         line
+diff --git a/mcp/src/fleet.ts b/mcp/src/fleet.ts
+index 2c4406e8..c7f8b83e 100644
+--- a/mcp/src/fleet.ts
++++ b/mcp/src/fleet.ts
+@@ -28,6 +28,8 @@ function resolveWindowResetStatus(
+     : { resetsIn: null, passed: false }
+ }
+ 
++const ACCOUNT_STALE_SECONDS = 15 * 60
++
+ function accountNextAvailableText(
+   account: FleetAccount,
+   fleet: FleetStatus,
+@@ -48,7 +50,7 @@ function accountNextAvailableText(
+     (row) =>
+       row.state === 'exhausted' &&
+       (row.resetsAt === null
+-        ? nowSeconds - row.observedAt <= 1800
++        ? nowSeconds - row.observedAt <= ACCOUNT_STALE_SECONDS
+         : row.resetsAt > nowSeconds)
+   )
+   if (blocked.length > 0) {
+@@ -80,7 +82,7 @@ function accountNextAvailableText(
+       ? stale
+       : account.windows.some(
+           (row) =>
+-            nowSeconds - row.observedAt > 1800 &&
++            nowSeconds - row.observedAt > ACCOUNT_STALE_SECONDS &&
+             !(
+               row.state === 'exhausted' &&
+               row.resetsAt !== null &&
+@@ -104,7 +106,7 @@ function formatAccountSection(
+     account.stale ||
+     (latestObservedAt === null
+       ? account.kind !== 'api'
+-      : nowSeconds - latestObservedAt > 1800)
++      : nowSeconds - latestObservedAt > ACCOUNT_STALE_SECONDS)
+   const machineLabels = account.machines.map(
+     (id) => machineLabelById.get(id) ?? id
+   )
+@@ -139,7 +141,7 @@ function formatAccountSection(
+     const age = Math.max(0, nowSeconds - row.observedAt)
+     const state = resetPassed
+       ? 'presumed-available'
+-      : age > 1800 &&
++      : age > ACCOUNT_STALE_SECONDS &&
+           !(
+             row.state === 'exhausted' &&
+             row.resetsAt !== null &&

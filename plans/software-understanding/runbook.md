@@ -105,7 +105,7 @@ All quota goes to this plan's work in 876-projects: finish and accept Phases 4 a
 6. Before merge: PROJ-171, 172, 174; browser checks for Phases 6, 8 and 11; owed API typecheck.
 7. Before the merge: a whole-branch quality review of `feature/software-understanding` against main (`.agents/skills/thermo-nuclear-code-quality-review`), and its fixes.
 8. Database phase 6 when Neon opens; Phase 13 (docs, one deploy, finalize). Push, merge and deploy: approved by the owner on 26 November (push completed work now; merge and deploy when done).
-Side lanes only when an account would otherwise idle: PROJ-173 (agy2, running), then PROJ-164, 165, 167.
+Side lanes only when an account would otherwise idle: PROJ-173 parked after two agy2 attempts ended without a report (its 274-line partial work is `references/proj173-wip.patch`, against main e4db9a73; unreviewed); then PROJ-164, 165, 167. Agent tools are built from `/root/wt/agent-tools-main` on detached origin/main.
 
 ## Review order (owner, 27 November: no unreviewed or low-quality code)
 Worker finishes; an independent reviewer on another account reviews the uncommitted diff (security, tenancy, deleted tests, scope, code quality) and fixes; the orchestrator reads the findings and the security, tenancy, money and migration parts of the diff and runs the checks itself; only then commit and push. Phases 8 and 11 were committed before their reviews; 8 is now reviewed and fixed, 11's review is running and its fixes land before anything else is pushed.
