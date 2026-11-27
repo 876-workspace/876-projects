@@ -80,11 +80,15 @@ import {
 } from './observer.js'
 import { buildRecoveryReport } from './recovery-report.js'
 import { recordLaunchedHarnessModel } from './preflight.js'
-import { dropPartialFirstLine } from '../end-reason.js'
+import { dropPartialFirstLine, isEight76RefusalLine } from '../end-reason.js'
 import { parseHarnessEnd, type QuotaParse } from './quota-parsers.js'
 import { hostEnvironmentFromProcess } from '../env.js'
 import type { HarnessId } from '../harness.js'
-import { formatEndNotice } from './notices.js'
+import {
+  formatEndNotice,
+  formatLeftoverProcessesList,
+  formatLeftoverProcessesNote,
+} from './notices.js'
 import { createBucketMap, readBucketOverrides } from './buckets.js'
 import {
   applyEvent,
@@ -93,6 +97,7 @@ import {
   type ExitCause,
   type ExitRecord,
   type JournalEvent,
+  type StoppedLeftoverProcess,
 } from './state.js'
 import { createAgyStreamParser } from './taps/agy-stream.js'
 import { createClaudeStreamParser } from './taps/claude-stream.js'
@@ -144,6 +149,8 @@ export type EngineTiming = {
   reportWaitMs: number
   reportPollMs: number
   killGraceMs: number
+  /** Grace period after a worker leader exits while descendants remain before stopping them. */
+  leftoverGraceMs: number
   /** A report file counts as final once it has been unchanged this long. */
   reportStableMs: number
   /** Finalized entries stay available to `wait` this long. */
@@ -159,6 +166,7 @@ export const DEFAULT_TIMING: EngineTiming = {
   reportWaitMs: 30_000,
   reportPollMs: 5000,
   killGraceMs: 10_000,
+  leftoverGraceMs: 120_000,
   reportStableMs: 60_000,
   retainMs: 24 * 3_600_000,
 }
@@ -166,7 +174,7 @@ export const DEFAULT_TIMING: EngineTiming = {
 export type LaunchTapRuntime = {
   registerObserver?: (
     input: Parameters<LaunchProjectsClient['registerObserver']>[0]
-  ) => Promise<{ id: string } | null>
+  ) => Promise<{ id: string } | { refused: string } | null>
   revokeObserverCredential?: (credentialId: string) => Promise<void>
   observerTokens?: ObserverTokens
   onObserverCleared?: () => void
@@ -322,7 +330,13 @@ export class Engine {
       signal?: string | null
       known?: boolean
       detail?: string | null
+      leaderExitedAt: number
     }
+  >()
+  /** Descendants stopped after the leftover grace period for an entry. */
+  private readonly leftoverStopped = new Map<
+    string,
+    Map<string, StoppedLeftoverProcess>
   >()
   /** Non-leader descendants (pid -> startTime) observed under a running entry. */
   private readonly trackedDescendants = new Map<string, Map<number, string>>()
@@ -541,6 +555,95 @@ export class Engine {
     }
   }
 
+  private recordLeftoverProcesses(
+    entry: Entry,
+    members: readonly RawProcess[]
+  ): StoppedLeftoverProcess[] {
+    let tracked = this.leftoverStopped.get(entry.id)
+    if (!tracked) {
+      tracked = new Map()
+      this.leftoverStopped.set(entry.id, tracked)
+    }
+    for (const proc of members) {
+      if (proc.pid === process.pid || proc.pid === entry.pid) continue
+      const key = `${proc.pid}:${proc.startTime}`
+      if (!tracked.has(key)) {
+        tracked.set(key, {
+          pid: proc.pid,
+          name: proc.name,
+          ...(proc.args.length > 0 ? { args: proc.args } : {}),
+        })
+      }
+    }
+    if (tracked.size === 0 && entry.pid) {
+      tracked.set(`group:${entry.pid}`, {
+        pid: entry.pid,
+        name: 'process-group',
+      })
+    }
+    return [...tracked.values()]
+  }
+
+  private async markObserverRefused(entry: Entry, reason: string | null) {
+    const latest = this.state.entries[entry.id]
+    if (!latest || !latest.managed || latest.phase !== 'running') return
+    if (latest.observerRefused) return
+    await this.record({
+      type: 'observer.refused',
+      id: entry.id,
+      patch: {
+        observerRefused: true,
+        observerRefusedReason: reason,
+        runtimeStatus: latest.runtimeStatus ?? 'running',
+      },
+    })
+    if (latest.executionId) {
+      await this.options.outbox.enqueue(
+        `ru:${latest.executionId}:running-unobserved`,
+        latest.executionId,
+        {
+          kind: 'runtime-update',
+          body: {
+            runtimeStatus: 'running',
+            metadata: {
+              observed: false,
+              unobserved: true,
+              ...(reason ? { observerError: reason } : {}),
+            },
+          },
+        }
+      )
+    }
+  }
+
+  private async markObserverRegistered(entry: Entry) {
+    const latest = this.state.entries[entry.id]
+    if (!latest || !latest.observerRefused) return
+    await this.record({
+      type: 'observer.registered',
+      id: entry.id,
+      patch: {
+        observerRefused: false,
+        observerRefusedReason: null,
+      },
+    })
+    if (latest.executionId) {
+      await this.options.outbox.enqueue(
+        `ru:${latest.executionId}:observed`,
+        latest.executionId,
+        {
+          kind: 'runtime-update',
+          body: {
+            metadata: {
+              observed: true,
+              unobserved: false,
+            },
+          },
+        }
+      )
+    }
+  }
+
   private async beginStop(entry: Entry) {
     if (!entry.pid) return
     let state = this.stoppingEntries.get(entry.id)
@@ -712,6 +815,7 @@ export class Engine {
     }
     this.stoppingEntries.clear()
     this.pendingExits.clear()
+    this.leftoverStopped.clear()
     this.trackedDescendants.clear()
     this.envChecked.clear()
     for (const runner of this.taps.values()) {
@@ -1044,6 +1148,7 @@ export class Engine {
     this.intents.delete(entry.id)
     this.clearStop(entry.id)
     this.pendingExits.delete(entry.id)
+    this.leftoverStopped.delete(entry.id)
     this.trackedDescendants.delete(entry.id)
     this.envChecked.delete(entry.id)
     this.connected.delete(entry.id)
@@ -1167,7 +1272,12 @@ export class Engine {
   ) {
     if (this.stopped || entry.phase === 'exited' || entry.phase === 'finalized')
       return
-    const exitInfo = { cause: 'exit' as const, ...exit, known: true }
+    const exitInfo = {
+      cause: 'exit' as const,
+      ...exit,
+      known: true,
+      leaderExitedAt: this.now(),
+    }
     // Record leader exit before leaving `children` so `poll()` never races and drops exit status.
     this.pendingExits.set(entry.id, exitInfo)
     const table = await this.readProcessTable()
@@ -1220,17 +1330,31 @@ export class Engine {
     const sink: TapSink = {
       ensureObserver: async (nativeSessionId) => {
         if (!registerObserver) return null
-        const registered = await registerObserver({
-          executionId,
-          adapterInstanceId: executionId,
-          externalSessionId: nativeSessionId,
-          harnessKey: tap.harness,
-          harnessVersion: tap.harnessVersion,
-          projectId: tap.projectId,
-        })
-        if (!registered) return null
-        this.observers.set(entry.id, registered.id)
-        return { observerId: registered.id }
+        let registered: { id: string } | { refused: string } | null
+        try {
+          registered = await registerObserver({
+            executionId,
+            adapterInstanceId: executionId,
+            externalSessionId: nativeSessionId,
+            harnessKey: tap.harness,
+            harnessVersion: tap.harnessVersion,
+            projectId: tap.projectId,
+          })
+        } catch (error) {
+          const reason = error instanceof Error ? error.message : String(error)
+          await this.markObserverRefused(entry, reason)
+          return null
+        }
+        if (registered && 'id' in registered) {
+          this.observers.set(entry.id, registered.id)
+          await this.markObserverRegistered(entry)
+          return { observerId: registered.id }
+        }
+        await this.markObserverRefused(
+          entry,
+          registered && 'refused' in registered ? registered.refused : null
+        )
+        return null
       },
       enqueue: async (observerId, events) => {
         await this.options.outbox.enqueue(
@@ -1425,13 +1549,18 @@ export class Engine {
           now: Math.floor(now / 1000),
           buckets: createBucketMap(readBucketOverrides(this.options.homeDir)),
         })
-        if (parsed.class === 'quota' || parsed.class === 'auth') {
+        if (
+          (parsed.class === 'quota' || parsed.class === 'auth') &&
+          !isEight76RefusalLine(parsed.evidence)
+        ) {
           this.startupEvidence.set(entry.id, parsed)
           const classification = classifyExit({
             exitCode: 1,
             signal: null,
             exitKnown: true,
             connected: this.connected.has(entry.id),
+            observerRefused: Boolean(entry.observerRefused),
+            diedDuringStartup: true,
             managed: true,
             outputTail: tail,
             reportResult: null,
@@ -1475,16 +1604,52 @@ export class Engine {
           )
           continue
         }
-        if (this.stoppingEntries.has(entry.id))
+        let pending = this.pendingExits.get(entry.id)
+        if (!pending) {
+          const leaderAlive =
+            members.some(
+              (proc) =>
+                proc.pid === entry.pid &&
+                (entry.startTime === null || proc.startTime === entry.startTime)
+            ) || (await isProcessAlive(entry.pid, entry.startTime))
+          if (!leaderAlive) {
+            pending = { cause: 'exit', known: false, leaderExitedAt: now }
+            this.pendingExits.set(entry.id, pending)
+          }
+        }
+        if (this.stoppingEntries.has(entry.id)) {
+          if (this.leftoverStopped.has(entry.id))
+            this.recordLeftoverProcesses(entry, members)
           await this.stopTick(entry, members, now, table)
+        } else if (
+          pending &&
+          now - pending.leaderExitedAt >= this.timing.leftoverGraceMs
+        ) {
+          const stopped = this.recordLeftoverProcesses(entry, members)
+          this.options.log(
+            `stopping leftover processes for ${entry.id} after ${this.timing.leftoverGraceMs}ms grace period: ${formatLeftoverProcessesList(stopped)}`
+          )
+          await this.beginStop(entry)
+        }
       }
       if (
         entry.deadlineAt &&
         now >= entry.deadlineAt &&
         !this.intents.has(entry.id)
       ) {
-        this.intents.set(entry.id, { cause: 'max-runtime', detail: null })
-        await this.beginStop(entry)
+        if (this.pendingExits.has(entry.id)) {
+          if (!this.stoppingEntries.has(entry.id)) {
+            const members = await this.liveMembers(entry, table, true)
+            const stopped = this.recordLeftoverProcesses(entry, members)
+            this.options.log(
+              `stopping leftover processes for ${entry.id} at maxRuntimeMs: ${formatLeftoverProcessesList(stopped)}`
+            )
+            await this.beginStop(entry)
+          }
+        } else {
+          this.intents.set(entry.id, { cause: 'max-runtime', detail: null })
+          await this.beginStop(entry)
+        }
       }
       if (entry.managed) await this.watchStartup(entry, now)
       if (entry.executionId && entry.launch?.reportPath && !entry.reportReadyAt)
@@ -1538,8 +1703,12 @@ export class Engine {
     const last = this.pollingStartup.get(entry.id) ?? 0
     if (now - last < this.timing.startupPollMs) return
     this.pollingStartup.set(entry.id, now)
-    const status = (await this.options.api()?.session(entry.executionId))
-      ?.processStatus
+    const status = (
+      await this.options
+        .api()
+        ?.session(entry.executionId)
+        .catch(() => null)
+    )?.processStatus
     if (status === 'connected' || status === 'running') {
       this.connected.add(entry.id)
       return
@@ -1614,6 +1783,10 @@ export class Engine {
       return
     this.clearStop(entry.id)
     this.pendingExits.delete(entry.id)
+    const stoppedMap = this.leftoverStopped.get(entry.id)
+    this.leftoverStopped.delete(entry.id)
+    const leftoverProcessesStopped =
+      stoppedMap && stoppedMap.size > 0 ? [...stoppedMap.values()] : undefined
     this.trackedDescendants.delete(entry.id)
     this.envChecked.delete(entry.id)
     const intent = this.intents.get(entry.id)
@@ -1624,6 +1797,7 @@ export class Engine {
       known: exit.known ?? false,
       cause: exit.cause === 'exit' && intent ? intent.cause : exit.cause,
       detail: exit.detail ?? intent?.detail ?? null,
+      ...(leftoverProcessesStopped ? { leftoverProcessesStopped } : {}),
     }
     await this.record({
       type: 'process.exited',
@@ -1742,6 +1916,12 @@ export class Engine {
         workerReport !== null ||
         session?.processStatus === 'connected' ||
         session?.processStatus === 'running',
+      observerRefused: Boolean(entry.observerRefused),
+      diedDuringStartup:
+        !this.sawHarnessEvent.has(entry.id) &&
+        exit.at - (entry.spawnedAt ?? entry.registeredAt) <=
+          this.timing.startupWindowMs &&
+        ((exit.code !== null && exit.code !== 0) || exit.signal !== null),
       managed: entry.managed,
       outputTail: outputTail ?? '',
       reportResult: workerReport?.result ?? null,
@@ -1862,6 +2042,26 @@ export class Engine {
       const artifacts = await this.options
         .sessionArtifacts?.(entry, session)
         .catch(() => null)
+      const leftoverProcesses = exit.leftoverProcessesStopped
+      const leftoverNote = leftoverProcesses?.length
+        ? formatLeftoverProcessesNote(leftoverProcesses)
+        : null
+      const baseEndDetail =
+        classification.quota?.limitText ?? classification.endDetail
+      const finalEndDetail = leftoverNote
+        ? baseEndDetail
+          ? `${baseEndDetail} ${leftoverNote}`
+          : leftoverNote
+        : baseEndDetail
+      const metadata: Record<string, unknown> = {
+        ...(artifacts ?? {}),
+        ...(leftoverProcesses?.length
+          ? {
+              leftoverProcessesStopped: leftoverProcesses,
+              leftoverProcessesNote: leftoverNote,
+            }
+          : {}),
+      }
       await outbox.enqueue(
         `ru:${executionId}:${classification.runtimeStatus}`,
         executionId,
@@ -1872,7 +2072,7 @@ export class Engine {
             exitCode: exit.known ? exit.code : null,
             ...(exit.signal ? { signal: exit.signal } : {}),
             endReason: classification.endReason,
-            endDetail: classification.endDetail,
+            endDetail: finalEndDetail,
             endClass: classification.endClass,
             endNotice: formatEndNotice({
               classification,
@@ -1893,19 +2093,16 @@ export class Engine {
               reportWritten: !!workerReport || !!reportReady,
               outputTail: entry.launch?.tap ? '' : (outputTail ?? ''),
               attempts: entry.startupAttempts,
+              leftoverProcesses,
             }),
             ...(classification.quota
               ? {
                   quotaResetAt: classification.quota.resetAt,
-                  endDetail:
-                    classification.quota.limitText ?? classification.endDetail,
                 }
               : {}),
             ...(reportReady ? { reportReady } : {}),
             scopeViolations: [...scope.outsideScope, ...scope.forbidden],
-            ...(artifacts && Object.keys(artifacts).length > 0
-              ? { metadata: artifacts }
-              : {}),
+            ...(Object.keys(metadata).length > 0 ? { metadata } : {}),
           },
         }
       )
@@ -1919,17 +2116,12 @@ export class Engine {
           body: {
             outcome: classification.outcome,
             summary: classification.endReason
-              ? formatEndReason(
-                  classification.endReason,
-                  classification.endDetail
-                )
-              : 'Process ended',
+              ? formatEndReason(classification.endReason, finalEndDetail)
+              : leftoverNote ?? 'Process ended',
             ...(classification.endReason
               ? { endReason: classification.endReason }
               : {}),
-            ...(classification.endDetail
-              ? { endDetail: classification.endDetail }
-              : {}),
+            ...(finalEndDetail ? { endDetail: finalEndDetail } : {}),
             changedPaths: (changes?.paths ?? []).slice(0, 500),
           },
         })
@@ -2000,6 +2192,9 @@ export class Engine {
       cwd: entry.cwd,
       startedAt: entry.spawnedAt ?? entry.registeredAt,
       runtimeStatus: entry.runtimeStatus,
+      ...(entry.observerRefused && entry.phase === 'running'
+        ? { unobserved: true }
+        : {}),
       endReason: entry.endReason,
       reportId: entry.reportId ?? entry.recoveryReportId,
     }

@@ -23,14 +23,26 @@ export type ChildStatus = {
 }
 
 const SYNTHETIC_TITLE = /^Recovery report \(synthetic\)/
-const RUNNING = new Set(['pending', 'starting', 'connected', 'running'])
+const RUNNING = new Set([
+  'pending',
+  'starting',
+  'connected',
+  'running',
+  'running (unobserved)',
+])
 
 export function childStatusOf(session: AgentSession): ChildStatus {
   const harness = session.identity.harness.value
   const model = session.identity.model.value
+  const rawStatus = session.processStatus ?? session.state
+  const status =
+    rawStatus === 'running' &&
+    session.runtime?.metadata?.unobserved === true
+      ? 'running (unobserved)'
+      : rawStatus
   return {
     taskId: session.assignment?.task?.id ?? session.id,
-    status: session.processStatus ?? session.state,
+    status,
     route: harness && model ? `${harness}/${model}` : harness,
     briefKey: session.assignment?.brief?.id ?? null,
     startedAt: Date.parse(session.startedAt),

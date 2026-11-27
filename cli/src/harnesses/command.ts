@@ -36,6 +36,23 @@ export type DelegatedCommandOptions = {
   args?: readonly string[]
 }
 
+export const TRUSTED_ACCESS_FLAGS: Partial<Record<HarnessId, string>> = {
+  claude: '--dangerously-skip-permissions',
+  codex: '--dangerously-bypass-approvals-and-sandbox',
+}
+
+/**
+ * Headless Claude and Codex workers have no human attached to approve writes,
+ * so headless launches always run with trusted write access.
+ */
+export function headlessAccessFor(
+  harness: HarnessId,
+  access?: 'standard' | 'trusted'
+): 'standard' | 'trusted' {
+  if (TRUSTED_ACCESS_FLAGS[harness]) return 'trusted'
+  return access ?? 'standard'
+}
+
 function hasFlagOption(
   args: readonly string[] | undefined,
   flag: string
@@ -98,18 +115,17 @@ export function buildDelegatedHarnessCommand(
         `${spec.harness} does not support effort selection`
       )
   }
+  const extraArgs = commandOptions?.args
   if (spec.access === 'trusted') {
-    if (spec.harness === 'codex')
-      options.push('--dangerously-bypass-approvals-and-sandbox')
-    else if (spec.harness === 'claude')
-      options.push('--dangerously-skip-permissions')
-    else
+    const trustedFlag = TRUSTED_ACCESS_FLAGS[spec.harness]
+    if (!trustedFlag) {
       throw new DelegationCommandError(
         'ACCESS_MODE_UNSUPPORTED',
         `${spec.harness} cannot represent trusted access`
       )
+    }
+    if (!hasFlagOption(extraArgs, trustedFlag)) options.push(trustedFlag)
   }
-  const extraArgs = commandOptions?.args
   const tapFlags = hasFlagOption(extraArgs, '--output-format')
     ? omitFlagOption(profile.tap.flags, '--output-format')
     : profile.tap.flags

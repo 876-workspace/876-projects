@@ -20,6 +20,10 @@ export type ExitFacts = {
   exitKnown: boolean
   /** Whether the child ever reported `connected` or `running`. */
   connected: boolean
+  /** Observer registration was refused by 876 while the managed process was alive. */
+  observerRefused?: boolean
+  /** Managed process exited with failure before running past startup. */
+  diedDuringStartup?: boolean
   /** Only managed processes can fail to start; watched ones are already running. */
   managed: boolean
   outputTail: string
@@ -122,8 +126,18 @@ export function classifyExit(facts: ExitFacts): ExitClassification {
       endClass: 'killed',
       quota: null,
     }
-  const runtimeStatus =
-    facts.managed && !facts.connected ? 'startup_failed' : 'exited'
+  const neverStarted =
+    facts.exitKnown && facts.exitCode === null && facts.signal === null
+  const failedExit =
+    facts.exitKnown &&
+    ((facts.exitCode !== null && facts.exitCode !== 0) || facts.signal !== null)
+  const startupFailed =
+    facts.managed &&
+    !facts.connected &&
+    (neverStarted ||
+      !facts.observerRefused ||
+      (failedExit && facts.diedDuringStartup === true))
+  const runtimeStatus = startupFailed ? 'startup_failed' : 'exited'
   if (facts.oomKilled && facts.exitKnown && facts.signal === 'SIGKILL')
     return {
       outcome: 'failed',

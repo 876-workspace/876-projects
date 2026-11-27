@@ -341,12 +341,57 @@ export const ACTIVE_LINE = (
   briefId?: string
 ) =>
   briefId
-    ? `876 session ${id} is active as a delegated worker on Brief ${briefId}. Start with projects_context with brief "${briefId}"; finish with the execution.report workflow, then projects_session end.`
+    ? `876 session ${id} is active as a delegated worker on Brief ${briefId}. Start with projects_context with brief "${briefId}"; finish with the execution.report workflow, then projects_session end. If 876 refuses a call or is unavailable, keep working and note the problem in your report.`
     : parentExecutionId
-      ? `876 session ${id} is active as a delegated worker for session ${parentExecutionId}. Your task is in your prompt; finish with the execution.report workflow, then projects_session end.`
+      ? `876 session ${id} is active as a delegated worker for session ${parentExecutionId}. Your task is in your prompt; finish with the execution.report workflow, then projects_session end. If 876 refuses a call or is unavailable, keep working and note the problem in your report.`
       : `876 session ${id} is active; your todo updates sync automatically. End with projects_session end.`
 
 export { GUIDANCE_NUDGE }
+
+const LOCAL_BUG_ERRORS = [TypeError, ReferenceError, RangeError, SyntaxError]
+
+/**
+ * Hook calls to 876 never stop a worker: a refused or failed call is recorded in
+ * `hook-errors.log` (once per message per hook run) and the hook carries on.
+ * Errors that are bugs in this code are logged with their stack and rethrown.
+ */
+async function tolerate876<T>(
+  homeDir: string,
+  call: string,
+  work: () => Promise<T>,
+  fallback: T
+): Promise<T> {
+  try {
+    return await work()
+  } catch (error) {
+    const bug = LOCAL_BUG_ERRORS.some((type) => error instanceof type)
+    await recordHookError(homeDir, call, error, bug)
+    if (bug) throw error
+    return fallback
+  }
+}
+
+const recordedHookErrors = new Set<string>()
+
+async function recordHookError(
+  homeDir: string,
+  call: string,
+  error: unknown,
+  localBug: boolean
+): Promise<void> {
+  const text =
+    localBug && error instanceof Error
+      ? (error.stack ?? error.message)
+      : error instanceof Error
+        ? error.message
+        : String(error)
+  const key = text
+  if (recordedHookErrors.has(key)) return
+  recordedHookErrors.add(key)
+  const line = `${new Date().toISOString()} ${localBug ? 'local bug in hook' : '876 call failed'} (${call}): ${text.replace(/\s*\n\s*/g, ' | ')}\n`
+  await appendFile(`${homeDir}/hook-errors.log`, line).catch(() => undefined)
+}
+
 
 export interface HookDeps {
   homeDir: string
@@ -909,7 +954,12 @@ async function handle(
               }
             )
         }
-        await ensureSession(title, parentInput(lineage.parent))
+        await tolerate876(
+          homeDir,
+          'ensureSession',
+          () => ensureSession(title, parentInput(lineage.parent)),
+          undefined
+        )
       }
       await save()
       const parent = state.parentNativeId
@@ -919,8 +969,20 @@ async function handle(
         return ''
       // Connection establishment discovers identity; only work creates presence.
       if (parent?.sessionId)
-        await ensureSession('Delegated work', { sessionId: parent.sessionId })
-      if (api && state.sessionId) await api.connected(state.sessionId)
+        await tolerate876(
+          homeDir,
+          'ensureSession',
+          () =>
+            ensureSession('Delegated work', { sessionId: parent.sessionId! }),
+          undefined
+        )
+      if (api && state.sessionId)
+        await tolerate876(
+          homeDir,
+          'connected',
+          () => api.connected(state.sessionId!),
+          undefined
+        )
       // Managed delegations already have an owning process in the supervising daemon;
       // never register a hook caller (or nested harness subprocess) as an observed watcher.
       const startTime =
@@ -946,9 +1008,15 @@ async function handle(
         })
       }
       if (api && state.sessionId)
-        await api.update(state.sessionId, {
-          identity: identityOf(harness, state),
-        })
+        await tolerate876(
+          homeDir,
+          'update',
+          () =>
+            api.update(state.sessionId!, {
+              identity: identityOf(harness, state),
+            }),
+          undefined
+        )
       return contextOutput(
         harness,
         event.kind,
@@ -1267,18 +1335,29 @@ async function handle(
           state.sessionId &&
           !(harnessPid && (await daemonWatchesPid(deps, harnessPid)))
         )
-          await api.recover(state.sessionId, deps.env.PWD ?? process.cwd())
+          await tolerate876(
+            homeDir,
+            'recover',
+            () => api.recover(state.sessionId!, deps.env.PWD ?? process.cwd()),
+            undefined
+          )
         const ids = [...Object.values(state.children ?? {})]
         // The delegated launcher owns the process exit outcome and token revocation.
         if (state.sessionId && !deps.env.PROJECTS_DELEGATION_TOKEN)
           ids.push(state.sessionId)
         await Promise.all(
           ids.map(async (id) => {
-            if (await api.isOpen(id))
-              await api.end(id, {
-                outcome: 'completed',
-                summary: 'Session ended',
-              })
+            if (await tolerate876(homeDir, 'isOpen', () => api.isOpen(id), false))
+              await tolerate876(
+                homeDir,
+                'end',
+                () =>
+                  api.end(id, {
+                    outcome: 'completed',
+                    summary: 'Session ended',
+                  }),
+                undefined
+              )
           })
         )
       }

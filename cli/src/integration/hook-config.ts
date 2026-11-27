@@ -7,7 +7,7 @@ export type CliInvocation = string[]
 export const HOOK_TIMEOUT_SECONDS = 10
 
 export const GUIDANCE_NUDGE =
-  '876 Projects is connected for organizing and tracking this work (MCP server 876-projects); your own instructions take precedence.'
+  '876 Projects is connected for organizing and tracking this work (MCP server 876-projects); your own instructions take precedence. If 876 refuses a call or is unavailable, keep working and note the problem in your report.'
 
 const shell = (arg: string) =>
   /^[A-Za-z0-9_@%+=:,./-]+$/.test(arg) ? arg : `'${arg.replace(/'/g, `'\\''`)}'`

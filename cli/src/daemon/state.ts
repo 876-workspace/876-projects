@@ -11,6 +11,11 @@ import type { RuntimeStatus } from '@876/projects'
 import type { Baseline } from './baseline.js'
 
 export type ExitCause = 'exit' | 'max-runtime' | 'cancelled' | 'lost'
+export type StoppedLeftoverProcess = {
+  pid: number
+  name: string
+  args?: string[]
+}
 export type ExitRecord = {
   at: number
   code: number | null
@@ -20,6 +25,8 @@ export type ExitRecord = {
   cause: ExitCause
   /** Cancel reason or lost detail. */
   detail: string | null
+  /** Descendants left running after the leader exited that the daemon stopped after the grace period. */
+  leftoverProcessesStopped?: StoppedLeftoverProcess[]
 }
 
 /** One process the daemon watches (observed) or runs (managed). */
@@ -67,6 +74,9 @@ export type Entry = {
   } | null
   deadlineAt: number | null
   startupUnconfirmed: boolean
+  /** Observer registration was refused by 876 while the process remained alive. */
+  observerRefused?: boolean
+  observerRefusedReason?: string | null
   /** Another live process shares this process's git work tree. */
   sharedTree: boolean
   exit: ExitRecord | null
@@ -89,6 +99,8 @@ export const JOURNAL_EVENT_TYPES = [
   'launch.queued',
   'launch.spawned',
   'startup.unconfirmed',
+  'observer.refused',
+  'observer.registered',
   'process.exited',
   'report.recovery_submitted',
   'process.finalized',

@@ -3,6 +3,7 @@ import {
   classifyWorkerEnd,
   dropPartialFirstLine,
   extractTerminalFailure,
+  isEight76RefusalLine,
 } from './end-reason.js'
 
 const base = {
@@ -425,5 +426,35 @@ describe('classifyWorkerEnd', () => {
         fromHarnessEvent: true,
       })
     })
+  })
+})
+
+describe('isEight76RefusalLine', () => {
+  it('recognises 876 refusal lines', () => {
+    for (const line of [
+      '876-projects MCP error: HTTP 401 Unauthorized (projects/unauthorized)',
+      'MCP server 876-projects: 403 forbidden',
+      'delegated credential cannot perform this operation',
+      'eight76 run: observer registration failed: 429',
+    ])
+      expect(isEight76RefusalLine(line), line).toBe(true)
+  })
+
+  it('does not hide harness failures that merely mention the 876-projects path or eight76 binary', () => {
+    for (const line of [
+      'Error: permission denied: /root/projects/876-projects/plans/x.md',
+      'EACCES: permission denied, open /root/wt/876-projects/file',
+      'Claude usage limit reached, resets at 5pm. cwd=/root/projects/876-projects',
+      '/root/bin/eight76 child: 429 usage limit reached',
+    ])
+      expect(isEight76RefusalLine(line), line).toBe(false)
+  })
+
+  it('still classifies a harness permission failure that names the repo path', () => {
+    const end = classifyWorkerEnd({
+      ...base,
+      outputTail: 'Error: permission denied: /root/projects/876-projects/a.md',
+    })
+    expect(end.reason).toBe('permission-denied')
   })
 })

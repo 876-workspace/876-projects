@@ -178,4 +178,86 @@ describe('daemon commands', () => {
       }
     }
   })
+
+  it('shows a live managed worker whose observer registration was refused as running (unobserved) in daemon status and children', async () => {
+    await daemon?.stop()
+    daemon = null
+
+    const refusingApi: DaemonApi = {
+      session: async () => null,
+      reports: async () => [],
+      briefScope: async () => null,
+      deliver: async () => ({ ok: true }),
+    }
+    const fakeDelegationApi = {
+      organizationId: 'org_1',
+      launch: {
+        registerObserver: async () => ({
+          data: null,
+          error: '403 Forbidden: delegated credential refused',
+        }),
+        revokeObserverCredential: async () => ({ data: { ok: true }, error: null }),
+      },
+    }
+    daemon = await runDaemon({
+      homeDir: home,
+      env: { PROJECTS_DAEMON_DIR: join(home, 'daemon') },
+      version: 'test',
+      api: () => refusingApi,
+      delegationApi: fakeDelegationApi as never,
+      timing: { pollMs: 40, reportWaitMs: 0, reportPollMs: 10 },
+      readMeminfo: async () => 'MemAvailable: 8388608 kB',
+    })
+
+    const { createDaemonClient, daemonPaths } =
+      await import('@876/projects/agent-daemon')
+    const client = createDaemonClient(
+      daemonPaths(home, { PROJECTS_DAEMON_DIR: join(home, 'daemon') }).socket
+    )
+    // Emit one Claude stream-json event and keep running so TapRunner attempts observer registration.
+    await client.call('launch', {
+      executionId: 'agex_unobs',
+      parentExecutionId: 'agex_p',
+      command: [
+        process.execPath,
+        '-e',
+        'console.log(JSON.stringify({type:"system",subtype:"init",session_id:"sid-unobs"})); setInterval(() => {}, 1000)',
+      ],
+      env: {},
+      cwd: home,
+      harness: 'claude',
+      tap: {
+        harness: 'claude',
+        harnessVersion: null,
+        organizationId: 'org_1',
+        projectId: 'prj_1',
+        level: 'lifecycle',
+        nativeSessionId: 'sid-unobs',
+      },
+    })
+
+    await vi.waitFor(
+      async () => {
+        const st = await client.call('status', {})
+        const proc = st.processes.find((p) => p.executionId === 'agex_unobs')
+        expect(proc).toMatchObject({
+          phase: 'running',
+          unobserved: true,
+        })
+      },
+      { timeout: 6000 }
+    )
+
+    lines = []
+    expect(await commandDaemon(host(), out, ['status'])).toBe(0)
+    expect(lines.join('\n')).toContain('agex_unobs managed running (unobserved)')
+
+    lines = []
+    expect(await commandChildren(host(), out, ['--parent', 'agex_p'])).toBe(0)
+    expect(lines.join('\n')).toContain('running (unobserved)')
+    expect(lines.join('\n')).not.toContain('startup_failed')
+
+    await commandCancel(host(), out, ['agex_unobs', '--reason', 'done'])
+    await commandWait(host(), out, ['agex_unobs', '--timeout', '5000'])
+  }, 15_000)
 })

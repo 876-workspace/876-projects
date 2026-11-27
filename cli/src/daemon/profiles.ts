@@ -13,6 +13,7 @@ import {
 import { formatModelSelector, type BriefSize } from '@876/projects/preferences'
 import type { HostEnvironment } from '../env.js'
 import type { HarnessId } from '../harness.js'
+import { TRUSTED_ACCESS_FLAGS } from '../harnesses/command.js'
 import { isValidModelToken } from '../model-token.js'
 import { resolveProfileAccount } from './accounts.js'
 import { createBucketMap, type BucketMap } from './buckets.js'
@@ -140,6 +141,15 @@ export async function getProfile(
   return config.profiles[name] ?? null
 }
 
+export function checkStandardAccessWarning(
+  entry: Pick<LaunchProfileEntry, 'harness' | 'access' | 'runtime'>
+): string | null {
+  if (entry.runtime === 't3') return null
+  const trustedFlag = TRUSTED_ACCESS_FLAGS[entry.harness]
+  if (!trustedFlag || entry.access === 'trusted') return null
+  return `Warning: ${entry.harness} profile uses standard access (writes require interactive approval). Pass --access trusted to allow writes without approval (headless eight76 run launches pass ${trustedFlag} automatically).`
+}
+
 export async function addProfile(
   env: HostEnvironment,
   name: string,
@@ -147,6 +157,8 @@ export async function addProfile(
 ): Promise<string[]> {
   const validated = launchProfileEntrySchema.parse(entry)
   const warnings = checkSecretLookingEnv(validated.env)
+  const accessWarning = checkStandardAccessWarning(validated)
+  if (accessWarning) warnings.push(accessWarning)
   const config = await readProfilesConfig(env)
   config.profiles[name] = validated
   await writeProfilesConfig(env, config)

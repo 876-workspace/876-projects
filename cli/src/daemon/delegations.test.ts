@@ -291,7 +291,7 @@ describe('buildWorkerPreamble', () => {
         'Work in /path/to/project. Do not commit, push, switch branches, stash or reset. Run formatters and lint fixes only on files you changed.\n' +
         "Keep your plan in your harness's native todo tool (TodoWrite, update_plan, update_steps, write_todos or todowrite) as you go; hooks sync it to 876.\n" +
         'Before you stop for any reason, call the execution.report workflow (status final, or partial naming the blocker), then projects_session end.\n' +
-        'If the 876 tools are unavailable, do the work anyway and end your reply with a report: what changed, each check as command, result, and observed or not run, and what is left.'
+        'If 876 refuses a call or its tools are unavailable, do the work anyway, note the 876 problem in your report, and end your reply with a report: what changed, each check as command, result, and observed or not run, and what is left.'
     )
   })
 
@@ -1269,6 +1269,193 @@ if (args.includes('gpt-5.4')) {
         cwd: work,
       })
       expect(launchedTaps[3]).toMatchObject({ level: 'tool-metadata' })
+    })
+
+    it('tells delegated workers in preamble to keep working and note the problem when 876 refuses a call', () => {
+      const preamble = buildWorkerPreamble({
+        brief: {
+          key: 'PRJ-181',
+          title: 'Do work',
+          id: 'brf_181',
+          objective: 'Ship changes',
+          scopePaths: [],
+          forbiddenPaths: [],
+        },
+        cwd: '/work',
+      })
+      expect(preamble).toMatch(/refus/i)
+      expect(preamble).toMatch(/report/i)
+    })
+
+    it('logs a refused observer registration once per worker and retries quietly with backoff', async () => {
+      let currentTime = 1_700_000_000
+      const logs: string[] = []
+      let capturedTapRuntime:
+        | {
+            registerObserver?: (
+              input: Record<string, unknown>
+            ) => Promise<unknown>
+          }
+        | undefined
+      const fakeEngine = {
+        launch: vi.fn(
+          async (
+            _params: unknown,
+            tapRuntime?: {
+              registerObserver?: (
+                input: Record<string, unknown>
+              ) => Promise<unknown>
+            }
+          ) => {
+            capturedTapRuntime = tapRuntime
+            return { accepted: true, state: 'running' as const, warnings: [] }
+          }
+        ),
+      } as unknown as Engine
+
+      await writeProfilesConfig({ homeDir: home } as HostEnvironment, {
+        profiles: {
+          claude_refused: { harness: 'claude', model: 'sonnet' },
+        },
+      })
+
+      let attempts = 0
+      const fake = fakeApi([{ ...initial, rawProfile: 'claude_refused' }])
+      const registerMock = vi.fn(async () => {
+        attempts += 1
+        if (attempts <= 2) {
+          return {
+            data: null,
+            error: `403 Forbidden: delegated credential refused (req_${attempts})`,
+          }
+        }
+        return ok({ id: 'obs_recovered' })
+      })
+      fake.api.launch.registerObserver =
+        registerMock as unknown as typeof fake.api.launch.registerObserver
+
+      await startDelegation({
+        api: fake.api,
+        engine: fakeEngine,
+        homeDir: home,
+        env,
+        now: () => currentTime,
+        log: (msg) => logs.push(msg),
+        usage: hermeticUsage(fake),
+        probes: { ...PROBES, listModels: async () => ['sonnet'] },
+        executionId: 'exec_initial',
+        cwd: work,
+      })
+
+      expect(capturedTapRuntime?.registerObserver).toBeDefined()
+      const input = {
+        executionId: 'exec_initial',
+        adapterInstanceId: 'exec_initial',
+        externalSessionId: 'ext-1',
+        harnessKey: 'claude',
+        harnessVersion: '1.0.0',
+        projectId: 'prj_test',
+      }
+
+      // First call fails and logs once with the reason.
+      await capturedTapRuntime!.registerObserver!(input)
+      expect(registerMock).toHaveBeenCalledTimes(1)
+      const observerWarnings = () =>
+        logs.filter((line) => line.includes('observer registration failed'))
+      expect(observerWarnings()).toHaveLength(1)
+      expect(observerWarnings()[0]).toContain('403 Forbidden')
+
+      // 2s later: still in 5s backoff — must NOT hit 876 or log again.
+      currentTime += 2
+      await capturedTapRuntime!.registerObserver!(input)
+      currentTime += 2
+      await capturedTapRuntime!.registerObserver!(input)
+      expect(registerMock).toHaveBeenCalledTimes(1)
+      expect(observerWarnings()).toHaveLength(1)
+
+      // 6s total: 5s backoff expired -> retries quietly (still refused, no second log), next backoff is 10s.
+      currentTime += 2
+      await capturedTapRuntime!.registerObserver!(input)
+      expect(registerMock).toHaveBeenCalledTimes(2)
+      expect(observerWarnings()).toHaveLength(1)
+
+      // 6s after second failure: still within 10s backoff -> skipped quietly.
+      currentTime += 6
+      await capturedTapRuntime!.registerObserver!(input)
+      expect(registerMock).toHaveBeenCalledTimes(2)
+
+      // 11s after second failure: retries quietly and succeeds.
+      currentTime += 5
+      const recovered = await capturedTapRuntime!.registerObserver!(input)
+      expect(registerMock).toHaveBeenCalledTimes(3)
+      expect(recovered).toMatchObject({ id: 'obs_recovered' })
+      expect(observerWarnings()).toHaveLength(1)
+    })
+
+    it('passes trusted write-access flags for headless Claude and Codex profiles even with standard access', async () => {
+      const capturedCommands: string[][] = []
+      const logged: string[] = []
+      const fakeEngine = {
+        launch: vi.fn(async (params: { command: string[] }) => {
+          capturedCommands.push(params.command)
+          return { accepted: true, state: 'running' as const, warnings: [] }
+        }),
+      } as unknown as Engine
+
+      await writeProfilesConfig({ homeDir: home } as HostEnvironment, {
+        profiles: {
+          claude_std: {
+            harness: 'claude',
+            model: 'sonnet',
+            access: 'standard',
+          },
+          codex_std: {
+            harness: 'codex',
+            model: 'gpt-5.4',
+            access: 'standard',
+          },
+          claude_dup: {
+            harness: 'claude',
+            model: 'sonnet',
+            access: 'standard',
+            args: ['--dangerously-skip-permissions'],
+          },
+        },
+      })
+
+      for (const [index, profileName] of [
+        'claude_std',
+        'codex_std',
+        'claude_dup',
+      ].entries()) {
+        const fake = fakeApi([
+          { ...initial, id: `exec_${index}`, rawProfile: profileName },
+        ])
+        const res = await startDelegation({
+          api: fake.api,
+          engine: fakeEngine,
+          homeDir: home,
+          env,
+          usage: hermeticUsage(fake),
+          probes: { ...PROBES, listModels: async () => ['sonnet', 'gpt-5.4'] },
+          executionId: `exec_${index}`,
+          cwd: work,
+          log: (line: string) => logged.push(line),
+        })
+        expect(res).toMatchObject({ ok: true })
+      }
+
+      expect(logged.filter((line) => /raised to trusted/.test(line))).toHaveLength(3)
+
+      expect(capturedCommands[0]).toContain('--dangerously-skip-permissions')
+      expect(capturedCommands[1]).toContain(
+        '--dangerously-bypass-approvals-and-sandbox'
+      )
+      expect(
+        capturedCommands[2]!.filter(
+          (arg) => arg === '--dangerously-skip-permissions'
+        )
+      ).toHaveLength(1)
     })
   })
 })

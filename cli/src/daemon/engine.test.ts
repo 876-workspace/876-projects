@@ -1537,4 +1537,238 @@ describe('PROJ-180: Execution ends only when its process and descendants exit', 
       }
     }
   })
+
+  it('never kills a managed worker over an 876 Projects auth/refusal message in its startup log', async () => {
+    const { engine, outbox } = await createEngine()
+    const doneFile = join(cwd, 'completed-after-876-refusal.txt')
+    const script = [
+      `console.error('876-projects MCP error: HTTP 401 Unauthorized (projects/unauthorized): delegated token invalid');`,
+      `setTimeout(() => { require('node:fs').writeFileSync(${JSON.stringify(doneFile)}, 'finished'); process.exit(0); }, 250);`,
+    ].join(' ')
+    await launch(engine, outbox, [process.execPath, '-e', script], {
+      harness: 'claude',
+      model: 'sonnet',
+    })
+    const end = await until(ended, 5000)
+    expect(existsSync(doneFile)).toBe(true)
+    expect(end).toMatchObject({
+      runtimeStatus: 'exited',
+      endClass: 'ok',
+      exitCode: 0,
+    })
+  })
+
+  it('reports a live managed worker whose observer registration was refused as running (unobserved) and exits cleanly as exited, not startup_failed', async () => {
+    const unobservedApi = (): DaemonApi =>
+      ({
+        async session() {
+          return {
+            children: [],
+            currentTask: null,
+            note: null,
+            lastActivityAt: null,
+            processStatus: 'starting',
+            endedAt: null,
+            state: 'active',
+          } as unknown as AgentSession
+        },
+        async reports() {
+          return []
+        },
+        async briefScope() {
+          return { scopePaths: [], forbiddenPaths: [] }
+        },
+      }) as unknown as DaemonApi
+
+    const registerObserver = vi.fn(async () => null)
+    const { engine, outbox } = await createEngine({
+      api: unobservedApi,
+      tap: {
+        pollMs: 25,
+        registerObserver,
+        handleHook: async () => {},
+      },
+    })
+    const releaseFile = join(cwd, 'release-unobserved.txt')
+    const workerCode = [
+      `const fs = require('node:fs');`,
+      `console.log(JSON.stringify({ type: 'system', subtype: 'init', session_id: 'sid-refused-1' }));`,
+      `const t = setInterval(() => { if (fs.existsSync(${JSON.stringify(releaseFile)})) { clearInterval(t); process.exit(0); } }, 20);`,
+    ].join(' ')
+
+    await launch(engine, outbox, [process.execPath, '-e', workerCode], {
+      harness: 'claude',
+      model: 'sonnet',
+      tap: {
+        harness: 'claude',
+        harnessVersion: null,
+        organizationId: 'org_1',
+        projectId: 'prj_1',
+        level: 'lifecycle',
+        nativeSessionId: 'sid-refused-1',
+      },
+    })
+
+    await until(() => {
+      const summary = engine
+        .processes()
+        .find((p) => p.executionId === 'exe_1') as
+        | (ReturnType<Engine['summary']> & { unobserved?: boolean })
+        | undefined
+      return summary?.unobserved ? summary : undefined
+    }, 6000)
+
+    await outbox.flush()
+    const summary = engine
+      .processes()
+      .find((p) => p.executionId === 'exe_1') as ReturnType<Engine['summary']> & {
+      unobserved?: boolean
+    }
+    expect(summary).toMatchObject({
+      phase: 'running',
+      runtimeStatus: 'running',
+      unobserved: true,
+    })
+    expect(
+      runtimeUpdates().some(
+        (u) =>
+          u.runtimeStatus === 'running' &&
+          (u.metadata as Record<string, unknown> | undefined)?.unobserved ===
+            true
+      )
+    ).toBe(true)
+    expect(ended()).toBeUndefined()
+
+    await writeFile(releaseFile, 'exit')
+    const end = await until(ended, 5000)
+    expect(end).toMatchObject({
+      runtimeStatus: 'exited',
+      endClass: 'ok',
+      exitCode: 0,
+    })
+  }, 15_000)
+
+  it('stops leftover descendants after the grace period with SIGTERM, preserves leader exit status, and notes stopped processes', async () => {
+    const logs: string[] = []
+    const { engine, outbox } = await createEngine({
+      log: (msg) => logs.push(msg),
+      timing: {
+        ...TIMING,
+        leftoverGraceMs: 180,
+      },
+    })
+    const readyFile = join(cwd, 'leftover-ready.txt')
+    const childCode = `require('node:fs').writeFileSync(${JSON.stringify(readyFile)}, String(process.pid)); setInterval(() => {}, 1000)`
+    const leaderCode = `require('node:child_process').spawn(process.execPath, ['-e', ${JSON.stringify(childCode)}], { stdio: 'ignore' }); process.exit(0)`
+
+    await launch(engine, outbox, [process.execPath, '-e', leaderCode])
+    const leaderPid = engine.state.entries['exec:exe_1']!.pid!
+    const leaderStart = engine.state.entries['exec:exe_1']!.startTime
+    const childPid = Number(
+      await until(() =>
+        existsSync(readyFile)
+          ? readFileSync(readyFile, 'utf8').trim() || undefined
+          : undefined
+      )
+    )
+    const childStart = (await processStartTime(childPid))!
+
+    try {
+      const leaderDeadline = Date.now() + 4000
+      while (
+        (await isProcessAlive(leaderPid, leaderStart)) &&
+        Date.now() < leaderDeadline
+      ) {
+        await pause(20)
+      }
+      expect(await isProcessAlive(leaderPid, leaderStart)).toBe(false)
+
+      // Still inside grace period: worker remains running and child is not yet stopped.
+      await pause(60)
+      expect(engine.state.entries['exec:exe_1']?.phase).toBe('running')
+      expect(await isProcessAlive(childPid, childStart)).toBe(true)
+      expect(ended()).toBeUndefined()
+
+      // After grace period expires: daemon stops the leftover child and ends with leader's exit status (0).
+      const end = await until(ended, 5000)
+      expect(await isProcessAlive(childPid, childStart)).toBe(false)
+      expect(end).toMatchObject({
+        runtimeStatus: 'exited',
+        endClass: 'ok',
+        exitCode: 0,
+      })
+      const meta = end.metadata as
+        | { leftoverProcessesStopped?: Array<{ pid: number; name: string }> }
+        | undefined
+      expect(meta?.leftoverProcessesStopped).toEqual(
+        expect.arrayContaining([expect.objectContaining({ pid: childPid })])
+      )
+      expect(String(end.endNotice ?? '')).toContain(String(childPid))
+      expect(String(end.endNotice ?? '')).toMatch(/left running/i)
+
+      const recoveryOp = delivered.find((op) => op.kind === 'report')
+      const recoveryBody = (recoveryOp?.body as { bodyMarkdown?: string })
+        ?.bodyMarkdown
+      expect(recoveryBody ?? '').toContain(String(childPid))
+      expect(recoveryBody ?? '').toMatch(/left running/i)
+      expect(logs.join('\n')).toContain(String(childPid))
+    } finally {
+      try {
+        process.kill(childPid, 'SIGKILL')
+      } catch {
+        /* Already stopped by daemon. */
+      }
+    }
+  }, 15_000)
+
+  it.runIf(process.platform === 'linux')(
+    'escalates leftover detached descendants to SIGKILL after killGraceMs and preserves non-zero leader exit status',
+    async () => {
+      const { engine, outbox } = await createEngine({
+        timing: {
+          ...TIMING,
+          leftoverGraceMs: 120,
+          killGraceMs: 150,
+        },
+      })
+      const readyFile = join(cwd, 'stubborn-leftover.pid')
+      const childCode = `process.on('SIGTERM', () => {}); require('node:fs').writeFileSync(${JSON.stringify(readyFile)}, String(process.pid)); setInterval(() => {}, 1000)`
+      const leaderCode = `const c = require('node:child_process').spawn(process.execPath, ['-e', ${JSON.stringify(childCode)}], { detached: true, stdio: 'ignore' }); c.unref(); process.exit(2)`
+
+      await launch(engine, outbox, [process.execPath, '-e', leaderCode], {
+        env: { PROJECTS_EXECUTION_ID: 'exe_1' },
+      })
+      const childPid = Number(
+        await until(() =>
+          existsSync(readyFile)
+            ? readFileSync(readyFile, 'utf8').trim() || undefined
+            : undefined
+        )
+      )
+      const childStart = (await processStartTime(childPid))!
+
+      try {
+        const end = await until(ended, 6000)
+        expect(await isProcessAlive(childPid, childStart)).toBe(false)
+        expect(end).toMatchObject({
+          runtimeStatus: 'exited',
+          endClass: 'crash',
+          exitCode: 2,
+        })
+        const meta = end.metadata as
+          | { leftoverProcessesStopped?: Array<{ pid: number; name: string }> }
+          | undefined
+        expect(meta?.leftoverProcessesStopped).toEqual(
+          expect.arrayContaining([expect.objectContaining({ pid: childPid })])
+        )
+      } finally {
+        try {
+          process.kill(childPid, 'SIGKILL')
+        } catch {
+          /* Already stopped by daemon. */
+        }
+      }
+    },
+    15_000
+  )
 })
