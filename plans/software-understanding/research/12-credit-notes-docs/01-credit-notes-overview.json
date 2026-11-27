@@ -1,0 +1,217 @@
+{
+  "project": "INV",
+  "units": [
+    {
+      "unitKey": "feature:invoice/credit-notes-overview",
+      "kind": "feature",
+      "title": "Credit notes overview",
+      "summary": "Reduce what a customer owes or grant reusable customer credit without editing an already-issued invoice or sales receipt.",
+      "fields": {
+        "sidebarLabel": "Overview",
+        "purpose": "A credit note is a formal sales document that reduces what a customer owes or creates reusable unused credit on their account. Issuing a credit note leaves the original issued invoice or sales receipt intact for your audit trail. Your team can apply open credit notes to unpaid invoices or return the remaining balance as a cash refund.",
+        "actors": [
+          "Finance staff who create, issue, apply, email, or void credit notes in 876 Invoice.",
+          "Approvers who review pending credit notes when an approval threshold rule applies.",
+          "Customers who receive credit note PDFs, share links, and reduced invoice balances.",
+          "Automated billing workflows for sales receipt refunds and subscription proration."
+        ],
+        "entryPoints": [
+          {
+            "type": "screen",
+            "label": "Sales › Credit Notes",
+            "source": "invoice/credit-notes/list"
+          },
+          {
+            "type": "screen",
+            "label": "New Credit Note",
+            "source": "invoice/credit-notes/new"
+          },
+          {
+            "type": "screen",
+            "label": "Apply credits on an open invoice",
+            "source": "invoice/invoices/detail"
+          },
+          {
+            "type": "endpoint",
+            "label": "Create a credit note",
+            "source": "billing/credit-notes/create"
+          }
+        ],
+        "behaviour": [
+          "Assigns a sequential document number when created, even when saved as a draft.",
+          "Leaves customer balances and accounting ledgers untouched while in Draft or Pending approval status.",
+          "Posts balanced revenue, tax, and accounts receivable journal entries and increases customer unused credit when issued.",
+          "Applies open credit balances against one or more collectible invoices for the same customer and currency.",
+          "Supports returning an open credit note balance to the customer through a recorded refund.",
+          "Reverses active invoice allocations, ledger entries, general ledger journals, and share links when voided."
+        ],
+        "preconditions": [
+          "The Credit Notes product area is switched on under Settings › Modules › Credit Notes.",
+          "The customer is active and the credit note currency is enabled for the organization.",
+          "The accounting period for the issue date is open.",
+          "The acting member holds the required credit-note permission."
+        ],
+        "options": [
+          {
+            "name": "Standalone or linked source",
+            "values": "Standalone, linked to an invoice, or linked to a paid sales receipt",
+            "default": "Standalone",
+            "effect": "Links the credit note to a source document for reference, or grants general customer credit."
+          },
+          {
+            "name": "Save as draft or issue immediately",
+            "values": "Draft or Open",
+            "default": "Open",
+            "effect": "Draft holds the credit note for review or approval; Open posts immediately to accounting and makes the balance usable."
+          },
+          {
+            "name": "Line tax treatment",
+            "values": "Active tax rate snapshot or explicit line tax amount",
+            "default": "No tax unless a tax rate or tax amount is supplied",
+            "effect": "Offsets output tax in the Tax Summary report using each line's snapshotted tax rate."
+          }
+        ],
+        "effects": [
+          "Creates a credit note record with one to 200 credited line items and an assigned sequence number.",
+          "When issued, increases the customer's unused credit balance and writes a credit entry to the customer ledger.",
+          "When issued, posts a balanced journal entry debiting Default Sales Income and Sales Tax Payable and crediting Accounts Receivable.",
+          "When issued, archives a PDF snapshot for document delivery and tax reporting."
+        ],
+        "businessRules": [
+          "workflow:invoice/credit-note-lifecycle",
+          "config:invoice/credit-note-settings"
+        ],
+        "permissions": [
+          "View credit notes: credit-notes.view in Invoice, credit-notes:read in Billing (apps/billing-api/src/modules/documents/documents.routes.ts).",
+          "Create, issue, and apply credit notes: credit-notes.create and credit-notes.edit in Invoice, credit-notes:write in Billing (apps/billing-api/src/modules/documents/repositories/credit-notes/create.ts).",
+          "Void issued credit notes: credit-notes.void in Invoice, credit-notes:void in Billing (apps/billing-api/src/modules/documents/repositories/credit-notes/void.ts)."
+        ],
+        "failures": [
+          {
+            "when": "The issue date falls inside a closed accounting period.",
+            "whatHappens": "876 Billing refuses creation, issuance, application, refund, or voiding until an administrator reopens the period."
+          },
+          {
+            "when": "An approval threshold rule matches the credit note total and currency.",
+            "whatHappens": "Issuing is refused until the required approvers sign off on the draft credit note."
+          },
+          {
+            "when": "A cash refund is recorded against the credit note.",
+            "whatHappens": "Voiding the credit note is permanently refused."
+          }
+        ],
+        "dependsOn": [
+          "data-model:billing/credit-note",
+          "config:invoice/credit-note-settings"
+        ],
+        "limits": [
+          "Each credit note holds between 1 and 200 line items, with a positive total greater than zero.",
+          "Each line supports at most one active tax rate; multi-tax lines are not supported.",
+          "Credit notes do not support transaction-level discounts, only line-level discounts.",
+          "Several Invoice app workflows are incomplete today; see Credit notes known limitations."
+        ],
+        "variants": [
+          {
+            "name": "Standalone credit note",
+            "difference": "Issued directly to a customer without referencing a specific invoice or sales receipt."
+          },
+          {
+            "name": "Invoice-linked or sales-receipt-linked credit note",
+            "difference": "Records the source document reference on the credit note while keeping the original document unchanged."
+          },
+          {
+            "name": "Proration credit",
+            "difference": "Created automatically in Open status when a prepaid subscription is paused or downgraded."
+          }
+        ],
+        "related": [
+          "workflow:invoice/credit-note-lifecycle",
+          "how-to:invoice/create-and-issue-credit-note",
+          "how-to:invoice/apply-refund-and-void-credit-notes",
+          "config:invoice/credit-note-settings",
+          "data-model:billing/credit-note",
+          "concept:invoice/credit-notes-known-limitations"
+        ],
+        "checkItWorks": [
+          "Open Sales › Credit Notes and review the status filter, search box, and delivery filter bar.",
+          "Open an issued credit note to inspect its status badge, remaining balance, line items, applications, refunds, and PDF preview.",
+          "Click Apply on an open credit note with remaining balance and allocate part or all of it to an unpaid invoice in the same currency.",
+          "Confirm the invoice balance due decreases and the credit note status changes to Closed once its remaining balance reaches zero."
+        ],
+        "examples": [
+          {
+            "situation": "Kingston Supply Ltd bills Blue Mountain Coffee JMD 57,500.00 (10 cases at JMD 5,000.00 plus 15% GCT of JMD 7,500.00), and 2 crushed cases are returned.",
+            "result": "Kingston Supply issues a credit note for JMD 11,500.00 (JMD 10,000.00 plus JMD 1,500.00 GCT) and applies it to the invoice, lowering the amount due to JMD 46,000.00."
+          },
+          {
+            "situation": "Blue Mountain Coffee already paid the full JMD 57,500.00 before returning the 2 cases.",
+            "result": "Kingston Supply leaves JMD 11,500.00 as an Open credit note for the next invoice, or records a JMD 11,500.00 cash refund to close the credit note."
+          }
+        ]
+      },
+      "sections": [
+        {
+          "heading": "In plain words",
+          "markdown": "A credit note lets your business correct an overcharge, handle returned goods, or grant an account credit without altering an already-issued invoice or sales receipt. Issuing a credit note adjusts sales revenue, tax payable, and customer receivables cleanly while keeping a permanent audit record."
+        },
+        {
+          "heading": "How to use it",
+          "markdown": "Issue a credit note in any of these everyday situations:\n\n- **Returned or damaged goods**: A customer sends back items after an invoice or sales receipt is issued.\n- **Billing error**: An issued or paid invoice used the wrong quantity, unit price, discount, or tax rate.\n- **Post-sale allowance**: Your business grants a service-level credit or goodwill adjustment to offset the next invoice.\n- **Prepaid subscription change**: Pausing or downgrading a prepaid subscription generates a proration credit for unused time.\n- **Sales receipt refund**: Refunding a paid sales receipt pairs an automatic credit note with a cash refund so revenue, tax, and cash stay balanced.\n\n### Everyday example\n\nKingston Supply Ltd sends Blue Mountain Coffee invoice 42 for **JMD 57,500.00**: 10 cases of cups at JMD 5,000.00 each (JMD 50,000.00) plus 15% GCT (JMD 7,500.00). Two cases arrive crushed and go back to the warehouse.\n\n1. Instead of editing invoice 42, Kingston Supply issues credit note 1 for **JMD 11,500.00** (JMD 10,000.00 subtotal plus JMD 1,500.00 GCT).\n2. Issuance immediately reduces sales income by JMD 10,000.00, reduces GCT payable by JMD 1,500.00, and adds **JMD 11,500.00** of unused credit to Blue Mountain Coffee's account.\n3. Kingston Supply applies credit note 1 to invoice 42. The invoice balance due drops to **JMD 46,000.00**, and credit note 1 moves from **Open** to **Closed**.\n4. If Blue Mountain Coffee already paid invoice 42 in full, Kingston Supply either leaves the JMD 11,500.00 as **Open** credit for the next invoice or records a **Refund** of JMD 11,500.00 to return cash."
+        },
+        {
+          "heading": "How it works",
+          "markdown": "Credit notes, voiding an invoice, and refunds solve different accounting problems.\n\n| Action | When to use it | Moves cash? | Preserves original invoice? |\n|---|---|---|---|\n| **Credit note** | Partial adjustments, returned goods, post-sale credits, or corrections on paid invoices | No — reduces revenue, tax, and receivables | Yes — original invoice stays unchanged |\n| **Void an invoice** | Cancelling an unpaid invoice completely before any payment or credit touches it | No — cancels the full receivable | Marks the invoice Void |\n| **Refund** | Returning actual money to the customer from an unapplied payment or an Open credit note | Yes — pays cash out of undeposited funds or a bank account | Yes — draws down the credit or payment balance |\n\n{% callout type=\"note\" title=\"Credit notes do not move cash on their own\" %}\nIssuing a credit note lowers what the customer owes or creates unused credit on their account. To pay money back to the customer, record a refund against the open credit note.\n{% /callout %}"
+        },
+        {
+          "heading": "Options",
+          "markdown": "Credit notes support three core configuration choices at creation time:\n\n- **Source reference**: Issue a standalone credit note, reference an existing invoice, or reference a paid sales receipt.\n- **Issuance timing**: Save as a **Draft** for internal review or approval, or issue immediately as **Open**.\n- **Line taxes and discounts**: Assign up to one active tax rate (or an explicit tax amount) and an optional line discount per line item."
+        },
+        {
+          "heading": "Rules",
+          "markdown": "Every credit note follows four core accounting rules.\n\n- **Positive value**: Every credit note holds 1 to 200 lines with positive unit amounts and quantities up to 4 decimals. Line discounts cannot exceed line subtotals, and total must exceed zero.\n- **Currency lock**: A credit note applies only to invoices or refunds in the exact same enabled currency.\n- **Period lock**: Closed accounting periods block creating, issuing, applying, refunding, and voiding.\n- **No duplicate posting**: Applying a credit note adjusts receivables and invoice balances without creating a second general ledger journal entry."
+        },
+        {
+          "heading": "What it changes",
+          "markdown": "Issuing a credit note updates four places in your organization's financial records:\n\n- **Customer balance**: Increases the customer's unused credit balance in that currency by the credit note total.\n- **Customer ledger**: Appends a credit-note-issued credit entry.\n- **General ledger**: Debits Default Sales Income for the pre-tax subtotal, debits Sales Tax Payable for the tax total, and credits Accounts Receivable for the full total.\n- **Tax and document records**: Snapshots each line's tax rate for the Tax Summary report and archives an issued PDF."
+        },
+        {
+          "heading": "When it fails",
+          "markdown": "Operations fail with a clear refusal when financial integrity rules would break. Closed accounting periods reject mutations, matching approval threshold rules block direct issuance until approved, and recording a refund permanently blocks voiding the credit note."
+        },
+        {
+          "heading": "Limits",
+          "markdown": "876 Billing supports the full credit-note financial lifecycle, while several screens in 876 Invoice are still being completed. See **Credit notes known limitations** for the exact list of temporary UI gaps and workarounds."
+        },
+        {
+          "heading": "Check it works",
+          "markdown": "Open **Sales › Credit Notes** in 876 Invoice, select an open credit note, and check its header badge, remaining balance, PDF preview, **Applications** table, and **Refunds** table. After applying credit to an unpaid invoice, open that invoice to confirm the credit appears in its payment and credit history."
+        },
+        {
+          "heading": "Related",
+          "markdown": "- **Credit note lifecycle**: The five statuses, allowed transitions, permissions, and accounting impact.\n- **Create and issue a credit note**: Every manual and automatic creation path, drafts, and approvals.\n- **Apply, refund, and void credit notes**: Manual and automatic FIFO application, refunds, voiding, and period locks.\n- **Credit note settings**: All 10 settings and global controls that govern credit notes.\n- **The Credit Note object**: API resource attributes and operations.\n- **Credit notes known limitations**: Known gaps being fixed and how to work around them."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/prisma/schema/credit-note.prisma"
+        },
+        {
+          "path": "apps/billing-api/src/modules/documents/repositories/credit-notes/create.ts"
+        },
+        {
+          "path": "apps/billing-api/src/modules/documents/repositories/credit-notes/record.ts"
+        },
+        {
+          "path": "apps/billing-api/src/modules/accounting/ledger/sales-posting.ts"
+        },
+        {
+          "path": "apps/invoice/src/app/(app)/credit-notes/(list)/page.tsx"
+        },
+        {
+          "path": "apps/invoice/src/app/(app)/credit-notes/[creditNoteId]/page.tsx"
+        }
+      ],
+      "confidence": "observed"
+    }
+  ]
+}

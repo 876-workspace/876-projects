@@ -1,0 +1,180 @@
+{
+  "project": "INV",
+  "units": [
+    {
+      "unitKey": "endpoint:billing/send-credit-note-email",
+      "kind": "endpoint",
+      "title": "Send a credit note by email",
+      "summary": "Email an Open or Closed credit note to customer recipients with an optional PDF attachment and customer view link.",
+      "fields": {
+        "sidebarLabel": "Send credit note email",
+        "method": "POST",
+        "path": "/api/v1/credit-notes/:creditNoteId/email",
+        "auth": "Requires an authenticated organization session with sales write permission in Billing (credit-notes.edit in 876 Invoice).",
+        "permissions": [
+          "sales:write"
+        ],
+        "dataScope": "Dispatches an email for one Open or Closed credit note inside the authenticated organization.",
+        "params": [
+          {
+            "name": "creditNoteId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": "none",
+            "description": "Opaque identifier of the Open or Closed credit note to deliver by email."
+          },
+          {
+            "name": "senderId",
+            "in": "body",
+            "type": "string",
+            "required": true,
+            "default": "none",
+            "description": "Opaque Communications sender profile identifier dispatching the message."
+          },
+          {
+            "name": "to",
+            "in": "body",
+            "type": "string[]",
+            "required": true,
+            "default": "none",
+            "description": "Between 1 and 50 primary recipient email addresses."
+          },
+          {
+            "name": "subject",
+            "in": "body",
+            "type": "string",
+            "required": true,
+            "default": "none",
+            "description": "Single-line email subject header up to 998 characters without line breaks."
+          },
+          {
+            "name": "html",
+            "in": "body",
+            "type": "string",
+            "required": true,
+            "default": "none",
+            "description": "Composed HTML email body; resolves the customer view link placeholder at send time."
+          },
+          {
+            "name": "templateId",
+            "in": "body",
+            "type": "string | null",
+            "required": false,
+            "default": "null",
+            "description": "Optional email template identifier recorded for delivery analytics."
+          },
+          {
+            "name": "cc",
+            "in": "body",
+            "type": "string[]",
+            "required": false,
+            "default": "[]",
+            "description": "Optional list of up to 50 carbon-copy email addresses."
+          },
+          {
+            "name": "bcc",
+            "in": "body",
+            "type": "string[]",
+            "required": false,
+            "default": "[]",
+            "description": "Optional list of up to 50 blind carbon-copy email addresses."
+          },
+          {
+            "name": "text",
+            "in": "body",
+            "type": "string | null",
+            "required": false,
+            "default": "null",
+            "description": "Optional plain-text alternative body; auto-generated from HTML when null."
+          },
+          {
+            "name": "attachPdf",
+            "in": "body",
+            "type": "boolean",
+            "required": false,
+            "default": "organization email preference (true)",
+            "description": "When true, renders and attaches the credit note PDF to the email."
+          },
+          {
+            "name": "attachStatement",
+            "in": "body",
+            "type": "boolean",
+            "required": false,
+            "default": "false",
+            "description": "When true, attaches a current customer account statement PDF."
+          },
+          {
+            "name": "attachmentFileIds",
+            "in": "body",
+            "type": "string[]",
+            "required": false,
+            "default": "[]",
+            "description": "Optional list of up to 5 canonical Storage file IDs attached as extra files."
+          }
+        ],
+        "requestBody": "DocumentEmailSendBody JSON payload with senderId, to[], subject, html, and optional template, copy, and attachment settings.",
+        "responses": {
+          "200": "Delivery confirmation payload recording the dispatched credit-note email."
+        },
+        "errors": [
+          "401 auth/unauthenticated — No valid session was provided.",
+          "403 auth/forbidden — The caller lacks sales:write permission.",
+          "404 credit_note/not-found — The credit note does not exist in the active organization.",
+          "409 credit_note/invalid-state — The credit note is Draft, Pending approval, or Void and cannot be emailed.",
+          "422 validation/invalid-request — Recipient lists, subject, or attachment parameters fail validation."
+        ],
+        "sideEffects": [
+          "Renders the credit note PDF (when attachPdf is true), resolves any customer share link, dispatches the message through Communications, and writes a Document Delivery history record."
+        ],
+        "example": "POST /api/v1/credit-notes/cn_01J9A4K2M8N5P7Q3R6S9/email sends the credit note email with PDF attached.",
+        "audience": "public"
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "Send a `POST` request to `/api/v1/credit-notes/:creditNoteId/email`. To preview defaults first, call `GET /api/v1/credit-notes/:creditNoteId/email`; to send a test email to the acting member, call `POST /api/v1/credit-notes/:creditNoteId/email/test`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "Only `OPEN` and `CLOSED` credit notes can be emailed. Credit-note email templates support `creditAmount` and `creditBalance` placeholders alongside the customer document link placeholder."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns HTTP `200` with the recorded document delivery entry once dispatch succeeds."
+        },
+        {
+          "heading": "Errors",
+          "markdown": "| HTTP status | Error code | Retryable | When it happens |\n|---|---|---|---|\n| `401` | `auth/unauthenticated` | No | No valid session accompanied the request. |\n| `403` | `auth/forbidden` | No | The caller lacks permission to send document emails. |\n| `404` | `credit_note/not-found` | No | The credit note does not exist in the active organization. |\n| `409` | `credit_note/invalid-state` | No | Draft, Pending approval, and Void credit notes cannot be emailed. |\n| `422` | `validation/invalid-request` | No | Recipient addresses, subject header, or attachment IDs fail validation. |"
+        },
+        {
+          "heading": "Side effects",
+          "markdown": "Dispatches the email with configured PDF or statement attachments, applies the organization's Always Cc and open-tracking preferences, and appends an entry to the credit note's delivery timeline (`GET /api/v1/documents/credit-note/:creditNoteId/timeline`)."
+        },
+        {
+          "heading": "Example",
+          "markdown": "```bash\ncurl -X POST \"https://billing.example.test/api/v1/credit-notes/cn_01J9A4K2M8N5P7Q3R6S9/email\" \\\n  -H \"Authorization: Bearer <YOUR_SESSION_TOKEN>\" \\\n  -H \"Content-Type: application/json\" \\\n  -d '{\n    \"senderId\": \"snd_01J9A4K2M8N5P7Q3R6S9\",\n    \"to\": [\"accounts@bluemountain.example\"],\n    \"subject\": \"Credit note CN-000018 from Kingston Supply Ltd\",\n    \"html\": \"<p>Your credit note for JMD 11,500.00 is ready.</p>\",\n    \"attachPdf\": true,\n    \"attachStatement\": false\n  }'\n```"
+        },
+        {
+          "heading": "See also",
+          "markdown": "- **Credit note settings**: Configure email attachments, Always Cc, view button, and credit-note templates.\n- **Credit notes known limitations**: Tracks aligning email permission checks with credit-note permissions."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json"
+        },
+        {
+          "path": "apps/billing-api/src/modules/documents/document-email.routes.ts"
+        },
+        {
+          "path": "apps/billing-api/src/modules/documents/document-email.service.ts"
+        },
+        {
+          "path": "apps/invoice/src/app/(app)/credit-notes/[creditNoteId]/email/page.tsx"
+        }
+      ],
+      "confidence": "observed"
+    }
+  ]
+}

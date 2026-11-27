@@ -1,0 +1,110 @@
+{
+  "project": "INV",
+  "units": [
+    {
+      "unitKey": "how-to:invoice/apply-refund-and-void-credit-notes",
+      "kind": "how-to",
+      "title": "Apply, refund, and void credit notes",
+      "summary": "Apply open credit notes to invoices manually or automatically, record cash refunds, void issued credit notes, and handle accounting period locks.",
+      "fields": {
+        "sidebarLabel": "Apply, refund, and void",
+        "goal": "Settle unpaid invoices with open credit notes manually or automatically, return unused balances as cash refunds, or void an unrefunded issued credit note.",
+        "prerequisites": [
+          "The credit note is issued (Open for applying or refunding; Open or Closed with zero refunds for voiding).",
+          "Target invoices are collectible (Open, Sent, Partially Paid, or Overdue) and share the exact same customer and currency.",
+          "Your role holds the required permission: credit-note edit for applying, payment write with finance authority for refunds, or credit-note void for voiding.",
+          "All relevant accounting periods are open."
+        ],
+        "steps": [
+          "To apply manually from a credit note, open the credit note, click Apply, enter exact amounts for up to 100 distinct collectible invoices, and submit.",
+          "To apply automatically in oldest-first order, click Apply credits on an unpaid invoice, or enable auto-apply credits when finalizing an invoice or configuring a subscription.",
+          "To return cash instead of crediting an invoice, create a refund referencing the open credit note via the Billing API.",
+          "To cancel an issued credit note with zero refunds, open the credit note, click Void, and confirm the reversal."
+        ],
+        "verification": "Applications appear in the credit note Applications table and on each target invoice; refunds appear in the Refunds table; voiding sets status to Void, balance to zero, and clears active allocations.",
+        "troubleshooting": [
+          "If an expected open invoice is missing on the Apply screen in 876 Invoice, apply via the Billing API because the UI screen only loads the first page of workspace invoices today.",
+          "If voiding is refused with HTTP 409, check whether the credit note is still unissued, already has a refund, or sits in a closed accounting period.",
+          "If a refund is refused with HTTP 403, confirm the caller uses an organization finance session rather than an integration app credential."
+        ],
+        "failures": [
+          {
+            "problem": "Applying credit is refused with HTTP 409 or 422.",
+            "cause": "The credit note is not Open, total allocations exceed its remaining balance, an allocation exceeds an invoice's amount due, or an invoice is not collectible in the same currency.",
+            "fix": "Refresh both the credit note balance and target invoice balances, remove duplicate invoice entries, and submit amounts within the remaining limits."
+          },
+          {
+            "problem": "Voiding is refused with HTTP 409.",
+            "cause": "The credit note is Draft, Pending approval, or already Void, has one or more recorded refunds, or either its original issue date or today falls in a closed accounting period.",
+            "fix": "Only void Open or Closed credit notes with zero refunds when both the original issue period and current period are open."
+          },
+          {
+            "problem": "Need to undo one misapplied invoice allocation without cancelling the whole credit note.",
+            "cause": "A standalone unapply action does not exist yet.",
+            "fix": "Void the credit note (if no refund exists) and issue a replacement credit note until single-allocation unapply ships."
+          }
+        ],
+        "testIt": "Apply half of a test credit note to one unpaid invoice, verify the credit note stays Open with half its balance left, then apply the remainder to a second invoice to confirm it closes, and finally void it to verify both invoices return to their unpaid balances."
+      },
+      "sections": [
+        {
+          "heading": "Before you begin",
+          "markdown": "Applying, refunding, and voiding each enforce strict financial guards:\n\n- **Status**: Applying and refunding require an **Open** credit note with remaining balance above zero. Voiding requires an **Open** or **Closed** credit note with zero recorded refunds.\n- **Matching customer and currency**: Every target invoice or refund must belong to the same customer and use the same currency as the credit note.\n- **Open accounting periods**: Every action checks the organization's closed accounting periods before saving."
+        },
+        {
+          "heading": "Steps",
+          "markdown": "### 1. Apply a credit note to invoices manually\n\n{% tabs syncKey=\"interface\" %}\n{% tab label=\"In 876 Invoice\" %}\n{% steps %}\n{% step title=\"Open an Open credit note\" scope=\"dashboard\" %}\nGo to **Sales › Credit Notes** and open an **Open** credit note that has a positive remaining balance.\n{% /step %}\n{% step title=\"Select invoices and amounts\" scope=\"dashboard\" %}\nClick **Apply**. Enter the amount to credit against each collectible invoice (`Open`, `Sent`, `Partially Paid`, or `Overdue`) in the same currency.\n{% /step %}\n{% step title=\"Apply credit\" scope=\"dashboard\" %}\nClick **Apply credit**. Each amount cannot exceed the invoice's amount due, and the sum cannot exceed the credit note's remaining balance.\n{% /step %}\n{% /steps %}\n{% /tab %}\n{% tab label=\"With the API\" %}\nCall the apply operation with 1 to 100 distinct invoice allocations in integer minor units.\n\n```json\n{\n  \"allocations\": [\n    {\n      \"invoiceId\": \"inv_01J9A4K2M8N5P7Q3R6S9\",\n      \"amount\": \"1150000\"\n    }\n  ]\n}\n```\n{% /tab %}\n{% /tabs %}\n\nApplying a credit note lowers both customer unused credit and outstanding receivable, updates each invoice's credited amount and status, and closes the credit note when remaining balance reaches zero. Because revenue, tax, and accounts receivable already posted on issuance, applying creates no duplicate general ledger journal entry.\n\n### 2. Apply credits automatically (oldest-first order)\n\n876 Billing can automatically drain a customer's available credit in three places:\n\n- **From an open invoice**: Click **Apply credits** in the invoice toolbar (supports an `Idempotency-Key` header in the API).\n- **When finalizing an invoice**: Turn on **Auto-apply credits** during invoice finalization (off by default).\n- **On subscription billing**: Enable **Auto-apply credits** on a subscription whose invoice mode is not Draft.\n\nIn all three places, automatic settlement always follows the exact same oldest-first (FIFO) order in the invoice's currency:\n\n1. **Oldest unapplied cash payments first** (ordered by payment date ascending, then ID).\n2. **Oldest Open credit notes second** (ordered by issue date ascending, then ID).\n\nSettlement stops as soon as the invoice reaches zero amount due or the customer's unused credit runs out.\n\n### 3. Record a cash refund against an open credit note\n\nWhen a customer has no unpaid invoices—or asks for money back—record a refund against an **Open** credit note.\n\n- **Authority**: Requires payment write permission under an organization finance session. Integration app credentials are refused with HTTP 403.\n- **Optional payout details**: You can specify an active payment mode and an active bank or cash account in the matching currency.\n- **Accounting effect**: Lowers the credit note remaining balance (closing it at zero), reduces customer unused credit, writes a `REFUND_ISSUED` debit to the customer ledger, and posts a journal entry debiting Accounts Receivable and crediting Undeposited Funds.\n- **Sales receipt refunds**: Refunding a paid sales receipt runs this flow automatically by issuing a credit note and refunding its full amount inside one transaction.\n\n{% callout type=\"note\" title=\"Refund button in 876 Invoice\" %}\nThe **Refund** action is not yet enabled on the credit note detail screen in 876 Invoice. Until that screen is wired, record credit-note refunds through the Billing API (`POST /api/v1/refunds` with `creditNoteId`).\n{% /callout %}\n\n### 4. Void an issued credit note\n\n{% steps %}\n{% step title=\"Verify zero refunds exist\" scope=\"dashboard\" %}\nConfirm the credit note is **Open** or **Closed** and its **Refunds** table is empty. Unissued drafts and refunded credit notes cannot be voided.\n{% /step %}\n{% step title=\"Confirm Void\" scope=\"dashboard\" destructive=true %}\nOpen the credit note in **Sales › Credit Notes**, click **Void**, and confirm the dialog (or call the Billing API void operation).\n{% /step %}\n{% /steps %}\n\nVoiding permanently performs five reversals inside one serializable transaction:\n\n1. **Allocations reversed**: Marks every active invoice allocation reversed and restores each invoice's amount due and credited amount.\n2. **Customer balance restored**: Removes the credit note's remaining unused credit and adds reversed allocations back to customer outstanding receivables.\n3. **Customer ledger offset**: Writes a `CREDIT_NOTE_VOIDED` debit entry for the full credit note total.\n4. **General ledger reversed**: Posts a reversing journal entry that mirrors the original issued entry.\n5. **Delivery links revoked**: Revokes all active customer share links and removes Email and Share actions.\n\n### Accounting period locks\n\n876 Billing enforces closed accounting periods on every credit note action:\n\n| Action | Date(s) checked against closed periods |\n|---|---|\n| **Create (Draft or Open)** | Credit note issue date |\n| **Issue a Draft** | Credit note issue date |\n| **Apply to invoices** | Today's date |\n| **Record a refund** | Refund date |\n| **Void** | Both the original issue date and today's date |"
+        },
+        {
+          "heading": "What happens next",
+          "markdown": "After applying credit, the credit note's **Applications** table lists each credited invoice with a direct link, and the invoice's payment and credit history displays the applied credit note. After a refund, the **Refunds** table links directly to the refund record. After voiding, status changes to **Void**, balance becomes zero, and any existing customer share link stops working."
+        },
+        {
+          "heading": "When something goes wrong",
+          "markdown": "| Problem | Why it happens | What to do |\n|---|---|---|\n| **Open invoice missing on Apply screen** | The Invoice app Apply screen only fetches the first page of all organization invoices. | Apply the credit note through the Billing API or click **Apply credits** directly on the target invoice. |\n| **Void refused: unissued credit note** | Draft and Pending approval credit notes cannot be voided. | Leave unissued drafts unposted; draft deletion is tracked under Credit notes known limitations. |\n| **Void refused: refunded credit note** | At least one cash refund is already linked to the credit note. | Record a separate debit adjustment or invoice instead of voiding the credit note. |\n| **Void refused: closed accounting period** | Either the credit note's original issue date or today falls in a closed period. | Ask an accounting administrator to reopen the locked period before voiding. |\n| **Concurrent balance change (HTTP 409)** | Another action modified the credit note or target invoice at the same time. | Reload the credit note and target invoice balances, then retry. |"
+        },
+        {
+          "heading": "Test it",
+          "markdown": "Create two unpaid test invoices and one open credit note for the same test customer in JMD. Click **Apply credits** on the first invoice to confirm oldest payments drain before credit notes, then void a separate unrefunded credit note to verify its allocations clear and its customer share link stops resolving."
+        },
+        {
+          "heading": "See also",
+          "markdown": "- **Credit note lifecycle**: Complete status rules and ledger effects.\n- **Apply a credit note**: API reference for allocating credit to invoices.\n- **Void a credit note**: API reference for voiding issued credit notes.\n- **Credit notes known limitations**: Details on void status recalculation, single-allocation unapply, and billable expense recovery."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/src/modules/documents/repositories/credit-notes/apply.ts"
+        },
+        {
+          "path": "apps/billing-api/src/modules/documents/repositories/credit-notes/shared.ts"
+        },
+        {
+          "path": "apps/billing-api/src/modules/documents/repositories/credit-notes/void.ts"
+        },
+        {
+          "path": "apps/billing-api/src/modules/documents/repositories/invoices/settlement.ts"
+        },
+        {
+          "path": "apps/billing-api/src/modules/documents/workflows/apply-invoice-credits.ts"
+        },
+        {
+          "path": "apps/billing-api/src/modules/documents/workflows/finalize-invoice.ts"
+        },
+        {
+          "path": "apps/billing-api/src/modules/subscriptions/repositories/charges.ts"
+        },
+        {
+          "path": "apps/billing-api/src/modules/payments/repositories/refunds/create.ts"
+        },
+        {
+          "path": "apps/billing-api/src/modules/payments/repositories/refunds/shared.ts"
+        },
+        {
+          "path": "apps/invoice/src/app/(app)/credit-notes/[creditNoteId]/apply/page.tsx"
+        }
+      ],
+      "confidence": "observed"
+    }
+  ]
+}

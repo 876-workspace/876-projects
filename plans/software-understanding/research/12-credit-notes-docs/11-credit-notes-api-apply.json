@@ -1,0 +1,106 @@
+{
+  "project": "INV",
+  "units": [
+    {
+      "unitKey": "endpoint:billing/apply-credit-note",
+      "kind": "endpoint",
+      "title": "Apply a credit note",
+      "summary": "Allocate remaining balance from an Open credit note to between 1 and 100 distinct unpaid customer invoices.",
+      "fields": {
+        "sidebarLabel": "Apply a credit note",
+        "method": "POST",
+        "path": "/api/v1/credit-notes/:creditNoteId/apply",
+        "auth": "Requires an authenticated organization session with permission to write credit notes and the Credit Notes module enabled.",
+        "permissions": [
+          "credit-notes:write"
+        ],
+        "dataScope": "Applies one Open credit note to collectible invoices belonging to the same customer and organization.",
+        "params": [
+          {
+            "name": "creditNoteId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": "none",
+            "description": "Opaque identifier of the Open credit note providing the credit balance."
+          },
+          {
+            "name": "allocations",
+            "in": "body",
+            "type": "CreditNoteAllocationInput[]",
+            "required": true,
+            "default": "none",
+            "description": "Between 1 and 100 distinct invoice allocations specifying invoiceId and positive minor-unit amount."
+          }
+        ],
+        "requestBody": "CreditNoteApplyBody JSON object containing an allocations array of { invoiceId, amount } entries.",
+        "responses": {
+          "200": "Updated CreditNote object (OPEN or CLOSED) with active allocations wrapped in { data, error: null }."
+        },
+        "errors": [
+          "401 auth/unauthenticated — No valid session was provided.",
+          "403 auth/forbidden — The caller lacks credit-notes:write or the Credit Notes module is disabled.",
+          "404 credit_note/not-found — The credit note or a target invoice does not exist in this organization.",
+          "409 credit_note/invalid-state — The credit note is not Open, allocations exceed remaining balance or invoice amount due, an invoice is not collectible, today is in a closed period, or balances changed concurrently.",
+          "422 validation/invalid-request — Duplicate invoice IDs appear, allocations is empty or over 100 items, customer or currency mismatches, or amounts are not positive integers."
+        ],
+        "sideEffects": [
+          "Creates CreditNoteAllocation records inside a serializable transaction.",
+          "Decrements target invoice amountDue, increments amountCredited, and recalculates invoice status (PARTIALLY_PAID, OVERDUE, or PAID).",
+          "Reduces customer unused credit and outstanding receivables without posting a duplicate general ledger journal entry.",
+          "Sets credit note status to CLOSED when balanceAmount reaches zero."
+        ],
+        "example": "POST /api/v1/credit-notes/cn_01J9A4K2M8N5P7Q3R6S9/apply allocates 5000 minor units to one invoice.",
+        "audience": "public"
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "Send a `POST` request to `/api/v1/credit-notes/:creditNoteId/apply`. This operation is not idempotent; check existing allocations before retrying after a network timeout."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "Each allocation item requires:\n\n- `invoiceId` (string, required): Distinct collectible invoice (`OPEN`, `SENT`, `PARTIALLY_PAID`, or `OVERDUE`) belonging to the same customer and currency.\n- `amount` (integer or digit string, required): Positive minor-unit amount not exceeding the invoice's `amountDue`.\n\nThe sum of all allocation amounts cannot exceed the credit note's `balanceAmount`."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns HTTP `200` with the updated `CreditNote` object. Status stays `OPEN` if remaining balance stays above zero, or moves to `CLOSED` when `balanceAmount` reaches `\"0\"`."
+        },
+        {
+          "heading": "Errors",
+          "markdown": "| HTTP status | Error code | Retryable | When it happens |\n|---|---|---|---|\n| `401` | `auth/unauthenticated` | No | No valid session accompanied the request. |\n| `403` | `auth/forbidden` | No | The caller lacks write permission or the Credit Notes module is disabled. |\n| `404` | `credit_note/not-found` | No | The credit note or a referenced invoice does not exist in this organization. |\n| `409` | `credit_note/invalid-state` | No | The credit note is not Open, remaining balance is exceeded, an invoice is not collectible, today is in a closed period, or a concurrent update occurred. |\n| `422` | `validation/invalid-request` | No | Duplicate invoice IDs were sent, customer or currency mismatches, or an amount is not a positive integer. |"
+        },
+        {
+          "heading": "Side effects",
+          "markdown": "Creates allocation records, reduces customer unused credit and outstanding receivable equally, and updates each invoice's status. No duplicate general ledger or customer ledger entry is written because credit posted on issuance."
+        },
+        {
+          "heading": "Example",
+          "markdown": "```bash\ncurl -X POST \"https://billing.example.test/api/v1/credit-notes/cn_01J9A4K2M8N5P7Q3R6S9/apply\" \\\n  -H \"Authorization: Bearer <YOUR_SESSION_TOKEN>\" \\\n  -H \"Content-Type: application/json\" \\\n  -d '{\n    \"allocations\": [\n      {\n        \"invoiceId\": \"inv_01J9A4K2M8N5P7Q3R6S9\",\n        \"amount\": \"1150000\"\n      }\n    ]\n  }'\n```\n\n```json\n{\n  \"data\": {\n    \"object\": \"credit_note\",\n    \"id\": \"cn_01J9A4K2M8N5P7Q3R6S9\",\n    \"number\": \"CN-000018\",\n    \"status\": \"CLOSED\",\n    \"totalAmount\": \"1150000\",\n    \"balanceAmount\": \"0\"\n  },\n  \"error\": null\n}\n```"
+        },
+        {
+          "heading": "See also",
+          "markdown": "- **Apply, refund, and void credit notes**: Compare manual application with FIFO automatic settlement (`POST /api/v1/invoices/:invoiceId/apply-credits`).\n- **Void a credit note**: Reverse active allocations by voiding an unrefunded credit note."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json"
+        },
+        {
+          "path": "apps/billing-api/src/modules/documents/documents.routes.ts"
+        },
+        {
+          "path": "apps/billing-api/src/modules/documents/credit-notes.docs.ts"
+        },
+        {
+          "path": "apps/billing-api/src/modules/documents/repositories/credit-notes/apply.ts"
+        },
+        {
+          "path": "apps/billing-api/src/modules/documents/repositories/credit-notes/shared.ts"
+        }
+      ],
+      "confidence": "observed"
+    }
+  ]
+}

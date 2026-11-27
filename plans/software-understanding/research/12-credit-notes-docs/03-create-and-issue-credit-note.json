@@ -1,0 +1,108 @@
+{
+  "project": "INV",
+  "units": [
+    {
+      "unitKey": "how-to:invoice/create-and-issue-credit-note",
+      "kind": "how-to",
+      "title": "Create and issue a credit note",
+      "summary": "Create credit notes manually or through automated billing flows, save drafts, complete approval rules, and issue credit to a customer.",
+      "fields": {
+        "sidebarLabel": "Create and issue",
+        "goal": "Create a credit note through any supported path, route drafts through internal approval when required, and issue the credit note into Open status.",
+        "prerequisites": [
+          "The Credit Notes product area is enabled under Settings › Modules › Credit Notes.",
+          "Your member account holds permission to create and edit credit notes.",
+          "The customer is active and the chosen currency is enabled for the organization.",
+          "The issue date falls inside an open accounting period."
+        ],
+        "steps": [
+          "Choose whether to create a standalone credit note, link it to an invoice, or link it to a paid sales receipt.",
+          "Enter the customer, enabled currency, optional reason, and 1 to 200 credited line items with positive quantities and unit amounts.",
+          "Save as Draft if internal review or an approval threshold rule applies, or issue immediately as Open.",
+          "If saved as Draft and an approval rule matches, submit the draft for approval so designated approvers can sign off.",
+          "After final approval returns the credit note to Draft, issue the credit note to post its balance and accounting entries."
+        ],
+        "verification": "The credit note shows Open status, an assigned sequence number, a remaining balance equal to its total, and an archived PDF preview.",
+        "troubleshooting": [
+          "If creation fails with HTTP 409 because approval is required, save as Draft first, submit it for approval, and issue it after sign-off.",
+          "If creation fails with a currency error, enable that currency in organization settings or match the source document currency.",
+          "If creation fails with a closed period error, pick an issue date in an open period or ask an administrator to reopen the period."
+        ],
+        "failures": [
+          {
+            "problem": "Submitting the New Credit Note form in 876 Invoice returns a validation error.",
+            "cause": "A known validation mismatch in the Invoice app rejects line quantities and tax rate selections.",
+            "fix": "Use the Billing API directly while the Invoice app fix is being completed; see Credit notes known limitations."
+          },
+          {
+            "problem": "Issuing returns HTTP 409 requiring approval.",
+            "cause": "An enabled credit-note approval threshold rule matches the credit note currency and total.",
+            "fix": "Create the credit note as a Draft, submit it through the approval workflow, wait for non-self approval, and then issue it."
+          },
+          {
+            "problem": "Approving the request is refused.",
+            "cause": "The approver is the person who prepared or submitted the draft, or does not match the rule's authorized approvers.",
+            "fix": "Ask a different authorized approver to open the Approvals inbox and approve the request."
+          }
+        ],
+        "testIt": "Create a small credit note for a test customer with saveAsDraft set to true in a staging workspace, verify that customer unused credit remains zero, then issue it and confirm the Open balance and PDF preview appear."
+      },
+      "sections": [
+        {
+          "heading": "Before you begin",
+          "markdown": "Confirm four things before creating a credit note:\n\n- **Module enabled**: **Settings › Modules › Credit Notes** is switched on.\n- **Permissions**: Your role includes credit-note creation and editing authority (and approval authority belongs to a separate reviewer when approval rules apply).\n- **Active customer and currency**: The customer record is active and the credit note currency is enabled for your organization.\n- **Open accounting period**: The chosen issue date falls inside an open accounting period.\n\n{% callout type=\"warning\" title=\"Known Invoice app form issue\" %}\nSubmitting the **New Credit Note** form in 876 Invoice fails today due to a known validation bug that is being fixed. Until that fix lands, create credit notes with the Billing API using the **With the API** tab below.\n{% /callout %}"
+        },
+        {
+          "heading": "Steps",
+          "markdown": "### All six ways a credit note is created\n\nCredit notes enter 876 Billing through three manual paths and three automated billing workflows.\n\n| Creation path | Initial status | Checks approval gate? | Archives issued PDF? | Key rules |\n|---|---|---|---|---|\n| **1. Standalone credit note** | Open (default) or Draft | Yes when issued | Yes when issued | Active customer, enabled currency, 1 to 200 lines, total above zero. |\n| **2. Linked to an invoice** | Open or Draft | Yes when issued | Yes when issued | Customer and currency must match the invoice. Does not auto-apply to that invoice. |\n| **3. Linked to a paid sales receipt** | Open or Draft | Yes when issued | Yes when issued | Mutually exclusive with an invoice link; requires a Paid sales receipt with matching customer and currency. |\n| **4. Sales receipt refund** | Open, then Closed immediately | No | No | Splits receipt tax using the organization rounding mode, pairs with a cash refund, and restores stock if return lines are given. |\n| **5. Subscription pause proration** | Open | No | No | Triggered when an in-advance subscription pauses with proration credit enabled; records zero tax. |\n| **6. Subscription downgrade proration** | Open | No | No | Triggered when a subscription amendment produces a negative net amount; records zero tax. |\n\n### Create a manual credit note\n\n{% tabs syncKey=\"interface\" %}\n{% tab label=\"In 876 Invoice\" %}\n{% steps %}\n{% step title=\"Open the New Credit Note screen\" scope=\"dashboard\" %}\nIn the left sidebar under **Sales**, click **Credit Notes**, then click **Add**.\n{% /step %}\n{% step title=\"Fill in customer, currency, and reason\" scope=\"dashboard\" %}\nSelect an active customer, keep or choose an enabled currency, and enter a short commercial reason such as \"Damaged goods return\".\n{% /step %}\n{% step title=\"Add credited line items\" scope=\"dashboard\" %}\nEnter 1 to 200 line items with description, positive quantity (up to 4 decimals), positive unit price, optional line discount (capped at line subtotal), and optional tax rate.\n{% /step %}\n{% step title=\"Submit the credit note\" scope=\"dashboard\" %}\nClick **Create credit note**. Note that the Invoice app form does not yet expose a Save as draft toggle or an invoice link picker; see **Credit notes known limitations**.\n{% /step %}\n{% /steps %}\n{% /tab %}\n{% tab label=\"With the API\" %}\n{% steps %}\n{% step title=\"Send a create request\" scope=\"api\" %}\nCall the Billing API create operation with minor-unit integer strings. Set `saveAsDraft` to `true` when you want a draft for review or approval, and optionally supply `invoiceId` or `salesReceiptId` (never both).\n\n```json\n{\n  \"customerId\": \"cust_01J9A4K2M8N5P7Q3R6S9\",\n  \"currency\": \"JMD\",\n  \"invoiceId\": \"inv_01J9A4K2M8N5P7Q3R6S9\",\n  \"reason\": \"Returned damaged cases\",\n  \"saveAsDraft\": true,\n  \"lines\": [\n    {\n      \"description\": \"2 crushed cup cases\",\n      \"quantity\": \"2\",\n      \"unitAmount\": \"500000\",\n      \"taxRateId\": \"txr_01J9A4K2M8N5P7Q3R6S9\"\n    }\n  ]\n}\n```\n{% /step %}\n{% step title=\"Submit for approval when a rule matches\" scope=\"api\" %}\nIf an enabled credit-note approval threshold rule matches the currency and total, submit the draft for approval. 876 Billing hashes the customer, currency, dates, terms, links, reason, lines, and total so reviewers approve the exact document.\n{% /step %}\n{% step title=\"Obtain sign-off from authorized approvers\" scope=\"api\" %}\nApprovers review the request in **Approvals** or via the approval API. Preparers and submitters cannot approve their own credit note. When the final required approval completes, the credit note returns to **Draft**.\n{% /step %}\n{% step title=\"Issue the approved draft\" scope=\"api\" %}\nCall the issue operation (or click **Issue** on the credit note detail screen in 876 Invoice). Status moves from **Draft** to **Open**.\n{% /step %}\n{% /steps %}\n{% /tab %}\n{% /tabs %}\n\n### Work with drafts and approvals\n\n- **Sequence numbers on drafts**: Saving a credit note as a draft immediately reserves its next credit note sequence number.\n- **Strictest rule wins**: When multiple enabled approval threshold rules match a credit note's currency and total, 876 Billing enforces the rule with the highest required approval count, breaking ties by the highest minimum amount.\n- **Approval does not auto-issue**: Final approval records the approval decision and returns the credit note to **Draft**. A staff member must still click **Issue** (or call the issue operation) to post it to **Open**.\n- **Reject or recall**: An approver can reject a pending credit note with a reason, or the submitter can recall it. Both actions return the credit note to **Draft**."
+        },
+        {
+          "heading": "What happens next",
+          "markdown": "When a credit note moves to **Open**:\n\n- Customer unused credit increases by the full credit note total in that currency.\n- A credit entry is recorded on the customer ledger, and a balanced general ledger journal entry debits sales income and sales tax payable while crediting Accounts Receivable.\n- The issue-time exchange rate is captured for foreign-currency documents, and an issued PDF snapshot is archived.\n- You can immediately email the credit note, share its customer link, apply its balance to unpaid invoices, or record a cash refund."
+        },
+        {
+          "heading": "When something goes wrong",
+          "markdown": "| Problem | Why it happens | What to do |\n|---|---|---|\n| **Approval required (HTTP 409)** | An active credit-note approval threshold rule matches the currency and total. | Save the credit note as a Draft, submit it for approval, collect sign-off, and then issue it. |\n| **Approval pending (HTTP 409)** | Someone tried to issue a credit note that is still in Pending approval status. | Wait for approvers to finish reviewing, or recall the approval request first. |\n| **Discount rejected (HTTP 422)** | General **Discount mode** is set to None or Transaction only, which blocks line-level discounts. | Set line discount to zero or update **Settings › Modules › General**. |\n| **Closed accounting period** | The issue date sits inside a locked accounting period. | Choose an issue date in an open period or ask an administrator to unlock the period. |\n| **Both invoice and sales receipt provided** | A credit note can reference at most one source document. | Supply either an invoice ID or a sales receipt ID, or omit both for a standalone credit note. |"
+        },
+        {
+          "heading": "Test it",
+          "markdown": "In a non-production workspace, create a draft credit note for a test customer with one JMD 1,000.00 line item and confirm the customer's unused credit stays at JMD 0.00. Next, issue the draft and verify that status changes to **Open**, unused credit rises by JMD 1,000.00, and the detail screen displays the rendered PDF preview."
+        },
+        {
+          "heading": "See also",
+          "markdown": "- **Credit note lifecycle**: Full state diagram and accounting table for every transition.\n- **Apply, refund, and void credit notes**: How to spend or cancel an issued credit note.\n- **Credit note settings**: Configure numbering, defaults, approval rules, rounding, and discount modes.\n- **Create a credit note**: API reference for creating drafts and issued credit notes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/src/modules/documents/repositories/credit-notes/create.ts"
+        },
+        {
+          "path": "apps/billing-api/src/modules/documents/repositories/credit-notes/issue.ts"
+        },
+        {
+          "path": "apps/billing-api/src/modules/documents/repositories/credit-notes/record.ts"
+        },
+        {
+          "path": "apps/billing-api/src/modules/documents/workflows/refund-sales-receipt.ts"
+        },
+        {
+          "path": "apps/billing-api/src/modules/subscriptions/repositories/credits.ts"
+        },
+        {
+          "path": "apps/billing-api/src/modules/subscriptions/repositories/lifecycle.ts"
+        },
+        {
+          "path": "apps/billing-api/src/modules/subscriptions/repositories/amendments.ts"
+        },
+        {
+          "path": "apps/billing-api/src/modules/approvals/approvals.service.ts"
+        },
+        {
+          "path": "apps/invoice/src/app/(app)/credit-notes/new/page.tsx"
+        }
+      ],
+      "confidence": "observed"
+    }
+  ]
+}

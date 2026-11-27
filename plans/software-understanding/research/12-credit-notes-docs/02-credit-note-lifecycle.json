@@ -1,0 +1,209 @@
+{
+  "project": "INV",
+  "units": [
+    {
+      "unitKey": "workflow:invoice/credit-note-lifecycle",
+      "kind": "workflow",
+      "title": "Credit note lifecycle",
+      "summary": "Track how a credit note moves across its five statuses, who can trigger each move, and how each change affects customer balances and accounts.",
+      "fields": {
+        "sidebarLabel": "Lifecycle",
+        "purpose": "Every credit note moves through a strict five-status lifecycle: Draft, Pending approval, Open, Closed, and Void. Unissued drafts never touch customer balances or the general ledger. Issuing posts the credit to receivables and revenue, applying or refunding draws down the open balance to Closed, and voiding reverses every posting when no refund exists.",
+        "trigger": "A staff member creates a credit note, or an automated billing workflow issues one during a sales receipt refund or subscription proration.",
+        "participants": [
+          {
+            "name": "876 Invoice",
+            "kind": "application",
+            "entityKey": "application:invoice/app"
+          },
+          {
+            "name": "876 Billing",
+            "kind": "service",
+            "entityKey": "service:billing/api"
+          },
+          {
+            "name": "General Ledger",
+            "kind": "subsystem",
+            "entityKey": "subsystem:billing/accounting"
+          },
+          {
+            "name": "Approval Workflow",
+            "kind": "subsystem",
+            "entityKey": "subsystem:billing/approvals"
+          }
+        ],
+        "steps": [
+          {
+            "actor": "Staff member",
+            "action": "Creates a credit note either as a Draft or immediately as Open.",
+            "sync": true,
+            "source": "billing/credit-notes/create"
+          },
+          {
+            "actor": "Staff member",
+            "action": "Submits a Draft credit note for internal approval when an approval threshold rule matches.",
+            "sync": true,
+            "source": "billing/approvals/submit"
+          },
+          {
+            "actor": "Approver",
+            "action": "Approves, rejects, or recalls the pending request, returning the credit note to Draft.",
+            "sync": true,
+            "source": "billing/approvals/decide"
+          },
+          {
+            "actor": "Staff member",
+            "action": "Issues the Draft credit note to Open, posting customer ledger, unused credit, and general ledger entries.",
+            "sync": true,
+            "source": "billing/credit-notes/issue"
+          },
+          {
+            "actor": "Staff member or auto-apply",
+            "action": "Applies the Open credit balance to unpaid invoices or records a cash refund until remaining balance reaches zero (Closed).",
+            "sync": true,
+            "source": "billing/credit-notes/apply"
+          },
+          {
+            "actor": "Finance staff with void authority",
+            "action": "Voids an Open or Closed credit note (when zero refunds exist) to reverse allocations, ledger entries, journals, and share links.",
+            "sync": true,
+            "source": "billing/credit-notes/void"
+          }
+        ],
+        "sideEffects": [
+          "Creation consumes the next credit note sequence number even for drafts.",
+          "Issuance captures an exchange rate snapshot, archives the issued PDF, writes a customer ledger credit, posts a general ledger journal entry, and increases customer unused credit.",
+          "Applying creates allocation records and updates target invoice balances and statuses without posting a duplicate journal entry.",
+          "Refunding creates a refund record, posts a debit to Accounts Receivable and credit to Undeposited Funds, and writes a refund debit to the customer ledger.",
+          "Voiding reverses active allocations, posts a reversing journal entry, writes a void debit to the customer ledger, adjusts customer receivables and unused credits, and revokes customer share links."
+        ],
+        "failurePaths": [
+          {
+            "at": "Issuing a draft without required approvals",
+            "behaviour": "Refused with HTTP 409 because an approval threshold rule matches the credit note total.",
+            "recovery": "Submit the draft for approval, obtain all required non-self approvals, and then issue the credit note."
+          },
+          {
+            "at": "Voiding a Draft or Pending approval credit note",
+            "behaviour": "Refused with HTTP 409 because only issued credit notes can be voided; no ledger or balance change occurs.",
+            "recovery": "Leave the unissued draft unposted or wait for draft deletion support."
+          },
+          {
+            "at": "Voiding a refunded credit note",
+            "behaviour": "Refused with HTTP 409 because cash has already been returned against the credit note.",
+            "recovery": "Do not void the credit note; record any accounting correction as a separate transaction."
+          },
+          {
+            "at": "Any transition in a closed accounting period",
+            "behaviour": "Refused because the issue date, refund date, or current date falls in a locked period.",
+            "recovery": "Ask an accounting administrator to reopen the affected period or use an open date where permitted."
+          }
+        ],
+        "idempotency": "Creating, issuing, applying, refunding, and voiding credit notes are not idempotent; applying credits from an invoice supports an Idempotency-Key header. Retrying issue or void on a credit note that already transitioned returns HTTP 409.",
+        "completion": "A credit note finishes normally in Closed status once its full balance is applied or refunded, or terminates permanently in Void status if cancelled with zero refunds.",
+        "notAllowed": [
+          "Draft or Pending approval credit notes cannot be voided, applied to invoices, or refunded.",
+          "Pending approval credit notes cannot be issued directly until the approval request finishes.",
+          "An Open or Closed credit note with one or more recorded refunds cannot be voided.",
+          "Void is permanent; a Void credit note cannot return to Draft, Open, or Closed.",
+          "Final approval returns a credit note to Draft rather than issuing it automatically."
+        ],
+        "badges": [
+          {
+            "label": "Draft",
+            "when": "The credit note is saved with status DRAFT and has not been issued."
+          },
+          {
+            "label": "Pending approval",
+            "when": "The credit note has an active internal approval request waiting for sign-off."
+          },
+          {
+            "label": "Open",
+            "when": "The credit note is issued and still holds a remaining balance above zero."
+          },
+          {
+            "label": "Closed",
+            "when": "The credit note is issued and its remaining balance has reached zero through applications or refunds."
+          },
+          {
+            "label": "Void",
+            "when": "The issued credit note has been permanently reversed."
+          }
+        ],
+        "dataHandling": "Stores financial amounts in integer minor units, currency and exchange-rate snapshots, customer ledger entries, general ledger journal links, and approval content hashes inside organization-scoped 876 Billing records accessible only to authorized members."
+      },
+      "sections": [
+        {
+          "heading": "In plain words",
+          "markdown": "A credit note has five statuses: **Draft**, **Pending approval**, **Open**, **Closed**, and **Void**. Unissued credit notes carry zero usable credit and make no accounting entries. Once issued as **Open**, the balance decreases through invoice applications or cash refunds until it reaches **Closed**, or it is reversed permanently to **Void**."
+        },
+        {
+          "heading": "Lifecycle",
+          "markdown": "The diagram below shows every allowed path through the five credit note statuses.\n\n{% state-machine entity=\"Credit Note\" initial=\"draft\" title=\"Credit note status lifecycle\" %}\n{% state id=\"draft\" label=\"Draft\" %}Saved with a sequence number and zero accounting impact. {% /state %}\n{% state id=\"pending_approval\" label=\"Pending approval\" %}Waiting for internal sign-off; still unissued. {% /state %}\n{% state id=\"open\" label=\"Open\" %}Issued and posted with positive usable credit. {% /state %}\n{% state id=\"closed\" label=\"Closed\" %}Issued and fully applied or refunded. {% /state %}\n{% state id=\"void\" label=\"Void\" terminal=true %}Permanently reversed with net-zero accounting impact. {% /state %}\n{% transition from=\"draft\" to=\"pending_approval\" event=\"Submit for approval\" %}Locks a content hash for reviewers. {% /transition %}\n{% transition from=\"pending_approval\" to=\"draft\" event=\"Approve, reject, or recall\" %}Returns the credit note to Draft without auto-issuing. {% /transition %}\n{% transition from=\"draft\" to=\"open\" event=\"Issue\" %}Posts journal, ledger, unused credit, and PDF archive. {% /transition %}\n{% transition from=\"open\" to=\"open\" event=\"Partial apply or refund\" %}Lowers remaining balance while keeping status Open. {% /transition %}\n{% transition from=\"open\" to=\"closed\" event=\"Full apply or refund\" %}Brings remaining balance to zero and closes credit. {% /transition %}\n{% transition from=\"open\" to=\"void\" event=\"Void\" %}Reverses ledger, journal, and share links when unrefunded. {% /transition %}\n{% transition from=\"closed\" to=\"void\" event=\"Void\" %}Reverses allocations, journal, ledger, and links when unrefunded. {% /transition %}\n{% /state-machine %}\n\n```mermaid\nstateDiagram-v2\n    [*] --> DRAFT : Create (save as draft)\n    [*] --> OPEN : Create (default) / Subscription / Sales Receipt Refund\n    DRAFT --> PENDING_APPROVAL : Submit for approval\n    PENDING_APPROVAL --> DRAFT : Approve (final) / Reject / Recall\n    DRAFT --> OPEN : Issue (passes approval gate)\n    OPEN --> OPEN : Partial apply or partial refund\n    OPEN --> CLOSED : Full apply or full refund (balance = 0)\n    OPEN --> VOID : Void (no refunds, open periods)\n    CLOSED --> VOID : Void (no refunds, open periods)\n    VOID --> [*]\n```"
+        },
+        {
+          "heading": "Statuses",
+          "markdown": "| Status | Plain-English meaning | Usable credit | Affects customer balance and accounts? | Terminal? |\n|---|---|---|---|---|\n| **Draft** | Work in progress with an assigned credit note number, not yet issued to the customer. | `0` | No — no customer ledger entry, no journal entry, and no issued PDF snapshot. | No |\n| **Pending approval** | Submitted by staff and waiting for designated approvers to sign off before issuance. | `0` | No — still unissued. | No |\n| **Open** | Issued and posted. Holds positive remaining credit ready to apply to unpaid invoices or refund. | Above `0` (starts at full total) | Yes — Sales Income and Tax Payable debited, Accounts Receivable credited, and customer unused credit increased. | No |\n| **Closed** | Issued credit note whose remaining balance reached zero because all credit was applied, refunded, or both. | `0` | Yes — original issuance stays posted alongside its invoice applications or cash refunds. | No (voidable only when zero refunds exist) |\n| **Void** | Permanently cancelled issued credit note whose applications, journal entry, ledger credit, and share links are reversed. | `0` | Net zero — original credit is offset by a void debit ledger entry and a reversing journal entry. | Yes |"
+        },
+        {
+          "heading": "Changes that are not allowed",
+          "markdown": "876 Billing refuses transitions that violate financial integrity:\n\n- **Voiding Draft or Pending approval**: Refused with HTTP 409. Unissued credit notes never posted to the ledger, so voiding them is blocked to protect customer balances.\n- **Voiding after any refund**: Refused with HTTP 409 as soon as one or more cash refunds exist against the credit note.\n- **Issuing while Pending approval**: Refused with HTTP 409 until the approval request is approved, rejected, or recalled.\n- **Applying or refunding non-Open credit notes**: Refused with HTTP 409 for Draft, Pending approval, Closed, and Void statuses.\n- **Reopening Void**: A Void credit note is terminal and cannot be restored."
+        },
+        {
+          "heading": "Badges in the app",
+          "markdown": "876 Invoice renders one status badge matching each stored status: **Draft**, **Pending approval**, **Open**, **Closed**, or **Void**. No separate computed status badge exists for credit notes."
+        },
+        {
+          "heading": "What else happens",
+          "markdown": "Each transition checks permissions and updates specific balances and accounting records.\n\n| Move | Who may do it | Customer receivable & unused credit | Customer ledger | General ledger |\n|---|---|---|---|---|\n| **Create as Draft** | Credit-note write permission | Unchanged | None | None |\n| **Create as Open** or **Issue Draft** | Credit-note write permission | Unused credit increases by total | Credit entry (`CREDIT_NOTE_ISSUED`) | Debit Default Sales Income (pre-tax) + Debit Sales Tax Payable (tax) / Credit Accounts Receivable (total) |\n| **Submit for approval** | Sales write / credit-note edit permission | Unchanged | None | None |\n| **Approve** | Approval permission (cannot be the preparer or submitter) | Unchanged (returns to Draft; does not auto-issue) | None | None |\n| **Reject or recall** | Reject: approval permission; Recall: submitter or sales write | Unchanged (returns to Draft) | None | None |\n| **Apply to invoice** | Manual from credit note: credit-note write; from invoice: sales write | Unused credit and outstanding receivable both drop by applied amount | None (posted at issue) | None (posted at issue) |\n| **Record refund** | Payment write permission (organization finance authority only) | Unused credit drops by refund amount | Debit entry (`REFUND_ISSUED`) | Debit Accounts Receivable / Credit Undeposited Funds |\n| **Void Open or Closed** | Credit-note void permission | Unused credit drops by remaining balance; outstanding receivable rises by reversed allocations | Debit entry (`CREDIT_NOTE_VOIDED`) | Reversing journal entry mirroring the issued entry |"
+        },
+        {
+          "heading": "When something fails",
+          "markdown": "Every balance-changing transition runs inside a serializable database transaction. If two staff members apply or void the same credit note at the same moment, the second request fails cleanly with HTTP 409 so balances never go negative or double-post. Retry after refreshing the credit note's current balance."
+        },
+        {
+          "heading": "What we store",
+          "markdown": "Each credit note stores integer minor-unit totals, remaining balance, currency, issue-time exchange rate snapshot, and line-level tax rate snapshots. It also retains active and reversed invoice allocations, linked refunds, and references to both issued and void general ledger journals."
+        },
+        {
+          "heading": "Example",
+          "markdown": "A finance clerk creates a **JMD 20,000.00** credit note as a **Draft** because the organization requires approval above JMD 15,000.00. At this point the customer's unused credit is still JMD 0.00.\n\n1. The clerk submits the draft, moving it to **Pending approval**.\n2. A finance manager approves it. The approval request is recorded as approved and the credit note returns to **Draft**.\n3. The clerk clicks **Issue**. Status becomes **Open**, unused credit rises by JMD 20,000.00, and the general ledger debits sales income and tax while crediting Accounts Receivable.\n4. The clerk applies JMD 12,000.00 to an unpaid invoice. Status stays **Open** with JMD 8,000.00 remaining.\n5. The clerk applies the last JMD 8,000.00 to a second invoice. Remaining balance hits JMD 0.00 and status becomes **Closed**."
+        },
+        {
+          "heading": "See also",
+          "markdown": "- **Create and issue a credit note**: Step-by-step instructions for drafts, approvals, and all six creation paths.\n- **Apply, refund, and void credit notes**: How applications, FIFO auto-apply, refunds, and voiding work in practice.\n- **Credit notes known limitations**: Current gaps around editing or deleting drafts and unapplying individual allocations."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/prisma/schema/enums.prisma"
+        },
+        {
+          "path": "apps/billing-api/src/modules/documents/repositories/credit-notes/create.ts"
+        },
+        {
+          "path": "apps/billing-api/src/modules/documents/repositories/credit-notes/issue.ts"
+        },
+        {
+          "path": "apps/billing-api/src/modules/documents/repositories/credit-notes/apply.ts"
+        },
+        {
+          "path": "apps/billing-api/src/modules/documents/repositories/credit-notes/void.ts"
+        },
+        {
+          "path": "apps/billing-api/src/modules/documents/repositories/credit-notes/record.ts"
+        },
+        {
+          "path": "apps/billing-api/src/modules/approvals/approvals.service.ts"
+        },
+        {
+          "path": "apps/billing-api/src/modules/payments/repositories/refunds/shared.ts"
+        },
+        {
+          "path": "apps/billing-api/src/modules/accounting/ledger/sales-posting.ts"
+        }
+      ],
+      "confidence": "observed"
+    }
+  ]
+}
