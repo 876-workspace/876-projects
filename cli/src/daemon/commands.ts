@@ -206,10 +206,15 @@ export async function commandDaemon(
           if (status.lastApiError)
             out.log(`last API error: ${status.lastApiError}`)
           out.log(`local tools refresh: ${formatRefreshRecord(localTools)}`)
-          for (const process of status.processes)
+          for (const proc of status.processes) {
+            const state =
+              proc.phase === 'running' && proc.unobserved
+                ? 'running (unobserved)'
+                : proc.phase
             out.log(
-              `  ${process.executionId ?? process.nativeRef ?? process.pid} ${process.managed ? 'managed' : 'observed'} ${process.phase}`
+              `  ${proc.executionId ?? proc.nativeRef ?? proc.pid} ${proc.managed ? 'managed' : 'observed'} ${state}`
             )
+          }
         }
         return 0
       } catch {
@@ -378,7 +383,10 @@ async function childrenOf(
       .filter((child) => child.executionId && !known.has(child.executionId))
       .map((child) => ({
         taskId: child.executionId!,
-        status: child.runtimeStatus ?? child.phase,
+        status:
+          child.phase === 'running' && child.unobserved
+            ? 'running (unobserved)'
+            : (child.runtimeStatus ?? child.phase),
         route: null,
         briefKey: null,
         startedAt: child.startedAt,

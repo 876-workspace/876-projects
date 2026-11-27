@@ -1061,4 +1061,90 @@ describe('transcript attacher', () => {
     await waitFor(() => registerMock.mock.calls.length === 2)
     expect(warns).toHaveLength(1)
   })
+
+  it('logs a 403 refused observer registration once per worker even with changing error details and retries quietly with backoff', async () => {
+    const home = await mkdtemp(join(tmpdir(), 'attach-refused-403-'))
+    dirs.push(home)
+    const claudeDir = join(home, '.claude', 'projects', '-repo')
+    await mkdir(claudeDir, { recursive: true })
+    const sessionFile = join(claudeDir, 'refused-sess.jsonl')
+    await writeFile(sessionFile, '{"type":"user","sessionId":"refused-sess"}\n')
+    await utimes(sessionFile, BASE_NOW / 1000, BASE_NOW / 1000)
+
+    const { api } = makeFakeApi()
+    let calls = 0
+    const registerMock = vi.fn<
+      (input: Record<string, unknown>) => Promise<{
+        data: null
+        error: string
+        code: string
+        status: number
+      }>
+    >(async () => {
+      calls += 1
+      return {
+        data: null,
+        error: `Forbidden (req ${calls}) | code: projects/forbidden`,
+        code: 'projects/forbidden',
+        status: 403,
+      }
+    })
+    ;(api.launch as { registerObserver: unknown }).registerObserver =
+      registerMock
+    const warns: string[] = []
+    let hookSeen = false
+
+    const attacher = createTranscriptAttacher({
+      homeDir: home,
+      outbox: () => ({ enqueue: async () => undefined }),
+      api: () => api,
+      handleHook: async () => {
+        hookSeen = true
+      },
+      now: () => Date.now(),
+      warn: (msg) => warns.push(msg),
+    })
+    activeAttachers.push(attacher)
+
+    const table: ProcessTable = new Map()
+    const processes: ObservedProcess[] = []
+    addProc(table, processes, {
+      pid: 703,
+      harness: 'claude',
+      args: ['claude', '--session-id', 'refused-sess'],
+      elapsedSeconds: 5,
+      env: { HOME: home, PROJECTS_LIVE_CAPTURE: 'tool-metadata' },
+    })
+
+    await attacher.reconcile({ table, processes })
+
+    await writeFile(
+      sessionFile,
+      `${await readFile(sessionFile, 'utf8')}${JSON.stringify({
+        type: 'assistant',
+        sessionId: 'refused-sess',
+        isSidechain: false,
+        message: {
+          id: 'msg_rf1',
+          model: 'claude-fable-5-2',
+          content: [{ type: 'thinking', thinking: 't' }],
+          usage: { input_tokens: 1, output_tokens: 1 },
+        },
+      })}\n`
+    )
+    await vi.advanceTimersByTimeAsync(1_000)
+    await waitFor(() => hookSeen && vi.getTimerCount() >= 3)
+    await vi.advanceTimersByTimeAsync(2_000)
+    await waitFor(() => registerMock.mock.calls.length === 1)
+
+    // Within 5s backoff: must NOT call registerObserver again every 2s.
+    await vi.advanceTimersByTimeAsync(2_000)
+    expect(registerMock).toHaveBeenCalledTimes(1)
+
+    // After 5s backoff expires: retries quietly with no second warning even though error string changed.
+    await vi.advanceTimersByTimeAsync(4_000)
+    await waitFor(() => registerMock.mock.calls.length === 2)
+    expect(warns).toHaveLength(1)
+    expect(warns[0]).toContain('projects/forbidden')
+  })
 })

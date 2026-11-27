@@ -12,7 +12,11 @@ import type {
   WatchRegisterParams,
 } from '@876/projects/agent-daemon'
 import { formatEndReason } from '@876/projects/agent-end-reason'
-import { parseNativeRef, removePidEntry } from '@876/projects/agent-lineage'
+import {
+  parseNativeRef,
+  processStartTime,
+  removePidEntry,
+} from '@876/projects/agent-lineage'
 
 import type { AgentSession, ExecutionReport } from '@876/projects'
 import type { ProbeTokens } from './usage-probe.js'
@@ -64,17 +68,27 @@ import {
   readLogTail,
   runLogPath,
   spawnManaged,
-  terminateGroup,
   type Spawned,
 } from './processes.js'
-import { descendants, readProcfs, type ProcessTable } from './observer.js'
+import {
+  liveProcessGroup,
+  readExecutionMatches,
+  readProcfs,
+  readPs,
+  type ProcessTable,
+  type RawProcess,
+} from './observer.js'
 import { buildRecoveryReport } from './recovery-report.js'
 import { recordLaunchedHarnessModel } from './preflight.js'
-import { dropPartialFirstLine } from '../end-reason.js'
+import { dropPartialFirstLine, isEight76RefusalLine } from '../end-reason.js'
 import { parseHarnessEnd, type QuotaParse } from './quota-parsers.js'
 import { hostEnvironmentFromProcess } from '../env.js'
 import type { HarnessId } from '../harness.js'
-import { formatEndNotice } from './notices.js'
+import {
+  formatEndNotice,
+  formatLeftoverProcessesList,
+  formatLeftoverProcessesNote,
+} from './notices.js'
 import { createBucketMap, readBucketOverrides } from './buckets.js'
 import {
   applyEvent,
@@ -83,6 +97,7 @@ import {
   type ExitCause,
   type ExitRecord,
   type JournalEvent,
+  type StoppedLeftoverProcess,
 } from './state.js'
 import { createAgyStreamParser } from './taps/agy-stream.js'
 import { createClaudeStreamParser } from './taps/claude-stream.js'
@@ -134,6 +149,8 @@ export type EngineTiming = {
   reportWaitMs: number
   reportPollMs: number
   killGraceMs: number
+  /** Grace period after a worker leader exits while descendants remain before stopping them. */
+  leftoverGraceMs: number
   /** A report file counts as final once it has been unchanged this long. */
   reportStableMs: number
   /** Finalized entries stay available to `wait` this long. */
@@ -149,6 +166,7 @@ export const DEFAULT_TIMING: EngineTiming = {
   reportWaitMs: 30_000,
   reportPollMs: 5000,
   killGraceMs: 10_000,
+  leftoverGraceMs: 120_000,
   reportStableMs: 60_000,
   retainMs: 24 * 3_600_000,
 }
@@ -156,7 +174,7 @@ export const DEFAULT_TIMING: EngineTiming = {
 export type LaunchTapRuntime = {
   registerObserver?: (
     input: Parameters<LaunchProjectsClient['registerObserver']>[0]
-  ) => Promise<{ id: string } | null>
+  ) => Promise<{ id: string } | { refused: string } | null>
   revokeObserverCredential?: (credentialId: string) => Promise<void>
   observerTokens?: ObserverTokens
   onObserverCleared?: () => void
@@ -303,6 +321,37 @@ export class Engine {
     string,
     { cause: ExitCause; detail: string | null }
   >()
+  /** Leader exit captured while descendants or process-group members were still alive. */
+  private readonly pendingExits = new Map<
+    string,
+    {
+      cause: ExitCause
+      code?: number | null
+      signal?: string | null
+      known?: boolean
+      detail?: string | null
+      leaderExitedAt: number
+    }
+  >()
+  /** Descendants stopped after the leftover grace period for an entry. */
+  private readonly leftoverStopped = new Map<
+    string,
+    Map<string, StoppedLeftoverProcess>
+  >()
+  /** Non-leader descendants (pid -> startTime) observed under a running entry. */
+  private readonly trackedDescendants = new Map<string, Map<number, string>>()
+  /** Per entry, processes whose environ was read without finding the Execution id. */
+  private readonly envChecked = new Map<string, Set<string>>()
+  /** Entries whose process tree is being stopped (SIGTERM sent; SIGKILL at deadline). */
+  private readonly stoppingEntries = new Map<
+    string,
+    {
+      deadline: number
+      signaled: Set<string>
+      killed: Set<string>
+      timer: ReturnType<typeof setTimeout> | null
+    }
+  >()
   private readonly connected = new Set<string>()
   private readonly bound = new Set<string>()
   private readonly pollingStartup = new Map<string, number>()
@@ -351,7 +400,331 @@ export class Engine {
   }
 
   private byExecution(executionId: string) {
-    return this.entries().find((entry) => entry.executionId === executionId)
+    const matches = this.entries().filter(
+      (entry) => entry.executionId === executionId
+    )
+    return (
+      matches.find((entry) => entry.managed) ??
+      matches.find((entry) => entry.phase !== 'finalized') ??
+      matches[0]
+    )
+  }
+
+  private clearStop(entryId: string) {
+    const state = this.stoppingEntries.get(entryId)
+    if (state?.timer) clearTimeout(state.timer)
+    this.stoppingEntries.delete(entryId)
+  }
+
+  private readProcessTable(): Promise<ProcessTable> {
+    if (this.options.processTable) return this.options.processTable()
+    return process.platform === 'linux' ? readProcfs() : readPs()
+  }
+
+  private async liveMembers(
+    entry: Entry,
+    providedTable?: ProcessTable,
+    scanEnv = false
+  ): Promise<RawProcess[]> {
+    if (!entry.pid) return []
+    const table = providedTable ?? (await this.readProcessTable())
+    if (
+      scanEnv &&
+      !this.options.processTable &&
+      entry.managed &&
+      entry.executionId
+    ) {
+      let checked = this.envChecked.get(entry.id)
+      if (!checked) {
+        checked = new Set()
+        this.envChecked.set(entry.id, checked)
+      }
+      await readExecutionMatches(
+        table,
+        entry.executionId,
+        entry.startTime,
+        undefined,
+        checked
+      )
+    }
+    const tracked = this.trackedDescendants.get(entry.id)
+    const members = liveProcessGroup(table, entry.pid, entry.startTime, {
+      tracked,
+      executionId: entry.managed ? entry.executionId : null,
+      excludePid: process.pid,
+    })
+    if (members.some((proc) => proc.pid !== entry.pid)) {
+      let seen = tracked
+      if (!seen) {
+        seen = new Map()
+        this.trackedDescendants.set(entry.id, seen)
+      }
+      const alivePids = new Set(members.map((proc) => proc.pid))
+      for (const pid of seen.keys()) {
+        if (!alivePids.has(pid)) seen.delete(pid)
+      }
+      for (const proc of members) {
+        if (proc.pid !== entry.pid) seen.set(proc.pid, proc.startTime)
+      }
+    } else if (tracked) {
+      this.trackedDescendants.delete(entry.id)
+    this.envChecked.delete(entry.id)
+    }
+    return members
+  }
+
+  private async isEntryAlive(
+    entry: Entry,
+    providedTable?: ProcessTable,
+    scanEnv = false
+  ): Promise<{ alive: boolean; members: RawProcess[] }> {
+    if (!entry.pid) return { alive: false, members: [] }
+    const members = await this.liveMembers(entry, providedTable, scanEnv)
+    if (members.length > 0) return { alive: true, members }
+    if (await isProcessAlive(entry.pid, entry.startTime))
+      return { alive: true, members: [] }
+    if (
+      process.platform !== 'linux' &&
+      !this.options.processTable &&
+      entry.managed
+    ) {
+      try {
+        process.kill(-entry.pid, 0)
+        return { alive: true, members: [] }
+      } catch {
+        /* Group gone. */
+      }
+    }
+    return { alive: false, members: [] }
+  }
+
+  private signalMember(pid: number, signal: NodeJS.Signals) {
+    if (pid <= 1 || pid === process.pid) return
+    try {
+      process.kill(pid, signal)
+    } catch {
+      /* Already gone. */
+    }
+  }
+
+  private async stopTick(
+    entry: Entry,
+    members: readonly RawProcess[],
+    now: number,
+    table?: ProcessTable
+  ) {
+    const state = this.stoppingEntries.get(entry.id)
+    if (!state || !entry.pid) return
+    const escalate = now >= state.deadline
+    const sig: NodeJS.Signals = escalate ? 'SIGKILL' : 'SIGTERM'
+    const sent = escalate ? state.killed : state.signaled
+    const groupKey = `group:${entry.pid}`
+    if (!sent.has(groupKey)) {
+      sent.add(groupKey)
+      const leader = table?.get(entry.pid)
+      const leaderReused =
+        leader !== undefined &&
+        entry.startTime !== null &&
+        leader.startTime !== entry.startTime
+      if (entry.managed && !leaderReused) {
+        try {
+          process.kill(-entry.pid, sig)
+        } catch {
+          if (await isProcessAlive(entry.pid, entry.startTime))
+            this.signalMember(entry.pid, sig)
+        }
+      } else if (await isProcessAlive(entry.pid, entry.startTime)) {
+        this.signalMember(entry.pid, sig)
+      }
+    }
+    for (const proc of members) {
+      if (proc.pid === process.pid || proc.pid === entry.pid) continue
+      const key = `${proc.pid}:${proc.startTime}`
+      if (sent.has(key)) continue
+      sent.add(key)
+      if ((await processStartTime(proc.pid)) !== proc.startTime) continue
+      if (proc.pgid === proc.pid && proc.pid !== process.pid) {
+        try {
+          process.kill(-proc.pid, sig)
+        } catch {
+          this.signalMember(proc.pid, sig)
+        }
+      } else {
+        this.signalMember(proc.pid, sig)
+      }
+    }
+  }
+
+  private recordLeftoverProcesses(
+    entry: Entry,
+    members: readonly RawProcess[]
+  ): StoppedLeftoverProcess[] {
+    let tracked = this.leftoverStopped.get(entry.id)
+    if (!tracked) {
+      tracked = new Map()
+      this.leftoverStopped.set(entry.id, tracked)
+    }
+    for (const proc of members) {
+      if (proc.pid === process.pid || proc.pid === entry.pid) continue
+      const key = `${proc.pid}:${proc.startTime}`
+      if (!tracked.has(key)) {
+        tracked.set(key, {
+          pid: proc.pid,
+          name: proc.name,
+          ...(proc.args.length > 0 ? { args: proc.args } : {}),
+        })
+      }
+    }
+    if (tracked.size === 0 && entry.pid) {
+      tracked.set(`group:${entry.pid}`, {
+        pid: entry.pid,
+        name: 'process-group',
+      })
+    }
+    return [...tracked.values()]
+  }
+
+  private async markObserverRefused(entry: Entry, reason: string | null) {
+    const latest = this.state.entries[entry.id]
+    if (!latest || !latest.managed || latest.phase !== 'running') return
+    if (latest.observerRefused) return
+    await this.record({
+      type: 'observer.refused',
+      id: entry.id,
+      patch: {
+        observerRefused: true,
+        observerRefusedReason: reason,
+        runtimeStatus: latest.runtimeStatus ?? 'running',
+      },
+    })
+    if (latest.executionId) {
+      await this.options.outbox.enqueue(
+        `ru:${latest.executionId}:running-unobserved`,
+        latest.executionId,
+        {
+          kind: 'runtime-update',
+          body: {
+            runtimeStatus: 'running',
+            metadata: {
+              observed: false,
+              unobserved: true,
+              ...(reason ? { observerError: reason } : {}),
+            },
+          },
+        }
+      )
+    }
+  }
+
+  private async markObserverRegistered(entry: Entry) {
+    const latest = this.state.entries[entry.id]
+    if (!latest || !latest.observerRefused) return
+    await this.record({
+      type: 'observer.registered',
+      id: entry.id,
+      patch: {
+        observerRefused: false,
+        observerRefusedReason: null,
+      },
+    })
+    if (latest.executionId) {
+      await this.options.outbox.enqueue(
+        `ru:${latest.executionId}:observed`,
+        latest.executionId,
+        {
+          kind: 'runtime-update',
+          body: {
+            metadata: {
+              observed: true,
+              unobserved: false,
+            },
+          },
+        }
+      )
+    }
+  }
+
+  private async beginStop(entry: Entry) {
+    if (!entry.pid) return
+    let state = this.stoppingEntries.get(entry.id)
+    if (!state) {
+      const deadline = this.now() + this.timing.killGraceMs
+      const timer = setTimeout(() => {
+        if (
+          this.stopped ||
+          entry.phase === 'exited' ||
+          entry.phase === 'finalized'
+        )
+          return
+        void (async () => {
+          const table = await this.readProcessTable()
+          const members = await this.liveMembers(entry, table, true)
+          await this.stopTick(
+            entry,
+            members,
+            Math.max(this.now(), deadline),
+            table
+          )
+        })().catch(() => undefined)
+      }, this.timing.killGraceMs)
+      timer.unref()
+      state = {
+        deadline,
+        signaled: new Set(),
+        killed: new Set(),
+        timer,
+      }
+      this.stoppingEntries.set(entry.id, state)
+    }
+    const table = await this.readProcessTable()
+    const members = await this.liveMembers(entry, table, true)
+    await this.stopTick(entry, members, this.now(), table)
+  }
+
+  private activeExecutionOwner(executionId: string, excludeId: string) {
+    return this.entries().find(
+      (other) =>
+        other.id !== excludeId &&
+        other.executionId === executionId &&
+        (other.phase === 'running' || other.phase === 'queued')
+    )
+  }
+
+  /**
+   * True when an observed entry must not claim or finalize `executionId`
+   * because a managed launch, external runtime, another machine, or another
+   * live process on this machine already owns it.
+   */
+  private async ownedByOtherProcess(
+    entry: Pick<Entry, 'id' | 'managed' | 'pid' | 'executionId' | 't3Thread'>,
+    session: AgentSession | null
+  ): Promise<boolean> {
+    if (entry.managed || !entry.executionId) return false
+    if (Boolean(entry.t3Thread) && session?.processAuthority === 'external')
+      return true
+    if (this.activeExecutionOwner(entry.executionId, entry.id)) return true
+    if (!session) return false
+    const boundPid = session.runtime?.pid ?? null
+    const authority =
+      session.processAuthority ?? session.runtime?.authority ?? null
+    if (
+      session.runtime?.machineId &&
+      session.runtime.machineId !== this.options.machineId
+    )
+      return true
+    if (
+      authority === 'projects' &&
+      (boundPid === null || boundPid !== entry.pid)
+    )
+      return true
+    if (
+      boundPid !== null &&
+      boundPid !== entry.pid &&
+      session.runtime?.machineId === this.options.machineId &&
+      (await isProcessAlive(boundPid, null))
+    )
+      return true
+    return false
   }
 
   /** Replays the journal against reality, then starts the loops. */
@@ -364,7 +737,12 @@ export class Engine {
           cause: 'lost',
           detail: 'The queued launch did not start before the daemon stopped.',
         })
-      else if (!(await isProcessAlive(entry.pid!, entry.startTime)))
+      else if (this.children.has(entry.id) || this.pendingExits.has(entry.id))
+        continue
+      else if (
+        this.machineRestarted(entry) ||
+        !(await this.isEntryAlive(entry, undefined, true)).alive
+      )
         await this.markExited(entry, {
           cause: 'lost',
           detail: this.machineRestarted(entry)
@@ -432,6 +810,14 @@ export class Engine {
     this.stopped = true
     for (const timer of this.timers) clearInterval(timer)
     this.timers.length = 0
+    for (const state of this.stoppingEntries.values()) {
+      if (state.timer) clearTimeout(state.timer)
+    }
+    this.stoppingEntries.clear()
+    this.pendingExits.clear()
+    this.leftoverStopped.clear()
+    this.trackedDescendants.clear()
+    this.envChecked.clear()
     for (const runner of this.taps.values()) {
       void runner.stop({ endClass: 'killed', at: this.now() })
     }
@@ -468,6 +854,42 @@ export class Engine {
     const isT3 = Boolean(
       params.t3Thread || known?.t3Thread || params.threadRef || known?.threadRef
     )
+    const owner = params.executionId
+      ? this.activeExecutionOwner(params.executionId, id)
+      : undefined
+    if (owner) {
+      if (
+        owner.managed &&
+        owner.pid === params.pid &&
+        owner.startTime === params.startTime &&
+        params.nativeRef &&
+        !owner.nativeRef
+      ) {
+        await this.record({
+          type: 'watch.registered',
+          id: owner.id,
+          patch: { nativeRef: params.nativeRef },
+        })
+      }
+      return
+    }
+    let resolvedSession: AgentSession | null | undefined
+    if (params.executionId && (!known || !known.executionId)) {
+      resolvedSession = (await this.options.api()?.session(params.executionId)) ?? null
+      if (
+        await this.ownedByOtherProcess(
+          {
+            id,
+            managed: false,
+            pid: params.pid,
+            executionId: params.executionId,
+            t3Thread: isT3,
+          },
+          resolvedSession
+        )
+      )
+        return
+    }
     let resolvedThreadRef = params.threadRef ?? known?.threadRef ?? null
     if (isT3 && !resolvedThreadRef && this.options.resolveT3Thread) {
       resolvedThreadRef = await this.options
@@ -488,7 +910,8 @@ export class Engine {
         await this.record({ type: 'watch.registered', id, patch })
       const latest = this.state.entries[id] ?? known
       if (latest.executionId) {
-        if (!this.bound.has(latest.id)) await this.ensureBinding(latest)
+        if (!this.bound.has(latest.id))
+          await this.ensureBinding(latest, resolvedSession)
         else if (patch.t3Thread || patch.threadRef)
           await this.attachT3Binding(latest)
       }
@@ -526,7 +949,7 @@ export class Engine {
     }
     await this.record({ type: 'watch.registered', id, entry })
     await this.markSharedTree(entry)
-    await this.ensureBinding(entry)
+    await this.ensureBinding(entry, resolvedSession)
   }
 
   private async attachT3Binding(entry: Entry) {
@@ -548,11 +971,17 @@ export class Engine {
   }
 
   /** Creates the observed binding and marks the process running (once). */
-  private async ensureBinding(entry: Entry) {
+  private async ensureBinding(
+    entry: Entry,
+    knownSession?: AgentSession | null
+  ) {
     if (!entry.executionId || this.bound.has(entry.id)) return
     this.bound.add(entry.id)
     const executionId = entry.executionId
-    const session = await this.options.api()?.session(executionId)
+    const session =
+      knownSession !== undefined
+        ? knownSession
+        : await this.options.api()?.session(executionId)
     const status = session?.processStatus ?? null
     const { outbox } = this.options
     if (!session || status === null || status === undefined)
@@ -717,6 +1146,11 @@ export class Engine {
     if (entry.pid) await removePidEntry(this.options.homeDir, entry.pid)
     this.children.delete(entry.id)
     this.intents.delete(entry.id)
+    this.clearStop(entry.id)
+    this.pendingExits.delete(entry.id)
+    this.leftoverStopped.delete(entry.id)
+    this.trackedDescendants.delete(entry.id)
+    this.envChecked.delete(entry.id)
     this.connected.delete(entry.id)
     this.modelRecorded.delete(entry.id)
     this.pollingStartup.delete(entry.id)
@@ -768,14 +1202,20 @@ export class Engine {
     const baseline = await captureBaseline(entry.cwd)
     try {
       await pruneRunLogs(this.options.paths.runs)
+      const childEnv: Record<string, string> = {
+        ...(this.options.paths.dir && !env?.PROJECTS_DAEMON_DIR
+          ? { PROJECTS_DAEMON_DIR: this.options.paths.dir }
+          : {}),
+        ...(env ?? {}),
+      }
       const child = await spawnManaged({
         command: launch.command,
         cwd: entry.cwd,
-        env: env ?? {},
+        env: childEnv,
         logFile: runLogPath(this.options.paths.runs, entry.executionId!),
       })
       this.children.set(entry.id, child)
-      this.startTap(entry, env)
+      this.startTap(entry, childEnv)
       this.launchEnv.delete(entry.id)
       await this.record({
         type: 'launch.spawned',
@@ -812,9 +1252,7 @@ export class Engine {
         }
       )
       void child.exited.then((exit) =>
-        this.stopped
-          ? undefined
-          : this.markExited(entry, { cause: 'exit', ...exit, known: true })
+        this.stopped ? undefined : this.handleChildExit(entry, exit)
       )
     } catch {
       this.launchEnv.delete(entry.id)
@@ -826,6 +1264,46 @@ export class Engine {
         known: true,
       })
     }
+  }
+
+  private async handleChildExit(
+    entry: Entry,
+    exit: { code: number | null; signal: string | null }
+  ) {
+    if (this.stopped || entry.phase === 'exited' || entry.phase === 'finalized')
+      return
+    const exitInfo = {
+      cause: 'exit' as const,
+      ...exit,
+      known: true,
+      leaderExitedAt: this.now(),
+    }
+    // Record leader exit before leaving `children` so `poll()` never races and drops exit status.
+    this.pendingExits.set(entry.id, exitInfo)
+    const table = await this.readProcessTable()
+    const { alive, members } = await this.isEntryAlive(entry, table, true)
+    const latest = this.state.entries[entry.id]
+    if (
+      this.stopped ||
+      !latest ||
+      latest.phase === 'exited' ||
+      latest.phase === 'finalized'
+    )
+      return
+    this.children.delete(entry.id)
+    if (alive) {
+      if (
+        exit.signal !== null ||
+        this.intents.has(entry.id) ||
+        this.stoppingEntries.has(entry.id)
+      ) {
+        if (!this.stoppingEntries.has(entry.id)) await this.beginStop(latest)
+        else await this.stopTick(latest, members, this.now(), table)
+      }
+      return
+    }
+    this.pendingExits.delete(entry.id)
+    await this.markExited(latest, exitInfo)
   }
 
   private startTap(entry: Entry, env: Record<string, string> | undefined) {
@@ -852,17 +1330,31 @@ export class Engine {
     const sink: TapSink = {
       ensureObserver: async (nativeSessionId) => {
         if (!registerObserver) return null
-        const registered = await registerObserver({
-          executionId,
-          adapterInstanceId: executionId,
-          externalSessionId: nativeSessionId,
-          harnessKey: tap.harness,
-          harnessVersion: tap.harnessVersion,
-          projectId: tap.projectId,
-        })
-        if (!registered) return null
-        this.observers.set(entry.id, registered.id)
-        return { observerId: registered.id }
+        let registered: { id: string } | { refused: string } | null
+        try {
+          registered = await registerObserver({
+            executionId,
+            adapterInstanceId: executionId,
+            externalSessionId: nativeSessionId,
+            harnessKey: tap.harness,
+            harnessVersion: tap.harnessVersion,
+            projectId: tap.projectId,
+          })
+        } catch (error) {
+          const reason = error instanceof Error ? error.message : String(error)
+          await this.markObserverRefused(entry, reason)
+          return null
+        }
+        if (registered && 'id' in registered) {
+          this.observers.set(entry.id, registered.id)
+          await this.markObserverRegistered(entry)
+          return { observerId: registered.id }
+        }
+        await this.markObserverRefused(
+          entry,
+          registered && 'refused' in registered ? registered.refused : null
+        )
+        return null
       },
       enqueue: async (observerId, events) => {
         await this.options.outbox.enqueue(
@@ -969,7 +1461,7 @@ export class Engine {
       return true
     }
     this.intents.set(entry.id, { cause: 'cancelled', detail: reason ?? null })
-    terminateGroup(entry.pid!, this.timing.killGraceMs)
+    await this.beginStop(entry)
     return true
   }
 
@@ -1029,6 +1521,8 @@ export class Engine {
   private async poll() {
     if (this.stopped) return
     const now = this.now()
+    let cachedTable: ProcessTable | null = null
+    const tableOf = async () => (cachedTable ??= await this.readProcessTable())
     for (const entry of this.entries()) {
       if (this.stopped) return
       if (entry.phase !== 'running' || !entry.pid) continue
@@ -1055,13 +1549,18 @@ export class Engine {
           now: Math.floor(now / 1000),
           buckets: createBucketMap(readBucketOverrides(this.options.homeDir)),
         })
-        if (parsed.class === 'quota' || parsed.class === 'auth') {
+        if (
+          (parsed.class === 'quota' || parsed.class === 'auth') &&
+          !isEight76RefusalLine(parsed.evidence)
+        ) {
           this.startupEvidence.set(entry.id, parsed)
           const classification = classifyExit({
             exitCode: 1,
             signal: null,
             exitKnown: true,
             connected: this.connected.has(entry.id),
+            observerRefused: Boolean(entry.observerRefused),
+            diedDuringStartup: true,
             managed: true,
             outputTail: tail,
             reportResult: null,
@@ -1081,31 +1580,80 @@ export class Engine {
                 `startup quota recording failed for ${entry.id}: ${String(error)}`
               )
             )
-          terminateGroup(entry.pid, this.timing.killGraceMs)
+          await this.beginStop(entry)
           continue
         }
       }
-      // A process this daemon did not start (or started before a restart)
-      // has no exit event; its status stays unknown.
-      if (
-        !this.children.has(entry.id) &&
-        !(await isProcessAlive(entry.pid, entry.startTime))
-      ) {
+      const table = await tableOf()
+      if (this.stopped) return
+      if (this.children.has(entry.id)) {
+        const members = await this.liveMembers(entry, table)
+        if (this.stoppingEntries.has(entry.id))
+          await this.stopTick(entry, members, now, table)
+      } else {
+        // A process this daemon did not start, started before a restart, or whose
+        // leader exited while descendants or process-group members remained alive.
+        const { alive, members } = await this.isEntryAlive(entry, table, true)
         if (this.stopped) return
-        await this.markExited(entry, { cause: 'exit', known: false })
-        continue
+        if (!alive) {
+          const pending = this.pendingExits.get(entry.id)
+          this.pendingExits.delete(entry.id)
+          await this.markExited(
+            entry,
+            pending ?? { cause: 'exit', known: false }
+          )
+          continue
+        }
+        let pending = this.pendingExits.get(entry.id)
+        if (!pending) {
+          const leaderAlive =
+            members.some(
+              (proc) =>
+                proc.pid === entry.pid &&
+                (entry.startTime === null || proc.startTime === entry.startTime)
+            ) || (await isProcessAlive(entry.pid, entry.startTime))
+          if (!leaderAlive) {
+            pending = { cause: 'exit', known: false, leaderExitedAt: now }
+            this.pendingExits.set(entry.id, pending)
+          }
+        }
+        if (this.stoppingEntries.has(entry.id)) {
+          if (this.leftoverStopped.has(entry.id))
+            this.recordLeftoverProcesses(entry, members)
+          await this.stopTick(entry, members, now, table)
+        } else if (
+          pending &&
+          now - pending.leaderExitedAt >= this.timing.leftoverGraceMs
+        ) {
+          const stopped = this.recordLeftoverProcesses(entry, members)
+          this.options.log(
+            `stopping leftover processes for ${entry.id} after ${this.timing.leftoverGraceMs}ms grace period: ${formatLeftoverProcessesList(stopped)}`
+          )
+          await this.beginStop(entry)
+        }
       }
       if (
         entry.deadlineAt &&
         now >= entry.deadlineAt &&
         !this.intents.has(entry.id)
       ) {
-        this.intents.set(entry.id, { cause: 'max-runtime', detail: null })
-        terminateGroup(entry.pid, this.timing.killGraceMs)
+        if (this.pendingExits.has(entry.id)) {
+          if (!this.stoppingEntries.has(entry.id)) {
+            const members = await this.liveMembers(entry, table, true)
+            const stopped = this.recordLeftoverProcesses(entry, members)
+            this.options.log(
+              `stopping leftover processes for ${entry.id} at maxRuntimeMs: ${formatLeftoverProcessesList(stopped)}`
+            )
+            await this.beginStop(entry)
+          }
+        } else {
+          this.intents.set(entry.id, { cause: 'max-runtime', detail: null })
+          await this.beginStop(entry)
+        }
       }
       if (entry.managed) await this.watchStartup(entry, now)
       if (entry.executionId && entry.launch?.reportPath && !entry.reportReadyAt)
-        await this.watchReport(entry, now)
+        await this.watchReport(entry, now, table)
     }
   }
 
@@ -1114,7 +1662,7 @@ export class Engine {
    * the stable window and the process has no live children. Never earlier;
    * an exited process is handled when it is finalized.
    */
-  private async watchReport(entry: Entry, now: number) {
+  private async watchReport(entry: Entry, now: number, table?: ProcessTable) {
     const path = entry.launch!.reportPath!
     const info = await stat(path).catch(() => null)
     if (!info) {
@@ -1131,8 +1679,8 @@ export class Engine {
       return
     }
     if (now - seen.stableSince < this.timing.reportStableMs) return
-    const table = await (this.options.processTable ?? readProcfs)()
-    if (descendants(table, entry.pid!).length > 0) return
+    const live = await this.liveMembers(entry, table)
+    if (live.some((proc) => proc.pid !== entry.pid)) return
     await this.record({
       type: 'watch.registered',
       id: entry.id,
@@ -1155,8 +1703,12 @@ export class Engine {
     const last = this.pollingStartup.get(entry.id) ?? 0
     if (now - last < this.timing.startupPollMs) return
     this.pollingStartup.set(entry.id, now)
-    const status = (await this.options.api()?.session(entry.executionId))
-      ?.processStatus
+    const status = (
+      await this.options
+        .api()
+        ?.session(entry.executionId)
+        .catch(() => null)
+    )?.processStatus
     if (status === 'connected' || status === 'running') {
       this.connected.add(entry.id)
       return
@@ -1229,6 +1781,14 @@ export class Engine {
   ) {
     if (this.stopped || entry.phase === 'exited' || entry.phase === 'finalized')
       return
+    this.clearStop(entry.id)
+    this.pendingExits.delete(entry.id)
+    const stoppedMap = this.leftoverStopped.get(entry.id)
+    this.leftoverStopped.delete(entry.id)
+    const leftoverProcessesStopped =
+      stoppedMap && stoppedMap.size > 0 ? [...stoppedMap.values()] : undefined
+    this.trackedDescendants.delete(entry.id)
+    this.envChecked.delete(entry.id)
     const intent = this.intents.get(entry.id)
     const record: ExitRecord = {
       at: this.now(),
@@ -1237,6 +1797,7 @@ export class Engine {
       known: exit.known ?? false,
       cause: exit.cause === 'exit' && intent ? intent.cause : exit.cause,
       detail: exit.detail ?? intent?.detail ?? null,
+      ...(leftoverProcessesStopped ? { leftoverProcessesStopped } : {}),
     }
     await this.record({
       type: 'process.exited',
@@ -1355,6 +1916,12 @@ export class Engine {
         workerReport !== null ||
         session?.processStatus === 'connected' ||
         session?.processStatus === 'running',
+      observerRefused: Boolean(entry.observerRefused),
+      diedDuringStartup:
+        !this.sawHarnessEvent.has(entry.id) &&
+        exit.at - (entry.spawnedAt ?? entry.registeredAt) <=
+          this.timing.startupWindowMs &&
+        ((exit.code !== null && exit.code !== 0) || exit.signal !== null),
       managed: entry.managed,
       outputTail: outputTail ?? '',
       reportResult: workerReport?.result ?? null,
@@ -1427,11 +1994,8 @@ export class Engine {
       await this.recordModelStarted(entry)
     }
     let reportId = workerReport?.id ?? null
-    const externalT3Owned =
-      !entry.managed &&
-      Boolean(entry.t3Thread) &&
-      session?.processAuthority === 'external'
-    if (executionId && !externalT3Owned) {
+    const ownedElsewhere = await this.ownedByOtherProcess(entry, session)
+    if (executionId && !ownedElsewhere) {
       if (changes && entry.baseline) {
         await outbox.enqueue(`changes:${executionId}`, executionId, {
           kind: 'changes',
@@ -1478,6 +2042,26 @@ export class Engine {
       const artifacts = await this.options
         .sessionArtifacts?.(entry, session)
         .catch(() => null)
+      const leftoverProcesses = exit.leftoverProcessesStopped
+      const leftoverNote = leftoverProcesses?.length
+        ? formatLeftoverProcessesNote(leftoverProcesses)
+        : null
+      const baseEndDetail =
+        classification.quota?.limitText ?? classification.endDetail
+      const finalEndDetail = leftoverNote
+        ? baseEndDetail
+          ? `${baseEndDetail} ${leftoverNote}`
+          : leftoverNote
+        : baseEndDetail
+      const metadata: Record<string, unknown> = {
+        ...(artifacts ?? {}),
+        ...(leftoverProcesses?.length
+          ? {
+              leftoverProcessesStopped: leftoverProcesses,
+              leftoverProcessesNote: leftoverNote,
+            }
+          : {}),
+      }
       await outbox.enqueue(
         `ru:${executionId}:${classification.runtimeStatus}`,
         executionId,
@@ -1488,7 +2072,7 @@ export class Engine {
             exitCode: exit.known ? exit.code : null,
             ...(exit.signal ? { signal: exit.signal } : {}),
             endReason: classification.endReason,
-            endDetail: classification.endDetail,
+            endDetail: finalEndDetail,
             endClass: classification.endClass,
             endNotice: formatEndNotice({
               classification,
@@ -1509,19 +2093,16 @@ export class Engine {
               reportWritten: !!workerReport || !!reportReady,
               outputTail: entry.launch?.tap ? '' : (outputTail ?? ''),
               attempts: entry.startupAttempts,
+              leftoverProcesses,
             }),
             ...(classification.quota
               ? {
                   quotaResetAt: classification.quota.resetAt,
-                  endDetail:
-                    classification.quota.limitText ?? classification.endDetail,
                 }
               : {}),
             ...(reportReady ? { reportReady } : {}),
             scopeViolations: [...scope.outsideScope, ...scope.forbidden],
-            ...(artifacts && Object.keys(artifacts).length > 0
-              ? { metadata: artifacts }
-              : {}),
+            ...(Object.keys(metadata).length > 0 ? { metadata } : {}),
           },
         }
       )
@@ -1535,17 +2116,12 @@ export class Engine {
           body: {
             outcome: classification.outcome,
             summary: classification.endReason
-              ? formatEndReason(
-                  classification.endReason,
-                  classification.endDetail
-                )
-              : 'Process ended',
+              ? formatEndReason(classification.endReason, finalEndDetail)
+              : leftoverNote ?? 'Process ended',
             ...(classification.endReason
               ? { endReason: classification.endReason }
               : {}),
-            ...(classification.endDetail
-              ? { endDetail: classification.endDetail }
-              : {}),
+            ...(finalEndDetail ? { endDetail: finalEndDetail } : {}),
             changedPaths: (changes?.paths ?? []).slice(0, 500),
           },
         })
@@ -1616,6 +2192,9 @@ export class Engine {
       cwd: entry.cwd,
       startedAt: entry.spawnedAt ?? entry.registeredAt,
       runtimeStatus: entry.runtimeStatus,
+      ...(entry.observerRefused && entry.phase === 'running'
+        ? { unobserved: true }
+        : {}),
       endReason: entry.endReason,
       reportId: entry.reportId ?? entry.recoveryReportId,
     }

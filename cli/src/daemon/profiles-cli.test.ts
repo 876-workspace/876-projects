@@ -332,4 +332,84 @@ describe('eight76 profiles CLI', () => {
     expect(listCode).toBe(0)
     expect(listOut.lines.join('\n')).toContain('Auth Check: codex login status')
   })
+
+  it('warns on eight76 profiles add when a Claude or Codex profile has standard access, and stays quiet for trusted or agy', async () => {
+    const claudeStd = collector()
+    expect(
+      await runCli(
+        [
+          'profiles',
+          'add',
+          'claude-std',
+          '--harness',
+          'claude',
+          '--model',
+          'sonnet',
+          '--access',
+          'standard',
+        ],
+        env,
+        claudeStd
+      )
+    ).toBe(0)
+    expect(claudeStd.lines.join('\n')).toMatch(/warning:.*standard access/i)
+
+    const codexDefault = collector()
+    expect(
+      await runCli(
+        [
+          'profiles',
+          'add',
+          'codex-default',
+          '--harness',
+          'codex',
+          '--model',
+          'gpt-5.4',
+        ],
+        env,
+        codexDefault
+      )
+    ).toBe(0)
+    expect(codexDefault.lines.join('\n')).toMatch(/warning:.*standard access/i)
+
+    const claudeTrusted = collector()
+    expect(
+      await runCli(
+        [
+          'profiles',
+          'add',
+          'claude-trusted',
+          '--harness',
+          'claude',
+          '--model',
+          'sonnet',
+          '--access',
+          'trusted',
+        ],
+        env,
+        claudeTrusted
+      )
+    ).toBe(0)
+    expect(claudeTrusted.lines.join('\n')).not.toMatch(/standard access/i)
+
+    const agyStd = collector()
+    expect(
+      await runCli(
+        [
+          'profiles',
+          'add',
+          'agy-std',
+          '--harness',
+          'agy',
+          '--model',
+          'gemini-3.8-flash-high',
+          '--access',
+          'standard',
+        ],
+        env,
+        agyStd
+      )
+    ).toBe(0)
+    expect(agyStd.lines.join('\n')).not.toMatch(/standard access/i)
+  })
 })

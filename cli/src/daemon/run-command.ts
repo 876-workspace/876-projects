@@ -19,7 +19,10 @@ import { isProjectsApiUnavailable, type DelegationStatus } from '@876/projects'
 
 import type { HostEnvironment } from '../env.js'
 import { catalogHarnessKey, type HarnessId } from '../harness.js'
-import { forwardCodexMcpEnv } from '../harnesses/command.js'
+import {
+  forwardCodexMcpEnv,
+  TRUSTED_ACCESS_FLAGS,
+} from '../harnesses/command.js'
 import { findBinary } from '../harnesses/shared.js'
 import {
   CHILD_SCOPED_VARS,
@@ -72,10 +75,7 @@ export type TapProvenance = 'stream' | 'transcript' | 'process'
 
 const TRANSCRIPT_HARNESSES = new Set<string>(['claude', 'codex'])
 
-const TRUSTED_ACCESS_FLAGS: Partial<Record<HarnessId, string>> = {
-  claude: '--dangerously-skip-permissions',
-  codex: '--dangerously-bypass-approvals-and-sandbox',
-}
+export { TRUSTED_ACCESS_FLAGS }
 
 const HEADLESS_COMMAND_TOKENS = new Set([
   '-p',

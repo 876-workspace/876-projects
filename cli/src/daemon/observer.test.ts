@@ -10,10 +10,12 @@ import {
   harnessOf,
   hasT3Ancestor,
   isT3ServeProcess,
+  liveProcessGroup,
   observe,
   observedSignature,
   ProcessObserver,
   protectedReason,
+  readExecutionMatches,
   readProcfs,
   readPs,
   type ProcessTable,
@@ -425,6 +427,7 @@ describe('T3 thread attribution and wrapper aliases', () => {
     expect(harnessOf('claude2', ['claude2', '-p', 'hi'])).toBe('claude')
     expect(harnessOf('agy2', ['agy2'])).toBe('agy')
     expect(harnessOf('agy3', ['agy3'])).toBe('agy')
+    expect(harnessOf('agy.real', ['/root/.local/bin/agy.real'])).toBe('agy')
     expect(harnessOf('agy2-acp', ['agy2-acp'])).toBe('agy')
     expect(harnessOf('agy3-acp', ['agy3-acp'])).toBe('agy')
     expect(harnessOf('node', ['node', '/opt/agy_acp_server.par'])).toBe('agy')
@@ -529,5 +532,107 @@ describe('T3 thread attribution and wrapper aliases', () => {
     )
     expect(await hasT3Ancestor(12, { root, platform: 'linux' })).toBe(true)
     expect(await hasT3Ancestor(14, { root, platform: 'linux' })).toBe(false)
+  })
+})
+
+describe('liveProcessGroup', () => {
+  const proc = (
+    pid: number,
+    overrides: Partial<{
+      ppid: number
+      pgid: number
+      sid: number
+      startTime: string
+      env: Record<string, string>
+    }> = {}
+  ) => ({
+    pid,
+    ppid: overrides.ppid ?? 1,
+    pgid: overrides.pgid ?? pid,
+    sid: overrides.sid ?? pid,
+    startTime: overrides.startTime ?? '200',
+    name: 'node',
+    args: [],
+    cpuSeconds: null,
+    cpuPercent: null,
+    rssBytes: null,
+    elapsedSeconds: null,
+    cwd: null,
+    env: overrides.env ?? {},
+  })
+
+  it('finds process-group, session, executionId, tracked and transitive descendants even after the leader exits', () => {
+    const table: ProcessTable = new Map([
+      [101, proc(101, { ppid: 1, pgid: 100, sid: 100, startTime: '205' })],
+      [102, proc(102, { ppid: 1, pgid: 102, sid: 100, startTime: '206' })],
+      [103, proc(103, { ppid: 102, pgid: 103, sid: 103, startTime: '207' })],
+      [
+        104,
+        proc(104, {
+          ppid: 1,
+          pgid: 104,
+          sid: 104,
+          startTime: '208',
+          env: { PROJECTS_EXECUTION_ID: 'exe_agy' },
+        }),
+      ],
+      [105, proc(105, { ppid: 1, pgid: 105, sid: 105, startTime: '209' })],
+      [200, proc(200, { ppid: 1, pgid: 200, sid: 200, startTime: '210' })],
+      // Ancient process with older startTime must not match even if pgid collides.
+      [106, proc(106, { ppid: 1, pgid: 100, sid: 100, startTime: '50' })],
+    ])
+    const found = liveProcessGroup(table, 100, '200', {
+      tracked: new Map([[105, '209']]),
+      executionId: 'exe_agy',
+    })
+    expect(found.map((p) => p.pid).sort((a, b) => a - b)).toEqual([
+      101, 102, 103, 104, 105,
+    ])
+  })
+
+  it('ignores leader and pgid matches when the leader pid was reused, while preserving tracked descendants', () => {
+    const table: ProcessTable = new Map([
+      [100, proc(100, { startTime: '999' })],
+      [101, proc(101, { ppid: 100, pgid: 100, sid: 100, startTime: '1000' })],
+      [105, proc(105, { ppid: 1, pgid: 105, sid: 105, startTime: '209' })],
+    ])
+    const found = liveProcessGroup(table, 100, '200', {
+      tracked: new Map([[105, '209']]),
+    })
+    expect(found.map((p) => p.pid)).toEqual([105])
+  })
+})
+
+describe('readExecutionMatches cost', () => {
+  it('reads a process environ once, not on every scan', async () => {
+    if (process.platform !== 'linux') return
+    const root = await mkdtemp(join(tmpdir(), 'procfs-'))
+    try {
+      await mkdir(join(root, '4242'), { recursive: true })
+      const environ = join(root, '4242', 'environ')
+      await writeFile(environ, 'A=1\0')
+      const proc = {
+        pid: 4242,
+        ppid: 1,
+        pgid: 4242,
+        sid: 4242,
+        startTime: '100',
+        name: 'x',
+        args: [],
+        cpuSeconds: null,
+        cpuPercent: null,
+        rssBytes: null,
+        elapsedSeconds: null,
+        cwd: null,
+        env: {} as Record<string, string>,
+      }
+      const checked = new Set<string>()
+      await readExecutionMatches(new Map([[4242, proc]]), 'exe_1', null, root, checked)
+      await writeFile(environ, 'PROJECTS_EXECUTION_ID=exe_1\0')
+      await readExecutionMatches(new Map([[4242, proc]]), 'exe_1', null, root, checked)
+      expect(proc.env.PROJECTS_EXECUTION_ID).toBeUndefined()
+    } finally {
+      await rm(root, { recursive: true, force: true })
+    }
   })
 })

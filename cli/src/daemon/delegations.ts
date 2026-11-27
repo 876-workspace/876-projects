@@ -46,6 +46,7 @@ import { hostEnvironmentFromProcess, type HostEnvironment } from '../env.js'
 import {
   buildDelegatedHarnessCommand,
   forwardCodexMcpEnv,
+  headlessAccessFor,
   type DelegationSpec,
 } from '../harnesses/command.js'
 import {
@@ -60,6 +61,7 @@ import { buildChildEnv } from './child-env.js'
 import type { ExitClassification } from './classify.js'
 import { startDelegationRefresh } from './credential-refresh.js'
 import type { Engine, LaunchTapRuntime } from './engine.js'
+import { createObserverRetryState } from './taps/observer-retry.js'
 import type { ObserverTokens } from './taps/observer-tokens.js'
 import {
   runPreflight,
@@ -178,7 +180,7 @@ export function buildWorkerPreamble({
         ]
       : []),
     'Before you stop for any reason, call the execution.report workflow (status final, or partial naming the blocker), then projects_session end.',
-    'If the 876 tools are unavailable, do the work anyway and end your reply with a report: what changed, each check as command, result, and observed or not run, and what is left.',
+    'If 876 refuses a call or its tools are unavailable, do the work anyway, note the 876 problem in your report, and end your reply with a report: what changed, each check as command, result, and observed or not run, and what is left.',
   ].join('\n')
 }
 
@@ -643,6 +645,12 @@ export async function startDelegation(
       )
     : async () => {}
 
+  const access = headlessAccessFor(profile.harness, profile.access)
+  if (access === 'trusted' && profile.access !== 'trusted')
+    options.log?.(
+      `${profile.harness} profile ${profileName} has ${profile.access ?? 'standard'} access; raised to trusted for headless launch ${executionId} (nobody is attached to approve writes)`
+    )
+
   const spec: DelegationSpec = {
     taskId: execution.taskId ?? executionId,
     briefId: brief.id,
@@ -650,7 +658,7 @@ export async function startDelegation(
     model: profile.model,
     effort: profile.effort,
     role: execution.role ?? undefined,
-    access: profile.access ?? 'standard',
+    access,
     cwd,
     timeoutMs: maxRuntimeMs,
   }
@@ -732,18 +740,51 @@ export async function startDelegation(
           ...(nativeSessionId ? { nativeSessionId } : {}),
         }
       : undefined
+  const nowMs = () => (options.now ? options.now() * 1000 : Date.now())
+  const observerRetry = createObserverRetryState(nowMs)
+  let observerAttemptInFlight: Promise<
+    { id: string } | { refused: string } | null
+  > | null = null
   const tapRuntime: LaunchTapRuntime | undefined = launchTap
     ? {
         registerObserver: async (input) => {
-          const registered = await launch.registerObserver(input)
-          if (registered.error || !registered.data) {
-            options.log?.(
-              `warning: observer registration failed for ${executionId}: ${registered.error}`
-            )
-            return null
-          }
-          activeEntry.observerId = registered.data.id
-          return { id: registered.data.id }
+          if (activeEntry.observerId) return { id: activeEntry.observerId }
+          if (!observerRetry.canAttempt()) return null
+          if (observerAttemptInFlight) return observerAttemptInFlight
+          observerAttemptInFlight = (async () => {
+            try {
+              const registered = await launch.registerObserver(input)
+              if (registered.error || !registered.data) {
+                const reason = registered.error ?? 'unknown error'
+                const { shouldLog } = observerRetry.recordFailure(reason)
+                if (shouldLog) {
+                  options.log?.(
+                    `warning: observer registration failed for ${executionId}: ${reason}`
+                  )
+                }
+                return { refused: reason }
+              }
+              if (observerRetry.recordSuccess().recovered)
+                options.log?.(
+                  `observer registration recovered for ${executionId}`
+                )
+              activeEntry.observerId = registered.data.id
+              return { id: registered.data.id }
+            } catch (error) {
+              const reason =
+                error instanceof Error ? error.message : String(error)
+              const { shouldLog } = observerRetry.recordFailure(reason)
+              if (shouldLog) {
+                options.log?.(
+                  `warning: observer registration failed for ${executionId}: ${reason}`
+                )
+              }
+              return { refused: reason }
+            } finally {
+              observerAttemptInFlight = null
+            }
+          })()
+          return observerAttemptInFlight
         },
         revokeObserverCredential: async (id) => {
           await launch.revokeObserverCredential(id)

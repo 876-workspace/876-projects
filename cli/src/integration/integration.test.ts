@@ -2006,3 +2006,115 @@ describe('agy native checklist sync', () => {
     ])
   })
 })
+
+describe('876 refusal never blocks workers', () => {
+  it('tells workers in guidance and delegated active lines to keep working on 876 refusal or outage', () => {
+    expect(GUIDANCE_NUDGE).toMatch(/refus|unavail/i)
+    expect(GUIDANCE_NUDGE).toMatch(/keep working/i)
+    expect(GUIDANCE_NUDGE).toMatch(/report/i)
+    for (const line of [
+      ACTIVE_LINE('ses_w', 'ses_p', 'brf_1'),
+      ACTIVE_LINE('ses_w', 'ses_p'),
+    ]) {
+      expect(line).toMatch(/refus|unavail/i)
+      expect(line).toMatch(/keep working/i)
+      expect(line).toMatch(/report/i)
+    }
+  })
+
+  it('still emits SessionStart guidance context when 876 refuses api.connected or api.update', async () => {
+    const h = home()
+    const refusingApi: HookSessionApi = {
+      listWorkers: () => Promise.reject(new Error('403 forbidden')),
+      start: () => Promise.reject(new Error('403 forbidden')),
+      update: () =>
+        Promise.reject(
+          new Error('403 delegated credential cannot perform this operation')
+        ),
+      isOpen: () => Promise.reject(new Error('403 forbidden')),
+      unseenNotices: () => Promise.reject(new Error('403 forbidden')),
+      markNoticesSeen: () => Promise.reject(new Error('403 forbidden')),
+      end: () => Promise.reject(new Error('403 forbidden')),
+      connected: () =>
+        Promise.reject(
+          new Error('403 delegated credential cannot perform this operation')
+        ),
+      recover: () => Promise.reject(new Error('403 forbidden')),
+    }
+    const out = await runHook(
+      'claude-code',
+      'SessionStart',
+      JSON.stringify({ session_id: 'refused-worker-1' }),
+      {
+        homeDir: h,
+        env: {
+          PROJECTS_EXECUTION_ID: 'agex_refused',
+          PROJECTS_DELEGATION_TOKEN: 'del_tok',
+          PROJECTS_BRIEF_ID: 'impbrf_1',
+        },
+        api: refusingApi,
+      }
+    )
+    expect(out).not.toBe('')
+    const parsed = JSON.parse(out) as {
+      hookSpecificOutput?: { additionalContext?: string }
+    }
+    expect(parsed.hookSpecificOutput?.additionalContext).toContain(
+      GUIDANCE_NUDGE
+    )
+    expect(parsed.hookSpecificOutput?.additionalContext).toContain(
+      'agex_refused'
+    )
+  })
+
+  const sessionStartDeps = (h: string, api: HookSessionApi) => ({
+    homeDir: h,
+    env: {
+      PROJECTS_EXECUTION_ID: 'agex_logged',
+      PROJECTS_DELEGATION_TOKEN: 'del_tok',
+      PROJECTS_BRIEF_ID: 'impbrf_1',
+    },
+    api,
+  })
+  const failingApi = (failure: () => Error): HookSessionApi => ({
+    listWorkers: () => Promise.resolve([]),
+    start: () => Promise.reject(failure()),
+    update: () => Promise.reject(failure()),
+    isOpen: () => Promise.reject(failure()),
+    unseenNotices: () => Promise.resolve([]),
+    markNoticesSeen: () => Promise.resolve([]),
+    end: () => Promise.reject(failure()),
+    connected: () => Promise.reject(failure()),
+    recover: () => Promise.reject(failure()),
+  })
+
+  it('logs a swallowed 876 refusal once per hook run where a person can find it', async () => {
+    const h = home()
+    await runHook(
+      'claude-code',
+      'SessionStart',
+      JSON.stringify({ session_id: 'logged-1' }),
+      sessionStartDeps(h, failingApi(() => new Error('403 forbidden')))
+    )
+    const log = readFileSync(join(h, 'hook-errors.log'), 'utf8')
+    expect(log).toContain('403 forbidden')
+    expect(log.match(/403 forbidden/g)).toHaveLength(1)
+  })
+
+  it('does not swallow a local bug as an 876 refusal', async () => {
+    const h = home()
+    const out = await runHook(
+      'claude-code',
+      'SessionStart',
+      JSON.stringify({ session_id: 'bug-1' }),
+      sessionStartDeps(
+        h,
+        failingApi(() => new TypeError('x is not a function'))
+      )
+    )
+    const log = readFileSync(join(h, 'hook-errors.log'), 'utf8')
+    expect(log).toContain('TypeError')
+    expect(log).toContain('local bug')
+    expect(out).toBe('')
+  })
+})
