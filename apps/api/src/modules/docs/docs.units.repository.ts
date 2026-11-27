@@ -79,7 +79,7 @@ async function recordRefusal(
       data: {
         id: generateId('activityEvent'),
         tenantId,
-        actorType: 'execution',
+        actorType: 'agent',
         actorId: execution.id,
         entityType: 'execution',
         entityId: execution.id,

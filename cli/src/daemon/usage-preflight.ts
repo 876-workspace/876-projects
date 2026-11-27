@@ -94,6 +94,7 @@ export type UsageCandidate = {
   name: string
   profile: LaunchProfileEntry
   accountRef?: string
+  accountLabel?: string
 }
 
 /** The ledger's label for a profile's account: its `account`, else the harness itself. */
@@ -245,7 +246,7 @@ function chooseLine(chosen: UsageCandidate, refused: readonly Verdict[]): string
         `${group.accounts.size > 1 ? `${group.harness}*` : [...group.accounts][0]} ${group.bucket}`
     )
     .join(', ')
-  return `chose ${usageAccountLabel(chosen.profile)} (${refusedText} exhausted)`
+  return `chose ${chosen.accountLabel ?? usageAccountLabel(chosen.profile)} (${refusedText} exhausted)`
 }
 
 async function evaluate(
@@ -255,10 +256,16 @@ async function evaluate(
   rows: LedgerRow[]
 ): Promise<Verdict> {
   const { profile } = candidate
-  const account = usageAccountLabel(profile)
+  const resolvedInfo =
+    candidate.accountRef &&
+    candidate.accountLabel &&
+    !(profile.runtime === 't3' && deps.t3Source)
+      ? null
+      : await resolveProfileAccount(deps.host, profile)
+  const account =
+    candidate.accountLabel ?? resolvedInfo?.label ?? usageAccountLabel(profile)
   const accountRef =
-    candidate.accountRef ??
-    (await resolveProfileAccount(deps.host, profile)).accountRef
+    candidate.accountRef ?? resolvedInfo?.accountRef ?? account
   const bucket = buckets.bucketOf(profile.harness, profile.model)
   const scope = {
     harnessKey: profile.harness,
@@ -381,10 +388,6 @@ async function evaluate(
     return verdict('unverified', status)
   }
 
-  const resolvedInfo =
-    candidate.accountRef && !(profile.runtime === 't3' && deps.t3Source)
-      ? null
-      : await resolveProfileAccount(deps.host, profile)
   const subject: UsageSubject = {
     harness: profile.harness,
     accountRef,
@@ -517,25 +520,30 @@ export async function runUsageStep(
       deps.log?.(`bucket-map-suspect: ${scope} ${a} and ${b} reset within 2 s of each other`)
   }
 
-  const resolvedRefs = new Map<LaunchProfileEntry, string>()
+  const resolvedAccounts = new Map<
+    LaunchProfileEntry,
+    { accountRef: string; label: string }
+  >()
   const refOf = (profile: LaunchProfileEntry, explicit?: string) =>
-    explicit ?? resolvedRefs.get(profile) ?? usageAccountLabel(profile)
+    explicit ?? resolvedAccounts.get(profile)?.accountRef ?? usageAccountLabel(profile)
+  const labelOf = (profile: LaunchProfileEntry, explicit?: string) =>
+    explicit ?? resolvedAccounts.get(profile)?.label ?? usageAccountLabel(profile)
   for (const candidate of input.candidates) {
-    if (candidate.accountRef) {
-      resolvedRefs.set(candidate.profile, candidate.accountRef)
-    } else if (!resolvedRefs.has(candidate.profile)) {
-      resolvedRefs.set(
-        candidate.profile,
-        (await resolveProfileAccount(deps.host, candidate.profile)).accountRef
-      )
+    if (!resolvedAccounts.has(candidate.profile)) {
+      const info = await resolveProfileAccount(deps.host, candidate.profile)
+      resolvedAccounts.set(candidate.profile, {
+        accountRef: candidate.accountRef ?? info.accountRef,
+        label: candidate.accountLabel ?? info.label,
+      })
     }
   }
   for (const profile of Object.values(input.profiles ?? {})) {
-    if (!resolvedRefs.has(profile)) {
-      resolvedRefs.set(
-        profile,
-        (await resolveProfileAccount(deps.host, profile)).accountRef
-      )
+    if (!resolvedAccounts.has(profile)) {
+      const info = await resolveProfileAccount(deps.host, profile)
+      resolvedAccounts.set(profile, {
+        accountRef: info.accountRef,
+        label: info.label,
+      })
     }
   }
 
@@ -613,6 +621,7 @@ export async function runUsageStep(
     const resolvedCandidate: UsageCandidate = {
       ...entry.candidate,
       accountRef: entry.accountRef,
+      accountLabel: labelOf(entry.candidate.profile, entry.candidate.accountLabel),
     }
     const verdict = await evaluate(resolvedCandidate, deps, buckets, rows)
     if (verdict.outcome === 'go' || verdict.outcome === 'unverified') {
@@ -627,8 +636,18 @@ export async function runUsageStep(
               (earlier.recordedExhausted || earlier.freshRefused)
           )
           .map((earlier) => ({
-            candidate: { ...earlier.candidate, accountRef: earlier.accountRef },
-            account: usageAccountLabel(earlier.candidate.profile),
+            candidate: {
+              ...earlier.candidate,
+              accountRef: earlier.accountRef,
+              accountLabel: labelOf(
+                earlier.candidate.profile,
+                earlier.candidate.accountLabel
+              ),
+            },
+            account: labelOf(
+              earlier.candidate.profile,
+              earlier.candidate.accountLabel
+            ),
             bucket: earlier.bucket,
             outcome: 'exhausted' as const,
             status:
@@ -653,7 +672,7 @@ export async function runUsageStep(
         chose: passedOver.length
           ? chooseLine(resolvedCandidate, passedOver)
           : entry.index !== 0
-            ? `chose ${usageAccountLabel(entry.candidate.profile)} (recent quota reading)`
+            ? `chose ${resolvedCandidate.accountLabel} (recent quota reading)`
             : null,
         unverified: verdict.outcome === 'unverified',
       }
@@ -677,7 +696,7 @@ export async function runUsageStep(
   const available: { account: string; model: string; info: string }[] = []
   const alternatives: string[] = []
   for (const [name, profile] of Object.entries(input.profiles ?? {})) {
-    const account = usageAccountLabel(profile)
+    const account = labelOf(profile)
     const accountRef = refOf(profile)
     const bucket = buckets.bucketOf(profile.harness, profile.model)
     if (refusedAccounts.has(`${accountRef}|${bucket}`)) continue

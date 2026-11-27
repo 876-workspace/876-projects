@@ -50,7 +50,10 @@ function tolerantOptional<T>(schema: z.ZodType<T>): z.ZodType<T | undefined> {
     }) as z.ZodType<T | undefined>
 }
 
-const EMPTY_IDENTITY_FIELD: AgentIdentityField = { value: null, source: null }
+const emptyIdentityField = (): AgentIdentityField => ({
+  value: null,
+  source: null,
+})
 
 const field: z.ZodType<AgentIdentityField> = z
   .object({
@@ -61,10 +64,10 @@ const field: z.ZodType<AgentIdentityField> = z
 
 const identitySchema: z.ZodType<AgentSessionIdentity> = z
   .object({
-    harness: field.default(EMPTY_IDENTITY_FIELD),
-    harnessVersion: field.default(EMPTY_IDENTITY_FIELD),
-    model: field.default(EMPTY_IDENTITY_FIELD),
-    reasoningEffort: field.default(EMPTY_IDENTITY_FIELD),
+    harness: field.default(emptyIdentityField),
+    harnessVersion: field.default(emptyIdentityField),
+    model: field.default(emptyIdentityField),
+    reasoningEffort: field.default(emptyIdentityField),
     role: z.string().nullable().default(null),
   })
   .loose()
@@ -91,7 +94,7 @@ const runtimeSummarySchema: z.ZodType<AgentSessionRuntime> = z
         recent: z.array(z.string()),
       })
       .loose()
-      .default({ count: 0, recent: [] }),
+      .default(() => ({ count: 0, recent: [] })),
     tokens: z
       .object({
         in: z.number(),
@@ -294,13 +297,13 @@ const sessionSchema: z.ZodType<AgentSession> = z.lazy(() =>
       endReason: tolerantOptional(endReasonSchema.nullable()),
       summary: z.string().nullable().default(null),
       note: z.string().nullable().default(null),
-      identity: identitySchema.default({
-        harness: EMPTY_IDENTITY_FIELD,
-        harnessVersion: EMPTY_IDENTITY_FIELD,
-        model: EMPTY_IDENTITY_FIELD,
-        reasoningEffort: EMPTY_IDENTITY_FIELD,
+      identity: identitySchema.default(() => ({
+        harness: emptyIdentityField(),
+        harnessVersion: emptyIdentityField(),
+        model: emptyIdentityField(),
+        reasoningEffort: emptyIdentityField(),
         role: null,
-      }),
+      })),
       assignment: tolerantOptional(assignmentSchema),
       runtime: tolerantOptional(runtimeBindingSchema.nullable()),
       runtimeSummary: tolerantOptional(runtimeSummarySchema),
@@ -317,7 +320,7 @@ const sessionSchema: z.ZodType<AgentSession> = z.lazy(() =>
       taskCounts: z
         .object({ total: z.number(), done: z.number() })
         .loose()
-        .default({ total: 0, done: 0 }),
+        .default(() => ({ total: 0, done: 0 })),
       currentTask: z.string().nullable().default(null),
       report: tolerantOptional(reportSchema.nullable()),
       tasks: tolerantOptional(z.array(taskSchema)),

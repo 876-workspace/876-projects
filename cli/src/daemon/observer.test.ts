@@ -694,4 +694,50 @@ describe('readExecutionMatches cost', () => {
     )
     expect(processes.find((p) => p.pid === 1002)?.executionId).toBeNull()
   })
+
+  it('ignores older processes with the same executionId when leader startTime is null and maxAgeSeconds is set', () => {
+    const table: ProcessTable = new Map([
+      [
+        2001,
+        {
+          pid: 2001,
+          ppid: 1,
+          pgid: 2001,
+          sid: 2001,
+          startTime: '100',
+          name: 'node',
+          args: ['node'],
+          cpuSeconds: 0,
+          cpuPercent: null,
+          rssBytes: 1024,
+          elapsedSeconds: 600,
+          cwd: '/repo',
+          env: { PROJECTS_EXECUTION_ID: 'exe_1' },
+        },
+      ],
+      [
+        2002,
+        {
+          pid: 2002,
+          ppid: 1,
+          pgid: 2002,
+          sid: 2002,
+          startTime: '5000',
+          name: 'node',
+          args: ['node'],
+          cpuSeconds: 0,
+          cpuPercent: null,
+          rssBytes: 1024,
+          elapsedSeconds: 1,
+          cwd: '/repo',
+          env: { PROJECTS_EXECUTION_ID: 'exe_1' },
+        },
+      ],
+    ])
+    const members = liveProcessGroup(table, 9999, null, {
+      executionId: 'exe_1',
+      maxAgeSeconds: 5,
+    })
+    expect(members.map((proc) => proc.pid)).toEqual([2002])
+  })
 })

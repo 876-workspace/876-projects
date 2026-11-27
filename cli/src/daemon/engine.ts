@@ -360,6 +360,7 @@ export class Engine {
   private readonly pollingStartup = new Map<string, number>()
   private readonly consumed = new Map<string, number>()
   private readonly finalizing = new Map<string, Entry>()
+  private readonly markingObserverRefused = new Set<string>()
   private readonly retrying = new Set<string>()
   private readonly modelRecorded = new Map<string, Promise<void>>()
   private readonly startupEvidence = new Map<string, QuotaParse>()
@@ -384,6 +385,7 @@ export class Engine {
   private waiters: Waiter[] = []
   private routeEvents: DaemonEvent[] = []
   private busy = false
+  private admitPending = false
   private polling = false
   private scanning = false
   private stopped = false
@@ -441,6 +443,11 @@ export class Engine {
   ): Promise<RawProcess[]> {
     if (!entry.pid) return []
     const table = providedTable ?? (await this.readProcessTable())
+    const launchedAt = entry.spawnedAt ?? entry.registeredAt
+    const maxAgeSeconds =
+      entry.startTime === null
+        ? Math.max(0, (this.now() - launchedAt) / 1000) + 2
+        : null
     if (
       scanEnv &&
       !this.options.processTable &&
@@ -457,7 +464,8 @@ export class Engine {
         entry.executionId,
         entry.startTime,
         undefined,
-        checked
+        checked,
+        maxAgeSeconds
       )
     }
     const tracked = this.trackedDescendants.get(entry.id)
@@ -465,6 +473,7 @@ export class Engine {
       tracked,
       executionId: entry.managed ? entry.executionId : null,
       excludePid: process.pid,
+      maxAgeSeconds,
     })
     if (members.some((proc) => proc.pid !== entry.pid)) {
       let seen = tracked
@@ -600,46 +609,45 @@ export class Engine {
   private async markObserverRefused(entry: Entry, reason: string | null) {
     const latest = this.state.entries[entry.id]
     if (!latest || !latest.managed || latest.phase !== 'running') return
-    if (latest.observerRefused) return
-    await this.record({
-      type: 'observer.refused',
-      id: entry.id,
-      patch: {
-        observerRefused: true,
-        observerRefusedReason: reason,
-        runtimeStatus: latest.runtimeStatus ?? 'running',
-      },
-    })
-    if (latest.executionId) {
-      await this.options.outbox.enqueue(
-        `ru:${latest.executionId}:running-unobserved`,
-        latest.executionId,
-        {
-          kind: 'runtime-update',
-          body: {
-            runtimeStatus: 'running',
-            metadata: {
-              observed: false,
-              unobserved: true,
-              ...(reason ? { observerError: reason } : {}),
+    if (latest.observerRefused || this.markingObserverRefused.has(entry.id))
+      return
+    this.markingObserverRefused.add(entry.id)
+    try {
+      if (latest.executionId) {
+        await this.options.outbox.enqueue(
+          `ru:${latest.executionId}:running-unobserved`,
+          latest.executionId,
+          {
+            kind: 'runtime-update',
+            body: {
+              runtimeStatus: 'running',
+              metadata: {
+                observed: false,
+                unobserved: true,
+                ...(reason ? { observerError: reason } : {}),
+              },
             },
-          },
-        }
-      )
+          }
+        )
+      }
+      if (!this.isCurrentRunning(latest) || latest.observerRefused) return
+      await this.record({
+        type: 'observer.refused',
+        id: entry.id,
+        patch: {
+          observerRefused: true,
+          observerRefusedReason: reason,
+          runtimeStatus: latest.runtimeStatus ?? 'running',
+        },
+      })
+    } finally {
+      this.markingObserverRefused.delete(entry.id)
     }
   }
 
   private async markObserverRegistered(entry: Entry) {
     const latest = this.state.entries[entry.id]
     if (!latest || !latest.observerRefused) return
-    await this.record({
-      type: 'observer.registered',
-      id: entry.id,
-      patch: {
-        observerRefused: false,
-        observerRefusedReason: null,
-      },
-    })
     if (latest.executionId) {
       await this.options.outbox.enqueue(
         `ru:${latest.executionId}:observed`,
@@ -655,6 +663,16 @@ export class Engine {
         }
       )
     }
+    if (this.state.entries[entry.id] !== latest || !latest.observerRefused)
+      return
+    await this.record({
+      type: 'observer.registered',
+      id: entry.id,
+      patch: {
+        observerRefused: false,
+        observerRefusedReason: null,
+      },
+    })
   }
 
   private async beginStop(entry: Entry) {
@@ -1178,31 +1196,41 @@ export class Engine {
 
   async admitQueued() {
     if (this.stopped || this.options.machine?.isDraining) return
-    if (this.busy) return
+    if (this.busy) {
+      this.admitPending = true
+      return
+    }
     this.busy = true
     try {
-      for (const entry of this.entries()) {
-        if (this.stopped) return
-        if (entry.phase !== 'queued' || !entry.launch) continue
-        const admission = decideAdmission({
-          minMemoryMb: entry.launch.minMemoryMb,
-          availableMb: await availableMemoryMb(this.options.readMeminfo),
-          after: entry.launch.after,
-          isTerminal: (executionId) => {
-            const dependency = this.byExecution(executionId)
-            return !dependency || isTerminal(dependency)
-          },
-        })
-        if (admission.admit) await this.spawn(entry)
-        else if (this.queuedReason.get(entry.id) !== admission.reason) {
-          this.queuedReason.set(entry.id, admission.reason)
-          await this.record({
-            type: 'launch.queued',
-            id: entry.id,
-            message: admission.reason,
+      do {
+        this.admitPending = false
+        for (const entry of this.entries()) {
+          if (this.stopped || this.options.machine?.isDraining) return
+          if (entry.phase !== 'queued' || !entry.launch) continue
+          const admission = decideAdmission({
+            minMemoryMb: entry.launch.minMemoryMb,
+            availableMb: await availableMemoryMb(this.options.readMeminfo),
+            after: entry.launch.after,
+            isTerminal: (executionId) => {
+              const dependency = this.byExecution(executionId)
+              return !dependency || isTerminal(dependency)
+            },
           })
+          if (admission.admit) await this.spawn(entry)
+          else if (this.queuedReason.get(entry.id) !== admission.reason) {
+            this.queuedReason.set(entry.id, admission.reason)
+            await this.record({
+              type: 'launch.queued',
+              id: entry.id,
+              message: admission.reason,
+            })
+          }
         }
-      }
+      } while (
+        this.admitPending &&
+        !this.stopped &&
+        !this.options.machine?.isDraining
+      )
     } finally {
       this.busy = false
     }
@@ -1228,7 +1256,6 @@ export class Engine {
         logFile: runLogPath(this.options.paths.runs, entry.executionId!),
       })
       this.children.set(entry.id, child)
-      this.startTap(entry, childEnv)
       this.launchEnv.delete(entry.id)
       await this.options.outbox.enqueue(
         `ru:${entry.executionId}:starting:${child.pid}:${child.startTime}`,
@@ -1263,6 +1290,7 @@ export class Engine {
             : null,
         },
       })
+      this.startTap(entry, childEnv)
       await this.markSharedTree(entry)
       void child.exited.then((exit) =>
         this.stopped ? undefined : this.handleChildExit(entry, exit)

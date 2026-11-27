@@ -698,10 +698,11 @@ export async function handleIssueDependencyCreate(
         .join(', '),
     })
 
-  const { issue, ...input } = parsed.data
+  const { ref, ...input } = parsed.data
+  const target = ref ?? input.successorIssueId
   const result = await client.issueDependencies.create(
     config.organizationId,
-    issue,
+    target,
     input
   )
   if (result.error !== null) return toolError(result.error)

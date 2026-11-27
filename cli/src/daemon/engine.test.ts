@@ -1613,44 +1613,48 @@ describe('PROJ-180: Execution ends only when its process and descendants exit', 
       },
     })
 
-    await until(() => {
+    try {
+      await until(() => {
+        const summary = engine
+          .processes()
+          .find((p) => p.executionId === 'exe_1') as
+          (ReturnType<Engine['summary']> & { unobserved?: boolean }) | undefined
+        return summary?.unobserved ? summary : undefined
+      }, 6000)
+
+      await outbox.flush()
       const summary = engine
         .processes()
-        .find((p) => p.executionId === 'exe_1') as
-        (ReturnType<Engine['summary']> & { unobserved?: boolean }) | undefined
-      return summary?.unobserved ? summary : undefined
-    }, 6000)
+        .find((p) => p.executionId === 'exe_1') as ReturnType<
+        Engine['summary']
+      > & {
+        unobserved?: boolean
+      }
+      expect(summary).toMatchObject({
+        phase: 'running',
+        runtimeStatus: 'running',
+        unobserved: true,
+      })
+      expect(
+        runtimeUpdates().some(
+          (u) =>
+            u.runtimeStatus === 'running' &&
+            (u.metadata as Record<string, unknown> | undefined)?.unobserved ===
+              true
+        )
+      ).toBe(true)
+      expect(ended()).toBeUndefined()
 
-    await outbox.flush()
-    const summary = engine
-      .processes()
-      .find((p) => p.executionId === 'exe_1') as ReturnType<
-      Engine['summary']
-    > & {
-      unobserved?: boolean
+      await writeFile(releaseFile, 'exit')
+      const end = await until(ended, 5000)
+      expect(end).toMatchObject({
+        runtimeStatus: 'exited',
+        endClass: 'ok',
+        exitCode: 0,
+      })
+    } finally {
+      await writeFile(releaseFile, 'exit').catch(() => {})
     }
-    expect(summary).toMatchObject({
-      phase: 'running',
-      runtimeStatus: 'running',
-      unobserved: true,
-    })
-    expect(
-      runtimeUpdates().some(
-        (u) =>
-          u.runtimeStatus === 'running' &&
-          (u.metadata as Record<string, unknown> | undefined)?.unobserved ===
-            true
-      )
-    ).toBe(true)
-    expect(ended()).toBeUndefined()
-
-    await writeFile(releaseFile, 'exit')
-    const end = await until(ended, 5000)
-    expect(end).toMatchObject({
-      runtimeStatus: 'exited',
-      endClass: 'ok',
-      exitCode: 0,
-    })
   }, 15_000)
 
   it('stops leftover descendants after the grace period with SIGTERM, preserves leader exit status, and notes stopped processes', async () => {

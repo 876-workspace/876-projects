@@ -83,7 +83,6 @@ import { resolveProfileAccount } from './accounts.js'
 import {
   createUsageDependencies,
   runUsageStep,
-  usageAccountLabel,
   type UsageStepDeps,
 } from './usage-preflight.js'
 import { readProfilesConfig } from './profiles.js'
