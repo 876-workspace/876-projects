@@ -574,4 +574,60 @@ describe('usage preflight and ledger', () => {
     expect(notice).toContain('next launch re-checks login and clears the suspension')
     expect(notice).not.toContain('pass authCheck')
   })
+
+  it('attributes quota refusal and available routes to the HOME-derived account when profile.account is omitted', async () => {
+    const agy2Home = join(deps.host.homeDir, 'agy2-home')
+    const agy2Sonnet: LaunchProfileEntry = {
+      harness: 'agy',
+      model: 'claude-sonnet-5-5-medium',
+      env: { HOME: agy2Home },
+    }
+    const agy1Sonnet: LaunchProfileEntry = {
+      harness: 'agy',
+      account: 'agy',
+      model: 'claude-sonnet-5-5-medium',
+    }
+    const result = await runUsageStep(
+      {
+        candidates: [{ name: 'agy2-sonnet', profile: agy2Sonnet }],
+        profiles: { 'agy1-sonnet': agy1Sonnet, 'agy2-sonnet': agy2Sonnet },
+      },
+      {
+        ...deps,
+        now: 1000,
+        reader: vi.fn(async (subject) => {
+          if (subject.accountRef === 'agy2') {
+            return [
+              {
+                harnessKey: 'agy',
+                accountRef: 'agy2',
+                bucket: 'claude',
+                windowKind: 'weekly',
+                windowMinutes: 10080,
+                scopeModel: null,
+                scope: 'account',
+                rawId: null,
+                unit: null,
+                used: null,
+                limit: null,
+                state: 'exhausted' as const,
+                provenance: 'reader' as const,
+                confidence: 'high' as const,
+                usedPercent: 100,
+                resetsAt: 4600,
+                observedAt: 1000,
+              },
+            ]
+          }
+          return null
+        }),
+        probe: vi.fn(async () => ({ kind: 'no-probe' as const })),
+      }
+    )
+    expect(result.ok).toBe(false)
+    if (!result.ok) {
+      expect(result.message).toContain('agy2 (claude, weekly)')
+      expect(result.message).not.toMatch(/^\s+agy\s+\(claude, weekly\)/m)
+    }
+  })
 })

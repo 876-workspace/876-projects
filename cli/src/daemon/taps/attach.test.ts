@@ -1147,4 +1147,74 @@ describe('transcript attacher', () => {
     expect(warns).toHaveLength(1)
     expect(warns[0]).toContain('projects/forbidden')
   })
+
+  it('ignores blank PROJECTS_EXECUTION_ID so adapterInstanceId and executionId never trigger invalid-request', async () => {
+    const home = await mkdtemp(join(tmpdir(), 'attach-blank-exec-'))
+    dirs.push(home)
+    const claudeDir = join(home, '.claude', 'projects', '-repo')
+    await mkdir(claudeDir, { recursive: true })
+    const sessionFile = join(claudeDir, 'blank-exec-sess.jsonl')
+    await writeFile(
+      sessionFile,
+      '{"type":"user","sessionId":"blank-exec-sess"}\n'
+    )
+    await utimes(sessionFile, BASE_NOW / 1000, BASE_NOW / 1000)
+
+    const { api, registered } = makeFakeApi()
+    let hookSeen = false
+    const attacher = createTranscriptAttacher({
+      homeDir: home,
+      outbox: () => ({ enqueue: async () => undefined }),
+      api: () => api,
+      handleHook: async () => {
+        hookSeen = true
+      },
+      now: () => Date.now(),
+    })
+    activeAttachers.push(attacher)
+
+    const table: ProcessTable = new Map()
+    const processes: ObservedProcess[] = []
+    addProc(table, processes, {
+      pid: 704,
+      startTime: '9000',
+      harness: 'claude',
+      args: ['claude', '--session-id', 'blank-exec-sess'],
+      elapsedSeconds: 5,
+      executionId: '',
+      env: {
+        HOME: home,
+        PROJECTS_EXECUTION_ID: '',
+        PROJECTS_LIVE_CAPTURE: 'tool-metadata',
+      },
+    })
+
+    await attacher.reconcile({ table, processes })
+
+    await writeFile(
+      sessionFile,
+      `${await readFile(sessionFile, 'utf8')}${JSON.stringify({
+        type: 'assistant',
+        sessionId: 'blank-exec-sess',
+        isSidechain: false,
+        message: {
+          id: 'msg_be1',
+          model: 'claude-fable-5-2',
+          content: [{ type: 'thinking', thinking: 't' }],
+          usage: { input_tokens: 1, output_tokens: 1 },
+        },
+      })}\n`
+    )
+    await vi.advanceTimersByTimeAsync(1_000)
+    await waitFor(() => hookSeen && vi.getTimerCount() >= 3)
+    await vi.advanceTimersByTimeAsync(2_000)
+    await waitFor(() => registered.length === 1)
+
+    expect(registered[0]).toEqual({
+      adapterInstanceId: '704:9000',
+      externalSessionId: 'blank-exec-sess',
+      harnessKey: 'claude-code',
+      harnessVersion: null,
+    })
+  })
 })

@@ -459,6 +459,76 @@ describe('commandRun', () => {
     expect(lines[0]).toMatch(/No calling execution found/)
   })
 
+  it('creates a parent orchestrator session when none exists and --brief resolves its Run (PROJ-164)', async () => {
+    const lines: string[] = []
+    const create = vi.fn().mockResolvedValue({
+      data: { executionId: 'exe_child', runId: 'run_brief' },
+      error: null,
+    })
+    const briefRetrieve = vi.fn().mockResolvedValue({
+      data: { id: 'impbrf_1', runId: 'run_brief', title: 'Fix daemon' },
+      error: null,
+    })
+    const runRetrieve = vi.fn().mockResolvedValue({
+      data: { id: 'run_brief', projectId: 'prj_1', issueId: 'iss_1' },
+      error: null,
+    })
+    const sessionStart = vi.fn().mockResolvedValue({
+      data: { session: { id: 'agex_auto_parent' }, url: '/agents/agex_auto_parent', workerBrief: '' },
+      error: null,
+    })
+    const call = vi.fn().mockResolvedValue({
+      ok: true,
+      executionId: 'exe_child',
+      profile: 'claude2',
+      state: 'running',
+      warnings: [],
+    })
+
+    const code = await commandRun(
+      env,
+      { log: (line) => lines.push(line) },
+      ['claude2', '--name', 'worker-1', '--brief', 'impbrf_1'],
+      {
+        cwd,
+        profiles: DEFAULT_PROFILES,
+        parentExecutionId: async () => undefined,
+        api: {
+          organizationId: 'org_1',
+          projects: {
+            agentSessions: { start: sessionStart },
+            delivery: {
+              delegations: { create },
+              briefs: { retrieve: briefRetrieve },
+              runs: { retrieve: runRetrieve },
+            },
+          },
+        } as unknown as DelegationApi,
+        client: async () => ({ call }),
+      }
+    )
+
+    expect(code).toBe(0)
+    expect(sessionStart).toHaveBeenCalledWith(
+      'org_1',
+      expect.objectContaining({
+        projectId: 'prj_1',
+        issueKey: 'iss_1',
+        identity: { role: 'orchestrator', source: 'reported' },
+      }),
+      expect.objectContaining({ signal: expect.any(AbortSignal) })
+    )
+    expect(create).toHaveBeenCalledWith(
+      'org_1',
+      expect.objectContaining({
+        briefId: 'impbrf_1',
+        parentExecutionId: 'agex_auto_parent',
+      }),
+      expect.objectContaining({ signal: expect.any(AbortSignal) })
+    )
+    expect(lines[0]).toContain('agex_auto_parent')
+  })
+
   it('uses PROJECTS_PARENT_EXECUTION_ID over PROJECTS_EXECUTION_ID when no --parent flag is given', async () => {
     vi.stubEnv('PROJECTS_EXECUTION_ID', 'exe_fallback')
     vi.stubEnv('PROJECTS_PARENT_EXECUTION_ID', 'exe_parent_env')

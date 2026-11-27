@@ -394,5 +394,97 @@ describe.runIf(process.env.PROJECTS_DOCS_DB_TESTS === '1')(
         object: 'projects.docs-project-config',
       })
     })
+    it('records refusal activityEvent for an agent execution without violating actor_type check (PROJ-183)', async () => {
+      const workflowStateId = generateId('workflowState')
+      const issueId = generateId('issue')
+      const runId = generateId('run')
+      const executionId = generateId('execution')
+      await prisma.workflowState.create({
+        data: {
+          id: workflowStateId,
+          tenantId,
+          key: 'todo',
+          name: 'Todo',
+          category: 'unstarted',
+          color: '#000',
+          createdAt: now,
+          updatedAt: now,
+        },
+      })
+      await prisma.issue.create({
+        data: {
+          id: issueId,
+          tenantId,
+          projectId,
+          number: 183,
+          identifier: 'UNIT-183',
+          title: 'Docs write agent author',
+          status: 'todo',
+          workflowStateId,
+          priority: 'none',
+          typeKey: 'task',
+          position: 0,
+          createdAt: now,
+          updatedAt: now,
+        },
+      })
+      await prisma.run.create({
+        data: {
+          id: runId,
+          tenantId,
+          projectId,
+          issueId,
+          number: 1,
+          title: 'Docs write run',
+          status: 'implementing',
+          targets: [],
+          createdAt: now,
+          updatedAt: now,
+        },
+      })
+      await prisma.execution.create({
+        data: {
+          id: executionId,
+          tenantId,
+          runId,
+          role: 'implementer',
+          status: 'running',
+          createdAt: now,
+          updatedAt: now,
+        },
+      })
+
+      const invalidUnit = {
+        ...unit,
+        unitKey: 'endpoint:apps/api/bad-markdoc',
+        sections: [
+          {
+            heading: 'Overview',
+            markdown: '{% callout type="tip" %}unclosed tag',
+          },
+        ],
+      }
+      const result = await writeUnits(organizationId, projectId, {
+        batchId: 'agent-refusal-activity',
+        executionId,
+        units: [unit, invalidUnit],
+      })
+      expect(result.error).toBeNull()
+      expect(result.data?.published).toHaveLength(1)
+      expect(result.data?.errors).toHaveLength(1)
+      expect(result.data?.errors[0]?.code).toBe('docs/invalid-markdoc')
+
+      const events = await prisma.activityEvent.findMany({
+        where: { tenantId, entityType: 'execution', entityId: executionId },
+      })
+      expect(events).toHaveLength(1)
+      expect(events[0]).toMatchObject({
+        actorType: 'agent',
+        actorId: executionId,
+        entityType: 'execution',
+        entityId: executionId,
+        eventType: 'docs.unit-refused',
+      })
+    })
   }
 )

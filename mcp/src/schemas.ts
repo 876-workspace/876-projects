@@ -504,11 +504,14 @@ export const issueDependenciesListSchema = z
 
 export const issueDependencyCreateSchema = z
   .object({
-    issue: z
+    ref: z
       .string()
       .trim()
       .min(1)
-      .describe('An endpoint issue ID or identifier for this dependency.'),
+      .optional()
+      .describe(
+        'Optional endpoint issue ID or identifier; defaults to successorIssueId.'
+      ),
     predecessorIssueId: z
       .string()
       .trim()

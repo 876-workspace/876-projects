@@ -412,4 +412,34 @@ describe('eight76 profiles CLI', () => {
     ).toBe(0)
     expect(agyStd.lines.join('\n')).not.toMatch(/standard access/i)
   })
+
+  it('warns in profiles add and profiles check when HOME overrides the account without --account', async () => {
+    const addOut = collector()
+    expect(
+      await runCli(
+        [
+          'profiles',
+          'add',
+          'agy2-sonnet',
+          '--harness',
+          'agy',
+          '--model',
+          'claude-sonnet-5-5-medium',
+          '--env',
+          `HOME=${join(tempHome, 'agy2-home')}`,
+        ],
+        env,
+        addOut
+      )
+    ).toBe(0)
+    expect(addOut.lines.join('\n')).toMatch(
+      /Warning: profile overrides HOME without setting account \(inferred "agy2"\)/
+    )
+
+    const checkOut = collector()
+    await runCli(['profiles', 'check', 'agy2-sonnet'], env, checkOut)
+    expect(checkOut.lines.join('\n')).toMatch(
+      /Warning: profile overrides HOME without setting account \(inferred "agy2"\)/
+    )
+  })
 })

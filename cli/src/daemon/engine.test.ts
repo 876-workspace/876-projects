@@ -1341,9 +1341,13 @@ describe('PROJ-180: Execution ends only when its process and descendants exit', 
     await launch(engine, outbox, sh('exit 0'))
     await until(() => engine.state.entries['exec:exe_1']?.phase === 'finalized')
 
-    const resumed = spawn(process.execPath, ['-e', 'setTimeout(() => {}, 5000)'], {
-      stdio: 'ignore',
-    })
+    const resumed = spawn(
+      process.execPath,
+      ['-e', 'setTimeout(() => {}, 5000)'],
+      {
+        stdio: 'ignore',
+      }
+    )
     try {
       const startTime = (await processStartTime(resumed.pid!))!
       await engine.register({
@@ -1609,43 +1613,48 @@ describe('PROJ-180: Execution ends only when its process and descendants exit', 
       },
     })
 
-    await until(() => {
+    try {
+      await until(() => {
+        const summary = engine
+          .processes()
+          .find((p) => p.executionId === 'exe_1') as
+          (ReturnType<Engine['summary']> & { unobserved?: boolean }) | undefined
+        return summary?.unobserved ? summary : undefined
+      }, 6000)
+
+      await outbox.flush()
       const summary = engine
         .processes()
-        .find((p) => p.executionId === 'exe_1') as
-        | (ReturnType<Engine['summary']> & { unobserved?: boolean })
-        | undefined
-      return summary?.unobserved ? summary : undefined
-    }, 6000)
+        .find((p) => p.executionId === 'exe_1') as ReturnType<
+        Engine['summary']
+      > & {
+        unobserved?: boolean
+      }
+      expect(summary).toMatchObject({
+        phase: 'running',
+        runtimeStatus: 'running',
+        unobserved: true,
+      })
+      expect(
+        runtimeUpdates().some(
+          (u) =>
+            u.runtimeStatus === 'running' &&
+            (u.metadata as Record<string, unknown> | undefined)?.unobserved ===
+              true
+        )
+      ).toBe(true)
+      expect(ended()).toBeUndefined()
 
-    await outbox.flush()
-    const summary = engine
-      .processes()
-      .find((p) => p.executionId === 'exe_1') as ReturnType<Engine['summary']> & {
-      unobserved?: boolean
+      await writeFile(releaseFile, 'exit')
+      const end = await until(ended, 5000)
+      expect(end).toMatchObject({
+        runtimeStatus: 'exited',
+        endClass: 'ok',
+        exitCode: 0,
+      })
+    } finally {
+      await writeFile(releaseFile, 'exit').catch(() => {})
     }
-    expect(summary).toMatchObject({
-      phase: 'running',
-      runtimeStatus: 'running',
-      unobserved: true,
-    })
-    expect(
-      runtimeUpdates().some(
-        (u) =>
-          u.runtimeStatus === 'running' &&
-          (u.metadata as Record<string, unknown> | undefined)?.unobserved ===
-            true
-      )
-    ).toBe(true)
-    expect(ended()).toBeUndefined()
-
-    await writeFile(releaseFile, 'exit')
-    const end = await until(ended, 5000)
-    expect(end).toMatchObject({
-      runtimeStatus: 'exited',
-      endClass: 'ok',
-      exitCode: 0,
-    })
   }, 15_000)
 
   it('stops leftover descendants after the grace period with SIGTERM, preserves leader exit status, and notes stopped processes', async () => {
@@ -1771,4 +1780,69 @@ describe('PROJ-180: Execution ends only when its process and descendants exit', 
     },
     15_000
   )
+
+  it('normalizes managed worker observer registration payloads and skips invalid session ids', async () => {
+    const registerObserver = vi.fn(async () => ({ id: 'rtobs_sanitized' }))
+    const { engine, outbox } = await createEngine({
+      tap: {
+        registerObserver,
+        handleHook: async () => {},
+        pollMs: 10,
+      },
+    })
+    const initLine = JSON.stringify({
+      type: 'system',
+      subtype: 'init',
+      session_id: '  sid-clean-1  ',
+    })
+    const script = `process.stdout.write(${JSON.stringify(initLine)} + '\\n'); setTimeout(() => process.exit(0), 50)`
+
+    await launch(engine, outbox, [process.execPath, '-e', script], {
+      harness: 'claude',
+      tap: {
+        harness: 'claude',
+        harnessVersion: `  ${'2'.repeat(120)}  `,
+        organizationId: 'org_1',
+        projectId: null,
+        level: 'lifecycle',
+        nativeSessionId: '  sid-clean-1  ',
+      },
+    })
+
+    await until(() => engine.state.entries['exec:exe_1']?.phase === 'finalized')
+    await outbox.flush()
+
+    expect(registerObserver).toHaveBeenCalledTimes(1)
+    expect(registerObserver).toHaveBeenCalledWith({
+      executionId: 'exe_1',
+      adapterInstanceId: 'exe_1',
+      externalSessionId: 'sid-clean-1',
+      harnessKey: 'claude',
+      harnessVersion: '2'.repeat(100),
+    })
+
+    // Overlong nativeSessionId (>300 chars) must not send an invalid-request registration.
+    registerObserver.mockClear()
+    const badSid = 'x'.repeat(301)
+    const badLine = JSON.stringify({
+      type: 'system',
+      subtype: 'init',
+      session_id: badSid,
+    })
+    const badScript = `process.stdout.write(${JSON.stringify(badLine)} + '\\n'); setTimeout(() => process.exit(0), 50)`
+    await launch(engine, outbox, [process.execPath, '-e', badScript], {
+      executionId: 'exe_2',
+      harness: 'claude',
+      tap: {
+        harness: 'claude',
+        harnessVersion: null,
+        organizationId: 'org_1',
+        projectId: '   ',
+        level: 'lifecycle',
+        nativeSessionId: badSid,
+      },
+    })
+    await until(() => engine.state.entries['exec:exe_2']?.phase === 'finalized')
+    expect(registerObserver).not.toHaveBeenCalled()
+  })
 })

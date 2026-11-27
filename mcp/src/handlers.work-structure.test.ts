@@ -145,7 +145,6 @@ describe('work-structure MCP handlers', () => {
       })
 
     const result = await handleIssueDependencyCreate(client, config, {
-      issue: 'PROJ-2',
       predecessorIssueId: 'PROJ-1',
       successorIssueId: 'PROJ-2',
     })
@@ -155,12 +154,44 @@ describe('work-structure MCP handlers', () => {
     })
     expect(textOf(result)).toContain('Created finish-to-start dependency')
 
+    createSpy.mockResolvedValueOnce({
+      data: {
+        object: 'issue-dependency',
+        id: 'idep_3',
+        tenantId: 'tnt_123',
+        predecessorIssueId: 'PROJ-1',
+        successorIssueId: 'PROJ-2',
+        type: 'finish-to-start',
+        lagMinutes: 0,
+        createdBy: null,
+        createdAt: 1788400000,
+      },
+      error: null,
+    })
+    const withRef = await handleIssueDependencyCreate(client, config, {
+      ref: 'PROJ-1',
+      predecessorIssueId: 'PROJ-1',
+      successorIssueId: 'PROJ-2',
+    })
+    expect(withRef.isError).not.toBe(true)
+    expect(createSpy).toHaveBeenLastCalledWith('org_test_123', 'PROJ-1', {
+      predecessorIssueId: 'PROJ-1',
+      successorIssueId: 'PROJ-2',
+    })
+
     createSpy.mockClear()
+    const deprecated = await handleIssueDependencyCreate(client, config, {
+      issue: 'PROJ-2',
+      predecessorIssueId: 'PROJ-1',
+      successorIssueId: 'PROJ-2',
+    })
+    expect(deprecated.isError).toBe(true)
+    expect(createSpy).not.toHaveBeenCalled()
+
     const denied = await handleIssueDependencyCreate(
       client,
       { ...config, scopes: ['projects:read'] },
       {
-        issue: 'PROJ-2',
         predecessorIssueId: 'PROJ-1',
         successorIssueId: 'PROJ-2',
       }

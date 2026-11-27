@@ -627,12 +627,117 @@ describe('readExecutionMatches cost', () => {
         env: {} as Record<string, string>,
       }
       const checked = new Set<string>()
-      await readExecutionMatches(new Map([[4242, proc]]), 'exe_1', null, root, checked)
+      await readExecutionMatches(
+        new Map([[4242, proc]]),
+        'exe_1',
+        null,
+        root,
+        checked
+      )
       await writeFile(environ, 'PROJECTS_EXECUTION_ID=exe_1\0')
-      await readExecutionMatches(new Map([[4242, proc]]), 'exe_1', null, root, checked)
+      await readExecutionMatches(
+        new Map([[4242, proc]]),
+        'exe_1',
+        null,
+        root,
+        checked
+      )
       expect(proc.env.PROJECTS_EXECUTION_ID).toBeUndefined()
     } finally {
       await rm(root, { recursive: true, force: true })
     }
+  })
+
+  it('ignores blank PROJECTS_EXECUTION_ID env values and falls back to link lookup or null', () => {
+    const table: ProcessTable = new Map([
+      [
+        1001,
+        {
+          pid: 1001,
+          ppid: 1,
+          startTime: '500',
+          name: 'claude',
+          args: ['claude'],
+          cpuSeconds: 0,
+          cpuPercent: null,
+          rssBytes: 1024,
+          elapsedSeconds: 5,
+          cwd: '/repo',
+          env: { PROJECTS_EXECUTION_ID: '' },
+        },
+      ],
+      [
+        1002,
+        {
+          pid: 1002,
+          ppid: 1,
+          startTime: '501',
+          name: 'codex',
+          args: ['codex'],
+          cpuSeconds: 0,
+          cpuPercent: null,
+          rssBytes: 1024,
+          elapsedSeconds: 5,
+          cwd: '/repo',
+          env: { PROJECTS_EXECUTION_ID: '   ' },
+        },
+      ],
+    ])
+    const { processes } = observe(table, {
+      homeDir: home,
+      links: {
+        executionOf: (pid) => (pid === 1001 ? 'exec_linked' : null),
+      },
+    })
+    expect(processes.find((p) => p.pid === 1001)?.executionId).toBe(
+      'exec_linked'
+    )
+    expect(processes.find((p) => p.pid === 1002)?.executionId).toBeNull()
+  })
+
+  it('ignores older processes with the same executionId when leader startTime is null and maxAgeSeconds is set', () => {
+    const table: ProcessTable = new Map([
+      [
+        2001,
+        {
+          pid: 2001,
+          ppid: 1,
+          pgid: 2001,
+          sid: 2001,
+          startTime: '100',
+          name: 'node',
+          args: ['node'],
+          cpuSeconds: 0,
+          cpuPercent: null,
+          rssBytes: 1024,
+          elapsedSeconds: 600,
+          cwd: '/repo',
+          env: { PROJECTS_EXECUTION_ID: 'exe_1' },
+        },
+      ],
+      [
+        2002,
+        {
+          pid: 2002,
+          ppid: 1,
+          pgid: 2002,
+          sid: 2002,
+          startTime: '5000',
+          name: 'node',
+          args: ['node'],
+          cpuSeconds: 0,
+          cpuPercent: null,
+          rssBytes: 1024,
+          elapsedSeconds: 1,
+          cwd: '/repo',
+          env: { PROJECTS_EXECUTION_ID: 'exe_1' },
+        },
+      ],
+    ])
+    const members = liveProcessGroup(table, 9999, null, {
+      executionId: 'exe_1',
+      maxAgeSeconds: 5,
+    })
+    expect(members.map((proc) => proc.pid)).toEqual([2002])
   })
 })

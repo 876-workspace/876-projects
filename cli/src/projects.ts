@@ -22,6 +22,99 @@ export type LaunchResult<T> =
   | { data: T; error: null }
   | { data: null; error: string; status?: number; code?: string }
 
+export type ObserverRegistrationInput = {
+  executionId?: string
+  adapterInstanceId?: string
+  projectId?: string | null
+  externalSessionId: string
+  harnessKey: string
+  harnessVersion?: string | null
+  machineId?: string | null
+}
+
+const MAX_OBSERVER_SESSION_ID_LENGTH = 300
+const MAX_OBSERVER_ADAPTER_ID_LENGTH = 300
+const MAX_OBSERVER_PROJECT_ID_LENGTH = 200
+const MAX_OBSERVER_MACHINE_ID_LENGTH = 200
+const MAX_OBSERVER_HARNESS_KEY_LENGTH = 100
+const MAX_OBSERVER_HARNESS_VERSION_LENGTH = 100
+
+/**
+ * Normalizes a runtime observer registration payload to satisfy the Projects API
+ * schema (`runtimeObserverRegistrationSchema` + non-blank checks) so the daemon
+ * never submits `projects/invalid-request` payloads.
+ */
+export function prepareObserverRegistration(
+  input: ObserverRegistrationInput
+):
+  | { data: ObserverRegistrationInput; error: null }
+  | { data: null; error: string } {
+  const externalSessionId =
+    typeof input.externalSessionId === 'string'
+      ? input.externalSessionId.trim()
+      : ''
+  if (
+    !externalSessionId ||
+    externalSessionId.length > MAX_OBSERVER_SESSION_ID_LENGTH
+  ) {
+    return {
+      data: null,
+      error: `Invalid externalSessionId: must be 1..${MAX_OBSERVER_SESSION_ID_LENGTH} non-blank characters.`,
+    }
+  }
+  const harnessKey =
+    typeof input.harnessKey === 'string'
+      ? input.harnessKey.trim().slice(0, MAX_OBSERVER_HARNESS_KEY_LENGTH)
+      : ''
+  if (!harnessKey) {
+    return {
+      data: null,
+      error: 'Invalid harnessKey: must not be blank.',
+    }
+  }
+  const executionId =
+    typeof input.executionId === 'string' ? input.executionId.trim() : ''
+  const adapterInstanceId =
+    typeof input.adapterInstanceId === 'string'
+      ? input.adapterInstanceId.trim().slice(0, MAX_OBSERVER_ADAPTER_ID_LENGTH)
+      : ''
+  const projectIdRaw =
+    typeof input.projectId === 'string' ? input.projectId.trim() : ''
+  const projectId =
+    projectIdRaw && projectIdRaw.length <= MAX_OBSERVER_PROJECT_ID_LENGTH
+      ? projectIdRaw
+      : undefined
+  const machineIdRaw =
+    typeof input.machineId === 'string'
+      ? input.machineId.trim().slice(0, MAX_OBSERVER_MACHINE_ID_LENGTH)
+      : ''
+  const machineId = machineIdRaw || undefined
+  const hasHarnessVersion = input.harnessVersion !== undefined
+  const harnessVersion =
+    input.harnessVersion === null
+      ? null
+      : typeof input.harnessVersion === 'string'
+        ? input.harnessVersion
+            .trim()
+            .slice(0, MAX_OBSERVER_HARNESS_VERSION_LENGTH) || undefined
+        : undefined
+
+  return {
+    data: {
+      ...(executionId ? { executionId } : {}),
+      ...(adapterInstanceId ? { adapterInstanceId } : {}),
+      ...(projectId ? { projectId } : {}),
+      externalSessionId,
+      harnessKey,
+      ...(hasHarnessVersion && harnessVersion !== undefined
+        ? { harnessVersion }
+        : {}),
+      ...(machineId ? { machineId } : {}),
+    },
+    error: null,
+  }
+}
+
 export type LaunchProjectsClient = {
   issueDelegationToken(
     executionId: string,
@@ -33,15 +126,9 @@ export type LaunchProjectsClient = {
     parentExecutionId: string,
     ttlSeconds: number
   ): Promise<LaunchResult<{ expiresAt: number }>>
-  registerObserver(input: {
-    executionId?: string
-    adapterInstanceId?: string
-    projectId?: string | null
-    externalSessionId: string
-    harnessKey: string
-    harnessVersion?: string | null
-    machineId?: string | null
-  }): Promise<LaunchResult<{ id: string }>>
+  registerObserver(
+    input: ObserverRegistrationInput
+  ): Promise<LaunchResult<{ id: string }>>
   mintObserverCredential(
     observerId: string,
     input: { ttlSeconds?: number }
@@ -150,8 +237,20 @@ export function createLaunchProjectsClient(
       )
     },
     async registerObserver(input) {
+      const prepared = prepareObserverRegistration(input)
+      if (prepared.error !== null) {
+        return {
+          data: null,
+          error: prepared.error,
+          code: 'projects/invalid-request',
+        }
+      }
       return result(
-        await projects.runtime.registerObserver(org, input, requestOptions()),
+        await projects.runtime.registerObserver(
+          org,
+          prepared.data,
+          requestOptions()
+        ),
         ({ id }) => ({ id })
       )
     },
