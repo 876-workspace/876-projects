@@ -1,0 +1,2171 @@
+{
+  "metadata": {
+    "project": "INV",
+    "repository": "876",
+    "branch": "main",
+    "observedCommit": "4f60c98b528964f21e725076292ac4552f61dae4",
+    "observedCommitShort": "4f60c98b5",
+    "verifiedAt": "2026-11-27",
+    "currency": "JMD",
+    "contracts": [
+      "sdk/src/types/software.ts",
+      "sdk/src/types/knowledge.ts"
+    ],
+    "loaderNotes": [
+      "Create module entity 'credit-notes' first, then child 'lifecycle' ('credit-note-lifecycle') and 'setting' entities, resolving each child's parentEntityId key to the created 'credit-notes' entity ID so SoftwareModuleBook renders them under the parent module.",
+      "Resolve fromKey and toKey in relations[] to created entity IDs; cross-module targets ('invoices', 'sales-receipts', 'payments', 'refunds', 'subscriptions', 'customers', 'approvals') may already exist from earlier seeds.",
+      "Every statement uses intent='proposed' per brief instructions; only a signed-in person sets agreed, rejected, or reviewed (D02).",
+      "Before POSTing statements with observed='differs', create or link the tracking INV Issue and set issueId (required by apps/api/src/modules/software/knowledge.statements.ts).",
+      "INV-218 ('Voiding a draft credit note never changes what the customer owes') is already fixed at commit 4f60c98b5 via commit c4ea4fd8b (apps/billing-api/src/modules/documents/repositories/credit-notes/void.ts:47-54), so credit-note-no-void-unissued is marked observed='matches' with issueId='INV-218'.",
+      "Resolve example.statement keys to created statement IDs under 'credit-notes', and resolve binding.owner.id ('credit-notes:<statementKey>') to created statement IDs."
+    ]
+  },
+  "entities": [
+    {
+      "key": "credit-notes",
+      "name": "Credit Notes",
+      "aliases": [
+        "credit-memos",
+        "customer-credits"
+      ],
+      "kind": "module",
+      "profile": "product-feature",
+      "summary": "Commercial documents that reduce what a customer owes or create usable customer credit without editing issued invoices, supporting invoice application, cash refunds, double-entry journal posting, approvals, PDF/email delivery, and void reversal.",
+      "lifecycle": "active",
+      "docDepth": "documented",
+      "reviewState": "proposed",
+      "evidenceSource": "repository",
+      "confidence": "high",
+      "verificationState": "observed",
+      "parentEntityId": null,
+      "docPageId": null,
+      "attributes": {
+        "moduleKey": "credit-notes",
+        "owningService": "billing-api",
+        "tables": [
+          "billing_credit_notes",
+          "billing_credit_note_lines",
+          "billing_credit_note_allocations"
+        ],
+        "relatedTables": [
+          "billing_customer_ledger_entries",
+          "billing_journal_entries",
+          "billing_refunds",
+          "billing_approval_requests",
+          "billing_approval_threshold_rules",
+          "billing_document_sequences",
+          "billing_document_preferences",
+          "billing_document_share_links",
+          "billing_document_deliveries"
+        ]
+      },
+      "clientVisible": true
+    },
+    {
+      "key": "credit-note-lifecycle",
+      "name": "Credit Note Lifecycle",
+      "aliases": [
+        "CreditNoteStatus"
+      ],
+      "kind": "lifecycle",
+      "profile": "workflow",
+      "summary": "Status states (DRAFT, PENDING_APPROVAL, OPEN, CLOSED, VOID) and every allowed or blocked transition for credit notes from creation through approval, issuance, application, refund, or voiding.",
+      "lifecycle": "active",
+      "docDepth": "documented",
+      "reviewState": "proposed",
+      "evidenceSource": "repository",
+      "confidence": "high",
+      "verificationState": "observed",
+      "parentEntityId": "credit-notes",
+      "docPageId": null,
+      "attributes": {
+        "enum": "CreditNoteStatus"
+      },
+      "clientVisible": true
+    },
+    {
+      "key": "credit-note-module-enabled",
+      "name": "Credit Notes module toggle",
+      "aliases": [
+        "credit-notes-enabled"
+      ],
+      "kind": "setting",
+      "profile": "config",
+      "summary": "Optional organization module toggle that turns the Credit Notes sidebar item, screens, and API routes on or off.",
+      "lifecycle": "active",
+      "docDepth": "documented",
+      "reviewState": "proposed",
+      "evidenceSource": "repository",
+      "confidence": "high",
+      "verificationState": "observed",
+      "parentEntityId": "credit-notes",
+      "docPageId": null,
+      "attributes": {
+        "module": "credit-notes"
+      },
+      "clientVisible": true
+    },
+    {
+      "key": "credit-note-document-sequence",
+      "name": "Credit note numbering sequence",
+      "aliases": [
+        "document-sequence-credit-note"
+      ],
+      "kind": "setting",
+      "profile": "config",
+      "summary": "Numbering prefix, zero-padding length, optional suffix, year tokens ({YYYY}/{YY} in UTC), and next counter for credit notes (default CN-000001).",
+      "lifecycle": "active",
+      "docDepth": "documented",
+      "reviewState": "proposed",
+      "evidenceSource": "repository",
+      "confidence": "high",
+      "verificationState": "observed",
+      "parentEntityId": "credit-notes",
+      "docPageId": null,
+      "attributes": {
+        "documentType": "CREDIT_NOTE"
+      },
+      "clientVisible": true
+    },
+    {
+      "key": "credit-note-default-notes",
+      "name": "Credit note default customer notes",
+      "aliases": [
+        "document-preference-credit-note-notes"
+      ],
+      "kind": "setting",
+      "profile": "config",
+      "summary": "Default customer-visible note copied onto new credit notes when the caller omits notes (default: 'This credit note reflects an adjustment to your account.').",
+      "lifecycle": "active",
+      "docDepth": "documented",
+      "reviewState": "proposed",
+      "evidenceSource": "repository",
+      "confidence": "high",
+      "verificationState": "observed",
+      "parentEntityId": "credit-notes",
+      "docPageId": null,
+      "attributes": {
+        "documentType": "CREDIT_NOTE",
+        "field": "customerNote"
+      },
+      "clientVisible": true
+    },
+    {
+      "key": "credit-note-default-terms",
+      "name": "Credit note default terms and conditions",
+      "aliases": [
+        "document-preference-credit-note-terms"
+      ],
+      "kind": "setting",
+      "profile": "config",
+      "summary": "Default commercial terms copied onto new credit notes when the caller omits terms (default: null).",
+      "lifecycle": "active",
+      "docDepth": "documented",
+      "reviewState": "proposed",
+      "evidenceSource": "repository",
+      "confidence": "high",
+      "verificationState": "observed",
+      "parentEntityId": "credit-notes",
+      "docPageId": null,
+      "attributes": {
+        "documentType": "CREDIT_NOTE",
+        "field": "termsAndConditions"
+      },
+      "clientVisible": true
+    },
+    {
+      "key": "credit-note-approval-threshold-rules",
+      "name": "Credit note approval threshold rules",
+      "aliases": [
+        "approval-rules-credit-note"
+      ],
+      "kind": "setting",
+      "profile": "config",
+      "summary": "Organization rules requiring one or more designated approvers to approve credit notes at or above a minimum amount (per currency or any currency) before issuance.",
+      "lifecycle": "active",
+      "docDepth": "documented",
+      "reviewState": "proposed",
+      "evidenceSource": "repository",
+      "confidence": "high",
+      "verificationState": "observed",
+      "parentEntityId": "credit-notes",
+      "docPageId": null,
+      "attributes": {
+        "documentType": "CREDIT_NOTE"
+      },
+      "clientVisible": true
+    },
+    {
+      "key": "credit-note-discount-mode",
+      "name": "Discount mode (shared general preference)",
+      "aliases": [
+        "general.discount-mode"
+      ],
+      "kind": "setting",
+      "profile": "config",
+      "summary": "Shared transaction setting controlling whether line discounts are permitted on credit notes (default: line-and-transaction; line discounts rejected when set to none or transaction).",
+      "lifecycle": "active",
+      "docDepth": "documented",
+      "reviewState": "proposed",
+      "evidenceSource": "repository",
+      "confidence": "high",
+      "verificationState": "observed",
+      "parentEntityId": "credit-notes",
+      "docPageId": null,
+      "attributes": {
+        "module": "general",
+        "preferenceKey": "discount-mode"
+      },
+      "clientVisible": true
+    },
+    {
+      "key": "credit-note-rounding-mode",
+      "name": "Rounding mode (shared general preference)",
+      "aliases": [
+        "general.rounding-mode"
+      ],
+      "kind": "setting",
+      "profile": "config",
+      "summary": "Shared rounding rule applied to credit-note line subtotals, line tax calculations, exchange-rate conversions, and proportional tax on sales-receipt refund credit notes (default: half-up).",
+      "lifecycle": "active",
+      "docDepth": "documented",
+      "reviewState": "proposed",
+      "evidenceSource": "repository",
+      "confidence": "high",
+      "verificationState": "observed",
+      "parentEntityId": "credit-notes",
+      "docPageId": null,
+      "attributes": {
+        "module": "general",
+        "preferenceKey": "rounding-mode"
+      },
+      "clientVisible": true
+    },
+    {
+      "key": "credit-note-document-template",
+      "name": "Credit note PDF template selection",
+      "aliases": [
+        "document-template-credit-note"
+      ],
+      "kind": "setting",
+      "profile": "config",
+      "summary": "Organization default, customer override, and per-document PDF layout template for credit notes (15 layouts); locked once a credit note leaves draft.",
+      "lifecycle": "active",
+      "docDepth": "documented",
+      "reviewState": "proposed",
+      "evidenceSource": "repository",
+      "confidence": "high",
+      "verificationState": "observed",
+      "parentEntityId": "credit-notes",
+      "docPageId": null,
+      "attributes": {
+        "documentType": "credit-note"
+      },
+      "clientVisible": true
+    },
+    {
+      "key": "credit-note-email-delivery-preferences",
+      "name": "Document email delivery preferences (shared)",
+      "aliases": [
+        "documents-email-preferences"
+      ],
+      "kind": "setting",
+      "profile": "config",
+      "summary": "Shared email preferences (attach-pdf default true, encrypt-sent-pdfs default false, always-cc default empty, show-view-button default true, track-email-opens default false) plus credit-note email templates.",
+      "lifecycle": "active",
+      "docDepth": "documented",
+      "reviewState": "proposed",
+      "evidenceSource": "repository",
+      "confidence": "high",
+      "verificationState": "observed",
+      "parentEntityId": "credit-notes",
+      "docPageId": null,
+      "attributes": {
+        "module": "documents"
+      },
+      "clientVisible": true
+    },
+    {
+      "key": "credit-note-auto-apply-on-finalize",
+      "name": "Auto-apply available credits on invoice finalization",
+      "aliases": [
+        "autoApplyCredits"
+      ],
+      "kind": "setting",
+      "profile": "config",
+      "summary": "Per-finalization flag (default false) and per-subscription flag controlling whether oldest available payments and open credit notes automatically settle a newly finalized invoice in the same currency.",
+      "lifecycle": "active",
+      "docDepth": "documented",
+      "reviewState": "proposed",
+      "evidenceSource": "repository",
+      "confidence": "high",
+      "verificationState": "observed",
+      "parentEntityId": "credit-notes",
+      "docPageId": null,
+      "attributes": {
+        "parameter": "autoApplyCredits"
+      },
+      "clientVisible": true
+    }
+  ],
+  "relations": [
+    {
+      "fromKey": "credit-notes",
+      "toKey": "credit-note-lifecycle",
+      "type": "contains",
+      "note": "Defines the five-state lifecycle (DRAFT, PENDING_APPROVAL, OPEN, CLOSED, VOID) and transition rules for credit notes."
+    },
+    {
+      "fromKey": "credit-notes",
+      "toKey": "credit-note-module-enabled",
+      "type": "contains",
+      "note": "Organization module toggle governing whether Credit Notes is enabled."
+    },
+    {
+      "fromKey": "credit-note-module-enabled",
+      "toKey": "credit-notes",
+      "type": "configures",
+      "note": "Gates Credit Notes navigation, UI layouts, and five of six Billing API routes."
+    },
+    {
+      "fromKey": "credit-notes",
+      "toKey": "credit-note-document-sequence",
+      "type": "contains",
+      "note": "Document numbering sequence for CREDIT_NOTE records."
+    },
+    {
+      "fromKey": "credit-note-document-sequence",
+      "toKey": "credit-notes",
+      "type": "configures",
+      "note": "Assigns sequential credit-note numbers (default CN-000001) on creation."
+    },
+    {
+      "fromKey": "credit-notes",
+      "toKey": "credit-note-default-notes",
+      "type": "contains",
+      "note": "Default customer note preference for CREDIT_NOTE."
+    },
+    {
+      "fromKey": "credit-note-default-notes",
+      "toKey": "credit-notes",
+      "type": "configures",
+      "note": "Pre-populates notes on newly created credit notes when omitted."
+    },
+    {
+      "fromKey": "credit-notes",
+      "toKey": "credit-note-default-terms",
+      "type": "contains",
+      "note": "Default terms and conditions preference for CREDIT_NOTE."
+    },
+    {
+      "fromKey": "credit-note-default-terms",
+      "toKey": "credit-notes",
+      "type": "configures",
+      "note": "Pre-populates terms on newly created credit notes when omitted."
+    },
+    {
+      "fromKey": "credit-notes",
+      "toKey": "credit-note-approval-threshold-rules",
+      "type": "contains",
+      "note": "Approval threshold rules targeting CREDIT_NOTE documents."
+    },
+    {
+      "fromKey": "credit-note-approval-threshold-rules",
+      "toKey": "credit-notes",
+      "type": "configures",
+      "note": "Blocks direct or draft credit-note issuance above configured amount thresholds until approved."
+    },
+    {
+      "fromKey": "credit-notes",
+      "toKey": "credit-note-discount-mode",
+      "type": "contains",
+      "note": "Shared discount-mode rule enforced on credit-note line creation."
+    },
+    {
+      "fromKey": "credit-note-discount-mode",
+      "toKey": "credit-notes",
+      "type": "configures",
+      "note": "Rejects non-zero credit-note line discounts when discount-mode is none or transaction."
+    },
+    {
+      "fromKey": "credit-notes",
+      "toKey": "credit-note-rounding-mode",
+      "type": "contains",
+      "note": "Shared rounding mode enforced on credit-note calculations."
+    },
+    {
+      "fromKey": "credit-note-rounding-mode",
+      "toKey": "credit-notes",
+      "type": "configures",
+      "note": "Controls rounding for line subtotals, line tax, FX snapshots, and proportional sales-receipt refund tax."
+    },
+    {
+      "fromKey": "credit-notes",
+      "toKey": "credit-note-document-template",
+      "type": "contains",
+      "note": "Template selection settings for credit-note PDF rendering."
+    },
+    {
+      "fromKey": "credit-note-document-template",
+      "toKey": "credit-notes",
+      "type": "configures",
+      "note": "Controls the rendered PDF layout and archived issued document snapshot for credit notes."
+    },
+    {
+      "fromKey": "credit-notes",
+      "toKey": "credit-note-email-delivery-preferences",
+      "type": "contains",
+      "note": "Shared email delivery preferences applied when emailing credit notes."
+    },
+    {
+      "fromKey": "credit-note-email-delivery-preferences",
+      "toKey": "credit-notes",
+      "type": "configures",
+      "note": "Controls PDF attachment, Always Cc, view-link button, and template copy on credit-note emails."
+    },
+    {
+      "fromKey": "credit-notes",
+      "toKey": "credit-note-auto-apply-on-finalize",
+      "type": "contains",
+      "note": "Controls automatic drawdown of open credit notes during invoice finalization and subscription billing."
+    },
+    {
+      "fromKey": "credit-note-auto-apply-on-finalize",
+      "toKey": "credit-notes",
+      "type": "configures",
+      "note": "Determines whether open credit notes automatically settle newly finalized invoices in FIFO order."
+    }
+  ],
+  "settings": [
+    {
+      "entity": "credit-note-module-enabled",
+      "scope": "organization",
+      "valueType": "boolean",
+      "defaultValue": true,
+      "allowedValues": [
+        true,
+        false
+      ],
+      "owningService": "billing-api",
+      "storageLocation": "billing_module_states (module='credit-notes')",
+      "precedence": [
+        "plan-entitlement",
+        "billing_module_states",
+        "catalog-default"
+      ],
+      "readPermission": "settings:read (Invoice app: settings.view)",
+      "changePermission": "settings:write (Invoice app: settings.edit)",
+      "effectOnExisting": "all"
+    },
+    {
+      "entity": "credit-note-document-sequence",
+      "scope": "organization",
+      "valueType": "json",
+      "defaultValue": {
+        "prefix": "CN",
+        "paddingLength": 6,
+        "suffix": null,
+        "nextNumber": 1
+      },
+      "allowedValues": null,
+      "owningService": "billing-api",
+      "storageLocation": "billing_document_sequences (documentType='CREDIT_NOTE')",
+      "precedence": [
+        "billing_document_sequences",
+        "PREFIX_BY_TYPE.CREDIT_NOTE"
+      ],
+      "readPermission": "settings:read (Invoice app: settings.view)",
+      "changePermission": "settings:write (Invoice app: settings.edit)",
+      "effectOnExisting": "new-only"
+    },
+    {
+      "entity": "credit-note-default-notes",
+      "scope": "organization",
+      "valueType": "string",
+      "defaultValue": "This credit note reflects an adjustment to your account.",
+      "allowedValues": null,
+      "owningService": "billing-api",
+      "storageLocation": "billing_document_preferences (documentType='CREDIT_NOTE', column='customer_note')",
+      "precedence": [
+        "create-payload.notes",
+        "billing_document_preferences",
+        "workspace-default"
+      ],
+      "readPermission": "settings:read (Invoice app: settings.view)",
+      "changePermission": "settings:write (Invoice app: settings.edit)",
+      "effectOnExisting": "new-only"
+    },
+    {
+      "entity": "credit-note-default-terms",
+      "scope": "organization",
+      "valueType": "string",
+      "defaultValue": null,
+      "allowedValues": null,
+      "owningService": "billing-api",
+      "storageLocation": "billing_document_preferences (documentType='CREDIT_NOTE', column='terms_and_conditions')",
+      "precedence": [
+        "create-payload.terms",
+        "billing_document_preferences",
+        "null"
+      ],
+      "readPermission": "settings:read (Invoice app: settings.view)",
+      "changePermission": "settings:write (Invoice app: settings.edit)",
+      "effectOnExisting": "new-only"
+    },
+    {
+      "entity": "credit-note-approval-threshold-rules",
+      "scope": "organization",
+      "valueType": "json",
+      "defaultValue": [],
+      "allowedValues": null,
+      "owningService": "billing-api",
+      "storageLocation": "billing_approval_threshold_rules (documentType='CREDIT_NOTE')",
+      "precedence": [
+        "strictest-matching-rule (highest requiredApprovals, then highest minAmount)"
+      ],
+      "readPermission": "settings:read (Invoice app: settings.view)",
+      "changePermission": "settings:write (Invoice app: settings.edit)",
+      "effectOnExisting": "all"
+    },
+    {
+      "entity": "credit-note-discount-mode",
+      "scope": "organization",
+      "valueType": "enum",
+      "defaultValue": "line-and-transaction",
+      "allowedValues": [
+        "line-and-transaction",
+        "none",
+        "line",
+        "transaction"
+      ],
+      "owningService": "billing-api",
+      "storageLocation": "billing_module_preferences (module='general', key='discount-mode')",
+      "precedence": [
+        "billing_module_preferences",
+        "catalog-default"
+      ],
+      "readPermission": "settings:read (Invoice app: settings.view)",
+      "changePermission": "settings:write (Invoice app: settings.edit)",
+      "effectOnExisting": "new-only"
+    },
+    {
+      "entity": "credit-note-rounding-mode",
+      "scope": "organization",
+      "valueType": "enum",
+      "defaultValue": "half-up",
+      "allowedValues": [
+        "half-up",
+        "half-even",
+        "truncate"
+      ],
+      "owningService": "billing-api",
+      "storageLocation": "billing_module_preferences (module='general', key='rounding-mode')",
+      "precedence": [
+        "billing_module_preferences",
+        "catalog-default"
+      ],
+      "readPermission": "settings:read (Invoice app: settings.view)",
+      "changePermission": "settings:write (Invoice app: settings.edit)",
+      "effectOnExisting": "new-only"
+    },
+    {
+      "entity": "credit-note-document-template",
+      "scope": "organization",
+      "valueType": "string",
+      "defaultValue": "standard",
+      "allowedValues": null,
+      "owningService": "billing-api",
+      "storageLocation": "billing_document_templates & billing_document_template_selections (documentType='credit-note')",
+      "precedence": [
+        "document-selection",
+        "customer-template-override",
+        "organization-default-template"
+      ],
+      "readPermission": "settings:read / credit-notes:read",
+      "changePermission": "settings:write / credit-notes:write",
+      "effectOnExisting": "new-only"
+    },
+    {
+      "entity": "credit-note-email-delivery-preferences",
+      "scope": "organization",
+      "valueType": "json",
+      "defaultValue": {
+        "attach-pdf": true,
+        "encrypt-sent-pdfs": false,
+        "always-cc": "",
+        "show-view-button": true,
+        "track-email-opens": false
+      },
+      "allowedValues": null,
+      "owningService": "billing-api",
+      "storageLocation": "billing_module_preferences (module='documents')",
+      "precedence": [
+        "send-request-override",
+        "billing_module_preferences",
+        "catalog-default"
+      ],
+      "readPermission": "settings:read (Invoice app: settings.view)",
+      "changePermission": "settings:write (Invoice app: settings.edit)",
+      "effectOnExisting": "new-only"
+    },
+    {
+      "entity": "credit-note-auto-apply-on-finalize",
+      "scope": "record",
+      "valueType": "boolean",
+      "defaultValue": false,
+      "allowedValues": [
+        true,
+        false
+      ],
+      "owningService": "billing-api",
+      "storageLocation": "POST /api/v1/invoices/:id/finalize body.autoApplyCredits; billing_subscriptions.auto_apply_credits",
+      "precedence": [
+        "finalize-request-body",
+        "subscription.autoApplyCredits",
+        "false"
+      ],
+      "readPermission": "sales:read (Invoice app: invoices.view)",
+      "changePermission": "sales:write (Invoice app: invoices.edit)",
+      "effectOnExisting": "new-only"
+    }
+  ],
+  "lifecycles": [
+    {
+      "entity": "credit-note-lifecycle",
+      "states": [
+        {
+          "key": "draft",
+          "label": "Draft",
+          "meaning": "Saved credit note with an allocated sequence number, zero usable credit balance (balanceAmount = 0), and no customer ledger entry, journal entry, or issued PDF snapshot.",
+          "terminal": false,
+          "derived": false
+        },
+        {
+          "key": "pending-approval",
+          "label": "Pending Approval",
+          "meaning": "Draft credit note submitted for internal approval review; cannot be issued, applied, refunded, emailed, or voided until approved, rejected, or recalled.",
+          "terminal": false,
+          "derived": false
+        },
+        {
+          "key": "open",
+          "label": "Open",
+          "meaning": "Issued credit note posted to Accounts Receivable and the general ledger with positive remaining credit (balanceAmount > 0) available to apply to invoices or refund.",
+          "terminal": false,
+          "derived": false
+        },
+        {
+          "key": "closed",
+          "label": "Closed",
+          "meaning": "Issued credit note whose full balance (balanceAmount = 0) has been applied to invoices, refunded to the customer, or a combination of both.",
+          "terminal": false,
+          "derived": true
+        },
+        {
+          "key": "void",
+          "label": "Void",
+          "meaning": "Permanently cancelled issued credit note whose active invoice allocations, AR credit, general ledger journal entry, and customer share links have all been reversed.",
+          "terminal": true,
+          "derived": false
+        }
+      ],
+      "transitions": [
+        {
+          "from": "draft",
+          "to": "pending-approval",
+          "trigger": "submit-for-approval",
+          "guard": "Signed-in user, credit note is DRAFT, and no pending approval request already exists for it.",
+          "permission": "sales:write (Invoice app: credit-notes.edit)",
+          "effects": [
+            "Sets CreditNote.status = PENDING_APPROVAL",
+            "Creates ApprovalRequest with SHA-256 content hash of customer, currency, issueAt, terms, invoiceId, salesReceiptId, reason, lines, and totalAmount",
+            "Records billing.approval.submitted activity event"
+          ],
+          "allowed": true
+        },
+        {
+          "from": "pending-approval",
+          "to": "draft",
+          "trigger": "approve-final",
+          "guard": "Approver is not the preparer or submitter, matches any rule approverUserIds/approverRoleIds restriction, has not decided yet, and approvalCount + 1 >= requiredApprovals.",
+          "permission": "invoices:approve (Invoice app: invoices.approve)",
+          "effects": [
+            "Creates APPROVED ApprovalDecision and sets ApprovalRequest.status = APPROVED",
+            "Returns CreditNote.status to DRAFT so it can now pass the approval gate on issue",
+            "Records billing.approval.approved event (does NOT issue or post to AR/GL yet)"
+          ],
+          "allowed": true
+        },
+        {
+          "from": "pending-approval",
+          "to": "draft",
+          "trigger": "reject",
+          "guard": "Authorized approver (self-rejection allowed by service) has not decided yet and supplies a rejection reason.",
+          "permission": "invoices:approve (Invoice app: invoices.approve)",
+          "effects": [
+            "Creates REJECTED ApprovalDecision and sets ApprovalRequest.status = REJECTED",
+            "Returns CreditNote.status to DRAFT",
+            "Records billing.approval.rejected event"
+          ],
+          "allowed": true
+        },
+        {
+          "from": "pending-approval",
+          "to": "draft",
+          "trigger": "recall",
+          "guard": "Actor is the submitter or holds sales:write, and approval request is still PENDING.",
+          "permission": "sales:write or original submitter (Invoice app: credit-notes.edit)",
+          "effects": [
+            "Sets ApprovalRequest.status = CANCELED",
+            "Returns CreditNote.status to DRAFT",
+            "Records billing.approval.recalled event"
+          ],
+          "allowed": true
+        },
+        {
+          "from": "draft",
+          "to": "open",
+          "trigger": "issue",
+          "guard": "Credit note is DRAFT, passes checkDocumentApprovalGate for current content hash, and issueAt falls in an open accounting period.",
+          "permission": "credit-notes:write (Invoice app: credit-notes.edit)",
+          "effects": [
+            "Captures exchange-rate snapshot (exchangeRate, baseCurrency, baseCurrencyTotal)",
+            "Posts double-entry journal entry: DR Default Sales Income (pre-tax) + DR Sales Tax Payable (tax) / CR Accounts Receivable (total)",
+            "Sets status = OPEN, balanceAmount = totalAmount, journalEntryId",
+            "Writes CREDIT_NOTE_ISSUED CREDIT customer ledger entry and recomputes Customer.unusedCredits",
+            "Emits billing.credit_note.issued activity event and triggers documentIssued PDF archive snapshot"
+          ],
+          "allowed": true
+        },
+        {
+          "from": "open",
+          "to": "open",
+          "trigger": "apply-partial",
+          "guard": "Credit note is OPEN, current time is in an open accounting period, sum of allocations < balanceAmount, each target invoice is collectible, same customer, same currency, and amount <= invoice.amountDue.",
+          "permission": "credit-notes:write (or sales:write via invoice apply-credits / finalize)",
+          "effects": [
+            "Decrements CreditNote.balanceAmount; keeps status = OPEN",
+            "Creates CreditNoteAllocation row(s) recording invoiceStatusBefore and invoicePaidAtBefore",
+            "Decrements Invoice.amountDue, increments Invoice.amountCredited, and recalculates Invoice.status (PARTIALLY_PAID, OVERDUE, or PAID)",
+            "Recomputes Customer.outstandingReceivable and Customer.unusedCredits (no new GL journal or customer ledger entry)",
+            "Records billing.credit_note.applied event (manual apply) or billing.invoice.credits_applied event (invoice apply-credits)"
+          ],
+          "allowed": true
+        },
+        {
+          "from": "open",
+          "to": "closed",
+          "trigger": "apply-full",
+          "guard": "Credit note is OPEN, current time is in an open accounting period, and sum of valid invoice allocations equals remaining balanceAmount.",
+          "permission": "credit-notes:write (or sales:write via invoice apply-credits / finalize)",
+          "effects": [
+            "Sets CreditNote.balanceAmount = 0 and CreditNote.status = CLOSED",
+            "Creates CreditNoteAllocation row(s) and updates Invoice.amountDue, amountCredited, status, and paidAt",
+            "Recomputes Customer.outstandingReceivable and Customer.unusedCredits",
+            "Records billing.credit_note.applied or billing.invoice.credits_applied event"
+          ],
+          "allowed": true
+        },
+        {
+          "from": "open",
+          "to": "open",
+          "trigger": "refund-partial",
+          "guard": "Credit note is OPEN, tenant finance authority (integration sourceAppId blocked with 403), refundedAt is in an open accounting period, and refund amount < balanceAmount.",
+          "permission": "payments:write (Billing POST /api/v1/refunds; no Invoice UI form)",
+          "effects": [
+            "Decrements CreditNote.balanceAmount; keeps status = OPEN",
+            "Creates Refund record with exchange snapshot and REF sequence number",
+            "Posts GL journal entry: DR Accounts Receivable / CR Undeposited Funds",
+            "Writes REFUND_ISSUED DEBIT customer ledger entry and recomputes Customer.unusedCredits",
+            "Enqueues REFUND_ISSUED subscription notification if linked invoice belongs to a subscription"
+          ],
+          "allowed": true
+        },
+        {
+          "from": "open",
+          "to": "closed",
+          "trigger": "refund-full",
+          "guard": "Credit note is OPEN, refundedAt is in an open accounting period, and refund amount equals remaining balanceAmount (also occurs immediately inside refundSalesReceiptWorkflow).",
+          "permission": "payments:write (or sales-receipts:write via sales-receipt refund workflow)",
+          "effects": [
+            "Sets CreditNote.balanceAmount = 0 and CreditNote.status = CLOSED",
+            "Creates Refund record, posts DR AR / CR Undeposited Funds journal, writes REFUND_ISSUED DEBIT customer ledger entry",
+            "Recomputes Customer.unusedCredits"
+          ],
+          "allowed": true
+        },
+        {
+          "from": "open",
+          "to": "void",
+          "trigger": "void",
+          "guard": "Credit note is OPEN, has zero refunds, and both (issueAt ?? createdAt) and current time fall in open accounting periods.",
+          "permission": "credit-notes:void (Invoice app: credit-notes.void)",
+          "effects": [
+            "Reverses any active CreditNoteAllocation rows and restores linked invoices' amountDue, amountCredited, invoiceStatusBefore, and invoicePaidAtBefore",
+            "Reverses original sales journal entry (stores voidJournalEntryId) if journalEntryId is present",
+            "Sets status = VOID, balanceAmount = 0, voidedAt = now",
+            "Writes CREDIT_NOTE_VOIDED DEBIT customer ledger entry for full totalAmount and recomputes Customer AR",
+            "Revokes active credit-note share links and records billing.credit_note.voided event"
+          ],
+          "allowed": true
+        },
+        {
+          "from": "closed",
+          "to": "void",
+          "trigger": "void",
+          "guard": "Credit note is CLOSED solely via invoice applications (refunds.length === 0), and both original issueAt and now are in open accounting periods.",
+          "permission": "credit-notes:void (Invoice app: credit-notes.void)",
+          "effects": [
+            "Reverses all active CreditNoteAllocation rows and restores credited invoices' balances and prior status",
+            "Reverses original sales journal entry and sets status = VOID, balanceAmount = 0, voidedAt = now",
+            "Writes CREDIT_NOTE_VOIDED DEBIT customer ledger entry for full totalAmount and recomputes Customer AR",
+            "Revokes active credit-note share links and records billing.credit_note.voided event"
+          ],
+          "allowed": true
+        },
+        {
+          "from": "draft",
+          "to": "void",
+          "trigger": "void",
+          "guard": "Blocked with 409 ('Only an issued credit note can be voided.') since commit c4ea4fd8b (INV-218).",
+          "permission": "credit-notes:void",
+          "effects": [
+            "No state, ledger, journal, or AR change"
+          ],
+          "allowed": false
+        },
+        {
+          "from": "pending-approval",
+          "to": "void",
+          "trigger": "void",
+          "guard": "Blocked with 409 ('Only an issued credit note can be voided.') since commit c4ea4fd8b (INV-218).",
+          "permission": "credit-notes:void",
+          "effects": [
+            "No state, ledger, journal, or AR change"
+          ],
+          "allowed": false
+        },
+        {
+          "from": "pending-approval",
+          "to": "open",
+          "trigger": "issue",
+          "guard": "Blocked with 409 billing/approval-pending until approval completes and returns the document to DRAFT.",
+          "permission": "credit-notes:write",
+          "effects": [
+            "No state, ledger, or journal change"
+          ],
+          "allowed": false
+        },
+        {
+          "from": "draft",
+          "to": "closed",
+          "trigger": "apply-full",
+          "guard": "Blocked with 409 ('Only an open credit note can be applied.').",
+          "permission": "credit-notes:write",
+          "effects": [
+            "No state or balance change"
+          ],
+          "allowed": false
+        },
+        {
+          "from": "closed",
+          "to": "open",
+          "trigger": "unapply-allocation",
+          "guard": "No unapply endpoint exists; allocations can only be reversed by voiding the entire credit note.",
+          "permission": null,
+          "effects": [
+            "Not supported"
+          ],
+          "allowed": false
+        },
+        {
+          "from": "void",
+          "to": "open",
+          "trigger": "reopen",
+          "guard": "VOID is terminal; already-void credit notes reject further void or issue calls with 409.",
+          "permission": null,
+          "effects": [
+            "No state change"
+          ],
+          "allowed": false
+        }
+      ]
+    }
+  ],
+  "statements": [
+    {
+      "entity": "credit-notes",
+      "key": "credit-note-no-void-unissued",
+      "kind": "invariant",
+      "title": "Draft and pending-approval credit notes cannot be voided and never affect customer AR",
+      "statement": "Voiding a DRAFT or PENDING_APPROVAL credit note is refused with HTTP 409 and writes no customer ledger debit, no journal reversal, and no Accounts Receivable change.",
+      "why": "An unissued credit note never granted customer credit, so voiding it must never post a reversal debit that invents fake customer debt (INV-218; Owner Answer Round 1 #1).",
+      "scope": "record",
+      "intent": "proposed",
+      "observed": "matches",
+      "observedText": "Fixed on origin/main by commit c4ea4fd8b (INV-218): voidCreditNote rejects DRAFT and PENDING_APPROVAL with 409 before any ledger, journal, or AR write (apps/billing-api/src/modules/documents/repositories/credit-notes/void.ts:47-54); Invoice detail page also hides Void for DRAFT and PENDING_APPROVAL (apps/invoice/src/app/(app)/credit-notes/[creditNoteId]/page.tsx:105-110). Tests: apps/billing-api/src/modules/documents/repositories/credit-notes/void.test.ts:295-348; apps/invoice/src/app/(app)/credit-notes/[creditNoteId]/page.test.tsx:148-198.",
+      "observedCommit": "4f60c98b528964f21e725076292ac4552f61dae4",
+      "risk": "critical",
+      "question": null,
+      "recommendedAnswer": null,
+      "decisionId": null,
+      "issueId": "INV-218"
+    },
+    {
+      "entity": "credit-notes",
+      "key": "credit-note-invoice-ui-create-broken-schema",
+      "kind": "failure",
+      "title": "Creating a credit note in the Invoice app UI must pass Next.js API validation",
+      "statement": "Submitting the New Credit Note form in the Invoice app should successfully create a credit note with decimal or whole quantities and optional tax rates.",
+      "why": "Staff in the Invoice app cannot create any credit note at all when the frontend form payload and the Next.js API route schema disagree on field types and allowed keys.",
+      "scope": "platform",
+      "intent": "proposed",
+      "observed": "differs",
+      "observedText": "needs an Issue — CreditNoteCreateForm calls prepareDocumentLine which always outputs quantity as a string (packages/invoice/src/react/document/document-line-payload.ts:68,121) and InvoiceCreditNoteCreateForm forwards taxRateId and string quantity to POST /api/credit-notes (apps/invoice/src/app/(app)/credit-notes/_components/credit-note-create-form.tsx:24-26), but apps/invoice/src/app/api/credit-notes/route.ts:32-40 uses z.strictObject requiring quantity: z.number().positive() and omitting taxRateId, rejecting every UI submission with 422 request/invalid. Tests: apps/invoice/src/app/api/credit-notes/route.test.ts:29-33 passes a hardcoded numeric quantity without taxRateId, masking the mismatch.",
+      "observedCommit": "4f60c98b528964f21e725076292ac4552f61dae4",
+      "risk": "critical",
+      "question": null,
+      "recommendedAnswer": null,
+      "decisionId": null,
+      "issueId": null
+    },
+    {
+      "entity": "credit-notes",
+      "key": "credit-note-void-reverses-allocations-safely",
+      "kind": "invariant",
+      "title": "Voiding a credit note restores each credited invoice's balance and recomputes its current status accurately",
+      "statement": "When an issued credit note is voided, its active invoice allocations are reversed and each affected invoice's status is recomputed from its remaining payments, other credit notes, amount due, and due date rather than overwriting it with a stale snapshot.",
+      "why": "If a customer also made a cash payment or applied a second credit note after this credit note was applied, blindly restoring the pre-application status snapshot corrupts the invoice's status.",
+      "scope": "record",
+      "intent": "proposed",
+      "observed": "differs",
+      "observedText": "needs an Issue — reverseCreditNoteAllocations increments amountDue and decrements amountCredited, but blindly overwrites status and paidAt with allocation.invoiceStatusBefore and allocation.invoicePaidAtBefore instead of calling projectCollectibleInvoiceStatus (apps/billing-api/src/modules/documents/repositories/credit-notes/shared.ts:321-349). Tests: void.test.ts:114-117 mocks reverseCreditNoteAllocations; no real multi-allocation reversal test.",
+      "observedCommit": "4f60c98b528964f21e725076292ac4552f61dae4",
+      "risk": "critical",
+      "question": null,
+      "recommendedAnswer": null,
+      "decisionId": null,
+      "issueId": null
+    },
+    {
+      "entity": "credit-notes",
+      "key": "credit-note-draft-delete-and-edit",
+      "kind": "rule",
+      "title": "Draft credit notes can be edited or deleted before issuance",
+      "statement": "A credit note in DRAFT status should be editable and deletable by authorized staff so mistakes or rejected approvals can be corrected or discarded without issuing and voiding them.",
+      "why": "Because unissued drafts can no longer be voided (INV-218 / Owner Answer Round 1 #1: 'they can be deleted'), having no edit or delete endpoint traps mistaken drafts in DRAFT forever.",
+      "scope": "record",
+      "intent": "proposed",
+      "observed": "absent",
+      "observedText": "needs an Issue — Billing declares the credit-notes:delete permission (apps/billing-api/src/modules/access/access.schemas.ts:28), but apps/billing-api/src/modules/documents/documents.routes.ts:552-659 and repositories/credit-notes/ have no PATCH or DELETE route or repository handler, and apps/invoice/src/app/(app)/credit-notes/ has no edit or delete UI. Tests: no test.",
+      "observedCommit": "4f60c98b528964f21e725076292ac4552f61dae4",
+      "risk": "high",
+      "question": "Should staff be able to both edit and delete Draft credit notes (cancelling any prior approval on material edits), or only delete Drafts and create a replacement?",
+      "recommendedAnswer": "Support both editing Draft credit notes (with automatic approval cancellation on material edits, matching invoices) and deleting Draft credit notes, while keeping Pending Approval read-only until recalled or rejected.",
+      "decisionId": null,
+      "issueId": null
+    },
+    {
+      "entity": "credit-notes",
+      "key": "credit-note-save-as-draft-in-invoice-ui",
+      "kind": "rule",
+      "title": "Users can save a credit note as Draft in the Invoice app so approval workflows work end to end",
+      "statement": "The Invoice app credit-note creation form and API route should support saving as Draft (and saving as Draft when an approval threshold applies) in addition to issuing immediately.",
+      "why": "When an organization configures a CREDIT_NOTE approval threshold rule, immediate creation fails with 409 billing/approval-required; without Save as Draft, staff cannot reach the approval flow from the Invoice UI.",
+      "scope": "organization",
+      "intent": "proposed",
+      "observed": "differs",
+      "observedText": "needs an Issue — Billing supports saveAsDraft: true (apps/billing-api/src/modules/documents/schemas/credit-note.ts:139-143; repositories/credit-notes/create.ts:114-155), and Invoice detail page renders DocumentApprovalBar and Issue button for DRAFT notes (apps/invoice/src/app/(app)/credit-notes/[creditNoteId]/page.tsx:103,147-158), but CreditNoteCreateForm (packages/invoice/src/react/credit-note-create-form.tsx:117-122) and POST /api/credit-notes (apps/invoice/src/app/api/credit-notes/route.ts:42-51) omit saveAsDraft entirely. Tests: no test.",
+      "observedCommit": "4f60c98b528964f21e725076292ac4552f61dae4",
+      "risk": "high",
+      "question": "When a credit note is created in the Invoice app, should the default button save as Draft (like invoices) or issue immediately as Open with a separate Save as Draft action?",
+      "recommendedAnswer": "Keep both 'Save as draft' and 'Issue credit note' actions on the form, defaulting to Draft whenever an active approval threshold rule matches the amount so staff never hit a dead-end 409 error.",
+      "decisionId": null,
+      "issueId": null
+    },
+    {
+      "entity": "credit-notes",
+      "key": "credit-note-source-invoice-validation",
+      "kind": "rule",
+      "title": "A credit note raised against an invoice should only reference an issued invoice and respect its cap",
+      "statement": "When a credit note specifies an invoiceId, the invoice must belong to the same customer and currency, should not be DRAFT or VOID, and its total credited amount should be validated against the invoice.",
+      "why": "Crediting a draft or void invoice or over-crediting an invoice creates misleading source links and accounting discrepancies.",
+      "scope": "record",
+      "intent": "proposed",
+      "observed": "differs",
+      "observedText": "needs an Issue — creditNotes.create validates invoice existence, customerId, and currency (apps/billing-api/src/modules/documents/repositories/credit-notes/create.ts:71-88) but never checks invoice.status and never caps against invoice.totalAmount (unlike salesReceiptId at :90-112 which requires status === 'PAID' and refundSalesReceiptWorkflow at workflows/refund-sales-receipt.ts:85-91 which caps at remaining uncredited amount). Tests: no test.",
+      "observedCommit": "4f60c98b528964f21e725076292ac4552f61dae4",
+      "risk": "high",
+      "question": "When raising a credit note linked to a specific invoice, should Billing block linking to Draft or Void invoices and cap total credits against that invoice at the invoice total?",
+      "recommendedAnswer": "Block linking a credit note to Draft, Pending Approval, or Void invoices, and cap cumulative non-void credit notes linked to an invoice at the invoice total (standalone credit notes remain uncapped for goodwill credits).",
+      "decisionId": null,
+      "issueId": null
+    },
+    {
+      "entity": "credit-notes",
+      "key": "credit-note-refund-ui-wiring",
+      "kind": "limitation",
+      "title": "Refunding an open credit note is supported in Billing API but not wired in the Invoice app UI",
+      "statement": "An open credit note's remaining balance can be returned to the customer as a cash Refund via Billing POST /api/v1/refunds, reducing balanceAmount and closing the credit note when balance reaches zero.",
+      "why": "Customers who have no open invoices (or overpaid) need a cash refund rather than indefinite account credit.",
+      "scope": "record",
+      "intent": "proposed",
+      "observed": "differs",
+      "observedText": "needs an Issue — Billing implements full/partial credit-note refunds with GL DR AR / CR Undeposited Funds and REFUND_ISSUED DEBIT ledger entry (apps/billing-api/src/modules/payments/repositories/refunds/create.ts:80-123; refunds/shared.ts:44-189), and the shared React component CreditNoteLifecycleActions has a Refund button (packages/invoice/src/react/credit-note-lifecycle-actions.tsx:70-77), but Invoice hardcodes canRefund={false} (apps/invoice/src/app/(app)/credit-notes/_components/credit-note-lifecycle-actions.tsx:52) and has no /refunds/new screen. Tests: apps/billing-api/src/modules/payments/__tests__/refunds.repository.test.ts:188-243,497-530,583-625.",
+      "observedCommit": "4f60c98b528964f21e725076292ac4552f61dae4",
+      "risk": "high",
+      "question": "Should staff be able to record a cash refund directly from an Open credit note in the Invoice app (and optionally choose whether to apply or refund at creation time)?",
+      "recommendedAnswer": "Wire the existing Refund button on Open credit notes to a /credit-notes/[id]/refund (or /refunds/new?creditNoteId=...) screen using Billing's existing POST /api/v1/refunds endpoint.",
+      "decisionId": null,
+      "issueId": null
+    },
+    {
+      "entity": "credit-notes",
+      "key": "credit-note-expense-recovery-on-settlement",
+      "kind": "rule",
+      "title": "Settling an invoice with a credit note or auto-applied credit marks its billable expenses recovered",
+      "statement": "When an invoice containing billable expenses reaches PAID through a credit-note application or automatic credit settlement, its linked billable expense lines and parent expense headers should transition to RECOVERED (and revert if the credit note is voided).",
+      "why": "A customer who settles an invoice with a legitimate credit note has discharged the debt, so billed expenses should not stay permanently stuck as Invoiced.",
+      "scope": "record",
+      "intent": "proposed",
+      "observed": "differs",
+      "observedText": "needs an Issue — applyCreditNoteAllocations (apps/billing-api/src/modules/documents/repositories/credit-notes/shared.ts:292-312) and updateSettledInvoice (apps/billing-api/src/modules/documents/repositories/invoices/settlement.ts:42-63) emit billing.invoice.paid but never call onInvoicePaid or markExpenseLinesRecoveredTx; reverseCreditNoteAllocations (shared.ts:321-349) never calls onInvoiceUnpaid. Tests: no test.",
+      "observedCommit": "4f60c98b528964f21e725076292ac4552f61dae4",
+      "risk": "high",
+      "question": null,
+      "recommendedAnswer": null,
+      "decisionId": null,
+      "issueId": null
+    },
+    {
+      "entity": "credit-notes",
+      "key": "credit-note-apply-screen-invoice-pagination",
+      "kind": "failure",
+      "title": "Apply Credit Note screen lists all eligible open invoices for the customer without page-truncation loss",
+      "statement": "Opening /credit-notes/[id]/apply should show every collectible invoice belonging to that customer in the credit note's currency.",
+      "why": "Missing eligible invoices on the Apply screen prevents staff from settling customer balances in organizations with more than one page of invoices.",
+      "scope": "organization",
+      "intent": "proposed",
+      "observed": "differs",
+      "observedText": "needs an Issue — apps/invoice/src/app/(app)/credit-notes/[creditNoteId]/apply/page.tsx:56 calls billing.invoices.list() with no customer filter and no pagination, then filters client-side at :91-107; invoices beyond the first page silently never appear. Tests: no test.",
+      "observedCommit": "4f60c98b528964f21e725076292ac4552f61dae4",
+      "risk": "high",
+      "question": null,
+      "recommendedAnswer": null,
+      "decisionId": null,
+      "issueId": null
+    },
+    {
+      "entity": "credit-notes",
+      "key": "credit-note-unapply-without-void",
+      "kind": "limitation",
+      "title": "Credit applications cannot be unapplied individually without voiding the entire credit note",
+      "statement": "Once a credit note has been applied to one or more invoices, reversing an accidental application requires voiding the entire credit note (which reverses every application and cancels the credit note).",
+      "why": "Staff who apply a credit note to the wrong invoice should know whether they can detach a single allocation or must void and reissue.",
+      "scope": "record",
+      "intent": "proposed",
+      "observed": "matches",
+      "observedText": "Confirmed in apps/billing-api/src/modules/documents/documents.routes.ts:552-659 and repositories/credit-notes/: no unapply route exists; CreditNoteAllocation.reversedAt is only set inside voidCreditNote (repositories/credit-notes/void.ts:67-76). Tests: apps/billing-api/src/modules/documents/repositories/credit-notes/void.test.ts:357-418.",
+      "observedCommit": "4f60c98b528964f21e725076292ac4552f61dae4",
+      "risk": "high",
+      "question": "If staff apply a credit note to the wrong invoice, should they be able to unapply that single allocation (returning the credit to Open) instead of having to void the whole credit note and issue a new one?",
+      "recommendedAnswer": "Add a dedicated unapply action per allocation on Open or Closed credit notes (guarded by open accounting period and credit-notes:write) that reverses only that allocation and restores balanceAmount.",
+      "decisionId": null,
+      "issueId": null
+    },
+    {
+      "entity": "credit-notes",
+      "key": "credit-note-journal-posting-on-issue",
+      "kind": "invariant",
+      "title": "Issuing a credit note posts a balanced double-entry journal entry and an AR credit ledger entry",
+      "statement": "Issuing a credit note (directly on create or via issue) posts a balanced general ledger entry (debiting Default Sales Income for pre-tax sales and Sales Tax Payable for tax, crediting Accounts Receivable for the total), writes a CREDIT_NOTE_ISSUED CREDIT customer ledger entry, and increases Customer.unusedCredits by totalAmount.",
+      "why": "Keeps revenue, tax liability, customer receivables, and trial balance synchronized with every issued credit note.",
+      "scope": "record",
+      "intent": "proposed",
+      "observed": "matches",
+      "observedText": "Verified in buildCreditNoteIssuedLines / postCreditNoteIssuedJournal (apps/billing-api/src/modules/accounting/ledger/sales-posting.ts:491-542,910-961), recordCreditNote (repositories/credit-notes/record.ts:50-130), issueCreditNote (repositories/credit-notes/issue.ts:105-152), and recomputeCustomerAr (customers/customers-ar.repository.ts:34-46). Tests: apps/billing-api/src/modules/accounting/ledger/__tests__/sales-posting.test.ts:230-310,644-760; repositories/credit-notes/tax-snapshot.test.ts:102-182.",
+      "observedCommit": "4f60c98b528964f21e725076292ac4552f61dae4",
+      "risk": "critical",
+      "question": null,
+      "recommendedAnswer": null,
+      "decisionId": null,
+      "issueId": null
+    },
+    {
+      "entity": "credit-notes",
+      "key": "credit-note-apply-no-gl-journal",
+      "kind": "rule",
+      "title": "Applying a credit note to invoices reduces invoice balance due without posting a second journal entry",
+      "statement": "Applying an OPEN credit note to collectible invoices reduces each invoice's amountDue, increases its amountCredited, lowers the credit note's balanceAmount (closing it at 0), and reduces both Customer.outstandingReceivable and Customer.unusedCredits without writing a duplicate GL journal or customer ledger entry.",
+      "why": "Revenue, tax, and AR were already credited when the credit note was issued; application only matches that existing AR credit against specific open invoices.",
+      "scope": "record",
+      "intent": "proposed",
+      "observed": "matches",
+      "observedText": "Verified in repositories/credit-notes/apply.ts:31-89, shared.ts:224-318, and invoices/settlement.ts:132-194: neither posts a JournalEntry nor a CustomerLedgerEntry; both update CreditNote.balanceAmount, CreditNoteAllocation, Invoice.amountDue/amountCredited/status, and recomputeCustomerAr. Tests: apps/billing-api/src/modules/documents/__tests__/credit-note-activity.test.ts:115-177.",
+      "observedCommit": "4f60c98b528964f21e725076292ac4552f61dae4",
+      "risk": "high",
+      "question": null,
+      "recommendedAnswer": null,
+      "decisionId": null,
+      "issueId": null
+    },
+    {
+      "entity": "credit-notes",
+      "key": "credit-note-refund-blocks-void",
+      "kind": "invariant",
+      "title": "A credit note with any recorded refund cannot be voided",
+      "statement": "Once one or more cash refunds have been recorded against a credit note, voiding that credit note is refused with HTTP 409.",
+      "why": "Voiding a refunded credit note would leave an orphaned cash outflow and corrupt the customer's net AR balance.",
+      "scope": "record",
+      "intent": "proposed",
+      "observed": "matches",
+      "observedText": "Verified in apps/billing-api/src/modules/documents/repositories/credit-notes/void.ts:61-65 (rejects when creditNote.refunds.length > 0 with 409 'A refunded credit note cannot be voided.'). Note: the Invoice detail UI does not hide the Void button when refunds exist (apps/invoice/src/app/(app)/credit-notes/[creditNoteId]/page.tsx:105-110). Tests: apps/billing-api/src/modules/documents/repositories/credit-notes/void.test.ts:314-348.",
+      "observedCommit": "4f60c98b528964f21e725076292ac4552f61dae4",
+      "risk": "critical",
+      "question": null,
+      "recommendedAnswer": null,
+      "decisionId": null,
+      "issueId": null
+    },
+    {
+      "entity": "credit-notes",
+      "key": "credit-note-positive-total-and-discount-cap",
+      "kind": "invariant",
+      "title": "Credit note lines require positive totals, valid quantities, and line discounts cannot exceed line subtotals",
+      "statement": "Every credit note must contain 1 to 200 lines with positive unit amounts and quantities (up to 4 decimals), no line discount may exceed its line subtotal, and the credit note total must be strictly greater than zero.",
+      "why": "Prevents zero-value or negative credit notes that would distort AR and tax reports.",
+      "scope": "record",
+      "intent": "proposed",
+      "observed": "matches",
+      "observedText": "Verified in schemas/credit-note.ts:60-70,144, repositories/credit-notes/create.ts:49-51, and repositories/credit-notes/shared.ts:58-96. Tests: apps/billing-api/src/modules/documents/repositories/credit-notes/tax-snapshot.test.ts:94-100.",
+      "observedCommit": "4f60c98b528964f21e725076292ac4552f61dae4",
+      "risk": "high",
+      "question": null,
+      "recommendedAnswer": null,
+      "decisionId": null,
+      "issueId": null
+    },
+    {
+      "entity": "credit-notes",
+      "key": "credit-note-line-tax-snapshot-and-override",
+      "kind": "rule",
+      "title": "Credit note lines snapshot their chosen tax rate and allow an explicit tax amount override",
+      "statement": "Each credit note line may reference one active tax rate whose name, percentage, and inclusive flag are snapshotted onto the line (for tax summary reporting); an explicit line taxAmount overrides the computed tax, and multi-tax lines are not supported.",
+      "why": "Ensures issued credit notes offset output tax accurately on the Tax Summary report even if workspace tax rates change later.",
+      "scope": "record",
+      "intent": "proposed",
+      "observed": "matches",
+      "observedText": "Verified in repositories/credit-notes/shared.ts:82-125, record.ts:93-109, and reporting/tax-summary.repository.ts:127-131. Tests: apps/billing-api/src/modules/documents/repositories/credit-notes/tax-snapshot.test.ts:39-152.",
+      "observedCommit": "4f60c98b528964f21e725076292ac4552f61dae4",
+      "risk": "high",
+      "question": null,
+      "recommendedAnswer": null,
+      "decisionId": null,
+      "issueId": null
+    },
+    {
+      "entity": "credit-notes",
+      "key": "credit-note-apply-validation-rules",
+      "kind": "invariant",
+      "title": "Credit note applications require OPEN status, matching customer and currency, collectible invoices, and no over-application",
+      "statement": "Only an OPEN credit note can be applied; every target invoice must be distinct, collectible (OPEN, SENT, PARTIALLY_PAID, or OVERDUE), belong to the same customer and currency, receive no more than its amountDue, and total allocations cannot exceed balanceAmount.",
+      "why": "Prevents cross-customer leakage, currency mixing, negative invoice balances, and double-spending credit.",
+      "scope": "record",
+      "intent": "proposed",
+      "observed": "matches",
+      "observedText": "Verified in schemas/credit-note.ts:220-233, repositories/credit-notes/apply.ts:47-51, and repositories/credit-notes/shared.ts:149-256 inside a Serializable transaction. Tests: no dedicated unit test for loadApplyTargets / applyCreditNoteAllocations edge cases (credit-note-activity.test.ts mocks them at :70-71).",
+      "observedCommit": "4f60c98b528964f21e725076292ac4552f61dae4",
+      "risk": "critical",
+      "question": null,
+      "recommendedAnswer": null,
+      "decisionId": null,
+      "issueId": null
+    },
+    {
+      "entity": "credit-notes",
+      "key": "credit-note-auto-apply-fifo-order",
+      "kind": "rule",
+      "title": "Automatic and invoice-initiated credit settlement drains oldest cash payments first, then oldest open credit notes",
+      "statement": "When an invoice applies available credits (via Apply Credits, finalize with autoApplyCredits: true, or subscription charge invoicing), Billing settles in the invoice's currency using oldest unapplied payments first (paymentDate asc, id asc) and then oldest OPEN credit notes (issueAt asc, id asc).",
+      "why": "Provides deterministic FIFO settlement across multiple customer credit sources without manual allocation.",
+      "scope": "record",
+      "intent": "proposed",
+      "observed": "matches",
+      "observedText": "Verified in apps/billing-api/src/modules/documents/repositories/invoices/settlement.ts:66-196, workflows/apply-invoice-credits.ts:61-68, workflows/finalize-invoice.ts:193-208, and subscriptions/repositories/charges.ts:437-452. Tests: apps/billing-api/src/modules/documents/workflows/invoice-workflows.test.ts:489,774-912; apps/billing-api/src/modules/documents/__tests__/credit-notes-and-apply-credits.routes.test.ts:150-205.",
+      "observedCommit": "4f60c98b528964f21e725076292ac4552f61dae4",
+      "risk": "high",
+      "question": null,
+      "recommendedAnswer": null,
+      "decisionId": null,
+      "issueId": null
+    },
+    {
+      "entity": "credit-notes",
+      "key": "credit-note-approval-gate-and-self-approval-block",
+      "kind": "rule",
+      "title": "Credit notes meeting an approval threshold require non-self approval on the exact commercial content hash before issuance",
+      "statement": "If an enabled CREDIT_NOTE approval threshold rule matches a credit note's currency and totalAmount, creating as OPEN or issuing a DRAFT is blocked with 409 billing/approval-required until the required number of distinct approvers (excluding preparer and submitter) approve the exact content fingerprint.",
+      "why": "Prevents unauthorized or self-approved credit notes from reducing company revenue and customer receivables.",
+      "scope": "organization",
+      "intent": "proposed",
+      "observed": "matches",
+      "observedText": "Verified in approvals/approvals.service.ts:225-300,342-447,538-602,888-1035, credit-notes/create.ts:120-147, and credit-notes/issue.ts:70-94. Tests: apps/billing-api/src/modules/approvals/__tests__/approvals.content-hash.test.ts:828-891.",
+      "observedCommit": "4f60c98b528964f21e725076292ac4552f61dae4",
+      "risk": "critical",
+      "question": null,
+      "recommendedAnswer": null,
+      "decisionId": null,
+      "issueId": null
+    },
+    {
+      "entity": "credit-notes",
+      "key": "credit-note-accounting-period-lock",
+      "kind": "invariant",
+      "title": "Closed accounting periods block credit-note posting, application, refund, and voiding",
+      "statement": "Creating or issuing a credit note checks issueAt against closed accounting periods; applying checks today; refunding checks refundedAt; and voiding checks both the original issue date and today.",
+      "why": "Prevents retroactive changes to closed financial statements while still allowing an open credit note from a closed period to be applied or refunded in an open period.",
+      "scope": "organization",
+      "intent": "proposed",
+      "observed": "matches",
+      "observedText": "Verified in repositories/credit-notes/record.ts:37 (runs even on DRAFT creation), issue.ts:97, apply.ts:46, void.ts:55-60, and payments/repositories/refunds/shared.ts:112. Tests: tax-snapshot.test.ts:184-216; credit-note-activity.test.ts:149-177; refunds.repository.test.ts:188-243.",
+      "observedCommit": "4f60c98b528964f21e725076292ac4552f61dae4",
+      "risk": "high",
+      "question": null,
+      "recommendedAnswer": null,
+      "decisionId": null,
+      "issueId": null
+    },
+    {
+      "entity": "credit-notes",
+      "key": "credit-note-automated-sources-bypass-controls",
+      "kind": "risk",
+      "title": "System-generated credit notes from subscriptions and sales-receipt refunds bypass approval gates, archiving, and credit-note activity events",
+      "statement": "Credit notes created automatically by sales-receipt refunds, subscription pauses, and subscription downgrade prorations are issued directly as OPEN (or immediately CLOSED via refund) without checking CREDIT_NOTE approval thresholds, without calling documentIssued PDF archiving, and without emitting billing.credit_note.created/issued events.",
+      "why": "Automated billing flows can emit credit notes that behave differently from manual credit notes for compliance, audit trail, PDF archiving, and tax (subscription credits always set taxAmount = 0).",
+      "scope": "organization",
+      "intent": "proposed",
+      "observed": "differs",
+      "observedText": "needs an Issue — createSubscriptionCredit (apps/billing-api/src/modules/subscriptions/repositories/credits.ts:15-118) hardcodes taxAmount: 0n and never calls checkDocumentApprovalGate, documentIssued, or recordBillingEvent; refundSalesReceiptWorkflow (workflows/refund-sales-receipt.ts:160-192) calls recordCreditNote + createCreditNoteRefund directly without approval check, documentIssued, or billing.credit_note.* events. Tests: apps/billing-api/src/modules/subscriptions/__tests__/charges-and-credits.test.ts:181-220; workflows/refund-sales-receipt.test.ts:236-255.",
+      "observedCommit": "4f60c98b528964f21e725076292ac4552f61dae4",
+      "risk": "medium",
+      "question": null,
+      "recommendedAnswer": null,
+      "decisionId": null,
+      "issueId": null
+    },
+    {
+      "entity": "credit-notes",
+      "key": "credit-note-number-burned-on-draft",
+      "kind": "default",
+      "title": "Credit note sequence numbers are assigned immediately on creation, including Drafts",
+      "statement": "Creating a credit note (even with saveAsDraft: true) consumes the next CREDIT_NOTE sequence number (default CN-000001) with {YYYY}/{YY} tokens expanded in UTC.",
+      "why": "Every stored credit note has a unique tenant-scoped number from creation, though discarded drafts would leave gaps if draft deletion is added.",
+      "scope": "organization",
+      "intent": "proposed",
+      "observed": "matches",
+      "observedText": "Verified in repositories/credit-notes/create.ts:154, record.ts:48-49, and document-numbers.repository.ts:3-74. Tests: apps/billing-api/src/modules/documents/__tests__/document-numbers.test.ts.",
+      "observedCommit": "4f60c98b528964f21e725076292ac4552f61dae4",
+      "risk": "low",
+      "question": null,
+      "recommendedAnswer": null,
+      "decisionId": null,
+      "issueId": null
+    },
+    {
+      "entity": "credit-notes",
+      "key": "credit-note-module-gate-missing-on-retrieve",
+      "kind": "permission",
+      "title": "All credit-note API routes should enforce the Credit Notes module toggle",
+      "statement": "Every Billing API credit-note endpoint should reject requests when the organization has turned off the credit-notes module.",
+      "why": "Disabling a module should consistently block direct reads as well as list and mutation calls.",
+      "scope": "organization",
+      "intent": "proposed",
+      "observed": "differs",
+      "observedText": "needs an Issue — GET /api/v1/credit-notes/:creditNoteId (apps/billing-api/src/modules/documents/documents.routes.ts:591-605) omits module: 'credit-notes', whereas list (:556), create (:579), issue (:610), apply (:629), and void (:645) all enforce module: 'credit-notes'. Tests: apps/billing-api/src/modules/documents/__tests__/credit-notes-and-apply-credits.routes.test.ts:101-148 does not test module-off on retrieve.",
+      "observedCommit": "4f60c98b528964f21e725076292ac4552f61dae4",
+      "risk": "medium",
+      "question": null,
+      "recommendedAnswer": null,
+      "decisionId": null,
+      "issueId": null
+    },
+    {
+      "entity": "credit-notes",
+      "key": "credit-note-permission-split-across-subfeatures",
+      "kind": "permission",
+      "title": "Credit note actions should use consistent credit-note permissions rather than borrowing invoice or sales permissions",
+      "statement": "Viewing, creating, issuing, applying, voiding, emailing, exporting, and approving credit notes should follow predictable credit-note permissions across Billing API and the Invoice app.",
+      "why": "Borrowing sales:write, invoices:approve, or invoices.export breaks least-privilege roles that separate credit-note staff from invoice staff.",
+      "scope": "organization",
+      "intent": "proposed",
+      "observed": "differs",
+      "observedText": "needs an Issue — Core CRUD uses credit-notes:read/write/void (documents.routes.ts:555-644), but credit-note emails require sales:read/sales:write and integration scope billing.invoices.* (document-email.routes.ts:91-97,133-140), approval submit requires sales:write and approval review requires invoices:approve (approvals.service.ts:303-323), Invoice bulk PDF export checks invoices.export (credit-notes-list-data.tsx:72), and Billing sidebar checks module: 'invoices' (packages/billing/src/navigation.ts:130-135). Tests: apps/invoice/src/lib/auth/credit-note-access.test.ts.",
+      "observedCommit": "4f60c98b528964f21e725076292ac4552f61dae4",
+      "risk": "medium",
+      "question": null,
+      "recommendedAnswer": null,
+      "decisionId": null,
+      "issueId": null
+    },
+    {
+      "entity": "credit-notes",
+      "key": "credit-note-email-and-share-deliverable-states",
+      "kind": "rule",
+      "title": "Only OPEN and CLOSED credit notes can be emailed; voiding revokes share links",
+      "statement": "Emailing a credit note is allowed only in OPEN or CLOSED status (blocked in DRAFT, PENDING_APPROVAL, and VOID), and voiding a credit note automatically revokes all active customer share links.",
+      "why": "Customers must never receive unapproved drafts or keep viewing revoked links to voided credit notes.",
+      "scope": "record",
+      "intent": "proposed",
+      "observed": "matches",
+      "observedText": "Verified in document-email.service.ts:244,685-689 (creditNoteSendableStatuses = OPEN, CLOSED), document-share-links.repository.ts:36-42 (closed when VOID), and credit-notes/void.ts:119-125 (revokes active share links). Minor UI/presentation mismatch: presentation.ts:907 and credit-notes/[creditNoteId]/page.tsx:89 treat PENDING_APPROVAL as issued (status !== DRAFT), locking template selection prematurely. Tests: document-email.service.test.ts:1773-1800; credit-note-activity.test.ts:131-137; void.test.ts:396-398.",
+      "observedCommit": "4f60c98b528964f21e725076292ac4552f61dae4",
+      "risk": "medium",
+      "question": null,
+      "recommendedAnswer": null,
+      "decisionId": null,
+      "issueId": null
+    },
+    {
+      "entity": "credit-notes",
+      "key": "credit-note-workflow-rule-unrestricted-status-edit",
+      "kind": "risk",
+      "title": "Workflow rule field updates on credit notes should not mutate issued or voided documents",
+      "statement": "Automated workflow rules updating notes or terms on a credit note should only modify DRAFT credit notes (cancelling any stale approval if terms change), never OPEN, CLOSED, or VOID credit notes.",
+      "why": "Issued and voided financial documents are meant to be immutable audit records.",
+      "scope": "record",
+      "intent": "proposed",
+      "observed": "differs",
+      "observedText": "needs an Issue — apps/billing-api/src/modules/workflow-rules/workflow-rules.repository.ts:594-625 allows updating notes and terms on any credit_note without checking creditNote.status === 'DRAFT' (it does call cancelStaleApprovedRequestsTx at :612). Tests: apps/billing-api/src/modules/workflow-rules/__tests__/workflow-document-update-approval.test.ts.",
+      "observedCommit": "4f60c98b528964f21e725076292ac4552f61dae4",
+      "risk": "medium",
+      "question": null,
+      "recommendedAnswer": null,
+      "decisionId": null,
+      "issueId": null
+    },
+    {
+      "entity": "credit-notes",
+      "key": "credit-note-detail-ui-void-and-template-guards",
+      "kind": "failure",
+      "title": "Credit note detail UI hides Void on refunded notes and keeps template editable until actually issued",
+      "statement": "The Invoice app credit-note detail screen should hide the Void button when refunds exist and treat PENDING_APPROVAL as unissued (not issued) when checking template lock.",
+      "why": "Showing a Void button that always fails with 409 confuses staff, and locking templates on PENDING_APPROVAL contradicts Billing's issuance model.",
+      "scope": "record",
+      "intent": "proposed",
+      "observed": "differs",
+      "observedText": "needs an Issue — apps/invoice/src/app/(app)/credit-notes/[creditNoteId]/page.tsx:89 passes view.status !== 'DRAFT' to loadDocumentTemplateState (same in apps/billing-api/src/modules/document-rendering/presentation.ts:907), and :105-110 sets canVoid without checking view.refunds.length === 0. Tests: apps/invoice/src/app/(app)/credit-notes/[creditNoteId]/page.test.tsx:122,148-198.",
+      "observedCommit": "4f60c98b528964f21e725076292ac4552f61dae4",
+      "risk": "low",
+      "question": null,
+      "recommendedAnswer": null,
+      "decisionId": null,
+      "issueId": null
+    }
+  ],
+  "examples": [
+    {
+      "entity": "credit-notes",
+      "statement": "credit-note-no-void-unissued",
+      "title": "Refusing to void a JMD 25,000.00 draft credit note keeps customer balance at JMD 0.00",
+      "given": "A Kingston customer owes JMD 0.00 and has a DRAFT credit note CN-000004 for JMD 25,000.00 (2,500,000 cents) with balanceAmount 0.",
+      "when": "Staff attempts to void CN-000004.",
+      "then": "Billing rejects the request with HTTP 409 ('Only an issued credit note can be voided.'), posts no CREDIT_NOTE_VOIDED debit, and the customer's balance stays JMD 0.00.",
+      "input": {
+        "currency": "JMD",
+        "status": "DRAFT",
+        "totalAmount": "2500000",
+        "customerBalanceBefore": "0"
+      },
+      "expected": {
+        "httpStatus": 409,
+        "statusAfter": "DRAFT",
+        "ledgerEntriesWritten": 0,
+        "customerBalanceAfter": "0"
+      }
+    },
+    {
+      "entity": "credit-notes",
+      "statement": "credit-note-invoice-ui-create-broken-schema",
+      "title": "Submitting New Credit Note in Invoice UI for JMD 10,000.00 currently fails 422",
+      "given": "Staff opens /credit-notes/new in the Invoice app, selects a customer, enters 1 line with quantity 1, unit price JMD 100.00 (10,000 cents), and optionally selects GCT 15%.",
+      "when": "Staff clicks Create credit note.",
+      "then": "The form sends quantity: '1' (and taxRateId if selected) to POST /api/credit-notes, which rejects the payload with HTTP 422 request/invalid because route.ts expects numeric quantity and forbids taxRateId; once fixed, it should return HTTP 200 and redirect to /credit-notes/<id>.",
+      "input": {
+        "currency": "JMD",
+        "lines": [
+          {
+            "description": "Damaged case return",
+            "quantity": "1",
+            "unitAmount": "10000",
+            "taxRateId": "txr_gct"
+          }
+        ]
+      },
+      "expected": {
+        "observedHttpStatus": 422,
+        "desiredHttpStatus": 200
+      }
+    },
+    {
+      "entity": "credit-notes",
+      "statement": "credit-note-void-reverses-allocations-safely",
+      "title": "Voiding one credit note on a multi-settled JMD 50,000.00 invoice must not erase a later payment's status",
+      "given": "Invoice INV-000010 is OPEN for JMD 50,000.00 (5,000,000 cents). First, CN-000001 applies JMD 20,000.00 (recording invoiceStatusBefore = OPEN, leaving JMD 30,000.00 due, status PARTIALLY_PAID). Next, customer pays JMD 30,000.00 cash (status becomes PAID, amountPaid = 3,000,000, amountDue = 0).",
+      "when": "Staff voids CN-000001.",
+      "then": "Invoice INV-000010 should have amountDue = JMD 20,000.00, amountPaid = JMD 30,000.00, and status PARTIALLY_PAID (or OVERDUE if past due); today reverseCreditNoteAllocations blindly resets status to OPEN because invoiceStatusBefore was OPEN.",
+      "input": {
+        "currency": "JMD",
+        "invoiceTotal": "5000000",
+        "creditNoteApplied": "2000000",
+        "cashPaymentApplied": "3000000"
+      },
+      "expected": {
+        "amountDueAfter": "2000000",
+        "amountPaidAfter": "3000000",
+        "desiredStatus": "PARTIALLY_PAID",
+        "observedBugStatus": "OPEN"
+      }
+    },
+    {
+      "entity": "credit-notes",
+      "statement": "credit-note-draft-delete-and-edit",
+      "title": "Deleting a mistaken JMD 15,000.00 draft credit note leaves zero ledger impact",
+      "given": "Staff saves a DRAFT credit note for JMD 15,000.00 (1,500,000 cents) with the wrong customer.",
+      "when": "Staff wants to discard the draft before issuing.",
+      "then": "Today neither edit nor delete exists and void is blocked (409), stranding the draft; desired behaviour allows deleting the DRAFT credit note with zero AR or journal entries.",
+      "input": {
+        "currency": "JMD",
+        "status": "DRAFT",
+        "totalAmount": "1500000"
+      },
+      "expected": {
+        "observed": "no-delete-or-edit-route",
+        "desired": "deleted-with-zero-ar-impact"
+      }
+    },
+    {
+      "entity": "credit-notes",
+      "statement": "credit-note-save-as-draft-in-invoice-ui",
+      "title": "Creating a JMD 120,000.00 credit note when an approval threshold of JMD 100,000.00 is active",
+      "given": "An organization has an active CREDIT_NOTE approval threshold rule for JMD 100,000.00 (10,000,000 cents) requiring 1 manager approval.",
+      "when": "Staff enters a JMD 120,000.00 credit note on /credit-notes/new in the Invoice app.",
+      "then": "Today the form cannot pass saveAsDraft: true, so Billing rejects immediate issuance with 409 billing/approval-required; desired behaviour lets staff save as DRAFT and submit for approval.",
+      "input": {
+        "currency": "JMD",
+        "approvalThreshold": "10000000",
+        "creditNoteTotal": "12000000"
+      },
+      "expected": {
+        "observedHttpStatus": 409,
+        "desiredStatusAfterSave": "DRAFT"
+      }
+    },
+    {
+      "entity": "credit-notes",
+      "statement": "credit-note-source-invoice-validation",
+      "title": "Preventing a JMD 40,000.00 credit note from linking to a VOID invoice",
+      "given": "Invoice INV-000012 for JMD 40,000.00 (4,000,000 cents) is already VOID.",
+      "when": "A caller submits POST /api/v1/credit-notes with invoiceId = INV-000012 for JMD 40,000.00.",
+      "then": "Today Billing accepts it and creates an OPEN credit note linked to the void invoice; desired behaviour rejects linking to DRAFT or VOID invoices with HTTP 409.",
+      "input": {
+        "currency": "JMD",
+        "invoiceStatus": "VOID",
+        "creditNoteTotal": "4000000"
+      },
+      "expected": {
+        "observedHttpStatus": 200,
+        "desiredHttpStatus": 409
+      }
+    },
+    {
+      "entity": "credit-notes",
+      "statement": "credit-note-refund-ui-wiring",
+      "title": "Refunding JMD 18,000.00 remaining balance on an Open credit note closes it",
+      "given": "Credit note CN-000007 is OPEN with totalAmount JMD 30,000.00 and remaining balanceAmount JMD 18,000.00 (1,800,000 cents) after JMD 12,000.00 was applied to an invoice.",
+      "when": "A refund of JMD 18,000.00 is recorded against CN-000007 via POST /api/v1/refunds.",
+      "then": "Billing creates Refund REF-000001, posts DR Accounts Receivable JMD 18,000.00 / CR Undeposited Funds JMD 18,000.00, writes a REFUND_ISSUED DEBIT ledger entry, sets CN-000007 balanceAmount to 0 and status to CLOSED, and reduces Customer.unusedCredits by JMD 18,000.00.",
+      "input": {
+        "currency": "JMD",
+        "creditNoteBalanceBefore": "1800000",
+        "refundAmount": "1800000"
+      },
+      "expected": {
+        "creditNoteStatusAfter": "CLOSED",
+        "creditNoteBalanceAfter": "0",
+        "journalDebitAccount": "accounts-receivable",
+        "journalCreditAccount": "undeposited-funds"
+      }
+    },
+    {
+      "entity": "credit-notes",
+      "statement": "credit-note-expense-recovery-on-settlement",
+      "title": "Paying a JMD 35,000.00 expense-backed invoice via credit note should mark the expense Recovered",
+      "given": "Invoice INV-000020 bills a JMD 35,000.00 (3,500,000 cents) reimbursable courier expense whose status is INVOICED.",
+      "when": "Staff applies credit note CN-000009 for JMD 35,000.00 to INV-000020, transitioning INV-000020 to PAID.",
+      "then": "Today the expense line and parent expense both remain stuck in INVOICED; desired behaviour transitions both to RECOVERED.",
+      "input": {
+        "currency": "JMD",
+        "invoiceAmountDue": "3500000",
+        "creditNoteApplied": "3500000"
+      },
+      "expected": {
+        "invoiceStatusAfter": "PAID",
+        "observedExpenseStatus": "INVOICED",
+        "desiredExpenseStatus": "RECOVERED"
+      }
+    },
+    {
+      "entity": "credit-notes",
+      "statement": "credit-note-apply-screen-invoice-pagination",
+      "title": "Finding a customer's open JMD 22,000.00 invoice on /credit-notes/[id]/apply in a busy workspace",
+      "given": "An organization has 150 invoices and customer Blue Mountain Coffee has an open invoice INV-000015 for JMD 22,000.00 on page 2 of the unfiltered invoice list.",
+      "when": "Staff opens /credit-notes/cn_1/apply for Blue Mountain Coffee.",
+      "then": "Today apply/page.tsx loads only page 1 of billing.invoices.list() and shows 'no eligible invoices' instead of INV-000015; desired behaviour queries that customer's collectible invoices directly.",
+      "input": {
+        "currency": "JMD",
+        "totalWorkspaceInvoices": 150,
+        "targetInvoiceAmountDue": "2200000"
+      },
+      "expected": {
+        "observedEligibleInvoicesShown": 0,
+        "desiredEligibleInvoicesShown": 1
+      }
+    },
+    {
+      "entity": "credit-notes",
+      "statement": "credit-note-unapply-without-void",
+      "title": "Reversing a JMD 10,000.00 credit applied to the wrong invoice currently requires voiding the credit note",
+      "given": "CN-000011 for JMD 10,000.00 (1,000,000 cents) was applied in error to INV-000030 instead of INV-000031, closing CN-000011.",
+      "when": "Staff needs to move the credit to INV-000031.",
+      "then": "Today there is no unapply operation; staff must void CN-000011 (restoring INV-000030's balance) and create a brand-new credit note CN-000012 to apply to INV-000031.",
+      "input": {
+        "currency": "JMD",
+        "creditNoteTotal": "1000000",
+        "wrongInvoiceId": "inv_30",
+        "rightInvoiceId": "inv_31"
+      },
+      "expected": {
+        "observedMechanism": "void-and-reissue",
+        "desiredMechanism": "unapply-single-allocation"
+      }
+    },
+    {
+      "entity": "credit-notes",
+      "statement": "credit-note-journal-posting-on-issue",
+      "title": "Issuing a JMD 23,000.00 credit note with 15% GCT posts balanced GL and AR entries",
+      "given": "A JMD credit note has 1 line for JMD 20,000.00 (2,000,000 cents) plus 15% exclusive GCT of JMD 3,000.00 (300,000 cents), total JMD 23,000.00 (2,300,000 cents).",
+      "when": "The credit note is issued (status becomes OPEN).",
+      "then": "Billing posts a journal entry debiting Default Sales Income JMD 20,000.00 and Sales Tax Payable JMD 3,000.00 and crediting Accounts Receivable JMD 23,000.00, writes a CREDIT_NOTE_ISSUED CREDIT ledger entry of JMD 23,000.00, and adds JMD 23,000.00 to Customer.unusedCredits.",
+      "input": {
+        "currency": "JMD",
+        "subtotalAmount": "2000000",
+        "taxAmount": "300000",
+        "totalAmount": "2300000"
+      },
+      "expected": {
+        "journalDebits": {
+          "defaultSalesIncome": "2000000",
+          "salesTaxPayable": "300000"
+        },
+        "journalCredits": {
+          "accountsReceivable": "2300000"
+        },
+        "ledgerEntryType": "CREDIT_NOTE_ISSUED",
+        "ledgerDirection": "CREDIT",
+        "unusedCreditsDelta": "2300000"
+      }
+    },
+    {
+      "entity": "credit-notes",
+      "statement": "credit-note-apply-no-gl-journal",
+      "title": "Applying JMD 15,000.00 of a JMD 23,000.00 credit note to a JMD 50,000.00 invoice",
+      "given": "Credit note CN-000002 is OPEN with balanceAmount JMD 23,000.00 and invoice INV-000008 is OPEN with amountDue JMD 50,000.00.",
+      "when": "Staff applies JMD 15,000.00 (1,500,000 cents) from CN-000002 to INV-000008.",
+      "then": "CN-000002 stays OPEN with balanceAmount JMD 8,000.00, INV-000008 becomes PARTIALLY_PAID with amountDue JMD 35,000.00 and amountCredited JMD 15,000.00, Customer.outstandingReceivable drops by JMD 15,000.00, Customer.unusedCredits drops by JMD 15,000.00, and zero new GL journal entries are posted.",
+      "input": {
+        "currency": "JMD",
+        "creditNoteBalanceBefore": "2300000",
+        "invoiceAmountDueBefore": "5000000",
+        "applyAmount": "1500000"
+      },
+      "expected": {
+        "creditNoteStatusAfter": "OPEN",
+        "creditNoteBalanceAfter": "800000",
+        "invoiceStatusAfter": "PARTIALLY_PAID",
+        "invoiceAmountDueAfter": "3500000",
+        "newJournalEntries": 0
+      }
+    },
+    {
+      "entity": "credit-notes",
+      "statement": "credit-note-refund-blocks-void",
+      "title": "Attempting to void a JMD 25,000.00 credit note after refunding JMD 5,000.00 is blocked",
+      "given": "Credit note CN-000005 for JMD 25,000.00 has one recorded cash refund REF-000002 for JMD 5,000.00.",
+      "when": "Staff calls POST /api/v1/credit-notes/cn_5/void.",
+      "then": "Billing refuses with HTTP 409 ('A refunded credit note cannot be voided.') and leaves the credit note, refund, and customer AR unchanged.",
+      "input": {
+        "currency": "JMD",
+        "totalAmount": "2500000",
+        "refundCount": 1
+      },
+      "expected": {
+        "httpStatus": 409,
+        "statusAfter": "OPEN"
+      }
+    },
+    {
+      "entity": "credit-notes",
+      "statement": "credit-note-positive-total-and-discount-cap",
+      "title": "Line discount exceeding JMD 10,000.00 line subtotal is rejected",
+      "given": "A credit-note create payload has 1 line with quantity 1, unitAmount JMD 100.00 (10,000 cents), and discountAmount JMD 150.00 (15,000 cents).",
+      "when": "computeTotals validates the line.",
+      "then": "Billing rejects creation with HTTP 422 ('A line discount cannot exceed the line subtotal.').",
+      "input": {
+        "currency": "JMD",
+        "quantity": "1",
+        "unitAmount": "10000",
+        "discountAmount": "15000"
+      },
+      "expected": {
+        "httpStatus": 422
+      }
+    },
+    {
+      "entity": "credit-notes",
+      "statement": "credit-note-line-tax-snapshot-and-override",
+      "title": "Tax-inclusive 10% line on JMD 200.00 credit note extracts JMD 18.18 tax",
+      "given": "A credit note has 1 line for quantity 2 at unitAmount JMD 100.00 (10,000 cents) with a 10% tax-inclusive VAT rate.",
+      "when": "computeTotals calculates totals under default half-up rounding.",
+      "then": "The line keeps totalAmount = JMD 200.00 (20,000 cents), extracts taxAmount = JMD 18.18 (1,818 cents), sets subtotalAmount = JMD 181.82 (18,182 cents), and snapshots taxRateId, taxName, taxRate = '10.0000', and taxInclusive = true.",
+      "input": {
+        "currency": "JMD",
+        "quantity": "2",
+        "unitAmount": "10000",
+        "taxRate": "10.0000",
+        "taxInclusive": true
+      },
+      "expected": {
+        "subtotalAmount": "18182",
+        "taxAmount": "1818",
+        "totalAmount": "20000"
+      }
+    },
+    {
+      "entity": "credit-notes",
+      "statement": "credit-note-apply-validation-rules",
+      "title": "Applying JMD 30,000.00 from a JMD 20,000.00 credit note is rejected",
+      "given": "Credit note CN-000006 is OPEN with remaining balanceAmount JMD 20,000.00 (2,000,000 cents) and invoice INV-000009 has amountDue JMD 40,000.00.",
+      "when": "Caller submits an allocation of JMD 30,000.00 (3,000,000 cents).",
+      "then": "Billing rejects with HTTP 422 ('Applications cannot exceed the credit note balance.') inside the Serializable transaction.",
+      "input": {
+        "currency": "JMD",
+        "balanceAmount": "2000000",
+        "requestedApplyAmount": "3000000"
+      },
+      "expected": {
+        "httpStatus": 422
+      }
+    },
+    {
+      "entity": "credit-notes",
+      "statement": "credit-note-auto-apply-fifo-order",
+      "title": "Auto-applying credits on a JMD 40,000.00 invoice drains JMD 15,000.00 unapplied payment before JMD 30,000.00 credit note",
+      "given": "Customer has an unapplied cash payment PAY-000001 of JMD 15,000.00 and an OPEN credit note CN-000003 of JMD 30,000.00, both in JMD.",
+      "when": "Staff finalizes a new JMD 40,000.00 invoice with autoApplyCredits: true.",
+      "then": "Billing consumes all JMD 15,000.00 of PAY-000001 first, then applies JMD 25,000.00 of CN-000003, leaving the invoice PAID (amountPaid 1,500,000, amountCredited 2,500,000, amountDue 0) and CN-000003 OPEN with balanceAmount JMD 5,000.00.",
+      "input": {
+        "currency": "JMD",
+        "invoiceTotal": "4000000",
+        "unappliedPayment": "1500000",
+        "openCreditNoteBalance": "3000000"
+      },
+      "expected": {
+        "invoiceStatusAfter": "PAID",
+        "paymentUnappliedAfter": "0",
+        "creditNoteBalanceAfter": "500000",
+        "creditNoteStatusAfter": "OPEN"
+      }
+    },
+    {
+      "entity": "credit-notes",
+      "statement": "credit-note-approval-gate-and-self-approval-block",
+      "title": "Preparer cannot approve their own JMD 150,000.00 credit note",
+      "given": "User A creates DRAFT credit note CN-000008 for JMD 150,000.00 matching a JMD 100,000.00 approval threshold rule and submits it for approval.",
+      "when": "User A tries to approve the request, then Manager B approves it and User A issues CN-000008.",
+      "then": "User A's self-approval fails with HTTP 403 billing/self-approval-forbidden; Manager B's approval returns CN-000008 to DRAFT with an APPROVED request; issuing CN-000008 now passes the content-hash gate and moves it to OPEN.",
+      "input": {
+        "currency": "JMD",
+        "totalAmount": "15000000",
+        "preparedBy": "user_a",
+        "approver": "user_b"
+      },
+      "expected": {
+        "selfApproveHttpStatus": 403,
+        "afterManagerApproveStatus": "DRAFT",
+        "afterIssueStatus": "OPEN"
+      }
+    },
+    {
+      "entity": "credit-notes",
+      "statement": "credit-note-accounting-period-lock",
+      "title": "Open credit note from a closed January period can still be applied in open February, but cannot be voided",
+      "given": "January 2026 is a CLOSED accounting period and February 2026 is OPEN; credit note CN-000001 was issued on 15 January 2026 for JMD 12,000.00.",
+      "when": "In February 2026, staff applies CN-000001 to a February invoice, versus attempting to void CN-000001.",
+      "then": "Applying succeeds because apply checks today (February, open); voiding fails with accounting/period-locked because void checks both the original issue date (January, closed) and today.",
+      "input": {
+        "currency": "JMD",
+        "issueMonth": "2026-01 (CLOSED)",
+        "actionMonth": "2026-02 (OPEN)",
+        "totalAmount": "1200000"
+      },
+      "expected": {
+        "applyOutcome": "allowed",
+        "voidOutcome": "blocked (accounting/period-locked)"
+      }
+    }
+  ],
+  "bindingsByEntity": {
+    "credit-notes": [
+      {
+        "owner": {
+          "type": "statement",
+          "id": "credit-notes:credit-note-no-void-unissued"
+        },
+        "repositoryId": null,
+        "kind": "symbol",
+        "locator": "apps/billing-api/src/modules/documents/repositories/credit-notes/void.ts",
+        "symbolName": "voidCreditNote",
+        "symbolKind": "function",
+        "language": "typescript",
+        "role": "enforces",
+        "label": "Blocks voiding DRAFT and PENDING_APPROVAL credit notes (INV-218 fix)",
+        "observedRevision": "4f60c98b528964f21e725076292ac4552f61dae4",
+        "rangeStart": 47,
+        "rangeEnd": 54,
+        "evidenceSource": "repository",
+        "confidence": "high",
+        "verificationState": "observed"
+      },
+      {
+        "owner": {
+          "type": "statement",
+          "id": "credit-notes:credit-note-no-void-unissued"
+        },
+        "repositoryId": null,
+        "kind": "path",
+        "locator": "apps/billing-api/src/modules/documents/repositories/credit-notes/void.test.ts",
+        "symbolName": null,
+        "symbolKind": null,
+        "language": "typescript",
+        "role": "tests",
+        "label": "Verifies 409 refusal and zero ledger impact for DRAFT/PENDING_APPROVAL",
+        "observedRevision": "4f60c98b528964f21e725076292ac4552f61dae4",
+        "rangeStart": 295,
+        "rangeEnd": 348,
+        "evidenceSource": "repository",
+        "confidence": "high",
+        "verificationState": "observed"
+      },
+      {
+        "owner": {
+          "type": "statement",
+          "id": "credit-notes:credit-note-invoice-ui-create-broken-schema"
+        },
+        "repositoryId": null,
+        "kind": "symbol",
+        "locator": "apps/invoice/src/app/api/credit-notes/route.ts",
+        "symbolName": "lineSchema",
+        "symbolKind": "constant",
+        "language": "typescript",
+        "role": "enforces",
+        "label": "Strict Zod schema expecting numeric quantity and omitting taxRateId",
+        "observedRevision": "4f60c98b528964f21e725076292ac4552f61dae4",
+        "rangeStart": 32,
+        "rangeEnd": 40,
+        "evidenceSource": "repository",
+        "confidence": "high",
+        "verificationState": "observed"
+      },
+      {
+        "owner": {
+          "type": "statement",
+          "id": "credit-notes:credit-note-invoice-ui-create-broken-schema"
+        },
+        "repositoryId": null,
+        "kind": "symbol",
+        "locator": "apps/invoice/src/app/(app)/credit-notes/_components/credit-note-create-form.tsx",
+        "symbolName": "InvoiceCreditNoteCreateForm",
+        "symbolKind": "function",
+        "language": "typescript",
+        "role": "entry-point",
+        "label": "Sends string quantity and taxRateId from prepareDocumentLine to /api/credit-notes",
+        "observedRevision": "4f60c98b528964f21e725076292ac4552f61dae4",
+        "rangeStart": 17,
+        "rangeEnd": 31,
+        "evidenceSource": "repository",
+        "confidence": "high",
+        "verificationState": "observed"
+      },
+      {
+        "owner": {
+          "type": "statement",
+          "id": "credit-notes:credit-note-void-reverses-allocations-safely"
+        },
+        "repositoryId": null,
+        "kind": "symbol",
+        "locator": "apps/billing-api/src/modules/documents/repositories/credit-notes/shared.ts",
+        "symbolName": "reverseCreditNoteAllocations",
+        "symbolKind": "function",
+        "language": "typescript",
+        "role": "implements",
+        "label": "Restores invoiceStatusBefore snapshot instead of recomputing collectible status",
+        "observedRevision": "4f60c98b528964f21e725076292ac4552f61dae4",
+        "rangeStart": 321,
+        "rangeEnd": 349,
+        "evidenceSource": "repository",
+        "confidence": "high",
+        "verificationState": "observed"
+      },
+      {
+        "owner": {
+          "type": "statement",
+          "id": "credit-notes:credit-note-draft-delete-and-edit"
+        },
+        "repositoryId": null,
+        "kind": "path",
+        "locator": "apps/billing-api/src/modules/documents/documents.routes.ts",
+        "symbolName": null,
+        "symbolKind": null,
+        "language": "typescript",
+        "role": "contract",
+        "label": "Only list, create, retrieve, issue, apply, and void routes exist (no PATCH or DELETE)",
+        "observedRevision": "4f60c98b528964f21e725076292ac4552f61dae4",
+        "rangeStart": 552,
+        "rangeEnd": 659,
+        "evidenceSource": "repository",
+        "confidence": "high",
+        "verificationState": "observed"
+      },
+      {
+        "owner": {
+          "type": "statement",
+          "id": "credit-notes:credit-note-save-as-draft-in-invoice-ui"
+        },
+        "repositoryId": null,
+        "kind": "symbol",
+        "locator": "packages/invoice/src/react/credit-note-create-form.tsx",
+        "symbolName": "CreditNoteCreateForm",
+        "symbolKind": "function",
+        "language": "typescript",
+        "role": "entry-point",
+        "label": "Credit note create form has no Save as draft option",
+        "observedRevision": "4f60c98b528964f21e725076292ac4552f61dae4",
+        "rangeStart": 116,
+        "rangeEnd": 124,
+        "evidenceSource": "repository",
+        "confidence": "high",
+        "verificationState": "observed"
+      },
+      {
+        "owner": {
+          "type": "statement",
+          "id": "credit-notes:credit-note-source-invoice-validation"
+        },
+        "repositoryId": null,
+        "kind": "symbol",
+        "locator": "apps/billing-api/src/modules/documents/repositories/credit-notes/create.ts",
+        "symbolName": "create",
+        "symbolKind": "function",
+        "language": "typescript",
+        "role": "implements",
+        "label": "Validates customer and currency on invoiceId without status or total checks",
+        "observedRevision": "4f60c98b528964f21e725076292ac4552f61dae4",
+        "rangeStart": 71,
+        "rangeEnd": 88,
+        "evidenceSource": "repository",
+        "confidence": "high",
+        "verificationState": "observed"
+      },
+      {
+        "owner": {
+          "type": "statement",
+          "id": "credit-notes:credit-note-refund-ui-wiring"
+        },
+        "repositoryId": null,
+        "kind": "symbol",
+        "locator": "apps/billing-api/src/modules/payments/repositories/refunds/shared.ts",
+        "symbolName": "createCreditNoteRefund",
+        "symbolKind": "function",
+        "language": "typescript",
+        "role": "implements",
+        "label": "Refunds open credit note balance, posts GL and ledger entries, closes note at zero",
+        "observedRevision": "4f60c98b528964f21e725076292ac4552f61dae4",
+        "rangeStart": 44,
+        "rangeEnd": 189,
+        "evidenceSource": "repository",
+        "confidence": "high",
+        "verificationState": "observed"
+      },
+      {
+        "owner": {
+          "type": "statement",
+          "id": "credit-notes:credit-note-refund-ui-wiring"
+        },
+        "repositoryId": null,
+        "kind": "symbol",
+        "locator": "apps/invoice/src/app/(app)/credit-notes/_components/credit-note-lifecycle-actions.tsx",
+        "symbolName": "InvoiceCreditNoteLifecycleActions",
+        "symbolKind": "function",
+        "language": "typescript",
+        "role": "entry-point",
+        "label": "Hardcodes canRefund={false} on credit-note detail toolbar",
+        "observedRevision": "4f60c98b528964f21e725076292ac4552f61dae4",
+        "rangeStart": 49,
+        "rangeEnd": 60,
+        "evidenceSource": "repository",
+        "confidence": "high",
+        "verificationState": "observed"
+      },
+      {
+        "owner": {
+          "type": "statement",
+          "id": "credit-notes:credit-note-expense-recovery-on-settlement"
+        },
+        "repositoryId": null,
+        "kind": "symbol",
+        "locator": "apps/billing-api/src/modules/documents/repositories/credit-notes/shared.ts",
+        "symbolName": "applyCreditNoteAllocations",
+        "symbolKind": "function",
+        "language": "typescript",
+        "role": "implements",
+        "label": "Marks invoice PAID without invoking billable expense recovery",
+        "observedRevision": "4f60c98b528964f21e725076292ac4552f61dae4",
+        "rangeStart": 292,
+        "rangeEnd": 313,
+        "evidenceSource": "repository",
+        "confidence": "high",
+        "verificationState": "observed"
+      },
+      {
+        "owner": {
+          "type": "statement",
+          "id": "credit-notes:credit-note-apply-screen-invoice-pagination"
+        },
+        "repositoryId": null,
+        "kind": "symbol",
+        "locator": "apps/invoice/src/app/(app)/credit-notes/[creditNoteId]/apply/page.tsx",
+        "symbolName": "ApplyCreditNotePage",
+        "symbolKind": "function",
+        "language": "typescript",
+        "role": "entry-point",
+        "label": "Loads only first page of unfiltered invoices before filtering by customer",
+        "observedRevision": "4f60c98b528964f21e725076292ac4552f61dae4",
+        "rangeStart": 53,
+        "rangeEnd": 107,
+        "evidenceSource": "repository",
+        "confidence": "high",
+        "verificationState": "observed"
+      },
+      {
+        "owner": {
+          "type": "statement",
+          "id": "credit-notes:credit-note-journal-posting-on-issue"
+        },
+        "repositoryId": null,
+        "kind": "symbol",
+        "locator": "apps/billing-api/src/modules/accounting/ledger/sales-posting.ts",
+        "symbolName": "postCreditNoteIssuedJournal",
+        "symbolKind": "function",
+        "language": "typescript",
+        "role": "implements",
+        "label": "Posts DR Default Sales Income + DR Sales Tax Payable / CR Accounts Receivable",
+        "observedRevision": "4f60c98b528964f21e725076292ac4552f61dae4",
+        "rangeStart": 910,
+        "rangeEnd": 961,
+        "evidenceSource": "repository",
+        "confidence": "high",
+        "verificationState": "observed"
+      },
+      {
+        "owner": {
+          "type": "statement",
+          "id": "credit-notes:credit-note-journal-posting-on-issue"
+        },
+        "repositoryId": null,
+        "kind": "symbol",
+        "locator": "apps/billing-api/src/modules/documents/repositories/credit-notes/issue.ts",
+        "symbolName": "issueCreditNote",
+        "symbolKind": "function",
+        "language": "typescript",
+        "role": "implements",
+        "label": "Transitions DRAFT to OPEN, captures FX snapshot, posts GL and AR credit",
+        "observedRevision": "4f60c98b528964f21e725076292ac4552f61dae4",
+        "rangeStart": 26,
+        "rangeEnd": 171,
+        "evidenceSource": "repository",
+        "confidence": "high",
+        "verificationState": "observed"
+      },
+      {
+        "owner": {
+          "type": "statement",
+          "id": "credit-notes:credit-note-apply-no-gl-journal"
+        },
+        "repositoryId": null,
+        "kind": "symbol",
+        "locator": "apps/billing-api/src/modules/documents/repositories/credit-notes/apply.ts",
+        "symbolName": "apply",
+        "symbolKind": "function",
+        "language": "typescript",
+        "role": "implements",
+        "label": "Applies OPEN credit note balance to invoices inside Serializable transaction",
+        "observedRevision": "4f60c98b528964f21e725076292ac4552f61dae4",
+        "rangeStart": 24,
+        "rangeEnd": 93,
+        "evidenceSource": "repository",
+        "confidence": "high",
+        "verificationState": "observed"
+      },
+      {
+        "owner": {
+          "type": "statement",
+          "id": "credit-notes:credit-note-auto-apply-fifo-order"
+        },
+        "repositoryId": null,
+        "kind": "symbol",
+        "locator": "apps/billing-api/src/modules/documents/repositories/invoices/settlement.ts",
+        "symbolName": "settleWithAvailableCredits",
+        "symbolKind": "function",
+        "language": "typescript",
+        "role": "implements",
+        "label": "Drains oldest unapplied payments first, then oldest OPEN credit notes",
+        "observedRevision": "4f60c98b528964f21e725076292ac4552f61dae4",
+        "rangeStart": 66,
+        "rangeEnd": 196,
+        "evidenceSource": "repository",
+        "confidence": "high",
+        "verificationState": "observed"
+      },
+      {
+        "owner": {
+          "type": "statement",
+          "id": "credit-notes:credit-note-approval-gate-and-self-approval-block"
+        },
+        "repositoryId": null,
+        "kind": "symbol",
+        "locator": "apps/billing-api/src/modules/approvals/approvals.service.ts",
+        "symbolName": "checkDocumentApprovalGate",
+        "symbolKind": "function",
+        "language": "typescript",
+        "role": "enforces",
+        "label": "Checks matching CREDIT_NOTE threshold rule and exact content-hash approval",
+        "observedRevision": "4f60c98b528964f21e725076292ac4552f61dae4",
+        "rangeStart": 375,
+        "rangeEnd": 447,
+        "evidenceSource": "repository",
+        "confidence": "high",
+        "verificationState": "observed"
+      },
+      {
+        "owner": {
+          "type": "statement",
+          "id": "credit-notes:credit-note-automated-sources-bypass-controls"
+        },
+        "repositoryId": null,
+        "kind": "symbol",
+        "locator": "apps/billing-api/src/modules/subscriptions/repositories/credits.ts",
+        "symbolName": "createSubscriptionCredit",
+        "symbolKind": "function",
+        "language": "typescript",
+        "role": "implements",
+        "label": "Creates OPEN subscription pause/proration credit note with taxAmount=0n",
+        "observedRevision": "4f60c98b528964f21e725076292ac4552f61dae4",
+        "rangeStart": 15,
+        "rangeEnd": 118,
+        "evidenceSource": "repository",
+        "confidence": "high",
+        "verificationState": "observed"
+      },
+      {
+        "owner": {
+          "type": "statement",
+          "id": "credit-notes:credit-note-automated-sources-bypass-controls"
+        },
+        "repositoryId": null,
+        "kind": "symbol",
+        "locator": "apps/billing-api/src/modules/documents/workflows/refund-sales-receipt.ts",
+        "symbolName": "refundSalesReceiptWorkflow",
+        "symbolKind": "function",
+        "language": "typescript",
+        "role": "implements",
+        "label": "Creates and immediately refunds a credit note linked to a paid sales receipt",
+        "observedRevision": "4f60c98b528964f21e725076292ac4552f61dae4",
+        "rangeStart": 150,
+        "rangeEnd": 193,
+        "evidenceSource": "repository",
+        "confidence": "high",
+        "verificationState": "observed"
+      },
+      {
+        "owner": {
+          "type": "statement",
+          "id": "credit-notes:credit-note-module-gate-missing-on-retrieve"
+        },
+        "repositoryId": null,
+        "kind": "http-route",
+        "locator": "apps/billing-api/src/modules/documents/documents.routes.ts",
+        "symbolName": "GET /credit-notes/:creditNoteId",
+        "symbolKind": "route",
+        "language": "typescript",
+        "role": "contract",
+        "label": "Retrieve credit note route omits module: 'credit-notes'",
+        "observedRevision": "4f60c98b528964f21e725076292ac4552f61dae4",
+        "rangeStart": 591,
+        "rangeEnd": 605,
+        "evidenceSource": "repository",
+        "confidence": "high",
+        "verificationState": "observed"
+      },
+      {
+        "owner": {
+          "type": "statement",
+          "id": "credit-notes:credit-note-permission-split-across-subfeatures"
+        },
+        "repositoryId": null,
+        "kind": "http-route",
+        "locator": "apps/billing-api/src/modules/documents/document-email.routes.ts",
+        "symbolName": "SENDABLE[credit-notes]",
+        "symbolKind": "constant",
+        "language": "typescript",
+        "role": "contract",
+        "label": "Credit note email routes use sales:read/write and billing.invoices.* scope",
+        "observedRevision": "4f60c98b528964f21e725076292ac4552f61dae4",
+        "rangeStart": 133,
+        "rangeEnd": 140,
+        "evidenceSource": "repository",
+        "confidence": "high",
+        "verificationState": "observed"
+      },
+      {
+        "owner": {
+          "type": "statement",
+          "id": "credit-notes:credit-note-workflow-rule-unrestricted-status-edit"
+        },
+        "repositoryId": null,
+        "kind": "symbol",
+        "locator": "apps/billing-api/src/modules/workflow-rules/workflow-rules.repository.ts",
+        "symbolName": "applyFieldUpdate",
+        "symbolKind": "method",
+        "language": "typescript",
+        "role": "implements",
+        "label": "Allows workflow rules to update notes/terms on credit notes in any status",
+        "observedRevision": "4f60c98b528964f21e725076292ac4552f61dae4",
+        "rangeStart": 594,
+        "rangeEnd": 625,
+        "evidenceSource": "repository",
+        "confidence": "high",
+        "verificationState": "observed"
+      }
+    ]
+  }
+}
