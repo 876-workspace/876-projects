@@ -12,6 +12,7 @@ import {
 
 import type { HookHarness } from '../../integration/hook-normalize.js'
 import { handleHookEvent } from '../../integration/hook-run.js'
+import { prepareObserverRegistration } from '../../projects.js'
 import { remoteUrl } from '../baseline.js'
 import type { DelegationApi } from '../delegations.js'
 import {
@@ -466,12 +467,15 @@ async function loadHookContext(
     }
   }
 
-  const executionId =
-    proc.executionId ?? pidMatch?.executionId ?? sessionState?.sessionId ?? null
+  const cleanExecutionId =
+    proc.executionId?.trim() ||
+    pidMatch?.executionId?.trim() ||
+    sessionState?.sessionId?.trim() ||
+    null
 
   return {
     ...(nativeSessionId ? { nativeSessionId } : {}),
-    executionId,
+    executionId: cleanExecutionId,
     sessionState,
   }
 }
@@ -789,12 +793,12 @@ export function createTranscriptAttacher(
     }
     if (!resolved) return
 
-    let nativeSessionId = resolved.nativeSessionId ?? hookCtx.nativeSessionId
+    const nativeSessionId = resolved.nativeSessionId ?? hookCtx.nativeSessionId
     let executionId = hookCtx.executionId
     if (nativeSessionId && !hookCtx.sessionState) {
       const state = await readSessionStateForId(homes, nativeSessionId)
       if (state?.tapped?.by === 'stream') return
-      executionId ??= state?.sessionId ?? null
+      executionId ||= state?.sessionId?.trim() || null
     }
 
     const fileStat = await stat(resolved.file).catch(() => null)
@@ -882,10 +886,22 @@ export function createTranscriptAttacher(
           return observerPromise
         }
         registeredNativeId = cleanSid
-        const adapterInstanceId = (executionId ?? key).slice(
-          0,
-          MAX_OBSERVER_FIELD_LENGTH
-        )
+        const prepared = prepareObserverRegistration({
+          ...(executionId ? { executionId } : {}),
+          adapterInstanceId: executionId || key,
+          externalSessionId: cleanSid,
+          harnessKey: hookHarness,
+          harnessVersion: null,
+          ...(projectId ? { projectId } : {}),
+        })
+        if (prepared.error !== null) {
+          permanentFailedSids.add(cleanSid)
+          if (observerRetry.recordFailure(prepared.error).shouldLog)
+            options.warn?.(
+              `observer registration failed for ${key}: ${prepared.error}`
+            )
+          return null
+        }
         const recordFailure = (detail: string) => {
           // Log at most once per attached worker regardless of changing error details.
           if (observerRetry.recordFailure(detail).shouldLog)
@@ -896,16 +912,11 @@ export function createTranscriptAttacher(
             () => null
           )
           if (!delegation) return null
-          let res: Awaited<ReturnType<typeof delegation.launch.registerObserver>>
+          let res: Awaited<
+            ReturnType<typeof delegation.launch.registerObserver>
+          >
           try {
-            res = await delegation.launch.registerObserver({
-              ...(executionId ? { executionId } : {}),
-              adapterInstanceId,
-              externalSessionId: cleanSid,
-              harnessKey: hookHarness,
-              harnessVersion: null,
-              ...(projectId ? { projectId } : {}),
-            })
+            res = await delegation.launch.registerObserver(prepared.data)
           } catch (error) {
             const detail =
               error instanceof Error ? error.message : String(error)

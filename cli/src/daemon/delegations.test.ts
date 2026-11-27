@@ -49,25 +49,27 @@ const PROBES = {
   listModels: async () => ['gpt-5.4', 'gpt-5.1'],
 }
 
-const delivered: Array<{ kind: string; body: Record<string, unknown> }> = []
-const daemonApi = {
-  session: async () =>
-    ({
-      processStatus: 'connected',
-      endedAt: null,
-      state: 'active',
-      children: [],
-      currentTask: null,
-      note: null,
-      lastActivityAt: null,
-    }) as unknown as AgentSession,
-  reports: async () => [],
-  briefScope: async () => ({ scopePaths: ['src'], forbiddenPaths: [] }),
-  deliver: async (op) => {
-    delivered.push({ kind: op.kind, body: op.body as Record<string, unknown> })
-    return { ok: true as const }
-  },
-} satisfies DaemonApi
+type DeliveredOp = { kind: string; body: Record<string, unknown> }
+function makeDaemonApi(target: DeliveredOp[]): DaemonApi {
+  return {
+    session: async () =>
+      ({
+        processStatus: 'connected',
+        endedAt: null,
+        state: 'active',
+        children: [],
+        currentTask: null,
+        note: null,
+        lastActivityAt: null,
+      }) as unknown as AgentSession,
+    reports: async () => [],
+    briefScope: async () => ({ scopePaths: ['src'], forbiddenPaths: [] }),
+    deliver: async (op) => {
+      target.push({ kind: op.kind, body: op.body as Record<string, unknown> })
+      return { ok: true as const }
+    },
+  }
+}
 
 const ok = <T>(data: T) => ({ data, error: null })
 
@@ -357,11 +359,12 @@ describe('managed delegations through the daemon', () => {
   let home: string
   let work: string
   let env: Record<string, string>
+  let delivered: DeliveredOp[] = []
   let daemons: RunningDaemon[] = []
 
   beforeEach(async () => {
     vi.clearAllMocks()
-    delivered.length = 0
+    delivered = []
     clearLiveCaptureCache()
     home = await mkdtemp(join(tmpdir(), '876-delegation-home-'))
     work = await mkdtemp(join(tmpdir(), '876-delegation-work-'))
@@ -459,12 +462,13 @@ console.log('ran ' + args.join(' '))
     fake: ReturnType<typeof fakeApi>,
     probes: RunDaemonOptions['probes'] = PROBES
   ) {
+    const apiDouble = makeDaemonApi(delivered)
     const daemon = await runDaemon({
       homeDir: home,
       env,
       version: 'test',
       timing: TIMING,
-      api: () => daemonApi,
+      api: () => apiDouble,
       delegationApi: fake.api,
       probes,
       usage: hermeticUsage(fake),
@@ -526,6 +530,57 @@ console.log('ran ' + args.join(' '))
     expect(event).toMatchObject({ executionId: 'exec_initial' })
     expect(fake.created).toHaveLength(0)
     expect(fake.upserts).toHaveLength(1)
+    await waitFor(
+      () => fake.launch.revokeDelegationToken.mock.calls.length === 2
+    )
+  }, 20_000)
+
+  it('records route suspension once and does not stop the retry when startup polling races with exit under slow I/O', async () => {
+    await writeFile(
+      join(work, 'fake-harness.js'),
+      `const args = process.argv.slice(2)
+if (args.includes('gpt-5.4')) {
+  console.error("You've hit your usage limit. Resets in 20h48m")
+  setTimeout(() => process.exit(1), 110)
+} else {
+  setTimeout(() => {
+    console.log('ran ' + args.join(' '))
+    process.exit(0)
+  }, 300)
+}
+`
+    )
+    const fake = fakeApi([initial])
+    const originalUpsert = fake.api.projects.delivery.routeHealth.upsert
+    fake.api.projects.delivery.routeHealth.upsert = async (org, body) => {
+      await new Promise((resolve) => setTimeout(resolve, 250))
+      return originalUpsert(org, body)
+    }
+    const client = await startDaemon(fake)
+
+    const started = await client.call('delegation.start', {
+      executionId: 'exec_initial',
+      cwd: work,
+    })
+    expect(started).toMatchObject({ ok: true, profile: 'fast' })
+
+    const { event } = await nextEvent(client, 'exec_initial')
+    expect(event).toMatchObject({
+      executionId: 'exec_initial',
+      runtimeStatus: 'exited',
+      endReason: 'exited-without-report',
+    })
+    expect(fake.upserts).toHaveLength(1)
+    expect(fake.created).toHaveLength(0)
+    expect(delivered.filter((op) => op.body.endClass === 'quota')).toEqual([])
+    expect(
+      delivered.some(
+        (op) =>
+          op.kind === 'runtime-update' &&
+          op.body.runtimeStatus === 'exited' &&
+          op.body.endClass === 'ok'
+      )
+    ).toBe(true)
     await waitFor(
       () => fake.launch.revokeDelegationToken.mock.calls.length === 2
     )
@@ -1445,7 +1500,9 @@ if (args.includes('gpt-5.4')) {
         expect(res).toMatchObject({ ok: true })
       }
 
-      expect(logged.filter((line) => /raised to trusted/.test(line))).toHaveLength(3)
+      expect(
+        logged.filter((line) => /raised to trusted/.test(line))
+      ).toHaveLength(3)
 
       expect(capturedCommands[0]).toContain('--dangerously-skip-permissions')
       expect(capturedCommands[1]).toContain(

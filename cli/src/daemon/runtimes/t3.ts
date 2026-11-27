@@ -13,7 +13,10 @@ import type {
   RuntimeEventKind,
 } from '@876/projects/runtime/envelope'
 
-import type { LaunchProjectsClient } from '../../projects.js'
+import {
+  prepareObserverRegistration,
+  type LaunchProjectsClient,
+} from '../../projects.js'
 import { readMachineId } from '../machine.js'
 import {
   listT3Environments,
@@ -467,19 +470,23 @@ export async function startT3Delegation(
   ) {
     const harnessKey = normalizeT3HarnessKey(options.harness)
     const harnessVersion = normalizeT3Version(session.serverVersion)
-    const registered = await options.launch
-      .registerObserver({
-        executionId,
-        adapterInstanceId: executionId,
-        externalSessionId: threadId,
-        harnessKey,
-        ...(harnessVersion ? { harnessVersion } : {}),
-        ...(machineId ? { machineId } : {}),
-      })
-      .catch((error) => ({
-        data: null as { id: string } | null,
-        error: error instanceof Error ? error.message : String(error),
-      }))
+    const prepared = prepareObserverRegistration({
+      executionId,
+      adapterInstanceId: executionId,
+      externalSessionId: threadId,
+      harnessKey,
+      ...(harnessVersion ? { harnessVersion } : {}),
+      ...(machineId ? { machineId } : {}),
+    })
+    const registered =
+      prepared.error !== null
+        ? { data: null as { id: string } | null, error: prepared.error }
+        : await options.launch
+            .registerObserver(prepared.data)
+            .catch((error) => ({
+              data: null as { id: string } | null,
+              error: error instanceof Error ? error.message : String(error),
+            }))
     if (registered.error || !registered.data) {
       options.log?.(
         `t3 observer unavailable for ${executionId}: ${registered.error}`

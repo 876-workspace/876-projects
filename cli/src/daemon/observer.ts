@@ -367,8 +367,8 @@ export function observe(
         ? accountInstance(harness, raw.env, options.homeDir)
         : null,
       executionId:
-        raw.env.PROJECTS_EXECUTION_ID ??
-        options.links?.executionOf(raw.pid, raw.startTime) ??
+        raw.env.PROJECTS_EXECUTION_ID?.trim() ||
+        options.links?.executionOf(raw.pid, raw.startTime)?.trim() ||
         null,
       protected: reason !== null,
       protectedReason: reason,
@@ -490,9 +490,7 @@ export function liveProcessGroup(
 ): RawProcess[] {
   const leader = table.get(pid)
   const leaderReused =
-    leader !== undefined &&
-    startTime !== null &&
-    leader.startTime !== startTime
+    leader !== undefined && startTime !== null && leader.startTime !== startTime
   const launched = startTicks(startTime)
   const afterLaunch = (proc: RawProcess) =>
     launched === null || (startTicks(proc.startTime) ?? launched) >= launched

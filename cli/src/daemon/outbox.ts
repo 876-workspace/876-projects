@@ -73,6 +73,7 @@ export type Delivery =
 export class Outbox {
   private ops: QueuedOp[] = []
   private flushing: Promise<void> | null = null
+  private nextFlush: Promise<void> | null = null
   private persisting: Promise<void> = Promise.resolve()
   private tmpSeq = 0
 
@@ -146,12 +147,22 @@ export class Outbox {
     await this.persist()
   }
 
-  /** Delivers every due operation once; resolves when the pass is done. */
+  /** Delivers every due operation once; resolves after any op queued before this call has been visited. */
   flush(): Promise<void> {
-    this.flushing ??= this.pass().finally(() => {
-      this.flushing = null
-    })
-    return this.flushing
+    if (!this.flushing) {
+      const run = this.pass().finally(() => {
+        if (this.flushing === run) this.flushing = null
+      })
+      this.flushing = run
+      return run
+    }
+    this.nextFlush ??= this.flushing
+      .catch(() => undefined)
+      .then(() => {
+        this.nextFlush = null
+        return this.flush()
+      })
+    return this.nextFlush
   }
 
   private async pass() {
