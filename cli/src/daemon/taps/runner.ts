@@ -126,7 +126,7 @@ export class TapRunner {
     this.now = options.now ?? (() => Date.now())
     this.pollMs = options.pollMs ?? DEFAULT_POLL_MS
     this.effectiveLevel = options.level
-    this.nativeSessionId = options.nativeSessionId
+    this.nativeSessionId = options.nativeSessionId?.trim() || undefined
     this.offset = Math.max(0, options.initialOffset ?? 0)
   }
 
@@ -250,8 +250,9 @@ export class TapRunner {
     } catch {
       return
     }
-    if (parsed.nativeSessionId) {
-      this.nativeSessionId = parsed.nativeSessionId
+    const parsedSessionId = parsed.nativeSessionId?.trim()
+    if (parsedSessionId) {
+      this.nativeSessionId = parsedSessionId
     }
     if (!this.markedTapped && this.nativeSessionId) {
       await this.markSessionTapped(this.nativeSessionId)

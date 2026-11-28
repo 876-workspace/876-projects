@@ -367,8 +367,8 @@ export function observe(
         ? accountInstance(harness, raw.env, options.homeDir)
         : null,
       executionId:
-        raw.env.PROJECTS_EXECUTION_ID ??
-        options.links?.executionOf(raw.pid, raw.startTime) ??
+        raw.env.PROJECTS_EXECUTION_ID?.trim() ||
+        options.links?.executionOf(raw.pid, raw.startTime)?.trim() ||
         null,
       protected: reason !== null,
       protectedReason: reason,
@@ -486,16 +486,29 @@ export function liveProcessGroup(
     tracked?: ReadonlyMap<number, string>
     executionId?: string | null
     excludePid?: number
+    /** Upper bound on process age when `startTime` is null (leader exited before stat). */
+    maxAgeSeconds?: number | null
   } = {}
 ): RawProcess[] {
   const leader = table.get(pid)
   const leaderReused =
-    leader !== undefined &&
-    startTime !== null &&
-    leader.startTime !== startTime
+    leader !== undefined && startTime !== null && leader.startTime !== startTime
   const launched = startTicks(startTime)
-  const afterLaunch = (proc: RawProcess) =>
-    launched === null || (startTicks(proc.startTime) ?? launched) >= launched
+  const maxAge =
+    launched === null &&
+    typeof options.maxAgeSeconds === 'number' &&
+    Number.isFinite(options.maxAgeSeconds)
+      ? Math.max(0, options.maxAgeSeconds)
+      : null
+  const afterLaunch = (proc: RawProcess) => {
+    if (launched !== null) {
+      return (startTicks(proc.startTime) ?? launched) >= launched
+    }
+    if (maxAge !== null && proc.elapsedSeconds !== null) {
+      return proc.elapsedSeconds <= maxAge
+    }
+    return true
+  }
   const roots = new Map<number, RawProcess>()
   if (leader && !leaderReused) roots.set(leader.pid, leader)
   for (const proc of table.values()) {
@@ -537,10 +550,18 @@ export async function readExecutionMatches(
   sinceStartTime: string | null,
   root = '/proc',
   /** `pid:startTime` of processes already read without a match; environ never changes after exec. */
-  checked: Set<string> = new Set()
+  checked: Set<string> = new Set(),
+  /** Upper bound on process age when `sinceStartTime` is null. */
+  maxAgeSeconds?: number | null
 ): Promise<void> {
   if (process.platform !== 'linux' || !executionId) return
   const launched = startTicks(sinceStartTime)
+  const maxAge =
+    launched === null &&
+    typeof maxAgeSeconds === 'number' &&
+    Number.isFinite(maxAgeSeconds)
+      ? Math.max(0, maxAgeSeconds)
+      : null
   const needle = `PROJECTS_EXECUTION_ID=${executionId}`
   await Promise.all(
     [...table.values()].map(async (proc) => {
@@ -550,6 +571,12 @@ export async function readExecutionMatches(
       if (
         launched !== null &&
         (startTicks(proc.startTime) ?? launched) < launched
+      )
+        return
+      if (
+        maxAge !== null &&
+        proc.elapsedSeconds !== null &&
+        proc.elapsedSeconds > maxAge
       )
         return
       const text = await readFile(

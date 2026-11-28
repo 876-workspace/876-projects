@@ -279,4 +279,55 @@ describe('usage preflight and ledger', () => {
     expect(notice).toContain('evidence: Not logged in')
     expect(notice).not.toContain('pass authCheck')
   })
+
+  it('launches a profile without an account field and never names the wrong account', async () => {
+    const agy2Home = join(deps.host.homeDir, 'agy2-home')
+    const agy2Sonnet: LaunchProfileEntry = {
+      harness: 'agy',
+      model: 'claude-sonnet-5-5-medium',
+      env: { HOME: agy2Home },
+    }
+    const agy1Sonnet: LaunchProfileEntry = {
+      harness: 'agy',
+      account: 'agy',
+      model: 'claude-sonnet-5-5-medium',
+    }
+    const result = await runUsageStep(
+      {
+        candidates: [{ name: 'agy2-sonnet', profile: agy2Sonnet }],
+      },
+      {
+        ...deps,
+        now: 1000,
+        reader: vi.fn(async (subject) => {
+          if (subject.accountRef === 'agy2') {
+            return [
+              {
+                harnessKey: 'agy',
+                accountRef: 'agy2',
+                bucket: 'claude',
+                windowKind: 'weekly',
+                windowMinutes: 10080,
+                scopeModel: null,
+                scope: 'account',
+                rawId: null,
+                unit: null,
+                used: null,
+                limit: null,
+                state: 'exhausted' as const,
+                provenance: 'reader' as const,
+                confidence: 'high' as const,
+                usedPercent: 100,
+                resetsAt: 4600,
+                observedAt: 1000,
+              },
+            ]
+          }
+          return null
+        }),
+      }
+    )
+    expect(result.chosen.name).toBe('agy2-sonnet')
+    if (result.warning) expect(result.warning).not.toMatch(/^agy \(/)
+  })
 })

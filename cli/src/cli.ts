@@ -30,6 +30,7 @@ import {
 } from './daemon/commands.js'
 import {
   addProfile,
+  checkMissingAccountWarning,
   launchProfileEntrySchema,
   readProfilesConfig,
   removeProfile,
@@ -687,6 +688,8 @@ export async function commandProfiles(
       if (isJson) {
         out.log(JSON.stringify(result, null, 2))
       } else {
+        const accountWarning = checkMissingAccountWarning(profile, env.homeDir)
+        if (accountWarning) out.log(accountWarning)
         if (result.ok) {
           out.log(`Profile "${name}": OK`)
         } else {
@@ -720,6 +723,8 @@ export async function commandProfiles(
       results[pName] = res
       if (!res.ok) anyFailed = true
       if (!isJson) {
+        const accountWarning = checkMissingAccountWarning(pEntry, env.homeDir)
+        if (accountWarning) out.log(`Profile "${pName}": ${accountWarning}`)
         if (res.ok) {
           out.log(`Profile "${pName}": OK`)
         } else {

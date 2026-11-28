@@ -126,6 +126,64 @@ describe('clientCompatibility', () => {
     expect(response.headers['x-projects-min-client-version']).toBe('0.3.0')
   })
 
+  it('allows outdated MCP builds to start, read, update and end agent sessions while advertising unsupported status', async () => {
+    const server = express()
+    server.use(clientCompatibility({ minVersion: '0.3.0', minRevision: '3e53bacf' }))
+    server.post('/v1/organizations/:orgId/delivery/agent-sessions', (_req, res) =>
+      res.status(201).json({ data: { session: { id: 'agex_1' } } })
+    )
+    server.get(
+      '/v1/organizations/:orgId/delivery/agent-sessions/:sessionId',
+      (_req, res) => res.json({ data: { id: 'agex_1' } })
+    )
+    server.post(
+      '/v1/organizations/:orgId/delivery/agent-sessions/:sessionId/update',
+      (_req, res) => res.json({ data: { id: 'agex_1' } })
+    )
+    server.post(
+      '/v1/organizations/:orgId/delivery/agent-sessions/:sessionId/end',
+      (_req, res) => res.json({ data: { id: 'agex_1' } })
+    )
+    server.get('/v1/organizations/:orgId/issues', (_req, res) =>
+      res.json({ data: [] })
+    )
+
+    const headers = {
+      'x-projects-client': 'projects-mcp',
+      'x-projects-client-revision': 'cec0cb44',
+      'x-projects-client-version': '0.1.0',
+    }
+
+    const started = await request(server)
+      .post('/v1/organizations/org_1/delivery/agent-sessions')
+      .set(headers)
+    expect(started.status).toBe(201)
+    expect(started.headers['x-projects-client-status']).toBe('unsupported')
+    expect(started.headers['x-projects-min-client-version']).toBe('0.3.0')
+
+    const read = await request(server)
+      .get('/v1/organizations/org_1/delivery/agent-sessions/agex_1')
+      .set(headers)
+    expect(read.status).toBe(200)
+    expect(read.headers['x-projects-client-status']).toBe('unsupported')
+
+    const updated = await request(server)
+      .post('/v1/organizations/org_1/delivery/agent-sessions/agex_1/update')
+      .set(headers)
+    expect(updated.status).toBe(200)
+
+    const ended = await request(server)
+      .post('/v1/organizations/org_1/delivery/agent-sessions/agex_1/end')
+      .set(headers)
+    expect(ended.status).toBe(200)
+
+    const blocked = await request(server)
+      .get('/v1/organizations/org_1/issues')
+      .set(headers)
+    expect(blocked.status).toBe(426)
+    expect(blocked.body.error.code).toBe('projects/client-outdated')
+  })
+
   it('does not echo unsafe header content', async () => {
     const response = await request(app())
       .get('/guidance')

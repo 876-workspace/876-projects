@@ -81,7 +81,11 @@ import { parseQuotaReset } from './quota.js'
 import { parseHarnessEnd } from './quota-parsers.js'
 import { createBucketMap, readBucketOverrides } from './buckets.js'
 import { resolveProfileAccount } from './accounts.js'
-import { createUsageDependencies, usageAccountLabel, type UsageCandidate, type UsageStepDeps } from './usage-preflight.js'
+import {
+  createUsageDependencies,
+  type UsageCandidate,
+  type UsageStepDeps,
+} from './usage-preflight.js'
 import { startT3Delegation } from './runtimes/t3.js'
 import { formatEndNotice } from './notices.js'
 
@@ -196,14 +200,26 @@ type ActiveDelegation = {
   usage: UsageStepDeps
   options: StartDelegationOptions
   candidates: UsageCandidate[]
-  startupEvidenceRecorded?: boolean
+  routeRecording?: Promise<AgentRouteHealth>
 }
 
-/** Delegations launched by this daemon process, by Execution id. */
-const active = new Map<string, ActiveDelegation>()
+/** Delegations launched by each daemon engine, keyed by Execution id. */
+const activeByEngine = new WeakMap<Engine, Map<string, ActiveDelegation>>()
+
+function activeDelegations(engine: Engine): Map<string, ActiveDelegation> {
+  let map = activeByEngine.get(engine)
+  if (!map) {
+    map = new Map()
+    activeByEngine.set(engine, map)
+  }
+  return map
+}
 
 const LIVE_CAPTURE_CACHE_TTL_SECONDS = 60
-const liveCaptureCache = new Map<string, { level: TapLevel; expiresAt: number }>()
+const liveCaptureCache = new Map<
+  string,
+  { level: TapLevel; expiresAt: number }
+>()
 
 /** Clears the cached project live-capture policy levels (used in tests). */
 export function clearLiveCaptureCache(): void {
@@ -351,12 +367,19 @@ async function resolveLiveCaptureLevel(
 const nowSeconds = () => Math.floor(Date.now() / 1000)
 
 function matchesAttempt(
-  candidate: UsageCandidate, routes: AgentRouteHealth[], usage: UsageStepDeps
+  candidate: UsageCandidate,
+  routes: AgentRouteHealth[],
+  usage: UsageStepDeps
 ): boolean {
   const { harness, model } = candidate.profile
-  return isRouteSuspended(harness, candidate.accountRef, model,
+  return isRouteSuspended(
+    harness,
+    candidate.accountRef,
+    model,
     routes.map((route) => ({ ...route, observedAt: usage.now, resetAt: null })),
-    usage.now, usage.buckets).suspended
+    usage.now,
+    usage.buckets
+  ).suspended
 }
 
 function hostEnvironment(context: DelegationContext): HostEnvironment {
@@ -394,15 +417,26 @@ export async function startDelegation(
     endReason: AgentEndReason
   ): Promise<DelegationStartResult> => {
     if (options.startupRetry) return result
-    const endClass = endReason === 'usage-limit' ? 'quota' : endReason === 'auth' ? 'auth' : 'crash'
+    const endClass =
+      endReason === 'usage-limit'
+        ? 'quota'
+        : endReason === 'auth'
+          ? 'auth'
+          : 'crash'
     const endDetail =
       endClass === 'quota' || endClass === 'auth'
         ? result.error.slice(0, 900)
         : result.error.slice(0, 300)
     const classification: ExitClassification = {
-      outcome: 'failed', runtimeStatus: 'startup_failed', endReason,
-      endDetail, endClass,
-      quota: endClass === 'quota' ? { limitText: result.error, resetAt: null } : null,
+      outcome: 'failed',
+      runtimeStatus: 'startup_failed',
+      endReason,
+      endDetail,
+      endClass,
+      quota:
+        endClass === 'quota'
+          ? { limitText: result.error, resetAt: null }
+          : null,
     }
     await projects.delivery.delegation.runtimeUpdate(
       organizationId,
@@ -413,11 +447,16 @@ export async function startDelegation(
         endDetail,
         endClass,
         quotaResetAt: null,
-        endNotice: formatEndNotice({ classification,
+        endNotice: formatEndNotice({
+          classification,
           account: result.profile ?? execution.harnessKey ?? 'unknown',
-          bucket: 'unknown', run: execution.runId,
-          machine: (await machineConfig(options.homeDir)).label, cwd, changedFiles: 0,
-          reportWritten: false, outputTail: result.error,
+          bucket: 'unknown',
+          run: execution.runId,
+          machine: (await machineConfig(options.homeDir)).label,
+          cwd,
+          changedFiles: 0,
+          reportWritten: false,
+          outputTail: result.error,
         }),
       }
     )
@@ -493,25 +532,44 @@ export async function startDelegation(
     )
   }
   let { profileName, profile } = resolved
-  const fleet = await projects.delivery.fleet.retrieve(organizationId, {
-    signal: AbortSignal.timeout(3000),
-  }).catch(() => null)
+  const fleet = await projects.delivery.fleet
+    .retrieve(organizationId, { signal: AbortSignal.timeout(3000) })
+    .catch(() => null)
   const usage: UsageStepDeps = {
-    ...(options.usage ?? createUsageDependencies({
-      host, machineId: await import('./machine.js').then((m) => m.machineId(options.homeDir)),
-      projects, organizationId,
-    })),
+    ...(options.usage ??
+      createUsageDependencies({
+        host,
+        machineId: await import('./machine.js').then((m) =>
+          m.machineId(options.homeDir)
+        ),
+        projects,
+        organizationId,
+      })),
     now,
     suspendedRoutes: fleet?.data?.suspendedRoutes ?? [],
   }
-  const candidates = (await Promise.all(resolved.candidates.map(async (candidate) => ({
-    ...candidate,
-    accountRef: (await resolveProfileAccount(host, candidate.profile, { env: options.env })).accountRef,
-  })))).filter((candidate) => !options.freshRefusals?.length ||
-    !matchesAttempt(candidate, options.freshRefusals, usage))
+  const candidates = (
+    await Promise.all(
+      resolved.candidates.map(async (candidate) => ({
+        ...candidate,
+        accountRef: (
+          await resolveProfileAccount(host, candidate.profile, {
+            env: options.env,
+          })
+        ).accountRef,
+      }))
+    )
+  ).filter(
+    (candidate) =>
+      !options.freshRefusals?.length ||
+      !matchesAttempt(candidate, options.freshRefusals, usage)
+  )
   let eligibleCandidates: UsageCandidate[] = candidates
   const preflightOptions: RunPreflightOptions = {
-    profile, profileName, cwd, env: host,
+    profile,
+    profileName,
+    cwd,
+    env: host,
     machineLabel: (await machineConfig(options.homeDir)).label,
     // The project's execution rules decide which routes may work on this Brief
     // before any quota is read or anything is sent to a worker.
@@ -531,8 +589,14 @@ export async function startDelegation(
           }
         )
         if (answer.error) throw new Error(answer.error.message)
-        const allowed = new Set(answer.data.results.filter((result) => result.eligible).map((result) => result.key))
-        eligibleCandidates = candidates.filter((candidate) => allowed.has(candidate.name))
+        const allowed = new Set(
+          answer.data.results
+            .filter((result) => result.eligible)
+            .map((result) => result.key)
+        )
+        eligibleCandidates = candidates.filter((candidate) =>
+          allowed.has(candidate.name)
+        )
         return answer.data.results
       },
     },
@@ -540,17 +604,29 @@ export async function startDelegation(
       candidates,
       deps: usage,
     },
-    now, probes: options.probes,
+    now,
+    probes: options.probes,
   }
   let preflight: PreflightResult = await runPreflight(preflightOptions)
-  if (!preflight.ok && preflight.code === 'workspace-not-installed' &&
-    options.install && (await runWorkspaceInstall(cwd)).ok)
+  if (
+    !preflight.ok &&
+    preflight.code === 'workspace-not-installed' &&
+    options.install &&
+    (await runWorkspaceInstall(cwd)).ok
+  )
     preflight = await runPreflight(preflightOptions)
   if (!preflight.ok)
-    return await failStartup({
-      ok: false, executionId, profile: profileName, code: preflight.code,
-      error: preflight.message ?? 'Preflight failed.', details: preflight.details,
-    }, endReasonFor(preflight.code))
+    return await failStartup(
+      {
+        ok: false,
+        executionId,
+        profile: profileName,
+        code: preflight.code,
+        error: preflight.message ?? 'Preflight failed.',
+        details: preflight.details,
+      },
+      endReasonFor(preflight.code)
+    )
   if (preflight.chosen) {
     profile = preflight.chosen.profile
     profileName = preflight.chosen.name
@@ -725,9 +801,9 @@ export async function startDelegation(
     options,
     candidates: eligibleCandidates,
   }
-  active.set(executionId, activeEntry)
+  activeDelegations(engine).set(executionId, activeEntry)
   if (childEnv.error) {
-    await settleDelegation(api, executionId, options.observerTokens)
+    await settleDelegation(engine, api, executionId, options.observerTokens)
     return await failStartup(
       {
         ok: false,
@@ -853,7 +929,7 @@ export async function startDelegation(
       launchRuntime
     )
   } catch (error) {
-    await settleDelegation(api, executionId, options.observerTokens)
+    await settleDelegation(engine, api, executionId, options.observerTokens)
     throw error
   }
   return {
@@ -868,10 +944,12 @@ export async function startDelegation(
 
 /** Stops token renewal and revokes the credentials issued for a launch. */
 async function settleDelegation(
+  engine: Engine,
   api: DelegationApi,
   executionId: string,
   observerTokens?: ObserverTokens
 ): Promise<ActiveDelegation | undefined> {
+  const active = activeDelegations(engine)
   const delegation = active.get(executionId)
   if (!delegation) return undefined
   active.delete(executionId)
@@ -884,8 +962,7 @@ async function settleDelegation(
         ? (observerTokens.get(delegation.observerId)?.id ?? null)
         : delegation.observerId
       : null)
-  if (credentialId)
-    await api.launch.revokeObserverCredential(credentialId)
+  if (credentialId) await api.launch.revokeObserverCredential(credentialId)
   if (delegation.observerId) observerTokens?.forget(delegation.observerId)
   return delegation
 }
@@ -908,8 +985,13 @@ export async function handleDelegationExit(
 ): Promise<boolean> {
   const { api, executionId, classification } = options
   const delegation = options.evidenceOnly
-    ? active.get(executionId)
-    : await settleDelegation(api, executionId, options.observerTokens)
+    ? activeDelegations(options.engine).get(executionId)
+    : await settleDelegation(
+        options.engine,
+        api,
+        executionId,
+        options.observerTokens
+      )
   const { endReason } = classification
   if (
     !delegation ||
@@ -920,64 +1002,114 @@ export async function handleDelegationExit(
 
   const reason = endReason === 'usage-limit' ? 'quota' : 'auth'
   const { profileName, profile } = delegation
-  const resolvedAccount = await resolveProfileAccount(
-    delegation.usage.host,
-    profile,
-    { env: delegation.options.env }
-  )
-  const accountLabel = resolvedAccount.label
-  const accountRef = resolvedAccount.accountRef
-  const parsed = parseHarnessEnd({
-    exitCode: 1, signal: null, tail: options.outputTail,
-    launch: { harness: profile.harness, account: accountLabel, model: profile.model },
-    now: options.now?.() ?? nowSeconds(), buckets: delegation.usage.buckets,
-  })
-  const bucket = parsed.bucket ?? (delegation.usage.buckets ?? createBucketMap(readBucketOverrides(options.homeDir))).bucketOf(profile.harness, profile.model)
-  const resetAt = parsed.resetsAt ?? parseQuotaReset(
-    options.outputTail,
-    options.now?.() ?? nowSeconds()
-  )
-  const route = buildRouteHealthScopeKey({
-    harnessKey: profile.harness, accountRef, model: null,
-    bucket: reason === 'quota' ? bucket : null,
-  })
   const observedAt = options.now?.() ?? nowSeconds()
-  const routeRecord: AgentRouteHealth = {
-    id: `local:${route}`, scopeKey: route,
-    harnessKey: profile.harness,
-    accountRef,
-    model: null,
-    bucket: reason === 'quota' ? bucket : null,
-    status: 'suspended',
-    reason,
-    resetAt: reason === 'auth' ? null : resetAt,
-    detail: sanitizeRouteHealthDetail(
-      classification.endDetail ?? options.outputTail
-    ),
-    observedByExecutionId: executionId,
-    observedAt, createdAt: observedAt, updatedAt: observedAt,
+  // Share one in-flight recording promise per delegation so live startup polling
+  // and exit finalization never double-upsert the route suspension, and retry
+  // waits for the suspension write to land before starting the next attempt.
+  if (!delegation.routeRecording) {
+    const recording = (async (): Promise<AgentRouteHealth> => {
+      const resolvedAccount = await resolveProfileAccount(
+        delegation.usage.host,
+        profile,
+        { env: delegation.options.env }
+      )
+      const accountLabel = resolvedAccount.label
+      const accountRef = resolvedAccount.accountRef
+      const parsed = parseHarnessEnd({
+        exitCode: 1,
+        signal: null,
+        tail: options.outputTail,
+        launch: {
+          harness: profile.harness,
+          account: accountLabel,
+          model: profile.model,
+        },
+        now: observedAt,
+        buckets: delegation.usage.buckets,
+      })
+      const bucket =
+        parsed.bucket ??
+        (
+          delegation.usage.buckets ??
+          createBucketMap(readBucketOverrides(options.homeDir))
+        ).bucketOf(profile.harness, profile.model)
+      const resetAt =
+        parsed.resetsAt ?? parseQuotaReset(options.outputTail, observedAt)
+      const route = buildRouteHealthScopeKey({
+        harnessKey: profile.harness,
+        accountRef,
+        model: null,
+        bucket: reason === 'quota' ? bucket : null,
+      })
+      const record: AgentRouteHealth = {
+        id: `local:${route}`,
+        scopeKey: route,
+        harnessKey: profile.harness,
+        accountRef,
+        model: null,
+        bucket: reason === 'quota' ? bucket : null,
+        status: 'suspended',
+        reason,
+        resetAt: reason === 'auth' ? null : resetAt,
+        detail: sanitizeRouteHealthDetail(
+          classification.endDetail ?? options.outputTail
+        ),
+        observedByExecutionId: executionId,
+        observedAt,
+        createdAt: observedAt,
+        updatedAt: observedAt,
+      }
+      await delegation.usage.ledger.recordRoute(record)
+      options.engine.recordRouteEvent({
+        scopeKey: route,
+        status: 'suspended',
+        reason,
+        resetAt: reason === 'auth' ? null : resetAt,
+      })
+      if (reason === 'quota') {
+        await delegation.usage.ledger.record([
+          {
+            harnessKey: profile.harness,
+            accountRef,
+            bucket,
+            windowKind: parsed.windowKind ?? 'unknown',
+            windowMinutes: parsed.windowInferred
+              ? null
+              : (delegation.usage.buckets
+                  ?.windowsOf(profile.harness, bucket)
+                  .find((w) => w.kind === parsed.windowKind)?.minutes ?? null),
+            scopeModel: null,
+            state: 'exhausted',
+            provenance: 'error',
+            confidence: resolvedAccount.confidence,
+            usedPercent: null,
+            resetsAt: resetAt,
+            observedAt: options.now?.() ?? nowSeconds(),
+          },
+        ])
+      }
+      return record
+    })()
+    delegation.routeRecording = recording
+    recording.catch(() => {
+      if (delegation.routeRecording === recording) {
+        delegation.routeRecording = undefined
+      }
+    })
   }
-  if (!delegation.startupEvidenceRecorded) {
-  await delegation.usage.ledger.recordRoute(routeRecord)
-  options.engine.recordRouteEvent({
-    scopeKey: route,
-    status: 'suspended',
-    reason,
-    resetAt: reason === 'auth' ? null : resetAt,
-  })
-  if (reason === 'quota') await delegation.usage.ledger.record([{
-    harnessKey: profile.harness, accountRef, bucket,
-    windowKind: parsed.windowKind ?? 'unknown', windowMinutes: parsed.windowInferred ? null :
-      delegation.usage.buckets?.windowsOf(profile.harness, bucket).find((w) => w.kind === parsed.windowKind)?.minutes ?? null,
-    scopeModel: null, state: 'exhausted', provenance: 'error', confidence: resolvedAccount.confidence, usedPercent: null,
-    resetsAt: resetAt, observedAt: options.now?.() ?? nowSeconds(),
-  }])
-  delegation.startupEvidenceRecorded = options.evidenceOnly
-  }
+  const routeRecord = await delegation.routeRecording
   if (options.evidenceOnly) return false
-  const freshRefusals = [...(delegation.options.freshRefusals ?? []), routeRecord]
-  if (delegation.hasExplicitTarget || !delegation.candidates.some((candidate) =>
-    !matchesAttempt(candidate, freshRefusals, delegation.usage))) return false
+  const freshRefusals = [
+    ...(delegation.options.freshRefusals ?? []),
+    routeRecord,
+  ]
+  if (
+    delegation.hasExplicitTarget ||
+    !delegation.candidates.some(
+      (candidate) => !matchesAttempt(candidate, freshRefusals, delegation.usage)
+    )
+  )
+    return false
 
   const failed = await api.projects.delivery.executions.retrieve(
     api.organizationId,
@@ -1003,7 +1135,12 @@ export async function handleDelegationExit(
     // Retry the same Execution: attempts during startup neither notify the
     // parent nor consume the one fallback available after useful work starts.
     await options.engine.prepareRetry(executionId)
-    const started = await startDelegation({ ...delegation.options, executionId, startupRetry: true, freshRefusals })
+    const started = await startDelegation({
+      ...delegation.options,
+      executionId,
+      startupRetry: true,
+      freshRefusals,
+    })
     return started.ok
   }
 

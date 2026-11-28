@@ -84,7 +84,7 @@ export async function runUsageStep(
   }))
   const ordered = [...ranked].sort((a, b) => a.rank - b.rank)
   const { candidate: chosen, bucket, exhaustedAt } = ordered[0]!
-  const account = usageAccountLabel(chosen.profile)
+  const account = (await resolveProfileAccount(deps.host, chosen.profile)).label ?? usageAccountLabel(chosen.profile)
   const date = exhaustedAt === null ? null : new Date(exhaustedAt * 1000).toISOString()
   const stale = exhaustedAt !== null && usageReadingAge(exhaustedAt, deps.now).stale
   return {

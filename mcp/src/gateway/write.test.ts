@@ -337,4 +337,59 @@ describe('projects_write', () => {
       'issue.explode: 0 of 1 succeeded'
     )
   })
+
+  it('creates an issue_dependency without ref by deriving the target from successorIssueId (PROJ-179)', async () => {
+    const g = await gateway()
+    const createDep = vi
+      .spyOn(g.operator.issueDependencies, 'create')
+      .mockResolvedValue({
+        data: {
+          object: 'issue-dependency',
+          id: 'idep_179',
+          tenantId: 'tnt_123',
+          predecessorIssueId: 'PROJ-177',
+          successorIssueId: 'PROJ-178',
+          type: 'finish-to-start',
+          lagMinutes: 0,
+          createdBy: null,
+          createdAt: 1788400000,
+        },
+        error: null,
+      })
+
+    const described = await g.client.callTool({
+      name: 'projects_describe',
+      arguments: { resource: 'issue_dependency', action: 'create' },
+    })
+    expect(described.isError).not.toBe(true)
+    const schema = (
+      described.structuredContent as {
+        inputSchema?: { properties?: Record<string, unknown>; required?: string[] }
+      }
+    )?.inputSchema
+    expect(schema?.required).toEqual(
+      expect.arrayContaining(['predecessorIssueId', 'successorIssueId'])
+    )
+    expect(schema?.required).not.toContain('ref')
+    expect(schema?.properties).not.toHaveProperty('issue')
+    expect(schema?.properties).not.toHaveProperty('issueId')
+
+    const result = await write(g, {
+      resource: 'issue_dependency',
+      action: 'create',
+      items: [
+        {
+          input: {
+            predecessorIssueId: 'PROJ-177',
+            successorIssueId: 'PROJ-178',
+          },
+        },
+      ],
+    })
+    expect(result.isError).not.toBe(true)
+    expect(createDep).toHaveBeenCalledWith('org_test_123', 'PROJ-178', {
+      predecessorIssueId: 'PROJ-177',
+      successorIssueId: 'PROJ-178',
+    })
+  })
 })

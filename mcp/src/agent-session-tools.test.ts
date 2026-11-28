@@ -1487,4 +1487,123 @@ describe('bundled role defaults', () => {
       rmSync(missingDir, { recursive: true, force: true })
     }
   })
+
+  it('lets an orchestrator start a session when the API returns newer session fields than this MCP build knows', async () => {
+    const emptyField = { value: null, source: null }
+    const apiSession = {
+      id: 'agex_orch_1',
+      rootId: 'agex_orch_1',
+      parentId: null,
+      depth: 0,
+      projectId: 'prj_1',
+      issueId: 'iss_1',
+      issueKey: 'PRJ-1',
+      runId: 'imprun_1',
+      goalId: null,
+      title: 'Coordinate batch',
+      stage: 'planning',
+      state: 'active',
+      outcome: null,
+      summary: null,
+      note: null,
+      identity: {
+        harness: { value: 'codex', source: 'reported' },
+        harnessVersion: { value: '1.2.3', source: 'reported' },
+        model: emptyField,
+        reasoningEffort: emptyField,
+        role: 'orchestrator',
+      },
+      attempts: [
+        {
+          issueId: 'iss_1',
+          executionId: 'agex_prior_1',
+          number: 1,
+          outcome: 'completed',
+          briefId: 'brf_1',
+          briefRevision: 2,
+        },
+      ],
+      taskCounts: { total: 0, done: 0 },
+      currentTask: null,
+      startedAt: '2026-10-24T00:00:00Z',
+      lastActivityAt: null,
+      endedAt: null,
+      newerApiMetadata: { schemaVersion: 99 },
+    }
+    const fetchSpy = vi
+      .spyOn(globalThis, 'fetch')
+      .mockImplementation(async (input) => {
+        const url = String(input)
+        if (url.endsWith('/delivery/agent-sessions')) {
+          return new Response(
+            JSON.stringify({
+              data: {
+                session: apiSession,
+                url: 'https://example.test/agents/agex_orch_1',
+                workerBrief: 'x'.repeat(700),
+                newerEnvelopeField: true,
+              },
+              error: null,
+            }),
+            { headers: { 'content-type': 'application/json' } }
+          )
+        }
+        if (url.endsWith('/delivery/agent-sessions/agex_orch_1/update')) {
+          return new Response(
+            JSON.stringify({ data: apiSession, error: null }),
+            { headers: { 'content-type': 'application/json' } }
+          )
+        }
+        if (url.endsWith('/delivery/fleet')) {
+          return new Response(
+            JSON.stringify({
+              data: {
+                machines: [],
+                protectedRules: [],
+                suspendedRoutes: [],
+                accounts: [],
+              },
+              error: null,
+            }),
+            { headers: { 'content-type': 'application/json' } }
+          )
+        }
+        return new Response(
+          JSON.stringify({ data: { object: 'list', data: [] }, error: null }),
+          { headers: { 'content-type': 'application/json' } }
+        )
+      })
+
+    const operator = buildProjectsOperatorClient({
+      ...config,
+      delegationToken: 'test-token',
+    })
+    const { server } = buildProjectsMcpServerWithRegistry(config, operator)
+    const [ct, st] = InMemoryTransport.createLinkedPair()
+    await server.connect(st)
+    const client = new Client({ name: 'Codex CLI', version: '1.2.3' })
+    await client.connect(ct)
+
+    try {
+      const result = await client.callTool({
+        name: 'projects_session',
+        arguments: {
+          action: 'start',
+          title: 'Coordinate batch',
+          role: 'orchestrator',
+          issue: 'PRJ-1',
+          stage: 'planning',
+        },
+      })
+      expect(result.isError).not.toBe(true)
+      expect(textOf(result)).not.toContain('projects/client-outdated')
+      expect(textOf(result)).toContain('execution: agex_orch_1')
+      expect(textOf(result)).toContain('run: imprun_1')
+      expect(getCurrentSession()).toBe('agex_orch_1')
+      expect(fetchSpy).toHaveBeenCalled()
+    } finally {
+      await client.close()
+      await server.close()
+    }
+  })
 })

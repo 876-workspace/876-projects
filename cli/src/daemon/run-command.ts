@@ -45,6 +45,7 @@ import {
   projectsRequestDeadline,
 } from './offline-executions.js'
 import { isValidModelToken } from '../model-token.js'
+import { readProjectManifest } from '../project-manifest.js'
 import { readProfilesConfig, type LaunchProfileEntry } from './profiles.js'
 import { resolveRunTitle } from './run-title.js'
 import { createUsageDependencies, runUsageStep } from './usage-preflight.js'
@@ -829,6 +830,71 @@ async function runAttached(
   return 0
 }
 
+async function createParentOrchestratorExecution(
+  api: DelegationApi,
+  args: RunArgs,
+  title: string | undefined
+): Promise<{ executionId: string | null } | { outage: string }> {
+  const startSession = api.projects?.agentSessions?.start
+  if (typeof startSession !== 'function') return { executionId: null }
+
+  let projectId: string | undefined
+  let projectKey: string | undefined
+  let issueKey: string | undefined
+
+  if (args.brief && api.projects?.delivery?.briefs?.retrieve) {
+    const briefRes = await api.projects.delivery.briefs
+      .retrieve(api.organizationId, args.brief, projectsRequestDeadline())
+      .catch(() => null)
+    if (briefRes?.error && isProjectsApiUnavailable(briefRes.error)) {
+      return { outage: briefRes.error.message }
+    }
+    const runId = briefRes?.data?.runId
+    if (runId && api.projects?.delivery?.runs?.retrieve) {
+      const runRes = await api.projects.delivery.runs
+        .retrieve(api.organizationId, runId, projectsRequestDeadline())
+        .catch(() => null)
+      if (runRes?.error && isProjectsApiUnavailable(runRes.error)) {
+        return { outage: runRes.error.message }
+      }
+      if (runRes?.data) {
+        projectId = runRes.data.projectId
+        issueKey = runRes.data.issueId
+      }
+    }
+  }
+
+  if (!projectId && !issueKey) {
+    const manifest = readProjectManifest(args.cwd)
+    if (manifest.status === 'ok') {
+      projectKey = manifest.manifest.project
+    }
+  }
+
+  if (!projectId && !projectKey && !issueKey) return { executionId: null }
+
+  const started = await startSession(
+    api.organizationId,
+    {
+      title: (title ?? args.name).slice(0, 200),
+      stage: 'implementing',
+      ...(projectId ? { projectId } : {}),
+      ...(!projectId && projectKey ? { projectKey } : {}),
+      ...(issueKey ? { issueKey } : {}),
+      identity: { role: 'orchestrator', source: 'reported' },
+    },
+    projectsRequestDeadline()
+  ).catch(() => null)
+  if (!started) return { executionId: null }
+  if (started.error) {
+    if (isProjectsApiUnavailable(started.error)) {
+      return { outage: started.error.message }
+    }
+    return { executionId: null }
+  }
+  return { executionId: started.data.session.id }
+}
+
 /**
  * `eight76 run`: creates the Execution for a worker and hands it to the local
  * daemon, which runs preflight, spawns it in its own process group, records
@@ -854,7 +920,7 @@ export async function commandRun(
     out.log('No credentials: run eight76 login or connect first.')
     return 1
   }
-  const parentExecutionId =
+  let parentExecutionId =
     args.parent ??
     (await (
       deps.parentExecutionId ?? (() => resolveCallingExecutionId(env.homeDir))
@@ -937,6 +1003,16 @@ export async function commandRun(
           }
         : {}),
     })
+  if (!parentExecutionId) {
+    const autoParent = await createParentOrchestratorExecution(api, args, title)
+    if ('outage' in autoParent) return offline(autoParent.outage)
+    if (autoParent.executionId) {
+      parentExecutionId = autoParent.executionId
+      if (!args.json) {
+        out.log(`Created parent orchestrator session ${parentExecutionId}.`)
+      }
+    }
+  }
   if (!parentExecutionId) {
     const outage = await probeDelegationOutage(api)
     if (outage) return offline(outage.message)
