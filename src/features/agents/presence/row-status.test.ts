@@ -34,6 +34,21 @@ const exec = (patch: Partial<PresenceExecution> = {}): PresenceExecution => ({
 const short = { startedAt: NOW - 90, finishedAt: NOW - 40 }
 
 describe('rowStatus', () => {
+  it('reads a queued worker as Queued and groups it apart', () => {
+    const queued = exec({
+      state: 'inactive',
+      finishedAt: null,
+      queued: true,
+      title: 'Untitled work',
+    })
+    expect(rowStatus(queued, NOW)).toMatchObject({
+      kind: 'queued',
+      label: 'Queued',
+    })
+    const g = groupRows([queued], NOW)
+    expect(g.queued).toEqual([queued])
+    expect(countsSummary(g.counts)).toBe('1 queued')
+  })
   it.each([
     ['short, no outcome', short, 'quiet', 'Stopped'],
     [
@@ -279,18 +294,24 @@ describe('groupRows', () => {
     expect(g.attention.map((r) => r.id)).toEqual(['a'])
     expect(g.done.map((r) => r.id)).toEqual(['d'])
     expect(g.quiet.map((r) => r.id)).toEqual(['q', 's'])
-    expect(g.counts).toEqual({ live: 1, attention: 1, done: 1, quiet: 2 })
+    expect(g.counts).toEqual({
+      live: 1,
+      queued: 0,
+      attention: 1,
+      done: 1,
+      quiet: 2,
+    })
     expect(countsSummary(g.counts)).toBe(
-      '1 agent running · 1 need attention · 1 done'
+      '1 running · 1 need attention · 1 done'
     )
   })
   it('omits empty counts', () => {
-    expect(countsSummary({ live: 0, attention: 0, done: 2, quiet: 1 })).toBe(
-      '2 done'
-    )
-    expect(countsSummary({ live: 3, attention: 0, done: 0, quiet: 0 })).toBe(
-      '3 agents running'
-    )
+    expect(
+      countsSummary({ live: 0, queued: 0, attention: 0, done: 2, quiet: 1 })
+    ).toBe('2 done')
+    expect(
+      countsSummary({ live: 3, queued: 1, attention: 0, done: 0, quiet: 0 })
+    ).toBe('3 running · 1 queued')
   })
   it('labels the quiet disclosure', () => {
     const g = groupRows(rows, NOW)

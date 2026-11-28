@@ -6,14 +6,21 @@ import {
 import type { PresenceExecution } from './types'
 
 export type RowStatusKind =
-  'working' | 'attention' | 'done' | 'done-no-report' | 'quiet' | 'superseded'
+  | 'queued'
+  | 'working'
+  | 'attention'
+  | 'done'
+  | 'done-no-report'
+  | 'quiet'
+  | 'superseded'
 
-/** The only four words a worker row shows as its badge. */
-export type RowBadge = 'Working' | 'Completed' | 'Stopped' | 'Taken over'
+/** The only five words a worker row shows as its badge. */
+export type RowBadge =
+  'Queued' | 'Working' | 'Completed' | 'Stopped' | 'Taken over'
 
 export type RowStatus = {
   kind: RowStatusKind
-  /** One of four badges; always shown as text, never colour alone. */
+  /** One of five badges; always shown as text, never colour alone. */
   label: RowBadge
   tone: 'live' | 'bad' | 'good' | 'muted'
   /** Why a stopped or taken-over row ended: one short line, shown on expand. */
@@ -120,13 +127,17 @@ export function rowStatus(
 ): RowStatus {
   const result = endedStatus(execution, now)
   const untitled = isUntitledName(execution.title)
-  // A live worker always keeps its card, named by the adapter's fallback.
-  // Only an ended row with no usable name drops into the quiet disclosure.
-  if (!untitled || result.kind === 'working') return result
+  // A live or queued worker always keeps its card, named by the adapter's
+  // fallback. Only an ended row with no usable name drops into the quiet
+  // disclosure.
+  if (!untitled || result.kind === 'working' || result.kind === 'queued')
+    return result
   return { ...result, kind: 'quiet', untitled }
 }
 
 function endedStatus(execution: PresenceExecution, now: number): RowStatus {
+  if (execution.queued && execution.state !== 'ended')
+    return status('queued', 'Queued', 'muted')
   if (execution.state !== 'ended') {
     const stale =
       !execution.live ||
@@ -205,9 +216,10 @@ function endedStatus(execution: PresenceExecution, now: number): RowStatus {
   )
 }
 
-export type RowGroup = 'live' | 'attention' | 'done' | 'quiet'
+export type RowGroup = 'live' | 'queued' | 'attention' | 'done' | 'quiet'
 
 const GROUP: Record<RowStatusKind, RowGroup> = {
+  queued: 'queued',
   working: 'live',
   attention: 'attention',
   done: 'done',
@@ -218,25 +230,33 @@ const GROUP: Record<RowStatusKind, RowGroup> = {
 
 export type GroupedRows = {
   live: PresenceExecution[]
+  queued: PresenceExecution[]
   attention: PresenceExecution[]
   done: PresenceExecution[]
   quiet: PresenceExecution[]
   statuses: Map<string, RowStatus>
-  counts: { live: number; attention: number; done: number; quiet: number }
+  counts: {
+    live: number
+    queued: number
+    attention: number
+    done: number
+    quiet: number
+  }
 }
 
-/** Live, needs attention, done, quiet. Stable within a group. */
+/** Live, queued, needs attention, done, quiet. Stable within a group. */
 export function groupRows(
   executions: PresenceExecution[],
   now: number
 ): GroupedRows {
   const grouped: GroupedRows = {
     live: [],
+    queued: [],
     attention: [],
     done: [],
     quiet: [],
     statuses: new Map(),
-    counts: { live: 0, attention: 0, done: 0, quiet: 0 },
+    counts: { live: 0, queued: 0, attention: 0, done: 0, quiet: 0 },
   }
   for (const execution of executions) {
     const s = rowStatus(execution, now)
@@ -251,10 +271,11 @@ export function groupRows(
 const plural = (n: number, one: string, many = `${one}s`) =>
   `${n} ${n === 1 ? one : many}`
 
-/** Truthful header in plain words; zero groups are left out. */
+/** Truthful header in plain words, e.g. "3 running · 1 done"; zero groups are left out. */
 export function countsSummary(counts: GroupedRows['counts']): string {
   const parts = [
-    counts.live ? `${plural(counts.live, 'agent')} running` : null,
+    counts.live ? `${counts.live} running` : null,
+    counts.queued ? `${counts.queued} queued` : null,
     counts.attention ? `${counts.attention} need attention` : null,
     counts.done ? `${counts.done} done` : null,
   ].filter(Boolean)

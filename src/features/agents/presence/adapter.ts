@@ -28,6 +28,11 @@ const STATE_MAP: Record<AgentSessionState, PresenceState> = {
 }
 const GENERIC_ACTIVITY =
   /^(agent|agent session|.* session|orchestrator|general[- ]purpose|explore|worker|subagent|default|unknown|untitled work)$/i
+/**
+ * Signals that only say a turn ended ("Waiting for the next prompt"). They
+ * are activity for liveness, but say nothing about the work, so never shown.
+ */
+const IDLE_ACTIVITY = /^waiting for the next prompt\.?$/i
 const seconds = (iso: string | null | undefined) =>
   iso ? Date.parse(iso) / 1000 : 0
 
@@ -183,7 +188,8 @@ export function toPresenceExecution(
   })
   const effort = session.identity.reasoningEffort.value?.trim()
   const todos = toTodos(session)
-  const live = aged === 'active' && state !== 'ended'
+  const queued = session.processStatus === 'pending' && state !== 'ended'
+  const live = aged === 'active' && state !== 'ended' && !queued
   // While live, the title follows the in-progress task (like Claude Code's
   // subagent list); ended rows read as the stable name. Generic labels never win.
   const activity = cleanWorkName(session.activity?.title || session.currentTask)
@@ -201,6 +207,7 @@ export function toPresenceExecution(
     state,
     // "No progress reported" still has fresh server activity, so it is live.
     live,
+    queued,
     harnessName: identity.harnessName,
     harnessIconKey: identity.harnessIconKey,
     modelName: identity.modelName,
@@ -229,7 +236,9 @@ export function toPresenceExecution(
     todos,
     stage: state === 'ended' ? null : session.stage,
     activity:
-      session.activity && state !== 'ended'
+      session.activity &&
+      state !== 'ended' &&
+      !IDLE_ACTIVITY.test(session.activity.text.trim())
         ? {
             text: session.activity.text,
             kind: session.activity.kind,
@@ -310,9 +319,15 @@ export function toPresenceCard(
     : STAGE_PHASE[session.stage]
   const todos = toTodos(session)
   const inProgress = todos.filter((todo) => todo.status === 'in-progress')
-  const cardTitle = isUntitled(own.title)
+  const sessionTitle = isUntitled(own.title)
     ? (session.issueKey ?? projectName?.trim() ?? 'Agent run')
     : own.title
+  // An orchestrator's card reads as the Goal it serves (D3).
+  const goalName =
+    session.identity.role === 'orchestrator' || executions.length > 1
+      ? session.goalName?.trim()
+      : null
+  const cardTitle = goalName || sessionTitle
   const endedExecutionIds = new Set(
     executions
       .filter((execution) => execution.state === 'ended')
@@ -321,6 +336,7 @@ export function toPresenceCard(
   return {
     id: session.id,
     title: cardTitle,
+    sessionTitle: goalName ? sessionTitle : null,
     issueKey: session.issueKey,
     projectName: projectName?.trim() || null,
     destination: session.issueKey

@@ -155,9 +155,7 @@ it('summarizes subagents and expands the execution list and todos', () => {
       onSelect={onSelect}
     />
   )
-  expect(screen.getByTestId('agent-rollup')).toHaveTextContent(
-    /2 agents running/
-  )
+  expect(screen.getByTestId('agent-rollup')).toHaveTextContent(/2 running/)
   expect(screen.queryByText('Todos')).toBeNull()
   fireEvent.click(screen.getByRole('button', { name: /^Expand/ }))
   expect(screen.getByRole('region', { name: 'Plan map' })).toBeInTheDocument()
@@ -790,4 +788,35 @@ it('hides a reviewer session when review is excluded, always shows orchestrators
   expect(
     screen.queryByText('Some sessions are hidden by your live view settings.')
   ).toBeNull()
+})
+it('keeps the card face short: run duration on top, sync in the footer, details folded', () => {
+  const start = Date.parse(session.startedAt) / 1000
+  render(
+    <AgentSessionRow
+      session={{
+        ...session,
+        lastActivityAt: new Date(
+          (start + 3 * 3600 + 1500) * 1000
+        ).toISOString(),
+        stageHistory: [{ stage: 'planning', at: session.startedAt }],
+        runtime: {
+          provider: 'claude',
+          authority: 'observed',
+          accessMode: null,
+        },
+      }}
+      now={start + 3 * 3600 + 1530}
+      onSelect={vi.fn()}
+    />
+  )
+  expect(screen.getByTestId('run-duration')).toHaveTextContent('3h 25m')
+  const footer = screen.getByTestId('card-footer')
+  expect(within(footer).getByTestId('last-sync')).toHaveTextContent(
+    'Synced 30s ago'
+  )
+  expect(within(footer).getByTestId('last-sync').title).toContain('Observed: ')
+  expect(screen.queryByText('Observed')).toBeNull()
+  expect(screen.queryByText('Planning')).toBeNull()
+  fireEvent.click(screen.getByRole('button', { name: /^Expand/ }))
+  expect(screen.getByText('Planning')).toBeInTheDocument()
 })

@@ -5,6 +5,7 @@ import { resolveBrandAccent } from '@876/projects/shared/ai-branding/accent'
 import { cn } from '@/lib/utils'
 import { formatCompactRelativeTime } from '@/features/agents/polling/relative-time'
 import { SessionFleetLine } from '@/features/agents/fleet/session-fleet-line'
+import { UNKNOWN_HARNESS } from './identity'
 import type { PresenceExecution } from './types'
 import {
   formatReasoningEffortLabel,
@@ -70,13 +71,19 @@ function capitalizeRole(role: string): string {
   return `${words[0]?.toLocaleUpperCase()}${words.slice(1)}`
 }
 
+/** A queued worker has no harness yet; saying "Unknown harness" is noise. */
+const shownHarness = (execution: PresenceExecution) =>
+  execution.queued && execution.harnessName === UNKNOWN_HARNESS
+    ? null
+    : execution.harnessName
+
 /** Secondary line parts: model, harness, role. Never raw ids. */
 export function agentMetaParts(execution: PresenceExecution): string[] {
   // Implementing is the default for a worker, so only other roles are worth
   // the space. Effort reads as text here; the lead card keeps its chip.
   return [
     execution.modelName,
-    execution.harnessName,
+    shownHarness(execution),
     meaningfulRole(execution.role) ? capitalizeRole(execution.role!) : null,
     execution.reasoning,
   ].filter((part): part is string => Boolean(part))
@@ -86,13 +93,15 @@ export function agentChipLabel(
   execution: PresenceExecution,
   now: number
 ): string {
-  const state = execution.live
-    ? 'Live'
-    : `Last active ${formatCompactRelativeTime(execution.lastActivityAt, now)}`
+  const state = execution.queued
+    ? 'Queued'
+    : execution.live
+      ? 'Live'
+      : `Last active ${formatCompactRelativeTime(execution.lastActivityAt, now)}`
   return [
     execution.title,
     execution.modelName,
-    execution.harnessName,
+    shownHarness(execution),
     execution.reasoning,
     state,
   ]
@@ -150,7 +159,10 @@ export function AgentAvatar({
   const main = execution.harnessIconKey ?? execution.modelIconKey
   const text =
     label ??
-    [execution.modelName, execution.harnessName].filter(Boolean).join(' · ')
+    ([execution.modelName, shownHarness(execution)]
+      .filter(Boolean)
+      .join(' · ') ||
+      'Queued agent')
   return (
     <span
       role="img"
@@ -280,13 +292,15 @@ export function AgentRow({
             {summary}
           </p>
         ) : null}
-        <p
-          data-testid="worker-meta"
-          title={meta}
-          className="text-fg-muted min-w-0 text-xs [overflow-wrap:anywhere]"
-        >
-          {meta}
-        </p>
+        {meta ? (
+          <p
+            data-testid="worker-meta"
+            title={meta}
+            className="text-fg-muted min-w-0 text-xs [overflow-wrap:anywhere]"
+          >
+            {meta}
+          </p>
+        ) : null}
         <SessionFleetLine execution={execution} now={now} />
       </div>
       {trailing}

@@ -194,3 +194,59 @@ describe('presence card rows', () => {
     expect(toPresenceExecution(real, NOW).endReason?.reason).toBe('auto-ended')
   })
 })
+
+describe('short live card', () => {
+  const NOW = 1_767_225_600 + 3600
+  const lead = (over: Partial<AgentSession> = {}) =>
+    session({
+      id: 'root',
+      parentId: null,
+      title: 'Orchestrate the live view',
+      goalName: 'The owner can steer agents',
+      identity: { ...session().identity, role: 'orchestrator' },
+      ...over,
+    })
+
+  it("titles an orchestrator's card with its Goal and keeps the session name", () => {
+    const card = toPresenceCard(lead(), NOW)
+    expect(card.title).toBe('The owner can steer agents')
+    expect(card.sessionTitle).toBe('Orchestrate the live view')
+  })
+  it('falls back to the session name without a Goal', () => {
+    const card = toPresenceCard(lead({ goalName: null }), NOW)
+    expect(card.title).toBe('Orchestrate the live view')
+    expect(card.sessionTitle).toBeNull()
+  })
+  it('keeps a solo worker card on its own name', () => {
+    const card = toPresenceCard(
+      session({ id: 'root', parentId: null, goalName: 'A goal' }),
+      NOW
+    )
+    expect(card.title).not.toBe('A goal')
+  })
+  it('never shows the end-of-turn signal as activity', () => {
+    const activity = {
+      text: 'Waiting for the next prompt',
+      kind: 'waiting',
+      at: '2026-01-01T00:59:00.000Z',
+      title: null,
+    } as AgentSession['activity']
+    expect(
+      toPresenceExecution(
+        lead({ activity, lastActivityAt: '2026-01-01T00:59:00.000Z' }),
+        NOW
+      ).activity
+    ).toBeNull()
+  })
+  it('marks a pending process as queued, not live', () => {
+    const queued = toPresenceExecution(
+      session({
+        processStatus: 'pending',
+        lastActivityAt: '2026-01-01T00:59:30.000Z',
+      }),
+      NOW
+    )
+    expect(queued.queued).toBe(true)
+    expect(queued.live).toBe(false)
+  })
+})

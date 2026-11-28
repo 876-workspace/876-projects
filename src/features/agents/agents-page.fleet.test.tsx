@@ -90,6 +90,9 @@ it('names each session machine and groups sessions by machine on request', () =>
       generatedAt={GENERATED_AT}
     />
   )
+  // The machine sits in the card's details, not on its face.
+  expect(screen.queryByTestId('machine-chip')).toBeNull()
+  fireEvent.click(screen.getByRole('button', { name: 'Expand Session a' }))
   expect(screen.getAllByTestId('machine-chip')).toHaveLength(1)
   expect(screen.queryByTestId('machine-group')).toBeNull()
 

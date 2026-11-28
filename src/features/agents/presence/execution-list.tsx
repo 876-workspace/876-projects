@@ -218,11 +218,11 @@ export function WorkerRow({
                 )
               : status.label}
           </span>
-          {status.kind === 'working' ? (
+          {status.kind === 'working' || status.kind === 'queued' ? (
             <time
               className="text-fg-muted text-xs tabular-nums"
               data-testid="row-elapsed"
-              aria-label={`Elapsed ${formatElapsed(tick - execution.startedAt)}`}
+              aria-label={`${status.kind === 'queued' ? 'Queued for' : 'Elapsed'} ${formatElapsed(tick - execution.startedAt)}`}
             >
               {formatElapsed(tick - execution.startedAt)}
             </time>
@@ -269,9 +269,10 @@ export function WorkerRow({
             live={execution.live}
           />
         )}
-        {execution.assignment?.task ||
-        execution.assignment?.brief ||
-        execution.runtime ? (
+        {!execution.queued &&
+        (execution.assignment?.task ||
+          execution.assignment?.brief ||
+          execution.runtime) ? (
           <p className="text-fg-muted min-w-0 text-xs [overflow-wrap:anywhere]">
             {[
               execution.assignment?.task
@@ -336,7 +337,7 @@ export function WorkerRow({
 }
 
 /**
- * Workers that matter now: live first, then needs attention, then done.
+ * Workers that matter now: live first, then queued, needs attention, done.
  * Quiet and replaced rows live in `EarlierAgents`. Stable within a group.
  */
 export function LiveWorkers({
@@ -349,7 +350,12 @@ export function LiveWorkers({
   onSelect?: (id: string) => void
 }) {
   const grouped = groupRows(executions, now)
-  const shown = [...grouped.live, ...grouped.attention, ...grouped.done]
+  const shown = [
+    ...grouped.live,
+    ...grouped.queued,
+    ...grouped.attention,
+    ...grouped.done,
+  ]
   if (!shown.length) return null
   const summary = countsSummary(grouped.counts)
   return (
@@ -528,11 +534,12 @@ export function WorkerTimeline({
   onSelect?: (id: string) => void
 }) {
   const grouped = groupRows(executions, now)
-  // Live, needs attention, done; quiet and replaced steps collapse below.
+  // Live, queued, needs attention, done; quiet and replaced steps collapse below.
   const byStart = (list: PresenceExecution[]) =>
     [...list].sort((a, b) => a.startedAt - b.startedAt)
   const steps = executionTree([
     ...byStart(grouped.live),
+    ...byStart(grouped.queued),
     ...byStart(grouped.attention),
     ...byStart(grouped.done),
   ])

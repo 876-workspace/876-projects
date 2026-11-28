@@ -209,15 +209,12 @@ describe('LiveWorkers grouping, counts and order', () => {
     }
 
     render(
-      <LiveWorkers
-        executions={[done, quiet, live, attention]}
-        now={100}
-      />
+      <LiveWorkers executions={[done, quiet, live, attention]} now={100} />
     )
 
     // Truthful header count: quiet row excluded from live workers
     expect(
-      screen.getByText(/1 agent running · 1 need attention · 1 done/)
+      screen.getByText(/1 running · 1 need attention · 1 done/)
     ).toBeInTheDocument()
 
     // Order check: live, attention, done
@@ -253,12 +250,7 @@ describe('EarlierAgents disclosure and expansion', () => {
       finishedAt: 95,
     }
 
-    render(
-      <EarlierAgents
-        executions={[stopped, superseded]}
-        now={100}
-      />
-    )
+    render(<EarlierAgents executions={[stopped, superseded]} now={100} />)
 
     const disclosure = screen.getByRole('button', {
       name: /1 launch failed · 1 earlier attempt/i,
