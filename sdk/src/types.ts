@@ -5870,7 +5870,7 @@ export const delegationAccessRequestSchema = z.object({
   capability: z.string(),
   access: z.enum(['read', 'write', 'capability']),
   reason: z.string(),
-  status: z.enum(['pending', 'approved', 'denied']),
+  status: z.enum(['pending', 'approved', 'denied', 'expired']),
   decisionReason: z.string().nullable(),
   createdAt: z.number(),
   decidedAt: z.number().nullable(),

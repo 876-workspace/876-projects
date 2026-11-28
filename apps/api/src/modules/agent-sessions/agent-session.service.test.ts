@@ -23,19 +23,24 @@ const mocks = vi.hoisted(() => ({
   milestones: vi.fn(async () => new Map()),
   attempts: vi.fn(async () => new Map()),
 }))
-vi.mock('../delivery/index.js', () => ({
-  resolveEnabledTenant: mocks.resolve,
-  createRunInTransaction: mocks.run,
-  createExecutionInTransaction: mocks.execution,
-  listExecutionStageEvents: mocks.stageEvents,
-  readRunMilestones: mocks.milestones,
-  readRunAttempts: mocks.attempts,
-  countExecutionStageEvents: vi.fn(
-    (_tx, _tenant, id) =>
-      events.filter((event) => event.executionId === id).length
-  ),
-  recordDeliveryEvent: mocks.recordStage,
-}))
+vi.mock('../delivery/index.js', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../delivery/index.js')>()
+  return {
+    resolveEnabledTenant: mocks.resolve,
+    createRunInTransaction: mocks.run,
+    createExecutionInTransaction: mocks.execution,
+    listExecutionStageEvents: mocks.stageEvents,
+    readRunMilestones: mocks.milestones,
+    readRunAttempts: mocks.attempts,
+    countExecutionStageEvents: vi.fn(
+      (_tx, _tenant, id) =>
+        events.filter((event) => event.executionId === id).length
+    ),
+    recordDeliveryEvent: mocks.recordStage,
+    isTerminalExecutionStatus: actual.isTerminalExecutionStatus,
+    expirePendingAccessRequests: actual.expirePendingAccessRequests,
+  }
+})
 vi.mock('../plans/index.js', () => ({
   recordEndCheckpointSafely: mocks.checkpoint,
 }))
@@ -222,6 +227,7 @@ const tx = {
     deleteMany: vi.fn(),
   },
   runTaskAttempt: { createMany: vi.fn(), updateMany: vi.fn() },
+  delegationAccessRequest: { updateMany: vi.fn() },
 }
 beforeEach(() => {
   vi.clearAllMocks()
@@ -247,6 +253,7 @@ beforeEach(() => {
   mocks.replaceWorkers.mockResolvedValue(true)
   mocks.diagnoseInvalidWorkers.mockResolvedValue(null)
   tx.executionRuntimeBinding.updateMany.mockResolvedValue({ count: 0 })
+  tx.delegationAccessRequest.updateMany.mockResolvedValue({ count: 0 })
   mocks.resolveIssue.mockResolvedValue({
     id: 'worker-issue',
     projectId: 'project',
@@ -1909,5 +1916,161 @@ describe('session activity', () => {
       code: 'projects/not-found',
       param: 'organizationId',
     })
+  })
+
+  it('expires pending access requests in the same transaction when ending a session', async () => {
+    rows.push(
+      row('root', { role: 'orchestrator' }),
+      row('child', { parentExecutionId: 'root', role: 'implementer' })
+    )
+    const ended = await service.end('org', 'child', {
+      outcome: 'failed',
+      summary: 'Stopped early',
+    })
+    expect(ended.error).toBeNull()
+    expect(tx.delegationAccessRequest.updateMany).toHaveBeenCalledWith({
+      where: {
+        tenantId: 'tenant',
+        executionId: { in: ['child'] },
+        status: 'pending',
+      },
+      data: {
+        status: 'expired',
+        decidedAt: timestamp,
+      },
+    })
+  })
+
+  it('hides pending access requests from terminal executions and expired tokens in the session tree', async () => {
+    rows.push(
+      row('root', { role: 'orchestrator', status: 'running' }),
+      row('child-live', {
+        parentExecutionId: 'root',
+        status: 'running',
+      }),
+      row('child-ended', {
+        parentExecutionId: 'root',
+        status: 'completed',
+        sessionOutcome: 'completed',
+        finishedAt: timestamp,
+      }),
+      row('child-cancelled', {
+        parentExecutionId: 'root',
+        status: 'cancelled',
+      }),
+      row('child-exited-runtime', {
+        parentExecutionId: 'root',
+        status: 'running',
+        runtimeBinding: {
+          provider: 'host',
+          authority: 'projects',
+          harness: 'codex',
+          model: null,
+          reasoningEffort: null,
+          accessMode: 'standard',
+          threadRef: null,
+          runRef: null,
+          machineId: null,
+          pid: null,
+          runtimeStatus: 'exited',
+          heartbeatAt: timestamp,
+          runtimeUpdatedAt: timestamp,
+          metadata: null,
+        },
+      })
+    )
+    mocks.accessRequests.mockResolvedValue([
+      {
+        id: 'dlar_live',
+        executionId: 'child-live',
+        parentExecutionId: 'root',
+        issueId: 'iss_1',
+        capability: 'issue.read',
+        reason: 'Active worker request',
+        status: 'pending',
+        tokenExpired: false,
+        executionTerminal: false,
+      },
+      {
+        id: 'dlar_expired_token',
+        executionId: 'child-live',
+        parentExecutionId: 'root',
+        issueId: 'iss_2',
+        capability: 'issue.read',
+        reason: 'Token expired',
+        status: 'pending',
+        tokenExpired: true,
+        executionTerminal: false,
+      },
+      {
+        id: 'dlar_ended_worker',
+        executionId: 'child-ended',
+        parentExecutionId: 'root',
+        issueId: 'iss_3',
+        capability: 'issue.read',
+        reason: 'Stuck row from completed worker',
+        status: 'pending',
+        tokenExpired: false,
+        executionTerminal: false,
+      },
+      {
+        id: 'dlar_cancelled_worker',
+        executionId: 'child-cancelled',
+        parentExecutionId: 'root',
+        issueId: 'iss_4',
+        capability: 'issue.read',
+        reason: 'Stuck row from cancelled worker',
+        status: 'pending',
+        tokenExpired: false,
+        executionTerminal: false,
+      },
+      {
+        id: 'dlar_exited_runtime',
+        executionId: 'child-exited-runtime',
+        parentExecutionId: 'root',
+        issueId: 'iss_5',
+        capability: 'issue.read',
+        reason: 'Stuck row from exited runtime worker',
+        status: 'pending',
+        tokenExpired: false,
+        executionTerminal: false,
+      },
+      {
+        id: 'dlar_already_expired',
+        executionId: 'child-ended',
+        parentExecutionId: 'root',
+        issueId: 'iss_6',
+        capability: 'issue.read',
+        reason: 'Historical expired request',
+        status: 'expired',
+        tokenExpired: false,
+        executionTerminal: false,
+      },
+    ])
+
+    const listed = await service.list('org', { state: 'all' })
+    expect(listed.error).toBeNull()
+    const root = listed.data!.sessions[0]!
+    expect(root.accessRequests?.map((request) => request.id)).toEqual([
+      'dlar_live',
+    ])
+    const liveChild = root.children?.find((child) => child.id === 'child-live')
+    expect(liveChild?.accessRequests?.map((request) => request.id)).toEqual([
+      'dlar_live',
+    ])
+    const endedChild = root.children?.find(
+      (child) => child.id === 'child-ended'
+    )
+    expect(endedChild?.accessRequests?.map((request) => request.id)).toEqual([
+      'dlar_already_expired',
+    ])
+    const cancelledChild = root.children?.find(
+      (child) => child.id === 'child-cancelled'
+    )
+    expect(cancelledChild?.accessRequests).toEqual([])
+    const exitedChild = root.children?.find(
+      (child) => child.id === 'child-exited-runtime'
+    )
+    expect(exitedChild?.accessRequests).toEqual([])
   })
 })

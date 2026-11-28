@@ -313,6 +313,11 @@ export function toPresenceCard(
   const cardTitle = isUntitled(own.title)
     ? (session.issueKey ?? projectName?.trim() ?? 'Agent run')
     : own.title
+  const endedExecutionIds = new Set(
+    executions
+      .filter((execution) => execution.state === 'ended')
+      .map((execution) => execution.id)
+  )
   return {
     id: session.id,
     title: cardTitle,
@@ -338,7 +343,9 @@ export function toPresenceCard(
     executions,
     todos,
     pendingAccessRequests: (session.accessRequests ?? []).filter(
-      (request) => request.status === 'pending'
+      (request) =>
+        request.status === 'pending' &&
+        !endedExecutionIds.has(request.executionId)
     ),
     taskCounts: {
       total: session.taskCounts.total,

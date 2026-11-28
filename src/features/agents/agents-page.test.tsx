@@ -372,6 +372,42 @@ it('shows pending access requests from the parent session only', () => {
   expect(region).toHaveTextContent('issue.read: Needs the sibling API issue')
   expect(region).not.toHaveTextContent('issue.comment.write')
 })
+it('hides pending access requests from ended children and ignores expired requests', () => {
+  const endedChild: AgentSession = {
+    ...session,
+    id: 'ended-child',
+    parentId: session.id,
+    depth: 1,
+    state: 'ended',
+    outcome: 'completed',
+    endedAt: '2026-10-25T10:01:00Z',
+  }
+  renderRow({
+    ...session,
+    children: [endedChild],
+    accessRequests: [
+      {
+        id: 'stale-pending',
+        executionId: 'ended-child',
+        issueId: 'issue-2',
+        capability: 'issue.read',
+        reason: 'Stale request from ended child',
+        status: 'pending',
+      },
+      {
+        id: 'expired-request',
+        executionId: 'live-child',
+        issueId: 'issue-3',
+        capability: 'issue.comment.write',
+        reason: 'Expired request',
+        status: 'expired',
+      },
+    ],
+  })
+  expect(
+    screen.queryByRole('region', { name: 'Pending access requests' })
+  ).toBeNull()
+})
 it('never names a worker by a raw model id or general-purpose', () => {
   render(
     <AgentSessionRow

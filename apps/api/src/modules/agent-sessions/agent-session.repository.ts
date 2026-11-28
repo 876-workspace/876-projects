@@ -3,6 +3,8 @@ import { prisma } from '../../db/index.js'
 import type { Prisma } from '../../db/generated/prisma/client.js'
 import { generateId } from '../../platform/ids.js'
 import { sessionInclude } from './agent-session.mapper.js'
+import { isTerminalExecutionStatus } from '../delivery/delivery.lifecycle.js'
+import { expirePendingAccessRequests } from '../delivery/delivery.repository.js'
 import { produceChildLostNotice } from '../delivery/delivery.notice-service.js'
 
 // Include launcher-created workers and roots whose session metadata is absent.
@@ -179,12 +181,13 @@ export const reports = (
     },
   })
 
-export const accessRequests = (
+export async function accessRequests(
   tx: Prisma.TransactionClient,
   tenantId: string,
-  executionIds: string[]
-) =>
-  tx.delegationAccessRequest.findMany({
+  executionIds: string[],
+  timestamp: bigint
+) {
+  const rows = await tx.delegationAccessRequest.findMany({
     where: {
       tenantId,
       OR: [
@@ -198,12 +201,66 @@ export const accessRequests = (
       id: true,
       executionId: true,
       parentExecutionId: true,
+      tokenId: true,
       issueId: true,
       capability: true,
       reason: true,
       status: true,
     },
   })
+  const pending = rows.filter((row) => row.status === 'pending')
+  const pendingTokenIds = [...new Set(pending.map((row) => row.tokenId))]
+  const liveTokenIds =
+    pendingTokenIds.length > 0
+      ? new Set(
+          (
+            await tx.delegationToken.findMany({
+              where: {
+                tenantId,
+                id: { in: pendingTokenIds },
+                revokedAt: null,
+                expiresAt: { gt: timestamp },
+              },
+              select: { id: true },
+            })
+          ).map((token) => token.id)
+        )
+      : new Set<string>()
+  const knownExecutionIds = new Set(executionIds)
+  const missingPendingExecutionIds = [
+    ...new Set(
+      pending
+        .map((row) => row.executionId)
+        .filter((executionId) => !knownExecutionIds.has(executionId))
+    ),
+  ]
+  const missingTerminalExecutionIds = new Set<string>()
+  if (missingPendingExecutionIds.length > 0) {
+    const found = await tx.execution.findMany({
+      where: { tenantId, id: { in: missingPendingExecutionIds } },
+      select: { id: true, status: true, finishedAt: true, sessionOutcome: true },
+    })
+    const byId = new Map(found.map((row) => [row.id, row]))
+    for (const executionId of missingPendingExecutionIds) {
+      const exec = byId.get(executionId)
+      if (
+        !exec ||
+        exec.finishedAt !== null ||
+        exec.sessionOutcome !== null ||
+        isTerminalExecutionStatus(exec.status)
+      ) {
+        missingTerminalExecutionIds.add(executionId)
+      }
+    }
+  }
+  return rows.map(({ tokenId, ...row }) => ({
+    ...row,
+    tokenExpired: row.status === 'pending' && !liveTokenIds.has(tokenId),
+    executionTerminal:
+      row.status === 'pending' &&
+      missingTerminalExecutionIds.has(row.executionId),
+  }))
+}
 
 /** Most auto-ended Executions that get a server-written checkpoint per pass. */
 const RECONCILE_CHECKPOINT_LIMIT = 50
@@ -621,6 +678,14 @@ export async function reconcile(
       })
       for (const row of actuallyEnded) reconciledIds.add(row.id)
     }
+  }
+  if (reconciledIds.size > 0) {
+    await expirePendingAccessRequests(
+      tx,
+      tenantId,
+      [...reconciledIds],
+      timestamp
+    )
   }
   return [...reconciledIds]
 }

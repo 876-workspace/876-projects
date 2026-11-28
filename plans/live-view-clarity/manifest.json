@@ -1,0 +1,31 @@
+{
+  "schemaVersion": 1,
+  "importedAt": 1795886627,
+  "project": "PROJ",
+  "planId": "wpg_01a2232f1de77101aa4ec80aadac2c3b",
+  "runId": "imprun_01a2232a02cd7006b5de2cb0ab9bcc3e",
+  "issueId": "iss_01a22329b5e973d78c4ee169a7937959",
+  "goalId": "ms_508e086a0c8d470a9f2448db36fc0a87",
+  "files": {
+    "plan.md": {
+      "kind": "plan",
+      "id": "wpg_01a2232f1de77101aa4ec80aadac2c3b",
+      "action": "updated"
+    },
+    "plan.md#goal": {
+      "kind": "goal",
+      "id": "ms_508e086a0c8d470a9f2448db36fc0a87",
+      "action": "unchanged"
+    },
+    "plan.md#issue": {
+      "kind": "issue",
+      "id": "iss_01a22329b5e973d78c4ee169a7937959",
+      "action": "updated"
+    },
+    "runbook.md": {
+      "kind": "runbook",
+      "id": "pdoc_01a2232f1e6f7063919f2e1e2fcbfe36",
+      "action": "unchanged"
+    }
+  }
+}

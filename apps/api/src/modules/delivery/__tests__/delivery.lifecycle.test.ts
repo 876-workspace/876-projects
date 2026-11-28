@@ -76,6 +76,10 @@ describe('execution lifecycle', () => {
   it.each(EXECUTION_STATUSES)('classifies %s terminality', (status) => {
     expect(isTerminalExecutionStatus(status)).toBe(terminal.includes(status))
   })
+
+  it('treats British-spelled cancelled execution status as terminal', () => {
+    expect(isTerminalExecutionStatus('cancelled')).toBe(true)
+  })
 })
 
 describe('execution timestamps', () => {
