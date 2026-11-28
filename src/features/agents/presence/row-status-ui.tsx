@@ -31,6 +31,8 @@ export function SpinnerArc({ className }: { className?: string }) {
 
 /** Status mark. The label always travels with it, so shape and text carry meaning. */
 export function StatusIcon({ status }: { status: RowStatus }) {
+  if (status.label === 'Waiting on you')
+    return <AlertCircle aria-hidden className="text-warn size-4 shrink-0" />
   if (status.kind === 'working')
     return status.stale ? (
       <span
@@ -41,7 +43,7 @@ export function StatusIcon({ status }: { status: RowStatus }) {
       <SpinnerArc />
     )
   // Shape differs per badge so status never rides on colour alone.
-  if (status.label === 'Completed')
+  if (status.label === 'Done')
     return (
       <CheckCircle
         aria-hidden

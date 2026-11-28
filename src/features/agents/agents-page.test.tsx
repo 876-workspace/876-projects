@@ -60,7 +60,9 @@ it.each([
     const current = { ...session, progressStatus }
     expect(toPresenceExecution(current, now).live).toBe(true)
     render(<AgentSessionRow session={current} now={now} onSelect={vi.fn()} />)
-    expect(screen.getByText(label)).toBeInTheDocument()
+    // One status word on the card; telemetry states stay off the face.
+    expect(screen.getByText('Working')).toBeInTheDocument()
+    expect(screen.queryByText(label)).toBeNull()
   }
 )
 it('keeps lost, ended, and flat worker snapshots out of Live on both surfaces', () => {
@@ -113,7 +115,7 @@ it('renders the Live card with identity, progress and issue link', () => {
     'Codex · Orchestrator'
   )
   expect(screen.getByText('876 Projects')).toBeInTheDocument()
-  expect(screen.getByText('Live')).toBeInTheDocument()
+  expect(screen.getByText('Working')).toBeInTheDocument()
   expect(screen.getByText('2 of 4')).toBeInTheDocument()
   expect(screen.queryByTestId('stage-track')).not.toBeInTheDocument()
   expect(screen.getByRole('link', { name: 'Build Agents' })).toHaveAttribute(
@@ -126,11 +128,13 @@ it('labels quiet and stalled sessions from server activity', () => {
   const { rerender } = render(
     <AgentSessionRow session={session} now={start + 300} onSelect={vi.fn()} />
   )
-  expect(screen.getByText('No recent activity')).toBeInTheDocument()
+  expect(screen.getByText('Working')).toBeInTheDocument()
+  expect(screen.getByTestId('last-sync')).toHaveTextContent('Synced 5m ago')
   rerender(
     <AgentSessionRow session={session} now={start + 3600} onSelect={vi.fn()} />
   )
-  expect(screen.getByText('No recent activity')).toBeInTheDocument()
+  expect(screen.queryByText('No recent activity')).toBeNull()
+  expect(screen.getByTestId('last-sync')).toHaveTextContent('Synced 1h ago')
 })
 it('summarizes subagents and expands the execution list and todos', () => {
   const child = {
@@ -246,7 +250,7 @@ it('labels root and child todos with their separate owning assignments', () => {
   expect(screen.queryByText('Run checks')).toBeNull()
   fireEvent.click(screen.getByRole('button', { name: /^Expand/ }))
   fireEvent.click(
-    screen.getByRole('button', { name: 'Show todos for Verify lifecycle' })
+    screen.getByRole('button', { name: 'Show details for Verify lifecycle' })
   )
   const rootTodos = screen.getByRole('region', { name: 'Plan map' })
   const childTodos = screen.getByRole('region', { name: 'Todos' })
@@ -314,11 +318,14 @@ it('shows the delegated assignment and runtime details on a worker', () => {
     />
   )
   fireEvent.click(screen.getByRole('button', { name: /^Expand/ }))
-  expect(
-    screen.getByText(
-      /Task: Build API.*Brief: API brief.*Runtime: host \(external\).*Access: standard/
-    )
-  ).toBeInTheDocument()
+  expect(screen.queryByText(/Brief: API brief/)).toBeNull()
+  fireEvent.click(screen.getByRole('button', { name: /^Show details for/ }))
+  const details = screen.getByTestId('row-details')
+  expect(details).toHaveTextContent('Task: Build API')
+  expect(details).toHaveTextContent('Brief: API brief')
+  expect(details).toHaveTextContent(
+    'Runtime: host (external) · Access: standard'
+  )
 })
 it('shows an ended worker outcome without an in-flight progress bar', () => {
   const stopped = {
@@ -340,7 +347,9 @@ it('shows an ended worker outcome without an in-flight progress bar', () => {
   )
   fireEvent.click(screen.getByRole('button', { name: /^Expand/ }))
   const row = screen.getByText('Stopped worker').closest('li')!
-  expect(within(row).getByText('Taken over')).toBeInTheDocument()
+  expect(within(row).getByTestId('row-face')).toHaveTextContent(
+    /^Stopped: taken over · ended/
+  )
   expect(within(row).queryByRole('progressbar')).toBeNull()
 })
 it('shows pending access requests from the parent session only', () => {
@@ -568,7 +577,7 @@ it('does not show a progress bar for an ended root session', () => {
     endedAt: '2026-10-24T00:00:30Z',
   })
   expect(screen.queryByRole('progressbar')).toBeNull()
-  expect(screen.getByText(/Handed off|Taken over/i)).toBeInTheDocument()
+  expect(screen.getByText('Stopped')).toBeInTheDocument()
 })
 it('keeps parallel workers as a flat list, not a timeline', () => {
   const { container } = renderRow({
@@ -647,7 +656,7 @@ it('flags an ended worker that did real work but filed no report', () => {
     ],
   })
   fireEvent.click(screen.getByRole('button', { name: /^Expand/ }))
-  expect(screen.getByText('Completed')).toBeInTheDocument()
+  expect(screen.getByText('Done')).toBeInTheDocument()
   expect(screen.queryByText(/no final report/i)).toBeNull()
 })
 it('does not call a worker that did nothing "no final report"', () => {
@@ -661,7 +670,7 @@ it('does not call a worker that did nothing "no final report"', () => {
   fireEvent.click(screen.getByRole('button', { name: /^Expand/ }))
   expect(screen.queryByText(/no final report/i)).toBeNull()
   fireEvent.click(screen.getByRole('button', { name: /1 earlier agent/ }))
-  expect(screen.getByText('Completed')).toBeInTheDocument()
+  expect(screen.getByText('Done')).toBeInTheDocument()
 })
 it('offers Review for a worker with a final report', () => {
   renderRow({
@@ -681,7 +690,7 @@ it('treats a partial report as no final report', () => {
     ],
   })
   fireEvent.click(screen.getByRole('button', { name: /^Expand/ }))
-  expect(screen.getByText('Completed')).toBeInTheDocument()
+  expect(screen.getByText('Done')).toBeInTheDocument()
   expect(screen.queryByText(/no final report/i)).toBeNull()
 })
 it('says why a failed worker stopped and what to do', () => {
@@ -697,8 +706,10 @@ it('says why a failed worker stopped and what to do', () => {
     ],
   })
   fireEvent.click(screen.getByRole('button', { name: /^Expand/ }))
-  expect(screen.getByText('Stopped')).toBeInTheDocument()
-  fireEvent.click(screen.getByRole('button', { name: 'Details' }))
+  expect(screen.getByText('Stopped: out of quota')).toBeInTheDocument()
+  fireEvent.click(
+    screen.getAllByRole('button', { name: /^Show details for/ })[1]!
+  )
   expect(screen.getByTestId('failure-reason')).toHaveTextContent(
     /Resume or retry/
   )

@@ -603,7 +603,9 @@ async function treeWithReports(
           status: report.status,
           result: report.result,
           title: report.title,
-          summary: report.summary ?? null,
+          // A synthetic recovery report speaks for 876, not the worker: its
+          // summary is never the session's subtitle (PROJ-214).
+          summary: report.kind === 'recovery' ? null : (report.summary ?? null),
           submittedAt: new Date(
             Number(report.submittedAt) * 1000
           ).toISOString(),

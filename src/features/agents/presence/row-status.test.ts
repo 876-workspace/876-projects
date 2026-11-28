@@ -74,25 +74,25 @@ describe('rowStatus', () => {
       'completed with report',
       { outcome: 'completed', report: { title: 'r', status: 'final' } },
       'done',
-      'Completed',
+      'Done',
     ],
     [
       'completed, real work, no report',
       { outcome: 'completed' },
       'done-no-report',
-      'Completed',
+      'Done',
     ],
     [
       'completed, no work',
       { outcome: 'completed', ...short },
       'quiet',
-      'Completed',
+      'Done',
     ],
     [
       'handed off',
       { outcome: 'handed_off', report: { title: 'r', status: 'partial' } },
       'done',
-      'Taken over',
+      'Stopped',
     ],
     [
       'usage limit after real work',
@@ -122,7 +122,7 @@ describe('rowStatus', () => {
         supersededBy: 'e2',
       },
       'superseded',
-      'Taken over',
+      'Stopped',
     ],
     [
       'old failed row with work',
@@ -138,14 +138,14 @@ describe('rowStatus', () => {
       'old row: no outcome, final report',
       { report: { title: 'r', status: 'final' } },
       'done',
-      'Completed',
+      'Done',
     ],
     ['old row: no outcome, long, no report', {}, 'done-no-report', 'Stopped'],
     [
       'untitled row goes to quiet',
       { title: 'Untitled work', outcome: 'completed' },
       'quiet',
-      'Completed',
+      'Done',
     ],
     [
       'untitled live worker keeps its card',
@@ -166,7 +166,7 @@ describe('rowStatus', () => {
     expect(s.label).toBe(label)
   })
 
-  it('only ever yields the four badges', () => {
+  it('only ever yields the five status words', () => {
     const badges = new Set<string>()
     for (const patch of [
       short,
@@ -183,14 +183,22 @@ describe('rowStatus', () => {
         endReason: { reason: 'permission-denied', detail: null },
       },
       { endReason: { reason: 'exited-without-report', detail: null } },
+      { state: 'live', live: true, finishedAt: null, queued: true },
+      {
+        state: 'live',
+        live: true,
+        finishedAt: null,
+        stage: 'waiting',
+      },
     ])
       badges.add(
         rowStatus(exec(patch as Partial<PresenceExecution>), NOW).label
       )
     expect([...badges].sort()).toEqual([
-      'Completed',
+      'Done',
+      'Queued',
       'Stopped',
-      'Taken over',
+      'Waiting on you',
       'Working',
     ])
   })
@@ -331,5 +339,89 @@ describe('groupRows', () => {
       NOW
     )
     expect(quietDisclosureLabel(g.quiet, g.statuses)).toBe('2 launches failed')
+  })
+})
+
+describe('face reasons (PROJ-214)', () => {
+  const work = { taskCounts: { total: 2, completed: 1, inProgress: 0 } }
+  it.each([
+    ['usage-limit', 'out of quota'],
+    ['crashed', 'crashed'],
+    ['oom', 'crashed'],
+    ['permission-denied', 'crashed'],
+    ['exited-without-report', 'crashed'],
+    ['lost', 'lost'],
+    ['canceled', 'cancelled'],
+    ['max-runtime', 'cancelled'],
+    ['timed-out', 'cancelled'],
+    ['auth', 'never started'],
+    ['startup-timeout', 'never started'],
+  ] as const)('%s reads as "%s"', (reason, face) => {
+    const s = rowStatus(
+      exec({ outcome: 'failed', ...work, endReason: { reason, detail: 'x' } }),
+      NOW
+    )
+    expect(s.label).toBe('Stopped')
+    expect(s.face).toBe(face)
+  })
+
+  it('a replaced or handed-off worker was taken over', () => {
+    for (const patch of [
+      { outcome: 'failed', supersededBy: 'e2' },
+      { outcome: 'handed_off' },
+    ])
+      expect(
+        rowStatus(exec(patch as Partial<PresenceExecution>), NOW)
+      ).toMatchObject({ label: 'Stopped', face: 'taken over' })
+  })
+
+  it('a worker that did nothing never started; done and working rows have no reason', () => {
+    expect(rowStatus(exec({ outcome: 'failed', ...short }), NOW).face).toBe(
+      'never started'
+    )
+    expect(
+      rowStatus(
+        exec({ outcome: 'completed', report: { title: 'r', status: 'final' } }),
+        NOW
+      ).face
+    ).toBeNull()
+    expect(
+      rowStatus(
+        exec({
+          state: 'live',
+          live: true,
+          finishedAt: null,
+          lastActivityAt: NOW - 5,
+        }),
+        NOW
+      ).face
+    ).toBeNull()
+  })
+
+  it('a live worker stuck on quota or approval is waiting on you', () => {
+    const live = {
+      state: 'live',
+      live: true,
+      finishedAt: null,
+      lastActivityAt: NOW - 5,
+    } as const
+    const waiting = (reason: string) =>
+      rowStatus(
+        exec({
+          ...live,
+          runtimeSummary: { waiting: { reason, detail: null } } as never,
+        }),
+        NOW
+      )
+    expect(waiting('quota')).toMatchObject({
+      kind: 'working',
+      label: 'Waiting on you',
+      face: 'out of quota',
+    })
+    expect(waiting('approval')).toMatchObject({
+      label: 'Waiting on you',
+      face: null,
+    })
+    expect(waiting('host-busy').label).toBe('Working')
   })
 })

@@ -71,6 +71,19 @@ function provenanceHint(lead: PresenceExecution | undefined): string | null {
     .join(' · ')
 }
 
+/**
+ * The card's one status word, from the same five a row uses: Queued, Working,
+ * Done or Stopped (Waiting on you comes from the stage). Telemetry states such
+ * as "No recent activity" belong to the expanded details.
+ */
+export function cardStatusWord(
+  model: Pick<PresenceCardModel, 'terminal' | 'status'>,
+  lead: PresenceExecution | undefined
+): string {
+  if (!model.terminal) return lead?.queued ? 'Queued' : 'Working'
+  return model.status === 'Completed' ? 'Done' : 'Stopped'
+}
+
 const ATTENTION = {
   waiting: { label: 'Waiting on you', tone: 'warn' },
   blocked: { label: 'Blocked', tone: 'bad' },
@@ -204,7 +217,7 @@ export function LiveScopeCard({
                   : 'text-fg-muted'
             )}
           >
-            {attention && !terminal ? attention.label : model.status}
+            {attention && !terminal ? attention.label : cardStatusWord(model, lead)}
           </span>
           <span
             suppressHydrationWarning

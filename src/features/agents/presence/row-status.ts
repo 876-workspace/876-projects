@@ -3,6 +3,7 @@ import {
   type AgentEndReason,
   type StoredEndReason,
 } from '@876/projects/agent-end-reason'
+import type { FaceReason, FaceStatus } from './row-face'
 import type { PresenceExecution } from './types'
 
 export type RowStatusKind =
@@ -15,15 +16,16 @@ export type RowStatusKind =
   | 'superseded'
 
 /** The only five words a worker row shows as its badge. */
-export type RowBadge =
-  'Queued' | 'Working' | 'Completed' | 'Stopped' | 'Taken over'
+export type RowBadge = FaceStatus
 
 export type RowStatus = {
   kind: RowStatusKind
   /** One of five badges; always shown as text, never colour alone. */
   label: RowBadge
   tone: 'live' | 'bad' | 'good' | 'muted'
-  /** Why a stopped or taken-over row ended: one short line, shown on expand. */
+  /** The one face reason, from the fixed vocabulary; only Stopped or Waiting. */
+  face: FaceReason | null
+  /** Why a stopped row ended: one plain sentence, shown in Details. */
   reason: string | null
   /** What to do next, for stopped rows. Never raw logs. */
   hint: string | null
@@ -108,6 +110,7 @@ const status = (
   kind,
   label,
   tone,
+  face: null,
   reason: null,
   hint: null,
   stale: false,
@@ -143,6 +146,17 @@ function endedStatus(execution: PresenceExecution, now: number): RowStatus {
       !execution.live ||
       now - (execution.activity?.at ?? execution.lastActivityAt) >
         STALE_AFTER_SECONDS
+    const waiting = execution.runtimeSummary?.waiting?.reason
+    if (
+      waiting === 'quota' ||
+      waiting === 'approval' ||
+      waiting === 'input' ||
+      execution.stage === 'waiting'
+    )
+      return status('working', 'Waiting on you', 'bad', {
+        stale,
+        face: waiting === 'quota' ? 'out of quota' : null,
+      })
     return status('working', 'Working', 'live', { stale })
   }
   const { outcome, endReason } = execution
@@ -152,29 +166,33 @@ function endedStatus(execution: PresenceExecution, now: number): RowStatus {
   const work = didRealWork(execution, now)
   const report = execution.report
   if (execution.supersededBy && outcome !== 'completed')
-    return status('superseded', 'Taken over', 'muted', {
+    return status('superseded', 'Stopped', 'muted', {
+      face: 'taken over',
       reason: 'A later attempt took this work over.',
     })
   if (outcome === 'completed') {
-    if (report?.status === 'final') return status('done', 'Completed', 'good')
+    if (report?.status === 'final') return status('done', 'Done', 'good')
     return work
-      ? status('done-no-report', 'Completed', 'good')
-      : status('quiet', 'Completed', 'muted')
+      ? status('done-no-report', 'Done', 'good')
+      : status('quiet', 'Done', 'muted')
   }
   if (outcome === 'handed_off')
-    return status('done', 'Taken over', 'muted', {
+    return status('done', 'Stopped', 'muted', {
+      face: 'taken over',
       reason: 'Handed off to another worker.',
     })
   const launchFailed = isLaunchFailure(execution, reason, now)
   const stopped = (
     kind: RowStatusKind,
+    face: FaceReason | null,
     why: string,
     hint: string | null,
     tone: RowStatus['tone'] = 'muted'
-  ) => status(kind, 'Stopped', tone, { reason: why, hint, launchFailed })
+  ) => status(kind, 'Stopped', tone, { face, reason: why, hint, launchFailed })
   if (reason === 'auto-ended')
     return stopped(
       'quiet',
+      'lost',
       'Discontinued after going quiet.',
       'Start it again if the work is still needed.'
     )
@@ -182,6 +200,7 @@ function endedStatus(execution: PresenceExecution, now: number): RowStatus {
     const copy = END_REASON_COPY[reason]
     return stopped(
       launchFailed ? 'quiet' : 'attention',
+      faceReasonOf(reason, launchFailed),
       reasonLine(copy.label),
       copy.hint,
       launchFailed ? 'muted' : 'bad'
@@ -190,30 +209,75 @@ function endedStatus(execution: PresenceExecution, now: number): RowStatus {
   if (outcome === 'cancelled' || reason === 'canceled')
     return stopped(
       'quiet',
+      'cancelled',
       'Canceled before it finished.',
       'Start it again if the work is still needed.'
     )
   if (!work)
     return stopped(
       'quiet',
-      'Ended before doing any work.',
+      reason === 'lost' ? 'lost' : 'never started',
+      reason === 'lost'
+        ? reasonLine(END_REASON_COPY.lost.label)
+        : 'Ended before doing any work.',
       'Start it again if the work is still needed.'
     )
   if (report && report.status === 'final')
-    return status('done', 'Completed', 'good')
+    return status('done', 'Done', 'good')
+  if (reason === 'lost')
+    return stopped(
+      'attention',
+      'lost',
+      reasonLine(END_REASON_COPY.lost.label),
+      END_REASON_COPY.lost.hint,
+      'bad'
+    )
   if (outcome === 'failed')
     return stopped(
       'attention',
-      'Ended with an error.',
+      reason ? faceReasonOf(reason, false) : 'crashed',
+      reason && reason !== 'completed' && reason !== 'auto-ended'
+        ? reasonLine(END_REASON_COPY[reason].label)
+        : 'Ended with an error.',
       'Retry the work or open the session.',
       'bad'
     )
   // Ended with real work, no outcome and no report.
   return stopped(
     'done-no-report',
+    null,
     'Ended without a final report.',
     'Open the session to see what it did.'
   )
+}
+
+/**
+ * Every stored end reason folded into the fixed face vocabulary. Refusals at
+ * launch (sign-in, never connected) read as never started; a supervisor's
+ * time limit reads as cancelled; any other failure as crashed.
+ */
+export function faceReasonOf(
+  reason: StoredEndReason,
+  launchFailed: boolean
+): FaceReason | null {
+  switch (reason) {
+    case 'usage-limit':
+      return 'out of quota'
+    case 'lost':
+    case 'auto-ended':
+      return 'lost'
+    case 'canceled':
+    case 'timed-out':
+    case 'max-runtime':
+      return 'cancelled'
+    case 'auth':
+    case 'startup-timeout':
+      return 'never started'
+    case 'completed':
+      return null
+    default:
+      return launchFailed ? 'never started' : 'crashed'
+  }
 }
 
 export type RowGroup = 'live' | 'queued' | 'attention' | 'done' | 'quiet'

@@ -173,6 +173,7 @@ export const reports = (
     select: {
       id: true,
       executionId: true,
+      kind: true,
       status: true,
       result: true,
       title: true,

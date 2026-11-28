@@ -95,9 +95,7 @@ export function QuotaEnd({
       className="text-fg-muted flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-xs"
     >
       <FleetBadge tone="bad">Out of quota</FleetBadge>
-      {[bucket, reset].filter(Boolean).join(' · ') ||
-        execution.endReason?.detail ||
-        null}
+      {[bucket, reset].filter(Boolean).join(' · ') || null}
     </p>
   )
 }
