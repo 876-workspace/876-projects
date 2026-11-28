@@ -28,8 +28,8 @@ vi.mock('@/lib/clients/workspace', () => ({
 }))
 vi.mock('@/lib/clients/projects', () => ({
   projects: {
-    teams: {
-      addProjectCollaborator: mocks.addProjectCollaborator,
+    projectCollaborators: {
+      add: mocks.addProjectCollaborator,
     },
   },
 }))

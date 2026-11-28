@@ -300,6 +300,8 @@ describe('ModuleBookView', () => {
             kind: 'path',
             locator: 'src/fees.ts',
             symbolName: null,
+            symbolKind: null,
+            language: null,
             repositoryId: null,
           },
         },
@@ -310,7 +312,6 @@ describe('ModuleBookView', () => {
             id: 'swent_set',
             key: 'grace-days',
             name: 'Grace days',
-            kind: 'setting',
             summary: null,
           },
           setting: {

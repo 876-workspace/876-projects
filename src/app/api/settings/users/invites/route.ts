@@ -100,7 +100,7 @@ export async function POST(request: NextRequest) {
     if (existingMember) {
       const role = parsed.data.projectRole ?? 'editor'
       for (const projectId of projectIds) {
-        const added = await projects.teams.addProjectCollaborator(
+        const added = await projects.projectCollaborators.add(
           context.orgId,
           projectId,
           { membershipId: existingMember.id, role },

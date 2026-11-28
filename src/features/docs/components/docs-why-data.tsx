@@ -34,6 +34,7 @@ export async function DocsWhyData({
         object: 'projects.docs-why',
         ...why?.data,
         decisions: [...decisions.values()],
+        statements: why?.data?.statements ?? [],
         changedBy: why?.data?.changedBy ?? [],
       }}
       projectId={projectId}
