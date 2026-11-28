@@ -99,7 +99,11 @@ export function runtimeActivityView(
     health === 'blind' || health === 'degraded' || health === 'lost'
       ? TELEMETRY_LABELS[health]
       : null
-  const end = runtime.endClass ? END_CLASS_LABELS[runtime.endClass] : null
+  // Out of quota is said once, by the quota line beside this activity.
+  const end =
+    runtime.endClass && runtime.endClass !== 'quota'
+      ? END_CLASS_LABELS[runtime.endClass]
+      : null
   if (blind)
     return {
       notObservable: true,

@@ -32,6 +32,8 @@ export type PresenceExecution = {
   lastActivityAt: number
   state: PresenceState
   live: boolean
+  /** Launched but not started yet: no harness, telemetry or activity to show. */
+  queued?: boolean
   harnessName: string
   harnessIconKey: string | null
   modelName: string | null
@@ -122,7 +124,10 @@ export type PresenceCardModel = {
   attempts?: Run['attempts']
   runId?: string
   id: string
+  /** The Goal's name for an orchestrator, else the session's name. */
   title: string
+  /** The lead session's own name when the title is its Goal's. */
+  sessionTitle?: string | null
   issueKey: string | null
   projectName: string | null
   destination: string | null

@@ -282,6 +282,7 @@ const sessionSchema: z.ZodType<AgentSession> = z.lazy(() =>
       issueKey: z.string().nullable().default(null),
       runId: z.string().default(''),
       goalId: z.string().nullable().default(null),
+      goalName: z.string().nullable().optional(),
       title: z.string().default(''),
       stage: openEnum<AgentSessionStage>(),
       stageHistory: tolerantOptional(z.array(stageHistoryEntrySchema)),

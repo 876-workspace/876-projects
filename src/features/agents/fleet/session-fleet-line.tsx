@@ -95,14 +95,15 @@ export function QuotaEnd({
       className="text-fg-muted flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-xs"
     >
       <FleetBadge tone="bad">Out of quota</FleetBadge>
-      {[bucket, reset].filter(Boolean).join(' · ') ||
-        execution.endReason?.detail ||
-        null}
+      {[bucket, reset].filter(Boolean).join(' · ') || null}
     </p>
   )
 }
 
-/** Machine, provenance, stop-candidate flag, T3 thread and what the agent is doing, under one session. */
+/**
+ * Machine, stop-candidate flag, T3 thread and what the agent is doing, under
+ * one session. Provenance and data source ride only in the activity tooltip.
+ */
 export function SessionFleetLine({
   execution,
   now,
@@ -111,6 +112,8 @@ export function SessionFleetLine({
   now: number
 }) {
   const { machines, stoppable } = useFleetFacts()
+  // A queued worker has not started: nothing about it can be observed yet.
+  if (execution.queued) return null
   const machineId = execution.runtime?.machineId ?? null
   const provenance = sessionProvenance(execution.runtime?.authority)
   const reason = stoppable.get(execution.id)
@@ -118,27 +121,28 @@ export function SessionFleetLine({
   const hint = execution.runtime?.metadata?.environmentUrl
   const machine = machines.find((entry) => entry.id === machineId)
   const href = t3EnvironmentUrl(machine, typeof hint === 'string' ? hint : null)
+  const stopReason = reason && execution.state !== 'ended' ? reason : null
+  const showThread = Boolean(threadRef) || execution.runtime?.provider === 't3'
   return (
     <div data-testid="session-fleet-line" className="min-w-0 space-y-1.5">
-      <div className="flex min-w-0 flex-wrap items-center gap-1.5">
-        {machineId ? <MachineChip machineId={machineId} /> : null}
-        {execution.runtime ? (
-          <FleetBadge
-            tone={provenance === 'managed' ? 'info' : 'neutral'}
-            title={PROVENANCE_HINTS[provenance]}
-            data-testid="provenance-badge"
-          >
-            {PROVENANCE_LABELS[provenance]}
-          </FleetBadge>
-        ) : null}
-        {reason && execution.state !== 'ended' ? (
-          <StopCandidateBadge reason={reason} />
-        ) : null}
-        {threadRef || execution.runtime?.provider === 't3' ? (
-          <T3ThreadLink threadRef={threadRef} href={href} />
-        ) : null}
-      </div>
-      <RuntimeActivity execution={execution} now={now} />
+      {machine || stopReason || showThread ? (
+        <div className="flex min-w-0 flex-wrap items-center gap-1.5">
+          {machineId ? <MachineChip machineId={machineId} /> : null}
+          {stopReason ? <StopCandidateBadge reason={stopReason} /> : null}
+          {showThread ? (
+            <T3ThreadLink threadRef={threadRef} href={href} />
+          ) : null}
+        </div>
+      ) : null}
+      <RuntimeActivity
+        execution={execution}
+        now={now}
+        provenance={
+          execution.runtime
+            ? `${PROVENANCE_LABELS[provenance]}: ${PROVENANCE_HINTS[provenance]}`
+            : null
+        }
+      />
       <QuotaEnd execution={execution} now={now} />
     </div>
   )

@@ -88,6 +88,8 @@ export interface AgentSession {
   issueKey: string | null
   runId: string
   goalId: string | null
+  /** Name of the Issue's Goal, when it has one. */
+  goalName?: string | null
   title: string
   stage: AgentSessionStage
   /** Recorded transitions in order; older sessions may have no recorded history. */

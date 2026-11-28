@@ -86,6 +86,9 @@ const firstMatch = (patterns: readonly [RegExp, string][], value: string) =>
 export const isGenericAgentName = (value: string | null | undefined) =>
   !value || GENERIC.test(value.trim())
 
+/** Harness name when none was reported; never shown on a queued row. */
+export const UNKNOWN_HARNESS = 'Unknown harness'
+
 export function resolvePresenceIdentity({
   harness,
   model,
@@ -103,7 +106,7 @@ export function resolvePresenceIdentity({
   const harnessIconKey =
     resolveBrandIcon(`harnesses/${harnessKey}`)?.iconKey ?? base.harness.iconKey
   const harnessName = !rawHarness
-    ? 'Unknown harness'
+    ? UNKNOWN_HARNESS
     : (harnessLabels[harnessKey] ??
       (base.harness.iconKey
         ? base.harness.name

@@ -30,6 +30,8 @@ import {
   countExecutionStageEvents,
   readRunMilestones,
   readRunAttempts,
+  expirePendingAccessRequests,
+  isTerminalExecutionStatus,
 } from '../delivery/index.js'
 import { createIssueInTransaction, resolveIssue } from '../issues/index.js'
 import { recordEndCheckpointSafely } from '../plans/index.js'
@@ -548,7 +550,8 @@ async function treeWithReports(
   const accessRequests = await repository.accessRequests(
     tx,
     tenantId,
-    executionIds
+    executionIds,
+    now()
   )
   const events = await listExecutionStageEvents(tx, tenantId, executionIds)
   const runtimeInputs = await loadRuntimeInputs(tx, tenantId, executionIds)
@@ -600,7 +603,9 @@ async function treeWithReports(
           status: report.status,
           result: report.result,
           title: report.title,
-          summary: report.summary ?? null,
+          // A synthetic recovery report speaks for 876, not the worker: its
+          // summary is never the session's subtitle (PROJ-214).
+          summary: report.kind === 'recovery' ? null : (report.summary ?? null),
           submittedAt: new Date(
             Number(report.submittedAt) * 1000
           ).toISOString(),
@@ -610,16 +615,46 @@ async function treeWithReports(
     histories,
     runtimeInputs
   )
+  const terminalExecutionIds = new Set<string>()
+  for (const row of rows) {
+    if (
+      row.finishedAt !== null ||
+      row.sessionOutcome !== null ||
+      isTerminalExecutionStatus(row.status)
+    ) {
+      terminalExecutionIds.add(row.id)
+    }
+  }
+  const collectEndedSessions = (sessions: AgentSession[]) => {
+    for (const session of sessions) {
+      if (session.state === 'ended') terminalExecutionIds.add(session.id)
+      collectEndedSessions(session.children ?? [])
+    }
+  }
+  collectEndedSessions(tree)
+  const isStalePendingRequest = (request: (typeof accessRequests)[number]) =>
+    request.status === 'pending' &&
+    (terminalExecutionIds.has(request.executionId) ||
+      request.executionTerminal === true ||
+      request.tokenExpired === true)
   const attach = (sessions: AgentSession[]) => {
     for (const session of sessions) {
       session.accessRequests = accessRequests
         .filter(
           (request) =>
-            request.executionId === session.id ||
-            (request.parentExecutionId === session.id &&
-              request.status === 'pending')
+            !isStalePendingRequest(request) &&
+            (request.executionId === session.id ||
+              (request.parentExecutionId === session.id &&
+                request.status === 'pending'))
         )
-        .map(({ parentExecutionId: _parentExecutionId, ...request }) => request)
+        .map(
+          ({
+            parentExecutionId: _parentExecutionId,
+            tokenExpired: _tokenExpired,
+            executionTerminal: _executionTerminal,
+            ...request
+          }) => request
+        )
       session.milestones = milestones.get(session.runId) ?? []
       session.attempts = attempts.get(session.runId) ?? []
       // Progress is only a live signal: ended sessions have outcome, and a
@@ -1559,6 +1594,7 @@ export async function end(
         updatedAt: timestamp,
       },
     })
+    await expirePendingAccessRequests(tx, tenantId, [id], timestamp)
     const taskStatus = outcome === 'completed' ? 'completed' : 'skipped'
     await tx.runTask.updateMany({
       where: {

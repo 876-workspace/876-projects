@@ -420,4 +420,52 @@ describe('agent session resource', () => {
     expect(broken.data).toBeNull()
     expect(broken.error?.code).toBe('projects/invalid-response')
   })
+  it('accepts expired access request status on both session reads and delegation access request reads', async () => {
+    fetch.mockResolvedValueOnce(
+      response({
+        ...session,
+        accessRequests: [
+          {
+            id: 'dlar_1',
+            executionId: 'session',
+            issueId: 'issue-2',
+            capability: 'issue.read',
+            reason: 'Needed context',
+            status: 'expired',
+          },
+        ],
+      })
+    )
+    const retrieved = await client.agentSessions.retrieve('org', 'session')
+    expect(retrieved.error).toBeNull()
+    expect(retrieved.data?.accessRequests).toEqual([
+      expect.objectContaining({ id: 'dlar_1', status: 'expired' }),
+    ])
+
+    fetch.mockResolvedValueOnce(
+      response({
+        id: 'dlar_1',
+        executionId: 'child',
+        parentExecutionId: 'root',
+        issueId: 'issue-2',
+        capability: 'issue.read',
+        access: 'read',
+        reason: 'Needed context',
+        status: 'expired',
+        decisionReason: null,
+        createdAt: 1700000000,
+        decidedAt: 1700000500,
+      })
+    )
+    const request = await client.delivery.delegation.getAccessRequest(
+      'org',
+      'dlar_1'
+    )
+    expect(request.error).toBeNull()
+    expect(request.data).toMatchObject({
+      id: 'dlar_1',
+      status: 'expired',
+      decidedAt: 1700000500,
+    })
+  })
 })

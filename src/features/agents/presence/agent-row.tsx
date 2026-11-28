@@ -4,7 +4,8 @@ import type { CSSProperties, ReactNode } from 'react'
 import { resolveBrandAccent } from '@876/projects/shared/ai-branding/accent'
 import { cn } from '@/lib/utils'
 import { formatCompactRelativeTime } from '@/features/agents/polling/relative-time'
-import { SessionFleetLine } from '@/features/agents/fleet/session-fleet-line'
+import { UNKNOWN_HARNESS } from './identity'
+import { identityLine, shortName } from './row-face'
 import type { PresenceExecution } from './types'
 import {
   formatReasoningEffortLabel,
@@ -70,29 +71,25 @@ function capitalizeRole(role: string): string {
   return `${words[0]?.toLocaleUpperCase()}${words.slice(1)}`
 }
 
-/** Secondary line parts: model, harness, role. Never raw ids. */
-export function agentMetaParts(execution: PresenceExecution): string[] {
-  // Implementing is the default for a worker, so only other roles are worth
-  // the space. Effort reads as text here; the lead card keeps its chip.
-  return [
-    execution.modelName,
-    execution.harnessName,
-    meaningfulRole(execution.role) ? capitalizeRole(execution.role!) : null,
-    execution.reasoning,
-  ].filter((part): part is string => Boolean(part))
-}
+/** A queued worker has no harness yet; saying "Unknown harness" is noise. */
+const shownHarness = (execution: PresenceExecution) =>
+  execution.queued && execution.harnessName === UNKNOWN_HARNESS
+    ? null
+    : execution.harnessName
 
 export function agentChipLabel(
   execution: PresenceExecution,
   now: number
 ): string {
-  const state = execution.live
-    ? 'Live'
-    : `Last active ${formatCompactRelativeTime(execution.lastActivityAt, now)}`
+  const state = execution.queued
+    ? 'Queued'
+    : execution.live
+      ? 'Live'
+      : `Last active ${formatCompactRelativeTime(execution.lastActivityAt, now)}`
   return [
     execution.title,
     execution.modelName,
-    execution.harnessName,
+    shownHarness(execution),
     execution.reasoning,
     state,
   ]
@@ -150,7 +147,10 @@ export function AgentAvatar({
   const main = execution.harnessIconKey ?? execution.modelIconKey
   const text =
     label ??
-    [execution.modelName, execution.harnessName].filter(Boolean).join(' · ')
+    ([execution.modelName, shownHarness(execution)]
+      .filter(Boolean)
+      .join(' · ') ||
+      'Queued agent')
   return (
     <span
       role="img"
@@ -230,10 +230,15 @@ export function AgentIdentity({
   )
 }
 
+/** A row's face name: its Brief or Issue title, shortened. Never the live activity. */
+export function rowName(execution: PresenceExecution): string {
+  return shortName(execution.stableTitle ?? execution.title)
+}
+
 /**
- * One worker: brand avatar beside the headline (the agent's descriptive name,
- * wrapping up to two lines), a quiet summary, and one small metadata line
- * with model, harness, role and effort.
+ * One worker's face: brand avatar beside its short name (up to two lines) and
+ * one identity line, model · harness · effort. Summary, role, machine and
+ * telemetry belong to the row's Details, never here.
  */
 export function AgentRow({
   execution,
@@ -249,8 +254,8 @@ export function AgentRow({
   /** Replaces the plain title text, e.g. a link; it may wrap. */
   titleNode?: ReactNode
 }) {
-  const meta = agentMetaParts(execution).join(' · ')
-  const summary = execution.summary?.trim()
+  const meta = identityLine(execution, UNKNOWN_HARNESS)
+  const name = rowName(execution)
   return (
     <div
       data-testid="agent-identity"
@@ -262,32 +267,24 @@ export function AgentRow({
       <div className="min-w-0 space-y-1">
         <p
           data-testid="worker-title"
-          title={execution.title}
+          title={execution.stableTitle ?? execution.title}
           className={cn(
             'text-fg line-clamp-2 min-w-0 font-medium [overflow-wrap:anywhere]',
             execution.live && 'live-delivery-text-pulse',
             size === 'md' ? 'text-base leading-6' : 'text-sm leading-[18px]'
           )}
         >
-          {titleNode ?? execution.title}
+          {titleNode ?? name}
         </p>
-        {summary ? (
+        {meta ? (
           <p
-            data-testid="worker-summary"
-            title={summary}
-            className="text-fg-muted line-clamp-2 text-xs leading-[18px] [overflow-wrap:anywhere]"
+            data-testid="worker-meta"
+            title={meta}
+            className="text-fg-muted min-w-0 text-xs [overflow-wrap:anywhere]"
           >
-            {summary}
+            {meta}
           </p>
         ) : null}
-        <p
-          data-testid="worker-meta"
-          title={meta}
-          className="text-fg-muted min-w-0 text-xs [overflow-wrap:anywhere]"
-        >
-          {meta}
-        </p>
-        <SessionFleetLine execution={execution} now={now} />
       </div>
       {trailing}
     </div>

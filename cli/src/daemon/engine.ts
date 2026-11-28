@@ -12,6 +12,7 @@ import type {
   WatchRegisterParams,
 } from '@876/projects/agent-daemon'
 import { formatEndReason } from '@876/projects/agent-end-reason'
+import { classifyEndFace, endFaceSummary } from './end-face.js'
 import {
   parseNativeRef,
   processStartTime,
@@ -2901,8 +2902,12 @@ export class Engine {
           ? `${baseEndDetail} ${leftoverNote}`
           : leftoverNote
         : baseEndDetail
+      // The live view shows only this fixed reason and reset time; the raw
+      // end text stays in endDetail for Details (PROJ-214).
+      const endFace = classifyEndFace(classification)
       const metadata: Record<string, unknown> = {
         ...(artifacts ?? {}),
+        ...(endFace ? { endFace } : {}),
         ...(leftoverProcesses?.length
           ? {
               leftoverProcessesStopped: leftoverProcesses,
@@ -2964,9 +2969,14 @@ export class Engine {
           kind: 'end-session',
           body: {
             outcome: classification.outcome,
-            summary: classification.endReason
-              ? formatEndReason(classification.endReason, finalEndDetail)
-              : (leftoverNote ?? 'Process ended'),
+            summary:
+              endFace &&
+              (classification.endReason === 'usage-limit' ||
+                classification.endReason === 'auth')
+                ? endFaceSummary(endFace)
+                : classification.endReason
+                  ? formatEndReason(classification.endReason, finalEndDetail)
+                  : (leftoverNote ?? 'Process ended'),
             ...(classification.endReason
               ? { endReason: classification.endReason }
               : {}),
