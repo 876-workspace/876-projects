@@ -681,6 +681,20 @@ type StartContext = {
   issue: { id: string } | null
   state: { id: string; key: string } | null
   type: { id: string; key: string } | null
+  /** The resolved Goal (input is a key or id); only ever fills an Issue with none. */
+  goalId?: string
+}
+/** Fill an existing Issue's empty Goal; a Goal already set is never replaced. */
+async function adoptGoalForExistingIssue(
+  tx: Prisma.TransactionClient,
+  tenantId: string,
+  context: StartContext
+): Promise<void> {
+  if (!context.issue || !context.goalId) return
+  await tx.issue.updateMany({
+    where: { tenantId, id: context.issue.id, goalId: null },
+    data: { goalId: context.goalId },
+  })
 }
 /** Catalogue and parent-less lookups need no atomicity; keep them off the transaction clock. */
 async function startContext(
@@ -709,7 +723,8 @@ async function startContext(
   if (input.issueKey && !found.issue)
     return fail('agent-sessions/issue-not-found', { param: 'issueKey' })
   const { project, issue, state, type } = found
-  if (issue) return { project, issue, state: null, type: null }
+  const goalId = found.goal?.id
+  if (issue) return { project, issue, state: null, type: null, goalId }
   if (!state || !type)
     return fail('projects/invalid-request', {
       param: !state ? 'workflowState' : 'workItemType',
@@ -720,7 +735,7 @@ async function startContext(
         ? 'Project has no default workflow state.'
         : 'Project has no default work item type.',
     })
-  return { project, issue: null, state, type }
+  return { project, issue: null, state, type, goalId }
 }
 function sessionWebUrl(id: string): string {
   const origin =
@@ -1011,7 +1026,7 @@ async function createRootSessionFromContext(
         projectId: project.id,
         title: options.title,
         description: options.summary ?? null,
-        goalId: options.goalId ?? null,
+        goalId: context.goalId ?? null,
         status: state!.key,
         workflowStateId: state!.id,
         typeKey: type!.key,
@@ -1024,6 +1039,7 @@ async function createRootSessionFromContext(
       { type: 'agent' }
     )
   }
+  await adoptGoalForExistingIssue(tx, tenantId, context)
   const runId = await ensureActiveRunForSession(tx, tenantId, {
     projectId: project.id,
     issueId: issue.id,
@@ -1234,7 +1250,7 @@ export async function start(
             projectId: project.id,
             title: input.title,
             description: input.summary ?? null,
-            goalId: input.goalId ?? null,
+            goalId: context.goalId ?? null,
             status: state!.key,
             workflowStateId: state!.id,
             typeKey: type!.key,
@@ -1247,6 +1263,7 @@ export async function start(
           { type: 'agent' }
         )
       }
+      await adoptGoalForExistingIssue(tx, tenantId, context)
       runId = await ensureActiveRunForSession(tx, tenantId, {
         projectId: project.id,
         issueId: issue.id,

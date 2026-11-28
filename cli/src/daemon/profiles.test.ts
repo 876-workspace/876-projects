@@ -17,6 +17,7 @@ import {
   type LaunchProfileEntry,
   ProfileResolutionError,
   type LaunchProfilesConfig,
+  withProfileIdentity,
 } from './profiles.js'
 
 describe('profiles configuration and resolution', () => {
@@ -350,5 +351,29 @@ describe('profiles configuration and resolution', () => {
       })
       expect(result.profileName).toBe('deep')
     })
+  })
+})
+
+describe('withProfileIdentity', () => {
+  const profiles = {
+    'agy1-neon': { harness: 'agy', model: 'gemini-4-neon-high', effort: 'high' },
+  } as unknown as Record<string, LaunchProfileEntry>
+
+  it('fills harness, model and effort from the named profile', () => {
+    expect(withProfileIdentity({ profile: 'agy1-neon' }, profiles)).toEqual({
+      profile: 'agy1-neon',
+      harness: 'agy',
+      model: 'gemini-4-neon-high',
+      effort: 'high',
+    })
+  })
+
+  it('keeps explicit flags and unknown profiles unchanged', () => {
+    expect(
+      withProfileIdentity({ profile: 'agy1-neon', effort: 'low' }, profiles)
+        ?.effort
+    ).toBe('low')
+    const unknown = { profile: 'nope' }
+    expect(withProfileIdentity(unknown, profiles)).toBe(unknown)
   })
 })

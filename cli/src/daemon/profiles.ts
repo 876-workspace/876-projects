@@ -139,6 +139,29 @@ export async function getProfile(
   return config.profiles[name] ?? null
 }
 
+/**
+ * A delegation names a profile; queue it with the profile's harness, model and
+ * effort too, so the live view can name the worker before it starts. The
+ * profile still decides the route; explicit flags are never overwritten.
+ */
+export function withProfileIdentity<
+  T extends { profile?: string; harness?: string; model?: string; effort?: string },
+>(
+  target: T | undefined,
+  profiles: Record<string, LaunchProfileEntry>
+): T | undefined {
+  const entry = target?.profile ? profiles[target.profile] : undefined
+  if (!target || !entry) return target
+  return {
+    ...target,
+    harness: target.harness ?? entry.harness,
+    model: target.model ?? entry.model,
+    ...(target.effort ?? entry.effort
+      ? { effort: target.effort ?? entry.effort }
+      : {}),
+  }
+}
+
 export function checkStandardAccessWarning(
   entry: Pick<LaunchProfileEntry, 'harness' | 'access' | 'runtime'>
 ): string | null {

@@ -204,7 +204,7 @@ const tx = {
   $queryRaw: vi.fn(),
   project: { findFirst: vi.fn() },
   goal: { findFirst: vi.fn() },
-  issue: { findFirst: vi.fn() },
+  issue: { findFirst: vi.fn(), updateMany: vi.fn() },
   issueEvent: { create: vi.fn() },
   workflowState: { findFirst: vi.fn() },
   workItemType: { findFirst: vi.fn() },
@@ -1658,6 +1658,26 @@ describe('session activity', () => {
       tx
     )
     expect(result.data?.session.runId).toBe('run_existing')
+  })
+
+  it('gives an existing Issue the requested Goal only when it has none', async () => {
+    mocks.startLookups.mockResolvedValueOnce({
+      project: { id: 'project' },
+      goal: { id: 'goal_1' },
+      issue: { id: 'issue' },
+      state: null,
+      type: null,
+    })
+    const result = await service.start('org', {
+      title: 'Orchestrate',
+      issueKey: 'PRJ-1',
+      goalId: 'goal-key',
+    })
+    expect(result.error).toBeNull()
+    expect(tx.issue.updateMany).toHaveBeenCalledWith({
+      where: { tenantId: 'tenant', id: 'issue', goalId: null },
+      data: { goalId: 'goal_1' },
+    })
   })
 
   it('returns issue-not-found rather than project-required when only an unknown issueKey is passed', async () => {
