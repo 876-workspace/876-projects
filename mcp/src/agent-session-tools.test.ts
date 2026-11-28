@@ -430,6 +430,31 @@ describe('agent sessions', () => {
       await s.close()
     }
   })
+  it('passes task statuses given on start through', async () => {
+    const s = await setup()
+    try {
+      const root = await callOperation(s.registry, 'session.start', {
+        title: 'Build it',
+        project: 'PRJ',
+        tasks: [
+          { title: 'One', status: 'done' },
+          { title: 'Two' },
+        ],
+      })
+      expect(root.isError).toBeFalsy()
+      expect(s.start).toHaveBeenCalledWith(
+        config.organizationId,
+        expect.objectContaining({
+          tasks: [
+            { title: 'One', status: 'done' },
+            { title: 'Two', status: 'pending' },
+          ],
+        })
+      )
+    } finally {
+      await s.close()
+    }
+  })
   it('starts roots, pre-creates children, credits explicit sessions and clears only the current root', async () => {
     const s = await setup()
     try {

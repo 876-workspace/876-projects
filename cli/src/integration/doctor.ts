@@ -40,6 +40,7 @@ import { findMcpRepoRoot, mcpDotEnvMismatches } from './mcp-connection.js'
 import {
   detectTargets,
   hasHooks,
+  staleHooks,
   hasMcpEntry,
   mcpEntryProblem,
 } from './setup.js'
@@ -261,6 +262,13 @@ export async function runDoctor(
         ok,
         detail: ok ? 'present' : 'missing; run eight76 setup',
       })
+      const stale = staleHooks(target.id as HookHarness, hooks)
+      if (stale.length)
+        checks.push({
+          name: `${target.id} hook matchers`,
+          ok: false,
+          detail: `matcher names a retired tool (${stale.join(', ')}); run eight76 setup to rewrite it`,
+        })
     }
   }
   if (options?.cwd) {

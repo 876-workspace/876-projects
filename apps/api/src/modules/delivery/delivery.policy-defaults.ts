@@ -5,7 +5,7 @@ export const DEVELOPMENT_POLICY_DEFAULTS = {
   // terminate implementation.
   trackingMode: 'standard',
   planPolicy: 'on-demand',
-  nativeTaskSync: false,
+  nativeTaskSync: true,
   briefPolicy: 'delegated-only',
   reportPolicy: 'all-executions',
   verificationPolicy: 'recommended',

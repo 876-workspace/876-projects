@@ -1343,11 +1343,34 @@ export async function start(
     })
     // A fresh execution has no prior tasks: insert the plan in two batches
     // (the Run is already locked by the execution insert above).
-    const plan = input.plan ?? []
+    const plan = input.tasks?.length
+      ? input.tasks
+      : (input.plan ?? []).map((title) => ({
+          title,
+          status: 'pending' as const,
+        }))
     if (plan.length) {
       const taskIds = plan.map(() => generateId('runTask'))
+      let activeSeen = false
+      const states = plan.map((entry) => {
+        // Only the first in-progress step stays active, as in replaceTasks.
+        const status =
+          entry.status === 'done'
+            ? 'completed'
+            : entry.status === 'in_progress'
+              ? activeSeen
+                ? 'pending'
+                : ((activeSeen = true), 'in-progress')
+              : entry.status
+        return {
+          status,
+          startedAt:
+            status === 'in-progress' || status === 'completed' ? timestamp : null,
+          completedAt: status === 'completed' ? timestamp : null,
+        }
+      })
       await tx.runTask.createMany({
-        data: plan.map((title, position) => ({
+        data: plan.map(({ title }, position) => ({
           id: taskIds[position],
           tenantId,
           projectId: projectId!,
@@ -1358,7 +1381,7 @@ export async function start(
           key: null,
           title,
           description: '',
-          status: 'pending',
+          status: states[position]!.status,
           position,
           priority: 'none',
           origin: 'projects',
@@ -1367,8 +1390,8 @@ export async function start(
           createdByExecutionId: id,
           assignedExecutionId: id,
           blockingReason: null,
-          startedAt: null,
-          completedAt: null,
+          startedAt: states[position]!.startedAt,
+          completedAt: states[position]!.completedAt,
           canceledAt: null,
           revision: 1,
           createdAt: timestamp,
@@ -1376,15 +1399,15 @@ export async function start(
         })),
       })
       await tx.runTaskAttempt.createMany({
-        data: taskIds.map((taskId) => ({
+        data: taskIds.map((taskId, position) => ({
           id: generateId('runTaskAttempt'),
           tenantId,
           taskId,
           runId: runId!,
           executionId: id,
-          status: 'pending',
-          startedAt: null,
-          completedAt: null,
+          status: states[position]!.status,
+          startedAt: states[position]!.startedAt,
+          completedAt: states[position]!.completedAt,
           failureReason: null,
           sourceRef: null,
           attemptNumber: 1,

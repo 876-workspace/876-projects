@@ -726,6 +726,31 @@ describe('agent sessions', () => {
         ?.stageHistory
     ).toEqual(ended.data?.stageHistory)
   })
+  it('root start keeps the statuses given with tasks', async () => {
+    const result = await service.start('org', {
+      projectKey: 'PRJ',
+      title: 'Build API',
+      tasks: [
+        { title: 'Done step', status: 'done' },
+        { title: 'Active step', status: 'in_progress' },
+        { title: 'Later step', status: 'pending' },
+      ],
+    })
+    expect(result.error).toBeNull()
+    const rows = tx.runTask.createMany.mock.calls.at(-1)![0].data
+    expect(rows.map((row: { status: string }) => row.status)).toEqual([
+      'completed',
+      'in-progress',
+      'pending',
+    ])
+    expect(rows[0].completedAt).not.toBeNull()
+    expect(rows[2].completedAt).toBeNull()
+    expect(
+      tx.runTaskAttempt.createMany.mock.calls
+        .at(-1)![0]
+        .data.map((row: { status: string }) => row.status)
+    ).toEqual(['completed', 'in-progress', 'pending'])
+  })
   it('root start creates a new issue, numbered run, execution and assigned tasks in one transaction', async () => {
     const result = await service.start('org', {
       projectKey: 'PRJ',
