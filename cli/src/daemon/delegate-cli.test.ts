@@ -180,7 +180,7 @@ describe('eight76 delegate CLI', () => {
     expect(code).toBe(0)
     const output = out.lines.join('\n')
     expect(output).toContain(
-      'Started claude (claude, default) on Brief PRJ-B100 as task agex_child_cli.'
+      'Started claude (claude, sonnet) on Brief PRJ-B100 as task agex_child_cli.'
     )
     expect(output).toContain('You will get a notice when it finishes')
     expect(fakeClient.call).toHaveBeenCalledWith(
