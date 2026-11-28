@@ -36,6 +36,8 @@ import {
   addProfile,
   checkMissingAccountWarning,
   launchProfileEntrySchema,
+  listProfiles,
+  withProfileIdentity,
   readProfilesConfig,
   removeProfile,
   type LaunchProfileEntry,
@@ -818,7 +820,7 @@ export async function commandDelegate(
     env.homeDir,
     flagValue(args, '--parent')
   )
-  const target =
+  const rawTarget =
     profile || harness || model || effort
       ? {
           ...(profile ? { profile } : {}),
@@ -827,6 +829,10 @@ export async function commandDelegate(
           ...(effort ? { effort } : {}),
         }
       : undefined
+  const target = withProfileIdentity(
+    rawTarget,
+    profile ? await listProfiles(env).catch(() => ({})) : {}
+  )
 
   const request = {
     task,

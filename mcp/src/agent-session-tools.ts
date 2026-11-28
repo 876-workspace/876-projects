@@ -540,7 +540,7 @@ export function registerAgentSessionTools(
     stage: 'Current work stage.',
     project: 'Project key or id.',
     issue: 'Existing issue named by the user.',
-    goal: 'Goal id.',
+    goal: 'Goal key or id; sets the Issue Goal when it has none.',
     parent: 'On start: session id of the agent that launched you.',
     model: 'Reported model.',
     reasoningEffort: 'Reported reasoning effort.',

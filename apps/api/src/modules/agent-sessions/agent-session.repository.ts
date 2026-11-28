@@ -785,7 +785,12 @@ export async function startLookups(
   const [goal, issue, state, type] = await Promise.all([
     input.goalId
       ? prisma.goal.findFirst({
-          where: { tenantId, projectId: project.id, id: input.goalId },
+          where: {
+            tenantId,
+            projectId: project.id,
+            deletedAt: null,
+            OR: [{ id: input.goalId }, { key: input.goalId }],
+          },
           select: { id: true },
         })
       : null,
