@@ -202,6 +202,7 @@ let events: {
 }[]
 const tx = {
   $queryRaw: vi.fn(),
+  $executeRaw: vi.fn(),
   project: { findFirst: vi.fn() },
   goal: { findFirst: vi.fn() },
   issue: { findFirst: vi.fn(), updateMany: vi.fn() },
@@ -1790,6 +1791,89 @@ describe('session activity', () => {
     })
     expect(updated.error).toBeNull()
     expect(updated.data?.state).toBe('active')
+  })
+
+  describe('unplanned hook sessions', () => {
+    let standing: { id: string } | null
+    beforeEach(() => {
+      standing = null
+      tx.issue.findFirst.mockImplementation(({ where }) =>
+        where.creatorActorId === 'agent-sessions:standing' ? standing : { id: 'issue' }
+      )
+      mocks.issue.mockImplementation((_tx, _params, actor) => {
+        if (actor.id === 'agent-sessions:standing') standing = { id: 'standing' }
+        return { id: standing?.id ?? 'issue-new' }
+      })
+      mocks.findOpenRunByIssue.mockImplementation((_tx, _t, issueId) =>
+        issueId === 'standing'
+          ? { id: 'run-standing', status: 'implementing', startedAt: 1n }
+          : null
+      )
+    })
+
+    it('shares one standing Issue and Run across unplanned starts', async () => {
+      const first = await service.start('org', {
+        title: 'Claude Code session',
+        projectKey: 'PRJ',
+        unplanned: true,
+        nativeRef: 'claude-code:a',
+      })
+      const second = await service.start('org', {
+        title: 'Claude Code session',
+        projectKey: 'PRJ',
+        unplanned: true,
+        nativeRef: 'claude-code:b',
+      })
+      expect(first.error).toBeNull()
+      expect(second.error).toBeNull()
+      expect(mocks.issue).toHaveBeenCalledTimes(1)
+      expect(mocks.issue).toHaveBeenCalledWith(
+        tx,
+        expect.objectContaining({
+          title: 'Agent sessions without an Issue',
+        }),
+        { type: 'agent', id: 'agent-sessions:standing' }
+      )
+      expect(mocks.run).toHaveBeenCalledTimes(1)
+      expect(tx.$executeRaw).toHaveBeenCalledTimes(2)
+    })
+
+    it('moves the live unplanned session to the real Issue without a duplicate', async () => {
+      rows.push(
+        row('unplanned', {
+          nativeRef: 'claude-code:a',
+          runId: 'run-standing',
+          run: {
+            id: 'run-standing',
+            steps: [],
+            projectId: 'project',
+            issueId: 'standing',
+            issue: { id: 'standing', identifier: 'PRJ-1', goalId: null },
+          },
+        })
+      )
+      standing = { id: 'standing' }
+      tx.issue.findFirst.mockImplementation(({ where }) =>
+        where.creatorActorId === 'agent-sessions:standing'
+          ? where.id === 'standing' || !where.id
+            ? standing
+            : null
+          : { id: 'issue' }
+      )
+      const result = await service.start('org', {
+        title: 'Real work',
+        issueKey: 'PRJ-9',
+        nativeRef: 'claude-code:a',
+      })
+      expect(result.error).toBeNull()
+      expect(result.data?.session.id).toBe('unplanned')
+      expect(mocks.execution).not.toHaveBeenCalled()
+      expect(tx.execution.update).toHaveBeenCalledWith({
+        where: { id: 'unplanned' },
+        data: expect.objectContaining({ sessionTitle: 'Real work' }),
+      })
+      expect(rows.filter((r) => r.finishedAt === null)).toHaveLength(1)
+    })
   })
 
   it('records identity and refreshes server activity + observed heartbeat when resuming by nativeRef', async () => {

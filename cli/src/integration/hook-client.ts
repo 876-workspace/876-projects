@@ -40,6 +40,7 @@ export interface HookSessionApi {
     parent?: AgentSessionParentInput
     nativeRef?: string
     briefId?: string
+    unplanned?: boolean
     identity?: HookIdentity
     threadRef?: string
     runRef?: string

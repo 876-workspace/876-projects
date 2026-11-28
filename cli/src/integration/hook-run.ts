@@ -696,7 +696,8 @@ async function handle(
   const ensureSession = async (
     title: string,
     parent?: AgentSessionParentInput,
-    plan?: string[]
+    plan?: string[],
+    unplanned = false
   ): Promise<string | undefined> => {
     if (state.sessionId || !api) return
     // Scoped delegated hooks must only update their launcher-created execution.
@@ -735,6 +736,7 @@ async function handle(
           title: title.slice(0, 200),
           ...(plan ? { plan, stage: 'planning' as const } : {}),
           nativeRef: ownRef,
+          ...(unplanned ? { unplanned: true } : {}),
           ...(deps.env.PROJECTS_BRIEF_ID
             ? { briefId: deps.env.PROJECTS_BRIEF_ID }
             : {}),
@@ -1029,6 +1031,36 @@ async function handle(
       // Prompt text is private chat content; never publish it as a title.
       // Guidance is injected at session start only; prompts count as activity
       // and carry unseen notices when the session delegates.
+      // A Claude Code session with no Execution appears from its first
+      // prompt, on the project's standing Issue, so chats never create Issues.
+      if (
+        harness === 'claude-code' &&
+        api &&
+        !state.sessionId &&
+        !state.parentNativeId &&
+        !deps.env.PROJECTS_DELEGATION_TOKEN &&
+        !deps.env.PROJECTS_EXECUTION_ID
+      ) {
+        await tolerate876(
+          homeDir,
+          'ensureSession',
+          () => ensureSession('Claude Code session', undefined, undefined, true),
+          undefined
+        )
+        const startTime = harnessPid ? await processStartTime(harnessPid) : null
+        if (state.sessionId && harnessPid && startTime) {
+          const t3 = await detectT3()
+          await watchWithDaemon(deps, {
+            pid: harnessPid,
+            startTime,
+            nativeRef: ownRef,
+            cwd: deps.env.PWD ?? process.cwd(),
+            executionId: state.sessionId,
+            ...(t3.t3Thread ? { t3Thread: true } : {}),
+            ...(t3.threadRef ? { threadRef: t3.threadRef } : {}),
+          })
+        }
+      }
       if (state.sessionId && api)
         await touch(
           state.sessionId,

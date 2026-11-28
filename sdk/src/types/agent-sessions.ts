@@ -280,6 +280,8 @@ export interface StartAgentSessionInput {
   parent?: AgentSessionParentInput // child session: nests under parent
   nativeRef?: string // <harness>:<nativeSessionId>[#<agentId>]
   briefId?: string // starts child as an attempt on this Brief
+  /** Hooks only: with no issueKey, join the project's standing "Agent sessions without an Issue" Issue. */
+  unplanned?: boolean
   summary?: string // optional Issue description lead
   threadRef?: string
   runRef?: string
