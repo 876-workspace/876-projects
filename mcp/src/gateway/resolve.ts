@@ -88,7 +88,11 @@ export function withNotAuthorizedText(
   resource: string,
   ref?: string
 ): CallToolResult {
-  if (!isUnauthorized(result)) return result
+  if (
+    !isUnauthorized(result) ||
+    errorCodeOf(result) === 'auth/missing-caller-identity'
+  )
+    return result
   const text = notAuthorized(action, resource, ref, errorMessage(result))
   return {
     ...result,

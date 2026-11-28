@@ -1,6 +1,7 @@
 import { chmod, mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { writeState } from '@876/projects/agent-session-state'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { runCli, type CliOutput } from '../cli.js'
 import type { HostEnvironment } from '../env.js'
@@ -46,6 +47,9 @@ describe('eight76 delegate CLI', () => {
   let fakeApi: {
     organizationId: string
     projects: {
+      agentSessions: {
+        retrieve: ReturnType<typeof vi.fn>
+      }
       delivery: {
         delegations: {
           create: ReturnType<typeof vi.fn>
@@ -79,6 +83,7 @@ describe('eight76 delegate CLI', () => {
     fakeApi = {
       organizationId: 'org_test',
       projects: {
+        agentSessions: { retrieve: vi.fn() },
         delivery: {
           delegations: {
             create: vi.fn(),
@@ -95,6 +100,7 @@ describe('eight76 delegate CLI', () => {
   afterEach(async () => {
     delete process.env.PROJECTS_EXECUTION_ID
     delete process.env.PROJECTS_PARENT_EXECUTION_ID
+    vi.unstubAllEnvs()
     await rm(tempHome, { recursive: true, force: true })
   })
 
@@ -185,6 +191,77 @@ describe('eight76 delegate CLI', () => {
       expect.any(Number)
     )
   })
+
+  it.each([
+    { name: 'active', organizationId: 'org_test', state: 'active' },
+    { name: 'legacy', organizationId: undefined, state: 'active' },
+    { name: 'ended', organizationId: 'org_test', state: 'ended' },
+    { name: 'foreign', organizationId: 'org_other', state: 'active' },
+  ])(
+    'only delegates from a current native harness binding in the caller organization ($name)',
+    async ({ name, organizationId, state }) => {
+      vi.stubEnv('PROJECTS_EXECUTION_ID', undefined)
+      vi.stubEnv('PROJECTS_PARENT_EXECUTION_ID', undefined)
+      vi.stubEnv('CODEX_THREAD_ID', 'native-delegate')
+      const parentExecutionId = 'agex_native_parent'
+      const retrieve = fakeApi.projects.agentSessions.retrieve
+      const create = fakeApi.projects.delivery.delegations.create
+      await writeState(tempHome, 'native-delegate', {
+        harness: 'codex',
+        organizationId,
+        sessionId: parentExecutionId,
+      })
+      retrieve.mockResolvedValueOnce({
+        data: { id: parentExecutionId, state },
+        error: null,
+      })
+      create.mockResolvedValueOnce({
+        data: {
+          taskId: 'agex_child',
+          executionId: 'agex_child',
+          status: 'queued',
+        },
+        error: null,
+      })
+      fakeClient.call.mockResolvedValueOnce({
+        ok: true,
+        executionId: 'agex_child',
+        profile: 'claude',
+        state: 'running',
+        warnings: [],
+      })
+
+      const out = collector()
+      const code = await runCli(
+        ['delegate', '--task', 'Native session task'],
+        env,
+        out
+      )
+      if (name === 'foreign') {
+        expect(retrieve).not.toHaveBeenCalled()
+      } else {
+        expect(retrieve).toHaveBeenCalledWith(
+          'org_test',
+          parentExecutionId,
+          expect.objectContaining({ signal: expect.any(AbortSignal) })
+        )
+      }
+      if (name === 'active' || name === 'legacy') {
+        expect(code).toBe(0)
+        expect(create).toHaveBeenCalledWith(
+          'org_test',
+          expect.objectContaining({ parentExecutionId }),
+          expect.objectContaining({ signal: expect.any(AbortSignal) })
+        )
+      } else {
+        expect(code).toBe(2)
+        expect(out.lines.join('\n')).toContain(
+          'Call projects_session start and retry'
+        )
+        expect(create).not.toHaveBeenCalled()
+      }
+    }
+  )
 
   it('uses PROJECTS_PARENT_EXECUTION_ID over PROJECTS_EXECUTION_ID and honors --parent first', async () => {
     const mockSuccess = () => {

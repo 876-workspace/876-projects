@@ -60,6 +60,18 @@ export interface SessionState {
   tapped?: { by: 'stream' | 'transcript'; at: number }
 }
 
+/** Native session identity exported by the calling harness. */
+export function nativeSessionIdFromEnv(env = process.env): string | null {
+  return (
+    env.CODEX_THREAD_ID ||
+    env.CODEX_SESSION_ID ||
+    env.CLAUDE_SESSION_ID ||
+    env.CLAUDE_CODE_SESSION_ID ||
+    env.MUSE_SESSION_ID ||
+    null
+  )
+}
+
 const processAlive = (pid: number) => {
   try {
     process.kill(pid, 0)

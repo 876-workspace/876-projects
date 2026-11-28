@@ -157,6 +157,122 @@ async function gateway() {
 }
 
 describe('projects_session', () => {
+  it.each([false, true])(
+    'binds delegation to the session started without execution env IDs (thread metadata: %s)',
+    async (threaded) => {
+      const homeDir = mkdtempSync(join(tmpdir(), 'mcp-delegate-session-'))
+      vi.stubEnv('HOME', homeDir)
+      const daemonCall = vi.fn().mockResolvedValue({
+        ok: true,
+        executionId: 'agex_delegate_child',
+        profile: 'claude',
+        state: 'running',
+        warnings: [],
+      })
+      const g = await connectedGateway(
+        {},
+        { getDaemonClient: async () => ({ call: daemonCall }) }
+      )
+      close = g.close
+      g.fetchMock.mockImplementation(async () =>
+        Response.json(
+          { data: null, error: { code: 'projects/not-found', message: 'Not found' } },
+          { status: 404 }
+        )
+      )
+      const session = {
+        ...sessionData,
+        id: threaded ? 'agex_thread_parent' : 'agex_stdio_parent',
+        state: 'active',
+      }
+      vi.spyOn(g.operator.agentSessions, 'start').mockResolvedValue({
+        data: { session, url: 'https://example.test/agents' },
+        error: null,
+      } as never)
+      vi.spyOn(g.operator.agentSessions, 'retrieve').mockResolvedValue({
+        data: session,
+        error: null,
+      } as never)
+      vi.spyOn(g.operator.agentSessions, 'end').mockResolvedValue({
+        data: { ...session, state: 'ended' },
+        error: null,
+      } as never)
+      const create = vi
+        .spyOn(g.operator.delivery.delegations, 'create')
+        .mockResolvedValue({
+          data: {
+            taskId: 'agex_delegate_child',
+            executionId: 'agex_delegate_child',
+            runId: 'run_delegate',
+            status: 'queued',
+            workState: 'none',
+            hasPendingQuestion: false,
+          },
+          error: null,
+        } as never)
+      const meta = threaded ? { _meta: { threadId: 'delegating-thread' } } : {}
+      const delegate = (metadata = meta) =>
+        g.client.callTool({
+          name: 'projects_workflow',
+          arguments: {
+            name: 'delegate.start',
+            input: { task: 'Test delegation' },
+          },
+          ...metadata,
+        })
+      const refusal = {
+        error: {
+          code: 'auth/missing-caller-identity',
+          message: 'Call projects_session start and retry.',
+        },
+      }
+
+      try {
+        const missing = await delegate()
+        expect(missing.structuredContent).toMatchObject(refusal)
+        expect(textOf(missing)).toMatch(/Call projects_session start and retry\.$/)
+        const started = await g.client.callTool({
+          name: 'projects_session',
+          arguments: { action: 'start', title: 'Delegating', project: 'PRJ' },
+          ...meta,
+        })
+        expect(started.isError, textOf(started)).toBeFalsy()
+        if (threaded) {
+          const other = await delegate({ _meta: { threadId: 'other-thread' } })
+          expect(other.structuredContent).toMatchObject(refusal)
+        }
+        expect(create).not.toHaveBeenCalled()
+
+        const result = await delegate()
+        expect(result.isError, textOf(result)).toBeFalsy()
+        expect(create).toHaveBeenCalledWith(
+          g.config.organizationId,
+          expect.objectContaining({ parentExecutionId: session.id })
+        )
+        expect(daemonCall).toHaveBeenCalledWith(
+          'delegation.start',
+          expect.objectContaining({ executionId: 'agex_delegate_child' }),
+          expect.any(Number)
+        )
+
+        const ended = await g.client.callTool({
+          name: 'projects_session',
+          arguments: {
+            action: 'end',
+            outcome: 'completed',
+            summary: 'Delegation check finished',
+          },
+          ...meta,
+        })
+        expect(ended.isError, textOf(ended)).toBeFalsy()
+        expect((await delegate()).structuredContent).toMatchObject(refusal)
+        expect(create).toHaveBeenCalledTimes(1)
+      } finally {
+        rmSync(homeDir, { recursive: true, force: true })
+      }
+    }
+  )
+
   it('maps start fields onto session.start with tasks as the plan', async () => {
     const g = await gateway()
     const op = g.registry.get('session.start')!
