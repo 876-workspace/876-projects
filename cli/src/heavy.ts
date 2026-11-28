@@ -377,10 +377,15 @@ export async function runHeavyCommand(command: string[], options: {
   process.on('SIGINT', interrupt)
   process.on('SIGTERM', terminate)
   options.lease?.start(onLost)
+  let consecutiveVerifyFailures = 0
+  const noteVerifyResult = (ok: boolean) => {
+    consecutiveVerifyFailures = ok ? 0 : consecutiveVerifyFailures + 1
+    if (consecutiveVerifyFailures >= 3) onLost()
+  }
   const timer = options.verify ? setInterval(() => {
     if (checking) return
     checking = true
-    void options.verify!().then((ok) => { if (!ok) onLost() }, onLost).finally(() => { checking = false })
+    void options.verify!().then(noteVerifyResult, () => noteVerifyResult(false)).finally(() => { checking = false })
   }, 1000) : undefined
   let exitCode = 1
   try {
@@ -1117,7 +1122,7 @@ export async function commandHeavy(env: HostEnvironment, out: CliOutput, args: s
       parsed,
       out,
       lease,
-      verifyAdmission: async () => (await client.call('heavy.status', { id: id! })).state === 'admitted',
+      verifyAdmission: async () => (await client.call('heavy.status', { id: id! }, 10_000)).state === 'admitted',
       dependencies,
       fpResult,
       verifyTarget,
