@@ -4,6 +4,7 @@ import type { HeavyJobDaemonCommand } from '@876/projects/agent-daemon'
 
 import type { MachineCommand } from '@876/projects'
 
+import { resumeEnv } from './child-env.js'
 import type { DaemonApi, DaemonCommand } from './api.js'
 import type { RemoteHeavyJobOutcome } from './remote-job.js'
 
@@ -48,7 +49,10 @@ export function startCommandChannel(options: {
         const caps = await api.capabilities?.().catch(() => null)
         const remoteContinue = Boolean(caps?.remoteContinue)
         if (!remoteContinue && !options.runHeavyJob) return
-        const commands = await api.commands(options.machineId, controller.signal)
+        const commands = await api.commands(
+          options.machineId,
+          controller.signal
+        )
         for (const command of commands ?? []) {
           if (controller.signal.aborted) break
           if (command.kind === 'resume') {
@@ -152,10 +156,7 @@ export function resumeLauncher(
       cwd: resume.cwd,
       detached: true,
       stdio: 'ignore',
-      env: {
-        ...process.env,
-        ...(resume.parent ? { PROJECTS_PARENT_SESSION: resume.parent } : {}),
-      },
+      env: resumeEnv(process.env, resume.parent),
     })
     child.on('error', () => undefined)
     child.unref()

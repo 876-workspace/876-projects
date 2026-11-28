@@ -1911,3 +1911,75 @@ describe('session activity', () => {
     })
   })
 })
+
+describe('re-parenting a live session (PROJ-210)', () => {
+  const withTreeQueries = async (work: () => Promise<void>) => {
+    const execution = tx.execution as Record<string, unknown>
+    execution.findFirst = vi.fn(({ where }) => {
+      const found = rows.find((row) => row.id === where.id)
+      return found ? { parentExecutionId: found.parentExecutionId } : null
+    })
+    execution.findMany = vi.fn(({ where }) =>
+      rows
+        .filter((row) =>
+          where.parentExecutionId.in.includes(row.parentExecutionId)
+        )
+        .map(({ id, delegationDepth }) => ({ id, delegationDepth }))
+    )
+    try {
+      await work()
+    } finally {
+      delete execution.findFirst
+      delete execution.findMany
+    }
+  }
+
+  it('moves a worker and its subtree under the real orchestrator', async () => {
+    rows.push(
+      row('orchestrator', { role: 'orchestrator' }),
+      row('ghost', { role: 'orchestrator' }),
+      row('worker', { parentExecutionId: 'ghost', delegationDepth: 1 }),
+      row('grandchild', { parentExecutionId: 'worker', delegationDepth: 2 }),
+      row('other', { parentExecutionId: 'orchestrator', delegationDepth: 1 })
+    )
+    rows[0]!.run.delegationMaxDepth = 3
+    await withTreeQueries(async () => {
+      const result = await service.update('org', 'worker', {
+        parentId: 'orchestrator',
+      })
+      expect(result.error).toBeNull()
+    })
+    expect(rows[2]).toMatchObject({
+      parentExecutionId: 'orchestrator',
+      delegationDepth: 1,
+    })
+    expect(rows[3]?.delegationDepth).toBe(2)
+  })
+
+  it('refuses cycles, other projects and ended parents', async () => {
+    rows.push(
+      row('a', { role: 'orchestrator' }),
+      row('b', { parentExecutionId: 'a', delegationDepth: 1 }),
+      row('elsewhere', {
+        run: { ...row().run, projectId: 'other-project' },
+      }),
+      row('done', { finishedAt: timestamp, sessionOutcome: 'completed' })
+    )
+    await withTreeQueries(async () => {
+      expect(
+        (await service.update('org', 'a', { parentId: 'b' })).error?.code
+      ).toBe('agent-sessions/invalid-parent')
+      expect(
+        (await service.update('org', 'a', { parentId: 'a' })).error?.code
+      ).toBe('agent-sessions/invalid-parent')
+      expect(
+        (await service.update('org', 'b', { parentId: 'elsewhere' })).error
+          ?.code
+      ).toBe('agent-sessions/invalid-parent')
+      expect(
+        (await service.update('org', 'b', { parentId: 'done' })).error?.code
+      ).toBe('agent-sessions/ended')
+    })
+    expect(rows[1]?.parentExecutionId).toBe('a')
+  })
+})

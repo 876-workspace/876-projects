@@ -109,6 +109,7 @@ export const updateSchema = object({
     .max(50)
     .optional(),
   identity: identity.optional(),
+  parentId: z.string().trim().min(1).optional(),
 })
 export const endSchema = object({
   outcome: enumValue('outcome', AGENT_SESSION_OUTCOMES),

@@ -44,10 +44,15 @@ import {
   DELEGATION_START_TIMEOUT_MS,
   ensureDaemon,
 } from '@876/projects/agent-daemon'
-import { isProjectsApiUnavailable, quotaCheckIn, type DelegationRole } from '@876/projects'
+import {
+  isProjectsApiUnavailable,
+  quotaCheckIn,
+  type DelegationRole,
+} from '@876/projects'
 import { commandRun } from './daemon/run-command.js'
 import { daemonHeadroom, formatHeadroomLine } from './integration/headroom.js'
 import { commandRunFinalize } from './run-finalize.js'
+import { commandReparent } from './daemon/reparent-command.js'
 import { commandResume } from './daemon/resume-command.js'
 import { connectT3 } from './daemon/runtimes/t3-connect.js'
 import { resolveDelegationApi } from './daemon/delegations.js'
@@ -379,7 +384,7 @@ async function commandEnsure(
 
 function usage(out: CliOutput): number {
   out.log(
-    'Usage: eight76 <login|connect|setup|doctor|hook|mcp|daemon|fleet|heavy|wait|children|cancel|profiles|accounts|delegate|run|usage|resume|t3|guidance|knowledge|software|commits|plans|release|deploy|routing|policy|repos|projects|labels|catalog>'
+    'Usage: eight76 <login|connect|setup|doctor|hook|mcp|daemon|fleet|heavy|wait|children|reparent|cancel|profiles|accounts|delegate|run|usage|resume|t3|guidance|knowledge|software|commits|plans|release|deploy|routing|policy|repos|projects|labels|catalog>'
   )
   out.log('       eight76 connect [--url <origin>] [--device]')
   out.log('       eight76 login --org <id> [--project <key>] [--url <origin>]')
@@ -393,6 +398,7 @@ function usage(out: CliOutput): number {
   )
   out.log('       eight76 wait <executionId> | --any [--timeout <ms>] [--json]')
   out.log('       eight76 children [--parent <id>] [--json]')
+  out.log('       eight76 reparent <executionId> [--parent <id>] [--json]')
   out.log('       eight76 cancel <executionId> [--reason <text>]')
   out.log('       eight76 profiles <list|add|remove|check>')
   out.log('       eight76 accounts <list|add|map|detect|set-window>')
@@ -926,9 +932,12 @@ export async function commandDelegate(
   const created = createdRes.data
   const readQuota = async () => {
     try {
-      const fleet = await api.projects.delivery.fleet.retrieve(api.organizationId, {
-        signal: AbortSignal.timeout(3000),
-      })
+      const fleet = await api.projects.delivery.fleet.retrieve(
+        api.organizationId,
+        {
+          signal: AbortSignal.timeout(3000),
+        }
+      )
       return quotaCheckIn(fleet.data?.accounts ?? [])
     } catch {
       return quotaCheckIn([])
@@ -988,7 +997,11 @@ export async function commandDelegate(
     const quota = await readQuota()
     if (json) {
       out.log(
-        JSON.stringify({ ...created, status: 'queued', summary, quota }, null, 2)
+        JSON.stringify(
+          { ...created, status: 'queued', summary, quota },
+          null,
+          2
+        )
       )
     } else {
       out.log(`${summary}\n${quota.text}`)
@@ -1026,7 +1039,11 @@ export async function commandDelegate(
     const line = `Error [${code}]: ${startResult.error || 'Preflight failed.'}`
     if (json) {
       out.log(
-        JSON.stringify({ ok: false, code, error: startResult.error, quota }, null, 2)
+        JSON.stringify(
+          { ok: false, code, error: startResult.error, quota },
+          null,
+          2
+        )
       )
       emitCliError(out, line)
     } else {
@@ -1037,13 +1054,19 @@ export async function commandDelegate(
   }
 
   if (wait) {
-    if (!json) for (const warning of startResult.warnings ?? []) out.log(warning)
-    return commandWait(env, out, [
-      created.executionId,
-      '--timeout',
-      String(timeoutMs),
-      ...(json ? ['--json'] : []),
-    ], { readQuota, warnings: startResult.warnings ?? [] })
+    if (!json)
+      for (const warning of startResult.warnings ?? []) out.log(warning)
+    return commandWait(
+      env,
+      out,
+      [
+        created.executionId,
+        '--timeout',
+        String(timeoutMs),
+        ...(json ? ['--json'] : []),
+      ],
+      { readQuota, warnings: startResult.warnings ?? [] }
+    )
   }
 
   const pName = startResult.profile
@@ -1179,6 +1202,12 @@ export async function runCli(
       [command, ...rest].filter((a): a is string => a !== undefined)
     )
   }
+  if (group === 'reparent')
+    return commandReparent(
+      env,
+      out,
+      [command, ...rest].filter((a): a is string => a !== undefined)
+    )
   if (group === 'resume')
     return commandResume(
       env,
