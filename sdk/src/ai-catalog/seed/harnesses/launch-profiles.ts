@@ -183,12 +183,11 @@ export const HARNESS_LAUNCH_PROFILES = {
       '--server',
     ],
     mcp: {
-      paths: [
-        '.config/opencode/opencode.json',
-        '.config/opencode/opencode.jsonc',
-      ],
+      // opencode v2 reads and writes one file; `opencode mcp add --global` targets it.
+      paths: ['.config/opencode/opencode.json'],
       format: 'jsonc',
       key: 'mcp',
+      keyPath: ['mcp', 'servers'],
       entry: 'opencode',
     },
     hooks: {

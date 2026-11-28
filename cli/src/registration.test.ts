@@ -47,9 +47,9 @@ describe('registrationStatus', () => {
     }
   )
 
-  it('requires the native enabled OpenCode command array', () => {
+  it('requires the opencode v2 mcp.servers command array', () => {
     const config = (value: unknown) =>
-      `// comment\n${JSON.stringify({ mcp: { '876-projects': value } })}`
+      `// comment\n${JSON.stringify({ mcp: { servers: { '876-projects': value } } })}`
     expect(registrationStatus(config(canonicalEntry(true)), 'opencode')).toBe(
       'registered'
     )
@@ -58,7 +58,7 @@ describe('registrationStatus', () => {
     )
     expect(
       registrationStatus(
-        config({ ...canonicalEntry(true), enabled: false }),
+        config({ ...canonicalEntry(true), disabled: true }),
         'opencode'
       )
     ).toBe('missing')
