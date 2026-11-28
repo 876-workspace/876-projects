@@ -12,6 +12,8 @@ import { join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
 import {
   findHarnessPid,
+  findLiveSessionByNativeRef,
+  resolveParentSessionExecution,
   formatNativeRef,
   hasT3Ancestor,
   isT3ServeProcess,
@@ -180,7 +182,10 @@ describe('native lineage', () => {
       isT3ServeProcess({ name: 'node', args: ['node', '/usr/lib/t3.mjs'] })
     ).toBe(true)
     expect(
-      isT3ServeProcess({ name: 't3-resource-monitor', args: ['t3-resource-monitor'] })
+      isT3ServeProcess({
+        name: 't3-resource-monitor',
+        args: ['t3-resource-monitor'],
+      })
     ).toBe(false)
 
     const procRoot = join(dir, 'proc')
@@ -196,5 +201,85 @@ describe('native lineage', () => {
     expect(await hasT3Ancestor(10, { root: procRoot, platform: 'linux' })).toBe(
       false
     )
+  })
+})
+
+describe('resolveParentSessionExecution (PROJ-210)', () => {
+  const state =
+    (sessions: Record<string, unknown>) =>
+    async (_home: string, nativeId: string) =>
+      (sessions[nativeId] as never) ?? null
+
+  it('returns an execution id as is', async () => {
+    expect(await resolveParentSessionExecution('/h', 'agex_abc')).toBe(
+      'agex_abc'
+    )
+  })
+
+  it('resolves a Claude Code ref through the hook state binding', async () => {
+    expect(
+      await resolveParentSessionExecution('/h', 'claude-code:sess-1', {
+        readSessionState: state({ 'sess-1': { sessionId: 'agex_orch' } }),
+      })
+    ).toBe('agex_orch')
+    expect(
+      await resolveParentSessionExecution('/h', 'claude-code:sess-1#agent-7', {
+        readSessionState: state({
+          'sess-1': {
+            sessionId: 'agex_orch',
+            children: { 'agent-7': 'agex_sub' },
+          },
+        }),
+      })
+    ).toBe('agex_sub')
+  })
+
+  it('skips an ended binding and falls back to the live lookup', async () => {
+    const lookupNativeRef = async (ref: string) =>
+      ref === 'claude-code:sess-1' ? 'agex_live' : null
+    expect(
+      await resolveParentSessionExecution('/h', 'claude-code:sess-1', {
+        readSessionState: state({ 'sess-1': { sessionId: 'agex_old' } }),
+        isLive: async () => false,
+        lookupNativeRef,
+      })
+    ).toBe('agex_live')
+  })
+
+  it('resolves nothing for empty or unknown values', async () => {
+    expect(await resolveParentSessionExecution('/h', undefined)).toBeNull()
+    expect(await resolveParentSessionExecution('/h', 'nonsense')).toBeNull()
+    expect(
+      await resolveParentSessionExecution('/h', 'codex:t1', {
+        readSessionState: state({}),
+      })
+    ).toBeNull()
+  })
+
+  it('finds the live session for a ref anywhere in a session tree', () => {
+    const tree = [
+      {
+        id: 'root',
+        nativeRef: 'codex:x',
+        state: 'active',
+        endedAt: null,
+        children: [
+          {
+            id: 'old',
+            nativeRef: 'claude-code:s',
+            state: 'ended',
+            endedAt: 'x',
+          },
+          {
+            id: 'live',
+            nativeRef: 'claude-code:s',
+            state: 'active',
+            endedAt: null,
+          },
+        ],
+      },
+    ]
+    expect(findLiveSessionByNativeRef(tree, 'claude-code:s')?.id).toBe('live')
+    expect(findLiveSessionByNativeRef(tree, 'claude-code:none')).toBeNull()
   })
 })

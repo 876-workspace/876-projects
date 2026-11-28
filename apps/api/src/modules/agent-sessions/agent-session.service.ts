@@ -1367,6 +1367,67 @@ export async function retrieve(organizationId: string, id: string) {
   return result
 }
 
+/**
+ * Moves a live session (and its subtree's depth) under another live session
+ * of the same project. Lineage only: Run membership stays as it is (D09).
+ */
+async function reparent(
+  tx: Prisma.TransactionClient,
+  tenantId: string,
+  row: SessionRow,
+  parentId: string
+) {
+  const invalid = () =>
+    fail('agent-sessions/invalid-parent', { param: 'parentId' })
+  if (parentId === row.id) return invalid()
+  const parent = await repository.retrieve(tx, tenantId, parentId)
+  if (!parent) return fail('agent-sessions/not-found', { param: 'parentId' })
+  if (parent.finishedAt || parent.sessionOutcome)
+    return fail('agent-sessions/ended', { param: 'parentId' })
+  if (parent.run.projectId !== row.run.projectId) return invalid()
+  // Walk the new parent's ancestors: reaching this session would be a cycle.
+  const seen = new Set<string>()
+  let cursor: string | null = parent.parentExecutionId
+  while (cursor && !seen.has(cursor)) {
+    if (cursor === row.id) return invalid()
+    seen.add(cursor)
+    cursor =
+      (
+        await tx.execution.findFirst({
+          where: { tenantId, id: cursor },
+          select: { parentExecutionId: true },
+        })
+      )?.parentExecutionId ?? null
+  }
+  const depth = parent.delegationDepth + 1
+  if (depth > (parent.run.delegationMaxDepth ?? 2))
+    fail('agent-sessions/depth-exceeded', { param: 'parentId' })
+  const delta = depth - row.delegationDepth
+  await tx.execution.update({
+    where: { id: row.id },
+    data: { parentExecutionId: parent.id, delegationDepth: depth },
+  })
+  if (delta === 0) return
+  let level = [row.id]
+  const moved = new Set(level)
+  while (level.length) {
+    const children: { id: string; delegationDepth: number }[] =
+      await tx.execution.findMany({
+        where: { tenantId, parentExecutionId: { in: level } },
+        select: { id: true, delegationDepth: true },
+      })
+    const next = children.filter((child) => !moved.has(child.id))
+    for (const child of next) {
+      moved.add(child.id)
+      await tx.execution.update({
+        where: { id: child.id },
+        data: { delegationDepth: child.delegationDepth + delta },
+      })
+    }
+    level = next.map((child) => child.id)
+  }
+}
+
 export function update(
   organizationId: string,
   id: string,
@@ -1375,6 +1436,11 @@ export function update(
   return execute(organizationId, async (tx, tenantId) => {
     const row = await lockedSession(tx, tenantId, id)
     const timestamp = now()
+    if (
+      input.parentId !== undefined &&
+      input.parentId !== row.parentExecutionId
+    )
+      await reparent(tx, tenantId, row, input.parentId)
     const stageChanged =
       input.stage && input.stage !== (row.sessionStage ?? 'implementing')
     const activity = input.activity

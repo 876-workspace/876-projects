@@ -20,7 +20,10 @@ import {
   callerIdentityError,
   effectiveCallerExecutionId,
 } from './authorization.js'
+import { homedir } from 'node:os'
+import { readState } from '@876/projects/agent-session-state'
 import { getRequestSession, isSessionEnded } from './agent-session-tools.js'
+import { nativeWorkSessionKey } from './work-session.js'
 import type { Config } from './config.js'
 import { toolError, toolSuccess, withToolErrorBoundary } from './format.js'
 import { fleetCheckIn } from './fleet.js'
@@ -66,6 +69,32 @@ function configuredCallerExecutionId(config: Config): string | null {
 
 export function resolveCallerExecutionId(config: Config): string | null {
   return configuredCallerExecutionId(config) ?? getRequestSession() ?? null
+}
+
+/**
+ * The caller as resolveCallerExecutionId sees it, then the session the
+ * harness hooks bound to this native session (`~/.876/sessions/<id>.json`).
+ * A hooked orchestrator that never called projects_session start still
+ * delegates as itself instead of being refused or parented elsewhere.
+ */
+export async function resolveCallerExecutionIdWithBinding(
+  config: Config,
+  readBinding: typeof readState = readState,
+  homeDir = homedir()
+): Promise<string | null> {
+  const direct = resolveCallerExecutionId(config)
+  if (direct) return direct
+  const nativeId = nativeWorkSessionKey()
+  if (!nativeId) return null
+  const binding = await readBinding(homeDir, nativeId).catch(() => null)
+  if (
+    !binding?.sessionId ||
+    (binding.organizationId &&
+      binding.organizationId !== config.organizationId) ||
+    isSessionEnded(binding.sessionId)
+  )
+    return null
+  return binding.sessionId
 }
 
 function delegationSessionRequired() {
@@ -223,13 +252,8 @@ export async function waitForDelegationTerminal(options: {
   taskId?: string
   timeoutMs: number
 }): Promise<DelegationStatus | null> {
-  const {
-    client,
-    organizationId,
-    parentExecutionId,
-    taskId,
-    timeoutMs,
-  } = options
+  const { client, organizationId, parentExecutionId, taskId, timeoutMs } =
+    options
   const started = Date.now()
 
   const list = async (query: { taskId?: string }) => {
@@ -468,7 +492,8 @@ export function registerDelegateTools(
     },
     withToolErrorBoundary(async (input) => {
       const configuredCaller = configuredCallerExecutionId(config)
-      const parentExecutionId = configuredCaller ?? getRequestSession()
+      const parentExecutionId =
+        configuredCaller ?? (await resolveCallerExecutionIdWithBinding(config))
       if (!parentExecutionId || isSessionEnded(parentExecutionId))
         return delegationSessionRequired()
 
@@ -565,18 +590,28 @@ export function registerDelegateTools(
           status: 'queued',
           summary,
         }
-        const { machines, quota } = await fleetCheckIn(client, config.organizationId)
-        return toolSuccess([summary, machines, quota.text].join('\n'), { ...resultStatus, quota })
+        const { machines, quota } = await fleetCheckIn(
+          client,
+          config.organizationId
+        )
+        return toolSuccess([summary, machines, quota.text].join('\n'), {
+          ...resultStatus,
+          quota,
+        })
       }
 
       let startResult
       try {
-        startResult = await daemonClient.call('delegation.start', {
-          executionId: created.executionId,
-          cwd: input.cwd,
-          install: input.install,
-          maxRuntimeMs: input.maxRuntimeMs,
-        }, DELEGATION_START_TIMEOUT_MS)
+        startResult = await daemonClient.call(
+          'delegation.start',
+          {
+            executionId: created.executionId,
+            cwd: input.cwd,
+            install: input.install,
+            maxRuntimeMs: input.maxRuntimeMs,
+          },
+          DELEGATION_START_TIMEOUT_MS
+        )
       } catch (err) {
         return toolError(
           'projects/daemon-error',
@@ -587,7 +622,11 @@ export function registerDelegateTools(
       if (!startResult.ok) {
         const code = mapDaemonPreflightCode(startResult.code)
         const { quota } = await fleetCheckIn(client, config.organizationId)
-        return toolError({ code, message: startResult.error, details: { quota } })
+        return toolError({
+          code,
+          message: startResult.error,
+          details: { quota },
+        })
       }
 
       const profile = startResult.profile
@@ -667,7 +706,8 @@ export function registerDelegateTools(
       annotations: { ...annotations, readOnlyHint: true, idempotentHint: true },
     },
     withToolErrorBoundary(async (input) => {
-      const parentExecutionId = resolveCallerExecutionId(config)
+      const parentExecutionId =
+        await resolveCallerExecutionIdWithBinding(config)
       if (!parentExecutionId) {
         return callerIdentityError()
       }
@@ -719,7 +759,8 @@ export function registerDelegateTools(
       annotations: { ...annotations, readOnlyHint: true },
     },
     withToolErrorBoundary(async (input) => {
-      const parentExecutionId = resolveCallerExecutionId(config)
+      const parentExecutionId =
+        await resolveCallerExecutionIdWithBinding(config)
       if (!parentExecutionId) {
         return callerIdentityError()
       }
@@ -746,10 +787,14 @@ export function registerDelegateTools(
       const formatted = formatDelegationStatusLines(status)
       const { quota } = await fleetCheckIn(client, config.organizationId)
       const reasonLine =
-        status.latestTerminalReason && !formatted.includes(status.latestTerminalReason)
+        status.latestTerminalReason &&
+        !formatted.includes(status.latestTerminalReason)
           ? status.latestTerminalReason
           : undefined
-      return toolSuccess([formatted, reasonLine, quota.text].filter(Boolean).join('\n'), { ...status, quota })
+      return toolSuccess(
+        [formatted, reasonLine, quota.text].filter(Boolean).join('\n'),
+        { ...status, quota }
+      )
     })
   )
 

@@ -1,7 +1,7 @@
 import { mkdtemp, readdir, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import type { HostEnvironment } from '../env.js'
 import type { DelegationApi } from './delegations.js'
@@ -253,6 +253,10 @@ describe('parseRunArgs', () => {
 })
 
 describe('commandRun', () => {
+  afterEach(() => {
+    vi.unstubAllEnvs()
+  })
+
   it('creates the child Execution and has the daemon start it with the report path', async () => {
     const { run, create, call, lines } = setup()
     expect(
@@ -461,6 +465,8 @@ describe('commandRun', () => {
   })
 
   it('creates a parent orchestrator session when none exists and --brief resolves its Run (PROJ-164)', async () => {
+    // The calling shell may be a hooked session; this case needs none.
+    vi.stubEnv('PROJECTS_PARENT_SESSION', '')
     const lines: string[] = []
     const create = vi.fn().mockResolvedValue({
       data: { executionId: 'exe_child', runId: 'run_brief' },
@@ -475,7 +481,11 @@ describe('commandRun', () => {
       error: null,
     })
     const sessionStart = vi.fn().mockResolvedValue({
-      data: { session: { id: 'agex_auto_parent' }, url: '/agents/agex_auto_parent', workerBrief: '' },
+      data: {
+        session: { id: 'agex_auto_parent' },
+        url: '/agents/agex_auto_parent',
+        workerBrief: '',
+      },
       error: null,
     })
     const call = vi.fn().mockResolvedValue({
@@ -528,6 +538,116 @@ describe('commandRun', () => {
       expect.objectContaining({ signal: expect.any(AbortSignal) })
     )
     expect(lines[0]).toContain('agex_auto_parent')
+  })
+
+  describe('auto-created parent (PROJ-210)', () => {
+    const launch = async (argv: string[]) => {
+      const lines: string[] = []
+      const create = vi.fn().mockResolvedValue({
+        data: { executionId: 'exe_child', runId: 'run_1' },
+        error: null,
+      })
+      const sessionStart = vi.fn().mockResolvedValue({
+        data: { session: { id: 'agex_caller' }, url: '', workerBrief: '' },
+        error: null,
+      })
+      const call = vi.fn().mockResolvedValue({
+        ok: true,
+        executionId: 'exe_child',
+        profile: 'claude2',
+        state: 'running',
+        warnings: [],
+      })
+      const code = await commandRun(
+        env,
+        { log: (line) => lines.push(line) },
+        argv,
+        {
+          cwd,
+          profiles: DEFAULT_PROFILES,
+          parentExecutionId: async () => undefined,
+          api: {
+            organizationId: 'org_1',
+            projects: {
+              agentSessions: { start: sessionStart },
+              delivery: {
+                delegations: { create },
+                briefs: {
+                  retrieve: vi.fn().mockResolvedValue({
+                    data: { id: 'impbrf_1', runId: 'run_1' },
+                    error: null,
+                  }),
+                },
+                runs: {
+                  retrieve: vi.fn().mockResolvedValue({
+                    data: { id: 'run_1', projectId: 'prj_1', issueId: 'iss_1' },
+                    error: null,
+                  }),
+                },
+              },
+            },
+          } as unknown as DelegationApi,
+          client: async () => ({ call }),
+        }
+      )
+      return { code, lines, sessionStart, create }
+    }
+
+    it('warns in --json output when it has to create a new parent', async () => {
+      vi.stubEnv('PROJECTS_PARENT_SESSION', '')
+      try {
+        const { code, lines } = await launch([
+          'claude2',
+          '--name',
+          'w',
+          '--brief',
+          'impbrf_1',
+          '--json',
+        ])
+        expect(code).toBe(0)
+        const result = JSON.parse(lines.at(-1)!)
+        expect(result.warnings[0]).toMatch(
+          /no calling 876 session was found.*agex_caller/
+        )
+      } finally {
+        vi.unstubAllEnvs()
+      }
+    })
+
+    it('binds to the hooked caller session instead of a ghost parent', async () => {
+      vi.stubEnv('PROJECTS_PARENT_SESSION', 'claude-code:sess-orch')
+      try {
+        const { code, lines, sessionStart, create } = await launch([
+          'claude2',
+          '--name',
+          'w',
+          '--brief',
+          'impbrf_1',
+          '--json',
+        ])
+        expect(code).toBe(0)
+        expect(sessionStart).toHaveBeenCalledWith(
+          'org_1',
+          expect.objectContaining({
+            nativeRef: 'claude-code:sess-orch',
+            identity: {
+              role: 'orchestrator',
+              source: 'observed',
+              harness: 'claude-code',
+            },
+          }),
+          expect.anything()
+        )
+        expect(create).toHaveBeenCalledWith(
+          'org_1',
+          expect.objectContaining({ parentExecutionId: 'agex_caller' }),
+          expect.anything()
+        )
+        expect(JSON.parse(lines.at(-1)!).warnings).toBeUndefined()
+      } finally {
+        vi.unstubAllEnvs()
+      }
+    })
   })
 
   it('uses PROJECTS_PARENT_EXECUTION_ID over PROJECTS_EXECUTION_ID when no --parent flag is given', async () => {

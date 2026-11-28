@@ -4,6 +4,7 @@ import { existsSync } from 'node:fs'
 import type { AgentSession } from '@876/projects'
 
 import type { HostEnvironment } from '../env.js'
+import { resumeEnv } from './child-env.js'
 import { resolveDelegationApi } from './delegations.js'
 import { formatResumeCommand, type ResumeMetadata } from './resume.js'
 
@@ -62,10 +63,7 @@ export async function commandResume(
   const child = spawn(bin!, rest, {
     cwd: resume.cwd,
     stdio: 'inherit',
-    env: {
-      ...process.env,
-      ...(parent ? { PROJECTS_PARENT_SESSION: parent } : {}),
-    },
+    env: resumeEnv(process.env, parent),
   })
   return await new Promise((resolve) => {
     child.on('error', () => {

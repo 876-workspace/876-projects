@@ -1,5 +1,6 @@
 import type { Request, Response } from 'express'
 import { z } from 'zod'
+import { getError } from '../../http/errors.js'
 import { parseRequestInput, sendProjectsResult } from '../../http/result.js'
 import { getRequestProjectAccessScope } from '../software/project-access.js'
 import * as service from './agent-session.service.js'
@@ -60,6 +61,18 @@ export async function update(req: Request, res: Response) {
   if (params.error !== null) return sendProjectsResult(res, params)
   const body = parseRequestInput(updateSchema, req.body)
   if (body.error !== null) return sendProjectsResult(res, body)
+  // Owner check: only the person's own credentials move a session between
+  // parents; a delegated worker token can never re-parent itself or others.
+  if (
+    body.data.parentId !== undefined &&
+    (res.locals as { projectsDelegation?: unknown }).projectsDelegation
+  )
+    return sendProjectsResult(res, {
+      data: null,
+      error: getError('agent-sessions/reparent-forbidden', {
+        param: 'parentId',
+      }),
+    })
   return sendProjectsResult(
     res,
     await service.update(

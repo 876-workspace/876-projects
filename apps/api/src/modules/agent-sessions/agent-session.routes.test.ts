@@ -22,6 +22,7 @@ vi.mock('../../http/module-access.js', () => ({
     next(),
 }))
 
+import * as controller from './agent-session.controller.js'
 import { createAgentSessionRouter } from './agent-session.routes.js'
 
 function createApp() {
@@ -160,5 +161,47 @@ describe('agent session HTTP 4xx field reporting', () => {
     expect(service.start).not.toHaveBeenCalled()
     expect(service.list).not.toHaveBeenCalled()
     expect(service.end).not.toHaveBeenCalled()
+  })
+})
+
+describe('re-parent owner check (PROJ-210)', () => {
+  it('refuses parentId from a delegated worker credential', async () => {
+    let status = 0
+    let body: { error?: { code?: string } } = {}
+    const res = {
+      locals: { projectsDelegation: { executionId: 'agex_worker' } },
+      status(code: number) {
+        status = code
+        return this
+      },
+      json(payload: typeof body) {
+        body = payload
+        return this
+      },
+    }
+    await controller.update(
+      {
+        params: { organizationId: 'org', sessionId: 'agex_worker' },
+        body: { parentId: 'agex_other' },
+      } as never,
+      res as never
+    )
+    expect(status).toBe(403)
+    expect(body.error?.code).toBe('agent-sessions/reparent-forbidden')
+    expect(service.update).not.toHaveBeenCalled()
+  })
+
+  it("passes parentId to the service for the person's own credentials", async () => {
+    service.update.mockResolvedValue({
+      data: { id: 'agex_worker' },
+      error: null,
+    })
+    const response = await request(createApp())
+      .post(`${basePath}/agex_worker/update`)
+      .send({ parentId: 'agex_orchestrator' })
+    expect(response.status).toBe(200)
+    expect(service.update).toHaveBeenCalledWith('org', 'agex_worker', {
+      parentId: 'agex_orchestrator',
+    })
   })
 })

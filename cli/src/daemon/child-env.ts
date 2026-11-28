@@ -67,3 +67,20 @@ export function buildChildEnv(
   }
   return { env: { ...env, ...injection, ...extra }, error: null }
 }
+
+/**
+ * The environment for a resumed harness session: the caller's own lineage
+ * (PROJECTS_EXECUTION_ID, PROJECTS_PARENT_SESSION, …) is dropped so the
+ * resumed session never claims the caller's execution or lands under the
+ * caller, and its recorded parent (if any) is set instead.
+ */
+export function resumeEnv(
+  base: Record<string, string | undefined>,
+  parent: string | null | undefined
+): Record<string, string> {
+  const env: Record<string, string> = {}
+  for (const [key, value] of Object.entries(base))
+    if (value !== undefined && !RESERVED_CHILD_VARS.has(key)) env[key] = value
+  if (parent) env.PROJECTS_PARENT_SESSION = parent
+  return env
+}
