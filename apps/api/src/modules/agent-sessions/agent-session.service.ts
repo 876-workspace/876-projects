@@ -1103,6 +1103,127 @@ async function createRootSessionFromContext(
   }
 }
 
+/** Marks the one standing Issue per project that holds unplanned hook sessions. */
+export const UNPLANNED_ACTOR_ID = 'agent-sessions:standing'
+const UNPLANNED_ISSUE_TITLE = 'Agent sessions without an Issue'
+
+/** Finds or creates the project's standing Issue, serialized per project. */
+async function standingIssue(
+  tx: Prisma.TransactionClient,
+  tenantId: string,
+  context: StartContext,
+  timestamp: bigint
+): Promise<{ id: string; created: boolean }> {
+  const { project, state, type } = context
+  await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${`standing-issue:${tenantId}:${project.id}`}, 0))`
+  const found = await tx.issue.findFirst({
+    where: {
+      tenantId,
+      projectId: project.id,
+      creatorActorType: 'agent',
+      creatorActorId: UNPLANNED_ACTOR_ID,
+      deletedAt: null,
+    },
+    orderBy: { createdAt: 'asc' },
+    select: { id: true },
+  })
+  if (found) return { id: found.id, created: false }
+  const issue = await createIssueInTransaction(
+    tx,
+    {
+      id: generateId('issue'),
+      tenantId,
+      projectId: project.id,
+      title: UNPLANNED_ISSUE_TITLE,
+      description:
+        'Standing Issue for agent sessions that started without an Issue. Sessions move to their own Issue when the agent names one.',
+      goalId: null,
+      status: state!.key,
+      workflowStateId: state!.id,
+      typeKey: type!.key,
+      workItemTypeId: type!.id,
+      priority: 'none',
+      position: 0,
+      createdAt: timestamp,
+      updatedAt: timestamp,
+    },
+    { type: 'agent', id: UNPLANNED_ACTOR_ID }
+  )
+  return { id: issue.id, created: true }
+}
+
+/** The Run a new root session joins: the standing Issue's for unplanned starts. */
+async function resolveRootRun(
+  tx: Prisma.TransactionClient,
+  tenantId: string,
+  context: StartContext,
+  input: StartAgentSessionInput,
+  timestamp: bigint
+): Promise<{ runId: string; projectId: string; issueId: string }> {
+  const { project } = context
+  if (input.unplanned && !context.issue) {
+    const standing = await standingIssue(tx, tenantId, context, timestamp)
+    const runId = await ensureActiveRunForSession(tx, tenantId, {
+      projectId: project.id,
+      issueId: standing.id,
+      existingIssue: !standing.created,
+      title: UNPLANNED_ISSUE_TITLE,
+      timestamp,
+    })
+    return { runId, projectId: project.id, issueId: standing.id }
+  }
+  let issue = context.issue
+  if (!issue) {
+    issue = await createIssueInTransaction(
+      tx,
+      {
+        id: generateId('issue'),
+        tenantId,
+        projectId: project.id,
+        title: input.title,
+        description: input.summary ?? null,
+        goalId: context.goalId ?? null,
+        status: context.state!.key,
+        workflowStateId: context.state!.id,
+        typeKey: context.type!.key,
+        workItemTypeId: context.type!.id,
+        priority: 'none',
+        position: 0,
+        createdAt: timestamp,
+        updatedAt: timestamp,
+      },
+      { type: 'agent' }
+    )
+  }
+  await adoptGoalForExistingIssue(tx, tenantId, context)
+  const runId = await ensureActiveRunForSession(tx, tenantId, {
+    projectId: project.id,
+    issueId: issue.id,
+    existingIssue: Boolean(context.issue),
+    title: input.title,
+    timestamp,
+  })
+  return { runId, projectId: project.id, issueId: issue.id }
+}
+
+/** True when the session's Run belongs to the project's standing Issue. */
+async function onStandingIssue(
+  tx: Prisma.TransactionClient,
+  tenantId: string,
+  row: SessionRow
+): Promise<boolean> {
+  return Boolean(
+    await tx.issue.findFirst({
+      where: {
+        tenantId,
+        id: row.run.issueId,
+        creatorActorId: UNPLANNED_ACTOR_ID,
+      },
+      select: { id: true },
+    })
+  )
+}
+
 export async function start(
   organizationId: string,
   input: StartAgentSessionInput
@@ -1114,7 +1235,27 @@ export async function start(
       error: withErrorField(tenant.error, 'organizationId'),
     }
   // One implementation of the Brief attempt rules: joinBriefAttempt (D08).
-  if (input.briefId) return startOnBrief(organizationId, input.briefId, input)
+  if (input.briefId) {
+    // A Brief attempt is a new Execution: retire the unplanned one it replaces.
+    if (input.nativeRef && !input.unplanned)
+      await execute(organizationId, async (tx, tenantId) => {
+        const open = await findOpenByNativeRef(tx, tenantId, input.nativeRef!)
+        if (!open || !(await onStandingIssue(tx, tenantId, open))) return null
+        const timestamp = now()
+        await tx.execution.update({
+          where: { id: open.id },
+          data: {
+            status: 'completed',
+            finishedAt: timestamp,
+            sessionOutcome: 'handed_off',
+            reportSummary: 'Moved to a Brief attempt',
+            updatedAt: timestamp,
+          },
+        })
+        return null
+      })
+    return startOnBrief(organizationId, input.briefId, input)
+  }
   let context: StartContext | null = null
   const hasExplicitParentSessionId = Boolean(
     input.parent && 'sessionId' in input.parent
@@ -1139,14 +1280,33 @@ export async function start(
       : null
 
     if (existingByRef) {
+      // An unplanned session moves to the real Issue's Run when the agent
+      // names its work; the Execution (and its live card) stays the same.
+      const moved =
+        context &&
+        !input.unplanned &&
+        (await onStandingIssue(tx, tenantId, existingByRef))
+          ? await resolveRootRun(tx, tenantId, context, input, timestamp)
+          : null
       await tx.execution.update({
         where: { id: existingByRef.id },
         data: {
           lastServerActivityAt: timestamp,
           updatedAt: timestamp,
+          ...(moved ? { runId: moved.runId, sessionTitle: input.title } : {}),
           ...identityPatch(input.identity, existingByRef),
         },
       })
+      if (moved)
+        await recordStage(tx, {
+          tenantId,
+          projectId: moved.projectId,
+          issueId: moved.issueId,
+          runId: moved.runId,
+          executionId: existingByRef.id,
+          stage: input.stage ?? 'implementing',
+          timestamp,
+        })
       await refreshObservedRuntimeHeartbeat(
         tx,
         tenantId,
@@ -1164,7 +1324,7 @@ export async function start(
         tx,
         tenantId,
         existingByRef.id,
-        existingByRef.runId
+        moved?.runId ?? existingByRef.runId
       )
       return {
         session,
@@ -1239,40 +1399,10 @@ export async function start(
 
     if (!runId) {
       if (!context) return fail('agent-sessions/project-required')
-      const { project, state, type } = context
-      let issue = context.issue
-      if (!issue) {
-        issue = await createIssueInTransaction(
-          tx,
-          {
-            id: generateId('issue'),
-            tenantId,
-            projectId: project.id,
-            title: input.title,
-            description: input.summary ?? null,
-            goalId: context.goalId ?? null,
-            status: state!.key,
-            workflowStateId: state!.id,
-            typeKey: type!.key,
-            workItemTypeId: type!.id,
-            priority: 'none',
-            position: 0,
-            createdAt: timestamp,
-            updatedAt: timestamp,
-          },
-          { type: 'agent' }
-        )
-      }
-      await adoptGoalForExistingIssue(tx, tenantId, context)
-      runId = await ensureActiveRunForSession(tx, tenantId, {
-        projectId: project.id,
-        issueId: issue.id,
-        existingIssue: Boolean(context.issue),
-        title: input.title,
-        timestamp,
-      })
-      projectId = project.id
-      issueId = issue.id
+      const root = await resolveRootRun(tx, tenantId, context, input, timestamp)
+      runId = root.runId
+      projectId = root.projectId
+      issueId = root.issueId
     }
     if (parent) {
       const roots = sessionTree(

@@ -1117,6 +1117,64 @@ describe('automatic harness lifecycle', () => {
     ).toBe('')
   })
 
+  describe('claude-code first prompt', () => {
+    const prompt = (id: string, extra: object = {}) =>
+      JSON.stringify({ session_id: id, prompt: 'hi', ...extra })
+    const starts = (calls: unknown[][]) =>
+      calls.filter(([kind]) => kind === 'start')
+
+    it('starts one unplanned session on the first prompt only', async () => {
+      const h = home()
+      const { api, calls } = mockApi()
+      const deps = { homeDir: h, env: { PROJECTS_PROJECT_KEY: 'WEB' }, api }
+      await runHook('claude-code', 'UserPromptSubmit', prompt('first'), deps)
+      await runHook('claude-code', 'UserPromptSubmit', prompt('first'), deps)
+      expect(starts(calls)).toEqual([
+        [
+          'start',
+          expect.objectContaining({
+            title: 'Claude Code session',
+            unplanned: true,
+            nativeRef: 'claude-code:first',
+            projectKey: 'WEB',
+          }),
+        ],
+      ])
+    })
+
+    it('does nothing without a resolvable project', async () => {
+      const { api, calls } = mockApi()
+      await runHook('claude-code', 'UserPromptSubmit', prompt('none'), {
+        homeDir: home(),
+        env: {},
+        api,
+      })
+      expect(calls).toEqual([])
+    })
+
+    it('leaves delegated, sub-agent and other-harness prompts alone', async () => {
+      const { api, calls } = mockApi()
+      const h = home()
+      await runHook('claude-code', 'UserPromptSubmit', prompt('deleg'), {
+        homeDir: h,
+        env: { PROJECTS_PROJECT_KEY: 'WEB', PROJECTS_DELEGATION_TOKEN: 't' },
+        api,
+      })
+      await runHook('claude-code', 'UserPromptSubmit', prompt('bound'), {
+        homeDir: h,
+        env: { PROJECTS_PROJECT_KEY: 'WEB', PROJECTS_EXECUTION_ID: 'ses_x' },
+        api,
+      })
+      for (const harness of ['codex', 'opencode'] as const)
+        await runHook(harness, 'UserPromptSubmit', prompt(harness), {
+          homeDir: h,
+          env: { PROJECTS_PROJECT_KEY: 'WEB' },
+          api,
+        })
+      expect(starts(calls)).toEqual([])
+    })
+  })
+
   it('binds agy to the launcher execution and observes model switches without ending on Stop', async () => {
     const h = home()
     const { api, calls } = mockApi()
@@ -1196,12 +1254,6 @@ describe('automatic harness lifecycle', () => {
     ).toEqual({ kind: 'ignore' })
   })
   it.each([
-    [
-      'claude-code',
-      'UserPromptSubmit',
-      'TodoWrite',
-      { todos: [{ content: 'Work', status: 'completed' }] },
-    ],
     [
       'codex',
       'UserPromptSubmit',
