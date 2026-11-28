@@ -1,5 +1,5 @@
 import type { AgentEndReason } from '@876/projects/agent-end-reason'
-import { sanitizeActivityText } from '@876/projects/agent-activity'
+import { sanitizeActivityText, sanitizeHarnessRefusal } from '@876/projects/agent-activity'
 import type { AgentSessionOutcome } from '@876/projects/contracts'
 
 export type WorkerEnd = {
@@ -516,7 +516,7 @@ export function classifyWorkerEnd(input: WorkerEndInput): WorkerEnd {
           return {
             outcome: 'failed',
             reason,
-            detail: sanitizeActivityText(harnessMessage, 140),
+            detail: sanitizeHarnessRefusal(harnessLines.find((line) => pattern.test(line)) ?? harnessMessage),
           }
     }
     if (failedExit) {
