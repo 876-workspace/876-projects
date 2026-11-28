@@ -127,6 +127,29 @@ const nodePackages: Partial<Record<HarnessKey, RegExp>> = {
   opencode: /\/opencode[^/]*\/.*\.(?:m?js|cjs)$/,
   agy: /\/(?:agy|antigravity)[^/]*\/.*\.(?:m?js|cjs)$/,
 }
+const HOST_SUBCOMMANDS = new Set(['rc', 'remote-control'])
+async function isHostProcess(
+  harness: HarnessKey,
+  pid: number,
+  io: ProcessIO
+): Promise<boolean> {
+  if (harness !== 'claude-code') return false
+  try {
+    const command =
+      io.platform === 'linux'
+        ? await io.readFile(`/proc/${pid}/cmdline`)
+        : await io.exec('ps', ['-o', 'command=', '-p', String(pid)])
+    const args = command
+      .split(/\0|\s+/)
+      .filter(Boolean)
+      .slice(1)
+    if (args.some((arg) => arg === '--print' || arg === '--sdk-url'))
+      return false
+    return args.some((arg) => HOST_SUBCOMMANDS.has(arg))
+  } catch {
+    return false
+  }
+}
 export async function findHarnessPid(
   harness: HarnessKey,
   startPid = process.ppid,
@@ -140,9 +163,17 @@ export async function findHarnessPid(
     if (!info) break
     const matches = (name: string) =>
       binaryNames[harness].some((bin) =>
-        new RegExp(`^${bin}(?:-bin)?(?:-\\d[\\w.-]*)?$`).test(basename(name))
+        new RegExp(`^${bin}(?:-bin)?(?:-\\d[\\w.-]*)?(?:\\.exe)?$`).test(
+          basename(name)
+        )
       )
-    if (matches(info.name)) return pid
+    if (matches(info.name)) {
+      // A Remote Control host runs many sessions as children; it is never one
+      // session's process, so keep walking instead of binding to it.
+      if (!(await isHostProcess(harness, pid, io))) return pid
+      pid = info.parent
+      continue
+    }
     if (/^(node|nodejs)(?:$|-)/.test(basename(info.name))) {
       try {
         const command =
