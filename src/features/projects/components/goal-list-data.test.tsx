@@ -8,6 +8,10 @@ const mocks = vi.hoisted(() => ({
   memberLabels: vi.fn(),
 }))
 
+vi.mock('next/navigation', () => ({
+  useRouter: () => ({ push: vi.fn(), replace: vi.fn(), refresh: vi.fn() }),
+}))
+
 vi.mock('@/lib/auth/require-projects-context', () => ({
   requireProjectsContext: mocks.context,
 }))
@@ -91,5 +95,39 @@ describe('GoalListData', () => {
     )
 
     expect(markup).toContain('>Target</th>')
+  })
+
+  it('uses the defined DataTable phone-row classes', async () => {
+    mocks.listGoals.mockResolvedValue({
+      data: {
+        data: [
+          {
+            ...GOAL,
+            status: 'completed',
+            summary: 'All checks passing',
+          },
+        ],
+      },
+      error: null,
+    })
+    const markup = renderToStaticMarkup(
+      await GoalListData({ filterStatus: 'all' })
+    )
+
+    expect(markup).toContain('class="ds-mrow"')
+    expect(markup).toContain('class="ds-mrow-lead"')
+    expect(markup).toContain('class="ds-mrow-meta"')
+    expect(markup).toContain('class="ds-mrow-trailing"')
+    expect(markup).toContain('ds-mrow-chevron')
+    for (const undefinedClass of [
+      'ds-mrow-main',
+      'ds-mrow-title',
+      'ds-mrow-sub',
+      'ds-mrow-tail',
+      'ds-mrow-chev ',
+      'ds-mrow-chev"',
+    ]) {
+      expect(markup).not.toContain(undefinedClass)
+    }
   })
 })

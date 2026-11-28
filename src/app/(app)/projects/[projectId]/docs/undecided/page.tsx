@@ -50,9 +50,7 @@ export default async function DocsUndecidedPage({
           sets={[]}
           canMaintain={canAccess(access, 'docs.maintain')}
         />
-        <h1 className="text-fg text-[22px] font-semibold tracking-tight">
-          Undecided
-        </h1>
+        <h1 className="projects-page-title">Undecided</h1>
         <Suspense fallback={<ProjectsSkeleton className="h-64" />}>
           <DocsUndecidedData
             orgId={orgId}

@@ -6,8 +6,10 @@ import type {
   GoalSummary,
   Project,
 } from '@876/projects/contracts'
+import { DetailHero } from '@/components/patterns/detail/detail-hero'
 import { Badge } from '@/components/ui/components/badge'
 import { buttonVariants } from '@/components/ui/components/button'
+import { IconTile } from '@/design-system/primitives/icon-tile'
 import { ProjectsCard } from '@/design-system/primitives/projects-card'
 import {
   ProjectsSection,
@@ -104,48 +106,45 @@ export function GoalDetail({
 
   return (
     <div className="space-y-4 sm:space-y-6">
-      <header className="max-w-full min-w-0 border-b border-[var(--876-surface-border)] pb-5 sm:border-b-0 sm:p-6">
-        <div className="flex flex-wrap items-start justify-between gap-4">
-          <div className="flex min-w-0 items-start gap-4">
-            <span className="bg-primary/10 text-primary border-primary/15 flex size-12 shrink-0 items-center justify-center rounded-xl border">
-              <Folder aria-hidden="true" className="size-6" />
-            </span>
-            <div className="min-w-0 space-y-1.5">
-              <div className="text-muted-foreground font-mono text-xs">
-                {project?.key ?? 'PROJECT'} · {goal.key}
-              </div>
-              <h1 className="text-foreground min-w-0 text-xl font-semibold tracking-tight [overflow-wrap:anywhere] break-words sm:text-2xl">
-                {goal.name}
-              </h1>
-              {goal.description ? (
-                <p className="text-muted-foreground max-w-full text-sm leading-6 [overflow-wrap:anywhere] break-words sm:max-w-3xl">
-                  {goal.description}
-                </p>
+      <DetailHero
+        responsive
+        icon={
+          <IconTile tone="blue" variant="solid" size="xl">
+            <Folder aria-hidden="true" />
+          </IconTile>
+        }
+        eyebrow={
+          <span className="font-mono">
+            {project?.key ?? 'PROJECT'} · {goal.key}
+          </span>
+        }
+        title={goal.name}
+        status={statusBadge(goal.status)}
+        description={goal.description ?? undefined}
+        actions={
+          cloneHref || editHref ? (
+            <>
+              {cloneHref ? (
+                <Link
+                  href={cloneHref}
+                  className={buttonVariants({ variant: 'outline', size: 'sm' })}
+                >
+                  Clone
+                </Link>
               ) : null}
-            </div>
-          </div>
-          <div className="flex flex-wrap items-center gap-2">
-            {statusBadge(goal.status)}
-            {cloneHref ? (
-              <Link
-                href={cloneHref}
-                className={buttonVariants({ variant: 'outline', size: 'sm' })}
-              >
-                Clone
-              </Link>
-            ) : null}
-            {editHref ? (
-              <Link
-                href={editHref}
-                className={buttonVariants({ variant: 'outline', size: 'sm' })}
-              >
-                <Pencil aria-hidden="true" className="size-4" />
-                Edit
-              </Link>
-            ) : null}
-          </div>
-        </div>
-      </header>
+              {editHref ? (
+                <Link
+                  href={editHref}
+                  className={buttonVariants({ variant: 'outline', size: 'sm' })}
+                >
+                  <Pencil aria-hidden="true" className="size-4" />
+                  Edit
+                </Link>
+              ) : null}
+            </>
+          ) : undefined
+        }
+      />
 
       <div className="grid min-w-0 gap-4 sm:gap-6 lg:grid-cols-3">
         <div className="min-w-0 space-y-4 sm:space-y-6 lg:col-span-2">

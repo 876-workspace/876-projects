@@ -53,50 +53,6 @@ const ok = (
   ...(structuredContent ? { structuredContent } : {}),
 })
 
-it('returns dated quota readings to an orchestrator check-in and omits them for workers', async () => {
-  const g = await connectedGateway(orchestrator)
-  close = g.close
-  stubAll(g, 3)
-  const observedAt = Math.floor(Date.now() / 1000) - 1000
-  const retrieve = vi.spyOn(g.operator.delivery.fleet, 'retrieve').mockResolvedValue({
-    data: {
-      object: 'fleet', machines: [], protectedRules: [], suspendedRoutes: [],
-      accounts: [{
-        accountRef: 'claude2', label: 'Claude Work', providerKey: 'anthropic', kind: 'subscription',
-        status: 'active', machines: [], tightestWindow: null, suspendedModels: [], stale: true,
-        nextAvailableAt: null, windows: [{
-          harnessKey: 'claude', accountRef: 'claude2', bucket: 'claude', windowKind: 'weekly',
-          windowMinutes: 10080, scope: 'account', rawId: null, scopeModel: null, unit: 'percent',
-          used: 95, limit: 100, usedPercent: 95, state: 'available', provenance: 'reported',
-          confidence: 'high', resetsAt: null, resetsIn: null, observedAt, observedOnMachineId: null,
-        }],
-      }],
-    }, error: null,
-  })
-  const result = await g.client.callTool({ name: 'projects_context', arguments: {} })
-  expect(retrieve).toHaveBeenCalledTimes(1)
-  expect(result.structuredContent).toMatchObject({ quota: { data: {
-    latestObservedAt: observedAt, stale: true, underTenPercent: ['claude2'],
-  } } })
-  expect(textOf(result)).toContain('## Quota\n')
-  expect(textOf(result)).toContain('Claude Work (under 10%) · 5% left in claude/weekly')
-  expect(textOf(result)).toContain('stale')
-
-  await g.close()
-  close = undefined
-
-  const w = await connectedGateway(worker)
-  close = w.close
-  stubAll(w, 3)
-  const workerRetrieve = vi.spyOn(w.operator.delivery.fleet, 'retrieve')
-  const workerResult = await w.client.callTool({
-    name: 'projects_context',
-    arguments: { brief: 'brf_1' },
-  })
-  expect(workerRetrieve).not.toHaveBeenCalled()
-  expect(textOf(workerResult)).not.toContain('## Quota')
-})
-
 const lines = (label: string, count: number) =>
   Array.from({ length: count }, (_, i) =>
     `${label} line ${i} `.padEnd(60, '.')

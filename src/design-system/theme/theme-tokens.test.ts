@@ -84,30 +84,68 @@ describe('Projects design tokens', () => {
     expect(undefinedRefs).toEqual([])
   })
 
-  it('uses the workspace canvas and preserves semantic accents', () => {
+  it('uses the 876 apps theme palette with cool neutrals, charcoal action, blue accent, and seven tones', () => {
     const tokens = readFileSync(join(here, 'tokens.css'), 'utf8')
+    const globals = readFileSync(join(here, '../../app/globals.css'), 'utf8')
 
     expect(tokens).toContain('--projects-canvas: var(--projects-frame);')
-    expect(tokens).toContain('--projects-primary: #2b2b2d;')
-    expect(tokens).toContain('--projects-radius-card: 20px;')
-    expect(tokens).toContain('--projects-negative: #e5338a;')
-    expect(tokens).toContain('--projects-card: #f8f8f8;')
+    expect(tokens).toContain('--projects-frame: #eef0f2;')
+    expect(tokens).toContain('--projects-card: #fbfbfc;')
+    expect(tokens).toContain('--projects-surface: #ffffff;')
+    expect(tokens).toContain('--projects-primary: #1f2226;')
+    expect(tokens).toContain('--projects-accent: #255cea;')
+    expect(tokens).toContain('--projects-radius-card: 22px;')
+    expect(tokens).toContain('--projects-radius-card: 18px;')
+    expect(tokens).toContain('--projects-page-max: 1360px;')
+    expect(tokens).toContain('--projects-table-row: 56px;')
+    expect(tokens).toContain('--projects-table-row-compact: 42px;')
+    expect(tokens).toContain('--projects-warning: var(--projects-amber);')
+    expect(tokens).toContain('--projects-negative: var(--projects-pink);')
     // The app is never framed: no outer backdrop or shell radius tokens.
     expect(tokens).not.toContain('--projects-backdrop')
     expect(tokens).not.toContain('--projects-radius-shell')
-    expect(tokens).toContain('--projects-frame: #f2f2f2;')
+    // No orange anywhere in the apps theme.
+    expect(tokens).not.toContain('--projects-orange')
+
+    for (const tone of [
+      'blue',
+      'violet',
+      'pink',
+      'green',
+      'amber',
+      'teal',
+      'slate',
+    ]) {
+      for (const suffix of ['', '-fg', '-soft', '-line', '-tint']) {
+        expect(tokens).toContain(`--projects-${tone}${suffix}:`)
+      }
+    }
+
+    // Phone system font stack on :root, switching desktop tokens and 15px root at 40rem (sm).
+    expect(tokens).toContain("-apple-system, BlinkMacSystemFont, 'SF Pro Text'")
+    expect(tokens).toContain('@media (min-width: 40rem)')
+    expect(tokens).not.toContain('@media (min-width: 48rem)')
+    expect(globals).toMatch(
+      /@media \(min-width: 40rem\)\s*\{\s*html\s*\{\s*font-size: 15px;/s
+    )
+    expect(globals).not.toContain('@media (min-width: 48rem)')
   })
 
-  it('maps the short utilities to the namespaced vars', () => {
+  it('maps the short utilities and tone tokens to the namespaced vars', () => {
     const theme = readFileSync(join(here, 'theme.css'), 'utf8')
 
     expect(theme).toContain('--color-canvas: var(--projects-canvas);')
+    expect(theme).toContain('--color-frame: var(--projects-frame);')
     expect(theme).toContain('--color-card: var(--projects-card);')
     expect(theme).toContain('--color-primary-fg: var(--projects-primary-fg);')
+    expect(theme).toContain('--color-accent-solid: var(--projects-accent);')
+    expect(theme).toContain('--color-blue-soft: var(--projects-blue-soft);')
+    expect(theme).toContain('--color-amber-fg: var(--projects-amber-fg);')
+    expect(theme).toContain('--color-on-tone: var(--projects-on-tone);')
     expect(theme).toContain('--radius-card: var(--projects-radius-card);')
     expect(theme).toContain('--shadow-raised: var(--projects-shadow-raised);')
     expect(theme).toContain('--shadow-pop: var(--projects-shadow-pop);')
-    expect(theme).toContain('--text-display: 56px;')
+    expect(theme).toContain('--text-display: var(--projects-text-display);')
     expect(theme).toContain('--text-display--font-weight: 400;')
   })
 

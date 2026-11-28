@@ -452,8 +452,8 @@ export function ProjectGantt({
 
   if (gantt.rows.length === 0)
     return (
-      <section className="876-card p-5">
-        <h2 className="876-page-title">Timeline</h2>
+      <section className="ds-card p-5">
+        <h2 className="text-title text-fg">Timeline</h2>
         <p className="text-muted-foreground mt-3 text-sm">
           No work items to schedule yet. Add work items to this project to plan
           a timeline.
@@ -462,9 +462,9 @@ export function ProjectGantt({
     )
 
   return (
-    <section className="876-card overflow-hidden">
+    <section className="ds-card overflow-hidden">
       <div className="border-border/60 flex flex-wrap items-center justify-between gap-3 border-b px-4 py-3">
-        <h2 className="876-page-title">Timeline</h2>
+        <h2 className="text-title text-fg">Timeline</h2>
         <div
           role="group"
           aria-label="Timeline zoom"

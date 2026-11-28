@@ -1,5 +1,9 @@
 import { render, screen } from '@testing-library/react'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
+
+vi.mock('next/navigation', () => ({
+  useRouter: () => ({ push: vi.fn(), replace: vi.fn(), refresh: vi.fn() }),
+}))
 
 import type {
   HealthReport,
@@ -24,11 +28,10 @@ function makeReport(rows: ProjectHealthRow[]): HealthReport {
   return { object: 'projects.health-report', data: rows }
 }
 
-function dotFor(label: string): HTMLElement {
-  const status = screen.getByText(label)
-  const dot = status.querySelector('[aria-hidden="true"]')
-  if (!dot) throw new Error(`No status dot for ${label}`)
-  return dot as HTMLElement
+function statusChipFor(label: string): HTMLElement {
+  const chip = screen.getByText(label).closest('[data-tone]')
+  if (!chip) throw new Error(`No status chip for ${label}`)
+  return chip as HTMLElement
 }
 
 describe('ProjectHealthTable', () => {
@@ -60,7 +63,7 @@ describe('ProjectHealthTable', () => {
     )
   })
 
-  it('renders on-track as a status, not a control', () => {
+  it('renders on-track quietly as plain status text, not a pill or control', () => {
     render(
       <ProjectHealthTable
         report={makeReport([makeRow({ health: 'on-track' })])}
@@ -68,12 +71,13 @@ describe('ProjectHealthTable', () => {
       />
     )
 
-    const badge = screen.getByText('On track')
-    expect(dotFor('On track')).toHaveClass('bg-good')
-    expect(badge.closest('a, button')).toBeNull()
+    const label = screen.getByText('On track')
+    expect(label).toHaveClass('text-fg-muted')
+    expect(label.closest('[data-tone]')).toBeNull()
+    expect(label.closest('a, button')).toBeNull()
   })
 
-  it('renders at-risk and off-track tones', () => {
+  it('renders at-risk and off-track exceptions as toned status chips', () => {
     render(
       <ProjectHealthTable
         report={makeReport([
@@ -88,11 +92,28 @@ describe('ProjectHealthTable', () => {
       />
     )
 
-    expect(dotFor('At risk')).toHaveClass('bg-warn')
-    expect(dotFor('Off track')).toHaveClass('bg-bad')
+    expect(statusChipFor('At risk')).toHaveAttribute('data-tone', 'warning')
+    expect(statusChipFor('Off track')).toHaveAttribute('data-tone', 'negative')
   })
 
-  it('renders an unknown health as neutral', () => {
+  it('folds the Health column when multiple rows share the same health', () => {
+    render(
+      <ProjectHealthTable
+        report={makeReport([
+          makeRow({ projectId: 'prj_1', health: 'on-track' }),
+          makeRow({ projectId: 'prj_2', name: 'Borealis', health: 'on-track' }),
+        ])}
+        projectHrefBase="/app/projects"
+      />
+    )
+
+    expect(screen.getByText('All On track')).toBeInTheDocument()
+    expect(
+      screen.queryByRole('columnheader', { name: 'Health' })
+    ).not.toBeInTheDocument()
+  })
+
+  it('renders an unknown health quietly as muted text', () => {
     render(
       <ProjectHealthTable
         report={makeReport([makeRow({ health: 'unknown' })])}
@@ -100,7 +121,9 @@ describe('ProjectHealthTable', () => {
       />
     )
 
-    expect(dotFor('Unknown')).toHaveClass('bg-fg-subtle')
+    const label = screen.getByText('Unknown')
+    expect(label).toHaveClass('text-fg-muted')
+    expect(label.closest('[data-tone]')).toBeNull()
   })
 
   it('renders progress and budget consumption percentages', () => {

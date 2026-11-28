@@ -13,9 +13,11 @@ import {
   requireAppAccess,
   requireProjectsContext,
 } from '@/lib/auth/require-projects-context'
+import { DetailHero } from '@/components/patterns/detail/detail-hero'
+import { Folder } from '@/components/ui/icons'
 import { ProjectsRecordSummary } from '@/features/projects/components/record-summary'
-import { ProjectsPageHeader } from '@/design-system/layout/projects-page-header'
 import { ProjectsTableCard } from '@/design-system/data/projects-table-card'
+import { IconTile } from '@/design-system/primitives/icon-tile'
 import { ProjectsButton } from '@/design-system/primitives/projects-button'
 import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
 
@@ -75,13 +77,21 @@ export default async function RecordDetailPage({ params }: Props) {
 
   return (
     <div className="projects-page">
-      <p className="projects-eyebrow">
-        <Link href={base} className="hover:text-fg">
-          {bundle.module.pluralName}
-        </Link>
-      </p>
-      <ProjectsPageHeader
+      <DetailHero
+        responsive
+        iconDesktop="hide"
+        icon={
+          <IconTile tone="teal" variant="solid" size="xl">
+            <Folder aria-hidden="true" />
+          </IconTile>
+        }
+        eyebrow={
+          <Link href={base} className="hover:text-fg">
+            {bundle.module.pluralName}
+          </Link>
+        }
         title={record.data.title}
+        facts={[bundle.module.singularName]}
         actions={
           <ProjectsButton
             size="sm"

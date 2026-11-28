@@ -25,7 +25,7 @@ export type TemplateListProps = {
 }
 
 const LINK_CLASS =
-  'text-[0.8125rem] font-medium text-sky-600 hover:text-sky-700 dark:text-sky-400 dark:hover:text-sky-300'
+  'text-[0.8125rem] font-medium text-fg hover:underline'
 
 const EMPTY_TITLE = 'No templates yet'
 
@@ -70,32 +70,22 @@ export function TemplateList({ templates, hrefBase }: TemplateListProps) {
           ))
         )}
       </MobileList>
-      <div className="876-card hidden w-full overflow-hidden sm:block">
+      <div className="ds-card hidden w-full overflow-hidden sm:block">
         <Table>
-          <TableHeader className="876-header-row">
+          <TableHeader>
             <TableRow>
-              <TableHead className="px-5 py-3.5 text-[0.8125rem] font-semibold">
-                Template
-              </TableHead>
-              <TableHead className="px-5 py-3.5 text-[0.8125rem] font-semibold">
-                Key
-              </TableHead>
-              <TableHead className="px-5 py-3.5 text-[0.8125rem] font-semibold">
-                Version
-              </TableHead>
-              <TableHead className="px-5 py-3.5 text-[0.8125rem] font-semibold">
-                Counts
-              </TableHead>
-              <TableHead className="px-5 py-3.5 text-[0.8125rem] font-semibold">
-                Updated
-              </TableHead>
+              <TableHead>Template</TableHead>
+              <TableHead>Key</TableHead>
+              <TableHead>Version</TableHead>
+              <TableHead>Counts</TableHead>
+              <TableHead>Updated</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
             {templates.length === 0 ? (
               <TableRow>
                 <TableCell colSpan={5} className="p-0">
-                  <Empty className="py-14">
+                  <Empty className="py-10">
                     <EmptyHeader>
                       <EmptyMedia variant="icon">
                         <DocumentDuplicateIcon className="size-6" />
@@ -108,7 +98,7 @@ export function TemplateList({ templates, hrefBase }: TemplateListProps) {
             ) : (
               templates.map((template) => (
                 <TableRow key={template.id} className="transition-colors">
-                  <TableCell className="px-5 py-4">
+                  <TableCell>
                     <div className="min-w-0">
                       <Link
                         className={LINK_CLASS}
@@ -117,22 +107,22 @@ export function TemplateList({ templates, hrefBase }: TemplateListProps) {
                         {template.name}
                       </Link>
                       {template.description ? (
-                        <p className="text-muted-foreground max-w-md truncate text-xs">
+                        <p className="text-muted-foreground text-caption max-w-md truncate">
                           {template.description}
                         </p>
                       ) : null}
                     </div>
                   </TableCell>
-                  <TableCell className="text-muted-foreground px-5 py-4 font-mono text-xs">
+                  <TableCell className="text-muted-foreground font-mono text-xs">
                     {template.key}
                   </TableCell>
-                  <TableCell className="px-5 py-4 tabular-nums">
+                  <TableCell className="tabular-nums">
                     {`v${template.currentVersion}`}
                   </TableCell>
-                  <TableCell className="px-5 py-4 tabular-nums">
+                  <TableCell className="text-fg-body tabular-nums">
                     {formatTemplateCounts(template.counts)}
                   </TableCell>
-                  <TableCell className="text-muted-foreground px-5 py-4 text-xs whitespace-nowrap">
+                  <TableCell className="text-fg-muted text-caption whitespace-nowrap">
                     {formatDay(template.updatedAt)}
                   </TableCell>
                 </TableRow>

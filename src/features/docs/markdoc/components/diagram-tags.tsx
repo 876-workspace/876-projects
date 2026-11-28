@@ -124,7 +124,7 @@ export function StateMachine({
                             </span>
                           ) : null}
                           {state.computedBadge ? (
-                            <span className="bg-amber-500/12 text-amber-700 dark:text-amber-300 text-caption rounded px-1.5 py-0.5">
+                            <span className="bg-amber-soft text-amber-fg text-caption rounded px-1.5 py-0.5">
                               {state.computedBadge}
                             </span>
                           ) : null}

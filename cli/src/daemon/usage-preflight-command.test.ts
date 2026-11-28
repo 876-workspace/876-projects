@@ -4,8 +4,7 @@ import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { commandUsage } from './usage-command.js'
 import { UsageLedger, normalizeLedgerRow } from './usage-ledger.js'
-import { spawnRunner } from './usage-probe.js'
-import { writeProfilesConfig } from './profiles.js'
+import { ProbeBudget, localProbeLock, spawnRunner } from './usage-probe.js'
 import type { UsageStepDeps } from './usage-preflight.js'
 
 describe('usage commands', () => {
@@ -16,54 +15,24 @@ describe('usage commands', () => {
     vi.clearAllMocks()
     home = await mkdtemp(join(tmpdir(), '876-usage-command-'))
     deps = { host: { homeDir: home, pathDirs: [], platform: 'linux', pathSeparator: ':' }, now: 1000,
-      ledger: new UsageLedger({ homeDir: home }), run: vi.fn() }
+      ledger: new UsageLedger({ homeDir: home }), budget: new ProbeBudget(join(home, 'budget.json')),
+      lock: localProbeLock(home), run: vi.fn(), reader: async () => null,
+      probe: async () => ({ kind: 'budget-spent' }) }
   })
   afterEach(async () => { await rm(home, { recursive: true, force: true }) })
 
-  it('records a fresh exhausted reading as advisory during usage check', async () => {
-    const fresh = normalizeLedgerRow({ harnessKey: 'agy', accountRef: 'agy', bucket: 'claude', windowKind: 'weekly', windowMinutes: 10080, scopeModel: null, state: 'exhausted', provenance: 'reported', usedPercent: 100, observedAt: 1000, resetsAt: 9000 })
-    const reader = vi.fn(async () => [fresh])
-    expect(await commandUsage(deps.host, out, ['check', '--harness', 'agy', '--account', 'agy', '--model', 'claude-sonnet-5-5-high'], {
-      usage: { ...deps, reader }, now: 1000, probes: { listModels: async () => ['claude-sonnet-5-5-high'] },
-    })).toBe(0)
-    expect(reader).toHaveBeenCalledTimes(1)
-    expect(out.log).toHaveBeenCalledWith(expect.stringContaining('agy (claude) was recorded exhausted'))
-    expect(await deps.ledger.cached()).toEqual([fresh])
+  it('checks a recorded exhaustion live and returns 0 when nothing refuses (PROJ-169)', async () => {
+    await deps.ledger.record([{ harnessKey: 'agy', accountRef: 'agy', bucket: 'claude', windowKind: 'weekly', windowMinutes: 10080, scopeModel: null, state: 'exhausted', provenance: 'reported', usedPercent: 100, observedAt: 1000, resetsAt: 9000 }])
+    const probe = vi.fn(async () => ({ kind: 'available' as const, rows: [] }))
+    expect(await commandUsage(deps.host, out, ['check', '--harness', 'agy', '--account', 'agy', '--model', 'claude-sonnet-5-5-high'], { usage: { ...deps, probe }, now: 1000 })).toBe(0)
+    expect(probe).toHaveBeenCalledTimes(1)
   })
 
-  it('snapshots each account with a turn-free command and dates cached readings after a timeout', async () => {
-    await writeProfilesConfig(deps.host, { profiles: {
-      agy: { harness: 'agy', account: 'agy2', model: 'claude-sonnet-5-5-high', env: { HOME: '/agy2' } },
-      gemini: { harness: 'agy', account: 'agy2', model: 'gemini-4-argon-high', env: { HOME: '/agy2' } },
-      claude: { harness: 'claude', account: 'claude2', model: 'sonnet', env: { CLAUDE_CONFIG_DIR: '/claude2' } },
-      codex: { harness: 'codex', account: 'codex2', model: 'gpt-5.4', env: { CODEX_HOME: '/codex2' } },
-    } })
-    const cached = normalizeLedgerRow({ harnessKey: 'claude', accountRef: 'claude2', bucket: 'claude', windowKind: 'weekly', windowMinutes: 10080, scopeModel: null, state: 'exhausted', provenance: 'reported', usedPercent: 100, observedAt: 99, resetsAt: 999 })
-    await deps.ledger.record([cached])
-    const run = vi.fn<typeof deps.run>(async (command) => {
-      const harness = command[0]
-      const stdout = harness === 'agy'
-        ? JSON.stringify({ command: { data: { groups: [{ name: 'Claude and GPT', buckets: [{ remaining_fraction: 0.06, window: 'weekly' }] }] } } })
-        : harness === 'codex'
-          ? JSON.stringify({ id: 2, result: { rateLimits: { primary: { usedPercent: 12, windowDurationMins: 300, resetsAt: 2000 } } } })
-          : ''
-      return { exitCode: harness === 'claude' ? null : 0, stdout, stderr: '', timedOut: harness === 'claude' }
-    })
-    expect(await commandUsage(deps.host, out, ['snapshot', '--json'], { usage: { ...deps, run }, now: 1000 })).toBe(0)
-    expect(run.mock.calls).toEqual([
-      [['agy', '-p', '/usage', '--output-format', 'json'], expect.objectContaining({ timeoutMs: 15000, env: { HOME: '/agy2' } })],
-      [['claude', '-p', '/usage', '--output-format', 'json'], expect.objectContaining({ timeoutMs: 15000, env: { CLAUDE_CONFIG_DIR: '/claude2' } })],
-      [['codex', 'app-server', '--listen', 'stdio://'], expect.objectContaining({ timeoutMs: 15000, env: { CODEX_HOME: '/codex2' }, stdin: expect.stringContaining('account/rateLimits/read') })],
-    ])
-    expect(JSON.parse(out.log.mock.lastCall![0])).toMatchObject({
-      generatedAt: '1970-01-01T00:16:40.000Z',
-      accounts: [
-        { account: 'agy2', profiles: ['agy', 'gemini'], status: 'read', observedAt: 1000, stale: false },
-        { account: 'claude2', status: 'unavailable', observedAt: 99, ageSeconds: 901, stale: true, windows: [{ state: 'unknown', stale: true }] },
-        { account: 'codex2', status: 'read', observedAt: 1000, windows: [{ usedPercent: 12, stale: false }] },
-      ],
-    })
-    expect(await deps.ledger.cached()).toEqual([cached])
+  it('returns 75 with the refusal text when the live check refuses', async () => {
+    const fresh = normalizeLedgerRow({ harnessKey: 'agy', accountRef: 'agy', bucket: 'claude', windowKind: 'weekly', windowMinutes: 10080, scopeModel: null, state: 'exhausted', provenance: 'probed', usedPercent: 100, observedAt: 1000, resetsAt: 9000 })
+    const probe = vi.fn(async () => ({ kind: 'exhausted' as const, rows: [fresh], evidence: 'RESOURCE_EXHAUSTED (429)' }))
+    expect(await commandUsage(deps.host, out, ['check', '--harness', 'agy', '--account', 'agy', '--model', 'claude-sonnet-5-5-high'], { usage: { ...deps, probe }, now: 1000 })).toBe(75)
+    expect(out.log).toHaveBeenCalledWith(expect.stringContaining('876-no-quota: claude-sonnet-5-5-high'))
   })
 
   it('classifies a captured Codex exit tail on stdin', async () => {

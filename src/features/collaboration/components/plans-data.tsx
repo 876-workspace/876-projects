@@ -1,16 +1,20 @@
 import Link from 'next/link'
 import { Suspense } from 'react'
 import { notFound } from 'next/navigation'
+import { DetailHero } from '@/components/patterns/detail/detail-hero'
+import { DocumentTextIcon } from '@/components/ui/icons'
 import { parseStoredRichDoc } from '@/features/richdoc/format'
 import { Markdown } from '@/components/ui/components/markdown'
 import type { PlansQuery, DocumentLink } from '@876/projects/contracts'
 import { projects } from '@/lib/clients/projects'
 import { loadMemberLabels } from '@/features/projects/member-labels'
+import { IconTile } from '@/design-system/primitives/icon-tile'
 import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
 import {
   ProjectsTable,
   ProjectsTableEmpty,
 } from '@/design-system/data/projects-table'
+import { ProjectsPagination } from '@/design-system/data/projects-pagination'
 import { ProjectsTableRow } from '@/design-system/data/projects-table-row'
 import { StatusChip } from '@/design-system/data/status-dot'
 import { DeliveryAuthor } from '@/features/delivery/components/delivery-author'
@@ -98,26 +102,48 @@ export async function PlansData({
       />
     )
   const base = `/projects/${encodeURIComponent(projectId)}/plans`
+  const rows = result.data.data
+  const uniqueStatuses = new Set(rows.map((plan) => plan.status))
+  const uniqueKinds = new Set(rows.map((plan) => plan.kind))
+  const foldStatus = rows.length >= 2 && uniqueStatuses.size === 1
+  const foldKind = rows.length >= 2 && uniqueKinds.size === 1
+  const foldedNote = [
+    foldStatus && rows[0] ? `All ${rows[0].status}` : null,
+    foldKind && rows[0] ? `All ${planKindLabel(rows[0].kind)}` : null,
+  ]
+    .filter(Boolean)
+    .join(' · ')
+  const columns = [
+    { key: 'title', header: 'Plan' },
+    ...(!foldStatus ? [{ key: 'status', header: 'Status' }] : []),
+    ...(!foldKind ? [{ key: 'kind', header: 'Kind' }] : []),
+    { key: 'revision', header: 'Revision', className: 'text-right' },
+    { key: 'updated', header: 'Updated' },
+  ]
+  const previousHref = query.starting_after
+    ? plansListHref(base, { ...query, starting_after: undefined })
+    : null
+  const nextHref =
+    result.data.has_more && rows.at(-1)
+      ? plansListHref(base, query, rows.at(-1)!.id)
+      : null
+
   return (
     <div>
-      <ProjectsTable
-        caption="Plans"
-        columns={[
-          { key: 'title', header: 'Plan' },
-          { key: 'status', header: 'Status' },
-          { key: 'kind', header: 'Kind' },
-          { key: 'revision', header: 'Revision', className: 'text-right' },
-          { key: 'updated', header: 'Updated' },
-        ]}
-      >
-        {result.data.data.length === 0 ? (
+      {foldedNote ? (
+        <p className="text-fg-muted text-caption border-divider border-b px-4 py-2">
+          {foldedNote}
+        </p>
+      ) : null}
+      <ProjectsTable caption="Plans" columns={columns}>
+        {rows.length === 0 ? (
           <ProjectsTableEmpty
-            colSpan={5}
+            colSpan={columns.length}
             title="No plans match this view"
             description="Adjust the filters or create a plan for this project."
           />
         ) : (
-          result.data.data.map((plan) => (
+          rows.map((plan) => (
             <ProjectsTableRow
               key={plan.id}
               href={`${base}/${encodeURIComponent(plan.id)}`}
@@ -135,24 +161,33 @@ export async function PlansData({
                   </p>
                 ) : null}
               </td>
-              <td>
-                <StatusChip
-                  tone={
-                    plan.status === 'completed'
-                      ? 'positive'
-                      : plan.status === 'active'
-                        ? 'info'
-                        : 'neutral'
-                  }
-                >
-                  {plan.status}
-                </StatusChip>
-              </td>
-              <td>{planKindLabel(plan.kind)}</td>
+              {!foldStatus ? (
+                <td>
+                  {plan.status === 'active' ? (
+                    <span className="text-fg-muted text-small capitalize">
+                      {plan.status}
+                    </span>
+                  ) : (
+                    <StatusChip
+                      hideNormalOnPhone
+                      tone={
+                        plan.status === 'completed' ? 'positive' : 'neutral'
+                      }
+                    >
+                      {plan.status}
+                    </StatusChip>
+                  )}
+                </td>
+              ) : null}
+              {!foldKind ? (
+                <td className="text-fg-muted text-small">
+                  {planKindLabel(plan.kind)}
+                </td>
+              ) : null}
               <td className="projects-numeric text-right">
                 {plan.currentRevision}
               </td>
-              <td className="projects-numeric">
+              <td className="projects-numeric text-fg-muted">
                 {new Date(plan.updatedAt * 1000).toLocaleDateString('en-GB', {
                   timeZone: 'UTC',
                 })}
@@ -162,15 +197,15 @@ export async function PlansData({
         )}
       </ProjectsTable>
       <div className="projects-table-card-footer">
-        <span>{result.data.data.length} plans on this page</span>
-        {result.data.has_more ? (
-          <Link
-            className={`${linkClass} text-small inline-block py-4`}
-            href={plansListHref(base, query, result.data.data.at(-1)!.id)}
-          >
-            Next plans
-          </Link>
-        ) : null}
+        <ProjectsPagination
+          className="w-full"
+          ariaLabel="Plans pagination"
+          countLabel={`${rows.length} ${rows.length === 1 ? 'plan' : 'plans'} on this page`}
+          previousHref={previousHref}
+          nextHref={nextHref}
+          previousLabel="First page"
+          nextLabel="Next plans"
+        />
       </div>
     </div>
   )
@@ -280,23 +315,28 @@ export async function PlanData({
   return (
     <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] items-start gap-6 lg:grid-cols-[minmax(0,1fr)_260px]">
       <article className="mx-auto w-full max-w-3xl py-2">
-        <p className="text-fg-muted text-tiny mb-2 tracking-wide uppercase">
-          {planKindLabel(plan.kind)}
-        </p>
-        <h1 className="projects-page-title mb-3">{plan.title}</h1>
-        <div className="text-small mb-6 flex flex-col gap-2">
-          <div className="text-fg-muted">
+        <DetailHero
+          responsive
+          iconDesktop="hide"
+          className="mb-6"
+          icon={
+            <IconTile tone="violet" variant="solid" size="xl">
+              <DocumentTextIcon aria-hidden="true" />
+            </IconTile>
+          }
+          eyebrow={planKindLabel(plan.kind)}
+          title={plan.title}
+          facts={[
             <DeliveryAuthor
+              key="author"
               execution={authorExecution?.data ?? null}
               executionId={plan.page.authorExecutionId}
               userId={plan.page.authorUserId}
               userLabels={members.labels}
-            />
-          </div>
-          <p className="text-fg-muted">
-            Updated {formatDateTime(plan.updatedAt)}
-          </p>
-        </div>
+            />,
+            `Updated ${formatDateTime(plan.updatedAt)}`,
+          ]}
+        />
         {traceItems.length > 0 ? (
           <div className="mb-6">
             <TracesToSection items={traceItems} title="Traces to" />

@@ -66,24 +66,16 @@ export function RateList({
           ))
         )}
       </MobileList>
-      <div className="876-card hidden w-full overflow-hidden sm:block">
+      <div className="ds-card hidden w-full overflow-hidden sm:block">
         <Table>
-          <TableHeader className="876-header-row">
+          <TableHeader>
             <TableRow>
-              <TableHead className="px-5 py-3.5 text-[0.8125rem] font-semibold">
-                Scope
-              </TableHead>
-              <TableHead className="px-5 py-3.5 text-[0.8125rem] font-semibold">
-                Bill rate
-              </TableHead>
-              <TableHead className="px-5 py-3.5 text-[0.8125rem] font-semibold">
-                Cost rate
-              </TableHead>
-              <TableHead className="px-5 py-3.5 text-[0.8125rem] font-semibold">
-                Effective
-              </TableHead>
+              <TableHead>Scope</TableHead>
+              <TableHead>Bill rate</TableHead>
+              <TableHead>Cost rate</TableHead>
+              <TableHead>Effective</TableHead>
               {canEdit ? (
-                <TableHead className="px-5 py-3.5 text-right text-[0.8125rem] font-semibold">
+                <TableHead className="text-right">
                   <span className="sr-only">Actions</span>
                 </TableHead>
               ) : null}
@@ -93,7 +85,7 @@ export function RateList({
             {rates.length === 0 ? (
               <TableRow>
                 <TableCell colSpan={canEdit ? 5 : 4} className="p-0">
-                  <Empty className="py-14">
+                  <Empty className="py-10">
                     <EmptyHeader>
                       <EmptyMedia variant="icon">
                         <ClockIcon className="size-6" />
@@ -106,22 +98,22 @@ export function RateList({
             ) : (
               rates.map((rate) => (
                 <TableRow key={rate.id} className="transition-colors">
-                  <TableCell className="px-5 py-4 font-medium">
+                  <TableCell className="font-medium">
                     {rateScopeLabel(rate)}
                   </TableCell>
-                  <TableCell className="px-5 py-4">
+                  <TableCell className="tabular-nums">
                     {formatMoney(rate.billRateMinor, rate.currency)}/h
                   </TableCell>
-                  <TableCell className="px-5 py-4">
+                  <TableCell className="tabular-nums">
                     {formatMoney(rate.costRateMinor, rate.currency)}/h
                   </TableCell>
-                  <TableCell className="px-5 py-4">
+                  <TableCell className="text-fg-muted">
                     {ratePeriodLabel(rate)}
                   </TableCell>
                   {canEdit ? (
-                    <TableCell className="px-5 py-4 text-right">
+                    <TableCell className="text-right">
                       <Link
-                        className="text-sm font-medium underline underline-offset-4"
+                        className="text-small font-medium underline underline-offset-4"
                         href={`${editBaseHref}/${encodeURIComponent(rate.id)}/edit`}
                       >
                         Edit

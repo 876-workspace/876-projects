@@ -2,6 +2,8 @@ import type { Metadata } from 'next'
 import Link from 'next/link'
 import { Suspense } from 'react'
 
+import { DetailHero } from '@/components/patterns/detail/detail-hero'
+import { PlayCircleIcon } from '@/components/ui/icons'
 import { RunDetailData } from '@/features/delivery/components/run-detail-data'
 import {
   requireAppAccess,
@@ -9,7 +11,7 @@ import {
 } from '@/lib/auth/require-projects-context'
 import type { DeliveryRunQuery } from '@/types/delivery-run-detail'
 import { canAccess, canAccessModule } from '@/lib/auth/access-context'
-import { ProjectsPageHeader } from '@/design-system/layout/projects-page-header'
+import { IconTile } from '@/design-system/primitives/icon-tile'
 import { ProjectsSkeleton } from '@/design-system/surfaces/projects-skeleton'
 
 export const metadata: Metadata = { title: 'Run' }
@@ -33,7 +35,14 @@ export default async function DeliveryRunPage({
   const returnLabel = query.issueRef ? `${query.issueRef} delivery` : 'Issues'
   return (
     <div className="projects-page">
-      <ProjectsPageHeader
+      <DetailHero
+        responsive
+        iconDesktop="hide"
+        icon={
+          <IconTile tone="violet" variant="solid" size="xl">
+            <PlayCircleIcon aria-hidden="true" />
+          </IconTile>
+        }
         eyebrow={
           <Link href={returnHref} className="hover:text-fg">
             {returnLabel}

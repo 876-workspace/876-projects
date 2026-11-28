@@ -41,7 +41,7 @@ export interface TapSink {
   /** Hook handler integration point. */
   handleHook(harness: HookHarness, event: HookEvent): Promise<void>
   /** Called once a parsed stream line gives evidence of a successful model turn. */
-  onModelTurnSucceeded?(observedAt: number): Promise<void>
+  onModelTurnSucceeded?(): Promise<void>
 }
 
 export interface TapRunnerOptions {
@@ -285,8 +285,9 @@ export class TapRunner {
       }
     }
 
-    if (this.options.sink.onModelTurnSucceeded) {
-      const success = parsed.taps.find((tap) => {
+    if (
+      this.options.sink.onModelTurnSucceeded &&
+      parsed.taps.some((tap) => {
         if (tap.kind === 'turn.completed') return true
         if (tap.kind !== 'model.completed') return false
         if (tap.attrs.model === '<synthetic>') return false
@@ -300,12 +301,11 @@ export class TapRunner {
             : 0
         return tokensIn > 0 || tokensOut > 0 || tokensCached > 0
       })
-      if (success) {
-        try {
-          await this.options.sink.onModelTurnSucceeded(toSeconds(success.at))
-        } catch {
-          // Observation failures must never interrupt tap parsing.
-        }
+    ) {
+      try {
+        await this.options.sink.onModelTurnSucceeded()
+      } catch {
+        // Model cache recording failures must never interrupt tap parsing.
       }
     }
 

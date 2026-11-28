@@ -31,7 +31,7 @@ export function TimeReportTable({ report }: TimeReportTableProps) {
   const sum = totals(report.data)
 
   return (
-    <div className="border-line min-w-0 overflow-x-auto border-y">
+    <div className="ds-table-wrap min-w-0">
       <ProjectsTable
         caption="Time by group"
         columns={[

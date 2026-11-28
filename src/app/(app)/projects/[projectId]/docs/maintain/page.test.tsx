@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 const mocks = vi.hoisted(() => ({
   requireAppAccess: vi.fn(),
   docsBulkData: vi.fn(),
+  filterSelect: vi.fn(),
   redirect: vi.fn((url: string): never => {
     throw new Error(`NEXT_REDIRECT:${url}`)
   }),
@@ -13,6 +14,9 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock('next/navigation', () => ({
   redirect: mocks.redirect,
+  useRouter: () => ({ push: vi.fn(), replace: vi.fn(), refresh: vi.fn() }),
+  usePathname: () => '/projects/prj_1/docs/maintain',
+  useSearchParams: () => new URLSearchParams(),
 }))
 vi.mock('@/lib/auth/require-projects-context', () => ({
   requireAppAccess: mocks.requireAppAccess,
@@ -63,6 +67,20 @@ vi.mock('@/features/projects/docs/project-docs-readiness-data', () => ({
 vi.mock('./_components/entity-coverage-data', () => ({
   EntityCoverageData: () => null,
 }))
+vi.mock('@/design-system/primitives/projects-filter-select', async (importOriginal) => {
+  const actual =
+    await importOriginal<
+      typeof import('@/design-system/primitives/projects-filter-select')
+    >()
+  return {
+    ProjectsFilterSelect: (
+      props: Parameters<typeof actual.ProjectsFilterSelect>[0]
+    ) => {
+      mocks.filterSelect(props)
+      return actual.ProjectsFilterSelect(props)
+    },
+  }
+})
 
 const { default: DocsMaintainPage } = await import('./page.js')
 
@@ -141,5 +159,42 @@ describe('DocsMaintainPage', () => {
     })
     expect(mocks.redirect).toHaveBeenCalledWith('/projects/prj_1/docs')
     expect(mocks.docsBulkData).not.toHaveBeenCalled()
+  })
+
+  it('builds ProjectsFilterSelect option hrefs from the current query without pagination cursors', async () => {
+    render(
+      await DocsMaintainPage({
+        params: Promise.resolve({ projectId: 'prj_1' }),
+        searchParams: Promise.resolve({
+          q: 'auth',
+          kind: 'feature',
+          review_state: 'proposed',
+          starting_after: 'ent_50',
+          includeArchived: 'true',
+        }),
+      })
+    )
+
+    expect(mocks.filterSelect).toHaveBeenCalledTimes(1)
+    const { options } = mocks.filterSelect.mock.calls[0][0] as {
+      options: Array<{ value: string; label: string; href: string }>
+    }
+    expect(options).toEqual([
+      {
+        value: '',
+        label: 'All concepts',
+        href: '/projects/prj_1/docs/maintain?q=auth&kind=feature&includeArchived=true',
+      },
+      {
+        value: 'proposed',
+        label: 'Proposed',
+        href: '/projects/prj_1/docs/maintain?q=auth&kind=feature&review_state=proposed&includeArchived=true',
+      },
+      {
+        value: 'accepted',
+        label: 'Accepted',
+        href: '/projects/prj_1/docs/maintain?q=auth&kind=feature&review_state=accepted&includeArchived=true',
+      },
+    ])
   })
 })

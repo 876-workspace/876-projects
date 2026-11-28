@@ -13,7 +13,7 @@ import {
   delegationRulesFromPreferences,
 } from '@876/projects/delegation-policy'
 import type { EndClass } from '@876/projects/agent-end-reason'
-import { sanitizeActivityText, sanitizeHarnessRefusal } from '@876/projects/agent-activity'
+import { sanitizeActivityText } from '@876/projects/agent-activity'
 import type { ExecutionNotice, ListNoticesQuery } from '@876/projects/notices'
 import { resolveCatalogModel } from '../ai-catalog/index.js'
 import { resolveForProject } from '../preferences/index.js'
@@ -278,11 +278,7 @@ export async function produceChildExitedNotice(params: {
   }
 
   const summary = params.endNotice
-    ? params.endNotice.split('\n').map((line) =>
-      line.startsWith('evidence: ') && (params.endClass === 'quota' || params.endClass === 'auth')
-        ? `evidence: ${sanitizeHarnessRefusal(line.slice('evidence: '.length))}`
-        : sanitizeActivityText(line, 600)
-    ).join('\n').slice(0, 2000)
+    ? params.endNotice.split('\n').map((line) => sanitizeActivityText(line, 600)).join('\n').slice(0, 2000)
     : `${subject}: ${text}`.slice(0, 300)
   const createdAt = params.timestamp ?? toDbUnixSeconds(nowUnixSeconds())
 

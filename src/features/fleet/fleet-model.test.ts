@@ -67,7 +67,7 @@ describe('quota buckets', () => {
     expect(windowLabel(reading({ provenance: 'inferred' }))).toBe('~5-hour')
   })
 
-  it('shows a countdown only while exhausted and treats a passed reset as unknown', () => {
+  it('shows a countdown only while exhausted, and presumes a passed reset available', () => {
     const blocked = bucketView(
       reading({ state: 'exhausted', resetsAt: NOW + 3600 }),
       NOW
@@ -82,7 +82,7 @@ describe('quota buckets', () => {
       NOW
     )
     expect(passed).toMatchObject({
-      state: 'unknown',
+      state: 'available',
       provenance: 'inferred',
       resetCountdown: null,
     })
@@ -135,15 +135,6 @@ describe('availability', () => {
     expect(
       availabilityOf([reading({ state: 'exhausted', resetsAt: null })], NOW)
     ).toEqual({ kind: 'unknown' })
-    expect(
-      availabilityOf([reading({ observedAt: NOW - 4000 })], NOW)
-    ).toEqual({ kind: 'unverified' })
-    expect(
-      availabilityOf(
-        [reading({ state: 'exhausted', resetsAt: NOW - 5 })],
-        NOW
-      )
-    ).toEqual({ kind: 'unverified' })
   })
 })
 

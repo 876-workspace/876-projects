@@ -58,7 +58,7 @@ function FloatingNavRail({
           } as React.CSSProperties
         }
         className={cn(
-          'border-border/80 bg-background/90 dark:bg-sidebar/90 overflow-hidden rounded-2xl border p-2 shadow-xl ring-1 shadow-black/5 ring-black/[0.04] backdrop-blur-xl [interpolate-size:allow-keywords] dark:shadow-black/25 dark:ring-white/[0.06]',
+          'border-line bg-raised/90 shadow-pop overflow-hidden rounded-2xl border p-2 backdrop-blur-xl [interpolate-size:allow-keywords]',
           CARD_MOTION,
           expanded ? PANEL_WIDTH : RAIL_WIDTH,
           className

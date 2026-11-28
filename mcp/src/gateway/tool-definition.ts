@@ -7,7 +7,6 @@ import type {
 import { z } from 'zod'
 
 import type { AgentFeatures } from '@876/projects/agent-configuration'
-import type { QuotaCheckIn } from '@876/projects'
 import type { Config } from '../config.js'
 import { toolError } from '../format.js'
 import { deferredInputError, lenientSchema } from '../lenient.js'
@@ -19,7 +18,6 @@ export type GatewayDeps = {
   config: Config
   getFeatures: () => AgentFeatures
   touchActivity?: (sessionId: string) => Promise<void>
-  readQuota?: () => Promise<QuotaCheckIn>
 }
 
 /** A gateway tool: text from guidance/tools.json, an input schema, a handler. */

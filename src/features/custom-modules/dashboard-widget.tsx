@@ -46,7 +46,7 @@ function StatusBreakdownView({
             aria-hidden="true"
           >
             <div
-              className="h-full bg-sky-500"
+              className="bg-blue h-full"
               data-status-bar={row.statusKey}
               style={{ width: `${barWidth(row.count, largest)}%` }}
             />
@@ -101,7 +101,7 @@ export function DashboardWidget({ widget, data }: DashboardWidgetProps) {
   }
 
   return (
-    <section className="876-card space-y-3 p-5" data-slot="dashboard-widget">
+    <section className="ds-card space-y-3 p-5" data-slot="dashboard-widget">
       <h3 className="text-sm font-semibold">{widget.title}</h3>
       {data.kind === 'record-count' ? (
         <RecordCountView count={data.count} />

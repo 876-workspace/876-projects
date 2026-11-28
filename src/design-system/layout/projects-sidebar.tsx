@@ -320,7 +320,7 @@ export function ProjectsSidebar({
             {collapsed && notificationCount > 0 ? (
               <span
                 aria-hidden="true"
-                className="bg-warn absolute -top-0.5 -right-0.5 size-2 rounded-full"
+                className="bg-pink absolute -top-0.5 -right-0.5 size-2 rounded-full"
               />
             ) : null}
           </span>

@@ -451,8 +451,9 @@ describe('eight76 delegate CLI', () => {
         return {
           ok: false,
           executionId: 'agex_child_fail_json',
-          code: 'auth-required',
-          error: 'Not logged in.\nPlease sign in.',
+          code: 'no-quota',
+          error:
+            '876-no-quota: claude-sonnet-5-5\n  claude2 (claude)  exhausted',
         }
       }
       throw new Error(`Unexpected daemon method: ${method}`)
@@ -466,13 +467,13 @@ describe('eight76 delegate CLI', () => {
     )
 
     expect(code).toBe(1)
-    expect(JSON.parse(out.lines.join('\n'))).toMatchObject({
+    expect(JSON.parse(out.lines.join('\n'))).toEqual({
       ok: false,
-      code: 'projects/auth-required',
-      error: 'Not logged in.\nPlease sign in.',
+      code: 'projects/no-quota',
+      error: '876-no-quota: claude-sonnet-5-5\n  claude2 (claude)  exhausted',
     })
     expect(out.errors).toEqual([
-      'Error [projects/auth-required]: Not logged in. Please sign in.',
+      'Error [projects/no-quota]: 876-no-quota: claude-sonnet-5-5 claude2 (claude) exhausted',
     ])
     expect(out.errors[0]).not.toContain('\n')
   })

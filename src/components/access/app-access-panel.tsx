@@ -218,7 +218,6 @@ function AppAccessEntryPanel({
           {readOnly ? null : (
             <Button
               type="button"
-              variant="info"
               size="sm"
               disabled={!roleId || controlsDisabled || !onRoleChange}
               onClick={() => void changeRole(roleId)}
@@ -310,14 +309,12 @@ function AppAccessEntryPanel({
                         {permission.label}
                       </Label>
                       <Badge
-                        variant={
-                          state === 'denied' ? 'destructive' : 'secondary'
-                        }
+                        tone={state === 'denied' ? 'negative' : 'neutral'}
                       >
                         {state}
                       </Badge>
                       {permission.isDangerous ? (
-                        <Badge variant="warning">Dangerous</Badge>
+                        <Badge tone="warning">Dangerous</Badge>
                       ) : null}
                       {error ? (
                         <AppError

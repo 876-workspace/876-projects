@@ -89,7 +89,7 @@ function ListRowGroup({ className, ...props }: React.ComponentProps<'ul'>) {
     <ul
       data-slot="list-row-group"
       className={cn(
-        '876-card [&>[data-slot=list-row]:not(:last-child)]:after:bg-border overflow-hidden [&>[data-has-leading=true]:not(:last-child)]:after:left-14 [&>[data-slot=list-row]:not(:last-child)]:after:absolute [&>[data-slot=list-row]:not(:last-child)]:after:right-4 [&>[data-slot=list-row]:not(:last-child)]:after:bottom-0 [&>[data-slot=list-row]:not(:last-child)]:after:left-4 [&>[data-slot=list-row]:not(:last-child)]:after:h-px',
+        'ds-card [&>[data-slot=list-row]:not(:last-child)]:after:bg-divider overflow-hidden [&>[data-has-leading=true]:not(:last-child)]:after:left-14 [&>[data-slot=list-row]:not(:last-child)]:after:absolute [&>[data-slot=list-row]:not(:last-child)]:after:right-4 [&>[data-slot=list-row]:not(:last-child)]:after:bottom-0 [&>[data-slot=list-row]:not(:last-child)]:after:left-4 [&>[data-slot=list-row]:not(:last-child)]:after:h-px',
         className
       )}
       {...props}

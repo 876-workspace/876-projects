@@ -64,14 +64,13 @@ export function MobileFact({
 }
 
 const AVATAR_TONES = [
-  'bg-sky-500',
-  'bg-violet-500',
-  'bg-amber-500',
-  'bg-rose-500',
-  'bg-emerald-500',
-  'bg-indigo-500',
-  'bg-orange-500',
-  'bg-teal-500',
+  'bg-blue',
+  'bg-violet',
+  'bg-amber',
+  'bg-pink',
+  'bg-green',
+  'bg-teal',
+  'bg-slate',
 ] as const
 
 /** A stable colour per seed, so the same project always wears the same colour. */

@@ -1,4 +1,4 @@
-import { sanitizeActivityText, sanitizeHarnessRefusal } from './agent-activity.js'
+import { sanitizeActivityText } from './agent-activity.js'
 
 /**
  * Why a worker ended. A category plus a short sanitized sentence is stored in
@@ -54,8 +54,7 @@ export function formatEndReason(
   reason: StoredEndReason,
   detail?: string | null
 ): string {
-  const text = reason === 'usage-limit' || reason === 'auth'
-    ? sanitizeHarnessRefusal(detail ?? '') : sanitizeActivityText(detail ?? '', DETAIL_MAX)
+  const text = sanitizeActivityText(detail ?? '', DETAIL_MAX)
   return text ? `${reason}: ${text}` : reason
 }
 
@@ -67,8 +66,7 @@ export function parseEndReason(
   const reason = STORED_END_REASONS.find((item) => item === match?.[1])
   if (!reason) return null
   // Rows written before the server sanitized this field may hold anything.
-  return { reason, detail: reason === 'usage-limit' || reason === 'auth'
-    ? sanitizeHarnessRefusal(match?.[2] ?? '') || null : sanitizeActivityText(match?.[2], DETAIL_MAX) }
+  return { reason, detail: sanitizeActivityText(match?.[2], DETAIL_MAX) }
 }
 
 /**

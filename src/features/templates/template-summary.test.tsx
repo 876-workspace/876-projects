@@ -59,7 +59,8 @@ describe('TemplateSummary', () => {
 
     const badge = screen.getByText('v3')
 
-    expect(badge).toHaveClass('text-secondary-foreground')
+    expect(badge).toHaveAttribute('data-slot', 'badge')
+    expect(badge).toHaveAttribute('data-tone', 'neutral')
   })
 
   it('renders the source project fact', () => {

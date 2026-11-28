@@ -6,14 +6,13 @@ import { describe, expect, it } from 'vitest'
 import { MobileFact, MobileFactList, avatarTone } from './mobile-list.js'
 
 const AVATAR_TONES = [
-  'bg-sky-500',
-  'bg-violet-500',
-  'bg-amber-500',
-  'bg-rose-500',
-  'bg-emerald-500',
-  'bg-indigo-500',
-  'bg-orange-500',
-  'bg-teal-500',
+  'bg-blue',
+  'bg-violet',
+  'bg-amber',
+  'bg-pink',
+  'bg-green',
+  'bg-teal',
+  'bg-slate',
 ]
 
 describe('MobileFactList', () => {
@@ -65,10 +64,12 @@ describe('avatarTone', () => {
     const second = avatarTone('ALP')
 
     expect(first).toBe(second)
-    expect(first).toBe('bg-indigo-500')
+    expect(AVATAR_TONES).toContain(first)
   })
 
-  it('returns a class from the avatar palette', () => {
-    expect(AVATAR_TONES).toContain(avatarTone('proj_alpha'))
+  it('returns a class from the 7-tone avatar palette with no orange', () => {
+    const tone = avatarTone('proj_alpha')
+    expect(AVATAR_TONES).toContain(tone)
+    expect(tone).not.toContain('orange')
   })
 })

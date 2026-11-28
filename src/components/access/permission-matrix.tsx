@@ -32,176 +32,176 @@ export type PermissionMatrixModule = {
 
 type ModuleStyle = { icon: typeof KeyIcon; tile: string }
 
-// Module colour is identity, not grant state. Emerald remains reserved for
+// Module colour is identity, not grant state. Green remains reserved for
 // status language and is deliberately absent from this map.
 const MODULE_STYLE: Record<string, ModuleStyle> = {
   console: {
     icon: Terminal,
-    tile: 'bg-indigo-500/10 text-indigo-600 ring-indigo-500/20 dark:text-indigo-400',
+    tile: 'bg-blue-soft text-blue-fg ring-blue-line',
   },
   users: {
     icon: Users,
-    tile: 'bg-sky-500/10 text-sky-600 ring-sky-500/20 dark:text-sky-400',
+    tile: 'bg-blue-soft text-blue-fg ring-blue-line',
   },
   organizations: {
     icon: Building2,
-    tile: 'bg-violet-500/10 text-violet-600 ring-violet-500/20 dark:text-violet-400',
+    tile: 'bg-violet-soft text-violet-fg ring-violet-line',
   },
   memberships: {
     icon: Link2,
-    tile: 'bg-fuchsia-500/10 text-fuchsia-600 ring-fuchsia-500/20 dark:text-fuchsia-400',
+    tile: 'bg-violet-soft text-violet-fg ring-violet-line',
   },
   apps: {
     icon: SquaresPlusIcon,
-    tile: 'bg-cyan-500/10 text-cyan-600 ring-cyan-500/20 dark:text-cyan-400',
+    tile: 'bg-teal-soft text-teal-fg ring-teal-line',
   },
   roles: {
     icon: ShieldCheck,
-    tile: 'bg-amber-500/10 text-amber-600 ring-amber-500/20 dark:text-amber-400',
+    tile: 'bg-amber-soft text-amber-fg ring-amber-line',
   },
   team: {
     icon: Fingerprint,
-    tile: 'bg-rose-500/10 text-rose-600 ring-rose-500/20 dark:text-rose-400',
+    tile: 'bg-pink-soft text-pink-fg ring-pink-line',
   },
   storage: {
     icon: CircleStackIcon,
-    tile: 'bg-blue-500/10 text-blue-600 ring-blue-500/20 dark:text-blue-400',
+    tile: 'bg-blue-soft text-blue-fg ring-blue-line',
   },
   reports: {
     icon: ChartPieIcon,
-    tile: 'bg-orange-500/10 text-orange-600 ring-orange-500/20 dark:text-orange-400',
+    tile: 'bg-amber-soft text-amber-fg ring-amber-line',
   },
   billing: {
     icon: CreditCardIcon,
-    tile: 'bg-purple-500/10 text-purple-600 ring-purple-500/20 dark:text-purple-400',
+    tile: 'bg-violet-soft text-violet-fg ring-violet-line',
   },
   requests: {
     icon: ReceiptText,
-    tile: 'bg-indigo-500/10 text-indigo-600 ring-indigo-500/20 dark:text-indigo-400',
+    tile: 'bg-blue-soft text-blue-fg ring-blue-line',
   },
   customers: {
     icon: Users,
-    tile: 'bg-sky-500/10 text-sky-600 ring-sky-500/20 dark:text-sky-400',
+    tile: 'bg-blue-soft text-blue-fg ring-blue-line',
   },
   tasks: {
     icon: ReceiptText,
-    tile: 'bg-violet-500/10 text-violet-600 ring-violet-500/20 dark:text-violet-400',
+    tile: 'bg-violet-soft text-violet-fg ring-violet-line',
   },
   teams: {
     icon: Users,
-    tile: 'bg-fuchsia-500/10 text-fuchsia-600 ring-fuchsia-500/20 dark:text-fuchsia-400',
+    tile: 'bg-violet-soft text-violet-fg ring-violet-line',
   },
   categories: {
     icon: SquaresPlusIcon,
-    tile: 'bg-cyan-500/10 text-cyan-600 ring-cyan-500/20 dark:text-cyan-400',
+    tile: 'bg-teal-soft text-teal-fg ring-teal-line',
   },
   priorities: {
     icon: AlertCircle,
-    tile: 'bg-rose-500/10 text-rose-600 ring-rose-500/20 dark:text-rose-400',
+    tile: 'bg-pink-soft text-pink-fg ring-pink-line',
   },
   invoices: {
     icon: ReceiptText,
-    tile: 'bg-blue-500/10 text-blue-600 ring-blue-500/20 dark:text-blue-400',
+    tile: 'bg-blue-soft text-blue-fg ring-blue-line',
   },
   estimates: {
     icon: ReceiptText,
-    tile: 'bg-purple-500/10 text-purple-600 ring-purple-500/20 dark:text-purple-400',
+    tile: 'bg-violet-soft text-violet-fg ring-violet-line',
   },
   items: {
     icon: Folder,
-    tile: 'bg-orange-500/10 text-orange-600 ring-orange-500/20 dark:text-orange-400',
+    tile: 'bg-amber-soft text-amber-fg ring-amber-line',
   },
   payments: {
     icon: CreditCardIcon,
-    tile: 'bg-violet-500/10 text-violet-600 ring-violet-500/20 dark:text-violet-400',
+    tile: 'bg-violet-soft text-violet-fg ring-violet-line',
   },
   'payment-methods': {
     icon: CreditCardIcon,
-    tile: 'bg-fuchsia-500/10 text-fuchsia-600 ring-fuchsia-500/20 dark:text-fuchsia-400',
+    tile: 'bg-violet-soft text-violet-fg ring-violet-line',
   },
   sales: {
     icon: ChartPieIcon,
-    tile: 'bg-sky-500/10 text-sky-600 ring-sky-500/20 dark:text-sky-400',
+    tile: 'bg-blue-soft text-blue-fg ring-blue-line',
   },
   catalog: {
     icon: Folder,
-    tile: 'bg-indigo-500/10 text-indigo-600 ring-indigo-500/20 dark:text-indigo-400',
+    tile: 'bg-blue-soft text-blue-fg ring-blue-line',
   },
   subscriptions: {
     icon: Link2,
-    tile: 'bg-blue-500/10 text-blue-600 ring-blue-500/20 dark:text-blue-400',
+    tile: 'bg-blue-soft text-blue-fg ring-blue-line',
   },
   purchases: {
     icon: Folder,
-    tile: 'bg-orange-500/10 text-orange-600 ring-orange-500/20 dark:text-orange-400',
+    tile: 'bg-amber-soft text-amber-fg ring-amber-line',
   },
   vendors: {
     icon: Building2,
-    tile: 'bg-purple-500/10 text-purple-600 ring-purple-500/20 dark:text-purple-400',
+    tile: 'bg-violet-soft text-violet-fg ring-violet-line',
   },
   banking: {
     icon: CircleStackIcon,
-    tile: 'bg-sky-500/10 text-sky-600 ring-sky-500/20 dark:text-sky-400',
+    tile: 'bg-teal-soft text-teal-fg ring-teal-line',
   },
   currencies: {
     icon: CircleStackIcon,
-    tile: 'bg-violet-500/10 text-violet-600 ring-violet-500/20 dark:text-violet-400',
+    tile: 'bg-violet-soft text-violet-fg ring-violet-line',
   },
   taxes: {
     icon: ReceiptText,
-    tile: 'bg-rose-500/10 text-rose-600 ring-rose-500/20 dark:text-rose-400',
+    tile: 'bg-pink-soft text-pink-fg ring-pink-line',
   },
   dashboard: {
     icon: ChartPieIcon,
-    tile: 'bg-indigo-500/10 text-indigo-600 ring-indigo-500/20 dark:text-indigo-400',
+    tile: 'bg-blue-soft text-blue-fg ring-blue-line',
   },
   settings: {
     icon: KeyIcon,
-    tile: 'bg-slate-500/10 text-slate-600 ring-slate-500/20 dark:text-slate-400',
+    tile: 'bg-slate-soft text-slate-fg ring-slate-line',
   },
   'request-forms': {
     icon: ReceiptText,
-    tile: 'bg-cyan-500/10 text-cyan-600 ring-cyan-500/20 dark:text-cyan-400',
+    tile: 'bg-teal-soft text-teal-fg ring-teal-line',
   },
   notes: {
     icon: ReceiptText,
-    tile: 'bg-amber-500/10 text-amber-600 ring-amber-500/20 dark:text-amber-400',
+    tile: 'bg-amber-soft text-amber-fg ring-amber-line',
   },
   reminders: {
     icon: AlertCircle,
-    tile: 'bg-orange-500/10 text-orange-600 ring-orange-500/20 dark:text-orange-400',
+    tile: 'bg-amber-soft text-amber-fg ring-amber-line',
   },
   events: {
     icon: ReceiptText,
-    tile: 'bg-fuchsia-500/10 text-fuchsia-600 ring-fuchsia-500/20 dark:text-fuchsia-400',
+    tile: 'bg-violet-soft text-violet-fg ring-violet-line',
   },
   calendars: {
     icon: ReceiptText,
-    tile: 'bg-blue-500/10 text-blue-600 ring-blue-500/20 dark:text-blue-400',
+    tile: 'bg-blue-soft text-blue-fg ring-blue-line',
   },
   'my-work': {
     icon: Fingerprint,
-    tile: 'bg-violet-500/10 text-violet-600 ring-violet-500/20 dark:text-violet-400',
+    tile: 'bg-violet-soft text-violet-fg ring-violet-line',
   },
   'pre-alerts': {
     icon: AlertCircle,
-    tile: 'bg-rose-500/10 text-rose-600 ring-rose-500/20 dark:text-rose-400',
+    tile: 'bg-pink-soft text-pink-fg ring-pink-line',
   },
   packages: {
     icon: Folder,
-    tile: 'bg-indigo-500/10 text-indigo-600 ring-indigo-500/20 dark:text-indigo-400',
+    tile: 'bg-blue-soft text-blue-fg ring-blue-line',
   },
   manifests: {
     icon: ReceiptText,
-    tile: 'bg-sky-500/10 text-sky-600 ring-sky-500/20 dark:text-sky-400',
+    tile: 'bg-teal-soft text-teal-fg ring-teal-line',
   },
   deliveries: {
     icon: Folder,
-    tile: 'bg-orange-500/10 text-orange-600 ring-orange-500/20 dark:text-orange-400',
+    tile: 'bg-amber-soft text-amber-fg ring-amber-line',
   },
   warehouse: {
     icon: Building2,
-    tile: 'bg-purple-500/10 text-purple-600 ring-purple-500/20 dark:text-purple-400',
+    tile: 'bg-violet-soft text-violet-fg ring-violet-line',
   },
 }
 
@@ -240,7 +240,7 @@ export function PermissionMatrix({
     return <p className="text-muted-foreground text-sm">{emptyLabel}</p>
 
   return (
-    <Accordion multiple className="border-876-surface-border w-full border-b">
+    <Accordion multiple className="border-line w-full border-b">
       {modules.map((module) => {
         const { icon: Icon, tile } = MODULE_STYLE[module.key] ?? FALLBACK_STYLE
         const granted = module.permissions.filter((permission) =>
@@ -250,7 +250,7 @@ export function PermissionMatrix({
           <AccordionItem
             key={module.key}
             value={module.key}
-            className="border-876-surface-border not-last:border-b"
+            className="border-line not-last:border-b"
           >
             <AccordionTrigger className="hover:bg-muted/40 items-center gap-3 px-6 py-3 hover:no-underline">
               <span className="flex min-w-0 flex-1 items-center gap-3">

@@ -1,3 +1,5 @@
+import './phone.css'
+
 import type { ReactNode } from 'react'
 import { cookies } from 'next/headers'
 
@@ -17,19 +19,26 @@ import type { CreateAction } from '@/lib/auth/create-actions'
 import { HostedExtensions } from '@/app-host/extensions'
 
 import { FloatingGlobalAdd } from './global-add.js'
-import { MobileNav } from './mobile-nav.js'
-import { TabBar } from './tab-bar.js'
-import { TopbarSearch } from './topbar-search.js'
-import { UserMenu } from './user-menu.js'
+import { MobileDock } from './mobile-dock.js'
+import { ShellChromeProvider } from './shell-chrome.js'
+
+export type ShellSettingsEntry = {
+  label: string
+  href: string
+  icon: string
+  keywords?: string[]
+}
 
 export async function Shell({
   children,
   user,
+  userRole = null,
   currentOrg,
   orgs,
   apps,
   uiFeatures,
   navigation,
+  settingsEntries = [],
   notificationCount = 0,
   triageCount = null,
   triageTeams = [],
@@ -40,11 +49,14 @@ export async function Shell({
 }: {
   children: ReactNode
   user: SidebarUserMenuUser
+  userRole?: string | null
   currentOrg: OrgSwitcherOrg
   orgs: OrgSwitcherOrg[]
   apps: AppSwitcherApp[]
   uiFeatures: ProjectsUiFeatures
   navigation: NavGroupDefinition[]
+  /** Reachable settings sub-pages offered in phone search. */
+  settingsEntries?: readonly ShellSettingsEntry[]
   notificationCount?: number
   triageCount?: number | null
   /** Teams with triage on, offered by the command menu's Team switcher. */
@@ -64,7 +76,8 @@ export async function Shell({
   )
   const searchNavigation = [
     ...baseNavigation,
-    ...(triageCount !== null && !baseNavigation.some((i) => i.href === '/triage')
+    ...(triageCount !== null &&
+    !baseNavigation.some((i) => i.href === '/triage')
       ? [{ title: 'Triage', href: '/triage' }]
       : []),
     ...(triageTeams.length > 1
@@ -76,80 +89,73 @@ export async function Shell({
   ]
 
   return (
-    <ProjectsFrame
-      sidebar={
-        <ProjectsSidebar
-          navigation={navigation}
-          user={user}
-          currentOrg={currentOrg}
-          orgs={orgs}
-          uiFeatures={uiFeatures}
-          notificationCount={notificationCount}
-          triageCount={triageCount}
-          searchNavigation={searchNavigation}
-          createActions={createActions}
-          quickCreateEnabled={canCreateIssue}
-          defaultCollapsed={defaultCollapsed}
-          headerActions={
-            <HostedExtensions location="workspace-header-actions" />
-          }
-        />
-      }
-      mobileBar={
-        <>
-          {/*
-            The floating add button is feature-gated, so whether a page has a
-            second way to add is only known here, at runtime. Marking the region
-            lets the toolbar drop its own phone primary when the FAB is present
-            and keep it when the flag is off, instead of every page guessing.
-          */}
-          <div data-has-fab={uiFeatures.globalAdd ? 'true' : undefined}>
-            <TabBar
-              navigation={navigation}
-              more={
-                <MobileNav
-                  apps={apps}
-                  currentOrg={currentOrg}
-                  navigation={navigation}
-                  orgs={orgs}
-                  uiFeatures={uiFeatures}
-                  createActions={createActions}
-                  account={
-                    <>
-                      {uiFeatures.searchBar ? (
-                        <TopbarSearch
-                          navigation={searchNavigation}
-                          quickActions={createActions}
-                          quickCreateEnabled={canCreateIssue}
-                        />
-                      ) : null}
-                      <HostedExtensions location="workspace-header-actions" />
-                      <UserMenu
-                        user={user}
-                        showThemeSwitcher={uiFeatures.themeSwitcher}
-                      />
-                    </>
-                  }
-                />
-              }
-            />
-          </div>
-          <FloatingGlobalAdd
-            actions={createActions}
-            enabled={uiFeatures.globalAdd}
-          />
-        </>
-      }
+    <ShellChromeProvider
+      value={{
+        user,
+        userRole,
+        currentOrg,
+        orgs,
+        apps,
+        uiFeatures,
+        notificationCount,
+        triageCount,
+      }}
     >
-      <NavProgress />
-      <AnnouncementRegion />
-      <ProjectsShortcutsHost triageEnabled={triageCount !== null} />
-      <QuickCreateIssueHost
-        orgId={orgId}
-        userId={userId}
-        enabled={canCreateIssue}
-      />
-      {children}
-    </ProjectsFrame>
+      <ProjectsFrame
+        sidebar={
+          <ProjectsSidebar
+            navigation={navigation}
+            user={user}
+            currentOrg={currentOrg}
+            orgs={orgs}
+            uiFeatures={uiFeatures}
+            notificationCount={notificationCount}
+            triageCount={triageCount}
+            searchNavigation={searchNavigation}
+            createActions={createActions}
+            quickCreateEnabled={canCreateIssue}
+            defaultCollapsed={defaultCollapsed}
+            headerActions={
+              <HostedExtensions location="workspace-header-actions" />
+            }
+          />
+        }
+        mobileBar={
+          <>
+            {/*
+              The floating add button is feature-gated, so whether a page has a
+              second way to add is only known here, at runtime. Marking the region
+              lets the toolbar drop its own phone primary when the FAB is present
+              and keep it when the flag is off, instead of every page guessing.
+            */}
+            <div data-has-fab={uiFeatures.globalAdd ? 'true' : undefined}>
+              <MobileDock
+                navigation={navigation}
+                settingsEntries={settingsEntries}
+                createActions={createActions}
+                quickCreateEnabled={canCreateIssue}
+                showSearch={uiFeatures.searchBar}
+                notificationCount={notificationCount}
+                triageCount={triageCount}
+              />
+            </div>
+            <FloatingGlobalAdd
+              actions={createActions}
+              enabled={uiFeatures.globalAdd}
+            />
+          </>
+        }
+      >
+        <NavProgress />
+        <AnnouncementRegion />
+        <ProjectsShortcutsHost triageEnabled={triageCount !== null} />
+        <QuickCreateIssueHost
+          orgId={orgId}
+          userId={userId}
+          enabled={canCreateIssue}
+        />
+        {children}
+      </ProjectsFrame>
+    </ShellChromeProvider>
   )
 }

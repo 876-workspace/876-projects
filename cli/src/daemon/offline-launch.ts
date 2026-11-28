@@ -21,7 +21,6 @@ import {
 } from './offline-executions.js'
 import { runWorkspaceInstall } from './preflight.js'
 import { runLogPath, spawnManaged, terminateGroup } from './processes.js'
-import { createUsageDependencies, runUsageStep } from './usage-preflight.js'
 import {
   readProfilesConfig,
   resolveLaunchProfile,
@@ -74,21 +73,13 @@ export async function launchOffline(
     if (!(await stat(cwd).catch(() => null))?.isDirectory())
       throw new Error(`Working directory does not exist: ${cwd}`)
     const profilesConfig = await readProfilesConfig(env)
-    const route = resolveLaunchProfile({
+    const { profile: selected } = resolveLaunchProfile({
       target: request.target,
       role: request.role,
       profilesConfig: options.profiles
         ? { ...profilesConfig, profiles: options.profiles }
         : profilesConfig,
     })
-    const explicit = Boolean(request.target?.profile || request.target?.harness || request.target?.model)
-    const candidates = explicit ? route.candidates : route.candidates.filter((candidate) => candidate.profile.runtime !== 't3')
-    const quota = candidates.length ? await runUsageStep({ candidates }, {
-      ...createUsageDependencies({ host: env, machineId: 'local' }),
-      now: Math.floor(Date.now() / 1000),
-    }) : null
-    const selected = quota?.chosen.profile ?? route.profile
-    if (quota?.warning) warn(quota.warning)
     const profile = request.target?.effort
       ? { ...selected, effort: request.target.effort }
       : selected

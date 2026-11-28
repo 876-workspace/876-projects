@@ -27,29 +27,21 @@ export function ImportPreviewTable({ rows }: ImportPreviewTableProps) {
   const ordered = sortedRows(rows)
 
   return (
-    <div className="876-card w-full overflow-hidden">
+    <div className="ds-card w-full overflow-hidden">
       <Table>
-        <TableHeader className="876-header-row">
+        <TableHeader>
           <TableRow>
-            <TableHead className="px-5 py-3.5 text-right text-[0.8125rem] font-semibold">
-              Row
-            </TableHead>
-            <TableHead className="px-5 py-3.5 text-[0.8125rem] font-semibold">
-              Title
-            </TableHead>
-            <TableHead className="px-5 py-3.5 text-[0.8125rem] font-semibold">
-              Status
-            </TableHead>
-            <TableHead className="px-5 py-3.5 text-[0.8125rem] font-semibold">
-              Errors
-            </TableHead>
+            <TableHead className="text-right">Row</TableHead>
+            <TableHead>Title</TableHead>
+            <TableHead>Status</TableHead>
+            <TableHead>Errors</TableHead>
           </TableRow>
         </TableHeader>
         <TableBody>
           {ordered.length === 0 ? (
             <TableRow>
               <TableCell colSpan={4} className="p-0">
-                <Empty className="py-14">
+                <Empty className="py-10">
                   <EmptyHeader>
                     <EmptyMedia variant="icon">
                       <ClockIcon className="size-6" />
@@ -62,24 +54,26 @@ export function ImportPreviewTable({ rows }: ImportPreviewTableProps) {
           ) : (
             ordered.map((row) => (
               <TableRow key={row.rowNumber} className="transition-colors">
-                <TableCell className="px-5 py-4 text-right tabular-nums">
+                <TableCell className="text-right tabular-nums">
                   {row.rowNumber}
                 </TableCell>
-                <TableCell className="px-5 py-4 text-sm">
+                <TableCell className="text-small">
                   {row.title === null ? (
-                    <span className="text-muted-foreground">—</span>
+                    <span className="text-fg-muted">—</span>
                   ) : (
                     row.title
                   )}
                 </TableCell>
-                <TableCell className="px-5 py-4">
-                  <Badge variant={row.status === 'valid' ? 'success' : 'destructive'}>
-                    {row.status === 'valid' ? 'Valid' : 'Invalid'}
-                  </Badge>
+                <TableCell>
+                  {row.status === 'valid' ? (
+                    <span className="text-fg-muted text-small">Valid</span>
+                  ) : (
+                    <Badge variant="destructive">Invalid</Badge>
+                  )}
                 </TableCell>
-                <TableCell className="px-5 py-4 text-sm">
+                <TableCell className="text-small">
                   {row.errors.length === 0 ? (
-                    <span className="text-muted-foreground">—</span>
+                    <span className="text-fg-muted">—</span>
                   ) : (
                     <ul className="list-disc space-y-1 pl-4">
                       {row.errors.map((error) => (

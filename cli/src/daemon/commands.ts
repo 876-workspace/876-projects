@@ -15,7 +15,7 @@ import {
 import { resolveAncestorEntry } from '@876/projects/agent-lineage'
 import { readOfflineExecution } from './offline-executions.js'
 import { OFFLINE_EXECUTION_ENV } from './child-env.js'
-import type { AgentSession, QuotaCheckIn } from '@876/projects'
+import type { AgentSession } from '@876/projects'
 
 import type { HostEnvironment } from '../env.js'
 import { agentRuntimeProvenance } from '../version.js'
@@ -284,7 +284,6 @@ const terminalLine = (session: AgentSession): DaemonEvent | null => {
         runtimeStatus: status as DaemonEvent['runtimeStatus'],
         endReason:
           (session.endReason?.reason as DaemonEvent['endReason']) ?? null,
-        ...(session.endReason?.detail ? { endDetail: session.endReason.detail } : {}),
         reportId: session.report?.id ?? null,
       }
     : null
@@ -308,8 +307,7 @@ async function apiTerminal(
 export async function commandWait(
   env: HostEnvironment,
   out: DaemonOutput,
-  args: string[],
-  delegation?: { readQuota: () => Promise<QuotaCheckIn>; warnings: string[] }
+  args: string[]
 ): Promise<number> {
   const executionId = args.find(
     (arg, index) =>
@@ -333,16 +331,8 @@ export async function commandWait(
   const client = clientFor(env)
   const api = await resolveDaemonApi(env.homeDir)
   const started = Date.now()
-  const print = async (event: DaemonEvent) => {
-    const quota = await delegation?.readQuota()
-    if (json) {
-      out.log(JSON.stringify({ ...event, ...(quota ? { quota } : {}),
-        ...(delegation?.warnings.length ? { warnings: delegation.warnings } : {}) }))
-    } else {
-      out.log(formatWaitLine(event))
-      if (quota) out.log(quota.text)
-    }
-  }
+  const print = (event: DaemonEvent) =>
+    out.log(json ? JSON.stringify(event) : formatWaitLine(event))
   while (Date.now() - started < timeoutMs) {
     const slice = Math.min(API_POLL_MS, timeoutMs - (Date.now() - started))
     const event = await client
@@ -362,7 +352,7 @@ export async function commandWait(
     const found =
       event ?? (await apiTerminal(api, executionId ?? null, parentId))
     if (found) {
-      await print(found)
+      print(found)
       return 0
     }
   }

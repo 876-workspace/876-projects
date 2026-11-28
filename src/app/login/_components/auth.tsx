@@ -77,7 +77,7 @@ export function Auth({
           Sign in to Projects
         </h1>
         {authError && !password ? (
-          <p role="alert" className="text-sm text-red-600">
+          <p role="alert" className="text-bad-fg text-sm">
             {authError}
           </p>
         ) : null}
@@ -127,7 +127,7 @@ export function Auth({
                 />
               </label>
               {error ? (
-                <p role="alert" className="text-sm text-red-600">
+                <p role="alert" className="text-bad-fg text-sm">
                   {error}
                 </p>
               ) : null}

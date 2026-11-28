@@ -42,7 +42,7 @@ function ListPane({ className, ...props }: React.ComponentProps<'div'>) {
     <div
       data-slot="list-pane"
       className={cn(
-        '876-card flex min-w-0 flex-col overflow-hidden',
+        'ds-card flex min-w-0 flex-col overflow-hidden',
         className
       )}
       {...props}
@@ -59,7 +59,7 @@ function ListPaneHeader({
     <header
       data-slot="list-pane-header"
       className={cn(
-        '876-header-row shrink-0 border-b px-4 py-3 text-[0.8125rem] font-semibold',
+        'border-divider text-fg-muted shrink-0 border-b px-4 py-3 text-small font-medium',
         className
       )}
       {...props}
@@ -140,8 +140,8 @@ function ListPaneItem({
           'focus-visible:ring-ring flex items-center gap-3 border-b px-4 py-3 transition-colors focus-visible:ring-2 focus-visible:outline-none',
           'border-876-surface-border/60 last:border-b-0',
           selected
-            ? 'bg-[color-mix(in_oklab,var(--876-blue)_11%,transparent)] font-medium dark:bg-[color-mix(in_oklab,var(--876-blue)_20%,transparent)]'
-            : 'hover:bg-muted/40',
+            ? 'bg-accent-soft text-accent-fg font-medium'
+            : 'hover:bg-hover',
           className
         )}
       >

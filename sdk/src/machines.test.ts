@@ -13,8 +13,6 @@ import {
   machineSummary,
   observedProcessSchema,
   operationLockLine,
-  quotaCheckIn,
-  type FleetAccount,
   type FleetAgent,
   type FleetStatus,
   type Machine,
@@ -24,49 +22,6 @@ import {
 } from './machines.js'
 
 const gb = 1024 ** 3
-
-it('dates each account quota reading, including low stale readings and exactly 10% remaining', () => {
-  const account: FleetAccount = {
-    accountRef: 'account', label: 'Claude Work', providerKey: 'anthropic',
-    kind: 'subscription', status: 'active', machines: [], tightestWindow: null,
-    suspendedModels: [], nextAvailableAt: null, stale: false,
-    windows: [{
-      harnessKey: 'claude', accountRef: 'account', bucket: 'claude', windowKind: 'weekly',
-      windowMinutes: 10080, scope: 'account', rawId: null, scopeModel: null, unit: 'percent',
-      used: 93, limit: 100, usedPercent: 93, state: 'available',
-      provenance: 'reported', confidence: 'high', resetsAt: 10000, resetsIn: null,
-      observedAt: 1000, observedOnMachineId: null,
-    }],
-  }
-  const [window] = account.windows
-  const checkIn = quotaCheckIn([
-    account,
-    { ...account, accountRef: 'other', label: 'Claude Personal', windows: [
-      { ...window!, accountRef: 'other', observedAt: 1001, used: 90, usedPercent: 90 },
-    ] },
-    { ...account, accountRef: 'empty', label: 'Claude Empty', windows: [] },
-  ], 1901)
-  expect(checkIn).toMatchObject({ latestObservedAt: 1001, ageSeconds: 900, stale: false, underTenPercent: ['account'] })
-  expect(checkIn.text).toContain('Claude Work (under 10%) · 7% left in claude/weekly · 1970-01-01T00:16:40.000Z (16m ago, stale)')
-  expect(checkIn.text).toContain('Claude Personal · 10% left')
-  expect(checkIn.text).toContain('Claude Empty · no reading')
-
-  const multiBucket = quotaCheckIn([
-    {
-      ...account,
-      accountRef: 'agy2',
-      label: 'Agy 2',
-      providerKey: 'google',
-      windows: [
-        { ...window!, harnessKey: 'agy', accountRef: 'agy2', bucket: 'claude', state: 'exhausted', used: 100, usedPercent: 100, observedAt: 1850 },
-        { ...window!, harnessKey: 'agy', accountRef: 'agy2', bucket: 'gemini', windowKind: 'five_hour', state: 'available', used: 15, usedPercent: 15, observedAt: 1850 },
-      ],
-    },
-  ], 1901)
-  expect(multiBucket.underTenPercent).toEqual(['agy2'])
-  expect(multiBucket.text).toContain('0% left in claude/weekly')
-  expect(multiBucket.text).toContain('85% left in gemini/five_hour')
-})
 
 function buildSnapshot(
   overrides: Partial<MachineSnapshot> = {}

@@ -1,6 +1,6 @@
 'use client'
 
-import { createElement, type ReactNode } from 'react'
+import { createElement } from 'react'
 import { usePathname, useRouter } from 'next/navigation'
 
 import { MenuIcon } from '../icons.js'
@@ -66,19 +66,19 @@ export function MobileNavDropdown({
     <DropdownMenu>
       <DropdownMenuTrigger
         className={cn(
-          'focus-visible:ring-sidebar-ring flex size-9 items-center justify-center rounded-lg transition-colors hover:bg-[#f1f3f4] focus-visible:ring-2 focus-visible:outline-hidden dark:hover:bg-white/8',
+          'focus-visible:ring-(--projects-focus) hover:bg-hover flex size-9 items-center justify-center rounded-lg transition-colors focus-visible:ring-2 focus-visible:outline-hidden',
           className
         )}
         aria-label="Open navigation"
       >
-        <MenuIcon className="size-5 text-[#3c4043] dark:text-white/75" />
+        <MenuIcon className="text-fg-body size-5" />
       </DropdownMenuTrigger>
 
       <DropdownMenuContent align="start" className="w-52">
         {groups.map((group, groupIndex) => (
           <DropdownMenuGroup key={group.label ?? groupIndex}>
             {group.label ? (
-              <DropdownMenuLabel className="text-[0.6875rem] font-medium tracking-[0.04em] text-[#80868b] uppercase dark:text-white/40">
+              <DropdownMenuLabel className="text-fg-faint text-tiny font-medium tracking-[0.04em] uppercase">
                 {group.label}
               </DropdownMenuLabel>
             ) : null}

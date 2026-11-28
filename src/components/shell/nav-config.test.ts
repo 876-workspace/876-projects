@@ -6,17 +6,10 @@ import {
 import { PROJECTS_PERMISSION_CATALOG } from '@876/projects/product'
 import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { createElement } from 'react'
-import { fireEvent, render, screen } from '@testing-library/react'
-import { describe, expect, it, vi } from 'vitest'
+import { describe, expect, it } from 'vitest'
 
 import { PROJECTS_NAVIGATION as navConfig } from '@876/projects/product'
 import { NAV_ICONS } from './nav-icons.js'
-import { MobileNav } from './mobile-nav.js'
-
-vi.mock('next/navigation', () => ({
-  usePathname: () => '/issues',
-}))
 
 /**
  * End-state commercial entitlement: all fourteen canonical modules. Navigation
@@ -326,41 +319,5 @@ describe('Projects navigation access binding', () => {
     expect(can(context([], ['projects-search-bar']), 'dashboard.view')).toBe(
       false
     )
-  })
-
-  it('lists every navigation entry by label in the mobile navigation sheet', async () => {
-    const navigation = resolveNavigation(
-      navConfig,
-      context(PROJECTS_PERMISSION_CATALOG.permissions.map(({ key }) => key))
-    )
-
-    render(
-      createElement(MobileNav, {
-        apps: [],
-        currentOrg: { id: 'org_1', name: 'Acme', slug: 'acme' },
-        navigation,
-        orgs: [],
-        createActions: [],
-        uiFeatures: {
-          searchBar: false,
-          themeSwitcher: false,
-          globalAdd: false,
-          appSwitcher: false,
-          orgSwitcher: false,
-        },
-      })
-    )
-
-    fireEvent.click(screen.getByRole('button', { name: 'Open navigation' }))
-
-    const navigationSheet = await screen.findByRole('navigation', {
-      name: 'Projects navigation',
-    })
-    for (const entry of navigation.flatMap((group) => group.entries))
-      expect(
-        screen.getByRole('link', { name: entry.title })
-      ).toBeInTheDocument()
-
-    expect(navigationSheet).toBeInTheDocument()
   })
 })

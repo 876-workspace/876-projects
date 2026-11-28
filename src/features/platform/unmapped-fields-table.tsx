@@ -17,26 +17,20 @@ export type UnmappedFieldsTableProps = {
 
 export function UnmappedFieldsTable({ fields }: UnmappedFieldsTableProps) {
   return (
-    <div className="876-card w-full overflow-hidden">
+    <div className="ds-card w-full overflow-hidden">
       <Table>
-        <TableHeader className="876-header-row">
+        <TableHeader>
           <TableRow>
-            <TableHead className="px-5 py-3.5 text-[0.8125rem] font-semibold">
-              Source
-            </TableHead>
-            <TableHead className="px-5 py-3.5 text-[0.8125rem] font-semibold">
-              Field
-            </TableHead>
-            <TableHead className="px-5 py-3.5 text-right text-[0.8125rem] font-semibold">
-              Occurrences
-            </TableHead>
+            <TableHead>Source</TableHead>
+            <TableHead>Field</TableHead>
+            <TableHead className="text-right">Occurrences</TableHead>
           </TableRow>
         </TableHeader>
         <TableBody>
           {fields.length === 0 ? (
             <TableRow>
               <TableCell colSpan={3} className="p-0">
-                <Empty className="py-14">
+                <Empty className="py-10">
                   <EmptyHeader>
                     <EmptyMedia variant="icon">
                       <ClockIcon className="size-6" />
@@ -52,11 +46,11 @@ export function UnmappedFieldsTable({ fields }: UnmappedFieldsTableProps) {
                 key={`${field.source}:${field.field}`}
                 className="transition-colors"
               >
-                <TableCell className="px-5 py-4 text-sm">{field.source}</TableCell>
-                <TableCell className="px-5 py-4 font-mono text-xs">
+                <TableCell className="text-small">{field.source}</TableCell>
+                <TableCell className="font-mono text-xs">
                   {field.field}
                 </TableCell>
-                <TableCell className="px-5 py-4 text-right tabular-nums">
+                <TableCell className="text-right tabular-nums">
                   {field.occurrences}
                 </TableCell>
               </TableRow>

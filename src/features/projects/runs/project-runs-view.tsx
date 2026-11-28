@@ -360,10 +360,10 @@ function RunCard({ run }: { run: ProjectRunItem }) {
                 <span
                   className={`rounded-xs px-1 text-[10px] font-semibold uppercase ${
                     pr.state === 'merged'
-                      ? 'bg-purple-500/15 text-purple-600 dark:text-purple-400'
+                      ? 'bg-violet-soft text-violet-fg'
                       : pr.state === 'closed'
-                        ? 'bg-danger/15 text-danger'
-                        : 'bg-success/15 text-success'
+                        ? 'bg-bad-soft text-bad-fg'
+                        : 'bg-good-soft text-good-fg'
                   }`}
                 >
                   {pr.state}

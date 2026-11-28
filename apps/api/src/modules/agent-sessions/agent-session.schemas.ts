@@ -114,7 +114,7 @@ export const endSchema = object({
   outcome: enumValue('outcome', AGENT_SESSION_OUTCOMES),
   summary: z.string().max(2000),
   endReason: enumValue('endReason', AGENT_END_REASONS).optional(),
-  endDetail: z.string().max(900).optional(),
+  endDetail: z.string().max(500).optional(),
   acknowledgements: z
     .array(
       z

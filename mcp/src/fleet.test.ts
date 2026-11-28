@@ -59,7 +59,7 @@ const expected =
   'hz-main (interactive, online): 2.1/7.6 GB free, pressure low; limits unknown\nhz-agents (agents, online): 2.9/3.7 GB free, draining; limits unknown\nNever stopped: sshd, opencode serve.\nAccounts: none.\nSuspended routes: none.'
 
 describe('fleet status', () => {
-  it('formats account sections with machines, tightest window, stale flag, unknown state after reset, and signed-out routes', () => {
+  it('formats account sections with machines, tightest window, stale flag, inferred reset availability, and signed-out routes', () => {
     const now = Math.floor(Date.parse('2026-11-15T12:00:00Z') / 1000)
     const agyWindow = {
       harnessKey: 'agy',
@@ -254,15 +254,15 @@ describe('fleet status', () => {
         'hz-agents (agents, online): 2.9/3.7 GB free, draining; limits unknown',
         'Never stopped: sshd, opencode serve.',
         'Accounts:',
-        '  agy2 (google, subscription, active, stale): machines=hz-main; tightest=weekly (usage unknown, reset passed, stale); suspendedModels=none; nextAvailable=unverified',
-        '    agy/claude (weekly): unknown, usage unknown, reset=2026-11-15T11:50:00.000Z (passed), provenance=inferred, confidence=medium, age=40m (stale)',
+        '  agy2 (google, subscription, active, stale): machines=hz-main; tightest=weekly (usage unknown, reset passed); suspendedModels=none; nextAvailable=now',
+        '    agy/claude (weekly): presumed-available, usage unknown, reset=2026-11-15T11:50:00.000Z (passed), provenance=inferred, confidence=medium, age=40m',
         '  claude2 (anthropic, subscription, suspended): machines=hz-agents; tightest=five_hour (41% used, resets in 50m); suspendedModels=claude-opus-4-1; nextAvailable=signed out',
         '    claude/claude (five_hour): available, 41% used, reset=2026-11-15T12:50:00.000Z (in 50m), provenance=reported, confidence=high, age=5m',
         '  codex-work (openai, subscription, exhausted): machines=hz-agents; tightest=five_hour (100% used, resets in 2h15m); suspendedModels=none; nextAvailable=at 14:15Z (in 2h15m)',
         '    codex/codex (five_hour) [model:gpt-5-codex]: exhausted, 100% used, reset=2026-11-15T14:15:00.000Z (in 2h15m), provenance=reported, confidence=high, age=2m',
         '    codex/codex (weekly): available, 62% used, reset=2026-11-18T16:00:00.000Z (in 3d4h), provenance=reported, confidence=high, age=2m',
-        '  OpenRouter Team (openrouter, api, active, stale): machines=hz-main, hz-agents; tightest=balance (12.5/50 usd (25%), stale); suspendedModels=none; nextAvailable=unverified',
-        '    openrouter/openrouter (balance~): unknown, 12.5/50 usd (25%), reset=unknown, provenance=reader, confidence=high, age=40m (stale)',
+        '  OpenRouter Team (openrouter, api, active, stale): machines=hz-main, hz-agents; tightest=balance (12.5/50 usd (25%)); suspendedModels=none; nextAvailable=unverified',
+        '    openrouter/openrouter (balance~): unknown, 12.5/50 usd (25%), reset=unknown, provenance=reader, confidence=high, age=40m',
         'Suspended routes: claude/claude2 (auth); opencode/gpt-5 (auth)',
       ].join('\n')
     )

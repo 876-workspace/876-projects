@@ -1,5 +1,5 @@
-import Link from 'next/link'
 import type {
+  IssueDisplayProperty,
   IssueDisplayState,
   ListIssuesQuery,
 } from '@876/projects/contracts'
@@ -15,6 +15,7 @@ import { loadMemberLabels } from '@/features/projects/member-labels'
 import { requireProjectsContext } from '@/lib/auth/require-projects-context'
 import { projects } from '@/lib/clients/projects'
 import { IssuesTable } from '@/design-system/data/issues-table'
+import { ProjectsPagination } from '@/design-system/data/projects-pagination'
 import { ProjectsSectionHeading } from '@/design-system/primitives/projects-section-heading'
 import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
 import type { IssueGroupBy } from '@/types/issues'
@@ -76,6 +77,41 @@ export async function IssuesData({
     currentUserId: userId,
   }
 
+  const foldedGroupProperty: Partial<
+    Record<IssueGroupBy, IssueDisplayProperty>
+  > = {
+    status: 'status',
+    priority: 'priority',
+    project: 'project',
+    assignee: 'assignee',
+  }
+  const hiddenByGroup = foldedGroupProperty[groupBy]
+  const groupedProperties = hiddenByGroup
+    ? display.properties.filter((prop) => prop !== hiddenByGroup)
+    : display.properties
+  const singleFilteredStatus =
+    typeof query.status === 'string' &&
+    query.status !== 'all' &&
+    query.status !== 'active' &&
+    !query.status.includes(',')
+      ? (stateOptions.states.find((state) => state.key === query.status)
+          ?.name ?? query.status)
+      : null
+  const ungroupedProperties =
+    singleFilteredStatus && rows.length >= 2
+      ? display.properties.filter((prop) => prop !== 'status')
+      : display.properties
+
+  const previousHref = query.startingAfter ? paginationHref : null
+  const nextHref =
+    result.data?.has_more && rows.length
+      ? `${paginationHref}${paginationHref.includes('?') ? '&' : '?'}cursor=${encodeURIComponent(rows.at(-1)!.id)}`
+      : null
+  const countLabel =
+    groupBy === 'none'
+      ? `${rows.length} ${rows.length === 1 ? 'issue' : 'issues'} in this view`
+      : `${rows.length} ${rows.length === 1 ? 'issue' : 'issues'} across ${groups.length} ${groups.length === 1 ? 'group' : 'groups'}`
+
   return (
     <IssueSelectionProvider visibleIds={rows.map((issue) => issue.id)}>
       <div className="flex flex-col gap-3">
@@ -90,10 +126,16 @@ export async function IssuesData({
             <IssuesTable
               issues={groupBy === 'none' ? rows : []}
               issuesHref="/issues"
-              properties={display.properties}
+              properties={ungroupedProperties}
               userLabels={members.labels}
               selectable={rows.length > 0}
               actions={actions}
+              densityKey="issues"
+              constantNote={
+                singleFilteredStatus && rows.length >= 2
+                  ? `Every issue is ${singleFilteredStatus}.`
+                  : undefined
+              }
               emptyTitle={filtered ? 'No matching issues' : 'No issues yet'}
               emptyDescription={
                 filtered
@@ -101,11 +143,6 @@ export async function IssuesData({
                   : 'Create an issue to track a problem, request, or investigation.'
               }
             />
-            <p className="text-fg-muted border-line text-caption mt-2 border-t pt-2.5">
-              {groupBy === 'none'
-                ? `${rows.length} issues in this view`
-                : '0 issues in this view'}
-            </p>
           </>
         ) : (
           <div className="flex flex-col gap-5">
@@ -113,36 +150,34 @@ export async function IssuesData({
               <section key={group.key} aria-label={group.label}>
                 <ProjectsSectionHeading
                   title={group.label}
-                  detail={`${group.issues.length} issues`}
+                  detail={`${group.issues.length} ${group.issues.length === 1 ? 'issue' : 'issues'}`}
                 />
                 <IssuesTable
                   issues={group.issues}
                   issuesHref="/issues"
-                  properties={display.properties}
+                  properties={groupedProperties}
                   userLabels={members.labels}
                   selectable
                   actions={actions}
+                  densityKey="issues"
                 />
               </section>
             ))}
           </div>
         )}
-        {query.startingAfter ? (
-          <Link
-            className="text-info text-sm hover:underline"
-            href={paginationHref}
-          >
-            First page
-          </Link>
-        ) : null}
-        {result.data?.has_more && rows.length ? (
-          <Link
-            className="text-info text-sm hover:underline"
-            href={`${paginationHref}${paginationHref.includes('?') ? '&' : '?'}cursor=${encodeURIComponent(rows.at(-1)!.id)}`}
-          >
-            Next page
-          </Link>
-        ) : null}
+        <div className="border-divider border-t px-4 pt-3 pb-1">
+          <ProjectsPagination
+            countLabel={
+              groupBy === 'none' || groups.length > 0
+                ? countLabel
+                : '0 issues in this view'
+            }
+            previousHref={previousHref}
+            nextHref={nextHref}
+            previousLabel="First page"
+            nextLabel="Next page"
+          />
+        </div>
         <IssueSelectionBar>
           <IssueBulkActions
             issues={rows}

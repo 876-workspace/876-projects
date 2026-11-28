@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto'
 import { spawn as nodeSpawn } from 'node:child_process'
 import { existsSync } from 'node:fs'
 import { mkdir, readFile, stat, writeFile } from 'node:fs/promises'
+import { hostname } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 import { parse as parseToml } from 'smol-toml'
 import {
@@ -16,7 +17,7 @@ import { resolveMcpLaunch, type McpLaunch } from '../canonical.js'
 import { hostEnvironmentFromProcess, type HostEnvironment } from '../env.js'
 import type { HarnessId } from '../harness.js'
 import { isValidModelToken } from '../model-token.js'
-import { parseHarnessEnd } from './quota-parsers.js'
+import { accountInstance } from './observer.js'
 import { checkSecretLookingEnv, type LaunchProfileEntry } from './profiles.js'
 import {
   runEligibilityStep,
@@ -216,6 +217,7 @@ export type PreflightCode =
   | 'auth-required'
   | 'invalid-model'
   | 'route-suspended'
+  | 'no-quota'
   | 'workspace-missing'
   | 'workspace-not-installed'
   | 'mcp-unavailable'
@@ -229,6 +231,7 @@ export const PREFLIGHT_ERROR_CODES: Record<PreflightCode, string> = {
   'auth-required': 'projects/auth-required',
   'invalid-model': 'projects/invalid-model',
   'route-suspended': 'projects/route-suspended',
+  'no-quota': 'projects/no-quota',
   'workspace-missing': 'projects/workspace-missing',
   'workspace-not-installed': 'projects/workspace-not-installed',
   'mcp-unavailable': 'projects/mcp-unavailable',
@@ -1015,10 +1018,12 @@ export interface RunPreflightOptions {
   }
   /**
    * The usage step: candidates in order of preference (an explicit target has
-   * one) and the ledger that supplies quota observations.
+   * one), every profile on the machine for naming the accounts free now, and
+   * the readers the step may use. Without it no quota check is made.
    */
   usage?: {
     candidates: UsageCandidate[]
+    profiles?: Record<string, LaunchProfileEntry>
     deps: UsageStepDeps
   }
   now?: number
@@ -1214,20 +1219,27 @@ export async function runPreflight(
     }
   }
 
-  // 3. Usage only ranks permitted candidates.
+  // 3. Usage: is there quota for this account and bucket now?
   let chose: string | undefined
-  if (options.usage && usageCandidates?.length) {
-    const eligible = new Map(options.eligibility?.candidates.map((candidate) => [candidate.name, candidate.accountRef]))
+  if (options.usage) {
     const usage = await runUsageStep(
-      { candidates: usageCandidates.map((candidate) => ({
-        ...candidate, accountRef: candidate.accountRef ?? eligible.get(candidate.name) ?? undefined,
-      })) },
+      { candidates: usageCandidates ?? [], profiles: options.usage.profiles },
       options.usage.deps
     )
+    if (!usage.ok)
+      return {
+        ok: false,
+        code: usage.reason === 'auth' ? 'auth-required' : 'no-quota',
+        message: usage.message,
+        details: usage.details,
+      }
     profile = usage.chosen.profile
     profileName = usage.chosen.name
     if (usage.chose) chose = usage.chose
-    if (usage.warning) warnings.push(usage.warning)
+    if (usage.unverified)
+      warnings.push(
+        `quota for ${usage.chosen.profile.account ?? usage.chosen.profile.harness} could not be verified; launching anyway`
+      )
   }
   const withUsage = (result: PreflightResult): PreflightResult => ({
     ...result,
@@ -1296,18 +1308,8 @@ export async function runPreflight(
   }
 
   // 6. Auth check
-  const reportedAuthRefusal = (detail: string | undefined): PreflightResult | undefined => {
-    if (!detail) return
-    const parsed = parseHarnessEnd({
-      exitCode: 1, signal: null, tail: detail,
-      launch: { harness: profile.harness, model: profile.model },
-    })
-    if (parsed.class !== 'auth') return
-    return {
-      ok: false, code: 'auth-required', message: parsed.evidence,
-      details: { profile: profileName, harness: profile.harness },
-    }
-  }
+  const signedOutMessage = () =>
+    `auth: ${profile.account ?? accountInstance(profile.harness, profile.env ?? {}, host.homeDir) ?? profileName} on ${options.machineLabel ?? hostname()} is signed out`
   if (profile.authCheck && profile.authCheck.length > 0) {
     if (probes.runAuthCheck) {
       const authResult = await probes.runAuthCheck(
@@ -1315,14 +1317,19 @@ export async function runPreflight(
         profile.env ?? {}
       )
       if (!authResult.ok) {
-        const failure = reportedAuthRefusal(authResult.detail)
-        if (failure) return failure
+        const detail = authResult.detail ?? 'authCheck exited non-zero'
+        return {
+          ok: false,
+          code: 'auth-required',
+          message: signedOutMessage(),
+          details: { profile: profileName, harness: profile.harness, detail },
+        }
       }
     } else {
       const authCmd = profile.authCheck
       const authExit = await new Promise<{ ok: boolean; detail?: string }>(
         (resolve) => {
-          let output = ''
+          let stderr = ''
           let settled = false
           const timer = setTimeout(() => {
             if (!settled) {
@@ -1346,9 +1353,9 @@ export async function runPreflight(
             env: { ...process.env, PATH: path, ...(profile.env ?? {}) },
             stdio: ['ignore', 'pipe', 'pipe'],
           })
-          const record = (chunk: Buffer) => { output = (output + chunk.toString()).slice(-4000) }
-          child.stdout?.on('data', record)
-          child.stderr?.on('data', record)
+          child.stderr?.on('data', (d) => {
+            stderr = (stderr + String(d)).slice(-500)
+          })
           child.on('error', (err) => {
             if (!settled) {
               settled = true
@@ -1356,7 +1363,7 @@ export async function runPreflight(
               resolve({ ok: false, detail: err.message })
             }
           })
-          child.on('close', (code) => {
+          child.on('exit', (code) => {
             if (!settled) {
               settled = true
               clearTimeout(timer)
@@ -1366,7 +1373,7 @@ export async function runPreflight(
                   : {
                       ok: false,
                       detail:
-                        output.trim() || `command exited with code ${code}`,
+                        stderr.trim() || `command exited with code ${code}`,
                     }
               )
             }
@@ -1374,8 +1381,13 @@ export async function runPreflight(
         }
       )
       if (!authExit.ok) {
-        const failure = reportedAuthRefusal(authExit.detail)
-        if (failure) return failure
+        const detail = authExit.detail ?? 'authCheck exited non-zero'
+        return {
+          ok: false,
+          code: 'auth-required',
+          message: signedOutMessage(),
+          details: { profile: profileName, harness: profile.harness, detail },
+        }
       }
     }
   }

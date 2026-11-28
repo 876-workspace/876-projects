@@ -2,25 +2,29 @@ import * as React from 'react'
 import { cva, type VariantProps } from 'class-variance-authority'
 
 import { cn } from '../lib/utils.js'
+import type { ToneName } from '@/design-system/primitives/tone'
 
-/*
- * [B3] Alert = app-side analog of the docs Callout. Matches docs [A3]: a flush,
- * full-strength accent bar pinned to the inline-start edge (via `before:`) and a
- * larger icon (size-5). The bar colour is variant-driven. See style-refresh-tracker.md.
- */
+const VARIANT_TONE: Record<
+  NonNullable<VariantProps<typeof alertVariants>['variant']>,
+  ToneName
+> = {
+  default: 'info',
+  destructive: 'negative',
+  info: 'info',
+  success: 'positive',
+  warning: 'warning',
+}
+
 const alertVariants = cva(
-  "group/alert relative grid w-full gap-0.5 overflow-hidden rounded-lg border py-3 ps-5 pe-4 text-left text-sm before:absolute before:inset-y-0 before:start-0 before:w-1 has-data-[slot=alert-action]:relative has-data-[slot=alert-action]:pr-18 has-[>svg]:grid-cols-[auto_1fr] has-[>svg]:gap-x-2.5 *:[svg]:row-span-2 *:[svg]:translate-y-0.5 *:[svg]:text-current *:[svg:not([class*='size-'])]:size-5",
+  "group/alert relative grid w-full gap-0.5 overflow-hidden rounded-panel border border-(--tone-line) bg-(--tone-soft) py-3 ps-5 pe-4 text-left text-body text-fg before:absolute before:inset-y-0 before:start-0 before:w-1 before:bg-(--tone) has-data-[slot=alert-action]:relative has-data-[slot=alert-action]:pr-18 has-[>svg]:grid-cols-[auto_1fr] has-[>svg]:gap-x-2.5 *:[svg]:row-span-2 *:[svg]:translate-y-0.5 *:[svg]:text-(--tone-fg) *:[svg:not([class*='size-'])]:size-5",
   {
     variants: {
       variant: {
-        default: 'bg-card text-card-foreground before:bg-876-green',
-        destructive:
-          'bg-card text-destructive before:bg-destructive *:data-[slot=alert-description]:text-destructive/90 *:[svg]:text-current',
-        info: 'bg-card text-info before:bg-info *:data-[slot=alert-description]:text-info/80 *:[svg]:text-current',
-        success:
-          'bg-card text-success before:bg-success *:data-[slot=alert-description]:text-success/80 *:[svg]:text-current',
-        warning:
-          'bg-card text-warning before:bg-warning *:data-[slot=alert-description]:text-warning/80 *:[svg]:text-current',
+        default: '',
+        destructive: '',
+        info: '',
+        success: '',
+        warning: '',
       },
     },
     defaultVariants: {
@@ -31,12 +35,16 @@ const alertVariants = cva(
 
 function Alert({
   className,
-  variant,
+  variant = 'default',
+  tone,
   ...props
-}: React.ComponentProps<'div'> & VariantProps<typeof alertVariants>) {
+}: React.ComponentProps<'div'> &
+  VariantProps<typeof alertVariants> & { tone?: ToneName }) {
+  const resolvedTone = tone ?? VARIANT_TONE[variant ?? 'default']
   return (
     <div
       data-slot="alert"
+      data-tone={resolvedTone}
       role="alert"
       className={cn(alertVariants({ variant }), className)}
       {...props}
@@ -49,7 +57,7 @@ function AlertTitle({ className, ...props }: React.ComponentProps<'div'>) {
     <div
       data-slot="alert-title"
       className={cn(
-        '[&_a]:hover:text-foreground font-medium group-has-[>svg]/alert:col-start-2 [&_a]:underline [&_a]:underline-offset-3',
+        'text-(--tone-fg) font-medium group-has-[>svg]/alert:col-start-2 [&_a]:underline [&_a]:underline-offset-3 [&_a]:hover:text-fg',
         className
       )}
       {...props}
@@ -65,7 +73,7 @@ function AlertDescription({
     <div
       data-slot="alert-description"
       className={cn(
-        'text-muted-foreground [&_a]:hover:text-foreground text-sm text-balance md:text-pretty [&_a]:underline [&_a]:underline-offset-3 [&_p:not(:last-child)]:mb-4',
+        'text-fg-body [&_a]:hover:text-fg text-small text-balance md:text-pretty [&_a]:underline [&_a]:underline-offset-3 [&_p:not(:last-child)]:mb-4',
         className
       )}
       {...props}

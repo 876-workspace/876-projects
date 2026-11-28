@@ -1,6 +1,7 @@
 import { execFile } from 'node:child_process'
 import { promisify } from 'node:util'
 
+import { sanitizeActivityText } from '@876/projects/agent-activity'
 import type { AgentEndReason, EndClass } from '@876/projects/agent-end-reason'
 import type { AgentSessionOutcome } from '@876/projects/contracts'
 import type { RuntimeStatus } from '@876/projects'
@@ -40,6 +41,10 @@ export type ExitFacts = {
   buckets?: BucketMap
 }
 
+/** The limit wording a harness prints, as the worker scripts matched it. */
+const LIMIT_LINE =
+  /(usage limit|quota (?:reached|exceeded|exhausted)|RESOURCE_EXHAUSTED|rate.?limit)[^\n]*/i
+
 export type ExitClassification = {
   outcome: AgentSessionOutcome
   runtimeStatus: Extract<
@@ -51,6 +56,7 @@ export type ExitClassification = {
   endClass: EndClass
   /** True when the harness itself rejected the requested model. */
   modelError?: boolean
+  refusal?: string
   /** The limit text and reset time when the end was a quota stop. */
   quota: { limitText: string | null; resetAt: number | null; bucket?: string; windowKind?: string; windowInferred?: boolean } | null
 }
@@ -175,7 +181,7 @@ export function classifyExit(facts: ExitFacts): ExitClassification {
   const quota =
     end.reason === 'usage-limit'
       ? {
-          limitText: end.detail,
+          limitText: limitText(facts.outputTail) ?? end.detail,
           resetAt: parsed?.resetsAt ?? parseQuotaReset(facts.outputTail, facts.now),
           ...(parsed?.bucket ? { bucket: parsed.bucket } : {}),
           ...(parsed?.windowKind ? { windowKind: parsed.windowKind, windowInferred: parsed.windowInferred ?? false } : {}),
@@ -190,6 +196,11 @@ export function classifyExit(facts: ExitFacts): ExitClassification {
     ...(modelError ? { modelError: true } : {}),
     quota,
   }
+}
+
+function limitText(outputTail: string): string | null {
+  const line = LIMIT_LINE.exec(outputTail)?.[0]
+  return line ? sanitizeActivityText(line, 150) : null
 }
 
 function endClassOf(

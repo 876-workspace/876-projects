@@ -96,7 +96,7 @@ export default async function NewDocsPage({
   }
   return (
     <div className="projects-page">
-      <h1 className="876-page-title">Create documentation</h1>
+      <h1 className="projects-page-title">Create documentation</h1>
       {error ? (
         <ProjectsNotice title="Page could not be created" description={error} />
       ) : null}

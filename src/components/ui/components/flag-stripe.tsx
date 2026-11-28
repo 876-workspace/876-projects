@@ -47,7 +47,7 @@ export function FlagStripe({
       aria-hidden="true"
       style={{ width: thickness }}
       className={cn(
-        'flex shrink-0 flex-col self-stretch overflow-hidden rounded-full shadow-sm dark:ring-1 dark:ring-white/15',
+        'ring-line flex shrink-0 flex-col self-stretch overflow-hidden rounded-full shadow-sm ring-1',
         className
       )}
     >

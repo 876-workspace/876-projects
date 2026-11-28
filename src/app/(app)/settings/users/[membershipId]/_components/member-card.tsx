@@ -1,10 +1,11 @@
 import Link from 'next/link'
 import type { ReactNode } from 'react'
 
-import { StatusDot } from '@/design-system/data/status-dot'
+import { DetailHero } from '@/components/patterns/detail/detail-hero'
+import { StatusChip } from '@/design-system/data/status-dot'
 import { ProjectsTabStrip } from '@/design-system/layout/projects-tab-strip'
 import { ProjectsCard } from '@/design-system/primitives/projects-card'
-import { memberName } from '../../_lib/member-utils.js'
+import { memberName, memberRoleLabel } from '../../_lib/member-utils.js'
 import type { OrgMember } from '@/types/users'
 
 import { MemberAvatar } from '../../_components/member-avatar.js'
@@ -42,21 +43,23 @@ export function MemberCard({
 
 export function MemberCardHeader({ member }: { member: OrgMember }) {
   return (
-    <header className="flex items-start gap-3">
-      <MemberAvatar member={member} size="lg" />
-      <div className="min-w-0 flex-1">
-        <div className="flex flex-wrap items-center gap-2">
-          <h2 className="text-fg text-heading font-medium">
-            {memberName(member)}
-          </h2>
-          <StatusDot tone={member.status === 'active' ? 'positive' : 'warning'}>
+    <DetailHero
+      responsive
+      className="max-sm:border-0 max-sm:bg-transparent max-sm:p-0"
+      icon={<MemberAvatar member={member} size="lg" />}
+      title={memberName(member)}
+      titleAs="h2"
+      status={
+        member.status === 'active' ? undefined : (
+          <StatusChip tone="warning">
             <span className="capitalize">{member.status}</span>
-          </StatusDot>
-        </div>
-        <p className="text-fg-muted text-small mt-0.5 truncate">
-          {member.email ?? `@${member.user_id}`}
-        </p>
-      </div>
-    </header>
+          </StatusChip>
+        )
+      }
+      facts={[
+        member.email ?? `@${member.user_id}`,
+        member.position ?? memberRoleLabel(member.role),
+      ]}
+    />
   )
 }

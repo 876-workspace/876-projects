@@ -3,7 +3,10 @@
 import { useState } from 'react'
 import type { Initiative } from '@876/projects/contracts'
 
+import { DetailHero } from '@/components/patterns/detail/detail-hero'
+import { SparklesIcon } from '@/components/ui/icons'
 import { StatusChip } from '@/design-system/data/status-dot'
+import { IconTile } from '@/design-system/primitives/icon-tile'
 import { ProjectsButton } from '@/design-system/primitives/projects-button'
 import { ProjectsInput } from '@/design-system/primitives/projects-input'
 import { ProjectsNativeSelect } from '@/design-system/primitives/projects-native-select'
@@ -224,6 +227,22 @@ export function InitiativeHeader({
 
       {canEdit ? (
         <div className="flex flex-col gap-3">
+          <DetailHero
+            icon={
+              <IconTile tone="amber" variant="solid" size="xl">
+                <SparklesIcon aria-hidden="true" />
+              </IconTile>
+            }
+            title={base.name}
+            status={
+              base.health === 'at-risk' || base.health === 'off-track' ? (
+                <StatusChip tone={initiativeHealthTone(base.health)}>
+                  {HEALTH_LABEL[base.health]}
+                </StatusChip>
+              ) : undefined
+            }
+            description={base.summary ?? undefined}
+          />
           <label className="flex flex-col gap-1">
             <span className="text-fg-muted text-caption">Name</span>
             <ProjectsInput
@@ -287,13 +306,18 @@ export function InitiativeHeader({
           ) : null}
         </div>
       ) : (
-        <div className="flex flex-col gap-2">
-          <h1 className="text-fg text-xl font-semibold [overflow-wrap:anywhere]">
-            {base.name}
-          </h1>
-          {base.summary ? (
-            <p className="text-fg-muted text-small">{base.summary}</p>
-          ) : null}
+        <div className="flex flex-col gap-3">
+          <DetailHero
+            responsive
+            iconDesktop="hide"
+            icon={
+              <IconTile tone="amber" variant="solid" size="xl">
+                <SparklesIcon aria-hidden="true" />
+              </IconTile>
+            }
+            title={base.name}
+            description={base.summary ?? undefined}
+          />
           {base.description ? (
             <p className="text-fg text-small [overflow-wrap:anywhere] whitespace-pre-wrap">
               {base.description}

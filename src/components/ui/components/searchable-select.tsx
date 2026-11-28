@@ -91,7 +91,7 @@ export function SearchableSelect({
         aria-label={ariaLabel}
         data-placeholder={value === '' ? '' : undefined}
         className={cn(
-          "border-input focus-visible:border-ring focus-visible:ring-ring/50 aria-invalid:border-destructive aria-invalid:ring-destructive/20 data-placeholder:text-muted-foreground dark:bg-input/30 dark:hover:bg-input/50 flex h-9 w-full items-center justify-between gap-1.5 rounded-md border bg-transparent py-2 pr-2 pl-2.5 text-sm whitespace-nowrap shadow-xs transition-[color,box-shadow] outline-none focus-visible:ring-3 disabled:cursor-not-allowed disabled:opacity-50 aria-invalid:ring-3 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
+          "border-line-strong bg-raised focus-visible:border-accent-solid focus-visible:ring-(--projects-focus) aria-invalid:border-bad aria-invalid:ring-bad/25 data-placeholder:text-fg-faint flex h-(--projects-control) w-full items-center justify-between gap-1.5 rounded-control border py-2 pr-2 pl-2.5 text-body whitespace-nowrap shadow-control transition-[color,box-shadow] outline-none focus-visible:ring-2 disabled:cursor-not-allowed disabled:opacity-50 aria-invalid:ring-2 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
           className
         )}
       >
@@ -108,11 +108,11 @@ export function SearchableSelect({
             <ComboboxItem
               key={option.key ?? option.value}
               value={option.value}
-              className="group/option data-selected:bg-primary data-selected:text-primary-foreground data-selected:data-highlighted:bg-primary data-selected:data-highlighted:text-primary-foreground"
+              className="group/option data-selected:bg-accent-soft data-selected:text-accent-fg data-selected:data-highlighted:bg-accent-soft data-selected:data-highlighted:text-accent-fg"
             >
               {option.leadingLabel ? (
                 <span className="flex w-full items-center gap-3">
-                  <span className="text-muted-foreground group-data-selected/option:text-primary-foreground w-12 shrink-0 tabular-nums">
+                  <span className="text-fg-muted group-data-selected/option:text-accent-fg w-12 shrink-0 tabular-nums">
                     {option.leadingLabel}
                   </span>
                   <span className="truncate">{option.label}</span>

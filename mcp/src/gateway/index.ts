@@ -89,10 +89,9 @@ export function registerGatewayTools(
   registry: OperationRegistry,
   config: Config,
   getFeatures: () => AgentFeatures,
-  touchActivity?: GatewayDeps['touchActivity'],
-  readQuota?: GatewayDeps['readQuota']
+  touchActivity?: (sessionId: string) => Promise<void>
 ) {
-  const deps: GatewayDeps = { registry, config, getFeatures, touchActivity, readQuota }
+  const deps: GatewayDeps = { registry, config, getFeatures, touchActivity }
   const gatewayServer = withGatewaySession(server, deps)
   registerReadTool(gatewayServer, deps)
   registerWriteTool(gatewayServer, deps)

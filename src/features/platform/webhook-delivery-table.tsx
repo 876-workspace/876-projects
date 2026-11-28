@@ -43,32 +43,22 @@ function formatTime(timestamp: number): string {
 
 export function WebhookDeliveryTable({ deliveries }: WebhookDeliveryTableProps) {
   return (
-    <div className="876-card w-full overflow-hidden">
+    <div className="ds-card w-full overflow-hidden">
       <Table>
-        <TableHeader className="876-header-row">
+        <TableHeader>
           <TableRow>
-            <TableHead className="px-5 py-3.5 text-[0.8125rem] font-semibold">
-              Event type
-            </TableHead>
-            <TableHead className="px-5 py-3.5 text-[0.8125rem] font-semibold">
-              Status
-            </TableHead>
-            <TableHead className="px-5 py-3.5 text-right text-[0.8125rem] font-semibold">
-              Response
-            </TableHead>
-            <TableHead className="px-5 py-3.5 text-right text-[0.8125rem] font-semibold">
-              Attempt
-            </TableHead>
-            <TableHead className="px-5 py-3.5 text-[0.8125rem] font-semibold">
-              Next attempt
-            </TableHead>
+            <TableHead>Event type</TableHead>
+            <TableHead>Status</TableHead>
+            <TableHead className="text-right">Response</TableHead>
+            <TableHead className="text-right">Attempt</TableHead>
+            <TableHead>Next attempt</TableHead>
           </TableRow>
         </TableHeader>
         <TableBody>
           {deliveries.length === 0 ? (
             <TableRow>
               <TableCell colSpan={5} className="p-0">
-                <Empty className="py-14">
+                <Empty className="py-10">
                   <EmptyHeader>
                     <EmptyMedia variant="icon">
                       <ClockIcon className="size-6" />
@@ -81,25 +71,31 @@ export function WebhookDeliveryTable({ deliveries }: WebhookDeliveryTableProps) 
           ) : (
             deliveries.map((delivery) => (
               <TableRow key={delivery.id} className="transition-colors">
-                <TableCell className="px-5 py-4 font-mono text-xs">
+                <TableCell className="font-mono text-xs">
                   {delivery.eventType}
                 </TableCell>
-                <TableCell className="px-5 py-4">
-                  <Badge variant={statusVariant(delivery.status)}>
-                    {WEBHOOK_DELIVERY_STATUS_LABELS[delivery.status]}
-                  </Badge>
+                <TableCell>
+                  {delivery.status === 'succeeded' ? (
+                    <span className="text-fg-muted text-small">
+                      {WEBHOOK_DELIVERY_STATUS_LABELS[delivery.status]}
+                    </span>
+                  ) : (
+                    <Badge variant={statusVariant(delivery.status)}>
+                      {WEBHOOK_DELIVERY_STATUS_LABELS[delivery.status]}
+                    </Badge>
+                  )}
                 </TableCell>
-                <TableCell className="text-muted-foreground px-5 py-4 text-right tabular-nums">
+                <TableCell className="text-fg-muted text-right tabular-nums">
                   {delivery.responseCode === null ? (
                     <span>—</span>
                   ) : (
                     <span>{delivery.responseCode}</span>
                   )}
                 </TableCell>
-                <TableCell className="px-5 py-4 text-right tabular-nums">
+                <TableCell className="text-right tabular-nums">
                   {delivery.attempt}
                 </TableCell>
-                <TableCell className="text-muted-foreground px-5 py-4 text-xs whitespace-nowrap">
+                <TableCell className="text-fg-muted text-caption whitespace-nowrap">
                   {delivery.nextAttemptAt === null ? (
                     <span>—</span>
                   ) : (

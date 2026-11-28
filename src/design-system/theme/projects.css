@@ -1,8 +1,8 @@
 /* ─────────────────────────────────────────────────────────────────────────
-   Projects design system: component classes for the app shell, page
-   headers, cards, toolbars, tabs, and data tables. These classes only ever
-   reference --projects-* tokens — never shared 876 variables or 876-*
-   classes. Geometry follows the Margin reference measured at 1280px.
+   Projects design system: component classes for tones, status pills, hatch,
+   app shell, page headers, cards, toolbars, tabs, and data tables. These
+   classes only ever reference --projects-* tokens — never shared 876
+   variables or 876-* classes.
    ───────────────────────────────────────────────────────────────────────── */
 
 /* ── Application workspace ───────────────────────────────────────────
@@ -43,6 +43,7 @@ body {
   min-width: 0;
   flex-direction: column;
   gap: var(--projects-stack-gap);
+  max-width: var(--projects-page-max);
   padding: 16px 16px 0;
 }
 
@@ -87,10 +88,9 @@ body {
 
 /* ── Workspace sections ────────────────────────────────────────────
    A section pairs one header with one card. The section *becomes* that
-   card — the header moves inside it, as in the reference — and the inner
-   card flattens. Sections without exactly one direct card keep the header
-   on the frame. Unlayered on purpose: the inner card's p-card utility
-   must lose to the flattening. */
+   card — the header moves inside it — and the inner card flattens. Sections
+   without exactly one direct card keep the header on the frame. Unlayered
+   on purpose: the inner card's p-card utility must lose to the flattening. */
 .projects-section {
   gap: var(--projects-section-header-gap);
 }
@@ -104,6 +104,7 @@ body {
   border: 1px solid var(--projects-border);
   border-radius: var(--projects-radius-card);
   background: var(--projects-card);
+  box-shadow: var(--projects-shadow-card);
   padding: var(--projects-card-padding);
 }
 
@@ -118,6 +119,7 @@ body {
   border: 0;
   border-radius: 0;
   background: transparent;
+  box-shadow: none;
   padding: 0;
 }
 
@@ -128,11 +130,144 @@ body {
   margin: 0 -10px;
 }
 
-/* Everything from here to the status pill is a component class. It lives
-   in the components layer so a utility on the same element (p-0,
-   rounded-none, gap-2, …) still wins — unlayered CSS would beat every
-   Tailwind utility regardless of specificity. */
+/* Everything below lives in @layer components so a utility on the same
+   element (p-0, rounded-none, gap-2, …) still wins. */
 @layer components {
+  /* ── Tones: one recipe for every toned component ────────────────────────
+     A component writes data-tone (a tone or semantic alias, see
+     primitives/tone.ts) and reads --tone, --tone-fg, --tone-soft, --tone-line
+     and --tone-tint. Toned components always write data-tone, so a neutral
+     one never inherits the tone of an enclosing card. */
+  [data-tone='blue'],
+  [data-tone='info'] {
+    --tone: var(--projects-blue);
+    --tone-fg: var(--projects-blue-fg);
+    --tone-soft: var(--projects-blue-soft);
+    --tone-line: var(--projects-blue-line);
+    --tone-tint: var(--projects-blue-tint);
+  }
+  [data-tone='violet'] {
+    --tone: var(--projects-violet);
+    --tone-fg: var(--projects-violet-fg);
+    --tone-soft: var(--projects-violet-soft);
+    --tone-line: var(--projects-violet-line);
+    --tone-tint: var(--projects-violet-tint);
+  }
+  [data-tone='pink'],
+  [data-tone='negative'] {
+    --tone: var(--projects-pink);
+    --tone-fg: var(--projects-pink-fg);
+    --tone-soft: var(--projects-pink-soft);
+    --tone-line: var(--projects-pink-line);
+    --tone-tint: var(--projects-pink-tint);
+  }
+  [data-tone='green'],
+  [data-tone='positive'] {
+    --tone: var(--projects-green);
+    --tone-fg: var(--projects-green-fg);
+    --tone-soft: var(--projects-green-soft);
+    --tone-line: var(--projects-green-line);
+    --tone-tint: var(--projects-green-tint);
+  }
+  [data-tone='amber'],
+  [data-tone='warning'] {
+    --tone: var(--projects-amber);
+    --tone-fg: var(--projects-amber-fg);
+    --tone-soft: var(--projects-amber-soft);
+    --tone-line: var(--projects-amber-line);
+    --tone-tint: var(--projects-amber-tint);
+  }
+  [data-tone='teal'] {
+    --tone: var(--projects-teal);
+    --tone-fg: var(--projects-teal-fg);
+    --tone-soft: var(--projects-teal-soft);
+    --tone-line: var(--projects-teal-line);
+    --tone-tint: var(--projects-teal-tint);
+  }
+  [data-tone='slate'],
+  [data-tone='neutral'] {
+    --tone: var(--projects-slate);
+    --tone-fg: var(--projects-slate-fg);
+    --tone-soft: var(--projects-slate-soft);
+    --tone-line: var(--projects-slate-line);
+    --tone-tint: var(--projects-slate-tint);
+  }
+
+  /* ── Hatch & meter (D06: stripes for estimates / unfinished parts only) ── */
+  .ds-hatch {
+    --hatch-color: var(--projects-info);
+    background-image: repeating-linear-gradient(
+      135deg,
+      var(--hatch-color) 0 var(--projects-hatch-stroke),
+      transparent var(--projects-hatch-stroke) var(--projects-hatch-step)
+    );
+    border-radius: var(--projects-radius-pill);
+  }
+  .ds-hatch[data-tone] {
+    --hatch-color: var(--tone);
+  }
+  .ds-hatch[data-tone='estimate'] {
+    --hatch-color: var(--projects-info-tint);
+  }
+  .ds-hatch[data-tone='neutral'] {
+    --hatch-color: var(--projects-hatch-neutral);
+  }
+  .ds-meter {
+    position: relative;
+    height: 10px;
+    overflow: visible;
+    border-radius: var(--projects-radius-pill);
+    background: var(--projects-raised);
+  }
+  .ds-meter[data-tone] {
+    background: var(--tone-soft);
+  }
+  .ds-meter-marker {
+    position: absolute;
+    top: -5px;
+    bottom: -5px;
+    width: 2px;
+    background: var(--projects-fg);
+  }
+
+  /* ── Insight: the one gradient surface. At most one per page. ─────────── */
+  .ds-insight {
+    position: relative;
+    overflow: hidden;
+    color: var(--projects-insight-fg);
+    border-radius: var(--projects-radius-card);
+    background:
+      radial-gradient(
+        70% 55% at 100% 100%,
+        var(--projects-insight-peach) 0%,
+        transparent 100%
+      ),
+      radial-gradient(
+        75% 60% at 55% 85%,
+        var(--projects-insight-sand) 0%,
+        transparent 100%
+      ),
+      radial-gradient(
+        90% 55% at 100% 20%,
+        var(--projects-insight-sky) 0%,
+        transparent 100%
+      ),
+      linear-gradient(
+        170deg,
+        var(--projects-insight-navy) 28%,
+        var(--projects-insight-blue) 68%,
+        var(--projects-insight-sky) 100%
+      );
+  }
+
+  /* ── Card surface for hand-built cards (replaces legacy 876-card) ─────── */
+  .ds-card {
+    border: 1px solid var(--projects-border);
+    border-radius: var(--projects-radius-card);
+    background-color: var(--projects-card);
+    box-shadow: var(--projects-shadow-card);
+  }
+
   /* ── Sidebar ─────────────────────────────────────────────────────────
      34px rows, 13px labels, a charcoal pill for the active route. */
   .projects-sidebar-nav {
@@ -146,7 +281,7 @@ body {
 
   .projects-nav-group-label {
     padding: 18px 10px 6px;
-    color: var(--projects-fg-subtle);
+    color: var(--projects-fg-faint);
     font-size: var(--projects-text-tiny);
     line-height: 1.3;
     font-weight: 500;
@@ -203,8 +338,8 @@ body {
     justify-content: center;
     padding: 0 5px;
     border-radius: var(--projects-radius-pill);
-    background: var(--projects-warning);
-    color: #ffffff;
+    background: var(--projects-pink);
+    color: var(--projects-on-tone);
     font-size: 10.5px;
     font-weight: 600;
     font-variant-numeric: tabular-nums;
@@ -255,8 +390,8 @@ body {
     color: var(--projects-fg);
     font-size: var(--projects-text-title);
     line-height: 1.08;
-    font-weight: 400;
-    letter-spacing: -0.035em;
+    font-weight: var(--projects-title-weight);
+    letter-spacing: var(--projects-tracking-title);
     overflow-wrap: anywhere;
   }
 
@@ -309,12 +444,13 @@ body {
   }
 
   /* ── Cards ───────────────────────────────────────────────────────────
-     The card is the content unit: its title lives inside it. */
+     The card is the content unit: its title lives inside it. Content-sized. */
   .projects-card {
     min-width: 0;
     border: 1px solid var(--projects-border);
     border-radius: var(--projects-radius-card);
     background: var(--projects-card);
+    box-shadow: var(--projects-shadow-card);
   }
 
   .projects-card-header {
@@ -329,8 +465,8 @@ body {
     color: var(--projects-fg);
     font-size: var(--projects-text-card-title);
     line-height: 1.3;
-    font-weight: 500;
-    letter-spacing: -0.015em;
+    font-weight: var(--projects-heading-weight);
+    letter-spacing: var(--projects-tracking-heading);
     overflow-wrap: anywhere;
   }
 
@@ -354,8 +490,8 @@ body {
     color: var(--projects-fg);
     font-size: var(--projects-text-section-title);
     line-height: 1.3;
-    font-weight: 500;
-    letter-spacing: -0.015em;
+    font-weight: var(--projects-heading-weight);
+    letter-spacing: var(--projects-tracking-heading);
     overflow-wrap: anywhere;
   }
 
@@ -383,9 +519,7 @@ body {
     color: var(--projects-fg);
   }
 
-  /* ── Toolbar panel ─────────────────────────────────────────────────
-     The reference drill-path bar: a low panel holding a muted label, white
-     chips, and a trailing action. Used for filter rows on list pages. */
+  /* ── Toolbar panel ───────────────────────────────────────────────── */
   .projects-toolbar {
     display: flex;
     min-width: 0;
@@ -419,41 +553,45 @@ body {
 
   .projects-chip {
     display: inline-flex;
-    height: 32px;
+    height: var(--projects-control-sm);
     max-width: 100%;
     min-width: 0;
     align-items: center;
     gap: 6px;
     padding: 0 12px;
     border: 1px solid var(--projects-border);
-    border-radius: var(--projects-radius-control);
-    background: var(--projects-surface);
-    color: var(--projects-fg-muted);
-    font-size: var(--projects-text-micro);
+    border-radius: var(--projects-radius-pill);
+    background: var(--projects-raised);
+    color: var(--projects-fg);
+    font-size: var(--projects-text-small);
     font-weight: 500;
     white-space: nowrap;
     transition:
       border-color 120ms ease,
+      background-color 120ms ease,
       color 120ms ease;
   }
 
   .projects-chip:is(a, button):hover {
+    background: var(--projects-hover);
     border-color: var(--projects-border-strong);
-    color: var(--projects-fg);
   }
 
   .projects-chip strong {
-    color: var(--projects-fg);
+    color: inherit;
     font-weight: 600;
   }
 
-  .projects-chip[data-active='true'] {
-    border-color: color-mix(in oklab, var(--projects-warning) 30%, transparent);
-    background: var(--projects-warning-soft);
-    color: var(--projects-warning-fg);
+  /* Active / pressed filter chip inverts to fg fill and frame text (D06/P1). */
+  .projects-chip[data-active='true'],
+  .projects-chip[aria-pressed='true'] {
+    border-color: transparent;
+    background: var(--projects-fg);
+    color: var(--projects-frame);
   }
 
-  .projects-chip[data-active='true'] strong {
+  .projects-chip[data-active='true'] strong,
+  .projects-chip[aria-pressed='true'] strong {
     color: inherit;
   }
 
@@ -463,10 +601,10 @@ body {
     display: inline-flex;
     max-width: 100%;
     min-width: 0;
-    height: var(--projects-control-height);
+    height: var(--projects-control);
     align-items: stretch;
     gap: 2px;
-    padding: 3px;
+    padding: 4px;
     overflow-x: auto;
     border-radius: var(--projects-radius-control);
     background: var(--projects-secondary);
@@ -481,10 +619,10 @@ body {
     display: inline-flex;
     flex-shrink: 0;
     align-items: center;
-    padding: 0 11px;
+    padding: 0 12px;
     border-radius: var(--projects-radius-sm);
-    color: var(--projects-fg-muted);
-    font-size: var(--projects-text-micro);
+    color: var(--projects-fg-faint);
+    font-size: var(--projects-text-body);
     font-weight: 500;
     white-space: nowrap;
     transition:
@@ -498,15 +636,16 @@ body {
 
   .projects-segment[aria-current='true'],
   .projects-segment[aria-current='page'],
-  .projects-segment[aria-pressed='true'] {
-    background: var(--projects-surface);
+  .projects-segment[aria-selected='true'],
+  .projects-segment[aria-pressed='true'],
+  .projects-segment[data-active='true'] {
+    background: var(--projects-raised);
     color: var(--projects-fg);
-    box-shadow: var(--projects-shadow-raised);
+    box-shadow: var(--projects-shadow-control);
   }
 
   /* ── Record tabs ───────────────────────────────────────────────────
-     Section navigation inside a record: quiet underline tabs on a hairline.
-     The track scrolls horizontally on narrow screens with edge fades. */
+     Section navigation inside a record: quiet underline tabs on a hairline. */
   .projects-tab-rail {
     position: relative;
     min-width: 0;
@@ -558,7 +697,7 @@ body {
     left: 0;
     height: 2px;
     border-radius: 2px 2px 0 0;
-    background: var(--projects-primary);
+    background: var(--projects-accent);
   }
 
   .projects-tab:focus-visible {
@@ -602,79 +741,224 @@ body {
   }
 
   /* ── Data tables ─────────────────────────────────────────────────────
-     Muted 11.5px headers, hairline row separators, ~48px rows. Hover and
-     selection lift the row into a raised white tile, as in the reference. */
-  .projects-table {
+     Comfortable density by default (56px rows, 40px head, 16px cell x-pad),
+     with data-density="compact" for 42px rows (D04). Painted hairline
+     dividers stop at the text edge while a hovered or selected row lifts into
+     a raised white tile. */
+  .ds-table-wrap {
+    margin-inline: calc(var(--projects-table-inset) * -1);
+    overflow-x: auto;
+    scrollbar-width: thin;
+    scrollbar-color: var(--projects-border-strong) transparent;
+  }
+
+  .projects-table,
+  .ds-table {
     width: 100%;
     border-collapse: separate;
     border-spacing: 0;
-    font-size: var(--projects-text-small);
+    font-size: var(--projects-text-body);
+    font-variant-numeric: tabular-nums;
     line-height: 1.4;
   }
 
-  .projects-table thead th {
-    height: 34px;
-    padding: 0 10px;
-    border-bottom: 1px solid var(--projects-border);
-    color: var(--projects-fg-subtle);
-    font-size: 11.5px;
+  .projects-table thead th,
+  .ds-table thead th {
+    height: var(--projects-table-head);
+    padding: 0 var(--projects-table-cell-x);
+    color: var(--projects-fg-muted);
+    font-size: var(--projects-text-small);
     line-height: 1.35;
     font-weight: 400;
     text-align: left;
     white-space: nowrap;
   }
 
-  .projects-table tbody td {
-    height: 48px;
-    padding: 7px 10px;
-    border-bottom: 1px solid var(--projects-border);
+  .projects-table thead th,
+  .projects-table tbody td,
+  .ds-table thead th,
+  .ds-table tbody td {
+    background-image: linear-gradient(
+      var(--projects-divider),
+      var(--projects-divider)
+    );
+    background-repeat: no-repeat;
+    background-position: left bottom;
+    background-size: 100% 1px;
+  }
+
+  .projects-table tr > :first-child,
+  .ds-table tr > :first-child {
+    background-position: right bottom;
+    background-size: calc(100% - var(--projects-table-cell-x)) 1px;
+  }
+
+  .projects-table tr > :last-child,
+  .ds-table tr > :last-child {
+    background-size: calc(100% - var(--projects-table-cell-x)) 1px;
+  }
+
+  .projects-table tbody td,
+  .ds-table tbody td {
+    height: var(--projects-table-row);
+    padding: 8px var(--projects-table-cell-x);
     color: var(--projects-fg);
     vertical-align: middle;
     background-clip: padding-box;
     transition: background-color 120ms ease;
   }
 
-  .projects-table tbody tr:last-child td {
-    border-bottom-color: transparent;
+  .projects-table[data-density='compact'] tbody td,
+  .ds-table[data-density='compact'] tbody td {
+    height: var(--projects-table-row-compact);
+    padding-block: 5px;
   }
 
-  .projects-table tbody tr[data-record-row] {
+  .projects-table tbody tr:last-child td,
+  .ds-table tbody tr:last-child td {
+    background-image: none;
+  }
+
+  .projects-table tbody tr[data-record-row],
+  .ds-table tbody tr[data-record-row] {
     cursor: pointer;
   }
 
   .projects-table tbody tr[data-record-row]:hover td,
   .projects-table tbody tr[data-selected='true'] td,
-  .projects-table tbody tr[aria-selected='true'] td {
-    border-bottom-color: transparent;
-    background-color: var(--projects-surface);
+  .projects-table tbody tr[aria-selected='true'] td,
+  .ds-table tbody tr[data-record-row]:hover td,
+  .ds-table tbody tr:has(> td:first-child a[href]):hover td,
+  .ds-table tbody tr[data-state='selected'] td {
+    background-color: var(--projects-raised);
+    background-image: none;
   }
 
   /* The row above a lifted row drops its separator so the tile reads clean. */
   .projects-table tbody tr:has(+ tr[data-record-row]:hover) td,
-  .projects-table tbody tr:has(+ tr[data-selected='true']) td {
-    border-bottom-color: transparent;
+  .projects-table tbody tr:has(+ tr[data-selected='true']) td,
+  .ds-table tbody tr:has(+ tr[data-record-row]:hover) td,
+  .ds-table tbody tr:has(+ tr:hover > td:first-child a[href]) td,
+  .ds-table tbody tr:has(+ tr[data-state='selected']) td {
+    background-image: none;
   }
 
   .projects-table tbody tr[data-record-row]:hover td:first-child,
   .projects-table tbody tr[data-selected='true'] td:first-child,
-  .projects-table tbody tr[aria-selected='true'] td:first-child {
-    border-radius: var(--projects-radius-tile) 0 0 var(--projects-radius-tile);
+  .projects-table tbody tr[aria-selected='true'] td:first-child,
+  .ds-table tbody tr[data-record-row]:hover td:first-child,
+  .ds-table tbody tr:has(> td:first-child a[href]):hover td:first-child,
+  .ds-table tbody tr[data-state='selected'] td:first-child {
+    border-start-start-radius: var(--projects-radius-row);
+    border-end-start-radius: var(--projects-radius-row);
   }
 
   .projects-table tbody tr[data-record-row]:hover td:last-child,
   .projects-table tbody tr[data-selected='true'] td:last-child,
-  .projects-table tbody tr[aria-selected='true'] td:last-child {
-    border-radius: 0 var(--projects-radius-tile) var(--projects-radius-tile) 0;
+  .projects-table tbody tr[aria-selected='true'] td:last-child,
+  .ds-table tbody tr[data-record-row]:hover td:last-child,
+  .ds-table tbody tr:has(> td:first-child a[href]):hover td:last-child,
+  .ds-table tbody tr[data-state='selected'] td:last-child {
+    border-start-end-radius: var(--projects-radius-row);
+    border-end-end-radius: var(--projects-radius-row);
   }
 
   .projects-table tbody tr[data-record-row]:hover,
-  .projects-table tbody tr[data-selected='true'] {
-    filter: drop-shadow(0 1px 2px rgb(0 0 0 / 0.06));
+  .projects-table tbody tr[data-selected='true'],
+  .ds-table tbody tr[data-record-row]:hover,
+  .ds-table tbody tr:has(> td:first-child a[href]):hover,
+  .ds-table tbody tr[data-state='selected'] {
+    filter: drop-shadow(0 4px 10px rgb(0 0 0 / 0.05));
   }
 
-  .projects-table tr[data-record-row]:focus-visible {
-    outline: 2px solid var(--projects-info);
+  .projects-table tr[data-record-row]:focus-visible,
+  .ds-table tr[data-record-row]:focus-visible {
+    outline: 2px solid var(--projects-accent);
     outline-offset: -2px;
+  }
+
+  /* ── Phone list rows (DataTable) ────────────────────────────────────────
+     A compact row: lead, one muted meta line, then status and a chevron. The
+     whole row is the tap target: the first link stretches across it. */
+  .ds-mrow {
+    position: relative;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    align-items: center;
+    column-gap: 10px;
+    min-height: 60px;
+    padding: 10px 14px;
+    transition: background-color 120ms ease;
+  }
+
+  .ds-mrow + .ds-mrow::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    right: 0;
+    left: calc(14px + var(--mrow-indent, 0px));
+    height: 1px;
+    background: var(--projects-divider);
+  }
+
+  .ds-mrow:active,
+  .ds-mrow[data-state='selected'] {
+    background: var(--projects-hover);
+  }
+
+  .ds-mrow-lead {
+    min-width: 0;
+    font-size: 15px;
+    font-weight: 500;
+  }
+
+  .ds-mrow-meta {
+    grid-column: 1;
+    display: flex;
+    min-width: 0;
+    overflow: hidden;
+    padding-left: var(--mrow-indent, 0px);
+    color: var(--projects-fg-muted);
+    font-size: var(--projects-text-small);
+    line-height: 1.4;
+    white-space: nowrap;
+  }
+
+  .ds-mrow-meta > span {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .ds-mrow-meta > span:not([hidden]) ~ span:not([hidden])::before {
+    content: '\00a0·\00a0';
+  }
+
+  .ds-mrow-trailing {
+    position: relative;
+    z-index: 1;
+    grid-row: 1 / span 2;
+    grid-column: 2;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    pointer-events: none;
+  }
+
+  .ds-mrow-trailing :is(button, a, input, [role='button'], [role='checkbox']) {
+    pointer-events: auto;
+  }
+
+  .ds-mrow-chevron {
+    display: none;
+    grid-row: 1 / span 2;
+    grid-column: 3;
+    color: var(--projects-fg-faint);
+  }
+
+  .ds-mrow:has(a[href]) .ds-mrow-chevron,
+  .ds-mrow[data-clickable='true'] .ds-mrow-chevron {
+    display: block;
   }
 
   /* Record cell: a clear title over a muted identifier or summary. */
@@ -683,7 +967,7 @@ body {
     min-width: 0;
     overflow: hidden;
     color: var(--projects-fg);
-    font-size: var(--projects-text-small);
+    font-size: var(--projects-text-body);
     font-weight: 500;
     text-overflow: ellipsis;
     white-space: nowrap;
@@ -694,8 +978,8 @@ body {
     min-width: 0;
     margin-top: 1px;
     overflow: hidden;
-    color: var(--projects-fg-subtle);
-    font-size: var(--projects-text-micro);
+    color: var(--projects-fg-muted);
+    font-size: var(--projects-text-small);
     text-overflow: ellipsis;
     white-space: nowrap;
   }
@@ -711,22 +995,249 @@ body {
     text-align: right;
   }
 
-  /* ── Status pill ───────────────────────────────────────────────────
-     White pill, hairline, colored dot: color carries meaning, not fill. */
+  /* ── Status pill: tinted fill, tone text, tone edge, solid dot (D06). ────
+     data-variant="dot" is the compact form for dense places: dot and muted
+     text, no fill. "outline" keeps the dot on a plain outlined pill. */
+  .ds-status,
   .projects-status-pill {
     display: inline-flex;
-    height: 24px;
-    max-width: 100%;
     align-items: center;
     gap: 6px;
-    padding: 0 9px 0 8px;
-    border: 1px solid var(--projects-border);
+    max-width: 100%;
+    height: var(--projects-control-xs);
+    padding-inline: 10px;
     border-radius: var(--projects-radius-pill);
-    background: var(--projects-surface);
-    color: var(--projects-fg-body);
-    font-size: var(--projects-text-micro);
+    background: var(--tone-soft, var(--projects-slate-soft));
+    box-shadow: inset 0 0 0 1px var(--tone-line, var(--projects-slate-line));
+    color: var(--tone-fg, var(--projects-slate-fg));
+    font-size: var(--projects-text-caption);
     font-weight: 500;
     white-space: nowrap;
+  }
+
+  .ds-status::before {
+    content: '';
+    flex-shrink: 0;
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: var(--tone, var(--projects-slate));
+  }
+
+  .ds-status[data-dot='false']::before {
+    display: none;
+  }
+
+  .ds-status[data-variant='outline'],
+  .projects-status-pill[data-variant='outline'] {
+    background: transparent;
+    box-shadow: inset 0 0 0 1px var(--projects-border-strong);
+    color: var(--projects-fg);
+  }
+
+  .ds-status[data-variant='dot'],
+  .projects-status-pill[data-variant='dot'] {
+    height: auto;
+    padding-inline: 0;
+    background: none;
+    box-shadow: none;
+    color: var(--projects-fg-muted);
+    font-weight: 400;
+  }
+}
+
+/* First-column links in data tables and phone row leads stay plain text and
+   underline on hover (D06: never blue). */
+.ds-table tbody td:first-child a,
+.projects-table tbody td:first-child a,
+.ds-mrow-lead a {
+  color: var(--projects-fg);
+  font-weight: 500;
+  text-decoration: none;
+}
+.ds-table tbody td:first-child a:hover,
+.projects-table tbody td:first-child a:hover {
+  color: var(--projects-fg);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.ds-mrow-lead a {
+  font-size: 15px;
+}
+.ds-mrow-lead a::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+}
+.ds-mrow-lead p,
+.ds-mrow-lead [class*='text-muted'],
+.ds-mrow-lead [class*='text-fg-muted'] {
+  color: var(--projects-fg-muted);
+  font-size: var(--projects-text-small);
+  font-weight: 400;
+}
+.ds-mrow-meta * {
+  display: inline;
+  color: inherit;
+  font-size: inherit;
+  font-weight: 400;
+}
+.ds-mrow-meta > span[hidden],
+.ds-mrow:not([data-meta-ready]) .ds-mrow-meta > span:nth-child(n + 3),
+.ds-mrow-meta [data-slot='avatar'],
+.ds-mrow-meta [class*='size-'],
+.ds-mrow-meta img,
+.ds-mrow-meta svg {
+  display: none;
+}
+
+/* ── Phone list rows for every table (Console P4) ──────────────────────────
+   Below sm (40rem), every ProjectsTable and plain Table collapses into stacked
+   phone list rows: head hidden, first cell is the title, subsequent non-empty
+   cells join one wrapping muted metadata line separated by " · ", and wrappers
+   drop horizontal scrolling. A genuine 2D matrix opts out with
+   data-phone="table". Unlayered so cell utilities yield on phones. */
+@media (max-width: 39.99rem) {
+  .ds-search [data-slot='input'] {
+    background-color: var(--projects-secondary);
+  }
+
+  .ds-table-wrap:has(> .ds-table:not([data-phone='table'])),
+  [data-slot='table-container']:has(> .ds-table:not([data-phone='table'])),
+  .projects-table-card-content:has(
+      > .projects-table:not([data-phone='table'])
+    ),
+  div:has(> .projects-table:not([data-phone='table'])) {
+    margin-inline: 0;
+    overflow-x: visible;
+  }
+
+  .ds-table:not([data-phone='table']),
+  .ds-table:not([data-phone='table']) tbody,
+  .ds-table:not([data-phone='table']) tfoot,
+  .projects-table:not([data-phone='table']),
+  .projects-table:not([data-phone='table']) tbody,
+  .projects-table:not([data-phone='table']) tfoot {
+    display: block;
+  }
+
+  .ds-table:not([data-phone='table']) thead,
+  .projects-table:not([data-phone='table']) thead {
+    display: none;
+  }
+
+  .ds-table:not([data-phone='table']) tr,
+  .projects-table:not([data-phone='table']) tr {
+    position: relative;
+    display: block;
+    min-height: var(--projects-list-row);
+    padding: 12px 14px;
+    color: var(--projects-fg-muted);
+    font-size: var(--projects-text-small);
+    line-height: 1.4;
+  }
+
+  .ds-table:not([data-phone='table']) tr + tr::before,
+  .projects-table:not([data-phone='table']) tr + tr::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    right: 0;
+    left: 14px;
+    height: 1px;
+    background: var(--projects-divider);
+  }
+
+  .ds-table:not([data-phone='table']) tbody td,
+  .ds-table:not([data-phone='table']) tfoot td,
+  .projects-table:not([data-phone='table']) tbody td,
+  .projects-table:not([data-phone='table']) tfoot td {
+    display: inline;
+    width: auto;
+    min-width: 0;
+    max-width: none;
+    height: auto;
+    padding: 0;
+    background: none;
+    background-image: none;
+    border: 0;
+    white-space: normal;
+    text-align: left;
+    color: inherit;
+  }
+
+  .ds-table:not([data-phone='table']) tbody td:first-child,
+  .ds-table:not([data-phone='table']) tfoot td:first-child,
+  .projects-table:not([data-phone='table']) tbody td:first-child,
+  .projects-table:not([data-phone='table']) tfoot td:first-child {
+    display: block;
+    margin-bottom: 3px;
+    color: var(--projects-fg);
+    font-size: 15px;
+    font-weight: 500;
+  }
+
+  .ds-table:not([data-phone='table']) tbody td[colspan],
+  .projects-table:not([data-phone='table']) tbody td[colspan] {
+    display: block;
+    margin-bottom: 0;
+    font-size: var(--projects-text-small);
+    font-weight: 400;
+  }
+
+  .ds-table:not([data-phone='table']) tbody td:empty,
+  .projects-table:not([data-phone='table']) tbody td:empty {
+    display: none;
+  }
+
+  .ds-table:not([data-phone='table'])
+    tbody
+    td:not(:first-child, :empty)
+    ~ td:not(:empty)::before,
+  .ds-table:not([data-phone='table'])
+    tfoot
+    td:not(:first-child, :empty)
+    ~ td:not(:empty)::before,
+  .projects-table:not([data-phone='table'])
+    tbody
+    td:not(:first-child, :empty)
+    ~ td:not(:empty)::before,
+  .projects-table:not([data-phone='table'])
+    tfoot
+    td:not(:first-child, :empty)
+    ~ td:not(:empty)::before {
+    content: '\00a0·\00a0';
+    color: var(--projects-fg-faint);
+  }
+
+  .ds-table:not([data-phone='table']) tbody tr:hover td,
+  .ds-table:not([data-phone='table']) tbody tr:hover,
+  .projects-table:not([data-phone='table']) tbody tr:hover td,
+  .projects-table:not([data-phone='table']) tbody tr[data-record-row]:hover {
+    background: none;
+    filter: none;
+  }
+}
+
+/* Flatten ds-card inside split record/list-detail shells where the pane is
+   already the surface. */
+[data-slot='detail-card']:not([data-presentation='page'])
+  [data-slot='detail-card-body']
+  .ds-card {
+  border: 0;
+  border-radius: 0;
+  background-color: transparent;
+  box-shadow: none;
+}
+@container list-detail (width >= 48rem) {
+  [data-slot='list-detail-shell'][data-bleed='true'][data-state='closed']
+    [data-slot='list-detail-list-column']
+    .ds-card {
+    border: 0;
+    border-radius: 0;
+    background-color: transparent;
+    box-shadow: none;
   }
 }
 
@@ -747,10 +1258,8 @@ body {
 
 /* ── Focus and motion ──────────────────────────────────────────────
    Zero-specificity fallback ring so every keyboard-reachable control
-   shows the info ring even where a component sets no explicit one;
-   component-level focus-visible utilities always win. Motion stays at
-   120ms for hover fills and 180ms for tab/segment changes, and honors
-   reduced-motion. */
+   shows the blue accent ring even where a component sets no explicit one;
+   component-level focus-visible utilities always win. */
 :where(
   a,
   button,

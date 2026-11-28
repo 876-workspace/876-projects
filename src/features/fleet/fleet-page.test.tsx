@@ -340,7 +340,7 @@ describe('FleetPage', () => {
     expect(buckets[1]).toHaveTextContent('stale')
     expect(screen.getByText('Stale')).toBeInTheDocument()
     expect(screen.getByTestId('next-available')).toHaveTextContent(
-      /claude-sonnet: agy unverified; claude2 at \d\d:\d\dZ/
+      /claude-sonnet: now on agy; claude2 at \d\d:\d\dZ/
     )
   })
 

@@ -14,8 +14,9 @@ import {
   type Project,
 } from '@876/projects/contracts'
 import { useRouter, useSearchParams } from 'next/navigation'
-import { useState, type FormEvent, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
 
+import { InlineSearchInput } from '@/components/ui/components/inline-search-input'
 import {
   ProjectsPopover,
   ProjectsPopoverContent,
@@ -29,7 +30,6 @@ import {
 } from '@/design-system/overlays/projects-sheet'
 import { ProjectsButton } from '@/design-system/primitives/projects-button'
 import { ProjectsFilterChip } from '@/design-system/primitives/projects-filter-chip'
-import { ProjectsInput } from '@/design-system/primitives/projects-input'
 import { ProjectsNativeSelect } from '@/design-system/primitives/projects-native-select'
 import type { IssueGroupBy, IssueSearchParams } from '@/types/issues'
 
@@ -109,17 +109,59 @@ export function IssueFilterBar({
   const router = useRouter()
   const searchParams = useSearchParams()
   const [search, setSearch] = useState(values.q ?? '')
+  const committedSearch = useRef(values.q ?? '')
+  const searchTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
 
   const groupOptions = allowUngrouped
     ? GROUP_OPTIONS
     : GROUP_OPTIONS.filter((option) => option.value !== 'none')
 
-  function navigate(params: URLSearchParams) {
+  function navigate(
+    params: URLSearchParams,
+    options?: { replace?: boolean }
+  ) {
     params.delete('after')
     params.delete('before')
     const query = params.toString()
-    router.push(query ? `${action}?${query}` : action)
+    const href = query ? `${action}?${query}` : action
+    if (options?.replace) {
+      router.replace(href)
+    } else {
+      router.push(href)
+    }
   }
+
+  function commitSearch(raw: string, options?: { replace?: boolean }) {
+    if (searchTimer.current) {
+      clearTimeout(searchTimer.current)
+      searchTimer.current = null
+    }
+    const next = raw.trim()
+    committedSearch.current = next
+    const params = new URLSearchParams(searchParams.toString())
+    if (next) {
+      params.set('q', next)
+    } else {
+      params.delete('q')
+    }
+    navigate(params, options)
+  }
+
+  useEffect(() => {
+    const trimmed = search.trim()
+    if (trimmed === committedSearch.current) return
+    searchTimer.current = setTimeout(() => {
+      searchTimer.current = null
+      commitSearch(search, { replace: true })
+    }, 300)
+    return () => {
+      if (searchTimer.current) {
+        clearTimeout(searchTimer.current)
+        searchTimer.current = null
+      }
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [search])
 
   function hrefWithFilter(next: IssueFilter | null): string {
     const params = new URLSearchParams(searchParams.toString())
@@ -211,14 +253,7 @@ export function IssueFilterBar({
 
   function handleSearchSubmit(event: FormEvent) {
     event.preventDefault()
-    const params = new URLSearchParams(searchParams.toString())
-    const next = search.trim()
-    if (next) {
-      params.set('q', next)
-    } else {
-      params.delete('q')
-    }
-    navigate(params)
+    commitSearch(search)
   }
 
   const chips: Chip[] = []
@@ -404,12 +439,12 @@ export function IssueFilterBar({
             <input type="hidden" name="archived" value={values.archived} />
           ) : null}
 
-          <ProjectsInput
+          <InlineSearchInput
             name="q"
             value={search}
-            onChange={(event) => setSearch(event.target.value)}
+            onChange={(value) => setSearch(value)}
             placeholder="Title or identifier"
-            aria-label="Search issues"
+            ariaLabel="Search issues"
             className="w-full sm:max-w-xs"
           />
         </form>

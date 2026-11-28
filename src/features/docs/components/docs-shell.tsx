@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react'
+import { SearchIcon } from '@/components/ui/icons'
 
 /** Grid columns of the Docs shell (D03). */
 export function docsShellColumns({
@@ -100,11 +101,15 @@ export function DocsSearchForm({
       action={base}
       method="get"
       role="search"
-      className={`w-full sm:max-w-72 ${className}`.trim()}
+      className={`relative w-full sm:max-w-72 ${className}`.trim()}
     >
       <label htmlFor="docs-search" className="sr-only">
         Search Docs
       </label>
+      <SearchIcon
+        aria-hidden="true"
+        className="text-fg-subtle pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2"
+      />
       <input
         id="docs-search"
         name="q"
@@ -112,7 +117,7 @@ export function DocsSearchForm({
         defaultValue={query}
         placeholder="Search Docs"
         autoComplete="off"
-        className="bg-fg/[0.04] text-fg placeholder:text-fg-muted focus-visible:outline-info text-small w-full rounded-md px-3 py-1.5 focus-visible:outline-2 focus-visible:outline-offset-1"
+        className="ds-search border-line-strong bg-raised text-fg placeholder:text-fg-subtle focus-visible:outline-info h-control rounded-control text-body w-full border pr-3 pl-9 transition-colors outline-none focus-visible:outline-2 focus-visible:outline-offset-1"
       />
     </form>
   )

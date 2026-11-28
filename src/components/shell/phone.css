@@ -1,0 +1,561 @@
+/* ─────────────────────────────────────────────────────────────────────────
+   Projects phone shell recipes (dock, separate search button, round back
+   button, collapsing title bar, inset grouped lists, solid destination
+   icons, swipeable bottom sheets, account header, chip rows, floating
+   capsule). Ported from Console's iPhone-app patterns (D05) onto Projects'
+   existing --projects-* theme variables.
+   ───────────────────────────────────────────────────────────────────────── */
+:root {
+  /* Phone top bar geometry: one compact row just under the status bar,
+     with the bold large title sitting directly beneath it. */
+  --projects-phone-bar-top: calc(env(safe-area-inset-top, 0px) + 4px);
+  --projects-phone-bar-height: 48px;
+  --projects-phone-title-gap: 8px;
+  --projects-phone-bar-clearance: calc(
+    var(--projects-phone-bar-top) + var(--projects-phone-bar-height) +
+      var(--projects-phone-title-gap)
+  );
+
+  /* Phone bottom dock geometry. */
+  --projects-phone-safe-bottom: env(safe-area-inset-bottom, 0px);
+  --projects-phone-dock-height: 60px;
+  --projects-phone-dock-inset: 12px;
+  --projects-phone-dock-gap: 12px;
+  --projects-phone-dock-radius: 28px;
+  --projects-phone-dock-tab-radius: 22px;
+  --projects-phone-dock-label-size: 10px;
+  --projects-phone-dock-bottom: calc(
+    var(--projects-phone-safe-bottom) + var(--projects-phone-dock-gap)
+  );
+  --projects-phone-dock-clearance: calc(
+    var(--projects-phone-dock-bottom) + var(--projects-phone-dock-height) + 16px
+  );
+
+  /* Dock and glass surfaces derived from Projects' apps-theme tokens. */
+  --projects-phone-dock-surface: color-mix(
+    in oklab,
+    var(--projects-surface) 86%,
+    transparent
+  );
+  --projects-phone-dock-active: color-mix(
+    in oklab,
+    var(--projects-fg) 7%,
+    transparent
+  );
+  --projects-phone-dock-active-fg: var(--projects-accent-fg);
+  --projects-phone-dock-badge: var(--projects-negative);
+  --projects-phone-dock-shadow: var(--projects-shadow-dock);
+
+  /* Grouped list sizing: 52px rows on phone, 48px on desktop. */
+  --projects-phone-list-row: 52px;
+  --projects-phone-list-icon: 29px;
+  --projects-phone-radius-icon: 8px;
+  --projects-phone-radius-modal: 26px;
+}
+
+@media (min-width: 40rem) {
+  :root {
+    --projects-phone-list-row: 48px;
+    --projects-phone-radius-modal: 22px;
+  }
+}
+
+:root[data-theme='dark'],
+:root.dark,
+.dark {
+  --projects-phone-dock-active: color-mix(
+    in oklab,
+    var(--projects-fg) 10%,
+    transparent
+  );
+}
+
+@layer components {
+  /* ── Phone tab bar ────────────────────────────────────────────────────────
+     One bar on every screen (D05): the dock with Projects' main destinations
+     (4 + More) and a separate round Search button beside it. */
+  .projects-dock-bar {
+    position: fixed;
+    inset-inline: var(--projects-phone-dock-inset);
+    bottom: var(--projects-phone-dock-bottom);
+    z-index: 40;
+    display: flex;
+    align-items: stretch;
+    gap: 8px;
+    height: var(--projects-phone-dock-height);
+  }
+
+  .projects-dock {
+    display: flex;
+    flex: 1 1 0;
+    min-width: 0;
+    align-items: stretch;
+    padding: 4px;
+    gap: 2px;
+    border: 1px solid var(--projects-border);
+    border-radius: var(--projects-phone-dock-radius);
+    background: var(--projects-phone-dock-surface);
+    box-shadow: var(--projects-phone-dock-shadow);
+    -webkit-backdrop-filter: blur(24px) saturate(1.5);
+    backdrop-filter: blur(24px) saturate(1.5);
+  }
+
+  .projects-dock-search {
+    display: flex;
+    flex: none;
+    width: var(--projects-phone-dock-height);
+    align-items: center;
+    justify-content: center;
+    border: 1px solid var(--projects-border);
+    border-radius: var(--projects-radius-pill);
+    background: var(--projects-phone-dock-surface);
+    box-shadow: var(--projects-phone-dock-shadow);
+    color: var(--projects-fg);
+    -webkit-backdrop-filter: blur(24px) saturate(1.5);
+    backdrop-filter: blur(24px) saturate(1.5);
+    transition: transform 140ms ease;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  .projects-dock-search:active {
+    transform: scale(0.95);
+  }
+
+  .projects-dock-tab {
+    position: relative;
+    display: flex;
+    flex: 1 1 0;
+    min-width: 44px;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 2px;
+    border-radius: var(--projects-phone-dock-tab-radius);
+    color: var(--projects-fg-muted);
+    font-size: var(--projects-phone-dock-label-size);
+    font-weight: 500;
+    line-height: 1.1;
+    transition:
+      background-color 140ms ease,
+      color 140ms ease,
+      transform 140ms ease;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  .projects-dock-tab:active {
+    transform: scale(0.97);
+  }
+
+  .projects-dock-tab[aria-current='page'],
+  .projects-dock-tab[data-active='true'] {
+    background: var(--projects-phone-dock-active);
+    color: var(--projects-phone-dock-active-fg);
+  }
+
+  .projects-dock-badge {
+    position: absolute;
+    top: 3px;
+    left: calc(50% + 6px);
+    min-width: 16px;
+    height: 16px;
+    padding-inline: 4px;
+    border-radius: var(--projects-radius-pill);
+    background: var(--projects-phone-dock-badge);
+    color: var(--projects-on-tone);
+    font-size: 10px;
+    font-weight: 600;
+    line-height: 16px;
+    text-align: center;
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* ── Round back button (phone) ────────────────────────────────────────────
+     Translucent, fixed at the top left of the phone's top row, centred in
+     the 48px bar zone. */
+  .projects-phone-back {
+    position: fixed;
+    top: calc(var(--projects-phone-bar-top) + 2px);
+    left: 16px;
+    z-index: 45;
+    display: flex;
+    width: 44px;
+    height: 44px;
+    align-items: center;
+    justify-content: center;
+    border: 1px solid var(--projects-border);
+    border-radius: var(--projects-radius-pill);
+    background: color-mix(in oklab, var(--projects-surface) 82%, transparent);
+    box-shadow: var(--projects-shadow-pop);
+    color: var(--projects-fg);
+    outline: none;
+    -webkit-backdrop-filter: blur(20px) saturate(1.6);
+    backdrop-filter: blur(20px) saturate(1.6);
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  .projects-phone-back:active {
+    background: var(--projects-surface);
+  }
+
+  /* ── Collapsed title bar (phone) ──────────────────────────────────────────
+     Fades in when the large page title scrolls out: the page name small and
+     centred, behind the back button and actions capsule. */
+  .projects-phone-titlebar {
+    position: fixed;
+    inset-inline: 0;
+    top: 0;
+    z-index: 44;
+    display: flex;
+    height: calc(
+      var(--projects-phone-bar-top) + var(--projects-phone-bar-height) + 4px
+    );
+    align-items: center;
+    justify-content: center;
+    padding: env(safe-area-inset-top, 0px) 76px 0;
+    border-bottom: 1px solid var(--projects-border);
+    background: color-mix(in oklab, var(--projects-frame) 80%, transparent);
+    opacity: 0;
+    pointer-events: none;
+    -webkit-backdrop-filter: blur(20px) saturate(1.6);
+    backdrop-filter: blur(20px) saturate(1.6);
+    transition: opacity 160ms ease;
+  }
+
+  .projects-phone-titlebar[data-visible='true'] {
+    opacity: 1;
+  }
+
+  .projects-phone-titlebar-text {
+    overflow: hidden;
+    color: var(--projects-fg);
+    font-size: 17px;
+    font-weight: 600;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  /* ── Inset grouped lists ──────────────────────────────────────────────────
+     Separators start at the text, past the icon, as in iOS Settings. */
+  .projects-grouped > li {
+    position: relative;
+  }
+
+  .projects-grouped > li + li::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    right: 0;
+    left: 16px;
+    z-index: 1;
+    height: 1px;
+    background: var(--projects-border);
+  }
+
+  .projects-grouped > li[data-has-icon] + li[data-has-icon]::before {
+    left: calc(16px + var(--projects-phone-list-icon) + 12px);
+  }
+
+  .projects-grouped-row {
+    min-height: var(--projects-phone-list-row);
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  /* ── Solid destination icon tile ──────────────────────────────────────────
+     Settings index, settings navigation, and account sheet only (D05). */
+  .projects-destination-icon {
+    display: flex;
+    width: var(--projects-phone-list-icon);
+    height: var(--projects-phone-list-icon);
+    flex-shrink: 0;
+    align-items: center;
+    justify-content: center;
+    border-radius: var(--projects-phone-radius-icon);
+    color: var(--projects-on-tone);
+    background: var(--projects-slate);
+  }
+
+  .projects-destination-icon > svg {
+    width: 18px;
+    height: 18px;
+    flex-shrink: 0;
+    color: var(--projects-on-tone);
+  }
+
+  .projects-destination-icon[data-tone='blue'] {
+    background: var(--projects-blue);
+  }
+
+  .projects-destination-icon[data-tone='violet'] {
+    background: var(--projects-violet);
+  }
+
+  .projects-destination-icon[data-tone='pink'] {
+    background: var(--projects-pink);
+  }
+
+  .projects-destination-icon[data-tone='green'] {
+    background: var(--projects-green);
+  }
+
+  .projects-destination-icon[data-tone='amber'] {
+    background: var(--projects-amber);
+  }
+
+  .projects-destination-icon[data-tone='teal'] {
+    background: var(--projects-teal);
+  }
+
+  .projects-destination-icon[data-tone='slate'] {
+    background: var(--projects-slate);
+  }
+
+  /* ── Bottom sheet (phone) ─────────────────────────────────────────────────
+     Follows the finger while swiped (Base UI Drawer sets the movement). */
+  .projects-bottom-sheet {
+    border-top-left-radius: var(--projects-phone-radius-modal);
+    border-top-right-radius: var(--projects-phone-radius-modal);
+    transform: translateY(var(--drawer-swipe-movement-y, 0px));
+    transition: transform 420ms cubic-bezier(0.32, 0.72, 0, 1);
+    padding-top: 8px;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  .projects-bottom-sheet[data-starting-style],
+  .projects-bottom-sheet[data-ending-style] {
+    transform: translateY(100%);
+  }
+
+  .projects-bottom-sheet[data-swiping] {
+    transition-duration: 0ms;
+  }
+
+  .projects-bottom-sheet[data-full] {
+    padding-top: 0;
+  }
+
+  /* Account sheet header tinted from the accent and fading into the frame. */
+  .projects-account-header {
+    color: var(--projects-on-tone);
+    background: linear-gradient(
+      180deg,
+      var(--projects-accent) 0%,
+      color-mix(in oklab, var(--projects-accent) 72%, var(--projects-frame)) 62%,
+      var(--projects-frame) 100%
+    );
+  }
+
+  /* ── Segmented theme switch (Account sheet & settings) ─────────────────── */
+  .projects-phone-segmented {
+    display: flex;
+    width: 100%;
+    align-items: stretch;
+    gap: 2px;
+    padding: 3px;
+    border-radius: var(--projects-radius-control);
+    background: var(--projects-secondary);
+  }
+
+  .projects-phone-segment {
+    display: inline-flex;
+    flex: 1 1 0;
+    min-height: 36px;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    padding-inline: 10px;
+    border-radius: var(--projects-radius-sm);
+    color: var(--projects-fg-muted);
+    font-size: var(--projects-text-small);
+    font-weight: 500;
+    white-space: nowrap;
+    transition:
+      background-color 140ms ease,
+      color 140ms ease,
+      box-shadow 140ms ease;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  .projects-phone-segment:hover {
+    color: var(--projects-fg);
+  }
+
+  .projects-phone-segment[data-active='true'],
+  .projects-phone-segment[aria-checked='true'] {
+    background: var(--projects-surface);
+    color: var(--projects-fg);
+    box-shadow: var(--projects-shadow-raised);
+  }
+
+  /* ── Floating capsule (phone top right) ────────────────────────────────── */
+  .projects-phone-capsule {
+    position: fixed;
+    top: var(--projects-phone-bar-top);
+    right: 16px;
+    z-index: 45;
+    display: flex;
+    align-items: center;
+    height: var(--projects-phone-bar-height);
+    padding: 4px;
+    border: 1px solid var(--projects-border);
+    border-radius: var(--projects-radius-pill);
+    background: color-mix(in oklab, var(--projects-surface) 82%, transparent);
+    box-shadow: var(--projects-shadow-pop);
+    -webkit-backdrop-filter: blur(20px) saturate(1.6);
+    backdrop-filter: blur(20px) saturate(1.6);
+  }
+
+  .projects-phone-capsule-button {
+    display: inline-flex;
+    width: 40px;
+    height: 40px;
+    align-items: center;
+    justify-content: center;
+    border-radius: var(--projects-radius-pill);
+    color: var(--projects-fg);
+    outline: none;
+    transition: background-color 120ms ease;
+  }
+
+  .projects-phone-capsule-button:hover,
+  .projects-phone-capsule-button:active,
+  .projects-phone-capsule-button[aria-expanded='true'] {
+    background: var(--projects-hover);
+  }
+
+  .projects-phone-capsule-divider {
+    width: 1px;
+    height: 20px;
+    background: var(--projects-border-strong);
+  }
+
+  .projects-phone-capsule[data-single='true'] {
+    width: 48px;
+    justify-content: center;
+  }
+
+  /* ── View / filter chips (phone) ─────────────────────────────────────────
+     Scrolling row of pills bleeding to the screen edge under the title. */
+  .projects-chip-row {
+    display: flex;
+    gap: 8px;
+    margin-inline: -16px;
+    padding-inline: 16px;
+    overflow-x: auto;
+    scrollbar-width: none;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .projects-chip-row::-webkit-scrollbar {
+    display: none;
+  }
+
+  .projects-phone-chip {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    height: 32px;
+    padding-inline: 14px;
+    border-radius: var(--projects-radius-pill);
+    background: var(--projects-secondary);
+    color: var(--projects-fg);
+    font-size: var(--projects-text-small);
+    font-weight: 500;
+    white-space: nowrap;
+    transition: background-color 120ms ease;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  .projects-phone-chip:active {
+    background: var(--projects-secondary-hover);
+  }
+
+  .projects-phone-chip[aria-current='true'] {
+    background: var(--projects-primary);
+    color: var(--projects-primary-fg);
+  }
+
+  /* ── Grey pill row action (D05) ────────────────────────────────────────── */
+  .projects-phone-row-action {
+    display: inline-flex;
+    min-height: 32px;
+    align-items: center;
+    justify-content: center;
+    padding-inline: 14px;
+    border-radius: var(--projects-radius-pill);
+    background: var(--projects-secondary);
+    color: var(--projects-fg);
+    font-size: var(--projects-text-small);
+    font-weight: 500;
+    white-space: nowrap;
+  }
+
+  .projects-phone-row-action:active {
+    background: var(--projects-secondary-hover);
+  }
+}
+
+/* ── Phone viewport rules (below sm / 40rem) ───────────────────────────────
+   Bold 30px large page titles, pages starting right under the status bar (or
+   directly under the 48px top row when a back button or actions capsule is
+   present), and no horizontal overflow. Phone font tokens live in tokens.css.
+   Unlayered so these beat the desktop defaults in projects.css. */
+@media (max-width: 39.99rem) {
+  .projects-main {
+    padding-top: calc(
+      env(safe-area-inset-top, 0px) + var(--projects-phone-title-gap)
+    );
+    padding-bottom: var(--projects-phone-dock-clearance);
+    overflow-x: hidden;
+  }
+
+  body:has([data-has-fab='true']) .projects-main {
+    padding-bottom: var(--projects-mobile-content-bottom-clearance);
+  }
+
+  .projects-page {
+    padding-top: 0;
+  }
+
+  body:has(
+      [data-slot='page-back'],
+      [data-slot='context-back'],
+      [data-slot='floating-actions-marker']
+    )
+    .projects-main {
+    padding-top: var(--projects-phone-bar-clearance);
+  }
+
+  /* A page that renders its own PageBack replaces the shell's back button. */
+  body:has([data-slot='page-back']) [data-slot='context-back'] {
+    display: none;
+  }
+
+  /* When the round back button is present on phone, drop the redundant
+     breadcrumb line so the large title sits directly under the top row. */
+  body:has([data-slot='page-back'], [data-slot='context-back'])
+    .projects-breadcrumb {
+    display: none;
+  }
+
+  .projects-page-title {
+    font-size: 30px;
+    font-weight: 700;
+    letter-spacing: -0.025em;
+    line-height: 1.12;
+  }
+
+  /* On /settings on phone, SettingsNav renders the iOS Settings grouped index;
+     hide the duplicate desktop index sibling column. */
+  div:has(> [data-slot='settings-nav'][data-settings-view='index']) + div {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .projects-bottom-sheet,
+  .projects-phone-titlebar,
+  .projects-dock-tab,
+  .projects-dock-search {
+    transition-duration: 0.01ms !important;
+  }
+}

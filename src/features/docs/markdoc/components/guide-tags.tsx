@@ -21,39 +21,39 @@ const CALLOUT_STYLES: Record<
 > = {
   note: {
     label: 'Note',
-    border: 'border-sky-500/40',
-    bg: 'bg-sky-500/[0.05]',
-    heading: 'text-sky-800 dark:text-sky-300',
+    border: 'border-blue-line',
+    bg: 'bg-blue-soft',
+    heading: 'text-blue-fg',
   },
   tip: {
     label: 'Tip',
-    border: 'border-sky-500/40',
-    bg: 'bg-sky-500/[0.05]',
-    heading: 'text-sky-800 dark:text-sky-300',
+    border: 'border-blue-line',
+    bg: 'bg-blue-soft',
+    heading: 'text-blue-fg',
   },
   caution: {
     label: 'Caution',
-    border: 'border-amber-500/50',
-    bg: 'bg-amber-500/[0.06]',
-    heading: 'text-amber-800 dark:text-amber-300',
+    border: 'border-amber-line',
+    bg: 'bg-amber-soft',
+    heading: 'text-amber-fg',
   },
   warning: {
     label: 'Warning',
-    border: 'border-red-500/50',
-    bg: 'bg-red-500/[0.06]',
-    heading: 'text-red-800 dark:text-red-300',
+    border: 'border-pink-line',
+    bg: 'bg-pink-soft',
+    heading: 'text-pink-fg',
   },
   mistake: {
     label: 'Common mistake',
-    border: 'border-red-500/40',
-    bg: 'bg-red-500/[0.05]',
-    heading: 'text-red-800 dark:text-red-300',
+    border: 'border-pink-line',
+    bg: 'bg-pink-soft',
+    heading: 'text-pink-fg',
   },
   preview: {
     label: 'Preview',
-    border: 'border-violet-500/40',
-    bg: 'bg-violet-500/[0.05]',
-    heading: 'text-violet-800 dark:text-violet-300',
+    border: 'border-violet-line',
+    bg: 'bg-violet-soft',
+    heading: 'text-violet-fg',
   },
   regional: {
     label: 'Regional considerations',
@@ -191,7 +191,7 @@ export function Step({
         </span>
       ) : null}
       {destructive ? (
-        <span className="bg-red-500/12 text-red-700 dark:text-red-300 text-caption rounded px-1.5 py-0.5 font-medium">
+        <span className="bg-pink-soft text-pink-fg text-caption rounded px-1.5 py-0.5 font-medium">
           Destructive
         </span>
       ) : null}

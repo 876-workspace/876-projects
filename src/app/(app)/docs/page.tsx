@@ -1,6 +1,7 @@
 import type { Metadata } from 'next'
 import { Suspense } from 'react'
 
+import { ProjectsPageHeader } from '@/design-system/layout/projects-page-header'
 import { ProjectsSkeleton } from '@/design-system/surfaces/projects-skeleton'
 import { SystemMapData } from '@/features/docs/components/system-map-data'
 import { DocsHubData } from '@/features/docs/components/docs-hub-data'
@@ -21,7 +22,7 @@ export default async function DocsHubPage() {
   const { orgId } = await requireProjectsContext()
   return (
     <div className="projects-page">
-      <h1 className="text-fg text-[22px] font-semibold tracking-tight">Docs</h1>
+      <ProjectsPageHeader title="Docs" />
       <Suspense fallback={<ProjectsSkeleton className="h-40" />}>
         <SystemMapData orgId={orgId} />
       </Suspense>
