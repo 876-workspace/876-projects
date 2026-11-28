@@ -60,6 +60,14 @@ const SECRET_PATTERNS: RegExp[] = [
   /\b[A-Za-z0-9+/_-]{40,}={0,2}/g,
 ]
 
+/** Preserve the harness's error text while removing credentials and terminal controls. */
+export function sanitizeHarnessRefusal(value: string): string {
+  let text = value
+  for (const pattern of SECRET_PATTERNS) text = text.replace(pattern, '[redacted]')
+  // eslint-disable-next-line no-control-regex
+  return text.replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]+/g, '').trim().slice(0, 900)
+}
+
 /**
  * Collapse to one line, redact anything resembling a secret or a URL with
  * credentials, and cap at 120 characters. Returns null when nothing is left.

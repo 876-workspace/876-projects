@@ -867,7 +867,7 @@ if (args.includes('gpt-5.4')) {
     expect(result).toMatchObject({
       ok: false,
       code: 'auth-required',
-      error: expect.stringMatching(/^auth: codex-b on .+ is signed out$/),
+      error: 'Not logged in',
     })
     expect(fake.runtimeUpdates).toEqual([
       {

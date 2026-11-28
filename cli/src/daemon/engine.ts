@@ -256,6 +256,7 @@ export type EngineOptions = {
     classification: ExitClassification,
     outputTail: string
   ) => Promise<void>
+  onModelTurnSucceeded?: (entry: Entry, observedAt: number) => Promise<void>
   tap?: EngineTapOptions
   /** Resolves an external T3 thread id by cwd for T3-hosted child processes. */
   resolveT3Thread?: (cwd: string) => Promise<string | null>
@@ -1370,7 +1371,8 @@ export class Engine {
         )
       },
       handleHook,
-      onModelTurnSucceeded: async () => {
+      onModelTurnSucceeded: async (observedAt) => {
+        await this.recordTurnQuota(entry, observedAt)
         await this.recordModelStarted(entry)
       },
     }
@@ -1767,6 +1769,11 @@ export class Engine {
     await writePromise
   }
 
+  private async recordTurnQuota(entry: Entry, observedAt: number): Promise<void> {
+    await this.options.onModelTurnSucceeded?.(entry, observedAt)
+      .catch((error) => this.options.log(`Quota observation failed for ${entry.id}: ${String(error)}`))
+  }
+
   // --- exit and finalization ---------------------------------------------
 
   private async markExited(
@@ -2048,7 +2055,7 @@ export class Engine {
         : null
       const baseEndDetail =
         classification.quota?.limitText ?? classification.endDetail
-      const finalEndDetail = leftoverNote
+      const finalEndDetail = leftoverNote && classification.endClass !== 'quota' && classification.endClass !== 'auth'
         ? baseEndDetail
           ? `${baseEndDetail} ${leftoverNote}`
           : leftoverNote
@@ -2134,6 +2141,8 @@ export class Engine {
     await this.revokeObserver(entry.id)
     if (this.stopped) return
     const seq = this.state.eventSeq + 1
+    const refusalDetail =
+      classification.quota?.limitText ?? classification.endDetail
     await this.record({
       type: 'process.finalized',
       id: entry.id,
@@ -2143,6 +2152,8 @@ export class Engine {
         seq,
         runtimeStatus: classification.runtimeStatus,
         endReason: classification.endReason,
+        ...((classification.endClass === 'auth' || classification.endClass === 'quota') && refusalDetail
+          ? { endDetail: refusalDetail } : {}),
         reportId,
       },
     })
@@ -2245,6 +2256,7 @@ export class Engine {
       parentExecutionId: entry.parentExecutionId,
       runtimeStatus: entry.runtimeStatus!,
       endReason: entry.endReason,
+      ...(entry.endDetail ? { endDetail: entry.endDetail } : {}),
       reportId: entry.reportId ?? entry.recoveryReportId,
     }
   }

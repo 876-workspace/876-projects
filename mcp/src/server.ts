@@ -42,6 +42,7 @@ import {
 } from './operations/index.js'
 import { createFeatureCache } from './feature-cache.js'
 import { registerGatewayTools } from './gateway/index.js'
+import { fleetCheckIn } from './fleet.js'
 import {
   DEFAULT_FEATURES,
   filterFeatureInstructions,
@@ -200,7 +201,8 @@ export function buildProjectsMcpServerWithRegistry(
   }
   // The gateway tools are the only tools on the server. They sit on the raw
   // server: the operations they dispatch to are already wrapped.
-  registerGatewayTools(server, registry, config, () => features, touchActivity)
+  registerGatewayTools(server, registry, config, () => features, touchActivity,
+    async () => (await fleetCheckIn(client, config.organizationId)).quota)
 
   return { server, registry }
 }

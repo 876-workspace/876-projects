@@ -7,11 +7,13 @@ import { createUsageDependencies, type UsageStepDeps } from './usage-preflight.j
 import { runPreflight, type RunPreflightOptions } from './preflight.js'
 import { parseHarnessEnd } from './quota-parsers.js'
 import { buildRouteHealthScopeKey } from '@876/projects/route-health'
+import { usageReadingAge } from '@876/projects/usage-ledger'
 import { createBucketMap } from './buckets.js'
 import type { HostEnvironment } from '../env.js'
 import type { HarnessId } from '../harness.js'
+import { collectUsageSnapshot, formatUsageSnapshot } from './usage-snapshot.js'
 
-export const USAGE_HELP = 'Usage: eight76 usage check|classify|show --harness <h> --account <a> --model <m> [--exit-code <n>] [--signal <s>] [--observed-at <epoch-seconds>]'
+export const USAGE_HELP = 'Usage: eight76 usage snapshot [--json] | check|classify|show --harness <h> --account <a> --model <m> [--exit-code <n>] [--signal <s>] [--observed-at <epoch-seconds>]'
 
 /** The same preflight used by managed launches, or a classifier for an exit tail on stdin. */
 export async function commandUsage(
@@ -21,6 +23,18 @@ export async function commandUsage(
   deps: { usage?: Omit<UsageStepDeps, 'now'>; stdin?: () => Promise<string>; now?: number; profile?: LaunchProfileEntry; probes?: RunPreflightOptions['probes'] } = {}
 ): Promise<number> {
   const [command, ...flags] = argv
+  if (command === 'snapshot') {
+    if (flags.length && !(flags.length === 1 && flags[0] === '--json')) {
+      out.log(USAGE_HELP)
+      return 2
+    }
+    const usage = deps.usage ?? createUsageDependencies({ host, machineId: 'local' })
+    const { snapshot } = await collectUsageSnapshot(usage, {
+      now: deps.now === undefined ? undefined : () => deps.now!,
+    })
+    out.log(flags.length ? JSON.stringify(snapshot, null, 2) : formatUsageSnapshot(snapshot))
+    return 0
+  }
   const values: Record<string, string> = {}
   for (let i = 0; i < flags.length; i += 2) {
     const flag = flags[i]!
@@ -91,7 +105,9 @@ export async function commandUsage(
     projects: api?.projects, organizationId: api?.organizationId,
   })
   if (command === 'show') {
-    out.log(JSON.stringify(await usage.ledger.read(), null, 2))
+    out.log(JSON.stringify((await usage.ledger.read()).map((row) => ({
+      ...row, ...usageReadingAge(row.observedAt, now),
+    })), null, 2))
     return 0
   }
   if (!harness || !account || !model) { out.log(USAGE_HELP); return 2 }
@@ -102,13 +118,16 @@ export async function commandUsage(
     return 2
   }
   const profile: LaunchProfileEntry = { ...(deps.profile ?? matching?.[1]), harness: harness as HarnessId, account, model }
+  const name = matching?.[0] ?? account
+  const { readings } = await collectUsageSnapshot(usage, { now: () => now, profiles: { [name]: profile } })
+  await usage.ledger.record(readings)
   const fleet = api ? await api.projects.delivery.fleet.retrieve(api.organizationId) : null
   const result = await runPreflight({
     profile, profileName: matching?.[0] ?? account, env: host, usageOnly: true,
     probes: deps.probes,
-    usage: { candidates: [{ name: matching?.[0] ?? account, profile }], profiles,
+    usage: { candidates: [{ name, profile }],
       deps: { ...usage, now, suspendedRoutes: fleet?.data?.suspendedRoutes } },
   })
   out.log(result.ok ? `876-quota: go account=${account}${result.warning ? ` (${result.warning})` : ''}` : result.message ?? 'Preflight failed.')
-  return result.ok ? 0 : result.code === 'no-quota' ? 75 : 1
+  return result.ok ? 0 : 1
 }

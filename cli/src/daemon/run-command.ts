@@ -47,6 +47,7 @@ import {
 import { isValidModelToken } from '../model-token.js'
 import { readProfilesConfig, type LaunchProfileEntry } from './profiles.js'
 import { resolveRunTitle } from './run-title.js'
+import { createUsageDependencies, runUsageStep } from './usage-preflight.js'
 
 const execFileAsync = promisify(execFile)
 
@@ -398,6 +399,7 @@ type ResolvedAttachTarget = {
   profileName: string
   harness: HarnessId
   profile: LaunchProfileEntry
+  quotaWarning?: string
 }
 
 async function resolveAttachTarget(
@@ -815,6 +817,7 @@ async function runAttached(
         session: args.name,
         pid: launched.pid,
         tap,
+        ...(target.quotaWarning ? { warnings: [target.quotaWarning] } : {}),
       })
     )
     return 0
@@ -950,6 +953,14 @@ export async function commandRun(
       return 1
     }
     attachTarget = resolved
+    const quota = await runUsageStep({ candidates: [{ name: resolved.profileName, profile: resolved.profile }] }, {
+      ...createUsageDependencies({ host: env, machineId: 'local' }),
+      now: Math.floor(Date.now() / 1000),
+    })
+    if (quota.warning) {
+      resolved.quotaWarning = quota.warning
+      if (!args.json) out.log(quota.warning)
+    }
     if (deps.preflight) {
       const check = await deps.preflight(resolved.profile, resolved.profileName)
       if (!check.ok) {

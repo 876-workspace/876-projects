@@ -3,7 +3,6 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { ModelPolicyRules } from '@876/projects/delegation-policy'
-import type { AgentRouteHealth } from '@876/projects/route-health'
 import type { HostEnvironment } from '../env.js'
 import {
   addProfile,
@@ -151,96 +150,6 @@ describe('profiles configuration and resolution', () => {
       )
     })
 
-    it('throws verbatim error when explicit target.profile is suspended', () => {
-      const suspendedRoutes: AgentRouteHealth[] = [
-        {
-          id: 'arth_1',
-          scopeKey: 'agy|*|gemini-3.8-flash-high',
-          harnessKey: 'agy',
-          accountRef: null,
-          model: 'gemini-3.8-flash-high',
-          bucket: null,
-          status: 'suspended',
-          reason: 'quota',
-          resetAt: now + 3600,
-          detail: 'Quota exhausted',
-          observedAt: now,
-          observedByExecutionId: null,
-          createdAt: now,
-          updatedAt: now,
-        },
-      ]
-
-      const resetTime = new Date((now + 3600) * 1000)
-        .toISOString()
-        .replace('.000Z', 'Z')
-
-      expect(() =>
-        resolveLaunchProfile({
-          target: { profile: 'fast' },
-          role: 'implementer',
-          profilesConfig: baseConfig,
-          profilesByRole: { implementer: ['fast', 'deep'] },
-          suspendedRoutes,
-          now,
-        })
-      ).toThrowError(
-        `Route agy|*|gemini-3.8-flash-high is suspended until ${resetTime} (quota). Next healthy profile: deep. Delegate without a target to use it, or wait for the reset.`
-      )
-    })
-
-    it('names the account and explains login re-check when a route has an auth suspension', () => {
-      const authSuspended: AgentRouteHealth[] = [
-        {
-          id: 'arth_auth',
-          scopeKey: 'codex|codex-sol|*',
-          harnessKey: 'codex',
-          accountRef: 'codex-sol',
-          model: null,
-          bucket: null,
-          status: 'suspended',
-          reason: 'auth',
-          resetAt: null,
-          detail: 'Not logged in',
-          observedAt: now,
-          observedByExecutionId: null,
-          createdAt: now,
-          updatedAt: now,
-        },
-      ]
-      const codexConfig: LaunchProfilesConfig = {
-        profiles: {
-          'codex-sol': {
-            harness: 'codex',
-            account: 'codex-sol',
-            model: 'gpt-6.2-sol',
-            access: 'standard',
-          },
-        },
-      }
-      expect(() =>
-        resolveLaunchProfile({
-          target: { profile: 'codex-sol' },
-          profilesConfig: codexConfig,
-          suspendedRoutes: authSuspended,
-          now,
-        })
-      ).toThrowError(
-        /codex-sol signed out.*next launch re-checks login and clears the suspension/
-      )
-      expect(() =>
-        resolveLaunchProfile({
-          role: 'implementer',
-          profilesConfig: codexConfig,
-          profilesByRole: { implementer: ['codex-sol'] },
-          suspendedRoutes: authSuspended,
-          now,
-        })
-      ).toThrowError(
-        /Sign in to codex-sol \(next launch re-checks login and clears the suspension\)/
-      )
-    })
-
     it('resolves target.harness to first local matching profile', () => {
       const resolved = resolveLaunchProfile({
         target: { harness: 'claude' },
@@ -339,39 +248,6 @@ describe('profiles configuration and resolution', () => {
       ).toBe('fast')
     })
 
-    it('reports the suspended route, not a policy failure, when the allowed route is suspended', () => {
-      expect.assertions(1)
-      try {
-        resolveLaunchProfile({
-          role: 'implementer',
-          profilesConfig: baseConfig,
-          profilesByRole: { implementer: ['fast', 'deep'] },
-          rules: rules({ allowed: [{ model: 'gemini-3.8-flash-high' }] }),
-          suspendedRoutes: [
-            {
-              id: 'arth_1',
-              scopeKey: 'agy|*|gemini-3.8-flash-high',
-              harnessKey: 'agy',
-              accountRef: null,
-              model: 'gemini-3.8-flash-high',
-              bucket: null,
-              status: 'suspended',
-              reason: 'quota',
-              resetAt: now + 3600,
-              detail: null,
-              observedAt: now,
-              observedByExecutionId: null,
-              createdAt: now,
-              updatedAt: now,
-            },
-          ],
-          now,
-        })
-      } catch (error) {
-        expect((error as ProfileResolutionError).code).toBe('no-healthy-route')
-      }
-    })
-
     it('does not filter when no rules are given', () => {
       const resolved = resolveLaunchProfile({
         role: 'implementer',
@@ -394,118 +270,23 @@ describe('profiles configuration and resolution', () => {
       expect(resolved.isAdHoc).toBe(true)
     })
 
-    it('resolves no target using profilesByRole order, skipping suspended routes', () => {
-      const suspendedRoutes: AgentRouteHealth[] = [
-        {
-          id: 'arth_1',
-          scopeKey: 'agy|*|gemini-3.8-flash-high',
-          harnessKey: 'agy',
-          accountRef: null,
-          model: 'gemini-3.8-flash-high',
-          bucket: null,
-          status: 'suspended',
-          reason: 'quota',
-          resetAt: now + 3600,
-          detail: 'Rate limited',
-          observedAt: now,
-          observedByExecutionId: null,
-          createdAt: now,
-          updatedAt: now,
-        },
-      ]
-
-      // profilesByRole.reviewer prefers 'fast', then 'secondary', then 'deep'
-      // 'fast' is suspended -> skips to 'secondary'
+    it('keeps the configured role order for quota ranking', () => {
       const resolved = resolveLaunchProfile({
         role: 'reviewer',
         profilesConfig: baseConfig,
-        profilesByRole: {
-          reviewer: ['fast', 'secondary', 'deep'],
-        },
-        suspendedRoutes,
-        now,
+        profilesByRole: { reviewer: ['fast', 'secondary', 'deep'] },
       })
-      expect(resolved.profileName).toBe('secondary')
-      expect(resolved.profile.model).toBe('gemini-4-argon-high')
+      expect(resolved.candidates.map(({ name }) => name)).toEqual(['fast', 'secondary', 'deep'])
     })
 
-    it('allows suspended route if resetAt is in the past', () => {
-      const expiredSuspension: AgentRouteHealth[] = [
-        {
-          id: 'arth_1',
-          scopeKey: 'agy|*|gemini-3.8-flash-high',
-          harnessKey: 'agy',
-          accountRef: null,
-          model: 'gemini-3.8-flash-high',
-          bucket: null,
-          status: 'suspended',
-          reason: 'quota',
-          resetAt: now - 10, // expired 10 seconds ago
-          detail: 'Old quota limit',
-          observedAt: now - 3600,
-          observedByExecutionId: null,
-          createdAt: now - 3600,
-          updatedAt: now - 3600,
-        },
-      ]
-
-      const resolved = resolveLaunchProfile({
-        target: { profile: 'fast' },
-        profilesConfig: baseConfig,
-        suspendedRoutes: expiredSuspension,
-        now,
-      })
-      expect(resolved.profileName).toBe('fast')
+    it('reports when a role has no local profiles', () => {
+      expect(() => resolveLaunchProfile({
+        role: 'implementer',
+        profilesConfig: { profiles: {} },
+      })).toThrowError('No matching local profile for role implementer. Add a profile with eight76 profiles add.')
     })
 
-    it('throws verbatim error when no healthy route exists', () => {
-      const suspendedRoutes: AgentRouteHealth[] = [
-        {
-          id: 'arth_1',
-          scopeKey: 'agy|*|gemini-3.8-flash-high',
-          harnessKey: 'agy',
-          accountRef: null,
-          model: 'gemini-3.8-flash-high',
-          bucket: null,
-          status: 'suspended',
-          reason: 'quota',
-          resetAt: now + 7200,
-          detail: 'Quota',
-          observedAt: now,
-          observedByExecutionId: null,
-          createdAt: now,
-          updatedAt: now,
-        },
-      ]
-
-      const emptyConfig: LaunchProfilesConfig = {
-        profiles: {
-          fast: {
-            harness: 'agy',
-            model: 'gemini-3.8-flash-high',
-            access: 'standard',
-          },
-        },
-      }
-
-      const earliestReset = new Date((now + 7200) * 1000)
-        .toISOString()
-        .replace('.000Z', 'Z')
-
-      expect(() =>
-        resolveLaunchProfile({
-          role: 'implementer',
-          profilesConfig: emptyConfig,
-          profilesByRole: { implementer: ['fast'] },
-          suspendedRoutes,
-          now,
-        })
-      ).toThrowError(
-        `No healthy route for role implementer: agy/gemini-3.8-flash-high (quota). Wait for ${earliestReset} or add a profile with eight76 profiles add.`
-      )
-    })
-
-    it('works with resolveProfileWithSdk querying route health via SDK', async () => {
+    it('preserves configured role order through SDK resolution', async () => {
       await writeProfilesConfig(env, baseConfig)
       const resolveCatalog = vi.fn().mockResolvedValue({
         data: { model: { family: 'gemini-3.8-flash' } },
@@ -513,30 +294,7 @@ describe('profiles configuration and resolution', () => {
       const mockClient = {
         delivery: {
           catalog: { resolve: resolveCatalog },
-          fleet: {
-            retrieve: async () => ({
-              data: {
-                suspendedRoutes: [
-                  {
-                    id: 'arth_1',
-                    scopeKey: 'agy|*|gemini-3.8-flash-high',
-                    harnessKey: 'agy',
-                    accountRef: null,
-                    model: 'gemini-3.8-flash-high',
-                    bucket: null,
-                    status: 'suspended' as const,
-                    reason: 'quota' as const,
-                    resetAt: now + 3600,
-                    detail: 'Rate limit',
-                    observedAt: now,
-                    observedByExecutionId: null,
-                    createdAt: now,
-                    updatedAt: now,
-                  },
-                ],
-              },
-            }),
-          },
+
         },
       }
 
@@ -572,7 +330,6 @@ describe('profiles configuration and resolution', () => {
       const client = {
         delivery: {
           catalog: { resolve: resolveCatalog },
-          fleet: { retrieve: async () => ({ data: { suspendedRoutes: [] } }) },
         },
       }
       const result = await resolveProfileWithSdk(env, client, 'org_1', {

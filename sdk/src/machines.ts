@@ -5,7 +5,7 @@ import {
 } from './types/operation-locks.js'
 import { accountKindSchema, accountStatusSchema } from './accounts.js'
 import { agentRouteHealthSchema } from './route-health.js'
-import { usageLimitReadingSchema } from './usage-ledger.js'
+import { formatUsageReadingAge, usageLimitReadingSchema, usageReadingAge } from './usage-ledger.js'
 
 const bytes = z.number().finite().nonnegative()
 export const MACHINE_HEAVY_CLASSES = [
@@ -536,6 +536,66 @@ export function machineSummary(machine: Machine): string {
 export function machinesSummary(fleet: FleetStatus): string {
   return `Machines: ${fleet.machines.map(machineSummary).join('; ') || 'none enrolled'}`
 }
+
+export function quotaCheckIn(accounts: readonly FleetAccount[], now = Math.floor(Date.now() / 1000)) {
+  const readings = accounts.map((account) => {
+    const observedAt = account.windows.reduce<number | null>(
+      (latest, row) => Math.max(latest ?? row.observedAt, row.observedAt), null
+    )
+    const windows = account.windows.flatMap((row) => {
+      if (row.resetsAt !== null && row.resetsAt <= now) return []
+      const remaining = row.state === 'exhausted' ? 0
+        : row.usedPercent !== null ? 100 - row.usedPercent
+        : row.used !== null && row.limit !== null && row.limit > 0
+          ? 100 * (1 - row.used / row.limit) : null
+      return remaining === null ? [] : [{
+        bucket: row.bucket, windowKind: row.windowKind, scopeModel: row.scopeModel,
+        remainingPercent: Math.max(0, Math.min(100, remaining)),
+        observedAt: row.observedAt, ...usageReadingAge(row.observedAt, now),
+      }]
+    }).sort((a, b) => a.remainingPercent - b.remainingPercent || b.observedAt - a.observedAt)
+    return {
+      accountRef: account.accountRef, label: account.label, observedAt, windows,
+      ...(observedAt === null ? { ageSeconds: null, stale: null } : usageReadingAge(observedAt, now)),
+    }
+  })
+  const latestObservedAt = readings.reduce<number | null>(
+    (latest, account) => account.observedAt === null ? latest : Math.max(latest ?? account.observedAt, account.observedAt), null
+  )
+  const underTenPercent = readings.filter((account) =>
+    account.windows.some((window) => window.remainingPercent < 10)
+  ).map((account) => account.accountRef)
+  return {
+    latestObservedAt,
+    ...(latestObservedAt === null ? { ageSeconds: null, stale: null } : usageReadingAge(latestObservedAt, now)),
+    accounts: readings,
+    underTenPercent,
+    text: [
+      latestObservedAt === null ? 'Quota readings unavailable.'
+        : `Latest quota reading ${formatUsageReadingAge(latestObservedAt, now)}.`,
+      ...readings.map((account) => {
+        const perBucket: typeof account.windows = []
+        const seenBuckets = new Set<string>()
+        for (const window of account.windows) {
+          if (seenBuckets.has(window.bucket)) continue
+          seenBuckets.add(window.bucket)
+          perBucket.push(window)
+        }
+        const detail = perBucket.length
+          ? perBucket
+              .map(
+                (window) =>
+                  `${Number(window.remainingPercent.toFixed(1))}% left in ${window.bucket}/${window.windowKind} · ${formatUsageReadingAge(window.observedAt, now)}`
+              )
+              .join('; ')
+          : account.observedAt === null ? 'no reading' : `remaining quota unknown · ${formatUsageReadingAge(account.observedAt, now)}`
+        return `${account.label}${underTenPercent.includes(account.accountRef) ? ' (under 10%)' : ''} · ${detail}`
+      }),
+    ].join('\n'),
+  }
+}
+
+export type QuotaCheckIn = ReturnType<typeof quotaCheckIn>
 
 const age = (seconds: number) =>
   seconds < 3600
