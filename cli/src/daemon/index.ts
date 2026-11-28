@@ -492,6 +492,8 @@ export async function runDaemon(
     ...(options.maxWorkers !== undefined
       ? { maxWorkers: options.maxWorkers }
       : {}),
+    maxWorkersProvider: async () =>
+      (await machineConfig(options.homeDir)).maxWorkers ?? options.maxWorkers,
     resolveT3Thread: (cwd) =>
       matchT3ThreadByCwd(options.homeDir, cwd, {
         log: (message) => void log(message),

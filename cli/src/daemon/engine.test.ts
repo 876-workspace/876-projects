@@ -260,6 +260,91 @@ describe('supervised launches', () => {
     expect(runtimeUpdates().some((body) => body.exitCode === 0)).toBe(true)
   })
 
+  it('re-reads the worker cap on each admission pass', async () => {
+    let cap: number | undefined = 1
+    const { engine, outbox } = await createEngine({
+      maxWorkers: cap,
+      maxWorkersProvider: async () => cap,
+    })
+    await engine.start()
+    await engine.launch({
+      executionId: 'exe_1',
+      parentExecutionId: 'exe_parent',
+      command: sh('sleep 30'),
+      env: {},
+      cwd,
+    })
+    const second = await engine.launch({
+      executionId: 'exe_2',
+      parentExecutionId: 'exe_parent',
+      command: sh('exit 0'),
+      env: {},
+      cwd,
+    })
+    expect(second).toMatchObject({
+      state: 'queued',
+      queuedReason: '1 workers running, this machine allows 1',
+    })
+    cap = 2
+    await engine.admitQueued()
+    const started = () =>
+      delivered.some(
+        (op) =>
+          op.executionId === 'exe_2' &&
+          (op.body as { runtimeStatus?: string }).runtimeStatus === 'starting'
+      )
+    const deadline = Date.now() + 2000
+    while (!started() && Date.now() < deadline) {
+      await pause(20)
+      await outbox.flush()
+    }
+    expect(started()).toBe(true)
+    expect(await engine.headroom()).toMatchObject({ maxWorkers: 2 })
+    await stop(engine)
+  })
+
+  it('starts a queued worker as soon as another one frees a slot', async () => {
+    const { engine, outbox } = await createEngine({
+      maxWorkers: 1,
+      timing: {
+        ...TIMING,
+        admissionMs: 60_000,
+        scanMs: 60_000,
+        reportWaitMs: 3000,
+      },
+    })
+    await engine.start()
+    await engine.launch({
+      executionId: 'exe_1',
+      parentExecutionId: 'exe_parent',
+      command: sh('sleep 30'),
+      env: {},
+      cwd,
+    })
+    const second = await engine.launch({
+      executionId: 'exe_2',
+      parentExecutionId: 'exe_parent',
+      command: sh('exit 0'),
+      env: {},
+      cwd,
+    })
+    expect(second.state).toBe('queued')
+    const started = () =>
+      delivered.some(
+        (op) =>
+          op.executionId === 'exe_2' &&
+          (op.body as { runtimeStatus?: string }).runtimeStatus === 'starting'
+      )
+    expect(started()).toBe(false)
+    await engine.cancel('exe_1')
+    const deadline = Date.now() + 1500
+    while (!started() && Date.now() < deadline) {
+      await pause(20)
+      await outbox.flush()
+    }
+    expect(started()).toBe(true)
+  })
+
   it('classifies a failing exit as error', async () => {
     const { engine, outbox } = await createEngine()
     await launch(engine, outbox, sh('echo boom; exit 3'))
