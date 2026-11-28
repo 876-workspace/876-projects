@@ -20,7 +20,7 @@ import {
   callerIdentityError,
   effectiveCallerExecutionId,
 } from './authorization.js'
-import { getRequestSession } from './agent-session-tools.js'
+import { getRequestSession, isSessionEnded } from './agent-session-tools.js'
 import type { Config } from './config.js'
 import { toolError, toolSuccess, withToolErrorBoundary } from './format.js'
 import { fleetCheckIn } from './fleet.js'
@@ -56,8 +56,23 @@ export function mapDaemonPreflightCode(code?: string): string {
   )
 }
 
+function configuredCallerExecutionId(config: Config): string | null {
+  return (
+    effectiveCallerExecutionId(config) ||
+    process.env.PROJECTS_EXECUTION_ID?.trim() ||
+    null
+  )
+}
+
 export function resolveCallerExecutionId(config: Config): string | null {
-  return effectiveCallerExecutionId(config) || getRequestSession() || null
+  return configuredCallerExecutionId(config) ?? getRequestSession() ?? null
+}
+
+function delegationSessionRequired() {
+  return toolError(
+    'auth/missing-caller-identity',
+    'Call projects_session start and retry.'
+  )
 }
 
 /** True when running inside a test runner or with daemon autostart disabled. */
@@ -452,16 +467,27 @@ export function registerDelegateTools(
       annotations,
     },
     withToolErrorBoundary(async (input) => {
-      const parentExecutionId = resolveCallerExecutionId(config)
-      if (!parentExecutionId) {
-        return callerIdentityError()
-      }
+      const configuredCaller = configuredCallerExecutionId(config)
+      const parentExecutionId = configuredCaller ?? getRequestSession()
+      if (!parentExecutionId || isSessionEnded(parentExecutionId))
+        return delegationSessionRequired()
 
       if (!input.task && !input.brief) {
         return toolError(
           'projects/invalid-request',
           'Provide task or brief when creating a delegation.'
         )
+      }
+
+      if (!configuredCaller) {
+        const session = await client.agentSessions.retrieve(
+          config.organizationId,
+          parentExecutionId
+        )
+        if (session.error?.code === 'agent-sessions/not-found')
+          return delegationSessionRequired()
+        if (session.error) return toolError(session.error)
+        if (session.data.state === 'ended') return delegationSessionRequired()
       }
 
       const createRes = await client.delivery.delegations.create(

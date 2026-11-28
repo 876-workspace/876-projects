@@ -1,4 +1,5 @@
 import { AsyncLocalStorage } from 'node:async_hooks'
+import { nativeSessionIdFromEnv } from '@876/projects/agent-session-state'
 import type { ProjectsOperatorClient } from '@876/projects/operator'
 import type { Config } from './config.js'
 
@@ -10,6 +11,7 @@ export type ClientInfo = {
 const sessionScope = new AsyncLocalStorage<{
   nativeId: string
   organizationId?: string
+  fromRequest: boolean
 }>()
 const requestClientInfoStorage = new AsyncLocalStorage<ClientInfo | null>()
 
@@ -59,35 +61,26 @@ export function withWorkSession<T>(
       : null
   // Codex app-server shares MCP processes across threads. Its per-request
   // identity must take precedence over process-wide environment defaults.
-  const identity =
-    (typeof threadId === 'string' ? threadId.trim() || null : null) ??
-    environmentSessionId()
+  const requestThread = typeof threadId === 'string' ? threadId.trim() : ''
+  const identity = requestThread || nativeSessionIdFromEnv()
   const clientInfo = clientInfoFromExtra(extra)
   const run = () =>
     clientInfo ? requestClientInfoStorage.run(clientInfo, callback) : callback()
   return identity
-    ? sessionScope.run({ nativeId: identity, organizationId }, run)
+    ? sessionScope.run(
+        { nativeId: identity, organizationId, fromRequest: !!requestThread },
+        run
+      )
     : run()
 }
 
-/** Claude Code exports CLAUDE_CODE_SESSION_ID to the MCP servers it spawns. */
-function environmentSessionId(
-  env: NodeJS.ProcessEnv = process.env
-): string | null {
-  return (
-    env.CODEX_THREAD_ID ||
-    env.CODEX_SESSION_ID ||
-    env.CLAUDE_SESSION_ID ||
-    env.CLAUDE_CODE_SESSION_ID ||
-    env.MUSE_SESSION_ID ||
-    null
-  )
-}
+export const hasRequestThread = () =>
+  sessionScope.getStore()?.fromRequest === true
 
 export function nativeWorkSessionKey(
   env: NodeJS.ProcessEnv = process.env
 ): string | null {
-  return sessionScope.getStore()?.nativeId ?? environmentSessionId(env)
+  return sessionScope.getStore()?.nativeId ?? nativeSessionIdFromEnv(env)
 }
 
 export function guidanceSessionKey(): string | null {

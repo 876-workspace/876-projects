@@ -38,6 +38,7 @@ import {
   harnessKey,
 } from './client-identity.js'
 import {
+  hasRequestThread,
   nativeWorkSessionKey,
   requestClientInfo,
   type ClientInfo,
@@ -49,8 +50,14 @@ export const MCP_ACTIVITY_INTERVAL_MS = 15_000
 const MAX_TRACKED_SESSIONS = 500
 
 const requestSession = new AsyncLocalStorage<string>()
+// A thread on a shared MCP process needs its own binding.
 export const getRequestSession = () =>
-  requestSession.getStore() ?? getCurrentSession()
+  requestSession.getStore() ??
+  (hasRequestThread()
+    ? process.env.PROJECTS_EXECUTION_ID?.trim() ||
+      process.env.PROJECTS_CALLER_EXECUTION_ID?.trim() ||
+      undefined
+    : getCurrentSession())
 export const withSessionActivity = <T>(id: string, fn: () => T): T =>
   requestSession.run(id, fn)
 let currentSession: string | undefined
@@ -401,6 +408,7 @@ export async function adoptSessionForRequest(
     )
     if (stateSession) return stateSession
   }
+  if (hasRequestThread()) return undefined
   if (!getCurrentSession() && !attemptedRequestPidAdoption) {
     const envelopeClient = requestClientInfo()
     if (envelopeClient) {
@@ -593,8 +601,7 @@ export function registerAgentSessionTools(
           const boundSession =
             config.principal?.grant.executionId ??
             envBound ??
-            getRequestSession() ??
-            getCurrentSession()
+            getRequestSession()
           if (
             config.principal &&
             a.parent !== config.principal.grant.executionId
@@ -697,7 +704,7 @@ export function registerAgentSessionTools(
                   })
                 }
               }
-              setCurrentSession(bound.data.id)
+              if (!hasRequestThread()) setCurrentSession(bound.data.id)
               noteSessionActivity(bound.data.id)
               return toolSuccess(
                 `session: ${bound.data.id}\nexecution: ${bound.data.id}\nrun: ${bound.data.runId}\nAlready tracked; keep using your own todo tool.\n${await fleetSummary(client, org)}`,
@@ -784,7 +791,7 @@ export function registerAgentSessionTools(
             const { session, url } = result.data
             if (!a.parent) {
               endedBoundSessionOrgs.delete(org)
-              setCurrentSession(session.id)
+              if (!hasRequestThread()) setCurrentSession(session.id)
               noteSessionActivity(session.id)
             } else {
               registerOwnedChildSession(org, a.parent, session.id)
@@ -974,7 +981,7 @@ export function registerAgentSessionTools(
           : ''
         if (name === 'session.end') {
           markSessionEnded(id)
-          if (id === getCurrentSession()) {
+          if (id === boundSession || id === getCurrentSession()) {
             releaseEndedCurrentSession(org, id)
           } else {
             removeOwnedChild(org, id)

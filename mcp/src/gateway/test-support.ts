@@ -3,6 +3,7 @@ import { InMemoryTransport } from '@modelcontextprotocol/server'
 import type { ServerContext } from '@modelcontextprotocol/server'
 
 import type { Config } from '../config.js'
+import type { DelegateToolsOptions } from '../delegate-tools.js'
 import { DEFAULT_FEATURES } from '../feature-policy.js'
 import { config, createClient } from '../handlers.test-fixtures.js'
 import { buildProjectsMcpServerWithRegistry } from '../server.js'
@@ -14,7 +15,10 @@ import {
 export const extra = {} as ServerContext
 
 /** A server with every tool, connected to a client over an in-memory transport. */
-export async function connectedGateway(overrides: Partial<Config> = {}) {
+export async function connectedGateway(
+  overrides: Partial<Config> = {},
+  delegation: DelegateToolsOptions = { getDaemonClient: async () => null }
+) {
   const daemonSnapshot = snapshotDaemonPids()
   const operator = createClient()
   const merged = { ...config, ...overrides }
@@ -22,7 +26,7 @@ export async function connectedGateway(overrides: Partial<Config> = {}) {
     merged,
     operator.client,
     undefined,
-    { getDaemonClient: async () => null }
+    delegation
   )
   const [clientTransport, serverTransport] =
     InMemoryTransport.createLinkedPair()

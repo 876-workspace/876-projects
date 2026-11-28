@@ -1,3 +1,7 @@
+import {
+  nativeSessionIdFromEnv,
+  readState,
+} from '@876/projects/agent-session-state'
 import { CANONICAL_PROJECTS_MCP } from './canonical.js'
 import { inspectMcpBuildCurrency } from './api-version.js'
 import {
@@ -804,7 +808,7 @@ export async function commandDelegate(
     return 1
   }
 
-  const parentExecutionId = await resolveCallingExecutionId(
+  let parentExecutionId = await resolveCallingExecutionId(
     env.homeDir,
     flagValue(args, '--parent')
   )
@@ -844,10 +848,34 @@ export async function commandDelegate(
       ...(wait ? { waitMs: timeoutMs } : {}),
     })
   if (!parentExecutionId) {
+    const nativeId = nativeSessionIdFromEnv()
+    const binding = nativeId ? await readState(env.homeDir, nativeId) : null
+    if (
+      binding?.sessionId &&
+      (!binding.organizationId || binding.organizationId === api.organizationId)
+    ) {
+      const session = await api.projects.agentSessions.retrieve(
+        api.organizationId,
+        binding.sessionId,
+        projectsRequestDeadline()
+      )
+      if (session.error && isProjectsApiUnavailable(session.error))
+        return offline(session.error.message)
+      if (session.error && session.error.code !== 'agent-sessions/not-found') {
+        const message = `Error: ${session.error.message}`
+        out.log(message)
+        if (json) emitCliError(out, message)
+        return 1
+      }
+      if (session.data && session.data.state !== 'ended')
+        parentExecutionId = session.data.id
+    }
+  }
+  if (!parentExecutionId) {
     const outage = await probeDelegationOutage(api)
     if (outage) return offline(outage.message)
     const message =
-      'No calling execution found: pass --parent <executionId> or set PROJECTS_PARENT_EXECUTION_ID / PROJECTS_EXECUTION_ID.'
+      'No calling execution found. Call projects_session start and retry, or pass --parent <executionId>.'
     out.log(message)
     if (json) emitCliError(out, message)
     return 2
