@@ -8,7 +8,7 @@ export type ResolvedDecision = {
   planKey: string | null
   title: string
   status: string
-  decisionMarkdown: string
+  bodyMarkdown: string
   supersededBy: { displayId: string | null } | null
   href: string
 }
@@ -35,7 +35,7 @@ export function DecisionCard({ state }: { state: DecisionCardState }) {
         </StatusChip>
       </span>
       <span className="text-fg-muted block text-xs whitespace-pre-wrap">
-        {decision.decisionMarkdown}
+        {decision.bodyMarkdown}
       </span>
       {decision.supersededBy ? (
         <span className="text-xs">

@@ -1,6 +1,10 @@
 import { getError, type ProjectsError } from '../../http/errors.js'
 import { zodErrorToProjectsError } from '../../http/result.js'
 import * as projects from '../projects/index.js'
+import {
+  canWriteProject,
+  type KnowledgeActor,
+} from '../software/knowledge.actor.js'
 import * as tenants from '../tenants/index.js'
 import { resolveApprovalActor } from './docs.approval-actor.js'
 import * as repository from './docs.archive.repository.js'
@@ -17,7 +21,8 @@ export type ServiceResult<T> =
 async function authorizeAndResolveProject(
   organizationId: string,
   projectRef: string,
-  verifiedUserId: string | null
+  verifiedUserId: string | null,
+  caller?: KnowledgeActor
 ) {
   const actor = await resolveApprovalActor(organizationId, verifiedUserId)
   if (!actor.data) return actor
@@ -27,6 +32,21 @@ async function authorizeAndResolveProject(
   const project = await projects.resolveProject(tenant.id, projectRef)
   if (!project)
     return { data: null, error: getError('projects/project-not-found') }
+  const knowledgeActor: KnowledgeActor = caller ?? {
+    kind: 'person',
+    userId: actor.data.userId,
+    executionId: null,
+    delegatedProjectId: null,
+  }
+  const writeAccess = await canWriteProject(
+    {
+      id: project.id,
+      tenantId: project.tenantId ?? tenant.id,
+      visibility: project.visibility ?? 'organization',
+    },
+    knowledgeActor
+  )
+  if (!writeAccess.ok) return { data: null, error: writeAccess.error }
   return {
     data: { actor: actor.data, tenant, project },
     error: null,
@@ -37,12 +57,14 @@ export async function archivePages(
   organizationId: string,
   projectRef: string,
   pageIds: readonly string[],
-  verifiedUserId: string | null
+  verifiedUserId: string | null,
+  caller?: KnowledgeActor
 ): Promise<ServiceResult<BulkPagesResult>> {
   const scope = await authorizeAndResolveProject(
     organizationId,
     projectRef,
-    verifiedUserId
+    verifiedUserId,
+    caller
   )
   if (!scope.data) return scope
   const parsed = bulkPageIdsSchema.safeParse(pageIds)
@@ -64,12 +86,14 @@ export async function restorePages(
   organizationId: string,
   projectRef: string,
   pageIds: readonly string[],
-  verifiedUserId: string | null
+  verifiedUserId: string | null,
+  caller?: KnowledgeActor
 ): Promise<ServiceResult<BulkPagesResult>> {
   const scope = await authorizeAndResolveProject(
     organizationId,
     projectRef,
-    verifiedUserId
+    verifiedUserId,
+    caller
   )
   if (!scope.data) return scope
   const parsed = bulkPageIdsSchema.safeParse(pageIds)
@@ -91,12 +115,13 @@ export async function deletePages(
   projectRef: string,
   pageIds: readonly string[],
   verifiedUserId: string | null,
-  options: { confirm?: boolean } = {}
+  options: { confirm?: boolean; actor?: KnowledgeActor } = {}
 ): Promise<ServiceResult<BulkPagesResult>> {
   const scope = await authorizeAndResolveProject(
     organizationId,
     projectRef,
-    verifiedUserId
+    verifiedUserId,
+    options.actor
   )
   if (!scope.data) return scope
   if (options.confirm !== true)

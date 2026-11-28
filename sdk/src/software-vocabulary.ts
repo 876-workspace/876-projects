@@ -123,6 +123,38 @@ export const softwareVocabulary = {
       'Document purpose, authentication, data crossing the boundary, failure behavior, and ownership from evidence. Software documented in another Project of the same organization is not copied as an Integration: relate to its entity there.',
     notToBeConfusedWith: ['Service'],
   },
+  system: {
+    label: { singular: 'System', plural: 'Systems' },
+    definition:
+      'The whole of what one product delivers, made of applications, capabilities and shared parts.',
+    agentDefinition:
+      'Use for the top-level boundary that holds the Applications and Capabilities of one product. It owns no code itself; link it to its parts with contains relations.',
+    notToBeConfusedWith: ['Application', 'Subsystem'],
+  },
+  capability: {
+    label: { singular: 'Capability', plural: 'Capabilities' },
+    definition:
+      'Something the software can do for a person, stated as an outcome, such as sending an invoice.',
+    agentDefinition:
+      'Use for an outcome a person can rely on. Record the agreed rules as statements of the capability, and relate it to the modules that implement it.',
+    notToBeConfusedWith: ['Feature', 'Workflow'],
+  },
+  setting: {
+    label: { singular: 'Setting', plural: 'Settings' },
+    definition:
+      'One choice an owner or administrator can change, with a default and a known effect.',
+    agentDefinition:
+      'Use for one configurable choice. Record its definition (scope, type, default, who may change it, effect on existing records), never a customer value.',
+    notToBeConfusedWith: ['Business Rule'],
+  },
+  lifecycle: {
+    label: { singular: 'Lifecycle', plural: 'Lifecycles' },
+    definition:
+      'The states a record moves through and the changes that are allowed between them.',
+    agentDefinition:
+      'Use for one record type with states and allowed transitions. Record each state with its meaning, and each transition with its trigger, guard and permission.',
+    notToBeConfusedWith: ['Workflow'],
+  },
   package: {
     label: { singular: 'Package', plural: 'Packages' },
     definition:
@@ -158,6 +190,10 @@ const KIND_FAMILY = {
   package: 'contracts',
   workflow: 'behaviour',
   'business-rule': 'behaviour',
+  system: 'product',
+  capability: 'product',
+  setting: 'behaviour',
+  lifecycle: 'behaviour',
 } satisfies Record<SoftwareEntityKind, SoftwareKindFamily>
 
 export function softwareKindFamily(
@@ -211,6 +247,15 @@ export const softwareRelationVocabulary = {
     definition:
       'A and B are connected in a way no other relation describes. Add a note that says how.',
   },
+  contains: { definition: 'B is a part of A.' },
+  implements: { definition: 'A is the code or module that makes B true.' },
+  configures: { definition: 'A is the Setting that changes how B behaves.' },
+  authorizes: { definition: 'A decides who may use or change B.' },
+  triggers: { definition: 'A starts B when it happens.' },
+  handles: { definition: 'A receives and acts on B, such as an event or request.' },
+  verifies: { definition: 'A proves B, such as a test for a rule.' },
+  documents: { definition: 'A explains B for readers.' },
+  replaces: { definition: 'A takes over from B, which is retired.' },
 } satisfies Record<SoftwareRelationType, { definition: string }>
 
 export const SOFTWARE_WORD_TRANSLATIONS: readonly {

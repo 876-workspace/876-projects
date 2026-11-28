@@ -69,10 +69,16 @@ async function tenantId(organizationId: string) {
 }
 
 export async function getGitHubOverview(
-  organizationId: string
+  organizationId: string,
+  scope?: { unrestricted: boolean; readableIds: ReadonlySet<string> } | null
 ): Promise<ServiceResult<Record<string, unknown>>> {
   const tid = await tenantId(organizationId)
   if (!tid) return { data: null, error: getError('projects/tenant-not-found') }
+  const isScoped = Boolean(scope && !scope.unrestricted)
+  const readableIds = scope?.readableIds
+  const projectFilter = isScoped
+    ? { projectId: { in: [...(readableIds ?? [])] } }
+    : {}
   const [installations, connections, links, configs, lastSynced, autoRules] =
     await Promise.all([
       prisma.gitHubWorkspaceInstallation.findMany({
@@ -86,7 +92,7 @@ export async function getGitHubOverview(
         take: 500,
       }),
       prisma.projectRepository.findMany({
-        where: { tenantId: tid },
+        where: { tenantId: tid, ...projectFilter },
         select: {
           repositoryId: true,
           project: {
@@ -100,7 +106,7 @@ export async function getGitHubOverview(
         take: 1000,
       }),
       prisma.gitHubProjectConfig.findMany({
-        where: { tenantId: tid },
+        where: { tenantId: tid, ...projectFilter },
         take: 200,
       }),
       prisma.codePullRequest.aggregate({
@@ -117,6 +123,15 @@ export async function getGitHubOverview(
         take: 50,
       }),
     ])
+  const visibleLinks = isScoped
+    ? links.filter((l) => readableIds!.has(l.project.id))
+    : links
+  const visibleConfigs = isScoped
+    ? configs.filter((c) => readableIds!.has(c.projectId))
+    : configs
+  const visibleAutoRules = isScoped
+    ? autoRules.filter((r) => !r.projectId || readableIds!.has(r.projectId))
+    : autoRules
   const installationIds = installations.map((i) => i.installationId)
   const [lastReceipt, failing, pending] = installationIds.length
     ? await Promise.all([
@@ -149,7 +164,7 @@ export async function getGitHubOverview(
     string,
     { id: string; name: string; teamIds: string[] }[]
   >()
-  for (const link of links) {
+  for (const link of visibleLinks) {
     const list = projectsByRepo.get(link.repositoryId) ?? []
     list.push({
       id: link.project.id,
@@ -160,20 +175,23 @@ export async function getGitHubOverview(
   }
   const projectIds = [
     ...new Set([
-      ...links.map((l) => l.project.id),
-      ...configs.map((c) => c.projectId),
-      ...autoRules.flatMap((r) => (r.projectId ? [r.projectId] : [])),
+      ...visibleLinks.map((l) => l.project.id),
+      ...visibleConfigs.map((c) => c.projectId),
+      ...visibleAutoRules.flatMap((r) => (r.projectId ? [r.projectId] : [])),
     ]),
   ]
-  const projects = projectIds.length
+  const rawProjects = projectIds.length
     ? await prisma.project.findMany({
         where: { tenantId: tid, id: { in: projectIds } },
         select: { id: true, name: true },
         take: 200,
       })
     : []
+  const projects = isScoped
+    ? rawProjects.filter((p) => readableIds!.has(p.id))
+    : rawProjects
   const projectMap = new Map(projects.map((p) => [p.id, p]))
-  const configByProject = new Map(configs.map((c) => [c.projectId, c]))
+  const configByProject = new Map(visibleConfigs.map((c) => [c.projectId, c]))
 
   const precedenceLabels: Record<number, string> = {
     1: 'Project + exact branch',
@@ -184,7 +202,7 @@ export async function getGitHubOverview(
     6: 'Workspace (Tenant)',
   }
 
-  const automationRules = autoRules.map((rule) => {
+  const automationRules = visibleAutoRules.map((rule) => {
     const devCond = (
       rule.developmentConditions && typeof rule.developmentConditions === 'object'
         ? rule.developmentConditions
@@ -345,7 +363,8 @@ export async function setRepositoryEnabled(
 
 /** Recent shadow results: what an observing rule would have changed, and why not. */
 export async function listShadowResults(
-  organizationId: string
+  organizationId: string,
+  scope?: { unrestricted: boolean; readableIds: ReadonlySet<string> } | null
 ): Promise<ServiceResult<unknown[]>> {
   const tid = await tenantId(organizationId)
   if (!tid) return { data: null, error: getError('projects/tenant-not-found') }
@@ -360,11 +379,34 @@ export async function listShadowResults(
       selectedReason: true,
       skipReason: true,
       createdAt: true,
-      rule: { select: { name: true, trigger: true } },
+      rule: { select: { name: true, trigger: true, projectId: true } },
     },
   })
+  let visibleRuns = runs
+  if (scope && !scope.unrestricted) {
+    const issueIds = [
+      ...new Set(runs.map((r) => r.issueId).filter((id): id is string => Boolean(id))),
+    ]
+    const issueRows = issueIds.length
+      ? await prisma.issue.findMany({
+          where: { tenantId: tid, id: { in: issueIds } },
+          select: { id: true, projectId: true },
+        })
+      : []
+    const issueProject = new Map(issueRows.map((i) => [i.id, i.projectId]))
+    visibleRuns = runs.filter((r) => {
+      if (r.rule.projectId && !scope.readableIds.has(r.rule.projectId))
+        return false
+      if (r.issueId) {
+        if (!issueProject.has(r.issueId)) return false
+        const pid = issueProject.get(r.issueId)
+        if (pid && !scope.readableIds.has(pid)) return false
+      }
+      return true
+    })
+  }
   return {
-    data: runs.map((r) => ({
+    data: visibleRuns.map((r) => ({
       id: r.id,
       ruleId: r.ruleId,
       ruleName: r.rule.name,

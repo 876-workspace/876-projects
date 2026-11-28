@@ -23,7 +23,12 @@ export type RecoveryInput = {
   sharedTree: boolean
   /** Null when 876 did not start the process and so captured no output. */
   outputTail: string | null
+  /** What the worker wrote to its report file before it ended, if anything. */
+  writtenReport?: string | null
 }
+
+/** The most of a worker's written report a recovery report carries. */
+export const WRITTEN_REPORT_CHARS = 12_000
 
 /** The `{causeText}` of the guidance, from the classified end reason. */
 export function causeText(input: RecoveryInput): string {
@@ -134,6 +139,16 @@ export function buildRecoveryReport(
     '',
     '## Output (last lines, secrets redacted)',
     tail,
+    ...(input.writtenReport?.trim()
+      ? [
+          '',
+          "## Report the worker wrote (secrets redacted; the worker's own words, not verified)",
+          redactSecrets(input.writtenReport.trim()).slice(
+            0,
+            WRITTEN_REPORT_CHARS
+          ),
+        ]
+      : []),
     '',
     '## Checks',
     'No checks were observed by 876. Treat every test, build or lint result as unverified until you run it.',

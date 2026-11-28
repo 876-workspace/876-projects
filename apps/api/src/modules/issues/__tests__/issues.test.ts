@@ -37,6 +37,8 @@ const {
     createEvent: vi.fn(),
     setLabels: vi.fn(),
     updateIssue: vi.fn(),
+    recordIdentifierAlias: vi.fn(),
+    syncProjectIssueNumber: vi.fn(),
     teamIsActiveOnProject: vi.fn(),
   }
   return {
@@ -541,6 +543,8 @@ beforeEach(() => {
     })
   )
   txMock.teamIsActiveOnProject.mockResolvedValue(true)
+  txMock.recordIdentifierAlias.mockResolvedValue(undefined)
+  txMock.syncProjectIssueNumber.mockResolvedValue(undefined)
   txMock.transactionClient.workflowState.findFirst.mockResolvedValue(todoState)
   txMock.transactionClient.project.findFirst.mockResolvedValue(mockProjectRow)
 })
@@ -1675,7 +1679,7 @@ describe('issues module', () => {
     )
   })
 
-  it('moving an issue to another project leaves identifier unchanged', async () => {
+  it('moving an issue to another project allocates the target project key and preserves the old key as an alias', async () => {
     const targetProject2 = {
       ...mockProjectRow,
       id: 'prj_beta_2',
@@ -1687,20 +1691,54 @@ describe('issues module', () => {
         id === targetProject2.id ? targetProject2 : mockProjectRow
     )
     repository.retrieve.mockResolvedValue(mockIssueRow)
+    txMock.allocateIssueNumber.mockResolvedValueOnce({
+      projectId: targetProject2.id,
+      key: 'BETA',
+      number: 1,
+    })
 
     const result = await service.update('org_test_1', mockIssueRow.id, {
       projectId: targetProject2.id,
     })
 
     expect(result.error).toBeNull()
-    expect(result.data?.identifier).toBe('CONSOLE-1')
+    expect(result.data?.identifier).toBe('BETA-1')
+    expect(result.data?.number).toBe(1)
+    expect(txMock.allocateIssueNumber).toHaveBeenCalledWith(
+      targetProject2.id,
+      undefined
+    )
     expect(txMock.updateIssue).toHaveBeenCalledWith(
       mockIssueRow.id,
-      expect.objectContaining({ projectId: targetProject2.id })
+      expect.objectContaining({
+        projectId: targetProject2.id,
+        number: 1,
+        identifier: 'BETA-1',
+      })
     )
-    const updateCallArgs = txMock.updateIssue.mock.calls[0][1]
-    expect(updateCallArgs.identifier).toBeUndefined()
-    expect(updateCallArgs.number).toBeUndefined()
+    expect(txMock.recordIdentifierAlias).toHaveBeenCalledWith(
+      tenant.id,
+      mockIssueRow.id,
+      'CONSOLE-1',
+      expect.any(BigInt)
+    )
+    expect(txMock.recordIdentifierAlias).toHaveBeenCalledWith(
+      tenant.id,
+      mockIssueRow.id,
+      'BETA-1',
+      expect.any(BigInt)
+    )
+    expect(txMock.createEvent).toHaveBeenCalledWith(
+      expect.objectContaining({
+        type: 'identifier-changed',
+        fromValue: 'CONSOLE-1',
+        toValue: 'BETA-1',
+      })
+    )
+    expect(txMock.syncProjectIssueNumber).toHaveBeenCalledWith(
+      tenant.id,
+      targetProject2.id
+    )
   })
 
   it('delete soft-deletes by default and hard-deletes when DELETION_MODE === "hard"', async () => {

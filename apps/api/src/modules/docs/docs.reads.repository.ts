@@ -45,7 +45,6 @@ export const READER_PAGE_INCLUDING_ARCHIVED = {
         {
           entity: {
             docDepth: { in: ['outline', 'documented'] },
-            reviewState: 'accepted',
           },
         },
       ],
@@ -453,7 +452,46 @@ export function listPageLinksForTarget(
 export function findPageSummary(tenantId: string, pageId: string) {
   return prisma.docsPage.findFirst({
     where: { id: pageId, tenantId },
-    select: { id: true, title: true, lifecycle: true },
+    select: { id: true, projectId: true, title: true, lifecycle: true },
+  })
+}
+
+export function listReadableDecisionPages(tenantId: string, projectId: string, ids: string[]) {
+  return prisma.docsPage.findMany({
+    where: { tenantId, projectId, ...READER_PAGE, id: { in: ids } },
+    select: { id: true, key: true, title: true, unitStatus: true },
+    orderBy: [{ title: 'asc' }, { id: 'asc' }],
+  })
+}
+
+export async function markDecisionPagesStale(
+  tx: Prisma.TransactionClient,
+  tenantId: string,
+  projectId: string,
+  refs: readonly { targetId: string; targetBlockId: string }[],
+  updatedAt: bigint
+) {
+  if (refs.length === 0) return
+  await tx.docsPage.updateMany({
+    where: {
+      tenantId,
+      projectId,
+      id: { in: refs.map((ref) => ref.targetId) },
+      publishedRevisionId: { not: null },
+      archivedAt: null,
+    },
+    data: { unitStatus: 'stale', updatedAt },
+  })
+  await tx.docsSection.updateMany({
+    where: {
+      tenantId,
+      projectId,
+      OR: refs.map((ref) => ({
+        pageId: ref.targetId,
+        ...(ref.targetBlockId ? { key: ref.targetBlockId } : {}),
+      })),
+    },
+    data: { possiblyStale: true },
   })
 }
 

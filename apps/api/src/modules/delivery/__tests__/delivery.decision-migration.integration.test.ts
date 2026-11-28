@@ -3,8 +3,12 @@ import { readFile } from 'node:fs/promises'
 import { Client } from 'pg'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { disconnectDb, prisma } from '../../../db/index.js'
+import { generateId } from '../../../platform/ids.js'
+import { listDecisionDependents } from '../delivery.decision-dependents.repository.js'
 import {
   createDecision,
+  listDecisionReferences,
+  updateDecision,
   upsertDecisionReference,
 } from '../delivery.repository.js'
 
@@ -29,7 +33,7 @@ describe.runIf(process.env.PROJECTS_DELIVERY_DB_TESTS === '1')(
         id: `impdec_${suffix}_${seq}`,
         tenantId,
         title: `Decision ${seq}`,
-        decisionMarkdown: 'Decide.',
+        bodyMarkdown: 'Decide.',
         createdAt: at + BigInt(seq),
         updatedAt: at + BigInt(seq),
         ...extra,
@@ -84,36 +88,32 @@ describe.runIf(process.env.PROJECTS_DELIVERY_DB_TESTS === '1')(
 
     it('applies defaults to a new Decision', async () => {
       const row = await prisma.decision.create({ data: decisionData() })
-      expect(row.contextMarkdown).toBe('')
+      expect(row.category).toBeNull()
+      expect(row.legacyPlanNumber).toBeNull()
       expect(row.alternatives).toEqual([])
       expect(row.consequencesMarkdown).toBe('')
-      expect(row.verificationMarkdown).toBe('')
       expect(row.provenance).toBe('native')
       expect(row.currentRevision).toBe(1)
       expect(row.number).toBeNull()
     })
 
-    it('keeps numbers unique per plan, or per project without a plan', async () => {
+    it('keeps numbers unique in a project across plans and unscoped records', async () => {
       await prisma.decision.create({
-        data: decisionData({ planId: planA, projectId, number: 1 }),
+        data: decisionData({ planId: planA, projectId, number: 100 }),
       })
       await expect(
         prisma.decision.create({
-          data: decisionData({ planId: planA, projectId, number: 1 }),
+          data: decisionData({ planId: planB, projectId, number: 100 }),
         })
       ).rejects.toThrow()
       await prisma.decision.create({
-        data: decisionData({ planId: planB, projectId, number: 1 }),
-      })
-
-      await prisma.decision.create({
-        data: decisionData({ projectId, number: 1 }),
+        data: decisionData({ planId: planB, projectId, number: 101 }),
       })
       await expect(
-        prisma.decision.create({ data: decisionData({ projectId, number: 1 }) })
+        prisma.decision.create({ data: decisionData({ projectId, number: 100 }) })
       ).rejects.toThrow()
       await prisma.decision.create({
-        data: decisionData({ projectId: otherProjectId, number: 1 }),
+        data: decisionData({ projectId: otherProjectId, number: 100 }),
       })
     })
 
@@ -150,12 +150,9 @@ describe.runIf(process.env.PROJECTS_DELIVERY_DB_TESTS === '1')(
           decisionId: decision.id,
           revision: 1,
           title: decision.title,
-          decisionMarkdown: 'x',
-          rationaleMarkdown: '',
-          contextMarkdown: '',
+          bodyMarkdown: 'x',
           alternatives: [],
           consequencesMarkdown: '',
-          verificationMarkdown: '',
           createdAt: at,
         },
       })
@@ -183,79 +180,55 @@ describe.runIf(process.env.PROJECTS_DELIVERY_DB_TESTS === '1')(
       ).toBe(0)
     })
 
-    it('backfills project, number and decided_at from the migration SQL', async () => {
+    it('preserves ADRs, renumbers plan aliases in creation order, and seeds each project counter', async () => {
       const sql = await readFile(
         new URL(
-          '../../../../prisma/migrations/20261109130000_decision_records/migration.sql',
+          '../../../../prisma/migrations/20261127040000_project_decision_numbers/migration.sql',
           import.meta.url
         ),
         'utf8'
       )
-      const start = sql.indexOf('-- Backfill: project')
-      const end = sql.indexOf('-- Backfill: revision 1')
-      expect(start).toBeGreaterThan(-1)
-      expect(end).toBeGreaterThan(start)
-      const backfill = sql.slice(start, end)
-
-      const old = at - 1000n
-      const mk = (n: number, extra: Record<string, unknown>) =>
-        decisionData({
-          id: `impdec_${suffix}_bf${n}`,
-          createdAt: old + BigInt(n),
-          updatedAt: old + 500n,
-          ...extra,
-        })
-      const fixtures = [
-        mk(1, { planId: planC, status: 'accepted' }),
-        mk(2, { planId: planC, status: 'proposed' }),
-        mk(3, { planId: planD, status: 'rejected' }),
-      ]
-      const client = new Client({
-        connectionString: process.env.PROJECTS_DATABASE_URL,
-      })
+      const client = new Client({ connectionString: process.env.PROJECTS_DATABASE_URL })
       await client.connect()
       try {
         await client.query('BEGIN')
-        for (const f of fixtures) {
-          await client.query(
-            `INSERT INTO projects_decisions (id, tenant_id, plan_id, title, decision_markdown,
-               status, created_at, updated_at)
-             VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
-            [
-              f.id,
-              tenantId,
-              f.planId,
-              f.title,
-              f.decisionMarkdown,
-              f.status,
-              f.createdAt,
-              f.updatedAt,
-            ]
-          )
-        }
-        // Restrict the renumbering to this test's rows: other rows in the
-        // scratch database keep their numbers, so scope the statement.
-        await client.query(
-          backfill.replaceAll(
-            'FROM "projects_decisions") n',
-            `FROM "projects_decisions" WHERE "tenant_id" = '${tenantId}') n`
-          )
+        await client.query(`
+          CREATE TEMP TABLE projects_projects (id text, tenant_id text);
+          CREATE TEMP TABLE projects_runs (id text, tenant_id text, project_id text);
+          CREATE TEMP TABLE projects_plans (id text, tenant_id text, project_id text);
+          CREATE TEMP TABLE projects_plan_phases (id text, tenant_id text, project_id text);
+          CREATE TEMP TABLE projects_decisions (
+            id text, tenant_id text, run_id text, plan_id text, phase_id text,
+            project_id text, number integer, adr_number integer, created_at bigint
+          );
+          CREATE UNIQUE INDEX projects_decisions_plan_number_key
+            ON projects_decisions (plan_id, number) WHERE plan_id IS NOT NULL;
+          CREATE UNIQUE INDEX projects_decisions_project_number_key
+            ON projects_decisions (project_id, number) WHERE plan_id IS NULL;
+          INSERT INTO projects_projects VALUES ('a', 'tenant-a'), ('b', 'tenant-b');
+          INSERT INTO projects_plans VALUES ('plan-a', 'tenant-a', 'a'), ('plan-b', 'tenant-a', 'a');
+          INSERT INTO projects_decisions (id, tenant_id, project_id, plan_id, number, adr_number, created_at)
+            VALUES ('a-adr', 'tenant-a', 'a', NULL, 1, 8, 3),
+                   ('a-first', 'tenant-a', NULL, 'plan-b', 1, NULL, 1),
+                   ('a-second', 'tenant-a', 'a', 'plan-a', 1, NULL, 2),
+                   ('a-duplicate-adr', 'tenant-a', 'a', NULL, 2, 8, 4),
+                   ('b-first', 'tenant-b', 'b', NULL, 1, NULL, 1);
+        `)
+        await client.query(sql.replace(/^BEGIN;\s*|\s*COMMIT;\s*$/g, ''))
+        const decisions = await client.query(
+          'SELECT id, project_id, number, legacy_plan_number FROM projects_decisions ORDER BY id'
         )
-        const { rows } = await client.query(
-          `SELECT id, project_id, number, decided_at FROM projects_decisions
-           WHERE id = ANY($1) ORDER BY id`,
-          [fixtures.map((f) => f.id)]
-        )
-        expect(
-          rows.map((r) => [
-            r.project_id,
-            r.number,
-            r.decided_at === null ? null : String(r.decided_at),
-          ])
-        ).toEqual([
-          [projectId, 1, (old + 500n).toString()],
-          [projectId, 2, null],
-          [projectId, 1, (old + 500n).toString()],
+        expect(decisions.rows).toEqual([
+          { id: 'a-adr', project_id: 'a', number: 8, legacy_plan_number: null },
+          { id: 'a-duplicate-adr', project_id: 'a', number: 11, legacy_plan_number: null },
+          { id: 'a-first', project_id: 'a', number: 9, legacy_plan_number: 1 },
+          { id: 'a-second', project_id: 'a', number: 10, legacy_plan_number: 1 },
+          { id: 'b-first', project_id: 'b', number: 1, legacy_plan_number: null },
+        ])
+        const projects = await client.query('SELECT id, next_decision_number FROM projects_projects ORDER BY id')
+        expect(projects.rows).toEqual([
+          { id: 'a', next_decision_number: 12 },
+          { id: 'b', next_decision_number: 2 },
         ])
       } finally {
         await client.query('ROLLBACK')
@@ -263,7 +236,7 @@ describe.runIf(process.env.PROJECTS_DELIVERY_DB_TESTS === '1')(
       }
     })
 
-    it('concurrent creates in one Plan end with numbers 1-5, none duplicated', async () => {
+    it('allocates across plans under concurrency and does not reuse a deleted number', async () => {
       const planConcurrent = `plan_conc_${suffix}`
       await prisma.plan.create({
         data: {
@@ -277,30 +250,32 @@ describe.runIf(process.env.PROJECTS_DELIVERY_DB_TESTS === '1')(
           updatedAt: at,
         },
       })
-      const creates = Array.from({ length: 5 }, (_, i) =>
+      const create = (i: number) =>
         createDecision({
           id: `impdec_conc_${suffix}_${i}`,
           tenantId,
           projectId,
-          planId: planConcurrent,
+          planId: i % 2 ? planConcurrent : planA,
           runId: null,
           stepId: null,
           title: `Concurrent Decision ${i + 1}`,
           kind: 'decision',
           createdByExecutionId: null,
-          decisionMarkdown: `Decide ${i + 1}`,
-          rationaleMarkdown: 'Because',
+          bodyMarkdown: `Decide ${i + 1}`,
           status: 'proposed',
           revisionAuthor: { userId: null, executionId: null },
           createdAt: at + BigInt(i),
           updatedAt: at + BigInt(i),
         })
-      )
+      const creates = Array.from({ length: 5 }, (_, i) => create(i))
       const results = await Promise.all(creates)
       const numbers = results
         .map((r) => r.number)
         .sort((a, b) => (a ?? 0) - (b ?? 0))
       expect(numbers).toEqual([1, 2, 3, 4, 5])
+      const latest = results.find((row) => row.number === 5)!
+      await prisma.decision.delete({ where: { id: latest.id } })
+      expect((await create(5)).number).toBe(6)
     })
 
     it('upserting the same reference twice keeps one row', async () => {
@@ -311,8 +286,9 @@ describe.runIf(process.env.PROJECTS_DELIVERY_DB_TESTS === '1')(
           tenantId,
           projectId,
           planId: planA,
+          number: 500,
           title: 'Reference Dedup Decision',
-          decisionMarkdown: 'Decide once',
+          bodyMarkdown: 'Decide once',
           createdAt: at,
           updatedAt: at,
         },
@@ -336,6 +312,63 @@ describe.runIf(process.env.PROJECTS_DELIVERY_DB_TESTS === '1')(
       })
       expect(rows).toHaveLength(1)
       expect(rows[0].pinnedRevision).toBe(2)
+    })
+
+    it('lists linked rules, settings, pages and tests and flags them on supersession', async () => {
+      const scope = { tenantId, projectId }
+      const timestamps = { createdAt: at, updatedAt: at }
+      const id = generateId('decision')
+      const replacementId = generateId('decision')
+      await prisma.decision.createMany({ data: [
+        { ...scope, ...timestamps, id, number: 600, title: 'Original default', bodyMarkdown: 'Use the old default.', status: 'accepted' },
+        { ...scope, ...timestamps, id: replacementId, number: 601, title: 'Revised default', bodyMarkdown: 'Use the new default.' },
+      ] })
+      const entity = await prisma.softwareEntity.create({ data: {
+        ...scope, ...timestamps, id: generateId('softwareEntity'), key: 'fee-default',
+        name: 'Fee default', kind: 'setting',
+      } })
+      const statement = await prisma.softwareStatement.create({ data: {
+        ...scope, ...timestamps, id: generateId('softwareStatement'), entityId: entity.id,
+        key: 'fee-guard', kind: 'rule', title: 'Apply the fee', statement: 'Use the default fee.',
+        decisionId: id, reviewedAt: at, reviewedByUserId: 'reviewer',
+      } })
+      const setting = await prisma.softwareSetting.create({ data: {
+        ...scope, ...timestamps, id: generateId('softwareSetting'), entityId: entity.id, valueType: 'boolean', defaultValue: true,
+      } })
+      const binding = await prisma.softwareBinding.create({ data: {
+        tenantId, createdAt: at, id: generateId('softwareBinding'), kind: 'path', locator: 'tests/fees.test.ts', identityKey: 'fee-test'
+      } })
+      const test = await prisma.softwareBindingLink.create({ data: {
+        ...scope, ...timestamps, id: generateId('softwareBindingLink'), bindingId: binding.id,
+        ownerType: 'statement', ownerId: statement.id, role: 'tests', freshness: 'current',
+      } })
+      const page = await prisma.docsPage.create({ data: {
+        ...scope, ...timestamps, id: generateId('docsPage'), key: 'fees', title: 'Fees',
+        mode: 'reference', audience: 'internal', unitStatus: 'verified', publishedRevisionId: 'published',
+      } })
+      const section = await prisma.docsSection.create({ data: {
+        ...scope, ...timestamps, id: generateId('docsSection'), pageId: page.id,
+        key: 'default', title: 'Default', order: 0, owner: 'human',
+      } })
+      for (const [targetType, targetId] of [
+        ['software-setting', setting.id], ['software-setting-default', setting.id], ['doc', page.id],
+      ]) {
+        await upsertDecisionReference({
+          tenantId, decisionId: id, targetType, targetId, targetBlockId: '',
+          relation: 'governs', pinnedRevision: null, provenance: 'native', createdAt: at,
+        })
+      }
+      const references = await listDecisionReferences(tenantId, id)
+      const current = await listDecisionDependents(tenantId, projectId, id, references)
+      expect(current.map(({ type, label }) => [type, label])).toEqual([
+        ['statement', 'Apply the fee'], ['setting', 'Fee default'], ['setting-default', 'Fee default'],
+        ['doc', 'Fees'], ['test', 'tests/fees.test.ts'],
+      ])
+      await updateDecision(id, { status: 'superseded', supersededById: replacementId, updatedAt: at + 1n })
+      const dependents = await listDecisionDependents(tenantId, projectId, id, references)
+      expect(dependents.map(({ status }) => status)).toEqual(Array(5).fill('needs review'))
+      expect((await prisma.docsSection.findUniqueOrThrow({ where: { id: section.id } })).possiblyStale).toBe(true)
+      expect((await prisma.softwareBindingLink.findUniqueOrThrow({ where: { id: test.id } })).freshnessReason).toBe('decision-superseded')
     })
   }
 )

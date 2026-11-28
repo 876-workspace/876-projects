@@ -1,9 +1,10 @@
-import { mkdtemp, rm } from 'node:fs/promises'
+import { chmod, mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { runCli, type CliOutput } from '../cli.js'
 import type { HostEnvironment } from '../env.js'
+import { writeProfilesConfig } from './profiles.js'
 
 const daemonMock = vi.hoisted(() => ({
   createDaemonClient: vi.fn(),
@@ -108,6 +109,16 @@ describe('eight76 delegate CLI', () => {
 
   it('launches through the daemon and prints launched summary', async () => {
     process.env.PROJECTS_EXECUTION_ID = 'agex_parent_root'
+    const binDir = join(tempHome, 'bin')
+    await mkdir(binDir, { recursive: true })
+    await writeFile(join(binDir, 'claude'), '#!/bin/sh\necho "claude 1.0.0"\n')
+    await chmod(join(binDir, 'claude'), 0o755)
+    env = { ...env, pathDirs: [binDir, '/usr/bin'] }
+    await writeProfilesConfig(env, {
+      profiles: {
+        claude: { harness: 'claude', model: 'sonnet' },
+      },
+    })
 
     fakeApi.projects.delivery.delegations.create.mockResolvedValueOnce({
       data: {
@@ -475,5 +486,88 @@ describe('eight76 delegate CLI', () => {
       'Error [projects/auth-required]: Not logged in. Please sign in.',
     ])
     expect(out.errors[0]).not.toContain('\n')
+  })
+
+  it('refuses unknown or invalid profiles before creating an Execution on the API', async () => {
+    process.env.PROJECTS_EXECUTION_ID = 'agex_parent_root'
+    await writeProfilesConfig(env, {
+      profiles: {
+        bad_access: {
+          harness: 'agy',
+          model: 'gemini-4-argon-high',
+          access: 'trusted',
+        },
+      },
+    })
+
+    const missingOut = collector()
+    expect(
+      await runCli(
+        ['delegate', '--task', 'Check profile', '--profile', 'ghost'],
+        env,
+        missingOut
+      )
+    ).toBe(1)
+    expect(missingOut.lines.join('\n')).toContain(
+      'Error [projects/profile-not-found]'
+    )
+    expect(fakeApi.projects.delivery.delegations.create).not.toHaveBeenCalled()
+
+    const badAccessOut = collector()
+    expect(
+      await runCli(
+        ['delegate', '--task', 'Check access', '--profile', 'bad_access'],
+        env,
+        badAccessOut
+      )
+    ).toBe(1)
+    expect(badAccessOut.lines.join('\n')).toContain(
+      'Error [projects/access-unsupported]'
+    )
+    expect(fakeApi.projects.delivery.delegations.create).not.toHaveBeenCalled()
+  })
+
+  it('forwards --worktree to delegation.start', async () => {
+    process.env.PROJECTS_EXECUTION_ID = 'agex_parent_root'
+    fakeApi.projects.delivery.delegations.create.mockResolvedValueOnce({
+      data: {
+        taskId: 'agex_child_wt',
+        executionId: 'agex_child_wt',
+        briefId: 'brief_wt',
+        runId: 'run_cli',
+        status: 'queued',
+        workState: 'none',
+        hasPendingQuestion: false,
+      },
+      error: null,
+    })
+    fakeApi.projects.delivery.briefs.retrieve.mockResolvedValueOnce({
+      data: { id: 'brief_wt', key: 'PRJ-WT', title: 'WT brief' },
+      error: null,
+    })
+    fakeClient.call.mockResolvedValueOnce({
+      ok: true,
+      executionId: 'agex_child_wt',
+      profile: 'claude',
+      state: 'running',
+      warnings: [],
+    })
+
+    const out = collector()
+    expect(
+      await runCli(
+        ['delegate', '--task', 'Isolated task', '--worktree'],
+        env,
+        out
+      )
+    ).toBe(0)
+    expect(fakeClient.call).toHaveBeenCalledWith(
+      'delegation.start',
+      expect.objectContaining({
+        executionId: 'agex_child_wt',
+        worktree: true,
+      }),
+      expect.any(Number)
+    )
   })
 })

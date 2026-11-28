@@ -173,6 +173,25 @@ export function createPlansResource(runtime: Runtime) {
         phaseNoteSchema
       )
     },
+    /** Marks a blocker note resolved; resolving twice keeps the first time. */
+    resolveNote(
+      org: string,
+      project: string,
+      planId: string,
+      phaseId: string,
+      noteId: string,
+      options: RequestOptions = {}
+    ) {
+      return request(
+        runtime,
+        {
+          method: 'POST',
+          path: `${phaseItem(org, project, planId, phaseId)}/notes/${encodeURIComponent(noteId)}/resolve`,
+          signal: options.signal,
+        },
+        z.object({ id: z.string(), resolved: z.literal(true) })
+      )
+    },
     /** Computed on demand from stored records; never persisted. */
     docsDraft(
       org: string,

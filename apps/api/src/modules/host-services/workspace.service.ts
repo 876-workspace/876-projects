@@ -21,6 +21,72 @@ export function membersRetrieveMe(
     .members.retrieveMe(...args)
 }
 
+export function membersUpdate(
+  args: z.output<typeof contracts.membersUpdateArgsSchema>,
+  context: HostContext
+) {
+  return providers.identity
+    .createHostWorkspaceClient(context.accessToken, context.requestId)
+    .members.update(...args)
+}
+
+export function membersDelete(
+  args: z.output<typeof contracts.membersDeleteArgsSchema>,
+  context: HostContext
+) {
+  return providers.identity
+    .createHostWorkspaceClient(context.accessToken, context.requestId)
+    .members.delete(...args)
+}
+
+export function invitesList(
+  args: z.output<typeof contracts.invitesListArgsSchema>,
+  context: HostContext
+) {
+  return providers.identity
+    .createHostWorkspaceClient(context.accessToken, context.requestId)
+    .invites.list(...args)
+}
+
+export function invitesCreate(
+  args: z.output<typeof contracts.invitesCreateArgsSchema>,
+  context: HostContext
+) {
+  return providers.identity
+    .createHostWorkspaceClient(context.accessToken, context.requestId)
+    .invites.create(...args)
+}
+
+export function invitesRevoke(
+  args: z.output<typeof contracts.invitesRevokeArgsSchema>,
+  context: HostContext
+) {
+  return providers.identity
+    .createHostWorkspaceClient(context.accessToken, context.requestId)
+    .invites.revoke(...args)
+}
+
+export async function invitesLink(
+  args: z.output<typeof contracts.invitesLinkArgsSchema>,
+  context: HostContext
+) {
+  const client = providers.identity.createHostWorkspaceClient(
+    context.accessToken,
+    context.requestId
+  )
+  if (!client.invites.link) {
+    return {
+      data: null,
+      error: {
+        code: 'invite/link-unavailable',
+        message:
+          'Rotating an invitation link in place is not supported by the active identity provider.',
+      },
+    }
+  }
+  return client.invites.link(...args)
+}
+
 export function appMembershipsListForMember(
   args: z.output<typeof contracts.appMembershipsListForMemberArgsSchema>,
   context: HostContext

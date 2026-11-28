@@ -153,6 +153,131 @@ export function executionFunctionRoleToAuthority(
   return role === 'orchestrator' ? 'orchestrator' : 'worker'
 }
 
+function normalizeBriefPath(raw: string): string | null {
+  let value = raw.trim().replace(/\\/g, '/')
+  value = value.replace(/\/{2,}/g, '/')
+  while (value.startsWith('./')) value = value.slice(2)
+  if (value === '.') value = ''
+  value = value.replace(/^\/+/, '').replace(/\/+$/, '')
+  const segments = value === '' ? [] : value.split('/')
+  if (segments.some((segment) => segment === '..' || segment === '.')) {
+    return null
+  }
+  return value
+}
+
+function globSegmentMatches(pattern: string, segment: string): boolean {
+  let pi = 0
+  let si = 0
+  let starIdx = -1
+  let matchIdx = 0
+  while (si < segment.length) {
+    if (
+      pi < pattern.length &&
+      (pattern[pi] === '?' || pattern[pi] === segment[si])
+    ) {
+      pi++
+      si++
+    } else if (pi < pattern.length && pattern[pi] === '*') {
+      starIdx = pi
+      matchIdx = si
+      pi++
+    } else if (starIdx !== -1) {
+      pi = starIdx + 1
+      matchIdx++
+      si = matchIdx
+    } else {
+      return false
+    }
+  }
+  while (pi < pattern.length && pattern[pi] === '*') pi++
+  return pi === pattern.length
+}
+
+function globSegmentsMatch(
+  patternSegments: readonly string[],
+  pathSegments: readonly string[]
+): boolean {
+  const memo = new Map<number, boolean>()
+  const stride = pathSegments.length + 1
+  const walk = (pi: number, si: number): boolean => {
+    if (pi === patternSegments.length) return si === pathSegments.length
+    const key = pi * stride + si
+    const cached = memo.get(key)
+    if (cached !== undefined) return cached
+    const token = patternSegments[pi]!
+    let result = false
+    if (token === '**') {
+      result =
+        walk(pi + 1, si) || (si < pathSegments.length && walk(pi, si + 1))
+    } else if (
+      si < pathSegments.length &&
+      globSegmentMatches(token, pathSegments[si]!)
+    ) {
+      result = walk(pi + 1, si + 1)
+    }
+    memo.set(key, result)
+    return result
+  }
+  return walk(0, 0)
+}
+
+/** Whether a workspace-relative path matches a Brief scope/forbidden path spec. */
+export function matchesBriefScopeSpec(
+  rawPath: string,
+  rawSpec: string
+): boolean {
+  const path = normalizeBriefPath(rawPath)
+  const spec = normalizeBriefPath(rawSpec)
+  if (path === null || path === '' || spec === null) return false
+  if (spec === '' || spec === '**') return true
+  let effective = spec
+  let directoryPrefix = false
+  while (effective.endsWith('/**')) {
+    effective = effective.slice(0, -3)
+    directoryPrefix = true
+  }
+  if (effective === '') return true
+  const hasGlob = /[*?]/.test(effective)
+  if (!hasGlob) {
+    return path === effective || path.startsWith(`${effective}/`)
+  }
+  const pathSegments = path.split('/')
+  const specSegments = effective.split('/')
+  if (directoryPrefix) {
+    for (let end = 1; end <= pathSegments.length; end++) {
+      if (globSegmentsMatch(specSegments, pathSegments.slice(0, end))) {
+        return true
+      }
+    }
+    return false
+  }
+  return globSegmentsMatch(specSegments, pathSegments)
+}
+
+/**
+ * Whether a repository path is allowed by a Brief's `scopePaths` and
+ * `forbiddenPaths`. Forbidden entries always win; an empty `scopePaths` list
+ * allows no path (fail closed), so a Brief that needs project-wide access must
+ * say so with an explicit scope entry.
+ */
+export function isPathWithinBriefScope(
+  rawPath: string,
+  scope: {
+    scopePaths?: readonly string[]
+    forbiddenPaths?: readonly string[]
+  }
+): boolean {
+  const normalized = normalizeBriefPath(rawPath)
+  if (normalized === null || normalized === '') return false
+  const forbidden = scope.forbiddenPaths ?? []
+  if (forbidden.some((spec) => matchesBriefScopeSpec(normalized, spec))) {
+    return false
+  }
+  const allowed = scope.scopePaths ?? []
+  return allowed.some((spec) => matchesBriefScopeSpec(normalized, spec))
+}
+
 export type McpToolProfile =
   'full' | 'orchestrator' | 'worker' | 'minimal' | 'reader'
 

@@ -1,0 +1,7 @@
+# Fix the Phase 3 review findings
+
+Read `plans/software-understanding/reports/review-phase3.md` in full. Fix every Blocker (1 to 6) and Should fix 7 to 12 and 14 in /root/projects/876-projects (branch feature/software-understanding), editing only what each finding names. Rules: no compatibility shims, no version fields, no deleting or weakening tests (restore the tests the review says were deleted; add tests for each fix, including a non-member and a viewer on the new routes, and private-project reads through docs). Findings 13 (leftover Phase 3 work) are out of scope except fixing `cli/src/plans.ts` to read `bodyMarkdown` and the `'superseded'` reference in `delivery.decision-insights.ts`.
+
+Guidance: for blocker 1 reuse the existing permission pattern (`docs.maintain` via the docs approval actor or `permission` on `requireInternalKeyOrSession`); reads need project read access, writes need a maintain permission and a project role above viewer. For blocker 5 choose SET NULL or CASCADE per column to match the old behaviour. For blocker 6 add `p.run_id = b.run_id`, keep continuation notes for every folded Brief, map `canceled` explicitly, and use OR REPLACE and IF EXISTS.
+
+Do not run migrations against any real database, do not commit or push, start no dev servers. Run only the scoped suites for the files you touch, `--maxWorkers=1`, one at a time. Write `plans/software-understanding/reports/fix-phase3-review-report.md`: per finding, fixed or not, with the test that proves it, and the exact commands and results observed. Say plainly what you did not do.

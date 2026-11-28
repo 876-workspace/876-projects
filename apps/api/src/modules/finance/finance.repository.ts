@@ -103,7 +103,12 @@ export async function upsertBilling(
   params: UpsertBillingParams
 ): Promise<ProjectBillingRow> {
   const row = await prisma.projectBilling.upsert({
-    where: { projectId: params.projectId },
+    where: {
+      tenantId_projectId: {
+        tenantId: params.tenantId,
+        projectId: params.projectId,
+      },
+    },
     create: { ...params },
     update: {
       billingMethod: params.billingMethod,

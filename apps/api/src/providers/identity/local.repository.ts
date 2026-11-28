@@ -55,6 +55,22 @@ export const localIdentityRepository = {
       include: { user: true, organization: true },
       orderBy: { id: 'asc' },
     }),
+  membershipById: async (organizationId: string, id: string) =>
+    (await db()).localMembership.findFirst({
+      where: { organizationId, id },
+      include: { user: true, organization: true },
+    }),
+  updateMembershipRole: async (
+    id: string,
+    data: { role: string; memberType: string }
+  ) =>
+    (await db()).localMembership.update({
+      where: { id },
+      data,
+      include: { user: true, organization: true },
+    }),
+  deleteMembership: async (id: string) =>
+    (await db()).localMembership.delete({ where: { id } }),
   modules: async (organizationId: string) =>
     (await db()).localModule.findMany({
       where: { organizationId, enabled: true },

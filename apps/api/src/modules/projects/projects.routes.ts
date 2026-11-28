@@ -3,12 +3,31 @@ import { Router } from 'express'
 import { requireInternalKey } from '../../http/internal-auth.js'
 import { requireModules } from '../../http/module-access.js'
 import { requireInternalKeyOrSession } from '../../http/session-auth.js'
+import {
+  attachOrganizationProjectScope,
+  requireProjectAccess,
+  requireProjectAccessByMethod,
+  requireProjectAccessVia,
+} from '../software/project-access.js'
+import * as tenants from '../tenants/index.js'
 import * as baselinesController from './baselines.controller.js'
+import * as baselinesRepository from './baselines.repository.js'
 import * as dependenciesController from './project-dependencies.controller.js'
 import * as ganttController from './gantt.controller.js'
 import * as controller from './projects.controller.js'
 import { createProjectTeamsRouter } from '../teams/project-teams.routes.js'
 import { createProjectCollaboratorsRouter } from '../teams/project-collaborators.routes.js'
+
+async function projectIdForBaseline(
+  req: { params: Record<string, string | string[] | undefined> },
+  organizationId: string
+): Promise<string | null> {
+  const tenant = await tenants.resolveTenant(organizationId)
+  if (!tenant) return null
+  const baselineId = String(req.params.baselineId ?? '')
+  const row = await baselinesRepository.retrieveBaseline(tenant.id, baselineId)
+  return row?.projectId ?? null
+}
 
 export function createProjectsRouter(): Router {
   const router = Router({ mergeParams: true })
@@ -20,13 +39,17 @@ export function createProjectsRouter(): Router {
       module: 'projects',
       permission: 'projects.view',
     }),
+    attachOrganizationProjectScope(),
     controller.list
   )
   router.use('/:projectId/teams', createProjectTeamsRouter())
   router.use('/:projectId/collaborators', createProjectCollaboratorsRouter())
   router.post(
     '/',
-    [requireInternalKey, requireModules('projects')],
+    requireInternalKeyOrSession({
+      module: 'projects',
+      permission: 'projects.create',
+    }),
     controller.create
   )
   router.post(
@@ -36,12 +59,20 @@ export function createProjectsRouter(): Router {
   )
   router.get(
     '/baselines/:baselineId',
-    [requireInternalKey, requireModules('projects')],
+    [
+      requireInternalKey,
+      requireModules('projects'),
+      requireProjectAccessVia(projectIdForBaseline, 'read'),
+    ],
     baselinesController.retrieveBaseline
   )
   router.delete(
     '/baselines/:baselineId',
-    [requireInternalKey, requireModules('projects')],
+    [
+      requireInternalKey,
+      requireModules('projects'),
+      requireProjectAccessVia(projectIdForBaseline, 'write'),
+    ],
     baselinesController.removeBaseline
   )
   router.get(
@@ -51,6 +82,7 @@ export function createProjectsRouter(): Router {
       module: 'projects',
       permission: 'projects.view',
     }),
+    requireProjectAccess('read'),
     controller.retrieve
   )
   router.get(
@@ -59,6 +91,7 @@ export function createProjectsRouter(): Router {
       module: 'projects',
       permission: 'projects.view',
     }),
+    requireProjectAccess('read'),
     controller.overview
   )
   router.get(
@@ -67,6 +100,7 @@ export function createProjectsRouter(): Router {
       module: 'delivery',
       permission: 'projects.view',
     }),
+    requireProjectAccess('read'),
     controller.runsRollup
   )
   router.get(
@@ -75,6 +109,7 @@ export function createProjectsRouter(): Router {
       module: 'delivery',
       permission: 'projects.view',
     }),
+    requireProjectAccess('read'),
     controller.verificationRollup
   )
   router.get(
@@ -83,6 +118,7 @@ export function createProjectsRouter(): Router {
       module: 'projects',
       permission: 'projects.view',
     }),
+    requireProjectAccess('read'),
     controller.progress
   )
   router.get(
@@ -91,6 +127,7 @@ export function createProjectsRouter(): Router {
       module: 'projects',
       permission: 'projects.view',
     }),
+    requireProjectAccess('read'),
     controller.progressHistory
   )
   router.get(
@@ -99,6 +136,7 @@ export function createProjectsRouter(): Router {
       module: 'projects',
       permission: 'projects.view',
     }),
+    requireProjectAccess('read'),
     controller.progressDrilldown
   )
   router.get(
@@ -107,6 +145,7 @@ export function createProjectsRouter(): Router {
       module: 'projects',
       permission: 'projects.view',
     }),
+    requireProjectAccess('read'),
     controller.listLabels
   )
   router.put(
@@ -115,6 +154,7 @@ export function createProjectsRouter(): Router {
       module: 'projects',
       permission: 'projects.edit',
     }),
+    requireProjectAccess('write'),
     controller.setLabels
   )
   router.get(
@@ -123,6 +163,7 @@ export function createProjectsRouter(): Router {
       module: 'projects',
       permission: 'projects.view',
     }),
+    requireProjectAccess('read'),
     dependenciesController.listDependencies
   )
   router.post(
@@ -131,6 +172,7 @@ export function createProjectsRouter(): Router {
       module: 'projects',
       permission: 'projects.edit',
     }),
+    requireProjectAccess('write'),
     dependenciesController.addDependency
   )
   router.delete(
@@ -139,51 +181,88 @@ export function createProjectsRouter(): Router {
       module: 'projects',
       permission: 'projects.edit',
     }),
+    requireProjectAccess('write'),
     dependenciesController.removeDependency
   )
   router.patch(
     '/:projectId',
-    [requireInternalKey, requireModules('projects')],
+    [
+      requireInternalKey,
+      requireModules('projects'),
+      requireProjectAccess('write'),
+    ],
     controller.update
   )
   router.delete(
     '/:projectId',
-    [requireInternalKey, requireModules('projects')],
+    [
+      requireInternalKey,
+      requireModules('projects'),
+      requireProjectAccess('write'),
+    ],
     controller.remove
   )
   router.get(
     '/:projectId/members',
-    [requireInternalKey, requireModules('projects')],
+    [
+      requireInternalKey,
+      requireModules('projects'),
+      requireProjectAccess('read'),
+    ],
     controller.listMembers
   )
   router.post(
     '/:projectId/members',
-    [requireInternalKey, requireModules('projects')],
+    [
+      requireInternalKey,
+      requireModules('projects'),
+      requireProjectAccess('write'),
+    ],
     controller.addMember
   )
   router.delete(
     '/:projectId/members/:userId',
-    [requireInternalKey, requireModules('projects')],
+    [
+      requireInternalKey,
+      requireModules('projects'),
+      requireProjectAccess('write'),
+    ],
     controller.removeMember
   )
   router.get(
     '/:projectId/gantt',
-    [requireInternalKey, requireModules('projects')],
+    [
+      requireInternalKey,
+      requireModules('projects'),
+      requireProjectAccess('read'),
+    ],
     ganttController.getGantt
   )
   router.get(
     '/:projectId/baselines',
-    [requireInternalKey, requireModules('projects')],
+    [
+      requireInternalKey,
+      requireModules('projects'),
+      requireProjectAccess('read'),
+    ],
     baselinesController.listBaselines
   )
   router.post(
     '/:projectId/baselines',
-    [requireInternalKey, requireModules('projects')],
+    [
+      requireInternalKey,
+      requireModules('projects'),
+      requireProjectAccess('write'),
+    ],
     baselinesController.createBaseline
   )
   router.get(
     '/:projectId/baselines/:baselineId/comparison',
-    [requireInternalKey, requireModules('projects')],
+    [
+      requireInternalKey,
+      requireModules('projects'),
+      requireProjectAccessByMethod,
+    ],
     baselinesController.compareBaseline
   )
 

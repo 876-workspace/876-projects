@@ -15,7 +15,6 @@ model ProjectDependency {
   blockedByProject Project @relation("ProjectBlockedBy", fields: [tenantId, blockedByProjectId], references: [tenantId, id], onDelete: Cascade)
 
   @@unique([tenantId, projectId, blockedByProjectId], map: "projects_project_dependencies_unique")
-  @@index([tenantId, projectId])
   @@index([tenantId, blockedByProjectId])
   @@map("projects_project_dependencies")
 }

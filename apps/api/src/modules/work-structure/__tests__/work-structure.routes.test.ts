@@ -736,12 +736,110 @@ describe('goal routes', () => {
     for (const parentGoalId of [parent.id, null]) {
       const { status, body } = await requestJson('PATCH', `${ORG}/goals/${goalRow.id}`, {
         parentGoalId,
-        summary: 'A plain-language summary',
+        summary: '  A plain-language summary  ',
       })
 
       expect(status).toBe(200)
       expect(body.data).toMatchObject({ parentGoalId, summary: 'A plain-language summary' })
     }
+  })
+
+  it('clones a goal with its summary preserved', async () => {
+    const storedGoals = new Map<string, Record<string, unknown>>([
+      [
+        goalRow.id,
+        {
+          ...goalRow,
+          summary: 'Ship the first release to pilot customers',
+          description: 'Full rollout details',
+        },
+      ],
+    ])
+    repository.retrieveGoal.mockImplementation(async (tenantId, id) => {
+      const match = storedGoals.get(id)
+      return match && match.tenantId === tenantId ? match : null
+    })
+    repository.createGoal.mockImplementation(async (data) => {
+      const created = {
+        description: null,
+        summary: null,
+        ownerUserId: null,
+        status: 'open',
+        startDate: null,
+        targetDate: null,
+        completedAt: null,
+        position: 0,
+        deletedAt: null,
+        ...data,
+      }
+      storedGoals.set(created.id, created)
+      return created
+    })
+    repository.updateGoal.mockImplementation(async (tenantId, id, patch) => {
+      const existing = storedGoals.get(id)
+      const updated = { ...(existing ?? goalRow), ...patch, tenantId }
+      storedGoals.set(id, updated)
+      return updated
+    })
+    goalDetailsRepo.listGoalCustomFieldValues.mockResolvedValue([])
+
+    const { status, body } = await requestJson(
+      'POST',
+      `${ORG}/goals/${goalRow.id}/clone`,
+      { key: 'v2', name: 'Version 2' }
+    )
+
+    expect(status).toBe(201)
+    expect(repository.createGoal).toHaveBeenCalledWith(
+      expect.objectContaining({
+        key: 'v2',
+        name: 'Version 2',
+        summary: 'Ship the first release to pilot customers',
+        description: 'Full rollout details',
+      })
+    )
+    expect(body.data).toMatchObject({
+      key: 'v2',
+      name: 'Version 2',
+      summary: 'Ship the first release to pilot customers',
+    })
+  })
+
+  it('prevents a second organization from reading, updating, or cloning another organization goal', async () => {
+    const otherTenant = { id: 'prjten_2', organizationId: 'org_2' }
+    tenants.resolveTenant.mockImplementation(async (orgId: string) =>
+      orgId === 'org_2' ? otherTenant : tenant
+    )
+    repository.retrieveGoal.mockImplementation(async (tenantId, id) =>
+      tenantId === tenant.id && id === goalRow.id
+        ? { ...goalRow, summary: 'Org 1 private summary' }
+        : null
+    )
+
+    const readRes = await requestJson(
+      'GET',
+      `/v1/organizations/org_2/goals/${goalRow.id}`
+    )
+    expect(readRes.status).toBe(404)
+    expect(readRes.body.error.code).toBe('projects/goal-not-found')
+
+    const patchRes = await requestJson(
+      'PATCH',
+      `/v1/organizations/org_2/goals/${goalRow.id}`,
+      { summary: 'Tampered summary' }
+    )
+    expect(patchRes.status).toBe(404)
+    expect(patchRes.body.error.code).toBe('projects/goal-not-found')
+
+    const cloneRes = await requestJson(
+      'POST',
+      `/v1/organizations/org_2/goals/${goalRow.id}/clone`,
+      { key: 'stolen', name: 'Stolen' }
+    )
+    expect(cloneRes.status).toBe(404)
+    expect(cloneRes.body.error.code).toBe('projects/goal-not-found')
+    expect(repository.updateGoal).not.toHaveBeenCalled()
+    expect(repository.createGoal).not.toHaveBeenCalled()
   })
 
   it.each([['itself', goalRow.id], ['another Goal while it has children', 'ms_parent']])(

@@ -1,0 +1,96 @@
+{
+  "project": "INV",
+  "units": [
+    {
+      "unitKey": "endpoint:billing/void-credit-note",
+      "kind": "endpoint",
+      "title": "Void a credit note",
+      "summary": "Permanently void an issued Open or Closed credit note with zero refunds, reversing allocations, journals, balances, and share links.",
+      "fields": {
+        "sidebarLabel": "Void a credit note",
+        "method": "POST",
+        "path": "/api/v1/credit-notes/:creditNoteId/void",
+        "auth": "Requires an authenticated organization session with credit-note void permission and the Credit Notes module enabled.",
+        "permissions": [
+          "credit-notes:void"
+        ],
+        "dataScope": "Permanently voids one issued credit note belonging to the authenticated organization.",
+        "params": [
+          {
+            "name": "creditNoteId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": "none",
+            "description": "Opaque identifier of the Open or Closed credit note to void."
+          }
+        ],
+        "requestBody": "Empty JSON object {} (optional; defaults to {}).",
+        "responses": {
+          "200": "Voided CreditNote object with status VOID and balanceAmount 0 wrapped in { data, error: null }."
+        },
+        "errors": [
+          "401 auth/unauthenticated — No valid session was provided.",
+          "403 auth/forbidden — The caller lacks credit-notes:void or the Credit Notes module is disabled.",
+          "404 credit_note/not-found — The credit note does not exist in the active organization.",
+          "409 credit_note/invalid-state — The credit note is Draft, Pending approval, or already Void, has one or more refunds, falls in a closed accounting period (issue date or today), or hit a concurrent update."
+        ],
+        "sideEffects": [
+          "Marks active invoice allocations reversed and restores affected invoice amounts due and credited amounts.",
+          "Posts a reversing general ledger journal entry mirroring the issued entry and writes a CREDIT_NOTE_VOIDED debit to the customer ledger.",
+          "Removes remaining unused credit, restores outstanding receivables for reversed allocations, revokes all active customer share links, and logs billing.credit_note.voided."
+        ],
+        "example": "POST /api/v1/credit-notes/cn_01J9A4K2M8N5P7Q3R6S9/void with {} returns HTTP 200 with status VOID.",
+        "audience": "public"
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "Send a `POST` request with `{}` to `/api/v1/credit-notes/:creditNoteId/void`. Voiding is permanent and not idempotent; repeating the call returns HTTP 409."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "Pass `creditNoteId` in the URL path. Send an empty object `{}` or omit the request body."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns HTTP `200` with the voided `CreditNote` object (`status: \"VOID\"`, `balanceAmount: \"0\"`, `voidedAt` set, and `allocations` cleared)."
+        },
+        {
+          "heading": "Errors",
+          "markdown": "| HTTP status | Error code | Retryable | When it happens |\n|---|---|---|---|\n| `401` | `auth/unauthenticated` | No | No valid session accompanied the request. |\n| `403` | `auth/forbidden` | No | The caller lacks void permission or the Credit Notes module is disabled. |\n| `404` | `credit_note/not-found` | No | The credit note does not exist in the active organization. |\n| `409` | `credit_note/invalid-state` | No | The credit note is unissued (Draft or Pending approval), already Void, has recorded refunds, falls in a closed issue or current period, or hit a concurrent balance change. |"
+        },
+        {
+          "heading": "Side effects",
+          "markdown": "Reverses all active allocations, posts a reversing journal entry, writes a void debit to the customer ledger, adjusts customer unused credit and outstanding receivables, revokes customer share links, and records `billing.credit_note.voided`. Both the original issue date and today must sit in open accounting periods."
+        },
+        {
+          "heading": "Example",
+          "markdown": "```bash\ncurl -X POST \"https://billing.example.test/api/v1/credit-notes/cn_01J9A4K2M8N5P7Q3R6S9/void\" \\\n  -H \"Authorization: Bearer <YOUR_SESSION_TOKEN>\" \\\n  -H \"Content-Type: application/json\" \\\n  -d '{}'\n```\n\n```json\n{\n  \"data\": {\n    \"object\": \"credit_note\",\n    \"id\": \"cn_01J9A4K2M8N5P7Q3R6S9\",\n    \"number\": \"CN-000018\",\n    \"status\": \"VOID\",\n    \"balanceAmount\": \"0\",\n    \"voidedAt\": 1788912000\n  },\n  \"error\": null\n}\n```"
+        },
+        {
+          "heading": "See also",
+          "markdown": "- **Credit note lifecycle**: Exact accounting reversals performed on void.\n- **Apply, refund, and void credit notes**: Accounting period checks and refund rules.\n- **Credit notes known limitations**: Known invoice-status recalculation issue on void."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json"
+        },
+        {
+          "path": "apps/billing-api/src/modules/documents/documents.routes.ts"
+        },
+        {
+          "path": "apps/billing-api/src/modules/documents/credit-notes.docs.ts"
+        },
+        {
+          "path": "apps/billing-api/src/modules/documents/repositories/credit-notes/void.ts"
+        },
+        {
+          "path": "apps/billing-api/src/modules/documents/repositories/credit-notes/shared.ts"
+        }
+      ],
+      "confidence": "observed"
+    }
+  ]
+}

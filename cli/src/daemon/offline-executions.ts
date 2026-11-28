@@ -220,7 +220,7 @@ async function syncExecution(
         projectsRequestDeadline()
       )
       if (brief.error) return brief.error
-      targetRun = brief.data.runId
+      targetRun = brief.data.runId ?? undefined
     }
     if (!targetRun)
       return {

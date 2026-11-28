@@ -8,6 +8,7 @@ const { tenantsMod, repo, issueAuth } = vi.hoisted(() => ({
   issueAuth: { canReadIssueForRequest: vi.fn() },
   repo: {
     subjectReadable: vi.fn(),
+    subjectProjectId: vi.fn(),
     commentIssueId: vi.fn(),
     listForSubjects: vi.fn(),
     setReaction: vi.fn(),
@@ -62,6 +63,7 @@ beforeEach(() => {
   vi.resetAllMocks()
   tenantsMod.resolveTenant.mockResolvedValue({ id: 'ten_a' })
   repo.subjectReadable.mockResolvedValue(true)
+  repo.subjectProjectId.mockResolvedValue(null)
   repo.commentIssueId.mockResolvedValue('iss_1')
   issueAuth.canReadIssueForRequest.mockResolvedValue(true)
   repo.listForSubjects.mockResolvedValue([])

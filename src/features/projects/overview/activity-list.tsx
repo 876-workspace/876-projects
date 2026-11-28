@@ -1,4 +1,9 @@
 import type { ProjectOverview } from '@876/projects/contracts'
+import {
+  resolveActivityAgentIcon,
+  type ActivityAgentIdentity,
+} from '@/features/projects/activity-agent'
+import { ActivityAgentMark } from '@/features/projects/components/activity-agent-mark'
 
 import {
   formatAge,
@@ -10,10 +15,12 @@ import {
 export function ActivityList({
   events,
   memberLabels,
+  agentActors = {},
   now,
 }: {
   events: ProjectOverview['recentActivity']
   memberLabels: Readonly<Record<string, string>>
+  agentActors?: Readonly<Record<string, ActivityAgentIdentity>>
   now: number
 }) {
   return (
@@ -29,13 +36,32 @@ export function ActivityList({
               event.actorId,
               memberLabels
             )
+            const agentActor =
+              actor.kind === 'Agent' && event.actorId
+                ? agentActors[event.actorId]
+                : undefined
+            const agentMark =
+              actor.kind === 'Agent'
+                ? resolveActivityAgentIcon({
+                    actor: agentActor,
+                    label: agentActor?.label ?? actor.name,
+                  })
+                : null
             return (
               <li key={event.id} className="text-small">
-                <span className="font-medium">
-                  {actor.name}
-                  <span className="text-fg-muted text-caption font-normal">
-                    {' '}
-                    ({actor.kind})
+                <span className="inline-flex items-center gap-1.5 font-medium">
+                  {agentMark ? (
+                    <ActivityAgentMark
+                      iconKey={agentMark.iconKey}
+                      name={agentMark.iconName}
+                    />
+                  ) : null}
+                  <span>
+                    {agentActor?.label ?? actor.name}
+                    <span className="text-fg-muted text-caption font-normal">
+                      {' '}
+                      ({actor.kind})
+                    </span>
                   </span>
                 </span>{' '}
                 {describeActivity(event.eventType)}

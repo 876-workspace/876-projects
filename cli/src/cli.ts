@@ -42,6 +42,7 @@ import {
 } from '@876/projects/agent-daemon'
 import { isProjectsApiUnavailable, quotaCheckIn, type DelegationRole } from '@876/projects'
 import { commandRun } from './daemon/run-command.js'
+import { daemonHeadroom, formatHeadroomLine } from './integration/headroom.js'
 import { commandRunFinalize } from './run-finalize.js'
 import { commandResume } from './daemon/resume-command.js'
 import { connectT3 } from './daemon/runtimes/t3-connect.js'
@@ -56,6 +57,7 @@ import {
 import { daemonEntryOf } from './daemon/hook.js'
 import { buildNativeWorkerCommand } from './native-worker-command.js'
 import {
+  checkLocalProfileBeforeLaunch,
   PREFLIGHT_ERROR_CODES,
   runPreflight,
   validateHarnessModel,
@@ -63,6 +65,8 @@ import {
   type PreflightResult,
 } from './daemon/preflight.js'
 import { commandGuidance } from './guidance-archive.js'
+import { commandKnowledge } from './knowledge-sync.js'
+import { commandSoftware } from './software-sync.js'
 import { recordCommitCommand } from './commits.js'
 import {
   plansExportCommand,
@@ -216,6 +220,7 @@ async function commandDoctor(
     apiBaseUrl,
   })
   const hasProblems = problems.length > 0 || buildCurrency.stale
+  const headroom = await daemonHeadroom(env, process.env)
   if (json) {
     out.log(
       JSON.stringify(
@@ -223,6 +228,7 @@ async function commandDoctor(
           runtime: provenance,
           canonical: CANONICAL_PROJECTS_MCP,
           mcpBuild: buildCurrency,
+          headroom,
           detections,
           problems: [
             ...problems.map((detection) => detection.id),
@@ -262,6 +268,7 @@ async function commandDoctor(
   if (buildCurrency.warning) {
     out.log(`Warning: ${buildCurrency.warning}`)
   }
+  out.log(formatHeadroomLine(headroom))
   out.log('')
   out.log(
     `Canonical server: ${CANONICAL_PROJECTS_MCP.name} (${CANONICAL_PROJECTS_MCP.transport}: ${CANONICAL_PROJECTS_MCP.command} ${CANONICAL_PROJECTS_MCP.args.join(' ')})`
@@ -368,7 +375,7 @@ async function commandEnsure(
 
 function usage(out: CliOutput): number {
   out.log(
-    'Usage: eight76 <login|connect|setup|doctor|hook|mcp|daemon|fleet|heavy|wait|children|cancel|profiles|accounts|delegate|run|usage|resume|t3|guidance|commits|plans|release|deploy|routing|policy|repos|projects|labels|catalog>'
+    'Usage: eight76 <login|connect|setup|doctor|hook|mcp|daemon|fleet|heavy|wait|children|cancel|profiles|accounts|delegate|run|usage|resume|t3|guidance|knowledge|software|commits|plans|release|deploy|routing|policy|repos|projects|labels|catalog>'
   )
   out.log('       eight76 connect [--url <origin>] [--device]')
   out.log('       eight76 login --org <id> [--project <key>] [--url <origin>]')
@@ -414,6 +421,12 @@ function usage(out: CliOutput): number {
   )
   out.log(
     "       guidance import-repo --project <id|key> [--repo <path>]   Archive this repository's agent instructions in 876"
+  )
+  out.log(
+    '       knowledge sync [--repo <path>] [--branch <ref>] [--project <id|key>] [--split-from <repo>]   Sync ADRs and glossaries from the default branch to 876'
+  )
+  out.log(
+    '       software sync [--repo <path>] [--branch <ref>] [--project <id|key>] [--dry-run] [--json]   Discover and sync the software catalog from the default branch'
   )
   out.log(
     "       commits record [<sha>] --run <runId>   Record a commit's files for attribution"
@@ -668,7 +681,10 @@ export async function commandProfiles(
 
   if (subcommand === 'check') {
     const isJson = rest.includes('--json')
-    const name = rest[0] && !rest[0].startsWith('--') ? rest[0] : undefined
+    const checkCwd = flagValue(rest, '--cwd')
+    const name = rest.find(
+      (arg, index) => !arg.startsWith('--') && rest[index - 1] !== '--cwd'
+    )
     const config = await readProfilesConfig(env)
 
     if (name) {
@@ -683,6 +699,7 @@ export async function commandProfiles(
       const result = await runPreflight({
         profile,
         profileName: name,
+        cwd: checkCwd,
         env,
       })
       if (isJson) {
@@ -692,6 +709,7 @@ export async function commandProfiles(
         if (accountWarning) out.log(accountWarning)
         if (result.ok) {
           out.log(`Profile "${name}": OK`)
+          if (result.warning) out.log(`  ${result.warning}`)
         } else {
           out.log(
             `Profile "${name}": FAILED [${result.code}] - ${result.message}`
@@ -718,6 +736,7 @@ export async function commandProfiles(
       const res = await runPreflight({
         profile: pEntry,
         profileName: pName,
+        cwd: checkCwd,
         env,
       })
       results[pName] = res
@@ -727,6 +746,7 @@ export async function commandProfiles(
         if (accountWarning) out.log(`Profile "${pName}": ${accountWarning}`)
         if (res.ok) {
           out.log(`Profile "${pName}": OK`)
+          if (res.warning) out.log(`  ${res.warning}`)
         } else {
           out.log(`Profile "${pName}": FAILED [${res.code}] - ${res.message}`)
         }
@@ -752,7 +772,7 @@ export async function commandDelegate(
   const brief = flagValue(args, '--brief')
   if (!task && !brief) {
     out.log(
-      'Usage: eight76 delegate --task <text>|--brief <id> [--parent <id>] [--role] [--profile|--harness --model --effort] [--cwd] [--scope <glob>…] [--forbid <glob>…] [--after <id>…] [--allow-open-decisions] [--max-runtime <ms>] [--wait [--timeout <ms>]] [--install] [--json]'
+      'Usage: eight76 delegate --task <text>|--brief <id> [--parent <id>] [--role] [--profile|--harness --model --effort] [--cwd] [--worktree] [--scope <glob>…] [--forbid <glob>…] [--after <id>…] [--allow-open-decisions] [--max-runtime <ms>] [--wait [--timeout <ms>]] [--install] [--json]'
     )
     return 2
   }
@@ -763,6 +783,7 @@ export async function commandDelegate(
   const model = flagValue(args, '--model')
   const effort = flagValue(args, '--effort')
   const cwd = flagValue(args, '--cwd') ?? process.cwd()
+  const worktree = args.includes('--worktree')
   const scopePaths = flagValues(args, '--scope')
   const forbiddenPaths = flagValues(args, '--forbid')
   const after = flagValues(args, '--after')
@@ -818,6 +839,7 @@ export async function commandDelegate(
       request,
       json,
       install,
+      worktree,
       maxRuntimeMs,
       ...(wait ? { waitMs: timeoutMs } : {}),
     })
@@ -829,6 +851,35 @@ export async function commandDelegate(
     out.log(message)
     if (json) emitCliError(out, message)
     return 2
+  }
+  if (target?.profile || target?.harness) {
+    const profileCheck = await checkLocalProfileBeforeLaunch({
+      env,
+      cwd,
+      target,
+      checkBinary: Boolean(target.profile),
+      checkAuth: Boolean(target.profile),
+    })
+    if (!profileCheck.ok) {
+      const code =
+        (profileCheck.code && PREFLIGHT_ERROR_CODES[profileCheck.code]) ??
+        profileCheck.code ??
+        'projects/startup-failed'
+      const line = `Error [${code}]: ${profileCheck.message || 'Profile check failed.'}`
+      if (json) {
+        out.log(
+          JSON.stringify(
+            { ok: false, code, error: profileCheck.message },
+            null,
+            2
+          )
+        )
+        emitCliError(out, line)
+      } else {
+        out.log(line)
+      }
+      return 1
+    }
   }
   const createdRes = await api.projects.delivery.delegations.create(
     api.organizationId,
@@ -925,6 +976,7 @@ export async function commandDelegate(
         executionId: created.executionId,
         cwd,
         install,
+        ...(worktree ? { worktree: true } : {}),
         maxRuntimeMs,
       },
       DELEGATION_START_TIMEOUT_MS
@@ -976,7 +1028,7 @@ export async function commandDelegate(
   const summary =
     startResult.state === 'running'
       ? `Started ${pName} (${hName}, ${mName}) on Brief ${briefKey} as task ${created.taskId}. You will get a notice when it finishes; check projects_read resource delegation before reporting its state.`
-      : `Queued task ${created.taskId} on Brief ${briefKey}: waiting for admission. It starts automatically; you will get a notice.`
+      : `Queued task ${created.taskId} on Brief ${briefKey}: ${startResult.queuedReason ?? 'waiting for admission'}. It starts automatically; you will get a notice.`
 
   const quota = await readQuota()
   if (json) {
@@ -1161,6 +1213,20 @@ export async function runCli(
   }
   if (group === 'guidance') {
     return commandGuidance(
+      env,
+      out,
+      [command, ...rest].filter((a): a is string => a !== undefined)
+    )
+  }
+  if (group === 'knowledge') {
+    return commandKnowledge(
+      env,
+      out,
+      [command, ...rest].filter((a): a is string => a !== undefined)
+    )
+  }
+  if (group === 'software') {
+    return commandSoftware(
       env,
       out,
       [command, ...rest].filter((a): a is string => a !== undefined)

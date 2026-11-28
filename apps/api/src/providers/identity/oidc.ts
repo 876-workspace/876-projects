@@ -1,15 +1,12 @@
-import {
-  createHash,
-  randomBytes,
-  randomUUID,
-  timingSafeEqual,
-} from 'node:crypto'
+import { generateId as generateCoreId } from '@876/projects/shared/core/lib/id/index'
+import { createHash, randomBytes, timingSafeEqual } from 'node:crypto'
 import { SignJWT, createRemoteJWKSet, jwtVerify } from 'jose'
 import {
   oidcConfiguration,
   type OidcConfiguration,
 } from '../../configuration/authentication.js'
 import { PROJECTS_PRODUCT_MANIFEST } from '@876/projects/product'
+import { generateId } from '../../platform/ids.js'
 import { createLocalSession } from './local-auth.js'
 import { localSigningKey } from './local-signing.js'
 import { localIdentityRepository as repository } from './local.repository.js'
@@ -255,14 +252,14 @@ async function resolveUser(
   const user =
     (await repository.userByEmail(identity.email)) ??
     (await repository.createUser({
-      id: `user_${randomUUID()}`,
+      id: generateCoreId('user'),
       email: identity.email,
       name: identity.name,
       // Not a valid scrypt hash, so password sign-in can never succeed for this account.
       passwordHash: '!oidc',
     }))
   await repository.linkExternalIdentity({
-    id: `ext_${randomUUID()}`,
+    id: generateId('localExternalIdentity'),
     issuer: identity.issuer,
     subject: identity.subject,
     userId: user.id,
@@ -288,7 +285,7 @@ async function resolveOrganization(
   if (!organization?.active)
     throw new OidcError('no-organization', 'Unknown organization.')
   await repository.createMembership({
-    id: `mem_${randomUUID()}`,
+    id: generateCoreId('membership'),
     organizationId: preferred,
     userId,
     role: config.defaultRole,

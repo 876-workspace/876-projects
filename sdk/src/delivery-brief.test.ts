@@ -50,14 +50,12 @@ function briefInput(overrides: Partial<BriefInput> = {}) {
     decisions: [
       {
         title: 'Use BigInt timestamps',
-        decisionMarkdown: 'Unix seconds as BigInt.',
-        rationaleMarkdown: 'Matches app conventions.',
+        bodyMarkdown: 'Unix seconds as BigInt.',
         status: 'accepted',
       },
       {
         title: 'Draft idea',
-        decisionMarkdown: 'Not yet agreed.',
-        rationaleMarkdown: '',
+        bodyMarkdown: 'Not yet agreed.',
         status: 'proposed',
       },
     ],

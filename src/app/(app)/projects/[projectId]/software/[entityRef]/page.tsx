@@ -1,0 +1,105 @@
+import type { Metadata } from 'next'
+import { notFound } from 'next/navigation'
+import { Suspense } from 'react'
+import { projectMetadata } from '@/lib/metadata/record-titles'
+import { canAccess } from '@/lib/auth/access-context'
+import {
+  requireAppAccess,
+  requireProjectsContext,
+} from '@/lib/auth/require-projects-context'
+import { projects } from '@/lib/clients/projects'
+import { ProjectsPageHeader } from '@/design-system/layout/projects-page-header'
+import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
+import { ProjectsSkeleton } from '@/design-system/surfaces/projects-skeleton'
+import { ProjectBreadcrumb } from '../../_components/project-breadcrumb.js'
+import { ProjectTabs } from '../../_components/project-tabs.js'
+import { ModuleBookView } from '@/features/software/components/module-book-view'
+
+type Params = Promise<{ projectId: string; entityRef: string }>
+
+export async function generateMetadata({
+  params,
+}: {
+  params: Params
+}): Promise<Metadata> {
+  return projectMetadata(params, 'Software')
+}
+
+export default function ModulePage({
+  params,
+  searchParams,
+}: {
+  params: Params
+  searchParams: Promise<{ tab?: string }>
+}) {
+  return (
+    <div className="projects-page">
+      <Suspense fallback={<ProjectsSkeleton className="h-8 w-48" />}>
+        <ModuleData params={params} searchParams={searchParams} />
+      </Suspense>
+    </div>
+  )
+}
+
+async function ModuleData({
+  params,
+  searchParams,
+}: {
+  params: Params
+  searchParams: Promise<{ tab?: string }>
+}) {
+  const access = await requireAppAccess({
+    module: 'documentation',
+    permission: 'projects.view',
+  })
+  const { orgId } = await requireProjectsContext()
+  const [{ projectId, entityRef }, { tab }] = await Promise.all([
+    params,
+    searchParams,
+  ])
+  const result = await projects.software.book(orgId, projectId, entityRef)
+  if (
+    result.error?.code === 'projects/project-not-found' ||
+    result.error?.code === 'projects/software-entity-not-found'
+  )
+    notFound()
+  return (
+    <>
+      <ProjectBreadcrumb projectId={projectId} />
+      <ProjectTabs projectId={projectId} />
+      {result.error || !result.data ? (
+        <div className="mt-4">
+          <ProjectsNotice
+            title={
+              result.error?.code === 'projects/forbidden'
+                ? 'You do not have access to this module'
+                : 'This module could not be loaded'
+            }
+            description={result.error?.message ?? 'Please try again.'}
+          />
+        </div>
+      ) : (
+        <>
+          <ProjectsPageHeader
+            breadcrumbs={[
+              {
+                label: 'Software',
+                href: `/projects/${encodeURIComponent(projectId)}/software`,
+              },
+              { label: result.data.entity.name },
+            ]}
+            title={result.data.entity.name}
+          />
+          <div className="mt-4">
+            <ModuleBookView
+              book={result.data}
+              projectId={projectId}
+              tab={tab}
+              canAct={canAccess(access, 'docs.maintain')}
+            />
+          </div>
+        </>
+      )}
+    </>
+  )
+}

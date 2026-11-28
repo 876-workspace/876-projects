@@ -5,6 +5,8 @@ import { softwareEntityDetailSchema } from '@876/projects/contracts'
 import { errorHandler } from '../../../http/error-handler.js'
 
 const mocks = vi.hoisted(() => ({
+  visibility: new Map<string, string>(),
+  memberRole: new Map<string, string>(),
   tenants: { resolveTenant: vi.fn() },
   projects: { resolveProject: vi.fn() },
   repository: {
@@ -20,6 +22,66 @@ const mocks = vi.hoisted(() => ({
     resolveLinkTitles: vi.fn(),
   },
 }))
+
+vi.mock('../../../db/index.js', () => ({
+  prisma: {
+    project: {
+      findFirst: async ({ where }: { where: { id: string } }) => ({
+        id: where.id,
+        tenantId: 'ten_1',
+        visibility: mocks.visibility.get(where.id) ?? 'organization',
+      }),
+      findMany: async () =>
+        [...mocks.visibility.entries()]
+          .filter(([, visibility]) => visibility === 'private')
+          .map(([id, visibility]) => ({ id, tenantId: 'ten_1', visibility })),
+    },
+    projectMember: {
+      findFirst: async ({
+        where,
+      }: {
+        where: {
+          userId?: string
+          projectId: string
+          OR?: Array<{ userId?: string; membershipId?: string }>
+        }
+      }) => {
+        const userId =
+          where.userId ?? where.OR?.find((clause) => clause.userId)?.userId
+        const role = userId
+          ? mocks.memberRole.get(`${where.projectId}:${userId}`)
+          : undefined
+        return role ? { id: 'm', role } : null
+      },
+      findMany: async ({
+        where,
+      }: {
+        where: {
+          OR?: Array<{ userId?: string; membershipId?: string }>
+        }
+      }) => {
+        const userId = where.OR?.find((clause) => clause.userId)?.userId
+        if (!userId) return []
+        const rows: Array<{ projectId: string; role: string }> = []
+        for (const [key, role] of mocks.memberRole.entries()) {
+          const [projectId, uid] = key.split(':')
+          if (uid === userId && projectId) rows.push({ projectId, role })
+        }
+        return rows
+      },
+    },
+  },
+}))
+vi.mock('../project-access.js', async (importOriginal) => {
+  const actual =
+    await importOriginal<typeof import('../project-access.js')>()
+  const pass = (_req: unknown, _res: unknown, next: () => void) => next()
+  return {
+    ...actual,
+    requireProjectAccess: () => pass,
+    requireProjectAccessByMethod: pass,
+  }
+})
 
 vi.mock('../../tenants/index.js', () => mocks.tenants)
 vi.mock('../../projects/index.js', () => mocks.projects)
@@ -313,5 +375,73 @@ describe('software relations across Projects', () => {
     expect(stored.size).toBe(0)
     const incoming = await service.detail('org_1', 'prj_b', 'swent_b')
     expect(incoming.data?.relations).toEqual([])
+  })
+
+  describe('private projects stay hidden (D11)', () => {
+    const outsider = {
+      kind: 'person' as const,
+      userId: 'usr_out',
+      executionId: null,
+      delegatedProjectId: null,
+    }
+    const viewer = { ...outsider, userId: 'usr_view' }
+    const member = { ...outsider, userId: 'usr_in' }
+
+    beforeEach(() => {
+      mocks.visibility.clear()
+      mocks.memberRole.clear()
+      mocks.visibility.set('prj_b', 'private')
+      mocks.memberRole.set('prj_b:usr_in', 'editor')
+      mocks.memberRole.set('prj_b:usr_view', 'viewer')
+    })
+
+    it('refuses to link into a private project the actor cannot see or write', async () => {
+      const { stored } = fixture()
+      const body = {
+        toProject: 'BILL',
+        toEntityId: 'swent_b',
+        type: 'depends-on' as const,
+      }
+      const hidden = await service.relate(
+        'org_1',
+        'prj_a',
+        'swent_a',
+        body,
+        outsider
+      )
+      expect(hidden.error?.code).toBe('projects/project-not-found')
+      const viewed = await service.relate(
+        'org_1',
+        'prj_a',
+        'swent_a',
+        body,
+        viewer
+      )
+      expect(viewed.error?.code).toBe('projects/forbidden')
+      expect(stored.size).toBe(0)
+      const allowed = await service.relate(
+        'org_1',
+        'prj_a',
+        'swent_a',
+        body,
+        member
+      )
+      expect(allowed.error).toBeNull()
+    })
+
+    it('leaves relations into a private project out of the detail of a non-member', async () => {
+      fixture()
+      const created = await service.relate('org_1', 'prj_a', 'swent_a', {
+        toProject: 'BILL',
+        toEntityId: 'swent_b',
+        type: 'depends-on',
+      })
+      expect(created.error).toBeNull()
+      const hidden = await service.detail('org_1', 'prj_a', 'swent_a', outsider)
+      expect(hidden.data?.relations).toEqual([])
+      expect(JSON.stringify(hidden.data)).not.toContain('BILL')
+      const shown = await service.detail('org_1', 'prj_a', 'swent_a', member)
+      expect(shown.data?.relations).toHaveLength(1)
+    })
   })
 })

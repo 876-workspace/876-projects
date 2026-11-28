@@ -1,0 +1,95 @@
+{
+  "project": "INV",
+  "units": [
+    {
+      "unitKey": "endpoint:billing/issue-credit-note",
+      "kind": "endpoint",
+      "title": "Issue a draft credit note",
+      "summary": "Finalize a Draft credit note into Open status, enforce approval rules, post accounting journals, and make its balance usable.",
+      "fields": {
+        "sidebarLabel": "Issue a draft credit note",
+        "method": "POST",
+        "path": "/api/v1/credit-notes/:creditNoteId/issue",
+        "auth": "Requires an authenticated organization session with permission to write credit notes and the Credit Notes module enabled.",
+        "permissions": [
+          "credit-notes:write"
+        ],
+        "dataScope": "Modifies one Draft credit note inside the authenticated organization.",
+        "params": [
+          {
+            "name": "creditNoteId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": "none",
+            "description": "Opaque identifier of the Draft credit note to issue."
+          }
+        ],
+        "requestBody": "Empty JSON object {} (optional; defaults to {}).",
+        "responses": {
+          "200": "Issued CreditNote object in OPEN status wrapped in { data, error: null }."
+        },
+        "errors": [
+          "401 auth/unauthenticated — No valid session was provided.",
+          "403 auth/forbidden — The caller lacks credit-notes:write or the Credit Notes module is disabled.",
+          "404 credit_note/not-found — The credit note does not exist in the active organization.",
+          "409 billing/approval-pending — The credit note is waiting in Pending approval status.",
+          "409 billing/approval-required — A matching approval threshold rule has not been satisfied for this draft.",
+          "409 credit_note/invalid-state — The credit note is not in Draft status, its issue period is closed, or state changed concurrently."
+        ],
+        "sideEffects": [
+          "Transitions status from DRAFT to OPEN and sets balanceAmount equal to totalAmount.",
+          "Captures the issue-time exchange rate snapshot and archives the issued PDF.",
+          "Posts balanced Sales Income, Sales Tax Payable, and Accounts Receivable journal entries, writes a CREDIT_NOTE_ISSUED customer ledger entry, increases customer unused credit, and logs billing.credit_note.issued."
+        ],
+        "example": "POST /api/v1/credit-notes/cn_01J9A4K2M8N5P7Q3R6S9/issue with {} returns HTTP 200 with status OPEN.",
+        "audience": "public"
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "Send a `POST` request with an empty JSON object `{}` to `/api/v1/credit-notes/:creditNoteId/issue`. This operation is not idempotent; issuing an already-open credit note returns HTTP 409."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "Provide `creditNoteId` in the path. Send `{}` or omit the request body; extra fields are rejected."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns HTTP `200` with the issued `CreditNote` object in `OPEN` status and `balanceAmount` set to `totalAmount`."
+        },
+        {
+          "heading": "Errors",
+          "markdown": "| HTTP status | Error code | Retryable | When it happens |\n|---|---|---|---|\n| `401` | `auth/unauthenticated` | No | No valid session accompanied the request. |\n| `403` | `auth/forbidden` | No | The caller lacks write permission or the Credit Notes module is disabled. |\n| `404` | `credit_note/not-found` | No | The credit note does not exist in the active organization. |\n| `409` | `billing/approval-pending` | No | The credit note is in Pending approval status; wait for sign-off or recall it first. |\n| `409` | `billing/approval-required` | No | An approval threshold rule matches this draft; submit it for approval and collect all required approvals first. |\n| `409` | `credit_note/invalid-state` | No | The credit note is not a Draft, its issue date falls in a closed accounting period, or it changed concurrently. |"
+        },
+        {
+          "heading": "Side effects",
+          "markdown": "Issuing locks the PDF template and tax snapshots, captures foreign-currency exchange rates, increases customer unused credit, posts the general ledger entry, writes the customer ledger entry, logs `billing.credit_note.issued`, and queues issued PDF archiving."
+        },
+        {
+          "heading": "Example",
+          "markdown": "```bash\ncurl -X POST \"https://billing.example.test/api/v1/credit-notes/cn_01J9A4K2M8N5P7Q3R6S9/issue\" \\\n  -H \"Authorization: Bearer <YOUR_SESSION_TOKEN>\" \\\n  -H \"Content-Type: application/json\" \\\n  -d '{}'\n```\n\n```json\n{\n  \"data\": {\n    \"object\": \"credit_note\",\n    \"id\": \"cn_01J9A4K2M8N5P7Q3R6S9\",\n    \"number\": \"CN-000018\",\n    \"status\": \"OPEN\",\n    \"totalAmount\": \"1150000\",\n    \"balanceAmount\": \"1150000\"\n  },\n  \"error\": null\n}\n```"
+        },
+        {
+          "heading": "See also",
+          "markdown": "- **Create a credit note**: Save a Draft credit note with `saveAsDraft: true`.\n- **Credit note lifecycle**: Approval rules and accounting postings on issuance.\n- **Apply a credit note**: Allocate the newly Open balance to unpaid invoices."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json"
+        },
+        {
+          "path": "apps/billing-api/src/modules/documents/documents.routes.ts"
+        },
+        {
+          "path": "apps/billing-api/src/modules/documents/credit-notes.docs.ts"
+        },
+        {
+          "path": "apps/billing-api/src/modules/documents/repositories/credit-notes/issue.ts"
+        }
+      ],
+      "confidence": "observed"
+    }
+  ]
+}

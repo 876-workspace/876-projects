@@ -212,18 +212,16 @@ describe('delivery handlers', () => {
     kind: 'decision',
     createdByUserId: null,
     createdByExecutionId: null,
-    decisionMarkdown: 'Unix seconds as BigInt.',
-    rationaleMarkdown: 'Matches conventions.',
+    bodyMarkdown: 'Unix seconds as BigInt.',
     status: 'accepted',
     supersededById: null,
     projectId: 'prj_1',
     number: 1,
     displayId: 'D01',
     planKey: null,
-    contextMarkdown: '',
+    category: null,
     alternatives: [],
     consequencesMarkdown: '',
-    verificationMarkdown: '',
     decidedAt: null,
     decidedByUserId: null,
     decidedByExecutionId: null,
@@ -814,7 +812,7 @@ describe('delivery handlers', () => {
     const updateTool = calls.find((c) => c.name === 'brief.update')
 
     expect(createTool?.def.description).toBe(
-      'Create a worker Brief: kind (defaults to implementation), size (small, medium or large), scope, forbidden paths, and optionally a parent Brief when this Brief implements part of a larger one. Size small means a less capable model can do it: every step names its file and function and ends with a check. Pass only its id to the worker, which calls projects_context. Executed instructions and kind are immutable; create a new Brief when the assignment changes. Requires projects:write.'
+      'Create a worker Brief: kind (defaults to implementation), size (small, medium or large), scope, forbidden paths, and optionally a parent Brief when this Brief implements part of a larger one. Size small means a less capable model can do it: every step names its file and function and ends with a check. Pass only its id to the worker, which calls projects_context. Edit a Brief to append a new revision; structural fields lock while a worker is running. Requires projects:write.'
     )
     expect(updateTool?.def.description).toBe(
       'Update a Brief, including its kind and size before execution starts. Requires the projects:write scope.'
@@ -884,8 +882,7 @@ describe('delivery handlers', () => {
       decisions: [
         {
           title: mockDecision.title,
-          decisionMarkdown: mockDecision.decisionMarkdown,
-          rationaleMarkdown: mockDecision.rationaleMarkdown,
+          bodyMarkdown: mockDecision.bodyMarkdown,
           status: mockDecision.status,
         },
       ],
@@ -1026,10 +1023,12 @@ describe('delivery handlers', () => {
       expect(updatedEntry?.executionId).toBe('agex_joined')
       expect(joined.structuredContent).toEqual(
         expect.objectContaining({
+          executionId: 'agex_joined',
           attempt: 2,
           attempts: attemptsList,
         })
       )
+      expect(joined.structuredContent).not.toHaveProperty('sessionId')
 
       vi.spyOn(client.delivery.briefs, 'attempt').mockResolvedValueOnce({
         data: null,
@@ -1069,6 +1068,174 @@ describe('delivery handlers', () => {
       expect(textOf(fallback).length).toBeLessThanOrEqual(12000)
     } finally {
       setCurrentPidEntry(null)
+      setCurrentSession(undefined)
+      await rm(homeDir, { recursive: true, force: true })
+    }
+  })
+
+  it('context.assignment does not rebind parent session or PID entry when joining a Brief on a shared MCP connection (PROJ-158)', async () => {
+    const homeDir = await mkdtemp(join(tmpdir(), 'mcp-brief-shared-'))
+    try {
+      const startTime = (await processStartTime(process.pid)) ?? '999'
+      const pidEntry = {
+        pid: process.pid,
+        startTime,
+        harness: 'claude-code' as const,
+        nativeSessionId: 'native_parent',
+        nativeRef: 'claude-code:native_parent',
+        executionId: 'agex_parent',
+        cwd: homeDir,
+        registeredAt: 1,
+      }
+      await registerPid(homeDir, pidEntry)
+      setCurrentSession('agex_parent')
+      setCurrentPidEntry(pidEntry, homeDir)
+
+      const attemptSpy = vi
+        .spyOn(client.delivery.briefs, 'attempt')
+        .mockResolvedValueOnce({
+          data: {
+            execution: { ...mockExecution, id: 'agex_subagent_1' },
+            brief: mockBrief,
+            attempt: 1,
+            created: true,
+          },
+          error: null,
+        })
+        .mockResolvedValueOnce({
+          data: {
+            execution: { ...mockExecution, id: 'agex_subagent_1' },
+            brief: mockBrief,
+            attempt: 1,
+            created: false,
+          },
+          error: null,
+        })
+      vi.spyOn(client.delivery.delegation, 'runtimeUpdate').mockResolvedValue({
+        data: { updated: true },
+        error: null,
+      })
+      vi.spyOn(client.delivery.briefs, 'context').mockResolvedValue({
+        data: {
+          object: 'projects.brief-context',
+          issue: mockIssue,
+          run: mockRun,
+          brief: mockBrief,
+          step: mockStep,
+          decisions: [],
+          dependencies: [],
+          criteria: [],
+          checks: [],
+          attempts: [],
+          markdown: '# Subagent brief',
+        },
+        error: null,
+      })
+
+      const first = await handleBriefContext(client, config, {
+        brief: 'impbrf_1',
+      })
+      expect(first.isError).toBeFalsy()
+      expect(attemptSpy).toHaveBeenNthCalledWith(1, 'org_test_123', 'impbrf_1', {
+        parent: { sessionId: 'agex_parent' },
+      })
+      expect(getCurrentSession()).toBe('agex_parent')
+      expect((await readPidEntry(homeDir, process.pid))?.executionId).toBe(
+        'agex_parent'
+      )
+      expect(textOf(first)).toContain('session: agex_subagent_1')
+      expect(textOf(first)).toContain('execution: agex_subagent_1')
+      expect(first.structuredContent).toEqual(
+        expect.objectContaining({
+          executionId: 'agex_subagent_1',
+        })
+      )
+      expect(first.structuredContent).not.toHaveProperty('sessionId')
+
+      // Repeat context call for the same Brief reuses the live child idempotently without rebinding parent.
+      const second = await handleBriefContext(client, config, {
+        brief: 'impbrf_1',
+      })
+      expect(second.isError).toBeFalsy()
+      expect(attemptSpy).toHaveBeenNthCalledWith(2, 'org_test_123', 'impbrf_1', {
+        sessionId: 'agex_subagent_1',
+      })
+      expect(getCurrentSession()).toBe('agex_parent')
+    } finally {
+      setCurrentPidEntry(null)
+      setCurrentSession(undefined)
+      await rm(homeDir, { recursive: true, force: true })
+    }
+  })
+
+  it('spawns a child under the managed orchestrator session and ignores grandparent lineage on shared connections (Finding 7)', async () => {
+    const homeDir = await mkdtemp(join(tmpdir(), 'mcp-brief-orch-'))
+    const prevGrandparent = process.env.PROJECTS_PARENT_EXECUTION_ID
+    try {
+      process.env.PROJECTS_PARENT_EXECUTION_ID = 'agex_grandparent'
+      const attemptSpy = vi
+        .spyOn(client.delivery.briefs, 'attempt')
+        .mockResolvedValue({
+          data: {
+            execution: { ...mockExecution, id: 'agex_sub_orch' },
+            brief: mockBrief,
+            attempt: 1,
+            created: true,
+          },
+          error: null,
+        })
+      vi.spyOn(client.delivery.delegation, 'runtimeUpdate').mockResolvedValue({
+        data: { updated: true },
+        error: null,
+      })
+      vi.spyOn(client.delivery.briefs, 'context').mockResolvedValue({
+        data: {
+          object: 'projects.brief-context',
+          issue: mockIssue,
+          run: mockRun,
+          brief: mockBrief,
+          step: mockStep,
+          decisions: [],
+          dependencies: [],
+          criteria: [],
+          checks: [],
+          attempts: [],
+          markdown: '# Managed orchestrator child brief',
+        },
+        error: null,
+      })
+
+      const managedOrchConfig = {
+        ...config,
+        principal: {
+          role: 'orchestrator' as const,
+          grant: {
+            executionId: 'agex_managed_orch',
+            projectId: 'prj_1',
+            runId: 'imprun_1',
+            issueIds: [],
+          },
+          capabilities: null,
+          expiresAt: 4_000_000_000,
+        },
+      }
+      const res = await handleBriefContext(client, managedOrchConfig, {
+        brief: 'impbrf_child',
+      })
+      expect(res.isError).toBeFalsy()
+      // Must attach child to agex_managed_orch, NOT grandparent lineage and NOT rebinding agex_managed_orch.
+      expect(attemptSpy).toHaveBeenCalledWith(
+        'org_test_123',
+        'impbrf_child',
+        { parent: { sessionId: 'agex_managed_orch' } }
+      )
+      expect(res.structuredContent).toEqual(
+        expect.objectContaining({ executionId: 'agex_sub_orch' })
+      )
+    } finally {
+      if (prevGrandparent === undefined)
+        delete process.env.PROJECTS_PARENT_EXECUTION_ID
+      else process.env.PROJECTS_PARENT_EXECUTION_ID = prevGrandparent
       setCurrentSession(undefined)
       await rm(homeDir, { recursive: true, force: true })
     }
@@ -1266,11 +1433,11 @@ describe('delivery handlers', () => {
     const result = await handleDecisionsCreate(client, config, {
       run: 'imprun_1',
       title: 'Use BigInt timestamps',
-      decisionMarkdown: 'Unix seconds as BigInt.',
+      bodyMarkdown: 'Unix seconds as BigInt.',
     })
     expect(createSpy).toHaveBeenCalledWith('org_test_123', 'imprun_1', {
       title: 'Use BigInt timestamps',
-      decisionMarkdown: 'Unix seconds as BigInt.',
+      bodyMarkdown: 'Unix seconds as BigInt.',
     })
     expect(textOf(result)).toContain('Use BigInt timestamps')
   })

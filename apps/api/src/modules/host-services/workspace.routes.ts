@@ -19,6 +19,42 @@ export function createWorkspaceHostRouter() {
   )
   hostRoute(
     router,
+    '/workspace/members/update',
+    contracts.membersUpdateArgsSchema,
+    service.membersUpdate
+  )
+  hostRoute(
+    router,
+    '/workspace/members/delete',
+    contracts.membersDeleteArgsSchema,
+    service.membersDelete
+  )
+  hostRoute(
+    router,
+    '/workspace/invites/list',
+    contracts.invitesListArgsSchema,
+    service.invitesList
+  )
+  hostRoute(
+    router,
+    '/workspace/invites/create',
+    contracts.invitesCreateArgsSchema,
+    service.invitesCreate
+  )
+  hostRoute(
+    router,
+    '/workspace/invites/revoke',
+    contracts.invitesRevokeArgsSchema,
+    service.invitesRevoke
+  )
+  hostRoute(
+    router,
+    '/workspace/invites/link',
+    contracts.invitesLinkArgsSchema,
+    service.invitesLink
+  )
+  hostRoute(
+    router,
     '/workspace/app-memberships/list-for-member',
     contracts.appMembershipsListForMemberArgsSchema,
     service.appMembershipsListForMember

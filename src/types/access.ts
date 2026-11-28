@@ -14,6 +14,8 @@ export type CrmAccessViewer = {
   permissions: string[]
   canReadMembers: boolean
   canManageAppAccess: boolean
+  canInviteMembers?: boolean
+  canManageMembers?: boolean
 }
 
 export type CrmAccessResult =

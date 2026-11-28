@@ -1,0 +1,90 @@
+{
+  "project": "INV",
+  "units": [
+    {
+      "unitKey": "endpoint:billing/retrieve-credit-note",
+      "kind": "endpoint",
+      "title": "Retrieve a credit note",
+      "summary": "Fetch one credit note by ID, including its credited lines, customer snapshot, exchange rate snapshot, allocations, and custom fields.",
+      "fields": {
+        "sidebarLabel": "Retrieve a credit note",
+        "method": "GET",
+        "path": "/api/v1/credit-notes/:creditNoteId",
+        "auth": "Requires an authenticated organization session with permission to read credit notes.",
+        "permissions": [
+          "credit-notes:read"
+        ],
+        "dataScope": "Returns one credit note belonging to the authenticated organization.",
+        "params": [
+          {
+            "name": "creditNoteId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": "none",
+            "description": "Opaque identifier of the credit note to retrieve."
+          }
+        ],
+        "requestBody": "none",
+        "responses": {
+          "200": "Full serialized CreditNote object wrapped in { data, error: null }."
+        },
+        "errors": [
+          "401 auth/unauthenticated — No valid session was provided.",
+          "403 auth/forbidden — The caller lacks credit-notes:read permission.",
+          "404 credit_note/not-found — No credit note with that ID exists in the active organization."
+        ],
+        "sideEffects": [
+          "None. Read-only retrieval."
+        ],
+        "example": "GET /api/v1/credit-notes/cn_01J9A4K2M8N5P7Q3R6S9 returns HTTP 200 with the full CreditNote payload.",
+        "audience": "public"
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "Send a `GET` request to `/api/v1/credit-notes/:creditNoteId`. This operation is safe and idempotent."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "Pass the opaque `creditNoteId` in the URL path. No query parameters or request body are accepted."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns HTTP `200` with the full `CreditNote` object, including `lines`, `allocations`, `customer`, exchange-rate fields, and `customFields`."
+        },
+        {
+          "heading": "Errors",
+          "markdown": "| HTTP status | Error code | Retryable | When it happens |\n|---|---|---|---|\n| `401` | `auth/unauthenticated` | No | No valid session accompanied the request. |\n| `403` | `auth/forbidden` | No | The caller lacks permission to read credit notes. |\n| `404` | `credit_note/not-found` | No | No credit note with the supplied ID exists in the active organization. |"
+        },
+        {
+          "heading": "Side effects",
+          "markdown": "None. Retrieving a credit note does not modify any data. Note that today this read does not yet check the Credit Notes module toggle (tracked under Credit notes known limitations)."
+        },
+        {
+          "heading": "Example",
+          "markdown": "```bash\ncurl -X GET \"https://billing.example.test/api/v1/credit-notes/cn_01J9A4K2M8N5P7Q3R6S9\" \\\n  -H \"Authorization: Bearer <YOUR_SESSION_TOKEN>\"\n```\n\n```json\n{\n  \"data\": {\n    \"object\": \"credit_note\",\n    \"id\": \"cn_01J9A4K2M8N5P7Q3R6S9\",\n    \"number\": \"CN-000018\",\n    \"status\": \"OPEN\",\n    \"currency\": \"JMD\",\n    \"totalAmount\": \"1150000\",\n    \"balanceAmount\": \"1150000\",\n    \"lines\": [],\n    \"allocations\": [],\n    \"customFields\": {}\n  },\n  \"error\": null\n}\n```"
+        },
+        {
+          "heading": "See also",
+          "markdown": "- **The Credit Note object**: Detailed schema of every returned attribute.\n- **List credit notes**: Paginate and filter credit notes across an organization."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json"
+        },
+        {
+          "path": "apps/billing-api/src/modules/documents/documents.routes.ts"
+        },
+        {
+          "path": "apps/billing-api/src/modules/documents/credit-notes.docs.ts"
+        },
+        {
+          "path": "apps/billing-api/src/modules/documents/repositories/credit-notes/retrieve.ts"
+        }
+      ],
+      "confidence": "observed"
+    }
+  ]
+}

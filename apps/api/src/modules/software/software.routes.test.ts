@@ -3,6 +3,14 @@ import request from 'supertest'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { errorHandler } from '../../http/error-handler.js'
 
+vi.mock('./project-access.js', () => {
+  const pass = (_req: unknown, _res: unknown, next: () => void) => next()
+  return {
+    requireProjectAccess: () => pass,
+    requireProjectAccessByMethod: pass,
+  }
+})
+
 vi.mock('../../http/internal-auth.js', () => ({
   requireInternalKey: (_req: unknown, _res: unknown, next: () => void) =>
     next(),

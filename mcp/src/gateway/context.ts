@@ -146,9 +146,30 @@ function built(result: CallToolResult, detail: boolean): Built {
           view: 'summary',
         }
       )
+  let data: unknown = projected.structuredContent ?? null
+  if (
+    !detail &&
+    result.structuredContent &&
+    typeof result.structuredContent === 'object' &&
+    !Array.isArray(result.structuredContent)
+  ) {
+    const raw = result.structuredContent as Record<string, unknown>
+    const executionId =
+      typeof raw.executionId === 'string' ? raw.executionId : undefined
+    if (executionId) {
+      const base =
+        data && typeof data === 'object' && !Array.isArray(data)
+          ? (data as Record<string, unknown>)
+          : {}
+      data = {
+        ...base,
+        executionId,
+      }
+    }
+  }
   return {
     text: resultText(result),
-    data: projected.structuredContent ?? null,
+    data,
     appended: appendedContent(result),
   }
 }
@@ -192,7 +213,9 @@ function trimWithinCap(text: string, cap: number): string {
 
 /**
  * Water-fill the remaining character budget across sections weighted by `SECTION_CAPS`.
- * Sections already within their proportional share stay untrimmed.
+ * Preserves the `assignment` section (already capped at `SECTION_CAPS.assignment`)
+ * ahead of other sections whenever enough room remains for every other section to
+ * render a trimmed body, so full sibling sections never chop Brief resume sections.
  */
 function distributeBudget(
   blocks: readonly { name: ContextSection }[],
@@ -202,6 +225,18 @@ function distributeBudget(
   const caps = [...lengths]
   const active = new Set(blocks.map((_, index) => index))
   let remaining = budget
+
+  const assignmentIndex = blocks.findIndex((b) => b.name === 'assignment')
+  const otherCount = blocks.length - (assignmentIndex >= 0 ? 1 : 0)
+  const minPerOther = TRIMMED_SUFFIX.length + 20
+  if (
+    assignmentIndex >= 0 &&
+    remaining - lengths[assignmentIndex]! >= otherCount * minPerOther
+  ) {
+    caps[assignmentIndex] = lengths[assignmentIndex]!
+    remaining -= lengths[assignmentIndex]!
+    active.delete(assignmentIndex)
+  }
 
   while (active.size > 0) {
     let weightSum = 0
@@ -312,12 +347,17 @@ async function buildContext(
     ? undefined
     : assignment?.structuredContent
   const manifestResult = readProjectManifest(process.cwd())
+  const manifestOrgMismatch =
+    manifestResult.status === 'ok' &&
+    manifestResult.manifest.organization !== deps.config.organizationId
+      ? `Project manifest (${manifestResult.path}) belongs to organization "${manifestResult.manifest.organization}", which does not match the caller's organization "${deps.config.organizationId}". Update .876/project.json to match this organization.`
+      : undefined
   const manifestError =
     manifestResult.status === 'invalid'
       ? `Invalid project manifest (${manifestResult.path}): ${manifestResult.error}`
-      : undefined
+      : manifestOrgMismatch
   const manifestProject =
-    manifestResult.status === 'ok'
+    manifestResult.status === 'ok' && !manifestOrgMismatch
       ? manifestResult.manifest.project
       : undefined
   const envProject = process.env.PROJECTS_PROJECT_ID?.trim() || undefined
@@ -361,7 +401,9 @@ async function buildContext(
         : undefined,
     guidance: async () => {
       const resolved = await run(deps, extra, 'context.guidance', {
-        repoContract: repoContractFromManifest(manifestResult),
+        repoContract: manifestOrgMismatch
+          ? 'stale'
+          : repoContractFromManifest(manifestResult),
         ...(issueProject ? { projectId: issueProject } : {}),
       })
       const defaults = ROLE_DEFAULTS[role]
@@ -414,6 +456,9 @@ async function buildContext(
 
   const blocks: { name: ContextSection; built: Built }[] = []
   const appended: NonNullable<CallToolResult['content']> = []
+  if (manifestOrgMismatch) {
+    appended.push({ type: 'text', text: `Warning: ${manifestOrgMismatch}` })
+  }
   for (const name of CONTEXT_SECTIONS) {
     if (!wanted(name)) continue
     const result =

@@ -1,6 +1,10 @@
 import { describe, expect, it } from 'vitest'
 
-import { availableMemoryMb, decideAdmission } from './queue.js'
+import {
+  availableMemoryMb,
+  decideAdmission,
+  defaultWorkerCap,
+} from './queue.js'
 
 describe('admission', () => {
   it('reads MemAvailable from meminfo', async () => {
@@ -30,5 +34,41 @@ describe('admission', () => {
       isTerminal: (id) => id === 'agex_a',
     })
     expect(decision).toEqual({ admit: false, reason: 'waiting for agex_b' })
+  })
+
+  it('queues past the machine limit and says why', () => {
+    const base = {
+      minMemoryMb: 100,
+      availableMb: 5000,
+      after: [],
+      isTerminal: () => true,
+    }
+    expect(
+      decideAdmission({ ...base, workers: { running: 2, max: 2 } })
+    ).toEqual({
+      admit: false,
+      reason: '2 workers running, this machine allows 2',
+    })
+    expect(
+      decideAdmission({ ...base, workers: { running: 1, max: 2 } })
+    ).toEqual({ admit: true })
+  })
+
+  it('counts memory promised to workers that just started', () => {
+    expect(
+      decideAdmission({
+        minMemoryMb: 1500,
+        availableMb: 2000,
+        reservedMb: 1500,
+        after: [],
+        isTerminal: () => true,
+      })
+    ).toEqual({ admit: false, reason: '500 MB available, 1500 MB required' })
+  })
+
+  it('sizes the default limit from cores and memory', () => {
+    expect(defaultWorkerCap(16_384, 8)).toBe(4)
+    expect(defaultWorkerCap(8192, 16)).toBe(3)
+    expect(defaultWorkerCap(1024, 1)).toBe(1)
   })
 })

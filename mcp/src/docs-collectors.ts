@@ -1,10 +1,11 @@
 import { constants } from 'node:fs'
-import { open, realpath } from 'node:fs/promises'
+import { open, readdir, realpath } from 'node:fs/promises'
 import { resolve, relative, basename } from 'node:path'
 import ts from 'typescript'
 import { parse as parseYaml } from 'yaml'
 import { HttpStatus } from '@876/projects/shared/core/types/errors'
 import {
+  collectSoftwareCatalog,
   docsCollectorSnapshotSchema,
   errorCatalogSnapshotSchema,
   mcpRegistrySnapshotSchema,
@@ -14,6 +15,7 @@ import {
   typedocSnapshotSchema,
   normalizeRepositoryPath,
   MAX_DOCS_SNAPSHOT_BYTES,
+  type CollectSoftwareCatalogOutput,
   type DocsCollectorSnapshot,
   type DocsCollector,
   type ErrorCatalogSnapshot,
@@ -1443,4 +1445,96 @@ export async function collectDocsSnapshot(
       'Normalized collector snapshot exceeds 3 MB; collect a bounded API contract instead.'
     )
   return snapshot
+}
+
+const CATALOG_IGNORED_DIRS = new Set([
+  'node_modules',
+  '.git',
+  '.next',
+  '.turbo',
+  'dist',
+  'build',
+  'coverage',
+  '__fixtures__',
+  '__mocks__',
+  'generated',
+])
+const CATALOG_MAX_FILES = 2000
+const CATALOG_MAX_BYTES = 262_144
+
+function isCatalogCollectableFile(relPath: string): boolean {
+  if (relPath === 'pnpm-workspace.yaml' || relPath === 'package.json') {
+    return true
+  }
+  if (relPath.endsWith('/package.json')) return true
+  if (relPath.endsWith('.prisma')) return true
+  if (/(?:^|\/)modules\.ts$/.test(relPath)) return true
+  if (
+    /(?:^|\/)(?:src\/)?app\/(?:.+\/)?(?:page\.(?:tsx|ts|jsx|js)|route\.(?:ts|js))$/.test(
+      relPath
+    )
+  ) {
+    return true
+  }
+  if (
+    /(?:^|\/)(?:__tests__|tests?)\/|(?:\.(?:test|spec)|\.d)\.(?:ts|tsx|js|jsx|mjs|cjs)$/.test(
+      relPath
+    )
+  ) {
+    return false
+  }
+  return /\.(?:ts|tsx|js|jsx|mjs|cjs)$/.test(relPath)
+}
+
+/**
+ * Deterministic directory-based software catalog collector (Item 0, D16).
+ * Walks the bounded repository root safely without following symlinks and
+ * delegates to `collectSoftwareCatalog`. Zero model calls.
+ */
+export async function collectSoftwareCatalogDirectory(input: {
+  directory: string
+  commit?: string | null
+  repositoryId?: string | null
+  complete?: boolean
+  application?: { key?: string; name?: string; path?: string }
+}): Promise<CollectSoftwareCatalogOutput> {
+  const root = await realpath(input.directory)
+  const files = new Map<string, string>()
+
+  async function walk(currentDir: string, prefix: string, depth: number) {
+    if (depth > 10 || files.size >= CATALOG_MAX_FILES) return
+    const entries = await readdir(currentDir, { withFileTypes: true })
+    entries.sort((a, b) => a.name.localeCompare(b.name))
+    for (const entry of entries) {
+      if (files.size >= CATALOG_MAX_FILES) break
+      if (entry.isSymbolicLink()) continue
+      if (entry.isDirectory()) {
+        if (CATALOG_IGNORED_DIRS.has(entry.name)) continue
+        const nextPrefix = prefix ? `${prefix}/${entry.name}` : entry.name
+        await walk(resolve(currentDir, entry.name), nextPrefix, depth + 1)
+      } else if (entry.isFile()) {
+        const relPath = prefix ? `${prefix}/${entry.name}` : entry.name
+        if (!isCatalogCollectableFile(relPath)) continue
+        try {
+          const text = await readCollectorEntry(
+            root,
+            relPath,
+            CATALOG_MAX_BYTES
+          )
+          files.set(relPath, text)
+        } catch {
+          // Skip files exceeding collector bounds or forbidden patterns (.env).
+        }
+      }
+    }
+  }
+
+  await walk(root, '', 0)
+  return collectSoftwareCatalog({
+    files,
+    commit: input.commit ?? null,
+    repositoryId: input.repositoryId ?? null,
+    complete: input.complete ?? true,
+    application: input.application,
+  })
 }

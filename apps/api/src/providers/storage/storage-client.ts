@@ -1,4 +1,4 @@
-import { randomUUID } from 'node:crypto'
+import { generateId } from '../../platform/ids.js'
 import {
   fileSchema,
   type File,
@@ -17,6 +17,14 @@ import type { ByteStore } from './byte-store.js'
 
 export const now = () => Math.floor(Date.now() / 1000)
 export const STORAGE_MAX_BYTES = 32 * 1024 * 1024
+
+/** Accepts both 32-hex UUIDv7 file IDs and legacy 36-char hyphenated UUID file IDs. */
+const STORAGE_FILE_ID =
+  /^file_(?:[a-f0-9]{32}|[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12})$/
+
+export function isStorageFileId(id: string): boolean {
+  return STORAGE_FILE_ID.test(id)
+}
 
 function serializeLink(row: Awaited<ReturnType<typeof repository.createLink>>) {
   return {
@@ -132,8 +140,8 @@ export function createStorageClient(store: ByteStore): StorageOperations {
           attachmentContentCapability(input.content_type) === null
         )
           return fail('storage/mime-not-allowed')
-        const id = `file_${randomUUID()}`,
-          uploadId = `upl_${randomUUID()}`,
+        const id = generateId('localFile'),
+          uploadId = generateId('localUpload'),
           expires = now() + 900
         store.assertReady(id)
         const url = await store.uploadUrl(id, {
@@ -154,7 +162,7 @@ export function createStorageClient(store: ByteStore): StorageOperations {
           original_name: input.file_name,
           content_type: input.content_type,
           size_bytes: input.size_bytes,
-          version_id: `ver_${randomUUID()}`,
+          version_id: generateId('localFileVersion'),
           url: null,
           created_at: now(),
           updated_at: now(),
@@ -231,7 +239,7 @@ export function createStorageClient(store: ByteStore): StorageOperations {
         )
           return fail('storage/invalid-request')
         const row = await repository.createLink({
-          id: `rl_${randomUUID()}`,
+          id: generateId('localResourceLink'),
           fileId: input.file_id,
           appId: input.app_id,
           resourceType: input.resource_type,

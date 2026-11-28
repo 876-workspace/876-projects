@@ -15,6 +15,7 @@ import { createReviewsResource } from './resources/reviews.js'
 import { createCodeResource } from './resources/code.js'
 import { createExternalWorkItemsResource } from './resources/external-work-items.js'
 import { createSoftwareResource } from './resources/software.js'
+import { createKnowledgeResource } from './resources/knowledge.js'
 import { createDocsResource } from './resources/docs.js'
 import { createPlanArtifactsResource } from './resources/plan-artifacts.js'
 import { createPlansResource } from './resources/plans.js'
@@ -101,6 +102,7 @@ export function createProjectsClient(options: ClientOptions) {
     projects: createProjectsResource(runtime),
     projectDependencies: createProjectDependenciesResource(runtime),
     software: createSoftwareResource(runtime),
+    knowledge: createKnowledgeResource(runtime),
     docs: createDocsResource(runtime),
     projectTemplates: createProjectTemplatesResource(runtime),
     issueTemplates: createIssueTemplatesResource(runtime),

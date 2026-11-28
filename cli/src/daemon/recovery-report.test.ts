@@ -110,4 +110,18 @@ describe('buildRecoveryReport', () => {
     expect(report.bodyMarkdown).toContain('- Forbidden paths changed: x.ts')
     expect(report.summary).toContain('1 outside scope')
   })
+
+  it('carries what the worker wrote to its report file, redacted', () => {
+    const report = buildRecoveryReport(
+      input({
+        writtenReport: 'Done: edited a.ts. auth Bearer abcdefghijklmnop1234',
+      })
+    )
+    expect(report.bodyMarkdown).toContain('## Report the worker wrote')
+    expect(report.bodyMarkdown).toContain('Done: edited a.ts.')
+    expect(report.bodyMarkdown).not.toContain('abcdefghijklmnop1234')
+    expect(buildRecoveryReport(input()).bodyMarkdown).not.toContain(
+      'Report the worker wrote'
+    )
+  })
 })

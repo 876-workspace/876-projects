@@ -120,7 +120,14 @@ export function GoalDetail({
         }
         title={goal.name}
         status={statusBadge(goal.status)}
-        description={goal.description ?? undefined}
+        description={
+          goal.summary || goal.description ? (
+            <>
+              {goal.summary ? <span className="text-fg block">{goal.summary}</span> : null}
+              {goal.description ? <span className="block">{goal.description}</span> : null}
+            </>
+          ) : undefined
+        }
         actions={
           cloneHref || editHref ? (
             <>

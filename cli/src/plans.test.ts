@@ -5,6 +5,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { PlanDocumentKind, PlanImportInput } from '@876/projects'
 import { parsePlanningFolder } from '@876/projects/planning-folder'
 import {
+  formatBriefFile,
+  formatBriefNotesFile,
   plansExportCommand,
   plansImportCommand,
   plansReconcileCommand,
@@ -554,6 +556,12 @@ describe('Planning folder CLI (eight76 plans)', () => {
                 },
                 error: null,
               }),
+              notes: {
+                list: vi.fn().mockResolvedValue({
+                  data: { data: [] },
+                  error: null,
+                }),
+              },
             },
             planDecisions: {
               list: vi.fn().mockResolvedValue({
@@ -565,14 +573,12 @@ describe('Planning folder CLI (eight76 plans)', () => {
                       title: 'Use SQLite For Local Storage',
                       status: 'accepted',
                       decidedAt: 1700000000,
-                      contextMarkdown: 'Need local storage.',
-                      decisionMarkdown: 'Use SQLite.',
-                      rationaleMarkdown: 'Fast and embeddable.',
+                      bodyMarkdown:
+                        'Need local storage.\n\nUse SQLite.\n\nFast and embeddable.',
                       alternatives: [
                         { option: 'Postgres', reason: 'Too heavy for CLI.' },
                       ],
                       consequencesMarkdown: 'Single local file.',
-                      verificationMarkdown: 'Unit tests pass.',
                     },
                   ],
                 },
@@ -645,14 +651,13 @@ describe('Planning folder CLI (eight76 plans)', () => {
       expect(decisionMd).toContain('date: 2023-11-14')
       expect(decisionMd).toContain('# D01: Use SQLite For Local Storage')
       expect(decisionMd).toContain('## Status\n\naccepted')
-      expect(decisionMd).toContain('## Context\n\nNeed local storage.')
-      expect(decisionMd).toContain('## Decision\n\nUse SQLite.')
-      expect(decisionMd).toContain('## Rationale\n\nFast and embeddable.')
+      expect(decisionMd).toContain(
+        '## Decision\n\nNeed local storage.\n\nUse SQLite.\n\nFast and embeddable.'
+      )
       expect(decisionMd).toContain(
         '## Alternatives considered\n\n- Postgres: Too heavy for CLI.'
       )
       expect(decisionMd).toContain('## Consequences\n\nSingle local file.')
-      expect(decisionMd).toContain('## Verification\n\nUnit tests pass.')
 
       // 5. manifest.json
       const manifest = JSON.parse(
@@ -725,6 +730,203 @@ describe('Planning folder CLI (eight76 plans)', () => {
           Buffer.from(document.body, 'utf8')
         )
       }
+    })
+
+    it('exports phase-only Briefs, Briefs across multiple Runs, scopePaths, forbiddenPaths, and dependsOn cleanly back through parsePlanningFolder (S1)', async () => {
+      const exportDir = path.join(tempDir, 'exported-s1')
+      const documentReads = mockDocumentReads([])
+      const fakeApi = {
+        organizationId: 'org_1',
+        projects: {
+          projects: {
+            list: vi.fn().mockResolvedValue({
+              data: { data: [{ id: 'prj_1', key: 'TEST' }], has_more: false },
+              error: null,
+            }),
+          },
+          plans: {
+            documents: documentReads,
+            retrieve: vi.fn().mockResolvedValue({
+              data: {
+                id: 'pln_1',
+                title: 'Multi-run Plan',
+                page: { issueId: 'iss_1' },
+                pinnedRuns: [{ id: 'run_1' }, { id: 'run_2' }],
+                associations: [],
+              },
+              error: null,
+            }),
+            export: vi.fn().mockResolvedValue({
+              data: { body: '# Multi-run Plan\n\nBody.\n' },
+              error: null,
+            }),
+            phases: {
+              list: vi.fn().mockResolvedValue({
+                data: {
+                  data: [
+                    { id: 'pphase_1', number: 1, title: 'Phase 1' },
+                    { id: 'pphase_2', number: 2, title: 'Phase 2' },
+                  ],
+                },
+                error: null,
+              }),
+            },
+          },
+          delivery: {
+            runs: {
+              list: vi.fn().mockResolvedValue({
+                data: {
+                  data: [
+                    {
+                      id: 'run_1',
+                      planId: 'pln_1',
+                      issueId: 'iss_1',
+                      number: 1,
+                      createdAt: 1700000000,
+                    },
+                    {
+                      id: 'run_2',
+                      planId: 'pln_1',
+                      issueId: 'iss_1',
+                      number: 2,
+                      createdAt: 1700000100,
+                    },
+                  ],
+                },
+                error: null,
+              }),
+            },
+            phases: {
+              briefs: vi.fn().mockImplementation(async (_org: string, phaseId: string) => ({
+                data: {
+                  data:
+                    phaseId === 'pphase_1'
+                      ? [
+                          {
+                            id: 'brf_phase_only',
+                            key: '01-phase-only',
+                            title: 'Phase Only Brief',
+                            size: 'large',
+                            runId: null,
+                            phaseId: 'pphase_1',
+                            parentBriefId: null,
+                            parentSections: [],
+                            scopePaths: ['apps/api/src/**/*.ts', 'sdk/src/types.ts'],
+                            forbiddenPaths: ['scripts/**', '.github/**'],
+                            bodyMarkdown:
+                              '# 01-phase-only: Phase Only Brief\n\nPhase-only body.\n',
+                          },
+                        ]
+                      : [
+                          {
+                            id: 'brf_run2',
+                            key: '02-run-two',
+                            title: 'Run 2 Brief',
+                            size: 'large',
+                            runId: 'run_2',
+                            phaseId: 'pphase_2',
+                            parentBriefId: null,
+                            parentSections: [],
+                            scopePaths: ['cli/src/plans.ts'],
+                            forbiddenPaths: ['package.json'],
+                            bodyMarkdown:
+                              '# 02-run-two: Run 2 Brief\n\nRun 2 body.\n',
+                          },
+                        ],
+                },
+                error: null,
+              })),
+            },
+            briefs: {
+              list: vi.fn().mockImplementation(async (_org: string, runId: string) => ({
+                data: {
+                  data:
+                    runId === 'run_1'
+                      ? [
+                          {
+                            id: 'brf_run1_only',
+                            key: '03-run-one',
+                            title: 'Run 1 Only Brief',
+                            size: 'small',
+                            runId: 'run_1',
+                            phaseId: null,
+                            parentBriefId: null,
+                            parentSections: [],
+                            scopePaths: ['src/features/glossary/*.tsx'],
+                            forbiddenPaths: [],
+                            bodyMarkdown:
+                              '# 03-run-one: Run 1 Only Brief\n\nRun 1 body.\n',
+                          },
+                        ]
+                      : [],
+                },
+                error: null,
+              })),
+              notes: {
+                list: vi.fn().mockResolvedValue({
+                  data: { data: [] },
+                  error: null,
+                }),
+              },
+            },
+            dependencies: {
+              list: vi.fn().mockImplementation(async (_org: string, runId: string) => ({
+                data: {
+                  data:
+                    runId === 'run_2'
+                      ? [
+                          {
+                            id: 'dep_1',
+                            fromType: 'brief',
+                            fromId: 'brf_run2',
+                            toType: 'brief',
+                            toId: 'brf_phase_only',
+                            kind: 'depends_on',
+                          },
+                        ]
+                      : [],
+                },
+                error: null,
+              })),
+            },
+            planDecisions: {
+              list: vi.fn().mockResolvedValue({
+                data: { data: [] },
+                error: null,
+              }),
+            },
+          },
+        },
+      } as unknown as DelegationApi
+
+      const code = await plansExportCommand(
+        ['pln_1', exportDir, '--project', 'TEST'],
+        { cwd: tempDir, api: fakeApi, print: vi.fn() }
+      )
+      expect(code).toBe(0)
+
+      const files = readFolder(exportDir)
+      const parsed = parsePlanningFolder(files)
+      expect(parsed.problems).toEqual([])
+      const byKey = new Map(parsed.briefs.map((b) => [b.key, b]))
+      expect([...byKey.keys()].sort()).toEqual([
+        '01-phase-only',
+        '02-run-two',
+        '03-run-one',
+      ])
+      expect(byKey.get('01-phase-only')).toMatchObject({
+        scopePaths: ['apps/api/src/**/*.ts', 'sdk/src/types.ts'],
+        forbiddenPaths: ['scripts/**', '.github/**'],
+      })
+      expect(byKey.get('02-run-two')).toMatchObject({
+        scopePaths: ['cli/src/plans.ts'],
+        forbiddenPaths: ['package.json'],
+        dependsOn: ['01-phase-only'],
+      })
+      expect(byKey.get('03-run-one')).toMatchObject({
+        scopePaths: ['src/features/glossary/*.tsx'],
+        forbiddenPaths: [],
+      })
     })
   })
 
@@ -1293,7 +1495,15 @@ describe('Planning folder CLI (eight76 plans)', () => {
                 error: null,
               }),
             },
-            briefs: { list: briefsList },
+            briefs: {
+              list: briefsList,
+              notes: {
+                list: vi.fn().mockResolvedValue({
+                  data: { data: [] },
+                  error: null,
+                }),
+              },
+            },
             planDecisions: {
               list: vi.fn().mockResolvedValue({
                 data: {
@@ -1397,6 +1607,44 @@ describe('Planning folder CLI (eight76 plans)', () => {
       expect(code).toBe(1)
       expect(printed[0]).toBe('Could not list runs for issue iss_1: no access')
       expect(fs.existsSync(path.join(tempDir, 'out'))).toBe(false)
+    })
+
+    it('formats briefs/NN-slug.notes.md telling readers to read the Brief first and round-trips through parsePlanningFolder', () => {
+      const content = formatBriefNotesFile('05-one-brief', 'Phase 5', [
+        {
+          id: 'pnote_blocker_legacy',
+          kind: 'blocker',
+          briefRevision: 2,
+          createdAt: 1732406400,
+          bodyMarkdown: 'Waiting on review.',
+        },
+        {
+          id: 'pnote_cont_legacy',
+          kind: 'continuation',
+          briefRevision: 1,
+          createdAt: 1732320000,
+          bodyMarkdown: 'Done: schema.',
+        },
+      ])
+      expect(content).toContain('Read `05-one-brief.md` first.')
+      const parsed = parsePlanningFolder([
+        { path: 'briefs/05-one-brief.md', content: '# Phase 5' },
+        { path: 'briefs/05-one-brief.notes.md', content },
+      ])
+      expect(parsed.problems).toEqual([])
+      expect(parsed.notes).toHaveLength(2)
+      expect(parsed.notes[0]).toMatchObject({
+        briefKey: '05-one-brief',
+        kind: 'continuation',
+        briefRevision: 1,
+        body: 'Done: schema.',
+      })
+      expect(parsed.notes[1]).toMatchObject({
+        briefKey: '05-one-brief',
+        kind: 'blocker',
+        briefRevision: 2,
+        body: 'Waiting on review.',
+      })
     })
   })
 
@@ -1735,6 +1983,111 @@ describe('Planning folder CLI (eight76 plans)', () => {
         expect(printed[0]).toContain('Usage: eight76 plans reconcile')
       }
       expect(run).not.toHaveBeenCalled()
+    })
+  })
+
+  describe('formatBriefNotesFile round-trip (Item 9)', () => {
+    it('exports continuation notes with ## Ended headings, embedded tilde fences, ref ids, and resolved blockers cleanly back through parsePlanningFolder', () => {
+      const exported = formatBriefNotesFile('05-one-brief', 'One Brief', [
+        {
+          id: 'pnote_blocker_1',
+          kind: 'blocker',
+          briefRevision: 2,
+          resolvedAt: 1700000200,
+          sourceRef: 'note:prj_1:plans/foo/briefs/05-one-brief.notes.md#abc123',
+          createdAt: 1700000100,
+          bodyMarkdown: 'Resolved blocker text.',
+        },
+        {
+          id: 'pnote_cont_1',
+          kind: 'continuation',
+          briefRevision: 1,
+          resolvedAt: null,
+          sourceRef: null,
+          createdAt: 1700000000,
+          bodyMarkdown:
+            '## Ended: failed\n\n### Done\n- Schema\n\n~~~~\ncode block\n~~~~',
+        },
+      ])
+
+      const parsed = parsePlanningFolder([
+        { path: 'briefs/05-one-brief.md', content: '# Phase 5: One Brief' },
+        { path: 'briefs/05-one-brief.notes.md', content: exported },
+      ])
+      expect(parsed.problems).toEqual([])
+      expect(parsed.notes).toHaveLength(2)
+      expect(parsed.notes[0]).toMatchObject({
+        kind: 'continuation',
+        briefRevision: 1,
+        ref: 'pnote_cont_1',
+        resolved: false,
+        body: '## Ended: failed\n\n### Done\n- Schema\n\n~~~~\ncode block\n~~~~',
+      })
+      expect(parsed.notes[1]).toMatchObject({
+        kind: 'blocker',
+        briefRevision: 2,
+        ref: 'pnote_blocker_1',
+        resolved: true,
+        body: 'Resolved blocker text.',
+      })
+    })
+  })
+
+  describe('formatBriefFile round-trip (R3-S4)', () => {
+    it('preserves exact bodyMarkdown (with or without leading newline) and headingless API Brief titles through parsePlanningFolder', () => {
+      const noLeadingNewline = {
+        key: '01-api-body',
+        title: 'Phase One',
+        bodyMarkdown: '# Phase One\n\nBody without leading newline.\n',
+        scopePaths: ['apps/api/src/a.ts'],
+      }
+      const withLeadingNewline = {
+        key: '02-hand-written',
+        title: 'Phase Two',
+        bodyMarkdown: '\n# Phase Two\n\nBody with leading blank line.\n',
+        size: 'small',
+      }
+      const headingless = {
+        key: '03-headingless',
+        title: 'API Brief: No Heading #1',
+        bodyMarkdown: 'Plain body text without any H1 heading.\n',
+        scopePaths: ['sdk/src/planning-folder.ts'],
+      }
+      const mismatchedHeading = {
+        key: '04-mismatched',
+        title: 'Stored API Title',
+        bodyMarkdown: '# 04-mismatched: Different Heading\n\nBody.\n',
+      }
+
+      const parsed = parsePlanningFolder([
+        {
+          path: 'briefs/01-api-body.md',
+          content: formatBriefFile(noLeadingNewline, null),
+        },
+        {
+          path: 'briefs/02-hand-written.md',
+          content: formatBriefFile(withLeadingNewline, null),
+        },
+        {
+          path: 'briefs/03-headingless.md',
+          content: formatBriefFile(headingless, null),
+        },
+        {
+          path: 'briefs/04-mismatched.md',
+          content: formatBriefFile(mismatchedHeading, null),
+        },
+      ])
+
+      expect(parsed.problems).toEqual([])
+      const byKey = new Map(parsed.briefs.map((b) => [b.key, b]))
+      expect(byKey.get('01-api-body')?.body).toBe(noLeadingNewline.bodyMarkdown)
+      expect(byKey.get('01-api-body')?.title).toBe(noLeadingNewline.title)
+      expect(byKey.get('02-hand-written')?.body).toBe(withLeadingNewline.bodyMarkdown)
+      expect(byKey.get('02-hand-written')?.title).toBe(withLeadingNewline.title)
+      expect(byKey.get('03-headingless')?.body).toBe(headingless.bodyMarkdown)
+      expect(byKey.get('03-headingless')?.title).toBe(headingless.title)
+      expect(byKey.get('04-mismatched')?.body).toBe(mismatchedHeading.bodyMarkdown)
+      expect(byKey.get('04-mismatched')?.title).toBe(mismatchedHeading.title)
     })
   })
 })

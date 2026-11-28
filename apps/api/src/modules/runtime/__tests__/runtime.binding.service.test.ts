@@ -220,6 +220,41 @@ describe('claimBindingForExecution', () => {
     expect(result.error?.param).toBe('executionId')
     expect(result.error?.message).toContain('executionId')
   })
+
+  it('uses observer fallbackHarnessKey when execution.harnessKey is unset and rejects when neither is provided', async () => {
+    mocks.retrieveExecution.mockResolvedValue({
+      data: { id: 'agex_1', runId: 'imprun_1', harnessKey: null },
+      error: null,
+    })
+    mocks.findLatestBinding.mockResolvedValue(bindingRow())
+    mocks.createBinding.mockImplementation(async (data: unknown) => data)
+    mocks.listUnboundEvents.mockResolvedValue([])
+
+    const rejected = await service.claimBindingForExecution(
+      'org_1',
+      'native_1',
+      {
+        executionId: 'agex_1',
+      }
+    )
+    expect(rejected.data).toBeNull()
+    expect(rejected.error?.code).toBe('projects/runtime-binding-invalid')
+    expect(rejected.error?.param).toBe('executionId')
+
+    const claimed = await service.claimBindingForExecution(
+      'org_1',
+      'native_1',
+      { executionId: 'agex_1' },
+      'codex'
+    )
+    expect(claimed.error).toBeNull()
+    expect(mocks.findLatestBinding).toHaveBeenCalledWith(
+      tenantId,
+      'native_1',
+      'codex-cli'
+    )
+    expect(claimed.data?.binding.executionId).toBe('agex_1')
+  })
 })
 
 describe('resolveIngestBinding', () => {

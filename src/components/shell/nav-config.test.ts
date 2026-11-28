@@ -111,6 +111,7 @@ describe('Projects navigation access binding', () => {
     ).toEqual([
       '/',
       '/my-work',
+      '/review',
       '/time',
       '/projects',
       '/docs',
@@ -198,7 +199,7 @@ describe('Projects navigation access binding', () => {
         .find((candidate) => candidate.key === key)!
         .entries.map(({ href }) => href)
 
-    expect(group('work')).toEqual(['/', '/my-work', '/time'])
+    expect(group('work')).toEqual(['/', '/my-work', '/review', '/time'])
     expect(group('plan')).toEqual([
       '/projects',
       '/docs',

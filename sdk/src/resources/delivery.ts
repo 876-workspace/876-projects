@@ -1,4 +1,9 @@
 import {
+  phaseNoteListSchema,
+  phaseNoteSchema,
+  type CreatePhaseNoteInput,
+} from '../plan-phases.js'
+import {
   planCoordinatorSummarySchema,
   workContextSchema,
   type ClaimPlanCoordinatorInput,
@@ -113,6 +118,7 @@ import {
   type BriefAttemptInput,
   briefContextSchema,
   briefListSchema,
+  briefRevisionListSchema,
   briefSchema,
   runContextSchema,
   decisionListSchema,
@@ -850,6 +856,89 @@ export function createDeliveryResource(
         briefAttemptResultSchema
       )
     },
+    revisions(
+      organizationId: string,
+      briefId: string,
+      options: RequestOptions = {}
+    ) {
+      return request(
+        runtime,
+        {
+          method: 'GET',
+          path: `${base(organizationId)}/briefs/${encodeURIComponent(briefId)}/revisions`,
+          signal: options.signal,
+        },
+        briefRevisionListSchema
+      )
+    },
+    /** Every attempt on the Brief, in whichever Run it ran, oldest first. */
+    executions(
+      organizationId: string,
+      briefId: string,
+      options: RequestOptions = {}
+    ) {
+      return request(
+        runtime,
+        {
+          method: 'GET',
+          path: `${base(organizationId)}/briefs/${encodeURIComponent(briefId)}/executions`,
+          signal: options.signal,
+        },
+        executionListSchema
+      )
+    },
+    notes: {
+      list(
+        organizationId: string,
+        briefId: string,
+        options: RequestOptions & { limit?: number } = {}
+      ) {
+        return request(
+          runtime,
+          {
+            method: 'GET',
+            path: `${base(organizationId)}/briefs/${encodeURIComponent(briefId)}/notes`,
+            query: { limit: options.limit },
+            signal: options.signal,
+          },
+          phaseNoteListSchema
+        )
+      },
+      create(
+        organizationId: string,
+        briefId: string,
+        input: CreatePhaseNoteInput,
+        options: RequestOptions = {}
+      ) {
+        return request(
+          runtime,
+          {
+            method: 'POST',
+            path: `${base(organizationId)}/briefs/${encodeURIComponent(briefId)}/notes`,
+            body: input,
+            signal: options.signal,
+          },
+          phaseNoteSchema
+        )
+      },
+      /** Marks a blocker note resolved; resolving twice keeps the first time. */
+      resolve(
+        organizationId: string,
+        briefId: string,
+        noteId: string,
+        options: RequestOptions = {}
+      ) {
+        return request(
+          runtime,
+          {
+            method: 'POST',
+            path: `${base(organizationId)}/briefs/${encodeURIComponent(briefId)}/notes/${encodeURIComponent(noteId)}/resolve`,
+            signal: options.signal,
+          },
+          z.object({ id: z.string(), resolved: z.literal(true) })
+        )
+      },
+    },
   }
 
   const dependencies = {
@@ -914,6 +1003,23 @@ export function createDeliveryResource(
           signal: options.signal,
         },
         briefListSchema
+      )
+    },
+    createBrief(
+      organizationId: string,
+      phaseId: string,
+      body: Omit<CreateBriefInput, 'phaseId' | 'stepId'>,
+      options: RequestOptions = {}
+    ) {
+      return request(
+        runtime,
+        {
+          method: 'POST',
+          path: `${base(organizationId)}/phases/${encodeURIComponent(phaseId)}/briefs`,
+          body,
+          signal: options.signal,
+        },
+        briefSchema
       )
     },
     decisions: {
@@ -1111,6 +1217,25 @@ export function createDeliveryResource(
         {
           method: 'GET',
           path: `${base(organizationId)}/plans/${encodeURIComponent(planId)}/decisions/by-number/${encodeURIComponent(String(number))}`,
+          signal: options.signal,
+        },
+        decisionSchema
+      )
+    },
+    byProjectNumber(
+      organizationId: string,
+      projectId: string,
+      number: number | string,
+      options: RequestOptions & { legacyPlanKey?: string } = {}
+    ) {
+      const legacy = options.legacyPlanKey
+        ? `?legacyPlanKey=${encodeURIComponent(options.legacyPlanKey)}`
+        : ''
+      return request(
+        runtime,
+        {
+          method: 'GET',
+          path: `${base(organizationId)}/projects/${encodeURIComponent(projectId)}/decisions/by-number/${encodeURIComponent(number)}${legacy}`,
           signal: options.signal,
         },
         decisionSchema

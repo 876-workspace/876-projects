@@ -1,7 +1,14 @@
 import { getError } from '../../http/errors.js'
+import {
+  comparePlannedAndRecordedChanges,
+  listBehaviourChangesForIssues,
+  parseBehaviourChangeSection,
+} from '../behaviour/index.js'
 import * as plans from '../plans/index.js'
 import * as projects from '../projects/index.js'
 import * as tenants from '../tenants/index.js'
+import { canReadProject, type KnowledgeActor } from './knowledge.actor.js'
+import { listEntityStatements } from './knowledge.statements.js'
 import * as repository from './software.repository.js'
 
 const truncate = (text: string | null | undefined, max: number) =>
@@ -11,7 +18,8 @@ export async function getChangeTour(
   organizationId: string,
   projectRef: string,
   issueRef: string,
-  runId?: string
+  runId?: string,
+  actor?: KnowledgeActor
 ) {
   const tenant = await tenants.resolveTenant(organizationId)
   if (!tenant)
@@ -19,6 +27,23 @@ export async function getChangeTour(
   const project = await projects.resolveProject(tenant.id, projectRef)
   if (!project)
     return { data: null, error: getError('projects/project-not-found') }
+  if (
+    actor &&
+    actor.kind !== 'service' &&
+    (project.visibility === 'private' || actor.delegatedProjectId)
+  ) {
+    if (
+      !(await canReadProject(
+        {
+          id: project.id,
+          tenantId: project.tenantId ?? tenant.id,
+          visibility: project.visibility ?? 'organization',
+        },
+        actor
+      ))
+    )
+      return { data: null, error: getError('projects/project-not-found') }
+  }
   const issue = await repository.findTourIssue(tenant.id, project.id, issueRef)
   if (!issue) return { data: null, error: getError('projects/issue-not-found') }
   const runs = await repository.listTourRuns(tenant.id, project.id, issue.id)
@@ -39,6 +64,7 @@ export async function getChangeTour(
     entityLinks,
     changes,
     developmentLinks,
+    behaviourChanges,
   ] = await Promise.all([
     run.planRevisionId && run.planId
       ? plans.findPlanRevisionBody(tenant.id, run.planId, run.planRevisionId)
@@ -49,6 +75,7 @@ export async function getChangeTour(
     repository.listTourRunEntityLinks(tenant.id, run.id),
     repository.listTourRunChanges(tenant.id, run.id),
     repository.listTourDevelopmentLinks(tenant.id, issue.id, run.id),
+    listBehaviourChangesForIssues(tenant.id, project.id, [issue.id], 20),
   ])
   const selectedReport =
     reports.find((report) => report.execution.role === 'orchestrator') ??
@@ -56,6 +83,15 @@ export async function getChangeTour(
   const visibleEntities = entityLinks
     .filter((link) => link.entity.projectId === project.id)
     .map((link) => link.entity)
+  const statements =
+    visibleEntities.length > 0
+      ? await listEntityStatements(
+          tenant.id,
+          project.id,
+          visibleEntities.map((entity) => entity.id),
+          25
+        )
+      : []
   const separateDecisions = decisions
     .filter((item) => item.kind !== 'deviation')
     .slice(0, 8)
@@ -63,6 +99,33 @@ export async function getChangeTour(
     .filter((item) => item.kind === 'deviation')
     .slice(0, 8)
   const goal = plan?.body.match(/^\*\*Goal:\*\*\s*(.+)$/m)?.[1] ?? ''
+  const entityById = new Map(
+    visibleEntities.map((entity) => [entity.id, entity])
+  )
+  const plannedChanges =
+    typeof parseBehaviourChangeSection === 'function'
+      ? (parseBehaviourChangeSection(plan?.body) ?? [])
+      : []
+  const unexpectedBehaviourChanges =
+    plannedChanges.length > 0 &&
+    typeof comparePlannedAndRecordedChanges === 'function'
+      ? comparePlannedAndRecordedChanges(
+          plannedChanges,
+          behaviourChanges.map((change) => {
+            const entity = change.entityId
+              ? entityById.get(change.entityId)
+              : null
+            return {
+              id: change.id,
+              entityId: change.entityId,
+              entityKey: entity?.key ?? null,
+              entityName: entity?.name ?? null,
+              category: change.category,
+              summary: change.summary,
+            }
+          })
+        ).unexpected
+      : []
   const data = {
     object: 'projects.change-tour' as const,
     issue: { id: issue.id, identifier: issue.identifier, title: issue.title },
@@ -117,12 +180,12 @@ export async function getChangeTour(
     decisions: separateDecisions.slice(0, 5).map((item) => ({
       id: item.id,
       title: truncate(item.title, 100),
-      explanation: truncate(item.decisionMarkdown, 180),
+      explanation: truncate(item.bodyMarkdown, 180),
     })),
     deviations: deviations.slice(0, 5).map((item) => ({
       id: item.id,
       title: truncate(item.title, 100),
-      explanation: truncate(item.decisionMarkdown, 180),
+      explanation: truncate(item.bodyMarkdown, 180),
     })),
     verification: checks.slice(0, 6).map((item) => ({
       name: truncate(item.name, 100),
@@ -151,6 +214,9 @@ export async function getChangeTour(
     entities: visibleEntities
       .slice(0, 10)
       .map((entity) => ({ id: entity.id, key: entity.key, name: entity.name })),
+    behaviourChanges,
+    unexpectedBehaviourChanges,
+    statements,
   }
   return { data, error: null }
 }

@@ -25,6 +25,11 @@ import { compactInputSchema, type Operation } from '../operations/index.js'
 import { buildProjectsMcpServerWithRegistry } from '../server.js'
 import { MCP_TOOL_POLICY } from '../tool-policy.js'
 import { policyPreview } from '../tool-authorization.js'
+import {
+  assertNoLeakedDaemon,
+  snapshotDaemonPids,
+  type DaemonSnapshot,
+} from '../test-support/no-leaked-daemon.js'
 import { resetReportedSessionRole } from './session.js'
 
 const extra = {} as ServerContext
@@ -170,7 +175,9 @@ const fail = (code: string, message = code) =>
   ({ data: null, error: { code, message } }) as never
 
 let closers: (() => Promise<void>)[] = []
+let daemonSnapshot: DaemonSnapshot | undefined
 beforeEach(() => {
+  daemonSnapshot = snapshotDaemonPids()
   setCurrentSession(undefined)
   resetReportedSessionRole()
   for (const name of [
@@ -186,11 +193,17 @@ afterEach(async () => {
   vi.unstubAllEnvs()
   for (const close of closers) await close()
   closers = []
+  if (daemonSnapshot) assertNoLeakedDaemon(daemonSnapshot)
+  daemonSnapshot = undefined
 })
 
 async function serve(
   name: PrincipalName,
-  options: { features?: AgentFeatures; organizationId?: string } = {}
+  options: {
+    features?: AgentFeatures
+    organizationId?: string
+    principal?: ReturnType<typeof configFor>['principal']
+  } = {}
 ) {
   const operator = createClient()
   const config = {
@@ -198,13 +211,17 @@ async function serve(
     ...(options.organizationId
       ? { organizationId: options.organizationId }
       : {}),
+    ...(options.principal !== undefined
+      ? { principal: options.principal }
+      : {}),
   }
   const { server, registry } = buildProjectsMcpServerWithRegistry(
     config,
     operator.client,
     options.features
       ? { initial: options.features, onChange: () => undefined }
-      : undefined
+      : undefined,
+    { getDaemonClient: async () => null }
   )
   mockApiFor(operator.client)
   operator.fetchMock.mockImplementation(async () =>
@@ -283,11 +300,14 @@ const statusUpdate = (ref: string) => ({
 describe('authorization equivalence with the removed profiles (D03)', () => {
   const ids = (ops: Operation[]) => ops.map((op) => op.id).sort()
 
+const isLegacyOperation = (id: string) =>
+  Object.prototype.hasOwnProperty.call(legacyProfiles, id)
+
   it('covers exactly the 36 operations the profiles hid and a capability lets through', async () => {
     const g = await serve('workerA')
     const derived = g.registry
       .list()
-      .filter((op) => op.route !== 'cli')
+      .filter((op) => op.route !== 'cli' && isLegacyOperation(op.id))
       .filter((op) => {
         const entry = MCP_TOOL_POLICY[op.registeredName]
         return (
@@ -306,7 +326,9 @@ describe('authorization equivalence with the removed profiles (D03)', () => {
       it('lets Worker A call an operation iff the profiles did, and the tool-level check agrees', async () => {
         const g = await serve('workerA')
         const mismatches: string[] = []
-        for (const op of g.registry.list().filter((o) => o.route === route)) {
+        for (const op of g.registry
+          .list()
+          .filter((o) => o.route === route && isLegacyOperation(o.id))) {
           const legacy = legacyAllowsWorker(op)
           const preview = policyPreview(op.registeredName, g.config).allowed
           const dispatched = !toolDenied(await op.handler({}, extra))
@@ -963,5 +985,506 @@ describe('feature-off operations', () => {
     expect(capture.isError).toBe(true)
     expect(textOf(capture)).toContain('turned off for this organization')
     expect(spies.filter((spy) => spy.mock.calls.length > 0)).toEqual([])
+  })
+})
+
+describe('session isolation (PROJ-158)', () => {
+  it('refuses a worker acting on another session via projects_session', async () => {
+    const g = await serve('workerA')
+    const update = vi.spyOn(g.operator.agentSessions, 'update')
+    const end = vi.spyOn(g.operator.agentSessions, 'end')
+
+    const badUpdate = await g.call('projects_session', {
+      action: 'update',
+      session: 'exec_b',
+      stage: 'verifying',
+    })
+    expect(badUpdate.isError).toBe(true)
+    expect(allText(badUpdate)).toContain('auth/forbidden-capability')
+
+    const badEnd = await g.call('projects_session', {
+      action: 'end',
+      session: 'exec_b',
+      outcome: 'completed',
+      summary: 'Spoofed',
+    })
+    expect(badEnd.isError).toBe(true)
+    expect(allText(badEnd)).toContain('auth/forbidden-capability')
+
+    expect(update).not.toHaveBeenCalled()
+    expect(end).not.toHaveBeenCalled()
+  })
+
+  it('refuses an orchestrator acting on an unrelated session and blocks cross-org reuse', async () => {
+    const g1 = await serve('orchestrator')
+    setCurrentSession('exec_orch')
+    const update1 = vi.spyOn(g1.operator.agentSessions, 'update')
+    const foreign = await g1.call('projects_session', {
+      action: 'update',
+      session: 'exec_stranger',
+      stage: 'implementing',
+    })
+    expect(foreign.isError).toBe(true)
+    expect(allText(foreign)).toContain('does not match the bound session')
+    expect(update1).not.toHaveBeenCalled()
+
+    // A second organization cannot act on a session in org_test_123.
+    const g2 = await serve('otherOrg')
+    const update2 = vi.spyOn(g2.operator.agentSessions, 'update')
+    const crossOrg = await g2.call('projects_session', {
+      action: 'update',
+      session: 'exec_orch',
+      stage: 'implementing',
+    })
+    expect(crossOrg.isError).toBe(true)
+    expect(update2).not.toHaveBeenCalled()
+  })
+})
+
+describe('knowledge resource authorization (Phase 3)', () => {
+  it('enforces project scope for workers and denies writes to reader', async () => {
+    const worker = await serve('workerA')
+    const listStatements = vi
+      .spyOn(worker.operator.knowledge.statements, 'list')
+      .mockResolvedValue({
+        data: {
+          object: 'list',
+          data: [],
+          has_more: false,
+          total_count: null,
+          url: '/projects/proj_b/statements',
+        },
+        error: null,
+      })
+    const createStatement = vi
+      .spyOn(worker.operator.knowledge.statements, 'create')
+      .mockResolvedValue({
+        data: {
+          id: 'swstmt_1',
+          key: 'rule',
+          title: 'Rule',
+          revision: 1,
+        } as never,
+        error: null,
+      })
+    const updateSource = vi
+      .spyOn(worker.operator.knowledge.knowledgeSources, 'upsert')
+      .mockResolvedValue({
+        data: {
+          id: 'ksrc_1',
+          kind: 'adr',
+          path: 'docs/rules.md',
+          state: 'current',
+        } as never,
+        error: null,
+      })
+
+    // Worker A is bound to proj_a: foreign project reads/writes are refused before API call.
+    const foreignRead = await worker.read({
+      resource: 'statement',
+      action: 'list',
+      filter: { projectId: 'proj_b', entity: 'billing' },
+    })
+    expect(foreignRead.isError).toBe(true)
+    expect(listStatements).not.toHaveBeenCalled()
+
+    const foreignWrite = await worker.write({
+      resource: 'statement',
+      action: 'create',
+      items: [
+        {
+          input: {
+            projectId: 'proj_b',
+            entity: 'billing',
+            kind: 'rule',
+            title: 'Rule',
+            statement: 'Rule body.',
+          },
+        },
+      ],
+    })
+    expect(foreignWrite.isError).toBe(true)
+    expect(createStatement).not.toHaveBeenCalled()
+
+    // Worker A lacks software.manage so knowledge_source.update is refused.
+    const workerSourceUpdate = await worker.write({
+      resource: 'knowledge_source',
+      action: 'update',
+      items: [
+        {
+          input: {
+            repositoryId: 'repo_1',
+            path: 'docs/rules.md',
+            kind: 'adr',
+            contentHash: 'sha256:abc',
+            state: 'current',
+          },
+        },
+      ],
+    })
+    expect(workerSourceUpdate.isError).toBe(true)
+    expect(updateSource).not.toHaveBeenCalled()
+
+    // Worker A cannot create a shared (unscoped) glossary term or a foreign-project term.
+    const createTerm = vi
+      .spyOn(worker.operator.knowledge.glossaryTerms, 'create')
+      .mockResolvedValue({
+        data: { id: 'gterm_w', term: 'Term', revision: 1 } as never,
+        error: null,
+      })
+    const workerSharedTerm = await worker.write({
+      resource: 'glossary_term',
+      action: 'create',
+      items: [
+        {
+          input: {
+            term: 'Shared',
+            definition: 'Shared definition.',
+          },
+        },
+      ],
+    })
+    expect(workerSharedTerm.isError).toBe(true)
+    expect(createTerm).not.toHaveBeenCalled()
+
+    const workerForeignTerm = await worker.write({
+      resource: 'glossary_term',
+      action: 'create',
+      items: [
+        {
+          input: {
+            project: 'proj_b',
+            term: 'Foreign',
+            definition: 'Foreign definition.',
+          },
+        },
+      ],
+    })
+    expect(workerForeignTerm.isError).toBe(true)
+    expect(createTerm).not.toHaveBeenCalled()
+
+    // Reader cannot create statements or glossary terms.
+    const reader = await serve('workerA', {
+      principal: {
+        role: 'reader',
+        grant: {
+          executionId: 'exec_reader',
+          projectId: 'prj_1',
+          runId: 'run_1',
+          issueIds: ['iss_a'],
+        },
+        capabilities: null,
+        expiresAt: 4_000_000_000,
+      } as unknown as ReturnType<typeof configFor>['principal'],
+    })
+    const readerCreate = vi
+      .spyOn(reader.operator.knowledge.statements, 'create')
+      .mockResolvedValue({
+        data: {
+          id: 'swstmt_r',
+          key: 'rule',
+          title: 'Rule',
+          revision: 1,
+        } as never,
+        error: null,
+      })
+    const readerTermCreate = vi
+      .spyOn(reader.operator.knowledge.glossaryTerms, 'create')
+      .mockResolvedValue({
+        data: { id: 'gterm_r', term: 'Term', revision: 1 } as never,
+        error: null,
+      })
+    const denied = await reader.write({
+      resource: 'statement',
+      action: 'create',
+      items: [
+        {
+          input: {
+            projectId: 'prj_1',
+            entity: 'billing',
+            kind: 'rule',
+            title: 'Rule',
+            statement: 'Rule body.',
+          },
+        },
+      ],
+    })
+    expect(denied.isError).toBe(true)
+    expect(readerCreate).not.toHaveBeenCalled()
+
+    const deniedTerm = await reader.write({
+      resource: 'glossary_term',
+      action: 'create',
+      items: [
+        {
+          input: {
+            project: 'prj_1',
+            term: 'Term',
+            definition: 'Definition.',
+          },
+        },
+      ],
+    })
+    expect(deniedTerm.isError).toBe(true)
+    expect(readerTermCreate).not.toHaveBeenCalled()
+
+    // Orchestrator can update a knowledge source in its granted project's repository; otherOrg is isolated to its own orgId.
+    const orch = await serve('orchestrator')
+    vi.spyOn(
+      orch.operator.delivery.repositories,
+      'listByProject'
+    ).mockResolvedValue({
+      data: {
+        object: 'list',
+        data: [
+          {
+            object: 'projects.project-repository',
+            id: 'prepo_1',
+            tenantId: 'ten_1',
+            projectId: 'prj_1',
+            repositoryId: 'repo_1',
+            createdAt: 1000,
+            updatedAt: 1000,
+          },
+        ],
+        has_more: false,
+        total_count: 1,
+        url: '/projects/prj_1/repositories',
+      },
+      error: null,
+    })
+    const orchUpdate = vi
+      .spyOn(orch.operator.knowledge.knowledgeSources, 'upsert')
+      .mockResolvedValue({
+        data: {
+          object: 'projects.knowledge-source',
+          id: 'ksrc_1',
+          repositoryId: 'repo_1',
+          path: 'docs/rules.md',
+          kind: 'adr',
+          recordType: null,
+          recordId: null,
+          contentHash: 'sha256:abc',
+          commit: null,
+          state: 'current',
+          lastSeenAt: 1000,
+          createdAt: 1000,
+          updatedAt: 1000,
+        },
+        error: null,
+      })
+    const allowed = await orch.write({
+      resource: 'knowledge_source',
+      action: 'update',
+      items: [
+        {
+          input: {
+            repositoryId: 'repo_1',
+            path: 'docs/rules.md',
+            kind: 'adr',
+            contentHash: 'sha256:abc',
+            state: 'current',
+          },
+        },
+      ],
+    })
+    expect(allowed.isError).not.toBe(true)
+    expect(orchUpdate).toHaveBeenCalledWith('org_test_123', {
+      repositoryId: 'repo_1',
+      path: 'docs/rules.md',
+      kind: 'adr',
+      contentHash: 'sha256:abc',
+      state: 'current',
+    })
+
+    const otherOrg = await serve('otherOrg')
+    const otherList = vi
+      .spyOn(otherOrg.operator.knowledge.glossaryTerms, 'list')
+      .mockResolvedValue({
+        data: {
+          object: 'list',
+          data: [],
+          has_more: false,
+          total_count: null,
+          url: '/glossary-terms',
+        },
+        error: null,
+      })
+    const unscopedOther = await otherOrg.read({
+      resource: 'glossary_term',
+      action: 'list',
+    })
+    expect(unscopedOther.isError).toBe(true)
+    expect(otherList).not.toHaveBeenCalled()
+    await otherOrg.read({
+      resource: 'glossary_term',
+      action: 'list',
+      filter: { shared: true },
+    })
+    expect(otherList).toHaveBeenCalledWith(
+      'org_other',
+      expect.objectContaining({ shared: true, limit: 10 })
+    )
+  })
+
+  it('sweeps every new Phase 3 operation for policy agreement, cross-project isolation, and reader write denial (Finding 12)', async () => {
+    const worker = await serve('workerA')
+    const reader = await serve('workerA', {
+      principal: {
+        role: 'reader',
+        grant: {
+          executionId: 'exec_reader',
+          projectId: 'proj_a',
+          runId: 'run_a',
+          issueIds: ['iss_a'],
+        },
+        capabilities: null,
+        expiresAt: 4_000_000_000,
+      } as unknown as ReturnType<typeof configFor>['principal'],
+    })
+    const isLegacyOp = (id: string) =>
+      Object.prototype.hasOwnProperty.call(legacyProfiles, id)
+    const phase3Ops = worker.registry
+      .list()
+      .filter((op) => op.route !== 'cli' && !isLegacyOp(op.id))
+    expect(phase3Ops.length).toBeGreaterThanOrEqual(25)
+
+    // Every new Phase 3 operation must declare a policy entry and agree with policyPreview.
+    const missingPolicy: string[] = []
+    for (const op of phase3Ops) {
+      if (!MCP_TOOL_POLICY[op.registeredName]) missingPolicy.push(op.id)
+    }
+    expect(missingPolicy).toEqual([])
+
+    // Reader is denied every Phase 3 write and every orchestrator-only read (knowledge_source.*),
+    // before any API call is made.
+    const readerFetchCallsBefore = reader.fetchMock.mock.calls.length
+    for (const op of phase3Ops) {
+      const preview = policyPreview(op.registeredName, reader.config).allowed
+      if (!preview) {
+        const readerOp = reader.registry.get(op.id)!
+        const res = await readerOp.handler(sampleInput(readerOp), extra)
+        expect(
+          toolDenied(res),
+          `reader should be denied ${op.id}`
+        ).toBe(true)
+      }
+    }
+    expect(reader.fetchMock.mock.calls.length).toBe(readerFetchCallsBefore)
+
+    // Worker A is denied every policy-disallowed Phase 3 op (including knowledge_source.list/get/update)
+    // and every project-scoped op targeting foreign project proj_b, before any API call.
+    const workerFetchBefore = worker.fetchMock.mock.calls.length
+    for (const op of phase3Ops) {
+      const preview = policyPreview(op.registeredName, worker.config).allowed
+      if (!preview) {
+        const res = await op.handler(sampleInput(op), extra)
+        expect(
+          toolDenied(res),
+          `workerA should be denied ${op.id}`
+        ).toBe(true)
+        continue
+      }
+      const input = sampleInput(op)
+      if ('projectId' in input) {
+        const foreign = await op.handler(
+          { ...input, projectId: 'proj_b' },
+          extra
+        )
+        expect(
+          foreign.isError,
+          `workerA should be denied foreign project on ${op.id}`
+        ).toBe(true)
+        expect(
+          errorOf(foreign)?.code,
+          `workerA foreign project error code on ${op.id}`
+        ).toBe('auth/forbidden-capability')
+      }
+    }
+    // Unscoped glossary_term.list and foreign glossary_term.list are denied for workers.
+    const unscopedGlossary = await worker.read({
+      resource: 'glossary_term',
+      action: 'list',
+    })
+    expect(unscopedGlossary.isError).toBe(true)
+    const foreignGlossary = await worker.read({
+      resource: 'glossary_term',
+      action: 'list',
+      filter: { project: 'proj_b' },
+    })
+    expect(foreignGlossary.isError).toBe(true)
+    const workerDataUrls = worker.fetchMock.mock.calls
+      .slice(workerFetchBefore)
+      .map((call) => String(call[0]))
+      .filter((url) => !/\/(guidance|notices)\b/.test(url))
+    expect(workerDataUrls).toEqual([])
+
+    // glossary_term.get denies a term belonging to foreign project proj_b.
+    vi.spyOn(
+      worker.operator.knowledge.glossaryTerms,
+      'retrieve'
+    ).mockResolvedValueOnce({
+      data: {
+        object: 'projects.glossary-term',
+        id: 'glos_foreign',
+        projectId: 'proj_b',
+        context: '',
+        term: 'Secret',
+        definition: 'Foreign project term.',
+        avoid: [],
+        status: 'agreed',
+        source: 'manual',
+        knowledgeSourceId: null,
+        revision: 1,
+        createdAt: 1000,
+        updatedAt: 1000,
+      },
+      error: null,
+    })
+    const foreignTermGet = await worker.read({
+      resource: 'glossary_term',
+      action: 'get',
+      refs: ['glos_foreign'],
+    })
+    expect(foreignTermGet.isError).toBe(true)
+
+    // glossary_term.update denies updating a foreign project's term.
+    vi.spyOn(
+      worker.operator.knowledge.glossaryTerms,
+      'retrieve'
+    ).mockResolvedValueOnce({
+      data: {
+        object: 'projects.glossary-term',
+        id: 'glos_foreign',
+        projectId: 'proj_b',
+        context: '',
+        term: 'Secret',
+        definition: 'Foreign project term.',
+        avoid: [],
+        status: 'proposed',
+        source: 'manual',
+        knowledgeSourceId: null,
+        revision: 1,
+        createdAt: 1000,
+        updatedAt: 1000,
+      },
+      error: null,
+    })
+    const updateTermSpy = vi.spyOn(
+      worker.operator.knowledge.glossaryTerms,
+      'update'
+    )
+    const foreignTermUpdate = await worker.write({
+      resource: 'glossary_term',
+      action: 'update',
+      items: [
+        {
+          ref: 'glos_foreign',
+          input: { expectedRevision: 1, definition: 'Tampered' },
+        },
+      ],
+    })
+    expect(foreignTermUpdate.isError).toBe(true)
+    expect(updateTermSpy).not.toHaveBeenCalled()
   })
 })

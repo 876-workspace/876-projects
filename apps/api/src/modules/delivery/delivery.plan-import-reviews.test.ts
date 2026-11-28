@@ -49,6 +49,7 @@ vi.mock('./delivery.plan-service.js', () => ({
   }),
   updateBrief: vi.fn(),
   listBriefs: async () => ({ data: [], error: null }),
+  listBriefsForImport: async () => ({ data: [], error: null }),
   createDependency: vi.fn(),
   updateDecision: vi.fn(),
 }))

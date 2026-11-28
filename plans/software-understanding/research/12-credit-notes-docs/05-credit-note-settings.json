@@ -1,0 +1,147 @@
+{
+  "project": "INV",
+  "units": [
+    {
+      "unitKey": "config:invoice/credit-note-settings",
+      "kind": "config",
+      "title": "Credit note settings",
+      "summary": "Review every organization setting and default that controls credit note numbering, approvals, taxes, rounding, PDFs, email delivery, and auto-apply.",
+      "fields": {
+        "sidebarLabel": "Credit note settings",
+        "regions": [
+          "all"
+        ],
+        "keys": [
+          {
+            "name": "Credit Notes module",
+            "type": "boolean",
+            "default": "true",
+            "required": false,
+            "secret": false,
+            "scope": "Organization (Settings › Modules › Credit Notes)",
+            "description": "Switches the Credit Notes product area on or off in the sidebar and Billing API."
+          },
+          {
+            "name": "Document numbering (Credit Note)",
+            "type": "sequence (prefix, padding, suffix, next number)",
+            "default": "Prefix CN, 6-digit padding, no suffix, next 1",
+            "required": true,
+            "secret": false,
+            "scope": "Organization (Settings › Numbering)",
+            "description": "Controls sequential credit note numbers assigned on creation, with year placeholders expanded in UTC."
+          },
+          {
+            "name": "Default customer notes (Credit Note)",
+            "type": "string",
+            "default": "This credit note reflects an adjustment to your account.",
+            "required": false,
+            "secret": false,
+            "scope": "Organization (Settings › Preferences)",
+            "description": "Pre-fills customer-facing notes printed on credit notes whenever custom notes are omitted."
+          },
+          {
+            "name": "Default terms (Credit Note)",
+            "type": "string | null",
+            "default": "null",
+            "required": false,
+            "secret": false,
+            "scope": "Organization (Settings › Preferences)",
+            "description": "Pre-fills commercial terms printed on credit notes whenever custom terms are omitted."
+          },
+          {
+            "name": "Approval threshold rules (Credit Note)",
+            "type": "rule[]",
+            "default": "[] (none)",
+            "required": false,
+            "secret": false,
+            "scope": "Organization (Settings › Approvals)",
+            "description": "Requires designated non-self approvals before issuing credit notes meeting a minimum total and currency."
+          },
+          {
+            "name": "Discount mode",
+            "type": "enum (none | line | transaction | line-and-transaction)",
+            "default": "line-and-transaction",
+            "required": true,
+            "secret": false,
+            "scope": "Organization (Settings › Modules › General)",
+            "description": "Permits or blocks non-zero line discounts on credit notes; transaction-level discounts are unsupported."
+          },
+          {
+            "name": "Rounding mode",
+            "type": "enum (half-up | half-even | truncate)",
+            "default": "half-up",
+            "required": true,
+            "secret": false,
+            "scope": "Organization (Settings › Modules › General)",
+            "description": "Governs rounding for line subtotals, line taxes, foreign-currency totals, and sales receipt refund tax."
+          },
+          {
+            "name": "PDF document template (Credit Note)",
+            "type": "template selection (15 layouts)",
+            "default": "standard",
+            "required": false,
+            "secret": false,
+            "scope": "Organization and per credit note (Settings › Templates)",
+            "description": "Selects the visual PDF layout and archived document snapshot; locked once the credit note is issued."
+          },
+          {
+            "name": "Email delivery preferences and templates",
+            "type": "object (attach PDF, encrypt PDF, always Cc, view button, open tracking)",
+            "default": "attach PDF true, view button true, encrypt false, open tracking false, always Cc empty",
+            "required": false,
+            "secret": false,
+            "scope": "Organization (Settings › Email and Settings › Email › Templates)",
+            "description": "Controls outgoing attachments, copy recipients, view link button, and credit-note email placeholders."
+          },
+          {
+            "name": "Auto-apply credits",
+            "type": "boolean",
+            "default": "false (invoice finalize)",
+            "required": false,
+            "secret": false,
+            "scope": "Per invoice finalization and per subscription",
+            "description": "Automatically applies oldest unapplied payments then oldest open credit notes when an invoice finalizes."
+          }
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Keys",
+          "markdown": "Credit Notes has no module-specific preferences of its own—**Settings › Modules › Credit Notes** displays only the on/off switch. Instead, 10 shared organization and document settings control how credit notes behave.\n\n| Setting | Default | Where to set it in 876 Invoice | Effect on credit notes |\n|---|---|---|---|\n| **Credit Notes module** | On (`true`) | **Settings › Modules › Credit Notes** | Shows or hides the Credit Notes sidebar area and gates Billing API credit-note operations. |\n| **Document numbering** | Prefix `CN`, 6-digit pad, next `1` | **Settings › Numbering** | Assigns sequential numbers at creation time (including drafts). Year tokens `{YYYY}` and `{YY}` expand in UTC. |\n| **Default customer notes** | `\"This credit note reflects an adjustment to your account.\"` | **Settings › Preferences** (Customer notes & terms) | Copied onto credit notes when `notes` is omitted. |\n| **Default terms** | None (`null`) | **Settings › Preferences** (Customer notes & terms) | Copied onto credit notes when `terms` is omitted; included in approval content hashes. |\n| **Approval threshold rules** | None | **Settings › Approvals** | Matches currency (or all currencies) and total at or above minimum amount; blocks issuing until approved. |\n| **Discount mode** | `line-and-transaction` | **Settings › Modules › General** | Rejects non-zero line discounts when set to `none` or `transaction`. |\n| **Rounding mode** | `half-up` | **Settings › Modules › General** | Controls rounding on line subtotals, line tax, base-currency conversions, and sales receipt refund tax splits. |\n| **PDF document template** | `standard` (15 layouts) | **Settings › Templates** (Credit Note) or credit note detail screen | Sets the PDF layout for previews, downloads, and issued PDF archives; locks once issued. |\n| **Email preferences & templates** | Attach PDF on, view button on, encryption off, open tracking off, Always Cc blank | **Settings › Email** and **Settings › Email › Templates** | Configures email attachments, Always Cc, view button, and credit-note template placeholders (`creditAmount`, `creditBalance`). |\n| **Auto-apply credits** | `false` on invoice finalize | Invoice **Finalize** modal and **Subscription** settings | When enabled, drains oldest unapplied payments first, then oldest Open credit notes in the same currency. |\n\n### Global workspace controls that also apply\n\nFour workspace-wide settings always constrain credit notes:\n\n- **Enabled currencies**: A credit note can only use a currency enabled for the organization.\n- **Closed accounting periods**: Locked periods block creating, issuing, applying, refunding, and voiding on affected dates.\n- **Custom fields**: Custom fields configured for the `credit-note` resource are validated and stored on credit notes.\n- **Workflow rules**: Automation rules can subscribe to credit-note creation and issuance events."
+        },
+        {
+          "heading": "Precedence",
+          "markdown": "When multiple settings or values could apply to one credit note, 876 Billing resolves them in this order:\n\n1. **Explicit request or per-document value wins over organization default**: Supplying `notes`, `terms`, an explicit line `taxAmount`, or a per-credit-note PDF template overrides the organization default.\n2. **Strictest matching approval rule wins**: If several enabled credit-note approval threshold rules match the currency and total, the rule requiring the most approvals wins. Ties go to the rule with the highest minimum threshold.\n3. **Organization financial guards cannot be bypassed**: Enabled currencies, discount mode, rounding mode, and closed accounting periods always apply across every manual credit note.\n4. **Issued snapshots stay locked**: Once a credit note is issued, its PDF template selection and line tax snapshots stay fixed so historical reports remain stable."
+        },
+        {
+          "heading": "Examples",
+          "markdown": "### Require approval for large JMD credit notes\n\nConfigure an approval threshold rule in **Settings › Approvals**:\n\n- **Document type**: Credit Note\n- **Currency**: JMD\n- **Minimum amount**: JMD 100,000.00\n- **Required approvals**: 1 (Finance Manager role)\n\nAny JMD credit note below JMD 100,000.00 can issue immediately. Any JMD credit note at or above JMD 100,000.00 must be saved as a Draft, submitted for approval, and signed off by a different member holding approval authority before it can issue.\n\n### Customize yearly numbering\n\nIn **Settings › Numbering**, set the Credit Note prefix to `CN-{YYYY}-` with 4-digit padding. Numbers assign in UTC at creation time:\n\n```text\nCN-2026-0001\nCN-2026-0002\n```"
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/modules.ts"
+        },
+        {
+          "path": "apps/billing-api/src/modules/documents/document-numbers.repository.ts"
+        },
+        {
+          "path": "apps/billing-api/src/modules/tenants/workspace-defaults.ts"
+        },
+        {
+          "path": "apps/billing-api/src/modules/approvals/approvals.service.ts"
+        },
+        {
+          "path": "apps/billing-api/src/modules/document-rendering/presentation.ts"
+        },
+        {
+          "path": "apps/billing-api/src/modules/documents/document-email.service.ts"
+        },
+        {
+          "path": "apps/billing-api/src/modules/documents/repositories/credit-notes/create.ts"
+        }
+      ],
+      "confidence": "observed"
+    }
+  ]
+}

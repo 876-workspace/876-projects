@@ -7,9 +7,10 @@ import {
   type Brief,
   type ProjectsClient,
 } from '@876/projects'
-import type {
-  DelegationStartResult,
-  LaunchTapParams,
+import {
+  daemonPaths,
+  type DelegationStartResult,
+  type LaunchTapParams,
 } from '@876/projects/agent-daemon'
 import {
   AGENT_FEATURES,
@@ -58,6 +59,7 @@ import { machineConfig, readMachineId } from './machine.js'
 import { cliClientIdentity } from '../version.js'
 import { accountInstance } from './observer.js'
 import { buildChildEnv } from './child-env.js'
+import { nonInteractiveGitEnv } from './git-env.js'
 import type { ExitClassification } from './classify.js'
 import { startDelegationRefresh } from './credential-refresh.js'
 import type { Engine, LaunchTapRuntime } from './engine.js'
@@ -88,6 +90,7 @@ import {
 } from './usage-preflight.js'
 import { startT3Delegation } from './runtimes/t3.js'
 import { formatEndNotice } from './notices.js'
+import { prepareIsolatedWorktree } from './worktree.js'
 
 const DEFAULT_TTL_SECONDS = 7200
 
@@ -96,6 +99,8 @@ const FALLBACK_NOTE_PREFIX = 'fallback after'
 
 /** Project calls the daemon makes for managed delegations. */
 export type DelegationApi = {
+  /** Base URL of the Projects API, passed to workers regardless of their HOME. */
+  baseUrl?: string
   organizationId: string
   /** The person this daemon runs for; their personal feature choices apply. */
   userId?: string | null
@@ -111,6 +116,7 @@ export async function resolveDelegationApi(
   if (!credentials) return null
   const { baseUrl, organizationId, userId, credential } = credentials
   return {
+    baseUrl,
     organizationId,
     userId,
     projects: createProjectsClient({
@@ -129,9 +135,11 @@ export type WorkerPreambleParams = {
   brief: Pick<
     Brief,
     'key' | 'title' | 'id' | 'objective' | 'scopePaths' | 'forbiddenPaths'
-  >
+  > & { bodyMarkdown?: string | null }
   cwd: string
   continuationNote?: string | null
+  /** Include full Brief text inline when the worker profile lacks 876 MCP tools. */
+  includeBriefBody?: boolean
 }
 
 /** The worker preamble of `guidance/runtime-text.md` §2. */
@@ -153,6 +161,7 @@ export function buildWorkerPreamble({
   brief,
   cwd,
   continuationNote,
+  includeBriefBody,
   harness,
   goal,
 }: WorkerPreambleParams & {
@@ -166,6 +175,7 @@ export function buildWorkerPreamble({
     ? brief.forbiddenPaths.join(', ')
     : 'nothing listed'
   const objective = goalObjective({ brief, harness, goal })
+  const briefBody = includeBriefBody ? brief.bodyMarkdown?.trim() : ''
   return [
     ...(objective
       ? [
@@ -185,6 +195,14 @@ export function buildWorkerPreamble({
       : []),
     'Before you stop for any reason, call the execution.report workflow (status final, or partial naming the blocker), then projects_session end.',
     'If 876 refuses a call or its tools are unavailable, do the work anyway, note the 876 problem in your report, and end your reply with a report: what changed, each check as command, result, and observed or not run, and what is left.',
+    ...(briefBody
+      ? [
+          '',
+          // TODO(guidance): framing line introducing inline Brief body when 876 MCP tools are missing from the profile (PROJ-160).
+          'Full Brief (included because 876 MCP tools are not configured for this profile):',
+          briefBody,
+        ]
+      : []),
   ].join('\n')
 }
 
@@ -216,10 +234,7 @@ function activeDelegations(engine: Engine): Map<string, ActiveDelegation> {
 }
 
 const LIVE_CAPTURE_CACHE_TTL_SECONDS = 60
-const liveCaptureCache = new Map<
-  string,
-  { level: TapLevel; expiresAt: number }
->()
+const liveCaptureCache = new Map<string, { level: TapLevel; expiresAt: number }>()
 
 /** Clears the cached project live-capture policy levels (used in tests). */
 export function clearLiveCaptureCache(): void {
@@ -245,6 +260,8 @@ export type StartDelegationOptions = DelegationContext & {
   executionId: string
   cwd?: string
   install?: boolean
+  /** Create an isolated git worktree with dependencies installed before launching. */
+  worktree?: boolean
   /** Hard runtime limit; overrides the profile's. */
   maxRuntimeMs?: number
   /** A file the worker writes its report to; resolved against the working directory. */
@@ -407,7 +424,7 @@ export async function startDelegation(
 ): Promise<DelegationStartResult> {
   const { api, engine, executionId } = options
   const { organizationId, projects, launch } = api
-  const cwd = options.cwd ?? process.cwd()
+  let cwd = options.cwd ?? process.cwd()
   const now = options.now?.() ?? nowSeconds()
   const host = hostEnvironment(options)
   const warnings: string[] = []
@@ -474,6 +491,27 @@ export async function startDelegation(
       error: executionResult.error.message,
     }
   const execution = executionResult.data
+  // `--after` is recorded with the Execution when the delegation is created;
+  // every start path reads it here so none can launch the worker early.
+  const recorded = execution.parentExecutionId
+    ? await projects.delivery.delegations.list(
+        organizationId,
+        execution.parentExecutionId,
+        { taskId: executionId }
+      )
+    : null
+  if (recorded?.error)
+    return await failStartup(
+      {
+        ok: false,
+        executionId,
+        error: `Could not read what ${executionId} waits for: ${recorded.error.message}`,
+      },
+      'crashed'
+    )
+  const after =
+    recorded?.data.data.find((status) => status.executionId === executionId)
+      ?.after ?? []
   const briefResult = execution.briefId
     ? await projects.delivery.briefs.retrieve(organizationId, execution.briefId)
     : null
@@ -566,10 +604,10 @@ export async function startDelegation(
   )
   let eligibleCandidates: UsageCandidate[] = candidates
   const preflightOptions: RunPreflightOptions = {
-    profile,
-    profileName,
-    cwd,
-    env: host,
+    profile, profileName, cwd, env: host,
+    skipWorkspaceInstallCheck: Boolean(
+      options.worktree || profile.workspaceStrategy === 'worktree'
+    ),
     machineLabel: (await machineConfig(options.homeDir)).label,
     // The project's execution rules decide which routes may work on this Brief
     // before any quota is read or anything is sent to a worker.
@@ -604,16 +642,11 @@ export async function startDelegation(
       candidates,
       deps: usage,
     },
-    now,
-    probes: options.probes,
+    now, probes: options.probes,
   }
   let preflight: PreflightResult = await runPreflight(preflightOptions)
-  if (
-    !preflight.ok &&
-    preflight.code === 'workspace-not-installed' &&
-    options.install &&
-    (await runWorkspaceInstall(cwd)).ok
-  )
+  if (!preflight.ok && preflight.code === 'workspace-not-installed' &&
+    options.install && (await runWorkspaceInstall(cwd)).ok)
     preflight = await runPreflight(preflightOptions)
   if (!preflight.ok)
     return await failStartup(
@@ -630,6 +663,69 @@ export async function startDelegation(
   if (preflight.chosen) {
     profile = preflight.chosen.profile
     profileName = preflight.chosen.name
+  }
+  const useIsolatedWorktree =
+    profile.runtime !== 't3' &&
+    Boolean(options.worktree || profile.workspaceStrategy === 'worktree')
+  if (
+    preflightOptions.skipWorkspaceInstallCheck &&
+    !useIsolatedWorktree &&
+    profile.runtime !== 't3'
+  ) {
+    const installCheck = await runPreflight({
+      profile,
+      profileName,
+      cwd,
+      env: host,
+      skipMcp: true,
+      probes: options.probes,
+    })
+    if (!installCheck.ok) {
+      if (
+        installCheck.code === 'workspace-not-installed' &&
+        options.install &&
+        (await runWorkspaceInstall(cwd)).ok
+      ) {
+        // Installed dependencies in place; continue.
+      } else {
+        return await failStartup(
+          {
+            ok: false,
+            executionId,
+            profile: profileName,
+            code: installCheck.code,
+            error: installCheck.message ?? 'Preflight failed.',
+            details: installCheck.details,
+          },
+          endReasonFor(installCheck.code)
+        )
+      }
+    }
+  }
+  let createdWorktree = false
+  if (useIsolatedWorktree) {
+    try {
+      const prepared = await prepareIsolatedWorktree({
+        repoCwd: cwd,
+        executionId,
+        homeDir: options.homeDir,
+        daemonDir: daemonPaths(options.homeDir, options.env).dir,
+        env: options.env,
+      })
+      cwd = prepared.cwd
+      createdWorktree = true
+    } catch (error) {
+      return await failStartup(
+        {
+          ok: false,
+          executionId,
+          profile: profileName,
+          code: 'workspace-not-installed',
+          error: error instanceof Error ? error.message : String(error),
+        },
+        'crashed'
+      )
+    }
   }
   if (preflight.warning) warnings.push(preflight.warning)
   if (goal === 'ask' && profile.harness === 'codex') {
@@ -752,6 +848,7 @@ export async function startDelegation(
       brief,
       cwd,
       continuationNote: execution.continuationNote,
+      includeBriefBody: Boolean(preflight.mcpToolsMissing),
       harness: profile.harness,
       goal,
     })
@@ -773,18 +870,30 @@ export async function startDelegation(
     now
   )
 
+  const apiBaseUrl =
+    api.baseUrl ??
+    options.env?.PROJECTS_API_URL ??
+    process.env.PROJECTS_API_URL
+  const hasCustomHome = Boolean(
+    profile.env?.HOME && resolve(profile.env.HOME) !== resolve(options.homeDir)
+  )
   const injection: Record<string, string> = {
     PROJECTS_EXECUTION_ID: executionId,
     PROJECTS_DELEGATION_TOKEN: token.token,
     PROJECTS_RUN_ID: execution.runId,
     PROJECTS_BRIEF_ID: brief.id,
+    PROJECTS_ORGANIZATION_ID: organizationId,
+    ...(apiBaseUrl ? { PROJECTS_API_URL: apiBaseUrl } : {}),
     ...(execution.assignedIssueId
       ? { PROJECTS_ISSUE_ID: execution.assignedIssueId }
+      : {}),
+    ...(hasCustomHome && !profile.env?.PROJECTS_DAEMON_DIR
+      ? { PROJECTS_DAEMON_DIR: daemonPaths(options.homeDir, options.env).dir }
       : {}),
     INIT_CWD: cwd,
   }
   const childEnv = buildChildEnv(
-    options.env ?? process.env,
+    nonInteractiveGitEnv(options.env ?? process.env),
     injection,
     profile.env ?? {}
   )
@@ -907,6 +1016,7 @@ export async function startDelegation(
         env: childEnv.env,
         cwd,
         maxRuntimeMs,
+        ...(after.length ? { after } : {}),
         minMemoryMb: profile.minMemoryMb,
         profile: profileName,
         harness: profile.harness,
@@ -938,6 +1048,8 @@ export async function startDelegation(
     profile: profileName,
     state: launched.state,
     warnings: [...warnings, ...launched.warnings],
+    ...(createdWorktree ? { cwd } : {}),
+    ...(launched.queuedReason ? { queuedReason: launched.queuedReason } : {}),
     ...(preflight.chose ? { chose: preflight.chose } : {}),
   }
 }

@@ -8,17 +8,27 @@ import type { DelegationStatus } from '@876/projects'
 import { config, createClient } from './handlers.test-fixtures.js'
 import {
   DAEMON_PREFLIGHT_TO_PROJECTS_CODE,
+  defaultGetDaemonClient,
+  formatDelegationStatusLines,
+  isDaemonAutoStartBlocked,
   mapDaemonPreflightCode,
   resolveCallerExecutionId,
 } from './delegate-tools.js'
 import { buildProjectsMcpServerWithRegistry } from './server.js'
+import {
+  assertNoLeakedDaemon,
+  snapshotDaemonPids,
+  type DaemonSnapshot,
+} from './test-support/no-leaked-daemon.js'
 import { callOperation } from './test-support/operations.js'
 
 describe('MCP delegate tools', () => {
   let mockDaemon: DaemonClient
   let daemonCallMock: ReturnType<typeof vi.fn>
+  let daemonSnapshot: DaemonSnapshot | undefined
 
   beforeEach(() => {
+    daemonSnapshot = snapshotDaemonPids()
     vi.clearAllMocks()
     daemonCallMock = vi.fn()
     mockDaemon = {
@@ -29,6 +39,8 @@ describe('MCP delegate tools', () => {
   afterEach(() => {
     delete process.env.PROJECTS_CALLER_EXECUTION_ID
     delete process.env.PROJECTS_EXECUTION_ID
+    if (daemonSnapshot) assertNoLeakedDaemon(daemonSnapshot)
+    daemonSnapshot = undefined
   })
 
   it('delegate happy path with mocked API and daemon starts the worker and returns status and summary', async () => {
@@ -1036,5 +1048,162 @@ describe('MCP delegate tools', () => {
       DAEMON_PREFLIGHT_TO_PROJECTS_CODE
     ))
       expect(mapDaemonPreflightCode(daemonCode)).toBe(code)
+  })
+
+  it('prints pendingQuestions and answer commands in delegate.wait and delegation.get text lines', async () => {
+    const { client: operator } = createClient()
+    vi.spyOn(operator.delivery.fleet, 'retrieve').mockResolvedValue({
+      data: {
+        object: 'fleet',
+        machines: [],
+        protectedRules: [],
+        suspendedRoutes: [],
+        accounts: [],
+      },
+      error: null,
+    } as never)
+    const pendingQuestions = [
+      {
+        requestId: 'dar_42',
+        capability: 'issue.read',
+        issueId: 'iss_7',
+        reason: 'Need the acceptance criteria',
+        answer:
+          'access_request.grant requestId=dar_42 approve=true (or approve=false to deny)',
+      },
+    ]
+    vi.spyOn(operator.delivery.delegations, 'list').mockImplementation((async (
+      orgId: string
+    ) => {
+      if (orgId !== 'org_test_123') {
+        return {
+          data: { object: 'list', data: [], has_more: false, total_count: 0 },
+          error: null,
+        }
+      }
+      return {
+        data: {
+          object: 'list',
+          data: [
+            {
+              taskId: 'agex_child_q',
+              executionId: 'agex_child_q',
+              briefId: 'brief_q',
+              runId: 'run_1',
+              status: 'running',
+              workState: 'waiting',
+              profile: 'claude-sonnet',
+              summary: 'Blocked on access',
+              hasPendingQuestion: true,
+              pendingQuestions,
+            },
+          ],
+          has_more: false,
+          total_count: 1,
+        },
+        error: null,
+      }
+    }) as never)
+    daemonCallMock.mockResolvedValue({ event: null })
+
+    const { registry, close } = await connectTools(operator, mockDaemon)
+    try {
+      const waited = await callOperation(registry, 'delegate.wait', {
+        taskId: 'agex_child_q',
+        timeoutMs: 25,
+      })
+      expect(waited.isError).toBeFalsy()
+      const waitText = (waited.content[0] as { type: 'text'; text: string })
+        .text
+      expect(waitText).toContain('next: answer question')
+      expect(waitText).toContain(
+        '  question dar_42: issue.read on iss_7: Need the acceptance criteria'
+      )
+      expect(waitText).toContain(
+        '  answer: access_request.grant requestId=dar_42 approve=true (or approve=false to deny)'
+      )
+
+      const listed = await callOperation(registry, 'delegation.get', {
+        taskId: 'agex_child_q',
+      })
+      expect(listed.isError).toBeFalsy()
+      const listText = (listed.content[0] as { type: 'text'; text: string })
+        .text
+      expect(listText).toContain(
+        '  question dar_42: issue.read on iss_7: Need the acceptance criteria'
+      )
+      expect(listText).toContain(
+        '  answer: access_request.grant requestId=dar_42 approve=true (or approve=false to deny)'
+      )
+
+      // Direct unit check on formatter helper
+      expect(
+        formatDelegationStatusLines({
+          taskId: 'agex_child_q',
+          executionId: 'agex_child_q',
+          briefId: 'brief_q',
+          runId: 'run_1',
+          status: 'running',
+          workState: 'waiting',
+          hasPendingQuestion: true,
+          pendingQuestions,
+        })
+      ).toContain(
+        '  question dar_42: issue.read on iss_7: Need the acceptance criteria\n  answer: access_request.grant requestId=dar_42 approve=true (or approve=false to deny)'
+      )
+    } finally {
+      await close()
+    }
+
+    // Tenant isolation: second org must not see org_test_123's pending questions
+    const { registry: otherRegistry } = buildProjectsMcpServerWithRegistry(
+      {
+        ...orchestrator(),
+        organizationId: 'org_other_999',
+      },
+      operator,
+      undefined,
+      { getDaemonClient: async () => mockDaemon }
+    )
+    const otherRes = await callOperation(otherRegistry, 'delegate.wait', {
+      taskId: 'agex_child_q',
+      timeoutMs: 25,
+    })
+    expect(otherRes.isError).toBe(true)
+    expect(JSON.stringify(otherRes)).not.toContain('dar_42')
+  }, 15_000)
+
+  it('prevents real eight76 daemon autostart during Vitest tests (PROJ-161)', async () => {
+    expect(isDaemonAutoStartBlocked({ VITEST: 'true' })).toBe(true)
+    expect(isDaemonAutoStartBlocked({ NODE_ENV: 'test' })).toBe(true)
+    expect(isDaemonAutoStartBlocked({ PROJECTS_DAEMON: 'off' })).toBe(true)
+    expect(isDaemonAutoStartBlocked({})).toBe(false)
+
+    const isolatedHome = await mkdtemp(join(tmpdir(), '876-no-daemon-'))
+    try {
+      const client = await defaultGetDaemonClient({
+        homeDir: isolatedHome,
+      } as never)
+      expect(client).toBeNull()
+
+      // Even if a server is built without delegateOptions (like security.test.ts),
+      // calling delegate.wait({}) must never spawn a real daemon.
+      const { client: operator } = createClient()
+      vi.spyOn(operator.delivery.delegations, 'list').mockResolvedValue({
+        data: { object: 'list', data: [], has_more: false, total_count: 0 },
+        error: null,
+      } as never)
+      const { registry } = buildProjectsMcpServerWithRegistry(
+        orchestrator(),
+        operator
+      )
+      const res = await callOperation(registry, 'delegate.wait', {})
+      expect(res.isError).toBeFalsy()
+      assertNoLeakedDaemon(daemonSnapshot!, {
+        daemonDir: join(isolatedHome, '.876', 'daemon'),
+      })
+    } finally {
+      await rm(isolatedHome, { recursive: true, force: true })
+    }
   })
 })

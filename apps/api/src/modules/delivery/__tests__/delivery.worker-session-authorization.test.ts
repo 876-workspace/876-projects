@@ -6,14 +6,18 @@ vi.mock('../delivery.delegation-service.js', () => ({
   verifyDelegationToken: verify,
 }))
 vi.mock('../delivery.execution-service.js', () => ({
+  hasBriefAttemptInRun: vi.fn(),
+  hasBriefAttemptByOtherExecution: vi.fn(),
   retrieveExecution: vi.fn(),
   retrieveCheck: vi.fn(),
   listRunAssignedIssueIds: vi.fn(),
 }))
 vi.mock('../../harness-sessions/index.js', () => ({ retrieveSession: vi.fn() }))
 vi.mock('../../issues/index.js', () => ({ retrieve: vi.fn() }))
+vi.mock('../../projects/index.js', () => ({ retrieve: vi.fn() }))
 vi.mock('../../run-tasks/index.js', () => ({ listRunTasks: vi.fn() }))
 vi.mock('../delivery.plan-service.js', () => ({
+  phaseIsInProject: vi.fn(),
   retrieveBrief: vi.fn(),
   retrieveStep: vi.fn(),
 }))
@@ -28,10 +32,17 @@ vi.mock('../delivery.commands-service.js', () => ({
   retrieveDaemonCommand: retrieveDaemonCommandMock,
 }))
 import { retrieve as retrieveIssue } from '../../issues/index.js'
+import { retrieve as retrieveProject } from '../../projects/index.js'
 import {
+  hasBriefAttemptByOtherExecution,
+  hasBriefAttemptInRun,
   listRunAssignedIssueIds,
   retrieveExecution,
 } from '../delivery.execution-service.js'
+import {
+  phaseIsInProject,
+  retrieveBrief,
+} from '../delivery.plan-service.js'
 import { authorizeWorkerRequest } from '../delivery.worker-authorization.js'
 import { retrieveExecutionReport } from '../delivery.report-service.js'
 import { listRunTasks } from '../../run-tasks/index.js'
@@ -49,9 +60,19 @@ const grant: DelegationTokenClaims = {
 }
 beforeEach(() => {
   verify.mockResolvedValue({ data: grant, error: null })
+  vi.mocked(hasBriefAttemptInRun).mockResolvedValue(false)
+  vi.mocked(hasBriefAttemptByOtherExecution).mockResolvedValue(false)
+  vi.mocked(retrieveExecution).mockResolvedValue({
+    data: null,
+    error: { code: 'projects/execution-not-found', message: 'Not found' },
+  } as never)
   vi.mocked(listRunAssignedIssueIds).mockResolvedValue({
     data: [],
     error: null,
+  } as never)
+  vi.mocked(retrieveProject).mockResolvedValue({
+    data: null,
+    error: { code: 'projects/project-not-found', message: 'Not found' },
   } as never)
 })
 
@@ -211,6 +232,32 @@ describe('delegated hook session authority', () => {
         body: { parentExecutionId: 'worker', approve: false },
       })
     ).toBe(true)
+  })
+  it('reads the Issues its Brief lists without an access request and nothing outside them', async () => {
+    verify.mockResolvedValue({
+      data: { ...grant, readIssueIds: ['listed'] },
+      error: null,
+    })
+    vi.mocked(retrieveIssue).mockImplementation(
+      async (_org, ref) =>
+        ({
+          data: { id: ref, projectId: 'project', parentIssueId: null },
+          error: null,
+        }) as never
+    )
+    const read = (issueRef: string, method = 'GET') =>
+      authorizeWorkerRequest({
+        organizationId: 'org',
+        token: 'scoped',
+        method,
+        route: '/issues/:issueRef',
+        params: { issueRef },
+        body: {},
+      })
+    expect(await read('listed')).toBe(true)
+    expect(await read('outside')).toBe(false)
+    // The read list never allows a change.
+    expect(await read('listed', 'PATCH')).toBe(false)
   })
   it('allows only the explicitly granted operation on the exact extra issue', async () => {
     verify.mockResolvedValue({
@@ -1003,5 +1050,333 @@ describe('delegated hook session authority', () => {
         },
       })
     ).toBe(false)
+  })
+
+  it('allows a worker with a documentation Brief to call docs.write only within its project and path scope', async () => {
+    const docGrant: DelegationTokenClaims = {
+      ...grant,
+      scopeRole: 'worker',
+      briefKind: 'documentation',
+      briefScopePaths: ['apps/api/src/modules/docs/**'],
+      briefForbiddenPaths: ['apps/api/src/modules/docs/secret.ts'],
+    }
+    verify.mockResolvedValue({ data: docGrant, error: null })
+
+    const writeInput = {
+      organizationId: 'org',
+      token: 'pjdt_doc',
+      method: 'POST',
+      route: '/projects/:projectId/docs/units',
+      params: { projectId: 'project' },
+      body: {
+        batchId: 'b1',
+        units: [
+          {
+            unitKey: 'concept:apps/api/docs-guide',
+            sources: [{ path: 'apps/api/src/modules/docs/docs.units.ts' }],
+          },
+        ],
+      },
+    }
+    expect(await authorizeWorkerRequest(writeInput)).toBe(true)
+    expect((writeInput.body as Record<string, unknown>).executionId).toBe('worker')
+
+    // Outside scopePaths -> denied.
+    expect(
+      await authorizeWorkerRequest({
+        ...writeInput,
+        body: {
+          batchId: 'b2',
+          units: [
+            {
+              unitKey: 'concept:apps/api/billing',
+              sources: [{ path: 'apps/api/src/modules/billing/invoices.ts' }],
+            },
+          ],
+        },
+      })
+    ).toBe(false)
+
+    // Inside forbiddenPaths -> denied.
+    expect(
+      await authorizeWorkerRequest({
+        ...writeInput,
+        body: {
+          batchId: 'b3',
+          units: [
+            {
+              unitKey: 'concept:apps/api/secret',
+              sources: [{ path: 'apps/api/src/modules/docs/secret.ts' }],
+            },
+          ],
+        },
+      })
+    ).toBe(false)
+
+    // Wrong project -> denied.
+    vi.mocked(retrieveProject).mockResolvedValueOnce({
+      data: { id: 'other-project' },
+      error: null,
+    } as never)
+    expect(
+      await authorizeWorkerRequest({
+        ...writeInput,
+        params: { projectId: 'other-project' },
+      })
+    ).toBe(false)
+
+    // Matching project key resolves to granted projectId -> allowed.
+    vi.mocked(retrieveProject).mockResolvedValueOnce({
+      data: { id: 'project' },
+      error: null,
+    } as never)
+    expect(
+      await authorizeWorkerRequest({
+        ...writeInput,
+        params: { projectId: 'PROJ' },
+      })
+    ).toBe(true)
+
+    // Spoofed executionId -> denied.
+    expect(
+      await authorizeWorkerRequest({
+        ...writeInput,
+        body: { ...writeInput.body, executionId: 'other-worker' },
+      })
+    ).toBe(false)
+
+    // Destructive docs routes remain denied even for a documentation worker.
+    expect(
+      await authorizeWorkerRequest({
+        organizationId: 'org',
+        token: 'pjdt_doc',
+        method: 'POST',
+        route: '/projects/:projectId/docs/pages/delete',
+        params: { projectId: 'project' },
+        body: { pageIds: ['dpg_1'] },
+      })
+    ).toBe(false)
+
+    // Docs reads/checks in the granted project are permitted.
+    expect(
+      await authorizeWorkerRequest({
+        organizationId: 'org',
+        token: 'pjdt_doc',
+        method: 'GET',
+        route: '/projects/:projectId/docs/gaps',
+        params: { projectId: 'project' },
+        body: {},
+      })
+    ).toBe(true)
+
+    // Non-documentation worker is still denied docs.write.
+    verify.mockResolvedValue({
+      data: {
+        ...grant,
+        scopeRole: 'worker',
+        briefKind: 'implementation',
+        briefScopePaths: ['apps/api/src/modules/docs/**'],
+      },
+      error: null,
+    })
+    expect(await authorizeWorkerRequest(writeInput)).toBe(false)
+  })
+
+  it('authorizes Phase 5 blocker resolution, phase-only Brief creation, and Brief executions for granted project only (Items 3 & 6)', async () => {
+    const orchGrant = {
+      ...grant,
+      scopeRole: 'orchestrator' as const,
+      capabilities: null,
+    }
+    verify.mockResolvedValue({ data: orchGrant, error: null })
+    vi.mocked(retrieveBrief).mockResolvedValue({
+      data: { id: 'impbrf_1', runId: null, phaseId: 'pphase_1' },
+      error: null,
+    } as never)
+    vi.mocked(phaseIsInProject).mockImplementation(
+      async (_org, phaseId, projectId) =>
+        phaseId === 'pphase_1' && projectId === 'project'
+    )
+
+    // Orchestrator can resolve blockers on its project's Brief and phase, and create a phase-only Brief.
+    expect(
+      await authorizeWorkerRequest({
+        organizationId: 'org',
+        token: 'pjdt_orch',
+        method: 'POST',
+        route: '/delivery/briefs/:briefId/notes/:noteId/resolve',
+        params: { briefId: 'impbrf_1', noteId: 'pnote_1' },
+        body: {},
+      })
+    ).toBe(true)
+    expect(
+      await authorizeWorkerRequest({
+        organizationId: 'org',
+        token: 'pjdt_orch',
+        method: 'POST',
+        route: '/projects/:projectId/plans/:planId/phases/:phaseId/notes/:noteId/resolve',
+        params: {
+          projectId: 'project',
+          planId: 'plan_1',
+          phaseId: 'pphase_1',
+          noteId: 'pnote_1',
+        },
+        body: {},
+      })
+    ).toBe(true)
+    expect(
+      await authorizeWorkerRequest({
+        organizationId: 'org',
+        token: 'pjdt_orch',
+        method: 'POST',
+        route: '/delivery/phases/:phaseId/briefs',
+        params: { phaseId: 'pphase_1' },
+        body: { executionId: 'worker' },
+      })
+    ).toBe(true)
+    expect(
+      await authorizeWorkerRequest({
+        organizationId: 'org',
+        token: 'pjdt_orch',
+        method: 'GET',
+        route: '/delivery/briefs/:briefId/executions',
+        params: { briefId: 'impbrf_1' },
+        body: {},
+      })
+    ).toBe(true)
+
+    // Orchestrator with ONLY execution.delegate can resolve both Brief and phase blockers (Nit 3).
+    verify.mockResolvedValueOnce({
+      data: {
+        ...orchGrant,
+        capabilities: ['execution.delegate'],
+      },
+      error: null,
+    })
+    expect(
+      await authorizeWorkerRequest({
+        organizationId: 'org',
+        token: 'pjdt_orch_delegate',
+        method: 'POST',
+        route: '/projects/:projectId/plans/:planId/phases/:phaseId/notes/:noteId/resolve',
+        params: {
+          projectId: 'project',
+          planId: 'plan_1',
+          phaseId: 'pphase_1',
+          noteId: 'pnote_1',
+        },
+        body: {},
+      })
+    ).toBe(true)
+
+    // Other-project phase or non-orchestrator worker is denied.
+    expect(
+      await authorizeWorkerRequest({
+        organizationId: 'org',
+        token: 'pjdt_orch',
+        method: 'POST',
+        route: '/delivery/phases/:phaseId/briefs',
+        params: { phaseId: 'pphase_other_project' },
+        body: { executionId: 'worker' },
+      })
+    ).toBe(false)
+    vi.mocked(retrieveProject).mockResolvedValueOnce({
+      data: { id: 'other_project' },
+      error: null,
+    } as never)
+    expect(
+      await authorizeWorkerRequest({
+        organizationId: 'org',
+        token: 'pjdt_orch',
+        method: 'POST',
+        route: '/projects/:projectId/plans/:planId/phases/:phaseId/notes/:noteId/resolve',
+        params: {
+          projectId: 'other_project',
+          planId: 'plan_1',
+          phaseId: 'pphase_1',
+          noteId: 'pnote_1',
+        },
+        body: {},
+      })
+    ).toBe(false)
+
+    verify.mockResolvedValue({
+      data: { ...grant, scopeRole: 'worker', capabilities: null },
+      error: null,
+    })
+    expect(
+      await authorizeWorkerRequest({
+        organizationId: 'org',
+        token: 'pjdt_worker',
+        method: 'POST',
+        route: '/delivery/briefs/:briefId/notes/:noteId/resolve',
+        params: { briefId: 'impbrf_1', noteId: 'pnote_1' },
+        body: {},
+      })
+    ).toBe(false)
+    expect(
+      await authorizeWorkerRequest({
+        organizationId: 'org',
+        token: 'pjdt_worker',
+        method: 'POST',
+        route: '/delivery/phases/:phaseId/briefs',
+        params: { phaseId: 'pphase_1' },
+        body: {},
+      })
+    ).toBe(false)
+  })
+})
+
+describe('R3-B1: unattached plain worker without a Brief or phase grant', () => {
+  const plainBrief = (runId: string | null) =>
+    vi.mocked(retrieveBrief).mockResolvedValue({
+      data: { id: 'brief', runId, phaseId: null, key: '01-brief' },
+      error: null,
+    } as never)
+  const unattached = () =>
+    vi.mocked(retrieveExecution).mockResolvedValue({
+      data: { id: 'worker', runId: 'run', briefId: null },
+      error: null,
+    } as never)
+  const request = (route: string, method: string) => ({
+    organizationId: 'org',
+    token: 'scoped',
+    method,
+    route,
+    params: { briefId: 'brief' },
+    body: {},
+  })
+  const routes: [string, string][] = [
+    ['GET', '/delivery/briefs/:briefId'],
+    ['GET', '/delivery/briefs/:briefId/context'],
+    ['POST', '/delivery/briefs/:briefId/attempts'],
+  ]
+
+  it.each(routes)('%s %s reaches an unattempted Brief of its own Run', async (method, route) => {
+    unattached()
+    plainBrief('run')
+    expect(await authorizeWorkerRequest(request(route, method))).toBe(true)
+    expect(hasBriefAttemptByOtherExecution).toHaveBeenCalledWith(
+      'org',
+      'brief',
+      'worker'
+    )
+  })
+
+  it.each(routes)('%s %s never reaches a Brief another worker already attempted', async (method, route) => {
+    unattached()
+    plainBrief('run')
+    vi.mocked(hasBriefAttemptByOtherExecution).mockResolvedValue(true)
+    // An attempt of the grant's own Run by someone else used to open the Brief.
+    vi.mocked(hasBriefAttemptInRun).mockResolvedValue(true)
+    expect(await authorizeWorkerRequest(request(route, method))).toBe(false)
+  })
+
+  it.each(routes)('%s %s never reaches a Brief of another Run', async (method, route) => {
+    unattached()
+    plainBrief('other-run')
+    expect(await authorizeWorkerRequest(request(route, method))).toBe(false)
+    plainBrief(null)
+    expect(await authorizeWorkerRequest(request(route, method))).toBe(false)
   })
 })

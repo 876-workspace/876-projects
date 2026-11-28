@@ -2,6 +2,11 @@ import { prisma } from '../../db/index.js'
 import { getError, type ProjectsError } from '../../http/errors.js'
 import { generateId } from '../../platform/ids.js'
 import { nowUnixSeconds, toDbUnixSeconds } from '../../platform/timestamps.js'
+import {
+  evaluateProjectAccess,
+  getAccessibleProjectScope,
+  type KnowledgeActor,
+} from '../software/project-access.js'
 import * as tenants from '../tenants/index.js'
 import { recordProjectEvents, type ProjectActor } from './project-activity.js'
 import * as repository from './project-dependencies.repository.js'
@@ -16,9 +21,25 @@ export type ServiceResult<T> =
   | { data: T; error: null }
   | { data: null; error: ProjectsError }
 
+async function checkProjectAccess(
+  project: { id: string; tenantId: string; visibility?: string },
+  caller: KnowledgeActor | undefined,
+  access: 'read' | 'write'
+): Promise<ProjectsError | null> {
+  if (!caller) return null
+  const scopeRow = {
+    id: project.id,
+    tenantId: project.tenantId,
+    visibility: project.visibility ?? 'organization',
+  }
+  const decision = await evaluateProjectAccess(scopeRow, caller, access)
+  return decision.allowed ? null : decision.error
+}
+
 export async function listDependencies(
   organizationId: string,
-  projectId: string
+  projectId: string,
+  caller?: KnowledgeActor
 ): Promise<
   ServiceResult<{
     object: 'projects.project-dependency-list'
@@ -35,6 +56,8 @@ export async function listDependencies(
   const project = await projectsRepo.retrieve(tenant.id, projectId)
   if (!project)
     return { data: null, error: getError('projects/project-not-found') }
+  const accessError = await checkProjectAccess(project, caller, 'read')
+  if (accessError) return { data: null, error: accessError }
 
   const { blockers, blocking } = await repository.listDependenciesForProject(
     prisma,
@@ -42,8 +65,21 @@ export async function listDependencies(
     project.id
   )
 
-  const serializedBlockers = blockers.map(serializeProjectDependency)
-  const serializedBlocking = blocking.map(serializeProjectDependency)
+  const scope =
+    caller && (blockers.length > 0 || blocking.length > 0)
+      ? await getAccessibleProjectScope(tenant.id, caller)
+      : null
+  const visibleBlockers =
+    scope && !scope.unrestricted
+      ? blockers.filter((d) => scope.readableIds.has(d.blockedByProjectId))
+      : blockers
+  const visibleBlocking =
+    scope && !scope.unrestricted
+      ? blocking.filter((d) => scope.readableIds.has(d.projectId))
+      : blocking
+
+  const serializedBlockers = visibleBlockers.map(serializeProjectDependency)
+  const serializedBlocking = visibleBlocking.map(serializeProjectDependency)
 
   return {
     data: {
@@ -61,7 +97,8 @@ export async function addDependency(
   organizationId: string,
   projectId: string,
   input: AddProjectDependencyInput,
-  actor: ProjectActor
+  actor: ProjectActor,
+  caller?: KnowledgeActor
 ): Promise<ServiceResult<SerializedProjectDependency>> {
   const tenant = await tenants.resolveTenant(organizationId)
   if (!tenant)
@@ -82,6 +119,10 @@ export async function addDependency(
   if (!project || !blockerProject) {
     return { data: null, error: getError('projects/project-not-found') }
   }
+  const projectError = await checkProjectAccess(project, caller, 'write')
+  if (projectError) return { data: null, error: projectError }
+  const blockerError = await checkProjectAccess(blockerProject, caller, 'read')
+  if (blockerError) return { data: null, error: blockerError }
 
   const result = await repository.transaction(async (tx) => {
     // Advisory lock serializes concurrent dependency additions for this tenant
@@ -155,7 +196,8 @@ export async function removeDependency(
   organizationId: string,
   projectId: string,
   dependencyIdOrBlockedBy: string,
-  actor: ProjectActor
+  actor: ProjectActor,
+  caller?: KnowledgeActor
 ): Promise<ServiceResult<{ object: 'projects.deleted'; id: string; deleted: true }>> {
   const tenant = await tenants.resolveTenant(organizationId)
   if (!tenant)
@@ -164,6 +206,8 @@ export async function removeDependency(
   const project = await projectsRepo.retrieve(tenant.id, projectId)
   if (!project)
     return { data: null, error: getError('projects/project-not-found') }
+  const accessError = await checkProjectAccess(project, caller, 'write')
+  if (accessError) return { data: null, error: accessError }
 
   const result = await repository.transaction(async (tx) => {
     await repository.lockDependencies(tx, tenant.id)

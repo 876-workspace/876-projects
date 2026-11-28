@@ -5,6 +5,7 @@ import type {
 } from '@modelcontextprotocol/server'
 import { z } from 'zod'
 
+import { getRequestSession } from '../agent-session-tools.js'
 import { FIELD_NOT_VALID_FOR_ACTION, sessionFirstLine } from './messages.js'
 import { withFirstLine } from './projection.js'
 import { gatewayError } from './resolve.js'
@@ -22,6 +23,10 @@ const taskSchema = z.strictObject({
 
 export const sessionInputSchema = z.strictObject({
   action: z.enum(['start', 'update', 'end']),
+  session: z
+    .string()
+    .describe('On update or end: session id; defaults to current.')
+    .optional(),
   title: z
     .string()
     .describe('Short description of the work, without issue keys.')
@@ -87,8 +92,8 @@ type Action = SessionArgs['action']
 /** Fields each action accepts; everything else sent with it is refused. */
 const FIELDS: Record<Action, readonly (keyof SessionArgs)[]> = {
   start: ['title', 'role', 'issue', 'project', 'parent', 'stage', 'tasks'],
-  update: ['title', 'role', 'stage', 'tasks', 'note'],
-  end: ['outcome', 'summary', 'changedPaths', 'acknowledgements'],
+  update: ['session', 'title', 'role', 'stage', 'tasks', 'note'],
+  end: ['session', 'outcome', 'summary', 'changedPaths', 'acknowledgements'],
 }
 
 /** The role this process last reported through projects_session. */
@@ -145,13 +150,20 @@ export async function handleSession(
       ),
       first(args.title ?? '')
     )
+  const currentBefore = getRequestSession()
   const result = await deps.registry.dispatch(
     `session.${args.action}`,
     sessionInput(args),
     extra
   )
-  if (!result.isError && args.role) reportedRole = args.role
-  if (!result.isError && args.action === 'end') reportedRole = undefined
+  const affectsBoundSession =
+    args.action === 'start'
+      ? !args.parent
+      : !args.session || !currentBefore || args.session === currentBefore
+  if (!result.isError && affectsBoundSession && args.role)
+    reportedRole = args.role
+  if (!result.isError && affectsBoundSession && args.action === 'end')
+    reportedRole = undefined
   return withFirstLine(result, first(sessionTitleOf(result, args)))
 }
 

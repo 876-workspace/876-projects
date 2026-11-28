@@ -519,6 +519,14 @@ export async function listNotifications(
   return {
     data: rows.map((row) => {
       const notification = serializeNotification(row)
+      if (row.subjectType === 'daily-review') {
+        return {
+          ...notification,
+          href: row.subjectId
+            ? `/review?date=${encodeURIComponent(row.subjectId)}`
+            : '/review',
+        }
+      }
       const post = row.subjectId ? byId.get(row.subjectId) : undefined
       return post
         ? {

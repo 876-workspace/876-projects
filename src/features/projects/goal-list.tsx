@@ -44,6 +44,7 @@ function GoalCell({
       subtitle={
         <>
           {projectName} · {statusBadge(goal.status)}
+          {goal.summary ? <> · {goal.summary}</> : null}
         </>
       }
       meta={goal.targetDate ? formatDate(goal.targetDate) : undefined}
@@ -109,6 +110,11 @@ export function GoalList({
                     >
                       {goal.name}
                     </Link>
+                    {goal.summary ? (
+                      <div className="text-fg-muted mt-0.5 line-clamp-1 text-xs">
+                        {goal.summary}
+                      </div>
+                    ) : null}
                     <div className="text-fg-muted mt-0.5 font-mono text-xs">
                       {goal.key}
                     </div>

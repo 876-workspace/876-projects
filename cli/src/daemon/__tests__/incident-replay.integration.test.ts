@@ -372,6 +372,7 @@ describe('incident replay', () => {
               },
             },
             delegations: {
+              list: async () => ok({ data: [] }),
               create: async (_o: string, body: Record<string, unknown>) => {
                 created.push(body)
                 const id = `exec_fallback_${created.length}`
@@ -583,7 +584,7 @@ describe('incident replay', () => {
       state: 'active',
     }
     const { client } = await start({
-      timing: { startupWindowMs: 150, startupPollMs: 40 },
+      timing: { startupWindowMs: 600, startupPollMs: 40 },
     })
     await launchFake(client, 'agex_7', 'never-connect-sleep.mjs', {
       FAKE_SLEEP_MS: '1500',
@@ -602,7 +603,20 @@ describe('incident replay', () => {
       phase: 'running',
     })
     expect(updates('startup_failed')).toHaveLength(0)
-    await until(() => updates('startup_failed').length > 0)
+    // PROJ-128: a clean exit after the startup window counts as worked (`exited`),
+    // while an unconnected worker that exits before the startup window without work
+    // still reports `startup_failed`.
+    await until(() =>
+      updates('exited').some((op) => op.executionId === 'agex_7')
+    )
+    expect(updates('startup_failed')).toHaveLength(0)
+
+    await launchFake(client, 'agex_7b', 'never-connect-sleep.mjs', {
+      FAKE_SLEEP_MS: '20',
+    })
+    await until(() =>
+      updates('startup_failed').some((op) => op.executionId === 'agex_7b')
+    )
   })
 
   it('8. a silent exit gets a recovery report with the diff and no observed checks, quickly', async () => {

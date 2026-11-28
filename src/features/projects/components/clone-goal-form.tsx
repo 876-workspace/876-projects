@@ -69,8 +69,8 @@ export function CloneGoalForm({
       <div className="border-line border-y py-3">
         <p className="text-fg text-small font-medium">Clone configuration</p>
         <p className="text-fg-muted text-small mt-1">
-          Description, owner, dates, order and Goal custom-field values are
-          copied. Work items, comments and activity are not copied. The new
+          Summary, description, owner, dates, order and Goal custom-field values
+          are copied. Work items, comments and activity are not copied. The new
           goal starts open.
         </p>
       </div>

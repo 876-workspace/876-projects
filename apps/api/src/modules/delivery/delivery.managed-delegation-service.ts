@@ -23,9 +23,14 @@ import {
   resolveLatestBriefAttemptId,
   roleForBriefKind,
 } from './brief-attempts.js'
-import { resolveDelegationDepth } from './delivery.execution-service.js'
+import {
+  mapBriefPlacementTxError,
+  resolveDelegationDepth,
+  validateBriefPlacement,
+} from './delivery.execution-service.js'
 import { isTerminalRunStatus } from './delivery.lifecycle.js'
 import { OpenChildLimitReachedError } from './delivery.delegation-errors.js'
+import type { RunRow } from './delivery.serializers.js'
 import * as repository from './delivery.repository.js'
 import { budgetStatus } from './delivery.usage.js'
 import { checkDelegation } from './delivery.execution-policy-service.js'
@@ -96,7 +101,11 @@ function toStatusFromSnapshot(
   snapshot: repository.DelegationSnapshotRow
 ): DelegationStatus {
   return toDelegationStatus(
-    snapshot,
+    {
+      ...snapshot,
+      briefRevisionId: snapshot.briefRevisionId ?? null,
+      briefRevision: snapshot.briefRevision?.revision ?? null,
+    },
     snapshot.runtimeBinding,
     snapshot.reports,
     snapshot.pendingAccessRequests
@@ -159,7 +168,7 @@ export async function createDelegation(
   }
 
   const timestamp = now()
-  let targetRun: repository.RunRow
+  let targetRun: RunRow
   let briefId: string
   let briefTitle: string
   let briefKey: string | null = null
@@ -179,23 +188,16 @@ export async function createDelegation(
         Parameters<typeof repository.createManagedDelegation>[0]['updateBrief']
       >
     | undefined
+  let placeBrief:
+    | NonNullable<
+        Parameters<typeof repository.createManagedDelegation>[0]['placeBrief']
+      >
+    | undefined
 
   if (body.briefId) {
     const brief = await repository.retrieveBrief(tenantId, body.briefId)
     if (!brief) {
       return { data: null, error: getError('projects/brief-not-found') }
-    }
-    if (body.runId && body.runId !== brief.runId) {
-      return {
-        data: null,
-        error: getError('projects/execution-brief-run-mismatch', {
-          params: {
-            briefKey: brief.key,
-            briefRunId: brief.runId,
-            runId: body.runId,
-          },
-        }),
-      }
     }
     if (isBriefClosedForAttempts(brief)) {
       return {
@@ -206,19 +208,52 @@ export async function createDelegation(
       }
     }
 
-    const run = await resolveRun(tenantId, brief.runId)
-    if (run.error !== null) return run
-    targetRun = run.data
+    // The attempt runs in the requested Run, else the Brief's own (or the
+    // parent's when retrying a phase Brief whose previous Run closed), else
+    // the parent's. Moving happens inside the attempt transaction.
+    if (body.runId) {
+      const run = await resolveRun(tenantId, body.runId)
+      if (run.error !== null) return run
+      targetRun = run.data
+    } else if (brief.runId) {
+      const run = await resolveRun(tenantId, brief.runId)
+      if (run.error !== null) return run
+      if (
+        brief.phaseId &&
+        assertRunMutable(run.data) !== null &&
+        parent.runId !== brief.runId
+      ) {
+        const parentRun = await resolveRun(tenantId, parent.runId)
+        if (parentRun.error !== null) return parentRun
+        targetRun = parentRun.data
+      } else {
+        targetRun = run.data
+      }
+    } else {
+      const run = await resolveRun(tenantId, parent.runId)
+      if (run.error !== null) return run
+      targetRun = run.data
+    }
 
     const immutable = assertRunMutable(targetRun)
     if (immutable !== null) return { data: null, error: immutable }
 
+    const placementError = await validateBriefPlacement(
+      tenantId,
+      brief,
+      targetRun
+    )
+    if (placementError !== null) return { data: null, error: placementError }
+
+    const movingBrief = brief.runId !== targetRun.id
+    const targetBriefStepId = movingBrief ? null : brief.stepId
+
     if (body.allowOpenDecisions !== true) {
       const blockers = await findOpenDecisionBlockersForBrief(tenantId, {
         id: brief.id,
-        runId: brief.runId,
+        runId: targetRun.id,
         phaseId: brief.phaseId ?? null,
-        stepId: brief.stepId ?? null,
+        stepId: targetBriefStepId,
       })
       if (blockers.length > 0) {
         return {
@@ -247,16 +282,20 @@ export async function createDelegation(
     briefTitle = brief.title
     briefKey = brief.key
     briefSize = (brief.size as BriefSize | null) ?? null
-    briefStepId = brief.stepId
+    briefStepId = targetBriefStepId
     briefScopePaths = brief.scopePaths
     briefDataLevel = (brief.dataLevel as DataLevel | null) ?? null
     role = body.role ?? roleForBriefKind(brief.kind)
 
+    if (movingBrief) {
+      placeBrief = { briefId: brief.id, updatedAt: timestamp }
+    }
     if (brief.status === 'draft' || brief.issuedAt === null) {
       updateBrief = {
         id: brief.id,
         status: brief.status === 'draft' ? 'ready' : brief.status,
-        issuedAt: brief.issuedAt ?? timestamp,
+        issuedAt:
+          brief.issuedAt !== null ? BigInt(brief.issuedAt) : timestamp,
         updatedAt: timestamp,
       }
     }
@@ -476,6 +515,7 @@ export async function createDelegation(
       runId: targetRun.id,
       ...(newBrief ? { newBrief } : {}),
       ...(updateBrief ? { updateBrief } : {}),
+      ...(placeBrief ? { placeBrief } : {}),
       maxOpenChildren: rules.maxConcurrentWorkers,
       execution: {
         id: executionId,
@@ -529,6 +569,10 @@ export async function createDelegation(
       eventId: generateId('deliveryEvent'),
     })
   } catch (error) {
+    const placementTxError = mapBriefPlacementTxError(error)
+    if (placementTxError !== null) {
+      return { data: null, error: placementTxError }
+    }
     if (error instanceof OpenChildLimitReachedError) {
       return {
         data: null,

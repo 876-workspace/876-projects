@@ -1,8 +1,13 @@
-import { assertDecisionApprovalAllowed } from './delivery.decision-approval.js'
+import {
+  assertDecisionApprovalAllowed,
+  NOT_A_PERSON,
+  type DecisionCaller,
+} from './delivery.decision-approval.js'
 import { getError, type ProjectsError } from '../../http/errors.js'
 import { generateId } from '../../platform/ids.js'
 import { nowUnixSeconds, toDbUnixSeconds } from '../../platform/timestamps.js'
 import { resolveDecisionScope } from './delivery.decision-scope.js'
+import { phaseRootBrief } from './brief-attempts.js'
 import * as repository from './delivery.repository.js'
 import {
   resolveEnabledTenant,
@@ -20,22 +25,6 @@ import {
 
 type Scope = { planId: string } | { phaseId: string }
 
-/**
- * A phase's current Brief is the newest Brief with that phase that is not
- * superseded, across all Runs. Revisions are new Briefs linked through
- * predecessorBriefId whose predecessor becomes `superseded`.
- */
-export function selectCurrentBrief<
-  T extends { status: string; createdAt: bigint | number; id: string },
->(briefs: readonly T[]): T | null {
-  const live = briefs.filter((brief) => brief.status !== 'superseded')
-  live.sort((a, b) => {
-    const delta = Number(b.createdAt) - Number(a.createdAt)
-    return delta !== 0 ? delta : b.id.localeCompare(a.id)
-  })
-  return live[0] ?? null
-}
-
 export async function listPhaseBriefs(
   organizationId: string,
   phaseId: string,
@@ -50,9 +39,8 @@ export async function listPhaseBriefs(
     tenant.data.id,
     phase.id
   )
-  const selected = options.current
-    ? [selectCurrentBrief(rows)].filter((row) => row !== null)
-    : rows
+  const root = phaseRootBrief(rows)
+  const selected = options.current ? (root ? [root] : []) : rows
   return { data: selected.map(serializeBrief), error: null }
 }
 
@@ -102,7 +90,7 @@ export async function createScopedDecision(
   organizationId: string,
   scope: Scope,
   body: CreateScopedDecisionBody,
-  options: { agentCaller?: boolean; actorUserId?: string | null } = {}
+  options: DecisionCaller = NOT_A_PERSON
 ): Promise<ServiceResult<SerializedDecision>> {
   const tenant = await resolveEnabledTenant(organizationId)
   if (tenant.error !== null) return { data: null, error: tenant.error }
@@ -120,13 +108,6 @@ export async function createScopedDecision(
     body.executionId
   )
   if (attribution !== null) return { data: null, error: attribution }
-  const approval = await assertDecisionApprovalAllowed({
-    projectId: owner.projectId,
-    status: body.status,
-    executionId: body.executionId,
-    agentCaller: options.agentCaller,
-  })
-  if (approval !== null) return { data: null, error: approval }
   if (body.status === 'superseded') {
     return {
       data: null,
@@ -135,6 +116,14 @@ export async function createScopedDecision(
       }),
     }
   }
+  const approval = await assertDecisionApprovalAllowed({
+    projectId: owner.projectId,
+    status: body.status,
+    executionId: body.executionId,
+    agentCaller: options.agentCaller,
+    verifiedPersonId: options.verifiedPersonId,
+  })
+  if (approval !== null) return { data: null, error: approval }
   const timestamp = toDbUnixSeconds(nowUnixSeconds())
   const isImported = body.provenance === 'imported'
   const isDecided =
@@ -150,10 +139,6 @@ export async function createScopedDecision(
     id: generateId('decision'),
     tenantId,
     projectId: owner.projectId,
-    number:
-      body.provenance === 'imported'
-        ? (body as { number?: number }).number
-        : undefined,
     runId: null,
     planId: resolved.data.planId,
     phaseId: resolved.data.phaseId,
@@ -161,12 +146,10 @@ export async function createScopedDecision(
     title: body.title,
     kind: body.kind,
     createdByExecutionId: body.executionId ?? null,
-    decisionMarkdown: body.decisionMarkdown,
-    rationaleMarkdown: body.rationaleMarkdown ?? '',
-    contextMarkdown: body.contextMarkdown ?? '',
+    bodyMarkdown: body.bodyMarkdown,
+    category: body.category ?? null,
     alternatives: body.alternatives ?? [],
     consequencesMarkdown: body.consequencesMarkdown ?? '',
-    verificationMarkdown: body.verificationMarkdown ?? '',
     status: body.status ?? 'proposed',
     decidedAt,
     decidedByUserId,

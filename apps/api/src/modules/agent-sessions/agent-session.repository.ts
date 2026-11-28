@@ -205,17 +205,6 @@ export const accessRequests = (
     },
   })
 
-const closedIssue = {
-  issue: {
-    OR: [
-      { completedAt: { not: null } },
-      { canceledAt: { not: null } },
-      { archivedAt: { not: null } },
-      { deletedAt: { not: null } },
-    ],
-  },
-} satisfies Prisma.RunWhereInput
-
 /** Most auto-ended Executions that get a server-written checkpoint per pass. */
 const RECONCILE_CHECKPOINT_LIMIT = 50
 
@@ -253,7 +242,7 @@ export function buildServerRecoveryReport(
 }
 
 /**
- * Returns the ids probed as stale or closed (at most 50); the caller writes
+ * Returns the ids probed as stale (at most 50); the caller writes
  * their end checkpoints after the transaction commits.
  *
  * Reconciliation runs on the read paths behind the live view (list and
@@ -308,10 +297,9 @@ export async function reconcile(
       },
     ],
   } satisfies Prisma.ExecutionWhereInput
-  const closed = {
-    ...open,
-    run: { ...sessionRun, ...closedIssue },
-  } satisfies Prisma.ExecutionWhereInput
+  // Closing an Issue never ends its workers (PROJ-107): a live Execution
+  // stops on its own report, its stop signal or silence, never because the
+  // Issue closed, so its delegation token keeps working until it finishes.
   const lostCutoff = timestamp - 600n
   const lostBinding = {
     tenantId,
@@ -359,15 +347,13 @@ export async function reconcile(
   const hasBindingQueries = Boolean(tx.executionRuntimeBinding)
   const pending = await tx.execution.findMany({
     where: {
-      OR: hasBindingQueries
-        ? [stale, closed, lostBinding, terminalBinding]
-        : [stale, closed],
+      OR: hasBindingQueries ? [stale, lostBinding, terminalBinding] : [stale],
     },
     select: { id: true },
     take: RECONCILE_CHECKPOINT_LIMIT,
   })
   if (pending.length === 0) return []
-  await tx.execution.updateMany({
+  const staleEnded = await tx.execution.updateMany({
     where: stale,
     data: {
       status: 'cancelled',
@@ -381,17 +367,9 @@ export async function reconcile(
       ),
     },
   })
-  await tx.execution.updateMany({
-    where: closed,
-    data: {
-      status: 'cancelled',
-      sessionOutcome: 'cancelled',
-      finishedAt: timestamp,
-      updatedAt: timestamp,
-      reportSummary: 'Ended because the issue is closed.',
-      terminationReason: formatEndReason('auto-ended', 'The issue was closed.'),
-    },
-  })
+  // Return only Executions that this call actually ended, never racing candidates.
+  const reconciledIds = new Set<string>()
+  const bindingCandidateIds = new Set<string>()
   if (hasBindingQueries) {
     const lostCandidates = await tx.execution.findMany({
       where: lostBinding,
@@ -412,6 +390,7 @@ export async function reconcile(
       take: RECONCILE_CHECKPOINT_LIMIT,
     })
     for (const candidate of lostCandidates) {
+      bindingCandidateIds.add(candidate.id)
       const lostReason = formatEndReason(
         'lost',
         'No process heartbeat for 10 minutes.'
@@ -433,7 +412,7 @@ export async function reconcile(
       const hasFinalOrRecovery = candidate.reports.some(
         (r) => r.status === 'final' || r.kind === 'recovery'
       )
-      await tx.execution.updateMany({
+      const lostEnded = await tx.execution.updateMany({
         where: {
           tenantId,
           id: candidate.id,
@@ -450,6 +429,8 @@ export async function reconcile(
           terminationReason: lostReason,
         },
       })
+      // Only an Execution this call actually ended gets an end continuation note.
+      if (lostEnded.count > 0) reconciledIds.add(candidate.id)
       let recoveryReportId =
         candidate.reports.find(
           (r) => r.kind === 'recovery' || r.status === 'final'
@@ -514,6 +495,7 @@ export async function reconcile(
       take: RECONCILE_CHECKPOINT_LIMIT,
     })
     for (const candidate of terminalCandidates) {
+      bindingCandidateIds.add(candidate.id)
       const binding = candidate.runtimeBinding
       if (!binding) continue
       const finalReport = candidate.reports.find((r) => r.status === 'final')
@@ -555,7 +537,7 @@ export async function reconcile(
           ? { kind: 'lost' }
           : { kind: 'terminal', causeText }
       )
-      await tx.execution.updateMany({
+      const terminalEnded = await tx.execution.updateMany({
         where: {
           tenantId,
           id: candidate.id,
@@ -588,6 +570,7 @@ export async function reconcile(
             ),
         },
       })
+      if (terminalEnded.count > 0) reconciledIds.add(candidate.id)
       if (!finalReport && !hasRecoveryReport && tx.executionReport) {
         const sourceRef = `server:recovery:${candidate.id}`
         const maxSequence = candidate.reports.reduce(
@@ -622,7 +605,24 @@ export async function reconcile(
       }
     }
   }
-  return pending.map((row) => row.id)
+  if (staleEnded.count > 0) {
+    const nonBindingIds = pending
+      .map((row) => row.id)
+      .filter((id) => !bindingCandidateIds.has(id))
+    if (nonBindingIds.length > 0) {
+      const actuallyEnded = await tx.execution.findMany({
+        where: {
+          tenantId,
+          id: { in: nonBindingIds },
+          finishedAt: timestamp,
+          status: 'cancelled',
+        },
+        select: { id: true },
+      })
+      for (const row of actuallyEnded) reconciledIds.add(row.id)
+    }
+  }
+  return [...reconciledIds]
 }
 export async function touch(tenantId: string, id: string) {
   const timestamp = BigInt(Math.floor(Date.now() / 1000))

@@ -2,9 +2,11 @@ import { notFound } from 'next/navigation'
 
 import { ProjectCollaboratorsManager } from '@/features/projects/components/project-collaborators-manager'
 import { ProjectTeamsManager } from '@/features/projects/components/project-teams-manager'
+import { ProjectVisibilityManager } from '@/features/projects/components/project-visibility-manager'
 import { projects } from '@/lib/clients/projects'
 import { getWorkspace } from '@/lib/clients/workspace'
 import { resolveTeamActorMembershipId } from '@/lib/teams/actor'
+import { ProjectsSectionHeading } from '@/design-system/primitives/projects-section-heading'
 import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
 
 /** The API answers not-found for Teams routes while the Teams flags are off. */
@@ -66,18 +68,29 @@ export async function ProjectSettingsData({
         email: member.email,
       })) ?? []
 
+  const peopleList = collaboratorsResult.data?.data ?? []
+  const teamsList = projectTeamsResult.data?.data ?? []
+
   return (
-    <div className="flex min-w-0 flex-col gap-4">
+    <section className="flex min-w-0 flex-col gap-4">
+      <ProjectsSectionHeading title="People and teams" />
+      <ProjectVisibilityManager
+        projectId={project.id}
+        visibility={project.visibility === 'private' ? 'private' : 'organization'}
+        peopleCount={peopleList.length}
+        teamsCount={teamsList.length}
+        canEdit={canEdit}
+      />
       {collaboratorsResult.error &&
       !teamsDisabled(collaboratorsResult.error) ? (
         <ProjectsNotice
-          title="Project collaborators could not be loaded"
+          title="Project people could not be loaded"
           description={collaboratorsResult.error.message}
         />
       ) : collaboratorsResult.data ? (
         <ProjectCollaboratorsManager
           projectId={project.id}
-          collaborators={collaboratorsResult.data.data}
+          collaborators={peopleList}
           members={members}
           canEdit={canEdit}
         />
@@ -90,7 +103,7 @@ export async function ProjectSettingsData({
       ) : projectTeamsResult.data ? (
         <ProjectTeamsManager
           projectId={project.id}
-          associations={projectTeamsResult.data.data.map((association) => ({
+          associations={teamsList.map((association) => ({
             id: association.id,
             teamId: association.teamId,
             role: association.role,
@@ -100,6 +113,6 @@ export async function ProjectSettingsData({
           canEdit={canEdit}
         />
       ) : null}
-    </div>
+    </section>
   )
 }

@@ -1,5 +1,6 @@
 import type {
   DocsProjectType,
+  SoftwareCatalogEntityInput,
   SoftwareSeedInput,
   SoftwareSeedRoot,
 } from '@876/projects/contracts'
@@ -9,6 +10,7 @@ import {
   softwareSeedResultSchema,
 } from '@876/projects/contracts'
 
+import type { Prisma } from '../../db/generated/prisma/client.js'
 import { getError, type ProjectsError } from '../../http/errors.js'
 import { generateId } from '../../platform/ids.js'
 import { nowUnixSeconds, toDbUnixSeconds } from '../../platform/timestamps.js'
@@ -16,17 +18,21 @@ import { nowUnixSeconds, toDbUnixSeconds } from '../../platform/timestamps.js'
 import * as delivery from '../delivery/index.js'
 import * as projects from '../projects/index.js'
 import * as tenants from '../tenants/index.js'
-import * as repository from './software.repository.js'
+import type { KnowledgeActor } from './knowledge.actor.js'
 import { bindingIdentityKey } from './software.binding-identity.js'
+import * as repository from './software.repository.js'
+import { systemMap } from './software.system-map.js'
 
 export type ServiceResult<T> =
   { data: T; error: null } | { data: null; error: ProjectsError }
 
 /**
- * M7 structural seed: turn bounded structural evidence (app/package/service
- * roots observed in a repository) into proposed entity stubs with root
- * source bindings. Never overwrites: re-running the same seed reports
- * existing entities, and agents confirm or rename through entity review.
+ * Structural seed & deterministic catalog discovery (D16): turn bounded
+ * repository observations (workspace roots, Express routes, Prisma models,
+ * jobs, Next.js routes, modules.ts catalogs and import dependencies) into
+ * confirmed entities, source bindings carrying commit and path, and relations.
+ * Never overwrites a person's wording; a removed source marks the entity
+ * missing when `complete: true`.
  */
 const ROOT_CONTAINER_TYPES: Record<
   SoftwareSeedRoot['rootKind'],
@@ -40,6 +46,7 @@ const ROOT_CONTAINER_TYPES: Record<
 }
 
 const MAX_ROOT_DEPTH = 8
+const MAX_ENTITY_SCAN = 1000
 
 function seedKey(rootKind: SoftwareSeedRoot['rootKind'], locator: string) {
   const raw = `seed-${rootKind}-${locator}`
@@ -47,6 +54,44 @@ function seedKey(rootKind: SoftwareSeedRoot['rootKind'], locator: string) {
     .replace(/[^a-z0-9]+/g, '-')
     .replace(/^-+|-+$/g, '')
   return raw.slice(0, 100)
+}
+
+function asRecord(value: unknown): Record<string, unknown> {
+  return value && typeof value === 'object' && !Array.isArray(value)
+    ? { ...(value as Record<string, unknown>) }
+    : {}
+}
+
+type CatalogDiscoveryMeta = {
+  state: 'current' | 'missing'
+  path: string
+  commit: string | null
+  sourceKind: string
+  repositoryId: string | null
+  missingAtCommit?: string | null
+}
+
+function readCatalogDiscoveryMeta(
+  row: repository.EntityRow
+): CatalogDiscoveryMeta | null {
+  const attrs = asRecord(row.attributes)
+  const raw = attrs.catalogDiscovery
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null
+  const record = raw as Record<string, unknown>
+  if (typeof record.path !== 'string') return null
+  return {
+    state: record.state === 'missing' ? 'missing' : 'current',
+    path: record.path,
+    commit: typeof record.commit === 'string' ? record.commit : null,
+    sourceKind:
+      typeof record.sourceKind === 'string' ? record.sourceKind : 'workspace-package',
+    repositoryId:
+      typeof record.repositoryId === 'string' ? record.repositoryId : null,
+    missingAtCommit:
+      typeof record.missingAtCommit === 'string'
+        ? record.missingAtCommit
+        : null,
+  }
 }
 
 function serializeEntity(row: repository.EntityRow) {
@@ -81,7 +126,8 @@ function serializeEntity(row: repository.EntityRow) {
 export async function seedStructuralMap(
   organizationId: string,
   projectRef: string,
-  input: SoftwareSeedInput
+  input: SoftwareSeedInput,
+  actor?: KnowledgeActor
 ) {
   const tenant = await tenants.resolveTenant(organizationId)
   if (!tenant)
@@ -106,7 +152,16 @@ export async function seedStructuralMap(
       }
   }
 
-  const prepared: Array<{
+  const catalogMode = Boolean(
+    input.commit ||
+      (input.entities && input.entities.length > 0) ||
+      (input.relations && input.relations.length > 0) ||
+      input.complete
+  )
+  const commit = input.commit ?? null
+  const repoId = input.repositoryId ?? null
+
+  const preparedRoots: Array<{
     root: SoftwareSeedRoot
     locator: string
     key: string
@@ -126,7 +181,7 @@ export async function seedStructuralMap(
   }
   const seenPaths = new Set<string>()
   const seenKeys = new Map<string, string>()
-  for (const root of input.roots) {
+  for (const root of input.roots ?? []) {
     let locator: string
     try {
       locator = normalizeRepositoryPath(root.path.trim())
@@ -175,7 +230,63 @@ export async function seedStructuralMap(
         }),
       }
     seenKeys.set(key, locator)
-    prepared.push({ root, locator, key })
+    preparedRoots.push({ root, locator, key })
+  }
+
+  const preparedEntities: Array<{
+    item: SoftwareCatalogEntityInput
+    locator: string
+    bindingLocator: string
+  }> = []
+  for (const item of input.entities ?? []) {
+    let locator: string
+    try {
+      locator = normalizeRepositoryPath(item.path.trim())
+    } catch {
+      return {
+        data: null,
+        error: getError('projects/invalid-request', {
+          param: 'entities.path',
+          description: `Entity path "${item.path}" is not a repository-relative path.`,
+        }),
+      }
+    }
+    const rawBindingLocator = item.bindingLocator?.trim() || locator
+    const bindingKind = item.bindingKind ?? 'path'
+    let bindingLocator = rawBindingLocator
+    if (bindingKind === 'path' || bindingKind === 'symbol') {
+      try {
+        bindingLocator = normalizeRepositoryPath(rawBindingLocator)
+      } catch {
+        return {
+          data: null,
+          error: getError('projects/invalid-request', {
+            param: 'entities.bindingLocator',
+            description: `Binding path "${rawBindingLocator}" is not a repository-relative path.`,
+          }),
+        }
+      }
+    }
+    if (item.key === input.application.key) {
+      return {
+        data: null,
+        error: getError('projects/invalid-request', {
+          param: 'entities.key',
+          description: `Entity key "${item.key}" collides with the application key.`,
+        }),
+      }
+    }
+    if (seenKeys.has(item.key)) {
+      return {
+        data: null,
+        error: getError('projects/invalid-request', {
+          param: 'entities.key',
+          description: `Entity key "${item.key}" is listed twice.`,
+        }),
+      }
+    }
+    seenKeys.set(item.key, locator)
+    preparedEntities.push({ item, locator, bindingLocator })
   }
 
   const now = toDbUnixSeconds(nowUnixSeconds())
@@ -198,14 +309,24 @@ export async function seedStructuralMap(
         summary: null,
         lifecycle: 'active',
         docDepth: 'stub',
-        reviewState: 'proposed',
+        reviewState: catalogMode ? 'accepted' : 'proposed',
         origin: 'seed',
         evidenceSource: 'repository',
-        confidence: 'medium',
-        verificationState: 'inferred',
+        confidence: catalogMode ? 'high' : 'medium',
+        verificationState: catalogMode ? 'confirmed' : 'inferred',
         parentEntityId: null,
         docPageId: null,
-        attributes: undefined,
+        attributes: catalogMode
+          ? ({
+              catalogDiscovery: {
+                state: 'current',
+                path: applicationPath ?? 'package.json',
+                commit,
+                sourceKind: 'workspace-package',
+                repositoryId: repoId,
+              },
+            } as Prisma.InputJsonValue)
+          : undefined,
         clientVisible: false,
         revision: 1,
         createdAt: now,
@@ -233,11 +354,105 @@ export async function seedStructuralMap(
     }
   }
 
+  const entityByKey = new Map<string, repository.EntityRow>([
+    [application.key, application],
+  ])
+  const discoveredKeys = new Set<string>([application.key])
   const created: ReturnType<typeof serializeEntity>[] = []
   const existing: ReturnType<typeof serializeEntity>[] = []
   const skipped: { path: string; reason: string }[] = []
   let bindingsEnsured = 0
-  for (const { root, locator, key } of prepared) {
+
+  async function ensureBinding(params: {
+    entityId: string
+    kind: string
+    locator: string
+    role: string
+    label: string
+    symbolName?: string | null
+  }) {
+    const identityKey = bindingIdentityKey(
+      project!.id,
+      repoId,
+      params.kind,
+      params.locator,
+      params.symbolName ?? null
+    )
+    const binding = await repository.upsertBinding({
+      id: generateId('softwareBinding'),
+      tenantId: tenant!.id,
+      repositoryId: repoId,
+      kind: params.kind,
+      locator: params.locator,
+      identityKey,
+      symbolName: params.symbolName ?? null,
+      symbolKind: null,
+      language: null,
+      createdAt: now,
+    })
+    await repository.createBindingLink({
+      id: generateId('softwareBindingLink'),
+      tenantId: tenant!.id,
+      projectId: project!.id,
+      bindingId: binding.id,
+      ownerType: 'software-entity',
+      ownerId: params.entityId,
+      role: params.role,
+      label: params.label,
+      rangeStart: null,
+      rangeEnd: null,
+      evidenceSource: 'repository',
+      confidence: catalogMode ? 'high' : 'medium',
+      verificationState: catalogMode ? 'confirmed' : 'inferred',
+      observedRevision: commit,
+      observedContentHash: null,
+      freshness: catalogMode && commit ? 'current' : 'unverified',
+      freshnessReason: null,
+      createdAt: now,
+      updatedAt: now,
+    })
+    bindingsEnsured += 1
+  }
+
+  // Never overwrite a person's wording (name or summary) on existing entities.
+  async function refreshDiscoveredMetadata(
+    found: repository.EntityRow,
+    locator: string,
+    sourceKind: string,
+    extraAttributes?: Record<string, unknown> | null
+  ): Promise<repository.EntityRow> {
+    if (!catalogMode) return found
+    const prevAttrs = asRecord(found.attributes)
+    const nextAttrs: Record<string, unknown> = {
+      ...prevAttrs,
+      ...(extraAttributes ?? {}),
+      catalogDiscovery: {
+        state: 'current',
+        path: locator,
+        commit,
+        sourceKind,
+        repositoryId: repoId,
+      },
+    }
+    const restoredLifecycle =
+      found.lifecycle === 'removed' ? 'active' : found.lifecycle
+    const updated = await repository.update(
+      tenant!.id,
+      project!.id,
+      found.id,
+      found.revision,
+      {
+        lifecycle: restoredLifecycle,
+        verificationState: 'confirmed',
+        confidence: 'high',
+        attributes: nextAttrs as Prisma.InputJsonValue,
+        updatedAt: now,
+      }
+    )
+    return updated ?? found
+  }
+
+  for (const { root, locator, key } of preparedRoots) {
     const shape = SOFTWARE_CONTAINER_SHAPE[ROOT_CONTAINER_TYPES[root.rootKind]]
     if ('skip' in shape) {
       skipped.push({ path: locator, reason: shape.skip })
@@ -250,75 +465,200 @@ export async function seedStructuralMap(
     const found = isAnchor
       ? application
       : await repository.getByKey(tenant.id, project.id, key)
-    const entity =
-      found ??
-      (await repository.create({
-        id: generateId('softwareEntity'),
-        tenantId: tenant.id,
-        projectId: project.id,
-        key,
-        name: root.name,
-        aliases: [],
-        kind: root.kind ?? shape.kind,
-        profile: root.profile ?? shape.profile,
-        summary: `Structural seed of the ${root.rootKind} root ${locator}.`,
-        lifecycle: 'active',
-        docDepth: 'stub',
-        reviewState: 'proposed',
-        origin: 'seed',
-        evidenceSource: 'repository',
-        confidence: 'medium',
-        verificationState: 'inferred',
-        parentEntityId: application.id,
-        docPageId: null,
-        attributes: undefined,
-        clientVisible: false,
-        revision: 1,
-        createdAt: now,
-        updatedAt: now,
-      }))
+    const entity = found
+      ? await refreshDiscoveredMetadata(found, locator, 'workspace-package')
+      : await repository.create({
+          id: generateId('softwareEntity'),
+          tenantId: tenant.id,
+          projectId: project.id,
+          key,
+          name: root.name,
+          aliases: [],
+          kind: root.kind ?? shape.kind,
+          profile: root.profile ?? shape.profile,
+          summary: `Structural seed of the ${root.rootKind} root ${locator}.`,
+          lifecycle: 'active',
+          docDepth: 'stub',
+          reviewState: catalogMode ? 'accepted' : 'proposed',
+          origin: 'seed',
+          evidenceSource: 'repository',
+          confidence: catalogMode ? 'high' : 'medium',
+          verificationState: catalogMode ? 'confirmed' : 'inferred',
+          parentEntityId: application.id,
+          docPageId: null,
+          attributes: catalogMode
+            ? ({
+                catalogDiscovery: {
+                  state: 'current',
+                  path: locator,
+                  commit,
+                  sourceKind: 'workspace-package',
+                  repositoryId: repoId,
+                },
+              } as Prisma.InputJsonValue)
+            : undefined,
+          clientVisible: false,
+          revision: 1,
+          createdAt: now,
+          updatedAt: now,
+        })
+    entityByKey.set(entity.key, entity)
+    discoveredKeys.add(entity.key)
     if (found) existing.push(serializeEntity(entity))
     else created.push(serializeEntity(entity))
 
-    const identityKey = bindingIdentityKey(
-      project.id,
-      input.repositoryId ?? null,
-      'path',
-      locator
-    )
-    const binding = await repository.upsertBinding({
-      id: generateId('softwareBinding'),
-      tenantId: tenant.id,
-      repositoryId: input.repositoryId ?? null,
+    await ensureBinding({
+      entityId: entity.id,
       kind: 'path',
       locator,
-      identityKey,
-      symbolName: null,
-      symbolKind: null,
-      language: null,
-      createdAt: now,
-    })
-    await repository.createBindingLink({
-      id: generateId('softwareBindingLink'),
-      tenantId: tenant.id,
-      projectId: project.id,
-      bindingId: binding.id,
-      ownerType: 'software-entity',
-      ownerId: entity.id,
       role: 'implementation',
       label: `root:${root.rootKind}`,
-      rangeStart: null,
-      rangeEnd: null,
-      evidenceSource: 'repository',
-      confidence: 'medium',
-      verificationState: 'inferred',
-      observedRevision: null,
-      observedContentHash: null,
-      freshness: 'unverified',
-      createdAt: now,
-      updatedAt: now,
     })
-    bindingsEnsured += 1
+  }
+
+  for (const { item, locator, bindingLocator } of preparedEntities) {
+    const parentRow = item.parentKey
+      ? (entityByKey.get(item.parentKey) ??
+        (await repository.getByKey(tenant.id, project.id, item.parentKey)))
+      : application
+    const parentEntityId = parentRow?.id ?? application.id
+    const found = await repository.getByKey(tenant.id, project.id, item.key)
+    const initialAttrs: Record<string, unknown> = {
+      ...(item.attributes ?? {}),
+      catalogDiscovery: {
+        state: 'current',
+        path: locator,
+        commit,
+        sourceKind: item.sourceKind,
+        repositoryId: repoId,
+      },
+    }
+    const entity = found
+      ? await refreshDiscoveredMetadata(
+          found,
+          locator,
+          item.sourceKind,
+          item.attributes
+        )
+      : await repository.create({
+          id: generateId('softwareEntity'),
+          tenantId: tenant.id,
+          projectId: project.id,
+          key: item.key,
+          name: item.name,
+          aliases: [],
+          kind: item.kind,
+          profile: item.profile,
+          summary: item.summary ?? null,
+          lifecycle: 'active',
+          docDepth: 'stub',
+          reviewState: 'accepted',
+          origin: 'seed',
+          evidenceSource: 'repository',
+          confidence: 'high',
+          verificationState: 'confirmed',
+          parentEntityId,
+          docPageId: null,
+          attributes: initialAttrs as Prisma.InputJsonValue,
+          clientVisible: false,
+          revision: 1,
+          createdAt: now,
+          updatedAt: now,
+        })
+    entityByKey.set(entity.key, entity)
+    discoveredKeys.add(entity.key)
+    if (found) existing.push(serializeEntity(entity))
+    else created.push(serializeEntity(entity))
+
+    await ensureBinding({
+      entityId: entity.id,
+      kind: item.bindingKind ?? 'path',
+      locator: bindingLocator,
+      role: item.bindingRole ?? 'implementation',
+      label: `catalog:${item.sourceKind}`,
+      symbolName: item.symbolName ?? null,
+    })
+  }
+
+  let relationsEnsured = 0
+  for (const relation of input.relations ?? []) {
+    const fromEntity =
+      entityByKey.get(relation.fromKey) ??
+      (await repository.getByKey(tenant.id, project.id, relation.fromKey))
+    const toEntity =
+      entityByKey.get(relation.toKey) ??
+      (await repository.getByKey(tenant.id, project.id, relation.toKey))
+    if (!fromEntity || !toEntity || fromEntity.id === toEntity.id) continue
+    await repository.createRelation({
+      id: generateId('softwareEntityRelation'),
+      tenantId: tenant.id,
+      fromEntityId: fromEntity.id,
+      toEntityId: toEntity.id,
+      type: relation.type,
+      confidence: 'confirmed',
+      note: relation.note ?? null,
+      createdAt: now,
+    })
+    relationsEnsured += 1
+  }
+
+  // A removed source marks previously discovered entities in this repository
+  // scope as missing while preserving any person's wording, statements and links.
+  const missing: ReturnType<typeof serializeEntity>[] = []
+  if (input.complete) {
+    const allProjectEntities = await repository.listAll(
+      tenant.id,
+      project.id,
+      MAX_ENTITY_SCAN
+    )
+    for (const candidate of allProjectEntities) {
+      if (candidate.id === application.id) continue
+      if (discoveredKeys.has(candidate.key)) continue
+      const meta = readCatalogDiscoveryMeta(candidate)
+      if (!meta && candidate.origin !== 'seed') continue
+      if (meta && meta.repositoryId !== repoId) continue
+      const prevAttrs = asRecord(candidate.attributes)
+      const nextMeta: CatalogDiscoveryMeta = {
+        state: 'missing',
+        path: meta?.path ?? candidate.key,
+        commit: meta?.commit ?? null,
+        sourceKind: meta?.sourceKind ?? 'workspace-package',
+        repositoryId: meta?.repositoryId ?? repoId,
+        missingAtCommit: commit,
+      }
+      const marked = await repository.update(
+        tenant.id,
+        project.id,
+        candidate.id,
+        candidate.revision,
+        {
+          lifecycle: 'removed',
+          attributes: {
+            ...prevAttrs,
+            catalogDiscovery: nextMeta,
+          } as Prisma.InputJsonValue,
+          updatedAt: now,
+        }
+      )
+      await repository.markEntityDiscoveryBindingsMissing(
+        tenant.id,
+        project.id,
+        candidate.id,
+        repoId,
+        now
+      )
+      if (marked) missing.push(serializeEntity(marked))
+    }
+  }
+
+  let computedMap: ReturnType<typeof softwareSeedResultSchema.parse>['systemMap']
+  if (catalogMode) {
+    const mapResult = await systemMap(
+      organizationId,
+      new Set([project.id]),
+      actor
+    )
+    computedMap = mapResult.data ?? null
   }
 
   const parsed = softwareSeedResultSchema.safeParse({
@@ -326,8 +666,11 @@ export async function seedStructuralMap(
     application: serializeEntity(application),
     created,
     existing,
+    missing,
     skipped,
     bindingsEnsured,
+    relationsEnsured,
+    ...(computedMap !== undefined ? { systemMap: computedMap } : {}),
   })
   if (!parsed.success)
     return { data: null, error: getError('projects/internal-error') }

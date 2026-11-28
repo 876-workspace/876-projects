@@ -8,8 +8,23 @@ const KEEP = new Set([
   'number',
   'title',
   'name',
+  'term',
+  'statement',
+  'text',
+  'summary',
+  'path',
+  'entityId',
+  'entityKey',
+  'entityName',
+  'kind',
+  'unitKey',
+  'suggestedUnitKey',
   'status',
   'state',
+  'intent',
+  'observed',
+  'verified',
+  'reason',
   'priority',
   'updatedAt',
   'url',
@@ -61,9 +76,16 @@ const labelOf = (value: unknown): string | undefined => {
 }
 
 const isRecord = (value: Json) =>
-  ['id', 'key', 'identifier', 'number', 'title', 'name'].some(
-    (key) => key in value
-  )
+  [
+    'id',
+    'key',
+    'identifier',
+    'number',
+    'title',
+    'name',
+    'entityKey',
+    'entityId',
+  ].some((key) => key in value)
 
 /** Records (objects with an identity) in the order they appear. */
 function records(value: unknown, found: Json[] = []): Json[] {
@@ -75,12 +97,38 @@ function records(value: unknown, found: Json[] = []): Json[] {
   return found
 }
 
-/** `{key|id} — {title|name} ({status|state})` */
+/** `{key|id} — {title|name} ({status|state})` (plus kind/reason when present, e.g. docs gaps) */
 export function recordLine(record: Json): string {
-  const head = labelOf(record.key ?? record.identifier ?? record.id)
-  const title = labelOf(record.title ?? record.name)
-  const status = labelOf(record.status ?? record.state)
-  return [head, title && head ? `— ${title}` : title, status && `(${status})`]
+  const head = labelOf(
+    record.key ??
+      record.identifier ??
+      record.entityKey ??
+      record.id ??
+      record.entityId
+  )
+  const title = labelOf(
+    record.title ??
+      record.name ??
+      record.entityName ??
+      record.term ??
+      record.statement ??
+      record.text ??
+      record.summary ??
+      record.path
+  )
+  const kind = labelOf(record.kind)
+  const status = labelOf(record.status ?? record.state ?? record.intent)
+  const reason = labelOf(record.reason)
+  const badge =
+    record.entityKey !== undefined && kind
+      ? [kind, status].filter(Boolean).join(', ')
+      : status
+  return [
+    head,
+    title && head && title !== head ? `— ${title}` : head ? undefined : title,
+    badge && `(${badge})`,
+    record.entityKey !== undefined && reason ? `— ${reason}` : undefined,
+  ]
     .filter(Boolean)
     .join(' ')
 }

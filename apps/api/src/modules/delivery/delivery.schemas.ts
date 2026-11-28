@@ -20,6 +20,7 @@ import { TAP_LEVELS } from '@876/projects/runtime/tap'
 import {
   executionMetadataSchema,
   briefKindSchema,
+  decisionCategorySchema,
   executionReportKindSchema,
   executionReportStatusSchema,
   executionPatternSchema,
@@ -36,6 +37,7 @@ import {
   AI_ROUTE_KEY_MAX,
   AI_RAW_MODEL_IDENTIFIER_MAX,
   STEP_KINDS,
+  PHASE_NOTE_KINDS,
 } from '@876/projects/contracts'
 
 export const RUN_STATUSES = [
@@ -84,7 +86,6 @@ export const BRIEF_STATUSES = [
   'running',
   'completed',
   'failed',
-  'superseded',
 ] as const
 export const briefStatusSchema = z.enum(BRIEF_STATUSES)
 
@@ -252,6 +253,8 @@ export const issueDelegationTokenBodySchema = z.strictObject({
     .max(60)
     .nullable()
     .optional(),
+  briefId: z.string().trim().min(1).nullable().optional(),
+  phaseId: z.string().trim().min(1).nullable().optional(),
   createdByExecutionId: z.string().trim().min(1).nullable().optional(),
   sourceRef: z.string().trim().min(1).max(300).nullable().optional(),
 })
@@ -624,7 +627,30 @@ export const completeRunBodySchema = z.strictObject({
   // The coordinator terminalizes this admitted root in the same transaction.
   finalizingExecutionId: z.string().trim().min(1).optional(),
   taskResolutions: z.array(finalTaskResolutionSchema).max(100).optional(),
+  /** Close tasks left open as canceled and record them as unfinished work. */
+  recordOpenTasksUnfinished: z.boolean().optional(),
   waivers: z.array(finalizationWaiverSchema).max(100).optional(),
+  /** Optional behaviour changes drafted by the finishing agent on Run completion. */
+  behaviourChanges: z
+    .array(
+      z.strictObject({
+        entity: z.string().trim().min(1).max(200).nullable().optional(),
+        statement: z.string().trim().min(1).max(200).nullable().optional(),
+        category: z.enum(['added', 'changed', 'fixed', 'removed']),
+        summary: z.string().trim().min(1).max(1000),
+        before: z.string().trim().max(2000).nullable().optional(),
+        after: z.string().trim().max(2000).nullable().optional(),
+        risk: z.enum(['low', 'medium', 'high', 'critical']).optional(),
+        pullRequest: z.string().trim().max(300).nullable().optional(),
+        commit: z.string().trim().max(80).nullable().optional(),
+        issueId: z.string().trim().min(1).max(200).nullable().optional(),
+        needsReview: z.boolean().optional(),
+      })
+    )
+    .max(50)
+    .optional(),
+  /** Explicit internal-only explanation when no user- or record-visible behaviour changed. */
+  noBehaviourChangeReason: z.string().trim().max(2000).nullable().optional(),
 })
 export type CompleteRunBody = z.infer<typeof completeRunBodySchema>
 export const operatorActorBodySchema = z.strictObject({
@@ -728,12 +754,6 @@ export const createBriefBodySchema = z
     title: requiredText(300),
     bodyMarkdown: z.string().trim().min(1).max(100000),
     objective: z.string().trim().min(1).max(500).nullable().optional(),
-    predecessorBriefId: z.string().trim().min(1).nullable().optional(),
-    lineageKind: z
-      .enum(['continuation', 'follow-up', 'replacement'])
-      .nullable()
-      .optional(),
-    continuationReason: z.string().trim().max(1000).nullable().optional(),
     stepId: z.string().trim().min(1).nullable().optional(),
     /** Plan phase this Brief implements; survives across Runs. */
     phaseId: z.string().trim().min(1).nullable().optional(),
@@ -793,11 +813,27 @@ export const updateBriefBodySchema = z
       .array(z.string().trim().min(1).max(200))
       .max(20)
       .optional(),
+    revisionNote: z.string().trim().max(1000).nullable().optional(),
     ...executionIdField,
   })
   .refine((body) => Object.keys(body).length > 0, {
     message: 'At least one brief field must be provided.',
   })
+
+export const createBriefNoteBodySchema = z.strictObject({
+  kind: z.enum(PHASE_NOTE_KINDS),
+  bodyMarkdown: z.string().trim().min(1).max(50000),
+  briefRevisionId: z.string().trim().min(1).nullable().optional(),
+  briefRevision: z.number().int().positive().nullable().optional(),
+  issueId: z.string().trim().min(1).nullable().optional(),
+  authorExecutionId: z.string().trim().min(1).nullable().optional(),
+  authorUserId: z.string().trim().min(1).nullable().optional(),
+})
+export type CreateBriefNoteBody = z.infer<typeof createBriefNoteBodySchema>
+
+export const briefNotesQuerySchema = z.strictObject({
+  limit: z.coerce.number().int().min(1).max(500).optional(),
+})
 
 export const createDependencyBodySchema = z.strictObject({
   fromType: dependencyNodeTypeSchema,
@@ -812,15 +848,12 @@ export const createDecisionBodySchema = z.strictObject({
   kind: z
     .enum(['decision', 'deviation', 'constraint', 'assumption', 'open-question'])
     .default('decision'),
-  decisionMarkdown: z.string().trim().min(1).max(50000),
-  rationaleMarkdown: z.string().max(50000).optional(),
-  contextMarkdown: z.string().max(50000).optional(),
+  bodyMarkdown: z.string().trim().min(1).max(50000),
+  category: decisionCategorySchema.nullable().optional(),
   alternatives: decisionAlternativesSchema.optional(),
   consequencesMarkdown: z.string().max(50000).optional(),
-  verificationMarkdown: z.string().max(50000).optional(),
   provenance: z.enum(['native', 'imported']).optional(),
   sourceRef: z.string().trim().min(1).max(500).optional(),
-  number: z.number().int().positive().optional(),
   stepId: z.string().trim().min(1).nullable().optional(),
   planId: z.string().trim().min(1).nullable().optional(),
   phaseId: z.string().trim().min(1).nullable().optional(),
@@ -844,6 +877,12 @@ export const planDecisionNumberParamsSchema = z.strictObject({
   organizationId: z.string().trim().min(1),
   planId: z.string().trim().min(1),
   number: z.string().trim().min(1),
+})
+
+export const projectDecisionNumberParamsSchema =
+  projectDevelopmentPolicyParamsSchema.extend({ number: requiredText(32) })
+export const projectDecisionNumberQuerySchema = z.strictObject({
+  legacyPlanKey: requiredText(100).optional(),
 })
 
 export const phaseParamsSchema = z.strictObject({
@@ -888,16 +927,14 @@ export const updateDecisionBodySchema = z
         'open-question',
       ])
       .optional(),
-    decisionMarkdown: z.string().trim().min(1).max(50000).optional(),
-    rationaleMarkdown: z.string().max(50000).nullable().optional(),
-    contextMarkdown: z.string().max(50000).optional(),
+    bodyMarkdown: z.string().trim().min(1).max(50000).optional(),
+    category: decisionCategorySchema.nullable().optional(),
     alternatives: decisionAlternativesSchema.optional(),
     consequencesMarkdown: z.string().max(50000).optional(),
-    verificationMarkdown: z.string().max(50000).optional(),
     stepId: z.string().trim().min(1).nullable().optional(),
     status: decisionStatusSchema.optional(),
     supersededById: z.string().trim().min(1).nullable().optional(),
-    /** Short note from a person accepting or rejecting; appended to the rationale. */
+    /** Short note from a person accepting or rejecting; appended to the body. */
     reviewNote: z.string().trim().max(500).optional(),
     revisionNote: z.string().trim().max(500).optional(),
     ...executionIdField,
@@ -1013,6 +1050,13 @@ export const submitReportBodySchema = z
 export const createCheckBodySchema = z.strictObject({
   name: requiredText(300),
   kind: checkKindSchema,
+  /** Proves one statement or example of agreed behaviour instead of the Run. */
+  subject: z
+    .strictObject({
+      type: z.enum(['statement', 'example']),
+      id: z.string().trim().min(1),
+    })
+    .optional(),
   level: checkLevelSchema.optional(),
   command: z.string().max(2000).optional(),
   stepId: z.string().trim().min(1).nullable().optional(),

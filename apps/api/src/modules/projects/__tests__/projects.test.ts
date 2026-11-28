@@ -254,6 +254,7 @@ const mockProjectRow = {
   slug: 'console-platform',
   description: 'Main console UI project',
   leadUserId: 'usr_lead_1',
+  visibility: 'organization',
   status: 'planned',
   health: 'on-track',
   startDate: 1787767200n,
@@ -676,5 +677,99 @@ describe('projects service', () => {
     const result = await service.retrieve('org_missing', mockProjectRow.id)
     expect(result.error?.code).toBe('projects/tenant-not-found')
     expect(repository.retrieve).not.toHaveBeenCalled()
+  })
+
+  it('retrieves projects by opaque id or project key through the real service (Blocker 3)', async () => {
+    // Repository retrieve matches strictly by id; retrieveByKey matches strictly by uppercase key.
+    repository.retrieve.mockImplementation(async (_tenantId: string, id: string) =>
+      id === mockProjectRow.id ? mockProjectRow : null
+    )
+    repository.retrieveByKey.mockImplementation(
+      async (_tenantId: string, key: string) =>
+        key === mockProjectRow.key ? mockProjectRow : null
+    )
+
+    const byId = await service.retrieve('org_test_1', mockProjectRow.id)
+    expect(byId.error).toBeNull()
+    expect(byId.data?.id).toBe(mockProjectRow.id)
+
+    const byUpperKey = await service.retrieve('org_test_1', 'CONSOLE')
+    expect(byUpperKey.error).toBeNull()
+    expect(byUpperKey.data?.id).toBe(mockProjectRow.id)
+
+    const byLowerKey = await service.retrieve('org_test_1', 'console')
+    expect(byLowerKey.error).toBeNull()
+    expect(byLowerKey.data?.id).toBe(mockProjectRow.id)
+
+    const missing = await service.retrieve('org_test_1', 'UNKNOWN')
+    expect(missing.data).toBeNull()
+    expect(missing.error?.code).toBe('projects/project-not-found')
+  })
+
+  it('persists, updates, and filters project visibility in API schemas and service', async () => {
+    expect(
+      schemas.createProjectBodySchema.parse({
+        name: 'Secret',
+        visibility: 'private',
+      }).visibility
+    ).toBe('private')
+    expect(
+      schemas.updateProjectBodySchema.parse({ visibility: 'organization' })
+        .visibility
+    ).toBe('organization')
+    expect(
+      schemas.listProjectsQuerySchema.parse({ visibility: 'private' }).visibility
+    ).toBe('private')
+    expect(
+      schemas.createProjectBodySchema.safeParse({
+        name: 'Bad',
+        visibility: 'public',
+      }).success
+    ).toBe(false)
+
+    repository.retrieveByKey.mockResolvedValue(null)
+    repository.retrieveBySlug.mockResolvedValue(null)
+    repository.create.mockResolvedValue({
+      ...mockProjectRow,
+      visibility: 'private',
+    })
+    const created = await service.create('org_test_1', {
+      name: 'Secret',
+      visibility: 'private',
+    })
+    expect(created.error).toBeNull()
+    expect(repository.create).toHaveBeenCalledWith(
+      expect.objectContaining({ visibility: 'private' })
+    )
+    expect(created.data?.visibility).toBe('private')
+
+    repository.retrieve.mockResolvedValue({
+      ...mockProjectRow,
+      visibility: 'private',
+    })
+    repository.applyUpdate.mockResolvedValue({
+      kind: 'updated',
+      row: { ...mockProjectRow, visibility: 'organization' },
+    })
+    const updated = await service.update('org_test_1', mockProjectRow.id, {
+      visibility: 'organization',
+    })
+    expect(updated.error).toBeNull()
+    expect(repository.applyUpdate).toHaveBeenCalledWith(
+      tenant.id,
+      mockProjectRow.id,
+      expect.objectContaining({
+        data: expect.objectContaining({ visibility: 'organization' }),
+      })
+    )
+    expect(updated.data?.visibility).toBe('organization')
+
+    repository.list.mockResolvedValue([mockProjectRow])
+    repository.count.mockResolvedValue(1)
+    await service.list('org_test_1', { visibility: 'organization' })
+    expect(repository.list).toHaveBeenCalledWith(
+      tenant.id,
+      expect.objectContaining({ visibility: 'organization' })
+    )
   })
 })

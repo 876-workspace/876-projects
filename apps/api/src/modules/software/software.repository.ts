@@ -208,7 +208,7 @@ export function createRelation(
       },
     },
     create: data,
-    update: { note: data.note },
+    update: { note: data.note, confidence: data.confidence },
   })
 }
 
@@ -361,15 +361,21 @@ export async function subjectBelongsToProject(
   }
 }
 
-export function listBindings(
+export async function listBindings(
   tenantId: string,
   projectId: string,
   ownerId: string
 ) {
   return prisma.softwareBindingLink.findMany({
-    where: { tenantId, projectId, ownerType: 'software-entity', ownerId },
+    where: {
+      tenantId,
+      projectId,
+      ...(await entityBindingOwnerFilter(prisma, { tenantId, projectId }, [
+        ownerId,
+      ])),
+    },
     include: { binding: { include: { repository: true } } },
-    orderBy: [{ position: 'asc' }, { createdAt: 'asc' }],
+    orderBy: [{ position: 'asc' }, { createdAt: 'asc' }, { id: 'asc' }],
   })
 }
 
@@ -408,12 +414,79 @@ export function createBindingLink(
       evidenceSource: data.evidenceSource,
       confidence: data.confidence,
       verificationState: data.verificationState,
+      ...(data.observedRevision !== undefined
+        ? { observedRevision: data.observedRevision }
+        : {}),
+      ...(data.freshness !== undefined ? { freshness: data.freshness } : {}),
+      ...(data.freshnessReason !== undefined
+        ? { freshnessReason: data.freshnessReason }
+        : {}),
       updatedAt: data.updatedAt,
     },
   })
 }
 
-export function getBindingLink(
+export function markEntityDiscoveryBindingsMissing(
+  tenantId: string,
+  projectId: string,
+  entityId: string,
+  repositoryId: string | null,
+  updatedAt: bigint
+) {
+  return prisma.softwareBindingLink.updateMany({
+    where: {
+      tenantId,
+      projectId,
+      ownerType: 'software-entity',
+      ownerId: entityId,
+      evidenceSource: 'repository',
+      binding: { repositoryId },
+    },
+    data: {
+      freshness: 'needs-review',
+      freshnessReason: 'deleted',
+      updatedAt,
+    },
+  })
+}
+
+/**
+ * Binding links that belong to an entity: its own (`software-entity`) and those
+ * of its statements, examples and lifecycle transitions, whose `ownerId` is the
+ * statement, example or transition ID. Review, refresh by locator and the stale
+ * count must see all of them, or a stale statement binding can never be cleared.
+ */
+export async function entityBindingOwnerFilter(
+  client: Prisma.TransactionClient | typeof prisma,
+  scope: { tenantId: string; projectId: string },
+  entityIds: string[]
+): Promise<Prisma.SoftwareBindingLinkWhereInput> {
+  const where = { ...scope, entityId: { in: entityIds } }
+  const [statements, examples, transitions] = await Promise.all([
+    client.softwareStatement.findMany({
+      where: { ...where, archivedAt: null },
+      select: { id: true },
+    }),
+    client.softwareExample.findMany({ where, select: { id: true } }),
+    client.lifecycleTransition.findMany({
+      where,
+      select: { id: true },
+    }),
+  ])
+  return {
+    OR: [
+      { ownerType: 'software-entity', ownerId: { in: entityIds } },
+      { ownerType: 'statement', ownerId: { in: statements.map((r) => r.id) } },
+      { ownerType: 'example', ownerId: { in: examples.map((r) => r.id) } },
+      {
+        ownerType: 'transition',
+        ownerId: { in: transitions.map((r) => r.id) },
+      },
+    ],
+  }
+}
+
+export async function getBindingLink(
   tenantId: string,
   projectId: string,
   entityId: string,
@@ -424,8 +497,9 @@ export function getBindingLink(
       id: linkId,
       tenantId,
       projectId,
-      ownerType: 'software-entity',
-      ownerId: entityId,
+      ...(await entityBindingOwnerFilter(prisma, { tenantId, projectId }, [
+        entityId,
+      ])),
     },
   })
 }
@@ -774,7 +848,7 @@ export function upsertRunEntityLink(
   })
 }
 
-export function findBindingLinksByLocator(
+export async function findBindingLinksByLocator(
   tx: Prisma.TransactionClient,
   input: {
     tenantId: string
@@ -787,8 +861,11 @@ export function findBindingLinksByLocator(
     where: {
       tenantId: input.tenantId,
       projectId: input.projectId,
-      ownerType: 'software-entity',
-      ownerId: input.ownerId,
+      ...(await entityBindingOwnerFilter(
+        tx,
+        { tenantId: input.tenantId, projectId: input.projectId },
+        [input.ownerId]
+      )),
       binding: { kind: { in: ['path', 'symbol'] }, locator: input.locator },
     },
     select: { id: true, binding: { select: { repositoryId: true } } },
@@ -1090,7 +1167,7 @@ export function updateRunDocs(
   })
 }
 
-export function countStaleBindingsForEntities(
+export async function countStaleBindingsForEntities(
   tenantId: string,
   projectId: string,
   entityIds: string[]
@@ -1099,8 +1176,11 @@ export function countStaleBindingsForEntities(
     where: {
       tenantId,
       projectId,
-      ownerType: 'software-entity',
-      ownerId: { in: entityIds },
+      ...(await entityBindingOwnerFilter(
+        prisma,
+        { tenantId, projectId },
+        entityIds
+      )),
       freshness: { in: ['possibly-stale', 'needs-review'] },
     },
   })
@@ -1141,16 +1221,23 @@ export function listBindingLinkStateFor(bindingIds: string[]) {
 
 export const SYSTEM_MAP_ENTITY_LIMIT = 5000
 
-/** Non-archived Projects, optionally restricted to the ids the caller may read. */
+/** Non-archived Projects, optionally restricted to readable ids and excluding hidden private projects. */
 export function listSystemMapProjects(
   tenantId: string,
-  restrictTo: ReadonlySet<string> | null
+  restrictTo: ReadonlySet<string> | null,
+  excludeIds: readonly string[] = []
 ) {
+  const excluded = new Set(excludeIds)
+  const idFilter = restrictTo
+    ? { id: { in: [...restrictTo].filter((id) => !excluded.has(id)) } }
+    : excludeIds.length > 0
+      ? { id: { notIn: [...excludeIds] } }
+      : {}
   return prisma.project.findMany({
     where: {
       tenantId,
       archivedAt: null,
-      ...(restrictTo ? { id: { in: [...restrictTo] } } : {}),
+      ...idFilter,
     },
     select: { id: true, key: true, name: true },
     orderBy: [{ key: 'asc' }, { id: 'asc' }],
@@ -1272,4 +1359,37 @@ export async function listSystemMapUnitPages(
     unitStatus: row.unitStatus,
     fields: docs.parseFieldsMarkdown(row.sections[0]?.bodyMarkdown ?? null),
   }))
+}
+
+/**
+ * A binding owner under an entity: the entity itself, or one of its statements,
+ * examples or lifecycle transitions. Returns null when the owner does not belong
+ * to this entity in this project.
+ */
+export async function resolveBindingOwner(
+  tenantId: string,
+  projectId: string,
+  entityId: string,
+  owner: { type: 'statement' | 'example' | 'transition'; id: string }
+): Promise<{
+  type: 'software-entity' | 'statement' | 'example' | 'transition'
+  id: string
+} | null> {
+  const where = { tenantId, projectId, entityId, id: owner.id }
+  const found =
+    owner.type === 'statement'
+      ? await prisma.softwareStatement.findFirst({
+          where: { ...where, archivedAt: null },
+          select: { id: true },
+        })
+      : owner.type === 'example'
+        ? await prisma.softwareExample.findFirst({
+            where,
+            select: { id: true },
+          })
+        : await prisma.lifecycleTransition.findFirst({
+            where,
+            select: { id: true },
+          })
+  return found ? { type: owner.type, id: found.id } : null
 }

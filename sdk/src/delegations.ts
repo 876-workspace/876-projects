@@ -81,6 +81,8 @@ export const delegationStatusSchema = z.object({
   taskId: z.string(),
   executionId: z.string(),
   briefId: z.string().nullable(),
+  briefRevisionId: z.string().nullable().optional(),
+  briefRevision: z.number().int().positive().nullable().optional(),
   runId: z.string(),
   status: delegationStatusValueSchema,
   workState: delegationWorkStateSchema,
@@ -96,6 +98,20 @@ export const delegationStatusSchema = z.object({
   latestTerminalAt: z.string().optional(),
   latestTerminalReason: z.string().optional(),
   hasPendingQuestion: z.boolean(),
+  /** Executions this one waits for before it starts, as asked at creation. */
+  after: z.array(z.string()).optional(),
+  /** What each pending question asks and the command that answers it. */
+  pendingQuestions: z
+    .array(
+      z.object({
+        requestId: z.string(),
+        capability: z.string(),
+        issueId: z.string(),
+        reason: z.string(),
+        answer: z.string(),
+      })
+    )
+    .optional(),
   waitTimedOut: z.boolean().optional(),
   goal: z.enum(['created', 'missing', 'unknown']).optional(),
 })
@@ -133,12 +149,22 @@ export interface DelegationStatusReportInput {
 export interface DelegationStatusAccessRequestInput {
   id?: string
   status?: string | null
+  issueId?: string | null
+  capability?: string | null
+  reason?: string | null
+}
+
+/** The command that answers one pending access request. */
+export function answerAccessRequestCommand(requestId: string): string {
+  return `access_request.grant requestId=${requestId} approve=true (or approve=false to deny)`
 }
 
 export interface DelegationStatusExecutionInput {
   id: string
   runId: string
   briefId: string | null
+  briefRevisionId?: string | null
+  briefRevision?: { revision: number } | number | null
   status: string
   sessionStage?: string | null
   sessionOutcome?: string | null
@@ -379,6 +405,20 @@ function resolveProfile(
   return undefined
 }
 
+function resolveAfter(
+  binding: DelegationStatusBindingInput | null
+): string[] | undefined {
+  const metadata = binding?.metadata
+  if (!metadata || typeof metadata !== 'object' || Array.isArray(metadata))
+    return undefined
+  const after = (metadata as { after?: unknown }).after
+  return Array.isArray(after) &&
+    after.length > 0 &&
+    after.every((id) => typeof id === 'string')
+    ? (after as string[])
+    : undefined
+}
+
 function resolveGoal(
   binding: DelegationStatusBindingInput | null
 ): 'created' | 'missing' | 'unknown' | undefined {
@@ -412,6 +452,19 @@ export function toDelegationStatus(
   const primaryReport = selectPrimaryReport(resolvedReports)
   const synthetic = isSyntheticRecoveryReport(primaryReport)
   const hasPendingQuestion = hasPendingAccessRequests(resolvedPending)
+  const pendingQuestions = resolvedPending
+    .filter(
+      (item) =>
+        item.id !== undefined &&
+        (item.status === undefined || item.status === 'pending')
+    )
+    .map((item) => ({
+      requestId: item.id!,
+      capability: item.capability ?? 'unknown',
+      issueId: item.issueId ?? 'unknown',
+      reason: item.reason ?? '',
+      answer: answerAccessRequestCommand(item.id!),
+    }))
   const status = resolveDelegationStatusValue(
     execution,
     resolvedBinding,
@@ -433,6 +486,7 @@ export function toDelegationStatus(
 
   const profile = resolveProfile(execution, resolvedBinding)
   const goal = resolveGoal(resolvedBinding)
+  const after = resolveAfter(resolvedBinding)
   const harness =
     resolvedBinding?.harness ??
     execution.harnessKey ??
@@ -471,10 +525,21 @@ export function toDelegationStatus(
       undefined)
     : undefined
 
+  const briefRevisionNumber =
+    typeof execution.briefRevision === 'number'
+      ? execution.briefRevision
+      : execution.briefRevision?.revision ?? undefined
+
   return {
     taskId: execution.id,
     executionId: execution.id,
     briefId: execution.briefId,
+    ...(execution.briefRevisionId !== undefined
+      ? { briefRevisionId: execution.briefRevisionId }
+      : {}),
+    ...(briefRevisionNumber !== undefined
+      ? { briefRevision: briefRevisionNumber }
+      : {}),
     runId: execution.runId,
     status,
     workState,
@@ -490,6 +555,8 @@ export function toDelegationStatus(
     ...(latestTerminalAt !== undefined ? { latestTerminalAt } : {}),
     ...(latestTerminalReason !== undefined ? { latestTerminalReason } : {}),
     ...(goal !== undefined ? { goal } : {}),
+    ...(after !== undefined ? { after } : {}),
     hasPendingQuestion,
+    ...(pendingQuestions.length > 0 ? { pendingQuestions } : {}),
   }
 }

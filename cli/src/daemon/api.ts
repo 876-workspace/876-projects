@@ -79,6 +79,12 @@ export type AcceptedT3Execution = {
   environmentUrl: string | null
 }
 
+/** Structured result for reading an Execution so callers distinguish 404 from API outages. */
+export type SessionLookupResult =
+  | { status: 'found'; session: AgentSession }
+  | { status: 'not_found'; reason: string }
+  | { status: 'unreadable'; reason: string }
+
 /** What the daemon needs from Projects. Reads fail open to null. */
 export type DaemonApi = {
   enrollMachine?(
@@ -111,6 +117,10 @@ export type DaemonApi = {
   runCleanup?(runId: string): Promise<MachineCommand[]>
   activity?(executionId: string, text: string, running: boolean): Promise<void>
   session(executionId: string): Promise<AgentSession | null>
+  /** Distinguishes an absent Execution (not_found) from transient/auth/network errors (unreadable). */
+  sessionLookup?(executionId: string): Promise<SessionLookupResult>
+  /** Live sessions in this organization, used to reconcile dead bindings on this machine. */
+  liveSessions?(): Promise<AgentSession[] | null>
   reports(executionId: string): Promise<ExecutionReport[] | null>
   briefScope(briefId: string): Promise<BriefScope | null>
   deliver(op: QueuedOp): Promise<Delivery>
@@ -369,6 +379,32 @@ export function createDaemonApi(
     },
     async session(executionId) {
       return (await http.session(executionId, read())).data
+    },
+    async sessionLookup(executionId) {
+      const result = await http.session(executionId, read())
+      if (!result.error && result.data)
+        return { status: 'found', session: result.data }
+      const code = result.error?.code ?? ''
+      const message =
+        result.error?.message || `Failed to read execution ${executionId}.`
+      if (
+        code === 'agent-sessions/not-found' ||
+        code === 'projects/not-found' ||
+        /\/not-found$/i.test(code)
+      )
+        return { status: 'not_found', reason: message }
+      return {
+        status: 'unreadable',
+        reason: code ? `${code}: ${message}` : message,
+      }
+    },
+    async liveSessions() {
+      const result = await http.get<{ data: AgentSession[] } | AgentSession[]>(
+        '/delivery/agent-sessions?state=live&limit=200',
+        read()
+      )
+      if (!result.data) return null
+      return Array.isArray(result.data) ? result.data : result.data.data
     },
     async reports(executionId) {
       return (await http.reports(executionId, read())).data?.data ?? null

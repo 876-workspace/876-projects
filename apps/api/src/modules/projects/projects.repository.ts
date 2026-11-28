@@ -8,18 +8,22 @@ import type {
 import { Prisma } from '../../db/generated/prisma/client.js'
 import { generateId } from '../../platform/ids.js'
 import { nowUnixSeconds, toDbUnixSeconds } from '../../platform/timestamps.js'
+import { ensureDefaultProjectConfig } from '../docs/docs.project-config.repository.js'
 import {
   diffProjectEvents,
   recordProjectEvents,
   type ProjectActor,
 } from './project-activity.js'
 import { applyProjectLead, type ProjectLead } from './project-lead.js'
+import { upsertRosterPerson } from './project-roster.js'
 
 export type ListProjectsOptions = {
   status?: string
+  visibility?: string
   lead?: string
   q?: string
   includeArchived?: boolean
+  excludeIds?: string[]
   limit: number
   startingAfter?: string
   endingBefore?: string
@@ -27,28 +31,36 @@ export type ListProjectsOptions = {
 
 export type CountProjectsOptions = {
   status?: string
+  visibility?: string
   lead?: string
   q?: string
   includeArchived?: boolean
+  excludeIds?: string[]
 }
 
 function buildWhereClause(
   tenantId: string,
   options: {
     status?: string
+    visibility?: string
     lead?: string
     q?: string
     includeArchived?: boolean
+    excludeIds?: string[]
   }
 ) {
   return {
     tenantId,
     ...(options.status ? { status: options.status } : {}),
+    ...(options.visibility ? { visibility: options.visibility } : {}),
     ...(options.lead ? { leadUserId: options.lead } : {}),
     ...(options.q
       ? { name: { contains: options.q, mode: 'insensitive' as const } }
       : {}),
     ...(options.includeArchived ? {} : { archivedAt: null }),
+    ...(options.excludeIds?.length
+      ? { id: { notIn: options.excludeIds } }
+      : {}),
   }
 }
 
@@ -156,6 +168,7 @@ export async function create(params: {
   slug: string
   description?: string | null
   leadUserId?: string | null
+  visibility?: string
   status: string
   health: string
   priority?: string
@@ -195,6 +208,11 @@ export async function create(params: {
           select: { members: true },
         },
       },
+    })
+    await ensureDefaultProjectConfig(tx, {
+      tenantId: params.tenantId,
+      projectId: params.id,
+      now: params.createdAt,
     })
     if (leadTeamId) {
       await tx.projectTeam.create({
@@ -238,6 +256,7 @@ export async function update(
     detectedIdentity?: ProjectIdentity
     identityObservation?: ProjectIdentityObservation
     leadUserId?: string | null
+    visibility?: string
     status?: string
     health?: string
     priority?: string
@@ -401,7 +420,7 @@ export async function listMembers(
   projectId: string
 ): Promise<ProjectMemberRow[]> {
   const rows = await prisma.projectMember.findMany({
-    where: { projectId },
+    where: { projectId, userId: { not: null } },
     orderBy: { createdAt: 'asc' },
   })
 
@@ -459,7 +478,13 @@ export async function addMember(params: {
         events: diffProjectEvents(before, after),
       })
     } else {
-      await tx.projectMember.create({ data: member })
+      await upsertRosterPerson(tx, {
+        tenantId,
+        projectId: member.projectId,
+        person: { userId: member.userId },
+        role: member.role,
+        createdAt: member.createdAt,
+      })
     }
     await recordProjectEvents(tx, {
       tenantId,

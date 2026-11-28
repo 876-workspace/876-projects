@@ -5,7 +5,6 @@ const mocks = vi.hoisted(() => ({
     id: 'brief',
     runId: 'run',
     kind: 'implementation',
-    predecessorBriefId: 'research',
     key: 'implement',
     title: 'Implement',
     bodyMarkdown: 'Build from research',
@@ -141,6 +140,12 @@ vi.mock('../delivery.repository.js', () => ({
   getCompletionRequirements: (...args: unknown[]) =>
     mocks.getCompletionRequirements(...args),
   listBriefAttemptSummaries: mocks.attempts,
+  listBriefRevisions: async () => [],
+  retrieveBriefRevision: async () => null,
+  listBriefNotes: async () => [],
+  listResumeNotes: async () => [],
+  listBriefExecutions: async () => [],
+  retrieveLatestReport: async () => null,
   listReferencesToTarget: (...args: unknown[]) =>
     mocks.listReferencesToTarget(...args),
   listDecisionsByScope: (...args: unknown[]) =>
@@ -333,7 +338,7 @@ describe('delegate pull context', () => {
     })
     expect(result.data?.markdown).toContain('Use the documented pull contract.')
     expect(result.data?.markdown).toContain('Use the verified findings.')
-    expect(mocks.predecessor).toHaveBeenCalledWith('tenant', 'run', 'research')
+    expect(mocks.predecessor).toHaveBeenCalledWith('tenant', null, 'brief')
   })
 
   it('includes prior brief attempts in structured context', async () => {
@@ -572,12 +577,12 @@ describe('brief context builder (05c)', () => {
       {
         revision: 2,
         title: 'Renamed later',
-        decisionMarkdown: 'Current text after a later edit.',
+        bodyMarkdown: 'Current text after a later edit.',
       },
       {
         revision: 1,
         title: 'Pin Decision revisions on Briefs',
-        decisionMarkdown: 'Store pinned revisions in snapshot.',
+        bodyMarkdown: 'Store pinned revisions in snapshot.',
       },
     ])
     const parentBrief = {
@@ -645,7 +650,6 @@ describe('brief context builder (05c)', () => {
       id: 'brief_05c',
       runId: 'run',
       kind: 'implementation',
-      predecessorBriefId: null,
       key: '05c-brief-context-builder',
       title: 'Brief Context Builder and phase progress',
       bodyMarkdown: 'Implement getBriefContext additions.',
@@ -718,7 +722,7 @@ describe('brief context builder (05c)', () => {
             id: 'dec_2',
             displayId: 'D02',
             title: 'Pin Decision revisions on Briefs',
-            decisionMarkdown: 'Current text after a later edit.',
+            bodyMarkdown: 'Current text after a later edit.',
             status: 'superseded',
             supersededById: 'dec_3',
             currentRevision: 2,
@@ -729,7 +733,7 @@ describe('brief context builder (05c)', () => {
             id: 'dec_3',
             displayId: 'D03',
             title: 'Updated Decision revision policy',
-            decisionMarkdown: 'Supersedes D02.',
+            bodyMarkdown: 'Supersedes D02.',
             status: 'accepted',
             supersededById: null,
             currentRevision: 1,
@@ -1245,7 +1249,7 @@ describe('brief context corrections (17d)', () => {
           title: 'OPEN: Retention period',
           kind: 'open-question',
           status: 'proposed',
-          decisionMarkdown: 'OPEN: Keep audit logs for 30 days by default.',
+          bodyMarkdown: 'OPEN: Keep audit logs for 30 days by default.',
         },
         {
           id: 'dec_open_2',
@@ -1253,7 +1257,7 @@ describe('brief context corrections (17d)', () => {
           title: 'OPEN: Region pinning',
           kind: 'open-question',
           status: 'proposed',
-          decisionMarkdown: 'Default: us-east-1.',
+          bodyMarkdown: 'Default: us-east-1.',
         },
       ])
 
@@ -1289,21 +1293,21 @@ describe('brief context corrections (17d)', () => {
       expect(blocked.data?.decisionBlockers).toEqual([
         {
           decisionId: 'dec_open_1',
-          displayId: 'D02',
+          displayId: '#0002',
           title: 'OPEN: Retention period',
           defaultChoice: 'Keep audit logs for 30 days by default.',
           reason: 'reference',
         },
         {
           decisionId: 'dec_open_2',
-          displayId: 'D03',
+          displayId: '#0003',
           title: 'OPEN: Region pinning',
           defaultChoice: 'Default: us-east-1.',
           reason: 'phase',
         },
       ])
       expect(blocked.data?.warnings).toContainEqual(
-        expect.stringContaining('D02')
+        expect.stringContaining('#0002')
       )
       expect(blocked.data?.markdown).toContain('## Blocked by open Decisions')
       expect(blocked.data?.markdown).toContain(
@@ -1321,7 +1325,7 @@ describe('brief context corrections (17d)', () => {
           title: 'OPEN: Retention period',
           kind: 'open-question',
           status: 'accepted',
-          decisionMarkdown: 'OPEN: Keep audit logs for 30 days by default.',
+          bodyMarkdown: 'OPEN: Keep audit logs for 30 days by default.',
         },
         {
           id: 'dec_open_2',
@@ -1329,7 +1333,7 @@ describe('brief context corrections (17d)', () => {
           title: 'OPEN: Region pinning',
           kind: 'open-question',
           status: 'accepted',
-          decisionMarkdown: 'Default: us-east-1.',
+          bodyMarkdown: 'Default: us-east-1.',
         },
       ])
 
@@ -1359,8 +1363,7 @@ describe('brief context corrections (17d)', () => {
         title: 'OPEN: Deployment freeze exception',
         kind: 'open-question',
         status: 'proposed',
-        decisionMarkdown: 'OPEN: Default to staging only until Monday.',
-        rationaleMarkdown: '',
+        bodyMarkdown: 'OPEN: Default to staging only until Monday.',
       },
       {
         id: 'dec_step_scoped',
@@ -1372,8 +1375,7 @@ describe('brief context corrections (17d)', () => {
         title: 'OPEN: Step-specific choice',
         kind: 'open-question',
         status: 'proposed',
-        decisionMarkdown: 'Default: step choice.',
-        rationaleMarkdown: '',
+        bodyMarkdown: 'Default: step choice.',
       },
     ])
     mocks.listDecisionsByScope.mockResolvedValue([
@@ -1387,8 +1389,7 @@ describe('brief context corrections (17d)', () => {
         title: 'OPEN: Metrics backend',
         kind: 'open-question',
         status: 'proposed',
-        decisionMarkdown: 'Default: Prometheus.',
-        rationaleMarkdown: '',
+        bodyMarkdown: 'Default: Prometheus.',
       },
       {
         id: 'dec_brief_ref',
@@ -1400,8 +1401,7 @@ describe('brief context corrections (17d)', () => {
         title: 'OPEN: Brief-specific choice',
         kind: 'open-question',
         status: 'proposed',
-        decisionMarkdown: 'Default: brief choice.',
-        rationaleMarkdown: '',
+        bodyMarkdown: 'Default: brief choice.',
       },
       {
         id: 'dec_accepted_wide',
@@ -1413,8 +1413,7 @@ describe('brief context corrections (17d)', () => {
         title: 'Accepted wide decision',
         kind: 'open-question',
         status: 'accepted',
-        decisionMarkdown: 'Already decided.',
-        rationaleMarkdown: '',
+        bodyMarkdown: 'Already decided.',
       },
     ])
     mocks.prismaDecisionReferenceFindMany.mockResolvedValue([
@@ -1426,23 +1425,23 @@ describe('brief context corrections (17d)', () => {
     expect(res.data?.openDecisions).toEqual([
       {
         decisionId: 'dec_plan_wide',
-        displayId: 'D04',
+        displayId: '#0004',
         title: 'OPEN: Metrics backend',
         defaultChoice: 'Default: Prometheus.',
         scope: 'plan',
       },
       {
         decisionId: 'dec_run_wide',
-        displayId: 'D05',
+        displayId: '#0005',
         title: 'OPEN: Deployment freeze exception',
         defaultChoice: 'Default to staging only until Monday.',
         scope: 'run',
       },
     ])
     expect(res.data?.markdown).toContain('## Open Decisions')
-    expect(res.data?.markdown).toContain('D04 (dec_plan_wide)')
+    expect(res.data?.markdown).toContain('#0004 (dec_plan_wide)')
     expect(res.data?.markdown).toContain('Default: Prometheus.')
-    expect(res.data?.markdown).toContain('D05 (dec_run_wide)')
+    expect(res.data?.markdown).toContain('#0005 (dec_run_wide)')
     expect(res.data?.markdown).toContain(
       'Default to staging only until Monday.'
     )

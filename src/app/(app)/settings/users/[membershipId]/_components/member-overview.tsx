@@ -13,6 +13,7 @@ import { ProjectsSectionHeading } from '@/design-system/primitives/projects-sect
 import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
 import type { SerializedTeam } from '@876/projects/teams'
 import { PersonTeamMemberships } from '@/features/projects/components/person-team-memberships'
+import { MemberRoleActions } from '../../_components/member-role-actions.js'
 
 type PersonTeam = {
   id: string
@@ -59,6 +60,8 @@ export function MemberOverview({
   teamManagementError = null,
   membershipId = member.id,
   showTeams = false,
+  canManageMembers = false,
+  viewerMembershipId = null,
 }: {
   member: OrgMember
   profile: EmployeeProfileView | null
@@ -71,6 +74,8 @@ export function MemberOverview({
   teamManagementError?: { code: string; message: string } | null
   membershipId?: string
   showTeams?: boolean
+  canManageMembers?: boolean
+  viewerMembershipId?: string | null
 }) {
   const manager = profile?.manager_membership_id
     ? members.find(
@@ -95,6 +100,14 @@ export function MemberOverview({
           <FactRow label="Membership ID">
             <span className="font-mono">{member.id}</span>
           </FactRow>
+          {canManageMembers ? (
+            <FactRow label="Manage membership">
+              <MemberRoleActions
+                member={member}
+                isSelf={member.id === viewerMembershipId}
+              />
+            </FactRow>
+          ) : null}
         </FactRail>
       </Section>
       {employeeError ? (

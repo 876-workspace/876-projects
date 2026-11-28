@@ -12,7 +12,7 @@ import type {
 import { standardsCheckLockSchema } from '@876/projects'
 
 import { resolveDelegationApi, type DelegationApi } from './daemon/delegations.js'
-import { checkCharterBlock } from './charter-block.js'
+import { checkCharterBlock, syncCharterBlock } from './charter-block.js'
 import type { HostEnvironment } from './env.js'
 import { PROJECT_MANIFEST_RELATIVE_PATH } from './project-manifest.js'
 import {
@@ -496,6 +496,13 @@ export async function commandGuidanceSync(
   deps.out.log(
     `Wrote ${items.length} shared files, removed ${removed}, kept ${kept} local files. Lock: .agents/876.lock. Commit them in a pull request.`
   )
+
+  if (fs.existsSync(path.join(repoRoot, 'AGENTS.md'))) {
+    const charterSync = syncCharterBlock(repoRoot, deps.canonicalCharterPath)
+    if (charterSync.status === 'updated') {
+      deps.out.log('Updated 876 ecosystem charter block in AGENTS.md.')
+    }
+  }
 
   const pkgPath = path.join(repoRoot, 'package.json')
   if (fs.existsSync(pkgPath)) {

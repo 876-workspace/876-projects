@@ -79,7 +79,10 @@ export async function getDraftForRun(
 export async function createDraft(
   revision: Prisma.DocsRevisionUncheckedCreateInput,
   sections: Array<
-    Omit<Prisma.DocsRevisionSectionUncheckedCreateInput, 'revisionId'>
+    Omit<
+      Prisma.DocsRevisionSectionUncheckedCreateInput,
+      'revisionId' | 'tenantId'
+    >
   >,
   expectedStructureVersion?: number
 ): Promise<RevisionWithSections | null> {
@@ -263,6 +266,7 @@ export async function publishRevision(
         live.key,
         {
           id: generateId('docsRevisionSection'),
+          tenantId: revision.tenantId,
           revisionId: revision.id,
           sectionId: live.id,
           key: live.key,

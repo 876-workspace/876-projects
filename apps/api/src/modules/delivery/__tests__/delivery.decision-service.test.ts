@@ -5,6 +5,7 @@ const mocks = vi.hoisted(() => ({
   updateDecision: vi.fn(),
   retrieveDecision: vi.fn(),
   retrieveDecisionByNumber: vi.fn(),
+  findDecisionKnowledgeSource: vi.fn(),
   retrievePlanPhase: vi.fn(),
   retrievePlanScope: vi.fn(),
   retrieveStep: vi.fn(),
@@ -31,6 +32,7 @@ vi.mock('../delivery.repository.js', () => ({
   updateDecision: mocks.updateDecision,
   retrieveDecision: mocks.retrieveDecision,
   retrieveDecisionByNumber: mocks.retrieveDecisionByNumber,
+  findDecisionKnowledgeSource: mocks.findDecisionKnowledgeSource,
   retrievePlanPhase: mocks.retrievePlanPhase,
   retrievePlanScope: mocks.retrievePlanScope,
   retrieveStep: mocks.retrieveStep,
@@ -62,6 +64,7 @@ const { createScopedDecision } = await import('../delivery.phase-service.js')
 
 type TestDecision = Record<string, unknown>
 type TestRevision = Record<string, unknown>
+const reviewer = { actorUserId: 'usr_reviewer', verifiedPersonId: 'usr_reviewer' }
 
 describe('decision service (04b)', () => {
   let decisions: TestDecision[] = []
@@ -113,13 +116,10 @@ describe('decision service (04b)', () => {
     mocks.assertRunMutable.mockReturnValue(null)
     mocks.retrieveDecisionApproval.mockResolvedValue(null)
     mocks.markDecisionDocsStale.mockResolvedValue(0)
+    mocks.findDecisionKnowledgeSource.mockResolvedValue(null)
 
     mocks.createDecision.mockImplementation(async (params) => {
-      const inScope = decisions.filter((d) =>
-        params.planId
-          ? d.planId === params.planId
-          : d.projectId === params.projectId && !d.planId
-      )
+      const inScope = decisions.filter((d) => d.projectId === params.projectId)
       const maxNum = inScope.reduce((max, d) => Math.max(max, d.number ?? 0), 0)
       const number = maxNum + 1
       const row = {
@@ -135,12 +135,9 @@ describe('decision service (04b)', () => {
         decisionId: row.id,
         revision: 1,
         title: row.title,
-        decisionMarkdown: row.decisionMarkdown,
-        rationaleMarkdown: row.rationaleMarkdown,
-        contextMarkdown: row.contextMarkdown,
+        bodyMarkdown: row.bodyMarkdown,
         alternatives: row.alternatives,
         consequencesMarkdown: row.consequencesMarkdown,
-        verificationMarkdown: row.verificationMarkdown,
         note: null,
         createdByUserId: params.revisionAuthor?.userId ?? null,
         createdByExecutionId: params.revisionAuthor?.executionId ?? null,
@@ -158,16 +155,11 @@ describe('decision service (04b)', () => {
           decisionId: id,
           revision: currentRevision,
           title: params.title ?? existing.title,
-          decisionMarkdown:
-            params.decisionMarkdown ?? existing.decisionMarkdown,
-          rationaleMarkdown:
-            params.rationaleMarkdown ?? existing.rationaleMarkdown,
-          contextMarkdown: params.contextMarkdown ?? existing.contextMarkdown,
+          bodyMarkdown:
+            params.bodyMarkdown ?? existing.bodyMarkdown,
           alternatives: params.alternatives ?? existing.alternatives,
           consequencesMarkdown:
             params.consequencesMarkdown ?? existing.consequencesMarkdown,
-          verificationMarkdown:
-            params.verificationMarkdown ?? existing.verificationMarkdown,
           note: params.revision.note,
           createdByUserId: params.revision.userId,
           createdByExecutionId: params.revision.executionId,
@@ -196,11 +188,11 @@ describe('decision service (04b)', () => {
     )
   })
 
-  it('1. two plan-scoped creates in the same Plan get numbers 1 and 2, a third in another Plan gets 1, and a Run Decision without a Plan is numbered per project', async () => {
+  it('shares the project sequence across plans and runs, with a separate sequence in another project', async () => {
     const d1 = await createScopedDecision(
       'org_1',
       { planId: 'plan_A' },
-      { title: 'Decision 1', decisionMarkdown: 'Markdown 1' }
+      { title: 'Decision 1', bodyMarkdown: 'Markdown 1' }
     )
     expect(d1.error).toBeNull()
     expect(d1.data?.number).toBe(1)
@@ -208,7 +200,7 @@ describe('decision service (04b)', () => {
     const d2 = await createScopedDecision(
       'org_1',
       { planId: 'plan_A' },
-      { title: 'Decision 2', decisionMarkdown: 'Markdown 2' }
+      { title: 'Decision 2', bodyMarkdown: 'Markdown 2' }
     )
     expect(d2.error).toBeNull()
     expect(d2.data?.number).toBe(2)
@@ -216,24 +208,24 @@ describe('decision service (04b)', () => {
     const d3 = await createScopedDecision(
       'org_1',
       { planId: 'plan_B' },
-      { title: 'Decision 3', decisionMarkdown: 'Markdown 3' }
+      { title: 'Decision 3', bodyMarkdown: 'Markdown 3' }
     )
     expect(d3.error).toBeNull()
-    expect(d3.data?.number).toBe(1)
+    expect(d3.data?.number).toBe(3)
 
     const d4 = await createDecision('org_1', 'run_1', {
       title: 'Run Decision 1',
-      decisionMarkdown: 'Markdown 4',
+      bodyMarkdown: 'Markdown 4',
     })
     expect(d4.error).toBeNull()
-    expect(d4.data?.number).toBe(1)
+    expect(d4.data?.number).toBe(4)
 
     const d5 = await createDecision('org_1', 'run_1', {
       title: 'Run Decision 2',
-      decisionMarkdown: 'Markdown 5',
+      bodyMarkdown: 'Markdown 5',
     })
     expect(d5.error).toBeNull()
-    expect(d5.data?.number).toBe(2)
+    expect(d5.data?.number).toBe(5)
 
     mocks.resolveRun.mockResolvedValueOnce({
       data: { id: 'run_2', projectId: 'prj_2', issueId: 'iss_2' },
@@ -241,28 +233,28 @@ describe('decision service (04b)', () => {
     })
     const d6 = await createDecision('org_1', 'run_2', {
       title: 'Other Project Run Decision 1',
-      decisionMarkdown: 'Markdown 6',
+      bodyMarkdown: 'Markdown 6',
     })
     expect(d6.error).toBeNull()
     expect(d6.data?.number).toBe(1)
   })
 
-  it('2. displayId is D01, and planKey is the Plan key', async () => {
+  it('shows the project number and the Plan key, when present', async () => {
     const res = await createScopedDecision(
       'org_1',
       { planId: 'plan_A' },
-      { title: 'Decision 1', decisionMarkdown: 'Markdown 1' }
+      { title: 'Decision 1', bodyMarkdown: 'Markdown 1' }
     )
     expect(res.error).toBeNull()
-    expect(res.data?.displayId).toBe('D01')
+    expect(res.data?.displayId).toBe('#0001')
     expect(res.data?.planKey).toBe('KEY_plan_A')
 
     const runRes = await createDecision('org_1', 'run_1', {
       title: 'Run Decision 1',
-      decisionMarkdown: 'Markdown 1',
+      bodyMarkdown: 'Markdown 1',
     })
     expect(runRes.error).toBeNull()
-    expect(runRes.data?.displayId).toBe('D01')
+    expect(runRes.data?.displayId).toBe('#0002')
     expect(runRes.data?.planKey).toBeNull()
   })
 
@@ -272,73 +264,67 @@ describe('decision service (04b)', () => {
       { planId: 'plan_A' },
       {
         title: 'ADR Title',
-        decisionMarkdown: 'Use PostgreSQL',
-        rationaleMarkdown: 'Because of JSONB',
-        contextMarkdown: 'High throughput',
+        bodyMarkdown: 'Use PostgreSQL',
+        category: 'architecture',
         alternatives: [
           { option: 'MySQL', reason: 'Less flexible' },
           { option: 'SQLite', reason: 'Not distributed' },
         ],
         consequencesMarkdown: 'Good reliability',
-        verificationMarkdown: 'Load tests passed',
       },
-      { actorUserId: 'usr_1' }
+      { actorUserId: 'usr_1', verifiedPersonId: 'usr_1' }
     )
     expect(res.error).toBeNull()
     expect(res.data?.currentRevision).toBe(1)
-    expect(res.data?.contextMarkdown).toBe('High throughput')
+    expect(res.data?.category).toBe('architecture')
     expect(res.data?.alternatives).toEqual([
       { option: 'MySQL', reason: 'Less flexible' },
       { option: 'SQLite', reason: 'Not distributed' },
     ])
     expect(res.data?.consequencesMarkdown).toBe('Good reliability')
-    expect(res.data?.verificationMarkdown).toBe('Load tests passed')
 
     expect(revisions).toHaveLength(1)
     expect(revisions[0]).toMatchObject({
       revision: 1,
       title: 'ADR Title',
-      decisionMarkdown: 'Use PostgreSQL',
-      rationaleMarkdown: 'Because of JSONB',
-      contextMarkdown: 'High throughput',
+      bodyMarkdown: 'Use PostgreSQL',
       alternatives: [
         { option: 'MySQL', reason: 'Less flexible' },
         { option: 'SQLite', reason: 'Not distributed' },
       ],
       consequencesMarkdown: 'Good reliability',
-      verificationMarkdown: 'Load tests passed',
       createdByUserId: 'usr_1',
     })
   })
 
-  it('4. update with a changed decisionMarkdown and a revisionNote writes revision 2 and sets currentRevision to 2; update with only status writes no revision; update with an unchanged title writes no revision', async () => {
+  it('4. update with a changed bodyMarkdown and a revisionNote writes revision 2 and sets currentRevision to 2; update with only status writes no revision; update with an unchanged title writes no revision', async () => {
     const created = await createScopedDecision(
       'org_1',
       { planId: 'plan_A' },
       {
         title: 'Initial Title',
-        decisionMarkdown: 'Initial Markdown',
+        bodyMarkdown: 'Initial Markdown',
       }
     )
     expect(created.data?.currentRevision).toBe(1)
     expect(revisions).toHaveLength(1)
 
-    // A: Update with changed decisionMarkdown and revisionNote -> writes revision 2
+    // A: Update with changed bodyMarkdown and revisionNote -> writes revision 2
     const res1 = await updateDecision(
       'org_1',
       created.data!.id,
       {
-        decisionMarkdown: 'Updated Markdown',
+        bodyMarkdown: 'Updated Markdown',
         revisionNote: 'Fix clarification',
       },
-      { actorUserId: 'usr_editor' }
+      { actorUserId: 'usr_editor', verifiedPersonId: 'usr_editor' }
     )
     expect(res1.error).toBeNull()
     expect(res1.data?.currentRevision).toBe(2)
     expect(revisions).toHaveLength(2)
     expect(revisions[1]).toMatchObject({
       revision: 2,
-      decisionMarkdown: 'Updated Markdown',
+      bodyMarkdown: 'Updated Markdown',
       note: 'Fix clarification',
       createdByUserId: 'usr_editor',
     })
@@ -346,7 +332,7 @@ describe('decision service (04b)', () => {
     // B: Update with only status -> writes no revision
     const res2 = await updateDecision('org_1', created.data!.id, {
       status: 'accepted',
-    })
+    }, reviewer)
     expect(res2.error).toBeNull()
     expect(res2.data?.currentRevision).toBe(2)
     expect(revisions).toHaveLength(2)
@@ -364,7 +350,7 @@ describe('decision service (04b)', () => {
     const created = await createScopedDecision(
       'org_1',
       { planId: 'plan_A' },
-      { title: 'Decision 1', decisionMarkdown: 'Markdown 1' }
+      { title: 'Decision 1', bodyMarkdown: 'Markdown 1' }
     )
     const id = created.data!.id
 
@@ -373,7 +359,7 @@ describe('decision service (04b)', () => {
       'org_1',
       id,
       { status: 'accepted' },
-      { actorUserId: 'usr_approver' }
+      { actorUserId: 'usr_approver', verifiedPersonId: 'usr_approver' }
     )
     expect(acceptRes.error).toBeNull()
     expect(acceptRes.data?.status).toBe('accepted')
@@ -395,7 +381,7 @@ describe('decision service (04b)', () => {
     const rejectedDec = await createScopedDecision(
       'org_1',
       { planId: 'plan_A' },
-      { title: 'Decision To Reject', decisionMarkdown: 'Markdown' }
+      { title: 'Decision To Reject', bodyMarkdown: 'Markdown' }
     )
     const rejectRes = await updateDecision('org_1', rejectedDec.data!.id, {
       status: 'rejected',
@@ -431,8 +417,7 @@ describe('decision service (04b)', () => {
       number: 1,
       title: 'Target in other project',
       kind: 'decision',
-      decisionMarkdown: 'M',
-      rationaleMarkdown: '',
+      bodyMarkdown: 'M',
       status: 'accepted',
       createdAt: 1000n,
       updatedAt: 1000n,
@@ -457,8 +442,7 @@ describe('decision service (04b)', () => {
       number: 3,
       title: 'Target in same project',
       kind: 'decision',
-      decisionMarkdown: 'M',
-      rationaleMarkdown: '',
+      bodyMarkdown: 'M',
       status: 'proposed',
       createdAt: 1000n,
       updatedAt: 1000n,
@@ -466,7 +450,7 @@ describe('decision service (04b)', () => {
     const validSupersede = await updateDecision('org_1', id, {
       status: 'superseded',
       supersededById: 'target_same_project',
-    })
+    }, reviewer)
     expect(validSupersede.error).toBeNull()
     expect(validSupersede.data?.status).toBe('superseded')
     expect(validSupersede.data?.supersededById).toBe('target_same_project')
@@ -475,7 +459,7 @@ describe('decision service (04b)', () => {
   it('6. create with status superseded -> invalid with from: new', async () => {
     const resRun = await createDecision('org_1', 'run_1', {
       title: 'Superseded Decision',
-      decisionMarkdown: 'Markdown',
+      bodyMarkdown: 'Markdown',
       status: 'superseded',
     })
     expect(resRun.error?.code).toBe('projects/decision-transition-invalid')
@@ -488,7 +472,7 @@ describe('decision service (04b)', () => {
       { planId: 'plan_A' },
       {
         title: 'Superseded Scoped Decision',
-        decisionMarkdown: 'Markdown',
+        bodyMarkdown: 'Markdown',
         status: 'superseded',
       }
     )
@@ -501,11 +485,11 @@ describe('decision service (04b)', () => {
   it('7. imported accepted create: provenance: imported, decidedAt null', async () => {
     const res = await createDecision('org_1', 'run_1', {
       title: 'Imported Decision',
-      decisionMarkdown: 'Imported ADR',
+      bodyMarkdown: 'Imported ADR',
       status: 'accepted',
       provenance: 'imported',
       sourceRef: 'docs/adr/001.md',
-    })
+    }, reviewer)
     expect(res.error).toBeNull()
     expect(res.data?.status).toBe('accepted')
     expect(res.data?.provenance).toBe('imported')
@@ -524,8 +508,7 @@ describe('decision service (04b)', () => {
       number: 2,
       title: 'Decision 2',
       kind: 'decision',
-      decisionMarkdown: 'Markdown 2',
-      rationaleMarkdown: '',
+      bodyMarkdown: 'Markdown 2',
       status: 'proposed',
       currentRevision: 1,
       createdAt: 1000n,
@@ -536,7 +519,7 @@ describe('decision service (04b)', () => {
     const byD02 = await retrieveDecisionByNumber('org_1', 'plan_A', 'D02')
     expect(byD02.error).toBeNull()
     expect(byD02.data?.number).toBe(2)
-    expect(byD02.data?.displayId).toBe('D02')
+    expect(byD02.data?.displayId).toBe('#0002')
 
     const by2 = await retrieveDecisionByNumber('org_1', 'plan_A', '2')
     expect(by2.error).toBeNull()
@@ -551,20 +534,20 @@ describe('decision service (04b)', () => {
     const created = await createScopedDecision(
       'org_1',
       { planId: 'plan_A' },
-      { title: 'Decision Stale Test', decisionMarkdown: 'Initial Markdown' }
+      { title: 'Decision Stale Test', bodyMarkdown: 'Initial Markdown' }
     )
     const id = created.data!.id
 
     mocks.markDecisionDocsStale.mockClear()
 
     // Status change from proposed to accepted: does NOT mark docs stale
-    const accepted = await updateDecision('org_1', id, { status: 'accepted' })
+    const accepted = await updateDecision('org_1', id, { status: 'accepted' }, reviewer)
     expect(accepted.error).toBeNull()
     expect(mocks.markDecisionDocsStale).not.toHaveBeenCalled()
 
     // Text revision on accepted decision: DOES mark docs stale
     const revised = await updateDecision('org_1', id, {
-      decisionMarkdown: 'Updated Markdown Content',
+      bodyMarkdown: 'Updated Markdown Content',
     })
     expect(revised.error).toBeNull()
     expect(mocks.markDecisionDocsStale).toHaveBeenCalledWith('ten_1', id)
@@ -575,7 +558,7 @@ describe('decision service (04b)', () => {
     const target = await createScopedDecision(
       'org_1',
       { planId: 'plan_A' },
-      { title: 'Successor Decision', decisionMarkdown: 'New Way' }
+      { title: 'Successor Decision', bodyMarkdown: 'New Way' }
     )
     const targetId = target.data!.id
 
@@ -583,7 +566,7 @@ describe('decision service (04b)', () => {
     const superseded = await updateDecision('org_1', id, {
       status: 'superseded',
       supersededById: targetId,
-    })
+    }, reviewer)
     expect(superseded.error).toBeNull()
     expect(mocks.markDecisionDocsStale).toHaveBeenCalledWith('ten_1', id)
 
@@ -593,7 +576,7 @@ describe('decision service (04b)', () => {
     const toReject = await createScopedDecision(
       'org_1',
       { planId: 'plan_A' },
-      { title: 'Decision To Reject', decisionMarkdown: 'Reject Me' }
+      { title: 'Decision To Reject', bodyMarkdown: 'Reject Me' }
     )
     const rejectId = toReject.data!.id
     const rejected = await updateDecision('org_1', rejectId, {
@@ -601,5 +584,69 @@ describe('decision service (04b)', () => {
     })
     expect(rejected.error).toBeNull()
     expect(mocks.markDecisionDocsStale).toHaveBeenCalledWith('ten_1', rejectId)
+  })
+
+  it('10. pending supersede link on a proposed Decision stores supersededById without changing status and validates the target', async () => {
+    const older = await createScopedDecision(
+      'org_1',
+      { planId: 'plan_A' },
+      {
+        title: 'Older Decision',
+        kind: 'decision',
+        bodyMarkdown: 'Original choice',
+      }
+    )
+    const newer = await createScopedDecision(
+      'org_1',
+      { planId: 'plan_A' },
+      {
+        title: 'Newer Decision',
+        kind: 'decision',
+        bodyMarkdown: 'Replacement choice',
+      }
+    )
+    const olderId = older.data!.id
+    const newerId = newer.data!.id
+
+    // Proposed -> superseded still fails with 422 transition error.
+    const directSupersede = await updateDecision('org_1', olderId, {
+      status: 'superseded',
+      supersededById: newerId,
+    })
+    expect(directSupersede.error?.code).toBe(
+      'projects/decision-transition-invalid'
+    )
+
+    // Invalid pending target (self or other project) fails with decision-supersede-invalid.
+    const selfLink = await updateDecision('org_1', olderId, {
+      supersededById: olderId,
+    })
+    expect(selfLink.error?.code).toBe('projects/decision-supersede-invalid')
+
+    decisions.push({
+      id: 'target_foreign_pending',
+      tenantId: 'ten_1',
+      projectId: 'other_project',
+      planId: null,
+      number: 99,
+      title: 'Other project',
+      kind: 'decision',
+      bodyMarkdown: 'Other',
+      status: 'proposed',
+      createdAt: 1000n,
+      updatedAt: 1000n,
+    })
+    const foreignLink = await updateDecision('org_1', olderId, {
+      supersededById: 'target_foreign_pending',
+    })
+    expect(foreignLink.error?.code).toBe('projects/decision-supersede-invalid')
+
+    // Valid pending supersede link on proposed Decision succeeds and keeps status proposed.
+    const pending = await updateDecision('org_1', olderId, {
+      supersededById: newerId,
+    })
+    expect(pending.error).toBeNull()
+    expect(pending.data?.status).toBe('proposed')
+    expect(pending.data?.supersededById).toBe(newerId)
   })
 })

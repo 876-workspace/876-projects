@@ -20,12 +20,19 @@ import {
 import { Prisma } from '../../db/generated/prisma/client.js'
 import { prisma } from '../../db/index.js'
 import { generateId } from '../../platform/ids.js'
+import { nowUnixSeconds, toDbUnixSeconds } from '../../platform/timestamps.js'
 import { getError } from '../../http/errors.js'
 import { publishBatch } from './docs.unit-publication.repository.js'
 import { advanceUnitEntityDocDepth } from './docs.unit-doc-depth.js'
 import { resolveUnitEntity, unitContainerPath } from './docs.unit-entity.js'
 import { lockDocsHierarchy } from './docs.hierarchy.repository.js'
 import { resolveForProject } from '../preferences/index.js'
+import {
+  listEntityStatements,
+  renderBusinessRuleFieldsFromStatements,
+  stripBusinessRuleStatementFields,
+  syncBusinessRulePageStatements,
+} from '../software/index.js'
 import { parseFieldsMarkdown } from './docs.catalog.js'
 import {
   DOCS_INVALID_MARKDOC_CODE,
@@ -195,14 +202,47 @@ export async function checkState(
         },
       },
     })
-    const pages = rawPages.map(({ sections, revisions, ...page }) => ({
-      ...page,
-      fields: parseFieldsMarkdown(
+    const ruleEntityIds = [
+      ...new Set(
+        rawPages.flatMap((page) =>
+          page.unitKind === 'business-rule' && page.entityId
+            ? [page.entityId]
+            : []
+        )
+      ),
+    ]
+    const ruleStatements =
+      ruleEntityIds.length > 0
+        ? await listEntityStatements(tenantId, projectId, ruleEntityIds, 200)
+        : []
+    const statementsByEntity = new Map<string, typeof ruleStatements>()
+    for (const stmt of ruleStatements) {
+      const list = statementsByEntity.get(stmt.entityId) ?? []
+      list.push(stmt)
+      statementsByEntity.set(stmt.entityId, list)
+    }
+    const pages = rawPages.map(({ sections, revisions, ...page }) => {
+      const baseFields = parseFieldsMarkdown(
         revisions?.[0]?.sections?.[0]?.bodyMarkdown ??
           sections?.[0]?.bodyMarkdown ??
           null
-      ),
-    }))
+      )
+      const entityStatements =
+        page.unitKind === 'business-rule' && page.entityId
+          ? (statementsByEntity.get(page.entityId) ?? [])
+          : []
+      return {
+        ...page,
+        fields:
+          entityStatements.length > 0
+            ? renderBusinessRuleFieldsFromStatements(
+                baseFields,
+                entityStatements,
+                page.unitKey
+              )
+            : baseFields,
+      }
+    })
     return {
       profile: config?.profile
         ? (docsProjectProfileSchema.parse(config.profile) as DocsProjectProfile)
@@ -427,11 +467,15 @@ export async function writeBatch(
             ...(symbol ? { symbol } : {}),
             ...(hash ? { revision: hash } : {}),
           }))
+          const storedFields =
+            unit.kind === 'business-rule'
+              ? stripBusinessRuleStatementFields(unit.fields)
+              : unit.fields
           const sections = [
             {
               heading: 'Structured fields',
               markdown:
-                '```json\n' + JSON.stringify(unit.fields, null, 2) + '\n```',
+                '```json\n' + JSON.stringify(storedFields, null, 2) + '\n```',
             },
             ...unit.sections,
           ].map((section, order) => {
@@ -526,6 +570,19 @@ export async function writeBatch(
               unitStatus: page.unitStatus ?? target.unitStatus ?? null,
             },
           })
+          const owningEntityId = page.entityId ?? target.entityId ?? null
+          if (unit.kind === 'business-rule' && owningEntityId) {
+            await syncBusinessRulePageStatements(tx, {
+              tenantId,
+              projectId,
+              entityId: owningEntityId,
+              unitKey: unit.unitKey,
+              title: unit.title,
+              fields: unit.fields,
+              executionId: input.executionId,
+              at: BigInt(now),
+            })
+          }
           published.push({
             unitKey: unit.unitKey,
             pageId: page.id,
@@ -546,6 +603,100 @@ export async function writeBatch(
   )
   return docsWriteUnitsResultSchema.parse(result)
 }
+
+/**
+ * Moves existing business-rule page facts (`rule`, `status`) and `openQuestions`
+ * into SoftwareStatement rows and strips the duplicated fields from the page's
+ * stored `fields` section so SoftwareStatement is the single source of truth (D15).
+ */
+export async function migrateBusinessRulePagesToStatements(
+  tenantId: string,
+  projectId: string
+): Promise<{ pagesScanned: number; pagesMigrated: number }> {
+  const pages = await prisma.docsPage.findMany({
+    where: {
+      tenantId,
+      projectId,
+      unitKind: 'business-rule',
+      entityId: { not: null },
+      archivedAt: null,
+    },
+    select: {
+      id: true,
+      entityId: true,
+      unitKey: true,
+      key: true,
+      title: true,
+      sections: {
+        where: { key: 'fields' },
+        select: { id: true, bodyMarkdown: true },
+      },
+      // `checkState` reads the pending draft's `fields` section before the
+      // published one, so a draft awaiting approval is stripped too.
+      revisions: {
+        where: { state: 'draft', awaitingApproval: true },
+        select: {
+          sections: {
+            where: { key: 'fields' },
+            select: { id: true, bodyMarkdown: true },
+          },
+        },
+      },
+    },
+    take: 500,
+  })
+  let pagesMigrated = 0
+  const at = toDbUnixSeconds(nowUnixSeconds())
+  for (const page of pages) {
+    const fieldsSection = page.sections[0]
+    if (!fieldsSection || !page.entityId) continue
+    const parsed = parseFieldsMarkdown(fieldsSection.bodyMarkdown)
+    const hasLegacyRule =
+      typeof parsed.rule === 'string' && parsed.rule.trim().length > 0
+    const hasLegacyStatus = typeof parsed.status === 'string'
+    const hasLegacyQuestions =
+      Array.isArray(parsed.openQuestions) && parsed.openQuestions.length > 0
+    if (!hasLegacyRule && !hasLegacyStatus && !hasLegacyQuestions) continue
+    const stripped = stripBusinessRuleStatementFields(parsed)
+    await prisma.$transaction(async (tx) => {
+      await syncBusinessRulePageStatements(tx, {
+        tenantId,
+        projectId,
+        entityId: page.entityId!,
+        unitKey: page.unitKey ?? page.key,
+        title: page.title,
+        fields: parsed,
+        at,
+      })
+      await tx.docsSection.update({
+        where: { id: fieldsSection.id },
+        data: {
+          bodyMarkdown: `\`\`\`json\n${JSON.stringify(stripped, null, 2)}\n\`\`\``,
+          updatedAt: at,
+        },
+      })
+      for (const revision of page.revisions) {
+        for (const draft of revision.sections) {
+          await tx.docsRevisionSection.update({
+            where: { id: draft.id },
+            data: {
+              bodyMarkdown: `\`\`\`json\n${JSON.stringify(
+                stripBusinessRuleStatementFields(
+                  parseFieldsMarkdown(draft.bodyMarkdown)
+                ),
+                null,
+                2
+              )}\n\`\`\``,
+            },
+          })
+        }
+      }
+    })
+    pagesMigrated += 1
+  }
+  return { pagesScanned: pages.length, pagesMigrated }
+}
+
 export function anchors(
   value: unknown
 ): z.infer<typeof docsUnitSourceSchema>[] {

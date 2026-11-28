@@ -1,3 +1,4 @@
+// @schema-check-ignore tenant-unique: Guidance is a platform catalogue; organization_id is NULL for system guidance, so a (tenant, id) key cannot exist for every row.
 model GuidanceArtifact {
   id                 String             @id
   slug               String
@@ -32,6 +33,7 @@ model GuidanceArtifact {
   @@map("guidance_artifacts")
 }
 
+// @schema-check-ignore tenant-column: Revisions of platform guidance have no organization; the parent Artifact carries it when the guidance is organization-owned.
 model GuidanceRevision {
   id              String           @id
   guidanceId      String           @map("guidance_id")
@@ -45,12 +47,14 @@ model GuidanceRevision {
   changeSummary   String           @map("change_summary")
   createdByUserId String?          @map("created_by_user_id")
   createdAt       BigInt           @map("created_at")
+  // @schema-check-ignore cross-tenant-fk: the parent may be a platform row without an organization.
   artifact        GuidanceArtifact @relation(fields: [guidanceId], references: [id])
 
   @@unique([guidanceId, revision])
   @@map("guidance_revisions")
 }
 
+// @schema-check-ignore tenant-column: Audit rows of platform guidance have no organization; the parent Artifact carries it when the guidance is organization-owned.
 model GuidanceAudit {
   id           String           @id
   guidanceId   String           @map("guidance_id")
@@ -62,6 +66,7 @@ model GuidanceAudit {
   operatorId   String?          @map("operator_id")
   operatorName String?          @map("operator_name")
   createdAt    BigInt           @map("created_at")
+  // @schema-check-ignore cross-tenant-fk: the parent may be a platform row without an organization.
   artifact     GuidanceArtifact @relation(fields: [guidanceId], references: [id])
 
   @@index([guidanceId, createdAt])

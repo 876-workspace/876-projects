@@ -79,6 +79,7 @@ const project: Project = {
   description: null,
   leadUserId: 'user_1',
   leadMembershipId: null,
+  visibility: 'organization',
   priority: 'none',
   startDatePrecision: 'day',
   targetDatePrecision: 'day',

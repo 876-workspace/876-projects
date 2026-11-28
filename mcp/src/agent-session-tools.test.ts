@@ -335,6 +335,8 @@ describe('agent sessions', () => {
   })
 
   it('returns execution and run identifiers in session start text', async () => {
+    const emptyDir = mkdtempSync(join(tmpdir(), 'mcp-session-start-'))
+    const cwdSpy = vi.spyOn(process, 'cwd').mockReturnValue(emptyDir)
     const s = await setup()
     try {
       const result = await callOperation(s.registry, 'session.start', {
@@ -343,6 +345,8 @@ describe('agent sessions', () => {
       expect(textOf(result)).toContain('execution: root')
       expect(textOf(result)).toContain('run: imprun_1')
     } finally {
+      cwdSpy.mockRestore()
+      rmSync(emptyDir, { recursive: true, force: true })
       await s.close()
     }
   })

@@ -31,6 +31,74 @@ export function createWorkspaceOperations(
           },
           contracts.membersRetrieveMeDataSchema
         ),
+      update: (...args) =>
+        request(
+          runtime,
+          {
+            method: 'POST',
+            path: '/v1/host/workspace/members/update',
+            body: args,
+            headers: contextHeaders(context),
+          },
+          contracts.membersUpdateDataSchema
+        ),
+      delete: (...args) =>
+        request(
+          runtime,
+          {
+            method: 'POST',
+            path: '/v1/host/workspace/members/delete',
+            body: args,
+            headers: contextHeaders(context),
+          },
+          contracts.membersDeleteDataSchema
+        ),
+    },
+    invites: {
+      list: (...args) =>
+        request(
+          runtime,
+          {
+            method: 'POST',
+            path: '/v1/host/workspace/invites/list',
+            body: args,
+            headers: contextHeaders(context),
+          },
+          contracts.invitesListDataSchema
+        ),
+      create: (...args) =>
+        request(
+          runtime,
+          {
+            method: 'POST',
+            path: '/v1/host/workspace/invites/create',
+            body: args,
+            headers: contextHeaders(context),
+          },
+          contracts.invitesCreateDataSchema
+        ),
+      revoke: (...args) =>
+        request(
+          runtime,
+          {
+            method: 'POST',
+            path: '/v1/host/workspace/invites/revoke',
+            body: args,
+            headers: contextHeaders(context),
+          },
+          contracts.invitesRevokeDataSchema
+        ),
+      link: (...args) =>
+        request(
+          runtime,
+          {
+            method: 'POST',
+            path: '/v1/host/workspace/invites/link',
+            body: args,
+            headers: contextHeaders(context),
+          },
+          contracts.invitesLinkDataSchema
+        ),
     },
     appMemberships: {
       listForMember: (...args) =>

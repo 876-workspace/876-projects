@@ -22,6 +22,7 @@ import { registerWorkAuthorizationTools } from './work-authorization-tools.js'
 import { registerReconciliationCandidateTools } from './reconciliation-candidate-tools.js'
 import { registerRuntimeTimelineTools } from './runtime-timeline-tools.js'
 import { registerSoftwareTools } from './software-tools.js'
+import { registerKnowledgeTools } from './knowledge-tools.js'
 import { registerDocsCollectorTools } from './docs-collector-tools.js'
 import { registerExtensionToolPacks } from './extensions/register.js'
 import {
@@ -424,6 +425,7 @@ export function registerProjectTools(
   registerRuntimeTimelineTools(server, client, config)
   registerResearchWorkflowTools(server, client, config)
   registerSoftwareTools(server, client, config)
+  registerKnowledgeTools(server, client, config)
   registerDocsUnitTools(server, client, config)
   registerDocsInitTool(server, client, config)
   registerDelegationAccessTools(server, client, config)
@@ -1393,7 +1395,7 @@ export function registerProjectTools(
     'brief.create',
     {
       description:
-        'Create a worker Brief: kind (defaults to implementation), size (small, medium or large), scope, forbidden paths, and optionally a parent Brief when this Brief implements part of a larger one. Size small means a less capable model can do it: every step names its file and function and ends with a check. Pass only its id to the worker, which calls projects_context. Executed instructions and kind are immutable; create a new Brief when the assignment changes. Requires projects:write.',
+        'Create a worker Brief: kind (defaults to implementation), size (small, medium or large), scope, forbidden paths, and optionally a parent Brief when this Brief implements part of a larger one. Size small means a less capable model can do it: every step names its file and function and ends with a check. Pass only its id to the worker, which calls projects_context. Edit a Brief to append a new revision; structural fields lock while a worker is running. Requires projects:write.',
       inputSchema: briefsCreateSchema,
       outputSchema: briefOutputSchema,
       annotations: CREATE_ANNOTATIONS,
@@ -1474,7 +1476,7 @@ export function registerProjectTools(
     'decision.create',
     {
       description:
-        "Record one choice as a Decision for a Plan, Plan phase or Run (phase wins over plan). Give the context that made the choice necessary, the decision stated so it can be checked, the rationale, the alternatives you rejected and the consequences. Decisions in a Plan are numbered D01, D02, … in order. Agents propose; whether an agent may accept depends on the project's decision approval setting. Link the Decision to what it governs with references. Requires the projects:write scope.",
+        'Record one choice as a Decision for a Plan, Plan phase or Run (phase wins over plan). Give the context that made the choice necessary, the decision stated so it can be checked, the rationale, the alternatives you rejected and the consequences. A new decision gets the next project number. Only a signed-in person may agree or supersede; agents may propose. Link the Decision to what it governs with references. Requires the projects:write scope.',
       inputSchema: decisionsCreateSchema,
       outputSchema: decisionOutputSchema,
       annotations: CREATE_ANNOTATIONS,

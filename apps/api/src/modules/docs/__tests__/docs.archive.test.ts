@@ -221,6 +221,9 @@ const state = vi.hoisted(() => {
         store.entities.filter((entity) => matchesWhere(entity, args?.where))
       ),
     },
+    projectMember: {
+      findFirst: vi.fn(async () => null as { id: string; role: string } | null),
+    },
   }
 
   const tx = {
@@ -270,8 +273,24 @@ vi.mock('../../tenants/index.js', () => ({
 vi.mock('../../projects/index.js', () => ({
   resolveProject: vi.fn(async (_tenantId: string, ref: string) =>
     ref === 'prj_1' || ref === 'PROJ'
-      ? { id: 'prj_1', key: 'PROJ', name: 'Projects', description: null }
-      : null
+      ? {
+          id: 'prj_1',
+          tenantId: 'ten_1',
+          key: 'PROJ',
+          name: 'Projects',
+          description: null,
+          visibility: 'organization',
+        }
+      : ref === 'prj_private'
+        ? {
+            id: 'prj_private',
+            tenantId: 'ten_1',
+            key: 'PRIV',
+            name: 'Private',
+            description: null,
+            visibility: 'private',
+          }
+        : null
   ),
 }))
 vi.mock('../docs.project-config.js', () => ({
@@ -1161,5 +1180,37 @@ describe('pure catalog archivedAt filtering', () => {
       { pageId: 'dpg_active', archivedAt: null },
       { pageId: 'dpg_archived', archivedAt: '2026-11-18T18:20:00.000Z' },
     ])
+  })
+
+  it('refuses archive, restore, and delete on private projects for non-members (404) and viewers (403) (Should fix 2)', async () => {
+    const app = buildApp()
+    const privateBase = '/v1/organizations/org_1/projects/prj_private/docs'
+
+    // Non-member maintainer gets 404 on archive, restore, and delete.
+    state.prisma.projectMember.findFirst.mockResolvedValue(null)
+    for (const [path, body] of [
+      [`${privateBase}/pages/archive`, { pageIds: ['dpg_1'] }],
+      [`${privateBase}/pages/restore`, { pageIds: ['dpg_1'] }],
+      [`${privateBase}/pages/delete`, { pageIds: ['dpg_1'], confirm: true }],
+    ] as const) {
+      const res = await request(app).post(path).set(PERSON_AUTH).send(body)
+      expect(res.status, path).toBe(404)
+      expect(res.body.error?.code).toBe('projects/project-not-found')
+    }
+
+    // Viewer member gets 403 on archive, restore, and delete.
+    state.prisma.projectMember.findFirst.mockResolvedValue({
+      id: 'pm_viewer',
+      role: 'viewer',
+    })
+    for (const [path, body] of [
+      [`${privateBase}/pages/archive`, { pageIds: ['dpg_1'] }],
+      [`${privateBase}/pages/restore`, { pageIds: ['dpg_1'] }],
+      [`${privateBase}/pages/delete`, { pageIds: ['dpg_1'], confirm: true }],
+    ] as const) {
+      const res = await request(app).post(path).set(PERSON_AUTH).send(body)
+      expect(res.status, path).toBe(403)
+      expect(res.body.error?.code).toBe('projects/forbidden')
+    }
   })
 })

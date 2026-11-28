@@ -24,7 +24,7 @@ describe.runIf(process.env.PROJECTS_ISSUES_DB_TESTS === '1')(
     beforeAll(async () => {
       // This suite owns exactly one tenant in a dedicated test database.
       await prisma.tenant.deleteMany({ where: { organizationId: org } })
-      const result = await tenants.ensure(org)
+      const result = await tenants.ensure(org, { onboarding: true })
       expect(result.error).toBeNull()
       tenantId = result.data!.id
     })
@@ -590,7 +590,7 @@ describe.runIf(process.env.PROJECTS_ISSUES_DB_TESTS === '1')(
     })
 
     it('enforces project and status workspace ownership at the database boundary', async () => {
-      const other = await tenants.ensure(`${org}_other`)
+      const other = await tenants.ensure(`${org}_other`, { onboarding: true })
       expect(other.error).toBeNull()
       const otherId = other.data!.id
       try {
@@ -773,6 +773,127 @@ describe.runIf(process.env.PROJECTS_ISSUES_DB_TESTS === '1')(
       )
       expect(result.data).toBeNull()
       expect(result.error?.code).toBe('projects/issue-reorder-invalid')
+    })
+
+    it('keeps numbering monotonic across bulk imports and re-keys moved issues while keeping old keys as aliases (PROJ-103)', async () => {
+      const now = BigInt(Math.floor(Date.now() / 1000))
+      const defaultState = await prisma.workflowState.findFirstOrThrow({
+        where: { tenantId, isDefault: true, archivedAt: null },
+        select: { id: true, key: true },
+      })
+
+      const invProject = await prisma.project.create({
+        data: {
+          id: 'prj_bulk_import_inv',
+          tenantId,
+          name: 'Inventory',
+          key: 'INV',
+          slug: 'inventory-numbering-test',
+          nextIssueNumber: 1,
+          createdAt: now,
+          updatedAt: now,
+        },
+      })
+      const destProject = await prisma.project.create({
+        data: {
+          id: 'prj_move_dest',
+          tenantId,
+          name: 'Destination',
+          key: 'DST',
+          slug: 'destination-numbering-test',
+          nextIssueNumber: 1,
+          createdAt: now,
+          updatedAt: now,
+        },
+      })
+
+      // Simulate a bulk import of INV-1..INV-209 inserted directly without
+      // advancing projects_projects.next_issue_number or projects_issue_sequences.
+      await prisma.issue.createMany({
+        data: Array.from({ length: 209 }, (_, idx) => {
+          const n = idx + 1
+          return {
+            id: `iss_bulk_inv_${n}`,
+            tenantId,
+            projectId: invProject.id,
+            number: n,
+            identifier: `INV-${n}`,
+            title: `Imported ${n}`,
+            status: defaultState.key,
+            workflowStateId: defaultState.id,
+            typeKey: 'task',
+            priority: 'none',
+            position: n * 1024,
+            createdAt: now,
+            updatedAt: now,
+          }
+        }),
+      })
+
+      // Concurrent creates right after bulk import must never reuse 1..209.
+      const createdAfterImport = await Promise.all(
+        Array.from({ length: 5 }, (_, idx) =>
+          create(`After import ${idx}`, {
+            title: `After import ${idx}`,
+            projectId: invProject.id,
+          })
+        )
+      )
+      expect(
+        createdAfterImport.map((issue) => issue.number).sort((a, b) => a - b)
+      ).toEqual([210, 211, 212, 213, 214])
+      expect(
+        createdAfterImport.map((issue) => issue.identifier).sort()
+      ).toEqual(['INV-210', 'INV-211', 'INV-212', 'INV-213', 'INV-214'])
+
+      const inv214 = createdAfterImport.find((i) => i.identifier === 'INV-214')!
+      // Move INV-214 to DST -> must take DST-1 and keep INV-214 as an alias.
+      const moved = await service.moveIssueToProject(
+        org,
+        inv214.identifier,
+        destProject.id,
+        { actor }
+      )
+      expect(moved.error).toBeNull()
+      expect(moved.data?.identifier).toBe('DST-1')
+      expect(moved.data?.number).toBe(1)
+      expect(moved.data?.projectId).toBe(destProject.id)
+
+      // Old key INV-214 continues resolving to the moved issue (now DST-1).
+      const byOldKey = await service.retrieve(org, 'INV-214')
+      expect(byOldKey.error).toBeNull()
+      expect(byOldKey.data?.id).toBe(inv214.id)
+      expect(byOldKey.data?.identifier).toBe('DST-1')
+
+      // New key DST-1 also resolves to the moved issue.
+      const byNewKey = await service.retrieve(org, 'DST-1')
+      expect(byNewKey.error).toBeNull()
+      expect(byNewKey.data?.id).toBe(inv214.id)
+
+      // Numbering never reuses INV-214 or DST-1.
+      const nextInv = await create('Next INV', {
+        title: 'Next INV',
+        projectId: invProject.id,
+      })
+      expect(nextInv.identifier).toBe('INV-215')
+      const nextDst = await create('Next DST', {
+        title: 'Next DST',
+        projectId: destProject.id,
+      })
+      expect(nextDst.identifier).toBe('DST-2')
+
+      // Moving DST-1 back to INV takes INV-216 (never reusing 214!) and keeps BOTH INV-214 and DST-1 as aliases.
+      const movedBack = await service.moveIssueToProject(
+        org,
+        'DST-1',
+        invProject.id,
+        { actor }
+      )
+      expect(movedBack.error).toBeNull()
+      expect(movedBack.data?.identifier).toBe('INV-216')
+      expect((await service.retrieve(org, 'INV-214')).data?.id).toBe(inv214.id)
+      expect((await service.retrieve(org, 'DST-1')).data?.id).toBe(inv214.id)
+      expect((await service.retrieve(org, 'INV-216')).data?.id).toBe(inv214.id)
     })
   }
 )

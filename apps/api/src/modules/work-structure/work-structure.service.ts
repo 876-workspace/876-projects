@@ -614,6 +614,9 @@ export async function updateGoal(
   const timestamp = now()
   const updateData = {
     ...body,
+    ...(body.summary === undefined
+      ? {}
+      : { summary: body.summary?.trim() || null }),
     startDate:
       body.startDate === undefined
         ? undefined

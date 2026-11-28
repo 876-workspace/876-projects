@@ -1,6 +1,13 @@
 import { getError } from '../../http/errors.js'
+import { parseProjectDecisionNumber } from '@876/projects/decision-mentions'
+import { resolveProject } from '../projects/index.js'
 import { briefCapabilities } from './delivery.brief-policy.js'
+import {
+  BriefParentChangedError,
+  BriefStructureLockedError,
+} from './delivery.delegation-errors.js'
 import { checkPlanningCompleteness } from '../plans/plans.service.js'
+import { findPlanByKey } from '../plans/index.js'
 import { generateId } from '../../platform/ids.js'
 import {
   nowUnixSeconds,
@@ -8,20 +15,29 @@ import {
   toDbUnixSeconds,
 } from '../../platform/timestamps.js'
 import { emitDeliveryEvent, resolveEventActor } from './delivery.event-write.js'
-import { takeBriefSnapshot } from './delivery.brief-snapshot.js'
+import { snapshotJson, takeBriefSnapshot } from './delivery.brief-snapshot.js'
+import { produceBriefChangedNotices } from './delivery.notice-service.js'
 import * as repository from './delivery.repository.js'
 import {
   syncDecisionMentions,
   markDecisionDocsStale,
 } from './delivery.decision-references.js'
-import { assertDecisionApprovalAllowed } from './delivery.decision-approval.js'
+import {
+  assertDecisionApprovalAllowed,
+  NOT_A_PERSON,
+  type DecisionCaller,
+} from './delivery.decision-approval.js'
 import { resolveDecisionScope } from './delivery.decision-scope.js'
 import {
   buildScopeOverlapWarnings,
-  collectLineageIds,
+  collectBriefFamilyIds,
   isActiveBrief,
   type ScopeOverlapWarning,
 } from './delivery.scope-overlap.js'
+import {
+  serializeNote,
+  type SerializedPhaseNote,
+} from '../plans/plan-phases.service.js'
 import {
   assertRunMutable,
   resolveEnabledTenant,
@@ -31,6 +47,7 @@ import {
 } from './delivery.service.js'
 import type {
   CreateBriefBody,
+  CreateBriefNoteBody,
   CreateDecisionBody,
   CreateDependencyBody,
   CreateStepBody,
@@ -40,12 +57,17 @@ import type {
 } from './delivery.schemas.js'
 import {
   serializeBrief,
+  serializeBriefRevision,
   serializeDecision,
+  serializeExecution,
   serializeRunDependency,
   serializeRunStep,
+  type BriefRow,
   type RunDependencyRow,
   type SerializedBrief,
+  type SerializedBriefRevision,
   type SerializedDecision,
+  type SerializedExecution,
   type SerializedRunDependency,
   type SerializedRunStep,
 } from './delivery.serializers.js'
@@ -61,19 +83,20 @@ export type BriefWithWarnings = SerializedBrief & {
 
 /**
  * Advisory scope-overlap warnings against other active briefs in the project,
- * excluding the brief's own lineage. Never throws: a failure yields no warnings.
+ * excluding the brief's own family (itself, its ancestors and every
+ * descendant of them, so siblings and grandchildren too). Never throws.
  */
 async function computeOverlapWarnings(
   tenantId: string,
   projectId: string,
   brief: {
     id: string
+    parentBriefId?: string | null
     status: string
     closedAt: bigint | number | null
     scopePaths: readonly string[]
     forbiddenPaths: readonly string[]
-  },
-  lineageSeedIds: readonly string[]
+  }
 ): Promise<ScopeOverlapWarning[]> {
   if (
     brief.scopePaths.length === 0 ||
@@ -83,14 +106,21 @@ async function computeOverlapWarnings(
   try {
     const [candidates, edges] = await Promise.all([
       repository.listActiveProjectBriefs(tenantId, projectId),
-      repository.listProjectBriefLineage(tenantId, projectId),
+      repository.listProjectBriefParentEdges(tenantId, projectId),
     ])
-    const lineage = collectLineageIds(edges, lineageSeedIds)
-    lineage.add(brief.id)
+    const seeds = [brief.id, ...(brief.parentBriefId ? [brief.parentBriefId] : [])]
+    const family = collectBriefFamilyIds(
+      [
+        ...edges,
+        // The brief may not be saved with this parent yet.
+        { id: brief.id, parentBriefId: brief.parentBriefId ?? null },
+      ],
+      seeds
+    )
     return buildScopeOverlapWarnings(
       brief,
       candidates
-        .filter((other) => !lineage.has(other.id) && isActiveBrief(other))
+        .filter((other) => !family.has(other.id) && isActiveBrief(other))
         .map((other) => ({
           id: other.id,
           key: other.key,
@@ -111,16 +141,27 @@ async function resolveEnabledRun(tenantId: string, runId: string) {
 
 async function resolveNode(
   tenantId: string,
-  runId: string,
+  run: { id: string; planId?: string | null },
   type: string,
   id: string
 ): Promise<boolean> {
   if (type === 'step') {
     const step = await repository.retrieveStep(tenantId, id)
-    return step !== null && step.runId === runId
+    return step !== null && step.runId === run.id
   }
   const brief = await repository.retrieveBrief(tenantId, id)
-  return brief !== null && brief.runId === runId
+  if (!brief) return false
+  if (brief.runId === run.id) return true
+  if (await repository.hasBriefAttemptInRun(tenantId, brief.id, run.id))
+    return true
+  // A phase Brief belongs to the Plan across Runs (D06 / S2): a Run on that
+  // Plan may depend on another phase's Brief even after that Brief moved to a
+  // retry Run or before it has been placed in any Run.
+  if (brief.phaseId && run.planId) {
+    const phase = await repository.retrievePlanPhase(tenantId, brief.phaseId)
+    if (phase && phase.planId === run.planId) return true
+  }
+  return false
 }
 
 function nodeKey(type: string, id: string): string {
@@ -370,6 +411,32 @@ export async function deleteStep(
   }
 }
 
+/**
+ * The Briefs an import compares a folder with: those of the phases, whichever
+ * Run holds them now, and those of the Run (which win on a shared key).
+ */
+export async function listBriefsForImport(
+  organizationId: string,
+  runId: string | null,
+  phaseIds: readonly string[]
+): Promise<ServiceResult<SerializedBrief[]>> {
+  const tenantResolution = await resolveEnabledTenant(organizationId)
+  if (tenantResolution.error !== null)
+    return { data: null, error: tenantResolution.error }
+  const tenantId = tenantResolution.data.id
+  const byId = new Map<string, Awaited<ReturnType<typeof repository.listBriefsByRun>>[number]>()
+  for (const phaseId of phaseIds)
+    for (const row of await repository.listBriefsByPhase(tenantId, phaseId))
+      byId.set(row.id, row)
+  if (runId) {
+    const run = await resolveEnabledRun(tenantId, runId)
+    if (run.error !== null) return run
+    for (const row of await repository.listBriefsByRun(tenantId, run.data.id))
+      byId.set(row.id, row)
+  }
+  return { data: [...byId.values()].map(serializeBrief), error: null }
+}
+
 export async function listBriefs(
   organizationId: string,
   runId: string
@@ -402,16 +469,25 @@ async function resolveBriefStep(
 
 export async function assertBriefParent(
   tenantId: string,
-  runId: string,
+  runId: string | null,
   briefId: string | null,
-  parentBriefId: string
+  parentBriefId: string,
+  phaseId?: string | null
 ) {
   if (briefId !== null && parentBriefId === briefId) {
     return getError('projects/brief-parent-invalid')
   }
   const parent = await repository.retrieveBrief(tenantId, parentBriefId)
-  if (!parent || parent.runId !== runId) {
+  if (!parent) {
     return getError('projects/brief-parent-invalid')
+  }
+  // A phase's Briefs belong to the phase across Runs (D06), so a child Brief
+  // may reference its phase's parent regardless of which Run holds each row.
+  const samePhase = Boolean(phaseId && parent.phaseId === phaseId)
+  if (!samePhase) {
+    if (runId === null || parent.runId !== runId) {
+      return getError('projects/brief-parent-invalid')
+    }
   }
   if (briefId !== null) {
     const chain = await repository.retrieveBriefParentChain(
@@ -423,6 +499,192 @@ export async function assertBriefParent(
     }
   }
   return null
+}
+
+function extractConstraintText(error: unknown): string {
+  const err = error as {
+    meta?: { target?: unknown; constraint?: unknown; driverAdapterError?: unknown }
+    message?: unknown
+  }
+  const parts: string[] = []
+  if (Array.isArray(err?.meta?.target)) parts.push(err.meta.target.join(','))
+  else if (err?.meta?.target != null) parts.push(String(err.meta.target))
+  if (err?.meta?.constraint != null) parts.push(String(err.meta.constraint))
+  if (err?.meta?.driverAdapterError != null) {
+    try {
+      parts.push(JSON.stringify(err.meta.driverAdapterError))
+    } catch {
+      parts.push(String(err.meta.driverAdapterError))
+    }
+  }
+  if (err?.message != null) parts.push(String(err.message))
+  return parts.join(' ')
+}
+
+function isPhaseKeyUniqueConflict(error: unknown): boolean {
+  const err = error as { code?: unknown }
+  if (err?.code !== 'P2002') return false
+  const text = extractConstraintText(error)
+  return (
+    text.includes('projects_briefs_phase_key_key') ||
+    text.includes('phase_key_key') ||
+    (text.includes('phase_id') && text.includes('key'))
+  )
+}
+
+function isPhaseRootUniqueConflict(error: unknown): boolean {
+  const err = error as { code?: unknown }
+  if (err?.code !== 'P2002') return false
+  const text = extractConstraintText(error)
+  return (
+    text.includes('projects_briefs_phase_root_key') ||
+    text.includes('phase_root_key')
+  )
+}
+
+export async function createPhaseBrief(
+  organizationId: string,
+  phaseId: string,
+  body: Omit<CreateBriefBody, 'phaseId' | 'stepId'>,
+  folderContext?: { isIndex: boolean }
+): Promise<ServiceResult<BriefWithWarnings>> {
+  const tenantResolution = await resolveEnabledTenant(organizationId)
+  if (tenantResolution.error !== null)
+    return { data: null, error: tenantResolution.error }
+  const tenantId = tenantResolution.data.id
+  const phase = await repository.retrievePlanPhase(tenantId, phaseId)
+  if (!phase)
+    return { data: null, error: getError('projects/plan-phase-not-found') }
+  if (await repository.isPlanCompleted(tenantId, phase.planId))
+    return { data: null, error: getError('plan/completed') }
+  if (body.executionId) {
+    const author = await repository.retrieveExecution(tenantId, body.executionId)
+    const authorRun = author
+      ? await repository.retrieveRun(tenantId, author.runId)
+      : null
+    if (!author || !authorRun || authorRun.projectId !== phase.projectId)
+      return { data: null, error: getError('projects/execution-not-found') }
+  }
+  const phaseBriefs = await repository.listBriefsByPhase(tenantId, phase.id)
+  if (!body.parentBriefId && phaseBriefs.some((brief) => !brief.parentBriefId))
+    return { data: null, error: getError('projects/brief-phase-has-brief') }
+  if (phaseBriefs.some((brief) => brief.runId === null && brief.key === body.key))
+    return {
+      data: null,
+      error: getError('projects/invalid-request', {
+        param: 'key',
+        description: `Phase already has a Brief with key "${body.key}".`,
+      }),
+    }
+  if (body.parentBriefId) {
+    const parentError = await assertBriefParent(
+      tenantId,
+      null,
+      null,
+      body.parentBriefId,
+      phase.id
+    )
+    if (parentError !== null) return { data: null, error: parentError }
+  }
+  const completeness = await checkPlanningCompleteness(
+    organizationId,
+    phase.projectId,
+    async () => [
+      {
+        document: body.key,
+        templateKey: body.size === 'small' ? 'brief-small' : 'brief',
+        body: body.bodyMarkdown,
+        ...(folderContext?.isIndex ? { only: ['goal', 'scope'] } : {}),
+      },
+    ]
+  )
+  if (completeness.error) return completeness
+  const timestamp = now()
+  let row: BriefRow
+  try {
+    row = await repository.createBrief({
+      kind: body.kind ?? 'implementation',
+      id: generateId('brief'),
+      tenantId,
+      runId: null,
+      phaseId: phase.id,
+      stepId: null,
+      key: body.key,
+      title: body.title,
+      bodyMarkdown: body.bodyMarkdown,
+      objective: body.objective ?? null,
+      issuedAt: body.status && body.status !== 'draft' ? timestamp : null,
+      closedAt: body.status === 'completed' ? timestamp : null,
+      authorExecutionId: body.executionId ?? null,
+      status: body.status ?? 'draft',
+      scopePaths: body.scopePaths ?? [],
+      forbiddenPaths: body.forbiddenPaths ?? [],
+      recommendedCapability:
+        body.recommendedCapability ??
+        (body.kind ? (briefCapabilities[body.kind] ?? null) : null),
+      position: body.position ?? phaseBriefs.length,
+      size: body.size ?? null,
+      dataLevel: body.dataLevel ?? null,
+      parentBriefId: body.parentBriefId ?? null,
+      parentSections: body.parentSections ?? [],
+      createdAt: timestamp,
+      updatedAt: timestamp,
+    })
+  } catch (error) {
+    if (error instanceof BriefParentChangedError) {
+      return { data: null, error: getError('projects/brief-parent-invalid') }
+    }
+    if (isPhaseKeyUniqueConflict(error)) {
+      return {
+        data: null,
+        error: getError('projects/invalid-request', {
+          param: 'key',
+          description: `Phase already has a Brief with key "${body.key}".`,
+        }),
+      }
+    }
+    if (isPhaseRootUniqueConflict(error)) {
+      return { data: null, error: getError('projects/brief-phase-has-brief') }
+    }
+    throw error
+  }
+  const warnings = await computeOverlapWarnings(tenantId, phase.projectId, row)
+  await syncDecisionMentions(
+    tenantId,
+    {
+      targetType: 'brief',
+      targetId: row.id,
+      projectId: phase.projectId,
+      planId: phase.planId,
+      markdown: row.bodyMarkdown,
+    },
+    {
+      userId: null,
+      executionId: body.executionId ?? null,
+    }
+  )
+  const snapshot = await takeBriefSnapshot(
+    organizationId,
+    tenantId,
+    { id: row.id, phaseId: row.phaseId ?? null, kind: row.kind },
+    phase.projectId
+  )
+  const updatedRow = snapshot
+    ? await repository.updateBrief(row.id, {
+        snapshot: snapshotJson(snapshot),
+        updatedAt: timestamp,
+      })
+    : row
+  return {
+    data: {
+      ...serializeBrief(updatedRow),
+      warnings,
+      ...(completeness.data.length
+        ? { missingSections: completeness.data[0].missingSections }
+        : {}),
+    },
+    error: null,
+  }
 }
 
 export async function createBrief(
@@ -464,52 +726,18 @@ export async function createBrief(
   }
   const timestamp = now()
   const existing = await repository.listBriefsByRun(tenantId, run.data.id)
-  let predecessor: Awaited<ReturnType<typeof repository.retrieveBrief>> = null
-  if (body.predecessorBriefId) {
-    predecessor = await repository.retrieveBrief(
-      tenantId,
-      body.predecessorBriefId
-    )
-    // A phase brief may be revised from a later Run: the predecessor is then
-    // in another Run but must belong to the same phase.
-    const samePhase = phaseId !== null && predecessor?.phaseId === phaseId
-    if (!predecessor || (predecessor.runId !== run.data.id && !samePhase))
-      return {
-        data: null,
-        error: getError('projects/brief-not-found'),
-      }
-    if (!body.lineageKind)
-      return {
-        data: null,
-        error: getError('projects/brief-lineage-invalid'),
-      }
-    if (body.lineageKind === 'replacement') {
-      const siblings = await repository.listBriefsByRun(tenantId, run.data.id)
-      if (
-        siblings.some(
-          (brief) =>
-            brief.predecessorBriefId === predecessor?.id &&
-            brief.lineageKind === 'replacement' &&
-            brief.status !== 'superseded'
-        )
-      )
-        return {
-          data: null,
-          error: getError('projects/brief-lineage-invalid'),
-        }
-    }
-  } else if (body.lineageKind || body.continuationReason) {
-    return {
-      data: null,
-      error: getError('projects/brief-lineage-invalid'),
-    }
+  if (phaseId && !body.parentBriefId) {
+    const phaseBriefs = await repository.listBriefsByPhase(tenantId, phaseId)
+    if (phaseBriefs.some((brief) => !brief.parentBriefId))
+      return { data: null, error: getError('projects/brief-phase-has-brief') }
   }
   if (body.parentBriefId) {
     const parentError = await assertBriefParent(
       tenantId,
       run.data.id,
       null,
-      body.parentBriefId
+      body.parentBriefId,
+      phaseId
     )
     if (parentError !== null) return { data: null, error: parentError }
   }
@@ -526,47 +754,44 @@ export async function createBrief(
     ]
   )
   if (completeness.error) return completeness
-  const row = await repository.createBrief({
-    kind: body.kind ?? 'implementation',
-    id: generateId('brief'),
-    tenantId,
-    runId: run.data.id,
-    phaseId,
-    stepId: step.data?.id ?? null,
-    key: body.key,
-    title: body.title,
-    bodyMarkdown: body.bodyMarkdown,
-    objective: body.objective ?? null,
-    predecessorBriefId: predecessor?.id ?? null,
-    lineageKind: body.lineageKind ?? null,
-    continuationReason: body.continuationReason ?? null,
-    issuedAt: body.status && body.status !== 'draft' ? timestamp : null,
-    authorExecutionId: body.executionId ?? null,
-    status: body.status ?? 'draft',
-    scopePaths: body.scopePaths ?? [],
-    forbiddenPaths: body.forbiddenPaths ?? [],
-    recommendedCapability:
-      body.recommendedCapability ??
-      (body.kind ? (briefCapabilities[body.kind] ?? null) : null),
-    position: body.position ?? existing.length,
-    size: body.size ?? null,
-    dataLevel: body.dataLevel ?? null,
-    parentBriefId: body.parentBriefId ?? null,
-    parentSections: body.parentSections ?? [],
-    createdAt: timestamp,
-    updatedAt: timestamp,
-  })
-  if (predecessor && body.lineageKind === 'replacement') {
-    await repository.updateBrief(predecessor.id, {
-      status: 'superseded',
-      closedAt: timestamp,
+  let row: BriefRow
+  try {
+    row = await repository.createBrief({
+      kind: body.kind ?? 'implementation',
+      id: generateId('brief'),
+      tenantId,
+      runId: run.data.id,
+      phaseId,
+      stepId: step.data?.id ?? null,
+      key: body.key,
+      title: body.title,
+      bodyMarkdown: body.bodyMarkdown,
+      objective: body.objective ?? null,
+      issuedAt: body.status && body.status !== 'draft' ? timestamp : null,
+      closedAt: body.status === 'completed' ? timestamp : null,
+      authorExecutionId: body.executionId ?? null,
+      status: body.status ?? 'draft',
+      scopePaths: body.scopePaths ?? [],
+      forbiddenPaths: body.forbiddenPaths ?? [],
+      recommendedCapability:
+        body.recommendedCapability ??
+        (body.kind ? (briefCapabilities[body.kind] ?? null) : null),
+      position: body.position ?? existing.length,
+      size: body.size ?? null,
+      dataLevel: body.dataLevel ?? null,
+      parentBriefId: body.parentBriefId ?? null,
+      parentSections: body.parentSections ?? [],
+      createdAt: timestamp,
       updatedAt: timestamp,
     })
-    if (predecessor.stepId || predecessor.phaseId) {
-      const { cascadeBriefTerminalSafely } =
-        await import('./delivery.status-cascade.js')
-      await cascadeBriefTerminalSafely(tenantId, predecessor.id)
+  } catch (error) {
+    if (error instanceof BriefParentChangedError) {
+      return { data: null, error: getError('projects/brief-parent-invalid') }
     }
+    if (phaseId && !body.parentBriefId && isPhaseRootUniqueConflict(error)) {
+      return { data: null, error: getError('projects/brief-phase-has-brief') }
+    }
+    throw error
   }
   await emitDeliveryEvent(tenantId, {
     projectId: run.data.projectId,
@@ -582,8 +807,7 @@ export async function createBrief(
   const warnings = await computeOverlapWarnings(
     tenantId,
     run.data.projectId,
-    row,
-    predecessor ? [predecessor.id] : []
+    row
   )
   await syncDecisionMentions(
     tenantId,
@@ -606,7 +830,10 @@ export async function createBrief(
     run.data.projectId
   )
   const updatedRow = snapshot
-    ? await repository.updateBrief(row.id, { snapshot, updatedAt: timestamp })
+    ? await repository.updateBrief(row.id, {
+        snapshot: snapshotJson(snapshot),
+        updatedAt: timestamp,
+      })
     : row
   return {
     data: {
@@ -618,6 +845,21 @@ export async function createBrief(
     },
     error: null,
   }
+}
+
+/** Whether a phase belongs to a project; false when either is unknown. */
+export async function phaseIsInProject(
+  organizationId: string,
+  phaseId: string,
+  projectId: string
+): Promise<boolean> {
+  const tenantResolution = await resolveEnabledTenant(organizationId)
+  if (tenantResolution.error !== null) return false
+  const phase = await repository.retrievePlanPhase(
+    tenantResolution.data.id,
+    phaseId
+  )
+  return phase !== null && phase.projectId === projectId
 }
 
 export async function retrieveBrief(
@@ -637,11 +879,95 @@ export async function retrieveBrief(
   return { data: serializeBrief(row), error: null }
 }
 
+type BriefScope = {
+  run: Awaited<ReturnType<typeof resolveEnabledRun>> extends {
+    data: infer R | null
+  }
+    ? NonNullable<R> | null
+    : never
+  projectId: string
+  planId: string | null
+}
+
+/**
+ * Where a Brief lives. A Brief placed in a Run is scoped by that Run; a
+ * phase-only Brief (no Run yet) is scoped by its phase, its project and plan.
+ */
+async function resolveBriefScope(
+  tenantId: string,
+  brief: { runId: string | null; phaseId?: string | null }
+): Promise<ServiceResult<BriefScope>> {
+  if (brief.runId) {
+    const run = await resolveEnabledRun(tenantId, brief.runId)
+    if (run.error !== null) return run
+    // A phase's Brief outlives its Run: once that Run is finished the Brief is
+    // scoped by its phase, so it stays editable for the next attempt.
+    if (assertRunMutable(run.data) === null || !brief.phaseId)
+      return {
+        data: {
+          run: run.data,
+          projectId: run.data.projectId,
+          planId: run.data.planId ?? null,
+        },
+        error: null,
+      }
+  }
+  const phase = brief.phaseId
+    ? await repository.retrievePlanPhase(tenantId, brief.phaseId)
+    : null
+  if (!phase)
+    return { data: null, error: getError('projects/brief-run-required') }
+  return {
+    data: { run: null, projectId: phase.projectId, planId: phase.planId },
+    error: null,
+  }
+}
+
+async function assertBriefScopeMutable(tenantId: string, scope: BriefScope) {
+  if (scope.run) return assertRunMutable(scope.run)
+  if (scope.planId && (await repository.isPlanCompleted(tenantId, scope.planId))) {
+    return getError('plan/completed')
+  }
+  return null
+}
+
+/**
+ * Validates Execution attribution on a Brief mutation or note. An attempt on
+ * this Brief always attributes to it, even if the Brief moved to another Run.
+ */
+async function validateBriefExecutionAttribution(
+  tenantId: string,
+  brief: { id: string; phaseId?: string | null },
+  scope: BriefScope,
+  executionId: string | null | undefined
+) {
+  if (executionId === null || executionId === undefined) return null
+  const author = await repository.retrieveExecution(tenantId, executionId)
+  if (!author) return getError('projects/execution-not-found')
+  if (author.briefId === brief.id) return null
+  if (scope.run && author.runId === scope.run.id) return null
+  if (!scope.run || brief.phaseId) {
+    const authorRun = await repository.retrieveRun(tenantId, author.runId)
+    if (authorRun && authorRun.projectId === scope.projectId) return null
+  }
+  return getError('projects/execution-not-found')
+}
+
+/** Fields a running worker was dispatched with; they change only when no attempt is live. */
+const STRUCTURAL_BRIEF_FIELDS = [
+  'kind',
+  'size',
+  'dataLevel',
+  'parentBriefId',
+  'parentSections',
+  'stepId',
+] as const
+
 export async function updateBrief(
   organizationId: string,
   briefId: string,
   body: UpdateBriefBody,
-  folderContext?: { isIndex: boolean }
+  options?: { isIndex?: boolean; actorUserId?: string | null }
 ): Promise<ServiceResult<BriefWithWarnings>> {
   const tenantResolution = await resolveEnabledTenant(organizationId)
   if (tenantResolution.error !== null)
@@ -653,42 +979,42 @@ export async function updateBrief(
       data: null,
       error: getError('projects/brief-not-found'),
     }
-  const run = await resolveEnabledRun(tenantId, existing.runId)
-  if (run.error !== null) return run
-  const immutable = assertRunMutable(run.data)
+  const scope = await resolveBriefScope(tenantId, existing)
+  if (scope.error !== null) return { data: null, error: scope.error }
+  const { run, projectId, planId } = scope.data
+  const immutable = await assertBriefScopeMutable(tenantId, scope.data)
   if (immutable !== null) return { data: null, error: immutable }
-  const attribution = await validateExecution(
+  const attribution = await validateBriefExecutionAttribution(
     tenantId,
-    run.data.id,
+    existing,
+    scope.data,
     body.executionId
   )
   if (attribution !== null) return { data: null, error: attribution }
-  const started = await repository.briefHasRunningExecution(
-    tenantId,
-    existing.id
-  )
-  const contentChanged =
-    (body.kind !== undefined &&
-      body.kind !== (existing.kind ?? 'implementation')) ||
-    (body.bodyMarkdown !== undefined &&
-      body.bodyMarkdown !== existing.bodyMarkdown) ||
-    (body.objective !== undefined && body.objective !== existing.objective) ||
-    (body.scopePaths !== undefined &&
-      JSON.stringify(body.scopePaths) !==
-        JSON.stringify(existing.scopePaths)) ||
-    (body.size !== undefined && body.size !== (existing.size ?? null)) ||
-    (body.dataLevel !== undefined &&
-      body.dataLevel !== (existing.dataLevel ?? null)) ||
-    (body.parentBriefId !== undefined &&
-      body.parentBriefId !== (existing.parentBriefId ?? null)) ||
-    (body.parentSections !== undefined &&
-      JSON.stringify(body.parentSections) !==
-        JSON.stringify(existing.parentSections ?? []))
-  if (started && contentChanged)
-    return {
-      data: null,
-      error: getError('projects/brief-immutable'),
-    }
+  const changedStructure = STRUCTURAL_BRIEF_FIELDS.filter((field) => {
+    const next = body[field]
+    if (next === undefined) return false
+    const current =
+      field === 'kind'
+        ? (existing.kind ?? 'implementation')
+        : field === 'parentSections'
+          ? (existing.parentSections ?? [])
+          : (existing[field] ?? null)
+    return JSON.stringify(next) !== JSON.stringify(current)
+  })
+  if (changedStructure.length > 0) {
+    const live = await repository.listLiveBriefExecutions(tenantId, existing.id)
+    if (live.length > 0)
+      return {
+        data: null,
+        error: getError('projects/brief-structure-locked', {
+          params: {
+            briefKey: existing.key,
+            fields: changedStructure.join(', '),
+          },
+        }),
+      }
+  }
   const effectiveParentBriefId =
     body.parentBriefId !== undefined
       ? body.parentBriefId
@@ -709,23 +1035,53 @@ export async function updateBrief(
   if (body.parentBriefId !== undefined && body.parentBriefId !== null) {
     const parentError = await assertBriefParent(
       tenantId,
-      run.data.id,
+      run?.id ?? existing.runId,
       existing.id,
-      body.parentBriefId
+      body.parentBriefId,
+      existing.phaseId ?? null
     )
     if (parentError !== null) return { data: null, error: parentError }
   }
-  if (body.stepId !== undefined) {
-    const step = await resolveBriefStep(tenantId, run.data.id, body.stepId)
+  if (
+    existing.phaseId &&
+    existing.parentBriefId !== null &&
+    body.parentBriefId === null
+  ) {
+    const phaseBriefs = await repository.listBriefsByPhase(
+      tenantId,
+      existing.phaseId
+    )
+    if (
+      phaseBriefs.some(
+        (brief) => brief.id !== existing.id && !brief.parentBriefId
+      )
+    ) {
+      return { data: null, error: getError('projects/brief-phase-has-brief') }
+    }
+  }
+  if (body.stepId !== undefined && body.stepId !== null) {
+    if (!run)
+      return {
+        data: null,
+        error: getError('projects/invalid-request', {
+          param: 'stepId',
+          description: 'A phase-only Brief has no Run, so it has no step.',
+        }),
+      }
+    const step = await resolveBriefStep(tenantId, run.id, body.stepId)
     if (step.error !== null) return step
   }
   const completeness = await checkPlanningCompleteness(
     organizationId,
-    run.data.projectId,
+    projectId,
     async () => {
-      const siblings = await repository.listBriefsByRun(tenantId, run.data.id)
+      const siblings = existing.phaseId
+        ? await repository.listBriefsByPhase(tenantId, existing.phaseId)
+        : run
+          ? await repository.listBriefsByRun(tenantId, run.id)
+          : []
       const isIndex =
-        folderContext?.isIndex ||
+        options?.isIndex ||
         siblings.some((brief) => brief.parentBriefId === existing.id)
       return [
         {
@@ -741,62 +1097,106 @@ export async function updateBrief(
     }
   )
   if (completeness.error) return completeness
-  const row = await repository.updateBrief(existing.id, {
-    ...(body.kind !== undefined ? { kind: body.kind } : {}),
-    ...(body.title !== undefined ? { title: body.title } : {}),
-    ...(body.bodyMarkdown !== undefined
-      ? { bodyMarkdown: body.bodyMarkdown }
-      : {}),
-    ...(body.objective !== undefined ? { objective: body.objective } : {}),
-    ...(body.stepId !== undefined ? { stepId: body.stepId } : {}),
-    ...(body.status !== undefined ? { status: body.status } : {}),
-    ...(body.scopePaths !== undefined ? { scopePaths: body.scopePaths } : {}),
-    ...(body.forbiddenPaths !== undefined
-      ? { forbiddenPaths: body.forbiddenPaths }
-      : {}),
-    ...(body.recommendedCapability !== undefined
-      ? { recommendedCapability: body.recommendedCapability }
-      : {}),
-    ...(body.position !== undefined ? { position: body.position } : {}),
-    ...(body.size !== undefined ? { size: body.size } : {}),
-    ...(body.dataLevel !== undefined ? { dataLevel: body.dataLevel } : {}),
-    ...(body.parentBriefId !== undefined
-      ? { parentBriefId: body.parentBriefId }
-      : {}),
-    ...(body.parentSections !== undefined
-      ? { parentSections: body.parentSections }
-      : {}),
-    ...(body.status === 'dispatched' && existing.status !== 'dispatched'
-      ? { issuedAt: now() }
-      : {}),
-    ...(['completed', 'superseded', 'canceled'].includes(body.status ?? '') &&
-    !existing.closedAt
-      ? { closedAt: now() }
-      : body.status !== undefined &&
-          !['completed', 'superseded', 'canceled'].includes(body.status) &&
-          existing.closedAt
-        ? { closedAt: null }
-        : {}),
-    updatedAt: now(),
-  })
-  if (body.status === 'dispatched' && existing.status !== 'dispatched')
-    await emitDeliveryEvent(tenantId, {
-      projectId: run.data.projectId,
-      issueId: run.data.issueId,
-      runId: run.data.id,
-      subjectType: 'brief',
-      subjectId: row.id,
-      stepId: row.stepId,
-      briefId: row.id,
-      eventType: 'brief.dispatched',
-      ...resolveEventActor({ executionId: body.executionId }),
-    })
-  const warnings = await computeOverlapWarnings(
+
+  const revisionContentChanged =
+    (body.title !== undefined && body.title !== existing.title) ||
+    (body.objective !== undefined && body.objective !== existing.objective) ||
+    (body.bodyMarkdown !== undefined &&
+      body.bodyMarkdown !== existing.bodyMarkdown) ||
+    (body.scopePaths !== undefined &&
+      body.scopePaths.join('\n') !== existing.scopePaths.join('\n')) ||
+    (body.forbiddenPaths !== undefined &&
+      body.forbiddenPaths.join('\n') !== existing.forbiddenPaths.join('\n'))
+
+  const executionCount = await repository.countBriefExecutions(
     tenantId,
-    run.data.projectId,
-    row,
-    [row.id]
+    existing.id
   )
+  const snapshot =
+    revisionContentChanged || executionCount === 0
+      ? await takeBriefSnapshot(
+          organizationId,
+          tenantId,
+          {
+            id: existing.id,
+            phaseId: existing.phaseId ?? null,
+            kind: body.kind ?? existing.kind,
+          },
+          projectId
+        )
+      : null
+
+  const updatedTimestamp = now()
+  let row: BriefRow
+  try {
+    row = await repository.updateBrief(existing.id, {
+      ...(body.kind !== undefined ? { kind: body.kind } : {}),
+      ...(body.title !== undefined ? { title: body.title } : {}),
+      ...(body.bodyMarkdown !== undefined
+        ? { bodyMarkdown: body.bodyMarkdown }
+        : {}),
+      ...(body.objective !== undefined ? { objective: body.objective } : {}),
+      ...(body.stepId !== undefined ? { stepId: body.stepId } : {}),
+      ...(body.status !== undefined ? { status: body.status } : {}),
+      ...(body.scopePaths !== undefined ? { scopePaths: body.scopePaths } : {}),
+      ...(body.forbiddenPaths !== undefined
+        ? { forbiddenPaths: body.forbiddenPaths }
+        : {}),
+      ...(body.recommendedCapability !== undefined
+        ? { recommendedCapability: body.recommendedCapability }
+        : {}),
+      ...(body.position !== undefined ? { position: body.position } : {}),
+      ...(body.size !== undefined ? { size: body.size } : {}),
+      ...(body.dataLevel !== undefined ? { dataLevel: body.dataLevel } : {}),
+      ...(body.parentBriefId !== undefined
+        ? { parentBriefId: body.parentBriefId }
+        : {}),
+      ...(body.parentSections !== undefined
+        ? { parentSections: body.parentSections }
+        : {}),
+      ...(snapshot ? { snapshot: snapshotJson(snapshot) } : {}),
+      ...(body.status === 'dispatched' && existing.status !== 'dispatched'
+        ? { issuedAt: updatedTimestamp }
+        : {}),
+      ...(body.status === 'completed' && !existing.closedAt
+        ? { closedAt: updatedTimestamp }
+        : body.status !== undefined &&
+            body.status !== 'completed' &&
+            existing.closedAt
+          ? { closedAt: null }
+          : {}),
+      revision: {
+        note: body.revisionNote ?? null,
+        userId: options?.actorUserId ?? null,
+        executionId: body.executionId ?? null,
+      },
+      updatedAt: updatedTimestamp,
+    })
+  } catch (error) {
+    if (error instanceof BriefParentChangedError) {
+      return { data: null, error: getError('projects/brief-parent-invalid') }
+    }
+    if (error instanceof BriefStructureLockedError) {
+      return {
+        data: null,
+        error: getError('projects/brief-structure-locked', {
+          params: {
+            briefKey: error.briefKey,
+            fields: error.fields.join(', '),
+          },
+        }),
+      }
+    }
+    if (
+      existing.phaseId &&
+      body.parentBriefId === null &&
+      isPhaseRootUniqueConflict(error)
+    ) {
+      return { data: null, error: getError('projects/brief-phase-has-brief') }
+    }
+    throw error
+  }
+  // Decision mentions follow the text that was saved, never text that failed to save.
   if (
     body.bodyMarkdown !== undefined &&
     body.bodyMarkdown !== existing.bodyMarkdown
@@ -805,48 +1205,55 @@ export async function updateBrief(
       tenantId,
       {
         targetType: 'brief',
-        targetId: row.id,
-        projectId: run.data.projectId,
-        planId: run.data.planId ?? null,
+        targetId: existing.id,
+        projectId,
+        planId,
         markdown: row.bodyMarkdown,
       },
       {
-        userId: null,
+        userId: options?.actorUserId ?? null,
         executionId: body.executionId ?? null,
       }
     )
   }
-  let finalRow = row
-  const executionCount = await repository.countBriefExecutions(
-    tenantId,
-    existing.id
-  )
-  if (executionCount === 0) {
-    const snapshot = await takeBriefSnapshot(
-      organizationId,
+  if (
+    revisionContentChanged &&
+    (row.currentRevision ?? 1) > (existing.currentRevision ?? 1)
+  ) {
+    await produceBriefChangedNotices({
       tenantId,
-      { id: row.id, phaseId: row.phaseId ?? null, kind: row.kind },
-      run.data.projectId
-    )
-    if (snapshot) {
-      finalRow = await repository.updateBrief(row.id, {
-        snapshot,
-        updatedAt: now(),
-      })
-    }
+      brief: { id: row.id, key: row.key, title: row.title },
+      toRevision: row.currentRevision ?? 1,
+      note: body.revisionNote ?? null,
+      actorExecutionId: body.executionId ?? null,
+      timestamp: updatedTimestamp,
+    })
   }
+  if (run && body.status === 'dispatched' && existing.status !== 'dispatched')
+    await emitDeliveryEvent(tenantId, {
+      projectId: run.projectId,
+      issueId: run.issueId,
+      runId: run.id,
+      subjectType: 'brief',
+      subjectId: row.id,
+      stepId: row.stepId,
+      briefId: row.id,
+      eventType: 'brief.dispatched',
+      ...resolveEventActor({ executionId: body.executionId }),
+    })
+  const warnings = await computeOverlapWarnings(tenantId, projectId, row)
   if (
     body.status !== undefined &&
     body.status !== existing.status &&
-    ['completed', 'failed', 'superseded', 'canceled'].includes(body.status)
+    ['completed', 'failed'].includes(body.status)
   ) {
     const { cascadeBriefTerminalSafely } =
       await import('./delivery.status-cascade.js')
-    await cascadeBriefTerminalSafely(tenantId, finalRow.id)
+    await cascadeBriefTerminalSafely(tenantId, row.id)
   }
   return {
     data: {
-      ...serializeBrief(finalRow),
+      ...serializeBrief(row),
       warnings,
       ...(completeness.data.length
         ? { missingSections: completeness.data[0].missingSections }
@@ -854,6 +1261,185 @@ export async function updateBrief(
     },
     error: null,
   }
+}
+
+export async function listBriefRevisions(
+  organizationId: string,
+  briefId: string
+): Promise<ServiceResult<SerializedBriefRevision[]>> {
+  const tenantResolution = await resolveEnabledTenant(organizationId)
+  if (tenantResolution.error !== null)
+    return { data: null, error: tenantResolution.error }
+  const tenantId = tenantResolution.data.id
+  const brief = await repository.retrieveBrief(tenantId, briefId)
+  if (!brief)
+    return { data: null, error: getError('projects/brief-not-found') }
+  const rows = await repository.listBriefRevisions(tenantId, brief.id)
+  return { data: rows.map(serializeBriefRevision), error: null }
+}
+
+/** Every attempt on a Brief, in whichever Run it ran, oldest first. */
+export async function listBriefAttempts(
+  organizationId: string,
+  briefId: string
+): Promise<ServiceResult<SerializedExecution[]>> {
+  const tenantResolution = await resolveEnabledTenant(organizationId)
+  if (tenantResolution.error !== null)
+    return { data: null, error: tenantResolution.error }
+  const tenantId = tenantResolution.data.id
+  const brief = await repository.retrieveBrief(tenantId, briefId)
+  if (!brief)
+    return { data: null, error: getError('projects/brief-not-found') }
+  const rows = await repository.listBriefExecutions(tenantId, brief.id)
+  return { data: rows.map(serializeExecution), error: null }
+}
+
+export async function listBriefNotes(
+  organizationId: string,
+  briefId: string,
+  limit = 50
+): Promise<ServiceResult<SerializedPhaseNote[]>> {
+  const tenantResolution = await resolveEnabledTenant(organizationId)
+  if (tenantResolution.error !== null)
+    return { data: null, error: tenantResolution.error }
+  const tenantId = tenantResolution.data.id
+  const brief = await repository.retrieveBrief(tenantId, briefId)
+  if (!brief)
+    return { data: null, error: getError('projects/brief-not-found') }
+  const rows = await repository.listBriefNotes(
+    tenantId,
+    {
+      briefId: brief.id,
+      phaseId: brief.phaseId ?? null,
+      parentBriefId: brief.parentBriefId ?? null,
+    },
+    limit
+  )
+  return { data: rows.map(serializeNote), error: null }
+}
+
+/** Marks a blocker note on a Brief resolved. */
+export async function resolveBriefNote(
+  organizationId: string,
+  briefId: string,
+  noteId: string
+): Promise<ServiceResult<{ id: string; resolved: true }>> {
+  const tenantResolution = await resolveEnabledTenant(organizationId)
+  if (tenantResolution.error !== null)
+    return { data: null, error: tenantResolution.error }
+  const tenantId = tenantResolution.data.id
+  const brief = await repository.retrieveBrief(tenantId, briefId)
+  if (!brief)
+    return { data: null, error: getError('projects/brief-not-found') }
+  const scope = await resolveBriefScope(tenantId, brief)
+  if (scope.error !== null) return { data: null, error: scope.error }
+  const immutable = await assertBriefScopeMutable(tenantId, scope.data)
+  if (immutable !== null) return { data: null, error: immutable }
+  const outcome = await repository.resolveBriefBlocker(
+    tenantId,
+    {
+      briefId: brief.id,
+      phaseId: brief.phaseId ?? null,
+      parentBriefId: brief.parentBriefId ?? null,
+    },
+    noteId,
+    now()
+  )
+  if (outcome === 'not-found')
+    return { data: null, error: getError('projects/not-found') }
+  if (outcome === 'not-a-blocker')
+    return {
+      data: null,
+      error: getError('projects/invalid-request', {
+        param: 'noteId',
+        description: 'Only a blocker note can be resolved.',
+      }),
+    }
+  return { data: { id: noteId, resolved: true }, error: null }
+}
+
+export async function addBriefNote(
+  organizationId: string,
+  briefId: string,
+  body: CreateBriefNoteBody & { sourceRef?: string | null },
+  options?: { actorUserId?: string | null; resolved?: boolean }
+): Promise<ServiceResult<SerializedPhaseNote>> {
+  const tenantResolution = await resolveEnabledTenant(organizationId)
+  if (tenantResolution.error !== null)
+    return { data: null, error: tenantResolution.error }
+  const tenantId = tenantResolution.data.id
+  const brief = await repository.retrieveBrief(tenantId, briefId)
+  if (!brief)
+    return { data: null, error: getError('projects/brief-not-found') }
+  const scope = await resolveBriefScope(tenantId, brief)
+  if (scope.error !== null) return { data: null, error: scope.error }
+  const immutable = await assertBriefScopeMutable(tenantId, scope.data)
+  if (immutable !== null) return { data: null, error: immutable }
+  const attribution = await validateBriefExecutionAttribution(
+    tenantId,
+    brief,
+    scope.data,
+    body.authorExecutionId
+  )
+  if (attribution !== null) return { data: null, error: attribution }
+  // A named revision must be a revision of this Brief; a named number must exist.
+  let resolvedRev: { id: string; revision: number } | null
+  if (body.briefRevisionId) {
+    const named = await repository.retrieveBriefRevision(
+      tenantId,
+      body.briefRevisionId
+    )
+    if (!named || named.briefId !== brief.id)
+      return {
+        data: null,
+        error: getError('projects/invalid-request', {
+          param: 'briefRevisionId',
+          description: 'The revision must belong to this Brief.',
+        }),
+      }
+    if (body.briefRevision != null && body.briefRevision !== named.revision)
+      return {
+        data: null,
+        error: getError('projects/invalid-request', {
+          param: 'briefRevision',
+          description: 'briefRevision does not match briefRevisionId.',
+        }),
+      }
+    resolvedRev = { id: named.id, revision: named.revision }
+  } else {
+    const number = body.briefRevision ?? brief.currentRevision ?? 1
+    const named = await repository.retrieveBriefRevisionByNumber(
+      tenantId,
+      brief.id,
+      number
+    )
+    if (!named)
+      return {
+        data: null,
+        error: getError('projects/invalid-request', {
+          param: 'briefRevision',
+          description: 'This Brief has no such revision.',
+        }),
+      }
+    resolvedRev = { id: named.id, revision: named.revision }
+  }
+  const created = await repository.createBriefNote({
+    id: generateId('phaseNote'),
+    tenantId,
+    briefId: brief.id,
+    phaseId: brief.phaseId ?? null,
+    briefRevisionId: resolvedRev.id,
+    briefRevision: resolvedRev.revision,
+    kind: body.kind,
+    bodyMarkdown: body.bodyMarkdown,
+    issueId: body.issueId ?? null,
+    authorExecutionId: body.authorExecutionId ?? null,
+    authorUserId: options?.actorUserId ?? body.authorUserId ?? null,
+    sourceRef: body.sourceRef ?? null,
+    ...(options?.resolved && body.kind === 'blocker' ? { resolvedAt: now() } : {}),
+    createdAt: now(),
+  })
+  return { data: serializeNote(created), error: null }
 }
 
 export async function deleteBrief(
@@ -876,11 +1462,41 @@ export async function deleteBrief(
       data: null,
       error: getError('projects/brief-not-found'),
     }
-  const run = await resolveEnabledRun(tenantId, existing.runId)
-  if (run.error !== null) return run
-  const immutable = assertRunMutable(run.data)
+  const scope = await resolveBriefScope(tenantId, existing)
+  if (scope.error !== null) return { data: null, error: scope.error }
+  if (scope.data.run) {
+    const immutable = assertRunMutable(scope.data.run)
+    if (immutable !== null) return { data: null, error: immutable }
+  }
+  const attemptCount = await repository.countBriefExecutions(
+    tenantId,
+    existing.id
+  )
+  if (attemptCount > 0) {
+    return {
+      data: null,
+      error: getError('projects/brief-has-attempts', {
+        params: { briefKey: existing.key },
+      }),
+    }
+  }
+  const immutable = await assertBriefScopeMutable(tenantId, scope.data)
   if (immutable !== null) return { data: null, error: immutable }
-  await repository.deleteBrief(existing.id)
+  const outcome = await repository.deleteBrief(tenantId, existing.id)
+  if (outcome === 'has-attempts') {
+    return {
+      data: null,
+      error: getError('projects/brief-has-attempts', {
+        params: { briefKey: existing.key },
+      }),
+    }
+  }
+  if (outcome === 'not-found') {
+    return {
+      data: null,
+      error: getError('projects/brief-not-found'),
+    }
+  }
   return {
     data: {
       object: 'projects.brief',
@@ -926,13 +1542,13 @@ export async function createDependency(
   if (attribution !== null) return { data: null, error: attribution }
   const fromExists = await resolveNode(
     tenantId,
-    run.data.id,
+    run.data,
     body.fromType,
     body.fromId
   )
   const toExists = await resolveNode(
     tenantId,
-    run.data.id,
+    run.data,
     body.toType,
     body.toId
   )
@@ -1017,7 +1633,7 @@ export async function createDecision(
   organizationId: string,
   runId: string,
   body: CreateDecisionBody,
-  options: { agentCaller?: boolean; actorUserId?: string | null } = {}
+  options: DecisionCaller = NOT_A_PERSON
 ): Promise<ServiceResult<SerializedDecision>> {
   const tenantResolution = await resolveEnabledTenant(organizationId)
   if (tenantResolution.error !== null)
@@ -1041,13 +1657,6 @@ export async function createDecision(
         error: getError('projects/run-step-not-found'),
       }
   }
-  const approval = await assertDecisionApprovalAllowed({
-    projectId: run.data.projectId,
-    status: body.status,
-    executionId: body.executionId,
-    agentCaller: options.agentCaller,
-  })
-  if (approval !== null) return { data: null, error: approval }
   if (body.status === 'superseded') {
     return {
       data: null,
@@ -1056,6 +1665,14 @@ export async function createDecision(
       }),
     }
   }
+  const approval = await assertDecisionApprovalAllowed({
+    projectId: run.data.projectId,
+    status: body.status,
+    executionId: body.executionId,
+    agentCaller: options.agentCaller,
+    verifiedPersonId: options.verifiedPersonId,
+  })
+  if (approval !== null) return { data: null, error: approval }
   const scope = await resolveDecisionScope(tenantId, {
     runId: run.data.id,
     runProjectId: run.data.projectId,
@@ -1085,12 +1702,10 @@ export async function createDecision(
     title: body.title,
     kind: body.kind,
     createdByExecutionId: body.executionId ?? null,
-    decisionMarkdown: body.decisionMarkdown,
-    rationaleMarkdown: body.rationaleMarkdown ?? '',
-    contextMarkdown: body.contextMarkdown ?? '',
+    bodyMarkdown: body.bodyMarkdown,
+    category: body.category ?? null,
     alternatives: body.alternatives ?? [],
     consequencesMarkdown: body.consequencesMarkdown ?? '',
-    verificationMarkdown: body.verificationMarkdown ?? '',
     status: body.status ?? 'proposed',
     decidedAt,
     decidedByUserId,
@@ -1128,7 +1743,17 @@ export async function retrieveDecision(
       data: null,
       error: getError('projects/decision-not-found'),
     }
-  return { data: serializeDecision(row), error: null }
+  const knowledgeSource = await repository.findDecisionKnowledgeSource(
+    tenantId,
+    row.id
+  )
+  return {
+    data: serializeDecision({
+      ...row,
+      ...(knowledgeSource ? { knowledgeSource } : {}),
+    }),
+    error: null,
+  }
 }
 
 async function resolveDecisionProjectId(
@@ -1150,11 +1775,7 @@ export async function updateDecision(
   organizationId: string,
   decisionId: string,
   body: UpdateDecisionBody,
-  options: {
-    agentCaller?: boolean
-    actorUserId?: string | null
-    systemActor?: boolean
-  } = {}
+  options: DecisionCaller = NOT_A_PERSON
 ): Promise<ServiceResult<SerializedDecision>> {
   const tenantResolution = await resolveEnabledTenant(organizationId)
   if (tenantResolution.error !== null)
@@ -1166,15 +1787,36 @@ export async function updateDecision(
       data: null,
       error: getError('projects/decision-not-found'),
     }
+  const gitSource = await repository.findDecisionKnowledgeSource(
+    tenantId,
+    existing.id
+  )
+  if (gitSource || existing.provenance === 'git') {
+    return {
+      data: null,
+      error: getError('projects/knowledge-git-owned', {
+        params: {
+          record: 'decision',
+          path: gitSource?.path ?? existing.sourceRef ?? '.agents/adr/',
+        },
+      }),
+    }
+  }
   // Plan- and phase-scoped decisions have no Run to resolve or lock.
   let run: Awaited<ReturnType<typeof resolveEnabledRun>> | null = null
   if (existing.runId !== null) {
     run = await resolveEnabledRun(tenantId, existing.runId)
     if (run.error !== null) return run
     // A person may review a Decision after its Run has finished.
+    // Only a server-verified person: an agent or a bare service call cannot
+    // change a finished Run's Decisions by leaving the Execution out.
     const personReview =
       !body.executionId &&
-      Object.keys(body).every((key) => key === 'status' || key === 'reviewNote')
+      !options.agentCaller &&
+      !options.systemActor &&
+      typeof options.verifiedPersonId === 'string' &&
+      options.verifiedPersonId.length > 0 &&
+      Object.keys(body).every((key) => key === 'status' || key === 'reviewNote' || (key === 'supersededById' && body.status === 'superseded'))
     const immutable = personReview ? null : assertRunMutable(run.data)
     if (immutable !== null) return { data: null, error: immutable }
     const attribution = await validateExecution(
@@ -1224,20 +1866,27 @@ export async function updateDecision(
   }
 
   const finalStatus = body.status ?? existing.status
-  if (finalStatus === 'superseded') {
-    const supersededById =
-      body.supersededById !== undefined
-        ? body.supersededById
-        : existing.supersededById
-    if (!supersededById) {
-      return {
-        data: null,
-        error: getError('projects/invalid-request', {
-          description: 'Superseding a decision requires supersededById.',
-        }),
-      }
+  const effectiveSupersededById =
+    body.supersededById !== undefined
+      ? body.supersededById
+      : existing.supersededById
+  if (finalStatus === 'superseded' && !effectiveSupersededById) {
+    return {
+      data: null,
+      error: getError('projects/invalid-request', {
+        description: 'Superseding a decision requires supersededById.',
+      }),
     }
-    const target = await repository.retrieveDecision(tenantId, supersededById)
+  }
+  const supersededByIdToValidate =
+    finalStatus === 'superseded'
+      ? effectiveSupersededById
+      : (body.supersededById ?? null)
+  if (supersededByIdToValidate) {
+    const target = await repository.retrieveDecision(
+      tenantId,
+      supersededByIdToValidate
+    )
     const existingProjectId =
       existing.projectId ??
       run?.data.projectId ??
@@ -1259,20 +1908,21 @@ export async function updateDecision(
     run?.data.projectId ??
     existing.projectId ??
     (await resolveDecisionProjectId(tenantId, existing))
-  if (projectId) {
-    const approval = await assertDecisionApprovalAllowed({
-      projectId,
-      status: body.status,
-      executionId: body.executionId,
-      agentCaller: options.agentCaller,
-      systemActor: options.systemActor,
-    })
-    if (approval !== null) return { data: null, error: approval }
-  }
+  const approval = await assertDecisionApprovalAllowed({
+    projectId,
+    status: finalStatus === 'superseded' && body.supersededById !== undefined
+      ? finalStatus
+      : body.status,
+    executionId: body.executionId,
+    agentCaller: options.agentCaller,
+    verifiedPersonId: options.verifiedPersonId,
+    systemActor: options.systemActor,
+  })
+  if (approval !== null) return { data: null, error: approval }
   const noteText = body.reviewNote?.trim()
-  const rationale = noteText
-    ? `${existing.rationaleMarkdown.trimEnd()}${existing.rationaleMarkdown ? '\n\n' : ''}Review note: ${noteText}`
-    : undefined
+  const nextBody = noteText
+    ? `${(body.bodyMarkdown ?? existing.bodyMarkdown).trimEnd()}\n\nReview note: ${noteText}`
+    : body.bodyMarkdown
 
   const isTransitionToDecided =
     (body.status === 'accepted' || body.status === 'rejected') &&
@@ -1287,19 +1937,13 @@ export async function updateDecision(
 
   const hasTextDiff =
     (body.title !== undefined && body.title !== existing.title) ||
-    (body.decisionMarkdown !== undefined &&
-      body.decisionMarkdown !== existing.decisionMarkdown) ||
-    (body.rationaleMarkdown !== undefined &&
-      (body.rationaleMarkdown ?? '') !== existing.rationaleMarkdown) ||
-    (body.contextMarkdown !== undefined &&
-      body.contextMarkdown !== (existing.contextMarkdown ?? '')) ||
+    (body.bodyMarkdown !== undefined &&
+      body.bodyMarkdown !== existing.bodyMarkdown) ||
     (body.alternatives !== undefined &&
       JSON.stringify(body.alternatives) !==
         JSON.stringify(existing.alternatives ?? [])) ||
     (body.consequencesMarkdown !== undefined &&
-      body.consequencesMarkdown !== (existing.consequencesMarkdown ?? '')) ||
-    (body.verificationMarkdown !== undefined &&
-      body.verificationMarkdown !== (existing.verificationMarkdown ?? ''))
+      body.consequencesMarkdown !== (existing.consequencesMarkdown ?? ''))
 
   const revision = hasTextDiff
     ? {
@@ -1312,25 +1956,13 @@ export async function updateDecision(
   const row = await repository.updateDecision(existing.id, {
     ...(body.title !== undefined ? { title: body.title } : {}),
     ...(body.kind !== undefined ? { kind: body.kind } : {}),
-    ...(body.decisionMarkdown !== undefined
-      ? { decisionMarkdown: body.decisionMarkdown }
-      : {}),
-    ...(rationale !== undefined
-      ? { rationaleMarkdown: rationale }
-      : body.rationaleMarkdown !== undefined
-        ? { rationaleMarkdown: body.rationaleMarkdown }
-        : {}),
-    ...(body.contextMarkdown !== undefined
-      ? { contextMarkdown: body.contextMarkdown }
-      : {}),
+    ...(nextBody !== undefined ? { bodyMarkdown: nextBody } : {}),
+    ...(body.category !== undefined ? { category: body.category } : {}),
     ...(body.alternatives !== undefined
       ? { alternatives: body.alternatives }
       : {}),
     ...(body.consequencesMarkdown !== undefined
       ? { consequencesMarkdown: body.consequencesMarkdown }
-      : {}),
-    ...(body.verificationMarkdown !== undefined
-      ? { verificationMarkdown: body.verificationMarkdown }
       : {}),
     ...(body.stepId !== undefined ? { stepId: body.stepId } : {}),
     ...(body.status !== undefined ? { status: body.status } : {}),
@@ -1386,8 +2018,8 @@ export async function retrieveDecisionByNumber(
   planId: string,
   numberText: string
 ): Promise<ServiceResult<SerializedDecision>> {
-  const match = /^D?0*(\d+)$/i.exec(numberText.trim())
-  if (!match) {
+  const decisionNumber = parseProjectDecisionNumber(numberText.trim().replace(/^D/i, ''))
+  if (decisionNumber === null) {
     return {
       data: null,
       error: getError('projects/decision-number-unknown', {
@@ -1395,7 +2027,6 @@ export async function retrieveDecisionByNumber(
       }),
     }
   }
-  const decisionNumber = parseInt(match[1], 10)
   const tenantResolution = await resolveEnabledTenant(organizationId)
   if (tenantResolution.error !== null)
     return { data: null, error: tenantResolution.error }
@@ -1413,4 +2044,31 @@ export async function retrieveDecisionByNumber(
     }
   }
   return { data: serializeDecision(row), error: null }
+}
+
+export async function retrieveProjectDecisionByNumber(
+  organizationId: string,
+  projectRef: string,
+  numberText: string,
+  legacyPlanKey?: string
+): Promise<ServiceResult<SerializedDecision>> {
+  const number = parseProjectDecisionNumber(numberText)
+  if (number === null) return { data: null, error: getError('projects/decision-not-found') }
+  const tenant = await resolveEnabledTenant(organizationId)
+  if (tenant.error !== null) return { data: null, error: tenant.error }
+  const project = await resolveProject(tenant.data.id, projectRef)
+  if (!project) return { data: null, error: getError('projects/project-not-found') }
+  const plan = legacyPlanKey
+    ? await findPlanByKey(tenant.data.id, project.id, legacyPlanKey) ??
+      await findPlanByKey(tenant.data.id, project.id, legacyPlanKey.toUpperCase())
+    : null
+  if (legacyPlanKey && !plan) return { data: null, error: getError('projects/decision-not-found') }
+  const row = await repository.retrieveDecisionByNumber(
+    tenant.data.id,
+    plan?.id ?? { projectId: project.id },
+    number
+  )
+  if (!row || row.projectId !== project.id) return { data: null, error: getError('projects/decision-not-found') }
+  const knowledgeSource = await repository.findDecisionKnowledgeSource(tenant.data.id, row.id)
+  return { data: serializeDecision({ ...row, ...(knowledgeSource ? { knowledgeSource } : {}) }), error: null }
 }

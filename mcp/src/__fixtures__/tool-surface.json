@@ -280,6 +280,10 @@
             "end"
           ]
         },
+        "session": {
+          "type": "string",
+          "description": "On update or end: session id; defaults to current."
+        },
         "title": {
           "type": "string",
           "description": "Short description of the work, without issue keys."

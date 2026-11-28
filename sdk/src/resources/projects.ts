@@ -32,6 +32,7 @@ import {
   projectOverviewSchema,
   projectSchema,
   projectTemplateSchema,
+  type ActorRequestOptions,
   type AddProjectMemberInput,
   type CloneProjectInput,
   type CreateProjectInput,
@@ -42,6 +43,20 @@ import {
   type UpdateProjectInput,
 } from '../types.js'
 
+type CreateProjectRequestOptions = ActorRequestOptions & {
+  actorMembershipId?: string
+}
+
+function createProjectHeaders(
+  options: CreateProjectRequestOptions
+): Record<string, string> | undefined {
+  const headers: Record<string, string> = {}
+  if (options.actorUserId) headers['x-actor-user-id'] = options.actorUserId
+  if (options.actorMembershipId)
+    headers['x-actor-membership-id'] = options.actorMembershipId
+  return Object.keys(headers).length > 0 ? headers : undefined
+}
+
 function root(organizationId: string) {
   return `/v1/organizations/${encodeURIComponent(organizationId)}/projects`
 }
@@ -50,6 +65,7 @@ function toQueryString(params?: ListProjectsQuery): string {
   if (!params) return ''
   const search = new URLSearchParams()
   if (params.status) search.set('status', params.status)
+  if (params.visibility) search.set('visibility', params.visibility)
   if (params.lead) search.set('lead', params.lead)
   if (params.q) search.set('q', params.q)
   if (typeof params.includeArchived === 'boolean') {
@@ -99,7 +115,7 @@ export function createProjectsResource(runtime: Runtime) {
     create(
       organizationId: string,
       input: CreateProjectInput,
-      options: RequestOptions = {}
+      options: CreateProjectRequestOptions = {}
     ) {
       return request(
         runtime,
@@ -108,6 +124,7 @@ export function createProjectsResource(runtime: Runtime) {
           path: root(organizationId),
           body: input,
           signal: options.signal,
+          headers: createProjectHeaders(options),
         },
         projectSchema
       )

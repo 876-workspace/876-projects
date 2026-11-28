@@ -35,13 +35,14 @@ export type CompactDecision = {
   status: string
   scope: 'run' | 'plan' | 'phase'
   binding: boolean
-  decisionMarkdown: string
-  rationaleMarkdown: string
+  bodyMarkdown: string
 }
 
 export type CompactPhaseNote = {
   id: string
   kind: string
+  briefRevision?: number | null
+  resolvedAt?: number | null
   bodyMarkdown: string
   authorExecutionId: string | null
   authorUserId: string | null
@@ -87,8 +88,7 @@ export function compactDecision(row: DecisionRow): CompactDecision {
     status: row.status,
     scope: row.phaseId ? 'phase' : row.runId ? 'run' : 'plan',
     binding: row.status === 'accepted',
-    decisionMarkdown: truncate(row.decisionMarkdown, 1500),
-    rationaleMarkdown: truncate(row.rationaleMarkdown, 500),
+    bodyMarkdown: truncate(row.bodyMarkdown, 2000),
   }
 }
 
@@ -115,6 +115,8 @@ export function compactNote(row: NoteRow): CompactPhaseNote {
   return {
     id: row.id,
     kind: row.kind,
+    briefRevision: row.briefRevision ?? null,
+    resolvedAt: nullableFromDbUnixSeconds(row.resolvedAt ?? null),
     bodyMarkdown: truncate(row.bodyMarkdown, 2000),
     authorExecutionId: row.authorExecutionId,
     authorUserId: row.authorUserId,
@@ -175,10 +177,10 @@ function date(seconds: number | null): string {
 }
 
 export function formatNotes(notes: readonly CompactPhaseNote[]): string[] {
-  return notes.map(
-    (note) =>
-      `- [${note.kind}] ${date(note.createdAt)}: ${note.bodyMarkdown.replace(/\s+/g, ' ')}`
-  )
+  return notes.map((note) => {
+    const rev = note.briefRevision ? ` · r${note.briefRevision}` : ''
+    return `- [${note.kind}${rev}] ${date(note.createdAt)}: ${note.bodyMarkdown.replace(/\s+/g, ' ')}`
+  })
 }
 
 export function formatDecisions(
@@ -186,7 +188,7 @@ export function formatDecisions(
 ): string[] {
   return decisions.map(
     (decision) =>
-      `- [${decision.binding ? 'accepted, binding' : decision.status}; ${decision.scope}] ${decision.title}: ${decision.decisionMarkdown.replace(/\s+/g, ' ')}`
+      `- [${decision.binding ? 'accepted, binding' : decision.status}; ${decision.scope}] ${decision.title}: ${decision.bodyMarkdown.replace(/\s+/g, ' ')}`
   )
 }
 
@@ -231,7 +233,7 @@ export async function buildBriefPhaseContext(
   tenantId: string,
   input: {
     phaseId: string
-    runId: string
+    runId: string | null
     briefId: string
   }
 ): Promise<BriefPhaseContext | null> {

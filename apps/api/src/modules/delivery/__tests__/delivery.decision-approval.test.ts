@@ -7,12 +7,14 @@ const mocks = vi.hoisted(() => ({
   resolveEnabledTenant: vi.fn(),
   resolveRun: vi.fn(),
   validateExecution: vi.fn(),
+  assertRunMutable: vi.fn(),
   emitDeliveryEvent: vi.fn(),
 }))
 
 vi.mock('../delivery.repository.js', () => ({
   retrieveDecision: mocks.retrieveDecision,
   updateDecision: mocks.updateDecision,
+  findDecisionKnowledgeSource: async () => null,
 }))
 vi.mock('../delivery.policy-repository.js', () => ({
   retrieveDecisionApproval: mocks.retrieveDecisionApproval,
@@ -21,7 +23,7 @@ vi.mock('../delivery.service.js', () => ({
   resolveEnabledTenant: mocks.resolveEnabledTenant,
   resolveRun: mocks.resolveRun,
   validateExecution: mocks.validateExecution,
-  assertRunMutable: () => null,
+  assertRunMutable: mocks.assertRunMutable,
 }))
 vi.mock('../delivery.event-write.js', () => ({
   emitDeliveryEvent: mocks.emitDeliveryEvent,
@@ -43,8 +45,7 @@ const existing = {
   kind: 'decision',
   createdByUserId: null,
   createdByExecutionId: 'exe_1',
-  decisionMarkdown: 'Queue it.',
-  rationaleMarkdown: 'Because.',
+  bodyMarkdown: 'Queue it.',
   status: 'proposed',
   supersededById: null,
   createdAt: 1n,
@@ -62,6 +63,7 @@ beforeEach(() => {
     error: null,
   })
   mocks.validateExecution.mockResolvedValue(null)
+  mocks.assertRunMutable.mockReturnValue(null)
   mocks.retrieveDecision.mockResolvedValue(existing)
   mocks.updateDecision.mockImplementation(async (_id, params) => ({
     ...existing,
@@ -77,6 +79,7 @@ describe('assertDecisionApprovalAllowed', () => {
         projectId: 'prj_1',
         status,
         executionId: 'exe_1',
+        verifiedPersonId: null,
       })
       expect(error?.httpStatus).toBe(403)
       expect(error?.code).toBe('projects/decision-approval-required')
@@ -86,29 +89,29 @@ describe('assertDecisionApprovalAllowed', () => {
     }
   })
 
-  it('allows agents to propose or supersede under the human policy', async () => {
+  it('allows agents to propose under the human policy', async () => {
     mocks.retrieveDecisionApproval.mockResolvedValue('human')
-    for (const status of ['proposed', 'superseded', undefined]) {
+    for (const status of ['proposed', undefined]) {
       expect(
         await assertDecisionApprovalAllowed({
           projectId: 'prj_1',
           status,
           executionId: 'exe_1',
+          verifiedPersonId: null,
         })
       ).toBeNull()
     }
   })
 
-  it('allows agents under the agent policy and when none is stored', async () => {
+  it('requires a person to accept or supersede under every policy', async () => {
     for (const policy of ['agent', null]) {
       mocks.retrieveDecisionApproval.mockResolvedValue(policy)
-      expect(
-        await assertDecisionApprovalAllowed({
-          projectId: 'prj_1',
-          status: 'accepted',
-          executionId: 'exe_1',
+      for (const status of ['accepted', 'superseded']) {
+        const error = await assertDecisionApprovalAllowed({
+          projectId: 'prj_1', status, executionId: 'exe_1', verifiedPersonId: null,
         })
-      ).toBeNull()
+        expect(error?.code).toBe('projects/decision-approval-required')
+      }
     }
   })
 
@@ -119,9 +122,66 @@ describe('assertDecisionApprovalAllowed', () => {
         projectId: 'prj_1',
         status: 'accepted',
         executionId: null,
+        verifiedPersonId: 'usr_1',
       })
     ).toBeNull()
     expect(mocks.retrieveDecisionApproval).not.toHaveBeenCalled()
+  })
+
+  it('does not treat a service credential without a verified person as a person', async () => {
+    mocks.retrieveDecisionApproval.mockResolvedValue('human')
+    const error = await assertDecisionApprovalAllowed({
+      projectId: 'prj_1',
+      status: 'accepted',
+      executionId: null,
+      verifiedPersonId: null,
+    })
+    expect(error?.code).toBe('projects/decision-approval-required')
+    expect(
+      await assertDecisionApprovalAllowed({
+        projectId: 'prj_1',
+        status: 'accepted',
+        executionId: null,
+        verifiedPersonId: 'user_1',
+      })
+    ).toBeNull()
+  })
+
+  it('updateDecision accepts only with a verified person, not a bare service call', async () => {
+    mocks.retrieveDecisionApproval.mockResolvedValue('human')
+    const denied = await updateDecision(
+      'org_1',
+      'dec_1',
+      { status: 'accepted' },
+      { actorUserId: 'user_1', verifiedPersonId: null }
+    )
+    expect(denied.error?.code).toBe('projects/decision-approval-required')
+    expect(mocks.updateDecision).not.toHaveBeenCalled()
+    const allowed = await updateDecision(
+      'org_1',
+      'dec_1',
+      { status: 'accepted' },
+      { actorUserId: 'user_1', verifiedPersonId: 'user_1' }
+    )
+    expect(allowed.error).toBeNull()
+  })
+})
+
+describe('a missing verified person fails closed', () => {
+  it('treats undefined as not a person (old code treated it as a person)', async () => {
+    mocks.retrieveDecisionApproval.mockResolvedValue('human')
+    const error = await assertDecisionApprovalAllowed({
+      projectId: 'prj_1',
+      status: 'accepted',
+      executionId: null,
+      // @ts-expect-error the type requires an explicit value
+      verifiedPersonId: undefined,
+    })
+    expect(error?.code).toBe('projects/decision-approval-required')
+    const viaService = await updateDecision('org_1', 'dec_1', {
+      status: 'accepted',
+    })
+    expect(viaService.error?.code).toBe('projects/decision-approval-required')
   })
 })
 
@@ -141,6 +201,11 @@ describe('isAgentCaller', () => {
       })
     ).toBe(true)
   })
+  it('reads the agent header trimmed and case-insensitively', () => {
+    expect(
+      isAgentCaller(headers({ 'x-issue-actor-type': ' Agent ' }), {})
+    ).toBe(true)
+  })
   it('treats a request with none of those signals as a person', () => {
     expect(isAgentCaller(headers({ 'x-issue-actor-type': 'user' }), {})).toBe(
       false
@@ -156,7 +221,7 @@ describe('updateDecision approval policy', () => {
       'org_1',
       'dec_1',
       { status: 'accepted' },
-      { agentCaller: true }
+      { agentCaller: true, verifiedPersonId: null }
     )
     expect(result.error?.code).toBe('projects/decision-approval-required')
     expect(mocks.updateDecision).not.toHaveBeenCalled()
@@ -174,29 +239,67 @@ describe('updateDecision approval policy', () => {
     expect(mocks.updateDecision).not.toHaveBeenCalled()
   })
 
-  it('lets an Execution accept under the agent policy', async () => {
+  it('blocks an Execution from accepting under the agent policy', async () => {
     mocks.retrieveDecisionApproval.mockResolvedValue('agent')
     const result = await updateDecision('org_1', 'dec_1', {
       status: 'accepted',
       executionId: 'exe_1',
     })
-    expect(result.error).toBeNull()
-    expect(result.data?.status).toBe('accepted')
+    expect(result.error?.code).toBe('projects/decision-approval-required')
+    expect(mocks.updateDecision).not.toHaveBeenCalled()
   })
 
   it('lets a user accept under the human policy and appends the note', async () => {
     mocks.retrieveDecisionApproval.mockResolvedValue('human')
-    const result = await updateDecision('org_1', 'dec_1', {
-      status: 'rejected',
-      reviewNote: 'Too costly.',
-    })
+    const result = await updateDecision(
+      'org_1',
+      'dec_1',
+      { status: 'rejected', reviewNote: 'Too costly.' },
+      { verifiedPersonId: 'usr_1' }
+    )
     expect(result.error).toBeNull()
     expect(mocks.updateDecision).toHaveBeenCalledWith(
       'dec_1',
       expect.objectContaining({
         status: 'rejected',
-        rationaleMarkdown: 'Because.\n\nReview note: Too costly.',
+        bodyMarkdown: 'Queue it.\n\nReview note: Too costly.',
       })
     )
+  })
+})
+
+describe('a finished Run stays immutable except for a verified person review', () => {
+  const finished = { code: 'projects/run-immutable', httpStatus: 409 }
+
+  it('refuses an agent or bare service call that leaves out the Execution (old code let it through)', async () => {
+    mocks.retrieveDecisionApproval.mockResolvedValue('agent')
+    mocks.assertRunMutable.mockReturnValue(finished)
+    const agent = await updateDecision(
+      'org_1',
+      'dec_1',
+      { status: 'rejected' },
+      { agentCaller: true, verifiedPersonId: null }
+    )
+    expect(agent.error?.code).toBe('projects/run-immutable')
+    const service = await updateDecision(
+      'org_1',
+      'dec_1',
+      { reviewNote: 'Late note.' },
+      { verifiedPersonId: null }
+    )
+    expect(service.error?.code).toBe('projects/run-immutable')
+    expect(mocks.updateDecision).not.toHaveBeenCalled()
+  })
+
+  it('still lets a verified person review it', async () => {
+    mocks.retrieveDecisionApproval.mockResolvedValue('human')
+    mocks.assertRunMutable.mockReturnValue(finished)
+    const person = await updateDecision(
+      'org_1',
+      'dec_1',
+      { status: 'rejected', reviewNote: 'No.' },
+      { verifiedPersonId: 'usr_1' }
+    )
+    expect(person.error).toBeNull()
   })
 })

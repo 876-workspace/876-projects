@@ -16,13 +16,15 @@ model ProjectTemplate {
   updatedAt       BigInt  @map("updated_at")
 
   tenant         Tenant                         @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  sourceProject  Project?                       @relation("TemplateSourceProject", fields: [sourceProjectId], references: [id], onDelete: SetNull)
+  sourceProject  Project?                       @relation("TemplateSourceProject", fields: [tenantId, sourceProjectId], references: [tenantId, id], onDelete: SetNull)
   versions       ProjectTemplateVersion[]
   instantiations ProjectTemplateInstantiation[]
 
   @@unique([tenantId, key], map: "projects_project_templates_tenant_key_uidx")
   @@index([tenantId, updatedAt], map: "projects_tpl_tenant_updated_idx")
   @@index([tenantId, kind, teamId], map: "projects_tpl_tenant_kind_team_idx")
+  @@unique([tenantId, id])
+  @@index([tenantId, sourceProjectId])
   @@map("projects_project_templates")
 }
 
@@ -35,9 +37,10 @@ model ProjectTemplateVersion {
   createdAt  BigInt @map("created_at")
 
   tenant   Tenant          @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  template ProjectTemplate @relation(fields: [templateId], references: [id], onDelete: Cascade)
+  template ProjectTemplate @relation(fields: [tenantId, templateId], references: [tenantId, id], onDelete: Cascade)
 
   @@unique([templateId, version], map: "projects_tpl_versions_tpl_ver_uidx")
+  @@index([tenantId, templateId])
   @@map("projects_project_template_versions")
 }
 
@@ -51,9 +54,10 @@ model ProjectTemplateInstantiation {
   createdAt       BigInt @map("created_at")
 
   tenant   Tenant          @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  template ProjectTemplate @relation(fields: [templateId], references: [id], onDelete: Cascade)
-  project  Project         @relation("TemplateInstantiationProject", fields: [projectId], references: [id], onDelete: Cascade)
+  template ProjectTemplate @relation(fields: [tenantId, templateId], references: [tenantId, id], onDelete: Cascade)
+  project  Project         @relation("TemplateInstantiationProject", fields: [tenantId, projectId], references: [tenantId, id], onDelete: Cascade)
 
   @@unique([tenantId, templateId, idempotencyKey], map: "projects_tpl_inst_tenant_tpl_key_uidx")
+  @@index([tenantId, projectId])
   @@map("projects_project_template_instantiations")
 }

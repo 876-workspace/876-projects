@@ -12,19 +12,19 @@ const worker = (extra: Partial<Evidence[number]> = {}): Evidence[number] => ({
   assignedIssueId: 'issue',
   briefId: 'brief',
   createdAt: 10n,
-  brief: null,
+  briefRevision: null,
   reports: [],
   ...extra,
 })
 
 describe('Run issue attempts', () => {
-  it('numbers each issue independently and retains retry lineage and report outcomes', () => {
+  it('numbers each issue independently and records the Brief revision and report outcomes', () => {
     const rows = [
       worker({
         id: 'second',
         createdAt: 20n,
         briefId: 'retry',
-        brief: { predecessorBriefId: 'brief', continuationReason: 'retry' },
+        briefRevision: { revision: 2 },
         reports: [
           { sequence: 1, result: 'failed' },
           { sequence: 2, result: 'completed' },
@@ -47,8 +47,7 @@ describe('Run issue attempts', () => {
         number: 1,
         outcome: 'partial',
         briefId: 'brief',
-        predecessorBriefId: null,
-        continuationReason: null,
+        briefRevision: null,
       },
       {
         issueId: 'other',
@@ -56,8 +55,7 @@ describe('Run issue attempts', () => {
         number: 1,
         outcome: null,
         briefId: 'brief',
-        predecessorBriefId: null,
-        continuationReason: null,
+        briefRevision: null,
       },
       {
         issueId: 'issue',
@@ -65,8 +63,7 @@ describe('Run issue attempts', () => {
         number: 2,
         outcome: 'completed',
         briefId: 'retry',
-        predecessorBriefId: 'brief',
-        continuationReason: 'retry',
+        briefRevision: 2,
       },
     ])
     expect(deriveRunAttempts(['run'], rows.toReversed()).get('run')).toEqual(

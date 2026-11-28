@@ -70,7 +70,8 @@ export type PlanPhaseWriteResult<T> =
 
 /**
  * Checks plan status and completed Run membership inside the write transaction
- * so a Run completing concurrently cannot race a phase or note write.
+ * so a Run completing concurrently cannot race a phase or note write. A Plan
+ * with a completed Run stays mutable while an open retry Run is active (D06).
  */
 async function isPlanImmutableInTx(
   tx: Prisma.TransactionClient,
@@ -86,7 +87,16 @@ async function isPlanImmutableInTx(
     where: { tenantId, planId, status: 'completed' },
     select: { id: true },
   })
-  return Boolean(completedRun)
+  if (!completedRun) return false
+  const openRun = await tx.run.findFirst({
+    where: {
+      tenantId,
+      planId,
+      status: { notIn: ['completed', 'canceled', 'failed'] },
+    },
+    select: { id: true },
+  })
+  return !openRun
 }
 
 /** Issue ids that exist, are not deleted and belong to the project. */
@@ -129,9 +139,9 @@ export async function createPhase(params: {
         createdAt,
         updatedAt: createdAt,
         issues: {
+          // The tenant comes from the phase through the composite key.
           create: issueIds.map((issueId) => ({
             issueId,
-            tenantId: params.tenantId,
             createdAt,
           })),
         },
@@ -202,20 +212,140 @@ export async function createNote(params: {
   tenantId: string
   planId: string
   phaseId: string
+  briefId?: string | null
+  briefRevisionId?: string | null
+  briefRevision?: number | null
   kind: string
   bodyMarkdown: string
   issueId: string | null
   authorExecutionId: string | null
   authorUserId: string | null
   createdAt: bigint
-}): Promise<PlanPhaseWriteResult<PhaseNoteRow>> {
+}): Promise<
+  | PlanPhaseWriteResult<PhaseNoteRow>
+  | { status: 'invalid-brief' }
+  | { status: 'invalid-revision' }
+> {
   const { planId, ...data } = params
   return prisma.$transaction(async (tx) => {
     if (await isPlanImmutableInTx(tx, params.tenantId, planId)) {
       return { status: 'completed-run' } as const
     }
-    const row = await tx.phaseNote.create({ data })
+    let briefId = data.briefId ?? null
+    let briefRevisionId = data.briefRevisionId ?? null
+    let briefRevision = data.briefRevision ?? null
+    const callerSuppliedRevision = briefRevision != null
+    // A caller-named Brief must be a Brief of this phase; a named revision
+    // must be a revision of that Brief. Nothing is trusted from the body.
+    if (briefId) {
+      const named = await tx.brief.findFirst({
+        where: {
+          tenantId: params.tenantId,
+          id: briefId,
+          phaseId: params.phaseId,
+        },
+        select: { id: true },
+      })
+      if (!named) return { status: 'invalid-brief' } as const
+    }
+    if (briefRevisionId) {
+      const named = briefId
+        ? await tx.briefRevision.findFirst({
+            where: { tenantId: params.tenantId, id: briefRevisionId, briefId },
+            select: { revision: true },
+          })
+        : null
+      if (!named) return { status: 'invalid-revision' } as const
+      if (briefRevision != null && briefRevision !== named.revision)
+        return { status: 'invalid-revision' } as const
+      briefRevision = named.revision
+    } else if (briefId && briefRevision != null) {
+      const named = await tx.briefRevision.findFirst({
+        where: { tenantId: params.tenantId, briefId, revision: briefRevision },
+        select: { id: true },
+      })
+      if (!named) return { status: 'invalid-revision' } as const
+      briefRevisionId = named.id
+    }
+    if (!briefId) {
+      const brief = await tx.brief.findFirst({
+        where: { tenantId: params.tenantId, phaseId: params.phaseId, parentBriefId: null },
+        orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+        select: { id: true, currentRevision: true },
+      })
+      if (brief) {
+        briefId = brief.id
+        if (briefRevision == null) briefRevision = brief.currentRevision
+      }
+    }
+    if (briefId && !briefRevisionId) {
+      const brief =
+        briefRevision == null
+          ? await tx.brief.findFirst({
+              where: { tenantId: params.tenantId, id: briefId },
+              select: { currentRevision: true },
+            })
+          : null
+      const revNum = briefRevision ?? brief?.currentRevision ?? null
+      if (revNum != null) {
+        briefRevision = revNum
+        const rev = await tx.briefRevision.findFirst({
+          where: { tenantId: params.tenantId, briefId, revision: revNum },
+          select: { id: true },
+        })
+        if (!rev && callerSuppliedRevision) {
+          return { status: 'invalid-revision' } as const
+        }
+        briefRevisionId = rev?.id ?? null
+      }
+    } else if (!briefId && callerSuppliedRevision) {
+      return { status: 'invalid-revision' } as const
+    }
+    const row = await tx.phaseNote.create({
+      data: {
+        ...data,
+        briefId,
+        briefRevisionId,
+        briefRevision,
+      },
+    })
     return { status: 'ok', row } as const
+  })
+}
+
+/**
+ * Marks a blocker note resolved inside a write transaction that checks plan
+ * mutability (S8). Only a `blocker` of this phase can be resolved, and
+ * resolving twice keeps the first time.
+ */
+export async function resolveBlockerNote(params: {
+  tenantId: string
+  planId: string
+  phaseId: string
+  noteId: string
+  at: bigint
+}): Promise<'resolved' | 'not-found' | 'not-a-blocker' | 'completed-run'> {
+  return prisma.$transaction(async (tx) => {
+    if (await isPlanImmutableInTx(tx, params.tenantId, params.planId)) {
+      return 'completed-run' as const
+    }
+    const note = await tx.phaseNote.findFirst({
+      where: {
+        tenantId: params.tenantId,
+        id: params.noteId,
+        phaseId: params.phaseId,
+      },
+      select: { id: true, kind: true, resolvedAt: true },
+    })
+    if (!note) return 'not-found' as const
+    if (note.kind !== 'blocker') return 'not-a-blocker' as const
+    if (note.resolvedAt === null) {
+      await tx.phaseNote.updateMany({
+        where: { tenantId: params.tenantId, id: note.id, resolvedAt: null },
+        data: { resolvedAt: params.at },
+      })
+    }
+    return 'resolved' as const
   })
 }
 

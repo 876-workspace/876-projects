@@ -2,6 +2,7 @@ import type { Request, Response } from 'express'
 import { z } from 'zod'
 
 import { sendProjectsList } from '../../http/result.js'
+import { getRequestProjectAccessScope } from '../software/project-access.js'
 import {
   organizationParamsSchema,
   goalStatusSchema,
@@ -18,10 +19,17 @@ export async function listOrganizationGoalsController(
 ) {
   const { organizationId } = organizationParamsSchema.parse(req.params)
   const { status } = querySchema.parse(req.query)
+  const result = await listOrganizationGoals(organizationId, status)
+  const scope = getRequestProjectAccessScope(res)
+  if (result.error === null && scope && !scope.unrestricted) {
+    result.data = result.data.filter((goal) =>
+      scope.readableIds.has(goal.projectId)
+    )
+  }
 
   return sendProjectsList(
     res,
-    await listOrganizationGoals(organizationId, status),
+    result,
     `/v1/organizations/${organizationId}/goals/all`
   )
 }

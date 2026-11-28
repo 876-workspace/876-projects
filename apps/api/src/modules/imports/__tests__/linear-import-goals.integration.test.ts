@@ -2,10 +2,12 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 
 import { prisma } from '../../../db/index.js'
 import * as projectsService from '../../projects/projects.service.js'
+import * as teamsService from '../../teams/teams.service.js'
 import * as tenants from '../../tenants/index.js'
 import { commitJob, createJob } from '../imports.service.js'
 
 const org = 'org_linear_import_goals'
+let tenantId = ''
 
 async function clean() {
   const stale = await prisma.tenant.findFirst({
@@ -13,6 +15,7 @@ async function clean() {
     select: { id: true },
   })
   if (!stale) return
+  await prisma.teamAuditEvent.deleteMany({ where: { tenantId: stale.id } })
   await prisma.importJobRow.deleteMany({ where: { tenantId: stale.id } })
   await prisma.importJob.deleteMany({ where: { tenantId: stale.id } })
   await prisma.issue.deleteMany({ where: { tenantId: stale.id } })
@@ -26,16 +29,42 @@ describe.runIf(process.env.PROJECTS_PROJECT_DB_TESTS === '1')(
   () => {
     beforeAll(async () => {
       await clean()
-      await tenants.ensure(org)
+      const ensured = await tenants.ensure(org, { onboarding: true })
+      expect(ensured.error).toBeNull()
+      tenantId = ensured.data!.id
     })
     afterAll(clean)
 
-    it('commits milestone rows into find-or-created Goals, using Team as the Project', async () => {
+    it('commits milestone rows into find-or-created Goals on the matched Linear Project and Team', async () => {
+      const principal = {
+        kind: 'human' as const,
+        tenantId,
+        membershipId: 'mem_linear_import_goals',
+        activeMembership: true,
+        activeAppAssignment: true,
+        memberType: 'member' as const,
+        permissions: ['teams.create', 'projects.edit'],
+      }
+      const team = await teamsService.create(
+        principal,
+        {
+          name: 'Linear Team',
+          key: 'LIN',
+          slug: 'lin',
+        },
+        { maxTeams: null }
+      )
       const project = await projectsService.create(org, {
-        name: 'Linear import',
-        key: 'LIN',
+        name: 'Alpha',
+        key: 'ALP',
       })
       expect(project.error).toBeNull()
+      await teamsService.attachProjectTeam(
+        principal,
+        project.data!.id,
+        team.id,
+        'lead'
+      )
       const csv = [
         'ID,Team,Title,Status,Project ID,Project,Project Milestone ID,Project Milestone',
         'ENG-1,LIN,First,Todo,lin_proj_foreign,Alpha,ms_1,Phase 1',
@@ -65,6 +94,7 @@ describe.runIf(process.env.PROJECTS_PROJECT_DB_TESTS === '1')(
       expect(byTitle.get('Second')?.goalId).toBe(phase1)
       expect(byTitle.get('Third')?.goalId).toBe(goals[1]!.id)
       expect(byTitle.get('No milestone')?.goalId).toBeNull()
+      expect(issues.every((issue) => issue.teamId === team.id)).toBe(true)
     })
   }
 )

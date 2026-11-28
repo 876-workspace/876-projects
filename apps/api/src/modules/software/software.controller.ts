@@ -3,8 +3,17 @@ import { projectSourceObservationSchema } from '@876/projects/contracts'
 import { observeProjectSource, listProjectSources } from './software.sources.js'
 import { reconcileDurably } from './software.obligation-service.js'
 
+import { prisma } from '../../db/index.js'
+import { getError } from '../../http/errors.js'
 import { sendProjectsResult } from '../../http/result.js'
 import { listForTarget } from '../delivery/delivery.decision-references.js'
+import * as projects from '../projects/index.js'
+import * as tenants from '../tenants/index.js'
+import {
+  canReadSharedScope,
+  getAccessibleProjectScope,
+  resolveProjectActor,
+} from './project-access.js'
 import {
   bindingBodySchema,
   changeTourQuerySchema,
@@ -23,7 +32,10 @@ import {
 import * as seed from './software.seed.js'
 import * as service from './software.service.js'
 import * as changeTour from './software.change-tour.js'
+import { actorFromRequest } from './knowledge.actor.js'
 import * as overviewService from './software.overview.js'
+import * as book from './software.book.js'
+import { requestModules } from '../../http/module-access.js'
 
 export async function list(req: Request, res: Response) {
   const params = projectParamsSchema.parse(req.params)
@@ -81,7 +93,8 @@ export async function seedStructuralMap(req: Request, res: Response) {
   const result = await seed.seedStructuralMap(
     params.organizationId,
     params.projectId,
-    body
+    body,
+    actorFromRequest(req, res)
   )
   return sendProjectsResult(
     res,
@@ -105,7 +118,8 @@ export async function detail(req: Request, res: Response) {
   const result = await service.detail(
     params.organizationId,
     params.projectId,
-    params.entityRef
+    params.entityRef,
+    actorFromRequest(req, res)
   )
   return sendProjectsResult(res, result)
 }
@@ -117,7 +131,8 @@ export async function relate(req: Request, res: Response) {
     params.organizationId,
     params.projectId,
     params.entityRef,
-    body
+    body,
+    actorFromRequest(req, res)
   )
   return sendProjectsResult(res, result, 201)
 }
@@ -177,7 +192,8 @@ export async function tour(req: Request, res: Response) {
     params.organizationId,
     params.projectId,
     query.issue,
-    query.run
+    query.run,
+    actorFromRequest(req, res)
   )
   return sendProjectsResult(res, result)
 }
@@ -226,15 +242,87 @@ export async function decisions(req: Request, res: Response) {
     (req.params.organizationId as string | undefined) ??
     (req.query.organizationId as string | undefined) ??
     ''
-  const entityId =
+  const projectRef = (req.params.projectId as string | undefined) ?? ''
+  const entityRef =
     (req.params.entityId as string | undefined) ??
     (req.params.entityRef as string | undefined) ??
     ''
+  let targetEntityId = entityRef
+  const tenant = organizationId
+    ? await tenants.resolveTenant(organizationId)
+    : null
+  if (projectRef) {
+    if (!tenant) {
+      return sendProjectsResult(res, {
+        data: null,
+        error: getError('projects/tenant-not-found'),
+      })
+    }
+    const project = await projects.resolveProject(tenant.id, projectRef)
+    if (!project) {
+      return sendProjectsResult(res, {
+        data: null,
+        error: getError('projects/project-not-found'),
+      })
+    }
+    const entity = await prisma.softwareEntity.findFirst({
+      where: {
+        tenantId: tenant.id,
+        projectId: project.id,
+        OR: [{ id: entityRef }, { key: entityRef }],
+      },
+      select: { id: true },
+    })
+    if (!entity) {
+      return sendProjectsResult(res, {
+        data: null,
+        error: getError('projects/software-entity-not-found'),
+      })
+    }
+    targetEntityId = entity.id
+  }
+  const result = await listForTarget(organizationId, {
+    targetType: 'software-entity',
+    targetId: targetEntityId,
+  })
+  if (result.error === null && tenant) {
+    const actor = await resolveProjectActor(req, res, tenant.id)
+    const scope = await getAccessibleProjectScope(tenant.id, actor)
+    if (!scope.unrestricted) {
+      const allowShared = canReadSharedScope(actor)
+      result.data = result.data.filter((item) =>
+        item.decision.projectId
+          ? scope.readableIds.has(item.decision.projectId)
+          : allowShared
+      )
+    }
+  }
+  return sendProjectsResult(res, result)
+}
+
+export async function catalogTree(req: Request, res: Response) {
+  const params = projectParamsSchema.parse(req.params)
   return sendProjectsResult(
     res,
-    await listForTarget(organizationId, {
-      targetType: 'software-entity',
-      targetId: entityId,
-    })
+    await book.catalog(
+      actorFromRequest(req, res),
+      params.organizationId,
+      params.projectId
+    )
+  )
+}
+
+export async function moduleBook(req: Request, res: Response) {
+  const params = entityParamsSchema.parse(req.params)
+  const modules = await requestModules(req)
+  return sendProjectsResult(
+    res,
+    await book.book(
+      actorFromRequest(req, res),
+      params.organizationId,
+      params.projectId,
+      params.entityRef,
+      { canReadPlans: modules?.includes('delivery') ?? false }
+    )
   )
 }

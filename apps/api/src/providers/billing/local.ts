@@ -1,6 +1,8 @@
-import { createHash, randomUUID } from 'node:crypto'
+import { generateId as generateCoreId } from '@876/projects/shared/core/lib/id/index'
+import { createHash } from 'node:crypto'
 import { z } from 'zod'
 import type { BillingProvider } from '@876/projects/providers'
+import { generateId } from '../../platform/ids.js'
 import { localSuccess, localFailure } from '../local-result.js'
 import { localInvoiceRepository as repository } from './local.repository.js'
 
@@ -65,10 +67,10 @@ const invoiceFetch: typeof fetch = async (url, init) => {
   const key = new Headers(init.headers).get('Idempotency-Key')
   if (!key) return fail('billing/invalid-request')
   const timestamp = Math.floor(Date.now() / 1000)
-  const invoiceId = `inv_${randomUUID()}`
+  const invoiceId = generateCoreId('invoice')
   const lines = input.lines.map((line, position) => ({
     object: 'invoice_line',
-    id: `il_${randomUUID()}`,
+    id: generateId('localInvoiceLine'),
     itemId: null,
     priceId: null,
     description: line.description ?? '',

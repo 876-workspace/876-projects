@@ -675,3 +675,72 @@ export const docsBulkPagesResultSchema = z.strictObject({
   missing: z.array(z.string()),
 })
 export type DocsBulkPagesResult = z.infer<typeof docsBulkPagesResultSchema>
+
+export const docsPageReadRecordSchema = z.strictObject({
+  object: z.literal('projects.docs-page-read'),
+  id: z.string(),
+  pageId: z.string(),
+  day: z.number().int().nonnegative(),
+  count: z.number().int().positive(),
+})
+export type DocsPageReadRecord = z.infer<typeof docsPageReadRecordSchema>
+
+export const docsPageReadPageSummarySchema = z.strictObject({
+  pageId: z.string(),
+  key: z.string(),
+  unitKey: z.string().nullable(),
+  unitKind: z.string().nullable(),
+  title: z.string(),
+  totalReads: z.number().int().nonnegative(),
+  uniqueReaders: z.number().int().nonnegative(),
+  lastReadDay: z.number().int().nullable(),
+})
+export type DocsPageReadPageSummary = z.infer<
+  typeof docsPageReadPageSummarySchema
+>
+
+export const docsPageReadKindSummarySchema = z.strictObject({
+  kind: z.string(),
+  pageCount: z.number().int().nonnegative(),
+  totalReads: z.number().int().nonnegative(),
+  uniqueReaders: z.number().int().nonnegative(),
+  lastReadDay: z.number().int().nullable(),
+  unread: z.boolean(),
+})
+export type DocsPageReadKindSummary = z.infer<
+  typeof docsPageReadKindSummarySchema
+>
+
+export const docsPageReadsSummarySchema = z.strictObject({
+  object: z.literal('projects.docs-page-reads'),
+  projectId: z.string(),
+  days: z.number().int().positive(),
+  sinceDay: z.number().int().nonnegative(),
+  untilDay: z.number().int().nonnegative(),
+  totalReads: z.number().int().nonnegative(),
+  uniqueReaders: z.number().int().nonnegative(),
+  byPage: z.array(docsPageReadPageSummarySchema),
+  byKind: z.array(docsPageReadKindSummarySchema),
+  unreadKinds: z.array(z.string()),
+  stoppedKinds: z.array(z.string()).default([]),
+})
+export type DocsPageReadsSummary = z.infer<typeof docsPageReadsSummarySchema>
+
+export const docsStopGeneratingInputSchema = z.strictObject({
+  kind: z.string().trim().min(1).max(100),
+  stop: z.boolean().default(true),
+})
+export type DocsStopGeneratingInput = z.input<
+  typeof docsStopGeneratingInputSchema
+>
+
+export const docsStopGeneratingResultSchema = z.strictObject({
+  object: z.literal('projects.docs-stopped-kinds'),
+  projectId: z.string(),
+  kind: z.string(),
+  stopped: z.boolean(),
+  stoppedKinds: z.array(z.string()),
+})
+export type DocsStopGeneratingResult = z.infer<
+  typeof docsStopGeneratingResultSchema
+>

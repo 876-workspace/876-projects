@@ -1,7 +1,13 @@
 import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
+import { createServer } from 'node:net'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import {
+  createFrameReader,
+  encodeFrame,
+  type DaemonRequest,
+} from '@876/projects/agent-daemon'
 
 import { runCli, type CliOutput } from './cli.js'
 import type { HostEnvironment } from './env.js'
@@ -136,6 +142,54 @@ describe('eight76 mcp', () => {
     expect(await runCli(['mcp', 'doctor'], env, doctorOut)).toBe(0)
     expect(doctorOut.lines.join('\n')).toContain('876 Projects MCP Doctor')
     expect(doctorOut.lines.join('\n')).toContain('Procedures verified:')
+    expect(doctorOut.lines.join('\n')).toContain('Worker headroom:')
+    const jsonOut = collector()
+    await runCli(['mcp', 'doctor', '--json'], env, jsonOut)
+    expect(JSON.parse(jsonOut.lines.join('\n'))).toHaveProperty('headroom')
+  })
+
+  it('calls daemon status only once in mcp doctor non-JSON mode and prints the fetched headroom', async () => {
+    const env = await emptyEnv()
+    const daemonDir = join(env.homeDir, '.876', 'daemon')
+    const socketPath = join(daemonDir, 'daemon.sock')
+    await mkdir(daemonDir, { recursive: true })
+    let statusCalls = 0
+    const server = createServer((socket) => {
+      const reader = createFrameReader((line) => {
+        const req = JSON.parse(line) as DaemonRequest
+        if (req.method === 'status') {
+          statusCalls += 1
+          socket.write(
+            encodeFrame({
+              id: req.id,
+              result: {
+                headroom: {
+                  workers: 2,
+                  maxWorkers: 4,
+                  availableMb: 2048,
+                },
+              },
+            })
+          )
+        }
+      })
+      socket.on('data', reader)
+    })
+    await new Promise<void>((resolve, reject) => {
+      server.once('error', reject)
+      server.listen(socketPath, resolve)
+    })
+    try {
+      vi.stubEnv('PROJECTS_DAEMON_DIR', '')
+      const doctorOut = collector()
+      expect(await runCli(['mcp', 'doctor'], env, doctorOut)).toBe(0)
+      expect(statusCalls).toBe(1)
+      expect(doctorOut.lines.join('\n')).toContain(
+        'Worker headroom: workers 2 of 4, 2048 MB available'
+      )
+    } finally {
+      await new Promise<void>((resolve) => server.close(() => resolve()))
+    }
   })
 
   it('stamps doctor output with runtime provenance', async () => {
@@ -218,7 +272,11 @@ describe('eight76 mcp', () => {
     expect(code).toBe(0)
     const parsed = JSON.parse(out.lines.join('\n'))
     expect(parsed.proposed).toEqual([
-      expect.objectContaining({ id: 'codex', harness: 'codex', confidence: 'high' }),
+      expect.objectContaining({
+        id: 'codex',
+        harness: 'codex',
+        confidence: 'high',
+      }),
     ])
   })
 
@@ -240,10 +298,14 @@ describe('eight76 mcp', () => {
 
     const relOut = collector()
     expect(await runCli(['release', '--help'], env, relOut)).toBe(0)
-    expect(relOut.lines.join('\n')).toContain('Usage: eight76 release status [unit]')
+    expect(relOut.lines.join('\n')).toContain(
+      'Usage: eight76 release status [unit]'
+    )
 
     const depOut = collector()
     expect(await runCli(['deploy', '--help'], env, depOut)).toBe(2)
-    expect(depOut.lines.join('\n')).toContain('eight76 deploy <unit> --env staging|production')
+    expect(depOut.lines.join('\n')).toContain(
+      'eight76 deploy <unit> --env staging|production'
+    )
   })
 })

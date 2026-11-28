@@ -22,7 +22,9 @@ model Repository {
   harnessSessions      HarnessSession[]
   softwareBindings     SoftwareBinding[]
   changes              RepositoryChange[]
+  knowledgeSources     KnowledgeSource[]
 
+  @@unique([tenantId, id])
   @@index([tenantId, name])
   @@map("projects_repositories")
 }
@@ -37,11 +39,12 @@ model ProjectRepository {
   updatedAt    BigInt @map("updated_at")
 
   tenant     Tenant     @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  project    Project    @relation(fields: [projectId], references: [id], onDelete: Cascade)
-  repository Repository @relation(fields: [repositoryId], references: [id], onDelete: Cascade)
+  project    Project    @relation(fields: [tenantId, projectId], references: [tenantId, id], onDelete: Cascade)
+  repository Repository @relation(fields: [tenantId, repositoryId], references: [tenantId, id], onDelete: Cascade)
 
   @@unique([projectId, repositoryId])
   @@index([tenantId, projectId])
+  @@index([tenantId, repositoryId])
   @@map("projects_project_repositories")
 }
 
@@ -88,12 +91,12 @@ model Run {
   updatedAt               BigInt   @map("updated_at")
 
   tenant             Tenant                   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  issue              Issue                    @relation(fields: [issueId], references: [id], onDelete: Cascade)
-  project            Project                  @relation(fields: [projectId], references: [id], onDelete: Cascade)
-  harnessSession     HarnessSession?          @relation(fields: [harnessSessionId], references: [id], onDelete: SetNull)
+  issue              Issue                    @relation(fields: [tenantId, issueId], references: [tenantId, id], onDelete: Cascade)
+  project            Project                  @relation(fields: [tenantId, projectId], references: [tenantId, id], onDelete: Cascade)
+  harnessSession     HarnessSession?          @relation(fields: [tenantId, harnessSessionId], references: [tenantId, id], onDelete: SetNull)
   steps              RunStep[]
   planAdoptions      RunPlanAdoption[]
-  plan               Plan?                    @relation(fields: [planId], references: [id], onDelete: Restrict)
+  plan               Plan?                    @relation(fields: [tenantId, planId], references: [tenantId, id], onDelete: Restrict)
   planRevision       PlanRevision?            @relation(fields: [planRevisionId, planId], references: [id, planId], onDelete: Restrict)
   briefs             Brief[]
   dependencies       RunDependency[]
@@ -111,28 +114,29 @@ model Run {
 
   @@unique([issueId, number])
   @@unique([tenantId, sourceRef])
-  @@index([tenantId, updatedAt])
   @@index([tenantId, waitExpectedUntil])
   @@index([tenantId, issueId])
   @@index([tenantId, projectId])
   @@index([tenantId, planId, planRevisionId])
   @@index([tenantId, harnessSessionId])
+  @@unique([tenantId, id])
+  @@index([planRevisionId, planId])
   @@map("projects_runs")
 }
 
 model RunCleanupReceipt {
   id        String  @id
   tenantId  String  @map("tenant_id")
-  runId     String  @unique @map("run_id")
+  runId     String  @map("run_id")
   steps     Json
   remaining Json    @default("[]")
   recovery  String?
   createdAt BigInt  @map("created_at")
   updatedAt BigInt  @map("updated_at")
 
-  run Run @relation(fields: [runId], references: [id], onDelete: Cascade)
+  run Run @relation(fields: [tenantId, runId], references: [tenantId, id], onDelete: Cascade)
 
-  @@index([tenantId, runId])
+  @@unique([tenantId, runId])
   @@map("projects_run_cleanup_receipts")
 }
 
@@ -143,10 +147,11 @@ model RunDispatchSupervisor {
   tenantId          String @map("tenant_id")
   leaseId           String @map("lease_id")
   expiresAt         BigInt @map("expires_at")
-  run               Run @relation(fields: [runId], references: [id], onDelete: Cascade)
+  run               Run @relation(fields: [tenantId, runId], references: [tenantId, id], onDelete: Cascade)
 
   @@id([runId, parentExecutionId])
   @@index([tenantId, expiresAt])
+  @@index([tenantId, runId])
   @@map("projects_run_dispatch_supervisors")
 }
 
@@ -172,11 +177,12 @@ model RunDispatchItem {
   createdAt         BigInt @map("created_at")
   updatedAt         BigInt @map("updated_at")
   tenant            Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  run               Run @relation(fields: [runId], references: [id], onDelete: Cascade)
+  run               Run @relation(fields: [tenantId, runId], references: [tenantId, id], onDelete: Cascade)
   attempts          RunDispatchAttempt[]
 
   @@unique([runId, taskId])
   @@index([tenantId, runId, state, priority])
+  @@unique([tenantId, id])
   @@map("projects_run_dispatch_items")
 }
 
@@ -205,7 +211,7 @@ model RunDispatchAttempt {
   summary        String?
   finishedAt     BigInt? @map("finished_at")
   tenant         Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  item           RunDispatchItem @relation(fields: [itemId], references: [id], onDelete: Cascade)
+  item           RunDispatchItem @relation(fields: [tenantId, itemId], references: [tenantId, id], onDelete: Cascade)
 
   @@unique([itemId, attemptNumber])
   @@index([tenantId, itemId])
@@ -231,7 +237,7 @@ model RunStep {
   updatedAt           BigInt  @map("updated_at")
 
   tenant        Tenant         @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  run           Run            @relation(fields: [runId], references: [id], onDelete: Cascade)
+  run           Run            @relation(fields: [tenantId, runId], references: [tenantId, id], onDelete: Cascade)
   briefs        Brief[]
   decisions     Decision[]
   executions    Execution[]
@@ -240,6 +246,7 @@ model RunStep {
   @@unique([runId, key])
   @@unique([tenantId, sourceRef])
   @@index([tenantId, runId])
+  @@unique([tenantId, id])
   @@map("projects_run_steps")
 }
 
@@ -276,23 +283,27 @@ model RunTask {
   updatedAt            BigInt  @map("updated_at")
 
   tenant           Tenant           @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  plan             Plan?            @relation(fields: [planId], references: [id], onDelete: Restrict)
-  project          Project          @relation(fields: [projectId], references: [id], onDelete: Cascade)
-  issue            Issue            @relation(fields: [issueId], references: [id], onDelete: Cascade)
-  parent           RunTask?         @relation("RunTaskTree", fields: [parentTaskId], references: [id], onDelete: SetNull)
+  plan             Plan?            @relation(fields: [tenantId, planId], references: [tenantId, id], onDelete: Restrict)
+  project          Project          @relation(fields: [tenantId, projectId], references: [tenantId, id], onDelete: Cascade)
+  issue            Issue            @relation(fields: [tenantId, issueId], references: [tenantId, id], onDelete: Cascade)
+  parent           RunTask?         @relation("RunTaskTree", fields: [tenantId, parentTaskId], references: [tenantId, id], onDelete: SetNull)
   children         RunTask[]        @relation("RunTaskTree")
   attempts         RunTaskAttempt[]
   workerExecutions Execution[]      @relation("TaskWorkers")
   // M6: plan pins reference Docs pages by id. No DB relation: pins are
   // validated in service code and nulled when Docs cut over from Wiki.
-  creator          Execution?       @relation("TaskCreator", fields: [createdByExecutionId], references: [id], onDelete: SetNull)
-  assignee         Execution?       @relation("TaskAssignee", fields: [assignedExecutionId], references: [id], onDelete: SetNull)
+  creator          Execution?       @relation("TaskCreator", fields: [tenantId, createdByExecutionId], references: [tenantId, id], onDelete: SetNull)
+  assignee         Execution?       @relation("TaskAssignee", fields: [tenantId, assignedExecutionId], references: [tenantId, id], onDelete: SetNull)
   findingRemediations FindingRemediation[]
 
   @@unique([tenantId, issueId, key])
   @@unique([tenantId, sourceRef])
   @@index([tenantId, projectId, issueId, status, position])
   @@index([tenantId, assignedExecutionId])
+  @@unique([tenantId, id])
+  @@index([tenantId, createdByExecutionId])
+  @@index([tenantId, parentTaskId])
+  @@index([tenantId, planId])
   @@map("projects_run_tasks")
 }
 
@@ -312,9 +323,9 @@ model RunTaskAttempt {
   updatedAt     BigInt  @map("updated_at")
 
   tenant    Tenant     @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  task      RunTask    @relation(fields: [taskId], references: [id], onDelete: Cascade)
-  run       Run        @relation(fields: [runId], references: [id], onDelete: Cascade)
-  execution Execution? @relation(fields: [executionId], references: [id], onDelete: SetNull)
+  task      RunTask    @relation(fields: [tenantId, taskId], references: [tenantId, id], onDelete: Cascade)
+  run       Run        @relation(fields: [tenantId, runId], references: [tenantId, id], onDelete: Cascade)
+  execution Execution? @relation(fields: [tenantId, executionId], references: [tenantId, id], onDelete: SetNull)
 
   @@unique([tenantId, sourceRef])
   @@unique([tenantId, taskId, runId, attemptNumber], map: "projects_run_task_attempt_number_key")
@@ -324,11 +335,12 @@ model RunTaskAttempt {
   @@map("projects_run_task_attempts")
 }
 
+/// One top-level Brief per phase (phase_id, across every Run), enforced by the partial unique index projects_briefs_phase_root_key in migration 20261124120000_knowledge_data_model; child Briefs carry parentBriefId. A Run does not own the Brief: attempts (Executions) carry their Run, and run_id is where the Brief is placed now.
 model Brief {
   kind                  String   @default("implementation")
   id                    String   @id
   tenantId              String   @map("tenant_id")
-  runId                 String   @map("run_id")
+  runId                 String?  @map("run_id")
   phaseId               String?  @map("phase_id")
   stepId                String?  @map("step_id")
   key                   String
@@ -348,32 +360,32 @@ model Brief {
   snapshot              Json?
   authorExecutionId     String?  @map("author_execution_id") // orchestrator execution that wrote this brief
   authorUserId          String?  @map("author_user_id") // human author when origin is manual
-  predecessorBriefId    String?  @map("predecessor_brief_id")
-  lineageKind           String?  @map("lineage_kind")
-  continuationReason    String?  @map("continuation_reason")
+  currentRevision       Int      @default(1) @map("current_revision")
   issuedAt              BigInt?  @map("issued_at")
   closedAt              BigInt?  @map("closed_at")
   createdAt             BigInt   @map("created_at")
   updatedAt             BigInt   @map("updated_at")
 
   tenant          Tenant         @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  run             Run            @relation(fields: [runId], references: [id], onDelete: Cascade)
-  step            RunStep?       @relation(fields: [stepId], references: [id], onDelete: SetNull)
-  phase           PlanPhase?     @relation(fields: [phaseId], references: [id], onDelete: SetNull)
-  authorExecution Execution?     @relation("BriefAuthor", fields: [authorExecutionId], references: [id], onDelete: SetNull)
-  predecessor     Brief?         @relation("BriefLineage", fields: [predecessorBriefId], references: [id], onDelete: SetNull)
-  successors      Brief[]        @relation("BriefLineage")
-  parent          Brief?         @relation("BriefComposition", fields: [parentBriefId], references: [id], onDelete: SetNull)
+  run             Run?           @relation(fields: [tenantId, runId], references: [tenantId, id], onDelete: Cascade)
+  step            RunStep?       @relation(fields: [tenantId, stepId], references: [tenantId, id], onDelete: SetNull)
+  phase           PlanPhase?     @relation(fields: [tenantId, phaseId], references: [tenantId, id], onDelete: SetNull)
+  authorExecution Execution?     @relation("BriefAuthor", fields: [tenantId, authorExecutionId], references: [tenantId, id], onDelete: SetNull)
+  revisions       BriefRevision[]
+  notes           PhaseNote[]
+  parent          Brief?         @relation("BriefComposition", fields: [tenantId, parentBriefId], references: [tenantId, id], onDelete: SetNull)
   children        Brief[]        @relation("BriefComposition")
   executions      Execution[]
   verifications   Verification[]
+  delegationTokens DelegationToken[]
 
+  @@unique([tenantId, id])
   @@unique([runId, key])
   @@index([tenantId, runId])
   @@index([tenantId, phaseId, createdAt])
   @@index([tenantId, authorExecutionId])
-  @@index([tenantId, predecessorBriefId])
   @@index([tenantId, parentBriefId])
+  @@index([tenantId, stepId])
   @@map("projects_briefs")
 }
 
@@ -388,14 +400,14 @@ model RunDependency {
   createdAt BigInt @map("created_at")
 
   tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  run    Run    @relation(fields: [runId], references: [id], onDelete: Cascade)
+  run    Run    @relation(fields: [tenantId, runId], references: [tenantId, id], onDelete: Cascade)
 
   @@unique([runId, fromType, fromId, toType, toId])
   @@index([tenantId, runId])
   @@map("projects_run_dependencies")
 }
 
-/// number is unique per plan_id (or per project_id when plan_id is null); enforced by partial unique indexes in migration 20261109130000_decision_records.
+/// Project numbers are immutable. The old plan number is only a lookup alias.
 model Decision {
   id                   String  @id
   tenantId             String  @map("tenant_id")
@@ -407,16 +419,15 @@ model Decision {
   kind                 String  @default("decision")
   createdByUserId      String? @map("created_by_user_id")
   createdByExecutionId String? @map("created_by_execution_id")
-  decisionMarkdown     String  @map("decision_markdown")
-  rationaleMarkdown    String  @default("") @map("rationale_markdown")
+  bodyMarkdown         String  @map("body_markdown")
   status               String  @default("proposed")
   supersededById       String? @map("superseded_by_id")
   projectId            String? @map("project_id")
   number               Int?
-  contextMarkdown      String  @default("") @map("context_markdown")
+  legacyPlanNumber     Int?    @map("legacy_plan_number")
+  category             String?
   alternatives         Json    @default("[]")
   consequencesMarkdown String  @default("") @map("consequences_markdown")
-  verificationMarkdown String  @default("") @map("verification_markdown")
   decidedAt            BigInt? @map("decided_at")
   decidedByUserId      String? @map("decided_by_user_id")
   decidedByExecutionId String? @map("decided_by_execution_id")
@@ -427,19 +438,24 @@ model Decision {
   updatedAt            BigInt  @map("updated_at")
 
   tenant       Tenant              @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  run          Run?                @relation(fields: [runId], references: [id], onDelete: Cascade)
-  plan         Plan?               @relation(fields: [planId], references: [id], onDelete: SetNull)
-  phase        PlanPhase?          @relation(fields: [phaseId], references: [id], onDelete: SetNull)
-  step         RunStep?            @relation(fields: [stepId], references: [id], onDelete: SetNull)
-  supersededBy Decision?           @relation("DecisionSupersede", fields: [supersededById], references: [id], onDelete: SetNull)
+  run          Run?                @relation(fields: [tenantId, runId], references: [tenantId, id], onDelete: Cascade)
+  plan         Plan?               @relation(fields: [tenantId, planId], references: [tenantId, id], onDelete: SetNull)
+  phase        PlanPhase?          @relation(fields: [tenantId, phaseId], references: [tenantId, id], onDelete: SetNull)
+  step         RunStep?            @relation(fields: [tenantId, stepId], references: [tenantId, id], onDelete: SetNull)
+  supersededBy Decision?           @relation("DecisionSupersede", fields: [tenantId, supersededById], references: [tenantId, id], onDelete: SetNull)
   supersedes   Decision[]          @relation("DecisionSupersede")
   revisions    DecisionRevision[]
   references   DecisionReference[]
+  statements   SoftwareStatement[]
 
+  @@unique([tenantId, id])
+  @@unique([tenantId, projectId, number], map: "projects_decisions_project_number_key")
   @@index([tenantId, runId])
   @@index([tenantId, planId])
   @@index([tenantId, phaseId])
   @@index([tenantId, projectId, status])
+  @@index([tenantId, stepId])
+  @@index([tenantId, supersededById])
   @@map("projects_decisions")
 }
 
@@ -450,19 +466,16 @@ model DecisionRevision {
   decisionId           String  @map("decision_id")
   revision             Int
   title                String
-  decisionMarkdown     String  @map("decision_markdown")
-  rationaleMarkdown    String  @map("rationale_markdown")
-  contextMarkdown      String  @map("context_markdown")
+  bodyMarkdown         String  @map("body_markdown")
   alternatives         Json
   consequencesMarkdown String  @map("consequences_markdown")
-  verificationMarkdown String  @map("verification_markdown")
   note                 String?
   createdByUserId      String? @map("created_by_user_id")
   createdByExecutionId String? @map("created_by_execution_id")
   createdAt            BigInt  @map("created_at")
 
   tenant   Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  decision Decision @relation(fields: [decisionId], references: [id], onDelete: Cascade)
+  decision Decision @relation(fields: [tenantId, decisionId], references: [tenantId, id], onDelete: Cascade)
 
   @@unique([decisionId, revision])
   @@index([tenantId, decisionId])
@@ -486,10 +499,11 @@ model DecisionReference {
   createdAt            BigInt  @map("created_at")
 
   tenant   Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  decision Decision @relation(fields: [decisionId], references: [id], onDelete: Cascade)
+  decision Decision @relation(fields: [tenantId, decisionId], references: [tenantId, id], onDelete: Cascade)
 
   @@unique([decisionId, targetType, targetId, targetBlockId, relation])
   @@index([tenantId, targetType, targetId])
+  @@index([tenantId, decisionId])
   @@map("projects_decision_references")
 }
 
@@ -512,7 +526,7 @@ model Execution {
   taskId                String? @map("task_id")
   stepId                String? @map("step_id")
   briefId               String? @map("brief_id")
-  briefContentHash      String? @map("brief_content_hash")
+  briefRevisionId       String? @map("brief_revision_id")
   briefSnapshot         Json?   @map("brief_snapshot")
   parentExecutionId     String? @map("parent_execution_id")
   delegationDepth       Int     @default(0) @map("delegation_depth")
@@ -562,15 +576,16 @@ model Execution {
   updatedAt                 BigInt  @map("updated_at")
 
   tenant             Tenant                    @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  run                Run                       @relation(fields: [runId], references: [id], onDelete: Cascade)
-  assignedIssue      Issue?                    @relation("ExecutionAssignedIssue", fields: [assignedIssueId], references: [id], onDelete: SetNull)
-  task               RunTask?                  @relation("TaskWorkers", fields: [taskId], references: [id], onDelete: SetNull)
-  step               RunStep?                  @relation(fields: [stepId], references: [id], onDelete: SetNull)
-  brief              Brief?                    @relation(fields: [briefId], references: [id], onDelete: SetNull)
-  harnessSession     HarnessSession?           @relation(fields: [harnessSessionId], references: [id], onDelete: SetNull)
-  parent             Execution?                @relation("ExecutionTree", fields: [parentExecutionId], references: [id], onDelete: SetNull)
+  run                Run                       @relation(fields: [tenantId, runId], references: [tenantId, id], onDelete: Cascade)
+  assignedIssue      Issue?                    @relation("ExecutionAssignedIssue", fields: [tenantId, assignedIssueId], references: [tenantId, id], onDelete: SetNull)
+  task               RunTask?                  @relation("TaskWorkers", fields: [tenantId, taskId], references: [tenantId, id], onDelete: SetNull)
+  step               RunStep?                  @relation(fields: [tenantId, stepId], references: [tenantId, id], onDelete: SetNull)
+  brief              Brief?                    @relation(fields: [tenantId, briefId], references: [tenantId, id], onDelete: SetNull)
+  briefRevision      BriefRevision?            @relation(fields: [tenantId, briefRevisionId], references: [tenantId, id], onDelete: SetNull)
+  harnessSession     HarnessSession?           @relation(fields: [tenantId, harnessSessionId], references: [tenantId, id], onDelete: SetNull)
+  parent             Execution?                @relation("ExecutionTree", fields: [tenantId, parentExecutionId], references: [tenantId, id], onDelete: SetNull)
   children           Execution[]               @relation("ExecutionTree")
-  continuationOf     Execution?                @relation("ExecutionContinuation", fields: [continuationOfExecutionId], references: [id], onDelete: SetNull)
+  continuationOf     Execution?                @relation("ExecutionContinuation", fields: [tenantId, continuationOfExecutionId], references: [tenantId, id], onDelete: SetNull)
   continuations      Execution[]               @relation("ExecutionContinuation")
   reports            ExecutionReport[]
   developmentLinks   WorkItemDevelopmentLink[]
@@ -599,14 +614,22 @@ model Execution {
   @@index([tenantId, taskId])
   @@index([tenantId, runId])
   @@index([tenantId, briefId])
+  @@index([tenantId, briefRevisionId])
   @@index([tenantId, harnessSessionId])
   @@index([tenantId, canonicalModelKey])
   @@index([tenantId, nativeRef])
+  @@unique([tenantId, id])
+  @@index([tenantId, assignedIssueId])
+  @@index([tenantId, continuationOfExecutionId])
+  @@index([tenantId, parentExecutionId])
+  @@index([tenantId, stepId])
   @@map("projects_executions")
 }
 
 // Immutable launch intent and resolution; credentials are never stored here.
 model ExecutionLaunchProvenance {
+  tenantId String @map("tenant_id")
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   executionId            String  @id @map("execution_id")
   launchSource           String  @map("launch_source")
   requestedHarness       String? @map("requested_harness")
@@ -620,8 +643,9 @@ model ExecutionLaunchProvenance {
   taskId                 String? @map("task_id")
   briefId                String? @map("brief_id")
 
-  execution Execution @relation(fields: [executionId], references: [id], onDelete: Cascade)
+  execution Execution @relation(fields: [tenantId, executionId], references: [tenantId, id], onDelete: Cascade)
 
+  @@unique([tenantId, executionId])
   @@map("projects_execution_launch_provenance")
 }
 
@@ -653,10 +677,12 @@ model ExecutionRuntimeBinding {
   machineId         String? @map("machine_id")
   heartbeatAt       BigInt? @map("heartbeat_at")
 
-  execution Execution @relation(fields: [executionId], references: [id], onDelete: Cascade)
+  execution Execution @relation(fields: [tenantId, executionId], references: [tenantId, id], onDelete: Cascade)
   machine   Machine?  @relation(fields: [tenantId, machineId], references: [tenantId, id], onDelete: Restrict)
 
   @@index([runtimeStatus, heartbeatAt])
+  @@index([tenantId, machineId])
+  @@unique([tenantId, executionId])
   @@map("projects_execution_runtime_bindings")
 }
 
@@ -666,6 +692,8 @@ model DelegationToken {
   executionId          String  @map("execution_id")
   runId                String  @map("run_id")
   projectId            String  @map("project_id")
+  briefId              String? @map("brief_id")
+  phaseId              String? @map("phase_id")
   issueIds             Json    @map("issue_ids")
   readIssueIds         Json    @default("[]") @map("read_issue_ids")
   extraIssueGrants     Json    @default("[]") @map("extra_issue_grants")
@@ -678,12 +706,18 @@ model DelegationToken {
   revokedAt            BigInt? @map("revoked_at")
   createdAt            BigInt  @map("created_at")
 
-  tenant    Tenant    @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  execution Execution @relation(fields: [executionId], references: [id], onDelete: Cascade)
+  tenant    Tenant     @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  execution Execution  @relation(fields: [tenantId, executionId], references: [tenantId, id], onDelete: Cascade)
+  // Composite tenant keys; the delete trigger in migration 20261125060000
+  // revokes a token before its Brief or phase goes, so SET NULL never widens it.
+  brief     Brief?     @relation(fields: [tenantId, briefId], references: [tenantId, id], onDelete: SetNull)
+  phase     PlanPhase? @relation(fields: [tenantId, phaseId], references: [tenantId, id], onDelete: SetNull)
 
   @@unique([tenantId, tokenHash])
   @@unique([tenantId, sourceRef])
   @@index([tenantId, executionId])
+  @@index([tenantId, briefId])
+  @@index([tenantId, phaseId])
   @@map("projects_delegation_tokens")
 }
 
@@ -722,7 +756,7 @@ model DelegationClaim {
   expiresAt            BigInt @map("expires_at")
   consumedAt           BigInt? @map("consumed_at")
 
-  execution Execution @relation(fields: [executionId], references: [id], onDelete: Cascade)
+  execution Execution @relation(fields: [tenantId, executionId], references: [tenantId, id], onDelete: Cascade)
 
   @@index([tenantId, executionId])
   @@map("projects_delegation_claims")
@@ -744,12 +778,14 @@ model RunPlanAdoption {
   adoptedAt            BigInt  @map("adopted_at")
 
   tenant       Tenant       @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  run          Run          @relation(fields: [runId], references: [id], onDelete: Cascade)
-  plan         Plan         @relation(fields: [planId], references: [id], onDelete: Restrict)
+  run          Run          @relation(fields: [tenantId, runId], references: [tenantId, id], onDelete: Cascade)
+  plan         Plan         @relation(fields: [tenantId, planId], references: [tenantId, id], onDelete: Restrict)
   planRevision PlanRevision @relation(fields: [planRevisionId, planId], references: [id, planId], onDelete: Restrict)
 
   @@unique([runId, sequence], map: "projects_run_plan_adoptions_run_sequence_key")
   @@index([tenantId, runId, sequence], map: "projects_run_plan_adoptions_tenant_run_sequence_idx")
+  @@index([tenantId, planId])
+  @@index([planRevisionId, planId])
   @@map("projects_run_plan_adoptions")
 }
 
@@ -783,7 +819,7 @@ model GoalReconciliationMapping {
 model ExecutionUsage {
   id                 String   @id
   tenantId           String   @map("tenant_id")
-  executionId        String   @unique @map("execution_id")
+  executionId        String   @map("execution_id")
   inputTokens        Int?     @map("input_tokens")
   cachedInputTokens  Int?     @map("cached_input_tokens")
   outputTokens       Int?     @map("output_tokens")
@@ -802,8 +838,9 @@ model ExecutionUsage {
   updatedAt          BigInt   @map("updated_at")
 
   tenant    Tenant    @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  execution Execution @relation(fields: [executionId], references: [id], onDelete: Cascade)
+  execution Execution @relation(fields: [tenantId, executionId], references: [tenantId, id], onDelete: Cascade)
 
+  @@unique([tenantId, executionId])
   @@map("projects_execution_usage")
 }
 
@@ -871,6 +908,7 @@ model Account {
   @@unique([tenantId, accountRef])
   @@index([tenantId, providerKey])
   @@index([tenantId, ownerUserId])
+  @@unique([tenantId, id])
   @@map("projects_accounts")
 }
 
@@ -888,12 +926,11 @@ model AccountInstance {
   updatedAt      BigInt  @map("updated_at")
 
   tenant  Tenant  @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  account Account @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  account Account @relation(fields: [tenantId, accountId], references: [tenantId, id], onDelete: Cascade)
   machine Machine @relation(fields: [tenantId, machineId], references: [tenantId, id], onDelete: Cascade, map: "projects_account_instances_machine_fkey")
 
   @@unique([tenantId, machineId, harnessKey, configLocation], map: "projects_account_instances_machine_harness_config_key")
   @@index([tenantId, accountId])
-  @@index([tenantId, machineId])
   @@map("projects_account_instances")
 }
 
@@ -930,7 +967,7 @@ model AiPlan {
   updatedAt               BigInt   @map("updated_at")
 
   tenant        Tenant         @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  supersedes    AiPlan?        @relation("AiPlanSupersession", fields: [supersedesPlanId], references: [id], onDelete: SetNull)
+  supersedes    AiPlan?        @relation("AiPlanSupersession", fields: [tenantId, supersedesPlanId], references: [tenantId, id], onDelete: SetNull)
   supersededBy  AiPlan[]       @relation("AiPlanSupersession")
   aliases       AiPlanAlias[]
   subscriptions Subscription[]
@@ -938,6 +975,8 @@ model AiPlan {
   @@unique([tenantId, providerKey, key])
   @@index([tenantId, providerKey, status])
   @@index([supersedesPlanId])
+  @@unique([tenantId, id])
+  @@index([tenantId, supersedesPlanId])
   @@map("projects_ai_plans")
 }
 
@@ -952,10 +991,11 @@ model AiPlanAlias {
   createdAt BigInt @map("created_at")
 
   tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  plan   AiPlan @relation(fields: [planId], references: [id], onDelete: Cascade)
+  plan   AiPlan @relation(fields: [tenantId, planId], references: [tenantId, id], onDelete: Cascade)
 
   @@unique([planId, aliasKey])
   @@index([tenantId, aliasKey])
+  @@index([tenantId, planId])
   @@map("projects_ai_plan_aliases")
 }
 
@@ -980,12 +1020,13 @@ model Subscription {
   updatedAt   BigInt  @map("updated_at")
 
   tenant  Tenant                @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  account Account               @relation(fields: [accountId], references: [id], onDelete: Cascade)
-  plan    AiPlan                @relation(fields: [planId], references: [id], onDelete: Restrict)
+  account Account               @relation(fields: [tenantId, accountId], references: [tenantId, id], onDelete: Cascade)
+  plan    AiPlan                @relation(fields: [tenantId, planId], references: [tenantId, id], onDelete: Restrict)
   history SubscriptionHistory[]
 
   @@index([tenantId, accountId])
   @@index([tenantId, planId])
+  @@unique([tenantId, id])
   @@map("projects_subscriptions")
 }
 
@@ -1010,7 +1051,7 @@ model SubscriptionHistory {
   changedAt      BigInt  @map("changed_at")
 
   tenant       Tenant       @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  subscription Subscription @relation(fields: [subscriptionId], references: [id], onDelete: Cascade)
+  subscription Subscription @relation(fields: [tenantId, subscriptionId], references: [tenantId, id], onDelete: Cascade)
 
   @@unique([subscriptionId, revision])
   @@index([tenantId, subscriptionId])
@@ -1053,6 +1094,7 @@ model AgentLimitSnapshot {
   @@unique([tenantId, harnessKey, accountRef, bucket, windowKind, scopeModel], map: "projects_agent_limit_snapshots_account_bucket_window_key")
   @@index([tenantId, harnessKey, observedAt])
   @@index([tenantId, accountRef])
+  @@index([tenantId, observedOnMachineId])
   @@map("projects_agent_limit_snapshots")
 }
 
@@ -1077,14 +1119,16 @@ model ExecutionReport {
   updatedAt          BigInt  @map("updated_at")
 
   tenant       Tenant            @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  execution    Execution         @relation(fields: [executionId], references: [id], onDelete: Cascade)
-  supersedes   ExecutionReport?  @relation("ExecutionReportSupersession", fields: [supersedesReportId], references: [id], onDelete: SetNull)
+  execution    Execution         @relation(fields: [tenantId, executionId], references: [tenantId, id], onDelete: Cascade)
+  supersedes   ExecutionReport?  @relation("ExecutionReportSupersession", fields: [tenantId, supersedesReportId], references: [tenantId, id], onDelete: SetNull)
   supersededBy ExecutionReport[] @relation("ExecutionReportSupersession")
 
   @@unique([executionId, sequence])
   @@unique([executionId, sourceRef])
   @@index([tenantId, executionId])
   @@index([tenantId, submittedAt])
+  @@unique([tenantId, id])
+  @@index([tenantId, supersedesReportId])
   @@map("projects_execution_reports")
 }
 
@@ -1157,15 +1201,18 @@ model Verification {
   updatedAt          BigInt  @map("updated_at")
 
   tenant    Tenant     @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  run       Run?       @relation(fields: [runId], references: [id], onDelete: Cascade)
-  step      RunStep?   @relation(fields: [stepId], references: [id], onDelete: SetNull)
-  brief     Brief?     @relation(fields: [briefId], references: [id], onDelete: SetNull)
-  execution Execution? @relation(fields: [executionId], references: [id], onDelete: SetNull)
+  run       Run?       @relation(fields: [tenantId, runId], references: [tenantId, id], onDelete: Cascade)
+  step      RunStep?   @relation(fields: [tenantId, stepId], references: [tenantId, id], onDelete: SetNull)
+  brief     Brief?     @relation(fields: [tenantId, briefId], references: [tenantId, id], onDelete: SetNull)
+  execution Execution? @relation(fields: [tenantId, executionId], references: [tenantId, id], onDelete: SetNull)
   findingRemediations FindingRemediation[]
 
-  @@index([tenantId, runId])
+  @@unique([tenantId, id])
   @@index([tenantId, runId, fingerprint])
   @@index([tenantId, subjectType, subjectId, kind, createdAt])
+  @@index([tenantId, briefId])
+  @@index([tenantId, executionId])
+  @@index([tenantId, stepId])
   @@map("projects_verifications")
 }
 
@@ -1183,7 +1230,7 @@ model IssueAcceptanceCriterion {
   updatedAt             BigInt  @map("updated_at")
 
   tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  issue  Issue  @relation(fields: [issueId], references: [id], onDelete: Cascade)
+  issue  Issue  @relation(fields: [tenantId, issueId], references: [tenantId, id], onDelete: Cascade)
 
   @@index([tenantId, issueId])
   @@map("projects_acceptance_criteria")
@@ -1201,14 +1248,13 @@ model OrganizationModule {
   tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
 
   @@unique([tenantId, module])
-  @@index([tenantId])
   @@map("projects_organization_modules")
 }
 
 model ProjectDevelopmentPolicy {
   id                        String  @id
   tenantId                  String  @map("tenant_id")
-  projectId                 String  @unique @map("project_id")
+  projectId                 String  @map("project_id")
   closePolicy               String  @default("on-run-complete") @map("close_policy")
   startedStateId            String? @map("started_state_id")
   completedStateId          String? @map("completed_state_id")
@@ -1243,9 +1289,10 @@ model ProjectDevelopmentPolicy {
   updatedAt                 BigInt  @map("updated_at")
 
   tenant  Tenant  @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  project Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  project Project @relation(fields: [tenantId, projectId], references: [tenantId, id], onDelete: Cascade)
 
   @@index([tenantId, trackingMode])
+  @@unique([tenantId, projectId])
   @@map("projects_project_development_policies")
 }
 
@@ -1280,14 +1327,17 @@ model HarnessSession {
   runs           Run[]
   transcripts    AgentTranscript[]
   traceArtifacts AgentTraceArtifact[]
-  project        Project?             @relation(fields: [projectId], references: [id], onDelete: Restrict)
-  repository     Repository?          @relation(fields: [repositoryId], references: [id], onDelete: SetNull)
-  parent         HarnessSession?      @relation("SessionTree", fields: [parentSessionId], references: [id], onDelete: SetNull)
+  project        Project?             @relation(fields: [tenantId, projectId], references: [tenantId, id], onDelete: Restrict)
+  repository     Repository?          @relation(fields: [tenantId, repositoryId], references: [tenantId, id], onDelete: SetNull)
+  parent         HarnessSession?      @relation("SessionTree", fields: [tenantId, parentSessionId], references: [tenantId, id], onDelete: SetNull)
   children       HarnessSession[]     @relation("SessionTree")
 
   @@unique([tenantId, sourceRef])
   @@index([tenantId, status, lastSeenAt])
   @@index([tenantId, projectId])
+  @@unique([tenantId, id])
+  @@index([tenantId, parentSessionId])
+  @@index([tenantId, repositoryId])
   @@map("projects_harness_sessions")
 }
 
@@ -1326,15 +1376,16 @@ model AgentTranscript {
   updatedAt              BigInt  @map("updated_at")
 
   tenant         Tenant                   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  harnessSession HarnessSession?          @relation(fields: [harnessSessionId], references: [id], onDelete: SetNull)
-  execution      Execution?               @relation(fields: [executionId], references: [id], onDelete: SetNull)
-  run            Run?                     @relation(fields: [runId], references: [id], onDelete: SetNull)
+  harnessSession HarnessSession?          @relation(fields: [tenantId, harnessSessionId], references: [tenantId, id], onDelete: SetNull)
+  execution      Execution?               @relation(fields: [tenantId, executionId], references: [tenantId, id], onDelete: SetNull)
+  run            Run?                     @relation(fields: [tenantId, runId], references: [tenantId, id], onDelete: SetNull)
   segments       AgentTranscriptSegment[]
 
   @@unique([tenantId, harnessSessionId, captureKey])
   @@index([tenantId, runId])
   @@index([tenantId, executionId])
-  @@index([tenantId, captureStatus, updatedAt])
+  @@index([tenantId, captureStatus])
+  @@unique([tenantId, id])
   @@map("projects_agent_transcripts")
 }
 
@@ -1352,13 +1403,14 @@ model AgentTranscriptSegment {
   updatedAt    BigInt  @map("updated_at")
 
   tenant     Tenant          @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  transcript AgentTranscript @relation(fields: [transcriptId], references: [id], onDelete: Cascade)
-  run        Run             @relation(fields: [runId], references: [id], onDelete: Cascade)
-  execution  Execution?      @relation(fields: [executionId], references: [id], onDelete: SetNull)
+  transcript AgentTranscript @relation(fields: [tenantId, transcriptId], references: [tenantId, id], onDelete: Cascade)
+  run        Run             @relation(fields: [tenantId, runId], references: [tenantId, id], onDelete: Cascade)
+  execution  Execution?      @relation(fields: [tenantId, executionId], references: [tenantId, id], onDelete: SetNull)
 
   @@unique([transcriptId, runId, executionId])
   @@index([tenantId, runId, startedAt])
   @@index([tenantId, executionId])
+  @@index([tenantId, transcriptId])
   @@map("projects_agent_transcript_segments")
 }
 
@@ -1391,14 +1443,14 @@ model AgentTraceArtifact {
   updatedAt              BigInt  @map("updated_at")
 
   tenant         Tenant          @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  harnessSession HarnessSession? @relation(fields: [harnessSessionId], references: [id], onDelete: SetNull)
-  execution      Execution?      @relation(fields: [executionId], references: [id], onDelete: SetNull)
-  run            Run?            @relation(fields: [runId], references: [id], onDelete: SetNull)
+  harnessSession HarnessSession? @relation(fields: [tenantId, harnessSessionId], references: [tenantId, id], onDelete: SetNull)
+  execution      Execution?      @relation(fields: [tenantId, executionId], references: [tenantId, id], onDelete: SetNull)
+  run            Run?            @relation(fields: [tenantId, runId], references: [tenantId, id], onDelete: SetNull)
 
   @@unique([tenantId, harnessSessionId, captureKey])
   @@index([tenantId, runId])
   @@index([tenantId, executionId])
-  @@index([tenantId, captureStatus, updatedAt])
+  @@index([tenantId, captureStatus])
   @@map("projects_agent_trace_artifacts")
 }
 
@@ -1421,13 +1473,13 @@ model AgentRouteHealth {
   updatedAt             BigInt  @map("updated_at")
 
   tenant              Tenant     @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  observedByExecution Execution? @relation("ExecutionObservedRouteHealth", fields: [observedByExecutionId], references: [id], onDelete: SetNull)
+  observedByExecution Execution? @relation("ExecutionObservedRouteHealth", fields: [tenantId, observedByExecutionId], references: [tenantId, id], onDelete: SetNull)
 
   @@unique([tenantId, scopeKey])
   @@index([tenantId, status, resetAt])
-  @@index([tenantId, harnessKey])
   @@index([tenantId, harnessKey, accountRef, bucket], map: "projects_agent_route_health_account_bucket_idx")
   @@index([observedByExecutionId])
+  @@index([tenantId, observedByExecutionId])
   @@map("projects_agent_route_health")
 }
 
@@ -1444,10 +1496,11 @@ model ExecutionNotice {
   seenAt               BigInt? @map("seen_at")
 
   tenant             Tenant     @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  recipientExecution Execution  @relation("ExecutionReceivedNotices", fields: [recipientExecutionId], references: [id], onDelete: Cascade)
-  subjectExecution   Execution? @relation("ExecutionSubjectNotices", fields: [subjectExecutionId], references: [id], onDelete: SetNull)
+  recipientExecution Execution  @relation("ExecutionReceivedNotices", fields: [tenantId, recipientExecutionId], references: [tenantId, id], onDelete: Cascade)
+  subjectExecution   Execution? @relation("ExecutionSubjectNotices", fields: [tenantId, subjectExecutionId], references: [tenantId, id], onDelete: SetNull)
 
   @@unique([tenantId, dedupeKey])
   @@index([tenantId, recipientExecutionId, seenAt])
+  @@index([tenantId, subjectExecutionId])
   @@map("projects_execution_notices")
 }

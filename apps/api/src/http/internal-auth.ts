@@ -3,6 +3,7 @@ import { createHash, timingSafeEqual } from 'node:crypto'
 
 import type { NextFunction, Request, Response } from 'express'
 
+import { attestVerifiedPerson } from './person-attestation.js'
 import { sendProjectsError } from './result.js'
 import {
   authorizeAnyProjectsScope,
@@ -194,7 +195,11 @@ export async function requireInternalKey(
           ? 'projects/forbidden'
           : 'projects/unauthorized'
       )
-    res.locals.projectsAuth = { userId: null, role: 'service' }
+    res.locals.projectsAuth = {
+      userId: decision.principal.operator?.userId ?? null,
+      role: 'service',
+    }
+    if (!(await attestVerifiedPerson(req, res))) return
     next()
   } catch (error) {
     next(error)
@@ -217,6 +222,7 @@ export async function requireOperatorReadOrInternal(
       )
       if (decision.ok) {
         res.locals.projectsAuth = { userId: null, role: 'operator-read' }
+        if (!(await attestVerifiedPerson(req, res))) return
         return next()
       }
     }

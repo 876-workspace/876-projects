@@ -31,6 +31,7 @@ const data: DocsWhy = {
       background: [],
     },
   ],
+  statements: [],
   changedBy: [
     {
       runId: 'run',
@@ -75,7 +76,12 @@ describe('DocsWhyPanel', () => {
   it('shows the empty line without empty subgroup headings', () => {
     render(
       <DocsWhyPanel
-        data={{ object: 'projects.docs-why', decisions: [], changedBy: [] }}
+        data={{
+          object: 'projects.docs-why',
+          decisions: [],
+          statements: [],
+          changedBy: [],
+        }}
         projectId="project"
       />
     )

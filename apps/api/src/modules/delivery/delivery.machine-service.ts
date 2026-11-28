@@ -1,4 +1,5 @@
-import { createHash, randomBytes, randomUUID } from 'node:crypto'
+import { createHash, randomBytes } from 'node:crypto'
+import { uuidv7Hex } from '@876/projects/shared/core/lib/id/index'
 import {
   cleanupReportSchema,
   machineFactsSchema,
@@ -43,8 +44,14 @@ import { listRouteHealth } from './delivery.route-health-service.js'
 
 const MACHINE_ONLINE_TTL_SECONDS = 180
 
-export function isMachineOnline(row: MachineRow, now = nowUnixSeconds()): boolean {
-  return row.sampledAt !== null && now - Number(row.sampledAt) <= MACHINE_ONLINE_TTL_SECONDS
+export function isMachineOnline(
+  row: MachineRow,
+  now = nowUnixSeconds()
+): boolean {
+  return (
+    row.sampledAt !== null &&
+    now - Number(row.sampledAt) <= MACHINE_ONLINE_TTL_SECONDS
+  )
 }
 
 export function selectMatchingMachines(
@@ -134,7 +141,12 @@ export function machineAgents(
     agents.push({
       provenance: 'observed',
       harness: process.harness,
-      ...resolveAgentAccount(accounts, row.id, process.harness, process.account),
+      ...resolveAgentAccount(
+        accounts,
+        row.id,
+        process.harness,
+        process.account
+      ),
       model: null,
       runId: execution?.runId ?? null,
       executionId: execution ? process.executionId : null,
@@ -232,7 +244,7 @@ export async function enrollMachine(
     enrollment,
     tokenHash: hash(credential),
     presentedHash: presented ? hash(presented) : null,
-    credentialId: randomUUID(),
+    credentialId: uuidv7Hex(),
     now: BigInt(nowUnixSeconds()),
   })
   if (result !== 'enrolled')
@@ -534,7 +546,7 @@ export async function requestMachineCommand(
   const tenant = await resolveEnabledTenant(organizationId)
   if (tenant.error) return tenant
   const row = await repository.createMachineCommand({
-    id: randomUUID(),
+    id: uuidv7Hex(),
     tenantId: tenant.data.id,
     machineId: fleet.data.machines[0]!.id,
     kind: request.kind,
@@ -563,7 +575,7 @@ export async function requestRunCleanup(
   for (const machineId of machineIds)
     rows.push(
       await repository.createMachineCommand({
-        id: randomUUID(),
+        id: uuidv7Hex(),
         tenantId: tenant.data.id,
         machineId,
         kind: 'cleanup',

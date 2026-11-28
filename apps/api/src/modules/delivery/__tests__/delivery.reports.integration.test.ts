@@ -20,6 +20,7 @@ import {
   finalizeExecutionReport,
   retrieveExecutionReport,
   listExecutionReports,
+  withDocumentationSection,
 } from '../delivery.report-service.js'
 import {
   createExecutionReportBodySchema,
@@ -183,7 +184,7 @@ describe.runIf(process.env.PROJECTS_DELIVERY_DB_TESTS === '1')(
           'react-server',
           '-C',
           'projects-source',
-          'src/server/scripts/backfill-execution-reports.ts',
+          'src/scripts/backfill-execution-reports.ts',
         ],
         { env }
       )
@@ -201,7 +202,7 @@ describe.runIf(process.env.PROJECTS_DELIVERY_DB_TESTS === '1')(
             'react-server',
             '-C',
             'projects-source',
-            'src/server/scripts/backfill-execution-reports.ts',
+            'src/scripts/backfill-execution-reports.ts',
             '--apply',
           ],
           { env }
@@ -669,7 +670,12 @@ describe.runIf(process.env.PROJECTS_DELIVERY_DB_TESTS === '1')(
       const execution = await prisma.execution.findUniqueOrThrow({
         where: { id: executionId },
       })
-      expect(execution.reportMarkdown).toBe('New result')
+      const expectedProjection = withDocumentationSection('New result', {
+        pages: [],
+        noImpact: [],
+      })
+      expect(result.data?.bodyMarkdown).toBe(expectedProjection)
+      expect(execution.reportMarkdown).toBe(expectedProjection)
       // Report projection never transits the execution lifecycle: the
       // admitted baseline state persists unchanged.
       expect(execution.status).toBe('running')
@@ -685,18 +691,24 @@ describe.runIf(process.env.PROJECTS_DELIVERY_DB_TESTS === '1')(
       )
       expect(partial.error).toBeNull()
       if (!partial.data) throw new Error('Missing partial report')
-      await submit('newer:final', 'Newest final')
+      const newest = await submit('newer:final', 'Newest final')
+      expect(newest.error).toBeNull()
       await finalizeExecutionReport(organizationId, partial.data.id, {
         result: 'completed',
         bodyMarkdown: 'Older final',
       })
+      const expectedProjection = withDocumentationSection('Newest final', {
+        pages: [],
+        noImpact: [],
+      })
+      expect(newest.data?.bodyMarkdown).toBe(expectedProjection)
       expect(
         (
           await prisma.execution.findUniqueOrThrow({
             where: { id: executionId },
           })
         ).reportMarkdown
-      ).toBe('Newest final')
+      ).toBe(expectedProjection)
     })
 
     it('rejects cross-tenant retrieval and emits body-free paginated summaries', async () => {

@@ -20,6 +20,17 @@ const mocks = vi.hoisted(() => ({
   entities: vi.fn(),
   catalogPages: vi.fn(),
   menuPages: vi.fn(),
+  resolveProject: vi.fn(),
+  listReaderPages: vi.fn(),
+  listPageRevisions: vi.fn(),
+  searchDocs: vi.fn(),
+  projectMember: vi.fn(),
+}))
+vi.mock('../../../db/index.js', () => ({
+  prisma: {
+    projectMember: { findFirst: mocks.projectMember },
+    softwareStatement: { findMany: vi.fn(async () => []) },
+  },
 }))
 vi.mock('../../../platform/team-identity.js', () => ({
   loadCoreTeamPeople: mocks.people,
@@ -28,12 +39,7 @@ vi.mock('../../tenants/index.js', () => ({
   resolveTenant: vi.fn(async () => ({ id: 'tenant' })),
 }))
 vi.mock('../../projects/index.js', () => ({
-  resolveProject: vi.fn(async () => ({
-    id: 'project',
-    key: 'PROJ',
-    name: 'Projects',
-    description: null,
-  })),
+  resolveProject: mocks.resolveProject,
 }))
 vi.mock('../docs.repository.js', () => ({
   resolvePageRef: vi.fn(async () => ({ page: { id: 'page' } })),
@@ -42,6 +48,9 @@ vi.mock('../docs.reads.repository.js', () => ({
   getPageWithSections: mocks.reader,
   getPendingPageWithSections: mocks.pending,
   publishedRevision: mocks.published,
+  listReaderPages: mocks.listReaderPages,
+  listPageRevisions: mocks.listPageRevisions,
+  searchDocs: mocks.searchDocs,
 }))
 vi.mock('../docs.catalog.repository.js', () => ({
   listCatalogEntities: mocks.entities,
@@ -189,6 +198,24 @@ beforeEach(() => {
   mocks.published.mockResolvedValue(null)
   mocks.entities.mockResolvedValue([])
   mocks.catalogPages.mockResolvedValue([])
+  mocks.resolveProject.mockResolvedValue({
+    id: 'project',
+    tenantId: 'tenant',
+    key: 'PROJ',
+    name: 'Projects',
+    description: null,
+    visibility: 'organization',
+  })
+  mocks.listReaderPages.mockResolvedValue([])
+  mocks.listPageRevisions.mockResolvedValue([])
+  mocks.searchDocs.mockResolvedValue({
+    pages: [],
+    aliasPages: [],
+    entityPages: [],
+    sourcePages: [],
+    sections: [],
+  })
+  mocks.projectMember.mockResolvedValue(null)
   mocks.menuPages.mockImplementation(
     async (_t: string, _p: string, pages: unknown[]) =>
       pages.map((entry) => ({
@@ -606,4 +633,35 @@ it('strips a service read when the person directory is unavailable', async () =>
   expect(storedFields(detailOf(result.body))).not.toHaveProperty(
     'openQuestions'
   )
+})
+
+it('hides private-project docs from a signed-in non-member and allows a project member (Blocker 4)', async () => {
+  mocks.resolveProject.mockResolvedValue({
+    id: 'private-project',
+    tenantId: 'tenant',
+    key: 'PRIV',
+    name: 'Private',
+    description: null,
+    visibility: 'private',
+  })
+  mocks.reader.mockResolvedValue(publishedRule())
+  mocks.projectMember.mockResolvedValue(null)
+
+  const nonMemberPage = await get('pages/page')
+  expect(nonMemberPage.status).toBe(404)
+  expect(nonMemberPage.body.error?.code).toBe('projects/project-not-found')
+
+  const nonMemberByKey = await get('pages/by-key?key=module%2Fapi')
+  expect(nonMemberByKey.status).toBe(404)
+  expect(nonMemberByKey.body.error?.code).toBe('projects/project-not-found')
+
+  const nonMemberPending = await get('pages/page?includePending=true')
+  expect(nonMemberPending.status).toBe(404)
+  expect(nonMemberPending.body.error?.code).toBe('projects/project-not-found')
+
+  // Member of the private project can read its docs.
+  mocks.projectMember.mockResolvedValue({ id: 'prjmem_1' })
+  const memberPage = await get('pages/page')
+  expect(memberPage.status).toBe(200)
+  expect(memberPage.body.error).toBeNull()
 })

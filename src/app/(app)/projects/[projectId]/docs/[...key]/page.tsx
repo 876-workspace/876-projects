@@ -52,6 +52,9 @@ import {
 import { DocsFeatureLinksData } from '@/features/docs/components/docs-feature-links'
 import { unitMetaFromPage } from '@/features/docs/docs-units'
 import { DocsPageProvenanceData } from '@/features/projects/docs/project-docs-readiness-data'
+import { GlossaryContextProvider } from '@/features/glossary/glossary-context'
+import { loadAllGlossaryTerms } from '@/features/glossary/load-glossary-terms'
+import { DocsPageReadTracker } from '@/features/docs/components/docs-page-read-tracker'
 
 export async function generateMetadata({
   params,
@@ -111,17 +114,18 @@ export default async function DocsPageDetailPage({
       ? loadDocsFeatureReferences(orgId, projectId, detail)
       : null
   const placement = detail.placement
-  const [catalog, menu] = placement
-    ? await Promise.all([
-        loadDocsCatalog(orgId, projectId),
-        loadDocsSetMenu(
+  const [catalog, menu, glossaryTerms] = await Promise.all([
+    placement ? loadDocsCatalog(orgId, projectId) : Promise.resolve(null),
+    placement
+      ? loadDocsSetMenu(
           orgId,
           projectId,
           placement.set.key,
           placement.product?.key ?? null
-        ),
-      ])
-    : [null, null]
+        )
+      : Promise.resolve(null),
+    loadAllGlossaryTerms(orgId, { project: projectId }),
+  ])
   const catalogData = catalog?.data ?? null
   const menuData = menu?.data ?? null
   const canMaintain = canAccess(access, 'docs.maintain')
@@ -196,6 +200,16 @@ export default async function DocsPageDetailPage({
 
   return (
     <div className="projects-page">
+      {!archived && !hidden ? (
+        <DocsPageReadTracker projectId={projectId} pageId={detail.page.id} />
+      ) : null}
+      <GlossaryContextProvider
+        value={{
+          projectId,
+          glossaryHref: `/projects/${encodeURIComponent(projectId)}/glossary`,
+          terms: glossaryTerms,
+        }}
+      >
       <DocsLayerProvider initialMode={initialMode}>
         <DocsReaderHeader
           base={base}
@@ -289,15 +303,14 @@ export default async function DocsPageDetailPage({
                       <DocsSources orgId={orgId} projectId={projectId} />
                     </Suspense>
                   ) : null}
-                  {detail.page.entityId ? (
-                    <Suspense fallback={null}>
-                      <DocsWhyData
-                        orgId={orgId}
-                        projectId={projectId}
-                        entityId={detail.page.entityId}
-                      />
-                    </Suspense>
-                  ) : null}
+                  <Suspense fallback={null}>
+                    <DocsWhyData
+                      orgId={orgId}
+                      projectId={projectId}
+                      entityId={detail.page.entityId}
+                      pageId={detail.page.id}
+                    />
+                  </Suspense>
                   <Suspense fallback={null}>
                     <DocsPageProvenanceData
                       orgId={orgId}
@@ -327,15 +340,14 @@ export default async function DocsPageDetailPage({
                       <DocsSources orgId={orgId} projectId={projectId} />
                     </Suspense>
                   ) : null}
-                  {detail.page.entityId ? (
-                    <Suspense fallback={null}>
-                      <DocsWhyData
-                        orgId={orgId}
-                        projectId={projectId}
-                        entityId={detail.page.entityId}
-                      />
-                    </Suspense>
-                  ) : null}
+                  <Suspense fallback={null}>
+                    <DocsWhyData
+                      orgId={orgId}
+                      projectId={projectId}
+                      entityId={detail.page.entityId}
+                      pageId={detail.page.id}
+                    />
+                  </Suspense>
                   <Suspense fallback={null}>
                     <DocsPageProvenanceData
                       orgId={orgId}
@@ -357,6 +369,7 @@ export default async function DocsPageDetailPage({
         </DocsShell>
         </DocsScrollProvider>
       </DocsLayerProvider>
+      </GlossaryContextProvider>
     </div>
   )
 }

@@ -28,6 +28,10 @@ import {
   setCurrentSession,
   getCurrentPidEntry,
   getCurrentPidHomeDir,
+  registerOwnedChildSession,
+  registerSessionBrief,
+  isSessionBoundToBrief,
+  getOwnedBriefChildSession,
 } from './agent-session-tools.js'
 import {
   resolveLineage,
@@ -479,7 +483,11 @@ export async function handleProjectCreate(
       : {}),
   }
 
-  const result = await client.projects.create(config.organizationId, input)
+  const result = config.defaultUserId
+    ? await client.projects.create(config.organizationId, input, {
+        actorUserId: config.defaultUserId,
+      })
+    : await client.projects.create(config.organizationId, input)
   if (result.error !== null) return toolError(result.error)
 
   return toolSuccess(formatProject(result.data), {
@@ -575,14 +583,51 @@ export async function handleIssuesList(
     query.updatedSince = parsed.data.updatedSince
   if (parsed.data.order !== undefined) query.order = parsed.data.order
   if (parsed.data.limit !== undefined) query.limit = parsed.data.limit
+  if (parsed.data.startingAfter !== undefined)
+    query.startingAfter = parsed.data.startingAfter
 
   const result = await client.issues.list(config.organizationId, query)
   if (result.error !== null) return toolError(result.error)
 
-  return toolSuccess(formatIssueList(result.data), {
+  if (parsed.data.startingAfter !== undefined) {
+    if (
+      result.data.data.some((issue) => issue.id === parsed.data.startingAfter)
+    ) {
+      return toolError({
+        code: 'projects/invalid-cursor',
+        message: `Invalid cursor "${parsed.data.startingAfter}": pagination did not advance past this cursor.`,
+      })
+    }
+    if (result.data.data.length === 0) {
+      const cursorCheck = await client.issues.retrieve(
+        config.organizationId,
+        parsed.data.startingAfter
+      )
+      if (
+        cursorCheck.error !== null ||
+        cursorCheck.data.id !== parsed.data.startingAfter
+      ) {
+        return toolError({
+          code: 'projects/invalid-cursor',
+          message: `Invalid cursor "${parsed.data.startingAfter}": cursor was not found in this organization.`,
+        })
+      }
+    }
+  }
+
+  const nextCursor = result.data.has_more
+    ? (result.data.data.at(-1)?.id ?? null)
+    : null
+  const formatted = formatIssueList(result.data)
+  const text = nextCursor
+    ? `${formatted}\nMore: call again with cursor "${nextCursor}".`
+    : formatted
+
+  return toolSuccess(text, {
     issues: result.data.data,
     totalCount: result.data.total_count,
     hasMore: result.data.has_more,
+    nextCursor,
   })
 }
 
@@ -3053,22 +3098,74 @@ export async function handleBriefContext(
       selfNativeRef: entry?.nativeRef,
       selfHarnessPid: entry?.pid,
     })
+    const principalSession = config.principal?.grant.executionId
+    const envSession = process.env.PROJECTS_EXECUTION_ID?.trim() || undefined
+    const envBrief = process.env.PROJECTS_BRIEF_ID?.trim() || undefined
+    const requestSession = getRequestSession()
+    const existingSession = principalSession ?? envSession ?? requestSession
+    const isDedicatedWorkerSession =
+      config.principal?.role === 'worker' ||
+      (envSession !== undefined &&
+        existingSession === envSession &&
+        envBrief !== undefined &&
+        envBrief === parsed.data.brief)
+    const sharedParentSession =
+      existingSession && !isDedicatedWorkerSession ? existingSession : undefined
+    const reusingSelfBrief =
+      sharedParentSession !== undefined &&
+      isSessionBoundToBrief(
+        config.organizationId,
+        sharedParentSession,
+        parsed.data.brief
+      )
+    const existingChildForBrief =
+      sharedParentSession !== undefined && !reusingSelfBrief
+        ? getOwnedBriefChildSession(
+            config.organizationId,
+            sharedParentSession,
+            parsed.data.brief
+          )
+        : undefined
+    const joiningAsSharedSubagent =
+      sharedParentSession !== undefined &&
+      !reusingSelfBrief &&
+      existingChildForBrief === undefined
     const joined = await client.delivery.briefs.attempt(
       config.organizationId,
       parsed.data.brief,
-      {
-        sessionId: config.principal?.grant.executionId ?? getCurrentSession(),
-        ...(entry ? { nativeRef: entry.nativeRef } : {}),
-        ...(lineage.kind === 'parent'
-          ? { parent: parentInput(lineage.parent) }
-          : {}),
-        ...(parsed.data.correction
-          ? { correction: parsed.data.correction }
-          : {}),
-        ...(parsed.data.allowOpenDecisions !== undefined
-          ? { allowOpenDecisions: parsed.data.allowOpenDecisions }
-          : {}),
-      }
+      joiningAsSharedSubagent
+        ? {
+            parent: { sessionId: sharedParentSession },
+            ...(parsed.data.correction
+              ? { correction: parsed.data.correction }
+              : {}),
+            ...(parsed.data.allowOpenDecisions !== undefined
+              ? { allowOpenDecisions: parsed.data.allowOpenDecisions }
+              : {}),
+          }
+        : existingChildForBrief !== undefined
+          ? {
+              sessionId: existingChildForBrief,
+              ...(parsed.data.correction
+                ? { correction: parsed.data.correction }
+                : {}),
+              ...(parsed.data.allowOpenDecisions !== undefined
+                ? { allowOpenDecisions: parsed.data.allowOpenDecisions }
+                : {}),
+            }
+          : {
+              sessionId: existingSession,
+              ...(entry ? { nativeRef: entry.nativeRef } : {}),
+              ...(lineage.kind === 'parent'
+                ? { parent: parentInput(lineage.parent) }
+                : {}),
+              ...(parsed.data.correction
+                ? { correction: parsed.data.correction }
+                : {}),
+              ...(parsed.data.allowOpenDecisions !== undefined
+                ? { allowOpenDecisions: parsed.data.allowOpenDecisions }
+                : {}),
+            }
     )
     if (joined.error) {
       if (parsed.data.correction) return toolError(joined.error)
@@ -3076,15 +3173,40 @@ export async function handleBriefContext(
     }
     const id = joined.data.execution.id
     executionId = id
-    setCurrentSession(id)
-    noteSessionActivity(id)
     attempt = joined.data.attempt
-    if (entry) await updatePidEntry(pidHome, entry.pid, { executionId: id })
+    const briefRefs = [
+      parsed.data.brief,
+      joined.data.brief?.id,
+      joined.data.brief?.key,
+    ].filter((value): value is string => Boolean(value))
+    if (!existingSession) {
+      setCurrentSession(id)
+      registerSessionBrief(config.organizationId, id, briefRefs)
+      if (entry && !entry.executionId)
+        await updatePidEntry(pidHome, entry.pid, { executionId: id })
+    } else if (existingSession === id) {
+      registerSessionBrief(config.organizationId, id, briefRefs)
+    } else if (
+      sharedParentSession ||
+      config.principal?.role === 'orchestrator'
+    ) {
+      registerOwnedChildSession(
+        config.organizationId,
+        existingSession,
+        id,
+        briefRefs
+      )
+    }
+    noteSessionActivity(id)
     // Best effort: a session without a process record yet cannot be marked
     // connected, and that never makes the join itself fail.
-    await client.delivery.delegation
-      .runtimeUpdate(config.organizationId, id, { runtimeStatus: 'connected' })
-      .catch(() => undefined)
+    await withSessionActivity(id, () =>
+      client.delivery.delegation
+        .runtimeUpdate(config.organizationId, id, {
+          runtimeStatus: 'connected',
+        })
+        .catch(() => undefined)
+    )
   } catch {
     warning =
       '\nWarning: 876 could not complete the Brief join; assignment context is still available.'
@@ -3098,12 +3220,19 @@ export async function handleBriefContext(
     }
   )
   if (result.error !== null) return toolError(result.error)
-  const markdown =
-    warning && result.data.markdown.length + warning.length > 12000
-      ? `${result.data.markdown.slice(0, 12000 - warning.length)}${warning}`
-      : `${result.data.markdown}${warning}`
+  const header = executionId
+    ? `session: ${executionId}\nexecution: ${executionId}\n\n`
+    : ''
+  const budget = Math.max(0, 12000 - header.length - warning.length)
+  let body = result.data.markdown
+  if (header.length + body.length + warning.length > 12000) {
+    const notice = `\n\n[Truncated at 12000 characters; read the full Brief at /runs/briefs/${parsed.data.brief}.]`
+    body = `${body.slice(0, Math.max(0, budget - notice.length)).trimEnd()}${notice}`
+  }
+  const markdown = `${header}${body}${warning}`
   return toolSuccess(markdown, {
     briefContext: result.data,
+    ...(executionId ? { executionId } : {}),
     ...(attempt !== undefined ? { attempt } : {}),
     attempts: result.data.attempts ?? [],
   })
@@ -3113,9 +3242,20 @@ export async function resolveDecisionRef(
   client: ProjectsOperatorClient,
   config: Config,
   decision: string,
-  plan?: string
+  plan?: string,
+  project?: string
 ): Promise<Decision | ToolResult> {
   const trimmed = decision.trim()
+  const qualified = /^([\w-]+)#(\d+)$/.exec(trimmed)
+  const projectRef = qualified?.[1] ?? project ?? (!plan ? config.principal?.grant.projectId : undefined)
+  if (projectRef && (qualified || /^#?\d+$/.test(trimmed))) {
+    const result = await client.delivery.decisions.byProjectNumber(
+      config.organizationId,
+      projectRef,
+      qualified?.[2] ?? trimmed
+    )
+    return result.error !== null ? toolError(result.error) : result.data
+  }
   if (/^D?\d+$/i.test(trimmed)) {
     if (!plan) {
       return toolError(
@@ -3206,9 +3346,7 @@ export async function handleDecisionsList(
         )
       : await client.delivery.planDecisions.list(config.organizationId, plan!)
   if (result.error !== null) return toolError(result.error)
-  const contextPlanId =
-    plan ?? result.data.data.find((d) => d.planId)?.planId ?? null
-  return toolSuccess(formatDecisionList(result.data, contextPlanId), {
+  return toolSuccess(formatDecisionList(result.data), {
     decisions: result.data.data,
     totalCount: result.data.total_count,
     hasMore: result.data.has_more,
@@ -3271,7 +3409,7 @@ export async function handleDecisionsCreate(
     }
   }
 
-  const baseText = formatDecision(result.data, result.data.planId)
+  const baseText = formatDecision(result.data)
   const text = linkWarning ? `${baseText}\n${linkWarning}` : baseText
   return toolSuccess(text, {
     decision: result.data,
@@ -3285,16 +3423,14 @@ export async function handleDecisionsGet(
 ): Promise<ToolResult> {
   const parsed = decisionsGetSchema.safeParse(args)
   if (!parsed.success) return invalidArguments(parsed.error)
-  const result = await client.delivery.decisions.retrieve(
-    config.organizationId,
-    parsed.data.decision
-  )
-  if (result.error !== null) return toolError(result.error)
+  const { decision, plan, project } = parsed.data
+  const result = await resolveDecisionRef(client, config, decision, plan, project)
+  if ('content' in result) return result
   const refsResult = await client.delivery.decisions.references.list(
     config.organizationId,
-    result.data.id
+    result.id
   )
-  const decisionText = formatDecision(result.data, result.data.planId)
+  const decisionText = formatDecision(result)
   if (
     refsResult.error === null &&
     (refsResult.data.references.length > 0 ||
@@ -3302,12 +3438,12 @@ export async function handleDecisionsGet(
   ) {
     const formattedRefs = formatDecisionReferences(refsResult.data)
     return toolSuccess(`${decisionText}\n${formattedRefs}`, {
-      decision: result.data,
+      decision: result,
       references: refsResult.data,
     })
   }
   return toolSuccess(decisionText, {
-    decision: result.data,
+    decision: result,
     ...(refsResult.data ? { references: refsResult.data } : {}),
   })
 }
@@ -3321,14 +3457,27 @@ export async function handleDecisionsUpdate(
   if (decisionAuthz) return decisionAuthz
   const parsed = decisionsUpdateSchema.safeParse(args)
   if (!parsed.success) return invalidArguments(parsed.error)
-  const { decision, ...input } = parsed.data
+  const { decision, plan, project, ...input } = parsed.data
+  const isNumberRef = (ref: string) =>
+    /^(?:D|#)?\d+$|^[\w-]+#\d+$/i.test(ref.trim())
+  const resolved = isNumberRef(decision)
+    ? await resolveDecisionRef(client, config, decision, plan, project)
+    : { id: decision, projectId: project }
+  if ('content' in resolved) return resolved
+  if (input.supersededById && isNumberRef(input.supersededById)) {
+    const replacement = await resolveDecisionRef(
+      client, config, input.supersededById, plan, project ?? resolved.projectId ?? undefined
+    )
+    if ('content' in replacement) return replacement
+    input.supersededById = replacement.id
+  }
   const result = await client.delivery.decisions.update(
     config.organizationId,
-    decision,
+    resolved.id,
     input
   )
   if (result.error !== null) return toolError(result.error)
-  return toolSuccess(formatDecision(result.data, result.data.planId), {
+  return toolSuccess(formatDecision(result.data), {
     decision: result.data,
   })
 }

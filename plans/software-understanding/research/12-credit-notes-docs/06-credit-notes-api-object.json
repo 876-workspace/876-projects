@@ -1,0 +1,281 @@
+{
+  "project": "INV",
+  "units": [
+    {
+      "unitKey": "data-model:billing/credit-note",
+      "kind": "data-model",
+      "title": "The Credit Note object",
+      "summary": "Inspect every attribute, nested line item, status value, and API operation for the Billing API Credit Note resource.",
+      "fields": {
+        "sidebarLabel": "The Credit Note object",
+        "name": "CreditNote",
+        "fields": [
+          {
+            "name": "object",
+            "type": "string",
+            "required": true,
+            "default": "credit_note",
+            "description": "Type discriminator identifying this resource as a credit note; never changes."
+          },
+          {
+            "name": "id",
+            "type": "string",
+            "required": true,
+            "default": "generated",
+            "description": "Opaque identifier assigned when the credit note is created; never changes."
+          },
+          {
+            "name": "number",
+            "type": "string",
+            "required": true,
+            "default": "from sequence",
+            "description": "Sequential organization credit note number assigned at creation."
+          },
+          {
+            "name": "status",
+            "type": "enum (DRAFT | PENDING_APPROVAL | OPEN | CLOSED | VOID)",
+            "required": true,
+            "default": "OPEN",
+            "description": "Current lifecycle state of the credit note."
+          },
+          {
+            "name": "customerId",
+            "type": "string",
+            "required": true,
+            "default": "none",
+            "description": "Opaque identifier of the active customer receiving this credit."
+          },
+          {
+            "name": "invoiceId",
+            "type": "string | null",
+            "required": false,
+            "default": "null",
+            "description": "Optional source invoice identifier credited by this credit note."
+          },
+          {
+            "name": "salesReceiptId",
+            "type": "string | null",
+            "required": false,
+            "default": "null",
+            "description": "Optional paid sales receipt identifier credited by this credit note."
+          },
+          {
+            "name": "currency",
+            "type": "string",
+            "required": true,
+            "default": "none",
+            "description": "Three-letter ISO 4217 enabled currency code for this credit note."
+          },
+          {
+            "name": "subtotalAmount",
+            "type": "string (integer minor units)",
+            "required": true,
+            "default": "computed",
+            "description": "Pre-tax credited subtotal encoded as an integer minor-unit string."
+          },
+          {
+            "name": "taxAmount",
+            "type": "string (integer minor units)",
+            "required": true,
+            "default": "computed",
+            "description": "Total credited tax across all lines in integer minor units."
+          },
+          {
+            "name": "totalAmount",
+            "type": "string (integer minor units)",
+            "required": true,
+            "default": "computed",
+            "description": "Total face value of the credit note in integer minor units."
+          },
+          {
+            "name": "balanceAmount",
+            "type": "string (integer minor units)",
+            "required": true,
+            "default": "0 while draft; totalAmount when issued",
+            "description": "Remaining unapplied and unrefunded credit balance in integer minor units."
+          },
+          {
+            "name": "exchangeRate",
+            "type": "string | null",
+            "required": false,
+            "default": "null",
+            "description": "Decimal multiplier converting document currency to base currency, captured at issuance."
+          },
+          {
+            "name": "baseCurrency",
+            "type": "string | null",
+            "required": false,
+            "default": "null",
+            "description": "Organization base ISO 4217 currency code captured when issued."
+          },
+          {
+            "name": "baseCurrencyTotal",
+            "type": "string | null",
+            "required": false,
+            "default": "null",
+            "description": "Total face value converted into organization base currency minor units."
+          },
+          {
+            "name": "reason",
+            "type": "string | null",
+            "required": false,
+            "default": "null",
+            "description": "Short commercial explanation for why the credit note was issued."
+          },
+          {
+            "name": "notes",
+            "type": "string | null",
+            "required": false,
+            "default": "organization default",
+            "description": "Customer-facing notes printed on the credit note document."
+          },
+          {
+            "name": "terms",
+            "type": "string | null",
+            "required": false,
+            "default": "organization default",
+            "description": "Commercial terms printed on the credit note document."
+          },
+          {
+            "name": "issueAt",
+            "type": "integer | null",
+            "required": false,
+            "default": "current Unix timestamp",
+            "description": "Issue date and time recorded as Unix epoch seconds."
+          },
+          {
+            "name": "voidedAt",
+            "type": "integer | null",
+            "required": false,
+            "default": "null",
+            "description": "Unix epoch timestamp in seconds when the credit note was voided."
+          },
+          {
+            "name": "lines",
+            "type": "CreditNoteLine[]",
+            "required": true,
+            "default": "none",
+            "description": "Ordered list of 1 to 200 credited line items with tax snapshots."
+          },
+          {
+            "name": "allocations",
+            "type": "object[]",
+            "required": true,
+            "default": "[]",
+            "description": "Active allocations applying this credit note toward open customer invoices."
+          },
+          {
+            "name": "customFields",
+            "type": "Record<string, unknown>",
+            "required": false,
+            "default": "{}",
+            "description": "Organization-defined custom field values keyed by field slug."
+          },
+          {
+            "name": "createdAt",
+            "type": "integer",
+            "required": true,
+            "default": "current Unix timestamp",
+            "description": "Unix epoch timestamp in seconds when created; never changes."
+          },
+          {
+            "name": "updatedAt",
+            "type": "integer",
+            "required": true,
+            "default": "current Unix timestamp",
+            "description": "Unix epoch timestamp in seconds when last modified."
+          }
+        ],
+        "relations": [
+          {
+            "model": "Customer",
+            "cardinality": "many-to-one",
+            "field": "customerId",
+            "description": "Active customer receiving the credit."
+          },
+          {
+            "model": "Invoice",
+            "cardinality": "many-to-one (optional)",
+            "field": "invoiceId",
+            "description": "Optional source invoice reference."
+          },
+          {
+            "model": "SalesReceipt",
+            "cardinality": "many-to-one (optional)",
+            "field": "salesReceiptId",
+            "description": "Optional paid sales receipt reference."
+          },
+          {
+            "model": "CreditNoteLine",
+            "cardinality": "one-to-many",
+            "field": "lines",
+            "description": "1 to 200 credited line items."
+          },
+          {
+            "model": "CreditNoteAllocation",
+            "cardinality": "one-to-many",
+            "field": "allocations",
+            "description": "Invoice allocations drawing down the open balance."
+          },
+          {
+            "model": "Refund",
+            "cardinality": "one-to-many",
+            "field": "refunds",
+            "description": "Cash refunds funded by this credit note."
+          }
+        ],
+        "indexes": [
+          "Unique credit note number per organization.",
+          "Indexed by organization, customer, status, and issue date for list filtering and FIFO settlement."
+        ],
+        "constraints": [
+          "invoiceId and salesReceiptId are mutually exclusive.",
+          "Requires 1 to 200 line items, positive unit amounts and quantities (up to 4 decimals), and totalAmount above zero.",
+          "balanceAmount stays zero while DRAFT or PENDING_APPROVAL and never drops below zero.",
+          "Money fields are always integer minor units encoded as decimal strings to avoid floating-point drift."
+        ],
+        "dataHandling": "Stores organization-scoped commercial and tax records including customer snapshots, minor-unit amounts, custom fields, and ledger links. Access requires authenticated organization sessions with credit-note permissions; records remain retained for financial audit history."
+      },
+      "sections": [
+        {
+          "heading": "Fields",
+          "markdown": "All monetary fields on a Credit Note are integer **minor units** formatted as strings (for example, `\"1150000\"` for JMD 11,500.00). Timestamps are Unix epoch seconds.\n\n### Status values\n\n- `DRAFT`: Saved with an assigned sequence number, zero usable balance, and no accounting entries.\n- `PENDING_APPROVAL`: Submitted for internal approval; still unissued with zero usable balance.\n- `OPEN`: Issued and posted with `balanceAmount` above zero.\n- `CLOSED`: Issued and fully consumed by invoice applications, refunds, or both (`balanceAmount` is `\"0\"`).\n- `VOID`: Permanently reversed (`balanceAmount` is `\"0\"`, `voidedAt` populated).\n\n### Line item attributes\n\nEach entry in `lines` contains `id`, `description`, `quantity` (decimal string up to 4 decimals), `unitAmount`, `discountAmount`, `taxAmount`, `totalAmount`, optional catalog links (`itemId`, `priceId`), and snapshotted tax metadata (`taxRateId`, `taxName`, `taxRate`, `taxInclusive`).\n\n### Example object\n\n```json\n{\n  \"object\": \"credit_note\",\n  \"id\": \"cn_01J9A4K2M8N5P7Q3R6S9\",\n  \"number\": \"CN-000018\",\n  \"status\": \"OPEN\",\n  \"customerId\": \"cust_01J9A4K2M8N5P7Q3R6S9\",\n  \"invoiceId\": \"inv_01J9A4K2M8N5P7Q3R6S9\",\n  \"salesReceiptId\": null,\n  \"currency\": \"JMD\",\n  \"exchangeRate\": \"1.0000\",\n  \"baseCurrency\": \"JMD\",\n  \"baseCurrencyTotal\": \"1150000\",\n  \"reason\": \"Returned damaged cases\",\n  \"subtotalAmount\": \"1000000\",\n  \"taxAmount\": \"150000\",\n  \"totalAmount\": \"1150000\",\n  \"balanceAmount\": \"1150000\",\n  \"notes\": \"This credit note reflects an adjustment to your account.\",\n  \"terms\": null,\n  \"issueAt\": 1788825600,\n  \"voidedAt\": null,\n  \"lines\": [\n    {\n      \"object\": \"credit_note_line\",\n      \"id\": \"cnl_01J9A4K2M8N5P7Q3R6S9\",\n      \"description\": \"2 crushed cup cases\",\n      \"quantity\": \"2\",\n      \"unitAmount\": \"500000\",\n      \"discountAmount\": \"0\",\n      \"taxRateId\": \"txr_01J9A4K2M8N5P7Q3R6S9\",\n      \"taxName\": \"GCT\",\n      \"taxRate\": \"15\",\n      \"taxInclusive\": false,\n      \"taxAmount\": \"150000\",\n      \"totalAmount\": \"1150000\"\n    }\n  ],\n  \"allocations\": [],\n  \"customFields\": {},\n  \"createdAt\": 1788825600,\n  \"updatedAt\": 1788825600\n}\n```"
+        },
+        {
+          "heading": "Relations",
+          "markdown": "### Credit notes API operations\n\nAll Credit Notes API paths sit under base URL `/api/v1` and return responses wrapped in `{ \"data\": ..., \"error\": null }`.\n\n| Operation | Method and path | Required permission | Notes |\n|---|---|---|---|\n| **List credit notes** | `GET /api/v1/credit-notes` | `credit-notes:read` | Cursor-paginated; filters by status and search query. |\n| **Create a credit note** | `POST /api/v1/credit-notes` | `credit-notes:write` | Creates a Draft or immediately issued Open credit note. |\n| **Retrieve a credit note** | `GET /api/v1/credit-notes/:creditNoteId` | `credit-notes:read` | Returns full lines, allocations, customer snapshot, and custom fields. |\n| **Issue a draft credit note** | `POST /api/v1/credit-notes/:creditNoteId/issue` | `credit-notes:write` | Enforces approval rules and posts to accounting. |\n| **Apply a credit note** | `POST /api/v1/credit-notes/:creditNoteId/apply` | `credit-notes:write` | Allocates Open balance to 1–100 distinct collectible invoices. |\n| **Void a credit note** | `POST /api/v1/credit-notes/:creditNoteId/void` | `credit-notes:void` | Reverses an Open or Closed credit note with zero refunds. |\n| **Prepare / send / test email** | `GET/POST /api/v1/credit-notes/:creditNoteId/email` and `/email/test` | `sales:read` / `sales:write` | Available only for Open or Closed credit notes. |\n\n### Related operations on other resources\n\n- **Auto-apply credits to an invoice**: `POST /api/v1/invoices/:invoiceId/apply-credits` (`sales:write`; supports `Idempotency-Key`).\n- **Refund an open credit note**: `POST /api/v1/refunds` with `creditNoteId` (`payments:write`, organization finance session only).\n- **Refund a paid sales receipt**: `POST /api/v1/sales-receipts/:salesReceiptId/refund` (issues and immediately closes a paired credit note and refund).\n- **Internal approvals**: `POST /api/v1/approvals/submit`, `/approvals/:requestId/approve`, `/reject`, and `/recall` (`documentType: \"CREDIT_NOTE\"`).\n- **Delivery timeline**: `GET /api/v1/documents/credit-note/:creditNoteId/timeline` (`sales:read`)."
+        },
+        {
+          "heading": "Indexes",
+          "markdown": "Credit notes are indexed by organization, unique document number, customer, status, and issue date so cursor pagination and FIFO auto-apply queries stay predictable."
+        },
+        {
+          "heading": "Constraints",
+          "markdown": "A credit note cannot reference both an invoice and a sales receipt, and its total must exceed zero. Draft credit notes cannot be edited or deleted through the API until draft mutation operations ship."
+        },
+        {
+          "heading": "What we store",
+          "markdown": "876 Billing retains issued and voided credit notes permanently to preserve the organization's double-entry general ledger, tax summary reporting, and customer ledger audit trail."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json"
+        },
+        {
+          "path": "apps/billing-api/prisma/schema/credit-note.prisma"
+        },
+        {
+          "path": "apps/billing-api/src/modules/documents/documents.routes.ts"
+        },
+        {
+          "path": "apps/billing-api/src/modules/documents/credit-notes.docs.ts"
+        },
+        {
+          "path": "apps/billing-api/src/modules/documents/document-email.routes.ts"
+        }
+      ],
+      "confidence": "observed"
+    }
+  ]
+}

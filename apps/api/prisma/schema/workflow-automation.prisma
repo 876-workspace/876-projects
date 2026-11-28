@@ -43,6 +43,7 @@ model AutomationRule {
 
   @@index([tenantId, trigger], map: "projects_arules_tenant_trigger_idx")
   @@index([tenantId, projectId], map: "projects_arules_tenant_project_idx")
+  @@unique([tenantId, id])
   @@map("projects_automation_rules")
 }
 
@@ -65,6 +66,7 @@ model AutomationEvent {
 
   @@index([tenantId, processedAt], map: "projects_aevents_tenant_processed_idx")
   @@index([tenantId, type, subjectType, subjectId], map: "projects_aevents_subject_idx")
+  @@unique([tenantId, id])
   @@map("projects_automation_events")
 }
 
@@ -88,8 +90,8 @@ model AutomationRun {
   createdAt    BigInt  @map("created_at")
 
   tenant Tenant          @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  rule   AutomationRule  @relation(fields: [ruleId], references: [id], onDelete: Cascade)
-  event  AutomationEvent @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  rule   AutomationRule  @relation(fields: [tenantId, ruleId], references: [tenantId, id], onDelete: Cascade)
+  event  AutomationEvent @relation(fields: [tenantId, eventId], references: [tenantId, id], onDelete: Cascade)
 
   @@unique([ruleId, eventId], map: "projects_aruns_rule_event_uidx")
   @@unique([ruleId, deliveryId, issueId], map: "projects_aruns_rule_delivery_issue_uidx")

@@ -46,7 +46,7 @@ model CodePullRequest {
   updatedAt    BigInt @map("updated_at")
 
   tenant     Tenant     @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  repository Repository @relation(fields: [repositoryId], references: [id], onDelete: Cascade)
+  repository Repository @relation(fields: [tenantId, repositoryId], references: [tenantId, id], onDelete: Cascade)
   reviewers  CodePullRequestReviewer[]
   checks     CodePullRequestCheck[]
   previews   CodePullRequestPreview[]
@@ -55,6 +55,7 @@ model CodePullRequest {
 
   @@unique([tenantId, repositoryId, number])
   @@index([tenantId, repositoryId, headSha])
+  @@unique([tenantId, id])
   @@map("code_pull_requests")
 }
 
@@ -74,7 +75,7 @@ model CodePullRequestReviewer {
   stateAt       BigInt  @map("state_at")
   updatedAt     BigInt  @map("updated_at")
 
-  pullRequest CodePullRequest @relation(fields: [pullRequestId], references: [id], onDelete: Cascade)
+  pullRequest CodePullRequest @relation(fields: [tenantId, pullRequestId], references: [tenantId, id], onDelete: Cascade)
 
   @@unique([pullRequestId, login])
   @@index([tenantId, pullRequestId])
@@ -97,10 +98,11 @@ model CodePullRequestCheck {
   observedAt    BigInt @map("observed_at")
   updatedAt     BigInt @map("updated_at")
 
-  pullRequest CodePullRequest @relation(fields: [pullRequestId], references: [id], onDelete: Cascade)
+  pullRequest CodePullRequest @relation(fields: [tenantId, pullRequestId], references: [tenantId, id], onDelete: Cascade)
 
   @@unique([pullRequestId, kind, externalId])
   @@index([pullRequestId, headSha])
+  @@index([tenantId, pullRequestId])
   @@map("code_pull_request_checks")
 }
 
@@ -118,9 +120,10 @@ model CodePullRequestPreview {
   lastActivityAt BigInt @map("last_activity_at")
   updatedAt     BigInt @map("updated_at")
 
-  pullRequest CodePullRequest @relation(fields: [pullRequestId], references: [id], onDelete: Cascade)
+  pullRequest CodePullRequest @relation(fields: [tenantId, pullRequestId], references: [tenantId, id], onDelete: Cascade)
 
   @@unique([pullRequestId, provider, environment])
+  @@index([tenantId, pullRequestId])
   @@map("code_pull_request_previews")
 }
 
@@ -149,8 +152,9 @@ model CodePullRequestComment {
   commentId     String @map("comment_id")
   createdAt     BigInt @map("created_at")
 
-  pullRequest CodePullRequest @relation(fields: [pullRequestId], references: [id], onDelete: Cascade)
+  pullRequest CodePullRequest @relation(fields: [tenantId, pullRequestId], references: [tenantId, id], onDelete: Cascade)
 
   @@unique([pullRequestId, commentId])
+  @@index([tenantId, pullRequestId])
   @@map("code_pull_request_comments")
 }

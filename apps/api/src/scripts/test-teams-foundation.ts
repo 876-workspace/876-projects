@@ -206,7 +206,7 @@ try {
   )
   await collaboratorService.remove(projectEditor, 'pnew', 'm1')
   assert.equal(
-    await prisma.projectCollaborator.count({
+    await prisma.projectMember.count({
       where: { projectId: 'pnew', membershipId: 'm1' },
     }),
     0
@@ -392,6 +392,7 @@ try {
     prisma.teamMembershipSource.create({
       data: {
         id: 'bad-group-owner',
+        tenantId: m3.tenantId,
         teamMembershipId: m3.id,
         sourceType: 'org_group',
         sourceId: 'g2',

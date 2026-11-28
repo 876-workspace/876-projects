@@ -20,6 +20,7 @@ import {
 import { prisma } from '../../../db/index.js'
 import { errorHandler } from '../../../http/error-handler.js'
 import { setServiceAuthenticatorForTests } from '../../../http/scoped-auth.js'
+import { providers, setProvidersForTest } from '../../../providers/index.js'
 import { generateId } from '../../../platform/ids.js'
 import {
   createFakeServiceAuthenticator,
@@ -36,6 +37,7 @@ vi.mock('../../module-state/index.js', () => ({
 }))
 
 const { createProjectReadsRouter } = await import('../project-reads.routes.js')
+const { createProjectsRouter } = await import('../projects.routes.js')
 const { createIssueTracesRouter } =
   await import('../../issues/issue-traces.routes.js')
 
@@ -81,7 +83,8 @@ describe.runIf(process.env.PROJECTS_PROJECT_DB_TESTS === '1')(
     beforeAll(async () => {
       for (const organizationId of [ORG, OTHER_ORG])
         await prisma.tenant.deleteMany({ where: { organizationId } })
-      otherTenantId = (await tenants.ensure(OTHER_ORG)).data!.id
+      otherTenantId = (await tenants.ensure(OTHER_ORG, { onboarding: true }))
+        .data!.id
       otherProjectId = generateId('project')
       await prisma.project.create({
         data: {
@@ -93,7 +96,7 @@ describe.runIf(process.env.PROJECTS_PROJECT_DB_TESTS === '1')(
           ...stamp,
         },
       })
-      tenantId = (await tenants.ensure(ORG)).data!.id
+      tenantId = (await tenants.ensure(ORG, { onboarding: true })).data!.id
       const state = (await prisma.workflowState.findFirst({
         where: { tenantId, category: 'backlog' },
       }))!.id
@@ -218,6 +221,10 @@ describe.runIf(process.env.PROJECTS_PROJECT_DB_TESTS === '1')(
         createProjectReadsRouter()
       )
       app.use(
+        '/v1/organizations/:organizationId/projects',
+        createProjectsRouter()
+      )
+      app.use(
         '/v1/organizations/:organizationId/issues',
         createIssueTracesRouter((_req, _res, next) => next())
       )
@@ -292,6 +299,138 @@ describe.runIf(process.env.PROJECTS_PROJECT_DB_TESTS === '1')(
         'auth/overview',
       ])
       expect(data.runs).toHaveLength(1)
+    })
+
+    it('lists leadless and private non-member projects for an organization admin session', async () => {
+      const leadlessId = generateId('project')
+      const privateLeadlessId = generateId('project')
+      await prisma.project.create({
+        data: {
+          id: leadlessId,
+          tenantId,
+          name: 'Unassigned Admin Visible',
+          key: 'UAV',
+          slug: 'uav',
+          leadUserId: null,
+          leadMembershipId: null,
+          visibility: 'organization',
+          status: 'active',
+          ...stamp,
+        },
+      })
+      await prisma.project.create({
+        data: {
+          id: privateLeadlessId,
+          tenantId,
+          name: 'Private Admin Visible',
+          key: 'PAV',
+          slug: 'pav',
+          leadUserId: null,
+          leadMembershipId: null,
+          visibility: 'private',
+          status: 'active',
+          ...stamp,
+        },
+      })
+      const previousProviders = {
+        identity: providers.identity,
+        entitlements: providers.entitlements,
+      }
+      setProvidersForTest({
+        identity: {
+          ...providers.identity,
+          verifySessionToken: async (token) =>
+            token === 'admin-session-token'
+              ? {
+                  userId: 'usr_non_member_admin',
+                  organizationId: ORG,
+                  realm: 'enterprise',
+                }
+              : null,
+          resolveSessionAccess: async () => ({
+            status: 'ok',
+            access: {
+              userId: 'usr_non_member_admin',
+              organizationId: ORG,
+              appId: 'app_projects',
+              organizationRole: 'admin',
+              memberType: 'member',
+              modules: ['projects'],
+              permissions: [
+                'projects.view',
+                'projects.create',
+                'projects.edit',
+              ],
+            },
+          }),
+        },
+        entitlements: {
+          resolveModules: async (_organizationId, verified) => [
+            ...(verified ?? ['projects']),
+          ],
+          resolveTeamEntitlements: async () => null,
+        },
+      })
+      try {
+        const headers = { authorization: 'Bearer admin-session-token' }
+        const [portfolioRes, listRes] = await Promise.all([
+          fetch(
+            `${baseUrl}/v1/organizations/${ORG}/projects/portfolio?filters=${encodeURIComponent(JSON.stringify({ v: 1, status: ['all'] }))}`,
+            { headers }
+          ),
+          fetch(`${baseUrl}/v1/organizations/${ORG}/projects`, { headers }),
+        ])
+        expect(portfolioRes.status).toBe(200)
+        expect(listRes.status).toBe(200)
+        const portfolioBody = (await portfolioRes.json()) as {
+          data: unknown
+          error: unknown
+        }
+        const listBody = (await listRes.json()) as {
+          data: {
+            data: Array<{
+              id: string
+              leadUserId: string | null
+              memberCount: number
+            }>
+          }
+          error: unknown
+        }
+        expect(portfolioBody.error).toBeNull()
+        expect(listBody.error).toBeNull()
+        const portfolio = projectPortfolioSchema.parse(portfolioBody.data)
+        const leadlessPortfolioItem = portfolio.items.find(
+          (item) => item.project.id === leadlessId
+        )
+        const privatePortfolioItem = portfolio.items.find(
+          (item) => item.project.id === privateLeadlessId
+        )
+        expect(leadlessPortfolioItem).toBeDefined()
+        expect(leadlessPortfolioItem?.project.leadUserId).toBeNull()
+        expect(leadlessPortfolioItem?.memberUserIds).toEqual([])
+        expect(privatePortfolioItem).toBeDefined()
+        const leadlessListItem = listBody.data.data.find(
+          (item) => item.id === leadlessId
+        )
+        const privateListItem = listBody.data.data.find(
+          (item) => item.id === privateLeadlessId
+        )
+        expect(leadlessListItem).toMatchObject({
+          id: leadlessId,
+          leadUserId: null,
+          memberCount: 0,
+        })
+        expect(privateListItem).toMatchObject({
+          id: privateLeadlessId,
+          leadUserId: null,
+          memberCount: 0,
+        })
+      } finally {
+        setProvidersForTest(previousProviders)
+        await prisma.project.deleteMany({
+          where: { id: { in: [leadlessId, privateLeadlessId] } },
+        })
+      }
     })
   }
 )

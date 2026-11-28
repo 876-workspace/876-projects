@@ -12,6 +12,9 @@ export const PHASE_NOTE_KINDS = [
   'checkpoint',
   'blocker',
   'review',
+  'clarification',
+  'scope-change',
+  'continuation',
 ] as const
 
 export const planPhaseParamsSchema = planIdParamsSchema.extend({
@@ -48,6 +51,9 @@ export const planPhaseIssuesSchema = z.strictObject({
 export const phaseNoteCreateSchema = z.strictObject({
   kind: z.enum(PHASE_NOTE_KINDS),
   bodyMarkdown: z.string().trim().min(1).max(50000),
+  briefId: z.string().trim().min(1).optional(),
+  briefRevisionId: z.string().trim().min(1).optional(),
+  briefRevision: z.number().int().positive().optional(),
   issueId: z.string().trim().min(1).optional(),
   authorExecutionId: z.string().trim().min(1).optional(),
   authorUserId: z.string().trim().min(1).optional(),

@@ -20,9 +20,13 @@ const { prisma, repository, service, eventWrite, aiCatalog } = vi.hoisted(
       retrieveBrief: vi.fn(),
       updateBrief: vi.fn(),
       listBriefExecutions: vi.fn(),
+      hasLiveBriefAttemptInOtherRun: vi.fn(async () => false),
+      hasBriefAttemptInRun: vi.fn(async () => false),
+      isPlanCompleted: vi.fn(async () => false),
       createExecution: vi.fn(),
       updateExecutionSnapshot: vi.fn(),
       createDelegationToken: vi.fn(),
+      listBriefPhaseIssueIds: vi.fn(async (..._args: unknown[]): Promise<string[]> => []),
       retrieveDelegationTokenByHash: vi.fn(),
       retrieveDelegationTokenBySourceRef: vi.fn(),
       listLiveDelegationTokensByExecution: vi.fn(),
@@ -190,6 +194,36 @@ describe('delegation tokens', () => {
     expect(repository.createDelegationToken).toHaveBeenCalledWith(
       expect.objectContaining({ runId: 'imprun_1', issueIds: ['iss_child'] })
     )
+  })
+
+  it('lets the worker read the Run Issue and the Issues its Brief phase lists, nothing else', async () => {
+    repository.retrieveExecution.mockResolvedValue(
+      executionRow({ assignedIssueId: 'iss_child', briefId: 'impbrf_1' })
+    )
+    repository.listBriefPhaseIssueIds.mockResolvedValue([
+      'iss_child',
+      'iss_listed',
+    ])
+    repository.createDelegationToken.mockImplementation(async (params) => ({
+      ...tokenRow(),
+      ...params,
+    }))
+    const result = await delegationService.issueDelegationToken(
+      'org_1',
+      'agex_child',
+      {}
+    )
+    expect(result.error).toBeNull()
+    expect(repository.listBriefPhaseIssueIds).toHaveBeenCalledWith(
+      'ten_1',
+      'impbrf_1'
+    )
+    const stored = repository.createDelegationToken.mock.calls[0][0] as {
+      issueIds: string[]
+      readIssueIds: string[]
+    }
+    expect(stored.issueIds).toEqual(['iss_child'])
+    expect(stored.readIssueIds.sort()).toEqual(['iss_1', 'iss_listed'])
   })
 
   it('rejects capability grants outside the worker set', async () => {
@@ -492,6 +526,29 @@ describe('delegation tokens', () => {
     })
   })
 
+  it('includes brief kind and path scope on verified claims when the execution has a Brief', async () => {
+    repository.retrieveDelegationTokenByHash.mockResolvedValue(tokenRow())
+    repository.retrieveExecution.mockResolvedValue(
+      executionRow({ briefId: 'impbrf_doc_1' })
+    )
+    repository.retrieveBrief.mockResolvedValue({
+      id: 'impbrf_doc_1',
+      kind: 'documentation',
+      scopePaths: ['apps/api/src/modules/docs/**'],
+      forbiddenPaths: ['apps/api/src/modules/docs/secret.ts'],
+    })
+    const result = await delegationService.verifyDelegationToken(
+      'org_1',
+      'pjdt_raw'
+    )
+    expect(result.error).toBeNull()
+    expect(result.data).toMatchObject({
+      briefKind: 'documentation',
+      briefScopePaths: ['apps/api/src/modules/docs/**'],
+      briefForbiddenPaths: ['apps/api/src/modules/docs/secret.ts'],
+    })
+  })
+
   it.each([
     ['unknown token', tokenRow({ id: 'missing' }), null],
     ['revoked token', tokenRow({ revokedAt: CREATED_AT }), 'revoked'],
@@ -689,9 +746,7 @@ describe('launching onto a Brief blocked by open Decisions (joinBriefAttempt & c
     dataLevel: null,
     parentBriefId: null,
     parentSections: [],
-    predecessorBriefId: null,
-    lineageKind: null,
-    continuationReason: null,
+    currentRevision: 1,
     authorExecutionId: null,
     snapshot: null,
     issuedAt: CREATED_AT,
@@ -707,7 +762,7 @@ describe('launching onto a Brief blocked by open Decisions (joinBriefAttempt & c
     title: 'OPEN: Session TTL',
     kind: 'open-question',
     status: 'proposed',
-    decisionMarkdown: 'OPEN: Default to 7 days.',
+    bodyMarkdown: 'OPEN: Default to 7 days.',
   }
   const createdExecutionRow = {
     id: 'agex_new',
@@ -729,7 +784,7 @@ describe('launching onto a Brief blocked by open Decisions (joinBriefAttempt & c
     continuationOfExecutionId: null,
     continuationNote: null,
     briefSnapshot: null,
-    briefContentHash: null,
+    briefRevisionId: null,
     role: 'implementer',
     harnessKey: null,
     harnessVersion: null,
@@ -784,6 +839,9 @@ describe('launching onto a Brief blocked by open Decisions (joinBriefAttempt & c
     repository.retrieveBrief.mockResolvedValue(blockedBrief)
     repository.updateBrief.mockResolvedValue(blockedBrief)
     repository.listBriefExecutions.mockResolvedValue([])
+    repository.hasLiveBriefAttemptInOtherRun.mockResolvedValue(false)
+    repository.hasBriefAttemptInRun.mockResolvedValue(false)
+    repository.isPlanCompleted.mockResolvedValue(false)
     repository.createExecution.mockResolvedValue(createdExecutionRow)
     repository.updateExecutionSnapshot.mockResolvedValue(createdExecutionRow)
     aiCatalog.attributeExecutionRuntime.mockResolvedValue({
@@ -822,7 +880,7 @@ describe('launching onto a Brief blocked by open Decisions (joinBriefAttempt & c
     expect(res.error?.code).toBe('projects/brief-blocked-by-decision')
     expect(res.error?.httpStatus).toBe(409)
     expect(res.error?.message).toContain('02-auth')
-    expect(res.error?.message).toContain('D03 (impdec_open_2)')
+    expect(res.error?.message).toContain('#0003 (impdec_open_2)')
     expect(res.error?.message).toContain('Default to 7 days.')
     expect(repository.createExecution).not.toHaveBeenCalled()
   })
@@ -878,7 +936,7 @@ describe('launching onto a Brief blocked by open Decisions (joinBriefAttempt & c
     })
     expect(refused.data).toBeNull()
     expect(refused.error?.code).toBe('projects/brief-blocked-by-decision')
-    expect(refused.error?.message).toContain('D03 (impdec_open_2)')
+    expect(refused.error?.message).toContain('#0003 (impdec_open_2)')
     expect(refused.error?.message).toContain('Default to 7 days.')
     expect(repository.createExecution).not.toHaveBeenCalled()
 

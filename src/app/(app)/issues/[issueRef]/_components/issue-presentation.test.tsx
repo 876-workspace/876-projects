@@ -261,4 +261,36 @@ describe('IssueActivityTimeline', () => {
 
     expect(markup).toContain('No activity yet.')
   })
+
+  it('renders an agent logo and resolved attribution for agent activity events', () => {
+    const markup = renderToStaticMarkup(
+      <IssueActivityTimeline
+        events={[
+          {
+            object: 'projects.issue-event',
+            id: 'e2',
+            issueId: 'iss_2',
+            type: 'status-changed',
+            actorType: 'agent',
+            actorId: 'agex_1',
+            actorUserId: null,
+            fromValue: 'todo',
+            toValue: 'in-progress',
+            createdAt: 1760000100,
+          },
+        ]}
+        agentActors={{
+          agex_1: {
+            label: 'Claude Sonnet · Claude Code',
+            iconKey: 'harnesses/claude-code',
+            iconName: 'Claude Code',
+          },
+        }}
+      />
+    )
+
+    expect(markup).toContain('data-slot="activity-agent-logo"')
+    expect(markup).toContain('<img ')
+    expect(markup).toContain('Agent · Claude Sonnet · Claude Code')
+  })
 })

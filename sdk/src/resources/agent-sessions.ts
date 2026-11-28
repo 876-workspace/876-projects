@@ -145,8 +145,7 @@ const tolerantAttemptSchema: z.ZodType<
       .nullable()
       .default(null),
     briefId: z.string().nullable().default(null),
-    predecessorBriefId: z.string().nullable().default(null),
-    continuationReason: z.string().nullable().default(null),
+    briefRevision: z.number().int().nullable().default(null),
   })
   .loose()
 

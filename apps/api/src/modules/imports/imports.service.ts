@@ -11,6 +11,7 @@ import * as tenants from '../tenants/index.js'
 import * as time from '../time/index.js'
 import * as workStructure from '../work-structure/index.js'
 import { resolveUserByGitHubId } from '../code/index.js'
+import type { ProjectListScope } from '../software/project-access.js'
 import * as repository from './imports.repository.js'
 import { catchUpLinearIssue, markLinearIssueSynced } from './linear-catchup.js'
 import {
@@ -330,13 +331,15 @@ export async function createJob(
 
 export async function listJobs(
   organizationId: string,
-  query: ListImportJobsQuery
+  query: ListImportJobsQuery,
+  listScope?: ProjectListScope
 ): Promise<ServiceResult<SerializedImportJob[]>> {
   const resolved = await resolveTenant(organizationId)
   if (resolved.error) return { data: null, error: resolved.error }
   const rows = await repository.listJobs(resolved.tenant.id, {
     status: query.status,
     limit: query.limit ?? 25,
+    ...(listScope ? { listScope } : {}),
   })
   return { data: rows.map(serializeImportJob), error: null }
 }

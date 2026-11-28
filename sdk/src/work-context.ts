@@ -19,8 +19,7 @@ export const compactDecisionSchema = z.object({
   scope: z.enum(['run', 'plan', 'phase']),
   /** True for accepted decisions, which a successor must follow. */
   binding: z.boolean(),
-  decisionMarkdown: z.string(),
-  rationaleMarkdown: z.string(),
+  bodyMarkdown: z.string(),
 })
 export type CompactDecision = z.infer<typeof compactDecisionSchema>
 
@@ -28,6 +27,8 @@ export const compactPhaseNoteSchema = z.object({
   id: z.string(),
   kind: z.string(),
   bodyMarkdown: z.string(),
+  briefRevision: z.number().int().positive().nullable().optional(),
+  resolvedAt: z.number().nullable().optional(),
   authorExecutionId: z.string().nullable(),
   authorUserId: z.string().nullable(),
   createdAt: z.number(),
@@ -120,7 +121,7 @@ export const workContextSchema = z.object({
           id: z.string(),
           title: z.string(),
           status: z.string(),
-          runId: z.string(),
+          runId: z.string().nullable(),
         })
         .nullable(),
       latestNote: compactPhaseNoteSchema.nullable(),

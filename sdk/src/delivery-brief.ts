@@ -45,8 +45,7 @@ export type BriefMarkdownBrief = {
 
 export type BriefMarkdownDecision = {
   title: string
-  decisionMarkdown: string
-  rationaleMarkdown: string
+  bodyMarkdown: string
   status: string
 }
 
@@ -250,10 +249,7 @@ export function formatBrief(input: BriefInput): string {
       : decisions.flatMap((decision) => [
           `### ${decision.title}`,
           '',
-          truncate(decision.decisionMarkdown, LONG_FIELD_CAP),
-          ...(decision.rationaleMarkdown
-            ? ['', truncate(decision.rationaleMarkdown, LONG_FIELD_CAP)]
-            : []),
+          truncate(decision.bodyMarkdown, LONG_FIELD_CAP),
           '',
         ]))
   )

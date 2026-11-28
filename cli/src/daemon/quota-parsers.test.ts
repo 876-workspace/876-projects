@@ -81,6 +81,27 @@ describe('parseHarnessEnd', () => {
     })
   })
 
+  it('charges the bucket of the model the error names, not the launch model', () => {
+    const parsed = parseHarnessEnd(
+      input(
+        'agy',
+        'gemini-4-neon-xhigh',
+        '{"type":"AGY_ERROR","message":"RESOURCE_EXHAUSTED (code 429): Individual quota reached for Claude Sonnet 5.5. Resets in 20h48m"}\n',
+        { exitCode: 3 }
+      )
+    )
+    expect(parsed).toMatchObject({ class: 'quota', bucket: 'claude' })
+    const unnamed = parseHarnessEnd(
+      input(
+        'agy',
+        'gemini-4-neon-xhigh',
+        '{"type":"AGY_ERROR","message":"RESOURCE_EXHAUSTED (code 429): Individual quota reached. Resets in 20h48m"}\n',
+        { exitCode: 3 }
+      )
+    )
+    expect(unnamed).toMatchObject({ class: 'quota', bucket: 'gemini' })
+  })
+
   it('reads a Claude Code session limit with a zone', () => {
     const parsed = parseHarnessEnd(
       input(

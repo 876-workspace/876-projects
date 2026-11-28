@@ -213,13 +213,13 @@ describe('Home dashboard projection', () => {
       status_ids: customStates.map((state) => state.id).join(','),
       limit: 100,
       order: 'updated',
-    })
+    }, undefined, {})
     expect(mocks.listIssues).toHaveBeenNthCalledWith(2, 'org_1', {
       status_ids: customStates.map((state) => state.id).join(','),
       assignee: 'user_1',
       limit: 100,
       order: 'priority',
-    })
+    }, undefined, {})
   })
 
   it('omits issue and project reads when their modules are disabled', async () => {

@@ -1,6 +1,8 @@
 import { createHash } from 'node:crypto'
 import {
   docsUndecidedSchema,
+  knowledgeRiskSchema,
+  type KnowledgeRisk,
   type UndecidedItem,
 } from '@876/projects/contracts'
 import { extractSections, findTemplate } from '@876/projects/guidance'
@@ -8,6 +10,12 @@ import { getError } from '../../http/errors.js'
 import { createDecision } from '../delivery/index.js'
 import { updateDecisionReferences } from '../delivery/delivery.decision-references.js'
 import { retrieveDecision } from '../delivery/delivery.plan-service.js'
+import {
+  canReadProject,
+  canWriteProject,
+  listUndecidedStatements,
+  type KnowledgeActor,
+} from '../software/index.js'
 import * as tenants from '../tenants/index.js'
 import * as projects from '../projects/index.js'
 import { parseFieldsMarkdown } from './docs.catalog.js'
@@ -16,6 +24,18 @@ import * as repository from './docs.undecided.repository.js'
 export const UNDECIDED_MAX_LIMIT = 50
 /** A Decision proposed from an item carries this prefix in its `sourceRef`. */
 export const UNDECIDED_SOURCE_REF_PREFIX = 'docs-undecided:'
+
+const RISK_ORDER: Record<KnowledgeRisk, number> = {
+  critical: 0,
+  high: 1,
+  medium: 2,
+  low: 3,
+}
+
+function parseRisk(value: string): KnowledgeRisk {
+  const parsed = knowledgeRiskSchema.safeParse(value)
+  return parsed.success ? parsed.data : 'low'
+}
 
 export function undecidedItemId(pageId: string, question: string): string {
   return createHash('sha256')
@@ -46,25 +66,77 @@ function reportQuestions(bodyMarkdown: string): string[] {
   return text ? questionLines(text) : []
 }
 
-type Ranked = { rank: number; at: number; item: UndecidedItem }
+type Ranked = {
+  rank: number
+  riskRank: number
+  at: number
+  item: UndecidedItem
+}
 
 /** Every open item of the Project, ordered, with the Decision already proposed from it. */
 async function collect(tenantId: string, projectId: string) {
-  const [pages, reports] = await Promise.all([
+  const [pages, reports, statements] = await Promise.all([
     repository.listUnitPagesWithFields(tenantId, projectId),
     repository.listDocumentationReports(tenantId, projectId),
+    listUndecidedStatements(tenantId, projectId),
   ])
   const pageRuns = await repository.listLastPublishingRuns(
     tenantId,
     projectId,
     pages.map((page) => page.id)
   )
+  const pageByEntity = new Map<string, (typeof pages)[number]>()
+  for (const page of pages) {
+    if (!page.entityId) continue
+    const current = pageByEntity.get(page.entityId)
+    if (
+      !current ||
+      (current.unitKind !== 'business-rule' &&
+        page.unitKind === 'business-rule')
+    )
+      pageByEntity.set(page.entityId, page)
+  }
   const ranked: Ranked[] = []
   const seen = new Set<string>()
   const push = (entry: Ranked) => {
     if (seen.has(entry.item.id)) return
     seen.add(entry.item.id)
     ranked.push(entry)
+  }
+  // Statements are the canonical home for rules and open questions (D15).
+  for (const stmt of statements) {
+    const questionText = stmt.question?.trim() || ''
+    const statementText = stmt.statement.trim()
+    const question = questionText || statementText
+    if (!question) continue
+    const page = pageByEntity.get(stmt.entityId) ?? null
+    const isUnknown = stmt.kind === 'unknown'
+    const isUndefinedRule = !isUnknown && stmt.intent === 'undecided'
+    const risk = parseRisk(stmt.risk)
+    push({
+      rank: isUndefinedRule ? 0 : 1,
+      riskRank: RISK_ORDER[risk],
+      at: Number(stmt.updatedAt),
+      item: {
+        id: page
+          ? undecidedItemId(page.id, question)
+          : undecidedItemId(stmt.id, question),
+        source: isUndefinedRule ? 'undefined-rule' : 'open-question',
+        question,
+        behaviour: isUnknown
+          ? null
+          : stmt.observedText?.trim() || statementText,
+        pageKey: page?.unitKey ?? null,
+        pageTitle: page?.title ?? null,
+        entityId: stmt.entityId,
+        sourcePath: page?.sourceReferences[0] ?? null,
+        proposedDecisionId: stmt.decisionId ?? null,
+        runId: page ? (pageRuns.get(page.id) ?? null) : null,
+        statementId: stmt.id,
+        recommendedAnswer: stmt.recommendedAnswer ?? null,
+        risk,
+      },
+    })
   }
   for (const page of pages) {
     const fields = parseFieldsMarkdown(page.sections[0]?.bodyMarkdown ?? null)
@@ -84,6 +156,7 @@ async function collect(tenantId: string, projectId: string) {
     ) {
       push({
         rank: 0,
+        riskRank: RISK_ORDER.low,
         at: Number(page.updatedAt),
         item: {
           ...base,
@@ -100,6 +173,7 @@ async function collect(tenantId: string, projectId: string) {
         if (!question) continue
         push({
           rank: 1,
+          riskRank: RISK_ORDER.low,
           at: Number(page.updatedAt),
           item: {
             ...base,
@@ -116,6 +190,7 @@ async function collect(tenantId: string, projectId: string) {
     for (const question of reportQuestions(report.bodyMarkdown)) {
       push({
         rank: 2,
+        riskRank: RISK_ORDER.low,
         at: Number(report.finalizedAt ?? 0n),
         item: {
           id: undecidedItemId(report.id, question),
@@ -148,29 +223,52 @@ async function collect(tenantId: string, projectId: string) {
   }
   return ranked
     .filter((entry) => !settled.has(entry.item.id))
-    .sort((a, b) => a.rank - b.rank || b.at - a.at)
+    .sort((a, b) => a.rank - b.rank || a.riskRank - b.riskRank || b.at - a.at)
     .map((entry) => ({
       ...entry.item,
-      proposedDecisionId: proposed.get(entry.item.id) ?? null,
+      proposedDecisionId:
+        proposed.get(entry.item.id) ?? entry.item.proposedDecisionId,
     }))
 }
 
-async function resolveProjectRef(organizationId: string, projectRef: string) {
+async function resolveProjectRef(
+  organizationId: string,
+  projectRef: string,
+  actor?: KnowledgeActor,
+  access: 'read' | 'write' = 'read'
+) {
   const tenant = await tenants.resolveTenant(organizationId)
   if (!tenant)
     return { data: null, error: getError('projects/tenant-not-found') }
   const project = await projects.resolveProject(tenant.id, projectRef)
   if (!project)
     return { data: null, error: getError('projects/project-not-found') }
+  if (actor) {
+    const scopeRow = {
+      id: project.id,
+      tenantId: project.tenantId ?? tenant.id,
+      visibility: project.visibility ?? 'organization',
+    }
+    // Every actor is checked, on public projects too: a project viewer may not
+    // write to an organization-visible project either. A service credential
+    // with no person behind it passes inside the access functions.
+    if (access === 'write') {
+      const write = await canWriteProject(scopeRow, actor)
+      if (!write.ok) return { data: null, error: write.error }
+    } else if (!(await canReadProject(scopeRow, actor))) {
+      return { data: null, error: getError('projects/project-not-found') }
+    }
+  }
   return { data: { tenantId: tenant.id, projectId: project.id }, error: null }
 }
 
 export async function undecided(
   organizationId: string,
   projectRef: string,
-  query: { limit?: number; startingAfter?: string }
+  query: { limit?: number; startingAfter?: string },
+  actor?: KnowledgeActor
 ) {
-  const scope = await resolveProjectRef(organizationId, projectRef)
+  const scope = await resolveProjectRef(organizationId, projectRef, actor)
   if (scope.error) return { data: null, error: scope.error }
   const items = await collect(scope.data.tenantId, scope.data.projectId)
   const limit = Math.max(
@@ -206,9 +304,19 @@ export async function proposeDecision(
   organizationId: string,
   projectRef: string,
   itemId: string,
-  caller: { agentCaller?: boolean; actorUserId?: string | null }
+  caller: {
+    agentCaller?: boolean
+    actorUserId?: string | null
+    verifiedPersonId: string | null
+    actor?: KnowledgeActor
+  }
 ) {
-  const scope = await resolveProjectRef(organizationId, projectRef)
+  const scope = await resolveProjectRef(
+    organizationId,
+    projectRef,
+    caller.actor,
+    'write'
+  )
   if (scope.error) return { data: null, error: scope.error }
   const item = (await collect(scope.data.tenantId, scope.data.projectId)).find(
     (entry) => entry.id === itemId
@@ -236,11 +344,10 @@ export async function proposeDecision(
     {
       title: fill(PROPOSED_TITLE, { question: item.question }),
       kind: 'decision',
-      decisionMarkdown: item.question,
-      contextMarkdown: fill(PROPOSED_CONTEXT, {
+      bodyMarkdown: `${fill(PROPOSED_CONTEXT, {
         behaviour: item.behaviour ?? item.question,
         path: item.sourcePath ?? item.pageKey ?? '',
-      }),
+      })}\n\n${item.question}`,
       status: 'proposed',
       sourceRef: undecidedSourceRef(item.id),
     },

@@ -2,6 +2,7 @@ import { bindingIdentityKey } from './software.binding-identity.js'
 import { prisma } from '../../db/index.js'
 import { Prisma } from '../../db/generated/prisma/client.js'
 import { generateId } from '../../platform/ids.js'
+import { entityBindingOwnerFilter } from './software.repository.js'
 
 /** Retarget one owner without moving a shared binding's other owners. */
 export function retargetPathBinding(input: {
@@ -16,10 +17,25 @@ export function retargetPathBinding(input: {
     const locked = await tx.$queryRaw<Array<{ id: string }>>(
       Prisma.sql`SELECT id FROM projects_software_binding_links
         WHERE id = ${input.linkId} AND tenant_id = ${input.tenantId}
-          AND project_id = ${input.projectId} AND owner_type = 'software-entity'
-          AND owner_id = ${input.entityId} FOR UPDATE`
+          AND project_id = ${input.projectId} FOR UPDATE`
     )
     if (!locked.length) return null
+    // The link must belong to the entity: its own, or one of its statements,
+    // examples or lifecycle transitions.
+    const owned = await tx.softwareBindingLink.findFirst({
+      where: {
+        id: input.linkId,
+        tenantId: input.tenantId,
+        projectId: input.projectId,
+        ...(await entityBindingOwnerFilter(
+          tx,
+          { tenantId: input.tenantId, projectId: input.projectId },
+          [input.entityId]
+        )),
+      },
+      select: { id: true },
+    })
+    if (!owned) return null
     const link = await tx.softwareBindingLink.findUniqueOrThrow({
       where: { id: input.linkId },
       include: { binding: true },

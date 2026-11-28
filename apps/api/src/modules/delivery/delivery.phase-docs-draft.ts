@@ -32,7 +32,7 @@ export type PhaseDocsDraftInput = {
   decisions: {
     title: string
     scope: 'plan' | 'phase'
-    decisionMarkdown: string
+    bodyMarkdown: string
   }[]
   reports: string[]
   walkthroughs: { title: string; bodyMarkdown: string }[]
@@ -69,7 +69,7 @@ function renderDraft(input: PhaseDocsDraftInput): { markdown: string; truncated:
           .slice(0, DOCS_DRAFT_MAX_DECISIONS)
           .map(
             (d) =>
-              `- ${oneLine(d.title, 200)} (${d.scope}): ${oneLine(d.decisionMarkdown)}`
+              `- ${oneLine(d.title, 200)} (${d.scope}): ${oneLine(d.bodyMarkdown)}`
           )
       : ['No accepted decisions.']),
     '',
@@ -202,7 +202,7 @@ export async function buildPhaseDocsDraft(
     decisions: decisions.map((d) => ({
       title: d.title,
       scope: d.phaseId ? 'phase' : 'plan',
-      decisionMarkdown: d.decisionMarkdown,
+      bodyMarkdown: d.bodyMarkdown,
     })),
     reports: executions.map((e) => e.reportSummary ?? '').filter(Boolean),
     walkthroughs: [],

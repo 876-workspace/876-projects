@@ -23,6 +23,10 @@ import { errorAnnotationInputSchema } from '@876/projects/contracts'
 
 import { parseRequestInput, sendProjectsResult } from '../../http/result.js'
 import { getError } from '../../http/errors.js'
+import {
+  actorFromRequest,
+  resolveProjectActor,
+} from '../software/project-access.js'
 import { systemMap as readSystemMap } from '../software/software.system-map.js'
 import { READABLE_DOCS_PROJECT_IDS } from './docs-team-authorization.js'
 import * as archiveService from './docs.archive.js'
@@ -30,6 +34,7 @@ import * as coverageService from './docs.coverage.js'
 import * as projectConfigService from './docs.project-config.js'
 import * as mergeService from './docs.merge.js'
 import * as reads from './docs.reads.js'
+import * as pageReads from './docs.page-reads.js'
 import { resolveDocsReadScope } from './docs.reads.scope.js'
 import * as revisions from './docs.revisions.js'
 import {
@@ -57,6 +62,7 @@ import {
 import {
   docsProjectConfigInputSchema,
   docsPublishInputSchema,
+  docsStopGeneratingInputSchema,
 } from '@876/projects/contracts'
 
 export async function publish(req: Request, res: Response) {
@@ -90,7 +96,8 @@ export async function approve(req: Request, res: Response) {
       params.organizationId,
       params.projectId,
       params.pageRef,
-      getSessionPrincipal(res)?.userId ?? null
+      getSessionPrincipal(res)?.userId ?? null,
+      actorFromRequest(req, res)
     )
   )
 }
@@ -119,7 +126,8 @@ export async function archivePages(req: Request, res: Response) {
       params.organizationId,
       params.projectId,
       body.data.pageIds,
-      getSessionPrincipal(res)?.userId ?? null
+      getSessionPrincipal(res)?.userId ?? null,
+      actorFromRequest(req, res)
     )
   )
 }
@@ -134,7 +142,8 @@ export async function restorePages(req: Request, res: Response) {
       params.organizationId,
       params.projectId,
       body.data.pageIds,
-      getSessionPrincipal(res)?.userId ?? null
+      getSessionPrincipal(res)?.userId ?? null,
+      actorFromRequest(req, res)
     )
   )
 }
@@ -150,7 +159,7 @@ export async function deletePages(req: Request, res: Response) {
       params.projectId,
       body.data.pageIds,
       getSessionPrincipal(res)?.userId ?? null,
-      { confirm: body.data.confirm }
+      { confirm: body.data.confirm, actor: actorFromRequest(req, res) }
     )
   )
 }
@@ -200,6 +209,7 @@ export async function why(req: Request, res: Response) {
     res,
     await readWhy(params.organizationId, params.projectId, query.entity, {
       canReadPlans: modules?.includes('delivery') ?? false,
+      actor: actorFromRequest(req, res),
     })
   )
 }
@@ -215,7 +225,12 @@ export async function changes(req: Request, res: Response) {
     .parse(req.query)
   return sendProjectsResult(
     res,
-    await readChanges(params.organizationId, params.projectId, query)
+    await readChanges(
+      params.organizationId,
+      params.projectId,
+      query,
+      actorFromRequest(req, res)
+    )
   )
 }
 
@@ -229,7 +244,12 @@ export async function undecided(req: Request, res: Response) {
     .parse(req.query)
   return sendProjectsResult(
     res,
-    await readUndecided(params.organizationId, params.projectId, query)
+    await readUndecided(
+      params.organizationId,
+      params.projectId,
+      query,
+      actorFromRequest(req, res)
+    )
   )
 }
 
@@ -243,8 +263,10 @@ export async function proposeDecision(req: Request, res: Response) {
     params.itemId,
     {
       agentCaller: isAgentCaller((name) => req.header(name), res.locals),
-      actorUserId:
-        getSessionUserId(res) ?? req.header('x-actor-user-id')?.trim() ?? null,
+      // Only the server-verified person; `x-actor-user-id` proves nothing.
+      actorUserId: getSessionUserId(res),
+      verifiedPersonId: getSessionUserId(res),
+      actor: actorFromRequest(req, res),
     }
   )
   if (result.error) return sendProjectsResult(res, result)
@@ -289,6 +311,7 @@ export async function updateProjectConfig(req: Request, res: Response) {
 export async function listNav(req: Request, res: Response) {
   const params = projectParamsSchema.parse(req.params)
   const query = listPagesQuerySchema.parse(req.query)
+  const actor = actorFromRequest(req, res)
   if (query.includeArchived) {
     if (!(await ensureMaintainerReadScope(req, res, params.organizationId)))
       return
@@ -296,18 +319,20 @@ export async function listNav(req: Request, res: Response) {
       res,
       await reads.listNav(params.organizationId, params.projectId, {
         includeArchived: true,
+        actor,
       })
     )
   }
   return sendProjectsResult(
     res,
-    await reads.listNav(params.organizationId, params.projectId)
+    await reads.listNav(params.organizationId, params.projectId, { actor })
   )
 }
 
 export async function catalog(req: Request, res: Response) {
   const params = projectParamsSchema.parse(req.params)
   const query = catalogQuerySchema.parse(req.query)
+  const actor = actorFromRequest(req, res)
   if (query.includeArchived) {
     if (!(await ensureMaintainerReadScope(req, res, params.organizationId)))
       return
@@ -315,18 +340,20 @@ export async function catalog(req: Request, res: Response) {
       res,
       await reads.readCatalog(params.organizationId, params.projectId, {
         includeArchived: true,
+        actor,
       })
     )
   }
   return sendProjectsResult(
     res,
-    await reads.readCatalog(params.organizationId, params.projectId)
+    await reads.readCatalog(params.organizationId, params.projectId, { actor })
   )
 }
 
 export async function catalogSet(req: Request, res: Response) {
   const params = setMenuParamsSchema.parse(req.params)
   const query = setMenuQuerySchema.parse(req.query)
+  const actor = actorFromRequest(req, res)
   if (query.includeArchived) {
     if (!(await ensureMaintainerReadScope(req, res, params.organizationId)))
       return
@@ -337,7 +364,7 @@ export async function catalogSet(req: Request, res: Response) {
         params.projectId,
         params.setKey,
         query.product ?? null,
-        { includeArchived: true }
+        { includeArchived: true, actor }
       )
     )
   }
@@ -347,7 +374,8 @@ export async function catalogSet(req: Request, res: Response) {
       params.organizationId,
       params.projectId,
       params.setKey,
-      query.product ?? null
+      query.product ?? null,
+      { actor }
     )
   )
 }
@@ -364,6 +392,7 @@ export async function retrieveByKey(req: Request, res: Response) {
       {
         includePending: query.includePending,
         verifiedUserId: getSessionPrincipal(res)?.userId ?? null,
+        actor: actorFromRequest(req, res),
         scope: () => resolveDocsReadScope(req, res, params.organizationId),
       }
     )
@@ -382,8 +411,55 @@ export async function retrieve(req: Request, res: Response) {
       {
         includePending: query.includePending,
         verifiedUserId: getSessionPrincipal(res)?.userId ?? null,
+        actor: actorFromRequest(req, res),
         scope: () => resolveDocsReadScope(req, res, params.organizationId),
       }
+    )
+  )
+}
+
+const pageReadsQuerySchema = z.strictObject({
+  days: z.coerce.number().int().min(1).max(400).optional(),
+  pageRef: z.string().trim().min(1).max(200).optional(),
+})
+
+export async function recordPageRead(req: Request, res: Response) {
+  const params = pageRefParamsSchema.parse(req.params)
+  return sendProjectsResult(
+    res,
+    await pageReads.recordPageRead(
+      actorFromRequest(req, res),
+      params.organizationId,
+      params.projectId,
+      params.pageRef
+    ),
+    201
+  )
+}
+
+export async function getPageReads(req: Request, res: Response) {
+  const params = projectParamsSchema.parse(req.params)
+  const query = pageReadsQuerySchema.parse(req.query)
+  return sendProjectsResult(
+    res,
+    await pageReads.getPageReadsSummary(
+      actorFromRequest(req, res),
+      params.organizationId,
+      params.projectId,
+      query
+    )
+  )
+}
+
+export async function stopGeneratingPageKind(req: Request, res: Response) {
+  const params = projectParamsSchema.parse(req.params)
+  return sendProjectsResult(
+    res,
+    await pageReads.setStoppedPageKind(
+      actorFromRequest(req, res),
+      params.organizationId,
+      params.projectId,
+      docsStopGeneratingInputSchema.parse(req.body ?? {})
     )
   )
 }
@@ -397,7 +473,8 @@ export async function listRevisions(req: Request, res: Response) {
       params.organizationId,
       params.projectId,
       params.pageRef,
-      query.limit ?? 25
+      query.limit ?? 25,
+      actorFromRequest(req, res)
     )
   )
 }
@@ -434,7 +511,12 @@ export async function search(req: Request, res: Response) {
   const query = searchQuerySchema.parse(req.query)
   return sendProjectsResult(
     res,
-    await reads.search(params.organizationId, params.projectId, query.q)
+    await reads.search(
+      params.organizationId,
+      params.projectId,
+      query.q,
+      actorFromRequest(req, res)
+    )
   )
 }
 
@@ -505,11 +587,14 @@ export async function systemMap(req: Request, res: Response) {
   const readable = (res.locals as Record<string, unknown>)[
     READABLE_DOCS_PROJECT_IDS
   ]
+  const readableSet = readable instanceof Set ? (readable as Set<string>) : null
+  const resolved = await resolveProjectActor(req, res)
+  const actor = {
+    ...resolved,
+    ...(readableSet ? { readableProjectIds: readableSet } : {}),
+  }
   return sendProjectsResult(
     res,
-    await readSystemMap(
-      params.organizationId,
-      readable instanceof Set ? (readable as Set<string>) : null
-    )
+    await readSystemMap(params.organizationId, readableSet, actor)
   )
 }

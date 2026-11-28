@@ -21,6 +21,21 @@ const mocks = vi.hoisted(() => ({
   getProjectDocsReadiness: vi.fn(),
   getDocsPageProvenanceResult: vi.fn(),
   getIssueTracesForOrganization: vi.fn(),
+  projectMemberFindFirst: vi.fn(),
+}))
+
+vi.mock('../../../db/index.js', () => ({
+  prisma: {
+    project: {
+      findMany: vi.fn().mockResolvedValue([]),
+      findFirst: vi.fn().mockResolvedValue(null),
+    },
+    projectMember: {
+      findFirst: mocks.projectMemberFindFirst,
+      findMany: vi.fn().mockResolvedValue([]),
+    },
+    projectTeam: { findMany: vi.fn().mockResolvedValue([]) },
+  },
 }))
 
 vi.mock('../../module-state/index.js', () => ({
@@ -115,6 +130,9 @@ function allowSession(permissions: string[], modules: string[]) {
       appId: 'app_projects',
       modules,
       permissions,
+      membershipId: 'mem_session',
+      organizationRole: 'member',
+      memberType: 'member',
     },
   })
 }
@@ -219,7 +237,12 @@ beforeEach(() => {
     })
   )
   mocks.resolveTenant.mockResolvedValue({ id: 'ten_1' })
-  mocks.resolveProject.mockResolvedValue({ id: 'prj_1' })
+  mocks.resolveProject.mockResolvedValue({
+    id: 'prj_1',
+    tenantId: 'ten_1',
+    visibility: 'organization',
+  })
+  mocks.projectMemberFindFirst.mockResolvedValue(null)
   for (const route of routes)
     route.service.mockResolvedValue({ data: route.payload, error: null })
 })
@@ -297,7 +320,15 @@ describe('scope enforcement', () => {
     expect(mocks.listPortfolioProjects).toHaveBeenCalledWith(
       ORG,
       { v: 1, status: ['active'] },
-      { cursor: '250' }
+      {
+        cursor: '250',
+        actor: expect.objectContaining({
+          kind: 'person',
+          userId: USER,
+          executionId: null,
+          delegatedProjectId: null,
+        }),
+      }
     )
   })
 
@@ -353,5 +384,40 @@ describe('scope enforcement', () => {
       ORG,
       'CONSOLE-2'
     )
+  })
+
+  it('hides private-project activity-union, docs-readiness, and docs-provenance from non-members (Should fix 2)', async () => {
+    allowSession(['projects.view'], ['projects', 'documentation'])
+    mocks.resolveProject.mockResolvedValue({
+      id: 'prj_private',
+      tenantId: 'ten_1',
+      visibility: 'private',
+    })
+
+    // Non-member receives 404 on all three sibling read routes.
+    mocks.projectMemberFindFirst.mockResolvedValue(null)
+    for (const path of [
+      `${BASE}/projects/prj_private/activity-union`,
+      `${BASE}/projects/prj_private/docs-readiness`,
+      `${BASE}/projects/prj_private/docs-provenance/pg_1`,
+    ]) {
+      const response = await get(path, session)
+      expect(response.status, path).toBe(404)
+      expect(response.json.error?.code).toBe('projects/project-not-found')
+    }
+    expect(mocks.listProjectActivityUnion).not.toHaveBeenCalled()
+    expect(mocks.getProjectDocsReadiness).not.toHaveBeenCalled()
+    expect(mocks.getDocsPageProvenanceResult).not.toHaveBeenCalled()
+
+    // Member receives 200 on all three routes.
+    mocks.projectMemberFindFirst.mockResolvedValue({ id: 'pm_1', role: 'viewer' })
+    for (const path of [
+      `${BASE}/projects/prj_private/activity-union`,
+      `${BASE}/projects/prj_private/docs-readiness`,
+      `${BASE}/projects/prj_private/docs-provenance/pg_1`,
+    ]) {
+      const response = await get(path, session)
+      expect(response.status, path).toBe(200)
+    }
   })
 })

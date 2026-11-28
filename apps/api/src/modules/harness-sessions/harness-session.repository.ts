@@ -2,19 +2,6 @@ import { Prisma } from '../../db/generated/prisma/client.js'
 import { prisma } from '../../db/index.js'
 import type { HarnessSessionRow } from './harness-session.serializers.js'
 
-export async function recordAuthorizedWork(
-  tenantId: string,
-  sessionId: string,
-  issueId: string,
-  activity: string,
-  authorizedAt: number
-) {
-  return prisma.$executeRaw(Prisma.sql`UPDATE projects_harness_sessions
-    SET metadata = COALESCE(metadata, '{}'::jsonb) || jsonb_build_object('authorizedWork', jsonb_build_object('issueId', ${issueId}::text, 'activity', ${activity}::text,
-      'authorizedAt', CASE WHEN metadata->'authorizedWork'->>'issueId' = ${issueId} THEN COALESCE((metadata->'authorizedWork'->>'authorizedAt')::bigint, ${authorizedAt}::bigint) ELSE ${authorizedAt}::bigint END, 'bound', true))
-    WHERE tenant_id = ${tenantId} AND id = ${sessionId} AND status = 'active'`)
-}
-
 function toJsonValue(value: unknown): Prisma.InputJsonValue | null {
   if (value === null || value === undefined) return null
   if (

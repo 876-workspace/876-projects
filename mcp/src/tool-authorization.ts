@@ -3,6 +3,7 @@ import type { ProjectsOperatorClient } from '@876/projects/operator'
 
 import {
   effectiveAuthorityRole,
+  isDocumentationBriefWorker,
   requireToolCapability,
 } from './authorization.js'
 import type { Config } from './config.js'
@@ -116,12 +117,29 @@ export function toolPolicyDenial(
     ['access_request.create', 'access_request.get'].includes(name)
   )
     return null
+  if (name === 'docs.write' && isDocumentationBriefWorker(config))
+    return requireToolCapability(config, 'documentation.propose', 'write')
   const role = effectiveAuthorityRole(config)
   if (policy.roles && !policy.roles.includes(role))
     return toolError({
       code: 'auth/forbidden-capability',
       message: `role '${role}' may not call '${name}'`,
     })
+  if (name === 'phase_note.resolve' || name === 'brief_note.resolve') {
+    const byDocs = requireToolCapability(
+      config,
+      'documentation.manage',
+      policy.access
+    )
+    if (!byDocs) return null
+    const byDelegate = requireToolCapability(
+      config,
+      'execution.delegate',
+      policy.access
+    )
+    if (!byDelegate) return null
+    return byDocs
+  }
   return requireToolCapability(config, policy.capability, policy.access)
 }
 

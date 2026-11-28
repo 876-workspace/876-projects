@@ -1,5 +1,7 @@
 import Link from 'next/link'
 import type { UiActivityItem } from '@/types/collaboration'
+import type { ActivityAgentIdentity } from '@/features/projects/activity-agent'
+import { ActivityAgentMark } from '@/features/projects/components/activity-agent-mark'
 
 import { ProjectsCard } from '@/design-system/primitives/projects-card'
 import { ProjectsSectionHeading } from '@/design-system/primitives/projects-section-heading'
@@ -19,10 +21,12 @@ export function ActivityFeed({
   items,
   hrefBases,
   nextHref,
+  agentActors = {},
 }: {
   items: readonly UiActivityItem[]
   hrefBases: Record<UiActivityItem['subjectType'], string>
   nextHref: string | null
+  agentActors?: Readonly<Record<string, ActivityAgentIdentity>>
 }) {
   const days = new Map<string, UiActivityItem[]>()
   for (const item of items) {
@@ -69,8 +73,14 @@ export function ActivityFeed({
                     </Link>
                     <p className="text-fg mt-0.5">{item.summary}</p>
                     {item.actorLabel !== null ? (
-                      <p className="text-fg-muted text-caption mt-0.5">
-                        {item.actorLabel}
+                      <p className="text-fg-muted text-caption mt-0.5 flex items-center gap-1.5">
+                        {agentActors[item.id] ? (
+                          <ActivityAgentMark
+                            iconKey={agentActors[item.id]!.iconKey}
+                            name={agentActors[item.id]!.iconName}
+                          />
+                        ) : null}
+                        <span>{item.actorLabel}</span>
                       </p>
                     ) : null}
                   </li>

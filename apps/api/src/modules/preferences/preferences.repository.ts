@@ -1,4 +1,4 @@
-import { randomUUID } from 'node:crypto'
+import { generateId } from '../../platform/ids.js'
 import { prisma } from '../../db/index.js'
 import { Prisma } from '../../db/generated/prisma/client.js'
 import {
@@ -89,7 +89,7 @@ export async function upsertValue(
         })
       : await tx.preferenceValue.create({
           data: {
-            id: `pref_${randomUUID()}`,
+            id: generateId('preferenceValue'),
             ...identity,
             value: value as never,
             revision: 1,
@@ -99,7 +99,7 @@ export async function upsertValue(
         })
     await tx.preferenceAudit.create({
       data: {
-        id: `prefaud_${randomUUID()}`,
+        id: generateId('preferenceAudit'),
         organizationId: input.organizationId,
         key: input.key,
         scopeType: input.scopeType,
@@ -135,7 +135,7 @@ export async function removeValue(
     await tx.preferenceValue.delete({ where: uniqueKey(input) })
     await tx.preferenceAudit.create({
       data: {
-        id: `prefaud_${randomUUID()}`,
+        id: generateId('preferenceAudit'),
         organizationId: input.organizationId,
         key: input.key,
         scopeType: input.scopeType,

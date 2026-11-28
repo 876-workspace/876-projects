@@ -2,7 +2,7 @@ import { prisma } from './teams.repository.js'
 import { TeamOperationError } from './teams.service.js'
 import type { HumanPrincipal } from '@876/projects/teams'
 import type { CoreTeamPerson } from '../../platform/team-identity.js'
-import { generateId } from '../../platform/ids.js'
+import { upsertRosterPerson } from '../projects/project-roster.js'
 import {
   recordProjectEvents,
   diffProjectEvents,
@@ -19,7 +19,7 @@ function serialize(row: {
   id: string
   tenantId: string
   projectId: string
-  membershipId: string
+  membershipId: string | null
   role: string
   createdAt: bigint
 }) {
@@ -96,8 +96,12 @@ async function changeLead(
 }
 export async function list(principal: HumanPrincipal, projectId: string) {
   const target = await project(principal.tenantId, projectId)
-  const rows = await prisma.projectCollaborator.findMany({
-    where: { tenantId: principal.tenantId, projectId: target.id },
+  const rows = await prisma.projectMember.findMany({
+    where: {
+      tenantId: principal.tenantId,
+      projectId: target.id,
+      membershipId: { not: null },
+    },
     orderBy: [{ createdAt: 'asc' }, { membershipId: 'asc' }],
   })
   return rows.map(serialize)
@@ -123,17 +127,12 @@ export async function add(
         membershipId,
       })
     }
-    const row = await tx.projectCollaborator.upsert({
-      where: { projectId_membershipId: { projectId: target.id, membershipId } },
-      create: {
-        id: generateId('projectCollaborator'),
-        tenantId: principal.tenantId,
-        projectId: target.id,
-        membershipId,
-        role: nextRole,
-        createdAt: now,
-      },
-      update: { role: role === 'lead' ? 'lead' : nextRole },
+    const row = await upsertRosterPerson(tx, {
+      tenantId: principal.tenantId,
+      projectId: target.id,
+      person: { userId: person.userId, membershipId },
+      role: nextRole,
+      createdAt: now,
     })
     return serialize(row)
   })
@@ -152,7 +151,7 @@ export async function updateRole(
   const person = people.find((row) => row.membershipId === membershipId)
   if (role === 'lead' && (!person || person.status !== 'active'))
     fail('projects/forbidden')
-  const existing = await prisma.projectCollaborator.findUnique({
+  const existing = await prisma.projectMember.findUnique({
     where: { projectId_membershipId: { projectId: target.id, membershipId } },
   })
   if (!existing) fail('projects/project-collaborator-not-found')
@@ -164,7 +163,7 @@ export async function updateRole(
       })
     }
     return serialize(
-      await tx.projectCollaborator.update({
+      await tx.projectMember.update({
         where: { id: existing.id },
         data: { role },
       })
@@ -180,11 +179,11 @@ export async function remove(
   const target = await project(principal.tenantId, projectId)
   if (target.leadMembershipId === membershipId)
     fail('projects/project-lead-collaborator-required')
-  const existing = await prisma.projectCollaborator.findUnique({
+  const existing = await prisma.projectMember.findUnique({
     where: { projectId_membershipId: { projectId: target.id, membershipId } },
   })
   if (!existing) fail('projects/project-collaborator-not-found')
-  await prisma.projectCollaborator.delete({ where: { id: existing.id } })
+  await prisma.projectMember.delete({ where: { id: existing.id } })
   return {
     object: 'projects.project-collaborator' as const,
     id: existing.id,

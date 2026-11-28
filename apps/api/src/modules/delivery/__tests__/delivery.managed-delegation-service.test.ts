@@ -41,6 +41,26 @@ const {
   },
   executionService: {
     resolveDelegationDepth: vi.fn(),
+    mapBriefPlacementTxError: vi.fn(() => null),
+    validateBriefPlacement: vi.fn(
+      async (
+        _tenantId: string,
+        brief: { runId: string | null; phaseId?: string | null },
+        run: { id: string }
+      ) => {
+        if (brief.runId === run.id) return null
+        if (!brief.phaseId) {
+          return {
+            code: brief.runId
+              ? 'projects/execution-brief-run-mismatch'
+              : 'projects/brief-run-required',
+            httpStatus: 409,
+            message: 'Brief run mismatch',
+          }
+        }
+        return null
+      }
+    ),
   },
   aiCatalog: {
     attributeExecutionRuntime: vi.fn(),
@@ -677,7 +697,7 @@ describe('delivery.managed-delegation-service', () => {
       title: 'OPEN: Idle session timeout',
       kind: 'open-question',
       status: 'proposed',
-      decisionMarkdown: 'OPEN: Expire idle sessions after 7 days.',
+      bodyMarkdown: 'OPEN: Expire idle sessions after 7 days.',
     }
 
     it('refuses delegation onto a Brief with open-decision blockers without allowOpenDecisions', async () => {
@@ -693,7 +713,7 @@ describe('delivery.managed-delegation-service', () => {
       expect(result.error?.code).toBe('projects/brief-blocked-by-decision')
       expect(result.error?.httpStatus).toBe(409)
       expect(result.error?.message).toContain('02-auth')
-      expect(result.error?.message).toContain('D02 (impdec_open_1)')
+      expect(result.error?.message).toContain('#0002 (impdec_open_1)')
       expect(result.error?.message).toContain('OPEN: Idle session timeout')
       expect(result.error?.message).toContain(
         'Expire idle sessions after 7 days.'
@@ -704,7 +724,7 @@ describe('delivery.managed-delegation-service', () => {
         blockers: [
           {
             decisionId: 'impdec_open_1',
-            displayId: 'D02',
+            displayId: '#0002',
             title: 'OPEN: Idle session timeout',
             defaultChoice: 'Expire idle sessions after 7 days.',
             reason: 'phase',

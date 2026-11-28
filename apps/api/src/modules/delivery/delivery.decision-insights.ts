@@ -5,9 +5,12 @@ import { getError } from '../../http/errors.js'
 import { resolveEnabledTenant, type ServiceResult } from './delivery.service.js'
 import * as repository from './delivery.repository.js'
 import { serializeDecision } from './delivery.serializers.js'
+import { listDecisionDependents } from './delivery.decision-dependents.repository.js'
+import { formatProjectDecisionNumber } from '@876/projects/decision-mentions'
 import {
   decisionAlternativesSchema,
   type Decision,
+  type DecisionImpact as DecisionImpactContract,
 } from '@876/projects/contracts'
 
 export type DecisionRevision = {
@@ -16,12 +19,9 @@ export type DecisionRevision = {
   decisionId: string
   revision: number
   title: string
-  decisionMarkdown: string
-  rationaleMarkdown: string
-  contextMarkdown: string
+  bodyMarkdown: string
   alternatives: { option: string; reason: string }[]
   consequencesMarkdown: string
-  verificationMarkdown: string
   note: string | null
   createdByUserId: string | null
   createdByExecutionId: string | null
@@ -65,6 +65,7 @@ export type DecisionImpact = {
   plans: ImpactItem[]
   phases: ImpactItem[]
   softwareEntities: ImpactItem[]
+  dependents?: DecisionImpactContract['dependents']
   codePaths: ImpactItem[]
   pullRequests: ImpactItem[]
   releases: ImpactItem[]
@@ -91,12 +92,9 @@ export function serializeDecisionRevision(
     decisionId: row.decisionId,
     revision: row.revision,
     title: row.title,
-    decisionMarkdown: row.decisionMarkdown,
-    rationaleMarkdown: row.rationaleMarkdown,
-    contextMarkdown: row.contextMarkdown,
+    bodyMarkdown: row.bodyMarkdown,
     alternatives: decisionAlternativesSchema.catch([]).parse(row.alternatives),
     consequencesMarkdown: row.consequencesMarkdown,
-    verificationMarkdown: row.verificationMarkdown,
     note: row.note ?? null,
     createdByUserId: row.createdByUserId ?? null,
     createdByExecutionId: row.createdByExecutionId ?? null,
@@ -109,7 +107,7 @@ export function getDecisionDisplayId(decision: {
   id: string
 }): string {
   if (decision.number !== null && decision.number !== undefined) {
-    return `D${String(decision.number).padStart(2, '0')}`
+    return formatProjectDecisionNumber(decision.number)
   }
   return decision.id
 }
@@ -202,7 +200,7 @@ export async function decisionImpact(
   const releases: ImpactItem[] = []
   const conflicts: ImpactItem[] = []
 
-  const TERMINAL_BRIEF_STATUSES = new Set(['completed', 'failed', 'superseded'])
+  const TERMINAL_BRIEF_STATUSES = new Set(['completed', 'failed'])
 
   for (const ref of references) {
     if (ref.targetType === 'doc') {
@@ -386,6 +384,9 @@ export async function decisionImpact(
       plans,
       phases,
       softwareEntities,
+      dependents: decision.projectId
+        ? await listDecisionDependents(tenantId, decision.projectId, decisionId, references)
+        : [],
       codePaths,
       pullRequests,
       releases,

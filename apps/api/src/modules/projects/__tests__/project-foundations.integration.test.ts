@@ -191,8 +191,8 @@ describe.runIf(process.env.PROJECTS_PROJECT_DB_TESTS === '1')(
           })
         await prisma.tenant.deleteMany({ where: { organizationId: org } })
       }
-      tenantA = (await tenants.ensure(orgA)).data!.id
-      tenantB = (await tenants.ensure(orgB)).data!.id
+      tenantA = (await tenants.ensure(orgA, { onboarding: true })).data!.id
+      tenantB = (await tenants.ensure(orgB, { onboarding: true })).data!.id
       for (const tenantId of [tenantA, tenantB]) {
         const states = await prisma.workflowState.findMany({
           where: { tenantId },
@@ -515,6 +515,7 @@ describe.runIf(process.env.PROJECTS_PROJECT_DB_TESTS === '1')(
         await prisma.projectMember.createMany({
           data: Array.from({ length: 30 }, (_, i) => ({
             id: generateId('projectMember'),
+            tenantId: tenantA,
             projectId: project,
             userId: `usr_ov_${i}`,
             createdAt: BigInt(now + i),
@@ -636,21 +637,13 @@ describe.runIf(process.env.PROJECTS_PROJECT_DB_TESTS === '1')(
           leadMembershipId: 'mem_lead_1',
         })
         await service.update(orgA, project.id, { leadUserId: 'usr_lead_2' })
-        const collaborators = await prisma.projectCollaborator.findMany({
+        const roster = await prisma.projectMember.findMany({
           where: { projectId: project.id },
           orderBy: { membershipId: 'asc' },
         })
-        expect(collaborators.map((c) => [c.membershipId, c.role])).toEqual([
-          ['mem_lead_1', 'editor'],
-          ['mem_lead_2', 'lead'],
-        ])
-        const members = await prisma.projectMember.findMany({
-          where: { projectId: project.id },
-          orderBy: { userId: 'asc' },
-        })
-        expect(members.map((m) => [m.userId, m.role])).toEqual([
-          ['usr_lead_1', 'member'],
-          ['usr_lead_2', 'lead'],
+        expect(roster.map((m) => [m.userId, m.membershipId, m.role])).toEqual([
+          ['usr_lead_1', 'mem_lead_1', 'editor'],
+          ['usr_lead_2', 'mem_lead_2', 'lead'],
         ])
         const lead = await prisma.activityEvent.count({
           where: { entityId: project.id, eventType: 'project.lead_changed' },
@@ -668,6 +661,50 @@ describe.runIf(process.env.PROJECTS_PROJECT_DB_TESTS === '1')(
         expect(removeLead.error?.code).toBe(
           'projects/project-lead-collaborator-required'
         )
+      })
+
+      it('makes the acting creator lead and unified roster member when no leadUserId is given, while respecting explicit leads and explicit null', async () => {
+        const byCreator = await service.create(
+          orgA,
+          { name: 'Creator Owned' },
+          { userId: 'usr_lead_1' }
+        )
+        expect(byCreator.error).toBeNull()
+        expect(byCreator.data).toMatchObject({
+          leadUserId: 'usr_lead_1',
+          leadMembershipId: 'mem_lead_1',
+          memberCount: 1,
+        })
+        const creatorMembers = await prisma.projectMember.findMany({
+          where: { projectId: byCreator.data!.id },
+        })
+        expect(
+          creatorMembers.map((m) => [m.userId, m.membershipId, m.role])
+        ).toEqual([['usr_lead_1', 'mem_lead_1', 'lead']])
+
+        const explicitOther = await service.create(
+          orgA,
+          { name: 'Explicit Lead', leadUserId: 'usr_lead_2' },
+          { userId: 'usr_lead_1' }
+        )
+        expect(explicitOther.error).toBeNull()
+        expect(explicitOther.data).toMatchObject({
+          leadUserId: 'usr_lead_2',
+          leadMembershipId: 'mem_lead_2',
+          memberCount: 1,
+        })
+
+        const explicitNone = await service.create(
+          orgA,
+          { name: 'Explicitly Unassigned', leadUserId: null },
+          { userId: 'usr_lead_1' }
+        )
+        expect(explicitNone.error).toBeNull()
+        expect(explicitNone.data).toMatchObject({
+          leadUserId: null,
+          leadMembershipId: null,
+          memberCount: 0,
+        })
       })
     })
 
@@ -757,6 +794,7 @@ describe.runIf(process.env.PROJECTS_PROJECT_DB_TESTS === '1')(
           await prisma.teamMembershipSource.create({
             data: {
               id: generateId('teamMembershipSource'),
+              tenantId: tenantA,
               teamMembershipId: membership.id,
               sourceType: 'direct',
               grantedRole: 'owner',

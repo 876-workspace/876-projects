@@ -84,7 +84,7 @@ beforeEach(() => {
   vi.resetAllMocks()
   vi.mocked(identity.loadCoreTeamPeople).mockResolvedValue([person])
   vi.mocked(identity.resolveTeamFlags).mockResolvedValue(
-    new Set(['projects_teams_schema', 'projects_team_access_enforcement'])
+    new Set(['projects_teams_schema'])
   )
   vi.mocked(teams.canReadTeamIssue).mockResolvedValue(true)
   vi.mocked(teams.assertTeamOwner).mockResolvedValue(true)

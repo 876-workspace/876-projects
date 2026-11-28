@@ -29,5 +29,6 @@ model DevelopmentLinkback {
   tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
 
   @@unique([workItemId, pullRequestId])
+  @@index([tenantId])
   @@map("development_linkbacks")
 }

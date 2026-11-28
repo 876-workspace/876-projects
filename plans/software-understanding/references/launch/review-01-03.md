@@ -1,0 +1,6 @@
+# Review: Phases 1 to 3 fixes (read-only)
+
+Edit nothing but your report. No Git changes, commits, MCP calls, other agents, dev servers or deploys. Databases only on 127.0.0.1 test URLs; never `.env`.
+Read plan.md sections 5 and 6, decisions D02, D11, D15, references/launch/fix-01-03-sonnet.md and fix-01-03-b.md, then reports/fix-01-03-report.md (claims, not facts).
+Review EVERY changed and new file of `git diff HEAD` outside plans/. Your quota is small: start with the security code and write findings to the report as you go: apps/api/src/http/person-attestation.ts and its wiring in internal-auth.ts and src/lib/clients (can a browser, a worker, an agent or another organization become a person; is the session token ever logged or forwarded elsewhere), delivery.decision-approval.ts and the docs/delivery controllers (can anything but a verified person approve), apps/api/src/modules/software/project-access.ts and its routes (private project hidden; viewer cannot write), agent-session.repository.ts (PROJ-107), then the migration 20261125120000_knowledge_state_checks (would it fail on live data; values outside the sets), then the rest.
+Report: reports/review-01-03-report.md: verdict line first, then Blocker, Should fix, Nit with file:line and a failure scenario; files read; files not read.

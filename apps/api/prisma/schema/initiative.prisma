@@ -37,6 +37,7 @@ model Initiative {
   @@index([tenantId, status])
   @@index([tenantId, parentInitiativeId])
   @@index([tenantId, ownerUserId])
+  @@index([tenantId, leadTeamId])
   @@map("projects_initiatives")
 }
 

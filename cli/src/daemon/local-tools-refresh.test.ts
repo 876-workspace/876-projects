@@ -138,4 +138,41 @@ describe('local tools refresh', () => {
       failedSha: null,
     })
   })
+
+  it('runs eight76 knowledge sync when origin/main moves with ADR or glossary changes, even outside tool paths', async () => {
+    await seedBuilt()
+    const t = setup({ changed: 'GLOSSARY.md\n.agents/adr/0001-choice.md\n' })
+    expect(await t.check()).toBe('irrelevant')
+    expect(t.calls).toContain(
+      `eight76 knowledge sync --repo ${dir} --branch origin/main`
+    )
+    expect(t.withLock).not.toHaveBeenCalled()
+    expect(await readRefreshRecord(dir)).toMatchObject({
+      knowledgeSyncedSha: HEAD,
+    })
+  })
+
+  it('still syncs knowledge from origin/main when working tree is dirty and logs sync failures without blocking tools refresh', async () => {
+    await seedBuilt()
+    const dirtyRun = setup({
+      dirty: ' M cli/x.ts\n',
+      changed: '.agents/adr/0002-choice.md\ncli/src/a.ts\n',
+    })
+    expect(await dirtyRun.check()).toBe('skipped')
+    expect(dirtyRun.calls).toContain(
+      `eight76 knowledge sync --repo ${dir} --branch origin/main`
+    )
+
+    await seedBuilt()
+    const failingKnowledge = setup({
+      changed: 'GLOSSARY.md\ncli/src/a.ts\n',
+      failOn: 'eight76 knowledge sync',
+    })
+    expect(await failingKnowledge.check()).toBe('refreshed')
+    expect(
+      failingKnowledge.logs.some((line) =>
+        line.includes('knowledge sync failed')
+      )
+    ).toBe(true)
+  })
 })

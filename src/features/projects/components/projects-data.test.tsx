@@ -174,4 +174,46 @@ describe('ProjectsData', () => {
     expect(markup).toContain('No projects yet')
     expect(markup).toContain('href="/projects/new"')
   })
+
+  it('shows leadless and non-member projects to an organization admin without an implicit membership filter', async () => {
+    mocks.requireContext.mockResolvedValue({
+      orgId: 'org_1',
+      userId: 'usr_org_admin',
+      role: 'admin',
+    })
+    mocks.requireAccess.mockResolvedValue({
+      orgId: 'org_1',
+      permissions: ['projects.view', 'projects.create', 'projects.edit'],
+    })
+    const otherOwnerItem = {
+      ...ALPHA_ITEM,
+      project: {
+        ...ALPHA_ITEM.project,
+        id: 'project_2',
+        name: 'Other Team Project',
+        key: 'OTP',
+        slug: 'other-team-project',
+        leadUserId: 'usr_someone_else',
+        leadMembershipId: 'mem_someone_else',
+      },
+      memberUserIds: ['usr_someone_else'],
+    }
+    mocks.listPortfolio.mockResolvedValue({
+      data: {
+        items: [ALPHA_ITEM, otherOwnerItem],
+        availableTeams: [],
+        availableCustomers: [],
+        appliedFilters: { v: 1, status: ['all'] },
+      },
+      error: null,
+    })
+
+    const markup = renderToStaticMarkup(await ProjectsData({ status: 'all' }))
+
+    expect(mocks.listPortfolio).toHaveBeenCalledWith('org_1', {
+      filters: { v: 1, status: ['all'] },
+    })
+    expect(markup).toContain('Alpha')
+    expect(markup).toContain('Other Team Project')
+  })
 })

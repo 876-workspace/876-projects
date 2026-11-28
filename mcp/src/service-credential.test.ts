@@ -183,4 +183,40 @@ describe('projects-mcp service credential', () => {
     })
     expect(fetchMock).not.toHaveBeenCalled()
   })
+
+  it('forwards the launching user id on service-key MCP calls but never overrides delegation or connect credentials', async () => {
+    const { credential } = fakeCredential({
+      'x-876-service-token': 'tok_projects',
+    })
+    resetServiceCredentialForTest(credential)
+
+    await buildProjectsOperatorClient({
+      ...config,
+      defaultUserId: 'usr_launcher',
+    }).projects.list('org_test_123')
+    const serviceHeaders = sentHeaders(0)
+    expect(serviceHeaders.get('x-issue-actor-type')).toBe('agent')
+    expect(serviceHeaders.get('x-actor-user-id')).toBe('usr_launcher')
+
+    await buildProjectsOperatorClient({
+      ...config,
+      defaultUserId: 'usr_launcher',
+      delegationToken: 'pjdt_worker_123',
+    }).projects.list('org_test_123')
+    const delegatedHeaders = sentHeaders(1)
+    expect(delegatedHeaders.get('authorization')).toBe('Bearer pjdt_worker_123')
+    expect(delegatedHeaders.get('x-actor-user-id')).toBeNull()
+
+    const { credential: connectCred } = fakeCredential({
+      authorization: 'Bearer user_connect_tok',
+    })
+    await buildProjectsOperatorClient({
+      ...config,
+      defaultUserId: 'usr_launcher',
+      connectCredential: connectCred,
+    }).projects.list('org_test_123')
+    const connectHeaders = sentHeaders(2)
+    expect(connectHeaders.get('authorization')).toBe('Bearer user_connect_tok')
+    expect(connectHeaders.get('x-actor-user-id')).toBeNull()
+  })
 })

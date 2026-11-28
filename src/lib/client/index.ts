@@ -1,6 +1,7 @@
 import { codeClient } from './code.js'
 import { externalWorkItemsClient } from './external-work-items.js'
 import { softwareClient } from './software.js'
+import { dailyReviewClient } from './daily-review.js'
 import { docsClient } from './docs.js'
 import { appMemberships } from './app-memberships.js'
 import { baselinesClient } from './baselines.js'
@@ -57,6 +58,7 @@ export const client = {
   onboarding,
   projects: projectsClient,
   software: softwareClient,
+  dailyReview: dailyReviewClient,
   docs: docsClient,
   issues: issuesClient,
   goals: goalsClient,
@@ -99,6 +101,7 @@ export const client = {
 export { appMemberships } from './app-memberships.js'
 export { baselinesClient } from './baselines.js'
 export { cyclesClient } from './cycles.js'
+export { dailyReviewClient } from './daily-review.js'
 export { eventsClient } from './events.js'
 export { financeClient } from './finance.js'
 export { onboarding } from './onboarding.js'

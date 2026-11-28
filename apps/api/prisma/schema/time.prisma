@@ -23,11 +23,11 @@ model TimeEntry {
   updatedAt       BigInt  @map("updated_at")
 
   tenant    Tenant     @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  project   Project    @relation(fields: [projectId], references: [id], onDelete: Cascade)
-  issue     Issue?     @relation(fields: [issueId], references: [id], onDelete: SetNull)
-  goal Goal? @relation(fields: [goalId], references: [id], onDelete: SetNull)
-  taskList  TaskList?  @relation(fields: [taskListId], references: [id], onDelete: SetNull)
-  timesheet Timesheet? @relation(fields: [timesheetId], references: [id], onDelete: SetNull)
+  project   Project    @relation(fields: [tenantId, projectId], references: [tenantId, id], onDelete: Cascade)
+  issue     Issue?     @relation(fields: [tenantId, issueId], references: [tenantId, id], onDelete: SetNull)
+  goal Goal? @relation(fields: [tenantId, goalId], references: [tenantId, id], onDelete: SetNull)
+  taskList  TaskList?  @relation(fields: [tenantId, taskListId], references: [tenantId, id], onDelete: SetNull)
+  timesheet Timesheet? @relation(fields: [tenantId, timesheetId], references: [tenantId, id], onDelete: SetNull)
   // NOTE: at most one running entry per user is enforced in the database by a
   // partial unique index declared in migration 20260920000000_time_tracking:
   // CREATE UNIQUE INDEX ... ON projects_time_entries (tenant_id, user_id)
@@ -45,6 +45,8 @@ model TimeEntry {
   @@index([tenantId, projectId], map: "projects_time_entries_tenant_project_idx")
   @@index([tenantId, issueId], map: "projects_time_entries_tenant_issue_idx")
   @@index([tenantId, timesheetId], map: "projects_time_entries_tenant_sheet_idx")
+  @@index([tenantId, goalId])
+  @@index([tenantId, taskListId])
   @@map("projects_time_entries")
 }
 
@@ -67,6 +69,7 @@ model Timesheet {
   events  TimesheetEvent[]
 
   @@index([tenantId, userId], map: "projects_timesheets_tenant_user_idx")
+  @@unique([tenantId, id])
   @@map("projects_timesheets")
 }
 
@@ -81,7 +84,7 @@ model TimesheetEvent {
   createdAt   BigInt  @map("created_at")
 
   tenant    Tenant    @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  timesheet Timesheet @relation(fields: [timesheetId], references: [id], onDelete: Cascade)
+  timesheet Timesheet @relation(fields: [tenantId, timesheetId], references: [tenantId, id], onDelete: Cascade)
 
   @@index([tenantId, timesheetId], map: "projects_timesheet_events_tenant_sheet_idx")
   @@map("projects_timesheet_events")

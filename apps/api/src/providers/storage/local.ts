@@ -9,12 +9,12 @@ import type { ByteStore } from './byte-store.js'
 import {
   STORAGE_MAX_BYTES,
   createStorageClient,
+  isStorageFileId,
   now,
 } from './storage-client.js'
 
 function storagePath(id: string) {
-  if (!/^file_[a-f0-9-]{36}$/.test(id))
-    throw new Error('Invalid local file identifier.')
+  if (!isStorageFileId(id)) throw new Error('Invalid local file identifier.')
   if (!process.env.LOCAL_STORAGE_DIR)
     throw new Error('LOCAL_STORAGE_DIR is required for disk storage.')
   return join(resolve(process.env.LOCAL_STORAGE_DIR), id)
@@ -44,7 +44,7 @@ export function verifyLocalStorageUrl(
 ) {
   const expiry = Number(expires)
   if (
-    !/^file_[a-f0-9-]{36}$/.test(id) ||
+    !isStorageFileId(id) ||
     !Number.isSafeInteger(expiry) ||
     expiry <= now() ||
     !/^[a-f0-9]{64}$/.test(supplied)

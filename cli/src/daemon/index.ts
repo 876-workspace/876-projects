@@ -127,6 +127,10 @@ export type RunDaemonOptions = {
   usage?: DelegationContext['usage']
   timing?: EngineOptions['timing']
   readMeminfo?: EngineOptions['readMeminfo']
+  /** Give each worker its own systemd scope; the installed daemon turns this on. */
+  workerScopes?: boolean
+  /** Most managed workers at once; the installed daemon passes the machine's limit. */
+  maxWorkers?: number
   heavyCapacity?: () => Promise<Capacity>
   heavyScan?: ProcScanner
 }
@@ -484,6 +488,10 @@ export async function runDaemon(
     }),
     timing,
     readMeminfo: options.readMeminfo,
+    workerScopes: options.workerScopes ?? false,
+    ...(options.maxWorkers !== undefined
+      ? { maxWorkers: options.maxWorkers }
+      : {}),
     resolveT3Thread: (cwd) =>
       matchT3ThreadByCwd(options.homeDir, cwd, {
         log: (message) => void log(message),
@@ -738,6 +746,7 @@ export async function runDaemon(
       outboxDepth: outbox.depth,
       lastApiError,
       memoryRssMb: Math.round(process.memoryUsage().rss / 1024 / 1024),
+      headroom: await running.headroom(),
     }),
     'watch.register': async (params) => {
       await running.register(params)
@@ -771,6 +780,7 @@ export async function runDaemon(
         executionId: params.executionId,
         cwd: params.cwd,
         install: params.install,
+        worktree: params.worktree,
         maxRuntimeMs: params.maxRuntimeMs,
         reportPath: params.reportPath,
       })
@@ -786,11 +796,14 @@ export async function runDaemon(
     children: async (params) => ({
       children: await running.childrenOf(params),
     }),
-    'events.next': async (params) => ({
-      event: await running.nextEvent({
-        ...params,
-        timeoutMs: clampWait(params.timeoutMs),
-      }),
+    'events.next': async (params, context) => ({
+      event: await running.nextEvent(
+        {
+          ...params,
+          timeoutMs: clampWait(params.timeoutMs),
+        },
+        context?.signal
+      ),
     }),
     'notices.unseen': async (params) => {
       if (!params.executionId)

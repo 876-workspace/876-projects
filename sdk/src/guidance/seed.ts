@@ -56,7 +56,7 @@ Workers with Projects access update, report and end their own Execution. A worke
 
 ## Docs
 
-Docs are a normal finishing step. Before closing tracked implementation, run the \`docs.check\` workflow then the \`docs.write\` workflow over the paths you changed, or record a specific no-impact reason. Keep documentation in 876 unless the project allows repository docs or the user asks for them. Workers state their docs impact in the report; the orchestrator owns pages that span workers. Guide: the guidance \`projects/progressive-docs\` (projects_read resource guidance).
+Docs are a normal finishing step. Before closing tracked implementation, run the \`docs.check\` workflow then the \`docs.write\` workflow over the paths you changed, or record a specific no-impact reason. Keep documentation in 876 unless the project allows repository docs or the user asks for them; the three repository files owned in Git and synced one-way via \`eight76 knowledge sync\` are \`.agents/adr/\`, \`GLOSSARY.md\`, and \`GLOSSARY-MAP.md\`. Workers state their docs impact in the report; the orchestrator owns pages that span workers. Guide: the guidance \`projects/progressive-docs\` (projects_read resource guidance).
 
 ## Preferences
 
@@ -152,7 +152,7 @@ When a worker ends without a report, 876 writes one titled "Recovery report (syn
 
 ## Retrying
 
-Retry on the same Brief: the \`delegate.start\` workflow with \`{ brief, continuationNote }\`, where the note says what is done, what is left and what to avoid. The new worker sees earlier attempts and their reports in \`projects_context\` and continues from the existing changes. Create a new Brief only when the assignment itself changes. Do not retry a route before its reset time, and do not repeat an identical launch after a non-transient failure; fix the cause first.
+Retry on the same Brief: the \`delegate.start\` workflow with \`{ brief, continuationNote }\`, where the note says what is done, what is left and what to avoid. The new worker sees earlier attempts and their reports in \`projects_context\` and continues from the existing changes. Edit the Brief to create a new revision when the assignment changes; running workers keep their original revision and receive a change notice. Do not retry a route before its reset time, and do not repeat an identical launch after a non-transient failure; fix the cause first.
 
 ## Reviewing and accepting
 
@@ -389,7 +389,7 @@ Pages may include typed exhibits in fenced blocks, the same catalog Plans use. E
 
 A reader should be able to ask why the software is the way it is. Three records answer that, and you link them instead of retelling them.
 
-- **Decisions.** Link each Decision to the entity it governs with \`projects_write resource decision_reference action update\` (relation \`governs\`). The page then shows it. When a Decision is superseded, its pages are marked stale.
+- **Decisions.** Link each Decision to the entity it governs with \`projects_write resource decision_reference action update\` (relation \`governs\`). The page then shows it. When a Decision is superseded, its pages are marked stale. Lasting architectural choices live in Git under \`.agents/adr/NNNN-slug.md\` (short format: a title and one short paragraph of one to three sentences; optional \`Considered options\` and \`Consequences\`), while domain vocabulary lives in \`GLOSSARY.md\` and \`GLOSSARY-MAP.md\`. Those three paths are the only repository exceptions to keeping documentation in 876 Projects, and sync one-way through \`eight76 knowledge sync\`.
 - **Reports.** Your Execution Report has a section "How it works now". Write it for someone who will not read the code. the \`docs.draft\` workflow gives it back to whoever writes the feature, workflow and subsystem pages.
 - **Research.** A Decision cites the research file it relies on. Do not copy research into a page; the page shows it as background through the Decision.
 
@@ -442,7 +442,8 @@ This layout is the plan convention in every repository, unless the user says oth
     ├── reports/                  <brief file stem>-report.md; the reviewer appends the review
     ├── briefs/                   delegated work only
     │   ├── 00-shared-rules.md    rules every worker reads first
-    │   ├── NN-slug.md            a phase: the full brief, or an index when the phase is split
+    │   ├── NN-slug.md            one Brief per phase: the full brief, or an index when split
+    │   ├── NN-slug.notes.md      notes for NN-slug.md (continuation, blockers, review); read NN-slug.md first
     │   └── NNa-slug.md           child brief of phase NN, with all the implementation detail
     ├── runbook.md                delegated work only: who runs which brief on which model, order, launch, review, status
     ├── guidance/                 when needed
@@ -471,7 +472,7 @@ Do not create an empty folder. Do not put the same content in two files.
 
 ## What workers read
 
-A worker reads the shared rules and its own Brief. A Brief quotes the Decision sentences and the guidance text it needs. Never tell a worker to read research/, references/ or another Brief; if a worker needs a fact from them, write the fact into its Brief.
+A worker reads the shared rules and its own Brief first, then any companion \`NN-slug.notes.md\` notes for that Brief. A Brief quotes the Decision sentences and the guidance text it needs. Never tell a worker to read research/, references/ or another Brief; if a worker needs a fact from them, write the fact into its Brief.
 
 ## Uploading
 
@@ -481,9 +482,9 @@ When the delivery is merged, run eight76 run finalize: it completes the Run, imp
 
 ## After the delivery
 
-The last phase of every plan is documentation. A Gemini writer reads the merged code first and the plan only for names and decisions, writes the pages in the Stripe formula, and publishes them to the owning project with the docs.write workflow. Docs never go into the repository.
+The last phase of every plan is documentation. A Gemini writer reads the merged code first and the plan only for names and decisions, writes the pages in the Stripe formula, and publishes them to the owning project with the docs.write workflow. Docs never go into the repository, except for the three Git-owned knowledge paths synced one-way via \`eight76 knowledge sync\`: \`.agents/adr/\` (short Decisions that pass the three tests: hard to reverse, surprising without context, real trade-off), \`GLOSSARY.md\`, and \`GLOSSARY-MAP.md\`.
 
-Decisions stay linked to the software they govern. Research a Decision cites is shown as its background. Publish a concept page for each term defined in guidance/, and a how-to page for each manual check in verification/ that will be repeated.`,
+Promote lasting choices from \`plans/<slug>/decisions/\` into \`.agents/adr/NNNN-slug.md\` (a title plus one short paragraph of one to three sentences, with optional \`Considered options\` and \`Consequences\`) and leave routine delivery choices in the Plan. Decisions stay linked to the software they govern. Research a Decision cites is shown as its background. Publish a concept page for each term defined in guidance/, and a how-to page for each manual check in verification/ that will be repeated.`,
   },
   {
     slug: 'projects/process',
@@ -584,7 +585,7 @@ const cards = [
     rules: [
       'Workers start with projects_context and end with a report; you own git and review the diff before accepting.',
       'Wait with the delegate.wait workflow or eight76 wait --any in the background; never poll processes or read worker logs.',
-      'Retry on the same Brief with a continuationNote; create a new Brief only when the assignment changes.',
+      'Retry on the same Brief with a continuationNote; edit the Brief to create a new revision when the assignment changes.',
       'Suspended routes stay unused until their reset; delegate without a target to get a healthy one.',
       'Guide: the guidance projects/delegation (projects_read resource guidance).',
     ],
@@ -693,7 +694,7 @@ const troubleshooting = [
     ],
     rules: [
       'brief-attempt-conflict: finish the current Brief first, or start a separate worker for the other one.',
-      'brief-closed: create a new Brief if the assignment changed; otherwise ask the orchestrator to reopen it.',
+      'brief-closed: ask the orchestrator to reopen the Brief and update it to a new revision if the assignment changed.',
       'execution-brief-run-mismatch: omit runId; the Brief decides the Run.',
     ],
   },

@@ -1,6 +1,5 @@
 model Project {
   teams                  ProjectTeam[]
-  collaborators          ProjectCollaborator[]
   leadMembershipId       String?                @map("lead_membership_id")
   docsPublicationBatches DocsPublicationBatch[]
   docsErrorAnnotations   DocsErrorAnnotation[]
@@ -15,6 +14,7 @@ model Project {
   detectedIdentity       Json?                  @map("detected_identity")
   identityObservation    Json?                  @map("identity_observation")
   leadUserId             String?                @map("lead_user_id")
+  visibility             String                 @default("organization") // organization|private
   status                 String                 @default("planned") // planned|active|paused|completed|canceled
   health                 String                 @default("no-signal") // no-signal|on-track|at-risk|off-track
   priority               String                 @default("none") // none|low|medium|high|urgent
@@ -25,6 +25,7 @@ model Project {
   targetDatePrecision    String                 @default("day") @map("target_date_precision") // year|half|quarter|month|day
   revision               Int                    @default(0)
   nextIssueNumber        Int                    @default(1) @map("next_issue_number")
+  nextDecisionNumber     Int                    @default(1) @map("next_decision_number")
   customerId             String?                @map("customer_id") // opaque billing customer registry id
   defaultWorkItemTypeId  String?                @map("default_work_item_type_id")
   position               Int                    @default(0)
@@ -33,7 +34,7 @@ model Project {
   updatedAt              BigInt                 @map("updated_at")
 
   tenant                    Tenant                         @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  defaultWorkItemType       WorkItemType?                  @relation("ProjectDefaultWorkItemType", fields: [defaultWorkItemTypeId], references: [id], onDelete: SetNull)
+  defaultWorkItemType       WorkItemType?                  @relation("ProjectDefaultWorkItemType", fields: [tenantId, defaultWorkItemTypeId], references: [tenantId, id], onDelete: SetNull)
   members                   ProjectMember[]
   initiativeLinks           InitiativeProject[]
   issues                    Issue[]
@@ -78,6 +79,15 @@ model Project {
   dependencies              ProjectDependency[]            @relation("ProjectDependencies")
   blockedBy                 ProjectDependency[]            @relation("ProjectBlockedBy")
 
+  softwareStatements   SoftwareStatement[]
+  softwareExamples     SoftwareExample[]
+  softwareSettings     SoftwareSetting[]
+  lifecycleStates      LifecycleState[]
+  lifecycleTransitions LifecycleTransition[]
+  behaviourChanges     BehaviourChange[]
+  glossaryTerms        GlossaryTerm[]
+  walkthroughs         Walkthrough[]
+
   githubConfig        GitHubProjectConfig?
   docsBaselines       DocsBaseline[]
   docsBaselineEntries DocsBaselineEntry[]
@@ -88,19 +98,27 @@ model Project {
   @@unique([tenantId, slug])
   @@index([tenantId, status])
   @@index([defaultWorkItemTypeId])
+  @@index([tenantId, defaultWorkItemTypeId])
   @@map("projects_projects")
 }
 
 model ProjectMember {
-  id        String @id
-  projectId String @map("project_id")
-  userId    String @map("user_id")
-  role      String @default("member") // lead|member|viewer
-  createdAt BigInt @map("created_at")
+  id           String  @id
+  tenantId     String  @map("tenant_id")
+  projectId    String  @map("project_id")
+  // The one roster. A person is named by the Core user, the Core membership, or both.
+  userId       String? @map("user_id")
+  membershipId String? @map("membership_id")
+  role         String  @default("member") // lead|editor|member|viewer
+  createdAt    BigInt  @map("created_at")
 
-  project Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  project Project @relation(fields: [tenantId, projectId], references: [tenantId, id], onDelete: Cascade)
 
+  @@unique([tenantId, id])
   @@unique([projectId, userId])
+  @@unique([projectId, membershipId])
+  @@index([tenantId, projectId])
   @@index([userId])
+  @@index([tenantId, membershipId])
   @@map("projects_project_members")
 }

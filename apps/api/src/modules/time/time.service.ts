@@ -881,7 +881,8 @@ export async function listTimesheetEvents(
 
 export async function getTimeSummary(
   organizationId: string,
-  query: TimeSummaryQuery
+  query: TimeSummaryQuery,
+  readableProjectIds?: ReadonlySet<string>
 ): Promise<ServiceResult<SerializedTimeSummary>> {
   const resolved = await resolveTenant(organizationId)
   if (resolved.error || !resolved.tenant)
@@ -893,7 +894,11 @@ export async function getTimeSummary(
     projectId: query.projectId,
     issueId: query.issueId,
   })
-  const entries = liveEntries(rows).map(serializeTimeEntry)
+  const entries = liveEntries(rows)
+    .filter(
+      (row) => !readableProjectIds || readableProjectIds.has(row.projectId)
+    )
+    .map(serializeTimeEntry)
   const groups = new Map<string | null, SerializedTimeEntry[]>()
   for (const entry of entries) {
     let key: string | null

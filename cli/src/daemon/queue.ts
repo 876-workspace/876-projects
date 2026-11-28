@@ -41,23 +41,47 @@ export async function availableMemoryMb(
 
 export type Admission = { admit: true } | { admit: false; reason: string }
 
-/** Dependencies and memory admission shared with managed worker launches. */
+/** Dependencies, the machine's worker limit and memory admission shared with managed worker launches. */
 export function decideAdmission(input: {
   minMemoryMb: number
   availableMb: number
   after: readonly string[]
   isTerminal: (executionId: string) => boolean
+  /** Memory already promised to workers that started moments ago. */
+  reservedMb?: number
+  /** The machine's worker limit and how many managed workers run now. */
+  workers?: { running: number; max: number }
 }): Admission {
   const waiting = input.after.filter((id) => !input.isTerminal(id))
   if (waiting.length)
     return { admit: false, reason: `waiting for ${waiting.join(', ')}` }
-  if (input.availableMb < input.minMemoryMb)
+  if (input.workers && input.workers.running >= input.workers.max)
     return {
       admit: false,
-      reason: `${input.availableMb} MB available, ${input.minMemoryMb} MB required`,
+      reason: `${input.workers.running} workers running, this machine allows ${input.workers.max}`,
+    }
+  const availableMb = input.availableMb - (input.reservedMb ?? 0)
+  if (availableMb < input.minMemoryMb)
+    return {
+      admit: false,
+      reason: `${availableMb} MB available, ${input.minMemoryMb} MB required`,
     }
   return { admit: true }
 }
+
+/** Workers one machine runs at once unless machine.json sets `maxWorkers`: half the cores, 2 GB of RAM each. */
+export function defaultWorkerCap(totalMb: number, cores: number): number {
+  return Math.max(
+    1,
+    Math.min(
+      Math.floor(cores / 2),
+      Math.floor((totalMb - memoryReserveMb(totalMb)) / 2048)
+    )
+  )
+}
+
+/** A worker that started this recently may not have used its memory yet. */
+export const NEW_WORKER_RESERVE_MS = 60_000
 
 export type Capacity = {
   availableMb: number

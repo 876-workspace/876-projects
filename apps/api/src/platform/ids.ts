@@ -1,4 +1,4 @@
-import { randomUUID } from 'node:crypto'
+import { uuidv7Hex } from '@876/projects/shared/core/lib/id/index'
 
 export const ENTITY_PREFIXES = {
   team: 'team_',
@@ -12,7 +12,6 @@ export const ENTITY_PREFIXES = {
   teamAuditEvent: 'taev_',
   projectTeam: 'prjteam_',
   teamGroupBinding: 'tgb_',
-  projectCollaborator: 'prjcol_',
   issueIdentifierAlias: 'ialias_',
   docsPublicationBatch: 'dpbt_',
   projectSource: 'psrc_',
@@ -203,6 +202,37 @@ export const ENTITY_PREFIXES = {
   teamNewClaim: 'ghtnc_',
   daemonCommand: 'dcmd_',
   runCleanupReceipt: 'rcr_',
+  softwareStatement: 'swst_',
+  softwareStatementRevision: 'swstr_',
+  softwareExample: 'swex_',
+  softwareSetting: 'swset_',
+  lifecycleState: 'lcst_',
+  lifecycleTransition: 'lctr_',
+  behaviourChange: 'bchg_',
+  glossaryTerm: 'glt_',
+  glossaryTermRevision: 'gltr_',
+  knowledgeSource: 'ksrc_',
+  walkthrough: 'wlk_',
+  walkthroughStep: 'wlks_',
+  docsPageRead: 'dprd_',
+  briefRevision: 'impbrfr_',
+  guidanceArtifact: 'gdnc_',
+  guidanceRevision: 'gdrv_',
+  guidanceAudit: 'gdau_',
+  guidanceExposure: 'gdex_',
+  preferenceValue: 'pref_',
+  preferenceAudit: 'prefaud_',
+  localFile: 'file_',
+  localUpload: 'upl_',
+  localFileVersion: 'ver_',
+  localResourceLink: 'rlink_',
+  localInvoiceLine: 'il_',
+  localExternalIdentity: 'ext_',
+  localWorkCalendar: 'cal_',
+  localWorkEvent: 'wevt_',
+  localWorkReminder: 'rem_',
+  localWorkEventParticipant: 'evp_',
+  localWorkRecurrenceRule: 'rrl_',
 } as const
 
 export type EntityType = keyof typeof ENTITY_PREFIXES
@@ -211,5 +241,5 @@ export function generateId(entityType: EntityType): string {
   const prefix = ENTITY_PREFIXES[entityType]
   if (!prefix) throw new Error(`Unknown entity type: ${entityType}`)
 
-  return `${prefix}${randomUUID().replaceAll('-', '')}`
+  return `${prefix}${uuidv7Hex()}`
 }

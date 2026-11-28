@@ -1,0 +1,371 @@
+diff --git a/cli/src/daemon/usage-ledger.ts b/cli/src/daemon/usage-ledger.ts
+index 586a550c..605fe924 100644
+--- a/cli/src/daemon/usage-ledger.ts
++++ b/cli/src/daemon/usage-ledger.ts
+@@ -196,7 +196,79 @@ export function bucketStatus(
+   }
+ }
+ 
+-type CacheFile = { rows: LedgerRow[]; pending: LedgerRow[]; routes: AgentRouteHealth[]; routePending: AgentRouteHealth[]; remoteReadAt: number | null; remoteAvailable: boolean }
++type CacheFile = {
++  rows: LedgerRow[]
++  previous: LedgerRow[]
++  history: LedgerRow[]
++  pending: LedgerRow[]
++  routes: AgentRouteHealth[]
++  routePending: AgentRouteHealth[]
++  remoteReadAt: number | null
++  remoteAvailable: boolean
++}
++
++/** Merges incoming rows onto current ones while preserving the immediately previous reading per key. */
++export function mergeWithPrevious(
++  current: readonly LedgerRow[],
++  previous: readonly LedgerRow[],
++  incoming: readonly LedgerRow[]
++): { rows: LedgerRow[]; previous: LedgerRow[] } {
++  const currentMap = new Map<string, LedgerRow>()
++  for (const row of current) currentMap.set(rowKey(row), row)
++  const prevMap = new Map<string, LedgerRow>()
++  for (const row of previous) prevMap.set(rowKey(row), row)
++  for (const row of incoming) {
++    const key = rowKey(row)
++    const known = currentMap.get(key)
++    if (!known) {
++      currentMap.set(key, row)
++    } else if (row.observedAt > known.observedAt) {
++      prevMap.set(key, known)
++      currentMap.set(key, row)
++    } else if (row.observedAt === known.observedAt) {
++      currentMap.set(key, row)
++    } else {
++      const prev = prevMap.get(key)
++      if (!prev || row.observedAt > prev.observedAt) {
++        prevMap.set(key, row)
++      }
++    }
++  }
++  return { rows: [...currentMap.values()], previous: [...prevMap.values()] }
++}
++
++function mergeHistory(
++  existing: readonly LedgerRow[],
++  added: readonly LedgerRow[],
++  latest: readonly LedgerRow[],
++  previous: readonly LedgerRow[],
++  nowSeconds: number
++): LedgerRow[] {
++  const byPoint = new Map<string, LedgerRow>()
++  const pointKey = (row: LedgerRow) => `${rowKey(row)}:${row.observedAt}`
++  for (const set of [existing, previous, latest, added]) {
++    for (const row of set) {
++      byPoint.set(pointKey(row), row)
++    }
++  }
++  const keepKeys = new Set<string>([
++    ...latest.map(pointKey),
++    ...previous.map(pointKey),
++  ])
++  const cutoff = nowSeconds - HISTORY_RETENTION_SECONDS
++  const retained = [...byPoint.values()]
++    .filter((row) => keepKeys.has(pointKey(row)) || row.observedAt >= cutoff)
++    .sort((a, b) => a.observedAt - b.observedAt)
++  if (retained.length <= HISTORY_MAX) return retained
++  // Always keep every latest and immediately previous reading even when trimming history.
++  const pinned = retained.filter((row) => keepKeys.has(pointKey(row)))
++  const pinnedSet = new Set(pinned.map(pointKey))
++  const extraSlots = Math.max(0, HISTORY_MAX - pinned.length)
++  const extras = retained
++    .filter((row) => !pinnedSet.has(pointKey(row)))
++    .slice(-extraSlots)
++  return [...pinned, ...extras].sort((a, b) => a.observedAt - b.observedAt)
++}
+ 
+ export type UsageLedgerOptions = {
+   homeDir: string
+@@ -232,6 +304,8 @@ export class UsageLedger {
+       const parsed = JSON.parse(await readFile(this.file, 'utf8')) as Partial<CacheFile>
+       return {
+         rows: Array.isArray(parsed.rows) ? parsed.rows.map(normalizeLedgerRow) : [],
++        previous: Array.isArray(parsed.previous) ? parsed.previous.map(normalizeLedgerRow) : [],
++        history: Array.isArray(parsed.history) ? parsed.history.map(normalizeLedgerRow) : [],
+         pending: Array.isArray(parsed.pending) ? parsed.pending.map(normalizeLedgerRow) : [],
+         routes: Array.isArray(parsed.routes) ? parsed.routes : [],
+         routePending: Array.isArray(parsed.routePending) ? parsed.routePending : [],
+@@ -239,7 +313,7 @@ export class UsageLedger {
+         remoteAvailable: parsed.remoteAvailable === true,
+       }
+     } catch {
+-      return { rows: [], pending: [], routes: [], routePending: [], remoteReadAt: null, remoteAvailable: false }
++      return { rows: [], previous: [], history: [], pending: [], routes: [], routePending: [], remoteReadAt: null, remoteAvailable: false }
+     }
+   }
+ 
+@@ -273,33 +347,64 @@ export class UsageLedger {
+     return sent ? { ...cache, pending: [] } : cache
+   }
+ 
++  private async readInternal(refresh: boolean): Promise<CacheFile> {
++    let cache = await this.load()
++    const nowSeconds = Math.floor(this.now() / 1000)
++    if (this.options.readRemote && (refresh || cache.remoteReadAt === null || this.now() - cache.remoteReadAt >= LEDGER_API_CACHE_MS)) {
++      const remote = await this.options.readRemote().catch(() => null)
++      const normalizedRemote = (remote ?? []).map(normalizeLedgerRow)
++      const merged = mergeWithPrevious(cache.rows, cache.previous, normalizedRemote)
++      const history = mergeHistory(cache.history, normalizedRemote, merged.rows, merged.previous, nowSeconds)
++      cache = { ...cache, rows: merged.rows, previous: merged.previous, history, remoteReadAt: this.now(), remoteAvailable: remote !== null }
++    }
++    this.remoteAvailable = !!this.options.readRemote && cache.remoteAvailable
++    cache = await this.flush(cache)
++    const finalMerged = mergeWithPrevious(cache.rows, cache.previous, cache.pending)
++    const history = mergeHistory(cache.history, cache.pending, finalMerged.rows, finalMerged.previous, nowSeconds)
++    const nextCache = { ...cache, rows: finalMerged.rows, previous: finalMerged.previous, history }
++    await this.save(nextCache)
++    return nextCache
++  }
++
+   /** Every reading this machine can see; the newest per key wins. */
+   async read(refresh = false): Promise<LedgerRow[]> {
++    return this.serialized(async () => (await this.readInternal(refresh)).rows)
++  }
++
++  /** The immediately preceding reading per window key, recorded alongside the latest. */
++  async readPrevious(): Promise<LedgerRow[]> {
++    return this.serialized(async () => (await this.load()).previous)
++  }
++
++  /** Latest readings, immediately previous readings, and bounded timestamped history. */
++  async readHistory(
++    refresh = false
++  ): Promise<{ rows: LedgerRow[]; previous: LedgerRow[]; history: LedgerRow[] }> {
+     return this.serialized(async () => {
+-      let cache = await this.load()
+-      if (this.options.readRemote && (refresh || cache.remoteReadAt === null || this.now() - cache.remoteReadAt >= LEDGER_API_CACHE_MS)) {
+-        const remote = await this.options.readRemote().catch(() => null)
+-        const normalizedRemote = (remote ?? []).map(normalizeLedgerRow)
+-        cache = { ...cache, rows: mergeRows(cache.rows, normalizedRemote), remoteReadAt: this.now(), remoteAvailable: remote !== null }
++      const cache = await this.readInternal(refresh)
++      return {
++        rows: cache.rows,
++        previous: cache.previous,
++        history: cache.history,
+       }
+-      this.remoteAvailable = !!this.options.readRemote && cache.remoteAvailable
+-      cache = await this.flush(cache)
+-      const rows = mergeRows(cache.rows, cache.pending)
+-      await this.save({ ...cache, rows })
+-      return rows
+     })
+   }
+ 
+-  /** Records readings locally at once and queues them for the shared ledger. */
++  /** Records readings locally at once (keeping the previous reading per window) and queues them for the shared ledger. */
+   async record(rows: readonly LedgerRowInput[]): Promise<void> {
+     if (!rows.length) return
+     const normalized = rows.map(normalizeLedgerRow)
+     await this.serialized(async () => {
+       const cache = await this.load()
++      const nowSeconds = Math.floor(this.now() / 1000)
++      const merged = mergeWithPrevious(cache.rows, cache.previous, normalized)
++      const history = mergeHistory(cache.history, normalized, merged.rows, merged.previous, nowSeconds)
+       const pending = mergeRows(cache.pending, normalized).slice(-PENDING_MAX)
+       const flushed = await this.flush({
+         ...cache,
+-        rows: mergeRows(cache.rows, normalized),
++        rows: merged.rows,
++        previous: merged.previous,
++        history,
+         pending,
+       })
+       await this.save(flushed)
+diff --git a/cli/src/daemon/usage-preflight.ts b/cli/src/daemon/usage-preflight.ts
+index 6d3a598d..01dcfca5 100644
+--- a/cli/src/daemon/usage-preflight.ts
++++ b/cli/src/daemon/usage-preflight.ts
+@@ -121,6 +121,8 @@ export type UsageStepDeps = {
+   /** Tests replace the reader and the probe. */
+   reader?: typeof readHarnessUsage
+   probe?: typeof probeBucket
++  /** Off by default (PROJ-173): only harnesses without a free reader fall back to a probe. */
++  allowProbe?: boolean
+ }
+ 
+ type Verdict = {
+@@ -417,6 +419,15 @@ async function evaluate(
+     if (status.state === 'exhausted') return verdict('exhausted', status)
+     if (status.settled) return verdict('go', status)
+   }
++  // No probe by default (PROJ-173): only a harness without a free reader falls
++  // back to the cheapest-model probe as a last resort (or an explicit opt-in/test probe).
++  if (
++    !deps.probe &&
++    !deps.allowProbe &&
++    hasFreeUsageReader(subject, { t3Source: deps.t3Source })
++  ) {
++    return verdict('unverified', status)
++  }
+   const probeStartedAt = Date.now()
+   const outcome = await (deps.probe ?? probeBucket)(subject, bucket, {
+     host: deps.host,
+@@ -695,13 +706,18 @@ export async function runUsageStep(
+       deps.now
+     )
+     if (suspended || !status.settled || status.state === 'exhausted') continue
++    const stale =
++      status.observedAt !== null
++        ? formatStaleLabel(status.observedAt, deps.now)
++        : null
++    const baseInfo =
++      status.usedPercent !== null && status.windowKind
++        ? `${status.windowKind} ${Math.round(status.usedPercent)}% used`
++        : ''
+     available.push({
+       account,
+       model: profile.model,
+-      info:
+-        status.usedPercent !== null && status.windowKind
+-          ? `${status.windowKind} ${Math.round(status.usedPercent)}% used`
+-          : '',
++      info: [baseInfo, stale].filter(Boolean).join(', '),
+     })
+     alternatives.push(name)
+   }
+diff --git a/cli/src/daemon/usage-probe.ts b/cli/src/daemon/usage-probe.ts
+index 4fc6eddd..14d7a203 100644
+--- a/cli/src/daemon/usage-probe.ts
++++ b/cli/src/daemon/usage-probe.ts
+@@ -165,9 +165,27 @@ async function newestRollout(home: string): Promise<string | null> {
+   return (best as { path: string } | null)?.path ?? null
+ }
+ 
++/** Whether a subject has a turn-free usage reader (never needs a paid probe by default). */
++export function hasFreeUsageReader(
++  subject: Pick<UsageSubject, 'harness' | 'apiKeyEnv' | 't3InstanceId'>,
++  deps?: { t3Source?: T3UsageWindowSource }
++): boolean {
++  if (
++    subject.harness === 'agy' ||
++    subject.harness === 'claude' ||
++    subject.harness === 'codex'
++  ) {
++    return true
++  }
++  if (subject.harness === 'openrouter' && subject.apiKeyEnv) return true
++  if (subject.t3InstanceId && deps?.t3Source) return true
++  return false
++}
++
+ /**
+  * A harness's own quota reading, with no model turn: `agy -p "/usage"`,
+- * `claude -p /usage`, or the rate limits Codex wrote to its last rollout.
++ * `claude -p /usage`, or Codex `app-server` `account/rateLimits/read` with
++ * its last rollout as fallback.
+  * Null when the harness has no reader or the reading could not be parsed.
+  */
+ export async function readHarnessUsage(
+@@ -256,12 +274,18 @@ export async function readHarnessUsage(
+     )
+     if (result.exitCode !== 0) return failure(result)
+     let text = result.stdout
++    let isError = false
+     try {
+-      const parsed = JSON.parse(result.stdout) as { result?: unknown }
++      const parsed = JSON.parse(result.stdout) as {
++        result?: unknown
++        is_error?: unknown
++      }
+       if (typeof parsed.result === 'string') text = parsed.result
++      if (parsed.is_error === true) isError = true
+     } catch {
+       // plain text output
+     }
++    if (isError) return failure({ ...result, exitCode: 1, stdout: text })
+     const rows = readClaudeUsage(text, ctx)
+     return rows.length ? rows : null
+   }
+@@ -273,38 +297,31 @@ export async function readHarnessUsage(
+       {
+         env: subject.env,
+         timeoutMs,
+-        stdin: [
+-          { id: 1, method: 'initialize', params: { clientInfo: { name: 'eight76-usage', version: '1' }, capabilities: {} } },
+-          { method: 'initialized', params: {} },
+-          { id: 2, method: 'account/rateLimits/read', params: {} },
+-        ].map((event) => JSON.stringify(event)).join('\n') + '\n',
++        stdin:
++          [
++            {
++              jsonrpc: '2.0',
++              id: 1,
++              method: 'initialize',
++              params: {
++                clientInfo: { name: 'eight76-usage', version: '1' },
++                capabilities: {},
++              },
++            },
++            { jsonrpc: '2.0', method: 'initialized', params: {} },
++            { jsonrpc: '2.0', id: 2, method: 'account/rateLimits/read', params: {} },
++          ]
++            .map((event) => JSON.stringify(event))
++            .join('\n') + '\n',
+       }
+     )
+-    for (const line of rpc.stdout.split('\n')) {
+-      try {
+-        const event = JSON.parse(line)
+-        if (event.id !== 2 || !event.result?.rateLimits) continue
+-        const limits = event.result.rateLimits
+-        const window = (value: Record<string, unknown> | null) => value && ({
+-          used_percent: value.usedPercent,
+-          window_minutes: value.windowDurationMins,
+-          resets_at: value.resetsAt,
+-        })
+-        const parsed = readCodexRollout(JSON.stringify({
+-          timestamp: new Date(deps.now * 1000).toISOString(),
+-          type: 'event_msg',
+-          payload: { type: 'token_count', rate_limits: { primary: window(limits.primary), secondary: window(limits.secondary) } },
+-        }), {
+-          sessionId: 'reader', machineId: deps.machineId ?? 'reader', accountRef: subject.accountRef,
+-          fingerprint: 'reader', buckets: deps.buckets, confidence,
+-        })
+-        if (parsed.limits.length)
+-          return parsed.limits.map(({ observedOnMachineId: _machine, ...row }) => row)
+-      } catch {
+-        // A non-protocol line cannot supply a reading.
+-      }
+-    }
+-    const home = subject.env.CODEX_HOME ?? join(subject.env.HOME ?? deps.host.homeDir, '.codex')
++    const appServerRows = readCodexAppServerUsage(rpc.stdout, ctx)
++    if (appServerRows.length) return appServerRows
++    const authError = readCodexAppServerAuthError(rpc.stdout)
++    if (authError) return { auth: authError }
++    const home =
++      subject.env.CODEX_HOME ??
++      join(subject.env.HOME ?? deps.host.homeDir, '.codex')
+     const path = await newestRollout(home)
+     if (!path) return null
+     const text = (await readFile(path, 'utf8').catch(() => '')).slice(-400_000)
+@@ -490,10 +507,10 @@ const tokensOf = (stdout: string): { input: number; output: number; thinking: nu
+ }
+ 
+ /**
+- * A budgeted probe: the cheapest model in the bucket answers `reply ok`. Only a
+- * harness with no turn-free reader is probed (today `agy`, when its `/usage`
+- * read failed). The answer becomes ledger rows: `available` per window, or the
+- * exhausted window read from the error's reset time.
++ * A budgeted probe: the cheapest model in the bucket answers `reply ok`. Used
++ * only as the last resort for a harness without a free reader (configured with
++ * a `probeModel` in `buckets.json`). The answer becomes ledger rows:
++ * `available` per window, or the exhausted window read from the error's reset time.
+  */
+ export async function probeBucket(
+   subject: UsageSubject,
+@@ -504,7 +521,7 @@ export async function probeBucket(
+   const row = buckets
+     .rows()
+     .find((candidate) => candidate.harness === subject.harness && candidate.bucket === bucket)
+-  if (subject.harness !== 'agy' || !row?.probeModel) return { kind: 'no-probe' }
++  if (!row?.probeModel) return { kind: 'no-probe' }
+   const label = subject.account ?? subject.accountRef
+   const confidence = subject.confidence ?? 'high'
+   const now = deps.now()

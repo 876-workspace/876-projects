@@ -17,6 +17,7 @@ const mocks = vi.hoisted(() => ({
     replacePhaseIssues: vi.fn(),
     createNote: vi.fn(),
     listNotes: vi.fn(),
+    resolveBlockerNote: vi.fn(),
   },
 }))
 
@@ -233,13 +234,55 @@ describe('phase notes', () => {
     })
   })
 
+  it('lets signed-in options.actorUserId win over input.authorUserId so a person cannot post a phase note as someone else', async () => {
+    mocks.repo.createNote.mockImplementation(async (params: object) => ({
+      status: 'ok' as const,
+      row: {
+        ...params,
+        createdAt: 10n,
+      },
+    }))
+    const signedIn = await service.addNote(
+      'org',
+      'prj_1',
+      'plan_1',
+      'pphase_1',
+      {
+        kind: 'progress',
+        bodyMarkdown: 'Real person note',
+        authorUserId: 'user_spoofed',
+      },
+      { actorUserId: 'user_signed_in' }
+    )
+    expect(signedIn.error).toBeNull()
+    expect(signedIn.data?.authorUserId).toBe('user_signed_in')
+    expect(mocks.repo.createNote).toHaveBeenCalledWith(
+      expect.objectContaining({ authorUserId: 'user_signed_in' })
+    )
+
+    const serviceCall = await service.addNote(
+      'org',
+      'prj_1',
+      'plan_1',
+      'pphase_1',
+      {
+        kind: 'progress',
+        bodyMarkdown: 'Attested service note',
+        authorUserId: 'user_service_attested',
+      },
+      { actorUserId: null }
+    )
+    expect(serviceCall.error).toBeNull()
+    expect(serviceCall.data?.authorUserId).toBe('user_service_attested')
+  })
+
   it('lists newest first with the requested limit', async () => {
     mocks.repo.listNotes.mockResolvedValue([])
     await service.listNotes('org', 'prj_1', 'plan_1', 'pphase_1', 5)
     expect(mocks.repo.listNotes).toHaveBeenCalledWith('ten_1', 'pphase_1', 5)
   })
 
-  it('exposes no update or delete operation for notes', async () => {
+  it('exposes no update or delete operation for notes (only blocker resolution)', async () => {
     const actual = await vi.importActual<typeof repository>(
       './plan-phases.repository.js'
     )
@@ -247,13 +290,104 @@ describe('phase notes', () => {
       Object.keys(module)
         .filter((name) => /note/i.test(name))
         .sort()
-    expect(noteOps(service)).toEqual(['addNote', 'listNotes', 'serializeNote'])
-    expect(noteOps(actual)).toEqual(['createNote', 'listNotes'])
+    expect(noteOps(service)).toEqual([
+      'addNote',
+      'listNotes',
+      'resolveNote',
+      'serializeNote',
+    ])
+    expect(noteOps(actual)).toEqual([
+      'createNote',
+      'listNotes',
+      'resolveBlockerNote',
+    ])
+  })
+
+  it('rejects a note whose briefId or briefRevisionId does not belong to this phase (Item 8)', async () => {
+    mocks.repo.createNote.mockResolvedValueOnce({ status: 'invalid-brief' })
+    const badBrief = await service.addNote('org', 'prj_1', 'plan_1', 'pphase_1', {
+      kind: 'progress',
+      bodyMarkdown: 'Cross-project attempt',
+      briefId: 'impbrf_other_project',
+    })
+    expect(badBrief.error?.code).toBe('projects/invalid-request')
+
+    mocks.repo.createNote.mockResolvedValueOnce({ status: 'invalid-revision' })
+    const badRev = await service.addNote('org', 'prj_1', 'plan_1', 'pphase_1', {
+      kind: 'progress',
+      bodyMarkdown: 'Wrong revision',
+      briefId: 'impbrf_1',
+      briefRevisionId: 'impbrfr_other_brief',
+    })
+    expect(badRev.error?.code).toBe('projects/invalid-request')
+  })
+
+  it('resolves blocker notes and refuses non-blockers, missing notes, and completed plans (Item 3)', async () => {
+    mocks.repo.resolveBlockerNote.mockResolvedValueOnce('resolved')
+    const okRes = await service.resolveNote(
+      'org',
+      'prj_1',
+      'plan_1',
+      'pphase_1',
+      'pnote_blocker'
+    )
+    expect(okRes.error).toBeNull()
+    expect(okRes.data).toEqual({ id: 'pnote_blocker', resolved: true })
+
+    mocks.repo.resolveBlockerNote.mockResolvedValueOnce('not-a-blocker')
+    const notBlocker = await service.resolveNote(
+      'org',
+      'prj_1',
+      'plan_1',
+      'pphase_1',
+      'pnote_progress'
+    )
+    expect(notBlocker.error?.code).toBe('projects/invalid-request')
+
+    mocks.repo.resolveBlockerNote.mockResolvedValueOnce('not-found')
+    const missing = await service.resolveNote(
+      'org',
+      'prj_1',
+      'plan_1',
+      'pphase_1',
+      'pnote_missing'
+    )
+    expect(missing.error?.code).toBe('projects/not-found')
+
+    mocks.repo.resolveBlockerNote.mockResolvedValueOnce('completed-run')
+    const txCompleted = await service.resolveNote(
+      'org',
+      'prj_1',
+      'plan_1',
+      'pphase_1',
+      'pnote_blocker'
+    )
+    expect(txCompleted.error?.code).toBe('plan/completed')
+    expect(txCompleted.error?.httpStatus).toBe(422)
+    expect(mocks.repo.resolveBlockerNote).toHaveBeenLastCalledWith({
+      tenantId: 'ten_1',
+      planId: 'plan_1',
+      phaseId: 'pphase_1',
+      noteId: 'pnote_blocker',
+      at: expect.any(BigInt),
+    })
+
+    mocks.resolvePlanId.mockResolvedValueOnce({
+      plan: { id: 'plan_1', status: 'completed' },
+    })
+    const completed = await service.resolveNote(
+      'org',
+      'prj_1',
+      'plan_1',
+      'pphase_1',
+      'pnote_blocker'
+    )
+    expect(completed.error?.code).toBe('plan/completed')
   })
 })
 
 describe('phase progress', () => {
-  it('computes progress counts for a phase with completed, failed, running and superseded Briefs', async () => {
+  it('computes progress counts for a phase with completed, failed, running and canceled Briefs', async () => {
     mocks.repo.listPhases.mockResolvedValue([phaseRow({ id: 'pphase_1' })])
     mocks.repo.countBriefsByPhase.mockResolvedValue(
       new Map([
@@ -263,7 +397,7 @@ describe('phase progress', () => {
             { status: 'completed', count: 1 },
             { status: 'failed', count: 1 },
             { status: 'running', count: 1 },
-            { status: 'superseded', count: 1 },
+            { status: 'canceled', count: 1 },
           ],
         ],
       ])

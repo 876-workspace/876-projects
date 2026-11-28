@@ -1,5 +1,6 @@
 import { notFound } from 'next/navigation'
 
+import { resolveCrmAccessViewer } from '@/lib/auth/app-access'
 import { requireProjectsContext } from '@/lib/auth/require-projects-context'
 import { getWorkspace } from '@/lib/clients/workspace'
 import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
@@ -23,12 +24,14 @@ export default async function MemberOverviewPage({
     appMemberships,
     employeesResult,
     actorMembershipId,
+    viewerResult,
   ] = await Promise.all([
     loadMember(context.orgId, membershipId),
     loadUsers(context.orgId),
     loadMemberAppMemberships(context.orgId, membershipId),
     loadEmployees(context.orgId),
     resolveTeamActorMembershipId(context.orgId, context.userId),
+    resolveCrmAccessViewer(context.orgId),
   ])
   if (memberResult.error)
     return (
@@ -69,6 +72,13 @@ export default async function MemberOverviewPage({
       teamManagementError={teamError}
       membershipId={membershipId}
       showTeams={showTeams}
+      canManageMembers={
+        viewerResult.status === 'ok' &&
+        Boolean(viewerResult.viewer.canManageMembers)
+      }
+      viewerMembershipId={
+        viewerResult.status === 'ok' ? viewerResult.viewer.membershipId : null
+      }
     />
   )
 }

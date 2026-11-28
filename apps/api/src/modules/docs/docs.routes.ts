@@ -57,6 +57,30 @@ export function createDocsRouter(): Router {
     requireInternalKeyOrSession({ module: 'documentation' }),
     docsTeamAuthorization(),
   ]
+  const pageReadAccess = [
+    requireInternalKeyOrSession({
+      module: 'documentation',
+      anyPermission: ['projects.view', 'docs.maintain'],
+    }),
+    docsTeamAuthorization({ access: 'read' }),
+  ]
+  router.get('/page-reads', pageReadAccess, controller.getPageReads)
+  router.post(
+    '/page-reads/stop-generating',
+    [
+      requireInternalKeyOrSession({
+        module: 'documentation',
+        permission: 'docs.maintain',
+      }),
+      docsTeamAuthorization(),
+    ],
+    controller.stopGeneratingPageKind
+  )
+  router.post(
+    '/pages/:pageRef/reads',
+    pageReadAccess,
+    controller.recordPageRead
+  )
   router.get('/pages/by-key', pageDetailAccess, controller.retrieveByKey)
   router.get('/pages/:pageRef', pageDetailAccess, controller.retrieve)
   router.get('/pages/:pageRef/revisions', readDocs, controller.listRevisions)

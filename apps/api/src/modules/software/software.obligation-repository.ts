@@ -1,4 +1,5 @@
-import { randomUUID, createHash } from 'node:crypto'
+import { createHash } from 'node:crypto'
+import { uuidv7Hex } from '@876/projects/shared/core/lib/id/index'
 import { prisma } from '../../db/index.js'
 import { Prisma } from '../../db/generated/prisma/client.js'
 import type {
@@ -25,7 +26,7 @@ export async function enqueue(
       },
     },
     create: {
-      id: `recobl_${randomUUID().replaceAll('-', '')}`,
+      id: `recobl_${uuidv7Hex()}`,
       tenantId,
       organizationId,
       projectId,

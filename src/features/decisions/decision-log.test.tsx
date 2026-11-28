@@ -18,7 +18,7 @@ function item(
     status,
     planId,
     planKey,
-    displayId: 'D08',
+    displayId: '#0008',
     decidedAt: 1700000000,
     scope: { label: 'Roadmap' },
   } as unknown as DecisionInboxItem
@@ -35,7 +35,7 @@ describe('DecisionLog', () => {
 
   it('lists every decision with id, link and date', () => {
     render(<DecisionLog projectId="prj_1" decisions={decisions} />)
-    expect(screen.getAllByText('PLAN/D08')).toHaveLength(2)
+    expect(screen.getAllByText('#0008')).toHaveLength(3)
     expect(screen.getByRole('link', { name: 'Use queues' })).toHaveAttribute(
       'href',
       '/projects/prj_1/decisions/d1'

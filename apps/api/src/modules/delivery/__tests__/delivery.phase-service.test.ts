@@ -29,20 +29,19 @@ import {
 import {
   createScopedDecision,
   listPhaseBriefs,
-  selectCurrentBrief,
 } from '../delivery.phase-service.js'
 
 const decisionBody = {
   title: 'Use phases',
   kind: 'decision' as const,
-  decisionMarkdown: 'Phases are plan-owned.',
+  bodyMarkdown: 'Phases are plan-owned.',
 }
 
 function brief(
   id: string,
   runId: string,
   createdAt: number,
-  status = 'dispatched'
+  options: { status?: string; parentBriefId?: string | null } = {}
 ) {
   return {
     id,
@@ -54,14 +53,14 @@ function brief(
     title: id,
     bodyMarkdown: '',
     objective: null,
-    predecessorBriefId: null,
-    lineageKind: null,
-    continuationReason: null,
+    parentBriefId: options.parentBriefId ?? null,
+    parentSections: [],
+    currentRevision: 1,
     issuedAt: null,
     closedAt: null,
     authorExecutionId: null,
     authorUserId: null,
-    status,
+    status: options.status ?? 'dispatched',
     scopePaths: [],
     forbiddenPaths: [],
     recommendedCapability: null,
@@ -170,32 +169,25 @@ describe('decision scope', () => {
   })
 })
 
-describe('current phase brief', () => {
-  it('is the newest non-superseded brief across runs', () => {
-    const current = selectCurrentBrief([
-      brief('b_run1_old', 'run_1', 100, 'superseded'),
-      brief('b_run1', 'run_1', 200),
-      brief('b_run2', 'run_2', 300),
-      brief('b_run2_replaced', 'run_2', 400, 'superseded'),
-    ])
-    expect(current?.id).toBe('b_run2')
-  })
-
-  it('is null when every brief is superseded', () => {
-    expect(
-      selectCurrentBrief([brief('b', 'run_1', 1, 'superseded')])
-    ).toBeNull()
-  })
-
-  it('lists all briefs, or only the current one', async () => {
+describe('phase briefs', () => {
+  it('lists all briefs, or only the top-level brief when current is true', async () => {
     mocks.listBriefsByPhase.mockResolvedValue([
+      brief('b_child', 'run_2', 400, { parentBriefId: 'b_run2' }),
       brief('b_run2', 'run_2', 300),
       brief('b_run1', 'run_1', 200),
     ])
     const all = await listPhaseBriefs('org', 'pphase_1')
-    expect(all.data?.map((b) => b.id)).toEqual(['b_run2', 'b_run1'])
+    expect(all.data?.map((b) => b.id)).toEqual(['b_child', 'b_run2', 'b_run1'])
     const current = await listPhaseBriefs('org', 'pphase_1', { current: true })
     expect(current.data?.map((b) => b.id)).toEqual(['b_run2'])
     expect(current.data?.[0]?.phaseId).toBe('pphase_1')
+  })
+
+  it('returns empty list for current when every brief is a child brief', async () => {
+    mocks.listBriefsByPhase.mockResolvedValue([
+      brief('b', 'run_1', 1, { parentBriefId: 'b_parent' }),
+    ])
+    const current = await listPhaseBriefs('org', 'pphase_1', { current: true })
+    expect(current.data).toEqual([])
   })
 })

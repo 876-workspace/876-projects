@@ -84,10 +84,14 @@ model TeamMembership {
 
   @@unique([teamId, membershipId])
   @@index([tenantId, membershipId])
+  @@unique([tenantId, id])
+  @@index([tenantId, teamId])
   @@map("projects_team_memberships")
 }
 
 model TeamMembershipSource {
+  tenantId String @map("tenant_id")
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   id               String @id
   teamMembershipId String @map("team_membership_id")
   sourceType       String @map("source_type")
@@ -96,9 +100,10 @@ model TeamMembershipSource {
   grantedRole      String @map("granted_role")
   createdAt        BigInt @map("created_at")
 
-  teamMembership TeamMembership @relation(fields: [teamMembershipId], references: [id], onDelete: Cascade)
+  teamMembership TeamMembership @relation(fields: [tenantId, teamMembershipId], references: [tenantId, id], onDelete: Cascade)
 
   @@unique([teamMembershipId, sourceType, sourceId])
+  @@index([tenantId, teamMembershipId])
   @@map("projects_team_membership_sources")
 }
 
@@ -138,21 +143,8 @@ model ProjectTeam {
 
   @@unique([projectId, teamId])
   @@index([tenantId, teamId])
+  @@index([tenantId, projectId])
   @@map("projects_project_teams")
-}
-
-model ProjectCollaborator {
-  id           String  @id
-  tenantId     String  @map("tenant_id")
-  projectId    String  @map("project_id")
-  membershipId String  @map("membership_id")
-  role         String  @default("editor")
-  createdAt    BigInt  @map("created_at")
-  project      Project @relation(fields: [tenantId, projectId], references: [tenantId, id], onDelete: Cascade)
-
-  @@unique([projectId, membershipId])
-  @@index([tenantId, membershipId])
-  @@map("projects_project_collaborators")
 }
 
 model IssueIdentifierAlias {
@@ -165,6 +157,7 @@ model IssueIdentifierAlias {
 
   @@unique([tenantId, identifier])
   @@index([issueId])
+  @@index([tenantId, issueId])
   @@map("projects_issue_identifier_aliases")
 }
 

@@ -21,6 +21,7 @@ export default defineConfig({
   },
   test: {
     server: { deps: { inline: [/^@876\/projects(?:\/|$)/] } },
+    setupFiles: ['./src/test-support/setup-env.ts'],
     clearMocks: true,
     environment: 'node',
     globals: true,

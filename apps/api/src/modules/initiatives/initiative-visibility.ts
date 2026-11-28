@@ -1,20 +1,17 @@
+import type { AccessibleProjectScope } from '../software/project-access.js'
+
 /**
- * Project read restriction applied before any Initiative rollup.
- *
- * Today no per-Project read restriction exists: Team access content
- * enforcement is still pending (the projects-team-access page in 876 Projects,
- * "The rest of the product is still on its legacy policy"), `project_teams`
- * carries Team associations but no read gate, and every caller that can read
- * Projects in a tenant reads all of them. So this returns every id unchanged.
- *
- * It is the single seam where a future restriction must narrow the set. Rollups
- * call it before reading progress, so a restricted Project's name, status and
- * metrics can never reach the counts. The test
- * `initiative-visibility.test.ts` records the current behavior.
+ * Project read restriction applied before any Initiative rollup, deployment
+ * overview, or shipped report. Uses the caller's precomputed
+ * `AccessibleProjectScope` from the one access function (`project-access.ts`).
+ * When no scope is passed (in-process/system call) or the caller is
+ * unrestricted, all ids pass through unchanged.
  */
 export async function visibleProjectIds(
   _tenantId: string,
-  projectIds: readonly string[]
+  projectIds: readonly string[],
+  scope?: AccessibleProjectScope | null
 ): Promise<string[]> {
-  return [...projectIds]
+  if (!scope || scope.unrestricted) return [...projectIds]
+  return projectIds.filter((id) => scope.readableIds.has(id))
 }

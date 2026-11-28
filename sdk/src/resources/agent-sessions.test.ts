@@ -227,8 +227,7 @@ describe('agent session resource', () => {
         number: 2,
         outcome: null,
         briefId: null,
-        predecessorBriefId: null,
-        continuationReason: null,
+        briefRevision: null,
       },
     ]
     fetch.mockResolvedValue(response({ sessions: [{ ...session, attempts }] }))

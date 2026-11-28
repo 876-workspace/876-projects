@@ -10,15 +10,32 @@ import { Prisma } from '../../db/generated/prisma/client.js'
 import { prisma } from '../../db/index.js'
 import type { AiDeliveryReportQuery } from './reports.schemas.js'
 
+function projectFilterSql(
+  queryProjectId: string | undefined,
+  readableProjectIds?: string[]
+) {
+  if (queryProjectId) {
+    if (readableProjectIds && !readableProjectIds.includes(queryProjectId)) {
+      return Prisma.sql`AND 1 = 0`
+    }
+    return Prisma.sql`AND r.project_id = ${queryProjectId}`
+  }
+  if (readableProjectIds !== undefined) {
+    return readableProjectIds.length === 0
+      ? Prisma.sql`AND 1 = 0`
+      : Prisma.sql`AND r.project_id = ANY(${readableProjectIds}::text[])`
+  }
+  return Prisma.empty
+}
+
 // Each entity is counted by its own creation/submission period; its current
 // status is observed at query time. Run dates do not suppress later executions.
 export function buildAiOverviewQuery(
   tenantId: string,
-  query: AiDeliveryReportQuery
+  query: AiDeliveryReportQuery,
+  readableProjectIds?: string[]
 ) {
-  const project = query.projectId
-    ? Prisma.sql`AND r.project_id = ${query.projectId}`
-    : Prisma.empty
+  const project = projectFilterSql(query.projectId, readableProjectIds)
   return Prisma.sql`
     WITH runs AS (
       SELECT r.* FROM projects_runs r
@@ -63,10 +80,11 @@ export function buildAiOverviewQuery(
 
 export async function retrieveAiOverview(
   tenantId: string,
-  query: AiDeliveryReportQuery
+  query: AiDeliveryReportQuery,
+  readableProjectIds?: string[]
 ) {
   const rows = await prisma.$queryRaw<AiDeliveryOverview['totals'][]>(
-    buildAiOverviewQuery(tenantId, query)
+    buildAiOverviewQuery(tenantId, query, readableProjectIds)
   )
   const totals = rows[0]
   if (!totals) throw new Error('AI overview aggregate returned no row')
@@ -95,13 +113,12 @@ export function buildAiUsageQuery(
   tenantId: string,
   query: AiDeliveryReportQuery,
   dimension: AiUsageDimension,
-  orchestratorsOnly = false
+  orchestratorsOnly = false,
+  readableProjectIds?: string[]
 ) {
   const key = usageColumns[dimension]
   if (!key) throw new Error('Unsupported AI usage dimension')
-  const project = query.projectId
-    ? Prisma.sql`AND r.project_id = ${query.projectId}`
-    : Prisma.empty
+  const project = projectFilterSql(query.projectId, readableProjectIds)
   return Prisma.sql`
     SELECT COALESCE(${key}, 'unknown') AS key,
       COALESCE(${key}, 'unknown') AS label,
@@ -136,20 +153,26 @@ export function retrieveAiUsage(
   tenantId: string,
   query: AiDeliveryReportQuery,
   dimension: AiUsageDimension,
-  orchestratorsOnly = false
+  orchestratorsOnly = false,
+  readableProjectIds?: string[]
 ) {
   return prisma.$queryRaw<AiDeliveryUsageRow[]>(
-    buildAiUsageQuery(tenantId, query, dimension, orchestratorsOnly)
+    buildAiUsageQuery(
+      tenantId,
+      query,
+      dimension,
+      orchestratorsOnly,
+      readableProjectIds
+    )
   )
 }
 
 export function buildAiRetryQuery(
   tenantId: string,
-  query: AiDeliveryReportQuery
+  query: AiDeliveryReportQuery,
+  readableProjectIds?: string[]
 ) {
-  const project = query.projectId
-    ? Prisma.sql`AND r.project_id = ${query.projectId}`
-    : Prisma.empty
+  const project = projectFilterSql(query.projectId, readableProjectIds)
   return Prisma.sql`
     WITH attempts AS (
       SELECT e.*,
@@ -174,20 +197,20 @@ export function buildAiRetryQuery(
 
 export function retrieveAiRetries(
   tenantId: string,
-  query: AiDeliveryReportQuery
+  query: AiDeliveryReportQuery,
+  readableProjectIds?: string[]
 ) {
   return prisma.$queryRaw<AiDeliveryRetryRow[]>(
-    buildAiRetryQuery(tenantId, query)
+    buildAiRetryQuery(tenantId, query, readableProjectIds)
   )
 }
 
 export function buildAiOrchestrationQuery(
   tenantId: string,
-  query: AiDeliveryReportQuery
+  query: AiDeliveryReportQuery,
+  readableProjectIds?: string[]
 ) {
-  const project = query.projectId
-    ? Prisma.sql`AND r.project_id = ${query.projectId}`
-    : Prisma.empty
+  const project = projectFilterSql(query.projectId, readableProjectIds)
   return Prisma.sql`
     WITH orchestrators AS (
       SELECT e.id, e.run_id, (
@@ -208,10 +231,11 @@ export function buildAiOrchestrationQuery(
 
 export async function retrieveAiOrchestration(
   tenantId: string,
-  query: AiDeliveryReportQuery
+  query: AiDeliveryReportQuery,
+  readableProjectIds?: string[]
 ) {
   const rows = await prisma.$queryRaw<AiOrchestrationReport['totals'][]>(
-    buildAiOrchestrationQuery(tenantId, query)
+    buildAiOrchestrationQuery(tenantId, query, readableProjectIds)
   )
   const totals = rows[0]
   if (!totals) throw new Error('AI orchestration aggregate returned no row')
@@ -221,12 +245,11 @@ export async function retrieveAiOrchestration(
 export function buildAiGoalQuery(
   tenantId: string,
   query: AiDeliveryReportQuery,
-  subject: 'executions' | 'reports'
+  subject: 'executions' | 'reports',
+  readableProjectIds?: string[]
 ) {
   const reports = subject === 'reports'
-  const project = query.projectId
-    ? Prisma.sql`AND r.project_id = ${query.projectId}`
-    : Prisma.empty
+  const project = projectFilterSql(query.projectId, readableProjectIds)
   const reportJoin = reports
     ? Prisma.sql`JOIN projects_execution_reports p ON p.execution_id = e.id AND p.tenant_id = ${tenantId}`
     : Prisma.empty
@@ -251,14 +274,15 @@ export function buildAiGoalQuery(
 
 export async function retrieveAiResults(
   tenantId: string,
-  query: AiDeliveryReportQuery
+  query: AiDeliveryReportQuery,
+  readableProjectIds?: string[]
 ) {
   const [executions, reports] = await Promise.all([
     prisma.$queryRaw<AiDeliveryResultReport['executions']>(
-      buildAiGoalQuery(tenantId, query, 'executions')
+      buildAiGoalQuery(tenantId, query, 'executions', readableProjectIds)
     ),
     prisma.$queryRaw<AiDeliveryResultReport['reports']>(
-      buildAiGoalQuery(tenantId, query, 'reports')
+      buildAiGoalQuery(tenantId, query, 'reports', readableProjectIds)
     ),
   ])
   return { executions, reports }

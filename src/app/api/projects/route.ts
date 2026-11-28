@@ -31,7 +31,9 @@ export async function POST(request: NextRequest) {
   if (!parsed.success)
     return apiJson({ error: 'Enter a project name.' }, { status: 422 })
 
-  const result = await projects.projects.create(auth.orgId, parsed.data)
+  const result = await projects.projects.create(auth.orgId, parsed.data, {
+    actorUserId: auth.userId,
+  })
   if (result.error)
     return apiJson({ error: result.error.message }, { status: 400 })
 

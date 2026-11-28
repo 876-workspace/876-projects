@@ -66,7 +66,8 @@ function extractRawDecisionFiles(
 export async function finalizeRun(
   organizationId: string,
   runId: string,
-  input: RunFinalizeInput = {}
+  input: RunFinalizeInput = {},
+  caller: { verifiedPersonId: string | null } = { verifiedPersonId: null }
 ): Promise<ServiceResult<RunFinalizeResult>> {
   const resolved = await resolveEnabledTenant(organizationId)
   if (resolved.error !== null) return { data: null, error: resolved.error }
@@ -92,6 +93,7 @@ export async function finalizeRun(
         dryRun,
         lastImportedAt: input.plan.lastImportedAt,
         expectRunId: run.id,
+        verifiedPersonId: caller.verifiedPersonId,
         ...(run.planId ? { expectPlanId: run.planId } : {}),
       }
     )
@@ -250,7 +252,8 @@ export async function finalizeRun(
     } else {
       const missing = decisionList.filter((d) => {
         if (d.number === null) return true
-        const expectedRef = `decision:${run.projectId}:${input.plan!.folder}/D${String(d.number).padStart(2, '0')}`
+        const sourceNumber = parsedByPath.get(d.path)?.sourceNumber ?? d.number
+        const expectedRef = `decision:${run.projectId}:${input.plan!.folder}/D${String(sourceNumber).padStart(2, '0')}`
         return !knownNumbers.has(d.number) && !knownSourceRefs.has(expectedRef)
       })
       if (missing.length > 0) {

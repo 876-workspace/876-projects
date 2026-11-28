@@ -77,7 +77,10 @@ export type IssueMutationContext = {
   deferredNotifications?: Array<() => Promise<void>>
   automationRuleId?: string
   causationDepth?: number
-  authorizeBulkIssue?: (issue: { teamId?: string | null }) => Promise<boolean>
+  authorizeBulkIssue?: (issue: {
+    projectId?: string | null
+    teamId?: string | null
+  }) => Promise<boolean>
   /**
    * Runs inside the create transaction after the Issue exists, so a caller can
    * persist related rows (e.g. an external link) atomically with the Issue.
@@ -416,6 +419,9 @@ export async function list(
   idScope: {
     issueIds?: readonly string[]
     excludeIssueIds?: readonly string[]
+    readableProjectIds?: readonly string[]
+    allowUnassignedWorkspace?: boolean
+    requireTeam?: boolean
   } = {}
 ): Promise<ServiceResult<PaginatedIssues>> {
   const tenantResolution = await resolveTenant(organizationId)
@@ -722,6 +728,13 @@ export async function create(
       )
     : []
 
+  // Pre-resolve tenant-level workflow state outside the transaction so
+  // concurrent Issue creates never request a second pool connection while
+  // holding the sequence lock.
+  const preResolvedState = !body.teamId
+    ? await resolveCreateState(tenant.id, body.status)
+    : undefined
+
   try {
     const transact = context?.transaction
       ? <T>(callback: (tx: repository.TransactionRepo) => Promise<T>) =>
@@ -766,7 +779,11 @@ export async function create(
         triageEntry = { teamId: allocation.teamId, source: triage.source }
       const state = triage
         ? triage.state
-        : await resolveCreateState(tenant.id, body.status, allocation.teamId)
+        : allocation.teamId
+          ? await resolveCreateState(tenant.id, body.status, allocation.teamId)
+          : preResolvedState !== undefined
+            ? preResolvedState
+            : await resolveCreateState(tenant.id, body.status)
       if (!state)
         throw new IssueMutationError(
           getError(
@@ -863,7 +880,7 @@ export async function create(
       })
 
       if (resolvedLabelIds.length > 0)
-        await tx.setLabels(issue.id, resolvedLabelIds)
+        await tx.setLabels(issue.tenantId, issue.id, resolvedLabelIds)
 
       if (body.customFields && body.customFields.length > 0) {
         const customFields = await workStructure.setCustomFieldValuesForTenant(
@@ -1776,12 +1793,75 @@ async function updateWithoutOutbound(
           !(await tx.teamIsActiveOnProject(targetProjectId, targetTeamId)))
       )
         throw new IssueMutationError(getError('projects/team-not-in-project'))
-      const issue = await tx.updateIssue(existing.id, updateParams)
+      const txUpdateParams: repository.UpdateIssueParams = { ...updateParams }
+      const txEvents = [...eventsToWrite]
+      let movedToIdentifier: string | null = null
+      if (
+        newProjectId !== undefined &&
+        newProjectId !== existing.projectId &&
+        newProjectId !== null
+      ) {
+        const lastDash = existing.identifier.lastIndexOf('-')
+        const currentPrefix =
+          lastDash > 0 ? existing.identifier.slice(0, lastDash) : ''
+        const targetPrefix = targetProjectKey ?? null
+        if (!targetTeamId && targetPrefix && targetPrefix === currentPrefix) {
+          // Moving into a project that already shares the exact same key prefix
+          // keeps the existing identifier and syncs the project's counter.
+        } else {
+          const movedAllocation = await tx.allocateIssueNumber(
+            newProjectId,
+            targetTeamId ?? undefined
+          )
+          if (!movedAllocation) {
+            throw new IssueMutationError(
+              targetTeamId
+                ? getError('projects/team-not-in-project')
+                : getError('projects/project-not-found')
+            )
+          }
+          const nextIdentifier = `${movedAllocation.key}-${movedAllocation.number}`
+          if (nextIdentifier !== existing.identifier) {
+            // Preserve the old identifier as an alias BEFORE updating the Issue
+            // row so the PostgreSQL immutability trigger verifies alias safety.
+            await tx.recordIdentifierAlias(
+              tenant.id,
+              existing.id,
+              existing.identifier,
+              timestamp
+            )
+            movedToIdentifier = nextIdentifier
+            txUpdateParams.number = movedAllocation.number
+            txUpdateParams.identifier = nextIdentifier
+            txEvents.push({
+              type: 'identifier-changed',
+              fromValue: existing.identifier,
+              toValue: nextIdentifier,
+            })
+          }
+        }
+      }
+      const issue = await tx.updateIssue(existing.id, txUpdateParams)
+      if (movedToIdentifier) {
+        await tx.recordIdentifierAlias(
+          tenant.id,
+          existing.id,
+          movedToIdentifier,
+          timestamp
+        )
+      }
+      if (
+        newProjectId !== undefined &&
+        newProjectId !== existing.projectId &&
+        newProjectId !== null
+      ) {
+        await tx.syncProjectIssueNumber(tenant.id, newProjectId)
+      }
 
       if (resolvedLabelIds !== undefined)
-        await tx.setLabels(existing.id, resolvedLabelIds)
+        await tx.setLabels(existing.tenantId, existing.id, resolvedLabelIds)
 
-      for (const event of eventsToWrite) {
+      for (const event of txEvents) {
         await tx.createEvent({
           id: generateId('issueEvent'),
           tenantId: tenant.id,
@@ -2172,7 +2252,7 @@ export async function transitionForDelivery(
     fellBackToOrgStates = true
   }
   const policy = current.projectId
-    ? await transaction.transactionClient.projectDevelopmentPolicy.findUnique({
+    ? await transaction.transactionClient.projectDevelopmentPolicy.findFirst({
         where: { projectId: current.projectId },
       })
     : null

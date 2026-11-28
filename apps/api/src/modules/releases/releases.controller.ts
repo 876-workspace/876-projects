@@ -6,6 +6,7 @@ import {
 } from '../../http/result.js'
 import { getSessionUserId } from '../../http/session-auth.js'
 import type { ProjectActor } from '../projects/project-activity.js'
+import { getRequestProjectAccessScope } from '../software/project-access.js'
 import * as changeEntries from './change-entries.service.js'
 import * as deployments from './deployments.service.js'
 import {
@@ -351,7 +352,11 @@ export async function currentDeployments(req: Request, res: Response) {
   const query = currentDeploymentsQuerySchema.parse(req.query)
   return sendProjectsResult(
     res,
-    await deployments.currentForOrganization(params.organizationId, query)
+    await deployments.currentForOrganization(
+      params.organizationId,
+      query,
+      getRequestProjectAccessScope(res)
+    )
   )
 }
 
@@ -395,7 +400,11 @@ export async function unitCompare(req: Request, res: Response) {
 export async function shipped(req: Request, res: Response) {
   const params = organizationParamsSchema.parse(req.params)
   const query = shippedQuerySchema.parse(req.query)
-  const result = await shippedReport(params.organizationId, query)
+  const result = await shippedReport(
+    params.organizationId,
+    query,
+    getRequestProjectAccessScope(res)
+  )
   if (result.error) return sendProjectsResult(res, result)
   if (query.format === 'csv')
     return res.status(200).type('text/csv').send(shippedToCsv(result.data.projects))

@@ -7,7 +7,7 @@ import {
 } from '@aws-sdk/client-s3'
 import { getSignedUrl } from '@aws-sdk/s3-request-presigner'
 import type { ByteStore } from './byte-store.js'
-import { now, createStorageClient } from './storage-client.js'
+import { now, createStorageClient, isStorageFileId } from './storage-client.js'
 import type { StorageProvider } from '@876/projects/providers'
 
 /**
@@ -64,8 +64,7 @@ export function readS3Config(env: Environment = process.env): S3Config {
 
 /** Server-generated object key for a file id; rejects anything that is not one. */
 export function objectKey(id: string): string {
-  if (!/^file_[a-f0-9-]{36}$/.test(id))
-    throw new Error('Invalid file identifier.')
+  if (!isStorageFileId(id)) throw new Error('Invalid file identifier.')
   return `files/${id}`
 }
 

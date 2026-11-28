@@ -1038,28 +1038,20 @@ export function formatBriefList(list: BriefList): string {
   return list.data.map(formatBrief).join('\n')
 }
 
-export function formatDecision(
-  decision: Decision,
-  contextPlanId?: string | null
-): string {
+export function formatDecision(decision: Decision): string {
   if (!decision.displayId) {
     return `[${decision.status}] ${decision.title} (ID: ${decision.id})`
   }
-  const label =
-    contextPlanId === decision.planId || !decision.planKey
-      ? decision.displayId
-      : `${decision.planKey}/${decision.displayId}`
-  return `${label} [${decision.status}] ${decision.title} (ID: ${decision.id})`
+  return `${decision.displayId} [${decision.status}] ${decision.title} (ID: ${decision.id})`
 }
 
 export function formatDecisionList(
   list:
     | DecisionList
-    | { data: Decision[]; total_count?: number | null; has_more?: boolean },
-  contextPlanId?: string | null
+    | { data: Decision[]; total_count?: number | null; has_more?: boolean }
 ): string {
   if (list.data.length === 0) return '0 Decisions found.'
-  return list.data.map((d) => formatDecision(d, contextPlanId)).join('\n')
+  return list.data.map(formatDecision).join('\n')
 }
 
 export function formatDecisionReferences(

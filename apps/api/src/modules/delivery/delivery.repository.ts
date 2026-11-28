@@ -1,11 +1,19 @@
-import { getError } from '../../http/errors.js'
 import { findPlanSummary, resolvePlanById } from '../plans/index.js'
 import { findPageSummary } from '../docs/index.js'
 import { getLogger } from '../../platform/logger.js'
 import { Prisma } from '../../db/generated/prisma/client.js'
 import { isDeepStrictEqual } from 'node:util'
 import { briefCapabilities } from './delivery.brief-policy.js'
-import { OpenChildLimitReachedError } from './delivery.delegation-errors.js'
+import {
+  BriefAttemptConflictError,
+  BriefClosedError,
+  BriefLiveAttemptInOtherRunError,
+  BriefParentChangedError,
+  BriefRunKeyConflictError,
+  BriefStructureLockedError,
+  ExecutionTerminalError,
+  OpenChildLimitReachedError,
+} from './delivery.delegation-errors.js'
 import { generateId } from '../../platform/ids.js'
 import { nowUnixSeconds } from '../../platform/timestamps.js'
 import type { BriefKind, WorkflowTemplate } from '@876/projects/contracts'
@@ -15,6 +23,8 @@ import { prisma } from '../../db/index.js'
 import { recordEntityEvent } from '../projects/project-activity.js'
 import { resolveWorkerTask } from '../run-tasks/run-task.worker.repository.js'
 import { deliveryEventData } from './delivery.event-repository.js'
+import { allocateDecisionNumber } from './delivery.decision-number.repository.js'
+import { flagDecisionDependentsForReview } from './delivery.decision-dependents.repository.js'
 import {
   isTerminalExecutionStatus,
   isTerminalRunStatus,
@@ -37,7 +47,11 @@ import type {
   RepositoryRow,
   VerificationRow,
 } from './delivery.serializers.js'
-import { sortBriefAttempts } from './brief-attempts.js'
+import {
+  isBriefClosedForAttempts,
+  sortBriefAttempts,
+} from './brief-attempts.js'
+import type { ExecutionReportRow } from './delivery.report-repository.js'
 
 export async function getModuleState(
   tenantId: string,
@@ -678,30 +692,29 @@ export async function listBriefsByRun(
   tenantId: string,
   runId: string
 ): Promise<BriefRow[]> {
+  // Include both Briefs currently placed in this Run and phase Briefs that ran
+  // an attempt here before moving to a later retry Run (S2).
   const rows = await prisma.brief.findMany({
-    where: { tenantId, runId },
-    include: { _count: { select: { successors: true, executions: true } } },
+    where: {
+      tenantId,
+      OR: [{ runId }, { executions: { some: { tenantId, runId } } }],
+    },
+    include: { _count: { select: { executions: true } } },
     orderBy: [{ position: 'asc' }, { createdAt: 'asc' }, { id: 'asc' }],
   })
   return rows as BriefRow[]
 }
 
-const ACTIVE_BRIEF_EXCLUDED_STATUSES = [
-  'draft',
-  'superseded',
-  'completed',
-  'failed',
-  'canceled',
-]
+const ACTIVE_BRIEF_EXCLUDED_STATUSES = ['draft', 'completed', 'failed']
 
-/** Active (not draft, superseded, finished or closed) briefs of a project. */
+/** Active (not draft, finished or closed) briefs of a project. */
 export function listActiveProjectBriefs(tenantId: string, projectId: string) {
   return prisma.brief.findMany({
     where: {
       tenantId,
       closedAt: null,
       status: { notIn: ACTIVE_BRIEF_EXCLUDED_STATUSES },
-      run: { projectId },
+      OR: [{ run: { projectId } }, { phase: { projectId } }],
     },
     select: {
       id: true,
@@ -710,7 +723,7 @@ export function listActiveProjectBriefs(tenantId: string, projectId: string) {
       status: true,
       closedAt: true,
       phaseId: true,
-      predecessorBriefId: true,
+      parentBriefId: true,
       scopePaths: true,
       forbiddenPaths: true,
       phase: { select: { number: true } },
@@ -720,11 +733,17 @@ export function listActiveProjectBriefs(tenantId: string, projectId: string) {
   })
 }
 
-/** Lineage edges of every brief in a project, used to exclude a brief's own lineage. */
-export function listProjectBriefLineage(tenantId: string, projectId: string) {
+/** Parent edges of every Brief in a project, used to exclude a Brief's own family from overlap warnings. */
+export function listProjectBriefParentEdges(
+  tenantId: string,
+  projectId: string
+) {
   return prisma.brief.findMany({
-    where: { tenantId, run: { projectId } },
-    select: { id: true, predecessorBriefId: true },
+    where: {
+      tenantId,
+      OR: [{ run: { projectId } }, { phase: { projectId } }],
+    },
+    select: { id: true, parentBriefId: true },
     take: 5000,
   })
 }
@@ -735,7 +754,7 @@ export async function retrieveBrief(
 ): Promise<BriefRow | null> {
   const row = await prisma.brief.findFirst({
     where: { id, tenantId },
-    include: { _count: { select: { successors: true, executions: true } } },
+    include: { _count: { select: { executions: true } } },
   })
   return row as BriefRow | null
 }
@@ -771,6 +790,7 @@ export async function listBriefExecutions(
 ): Promise<ExecutionRow[]> {
   const rows = await prisma.execution.findMany({
     where: { tenantId, briefId },
+    include: { briefRevision: { select: { revision: true } } },
     orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
   })
   return sortBriefAttempts(rows)
@@ -785,6 +805,7 @@ export async function listBriefAttemptSummaries(
       where: { tenantId, briefId },
       orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
       include: {
+        briefRevision: { select: { revision: true } },
         runtimeBinding: { select: { runtimeStatus: true } },
         reports: {
           orderBy: [{ submittedAt: 'desc' }, { sequence: 'desc' }],
@@ -798,12 +819,504 @@ export async function listBriefAttemptSummaries(
     .map((row, index) => ({
       executionId: row.id,
       attempt: index + 1,
+      briefRevisionId: row.briefRevisionId ?? null,
+      briefRevision: row.briefRevision?.revision ?? null,
       status: row.status,
       processStatus: row.runtimeBinding?.runtimeStatus ?? null,
       reportStatus: row.reports[0]?.status ?? null,
       continuationNote: row.continuationNote ?? null,
     }))
     .slice(-10)
+}
+
+export async function listBriefRevisions(tenantId: string, briefId: string) {
+  return prisma.briefRevision.findMany({
+    where: { tenantId, briefId },
+    orderBy: [{ revision: 'asc' }, { id: 'asc' }],
+  })
+}
+
+export async function retrieveBriefRevision(
+  tenantId: string,
+  revisionId: string
+) {
+  return prisma.briefRevision.findFirst({
+    where: { tenantId, id: revisionId },
+  })
+}
+
+export async function retrieveBriefRevisionByNumber(
+  tenantId: string,
+  briefId: string,
+  revision: number
+) {
+  return prisma.briefRevision.findFirst({
+    where: { tenantId, briefId, revision },
+  })
+}
+
+export async function listLiveBriefExecutions(
+  tenantId: string,
+  briefId: string
+) {
+  return prisma.execution.findMany({
+    where: {
+      tenantId,
+      briefId,
+      finishedAt: null,
+      status: { in: ['queued', 'running'] },
+    },
+    select: {
+      id: true,
+      runId: true,
+      briefRevisionId: true,
+      briefRevision: { select: { revision: true } },
+    },
+  })
+}
+
+/** Whether a Run already recorded at least one Execution attempt on a Brief. */
+export async function hasBriefAttemptInRun(
+  tenantId: string,
+  briefId: string,
+  runId: string
+): Promise<boolean> {
+  const row = await prisma.execution.findFirst({
+    where: { tenantId, briefId, runId },
+    select: { id: true },
+  })
+  return row !== null
+}
+
+/** Whether any Execution other than `excludeExecutionId` ever attempted a Brief. */
+export async function hasBriefAttemptByOtherExecution(
+  tenantId: string,
+  briefId: string,
+  excludeExecutionId: string
+): Promise<boolean> {
+  const row = await prisma.execution.findFirst({
+    where: { tenantId, briefId, id: { not: excludeExecutionId } },
+    select: { id: true },
+  })
+  return row !== null
+}
+
+/**
+ * Whether a Plan is completed directly, or has a completed Run with no open
+ * retry Run still active on the same Plan (D06 / Orchestrator Finding 1).
+ */
+export async function isPlanCompleted(
+  tenantId: string,
+  planId: string
+): Promise<boolean> {
+  const plan = await prisma.plan.findFirst({
+    where: { id: planId, tenantId },
+    select: { status: true },
+  })
+  if (plan?.status === 'completed') return true
+  const completedRun = await prisma.run.findFirst({
+    where: { tenantId, planId, status: 'completed' },
+    select: { id: true },
+  })
+  if (!completedRun) return false
+  const openRun = await prisma.run.findFirst({
+    where: {
+      tenantId,
+      planId,
+      status: { notIn: ['completed', 'canceled', 'failed'] },
+    },
+    select: { id: true },
+  })
+  return !openRun
+}
+
+/**
+ * Collects the full Brief family (walks ancestors up to the root, then all
+ * descendants down from the root) so parent and child Briefs never split
+ * across Runs (S3).
+ */
+async function collectBriefFamily(
+  client: Prisma.TransactionClient | typeof prisma,
+  tenantId: string,
+  briefId: string
+): Promise<{ rootId: string; ids: string[] }> {
+  let rootId = briefId
+  const seenAncestors = new Set<string>([briefId])
+  while (true) {
+    const row = await client.brief.findFirst({
+      where: { tenantId, id: rootId },
+      select: { parentBriefId: true },
+    })
+    if (!row?.parentBriefId || seenAncestors.has(row.parentBriefId)) break
+    seenAncestors.add(row.parentBriefId)
+    rootId = row.parentBriefId
+  }
+  const visited = new Set<string>([rootId])
+  let frontier = [rootId]
+  while (frontier.length > 0) {
+    const children = await client.brief.findMany({
+      where: { tenantId, parentBriefId: { in: frontier } },
+      select: { id: true },
+    })
+    const next: string[] = []
+    for (const child of children) {
+      if (!visited.has(child.id)) {
+        visited.add(child.id)
+        next.push(child.id)
+      }
+    }
+    frontier = next
+  }
+  visited.add(briefId)
+  return { rootId, ids: [...visited].sort() }
+}
+
+async function collectBriefFamilyIds(
+  client: Prisma.TransactionClient | typeof prisma,
+  tenantId: string,
+  briefId: string
+): Promise<string[]> {
+  return (await collectBriefFamily(client, tenantId, briefId)).ids
+}
+
+const BRIEF_FAMILY_LOCK_ATTEMPTS = 8
+
+/**
+ * The one Brief-family lock order (R3-B2, R3-S5): Issue, Run and Executions
+ * first (`withRunTransaction`), then Brief rows in strictly ascending immutable
+ * `id` order across every touched family — taken once per savepoint attempt.
+ *
+ * Runs precede Briefs because `withRunTransaction` (used by acceptance writes,
+ * check creation, step deletion, and attempt creation) already locks Issue ->
+ * Run -> Executions before touching `projects_briefs`. Locking `projects_briefs`
+ * in global ascending `id` order (rather than mutable root-first order) ensures
+ * concurrent re-parenting can never invert lock order between two transactions
+ * whose snapshots straddle a parent change. When a concurrent re-parent changes
+ * family membership or roots while locking, the savepoint rolls back all Brief
+ * locks and retries cleanly.
+ */
+export async function lockBriefFamiliesTx(
+  tx: Prisma.TransactionClient,
+  tenantId: string,
+  seedIds: string[]
+): Promise<{ lockOrder: string[]; familyOf: Map<string, string[]> }> {
+  const uniqueSeeds = [...new Set(seedIds)]
+  const resolve = async () => {
+    const familyOf = new Map<string, string[]>()
+    const rootOf = new Map<string, string>()
+    const allIds = new Set<string>()
+    for (const seedId of uniqueSeeds) {
+      const family = await collectBriefFamily(tx, tenantId, seedId)
+      familyOf.set(seedId, family.ids)
+      rootOf.set(seedId, family.rootId)
+      for (const id of family.ids) allIds.add(id)
+    }
+    const lockOrder = [...allIds].sort()
+    return { lockOrder, familyOf, rootOf }
+  }
+  for (let attempt = 0; attempt < BRIEF_FAMILY_LOCK_ATTEMPTS; attempt += 1) {
+    await tx.$executeRawUnsafe('SAVEPOINT brief_family_lock')
+    const before = await resolve()
+    if (before.lockOrder.length > 0) {
+      await tx.$queryRaw(
+        Prisma.sql`SELECT id FROM projects_briefs WHERE tenant_id = ${tenantId} AND id = ANY(${before.lockOrder}::text[]) ORDER BY id ASC FOR UPDATE`
+      )
+    }
+    const after = await resolve()
+    const sameOrder =
+      after.lockOrder.length === before.lockOrder.length &&
+      after.lockOrder.every((id, index) => id === before.lockOrder[index])
+    const sameRoots = uniqueSeeds.every(
+      (seedId) => after.rootOf.get(seedId) === before.rootOf.get(seedId)
+    )
+    if (sameOrder && sameRoots) {
+      await tx.$executeRawUnsafe('RELEASE SAVEPOINT brief_family_lock')
+      return { lockOrder: after.lockOrder, familyOf: after.familyOf }
+    }
+    await tx.$executeRawUnsafe('ROLLBACK TO SAVEPOINT brief_family_lock')
+    await tx.$executeRawUnsafe('RELEASE SAVEPOINT brief_family_lock')
+  }
+  throw new Error('Brief family kept changing while it was being locked')
+}
+
+/**
+ * Whether the Brief (or any ancestor/sibling/descendant Brief in its family
+ * that would move with it) has a live attempt in a Run other than `targetRunId`.
+ */
+export async function hasLiveBriefAttemptInOtherRun(
+  tenantId: string,
+  briefId: string,
+  targetRunId: string,
+  options?: { includeDescendants?: boolean; excludeExecutionId?: string | null }
+): Promise<boolean> {
+  const ids = options?.includeDescendants
+    ? await collectBriefFamilyIds(prisma, tenantId, briefId)
+    : [briefId]
+  const live = await prisma.execution.findFirst({
+    where: {
+      tenantId,
+      briefId: { in: ids },
+      runId: { not: targetRunId },
+      finishedAt: null,
+      status: { in: ['queued', 'running'] },
+      ...(options?.excludeExecutionId
+        ? { id: { not: options.excludeExecutionId } }
+        : {}),
+    },
+    select: { id: true },
+  })
+  return live !== null
+}
+
+/**
+ * Locks the full Brief family (`lockBriefFamiliesTx`: root first, then ids
+ * ascending, re-locked when the family changed underneath), verifies
+ * it is open and has no live attempt in another Run anywhere in the family,
+ * moves the whole family to `targetRunId` when needed, and optionally advances
+ * status / issuedAt — all inside the caller's attempt-creation transaction (S3).
+ */
+async function placeBriefTreeInRunTx(
+  tx: Prisma.TransactionClient,
+  params: {
+    tenantId: string
+    briefId: string
+    targetRunId: string
+    updatedAt: bigint
+    excludeExecutionId?: string | null
+    requireOpen?: boolean
+    briefStatusUpdate?: {
+      status: string
+      issuedAt: bigint
+    }
+  }
+): Promise<BriefRow> {
+  const treeIds = (
+    await lockBriefFamiliesTx(tx, params.tenantId, [params.briefId])
+  ).familyOf.get(params.briefId)!
+  const brief = await tx.brief.findFirstOrThrow({
+    where: { id: params.briefId, tenantId: params.tenantId },
+  })
+  if (params.requireOpen && isBriefClosedForAttempts(brief)) {
+    throw new BriefClosedError(brief.key, brief.status)
+  }
+  const moving = brief.runId !== params.targetRunId
+  const liveCheckIds = moving ? treeIds : [params.briefId]
+  const liveInOtherRun = await tx.execution.findFirst({
+    where: {
+      tenantId: params.tenantId,
+      briefId: { in: liveCheckIds },
+      runId: { not: params.targetRunId },
+      finishedAt: null,
+      status: { in: ['queued', 'running'] },
+      ...(params.excludeExecutionId
+        ? { id: { not: params.excludeExecutionId } }
+        : {}),
+    },
+    select: { id: true },
+  })
+  if (liveInOtherRun) {
+    throw new BriefLiveAttemptInOtherRunError(brief.key)
+  }
+  if (moving) {
+    const rowsToMove = await tx.brief.findMany({
+      where: {
+        tenantId: params.tenantId,
+        id: { in: treeIds },
+        OR: [{ runId: null }, { runId: { not: params.targetRunId } }],
+      },
+      select: { id: true },
+      orderBy: { id: 'asc' },
+    })
+    if (rowsToMove.length > 0) {
+      try {
+        await tx.brief.updateMany({
+          where: {
+            tenantId: params.tenantId,
+            id: { in: rowsToMove.map((row) => row.id) },
+          },
+          data: {
+            runId: params.targetRunId,
+            stepId: null,
+            updatedAt: params.updatedAt,
+          },
+        })
+      } catch (error) {
+        if ((error as { code?: unknown })?.code === 'P2002') {
+          throw new BriefRunKeyConflictError()
+        }
+        throw error
+      }
+    }
+  }
+  if (params.briefStatusUpdate) {
+    const updated = await tx.brief.update({
+      where: { id: params.briefId },
+      data: {
+        status: params.briefStatusUpdate.status,
+        issuedAt: brief.issuedAt ?? params.briefStatusUpdate.issuedAt,
+        updatedAt: params.updatedAt,
+      },
+      include: { _count: { select: { executions: true } } },
+    })
+    return updated as BriefRow
+  }
+  const finalBrief = await tx.brief.findUniqueOrThrow({
+    where: { id: params.briefId },
+    include: { _count: { select: { executions: true } } },
+  })
+  return finalBrief as BriefRow
+}
+
+export type BriefNoteScope = {
+  briefId: string
+  phaseId: string | null
+  parentBriefId: string | null
+}
+
+/**
+ * A Brief owns its own notes. A Brief with no parent also owns the notes
+ * written on its phase with no Brief; a child Brief never sees its siblings'.
+ */
+function briefNotesWhere(
+  tenantId: string,
+  scope: BriefNoteScope
+): Prisma.PhaseNoteWhereInput {
+  return scope.phaseId && !scope.parentBriefId
+    ? {
+        tenantId,
+        OR: [
+          { briefId: scope.briefId },
+          { phaseId: scope.phaseId, briefId: null },
+        ],
+      }
+    : { tenantId, briefId: scope.briefId }
+}
+
+export async function listBriefNotes(
+  tenantId: string,
+  scope: BriefNoteScope,
+  limit = 50
+) {
+  return prisma.phaseNote.findMany({
+    where: briefNotesWhere(tenantId, scope),
+    orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+    take: limit,
+  })
+}
+
+const RESUME_BLOCKER_LIMIT = 20
+
+/**
+ * What a worker resuming a Brief must see however old it is: the latest
+ * continuation note (a checkpoint when there is none) and every unresolved
+ * blocker, newest first, up to a cap.
+ */
+export async function listResumeNotes(tenantId: string, scope: BriefNoteScope) {
+  const where = briefNotesWhere(tenantId, scope)
+  const order = [{ createdAt: 'desc' as const }, { id: 'desc' as const }]
+  const [continuation, checkpoint, blockers] = await Promise.all([
+    prisma.phaseNote.findFirst({
+      where: { AND: [where, { kind: 'continuation' }] },
+      orderBy: order,
+    }),
+    prisma.phaseNote.findFirst({
+      where: { AND: [where, { kind: 'checkpoint' }] },
+      orderBy: order,
+    }),
+    prisma.phaseNote.findMany({
+      where: { AND: [where, { kind: 'blocker', resolvedAt: null }] },
+      orderBy: order,
+      take: RESUME_BLOCKER_LIMIT,
+    }),
+  ])
+  return [continuation ?? checkpoint, ...blockers].filter(
+    (note): note is NonNullable<typeof note> => note != null
+  )
+}
+
+/** Marks an unresolved blocker note of this Brief resolved; resolving twice keeps the first time. */
+export async function resolveBriefBlocker(
+  tenantId: string,
+  scope: BriefNoteScope,
+  noteId: string,
+  at: bigint
+): Promise<'resolved' | 'not-found' | 'not-a-blocker'> {
+  const note = await prisma.phaseNote.findFirst({
+    where: { AND: [briefNotesWhere(tenantId, scope), { id: noteId }] },
+    select: { id: true, kind: true, resolvedAt: true },
+  })
+  if (!note) return 'not-found'
+  if (note.kind !== 'blocker') return 'not-a-blocker'
+  if (note.resolvedAt === null) {
+    await prisma.phaseNote.updateMany({
+      where: { tenantId, id: note.id, resolvedAt: null },
+      data: { resolvedAt: at },
+    })
+  }
+  return 'resolved'
+}
+
+/** An imported note is found within this Brief's scope by its source reference(s) or id. */
+export async function findBriefNoteByReference(
+  tenantId: string,
+  scope: BriefNoteScope,
+  sourceRef: string | readonly string[],
+  noteId: string | null
+) {
+  const refs = Array.isArray(sourceRef) ? [...sourceRef] : [sourceRef]
+  return prisma.phaseNote.findFirst({
+    where: {
+      AND: [
+        briefNotesWhere(tenantId, scope),
+        {
+          OR: [
+            ...(refs.length === 1
+              ? [{ sourceRef: refs[0]! }]
+              : refs.length > 1
+                ? [{ sourceRef: { in: refs } }]
+                : []),
+            ...(noteId ? [{ id: noteId }] : []),
+          ],
+        },
+      ],
+    },
+  })
+}
+
+export async function createBriefNote(params: {
+  id: string
+  tenantId: string
+  briefId: string
+  phaseId: string | null
+  briefRevisionId: string | null
+  briefRevision: number | null
+  kind: string
+  bodyMarkdown: string
+  issueId: string | null
+  authorExecutionId: string | null
+  authorUserId: string | null
+  resolvedAt?: bigint | null
+  sourceRef?: string | null
+  createdAt: bigint
+}) {
+  return prisma.phaseNote.create({
+    data: {
+      id: params.id,
+      tenantId: params.tenantId,
+      briefId: params.briefId,
+      phaseId: params.phaseId,
+      briefRevisionId: params.briefRevisionId,
+      briefRevision: params.briefRevision,
+      kind: params.kind,
+      bodyMarkdown: params.bodyMarkdown,
+      issueId: params.issueId,
+      authorExecutionId: params.authorExecutionId,
+      authorUserId: params.authorUserId,
+      resolvedAt: params.resolvedAt ?? null,
+      sourceRef: params.sourceRef ?? null,
+      createdAt: params.createdAt,
+    },
+  })
 }
 
 export async function findOpenExecutionByNativeRef(
@@ -836,16 +1349,13 @@ export async function createBrief(params: {
   kind?: string
   id: string
   tenantId: string
-  runId: string
+  runId: string | null
   phaseId?: string | null
   stepId: string | null
   key: string
   title: string
   bodyMarkdown: string
   objective: string | null
-  predecessorBriefId?: string | null
-  lineageKind?: string | null
-  continuationReason?: string | null
   issuedAt?: bigint | null
   closedAt?: bigint | null
   authorExecutionId?: string | null
@@ -858,14 +1368,105 @@ export async function createBrief(params: {
   dataLevel?: string | null
   parentBriefId?: string | null
   parentSections?: string[]
+  authorUserId?: string | null
   createdAt: bigint
   updatedAt: bigint
 }): Promise<BriefRow> {
-  const row = await prisma.brief.create({
-    data: params,
-    include: { _count: { select: { successors: true, executions: true } } },
-  })
+  const insert = async (tx: Prisma.TransactionClient) => {
+    if (params.parentBriefId) {
+      // Same order as withRunTransaction -> placeBriefTreeInRunTx: Run first
+      // (the caller), then the parent's whole family. After the lock, the
+      // parent must still fit this child, or it would strand the child in a
+      // Run the family left (R3-B2).
+      await lockBriefFamiliesTx(tx, params.tenantId, [params.parentBriefId])
+      const parent = await tx.brief.findFirst({
+        where: { tenantId: params.tenantId, id: params.parentBriefId },
+        select: { runId: true, phaseId: true },
+      })
+      const samePhase = Boolean(
+        params.phaseId && parent?.phaseId === params.phaseId
+      )
+      if (
+        !parent ||
+        (!samePhase && (params.runId === null || parent.runId !== params.runId))
+      ) {
+        throw new BriefParentChangedError()
+      }
+    }
+    const created = await tx.brief.create({
+      data: params,
+      include: { _count: { select: { executions: true } } },
+    })
+    await tx.briefRevision.create({
+      data: briefRevisionData(created, 1, null, params.createdAt),
+    })
+    return created
+  }
+  const row =
+    params.parentBriefId && params.runId
+      ? await withRunTransaction(params.tenantId, params.runId, (tx) =>
+          insert(tx)
+        )
+      : await prisma.$transaction(insert)
+  if (!row) throw new BriefParentChangedError()
   return row as BriefRow
+}
+
+/** The revision of a Brief an Execution receives: the current one. */
+async function currentBriefRevisionId(
+  tx: Prisma.TransactionClient,
+  tenantId: string,
+  briefId: string | null | undefined
+): Promise<string | null> {
+  if (!briefId) return null
+  const brief = await tx.brief.findFirst({
+    where: { id: briefId, tenantId },
+    select: { id: true, currentRevision: true },
+  })
+  if (!brief) return null
+  const revision = await tx.briefRevision.findFirst({
+    where: { briefId: brief.id, revision: brief.currentRevision },
+    select: { id: true },
+  })
+  return revision?.id ?? null
+}
+
+type BriefContent = {
+  id: string
+  tenantId: string
+  title: string
+  objective: string | null
+  bodyMarkdown: string
+  scopePaths: string[]
+  forbiddenPaths: string[]
+  snapshot: unknown
+  authorExecutionId: string | null
+  authorUserId: string | null
+}
+
+function briefRevisionData(
+  brief: BriefContent,
+  revision: number,
+  note: string | null,
+  createdAt: bigint,
+  author?: { userId?: string | null; executionId?: string | null }
+) {
+  return {
+    id: generateId('briefRevision'),
+    tenantId: brief.tenantId,
+    briefId: brief.id,
+    revision,
+    title: brief.title,
+    objective: brief.objective,
+    bodyMarkdown: brief.bodyMarkdown,
+    scopePaths: [...brief.scopePaths],
+    forbiddenPaths: [...brief.forbiddenPaths],
+    snapshot: (brief.snapshot ?? Prisma.DbNull) as Prisma.InputJsonValue,
+    note,
+    authorExecutionId: author?.executionId ?? brief.authorExecutionId,
+    authorUserId: author?.userId ?? brief.authorUserId,
+    createdAt,
+  }
 }
 
 export async function listBriefsByPhase(
@@ -874,7 +1475,7 @@ export async function listBriefsByPhase(
 ): Promise<BriefRow[]> {
   const rows = await prisma.brief.findMany({
     where: { tenantId, phaseId },
-    include: { _count: { select: { successors: true, executions: true } } },
+    include: { _count: { select: { executions: true } } },
     orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
   })
   return rows as BriefRow[]
@@ -998,33 +1599,17 @@ export async function applyWorkflowBriefs(
           position: position + index,
           scopePaths: [],
           forbiddenPaths: [],
-          predecessorBriefId: rows.at(-1)?.id ?? null,
-          lineageKind: index > 0 ? 'follow-up' : null,
           recommendedCapability: briefCapabilities[kind] ?? null,
           createdAt: timestamp,
           updatedAt: timestamp,
         },
       })
+      await tx.briefRevision.create({
+        data: briefRevisionData(row, 1, null, timestamp),
+      })
       rows.push(row)
     }
     return rows
-  })
-}
-
-export async function briefHasRunningExecution(
-  tenantId: string,
-  briefId: string
-) {
-  return (
-    (await prisma.execution.count({
-      where: { tenantId, briefId, startedAt: { not: null } },
-    })) > 0
-  )
-}
-
-export async function countBriefSuccessors(tenantId: string, briefId: string) {
-  return prisma.brief.count({
-    where: { tenantId, predecessorBriefId: briefId },
   })
 }
 
@@ -1035,6 +1620,8 @@ export async function countBriefExecutions(tenantId: string, briefId: string) {
 export async function updateBrief(
   id: string,
   params: {
+    /** Places the Brief in a Run (an attempt started there); a step of the old Run no longer applies. */
+    runId?: string
     kind?: string
     title?: string
     bodyMarkdown?: string
@@ -1053,24 +1640,197 @@ export async function updateBrief(
     issuedAt?: bigint | null
     closedAt?: bigint | null
     updatedAt: bigint
+    /** Who changed the text, and why; recorded when the text changes. */
+    revision?: {
+      note?: string | null
+      userId?: string | null
+      executionId?: string | null
+    }
   }
 ): Promise<BriefRow> {
-  const { snapshot, ...rest } = params
-  const row = await prisma.brief.update({
+  const { snapshot, revision, ...rest } = params
+  const data = {
+    ...rest,
+    ...(snapshot === undefined ? {} : { snapshot: snapshot ?? Prisma.DbNull }),
+  }
+  // When a Brief update touches `runId` or `stepId`, lock Issue -> Run ->
+  // Executions via `withRunTransaction` before locking Brief rows so this path
+  // obeys the same global lock order as every Run transaction (R3-B2, R3-S5).
+  const initialPeek = await prisma.brief.findUnique({
     where: { id },
-    data: {
-      ...rest,
-      ...(snapshot === undefined
-        ? {}
-        : { snapshot: snapshot ?? Prisma.DbNull }),
-    },
-    include: { _count: { select: { successors: true, executions: true } } },
+    select: { tenantId: true, runId: true, parentBriefId: true },
   })
+  const targetRunId =
+    params.runId ??
+    (params.stepId !== undefined ? (initialPeek?.runId ?? null) : null)
+  const applyUpdate = async (tx: Prisma.TransactionClient) => {
+    // Lock the touched Brief family (or both families on re-parent) once in
+    // strictly ascending `id` order so structural-field locking, concurrent
+    // identical text edits, re-parenting, and attempt launches serialize
+    // without AB-BA deadlocks (S4, R3-B2, R3-S5).
+    const peek = await tx.brief.findUnique({
+      where: { id },
+      select: { tenantId: true, parentBriefId: true },
+    })
+    if (peek) {
+      const seedIds =
+        params.parentBriefId !== undefined
+          ? [
+              id,
+              ...(params.parentBriefId ? [params.parentBriefId] : []),
+              ...(peek.parentBriefId ? [peek.parentBriefId] : []),
+            ]
+          : [id]
+      await lockBriefFamiliesTx(tx, peek.tenantId, seedIds)
+    }
+    const current = await tx.brief.findUniqueOrThrow({ where: { id } })
+    if (
+      params.parentBriefId &&
+      params.parentBriefId !== (current.parentBriefId ?? null)
+    ) {
+      // After the lock the new parent must still exist, fit this Brief's Run
+      // or phase, and not descend from this Brief.
+      const parent = await tx.brief.findFirst({
+        where: { tenantId: current.tenantId, id: params.parentBriefId },
+        select: { runId: true, phaseId: true, parentBriefId: true },
+      })
+      const samePhase = Boolean(
+        current.phaseId && parent?.phaseId === current.phaseId
+      )
+      let cycle = params.parentBriefId === id
+      let cursor = parent?.parentBriefId ?? null
+      for (let depth = 0; cursor && !cycle && depth < 1000; depth += 1) {
+        if (cursor === id) cycle = true
+        const next = await tx.brief.findFirst({
+          where: { tenantId: current.tenantId, id: cursor },
+          select: { parentBriefId: true },
+        })
+        cursor = next?.parentBriefId ?? null
+      }
+      if (
+        !parent ||
+        cycle ||
+        (!samePhase &&
+          (current.runId === null || parent.runId !== current.runId))
+      ) {
+        throw new BriefParentChangedError()
+      }
+    }
+    const structuralFields: string[] = []
+    if (
+      params.kind !== undefined &&
+      params.kind !== (current.kind ?? 'implementation')
+    )
+      structuralFields.push('kind')
+    if (params.size !== undefined && params.size !== (current.size ?? null))
+      structuralFields.push('size')
+    if (
+      params.dataLevel !== undefined &&
+      params.dataLevel !== (current.dataLevel ?? null)
+    )
+      structuralFields.push('dataLevel')
+    if (
+      params.parentBriefId !== undefined &&
+      params.parentBriefId !== (current.parentBriefId ?? null)
+    )
+      structuralFields.push('parentBriefId')
+    if (
+      params.parentSections !== undefined &&
+      JSON.stringify(params.parentSections) !==
+        JSON.stringify(current.parentSections ?? [])
+    )
+      structuralFields.push('parentSections')
+    if (
+      params.stepId !== undefined &&
+      params.stepId !== (current.stepId ?? null)
+    )
+      structuralFields.push('stepId')
+    if (structuralFields.length > 0) {
+      const live = await tx.execution.findFirst({
+        where: {
+          tenantId: current.tenantId,
+          briefId: current.id,
+          finishedAt: null,
+          status: { in: ['queued', 'running'] },
+        },
+        select: { id: true },
+      })
+      if (live) {
+        throw new BriefStructureLockedError(current.key, structuralFields)
+      }
+    }
+    const changed =
+      (params.title !== undefined && params.title !== current.title) ||
+      (params.objective !== undefined &&
+        params.objective !== current.objective) ||
+      (params.bodyMarkdown !== undefined &&
+        params.bodyMarkdown !== current.bodyMarkdown) ||
+      (params.scopePaths !== undefined &&
+        params.scopePaths.join('\n') !== current.scopePaths.join('\n')) ||
+      (params.forbiddenPaths !== undefined &&
+        params.forbiddenPaths.join('\n') !== current.forbiddenPaths.join('\n'))
+    const updated = await tx.brief.update({
+      where: { id },
+      data: {
+        ...data,
+        ...(changed ? { currentRevision: { increment: 1 } } : {}),
+      },
+      include: { _count: { select: { executions: true } } },
+    })
+    if (changed) {
+      await tx.briefRevision.create({
+        data: briefRevisionData(
+          updated,
+          updated.currentRevision,
+          revision?.note ?? null,
+          params.updatedAt,
+          revision
+        ),
+      })
+    } else if (
+      snapshot !== undefined &&
+      current.currentRevision === 1 &&
+      current.snapshot === null
+    ) {
+      await tx.briefRevision.updateMany({
+        where: { tenantId: current.tenantId, briefId: current.id, revision: 1 },
+        data: { snapshot: snapshot ?? Prisma.DbNull },
+      })
+    }
+    return updated
+  }
+  const row =
+    initialPeek && targetRunId
+      ? await withRunTransaction(initialPeek.tenantId, targetRunId, (tx) =>
+          applyUpdate(tx)
+        )
+      : await prisma.$transaction(applyUpdate)
+  if (!row) {
+    // Run disappeared before lock: fall back to direct transaction so the
+    // caller gets the standard Prisma not-found or constraint behavior.
+    return (await prisma.$transaction(applyUpdate)) as BriefRow
+  }
   return row as BriefRow
 }
 
-export async function deleteBrief(id: string): Promise<void> {
-  await prisma.brief.delete({ where: { id } })
+export async function deleteBrief(
+  tenantId: string,
+  id: string
+): Promise<'deleted' | 'has-attempts' | 'not-found'> {
+  return prisma.$transaction(async (tx) => {
+    await lockBriefFamiliesTx(tx, tenantId, [id])
+    const existing = await tx.brief.findFirst({
+      where: { id, tenantId },
+      select: { id: true },
+    })
+    if (!existing) return 'not-found'
+    const attempts = await tx.execution.count({
+      where: { tenantId, briefId: id },
+    })
+    if (attempts > 0) return 'has-attempts'
+    await tx.brief.delete({ where: { id } })
+    return 'deleted'
+  })
 }
 
 export async function listDependenciesByRun(
@@ -1160,23 +1920,53 @@ export async function retrieveDecision(
   return row as DecisionRow | null
 }
 
+export async function findDecisionKnowledgeSource(
+  tenantId: string,
+  decisionId: string
+): Promise<{
+  id: string
+  repositoryId: string
+  path: string
+  commit: string | null
+  state: string
+} | null> {
+  return prisma.knowledgeSource.findFirst({
+    where: { tenantId, recordType: 'decision', recordId: decisionId },
+    select: {
+      id: true,
+      repositoryId: true,
+      path: true,
+      commit: true,
+      state: true,
+    },
+  })
+}
+
 export async function retrieveDecisionByNumber(
   tenantId: string,
-  scope: string | { planId?: string | null; projectId?: string },
+  scope: string | { planId?: null; projectId: string },
   number: number
 ): Promise<DecisionRow | null> {
-  const where =
-    typeof scope === 'string'
-      ? { tenantId, planId: scope, number }
-      : {
-          tenantId,
-          ...(scope.planId ? { planId: scope.planId } : { planId: null }),
-          ...(scope.projectId ? { projectId: scope.projectId } : {}),
-          number,
-        }
+  const planScope =
+    typeof scope === 'string' ? { tenantId, planId: scope } : null
+  const include = { plan: { select: { key: true } } }
+  if (planScope) {
+    const legacy = await prisma.decision.findFirst({
+      where: {
+        ...planScope,
+        OR: [
+          { legacyPlanNumber: number },
+          { provenance: 'imported', sourceRef: { startsWith: 'decision:', endsWith: `/D${String(number).padStart(2, '0')}` } },
+        ],
+      },
+      include,
+      orderBy: [{ legacyPlanNumber: { sort: 'asc', nulls: 'last' } }, { id: 'asc' }],
+    })
+    if (legacy) return legacy as DecisionRow
+  }
   const row = await prisma.decision.findFirst({
-    where,
-    include: { plan: { select: { key: true } } },
+    where: typeof scope === 'string' ? { tenantId, planId: scope, number } : { tenantId, projectId: scope.projectId, number },
+    include,
   })
   return row as DecisionRow | null
 }
@@ -1192,66 +1982,37 @@ export async function createDecision(params: {
   title: string
   kind: string
   createdByExecutionId?: string | null
-  decisionMarkdown: string
-  rationaleMarkdown: string
-  contextMarkdown?: string
+  bodyMarkdown: string
+  category?: string | null
   alternatives?: unknown
   consequencesMarkdown?: string
-  verificationMarkdown?: string
   status: string
   decidedAt?: bigint | null
   decidedByUserId?: string | null
   decidedByExecutionId?: string | null
   provenance?: string
   sourceRef?: string | null
-  number?: number | null
   revisionAuthor: { userId: string | null; executionId: string | null }
   createdAt: bigint
   updatedAt: bigint
 }): Promise<DecisionRow> {
-  let attempts = 0
-  while (attempts < 3) {
-    try {
-      return await prisma.$transaction(async (tx) => {
-        const lockKey = params.planId
-          ? `decision-number:${params.tenantId}:plan:${params.planId}`
-          : `decision-number:${params.tenantId}:project:${params.projectId}`
-        await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${lockKey}))`
-
-        const whereClause = params.planId
-          ? { tenantId: params.tenantId, planId: params.planId }
-          : {
+  return prisma.$transaction(async (tx) => {
+        if (params.provenance === 'imported' && params.planId && params.sourceRef) {
+          const lockKey = `decision-import:${params.tenantId}:${params.planId}:${params.sourceRef}`
+          await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${lockKey}, 0))`
+          const existing = await tx.decision.findFirst({
+            where: {
               tenantId: params.tenantId,
-              projectId: params.projectId,
-              planId: null,
-            }
-        let chosenNumber: number
-        if (
-          params.provenance === 'imported' &&
-          params.number !== undefined &&
-          params.number !== null
-        ) {
-          const existingWithNumber = await tx.decision.findFirst({
-            where: { ...whereClause, number: params.number },
+              planId: params.planId,
+              sourceRef: params.sourceRef,
+            },
+            include: { plan: { select: { key: true } } },
           })
-          if (
-            existingWithNumber &&
-            existingWithNumber.sourceRef !== params.sourceRef
-          ) {
-            throw getError('projects/plan-import-invalid', {
-              params: {
-                reason: `Decision D${String(params.number).padStart(2, '0')} already exists with another source.`,
-              },
-            })
-          }
-          chosenNumber = params.number
-        } else {
-          const aggregate = await tx.decision.aggregate({
-            where: whereClause,
-            _max: { number: true },
-          })
-          chosenNumber = (aggregate._max.number ?? 0) + 1
+          if (existing) return existing as DecisionRow
         }
+        const chosenNumber = await allocateDecisionNumber(
+          tx, params.tenantId, params.projectId
+        )
 
         const row = await tx.decision.create({
           data: {
@@ -1270,12 +2031,10 @@ export async function createDecision(params: {
               params.revisionAuthor.executionId ??
               params.createdByExecutionId ??
               null,
-            decisionMarkdown: params.decisionMarkdown,
-            rationaleMarkdown: params.rationaleMarkdown,
-            contextMarkdown: params.contextMarkdown ?? '',
+            bodyMarkdown: params.bodyMarkdown,
+            category: params.category ?? null,
             alternatives: (params.alternatives ?? []) as Prisma.InputJsonValue,
             consequencesMarkdown: params.consequencesMarkdown ?? '',
-            verificationMarkdown: params.verificationMarkdown ?? '',
             status: params.status,
             decidedAt: params.decidedAt ?? null,
             decidedByUserId: params.decidedByUserId ?? null,
@@ -1300,12 +2059,9 @@ export async function createDecision(params: {
             decisionId: params.id,
             revision: 1,
             title: params.title,
-            decisionMarkdown: params.decisionMarkdown,
-            rationaleMarkdown: params.rationaleMarkdown,
-            contextMarkdown: params.contextMarkdown ?? '',
+            bodyMarkdown: params.bodyMarkdown,
             alternatives: (params.alternatives ?? []) as Prisma.InputJsonValue,
             consequencesMarkdown: params.consequencesMarkdown ?? '',
-            verificationMarkdown: params.verificationMarkdown ?? '',
             note: null,
             createdByUserId: params.revisionAuthor.userId ?? null,
             createdByExecutionId: params.revisionAuthor.executionId ?? null,
@@ -1314,20 +2070,7 @@ export async function createDecision(params: {
         })
 
         return row as DecisionRow
-      })
-    } catch (error: unknown) {
-      if (
-        error instanceof Prisma.PrismaClientKnownRequestError &&
-        error.code === 'P2002' &&
-        attempts < 2
-      ) {
-        attempts++
-        continue
-      }
-      throw error
-    }
-  }
-  throw new Error('createDecision failed to allocate a unique number')
+  })
 }
 
 export async function updateDecision(
@@ -1335,12 +2078,10 @@ export async function updateDecision(
   params: {
     title?: string
     kind?: string
-    decisionMarkdown?: string
-    rationaleMarkdown?: string | null
-    contextMarkdown?: string
+    bodyMarkdown?: string
+    category?: string | null
     alternatives?: unknown
     consequencesMarkdown?: string
-    verificationMarkdown?: string
     stepId?: string | null
     status?: string
     supersededById?: string | null
@@ -1355,17 +2096,21 @@ export async function updateDecision(
     updatedAt: bigint
   }
 ): Promise<DecisionRow> {
-  const { rationaleMarkdown, revision, ...rest } = params
+  const { revision, ...rest } = params
   const updateData = {
     ...rest,
-    ...(rationaleMarkdown !== undefined
-      ? { rationaleMarkdown: rationaleMarkdown ?? '' }
-      : {}),
     ...(revision ? { currentRevision: { increment: 1 } } : {}),
   } as Prisma.DecisionUncheckedUpdateInput
 
-  if (revision) {
+  if (revision || params.status === 'superseded') {
     return await prisma.$transaction(async (tx) => {
+      const previous =
+        params.status === 'superseded'
+          ? await tx.decision.findUnique({
+              where: { id },
+              select: { status: true },
+            })
+          : null
       const row = await tx.decision.update({
         where: { id },
         data: updateData,
@@ -1375,25 +2120,25 @@ export async function updateDecision(
           },
         },
       })
-      await tx.decisionRevision.create({
+      if (revision) await tx.decisionRevision.create({
         data: {
           id: generateId('decisionRevision'),
           tenantId: row.tenantId,
           decisionId: row.id,
           revision: row.currentRevision,
           title: row.title,
-          decisionMarkdown: row.decisionMarkdown,
-          rationaleMarkdown: row.rationaleMarkdown,
-          contextMarkdown: row.contextMarkdown,
+          bodyMarkdown: row.bodyMarkdown,
           alternatives: row.alternatives as Prisma.InputJsonValue,
           consequencesMarkdown: row.consequencesMarkdown,
-          verificationMarkdown: row.verificationMarkdown,
           note: revision.note ?? null,
           createdByUserId: revision.userId ?? null,
           createdByExecutionId: revision.executionId ?? null,
           createdAt: row.updatedAt,
         },
       })
+      if (params.status === 'superseded' && previous?.status !== 'superseded') {
+        await flagDecisionDependentsForReview(tx, row)
+      }
       return row as DecisionRow
     })
   }
@@ -1416,12 +2161,9 @@ export type DecisionRevisionRow = {
   decisionId: string
   revision: number
   title: string
-  decisionMarkdown: string
-  rationaleMarkdown: string
-  contextMarkdown: string
+  bodyMarkdown: string
   alternatives: unknown
   consequencesMarkdown: string
-  verificationMarkdown: string
   note: string | null
   createdByUserId: string | null
   createdByExecutionId: string | null
@@ -1602,7 +2344,8 @@ export async function deleteParsedReferencesExcept(
 export async function targetExists(
   tenantId: string,
   targetType: string,
-  targetId: string
+  targetId: string,
+  projectId?: string | null
 ): Promise<boolean> {
   switch (targetType) {
     case 'plan':
@@ -1637,8 +2380,18 @@ export async function targetExists(
           select: { id: true },
         })
       )
-    case 'doc':
-      return Boolean(await findPageSummary(tenantId, targetId))
+    case 'doc': {
+      const page = await findPageSummary(tenantId, targetId)
+      return Boolean(page && (projectId === undefined || page.projectId === projectId))
+    }
+    case 'software-setting':
+    case 'software-setting-default':
+      return Boolean(
+        projectId !== null && await prisma.softwareSetting.findFirst({
+          where: { id: targetId, tenantId, projectId },
+          select: { id: true },
+        })
+      )
     case 'software-entity':
       return Boolean(
         await prisma.softwareEntity.findFirst({
@@ -1712,6 +2465,7 @@ export async function listExecutionsByRun(
 ): Promise<ExecutionRow[]> {
   const rows = await prisma.execution.findMany({
     where: { tenantId, runId },
+    include: { briefRevision: { select: { revision: true } } },
     orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
   })
   return rows as ExecutionRow[]
@@ -1745,6 +2499,7 @@ export async function retrieveExecution(
 ): Promise<ExecutionRow | null> {
   const row = await prisma.execution.findFirst({
     where: { id, tenantId },
+    include: { briefRevision: { select: { revision: true } } },
   })
   return row as ExecutionRow | null
 }
@@ -1787,24 +2542,33 @@ export async function bindExecutionRuntime(params: {
       })
       if (!execution) return 'not-found' as const
       const existing = await tx.executionRuntimeBinding.findUnique({
-        where: { executionId: execution.id },
+        where: {
+          tenantId_executionId: {
+            tenantId: params.tenantId,
+            executionId: execution.id,
+          },
+        },
       })
       const { pid = null, machineId = null, ...coreBinding } = params.binding
       if (existing) {
         if (params.parentExecutionId !== undefined) {
-          const {
-            runtimeStatus: _runtimeStatus,
-            runtimeUpdatedAt: _runtimeUpdatedAt,
-            exitCode: _exitCode,
-            terminationReason: _terminationReason,
-            pid: _pid,
-            pidStartTime: _pidStartTime,
-            account: _account,
-            machineId: _machineId,
-            tenantId: _tenantId,
-            heartbeatAt: _heartbeatAt,
-            ...immutableBinding
-          } = existing
+          const immutableBinding: Record<
+            keyof typeof coreBinding | 'executionId',
+            unknown
+          > = {
+            executionId: existing.executionId,
+            provider: existing.provider,
+            authority: existing.authority,
+            taskRef: existing.taskRef,
+            threadRef: existing.threadRef,
+            runRef: existing.runRef,
+            nodeRef: existing.nodeRef,
+            harness: existing.harness,
+            model: existing.model,
+            reasoningEffort: existing.reasoningEffort,
+            accessMode: existing.accessMode,
+            metadata: existing.metadata,
+          }
           const matches = isDeepStrictEqual(immutableBinding, {
             ...coreBinding,
             executionId: execution.id,
@@ -1812,7 +2576,12 @@ export async function bindExecutionRuntime(params: {
           if (!matches) return 'conflict' as const
           if (pid !== null || machineId !== null) {
             await tx.executionRuntimeBinding.update({
-              where: { executionId: execution.id },
+              where: {
+                tenantId_executionId: {
+                  tenantId: params.tenantId,
+                  executionId: execution.id,
+                },
+              },
               data: {
                 ...(pid !== null ? { pid } : {}),
                 ...(machineId !== null ? { machineId } : {}),
@@ -1827,7 +2596,12 @@ export async function bindExecutionRuntime(params: {
         )
           return 'conflict' as const
         await tx.executionRuntimeBinding.update({
-          where: { executionId: execution.id },
+          where: {
+            tenantId_executionId: {
+              tenantId: params.tenantId,
+              executionId: execution.id,
+            },
+          },
           data: {
             ...coreBinding,
             ...(pid !== null ? { pid } : {}),
@@ -1848,7 +2622,7 @@ export async function bindExecutionRuntime(params: {
         },
       })
       await tx.executionLaunchProvenance.updateMany({
-        where: { executionId: execution.id },
+        where: { tenantId: params.tenantId, executionId: execution.id },
         data: {
           resolvedHarness: params.binding.harness,
           resolvedModel: params.binding.model,
@@ -2161,6 +2935,8 @@ export type DelegationTokenRow = {
   executionId: string
   runId: string
   projectId: string
+  briefId?: string | null
+  phaseId?: string | null
   issueIds: unknown
   readIssueIds: unknown
   extraIssueGrants: unknown
@@ -2316,7 +3092,11 @@ export async function createDelegationToken(params: {
   executionId: string
   runId: string
   projectId: string
+  briefId?: string | null
+  phaseId?: string | null
   issueIds: string[]
+  /** Issues the worker may read but not change. */
+  readIssueIds?: string[]
   capabilities: string[] | null
   scopeRole: 'worker' | 'orchestrator'
   tokenHash: string
@@ -2329,11 +3109,31 @@ export async function createDelegationToken(params: {
   const row = await prisma.delegationToken.create({
     data: {
       ...rest,
+      briefId: params.briefId ?? null,
+      phaseId: params.phaseId ?? null,
       issueIds: params.issueIds,
+      readIssueIds: params.readIssueIds ?? [],
       capabilities: capabilities ?? Prisma.DbNull,
     },
   })
   return row as DelegationTokenRow
+}
+
+/** The Issues linked to the plan phase a Brief belongs to, within one tenant. */
+export async function listBriefPhaseIssueIds(
+  tenantId: string,
+  briefId: string
+): Promise<string[]> {
+  const brief = await prisma.brief.findFirst({
+    where: { tenantId, id: briefId },
+    select: { phaseId: true },
+  })
+  if (!brief?.phaseId) return []
+  const links = await prisma.planPhaseIssue.findMany({
+    where: { tenantId, phaseId: brief.phaseId },
+    select: { issueId: true },
+  })
+  return links.map((link) => link.issueId)
 }
 
 export async function retrieveDelegationTokenByHash(
@@ -2509,6 +3309,22 @@ export async function createExecution(
       requestedAccess: string | null
       resolvedAccess: string | null
     }
+    placeBrief?: {
+      briefId: string
+      updatedAt: bigint
+      requireOpen?: boolean
+      excludeExecutionId?: string | null
+      briefStatusUpdate?: {
+        status: string
+        issuedAt: bigint
+      }
+      supersedeRoot?: {
+        id: string
+        summary: string
+        terminationReason: string
+        timestamp: bigint
+      }
+    }
     event?: {
       id: string
       eventType: string
@@ -2526,8 +3342,14 @@ export async function createExecution(
     params.runId,
     async (tx, run) => {
       if (isTerminalRunStatus(run.status)) return null
-      const { event, launchProvenance, exclusiveTask, briefSnapshot, ...rest } =
-        params
+      const {
+        event,
+        launchProvenance,
+        exclusiveTask,
+        briefSnapshot,
+        placeBrief,
+        ...rest
+      } = params
       const data = {
         ...rest,
         briefSnapshot: briefSnapshot ?? Prisma.DbNull,
@@ -2557,11 +3379,46 @@ export async function createExecution(
         }))
       )
         throw new TaskAlreadyDelegatedError()
-      const row = await tx.execution.create({ data })
+      if (placeBrief) {
+        await placeBriefTreeInRunTx(tx, {
+          tenantId: data.tenantId,
+          briefId: placeBrief.briefId,
+          targetRunId: data.runId,
+          updatedAt: placeBrief.updatedAt,
+          excludeExecutionId: placeBrief.excludeExecutionId,
+          requireOpen: placeBrief.requireOpen,
+          briefStatusUpdate: placeBrief.briefStatusUpdate,
+        })
+        if (placeBrief.supersedeRoot) {
+          await tx.execution.update({
+            where: { id: placeBrief.supersedeRoot.id },
+            data: {
+              nativeRef: null,
+              status: 'canceled',
+              sessionOutcome: 'cancelled',
+              finishedAt: placeBrief.supersedeRoot.timestamp,
+              reportSummary: placeBrief.supersedeRoot.summary,
+              terminationReason: placeBrief.supersedeRoot.terminationReason,
+              updatedAt: placeBrief.supersedeRoot.timestamp,
+            },
+          })
+        }
+      }
+      const row = await tx.execution.create({
+        data: {
+          ...data,
+          briefRevisionId: await currentBriefRevisionId(
+            tx,
+            data.tenantId,
+            data.briefId
+          ),
+        },
+      })
       if (launchProvenance) {
         await tx.executionLaunchProvenance.create({
           data: {
             ...launchProvenance,
+            tenantId: data.tenantId,
             executionId: row.id,
             taskId: data.taskId ?? null,
             briefId: data.briefId,
@@ -2598,6 +3455,7 @@ export async function createExecution(
 }
 
 export async function attachChildExecutionToBrief(params: {
+  tenantId: string
   id: string
   briefId: string
   runId: string
@@ -2611,32 +3469,85 @@ export async function attachChildExecutionToBrief(params: {
   rawModelIdentifier?: string | null
   rawReasoningEffort?: string | null
   role?: string
+  briefStatusUpdate?: {
+    status: string
+    issuedAt: bigint
+  }
   updatedAt: bigint
-}): Promise<ExecutionRow> {
-  const { id, ...data } = params
-  const row = await prisma.execution.update({
-    where: { id },
-    data: {
-      ...data,
-      ...(params.nativeRef !== undefined
-        ? { nativeRef: params.nativeRef }
-        : {}),
-      ...(params.harnessKey !== undefined
-        ? { harnessKey: params.harnessKey }
-        : {}),
-      ...(params.harnessVersion !== undefined
-        ? { harnessVersion: params.harnessVersion }
-        : {}),
-      ...(params.rawModelIdentifier !== undefined
-        ? { rawModelIdentifier: params.rawModelIdentifier }
-        : {}),
-      ...(params.rawReasoningEffort !== undefined
-        ? { rawReasoningEffort: params.rawReasoningEffort }
-        : {}),
-      ...(params.role !== undefined ? { role: params.role } : {}),
-    },
+}): Promise<ExecutionRow | null> {
+  const { tenantId, id, briefStatusUpdate, ...data } = params
+  return withRunTransaction(tenantId, params.runId, async (tx, run) => {
+    if (isTerminalRunStatus(run.status)) return null
+    // Lock the child Execution row first so racing joins or a concurrent
+    // finish cannot double-attach or move a Brief on behalf of a terminal child (S3).
+    await tx.$queryRaw(
+      Prisma.sql`SELECT id FROM projects_executions WHERE tenant_id = ${tenantId} AND id = ${id} FOR UPDATE`
+    )
+    const currentExec = await tx.execution.findFirst({
+      where: { tenantId, id },
+      include: { briefRevision: { select: { revision: true } } },
+    })
+    if (!currentExec) return null
+    if (currentExec.briefId === params.briefId) {
+      return currentExec as ExecutionRow
+    }
+    if (currentExec.briefId !== null) {
+      const targetBrief = await tx.brief.findFirst({
+        where: { tenantId, id: params.briefId },
+        select: { key: true },
+      })
+      throw new BriefAttemptConflictError(
+        id,
+        currentExec.briefId,
+        targetBrief?.key ?? params.briefId
+      )
+    }
+    if (
+      currentExec.finishedAt !== null ||
+      isTerminalExecutionStatus(currentExec.status)
+    ) {
+      throw new ExecutionTerminalError(id)
+    }
+    await placeBriefTreeInRunTx(tx, {
+      tenantId,
+      briefId: params.briefId,
+      targetRunId: params.runId,
+      updatedAt: params.updatedAt,
+      excludeExecutionId: id,
+      requireOpen: true,
+      briefStatusUpdate,
+    })
+    const briefRevisionId = await currentBriefRevisionId(
+      tx,
+      tenantId,
+      params.briefId
+    )
+    const row = await tx.execution.update({
+      where: { id },
+      data: {
+        ...data,
+        briefRevisionId,
+        ...(params.nativeRef !== undefined
+          ? { nativeRef: params.nativeRef }
+          : {}),
+        ...(params.harnessKey !== undefined
+          ? { harnessKey: params.harnessKey }
+          : {}),
+        ...(params.harnessVersion !== undefined
+          ? { harnessVersion: params.harnessVersion }
+          : {}),
+        ...(params.rawModelIdentifier !== undefined
+          ? { rawModelIdentifier: params.rawModelIdentifier }
+          : {}),
+        ...(params.rawReasoningEffort !== undefined
+          ? { rawReasoningEffort: params.rawReasoningEffort }
+          : {}),
+        ...(params.role !== undefined ? { role: params.role } : {}),
+      },
+      include: { briefRevision: { select: { revision: true } } },
+    })
+    return row as ExecutionRow
   })
-  return row as ExecutionRow
 }
 
 export async function supersedeRootExecutionForAttempt(params: {
@@ -2649,7 +3560,7 @@ export async function supersedeRootExecutionForAttempt(params: {
     where: { id: params.id },
     data: {
       nativeRef: null,
-      status: 'cancelled',
+      status: 'canceled',
       sessionOutcome: 'cancelled',
       finishedAt: params.timestamp,
       reportSummary: params.summary,
@@ -2678,7 +3589,6 @@ export type ExecutionUpdate = {
   modelKey?: string | null
   reasoningEffort?: string | null
   status?: string
-  briefContentHash?: string | null
   harnessSessionId?: string | null
   harnessVersion?: string | null
   controllerHarnessKey?: string | null
@@ -2702,37 +3612,64 @@ export type ExecutionUpdate = {
   updatedAt: bigint
 }
 
-export async function upsertExecutionUsage(params: {
-  id: string
-  tenantId: string
-  executionId: string
-  inputTokens: number
-  cachedInputTokens: number
-  outputTokens: number
-  reasoningTokens: number
-  cacheWrites: number
-  requestCount: number
-  durationMs?: number
-  reportedCost: Prisma.Decimal | null
-  reportedCurrency?: string
-  calculatedCost: Prisma.Decimal | null
-  calculatedCurrency: string | null
-  pricingId: string | null
-  metadata: Prisma.InputJsonValue
-  createdAt: bigint
-  updatedAt: bigint
-}): Promise<void> {
-  const { id, createdAt, ...update } = params
-  await prisma.executionUsage.upsert({
-    where: { executionId: params.executionId },
+export async function upsertExecutionUsage(
+  params: {
+    id: string
+    tenantId: string
+    executionId: string
+    inputTokens: number
+    cachedInputTokens: number
+    outputTokens: number
+    reasoningTokens: number
+    cacheWrites: number
+    cacheReads: number
+    requestCount: number
+    durationMs?: number
+    reportedCost: Prisma.Decimal | null
+    reportedCurrency?: string | null
+    calculatedCost: Prisma.Decimal | null
+    calculatedCurrency: string | null
+    pricingId: string | null
+    metadata: Prisma.InputJsonValue
+    createdAt: bigint
+    updatedAt: bigint
+  },
+  db: Prisma.TransactionClient | typeof prisma = prisma
+): Promise<void> {
+  const shared = {
+    inputTokens: params.inputTokens,
+    cachedInputTokens: params.cachedInputTokens,
+    outputTokens: params.outputTokens,
+    reasoningTokens: params.reasoningTokens,
+    cacheWrites: params.cacheWrites,
+    cacheReads: params.cacheReads,
+    requestCount: params.requestCount,
+    durationMs: params.durationMs,
+    reportedCost: params.reportedCost,
+    reportedCurrency: params.reportedCurrency,
+    calculatedCost: params.calculatedCost,
+    calculatedCurrency: params.calculatedCurrency,
+    pricingId: params.pricingId,
+    metadata: params.metadata,
+    updatedAt: params.updatedAt,
+  }
+  await db.executionUsage.upsert({
+    where: {
+      tenantId_executionId: {
+        tenantId: params.tenantId,
+        executionId: params.executionId,
+      },
+    },
     create: {
-      ...update,
-      id,
+      ...shared,
+      id: params.id,
+      tenantId: params.tenantId,
+      executionId: params.executionId,
       reportedCurrency: params.reportedCurrency ?? null,
       durationMs: params.durationMs ?? null,
-      createdAt,
+      createdAt: params.createdAt,
     },
-    update,
+    update: shared,
   })
 }
 
@@ -3021,7 +3958,11 @@ export function withExecutionAcceptanceWrite<T>(
               id: execution.briefId,
               status: { not: 'completed' },
             },
-            data: { status: 'completed', updatedAt: data.updatedAt },
+            data: {
+              status: 'completed',
+              closedAt: data.acceptedAt,
+              updatedAt: data.updatedAt,
+            },
           })
         return row
       },
@@ -3050,6 +3991,19 @@ export async function retrieveCheck(
   return row as VerificationRow | null
 }
 
+/** The statement or example a verification proves, when it belongs to the project. */
+export async function retrieveKnowledgeSubject(
+  tenantId: string,
+  projectId: string,
+  type: 'statement' | 'example',
+  id: string
+): Promise<{ id: string } | null> {
+  const where = { id, tenantId, projectId }
+  return type === 'statement'
+    ? prisma.softwareStatement.findFirst({ where, select: { id: true } })
+    : prisma.softwareExample.findFirst({ where, select: { id: true } })
+}
+
 export async function createCheck(params: {
   id: string
   tenantId: string
@@ -3057,6 +4011,8 @@ export async function createCheck(params: {
   stepId: string | null
   briefId: string | null
   executionId: string | null
+  subjectType?: 'statement' | 'example'
+  subjectId?: string
   name: string
   kind: string
   level: string
@@ -3232,6 +4188,7 @@ export async function deleteCriterion(
 }
 
 const delegationSnapshotInclude = {
+  briefRevision: { select: { revision: true } },
   runtimeBinding: true,
   launchProvenance: true,
   reports: {
@@ -3257,7 +4214,13 @@ const delegationSnapshotInclude = {
 export type DelegationSnapshotRow = Prisma.ExecutionGetPayload<{
   include: typeof delegationSnapshotInclude
 }> & {
-  pendingAccessRequests: Array<{ id: string; status: string }>
+  pendingAccessRequests: Array<{
+    id: string
+    status: string
+    issueId: string
+    capability: string
+    reason: string
+  }>
 }
 
 async function attachPendingAccessRequests(
@@ -3279,12 +4242,24 @@ async function attachPendingAccessRequests(
       id: true,
       executionId: true,
       status: true,
+      issueId: true,
+      capability: true,
+      reason: true,
     },
   })
-  const byExecution = new Map<string, Array<{ id: string; status: string }>>()
+  const byExecution = new Map<
+    string,
+    DelegationSnapshotRow['pendingAccessRequests']
+  >()
   for (const item of pending) {
     const list = byExecution.get(item.executionId) ?? []
-    list.push({ id: item.id, status: item.status })
+    list.push({
+      id: item.id,
+      status: item.status,
+      issueId: item.issueId,
+      capability: item.capability,
+      reason: item.reason,
+    })
     byExecution.set(item.executionId, list)
   }
   return rows.map((row) => ({
@@ -3359,6 +4334,10 @@ export async function createManagedDelegation(params: {
     id: string
     status: string
     issuedAt: bigint
+    updatedAt: bigint
+  }
+  placeBrief?: {
+    briefId: string
     updatedAt: bigint
   }
   execution: {
@@ -3451,14 +4430,30 @@ export async function createManagedDelegation(params: {
           position,
           authorExecutionId: params.newBrief.authorExecutionId,
           authorUserId: null,
-          predecessorBriefId: null,
-          lineageKind: null,
-          continuationReason: null,
           issuedAt: params.newBrief.issuedAt,
           closedAt: null,
           createdAt: params.newBrief.createdAt,
           updatedAt: params.newBrief.updatedAt,
         },
+      })
+      await tx.briefRevision.create({
+        data: briefRevisionData(
+          {
+            id: params.newBrief.id,
+            tenantId: params.tenantId,
+            title: params.newBrief.title,
+            objective: params.newBrief.objective,
+            bodyMarkdown: params.newBrief.bodyMarkdown,
+            scopePaths: params.newBrief.scopePaths,
+            forbiddenPaths: params.newBrief.forbiddenPaths,
+            snapshot: null,
+            authorExecutionId: params.newBrief.authorExecutionId,
+            authorUserId: null,
+          },
+          1,
+          null,
+          params.newBrief.createdAt
+        ),
       })
       await tx.deliveryEvent.create({
         data: deliveryEventData(
@@ -3483,14 +4478,27 @@ export async function createManagedDelegation(params: {
           }
         ),
       })
-    } else if (params.updateBrief) {
-      await tx.brief.update({
-        where: { id: params.updateBrief.id },
-        data: {
-          status: params.updateBrief.status,
-          issuedAt: params.updateBrief.issuedAt,
-          updatedAt: params.updateBrief.updatedAt,
-        },
+    } else {
+      await placeBriefTreeInRunTx(tx, {
+        tenantId: params.tenantId,
+        briefId:
+          params.placeBrief?.briefId ??
+          params.updateBrief?.id ??
+          params.execution.briefId,
+        targetRunId: params.runId,
+        updatedAt:
+          params.placeBrief?.updatedAt ??
+          params.updateBrief?.updatedAt ??
+          params.execution.createdAt,
+        requireOpen: true,
+        ...(params.updateBrief
+          ? {
+              briefStatusUpdate: {
+                status: params.updateBrief.status,
+                issuedAt: params.updateBrief.issuedAt,
+              },
+            }
+          : {}),
       })
     }
 
@@ -3502,6 +4510,11 @@ export async function createManagedDelegation(params: {
         assignedIssueId: params.execution.assignedIssueId,
         stepId: params.execution.stepId,
         briefId: params.execution.briefId,
+        briefRevisionId: await currentBriefRevisionId(
+          tx,
+          params.tenantId,
+          params.execution.briefId
+        ),
         parentExecutionId: params.execution.parentExecutionId,
         delegationDepth: params.execution.delegationDepth,
         sourceRef: params.execution.sourceRef,
@@ -3537,6 +4550,7 @@ export async function createManagedDelegation(params: {
     await tx.executionLaunchProvenance.create({
       data: {
         ...params.launchProvenance,
+        tenantId: params.tenantId,
         executionId: params.execution.id,
         taskId: null,
         briefId: params.execution.briefId,
@@ -4012,7 +5026,9 @@ export async function upsertCleanupReceipt(params: {
   now: bigint
 }): Promise<RunCleanupReceiptRow> {
   return prisma.runCleanupReceipt.upsert({
-    where: { runId: params.runId },
+    where: {
+      tenantId_runId: { tenantId: params.tenantId, runId: params.runId },
+    },
     create: {
       id: params.id,
       tenantId: params.tenantId,

@@ -1,9 +1,5 @@
-import {
-  randomBytes,
-  randomUUID,
-  scrypt as deriveKey,
-  timingSafeEqual,
-} from 'node:crypto'
+import { generateId as generateCoreId } from '@876/projects/shared/core/lib/id/index'
+import { randomBytes, scrypt as deriveKey, timingSafeEqual } from 'node:crypto'
 import { promisify } from 'node:util'
 import { SignJWT, jwtVerify } from 'jose'
 import { localIdentityRepository as repository } from './local.repository.js'
@@ -48,7 +44,7 @@ export async function createLocalSession(
     !membership.organization.active
   )
     return null
-  const id = randomUUID()
+  const id = generateCoreId('session')
   const expiresAt = Math.floor(Date.now() / 1000) + 8 * 3600
   await repository.createSession({
     id,

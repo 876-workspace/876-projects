@@ -370,6 +370,10 @@ const {
             }
             return [{ id: row.id, projectId: row.projectId }]
           }
+          if (sql.includes('projects_issue_sequences')) {
+            const number = db.nextNumber++
+            return [{ key: 'RACE', number }]
+          }
           if (sql.includes('projects_issues')) {
             const tenantId = values[0] as string
             const byId = values[1] as boolean
@@ -384,11 +388,6 @@ const {
               return [{ id: candidate.id }]
             }
             return []
-          }
-          if (sql.includes('projects_issue_sequences')) {
-            const prefix = values[1] as string
-            const number = db.nextNumber++
-            return [{ key: prefix, number }]
           }
           return []
         }

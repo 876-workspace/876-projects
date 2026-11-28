@@ -92,25 +92,41 @@ export async function softDeleteCapacity(
   return row as unknown as CapacityRow
 }
 
+export type ReportReadAccess =
+  | string[]
+  | { readableTeamIds?: string[]; readableProjectIds?: string[] }
+
+function normalizeReportAccess(access?: ReportReadAccess): {
+  readableTeamIds?: string[]
+  readableProjectIds?: string[]
+} {
+  if (!access) return {}
+  if (Array.isArray(access)) return { readableTeamIds: access }
+  return access
+}
+
 export async function listReportProjects(
   tenantId: string,
-  readableTeamIds?: string[]
+  access?: ReportReadAccess
 ): Promise<ReportProjectRow[]> {
+  const { readableTeamIds, readableProjectIds } = normalizeReportAccess(access)
   const rows = await prisma.project.findMany({
     where: {
       tenantId,
       archivedAt: null,
-      ...(readableTeamIds !== undefined
-        ? {
-            issues: {
-              some: {
-                tenantId,
-                deletedAt: null,
-                teamId: { in: readableTeamIds },
+      ...(readableProjectIds !== undefined
+        ? { id: { in: readableProjectIds } }
+        : readableTeamIds !== undefined
+          ? {
+              issues: {
+                some: {
+                  tenantId,
+                  deletedAt: null,
+                  teamId: { in: readableTeamIds },
+                },
               },
-            },
-          }
-        : {}),
+            }
+          : {}),
     },
     select: {
       id: true,
@@ -127,27 +143,30 @@ export async function listReportProjects(
 export async function retrieveReportProject(
   tenantId: string,
   projectIdOrKey: string,
-  readableTeamIds?: string[]
+  access?: ReportReadAccess
 ): Promise<ReportProjectRow | null> {
-  const readableIssueScope =
-    readableTeamIds === undefined
-      ? {}
-      : {
-          issues: {
-            some: {
-              tenantId,
-              deletedAt: null,
-              teamId: { in: readableTeamIds },
+  const { readableTeamIds, readableProjectIds } = normalizeReportAccess(access)
+  const readableProjectScope =
+    readableProjectIds !== undefined
+      ? { id: { in: readableProjectIds } }
+      : readableTeamIds !== undefined
+        ? {
+            issues: {
+              some: {
+                tenantId,
+                deletedAt: null,
+                teamId: { in: readableTeamIds },
+              },
             },
-          },
-        }
+          }
+        : {}
   if (projectIdOrKey.startsWith('prj_')) {
     const row = await prisma.project.findFirst({
       where: {
         tenantId,
         id: projectIdOrKey,
         archivedAt: null,
-        ...readableIssueScope,
+        ...readableProjectScope,
       },
       select: {
         id: true,
@@ -164,7 +183,7 @@ export async function retrieveReportProject(
       tenantId,
       key: projectIdOrKey.toUpperCase(),
       archivedAt: null,
-      ...readableIssueScope,
+      ...readableProjectScope,
     },
     select: {
       id: true,
@@ -180,14 +199,31 @@ export async function retrieveReportProject(
 export async function listReportIssues(
   tenantId: string,
   filter: { projectId?: string },
-  readableTeamIds?: string[]
+  access?: ReportReadAccess
 ): Promise<ReportIssueRow[]> {
+  const { readableTeamIds, readableProjectIds } = normalizeReportAccess(access)
+  const projectWhere =
+    readableProjectIds !== undefined
+      ? filter.projectId
+        ? readableProjectIds.includes(filter.projectId)
+          ? { projectId: filter.projectId }
+          : { projectId: { in: [] as string[] } }
+        : { projectId: { in: readableProjectIds } }
+      : filter.projectId
+        ? { projectId: filter.projectId }
+        : {}
+  const teamWhere =
+    readableTeamIds === undefined
+      ? {}
+      : readableProjectIds !== undefined
+        ? { OR: [{ teamId: null }, { teamId: { in: readableTeamIds } }] }
+        : { teamId: { in: readableTeamIds } }
   const rows = await prisma.issue.findMany({
     where: {
       tenantId,
       deletedAt: null,
-      ...(readableTeamIds ? { teamId: { in: readableTeamIds } } : {}),
-      ...(filter.projectId ? { projectId: filter.projectId } : {}),
+      ...projectWhere,
+      ...teamWhere,
     },
     select: {
       id: true,
@@ -210,16 +246,37 @@ export async function listReportIssues(
 export async function listReportTimeEntries(
   tenantId: string,
   filter: { projectId?: string; from?: number; to?: number },
-  readableTeamIds?: string[]
+  access?: ReportReadAccess
 ): Promise<ReportTimeEntryRow[]> {
+  const { readableTeamIds, readableProjectIds } = normalizeReportAccess(access)
+  const projectWhere =
+    readableProjectIds !== undefined
+      ? filter.projectId
+        ? readableProjectIds.includes(filter.projectId)
+          ? { projectId: filter.projectId }
+          : { projectId: { in: [] as string[] } }
+        : { projectId: { in: readableProjectIds } }
+      : filter.projectId
+        ? { projectId: filter.projectId }
+        : {}
+  const teamWhere =
+    readableTeamIds === undefined
+      ? {}
+      : readableProjectIds !== undefined
+        ? {
+            OR: [
+              { issueId: null },
+              { issue: { is: { teamId: null } } },
+              { issue: { is: { teamId: { in: readableTeamIds } } } },
+            ],
+          }
+        : { issue: { is: { teamId: { in: readableTeamIds } } } }
   const rows = await prisma.timeEntry.findMany({
     where: {
       tenantId,
       deletedAt: null,
-      ...(readableTeamIds
-        ? { issue: { is: { teamId: { in: readableTeamIds } } } }
-        : {}),
-      ...(filter.projectId ? { projectId: filter.projectId } : {}),
+      ...projectWhere,
+      ...teamWhere,
       ...(filter.from !== undefined || filter.to !== undefined
         ? {
             startedAt: {

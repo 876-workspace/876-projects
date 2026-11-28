@@ -19,6 +19,7 @@ import { resolveUserStatus } from '../_lib/user-status.js'
 import type { OrgMember } from '@/types/users'
 
 import { MemberAvatar } from './member-avatar.js'
+import { MemberRoleActions } from './member-role-actions.js'
 
 function memberHref(id: string): string {
   return `/settings/users/${encodeURIComponent(id)}`
@@ -41,9 +42,13 @@ type PeopleRow = {
 export function UsersList({
   members,
   people = [],
+  canManageMembers = false,
+  viewerMembershipId = null,
 }: {
   members: OrgMember[]
   people?: PeopleRow[]
+  canManageMembers?: boolean
+  viewerMembershipId?: string | null
 }) {
   const params = useParams()
   const searchParams = useSearchParams()
@@ -107,6 +112,7 @@ export function UsersList({
       { key: 'projectsAccess', header: 'Projects access' },
       { key: 'teams', header: 'Teams' },
       { key: 'projects', header: 'Project collaborations' },
+      ...(canManageMembers ? [{ key: 'actions', header: 'Manage' }] : []),
     ]
     return (
       <ProjectsTableCard
@@ -246,6 +252,14 @@ export function UsersList({
                           .join(', ')
                       : '—'}
                   </td>
+                  {canManageMembers ? (
+                    <td>
+                      <MemberRoleActions
+                        member={member}
+                        isSelf={member.id === viewerMembershipId}
+                      />
+                    </td>
+                  ) : null}
                 </ProjectsTableRow>
               )
             })

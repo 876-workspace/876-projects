@@ -16,6 +16,7 @@ import { useState, type ReactNode } from 'react'
 
 import { DetailHero } from '@/components/patterns/detail/detail-hero'
 import { StatusChip } from '@/design-system/data/status-dot'
+import type { ActivityAgentIdentity } from '@/features/projects/activity-agent'
 import { projectStatusTone } from '@/design-system/data/status-tones'
 import {
   ProjectsSheet,
@@ -57,6 +58,7 @@ export type ProjectOverviewProps = {
   progress: ProjectProgress
   history: ProjectProgressHistory | null
   recentActivity: ProjectOverviewPayload['recentActivity']
+  agentActors?: Readonly<Record<string, ActivityAgentIdentity>>
   activeIssues: readonly ActiveIssue[]
   now: number
   /** Open Issues held up by a blocker that is not done. */
@@ -326,6 +328,7 @@ export function ProjectOverview(props: ProjectOverviewProps) {
           <ActivityList
             events={props.recentActivity}
             memberLabels={memberLabels}
+            agentActors={props.agentActors}
             now={now}
           />
         </div>

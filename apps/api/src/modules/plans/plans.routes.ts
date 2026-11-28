@@ -11,8 +11,17 @@ import {
   planFeedbackQuerySchema,
 } from '@876/projects/contracts'
 import { requireInternalKey } from '../../http/internal-auth.js'
+import { isAgentRequest } from '../../http/person-attestation.js'
+import {
+  requireProjectAccess,
+  requireProjectAccessByMethod,
+  requireProjectAccessVia,
+} from '../software/project-access.js'
+import * as tenants from '../tenants/index.js'
+import { resolvePlanById } from './plans.reads.js'
 import {
   requireInternalKeyOrSession,
+  getActorUserId,
   getSessionUserId,
 } from '../../http/session-auth.js'
 import { requireModules } from '../../http/module-access.js'
@@ -62,8 +71,7 @@ export function getFeedbackAuthorId(
   res: Response,
   attestedUserId: string | undefined
 ): string | null {
-  if (res.locals.projectsDelegation) return null
-  if (req.header('x-issue-actor-type') === 'agent') return null
+  if (isAgentRequest(req, res)) return null
   const sessionUserId = getSessionUserId(res)
   if (sessionUserId) return sessionUserId
   if (res.locals.projectsAuth?.role !== 'service') return null
@@ -74,7 +82,12 @@ export function createPlansRouter() {
   const router = Router({ mergeParams: true })
   router.post(
     '/-/exhibits/describe',
-    [requireInternalKey, requireModules('delivery')],
+    [
+      requireInternalKey,
+      requireModules('delivery'),
+      // A POST that only reads: a viewer may render exhibits.
+      requireProjectAccess('read'),
+    ],
     async (req: Request, res: Response) => {
       const p = projectParamsSchema.parse(req.params)
       const { ids } = z
@@ -88,7 +101,11 @@ export function createPlansRouter() {
   )
   router.get(
     '/-/summaries',
-    [requireInternalKey, requireModules('delivery')],
+    [
+      requireInternalKey,
+      requireModules('delivery'),
+      requireProjectAccessByMethod,
+    ],
     async (req: Request, res: Response) => {
       const p = projectParamsSchema.parse(req.params)
       const q = summariesQuerySchema.parse(req.query)
@@ -106,7 +123,11 @@ export function createPlansRouter() {
   )
   router.post(
     '/:planId/supersede',
-    [requireInternalKey, requireModules('delivery')],
+    [
+      requireInternalKey,
+      requireModules('delivery'),
+      requireProjectAccessByMethod,
+    ],
     async (req: Request, res: Response) => {
       const p = planParamsSchema.parse(req.params)
       return sendProjectsResult(
@@ -123,7 +144,11 @@ export function createPlansRouter() {
   )
   router.get(
     '/:planId/lineage',
-    [requireInternalKey, requireModules('delivery')],
+    [
+      requireInternalKey,
+      requireModules('delivery'),
+      requireProjectAccessByMethod,
+    ],
     async (req: Request, res: Response) => {
       const p = planParamsSchema.parse(req.params)
       return sendProjectsList(
@@ -135,15 +160,31 @@ export function createPlansRouter() {
   )
   router.post(
     '/:planId/work',
-    [requireInternalKey, requireModules('delivery')],
+    [
+      requireInternalKey,
+      requireModules('delivery'),
+      requireProjectAccessByMethod,
+    ],
     async (req: Request, res: Response) => {
       const p = planParamsSchema.parse(req.params)
       const body = z
         .strictObject({
           input: planWorkSchema,
-          authorUserId: z.string().min(1),
+          authorUserId: z.string().min(1).optional(),
         })
         .parse(req.body)
+      const actorUserId =
+        getActorUserId(req, res) ??
+        (!res.locals.projectsDelegation &&
+        res.locals.projectsAuth?.role === 'service'
+          ? (body.authorUserId ?? null)
+          : null)
+      if (!actorUserId) {
+        return sendProjectsError(res, 'projects/invalid-request', {
+          param: 'authorUserId',
+          description: 'authorUserId is required.',
+        })
+      }
       return sendProjectsResult(
         res,
         await service.createWork(
@@ -151,7 +192,7 @@ export function createPlansRouter() {
           p.projectId,
           p.planId,
           body.input,
-          body.authorUserId
+          actorUserId
         ),
         201
       )
@@ -159,7 +200,11 @@ export function createPlansRouter() {
   )
   router.get(
     '/',
-    [requireInternalKey, requireModules('delivery')],
+    [
+      requireInternalKey,
+      requireModules('delivery'),
+      requireProjectAccessByMethod,
+    ],
     async (req: Request, res: Response) => {
       const p = projectParamsSchema.parse(req.params)
       return sendProjectsList(
@@ -175,7 +220,11 @@ export function createPlansRouter() {
   )
   router.post(
     '/',
-    [requireInternalKey, requireModules('delivery')],
+    [
+      requireInternalKey,
+      requireModules('delivery'),
+      requireProjectAccessByMethod,
+    ],
     async (req: Request, res: Response) => {
       const p = projectParamsSchema.parse(req.params)
       return sendProjectsResult(
@@ -191,7 +240,11 @@ export function createPlansRouter() {
   )
   router.get(
     '/:planId',
-    [requireInternalKey, requireModules('delivery')],
+    [
+      requireInternalKey,
+      requireModules('delivery'),
+      requireProjectAccessByMethod,
+    ],
     async (req: Request, res: Response) => {
       const p = planParamsSchema.parse(req.params)
       return sendProjectsResult(
@@ -202,7 +255,11 @@ export function createPlansRouter() {
   )
   router.patch(
     '/:planId',
-    [requireInternalKey, requireModules('delivery')],
+    [
+      requireInternalKey,
+      requireModules('delivery'),
+      requireProjectAccessByMethod,
+    ],
     async (req: Request, res: Response) => {
       const p = planParamsSchema.parse(req.params)
       return sendProjectsResult(
@@ -218,10 +275,20 @@ export function createPlansRouter() {
   )
   router.put(
     '/:planId/links',
-    [requireInternalKey, requireModules('delivery')],
+    [
+      requireInternalKey,
+      requireModules('delivery'),
+      requireProjectAccessByMethod,
+    ],
     async (req: Request, res: Response) => {
       const p = planParamsSchema.parse(req.params)
       const body = linksBodySchema.parse(req.body)
+      const actorUserId =
+        getActorUserId(req, res) ??
+        (!res.locals.projectsDelegation &&
+        res.locals.projectsAuth?.role === 'service'
+          ? body.authorUserId
+          : undefined)
       return sendProjectsResult(
         res,
         await service.linksUpdate(
@@ -229,13 +296,17 @@ export function createPlansRouter() {
           p.projectId,
           p.planId,
           body.associations,
-          body.authorUserId,
+          actorUserId,
           body.authorExecutionId
         )
       )
     }
   )
-  const phaseGuards = [requireInternalKey, requireModules('delivery')]
+  const phaseGuards = [
+    requireInternalKey,
+    requireModules('delivery'),
+    requireProjectAccessByMethod,
+  ]
   const phasesUrl = (p: {
     organizationId: string
     projectId: string
@@ -361,6 +432,7 @@ export function createPlansRouter() {
     phaseGuards,
     async (req: Request, res: Response) => {
       const p = planPhaseParamsSchema.parse(req.params)
+      const actorUserId = getActorUserId(req, res)
       return sendProjectsResult(
         res,
         await phases.addNote(
@@ -368,15 +440,39 @@ export function createPlansRouter() {
           p.projectId,
           p.planId,
           p.phaseId,
-          phaseNoteCreateSchema.parse(req.body)
+          phaseNoteCreateSchema.parse(req.body),
+          { actorUserId }
         ),
         201
       )
     }
   )
+  router.post(
+    '/:planId/phases/:phaseId/notes/:noteId/resolve',
+    phaseGuards,
+    async (req: Request, res: Response) => {
+      const p = planPhaseParamsSchema
+        .extend({ noteId: z.string().trim().min(1).max(320) })
+        .parse(req.params)
+      return sendProjectsResult(
+        res,
+        await phases.resolveNote(
+          p.organizationId,
+          p.projectId,
+          p.planId,
+          p.phaseId,
+          p.noteId
+        )
+      )
+    }
+  )
   router.get(
     '/:planId/history',
-    [requireInternalKey, requireModules('delivery')],
+    [
+      requireInternalKey,
+      requireModules('delivery'),
+      requireProjectAccessByMethod,
+    ],
     async (req: Request, res: Response) => {
       const p = planParamsSchema.parse(req.params)
       const query = plansQuerySchema
@@ -391,7 +487,11 @@ export function createPlansRouter() {
   )
   router.get(
     '/:planId/export',
-    [requireInternalKey, requireModules('delivery')],
+    [
+      requireInternalKey,
+      requireModules('delivery'),
+      requireProjectAccessByMethod,
+    ],
     async (req: Request, res: Response) => {
       const p = planParamsSchema.parse(req.params)
       const query = z
@@ -415,6 +515,7 @@ export function createPlansRouter() {
         permission: 'projects.read',
         module: 'delivery',
       }),
+      requireProjectAccess('read'),
     ],
     async (req: Request, res: Response) => {
       const p = planParamsSchema.parse(req.params)
@@ -443,6 +544,7 @@ export function createPlansRouter() {
         permission: 'projects.read',
         module: 'delivery',
       }),
+      requireProjectAccess('read'),
     ],
     async (req: Request, res: Response) => {
       const p = planParamsSchema.parse(req.params)
@@ -482,17 +584,30 @@ export function createPlansRouter() {
         permission: 'projects.edit',
         module: 'delivery',
       }),
+      requireProjectAccess('write'),
     ],
     resolveFeedbackHandler
   )
   return router
 }
 
+/** The project of the plan in `:planId`; null when the plan cannot be found. */
+async function projectIdOfPlan(req: Request, organizationId: string) {
+  const tenant = await tenants.resolveTenant(organizationId)
+  if (!tenant) return null
+  const plan = await resolvePlanById(tenant.id, String(req.params.planId))
+  return plan?.projectId ?? null
+}
+
 export function createPlanDocumentsRouter() {
   const router = Router({ mergeParams: true })
   router.get(
     '/:planId/documents',
-    [requireInternalKey, requireModules('delivery')],
+    [
+      requireInternalKey,
+      requireModules('delivery'),
+      requireProjectAccessVia(projectIdOfPlan),
+    ],
     async (req: Request, res: Response) => {
       const p = planDocumentParamsSchema.parse(req.params)
       const query = planDocumentsQuerySchema.parse(req.query)
@@ -504,7 +619,11 @@ export function createPlanDocumentsRouter() {
   )
   router.get(
     '/:planId/documents/by-path',
-    [requireInternalKey, requireModules('delivery')],
+    [
+      requireInternalKey,
+      requireModules('delivery'),
+      requireProjectAccessVia(projectIdOfPlan),
+    ],
     async (req: Request, res: Response) => {
       const p = planDocumentParamsSchema.parse(req.params)
       const query = planDocumentQuerySchema.parse(req.query)

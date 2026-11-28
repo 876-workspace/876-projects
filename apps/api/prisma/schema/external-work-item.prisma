@@ -28,12 +28,12 @@ model ExternalWorkItemLink {
   createdAt         BigInt      @map("created_at")
   updatedAt         BigInt      @map("updated_at")
   tenant            Tenant      @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  workItem          Issue       @relation(fields: [workItemId], references: [id], onDelete: Cascade)
-  repository        Repository? @relation(fields: [repositoryId], references: [id], onDelete: Restrict)
+  workItem          Issue       @relation(fields: [tenantId, workItemId], references: [tenantId, id], onDelete: Cascade)
+  repository        Repository? @relation(fields: [tenantId, repositoryId], references: [tenantId, id], onDelete: Restrict)
 
   @@unique([tenantId, provider, externalId])
   @@unique([tenantId, workItemId, provider, repositoryId])
-  @@index([tenantId, workItemId])
+  @@index([tenantId, repositoryId])
   @@map("projects_external_work_item_links")
 }
 
@@ -49,13 +49,15 @@ model ExternalPublication {
   createdAt         BigInt     @map("created_at")
   updatedAt         BigInt     @map("updated_at")
   tenant            Tenant     @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  workItem          Issue      @relation(fields: [workItemId], references: [id], onDelete: Cascade)
-  repository        Repository @relation(fields: [repositoryId], references: [id], onDelete: Restrict)
+  workItem          Issue      @relation(fields: [tenantId, workItemId], references: [tenantId, id], onDelete: Cascade)
+  repository        Repository @relation(fields: [tenantId, repositoryId], references: [tenantId, id], onDelete: Restrict)
 
   @@unique([tenantId, workItemId, repositoryId])
+  @@index([tenantId, repositoryId])
   @@map("projects_external_publications")
 }
 
+// @schema-check-ignore tenant-unique: The installation is keyed by installation_id (no id column); @@unique([tenantId, installationId]) is its tenant key.
 model GitHubWorkspaceInstallation {
   installationId String                       @id @map("installation_id")
   tenantId       String                       @map("tenant_id")
@@ -71,7 +73,7 @@ model GitHubWorkspaceInstallation {
   tenant         Tenant                       @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   repositories   GitHubRepositoryConnection[]
 
-  @@index([tenantId])
+  @@unique([tenantId, installationId])
   @@map("projects_github_workspace_installations")
 }
 
@@ -80,7 +82,7 @@ model GitHubRepositoryConnection {
   tenantId           String                      @map("tenant_id")
   installationId     String                      @map("installation_id")
   githubRepositoryId String                      @map("github_repository_id")
-  installation       GitHubWorkspaceInstallation @relation(fields: [installationId], references: [installationId], onDelete: Restrict)
+  installation       GitHubWorkspaceInstallation @relation(fields: [tenantId, installationId], references: [tenantId, installationId], onDelete: Restrict)
   fullName           String                      @map("full_name")
   defaultBranch      String?                     @map("default_branch")
   isPrivate          Boolean?                    @map("is_private")
@@ -91,14 +93,17 @@ model GitHubRepositoryConnection {
   createdAt          BigInt                      @map("created_at")
   updatedAt          BigInt                      @map("updated_at")
   tenant             Tenant                      @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  repository         Repository                  @relation(fields: [repositoryId], references: [id], onDelete: Cascade)
+  repository         Repository                  @relation(fields: [tenantId, repositoryId], references: [tenantId, id], onDelete: Cascade)
 
   @@unique([tenantId, githubRepositoryId])
+  @@index([installationId])
+  @@unique([tenantId, repositoryId])
+  @@index([tenantId, installationId])
   @@map("projects_github_repository_connections")
 }
 
 model GitHubProjectConfig {
-  projectId           String  @id @map("project_id")
+  projectId           String  @map("project_id")
   tenantId            String  @map("tenant_id")
   publicationPolicy   String  @default("suggest") @map("publication_policy")
   primaryRepositoryId String? @map("primary_repository_id")
@@ -124,8 +129,9 @@ model GitHubProjectConfig {
   statusMappings      Json    @default("{}") @map("status_mappings")
   updatedAt           BigInt  @map("updated_at")
   tenant              Tenant  @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  project             Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  project             Project @relation(fields: [tenantId, projectId], references: [tenantId, id], onDelete: Cascade)
 
+  @@id([tenantId, projectId])
   @@map("projects_github_project_configs")
 }
 
@@ -156,10 +162,9 @@ model ExternalCommentLink {
   updatedAt       BigInt  @map("updated_at")
 
   tenant  Tenant  @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  comment Comment @relation(fields: [commentId], references: [id], onDelete: Cascade)
+  comment Comment @relation(fields: [tenantId, commentId], references: [tenantId, id], onDelete: Cascade)
 
   @@unique([tenantId, commentId])
   @@unique([tenantId, githubCommentId])
-  @@index([tenantId, commentId])
   @@map("projects_external_comment_links")
 }

@@ -16,9 +16,9 @@ model ReleaseUnit {
   updatedAt        BigInt  @map("updated_at")
 
   tenant         Tenant         @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  project        Project        @relation(fields: [projectId], references: [id], onDelete: Cascade)
-  softwareEntity SoftwareEntity @relation(fields: [softwareEntityId], references: [id], onDelete: Cascade)
-  repository     Repository?    @relation(fields: [repositoryId], references: [id], onDelete: SetNull)
+  project        Project        @relation(fields: [tenantId, projectId], references: [tenantId, id], onDelete: Cascade)
+  softwareEntity SoftwareEntity @relation(fields: [tenantId, softwareEntityId], references: [tenantId, id], onDelete: Cascade)
+  repository     Repository?    @relation(fields: [tenantId, repositoryId], references: [tenantId, id], onDelete: SetNull)
   releases       Release[]
   changeEntries  ChangeEntry[]
 
@@ -26,6 +26,9 @@ model ReleaseUnit {
   @@unique([tenantId, tagPrefix])
   @@unique([id, tenantId])
   @@index([tenantId, projectId])
+  @@unique([tenantId, id])
+  @@index([tenantId, repositoryId])
+  @@unique([tenantId, softwareEntityId])
   @@map("projects_release_units")
 }
 
@@ -58,7 +61,7 @@ model Release {
 
   tenant        Tenant        @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   project       Project       @relation(fields: [projectId, tenantId], references: [id, tenantId], onDelete: Cascade)
-  releaseUnit   ReleaseUnit   @relation(fields: [releaseUnitId], references: [id], onDelete: Cascade)
+  releaseUnit   ReleaseUnit   @relation(fields: [tenantId, releaseUnitId], references: [tenantId, id], onDelete: Cascade)
   issues             Issue[]       @relation("IssueTargetRelease")
   introducedInIssues Issue[]       @relation("IssueIntroducedInRelease")
   changeEntries ChangeEntry[]
@@ -94,10 +97,11 @@ model ChangeEntry {
   createdAt            BigInt  @map("created_at")
 
   tenant      Tenant      @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  releaseUnit ReleaseUnit @relation(fields: [releaseUnitId], references: [id], onDelete: Cascade)
-  release     Release?    @relation(fields: [releaseId], references: [id], onDelete: SetNull)
+  releaseUnit ReleaseUnit @relation(fields: [tenantId, releaseUnitId], references: [tenantId, id], onDelete: Cascade)
+  release     Release?    @relation(fields: [tenantId, releaseId], references: [tenantId, id], onDelete: SetNull)
 
   @@index([tenantId, releaseUnitId, releaseId])
+  @@index([tenantId, releaseId])
   @@map("projects_change_entries")
 }
 
@@ -121,12 +125,14 @@ model Deployment {
   updatedAt            BigInt  @map("updated_at")
 
   tenant     Tenant       @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  release    Release      @relation(fields: [releaseId], references: [id], onDelete: Cascade)
-  replaces   Deployment?  @relation("DeploymentReplaces", fields: [replacesDeploymentId], references: [id], onDelete: SetNull)
+  release    Release      @relation(fields: [tenantId, releaseId], references: [tenantId, id], onDelete: Cascade)
+  replaces   Deployment?  @relation("DeploymentReplaces", fields: [tenantId, replacesDeploymentId], references: [tenantId, id], onDelete: SetNull)
   replacedBy Deployment[] @relation("DeploymentReplaces")
 
   @@index([tenantId, releaseId])
   @@index([tenantId, environment, status])
+  @@unique([tenantId, id])
+  @@index([tenantId, replacesDeploymentId])
   @@map("projects_deployments")
 }
 

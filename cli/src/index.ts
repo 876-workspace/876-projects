@@ -78,5 +78,28 @@ export {
   extractCharterBlock,
   findRepoRootForCharter,
   resolveCanonicalCharterPath,
+  syncCharterBlock,
 } from './charter-block.js'
-export type { CharterBlockCheckResult } from './charter-block.js'
+export type {
+  CharterBlockCheckResult,
+  CharterBlockSyncResult,
+} from './charter-block.js'
+export {
+  collectDefaultBranchKnowledgeFiles,
+  commandKnowledge,
+  commandKnowledgeSync,
+  resolveDefaultBranchRef,
+} from './knowledge-sync.js'
+export type {
+  CollectedKnowledgeFiles,
+  KnowledgeSyncDeps,
+} from './knowledge-sync.js'
+export {
+  collectDefaultBranchSoftwareCatalog,
+  commandSoftware,
+  commandSoftwareSync,
+} from './software-sync.js'
+export type {
+  CollectedSoftwareCatalog,
+  SoftwareSyncDeps,
+} from './software-sync.js'

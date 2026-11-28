@@ -1,4 +1,4 @@
-import { randomUUID } from 'node:crypto'
+import { generateId } from '../../platform/ids.js'
 import { prisma } from '../../db/index.js'
 import type { Prisma } from '../../db/generated/prisma/client.js'
 import { briefSnapshotSchema, type BriefSnapshot } from '@876/projects'
@@ -307,7 +307,7 @@ export async function create(
     const row = await tx.guidanceArtifact.create({
       data: {
         ...input,
-        id: `gdnc_${randomUUID().replaceAll('-', '')}`,
+        id: generateId('guidanceArtifact'),
         scopeKey: guidanceScopeKey(input.scopeType, input.scopeId),
         sourceSyncedAt:
           input.sourceSyncedAt === null ? null : BigInt(input.sourceSyncedAt),
@@ -318,7 +318,7 @@ export async function create(
     })
     await tx.guidanceAudit.create({
       data: {
-        id: randomUUID(),
+        id: generateId('guidanceAudit'),
         guidanceId: row.id,
         action: 'created',
         ...auditActor(actor),
@@ -358,7 +358,7 @@ export async function draft(
     const row = await tx.guidanceRevision.create({
       data: {
         ...input,
-        id: `gdrv_${randomUUID().replaceAll('-', '')}`,
+        id: generateId('guidanceRevision'),
         guidanceId,
         revision: (previous?.revision ?? 0) + 1,
         checksum: guidanceBodyDigest(input.bodyMarkdown),
@@ -377,7 +377,7 @@ export async function draft(
     })
     await tx.guidanceAudit.create({
       data: {
-        id: randomUUID(),
+        id: generateId('guidanceAudit'),
         guidanceId,
         revisionId: row.id,
         action: 'drafted',
@@ -451,7 +451,7 @@ export async function release(
     })
     await tx.guidanceAudit.create({
       data: {
-        id: randomUUID(),
+        id: generateId('guidanceAudit'),
         guidanceId,
         revisionId,
         action,
@@ -481,7 +481,7 @@ export async function recordExposure(
 ) {
   await prisma.guidanceExposure.createMany({
     data: revisionIds.map((revisionId) => ({
-      id: randomUUID(),
+      id: generateId('guidanceExposure'),
       executionId,
       revisionId,
       event: 'resolved',
@@ -561,7 +561,7 @@ export async function promote(params: {
     const artRow = await tx.guidanceArtifact.create({
       data: {
         ...targetArtifact,
-        id: `gdnc_${randomUUID().replaceAll('-', '')}`,
+        id: generateId('guidanceArtifact'),
         scopeKey: guidanceScopeKey(
           targetArtifact.scopeType,
           targetArtifact.scopeId
@@ -578,7 +578,7 @@ export async function promote(params: {
     const revRow = await tx.guidanceRevision.create({
       data: {
         ...revInput,
-        id: `gdrv_${randomUUID().replaceAll('-', '')}`,
+        id: generateId('guidanceRevision'),
         guidanceId: artRow.id,
         revision: 1,
         checksum: guidanceBodyDigest(revInput.bodyMarkdown),
@@ -590,7 +590,7 @@ export async function promote(params: {
     await tx.guidanceAudit.createMany({
       data: [
         {
-          id: randomUUID(),
+          id: generateId('guidanceAudit'),
           guidanceId: artRow.id,
           revisionId: null,
           action: 'created',
@@ -598,7 +598,7 @@ export async function promote(params: {
           createdAt: at,
         },
         {
-          id: randomUUID(),
+          id: generateId('guidanceAudit'),
           guidanceId: artRow.id,
           revisionId: revRow.id,
           action: 'drafted',
@@ -783,7 +783,7 @@ export async function recordStandardsCheckVerification(params: {
   metadata: Prisma.InputJsonValue
 }): Promise<{ id: string; repositoryId: string; verifiedAt: number }> {
   const at = BigInt(Math.floor(Date.now() / 1000))
-  const id = `ver_${randomUUID().replaceAll('-', '')}`
+  const id = generateId('verification')
   await prisma.verification.create({
     data: {
       id,

@@ -5,9 +5,9 @@ const mocks = vi.hoisted(() => ({
   updateBrief: vi.fn(),
   retrieveBrief: vi.fn(),
   listBriefsByRun: vi.fn(),
-  briefHasRunningExecution: vi.fn(),
   listActiveProjectBriefs: vi.fn(),
-  listProjectBriefLineage: vi.fn(),
+  listProjectBriefParentEdges: vi.fn(),
+  listLiveBriefExecutions: vi.fn(),
   resolveEnabledTenant: vi.fn(),
   resolveRun: vi.fn(),
   validateExecution: vi.fn(),
@@ -19,9 +19,9 @@ vi.mock('../delivery.repository.js', () => ({
   updateBrief: mocks.updateBrief,
   retrieveBrief: mocks.retrieveBrief,
   listBriefsByRun: mocks.listBriefsByRun,
-  briefHasRunningExecution: mocks.briefHasRunningExecution,
   listActiveProjectBriefs: mocks.listActiveProjectBriefs,
-  listProjectBriefLineage: mocks.listProjectBriefLineage,
+  listProjectBriefParentEdges: mocks.listProjectBriefParentEdges,
+  listLiveBriefExecutions: mocks.listLiveBriefExecutions,
   countBriefExecutions: mocks.countBriefExecutions,
 }))
 vi.mock('../delivery.brief-snapshot.js', () => ({
@@ -62,9 +62,9 @@ function row(id: string, overrides: Record<string, unknown> = {}) {
     kind: 'implementation',
     bodyMarkdown: '',
     objective: null,
-    predecessorBriefId: null,
-    lineageKind: null,
-    continuationReason: null,
+    parentBriefId: null,
+    parentSections: [],
+    currentRevision: 1,
     issuedAt: null,
     closedAt: null,
     authorExecutionId: null,
@@ -99,8 +99,8 @@ beforeEach(() => {
   })
   mocks.validateExecution.mockResolvedValue(null)
   mocks.listBriefsByRun.mockResolvedValue([])
-  mocks.briefHasRunningExecution.mockResolvedValue(false)
-  mocks.listProjectBriefLineage.mockResolvedValue([])
+  mocks.listLiveBriefExecutions.mockResolvedValue([])
+  mocks.listProjectBriefParentEdges.mockResolvedValue([])
 })
 
 describe('createBrief overlap warnings', () => {
@@ -130,34 +130,34 @@ describe('createBrief overlap warnings', () => {
     ])
   })
 
-  it('excludes the predecessor lineage', async () => {
+  it('excludes the parent, its other children and their descendants when creating a child brief', async () => {
     mocks.retrieveBrief.mockResolvedValue(
       row('parent', { runId: 'run_1', scopePaths: ['src/a'] })
     )
     mockCreated(
       row('child', {
-        predecessorBriefId: 'parent',
+        parentBriefId: 'parent',
         scopePaths: ['src/a'],
       })
     )
     mocks.listActiveProjectBriefs.mockResolvedValue([
       candidate('parent', ['src/a']),
       candidate('sibling', ['src/a']),
+      candidate('grandchild', ['src/a']),
       candidate('other', ['src/a']),
     ])
-    mocks.listProjectBriefLineage.mockResolvedValue([
-      { id: 'parent', predecessorBriefId: null },
-      { id: 'sibling', predecessorBriefId: 'parent' },
-      { id: 'child', predecessorBriefId: 'parent' },
-      { id: 'other', predecessorBriefId: null },
+    mocks.listProjectBriefParentEdges.mockResolvedValue([
+      { id: 'parent', parentBriefId: null },
+      { id: 'sibling', parentBriefId: 'parent' },
+      { id: 'grandchild', parentBriefId: 'sibling' },
+      { id: 'other', parentBriefId: null },
     ])
     const result = await createBrief('org', 'run_1', {
       key: 'child',
       title: 'Child',
       bodyMarkdown: 'x',
       scopePaths: ['src/a'],
-      predecessorBriefId: 'parent',
-      lineageKind: 'continuation',
+      parentBriefId: 'parent',
     } as never)
     expect(result.data?.warnings.map((w) => w.briefId)).toEqual(['other'])
   })
@@ -205,10 +205,10 @@ describe('updateBrief overlap warnings', () => {
       candidate('descendant', ['src/a']),
       candidate('other', ['src/a/b.ts'], 1),
     ])
-    mocks.listProjectBriefLineage.mockResolvedValue([
-      { id: 'me', predecessorBriefId: null },
-      { id: 'descendant', predecessorBriefId: 'me' },
-      { id: 'other', predecessorBriefId: null },
+    mocks.listProjectBriefParentEdges.mockResolvedValue([
+      { id: 'me', parentBriefId: null },
+      { id: 'descendant', parentBriefId: 'me' },
+      { id: 'other', parentBriefId: null },
     ])
     const result = await updateBrief('org', 'me', {
       scopePaths: ['src/a'],

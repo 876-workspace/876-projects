@@ -702,6 +702,7 @@ export async function attachItemsToExecution(
 
 export async function createModelCall(
   data: Omit<ModelCallRow, 'costUsd'> & {
+    tenantId: string
     costUsd?: Prisma.Decimal | number | string | null
   }
 ): Promise<ModelCallRow> {
@@ -900,7 +901,9 @@ export async function listTaskRollupsByRun(
 
 /**
  * Advances Execution.lastServerActivityAt when work-evidence telemetry arrives
- * for an execution whose stored timestamp is null or more than 60s older.
+ * for a live (queued or running) execution whose stored timestamp is null or
+ * more than 60s older. Telemetry for an ended execution stays a record and
+ * never revives its liveness or its Run's recovery clock.
  */
 export async function touchExecutionActivityIfStale(
   tenantId: string,
@@ -912,6 +915,7 @@ export async function touchExecutionActivityIfStale(
     where: {
       id: executionId,
       tenantId,
+      status: { in: ['queued', 'running'] },
       OR: [
         { lastServerActivityAt: null },
         { lastServerActivityAt: { lt: staleBefore } },

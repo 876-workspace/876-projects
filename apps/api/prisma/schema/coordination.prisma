@@ -32,6 +32,7 @@ model StatusUpdate {
   comments StatusUpdateComment[]
 
   @@index([tenantId, subjectType, subjectId, ordinal(sort: Desc)], map: "projects_status_updates_feed_idx")
+  @@unique([tenantId, id])
   @@map("projects_status_updates")
 }
 
@@ -50,7 +51,7 @@ model StatusUpdateComment {
   createdAt            BigInt  @map("created_at")
   updatedAt            BigInt  @map("updated_at")
 
-  update StatusUpdate @relation(fields: [updateId], references: [id], onDelete: Cascade)
+  update StatusUpdate @relation(fields: [tenantId, updateId], references: [tenantId, id], onDelete: Cascade)
 
   @@index([tenantId, updateId, createdAt, id], map: "projects_status_update_comments_idx")
   @@map("projects_status_update_comments")

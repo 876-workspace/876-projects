@@ -542,66 +542,31 @@ export const DOCUMENT_TEMPLATES = [
     key: 'decision',
     name: 'Decision',
     summary:
-      'A Decision records one choice: why it was needed, what was chosen, why, what was rejected and what follows from it. Cite it instead of repeating it.',
+      'A Decision records one hard-to-reverse choice as a title and one short paragraph of one to three sentences (context, choice and reason), written only when the choice is hard to reverse, surprising without context and had a real trade-off. Cite it instead of repeating it.',
     sections: [
-      {
-        key: 'status',
-        heading: 'Status',
-        synonyms: [],
-        use: 'required',
-        purpose:
-          'Proposed, accepted, rejected or superseded, with who decided and when.',
-      },
-      {
-        key: 'context',
-        heading: 'Context',
-        synonyms: ['Problem', 'Background'],
-        use: 'required',
-        purpose:
-          'The problem, evidence and constraints that made a choice necessary.',
-      },
       {
         key: 'decision',
         heading: 'Decision',
-        synonyms: [],
+        synonyms: ['Context', 'Rationale', 'Why'],
         use: 'required',
-        purpose: 'What was chosen, stated so it can be checked.',
-      },
-      {
-        key: 'rationale',
-        heading: 'Rationale',
-        synonyms: ['Why'],
-        use: 'required',
-        purpose: 'Why this option over the others.',
+        purpose:
+          'One short paragraph of one to three sentences: the situation, what was chosen (stated so it can be checked), and why. Omit boilerplate headings.',
       },
       {
         key: 'alternatives',
-        heading: 'Alternatives considered',
-        synonyms: ['Alternatives', 'Options'],
-        use: 'recommended',
-        purpose: 'Each rejected option and why it was rejected.',
+        heading: 'Considered options',
+        synonyms: ['Alternatives considered', 'Alternatives', 'Options'],
+        use: 'optional',
+        purpose:
+          'Only when an option was close enough that someone might propose it again: each option and why it was not chosen.',
       },
       {
         key: 'consequences',
         heading: 'Consequences',
         synonyms: ['Implications', 'Tradeoffs'],
-        use: 'recommended',
+        use: 'optional',
         purpose:
-          'What changes because of this choice, including costs and limits.',
-      },
-      {
-        key: 'verification',
-        heading: 'Verification',
-        synonyms: ['Compliance'],
-        use: 'optional',
-        purpose: 'How to check that the work follows this Decision.',
-      },
-      {
-        key: 'related',
-        heading: 'Related resources',
-        synonyms: ['References', 'Links'],
-        use: 'optional',
-        purpose: 'Plans, Briefs, Issues, docs and code this Decision governs.',
+          'Only when there is a concrete cost, limit or follow-up nobody would guess from the decision itself.',
       },
     ],
   },

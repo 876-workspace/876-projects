@@ -19,7 +19,7 @@ export function listRunAttemptEvidence(
       assignedIssueId: true,
       briefId: true,
       createdAt: true,
-      brief: { select: { predecessorBriefId: true, continuationReason: true } },
+      briefRevision: { select: { revision: true } },
       reports: {
         where: { tenantId, status: { not: 'superseded' } },
         select: { sequence: true, result: true },

@@ -695,6 +695,7 @@ export async function cloneGoal(
     projectId: source.goal.projectId,
     key: body.key,
     name: body.name,
+    summary: source.goal.summary,
     description: source.goal.description,
     status: 'open',
     ownerUserId: source.goal.ownerUserId,

@@ -1,0 +1,96 @@
+{
+  "schemaVersion": 1,
+  "importedAt": 1795489424,
+  "project": "PROJ",
+  "planId": "wpg_ce3c78fccca64e97a76feaa030de99fc",
+  "runId": "imprun_9067d7ba43f24377a43a0765cf458bde",
+  "issueId": "iss_acd3179b6b684fc885936c075176f66f",
+  "goalId": "ms_e0fd602869d044a4937c30a9265e4b58",
+  "files": {
+    "plan.md": {
+      "kind": "plan",
+      "id": "wpg_ce3c78fccca64e97a76feaa030de99fc",
+      "action": "updated"
+    },
+    "plan.md#goal": {
+      "kind": "goal",
+      "id": "ms_e0fd602869d044a4937c30a9265e4b58",
+      "action": "unchanged"
+    },
+    "plan.md#issue": {
+      "kind": "issue",
+      "id": "iss_acd3179b6b684fc885936c075176f66f",
+      "action": "updated"
+    },
+    "briefs/01-rules-ids-and-guard.md": {
+      "kind": "brief",
+      "id": "impbrf_5eb6c5f681394fb586f702a531eb6c67",
+      "action": "unchanged"
+    },
+    "briefs/02-table-census.md": {
+      "kind": "brief",
+      "id": "impbrf_e9152e0636f846ada8eed0d696f44b5d",
+      "action": "unchanged"
+    },
+    "briefs/03-tenant-keys-and-indexes.md": {
+      "kind": "brief",
+      "id": "impbrf_65cc2b80c219401aba70a53a122fd845",
+      "action": "unchanged"
+    },
+    "briefs/04-types-and-constraints.md": {
+      "kind": "brief",
+      "id": "impbrf_e6c597c9ca794614ba25bc8aa0738f61",
+      "action": "unchanged"
+    },
+    "briefs/05-remove-and-split.md": {
+      "kind": "brief",
+      "id": "impbrf_efd68a8215254172833f856b2ad6fe36",
+      "action": "unchanged"
+    },
+    "briefs/06-retention-and-archive.md": {
+      "kind": "brief",
+      "id": "impbrf_8db685dea2b940138bc38de0cb71ee27",
+      "action": "unchanged"
+    },
+    "briefs/00-shared-rules.md": {
+      "kind": "brief",
+      "id": "impbrf_8199ec7316f641cfb6185f00d6433c36",
+      "action": "unchanged"
+    },
+    "decisions/D01-same-rules-for-projects.md": {
+      "kind": "decision",
+      "id": "impdec_ce3a362af55a4821932deb6a04f8c922",
+      "action": "unchanged"
+    },
+    "decisions/D02-uuidv7-for-new-records.md": {
+      "kind": "decision",
+      "id": "impdec_900ad20f7c844c1694c6a40415aa677a",
+      "action": "unchanged"
+    },
+    "decisions/D03-remove-by-need.md": {
+      "kind": "decision",
+      "id": "impdec_738f240116ff43f78f1d8aa0c3e304db",
+      "action": "unchanged"
+    },
+    "decisions/D04-tenant-keys-before-indexes.md": {
+      "kind": "decision",
+      "id": "impdec_9ad1fa9be05b420fb4907b54170af99a",
+      "action": "unchanged"
+    },
+    "decisions/D05-archive-earlier-records.md": {
+      "kind": "decision",
+      "id": "impdec_933c274bc1a24bd6a0986fc20769373a",
+      "action": "unchanged"
+    },
+    "decisions/D06-extension-tables.md": {
+      "kind": "decision",
+      "id": "impdec_82411661e93643dd90aef700cb4f7da5",
+      "action": "unchanged"
+    },
+    "runbook.md": {
+      "kind": "runbook",
+      "id": "pdoc_c63b25cb6cc144998a35e35492de49ff",
+      "action": "unchanged"
+    }
+  }
+}

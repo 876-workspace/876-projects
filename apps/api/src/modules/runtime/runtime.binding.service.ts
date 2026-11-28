@@ -172,7 +172,8 @@ export type ClaimBindingResult = {
 export async function claimBindingForExecution(
   organizationId: string,
   externalSessionId: string,
-  body: ClaimBindingBody
+  body: ClaimBindingBody,
+  fallbackHarnessKey?: string
 ): Promise<ServiceResult<ClaimBindingResult>> {
   const tenantResolution = await resolveEnabledTenant(organizationId)
   if (tenantResolution.error !== null)
@@ -202,7 +203,8 @@ export async function claimBindingForExecution(
         `Run "${execution.data.runId}" for executionId "${body.executionId}" was not found.`
       ),
     }
-  if (execution.data.harnessKey == null)
+  const harnessKey = execution.data.harnessKey ?? fallbackHarnessKey ?? null
+  if (harnessKey == null)
     return {
       data: null,
       error: getError('projects/runtime-binding-invalid', {
@@ -215,7 +217,7 @@ export async function claimBindingForExecution(
   const current = await repository.findLatestBinding(
     tenantId,
     externalSessionId,
-    nativeHarnessKey(execution.data.harnessKey)
+    nativeHarnessKey(harnessKey)
   )
   if (current?.projectId != null && current.projectId !== run.data.projectId)
     return {

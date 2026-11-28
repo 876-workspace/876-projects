@@ -5,6 +5,7 @@ const mocks = vi.hoisted(() => ({
   resolveEnabledFeatures: vi.fn(),
   resolvePlatformAppId: vi.fn(),
   modulesList: vi.fn(),
+  tenantsEnsure: vi.fn(),
 }))
 
 vi.mock('react', async () => {
@@ -26,6 +27,9 @@ vi.mock('@/lib/clients/projects', () => ({
   projects: {
     get modules() {
       return { list: mocks.modulesList }
+    },
+    get tenants() {
+      return { ensure: mocks.tenantsEnsure }
     },
   },
 }))
@@ -50,6 +54,10 @@ beforeEach(() => {
   mocks.resolvePlatformAppId.mockResolvedValue('rap_crm')
   mocks.resolveEnabledFeatures.mockResolvedValue([])
   mocks.modulesList.mockResolvedValue({ data: { data: [] }, error: null })
+  mocks.tenantsEnsure.mockResolvedValue({
+    data: { id: 'prjten_1' },
+    error: null,
+  })
 })
 
 describe('Projects access context', () => {
@@ -190,6 +198,45 @@ describe('Projects access context', () => {
     expect(await resolveAccessContext('usr_1', 'org_1')).toEqual({
       status: 'unavailable',
       code: 'projects/identity-unavailable',
+    })
+    expect(mocks.tenantsEnsure).not.toHaveBeenCalled()
+  })
+  it('provisions a missing Projects tenant on first entry for an actively entitled Cloud org', async () => {
+    mocks.retrieve.mockResolvedValue({ data: membership(), error: null })
+    mocks.modulesList
+      .mockResolvedValueOnce({
+        data: null,
+        error: { code: 'projects/tenant-not-found' },
+      })
+      .mockResolvedValueOnce({ data: { data: [] }, error: null })
+    expect(await resolveAccessContext('usr_new', 'org_new')).toEqual({
+      status: 'ok',
+      context: {
+        subject: { userId: 'usr_new' },
+        modules: ['projects', 'issues'],
+        permissions: ['requests.view', 'customers.view'],
+        features: [],
+        experiments: {},
+      },
+    })
+    expect(mocks.tenantsEnsure).toHaveBeenCalledWith('org_new', {
+      onboarding: true,
+    })
+    expect(mocks.modulesList).toHaveBeenCalledTimes(2)
+  })
+  it('surfaces tenant provisioning failure as unavailable rather than silently succeeding', async () => {
+    mocks.retrieve.mockResolvedValue({ data: membership(), error: null })
+    mocks.modulesList.mockResolvedValue({
+      data: null,
+      error: { code: 'projects/tenant-not-found' },
+    })
+    mocks.tenantsEnsure.mockResolvedValue({
+      data: null,
+      error: { code: 'projects/internal-error' },
+    })
+    expect(await resolveAccessContext('usr_fail', 'org_fail')).toEqual({
+      status: 'unavailable',
+      code: 'projects/internal-error',
     })
   })
   it('answers permission and feature helpers without fetching', async () => {

@@ -39,9 +39,9 @@ function withGatewaySession(server: McpServer, deps: GatewayDeps): McpServer {
           withWorkSession(
             extra,
             async () => {
-              const adoptedId = await adoptSessionForRequest(
-                deps.config.organizationId
-              )
+              const adoptedId = deps.config.principal?.grant.executionId
+                ? undefined
+                : await adoptSessionForRequest(deps.config.organizationId)
               const runWithScope = async () => {
                 const trackedId = getRequestSession()
                 const beforeAt = trackedId

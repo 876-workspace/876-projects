@@ -2,6 +2,10 @@ import type { Request, Response } from 'express'
 
 import { sendProjectsError } from '../../http/result.js'
 import {
+  actorFromRequest,
+  getRequestProjectAccessScope,
+} from '../software/project-access.js'
+import {
   exportTimeEntriesQuerySchema,
   exportWorkItemsQuerySchema,
 } from './exports.schemas.js'
@@ -13,14 +17,20 @@ function organizationId(req: Request): string {
 
 export async function exportWorkItems(req: Request, res: Response) {
   const query = exportWorkItemsQuerySchema.parse(req.query)
-  const result = await service.buildWorkItemsCsv(organizationId(req), query)
+  const result = await service.buildWorkItemsCsv(organizationId(req), query, {
+    scope: getRequestProjectAccessScope(res),
+    actor: actorFromRequest(req, res),
+  })
   if ('error' in result) return sendProjectsError(res, result.error.code)
   return res.status(200).type('text/csv').send(result.csv)
 }
 
 export async function exportTimeEntries(req: Request, res: Response) {
   const query = exportTimeEntriesQuerySchema.parse(req.query)
-  const result = await service.buildTimeEntriesCsv(organizationId(req), query)
+  const result = await service.buildTimeEntriesCsv(organizationId(req), query, {
+    scope: getRequestProjectAccessScope(res),
+    actor: actorFromRequest(req, res),
+  })
   if ('error' in result) return sendProjectsError(res, result.error.code)
   return res.status(200).type('text/csv').send(result.csv)
 }

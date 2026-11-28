@@ -10,10 +10,13 @@ const linkClass =
 export function DocsWhyPanel({
   data,
   projectId,
+  moduleRef,
   releaseStateByRunId = {},
 }: {
   data: DocsWhy
   projectId: string
+  /** The module (software entity) this page describes; links back to its page. */
+  moduleRef?: string
   releaseStateByRunId?: Record<string, ShippedState>
 }) {
   const projectBase = `/projects/${encodeURIComponent(projectId)}`
@@ -25,6 +28,16 @@ export function DocsWhyPanel({
       className="border-line mt-8 space-y-4 border-t pt-6"
     >
       <h2 className="text-fg text-base font-semibold">Why it is this way</h2>
+      {moduleRef ? (
+        <p className="text-small">
+          <Link
+            href={`${projectBase}/software/${encodeURIComponent(moduleRef)}`}
+            className={linkClass}
+          >
+            Open the module page
+          </Link>
+        </p>
+      ) : null}
       {data.decisions.length ? (
         <div className="space-y-2">
           <h3 className="text-fg text-sm font-medium">Decisions</h3>

@@ -37,17 +37,15 @@ function item(overrides: Partial<DecisionInboxItem> = {}): DecisionInboxItem {
     kind: 'decision',
     createdByUserId: null,
     createdByExecutionId: 'exe_1',
-    decisionMarkdown: 'Queue all writes.',
-    rationaleMarkdown: 'Smooths bursts.',
+    bodyMarkdown: 'Queue all writes.',
+    category: null,
     status: 'proposed',
     supersededById: null,
     number: 1,
     displayId: 'D01',
     planKey: null,
-    contextMarkdown: '',
     alternatives: [],
     consequencesMarkdown: '',
-    verificationMarkdown: '',
     decidedAt: null,
     decidedByUserId: null,
     decidedByExecutionId: null,
@@ -95,7 +93,6 @@ describe('DecisionInboxView', () => {
       '/projects/prj_1/plans/pl_1'
     )
     expect(screen.getAllByText(/Plan the API \(codex\)/)).toHaveLength(2)
-    expect(screen.getAllByText('Smooths bursts.')).toHaveLength(2)
     expect(screen.getByText('Accepted', { selector: 'span' })).toBeVisible()
     // Only proposed rows offer review actions.
     expect(screen.getAllByRole('button', { name: 'Accept' })).toHaveLength(1)
@@ -156,6 +153,42 @@ describe('DecisionInboxView', () => {
     expect(await screen.findByText('Not allowed.')).toBeVisible()
     expect(reviewDecision).toHaveBeenCalledWith('dec_1', { status: 'rejected' })
     expect(refresh).not.toHaveBeenCalled()
+  })
+
+  it('keeps Git-owned decisions read-only in the inbox and names the file', () => {
+    render(
+      <DecisionInboxView
+        projectId="prj_1"
+        proposed={[
+          item({
+            id: 'dec_git',
+            displayId: 'ADR-0001',
+            provenance: 'git',
+            sourceRef: '.agents/adr/0001-ledger.md',
+            scope: {
+              kind: 'repository',
+              label: '.agents/adr/0001-ledger.md',
+              runId: null,
+              planId: null,
+              phaseId: null,
+            },
+            author: {
+              kind: 'git',
+              label: 'Git repository',
+              executionId: null,
+              harnessKey: null,
+            },
+          }),
+        ]}
+        accepted={[]}
+        replaced={[]}
+      />
+    )
+
+    expect(screen.getByText(/Read-only in Projects/)).toBeVisible()
+    expect(screen.getByText('.agents/adr/0001-ledger.md')).toBeVisible()
+    expect(screen.queryByRole('button', { name: 'Accept' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Reject' })).toBeNull()
   })
 })
 

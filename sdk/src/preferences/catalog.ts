@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { DOCS_UNIT_KINDS, type DocsUnitKind } from '../docs-templates.js'
 import {
   AGENT_FEATURES,
   featurePersonalKey,
@@ -111,6 +112,20 @@ export const PREFERENCE_CATALOG: readonly PreferenceDefinition[] = [
     agentVisible: true,
     agentLabel: 'docs approval',
     display: words,
+  }),
+  definePreference({
+    key: 'docs.stoppedKinds',
+    group: 'docs',
+    label: 'Stopped documentation page kinds',
+    description:
+      'Documentation page kinds the owner chose to stop generating after nobody opened them. Existing pages are kept.',
+    scopes: ['organization', 'team', 'project'],
+    schema: z.array(z.enum(DOCS_UNIT_KINDS)).max(50),
+    default: [] as DocsUnitKind[],
+    enforced: true,
+    agentVisible: true,
+    agentLabel: 'stopped doc kinds',
+    display: (kinds) => (kinds.length ? kinds.join(', ') : 'none'),
   }),
   definePreference({
     key: 'planning.completenessCheck',

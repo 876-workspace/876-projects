@@ -30,6 +30,7 @@ import * as planPhasesService from '../plans/plan-phases.service.js'
 import * as deliveryService from './delivery.service.js'
 import { isTerminalRunStatus } from './delivery.lifecycle.js'
 import * as planService from './delivery.plan-service.js'
+import { assertDecisionApprovalAllowed } from './delivery.decision-approval.js'
 import * as phaseService from './delivery.phase-service.js'
 import * as executionService from './delivery.execution-service.js'
 import * as reportService from './delivery.report-service.js'
@@ -375,6 +376,27 @@ function moveExecution(
   })
 }
 
+/** A decision file's context, decision, rationale and verification read as one body, in that order. */
+function decisionBody(decision: {
+  body: string
+  sections: {
+    context?: string
+    decision?: string
+    rationale?: string
+    verification?: string
+  }
+}): string {
+  return [
+    decision.sections.context,
+    decision.sections.decision || decision.body,
+    decision.sections.rationale,
+    decision.sections.verification,
+  ]
+    .map((part) => part?.trim())
+    .filter((part): part is string => Boolean(part))
+    .join('\n\n')
+}
+
 export type MirrorPlanPhaseInput = {
   id: string
   number: number
@@ -476,6 +498,12 @@ export async function importPlanningFolder(
   input: PlanImportInput & {
     expectRunId?: string
     expectPlanId?: string | null
+    /**
+     * The server-verified person behind the request. Missing or null means
+     * "not a person" (fail closed): under a `human` approval policy an
+     * imported Decision then stays proposed instead of accepted.
+     */
+    verifiedPersonId?: string | null
   }
 ): Promise<ServiceResult<PlanImportResult>> {
   const tenant = await tenants.resolveTenant(organizationId)
@@ -1220,15 +1248,11 @@ export async function importPlanningFolder(
   }
 
   for (const pb of phaseBriefs) {
-    // Two briefs can share a number (`01-billing` and `01-fix-billing`): they
-    // belong to the one phase with that number, so the second one reuses it.
     const sharedPhaseId = phasesByNumber.get(pb.number)
     if (sharedPhaseId) {
-      items.push({
+      problems.push({
         path: pb.path,
-        kind: 'phase',
-        action: 'unchanged',
-        id: sharedPhaseId,
+        message: `Phase ${String(pb.number).padStart(2, '0')} already has a brief. One Brief per phase is allowed; use a child brief (${String(pb.number).padStart(2, '0')}a-slug.md).`,
       })
       continue
     }
@@ -1316,18 +1340,41 @@ export async function importPlanningFolder(
     (b) => b.letter !== null && !b.isSharedRules
   )
 
-  let existingBriefs: SerializedBrief[] = []
-  if (runId) {
-    const listBriefsRes = await planService.listBriefs(organizationId, runId)
-    if (listBriefsRes.error) return { data: null, error: listBriefsRes.error }
-    existingBriefs = listBriefsRes.data
-  }
+  // A phase's Brief outlives any one Run, so the folder is compared with the
+  // Briefs of its phases as well as those of this Run.
+  const listBriefsRes = await planService.listBriefsForImport(
+    organizationId,
+    runId ?? null,
+    [...phasesByNumber.values()]
+  )
+  if (listBriefsRes.error) return { data: null, error: listBriefsRes.error }
+  const existingBriefs: SerializedBrief[] = listBriefsRes.data
   const existingBriefsByKey = new Map<string, (typeof existingBriefs)[number]>(
     existingBriefs.map((b) => [b.key, b])
   )
-  const allBriefsByKey = new Map<string, { id: string | null; key: string }>(
-    existingBriefs.map((b) => [b.key, b])
-  )
+  const allBriefsByKey = new Map<
+    string,
+    {
+      id: string | null
+      key: string
+      phaseId?: string | null
+      parentBriefId?: string | null
+    }
+  >(existingBriefs.map((b) => [b.key, b]))
+  const existingPhaseRootByPhaseId = new Map<
+    string,
+    {
+      id: string | null
+      key: string
+      phaseId?: string | null
+      parentBriefId?: string | null
+    }
+  >()
+  for (const existing of existingBriefs) {
+    if (existing.phaseId && !existing.parentBriefId) {
+      existingPhaseRootByPhaseId.set(existing.phaseId, existing)
+    }
+  }
   const unknownParent = (brief: {
     key: string
     path: string
@@ -1342,8 +1389,35 @@ export async function importPlanningFolder(
   for (const brief of [...pass1, ...pass2]) {
     const existingBrief = existingBriefsByKey.get(brief.key)
     if (!existingBrief) {
-      if (input.dryRun || !runId) {
-        allBriefsByKey.set(brief.key, { id: null, key: brief.key })
+      const phaseId = brief.isSharedRules
+        ? null
+        : (phasesByNumber.get(brief.number) ?? null)
+      const parentBriefId = brief.parentKey
+        ? (allBriefsByKey.get(brief.parentKey)?.id ?? null)
+        : null
+      if (phaseId && !brief.parentKey && existingPhaseRootByPhaseId.has(phaseId)) {
+        const storedRoot = existingPhaseRootByPhaseId.get(phaseId)!
+        problems.push({
+          path: brief.path,
+          message: `This phase already has Brief ${storedRoot.key}. Edit it (each edit is a revision) or use a child brief (NNa-slug.md).`,
+        })
+        continue
+      }
+      if (input.dryRun || (!runId && !phaseId)) {
+        allBriefsByKey.set(brief.key, {
+          id: null,
+          key: brief.key,
+          phaseId,
+          parentBriefId,
+        })
+        if (phaseId && !brief.parentKey) {
+          existingPhaseRootByPhaseId.set(phaseId, {
+            id: null,
+            key: brief.key,
+            phaseId,
+            parentBriefId: null,
+          })
+        }
         items.push({
           path: brief.path,
           kind: 'brief',
@@ -1351,45 +1425,71 @@ export async function importPlanningFolder(
           id: null,
         })
       } else {
-        const phaseId = brief.isSharedRules
-          ? null
-          : (phasesByNumber.get(brief.number) ?? null)
         const stepId = brief.isSharedRules
           ? null
           : (stepsByNumber.get(brief.number) ?? null)
-        const parentBriefId = brief.parentKey
-          ? (allBriefsByKey.get(brief.parentKey)?.id ?? null)
-          : null
         if (brief.parentKey && !parentBriefId) unknownParent(brief)
         const kind = brief.isSharedRules ? 'other' : 'implementation'
         const createBriefRes = await writePlanningFile(
           brief.path,
           'brief-create',
           () =>
-            planService.createBrief(
-              organizationId,
-              runId,
-              {
-                key: brief.key,
-                title: brief.title,
-                bodyMarkdown: brief.body,
-                phaseId,
-                stepId,
-                size: brief.size,
-                parentBriefId,
-                parentSections: brief.parentSections,
-                scopePaths: brief.scopePaths,
-                forbiddenPaths: brief.forbiddenPaths,
-                kind,
-                status: 'ready',
-              },
-              { isIndex: indexKeys.has(brief.key) }
-            )
+            runId
+              ? planService.createBrief(
+                  organizationId,
+                  runId,
+                  {
+                    key: brief.key,
+                    title: brief.title,
+                    bodyMarkdown: brief.body,
+                    phaseId,
+                    stepId,
+                    size: brief.size,
+                    parentBriefId,
+                    parentSections: brief.parentSections,
+                    scopePaths: brief.scopePaths,
+                    forbiddenPaths: brief.forbiddenPaths,
+                    kind,
+                    status: 'ready',
+                  },
+                  { isIndex: indexKeys.has(brief.key) }
+                )
+              : planService.createPhaseBrief(
+                  organizationId,
+                  phaseId!,
+                  {
+                    key: brief.key,
+                    title: brief.title,
+                    bodyMarkdown: brief.body,
+                    size: brief.size,
+                    parentBriefId,
+                    parentSections: brief.parentSections,
+                    scopePaths: brief.scopePaths,
+                    forbiddenPaths: brief.forbiddenPaths,
+                    kind,
+                    status: 'ready',
+                  },
+                  { isIndex: indexKeys.has(brief.key) }
+                )
         )
         if (createBriefRes.error) {
+          if (createBriefRes.error.code === 'projects/brief-phase-has-brief') {
+            problems.push({
+              path: brief.path,
+              message:
+                'This phase already has a Brief. Edit it (each edit is a revision) or use a child brief (NNa-slug.md).',
+            })
+            continue
+          }
           return { data: null, error: createBriefRes.error }
         }
         allBriefsByKey.set(brief.key, createBriefRes.data)
+        if (createBriefRes.data.phaseId && !createBriefRes.data.parentBriefId) {
+          existingPhaseRootByPhaseId.set(
+            createBriefRes.data.phaseId,
+            createBriefRes.data
+          )
+        }
         items.push({
           path: brief.path,
           kind: 'brief',
@@ -1409,7 +1509,10 @@ export async function importPlanningFolder(
         ? null
         : (stepsByNumber.get(brief.number) ?? null)
       const needsStepBackfill =
-        wantedStepId !== null && existingBrief.stepId === null
+        runId !== null &&
+        existingBrief.runId === runId &&
+        wantedStepId !== null &&
+        existingBrief.stepId === null
       const differs =
         existingBrief.bodyMarkdown !== brief.body ||
         existingBrief.title !== brief.title ||
@@ -1420,24 +1523,12 @@ export async function importPlanningFolder(
         // An unknown parent leaves the stored parent alone.
         (parentKnown && existingBrief.parentBriefId !== wantedParentId)
       if (differs) {
-        const executionCount = await repository.countBriefExecutions(
-          tenantId,
-          existingBrief.id
-        )
-        if (executionCount > 0) {
-          items.push({
-            path: brief.path,
-            kind: 'brief',
-            action: 'conflict',
-            id: existingBrief.id,
-            reason: 'The Brief has run; create a new Brief instead.',
-          })
-        } else if (input.dryRun) {
+        if (input.dryRun) {
           items.push({
             path: brief.path,
             kind: 'brief',
             action: 'updated',
-            id: null,
+            id: existingBrief.id,
           })
         } else {
           const updateBriefRes = await writePlanningFile(
@@ -1456,6 +1547,7 @@ export async function importPlanningFolder(
                   parentSections: brief.parentSections,
                   scopePaths: brief.scopePaths,
                   forbiddenPaths: brief.forbiddenPaths,
+                  revisionNote: 'Imported from planning folder.',
                 },
                 { isIndex: indexKeys.has(brief.key) }
               )
@@ -1495,6 +1587,135 @@ export async function importPlanningFolder(
         })
       }
     }
+  }
+
+  // Step 7b: Companion Brief notes (briefs/NN-slug.notes.md)
+  for (const note of parsed.notes) {
+    const targetBrief = allBriefsByKey.get(note.briefKey)
+    if (!targetBrief) {
+      problems.push({
+        path: note.path,
+        message: `Notes file names Brief ${note.briefKey}, which is not in the folder or Run.`,
+      })
+      continue
+    }
+    const digest = createHash('sha256')
+      .update(`${note.kind}\0${note.briefRevision ?? ''}\0${note.body}`)
+      .digest('hex')
+      .slice(0, 16)
+    // Scope sourceRef to the target Brief so copying an exported notes file
+    // (carrying ref:<id>) into another Brief or Plan in the same organization
+    // never collides on the tenant-wide unique index (S5).
+    const rawRef = note.ref
+      ? note.ref.startsWith('note:')
+        ? note.ref.slice(5)
+        : note.ref
+      : null
+    const legacySourceRef = rawRef
+      ? `note:${rawRef}`
+      : `note:${projectId}:${input.folder}/${note.path}#${digest}`
+    const sourceRef = targetBrief.id
+      ? rawRef
+        ? `note:${targetBrief.id}:${rawRef}`
+        : `note:${targetBrief.id}:${input.folder}/${note.path}#${digest}`
+      : legacySourceRef
+    const existingNote = targetBrief.id
+      ? await repository.findBriefNoteByReference(
+          tenantId,
+          {
+            briefId: targetBrief.id,
+            phaseId: targetBrief.phaseId ?? null,
+            parentBriefId: targetBrief.parentBriefId ?? null,
+          },
+          sourceRef === legacySourceRef
+            ? [sourceRef]
+            : [sourceRef, legacySourceRef],
+          rawRef
+        )
+      : null
+    if (existingNote) {
+      const needsResolve =
+        note.resolved &&
+        existingNote.kind === 'blocker' &&
+        existingNote.resolvedAt === null &&
+        Boolean(targetBrief.id)
+      if (needsResolve && !input.dryRun) {
+        const resolveRes = await planService.resolveBriefNote(
+          organizationId,
+          targetBrief.id!,
+          existingNote.id
+        )
+        if (resolveRes.error) {
+          return { data: null, error: resolveRes.error }
+        }
+      }
+      items.push({
+        path: note.path,
+        kind: 'note',
+        action: needsResolve ? 'updated' : 'unchanged',
+        id: existingNote.id,
+      })
+      continue
+    }
+    if (input.dryRun || !targetBrief.id) {
+      items.push({
+        path: note.path,
+        kind: 'note',
+        action: 'created',
+        id: null,
+      })
+      continue
+    }
+    let createdNote: Awaited<ReturnType<typeof planService.addBriefNote>>
+    try {
+      createdNote = await writePlanningFile(note.path, 'brief-note-create', () =>
+        planService.addBriefNote(
+          organizationId,
+          targetBrief.id!,
+          {
+            kind: note.kind,
+            bodyMarkdown: note.body,
+            ...(note.briefRevision != null
+              ? { briefRevision: note.briefRevision }
+              : {}),
+            sourceRef,
+          },
+          note.resolved ? { resolved: true } : undefined
+        )
+      )
+    } catch (error) {
+      if ((error as { code?: unknown })?.code === 'P2002') {
+        const winner = await repository.findBriefNoteByReference(
+          tenantId,
+          {
+            briefId: targetBrief.id!,
+            phaseId: targetBrief.phaseId ?? null,
+            parentBriefId: targetBrief.parentBriefId ?? null,
+          },
+          [sourceRef, legacySourceRef],
+          rawRef
+        )
+        if (winner) {
+          items.push({
+            path: note.path,
+            kind: 'note',
+            action: 'unchanged',
+            id: winner.id,
+          })
+          continue
+        }
+      }
+      throw error
+    }
+    if (createdNote.error) {
+      return { data: null, error: createdNote.error }
+    }
+    items.push({
+      path: note.path,
+      kind: 'note',
+      action: 'created',
+      id: createdNote.data.id,
+    })
   }
 
   // Dependencies
@@ -1541,17 +1762,50 @@ export async function importPlanningFolder(
     (a, b) => a.number - b.number
   )
   const decisionsByNumber = new Map<number, string>()
+  let decisionApprovalBlocked: boolean | undefined
+  const isDecisionApprovalBlocked = async (): Promise<boolean> => {
+    if (decisionApprovalBlocked === undefined) {
+      decisionApprovalBlocked =
+        (await assertDecisionApprovalAllowed({
+          projectId,
+          status: 'accepted',
+          executionId: null,
+          verifiedPersonId: input.verifiedPersonId ?? null,
+        })) !== null
+    }
+    return decisionApprovalBlocked
+  }
 
   for (const d of sortedDecisions) {
-    const decisionSourceRef = `decision:${projectId}:${input.folder}/D${String(d.number).padStart(2, '0')}`
+    const decisionSourceRef = `decision:${projectId}:${input.folder}/D${String(d.sourceNumber ?? d.number).padStart(2, '0')}`
     // A Plan that does not exist yet has no Decisions.
-    const existingDecision = planId
-      ? await repository.findPlanDecisionBySourceRef(
-          tenantId,
-          planId,
-          decisionSourceRef
-        )
+    const recordedDecision = planId && d.recordId
+      ? await repository.retrieveDecision(tenantId, d.recordId)
       : null
+    const sourceMatchedDecision =
+      recordedDecision?.planId === planId && recordedDecision?.projectId === projectId
+        ? recordedDecision
+        : planId
+          ? await repository.findPlanDecisionBySourceRef(
+              tenantId,
+              planId,
+              decisionSourceRef
+            )
+          : null
+    const numberMatchedDecision =
+      !sourceMatchedDecision && planId
+        ? await repository.retrieveDecisionByNumber(
+            tenantId,
+            { projectId },
+            d.number
+          )
+        : null
+    const existingDecision =
+      sourceMatchedDecision ??
+      (numberMatchedDecision?.planId === planId &&
+      numberMatchedDecision?.projectId === projectId
+        ? numberMatchedDecision
+        : null)
 
     if (!existingDecision) {
       if (input.dryRun || !planId) {
@@ -1562,6 +1816,13 @@ export async function importPlanningFolder(
           id: null,
         })
       } else {
+        // An import without a verified person leaves Decisions proposed for review.
+        const requestedStatus = d.status === 'superseded' ? 'accepted' : d.status
+        const importedStatus =
+          (requestedStatus === 'accepted' || requestedStatus === 'rejected') &&
+          (await isDecisionApprovalBlocked())
+            ? 'proposed'
+            : requestedStatus
         const createDecRes = await writePlanningFile(
           d.path,
           'decision-create',
@@ -1571,16 +1832,13 @@ export async function importPlanningFolder(
               { planId },
               {
                 title: d.title,
-                decisionMarkdown: d.sections.decision || d.body,
-                rationaleMarkdown: d.sections.rationale || undefined,
-                contextMarkdown: d.sections.context || undefined,
+                bodyMarkdown: decisionBody(d),
                 consequencesMarkdown: d.sections.consequences || undefined,
-                verificationMarkdown: d.sections.verification || undefined,
-                status: d.status === 'superseded' ? 'accepted' : d.status,
+                status: importedStatus,
                 provenance: 'imported',
                 sourceRef: decisionSourceRef,
-                number: d.number,
-              }
+              },
+              { verifiedPersonId: input.verifiedPersonId ?? null }
             )
         )
         if (createDecRes.error) {
@@ -1592,12 +1850,13 @@ export async function importPlanningFolder(
           kind: 'decision',
           action: 'created',
           id: createDecRes.data.id,
+          decisionNumber: createDecRes.data.number ?? undefined,
         })
       }
     } else {
       decisionsByNumber.set(d.number, existingDecision.id)
-      const incomingMarkdown = d.sections.decision || d.body
-      const differs = existingDecision.decisionMarkdown !== incomingMarkdown
+      const incomingMarkdown = decisionBody(d)
+      const differs = existingDecision.bodyMarkdown !== incomingMarkdown
       if (differs) {
         const isConflict =
           input.lastImportedAt !== undefined &&
@@ -1608,6 +1867,7 @@ export async function importPlanningFolder(
             kind: 'decision',
             action: 'conflict',
             id: existingDecision.id,
+            decisionNumber: existingDecision.number ?? undefined,
             reason: 'Edited in 876 since the last import.',
           })
         } else if (input.dryRun) {
@@ -1616,6 +1876,7 @@ export async function importPlanningFolder(
             kind: 'decision',
             action: 'updated',
             id: null,
+            decisionNumber: existingDecision.number ?? undefined,
           })
         } else {
           const updateDecRes = await writePlanningFile(
@@ -1624,11 +1885,8 @@ export async function importPlanningFolder(
             () =>
               planService.updateDecision(organizationId, existingDecision.id, {
                 title: d.title,
-                decisionMarkdown: incomingMarkdown,
-                rationaleMarkdown: d.sections.rationale || undefined,
-                contextMarkdown: d.sections.context || undefined,
+                bodyMarkdown: incomingMarkdown,
                 consequencesMarkdown: d.sections.consequences || undefined,
-                verificationMarkdown: d.sections.verification || undefined,
               })
           )
           if (updateDecRes.error) {
@@ -1639,6 +1897,7 @@ export async function importPlanningFolder(
             kind: 'decision',
             action: 'updated',
             id: existingDecision.id,
+            decisionNumber: existingDecision.number ?? undefined,
           })
         }
       } else {
@@ -1647,6 +1906,7 @@ export async function importPlanningFolder(
           kind: 'decision',
           action: 'unchanged',
           id: existingDecision.id,
+          decisionNumber: existingDecision.number ?? undefined,
         })
       }
     }
@@ -1663,14 +1923,29 @@ export async function importPlanningFolder(
             tenantId,
             targetId
           )
-          if (targetDec && targetDec.supersededById !== currentId) {
-            const supersedeRes = await planService.updateDecision(
-              organizationId,
-              targetId,
-              { status: 'superseded', supersededById: currentId }
-            )
-            if (supersedeRes.error) {
-              return { data: null, error: supersedeRes.error }
+          if (targetDec) {
+            // A non-person caller may never set
+            // `accepted` or `superseded`, and a `proposed` target cannot
+            // transition directly to `superseded`. Record `supersededById`
+            // without changing status so the link is preserved pending review.
+            const canSupersede =
+              targetDec.status === 'accepted' &&
+              !(await isDecisionApprovalBlocked())
+            const needsLink = targetDec.supersededById !== currentId
+            if (needsLink || canSupersede) {
+              const supersedeRes = canSupersede
+                ? await planService.updateDecision(
+                    organizationId,
+                    targetId,
+                    { status: 'superseded', supersededById: currentId },
+                    { verifiedPersonId: input.verifiedPersonId ?? null }
+                  )
+                : await planService.updateDecision(organizationId, targetId, {
+                    supersededById: currentId,
+                  })
+              if (supersedeRes.error) {
+                return { data: null, error: supersedeRes.error }
+              }
             }
           }
         }

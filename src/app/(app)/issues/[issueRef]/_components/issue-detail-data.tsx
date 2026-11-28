@@ -24,7 +24,11 @@ import { IssueStatusSelect } from '@/features/projects/components/issue-status-s
 import { RemindersData } from '@/features/projects/components/reminders-data'
 import { IssueRemindMeData } from '@/features/projects/components/issue-remind-me-data'
 import { IssueTracesToData } from '@/features/projects/traces/issue-traces-to-data'
-import { resolveExecutionAttribution } from '@/features/delivery/lib/execution-attribution'
+import {
+  activityAgentLabels,
+  issueEventExecutionId,
+} from '@/features/projects/activity-agent'
+import { loadActivityAgentMap } from '@/features/projects/load-activity-agents'
 import { loadMemberLabels } from '@/features/projects/member-labels'
 import { projects } from '@/lib/clients/projects'
 import { getIssueVisibility } from '@/lib/visibility'
@@ -134,33 +138,11 @@ export async function IssueDetailData({
     timelineEventsPromise,
     releasesPromise,
   ])
-  const executionIds = [
-    ...new Set(
-      (timelineEventsResult?.data?.data ?? [])
-        .filter((event) => event.actorType === 'agent')
-        .map((event) =>
-          typeof event.metadata?.executionId === 'string'
-            ? event.metadata.executionId
-            : event.actorId
-        )
-        .filter((id): id is string => Boolean(id?.startsWith('agex_')))
-    ),
-  ]
-  const executionResults = await Promise.all(
-    executionIds.map((id) => projects.delivery.executions.retrieve(orgId, id))
+  const agentActors = await loadActivityAgentMap(
+    orgId,
+    (timelineEventsResult?.data?.data ?? []).map(issueEventExecutionId)
   )
-  const agentLabels = Object.fromEntries(
-    executionResults.flatMap((result, index) => {
-      if (!result.data || result.error) return []
-      const identity = resolveExecutionAttribution(result.data)
-      return [
-        [
-          executionIds[index],
-          `${identity.model.name} · ${identity.harness.name}`,
-        ],
-      ]
-    })
-  )
+  const agentLabels = activityAgentLabels(agentActors)
   const enrichmentError =
     fieldsResult.error ??
     membersResult.error ??
@@ -400,6 +382,7 @@ export async function IssueDetailData({
                   }
                   events={timelineEventsResult?.data?.data ?? []}
                   agentLabels={agentLabels}
+                  agentActors={agentActors}
                 />
               </div>
               {timelineEventsResult?.error ? (
@@ -624,11 +607,20 @@ async function IssueActivityData({
       />
     )
 
+  const eventList = events.data?.data ?? []
+  const agentActors = await loadActivityAgentMap(
+    orgId,
+    eventList.map(issueEventExecutionId)
+  )
+  const agentLabels = activityAgentLabels(agentActors)
+
   return (
     <div className="space-y-4">
       <IssueActivityTimeline
-        events={events.data?.data ?? []}
+        events={eventList}
         userLabels={members.labels}
+        agentLabels={agentLabels}
+        agentActors={agentActors}
       />
       {events.data?.has_more ? (
         <Link

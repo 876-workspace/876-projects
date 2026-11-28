@@ -3,6 +3,7 @@ import rehypeHighlight from 'rehype-highlight'
 import remarkGfm from 'remark-gfm'
 
 import { DecisionChip } from '@/features/decisions/decision-chip'
+import { GlossaryAnnotatedText } from '@/features/glossary/glossary-annotated-text'
 import { FindingChip } from '@/features/reviews/finding-chip'
 import { remarkFindingMentions } from '@/features/reviews/remark-finding-mentions'
 import { remarkDecisionMentions } from '@/features/decisions/remark-decision-mentions'
@@ -51,6 +52,31 @@ export function Markdown({ content, className }: MarkdownProps) {
         urlTransform={safeUrl}
         components={{
           pre: MarkdownCodeBlock,
+          p: ({ children, ...props }) => (
+            <p {...props}>
+              <GlossaryAnnotatedText>{children}</GlossaryAnnotatedText>
+            </p>
+          ),
+          li: ({ children, ...props }) => (
+            <li {...props}>
+              <GlossaryAnnotatedText>{children}</GlossaryAnnotatedText>
+            </li>
+          ),
+          blockquote: ({ children, ...props }) => (
+            <blockquote {...props}>
+              <GlossaryAnnotatedText>{children}</GlossaryAnnotatedText>
+            </blockquote>
+          ),
+          td: ({ children, ...props }) => (
+            <td {...props}>
+              <GlossaryAnnotatedText>{children}</GlossaryAnnotatedText>
+            </td>
+          ),
+          th: ({ children, ...props }) => (
+            <th {...props}>
+              <GlossaryAnnotatedText>{children}</GlossaryAnnotatedText>
+            </th>
+          ),
           a: ({ href, children, ...props }) => {
             const finding = href ? FINDING_HREF.exec(href) : null
             if (finding) return <FindingChip reference={finding[1]!} />

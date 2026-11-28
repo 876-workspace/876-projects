@@ -1,0 +1,122 @@
+{
+  "project": "INV",
+  "units": [
+    {
+      "unitKey": "endpoint:billing/list-credit-notes",
+      "kind": "endpoint",
+      "title": "List credit notes",
+      "summary": "Return a cursor-paginated list of customer credit notes in the active organization, filtered by status or search query.",
+      "fields": {
+        "sidebarLabel": "List credit notes",
+        "method": "GET",
+        "path": "/api/v1/credit-notes",
+        "auth": "Requires an authenticated organization session with permission to read credit notes and the Credit Notes module enabled.",
+        "permissions": [
+          "credit-notes:read"
+        ],
+        "dataScope": "Returns credit notes belonging only to the authenticated organization.",
+        "params": [
+          {
+            "name": "status",
+            "in": "query",
+            "type": "string",
+            "required": false,
+            "default": "none",
+            "description": "Filter credit notes by one lifecycle status: DRAFT, PENDING_APPROVAL, OPEN, CLOSED, or VOID."
+          },
+          {
+            "name": "q",
+            "in": "query",
+            "type": "string",
+            "required": false,
+            "default": "none",
+            "description": "Search credit notes by document number, customer details, or commercial reason."
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "type": "integer",
+            "required": false,
+            "default": "20",
+            "description": "Maximum number of credit note records to return in one page."
+          },
+          {
+            "name": "starting_after",
+            "in": "query",
+            "type": "string",
+            "required": false,
+            "default": "none",
+            "description": "Opaque cursor pointing to the last credit note ID from the previous page."
+          },
+          {
+            "name": "ending_before",
+            "in": "query",
+            "type": "string",
+            "required": false,
+            "default": "none",
+            "description": "Opaque cursor pointing to the first credit note ID when paging backward."
+          }
+        ],
+        "requestBody": "none",
+        "responses": {
+          "200": "CreditNoteList envelope containing data[], has_more, total_count, and canonical url."
+        },
+        "errors": [
+          "401 auth/unauthenticated — No valid session cookie or bearer token was supplied.",
+          "403 auth/forbidden — The caller lacks credit-notes:read or the Credit Notes module is switched off.",
+          "422 validation/invalid-request — Both starting_after and ending_before cursors were supplied, or status is invalid."
+        ],
+        "sideEffects": [
+          "None. Read-only query."
+        ],
+        "example": "GET /api/v1/credit-notes?status=OPEN&limit=20 returns a 200 list envelope of Open credit notes.",
+        "audience": "public"
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "Send a `GET` request to `/api/v1/credit-notes` using an authenticated organization session. This operation is safe and idempotent."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "Supply at most one cursor parameter (`starting_after` or `ending_before`) per request. Combining both cursors returns HTTP 422."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns HTTP `200` with a paginated `CreditNoteList` wrapped in the standard `{ \"data\": ..., \"error\": null }` envelope. Each entry in `data` is a serialized Credit Note object."
+        },
+        {
+          "heading": "Errors",
+          "markdown": "| HTTP status | Error code | Retryable | When it happens |\n|---|---|---|---|\n| `401` | `auth/unauthenticated` | No | No valid session cookie or bearer token accompanied the request. |\n| `403` | `auth/forbidden` | No | The caller lacks permission to read credit notes or the Credit Notes module is disabled. |\n| `422` | `validation/invalid-request` | No | Both pagination cursors were supplied or status is invalid. |"
+        },
+        {
+          "heading": "Side effects",
+          "markdown": "None. Listing credit notes does not modify any records, balances, or events."
+        },
+        {
+          "heading": "Example",
+          "markdown": "```bash\ncurl -X GET \"https://billing.example.test/api/v1/credit-notes?status=OPEN&limit=20\" \\\n  -H \"Authorization: Bearer <YOUR_SESSION_TOKEN>\"\n```\n\n```json\n{\n  \"data\": {\n    \"object\": \"list\",\n    \"data\": [\n      {\n        \"object\": \"credit_note\",\n        \"id\": \"cn_01J9A4K2M8N5P7Q3R6S9\",\n        \"number\": \"CN-000018\",\n        \"status\": \"OPEN\",\n        \"currency\": \"JMD\",\n        \"totalAmount\": \"1150000\",\n        \"balanceAmount\": \"1150000\"\n      }\n    ],\n    \"has_more\": false,\n    \"total_count\": 1,\n    \"url\": \"/api/v1/credit-notes\"\n  },\n  \"error\": null\n}\n```"
+        },
+        {
+          "heading": "See also",
+          "markdown": "- **The Credit Note object**: Full list of Credit Note attributes and nested structures.\n- **Retrieve a credit note**: Fetch one credit note by ID.\n- **Create a credit note**: Create a Draft or Open credit note."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json"
+        },
+        {
+          "path": "apps/billing-api/src/modules/documents/documents.routes.ts"
+        },
+        {
+          "path": "apps/billing-api/src/modules/documents/credit-notes.docs.ts"
+        },
+        {
+          "path": "apps/billing-api/src/modules/documents/repositories/credit-notes/list.ts"
+        }
+      ],
+      "confidence": "observed"
+    }
+  ]
+}

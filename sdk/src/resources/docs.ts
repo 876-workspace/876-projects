@@ -34,7 +34,7 @@ import { docsCatalogSchema, docsSetMenuSchema } from '../types/docs-catalog.js'
 
 import { request } from '../request.js'
 import type { Runtime } from '../runtime.js'
-import type { RequestOptions } from '../types.js'
+import type { RequestOptions, Result } from '../types.js'
 import {
   docsBulkPagesInputSchema,
   docsBulkPagesResultSchema,
@@ -46,6 +46,10 @@ import {
   docsMergeResultSchema,
   docsNavPageSchema,
   docsPageDetailSchema,
+  docsPageReadRecordSchema,
+  docsPageReadsSummarySchema,
+  docsStopGeneratingInputSchema,
+  docsStopGeneratingResultSchema,
   docsProjectConfigInputSchema,
   docsProjectConfigSchema,
   docsReviewDraftSchema,
@@ -56,6 +60,8 @@ import {
   type DocsMergeInput,
   type DocsProjectConfigInput,
   type DocsPageReadOptions,
+  type DocsStopGeneratingInput,
+  type DocsStopGeneratingResult,
 } from '../types/docs.js'
 
 function root(organizationId: string, projectId: string) {
@@ -555,6 +561,59 @@ export function createDocsResource(runtime: Runtime) {
           signal: options.signal,
         },
         docsMergeResultSchema
+      )
+    },
+    recordPageRead(
+      organizationId: string,
+      projectId: string,
+      pageRef: string,
+      options: RequestOptions = {}
+    ) {
+      return request(
+        runtime,
+        {
+          method: 'POST',
+          path: `${root(organizationId, projectId)}/pages/${encodeURIComponent(pageRef)}/reads`,
+          signal: options.signal,
+        },
+        docsPageReadRecordSchema
+      )
+    },
+    pageReads(
+      organizationId: string,
+      projectId: string,
+      query: { days?: number; pageRef?: string } = {},
+      options: RequestOptions = {}
+    ) {
+      const params = new URLSearchParams()
+      if (query.days !== undefined) params.set('days', String(query.days))
+      if (query.pageRef !== undefined) params.set('pageRef', query.pageRef)
+      const suffix = params.size ? `?${params.toString()}` : ''
+      return request(
+        runtime,
+        {
+          method: 'GET',
+          path: `${root(organizationId, projectId)}/page-reads${suffix}`,
+          signal: options.signal,
+        },
+        docsPageReadsSummarySchema
+      )
+    },
+    stopGenerating(
+      organizationId: string,
+      projectId: string,
+      input: DocsStopGeneratingInput,
+      options: RequestOptions = {}
+    ): Promise<Result<DocsStopGeneratingResult>> {
+      return request(
+        runtime,
+        {
+          method: 'POST',
+          path: `${root(organizationId, projectId)}/page-reads/stop-generating`,
+          body: docsStopGeneratingInputSchema.parse(input),
+          signal: options.signal,
+        },
+        docsStopGeneratingResultSchema
       )
     },
   }

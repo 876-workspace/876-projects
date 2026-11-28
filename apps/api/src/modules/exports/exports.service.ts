@@ -2,6 +2,12 @@ import type { ProjectsError } from '../../http/errors.js'
 import { getLogger } from '../../platform/logger.js'
 import * as issues from '../issues/index.js'
 import { toCsv } from '../reports/index.js'
+import {
+  type AccessibleProjectScope,
+  canReadSharedScope,
+  type KnowledgeActor,
+  readableTeamIdsFor,
+} from '../software/project-access.js'
 import * as time from '../time/index.js'
 import type {
   ExportTimeEntriesQuery,
@@ -12,9 +18,15 @@ const log = getLogger('exports')
 
 const MAX_EXPORT_ROWS = 5000
 
+export type ExportAccessContext = {
+  scope?: AccessibleProjectScope | null
+  actor?: KnowledgeActor | null
+}
+
 export async function buildWorkItemsCsv(
   organizationId: string,
-  query: ExportWorkItemsQuery
+  query: ExportWorkItemsQuery,
+  access: ExportAccessContext = {}
 ): Promise<{ csv: string; count: number } | { error: ProjectsError }> {
   const headers = [
     'identifier',
@@ -29,13 +41,28 @@ export async function buildWorkItemsCsv(
     'updatedAt',
   ]
   const rows: Array<Array<string | number | null>> = []
+  const scope = access.scope
+  const readableTeamIds =
+    scope && !scope.unrestricted
+      ? await readableTeamIdsFor(access.actor)
+      : undefined
+  const idScope =
+    scope && !scope.unrestricted
+      ? {
+          readableProjectIds: [...scope.readableIds],
+          allowUnassignedWorkspace: canReadSharedScope(access.actor),
+        }
+      : null
   let startingAfter: string | undefined
   for (;;) {
-    const result = await issues.list(organizationId, {
+    const issueQuery = {
       ...(query.project ? { project: query.project } : {}),
       limit: 100,
       ...(startingAfter ? { starting_after: startingAfter } : {}),
-    })
+    }
+    const result = idScope
+      ? await issues.list(organizationId, issueQuery, readableTeamIds, idScope)
+      : await issues.list(organizationId, issueQuery)
     if (result.error) return { error: result.error }
     for (const item of result.data.items) {
       rows.push([
@@ -66,8 +93,11 @@ export async function buildWorkItemsCsv(
 
 export async function buildTimeEntriesCsv(
   organizationId: string,
-  query: ExportTimeEntriesQuery
+  query: ExportTimeEntriesQuery,
+  access: ExportAccessContext = {}
 ): Promise<{ csv: string; count: number } | { error: ProjectsError }> {
+  const scope = access.scope
+  const allowUnassigned = canReadSharedScope(access.actor)
   const result = await time.listTimeEntries(organizationId, {
     ...(query.projectId ? { projectId: query.projectId } : {}),
     ...(query.userId ? { userId: query.userId } : {}),
@@ -86,7 +116,15 @@ export async function buildTimeEntriesCsv(
     'billable',
     'note',
   ]
-  const rows = result.data
+  const visibleEntries =
+    scope && !scope.unrestricted
+      ? result.data.filter((entry) =>
+          entry.projectId
+            ? scope.readableIds.has(entry.projectId)
+            : allowUnassigned
+        )
+      : result.data
+  const rows = visibleEntries
     .slice(0, MAX_EXPORT_ROWS)
     .map((entry) => [
       entry.id,

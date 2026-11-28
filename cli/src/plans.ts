@@ -79,6 +79,19 @@ export function formatDateYYYYMMDD(secondsOrMs?: number | null): string {
   return new Date(ms).toISOString().slice(0, 10)
 }
 
+function formatYamlScalar(value: string): string {
+  if (
+    value === '' ||
+    /^(?:true|false|null|~|yes|no|on|off)$/i.test(value) ||
+    /^[+-]?(?:\d+\.?\d*|\.\d+)$/.test(value) ||
+    /^[*&!|>'"%@`,?[\]{}#\-\s]/.test(value) ||
+    /:\s|\s#|[\r\n\t]|:$|\s$/.test(value)
+  ) {
+    return JSON.stringify(value)
+  }
+  return value
+}
+
 export function formatBriefFile(
   brief: {
     key: string
@@ -86,49 +99,142 @@ export function formatBriefFile(
     bodyMarkdown: string
     size?: string | null
     parentSections?: string[] | null
+    scopePaths?: string[] | null
+    forbiddenPaths?: string[] | null
+    dependsOn?: string[] | null
   },
-  parentKey: string | null
+  parentKey: string | null,
+  dependsOnKeys?: readonly string[] | null
 ): string {
   const hasSize = Boolean(brief.size)
   const hasParent = Boolean(parentKey)
   const hasParentSections =
     Array.isArray(brief.parentSections) && brief.parentSections.length > 0
+  const hasScopePaths =
+    Array.isArray(brief.scopePaths) && brief.scopePaths.length > 0
+  const hasForbiddenPaths =
+    Array.isArray(brief.forbiddenPaths) && brief.forbiddenPaths.length > 0
+  const effectiveDependsOn =
+    dependsOnKeys && dependsOnKeys.length > 0
+      ? dependsOnKeys
+      : Array.isArray(brief.dependsOn) && brief.dependsOn.length > 0
+        ? brief.dependsOn
+        : null
+  const hasDependsOn = Boolean(effectiveDependsOn && effectiveDependsOn.length > 0)
+  // Import reads the title from the body's first heading. A Brief whose body
+  // has no matching heading (created through the API) keeps its title in the
+  // front matter so a re-import does not blank or change it (R3-S4).
+  const heading = brief.bodyMarkdown.match(/^#\s+(.+)$/m)
+  const hasTitle = brief.title.trim() !== '' && heading?.[1].trim() !== brief.title.trim()
 
-  if (!hasSize && !hasParent && !hasParentSections) {
+  if (
+    !hasTitle &&
+    !hasSize &&
+    !hasParent &&
+    !hasParentSections &&
+    !hasScopePaths &&
+    !hasForbiddenPaths &&
+    !hasDependsOn
+  ) {
     return brief.bodyMarkdown
   }
 
   const fm: string[] = ['---']
+  if (hasTitle) {
+    fm.push(`title: ${formatYamlScalar(brief.title.trim())}`)
+  }
   if (hasSize) {
     fm.push(`size: ${brief.size}`)
   }
   if (hasParent) {
-    fm.push(`parent: ${parentKey}`)
+    fm.push(`parent: ${formatYamlScalar(parentKey!)}`)
   }
   if (hasParentSections) {
     fm.push('parentSections:')
     for (const sec of brief.parentSections!) {
-      fm.push(`  - ${sec}`)
+      fm.push(`  - ${formatYamlScalar(sec)}`)
+    }
+  }
+  if (hasScopePaths) {
+    fm.push('scopePaths:')
+    for (const scopePath of brief.scopePaths!) {
+      fm.push(`  - ${formatYamlScalar(scopePath)}`)
+    }
+  }
+  if (hasForbiddenPaths) {
+    fm.push('forbiddenPaths:')
+    for (const forbiddenPath of brief.forbiddenPaths!) {
+      fm.push(`  - ${formatYamlScalar(forbiddenPath)}`)
+    }
+  }
+  if (hasDependsOn) {
+    fm.push('dependsOn:')
+    for (const dep of effectiveDependsOn!) {
+      fm.push(`  - ${formatYamlScalar(dep)}`)
     }
   }
   fm.push('---')
 
-  const body = brief.bodyMarkdown.replace(/^\n+/, '')
-  return `${fm.join('\n')}\n\n${body}`
+  // The stored text follows the closing `---` line untouched, so import reads
+  // back exactly what is stored, whatever its leading newlines (R3-S4).
+  return `${fm.join('\n')}\n${brief.bodyMarkdown}`
+}
+
+export function formatBriefNotesFile(
+  briefKey: string,
+  briefTitle: string,
+  notes: readonly {
+    id: string
+    kind: string
+    briefRevision?: number | null
+    createdAt?: number | null
+    resolvedAt?: number | null
+    sourceRef?: string | null
+    bodyMarkdown: string
+  }[]
+): string {
+  const lines: string[] = [
+    `# Notes for ${briefKey}${briefTitle ? ` — ${briefTitle}` : ''}`,
+    '',
+    `Read \`${briefKey}.md\` first.`,
+  ]
+  const chronological = [...notes].reverse()
+  for (const note of chronological) {
+    const datePart = note.createdAt ? `${formatDateYYYYMMDD(note.createdAt)} ` : ''
+    const revPart = note.briefRevision ? ` (r${note.briefRevision})` : ''
+    const resolvedPart = note.resolvedAt ? ' resolved' : ''
+    // Re-importing the folder finds this note again by its id (no path/hash chars).
+    const refPart = ` ref:${note.id}`
+    const body = note.bodyMarkdown.trim()
+    const longestTilde = (body.match(/~+/g) ?? []).reduce(
+      (max, run) => Math.max(max, run.length),
+      0
+    )
+    const fence = '~'.repeat(Math.max(4, longestTilde + 1))
+    lines.push(
+      '',
+      `## ${datePart}[${note.kind}]${revPart}${resolvedPart}${refPart}`,
+      '',
+      // The text sits in one fenced block so headings inside a note never split the file.
+      `${fence}note`,
+      body,
+      fence
+    )
+  }
+  return `${lines.join('\n')}\n`
 }
 
 export function formatDecisionFile(decision: {
   number: number
+  id?: string
   /** The number of the Decision this one replaces; the folder format records one. */
   supersedes?: number | null
   title: string
   status: string
-  contextMarkdown?: string | null
-  decisionMarkdown?: string | null
-  rationaleMarkdown?: string | null
+  category?: string | null
+  bodyMarkdown?: string | null
   alternatives?: unknown
   consequencesMarkdown?: string | null
-  verificationMarkdown?: string | null
   decidedAt?: number | null
   createdAt?: number | null
 }): string {
@@ -138,30 +244,26 @@ export function formatDecisionFile(decision: {
   const fm = [
     '---',
     `id: D${nn}`,
+    ...(decision.id ? [`recordId: ${decision.id}`] : []),
     `status: ${decision.status}`,
     ...(when ? [`date: ${formatDateYYYYMMDD(when)}`] : []),
     ...(decision.supersedes ? [`supersedes: ${decision.supersedes}`] : []),
+    ...(decision.category ? [`category: ${decision.category}`] : []),
     '---',
   ].join('\n')
 
+  const body = decision.bodyMarkdown?.trim() ?? ''
   const sections: string[] = [
     `# D${nn}: ${decision.title}`,
     '',
     '## Status',
     '',
     decision.status,
-    '',
-    '## Context',
-    '',
-    decision.contextMarkdown?.trim() ?? '',
-    '',
-    '## Decision',
-    '',
-    decision.decisionMarkdown?.trim() ?? '',
-    '',
-    '## Rationale',
-    '',
-    decision.rationaleMarkdown?.trim() ?? '',
+    ...(body
+      ? body.startsWith('## ')
+        ? ['', body]
+        : ['', '## Decision', '', body]
+      : []),
   ]
 
   if (
@@ -194,15 +296,6 @@ export function formatDecisionFile(decision: {
       '## Consequences',
       '',
       decision.consequencesMarkdown.trim()
-    )
-  }
-
-  if (decision.verificationMarkdown && decision.verificationMarkdown.trim()) {
-    sections.push(
-      '',
-      '## Verification',
-      '',
-      decision.verificationMarkdown.trim()
     )
   }
 
@@ -603,6 +696,14 @@ export async function plansExportCommand(
     number?: number | null
   }
 
+  const runIdsToInspect: string[] = []
+  const seenRunIds = new Set<string>()
+  const addRunId = (id: string | null | undefined) => {
+    if (!id || seenRunIds.has(id)) return
+    seenRunIds.add(id)
+    runIdsToInspect.push(id)
+  }
+
   let run: RunEntry | null = null
   if (issueRef) {
     const runsRes = await api.projects.delivery.runs.list(
@@ -625,34 +726,139 @@ export async function plansExportCommand(
         (b.number ?? 0) - (a.number ?? 0)
     )
     run = candidateRuns[0] ?? null
+    for (const candidate of candidateRuns) addRunId(candidate.id)
   }
 
-  if (!run && plan.pinnedRuns && plan.pinnedRuns.length > 0) {
-    run = { id: plan.pinnedRuns[plan.pinnedRuns.length - 1]!.id }
+  if (plan.pinnedRuns && plan.pinnedRuns.length > 0) {
+    if (!run) {
+      run = { id: plan.pinnedRuns[plan.pinnedRuns.length - 1]!.id }
+    }
+    for (let i = plan.pinnedRuns.length - 1; i >= 0; i -= 1) {
+      addRunId(plan.pinnedRuns[i]?.id)
+    }
   }
 
-  let briefs: Array<{
+  type ExportBrief = {
     id: string
     key: string
     title: string
     bodyMarkdown: string
+    position?: number | null
     size?: string | null
     parentBriefId?: string | null
     parentSections?: string[] | null
-  }> = []
-  if (run?.id) {
-    const briefsRes = await api.projects.delivery.briefs.list(
-      api.organizationId,
-      run.id
-    )
-    if (briefsRes.error) {
+    scopePaths?: string[] | null
+    forbiddenPaths?: string[] | null
+  }
+  const briefsById = new Map<string, ExportBrief>()
+
+  // Collect every phase's Briefs first so phase-only Briefs (`runId: null`)
+  // and phase Briefs moved across Runs are never dropped (S1).
+  const listPhasesFn = (
+    api.projects.plans as {
+      phases?: {
+        list?: (
+          org: string,
+          project: string,
+          plan: string
+        ) => Promise<{
+          data?: { data?: Array<{ id: string }> } | null
+          error?: { message: string } | null
+        }>
+      }
+    }
+  ).phases?.list
+  const listPhaseBriefsFn = (
+    api.projects.delivery as {
+      phases?: {
+        briefs?: (
+          org: string,
+          phaseId: string
+        ) => Promise<{
+          data?: { data?: ExportBrief[] } | null
+          error?: { message: string } | null
+        }>
+      }
+    }
+  ).phases?.briefs
+  if (listPhasesFn && listPhaseBriefsFn) {
+    const phasesRes = await listPhasesFn(api.organizationId, projectId, planId)
+    if (phasesRes.error) {
       deps.print(
-        `Could not list briefs for run ${run.id}: ${briefsRes.error.message}`
+        `Could not list phases for plan ${planId}: ${phasesRes.error.message}`
       )
       return 1
     }
-    briefs = briefsRes.data?.data ?? []
+    for (const phase of phasesRes.data?.data ?? []) {
+      const phaseBriefsRes = await listPhaseBriefsFn(
+        api.organizationId,
+        phase.id
+      )
+      if (phaseBriefsRes.error) {
+        deps.print(
+          `Could not list briefs for phase ${phase.id}: ${phaseBriefsRes.error.message}`
+        )
+        return 1
+      }
+      for (const brief of phaseBriefsRes.data?.data ?? []) {
+        if (!briefsById.has(brief.id)) briefsById.set(brief.id, brief)
+      }
+    }
   }
+
+  // Also collect Briefs from every Run pinned to this Plan (run-only Briefs
+  // such as 00-shared-rules and any Briefs across multiple Runs).
+  const depsByFromBriefId = new Map<string, Set<string>>()
+  const listDepsFn = (
+    api.projects.delivery as {
+      dependencies?: {
+        list?: (
+          org: string,
+          runId: string
+        ) => Promise<{
+          data?: {
+            data?: Array<{
+              fromType: string
+              fromId: string
+              toType: string
+              toId: string
+            }>
+          } | null
+          error?: { message: string } | null
+        }>
+      }
+    }
+  ).dependencies?.list
+  for (const runIdToRead of runIdsToInspect) {
+    const briefsRes = await api.projects.delivery.briefs.list(
+      api.organizationId,
+      runIdToRead
+    )
+    if (briefsRes.error) {
+      deps.print(
+        `Could not list briefs for run ${runIdToRead}: ${briefsRes.error.message}`
+      )
+      return 1
+    }
+    for (const brief of (briefsRes.data?.data ?? []) as ExportBrief[]) {
+      if (!briefsById.has(brief.id)) briefsById.set(brief.id, brief)
+    }
+    if (listDepsFn) {
+      const depsRes = await listDepsFn(api.organizationId, runIdToRead)
+      if (!depsRes.error) {
+        for (const dep of depsRes.data?.data ?? []) {
+          if (dep.fromType === 'brief' && dep.toType === 'brief') {
+            const set = depsByFromBriefId.get(dep.fromId) ?? new Set<string>()
+            set.add(dep.toId)
+            depsByFromBriefId.set(dep.fromId, set)
+          }
+        }
+      }
+    }
+  }
+  const briefs = [...briefsById.values()].sort(
+    (a, b) => a.key.localeCompare(b.key) || a.id.localeCompare(b.id)
+  )
 
   const decisionsRes = await api.projects.delivery.planDecisions.list(
     api.organizationId,
@@ -690,13 +896,30 @@ export async function plansExportCommand(
     const parentKey = b.parentBriefId
       ? (briefById.get(b.parentBriefId)?.key ?? null)
       : null
-    const content = formatBriefFile(b, parentKey)
+    const dependsOnKeys = [...(depsByFromBriefId.get(b.id) ?? [])]
+      .map((toId) => briefById.get(toId)?.key ?? null)
+      .filter((key): key is string => Boolean(key))
+      .sort()
+    const content = formatBriefFile(b, parentKey, dependsOnKeys)
     filesToWrite.push({
       path: `briefs/${b.key}.md`,
       content,
       kind: 'brief',
       id: b.id,
     })
+    const notesRes = await api.projects.delivery.briefs.notes.list(
+      api.organizationId,
+      b.id,
+      { limit: 500 }
+    )
+    if (!notesRes.error && notesRes.data.data.length > 0) {
+      filesToWrite.push({
+        path: `briefs/${b.key}.notes.md`,
+        content: formatBriefNotesFile(b.key, b.title, notesRes.data.data),
+        kind: 'note',
+        id: b.id,
+      })
+    }
   }
 
   const numberById = new Map(decisions.map((d) => [d.id, d.number]))

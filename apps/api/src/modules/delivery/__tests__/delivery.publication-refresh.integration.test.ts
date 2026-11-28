@@ -179,7 +179,7 @@ describe.runIf(process.env.PROJECTS_DELIVERY_DB_TESTS === '1')(
           kind: 'implementation',
           scopePaths: [],
           forbiddenPaths: [],
-          status: 'in-progress',
+          status: 'running',
           createdAt: at,
           updatedAt: at,
         },
@@ -492,7 +492,7 @@ describe.runIf(process.env.PROJECTS_DELIVERY_DB_TESTS === '1')(
       })
       expect(exposures3Gemini).toHaveLength(1)
       expect(exposures3Gemini[0]!.revisionId).toBe(r1Id)
-      expect(exposures3Gemini[0]!.boundary).toBe('projects_context')
+      expect(exposures3Gemini[0]!.boundary).toBe('brief_context')
       expect(exposures3Gemini[0]!.event).toBe('resolved')
 
       const exposures3Claude = await prisma.guidanceExposure.findMany({

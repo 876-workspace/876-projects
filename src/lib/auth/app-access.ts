@@ -19,6 +19,12 @@ export const APP_ASSIGN_PERMISSION = 'apps:assign'
 /** The organization permission that authorizes reading the member roster. */
 export const MEMBERS_READ_PERMISSION = 'members:read'
 
+/** The organization permission that authorizes inviting new members. */
+export const MEMBERS_INVITE_PERMISSION = 'members:invite'
+
+/** The organization permission that authorizes changing roles or removing members. */
+export const MEMBERS_MANAGE_PERMISSION = 'members:manage'
+
 /**
  * The result of resolving the acting member.
  *
@@ -45,6 +51,8 @@ export const resolveCrmAccessViewer = cache(
     organizationId: string
   ): Promise<CrmAccessResult> {
     const workspace = await getWorkspace()
+    if (!workspace.members?.retrieveMe)
+      return { status: 'unavailable', code: 'platform/unavailable' }
     const result = await workspace.members.retrieveMe(organizationId)
 
     if (result.error || !result.data)
@@ -62,6 +70,8 @@ export const resolveCrmAccessViewer = cache(
         permissions,
         canReadMembers: permissions.includes(MEMBERS_READ_PERMISSION),
         canManageAppAccess: permissions.includes(APP_ASSIGN_PERMISSION),
+        canInviteMembers: permissions.includes(MEMBERS_INVITE_PERMISSION),
+        canManageMembers: permissions.includes(MEMBERS_MANAGE_PERMISSION),
       },
     }
   }
@@ -127,4 +137,66 @@ export async function requireAppAccessManager(
     }
 
   return { viewer: result.viewer, response: null }
+}
+
+async function requireOrgViewerPermission(
+  organizationId: string,
+  check: (viewer: CrmAccessViewer) => boolean,
+  deniedMessage: string
+): Promise<
+  | { viewer: CrmAccessViewer; response: null }
+  | { viewer: null; response: Response }
+> {
+  const result = await resolveCrmAccessViewer(organizationId)
+  if (result.status === 'unavailable')
+    return {
+      viewer: null,
+      response: Response.json(
+        {
+          data: null,
+          error: {
+            code: 'projects/access-unavailable',
+            message: 'Access could not be verified. Try again.',
+          },
+        },
+        { status: 503 }
+      ),
+    }
+
+  if (!check(result.viewer))
+    return {
+      viewer: null,
+      response: Response.json(
+        {
+          data: null,
+          error: {
+            code: 'projects/forbidden',
+            message: deniedMessage,
+          },
+        },
+        { status: 403 }
+      ),
+    }
+
+  return { viewer: result.viewer, response: null }
+}
+
+export function requireMembersInviteAccess(organizationId: string) {
+  return requireOrgViewerPermission(
+    organizationId,
+    (viewer) =>
+      viewer.canInviteMembers === true ||
+      viewer.permissions.includes(MEMBERS_INVITE_PERMISSION),
+    'You do not have permission to invite people.'
+  )
+}
+
+export function requireMembersManageAccess(organizationId: string) {
+  return requireOrgViewerPermission(
+    organizationId,
+    (viewer) =>
+      viewer.canManageMembers === true ||
+      viewer.permissions.includes(MEMBERS_MANAGE_PERMISSION),
+    'You do not have permission to manage organization members.'
+  )
 }

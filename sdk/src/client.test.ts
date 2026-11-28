@@ -175,6 +175,7 @@ describe('client / runtime', () => {
       'issueRelations',
       'issueTemplates',
       'issues',
+      'knowledge',
       'labels',
       'layouts',
       'modules',

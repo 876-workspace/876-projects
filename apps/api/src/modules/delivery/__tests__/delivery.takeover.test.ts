@@ -1,14 +1,16 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 /**
- * Takeover regression: worker A stops on a usage limit, a successor Brief in a
- * NEW Run continues the same phase, and everything it needs is read back from
- * stored records (Decision, checkpoint note, A's attempt, current Brief).
+ * Takeover regression (D06): worker A stops on a usage limit, and a retry
+ * attempt in a NEW Run continues the SAME phase Brief (with optional child
+ * splits), reading everything it needs back from stored records (Decision,
+ * checkpoint note, A's attempt, current phase root Brief).
  */
 
 type Row = Record<string, unknown> & { id: string }
 const store = vi.hoisted(() => ({
   briefs: [] as Row[],
+  activeBriefs: [] as Row[],
   decisions: [] as Row[],
   notes: [] as Row[],
   executions: [] as Row[],
@@ -135,10 +137,20 @@ vi.mock('../delivery.repository.js', () => ({
   listDecisionsByRun: async () => [],
   listDependenciesByRun: async () => [],
   listCriteriaByIssue: async () => [],
-  listActiveProjectBriefs: async () => [],
-  listProjectBriefLineage: async () => [],
+  listActiveProjectBriefs: async () => store.activeBriefs ?? [],
+  listProjectBriefParentEdges: async () =>
+    (store.activeBriefs ?? []).map((b) => ({
+      id: b.id,
+      parentBriefId: (b.parentBriefId as string | null) ?? null,
+    })),
   listChecksByRun: async () => [],
   listBriefAttemptSummaries: async () => [],
+  listBriefRevisions: async () => [],
+  retrieveBriefRevision: async () => null,
+  listBriefNotes: async () => [],
+  listResumeNotes: async () => [],
+  listBriefExecutions: async () => [],
+  retrieveLatestReport: async () => null,
   listReferencesToTarget: async () => [],
   listDecisionsByScope: async () => [],
   retrieveDecision: async (_t: string, id: string) =>
@@ -184,7 +196,7 @@ function brief(
     forbiddenPaths: [],
     recommendedCapability: null,
     position: 0,
-    predecessorBriefId: null,
+    currentRevision: 1,
     createdAt: BigInt(createdAt),
     ...extra,
   }
@@ -203,8 +215,7 @@ function decision(
     runId: null,
     planId: 'plan_1',
     phaseId: 'pphase_1',
-    decisionMarkdown: `Rule ${id}`,
-    rationaleMarkdown: '',
+    bodyMarkdown: `Rule ${id}`,
     createdAt: 1n,
     ...extra,
   }
@@ -212,8 +223,11 @@ function decision(
 
 beforeEach(() => {
   store.briefs = [
-    brief('brief_a', 'run_a', 100, { status: 'superseded' }),
-    brief('brief_b', 'run_b', 200, { predecessorBriefId: 'brief_a' }),
+    brief('brief_child', 'run_a', 100, {
+      status: 'failed',
+      parentBriefId: 'brief_b',
+    }),
+    brief('brief_b', 'run_b', 200, { parentBriefId: null }),
   ]
   store.decisions = [
     decision('dec_proposed', 'proposed', { id: 'dec_proposed', createdAt: 5n }),
@@ -300,17 +314,17 @@ describe('takeover after a usage limit', () => {
     expect(section.progress).toEqual({
       briefs: 2,
       completed: 0,
-      failed: 0,
+      failed: 1,
       open: 1,
     })
   })
 
-  it('computes phase progress counts for completed, failed, running and superseded Briefs', async () => {
+  it('computes phase progress counts for completed, failed, running and canceled Briefs', async () => {
     store.briefs = [
       brief('brief_completed', 'run_1', 100, { status: 'completed' }),
       brief('brief_failed', 'run_1', 200, { status: 'failed' }),
       brief('brief_running', 'run_1', 300, { status: 'running' }),
-      brief('brief_superseded', 'run_1', 400, { status: 'superseded' }),
+      brief('brief_canceled', 'run_1', 400, { status: 'canceled' }),
     ]
     const result = await getBriefContext('org', 'brief_running')
     expect(result.error).toBeNull()
@@ -363,5 +377,67 @@ describe('takeover after a usage limit', () => {
     expect(
       second.data!.recentChanges.filter((c) => c.endedAt === null)
     ).toHaveLength(1)
+  })
+
+  it('excludes sibling and grandchild Briefs from work-context overlap warnings while warning on unrelated Briefs (Item 18)', async () => {
+    store.activeBriefs = [
+      {
+        id: 'brief_b',
+        key: '05-root',
+        title: 'Root',
+        status: 'running',
+        closedAt: null,
+        phaseId: 'pphase_1',
+        parentBriefId: null,
+        scopePaths: ['apps/api/src/modules/delivery'],
+        forbiddenPaths: [],
+        phase: { number: 1 },
+      },
+      {
+        id: 'brief_child_1',
+        key: '05a-child',
+        title: 'Child 1',
+        status: 'running',
+        closedAt: null,
+        phaseId: 'pphase_1',
+        parentBriefId: 'brief_b',
+        scopePaths: ['apps/api/src/modules/delivery'],
+        forbiddenPaths: [],
+        phase: { number: 1 },
+      },
+      {
+        id: 'brief_grandchild',
+        key: '05a1-grandchild',
+        title: 'Grandchild',
+        status: 'running',
+        closedAt: null,
+        phaseId: 'pphase_1',
+        parentBriefId: 'brief_child_1',
+        scopePaths: ['apps/api/src/modules/delivery'],
+        forbiddenPaths: [],
+        phase: { number: 1 },
+      },
+      {
+        id: 'brief_unrelated',
+        key: '06-unrelated',
+        title: 'Unrelated',
+        status: 'running',
+        closedAt: null,
+        phaseId: 'phase_2',
+        parentBriefId: null,
+        scopePaths: ['apps/api/src/modules/delivery/delivery.plan-service.ts'],
+        forbiddenPaths: [],
+        phase: { number: 2 },
+      },
+    ]
+    try {
+      const ctx = await getWorkContext('org', { planId: 'plan_1' })
+      expect(ctx.error).toBeNull()
+      expect(ctx.data!.phases[0]!.overlaps.map((w) => w.briefId)).toEqual([
+        'brief_unrelated',
+      ])
+    } finally {
+      store.activeBriefs = []
+    }
   })
 })

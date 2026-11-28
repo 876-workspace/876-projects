@@ -192,6 +192,7 @@ async function putSource(
     },
     create: {
       id: generateId('teamMembershipSource'),
+      tenantId: member.tenantId,
       teamMembershipId: member.id,
       sourceType: 'direct',
       sourceId: '',
@@ -274,6 +275,7 @@ async function syncHierarchyRequirements(
       },
       create: {
         id: generateId('teamMembershipSource'),
+        tenantId: member.tenantId,
         teamMembershipId: member.id,
         sourceType: 'child_team_requirement',
         sourceId: childTeamId,
@@ -562,7 +564,6 @@ function assertAccessModeAvailable(
 ) {
   if (mode === 'open') return
   if (
-    !flags.has('projects_team_access_enforcement') ||
     !flags.has('projects_issue_team_required') ||
     (mode === 'closed' && !flags.has('projects_closed_teams')) ||
     (mode === 'private' && !flags.has('projects_private_teams'))
@@ -1379,6 +1380,7 @@ async function applyGroupSnapshot(
       },
       create: {
         id: generateId('teamMembershipSource'),
+        tenantId: teamMembership.tenantId,
         teamMembershipId: teamMembership.id,
         sourceType: 'org_group',
         sourceId: groupId,
@@ -1764,6 +1766,7 @@ export async function unbindGroup(
           await tx.teamMembershipSource.create({
             data: {
               id: generateId('teamMembershipSource'),
+              tenantId: membership.tenantId,
               teamMembershipId: membership.id,
               sourceType: 'direct',
               sourceId: '',

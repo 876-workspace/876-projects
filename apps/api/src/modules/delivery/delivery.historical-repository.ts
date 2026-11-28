@@ -1,4 +1,4 @@
-import { randomUUID } from 'node:crypto'
+import { uuidv7Hex } from '@876/projects/shared/core/lib/id/index'
 import type { z } from 'zod'
 import { prisma } from '../../db/index.js'
 import type { historicalReconciliationSchema } from './delivery.historical.js'
@@ -26,7 +26,7 @@ export async function finalizeHistoricalRun(
     const now = BigInt(Math.floor(Date.now() / 1000))
     await tx.historicalRunReconciliation.create({
       data: {
-        id: `histrec_${randomUUID().replaceAll('-', '')}`,
+        id: `histrec_${uuidv7Hex()}`,
         tenantId,
         runId,
         reconciliationBasis: input.reconciliationBasis,

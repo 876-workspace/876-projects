@@ -1,13 +1,26 @@
 import { execFile } from 'node:child_process'
+import { existsSync } from 'node:fs'
 import { mkdir, rm, writeFile } from 'node:fs/promises'
+import { userInfo } from 'node:os'
 import { dirname, join } from 'node:path'
 import { promisify } from 'node:util'
+
+import { SESSION_ENV_NAMES } from '@876/projects/agent-daemon'
 
 const run = promisify(execFile)
 
 export type ServiceRunner = (file: string, args: string[]) => Promise<void>
 export const execRunner: ServiceRunner = async (file, args) => {
-  await run(file, args, { timeout: 15_000 })
+  const uid = process.getuid?.()
+  const runtimeDir =
+    process.env.XDG_RUNTIME_DIR ??
+    (uid !== undefined && existsSync(`/run/user/${uid}`)
+      ? `/run/user/${uid}`
+      : undefined)
+  const env = runtimeDir
+    ? { ...process.env, XDG_RUNTIME_DIR: runtimeDir }
+    : process.env
+  await run(file, args, { timeout: 15_000, env })
 }
 
 export const SYSTEMD_UNIT = 'eight76-daemon.service'
@@ -29,8 +42,13 @@ Description=876 agent daemon
 [Service]
 ExecStart=${input.node} ${input.daemonEntry}
 Environment=PATH=${input.path}
-Restart=on-failure
+# A service never keeps the variables of whichever session installed or imported them.
+# Names only: systemd cannot unset by prefix, so the daemon also drops CLAUDE_CODE_* (except host deployment settings) and PROJECTS_WORKER_* on start.
+UnsetEnvironment=${SESSION_ENV_NAMES.join(' ')}
+Restart=always
 RestartSec=5
+# Workers run in their own scopes; stopping or losing the daemon leaves them running.
+KillMode=process
 OOMScoreAdjust=-500
 
 [Install]
@@ -52,7 +70,7 @@ export function launchdPlist(input: {
   <array><string>${input.node}</string><string>${input.daemonEntry}</string></array>
   <key>EnvironmentVariables</key><dict><key>PATH</key><string>${input.path}</string></dict>
   <key>RunAtLoad</key><true/>
-  <key>KeepAlive</key><dict><key>SuccessfulExit</key><false/></dict>
+  <key>KeepAlive</key><true/>
 </dict>
 </plist>
 `
@@ -66,6 +84,7 @@ export async function installService(input: {
   daemonEntry: string
   path: string
   uid: number
+  username?: string
   runner?: ServiceRunner
 }): Promise<string> {
   const runner = input.runner ?? execRunner
@@ -81,6 +100,21 @@ export async function installService(input: {
   await writeFile(file, systemdUnit(input))
   await runner('systemctl', ['--user', 'daemon-reload'])
   await runner('systemctl', ['--user', 'enable', '--now', SYSTEMD_UNIT])
+  // Enable user lingering so systemd --user keeps the daemon alive after the
+  // starting SSH/login session disconnects. Best-effort for environments without logind.
+  const user =
+    input.username ??
+    (() => {
+      try {
+        return userInfo().username
+      } catch {
+        return undefined
+      }
+    })()
+  await runner(
+    'loginctl',
+    user ? ['enable-linger', user] : ['enable-linger']
+  ).catch(() => undefined)
   return file
 }
 

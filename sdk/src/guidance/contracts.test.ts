@@ -11,6 +11,11 @@ import {
 } from './contracts.js'
 import { systemGuidanceSeed } from './seed.js'
 import {
+  AGENT_INSTRUCTIONS,
+  ORCHESTRATOR_INSTRUCTIONS,
+  WORKER_INSTRUCTIONS,
+} from './agent-instructions.js'
+import {
   briefKindSchema,
   reportContract,
   type BriefKind,
@@ -133,18 +138,13 @@ None.
   it("renderTemplateBody(findTemplate('decision')!) equals an exact expected string", () => {
     const expected = `# Decision
 
-A Decision records one choice: why it was needed, what was chosen, why, what was rejected and what follows from it. Cite it instead of repeating it.
+A Decision records one hard-to-reverse choice as a title and one short paragraph of one to three sentences (context, choice and reason), written only when the choice is hard to reverse, surprising without context and had a real trade-off. Cite it instead of repeating it.
 
 Sections, in order. Use headings that fit the work; the information must be there.
 
-- **Status** (required): Proposed, accepted, rejected or superseded, with who decided and when.
-- **Context** (required): The problem, evidence and constraints that made a choice necessary.
-- **Decision** (required): What was chosen, stated so it can be checked.
-- **Rationale** (required): Why this option over the others.
-- **Alternatives considered** (recommended): Each rejected option and why it was rejected.
-- **Consequences** (recommended): What changes because of this choice, including costs and limits.
-- **Verification** (optional): How to check that the work follows this Decision.
-- **Related resources** (optional): Plans, Briefs, Issues, docs and code this Decision governs.`
+- **Decision** (required): One short paragraph of one to three sentences: the situation, what was chosen (stated so it can be checked), and why. Omit boilerplate headings.
+- **Considered options** (optional): Only when an option was close enough that someone might propose it again: each option and why it was not chosen.
+- **Consequences** (optional): Only when there is a concrete cost, limit or follow-up nobody would guess from the decision itself.`
 
     expect(renderTemplateBody(findTemplate('decision')!)).toBe(expected)
   })
@@ -533,6 +533,27 @@ none.
 `
     expect(evaluateReport(completeReportWithoutDocs, 'implementation')).toEqual(
       []
+    )
+  })
+
+  it('uses one-Brief revision wording instead of stale "Create a new Brief" guidance (Nit 2)', () => {
+    const stalePattern = /create a new brief only when the assignment itself changes/i
+    expect(AGENT_INSTRUCTIONS).not.toMatch(stalePattern)
+    expect(WORKER_INSTRUCTIONS).not.toMatch(stalePattern)
+    expect(ORCHESTRATOR_INSTRUCTIONS).not.toMatch(stalePattern)
+    expect(ORCHESTRATOR_INSTRUCTIONS).toContain(
+      'Edit the Brief to create a new revision when the assignment changes'
+    )
+    for (const entry of systemGuidanceSeed) {
+      expect(entry.revision.bodyMarkdown, entry.artifact.slug).not.toMatch(
+        stalePattern
+      )
+    }
+    const orchDefaults = systemGuidanceSeed.find(
+      (entry) => entry.artifact.slug === 'projects/orchestrator-defaults'
+    )
+    expect(orchDefaults?.revision.bodyMarkdown).toContain(
+      'Edit the Brief to create a new revision when the assignment changes'
     )
   })
 })

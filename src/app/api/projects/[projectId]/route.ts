@@ -16,6 +16,7 @@ const bodySchema = z
     name: z.string().trim().min(1).max(200).optional(),
     description: z.string().max(20000).nullable().optional(),
     leadUserId: z.string().min(1).nullable().optional(),
+    visibility: z.enum(['organization', 'private']).optional(),
     status: z.enum(PROJECT_STATUSES).optional(),
     priority: z.enum(['none', 'low', 'medium', 'high', 'urgent']).optional(),
     startDate: seconds.optional(),

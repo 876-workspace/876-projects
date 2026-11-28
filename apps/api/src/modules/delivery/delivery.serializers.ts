@@ -9,6 +9,7 @@ import {
   executionSchema,
   runDocumentationEvidenceSchema,
   decisionAlternativesSchema,
+  decisionCategorySchema,
   cleanupReceiptSchema,
   type CleanupReceipt,
   type DataLevel,
@@ -16,6 +17,7 @@ import {
   type ExecutionReport,
   type ExecutionReportSummary,
 } from '@876/projects/contracts'
+import { formatProjectDecisionNumber } from '@876/projects/decision-mentions'
 import { runLifecycleCapabilities } from './delivery.lifecycle.js'
 import type {
   ExecutionReportRow,
@@ -171,21 +173,19 @@ export type BriefRow = {
   kind?: string
   id: string
   tenantId: string
-  runId: string
+  runId: string | null
   phaseId?: string | null
   stepId: string | null
   key: string
   title: string
   bodyMarkdown: string
   objective: string | null
-  predecessorBriefId: string | null
-  lineageKind: string | null
-  continuationReason: string | null
+  currentRevision?: number
   issuedAt: DbTime | null
   closedAt: DbTime | null
   authorExecutionId: string | null
   authorUserId: string | null
-  _count?: { successors: number; executions: number }
+  _count?: { executions: number }
   status: string
   scopePaths: string[]
   forbiddenPaths: string[]
@@ -224,12 +224,10 @@ export type DecisionRow = {
   kind: string
   createdByUserId: string | null
   createdByExecutionId: string | null
-  decisionMarkdown: string
-  rationaleMarkdown: string
-  contextMarkdown?: string
+  bodyMarkdown: string
+  category?: string | null
   alternatives?: unknown
   consequencesMarkdown?: string
-  verificationMarkdown?: string
   status: string
   supersededById: string | null
   decidedAt?: DbTime | null
@@ -237,6 +235,13 @@ export type DecisionRow = {
   decidedByExecutionId?: string | null
   provenance?: string
   sourceRef?: string | null
+  knowledgeSource?: {
+    id: string
+    repositoryId: string
+    path: string
+    commit: string | null
+    state: string
+  } | null
   currentRevision?: number
   createdAt: DbTime
   updatedAt: DbTime
@@ -251,7 +256,8 @@ export type ExecutionRow = {
   assignedIssueId?: string | null
   stepId: string | null
   briefId: string | null
-  briefContentHash?: string | null
+  briefRevisionId?: string | null
+  briefRevision?: { revision: number } | number | null
   parentExecutionId: string | null
   delegationDepth?: number
   harnessSessionId: string | null
@@ -444,21 +450,18 @@ export type SerializedBrief = {
   object: 'projects.brief'
   id: string
   tenantId: string
-  runId: string
+  runId: string | null
   phaseId: string | null
   stepId: string | null
   key: string
   title: string
   bodyMarkdown: string
   objective: string | null
-  predecessorBriefId: string | null
-  lineageKind: 'continuation' | 'follow-up' | 'replacement' | null
-  continuationReason: string | null
+  currentRevision: number
   issuedAt: number | null
   closedAt: number | null
   authorExecutionId: string | null
   authorUserId: string | null
-  successorCount: number
   executionCount: number
   status: string
   scopePaths: string[]
@@ -521,8 +524,7 @@ export type SerializedDecision = {
   kind: string
   createdByUserId: string | null
   createdByExecutionId: string | null
-  decisionMarkdown: string
-  rationaleMarkdown: string
+  bodyMarkdown: string
   status: string
   supersededById: string | null
   createdAt: number
@@ -531,15 +533,21 @@ export type SerializedDecision = {
   number: number | null
   displayId: string | null
   planKey: string | null
-  contextMarkdown: string
+  category: 'architecture' | 'domain' | 'product' | 'operations' | 'implementation' | null
   alternatives: { option: string; reason: string }[]
   consequencesMarkdown: string
-  verificationMarkdown: string
   decidedAt: number | null
   decidedByUserId: string | null
   decidedByExecutionId: string | null
   provenance: string
   sourceRef: string | null
+  knowledgeSource?: {
+    id: string
+    repositoryId: string
+    path: string
+    commit: string | null
+    state: 'current' | 'changed' | 'missing' | 'conflict'
+  } | null
   currentRevision: number
 }
 
@@ -723,14 +731,11 @@ export function serializeBrief(row: BriefRow): SerializedBrief {
     title: row.title,
     bodyMarkdown: row.bodyMarkdown,
     objective: row.objective ?? null,
-    predecessorBriefId: row.predecessorBriefId ?? null,
-    lineageKind: (row.lineageKind as SerializedBrief['lineageKind']) ?? null,
-    continuationReason: row.continuationReason ?? null,
+    currentRevision: row.currentRevision ?? 1,
     issuedAt: nullableFromDbUnixSeconds(row.issuedAt),
     closedAt: nullableFromDbUnixSeconds(row.closedAt),
     authorExecutionId: row.authorExecutionId ?? null,
     authorUserId: row.authorUserId ?? null,
-    successorCount: row._count?.successors ?? 0,
     executionCount: row._count?.executions ?? 0,
     status: row.status,
     scopePaths: [...row.scopePaths],
@@ -775,8 +780,7 @@ export function serializeDecision(row: DecisionRow): SerializedDecision {
     kind: row.kind ?? 'decision',
     createdByUserId: row.createdByUserId ?? null,
     createdByExecutionId: row.createdByExecutionId ?? null,
-    decisionMarkdown: row.decisionMarkdown,
-    rationaleMarkdown: row.rationaleMarkdown,
+    bodyMarkdown: row.bodyMarkdown,
     status: row.status,
     supersededById: row.supersededById,
     createdAt: fromDbUnixSeconds(row.createdAt),
@@ -784,14 +788,11 @@ export function serializeDecision(row: DecisionRow): SerializedDecision {
     projectId: row.projectId ?? null,
     number: row.number ?? null,
     displayId:
-      row.number === null || row.number === undefined
-        ? null
-        : `D${String(row.number).padStart(2, '0')}`,
+      row.number == null ? null : formatProjectDecisionNumber(row.number),
     planKey: row.plan?.key ?? null,
-    contextMarkdown: row.contextMarkdown ?? '',
+    category: decisionCategorySchema.nullable().catch(null).parse(row.category ?? null),
     alternatives: decisionAlternativesSchema.catch([]).parse(row.alternatives),
     consequencesMarkdown: row.consequencesMarkdown ?? '',
-    verificationMarkdown: row.verificationMarkdown ?? '',
     decidedAt:
       row.decidedAt === null || row.decidedAt === undefined
         ? null
@@ -800,13 +801,100 @@ export function serializeDecision(row: DecisionRow): SerializedDecision {
     decidedByExecutionId: row.decidedByExecutionId ?? null,
     provenance: row.provenance ?? 'native',
     sourceRef: row.sourceRef ?? null,
+    ...(row.knowledgeSource !== undefined
+      ? {
+          knowledgeSource: row.knowledgeSource
+            ? {
+                id: row.knowledgeSource.id,
+                repositoryId: row.knowledgeSource.repositoryId,
+                path: row.knowledgeSource.path,
+                commit: row.knowledgeSource.commit,
+                state: row.knowledgeSource.state as
+                  | 'current'
+                  | 'changed'
+                  | 'missing'
+                  | 'conflict',
+              }
+            : null,
+        }
+      : {}),
     currentRevision: row.currentRevision ?? 1,
   }
 }
 
+export type BriefRevisionRow = {
+  id: string
+  tenantId: string
+  briefId: string
+  revision: number
+  title: string
+  objective: string | null
+  bodyMarkdown: string
+  scopePaths: string[]
+  forbiddenPaths: string[]
+  snapshot: unknown
+  note: string | null
+  authorUserId: string | null
+  authorExecutionId: string | null
+  createdAt: DbTime
+}
+
+export type SerializedBriefRevision = {
+  object: 'projects.brief-revision'
+  id: string
+  tenantId: string
+  briefId: string
+  revision: number
+  title: string
+  objective: string | null
+  bodyMarkdown: string
+  scopePaths: string[]
+  forbiddenPaths: string[]
+  snapshot: Record<string, unknown> | null
+  note: string | null
+  authorUserId: string | null
+  authorExecutionId: string | null
+  createdAt: number
+}
+
+export function serializeBriefRevision(
+  row: BriefRevisionRow
+): SerializedBriefRevision {
+  return {
+    object: 'projects.brief-revision',
+    id: row.id,
+    tenantId: row.tenantId,
+    briefId: row.briefId,
+    revision: row.revision,
+    title: row.title,
+    objective: row.objective,
+    bodyMarkdown: row.bodyMarkdown,
+    scopePaths: [...row.scopePaths],
+    forbiddenPaths: [...row.forbiddenPaths],
+    snapshot:
+      row.snapshot &&
+      typeof row.snapshot === 'object' &&
+      !Array.isArray(row.snapshot)
+        ? (row.snapshot as Record<string, unknown>)
+        : null,
+    note: row.note,
+    authorUserId: row.authorUserId,
+    authorExecutionId: row.authorExecutionId,
+    createdAt: fromDbUnixSeconds(row.createdAt),
+  }
+}
+
 export function serializeExecution(row: ExecutionRow): SerializedExecution {
+  const briefRevision =
+    typeof row.briefRevision === 'number'
+      ? row.briefRevision
+      : row.briefRevision && typeof row.briefRevision === 'object'
+        ? row.briefRevision.revision
+        : null
   return executionSchema.parse({
     ...row,
+    briefRevisionId: row.briefRevisionId ?? null,
+    briefRevision,
     object: 'projects.execution',
     startedAt: nullableFromDbUnixSeconds(row.startedAt),
     finishedAt: nullableFromDbUnixSeconds(row.finishedAt),

@@ -796,6 +796,79 @@ export function registerPlanningTools(
       })
     })
   )
+  const requireBlockerResolveCapability = () => {
+    const byDocs = requireWriteCapability(config, 'documentation.manage')
+    if (!byDocs) return null
+    const byDelegate = requireWriteCapability(config, 'execution.delegate')
+    if (!byDelegate) return null
+    return byDocs
+  }
+  server.registerTool(
+    'phase_note.resolve',
+    {
+      description:
+        'Mark a blocker note on a Plan phase resolved, so the next agent no longer sees it as open. Only blockers can be resolved.',
+      inputSchema: item.extend({
+        phaseId: z.string().trim().min(1).describe('Existing phase ID.'),
+        noteId: z
+          .string()
+          .trim()
+          .min(1)
+          .describe('The blocker note to resolve.'),
+      }),
+      outputSchema: z.object({
+        note: z.object({ id: z.string(), resolved: z.literal(true) }),
+      }),
+      annotations: write,
+    },
+    withToolErrorBoundary(async (args) => {
+      const authz = requireBlockerResolveCapability()
+      if (authz) return authz
+      const result = await client.plans.phases.resolveNote(
+        config.organizationId,
+        args.projectId,
+        args.planId,
+        args.phaseId,
+        args.noteId
+      )
+      if (result.error) return toolError(result.error)
+      return toolSuccess(`Blocker ${result.data.id} resolved.`, {
+        note: result.data,
+      })
+    })
+  )
+  server.registerTool(
+    'brief_note.resolve',
+    {
+      description:
+        'Mark a blocker note on a Brief resolved, so the next agent no longer sees it as open. Only blockers can be resolved.',
+      inputSchema: z.strictObject({
+        briefId: z.string().trim().min(1).describe('Existing Brief ID.'),
+        noteId: z
+          .string()
+          .trim()
+          .min(1)
+          .describe('The blocker note to resolve.'),
+      }),
+      outputSchema: z.object({
+        note: z.object({ id: z.string(), resolved: z.literal(true) }),
+      }),
+      annotations: write,
+    },
+    withToolErrorBoundary(async (args) => {
+      const authz = requireBlockerResolveCapability()
+      if (authz) return authz
+      const result = await client.delivery.briefs.notes.resolve(
+        config.organizationId,
+        args.briefId,
+        args.noteId
+      )
+      if (result.error) return toolError(result.error)
+      return toolSuccess(`Blocker ${result.data.id} resolved.`, {
+        note: result.data,
+      })
+    })
+  )
   server.registerTool(
     'phase_note.list',
     {

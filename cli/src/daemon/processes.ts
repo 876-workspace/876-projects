@@ -3,9 +3,16 @@ import { closeSync, openSync } from 'node:fs'
 import { mkdir, readdir, readFile, rm, stat } from 'node:fs/promises'
 import { join } from 'node:path'
 
+import {
+  detectScopeSupport,
+  scopedUnitCommand,
+  type ScopeSupport,
+} from '@876/projects/agent-daemon'
 import { processStartTime } from '@876/projects/agent-lineage'
 
 import { buildChildEnv } from './child-env.js'
+
+export { detectScopeSupport, type ScopeSupport }
 
 export const RUN_LOGS_KEPT = 20
 export const KILL_GRACE_MS = 10_000
@@ -19,6 +26,18 @@ export function managedCommand(command: string[], platform = process.platform) {
   return platform === 'linux'
     ? ['/bin/sh', '-c', `echo ${WORKER_OOM_SCORE_ADJ} > /proc/self/oom_score_adj || exit 75; exec "$@"`, 'eight76-job', ...command]
     : command
+}
+
+/**
+ * Runs a worker in its own systemd scope, outside the daemon's cgroup, so a
+ * daemon crash or restart leaves the worker running.
+ */
+export function scopedWorkerCommand(
+  command: string[],
+  unit: string,
+  support: ScopeSupport = detectScopeSupport()
+): string[] {
+  return scopedUnitCommand(command, `eight76-worker-${unit}`, support)
 }
 
 export const runLogPath = (runsDir: string, executionId: string) =>
@@ -39,8 +58,13 @@ export async function spawnManaged(input: {
   logFile: string
   unref?: boolean
   inheritEnv?: false
+  /** Names the worker's systemd scope; without it the worker stays in the daemon's cgroup. */
+  scope?: { unit: string; support?: ScopeSupport }
 }): Promise<Spawned> {
-  const [file, ...args] = managedCommand(input.command)
+  const wrapped = managedCommand(input.command)
+  const [file, ...args] = input.scope
+    ? scopedWorkerCommand(wrapped, input.scope.unit, input.scope.support)
+    : wrapped
   const { env } = buildChildEnv(
     input.inheritEnv === false ? {} : process.env,
     input.env

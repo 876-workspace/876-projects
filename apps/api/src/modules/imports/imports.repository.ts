@@ -1,5 +1,9 @@
 import { Prisma } from '../../db/generated/prisma/client.js'
 import { prisma } from '../../db/index.js'
+import {
+  projectListWhere,
+  type ProjectListScope,
+} from '../software/project-access.js'
 import type { ImportJobRow, ImportJobRowRow } from './imports.serializers.js'
 
 export type CreateJobData = {
@@ -22,12 +26,13 @@ export type CreateJobData = {
 
 export async function listJobs(
   tenantId: string,
-  filter: { status?: string; limit: number }
+  filter: { status?: string; limit: number; listScope?: ProjectListScope }
 ): Promise<ImportJobRow[]> {
   const rows = await prisma.importJob.findMany({
     where: {
       tenantId,
       ...(filter.status ? { status: filter.status } : {}),
+      ...projectListWhere(filter.listScope),
     },
     orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
     take: filter.limit,

@@ -43,8 +43,7 @@ export function deriveRunAttempts(
           ? outcome
           : null,
       briefId: execution.briefId,
-      predecessorBriefId: execution.brief?.predecessorBriefId ?? null,
-      continuationReason: execution.brief?.continuationReason ?? null,
+      briefRevision: execution.briefRevision?.revision ?? null,
     })
   }
   return result

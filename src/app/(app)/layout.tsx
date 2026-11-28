@@ -6,8 +6,8 @@ import { resolveNavigation } from '@876/projects/shared/core/access/index'
 import { buildAppsDirectory } from '@876/projects/shared/core/lib/apps-directory'
 import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
 
-import { mergeNavigation } from '@/app-host/extension-registry'
 import { hostedSlots } from '@/app-host/hosted-slots'
+import { mergeShellNavigation } from '@/components/shell/hosted-navigation'
 import { Shell } from '@/components/shell/shell'
 import { resolveSettingsNav } from './settings/_lib/resolve-settings-nav.js'
 import {
@@ -143,7 +143,11 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
         access.status === 'ok'
           ? [
               ...resolveNavigation(
-                mergeNavigation(navConfig, hostedSlots.navigation),
+                mergeShellNavigation(
+                  navConfig,
+                  hostedSlots.navigation,
+                  hostedSlots.pages
+                ),
                 access.context
               ),
               ...customModuleNav,

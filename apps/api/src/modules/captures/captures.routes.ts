@@ -3,11 +3,18 @@ import { requireInternalKey } from '../../http/internal-auth.js'
 import { requireModules } from '../../http/module-access.js'
 import * as controller from './captures.controller.js'
 import { z } from 'zod'
-import { sendProjectsResult } from '../../http/result.js'
+import { sendProjectsError, sendProjectsResult } from '../../http/result.js'
 import { captureParamsSchema } from './captures.schemas.js'
 import { create as createPlan } from '../plans/index.js'
+import {
+  attachOrganizationProjectScope,
+  resolveProjectActor,
+  resolveProjectScope,
+  sendAccessFailure,
+} from '../software/project-access.js'
 export function createCapturesRouter(): Router {
   const router = Router({ mergeParams: true })
+  const orgScope = attachOrganizationProjectScope()
   router.post(
     '/:captureId/plan',
     [requireInternalKey, requireModules('issues')],
@@ -20,6 +27,20 @@ export function createCapturesRouter(): Router {
           authorExecutionId: z.string().min(1).optional(),
         })
         .parse(req.body)
+      try {
+        const actor = await resolveProjectActor(req, res)
+        const checked = await resolveProjectScope(
+          p.organizationId,
+          body.projectId,
+          actor,
+          'write'
+        )
+        if (checked.error)
+          return sendProjectsResult(res, { data: null, error: checked.error })
+      } catch (error) {
+        if (sendAccessFailure(res, error)) return
+        throw error
+      }
       return sendProjectsResult(
         res,
         await createPlan(
@@ -39,32 +60,32 @@ export function createCapturesRouter(): Router {
   )
   router.get(
     '/',
-    [requireInternalKey, requireModules('issues')],
+    [requireInternalKey, requireModules('issues'), orgScope],
     controller.list
   )
   router.post(
     '/',
-    [requireInternalKey, requireModules('issues')],
+    [requireInternalKey, requireModules('issues'), orgScope],
     controller.create
   )
   router.patch(
     '/:captureId',
-    [requireInternalKey, requireModules('issues')],
+    [requireInternalKey, requireModules('issues'), orgScope],
     controller.update
   )
   router.post(
     '/:captureId/promote',
-    [requireInternalKey, requireModules('issues')],
+    [requireInternalKey, requireModules('issues'), orgScope],
     controller.promote
   )
   router.post(
     '/:captureId/discard',
-    [requireInternalKey, requireModules('issues')],
+    [requireInternalKey, requireModules('issues'), orgScope],
     controller.discard
   )
   router.delete(
     '/:captureId',
-    [requireInternalKey, requireModules('issues')],
+    [requireInternalKey, requireModules('issues'), orgScope],
     controller.remove
   )
   return router

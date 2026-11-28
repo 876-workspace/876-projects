@@ -23,6 +23,7 @@ const sampleProject: Project = {
   description: 'Console application project',
   leadUserId: 'usr_lead',
   leadMembershipId: null,
+  visibility: 'organization',
   priority: 'none',
   startDatePrecision: 'day',
   targetDatePrecision: 'day',
@@ -364,6 +365,31 @@ describe('resources — projects', () => {
     )
   })
 
+  it('create forwards actorUserId and actorMembershipId headers when provided', async () => {
+    fetch.mockResolvedValueOnce(jsonResponse(sampleProject, 201))
+
+    const input = { name: 'Console App' }
+    await client.projects.create('org_1', input, {
+      actorUserId: 'usr_creator',
+      actorMembershipId: 'mem_creator',
+    })
+
+    expect(fetch).toHaveBeenCalledWith(
+      'http://projects.test/v1/organizations/org_1/projects',
+      {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'x-876-service-token': 'tok_test_projects',
+          ...defaultClientHeaders,
+          'x-actor-user-id': 'usr_creator',
+          'x-actor-membership-id': 'mem_creator',
+        },
+        body: JSON.stringify(input),
+      }
+    )
+  })
+
   it('retrieve preserves the project-level default work item type', async () => {
     fetch.mockResolvedValueOnce(jsonResponse(sampleProject))
 
@@ -413,6 +439,50 @@ describe('resources — projects', () => {
         body: JSON.stringify(input),
       }
     )
+  })
+
+  it('forwards project visibility on list, create, and update', async () => {
+    const privateProject = { ...sampleProject, visibility: 'private' as const }
+    fetch.mockResolvedValueOnce(
+      jsonResponse({
+        object: 'list',
+        data: [privateProject],
+        has_more: false,
+        total_count: 1,
+        url: '/v1/organizations/org_1/projects?visibility=private',
+      })
+    )
+    const listed = await client.projects.list('org_1', {
+      visibility: 'private',
+    })
+    expect(listed.error).toBeNull()
+    expect(listed.data?.data[0]?.visibility).toBe('private')
+    expect(fetch).toHaveBeenLastCalledWith(
+      'http://projects.test/v1/organizations/org_1/projects?visibility=private',
+      expect.objectContaining({ method: 'GET' })
+    )
+
+    fetch.mockResolvedValueOnce(jsonResponse(privateProject, 201))
+    const created = await client.projects.create('org_1', {
+      name: 'Secret',
+      visibility: 'private',
+    })
+    expect(created.error).toBeNull()
+    expect(created.data?.visibility).toBe('private')
+    expect(JSON.parse((fetch.mock.calls.at(-1)?.[1] as RequestInit).body as string)).toEqual({
+      name: 'Secret',
+      visibility: 'private',
+    })
+
+    fetch.mockResolvedValueOnce(jsonResponse(sampleProject))
+    const updated = await client.projects.update('org_1', 'prj_1', {
+      visibility: 'organization',
+    })
+    expect(updated.error).toBeNull()
+    expect(updated.data?.visibility).toBe('organization')
+    expect(JSON.parse((fetch.mock.calls.at(-1)?.[1] as RequestInit).body as string)).toEqual({
+      visibility: 'organization',
+    })
   })
 
   it('members.list sends GET /v1/organizations/:org/projects/:id/members', async () => {

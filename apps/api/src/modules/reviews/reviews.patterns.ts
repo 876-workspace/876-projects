@@ -51,13 +51,16 @@ async function modelGuidanceEnabled(organizationId: string) {
  */
 export async function computeFindingPatterns(
   tenantId: string,
-  filter: FindingPatternFilter & { suggest: boolean }
+  filter: FindingPatternFilter & { suggest: boolean; readableProjectIds?: string[] }
 ): Promise<FindingPatterns> {
   const minCount = filter.minCount ?? 3
   const minBriefs = filter.minBriefs ?? 2
   const findings = await repository.listFindings(tenantId)
   const executions = await listQualityExecutions(tenantId, {
     executionIds: [...new Set(findings.map((finding) => finding.executionId))],
+    ...(filter.readableProjectIds !== undefined
+      ? { projectIds: filter.readableProjectIds }
+      : {}),
   })
   const familyOf = modelFamilyResolver(tenantId)
   const byExecution = new Map(executions.map((row) => [row.id, row]))
@@ -126,7 +129,8 @@ export async function computeFindingPatterns(
 
 export async function findingPatterns(
   organizationId: string,
-  query: { since?: string; minCount?: number; minBriefs?: number }
+  query: { since?: string; minCount?: number; minBriefs?: number },
+  readableProjectIds?: string[]
 ): Promise<ServiceResult<FindingPatterns>> {
   const tenant = await resolveEnabledTenant(organizationId)
   if (tenant.error !== null) return tenant
@@ -138,6 +142,7 @@ export async function findingPatterns(
       minCount: query.minCount,
       minBriefs: query.minBriefs,
       suggest: await modelGuidanceEnabled(organizationId),
+      readableProjectIds,
     }),
     error: null,
   }

@@ -6,16 +6,23 @@ import type { Config } from '../config.js'
 import { DEFAULT_FEATURES } from '../feature-policy.js'
 import { config, createClient } from '../handlers.test-fixtures.js'
 import { buildProjectsMcpServerWithRegistry } from '../server.js'
+import {
+  assertNoLeakedDaemon,
+  snapshotDaemonPids,
+} from '../test-support/no-leaked-daemon.js'
 
 export const extra = {} as ServerContext
 
 /** A server with every tool, connected to a client over an in-memory transport. */
 export async function connectedGateway(overrides: Partial<Config> = {}) {
+  const daemonSnapshot = snapshotDaemonPids()
   const operator = createClient()
   const merged = { ...config, ...overrides }
   const { server, registry } = buildProjectsMcpServerWithRegistry(
     merged,
-    operator.client
+    operator.client,
+    undefined,
+    { getDaemonClient: async () => null }
   )
   const [clientTransport, serverTransport] =
     InMemoryTransport.createLinkedPair()
@@ -32,6 +39,7 @@ export async function connectedGateway(overrides: Partial<Config> = {}) {
     close: async () => {
       await client.close()
       await server.close()
+      assertNoLeakedDaemon(daemonSnapshot)
     },
   }
 }

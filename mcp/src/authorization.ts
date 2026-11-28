@@ -66,6 +66,7 @@ const RESOURCE_BOUND_DIMENSIONS: Record<string, (keyof AgentResourceRef)[]> = {
   'issue.progress.write': ['runId'],
   'decision.propose': ['runId'],
   'documentation.propose': ['runId'],
+  'software_change.propose': ['projectId'],
   'verification.self.create': ['runId', 'executionId'],
   'verification.self.update': ['runId', 'executionId'],
   'development_link.create.assigned': ['issueId'],
@@ -132,6 +133,24 @@ function expiredCredentialError(): ToolResult {
  */
 export function effectiveAuthorityRole(config: Config): AgentAuthorityRole {
   return config.principal?.role ?? 'orchestrator'
+}
+
+/**
+ * Whether the caller is a delegated worker whose Brief is a documentation
+ * Brief and whose delegated capability subset still permits documentation
+ * proposals or management.
+ */
+export function isDocumentationBriefWorker(config: Config): boolean {
+  const principal = config.principal
+  if (!principal || principal.role !== 'worker') return false
+  if (principal.briefKind !== 'documentation') return false
+  if (
+    principal.capabilities !== null &&
+    !principal.capabilities.includes('documentation.propose') &&
+    !principal.capabilities.includes('documentation.manage')
+  )
+    return false
+  return true
 }
 
 /** Verified principal identity wins over the transitional env channel. */

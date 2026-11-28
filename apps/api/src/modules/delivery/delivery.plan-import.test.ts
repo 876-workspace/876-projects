@@ -27,11 +27,15 @@ const mocks = vi.hoisted(() => ({
   planServiceListSteps: vi.fn(),
   planServiceCreateStep: vi.fn(),
   planServiceCreateBrief: vi.fn(),
+  planServiceCreatePhaseBrief: vi.fn(),
   planServiceUpdateBrief: vi.fn(),
   planServiceListBriefs: vi.fn(),
+  planServiceAddBriefNote: vi.fn(),
+  planServiceResolveBriefNote: vi.fn(),
   planServiceCreateDependency: vi.fn(),
   planServiceUpdateDecision: vi.fn(),
   phaseServiceCreateScopedDecision: vi.fn(),
+  retrieveDecisionApproval: vi.fn(),
   executionServiceCreateExecution: vi.fn(),
   executionServiceUpdateExecution: vi.fn(),
   executionServiceSubmitExecutionReport: vi.fn(),
@@ -46,8 +50,10 @@ const mocks = vi.hoisted(() => ({
   repositoryListDependenciesByRun: vi.fn(),
   repositoryFindPlanDecisionBySourceRef: vi.fn(),
   repositoryRetrieveDecision: vi.fn(),
+  repositoryRetrieveDecisionByNumber: vi.fn(),
   repositoryRetrieveRunExecutionBySourceRef: vi.fn(),
   repositoryListImportedReports: vi.fn(),
+  repositoryFindBriefNoteBySourceRef: vi.fn(),
 }))
 
 vi.mock('../../db/index.js', () => ({
@@ -130,10 +136,18 @@ vi.mock('./delivery.plan-service.js', () => ({
   listSteps: mocks.planServiceListSteps,
   createStep: mocks.planServiceCreateStep,
   createBrief: mocks.planServiceCreateBrief,
+  createPhaseBrief: mocks.planServiceCreatePhaseBrief,
   updateBrief: mocks.planServiceUpdateBrief,
   listBriefs: mocks.planServiceListBriefs,
+  listBriefsForImport: mocks.planServiceListBriefs,
+  addBriefNote: mocks.planServiceAddBriefNote,
+  resolveBriefNote: mocks.planServiceResolveBriefNote,
   createDependency: mocks.planServiceCreateDependency,
   updateDecision: mocks.planServiceUpdateDecision,
+}))
+
+vi.mock('./delivery.policy-repository.js', () => ({
+  retrieveDecisionApproval: mocks.retrieveDecisionApproval,
 }))
 
 vi.mock('./delivery.phase-service.js', () => ({
@@ -158,8 +172,11 @@ vi.mock('./delivery.repository.js', () => ({
   findCompletedRunForPlan: mocks.repositoryFindCompletedRunForPlan,
   countBriefExecutions: mocks.repositoryCountBriefExecutions,
   listDependenciesByRun: mocks.repositoryListDependenciesByRun,
+  findBriefNoteBySourceRef: mocks.repositoryFindBriefNoteBySourceRef,
+  findBriefNoteByReference: mocks.repositoryFindBriefNoteBySourceRef,
   findPlanDecisionBySourceRef: mocks.repositoryFindPlanDecisionBySourceRef,
   retrieveDecision: mocks.repositoryRetrieveDecision,
+  retrieveDecisionByNumber: mocks.repositoryRetrieveDecisionByNumber,
   retrieveRunExecutionBySourceRef:
     mocks.repositoryRetrieveRunExecutionBySourceRef,
   listImportedReports: mocks.repositoryListImportedReports,
@@ -189,6 +206,7 @@ describe('delivery.plan-import', () => {
   function setDefaults() {
     vi.resetAllMocks()
     mocks.resolveForProject.mockResolvedValue([])
+    mocks.repositoryRetrieveDecisionByNumber.mockResolvedValue(null)
     mocks.documents.clear()
     mocks.documentCreate.mockImplementation(async ({ data }) => {
       mocks.documents.set(data.path, data)
@@ -215,6 +233,7 @@ describe('delivery.plan-import', () => {
     mocks.deliveryCreateRun.mockResolvedValue(ok({ run: { id: 'run_1' } }))
     mocks.deliveryUpdateRun.mockResolvedValue(ok({ id: 'run_attached' }))
     mocks.planServiceListSteps.mockResolvedValue(ok([]))
+    mocks.planServiceListBriefs.mockResolvedValue(ok([]))
     mocks.planServiceCreateStep.mockImplementation(
       async (
         _o: string,
@@ -537,8 +556,10 @@ describe('delivery.plan-import', () => {
         ok({ id: `brief_${body.key}`, key: body.key })
     )
     mocks.phaseServiceCreateScopedDecision.mockImplementation(
-      async (_o: string, _s: unknown, body: { number: number }) =>
-        ok({ id: `dec_${body.number}`, number: body.number })
+      async (_o: string, _s: unknown, body: { sourceRef: string }) => {
+        const sourceNumber = Number(body.sourceRef.split('/D').at(-1))
+        return ok({ id: `dec_${sourceNumber}`, number: 40 + sourceNumber })
+      }
     )
     mocks.repositoryRetrieveDecision.mockResolvedValue({
       id: 'dec_1',
@@ -737,10 +758,12 @@ describe('delivery.plan-import', () => {
     mocks.repositoryFindPlanDecisionBySourceRef.mockImplementation(
       async (_t: string, _p: string, ref: string) => {
         const d = written.decisions.find((x) => x.sourceRef === ref)
+        const sourceNumber = Number(ref.split('/D').at(-1))
         return d
           ? {
-              id: `dec_${d.number}`,
-              decisionMarkdown: d.decisionMarkdown,
+              id: `dec_${sourceNumber}`,
+              number: sourceNumber + 40,
+              bodyMarkdown: d.bodyMarkdown,
               updatedAt: 1000n,
             }
           : null
@@ -783,6 +806,7 @@ describe('delivery.plan-import', () => {
       runId: 'run_1',
       issueId: 'iss_1',
     })
+    expect(result.data?.items.filter((item) => item.kind === 'decision').map((item) => item.decisionNumber)).toEqual([41, 42])
 
     // The Plan is created with its source ref in one step, so a retry cannot duplicate it.
     expect(mocks.plansCreate).toHaveBeenCalledWith(
@@ -830,17 +854,17 @@ describe('delivery.plan-import', () => {
       orgId,
       { planId: 'plan_1' },
       expect.objectContaining({
-        number: 1,
         sourceRef: 'decision:prj_test:test-folder/D01',
-      })
+      }),
+      { verifiedPersonId: null }
     )
     expect(mocks.phaseServiceCreateScopedDecision).toHaveBeenCalledWith(
       orgId,
       { planId: 'plan_1' },
       expect.objectContaining({
-        number: 2,
         sourceRef: 'decision:prj_test:test-folder/D02',
-      })
+      }),
+      { verifiedPersonId: null }
     )
     expect(mocks.repositoryFindPlanDecisionBySourceRef).toHaveBeenCalledWith(
       tenantId,
@@ -850,7 +874,7 @@ describe('delivery.plan-import', () => {
     expect(mocks.planServiceUpdateDecision).toHaveBeenCalledWith(
       orgId,
       'dec_1',
-      { status: 'superseded', supersededById: 'dec_2' }
+      { supersededById: 'dec_2' }
     )
 
     // The imported Execution records that its identity came from the report.
@@ -917,14 +941,14 @@ describe('delivery.plan-import', () => {
     }
   })
 
-  it('creates one phase for two phase briefs that share a number', async () => {
+  it('refuses ambiguous duplicate parentless phase briefs without guessing alphabetically or modifying a stored phase Brief (Item 19)', async () => {
     mockFresh()
     const files = [
       minimalFiles[0]!,
       minimalFiles[1]!,
       {
         path: 'briefs/01-fix-phase-one.md',
-        content: '# Fix Phase One\n\nA follow-up brief for phase 1.',
+        content: '# Fix Phase One\n\nA duplicate parentless brief for phase 1.',
       },
     ]
     const result = await importPlanningFolder(orgId, projectId, {
@@ -933,17 +957,294 @@ describe('delivery.plan-import', () => {
     })
 
     expect(result.error).toBeNull()
-    expect(mocks.planPhasesCreatePhase).toHaveBeenCalledTimes(1)
-    const phases = result.data!.items.filter((item) => item.kind === 'phase')
-    expect(phases.map((item) => item.id)).toEqual(['phase_1', 'phase_1'])
-    expect(mocks.planServiceCreateBrief).toHaveBeenCalledWith(
+    expect(mocks.planPhasesCreatePhase).not.toHaveBeenCalled()
+    expect(mocks.planServiceCreateBrief).not.toHaveBeenCalled()
+    expect(result.data!.problems).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          path: 'briefs/01-fix-phase-one.md',
+          message: expect.stringContaining(
+            'Phase 01 has more than one top-level brief'
+          ),
+        }),
+        expect.objectContaining({
+          path: 'briefs/01-phase-one.md',
+          message: expect.stringContaining(
+            'Phase 01 has more than one top-level brief'
+          ),
+        }),
+      ])
+    )
+
+    // Even when a stored Brief already exists for phase 01 and someone replaces it
+    // in the folder with another filename, import refuses and never updates or drops the stored Brief.
+    mockFresh()
+    mocks.planPhasesListPhases.mockResolvedValue(
+      ok([{ id: 'phase_1', number: 1, title: 'Phase One' }])
+    )
+    mocks.planServiceListBriefs.mockResolvedValue(
+      ok([
+        {
+          id: 'brief_01-phase-one',
+          key: '01-phase-one',
+          phaseId: 'phase_1',
+          parentBriefId: null,
+          title: 'Phase One',
+          bodyMarkdown: 'Stored Brief body',
+          size: null,
+          scopePaths: [],
+          forbiddenPaths: [],
+          parentSections: [],
+          stepId: null,
+        },
+      ])
+    )
+    const replaced = await importPlanningFolder(orgId, projectId, {
+      folder: 'test-folder',
+      files: [
+        minimalFiles[0]!,
+        {
+          path: 'briefs/01-alpha-replacement.md',
+          content: '# Alpha Replacement\n\nShould not replace stored Brief.',
+        },
+      ],
+    })
+    expect(replaced.error).toBeNull()
+    expect(mocks.planServiceCreateBrief).not.toHaveBeenCalled()
+    expect(mocks.planServiceUpdateBrief).not.toHaveBeenCalled()
+    expect(replaced.data!.problems).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          path: 'briefs/01-alpha-replacement.md',
+          message: expect.stringContaining('already has Brief 01-phase-one'),
+        }),
+      ])
+    )
+  })
+
+  it('imports companion briefs/NN-slug.notes.md entries (including fenced ## Ended continuation notes and refs) idempotently (Item 9)', async () => {
+    mockFresh()
+    const createdNotes = new Map<
+      string,
+      { id: string; kind: string; resolvedAt: number | null }
+    >()
+    const notesById = new Map<
+      string,
+      { id: string; kind: string; resolvedAt: number | null }
+    >()
+    mocks.repositoryFindBriefNoteBySourceRef.mockImplementation(
+      async (
+        _t: string,
+        _scope: unknown,
+        sourceRef: string | readonly string[],
+        noteId: string | null
+      ) => {
+        const refs = Array.isArray(sourceRef) ? sourceRef : [sourceRef]
+        for (const ref of refs) {
+          const hit = createdNotes.get(ref)
+          if (hit) return hit
+        }
+        return noteId ? (notesById.get(noteId) ?? null) : null
+      }
+    )
+    mocks.planServiceAddBriefNote.mockImplementation(
+      async (
+        _org: string,
+        _briefId: string,
+        body: { kind: string; sourceRef?: string },
+        opts?: { resolved?: boolean }
+      ) => {
+        const id = `pnote_${createdNotes.size + 1}`
+        const rec = {
+          id,
+          kind: body.kind,
+          resolvedAt: opts?.resolved ? 1700000000 : null,
+        }
+        if (body.sourceRef) createdNotes.set(body.sourceRef, rec)
+        notesById.set(id, rec)
+        return ok(rec)
+      }
+    )
+    const files = [
+      minimalFiles[0]!,
+      minimalFiles[1]!,
+      {
+        path: 'briefs/01-phase-one.notes.md',
+        content: [
+          '# Notes for 01-phase-one',
+          '',
+          'Read `01-phase-one.md` first.',
+          '',
+          '## 2026-11-24 [continuation] (r1)',
+          '',
+          '~~~~note',
+          '## Ended: failed',
+          '',
+          'Finished schema.',
+          '~~~~',
+          '',
+          '## 2026-11-24 [blocker] (r1)',
+          'Need migration review.',
+        ].join('\n'),
+      },
+    ]
+    const first = await importPlanningFolder(orgId, projectId, {
+      folder: 'test-folder',
+      files,
+    })
+    expect(first.error).toBeNull()
+    const noteItems = first.data!.items.filter((item) => item.kind === 'note')
+    expect(noteItems).toHaveLength(2)
+    expect(noteItems.every((item) => item.action === 'created')).toBe(true)
+    expect(mocks.planServiceAddBriefNote).toHaveBeenCalledTimes(2)
+    expect(mocks.planServiceAddBriefNote).toHaveBeenNthCalledWith(
+      1,
       orgId,
-      'run_1',
+      'brief_01-phase-one',
       expect.objectContaining({
-        key: '01-fix-phase-one',
-        phaseId: 'phase_1',
+        kind: 'continuation',
+        bodyMarkdown: '## Ended: failed\n\nFinished schema.',
       }),
-      expect.anything()
+      undefined
+    )
+
+    // Re-importing exported format with ref:<id> and resolved flag does NOT duplicate notes.
+    mocks.planServiceResolveBriefNote.mockResolvedValue(
+      ok({ id: 'pnote_2', resolved: true })
+    )
+    const exportedReimport = await importPlanningFolder(orgId, projectId, {
+      folder: 'test-folder',
+      files: [
+        minimalFiles[0]!,
+        minimalFiles[1]!,
+        {
+          path: 'briefs/01-phase-one.notes.md',
+          content: [
+            '# Notes for 01-phase-one',
+            '',
+            'Read `01-phase-one.md` first.',
+            '',
+            '## 2026-11-24 [continuation] (r1) ref:pnote_1',
+            '',
+            '~~~~note',
+            '## Ended: failed',
+            '',
+            'Finished schema.',
+            '~~~~',
+            '',
+            '## 2026-11-24 [blocker] (r1) resolved ref:pnote_2',
+            '',
+            '~~~~note',
+            'Need migration review.',
+            '~~~~',
+          ].join('\n'),
+        },
+      ],
+    })
+    expect(exportedReimport.error).toBeNull()
+    const secondNoteItems = exportedReimport.data!.items.filter(
+      (item) => item.kind === 'note'
+    )
+    expect(secondNoteItems).toHaveLength(2)
+    expect(secondNoteItems.map((item) => item.action)).toEqual([
+      'unchanged',
+      'updated',
+    ])
+    expect(mocks.planServiceAddBriefNote).toHaveBeenCalledTimes(2)
+    expect(mocks.planServiceResolveBriefNote).toHaveBeenCalledWith(
+      orgId,
+      'brief_01-phase-one',
+      'pnote_2'
+    )
+  })
+
+  it('scopes note sourceRef to target Brief ID (S5), propagates resolveBriefNote failures, and tracks planned root Briefs in dryRun (Nit 4)', async () => {
+    mockFresh()
+    mocks.repositoryFindBriefNoteBySourceRef.mockResolvedValue({
+      id: 'pnote_existing',
+      kind: 'blocker',
+      resolvedAt: null,
+    })
+    mocks.planServiceResolveBriefNote.mockResolvedValueOnce({
+      data: null,
+      error: {
+        code: 'plan/completed',
+        httpStatus: 422,
+        message: 'Plan is completed.',
+      },
+    })
+    const resolveFailed = await importPlanningFolder(orgId, projectId, {
+      folder: 'test-folder',
+      files: [
+        minimalFiles[0]!,
+        minimalFiles[1]!,
+        {
+          path: 'briefs/01-phase-one.notes.md',
+          content: [
+            '# Notes for 01-phase-one',
+            '',
+            '## 2026-11-24 [blocker] (r1) resolved ref:pnote_existing',
+            'Still unresolved on server.',
+          ].join('\n'),
+        },
+      ],
+    })
+    expect(resolveFailed.error?.code).toBe('plan/completed')
+
+    // S5: importing a note with ref:<id> into a different Brief scopes sourceRef with the target Brief id.
+    mockFresh()
+    mocks.repositoryFindBriefNoteBySourceRef.mockResolvedValue(null)
+    mocks.planServiceAddBriefNote.mockResolvedValue(
+      ok({ id: 'pnote_scoped_new', kind: 'progress', resolvedAt: null })
+    )
+    const crossPlanImport = await importPlanningFolder(orgId, projectId, {
+      folder: 'second-plan',
+      files: [
+        minimalFiles[0]!,
+        minimalFiles[1]!,
+        {
+          path: 'briefs/01-phase-one.notes.md',
+          content: [
+            '# Notes for 01-phase-one',
+            '',
+            '## 2026-11-24 [progress] (r1) ref:pnote_from_other_plan',
+            'Copied note.',
+          ].join('\n'),
+        },
+      ],
+    })
+    expect(crossPlanImport.error).toBeNull()
+    expect(mocks.planServiceAddBriefNote).toHaveBeenCalledWith(
+      orgId,
+      'brief_01-phase-one',
+      expect.objectContaining({
+        sourceRef: 'note:brief_01-phase-one:pnote_from_other_plan',
+      }),
+      undefined
+    )
+
+    // Nit 4: dryRun flags a second top-level Brief targeting the same phase even when none exists stored yet.
+    mockFresh()
+    const dryDup = await importPlanningFolder(orgId, projectId, {
+      folder: 'dry-dup-phase',
+      dryRun: true,
+      files: [
+        minimalFiles[0]!,
+        minimalFiles[1]!,
+        {
+          path: 'briefs/01-second-root.md',
+          content: '# Second Root In Phase 1\n\nShould collide in dry run.',
+        },
+      ],
+    })
+    expect(dryDup.error).toBeNull()
+    expect(dryDup.data?.problems).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          path: 'briefs/01-second-root.md',
+          message: expect.stringMatching(/already has|more than one top-level brief/i),
+        }),
+      ])
     )
   })
 
@@ -1172,6 +1473,179 @@ describe('delivery.plan-import', () => {
     // Decision and Execution lookups are by Plan and Run of the importing Project only.
     for (const call of mocks.repositoryFindPlanDecisionBySourceRef.mock.calls)
       expect(call[1]).toBe('plan_1')
+  })
+
+  describe('imported Decisions and the human approval policy', () => {
+    const importedStatuses = () =>
+      mocks.phaseServiceCreateScopedDecision.mock.calls.map(
+        (call) => call[2].status
+      )
+
+    it('keeps imported Decisions accepted for a verified person', async () => {
+      mockFresh()
+      mocks.retrieveDecisionApproval.mockResolvedValue('human')
+      const result = await importPlanningFolder(orgId, projectId, {
+        folder: 'test-folder',
+        files: minimalFiles,
+        verifiedPersonId: 'usr_1',
+      })
+      expect(result.error).toBeNull()
+      expect(importedStatuses()).toEqual(['accepted', 'accepted'])
+      expect(mocks.phaseServiceCreateScopedDecision.mock.calls[0]?.[3]).toEqual(
+        { verifiedPersonId: 'usr_1' }
+      )
+    })
+
+    it('leaves them proposed when the caller is not a verified person (fails closed, also when the value is missing)', async () => {
+      for (const verifiedPersonId of [null, undefined]) {
+        mockFresh()
+        mocks.phaseServiceCreateScopedDecision.mockClear()
+        mocks.retrieveDecisionApproval.mockResolvedValue('human')
+        const result = await importPlanningFolder(orgId, projectId, {
+          folder: 'test-folder',
+          files: minimalFiles,
+          verifiedPersonId,
+        })
+        expect(result.error).toBeNull()
+        expect(importedStatuses()).toEqual(['proposed', 'proposed'])
+      }
+    })
+
+    it('leaves them proposed even when the project policy permits agents', async () => {
+      mockFresh()
+      mocks.retrieveDecisionApproval.mockResolvedValue('agent')
+      await importPlanningFolder(orgId, projectId, {
+        folder: 'test-folder',
+        files: minimalFiles,
+      })
+      expect(importedStatuses()).toEqual(['proposed', 'proposed'])
+    })
+
+    it('records pending supersede link without superseding or 422 when a non-person imports a supersede chain under human policy', async () => {
+      const filesWithSupersededD01 = minimalFiles.map((file) =>
+        file.path === 'decisions/D01-storage.md'
+          ? {
+              ...file,
+              content:
+                '---\nstatus: superseded\n---\n# D01: Storage\n\n## Decision\nUse PostgreSQL.',
+            }
+          : file
+      )
+
+      // 1. Fresh import by non-person (D01 status: superseded & accepted -> both downgraded to proposed).
+      for (const files of [minimalFiles, filesWithSupersededD01]) {
+        for (const verifiedPersonId of [null, undefined]) {
+          mockFresh()
+          mocks.phaseServiceCreateScopedDecision.mockClear()
+          mocks.planServiceUpdateDecision.mockClear()
+          mocks.retrieveDecisionApproval.mockResolvedValue('human')
+          const createdStatuses = new Map<string, string>()
+          mocks.phaseServiceCreateScopedDecision.mockImplementation(
+            async (
+              _o: string,
+              _s: unknown,
+              body: { sourceRef: string; status?: string }
+            ) => {
+              const sourceNumber = Number(body.sourceRef.split('/D').at(-1))
+              const id = `dec_${sourceNumber}`
+              createdStatuses.set(id, body.status ?? 'proposed')
+              return ok({ id, number: sourceNumber + 40 })
+            }
+          )
+          mocks.repositoryRetrieveDecision.mockImplementation(
+            async (_t: string, id: string) => ({
+              id,
+              status: createdStatuses.get(id) ?? 'proposed',
+              supersededById: null,
+            })
+          )
+          // Enforce real updateDecision transition rule: proposed -> superseded is 422.
+          mocks.planServiceUpdateDecision.mockImplementation(
+            async (
+              _o: string,
+              id: string,
+              body: { status?: string; supersededById?: string | null }
+            ) => {
+              const currentStatus = createdStatuses.get(id) ?? 'proposed'
+              if (
+                body.status === 'superseded' &&
+                currentStatus !== 'accepted'
+              ) {
+                return failure('projects/decision-transition-invalid')
+              }
+              return ok({ id, status: body.status ?? currentStatus, ...body })
+            }
+          )
+
+          const result = await importPlanningFolder(orgId, projectId, {
+            folder: 'test-folder',
+            files,
+            verifiedPersonId,
+          })
+
+          expect(result.error).toBeNull()
+          expect(importedStatuses()).toEqual(['proposed', 'proposed'])
+          expect(mocks.planServiceUpdateDecision).toHaveBeenCalledWith(
+            orgId,
+            'dec_1',
+            { supersededById: 'dec_2' }
+          )
+          expect(mocks.planServiceUpdateDecision).not.toHaveBeenCalledWith(
+            orgId,
+            'dec_1',
+            expect.objectContaining({ status: 'superseded' })
+          )
+        }
+      }
+
+      // 2. Non-person caller under human policy never supersedes even an already-accepted target.
+      setDefaults()
+      mockFresh()
+      mocks.retrieveDecisionApproval.mockResolvedValue('human')
+      mocks.repositoryRetrieveDecision.mockResolvedValue({
+        id: 'dec_1',
+        status: 'accepted',
+        supersededById: null,
+      })
+      const existingAcceptedRes = await importPlanningFolder(orgId, projectId, {
+        folder: 'test-folder',
+        files: minimalFiles,
+        verifiedPersonId: null,
+      })
+      expect(existingAcceptedRes.error).toBeNull()
+      expect(mocks.planServiceUpdateDecision).toHaveBeenCalledWith(
+        orgId,
+        'dec_1',
+        { supersededById: 'dec_2' }
+      )
+      expect(mocks.planServiceUpdateDecision).not.toHaveBeenCalledWith(
+        orgId,
+        'dec_1',
+        expect.objectContaining({ status: 'superseded' })
+      )
+
+      // 3. Verified person under human policy still accepts and supersedes normally.
+      setDefaults()
+      mockFresh()
+      mocks.retrieveDecisionApproval.mockResolvedValue('human')
+      mocks.repositoryRetrieveDecision.mockResolvedValue({
+        id: 'dec_1',
+        status: 'accepted',
+        supersededById: null,
+      })
+      const personRes = await importPlanningFolder(orgId, projectId, {
+        folder: 'test-folder',
+        files: filesWithSupersededD01,
+        verifiedPersonId: 'usr_1',
+      })
+      expect(personRes.error).toBeNull()
+      expect(mocks.planServiceUpdateDecision).toHaveBeenCalledWith(
+        orgId,
+        'dec_1',
+        { status: 'superseded', supersededById: 'dec_2' },
+        { verifiedPersonId: 'usr_1' }
+      )
+    })
   })
 
   it('7. a Project outside the organization is refused before any lookup', async () => {
@@ -1403,7 +1877,7 @@ describe('delivery.plan-import', () => {
     expect(mocks.plansUpdate).not.toHaveBeenCalled()
   })
 
-  it('12. a Brief with an Execution and a changed file gives a brief conflict', async () => {
+  it('12. a Brief with an Execution and a changed file creates a new revision instead of a conflict', async () => {
     mocks.repositoryFindPlanBySourceRef.mockResolvedValue({
       id: 'plan_1',
       updatedAt: 1000n,
@@ -1433,6 +1907,9 @@ describe('delivery.plan-import', () => {
         },
       ])
     )
+    mocks.planServiceUpdateBrief.mockResolvedValue(
+      ok({ id: 'brief_1', currentRevision: 2 })
+    )
     mocks.repositoryCountBriefExecutions.mockResolvedValue(1)
 
     const result = await importPlanningFolder(orgId, projectId, {
@@ -1450,11 +1927,18 @@ describe('delivery.plan-import', () => {
     expect(result.data?.items.find((i) => i.kind === 'brief')).toEqual({
       path: 'briefs/01-phase-one.md',
       kind: 'brief',
-      action: 'conflict',
+      action: 'updated',
       id: 'brief_1',
-      reason: 'The Brief has run; create a new Brief instead.',
     })
-    expect(mocks.planServiceUpdateBrief).not.toHaveBeenCalled()
+    expect(mocks.planServiceUpdateBrief).toHaveBeenCalledWith(
+      orgId,
+      'brief_1',
+      expect.objectContaining({
+        bodyMarkdown: '# Phase 01: Phase One\n\nNew file body',
+        revisionNote: 'Imported from planning folder.',
+      }),
+      expect.anything()
+    )
   })
 
   it('13. dryRun on an empty project writes nothing and predicts created for each item', async () => {

@@ -39,7 +39,13 @@ export default async function UsersLayout({
     <UsersShell
       list={
         <Suspense fallback={<UsersListSkeleton />}>
-          <UsersListData orgId={context.orgId} userId={context.userId} />
+          <UsersListData
+            orgId={context.orgId}
+            userId={context.userId}
+            canInviteMembers={Boolean(result.viewer.canInviteMembers)}
+            canManageMembers={Boolean(result.viewer.canManageMembers)}
+            viewerMembershipId={result.viewer.membershipId}
+          />
         </Suspense>
       }
     >

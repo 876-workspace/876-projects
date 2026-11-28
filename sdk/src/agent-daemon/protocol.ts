@@ -94,7 +94,11 @@ export type DelegationStartResult =
       profile: string
       state: DaemonEntryPhase
       warnings: string[]
+      /** Effective working directory (differs from requested cwd when an isolated worktree was created). */
+      cwd?: string
       chose?: string
+      /** Why a queued worker is not running yet, such as the workers it waits for. */
+      queuedReason?: string
     }
   | {
       ok: false
@@ -294,6 +298,12 @@ export type DaemonMethods = {
       outboxDepth: number
       lastApiError: string | null
       memoryRssMb: number
+      /** Workers running here against the machine's limit, and the memory left for the next one. */
+      headroom?: {
+        workers: number
+        maxWorkers: number | null
+        availableMb: number
+      }
     }
   }
   'watch.register': { params: WatchRegisterParams; result: { watching: true } }
@@ -303,6 +313,7 @@ export type DaemonMethods = {
       accepted: boolean
       state: DaemonEntryPhase
       warnings: string[]
+      queuedReason?: string
     }
   }
   /** Starts a queued delegation Execution: profile, preflight, launch. */
@@ -311,6 +322,7 @@ export type DaemonMethods = {
       executionId: string
       cwd?: string
       install?: boolean
+      worktree?: boolean
       maxRuntimeMs?: number
       reportPath?: string
     }

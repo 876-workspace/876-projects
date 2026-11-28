@@ -15,6 +15,9 @@ export const PHASE_NOTE_KINDS = [
   'checkpoint',
   'blocker',
   'review',
+  'clarification',
+  'scope-change',
+  'continuation',
 ] as const
 export const phaseNoteKindSchema = z.enum(PHASE_NOTE_KINDS)
 export type PhaseNoteKind = z.infer<typeof phaseNoteKindSchema>
@@ -55,12 +58,19 @@ export const phaseNoteSchema = z.object({
   object: z.literal('projects.phase-note'),
   id: z.string(),
   tenantId: z.string(),
-  phaseId: z.string(),
+  /** A note belongs to a phase, a Brief, or both. */
+  phaseId: z.string().nullable(),
+  briefId: z.string().nullable(),
+  /** The Brief revision ID and number this note was written against. */
+  briefRevisionId: z.string().nullable().optional(),
+  briefRevision: z.number().int().positive().nullable().optional(),
   kind: phaseNoteKindSchema,
   bodyMarkdown: z.string(),
   issueId: z.string().nullable(),
   authorExecutionId: z.string().nullable(),
   authorUserId: z.string().nullable(),
+  resolvedAt: z.number().nullable().optional(),
+  sourceRef: z.string().nullable().optional(),
   createdAt: z.number(),
 })
 export type PhaseNote = z.infer<typeof phaseNoteSchema>
@@ -86,6 +96,9 @@ export type UpdatePlanPhaseInput = {
 export type CreatePhaseNoteInput = {
   kind: PhaseNoteKind
   bodyMarkdown: string
+  briefId?: string
+  briefRevisionId?: string
+  briefRevision?: number
   issueId?: string
   authorExecutionId?: string
   authorUserId?: string

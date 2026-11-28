@@ -1,7 +1,7 @@
 model ProjectBilling {
   id                String  @id
   tenantId          String  @map("tenant_id")
-  projectId         String  @unique @map("project_id")
+  projectId         String  @map("project_id")
   billingMethod     String  @default("non-billable") @map("billing_method") // non-billable|fixed-fee|time-and-materials|hourly|goal-based
   currency          String  @default("USD")
   billingCustomerId String? @map("billing_customer_id") // opaque Billing customer id; Billing owns the record
@@ -10,9 +10,10 @@ model ProjectBilling {
   updatedAt         BigInt  @map("updated_at")
 
   tenant  Tenant  @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  project Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  project Project @relation(fields: [tenantId, projectId], references: [tenantId, id], onDelete: Cascade)
 
   @@index([tenantId], map: "projects_project_billing_tenant_idx")
+  @@unique([tenantId, projectId])
   @@map("projects_project_billing")
 }
 
@@ -32,10 +33,11 @@ model Budget {
   updatedAt        BigInt  @map("updated_at")
 
   tenant    Tenant     @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  project   Project    @relation(fields: [projectId], references: [id], onDelete: Cascade)
-  goal Goal? @relation(fields: [goalId], references: [id], onDelete: SetNull)
+  project   Project    @relation(fields: [tenantId, projectId], references: [tenantId, id], onDelete: Cascade)
+  goal Goal? @relation(fields: [tenantId, goalId], references: [tenantId, id], onDelete: SetNull)
 
   @@index([tenantId, projectId], map: "projects_budgets_tenant_project_idx")
+  @@index([tenantId, goalId])
   @@map("projects_budgets")
 }
 
@@ -54,7 +56,7 @@ model Rate {
   updatedAt     BigInt  @map("updated_at")
 
   tenant  Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  project Project? @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  project Project? @relation(fields: [tenantId, projectId], references: [tenantId, id], onDelete: Cascade)
 
   @@index([tenantId, projectId, userId], map: "projects_rates_tenant_proj_user_idx")
   @@map("projects_rates")

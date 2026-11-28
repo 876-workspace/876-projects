@@ -140,7 +140,6 @@ describe('isActiveBrief', () => {
     ['dispatched', null, true],
     ['running', null, true],
     ['draft', null, false],
-    ['superseded', null, false],
     ['completed', null, false],
     ['failed', null, false],
     ['running', 5n, false],

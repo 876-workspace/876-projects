@@ -8,9 +8,12 @@ import * as tenants from '../tenants/index.js'
 import * as projects from '../projects/index.js'
 import { extractSections, findTemplate } from '@876/projects/guidance'
 import {
+  canReadProject,
   findEntityById,
   findEntityByKey,
   listEntityRunIds,
+  listEntityStatements,
+  type KnowledgeActor,
 } from '../software/index.js'
 import {
   listDecisionsForTarget,
@@ -23,6 +26,7 @@ import * as repository from './docs.why.repository.js'
 
 const MAX_DECISIONS = 20
 const MAX_RUNS = 10
+const MAX_STATEMENTS = 50
 
 function hasWalkthrough(bodyMarkdown: string) {
   const section = findTemplate('report-implementation')!.sections.find(
@@ -38,7 +42,7 @@ export async function why(
   organizationId: string,
   projectRef: string,
   entityRef: string,
-  access: { canReadPlans: boolean }
+  access: { canReadPlans: boolean; actor?: KnowledgeActor }
 ) {
   const tenant = await tenants.resolveTenant(organizationId)
   if (!tenant)
@@ -46,17 +50,32 @@ export async function why(
   const project = await projects.resolveProject(tenant.id, projectRef)
   if (!project)
     return { data: null, error: getError('projects/project-not-found') }
+  if (
+    access.actor &&
+    access.actor.kind !== 'service' &&
+    (project.visibility === 'private' || access.actor.delegatedProjectId)
+  ) {
+    if (
+      !(await canReadProject(
+        {
+          id: project.id,
+          tenantId: project.tenantId ?? tenant.id,
+          visibility: project.visibility ?? 'organization',
+        },
+        access.actor
+      ))
+    )
+      return { data: null, error: getError('projects/project-not-found') }
+  }
   const entity =
     (await findEntityById(tenant.id, project.id, entityRef)) ??
     (await findEntityByKey(tenant.id, project.id, entityRef))
   if (!entity)
     return { data: null, error: getError('projects/software-entity-not-found') }
-  const pages = await listEntityDocs(
-    tenant.id,
-    project.id,
-    entity.id,
-    entity.docPageId
-  )
+  const [pages, statements] = await Promise.all([
+    listEntityDocs(tenant.id, project.id, entity.id, entity.docPageId),
+    listEntityStatements(tenant.id, project.id, [entity.id], MAX_STATEMENTS),
+  ])
   const matches = await Promise.all([
     listDecisionsForTarget(organizationId, {
       targetType: 'software-entity',
@@ -73,10 +92,32 @@ export async function why(
   ])
   for (const match of matches)
     if (match.error) return { data: null, error: match.error }
-  const decisions = new Map<string, Decision>()
+  const decisions = new Map<
+    string,
+    Pick<
+      Decision,
+      'id' | 'displayId' | 'title' | 'status' | 'supersededById' | 'createdAt'
+    >
+  >()
   for (const match of matches)
     for (const item of match.data ?? [])
       decisions.set(item.decision.id, item.decision)
+  for (const statement of statements) {
+    if (!statement.decisionId || decisions.has(statement.decisionId)) continue
+    const linked = await retrieveDecision(organizationId, statement.decisionId)
+    if (
+      linked.data &&
+      (linked.data.projectId === project.id || linked.data.projectId === null)
+    )
+      decisions.set(linked.data.id, {
+        id: linked.data.id,
+        displayId: linked.data.displayId,
+        title: linked.data.title,
+        status: linked.data.status as Decision['status'],
+        supersededById: linked.data.supersededById,
+        createdAt: linked.data.createdAt,
+      })
+  }
   const ordered = [...decisions.values()]
     .sort(
       (a, b) =>
@@ -90,7 +131,7 @@ export async function why(
     const references = await listDecisionReferences(
       organizationId,
       decision.id,
-      access
+      { canReadPlans: access.canReadPlans }
     )
     if (references.error) return { data: null, error: references.error }
     const successor = decision.supersededById
@@ -141,6 +182,7 @@ export async function why(
     data: docsWhySchema.parse({
       object: 'projects.docs-why',
       decisions: resolved,
+      statements,
       changedBy: runs.map((run) => ({
         runId: run.id,
         title: run.title,

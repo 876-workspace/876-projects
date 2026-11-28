@@ -4,6 +4,11 @@ import { projectViewFilterSchema } from '@876/projects/contracts'
 
 import { getError, type ProjectsError } from '../../http/errors.js'
 import { sendProjectsResult } from '../../http/result.js'
+import {
+  actorFromRequest,
+  evaluateProjectAccess,
+  resolveProjectActor,
+} from '../software/project-access.js'
 import * as tenants from '../tenants/index.js'
 import { listProjectActivityUnion } from './project-activity.js'
 import {
@@ -33,8 +38,10 @@ const provenanceParamsSchema = projectParamsSchema.extend({
   pageId: z.string().trim().min(1),
 })
 
-/** Resolves the organization to a tenant and the Project reference to its row. */
+/** Resolves the organization to a tenant and the Project reference to its row, enforcing private-project access. */
 async function scopedProject(
+  req: Request,
+  res: Response,
   organizationId: string,
   projectRef: string
 ): Promise<Result<{ tenantId: string; projectId: string }>> {
@@ -44,6 +51,17 @@ async function scopedProject(
   const project = await resolveProject(tenant.id, projectRef)
   if (!project)
     return { data: null, error: getError('projects/project-not-found') }
+  const actor = await resolveProjectActor(req, res, tenant.id)
+  const decision = await evaluateProjectAccess(
+    {
+      id: project.id,
+      tenantId: project.tenantId ?? tenant.id,
+      visibility: project.visibility ?? 'organization',
+    },
+    actor,
+    'read'
+  )
+  if (!decision.allowed) return { data: null, error: decision.error }
   return { data: { tenantId: tenant.id, projectId: project.id }, error: null }
 }
 
@@ -91,6 +109,7 @@ export async function portfolio(req: Request, res: Response) {
     withObject(
       await listPortfolioProjects(params.organizationId, filters.data, {
         cursor: query.cursor,
+        actor: actorFromRequest(req, res),
       }),
       'projects.project-portfolio'
     )
@@ -100,7 +119,12 @@ export async function portfolio(req: Request, res: Response) {
 export async function activityUnion(req: Request, res: Response) {
   const params = projectParamsSchema.parse(req.params)
   const query = activityUnionQuerySchema.parse(req.query)
-  const scope = await scopedProject(params.organizationId, params.projectId)
+  const scope = await scopedProject(
+    req,
+    res,
+    params.organizationId,
+    params.projectId
+  )
   if (scope.error) return sendProjectsResult(res, scope)
   const result = await listProjectActivityUnion(
     scope.data.tenantId,
@@ -124,7 +148,12 @@ export async function activityUnion(req: Request, res: Response) {
 
 export async function docsReadiness(req: Request, res: Response) {
   const params = projectParamsSchema.parse(req.params)
-  const scope = await scopedProject(params.organizationId, params.projectId)
+  const scope = await scopedProject(
+    req,
+    res,
+    params.organizationId,
+    params.projectId
+  )
   if (scope.error) return sendProjectsResult(res, scope)
   return sendProjectsResult(
     res,
@@ -138,7 +167,12 @@ export async function docsReadiness(req: Request, res: Response) {
 
 export async function docsPageProvenance(req: Request, res: Response) {
   const params = provenanceParamsSchema.parse(req.params)
-  const scope = await scopedProject(params.organizationId, params.projectId)
+  const scope = await scopedProject(
+    req,
+    res,
+    params.organizationId,
+    params.projectId
+  )
   if (scope.error) return sendProjectsResult(res, scope)
   return sendProjectsResult(
     res,

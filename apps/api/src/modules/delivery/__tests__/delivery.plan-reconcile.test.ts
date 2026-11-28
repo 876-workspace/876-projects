@@ -99,7 +99,7 @@ type MockDecision = {
   number: number | null
   title: string
   kind: string
-  decisionMarkdown: string
+  bodyMarkdown: string
   status: string
   decidedAt?: bigint | null
   decidedByUserId?: string | null
@@ -211,7 +211,7 @@ const mocks = vi.hoisted(() => {
       }),
     },
     projectDevelopmentPolicy: {
-      findUnique: vi.fn(async ({ where }: { where: { projectId: string } }) => {
+      findFirst: vi.fn(async ({ where }: { where: { projectId: string } }) => {
         const row = store.policies.get(where.projectId)
         return row ? { ...row } : null
       }),
@@ -931,11 +931,20 @@ vi.mock('../../automation/index.js', () => ({
 
 const {
   acceptAgreedDecisionsBatched,
-  reconcileProjectPlans,
+  reconcileProjectPlans: reconcileProjectPlansForCaller,
   detectSuspectedDuplicateIssues,
   DEFAULT_RECONCILE_BATCH_LIMIT,
   DEFAULT_RECONCILE_TIME_BUDGET_MS,
 } = await import('../delivery.plan-reconcile.js')
+
+function reconcileProjectPlans(
+  organizationId: string,
+  projectId: string,
+  input?: Parameters<typeof reconcileProjectPlansForCaller>[2],
+  verifiedPersonId: string | null = 'usr_reviewer'
+) {
+  return reconcileProjectPlansForCaller(organizationId, projectId, input, verifiedPersonId)
+}
 
 function resetStore() {
   const { store } = mocks
@@ -1128,7 +1137,7 @@ function seedDecision(overrides: Partial<MockDecision> = {}): MockDecision {
     number: 1,
     title: 'Agreed decision',
     kind: 'decision',
-    decisionMarkdown: 'Use server cascade.',
+    bodyMarkdown: 'Use server cascade.',
     status: 'proposed',
     ...overrides,
   }
@@ -1818,7 +1827,7 @@ describe('plan.reconcile', () => {
       number: 2,
       title: 'OPEN: Retention period',
       kind: 'open-question',
-      decisionMarkdown: 'Default: 30 days.',
+      bodyMarkdown: 'Default: 30 days.',
       status: 'proposed',
     })
 
@@ -1828,7 +1837,7 @@ describe('plan.reconcile', () => {
     expect(res.error).toBeNull()
     expect(mocks.store.decisions.get('impdec_agreed')!.status).toBe('accepted')
     expect(mocks.store.decisions.get('impdec_open')!.status).toBe('proposed')
-    expect(res.data!.warnings).toContainEqual(expect.stringContaining('D02'))
+    expect(res.data!.warnings).toContainEqual(expect.stringContaining('#0002'))
   })
 
   it('scopes reconciliation when plan or goal filters are provided', async () => {
@@ -3077,7 +3086,7 @@ describe('plan.reconcile', () => {
       number: 14,
       title: 'OPEN: Needs user confirmation',
       kind: 'open-question',
-      decisionMarkdown: 'Default: option A.',
+      bodyMarkdown: 'Default: option A.',
       status: 'proposed',
     })
     mocks.store.executionNotices.push({
@@ -3122,7 +3131,8 @@ describe('plan.reconcile', () => {
         runId: 'imprun_13dec',
         subjectType: 'decision',
         eventType: 'decision.accepted',
-        actorType: 'system',
+        actorType: 'user',
+        actorUserId: 'usr_reviewer',
         metadata: { fromStatus: 'proposed', toStatus: 'accepted' },
       })
     }
@@ -3130,7 +3140,7 @@ describe('plan.reconcile', () => {
     // Stale blocker notice on the accepted decision was cleared.
     expect(mocks.store.executionNotices[0]!.seenAt).toBeTypeOf('bigint')
     expect(res.data!.warnings).toContainEqual(
-      expect.stringContaining('Open Decision D14')
+      expect.stringContaining('Open Decision #0014')
     )
 
     // Measure per-Run DB write cost on a 13-Decision Run:
@@ -3239,7 +3249,7 @@ describe('plan.reconcile', () => {
     expect(mocks.completeRun).not.toHaveBeenCalled()
   })
 
-  it('keeps Decisions proposed with a policy warning when project decisionApproval is human, checking policy once per project', async () => {
+  it('keeps Decisions proposed when reconciliation has no verified person', async () => {
     seedPolicy({ decisionApproval: 'human' })
 
     // Run 1: proposed Run + draft Plan + 2 agreed Decisions + 1 open Decision.
@@ -3298,7 +3308,7 @@ describe('plan.reconcile', () => {
       number: 3,
       title: 'OPEN: Retention window',
       kind: 'open-question',
-      decisionMarkdown: 'Default: 30 days.',
+      bodyMarkdown: 'Default: 30 days.',
       status: 'proposed',
     })
 
@@ -3333,34 +3343,34 @@ describe('plan.reconcile', () => {
     // Preview (dryRun: true): warns naming policy + decisions, predicts no decision acceptance.
     const preview = await reconcileProjectPlans(ORG_ID, PROJECT_ID, {
       dryRun: true,
-    })
+    }, null)
     expect(preview.error).toBeNull()
     expect(
-      mocks.prisma.projectDevelopmentPolicy.findUnique
-    ).toHaveBeenCalledTimes(1)
+      mocks.prisma.projectDevelopmentPolicy.findFirst
+    ).not.toHaveBeenCalled()
     expect(
       preview.data!.changes.some((c) => c.record.startsWith('decision:'))
     ).toBe(false)
     expect(preview.data!.warnings).toContainEqual(
-      'Run imprun_human_1: project decisionApproval policy is "human" (This project requires a person to approve decisions.); left 2 Decisions proposed: D01 (impdec_human_1, "Use Postgres advisory locks"), D02 (impdec_human_2, "Store receipts in JSONB").'
+      'Run imprun_human_1: This project requires a person to approve decisions. Left 2 Decisions proposed: #0001 (impdec_human_1, "Use Postgres advisory locks"), #0002 (impdec_human_2, "Store receipts in JSONB").'
     )
     expect(preview.data!.warnings).toContainEqual(
-      'Run imprun_human_2: project decisionApproval policy is "human" (This project requires a person to approve decisions.); left 1 Decision proposed: D01 (impdec_human_3, "Reuse cursor pagination").'
+      'Run imprun_human_2: This project requires a person to approve decisions. Left 1 Decision proposed: #0001 (impdec_human_3, "Reuse cursor pagination").'
     )
     expect(preview.data!.warnings).toContainEqual(
-      'Open Decision D03 ("OPEN: Retention window") left proposed; awaiting user approval.'
+      'Open Decision #0003 ("OPEN: Retention window") left proposed; awaiting user approval.'
     )
 
-    mocks.prisma.projectDevelopmentPolicy.findUnique.mockClear()
+    mocks.prisma.projectDevelopmentPolicy.findFirst.mockClear()
 
     // Apply (dryRun: false): leaves every Decision proposed, emits the same warnings, checks policy once.
     const applied = await reconcileProjectPlans(ORG_ID, PROJECT_ID, {
       dryRun: false,
-    })
+    }, null)
     expect(applied.error).toBeNull()
     expect(
-      mocks.prisma.projectDevelopmentPolicy.findUnique
-    ).toHaveBeenCalledTimes(1)
+      mocks.prisma.projectDevelopmentPolicy.findFirst
+    ).not.toHaveBeenCalled()
     expect(mocks.store.decisions.get('impdec_human_1')!.status).toBe('proposed')
     expect(mocks.store.decisions.get('impdec_human_2')!.status).toBe('proposed')
     expect(mocks.store.decisions.get('impdec_human_3')!.status).toBe('proposed')
@@ -3397,7 +3407,7 @@ describe('plan.reconcile', () => {
     )
   })
 
-  it('accepts agreed Decisions across multiple Runs when project decisionApproval is agent, checking policy once per project', async () => {
+  it('accepts agreed Decisions across multiple Runs when a person reconciles', async () => {
     seedPolicy({ decisionApproval: 'agent' })
 
     for (const idx of [1, 2]) {
@@ -3447,8 +3457,8 @@ describe('plan.reconcile', () => {
     })
     expect(res.error).toBeNull()
     expect(
-      mocks.prisma.projectDevelopmentPolicy.findUnique
-    ).toHaveBeenCalledTimes(1)
+      mocks.prisma.projectDevelopmentPolicy.findFirst
+    ).not.toHaveBeenCalled()
     expect(mocks.store.decisions.get('impdec_agent_1')!.status).toBe('accepted')
     expect(mocks.store.decisions.get('impdec_agent_2')!.status).toBe('accepted')
     expect(res.data!.warnings.some((w) => w.includes('decisionApproval'))).toBe(
@@ -3478,6 +3488,7 @@ describe('plan.reconcile', () => {
     seedRun({
       id: 'imprun_partial_batch',
       issueId: 'iss_partial_batch',
+      verifiedPersonId: 'usr_reviewer',
       planId: 'wpg_partial_batch',
       status: 'implementing',
     })
@@ -3536,6 +3547,7 @@ describe('plan.reconcile', () => {
       projectId: PROJECT_ID,
       runId: 'imprun_partial_batch',
       issueId: 'iss_partial_batch',
+      verifiedPersonId: 'usr_reviewer',
       decisions: [
         { id: 'impdec_pb_1', stepId: 'impstp_pb_1' },
         { id: 'impdec_pb_2', stepId: 'impstp_pb_2' },

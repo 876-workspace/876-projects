@@ -743,7 +743,7 @@ describe.runIf(process.env.PROJECTS_DOCS_DB_TESTS === '1')(
         bodyMarkdown: 'Current reference',
       })
       expect(
-        await prisma.docsGeneratedSource.findUnique({
+        await prisma.docsGeneratedSource.findFirst({
           where: { sectionId: section.id },
         })
       ).toMatchObject({
@@ -809,7 +809,7 @@ describe.runIf(process.env.PROJECTS_DOCS_DB_TESTS === '1')(
         await prisma.docsRevision.count({ where: { pageId: created.id } })
       ).toBe(0)
       expect(
-        await prisma.docsGeneratedSource.findUnique({
+        await prisma.docsGeneratedSource.findFirst({
           where: { sectionId: section.id },
         })
       ).toMatchObject({ rendererKey: 'mcp-tool-registry' })

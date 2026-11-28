@@ -69,8 +69,7 @@ describe('PlanMap', () => {
         number: 1,
         outcome: 'failed' as const,
         briefId: null,
-        predecessorBriefId: null,
-        continuationReason: null,
+        briefRevision: null,
       },
       {
         issueId: 'issue',
@@ -78,8 +77,7 @@ describe('PlanMap', () => {
         number: 2,
         outcome: null,
         briefId: null,
-        predecessorBriefId: null,
-        continuationReason: null,
+        briefRevision: null,
       },
     ]
     render(

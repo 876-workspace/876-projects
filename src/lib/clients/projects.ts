@@ -4,6 +4,7 @@ import { projectsApiUrl } from '@/lib/configuration'
 import { getServiceCredential } from './credential.js'
 import { getProjectsApiContext } from '@/lib/auth/api-context'
 import { resolveTeamActorMembershipId } from '@/lib/teams/actor'
+import { getAuthSession, isSignedSession } from '@/lib/auth/session'
 import { createActorAttestedFetch } from './actor-attested-fetch.js'
 
 import {
@@ -23,15 +24,22 @@ function getClientOptions() {
   return {
     baseUrl,
     credential: getServiceCredential(),
-    fetch: createActorAttestedFetch(async () => {
-      const context = await getProjectsApiContext()
-      if (!context) return null
-      const membershipId = await resolveTeamActorMembershipId(
-        context.orgId,
-        context.userId
-      )
-      return membershipId
-    }),
+    fetch: createActorAttestedFetch(
+      async () => {
+        const context = await getProjectsApiContext()
+        if (!context) return null
+        const membershipId = await resolveTeamActorMembershipId(
+          context.orgId,
+          context.userId
+        )
+        return membershipId
+      },
+      undefined,
+      async () => {
+        const session = await getAuthSession()
+        return isSignedSession(session) ? (session.accessToken ?? null) : null
+      }
+    ),
   }
 }
 
@@ -101,6 +109,9 @@ export const projects = {
   },
   get software() {
     return getServiceClient().software
+  },
+  get knowledge() {
+    return getServiceClient().knowledge
   },
   get homeDashboard() {
     return getServiceClient().homeDashboard

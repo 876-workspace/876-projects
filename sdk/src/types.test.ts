@@ -217,8 +217,8 @@ describe('enumerations', () => {
     ])
   })
 
-  it('PROJECT_MEMBER_ROLES contains the three expected values in order', () => {
-    expect(PROJECT_MEMBER_ROLES).toEqual(['lead', 'member', 'viewer'])
+  it('PROJECT_MEMBER_ROLES contains the four expected values in order', () => {
+    expect(PROJECT_MEMBER_ROLES).toEqual(['lead', 'editor', 'member', 'viewer'])
   })
 })
 
@@ -320,6 +320,7 @@ describe('other schemas', () => {
       description: 'Platform engineering',
       leadUserId: 'usr_lead',
       leadMembershipId: null,
+      visibility: 'organization',
       status: 'active',
       health: 'on-track',
       priority: 'none',
@@ -440,12 +441,9 @@ describe('decision schemas (04d)', () => {
     decisionId: 'dec_1',
     revision: 1,
     title: 'Use PostgreSQL',
-    decisionMarkdown: 'We use PostgreSQL.',
-    rationaleMarkdown: 'Because it is reliable.',
-    contextMarkdown: 'Storage discussion.',
+    bodyMarkdown: 'We use PostgreSQL.',
     alternatives: [{ option: 'MySQL', reason: 'Less feature rich' }],
     consequencesMarkdown: 'Good relational model.',
-    verificationMarkdown: 'Ran test suite.',
     note: 'Initial revision',
     createdByUserId: 'usr_1',
     createdByExecutionId: null,
@@ -464,18 +462,16 @@ describe('decision schemas (04d)', () => {
     kind: 'decision' as const,
     createdByUserId: 'usr_1',
     createdByExecutionId: null,
-    decisionMarkdown: 'We use PostgreSQL.',
-    rationaleMarkdown: 'Because it is reliable.',
+    bodyMarkdown: 'We use PostgreSQL.',
     status: 'accepted' as const,
     supersededById: null,
     projectId: 'prj_1',
     number: 1,
     displayId: 'D01',
     planKey: 'PLAN-A',
-    contextMarkdown: '',
+    category: null,
     alternatives: [],
     consequencesMarkdown: '',
-    verificationMarkdown: '',
     decidedAt: 1700000000,
     decidedByUserId: 'usr_1',
     decidedByExecutionId: null,

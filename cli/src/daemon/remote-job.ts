@@ -24,6 +24,7 @@ import {
   type RemoteHeavyScript,
 } from '@876/projects/agent-daemon'
 
+import { nonInteractiveGitEnv } from './git-env.js'
 import { machineConfig, warmCheckouts } from './machine.js'
 import { managedCommand, settleManagedGroup, terminateGroup } from './processes.js'
 import { HeavyQueue } from './queue.js'
@@ -240,7 +241,7 @@ async function execGit(
     cwd,
     timeout: timeoutMs,
     maxBuffer: 2 * 1024 * 1024,
-    env: { ...process.env, GIT_TERMINAL_PROMPT: '0' },
+    env: nonInteractiveGitEnv(),
   })
   return result.stdout.trim()
 }

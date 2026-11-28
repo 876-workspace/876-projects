@@ -21,6 +21,7 @@ import { resolveOwnedWorkItemType } from '../work-structure/work-item-type-acces
 import * as labels from '../labels/index.js'
 import { loadCoreTeamPeople } from '../../platform/team-identity.js'
 import { SessionIdentityUnavailable } from '../../platform/identity-unavailable.js'
+import type { KnowledgeActor } from '../software/knowledge.actor.js'
 import { SYSTEM_ACTOR, type ProjectActor } from './project-activity.js'
 import type { ProjectLead } from './project-lead.js'
 import * as repository from './projects.repository.js'
@@ -131,6 +132,11 @@ async function validateDefaultWorkItemType(
     : getError('projects/work-item-type-not-found')
 }
 
+export type ProjectCreator = {
+  userId?: string | null
+  membershipId?: string | null
+}
+
 /**
  * Resolves a legacy User id to the canonical Core Membership lead. Fails
  * closed: a lead must be an active Projects user, and Core being unreachable
@@ -149,6 +155,53 @@ async function resolveLead(
     )
     if (!person)
       return { lead: null, error: getError('projects/invalid-project-lead') }
+    return {
+      lead: { userId: person.userId, membershipId: person.membershipId },
+      error: null,
+    }
+  } catch (error) {
+    if (error instanceof SessionIdentityUnavailable)
+      return { lead: null, error: getError('projects/identity-unavailable') }
+    throw error
+  }
+}
+
+/**
+ * Resolves the acting creator to a default ProjectLead when no lead was
+ * explicitly given. Fails closed if Core identity is unavailable; returns
+ * `undefined` when the attested actor is not an active Projects person in this
+ * organization (for example, a cross-organization platform operator).
+ */
+async function resolveCreatorLead(
+  organizationId: string,
+  creator: ProjectCreator
+): Promise<
+  | { lead: ProjectLead | undefined; error: null }
+  | { lead: null; error: ProjectsError }
+> {
+  const userId = creator.userId?.trim() || undefined
+  const membershipId = creator.membershipId?.trim() || undefined
+  if (!userId && !membershipId) return { lead: undefined, error: null }
+  try {
+    const people = await loadCoreTeamPeople(organizationId)
+    const person =
+      (userId
+        ? people.find(
+            (row) =>
+              row.userId === userId &&
+              row.status === 'active' &&
+              row.projectsAccess
+          )
+        : undefined) ??
+      (membershipId
+        ? people.find(
+            (row) =>
+              row.membershipId === membershipId &&
+              row.status === 'active' &&
+              row.projectsAccess
+          )
+        : undefined)
+    if (!person) return { lead: undefined, error: null }
     return {
       lead: { userId: person.userId, membershipId: person.membershipId },
       error: null,
@@ -274,7 +327,8 @@ async function cadenceStatesFor(
 
 export async function list(
   organizationId: string,
-  query: ListProjectsQuery
+  query: ListProjectsQuery,
+  actor?: KnowledgeActor
 ): Promise<ServiceResult<PaginatedProjects>> {
   const resolved = await resolveTenant(organizationId)
   if (resolved.error !== null) return { data: null, error: resolved.error }
@@ -282,12 +336,19 @@ export async function list(
 
   const limit = Math.min(Math.max(query.limit ?? 25, 1), 100)
   const includeArchived = query.include_archived === 'true'
+  const excludeIds = actor
+    ? await (
+        await import('../software/project-access.js')
+      ).hiddenProjectIds(tenant.id, actor)
+    : undefined
 
   const options: repository.ListProjectsOptions = {
     status: query.status,
+    visibility: query.visibility,
     lead: query.lead,
     q: query.q,
     includeArchived,
+    ...(excludeIds?.length ? { excludeIds } : {}),
     limit,
     startingAfter: query.starting_after,
     endingBefore: query.ending_before,
@@ -298,9 +359,11 @@ export async function list(
   const pagedRows = hasMore ? rows.slice(0, limit) : rows
   const totalCount = await repository.count(tenant.id, {
     status: query.status,
+    visibility: query.visibility,
     lead: query.lead,
     q: query.q,
     includeArchived,
+    ...(excludeIds?.length ? { excludeIds } : {}),
   })
 
   const valuesByProject = await attachCustomFields(tenant.id, pagedRows)
@@ -396,7 +459,8 @@ export async function backfillIdentities(
 
 export async function create(
   organizationId: string,
-  body: CreateProjectBody
+  body: CreateProjectBody,
+  creator?: ProjectCreator
 ): Promise<ServiceResult<SerializedProject>> {
   const resolved = await resolveTenant(organizationId)
   if (resolved.error !== null) return { data: null, error: resolved.error }
@@ -433,6 +497,10 @@ export async function create(
     const resolvedLead = await resolveLead(organizationId, body.leadUserId)
     if (resolvedLead.error) return { data: null, error: resolvedLead.error }
     lead = resolvedLead.lead
+  } else if (body.leadUserId === undefined && creator) {
+    const resolvedLead = await resolveCreatorLead(organizationId, creator)
+    if (resolvedLead.error) return { data: null, error: resolvedLead.error }
+    lead = resolvedLead.lead
   }
 
   const slug = await deriveUniqueSlug(tenant.id, body.name)
@@ -447,6 +515,7 @@ export async function create(
     slug,
     description: body.description ?? null,
     ...(lead ? { lead } : {}),
+    ...(body.visibility !== undefined ? { visibility: body.visibility } : {}),
     status: body.status ?? 'planned',
     health: body.health ?? 'no-signal',
     priority: body.priority ?? 'none',
@@ -467,17 +536,40 @@ export async function create(
   if (!created)
     return { data: null, error: getError('projects/team-not-found') }
 
-  return { data: serializeProject(created, 0, []), error: null }
+  return { data: serializeProject(created, undefined, []), error: null }
+}
+
+export async function resolveProjectRow(
+  tenantId: string,
+  projectIdOrKey: string
+): Promise<ProjectRow | null> {
+  return (
+    (await resolveProject(tenantId, projectIdOrKey)) ??
+    (!projectIdOrKey.startsWith('prj_')
+      ? await repository.retrieve(tenantId, projectIdOrKey)
+      : null)
+  )
 }
 
 export async function retrieve(
   organizationId: string,
-  projectId: string
+  projectId: string,
+  actor?: KnowledgeActor
 ): Promise<ServiceResult<SerializedProject>> {
   const resolved = await resolveTenant(organizationId)
   if (resolved.error !== null) return { data: null, error: resolved.error }
-  const row = await repository.retrieve(resolved.tenant.id, projectId)
+  const row = await resolveProjectRow(resolved.tenant.id, projectId)
   if (!row) return { data: null, error: getError('projects/project-not-found') }
+  if (actor) {
+    const { canReadProject } = await import('../software/project-access.js')
+    if (
+      !(await canReadProject(
+        { id: row.id, tenantId: row.tenantId, visibility: row.visibility },
+        actor
+      ))
+    )
+      return { data: null, error: getError('projects/project-not-found') }
+  }
   const values = await customFields.listCustomFieldValuesForTenant(
     resolved.tenant.id,
     row.id
@@ -595,6 +687,7 @@ export async function update(
   if (body.key !== undefined) updatedParams.key = body.key
   if (body.description !== undefined)
     updatedParams.description = body.description
+  if (body.visibility !== undefined) updatedParams.visibility = body.visibility
   if (body.status !== undefined) updatedParams.status = body.status
   if (body.health !== undefined) updatedParams.health = body.health
   if (body.priority !== undefined) updatedParams.priority = body.priority

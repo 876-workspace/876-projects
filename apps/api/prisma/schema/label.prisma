@@ -12,25 +12,30 @@ model Label {
   updatedAt   BigInt  @map("updated_at")
 
   tenant Tenant       @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  parent   Label?  @relation("LabelGroup", fields: [parentId], references: [id], onDelete: SetNull)
+  parent   Label?  @relation("LabelGroup", fields: [tenantId, parentId], references: [tenantId, id], onDelete: SetNull)
   children Label[] @relation("LabelGroup")
   issues IssueLabel[]
   entityLinks EntityLabel[]
 
   @@unique([tenantId, name])
   @@index([tenantId, parentId])
+  @@unique([tenantId, id])
   @@map("projects_labels")
 }
 
 model IssueLabel {
+  tenantId String @map("tenant_id")
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   issueId String @map("issue_id")
   labelId String @map("label_id")
 
-  issue Issue @relation(fields: [issueId], references: [id], onDelete: Cascade)
-  label Label @relation(fields: [labelId], references: [id], onDelete: Cascade)
+  issue Issue @relation(fields: [tenantId, issueId], references: [tenantId, id], onDelete: Cascade)
+  label Label @relation(fields: [tenantId, labelId], references: [tenantId, id], onDelete: Cascade)
 
   @@id([issueId, labelId])
   @@index([labelId])
+  @@index([tenantId, issueId])
+  @@index([tenantId, labelId])
   @@map("projects_issue_labels")
 }
 
@@ -45,10 +50,11 @@ model EntityLabel {
   labelId     String @map("label_id")
   createdAt   BigInt @map("created_at")
 
-  label Label @relation(fields: [labelId], references: [id], onDelete: Cascade)
+  label Label @relation(fields: [tenantId, labelId], references: [tenantId, id], onDelete: Cascade)
 
   @@unique([subjectType, subjectId, labelId])
   @@index([tenantId, subjectType, subjectId])
   @@index([labelId])
+  @@index([tenantId, labelId])
   @@map("projects_entity_labels")
 }

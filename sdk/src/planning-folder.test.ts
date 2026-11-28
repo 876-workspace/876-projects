@@ -193,11 +193,13 @@ attempt: 2
     expect(parsed.problems).toEqual([
       {
         path: 'briefs/bad-brief-name.md',
-        message: 'Brief file name must be NN-slug.md or NNa-slug.md.',
+        message:
+          'Brief file name must be NN-slug.md, NNa-slug.md, or NN-slug.notes.md.',
       },
       {
         path: 'chunks/invalid-chunk.md',
-        message: 'Brief file name must be NN-slug.md or NNa-slug.md.',
+        message:
+          'Brief file name must be NN-slug.md, NNa-slug.md, or NN-slug.notes.md.',
       },
     ])
   })
@@ -385,5 +387,206 @@ attempt: 2
       },
     ])
     expect(ignoresCodeBlockAndDash.goal).toBeNull()
+  })
+
+  it('parses companion briefs/NN-slug.notes.md files and skips the read-brief-first lead-in', () => {
+    const parsed = parsePlanningFolder([
+      {
+        path: 'briefs/05-one-brief.md',
+        content: '# Phase 5: One Brief',
+      },
+      {
+        path: 'briefs/05-one-brief.notes.md',
+        content: [
+          '# Notes for 05-one-brief',
+          '',
+          'Read `05-one-brief.md` first.',
+          '',
+          '## 2026-11-24 [continuation] (r2)',
+          '### Done',
+          '- Added revisions',
+          '',
+          '## 2026-11-24 [blocker] (r2) Waiting on review',
+          'Need sign-off on API route.',
+        ].join('\n'),
+      },
+    ])
+    expect(parsed.problems).toEqual([])
+    expect(parsed.notes).toEqual([
+      {
+        path: 'briefs/05-one-brief.notes.md',
+        briefKey: '05-one-brief',
+        kind: 'continuation',
+        briefRevision: 2,
+        date: '2026-11-24',
+        title: null,
+        ref: null,
+        resolved: false,
+        body: '### Done\n- Added revisions',
+      },
+      {
+        path: 'briefs/05-one-brief.notes.md',
+        briefKey: '05-one-brief',
+        kind: 'blocker',
+        briefRevision: 2,
+        date: '2026-11-24',
+        title: 'Waiting on review',
+        ref: null,
+        resolved: false,
+        body: '**Waiting on review**\n\nNeed sign-off on API route.',
+      },
+    ])
+  })
+
+  it('preserves exported fenced continuation notes containing ## Ended headings, inner tildes, ref, and resolved state (Item 9)', () => {
+    const parsed = parsePlanningFolder([
+      { path: 'briefs/05-one-brief.md', content: '# Phase 5: One Brief' },
+      {
+        path: 'briefs/05-one-brief.notes.md',
+        content: [
+          '# Notes for 05-one-brief',
+          '',
+          'Read `05-one-brief.md` first.',
+          '',
+          '## 2026-11-24 [continuation] (r2) ref:pnote_123',
+          '',
+          '~~~~~note',
+          '## Ended: failed',
+          '',
+          '~~~~',
+          'inner fence',
+          '~~~~',
+          '~~~~~',
+          '',
+          '## 2026-11-24 [blocker] (r2) resolved ref:pnote_456',
+          '',
+          '~~~~note',
+          'Waiting on API review.',
+          '~~~~',
+        ].join('\n'),
+      },
+    ])
+    expect(parsed.problems).toEqual([])
+    expect(parsed.notes).toHaveLength(2)
+    expect(parsed.notes[0]).toMatchObject({
+      kind: 'continuation',
+      briefRevision: 2,
+      ref: 'pnote_123',
+      resolved: false,
+      body: '## Ended: failed\n\n~~~~\ninner fence\n~~~~',
+    })
+    expect(parsed.notes[1]).toMatchObject({
+      kind: 'blocker',
+      briefRevision: 2,
+      ref: 'pnote_456',
+      resolved: true,
+      body: 'Waiting on API review.',
+    })
+  })
+
+  it('does not falsely mark notes resolved when a hand-written title mentions the word resolved (Item 9)', () => {
+    const parsed = parsePlanningFolder([
+      { path: 'briefs/05-one-brief.md', content: '# Phase 5: One Brief' },
+      {
+        path: 'briefs/05-one-brief.notes.md',
+        content: [
+          '# Notes for 05-one-brief',
+          '',
+          '## 2026-11-24 [blocker] (r1) Waiting for DNS to be resolved',
+          'Still blocked until ops finishes DNS.',
+          '',
+          '## 2026-11-24 [progress] (r1) Cache bug resolved',
+          'Deployed cache invalidation fix.',
+          '',
+          '## 2026-11-24 [blocker] (r1) [resolved] Waiting on schema review',
+          'Owner approved.',
+        ].join('\n'),
+      },
+    ])
+    expect(parsed.problems).toEqual([])
+    expect(parsed.notes).toHaveLength(3)
+    expect(parsed.notes[0]).toMatchObject({
+      kind: 'blocker',
+      title: 'Waiting for DNS to be resolved',
+      resolved: false,
+    })
+    expect(parsed.notes[1]).toMatchObject({
+      kind: 'progress',
+      title: 'Cache bug resolved',
+      resolved: false,
+    })
+    expect(parsed.notes[2]).toMatchObject({
+      kind: 'blocker',
+      title: 'Waiting on schema review',
+      resolved: true,
+    })
+  })
+
+  it('refuses ambiguous duplicate parentless briefs and their ambiguous children without guessing alphabetically (Item 19)', () => {
+    const parsed = parsePlanningFolder([
+      { path: 'briefs/05-alpha.md', content: '# Phase 5 Alpha' },
+      { path: 'briefs/05-beta.md', content: '# Phase 5 Beta' },
+      { path: 'briefs/05a-child.md', content: '# Phase 5a Child' },
+    ])
+    // Neither duplicate top-level brief nor its ambiguous child is imported as a parentless phase root.
+    expect(parsed.briefs).toEqual([])
+    expect(parsed.problems).toEqual([
+      {
+        path: 'briefs/05-alpha.md',
+        message:
+          'Phase 05 has more than one top-level brief (briefs/05-alpha.md, briefs/05-beta.md). One Brief per phase is allowed; keep one file and use child briefs (05a-slug.md) for splits.',
+      },
+      {
+        path: 'briefs/05-beta.md',
+        message:
+          'Phase 05 has more than one top-level brief (briefs/05-alpha.md, briefs/05-beta.md). One Brief per phase is allowed; keep one file and use child briefs (05a-slug.md) for splits.',
+      },
+      {
+        path: 'briefs/05a-child.md',
+        message:
+          'Child brief parent is ambiguous because phase 05 has duplicate top-level briefs.',
+      },
+    ])
+  })
+
+  it('reads front matter title for headingless Briefs and preserves exact body without spurious leading newlines (R3-S4)', () => {
+    const parsed = parsePlanningFolder([
+      {
+        path: 'briefs/01-headingless.md',
+        content: [
+          '---',
+          'title: "API Brief: No Heading #1"',
+          'scopePaths:',
+          '  - apps/api/src/a.ts',
+          '---',
+          'Body with no H1 heading.',
+        ].join('\n'),
+      },
+      {
+        path: 'briefs/02-with-heading.md',
+        content: [
+          '---',
+          'scopePaths:',
+          '  - apps/api/src/b.ts',
+          '---',
+          '# Heading Title',
+          '',
+          'Body immediately after front matter.',
+        ].join('\n'),
+      },
+    ])
+    expect(parsed.problems).toEqual([])
+    expect(parsed.briefs[0]).toMatchObject({
+      key: '01-headingless',
+      title: 'API Brief: No Heading #1',
+      body: 'Body with no H1 heading.',
+      scopePaths: ['apps/api/src/a.ts'],
+    })
+    expect(parsed.briefs[1]).toMatchObject({
+      key: '02-with-heading',
+      title: 'Heading Title',
+      body: '# Heading Title\n\nBody immediately after front matter.',
+      scopePaths: ['apps/api/src/b.ts'],
+    })
   })
 })

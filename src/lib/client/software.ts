@@ -2,6 +2,10 @@
 
 import type {
   SoftwareEntity,
+  SoftwareExample,
+  SoftwareExampleInput,
+  SoftwareStatement,
+  SoftwareStatementPatch,
   SoftwareReviewInput,
   SoftwareBindingReviewInput,
   SoftwareSeedInput,
@@ -38,6 +42,44 @@ export const softwareClient = {
   ) {
     return request<{ id: string; freshness: string }>(
       `/api/projects/${encodeURIComponent(projectId)}/software/${encodeURIComponent(entityRef)}/bindings/${encodeURIComponent(linkId)}/review`,
+      {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify(input),
+      }
+    )
+  },
+  updateStatement(
+    projectId: string,
+    statementId: string,
+    input: SoftwareStatementPatch
+  ) {
+    return request<SoftwareStatement>(
+      `/api/projects/${encodeURIComponent(projectId)}/statements/${encodeURIComponent(statementId)}`,
+      {
+        method: 'PATCH',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify(input),
+      }
+    )
+  },
+  reportProblem(
+    projectId: string,
+    statementId: string,
+    input: { title: string; description: string; expectedRevision: number }
+  ) {
+    return request<SoftwareStatement>(
+      `/api/projects/${encodeURIComponent(projectId)}/statements/${encodeURIComponent(statementId)}/problem`,
+      {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify(input),
+      }
+    )
+  },
+  createExample(projectId: string, input: SoftwareExampleInput) {
+    return request<SoftwareExample>(
+      `/api/projects/${encodeURIComponent(projectId)}/examples`,
       {
         method: 'POST',
         headers: { 'content-type': 'application/json' },

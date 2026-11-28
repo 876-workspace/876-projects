@@ -554,8 +554,6 @@ describe('agent sessions', () => {
         number: 1,
         outcome: 'failed',
         briefId: null,
-        predecessorBriefId: null,
-        continuationReason: null,
       },
     ]
     mocks.attempts.mockResolvedValueOnce(new Map([['run', attempts]]))

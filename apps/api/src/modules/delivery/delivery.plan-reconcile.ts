@@ -169,14 +169,14 @@ function formatDecisionSummary(decision: {
     : `${decision.id} ("${decision.title}")`
 }
 
-function formatHumanDecisionApprovalWarning(
+function formatDecisionApprovalWarning(
   runId: string,
   policyMessage: string,
   decisions: ReadonlyArray<{ id: string; number: number | null; title: string }>
 ): string {
   const list = decisions.map(formatDecisionSummary).join(', ')
   const noun = decisions.length === 1 ? 'Decision' : 'Decisions'
-  return `Run ${runId}: project decisionApproval policy is "human" (${policyMessage}); left ${decisions.length} ${noun} proposed: ${list}.`
+  return `Run ${runId}: ${policyMessage} Left ${decisions.length} ${noun} proposed: ${list}.`
 }
 
 export async function acceptAgreedDecisionsBatched(params: {
@@ -184,20 +184,11 @@ export async function acceptAgreedDecisionsBatched(params: {
   projectId: string
   runId: string
   issueId: string
+  verifiedPersonId: string | null
   decisions: ReadonlyArray<{ id: string; stepId: string | null }>
-  approvalError?: ProjectsError | null
 }): Promise<string[]> {
-  if (params.decisions.length === 0) return []
-  const approvalError =
-    params.approvalError !== undefined
-      ? params.approvalError
-      : await assertDecisionApprovalAllowed({
-          projectId: params.projectId,
-          status: 'accepted',
-          executionId: null,
-          systemActor: true,
-        })
-  if (approvalError !== null) return []
+  const person = params.verifiedPersonId
+  if (!person || params.decisions.length === 0) return []
 
   const timestamp = toDbUnixSeconds(nowUnixSeconds())
   const candidateIds = [
@@ -228,7 +219,7 @@ export async function acceptAgreedDecisionsBatched(params: {
       data: {
         status: 'accepted',
         decidedAt: timestamp,
-        decidedByUserId: null,
+        decidedByUserId: person,
         decidedByExecutionId: null,
         updatedAt: timestamp,
       },
@@ -244,7 +235,7 @@ export async function acceptAgreedDecisionsBatched(params: {
               id: { in: proposedIds },
               status: 'accepted',
               decidedAt: timestamp,
-              decidedByUserId: null,
+              decidedByUserId: person,
               decidedByExecutionId: null,
             },
             select: {
@@ -270,8 +261,8 @@ export async function acceptAgreedDecisionsBatched(params: {
         executionId: null,
         reportId: null,
         eventType: 'decision.accepted',
-        actorType: 'system',
-        actorUserId: null,
+        actorType: 'user',
+        actorUserId: person,
         actorExecutionId: null,
         metadata: { fromStatus: 'proposed', toStatus: 'accepted' },
         occurredAt: timestamp,
@@ -494,7 +485,8 @@ export function detectSuspectedDuplicateIssues(
 export async function reconcileProjectPlans(
   organizationId: string,
   projectId: string,
-  input: PlanReconcileInput = {}
+  input: PlanReconcileInput = {},
+  verifiedPersonId: string | null = null
 ): Promise<ServiceResult<PlanReconcileResult>> {
   const startedAtMs = Date.now()
   const isTimeBudgetExceeded = () =>
@@ -524,7 +516,7 @@ export async function reconcileProjectPlans(
         projectId,
         status: 'accepted',
         executionId: null,
-        systemActor: true,
+        verifiedPersonId,
       })
     }
     return cachedDecisionApprovalError
@@ -883,7 +875,7 @@ export async function reconcileProjectPlans(
         runBriefs.map((brief) => [brief.id, brief.stepId])
       )
       for (const brief of runBriefs) {
-        if (brief.status === 'superseded' || !brief.phaseId || brief.stepId) {
+        if (!brief.phaseId || brief.stepId) {
           continue
         }
         const stepId = mirroredStepByPhaseId.get(brief.phaseId)
@@ -997,7 +989,7 @@ export async function reconcileProjectPlans(
             title: true,
             kind: true,
             status: true,
-            decisionMarkdown: true,
+            bodyMarkdown: true,
           },
         })
         const decisionById = new Map(proposedDecisions.map((d) => [d.id, d]))
@@ -1040,7 +1032,7 @@ export async function reconcileProjectPlans(
           }
           if (decisionApprovalError && agreedDecisions.length > 0) {
             warnOnce(
-              formatHumanDecisionApprovalWarning(
+              formatDecisionApprovalWarning(
                 run.id,
                 decisionApprovalError.message,
                 agreedDecisions
@@ -1074,7 +1066,7 @@ export async function reconcileProjectPlans(
 
           if (decisionApprovalError && agreedDecisions.length > 0) {
             warnOnce(
-              formatHumanDecisionApprovalWarning(
+              formatDecisionApprovalWarning(
                 run.id,
                 decisionApprovalError.message,
                 agreedDecisions
@@ -1132,7 +1124,7 @@ export async function reconcileProjectPlans(
               runId: run.id,
               issueId: run.issueId,
               decisions: agreedDecisions,
-              approvalError: decisionApprovalError,
+              verifiedPersonId,
             })
 
             const cascadeAcceptedIds: string[] = []
@@ -1147,6 +1139,7 @@ export async function reconcileProjectPlans(
                 run.id,
                 {
                   organizationId,
+                  verifiedPersonId,
                 }
               )
               if (implRes.runStatusHops.length > 0) {
@@ -1210,7 +1203,6 @@ export async function reconcileProjectPlans(
       let cascadedAnyBrief = false
 
       for (const brief of runBriefs) {
-        if (brief.status === 'superseded') continue
         const briefExecs = runExecutions.filter((e) => e.briefId === brief.id)
         const completedExec =
           briefExecs.find(
@@ -1480,6 +1472,7 @@ export async function reconcileProjectPlans(
                 {
                   result: 'completed',
                   completionSummary: completionReason,
+                  recordOpenTasksUnfinished: true,
                   ...(runningRoot
                     ? { finalizingExecutionId: runningRoot.id }
                     : {}),

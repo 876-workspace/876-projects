@@ -2,6 +2,7 @@ import {
   planContentPatchSchema,
   planDryRunSchema,
   briefKindSchema,
+  decisionCategorySchema,
   executionReportKindSchema,
   developmentLinkSchema,
   finalTaskResolutionSchema,
@@ -463,6 +464,9 @@ export const issuesListSchema = z
       .optional()
       .describe('Sort order (default: updated).'),
     limit: boundedLimit(100, 25, 'issues'),
+    startingAfter: trimmedString
+      .optional()
+      .describe('Issue ID cursor from a previous page; returns issues after it.'),
   })
   .strict()
 
@@ -1433,6 +1437,7 @@ export const issuesListOutputSchema = z.object({
   issues: z.array(issueSchema),
   totalCount: z.number().int().nullable().optional(),
   hasMore: z.boolean(),
+  nextCursor: z.string().nullable().optional(),
 })
 
 export const issueGetOutputSchema = z.object({
@@ -1946,7 +1951,6 @@ const deliveryBriefStatuses = z.enum([
   'running',
   'completed',
   'failed',
-  'superseded',
 ])
 const deliveryDecisionStatuses = z.enum([
   'proposed',
@@ -2777,24 +2781,10 @@ export const briefsCreateSchema = z
       500,
       'Objective and verifiable stop condition.'
     ),
-    predecessorBriefId: trimmedString
-      .optional()
-      .describe('Predecessor Brief ID; omit for initial delegation.'),
-    lineageKind: z
-      .enum(['continuation', 'follow-up', 'replacement'])
-      .optional()
-      .describe('Why this Brief follows predecessorBriefId.'),
-    continuationReason: z
-      .string()
-      .trim()
-      .max(1000)
-      .nullable()
-      .optional()
-      .describe('Reason prior Brief was followed up or replaced.'),
     bodyMarkdown: trimmedString.max(100000).describe('Brief body (Markdown).'),
     stepId: deliveryStepIdField('Target Step ID.'),
     phaseId: deliveryNullableRef(
-      'Plan phase ID (latest active brief is current; revise via predecessorBriefId + lineageKind replacement).'
+      'Plan phase ID. A phase has one Brief; edit it instead of creating another.'
     ),
     status: deliveryStatusField(deliveryBriefStatuses, 'Initial status.'),
     scopePaths: briefScopePathsField,
@@ -2818,7 +2808,7 @@ export const briefsGetSchema = z
   .strict()
 export const briefsUpdateSchema = z
   .object({
-    kind: briefKindSchema.optional().describe('Updated kind (before start).'),
+    kind: briefKindSchema.optional().describe('Updated kind.'),
     brief: deliveryRunRef('Brief ID.'),
     title: deliveryTitleField('Updated title.'),
     objective: deliveryNullableString(
@@ -2828,7 +2818,7 @@ export const briefsUpdateSchema = z
     bodyMarkdown: trimmedString
       .max(100000)
       .optional()
-      .describe('Updated Brief body.'),
+      .describe('Updated Brief body (creates a new revision when changed).'),
     stepId: deliveryStepIdField('Updated Step ID (null to detach).'),
     status: deliveryStatusField(deliveryBriefStatuses, 'Updated status.'),
     scopePaths: briefScopePathsField,
@@ -2842,6 +2832,10 @@ export const briefsUpdateSchema = z
     dataLevel: briefDataLevelField,
     parentBriefId: briefParentBriefIdField,
     parentSections: briefParentSectionsField,
+    revisionNote: deliveryNullableString(
+      1000,
+      'Short reason for this revision when changing Brief instructions.'
+    ),
     executionId: deliveryExecutionField,
   })
   .strict()
@@ -2887,21 +2881,25 @@ const decisionAlternativeItemSchema = z.object({
   reason: trimmedString.max(5000),
 })
 
-const decisionContextField = z
-  .string()
-  .trim()
-  .max(50000)
-  .optional()
-  .describe(
-    'The problem, evidence and constraints that made this choice necessary.'
-  )
-
 const decisionAlternativesField = z
   .array(decisionAlternativeItemSchema)
   .max(20)
   .optional()
   .describe('Options you rejected, each with the reason.')
 
+const decisionBodyDesc =
+  'One short paragraph of one to three sentences: the situation, what was chosen (stated so it can be checked), and why.'
+const decisionBodyField = z
+  .string()
+  .trim()
+  .max(50000)
+  .describe(decisionBodyDesc)
+const decisionCategoryField = decisionCategorySchema
+  .nullable()
+  .optional()
+  .describe(
+    'architecture, domain, product, operations or implementation; omit when unsure.'
+  )
 const decisionConsequencesField = z
   .string()
   .trim()
@@ -2915,6 +2913,9 @@ const decisionRefDesc =
 const decisionPlanField = trimmedString
   .optional()
   .describe('Plan id or key, required when decision is a number such as D04.')
+
+const decisionProjectField = trimmedString.optional().describe('Project id or key.')
+const decisionLookupField = deliveryRunRef('Decision ID, PROJ#0010 or 0010 within the project.')
 
 export const decisionsListSchema = z
   .object({
@@ -2955,15 +2956,8 @@ export const decisionsCreateSchema = z
       ])
       .optional()
       .describe('Record type.'),
-    contextMarkdown: decisionContextField,
-    decisionMarkdown: trimmedString
-      .max(50000)
-      .describe('What was chosen, stated so it can be checked.'),
-    rationaleMarkdown: z
-      .string()
-      .max(50000)
-      .optional()
-      .describe('Why this option over the alternatives.'),
+    bodyMarkdown: decisionBodyField.min(1).describe(decisionBodyDesc),
+    category: decisionCategoryField,
     alternatives: decisionAlternativesField,
     consequencesMarkdown: decisionConsequencesField,
     references: z
@@ -2984,23 +2978,23 @@ export const decisionsCreateSchema = z
 
 export const decisionsGetSchema = z
   .object({
-    decision: deliveryRunRef('Decision ID.'),
+    decision: decisionLookupField,
+    project: decisionProjectField,
+    plan: decisionPlanField,
   })
   .strict()
 
 export const decisionsUpdateSchema = z
   .object({
-    decision: deliveryRunRef('Decision ID.'),
+    decision: decisionLookupField,
+    project: decisionProjectField,
+    plan: decisionPlanField,
     title: deliveryTitleField('Updated title.'),
-    contextMarkdown: decisionContextField,
-    decisionMarkdown: trimmedString
-      .max(50000)
+    bodyMarkdown: decisionBodyField
+      .min(1)
       .optional()
-      .describe('Updated choice.'),
-    rationaleMarkdown: deliveryNullableText(
-      50000,
-      'Updated rationale (null to clear).'
-    ),
+      .describe(decisionBodyDesc),
+    category: decisionCategoryField,
     alternatives: decisionAlternativesField,
     consequencesMarkdown: decisionConsequencesField,
     revisionNote: z
@@ -3495,6 +3489,15 @@ export const verificationCreateSchema = z
     run: deliveryRunRef('Run ID.'),
     name: trimmedString.max(300).describe('Check name.'),
     kind: deliveryCheckKinds.describe('Check kind.'),
+    subject: z
+      .strictObject({
+        type: z.enum(['statement', 'example']),
+        id: trimmedString.max(200),
+      })
+      .optional()
+      .describe(
+        'Prove one agreed statement or example instead of the Run. The latest result for it decides whether it shows as verified.'
+      ),
     level: deliveryStatusField(deliveryCheckLevels, 'Check runner level.'),
     command: z.string().max(2000).optional().describe('Reproducing command.'),
     stepId: deliveryExecutionIdField('Verified Step ID.'),
@@ -3751,6 +3754,7 @@ export const briefDeletedOutputSchema = z.object({
 })
 export const briefContextOutputSchema = z.object({
   briefContext: briefContextPayloadSchema,
+  executionId: z.string().optional(),
   attempt: z.number().int().positive().optional(),
   attempts: briefContextPayloadSchema.shape.attempts,
 })

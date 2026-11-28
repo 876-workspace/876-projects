@@ -1,4 +1,5 @@
 model DocsPage {
+  reads               DocsPageRead[]
   id                  String   @id
   tenantId            String   @map("tenant_id")
   projectId           String   @map("project_id")
@@ -29,9 +30,9 @@ model DocsPage {
   updatedAt           BigInt   @map("updated_at")
 
   tenant              Tenant               @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  project             Project              @relation(fields: [projectId], references: [id], onDelete: Cascade)
-  entity              SoftwareEntity?      @relation(fields: [entityId], references: [id], onDelete: SetNull)
-  parent              DocsPage?            @relation("DocsPageTree", fields: [parentPageId], references: [id], onDelete: SetNull)
+  project             Project              @relation(fields: [tenantId, projectId], references: [tenantId, id], onDelete: Cascade)
+  entity              SoftwareEntity?      @relation(fields: [tenantId, entityId], references: [tenantId, id], onDelete: SetNull)
+  parent              DocsPage?            @relation("DocsPageTree", fields: [tenantId, parentPageId], references: [tenantId, id], onDelete: SetNull)
   children            DocsPage[]           @relation("DocsPageTree")
   sections            DocsSection[]
   revisions           DocsRevision[]
@@ -44,10 +45,11 @@ model DocsPage {
 
   @@unique([projectId, key])
   @@unique([tenantId, id])
-  @@index([tenantId, projectId])
   @@index([tenantId, projectId, entityId])
   @@index([tenantId, projectId, lifecycle])
   @@index([tenantId, projectId, archivedAt])
+  @@index([tenantId, entityId])
+  @@index([tenantId, parentPageId])
   @@map("projects_docs_pages")
 }
 
@@ -61,7 +63,7 @@ model DocsPublicationBatch {
   result             Json
   createdAt          BigInt  @map("created_at")
   tenant             Tenant  @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  project            Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  project            Project @relation(fields: [tenantId, projectId], references: [tenantId, id], onDelete: Cascade)
 
   @@unique([tenantId, projectId, batchId], map: "docs_publication_batch_scope_key")
   @@map("projects_docs_publication_batches")
@@ -83,10 +85,11 @@ model DocsCollectorSnapshot {
   history          Json    @default("[]")
   collectedAt      BigInt  @map("collected_at")
 
-  source ProjectSource @relation(fields: [sourceId], references: [id], onDelete: Cascade)
+  source ProjectSource @relation(fields: [tenantId, sourceId], references: [tenantId, id], onDelete: Cascade)
 
   @@unique([tenantId, projectId, sourceId, collectorKey, sourcePath], map: "projects_docs_collector_snapshots_scope_key")
   @@index([tenantId, projectId, collectorKey], map: "docs_collector_project_kind_idx")
+  @@index([tenantId, sourceId])
   @@map("projects_docs_collector_snapshots")
 }
 
@@ -101,7 +104,7 @@ model DocsErrorAnnotation {
   provenance         Json?
   updatedAt          BigInt  @map("updated_at")
   tenant             Tenant  @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  project            Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  project            Project @relation(fields: [tenantId, projectId], references: [tenantId, id], onDelete: Cascade)
 
   @@unique([tenantId, projectId, code])
   @@map("projects_docs_error_annotations")
@@ -118,7 +121,7 @@ model DocsProjectConfig {
   updatedAt      BigInt   @map("updated_at")
 
   tenant  Tenant  @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  project Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  project Project @relation(fields: [tenantId, projectId], references: [tenantId, id], onDelete: Cascade)
 
   @@unique([tenantId, projectId])
   @@map("projects_docs_project_configs")
@@ -188,20 +191,25 @@ model DocsTeamspaceMembership {
 
   @@unique([teamspaceId, membershipId])
   @@index([tenantId, membershipId, status])
+  @@unique([tenantId, id])
+  @@index([tenantId, teamspaceId])
   @@map("projects_docs_teamspace_memberships")
 }
 
 model DocsTeamspaceMembershipSource {
+  tenantId String @map("tenant_id")
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   id           String @id
   membershipId String @map("teamspace_membership_id")
   sourceType   String @map("source_type")
   sourceId     String @default("") @map("source_id")
   createdAt    BigInt @map("created_at")
 
-  teamspaceMembership DocsTeamspaceMembership @relation(fields: [membershipId], references: [id], onDelete: Cascade)
+  teamspaceMembership DocsTeamspaceMembership @relation(fields: [tenantId, membershipId], references: [tenantId, id], onDelete: Cascade)
 
   @@unique([membershipId, sourceType, sourceId])
   @@index([sourceType, sourceId])
+  @@index([tenantId, membershipId])
   @@map("projects_docs_teamspace_membership_sources")
 }
 
@@ -241,6 +249,7 @@ model DocsTeamspaceTeamBinding {
 
   @@unique([teamspaceId, teamId])
   @@index([tenantId, teamId, status])
+  @@index([tenantId, teamspaceId])
   @@map("projects_docs_teamspace_team_bindings")
 }
 
@@ -255,6 +264,7 @@ model DocsPageTeamspace {
 
   @@id([pageId, teamspaceId])
   @@index([tenantId, teamspaceId, pageId])
+  @@index([tenantId, pageId])
   @@map("projects_docs_page_teamspaces")
 }
 
@@ -281,13 +291,15 @@ model DocsSection {
   updatedAt         BigInt  @map("updated_at")
 
   tenant          Tenant               @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  project         Project              @relation(fields: [projectId], references: [id], onDelete: Cascade)
-  page            DocsPage             @relation(fields: [pageId], references: [id], onDelete: Cascade)
+  project         Project              @relation(fields: [tenantId, projectId], references: [tenantId, id], onDelete: Cascade)
+  page            DocsPage             @relation(fields: [tenantId, pageId], references: [tenantId, id], onDelete: Cascade)
   generatedSource DocsGeneratedSource?
 
   @@unique([pageId, key])
   @@unique([id, version])
   @@index([tenantId, projectId, pageId, order])
+  @@unique([tenantId, id])
+  @@index([tenantId, pageId])
   @@map("projects_docs_sections")
 }
 
@@ -321,17 +333,21 @@ model DocsRevision {
   publishedAt          BigInt? @map("published_at")
 
   tenant   Tenant                @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  project  Project               @relation(fields: [projectId], references: [id], onDelete: Cascade)
-  page     DocsPage              @relation(fields: [pageId], references: [id], onDelete: Cascade)
+  project  Project               @relation(fields: [tenantId, projectId], references: [tenantId, id], onDelete: Cascade)
+  page     DocsPage              @relation(fields: [tenantId, pageId], references: [tenantId, id], onDelete: Cascade)
   sections DocsRevisionSection[]
 
   @@index([tenantId, projectId, pageId, createdAt])
   @@index([tenantId, projectId, runId])
   @@index([tenantId, projectId, state])
+  @@unique([tenantId, id])
+  @@index([tenantId, pageId])
   @@map("projects_docs_revisions")
 }
 
 model DocsRevisionSection {
+  tenantId String @map("tenant_id")
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   provenance       Json?
   id               String  @id
   revisionId       String  @map("revision_id")
@@ -348,9 +364,10 @@ model DocsRevisionSection {
   baseVersion      Int?    @map("base_version")
   baseBodyMarkdown String? @map("base_body_markdown")
 
-  revision DocsRevision @relation(fields: [revisionId], references: [id], onDelete: Cascade)
+  revision DocsRevision @relation(fields: [tenantId, revisionId], references: [tenantId, id], onDelete: Cascade)
 
   @@unique([revisionId, key])
+  @@index([tenantId, revisionId])
   @@map("projects_docs_revision_sections")
 }
 
@@ -363,10 +380,12 @@ model DocsAlias {
   createdAt BigInt @map("created_at")
 
   tenant  Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  project Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
-  page    DocsPage @relation(fields: [pageId], references: [id], onDelete: Cascade)
+  project Project  @relation(fields: [tenantId, projectId], references: [tenantId, id], onDelete: Cascade)
+  page    DocsPage @relation(fields: [tenantId, pageId], references: [tenantId, id], onDelete: Cascade)
 
   @@unique([projectId, alias])
+  @@index([tenantId, pageId])
+  @@index([tenantId, projectId])
   @@map("projects_docs_aliases")
 }
 
@@ -386,10 +405,11 @@ model DocsPublication {
   createdAt       BigInt  @map("created_at")
 
   tenant  Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  project Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
-  page    DocsPage @relation(fields: [pageId], references: [id], onDelete: Cascade)
+  project Project  @relation(fields: [tenantId, projectId], references: [tenantId, id], onDelete: Cascade)
+  page    DocsPage @relation(fields: [tenantId, pageId], references: [tenantId, id], onDelete: Cascade)
 
   @@index([tenantId, projectId, pageId, publishedAt])
+  @@index([tenantId, pageId])
   @@map("projects_docs_publications")
 }
 
@@ -407,10 +427,11 @@ model DocsGeneratedSource {
   lastRefreshedAt   BigInt? @map("last_refreshed_at")
 
   tenant  Tenant      @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  project Project     @relation(fields: [projectId], references: [id], onDelete: Cascade)
-  section DocsSection @relation(fields: [sectionId], references: [id], onDelete: Cascade)
+  project Project     @relation(fields: [tenantId, projectId], references: [tenantId, id], onDelete: Cascade)
+  section DocsSection @relation(fields: [tenantId, sectionId], references: [tenantId, id], onDelete: Cascade)
 
-  @@unique([sectionId])
+  @@index([tenantId, projectId])
+  @@unique([tenantId, sectionId])
   @@map("projects_docs_generated_sources")
 }
 
@@ -425,11 +446,11 @@ model DocsSearchDocument {
   updatedAt BigInt  @map("updated_at")
 
   tenant  Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  project Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
-  page    DocsPage @relation(fields: [pageId], references: [id], onDelete: Cascade)
+  project Project  @relation(fields: [tenantId, projectId], references: [tenantId, id], onDelete: Cascade)
+  page    DocsPage @relation(fields: [tenantId, pageId], references: [tenantId, id], onDelete: Cascade)
 
-  @@index([tenantId, projectId])
   @@index([tenantId, projectId, pageId, sectionId])
+  @@index([tenantId, pageId])
   @@map("projects_docs_search_documents")
 }
 
@@ -446,8 +467,8 @@ model DocsPageLink {
   createdAt            BigInt  @map("created_at")
 
   tenant  Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  project Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
-  page    DocsPage @relation(fields: [pageId], references: [id], onDelete: Cascade)
+  project Project  @relation(fields: [tenantId, projectId], references: [tenantId, id], onDelete: Cascade)
+  page    DocsPage @relation(fields: [tenantId, pageId], references: [tenantId, id], onDelete: Cascade)
 
   @@unique([pageId, targetType, targetId, relation])
   @@index([tenantId, projectId, targetType, targetId])
@@ -468,10 +489,11 @@ model DocsBaseline {
   createdAt     BigInt  @map("created_at")
 
   tenant  Tenant              @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  project Project             @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  project Project             @relation(fields: [tenantId, projectId], references: [tenantId, id], onDelete: Cascade)
   entries DocsBaselineEntry[]
 
   @@unique([tenantId, projectId, tag])
+  @@unique([tenantId, id])
   @@map("projects_docs_baselines")
 }
 
@@ -484,10 +506,13 @@ model DocsBaselineEntry {
   revisionId String @map("revision_id")
 
   tenant   Tenant       @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  project  Project      @relation(fields: [projectId], references: [id], onDelete: Cascade)
-  baseline DocsBaseline @relation(fields: [baselineId], references: [id], onDelete: Cascade)
-  page     DocsPage     @relation(fields: [pageId], references: [id], onDelete: Cascade)
+  project  Project      @relation(fields: [tenantId, projectId], references: [tenantId, id], onDelete: Cascade)
+  baseline DocsBaseline @relation(fields: [tenantId, baselineId], references: [tenantId, id], onDelete: Cascade)
+  page     DocsPage     @relation(fields: [tenantId, pageId], references: [tenantId, id], onDelete: Cascade)
 
   @@unique([baselineId, pageId])
+  @@index([tenantId, baselineId])
+  @@index([tenantId, pageId])
+  @@index([tenantId, projectId])
   @@map("projects_docs_baseline_entries")
 }

@@ -4,6 +4,7 @@ import {
   type RunStatus,
 } from '@876/projects/contracts'
 import type { Prisma } from '../../db/generated/prisma/client.js'
+import { formatProjectDecisionNumber } from '@876/projects/decision-mentions'
 import { prisma } from '../../db/index.js'
 import { generateId } from '../../platform/ids.js'
 import { getLogger } from '../../platform/logger.js'
@@ -27,8 +28,6 @@ const log = getLogger('delivery-status-cascade')
 export const TERMINAL_BRIEF_STATUSES: ReadonlySet<string> = new Set([
   'completed',
   'failed',
-  'canceled',
-  'cancelled',
 ])
 
 export const OPEN_DECISION_KIND = 'open-question' as const
@@ -97,7 +96,7 @@ export function isOpenDecision(decision: {
   status?: string | null
   kind?: string | null
   title?: string | null
-  decisionMarkdown?: string | null
+  bodyMarkdown?: string | null
 }): boolean {
   if (
     decision.status !== undefined &&
@@ -114,8 +113,8 @@ export function isOpenDecision(decision: {
     return true
   }
   if (
-    typeof decision.decisionMarkdown === 'string' &&
-    OPEN_DECISION_PREFIX_RE.test(decision.decisionMarkdown)
+    typeof decision.bodyMarkdown === 'string' &&
+    OPEN_DECISION_PREFIX_RE.test(decision.bodyMarkdown)
   ) {
     return true
   }
@@ -124,14 +123,14 @@ export function isOpenDecision(decision: {
 
 /**
  * Extracts the recorded default choice for an open Decision from its
- * `decisionMarkdown` (stripping any leading `OPEN:` prefix), falling back to
+ * `bodyMarkdown` (stripping any leading `OPEN:` prefix), falling back to
  * its cleaned `title`.
  */
 export function extractDecisionDefault(decision: {
   title?: string | null
-  decisionMarkdown?: string | null
+  bodyMarkdown?: string | null
 }): string {
-  const fromBody = (decision.decisionMarkdown ?? '')
+  const fromBody = (decision.bodyMarkdown ?? '')
     .trim()
     .replace(/^\s*OPEN:\s*/i, '')
     .trim()
@@ -147,7 +146,7 @@ export function formatDecisionDisplayId(
   number: number | null | undefined
 ): string | null {
   return typeof number === 'number'
-    ? `D${String(number).padStart(2, '0')}`
+    ? formatProjectDecisionNumber(number)
     : null
 }
 
@@ -160,7 +159,6 @@ export function deriveBriefStatusFromReport(
   reportResult: string | null | undefined,
   anotherAttemptCompleted: boolean
 ): 'completed' | 'failed' | null {
-  if (briefStatus === 'superseded') return null
   if (reportResult === 'completed') {
     return briefStatus === 'completed' ? null : 'completed'
   }
@@ -195,16 +193,15 @@ async function runInTransaction<T>(
 }
 
 /**
- * Returns true when every non-superseded Brief in the set has reached a
- * terminal status and at least one Brief completed.
+ * Returns true when every Brief in the set has reached a terminal status and
+ * at least one Brief completed.
  */
 export function shouldCompleteFromBriefs(
   briefs: ReadonlyArray<{ status: string }>
 ): boolean {
-  const active = briefs.filter((brief) => brief.status !== 'superseded')
-  if (active.length === 0) return false
+  if (briefs.length === 0) return false
   let hasCompleted = false
-  for (const brief of active) {
+  for (const brief of briefs) {
     if (brief.status === 'completed') hasCompleted = true
     else if (!TERMINAL_BRIEF_STATUSES.has(brief.status)) return false
   }
@@ -264,9 +261,9 @@ export type BriefTerminalCascadeResult = {
 }
 
 /**
- * Rule 2: When every non-superseded Brief on a RunStep (`stepId`) or PlanPhase
- * (`phaseId`) is terminal and at least one is `completed`, move the Step to
- * `completed` (emitting `step.status-changed`) and the PlanPhase to `done`.
+ * Rule 2: When every Brief on a RunStep (`stepId`) or PlanPhase (`phaseId`) is
+ * terminal and at least one is `completed`, move the Step to `completed`
+ * (emitting `step.status-changed`) and the PlanPhase to `done`.
  */
 export async function cascadeBriefTerminal(
   tenantId: string,
@@ -395,7 +392,6 @@ export type ExecutionReportCascadeResult = {
  * - `failed` | `blocked` -> Brief becomes `failed` (keeps `closedAt` unset for retries) only if
  *   no other attempt on the Brief completed and the Brief is not already `completed`; then cascades Step/Phase.
  * - `partial` -> leaves Brief unchanged and never regresses it.
- * - `superseded` Briefs are never modified.
  */
 export async function cascadeExecutionReportFinal(
   tenantId: string,
@@ -435,7 +431,7 @@ export async function cascadeExecutionReportFinal(
         closedAt: true,
       },
     })
-    if (!brief || brief.status === 'superseded') return noop
+    if (!brief) return noop
 
     const timestamp = now()
 
@@ -689,7 +685,7 @@ export async function findOpenDecisionBlockersForBrief(
       title: true,
       kind: true,
       status: true,
-      decisionMarkdown: true,
+      bodyMarkdown: true,
     },
   })
 
@@ -736,7 +732,7 @@ export async function findUnscopedOpenDecisions(
     title?: string | null
     kind?: string | null
     status?: string | null
-    decisionMarkdown?: string | null
+    bodyMarkdown?: string | null
   }>,
   tx?: Prisma.TransactionClient
 ): Promise<RunOpenDecision[]> {
@@ -1014,10 +1010,8 @@ export async function clearOpenDecisionBlockerNoticesSafely(
  * - Advances the Run along `proposed -> planning -> ready -> implementing` where
  *   `canTransitionRun` allows, writing Run activity and delivery events as system.
  * - Activates any `draft` Plan pinned on `run.planId` or associated with `run.issueId` / `run.id`.
- * - Accepts every agreed (non-open) `proposed` Decision scoped to the Run, those Plans,
- *   or their phases through `updateDecision` with `systemActor: true`. When the project's
- *   `decisionApproval` policy is `human` and refuses automated acceptance, those Decisions
- *   remain `proposed` and one `decision.blocked` notice is sent to the Run's orchestrator(s).
+ * - Accepts agreed Decisions through `updateDecision` when a verified person initiated the change.
+ *   Otherwise they stay proposed and the Run's orchestrators receive a `decision.blocked` notice.
  * - Leaves open Decisions (`kind === 'open-question'` or title/body starting with `OPEN:`)
  *   `proposed` and emits `decision.blocked` notices only for Briefs whose phase, step,
  *   or references include those open Decisions. All other Briefs proceed.
@@ -1025,7 +1019,7 @@ export async function clearOpenDecisionBlockerNoticesSafely(
 export async function cascadeImplementationStart(
   tenantId: string,
   runId: string,
-  options: { organizationId?: string } = {}
+  options: { organizationId?: string; verifiedPersonId?: string | null } = {}
 ): Promise<ImplementationStartCascadeResult> {
   const timestamp = now()
 
@@ -1183,7 +1177,7 @@ export async function cascadeImplementationStart(
         title: true,
         kind: true,
         status: true,
-        decisionMarkdown: true,
+        bodyMarkdown: true,
       },
     })
 
@@ -1221,8 +1215,7 @@ export async function cascadeImplementationStart(
       ])
 
       const activeBriefs = runBriefs.filter(
-        (b) =>
-          b.status !== 'superseded' && !TERMINAL_BRIEF_STATUSES.has(b.status)
+        (b) => !TERMINAL_BRIEF_STATUSES.has(b.status)
       )
       const openExecutions = runExecutions.filter(
         (e) => !e.status || !isTerminalExecutionStatus(e.status)
@@ -1357,7 +1350,10 @@ export async function cascadeImplementationStart(
         txResult.organizationId,
         decision.id,
         { status: 'accepted' },
-        { systemActor: true }
+        {
+          verifiedPersonId: options.verifiedPersonId ?? null,
+          actorUserId: options.verifiedPersonId ?? null,
+        }
       )
       if (updated.error) {
         if (updated.error.code === DECISION_APPROVAL_REQUIRED_CODE) {
@@ -1382,7 +1378,7 @@ export async function cascadeImplementationStart(
       acceptedDecisionIds.push(decision.id)
       if (decision.runId === null) {
         // updateDecision emits decision.accepted only when decision.runId !== null;
-        // mirror the system acceptance audit event on the triggering Run.
+        // mirror the acceptance audit event on the triggering Run.
         await prisma.deliveryEvent.create({
           data: {
             id: generateId('deliveryEvent'),
@@ -1397,8 +1393,8 @@ export async function cascadeImplementationStart(
             executionId: null,
             reportId: null,
             eventType: 'decision.accepted',
-            actorType: 'system',
-            actorUserId: null,
+            actorType: 'user',
+            actorUserId: options.verifiedPersonId ?? null,
             actorExecutionId: null,
             metadata: { fromStatus: 'proposed', toStatus: 'accepted' },
             occurredAt: timestamp,

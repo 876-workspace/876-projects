@@ -13,6 +13,7 @@ import * as layouts from '../layouts/index.js'
 import * as projects from '../projects/index.js'
 import { countBy, toCsv } from '../reports/index.js'
 import * as tenants from '../tenants/index.js'
+import type { ProjectListScope } from '../software/project-access.js'
 import * as repository from './custom-modules.repository.js'
 import {
   serializeCustomModule,
@@ -707,7 +708,8 @@ export async function listRecords(
   organizationId: string,
   moduleId: string,
   query: ListRecordsQuery,
-  roleKeys: string[] = []
+  roleKeys: string[] = [],
+  listScope?: ProjectListScope
 ): Promise<ServiceResult<PaginatedRecords>> {
   const resolved = await resolveTenant(organizationId)
   if (resolved.error) return { data: null, error: resolved.error }
@@ -727,6 +729,7 @@ export async function listRecords(
     limit,
     startingAfter: query.startingAfter,
     endingBefore: query.endingBefore,
+    ...(listScope ? { listScope } : {}),
   })
   const hasMore = rows.length > limit
   const paged = hasMore ? rows.slice(0, limit) : rows
@@ -773,6 +776,7 @@ export async function listRecords(
     status: query.status,
     projectId: query.projectId,
     q: query.q,
+    ...(listScope ? { listScope } : {}),
   })
   const values = await repository.listRecordValues(
     filtered.map((row) => row.id)

@@ -1,4 +1,9 @@
-import { resolveHostedProjectTabs } from '@/app-host/extension-registry'
+import {
+  hostedProjectPageHref,
+  resolveHostedProjectTabs,
+  resolveHostedRedirect,
+} from '@/app-host/extension-registry'
+import type { HostedPage, HostedProjectTab } from '@/app-host/extension-types'
 import { hostedSlots } from '@/app-host/hosted-slots'
 import {
   canAccessModule,
@@ -24,11 +29,32 @@ export type ProjectModuleTab = { key: string; pluralName: string }
 export function buildProjectTabs(
   projectId: string,
   modules: readonly ProjectModuleTab[],
-  options: { delivery?: boolean; extensions?: readonly ProjectsTab[] } = {}
+  options: {
+    delivery?: boolean
+    extensions?: readonly ProjectsTab[]
+    hostedPages?: readonly HostedPage[]
+    hostedProjectTabs?: readonly HostedProjectTab[]
+  } = {}
 ): ProjectsTab[] {
   const base = `/projects/${encodeURIComponent(projectId)}`
   // Runs and Verification read the `delivery` module; hide them when it is off.
   const delivery = options.delivery ?? true
+  const hostedPages = options.hostedPages ?? []
+  const hostedTabHrefs = new Set<string>([
+    ...(options.extensions ?? []).map((tab) => tab.href),
+    ...(options.hostedProjectTabs ?? []).map((tab) =>
+      hostedProjectPageHref(projectId, tab.module, tab.segment)
+    ),
+  ])
+  const isSupersededByHosted = (legacyPattern: string): boolean => {
+    if (!hostedPages.length || !hostedTabHrefs.size) return false
+    const redirected = resolveHostedRedirect(
+      hostedPages,
+      legacyPattern,
+      projectId
+    )
+    return redirected !== undefined && hostedTabHrefs.has(redirected)
+  }
   return [
     { label: 'Overview', href: base, exact: true },
     { label: 'Work', href: `${base}/issues` },
@@ -41,15 +67,21 @@ export function buildProjectTabs(
           { label: 'Verification', href: `${base}/verification` },
         ]
       : []),
+    { label: 'Software', href: `${base}/software` },
     { label: 'Docs', href: `${base}/docs` },
+    { label: 'Glossary', href: `${base}/glossary` },
     { label: 'Updates', href: `${base}/updates`, overflow: true },
     { label: 'Releases', href: `${base}/releases`, overflow: true },
     { label: 'Posts', href: `${base}/posts`, overflow: true },
     { label: 'Activity', href: `${base}/activity`, overflow: true },
     { label: 'Gantt', href: `${base}/gantt`, overflow: true },
-    { label: 'Time', href: `${base}/time`, overflow: true },
+    ...(!isSupersededByHosted('/projects/:id/time')
+      ? [{ label: 'Time', href: `${base}/time`, overflow: true }]
+      : []),
     { label: 'Clients', href: `${base}/clients`, overflow: true },
-    { label: 'Finance', href: `${base}/finance`, overflow: true },
+    ...(!isSupersededByHosted('/projects/:id/finance')
+      ? [{ label: 'Finance', href: `${base}/finance`, overflow: true }]
+      : []),
     { label: 'Code', href: `${base}/code`, overflow: true },
     ...modules.map((module) => ({
       label: module.pluralName,
@@ -86,7 +118,12 @@ export async function ProjectTabs({
       : []
   return (
     <ProjectsTabStrip
-      tabs={buildProjectTabs(projectId, modules, { delivery, extensions })}
+      tabs={buildProjectTabs(projectId, modules, {
+        delivery,
+        extensions,
+        hostedPages: hostedSlots.pages,
+        hostedProjectTabs: hostedSlots.projectTabs,
+      })}
     />
   )
 }

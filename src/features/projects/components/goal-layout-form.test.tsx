@@ -41,6 +41,7 @@ const project: Project = {
   description: null,
   leadUserId: null,
   leadMembershipId: null,
+  visibility: 'organization',
   priority: 'none',
   startDatePrecision: 'day',
   targetDatePrecision: 'day',
@@ -249,6 +250,34 @@ describe('GoalForm parent Goal picker', () => {
 
     await waitFor(() =>
       expect(mocks.updateGoal).toHaveBeenCalledWith(childGoal.id, expect.objectContaining({ parentGoalId: null }))
+    )
+  })
+
+  it('submits the goal summary on create and clears it to null on edit', async () => {
+    render(
+      <GoalForm
+        mode="create"
+        projects={[project]}
+        members={[]}
+        layout={layout}
+        customFields={[regionField]}
+      />
+    )
+    fireEvent.change(screen.getByLabelText('Name'), {
+      target: { value: 'Launch readiness' },
+    })
+    fireEvent.change(screen.getByLabelText('Summary'), {
+      target: { value: '  Ship the release checklist cleanly.  ' },
+    })
+    fireEvent.click(screen.getByRole('button', { name: 'Create goal' }))
+
+    await waitFor(() =>
+      expect(mocks.createGoal).toHaveBeenCalledWith(
+        expect.objectContaining({
+          name: 'Launch readiness',
+          summary: 'Ship the release checklist cleanly.',
+        })
+      )
     )
   })
 })

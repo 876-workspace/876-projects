@@ -16,6 +16,10 @@ type Phase = WorkContext['phases'][number]
 type Note = NonNullable<Phase['latestNote']>
 
 const NOTE_KINDS: Record<string, { label: string; icon: ReactNode }> = {
+  continuation: {
+    label: 'Continuation',
+    icon: <CheckCircle aria-hidden className="text-good size-4 shrink-0" />,
+  },
   checkpoint: {
     label: 'Checkpoint',
     icon: <CheckCircle aria-hidden className="text-good size-4 shrink-0" />,
@@ -27,6 +31,14 @@ const NOTE_KINDS: Record<string, { label: string; icon: ReactNode }> = {
   review: {
     label: 'Review',
     icon: <Eye aria-hidden className="text-fg-muted size-4 shrink-0" />,
+  },
+  clarification: {
+    label: 'Clarification',
+    icon: <Eye aria-hidden className="text-fg-muted size-4 shrink-0" />,
+  },
+  'scope-change': {
+    label: 'Scope change',
+    icon: <Flag aria-hidden className="text-warn size-4 shrink-0" />,
   },
   progress: {
     label: 'Progress',
@@ -140,7 +152,7 @@ function PhaseCard({ phase, projectId }: { phase: Phase; projectId: string }) {
           <p className="text-small text-fg-muted">
             Current brief:{' '}
             <Link
-              href={`/runs/${encodeURIComponent(phase.currentBrief.runId)}`}
+              href={`/runs/briefs/${encodeURIComponent(phase.currentBrief.id)}`}
               className={linkClass}
             >
               {phase.currentBrief.title}

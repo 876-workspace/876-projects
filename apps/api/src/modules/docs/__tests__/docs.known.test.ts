@@ -33,6 +33,7 @@ const mocks = vi.hoisted(() => ({
   modelGuidanceForExecution: vi.fn(),
   softwareModuleEnabled: vi.fn(),
   listRunChanges: vi.fn(),
+  listUndecidedStatements: vi.fn(),
 }))
 
 vi.mock('../../../db/index.js', () => ({
@@ -71,6 +72,7 @@ vi.mock('../../tenants/index.js', () => ({
 vi.mock('../../software/index.js', () => ({
   softwareModuleEnabled: mocks.softwareModuleEnabled,
   listRunChanges: mocks.listRunChanges,
+  listUndecidedStatements: mocks.listUndecidedStatements,
 }))
 
 vi.mock('../../issues/index.js', () => ({
@@ -117,6 +119,13 @@ vi.mock('../../delivery/delivery.repository.js', () => ({
   listDecisionsByScope: mocks.listDecisionsByScope,
   retrieveDecision: mocks.retrieveDecision,
   listDecisionRevisions: mocks.listDecisionRevisions,
+  listBriefRevisions: vi.fn().mockResolvedValue([]),
+  listBriefNotes: vi.fn().mockResolvedValue([]),
+  listResumeNotes: vi.fn().mockResolvedValue([]),
+  listBriefExecutions: vi.fn().mockResolvedValue([]),
+  retrieveLatestReport: vi.fn().mockResolvedValue(null),
+  listLiveBriefExecutions: vi.fn().mockResolvedValue([]),
+  createExecutionNotice: vi.fn().mockResolvedValue(null),
 }))
 
 const {
@@ -169,7 +178,6 @@ const baseBriefRow = {
   runId: 'imprun_1',
   stepId: null,
   phaseId: null,
-  predecessorBriefId: null,
   parentBriefId: null,
   authorExecutionId: null,
   key: '13a-known',
@@ -194,7 +202,7 @@ const baseExecutionRow = {
   assignedIssueId: null,
   stepId: null,
   briefId: 'brf_1',
-  briefContentHash: null,
+  briefRevisionId: null,
   parentExecutionId: null,
   delegationDepth: 0,
   harnessSessionId: 'hses_1',
@@ -284,6 +292,7 @@ beforeEach(() => {
   })
   mocks.softwareModuleEnabled.mockResolvedValue(true)
   mocks.listRunChanges.mockResolvedValue([])
+  mocks.listUndecidedStatements.mockResolvedValue([])
 })
 
 describe('knownForPaths and formatKnown', () => {
@@ -381,7 +390,7 @@ describe('knownForPaths and formatKnown', () => {
           decisions: [
             {
               id: 'dec_14',
-              displayId: 'D14',
+              displayId: '#0014',
               title: 'Use integer cents for invoice totals',
             },
           ],
@@ -397,7 +406,7 @@ describe('knownForPaths and formatKnown', () => {
         '## What is known',
         '',
         'module Billing: 3 pages (2 verified, 1 stale). Read: module:apps/api/billing, business-rule:refund-approval.',
-        'Governed by: D14.',
+        'Governed by: #0014.',
         'Undecided here: Refunds over $500 require manager approval.',
       ].join('\n')
     )
@@ -683,5 +692,59 @@ describe('context integration', () => {
       'endpoint:apps/api/invoices',
     ])
     expect(known.entities[0]?.pageCount).toBe(1)
+  })
+
+  it('reads undecided statements from SoftwareStatement for matched entities (Work item 6)', async () => {
+    mocks.ownerEntitiesForPaths.mockResolvedValue([
+      {
+        path: 'apps/api/src/modules/billing/invoices.ts',
+        entityId: 'sent_billing',
+        entityKey: 'billing',
+        entityName: 'Billing',
+        entityKind: 'module',
+        docDepth: 'documented',
+      },
+    ])
+    mocks.docsPageFindMany.mockResolvedValue([
+      {
+        id: 'dpg_rule',
+        entityId: 'sent_billing',
+        unitKey: 'business-rule:refund-window',
+        unitKind: 'business-rule',
+        unitStatus: 'verified',
+        updatedAt: 300n,
+        sections: [{ key: 'fields', bodyMarkdown: '```json\n{}\n```' }],
+      },
+    ])
+    mocks.listUndecidedStatements.mockResolvedValue([
+      {
+        id: 'swst_1',
+        entityId: 'sent_billing',
+        question: 'Should credit notes expire after 12 months?',
+        statement: 'Credit notes expire after 12 months',
+      },
+      {
+        id: 'swst_2',
+        entityId: 'sent_billing',
+        question: null,
+        statement: 'Late fees apply after 30 days',
+      },
+    ])
+
+    const known = await knownForPaths('ten_1', 'prj_1', [
+      'apps/api/src/modules/billing/invoices.ts',
+    ])
+    expect(mocks.listUndecidedStatements).toHaveBeenCalledWith(
+      'ten_1',
+      'prj_1',
+      { entityIds: ['sent_billing'], limit: 50 }
+    )
+    expect(known.entities[0]?.undecided).toEqual([
+      'Should credit notes expire after 12 months?',
+      'Late fees apply after 30 days',
+    ])
+    expect(formatKnown(known)).toContain(
+      'Undecided here: Should credit notes expire after 12 months?; Late fees apply after 30 days.'
+    )
   })
 })

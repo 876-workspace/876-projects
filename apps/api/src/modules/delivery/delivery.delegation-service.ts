@@ -16,6 +16,10 @@ import {
 import * as repository from './delivery.repository.js'
 import { recordDeliveryEvent } from './delivery.event-write.js'
 import { retrieve as retrieveIssue } from '../issues/index.js'
+import {
+  evaluateLauncherProjectCeiling,
+  type KnowledgeActor,
+} from '../software/project-access.js'
 import { isTerminalExecutionStatus } from './delivery.lifecycle.js'
 import {
   resolveEnabledTenant,
@@ -33,15 +37,23 @@ export function hashDelegationToken(rawToken: string): string {
 function issueInput(input: {
   ttlSeconds?: number | null
   capabilities?: string[] | null
+  briefId?: string | null
+  phaseId?: string | null
   createdByExecutionId?: string | null
   sourceRef?: string | null
 }) {
   return {
     ttlSeconds: input.ttlSeconds ?? DEFAULT_DELEGATION_TTL_SECONDS,
     capabilities: input.capabilities ?? null,
+    briefId: input.briefId ?? null,
+    phaseId: input.phaseId ?? null,
     createdByExecutionId: input.createdByExecutionId ?? null,
     sourceRef: input.sourceRef ?? null,
   }
+}
+
+function isWriteAgentCapability(capability: string): boolean {
+  return !capability.endsWith('.read') && capability !== 'docs.search'
 }
 
 export async function issueDelegationToken(
@@ -50,9 +62,12 @@ export async function issueDelegationToken(
   rawInput: {
     ttlSeconds?: number | null
     capabilities?: string[] | null
+    briefId?: string | null
+    phaseId?: string | null
     createdByExecutionId?: string | null
     sourceRef?: string | null
-  }
+  },
+  options?: { launcher?: KnowledgeActor | null }
 ): Promise<ServiceResult<DelegationToken>> {
   const tenantResolution = await resolveEnabledTenant(organizationId)
   if (tenantResolution.error !== null) return tenantResolution
@@ -177,6 +192,38 @@ export async function issueDelegationToken(
       }
     }
   }
+  // Agent authority inheritance: an agent token can never exceed the live
+  // project authority of the person or Run that launched it.
+  const effectiveCapabilities = capabilities ?? [...roleCapabilities]
+  const wantsWrite = effectiveCapabilities.some(isWriteAgentCapability)
+  const ceilings: Array<KnowledgeActor | { userId: string }> = []
+  if (options?.launcher) ceilings.push(options.launcher)
+  if (run.data.createdByUserId)
+    ceilings.push({ userId: run.data.createdByUserId })
+  for (const ceilingActor of ceilings) {
+    const readDecision = await evaluateLauncherProjectCeiling(
+      organizationId,
+      tenantId,
+      run.data.projectId,
+      ceilingActor,
+      'read'
+    )
+    if (!readDecision.allowed) {
+      return { data: null, error: readDecision.error }
+    }
+    if (wantsWrite) {
+      const writeDecision = await evaluateLauncherProjectCeiling(
+        organizationId,
+        tenantId,
+        run.data.projectId,
+        ceilingActor,
+        'write'
+      )
+      if (!writeDecision.allowed) {
+        return { data: null, error: writeDecision.error }
+      }
+    }
+  }
   // Retry safety: only the token hash is stored, so a lost issuance response
   // can never be replayed with the same raw token. Instead a repeated
   // sourceRef rotates — the previous token is revoked and a fresh one is
@@ -201,6 +248,73 @@ export async function issueDelegationToken(
       await repository.releaseDelegationTokenSourceRef(tenantId, prior.id)
     }
   }
+  // Validate optional Brief / Phase scope on the grant (B1).
+  let effectiveBriefId: string | null = execution.briefId ?? null
+  // Only the phase the caller named is stored. A phase derived from the Brief
+  // is never persisted: it would turn a Brief grant into a phase grant if the
+  // Brief row later went away (R3-S1).
+  let scopeBrief: { id: string; phaseId?: string | null } | null = null
+  if (input.briefId !== null) {
+    if (execution.briefId && input.briefId !== execution.briefId) {
+      return {
+        data: null,
+        error: getError('projects/delegation-capability-invalid'),
+      }
+    }
+    const targetBrief = await repository.retrieveBrief(tenantId, input.briefId)
+    if (!targetBrief) {
+      return { data: null, error: getError('projects/brief-not-found') }
+    }
+    let briefInProject = targetBrief.runId === execution.runId
+    if (!briefInProject && targetBrief.phaseId) {
+      const briefPhase = await repository.retrievePlanPhase(
+        tenantId,
+        targetBrief.phaseId
+      )
+      briefInProject =
+        briefPhase !== null && briefPhase.projectId === run.data.projectId
+    }
+    if (!briefInProject) {
+      return {
+        data: null,
+        error: getError('projects/delegation-capability-invalid'),
+      }
+    }
+    effectiveBriefId = targetBrief.id
+    scopeBrief = targetBrief
+  } else if (execution.briefId) {
+    scopeBrief = await repository.retrieveBrief(tenantId, execution.briefId)
+  }
+  let effectivePhaseId: string | null = null
+  if (input.phaseId !== null) {
+    const phase = await repository.retrievePlanPhase(tenantId, input.phaseId)
+    if (!phase || phase.projectId !== run.data.projectId) {
+      return {
+        data: null,
+        error: getError('projects/delegation-capability-invalid'),
+      }
+    }
+    // A phase named next to a Brief (the call's or the Execution's) must be
+    // that Brief's own phase (R3-N1).
+    if (scopeBrief && (scopeBrief.phaseId ?? null) !== phase.id) {
+      return {
+        data: null,
+        error: getError('projects/delegation-capability-invalid'),
+      }
+    }
+    effectivePhaseId = phase.id
+  }
+  // A worker reads the Issues its Brief's phase lists and the Run's own Issue
+  // without an access request. Read only: writes stay on the assigned Issue.
+  const ownIssueId = execution.assignedIssueId ?? run.data.issueId
+  const readIssueIds = [
+    ...new Set([
+      run.data.issueId,
+      ...(effectiveBriefId
+        ? await repository.listBriefPhaseIssueIds(tenantId, effectiveBriefId)
+        : []),
+    ]),
+  ].filter((issueId) => issueId !== ownIssueId)
   const rawToken =
     DELEGATION_TOKEN_PREFIX + randomBytes(32).toString('base64url')
   let row: Awaited<ReturnType<typeof repository.createDelegationToken>>
@@ -211,7 +325,10 @@ export async function issueDelegationToken(
       executionId: execution.id,
       runId: execution.runId,
       projectId: run.data.projectId,
-      issueIds: [execution.assignedIssueId ?? run.data.issueId],
+      briefId: effectiveBriefId,
+      phaseId: effectivePhaseId,
+      issueIds: [ownIssueId],
+      readIssueIds,
       capabilities,
       scopeRole,
       tokenHash: hashDelegationToken(rawToken),
@@ -246,7 +363,10 @@ export async function issueDelegationToken(
       executionId: execution.id,
       runId: execution.runId,
       projectId: run.data.projectId,
-      issueIds: [execution.assignedIssueId ?? run.data.issueId],
+      briefId: effectiveBriefId,
+      phaseId: effectivePhaseId,
+      issueIds: [ownIssueId],
+      readIssueIds,
       capabilities,
       scopeRole,
       tokenHash: hashDelegationToken(rawToken),
@@ -311,6 +431,16 @@ export async function verifyDelegationToken(
     row.executionId
   )
   if (!execution || isTerminalExecutionStatus(execution.status)) return invalid
+  const brief = execution.briefId
+    ? await repository.retrieveBrief(tenantId, execution.briefId)
+    : null
+  const run = await resolveRun(tenantId, row.runId)
+  const launchedByUserId =
+    run && run.error === null ? (run.data.createdByUserId ?? null) : null
+  const grantedBriefId = execution.briefId ?? row.briefId ?? null
+  // When the Execution is bound to a Brief, that Brief's own phase is
+  // authoritative so a stale or mismatched token phaseId is never returned (R3-N1).
+  const grantedPhaseId = brief ? brief.phaseId : (row.phaseId ?? null)
   return {
     data: {
       object: 'projects.delegation-claims',
@@ -318,6 +448,9 @@ export async function verifyDelegationToken(
       parentExecutionId: execution.parentExecutionId,
       projectId: row.projectId,
       runId: row.runId,
+      ...(grantedBriefId !== null ? { briefId: grantedBriefId } : {}),
+      ...(grantedPhaseId !== null ? { phaseId: grantedPhaseId } : {}),
+      ...(launchedByUserId !== null ? { launchedByUserId } : {}),
       issueIds: (row.issueIds ?? []) as string[],
       readIssueIds: (row.readIssueIds ?? []) as string[],
       extraIssueGrants: (row.extraIssueGrants ?? []) as {
@@ -328,6 +461,13 @@ export async function verifyDelegationToken(
       capabilities: (row.capabilities ?? null) as string[] | null,
       scopeRole:
         row.scopeRole === 'orchestrator' ? 'orchestrator' : 'worker',
+      ...(brief
+        ? {
+            briefKind: brief.kind,
+            briefScopePaths: brief.scopePaths ?? [],
+            briefForbiddenPaths: brief.forbiddenPaths ?? [],
+          }
+        : {}),
       expiresAt: fromDbUnixSeconds(row.expiresAt),
     },
     error: null,

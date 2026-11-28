@@ -1,5 +1,7 @@
 import { z } from 'zod'
 
+import { uuidv7Hex } from '../shared/core/lib/id/index.js'
+
 import type { RichDoc, RichDocBlock } from './schema.js'
 
 /**
@@ -22,7 +24,7 @@ export function isRichDocBlockId(value: unknown): value is string {
 }
 
 export function createRichDocBlockId(): string {
-  return `blk_${crypto.randomUUID().replace(/-/g, '')}`
+  return `blk_${uuidv7Hex()}`
 }
 
 export interface RichDocIdOccurrence {

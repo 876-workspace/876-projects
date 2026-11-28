@@ -545,5 +545,14 @@ export async function updateDelegationRuntime(
       })
     }
   }
+  if (
+    input.runtimeStatus &&
+    ['exited', 'startup_failed', 'cancelled', 'lost'].includes(
+      input.runtimeStatus
+    )
+  ) {
+    const { recordEndCheckpointSafely } = await import('../plans/index.js')
+    await recordEndCheckpointSafely(tenant.data.id, [executionId])
+  }
   return { data: { updated: true }, error: null }
 }

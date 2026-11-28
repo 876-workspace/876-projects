@@ -14,6 +14,7 @@ import {
 } from '../../platform/timestamps.js'
 import * as customFields from '../custom-fields/index.js'
 import { openBlockedProjectIssuesWhere } from '../issues/issue-filter-query.js'
+import type { KnowledgeActor } from '../software/knowledge.actor.js'
 import * as tenants from '../tenants/index.js'
 import { getProjectProgressMany } from './project-progress.service.js'
 import {
@@ -87,7 +88,7 @@ export function parsePortfolioFilters(
 export async function listPortfolioProjects(
   organizationId: string,
   rawFilters?: Partial<ProjectViewFilter> | Record<string, unknown>,
-  options: { cursor?: string } = {}
+  options: { cursor?: string; actor?: KnowledgeActor } = {}
 ): Promise<
   | { data: PortfolioListResult; error: null }
   | { data: null; error: ProjectsError }
@@ -104,10 +105,16 @@ export async function listPortfolioProjects(
   }
   const filters = parsed.filters
   const nowSec = nowUnixSeconds()
+  const hiddenIds = options.actor
+    ? await (
+        await import('../software/project-access.js')
+      ).hiddenProjectIds(tenantId, options.actor)
+    : []
 
   const where: Prisma.ProjectWhereInput = {
     tenantId,
     archivedAt: null,
+    ...(hiddenIds.length > 0 ? { id: { notIn: hiddenIds } } : {}),
   }
 
   if (
@@ -311,7 +318,7 @@ async function evaluatePortfolioBatch(
       orderBy: [{ role: 'asc' }, { createdAt: 'asc' }, { id: 'asc' }],
     }),
     prisma.projectMember.findMany({
-      where: { projectId: { in: projectIds } },
+      where: { tenantId, projectId: { in: projectIds }, userId: { not: null } },
       select: { projectId: true, userId: true },
     }),
     prisma.statusUpdate.groupBy({
@@ -353,6 +360,7 @@ async function evaluatePortfolioBatch(
 
   const membersByProject = new Map<string, Set<string>>()
   for (const pm of projectMembers) {
+    if (!pm.userId) continue
     const set = membersByProject.get(pm.projectId) ?? new Set<string>()
     set.add(pm.userId)
     membersByProject.set(pm.projectId, set)

@@ -39,15 +39,25 @@ async function context(organizationId: string, ref: string) {
 export async function listProjects(
   organizationId: string,
   ref: string,
-  query: { limit?: number; starting_after?: string }
+  query: { limit?: number; starting_after?: string },
+  readableProjectIds?: readonly string[]
 ): Promise<ServiceResult<Page<SerializedLink>>> {
   const ctx = await context(organizationId, ref)
   if (ctx.error) return { data: null, error: ctx.error }
   const limit = Math.min(Math.max(query.limit ?? 50, 1), 100)
-  const rows = await linkRepository.listLinks(ctx.tenantId, ctx.initiative.id, {
-    limit,
-    startingAfter: query.starting_after,
-  })
+  const [rows, totalCount] = await Promise.all([
+    linkRepository.listLinks(
+      ctx.tenantId,
+      ctx.initiative.id,
+      { limit, startingAfter: query.starting_after },
+      readableProjectIds
+    ),
+    linkRepository.countLinks(
+      ctx.tenantId,
+      ctx.initiative.id,
+      readableProjectIds
+    ),
+  ])
   const hasMore = rows.length > limit
   return {
     data: {
@@ -55,7 +65,7 @@ export async function listProjects(
         serializeInitiativeProject
       ),
       hasMore,
-      totalCount: null,
+      totalCount,
     },
     error: null,
   }
@@ -186,7 +196,8 @@ export async function detachProject(
 export async function reorderProjects(
   organizationId: string,
   ref: string,
-  projectIds: string[]
+  projectIds: string[],
+  readableProjectIds?: readonly string[]
 ): Promise<ServiceResult<Page<SerializedLink>>> {
   const ctx = await context(organizationId, ref)
   if (ctx.error) return { data: null, error: ctx.error }
@@ -223,7 +234,7 @@ export async function reorderProjects(
           'projectIds must list every attached Project exactly once, by id.',
       }),
     }
-  return listProjects(organizationId, ref, { limit: 100 })
+  return listProjects(organizationId, ref, { limit: 100 }, readableProjectIds)
 }
 
 /**
@@ -234,11 +245,15 @@ export async function createProject(
   organizationId: string,
   ref: string,
   body: CreateInitiativeProjectBody,
-  actor: ProjectActor = SYSTEM_ACTOR
+  actor: ProjectActor = SYSTEM_ACTOR,
+  creator?: { userId?: string | null; membershipId?: string | null }
 ): Promise<ServiceResult<{ project: unknown; link: SerializedLink }>> {
   const ctx = await context(organizationId, ref)
   if (ctx.error) return { data: null, error: ctx.error }
-  const created = await projects.create(organizationId, body)
+  const resolvedCreator =
+    creator ??
+    (actor.type === 'user' && actor.id ? { userId: actor.id } : undefined)
+  const created = await projects.create(organizationId, body, resolvedCreator)
   if (created.error) return { data: null, error: created.error }
   try {
     const attached = await attachResolved(

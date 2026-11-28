@@ -100,10 +100,17 @@ export function pagingFor(op: Operation): {
 
 type Json = Record<string, unknown>
 
-/** The cursor to continue a list: the last record's id when the result says more remain. */
+/** The cursor to continue a list: an explicit nextCursor, or the last record's id when more remain. */
 function nextCursorOf(structured: unknown): string | undefined {
   if (typeof structured !== 'object' || structured === null) return undefined
   const value = structured as Json
+  if (typeof value.nextCursor === 'string' && value.nextCursor.trim())
+    return value.nextCursor.trim()
+  if (
+    typeof value.nextStartingAfter === 'string' &&
+    value.nextStartingAfter.trim()
+  )
+    return value.nextStartingAfter.trim()
   if (value.hasMore !== true && value.has_more !== true) return undefined
   for (const child of Object.values(value)) {
     if (!Array.isArray(child) || child.length === 0) continue
@@ -163,8 +170,26 @@ export async function handleRead(
   const limit = args.limit ?? (isList ? DEFAULT_LIMIT : undefined)
   const input: Json = { ...filter }
   if (limit !== undefined && paging.limit) input[paging.limit] = limit
-  if (args.cursor !== undefined && paging.cursor)
-    input[paging.cursor] = args.cursor
+  if (args.cursor !== undefined) {
+    const trimmedCursor = args.cursor.trim()
+    if (!trimmedCursor)
+      return withFirstLine(
+        gatewayError(
+          'validation/invalid-arguments',
+          'Invalid cursor: cursor must be a non-empty string.'
+        ),
+        readFirstLine(args.resource, action, { count: 0 })
+      )
+    if (!paging.cursor)
+      return withFirstLine(
+        gatewayError(
+          'validation/invalid-arguments',
+          `Invalid cursor: ${op.id} does not support cursor pagination.`
+        ),
+        readFirstLine(args.resource, action, { count: 0 })
+      )
+    input[paging.cursor] = trimmedCursor
+  }
   const projection: Projection = {
     view: args.view ?? 'summary',
     ...(args.fields ? { fields: args.fields } : {}),
@@ -259,16 +284,35 @@ export async function handleRead(
     )
   const projected = projectResult(raw, projection)
   const cursor = paging.cursor ? nextCursorOf(raw.structuredContent) : undefined
-  const result: CallToolResult =
-    cursor && (args.view ?? 'summary') === 'summary'
-      ? {
-          ...projected,
-          structuredContent: {
-            ...(projected.structuredContent as Json | undefined),
-            nextCursor: cursor,
+  let result: CallToolResult = projected
+  if (cursor) {
+    const summaryView = (args.view ?? 'summary') === 'summary'
+    const currentStructured = projected.structuredContent as Json | undefined
+    const nextStructured =
+      currentStructured && currentStructured.nextCursor === cursor
+        ? currentStructured
+        : { ...(currentStructured ?? {}), nextCursor: cursor }
+    let nextContent = projected.content
+    if (summaryView) {
+      const [first, ...rest] = projected.content ?? []
+      const body = first && first.type === 'text' ? first.text : ''
+      const cursorLine = `More: call again with cursor "${cursor}".`
+      if (!body.includes(cursor)) {
+        nextContent = [
+          {
+            type: 'text',
+            text: body ? `${body}\n${cursorLine}` : cursorLine,
           },
-        }
-      : projected
+          ...rest,
+        ]
+      }
+    }
+    result = {
+      ...projected,
+      content: nextContent,
+      structuredContent: nextStructured,
+    }
+  }
   return withFirstLine(
     result,
     readFirstLine(args.resource, action, {

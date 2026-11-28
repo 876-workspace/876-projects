@@ -8,8 +8,7 @@ it('preserves attempts in the Run contract and validates outcomes', () => {
     number: 1,
     outcome: 'partial',
     briefId: 'brief',
-    predecessorBriefId: null,
-    continuationReason: null,
+    briefRevision: 2,
   }
   const schema = runSchema.pick({ attempts: true })
   expect(schema.parse({ attempts: [attempt] })).toEqual({ attempts: [attempt] })

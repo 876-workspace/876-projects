@@ -13,7 +13,7 @@ model Plan {
   updatedAt         BigInt  @map("updated_at")
 
   tenant    Tenant            @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  project   Project           @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  project   Project           @relation(fields: [tenantId, projectId], references: [tenantId, id], onDelete: Cascade)
   revisions PlanRevision[]
   links     PlanAssociation[]
   runs      Run[]
@@ -26,8 +26,8 @@ model Plan {
   documents    PlanDocument[]
 
   @@unique([projectId, key])
-  @@index([tenantId, projectId])
   @@index([tenantId, projectId, kind, status])
+  @@unique([tenantId, id])
   @@map("projects_plans")
 }
 
@@ -45,7 +45,7 @@ model PlanDocument {
   updatedAt   BigInt @map("updated_at")
 
   tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  plan   Plan   @relation(fields: [planId], references: [id], onDelete: Cascade)
+  plan   Plan   @relation(fields: [tenantId, planId], references: [tenantId, id], onDelete: Cascade)
 
   @@unique([planId, path])
   @@index([tenantId, planId, kind])
@@ -71,8 +71,8 @@ model PlanRevision {
   createdAt            BigInt  @map("created_at")
 
   tenant     Tenant            @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  project    Project           @relation(fields: [projectId], references: [id], onDelete: Cascade)
-  plan       Plan              @relation(fields: [planId], references: [id], onDelete: Cascade)
+  project    Project           @relation(fields: [tenantId, projectId], references: [tenantId, id], onDelete: Cascade)
+  plan       Plan              @relation(fields: [tenantId, planId], references: [tenantId, id], onDelete: Cascade)
   pinnedRuns Run[]
   adoptions  RunPlanAdoption[]
   feedbacks  PlanFeedback[]
@@ -80,6 +80,8 @@ model PlanRevision {
   @@unique([id, planId])
   @@unique([planId, number])
   @@index([tenantId, projectId, planId, number])
+  @@unique([tenantId, id])
+  @@index([tenantId, planId])
   @@map("projects_plan_revisions")
 }
 
@@ -97,8 +99,8 @@ model PlanAssociation {
   createdAt            BigInt  @map("created_at")
 
   tenant  Tenant  @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  project Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
-  plan    Plan    @relation(fields: [planId], references: [id], onDelete: Cascade)
+  project Project @relation(fields: [tenantId, projectId], references: [tenantId, id], onDelete: Cascade)
+  plan    Plan    @relation(fields: [tenantId, planId], references: [tenantId, id], onDelete: Cascade)
 
   @@unique([planId, targetType, targetId, relation])
   @@index([tenantId, projectId, targetType, targetId])
@@ -119,10 +121,12 @@ model PlanFeedback {
   createdAt            BigInt  @map("created_at")
 
   tenant   Tenant       @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  plan     Plan         @relation(fields: [planId], references: [id], onDelete: Cascade)
-  revision PlanRevision @relation(fields: [revisionId], references: [id], onDelete: Cascade)
+  plan     Plan         @relation(fields: [tenantId, planId], references: [tenantId, id], onDelete: Cascade)
+  revision PlanRevision @relation(fields: [tenantId, revisionId], references: [tenantId, id], onDelete: Cascade)
 
   @@index([planId, revisionId])
+  @@index([tenantId, planId])
+  @@index([tenantId, revisionId])
   @@map("projects_plan_feedback")
 }
 
@@ -145,15 +149,18 @@ model PlanPhase {
   updatedAt            BigInt  @map("updated_at")
 
   tenant    Tenant           @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  project   Project          @relation(fields: [projectId], references: [id], onDelete: Cascade)
-  plan      Plan             @relation(fields: [planId], references: [id], onDelete: Cascade)
+  project   Project          @relation(fields: [tenantId, projectId], references: [tenantId, id], onDelete: Cascade)
+  plan      Plan             @relation(fields: [tenantId, planId], references: [tenantId, id], onDelete: Cascade)
   issues    PlanPhaseIssue[]
   notes     PhaseNote[]
   briefs    Brief[]
   decisions Decision[]
+  delegationTokens DelegationToken[]
 
+  @@unique([tenantId, id])
   @@unique([planId, number])
   @@index([tenantId, projectId, planId])
+  @@index([tenantId, planId])
   @@map("projects_plan_phases")
 }
 
@@ -164,11 +171,12 @@ model PlanPhaseIssue {
   createdAt BigInt @map("created_at")
 
   tenant Tenant    @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  phase  PlanPhase @relation(fields: [phaseId], references: [id], onDelete: Cascade)
-  issue  Issue     @relation(fields: [issueId], references: [id], onDelete: Cascade)
+  phase  PlanPhase @relation(fields: [tenantId, phaseId], references: [tenantId, id], onDelete: Cascade)
+  issue  Issue     @relation(fields: [tenantId, issueId], references: [tenantId, id], onDelete: Cascade)
 
   @@id([phaseId, issueId])
   @@index([tenantId, issueId])
+  @@index([tenantId, phaseId])
   @@map("projects_plan_phase_issues")
 }
 
@@ -176,19 +184,30 @@ model PlanPhaseIssue {
 model PhaseNote {
   id                String  @id
   tenantId          String  @map("tenant_id")
-  phaseId           String  @map("phase_id")
+  phaseId           String? @map("phase_id")
+  briefId           String? @map("brief_id")
+  briefRevisionId   String? @map("brief_revision_id")
+  briefRevision     Int?    @map("brief_revision")
   kind              String
   bodyMarkdown      String  @map("body_markdown")
   issueId           String? @map("issue_id")
   authorExecutionId String? @map("author_execution_id")
   authorUserId      String? @map("author_user_id")
+  resolvedAt        BigInt? @map("resolved_at")
+  sourceRef         String? @map("source_ref")
   createdAt         BigInt  @map("created_at")
 
-  tenant Tenant    @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  phase  PlanPhase @relation(fields: [phaseId], references: [id], onDelete: Cascade)
-  issue  Issue?    @relation(fields: [issueId], references: [id], onDelete: SetNull)
+  tenant              Tenant         @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  phase               PlanPhase?     @relation(fields: [tenantId, phaseId], references: [tenantId, id], onDelete: Cascade)
+  brief               Brief?         @relation(fields: [tenantId, briefId], references: [tenantId, id], onDelete: Cascade)
+  briefRevisionRecord BriefRevision? @relation(fields: [tenantId, briefRevisionId], references: [tenantId, id], onDelete: SetNull)
+  issue               Issue?         @relation(fields: [tenantId, issueId], references: [tenantId, id], onDelete: SetNull)
 
+  @@unique([tenantId, sourceRef])
   @@index([tenantId, phaseId, createdAt])
+  @@index([tenantId, briefId, createdAt])
+  @@index([tenantId, briefRevisionId])
+  @@index([tenantId, issueId])
   @@map("projects_phase_notes")
 }
 
@@ -205,7 +224,7 @@ model PlanCoordinator {
   endedAt     BigInt? @map("ended_at")
 
   tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  plan   Plan   @relation(fields: [planId], references: [id], onDelete: Cascade)
+  plan   Plan   @relation(fields: [tenantId, planId], references: [tenantId, id], onDelete: Cascade)
 
   @@index([tenantId, planId, startedAt])
   @@map("projects_plan_coordinators")

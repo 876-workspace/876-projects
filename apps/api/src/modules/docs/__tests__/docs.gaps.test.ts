@@ -353,7 +353,7 @@ describe('docs.gaps', () => {
         position,
         evidenceSource: 'repository',
         confidence: 'high',
-        verificationState: 'verified',
+        verificationState: 'confirmed',
         freshness: 'fresh',
         createdAt: now,
         updatedAt: now,
@@ -437,10 +437,17 @@ describe('docs.gaps', () => {
     expect(atBasic.gaps[0]).toMatchObject({
       entityId: appEntity.id,
       entityKey: 'billing-app',
+      entityName: 'Billing App',
       kind: 'overview',
       state: 'missing',
       unitKey: null,
     })
+    expect(atBasic.gaps[0]?.reason.length).toBeGreaterThan(0)
+    expect(
+      atStandard.gaps.every(
+        (g) => g.entityName === 'Billing App' && g.reason.length > 0
+      )
+    ).toBe(true)
   })
 
   it('marks a draft endpoint page without required fields as incomplete with the missing field names', async () => {

@@ -1,0 +1,79 @@
+{
+  "project": "INV",
+  "units": [
+    {
+      "unitKey": "concept:invoice/credit-notes-known-limitations",
+      "kind": "concept",
+      "title": "Credit notes known limitations",
+      "summary": "Review every credit-note capability that does not work end to end in 876 Invoice today, its tracking issue, and practical workarounds.",
+      "fields": {
+        "sidebarLabel": "Known limitations",
+        "definition": "While the 876 Billing financial core for credit notes works reliably through the API, several screens and edge cases in 876 Invoice do not work end to end yet. Every item on this page is tracked and being fixed.",
+        "invariants": [
+          "Voiding a Draft or Pending approval credit note is blocked with HTTP 409 and never alters customer balances or accounts.",
+          "Issuing, applying, refunding, and voiding run inside serializable transactions with double-entry ledger balance.",
+          "Every limitation below has a tracked engineering issue and agreed product behaviour."
+        ],
+        "relationships": [
+          "feature:invoice/credit-notes-overview",
+          "workflow:invoice/credit-note-lifecycle",
+          "how-to:invoice/create-and-issue-credit-note",
+          "how-to:invoice/apply-refund-and-void-credit-notes",
+          "data-model:billing/credit-note"
+        ],
+        "examples": [
+          "Creating a credit note in 876 Invoice returns HTTP 422 today (tracked in INV-225); create it through the Billing API until the fix ships.",
+          "Refunding an open credit note has no active button in 876 Invoice today (tracked in INV-234); call POST /api/v1/refunds with creditNoteId until the UI is wired."
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Definition",
+          "markdown": "876 Billing already runs the core financial engine for credit notes: issuing, general ledger posting, customer balance updates, manual and FIFO invoice application, cash refunds, approvals, PDFs, email delivery, tax reporting, and voiding. However, several 876 Invoice screens and edge cases do not work end to end yet. Every item below is actively tracked and marked as **being fixed**.\n\n{% callout type=\"caution\" title=\"Check this list before relying on UI-only workflows\" %}\nIf your team creates, approves, or refunds credit notes in production, use the workarounds listed below until the linked issues finish.\n{% /callout %}"
+        },
+        {
+          "heading": "Invariants",
+          "markdown": "### Critical issues being fixed\n\n| What does not work today | Status | Issue | Workaround |\n|---|---|---|---|\n| **Creating a credit note in 876 Invoice fails every time**: Submitting the **New Credit Note** form always returns HTTP 422 because the Invoice app rejects the line quantity format and tax rate field sent by the form. | Being fixed | INV-225 | Create credit notes through the Billing API (`POST /api/v1/credit-notes`). |\n| **Voiding a credit note can restore a stale invoice status**: Reversing an invoice allocation overwrites the invoice status with its saved pre-credit status instead of recalculating from later payments or other credits. | Being fixed | INV-226 | Check affected invoices after voiding a credit note if other payments or credits touched them later. |\n\n### High-impact gaps and agreed rules being built\n\n| What does not work today | Agreed target behaviour | Status | Issue | Workaround |\n|---|---|---|---|---|\n| **Draft credit notes cannot be edited or deleted**: A mistaken or approval-rejected draft cannot be changed, deleted, or voided. | Staff can both edit and delete Draft credit notes; material edits cancel existing approvals, while Pending approval stays read-only until recalled or rejected. | Being fixed | INV-227 | Issue a corrected credit note and leave the old draft unposted until draft edit and delete ship. |\n| **Invoice app cannot save a credit note as Draft**: The form omits **Save as draft**, which blocks creating credit notes in the UI whenever an approval threshold rule is active. | Offer both **Save as draft** and **Issue credit note**, switching the primary button to **Save as draft** when an approval rule matches. | Being fixed | INV-228 | Create drafts through the Billing API with `saveAsDraft: true`, then approve and issue in 876 Invoice. |\n| **Linking a credit note to an invoice lacks status and total caps**: Billing allows linking to Draft or Void invoices and crediting more than the invoice total, and Invoice has no \"Create credit note\" button on an invoice. | Only issued invoices can be linked, and cumulative non-void credit notes linked to an invoice cannot exceed the invoice total; standalone credit notes stay uncapped. | Being fixed | INV-230 | Verify the invoice is issued and check existing credit notes before linking via API. |\n| **No UI Refund button and no single-allocation Unapply**: The Refund button is disabled on credit notes in 876 Invoice, and undoing one misapplied invoice allocation requires voiding the whole credit note. | Wire the Refund action on open credit notes in 876 Invoice and add single-allocation Unapply (requiring an open period and credit-note write permission); optional stock return on credit notes stays a separate enhancement. | Being fixed | INV-234 | Record refunds via `POST /api/v1/refunds`; void and reissue to undo an allocation until Unapply ships. |\n| **Billable expenses do not mark Recovered on credit settlement**: When an invoice containing billable expenses reaches Paid via a credit note or auto-applied credit, linked expenses stay unrecovered. | Transition linked billable expenses to Recovered when an invoice enters Paid through any credit path, and revert on reversal or void. | Being fixed | INV-221 | Track billable expense recovery manually on credit-settled invoices until this fix ships. |"
+        },
+        {
+          "heading": "Relationships",
+          "markdown": "### Additional defects being fixed (INV-229, INV-231, INV-232, INV-233)\n\nFour further tracked issues cover the remaining edge cases across the Apply screen, access checks, automation rules, and UI guards.\n\n- **Apply screen invoice pagination**: Opening **Apply** on a credit note in 876 Invoice only loads the first page of all organization invoices, so older unpaid invoices can be hidden. Workaround: click **Apply credits** directly on the invoice or call the Billing API apply operation.\n- **Module toggle missing on single-record read**: Switching off the Credit Notes product area blocks five of the six Billing API credit-note operations. Retrieving a single credit note by ID still responds today.\n- **Inconsistent permissions across sub-features**: Credit-note emailing, approvals, bulk PDF export, and Billing navigation check borrowed permissions instead of unified credit-note permissions.\n- **Workflow rule status guard**: Automated workflow rules can update notes or terms on Open, Closed, or Void credit notes instead of limiting edits to Draft status.\n- **Automated credit-note controls**: Subscription and sales-receipt credit notes skip PDF archiving and credit-note events, and subscription proration credits record zero tax.\n- **Detail screen UI guards**: The detail screen displays the Void button even when refunds exist, and locks PDF template editing while a credit note is Pending approval.\n\n### Secondary UI and schema gaps not yet wired\n\n- **Create form optional fields**: The Invoice app form exposes customer, currency, reason, and free-text lines only. Catalog items, issue date, custom notes or terms, custom fields, and sales receipt links require the Billing API.\n- **Global quick-add menu**: The top `+` menu in 876 Invoice omits **New Credit Note**. Open **Sales › Credit Notes** in the sidebar instead.\n- **Item variants and inventory returns**: Credit note lines do not store item variants, and manual credit notes do not return tracked stock to inventory."
+        },
+        {
+          "heading": "Examples",
+          "markdown": "### Recommended temporary flow for finance teams\n\n1. Create the credit note (as Draft if an approval rule matches, or directly as Open) using the Billing API.\n2. Review and approve any pending draft in 876 Invoice under **Approvals**.\n3. Open the credit note in **Sales › Credit Notes** to issue drafts, preview or download PDFs, share links, email customers, or void unrefunded notes.\n4. To apply credit to an invoice not visible on page 1, open that invoice directly and click **Apply credits**, or call the Billing API apply operation.\n5. To issue a cash refund from an open credit note, call `POST /api/v1/refunds` with `creditNoteId`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/invoice/src/app/api/credit-notes/route.ts"
+        },
+        {
+          "path": "apps/invoice/src/app/(app)/credit-notes/[creditNoteId]/page.tsx"
+        },
+        {
+          "path": "apps/invoice/src/app/(app)/credit-notes/[creditNoteId]/apply/page.tsx"
+        },
+        {
+          "path": "apps/billing-api/src/modules/documents/documents.routes.ts"
+        },
+        {
+          "path": "apps/billing-api/src/modules/documents/repositories/credit-notes/create.ts"
+        },
+        {
+          "path": "apps/billing-api/src/modules/documents/repositories/credit-notes/shared.ts"
+        },
+        {
+          "path": "apps/billing-api/src/modules/documents/repositories/invoices/settlement.ts"
+        },
+        {
+          "path": "apps/billing-api/src/modules/subscriptions/repositories/credits.ts"
+        },
+        {
+          "path": "apps/billing-api/src/modules/document-rendering/presentation.ts"
+        }
+      ],
+      "confidence": "observed"
+    }
+  ]
+}

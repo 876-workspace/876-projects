@@ -4,6 +4,7 @@ import {
   AGENT_CAPABILITIES,
   authorizeCapability,
   executionFunctionRoleToAuthority,
+  isPathWithinBriefScope,
   mcpProfileToAuthorityRole,
   ROLE_CAPABILITIES,
 } from './agent-authority.js'
@@ -211,5 +212,54 @@ describe('authorizeCapability', () => {
         resource: { runId: 'run_any' },
       })
     ).toEqual({ allowed: true })
+  })
+})
+
+describe('isPathWithinBriefScope', () => {
+  it('enforces scopePaths, forbiddenPaths, globs and traversal rejection', () => {
+    expect(
+      isPathWithinBriefScope('apps/api/src/modules/docs/docs.units.ts', {
+        scopePaths: ['apps/api/src/modules/docs/**'],
+        forbiddenPaths: ['apps/api/src/modules/docs/secret.ts'],
+      })
+    ).toBe(true)
+    expect(
+      isPathWithinBriefScope('apps/api/src/modules/docs/secret.ts', {
+        scopePaths: ['apps/api/src/modules/docs/**'],
+        forbiddenPaths: ['apps/api/src/modules/docs/secret.ts'],
+      })
+    ).toBe(false)
+    expect(
+      isPathWithinBriefScope('apps/api/src/modules/billing/invoices.ts', {
+        scopePaths: ['apps/api/src/modules/docs'],
+      })
+    ).toBe(false)
+    expect(
+      isPathWithinBriefScope('apps/api/src/modules/docs/docs.units.ts', {
+        scopePaths: ['apps/api/**/*.ts'],
+      })
+    ).toBe(true)
+    expect(
+      isPathWithinBriefScope('apps/api/src/modules/docs/README.md', {
+        scopePaths: ['apps/api/**/*.ts'],
+      })
+    ).toBe(false)
+    expect(
+      isPathWithinBriefScope('../outside/file.ts', {
+        scopePaths: ['apps/api/**'],
+      })
+    ).toBe(false)
+    expect(
+      isPathWithinBriefScope('apps/api/src/any.ts', {
+        scopePaths: [],
+        forbiddenPaths: ['apps/api/src/secret'],
+      })
+    ).toBe(false)
+    expect(
+      isPathWithinBriefScope('apps/api/src/secret/key.ts', {
+        scopePaths: [],
+        forbiddenPaths: ['apps/api/src/secret'],
+      })
+    ).toBe(false)
   })
 })

@@ -88,7 +88,7 @@ export default async function ProjectDecisionsPage({
     }
     content = <DecisionLog projectId={projectId} decisions={all.data.data} />
   } else {
-    const [proposed, accepted, replaced] = await Promise.all([
+    const [proposed, accepted, replaced, glossary] = await Promise.all([
       projects.delivery.decisions.listForProject(orgId, id, {
         status: ['proposed'],
       }),
@@ -98,6 +98,9 @@ export default async function ProjectDecisionsPage({
       projects.delivery.decisions.listForProject(orgId, id, {
         status: ['superseded'],
       }),
+      projects.knowledge.glossaryTerms
+        .list(orgId, { project: id, limit: 50 })
+        .catch(() => null),
     ])
     const failed = proposed.error ?? accepted.error ?? replaced.error
     if (failed || !proposed.data || !accepted.data || !replaced.data) {
@@ -114,6 +117,7 @@ export default async function ProjectDecisionsPage({
         proposed={proposed.data.data}
         accepted={accepted.data.data}
         replaced={replaced.data.data}
+        glossaryTerms={glossary?.data?.data ?? []}
       />
     )
   }

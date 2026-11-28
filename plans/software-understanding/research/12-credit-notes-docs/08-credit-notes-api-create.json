@@ -1,0 +1,177 @@
+{
+  "project": "INV",
+  "units": [
+    {
+      "unitKey": "endpoint:billing/create-credit-note",
+      "kind": "endpoint",
+      "title": "Create a credit note",
+      "summary": "Create a customer credit note either as a Draft or immediately issued in Open status with full ledger posting.",
+      "fields": {
+        "sidebarLabel": "Create a credit note",
+        "method": "POST",
+        "path": "/api/v1/credit-notes",
+        "auth": "Requires an authenticated organization session with permission to write credit notes and the Credit Notes module enabled.",
+        "permissions": [
+          "credit-notes:write"
+        ],
+        "dataScope": "Creates a credit note inside the authenticated organization for an active customer in that organization.",
+        "params": [
+          {
+            "name": "customerId",
+            "in": "body",
+            "type": "string",
+            "required": true,
+            "default": "none",
+            "description": "Opaque identifier of the active customer receiving the credit balance."
+          },
+          {
+            "name": "currency",
+            "in": "body",
+            "type": "string",
+            "required": true,
+            "default": "none",
+            "description": "Three-letter ISO 4217 enabled currency code matching any linked source document."
+          },
+          {
+            "name": "lines",
+            "in": "body",
+            "type": "CreditNoteLineInput[]",
+            "required": true,
+            "default": "none",
+            "description": "Between 1 and 200 credited line items with positive quantities and unit amounts."
+          },
+          {
+            "name": "saveAsDraft",
+            "in": "body",
+            "type": "boolean",
+            "required": false,
+            "default": "false",
+            "description": "When true, saves the credit note as Draft instead of issuing it immediately as Open."
+          },
+          {
+            "name": "invoiceId",
+            "in": "body",
+            "type": "string | null",
+            "required": false,
+            "default": "null",
+            "description": "Optional source invoice identifier; cannot be combined with salesReceiptId."
+          },
+          {
+            "name": "salesReceiptId",
+            "in": "body",
+            "type": "string | null",
+            "required": false,
+            "default": "null",
+            "description": "Optional paid sales receipt identifier; cannot be combined with invoiceId."
+          },
+          {
+            "name": "reason",
+            "in": "body",
+            "type": "string | null",
+            "required": false,
+            "default": "null",
+            "description": "Short commercial explanation describing why the credit note is issued."
+          },
+          {
+            "name": "notes",
+            "in": "body",
+            "type": "string | null",
+            "required": false,
+            "default": "organization default",
+            "description": "Customer-visible notes printed on the credit note document."
+          },
+          {
+            "name": "terms",
+            "in": "body",
+            "type": "string | null",
+            "required": false,
+            "default": "organization default",
+            "description": "Commercial terms printed on the credit note document."
+          },
+          {
+            "name": "issueAt",
+            "in": "body",
+            "type": "integer",
+            "required": false,
+            "default": "current Unix timestamp",
+            "description": "Issue date and time in Unix epoch seconds; checked against closed accounting periods."
+          },
+          {
+            "name": "customFields",
+            "in": "body",
+            "type": "object",
+            "required": false,
+            "default": "{}",
+            "description": "Organization custom field values keyed by field slug for the credit-note resource."
+          }
+        ],
+        "requestBody": "CreditNoteCreateBody JSON object with customerId, currency, lines[], and optional source, draft, note, date, and custom field attributes.",
+        "responses": {
+          "200": "Created CreditNote object wrapped in { data, error: null }."
+        },
+        "errors": [
+          "401 auth/unauthenticated — No valid session was provided.",
+          "403 auth/forbidden — The caller lacks credit-notes:write or the Credit Notes module is disabled.",
+          "404 customer/not-found — The customer, invoice, or sales receipt does not exist in this organization.",
+          "409 credit_note/invalid-state — An approval rule blocks immediate issue, the period is closed, or currency/status mismatches.",
+          "422 validation/invalid-request — Both invoiceId and salesReceiptId were supplied, lines are invalid, discount mode blocks line discounts, or total is not positive."
+        ],
+        "sideEffects": [
+          "Assigns and consumes the next Credit Note sequence number even when saveAsDraft is true.",
+          "When saveAsDraft is false or omitted, captures an exchange rate snapshot, increases customer unused credit, writes a customer ledger credit, posts a balanced general ledger journal entry, and triggers issued PDF archiving.",
+          "Records a credit-note created activity event."
+        ],
+        "example": "POST /api/v1/credit-notes with customerId, currency JMD, and one line returns HTTP 200 with the created CreditNote.",
+        "audience": "public"
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "Send a `POST` request to `/api/v1/credit-notes`. This operation is not idempotent; each successful call creates a separate credit note with its own sequence number."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "Each entry in `lines` accepts:\n\n- `description` (string, required, up to 500 characters): Line description shown to the customer.\n- `unitAmount` (integer or digit string, required): Positive unit price in currency minor units.\n- `quantity` (number or decimal string, optional, default `\"1\"`): Positive quantity with up to 4 decimals.\n- `discountAmount` (integer or digit string, optional, default `\"0\"`): Line discount subtracted before tax; rejected when Discount mode forbids line discounts.\n- `taxRateId` (string or null, optional): Active organization tax rate snapshotted onto the line.\n- `taxAmount` (integer or digit string, optional): Explicit line tax in minor units overriding computed tax.\n- `itemId` and `priceId` (string or null, optional): Optional catalog item and price references.\n\nSupply `saveAsDraft: true` whenever an enabled credit-note approval threshold rule matches the credit note total."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns HTTP `200` with the created `CreditNote` object inside `{ \"data\": ..., \"error\": null }`. Draft credit notes return `balanceAmount: \"0\"`; issued credit notes return `status: \"OPEN\"` and `balanceAmount` equal to `totalAmount`."
+        },
+        {
+          "heading": "Errors",
+          "markdown": "| HTTP status | Error code | Retryable | When it happens |\n|---|---|---|---|\n| `401` | `auth/unauthenticated` | No | No valid session accompanied the request. |\n| `403` | `auth/forbidden` | No | The caller lacks write permission or the Credit Notes module is switched off. |\n| `404` | `customer/not-found` | No | The referenced customer, invoice, or sales receipt does not exist in this organization. |\n| `409` | `billing/approval-required` | No | An approval threshold rule matches the total; resend with `saveAsDraft` set to `true` and submit for approval. |\n| `409` | `credit_note/invalid-state` | No | The linked sales receipt is not Paid, the source currency mismatches, or the issue date falls in a closed period. |\n| `422` | `validation/invalid-request` | No | Both `invoiceId` and `salesReceiptId` were supplied, line totals are invalid, or Discount mode forbids line discounts. |"
+        },
+        {
+          "heading": "Side effects",
+          "markdown": "Every creation burns the next sequence number. Issuing immediately (the default) posts to Sales Income, Sales Tax Payable, Accounts Receivable, the customer ledger, and customer unused credit, then queues issued PDF archiving."
+        },
+        {
+          "heading": "Example",
+          "markdown": "```bash\ncurl -X POST \"https://billing.example.test/api/v1/credit-notes\" \\\n  -H \"Authorization: Bearer <YOUR_SESSION_TOKEN>\" \\\n  -H \"Content-Type: application/json\" \\\n  -d '{\n    \"customerId\": \"cust_01J9A4K2M8N5P7Q3R6S9\",\n    \"currency\": \"JMD\",\n    \"invoiceId\": \"inv_01J9A4K2M8N5P7Q3R6S9\",\n    \"reason\": \"Returned damaged cases\",\n    \"saveAsDraft\": false,\n    \"lines\": [\n      {\n        \"description\": \"2 crushed cup cases\",\n        \"quantity\": \"2\",\n        \"unitAmount\": \"500000\",\n        \"taxRateId\": \"txr_01J9A4K2M8N5P7Q3R6S9\"\n      }\n    ]\n  }'\n```\n\n```json\n{\n  \"data\": {\n    \"object\": \"credit_note\",\n    \"id\": \"cn_01J9A4K2M8N5P7Q3R6S9\",\n    \"number\": \"CN-000018\",\n    \"status\": \"OPEN\",\n    \"currency\": \"JMD\",\n    \"subtotalAmount\": \"1000000\",\n    \"taxAmount\": \"150000\",\n    \"totalAmount\": \"1150000\",\n    \"balanceAmount\": \"1150000\"\n  },\n  \"error\": null\n}\n```"
+        },
+        {
+          "heading": "See also",
+          "markdown": "- **Create and issue a credit note**: Walkthrough of all six creation paths, drafts, and approvals.\n- **Issue a draft credit note**: Transition a saved Draft to Open.\n- **The Credit Note object**: Full field definitions."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json"
+        },
+        {
+          "path": "apps/billing-api/src/modules/documents/documents.routes.ts"
+        },
+        {
+          "path": "apps/billing-api/src/modules/documents/credit-notes.docs.ts"
+        },
+        {
+          "path": "apps/billing-api/src/modules/documents/repositories/credit-notes/create.ts"
+        },
+        {
+          "path": "apps/billing-api/src/modules/documents/repositories/credit-notes/record.ts"
+        }
+      ],
+      "confidence": "observed"
+    }
+  ]
+}

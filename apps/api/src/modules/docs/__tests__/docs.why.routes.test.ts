@@ -53,7 +53,12 @@ function read(
 beforeEach(() => {
   mocks.why.mockReset()
   mocks.why.mockResolvedValue({
-    data: { object: 'projects.docs-why', decisions: [], changedBy: [] },
+    data: {
+      object: 'projects.docs-why',
+      decisions: [],
+      statements: [],
+      changedBy: [],
+    },
     error: null,
   })
   vi.mocked(resolveModuleEntitlements).mockResolvedValue([
@@ -68,6 +73,7 @@ it('returns the read and passes Plan module access from the authenticated reques
   expect(result.body).toMatchObject({ data: { object: 'projects.docs-why' } })
   expect(mocks.why).toHaveBeenCalledWith('org', 'project', 'entity', {
     canReadPlans: true,
+    actor: expect.objectContaining({ kind: 'service' }),
   })
 })
 
@@ -77,6 +83,7 @@ it('keeps Docs readable while withholding Plan metadata without Delivery access'
   expect(result.status).toBe(200)
   expect(mocks.why).toHaveBeenCalledWith('org', 'project', 'entity', {
     canReadPlans: false,
+    actor: expect.objectContaining({ kind: 'service' }),
   })
 })
 

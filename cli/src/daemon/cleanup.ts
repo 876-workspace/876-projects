@@ -19,6 +19,7 @@ import type {
   StopCandidate,
 } from '@876/projects'
 
+import { nonInteractiveGitEnv } from './git-env.js'
 import {
   descendants,
   observe,
@@ -409,7 +410,7 @@ export const runGit: Git = (cwd, args) =>
         cwd,
         timeout: 15_000,
         maxBuffer: 4 * 1024 * 1024,
-        env: { ...process.env, GIT_TERMINAL_PROMPT: '0' },
+        env: nonInteractiveGitEnv(),
       },
       (error, stdout) =>
         done({

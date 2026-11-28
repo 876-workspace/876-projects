@@ -9,6 +9,7 @@ import {
   requireInternalKey,
   requireOperatorReadOrInternal,
 } from './internal-auth.js'
+import { SESSION_KEY } from './person-attestation.js'
 import { sendProjectsError } from './result.js'
 import { effectiveModules } from '../modules/module-state/index.js'
 import { requireModules } from './module-access.js'
@@ -25,9 +26,11 @@ export type SessionPrincipal = {
   organizationId: string
   permissions: string[]
   modules: string[]
+  membershipId?: string
+  organizationRole?: string
+  memberType?: 'member' | 'guest' | 'unknown'
 }
 
-const SESSION_KEY = 'session'
 
 export function getSessionPrincipal(res: Response): SessionPrincipal | null {
   const principal = (res.locals as Record<string, unknown>)[SESSION_KEY]
@@ -39,6 +42,20 @@ export function getSessionPrincipal(res: Response): SessionPrincipal | null {
 
 export function getSessionUserId(res: Response): string | null {
   return getSessionPrincipal(res)?.userId ?? null
+}
+
+/**
+ * The human user behind a request, when known. A verified user session always
+ * names its own user. The `x-actor-user-id` header is accepted only from a
+ * first-party service credential that is not a delegated worker.
+ */
+export function getActorUserId(req: Request, res: Response): string | null {
+  const sessionUserId = getSessionUserId(res)
+  if (sessionUserId) return sessionUserId
+  if (res.locals.projectsDelegation) return null
+  if (res.locals.projectsAuth?.role !== 'service') return null
+  const attested = req.header('x-actor-user-id')?.trim()
+  return attested || null
 }
 
 function readBearerToken(req: Request): string | null {
@@ -121,6 +138,15 @@ export function requireSessionAccess(
         organizationId: access.organizationId,
         permissions: access.permissions,
         modules,
+        ...(access.membershipId !== undefined
+          ? { membershipId: access.membershipId }
+          : {}),
+        ...(access.organizationRole !== undefined
+          ? { organizationRole: access.organizationRole }
+          : {}),
+        ...(access.memberType !== undefined
+          ? { memberType: access.memberType }
+          : {}),
       } satisfies SessionPrincipal
       req.headers['x-actor-permissions'] = access.permissions.join(',')
 

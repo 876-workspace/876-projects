@@ -90,9 +90,13 @@ describe('POST /api/projects', () => {
     )
 
     expect(response.status).toBe(201)
-    expect(mocks.createProject).toHaveBeenCalledWith('org_1', {
-      name: 'Console Revamp',
-    })
+    expect(mocks.createProject).toHaveBeenCalledWith(
+      'org_1',
+      {
+        name: 'Console Revamp',
+      },
+      { actorUserId: 'usr_1' }
+    )
     expect(await response.json()).toEqual({
       data: { object: 'projects.project', id: 'prj_1' },
       error: null,

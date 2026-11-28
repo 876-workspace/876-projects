@@ -10,10 +10,15 @@ export * from './notices.js'
 export * from './run-milestones.js'
 export * from './issue-filters.js'
 export * from './brief-kind.js'
+export * from './brief-diff.js'
 export * from './types/external-work-item.js'
 export * from './project-identity.js'
 export * from './types/execution-metadata.js'
 export * from './types/software.js'
+export * from './types/software-book.js'
+export * from './software-catalog.js'
+export * from './types/knowledge.js'
+export * from './knowledge-files.js'
 export * from './types/docs-progressive.js'
 export * from './types/software-detection.js'
 export * from './types/project-source-detection.js'
@@ -45,6 +50,7 @@ export {
   WORK_KINDS,
   PROJECT_STATUSES,
   PROJECT_HEALTHS,
+  PROJECT_VISIBILITIES,
   PROJECT_MEMBER_ROLES,
   issueStatusSchema,
   workflowStateKeySchema,
@@ -53,7 +59,9 @@ export {
   workKindSchema,
   projectStatusSchema,
   projectHealthSchema,
+  projectVisibilitySchema,
   projectMemberRoleSchema,
+  type ProjectVisibility,
   tenantSchema,
   tenantListSchema,
   labelSchema,
@@ -93,6 +101,8 @@ export {
   DEPENDENCY_NODE_TYPES,
   dependencyNodeTypeSchema,
   DECISION_STATUSES,
+  DECISION_CATEGORIES,
+  decisionCategorySchema,
   decisionStatusSchema,
   EXECUTION_ROLES,
   executionRoleSchema,
@@ -156,6 +166,9 @@ export {
   runTaskDeletedSchema,
   briefSchema,
   briefListSchema,
+  briefRevisionSchema,
+  briefRevisionListSchema,
+  briefResumeContextSchema,
   runDependencySchema,
   runDependencyListSchema,
   decisionAlternativesSchema,
@@ -781,6 +794,9 @@ export type {
   RunTaskDeleted,
   Brief,
   BriefList,
+  BriefRevision,
+  BriefRevisionList,
+  BriefResumeContext,
   CreateBriefInput,
   UpdateBriefInput,
   RunDependency,

@@ -51,6 +51,9 @@ export type SessionAccess = {
   appId: string
   modules: string[]
   permissions: string[]
+  membershipId?: string
+  organizationRole?: string
+  memberType?: 'member' | 'guest' | 'unknown'
 }
 
 export type SessionAccessResult =

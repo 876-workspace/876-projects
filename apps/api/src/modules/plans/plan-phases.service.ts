@@ -2,6 +2,7 @@ import { getError, type ProjectsError } from '../../http/errors.js'
 import { generateId } from '../../platform/ids.js'
 import {
   fromDbUnixSeconds,
+  nullableFromDbUnixSeconds,
   nowUnixSeconds,
   toDbUnixSeconds,
 } from '../../platform/timestamps.js'
@@ -44,12 +45,17 @@ export type SerializedPhaseNote = {
   object: 'projects.phase-note'
   id: string
   tenantId: string
-  phaseId: string
+  phaseId: string | null
+  briefId: string | null
+  briefRevisionId: string | null
+  briefRevision: number | null
   kind: string
   bodyMarkdown: string
   issueId: string | null
   authorExecutionId: string | null
   authorUserId: string | null
+  resolvedAt: number | null
+  sourceRef: string | null
   createdAt: number
 }
 
@@ -89,11 +95,16 @@ export function serializeNote(
     id: row.id,
     tenantId: row.tenantId,
     phaseId: row.phaseId,
+    briefId: row.briefId,
+    briefRevisionId: row.briefRevisionId ?? null,
+    briefRevision: row.briefRevision ?? null,
     kind: row.kind,
     bodyMarkdown: row.bodyMarkdown,
     issueId: row.issueId,
     authorExecutionId: row.authorExecutionId,
     authorUserId: row.authorUserId,
+    resolvedAt: nullableFromDbUnixSeconds(row.resolvedAt ?? null),
+    sourceRef: row.sourceRef ?? null,
     createdAt: fromDbUnixSeconds(row.createdAt),
   }
 }
@@ -382,7 +393,8 @@ export async function addNote(
   projectRef: string,
   planId: string,
   phaseId: string,
-  input: PhaseNoteCreateInput
+  input: PhaseNoteCreateInput,
+  options?: { actorUserId?: string | null }
 ): Promise<Result<SerializedPhaseNote>> {
   const resolved = await resolvePhase(
     organizationId,
@@ -413,17 +425,72 @@ export async function addNote(
     tenantId,
     planId: resolved.data.planId,
     phaseId: resolved.data.phase.id,
+    briefId: input.briefId ?? null,
+    briefRevisionId: input.briefRevisionId ?? null,
+    briefRevision: input.briefRevision ?? null,
     kind: input.kind,
     bodyMarkdown: input.bodyMarkdown,
     issueId: input.issueId ?? null,
     authorExecutionId: input.authorExecutionId ?? null,
-    authorUserId: input.authorUserId ?? null,
+    authorUserId: options?.actorUserId ?? input.authorUserId ?? null,
     createdAt: toDbUnixSeconds(nowUnixSeconds()),
   })
   if (created.status === 'completed-run') {
     return { data: null, error: getError('plan/completed') }
   }
+  if (created.status === 'invalid-brief' || created.status === 'invalid-revision') {
+    return {
+      data: null,
+      error: getError('projects/invalid-request', {
+        param: created.status === 'invalid-brief' ? 'briefId' : 'briefRevisionId',
+        description:
+          created.status === 'invalid-brief'
+            ? 'The Brief must belong to this phase.'
+            : 'The revision must belong to that Brief.',
+      }),
+    }
+  }
   return { data: serializeNote(created.row), error: null }
+}
+
+/** Marks a blocker note on a phase resolved. */
+export async function resolveNote(
+  organizationId: string,
+  projectRef: string,
+  planId: string,
+  phaseId: string,
+  noteId: string
+): Promise<Result<{ id: string; resolved: true }>> {
+  const resolved = await resolvePhase(
+    organizationId,
+    projectRef,
+    planId,
+    phaseId
+  )
+  if (resolved.error) return resolved
+  if (resolved.data.planStatus === 'completed') {
+    return { data: null, error: getError('plan/completed') }
+  }
+  const outcome = await repository.resolveBlockerNote({
+    tenantId: resolved.data.tenantId,
+    planId: resolved.data.planId,
+    phaseId: resolved.data.phase.id,
+    noteId,
+    at: toDbUnixSeconds(nowUnixSeconds()),
+  })
+  if (outcome === 'completed-run')
+    return { data: null, error: getError('plan/completed') }
+  if (outcome === 'not-found')
+    return { data: null, error: getError('projects/not-found') }
+  if (outcome === 'not-a-blocker')
+    return {
+      data: null,
+      error: getError('projects/invalid-request', {
+        param: 'noteId',
+        description: 'Only a blocker note can be resolved.',
+      }),
+    }
+  return { data: { id: noteId, resolved: true }, error: null }
 }
 
 /** Newest first. */

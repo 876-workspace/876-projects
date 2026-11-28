@@ -50,11 +50,14 @@ export const datePrecisionSchema = z.enum([
   'day',
 ])
 
-export const projectMemberRoleSchema = z.enum(['lead', 'member', 'viewer'])
+export const projectVisibilitySchema = z.enum(['organization', 'private'])
+
+export const projectMemberRoleSchema = z.enum(['lead', 'editor', 'member', 'viewer'])
 
 export const listProjectsQuerySchema = z
   .strictObject({
     status: projectStatusSchema.optional(),
+    visibility: projectVisibilitySchema.optional(),
     lead: z.string().trim().min(1).optional(),
     q: z.string().trim().min(1).optional(),
     include_archived: z.enum(['true', 'false']).optional(),
@@ -73,6 +76,7 @@ export const createProjectBodySchema = z.strictObject({
   key: z.string().trim().optional(),
   description: z.string().trim().nullable().optional(),
   leadUserId: z.string().trim().nullable().optional(),
+  visibility: projectVisibilitySchema.optional(),
   status: projectStatusSchema.optional(),
   health: projectHealthSchema.optional(),
   priority: projectPrioritySchema.optional(),
@@ -97,6 +101,7 @@ export const updateProjectBodySchema = z
     key: z.string().trim().optional(),
     description: z.string().trim().nullable().optional(),
     leadUserId: z.string().trim().nullable().optional(),
+    visibility: projectVisibilitySchema.optional(),
     status: projectStatusSchema.optional(),
     health: projectHealthSchema.optional(),
     priority: projectPrioritySchema.optional(),
@@ -139,6 +144,7 @@ export const progressHistoryQuerySchema = z.strictObject({
 export type ProjectStatus = z.infer<typeof projectStatusSchema>
 export type ProjectPriority = z.infer<typeof projectPrioritySchema>
 export type ProjectHealth = z.infer<typeof projectHealthSchema>
+export type ProjectVisibility = z.infer<typeof projectVisibilitySchema>
 export type ProjectMemberRole = z.infer<typeof projectMemberRoleSchema>
 export type ListProjectsQuery = z.infer<typeof listProjectsQuerySchema>
 export type CreateProjectBody = z.infer<typeof createProjectBodySchema>

@@ -136,3 +136,51 @@ describe('eight76 fleet cleanup', () => {
     )
   })
 })
+
+describe('eight76 fleet status', () => {
+  const statusRun = (call: () => Promise<unknown>, ...args: string[]) => {
+    const logs: string[] = []
+    const code = commandFleet(
+      '/home/u',
+      { log: (message) => logs.push(message) },
+      args,
+      {
+        client: { call } as unknown as DaemonClient,
+        local: async () => ({ id: 'machine-self', label: 'hz-agents' }),
+      }
+    )
+    return { code, logs }
+  }
+
+  it("shows this machine's worker headroom", async () => {
+    const { code, logs } = statusRun(
+      async () => ({
+        headroom: { workers: 2, maxWorkers: 4, availableMb: 5120 },
+      }),
+      'status'
+    )
+    expect(await code).toBe(0)
+    expect(logs).toEqual(['hz-agents: workers 2 of 4, 5120 MB available'])
+  })
+
+  it('says so when the machine has no worker limit', async () => {
+    const { code, logs } = statusRun(
+      async () => ({
+        headroom: { workers: 0, maxWorkers: null, availableMb: 900 },
+      }),
+      'status'
+    )
+    expect(await code).toBe(0)
+    expect(logs[0]).toBe(
+      'hz-agents: workers 0 (no limit set), 900 MB available'
+    )
+  })
+
+  it('exits 1 when the daemon is not running', async () => {
+    const { code, logs } = statusRun(async () => {
+      throw new Error('ECONNREFUSED')
+    }, 'status')
+    expect(await code).toBe(1)
+    expect(logs).toEqual(['hz-agents: daemon is not running'])
+  })
+})

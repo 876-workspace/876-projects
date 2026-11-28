@@ -1,6 +1,6 @@
 import type { PlanPhaseProgress } from '@876/projects'
 
-/** Brief counts of a Phase; superseded Briefs are not part of the work left. */
+/** Brief counts of a Phase. */
 export function countPhaseProgress(
   rows: readonly { status: string; count?: number }[]
 ): PlanPhaseProgress {
@@ -13,7 +13,7 @@ export function countPhaseProgress(
     briefs += n
     if (row.status === 'completed') completed += n
     else if (row.status === 'failed') failed += n
-    else if (row.status !== 'superseded') open += n
+    else if (row.status !== 'canceled') open += n
   }
   return { briefs, completed, failed, open }
 }

@@ -26,6 +26,7 @@ import {
 } from './changesets.js'
 import type { CliOutput } from './cli.js'
 import { resolveDelegationApi, type DelegationApi } from './daemon/delegations.js'
+import { nonInteractiveGitEnv } from './daemon/git-env.js'
 import type { HostEnvironment } from './env.js'
 import { readCredentials, readCredentialsFile } from './integration/credentials.js'
 import { runScopedTempPrefix } from './run-temp.js'
@@ -61,6 +62,7 @@ export const defaultGit: GitRunner = async (args, cwd) => {
     cwd,
     encoding: 'utf8',
     maxBuffer: 32 * 1024 * 1024,
+    env: nonInteractiveGitEnv(),
   })
   return stdout
 }
@@ -70,6 +72,7 @@ export const defaultGitBuffer: GitBufferRunner = async (args, cwd) => {
     cwd,
     encoding: 'buffer',
     maxBuffer: 64 * 1024 * 1024,
+    env: nonInteractiveGitEnv(),
   })
   return stdout
 }

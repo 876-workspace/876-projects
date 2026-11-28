@@ -62,12 +62,18 @@ export async function resolveAssignmentGuidance(
   cwd: string = process.cwd()
 ) {
   const manifest = readProjectManifest(cwd)
-  const manifestProject =
-    manifest.status === 'ok' ? manifest.manifest.project : undefined
+  const manifestMatchesOrg =
+    manifest.status === 'ok' &&
+    manifest.manifest.organization === config.organizationId
+  const manifestProject = manifestMatchesOrg
+    ? manifest.manifest.project
+    : undefined
   const repoContract =
     input.repoContract && input.repoContract !== 'unknown'
       ? input.repoContract
-      : repoContractFromManifest(manifest)
+      : manifest.status === 'ok' && !manifestMatchesOrg
+        ? 'stale'
+        : repoContractFromManifest(manifest)
   const projectId =
     input.projectId ??
     (process.env.PROJECTS_PROJECT_ID?.trim() || undefined) ??

@@ -17,6 +17,7 @@ import {
 import { applyWorkflow } from './delivery.workflow-service.js'
 import { promoteExecutionReport } from './delivery.report-promotion-service.js'
 import {
+  getActorUserId,
   getSessionPrincipal,
   getSessionUserId,
 } from '../../http/session-auth.js'
@@ -91,6 +92,8 @@ import {
   phaseParamsSchema,
   planDecisionParamsSchema,
   planDecisionNumberParamsSchema,
+  projectDecisionNumberParamsSchema,
+  projectDecisionNumberQuerySchema,
   createDependencyBodySchema,
   createExecutionBodySchema,
   createRepositoryBodySchema,
@@ -118,6 +121,8 @@ import {
   stepParamsSchema,
   submitReportBodySchema,
   updateBriefBodySchema,
+  createBriefNoteBodySchema,
+  briefNotesQuerySchema,
   updateCheckBodySchema,
   updateCriterionBodySchema,
   updateDecisionBodySchema,
@@ -140,6 +145,13 @@ import {
 import * as service from './delivery.service.js'
 import { finalizeRun as finalizeRunService } from './delivery.run-finalize.js'
 import { isAgentCaller } from './delivery.decision-approval.js'
+import { prisma } from '../../db/index.js'
+import * as tenants from '../tenants/index.js'
+import {
+  canReadSharedScope,
+  getRequestProjectAccessScope,
+  resolveProjectActor,
+} from '../software/project-access.js'
 
 export async function applyRunWorkflow(req: Request, res: Response) {
   const params = runParamsSchema.parse(req.params)
@@ -318,11 +330,14 @@ export async function listRuns(req: Request, res: Response) {
 
 export async function createRun(req: Request, res: Response) {
   const params = issueRunsParamsSchema.parse(req.params)
-  const result = await service.createRun(
-    params.organizationId,
-    params.issueRef,
-    createRunBodySchema.parse(req.body)
-  )
+  const parsed = createRunBodySchema.parse(req.body)
+  const callerUserId = getActorUserId(req, res)
+  const result = await service.createRun(params.organizationId, params.issueRef, {
+    ...parsed,
+    ...(parsed.createdByUserId === undefined && callerUserId
+      ? { createdByUserId: callerUserId }
+      : {}),
+  })
   if (result.error !== null) return sendProjectsResult(res, result)
   return sendProjectsResult(
     res,
@@ -643,7 +658,68 @@ export async function updateBrief(req: Request, res: Response) {
     await planService.updateBrief(
       params.organizationId,
       params.briefId,
-      updateBriefBodySchema.parse(req.body)
+      updateBriefBodySchema.parse(req.body),
+      { actorUserId: actorUserId(req, res) }
+    )
+  )
+}
+
+export async function listBriefRevisions(req: Request, res: Response) {
+  const params = briefParamsSchema.parse(req.params)
+  return sendProjectsList(
+    res,
+    await planService.listBriefRevisions(params.organizationId, params.briefId),
+    `/v1/organizations/${params.organizationId}/delivery/briefs/${params.briefId}/revisions`
+  )
+}
+
+export async function listBriefAttempts(req: Request, res: Response) {
+  const params = briefParamsSchema.parse(req.params)
+  return sendProjectsList(
+    res,
+    await planService.listBriefAttempts(params.organizationId, params.briefId),
+    `/v1/organizations/${params.organizationId}/delivery/briefs/${params.briefId}/executions`
+  )
+}
+
+export async function listBriefNotes(req: Request, res: Response) {
+  const params = briefParamsSchema.parse(req.params)
+  const query = briefNotesQuerySchema.parse(req.query)
+  return sendProjectsList(
+    res,
+    await planService.listBriefNotes(
+      params.organizationId,
+      params.briefId,
+      query.limit
+    ),
+    `/v1/organizations/${params.organizationId}/delivery/briefs/${params.briefId}/notes`
+  )
+}
+
+export async function createBriefNote(req: Request, res: Response) {
+  const params = briefParamsSchema.parse(req.params)
+  return sendProjectsResult(
+    res,
+    await planService.addBriefNote(
+      params.organizationId,
+      params.briefId,
+      createBriefNoteBodySchema.parse(req.body),
+      { actorUserId: actorUserId(req, res) }
+    ),
+    201
+  )
+}
+
+export async function resolveBriefNote(req: Request, res: Response) {
+  const params = briefParamsSchema
+    .extend({ noteId: z.string().trim().min(1).max(320) })
+    .parse(req.params)
+  return sendProjectsResult(
+    res,
+    await planService.resolveBriefNote(
+      params.organizationId,
+      params.briefId,
+      params.noteId
     )
   )
 }
@@ -751,11 +827,11 @@ export async function listDecisions(req: Request, res: Response) {
 const agentCaller = (req: Request, res: Response) =>
   isAgentCaller((name) => req.header(name), res.locals)
 
-const actorUserId = (req: Request, res: Response) =>
-  getSessionUserId(res) ?? req.header('x-actor-user-id')?.trim() ?? null
+const actorUserId = (req: Request, res: Response) => getActorUserId(req, res)
 
 export async function createDecision(req: Request, res: Response) {
   const params = runIssueParamsSchema.parse(req.params)
+  const verifiedPersonId = getSessionUserId(res)
   return sendProjectsResult(
     res,
     await planService.createDecision(
@@ -764,7 +840,9 @@ export async function createDecision(req: Request, res: Response) {
       createDecisionBodySchema.parse(req.body),
       {
         agentCaller: agentCaller(req, res),
-        actorUserId: actorUserId(req, res),
+        // Only the server-verified person; `x-actor-user-id` proves nothing.
+        actorUserId: verifiedPersonId,
+        verifiedPersonId,
       }
     ),
     201
@@ -784,6 +862,7 @@ export async function listPlanDecisions(req: Request, res: Response) {
 
 export async function createPlanDecision(req: Request, res: Response) {
   const params = planDecisionParamsSchema.parse(req.params)
+  const verifiedPersonId = getSessionUserId(res)
   return sendProjectsResult(
     res,
     await phaseService.createScopedDecision(
@@ -792,7 +871,9 @@ export async function createPlanDecision(req: Request, res: Response) {
       createScopedDecisionBodySchema.parse(req.body),
       {
         agentCaller: agentCaller(req, res),
-        actorUserId: actorUserId(req, res),
+        // Only the server-verified person; `x-actor-user-id` proves nothing.
+        actorUserId: verifiedPersonId,
+        verifiedPersonId,
       }
     ),
     201
@@ -812,6 +893,7 @@ export async function listPhaseDecisions(req: Request, res: Response) {
 
 export async function createPhaseDecision(req: Request, res: Response) {
   const params = phaseParamsSchema.parse(req.params)
+  const verifiedPersonId = getSessionUserId(res)
   return sendProjectsResult(
     res,
     await phaseService.createScopedDecision(
@@ -820,7 +902,9 @@ export async function createPhaseDecision(req: Request, res: Response) {
       createScopedDecisionBodySchema.parse(req.body),
       {
         agentCaller: agentCaller(req, res),
-        actorUserId: actorUserId(req, res),
+        // Only the server-verified person; `x-actor-user-id` proves nothing.
+        actorUserId: verifiedPersonId,
+        verifiedPersonId,
       }
     ),
     201
@@ -839,9 +923,52 @@ export async function listPhaseBriefs(req: Request, res: Response) {
   )
 }
 
+export async function createPhaseBrief(req: Request, res: Response) {
+  const params = phaseParamsSchema.parse(req.params)
+  const parsed = createBriefBodySchema.parse(req.body)
+  const { phaseId: _ignoredPhase, stepId: _ignoredStep, ...rest } = parsed
+  return sendProjectsResult(
+    res,
+    await planService.createPhaseBrief(
+      params.organizationId,
+      params.phaseId,
+      rest
+    ),
+    201
+  )
+}
+
 export async function getWorkContext(req: Request, res: Response) {
   const params = orgParamsSchema.parse(req.params)
   const query = workContextQuerySchema.parse(req.query)
+  const scope = getRequestProjectAccessScope(res)
+  if (scope && !scope.unrestricted) {
+    const tenant = await tenants.resolveTenant(params.organizationId)
+    if (tenant) {
+      let projectId: string | null = null
+      if (query.phaseId) {
+        const phase = await prisma.planPhase.findFirst({
+          where: { tenantId: tenant.id, id: query.phaseId },
+          select: { projectId: true },
+        })
+        projectId = phase?.projectId ?? null
+      } else if (query.planId) {
+        const plan = await prisma.plan.findFirst({
+          where: { tenantId: tenant.id, id: query.planId },
+          select: { projectId: true },
+        })
+        projectId = plan?.projectId ?? null
+      }
+      if (!projectId || !scope.readableIds.has(projectId)) {
+        return sendProjectsError(
+          res,
+          query.phaseId
+            ? 'projects/plan-phase-not-found'
+            : 'projects/plan-not-found'
+        )
+      }
+    }
+  }
   return sendProjectsResult(
     res,
     await workContextService.getWorkContext(
@@ -884,8 +1011,18 @@ export async function retrieveDecisionByNumber(req: Request, res: Response) {
   )
 }
 
+export async function retrieveProjectDecisionByNumber(req: Request, res: Response) {
+  const { organizationId, projectId, number } = projectDecisionNumberParamsSchema.parse(req.params)
+  const { legacyPlanKey } = projectDecisionNumberQuerySchema.parse(req.query)
+  return sendProjectsResult(
+    res,
+    await planService.retrieveProjectDecisionByNumber(organizationId, projectId, number, legacyPlanKey)
+  )
+}
+
 export async function updateDecision(req: Request, res: Response) {
   const params = decisionParamsSchema.parse(req.params)
+  const verifiedPersonId = getSessionUserId(res)
   return sendProjectsResult(
     res,
     await planService.updateDecision(
@@ -894,7 +1031,9 @@ export async function updateDecision(req: Request, res: Response) {
       updateDecisionBodySchema.parse(req.body),
       {
         agentCaller: agentCaller(req, res),
-        actorUserId: actorUserId(req, res),
+        // Only the server-verified person; `x-actor-user-id` proves nothing.
+        actorUserId: verifiedPersonId,
+        verifiedPersonId,
       }
     )
   )
@@ -947,10 +1086,21 @@ export async function listTargetDecisionReferences(
 ) {
   const params = orgParamsSchema.parse(req.params)
   const query = listTargetDecisionReferencesQuerySchema.parse(req.query)
-  return sendProjectsResult(
-    res,
-    await decisionReferencesService.listForTarget(params.organizationId, query)
+  const result = await decisionReferencesService.listForTarget(
+    params.organizationId,
+    query
   )
+  const scope = getRequestProjectAccessScope(res)
+  if (result.error === null && scope && !scope.unrestricted) {
+    const actor = await resolveProjectActor(req, res)
+    const allowShared = canReadSharedScope(actor)
+    result.data = result.data.filter((item) =>
+      item.decision.projectId
+        ? scope.readableIds.has(item.decision.projectId)
+        : allowShared
+    )
+  }
+  return sendProjectsResult(res, result)
 }
 
 export async function decisionHistory(req: Request, res: Response) {
@@ -991,7 +1141,10 @@ export async function importPlan(req: Request, res: Response) {
   const body = planImportInputSchema.parse(req.body)
   return sendProjectsResult(
     res,
-    await importPlanningFolder(params.organizationId, params.projectId, body)
+    await importPlanningFolder(params.organizationId, params.projectId, {
+      ...body,
+      verifiedPersonId: agentCaller(req, res) ? null : getSessionUserId(res),
+    })
   )
 }
 
@@ -1000,7 +1153,12 @@ export async function reconcilePlans(req: Request, res: Response) {
   const body = planReconcileInputSchema.parse(req.body ?? {})
   return sendProjectsResult(
     res,
-    await reconcileProjectPlans(params.organizationId, params.projectId, body)
+    await reconcileProjectPlans(
+      params.organizationId,
+      params.projectId,
+      body,
+      agentCaller(req, res) ? null : getSessionUserId(res)
+    )
   )
 }
 
@@ -1029,11 +1187,15 @@ export async function recordLimitSnapshots(req: Request, res: Response) {
 
 export async function usageSummary(req: Request, res: Response) {
   const params = organizationParamsSchema.parse(req.params)
+  const scope = getRequestProjectAccessScope(res)
+  const readableProjectIds =
+    scope && !scope.unrestricted ? [...scope.readableIds] : undefined
   return sendProjectsResult(
     res,
     await usageService.usageSummary(
       params.organizationId,
-      usageSummaryQuerySchema.parse(req.query)
+      usageSummaryQuerySchema.parse(req.query),
+      readableProjectIds
     )
   )
 }
@@ -1085,12 +1247,14 @@ export async function updateExecution(req: Request, res: Response) {
 
 export async function issueDelegationToken(req: Request, res: Response) {
   const params = executionParamsSchema.parse(req.params)
+  const launcher = await resolveProjectActor(req, res)
   return sendProjectsResult(
     res,
     await delegationService.issueDelegationToken(
       params.organizationId,
       params.executionId,
-      issueDelegationTokenBodySchema.parse(req.body ?? {})
+      issueDelegationTokenBodySchema.parse(req.body ?? {}),
+      { launcher }
     ),
     201
   )
@@ -1297,12 +1461,19 @@ export async function acceptExecution(req: Request, res: Response) {
 
 export async function listExecutionReports(req: Request, res: Response) {
   const params = organizationParamsSchema.parse(req.params)
+  const query = listExecutionReportsQuerySchema.parse(req.query)
+  const scope = getRequestProjectAccessScope(res)
+  const readableProjectIds =
+    scope && !scope.unrestricted ? [...scope.readableIds] : undefined
   return sendProjectsList(
     res,
-    await reportService.listExecutionReports(
-      params.organizationId,
-      listExecutionReportsQuerySchema.parse(req.query)
-    ),
+    readableProjectIds
+      ? await reportService.listExecutionReports(
+          params.organizationId,
+          query,
+          readableProjectIds
+        )
+      : await reportService.listExecutionReports(params.organizationId, query),
     `/v1/organizations/${params.organizationId}/delivery/reports`
   )
 }
@@ -1649,9 +1820,23 @@ export async function recordCommit(req: Request, res: Response) {
 export async function getAttribution(req: Request, res: Response) {
   const params = organizationParamsSchema.parse(req.params)
   const query = attributionService.attributionQuerySchema.parse(req.query)
+  const scope = getRequestProjectAccessScope(res)
+  if (scope && !scope.unrestricted && query.executionId) {
+    const tenant = await tenants.resolveTenant(params.organizationId)
+    if (tenant) {
+      const exec = await prisma.execution.findFirst({
+        where: { tenantId: tenant.id, id: query.executionId },
+        select: { run: { select: { projectId: true } } },
+      })
+      if (exec?.run?.projectId && !scope.readableIds.has(exec.run.projectId)) {
+        return sendProjectsError(res, 'projects/not-found')
+      }
+    }
+  }
   const result = await attributionService.getAttribution(
     params.organizationId,
-    query
+    query,
+    scope && !scope.unrestricted ? scope.readableIds : undefined
   )
   return sendProjectsResult(res, result)
 }
@@ -1701,6 +1886,11 @@ export async function finalizeRun(req: Request, res: Response) {
       : runFinalizeBodySchema.parse(req.body)
   return sendProjectsResult(
     res,
-    await finalizeRunService(params.organizationId, params.runId, body)
+    await finalizeRunService(
+      params.organizationId,
+      params.runId,
+      body,
+      { verifiedPersonId: agentCaller(req, res) ? null : getSessionUserId(res) }
+    )
   )
 }
