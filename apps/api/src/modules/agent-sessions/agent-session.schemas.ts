@@ -61,6 +61,20 @@ export const parentRefSchema = z.union([
 export const startSchema = object({
   title: title.max(200),
   plan: z.preprocess(singleArray, z.array(title).max(50)).optional(),
+  tasks: z
+    .array(
+      object({
+        title,
+        status: enumValue('status', [
+          'pending',
+          'in_progress',
+          'done',
+          'skipped',
+        ]),
+      })
+    )
+    .max(50)
+    .optional(),
   stage: enumValue('stage', ['planning', 'implementing']).optional(),
   projectId: z.string().min(1).optional(),
   projectKey: z.string().min(1).optional(),

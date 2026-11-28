@@ -22,6 +22,7 @@ import {
   hookCommand,
   hooksPresent,
   mergeHooks,
+  staleHookMatchers,
   opencodePluginSource,
 } from './hook-config.js'
 import type { HookSessionApi } from './hook-client.js'
@@ -893,6 +894,19 @@ describe('setup', () => {
     )
     expect(hooks.eight76.SessionStart).toHaveLength(1)
     expect(hooks.eight76.PreInvocation).toHaveLength(1)
+  })
+  it('installs the current Claude to-do matcher and flags retired ones', () => {
+    const fresh = mergeHooks('claude-code', undefined, ['eight76'])
+    expect(
+      (fresh.PostToolUse as { matcher?: string }[]).map((e) => e.matcher)
+    ).toContain('TodoWrite|TaskCreate|TaskUpdate|mcp__.*876.*__projects_session')
+    expect(staleHookMatchers('claude-code', fresh)).toEqual([])
+    const stale = JSON.parse(JSON.stringify(fresh))
+    stale.PostToolUse[0].matcher =
+      'TodoWrite|TaskCreate|TaskUpdate|mcp__.*876.*__session_start'
+    expect(staleHookMatchers('claude-code', stale)).toEqual([
+      'TodoWrite|TaskCreate|TaskUpdate|mcp__.*876.*__session_start',
+    ])
   })
   it('hook templates stay in sync with the generator', () => {
     const dir = join(__dirname, '../../../mcp/templates/hooks')

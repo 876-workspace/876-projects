@@ -15,6 +15,17 @@ describe('agent session input leniency', () => {
     )
     expect(updateSchema.safeParse({ title: ' ' }).success).toBe(false)
   })
+  it('accepts tasks with statuses on start', () => {
+    expect(
+      startSchema.parse({
+        title: 'Work',
+        tasks: [{ title: 'A', status: 'DONE' }],
+      }).tasks
+    ).toEqual([{ title: 'A', status: 'done' }])
+    expect(
+      startSchema.safeParse({ title: 'Work', tasks: [{ title: 'A' }] }).success
+    ).toBe(false)
+  })
   it('accepts aliases, a single plan step and uppercase stage', () => {
     expect(
       startSchema.parse({

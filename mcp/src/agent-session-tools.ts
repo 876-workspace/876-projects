@@ -471,6 +471,17 @@ export const sessionSchemas = {
   'session.start': z.object({
     title: text.max(200),
     plan: z.array(text.max(300)).max(50).optional(),
+    tasks: z
+      .array(
+        z.object({
+          title: text.max(300),
+          status: z
+            .enum(['pending', 'in_progress', 'done', 'skipped'])
+            .default('pending'),
+        })
+      )
+      .max(50)
+      .optional(),
     stage: z.enum(['planning', 'implementing']).optional(),
     project: text.optional(),
     issue: text.optional(),
@@ -804,6 +815,7 @@ export function registerAgentSessionTools(
             const startInput = {
               title: a.title,
               plan: a.plan,
+              ...(a.tasks?.length ? { tasks: a.tasks } : {}),
               stage: a.stage as 'planning' | 'implementing' | undefined,
               ...(project
                 ? /^(?:prj_|proj_|[0-9a-f]{8}-)/i.test(project)

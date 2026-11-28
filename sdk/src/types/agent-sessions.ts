@@ -270,6 +270,8 @@ export type AgentSessionParentInput =
 export interface StartAgentSessionInput {
   title: string // ≤ 200 chars
   plan?: string[] // ≤ 50 steps, each ≤ 300 chars → RunTasks (pending)
+  /** Plan steps with statuses (kept as given); used instead of `plan` when both are sent. */
+  tasks?: { title: string; status: AgentSessionTaskStatus }[]
   stage?: 'planning' | 'implementing' // default 'implementing'
   projectId?: string
   projectKey?: string // either; required for a root session

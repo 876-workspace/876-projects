@@ -17,6 +17,7 @@ import type { HarnessId } from '../harness.js'
 import { entryLaunchProblem, mcpKeyPath, readPath } from '../registration.js'
 import {
   hooksPresent,
+  staleHookMatchers,
   mergeHooks,
   opencodePluginSource,
   type CliInvocation,
@@ -265,6 +266,13 @@ export function hasHooks(id: HookHarness, text: string | null): boolean {
   if (id === 'opencode') return text.includes('hook')
   const parsed = parse(text) as Record<string, unknown> | undefined
   return hooksPresent(id, id === 'agy' ? parsed?.eight76 : parsed?.hooks)
+}
+
+/** Matchers in our hook entries that name a retired MCP tool (empty when none). */
+export function staleHooks(id: HookHarness, text: string | null): string[] {
+  if (text === null || id === 'opencode') return []
+  const parsed = parse(text) as Record<string, unknown> | undefined
+  return staleHookMatchers(id, id === 'agy' ? parsed?.eight76 : parsed?.hooks)
 }
 
 export interface SetupResult {
