@@ -9,6 +9,7 @@ import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
 import { hostedSlots } from '@/app-host/hosted-slots'
 import { mergeShellNavigation } from '@/components/shell/hosted-navigation'
 import { Shell } from '@/components/shell/shell'
+import { resolveSettingsNav } from './settings/_lib/resolve-settings-nav.js'
 import {
   callerRoleKeys,
   orgScopeModules,
@@ -110,9 +111,28 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
     triageCount = null
   }
 
+  const settingsEntries =
+    access.status === 'ok'
+      ? resolveSettingsNav(access.context).flatMap((group) =>
+          group.items.flatMap((item) =>
+            item.availability === 'available' && item.href
+              ? [
+                  {
+                    label: item.label,
+                    href: item.href,
+                    icon: item.icon,
+                    keywords: item.keywords,
+                  },
+                ]
+              : []
+          )
+        )
+      : []
+
   return (
     <Shell
       user={{ name: displayName, email, avatar: user?.avatar ?? null }}
+      userRole={role}
       currentOrg={currentOrg}
       orgs={orgs}
       apps={
@@ -134,6 +154,7 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
             ]
           : []
       }
+      settingsEntries={settingsEntries}
       notificationCount={notificationCount}
       triageCount={triageCount}
       triageTeams={triageTeams}

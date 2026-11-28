@@ -13,7 +13,7 @@ export type WorkloadTableProps = {
 
 export function WorkloadTable({ report }: WorkloadTableProps) {
   return (
-    <div className="border-line min-w-0 overflow-x-auto border-y">
+    <div className="ds-table-wrap min-w-0">
       <ProjectsTable
         caption="Workload by member"
         columns={[

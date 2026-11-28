@@ -9,6 +9,8 @@ import type {
   Release,
   ReleaseUnit,
 } from '@876/projects/contracts'
+import { DetailHero } from '@/components/patterns/detail/detail-hero'
+import { TagIcon } from '@/components/ui/icons'
 import { ProjectsTable } from '@/design-system/data/projects-table'
 import { ProjectsTableCard } from '@/design-system/data/projects-table-card'
 import { StatusChip, type StatusTone } from '@/design-system/data/status-dot'
@@ -21,7 +23,7 @@ import {
   ProjectsDialogHeader,
   ProjectsDialogTitle,
 } from '@/design-system/overlays/projects-dialog'
-import { EntityChip } from '@/design-system/primitives/entity-chip'
+import { IconTile } from '@/design-system/primitives/icon-tile'
 import { ProjectsButton } from '@/design-system/primitives/projects-button'
 import { ProjectsFieldLabel } from '@/design-system/primitives/projects-field-label'
 import { ProjectsInput } from '@/design-system/primitives/projects-input'
@@ -484,51 +486,62 @@ export function ReleaseDetailView({
 
   return (
     <div className="space-y-6">
-      <div className="border-line bg-surface flex flex-wrap items-center justify-between gap-4 rounded-xl border p-4">
-        <div className="space-y-1">
-          <div className="flex flex-wrap items-center gap-2">
-            <Link
-              href={`/projects/${encodeURIComponent(projectId)}/releases/units/${encodeURIComponent(release.releaseUnitId)}`}
-              className="text-fg-muted text-small hover:underline"
-            >
-              {resolvedUnitName}
-            </Link>
-            <span className="text-fg font-mono text-base font-semibold">
-              {release.version}
-            </span>
+      <DetailHero
+        responsive
+        iconDesktop="hide"
+        icon={
+          <IconTile tone="green" variant="solid" size="xl">
+            <TagIcon aria-hidden="true" />
+          </IconTile>
+        }
+        eyebrow={
+          <Link
+            href={`/projects/${encodeURIComponent(projectId)}/releases/units/${encodeURIComponent(release.releaseUnitId)}`}
+            className="hover:text-fg hover:underline"
+          >
+            {resolvedUnitName}
+          </Link>
+        }
+        title={<span className="font-mono">{release.version}</span>}
+        status={
+          <>
             <StatusChip tone={releaseStatusTone(release.status)}>
               {RELEASE_STATUS_LABELS[release.status]}
             </StatusChip>
-            <EntityChip>{release.channel}</EntityChip>
             {hotfixCount !== null ? (
-              <StatusChip tone="warning">
+              <span className="text-amber-fg text-caption font-medium">
                 {`Hotfix: ${hotfixCount} commits not on main`}
-              </StatusChip>
+              </span>
             ) : null}
             {release.status === 'candidate' && readiness ? (
               <button
                 type="button"
                 onClick={() => setReadinessOpen((v) => !v)}
                 aria-expanded={readinessOpen}
-                className="cursor-pointer rounded-full"
+                className={`text-caption cursor-pointer font-medium underline underline-offset-4 ${
+                  readinessTone(readiness) === 'negative'
+                    ? 'text-bad-fg'
+                    : readinessTone(readiness) === 'warning'
+                      ? 'text-amber-fg'
+                      : 'text-fg-body hover:text-fg'
+                }`}
               >
-                <StatusChip tone={readinessTone(readiness)}>
-                  {formatReadinessSummary(readiness)}
-                </StatusChip>
+                {formatReadinessSummary(readiness)}
               </button>
             ) : null}
-          </div>
-          <p className="text-fg-muted text-caption">
-            {release.tag ? `Tag ${release.tag}` : 'No tag yet'}
-            {release.commitSha
-              ? ` · Commit ${release.commitSha.slice(0, 12)}`
-              : ''}
-            {release.releasedAt !== null
-              ? ` · Released ${formatReleaseDate(release.releasedAt)}`
-              : ''}
-          </p>
-        </div>
-      </div>
+          </>
+        }
+        facts={[
+          release.channel,
+          release.tag ? `Tag ${release.tag}` : 'No tag yet',
+          release.commitSha
+            ? `Commit ${release.commitSha.slice(0, 12)}`
+            : null,
+          release.releasedAt !== null
+            ? `Released ${formatReleaseDate(release.releasedAt)}`
+            : null,
+        ]}
+      />
 
       {readinessOpen && readiness ? (
         <ProjectsTableCard title="Readiness checks">
@@ -584,7 +597,9 @@ export function ReleaseDetailView({
                   {entry.breaking ? (
                     <StatusChip tone="negative">breaking</StatusChip>
                   ) : null}
-                  <EntityChip>{entry.category}</EntityChip>
+                  <span className="text-fg-muted text-caption">
+                    {entry.category}
+                  </span>
                   {entry.pullRequestUrl ? (
                     <a
                       href={entry.pullRequestUrl}
@@ -780,119 +795,143 @@ export function ReleaseDetailView({
                 <td className="font-mono text-xs tabular-nums">
                   {item.version}
                 </td>
-                <td>
-                  <EntityChip>{item.source}</EntityChip>
-                </td>
-                <td className="text-fg-muted font-mono text-xs">
-                  {item.commit ? item.commit.slice(0, 12) : '—'}
-                </td>
-              </tr>
-            ))}
-          </ProjectsTable>
-        )}
-      </ProjectsTableCard>
+                  <td className="text-fg-muted text-small">{item.source}</td>
+                  <td className="text-fg-muted font-mono text-xs">
+                    {item.commit ? item.commit.slice(0, 12) : '—'}
+                  </td>
+                </tr>
+              ))}
+            </ProjectsTable>
+          )}
+        </ProjectsTableCard>
 
-      <ProjectsTableCard title="Deployments">
-        {deploymentRecords.length === 0 && deployments.length === 0 ? (
-          <p className="text-fg-muted px-4 py-6 text-sm">
-            No deployments recorded for this release yet.
-          </p>
-        ) : deploymentRecords.length > 0 ? (
-          <ProjectsTable
-            columns={[
-              { key: 'environment', header: 'Environment' },
-              { key: 'edition', header: 'Edition' },
-              { key: 'status', header: 'Status' },
-              { key: 'provider', header: 'Provider' },
-              { key: 'time', header: 'Time' },
-              { key: 'actions', header: '' },
-            ]}
-          >
-            {deploymentRecords.map((dep) => {
-              const smokeResult = dep.smoke?.status ?? dep.smokeStatus ?? null
-              const canRollbackRow =
-                canPromoteDeployments &&
-                dep.environment === 'production' &&
-                dep.status === 'succeeded' &&
-                Boolean(rollbackTargetVersion)
-              return (
-                <tr key={dep.id}>
-                  <td className="font-medium capitalize">{dep.environment}</td>
-                  <td className="text-fg-muted">
-                    {dep.edition === 'none' ? '—' : dep.edition}
-                  </td>
-                  <td>
-                    <div className="flex flex-wrap items-center gap-1.5">
-                      <StatusChip tone={deploymentStatusTone(dep.status)}>
-                        {dep.status}
-                      </StatusChip>
-                      {smokeResult ? (
-                        <StatusChip
-                          tone={
-                            smokeResult === 'passed' ? 'positive' : 'negative'
-                          }
-                        >
-                          {smokeResult === 'passed'
-                            ? 'Smoke passed'
-                            : 'Smoke failed'}
-                        </StatusChip>
-                      ) : null}
-                    </div>
-                  </td>
-                  <td>
-                    {dep.url ? (
+        {(() => {
+          const allNoEdition =
+            deploymentRecords.length > 0 &&
+            deploymentRecords.every((dep) => dep.edition === 'none')
+          return (
+            <ProjectsTableCard title="Deployments">
+              {deploymentRecords.length === 0 && deployments.length === 0 ? (
+                <p className="text-fg-muted px-4 py-6 text-sm">
+                  No deployments recorded for this release yet.
+                </p>
+              ) : deploymentRecords.length > 0 ? (
+                <ProjectsTable
+                  columns={[
+                    { key: 'environment', header: 'Environment' },
+                    ...(!allNoEdition
+                      ? [{ key: 'edition', header: 'Edition' }]
+                      : []),
+                    { key: 'status', header: 'Status' },
+                    { key: 'provider', header: 'Provider' },
+                    { key: 'time', header: 'Time' },
+                    { key: 'actions', header: '' },
+                  ]}
+                >
+                  {deploymentRecords.map((dep) => {
+                    const smokeResult =
+                      dep.smoke?.status ?? dep.smokeStatus ?? null
+                    const canRollbackRow =
+                      canPromoteDeployments &&
+                      dep.environment === 'production' &&
+                      dep.status === 'succeeded' &&
+                      Boolean(rollbackTargetVersion)
+                    const smokeFailed = smokeResult === 'failed'
+                    return (
+                      <tr key={dep.id}>
+                        <td className="font-medium capitalize">
+                          {dep.environment}
+                        </td>
+                        {!allNoEdition ? (
+                          <td className="text-fg-muted">
+                            {dep.edition === 'none' ? '—' : dep.edition}
+                          </td>
+                        ) : null}
+                        <td>
+                          <div className="flex flex-wrap items-center gap-2">
+                            {smokeFailed ? (
+                              <>
+                                <StatusChip tone="negative">
+                                  Smoke failed
+                                </StatusChip>
+                                <span className="text-fg-muted text-caption">
+                                  {dep.status}
+                                </span>
+                              </>
+                            ) : dep.status === 'succeeded' ? (
+                              <>
+                                <span className="text-fg-muted text-small">
+                                  {dep.status}
+                                </span>
+                                {smokeResult === 'passed' ? (
+                                  <span className="text-good-fg text-caption">
+                                    Smoke passed
+                                  </span>
+                                ) : null}
+                              </>
+                            ) : (
+                              <StatusChip tone={deploymentStatusTone(dep.status)}>
+                                {dep.status}
+                              </StatusChip>
+                            )}
+                          </div>
+                        </td>
+                        <td>
+                          {dep.url ? (
+                            <a
+                              href={dep.url}
+                              target="_blank"
+                              rel="noreferrer"
+                              className="underline underline-offset-4"
+                            >
+                              {dep.provider}
+                            </a>
+                          ) : (
+                            dep.provider
+                          )}
+                        </td>
+                        <td className="text-fg-muted">
+                          {formatReleaseDate(dep.finishedAt ?? dep.startedAt)}
+                        </td>
+                        <td className="text-right">
+                          {canRollbackRow && rollbackTargetVersion ? (
+                            <ProjectsButton
+                              type="button"
+                              variant="outline"
+                              size="sm"
+                              onClick={() => {
+                                setRollbackEnv(dep.environment)
+                                setRollbackError(null)
+                                setRollbackOpen(true)
+                              }}
+                            >
+                              {`Roll back to ${rollbackTargetVersion}`}
+                            </ProjectsButton>
+                          ) : null}
+                        </td>
+                      </tr>
+                    )
+                  })}
+                </ProjectsTable>
+              ) : (
+                <ul className="divide-line divide-y">
+                  {deployments.map((dep) => (
+                    <li key={dep.id} className="px-4 py-3 text-sm">
                       <a
                         href={dep.url}
                         target="_blank"
                         rel="noreferrer"
                         className="underline underline-offset-4"
                       >
-                        {dep.provider}
+                        {dep.title ?? dep.externalKey ?? dep.url}
                       </a>
-                    ) : (
-                      dep.provider
-                    )}
-                  </td>
-                  <td className="text-fg-muted">
-                    {formatReleaseDate(dep.finishedAt ?? dep.startedAt)}
-                  </td>
-                  <td className="text-right">
-                    {canRollbackRow && rollbackTargetVersion ? (
-                      <ProjectsButton
-                        type="button"
-                        variant="outline"
-                        size="sm"
-                        onClick={() => {
-                          setRollbackEnv(dep.environment)
-                          setRollbackError(null)
-                          setRollbackOpen(true)
-                        }}
-                      >
-                        {`Roll back to ${rollbackTargetVersion}`}
-                      </ProjectsButton>
-                    ) : null}
-                  </td>
-                </tr>
-              )
-            })}
-          </ProjectsTable>
-        ) : (
-          <ul className="divide-line divide-y">
-            {deployments.map((dep) => (
-              <li key={dep.id} className="px-4 py-3 text-sm">
-                <a
-                  href={dep.url}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="underline underline-offset-4"
-                >
-                  {dep.title ?? dep.externalKey ?? dep.url}
-                </a>
-              </li>
-            ))}
-          </ul>
-        )}
-      </ProjectsTableCard>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </ProjectsTableCard>
+          )
+        })()}
 
       {(combinedPullRequests.length > 0 || issues.length > 0) && (
         <div className="grid gap-5 md:grid-cols-2">

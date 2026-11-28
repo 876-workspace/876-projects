@@ -13,11 +13,13 @@ import { formatDate } from '@/features/projects/format-date'
 import { GoalChildList } from '@/features/projects/goal-detail'
 import type { ReactNode } from 'react'
 
+import { DetailHero } from '@/components/patterns/detail/detail-hero'
 import { FactRail, FactRow } from '@/design-system/layout/detail-fact-rail'
 import { GOAL_SINGULAR } from '@/lib/goal-term'
 import { HatchBar } from '@/design-system/data/hatch-bar'
-import { StatusDot } from '@/design-system/data/status-dot'
-import { CheckCircle, Minus } from '@/components/ui/icons'
+import { StatusChip, StatusDot } from '@/design-system/data/status-dot'
+import { CheckCircle, FlagIcon, Minus } from '@/components/ui/icons'
+import { IconTile } from '@/design-system/primitives/icon-tile'
 import { ProjectsButton } from '@/design-system/primitives/projects-button'
 import { ProjectsCard } from '@/design-system/primitives/projects-card'
 import {
@@ -88,53 +90,66 @@ export function GoalDetailView({
 
   return (
     <div className="flex min-w-0 flex-col gap-4">
-      <header>
-        <p className="projects-eyebrow">
-          <Link href="/goals" className="hover:text-fg">
-            Goals
-          </Link>
-          {' / '}
-          <span className="font-mono">
-            {projectKey} · {goal.key}
-          </span>
-        </p>
-        <div className="mt-1 flex flex-wrap items-start justify-between gap-x-6 gap-y-3">
-          <div className="min-w-0 flex-[1_1_24rem]">
-            <h1 className="projects-page-title">{goal.name}</h1>
-            {goal.summary ? (
-              <p className="text-fg text-small mt-1.5 max-w-3xl leading-6">
-                {goal.summary}
-              </p>
-            ) : null}
-            {goal.description ? (
-              <p className="projects-page-description mt-1.5 max-w-3xl">
-                {goal.description}
-              </p>
-            ) : null}
-          </div>
-          <div className="flex shrink-0 flex-wrap items-center gap-1.5">
-            {follow}
-            {visibilityToggle}
-            <StatusDot tone={statusTone(goal.status)}>
-              {goal.status === 'completed'
-                ? 'Completed'
-                : goal.status === 'canceled'
-                  ? 'Canceled'
-                  : 'Open'}
-            </StatusDot>
-            {cloneHref ? (
-              <ProjectsButton variant="secondary" href={cloneHref}>
-                Clone
-              </ProjectsButton>
-            ) : null}
-            {editHref ? (
-              <ProjectsButton variant="secondary" href={editHref}>
-                Edit
-              </ProjectsButton>
-            ) : null}
-          </div>
-        </div>
-      </header>
+      <DetailHero
+        responsive
+        iconDesktop="hide"
+        icon={
+          <IconTile tone="blue" variant="solid" size="xl">
+            <FlagIcon aria-hidden="true" />
+          </IconTile>
+        }
+        eyebrow={
+          <>
+            <Link href="/goals" className="hover:text-fg">
+              Goals
+            </Link>
+            {' / '}
+            <span className="font-mono">
+              {projectKey} · {goal.key}
+            </span>
+          </>
+        }
+        title={goal.name}
+        status={
+          <StatusChip tone={statusTone(goal.status)}>
+            {goal.status === 'completed'
+              ? 'Completed'
+              : goal.status === 'canceled'
+                ? 'Canceled'
+                : 'Open'}
+          </StatusChip>
+        }
+        description={
+          goal.summary || goal.description ? (
+            <div className="space-y-1.5">
+              {goal.summary ? (
+                <p className="text-fg text-small leading-6">{goal.summary}</p>
+              ) : null}
+              {goal.description ? (
+                <p className="projects-page-description">{goal.description}</p>
+              ) : null}
+            </div>
+          ) : undefined
+        }
+        actions={
+          follow || visibilityToggle || cloneHref || editHref ? (
+            <>
+              {follow}
+              {visibilityToggle}
+              {cloneHref ? (
+                <ProjectsButton variant="secondary" href={cloneHref}>
+                  Clone
+                </ProjectsButton>
+              ) : null}
+              {editHref ? (
+                <ProjectsButton variant="secondary" href={editHref}>
+                  Edit
+                </ProjectsButton>
+              ) : null}
+            </>
+          ) : undefined
+        }
+      />
 
       <div className="grid min-w-0 grid-cols-1 items-start gap-4 lg:grid-cols-[minmax(0,1fr)_280px] lg:gap-6">
         <div className="flex min-w-0 flex-col gap-6">

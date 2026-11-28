@@ -7,25 +7,30 @@ import { cn } from '../lib/utils.js'
 import { Input } from './input.js'
 
 export type InlineSearchInputProps = {
+  id?: string
   value: string
   onChange: (value: string) => void
   /** Called when Enter is pressed, for callers that want an immediate submit. */
   onEnter?: () => void
   placeholder?: string
+  ariaLabel?: string
+  name?: string
   className?: string
 }
 
 /**
- * A single search field styled like the navbar search trigger — same height,
- * rounded shape, leading icon, muted background — but a live input rather
- * than a dialog trigger. For list-page filters that narrow a table by typing
- * directly, with no separate Search button and no popup.
+ * A single search field styled like Console's inline search: raised white
+ * surface on desktop, soft secondary fill on phone, leading icon, no separate
+ * Search button.
  */
 export function InlineSearchInput({
+  id,
   value,
   onChange,
   onEnter,
   placeholder = 'Search…',
+  ariaLabel,
+  name,
   className,
 }: InlineSearchInputProps) {
   function handleChange(event: ChangeEvent<HTMLInputElement>) {
@@ -37,17 +42,25 @@ export function InlineSearchInput({
   }
 
   return (
-    <div className={cn('relative flex w-full items-center', className)}>
+    <div
+      className={cn(
+        'ds-search relative flex w-full items-center',
+        className
+      )}
+    >
       <SearchIcon
         aria-hidden="true"
-        className="text-muted-foreground pointer-events-none absolute left-2.5 size-4"
+        className="text-fg-muted pointer-events-none absolute left-3 size-4"
       />
       <Input
+        id={id}
+        name={name}
         value={value}
         onChange={handleChange}
         onKeyDown={handleKeyDown}
         placeholder={placeholder}
-        className="border-input bg-background h-9 w-full rounded-md pl-8 text-sm shadow-none"
+        aria-label={ariaLabel ?? placeholder}
+        className="border-line-strong bg-raised rounded-control h-control text-body w-full pl-9 shadow-none max-sm:border-transparent"
       />
     </div>
   )
@@ -55,11 +68,7 @@ export function InlineSearchInput({
 
 /**
  * The {@link InlineSearchInput} shape, inert, for a `loading.tsx` or a
- * Suspense fallback — same reasoning as `SearchInputPlaceholder` in
- * `./search-input`: a live-looking but unwired input would lose whatever was
- * typed the moment the real control replaces it, so the fallback renders the
- * same box disabled instead. Takes no callbacks, so it can be rendered
- * directly from a Server Component.
+ * Suspense fallback.
  */
 export function InlineSearchInputPlaceholder({
   placeholder = 'Search…',
@@ -70,12 +79,15 @@ export function InlineSearchInputPlaceholder({
 }) {
   return (
     <div
-      className={cn('relative flex w-full items-center', className)}
+      className={cn(
+        'ds-search relative flex w-full items-center',
+        className
+      )}
       aria-busy="true"
     >
       <SearchIcon
         aria-hidden="true"
-        className="text-muted-foreground pointer-events-none absolute left-2.5 size-4"
+        className="text-fg-muted pointer-events-none absolute left-3 size-4"
       />
       <Input
         placeholder={placeholder}
@@ -83,7 +95,7 @@ export function InlineSearchInputPlaceholder({
         disabled
         tabIndex={-1}
         aria-hidden="true"
-        className="border-input bg-background h-9 w-full rounded-md pl-8 text-sm shadow-none"
+        className="border-line-strong bg-raised rounded-control h-control text-body w-full pl-9 shadow-none max-sm:border-transparent"
       />
     </div>
   )

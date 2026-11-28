@@ -39,26 +39,20 @@ export function LabelsTable({ labels }: LabelsTableProps) {
           labels.map((label) => <LabelCell key={label.id} label={label} />)
         )}
       </MobileList>
-      <div className="876-card hidden w-full overflow-hidden sm:block">
+      <div className="ds-card hidden w-full overflow-hidden sm:block">
         <Table>
-          <TableHeader className="876-header-row">
+          <TableHeader>
             <TableRow>
-              <TableHead className="px-5 py-3.5 text-[0.8125rem] font-semibold">
-                Label
-              </TableHead>
-              <TableHead className="px-5 py-3.5 text-[0.8125rem] font-semibold">
-                Color
-              </TableHead>
-              <TableHead className="px-5 py-3.5 text-[0.8125rem] font-semibold">
-                Description
-              </TableHead>
+              <TableHead>Label</TableHead>
+              <TableHead>Color</TableHead>
+              <TableHead>Description</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
             {labels.length === 0 ? (
               <TableRow>
                 <TableCell colSpan={3} className="p-0">
-                  <Empty className="py-14">
+                  <Empty className="py-10">
                     <EmptyHeader>
                       <EmptyMedia variant="icon">
                         <TagIcon className="size-6" />
@@ -71,7 +65,7 @@ export function LabelsTable({ labels }: LabelsTableProps) {
             ) : (
               labels.map((label) => (
                 <TableRow key={label.id} className="transition-colors">
-                  <TableCell className="px-5 py-4">
+                  <TableCell>
                     <Badge
                       variant="outline"
                       className="gap-1.5 font-medium"
@@ -85,10 +79,10 @@ export function LabelsTable({ labels }: LabelsTableProps) {
                       {label.name}
                     </Badge>
                   </TableCell>
-                  <TableCell className="text-muted-foreground px-5 py-4 font-mono text-xs">
+                  <TableCell className="text-fg-muted font-mono text-xs">
                     {label.color}
                   </TableCell>
-                  <TableCell className="text-muted-foreground px-5 py-4 text-xs">
+                  <TableCell className="text-fg-muted text-caption">
                     {label.description || '—'}
                   </TableCell>
                 </TableRow>

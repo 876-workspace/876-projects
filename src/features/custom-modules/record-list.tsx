@@ -32,7 +32,7 @@ export type RecordListProps = {
 }
 
 const LINK_CLASS =
-  'text-[0.8125rem] font-medium text-sky-600 hover:text-sky-700 dark:text-sky-400 dark:hover:text-sky-300'
+  'text-[0.8125rem] font-medium text-fg hover:underline'
 
 const EMPTY_TITLE = 'No records yet'
 const EMPTY_CELL = '—'
@@ -88,34 +88,23 @@ export function RecordList({
           ))
         )}
       </MobileList>
-      <div className="876-card hidden w-full overflow-hidden sm:block">
+      <div className="ds-card hidden w-full overflow-hidden sm:block">
         <Table>
-          <TableHeader className="876-header-row">
+          <TableHeader>
             <TableRow>
-              <TableHead className="px-5 py-3.5 text-[0.8125rem] font-semibold">
-                Title
-              </TableHead>
-              <TableHead className="px-5 py-3.5 text-[0.8125rem] font-semibold">
-                Status
-              </TableHead>
+              <TableHead>Title</TableHead>
+              <TableHead>Status</TableHead>
               {visibleColumns.map((column) => (
-                <TableHead
-                  key={column.fieldKey}
-                  className="px-5 py-3.5 text-[0.8125rem] font-semibold"
-                >
-                  {column.label}
-                </TableHead>
+                <TableHead key={column.fieldKey}>{column.label}</TableHead>
               ))}
-              <TableHead className="px-5 py-3.5 text-[0.8125rem] font-semibold">
-                Updated
-              </TableHead>
+              <TableHead>Updated</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
             {records.length === 0 ? (
               <TableRow>
                 <TableCell colSpan={3 + visibleColumns.length} className="p-0">
-                  <p className="text-muted-foreground px-5 py-14 text-center text-sm">
+                  <p className="text-fg-muted px-5 py-10 text-center text-sm">
                     {EMPTY_TITLE}
                   </p>
                 </TableCell>
@@ -123,7 +112,7 @@ export function RecordList({
             ) : (
               records.map((record) => (
                 <TableRow key={record.id} className="transition-colors">
-                  <TableCell className="px-5 py-4">
+                  <TableCell>
                     <Link
                       className={LINK_CLASS}
                       href={recordHref(hrefBase, record.id)}
@@ -131,21 +120,18 @@ export function RecordList({
                       {record.title}
                     </Link>
                   </TableCell>
-                  <TableCell className="px-5 py-4">
+                  <TableCell>
                     <RecordStatusBadge
                       statusKey={record.statusKey}
                       statuses={statuses}
                     />
                   </TableCell>
                   {visibleColumns.map((column) => (
-                    <TableCell
-                      key={column.fieldKey}
-                      className="px-5 py-4 text-sm"
-                    >
+                    <TableCell key={column.fieldKey} className="text-small">
                       {formatRecordValue(record.values[column.fieldKey])}
                     </TableCell>
                   ))}
-                  <TableCell className="text-muted-foreground px-5 py-4 text-xs whitespace-nowrap">
+                  <TableCell className="text-fg-muted text-caption whitespace-nowrap">
                     {formatDay(record.updatedAt)}
                   </TableCell>
                 </TableRow>

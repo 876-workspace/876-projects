@@ -3,16 +3,13 @@
 import Link from 'next/link'
 import { usePathname, useRouter, useSearchParams } from 'next/navigation'
 
+import { ChevronLeft, ChevronRight } from '../icons.js'
 import { cn } from '../lib/utils.js'
 import {
   DATA_TABLE_DEFAULT_LIMIT,
   DATA_TABLE_LIMIT_OPTIONS,
   type DataTableLimit,
 } from '../lib/data-table-limit.js'
-
-// Type-only re-export — erased at compile time, so it does not trip the
-// client-reference restriction that applies to `resolveDataTableLimit` (a value).
-export type { DataTableLimit } from '../lib/data-table-limit.js'
 import {
   Select,
   SelectContent,
@@ -20,7 +17,10 @@ import {
   SelectTrigger,
   SelectValue,
 } from './select.js'
-import { buttonVariants } from './button.js'
+
+// Type-only re-export — erased at compile time, so it does not trip the
+// client-reference restriction that applies to `resolveDataTableLimit` (a value).
+export type { DataTableLimit } from '../lib/data-table-limit.js'
 
 export type DataTablePaginationProps = {
   /** First row's cursor id on the current page, for the Previous link. */
@@ -38,13 +38,13 @@ export type DataTablePaginationProps = {
   className?: string
 }
 
+const PAGER_BUTTON =
+  'border-line-strong text-fg hover:bg-hover focus-visible:ring-(--projects-focus) inline-flex size-control-sm items-center justify-center rounded-pill border bg-transparent transition-colors outline-none focus-visible:ring-2 disabled:pointer-events-none disabled:opacity-40'
+
 /**
- * Standard footer for every Console list built on `DataTable`: a record
- * count, Previous/Next cursor navigation, and a "Rows per page" select.
- * Self-contained — it reads/writes the URL itself (`after`/`before`/`limit`),
- * the same self-contained shape as `CursorPagination`. Changing the page size
- * sets `limit` and clears both cursors, since a different page size starts a
- * fresh first page.
+ * Pagination row rendered below a list/table surface (Console design): a
+ * record count, a "Rows per page" select (desktop), and round Previous/Next
+ * cursor buttons.
  */
 export function DataTablePagination({
   firstId,
@@ -65,7 +65,7 @@ export function DataTablePagination({
   const canGoPrevious = hasBefore && Boolean(firstId)
   const canGoNext = hasMore && Boolean(lastId)
 
-  if (hidden) return null
+  if (hidden || (count === 0 && !hasBefore && !hasMore)) return null
 
   function hrefFor(params: Record<string, string | undefined>): string {
     const next = new URLSearchParams(searchParams.toString())
@@ -86,8 +86,44 @@ export function DataTablePagination({
     router.replace(`${pathname}?${params.toString()}`)
   }
 
-  // The footer sits on the page canvas below the table card — not inside
-  // it — so it carries no top border or inset of its own.
+  const previous = canGoPrevious ? (
+    <Link
+      href={hrefFor({ before: firstId ?? undefined, after: undefined })}
+      role="button"
+      aria-label="Previous"
+      className={PAGER_BUTTON}
+    >
+      <ChevronLeft className="size-4" />
+    </Link>
+  ) : (
+    <button
+      type="button"
+      disabled
+      aria-label="Previous"
+      className={PAGER_BUTTON}
+    >
+      <ChevronLeft className="size-4" />
+    </button>
+  )
+
+  const next = canGoNext ? (
+    <Link
+      href={hrefFor({ after: lastId ?? undefined, before: undefined })}
+      role="button"
+      aria-label="Next"
+      className={PAGER_BUTTON}
+    >
+      <ChevronRight className="size-4" />
+    </Link>
+  ) : (
+    <button type="button" disabled aria-label="Next" className={PAGER_BUTTON}>
+      <ChevronRight className="size-4" />
+    </button>
+  )
+
+  const recordCount = `${count} ${count === 1 ? 'record' : 'records'}`
+  const singlePage = !canGoPrevious && !canGoNext
+
   return (
     <div
       className={cn(
@@ -95,17 +131,15 @@ export function DataTablePagination({
         className
       )}
     >
-      <div className="flex items-center gap-2">
-        <p className="text-muted-foreground text-xs">
-          {count} {count === 1 ? 'record' : 'records'}
+      <div className="flex items-center gap-4">
+        <p className="text-small text-fg-muted">
+          <span className="max-sm:hidden">Showing </span>
+          {recordCount}
         </p>
-        <div className="flex items-center gap-1.5">
-          <span className="text-muted-foreground text-xs">Rows per page</span>
-          <Select
-            value={String(limit)}
-            onValueChange={handleLimitChange}
-          >
-            <SelectTrigger size="sm" className="h-7 w-[4.5rem] text-xs">
+        <div className="flex items-center gap-2 max-sm:hidden">
+          <span className="text-small text-fg-muted">Rows per page</span>
+          <Select value={String(limit)} onValueChange={handleLimitChange}>
+            <SelectTrigger size="sm" className="text-small w-20">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -119,41 +153,9 @@ export function DataTablePagination({
         </div>
       </div>
 
-      <div className="flex gap-2">
-        {canGoPrevious ? (
-          <Link
-            href={hrefFor({ before: firstId ?? undefined, after: undefined })}
-            role="button"
-            className={buttonVariants({ variant: 'outline', size: 'sm' })}
-          >
-            Previous
-          </Link>
-        ) : (
-          <button
-            type="button"
-            disabled
-            className={buttonVariants({ variant: 'outline', size: 'sm' })}
-          >
-            Previous
-          </button>
-        )}
-        {canGoNext ? (
-          <Link
-            href={hrefFor({ after: lastId ?? undefined, before: undefined })}
-            role="button"
-            className={buttonVariants({ variant: 'outline', size: 'sm' })}
-          >
-            Next
-          </Link>
-        ) : (
-          <button
-            type="button"
-            disabled
-            className={buttonVariants({ variant: 'outline', size: 'sm' })}
-          >
-            Next
-          </button>
-        )}
+      <div className={cn('flex gap-2', singlePage && 'max-sm:hidden')}>
+        {previous}
+        {next}
       </div>
     </div>
   )

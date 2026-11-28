@@ -120,4 +120,27 @@ describe('Projects shell contract', () => {
     expect(reduced).toContain('animation-duration: 0.01ms !important')
     expect(reduced).toContain('transition-duration: 0.01ms !important')
   })
+
+  it('lifts only interactive or selected .ds-table rows on desktop hover', () => {
+    const css = readFrameCss()
+    const tableSection = css.slice(
+      css.indexOf('/* ── Data tables'),
+      css.lastIndexOf('@media (max-width: 39.99rem)')
+    )
+
+    expect(tableSection).not.toMatch(/\.ds-table tbody tr:hover\b/)
+    expect(tableSection).not.toMatch(/\.ds-table tbody tr:has\(\+ tr:hover\)/)
+    expect(tableSection).toContain(
+      '.ds-table tbody tr[data-record-row]:hover td'
+    )
+    expect(tableSection).toContain(
+      '.ds-table tbody tr:has(> td:first-child a[href]):hover td'
+    )
+    expect(tableSection).toContain(
+      '.ds-table tbody tr:has(+ tr:hover > td:first-child a[href]) td'
+    )
+    expect(tableSection).toContain(
+      ".ds-table tbody tr[data-state='selected'] td"
+    )
+  })
 })

@@ -133,7 +133,7 @@ export function OrganizationMemberWorkProfile({
     )
 
   return (
-    <section aria-label="Work profile" className="876-card p-5">
+    <section aria-label="Work profile" className="ds-card p-5">
       {mode === 'managed-by-hr' ? (
         <div className="mb-4">
           <Badge variant="outline">Managed by 876 HR</Badge>
@@ -212,7 +212,7 @@ function WorkProfileForm({
     <form
       aria-label="Work profile"
       onSubmit={submit}
-      className="876-card space-y-5 p-5"
+      className="ds-card space-y-5 p-5"
     >
       {error ? <AppError error={error} variant="banner" /> : null}
 
@@ -324,7 +324,7 @@ function WorkProfileForm({
       </FormRow>
 
       <div className="flex justify-end">
-        <Button type="submit" variant="info" disabled={isPending}>
+        <Button type="submit" disabled={isPending}>
           {isPending ? 'Saving…' : 'Save'}
         </Button>
       </div>

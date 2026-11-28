@@ -105,7 +105,7 @@ export function IssueTitleEditor({
       <h1
         title={issue.title}
         onClick={startEditing}
-        className="text-fg line-clamp-3 cursor-text text-xl leading-7 font-medium tracking-[-0.02em]"
+        className="projects-page-title text-fg line-clamp-3 cursor-text"
       >
         {issue.title}
       </h1>

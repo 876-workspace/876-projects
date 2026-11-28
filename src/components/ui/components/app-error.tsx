@@ -62,7 +62,7 @@ export function AppError({
       )}
     >
       <div
-        className="mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-full bg-amber-500/10 text-amber-700 dark:text-amber-300"
+        className="bg-amber-soft text-amber-fg mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-full"
         aria-hidden="true"
       >
         <ExclamationTriangleIcon className="size-4" />

@@ -151,7 +151,7 @@ describe('TemplatePreviewTable', () => {
 
     const notice = screen.getByRole('alert')
 
-    expect(notice).toHaveClass('text-destructive')
+    expect(notice).toHaveAttribute('data-tone', 'negative')
     expect(screen.getByText('Work item types: Bug, Spike')).toBeInTheDocument()
     expect(screen.getByText('Workflow states: In review')).toBeInTheDocument()
     expect(screen.getByText('Labels: urgent')).toBeInTheDocument()

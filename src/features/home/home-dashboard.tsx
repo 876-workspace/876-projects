@@ -77,12 +77,9 @@ function SummaryStrip({ summary }: { summary: HomeSummary }) {
   return (
     <section className="min-w-0 lg:col-span-12">
       <ProjectsCard padding={false}>
-        <div className="grid grid-cols-1 sm:grid-cols-3">
+        <div className="divide-divider grid grid-cols-1 divide-y sm:grid-cols-3 sm:divide-x sm:divide-y-0">
           {cells.map(({ label, value, href }) => (
-            <div
-              key={label}
-              className="border-line px-card min-w-0 py-5 even:border-l sm:border-l sm:first:border-l-0"
-            >
+            <div key={label} className="px-card min-w-0 py-5">
               <StatBlock
                 label={label}
                 value={value}
@@ -212,13 +209,11 @@ function ActiveProjects({
                       </span>
                       <span className="text-fg-muted text-tiny mt-0.5 flex min-w-0 flex-wrap items-center gap-x-2">
                         <span>{project.key}</span>
-                        <StatusDot
-                          tone={
-                            project.status === 'active' ? 'positive' : 'neutral'
-                          }
-                        >
-                          {project.status}
-                        </StatusDot>
+                        {project.status !== 'active' ? (
+                          <StatusDot tone="neutral">
+                            {project.status}
+                          </StatusDot>
+                        ) : null}
                       </span>
                       {activity?.runs.size ? (
                         <span className="text-fg-muted text-tiny mt-1 block max-w-full truncate tabular-nums">
@@ -295,14 +290,11 @@ function RecentReports({
                     </span>
                   </span>
                   <span className="flex shrink-0 flex-col items-end gap-1">
-                    {report.result ? (
+                    {report.result === 'failed' ||
+                    report.result === 'partial' ? (
                       <StatusDot
                         tone={
-                          report.result === 'failed'
-                            ? 'negative'
-                            : report.result === 'partial'
-                              ? 'warning'
-                              : 'positive'
+                          report.result === 'failed' ? 'negative' : 'warning'
                         }
                       >
                         {report.result}

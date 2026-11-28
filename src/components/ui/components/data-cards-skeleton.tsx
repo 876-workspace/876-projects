@@ -8,7 +8,7 @@ const MAX_LOADING_CARDS = 6
  * meta lines per card). Server Component, no JS, so a route's Suspense
  * fallback or `loading.tsx` can paint the grid shape immediately. Keep in
  * sync with the grid and card rhythm of the list cards it stands in for
- * (`grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4`, `876-card p-4`).
+ * (`grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4`, `ds-card p-4`).
  */
 function DataCardsSkeleton({
   count = MAX_LOADING_CARDS,
@@ -29,7 +29,7 @@ function DataCardsSkeleton({
       )}
     >
       {Array.from({ length: cards }, (_, index) => (
-        <div key={index} className="876-card p-4">
+        <div key={index} className="ds-card p-4">
           <div className="flex items-start gap-3">
             <Skeleton className="size-9 shrink-0 rounded-full" />
             <div className="flex min-w-0 flex-1 flex-col gap-1.5">

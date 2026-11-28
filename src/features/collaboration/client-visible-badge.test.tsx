@@ -35,13 +35,19 @@ describe('ClientVisibleBadge', () => {
 
     rerender(<ClientVisibleBadge clientVisible={true} />)
 
-    expect(screen.getByText('Client visible')).toHaveAttribute('data-slot', 'badge')
+    expect(screen.getByText('Client visible')).toHaveAttribute(
+      'data-slot',
+      'badge'
+    )
   })
 
   it('marks the badge as info variant', () => {
     render(<ClientVisibleBadge clientVisible={true} />)
 
-    expect(screen.getByText('Client visible')).toHaveClass('text-info')
+    expect(screen.getByText('Client visible')).toHaveAttribute(
+      'data-tone',
+      'info'
+    )
   })
 
   it('renders a single badge element when visible', () => {

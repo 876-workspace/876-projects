@@ -30,7 +30,7 @@ export function BillingConfigSummary({
 }: BillingConfigSummaryProps) {
   if (!billing)
     return (
-      <div className="876-card space-y-2 p-5">
+      <div className="ds-card space-y-2 p-5">
         <h3 className="text-sm font-semibold">Billing</h3>
         <p className="text-muted-foreground text-sm">
           No billing configuration yet
@@ -47,7 +47,7 @@ export function BillingConfigSummary({
     )
 
   return (
-    <div className="876-card space-y-2 p-5">
+    <div className="ds-card space-y-2 p-5">
       <div className="flex items-baseline justify-between gap-3">
         <h3 className="text-sm font-semibold">Billing</h3>
         {canEdit ? (

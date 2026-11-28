@@ -152,7 +152,7 @@ export function ErrorItem({
           {code}
         </code>
         {status !== undefined ? (
-          <span className="bg-red-500/12 text-red-700 dark:text-red-300 text-caption rounded px-1.5 py-0.5 font-mono">
+          <span className="bg-pink-soft text-pink-fg text-caption rounded px-1.5 py-0.5 font-mono">
             {status}
           </span>
         ) : null}
@@ -165,7 +165,7 @@ export function ErrorItem({
           </span>
         ) : null}
         {state === 'deprecated' ? (
-          <span className="bg-amber-500/12 text-amber-700 dark:text-amber-300 text-caption rounded px-1.5 py-0.5 font-medium">
+          <span className="bg-amber-soft text-amber-fg text-caption rounded px-1.5 py-0.5 font-medium">
             Deprecated
           </span>
         ) : null}

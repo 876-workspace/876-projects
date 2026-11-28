@@ -7,8 +7,11 @@ import {
 } from '@/lib/auth/require-projects-context'
 import { serviceRuleToUi } from '@/lib/automation-mappers'
 import { projects } from '@/lib/clients/projects'
+import { DetailHero } from '@/components/patterns/detail/detail-hero'
+import { SparklesIcon } from '@/components/ui/icons'
 import { ProjectsTableCard } from '@/design-system/data/projects-table-card'
-import { ProjectsPageHeader } from '@/design-system/layout/projects-page-header'
+import { StatusChip } from '@/design-system/data/status-dot'
+import { IconTile } from '@/design-system/primitives/icon-tile'
 import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
 
 import { AutomationRuleForm } from '../_components/automation-rule-form.js'
@@ -51,12 +54,27 @@ export default async function EditAutomationRulePage({ params }: Props) {
 
   return (
     <div className="flex min-w-0 flex-col gap-4">
-      <p className="projects-eyebrow">
-        <Link href="/settings/automation" className="hover:text-fg">
-          Automation rules
-        </Link>
-      </p>
-      <ProjectsPageHeader title="Edit rule" description={rule.data.name} />
+      <DetailHero
+        responsive
+        iconDesktop="hide"
+        icon={
+          <IconTile tone="amber" variant="solid" size="xl">
+            <SparklesIcon aria-hidden="true" />
+          </IconTile>
+        }
+        eyebrow={
+          <Link href="/settings/automation" className="hover:text-fg">
+            Automation rules
+          </Link>
+        }
+        title={rule.data.name}
+        status={
+          rule.data.enabled ? undefined : (
+            <StatusChip tone="neutral">Disabled</StatusChip>
+          )
+        }
+        description="Edit automation rule"
+      />
       <div className="flex min-w-0 flex-col gap-8">
         <AutomationRuleForm
           mode="edit"

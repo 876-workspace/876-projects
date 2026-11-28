@@ -27,7 +27,7 @@ export type AutomationRuleListProps = {
 }
 
 const LINK_CLASS =
-  'text-[0.8125rem] font-medium text-sky-600 hover:text-sky-700 dark:text-sky-400 dark:hover:text-sky-300'
+  'text-[0.8125rem] font-medium text-fg hover:underline'
 
 const EMPTY_TITLE = 'No automation rules yet'
 
@@ -56,32 +56,22 @@ export function AutomationRuleList({ rules, hrefBase }: AutomationRuleListProps)
           ))
         )}
       </MobileList>
-      <div className="876-card hidden w-full overflow-hidden sm:block">
+      <div className="ds-card hidden w-full overflow-hidden sm:block">
         <Table>
-          <TableHeader className="876-header-row">
+          <TableHeader>
             <TableRow>
-              <TableHead className="px-5 py-3.5 text-[0.8125rem] font-semibold">
-                Rule
-              </TableHead>
-              <TableHead className="px-5 py-3.5 text-[0.8125rem] font-semibold">
-                Trigger
-              </TableHead>
-              <TableHead className="px-5 py-3.5 text-[0.8125rem] font-semibold">
-                Status
-              </TableHead>
-              <TableHead className="px-5 py-3.5 text-[0.8125rem] font-semibold">
-                Actions
-              </TableHead>
-              <TableHead className="px-5 py-3.5 text-[0.8125rem] font-semibold">
-                Updated
-              </TableHead>
+              <TableHead>Rule</TableHead>
+              <TableHead>Trigger</TableHead>
+              <TableHead>Status</TableHead>
+              <TableHead>Actions</TableHead>
+              <TableHead>Updated</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
             {rules.length === 0 ? (
               <TableRow>
                 <TableCell colSpan={5} className="p-0">
-                  <Empty className="py-14">
+                  <Empty className="py-10">
                     <EmptyHeader>
                       <EmptyMedia variant="icon">
                         <SparklesIcon className="size-6" />
@@ -94,7 +84,7 @@ export function AutomationRuleList({ rules, hrefBase }: AutomationRuleListProps)
             ) : (
               rules.map((rule) => (
                 <TableRow key={rule.id} className="transition-colors">
-                  <TableCell className="px-5 py-4">
+                  <TableCell>
                     <Link
                       className={LINK_CLASS}
                       href={ruleHref(hrefBase, rule.id)}
@@ -102,19 +92,21 @@ export function AutomationRuleList({ rules, hrefBase }: AutomationRuleListProps)
                       {rule.name}
                     </Link>
                   </TableCell>
-                  <TableCell className="px-5 py-4 text-sm">
+                  <TableCell className="text-fg-body text-small">
                     {TRIGGER_LABELS[rule.trigger]}
                   </TableCell>
-                  <TableCell className="px-5 py-4">
-                    <Badge variant={rule.enabled ? 'success' : 'secondary'}>
-                      {rule.enabled ? 'Enabled' : 'Disabled'}
-                    </Badge>
+                  <TableCell>
+                    {rule.enabled ? (
+                      <span className="text-fg-muted text-small">Enabled</span>
+                    ) : (
+                      <Badge variant="secondary">Disabled</Badge>
+                    )}
                   </TableCell>
-                  <TableCell className="px-5 py-4 tabular-nums">
+                  <TableCell className="tabular-nums">
                     {rule.actions.length}{' '}
                     {rule.actions.length === 1 ? 'action' : 'actions'}
                   </TableCell>
-                  <TableCell className="text-muted-foreground px-5 py-4 text-xs whitespace-nowrap">
+                  <TableCell className="text-fg-muted text-caption whitespace-nowrap">
                     {formatDay(rule.updatedAt)}
                   </TableCell>
                 </TableRow>

@@ -33,7 +33,7 @@ export default async function ProjectsPage({ searchParams }: Props) {
       ?.label ?? 'Active'
   const description =
     selectedStatus === 'all'
-      ? 'Portfolio view of every project in this organization, with progress, runs, verification and documentation readiness.'
+      ? 'Every project in this organization.'
       : `${statusLabel} projects in this organization.`
 
   return (
@@ -50,8 +50,8 @@ export default async function ProjectsPage({ searchParams }: Props) {
       />
       <Suspense
         fallback={
-          <ProjectsCard padding={false} className="p-3">
-            <ProjectsTableSkeleton rows={5} columns={8} />
+          <ProjectsCard padding={false}>
+            <ProjectsTableSkeleton rows={5} columns={6} />
           </ProjectsCard>
         }
       >

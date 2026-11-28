@@ -1,5 +1,6 @@
 import Link from 'next/link'
 import type { GoalDetail } from '@876/projects/contracts'
+import { ChevronRight } from '@/components/ui/icons'
 import { formatDate } from '@/features/projects/format-date'
 
 import { loadMemberLabels } from '@/features/projects/member-labels'
@@ -7,13 +8,14 @@ import { requireProjectsContext } from '@/lib/auth/require-projects-context'
 import { projects } from '@/lib/clients/projects'
 import { GoalFilterBar } from '@/features/projects/components/goal-filter-bar'
 import type { GoalFilterStatus } from '@/features/projects/goal-filters'
-import { StatusDot, type StatusTone } from '@/design-system/data/status-dot'
+import { StatusChip, type StatusTone } from '@/design-system/data/status-dot'
 import { ProjectsButton } from '@/design-system/primitives/projects-button'
 import {
   ProjectsTable,
   ProjectsTableEmpty,
 } from '@/design-system/data/projects-table'
 import { ProjectsTableCard } from '@/design-system/data/projects-table-card'
+import { ProjectsTableRow } from '@/design-system/data/projects-table-row'
 import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
 import type { GoalStatus } from '@/types/planning'
 
@@ -25,13 +27,6 @@ function goalTone(status: string): StatusTone {
 
 function goalLabel(status: string): string {
   return status.charAt(0).toUpperCase() + status.slice(1)
-}
-
-function projectInitials(name: string): string {
-  const words = name.split(/\s+/).filter(Boolean)
-  if (words.length === 0) return '–'
-  if (words.length === 1) return words[0]!.slice(0, 2).toUpperCase()
-  return `${words[0]![0]}${words[1]![0]}`.toUpperCase()
 }
 
 export async function GoalListData({
@@ -58,12 +53,26 @@ export async function GoalListData({
   const projectNames = new Map(
     (projectList.data?.data ?? []).map((entry) => [entry.id, entry.name])
   )
-  // A column no row fills earns no space.
+  // Columns that carry no signal across the rows are folded away.
   const hasTarget = rows.some((goal) => goal.targetDate !== null)
+  const uniqueProjects = new Set(rows.map((goal) => goal.projectId))
+  const uniqueStatuses = new Set(rows.map((goal) => goal.status))
+  const foldProject =
+    Boolean(project) || (rows.length >= 2 && uniqueProjects.size === 1)
+  const foldStatus = rows.length >= 2 && uniqueStatuses.size === 1
+  const foldedSummary = [
+    foldProject && rows[0]
+      ? (projectNames.get(rows[0].projectId) ?? rows[0].projectId)
+      : null,
+    foldStatus && rows[0] ? `All ${goalLabel(rows[0].status)}` : null,
+  ]
+    .filter(Boolean)
+    .join(' · ')
+
   const columns = [
     { key: 'goal', header: 'Goal' },
-    { key: 'project', header: 'Project' },
-    { key: 'status', header: 'Status' },
+    ...(!foldProject ? [{ key: 'project', header: 'Project' }] : []),
+    ...(!foldStatus ? [{ key: 'status', header: 'Status' }] : []),
     { key: 'owner', header: 'Owner' },
     ...(hasTarget ? [{ key: 'target', header: 'Target' }] : []),
   ]
@@ -83,6 +92,7 @@ export async function GoalListData({
       ) : null}
       <ProjectsTableCard
         ariaLabel="Goals"
+        description={foldedSummary || undefined}
         footer={`${rows.length} goals in this view`}
       >
         <div className="hidden sm:block">
@@ -116,6 +126,8 @@ export async function GoalListData({
                         goal.ownerUserId)
                       : null
                   }
+                  showProject={!foldProject}
+                  showStatus={!foldStatus}
                   showTarget={hasTarget}
                 />
               ))
@@ -139,31 +151,51 @@ export async function GoalListData({
               </div>
             </div>
           ) : (
-            <ul className="divide-line divide-y">
-              {rows.map((goal) => (
-                <li key={goal.id} className="px-4 py-3">
-                  <Link
-                    href={`/goals/${encodeURIComponent(goal.id)}`}
-                    className="focus-visible:outline-info text-fg text-small rounded-sm font-medium focus-visible:outline-2 focus-visible:outline-offset-2"
+            <ul className="m-0 list-none p-0">
+              {rows.map((goal) => {
+                const projName =
+                  projectNames.get(goal.projectId) ?? goal.projectId
+                const metaItems = goal.summary
+                  ? [goal.summary]
+                  : [
+                      !foldProject ? projName : null,
+                      goal.targetDate ? formatDate(goal.targetDate) : null,
+                    ].filter((part): part is string => Boolean(part))
+                return (
+                  <li
+                    key={goal.id}
+                    className="ds-mrow"
+                    data-meta-ready="true"
                   >
-                    {goal.name}
-                  </Link>
-                  {goal.summary ? (
-                    <p className="text-fg-muted text-caption mt-1 line-clamp-2">
-                      {goal.summary}
-                    </p>
-                  ) : null}
-                  <div className="mt-1.5 flex min-w-0 items-center gap-2">
-                    <StatusDot tone={goalTone(goal.status)}>
-                      {goalLabel(goal.status)}
-                    </StatusDot>
-                    <span className="text-fg-muted text-caption min-w-0 truncate whitespace-nowrap">
-                      {projectNames.get(goal.projectId) ??
-                        goal.projectId}
-                    </span>
-                  </div>
-                </li>
-              ))}
+                    <div className="ds-mrow-lead">
+                      <Link
+                        href={`/goals/${encodeURIComponent(goal.id)}`}
+                        className="focus-visible:outline-info block truncate rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2"
+                      >
+                        {goal.name}
+                      </Link>
+                    </div>
+                    {metaItems.length > 0 ? (
+                      <div className="ds-mrow-meta">
+                        {metaItems.map((part, index) => (
+                          <span key={index}>{part}</span>
+                        ))}
+                      </div>
+                    ) : null}
+                    {goal.status !== 'open' ? (
+                      <div className="ds-mrow-trailing">
+                        <StatusChip tone={goalTone(goal.status)}>
+                          {goalLabel(goal.status)}
+                        </StatusChip>
+                      </div>
+                    ) : null}
+                    <ChevronRight
+                      aria-hidden="true"
+                      className="ds-mrow-chevron size-4"
+                    />
+                  </li>
+                )
+              })}
             </ul>
           )}
         </div>
@@ -176,70 +208,67 @@ function GoalRow({
   goal,
   projectName,
   owner,
+  showProject,
+  showStatus,
   showTarget,
 }: {
   goal: GoalDetail
   projectName: string
   owner: string | null
+  showProject: boolean
+  showStatus: boolean
   showTarget: boolean
 }) {
+  const href = `/goals/${encodeURIComponent(goal.id)}`
   return (
-    <tr>
+    <ProjectsTableRow href={href}>
       <td>
         <Link
-          href={`/goals/${encodeURIComponent(goal.id)}`}
-          className="focus-visible:outline-info text-fg text-small rounded-sm font-medium focus-visible:outline-2 focus-visible:outline-offset-2"
+          href={href}
+          className="projects-cell-title focus-visible:outline-info rounded-sm hover:underline focus-visible:outline-2 focus-visible:outline-offset-2"
         >
           {goal.name}
         </Link>
         {goal.summary ? (
-          <div className="text-fg-muted text-caption mt-1 line-clamp-1">
-            {goal.summary}
-          </div>
+          <div className="projects-cell-meta line-clamp-1">{goal.summary}</div>
         ) : (
-          <div className="text-fg-muted mt-1 font-mono text-[10px]">
-            {goal.key}
-          </div>
+          <div className="projects-cell-meta font-mono">{goal.key}</div>
         )}
       </td>
-      <td>
-        <span className="border-line bg-surface text-caption inline-flex h-7 max-w-44 items-center gap-1.5 rounded-lg border pr-2.5 pl-1 font-medium whitespace-nowrap">
-          <span
-            aria-hidden="true"
-            className="bg-surface-2 text-fg-muted flex size-4 shrink-0 items-center justify-center rounded text-[8px] font-semibold"
-          >
-            {projectInitials(projectName)}
-          </span>
-          <span className="min-w-0 truncate">{projectName}</span>
-        </span>
-      </td>
-      <td>
-        <StatusDot tone={goalTone(goal.status)}>
-          {goalLabel(goal.status)}
-        </StatusDot>
-      </td>
-      <td>
-        {owner ? (
-          <span className="text-small">{owner}</span>
-        ) : (
-          <span className="inline-flex items-center gap-1.5">
-            <span
-              aria-hidden="true"
-              className="border-fg-subtle/50 flex size-5 items-center justify-center rounded-full border border-dashed text-[10px]"
-            />
-            <span className="text-fg-muted text-small">Unassigned</span>
-          </span>
-        )}
-      </td>
-      {showTarget ? (
-        <td className="text-small tabular-nums">
-          {goal.targetDate ? (
-            formatDate(goal.targetDate)
+      {showProject ? (
+        <td className="text-fg-body text-small max-w-44 truncate">
+          {projectName}
+        </td>
+      ) : null}
+      {showStatus ? (
+        <td>
+          {goal.status === 'open' ? (
+            <span className="text-fg-muted text-small">
+              {goalLabel(goal.status)}
+            </span>
           ) : (
-            <span className="text-fg-muted">No date</span>
+            <StatusChip hideNormalOnPhone tone={goalTone(goal.status)}>
+              {goalLabel(goal.status)}
+            </StatusChip>
           )}
         </td>
       ) : null}
-    </tr>
+      <td>
+        {owner ? (
+          <span className="text-fg-body text-small">{owner}</span>
+        ) : (
+          <span className="text-fg-muted text-small">Unassigned</span>
+        )}
+      </td>
+      {showTarget ? (
+        <td className="text-fg-body text-small tabular-nums">
+          {goal.targetDate ? (
+            formatDate(goal.targetDate)
+          ) : (
+            <span className="text-fg-muted">—</span>
+          )}
+        </td>
+      ) : null}
+    </ProjectsTableRow>
   )
 }

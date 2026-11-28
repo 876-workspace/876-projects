@@ -1,6 +1,6 @@
 'use client'
 
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
 import { useRouter, useSearchParams } from 'next/navigation'
 import type {
@@ -20,12 +20,14 @@ import {
   DropdownMenuTrigger,
   DropdownMenuPortal,
 } from '@/components/ui/components/dropdown-menu'
+import { InlineSearchInput } from '@/components/ui/components/inline-search-input'
 import {
   ProjectsMenuContent,
   ProjectsMenuItem,
 } from '@/design-system/primitives/projects-menu'
 import { ProjectsButton } from '@/design-system/primitives/projects-button'
 import { ProjectsInput } from '@/design-system/primitives/projects-input'
+import { ProjectsNativeSelect } from '@/design-system/primitives/projects-native-select'
 import { ProjectsCard } from '@/design-system/primitives/projects-card'
 import {
   ProjectsTable,
@@ -38,6 +40,9 @@ import {
   projectHealthTone,
   projectStatusTone,
 } from '@/design-system/data/status-tones'
+import { useTableDensity } from '@/design-system/data/table-density'
+import { TableDensityToggle } from '@/design-system/data/table-density-toggle'
+import { ProjectsEmptyState } from '@/design-system/surfaces/projects-empty-state'
 import {
   CheckCircleIcon,
   Globe,
@@ -198,6 +203,9 @@ export function ProjectsPortfolioView({
   const [visibleColumns, setVisibleColumns] =
     useState<PortfolioColumnKey[]>(initialColumns)
   const [showColumnPicker, setShowColumnPicker] = useState(false)
+  const [density, setDensity] = useTableDensity('projects-portfolio')
+  const [searchText, setSearchText] = useState(appliedFilters.q ?? '')
+  const committedQuery = useRef(appliedFilters.q ?? '')
 
   const [isCreatingView, setIsCreatingView] = useState(false)
   const [newViewName, setNewViewName] = useState('')
@@ -209,7 +217,10 @@ export function ProjectsPortfolioView({
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
-  function updateSearchParam(updates: Record<string, string | null>) {
+  function updateSearchParam(
+    updates: Record<string, string | null>,
+    options?: { replace?: boolean }
+  ) {
     const params = new URLSearchParams(searchParams.toString())
     params.delete('view')
     for (const [k, v] of Object.entries(updates)) {
@@ -220,8 +231,24 @@ export function ProjectsPortfolioView({
       }
     }
     const qs = params.toString()
-    router.push(`/projects${qs ? `?${qs}` : ''}`)
+    const href = `/projects${qs ? `?${qs}` : ''}`
+    if (options?.replace) {
+      router.replace(href)
+    } else {
+      router.push(href)
+    }
   }
+
+  useEffect(() => {
+    const trimmed = searchText.trim()
+    if (trimmed === committedQuery.current) return
+    const timer = setTimeout(() => {
+      committedQuery.current = trimmed
+      updateSearchParam({ q: trimmed || null }, { replace: true })
+    }, 300)
+    return () => clearTimeout(timer)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [searchText])
 
   function toggleColumn(col: PortfolioColumnKey) {
     setVisibleColumns((prev) =>
@@ -359,52 +386,36 @@ export function ProjectsPortfolioView({
   return (
     <div className="flex flex-col gap-5" data-slot="projects-portfolio">
       {/* SavedView Tab Rail */}
-      <div className="border-line flex flex-wrap items-center justify-between gap-2 border-b pb-1">
+      <div className="projects-tab-rail flex flex-wrap items-center justify-between gap-2">
         <nav
           aria-label="Project portfolio views"
-          className="flex flex-wrap items-center gap-1"
+          className="projects-tab-track"
         >
           <Link
             href="/projects"
             aria-current={activeViewId === 'active' ? 'page' : undefined}
-            className={`inline-flex min-h-[44px] items-center rounded-sm px-3.5 py-2 text-sm font-medium transition-colors ${
-              activeViewId === 'active'
-                ? 'border-info bg-surface text-fg border-b-2 font-semibold shadow-xs'
-                : 'text-fg-muted hover:bg-surface-2 hover:text-fg'
-            }`}
+            className="projects-tab"
           >
             Active
           </Link>
           <Link
             href="/projects?status=all"
             aria-current={activeViewId === 'all' ? 'page' : undefined}
-            className={`inline-flex min-h-[44px] items-center rounded-sm px-3.5 py-2 text-sm font-medium transition-colors ${
-              activeViewId === 'all'
-                ? 'border-info bg-surface text-fg border-b-2 font-semibold shadow-xs'
-                : 'text-fg-muted hover:bg-surface-2 hover:text-fg'
-            }`}
+            className="projects-tab"
           >
             All
           </Link>
           <Link
             href="/projects?status=all&health=at-risk,off-track"
             aria-current={activeViewId === 'at-risk' ? 'page' : undefined}
-            className={`inline-flex min-h-[44px] items-center rounded-sm px-3.5 py-2 text-sm font-medium transition-colors ${
-              activeViewId === 'at-risk'
-                ? 'border-info bg-surface text-fg border-b-2 font-semibold shadow-xs'
-                : 'text-fg-muted hover:bg-surface-2 hover:text-fg'
-            }`}
+            className="projects-tab"
           >
             Needs Attention
           </Link>
           <Link
             href="/projects?status=all&blocked=true"
             aria-current={activeViewId === 'blocked' ? 'page' : undefined}
-            className={`inline-flex min-h-[44px] items-center rounded-sm px-3.5 py-2 text-sm font-medium transition-colors ${
-              activeViewId === 'blocked'
-                ? 'border-info bg-surface text-fg border-b-2 font-semibold shadow-xs'
-                : 'text-fg-muted hover:bg-surface-2 hover:text-fg'
-            }`}
+            className="projects-tab"
           >
             Blocked
           </Link>
@@ -417,7 +428,7 @@ export function ProjectsPortfolioView({
               return (
                 <div
                   key={view.id}
-                  className="inline-flex min-h-[44px] items-center gap-1.5 px-2"
+                  className="inline-flex min-h-10 items-center gap-1.5 px-2"
                 >
                   <ProjectsInput
                     value={renamedTitle}
@@ -447,11 +458,8 @@ export function ProjectsPortfolioView({
             return (
               <div
                 key={view.id}
-                className={`inline-flex min-h-[44px] items-center gap-1 rounded-sm px-3 py-1 text-sm font-medium transition-colors ${
-                  isActive
-                    ? 'border-info bg-surface text-fg border-b-2 font-semibold shadow-xs'
-                    : 'text-fg-muted hover:bg-surface-2 hover:text-fg'
-                }`}
+                className="projects-tab gap-1"
+                data-active={isActive ? 'true' : undefined}
               >
                 <Link
                   href={`/projects?view=${encodeURIComponent(view.id)}`}
@@ -475,7 +483,7 @@ export function ProjectsPortfolioView({
                 <DropdownMenu modal={false}>
                   <DropdownMenuTrigger
                     aria-label={`Actions for view ${view.name}`}
-                    className="focus-visible:outline-info text-fg-muted hover:text-fg inline-flex size-8 items-center justify-center rounded-sm focus-visible:outline-2"
+                    className="focus-visible:outline-info text-fg-muted hover:text-fg inline-flex size-7 items-center justify-center rounded-sm focus-visible:outline-2"
                   >
                     <MoreHorizontalIcon className="size-4" />
                   </DropdownMenuTrigger>
@@ -511,7 +519,7 @@ export function ProjectsPortfolioView({
                           : 'Share with workspace'}
                       </ProjectsMenuItem>
                       <ProjectsMenuItem
-                        className="text-danger focus:text-danger"
+                        className="text-bad-fg focus:text-bad-fg"
                         onClick={() => handleDeleteView(view.id)}
                       >
                         Delete view
@@ -532,7 +540,6 @@ export function ProjectsPortfolioView({
               setIsCreatingView(true)
               setNewViewName('')
             }}
-            className="min-h-[44px]"
           >
             <Plus className="size-3.5" />
             Save view
@@ -543,7 +550,7 @@ export function ProjectsPortfolioView({
       {isCreatingView && (
         <form
           onSubmit={handleCreateSavedView}
-          className="border-line bg-surface flex flex-wrap items-center gap-3 rounded-md border p-3"
+          className="border-line bg-card flex flex-wrap items-end gap-3 rounded-xl border p-4"
         >
           <div className="flex flex-col gap-1">
             <label
@@ -557,7 +564,7 @@ export function ProjectsPortfolioView({
               placeholder="e.g. Q4 At-risk deliveries"
               value={newViewName}
               onChange={(e) => setNewViewName(e.target.value)}
-              className="h-9 w-56"
+              className="w-56"
               autoFocus
             />
           </div>
@@ -568,24 +575,22 @@ export function ProjectsPortfolioView({
             >
               Visibility
             </label>
-            <select
+            <ProjectsNativeSelect
               id="portfolio-view-vis"
               value={newViewVisibility}
               onChange={(e) =>
                 setNewViewVisibility(e.target.value as 'personal' | 'shared')
               }
-              className="border-line bg-surface text-fg min-h-[44px] rounded-sm border px-2 text-sm"
             >
               <option value="personal">Personal (only me)</option>
               <option value="shared">Shared (workspace)</option>
-            </select>
+            </ProjectsNativeSelect>
           </div>
-          <div className="flex items-end gap-2 pt-5">
+          <div className="flex items-center gap-2">
             <ProjectsButton
               type="submit"
               size="sm"
               disabled={busy || !newViewName.trim()}
-              className="min-h-[44px]"
             >
               Save
             </ProjectsButton>
@@ -594,233 +599,162 @@ export function ProjectsPortfolioView({
               variant="ghost"
               size="sm"
               onClick={() => setIsCreatingView(false)}
-              className="min-h-[44px]"
             >
               Cancel
             </ProjectsButton>
           </div>
-          {error && <span className="text-danger text-xs">{error}</span>}
+          {error && <span className="text-bad-fg text-xs">{error}</span>}
         </form>
       )}
 
       {/* Portfolio Filter & Display Controls */}
-      <div className="border-line bg-surface flex flex-col gap-3 rounded-lg border p-3">
-        <div className="flex flex-wrap items-end gap-3">
+      <div className="flex flex-col gap-3">
+        <div className="flex flex-wrap items-end gap-2.5">
           {/* Search */}
-          <div className="flex flex-col gap-1">
+          <div className="min-w-0 flex-1 sm:max-w-xs">
             <label
               htmlFor="portfolio-q"
-              className="text-caption text-fg-muted font-medium"
+              className="sr-only"
             >
               Search
             </label>
-            <input
+            <InlineSearchInput
               id="portfolio-q"
-              type="search"
-              defaultValue={appliedFilters.q ?? ''}
+              value={searchText}
+              onChange={(next) => setSearchText(next)}
               placeholder="Filter by name or key…"
-              onKeyDown={(e) => {
-                if (e.key === 'Enter') {
-                  updateSearchParam({
-                    q:
-                      (e.currentTarget as HTMLInputElement).value.trim() ||
-                      null,
-                  })
-                }
-              }}
-              onBlur={(e) => {
-                const next = e.currentTarget.value.trim()
-                if (next !== (appliedFilters.q ?? '')) {
-                  updateSearchParam({ q: next || null })
-                }
-              }}
-              className="border-line bg-surface text-fg min-h-[44px] w-44 rounded-sm border px-2.5 text-xs"
+              ariaLabel="Search projects"
+              className="w-full"
             />
           </div>
 
           {/* Status */}
-          <div className="flex flex-col gap-1">
-            <label
-              htmlFor="portfolio-status"
-              className="text-caption text-fg-muted font-medium"
-            >
-              Status
-            </label>
-            <select
-              id="portfolio-status"
-              value={appliedFilters.status?.[0] ?? 'active'}
-              onChange={(e) =>
-                updateSearchParam({
-                  status: e.target.value === 'active' ? null : e.target.value,
-                })
-              }
-              className="border-line bg-surface text-fg min-h-[44px] rounded-sm border px-2.5 text-xs"
-            >
-              <option value="active">Active</option>
-              <option value="all">All statuses</option>
-              <option value="planned">Planned</option>
-              <option value="paused">Paused</option>
-              <option value="completed">Completed</option>
-              <option value="canceled">Canceled</option>
-            </select>
-          </div>
+          <ProjectsNativeSelect
+            id="portfolio-status"
+            aria-label="Status"
+            value={appliedFilters.status?.[0] ?? 'active'}
+            onChange={(e) =>
+              updateSearchParam({
+                status: e.target.value === 'active' ? null : e.target.value,
+              })
+            }
+          >
+            <option value="active">Status: Active</option>
+            <option value="all">Status: All</option>
+            <option value="planned">Status: Planned</option>
+            <option value="paused">Status: Paused</option>
+            <option value="completed">Status: Completed</option>
+            <option value="canceled">Status: Canceled</option>
+          </ProjectsNativeSelect>
 
           {/* Health */}
-          <div className="flex flex-col gap-1">
-            <label
-              htmlFor="portfolio-health"
-              className="text-caption text-fg-muted font-medium"
-            >
-              Health
-            </label>
-            <select
-              id="portfolio-health"
-              value={appliedFilters.health?.join(',') ?? ''}
-              onChange={(e) =>
-                updateSearchParam({ health: e.target.value || null })
-              }
-              className="border-line bg-surface text-fg min-h-[44px] rounded-sm border px-2.5 text-xs"
-            >
-              <option value="">Any health</option>
-              <option value="on-track">On track</option>
-              <option value="at-risk">At risk</option>
-              <option value="off-track">Off track</option>
-              <option value="no-signal">No signal</option>
-            </select>
-          </div>
+          <ProjectsNativeSelect
+            id="portfolio-health"
+            aria-label="Health"
+            value={appliedFilters.health?.join(',') ?? ''}
+            onChange={(e) =>
+              updateSearchParam({ health: e.target.value || null })
+            }
+          >
+            <option value="">Health: Any</option>
+            <option value="on-track">Health: On track</option>
+            <option value="at-risk">Health: At risk</option>
+            <option value="off-track">Health: Off track</option>
+            <option value="no-signal">Health: No signal</option>
+          </ProjectsNativeSelect>
 
           {/* Lead */}
-          <div className="flex flex-col gap-1">
-            <label
-              htmlFor="portfolio-lead"
-              className="text-caption text-fg-muted font-medium"
-            >
-              Lead
-            </label>
-            <select
-              id="portfolio-lead"
-              value={appliedFilters.leadUserId?.[0] ?? ''}
-              onChange={(e) =>
-                updateSearchParam({ lead: e.target.value || null })
-              }
-              className="border-line bg-surface text-fg min-h-[44px] rounded-sm border px-2.5 text-xs"
-            >
-              <option value="">All leads</option>
-              {peopleEntries.map(([uid, label]) => (
-                <option key={uid} value={uid}>
-                  {label}
-                </option>
-              ))}
-            </select>
-          </div>
+          <ProjectsNativeSelect
+            id="portfolio-lead"
+            aria-label="Lead"
+            value={appliedFilters.leadUserId?.[0] ?? ''}
+            onChange={(e) =>
+              updateSearchParam({ lead: e.target.value || null })
+            }
+          >
+            <option value="">Lead: All</option>
+            {peopleEntries.map(([uid, label]) => (
+              <option key={uid} value={uid}>
+                {label}
+              </option>
+            ))}
+          </ProjectsNativeSelect>
 
           {/* Participating Team */}
-          <div className="flex flex-col gap-1">
-            <label
-              htmlFor="portfolio-team"
-              className="text-caption text-fg-muted font-medium"
-            >
-              Team
-            </label>
-            <select
-              id="portfolio-team"
-              value={appliedFilters.teamId?.[0] ?? ''}
-              onChange={(e) =>
-                updateSearchParam({ team: e.target.value || null })
-              }
-              className="border-line bg-surface text-fg min-h-[44px] rounded-sm border px-2.5 text-xs"
-            >
-              <option value="">All teams</option>
-              {availableTeams.map((team) => (
-                <option key={team.id} value={team.id}>
-                  {team.name} ({team.key})
-                </option>
-              ))}
-            </select>
-          </div>
+          <ProjectsNativeSelect
+            id="portfolio-team"
+            aria-label="Team"
+            value={appliedFilters.teamId?.[0] ?? ''}
+            onChange={(e) =>
+              updateSearchParam({ team: e.target.value || null })
+            }
+          >
+            <option value="">Team: All</option>
+            {availableTeams.map((team) => (
+              <option key={team.id} value={team.id}>
+                {team.name} ({team.key})
+              </option>
+            ))}
+          </ProjectsNativeSelect>
 
           {/* Collaborator / Member */}
-          <div className="flex flex-col gap-1">
-            <label
-              htmlFor="portfolio-member"
-              className="text-caption text-fg-muted font-medium"
-            >
-              Member
-            </label>
-            <select
-              id="portfolio-member"
-              value={appliedFilters.memberUserId?.[0] ?? ''}
-              onChange={(e) =>
-                updateSearchParam({ member: e.target.value || null })
-              }
-              className="border-line bg-surface text-fg min-h-[44px] rounded-sm border px-2.5 text-xs"
-            >
-              <option value="">Anyone</option>
-              {peopleEntries.map(([uid, label]) => (
-                <option key={uid} value={uid}>
-                  {label}
-                </option>
-              ))}
-            </select>
-          </div>
+          <ProjectsNativeSelect
+            id="portfolio-member"
+            aria-label="Member"
+            value={appliedFilters.memberUserId?.[0] ?? ''}
+            onChange={(e) =>
+              updateSearchParam({ member: e.target.value || null })
+            }
+          >
+            <option value="">Member: Anyone</option>
+            {peopleEntries.map(([uid, label]) => (
+              <option key={uid} value={uid}>
+                {label}
+              </option>
+            ))}
+          </ProjectsNativeSelect>
 
           {/* Client / Customer */}
           {availableCustomers.length > 0 && (
-            <div className="flex flex-col gap-1">
-              <label
-                htmlFor="portfolio-customer"
-                className="text-caption text-fg-muted font-medium"
-              >
-                Client
-              </label>
-              <select
-                id="portfolio-customer"
-                value={appliedFilters.customerId?.[0] ?? ''}
-                onChange={(e) =>
-                  updateSearchParam({ customer: e.target.value || null })
-                }
-                className="border-line bg-surface text-fg min-h-[44px] rounded-sm border px-2.5 text-xs"
-              >
-                <option value="">All clients</option>
-                {availableCustomers.map((c) => (
-                  <option key={c} value={c}>
-                    {c}
-                  </option>
-                ))}
-              </select>
-            </div>
+            <ProjectsNativeSelect
+              id="portfolio-customer"
+              aria-label="Client"
+              value={appliedFilters.customerId?.[0] ?? ''}
+              onChange={(e) =>
+                updateSearchParam({ customer: e.target.value || null })
+              }
+            >
+              <option value="">Client: All</option>
+              {availableCustomers.map((c) => (
+                <option key={c} value={c}>
+                  {c}
+                </option>
+              ))}
+            </ProjectsNativeSelect>
           )}
 
           {/* Latest update age */}
-          <div className="flex flex-col gap-1">
-            <label
-              htmlFor="portfolio-update-age"
-              className="text-caption text-fg-muted font-medium"
-            >
-              Updated within
-            </label>
-            <select
-              id="portfolio-update-age"
-              value={
-                appliedFilters.maxUpdateAgeDays !== undefined
-                  ? String(appliedFilters.maxUpdateAgeDays)
-                  : ''
-              }
-              onChange={(e) =>
-                updateSearchParam({ maxUpdateAgeDays: e.target.value || null })
-              }
-              className="border-line bg-surface text-fg min-h-[44px] rounded-sm border px-2.5 text-xs"
-            >
-              <option value="">Any time</option>
-              <option value="7">Last 7 days</option>
-              <option value="14">Last 14 days</option>
-              <option value="30">Last 30 days</option>
-            </select>
-          </div>
+          <ProjectsNativeSelect
+            id="portfolio-update-age"
+            aria-label="Updated within"
+            value={
+              appliedFilters.maxUpdateAgeDays !== undefined
+                ? String(appliedFilters.maxUpdateAgeDays)
+                : ''
+            }
+            onChange={(e) =>
+              updateSearchParam({ maxUpdateAgeDays: e.target.value || null })
+            }
+          >
+            <option value="">Updated: Any time</option>
+            <option value="7">Updated: Last 7 days</option>
+            <option value="14">Updated: Last 14 days</option>
+            <option value="30">Updated: Last 30 days</option>
+          </ProjectsNativeSelect>
         </div>
 
         {/* Signal filter chips + Layout & Grouping bar */}
-        <div className="border-line flex flex-wrap items-center justify-between gap-3 border-t pt-2.5">
+        <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex flex-wrap items-center gap-1.5">
             {[
               {
@@ -863,11 +797,7 @@ export function ProjectsPortfolioView({
                     [chip.key]: chip.active ? null : 'true',
                   })
                 }
-                className={`focus-visible:outline-info inline-flex min-h-[44px] items-center gap-1.5 rounded-sm border px-2.5 py-1 text-xs font-medium transition-colors focus-visible:outline-2 ${
-                  chip.active
-                    ? 'border-info bg-info/15 text-fg font-semibold'
-                    : 'border-line bg-surface-2 text-fg-muted hover:text-fg'
-                }`}
+                className="projects-chip"
               >
                 <span>{chip.label}</span>
               </button>
@@ -876,43 +806,36 @@ export function ProjectsPortfolioView({
 
           <div className="flex flex-wrap items-center gap-2">
             {/* Group By */}
-            <div className="flex items-center gap-1.5">
-              <label
-                htmlFor="portfolio-group-by"
-                className="text-caption text-fg-muted font-medium"
-              >
-                Group by:
-              </label>
-              <select
-                id="portfolio-group-by"
-                value={groupBy}
-                onChange={(e) => setGroupBy(e.target.value as PortfolioGroupBy)}
-                className="border-line bg-surface text-fg min-h-[44px] rounded-sm border px-2 text-xs"
-              >
-                <option value="none">None</option>
-                <option value="status">Status</option>
-                <option value="health">Health</option>
-                <option value="lead">Lead</option>
-                <option value="team">Team</option>
-                <option value="targetDate">Target date</option>
-              </select>
-            </div>
+            <ProjectsNativeSelect
+              id="portfolio-group-by"
+              aria-label="Group by"
+              value={groupBy}
+              onChange={(e) => setGroupBy(e.target.value as PortfolioGroupBy)}
+            >
+              <option value="none">Group: None</option>
+              <option value="status">Group: Status</option>
+              <option value="health">Group: Health</option>
+              <option value="lead">Group: Lead</option>
+              <option value="team">Group: Team</option>
+              <option value="targetDate">Group: Target date</option>
+            </ProjectsNativeSelect>
+
+            {/* Density toggle (desktop list mode) */}
+            {layout === 'list' ? (
+              <TableDensityToggle value={density} onChange={setDensity} />
+            ) : null}
 
             {/* Layout switch */}
             <div
               role="group"
               aria-label="Portfolio layout"
-              className="border-line bg-surface-2 inline-flex rounded-sm border p-0.5"
+              className="projects-segmented"
             >
               <button
                 type="button"
                 aria-pressed={layout === 'list'}
                 onClick={() => setLayout('list')}
-                className={`min-h-[44px] rounded-xs px-3 text-xs font-medium ${
-                  layout === 'list'
-                    ? 'bg-surface text-fg font-semibold shadow-xs'
-                    : 'text-fg-muted hover:text-fg'
-                }`}
+                className="projects-segment"
               >
                 List
               </button>
@@ -920,44 +843,43 @@ export function ProjectsPortfolioView({
                 type="button"
                 aria-pressed={layout === 'board'}
                 onClick={() => setLayout('board')}
-                className={`min-h-[44px] rounded-xs px-3 text-xs font-medium ${
-                  layout === 'board'
-                    ? 'bg-surface text-fg font-semibold shadow-xs'
-                    : 'text-fg-muted hover:text-fg'
-                }`}
+                className="projects-segment"
               >
                 Board
               </button>
             </div>
 
             {/* Column configuration */}
-            <button
+            <ProjectsButton
               type="button"
+              variant="outline"
+              size="sm"
               aria-expanded={showColumnPicker}
               onClick={() => setShowColumnPicker((v) => !v)}
-              className="border-line bg-surface hover:bg-surface-2 text-fg min-h-[44px] rounded-sm border px-3 text-xs font-medium"
+              className="max-sm:hidden"
             >
               Columns ({visibleColumns.length})
-            </button>
+            </ProjectsButton>
           </div>
         </div>
 
         {showColumnPicker && (
           <div
             aria-label="Visible portfolio columns"
-            className="border-line bg-surface-2 flex flex-wrap items-center gap-2 rounded-sm border p-2.5"
+            className="border-line bg-card flex flex-wrap items-center gap-2 rounded-xl border p-3"
           >
             {PORTFOLIO_COLUMNS.map((col) => {
               const checked = visibleColumns.includes(col.key)
               return (
                 <label
                   key={col.key}
-                  className="border-line bg-surface text-fg inline-flex min-h-[44px] cursor-pointer items-center gap-1.5 rounded-xs border px-2.5 py-1 text-xs"
+                  className="border-line bg-raised text-fg inline-flex min-h-9 cursor-pointer items-center gap-1.5 rounded-lg border px-2.5 py-1 text-xs"
                 >
                   <input
                     type="checkbox"
                     checked={checked}
                     onChange={() => toggleColumn(col.key)}
+                    className="accent-accent-solid"
                   />
                   <span>{col.label}</span>
                 </label>
@@ -969,22 +891,17 @@ export function ProjectsPortfolioView({
 
       {/* Portfolio Content: List or Board */}
       {items.length === 0 ? (
-        <ProjectsCard className="p-8 text-center">
-          <h2 className="text-fg text-base font-semibold">No projects yet</h2>
-          <p className="text-fg-muted mt-1 text-sm">
-            Create a project or adjust your portfolio filters to see matching
-            projects.
-          </p>
-          <div className="mt-4">
-            <ProjectsButton
-              href="/projects/new"
-              size="sm"
-              className="min-h-[44px]"
-            >
-              <Plus aria-hidden="true" />
-              New project
-            </ProjectsButton>
-          </div>
+        <ProjectsCard padding={false}>
+          <ProjectsEmptyState
+            title="No projects yet"
+            description="Create a project or adjust your portfolio filters to see matching projects."
+            action={
+              <ProjectsButton href="/projects/new" size="sm">
+                <Plus aria-hidden="true" />
+                New project
+              </ProjectsButton>
+            }
+          />
         </ProjectsCard>
       ) : layout === 'board' ? (
         <div
@@ -995,11 +912,13 @@ export function ProjectsPortfolioView({
             <section
               key={group.key}
               aria-label={group.label}
-              className="border-line bg-surface-2/60 flex flex-col gap-3 rounded-lg border p-3"
+              className="border-line bg-surface flex flex-col gap-3 rounded-xl border p-3"
             >
               <header className="flex items-center justify-between px-1">
-                <h3 className="text-fg text-sm font-semibold">{group.label}</h3>
-                <span className="border-line bg-surface text-fg-muted rounded-full border px-2 py-0.5 text-xs">
+                <h3 className="text-fg text-small font-semibold">
+                  {group.label}
+                </h3>
+                <span className="text-fg-muted text-caption tabular-nums">
                   {group.items.length}
                 </span>
               </header>
@@ -1017,44 +936,74 @@ export function ProjectsPortfolioView({
         </div>
       ) : (
         <div className="flex flex-col gap-6">
-          {groups.map((group) => (
-            <ProjectsTableCard
-              key={group.key}
-              ariaLabel={group.label}
-              title={effectiveGroupBy !== 'none' ? group.label : undefined}
-              description={`${group.items.length} ${group.items.length === 1 ? 'project' : 'projects'} in this view`}
-            >
-              <ProjectsTable
-                caption={group.label}
-                columns={[
-                  { key: 'project', header: 'Project' },
-                  ...PORTFOLIO_COLUMNS.filter((c) =>
-                    visibleColumns.includes(c.key)
-                  ).map((c) => ({
-                    key: c.key,
-                    header: c.label,
-                  })),
-                ]}
+          {groups.map((group) => {
+            const uniqueStatuses = new Set(
+              group.items.map((item) => item.project.status)
+            )
+            const uniqueHealths = new Set(
+              group.items.map((item) => item.project.health)
+            )
+            const foldStatus =
+              group.items.length >= 2 && uniqueStatuses.size === 1
+            const foldHealth =
+              group.items.length >= 2 && uniqueHealths.size === 1
+            const effectiveColumns = visibleColumns.filter(
+              (col) =>
+                !(col === 'status' && foldStatus) &&
+                !(col === 'health' && foldHealth)
+            )
+            const metaNotes = [
+              `${group.items.length} ${group.items.length === 1 ? 'project' : 'projects'}`,
+              foldStatus && group.items[0]
+                ? `All ${formatProjectStatus(group.items[0].project.status as Project['status'])}`
+                : null,
+              foldHealth && group.items[0]
+                ? `All ${formatProjectHealth(group.items[0].project.health as Project['health'])}`
+                : null,
+            ]
+              .filter(Boolean)
+              .join(' · ')
+
+            return (
+              <ProjectsTableCard
+                key={group.key}
+                ariaLabel={group.label}
+                title={effectiveGroupBy !== 'none' ? group.label : undefined}
+                description={metaNotes}
               >
-                {group.items.length === 0 ? (
-                  <ProjectsTableEmpty
-                    colSpan={1 + visibleColumns.length}
-                    title="No projects in this group"
-                    description="No projects match this bucket."
-                  />
-                ) : (
-                  group.items.map((item) => (
-                    <PortfolioTableRow
-                      key={item.project.id}
-                      item={item}
-                      people={people}
-                      visibleColumns={visibleColumns}
+                <ProjectsTable
+                  caption={group.label}
+                  density={density}
+                  columns={[
+                    { key: 'project', header: 'Project' },
+                    ...PORTFOLIO_COLUMNS.filter((c) =>
+                      effectiveColumns.includes(c.key)
+                    ).map((c) => ({
+                      key: c.key,
+                      header: c.label,
+                    })),
+                  ]}
+                >
+                  {group.items.length === 0 ? (
+                    <ProjectsTableEmpty
+                      colSpan={1 + effectiveColumns.length}
+                      title="No projects in this group"
+                      description="No projects match this bucket."
                     />
-                  ))
-                )}
-              </ProjectsTable>
-            </ProjectsTableCard>
-          ))}
+                  ) : (
+                    group.items.map((item) => (
+                      <PortfolioTableRow
+                        key={item.project.id}
+                        item={item}
+                        people={people}
+                        visibleColumns={effectiveColumns}
+                      />
+                    ))
+                  )}
+                </ProjectsTable>
+              </ProjectsTableCard>
+            )
+          })}
         </div>
       )}
     </div>
@@ -1075,6 +1024,10 @@ function PortfolioTableRow({
   const verPending =
     progress.verification.pending + progress.verification.failed
 
+  const isHealthException =
+    project.health === 'at-risk' || project.health === 'off-track'
+  const isStatusNormal = project.status === 'active'
+
   return (
     <ProjectsTableRow href={href}>
       <td className="max-w-0 min-w-56">
@@ -1086,7 +1039,9 @@ function PortfolioTableRow({
             {project.name}
           </Link>
           {blockedIssueCount > 0 && (
-            <StatusChip tone="negative">{blockedIssueCount} blocked</StatusChip>
+            <span className="text-bad-fg text-caption font-medium">
+              {blockedIssueCount} blocked
+            </span>
           )}
         </div>
         <span className="projects-cell-meta">
@@ -1098,21 +1053,35 @@ function PortfolioTableRow({
 
       {visibleColumns.includes('health') && (
         <td>
-          <StatusChip
-            tone={projectHealthTone(project.health as Project['health'])}
-          >
-            {formatProjectHealth(project.health as Project['health'])}
-          </StatusChip>
+          {isHealthException ? (
+            <StatusChip
+              tone={projectHealthTone(project.health as Project['health'])}
+            >
+              {formatProjectHealth(project.health as Project['health'])}
+            </StatusChip>
+          ) : (
+            <span className="text-fg-muted text-xs">
+              {formatProjectHealth(project.health as Project['health'])}
+            </span>
+          )}
         </td>
       )}
 
       {visibleColumns.includes('status') && (
         <td>
-          <StatusChip
-            tone={projectStatusTone(project.status as Project['status'])}
-          >
-            {formatProjectStatus(project.status as Project['status'])}
-          </StatusChip>
+          {isStatusNormal ? (
+            <span className="text-fg-muted text-xs">
+              {formatProjectStatus(project.status as Project['status'])}
+            </span>
+          ) : (
+            <StatusChip
+              hideNormalOnPhone
+              variant={isHealthException ? 'dot' : 'pill'}
+              tone={projectStatusTone(project.status as Project['status'])}
+            >
+              {formatProjectStatus(project.status as Project['status'])}
+            </StatusChip>
+          )}
         </td>
       )}
 
@@ -1164,9 +1133,9 @@ function PortfolioTableRow({
           <div className="flex flex-wrap items-center gap-1.5">
             <span className="text-fg-body">{progress.runs.active} active</span>
             {progress.runs.failed > 0 && (
-              <StatusChip tone="negative">
+              <span className="text-bad-fg font-medium">
                 {progress.runs.failed} failed
-              </StatusChip>
+              </span>
             )}
           </div>
         </td>
@@ -1175,13 +1144,13 @@ function PortfolioTableRow({
       {visibleColumns.includes('verification') && (
         <td className="text-xs">
           {progress.verification.failed > 0 ? (
-            <StatusChip tone="negative">
+            <span className="text-bad-fg font-medium">
               {progress.verification.failed} failed
-            </StatusChip>
+            </span>
           ) : verPending > 0 ? (
-            <StatusChip tone="warning">
+            <span className="text-amber-fg font-medium">
               {progress.verification.pending} pending
-            </StatusChip>
+            </span>
           ) : (
             <span className="text-fg-muted">
               {progress.verification.verified} verified
@@ -1193,9 +1162,9 @@ function PortfolioTableRow({
       {visibleColumns.includes('docs') && (
         <td className="text-xs">
           {progress.documentation.pending > 0 ? (
-            <StatusChip tone="warning">
+            <span className="text-amber-fg font-medium">
               {progress.documentation.pending} pending
-            </StatusChip>
+            </span>
           ) : (
             <span className="text-fg-muted">
               {progress.documentation.current} current
@@ -1227,6 +1196,9 @@ function PortfolioBoardCard({
   people: PersonLabels
 }) {
   const { project, teams, progress, blockedIssueCount } = item
+  const isHealthException =
+    project.health === 'at-risk' || project.health === 'off-track'
+  const isStatusNormal = project.status === 'active'
   return (
     <ProjectsCard className="flex flex-col gap-2.5 p-3.5">
       <div className="flex items-start justify-between gap-2">
@@ -1241,26 +1213,36 @@ function PortfolioBoardCard({
             {project.key}
           </span>
         </div>
-        <StatusChip
-          tone={projectHealthTone(project.health as Project['health'])}
-        >
-          {formatProjectHealth(project.health as Project['health'])}
-        </StatusChip>
+        {isHealthException ? (
+          <StatusChip
+            tone={projectHealthTone(project.health as Project['health'])}
+          >
+            {formatProjectHealth(project.health as Project['health'])}
+          </StatusChip>
+        ) : !isStatusNormal ? (
+          <StatusChip
+            tone={projectStatusTone(project.status as Project['status'])}
+          >
+            {formatProjectStatus(project.status as Project['status'])}
+          </StatusChip>
+        ) : null}
       </div>
 
-      <div className="flex flex-wrap items-center gap-1.5 text-xs">
-        <StatusChip
-          tone={projectStatusTone(project.status as Project['status'])}
-        >
-          {formatProjectStatus(project.status as Project['status'])}
-        </StatusChip>
+      <div className="flex flex-wrap items-center gap-2 text-xs">
+        {isHealthException && !isStatusNormal && (
+          <span className="text-fg-muted">
+            {formatProjectStatus(project.status as Project['status'])}
+          </span>
+        )}
         {blockedIssueCount > 0 && (
-          <StatusChip tone="negative">{blockedIssueCount} blocked</StatusChip>
+          <span className="text-bad-fg font-medium">
+            {blockedIssueCount} blocked
+          </span>
         )}
         {teams.map((t) => (
           <span
             key={t.teamId}
-            className="border-line bg-surface-2 text-fg-muted rounded-xs border px-1.5 py-0.5 text-[11px]"
+            className="text-fg-muted font-mono text-[11px]"
           >
             {t.key}
           </span>

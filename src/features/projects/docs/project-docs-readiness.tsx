@@ -128,13 +128,27 @@ export function ProjectDocsReadiness({
   const displayedRows =
     activeTab === 'all' ? data.rows : data.byReadiness[activeTab]
 
+  const foldState =
+    activeTab !== 'all' ||
+    (displayedRows.length >= 2 &&
+      new Set(displayedRows.map((row) => row.readiness)).size === 1)
+  const activeTabLabel = tabs.find((tab) => tab.key === activeTab)?.label
+  const columns = [
+    { key: 'page', header: 'Page' },
+    { key: 'product', header: 'Product' },
+    { key: 'doc-set', header: 'Doc set' },
+    ...(!foldState ? [{ key: 'state', header: 'State' }] : []),
+    { key: 'changed-by', header: 'Changed by' },
+    { key: 'updated', header: 'Updated' },
+  ]
+
   return (
     <section aria-label="Coverage" className="flex flex-col gap-4">
-      <div className="border-line border-b pb-1">
-        <nav
-          aria-label="Documentation readiness filter"
-          className="flex flex-wrap items-center gap-1"
-        >
+      <nav
+        aria-label="Documentation readiness filter"
+        className="projects-tab-rail"
+      >
+        <div className="projects-tab-track">
           {tabs.map((tab) => {
             const isActive = activeTab === tab.key
             return (
@@ -143,35 +157,34 @@ export function ProjectDocsReadiness({
                 type="button"
                 onClick={() => setActiveTab(tab.key)}
                 aria-current={isActive ? 'page' : undefined}
-                className={`inline-flex min-h-[44px] items-center gap-1.5 rounded-sm px-3 py-2 text-xs font-medium transition-colors ${
-                  isActive
-                    ? 'border-info bg-surface text-fg border-b-2 font-semibold shadow-xs'
-                    : 'text-fg-muted hover:bg-surface-2 hover:text-fg'
-                }`}
+                className="projects-tab"
               >
                 <span>{tab.label}</span>
-                <span className="border-line bg-surface-2 text-fg-muted rounded-full border px-1.5 py-0.5 text-[11px] font-normal">
+                <span className="text-fg-muted text-caption font-normal tabular-nums">
                   {tab.count}
                 </span>
               </button>
             )
           })}
-        </nav>
-      </div>
+        </div>
+      </nav>
 
-      <ProjectsTableCard ariaLabel="Coverage">
-        <ProjectsTable
-          columns={[
-            { key: 'page', header: 'Page' },
-            { key: 'product', header: 'Product' },
-            { key: 'doc-set', header: 'Doc set' },
-            { key: 'state', header: 'State' },
-            { key: 'changed-by', header: 'Changed by' },
-            { key: 'updated', header: 'Updated' },
-          ]}
-        >
+      <ProjectsTableCard
+        ariaLabel="Coverage"
+        description={
+          foldState && activeTab !== 'all'
+            ? `All ${activeTabLabel}`
+            : foldState && displayedRows[0]
+              ? `All ${displayedRows[0].readinessLabel}`
+              : undefined
+        }
+      >
+        <ProjectsTable columns={columns}>
           {displayedRows.length === 0 ? (
-            <ProjectsTableEmpty colSpan={6} title="Nothing is in this state." />
+            <ProjectsTableEmpty
+              colSpan={columns.length}
+              title="Nothing is in this state."
+            />
           ) : (
             displayedRows.map((row) => {
               const traceItems = buildDocTraceItems(projectId, row)
@@ -192,32 +205,43 @@ export function ProjectDocsReadiness({
                     {pageHref ? (
                       <Link
                         href={pageHref}
-                        className="focus-visible:outline-info text-fg hover:text-info text-sm font-medium hover:underline focus-visible:outline-2"
+                        className="focus-visible:outline-info text-fg hover:text-info text-body font-medium hover:underline focus-visible:outline-2"
                       >
                         {row.title}
                       </Link>
                     ) : (
-                      <span className="text-fg text-sm font-medium">
+                      <span className="text-fg text-body font-medium">
                         {row.title}
                       </span>
                     )}
                   </td>
-                  <td className="text-fg-muted text-xs">
+                  <td className="text-fg-muted text-small">
                     {placement?.product ?? '—'}
                   </td>
-                  <td className="text-fg-muted text-xs">
+                  <td className="text-fg-muted text-small">
                     {placement?.set ?? '—'}
                   </td>
-                  <td>
-                    <StatusChip tone={readinessTone(row.readiness)}>
-                      {row.readinessLabel}
-                    </StatusChip>
-                    {row.needsRewriting ? (
-                      <span className="text-fg-muted ml-2 text-xs">
-                        Needs rewriting
-                      </span>
-                    ) : null}
-                  </td>
+                  {!foldState ? (
+                    <td>
+                      {row.readiness === 'current' ? (
+                        <span className="text-fg-muted text-small">
+                          {row.readinessLabel}
+                        </span>
+                      ) : (
+                        <StatusChip
+                          hideNormalOnPhone
+                          tone={readinessTone(row.readiness)}
+                        >
+                          {row.readinessLabel}
+                        </StatusChip>
+                      )}
+                      {row.needsRewriting ? (
+                        <span className="text-amber-fg ml-2 text-xs font-medium">
+                          Needs rewriting
+                        </span>
+                      ) : null}
+                    </td>
+                  ) : null}
                   <td className="text-xs">
                     {traceItems.length > 0 ? (
                       <ul className="flex flex-wrap gap-x-2 gap-y-1">

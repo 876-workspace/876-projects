@@ -330,7 +330,7 @@ export function ProjectsCommandMenu({
                         }}
                         className={cn(
                           'text-small flex w-full cursor-pointer items-center rounded-lg px-3 py-2 text-left',
-                          active ? 'bg-primary text-primary-fg' : 'text-fg'
+                          active ? 'bg-accent-soft text-accent-fg' : 'text-fg'
                         )}
                       >
                         <span className="min-w-0 flex-1 truncate">

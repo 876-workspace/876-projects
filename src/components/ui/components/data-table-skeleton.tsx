@@ -40,14 +40,14 @@ function SkeletonCell({ column }: { column: DataTableSkeletonColumn }) {
   if (kind === 'avatar') {
     return (
       <span className="flex items-center gap-3">
-        <Skeleton className="size-6 shrink-0 rounded-md" />
+        <Skeleton className="rounded-pill size-8 shrink-0" />
         <Skeleton className="h-4" style={{ width }} />
       </span>
     )
   }
 
   if (kind === 'badge') {
-    return <Skeleton className="h-5 rounded-md" style={{ width }} />
+    return <Skeleton className="h-control-xs rounded-pill" style={{ width }} />
   }
 
   return <Skeleton className="h-4" style={{ width }} />
@@ -90,7 +90,7 @@ function DataTableSkeleton({
   columns: DataTableSkeletonColumn[]
   /** Number of placeholder rows. Capped at 5. */
   rows?: number
-  /** Wrap in the standard `876-card` surface, as loaded tables are. */
+  /** Wrap in the standard `ds-card` surface, as loaded tables are. */
   card?: boolean
   className?: string
 }) {
@@ -100,19 +100,19 @@ function DataTableSkeleton({
     <div
       data-slot="table-container"
       aria-hidden="true"
-      className="relative w-full overflow-x-auto"
+      className="ds-table-wrap relative w-auto max-sm:hidden"
     >
-      <table data-slot="table" className="w-full caption-bottom text-sm">
-        <thead
-          data-slot="table-header"
-          className="876-header-row [&_tr]:border-b"
-        >
-          <tr data-slot="table-row" className="border-b transition-colors">
+      <table
+        data-slot="table"
+        className="ds-table pointer-events-none caption-bottom"
+      >
+        <thead data-slot="table-header">
+          <tr data-slot="table-row">
             {columns.map((column) => (
               <th
                 key={column.label}
                 data-slot="table-head"
-                className="text-foreground h-10 px-5 py-3.5 text-left align-middle font-medium whitespace-nowrap"
+                className="text-fg-muted text-left align-middle font-normal whitespace-nowrap"
                 style={column.width ? { width: column.width } : undefined}
               >
                 {column.srOnly ? (
@@ -124,18 +124,14 @@ function DataTableSkeleton({
             ))}
           </tr>
         </thead>
-        <tbody data-slot="table-body" className="[&_tr:last-child]:border-0">
+        <tbody data-slot="table-body">
           {Array.from({ length: loadingRows }, (_, rowIndex) => (
-            <tr
-              key={rowIndex}
-              data-slot="table-row"
-              className="border-b transition-colors"
-            >
+            <tr key={rowIndex} data-slot="table-row">
               {columns.map((column) => (
                 <td
                   key={column.label}
                   data-slot="table-cell"
-                  className="px-5 py-4 align-middle whitespace-nowrap"
+                  className="align-middle whitespace-nowrap"
                   style={column.width ? { width: column.width } : undefined}
                 >
                   <SkeletonCell column={column} />
@@ -148,9 +144,41 @@ function DataTableSkeleton({
     </div>
   )
 
-  if (!card) return <div className={className}>{table}</div>
+  const first = columns[0]
+  const phoneRows = (
+    <ul
+      aria-hidden="true"
+      data-slot="data-table-rows"
+      className="m-0 list-none p-0 sm:hidden"
+    >
+      {Array.from({ length: loadingRows }, (_, rowIndex) => (
+        <li key={rowIndex} className="ds-mrow pointer-events-none">
+          <span className="flex items-center gap-3">
+            {first?.cell === 'avatar' ? (
+              <Skeleton className="rounded-pill size-8 shrink-0" />
+            ) : null}
+            <Skeleton className="h-4 w-1/2" />
+          </span>
+          <Skeleton className="col-start-1 mt-1 h-3.5 w-2/3" />
+        </li>
+      ))}
+    </ul>
+  )
 
-  return <div className={cn('876-card', className)}>{table}</div>
+  if (!card)
+    return (
+      <div className={className}>
+        {table}
+        {phoneRows}
+      </div>
+    )
+
+  return (
+    <div className={cn('ds-card overflow-hidden pb-2', className)}>
+      {table}
+      {phoneRows}
+    </div>
+  )
 }
 
 export { DataTableSkeleton, type DataTableSkeletonColumn }

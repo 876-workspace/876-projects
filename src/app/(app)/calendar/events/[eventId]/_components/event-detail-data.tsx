@@ -10,10 +10,13 @@ import { RemindersData } from '@/features/projects/components/reminders-data'
 import { describeRecurrence } from '@/features/projects/event-input'
 import { loadMemberLabels } from '@/features/projects/member-labels'
 import { projects } from '@/lib/clients/projects'
+import { DetailHero } from '@/components/patterns/detail/detail-hero'
+import { Calendar } from '@/components/ui/icons'
 import { FactRail, FactRow } from '@/design-system/layout/detail-fact-rail'
+import { IconTile } from '@/design-system/primitives/icon-tile'
 import { ProjectsCard } from '@/design-system/primitives/projects-card'
 import { ProjectsSectionHeading } from '@/design-system/primitives/projects-section-heading'
-import { StatusDot } from '@/design-system/data/status-dot'
+import { StatusChip } from '@/design-system/data/status-dot'
 import { ProjectsSkeleton } from '@/design-system/surfaces/projects-skeleton'
 import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
 
@@ -82,31 +85,32 @@ export async function EventDetailData({
         />
       ) : null}
 
-      <header>
-        <p className="projects-eyebrow">
-          <Link href="/calendar" className="hover:text-fg">
-            Calendar
-          </Link>
-          {' / '}
-          {event.kind === 'meeting' ? 'Meeting' : 'Event'}
-        </p>
-        <div className="mt-1 flex flex-wrap items-start justify-between gap-x-6 gap-y-3">
-          <div className="min-w-0 flex-[1_1_24rem]">
-            <div className="flex flex-wrap items-center gap-2">
-              <h1 className="projects-page-title">{event.title}</h1>
-              <StatusDot tone="info">
-                {event.kind === 'meeting' ? 'Meeting' : 'Event'}
-              </StatusDot>
-            </div>
-            <p className="projects-page-description mt-1.5">
-              {eventWindow(event)}
-            </p>
-          </div>
-          <div className="shrink-0">
-            <EventActions eventId={event.id} />
-          </div>
-        </div>
-      </header>
+      <DetailHero
+        responsive
+        iconDesktop="hide"
+        icon={
+          <IconTile tone="blue" variant="solid" size="xl">
+            <Calendar aria-hidden="true" />
+          </IconTile>
+        }
+        eyebrow={
+          <>
+            <Link href="/calendar" className="hover:text-fg">
+              Calendar
+            </Link>
+            {' / '}
+            {event.kind === 'meeting' ? 'Meeting' : 'Event'}
+          </>
+        }
+        title={event.title}
+        status={
+          <StatusChip tone="info">
+            {event.kind === 'meeting' ? 'Meeting' : 'Event'}
+          </StatusChip>
+        }
+        description={eventWindow(event)}
+        actions={<EventActions eventId={event.id} />}
+      />
 
       <div className="grid min-w-0 grid-cols-1 items-start gap-4 lg:grid-cols-[minmax(0,1fr)_280px] lg:gap-6">
         <div className="flex min-w-0 flex-col gap-4">

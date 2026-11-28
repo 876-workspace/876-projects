@@ -62,7 +62,7 @@ type Props = {
   primaryIconOnly?: boolean
   primaryDisabled?: boolean
   primaryVariant?:
-    'default' | 'brand' | 'outline' | 'info' | 'success' | 'warning'
+    'default' | 'secondary' | 'outline' | 'ghost' | 'destructive' | 'link'
   /**
    * How the primary action behaves below `sm`. `'fab-owns-it'` suppresses the
    * primary button on phone because the host already renders a floating action
@@ -77,6 +77,12 @@ type Props = {
   dropdownActions?: DropdownAction[]
   /** Add a Refresh item to the dropdown that calls router.refresh(). */
   refresh?: boolean
+  /** `page` is the page header; `card` is a table card title row. */
+  variant?: 'page' | 'card'
+  /** Optional single search field placed before the actions. */
+  search?: React.ReactNode
+  /** Optional secondary filters rendered after the header row. */
+  filters?: React.ReactNode
 }
 
 export function ResourceToolbar({
@@ -92,6 +98,9 @@ export function ResourceToolbar({
   onPrimaryAction,
   dropdownActions = [],
   refresh = false,
+  variant = 'page',
+  search,
+  filters,
 }: Props) {
   const router = useRouter()
 
@@ -137,83 +146,99 @@ export function ResourceToolbar({
   ) : null
 
   const hasDropdown = refresh || actions.length > 0
+  const titleClassName = variant === 'page' ? 'text-title' : 'text-heading'
 
   return (
-    <div className="mb-4 flex flex-row items-start justify-between gap-3 sm:mb-5 sm:items-center sm:gap-4">
-      <div className="min-w-0">
-        {titleFilter ? (
-          <div className="876-page-title-lg">{titleFilter}</div>
-        ) : (
-          <h1 className="876-page-title-lg">{title}</h1>
+    <>
+      <div
+        data-slot="resource-toolbar"
+        className={cn(
+          'flex flex-wrap items-center justify-between gap-x-4 gap-y-3 sm:flex-nowrap',
+          variant === 'page' ? 'mb-5 sm:mb-6' : 'mb-4'
         )}
-        {description ? (
-          <p className="text-muted-foreground mt-1 text-sm">{description}</p>
-        ) : null}
-      </div>
+      >
+        <div className="min-w-0 max-sm:basis-full sm:flex-1">
+          {titleFilter ? (
+            <div className={cn(titleClassName, 'text-fg')}>{titleFilter}</div>
+          ) : (
+            <h1 className={cn(titleClassName, 'text-fg')}>{title}</h1>
+          )}
+          {description ? (
+            <p className="text-muted-foreground mt-1 text-sm">{description}</p>
+          ) : null}
+        </div>
 
-      {/*
-        One row, title and actions side by side, on every width. Stacking the
-        actions above the heading on a phone left a lone ··· floating over the
-        page and pushed the title down a line for nothing.
-      */}
-      <div className="flex shrink-0 items-center justify-end gap-2">
-        {primaryButton ? (
-          <span
-            className={cn(
-              '876-toolbar-mobile-primary',
-              mobilePrimary === 'fab-owns-it'
-                ? 'hidden sm:!inline-flex'
-                : 'sm:!block'
-            )}
-          >
-            {primaryButton}
-          </span>
-        ) : null}
+        <div className="flex min-w-0 items-center justify-end gap-2 max-sm:w-full sm:shrink-0">
+          {search ? (
+            <div className="min-w-0 flex-1 sm:w-64 sm:flex-none">{search}</div>
+          ) : null}
 
-        {hasDropdown ? (
-          <DropdownMenu>
-            <DropdownMenuTrigger
+          {primaryButton ? (
+            <span
               className={cn(
-                buttonVariants({ variant: 'ghost', size: 'icon-sm' }),
-                'sm:border-border-strong sm:bg-background sm:hover:bg-muted sm:hover:text-foreground sm:aria-expanded:bg-muted sm:aria-expanded:text-foreground dark:sm:bg-input/30 dark:sm:hover:bg-input/50 size-9 rounded-full border-0 sm:size-8 sm:rounded-[min(var(--radius-md),10px)] sm:border sm:shadow-xs'
+                '876-toolbar-mobile-primary',
+                mobilePrimary === 'fab-owns-it'
+                  ? 'hidden sm:!inline-flex'
+                  : 'sm:!block'
               )}
-              aria-label="More actions"
             >
-              <MoreHorizontalIcon className="size-4" />
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end" className="w-auto min-w-40">
-              {refresh && (
-                <DropdownMenuItem onClick={() => router.refresh()}>
-                  <RefreshCw className="size-4" />
-                  Refresh
-                </DropdownMenuItem>
-              )}
-              {refresh && actions.length > 0 && <DropdownMenuSeparator />}
-              {actions.map((action) => {
-                const Icon = action.icon ? ACTION_ICONS[action.icon] : null
-                return (
-                  <React.Fragment key={action.label}>
-                    {action.separator && <DropdownMenuSeparator />}
-                    <DropdownMenuItem
-                      variant={action.destructive ? 'destructive' : 'default'}
-                      disabled={action.disabled}
-                      onClick={action.onClick}
-                      render={
-                        action.href && !action.disabled ? (
-                          <Link href={action.href} />
-                        ) : undefined
-                      }
-                    >
-                      {Icon && <Icon className="size-4" />}
-                      {action.label}
-                    </DropdownMenuItem>
-                  </React.Fragment>
-                )
-              })}
-            </DropdownMenuContent>
-          </DropdownMenu>
-        ) : null}
+              {primaryButton}
+            </span>
+          ) : null}
+
+          {hasDropdown ? (
+            <DropdownMenu>
+              <DropdownMenuTrigger
+                className={cn(
+                  buttonVariants({ variant: 'ghost', size: 'icon' }),
+                  'size-9 rounded-full border-0 sm:size-8 sm:border sm:border-border-strong sm:bg-background sm:shadow-xs'
+                )}
+                aria-label="More actions"
+              >
+                <MoreHorizontalIcon className="size-4" />
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end" className="w-auto min-w-40">
+                {refresh && (
+                  <DropdownMenuItem onClick={() => router.refresh()}>
+                    <RefreshCw className="size-4" />
+                    Refresh
+                  </DropdownMenuItem>
+                )}
+                {refresh && actions.length > 0 && <DropdownMenuSeparator />}
+                {actions.map((action) => {
+                  const Icon = action.icon ? ACTION_ICONS[action.icon] : null
+                  return (
+                    <React.Fragment key={action.label}>
+                      {action.separator && <DropdownMenuSeparator />}
+                      <DropdownMenuItem
+                        variant={action.destructive ? 'destructive' : 'default'}
+                        disabled={action.disabled}
+                        onClick={action.onClick}
+                        render={
+                          action.href && !action.disabled ? (
+                            <Link href={action.href} />
+                          ) : undefined
+                        }
+                      >
+                        {Icon && <Icon className="size-4" />}
+                        {action.label}
+                      </DropdownMenuItem>
+                    </React.Fragment>
+                  )
+                })}
+              </DropdownMenuContent>
+            </DropdownMenu>
+          ) : null}
+        </div>
       </div>
-    </div>
+      {filters ? (
+        <div
+          data-slot="list-filters"
+          className="mb-4 flex flex-wrap items-center justify-end gap-2"
+        >
+          {filters}
+        </div>
+      ) : null}
+    </>
   )
 }

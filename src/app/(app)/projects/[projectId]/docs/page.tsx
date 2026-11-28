@@ -52,9 +52,7 @@ export default async function DocsIndexPage({
           canMaintain={canAccess(access, 'docs.maintain')}
         />
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-          <h1 className="text-fg text-[22px] font-semibold tracking-tight">
-            Docs
-          </h1>
+          <h1 className="projects-page-title">Docs</h1>
           <DocsSearchForm base={base} query="" />
         </div>
         <Suspense fallback={<ProjectsSkeleton className="h-64" />}>
@@ -74,9 +72,7 @@ export default async function DocsIndexPage({
       <ProjectBreadcrumb projectId={projectId} />
       <ProjectTabs projectId={projectId} />
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <h1 className="text-fg text-[22px] font-semibold tracking-tight">
-          Docs
-        </h1>
+        <h1 className="projects-page-title">Docs</h1>
         <DocsSearchForm base={base} query={query} />
       </div>
       <div className="max-w-[76ch] min-w-0">

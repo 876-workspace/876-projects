@@ -81,7 +81,7 @@ export function SettingsSearch({
       />
       {normalized.length > 0 &&
         (results.length > 0 ? (
-          <ul id={listId} className="876-card mt-2 max-w-md">
+          <ul id={listId} className="ds-card mt-2 max-w-md overflow-hidden">
             {results.map((entry, index) => (
               <li key={`${entry.href}-${index}`}>
                 <Link

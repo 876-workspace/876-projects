@@ -37,7 +37,7 @@ function Count({ label, value }: { label: string; value: number }) {
 
 export function TemplateSummary({ template }: TemplateSummaryProps) {
   return (
-    <section className="876-card overflow-hidden">
+    <section className="ds-card overflow-hidden">
       <div className="border-border/60 flex flex-wrap items-start justify-between gap-3 border-b px-5 py-4">
         <div className="min-w-0">
           <h3 className="font-medium">{template.name}</h3>

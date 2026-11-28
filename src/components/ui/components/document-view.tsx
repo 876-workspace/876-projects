@@ -11,7 +11,7 @@ export const DocumentView = React.forwardRef<
       // 51rem is US Letter at 96dpi. The document is a page, not a panel: it
       // keeps paper proportions on screen so the reader sees what prints,
       // and drops the cap when it actually prints.
-      '876-card bg-card text-card-foreground mx-auto w-full max-w-[51rem] overflow-hidden shadow-sm print:max-w-none print:border-0 print:bg-white print:text-black print:shadow-none',
+      'ds-card bg-panel text-fg mx-auto w-full max-w-[51rem] overflow-hidden print:max-w-none print:border-0 print:bg-white print:text-black print:shadow-none',
       className
     )}
     {...props}
@@ -104,7 +104,7 @@ export function DocumentMeta({
 }) {
   return (
     <>
-      <dt className="text-muted-foreground print:text-neutral-600">{label}</dt>
+      <dt className="text-fg-muted print:text-black/70">{label}</dt>
       <dd className="text-right font-medium tabular-nums">{value}</dd>
     </>
   )
@@ -172,7 +172,7 @@ export const DocumentSummaryRow = React.forwardRef<
   >
     <dt
       className={
-        strong ? undefined : 'text-muted-foreground print:text-neutral-700'
+        strong ? undefined : 'text-fg-muted print:text-black/75'
       }
     >
       {label}
@@ -210,7 +210,7 @@ export const DocumentFooter = React.forwardRef<
   <footer
     ref={ref}
     className={cn(
-      'border-border text-muted-foreground border-t px-6 py-5 text-center text-xs sm:px-8 print:border-neutral-200 print:text-neutral-600 print:sm:px-10',
+      'border-line text-fg-muted border-t px-6 py-5 text-center text-caption sm:px-8 print:border-black/15 print:text-black/70 print:sm:px-10',
       className
     )}
     {...props}

@@ -51,7 +51,7 @@ export function MemberRoster({
                 selected={member.id === selectedId}
                 leading={<MemberAvatar member={member} />}
                 title={
-                  <span className="text-sky-600 dark:text-sky-400">
+                  <span className="text-fg">
                     {memberName(member)}
                   </span>
                 }
@@ -67,7 +67,7 @@ export function MemberRoster({
                 }
                 trailing={
                   member.status === 'active' ? null : (
-                    <Badge variant="secondary" className="capitalize">
+                    <Badge tone="warning" className="capitalize">
                       {member.status}
                     </Badge>
                   )
@@ -79,22 +79,35 @@ export function MemberRoster({
       </ListPane>
     )
 
+  const allActive =
+    rows.length >= 2 && rows.every((member) => member.status === 'active')
+  const headers = [
+    'Member',
+    'Email',
+    'Position',
+    'Role',
+    ...(!allActive ? ['Status'] : []),
+  ]
+
   return (
-    <div className="876-card overflow-hidden">
+    <div className="ds-card overflow-hidden">
+      {allActive ? (
+        <p className="text-fg-muted text-caption border-divider border-b px-4 py-2">
+          All active
+        </p>
+      ) : null}
       <Table>
-        <TableHeader className="876-header-row">
+        <TableHeader>
           <TableRow>
-            {['Member', 'Email', 'Position', 'Role', 'Status'].map((label) => (
-              <TableHead key={label} className="px-5 py-3.5">
-                {label}
-              </TableHead>
+            {headers.map((label) => (
+              <TableHead key={label}>{label}</TableHead>
             ))}
           </TableRow>
         </TableHeader>
         <TableBody>
           {rows.length === 0 ? (
             <TableRow>
-              <TableCell colSpan={5} className="p-0">
+              <TableCell colSpan={headers.length} className="p-0">
                 <Empty>
                   <EmptyHeader>
                     <EmptyMedia variant="icon">
@@ -108,7 +121,7 @@ export function MemberRoster({
           ) : (
             rows.map((member) => (
               <TableRow key={member.id}>
-                <TableCell className="group relative px-5 py-4">
+                <TableCell className="group relative">
                   <Link
                     href={href(member.id)}
                     aria-label={`View user ${memberName(member)}`}
@@ -117,36 +130,37 @@ export function MemberRoster({
                   <div className="flex items-center gap-3">
                     <MemberAvatar member={member} />
                     <div className="min-w-0">
-                      <span className="text-[0.8125rem] font-medium text-sky-600 group-hover:text-sky-700 group-hover:underline dark:text-sky-400 dark:group-hover:text-sky-300">
+                      <span className="text-fg text-body font-medium group-hover:underline">
                         {memberName(member)}
                       </span>
-                      <p className="text-muted-foreground text-xs">
+                      <p className="text-fg-muted text-caption">
                         {member.email ?? `@${member.user_id}`}
                       </p>
                     </div>
                   </div>
                 </TableCell>
-                <TableCell className="text-muted-foreground px-5 py-4 text-[0.8125rem]">
+                <TableCell className="text-fg-muted text-small">
                   {member.email ?? '—'}
                 </TableCell>
-                <TableCell className="text-muted-foreground px-5 py-4 text-[0.8125rem]">
+                <TableCell className="text-fg-muted text-small">
                   {member.position ?? '—'}
                 </TableCell>
-                <TableCell className="px-5 py-4">
-                  <Badge variant="outline">
-                    {memberRoleLabel(member.role)}
-                  </Badge>
+                <TableCell className="text-fg-muted text-small">
+                  {memberRoleLabel(member.role)}
                 </TableCell>
-                <TableCell className="px-5 py-4">
-                  <Badge
-                    variant={
-                      member.status === 'active' ? 'secondary' : 'warning'
-                    }
-                    className="capitalize"
-                  >
-                    {member.status}
-                  </Badge>
-                </TableCell>
+                {!allActive ? (
+                  <TableCell>
+                    {member.status === 'active' ? (
+                      <span className="text-fg-muted text-small capitalize">
+                        {member.status}
+                      </span>
+                    ) : (
+                      <Badge tone="warning" className="capitalize">
+                        {member.status}
+                      </Badge>
+                    )}
+                  </TableCell>
+                ) : null}
               </TableRow>
             ))
           )}

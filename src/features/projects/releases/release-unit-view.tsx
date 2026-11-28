@@ -8,10 +8,12 @@ import type {
   ReleaseUnit,
   ReleaseUnitStatus,
 } from '@876/projects/contracts'
+import { DetailHero } from '@/components/patterns/detail/detail-hero'
+import { ArchiveBoxIcon } from '@/components/ui/icons'
 import { ProjectsTable } from '@/design-system/data/projects-table'
 import { ProjectsTableCard } from '@/design-system/data/projects-table-card'
 import { StatusChip } from '@/design-system/data/status-dot'
-import { EntityChip } from '@/design-system/primitives/entity-chip'
+import { IconTile } from '@/design-system/primitives/icon-tile'
 import { ProjectsButton } from '@/design-system/primitives/projects-button'
 import { ReleaseImpactDrawer } from './release-impact-drawer.js'
 import {
@@ -92,25 +94,31 @@ export function ReleaseUnitView({
 
   return (
     <div className="space-y-6">
-      <div className="border-line bg-surface flex flex-wrap items-center justify-between gap-4 rounded-xl border p-4">
-        <div className="space-y-1">
-          <p className="text-fg text-base font-medium">
-            {`${displayName} · ${latestVersion} · in production ${prodLabel}`}
-          </p>
-          <p className="text-fg-muted text-caption">
-            {`Distribution: ${unit.distribution} · Policy: ${unit.releasePolicy}`}
-            {unit.sourcePath ? ` · Path: ${unit.sourcePath}` : ''}
-          </p>
-        </div>
-        <ProjectsButton
-          type="button"
-          variant="outline"
-          size="sm"
-          onClick={() => setImpactOpen(true)}
-        >
-          Who this affects
-        </ProjectsButton>
-      </div>
+      <DetailHero
+        responsive
+        iconDesktop="hide"
+        icon={
+          <IconTile tone="blue" variant="solid" size="xl">
+            <ArchiveBoxIcon aria-hidden="true" />
+          </IconTile>
+        }
+        title={`${displayName} · ${latestVersion} · in production ${prodLabel}`}
+        facts={[
+          `Distribution: ${unit.distribution}`,
+          `Policy: ${unit.releasePolicy}`,
+          unit.sourcePath ? `Path: ${unit.sourcePath}` : null,
+        ]}
+        actions={
+          <ProjectsButton
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={() => setImpactOpen(true)}
+          >
+            Who this affects
+          </ProjectsButton>
+        }
+      />
 
       <div>
         <div role="tablist" aria-label="Unit views" className="projects-segmented">
@@ -175,17 +183,17 @@ export function ReleaseUnitView({
                           {latestVersion === 'nothing' ? '—' : latestVersion}
                         </td>
                         <td>
-                          <StatusChip
-                            tone={
-                              consumer.breakingAvailable
-                                ? 'negative'
-                                : consumer.behind && consumer.behind > 0
-                                  ? 'warning'
-                                  : 'positive'
-                            }
-                          >
-                            {statusText}
-                          </StatusChip>
+                          {consumer.breakingAvailable ? (
+                            <StatusChip tone="negative">
+                              {statusText}
+                            </StatusChip>
+                          ) : consumer.behind && consumer.behind > 0 ? (
+                            <StatusChip tone="warning">{statusText}</StatusChip>
+                          ) : (
+                            <span className="text-fg-muted text-small">
+                              {statusText}
+                            </span>
+                          )}
                         </td>
                       </tr>
                     )
@@ -222,8 +230,8 @@ export function ReleaseUnitView({
                           dep.unitName
                         )}
                       </td>
-                      <td>
-                        <EntityChip>{dep.relationType}</EntityChip>
+                      <td className="text-fg-muted text-small">
+                        {dep.relationType}
                       </td>
                     </tr>
                   ))}
@@ -231,44 +239,65 @@ export function ReleaseUnitView({
               )}
             </ProjectsTableCard>
 
-            <ProjectsTableCard title="Latest releases">
-              {releases.length === 0 ? (
-                <p className="text-fg-muted px-4 py-6 text-sm">
-                  No releases yet for this unit.
-                </p>
-              ) : (
-                <ProjectsTable
-                  columns={[
-                    { key: 'version', header: 'Version' },
-                    { key: 'status', header: 'Status' },
-                    { key: 'channel', header: 'Channel' },
-                    { key: 'released', header: 'Released' },
-                  ]}
+            {(() => {
+              const recent = releases.slice(0, 10)
+              const uniqueChannels = new Set(recent.map((r) => r.channel))
+              const foldChannel = recent.length >= 2 && uniqueChannels.size === 1
+              return (
+                <ProjectsTableCard
+                  title="Latest releases"
+                  description={
+                    foldChannel && recent[0]
+                      ? `All ${recent[0].channel} channel`
+                      : undefined
+                  }
                 >
-                  {releases.slice(0, 10).map((release) => (
-                    <tr key={release.id}>
-                      <td>
-                        <Link
-                          href={`/projects/${encodeURIComponent(projectId)}/releases/${encodeURIComponent(release.id)}`}
-                          className="text-fg font-mono text-sm font-medium hover:underline"
-                        >
-                          {release.version}
-                        </Link>
-                      </td>
-                      <td>
-                        <StatusChip tone={releaseStatusTone(release.status)}>
-                          {RELEASE_STATUS_LABELS[release.status]}
-                        </StatusChip>
-                      </td>
-                      <td className="text-fg-body">{release.channel}</td>
-                      <td className="text-fg-muted">
-                        {formatReleaseDate(release.releasedAt)}
-                      </td>
-                    </tr>
-                  ))}
-                </ProjectsTable>
-              )}
-            </ProjectsTableCard>
+                  {recent.length === 0 ? (
+                    <p className="text-fg-muted px-4 py-6 text-sm">
+                      No releases yet for this unit.
+                    </p>
+                  ) : (
+                    <ProjectsTable
+                      columns={[
+                        { key: 'version', header: 'Version' },
+                        { key: 'status', header: 'Status' },
+                        ...(!foldChannel
+                          ? [{ key: 'channel', header: 'Channel' }]
+                          : []),
+                        { key: 'released', header: 'Released' },
+                      ]}
+                    >
+                      {recent.map((release) => (
+                        <tr key={release.id}>
+                          <td>
+                            <Link
+                              href={`/projects/${encodeURIComponent(projectId)}/releases/${encodeURIComponent(release.id)}`}
+                              className="text-fg font-mono text-sm font-medium hover:underline"
+                            >
+                              {release.version}
+                            </Link>
+                          </td>
+                          <td>
+                            <StatusChip
+                              hideNormalOnPhone
+                              tone={releaseStatusTone(release.status)}
+                            >
+                              {RELEASE_STATUS_LABELS[release.status]}
+                            </StatusChip>
+                          </td>
+                          {!foldChannel ? (
+                            <td className="text-fg-body">{release.channel}</td>
+                          ) : null}
+                          <td className="text-fg-muted">
+                            {formatReleaseDate(release.releasedAt)}
+                          </td>
+                        </tr>
+                      ))}
+                    </ProjectsTable>
+                  )}
+                </ProjectsTableCard>
+              )
+            })()}
           </div>
         ) : (
           <div role="tabpanel" className="pt-4">

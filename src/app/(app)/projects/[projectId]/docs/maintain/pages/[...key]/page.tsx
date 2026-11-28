@@ -94,7 +94,9 @@ export default async function DocsProvenancePage({
   }
   return (
     <article className="projects-page max-w-4xl">
-      <h1 className="876-page-title">{detail.page.title} — Source details</h1>
+      <h1 className="projects-page-title">
+        {detail.page.title} — Source details
+      </h1>
       <DocsApproval
         projectId={projectId}
         pageRef={detail.page.id}

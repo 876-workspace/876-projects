@@ -1,10 +1,13 @@
+import Link from 'next/link'
 import { notFound } from 'next/navigation'
+import { DetailHero } from '@/components/patterns/detail/detail-hero'
+import { Users } from '@/components/ui/icons'
 import { requireAppPermission, requireProjectsContext } from '@/lib/auth/require-projects-context'
 import { canAccess } from '@/lib/auth/access-context'
 import { getWorkspace } from '@/lib/clients/workspace'
 import { projects } from '@/lib/clients/projects'
 import { resolveTeamActorMembershipId } from '@/lib/teams/actor'
-import { ProjectsPageHeader } from '@/design-system/layout/projects-page-header'
+import { IconTile } from '@/design-system/primitives/icon-tile'
 import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
 import { TeamMembersManager } from '../_components/team-members-manager.js'
 import { TeamGroupBindingsManager } from '../_components/team-group-bindings-manager.js'
@@ -61,7 +64,22 @@ export default async function TeamMembersPage({ params }: { params: Promise<{ te
 
   return (
     <div className="flex min-w-0 flex-col gap-4">
-      <ProjectsPageHeader title={`${team.name} members`} description={`Manage membership and ownership for ${team.name}.`} />
+      <DetailHero
+        responsive
+        iconDesktop="hide"
+        icon={
+          <IconTile tone="blue" variant="solid" size="xl">
+            <Users aria-hidden="true" />
+          </IconTile>
+        }
+        eyebrow={
+          <Link href="/settings/teams" className="hover:text-fg">
+            Teams
+          </Link>
+        }
+        title={`${team.name} members`}
+        description={`Manage membership and ownership for ${team.name}.`}
+      />
       {membersResult.error ? <ProjectsNotice title="People could not be loaded" description={membersResult.error.message} /> : null}
       {teamMembersResult?.error ? <ProjectsNotice title="Team membership could not be loaded" description={teamMembersResult.error.message} /> : null}
       <TeamMembersManager

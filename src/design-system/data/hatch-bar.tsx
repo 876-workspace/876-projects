@@ -2,13 +2,21 @@ import type { CSSProperties } from 'react'
 import { cn } from '../../lib/utils.js'
 
 import type { StatusTone } from './status-dot.js'
+import type { ToneName } from '../primitives/tone.js'
 
-const TONE_HATCH: Record<StatusTone, string> = {
+const TONE_HATCH: Record<ToneName, string> = {
   positive: 'var(--projects-positive)',
   negative: 'var(--projects-negative)',
   info: 'var(--projects-info)',
   warning: 'var(--projects-warning)',
-  neutral: 'var(--projects-fg-subtle)',
+  neutral: 'var(--projects-hatch-neutral)',
+  blue: 'var(--projects-blue)',
+  violet: 'var(--projects-violet)',
+  pink: 'var(--projects-pink)',
+  green: 'var(--projects-green)',
+  amber: 'var(--projects-amber)',
+  teal: 'var(--projects-teal)',
+  slate: 'var(--projects-slate)',
 }
 
 function percent(value: number, max: number): number {
@@ -31,7 +39,7 @@ export function HatchBar({
 }: {
   value: number
   max?: number
-  tone?: StatusTone
+  tone?: ToneName
   /** Optional target marker, in the same units as value. */
   target?: number
   label?: string

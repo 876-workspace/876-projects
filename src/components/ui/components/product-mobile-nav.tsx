@@ -25,12 +25,11 @@ import {
 
 const mobileNavItemBase =
   'focus-visible:ring-sidebar-ring flex min-h-12 w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left text-[0.9375rem] leading-5 transition-colors focus-visible:ring-2 focus-visible:outline-hidden'
-const mobileNavItemRest =
-  'text-[#3c4043] hover:bg-[#f1f3f4] dark:text-white/75 dark:hover:bg-white/8'
+const mobileNavItemRest = 'text-fg-body hover:bg-hover'
 const mobileNavItemActive =
-  'bg-[var(--876-nav-active-bg)] text-[var(--876-nav-active-fg)] font-medium shadow-sm ring-1 ring-[var(--876-nav-active-fg)]/15'
+  'bg-accent-soft text-accent-fg font-medium shadow-control ring-1 ring-accent-line'
 const mobileNavIconBase =
-  'flex size-8 shrink-0 items-center justify-center rounded-lg bg-[#f1f3f4] transition-colors dark:bg-white/8'
+  'flex size-8 shrink-0 items-center justify-center rounded-icon bg-filled transition-colors'
 
 type BackAction = {
   label: string
@@ -79,14 +78,14 @@ export function ProductMobileNav({
     <Sheet open={open} onOpenChange={setOpen}>
       <SheetTrigger
         aria-label={triggerLabel}
-        className="focus-visible:ring-sidebar-ring flex size-11 shrink-0 items-center justify-center rounded-xl border border-transparent text-[#3c4043] transition-colors hover:bg-[#f1f3f4] focus-visible:ring-2 focus-visible:outline-hidden dark:text-white/75 dark:hover:bg-white/8"
+        className="focus-visible:ring-(--projects-focus) text-fg-body hover:bg-hover flex size-11 shrink-0 items-center justify-center rounded-xl border border-transparent transition-colors focus-visible:ring-2 focus-visible:outline-hidden"
       >
         <MenuIcon aria-hidden="true" className="size-5" />
       </SheetTrigger>
 
       <SheetContent
         side="left"
-        className="876-surface border-876-surface-border bg-876-surface w-[min(22rem,calc(100vw-1rem))] max-w-none gap-0 overflow-hidden p-0 shadow-[0_18px_60px_rgba(0,0,0,0.18)] dark:shadow-[0_18px_60px_rgba(0,0,0,0.35)]"
+        className="border-line bg-raised shadow-modal w-[min(22rem,calc(100vw-1rem))] max-w-none gap-0 overflow-hidden p-0"
       >
         <SheetHeader className="border-876-surface-border border-b px-4 py-4 pr-14">
           <div className="flex items-center gap-3">
@@ -281,7 +280,7 @@ function MobileNavIcon({
         active &&
           cn(
             'ring-1 ring-inset',
-            activeClassName ?? 'bg-white/70 dark:bg-white/10'
+            activeClassName ?? 'bg-raised'
           )
       )}
     >

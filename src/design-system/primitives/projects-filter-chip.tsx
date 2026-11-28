@@ -2,8 +2,8 @@ import Link from 'next/link'
 import { XMarkIcon } from '@/components/ui/icons'
 
 /**
- * Applied filter chip: the reference's warm active chip, removable. Links to the filter-less URL so clearing
- * stays a plain navigation.
+ * Applied filter chip: inverted neutral active chip (D06/P1), removable.
+ * Links to the filter-less URL so clearing stays a plain navigation.
  */
 export function ProjectsFilterChip({
   label,
@@ -20,7 +20,7 @@ export function ProjectsFilterChip({
       <Link
         href={removeHref}
         aria-label={removeLabel}
-        className="focus-visible:outline-info hover:text-fg inline-flex size-5 items-center justify-center rounded-full focus-visible:outline-2 focus-visible:outline-offset-2"
+        className="hover:text-frame/75 inline-flex size-5 items-center justify-center rounded-full outline-none focus-visible:ring-2 focus-visible:ring-(--projects-focus)"
       >
         <XMarkIcon className="size-3" aria-hidden="true" />
       </Link>

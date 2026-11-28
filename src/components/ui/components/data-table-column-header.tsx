@@ -5,7 +5,6 @@ import type { LegacyColumn } from '@tanstack/react-table/legacy'
 import type { RowData } from '@tanstack/react-table'
 
 import { cn } from '../lib/utils.js'
-import { Button } from './button.js'
 import { ChevronUp, ChevronDown, ChevronsUpDown } from '../icons.js'
 
 interface DataTableColumnHeaderProps<
@@ -17,20 +16,12 @@ interface DataTableColumnHeaderProps<
 }
 
 /**
- * Sortable column header button for use inside a TanStack Table `ColumnDef`.
+ * Sortable column header for use inside a TanStack Table `ColumnDef`.
  *
- * Renders a ghost button with the column label and a sort direction icon.
- * Columns where `column.getCanSort()` is `false` render a plain `<span>`.
- *
- * @example
- * const columns: ColumnDef<User>[] = [
- *   {
- *     accessorKey: 'name',
- *     header: ({ column }) => (
- *       <DataTableColumnHeader column={column} title="Name" />
- *     ),
- *   },
- * ]
+ * Renders the column label as quiet header text with a sort direction icon.
+ * The icon only appears at rest once the column is sorted; an idle column
+ * shows it on hover or focus. Columns where `column.getCanSort()` is `false`
+ * render a plain `<span>`.
  */
 function DataTableColumnHeader<TData extends RowData, TValue>({
   column,
@@ -49,10 +40,9 @@ function DataTableColumnHeader<TData extends RowData, TValue>({
 
   return (
     <div className={cn('flex items-center space-x-2', className)}>
-      <Button
-        variant="ghost"
-        size="sm"
-        className="group/sort -ml-3 h-8"
+      <button
+        type="button"
+        className="group/sort text-small text-fg-muted hover:text-fg rounded-control -ml-2 inline-flex h-8 items-center gap-1 px-2 transition-colors outline-none focus-visible:ring-2 focus-visible:ring-(--projects-focus)"
         onClick={(event) => {
           event.stopPropagation()
           toggleSorting?.(event)
@@ -60,18 +50,16 @@ function DataTableColumnHeader<TData extends RowData, TValue>({
       >
         <span>{title}</span>
         {sorted === 'desc' ? (
-          <ChevronDown className="ml-2 size-4" />
+          <ChevronDown className="size-3.5" />
         ) : sorted === 'asc' ? (
-          <ChevronUp className="ml-2 size-4" />
+          <ChevronUp className="size-3.5" />
         ) : (
-          // An unsorted column only hints that it can sort on hover or focus;
-          // a chevron pair on every header at rest reads as noise.
           <ChevronsUpDown
             aria-hidden
-            className="ml-2 size-4 opacity-0 transition-opacity group-hover/sort:opacity-100 group-focus-visible/sort:opacity-100"
+            className="size-3.5 opacity-0 transition-opacity group-hover/sort:opacity-100 group-focus-visible/sort:opacity-100"
           />
         )}
-      </Button>
+      </button>
     </div>
   )
 }

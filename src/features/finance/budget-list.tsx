@@ -69,24 +69,16 @@ export function BudgetList({
           ))
         )}
       </MobileList>
-      <div className="876-card hidden w-full overflow-hidden sm:block">
+      <div className="ds-card hidden w-full overflow-hidden sm:block">
         <Table>
-          <TableHeader className="876-header-row">
+          <TableHeader>
             <TableRow>
-              <TableHead className="px-5 py-3.5 text-[0.8125rem] font-semibold">
-                Scope
-              </TableHead>
-              <TableHead className="px-5 py-3.5 text-[0.8125rem] font-semibold">
-                Budget
-              </TableHead>
-              <TableHead className="px-5 py-3.5 text-[0.8125rem] font-semibold">
-                Alert at
-              </TableHead>
-              <TableHead className="px-5 py-3.5 text-[0.8125rem] font-semibold">
-                Period
-              </TableHead>
+              <TableHead>Scope</TableHead>
+              <TableHead>Budget</TableHead>
+              <TableHead>Alert at</TableHead>
+              <TableHead>Period</TableHead>
               {canEdit ? (
-                <TableHead className="px-5 py-3.5 text-right text-[0.8125rem] font-semibold">
+                <TableHead className="text-right">
                   <span className="sr-only">Actions</span>
                 </TableHead>
               ) : null}
@@ -96,7 +88,7 @@ export function BudgetList({
             {budgets.length === 0 ? (
               <TableRow>
                 <TableCell colSpan={canEdit ? 5 : 4} className="p-0">
-                  <Empty className="py-14">
+                  <Empty className="py-10">
                     <EmptyHeader>
                       <EmptyMedia variant="icon">
                         <ReceiptPercentIcon className="size-6" />
@@ -109,22 +101,22 @@ export function BudgetList({
             ) : (
               budgets.map((budget) => (
                 <TableRow key={budget.id} className="transition-colors">
-                  <TableCell className="px-5 py-4 font-medium">
+                  <TableCell className="font-medium">
                     {budgetScopeLabel(budget)}
                   </TableCell>
-                  <TableCell className="px-5 py-4">
+                  <TableCell className="tabular-nums">
                     {budgetAmountLabel(budget, currency)}
                   </TableCell>
-                  <TableCell className="px-5 py-4">
+                  <TableCell className="tabular-nums">
                     {budget.thresholdPercent}%
                   </TableCell>
-                  <TableCell className="px-5 py-4">
+                  <TableCell className="text-fg-muted">
                     {budgetPeriodLabel(budget)}
                   </TableCell>
                   {canEdit ? (
-                    <TableCell className="px-5 py-4 text-right">
+                    <TableCell className="text-right">
                       <Link
-                        className="text-sm font-medium underline underline-offset-4"
+                        className="text-small font-medium underline underline-offset-4"
                         href={`${editBaseHref}/${encodeURIComponent(budget.id)}/edit`}
                       >
                         Edit

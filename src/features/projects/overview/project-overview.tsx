@@ -14,6 +14,7 @@ import type {
 import Link from 'next/link'
 import { useState, type ReactNode } from 'react'
 
+import { DetailHero } from '@/components/patterns/detail/detail-hero'
 import { StatusChip } from '@/design-system/data/status-dot'
 import type { ActivityAgentIdentity } from '@/features/projects/activity-agent'
 import { projectStatusTone } from '@/design-system/data/status-tones'
@@ -24,6 +25,7 @@ import {
   ProjectsSheetTrigger,
 } from '@/design-system/overlays/projects-sheet'
 import { ProjectsNativeSelect } from '@/design-system/primitives/projects-native-select'
+import { ProjectMark } from '@/features/projects/project-mark'
 import { formatProjectStatus } from '@/features/projects/status-badges'
 
 import { ActivityList } from './activity-list.js'
@@ -159,43 +161,50 @@ export function ProjectOverview(props: ProjectOverviewProps) {
 
   return (
     <div className="flex min-w-0 flex-col gap-4">
-      <header className="flex min-w-0 flex-col gap-3">
-        <div className="flex min-w-0 flex-wrap items-start justify-between gap-2">
-          <div className="min-w-0 flex-1">
-            <p className="text-fg-muted text-caption">{project.key}</p>
+      <div className="flex min-w-0 flex-col gap-3">
+        <DetailHero
+          responsive
+          iconDesktop="hide"
+          icon={
+            <ProjectMark name={project.name} identity={project.identity} />
+          }
+          eyebrow={project.key}
+          titleSlot={
             <ProjectNameEditor
               project={project}
               canEdit={canEdit}
               mutation={mutation}
             />
-          </div>
-          {props.actions ? (
-            <div className="flex items-center gap-2">{props.actions}</div>
-          ) : null}
-        </div>
-        <SummaryEditor
-          key={`${mutation.generation}:${project.revision}`}
-          project={project}
-          canEdit={canEdit}
-          mutation={mutation}
+          }
+          status={
+            <StatusChip tone={projectStatusTone(project.status)}>
+              {formatProjectStatus(project.status)}
+            </StatusChip>
+          }
+          description={
+            <SummaryEditor
+              key={`${mutation.generation}:${project.revision}`}
+              project={project}
+              canEdit={canEdit}
+              mutation={mutation}
+            />
+          }
+          facts={[
+            `Lead: ${leadName}`,
+            `Target: ${formatPrecisionDate(project.targetDate, project.targetDatePrecision)}`,
+          ]}
+          actions={
+            props.actions ? (
+              <div className="flex items-center gap-2">{props.actions}</div>
+            ) : undefined
+          }
         />
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-          <StatusChip tone={projectStatusTone(project.status)}>
-            {formatProjectStatus(project.status)}
-          </StatusChip>
           <HealthBadge
             health={project.health}
             latestPublishedAt={latestAt}
             now={now}
           />
-          <span className="text-small">Lead: {leadName}</span>
-          <span className="text-small">
-            Target:{' '}
-            {formatPrecisionDate(
-              project.targetDate,
-              project.targetDatePrecision
-            )}
-          </span>
           {canEdit ? (
             <label className="text-caption flex items-center gap-2">
               Health
@@ -241,7 +250,7 @@ export function ProjectOverview(props: ProjectOverviewProps) {
             </ProjectsSheetContent>
           </ProjectsSheet>
         </div>
-      </header>
+      </div>
 
       <div className="grid min-w-0 gap-6 lg:grid-cols-[minmax(0,1fr)_20rem]">
         <div className="flex min-w-0 flex-col gap-6">

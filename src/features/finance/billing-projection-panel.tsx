@@ -20,7 +20,7 @@ export function BillingProjectionPanel({
 }: BillingProjectionPanelProps) {
   if (!project)
     return (
-      <div className="876-card space-y-3 p-5">
+      <div className="ds-card space-y-3 p-5">
         <h3 className="text-sm font-semibold">Billing projection</h3>
         <p className="text-muted-foreground text-sm">
           No Billing project is linked to this Projects project yet. Link one in
@@ -38,7 +38,7 @@ export function BillingProjectionPanel({
     )
 
   return (
-    <div className="876-card space-y-3 p-5">
+    <div className="ds-card space-y-3 p-5">
       <div className="flex items-center justify-between gap-3">
         <h3 className="text-sm font-semibold">Billing projection</h3>
         <span className="text-muted-foreground text-xs">{project.billingBasis}</span>

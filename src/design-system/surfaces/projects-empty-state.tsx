@@ -16,18 +16,18 @@ export function ProjectsEmptyState({
   action?: ReactNode
 }) {
   return (
-    <div className="flex flex-col items-center gap-1 px-4 py-8 text-center">
+    <div className="flex flex-col items-center gap-1.5 px-6 py-10 text-center">
       {icon ? (
         <span
           aria-hidden="true"
-          className="bg-secondary text-fg-muted mb-2 flex size-9 items-center justify-center rounded-full [&_svg]:size-4"
+          className="bg-secondary text-fg-muted mb-2 flex size-10 items-center justify-center rounded-full [&_svg]:size-5"
         >
           {icon}
         </span>
       ) : null}
-      <p className="text-fg text-small font-medium">{title}</p>
+      <p className="text-fg text-body font-medium">{title}</p>
       {description ? (
-        <p className="text-fg-muted text-caption max-w-sm">{description}</p>
+        <p className="text-fg-muted text-small max-w-sm">{description}</p>
       ) : null}
       {action ? <div className="mt-3">{action}</div> : null}
     </div>

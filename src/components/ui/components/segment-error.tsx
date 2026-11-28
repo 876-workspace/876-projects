@@ -34,17 +34,17 @@ export function SegmentError({
       role="alert"
       className="flex min-h-[50dvh] flex-col items-center justify-center px-4 py-12 text-center"
     >
-      <div className="mb-4 flex size-12 items-center justify-center rounded-2xl bg-amber-500/10">
+      <div className="bg-amber-soft mb-4 flex size-12 items-center justify-center rounded-2xl">
         <TriangleAlertIcon
           aria-hidden="true"
-          className="size-6 text-amber-600 dark:text-amber-400"
+          className="text-amber-fg size-6"
         />
       </div>
-      <h1 className="876-page-title mb-2">{title}</h1>
-      <p className="text-muted-foreground mb-6 max-w-sm text-[0.8125rem]">
+      <h1 className="text-title text-fg mb-2">{title}</h1>
+      <p className="text-fg-muted mb-6 max-w-sm text-small">
         {description}
       </p>
-      <Button size="sm" variant="info" onClick={() => retry()}>
+      <Button size="sm" onClick={() => retry()}>
         <RefreshCw aria-hidden="true" className="size-4" />
         Try again
       </Button>

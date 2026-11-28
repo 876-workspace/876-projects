@@ -14,7 +14,7 @@ export type FinancialSummaryPanelProps = {
 }
 
 function MinutesVariance({ value }: { value: number }) {
-  const tone = value < 0 ? 'text-destructive' : value > 0 ? 'text-emerald-600' : ''
+  const tone = value < 0 ? 'text-destructive' : value > 0 ? 'text-good-fg' : ''
   const sign = value > 0 ? '+' : value < 0 ? '−' : ''
   return <span className={tone}>{`${sign}${formatMinutes(Math.abs(value))}`}</span>
 }
@@ -26,7 +26,7 @@ function MoneyVariance({
   value: number
   currency: string
 }) {
-  const tone = value < 0 ? 'text-destructive' : value > 0 ? 'text-emerald-600' : ''
+  const tone = value < 0 ? 'text-destructive' : value > 0 ? 'text-good-fg' : ''
   const formatted = formatMoney(Math.abs(value), currency)
   const sign = value > 0 ? '+' : value < 0 ? '−' : ''
   return (
@@ -49,7 +49,7 @@ function ConsumptionBar({ percent }: { percent: number }) {
       aria-valuemax={100}
     >
       <div
-        className={over ? 'bg-destructive h-full' : 'bg-sky-500 h-full'}
+        className={over ? 'bg-destructive h-full' : 'bg-blue h-full'}
         style={{ width: `${clamped}%` }}
       />
     </div>
@@ -62,7 +62,7 @@ export function FinancialSummaryPanel({
 }: FinancialSummaryPanelProps) {
   return (
     <div className="space-y-4">
-      <div className="876-card grid gap-4 p-5 sm:grid-cols-3">
+      <div className="ds-card grid gap-4 p-5 sm:grid-cols-3">
         <div>
           <p className="text-muted-foreground text-xs font-medium tracking-wide uppercase">
             Hours
@@ -131,7 +131,7 @@ export function FinancialSummaryPanel({
           and is excluded from cost and revenue.
         </p>
       ) : null}
-      <div className="876-card space-y-4 p-5">
+      <div className="ds-card space-y-4 p-5">
         <h3 className="text-sm font-semibold">Budget consumption</h3>
         {summary.budgets.length === 0 ? (
           <p className="text-muted-foreground text-sm">No budgets yet</p>
@@ -156,7 +156,7 @@ export function FinancialSummaryPanel({
                       Over budget
                     </p>
                   ) : consumption.overThreshold ? (
-                    <p className="text-amber-600 text-xs font-medium">
+                    <p className="text-amber-fg text-xs font-medium">
                       Over threshold
                     </p>
                   ) : null}

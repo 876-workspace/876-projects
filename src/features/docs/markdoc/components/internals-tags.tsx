@@ -128,7 +128,7 @@ export function Rule({
       id={id}
       data-markdoc-tag="rule"
       data-rule-id={id}
-      className="border-line bg-fg/[0.02] my-4 rounded-lg border border-l-4 border-l-sky-500/60 px-4 py-3"
+      className="border-line bg-fg/[0.02] border-l-blue my-4 rounded-lg border border-l-4 px-4 py-3"
     >
       <header className="flex flex-wrap items-center justify-between gap-2">
         <p className="text-fg text-body font-semibold">{name}</p>

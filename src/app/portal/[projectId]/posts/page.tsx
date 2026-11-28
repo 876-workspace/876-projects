@@ -19,7 +19,7 @@ export default async function PortalDiscussionsPage({ params }: Props) {
 
   return (
     <div className="flex flex-col gap-4">
-      <h1 className="text-xl font-semibold">Posts</h1>
+      <h1 className="projects-page-title">Posts</h1>
       <Suspense fallback={<ProjectsSkeleton className="h-64" />}>
         <PortalDiscussionsData access={access} projectId={decoded} />
       </Suspense>

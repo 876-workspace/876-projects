@@ -2,13 +2,15 @@ import type { Metadata } from 'next'
 import Link from 'next/link'
 import { Suspense } from 'react'
 
+import { DetailHero } from '@/components/patterns/detail/detail-hero'
+import { Terminal } from '@/components/ui/icons'
 import { ExecutionDetailData } from '@/features/delivery/components/execution-detail-data'
 import {
   requireAppAccess,
   requireProjectsContext,
 } from '@/lib/auth/require-projects-context'
 import { canAccess } from '@/lib/auth/access-context'
-import { ProjectsPageHeader } from '@/design-system/layout/projects-page-header'
+import { IconTile } from '@/design-system/primitives/icon-tile'
 import { ProjectsSkeleton } from '@/design-system/surfaces/projects-skeleton'
 
 export const metadata: Metadata = { title: 'Agent execution' }
@@ -27,7 +29,14 @@ export default async function DeliveryExecutionPage({
   const { orgId, userId } = await requireProjectsContext()
   return (
     <div className="projects-page">
-      <ProjectsPageHeader
+      <DetailHero
+        responsive
+        iconDesktop="hide"
+        icon={
+          <IconTile tone="teal" variant="solid" size="xl">
+            <Terminal aria-hidden="true" />
+          </IconTile>
+        }
         eyebrow={
           <Link href="/issues" className="hover:text-fg">
             Issues

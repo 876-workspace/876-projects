@@ -1,5 +1,6 @@
 /** @vitest-environment jsdom */
 import {
+  act,
   cleanup,
   fireEvent,
   render,
@@ -19,11 +20,16 @@ import type { IssueGroupBy, IssueSearchParams } from '@/types/issues'
 
 const mocks = vi.hoisted(() => ({
   push: vi.fn(),
+  replace: vi.fn(),
   search: '',
 }))
 
 vi.mock('next/navigation', () => ({
-  useRouter: () => ({ push: mocks.push, refresh: vi.fn() }),
+  useRouter: () => ({
+    push: mocks.push,
+    replace: mocks.replace,
+    refresh: vi.fn(),
+  }),
   usePathname: () => '/issues',
   useSearchParams: () => new URLSearchParams(mocks.search),
 }))
@@ -293,6 +299,33 @@ describe('IssueFilterBar', () => {
 
     expect(mocks.push).toHaveBeenCalledTimes(1)
     expect(mocks.push).toHaveBeenCalledWith('/issues?q=PROJ-12')
+    expect(mocks.replace).not.toHaveBeenCalled()
+  })
+
+  it('uses router.replace for debounced live search updates without pushing history', () => {
+    vi.useFakeTimers()
+    try {
+      renderBar({ search: 'project=prj_1&after=cur' })
+
+      fireEvent.change(screen.getByLabelText('Search issues'), {
+        target: { value: 'PROJ-185' },
+      })
+
+      expect(mocks.replace).not.toHaveBeenCalled()
+      expect(mocks.push).not.toHaveBeenCalled()
+
+      act(() => {
+        vi.advanceTimersByTime(300)
+      })
+
+      expect(mocks.replace).toHaveBeenCalledTimes(1)
+      expect(mocks.replace).toHaveBeenCalledWith(
+        '/issues?project=prj_1&q=PROJ-185'
+      )
+      expect(mocks.push).not.toHaveBeenCalled()
+    } finally {
+      vi.useRealTimers()
+    }
   })
 
   it('builds a priority condition and applies it as the compact f param', () => {

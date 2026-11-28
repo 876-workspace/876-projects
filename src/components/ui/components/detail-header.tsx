@@ -122,7 +122,7 @@ const DetailHeaderNotice = React.forwardRef<
       ref={ref}
       role="status"
       className={cn(
-        'flex items-center gap-2 rounded-lg border border-red-400/30 bg-red-500/10 px-3.5 py-2.5 text-sm text-red-700 dark:text-red-400',
+        'border-pink-line bg-pink-soft text-pink-fg rounded-panel flex items-center gap-2 border px-3.5 py-2.5 text-body',
         className
       )}
       {...props}

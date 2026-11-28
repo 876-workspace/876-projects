@@ -1,6 +1,7 @@
 import Link from 'next/link'
+import { DetailHero } from '@/components/patterns/detail/detail-hero'
 import { DropdownMenu, DropdownMenuTrigger } from '@/components/ui/components/dropdown-menu'
-import { MoreHorizontalIcon } from '@/components/ui/icons'
+import { DocumentDuplicateIcon, MoreHorizontalIcon } from '@/components/ui/icons'
 import { notFound } from 'next/navigation'
 import { Suspense } from 'react'
 
@@ -11,7 +12,7 @@ import { TemplateStartForm } from './template-start-form.js'
 import { TemplateVersionTable } from './template-version-table.js'
 import { formatDateInput, parseDateInput, todaySeconds } from '@/lib/date-input'
 import { projects } from '@/lib/clients/projects'
-import { ProjectsPageHeader } from '@/design-system/layout/projects-page-header'
+import { IconTile } from '@/design-system/primitives/icon-tile'
 import { ProjectsButton } from '@/design-system/primitives/projects-button'
 import {
   ProjectsMenuContent,
@@ -52,8 +53,16 @@ export async function TemplateDetailData({
   return (
     <div className="flex flex-col gap-5">
       <DropdownMenu>
-        <ProjectsPageHeader
+        <DetailHero
+          responsive
+          iconDesktop="hide"
+          icon={
+            <IconTile tone="teal" variant="solid" size="xl">
+              <DocumentDuplicateIcon aria-hidden="true" />
+            </IconTile>
+          }
           title={template.name}
+          facts={[template.key]}
           actions={
             <>
               <ProjectsButton
@@ -64,7 +73,7 @@ export async function TemplateDetailData({
               <DropdownMenuTrigger
                 aria-label="More actions"
                 title="More actions"
-                className="border-line bg-surface hover:bg-surface-2 focus-visible:outline-info inline-flex size-8 cursor-pointer items-center justify-center rounded-[9px] border focus-visible:outline-2 focus-visible:outline-offset-2"
+                className="border-line-strong bg-raised hover:bg-hover focus-visible:outline-info rounded-pill inline-flex size-control-sm cursor-pointer items-center justify-center border focus-visible:outline-2 focus-visible:outline-offset-2"
               >
                 <MoreHorizontalIcon aria-hidden="true" className="size-4" />
               </DropdownMenuTrigger>

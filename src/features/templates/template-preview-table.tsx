@@ -28,12 +28,8 @@ function missingGroups(missing: TemplatePreview['missing']): MissingGroup[] {
 
 function DateCell({ value }: { value: number | null }) {
   return (
-    <TableCell className="px-5 py-4 whitespace-nowrap tabular-nums">
-      {value === null ? (
-        <span className="text-muted-foreground">—</span>
-      ) : (
-        formatDay(value)
-      )}
+    <TableCell className="text-fg-muted whitespace-nowrap tabular-nums">
+      {value === null ? <span>—</span> : formatDay(value)}
     </TableCell>
   )
 }
@@ -59,25 +55,19 @@ export function TemplatePreviewTable({ preview }: TemplatePreviewTableProps) {
         </Alert>
       ) : null}
 
-      <p className="text-muted-foreground text-sm">
+      <p className="text-fg-muted text-small">
         {`Starts ${formatDay(preview.startDate)}`}
       </p>
 
       <section className="space-y-2">
-        <h3 className="text-sm font-semibold">Goals</h3>
-        <div className="876-card w-full overflow-hidden">
+        <h3 className="text-small font-semibold">Goals</h3>
+        <div className="ds-card w-full overflow-hidden">
           <Table>
-            <TableHeader className="876-header-row">
+            <TableHeader>
               <TableRow>
-                <TableHead className="px-5 py-3.5 text-[0.8125rem] font-semibold">
-                  Goal
-                </TableHead>
-                <TableHead className="px-5 py-3.5 text-[0.8125rem] font-semibold">
-                  Start
-                </TableHead>
-                <TableHead className="px-5 py-3.5 text-[0.8125rem] font-semibold">
-                  End
-                </TableHead>
+                <TableHead>Goal</TableHead>
+                <TableHead>Start</TableHead>
+                <TableHead>End</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -85,7 +75,7 @@ export function TemplatePreviewTable({ preview }: TemplatePreviewTableProps) {
                 <TableRow>
                   <TableCell
                     colSpan={3}
-                    className="text-muted-foreground px-5 py-8 text-center"
+                    className="text-fg-muted py-8 text-center"
                   >
                     No goals
                   </TableCell>
@@ -93,9 +83,7 @@ export function TemplatePreviewTable({ preview }: TemplatePreviewTableProps) {
               ) : (
                 preview.goals.map((goal) => (
                   <TableRow key={goal.ref} className="transition-colors">
-                    <TableCell className="px-5 py-4 font-medium">
-                      {goal.name}
-                    </TableCell>
+                    <TableCell className="font-medium">{goal.name}</TableCell>
                     <DateCell value={goal.start} />
                     <DateCell value={goal.end} />
                   </TableRow>
@@ -107,20 +95,14 @@ export function TemplatePreviewTable({ preview }: TemplatePreviewTableProps) {
       </section>
 
       <section className="space-y-2">
-        <h3 className="text-sm font-semibold">Work items</h3>
-        <div className="876-card w-full overflow-hidden">
+        <h3 className="text-small font-semibold">Work items</h3>
+        <div className="ds-card w-full overflow-hidden">
           <Table>
-            <TableHeader className="876-header-row">
+            <TableHeader>
               <TableRow>
-                <TableHead className="px-5 py-3.5 text-[0.8125rem] font-semibold">
-                  Work item
-                </TableHead>
-                <TableHead className="px-5 py-3.5 text-[0.8125rem] font-semibold">
-                  Start
-                </TableHead>
-                <TableHead className="px-5 py-3.5 text-[0.8125rem] font-semibold">
-                  Due
-                </TableHead>
+                <TableHead>Work item</TableHead>
+                <TableHead>Start</TableHead>
+                <TableHead>Due</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -128,7 +110,7 @@ export function TemplatePreviewTable({ preview }: TemplatePreviewTableProps) {
                 <TableRow>
                   <TableCell
                     colSpan={3}
-                    className="text-muted-foreground px-5 py-8 text-center"
+                    className="text-fg-muted py-8 text-center"
                   >
                     No work items
                   </TableCell>
@@ -136,9 +118,7 @@ export function TemplatePreviewTable({ preview }: TemplatePreviewTableProps) {
               ) : (
                 preview.workItems.map((item) => (
                   <TableRow key={item.ref} className="transition-colors">
-                    <TableCell className="px-5 py-4 font-medium">
-                      {item.title}
-                    </TableCell>
+                    <TableCell className="font-medium">{item.title}</TableCell>
                     <DateCell value={item.start} />
                     <DateCell value={item.due} />
                   </TableRow>

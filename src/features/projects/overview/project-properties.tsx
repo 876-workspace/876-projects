@@ -167,7 +167,7 @@ export function ProjectNameEditor({
 
   if (!canEdit)
     return (
-      <h1 className="text-fg min-w-0 text-xl font-medium break-words">
+      <h1 className="projects-page-title text-fg min-w-0 break-words">
         {project.name}
       </h1>
     )
@@ -227,7 +227,7 @@ export function ProjectNameEditor({
     )
   return (
     <div className="flex min-w-0 items-start gap-2">
-      <h1 className="text-fg min-w-0 text-xl font-medium break-words">
+      <h1 className="projects-page-title text-fg min-w-0 break-words">
         {project.name}
       </h1>
       <ProjectsButton

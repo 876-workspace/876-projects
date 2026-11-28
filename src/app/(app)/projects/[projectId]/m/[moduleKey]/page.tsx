@@ -11,12 +11,13 @@ import {
   requireAppAccess,
   requireProjectsContext,
 } from '@/lib/auth/require-projects-context'
+import { QuerySearchBar } from '@/components/patterns/query-search-bar'
 import { ProjectsRecordList } from '@/features/projects/components/record-list'
 import { ProjectsTableCard } from '@/design-system/data/projects-table-card'
 import { ProjectsPageHeader } from '@/design-system/layout/projects-page-header'
 import { ProjectsButton } from '@/design-system/primitives/projects-button'
-import { ProjectsInput } from '@/design-system/primitives/projects-input'
-import { ProjectsNativeSelect } from '@/design-system/primitives/projects-native-select'
+import { buildFilterHref } from '@/design-system/primitives/projects-filter-href'
+import { ProjectsFilterSelect } from '@/design-system/primitives/projects-filter-select'
 import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
 
 export async function generateMetadata({
@@ -29,7 +30,11 @@ export async function generateMetadata({
 
 type Props = {
   params: Promise<{ projectId: string; moduleKey: string }>
-  searchParams: Promise<{ status?: string; q?: string }>
+  searchParams: Promise<{
+    status?: string
+    q?: string
+    [key: string]: string | string[] | undefined
+  }>
 }
 
 export default async function ProjectModuleRecordsPage({
@@ -71,6 +76,7 @@ export default async function ProjectModuleRecordsPage({
   )
 
   const base = `/m/${encodeURIComponent(bundle.module.key)}`
+  const projectModuleBase = `/projects/${encodeURIComponent(decodedProjectId)}/m/${encodeURIComponent(bundle.module.key)}`
 
   return (
     <div className="projects-page">
@@ -95,35 +101,44 @@ export default async function ProjectModuleRecordsPage({
           </>
         }
       />
-      <form
-        method="get"
-        className="flex max-w-xl flex-wrap gap-2"
-        role="search"
-      >
-        <ProjectsInput
-          type="search"
-          name="q"
-          defaultValue={filters.q ?? ''}
+      <div className="flex flex-wrap items-center gap-2">
+        <QuerySearchBar
+          param="q"
           placeholder="Search records"
-          aria-label="Search records"
-          className="min-w-0 flex-1"
+          ariaLabel="Search records"
+          className="min-w-0 flex-1 sm:max-w-xs"
         />
-        <ProjectsNativeSelect
-          name="status"
-          defaultValue={filters.status ?? ''}
-          aria-label="Filter by status"
-        >
-          <option value="">All statuses</option>
-          {bundle.statuses.map((status) => (
-            <option key={status.key} value={status.key}>
-              {status.label}
-            </option>
-          ))}
-        </ProjectsNativeSelect>
-        <ProjectsButton type="submit" variant="secondary">
-          Filter
-        </ProjectsButton>
-      </form>
+        <ProjectsFilterSelect
+          paramKey="status"
+          defaultValue=""
+          value={filters.status ?? ''}
+          ariaLabel="Filter by status"
+          options={[
+            {
+              value: '',
+              label: 'All statuses',
+              href: buildFilterHref(
+                projectModuleBase,
+                filters,
+                'status',
+                '',
+                ''
+              ),
+            },
+            ...bundle.statuses.map((status) => ({
+              value: status.key,
+              label: status.label,
+              href: buildFilterHref(
+                projectModuleBase,
+                filters,
+                'status',
+                status.key,
+                ''
+              ),
+            })),
+          ]}
+        />
+      </div>
       {records.error ? (
         <ProjectsNotice
           title="Records could not be loaded"
@@ -131,8 +146,8 @@ export default async function ProjectModuleRecordsPage({
         />
       ) : null}
       <ProjectsTableCard
-        title={bundle.module.pluralName}
-        footer={`${(records.data?.data ?? []).length} records in this view`}
+        ariaLabel={bundle.module.pluralName}
+        footer={`${(records.data?.data ?? []).length} ${(records.data?.data ?? []).length === 1 ? 'record' : 'records'} in this view`}
       >
         <ProjectsRecordList
           records={(records.data?.data ?? []).map(toUiRecord)}

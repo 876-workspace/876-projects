@@ -1,4 +1,3 @@
-import { Badge } from '@/components/ui/components/badge'
 import {
   Table,
   TableBody,
@@ -23,8 +22,7 @@ export type CustomModuleListProps = {
   hrefBase: string
 }
 
-const LINK_CLASS =
-  'text-[0.8125rem] font-medium text-sky-600 hover:text-sky-700 dark:text-sky-400 dark:hover:text-sky-300'
+const LINK_CLASS = 'text-body font-medium text-fg hover:underline'
 
 const EMPTY_TITLE = 'No custom modules yet'
 
@@ -57,32 +55,22 @@ export function CustomModuleList({ modules, hrefBase }: CustomModuleListProps) {
           ))
         )}
       </MobileList>
-      <div className="876-card hidden w-full overflow-hidden sm:block">
+      <div className="ds-card hidden w-full overflow-hidden sm:block">
         <Table>
-          <TableHeader className="876-header-row">
+          <TableHeader>
             <TableRow>
-              <TableHead className="px-5 py-3.5 text-[0.8125rem] font-semibold">
-                Name
-              </TableHead>
-              <TableHead className="px-5 py-3.5 text-[0.8125rem] font-semibold">
-                Scope
-              </TableHead>
-              <TableHead className="px-5 py-3.5 text-[0.8125rem] font-semibold">
-                Fields
-              </TableHead>
-              <TableHead className="px-5 py-3.5 text-[0.8125rem] font-semibold">
-                Records
-              </TableHead>
-              <TableHead className="px-5 py-3.5 text-[0.8125rem] font-semibold">
-                Updated
-              </TableHead>
+              <TableHead>Name</TableHead>
+              <TableHead>Scope</TableHead>
+              <TableHead>Fields</TableHead>
+              <TableHead>Records</TableHead>
+              <TableHead>Updated</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
             {modules.length === 0 ? (
               <TableRow>
                 <TableCell colSpan={5} className="p-0">
-                  <p className="text-muted-foreground px-5 py-14 text-center text-sm">
+                  <p className="text-fg-muted px-5 py-10 text-center text-sm">
                     {EMPTY_TITLE}
                   </p>
                 </TableCell>
@@ -90,31 +78,29 @@ export function CustomModuleList({ modules, hrefBase }: CustomModuleListProps) {
             ) : (
               modules.map((module) => (
                 <TableRow key={module.id} className="transition-colors">
-                  <TableCell className="px-5 py-4">
+                  <TableCell>
                     <Link
                       className={LINK_CLASS}
                       href={moduleHref(hrefBase, module.id)}
                     >
                       {module.pluralName}
                     </Link>
-                    <p className="text-muted-foreground mt-0.5 font-mono text-xs">
+                    <p className="text-fg-muted mt-0.5 font-mono text-xs">
                       {module.key}
                     </p>
                   </TableCell>
-                  <TableCell className="px-5 py-4">
-                    <Badge variant="secondary">
-                      {formatScope(module.scope)}
-                    </Badge>
+                  <TableCell className="text-fg-muted text-small">
+                    {formatScope(module.scope)}
                   </TableCell>
-                  <TableCell className="px-5 py-4 tabular-nums">
+                  <TableCell className="tabular-nums">
                     {module.fieldCount}{' '}
                     {module.fieldCount === 1 ? 'field' : 'fields'}
                   </TableCell>
-                  <TableCell className="px-5 py-4 tabular-nums">
+                  <TableCell className="tabular-nums">
                     {module.recordCount}{' '}
                     {module.recordCount === 1 ? 'record' : 'records'}
                   </TableCell>
-                  <TableCell className="text-muted-foreground px-5 py-4 text-xs whitespace-nowrap">
+                  <TableCell className="text-fg-muted text-caption whitespace-nowrap">
                     {formatDay(module.updatedAt)}
                   </TableCell>
                 </TableRow>

@@ -27,7 +27,7 @@ export type BadgeTone =
   'neutral' | 'info' | 'success' | 'warning' | 'danger' | 'purple'
 
 export type BadgeProps = ComponentPropsWithRef<'span'> & {
-  /** neutral: gray, the default · info: blue, running · success: green, done · warning: orange, needs you · danger: red, failed · purple: a kind, like Beta */
+  /** neutral: slate, the default · info: blue, running · success: green, done · warning: amber, needs you · danger: pink, failed · purple: violet */
   tone?: BadgeTone
   /** sm: 20px high, 11px text · md: 22px high, 12px text */
   size?: 'sm' | 'md'
@@ -153,19 +153,19 @@ const STROKE = 2
 const css = /* css */ `
 /* Colors as variables – override them on .ui-bdg (see Theming in the docs) */
 .ui-bdg {
-  --ui-bdg-neutral-bg: var(--projects-surface-subtle);
-  --ui-bdg-neutral-fg: var(--projects-fg-muted);
-  --ui-bdg-neutral-dot: var(--projects-fg-subtle);
-  --ui-bdg-info-bg: var(--projects-info-soft);
-  --ui-bdg-info-fg: var(--projects-info);
-  --ui-bdg-success-bg: var(--projects-positive-soft);
-  --ui-bdg-success-fg: var(--projects-positive);
-  --ui-bdg-warning-bg: var(--projects-warning-soft);
-  --ui-bdg-warning-fg: var(--projects-warning-fg);
-  --ui-bdg-danger-bg: var(--projects-negative-soft);
-  --ui-bdg-danger-fg: var(--projects-negative);
-  --ui-bdg-purple-bg: var(--projects-info-soft);
-  --ui-bdg-purple-fg: var(--projects-info);
+  --ui-bdg-neutral-bg: var(--projects-slate-soft);
+  --ui-bdg-neutral-fg: var(--projects-slate-fg);
+  --ui-bdg-neutral-dot: var(--projects-slate);
+  --ui-bdg-info-bg: var(--projects-blue-soft);
+  --ui-bdg-info-fg: var(--projects-blue-fg);
+  --ui-bdg-success-bg: var(--projects-green-soft);
+  --ui-bdg-success-fg: var(--projects-green-fg);
+  --ui-bdg-warning-bg: var(--projects-amber-soft);
+  --ui-bdg-warning-fg: var(--projects-amber-fg);
+  --ui-bdg-danger-bg: var(--projects-pink-soft);
+  --ui-bdg-danger-fg: var(--projects-pink-fg);
+  --ui-bdg-purple-bg: var(--projects-violet-soft);
+  --ui-bdg-purple-fg: var(--projects-violet-fg);
 
   --bg: var(--ui-bdg-neutral-bg);
   --fg: var(--ui-bdg-neutral-fg);

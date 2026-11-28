@@ -40,6 +40,7 @@ import {
 import { formatDate } from './format-date.js'
 import { isProjectStatus } from './status-options.js'
 import {
+  formatProjectHealth,
   formatProjectStatus,
   ProjectHealthBadge,
   ProjectStatusBadge,
@@ -95,45 +96,68 @@ function RowLink({ href, label }: { href: string; label: string }) {
 export function ProjectTableRow({
   project,
   projectsHref,
+  showStatus = true,
+  showHealth = true,
 }: {
   project: Project
   projectsHref: string
+  showStatus?: boolean
+  showHealth?: boolean
 }) {
   return (
     <TableRow className="transition-colors">
-      <TableCell className="relative px-5 py-4">
+      <TableCell className="relative">
         <RowLink
           href={`${projectsHref}/${project.id}`}
           label={`View project ${project.name}`}
         />
         <div className="min-w-0">
-          <span className="text-[0.8125rem] font-medium text-sky-600 hover:text-sky-700 dark:text-sky-400 dark:hover:text-sky-300">
+          <span className="text-fg text-body font-medium hover:underline">
             {project.name}
           </span>
           {project.description ? (
-            <p className="text-muted-foreground max-w-md truncate text-xs">
+            <p className="text-fg-muted text-caption max-w-md truncate">
               {project.description}
             </p>
           ) : null}
         </div>
       </TableCell>
-      <TableCell className="px-5 py-4 font-mono text-xs font-semibold">
+      <TableCell className="text-fg-muted font-mono text-xs">
         {project.key}
       </TableCell>
-      <TableCell className="text-muted-foreground px-5 py-4 text-[0.8125rem]">
+      <TableCell className="text-fg-muted text-small">
         {project.leadUserId ? (
           <span className="font-mono text-xs">{project.leadUserId}</span>
         ) : (
-          <span className="text-muted-foreground/60">—</span>
+          <span className="text-fg-subtle">—</span>
         )}
       </TableCell>
-      <TableCell className="px-5 py-4">
-        <ProjectStatusBadge status={project.status} />
-      </TableCell>
-      <TableCell className="px-5 py-4">
-        <ProjectHealthBadge health={project.health} />
-      </TableCell>
-      <TableCell className="text-muted-foreground px-5 py-4 text-xs whitespace-nowrap">
+      {showStatus ? (
+        <TableCell>
+          {project.status === 'active' ? (
+            <span className="text-fg-muted text-small">
+              {formatProjectStatus(project.status)}
+            </span>
+          ) : (
+            <ProjectStatusBadge status={project.status} />
+          )}
+        </TableCell>
+      ) : null}
+      {showHealth ? (
+        <TableCell>
+          {project.health === 'on-track' || project.health === 'no-signal' ? (
+            <span className="text-fg-muted text-small">
+              {formatProjectHealth(project.health)}
+            </span>
+          ) : (
+            <ProjectHealthBadge
+              health={project.health}
+              variant={project.status === 'active' ? 'pill' : 'dot'}
+            />
+          )}
+        </TableCell>
+      ) : null}
+      <TableCell className="text-fg-muted text-caption whitespace-nowrap tabular-nums">
         {formatDate(project.targetDate)}
       </TableCell>
     </TableRow>
@@ -146,6 +170,20 @@ export function ProjectsTable({
   newProjectHref,
   emptyState,
 }: ProjectsTableProps) {
+  const uniqueStatuses = new Set(projects.map((p) => p.status))
+  const uniqueHealths = new Set(projects.map((p) => p.health))
+  const foldStatus = projects.length >= 2 && uniqueStatuses.size === 1
+  const foldHealth = projects.length >= 2 && uniqueHealths.size === 1
+  const colSpan = 4 + (foldStatus ? 0 : 1) + (foldHealth ? 0 : 1)
+  const foldedNotes = [
+    foldStatus
+      ? `All ${formatProjectStatus(projects[0]!.status).toLowerCase()}`
+      : null,
+    foldHealth
+      ? `All ${formatProjectHealth(projects[0]!.health).toLowerCase()}`
+      : null,
+  ].filter(Boolean)
+
   return (
     <>
       <MobileList>
@@ -161,36 +199,29 @@ export function ProjectsTable({
           ))
         )}
       </MobileList>
-      <div className="876-card hidden w-full overflow-hidden sm:block">
+      <div className="ds-card hidden w-full overflow-hidden sm:block">
+        {foldedNotes.length > 0 ? (
+          <p className="text-fg-muted text-caption border-divider border-b px-4 py-2">
+            {foldedNotes.join(' · ')}
+          </p>
+        ) : null}
         <Table>
-          <TableHeader className="876-header-row">
+          <TableHeader>
             <TableRow>
-              <TableHead className="px-5 py-3.5 text-[0.8125rem] font-semibold">
-                Project
-              </TableHead>
-              <TableHead className="px-5 py-3.5 text-[0.8125rem] font-semibold">
-                Key
-              </TableHead>
-              <TableHead className="px-5 py-3.5 text-[0.8125rem] font-semibold">
-                Lead
-              </TableHead>
-              <TableHead className="px-5 py-3.5 text-[0.8125rem] font-semibold">
-                Status
-              </TableHead>
-              <TableHead className="px-5 py-3.5 text-[0.8125rem] font-semibold">
-                Health
-              </TableHead>
-              <TableHead className="px-5 py-3.5 text-[0.8125rem] font-semibold">
-                Target Date
-              </TableHead>
+              <TableHead>Project</TableHead>
+              <TableHead>Key</TableHead>
+              <TableHead>Lead</TableHead>
+              {!foldStatus ? <TableHead>Status</TableHead> : null}
+              {!foldHealth ? <TableHead>Health</TableHead> : null}
+              <TableHead>Target Date</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
             {projects.length === 0 ? (
               <TableRow>
-                <TableCell colSpan={6} className="p-0">
+                <TableCell colSpan={colSpan} className="p-0">
                   {emptyState ?? (
-                    <Empty className="py-14">
+                    <Empty className="py-10">
                       <EmptyHeader>
                         <EmptyMedia variant="icon">
                           <Folder className="size-6" />
@@ -202,7 +233,7 @@ export function ProjectsTable({
                           <Link
                             href={newProjectHref}
                             className={buttonVariants({
-                              variant: 'info',
+                              variant: 'default',
                               size: 'sm',
                             })}
                           >
@@ -221,6 +252,8 @@ export function ProjectsTable({
                   key={project.id}
                   project={project}
                   projectsHref={projectsHref}
+                  showStatus={!foldStatus}
+                  showHealth={!foldHealth}
                 />
               ))
             )}

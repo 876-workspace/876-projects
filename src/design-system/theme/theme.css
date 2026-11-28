@@ -1,93 +1,192 @@
 /* ─────────────────────────────────────────────────────────────────────────
-   Projects design system: Tailwind v4 token map. Utility names stay short
-   (bg-canvas, text-fg-muted, rounded-card, text-display, ...) and every one
-   resolves to a namespaced --projects-* runtime var from tokens.css, so a
-   future utility rename never has to touch values and values never leak
-   onto shared 876 names.
+   Projects design system: Tailwind v4 token map (the 876 apps theme).
+   Utility names stay short (bg-frame, bg-panel, text-fg-muted, bg-blue-soft,
+   text-pink-fg, bg-accent-solid, rounded-icon, ...) and every one resolves
+   to a namespaced --projects-* runtime var from tokens.css.
 
-   Deliberately NOT translated from upstream: `darkMode: ['selector',
-   '[data-theme=...]']`. The shared `dark:` variant stays `.dark`-based so
-   existing components keep working; Projects dark values resolve through
-   the vars whatever the trigger.
+   Existing Projects utility names (bg-canvas, bg-card, bg-surface,
+   text-fg-subtle, bg-primary, rounded-tile, ...) remain mapped alongside
+   the 876 apps theme names.
    ───────────────────────────────────────────────────────────────────────── */
 @theme inline {
+  /* surfaces */
+  --color-frame: var(--projects-frame);
   --color-canvas: var(--projects-canvas);
   --color-shell: var(--projects-shell);
+  --color-panel: var(--projects-card);
   --color-card: var(--projects-card);
+  --color-raised: var(--projects-raised);
   --color-surface: var(--projects-surface);
   --color-surface-2: var(--projects-surface-subtle);
   --color-sunken: var(--projects-sunken);
-  --color-hover: var(--projects-hover);
+  --color-filled: var(--projects-secondary);
+  --color-filled-hover: var(--projects-secondary-hover);
   --color-secondary: var(--projects-secondary);
   --color-secondary-hover: var(--projects-secondary-hover);
+  --color-track: var(--projects-track);
+  --color-hover: var(--projects-hover);
+  --color-scrim: var(--projects-scrim);
   --color-overlay: var(--projects-overlay);
-  --color-fg-body: var(--projects-fg-body);
+
+  /* lines */
   --color-line: var(--projects-border);
   --color-line-strong: var(--projects-border-strong);
+  --color-divider: var(--projects-divider);
+
+  /* text */
   --color-fg: var(--projects-fg);
+  --color-fg-body: var(--projects-fg-body);
   --color-fg-muted: var(--projects-fg-muted);
   --color-fg-subtle: var(--projects-fg-subtle);
+  --color-fg-faint: var(--projects-fg-faint);
   --color-fg-inverse: var(--projects-fg-inverse);
+
+  /* actions */
+  --color-action: var(--projects-primary);
+  --color-action-hover: var(--projects-primary-hover);
+  --color-action-fg: var(--projects-primary-fg);
   --color-primary: var(--projects-primary);
   --color-primary-fg: var(--projects-primary-fg);
-  --color-bad: var(--projects-negative);
-  --color-bad-soft: var(--projects-negative-soft);
-  --color-good: var(--projects-positive);
-  --color-good-soft: var(--projects-positive-soft);
-  --color-info: var(--projects-info);
-  --color-info-soft: var(--projects-info-soft);
-  --color-warn: var(--projects-warning);
-  --color-warn-soft: var(--projects-warning-soft);
-  --color-warn-fg: var(--projects-warning-fg);
 
+  /* the one accent: focus, selection, switches, checkboxes, radios, links.
+     Named accent-solid because shadcn already owns bg-accent (hover). */
+  --color-accent-solid: var(--projects-accent);
+  --color-accent-hover: var(--projects-accent-hover);
+  --color-accent-fg: var(--projects-accent-fg);
+  --color-accent-soft: var(--projects-accent-soft);
+  --color-accent-line: var(--projects-accent-line);
+  --color-on-accent: var(--projects-on-accent);
+
+  /* the seven app tones */
+  --color-blue: var(--projects-blue);
+  --color-blue-fg: var(--projects-blue-fg);
+  --color-blue-soft: var(--projects-blue-soft);
+  --color-blue-line: var(--projects-blue-line);
+  --color-blue-tint: var(--projects-blue-tint);
+  --color-violet: var(--projects-violet);
+  --color-violet-fg: var(--projects-violet-fg);
+  --color-violet-soft: var(--projects-violet-soft);
+  --color-violet-line: var(--projects-violet-line);
+  --color-violet-tint: var(--projects-violet-tint);
+  --color-pink: var(--projects-pink);
+  --color-pink-fg: var(--projects-pink-fg);
+  --color-pink-soft: var(--projects-pink-soft);
+  --color-pink-line: var(--projects-pink-line);
+  --color-pink-tint: var(--projects-pink-tint);
+  --color-green: var(--projects-green);
+  --color-green-fg: var(--projects-green-fg);
+  --color-green-soft: var(--projects-green-soft);
+  --color-green-line: var(--projects-green-line);
+  --color-green-tint: var(--projects-green-tint);
+  --color-amber: var(--projects-amber);
+  --color-amber-fg: var(--projects-amber-fg);
+  --color-amber-soft: var(--projects-amber-soft);
+  --color-amber-line: var(--projects-amber-line);
+  --color-amber-tint: var(--projects-amber-tint);
+  --color-teal: var(--projects-teal);
+  --color-teal-fg: var(--projects-teal-fg);
+  --color-teal-soft: var(--projects-teal-soft);
+  --color-teal-line: var(--projects-teal-line);
+  --color-teal-tint: var(--projects-teal-tint);
+  --color-slate: var(--projects-slate);
+  --color-slate-fg: var(--projects-slate-fg);
+  --color-slate-soft: var(--projects-slate-soft);
+  --color-slate-line: var(--projects-slate-line);
+  --color-slate-tint: var(--projects-slate-tint);
+  --color-on-tone: var(--projects-on-tone);
+
+  /* semantic */
+  --color-bad: var(--projects-negative);
+  --color-bad-fg: var(--projects-negative-fg);
+  --color-bad-soft: var(--projects-negative-soft);
+  --color-bad-line: var(--projects-negative-line);
+  --color-bad-tint: var(--projects-negative-tint);
+  --color-good: var(--projects-positive);
+  --color-good-fg: var(--projects-positive-fg);
+  --color-good-soft: var(--projects-positive-soft);
+  --color-good-line: var(--projects-positive-line);
+  --color-good-tint: var(--projects-positive-tint);
+  --color-data: var(--projects-info);
+  --color-data-fg: var(--projects-info-fg);
+  --color-data-soft: var(--projects-info-soft);
+  --color-data-line: var(--projects-info-line);
+  --color-data-tint: var(--projects-info-tint);
+  --color-info: var(--projects-info);
+  --color-info-fg: var(--projects-info-fg);
+  --color-info-soft: var(--projects-info-soft);
+  --color-info-line: var(--projects-info-line);
+  --color-info-tint: var(--projects-info-tint);
+  --color-warn: var(--projects-warning);
+  --color-warn-fg: var(--projects-warning-fg);
+  --color-warn-soft: var(--projects-warning-soft);
+  --color-warn-line: var(--projects-warning-border);
+  --color-warn-tint: var(--projects-warning-tint);
+
+  /* shape */
+  --radius-modal: var(--projects-radius-modal);
   --radius-card: var(--projects-radius-card);
   --radius-panel: var(--projects-radius-panel);
   --radius-control: var(--projects-radius-control);
-  --radius-sm: var(--projects-radius-sm);
-  --radius-pill: var(--projects-radius-pill);
+  --radius-row: var(--projects-radius-row);
   --radius-tile: var(--projects-radius-tile);
-  --spacing-card: var(--projects-card-padding);
+  --radius-sm: var(--projects-radius-sm);
+  --radius-icon: var(--projects-radius-icon);
+  --radius-pill: var(--projects-radius-pill);
 
+  /* elevation */
+  --shadow-card: var(--projects-shadow-card);
+  --shadow-control: var(--projects-shadow-control);
   --shadow-sm: var(--projects-shadow-sm);
   --shadow-raised: var(--projects-shadow-raised);
+  --shadow-action: var(--projects-shadow-primary);
   --shadow-primary: var(--projects-shadow-primary);
   --shadow-pop: var(--projects-shadow-pop);
   --shadow-modal: var(--projects-shadow-modal);
+  --shadow-dock: var(--projects-shadow-dock);
 
+  /* spacing */
+  --spacing-control-lg: var(--projects-control-lg);
+  --spacing-control: var(--projects-control);
+  --spacing-control-sm: var(--projects-control-sm);
+  --spacing-control-xs: var(--projects-control-xs);
+  --spacing-card: var(--projects-card-padding);
+  --spacing-list-row: var(--projects-list-row);
+  --spacing-list-icon: var(--projects-list-icon);
+  --container-page: var(--projects-page-max);
+
+  /* typography */
   --font-sans: var(--projects-font-sans);
+  --font-heading: var(--projects-font-sans);
 
-  /* One scale. Page titles use .projects-page-title (fluid 28→40px);
-     display is the hero metric (28.9% in the reference). */
-  --text-display: 56px;
-  --text-display--line-height: 1;
-  --text-display--letter-spacing: -0.045em;
+  --text-display: var(--projects-text-display);
+  --text-display--line-height: 1.02;
+  --text-display--letter-spacing: var(--projects-tracking-display);
   --text-display--font-weight: 400;
 
   --text-title: var(--projects-text-title);
   --text-title--line-height: 1.08;
-  --text-title--letter-spacing: -0.035em;
-  --text-title--font-weight: 400;
+  --text-title--letter-spacing: var(--projects-tracking-title);
+  --text-title--font-weight: var(--projects-title-weight);
 
-  --text-stat: 24px;
+  --text-stat: var(--projects-text-stat);
   --text-stat--line-height: 1.15;
-  --text-stat--letter-spacing: -0.02em;
+  --text-stat--letter-spacing: var(--projects-tracking-title);
   --text-stat--font-weight: 400;
 
-  --text-heading: var(--projects-text-card-title);
+  --text-heading: var(--projects-text-heading);
   --text-heading--line-height: 1.3;
-  --text-heading--letter-spacing: -0.015em;
-  --text-heading--font-weight: 500;
+  --text-heading--letter-spacing: var(--projects-tracking-heading);
+  --text-heading--font-weight: var(--projects-heading-weight);
 
   --text-body: var(--projects-text-body);
-  --text-body--line-height: 1.4;
+  --text-body--line-height: 1.45;
 
-  --text-caption: var(--projects-text-micro);
-  --text-caption--line-height: 1.35;
   --text-small: var(--projects-text-small);
   --text-small--line-height: 1.4;
+
+  --text-caption: var(--projects-text-caption);
+  --text-caption--line-height: 1.35;
+
   --text-tiny: var(--projects-text-tiny);
   --text-tiny--line-height: 1.35;
-
-  --spacing-control: var(--projects-control-height);
-  --spacing-control-sm: var(--projects-control-height-sm);
 }

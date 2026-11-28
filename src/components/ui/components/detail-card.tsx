@@ -26,7 +26,7 @@ import { isRouteTabActive, type RouteTabItem } from './route-tabs.js'
  *   <DetailCardHeader
  *     icon={<CustomerAvatar name={customer.name} />}
  *     title={customer.name}
- *     meta={<Badge variant="success">Active</Badge>}
+ *     meta={<Badge tone="positive">Active</Badge>}
  *     subtitle={
  *       <DetailCardMeta>
  *         <DetailCardMetaItem icon={<Mail />} href={`mailto:${customer.email}`}>
@@ -76,8 +76,8 @@ function DetailCard({ presentation, className, ...props }: DetailCardProps) {
             // mechanics without the card chrome — edge to edge, square, and
             // shadowless, so it reads as the page's workspace rather than a
             // floating scrollable card.
-            'bg-876-surface min-h-0'
-          : '876-card overflow-hidden',
+            'bg-panel min-h-0'
+          : 'ds-card overflow-hidden',
         'motion-safe:animate-in motion-safe:fade-in motion-safe:slide-in-from-right-4 motion-safe:duration-300 motion-safe:ease-out',
         className
       )}

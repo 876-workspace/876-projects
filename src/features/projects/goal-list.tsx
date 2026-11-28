@@ -1,7 +1,7 @@
 import type { GoalDetail, Project } from '@876/projects/contracts'
-import { Badge } from '@/components/ui/components/badge'
 import Link from 'next/link'
 
+import { StatusChip } from '@/design-system/data/status-dot'
 import { formatDate } from './format-date.js'
 import {
   avatarTone,
@@ -18,9 +18,11 @@ export type GoalListProps = {
 }
 
 function statusBadge(status: string) {
-  if (status === 'completed') return <Badge variant="success">Completed</Badge>
-  if (status === 'canceled') return <Badge variant="secondary">Canceled</Badge>
-  return <Badge variant="info">Open</Badge>
+  if (status === 'completed')
+    return <StatusChip tone="positive">Completed</StatusChip>
+  if (status === 'canceled')
+    return <StatusChip tone="neutral">Canceled</StatusChip>
+  return <StatusChip tone="info">Open</StatusChip>
 }
 
 function GoalCell({
@@ -66,7 +68,7 @@ export function GoalList({
         <MobileList>
           <MobileListEmpty>No goals yet.</MobileListEmpty>
         </MobileList>
-        <div className="876-card text-muted-foreground hidden px-5 py-10 text-center text-sm sm:block">
+        <div className="ds-card text-fg-muted hidden px-5 py-10 text-center text-sm sm:block">
           No goals yet.
         </div>
       </>
@@ -86,49 +88,53 @@ export function GoalList({
           />
         ))}
       </MobileList>
-      <div className="876-card hidden overflow-hidden sm:block">
-        <div className="overflow-x-auto">
-          <table className="w-full text-sm">
-            <thead className="bg-muted/40 text-muted-foreground text-left text-xs">
+      <div className="ds-card hidden overflow-hidden sm:block">
+        <div className="ds-table-wrap">
+          <table className="ds-table">
+            <thead>
               <tr>
-                <th className="px-4 py-3 font-medium">Goal</th>
-                <th className="px-4 py-3 font-medium">Project</th>
-                <th className="px-4 py-3 font-medium">Status</th>
-                <th className="px-4 py-3 font-medium">Owner</th>
-                <th className="px-4 py-3 font-medium">Target</th>
+                <th>Goal</th>
+                <th>Project</th>
+                <th>Status</th>
+                <th>Owner</th>
+                <th>Target</th>
               </tr>
             </thead>
-            <tbody className="divide-border divide-y">
+            <tbody>
               {goals.map((goal) => (
                 <tr key={goal.id}>
-                  <td className="px-4 py-3">
+                  <td>
                     <Link
                       href={`${goalsHref}/${encodeURIComponent(goal.id)}`}
-                      className="font-medium hover:underline"
+                      className="text-fg font-medium hover:underline"
                     >
                       {goal.name}
                     </Link>
                     {goal.summary ? (
-                      <div className="text-muted-foreground mt-0.5 line-clamp-1 text-xs">
+                      <div className="text-fg-muted mt-0.5 line-clamp-1 text-xs">
                         {goal.summary}
                       </div>
                     ) : null}
-                    <div className="text-muted-foreground mt-0.5 font-mono text-xs">
+                    <div className="text-fg-muted mt-0.5 font-mono text-xs">
                       {goal.key}
                     </div>
                   </td>
-                  <td className="px-4 py-3">
-                    {projectNames.get(goal.projectId) ??
-                      goal.projectId}
+                  <td className="text-fg-body">
+                    {projectNames.get(goal.projectId) ?? goal.projectId}
                   </td>
-                  <td className="px-4 py-3">{statusBadge(goal.status)}</td>
-                  <td className="px-4 py-3">
+                  <td>
+                    {goal.status === 'open' ? (
+                      <span className="text-fg-muted text-small">Open</span>
+                    ) : (
+                      statusBadge(goal.status)
+                    )}
+                  </td>
+                  <td className="text-fg-body">
                     {goal.ownerUserId
-                      ? (ownerLabels[goal.ownerUserId] ??
-                        goal.ownerUserId)
+                      ? (ownerLabels[goal.ownerUserId] ?? goal.ownerUserId)
                       : 'Unassigned'}
                   </td>
-                  <td className="px-4 py-3">
+                  <td className="text-fg-muted tabular-nums">
                     {formatDate(goal.targetDate)}
                   </td>
                 </tr>

@@ -5,11 +5,14 @@ import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { useState } from 'react'
 
+import { DetailHero } from '@/components/patterns/detail/detail-hero'
+import { RefreshCw } from '@/components/ui/icons'
 import { formatDate } from '@/features/projects/format-date'
 import { cyclesClient } from '@/lib/client/cycles'
+import { IconTile } from '@/design-system/primitives/icon-tile'
 import { ProjectsButton } from '@/design-system/primitives/projects-button'
 import { ProjectsCard } from '@/design-system/primitives/projects-card'
-import { StatusDot } from '@/design-system/data/status-dot'
+import { StatusChip } from '@/design-system/data/status-dot'
 
 export function CycleHeader({
   cycle,
@@ -38,45 +41,62 @@ export function CycleHeader({
   }
 
   return (
-    <header className="flex flex-col gap-3">
-      <p className="projects-eyebrow">
-        <Link href="/cycles" className="hover:text-fg">
-          Cycles
-        </Link>
-      </p>
-      <div className="flex flex-wrap items-center gap-3">
-        <h1 className="projects-page-title">{cycle.name}</h1>
-        <StatusDot
-          tone={
-            cycle.status === 'completed'
-              ? 'positive'
-              : cycle.status === 'active'
-                ? 'info'
-                : 'neutral'
-          }
-        >
-          {cycle.status}
-        </StatusDot>
-        {canEdit ? (
-          <div className="ml-auto flex gap-2">
-            <ProjectsButton
-              variant="secondary"
-              onClick={() =>
-                router.push(`/cycles/${encodeURIComponent(cycle.id)}/edit`)
-              }
-            >
-              Edit
-            </ProjectsButton>
-            <ProjectsButton
-              variant="secondary"
-              onClick={removeCycle}
-              disabled={pending}
-            >
-              Delete
-            </ProjectsButton>
-          </div>
-        ) : null}
-      </div>
+    <div className="flex flex-col gap-3">
+      <DetailHero
+        responsive
+        iconDesktop="hide"
+        icon={
+          <IconTile tone="violet" variant="solid" size="xl">
+            <RefreshCw aria-hidden="true" />
+          </IconTile>
+        }
+        eyebrow={
+          <Link href="/cycles" className="hover:text-fg">
+            Cycles
+          </Link>
+        }
+        title={cycle.name}
+        status={
+          <StatusChip
+            tone={
+              cycle.status === 'completed'
+                ? 'positive'
+                : cycle.status === 'active'
+                  ? 'info'
+                  : 'neutral'
+            }
+          >
+            <span className="capitalize">{cycle.status}</span>
+          </StatusChip>
+        }
+        description={cycle.focus ?? undefined}
+        facts={[
+          projectName,
+          `${formatDate(cycle.startsAt)} → ${formatDate(cycle.endsAt)}`,
+          `${cycle.progress.completed}/${cycle.progress.total}`,
+        ]}
+        actions={
+          canEdit ? (
+            <>
+              <ProjectsButton
+                variant="secondary"
+                onClick={() =>
+                  router.push(`/cycles/${encodeURIComponent(cycle.id)}/edit`)
+                }
+              >
+                Edit
+              </ProjectsButton>
+              <ProjectsButton
+                variant="secondary"
+                onClick={removeCycle}
+                disabled={pending}
+              >
+                Delete
+              </ProjectsButton>
+            </>
+          ) : undefined
+        }
+      />
       <ProjectsCard>
         <dl className="text-small grid gap-4 sm:grid-cols-2">
           <div>
@@ -112,6 +132,6 @@ export function CycleHeader({
           </div>
         ) : null}
       </ProjectsCard>
-    </header>
+    </div>
   )
 }

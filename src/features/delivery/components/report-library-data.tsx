@@ -10,6 +10,7 @@ import {
   ProjectsTable,
   ProjectsTableEmpty,
 } from '@/design-system/data/projects-table'
+import { ProjectsPagination } from '@/design-system/data/projects-pagination'
 import { ProjectsTableRow } from '@/design-system/data/projects-table-row'
 import { StatusChip } from '@/design-system/data/status-dot'
 
@@ -42,112 +43,128 @@ export async function ReportLibraryData({
         description={result.error.message}
       />
     )
+  const rows = result.data.data
+  const uniqueKinds = new Set(rows.map((r) => r.kind))
+  const foldKind = rows.length >= 2 && uniqueKinds.size === 1
+  const columns = [
+    { key: 'report', header: 'Report' },
+    ...(!foldKind ? [{ key: 'kind', header: 'Kind' }] : []),
+    { key: 'status', header: 'Status' },
+    { key: 'result', header: 'Result' },
+    { key: 'agent', header: 'Agent' },
+    { key: 'submitted', header: 'Submitted' },
+  ]
+  const previousHref = raw.startingAfter ? reportLibraryHref(raw) : null
+  const nextHref =
+    result.data.has_more && rows.at(-1)
+      ? reportLibraryHref(raw, rows.at(-1)!.id)
+      : null
+
   return (
-    <div className="flex flex-col gap-5">
-      <p className="text-fg-muted text-small">
-        Newest submissions first · {result.data.data.length} reports on this
-        page
+    <div className="flex flex-col gap-3">
+      <p className="text-fg-muted text-caption px-4 pt-3">
+        Newest submissions first
+        {foldKind && rows[0] ? ` · All ${rows[0].kind}` : ''}
       </p>
-      <ProjectsTable
-        caption="Run reports"
-        columns={[
-          { key: 'report', header: 'Report' },
-          { key: 'kind', header: 'Kind' },
-          { key: 'status', header: 'Status' },
-          { key: 'result', header: 'Result' },
-          { key: 'agent', header: 'Agent' },
-          { key: 'submitted', header: 'Submitted' },
-        ]}
-      >
-        {!result.data.data.length ? (
+      <ProjectsTable caption="Run reports" columns={columns}>
+        {!rows.length ? (
           <ProjectsTableEmpty
-            colSpan={6}
+            colSpan={columns.length}
             title="No reports match these filters"
           />
         ) : null}
-        {result.data.data.map((report) => (
-          <ProjectsTableRow
-            key={report.id}
-            href={`/reports/runs/${report.id}`}
-          >
-            <td>
-              <Link
-                className={`${linkClass} text-fg text-body font-medium no-underline hover:underline`}
-                href={`/reports/runs/${report.id}`}
-              >
-                {report.title}
-              </Link>
-              <p className="text-fg-muted text-caption mt-1">
-                <Link
-                  className={linkClass}
-                  href={`/issues/${report.issueIdentifier}`}
-                >
-                  {report.issueIdentifier}
-                </Link>{' '}
-                ·{' '}
-                <Link
-                  className={linkClass}
-                  href={`/runs/${report.runId}`}
-                >
-                  {report.runNumber > 1
-                    ? `Attempt ${report.runNumber}`
-                    : 'Run'}
-                </Link>{' '}
-                · {report.projectKey}
-              </p>
-              <p className="text-fg-muted text-caption mt-1 max-w-prose truncate">
-                {report.summary}
-              </p>
-            </td>
-            <td className="capitalize">{report.kind}</td>
-            <td>
-              <StatusChip
-                tone={
-                  report.status === 'final'
-                    ? 'positive'
-                    : report.status === 'partial'
-                      ? 'warning'
-                      : 'neutral'
-                }
-              >
-                {report.status}
-              </StatusChip>
-            </td>
-            <td>{report.result ?? '—'}</td>
-            <td className="text-small">
-              {resolveExecutionAttribution(report).model.name} ·{' '}
-              {resolveExecutionAttribution(report).harness.name} · {report.role}
-            </td>
-            <td
-              className="projects-numeric"
-              title={new Date(report.submittedAt * 1000).toISOString()}
+        {rows.map((report) => {
+          const isResultException = report.result === 'partial'
+          return (
+            <ProjectsTableRow
+              key={report.id}
+              href={`/reports/runs/${report.id}`}
             >
-              {new Date(report.submittedAt * 1000).toLocaleDateString('en-GB', {
-                timeZone: 'UTC',
-              })}
-            </td>
-          </ProjectsTableRow>
-        ))}
+              <td>
+                <Link
+                  className={`${linkClass} text-fg text-body font-medium no-underline hover:underline`}
+                  href={`/reports/runs/${report.id}`}
+                >
+                  {report.title}
+                </Link>
+                <p className="text-fg-muted text-caption mt-1">
+                  <Link
+                    className={linkClass}
+                    href={`/issues/${report.issueIdentifier}`}
+                  >
+                    {report.issueIdentifier}
+                  </Link>{' '}
+                  ·{' '}
+                  <Link className={linkClass} href={`/runs/${report.runId}`}>
+                    {report.runNumber > 1
+                      ? `Attempt ${report.runNumber}`
+                      : 'Run'}
+                  </Link>{' '}
+                  · {report.projectKey}
+                </p>
+                <p className="text-fg-muted text-caption mt-1 max-w-prose truncate">
+                  {report.summary}
+                </p>
+              </td>
+              {!foldKind ? (
+                <td className="text-fg-muted text-small capitalize">
+                  {report.kind}
+                </td>
+              ) : null}
+              <td>
+                {report.status === 'final' || isResultException ? (
+                  <span className="text-fg-muted text-small capitalize">
+                    {report.status}
+                  </span>
+                ) : (
+                  <StatusChip
+                    hideNormalOnPhone
+                    tone={report.status === 'partial' ? 'warning' : 'neutral'}
+                  >
+                    {report.status}
+                  </StatusChip>
+                )}
+              </td>
+              <td>
+                {isResultException ? (
+                  <StatusChip tone="warning">{report.result}</StatusChip>
+                ) : (
+                  <span className="text-fg-muted text-small">
+                    {report.result ?? '—'}
+                  </span>
+                )}
+              </td>
+              <td className="text-fg-muted text-small">
+                {resolveExecutionAttribution(report).model.name} ·{' '}
+                {resolveExecutionAttribution(report).harness.name} ·{' '}
+                {report.role}
+              </td>
+              <td
+                className="projects-numeric text-fg-muted"
+                title={new Date(report.submittedAt * 1000).toISOString()}
+              >
+                {new Date(report.submittedAt * 1000).toLocaleDateString(
+                  'en-GB',
+                  {
+                    timeZone: 'UTC',
+                  }
+                )}
+              </td>
+            </ProjectsTableRow>
+          )
+        })}
       </ProjectsTable>
-      <nav
-        aria-label="Report library pagination"
-        className="projects-table-card-footer"
-      >
-        <span>{result.data.data.length} reports on this page</span>
-        {raw.startingAfter ? (
-          <Link className={linkClass} href={reportLibraryHref(raw)}>
-            Newest reports
-          </Link>
-        ) : null}
-        {result.data.has_more && result.data.data.at(-1) ? (
-          <Link
-            className={linkClass}
-            href={reportLibraryHref(raw, result.data.data.at(-1)!.id)}
-          >
-            Older reports
-          </Link>
-        ) : null}
-      </nav>
+      <div className="projects-table-card-footer">
+        <ProjectsPagination
+          className="w-full"
+          ariaLabel="Report library pagination"
+          countLabel={`${rows.length} ${rows.length === 1 ? 'report' : 'reports'} on this page`}
+          previousHref={previousHref}
+          nextHref={nextHref}
+          previousLabel="Newest reports"
+          nextLabel="Older reports"
+        />
+      </div>
     </div>
   )
 }

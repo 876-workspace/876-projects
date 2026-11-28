@@ -45,7 +45,7 @@ function PageTitle({ className, ...props }: React.ComponentProps<'h1'>) {
   return (
     <h1
       data-slot="page-title"
-      className={cn('876-page-title', className)}
+      className={cn('text-title text-fg', className)}
       {...props}
     />
   )
