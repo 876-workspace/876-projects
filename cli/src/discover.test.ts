@@ -157,12 +157,14 @@ describe('discoverHarnesses', () => {
     expect(agy?.projectsMcp).toBe('registered')
   })
 
-  it('detects OpenCode registration across json variants', async () => {
+  it('detects OpenCode v2 mcp.servers registration', async () => {
     const { homeDir, env } = await fixtureHome()
     await mkdir(join(homeDir, '.config', 'opencode'), { recursive: true })
     await writeFile(
-      join(homeDir, '.config', 'opencode', 'opencode.jsonc'),
-      `// comment\n${JSON.stringify({ mcp: { '876-projects': canonicalEntry(true) } })}\n`
+      join(homeDir, '.config', 'opencode', 'opencode.json'),
+      `// comment\n${JSON.stringify({
+        mcp: { servers: { '876-projects': canonicalEntry(true) } },
+      })}\n`
     )
     const detections = await discoverHarnesses(env)
     const opencode = detections.find((detection) => detection.id === 'opencode')

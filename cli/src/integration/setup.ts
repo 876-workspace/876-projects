@@ -14,7 +14,7 @@ import type { HostEnvironment } from '../env.js'
 import { fileExists, findBinary } from '../harnesses/shared.js'
 import { HARNESS_ADAPTERS } from '../harnesses/adapters.js'
 import type { HarnessId } from '../harness.js'
-import { entryLaunchProblem } from '../registration.js'
+import { entryLaunchProblem, mcpKeyPath, readPath } from '../registration.js'
 import {
   hooksPresent,
   mergeHooks,
@@ -161,17 +161,16 @@ export function mcpEntryFor(id: SetupHarnessId, launch: McpLaunch): unknown {
     return {
       type: 'local',
       command: [launch.command, ...launch.args],
-      enabled: true,
     }
   if (id === 'claude-code')
     return { type: 'stdio', command: launch.command, args: launch.args }
   return { command: launch.command, args: launch.args }
 }
 
-function mcpKey(id: SetupHarnessId): string {
+function mcpKeyFor(id: SetupHarnessId): string[] {
   const mcp = setupProfile(id).mcp
   if (!mcp) throw new Error(`No verified MCP file encoder for ${id}`)
-  return mcp.key
+  return mcpKeyPath(mcp)
 }
 
 function serverName(id: SetupHarnessId): string {
@@ -198,8 +197,7 @@ export function applyMcpEntry(
     const block = tomlBlock(id, launch)
     const managed = new RegExp(`${TOML_START}[\\s\\S]*?${TOML_END}\\n?`)
     if (managed.test(text)) return text.replace(managed, block)
-    if (tomlEntryPattern(id).test(text))
-      return text // hand-written entry: leave it alone
+    if (tomlEntryPattern(id).test(text)) return text // hand-written entry: leave it alone
     return `${text}${text && !text.endsWith('\n') ? '\n' : ''}${text ? '\n' : ''}${block}`
   }
   let text = jsonBase(before)
@@ -209,7 +207,11 @@ export function applyMcpEntry(
     throw new Error(`${id}: incompatible legacy MCP key; migrate before setup`)
   for (const [key, value] of Object.entries(profile.rootDefaults ?? {}))
     if (!(key in parsed)) text = setJson(text, [key], value)
-  return setJson(text, [mcpKey(id), serverName(id)], mcpEntryFor(id, launch))
+  const path = mcpKeyFor(id)
+  // opencode v2: drop a flat v1 `mcp.<name>` entry so the server is declared once.
+  if (path.length === 2 && readPath(parsed, [path[0]!, serverName(id)]))
+    text = setJson(text, [path[0]!, serverName(id)], undefined)
+  return setJson(text, [...path, serverName(id)], mcpEntryFor(id, launch))
 }
 
 /** Why a present entry cannot launch from any directory, else `null`. */
@@ -220,10 +222,11 @@ export function mcpEntryProblem(
   if (text === null) return null
   let entry: unknown
   try {
-    const parsed = (
+    const parsed =
       setupProfile(id).mcp?.format === 'toml' ? parseToml(text) : parse(text)
-    ) as Record<string, Record<string, unknown> | undefined> | undefined
-    entry = parsed?.[mcpKey(id)]?.[serverName(id)]
+    entry = (readPath(parsed, mcpKeyFor(id)) as Record<string, unknown>)?.[
+      serverName(id)
+    ]
   } catch {
     return null
   }
@@ -236,9 +239,9 @@ export function hasMcpEntry(id: SetupHarnessId, text: string | null): boolean {
   if (text === null) return false
   if (setupProfile(id).mcp?.format === 'toml')
     return tomlEntryPattern(id).test(text)
-  const parsed = parse(text) as
-    Record<string, Record<string, unknown>> | undefined
-  return parsed?.[mcpKey(id)]?.[serverName(id)] !== undefined
+  const servers = readPath(parse(text), mcpKeyFor(id)) as
+    Record<string, unknown> | undefined
+  return servers?.[serverName(id)] !== undefined
 }
 
 export function applyHooks(
