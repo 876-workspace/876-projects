@@ -237,7 +237,10 @@ function endedStatus(execution: PresenceExecution, now: number): RowStatus {
       'attention',
       reason ? faceReasonOf(reason, false) : 'crashed',
       reason && reason !== 'completed' && reason !== 'auto-ended'
-        ? reasonLine(END_REASON_COPY[reason].label)
+        ? reasonLine(
+            (END_REASON_COPY as Record<string, { label: string }>)[reason]
+              ?.label ?? 'Ended with an error.'
+          )
         : 'Ended with an error.',
       'Retry the work or open the session.',
       'bad'
