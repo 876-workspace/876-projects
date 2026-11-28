@@ -1,32 +1,21 @@
 'use client'
 
+import { useState } from 'react'
+import { financeClient } from '@/lib/client/finance'
 import { ProjectsButton } from '@/design-system/primitives/projects-button'
 import { ProjectsCard } from '@/design-system/primitives/projects-card'
 
 type Props = {
-  projectId: string
-  from: number
-  to: number
   canInvoice: boolean
-  unpricedMinutes: number | null
   invoiceHref: string
   booksHref: string
 }
 
 export function InvoiceDraftAction({
-  projectId,
-  from,
-  to,
   canInvoice,
-  unpricedMinutes,
   invoiceHref,
   booksHref,
 }: Props) {
-  void projectId
-  void from
-  void to
-  void unpricedMinutes
-
   function openInvoice() {
     window.location.href = invoiceHref
   }
@@ -49,8 +38,6 @@ export function InvoiceDraftAction({
         {!canInvoice ? (
           <p className="text-fg-muted text-small mt-1">
             Invoicing needs a linked Billing project with a billable basis.
-            Money lives in Billing now — Projects no longer creates invoice
-            drafts.
           </p>
         ) : (
           <p className="text-fg-muted text-small mt-1">
@@ -68,5 +55,75 @@ export function InvoiceDraftAction({
         </div>
       </ProjectsCard>
     </section>
+  )
+}
+
+export function LocalInvoiceDraftAction({
+  projectId,
+  from,
+  to,
+  setupHref,
+  newRateHref,
+}: {
+  projectId: string
+  from: number
+  to: number
+  setupHref: string
+  newRateHref: string
+}) {
+  const [pending, setPending] = useState(false)
+  const [invoiceId, setInvoiceId] = useState<string | null>(null)
+  const [error, setError] = useState<string | null>(null)
+
+  async function createDraft() {
+    setPending(true)
+    setError(null)
+    try {
+      const result = await financeClient.createInvoiceDraft(projectId, {
+        from,
+        to,
+      })
+      if (result.data) setInvoiceId(result.data.invoiceId)
+      else
+        setError(result.error?.message ?? 'Unable to create the invoice draft.')
+    } catch {
+      setError('Unable to create the invoice draft.')
+    } finally {
+      setPending(false)
+    }
+  }
+
+  return (
+    <ProjectsCard>
+      <h3 className="text-fg text-heading font-medium">Invoice draft</h3>
+      <p className="text-fg-muted text-small mt-1">
+        Draft an invoice for approved billable time in the selected period.
+      </p>
+      <div className="mt-3 flex flex-wrap gap-2">
+        <ProjectsButton
+          type="button"
+          disabled={pending || invoiceId !== null}
+          onClick={createDraft}
+        >
+          {pending ? 'Creating draft…' : 'Create invoice draft'}
+        </ProjectsButton>
+        <ProjectsButton variant="secondary" href={setupHref}>
+          Billing settings
+        </ProjectsButton>
+        <ProjectsButton variant="secondary" href={newRateHref}>
+          Add rate
+        </ProjectsButton>
+      </div>
+      {invoiceId ? (
+        <p role="status" className="text-small mt-3">
+          Invoice draft {invoiceId} created.
+        </p>
+      ) : null}
+      {error ? (
+        <p role="alert" className="text-small mt-3">
+          {error}
+        </p>
+      ) : null}
+    </ProjectsCard>
   )
 }

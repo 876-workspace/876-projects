@@ -33,7 +33,7 @@ const facts = {
 }
 const input = {
   tenantId: 'tenant',
-  enrollment: { machineId: 'machine', label: 'hz-main', facts },
+  enrollment: { machineId: 'machine', label: 'worker-1', facts },
   tokenHash: 'hash-only',
   presentedHash: 'presented-hash',
   credentialId: 'credential',

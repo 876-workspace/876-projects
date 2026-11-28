@@ -36,7 +36,15 @@ function uniqueModules(
  */
 export function mountApiExtensions(
   router: Router,
-  extensions: ApiExtensions = apiExtensions,
+  extensions: ApiExtensions = {
+    ...apiExtensions,
+    apiRouters: apiExtensions.apiRouters.filter(
+      ({ module }) => module !== 'customers' && module !== 'delivery-library'
+    ),
+    publicRouters: apiExtensions.publicRouters.filter(
+      ({ module }) => module !== 'customers'
+    ),
+  },
   helpers: ExtensionRouterHelpers = defaultHelpers
 ): void {
   uniqueModules('apiRouters', extensions.apiRouters)

@@ -38,7 +38,7 @@ export function reading(
 export function account(overrides: Partial<FleetAccount> = {}): FleetAccount {
   return {
     accountRef: 'acct_1',
-    label: 'claude2',
+    label: 'account-2',
     providerKey: 'anthropic',
     kind: 'subscription',
     status: 'active',
@@ -56,7 +56,7 @@ export function machine(overrides: Partial<Machine> = {}): Machine {
   return {
     object: 'machine',
     id: 'machine_1',
-    label: 'hz-main',
+    label: 'worker-1',
     role: 'interactive',
     online: true,
     draining: false,

@@ -1,5 +1,9 @@
 {
   "schema": {
+    "fk-index": [
+      "fk-index:ChangeOrder.toBaseline",
+      "fk-index:ClientRequest.duplicateOf"
+    ],
     "timestamptz": [
       "timestamptz:DocsPage.archivedAt",
       "timestamptz:LocalExternalIdentity.createdAt",
@@ -10,7 +14,9 @@
     "float": [
       "float:AgentLimitSnapshot.limit",
       "float:AgentLimitSnapshot.used",
-      "float:AgentLimitSnapshot.usedPercent"
+      "float:AgentLimitSnapshot.usedPercent",
+      "float:Capability.effortMaxHours",
+      "float:Capability.effortMinHours"
     ],
     "integer-at": [
       "integer-at:LocalResourceLink.createdAt"
@@ -25,6 +31,8 @@
       "state-check:AgentTranscript.captureStatus",
       "state-check:AgentTranscript.redactionStatus",
       "state-check:AgentTranscript.scope",
+      "state-check:Agreement.status",
+      "state-check:Agreement.type",
       "state-check:AiCatalogExternalRef.entityType",
       "state-check:AiCatalogSource.type",
       "state-check:AiCatalogSyncRun.status",
@@ -40,10 +48,14 @@
       "state-check:AiProviderModel.status",
       "state-check:AiRoute.kind",
       "state-check:AiRoute.status",
+      "state-check:Approval.kind",
+      "state-check:Approval.subjectType",
       "state-check:AutomationEvent.subjectType",
       "state-check:AutomationEvent.type",
+      "state-check:Capability.kind",
       "state-check:Capture.status",
       "state-check:ChangeEntry.category",
+      "state-check:ChangeOrder.status",
       "state-check:CodePullRequest.checksState",
       "state-check:CodePullRequest.mergeableState",
       "state-check:CodePullRequest.reviewState",
@@ -54,8 +66,10 @@
       "state-check:CodePullRequestReviewer.kind",
       "state-check:CodePullRequestReviewer.state",
       "state-check:Comment.actorType",
+      "state-check:ContactAccess.scopeType",
       "state-check:CustomField.fieldType",
       "state-check:CustomModuleField.fieldType",
+      "state-check:CustomerProjectLink.role",
       "state-check:DaemonCommand.kind",
       "state-check:DaemonCommand.status",
       "state-check:Decision.kind",
@@ -63,6 +77,7 @@
       "state-check:DecisionReference.targetType",
       "state-check:DelegationAccessRequest.status",
       "state-check:DelegationToken.scopeRole",
+      "state-check:Deliverable.status",
       "state-check:DeliveryEvent.actorType",
       "state-check:DeliveryEvent.eventType",
       "state-check:DeliveryEvent.subjectType",
@@ -79,6 +94,13 @@
       "state-check:DocsSection.visibility",
       "state-check:DocsTeamspaceGroupBinding.lastSyncStatus",
       "state-check:DocsTeamspaceTeamBinding.lastSyncStatus",
+      "state-check:DocumentRegisterEntry.docType",
+      "state-check:DocumentRegisterEntry.status",
+      "state-check:DocumentRegisterEntry.subjectType",
+      "state-check:Engagement.status",
+      "state-check:Engagement.type",
+      "state-check:EngagementProject.role",
+      "state-check:EngagementSelection.status",
       "state-check:Execution.role",
       "state-check:Execution.sessionActivityKind",
       "state-check:Execution.status",
@@ -106,6 +128,8 @@
       "state-check:GoalReconciliationMapping.status",
       "state-check:GuidanceArtifact.kind",
       "state-check:GuidanceArtifact.status",
+      "state-check:HandoverChecklistItem.category",
+      "state-check:HandoverChecklistItem.status",
       "state-check:HarnessSession.status",
       "state-check:HistoricalRunReconciliation.originalStatus",
       "state-check:ImportJob.fetchStatus",
@@ -128,6 +152,8 @@
       "state-check:MachineCommand.kind",
       "state-check:Notification.kind",
       "state-check:Notification.subjectType",
+      "state-check:Offering.kind",
+      "state-check:Offering.status",
       "state-check:OperationLock.scope",
       "state-check:Plan.kind",
       "state-check:Plan.status",

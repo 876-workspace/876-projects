@@ -5,7 +5,9 @@ import {
 } from '@/app-host/extension-registry'
 import type { HostedPage, HostedProjectTab } from '@/app-host/extension-types'
 import { hostedSlots } from '@/app-host/hosted-slots'
+import { projectClientHref } from '@/features/customers/data/hrefs'
 import {
+  canAccess,
   canAccessModule,
   resolveAccessContext,
 } from '@/lib/auth/access-context'
@@ -31,6 +33,7 @@ export function buildProjectTabs(
   modules: readonly ProjectModuleTab[],
   options: {
     delivery?: boolean
+    customers?: boolean
     extensions?: readonly ProjectsTab[]
     hostedPages?: readonly HostedPage[]
     hostedProjectTabs?: readonly HostedProjectTab[]
@@ -79,6 +82,15 @@ export function buildProjectTabs(
       ? [{ label: 'Time', href: `${base}/time`, overflow: true }]
       : []),
     { label: 'Clients', href: `${base}/clients`, overflow: true },
+    ...(options.customers
+      ? [
+          {
+            label: 'Client',
+            href: projectClientHref(projectId),
+            overflow: true,
+          },
+        ]
+      : []),
     ...(!isSupersededByHosted('/projects/:id/finance')
       ? [{ label: 'Finance', href: `${base}/finance`, overflow: true }]
       : []),
@@ -120,6 +132,10 @@ export async function ProjectTabs({
     <ProjectsTabStrip
       tabs={buildProjectTabs(projectId, modules, {
         delivery,
+        customers:
+          access.status === 'ok' &&
+          canAccessModule(access.context, 'customers') &&
+          canAccess(access.context, 'projects.view'),
         extensions,
         hostedPages: hostedSlots.pages,
         hostedProjectTabs: hostedSlots.projectTabs,

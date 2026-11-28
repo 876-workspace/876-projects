@@ -27,6 +27,22 @@ describe('provider startup configuration', () => {
       billing: 'local',
       work: 'local',
       time: 'local',
+      runtimeFeatures: 'local',
+      preferencePolicy: 'local',
+    })
+  })
+  it('uses the hosted profile while honoring explicit capability overrides', () => {
+    const selected = parseProviderSelections({
+      PROJECTS_PROVIDERS: '876',
+      IDENTITY_PROVIDER: 'local',
+      STORAGE_PROVIDER: 's3',
+    })
+    expect(selected).toMatchObject({
+      identity: 'local',
+      entitlements: 'local',
+      storage: 's3',
+      billing: '876',
+      runtimeFeatures: '876',
     })
   })
   it('reports all invalid selectors without exposing their supplied values', () => {

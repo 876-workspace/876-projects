@@ -67,7 +67,7 @@ function stubFetch() {
       url.startsWith('/api/delivery/fleet')
         ? {
             data: fleet({
-              machines: [machine({ id: 'm1', label: 'hz-main' })],
+              machines: [machine({ id: 'm1', label: 'worker-1' })],
             }),
           }
         : { data: { sessions: [] } },
@@ -83,8 +83,8 @@ it('names each session machine and groups sessions by machine on request', () =>
       initialSessions={[root('a', 'm1'), root('b', null)]}
       initialFleet={fleet({
         machines: [
-          machine({ id: 'm1', label: 'hz-main' }),
-          machine({ id: 'm2', label: 'hz-agents', online: false }),
+          machine({ id: 'm1', label: 'worker-1' }),
+          machine({ id: 'm2', label: 'worker-2', online: false }),
         ],
       })}
       generatedAt={GENERATED_AT}
@@ -100,7 +100,7 @@ it('names each session machine and groups sessions by machine on request', () =>
 
   const groups = screen.getAllByTestId('machine-group')
   expect(groups.map((group) => group.getAttribute('aria-label'))).toEqual([
-    'Sessions on hz-main',
+    'Sessions on worker-1',
     'Sessions on No machine',
   ])
   expect(within(groups[0]!).getByText('Session a')).toBeInTheDocument()

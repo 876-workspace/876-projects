@@ -8,6 +8,7 @@ const mocks = vi.hoisted(() => ({
   listBillingProjects: vi.fn(),
   profitability: vi.fn(),
   createBillingClient: vi.fn(),
+  capabilities: vi.fn(),
   listBudgets: vi.fn(),
 }))
 
@@ -63,6 +64,15 @@ const PROFITABILITY = {
 
 beforeEach(() => {
   vi.clearAllMocks()
+  vi.stubEnv('NEXT_PUBLIC_BILLING_URL', 'https://billing.example.test')
+  mocks.capabilities.mockResolvedValue({
+    data: {
+      projections: true,
+      externalBilling: true,
+      projectInvoiceDrafts: false,
+    },
+    error: null,
+  })
   mocks.requireContext.mockResolvedValue({ orgId: 'org_1', userId: 'usr_1' })
   mocks.getSession.mockResolvedValue({
     user: { id: 'usr_1' },
@@ -75,6 +85,7 @@ beforeEach(() => {
   })
   mocks.profitability.mockResolvedValue({ data: PROFITABILITY, error: null })
   mocks.createBillingClient.mockReturnValue({
+    capabilities: mocks.capabilities,
     projects: {
       list: mocks.listBillingProjects,
       profitability: mocks.profitability,
@@ -85,6 +96,7 @@ beforeEach(() => {
     error: null,
   })
 })
+afterEach(() => vi.unstubAllEnvs())
 
 describe('FinanceData', () => {
   const period = { from: 1704067200, to: 1704671999 }
@@ -113,9 +125,26 @@ describe('FinanceData', () => {
     render(await FinanceData({ projectId: 'prj_1', period }))
 
     expect(mocks.listBudgets).toHaveBeenCalledWith('org_1', 'prj_1')
+  })
+
+  it('offers local drafts without querying projections or showing external actions', async () => {
+    mocks.capabilities.mockResolvedValue({
+      data: {
+        projections: false,
+        externalBilling: false,
+        projectInvoiceDrafts: true,
+      },
+      error: null,
+    })
+    render(await FinanceData({ projectId: 'prj_1', period }))
+    expect(mocks.listBillingProjects).not.toHaveBeenCalled()
     expect(
-      screen.getAllByText(/hour budgets stay in projects/i).length
-    ).toBeGreaterThan(0)
+      screen.getByRole('button', { name: 'Create invoice draft' })
+    ).toBeEnabled()
+    expect(screen.queryByRole('link', { name: 'Open in Books' })).toBeNull()
+    expect(
+      screen.getByText(/billing projections are unavailable/i)
+    ).toBeInTheDocument()
   })
 
   it('explains an unlinked project without money', async () => {
@@ -126,7 +155,9 @@ describe('FinanceData', () => {
 
     render(await FinanceData({ projectId: 'prj_1', period }))
 
-    expect(screen.getByText(/no billing project is linked/i)).toBeInTheDocument()
+    expect(
+      screen.getByText(/no billing project is linked/i)
+    ).toBeInTheDocument()
     expect(mocks.profitability).not.toHaveBeenCalled()
   })
 })

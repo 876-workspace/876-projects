@@ -1,4 +1,6 @@
 import { createAgentSessionsResource } from './resources/agent-sessions.js'
+import { createCustomerResources } from './resources/customers/index.js'
+import { createDeliveryLibraryResource } from './resources/delivery-library/delivery-library.js'
 import { createAgentConfigurationResource } from './resources/agent-configuration.js'
 import { createProjectsAuthResource } from './auth.js'
 import { createHostResources } from './resources/host.js'
@@ -79,11 +81,10 @@ import {
   createReleaseUnitsResource,
 } from './resources/releases.js'
 import { buildExtensionResources } from './extensions/resources.js'
-import { buildRuntime } from './runtime.js'
+import { buildRuntime, type Runtime } from './runtime.js'
 import type { ClientOptions } from './types.js'
 
-export function createProjectsClient(options: ClientOptions) {
-  const runtime = buildRuntime(options)
+function createBaseProjectsClient(runtime: Runtime) {
   return {
     auth: createProjectsAuthResource(runtime),
     agentConfiguration: createAgentConfigurationResource(runtime),
@@ -168,4 +169,16 @@ export function createProjectsClient(options: ClientOptions) {
   }
 }
 
-export type ProjectsClient = ReturnType<typeof createProjectsClient>
+export type ProjectsClient = ReturnType<typeof createBaseProjectsClient> &
+  ReturnType<typeof createCustomerResources> & {
+    deliveryLibrary: ReturnType<typeof createDeliveryLibraryResource>
+  }
+
+export function createProjectsClient(options: ClientOptions): ProjectsClient {
+  const runtime = buildRuntime(options)
+  return {
+    ...createBaseProjectsClient(runtime),
+    ...createCustomerResources(runtime),
+    deliveryLibrary: createDeliveryLibraryResource(runtime),
+  }
+}

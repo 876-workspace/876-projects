@@ -31,8 +31,6 @@ import { detectTargets, mcpLaunch, resolveCli, setupTarget } from './setup.js'
  * 4. Print the doctor summary and exit accordingly.
  */
 
-export const DEFAULT_CONNECT_ORIGIN = 'https://projects.87six.dev'
-
 /** Scopes requested for harness connect sessions. */
 export const CONNECT_SCOPE = 'projects.mcp projects.sessions offline_access'
 
@@ -157,7 +155,11 @@ export function connectErrorMessage(error: unknown): string {
 export function defaultOpenBrowser(url: string): void {
   try {
     const command =
-      process.platform === 'darwin' ? 'open' : process.platform === 'win32' ? 'cmd' : 'xdg-open'
+      process.platform === 'darwin'
+        ? 'open'
+        : process.platform === 'win32'
+          ? 'cmd'
+          : 'xdg-open'
     const args = command === 'cmd' ? ['/c', 'start', '/b', url] : [url]
     const child = spawn(command, args, { detached: true, stdio: 'ignore' })
     child.unref()
@@ -174,7 +176,7 @@ export async function commandConnect(
 ): Promise<number> {
   const json = args.includes('--json')
   const summary: ConnectSummary = {
-    origin: DEFAULT_CONNECT_ORIGIN,
+    origin: '',
     mode: 'browser',
     credentialsPath: null,
     setup: [],
@@ -185,6 +187,7 @@ export async function commandConnect(
     if (json) io.log(JSON.stringify(summary, null, 2))
   }
   const fail = (message: string): number => {
+    summary.error = message
     outSummary()
     io.log(`FAIL ${message}`)
     return 1
@@ -197,8 +200,14 @@ export async function commandConnect(
     outSummary()
     return summary.ok ? 0 : 1
   }
-  const originArg = flagValue(args, '--url') ?? io.env.PROJECTS_WEB_URL
-  const origin = (originArg ?? DEFAULT_CONNECT_ORIGIN).replace(/\/+$/, '')
+  const originArg = args.includes('--url')
+    ? flagValue(args, '--url')
+    : io.env.PROJECTS_CONNECT_ISSUER_URL?.trim() || io.env.PROJECTS_WEB_URL
+  const origin = originArg?.trim().replace(/\/+$/, '')
+  if (!origin || origin.startsWith('--'))
+    return fail(
+      'Connect requires an issuer URL (--url or PROJECTS_CONNECT_ISSUER_URL). For service login run eight76 login --url <Projects API URL> --org <id>.'
+    )
   summary.origin = origin
   const forceDevice = args.includes('--device') || !io.stdinIsTTY
   summary.mode = forceDevice ? 'device' : 'browser'
@@ -209,7 +218,7 @@ export async function commandConnect(
     discovery = await discoverConnectEndpoints(origin, fetchImpl)
   } catch (error) {
     return fail(
-      `${connectErrorMessage(error)} (endpoints not deployed yet? fall back to: eight76 login --org)`
+      `${connectErrorMessage(error)}. For service login run eight76 login --org <id> --url <Projects API URL>.`
     )
   }
   const clientId = discovery.clientId ?? DEFAULT_CLIENT_ID
@@ -261,8 +270,7 @@ export async function commandConnect(
         scope,
       })
       ;(options.openBrowser ?? defaultOpenBrowser)(authUrl)
-      if (!json)
-        io.log(`Open ${authUrl} to sign in and approve this device`)
+      if (!json) io.log(`Open ${authUrl} to sign in and approve this device`)
       try {
         const granted = await loopback.waitFor(
           state,
@@ -284,8 +292,7 @@ export async function commandConnect(
       }
     }
   } catch (error) {
-    summary.error = connectErrorMessage(error)
-    return fail(summary.error)
+    return fail(connectErrorMessage(error))
   }
 
   const session = sessionFromTokens(

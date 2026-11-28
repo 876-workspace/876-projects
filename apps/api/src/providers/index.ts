@@ -5,17 +5,8 @@ import {
   initializeProviderConfiguration,
   resetProviderConfigurationForTest,
 } from '../configuration/providers.js'
-import type {
-  EntitlementsProvider,
-  IdentityProvider,
-  FlagsProvider,
-  StorageProvider,
-  BillingProvider,
-  TimeProvider,
-  RuntimeFeaturesProvider,
-  PreferencePolicyProvider,
-} from '@876/projects/providers'
-import type { WorkProvider } from './work/types.js'
+import type { ProjectsProviders } from '@876/projects/providers'
+import type { ProjectsError } from '../http/errors.js'
 import {
   createHostedProviders,
   hostedProvidersInstalled,
@@ -31,17 +22,7 @@ import { timeLocal } from './time/local.js'
 import { runtimeFeaturesLocal } from './runtime-features/local.js'
 import { preferencePolicyLocal } from './preference-policy/local.js'
 
-type ProviderMap = {
-  identity: IdentityProvider
-  entitlements: EntitlementsProvider
-  flags: FlagsProvider
-  storage: StorageProvider
-  billing: BillingProvider
-  work: WorkProvider
-  time: TimeProvider
-  runtimeFeatures: RuntimeFeaturesProvider
-  preferencePolicy: PreferencePolicyProvider
-}
+type ProviderMap = ProjectsProviders<ProjectsError>
 type Key = keyof ProviderMap
 type Override = Partial<ProviderMap>
 const defaults = (): ProviderMap => createHostedProviders()

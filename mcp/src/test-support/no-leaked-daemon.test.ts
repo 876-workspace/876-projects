@@ -14,7 +14,7 @@ describe('no-leaked-daemon test guard (PROJ-161)', () => {
   it('recognizes real eight76 daemon commands and ignores unrelated processes', () => {
     expect(
       isEight76DaemonCommand(
-        '/usr/bin/node /root/projects/876-projects/cli/dist/daemon.js'
+        '/usr/bin/node /workspace/876-projects/cli/dist/daemon.js'
       )
     ).toBe(true)
     expect(
@@ -31,7 +31,7 @@ describe('no-leaked-daemon test guard (PROJ-161)', () => {
     const existing: DaemonProcessInfo[] = [
       {
         pid: 1001,
-        command: '/usr/bin/node /root/projects/876-projects/cli/dist/daemon.js',
+        command: '/usr/bin/node /workspace/876-projects/cli/dist/daemon.js',
       },
     ]
     const before = snapshotDaemonPids(() => existing)
@@ -46,7 +46,7 @@ describe('no-leaked-daemon test guard (PROJ-161)', () => {
       ...existing,
       {
         pid: 2002,
-        command: '/usr/bin/node /root/projects/876-projects/cli/dist/daemon.js',
+        command: '/usr/bin/node /workspace/876-projects/cli/dist/daemon.js',
       },
     ]
     expect(() =>

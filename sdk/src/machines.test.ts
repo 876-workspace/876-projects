@@ -124,7 +124,7 @@ function buildMachine(overrides: Partial<Machine> = {}): Machine {
   return {
     object: 'machine',
     id: 'mach_main',
-    label: 'hz-main',
+    label: 'worker-1',
     role: 'interactive',
     online: true,
     draining: false,
@@ -223,7 +223,7 @@ describe('machine heavy summaries and formatting lines', () => {
         },
       }),
     })
-    expect(machineSummary(idle)).toBe('hz-main 3.0/8.0 GB free, pressure low')
+    expect(machineSummary(idle)).toBe('worker-1 3.0/8.0 GB free, pressure low')
 
     const busy = buildMachine({
       snapshot: buildSnapshot({
@@ -237,7 +237,7 @@ describe('machine heavy summaries and formatting lines', () => {
       }),
     })
     expect(machineSummary(busy)).toBe(
-      'hz-main 3.0/8.0 GB free, pressure low, heavy 1 running, 1 waiting'
+      'worker-1 3.0/8.0 GB free, pressure low, heavy 1 running, 1 waiting'
     )
     const fleet: FleetStatus = {
       object: 'fleet',
@@ -247,7 +247,7 @@ describe('machine heavy summaries and formatting lines', () => {
       accounts: [],
     }
     expect(machinesSummary(fleet)).toBe(
-      'Machines: hz-main 3.0/8.0 GB free, pressure low, heavy 1 running, 1 waiting'
+      'Machines: worker-1 3.0/8.0 GB free, pressure low, heavy 1 running, 1 waiting'
     )
   })
 

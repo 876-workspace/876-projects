@@ -542,27 +542,24 @@ test('the command exits non-zero for a new violation and zero for a clean schema
     path.join(schemaDir, 'a.prisma'),
     'model A {\n  id String @id\n}\n'
   )
-  assert.equal(run(args, quiet, {}), 0)
+  assert.equal(run(args, quiet), 0)
 
   writeFileSync(
     path.join(schemaDir, 'a.prisma'),
     'model A {\n  id String @id\n  v Float\n}\n'
   )
-  assert.equal(run(args, quiet, {}), 1)
+  assert.equal(run(args, quiet), 1)
   // An update never baselines a violation it did not already know.
-  assert.equal(run([...args, '--update-baseline'], quiet, {}), 1)
-  assert.equal(run(args, quiet, {}), 1)
-  assert.equal(
-    run([...args, '--update-baseline', '--accept-new'], quiet, {}),
-    0
-  )
-  assert.equal(run(args, quiet, {}), 0)
+  assert.equal(run([...args, '--update-baseline'], quiet), 1)
+  assert.equal(run(args, quiet), 1)
+  assert.equal(run([...args, '--update-baseline', '--accept-new'], quiet), 0)
+  assert.equal(run(args, quiet), 0)
 
   writeFileSync(
     path.join(schemaDir, 'a.prisma'),
     'model A {\n  id String @id\n}\n'
   )
-  assert.equal(run(args, quiet, {}), 1)
+  assert.equal(run(args, quiet), 1)
 })
 
 test('an update that did not read the extension schemas keeps their baseline entries', (t) => {
@@ -594,8 +591,7 @@ test('an update that did not read the extension schemas keeps their baseline ent
         baselineFile,
         '--update-baseline',
       ],
-      quiet,
-      {}
+      quiet
     ),
     0
   )
@@ -630,26 +626,21 @@ test('a missing or empty extension directory or an empty schema directory fails 
     '--baseline',
     baselineFile,
   ]
-  assert.equal(run(args, quiet, {}), 1, 'no models')
+  assert.equal(run(args, quiet), 1, 'no models')
   writeFileSync(
     path.join(schemaDir, 'a.prisma'),
     'model A {\n  id String @id\n}\n'
   )
-  assert.equal(run(args, quiet, {}), 0)
+  assert.equal(run(args, quiet), 0)
   assert.equal(
-    run(
-      [...args, '--extensions-dir', path.join(directory, 'missing')],
-      quiet,
-      {}
-    ),
+    run([...args, '--extensions-dir', path.join(directory, 'missing')], quiet),
     1,
     'missing extension directory'
   )
   assert.equal(
     run(
       [...args, '--extensions-dir', emptyExtDir, '--require-extensions'],
-      quiet,
-      {}
+      quiet
     ),
     1,
     'empty extension directory with --require-extensions'
@@ -659,19 +650,14 @@ test('a missing or empty extension directory or an empty schema directory fails 
       message.includes(`No Prisma models found in ${emptyExtDir}`)
     )
   )
-  assert.equal(run([...args, '--require-extensions'], quiet, {}), 1)
+  assert.equal(run([...args, '--require-extensions'], quiet), 1)
   assert.ok(
     messages.some((message) =>
       message.includes('Extension schemas are required')
     )
   )
-  // Env-based extension requirement fails when extensions dir is absent, while isolated env passes.
-  assert.equal(
-    run(args, quiet, { PROJECTS_SCHEMA_EXTENSIONS_REQUIRED: '1' }),
-    1
-  )
 })
 
-test('the repository schema passes against its committed baseline even when outer extension env vars are set', () => {
-  assert.equal(run([], { log() {}, error() {} }, {}), 0)
+test('the repository schema passes against its committed baseline', () => {
+  assert.equal(run([], { log() {}, error() {} }), 0)
 })

@@ -1,7 +1,7 @@
 #!/bin/sh
 # Row 22 on a real machine: a human `claude` in tmux is shown as observed, with
 # turns and tools from its transcript, and the daemon never signals it.
-# Run on claudebox with the daemon running and `liveCapture` not off.
+# Run on worker-2 with the daemon running and `liveCapture` not off.
 . "$(dirname "$0")/lib.sh"
 need eight76
 need tmux

@@ -1,5 +1,6 @@
 import { readFile } from 'node:fs/promises'
 import { createInterface } from 'node:readline/promises'
+import { isSecretKey } from '@876/projects/shared/core/service-auth/key-format'
 
 import { findOnPath, PROJECTS_MCP_BINARY } from '../canonical.js'
 import type { HostEnvironment } from '../env.js'
@@ -93,7 +94,7 @@ async function login(args: string[], env: HostEnvironment, io: IntegrationIo) {
       'Usage: eight76 login [--key <key>|-] [--org <id>] [--project <key>] [--user <id>] [--url <origin>]'
     )
     io.log(
-      '  --url <origin>  Update the stored Projects API URL (aliases --api-url and --projects-url). Reuses the stored platform key and organization unless overridden.'
+      '  --url <origin>  Set the Projects API URL (aliases --api-url and --projects-url). For standalone Projects use --key - to read LOCAL_SERVICE_KEY from stdin.'
     )
     return 0
   }
@@ -105,8 +106,8 @@ async function login(args: string[], env: HostEnvironment, io: IntegrationIo) {
     io.log(`FAIL ${urlFlag} requires a Projects API URL`)
     return 2
   }
-  let apiUrl =
-    requestedUrl ?? io.env.PROJECTS_API_URL ?? DEFAULT_PROJECTS_API_URL
+  const configuredUrl = requestedUrl ?? io.env.PROJECTS_API_URL?.trim()
+  let apiUrl = configuredUrl || DEFAULT_PROJECTS_API_URL
   try {
     const parsed = new URL(apiUrl)
     if (
@@ -125,10 +126,15 @@ async function login(args: string[], env: HostEnvironment, io: IntegrationIo) {
     return 2
   }
   const stored = urlFlag ? await readCredentials(env.homeDir) : null
-  let key = flag(args, '--key') ?? stored?.apiKey
+  const storedKey =
+    stored &&
+    (isSecretKey(stored.apiKey) || sameApiUrl(stored.projectsApiUrl, apiUrl))
+      ? stored.apiKey
+      : undefined
+  let key = flag(args, '--key') ?? storedKey
   if (key === '-' || (!key && !io.stdinIsTTY))
     key = (await io.readStdin()).trim()
-  if (!key) key = await io.ask('876 platform key (876_sk_...): ')
+  if (!key) key = await io.ask('Projects service key: ')
   let organizationId =
     flag(args, '--org') ??
     stored?.organizationId ??
@@ -163,7 +169,8 @@ async function login(args: string[], env: HostEnvironment, io: IntegrationIo) {
   })
   io.log(`ok   logged in; credentials written to ${path}`)
   if (urlFlag) {
-    const launcherKey = io.env.API_876_SECRET_KEY?.trim()
+    const launcherKey =
+      io.env.API_876_SECRET_KEY?.trim() || io.env.LOCAL_SERVICE_KEY?.trim()
     const launcherUrl = io.env.PROJECTS_API_URL?.trim()
     const launcherOrg = io.env.PROJECTS_ORGANIZATION_ID?.trim()
     if (

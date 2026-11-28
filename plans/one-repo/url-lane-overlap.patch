@@ -1,0 +1,115 @@
+diff --git a/cli/src/integration/credentials.ts b/cli/src/integration/credentials.ts
+index f984297b..8dc23cc9 100644
+--- a/cli/src/integration/credentials.ts
++++ b/cli/src/integration/credentials.ts
+@@ -10,6 +10,7 @@ import {
+ import { dirname, join } from 'node:path'
+ 
+ import { createProjectsServiceCredential } from '@876/projects'
++import { DEFAULT_PROJECTS_API_ORIGIN } from '@876/projects/shared/projects-origins'
+ import { SERVICE_TOKEN_HEADER } from '@876/projects/shared/core/service-auth/claims'
+ import type { ServiceCredential } from '@876/projects/shared/core/service-auth/client'
+ 
+@@ -19,8 +20,8 @@ import {
+   refreshTokens,
+ } from './connect-oauth.js'
+ 
+-export const DEFAULT_API_URL = 'https://876-projects-api.vercel.app'
+-export const DEFAULT_PROJECTS_API_URL = 'https://876-projects-api.vercel.app'
++export const DEFAULT_API_URL = DEFAULT_PROJECTS_API_ORIGIN
++export const DEFAULT_PROJECTS_API_URL = DEFAULT_PROJECTS_API_ORIGIN
+ 
+ export interface Credentials {
+   version?: 1
+@@ -97,15 +98,16 @@ function parseLegacyCredentials(
+   const organizationId = str(raw, 'organizationId')
+   if (!apiKey || !organizationId) return null
+   const projectKey = str(raw, 'projectKey')
++  const configuredApiUrl = process.env.PROJECTS_API_URL?.trim()
+   return {
+     version: 1,
+     apiKey,
+     organizationId,
+-    apiUrl: str(raw, 'apiUrl') ?? DEFAULT_API_URL,
++    apiUrl: str(raw, 'apiUrl') ?? (configuredApiUrl || DEFAULT_API_URL),
+     projectsApiUrl:
+       str(raw, 'projectsApiUrl') ??
+       str(raw, 'apiUrl') ??
+-      DEFAULT_PROJECTS_API_URL,
++      (configuredApiUrl || DEFAULT_PROJECTS_API_URL),
+     userId: str(raw, 'userId') ?? '',
+     ...(projectKey ? { projectKey } : {}),
+   }
+diff --git a/mcp/.env.example b/mcp/.env.example
+index 6ecbeb0c..1e5151c6 100644
+--- a/mcp/.env.example
++++ b/mcp/.env.example
+@@ -1,8 +1,4 @@
+-# Base URL of the Projects API. Local providers are selected in src/server/.env;
+-# see the self-hosting guide in 876 Projects.
+-# OPTIONAL — defaults to the production API (https://876-projects-api.vercel.app).
+-# Only set this to point the MCP server at a local Projects API while
+-# developing a change; unset it again to go back to production.
++# optional — Projects API origin. Defaults to http://localhost:4030.
+ # PROJECTS_API_URL=http://localhost:4030
+ 
+ # Platform credential. The one secret this server presents to other 876
+diff --git a/mcp/src/config.test.ts b/mcp/src/config.test.ts
+index 39acd3e0..953ba107 100644
+--- a/mcp/src/config.test.ts
++++ b/mcp/src/config.test.ts
+@@ -22,14 +22,13 @@ describe('config', () => {
+     expect(config.secretKey).toBe('')
+     expect(config.delegationToken).toBe('pjdt_test-token')
+   })
+-  it('defaults PROJECTS_API_URL to the production 876 Projects API', () => {
++  it('defaults PROJECTS_API_URL to the standalone API', () => {
+     const config = validateConfig({
+       API_876_SECRET_KEY: '876_sk_test_secret',
+       PROJECTS_ORGANIZATION_ID: 'org_test',
+     })
+ 
+-    expect(config.apiUrl).toBe(DEFAULT_PROJECTS_API_URL)
+-    expect(config.apiUrl).toBe('https://876-projects-api.vercel.app')
++    expect(config.apiUrl).toBe('http://localhost:4030')
+   })
+ 
+   it('accepts the legacy Projects internal key as the service key alias', () => {
+@@ -52,14 +51,14 @@ describe('config', () => {
+     expect(config.apiUrl).toBe(DEFAULT_PROJECTS_API_URL)
+   })
+ 
+-  it('an explicit PROJECTS_API_URL overrides the production default', () => {
++  it('uses the configured PROJECTS_API_URL when set', () => {
+     const config = validateConfig({
+-      PROJECTS_API_URL: 'http://localhost:4030',
++      PROJECTS_API_URL: ' https://api.example.test ',
+       API_876_SECRET_KEY: '876_sk_test_secret',
+       PROJECTS_ORGANIZATION_ID: 'org_test',
+     })
+ 
+-    expect(config.apiUrl).toBe('http://localhost:4030')
++    expect(config.apiUrl).toBe('https://api.example.test')
+   })
+ 
+   it('a missing API_876_SECRET_KEY fails validation', () => {
+diff --git a/mcp/src/config.ts b/mcp/src/config.ts
+index a04991b0..fc80c1e6 100644
+--- a/mcp/src/config.ts
++++ b/mcp/src/config.ts
+@@ -9,13 +9,9 @@ import {
+ } from '@876/agent-runtime'
+ import type { ServiceCredential } from '@876/projects/shared/core/service-auth/client'
+ import { isSecretKey } from '@876/projects/shared/core/service-auth/key-format'
++import { DEFAULT_PROJECTS_API_ORIGIN } from '@876/projects/shared/projects-origins'
+ 
+-/**
+- * Production 876 Projects API. The MCP server points here unless a caller
+- * explicitly overrides PROJECTS_API_URL, so a normally-configured agent host
+- * reaches real data instead of a local port that may not be running.
+- */
+-export const DEFAULT_PROJECTS_API_URL = 'https://876-projects-api.vercel.app'
++export const DEFAULT_PROJECTS_API_URL = DEFAULT_PROJECTS_API_ORIGIN
+ 
+ export const PROJECTS_WRITE_SCOPE = 'projects:write'
+ 

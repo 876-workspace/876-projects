@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 const mocks = vi.hoisted(() => ({
   resolve: vi.fn(),
   issue: vi.fn(),
@@ -223,6 +223,8 @@ const tx = {
   },
   runTaskAttempt: { createMany: vi.fn(), updateMany: vi.fn() },
 }
+afterEach(() => vi.unstubAllEnvs())
+
 beforeEach(() => {
   vi.clearAllMocks()
   vi.spyOn(Date, 'now').mockReturnValue(Number(timestamp) * 1000)
@@ -720,6 +722,7 @@ describe('agent sessions', () => {
     ).toEqual(ended.data?.stageHistory)
   })
   it('root start creates a new issue, numbered run, execution and assigned tasks in one transaction', async () => {
+    vi.stubEnv('PROJECTS_PUBLIC_URL', 'https://projects.example.test/')
     const result = await service.start('org', {
       projectKey: 'PRJ',
       title: 'Build API',
@@ -763,8 +766,8 @@ describe('agent sessions', () => {
     expect(mocks.transaction).toHaveBeenCalledOnce()
     expect(mocks.startLookups).toHaveBeenCalledBefore(mocks.transaction)
     expect(result.data?.session.tasks).toHaveLength(2)
-    expect(result.data?.url).toContain(
-      `/agents?session=${result.data?.session.id}`
+    expect(result.data?.url).toBe(
+      `https://projects.example.test/agents?session=${result.data?.session.id}`
     )
     expect(mocks.task).not.toHaveBeenCalled()
   })

@@ -22,14 +22,14 @@ describe('config', () => {
     expect(config.secretKey).toBe('')
     expect(config.delegationToken).toBe('pjdt_test-token')
   })
-  it('defaults PROJECTS_API_URL to the production 876 Projects API', () => {
+  it('defaults PROJECTS_API_URL to the local API', () => {
     const config = validateConfig({
       API_876_SECRET_KEY: '876_sk_test_secret',
       PROJECTS_ORGANIZATION_ID: 'org_test',
     })
 
     expect(config.apiUrl).toBe(DEFAULT_PROJECTS_API_URL)
-    expect(config.apiUrl).toBe('https://876-projects-api.vercel.app')
+    expect(config.apiUrl).toBe('http://localhost:4030')
   })
 
   it('accepts the legacy Projects internal key as the service key alias', () => {
@@ -52,14 +52,41 @@ describe('config', () => {
     expect(config.apiUrl).toBe(DEFAULT_PROJECTS_API_URL)
   })
 
-  it('an explicit PROJECTS_API_URL overrides the production default', () => {
+  it('uses the configured PROJECTS_API_URL when set', () => {
     const config = validateConfig({
-      PROJECTS_API_URL: 'http://localhost:4030',
+      PROJECTS_API_URL: ' https://api.example.test ',
       API_876_SECRET_KEY: '876_sk_test_secret',
       PROJECTS_ORGANIZATION_ID: 'org_test',
     })
 
-    expect(config.apiUrl).toBe('http://localhost:4030')
+    expect(config.apiUrl).toBe('https://api.example.test')
+  })
+
+  it.each([undefined, 'http://localhost:4030', 'https://api.example.test'])(
+    'accepts a standalone operator key with API URL %s',
+    (apiUrl) => {
+      const env = {
+        LOCAL_SERVICE_KEY: 'a'.repeat(64),
+        PROJECTS_ORGANIZATION_ID: 'org_local',
+      }
+      expect(
+        validateConfig({ ...env, PROJECTS_API_URL: apiUrl })
+      ).toMatchObject({
+        apiUrl: apiUrl ?? DEFAULT_PROJECTS_API_URL,
+        secretKey: env.LOCAL_SERVICE_KEY,
+        organizationId: 'org_local',
+      })
+    }
+  )
+
+  it('rejects an API URL containing credentials', () => {
+    expect(() =>
+      validateConfig({
+        PROJECTS_API_URL: 'https://user:password@api.example.test',
+        LOCAL_SERVICE_KEY: 'a'.repeat(64),
+        PROJECTS_ORGANIZATION_ID: 'org_local',
+      })
+    ).toThrow(/without credentials/)
   })
 
   it('a missing API_876_SECRET_KEY fails validation', () => {
@@ -171,6 +198,34 @@ describe('credentials file', () => {
       JSON.stringify(body)
     )
   }
+  it.each(['a'.repeat(64), '876_sk_file'])(
+    'binds a saved service key to its API URL (%s)',
+    async (apiKey) => {
+      const home = makeTempDir()
+      const projectsApiUrl = 'http://127.0.0.1:4030'
+      write(home, { apiKey, projectsApiUrl, organizationId: 'org_local' })
+      await expect(resolveConfig({}, home)).resolves.toMatchObject({
+        apiUrl: projectsApiUrl,
+        organizationId: 'org_local',
+        secretKey: apiKey,
+      })
+      await expect(
+        resolveConfig({ PROJECTS_API_URL: 'https://other.example' }, home)
+      ).rejects.toThrow(/differs from the saved login/)
+    }
+  )
+  it('uses the configured API URL for an older login without a saved URL', async () => {
+    const home = makeTempDir()
+    const apiKey = 'a'.repeat(64)
+    write(home, { apiKey, organizationId: 'org_local' })
+    await expect(
+      resolveConfig({ PROJECTS_API_URL: ' https://api.example.test ' }, home)
+    ).resolves.toMatchObject({
+      apiUrl: 'https://api.example.test',
+      organizationId: 'org_local',
+      secretKey: apiKey,
+    })
+  })
   it('uses saved login credentials despite a stale mcp/.env and inherited internal key', async () => {
     const home = makeTempDir()
     const repo = makeTempDir()

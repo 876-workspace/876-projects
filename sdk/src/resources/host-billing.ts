@@ -6,8 +6,19 @@ import { contextHeaders, type HostContext } from './host-context.js'
 export function createBillingOperations(
   runtime: Runtime,
   context: HostContext = {}
-): contracts.BillingOperations {
+): contracts.BillingHostOperations {
   return {
+    capabilities: () =>
+      request(
+        runtime,
+        {
+          method: 'POST',
+          path: '/v1/host/billing/capabilities',
+          body: [],
+          headers: contextHeaders(context),
+        },
+        contracts.billingCapabilitiesSchema
+      ),
     projects: {
       list: (...args) =>
         request(

@@ -1,8 +1,10 @@
 import { ProjectsButton } from '@/design-system/primitives/projects-button'
-
-const APP_URL = process.env.NEXT_PUBLIC_APP_URL ?? 'http://localhost:3000'
+import { isLocalIdentity } from '@/lib/configuration'
 
 export default function NoAccessPage() {
+  const accountUrl = isLocalIdentity()
+    ? undefined
+    : process.env.NEXT_PUBLIC_APP_URL
   return (
     <main className="mx-auto flex min-h-screen max-w-xl items-center px-4 py-10">
       <div className="border-line bg-surface flex w-full flex-col gap-4 rounded-[18px] border p-6 text-center">
@@ -15,7 +17,11 @@ export default function NoAccessPage() {
           <ProjectsButton variant="secondary" href="/login">
             Change account
           </ProjectsButton>
-          <ProjectsButton href={APP_URL}>Go to my 876 account</ProjectsButton>
+          {accountUrl && (
+            <ProjectsButton href={accountUrl}>
+              Go to my 876 account
+            </ProjectsButton>
+          )}
         </div>
       </div>
     </main>

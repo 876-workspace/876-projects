@@ -558,6 +558,24 @@ describe('eight76 release CLI', () => {
     gitSync(['add', '-A'], repo.repoRoot)
     gitSync(['commit', '-m', 'feat: add endpoint\n\nFixes PRJ-12'], repo.repoRoot)
 
+    const loginHome = path.join(repo.repoRoot, '.git', 'login-home')
+    const credentialsDir = path.join(loginHome, '.config', '876')
+    fs.mkdirSync(credentialsDir, { recursive: true })
+    fs.writeFileSync(
+      path.join(credentialsDir, 'credentials.json'),
+      JSON.stringify({
+        version: 2,
+        active: 'login',
+        apiKey: 'a'.repeat(64),
+        organizationId: 'org_local',
+        apiUrl: 'http://localhost:4030',
+        connect: {
+          origin: 'https://old-connect.example.test',
+          tokens: { accessToken: 'fixture-token', expiresAt: 1_800_000_000 },
+        },
+      })
+    )
+
     const { api, mocks, linkedIssues, releases } = makeMockApi()
     const execMock: ReleaseCommandDeps['exec'] = vi.fn(async (_cmd, execArgs) => {
       if (execArgs[0] === 'changeset' && execArgs[1] === 'version') {
@@ -585,13 +603,13 @@ describe('eight76 release CLI', () => {
 
     const { out, logs } = createOutput()
     const code = await commandRelease(
-      makeEnv(repo.repoRoot),
+      makeEnv(loginHome),
       out,
       ['prepare', 'sdk', '--version', '0.2.0', '--commit', '--project', 'PRJ'],
       {
         cwd: repo.repoRoot,
         api,
-        originUrl: 'https://projects.876.dev',
+        env: { PROJECTS_PUBLIC_URL: 'https://projects.example.test/' },
         exec: execMock,
       }
     )
@@ -604,6 +622,9 @@ describe('eight76 release CLI', () => {
     // Change entry created once for sdk only
     expect(mocks.projects.changeEntries.create).toHaveBeenCalledTimes(1)
     expect(logs.join('\n')).toContain('Prepared sdk 0.2.0')
+    expect(logs.join('\n')).toContain(
+      `Candidate: https://projects.example.test/projects/prj_1/releases/${releases[0]!.id}`
+    )
     expect(logs.join('\n')).toContain('Linked 1 Issues')
     expect(logs.join('\n')).toContain('This release includes 1 migrations:')
     // Commit created

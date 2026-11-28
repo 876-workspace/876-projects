@@ -16,11 +16,12 @@ export function createProjectsServiceCredential(options: {
   tokenStore?: ServiceTokenStore
 }) {
   const baseUrl = requireProjectsBaseUrl(options.baseUrl)
+  const fetch = options.fetch ?? globalThis.fetch
   return createServiceCredential({
     secretKey: options.secretKey,
     apiUrl: baseUrl,
     validateSecretKey: (key) => key.trim().length > 0,
-    fetch: options.fetch,
+    fetch: (input, init) => fetch(input, { ...init, redirect: 'manual' }),
     tokenStore: options.tokenStore,
     unavailableError: (status) =>
       status === undefined || isProjectsOutageStatus(status)

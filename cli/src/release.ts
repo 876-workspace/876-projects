@@ -9,6 +9,7 @@ import type {
   Release,
   ReleaseUnit,
 } from '@876/projects'
+import { projectsWebOrigin } from '@876/projects/shared/projects-origins'
 
 type BillOfMaterials = NonNullable<Release['billOfMaterials']>
 type ReleaseArtifact = NonNullable<Release['artifact']>
@@ -28,7 +29,7 @@ import type { CliOutput } from './cli.js'
 import { resolveDelegationApi, type DelegationApi } from './daemon/delegations.js'
 import { nonInteractiveGitEnv } from './daemon/git-env.js'
 import type { HostEnvironment } from './env.js'
-import { readCredentials, readCredentialsFile } from './integration/credentials.js'
+import { readCredentialsFile } from './integration/credentials.js'
 import { runScopedTempPrefix } from './run-temp.js'
 
 const execFileAsync = promisify(execFile)
@@ -215,22 +216,18 @@ export async function resolveReleaseContext(params: {
 
   let projectRef = flagValue(args, '--project')
   let originUrl = deps.originUrl ?? ''
-  const [legacyCreds, credFile] = await Promise.all([
-    readCredentials(env.homeDir).catch(() => null),
-    readCredentialsFile(env.homeDir).catch(() => null),
-  ])
+  const credFile = await readCredentialsFile(env.homeDir, deps.env)
+  const legacyCreds = credFile?.legacy
+  const connect = legacyCreds ? null : credFile?.connect
   if (!projectRef) {
     projectRef =
       legacyCreds?.projectKey ??
-      credFile?.connect?.projectId ??
-      credFile?.connect?.projectKey ??
+      connect?.projectId ??
+      connect?.projectKey ??
       deps.env?.PROJECTS_PROJECT_KEY
   }
   if (!originUrl) {
-    originUrl =
-      credFile?.connect?.origin ??
-      legacyCreds?.apiUrl ??
-      'https://projects.876.dev'
+    originUrl = connect?.origin ?? projectsWebOrigin(deps.env ?? process.env)
   }
   originUrl = originUrl.replace(/\/+$/, '')
 

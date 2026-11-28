@@ -6,6 +6,7 @@ import {
   PLAN_ARTIFACT_MAX_SUMMARY_CHARS,
 } from './plan-artifacts.js'
 import { RICHDOC_BLOCK_TYPES } from './richdoc/schema.js'
+import { projectsWebOrigin } from './shared/projects-origins.js'
 import { SOFTWARE_ENTITY_KINDS, SOFTWARE_PROFILES } from './types/software.js'
 import { issuePrioritySchema } from './types.js'
 import { exhibitCatalog } from './exhibits/catalog.js'
@@ -424,9 +425,9 @@ export type PlanWorkInput = z.infer<typeof planWorkSchema>
 export function planWebUrl(
   projectId: string,
   planId: string,
-  origin = 'https://876-projects.vercel.app'
+  origin = projectsWebOrigin()
 ) {
-  return `${origin.replace(/\/$/, '')}/projects/${encodeURIComponent(projectId)}/plans/${encodeURIComponent(planId)}`
+  return `${origin.replace(/\/+$/, '')}/projects/${encodeURIComponent(projectId)}/plans/${encodeURIComponent(planId)}`
 }
 
 const REDUNDANT_PLAN_PREFIX = /^plans?\s*[-–—:.|]\s+/i

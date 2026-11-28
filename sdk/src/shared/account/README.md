@@ -150,8 +150,7 @@ Do not expose `clientSecret` in browser bundles.
 | Explicit `baseUrl`                   | `baseUrl`                          |
 | `NEXT_PUBLIC_876_API_URL` configured | `NEXT_PUBLIC_876_API_URL`          |
 | `NEXT_PUBLIC_API_URL` configured     | `NEXT_PUBLIC_API_URL`              |
-| Local development without env        | `http://localhost:4000`            |
-| Production without env               | `https://eight76-api.onrender.com` |
+| Without a configured URL              | `http://localhost:4000`            |
 
 ## Package Commands
 

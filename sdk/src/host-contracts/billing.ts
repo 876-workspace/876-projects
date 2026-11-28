@@ -2,6 +2,14 @@
 import { z } from 'zod'
 import type { Result } from '../types.js'
 
+export const billingCapabilitiesSchema = z.object({
+  projections: z.boolean(),
+  externalBilling: z.boolean(),
+  projectInvoiceDrafts: z.boolean(),
+})
+
+export type BillingCapabilities = z.output<typeof billingCapabilitiesSchema>
+
 export const projectsListOptions1ProjectionSchema = z.object({})
 
 export const projectsListDataDataItemProjectionSchema = z.object({
@@ -87,4 +95,8 @@ export type BillingOperations = {
       ...args: z.output<typeof projectsProfitabilityArgsSchema>
     ) => Promise<Result<z.output<typeof projectsProfitabilityDataSchema>>>
   }
+}
+
+export type BillingHostOperations = BillingOperations & {
+  capabilities(): Promise<Result<BillingCapabilities>>
 }

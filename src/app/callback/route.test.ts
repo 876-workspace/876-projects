@@ -51,9 +51,11 @@ function sessionResponse(): Response {
 }
 
 beforeEach(() => {
+  vi.stubEnv('IDENTITY_PROVIDER', '876')
   mocks.hasEstablishedSession.mockResolvedValue(false)
   mocks.fetchApiBridge.mockResolvedValue(sessionResponse())
 })
+afterEach(() => vi.unstubAllEnvs())
 
 describe('GET /callback', () => {
   describe('happy path', () => {
@@ -129,7 +131,6 @@ describe('GET /callback', () => {
         { headers: Record<string, string>; body: string },
       ]
       expect(path).toBe('/auth/callback')
-      expect(init.headers['X-876-Realm']).toBe('enterprise')
       expect(JSON.parse(init.body)).toMatchObject({ code: 'auth_code_1' })
     })
 
@@ -186,6 +187,15 @@ describe('GET /callback', () => {
         'efesto_auth_return_to=; Path=/; Max-Age=0; SameSite=Lax'
       )
     })
+  })
+
+  it('keeps a standalone password installation off the hosted exchange', async () => {
+    vi.stubEnv('IDENTITY_PROVIDER', 'local')
+    vi.stubEnv('AUTH_PROVIDER', 'local')
+    const response = await GET(createRequest('?code=unexpected'))
+    expect(new URL(response.headers.get('location')!).pathname).toBe('/login')
+    expect(mocks.fetchApiBridge).not.toHaveBeenCalled()
+    expect(mocks.hasEstablishedSession).not.toHaveBeenCalled()
   })
 
   describe('duplicate requests (the mobile failure)', () => {

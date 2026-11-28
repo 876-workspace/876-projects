@@ -25,7 +25,7 @@ describe('host-busy formatter and retry-after computation', () => {
 
   it('formats the exact 5-line exit-75 block with holder details', () => {
     const block = formatHostBusyBlock({
-      machine: 'hz-main',
+      machine: 'worker-1',
       jobClass: 'check',
       key: 'tsc:apps-api',
       waitedMs: 90_000,
@@ -41,7 +41,7 @@ describe('host-busy formatter and retry-after computation', () => {
 
     expect(block).toBe(
       [
-        '876-host-busy: machine=hz-main class=check key=tsc:apps-api waited=90s retry-after=240s',
+        '876-host-busy: machine=worker-1 class=check key=tsc:apps-api waited=90s retry-after=240s',
         'holder: tsc --noEmit -p apps/api (pid 41822, 2.9 GB, running 3m, orchestrator in 876-projects)',
         'This command did NOT run. Do not retry it right away and do not start another heavy command.',
         'Do other work that does not compile, test or build, then run the same command again after retry-after.',

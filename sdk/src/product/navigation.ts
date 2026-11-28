@@ -39,6 +39,22 @@ export const PROJECTS_NAVIGATION: readonly ProductNavigationGroup[] = [
         colorClassName: 'text-lime-500 dark:text-lime-400',
         requires: { module: 'time-tracking', permission: 'projects.view' },
       },
+      {
+        key: 'customers',
+        title: 'Customers',
+        href: '/x/customers',
+        icon: 'members',
+        colorClassName: 'text-teal-500 dark:text-teal-400',
+        requires: { module: 'customers', permission: 'projects.view' },
+      },
+      {
+        key: 'delivery-library',
+        title: 'Delivery Library',
+        href: '/x/delivery-library',
+        icon: 'delivery',
+        colorClassName: 'text-indigo-500 dark:text-indigo-400',
+        requires: { module: 'delivery-library', permission: 'projects.view' },
+      },
     ],
   },
   {

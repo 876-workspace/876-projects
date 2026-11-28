@@ -13,6 +13,7 @@ import {
   planFeedbackSchema,
   planningCapabilities,
   normalizePlanTitle,
+  planWebUrl,
   PLAN_DOCUMENT_KINDS,
   PLAN_DOCUMENT_MAX_BYTES,
   PLAN_DOCUMENT_MAX_COUNT,
@@ -20,6 +21,20 @@ import {
   planDocumentSchema,
 } from './plans.js'
 import { RICHDOC_BLOCK_TYPES } from './richdoc/schema.js'
+
+describe('planWebUrl', () => {
+  it('builds an encoded share URL at the standalone web origin by default', () => {
+    expect(planWebUrl('project/1', 'plan 2')).toBe(
+      'http://localhost:3008/projects/project%2F1/plans/plan%202'
+    )
+  })
+
+  it('preserves an explicit origin override', () => {
+    expect(planWebUrl('project', 'plan', 'https://override.example.test/')).toBe(
+      'https://override.example.test/projects/project/plans/plan'
+    )
+  })
+})
 
 describe('planning contracts', () => {
   it.each(['', '  \n  '])(

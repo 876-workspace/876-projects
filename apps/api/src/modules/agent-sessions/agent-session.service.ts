@@ -13,6 +13,7 @@ import {
   unfinishedChildren,
 } from '@876/projects/contracts'
 import { formatEndReason } from '@876/projects/agent-end-reason'
+import { projectsWebOrigin } from '@876/projects/shared/projects-origins'
 import { Prisma } from '../../db/generated/prisma/client.js'
 import {
   getError,
@@ -688,11 +689,7 @@ async function startContext(
   return { project, issue: null, state, type }
 }
 function sessionWebUrl(id: string): string {
-  const origin =
-    process.env.PROJECTS_WEB_URL ??
-    process.env.NEXT_PUBLIC_PROJECTS_URL ??
-    'https://876-projects.vercel.app'
-  return `${origin.replace(/\/$/, '')}/agents?session=${encodeURIComponent(id)}`
+  return `${projectsWebOrigin(process.env)}/agents?session=${encodeURIComponent(id)}`
 }
 
 /**

@@ -2,6 +2,7 @@ import { Router } from 'express'
 import { rateLimit } from 'express-rate-limit'
 import { providerSelections } from '../../configuration/providers.js'
 import cors from 'cors'
+import { projectsWebOrigin } from '@876/projects/shared/projects-origins'
 import { Readable } from 'node:stream'
 import { z } from 'zod'
 import {
@@ -109,7 +110,7 @@ export function createLocalStorageRouter() {
   router.use(
     '/local/storage',
     cors({
-      origin: process.env.PROJECTS_WEB_URL || false,
+      origin: projectsWebOrigin(process.env),
       methods: ['GET', 'PUT', 'OPTIONS'],
     })
   )

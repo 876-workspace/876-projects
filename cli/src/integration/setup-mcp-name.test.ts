@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { applyMcpEntry, hasMcpEntry } from './setup.js'
 
-const launch = { command: '/root/.local/bin/876-projects-mcp', args: [] }
+const launch = { command: '/home/dev/.local/bin/876-projects-mcp', args: [] }
 
 describe('MCP server name per harness', () => {
   it('writes projects876 for Grok, which rejects names that start with a digit', () => {
@@ -17,6 +17,8 @@ describe('MCP server name per harness', () => {
   })
 
   it('keeps 876-projects for Codex', () => {
-    expect(applyMcpEntry('codex', '', launch)).toContain('[mcp_servers."876-projects"]')
+    expect(applyMcpEntry('codex', '', launch)).toContain(
+      '[mcp_servers."876-projects"]'
+    )
   })
 })

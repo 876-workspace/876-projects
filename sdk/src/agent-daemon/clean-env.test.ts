@@ -7,7 +7,7 @@ describe('cleanDaemonEnv', () => {
     expect(
       cleanDaemonEnv({
         PATH: '/usr/bin',
-        HOME: '/root',
+        HOME: '/home/dev',
         PROJECTS_DAEMON_DIR: '/tmp/d',
         CLAUDE_CODE_USE_VERTEX: '1',
         CLAUDE_CODE_USE_BEDROCK: '1',
@@ -16,7 +16,7 @@ describe('cleanDaemonEnv', () => {
         CLAUDE_CODE_X: 'unlisted_session_var',
         CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: '1',
         CLAUDE_CODE_GIT_BASH_PATH: '/bin/bash',
-        CLAUDE_CONFIG_DIR: '/root/.claude',
+        CLAUDE_CONFIG_DIR: '/home/dev/.claude',
         CLAUDE_SESSION_ID: 'cs_1',
         CLAUDE_ENV_FILE: '/tmp/claude.env',
         CLAUDE_CODE_SESSION_ID: 'ccs_1',
@@ -26,7 +26,7 @@ describe('cleanDaemonEnv', () => {
         CLAUDE_CODE_MODEL: 'sonnet',
         CLAUDE_CODE_EFFORT: 'medium',
         CLAUDECODE: '1',
-        CODEX_HOME: '/root/.codex2',
+        CODEX_HOME: '/home/dev/.codex-alt',
         PROJECTS_EXECUTION_ID: 'agex_1',
         PROJECTS_OFFLINE_EXECUTION_ID: 'offline_1',
         PROJECTS_WORKER_RUN_ID: 'run_1',
@@ -34,7 +34,7 @@ describe('cleanDaemonEnv', () => {
       })
     ).toEqual({
       PATH: '/usr/bin',
-      HOME: '/root',
+      HOME: '/home/dev',
       PROJECTS_DAEMON_DIR: '/tmp/d',
       CLAUDE_CODE_USE_VERTEX: '1',
       CLAUDE_CODE_USE_BEDROCK: '1',
@@ -62,7 +62,7 @@ describe('dropSessionEnv', () => {
       CLAUDE_CODE_ENTRYPOINT: 'cli',
       PROJECTS_OFFLINE_EXECUTION_ID: 'offline_1',
       PROJECTS_WORKER_RUN_ID: 'run_1',
-      CODEX_HOME: '/root/.codex2',
+      CODEX_HOME: '/home/dev/.codex-alt',
     }
     dropSessionEnv(env)
     expect(env).toEqual({

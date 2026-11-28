@@ -200,10 +200,28 @@ export const OPERATION_CATALOG: Readonly<Record<string, CatalogRecord>> = {
     effect: 'write',
     legacy: 'change_entry_create',
   },
+  'change_order.draft_impact': {
+    route: 'write',
+    effect: 'write',
+  },
+  'change_order.get_estimate_context': {
+    route: 'read',
+    effect: 'read',
+  },
   'change_tour.get': {
     route: 'read',
     effect: 'read',
     legacy: 'change_tour_get',
+  },
+  'client_request.draft_triage': {
+    route: 'write',
+    effect: 'write',
+    refParam: 'requestId',
+  },
+  'client_request.get_triage_context': {
+    route: 'read',
+    effect: 'read',
+    refParam: 'requestId',
   },
   'code.reconcile': {
     route: 'workflow',
@@ -364,6 +382,42 @@ export const OPERATION_CATALOG: Readonly<Record<string, CatalogRecord>> = {
     refParam: 'taskId',
     legacy: 'delegation_status',
   },
+  'delivery_library.generate_discovery': {
+    route: 'write',
+    effect: 'write',
+  },
+  'delivery_library.generate_selection': {
+    route: 'write',
+    effect: 'write',
+    refParam: 'selectionId',
+  },
+  'delivery_library.get_catalog': {
+    route: 'read',
+    effect: 'read',
+  },
+  'delivery_library.get_project_pins': {
+    route: 'read',
+    effect: 'read',
+    refParam: 'projectId',
+  },
+  'delivery_library.list_resources': {
+    route: 'read',
+    effect: 'read',
+  },
+  'delivery_library.list_selections': {
+    route: 'read',
+    effect: 'read',
+    refParam: 'engagementId',
+  },
+  'delivery_library.preview_selection': {
+    route: 'read',
+    effect: 'read',
+    refParam: 'selectionId',
+  },
+  'delivery_library.sync': {
+    route: 'write',
+    effect: 'write',
+  },
   'deployment.create': {
     route: 'write',
     effect: 'write',
@@ -460,6 +514,26 @@ export const OPERATION_CATALOG: Readonly<Record<string, CatalogRecord>> = {
     route: 'read',
     effect: 'read',
     legacy: 'docs_gaps',
+  },
+  'document_register.create': {
+    route: 'write',
+    effect: 'write',
+  },
+  'document_register.delete': {
+    route: 'write',
+    effect: 'destructive',
+  },
+  'document_register.get': {
+    route: 'read',
+    effect: 'read',
+  },
+  'document_register.list': {
+    route: 'read',
+    effect: 'read',
+  },
+  'document_register.update': {
+    route: 'write',
+    effect: 'write',
   },
   'escaped_defect.create': {
     route: 'write',
@@ -679,6 +753,10 @@ export const OPERATION_CATALOG: Readonly<Record<string, CatalogRecord>> = {
     route: 'write',
     effect: 'write',
     legacy: 'initiative_update_create',
+  },
+  'issue.check_client_delegation': {
+    route: 'read',
+    effect: 'read',
   },
   'issue.create': {
     route: 'write',

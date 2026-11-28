@@ -2,6 +2,19 @@ import { createAgentSessionRouter } from '../modules/agent-sessions/index.js'
 import { createAgentConfigurationRouter } from '../modules/agent-configuration/agent-configuration.routes.js'
 import { Router } from 'express'
 import {
+  createCustomersRouter,
+  createCustomersPortalApiRouter,
+  customersBilling,
+  customersStorage,
+} from '../modules/customers/index.js'
+import {
+  createDeliveryLibraryRouter,
+  deliveryLibraryBilling,
+} from '../modules/delivery-library/index.js'
+import { requireInternalKey } from './internal-auth.js'
+import { requireModules } from './module-access.js'
+import { authorizeProjectsScope } from './scoped-auth.js'
+import {
   createAuthMethodsRouter,
   createLocalAuthRouter,
 } from '../modules/local-access/index.js'
@@ -362,6 +375,33 @@ export function buildRoutes(
     createImportsRouter()
   )
   router.use('/v1/organizations/:organizationId/exports', createExportsRouter())
+  const customersHelpers = {
+    requireInternalKey,
+    requireModules,
+    authorizeProjectsScope,
+    createRouter: () => Router({ mergeParams: true }),
+  }
+  router.use(
+    '/v1/organizations/:organizationId/x/customers',
+    requireInternalKey,
+    createCustomersRouter(customersHelpers, {
+      billing: customersBilling,
+      storage: customersStorage,
+    })
+  )
+  router.use(
+    '/portal/organizations/:organizationId/x/customers',
+    createCustomersPortalApiRouter({ billing: customersBilling }).create(
+      customersHelpers
+    )
+  )
+  router.use(
+    '/v1/organizations/:organizationId/x/delivery-library',
+    requireInternalKey,
+    createDeliveryLibraryRouter(customersHelpers, {
+      billing: deliveryLibraryBilling,
+    })
+  )
   // Named build-time slots; the Community manifest is empty, so nothing is mounted.
   mountApiExtensions(router)
 

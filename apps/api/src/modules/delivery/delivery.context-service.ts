@@ -89,6 +89,7 @@ import {
   type BriefResumeContext,
   type PhaseNoteKind,
 } from '@876/projects/contracts'
+import { projectsWebOrigin } from '@876/projects/shared/projects-origins'
 import {
   fromDbUnixSeconds,
   nullableFromDbUnixSeconds,
@@ -436,8 +437,7 @@ export async function getCompactRunContext(
             webUrl: planWebUrl(
               run.projectId,
               plan.id,
-              process.env.PROJECTS_WEB_URL ??
-                process.env.NEXT_PUBLIC_PROJECTS_URL
+              projectsWebOrigin(process.env)
             ),
           }
         : null,

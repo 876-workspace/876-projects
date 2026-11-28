@@ -55,8 +55,9 @@ describe('host service credential', () => {
     expect(createProjectsServiceCredential).toHaveBeenCalledTimes(1)
   })
 
-  it('sends the secret in the auth bridge header', async () => {
-    process.env.API_876_SECRET_KEY = '876_sk_test_secret'
+  it('sends the hosted secret in the auth bridge header', async () => {
+    vi.stubEnv('IDENTITY_PROVIDER', '876')
+    vi.stubEnv('API_876_SECRET_KEY', '876_sk_test_secret')
     let forwarded: Headers | undefined
     vi.doMock('@876/projects/shared/core/fetch/bridge', () => ({
       buildSafeBridgePath: () => '/auth/session',
@@ -71,13 +72,15 @@ describe('host service credential', () => {
       method: 'GET',
       nextUrl: new URL('https://host.example/api/auth/session'),
       headers: new Headers(),
+      cookies: { get: () => undefined },
       text: async () => '',
     }
     await GET(request as Parameters<typeof GET>[0], {
       params: Promise.resolve({ path: ['session'] }),
     })
     expect(forwarded?.get('X-876-API-Key')).toBe('876_sk_test_secret')
-    expect(forwarded?.get('X-876-Realm')).toBe('enterprise')
+    // The Projects API sets the realm when it forwards to Core.
+    expect(forwarded?.has('X-876-Realm')).toBe(false)
   })
 
   it('has no removed credential environment reads in web source', () => {

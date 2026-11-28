@@ -37,7 +37,7 @@ function mockOutput(): CliOutput & { lines: string[] } {
 }
 
 const fakeEnv: HostEnvironment = {
-  homeDir: '/root/fake-home',
+  homeDir: '/home/dev/fake-home',
   pathDirs: [],
   platform: 'linux',
   pathSeparator: ':',
@@ -97,7 +97,9 @@ describe('guidance sync/check/diff CLI', () => {
 
     const cliOut = mockOutput()
     expect(await runCli(['guidance', '--help'], fakeEnv, cliOut)).toBe(0)
-    expect(cliOut.lines.join('\n')).toContain('guidance sync [--channel canary]')
+    expect(cliOut.lines.join('\n')).toContain(
+      'guidance sync [--channel canary]'
+    )
   })
 
   it('walks through Scenario B: sync, edit detection, behind detection, removal, local file preservation, check, diff, and propose-upstream', async () => {
@@ -241,10 +243,14 @@ describe('guidance sync/check/diff CLI', () => {
       path.join(repoDir, '.agents/rules/versions.md'),
       'utf8'
     )
-    expect(versionsContent.startsWith('<!-- 876:shared slug=versions revision=4 sha256=')).toBe(
-      true
+    expect(
+      versionsContent.startsWith(
+        '<!-- 876:shared slug=versions revision=4 sha256='
+      )
+    ).toBe(true)
+    expect(versionsContent).toContain(
+      '— edit in 876 Projects, not here -->\n# Versions'
     )
-    expect(versionsContent).toContain('— edit in 876 Projects, not here -->\n# Versions')
     const parsed = parseSharedFile(versionsContent)
     expect(parsed.isShared).toBe(true)
     if (parsed.isShared) {
@@ -275,14 +281,19 @@ describe('guidance sync/check/diff CLI', () => {
 
     // 2. Clean check
     const cleanOut = mockOutput()
-    const cleanCode = await commandGuidanceCheck(['--strict', '--repo', repoDir], {
-      env: fakeEnv,
-      out: cleanOut,
-      api: fakeApi,
-      git: fakeGit,
-    })
+    const cleanCode = await commandGuidanceCheck(
+      ['--strict', '--repo', repoDir],
+      {
+        env: fakeEnv,
+        out: cleanOut,
+        api: fakeApi,
+        git: fakeGit,
+      }
+    )
     expect(cleanCode).toBe(0)
-    expect(cleanOut.lines).toEqual(['Shared rules match 876 Projects (2 files).'])
+    expect(cleanOut.lines).toEqual([
+      'Shared rules match 876 Projects (2 files).',
+    ])
     expect(recordedChecks[0]?.result).toBe('clean')
 
     // 3. Edit local shared file & verify check + diff + propose-upstream
@@ -398,7 +409,9 @@ describe('guidance sync/check/diff CLI', () => {
     expect(canarySyncOut.lines[0]).toBe(
       'Wrote 2 shared files, removed 1, kept 1 local files. Lock: .agents/876.lock. Commit them in a pull request.'
     )
-    expect(fs.existsSync(path.join(repoDir, '.agents/rules/rogue.md'))).toBe(false)
+    expect(fs.existsSync(path.join(repoDir, '.agents/rules/rogue.md'))).toBe(
+      false
+    )
     expect(
       fs.readFileSync(path.join(repoDir, '.agents/rules/local-only.md'), 'utf8')
     ).toBe('# Repo-only rule without shared header\n')

@@ -67,7 +67,7 @@ Set these variables in `mcp/.env` or in the MCP client definition:
 
 | Variable                   | Required | Purpose                                                                                                                       |
 | -------------------------- | -------- | ----------------------------------------------------------------------------------------------------------------------------- |
-| `PROJECTS_API_URL`         | No       | HTTP origin of the `@876/projects-api` service. Defaults to production (`https://876-projects-api.vercel.app`).               |
+| `PROJECTS_API_URL`         | No       | HTTP origin of the `@876/projects-api` service. Defaults to `http://localhost:4030`.                                          |
 | `API_876_SECRET_KEY`       | Yes      | Service key exchanged at the Projects API for a Projects audience token.                                                      |
 | `PROJECTS_ORGANIZATION_ID` | Yes      | Organization ID (`org_...`) scoping all operations.                                                                           |
 | `PROJECTS_DEFAULT_USER_ID` | No       | Fallback user ID (`usr_...`) for issue, comment, and time entry creation.                                                     |

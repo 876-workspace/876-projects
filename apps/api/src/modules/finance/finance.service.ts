@@ -271,8 +271,7 @@ export async function updateBudget(
     amountMinor:
       body.amountMinor === undefined ? existing.amountMinor : body.amountMinor,
     hours: body.hours === undefined ? existing.hours : body.hours,
-    goalId:
-      body.goalId === undefined ? existing.goalId : body.goalId,
+    goalId: body.goalId === undefined ? existing.goalId : body.goalId,
     userId: body.userId === undefined ? existing.userId : body.userId,
   }
   const invalid = checkMergedBudget(
@@ -299,9 +298,7 @@ export async function updateBudget(
     ...(body.periodEnd === undefined
       ? {}
       : { periodEnd: nullableToDbUnixSeconds(body.periodEnd) }),
-    ...(body.goalId === undefined
-      ? {}
-      : { goalId: body.goalId }),
+    ...(body.goalId === undefined ? {} : { goalId: body.goalId }),
     ...(body.userId === undefined ? {} : { userId: body.userId }),
     updatedAt: toDbUnixSeconds(nowUnixSeconds()),
   })
@@ -582,8 +579,7 @@ function matchScopedEntry(
   entry: { goalId: string | null; userId: string },
   budget: BudgetRow
 ): boolean {
-  if (budget.scope === 'goal')
-    return entry.goalId === budget.goalId
+  if (budget.scope === 'goal') return entry.goalId === budget.goalId
   if (budget.scope === 'user') return entry.userId === budget.userId
   return true
 }
@@ -763,17 +759,27 @@ export async function createInvoiceDraft(
     })
   }
 
-  const created = await billing().invoices.create(
-    organizationId,
-    {
-      customerId: config.billingCustomerId,
-      currency: config.currency,
-      subject: `Project ${project.key} time ${body.from}-${body.to}`,
-      sourceExternalReference: `projects/${project.id}/${body.from}/${body.to}`,
-      lines,
-    },
-    { idempotencyKey }
-  )
+  const invoice = {
+    customerId: config.billingCustomerId,
+    currency: config.currency,
+    subject: `Project ${project.key} time ${body.from}-${body.to}`,
+    sourceExternalReference: `projects/${project.id}/${body.from}/${body.to}`,
+    lines,
+  }
+  const entryIds = unbilled.map((entry) => entry.id)
+  const billingProvider = providers.billing
+  const created = billingProvider.createProjectDraft
+    ? await billingProvider.createProjectDraft(
+        { tenantId: resolved.tenant.id, projectId: project.id, entryIds },
+        organizationId,
+        invoice,
+        { idempotencyKey }
+      )
+    : await billingProvider
+        .createClient()
+        .invoices.create(organizationId, invoice, { idempotencyKey })
+  if (created.error?.code === 'billing/project-entries-conflict')
+    return { data: null, error: getError('projects/entries-already-billed') }
   if (created.error || !created.data)
     return {
       data: null,
@@ -785,17 +791,19 @@ export async function createInvoiceDraft(
     }
 
   const invoiceId = created.data.id
-  const marked = await repository.markEntriesBilled(
-    resolved.tenant.id,
-    unbilled.map((entry) => entry.id),
-    invoiceId,
-    toDbUnixSeconds(nowUnixSeconds())
-  )
-  if (marked !== unbilled.length)
-    return {
-      data: null,
-      error: getError('projects/entries-already-billed'),
-    }
+  if (!billingProvider.createProjectDraft) {
+    const marked = await repository.markEntriesBilled(
+      resolved.tenant.id,
+      entryIds,
+      invoiceId,
+      toDbUnixSeconds(nowUnixSeconds())
+    )
+    if (marked !== entryIds.length)
+      return {
+        data: null,
+        error: getError('projects/entries-already-billed'),
+      }
+  }
   return {
     data: {
       object: 'projects.invoice-draft',
@@ -805,8 +813,8 @@ export async function createInvoiceDraft(
       from: body.from,
       to: body.to,
       idempotencyKey,
-      billedEntryIds: unbilled.map((entry) => entry.id),
-      billedCount: unbilled.length,
+      billedEntryIds: entryIds,
+      billedCount: entryIds.length,
       billedAmountMinor,
     },
     error: null,

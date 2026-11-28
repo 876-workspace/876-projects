@@ -308,7 +308,7 @@ describe('fleet acceptance: quota, usage preflight and buckets', () => {
         account: 'codex-a',
         bucket: 'codex',
         run: 'run_1',
-        machine: 'claudebox',
+        machine: 'worker2',
         cwd: '/work',
         changedFiles: 0,
         reportWritten: false,
@@ -422,14 +422,14 @@ describe('fleet acceptance: quota, usage preflight and buckets', () => {
         },
         readRemote: async () => [...store.values()],
       })
-      const claudebox = new UsageLedger({ homeDir: join(home, 'claudebox'), ...remote('claudebox') })
+      const worker2 = new UsageLedger({ homeDir: join(home, 'worker2'), ...remote('worker2') })
       const main = new UsageLedger({ homeDir: join(home, 'main'), ...remote('main') })
       const sameAccount = { harnessKey: 'claude', accountRef: 'acct-claude-2', bucket: 'claude' }
-      await claudebox.record([reading({ ...sameAccount, windowKind: 'five_hour', windowMinutes: 300, state: 'available', usedPercent: 30, resetsAt: 9000 }), reading({ ...sameAccount, windowKind: 'weekly', state: 'available', usedPercent: 60, resetsAt: 90000 })])
+      await worker2.record([reading({ ...sameAccount, windowKind: 'five_hour', windowMinutes: 300, state: 'available', usedPercent: 30, resetsAt: 9000 }), reading({ ...sameAccount, windowKind: 'weekly', state: 'available', usedPercent: 60, resetsAt: 90000 })])
       await main.record([reading({ ...sameAccount, windowKind: 'five_hour', windowMinutes: 300, state: 'available', usedPercent: 31, resetsAt: 9000, observedAt: 1500 })])
 
       // Both machines read one account with one row per window, not one per machine.
-      for (const ledger of [claudebox, main]) {
+      for (const ledger of [worker2, main]) {
         const rows = (await ledger.read()).filter((row) => row.accountRef === 'acct-claude-2')
         expect(rows.map((row) => row.windowKind).sort()).toEqual(['five_hour', 'weekly'])
       }

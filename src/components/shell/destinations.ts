@@ -26,6 +26,8 @@ export const DESTINATIONS = {
   'my-work': { icon: 'my-work', tone: 'green' },
   review: { icon: 'reports', tone: 'amber' },
   time: { icon: 'time', tone: 'teal' },
+  customers: { icon: 'members', tone: 'teal' },
+  'delivery-library': { icon: 'delivery', tone: 'violet' },
   projects: { icon: 'projects', tone: 'violet' },
   docs: { icon: 'forms', tone: 'teal' },
   initiatives: { icon: 'initiatives', tone: 'pink' },

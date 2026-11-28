@@ -36,7 +36,7 @@ const PROTECTED_CASES: Record<
   'VS Code or code-server': { name: 'code-server', args: ['code-server'] },
   'VS Code agent host': {
     name: 'node',
-    args: ['node', '/root/.vscode-server/bin/abc/out/server-main.js'],
+    args: ['node', '/home/dev/.vscode-server/bin/abc/out/server-main.js'],
   },
   'VS Code terminal': {
     name: 'claude',

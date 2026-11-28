@@ -3,7 +3,10 @@ import type { ServiceCredential } from '../shared/core/service-auth/client.js'
 import type { TeamFlag } from '../teams/contracts.js'
 import type { ClientError } from '../types.js'
 import type { AccountOperations } from '../host-contracts/account.js'
-import type { BillingOperations } from '../host-contracts/billing.js'
+import type {
+  BillingCapabilities,
+  BillingOperations,
+} from '../host-contracts/billing.js'
 import type { InvoicesOperations } from '../host-contracts/invoices.js'
 import type { PlatformOperations } from '../host-contracts/platform.js'
 import type { StorageOperations } from '../host-contracts/storage.js'
@@ -141,18 +144,17 @@ export type IdentityWorkspaceClient = {
 /* eslint-enable @typescript-eslint/no-explicit-any */
 
 /** Identity operations required by Projects routes and services. */
+export interface IdentityAuthRequest {
+  method: string
+  headers: Headers
+  body?: Uint8Array
+  search: string
+}
+
 export interface IdentityProvider {
   /** Host identity of this product; generic consumers never hardcode a distribution slug. */
   readonly appSlug: string
-  proxyAuth(
-    path: string,
-    init: {
-      method: string
-      headers: Headers
-      body?: Uint8Array
-      search: string
-    }
-  ): Promise<Response>
+  proxyAuth(path: string, init: IdentityAuthRequest): Promise<Response>
   exchangeProjectsServiceToken(
     secretKey: string,
     input: { audience: 'projects'; organizationId?: string }
@@ -201,12 +203,25 @@ export interface StorageProvider {
 
 /** Only invoice drafting and the finance projection used by Projects. */
 export interface BillingProvider {
+  /** Existing hosted adapters may omit this field until they advertise capabilities. */
+  readonly capabilities?: BillingCapabilities
+  /** An in-process provider can persist the draft and mark its entries atomically. */
+  createProjectDraft?(
+    entries: ProjectInvoiceDraftEntries,
+    ...invoice: Parameters<InvoicesOperations['invoices']['create']>
+  ): ReturnType<InvoicesOperations['invoices']['create']>
   createClient(): InvoicesOperations
   createSessionClient(
     organizationId: string,
     accessToken?: string,
     requestId?: string
   ): BillingOperations
+}
+
+export interface ProjectInvoiceDraftEntries {
+  tenantId: string
+  projectId: string
+  entryIds: readonly string[]
 }
 
 export interface WorkProvider<TError extends ProviderError = ProviderError> {
@@ -259,4 +274,25 @@ export interface PreferencePolicyProvider {
   profileFor(organizationId: string): Promise<string>
   /** Settings the edition locks for this organization (Phase 16b). */
   locks(organizationId: string): Promise<{ key: string; value: unknown }[]>
+}
+
+export interface ProjectsProviders<
+  TError extends ProviderError = ProviderError,
+> {
+  identity: IdentityProvider
+  entitlements: EntitlementsProvider
+  flags: FlagsProvider
+  storage: StorageProvider
+  billing: BillingProvider
+  work: WorkProvider<TError>
+  time: TimeProvider
+  runtimeFeatures: RuntimeFeaturesProvider
+  preferencePolicy: PreferencePolicyProvider
+}
+
+export interface ProjectsProviderEntry<
+  TError extends ProviderError = ProviderError,
+> {
+  readonly hostedProvidersInstalled: boolean
+  createHostedProviders(): ProjectsProviders<TError>
 }

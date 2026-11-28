@@ -28,13 +28,24 @@ describe('sourced guidance', () => {
       organizationId: 'org_1',
       channel: 'stable',
     })
-    expect(entries.map((e) => e.source)).toEqual([
+    const fixtureEntries = entries.filter((e) => e.source === 'fixture-source')
+    expect(fixtureEntries.map((e) => e.source)).toEqual([
       'fixture-source',
       'fixture-source',
     ])
-    expect(entries.map((e) => e.revision.enforcement)).toEqual([
+    expect(fixtureEntries.map((e) => e.revision.enforcement)).toEqual([
       'recommended',
       'optional',
     ])
+    const customersEntries = entries.filter(
+      (e) => e.source === 'customers-guidance'
+    )
+    expect(customersEntries.map((e) => e.artifact.slug).sort()).toEqual([
+      'customers-change-order-estimator',
+      'customers-client-request-triage',
+    ])
+    expect(
+      entries.every((e) => e.revision.enforcement !== 'mandatory')
+    ).toBe(true)
   })
 })
