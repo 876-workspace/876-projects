@@ -1,7 +1,14 @@
 import type { AccessContext } from '@876/projects/shared/core/access/index'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-const mocks = vi.hoisted(() => ({ resolve: vi.fn() }))
+const mocks = vi.hoisted(() => ({ resolve: vi.fn(), accessToken: 'tok' }))
+vi.mock('./session.js', () => ({
+  getAuthSession: async () => ({
+    user: { id: 'usr_1' },
+    accessToken: mocks.accessToken,
+  }),
+  isSignedSession: (session: { user: unknown }) => session.user != null,
+}))
 vi.mock('./api-context.js', () => ({
   getProjectsApiContext: async () => ({ orgId: 'org_1', userId: 'usr_1' }),
 }))
@@ -107,5 +114,23 @@ describe('independent API access planes', () => {
       code: 'projects/identity-unavailable',
     })
     expect((await requireApiAccess(requirement)).response?.status).toBe(503)
+  })
+  it('reports a refused session token as 401 so the client signs in again', async () => {
+    const claims = Buffer.from(
+      JSON.stringify({ iat: Math.floor(Date.now() / 1000) - 3600 })
+    ).toString('base64url')
+    mocks.accessToken = `h.${claims}.s`
+    mocks.resolve.mockResolvedValueOnce({
+      status: 'unavailable',
+      code: 'projects/unauthorized',
+    })
+    expect((await requireApiAccess(requirement)).response?.status).toBe(401)
+    mocks.resolve.mockResolvedValueOnce({
+      status: 'unavailable',
+      code: 'auth/invalid-token',
+    })
+    expect((await requireApiPermission('delivery.view')).response?.status).toBe(
+      401
+    )
   })
 })

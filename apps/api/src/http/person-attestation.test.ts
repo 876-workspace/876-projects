@@ -117,6 +117,25 @@ describe('web user attestation over a service credential', () => {
     expect(bad.status).toBe(401)
   })
 
+  it('reports a hosted provider outage as 503, not an unhandled 500', async () => {
+    // A hosted provider throws its own class with the shared name.
+    class HostedSessionIdentityUnavailable extends Error {
+      constructor() {
+        super('The identity service could not be reached.')
+        this.name = 'SessionIdentityUnavailable'
+      }
+    }
+    verifySessionToken.mockRejectedValueOnce(
+      new HostedSessionIdentityUnavailable()
+    )
+    const res = await request(app()).get(url).set({
+      'x-876-service-token': SERVICE_TOKEN,
+      'x-actor-session-token': 'good',
+    })
+    expect(res.status).toBe(503)
+    expect(res.body.error.code).toBe('projects/identity-unavailable')
+  })
+
   it('keeps org switching working: a member of the path organization is a person there', async () => {
     // The token was minted for org_2; the path organization is org_1.
     const res = await request(app()).get(url).set({

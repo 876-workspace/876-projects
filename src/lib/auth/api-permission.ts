@@ -10,6 +10,8 @@ import {
   resolveAccessContext,
 } from './access-context.js'
 import { getProjectsApiContext } from './api-context.js'
+import { shouldReauthenticate } from './reauth.js'
+import { getAuthSession, isSignedSession } from './session.js'
 
 import type { ApiContext } from '@/types/access'
 
@@ -27,6 +29,11 @@ type ResolvedApiAccess =
       userId: string
     }
 
+async function sessionAccessToken(): Promise<string | null> {
+  const session = await getAuthSession()
+  return isSignedSession(session) ? (session.accessToken ?? null) : null
+}
+
 async function resolveApiAccess(): Promise<ResolvedApiAccess> {
   const context = await getProjectsApiContext()
   if (!context)
@@ -35,6 +42,16 @@ async function resolveApiAccess(): Promise<ResolvedApiAccess> {
     }
 
   const resolution = await resolveAccessContext(context.userId, context.orgId)
+  if (
+    resolution.status === 'unavailable' &&
+    shouldReauthenticate(resolution.code, await sessionAccessToken())
+  )
+    return {
+      response: apiJson(
+        { error: 'Your session has ended. Sign in again.' },
+        { status: 401 }
+      ),
+    }
   if (resolution.status === 'unavailable')
     return {
       response: apiJson(
