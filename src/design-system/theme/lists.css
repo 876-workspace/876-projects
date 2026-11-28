@@ -10,6 +10,7 @@
     border: 1px solid var(--projects-border);
     border-radius: var(--projects-radius-card);
     background: var(--projects-card);
+    box-shadow: var(--projects-shadow-card);
   }
 
   .projects-table-card-header {
@@ -56,7 +57,7 @@
 
   @keyframes projects-returned-row {
     from {
-      background-color: var(--projects-warning-soft);
+      background-color: var(--projects-accent-soft);
     }
     to {
       background-color: transparent;
@@ -75,9 +76,9 @@
     min-width: 0;
     align-items: center;
     gap: 12px;
-    min-height: 56px;
+    min-height: var(--projects-list-row);
     padding: 10px;
-    border-bottom: 1px solid var(--projects-border);
+    border-bottom: 1px solid var(--projects-divider);
     border-radius: 0;
   }
 
@@ -90,9 +91,9 @@
     background: var(--projects-surface);
   }
 
-  @media (max-width: 40rem) {
+  @media (max-width: 39.99rem) {
     .projects-table-card-content {
-      padding: 6px 8px 8px;
+      padding: 4px 0;
     }
   }
 

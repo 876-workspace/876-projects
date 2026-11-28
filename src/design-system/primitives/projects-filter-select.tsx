@@ -2,6 +2,7 @@
 
 import { usePathname, useRouter, useSearchParams } from 'next/navigation'
 import { ChevronDown } from '@/components/ui/icons'
+import { buildFilterHref } from './projects-filter-href.js'
 
 /**
  * Filter select, styled as a filled secondary control (Last 12 months in
@@ -28,18 +29,16 @@ export function ProjectsFilterSelect<T extends string>({
   const searchParams = useSearchParams()
 
   function handleParamChange(nextValue: string) {
-    const params = new URLSearchParams(searchParams.toString())
-    params.delete('after')
-    params.delete('before')
-    if (paramKey) {
-      if (nextValue === defaultValue) {
-        params.delete(paramKey)
-      } else {
-        params.set(paramKey, nextValue)
-      }
-    }
-    const query = params.toString()
-    router.push(query ? `${pathname}?${query}` : pathname)
+    if (!paramKey) return
+    router.push(
+      buildFilterHref(
+        pathname,
+        new URLSearchParams(searchParams.toString()),
+        paramKey,
+        nextValue,
+        defaultValue
+      )
+    )
   }
 
   return (

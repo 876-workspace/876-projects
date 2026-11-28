@@ -112,9 +112,7 @@ export default async function DocsProductPage({
           canMaintain={canAccess(access, 'docs.maintain')}
         />
         <header>
-          <h1 className="text-fg text-[22px] font-semibold tracking-tight">
-            {product.name}
-          </h1>
+          <h1 className="projects-page-title">{product.name}</h1>
           {product.summary ? (
             <p className="text-fg-muted text-body mt-1 max-w-[68ch]">
               {product.summary}

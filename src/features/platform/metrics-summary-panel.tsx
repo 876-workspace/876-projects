@@ -41,7 +41,7 @@ export function MetricsSummaryPanel({ summary }: MetricsSummaryPanelProps) {
   return (
     <div data-slot="metrics-summary-panel" className="grid gap-4 lg:grid-cols-2">
       {summary.windows.map((entry) => (
-        <section key={entry.window} className="876-card space-y-3 p-5">
+        <section key={entry.window} className="ds-card space-y-3 p-5">
           <h3 className="text-sm font-semibold">
             {METRICS_WINDOW_LABELS[entry.window]}
           </h3>

@@ -20,38 +20,32 @@ export function MachineStats({ machine }: { machine: Machine }) {
             · {stats.totals.exit75Count} refused for capacity
           </p>
           {stats.keys.length ? (
-            <div className="overflow-x-auto">
-              <table className="w-full min-w-[22rem] text-left text-xs">
+            <div className="ds-table-wrap">
+              <table className="ds-table" data-density="compact">
                 <caption className="sr-only">Cost per kind of job</caption>
-                <thead className="text-fg-muted">
+                <thead>
                   <tr>
-                    <th scope="col" className="py-1 pr-3 font-medium">
-                      Job
-                    </th>
-                    <th scope="col" className="py-1 pr-3 font-medium">
-                      p90 memory
-                    </th>
-                    <th scope="col" className="py-1 pr-3 font-medium">
-                      p90 time
-                    </th>
-                    <th scope="col" className="py-1 font-medium">
-                      Runs
-                    </th>
+                    <th scope="col">Job</th>
+                    <th scope="col">p90 memory</th>
+                    <th scope="col">p90 time</th>
+                    <th scope="col">Runs</th>
                   </tr>
                 </thead>
-                <tbody className="divide-line divide-y">
+                <tbody>
                   {stats.keys.map((entry) => (
                     <tr key={entry.key}>
-                      <td className="text-fg py-1 pr-3 font-mono break-all">
+                      <td className="text-fg font-mono text-xs break-all">
                         {entry.key}
                       </td>
-                      <td className="py-1 pr-3 tabular-nums">
+                      <td className="text-fg-muted text-xs tabular-nums">
                         {formatMb(entry.p90PeakMb)}
                       </td>
-                      <td className="py-1 pr-3 tabular-nums">
+                      <td className="text-fg-muted text-xs tabular-nums">
                         {formatMs(entry.p90DurationMs)}
                       </td>
-                      <td className="py-1 tabular-nums">{entry.samples}</td>
+                      <td className="text-fg-muted text-xs tabular-nums">
+                        {entry.samples}
+                      </td>
                     </tr>
                   ))}
                 </tbody>
@@ -71,30 +65,28 @@ export function MachineStats({ machine }: { machine: Machine }) {
             </div>
           ) : null}
           {stats.daily.length ? (
-            <div className="overflow-x-auto">
-              <table className="w-full min-w-[16rem] text-left text-xs">
+            <div className="ds-table-wrap">
+              <table className="ds-table" data-density="compact">
                 <caption className="sr-only">Waiting per day</caption>
-                <thead className="text-fg-muted">
+                <thead>
                   <tr>
-                    <th scope="col" className="py-1 pr-3 font-medium">
-                      Day
-                    </th>
-                    <th scope="col" className="py-1 pr-3 font-medium">
-                      Minutes waiting
-                    </th>
-                    <th scope="col" className="py-1 font-medium">
-                      Refused
-                    </th>
+                    <th scope="col">Day</th>
+                    <th scope="col">Minutes waiting</th>
+                    <th scope="col">Refused</th>
                   </tr>
                 </thead>
-                <tbody className="divide-line divide-y">
+                <tbody>
                   {stats.daily.map((day) => (
                     <tr key={day.date}>
-                      <td className="py-1 pr-3 tabular-nums">{day.date}</td>
-                      <td className="py-1 pr-3 tabular-nums">
+                      <td className="text-fg text-xs tabular-nums">
+                        {day.date}
+                      </td>
+                      <td className="text-fg-muted text-xs tabular-nums">
                         {day.waitMinutes}
                       </td>
-                      <td className="py-1 tabular-nums">{day.exit75Count}</td>
+                      <td className="text-fg-muted text-xs tabular-nums">
+                        {day.exit75Count}
+                      </td>
                     </tr>
                   ))}
                 </tbody>

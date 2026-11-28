@@ -107,8 +107,9 @@ describe('runPreflight eligibility step', () => {
     vi.clearAllMocks()
     usageStep.runUsageStep.mockImplementation(
       async ({ candidates }: { candidates: EligibilityCandidate[] }) => ({
+        ok: true,
         chosen: candidates[0],
-        warning: null,
+        unverified: false,
       })
     )
   })
@@ -142,7 +143,7 @@ describe('runPreflight eligibility step', () => {
     })
     expect(result).toMatchObject({ ok: true })
     expect(usageStep.runUsageStep).toHaveBeenCalledWith(
-      expect.objectContaining({ candidates: [expect.objectContaining(claude)] }),
+      expect.objectContaining({ candidates: [claude] }),
       usageDeps
     )
     expect(result.chosen).toMatchObject({ name: 'claude' })

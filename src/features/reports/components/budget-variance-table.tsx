@@ -32,7 +32,7 @@ function Money({
 
 export function BudgetVarianceTable({ report }: BudgetVarianceTableProps) {
   return (
-    <div className="border-line min-w-0 overflow-x-auto border-y">
+    <div className="ds-table-wrap min-w-0">
       <ProjectsTable
         caption="Budget variance by project"
         columns={[

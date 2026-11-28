@@ -9,11 +9,13 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/components/dropdown-menu'
 
-import { StatusDot, type StatusTone } from '@/design-system/data/status-dot'
+import { StatusChip, type StatusTone } from '@/design-system/data/status-dot'
 import {
   ProjectsTable,
   ProjectsTableEmpty,
 } from '@/design-system/data/projects-table'
+import { useTableDensity } from '@/design-system/data/table-density'
+import { TableDensityToggle } from '@/design-system/data/table-density-toggle'
 import { ProjectsButton } from '@/design-system/primitives/projects-button'
 import {
   ProjectsMenuCheckboxItem,
@@ -76,6 +78,7 @@ export function ProjectsTimeEntryTable({
   onDelete,
 }: ProjectsTimeEntryTableProps) {
   const [hidden, setHidden] = useState<ReadonlySet<ColumnKey>>(new Set())
+  const [density, setDensity] = useTableDensity('time-entries')
   const visible = useMemo(
     () => ALL_COLUMNS.filter((column) => !hidden.has(column.key)),
     [hidden]
@@ -167,9 +170,18 @@ export function ProjectsTimeEntryTable({
       worker: entry.workerLabel,
       status: (
         <span className="flex items-center gap-2">
-          <StatusDot tone={statusTone(entry.approvalStatus)}>
-            <span className="capitalize">{entry.approvalStatus}</span>
-          </StatusDot>
+          {entry.approvalStatus === 'approved' ? (
+            <span className="text-fg-muted text-small capitalize">
+              {entry.approvalStatus}
+            </span>
+          ) : (
+            <StatusChip
+              hideNormalOnPhone
+              tone={statusTone(entry.approvalStatus)}
+            >
+              <span className="capitalize">{entry.approvalStatus}</span>
+            </StatusChip>
+          )}
           {entry.locked ? (
             <span className="text-fg-muted text-caption">Locked</span>
           ) : null}
@@ -188,11 +200,12 @@ export function ProjectsTimeEntryTable({
 
   return (
     <div className="flex flex-col gap-2">
-      <div className="flex justify-end">
+      <div className="flex items-center justify-end gap-2 px-4 pt-3">
+        <TableDensityToggle value={density} onChange={setDensity} />
         <DropdownMenu>
           <DropdownMenuTrigger
             render={
-              <ProjectsButton type="button" variant="secondary">
+              <ProjectsButton type="button" variant="secondary" size="sm">
                 Columns
               </ProjectsButton>
             }
@@ -211,9 +224,10 @@ export function ProjectsTimeEntryTable({
         </DropdownMenu>
       </div>
 
-      <div className="border-line min-w-0 overflow-x-auto border-y">
+      <div className="ds-table-wrap min-w-0">
         <ProjectsTable
           caption="Time entries"
+          density={density}
           columns={[
             ...visible.map((column) => ({
               key: column.key,

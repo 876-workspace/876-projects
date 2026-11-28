@@ -282,7 +282,7 @@ export const updateDelegationRuntimeBodySchema = z.strictObject({
   exitCode: z.number().int().nullable().optional(),
   signal: z.string().trim().min(1).max(64).nullable().optional(),
   endReason: z.enum(AGENT_END_REASONS).nullable().optional(),
-  endDetail: z.string().trim().min(1).max(900).nullable().optional(),
+  endDetail: z.string().trim().min(1).max(300).nullable().optional(),
   endClass: z.enum(END_CLASSES).optional(),
   endNotice: z.string().max(2000).optional(),
   quotaResetAt: z.number().int().positive().nullable().optional(),

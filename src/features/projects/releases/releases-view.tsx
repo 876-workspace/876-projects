@@ -10,10 +10,11 @@ import type {
   ReleaseUnit,
   ReleaseUnitStatus,
 } from '@876/projects/contracts'
-import { EntityChip } from '@/design-system/primitives/entity-chip'
 import { ProjectsTable } from '@/design-system/data/projects-table'
 import { ProjectsTableCard } from '@/design-system/data/projects-table-card'
 import { StatusChip } from '@/design-system/data/status-dot'
+import { useTableDensity } from '@/design-system/data/table-density'
+import { TableDensityToggle } from '@/design-system/data/table-density-toggle'
 import {
   ProjectsDialog,
   ProjectsDialogClose,
@@ -102,6 +103,7 @@ export function ReleasesView({
   const [compareLoading, setCompareLoading] = useState(false)
   const [compareError, setCompareError] = useState<string | null>(null)
   const [compareData, setCompareData] = useState<ReleaseCompareData | null>(null)
+  const [density, setDensity] = useTableDensity('project-releases')
 
   const unitById = useMemo(
     () => new Map(units.map((unit) => [unit.id, unit])),
@@ -408,7 +410,7 @@ export function ReleasesView({
           title="Not released yet"
           description={`${pendingEntries.length} changes merged since ${latestReleasedVersion}.`}
         >
-          <ul className="divide-line divide-y">
+          <ul className="divide-divider divide-y">
             {pendingEntries.map((entry) => (
               <li
                 key={entry.id}
@@ -419,7 +421,9 @@ export function ReleasesView({
                   {entry.breaking ? (
                     <StatusChip tone="negative">breaking</StatusChip>
                   ) : null}
-                  <EntityChip>{entry.category}</EntityChip>
+                  <span className="text-fg-muted text-caption">
+                    {entry.category}
+                  </span>
                 </div>
               </li>
             ))}
@@ -427,126 +431,161 @@ export function ReleasesView({
         </ProjectsTableCard>
       ) : null}
 
-      <ProjectsTableCard ariaLabel="Releases">
-        {filteredReleases.length === 0 ? (
-          <ProjectsEmptyState
-            title="Nothing released yet"
+      {(() => {
+        const uniqueChannels = new Set(filteredReleases.map((r) => r.channel))
+        const foldChannel =
+          filteredReleases.length >= 2 && uniqueChannels.size === 1
+        return (
+          <ProjectsTableCard
+            ariaLabel="Releases"
             description={
-              <>
-                Nothing released yet. Releases appear here when a unit is
-                prepared with <code>eight76 release prepare</code> or from this
-                page.
-              </>
+              foldChannel && filteredReleases[0]
+                ? `All ${filteredReleases[0].channel} channel`
+                : undefined
             }
-          />
-        ) : (
-          <ProjectsTable
-            columns={[
-              { key: 'version', header: 'Version' },
-              { key: 'status', header: 'Status' },
-              { key: 'channel', header: 'Channel' },
-              { key: 'released', header: 'Released' },
-              { key: 'production', header: 'In production' },
-              {
-                key: 'changes',
-                header: 'Changes',
-                className: 'text-right tabular-nums',
-              },
-            ]}
+            action={
+              filteredReleases.length > 0 ? (
+                <TableDensityToggle value={density} onChange={setDensity} />
+              ) : undefined
+            }
           >
-            {filteredReleases.map((release) => {
-              const hotfixCount = deriveHotfixCommitsNotOnMain(release)
-              const readiness = readinessByReleaseId[release.id]
-              const readinessExpanded = expandedReadinessId === release.id
-              const inProd = productionReleaseIds.get(release.id)
-              const changeCount = changeCountsByReleaseId[release.id]
-              const selected = selectedForCompare.includes(release.id)
-              return (
-                <tr key={release.id}>
-                  <td>
-                    <div className="flex flex-wrap items-center gap-2">
-                      <input
-                        type="checkbox"
-                        checked={selected}
-                        onChange={() => toggleCompareId(release.id)}
-                        aria-label={`Select ${release.version} to compare`}
-                        className="border-line-strong size-3.5 rounded"
-                      />
-                      <Link
-                        href={`/projects/${encodeURIComponent(projectId)}/releases/${encodeURIComponent(release.id)}`}
-                        className="text-fg font-mono text-sm font-medium hover:underline"
-                      >
-                        {release.version}
-                      </Link>
-                      {hotfixCount !== null ? (
-                        <StatusChip tone="warning">
-                          {`Hotfix: ${hotfixCount} commits not on main`}
-                        </StatusChip>
-                      ) : null}
-                    </div>
-                  </td>
-                  <td>
-                    <div className="space-y-1.5">
-                      <div className="flex flex-wrap items-center gap-1.5">
-                        <StatusChip tone={releaseStatusTone(release.status)}>
-                          {RELEASE_STATUS_LABELS[release.status]}
-                        </StatusChip>
-                        {release.status === 'candidate' && readiness ? (
-                          <button
-                            type="button"
-                            onClick={() =>
-                              setExpandedReadinessId(
-                                readinessExpanded ? null : release.id
-                              )
-                            }
-                            aria-expanded={readinessExpanded}
-                            className="cursor-pointer rounded-full"
+            {filteredReleases.length === 0 ? (
+              <ProjectsEmptyState
+                title="Nothing released yet"
+                description={
+                  <>
+                    Nothing released yet. Releases appear here when a unit is
+                    prepared with <code>eight76 release prepare</code> or from
+                    this page.
+                  </>
+                }
+              />
+            ) : (
+              <ProjectsTable
+                density={density}
+                columns={[
+                  { key: 'version', header: 'Version' },
+                  { key: 'status', header: 'Status' },
+                  ...(!foldChannel
+                    ? [{ key: 'channel', header: 'Channel' }]
+                    : []),
+                  { key: 'released', header: 'Released' },
+                  { key: 'production', header: 'In production' },
+                  {
+                    key: 'changes',
+                    header: 'Changes',
+                    className: 'text-right tabular-nums',
+                  },
+                ]}
+              >
+                {filteredReleases.map((release) => {
+                  const hotfixCount = deriveHotfixCommitsNotOnMain(release)
+                  const readiness = readinessByReleaseId[release.id]
+                  const readinessExpanded = expandedReadinessId === release.id
+                  const inProd = productionReleaseIds.get(release.id)
+                  const changeCount = changeCountsByReleaseId[release.id]
+                  const selected = selectedForCompare.includes(release.id)
+                  const rTone = readiness ? readinessTone(readiness) : 'neutral'
+                  return (
+                    <tr key={release.id}>
+                      <td>
+                        <div className="flex flex-wrap items-center gap-2">
+                          <input
+                            type="checkbox"
+                            checked={selected}
+                            onChange={() => toggleCompareId(release.id)}
+                            aria-label={`Select ${release.version} to compare`}
+                            className="border-line-strong size-3.5 rounded"
+                          />
+                          <Link
+                            href={`/projects/${encodeURIComponent(projectId)}/releases/${encodeURIComponent(release.id)}`}
+                            className="text-fg font-mono text-sm font-medium hover:underline"
                           >
-                            <StatusChip tone={readinessTone(readiness)}>
-                              {formatReadinessSummary(readiness)}
-                            </StatusChip>
-                          </button>
-                        ) : null}
-                      </div>
-                      {readinessExpanded && readiness ? (
-                        <ul className="border-line bg-surface-2 space-y-1 rounded-md border p-2 text-xs">
-                          {readiness.items.map((item) => (
-                            <li
-                              key={item.key}
-                              className="flex items-center justify-between gap-2"
+                            {release.version}
+                          </Link>
+                          {hotfixCount !== null ? (
+                            <span className="text-amber-fg text-caption font-medium">
+                              {`Hotfix: ${hotfixCount} commits not on main`}
+                            </span>
+                          ) : null}
+                        </div>
+                      </td>
+                      <td>
+                        <div className="space-y-1.5">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <StatusChip
+                              hideNormalOnPhone
+                              tone={releaseStatusTone(release.status)}
                             >
-                              <span>
-                                {READINESS_CHECK_LABELS[item.key] ?? item.key}
-                              </span>
-                              <span className="text-fg-muted">
-                                {item.detail ?? item.status}
-                              </span>
-                            </li>
-                          ))}
-                        </ul>
+                              {RELEASE_STATUS_LABELS[release.status]}
+                            </StatusChip>
+                            {release.status === 'candidate' && readiness ? (
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  setExpandedReadinessId(
+                                    readinessExpanded ? null : release.id
+                                  )
+                                }
+                                aria-expanded={readinessExpanded}
+                                className={`text-caption cursor-pointer font-medium hover:underline ${
+                                  rTone === 'negative'
+                                    ? 'text-bad-fg'
+                                    : rTone === 'warning'
+                                      ? 'text-amber-fg'
+                                      : 'text-fg-muted'
+                                }`}
+                              >
+                                {formatReadinessSummary(readiness)}
+                              </button>
+                            ) : null}
+                          </div>
+                          {readinessExpanded && readiness ? (
+                            <ul className="border-line bg-surface-2 space-y-1 rounded-md border p-2 text-xs">
+                              {readiness.items.map((item) => (
+                                <li
+                                  key={item.key}
+                                  className="flex items-center justify-between gap-2"
+                                >
+                                  <span>
+                                    {READINESS_CHECK_LABELS[item.key] ??
+                                      item.key}
+                                  </span>
+                                  <span className="text-fg-muted">
+                                    {item.detail ?? item.status}
+                                  </span>
+                                </li>
+                              ))}
+                            </ul>
+                          ) : null}
+                        </div>
+                      </td>
+                      {!foldChannel ? (
+                        <td className="text-fg-body">{release.channel}</td>
                       ) : null}
-                    </div>
-                  </td>
-                  <td className="text-fg-body">{release.channel}</td>
-                  <td className="text-fg-muted">
-                    {formatReleaseDate(release.releasedAt)}
-                  </td>
-                  <td>
-                    {inProd && inProd.length > 0 ? (
-                      <StatusChip tone="positive">{inProd.join(', ')}</StatusChip>
-                    ) : (
-                      <span className="text-fg-muted">—</span>
-                    )}
-                  </td>
-                  <td className="text-right tabular-nums">
-                    {typeof changeCount === 'number' ? changeCount : '—'}
-                  </td>
-                </tr>
-              )
-            })}
-          </ProjectsTable>
-        )}
-      </ProjectsTableCard>
+                      <td className="text-fg-muted">
+                        {formatReleaseDate(release.releasedAt)}
+                      </td>
+                      <td>
+                        {inProd && inProd.length > 0 ? (
+                          <span className="text-good-fg text-small font-medium">
+                            {inProd.join(', ')}
+                          </span>
+                        ) : (
+                          <span className="text-fg-muted">—</span>
+                        )}
+                      </td>
+                      <td className="text-right tabular-nums">
+                        {typeof changeCount === 'number' ? changeCount : '—'}
+                      </td>
+                    </tr>
+                  )
+                })}
+              </ProjectsTable>
+            )}
+          </ProjectsTableCard>
+        )
+      })()}
 
       <ReleaseCompareDrawer
         open={compareOpen}

@@ -16,24 +16,24 @@ export const CALENDAR_KIND_STYLES: Record<
   { chip: string; dot: string }
 > = {
   project: {
-    chip: 'border-purple-500/30 bg-purple-500/10 text-purple-700 dark:text-purple-300',
-    dot: 'bg-purple-500',
+    chip: 'border-violet-line bg-violet-soft text-violet-fg',
+    dot: 'bg-violet',
   },
   goal: {
-    chip: 'border-cyan-500/30 bg-cyan-500/10 text-cyan-700 dark:text-cyan-300',
-    dot: 'bg-cyan-500',
+    chip: 'border-teal-line bg-teal-soft text-teal-fg',
+    dot: 'bg-teal',
   },
   'work-item': {
-    chip: 'border-amber-500/30 bg-amber-500/10 text-amber-700 dark:text-amber-300',
-    dot: 'bg-amber-500',
+    chip: 'border-amber-line bg-amber-soft text-amber-fg',
+    dot: 'bg-amber',
   },
   event: {
-    chip: 'border-blue-500/30 bg-blue-500/10 text-blue-700 dark:text-blue-300',
-    dot: 'bg-blue-500',
+    chip: 'border-blue-line bg-blue-soft text-blue-fg',
+    dot: 'bg-blue',
   },
   meeting: {
-    chip: 'border-teal-500/30 bg-teal-500/10 text-teal-700 dark:text-teal-300',
-    dot: 'bg-teal-500',
+    chip: 'border-green-line bg-green-soft text-green-fg',
+    dot: 'bg-green',
   },
 }
 

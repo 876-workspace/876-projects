@@ -52,9 +52,7 @@ export function DocsSetView({
         nav={<DocsSetMenuNav menu={menu} base={base} sets={sets} />}
         reference={menu.set.reference}
       >
-        <h1 className="text-fg text-heading font-semibold tracking-tight">
-          {menu.set.label}
-        </h1>
+        <h1 className="projects-page-title">{menu.set.label}</h1>
         {menu.groups.length === 0 ? (
           <p className="text-fg-muted text-small mt-3">No pages yet.</p>
         ) : (

@@ -22,7 +22,7 @@ import {
 import { getRequestSession } from './agent-session-tools.js'
 import type { Config } from './config.js'
 import { toolError, toolSuccess, withToolErrorBoundary } from './format.js'
-import { fleetCheckIn } from './fleet.js'
+import { fleetSummary } from './fleet.js'
 
 const annotations = {
   readOnlyHint: false,
@@ -34,6 +34,7 @@ const annotations = {
 /** Daemon preflight codes, each an agent-visible code of `guidance/errors.md`. */
 export const DAEMON_PREFLIGHT_TO_PROJECTS_CODE: Record<string, string> = {
   'route-suspended': 'projects/route-suspended',
+  'no-quota': 'projects/no-quota',
   'invalid-model': 'projects/invalid-model',
   'harness-unavailable': 'projects/harness-unavailable',
   'auth-required': 'projects/auth-required',
@@ -128,13 +129,6 @@ export function formatDelegationStatusLines(child: DelegationStatus): string {
 
   const line2 = `  report: ${reportStr}   review: ${reviewStr}   next: ${nextStepStr}`
   const lines = [line1, line2]
-  if (
-    child.latestTerminalReason &&
-    !line1.includes(child.latestTerminalReason) &&
-    !line2.includes(child.latestTerminalReason)
-  ) {
-    lines.push(`  reason: ${child.latestTerminalReason}`)
-  }
   if (child.harness === 'codex' && child.goal) {
     lines.push(`goal: ${child.goal}`)
   }
@@ -498,8 +492,10 @@ export function registerDelegateTools(
           status: 'queued',
           summary,
         }
-        const { machines, quota } = await fleetCheckIn(client, config.organizationId)
-        return toolSuccess([summary, machines, quota.text].join('\n'), { ...resultStatus, quota })
+        return toolSuccess(
+          `${summary}\n${await fleetSummary(client, config.organizationId)}`,
+          resultStatus
+        )
       }
 
       let startResult
@@ -519,8 +515,7 @@ export function registerDelegateTools(
 
       if (!startResult.ok) {
         const code = mapDaemonPreflightCode(startResult.code)
-        const { quota } = await fleetCheckIn(client, config.organizationId)
-        return toolError({ code, message: startResult.error, details: { quota } })
+        return toolError(code, startResult.error)
       }
 
       const profile = startResult.profile
@@ -552,11 +547,9 @@ export function registerDelegateTools(
           })) ?? currentStatus
       }
 
-      const { machines, quota } = await fleetCheckIn(client, config.organizationId)
       return toolSuccess(
-        [currentStatus.summary ?? summary, currentStatus.latestTerminalReason, startResult.chose, ...startResult.warnings ?? [],
-          machines, quota.text].filter(Boolean).join('\n'),
-        { ...currentStatus, quota, ...(startResult.warnings?.length ? { warnings: startResult.warnings } : {}) }
+        `${currentStatus.summary ?? summary}${startResult.chose ? `\n${startResult.chose}` : ''}\n${await fleetSummary(client, config.organizationId)}`,
+        currentStatus
       )
     })
   )
@@ -656,12 +649,7 @@ export function registerDelegateTools(
       }
 
       const formatted = formatDelegationStatusLines(status)
-      const { quota } = await fleetCheckIn(client, config.organizationId)
-      const reasonLine =
-        status.latestTerminalReason && !formatted.includes(status.latestTerminalReason)
-          ? status.latestTerminalReason
-          : undefined
-      return toolSuccess([formatted, reasonLine, quota.text].filter(Boolean).join('\n'), { ...status, quota })
+      return toolSuccess(formatted, status)
     })
   )
 

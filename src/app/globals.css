@@ -43,22 +43,28 @@
   );
 }
 
+/* Scales rem-based spacing, icons and text along with desktop comfortable
+   density (D04: 15px root on desktop). Media queries are unaffected. */
+@media (min-width: 40rem) {
+  html {
+    font-size: 15px;
+  }
+}
+
 /* ─────────────────────────────────────────────────────────────────────────
-   Shared 876 tokens → Projects tokens. Components still rendered from
-   local UI surfaces read the shared names (bg-muted, border,
-   text-muted-foreground, 876-card, …); pointing those names at the
-   Projects tokens makes them match without per-component overrides.
-   Declared on <body> rather than :root: it then outranks the shared
-   :root / .dark / prefers-color-scheme blocks by inheritance instead of a
-   specificity contest, and portalled menus and dialogs still inherit it.
-   The --projects-* values flip with the theme, so one block covers both.
+   Shared 876 tokens → Projects apps theme tokens. Components still rendered
+   from local UI surfaces read the shared names (bg-muted, border,
+   text-muted-foreground, --chart-*, …); pointing those names at the
+   Projects apps theme tokens makes them match without per-component
+   overrides. Declared on <body> so it outranks :root / .dark by inheritance
+   and portalled menus and dialogs inherit it.
    ───────────────────────────────────────────────────────────────────────── */
 body {
   --background: var(--projects-frame);
   --foreground: var(--projects-fg);
   --card: var(--projects-card);
   --card-foreground: var(--projects-fg);
-  --popover: var(--projects-surface);
+  --popover: var(--projects-raised);
   --popover-foreground: var(--projects-fg);
   --primary: var(--projects-primary);
   --primary-foreground: var(--projects-primary-fg);
@@ -69,16 +75,45 @@ body {
   --accent: var(--projects-hover);
   --accent-foreground: var(--projects-fg);
   --destructive: var(--projects-negative);
+  --error: var(--projects-negative);
+  --success: var(--projects-positive);
+  --warning: var(--projects-warning);
+  --warning-foreground: var(--projects-warning-fg);
+  --info: var(--projects-info);
   --border: var(--projects-border);
   --border-strong: var(--projects-border-strong);
   --input: var(--projects-border-strong);
-  --ring: var(--projects-info);
+  --ring: var(--projects-focus);
+  --radius: var(--projects-radius-control);
+
+  /* Categorical chart order (D06): blue, violet, teal, green, amber. No orange. */
+  --chart-1: var(--projects-blue);
+  --chart-2: var(--projects-violet);
+  --chart-3: var(--projects-teal);
+  --chart-4: var(--projects-green);
+  --chart-5: var(--projects-amber);
+
   --sidebar: var(--projects-frame);
-  --sidebar-border: var(--projects-border);
+  --sidebar-foreground: var(--projects-fg);
+  --sidebar-primary: var(--projects-primary);
+  --sidebar-primary-foreground: var(--projects-primary-fg);
+  --sidebar-accent: var(--projects-hover);
+  --sidebar-accent-foreground: var(--projects-fg);
+  --sidebar-border: transparent;
+  --sidebar-ring: var(--projects-focus);
+
   --876-chrome: var(--projects-frame);
   --876-canvas: var(--projects-frame);
   --876-surface: var(--projects-card);
   --876-surface-border: var(--projects-border);
+  --876-blue: var(--projects-info);
+  --876-green: var(--projects-positive);
+  --876-orange: var(--projects-amber);
+  --876-red: var(--projects-negative);
+  --876-purple: var(--projects-violet);
+  --876-accent-fg: var(--projects-fg);
+  --876-accent-surface: var(--projects-hover);
+  --876-accent-surface-hover: var(--projects-secondary);
   --876-scroll-thumb: var(--projects-scrollbar);
 }
 

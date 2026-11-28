@@ -58,8 +58,8 @@ function userLabel(
 
 function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
-    <section className="876-card min-w-0 space-y-3 p-4 sm:p-5">
-      <h2 className="876-section-title">{title}</h2>
+    <section className="ds-card min-w-0 space-y-3 p-4 sm:p-5">
+      <h2 className="text-heading text-fg">{title}</h2>
       {children}
     </section>
   )
@@ -142,7 +142,7 @@ export function IssueDetailHeader({
         <div className="min-w-0 flex-[1_1_28rem]">
           <h1
             title={issue.title}
-            className="876-page-title line-clamp-3 text-[1.0625rem] leading-snug sm:text-xl sm:leading-7"
+            className="projects-page-title text-fg line-clamp-3"
           >
             {issue.title}
           </h1>
@@ -247,7 +247,7 @@ export function IssueDetailBody({
           className="min-w-0 border-b border-[var(--876-surface-border)] pb-4 sm:pb-5"
         >
           <div className="flex min-w-0 flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
-            <h2 className="876-section-title">Progress</h2>
+            <h2 className="text-heading text-fg">Progress</h2>
             <p className="text-muted-foreground text-sm tabular-nums">
               {subIssues.length
                 ? `${completed} / ${subIssues.length} complete · ${Math.round((completed / subIssues.length) * 100)}%`
@@ -339,7 +339,7 @@ export function IssueDetailBody({
         className="group min-w-0 border-b border-[var(--876-surface-border)] pb-4 sm:pb-5"
       >
         <summary className="flex cursor-pointer list-none items-center justify-between gap-3 [&::-webkit-details-marker]:hidden">
-          <h2 className="876-section-title">Description</h2>
+          <h2 className="text-heading text-fg">Description</h2>
           <span className="text-info text-[0.8125rem] group-open:hidden">
             Expand
           </span>
@@ -493,10 +493,10 @@ export function IssueMetaRail({
   return (
     <section
       data-issue-details-card
-      className="876-card min-w-0 p-4"
+      className="ds-card min-w-0 p-4"
       aria-labelledby={titleId}
     >
-      <h2 id={titleId} className="876-section-title mb-3">
+      <h2 id={titleId} className="text-heading text-fg mb-3">
         Details
       </h2>
       <dl className="grid grid-cols-[88px_minmax(0,1fr)] gap-x-3 gap-y-2.5 text-sm">

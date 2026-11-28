@@ -73,9 +73,9 @@ export function ThemeModeToggler({
         className={optionClassName(theme === 'dark')}
         aria-label="Dark theme"
       >
-        <div className="space-y-2 rounded border border-zinc-700 bg-zinc-900 p-2">
-          <div className="h-2 w-3/4 rounded bg-zinc-700" />
-          <div className="h-2 w-1/2 rounded bg-zinc-700" />
+        <div className="dark border-line bg-frame space-y-2 rounded border p-2">
+          <div className="bg-fg/20 h-2 w-3/4 rounded" />
+          <div className="bg-fg/20 h-2 w-1/2 rounded" />
         </div>
         <p className="mt-2 flex items-center justify-center gap-2 text-xs font-medium">
           <Moon className="size-3" aria-hidden="true" />
@@ -97,9 +97,9 @@ export function ThemeModeToggler({
               <div className="bg-foreground/20 h-2 w-3/4 rounded" />
               <div className="bg-foreground/20 h-2 w-1/2 rounded" />
             </div>
-            <div className="w-1/2 space-y-2 bg-zinc-900 p-2">
-              <div className="h-2 w-3/4 rounded bg-zinc-700" />
-              <div className="h-2 w-1/2 rounded bg-zinc-700" />
+            <div className="dark bg-frame w-1/2 space-y-2 p-2">
+              <div className="bg-fg/20 h-2 w-3/4 rounded" />
+              <div className="bg-fg/20 h-2 w-1/2 rounded" />
             </div>
           </div>
           <p className="mt-2 flex items-center justify-center gap-2 text-xs font-medium">

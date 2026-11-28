@@ -258,7 +258,7 @@ export function Attribute({
         </code>
         <span className="text-fg-muted text-caption font-mono">{type}</span>
         {required ? (
-          <span className="bg-amber-500/15 text-amber-700 dark:text-amber-300 text-caption rounded px-1.5 py-0.5 font-medium">
+          <span className="bg-amber-soft text-amber-fg text-caption rounded px-1.5 py-0.5 font-medium">
             Required
           </span>
         ) : null}
@@ -283,12 +283,12 @@ export function Attribute({
           </span>
         ) : null}
         {secret ? (
-          <span className="bg-red-500/12 text-red-700 dark:text-red-300 text-caption rounded px-1.5 py-0.5 font-medium">
+          <span className="bg-pink-soft text-pink-fg text-caption rounded px-1.5 py-0.5 font-medium">
             Secret
           </span>
         ) : null}
         {pii ? (
-          <span className="bg-amber-500/12 text-amber-700 dark:text-amber-300 text-caption rounded px-1.5 py-0.5 font-medium">
+          <span className="bg-amber-soft text-amber-fg text-caption rounded px-1.5 py-0.5 font-medium">
             PII
           </span>
         ) : null}

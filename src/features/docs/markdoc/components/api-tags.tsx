@@ -1,11 +1,11 @@
 import type { ReactNode } from 'react'
 
 const METHOD_BADGE: Record<string, string> = {
-  GET: 'bg-sky-500/12 text-sky-700 dark:text-sky-300',
-  POST: 'bg-emerald-500/12 text-emerald-700 dark:text-emerald-300',
-  PUT: 'bg-amber-500/12 text-amber-700 dark:text-amber-300',
-  PATCH: 'bg-amber-500/12 text-amber-700 dark:text-amber-300',
-  DELETE: 'bg-red-500/12 text-red-700 dark:text-red-300',
+  GET: 'bg-blue-soft text-blue-fg',
+  POST: 'bg-green-soft text-green-fg',
+  PUT: 'bg-amber-soft text-amber-fg',
+  PATCH: 'bg-amber-soft text-amber-fg',
+  DELETE: 'bg-pink-soft text-pink-fg',
 }
 
 const METHOD_KIND_LABELS: Record<string, string> = {
@@ -67,7 +67,7 @@ export function Endpoint({
             </span>
           ) : null}
           {deprecated ? (
-            <span className="bg-amber-500/12 text-amber-700 dark:text-amber-300 text-caption rounded px-1.5 py-0.5 font-sans font-medium">
+            <span className="bg-amber-soft text-amber-fg text-caption rounded px-1.5 py-0.5 font-sans font-medium">
               Deprecated
             </span>
           ) : null}
@@ -144,7 +144,7 @@ export function Method({
             </span>
           ) : null}
           {deprecated ? (
-            <span className="bg-amber-500/12 text-amber-700 dark:text-amber-300 text-caption rounded px-1.5 py-0.5 font-medium">
+            <span className="bg-amber-soft text-amber-fg text-caption rounded px-1.5 py-0.5 font-medium">
               Deprecated
             </span>
           ) : null}
@@ -186,8 +186,8 @@ export function Returns({
     numericStatus === null
       ? 'bg-fg/[0.08] text-fg'
       : numericStatus >= 400
-        ? 'bg-red-500/12 text-red-700 dark:text-red-300'
-        : 'bg-emerald-500/12 text-emerald-700 dark:text-emerald-300'
+        ? 'bg-pink-soft text-pink-fg'
+        : 'bg-green-soft text-green-fg'
 
   const header = (
     <span className="inline-flex flex-wrap items-center gap-2">

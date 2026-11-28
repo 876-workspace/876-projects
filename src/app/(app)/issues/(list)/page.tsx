@@ -128,7 +128,7 @@ export default async function IssuesPage({ searchParams }: Props) {
               aria-current={
                 (params.view ?? 'all') === tab.view ? 'page' : undefined
               }
-              className="text-fg aria-[current=page]:bg-surface rounded-sm px-3.5 py-2 text-sm"
+              className="projects-tab"
             >
               {tab.label}
             </Link>
@@ -138,7 +138,6 @@ export default async function IssuesPage({ searchParams }: Props) {
       <div className="mt-5">
         <ProjectsTableCard
           ariaLabel="Issues"
-          description="Filter and group the work in this workspace."
           toolbar={
             <IssueFilterBar
               action="/issues"
@@ -167,13 +166,7 @@ export default async function IssuesPage({ searchParams }: Props) {
               />
             </div>
           ) : null}
-          <Suspense
-            fallback={
-              <div className="border-line border-y">
-                <ProjectsTableSkeleton rows={8} columns={7} />
-              </div>
-            }
-          >
+          <Suspense fallback={<ProjectsTableSkeleton rows={6} columns={6} />}>
             <IssuesData
               query={query}
               groupBy={filters.groupBy}

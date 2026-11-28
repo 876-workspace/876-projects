@@ -12,6 +12,8 @@ import {
   ProjectsTableEmpty,
 } from '@/design-system/data/projects-table'
 import { ProjectsTableRow } from '@/design-system/data/projects-table-row'
+import { useTableDensity } from '@/design-system/data/table-density'
+import { TableDensityToggle } from '@/design-system/data/table-density-toggle'
 import { TracesToSection } from '@/features/projects/traces/traces-to-section'
 import { runLabel } from '@/features/delivery/lib/run-label'
 import { ExternalLink, GitCommitVertical } from '@/components/ui/icons'
@@ -28,6 +30,7 @@ export function ProjectVerificationView({
   data,
 }: ProjectVerificationViewProps) {
   const [activeTab, setActiveTab] = useState<TabKey>('all')
+  const [density, setDensity] = useTableDensity('project-verification')
 
   const tabs: Array<{ key: TabKey; label: string; count: number }> = [
     { key: 'all', label: 'All', count: data.rows.length },
@@ -43,6 +46,21 @@ export function ProjectVerificationView({
       : activeTab === 'waived'
         ? data.byBucket.waived
         : data.byBucket[activeTab]
+
+  const foldStatus =
+    activeTab !== 'all' && activeTab !== 'waived'
+      ? true
+      : displayedRows.length >= 2 &&
+        new Set(displayedRows.map((row) => row.friendlyStatus)).size === 1
+
+  const activeTabLabel = tabs.find((tab) => tab.key === activeTab)?.label
+
+  const columns = [
+    { key: 'evidence', header: 'Criterion / Check' },
+    { key: 'trace', header: 'Traces To (Issue → Run → Check)' },
+    ...(!foldStatus ? [{ key: 'status', header: 'Status' }] : []),
+    { key: 'updated', header: 'Updated' },
+  ]
 
   function getTone(
     status: VerificationTraceRow['friendlyStatus']
@@ -62,7 +80,7 @@ export function ProjectVerificationView({
   }
 
   return (
-    <div className="flex flex-col gap-6">
+    <div className="flex flex-col gap-5">
       {data.truncated && (
         <p className="text-fg-muted text-sm" role="status">
           Counts cover every criterion and check; the newest {data.rows.length}{' '}
@@ -74,11 +92,8 @@ export function ProjectVerificationView({
         checks belong to their Run exactly.
       </p>
       {/* Verification Filter Tabs */}
-      <div className="border-line border-b pb-1">
-        <nav
-          aria-label="Verification tabs"
-          className="flex flex-wrap items-center gap-1"
-        >
+      <nav aria-label="Verification tabs" className="projects-tab-rail">
+        <div className="projects-tab-track">
           {tabs.map((tab) => {
             const isActive = activeTab === tab.key
             return (
@@ -87,39 +102,40 @@ export function ProjectVerificationView({
                 type="button"
                 onClick={() => setActiveTab(tab.key)}
                 aria-current={isActive ? 'page' : undefined}
-                className={`inline-flex min-h-[44px] items-center gap-1.5 rounded-sm px-3.5 py-2 text-sm font-medium transition-colors ${
-                  isActive
-                    ? 'bg-surface text-fg border-info border-b-2 font-semibold shadow-xs'
-                    : 'text-fg-muted hover:text-fg hover:bg-surface-2'
-                }`}
+                className="projects-tab"
               >
                 <span>{tab.label}</span>
-                <span className="bg-surface-2 border-line text-fg-muted rounded-full border px-1.5 py-0.5 text-xs font-normal">
+                <span className="text-fg-muted text-caption font-normal tabular-nums">
                   {tab.count}
                 </span>
               </button>
             )
           })}
-        </nav>
-      </div>
+        </div>
+      </nav>
 
       {/* Verification Table */}
       <ProjectsTableCard
         ariaLabel="Verification records"
-        description="Every acceptance criterion and check traced from Issue to Run and evidence."
+        description={
+          foldStatus && activeTab !== 'all'
+            ? `All ${activeTabLabel}`
+            : 'Every acceptance criterion and check traced from Issue to Run and evidence.'
+        }
+        action={
+          displayedRows.length > 0 ? (
+            <TableDensityToggle value={density} onChange={setDensity} />
+          ) : undefined
+        }
       >
         <ProjectsTable
           caption="Verification Traces"
-          columns={[
-            { key: 'evidence', header: 'Criterion / Check' },
-            { key: 'trace', header: 'Traces To (Issue → Run → Check)' },
-            { key: 'status', header: 'Status' },
-            { key: 'updated', header: 'Updated' },
-          ]}
+          density={density}
+          columns={columns}
         >
           {displayedRows.length === 0 ? (
             <ProjectsTableEmpty
-              colSpan={4}
+              colSpan={columns.length}
               title="No verification items in this view"
               description="Verification criteria and test runs will appear here as work progresses."
             />
@@ -135,12 +151,12 @@ export function ProjectVerificationView({
                   {/* Evidence & Criterion */}
                   <td className="max-w-xs">
                     <div className="flex flex-col gap-1">
-                      <div className="flex flex-wrap items-center gap-1.5">
-                        <span className="text-fg text-sm font-medium">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="text-fg text-body font-medium">
                           {row.title}
                         </span>
                         {row.isGitHubEvidence && (
-                          <span className="inline-flex items-center gap-1 rounded-xs border border-purple-500/30 bg-purple-500/10 px-1.5 py-0.5 text-[10px] font-semibold text-purple-700 dark:text-purple-300">
+                          <span className="text-fg-muted text-caption inline-flex items-center gap-1">
                             <GitCommitVertical className="size-3" />
                             <span>GitHub Evidence</span>
                           </span>
@@ -204,11 +220,22 @@ export function ProjectVerificationView({
                   </td>
 
                   {/* Status */}
-                  <td>
-                    <StatusChip tone={getTone(row.friendlyStatus)}>
-                      {row.friendlyStatus}
-                    </StatusChip>
-                  </td>
+                  {!foldStatus ? (
+                    <td>
+                      {row.friendlyStatus === 'Verified' ? (
+                        <span className="text-fg-muted text-small">
+                          {row.friendlyStatus}
+                        </span>
+                      ) : (
+                        <StatusChip
+                          hideNormalOnPhone
+                          tone={getTone(row.friendlyStatus)}
+                        >
+                          {row.friendlyStatus}
+                        </StatusChip>
+                      )}
+                    </td>
+                  ) : null}
 
                   {/* Updated Date */}
                   <td className="projects-numeric text-fg-muted text-xs">

@@ -17,7 +17,7 @@ export default async function PortalFilesPage({ params }: Props) {
 
   return (
     <div className="flex flex-col gap-4">
-      <h1 className="text-xl font-semibold">Files</h1>
+      <h1 className="projects-page-title">Files</h1>
       <Suspense fallback={<ProjectsSkeleton className="h-64" />}>
         <PortalFilesData access={access} projectId={decoded} />
       </Suspense>

@@ -19,7 +19,7 @@ export function RecordSummary({
   fields = [],
 }: RecordSummaryProps) {
   return (
-    <div data-slot="record-summary" className="876-card space-y-4 p-5">
+    <div data-slot="record-summary" className="ds-card space-y-4 p-5">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h3 className="text-sm font-semibold">{record.title}</h3>
         <RecordStatusBadge statusKey={record.statusKey} statuses={statuses} />

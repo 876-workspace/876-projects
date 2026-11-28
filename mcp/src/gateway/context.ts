@@ -178,7 +178,6 @@ const fromResult = (
     : undefined
 
 const MAX_CONTEXT_CHARS = 8000
-const QUOTA_CAP = 1500
 
 /** Trim `text` to at most `cap` chars using `trimToCap`'s line-boundary style. */
 function trimWithinCap(text: string, cap: number): string {
@@ -234,8 +233,7 @@ function distributeBudget(
 function capSectionTexts(
   blocks: readonly { name: ContextSection; built: Built }[],
   firstLine: string,
-  appended: CallToolResult['content'],
-  extraOverhead = 0
+  appended: CallToolResult['content']
 ): string[] {
   const capped = blocks.map(({ name, built: b }) =>
     trimWithinCap(b.text, SECTION_CAPS[name])
@@ -254,7 +252,7 @@ function capSectionTexts(
   const budget = Math.max(
     0,
     MAX_CONTEXT_CHARS -
-      (firstLine.length + 2 + headingOverhead + appendedOverhead + extraOverhead)
+      (firstLine.length + 2 + headingOverhead + appendedOverhead)
   )
   if (totalBody <= budget) return capped
 
@@ -438,47 +436,25 @@ async function buildContext(
         appended.push(block)
   }
 
-  const quota =
-    role !== 'worker' && deps.readQuota && !args.include
-      ? await section(async () => {
-          const { text, ...data } = await deps.readQuota!()
-          return { text, data, appended: [] }
-        })
-      : undefined
-
   const firstLine = contextFirstLine(blocks.map(({ name }) => name))
-  const quotaText = quota
-    ? detail
-      ? quota.text
-      : trimWithinCap(quota.text, QUOTA_CAP)
-    : undefined
-  const quotaOverhead =
-    quotaText !== undefined
-      ? (blocks.length > 0 ? 2 : 0) + '## Quota\n'.length + quotaText.length
-      : 0
   const sectionTexts = detail
     ? blocks.map(({ built: b }) => b.text)
-    : capSectionTexts(blocks, firstLine, appended, quotaOverhead)
-  const textParts = blocks.map(
-    ({ name }, index) => `## ${HEADINGS[name]}\n${sectionTexts[index]}`
-  )
-  if (quotaText !== undefined) textParts.push(`## Quota\n${quotaText}`)
-  const text = textParts.join('\n\n')
-  const structuredEntries: Array<[string, { text: string; data: unknown }]> =
-    blocks.map(({ name, built: b }, index) => [
-      name,
-      {
-        text: sectionTexts[index]!,
-        data: b.data,
-      },
-    ])
-  if (quota && quotaText !== undefined) {
-    structuredEntries.push(['quota', { text: quotaText, data: quota.data }])
-  }
+    : capSectionTexts(blocks, firstLine, appended)
+  const text = blocks
+    .map(({ name }, index) => `## ${HEADINGS[name]}\n${sectionTexts[index]}`)
+    .join('\n\n')
   return withFirstLine(
     {
       content: [{ type: 'text', text }, ...appended],
-      structuredContent: Object.fromEntries(structuredEntries),
+      structuredContent: Object.fromEntries(
+        blocks.map(({ name, built: b }, index) => [
+          name,
+          {
+            text: sectionTexts[index],
+            data: b.data,
+          },
+        ])
+      ),
     },
     firstLine
   )

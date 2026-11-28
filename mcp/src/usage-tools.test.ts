@@ -122,7 +122,7 @@ describe('usage.summary tool', () => {
           windows: [openRouterWindow],
         },
       ],
-    }, resetsAt - 300)
+    })
 
     expect(text).toBe(
       [
@@ -130,10 +130,10 @@ describe('usage.summary tool', () => {
         '- claude-sonnet-4-5: 120000 in / 15000 out tokens (30000 cached), about 0.50 USD',
         '- custom-unpriced: 5000 in / 1000 out tokens (0 cached), cost unknown',
         'Limits:',
-        '- Claude Personal (anthropic, subscription, active; tightest weekly (64% used, resets in 1h, 2026-04-20T13:30:00.000Z (55m ago, stale))):',
-        '  - claude-code claude/weekly (claude-sonnet-4-5): available, 64% used, resets 2026-04-20 14:30 UTC (reported, high), 2026-04-20T13:30:00.000Z (55m ago, stale)',
-        '- OpenRouter Team (openrouter, api, active; tightest balance (12.5/50 usd (25%), 2026-04-20T14:20:00.000Z (5m ago))):',
-        '  - openrouter openrouter/balance: available, 12.5/50 usd (25%) (reader, high), 2026-04-20T14:20:00.000Z (5m ago)',
+        '- Claude Personal (anthropic, subscription, active; tightest weekly (64% used, resets in 1h)):',
+        '  - claude-code claude/weekly (claude-sonnet-4-5): available, 64% used, resets 2026-04-20 14:30 UTC (reported, high)',
+        '- OpenRouter Team (openrouter, api, active; tightest balance (12.5/50 usd (25%))):',
+        '  - openrouter openrouter/balance: available, 12.5/50 usd (25%) (reader, high)',
       ].join('\n')
     )
   })

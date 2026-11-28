@@ -40,6 +40,7 @@ export function HomeHeader({
     <ProjectsPageHeader
       title={firstName ? `${opener}, ${firstName}` : opener}
       description={date ? `${date} · ${orgName}` : orgName}
+      phoneCollapse="off"
     />
   )
 }

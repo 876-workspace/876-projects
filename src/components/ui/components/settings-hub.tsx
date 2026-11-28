@@ -1,8 +1,9 @@
 import type { ReactElement } from 'react'
 import Link from 'next/link'
-import { cn } from '../../../lib/utils.js'
 
 import { Badge } from './badge.js'
+import { IconTile } from '@/design-system/primitives/icon-tile'
+import type { Tone } from '@/design-system/primitives/tone'
 import {
   Activity,
   AdjustmentsHorizontalIcon,
@@ -63,124 +64,26 @@ export type SettingsHubItem = {
 export type SettingsHubGroup = { label: string; items: SettingsHubItem[] }
 
 const SETTINGS_ITEM_CONFIG = {
-  teams: {
-    icon: UsersIcon,
-    bg: 'bg-blue-500/10 dark:bg-blue-500/20',
-    text: 'text-blue-600 dark:text-blue-400',
-    border: 'border-blue-500/30',
-  },
-  categories: {
-    icon: TagIcon,
-    bg: 'bg-emerald-500/10 dark:bg-emerald-500/20',
-    text: 'text-emerald-600 dark:text-emerald-400',
-    border: 'border-emerald-500/30',
-  },
-  priorities: {
-    icon: ArrowTrendingUpIcon,
-    bg: 'bg-amber-500/10 dark:bg-amber-500/20',
-    text: 'text-amber-600 dark:text-amber-400',
-    border: 'border-amber-500/30',
-  },
-  statuses: {
-    icon: AdjustmentsHorizontalIcon,
-    bg: 'bg-cyan-500/10 dark:bg-cyan-500/20',
-    text: 'text-cyan-600 dark:text-cyan-400',
-    border: 'border-cyan-500/30',
-  },
-  automation: {
-    icon: Activity,
-    bg: 'bg-violet-500/10 dark:bg-violet-500/20',
-    text: 'text-violet-600 dark:text-violet-400',
-    border: 'border-violet-500/30',
-  },
-  email: {
-    icon: EnvelopeIcon,
-    bg: 'bg-rose-500/10 dark:bg-rose-500/20',
-    text: 'text-rose-600 dark:text-rose-400',
-    border: 'border-rose-500/30',
-  },
-  members: {
-    icon: UserIcon,
-    bg: 'bg-indigo-500/10 dark:bg-indigo-500/20',
-    text: 'text-indigo-600 dark:text-indigo-400',
-    border: 'border-indigo-500/30',
-  },
-  preferences: {
-    icon: Cog6ToothIcon,
-    bg: 'bg-slate-500/10 dark:bg-slate-500/20',
-    text: 'text-slate-600 dark:text-slate-400',
-    border: 'border-slate-500/30',
-  },
-  access: {
-    icon: KeyIcon,
-    bg: 'bg-violet-500/10 dark:bg-violet-500/20',
-    text: 'text-violet-600 dark:text-violet-400',
-    border: 'border-violet-500/30',
-  },
-  banking: {
-    icon: CreditCardIcon,
-    bg: 'bg-emerald-500/10 dark:bg-emerald-500/20',
-    text: 'text-emerald-600 dark:text-emerald-400',
-    border: 'border-emerald-500/30',
-  },
-  compliance: {
-    icon: ShieldCheckIcon,
-    bg: 'bg-blue-500/10 dark:bg-blue-500/20',
-    text: 'text-blue-600 dark:text-blue-400',
-    border: 'border-blue-500/30',
-  },
-  currencies: {
-    icon: GlobeAltIcon,
-    bg: 'bg-emerald-500/10 dark:bg-emerald-500/20',
-    text: 'text-emerald-600 dark:text-emerald-400',
-    border: 'border-emerald-500/30',
-  },
-  documents: {
-    icon: DocumentTextIcon,
-    bg: 'bg-orange-500/10 dark:bg-orange-500/20',
-    text: 'text-orange-600 dark:text-orange-400',
-    border: 'border-orange-500/30',
-  },
-  integrations: {
-    icon: CircleStackIcon,
-    bg: 'bg-indigo-500/10 dark:bg-indigo-500/20',
-    text: 'text-indigo-600 dark:text-indigo-400',
-    border: 'border-indigo-500/30',
-  },
-  items: {
-    icon: RectangleStackIcon,
-    bg: 'bg-amber-500/10 dark:bg-amber-500/20',
-    text: 'text-amber-600 dark:text-amber-400',
-    border: 'border-amber-500/30',
-  },
-  payments: {
-    icon: CreditCardIcon,
-    bg: 'bg-cyan-500/10 dark:bg-cyan-500/20',
-    text: 'text-cyan-600 dark:text-cyan-400',
-    border: 'border-cyan-500/30',
-  },
-  roles: {
-    icon: KeyIcon,
-    bg: 'bg-violet-500/10 dark:bg-violet-500/20',
-    text: 'text-violet-600 dark:text-violet-400',
-    border: 'border-violet-500/30',
-  },
-  taxes: {
-    icon: ReceiptPercentIcon,
-    bg: 'bg-rose-500/10 dark:bg-rose-500/20',
-    text: 'text-rose-600 dark:text-rose-400',
-    border: 'border-rose-500/30',
-  },
-  templates: {
-    icon: DocumentDuplicateIcon,
-    bg: 'bg-slate-500/10 dark:bg-slate-500/20',
-    text: 'text-slate-600 dark:text-slate-400',
-    border: 'border-slate-500/30',
-  },
-} satisfies Record<
-  SettingsHubIconKey,
-  { icon: typeof UsersIcon; bg: string; text: string; border: string }
->
+  teams: { icon: UsersIcon, tone: 'blue' },
+  categories: { icon: TagIcon, tone: 'green' },
+  priorities: { icon: ArrowTrendingUpIcon, tone: 'amber' },
+  statuses: { icon: AdjustmentsHorizontalIcon, tone: 'teal' },
+  automation: { icon: Activity, tone: 'violet' },
+  email: { icon: EnvelopeIcon, tone: 'pink' },
+  members: { icon: UserIcon, tone: 'blue' },
+  preferences: { icon: Cog6ToothIcon, tone: 'slate' },
+  access: { icon: KeyIcon, tone: 'violet' },
+  banking: { icon: CreditCardIcon, tone: 'green' },
+  compliance: { icon: ShieldCheckIcon, tone: 'blue' },
+  currencies: { icon: GlobeAltIcon, tone: 'green' },
+  documents: { icon: DocumentTextIcon, tone: 'amber' },
+  integrations: { icon: CircleStackIcon, tone: 'teal' },
+  items: { icon: RectangleStackIcon, tone: 'amber' },
+  payments: { icon: CreditCardIcon, tone: 'teal' },
+  roles: { icon: KeyIcon, tone: 'violet' },
+  taxes: { icon: ReceiptPercentIcon, tone: 'pink' },
+  templates: { icon: DocumentDuplicateIcon, tone: 'slate' },
+} satisfies Record<SettingsHubIconKey, { icon: typeof UsersIcon; tone: Tone }>
 
 export function SettingsHub({
   groups,
@@ -202,13 +105,13 @@ export function SettingsHubGroupCard({
   group: SettingsHubGroup
 }): ReactElement {
   return (
-    <section className="876-card mb-6 flex break-inside-avoid flex-col overflow-hidden">
-      <div className="border-876-surface-border border-b px-5 py-3.5">
-        <h2 className="text-muted-foreground text-[0.8125rem] font-semibold">
+    <section className="ds-card mb-6 flex break-inside-avoid flex-col overflow-hidden">
+      <div className="border-divider border-b px-5 py-3.5">
+        <h2 className="text-fg-muted text-small font-medium">
           {group.label}
         </h2>
       </div>
-      <ul className="divide-border/60 divide-y">
+      <ul className="divide-divider divide-y">
         {group.items.map((item, index) => {
           const config = SETTINGS_ITEM_CONFIG[item.icon]
           const Icon = config.icon
@@ -217,23 +120,16 @@ export function SettingsHubGroupCard({
 
           const content = (
             <>
-              <div
-                className={cn(
-                  'flex size-8 shrink-0 items-center justify-center rounded-lg border transition-colors',
-                  config.bg,
-                  config.text,
-                  config.border
-                )}
-              >
-                <Icon className="size-4" aria-hidden="true" />
-              </div>
-              <span className="text-foreground text-[0.8125rem] font-medium transition-colors group-hover:text-sky-600 dark:group-hover:text-sky-400">
+              <IconTile variant="solid" size="md" tone={config.tone}>
+                <Icon aria-hidden="true" />
+              </IconTile>
+              <span className="text-fg text-body font-medium">
                 {item.label}
               </span>
               {isAvailable ? (
-                <ChevronRightIcon className="text-muted-foreground/40 group-hover:text-foreground/80 ml-auto size-4 shrink-0 transition-colors" />
+                <ChevronRightIcon className="text-fg-faint group-hover:text-fg ml-auto size-4 shrink-0 transition-colors" />
               ) : (
-                <Badge variant="secondary" className="ml-auto text-[0.625rem]">
+                <Badge tone="neutral" className="ml-auto">
                   Planned
                 </Badge>
               )}
@@ -245,7 +141,7 @@ export function SettingsHubGroupCard({
               {isAvailable ? (
                 <Link
                   href={item.href!}
-                  className="group hover:bg-muted/40 flex items-center gap-3.5 px-5 py-3.5 transition-colors"
+                  className="group hover:bg-hover flex items-center gap-3.5 px-5 py-3.5 transition-colors"
                 >
                   {content}
                 </Link>

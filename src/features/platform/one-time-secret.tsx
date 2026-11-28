@@ -22,7 +22,7 @@ export function OneTimeSecret({ secret }: OneTimeSecretProps) {
   return (
     <section
       data-slot="one-time-secret"
-      className="876-card space-y-3 p-5"
+      className="ds-card space-y-3 p-5"
       aria-label="New client secret"
     >
       <h3 className="text-sm font-semibold">Client secret created</h3>

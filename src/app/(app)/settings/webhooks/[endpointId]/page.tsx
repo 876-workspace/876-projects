@@ -7,9 +7,12 @@ import {
 } from '@/lib/auth/require-projects-context'
 import { toUiWebhookDelivery } from '@/lib/integration-mappers'
 import { integration } from '@/lib/clients/integration'
-import { ProjectsPageHeader } from '@/design-system/layout/projects-page-header'
+import { DetailHero } from '@/components/patterns/detail/detail-hero'
+import { Globe } from '@/components/ui/icons'
+import { IconTile } from '@/design-system/primitives/icon-tile'
 import { ProjectsButton } from '@/design-system/primitives/projects-button'
 import { ProjectsTableCard } from '@/design-system/data/projects-table-card'
+import { StatusChip } from '@/design-system/data/status-dot'
 import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
 
 import { ProjectsWebhookDeliveryTable } from './_components/webhook-delivery-table.js'
@@ -52,18 +55,36 @@ export default async function WebhookEndpointPage({ params }: Props) {
 
   return (
     <div className="flex min-w-0 flex-col gap-4">
-      <p className="projects-eyebrow">
-        <Link href="/settings/webhooks" className="hover:text-fg">
-          Webhooks
-        </Link>
-      </p>
-      <ProjectsPageHeader
+      <DetailHero
+        responsive
+        iconDesktop="hide"
+        icon={
+          <IconTile tone="violet" variant="solid" size="xl">
+            <Globe aria-hidden="true" />
+          </IconTile>
+        }
+        eyebrow={
+          <Link href="/settings/webhooks" className="hover:text-fg">
+            Webhooks
+          </Link>
+        }
         title={endpoint.data.url}
-        description={`${endpoint.data.enabled ? 'Enabled' : 'Disabled'} · ${
+        status={
+          endpoint.data.consecutiveFailures > 0 ? (
+            <StatusChip tone="negative">
+              {`${endpoint.data.consecutiveFailures} failures`}
+            </StatusChip>
+          ) : !endpoint.data.enabled ? (
+            <StatusChip tone="neutral">Disabled</StatusChip>
+          ) : undefined
+        }
+        facts={[
+          endpoint.data.enabled ? 'Enabled' : 'Disabled',
           endpoint.data.eventTypes.length === 1
             ? '1 event'
-            : `${endpoint.data.eventTypes.length} events`
-        } · ${endpoint.data.consecutiveFailures} consecutive failures`}
+            : `${endpoint.data.eventTypes.length} events`,
+          `${endpoint.data.consecutiveFailures} consecutive failures`,
+        ]}
         actions={
           <ProjectsButton
             variant="secondary"

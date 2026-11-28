@@ -1,4 +1,6 @@
+import type * as React from 'react'
 import { Badge } from '@/components/ui/components/badge'
+import type { ToneName } from '@/design-system/primitives/tone'
 import type { ProjectHealth, ProjectStatus } from '@876/projects/contracts'
 
 export function formatIssueStatus(status: string): string {
@@ -22,6 +24,19 @@ export function formatIssueStatus(status: string): string {
   }
 }
 
+function issueStatusBadgeTone(status: string): ToneName {
+  switch (status) {
+    case 'in-progress':
+      return 'warning'
+    case 'in-review':
+      return 'info'
+    case 'done':
+      return 'positive'
+    default:
+      return 'neutral'
+  }
+}
+
 export function IssueStatusBadge({
   status,
   label,
@@ -36,71 +51,23 @@ export function IssueStatusBadge({
   dotColor?: string | null
 }) {
   const content = label ?? formatIssueStatus(status)
-  const dotClass =
-    status === 'done'
-      ? 'bg-success'
-      : status === 'in-progress' || status === 'in-review'
-        ? 'bg-info'
-        : status === 'canceled'
-          ? 'bg-muted-foreground/40'
-          : 'bg-muted-foreground/60'
-  const badgeContent = (
-    <>
-      {showDot ? (
-        <span
-          aria-hidden="true"
-          className={`size-1.5 shrink-0 rounded-full ${dotColor ? '' : dotClass}`}
-          style={dotColor ? { backgroundColor: dotColor } : undefined}
-        />
-      ) : null}
-      {content}
-    </>
-  )
+  const tone = issueStatusBadgeTone(status)
+  const style =
+    showDot && dotColor
+      ? ({ '--tone': dotColor } as React.CSSProperties)
+      : undefined
 
-  switch (status) {
-    case 'backlog':
-      return (
-        <Badge variant="secondary" className={className}>
-          {badgeContent}
-        </Badge>
-      )
-    case 'todo':
-      return (
-        <Badge variant="outline" className={className}>
-          {badgeContent}
-        </Badge>
-      )
-    case 'in-progress':
-      return (
-        <Badge variant="warning" className={className}>
-          {badgeContent}
-        </Badge>
-      )
-    case 'in-review':
-      return (
-        <Badge variant="info" className={className}>
-          {badgeContent}
-        </Badge>
-      )
-    case 'done':
-      return (
-        <Badge variant="success" className={className}>
-          {badgeContent}
-        </Badge>
-      )
-    case 'canceled':
-      return (
-        <Badge variant="secondary" className={className}>
-          {badgeContent}
-        </Badge>
-      )
-    default:
-      return (
-        <Badge variant="secondary" className={className}>
-          {badgeContent}
-        </Badge>
-      )
-  }
+  return (
+    <Badge
+      tone={tone}
+      variant={status === 'todo' ? 'outline' : 'pill'}
+      data-dot={showDot ? undefined : 'false'}
+      className={className}
+      style={style}
+    >
+      {content}
+    </Badge>
+  )
 }
 
 export function formatProjectStatus(status: ProjectStatus): string {
@@ -123,48 +90,30 @@ export function formatProjectStatus(status: ProjectStatus): string {
 export function ProjectStatusBadge({
   status,
   className,
+  variant = 'pill',
 }: {
   status: ProjectStatus
   className?: string
+  variant?: 'pill' | 'dot' | 'outline'
 }) {
-  switch (status) {
-    case 'planned':
-      return (
-        <Badge variant="outline" className={className}>
-          Planned
-        </Badge>
-      )
-    case 'active':
-      return (
-        <Badge variant="info" className={className}>
-          Active
-        </Badge>
-      )
-    case 'paused':
-      return (
-        <Badge variant="warning" className={className}>
-          Paused
-        </Badge>
-      )
-    case 'completed':
-      return (
-        <Badge variant="success" className={className}>
-          Completed
-        </Badge>
-      )
-    case 'canceled':
-      return (
-        <Badge variant="secondary" className={className}>
-          Canceled
-        </Badge>
-      )
-    default:
-      return (
-        <Badge variant="secondary" className={className}>
-          {status}
-        </Badge>
-      )
-  }
+  const tone: ToneName =
+    status === 'active'
+      ? 'info'
+      : status === 'paused'
+        ? 'warning'
+        : status === 'completed'
+          ? 'positive'
+          : 'neutral'
+
+  return (
+    <Badge
+      tone={tone}
+      variant={status === 'planned' ? 'outline' : variant}
+      className={className}
+    >
+      {formatProjectStatus(status)}
+    </Badge>
+  )
 }
 
 export function formatProjectHealth(health: ProjectHealth): string {
@@ -185,58 +134,42 @@ export function formatProjectHealth(health: ProjectHealth): string {
 export function ProjectHealthBadge({
   health,
   className,
+  variant = 'pill',
 }: {
   health: ProjectHealth
   className?: string
+  variant?: 'pill' | 'dot' | 'outline'
 }) {
-  switch (health) {
-    case 'no-signal':
-      return (
-        <Badge variant="secondary" className={className}>
-          No signal
-        </Badge>
-      )
-    case 'on-track':
-      return (
-        <Badge variant="success" className={className}>
-          On track
-        </Badge>
-      )
-    case 'at-risk':
-      return (
-        <Badge variant="warning" className={className}>
-          At risk
-        </Badge>
-      )
-    case 'off-track':
-      return (
-        <Badge variant="destructive" className={className}>
-          Off track
-        </Badge>
-      )
-    default:
-      return (
-        <Badge variant="secondary" className={className}>
-          {health}
-        </Badge>
-      )
-  }
+  const tone: ToneName =
+    health === 'on-track'
+      ? 'positive'
+      : health === 'at-risk'
+        ? 'warning'
+        : health === 'off-track'
+          ? 'negative'
+          : 'neutral'
+
+  return (
+    <Badge tone={tone} variant={variant} className={className}>
+      {formatProjectHealth(health)}
+    </Badge>
+  )
 }
 
 /** Solid avatar colour for an issue's workflow state on phone lists. */
 export function issueStatusTone(status: string): string {
   switch (status) {
     case 'todo':
-      return 'bg-muted-foreground/60'
+      return 'bg-slate'
     case 'in-progress':
-      return 'bg-info'
+      return 'bg-amber'
     case 'in-review':
-      return 'bg-info'
+      return 'bg-blue'
     case 'done':
-      return 'bg-success'
+      return 'bg-green'
     case 'canceled':
-      return 'bg-muted-foreground/40'
+      return 'bg-slate'
     default:
-      return 'bg-muted-foreground/60'
+      return 'bg-slate'
   }
 }

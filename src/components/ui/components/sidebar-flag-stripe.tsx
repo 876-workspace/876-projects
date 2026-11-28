@@ -41,8 +41,8 @@ export function SidebarFlagStripe({
       aria-hidden="true"
       style={{ width: thickness }}
       className={cn(
-        'flex shrink-0 flex-col justify-center gap-0 self-stretch overflow-hidden rounded-full shadow-sm transition-all duration-500 ease-[cubic-bezier(0.34,1.56,0.64,1)] dark:ring-1 dark:ring-white/15',
-        'group-data-[collapsible=icon]:gap-1 group-data-[collapsible=icon]:overflow-visible group-data-[collapsible=icon]:shadow-none group-data-[collapsible=icon]:dark:ring-0',
+        'ring-line flex shrink-0 flex-col justify-center gap-0 self-stretch overflow-hidden rounded-full shadow-sm ring-1 transition-all duration-500 ease-[cubic-bezier(0.34,1.56,0.64,1)]',
+        'group-data-[collapsible=icon]:gap-1 group-data-[collapsible=icon]:overflow-visible group-data-[collapsible=icon]:shadow-none group-data-[collapsible=icon]:ring-0',
         className
       )}
     >
@@ -58,7 +58,7 @@ export function SidebarFlagStripe({
             'w-full flex-1 transition-all duration-500 ease-[cubic-bezier(0.34,1.56,0.64,1)]',
             'group-data-[collapsible=icon]:grow-0 group-data-[collapsible=icon]:animate-[flag-dot-pop_550ms_cubic-bezier(0.34,1.56,0.64,1)_both] group-data-[collapsible=icon]:rounded-full',
             isDarkColor(color) &&
-              'group-data-[collapsible=icon]:dark:ring-1 group-data-[collapsible=icon]:dark:ring-white/30'
+              'group-data-[collapsible=icon]:ring-line-strong group-data-[collapsible=icon]:ring-1'
           )}
         />
       ))}

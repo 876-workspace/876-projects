@@ -17,10 +17,13 @@ import { useIssueSelectionOptional } from '@/features/projects/issue-selection'
 import { formatDate } from '@/features/projects/format-date'
 import { formatIssueStatus } from '@/features/projects/status-badges'
 
+import { ChevronRight } from '@/components/ui/icons'
 import {
   ProjectsTable,
   ProjectsTableEmpty,
 } from '@/design-system/data/projects-table'
+import { useTableDensity, type TableDensity } from '@/design-system/data/table-density'
+import { TableDensityToggle } from '@/design-system/data/table-density-toggle'
 import { WorkItemIcon } from '@/design-system/data/work-item-icon'
 import { WorkItemRow } from '@/design-system/data/work-item-row'
 import { StatusChip, StatusDot } from '@/design-system/data/status-dot'
@@ -32,8 +35,8 @@ import { ProjectsTableRow } from '@/design-system/data/projects-table-row'
 import { isEditableTarget } from '@/design-system/overlays/projects-command-menu'
 
 /**
- * Projects-native issues table: identifier, quiet title, dot statuses.
- * Used by record work regions and (with project column) list routes.
+ * Projects-native issues table: identifier, quiet title, one pill per row,
+ * constant-column folding, comfortable density by default, phone list rows.
  */
 export function IssuesTable({
   issues: serverIssues,
@@ -46,6 +49,9 @@ export function IssuesTable({
   selectable = false,
   actions,
   properties,
+  density: fixedDensity = 'comfortable',
+  densityKey,
+  constantNote,
 }: {
   issues: readonly Issue[]
   issuesHref: string
@@ -57,8 +63,19 @@ export function IssuesTable({
   selectable?: boolean
   actions?: IssueActionsConfig
   properties?: readonly IssueDisplayProperty[]
+  density?: TableDensity
+  /** When set, persists row density and renders the desktop density toggle. */
+  densityKey?: string
+  /** Optional quiet note above the table (e.g. folded constant status). */
+  constantNote?: string
 }) {
   const issues = useOptimisticIssues(serverIssues)
+  const [storedDensity, setStoredDensity] = useTableDensity(
+    densityKey ?? 'issues',
+    fixedDensity
+  )
+  const activeDensity = densityKey ? storedDensity : fixedDensity
+  const legacyProperties = properties === undefined
   const visible = new Set<IssueDisplayProperty>(
     properties ?? [
       'identifier',
@@ -69,7 +86,20 @@ export function IssuesTable({
       'updated',
     ]
   )
-  const legacyProperties = properties === undefined
+  const uniqueStatusLabels = new Set(
+    issues.map((issue) => issue.state?.name ?? formatIssueStatus(issue.status))
+  )
+  const foldedStatusLabel =
+    legacyProperties &&
+    visible.has('status') &&
+    issues.length >= 2 &&
+    uniqueStatusLabels.size === 1
+      ? [...uniqueStatusLabels][0]
+      : null
+  if (foldedStatusLabel) visible.delete('status')
+  const effectiveConstantNote =
+    constantNote ??
+    (foldedStatusLabel ? `Every issue is ${foldedStatusLabel}.` : undefined)
   const selection = useIssueSelectionOptional()
   const activeSelection = selectable ? selection : null
   const orderedIds = issues.map((issue) => issue.id)
@@ -168,7 +198,7 @@ export function IssuesTable({
                   if (allSelected) activeSelection.clear()
                   else activeSelection.selectAll(orderedIds)
                 }}
-                className="accent-primary size-4 cursor-pointer align-middle"
+                className="accent-accent-solid size-4 cursor-pointer align-middle"
               />
             ),
           },
@@ -200,8 +230,25 @@ export function IssuesTable({
 
   return (
     <div data-slot="issues-table" onKeyDown={handleKeyDown}>
+      {(effectiveConstantNote || (densityKey && issues.length > 0)) ? (
+        <div className="border-divider hidden items-center justify-between gap-3 border-b px-4 py-2 sm:flex">
+          <p className="text-fg-muted text-caption">
+            {effectiveConstantNote ?? ''}
+          </p>
+          {densityKey && issues.length > 0 ? (
+            <TableDensityToggle
+              value={activeDensity}
+              onChange={setStoredDensity}
+            />
+          ) : null}
+        </div>
+      ) : null}
       <div className="hidden min-w-0 overflow-x-auto sm:block">
-        <ProjectsTable caption="Issues" columns={columns}>
+        <ProjectsTable
+          caption="Issues"
+          columns={columns}
+          density={activeDensity}
+        >
           {issues.length === 0 ? (
             <ProjectsTableEmpty
               colSpan={colSpan}
@@ -240,7 +287,7 @@ export function IssuesTable({
                         checked={Boolean(selected)}
                         readOnly
                         onClick={(event) => selectCheckbox(event, issue.id)}
-                        className="accent-primary size-4 cursor-pointer"
+                        className="accent-accent-solid size-4 cursor-pointer"
                       />
                     </td>
                   ) : null}
@@ -302,6 +349,7 @@ export function IssuesTable({
                   {visible.has('status') ? (
                     <td>
                       <StatusChip
+                        hideNormalOnPhone
                         tone={issueStatusTone(
                           issue.state?.category ?? issue.status
                         )}
@@ -312,9 +360,16 @@ export function IssuesTable({
                   ) : null}
                   {visible.has('priority') ? (
                     <td>
-                      <StatusDot tone={issuePriorityTone(issue.priority)}>
-                        {formatIssuePriority(issue.priority)}
-                      </StatusDot>
+                      {issue.priority === 'urgent' ||
+                      issue.priority === 'high' ? (
+                        <StatusDot tone={issuePriorityTone(issue.priority)}>
+                          {formatIssuePriority(issue.priority)}
+                        </StatusDot>
+                      ) : (
+                        <span className="text-fg-muted text-small">
+                          {formatIssuePriority(issue.priority)}
+                        </span>
+                      )}
                     </td>
                   ) : null}
                   {visible.has('project') ? (
@@ -456,12 +511,12 @@ export function IssuesTable({
                     checked={Boolean(selected)}
                     readOnly
                     onClick={(event) => selectCheckbox(event, issue.id)}
-                    className="accent-primary ml-4 size-4 shrink-0 cursor-pointer"
+                    className="accent-accent-solid ml-4 size-4 shrink-0 cursor-pointer"
                   />
                 ) : null}
                 <Link
                   href={`${issuesHref}/${issue.identifier}`}
-                  className="focus-visible:outline-info block min-w-0 flex-1 px-4 py-3 focus-visible:outline-2 focus-visible:-outline-offset-2"
+                  className="focus-visible:outline-info flex min-w-0 flex-1 items-center justify-between gap-3 px-4 py-3 focus-visible:outline-2 focus-visible:-outline-offset-2"
                 >
                   <WorkItemRow
                     icon={
@@ -472,7 +527,7 @@ export function IssuesTable({
                       />
                     }
                     title={issue.title}
-                    titleClassName="text-fg truncate text-small font-medium"
+                    titleClassName="text-fg truncate text-[0.9375rem] font-medium"
                     metadata={mobileMetadata(
                       issue,
                       visible,
@@ -481,6 +536,12 @@ export function IssuesTable({
                     )}
                     metadataClassName="text-fg-muted truncate text-caption"
                   />
+                  {!actions ? (
+                    <ChevronRight
+                      aria-hidden="true"
+                      className="text-fg-subtle size-4 shrink-0"
+                    />
+                  ) : null}
                 </Link>
                 {actions ? (
                   <IssueActionsMenu

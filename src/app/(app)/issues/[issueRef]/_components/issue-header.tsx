@@ -1,12 +1,15 @@
 import Link from 'next/link'
 import type { Issue } from '@876/projects/contracts'
 import { formatIssuePriority } from '@876/projects/issue-state'
-import { ArrowLeft, Pencil } from '@/components/ui/icons'
+import { ArrowLeft, ClipboardList, Pencil } from '@/components/ui/icons'
 import type { ReactNode } from 'react'
 
+import { DetailHero } from '@/components/patterns/detail/detail-hero'
 import { IssueTitleEditor } from '@/features/projects/components/issue-title-editor'
+import { IconTile } from '@/design-system/primitives/icon-tile'
 import { ProjectsButton } from '@/design-system/primitives/projects-button'
-import { StatusDot } from '@/design-system/data/status-dot'
+import { StatusChip, StatusDot } from '@/design-system/data/status-dot'
+import { issueStatusTone } from '@/design-system/data/status-tones'
 
 export type IssueHeaderProps = {
   issue: Issue
@@ -22,8 +25,8 @@ export type IssueHeaderProps = {
 }
 
 /**
- * Projects-native issue header: breadcrumb, medium title, quiet meta row,
- * and compact contextual actions. Replaces the shared IssueDetailHeader.
+ * Projects-native issue header: Console DetailHero card on phone and
+ * clean desktop record header with breadcrumb, title editor, and actions.
  */
 export function IssueHeader({
   issue,
@@ -38,7 +41,7 @@ export function IssueHeader({
   revision = issue.revision,
 }: IssueHeaderProps) {
   return (
-    <header>
+    <div className="flex flex-col gap-3">
       <div className="flex h-8 items-center justify-between sm:hidden">
         <Link
           href={issuesHref}
@@ -49,85 +52,111 @@ export function IssueHeader({
         </Link>
         {mobileOverflow}
       </div>
-      <p className="projects-eyebrow">
-        <Link href={issuesHref} className="hover:text-fg">
-          Issues
-        </Link>
-        {' / '}
-        <span className="font-mono">{issue.identifier}</span>
-      </p>
-      <div className="mt-1 flex flex-wrap items-start justify-between gap-x-6 gap-y-3">
-        <div className="min-w-0 flex-[1_1_28rem]">
-          {canEdit ? (
+      <DetailHero
+        responsive
+        iconDesktop="hide"
+        icon={
+          <IconTile tone="blue" variant="solid" size="xl">
+            <ClipboardList aria-hidden="true" />
+          </IconTile>
+        }
+        eyebrow={
+          <span className="max-sm:hidden">
+            <Link href={issuesHref} className="hover:text-fg">
+              Issues
+            </Link>
+            {' / '}
+            <span className="font-mono">{issue.identifier}</span>
+          </span>
+        }
+        titleSlot={
+          canEdit ? (
             <IssueTitleEditor issue={issue} revision={revision} />
           ) : (
             <h1
               title={issue.title}
-              className="text-fg line-clamp-3 text-xl leading-7 font-medium tracking-[-0.02em]"
+              className="projects-page-title text-fg line-clamp-3"
             >
               {issue.title}
             </h1>
-          )}
-          <div className="mt-2 flex min-h-6 flex-wrap items-center gap-x-2.5 gap-y-1">
-            <span className="text-fg-muted text-caption font-mono">
-              {issue.identifier}
-            </span>
-            {issue.priority !== 'none' ? (
-              <StatusDot
-                tone={
-                  issue.priority === 'urgent'
-                    ? 'negative'
-                    : issue.priority === 'high'
-                      ? 'warning'
-                      : 'neutral'
-                }
-              >
-                {formatIssuePriority(issue.priority)}
-              </StatusDot>
-            ) : null}
-            <span className="text-fg-muted text-xs">
-              {issue.type?.name ?? issue.typeKey}
-            </span>
-            {parentIssue ? (
-              <Link
-                href={`${issuesHref}/${encodeURIComponent(parentIssue.identifier)}`}
-                className="text-fg-muted hidden max-w-[28ch] truncate text-xs hover:underline sm:inline"
-              >
-                Parent{' '}
-                <span className="font-mono">{parentIssue.identifier}</span>
-              </Link>
-            ) : null}
-            <span className="ml-auto min-[901px]:hidden">{detailsTrigger}</span>
-          </div>
+          )
+        }
+        status={
+          issue.state?.name ? (
+            <StatusChip
+              tone={issueStatusTone(issue.state.category ?? issue.status)}
+            >
+              {issue.state.name}
+            </StatusChip>
+          ) : undefined
+        }
+        facts={[
+          <span key="id" className="font-mono">
+            {issue.identifier}
+          </span>,
+          issue.priority !== 'none' ? (
+            <StatusDot
+              key="priority"
+              tone={
+                issue.priority === 'urgent'
+                  ? 'negative'
+                  : issue.priority === 'high'
+                    ? 'warning'
+                    : 'neutral'
+              }
+            >
+              {formatIssuePriority(issue.priority)}
+            </StatusDot>
+          ) : null,
+          issue.type?.name ?? issue.typeKey,
+          parentIssue ? (
+            <Link
+              key="parent"
+              href={`${issuesHref}/${encodeURIComponent(parentIssue.identifier)}`}
+              className="text-fg-muted hidden max-w-[28ch] truncate hover:underline sm:inline"
+            >
+              Parent{' '}
+              <span className="font-mono">{parentIssue.identifier}</span>
+            </Link>
+          ) : null,
+        ]}
+        actions={
+          (actions ?? editHref) ? (
+            <div className="hidden shrink-0 items-center gap-1.5 sm:flex">
+              {actions}
+              {editHref ? (
+                <ProjectsButton variant="secondary" href={editHref}>
+                  <Pencil aria-hidden="true" />
+                  Edit
+                </ProjectsButton>
+              ) : null}
+            </div>
+          ) : undefined
+        }
+      />
+      {(detailsTrigger || mobileActions) ? (
+        <div className="flex flex-wrap items-center gap-1.5 min-[901px]:hidden">
+          {mobileActions ? (
+            <div className="flex min-w-0 flex-1 items-center gap-1.5 sm:hidden">
+              {mobileActions}
+              {editHref ? (
+                <ProjectsButton
+                  variant="secondary"
+                  size="icon"
+                  href={editHref}
+                  aria-label="Edit issue"
+                  title="Edit issue"
+                >
+                  <Pencil aria-hidden="true" />
+                </ProjectsButton>
+              ) : null}
+            </div>
+          ) : null}
+          {detailsTrigger ? (
+            <span className="ml-auto">{detailsTrigger}</span>
+          ) : null}
         </div>
-        {(actions ?? editHref) ? (
-          <div className="hidden shrink-0 items-center gap-1.5 sm:flex">
-            {actions}
-            {editHref ? (
-              <ProjectsButton variant="secondary" href={editHref}>
-                <Pencil aria-hidden="true" />
-                Edit
-              </ProjectsButton>
-            ) : null}
-          </div>
-        ) : null}
-        {mobileActions ? (
-          <div className="flex w-full min-w-0 items-center gap-1.5 sm:hidden">
-            {mobileActions}
-            {editHref ? (
-              <ProjectsButton
-                variant="secondary"
-                size="icon"
-                href={editHref}
-                aria-label="Edit issue"
-                title="Edit issue"
-              >
-                <Pencil aria-hidden="true" />
-              </ProjectsButton>
-            ) : null}
-          </div>
-        ) : null}
-      </div>
-    </header>
+      ) : null}
+    </div>
   )
 }

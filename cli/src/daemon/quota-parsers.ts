@@ -1,4 +1,4 @@
-import { sanitizeActivityText, sanitizeHarnessRefusal } from '@876/projects/agent-activity'
+import { sanitizeActivityText } from '@876/projects/agent-activity'
 
 import {
   cleanModelErrorMessage,
@@ -111,8 +111,7 @@ export function parseHarnessEnd(input: QuotaParseInput): QuotaParse {
   const matcher = MATCHERS[input.launch.harness]
   if (matcher) {
     const authLine = lines.find((line) => matcher.auth.test(line))
-    const quotaLine = lines.find((line) => matcher.quota.test(line) ||
-      /\b(?:HTTP(?: status)?\s+429|code\s+429|429\s+too many requests|RESOURCE_EXHAUSTED)\b/i.test(line))
+    const quotaLine = lines.find((line) => matcher.quota.test(line))
     if (quotaLine) {
       const now = input.now ?? Math.floor(Date.now() / 1000)
       const buckets = input.buckets ?? createBucketMap()
@@ -139,13 +138,13 @@ export function parseHarnessEnd(input: QuotaParseInput): QuotaParse {
           : inferred
             ? { windowKind: inferred.kind, windowInferred: inferred.inferred }
             : {}),
-        evidence: sanitizeHarnessRefusal(quotaLine),
+        evidence: sanitizeActivityText(quotaLine, EVIDENCE_MAX) ?? '',
       }
     }
     if (authLine)
       return {
         class: 'auth',
-        evidence: sanitizeHarnessRefusal(authLine),
+        evidence: sanitizeActivityText(authLine, EVIDENCE_MAX) ?? '',
       }
   }
 

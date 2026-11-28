@@ -37,21 +37,21 @@ describe('ResourceToolbar', () => {
     render(
       <ResourceToolbar
         title="Customers"
-        titleFilter={<h1 className="876-page-title">Open ⌄</h1>}
+        titleFilter={<h1 className="text-title">Open ⌄</h1>}
       />
     )
 
     expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1)
     expect(screen.getByRole('heading', { name: 'Open ⌄' })).toHaveClass(
-      '876-page-title'
+      'text-title'
     )
   })
 
-  it('gives the title wrapper the responsive large-title class', () => {
+  it('gives the title wrapper the page title typography class', () => {
     render(<ResourceToolbar title="Customers" />)
 
     expect(screen.getByRole('heading', { level: 1 }).className).toContain(
-      '876-page-title-lg'
+      'text-title'
     )
   })
 

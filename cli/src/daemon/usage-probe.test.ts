@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { UsageLedger } from './usage-ledger.js'
-import { ProbeBudget, localProbeLock, probeBucket, readHarnessUsage, spawnRunner, type ProbeDeps, type UsageSubject } from './usage-probe.js'
+import { ProbeBudget, localProbeLock, probeBucket, readHarnessUsage, type ProbeDeps, type UsageSubject } from './usage-probe.js'
 
 describe('usage readers and budgeted probes', () => {
   let home: string
@@ -92,63 +92,12 @@ describe('usage readers and budgeted probes', () => {
   })
 
   it('reads Codex rate limits through the turn-free app-server RPC with open windows', async () => {
-    vi.mocked(deps.run).mockResolvedValue({ exitCode: 0, stdout: JSON.stringify({ id: 2, result: { rateLimits: { limitId: 'codex_main', primary: { usedPercent: 20, windowDurationMins: 90, resetsAt: 3000 }, secondary: { usedPercent: 100, windowDurationMins: 10080, resetsAt: 5000 } } } }), stderr: '', timedOut: false })
+    vi.mocked(deps.run).mockResolvedValue({ exitCode: 0, stdout: JSON.stringify({ id: 2, result: { rateLimits: { primary: { usedPercent: 20, windowDurationMins: 90, resetsAt: 3000 }, secondary: { usedPercent: 100, windowDurationMins: 10080, resetsAt: 5000 } } } }), stderr: '', timedOut: false })
     const rows = await readHarnessUsage({ ...subject, harness: 'codex' }, { ...deps, now: 1000 })
     if (!Array.isArray(rows)) throw new Error('Expected quota windows')
-    expect(rows.map((row) => [row.windowKind, row.state, row.provenance, row.rawId])).toEqual([
-      ['90m', 'available', 'reported', 'codex_main'],
-      ['weekly', 'exhausted', 'reported', 'codex_main'],
-    ])
+    expect(rows.map((row) => [row.windowKind, row.state, row.provenance])).toEqual([['90m', 'available', 'reported'], ['weekly', 'exhausted', 'reported']])
     expect(deps.run).toHaveBeenCalledWith(['codex', 'app-server', '--listen', 'stdio://'], expect.objectContaining({ stdin: expect.stringContaining('account/rateLimits/read') }))
     expect(deps.run).toHaveBeenCalledTimes(1)
-  })
-
-  it('strips host Claude nesting variables and preserves answered RPC output even if the child ignores SIGTERM', async () => {
-    vi.stubEnv('CLAUDECODE', '1')
-    vi.stubEnv('CLAUDE_CODE_ENTRYPOINT', 'cli')
-    try {
-      const runner = spawnRunner({ homeDir: home, pathDirs: [], platform: process.platform, pathSeparator: ':' })
-      const envCheck = await runner(
-        [process.execPath, '-e', 'console.log(JSON.stringify({ cc: process.env.CLAUDECODE ?? null, ep: process.env.CLAUDE_CODE_ENTRYPOINT ?? null }))'],
-        { env: {}, timeoutMs: 5000 }
-      )
-      expect(envCheck.timedOut).toBe(false)
-      expect(JSON.parse(envCheck.stdout)).toEqual({ cc: null, ep: null })
-
-      const rpcScript = `
-        process.on('SIGTERM', () => {})
-        let buf = ''
-        process.stdin.on('data', (chunk) => {
-          buf += chunk
-          const lines = buf.split('\\n')
-          buf = lines.pop()
-          for (const line of lines) {
-            if (!line.trim()) continue
-            const msg = JSON.parse(line)
-            if (msg.id === 1) console.log(JSON.stringify({ id: 1, result: {} }))
-            if (msg.id === 2) console.log(JSON.stringify({ id: 2, result: { rateLimits: { primary: { usedPercent: 10, windowDurationMins: 300, resetsAt: 5000 } } } }))
-          }
-        })
-        setInterval(() => {}, 1000)
-      `
-      const rpcRes = await runner(
-        [process.execPath, '-e', rpcScript],
-        {
-          env: {},
-          timeoutMs: 2500,
-          stdin: [
-            JSON.stringify({ id: 1, method: 'initialize', params: {} }),
-            JSON.stringify({ method: 'initialized', params: {} }),
-            JSON.stringify({ id: 2, method: 'account/rateLimits/read', params: {} }),
-          ].join('\n') + '\n',
-        }
-      )
-      expect(rpcRes.timedOut).toBe(false)
-      expect(rpcRes.exitCode).toBe(0)
-      expect(rpcRes.stdout).toContain('"usedPercent":10')
-    } finally {
-      vi.unstubAllEnvs()
-    }
   })
 
   it('parses the verified agy local /usage output without spending a probe', async () => {

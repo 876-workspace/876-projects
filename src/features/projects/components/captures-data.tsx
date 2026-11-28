@@ -41,6 +41,15 @@ export async function CapturesData({
       name: project.name,
     })) ?? []
 
+  const uniqueStatuses = new Set(captures.map((capture) => capture.status))
+  const foldStatus =
+    Boolean(status) || (captures.length >= 2 && uniqueStatuses.size === 1)
+  const columns = [
+    { key: 'idea', header: 'Idea' },
+    ...(!foldStatus ? [{ key: 'status', header: 'Status' }] : []),
+    { key: 'hint', header: 'Project hint' },
+  ]
+
   return (
     <div className="flex flex-col gap-3">
       {result.error ? (
@@ -51,25 +60,22 @@ export async function CapturesData({
       ) : null}
       <ProjectsTableCard
         ariaLabel="Inbox"
-        description="Captured ideas waiting to become work."
-        footer={`${captures.length} captures in this view`}
+        description={
+          foldStatus && captures[0]
+            ? `All ${captures[0].status}`
+            : 'Captured ideas waiting to become work.'
+        }
+        footer={`${captures.length} ${captures.length === 1 ? 'capture' : 'captures'} in this view`}
       >
         <div className="hidden min-w-0 sm:block">
-          <ProjectsTable
-            caption="Inbox captures"
-            columns={[
-              { key: 'idea', header: 'Idea' },
-              { key: 'status', header: 'Status' },
-              { key: 'hint', header: 'Project hint' },
-            ]}
-          >
+          <ProjectsTable caption="Inbox captures" columns={columns}>
             {captures.length === 0 ? (
-              <ProjectsTableEmpty colSpan={3} title="No captures" />
+              <ProjectsTableEmpty colSpan={columns.length} title="No captures" />
             ) : (
               captures.map((capture) => (
                 <tr key={capture.id}>
                   <td>
-                    <span className="text-fg text-small block font-medium">
+                    <span className="text-fg text-body block font-medium">
                       {capture.title}
                     </span>
                     {canEdit && capture.status === 'inbox' ? (
@@ -80,12 +86,14 @@ export async function CapturesData({
                       />
                     ) : null}
                   </td>
-                  <td>
-                    <StatusDot tone={captureTone(capture.status)}>
-                      {capture.status}
-                    </StatusDot>
-                  </td>
-                  <td className="text-caption font-mono">
+                  {!foldStatus ? (
+                    <td>
+                      <StatusDot tone={captureTone(capture.status)}>
+                        {capture.status}
+                      </StatusDot>
+                    </td>
+                  ) : null}
+                  <td className="text-fg-muted text-caption font-mono">
                     {capture.projectId ?? '—'}
                   </td>
                 </tr>
@@ -99,20 +107,22 @@ export async function CapturesData({
               No captures
             </p>
           ) : (
-            <ul className="divide-line divide-y">
+            <ul className="divide-divider divide-y">
               {captures.map((capture) => (
-                <li key={capture.id} className="py-3">
-                  <p className="text-fg text-small font-medium">
+                <li key={capture.id} className="px-4 py-3">
+                  <p className="text-fg text-[0.9375rem] font-medium">
                     {capture.title}
                   </p>
                   <p className="text-fg-muted mt-0.5 line-clamp-2 text-xs">
                     {capture.body ?? capture.status}
                   </p>
-                  <div className="mt-1.5">
-                    <StatusDot tone={captureTone(capture.status)}>
-                      {capture.status}
-                    </StatusDot>
-                  </div>
+                  {!foldStatus ? (
+                    <div className="mt-1.5">
+                      <StatusDot tone={captureTone(capture.status)}>
+                        {capture.status}
+                      </StatusDot>
+                    </div>
+                  ) : null}
                   {canEdit && capture.status === 'inbox' ? (
                     <DevelopCapture
                       captureId={capture.id}

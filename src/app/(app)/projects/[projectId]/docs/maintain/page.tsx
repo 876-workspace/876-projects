@@ -9,12 +9,14 @@ import {
 } from '@/lib/auth/require-projects-context'
 import { canAccess, canAccessModule } from '@/lib/auth/access-context'
 import { projects } from '@/lib/clients/projects'
-import { StatusDot } from '@/design-system/data/status-dot'
+import { QuerySearchBar } from '@/components/patterns/query-search-bar'
+import { StatusChip, StatusDot } from '@/design-system/data/status-dot'
 import { ProjectsPageHeader } from '@/design-system/layout/projects-page-header'
-import { ProjectsButton } from '@/design-system/primitives/projects-button'
 import { ProjectsCard } from '@/design-system/primitives/projects-card'
+import { buildFilterHref } from '@/design-system/primitives/projects-filter-href'
+import { ProjectsFilterSelect } from '@/design-system/primitives/projects-filter-select'
 import { ProjectsSectionHeading } from '@/design-system/primitives/projects-section-heading'
-import { ProjectsInput } from '@/design-system/primitives/projects-input'
+import { ProjectsEmptyState } from '@/design-system/surfaces/projects-empty-state'
 import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
 import { ProjectsSkeleton } from '@/design-system/surfaces/projects-skeleton'
 import { ProjectBreadcrumb } from '../../_components/project-breadcrumb.js'
@@ -42,6 +44,7 @@ type Props = {
     review_state?: string
     starting_after?: string
     includeArchived?: string
+    [key: string]: string | string[] | undefined
   }>
 }
 
@@ -105,40 +108,55 @@ export default async function DocsMaintainPage({
       <Suspense fallback={<ProjectsSkeleton className="h-40" />}>
         <DocsCoverage orgId={orgId} projectId={projectId} />
       </Suspense>
-      <form
-        action={`${base}/maintain`}
-        className="flex max-w-3xl flex-wrap items-end gap-2"
-        role="search"
-      >
-        <label className="sr-only" htmlFor="software-search">
-          Search software
-        </label>
-        <ProjectsInput
-          id="software-search"
-          name="q"
-          type="search"
-          defaultValue={query.q ?? ''}
+      <div className="flex flex-wrap items-center gap-2">
+        <QuerySearchBar
+          param="q"
           placeholder="Search features and systems"
-          className="flex-1"
+          ariaLabel="Search software"
+          className="min-w-0 flex-1 sm:max-w-xs"
         />
-        <label className="flex flex-col gap-1">
-          <span className="text-fg-muted text-caption font-medium">
-            Review state
-          </span>
-          <select
-            name="review_state"
-            defaultValue={query.review_state ?? ''}
-            className="border-line bg-surface text-fg text-small h-9 rounded-md border px-2"
-          >
-            <option value="">All concepts</option>
-            <option value="proposed">Proposed</option>
-            <option value="accepted">Accepted</option>
-          </select>
-        </label>
-        <ProjectsButton type="submit" variant="secondary">
-          Search
-        </ProjectsButton>
-      </form>
+        <ProjectsFilterSelect
+          paramKey="review_state"
+          defaultValue=""
+          value={query.review_state ?? ''}
+          ariaLabel="Review state"
+          options={[
+            {
+              value: '',
+              label: 'All concepts',
+              href: buildFilterHref(
+                `${base}/maintain`,
+                query,
+                'review_state',
+                '',
+                ''
+              ),
+            },
+            {
+              value: 'proposed',
+              label: 'Proposed',
+              href: buildFilterHref(
+                `${base}/maintain`,
+                query,
+                'review_state',
+                'proposed',
+                ''
+              ),
+            },
+            {
+              value: 'accepted',
+              label: 'Accepted',
+              href: buildFilterHref(
+                `${base}/maintain`,
+                query,
+                'review_state',
+                'accepted',
+                ''
+              ),
+            },
+          ]}
+        />
+      </div>
       <Suspense fallback={<ProjectsSkeleton className="h-64" />}>
         <SoftwareList orgId={orgId} projectId={projectId} query={query} />
       </Suspense>
@@ -424,12 +442,12 @@ async function SoftwareList({
           detail={`${entities.length} ${entities.length === 1 ? 'concept' : 'concepts'} on this page`}
         />
         {entities.length === 0 ? (
-          <p className="text-fg-muted text-small py-12">
-            No software concepts found. Agents add them gradually as work
-            touches each area.
-          </p>
+          <ProjectsEmptyState
+            title="No software concepts found"
+            description="Agents add them gradually as work touches each area."
+          />
         ) : null}
-        <ul className="divide-line divide-y">
+        <ul className="divide-divider divide-y">
           {entities.map((entity) => (
             <li
               key={entity.id}
@@ -446,10 +464,10 @@ async function SoftwareList({
                   {entity.summary ?? 'An explanation has not been added yet.'}
                 </p>
               </div>
-              <div className="flex gap-2">
-                <StatusDot tone="neutral">{entity.kind}</StatusDot>
+              <div className="flex items-center gap-2">
+                <span className="text-fg-muted text-caption">{entity.kind}</span>
                 {entity.reviewState === 'proposed' ? (
-                  <StatusDot tone="warning">Proposed</StatusDot>
+                  <StatusChip tone="warning">Proposed</StatusChip>
                 ) : null}
               </div>
             </li>

@@ -275,7 +275,7 @@ describe('supervised launches', () => {
     expect(end).toMatchObject({
       endClass: 'quota',
       endReason: 'usage-limit',
-      endDetail: 'Claude AI usage limit reached. Resets in 2h',
+      endDetail: 'usage limit reached. Resets in 2h',
     })
     const expected = Math.floor(Date.now() / 1000) + 7200
     expect(Math.abs((end.quotaResetAt as number) - expected)).toBeLessThan(30)

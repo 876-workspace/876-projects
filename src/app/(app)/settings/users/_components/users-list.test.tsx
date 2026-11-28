@@ -14,6 +14,7 @@ const route = vi.hoisted(() => ({
   team: null as string | null,
 }))
 vi.mock('next/navigation', () => ({
+  useRouter: () => ({ push: vi.fn(), replace: vi.fn(), refresh: vi.fn() }),
   useParams: () =>
     route.membershipId ? { membershipId: route.membershipId } : {},
   useSearchParams: () =>

@@ -10,6 +10,7 @@ vi.mock('next/navigation', () => ({
   useSearchParams: () => new URLSearchParams(mocks.search),
 }))
 
+const { buildFilterHref } = await import('./projects-filter-href.js')
 const { ProjectsFilterSelect } = await import('./projects-filter-select.js')
 
 const OPTIONS = [
@@ -80,5 +81,58 @@ describe('ProjectsFilterSelect', () => {
     })
 
     expect(mocks.push).toHaveBeenCalledWith('/issues?project=prj_1')
+  })
+
+  it('drops cursor and starting_after params in param mode while keeping q', () => {
+    mocks.search = 'q=auth&cursor=c1&starting_after=ent_2&startingAfter=ent_3'
+    render(
+      <ProjectsFilterSelect
+        options={OPTIONS}
+        value="all"
+        ariaLabel="Filter by state"
+        paramKey="status"
+        defaultValue="all"
+      />
+    )
+
+    fireEvent.change(screen.getByLabelText('Filter by state'), {
+      target: { value: 'done' },
+    })
+
+    expect(mocks.push).toHaveBeenCalledWith('/issues?q=auth&status=done')
+  })
+})
+
+describe('buildFilterHref', () => {
+  it('preserves q and other params, sets or clears only the filter key, and drops cursors', () => {
+    const query = {
+      q: 'billing',
+      kind: 'feature',
+      review_state: 'proposed',
+      starting_after: 'ent_50',
+      after: 'a1',
+      before: 'b1',
+      cursor: 'c1',
+    }
+
+    expect(
+      buildFilterHref(
+        '/projects/p1/docs/maintain',
+        query,
+        'review_state',
+        'accepted',
+        ''
+      )
+    ).toBe('/projects/p1/docs/maintain?q=billing&kind=feature&review_state=accepted')
+
+    expect(
+      buildFilterHref(
+        '/projects/p1/docs/maintain',
+        query,
+        'review_state',
+        '',
+        ''
+      )
+    ).toBe('/projects/p1/docs/maintain?q=billing&kind=feature')
   })
 })

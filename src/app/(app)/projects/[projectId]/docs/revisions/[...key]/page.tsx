@@ -95,9 +95,7 @@ export default async function DocsRevisionsPage({
           )
         }
       >
-        <h1 className="text-fg text-[22px] font-semibold tracking-tight">
-          Revision history
-        </h1>
+        <h1 className="projects-page-title">Revision history</h1>
         <div className="mt-4">
           <Suspense fallback={<ProjectsSkeleton className="h-32" />}>
             <DocsRevisionsData

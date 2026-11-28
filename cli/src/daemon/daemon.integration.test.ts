@@ -15,9 +15,6 @@ import { processStartTime } from '@876/projects/agent-lineage'
 import type { DaemonApi } from './api.js'
 import { runDaemon, type RunningDaemon } from './index.js'
 import type { Delivery, QueuedOp } from './outbox.js'
-import { writeProfilesConfig } from './profiles.js'
-import { UsageLedger, normalizeLedgerRow } from './usage-ledger.js'
-import type { HostEnvironment } from '../env.js'
 
 const TIMING = {
   pollMs: 40,
@@ -399,67 +396,5 @@ describe('daemon', () => {
     expect(second.warnings).toEqual([
       expect.stringContaining('Another worker is active in'),
     ])
-  })
-
-  it('refreshes quota snapshots into the ledger on daemon startup without spending tokens', async () => {
-    const host: HostEnvironment = {
-      homeDir: home,
-      pathDirs: [],
-      platform: process.platform,
-      pathSeparator: ':',
-    }
-    await writeProfilesConfig(host, {
-      profiles: {
-        gemini: {
-          harness: 'agy',
-          account: 'agy2',
-          model: 'gemini-3.8-flash-high',
-        },
-      },
-    })
-    const ledger = new UsageLedger({ homeDir: home })
-    const row = normalizeLedgerRow({
-      harnessKey: 'agy',
-      accountRef: 'agy2',
-      bucket: 'gemini',
-      windowKind: 'five_hour',
-      windowMinutes: 300,
-      scopeModel: null,
-      state: 'available',
-      provenance: 'reported',
-      usedPercent: 12,
-      resetsAt: 9_999_999_999,
-      observedAt: Math.floor(Date.now() / 1000),
-    })
-    let readerCalls = 0
-    const daemon = await runDaemon({
-      homeDir: home,
-      env: env(),
-      version: 'test',
-      api: () => api,
-      timing: TIMING,
-      readMeminfo: async () => meminfo,
-      usage: {
-        host,
-        ledger,
-        run: async () => {
-          throw new Error('run should not be invoked when reader stub handles snapshot')
-        },
-        reader: async () => {
-          readerCalls += 1
-          return [row]
-        },
-      },
-    })
-    if (!daemon) throw new Error('daemon did not start')
-    daemons.push(daemon)
-    const deadline = Date.now() + 4000
-    let cached = await ledger.cached()
-    while (cached.length === 0 && Date.now() < deadline) {
-      await new Promise((r) => setTimeout(r, 25))
-      cached = await ledger.cached()
-    }
-    expect(readerCalls).toBe(1)
-    expect(cached).toEqual([row])
   })
 })

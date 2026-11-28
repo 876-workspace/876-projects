@@ -10,6 +10,7 @@ import type { HostEnvironment } from '../env.js'
 import { readAccountsConfig } from './accounts.js'
 import { commandAccounts, type AccountsOutput } from './accounts-command.js'
 import { UsageLedger } from './usage-ledger.js'
+import { ProbeBudget, localProbeLock } from './usage-probe.js'
 import type { UsageStepDeps } from './usage-preflight.js'
 
 function collector(): AccountsOutput & { lines: string[] } {
@@ -360,6 +361,8 @@ describe('eight76 accounts CLI commands', () => {
       host: env,
       now: 1763200000,
       ledger: new UsageLedger({ homeDir: home }),
+      budget: new ProbeBudget(join(home, 'budget.json')),
+      lock: localProbeLock(home),
       run: vi.fn(),
     }
 

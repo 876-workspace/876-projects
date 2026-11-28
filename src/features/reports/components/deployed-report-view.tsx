@@ -9,7 +9,6 @@ import type {
 } from '@876/projects/contracts'
 import { ProjectsTable } from '@/design-system/data/projects-table'
 import { ProjectsTableCard } from '@/design-system/data/projects-table-card'
-import { EntityChip } from '@/design-system/primitives/entity-chip'
 import { ProjectsButton } from '@/design-system/primitives/projects-button'
 import { ProjectsFieldLabel } from '@/design-system/primitives/projects-field-label'
 import { ProjectsInput } from '@/design-system/primitives/projects-input'
@@ -323,9 +322,9 @@ export function DeployedReportView({
                                 {row.production.version}
                               </Link>
                               {row.production.edition !== 'none' ? (
-                                <EntityChip>
+                                <span className="text-fg-muted text-caption">
                                   {row.production.edition}
-                                </EntityChip>
+                                </span>
                               ) : null}
                             </div>
                           ) : (
@@ -441,49 +440,60 @@ export function DeployedReportView({
               {filteredShipped.length === 0 ? (
                 <ProjectsEmptyState title="Nothing reached production in this period." />
               ) : (
-                <ProjectsTable
-                  columns={[
-                    { key: 'unit', header: 'Unit' },
-                    { key: 'project', header: 'Project' },
-                    { key: 'version', header: 'Version' },
-                    { key: 'edition', header: 'Edition' },
-                    { key: 'shipped', header: 'Shipped' },
-                  ]}
-                >
-                  {filteredShipped.map((row) => (
-                    <tr
-                      key={`${row.releaseId}-${row.edition ?? 'none'}-${row.shippedAt}`}
+                (() => {
+                  const uniqueEditions = new Set(
+                    filteredShipped.map((r) => r.edition ?? 'none')
+                  )
+                  const foldEdition =
+                    filteredShipped.length >= 2 && uniqueEditions.size === 1
+                  return (
+                    <ProjectsTable
+                      columns={[
+                        { key: 'unit', header: 'Unit' },
+                        { key: 'project', header: 'Project' },
+                        { key: 'version', header: 'Version' },
+                        ...(!foldEdition
+                          ? [{ key: 'edition', header: 'Edition' }]
+                          : []),
+                        { key: 'shipped', header: 'Shipped' },
+                      ]}
                     >
-                      <td>
-                        <Link
-                          href={`/projects/${encodeURIComponent(row.projectId)}/releases/units/${encodeURIComponent(row.unitId)}`}
-                          className="text-fg font-medium hover:underline"
+                      {filteredShipped.map((row) => (
+                        <tr
+                          key={`${row.releaseId}-${row.edition ?? 'none'}-${row.shippedAt}`}
                         >
-                          {row.unitName}
-                        </Link>
-                      </td>
-                      <td className="text-fg-muted">{row.projectName}</td>
-                      <td>
-                        <Link
-                          href={`/projects/${encodeURIComponent(row.projectId)}/releases/${encodeURIComponent(row.releaseId)}`}
-                          className="font-mono text-xs font-medium hover:underline"
-                        >
-                          {row.version}
-                        </Link>
-                      </td>
-                      <td>
-                        {row.edition && row.edition !== 'none' ? (
-                          <EntityChip>{row.edition}</EntityChip>
-                        ) : (
-                          <span className="text-fg-muted">—</span>
-                        )}
-                      </td>
-                      <td className="text-fg-muted">
-                        {formatReleaseDate(row.shippedAt)}
-                      </td>
-                    </tr>
-                  ))}
-                </ProjectsTable>
+                          <td>
+                            <Link
+                              href={`/projects/${encodeURIComponent(row.projectId)}/releases/units/${encodeURIComponent(row.unitId)}`}
+                              className="text-fg font-medium hover:underline"
+                            >
+                              {row.unitName}
+                            </Link>
+                          </td>
+                          <td className="text-fg-muted">{row.projectName}</td>
+                          <td>
+                            <Link
+                              href={`/projects/${encodeURIComponent(row.projectId)}/releases/${encodeURIComponent(row.releaseId)}`}
+                              className="font-mono text-xs font-medium hover:underline"
+                            >
+                              {row.version}
+                            </Link>
+                          </td>
+                          {!foldEdition ? (
+                            <td className="text-fg-muted text-small">
+                              {row.edition && row.edition !== 'none'
+                                ? row.edition
+                                : '—'}
+                            </td>
+                          ) : null}
+                          <td className="text-fg-muted">
+                            {formatReleaseDate(row.shippedAt)}
+                          </td>
+                        </tr>
+                      ))}
+                    </ProjectsTable>
+                  )
+                })()
               )}
             </ProjectsTableCard>
           </div>
