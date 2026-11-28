@@ -247,6 +247,7 @@ export type EngineOptions = {
   readMeminfo?: () => Promise<string>
   /** Most managed workers that run at once; without it nothing caps them. */
   maxWorkers?: number
+  maxWorkersProvider?: () => Promise<number | undefined>
   /** Give each worker its own systemd scope so a daemon crash leaves it running. */
   workerScopes?: boolean
   /** Whether the kernel log names the pid as an out-of-memory kill; tests inject it. */
@@ -457,10 +458,24 @@ export class Engine {
   private scanning = false
   private stopped = false
 
+  private maxWorkers: number | undefined
+
   constructor(private readonly options: EngineOptions) {
     this.state = options.state
     this.now = options.now ?? Date.now
     this.timing = { ...DEFAULT_TIMING, ...options.timing }
+    this.maxWorkers = options.maxWorkers
+  }
+
+  private async refreshMaxWorkers() {
+    const provider = this.options.maxWorkersProvider
+    if (!provider) return
+    try {
+      const value = await provider()
+      if (value !== undefined) this.maxWorkers = value
+    } catch (error) {
+      this.options.log(`could not refresh maxWorkers: ${String(error)}`)
+    }
   }
 
   private isCurrentRunning(entry: Entry): boolean {
@@ -829,11 +844,7 @@ export class Engine {
     for (const entry of this.entries()) {
       if (entry.phase === 'finalized') continue
       if (entry.phase === 'exited') void this.finalize(entry)
-      else if (entry.phase === 'queued')
-        await this.markExited(entry, {
-          cause: 'lost',
-          detail: 'The queued launch did not start before the daemon stopped.',
-        })
+      else if (entry.phase === 'queued') continue
       else if (this.children.has(entry.id) || this.pendingExits.has(entry.id))
         continue
       else if (
@@ -1514,11 +1525,11 @@ export class Engine {
               total + (other.launch?.minMemoryMb ?? DEFAULT_MIN_MEMORY_MB),
             0
           ) + spawningReserve,
-      ...(this.options.maxWorkers
+      ...(this.maxWorkers
         ? {
             workers: {
               running: this.runningWorkerCount() + extraSpawning,
-              max: this.options.maxWorkers,
+              max: this.maxWorkers,
             },
           }
         : {}),
@@ -1580,6 +1591,7 @@ export class Engine {
 
   async admitQueued() {
     if (this.stopped || this.options.machine?.isDraining) return
+    await this.refreshMaxWorkers()
     const queued = this.entries().filter(
       (entry) => entry.phase === 'queued' && entry.launch
     )
@@ -1825,9 +1837,10 @@ export class Engine {
 
   /** How many workers run on this machine against its limit, and the memory left for the next one. */
   async headroom() {
+    await this.refreshMaxWorkers()
     return {
       workers: this.runningWorkerCount(),
-      maxWorkers: this.options.maxWorkers ?? null,
+      maxWorkers: this.maxWorkers ?? null,
       availableMb: await availableMemoryMb(this.options.readMeminfo),
     }
   }
@@ -1858,14 +1871,14 @@ export class Engine {
       )
         return
       if (
-        this.options.maxWorkers &&
+        this.maxWorkers &&
         this.runningWorkerCount() + Math.max(0, this.spawning.size - 1) >=
-          this.options.maxWorkers
+          this.maxWorkers
       ) {
         const running = this.runningWorkerCount() + Math.max(0, this.spawning.size - 1)
         await this.setQueuedReason(
           entry,
-          `${running} workers running, this machine allows ${this.options.maxWorkers}`
+          `${running} workers running, this machine allows ${this.maxWorkers}`
         )
         return
       }
@@ -2619,6 +2632,7 @@ export class Engine {
       patch: { phase: 'exited', exit: record },
     })
     if (this.stopped) return
+    void this.admitQueued()
     void this.finalize(entry).catch((error) =>
       this.options.log(`finalize ${entry.id} failed: ${String(error)}`)
     )
