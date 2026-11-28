@@ -71,6 +71,7 @@ import {
   type RunPreflightOptions,
 } from './preflight.js'
 import {
+  isRouteSuspended,
   ProfileResolutionError,
   resolveProfileWithSdk,
   type LaunchProfileEntry,
@@ -82,10 +83,9 @@ import { createBucketMap, readBucketOverrides } from './buckets.js'
 import { resolveProfileAccount } from './accounts.js'
 import {
   createUsageDependencies,
-  runUsageStep,
+  type UsageCandidate,
   type UsageStepDeps,
 } from './usage-preflight.js'
-import { readProfilesConfig } from './profiles.js'
 import { startT3Delegation } from './runtimes/t3.js'
 import { formatEndNotice } from './notices.js'
 
@@ -199,6 +199,7 @@ type ActiveDelegation = {
   stopRefresh: () => Promise<void>
   usage: UsageStepDeps
   options: StartDelegationOptions
+  candidates: UsageCandidate[]
   routeRecording?: Promise<AgentRouteHealth>
 }
 
@@ -365,6 +366,22 @@ async function resolveLiveCaptureLevel(
 
 const nowSeconds = () => Math.floor(Date.now() / 1000)
 
+function matchesAttempt(
+  candidate: UsageCandidate,
+  routes: AgentRouteHealth[],
+  usage: UsageStepDeps
+): boolean {
+  const { harness, model } = candidate.profile
+  return isRouteSuspended(
+    harness,
+    candidate.accountRef,
+    model,
+    routes.map((route) => ({ ...route, observedAt: usage.now, resetAt: null })),
+    usage.now,
+    usage.buckets
+  ).suspended
+}
+
 function hostEnvironment(context: DelegationContext): HostEnvironment {
   return {
     ...hostEnvironmentFromProcess(context.env ?? process.env),
@@ -400,42 +417,26 @@ export async function startDelegation(
     endReason: AgentEndReason
   ): Promise<DelegationStartResult> => {
     if (options.startupRetry) return result
-    const refused = (
-      result.details?.refused as
-        | Array<{
-            account: string
-            bucket: string
-            window: string | null
-            windowInferred: boolean
-            resetsAt: number | null
-          }>
-        | undefined
-    )?.[0]
     const endClass =
       endReason === 'usage-limit'
         ? 'quota'
         : endReason === 'auth'
           ? 'auth'
           : 'crash'
+    const endDetail =
+      endClass === 'quota' || endClass === 'auth'
+        ? result.error.slice(0, 900)
+        : result.error.slice(0, 300)
     const classification: ExitClassification = {
       outcome: 'failed',
       runtimeStatus: 'startup_failed',
       endReason,
-      endDetail: result.error.slice(0, 300),
+      endDetail,
       endClass,
       quota:
         endClass === 'quota'
-          ? {
-              limitText: result.error,
-              resetAt: refused?.resetsAt ?? null,
-              bucket: refused?.bucket,
-              windowKind: refused?.window ?? undefined,
-              windowInferred: refused?.windowInferred,
-            }
+          ? { limitText: result.error, resetAt: null }
           : null,
-      ...(result.code === 'no-quota' || result.code === 'auth-required'
-        ? { refusal: result.error }
-        : {}),
     }
     await projects.delivery.delegation.runtimeUpdate(
       organizationId,
@@ -443,17 +444,13 @@ export async function startDelegation(
       {
         runtimeStatus: 'startup_failed',
         endReason,
-        endDetail: result.error.slice(0, 300),
+        endDetail,
         endClass,
-        quotaResetAt: refused?.resetsAt ?? null,
+        quotaResetAt: null,
         endNotice: formatEndNotice({
           classification,
-          account:
-            refused?.account ??
-            result.profile ??
-            execution.harnessKey ??
-            'unknown',
-          bucket: refused?.bucket ?? 'unknown',
+          account: result.profile ?? execution.harnessKey ?? 'unknown',
+          bucket: 'unknown',
           run: execution.runId,
           machine: (await machineConfig(options.homeDir)).label,
           cwd,
@@ -535,7 +532,9 @@ export async function startDelegation(
     )
   }
   let { profileName, profile } = resolved
-  const fleet = await projects.delivery.fleet.retrieve(organizationId)
+  const fleet = await projects.delivery.fleet
+    .retrieve(organizationId, { signal: AbortSignal.timeout(3000) })
+    .catch(() => null)
   const usage: UsageStepDeps = {
     ...(options.usage ??
       createUsageDependencies({
@@ -545,16 +544,27 @@ export async function startDelegation(
         ),
         projects,
         organizationId,
-        executionId,
-        log: options.log,
       })),
     now,
-    suspendedRoutes: fleet.data?.suspendedRoutes ?? [],
-    ...(options.freshRefusals?.length
-      ? { freshRefusals: options.freshRefusals }
-      : {}),
-    onTokens: (tokens) => engine.recordProbeUsage(executionId, tokens),
+    suspendedRoutes: fleet?.data?.suspendedRoutes ?? [],
   }
+  const candidates = (
+    await Promise.all(
+      resolved.candidates.map(async (candidate) => ({
+        ...candidate,
+        accountRef: (
+          await resolveProfileAccount(host, candidate.profile, {
+            env: options.env,
+          })
+        ).accountRef,
+      }))
+    )
+  ).filter(
+    (candidate) =>
+      !options.freshRefusals?.length ||
+      !matchesAttempt(candidate, options.freshRefusals, usage)
+  )
+  let eligibleCandidates: UsageCandidate[] = candidates
   const preflightOptions: RunPreflightOptions = {
     profile,
     profileName,
@@ -564,16 +574,7 @@ export async function startDelegation(
     // The project's execution rules decide which routes may work on this Brief
     // before any quota is read or anything is sent to a worker.
     eligibility: {
-      candidates: await Promise.all(
-        resolved.candidates.map(async (candidate) => ({
-          ...candidate,
-          accountRef: (
-            await resolveProfileAccount(host, candidate.profile, {
-              env: options.env,
-            })
-          ).accountRef,
-        }))
-      ),
+      candidates,
       check: async (candidates) => {
         const answer = await projects.delivery.executions.policyEligibility(
           organizationId,
@@ -588,12 +589,19 @@ export async function startDelegation(
           }
         )
         if (answer.error) throw new Error(answer.error.message)
+        const allowed = new Set(
+          answer.data.results
+            .filter((result) => result.eligible)
+            .map((result) => result.key)
+        )
+        eligibleCandidates = candidates.filter((candidate) =>
+          allowed.has(candidate.name)
+        )
         return answer.data.results
       },
     },
     usage: {
-      candidates: resolved.candidates,
-      profiles: (await readProfilesConfig(host)).profiles,
+      candidates,
       deps: usage,
     },
     now,
@@ -617,9 +625,7 @@ export async function startDelegation(
         error: preflight.message ?? 'Preflight failed.',
         details: preflight.details,
       },
-      preflight.code === 'no-quota'
-        ? 'usage-limit'
-        : endReasonFor(preflight.code)
+      endReasonFor(preflight.code)
     )
   if (preflight.chosen) {
     profile = preflight.chosen.profile
@@ -793,6 +799,7 @@ export async function startDelegation(
     stopRefresh,
     usage,
     options,
+    candidates: eligibleCandidates,
   }
   activeDelegations(engine).set(executionId, activeEntry)
   if (childEnv.error) {
@@ -1096,25 +1103,13 @@ export async function handleDelegationExit(
     ...(delegation.options.freshRefusals ?? []),
     routeRecord,
   ]
-  if (delegation.hasExplicitTarget) {
-    if (options.startup) {
-      const result = await runUsageStep(
-        {
-          candidates: [{ name: profileName, profile }],
-          profiles: (await readProfilesConfig(hostEnvironment(options)))
-            .profiles,
-        },
-        {
-          ...delegation.usage,
-          now: observedAt,
-          recoverAuth: undefined,
-          freshRefusals,
-        }
-      )
-      if (!result.ok) classification.refusal = result.message
-    }
+  if (
+    delegation.hasExplicitTarget ||
+    !delegation.candidates.some(
+      (candidate) => !matchesAttempt(candidate, freshRefusals, delegation.usage)
+    )
+  )
     return false
-  }
 
   const failed = await api.projects.delivery.executions.retrieve(
     api.organizationId,
@@ -1146,11 +1141,6 @@ export async function handleDelegationExit(
       startupRetry: true,
       freshRefusals,
     })
-    if (
-      !started.ok &&
-      (started.code === 'no-quota' || started.code === 'auth-required')
-    )
-      classification.refusal = started.error
     return started.ok
   }
 

@@ -9,6 +9,7 @@ import type {
   UsageAccountLimits,
   UsageLimitReading,
 } from '@876/projects/contracts'
+import { currentUsageReadings, usageReadingAge } from '@876/projects/usage-ledger'
 import {
   fromDbUnixSeconds,
   nullableFromDbUnixSeconds,
@@ -71,7 +72,7 @@ export function isWindowExhausted(
 ): boolean {
   return (
     reading.state === 'exhausted' &&
-    (reading.resetsAt === null || reading.resetsAt > now)
+    (reading.resetsAt === null ? !usageReadingAge(reading.observedAt, now).stale : reading.resetsAt > now)
   )
 }
 
@@ -136,7 +137,7 @@ function dedupeSnapshotsByWindow(
       latest.set(key, reading)
     }
   }
-  return [...latest.values()]
+  return currentUsageReadings([...latest.values()])
 }
 
 type AccountSummaryGroup = {
@@ -240,7 +241,13 @@ function buildGroupedAccounts(params: {
     const windows = [...(windowsByRef.get(accountRef) ?? [])].sort((a, b) =>
       compareReadingsByTightness(a, b, params.now)
     )
-    const routes = routesByRef.get(accountRef) ?? []
+    const routes = (routesByRef.get(accountRef) ?? []).filter((route) =>
+      route.reason !== 'quota' || !windows.some((window) =>
+        window.harnessKey === route.harnessKey &&
+        (!route.bucket || window.bucket === route.bucket) &&
+        window.state === 'available' && window.observedAt > route.observedAt
+      )
+    )
 
     const label = account?.label ?? accountRef
     const providerKey =
@@ -294,7 +301,7 @@ function buildGroupedAccounts(params: {
     const stale =
       latestObservedAt === null
         ? kind !== 'api'
-        : params.now - latestObservedAt > 1800
+        : usageReadingAge(latestObservedAt, params.now).stale
 
     const nextAvailableAt =
       hasExhaustedWindow || hasSuspendedRoute

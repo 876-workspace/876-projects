@@ -41,12 +41,12 @@ export type RunResult = {
 }
 export type RunCommand = (
   command: string[],
-  options: { env: Record<string, string>; timeoutMs: number; stdin?: string }
+  options: { env: Record<string, string>; timeoutMs: number; stdin?: string; signal?: AbortSignal }
 ) => Promise<RunResult>
 
 /** Runs a harness command to completion; the real one spawns it with the profile's environment. */
 export function spawnRunner(host: HostEnvironment): RunCommand {
-  return (command, { env, timeoutMs, stdin }) =>
+  return (command, { env, timeoutMs, stdin, signal }) =>
     new Promise((resolve) => {
       const path = [
         ...host.pathDirs,
@@ -63,24 +63,37 @@ export function spawnRunner(host: HostEnvironment): RunCommand {
       let protocolBuffer = ''
       let rpcAnswered = false
       let child: ReturnType<typeof spawn>
+      let killTimer: ReturnType<typeof setTimeout> | undefined
       const done = (exitCode: number | null) => {
         if (settled) return
         settled = true
         clearTimeout(timer)
+        if (killTimer) clearTimeout(killTimer)
+        signal?.removeEventListener('abort', kill)
         resolve({ exitCode, stdout, stderr, timedOut })
       }
-      const timer = setTimeout(() => {
-        timedOut = true
+      const kill = () => {
+        if (!rpcAnswered) timedOut = true
         try {
           child.kill('SIGKILL')
         } catch {
           // already gone
         }
-      }, timeoutMs)
+      }
+      const timer = setTimeout(kill, timeoutMs)
       timer.unref?.()
+      if (signal?.aborted) {
+        timedOut = true
+        done(null)
+        return
+      }
+      const baseEnv: Record<string, string | undefined> = { ...process.env }
+      delete baseEnv.CLAUDECODE
+      delete baseEnv.CLAUDE_CODE_ENTRYPOINT
+      delete baseEnv.CLAUDE_CODE_SSE_PORT
       try {
         child = spawn(command[0]!, command.slice(1), {
-          env: { ...process.env, PATH: path, ...env },
+          env: { ...baseEnv, PATH: path, ...env },
           stdio: ['pipe', 'pipe', 'pipe'],
         })
         child.stdin?.on('error', () => {})
@@ -103,8 +116,17 @@ export function spawnRunner(host: HostEnvironment): RunCommand {
                 child.stdin?.write(requests.slice(1).join('\n') + '\n')
               if (event.id === 2) {
                 rpcAnswered = true
+                clearTimeout(timer)
                 child.stdin?.end()
                 child.kill('SIGTERM')
+                killTimer = setTimeout(() => {
+                  try {
+                    child.kill('SIGKILL')
+                  } catch {
+                    // already gone
+                  }
+                }, 1000)
+                killTimer.unref?.()
               }
             } catch {
               // An app-server log line is not a protocol response.
@@ -117,6 +139,7 @@ export function spawnRunner(host: HostEnvironment): RunCommand {
       })
       child.on('error', () => done(null))
       child.on('close', (code) => done(rpcAnswered ? 0 : code))
+      signal?.addEventListener('abort', kill, { once: true })
     })
 }
 
@@ -178,6 +201,7 @@ export async function readHarnessUsage(
     buckets?: BucketMap
     now: number
     timeoutMs?: number
+    signal?: AbortSignal
     machineId?: string
     t3Source?: T3UsageWindowSource
     fetch?: typeof fetch
@@ -234,7 +258,9 @@ export async function readHarnessUsage(
       t3Source: deps.t3Source,
       env: { ...process.env, ...subject.env },
       observedAt: deps.now,
-      fetch: deps.fetch,
+      fetch: deps.signal ? (url, init) => (deps.fetch ?? fetch)(url, {
+        ...init, signal: init?.signal ? AbortSignal.any([deps.signal!, init.signal]) : deps.signal,
+      }) : deps.fetch,
     })
     return optional.length
       ? optional.map(({ observedOnMachineId: _machine, ...row }) => row)
@@ -243,8 +269,9 @@ export async function readHarnessUsage(
   if (subject.harness === 'agy') {
     const result = await deps.run(
       [binaryOf('agy'), '-p', '/usage', '--output-format', 'json'],
-      { env: subject.env, timeoutMs }
+      { env: subject.env, timeoutMs, signal: deps.signal }
     )
+    if (result.timedOut) return null
     if (result.exitCode !== 0) return failure(result)
     const rows = readAgyUsage(result.stdout, ctx)
     return rows.length ? rows : null
@@ -252,8 +279,9 @@ export async function readHarnessUsage(
   if (subject.harness === 'claude') {
     const result = await deps.run(
       [binaryOf('claude'), '-p', '/usage', '--output-format', 'json'],
-      { env: subject.env, timeoutMs }
+      { env: subject.env, timeoutMs, signal: deps.signal }
     )
+    if (result.timedOut) return null
     if (result.exitCode !== 0) return failure(result)
     let text = result.stdout
     try {
@@ -273,6 +301,7 @@ export async function readHarnessUsage(
       {
         env: subject.env,
         timeoutMs,
+        signal: deps.signal,
         stdin: [
           { id: 1, method: 'initialize', params: { clientInfo: { name: 'eight76-usage', version: '1' }, capabilities: {} } },
           { method: 'initialized', params: {} },
@@ -280,10 +309,15 @@ export async function readHarnessUsage(
         ].map((event) => JSON.stringify(event)).join('\n') + '\n',
       }
     )
+    if (rpc.timedOut) return null
     for (const line of rpc.stdout.split('\n')) {
       try {
         const event = JSON.parse(line)
-        if (event.id !== 2 || !event.result?.rateLimits) continue
+        if (event.id !== 2) continue
+        const error = event.error?.message
+        if (typeof error === 'string' && /authentication required|not logged in|unauthori[sz]ed|sign in/i.test(error))
+          return { auth: error }
+        if (!event.result?.rateLimits) continue
         const limits = event.result.rateLimits
         const window = (value: Record<string, unknown> | null) => value && ({
           used_percent: value.usedPercent,
@@ -293,7 +327,16 @@ export async function readHarnessUsage(
         const parsed = readCodexRollout(JSON.stringify({
           timestamp: new Date(deps.now * 1000).toISOString(),
           type: 'event_msg',
-          payload: { type: 'token_count', rate_limits: { primary: window(limits.primary), secondary: window(limits.secondary) } },
+          payload: {
+            type: 'token_count',
+            rate_limits: {
+              ...(typeof limits.limitId === 'string' && limits.limitId
+                ? { limit_id: limits.limitId }
+                : {}),
+              primary: window(limits.primary),
+              secondary: window(limits.secondary),
+            },
+          },
         }), {
           sessionId: 'reader', machineId: deps.machineId ?? 'reader', accountRef: subject.accountRef,
           fingerprint: 'reader', buckets: deps.buckets, confidence,
@@ -529,7 +572,7 @@ export async function probeBucket(
         },
         deps.now()
       )
-      if (status.settled && status.observedAt !== null && status.observedAt >= now)
+      if (status.state !== 'unknown' && status.observedAt !== null && status.observedAt >= now)
         return { kind: 'shared', rows }
     }
     return { kind: 'failed', evidence: 'another machine is probing this bucket' }
@@ -538,7 +581,7 @@ export async function probeBucket(
     if (!(await deps.budget.allows(`${subject.harness}:${subject.accountRef}`, bucket, deps.now()))) return { kind: 'budget-spent' }
     const latest = bucketStatus(await deps.ledger.read(), { harnessKey: subject.harness, accountRef: subject.accountRef, bucket, model: subject.model }, deps.now())
     // Only an exhaustion read since this probe began answers for it; an older one is the reason it runs.
-    if (latest.settled && latest.state !== 'exhausted') return { kind: 'shared', rows: await deps.ledger.read() }
+    if (latest.state === 'available') return { kind: 'shared', rows: await deps.ledger.read() }
     const previous = (await deps.ledger.read()).filter((entry) => entry.harnessKey === subject.harness && entry.accountRef === subject.accountRef && entry.bucket === bucket && entry.provenance === 'probed')
     if (previous.some((entry) => now - entry.observedAt < PROBE_PER_BUCKET_SECONDS)) return { kind: 'budget-spent' }
     const day = new Date(now * 1000).toISOString().slice(0, 10)
