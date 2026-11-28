@@ -23,7 +23,6 @@ import {
   forwardCodexMcpEnv,
   TRUSTED_ACCESS_FLAGS,
 } from '../harnesses/command.js'
-import { findBinary } from '../harnesses/shared.js'
 import {
   CHILD_SCOPED_VARS,
   MANAGED_TELEMETRY_VARS,
@@ -46,13 +45,18 @@ import {
 } from './offline-executions.js'
 import { isValidModelToken } from '../model-token.js'
 import { readProjectManifest } from '../project-manifest.js'
+import {
+  checkLocalProfileBeforeLaunch,
+  checkProfileMcpTools,
+} from './preflight.js'
 import { readProfilesConfig, type LaunchProfileEntry } from './profiles.js'
 import { resolveRunTitle } from './run-title.js'
+import { prepareIsolatedWorktree } from './worktree.js'
 
 const execFileAsync = promisify(execFile)
 
 export const RUN_USAGE =
-  'Usage: eight76 run <profile>|--harness <h> --model <m> --name <name> [--title <text>] [--cwd <dir>] [--brief <id>] [--allow-open-decisions] [--report <path>] [--parent <id>] [--max-runtime <ms>] [--attach] [--json] -- [prompt args]'
+  'Usage: eight76 run <profile>|--harness <h> --model <m> --name <name> [--title <text>] [--cwd <dir>] [--worktree] [--brief <id>] [--allow-open-decisions] [--report <path>] [--parent <id>] [--max-runtime <ms>] [--attach] [--json] -- [prompt args]'
 
 export type RunArgs = {
   profile?: string
@@ -62,6 +66,7 @@ export type RunArgs = {
   name: string
   title?: string
   cwd: string
+  worktree?: boolean
   brief?: string
   allowOpenDecisions?: boolean
   report?: string
@@ -112,6 +117,7 @@ export function parseRunArgs(
   const attach = flags.includes('--attach')
   const json = flags.includes('--json')
   const allowOpenDecisions = flags.includes('--allow-open-decisions')
+  const worktree = flags.includes('--worktree')
   const values: Record<string, string> = {}
   const positional: string[] = []
   for (let index = 0; index < flags.length; index++) {
@@ -119,7 +125,8 @@ export function parseRunArgs(
     if (
       flag === '--json' ||
       flag === '--attach' ||
-      flag === '--allow-open-decisions'
+      flag === '--allow-open-decisions' ||
+      flag === '--worktree'
     )
       continue
     if ((VALUE_FLAGS as readonly string[]).includes(flag)) {
@@ -161,6 +168,7 @@ export function parseRunArgs(
     name: values['--name'],
     ...(values['--title']?.trim() ? { title: values['--title'].trim() } : {}),
     cwd: resolve(cwd, values['--cwd'] ?? '.'),
+    ...(worktree ? { worktree: true } : {}),
     ...(values['--brief'] ? { brief: values['--brief'] } : {}),
     ...(allowOpenDecisions ? { allowOpenDecisions: true } : {}),
     ...(values['--report'] ? { report: values['--report'] } : {}),
@@ -468,7 +476,9 @@ async function resolveRunHarness(
 async function resolveAttachPrompt(
   args: RunArgs,
   api: DelegationApi,
-  briefId: string | undefined
+  briefId: string | undefined,
+  effectiveCwd: string,
+  includeBriefBody: boolean
 ): Promise<string | undefined> {
   if (args.prompt) return args.prompt
   if (!briefId) return undefined
@@ -477,7 +487,7 @@ async function resolveAttachPrompt(
     .catch(() => null)
   const brief = briefRes?.data
   if (!brief) {
-    return `Work on Brief ${briefId} in ${args.cwd}.${args.report ? ` Write your report to ${args.report}.` : ''}`
+    return `Work on Brief ${briefId} in ${effectiveCwd}.${args.report ? ` Write your report to ${args.report}.` : ''}`
   }
   const preamble = buildWorkerPreamble({
     brief: {
@@ -487,8 +497,10 @@ async function resolveAttachPrompt(
       objective: brief.objective,
       scopePaths: brief.scopePaths,
       forbiddenPaths: brief.forbiddenPaths,
+      bodyMarkdown: brief.bodyMarkdown,
     },
-    cwd: args.cwd,
+    cwd: effectiveCwd,
+    includeBriefBody,
   })
   return args.report
     ? `${preamble}\nWrite your report to ${args.report}.`
@@ -582,6 +594,7 @@ async function runDelegated(
       {
         executionId,
         cwd: args.cwd,
+        ...(args.worktree ? { worktree: true } : {}),
         ...(args.report ? { reportPath: args.report } : {}),
         ...(args.maxRuntimeMs ? { maxRuntimeMs: args.maxRuntimeMs } : {}),
       },
@@ -663,14 +676,42 @@ async function runAttached(
       return 1
     }
   }
+  let effectiveCwd = args.cwd
+  if (args.worktree || target.profile.workspaceStrategy === 'worktree') {
+    try {
+      const prepared = await prepareIsolatedWorktree({
+        repoCwd: args.cwd,
+        executionId,
+        homeDir: env.homeDir,
+        daemonDir: daemonPaths(env.homeDir, process.env).dir,
+        env: process.env,
+      })
+      effectiveCwd = prepared.cwd
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error)
+      await markAttachFailed(api, executionId, parentExecutionId, message)
+      logError(out, args.json, executionId, message)
+      return 1
+    }
+  }
   const liveCapture = process.env.PROJECTS_LIVE_CAPTURE
+  const apiBaseUrl = api.baseUrl ?? process.env.PROJECTS_API_URL
+  const hasCustomHome = Boolean(
+    target.profile.env?.HOME &&
+      resolve(target.profile.env.HOME) !== resolve(env.homeDir)
+  )
   const injection: Record<string, string> = {
     PROJECTS_EXECUTION_ID: executionId,
     PROJECTS_PARENT_SESSION: parentExecutionId,
+    PROJECTS_ORGANIZATION_ID: api.organizationId,
+    ...(apiBaseUrl ? { PROJECTS_API_URL: apiBaseUrl } : {}),
     ...(created.runId ? { PROJECTS_RUN_ID: created.runId } : {}),
     ...(briefId ? { PROJECTS_BRIEF_ID: briefId } : {}),
     ...(token ? { PROJECTS_DELEGATION_TOKEN: token } : {}),
     ...(liveCapture ? { PROJECTS_LIVE_CAPTURE: liveCapture } : {}),
+    ...(hasCustomHome && !target.profile.env?.PROJECTS_DAEMON_DIR
+      ? { PROJECTS_DAEMON_DIR: daemonPaths(env.homeDir, process.env).dir }
+      : {}),
   }
   const childEnv = buildChildEnv(
     process.env,
@@ -682,9 +723,23 @@ async function runAttached(
     logError(out, args.json, executionId, childEnv.error)
     return 1
   }
+  const mcpTools = await checkProfileMcpTools(
+    target.profile,
+    effectiveCwd,
+    env
+  )
+  if (mcpTools.warning && !args.json) {
+    out.log(mcpTools.warning)
+  }
   const sessionUuid =
     target.harness === 'claude' ? (deps.sessionId ?? randomUUID)() : undefined
-  const initialPrompt = await resolveAttachPrompt(args, api, briefId)
+  const initialPrompt = await resolveAttachPrompt(
+    args,
+    api,
+    briefId,
+    effectiveCwd,
+    mcpTools.status === 'missing' || mcpTools.status === 'broken'
+  )
   const command = buildInteractiveHarnessCommand({
     harness: target.harness,
     model: target.profile.model,
@@ -726,7 +781,7 @@ async function runAttached(
   try {
     launched = await (deps.startTmux ?? startTmuxSession)({
       name: args.name,
-      cwd: args.cwd,
+      cwd: effectiveCwd,
       command,
       env: childEnv.env,
       setEnv,
@@ -790,7 +845,7 @@ async function runAttached(
       executionId,
       parentExecutionId,
       nativeRef: sessionUuid ? `claude-code:${sessionUuid}` : '',
-      cwd: args.cwd,
+      cwd: effectiveCwd,
       ...(briefId ? { briefId } : {}),
     })
   } catch (error) {
@@ -949,6 +1004,7 @@ export async function commandRun(
       outage,
       parentExecutionId,
       cwd: args.cwd,
+      worktree: args.worktree,
       request: {
         ...request,
         target: { ...target, ...(args.effort ? { effort: args.effort } : {}) },
@@ -1032,27 +1088,43 @@ export async function commandRun(
         out.log(check.message ?? 'Preflight failed.')
         return 1
       }
-    } else if (!deps.startTmux) {
-      const dirOk = await stat(args.cwd).then(
-        (info) => info.isDirectory(),
-        () => false
-      )
-      if (!dirOk) {
-        out.log(`Working directory does not exist: ${args.cwd}`)
+    } else {
+      const profileCheck = await checkLocalProfileBeforeLaunch({
+        env,
+        cwd: args.cwd,
+        profiles: { [resolved.profileName]: resolved.profile },
+        target: { profile: resolved.profileName },
+        checkBinary: !deps.startTmux && Boolean(env.pathDirs?.length),
+        checkAuth: !deps.startTmux,
+      })
+      if (!profileCheck.ok) {
+        out.log(profileCheck.message ?? 'Preflight failed.')
         return 1
       }
-      if (env.pathDirs?.length) {
-        const binary = await findBinary(
-          env,
-          HARNESS_LAUNCH_PROFILES[resolved.harness].binaries
+      if (!deps.startTmux) {
+        const dirOk = await stat(args.cwd).then(
+          (info) => info.isDirectory(),
+          () => false
         )
-        if (!binary) {
-          out.log(
-            `Harness binary not found for ${resolved.harness}: ${HARNESS_LAUNCH_PROFILES[resolved.harness].binaries.join(', ')}`
-          )
+        if (!dirOk) {
+          out.log(`Working directory does not exist: ${args.cwd}`)
           return 1
         }
       }
+    }
+  } else {
+    const profiles = await loadProfiles(env, deps)
+    const profileCheck = await checkLocalProfileBeforeLaunch({
+      env,
+      cwd: args.cwd,
+      profiles,
+      target,
+      checkBinary: !deps.client,
+      checkAuth: !deps.client,
+    })
+    if (!profileCheck.ok) {
+      out.log(profileCheck.message ?? 'Preflight failed.')
+      return 1
     }
   }
   const created = await api.projects.delivery.delegations.create(

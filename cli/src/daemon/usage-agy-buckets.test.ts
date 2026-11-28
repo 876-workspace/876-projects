@@ -156,11 +156,12 @@ describe('agy readings with a Claude/GPT bucket and a Gemini bucket', () => {
     expect(result.message).toContain('2026-11-30T20:25Z')
   })
 
-  it('keeps refusing on an estimate when the live reading cannot be taken', async () => {
+  it('launches unverified on trust when a recorded estimate cannot be checked live (PROJ-169)', async () => {
     vi.mocked(deps.reader!).mockResolvedValue(null)
     await deps.ledger.record([staleEstimate()])
     expect(await runUsageStep({ candidates: [gemini()] }, deps)).toMatchObject({
-      ok: false,
+      ok: true,
+      unverified: true,
     })
   })
 })

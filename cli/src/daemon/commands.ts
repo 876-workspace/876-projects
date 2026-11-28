@@ -1,12 +1,16 @@
+import { existsSync } from 'node:fs'
 import { rm } from 'node:fs/promises'
+import { cpus, totalmem } from 'node:os'
 
 import {
   createDaemonClient,
   daemonPaths,
+  dropSessionEnv,
   ensureDaemon,
   formatChildLines,
   childStatusOf,
   formatWaitLine,
+  formatHeadroom,
   formatWaitTimeout,
   type DaemonClient,
   type DaemonEvent,
@@ -27,7 +31,15 @@ import {
   readRefreshRecord,
 } from './local-tools-refresh.js'
 import { readLock, type LockRecord } from './lock.js'
-import { installService, uninstallService } from './service.js'
+import { machineConfig } from './machine.js'
+import { defaultWorkerCap } from './queue.js'
+import {
+  execRunner,
+  installService,
+  SYSTEMD_UNIT,
+  systemdUnitPath,
+  uninstallService,
+} from './service.js'
 import { isProcessAlive } from './watcher.js'
 
 export interface DaemonOutput {
@@ -89,15 +101,29 @@ export async function commandDaemon(
   const daemonEntry = daemonEntryOf(process.argv[1] ?? '')
   switch (action) {
     case 'run': {
+      // A daemon started from inside a session must not hand that session's
+      // variables to every worker it launches (and systemd cannot unset by prefix).
+      dropSessionEnv(process.env)
       const daemon = await runDaemon({
         homeDir: env.homeDir,
         env: process.env,
         version: agentRuntimeProvenance().version,
+        workerScopes: true,
+        maxWorkers:
+          (await machineConfig(env.homeDir)).maxWorkers ??
+          defaultWorkerCap(totalmem() / 1024 / 1024, cpus().length),
       })
       if (!daemon) return 0
-      for (const signal of ['SIGINT', 'SIGTERM'] as const)
-        process.once(signal, () => void daemon.stop())
-      await daemon.stopped
+      // Survive controlling-terminal / SSH session hangups when started without systemd.
+      const ignoreHup = () => undefined
+      process.on('SIGHUP', ignoreHup)
+      try {
+        for (const signal of ['SIGINT', 'SIGTERM'] as const)
+          process.once(signal, () => void daemon.stop())
+        await daemon.stopped
+      } finally {
+        process.off('SIGHUP', ignoreHup)
+      }
       return 0
     }
     case 'start': {
@@ -113,6 +139,35 @@ export async function commandDaemon(
             : `daemon process ${holder.pid} is already alive without a working socket; run eight76 daemon stop first`
         )
         return 1
+      }
+      // Prefer starting via the installed systemd user service when available
+      // so the daemon runs inside systemd --user instead of the caller's session.
+      if (
+        process.platform === 'linux' &&
+        !process.env.PROJECTS_DAEMON_DIR &&
+        existsSync(systemdUnitPath(env.homeDir))
+      ) {
+        const startedService = await execRunner('systemctl', [
+          '--user',
+          'start',
+          SYSTEMD_UNIT,
+        ]).then(
+          () => true,
+          () => false
+        )
+        if (startedService) {
+          const deadline = Date.now() + 2000
+          while (Date.now() < deadline) {
+            const ping = await clientFor(env)
+              .call('ping', {}, 500)
+              .catch(() => null)
+            if (ping) {
+              out.log(`daemon running, pid ${ping.pid}`)
+              return 0
+            }
+            await sleep(100)
+          }
+        }
       }
       const client = await ensureDaemon({
         homeDir: env.homeDir,
@@ -203,6 +258,8 @@ export async function commandDaemon(
           out.log(
             `${status.processes.length} processes, outbox ${status.outboxDepth}, ${status.memoryRssMb} MB`
           )
+          if (status.headroom)
+            out.log(formatHeadroom(status.headroom))
           if (status.lastApiError)
             out.log(`last API error: ${status.lastApiError}`)
           out.log(`local tools refresh: ${formatRefreshRecord(localTools)}`)
@@ -274,8 +331,19 @@ async function currentExecution(env: HostEnvironment, args: string[]) {
   return resolveCallingExecutionId(env.homeDir, flag(args, '--parent'))
 }
 
-const terminalLine = (session: AgentSession): DaemonEvent | null => {
-  const status = session.processStatus ?? (session.endedAt ? 'exited' : null)
+export const terminalLine = (session: AgentSession): DaemonEvent | null => {
+  const ended = session.endedAt != null || session.state === 'ended'
+  let status: string | null =
+    session.processStatus && TERMINAL.has(session.processStatus)
+      ? session.processStatus
+      : null
+  if (!status && ended) {
+    status =
+      session.outcome === 'cancelled' ||
+      session.endReason?.reason === 'canceled'
+        ? 'cancelled'
+        : 'exited'
+  }
   return status && TERMINAL.has(status)
     ? {
         seq: 0,
@@ -292,22 +360,33 @@ const terminalLine = (session: AgentSession): DaemonEvent | null => {
 async function apiTerminal(
   api: DaemonApi | null,
   executionId: string | null,
-  parentId: string | null
+  parentId: string | null,
+  excludeIds?: ReadonlySet<string>
 ): Promise<DaemonEvent | null> {
   const sessions = executionId
-    ? [await api?.session(executionId)]
-    : ((await (parentId ? api?.session(parentId) : null))?.children ?? [])
+    ? [await api?.session(executionId).catch(() => null)]
+    : ((await (parentId ? api?.session(parentId).catch(() => null) : null))
+        ?.children ?? [])
   for (const session of sessions) {
-    const event = session ? terminalLine(session) : null
+    if (!session) continue
+    if (excludeIds?.has(session.id)) continue
+    const event = terminalLine(session)
     if (event) return event
   }
   return null
 }
 
+export type WaitDeps = {
+  client?: DaemonClient
+  api?: DaemonApi | null
+  pollMs?: number
+}
+
 export async function commandWait(
   env: HostEnvironment,
   out: DaemonOutput,
-  args: string[]
+  args: string[],
+  deps: WaitDeps = {}
 ): Promise<number> {
   const executionId = args.find(
     (arg, index) =>
@@ -327,14 +406,73 @@ export async function commandWait(
     out.log('No current session: pass --parent <executionId>.')
     return 2
   }
-  const timeoutMs = Number(flag(args, '--timeout') ?? DEFAULT_WAIT_MS)
-  const client = clientFor(env)
-  const api = await resolveDaemonApi(env.homeDir)
+  const rawTimeout = flag(args, '--timeout')
+  const timeoutMs = rawTimeout !== undefined ? Number(rawTimeout) : DEFAULT_WAIT_MS
+  if (!Number.isFinite(timeoutMs) || timeoutMs < 0) {
+    out.log('Invalid --timeout: pass a non-negative number of milliseconds.')
+    return 2
+  }
+  const pollMs = deps.pollMs ?? API_POLL_MS
+  const client = deps.client ?? clientFor(env)
+  const api =
+    deps.api !== undefined ? deps.api : await resolveDaemonApi(env.homeDir)
   const started = Date.now()
   const print = (event: DaemonEvent) =>
     out.log(json ? JSON.stringify(event) : formatWaitLine(event))
-  while (Date.now() - started < timeoutMs) {
-    const slice = Math.min(API_POLL_MS, timeoutMs - (Date.now() - started))
+
+  // For --any, first return any unconsumed daemon event immediately, then record
+  // children already terminal on the API so earlier finished children never
+  // satisfy subsequent --any waits while another child is still running.
+  const baselineApiTerminal = new Set<string>()
+  if (!executionId && parentId) {
+    const immediate = await client
+      .call(
+        'events.next',
+        { timeoutMs: 0, parentExecutionId: parentId },
+        2000
+      )
+      .then((result) => result.event)
+      .catch(() => null)
+    if (immediate) {
+      print(immediate)
+      return 0
+    }
+    const parentSession = await (api
+      ? api.session(parentId).catch(() => null)
+      : Promise.resolve(null))
+    const initialChildren = parentSession?.children ?? []
+    for (const child of initialChildren) {
+      if (terminalLine(child)) baselineApiTerminal.add(child.id)
+    }
+    const hasLiveApiChild = initialChildren.some(
+      (child) => !baselineApiTerminal.has(child.id)
+    )
+    // Only exit early when the server confirmed zero live children (not on a transient API outage)
+    // and the local daemon also succeeded and confirmed zero live local children.
+    if (parentSession !== null && !hasLiveApiChild) {
+      const daemonCheck = await client
+        .call('children', { parentExecutionId: parentId }, 1500)
+        .then((res) => ({
+          ok: true as const,
+          live: res.children.some(
+            (child) =>
+              child.phase === 'queued' ||
+              child.phase === 'running' ||
+              child.phase === 'exited'
+          ),
+        }))
+        .catch(() => ({ ok: false as const, live: false }))
+      if (daemonCheck.ok && !daemonCheck.live) {
+        out.log(formatWaitTimeout(Date.now() - started, 0))
+        return 2
+      }
+    }
+  }
+
+  do {
+    const remaining = Math.max(0, timeoutMs - (Date.now() - started))
+    const slice = Math.min(pollMs, remaining)
+    let daemonError = false
     const event = await client
       .call(
         'events.next',
@@ -345,17 +483,27 @@ export async function commandWait(
         slice + 2000
       )
       .then((result) => result.event)
-      .catch(async () => {
-        await sleep(slice)
+      .catch(() => {
+        daemonError = true
         return null
       })
     const found =
-      event ?? (await apiTerminal(api, executionId ?? null, parentId))
+      event ??
+      (await apiTerminal(
+        api,
+        executionId ?? null,
+        parentId,
+        executionId ? undefined : baselineApiTerminal
+      ))
     if (found) {
       print(found)
       return 0
     }
-  }
+    if (daemonError) {
+      const waitLeft = timeoutMs - (Date.now() - started)
+      if (waitLeft > 0) await sleep(Math.min(Math.min(1000, pollMs), waitLeft))
+    }
+  } while (Date.now() - started < timeoutMs)
   // A single execution that timed out is still running; for a parent, count its children.
   const running = executionId
     ? 1
@@ -382,7 +530,8 @@ async function childrenOf(
     ...local
       .filter((child) => child.executionId && !known.has(child.executionId))
       .map((child) => ({
-        taskId: child.executionId!,
+        executionId: child.executionId!,
+        taskId: null,
         status:
           child.phase === 'running' && child.unobserved
             ? 'running (unobserved)'

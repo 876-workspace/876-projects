@@ -1,3 +1,4 @@
+import { answerAccessRequestCommand } from '../delegations.js'
 import type { AgentSession } from '../types/agent-sessions.js'
 
 export const formatDuration = (ms: number): string => {
@@ -10,8 +11,18 @@ export const formatDuration = (ms: number): string => {
 }
 
 /** What one status line needs; `null` fields print as `-`. */
+export type PendingQuestion = {
+  requestId: string
+  capability: string
+  issueId: string
+  reason: string
+}
+
 export type ChildStatus = {
-  taskId: string
+  /** The worker's Execution ID: always shown, never replaced by the task. */
+  executionId: string
+  /** The task the worker is linked to, when it has one. */
+  taskId: string | null
   status: string
   route: string | null
   briefKey: string | null
@@ -20,6 +31,7 @@ export type ChildStatus = {
   report: { id: string; status: string; synthetic: boolean } | null
   endReason: string | null
   pendingQuestion: boolean
+  pendingQuestions?: PendingQuestion[]
 }
 
 const SYNTHETIC_TITLE = /^Recovery report \(synthetic\)/
@@ -34,6 +46,9 @@ const RUNNING = new Set([
 export function childStatusOf(session: AgentSession): ChildStatus {
   const harness = session.identity.harness.value
   const model = session.identity.model.value
+  const pending = (session.accessRequests ?? []).filter(
+    (request) => request.status === 'pending'
+  )
   const rawStatus = session.processStatus ?? session.state
   const status =
     rawStatus === 'running' &&
@@ -41,7 +56,8 @@ export function childStatusOf(session: AgentSession): ChildStatus {
       ? 'running (unobserved)'
       : rawStatus
   return {
-    taskId: session.assignment?.task?.id ?? session.id,
+    executionId: session.id,
+    taskId: session.assignment?.task?.id ?? null,
     status,
     route: harness && model ? `${harness}/${model}` : harness,
     briefKey: session.assignment?.brief?.id ?? null,
@@ -55,9 +71,17 @@ export function childStatusOf(session: AgentSession): ChildStatus {
         }
       : null,
     endReason: session.endReason?.reason ?? null,
-    pendingQuestion: (session.accessRequests ?? []).some(
-      (request) => request.status === 'pending'
-    ),
+    pendingQuestion: pending.length > 0,
+    ...(pending.length > 0
+      ? {
+          pendingQuestions: pending.map((request) => ({
+            requestId: request.id,
+            capability: request.capability,
+            issueId: request.issueId,
+            reason: request.reason,
+          })),
+        }
+      : {}),
   }
 }
 
@@ -77,9 +101,14 @@ export function formatChildLines(child: ChildStatus, now: number): string[] {
   const report = child.report
     ? `${child.report.id} (${child.report.status}${child.report.synthetic ? ', synthetic' : ''})`
     : 'none'
+  const task = child.taskId ? `  task ${child.taskId}` : ''
   return [
-    `${child.taskId}  ${child.status}  ${child.route ?? '-'}  Brief ${child.briefKey ?? '-'}  ${elapsed}  ${child.summary ?? '-'}`,
+    `${child.executionId}  ${child.status}  ${child.route ?? '-'}  Brief ${child.briefKey ?? '-'}  ${elapsed}  ${child.summary ?? '-'}${task}`,
     `  report: ${report}   review: not reviewed   next: ${nextStep(child)}`,
+    ...(child.pendingQuestions ?? []).flatMap((question) => [
+      `  question ${question.requestId}: ${question.capability} on ${question.issueId}: ${question.reason}`,
+      `  answer: ${answerAccessRequestCommand(question.requestId)}`,
+    ]),
   ]
 }
 
@@ -94,3 +123,11 @@ export const formatWaitLine = (event: {
 
 export const formatWaitTimeout = (waitedMs: number, running: number) =>
   `timeout after ${formatDuration(waitedMs)}; children still running: ${running}`
+
+/** One line: workers running against the machine's limit, and the memory left for the next one. */
+export const formatHeadroom = (headroom: {
+  workers: number
+  maxWorkers: number | null
+  availableMb: number
+}) =>
+  `workers ${headroom.workers}${headroom.maxWorkers === null ? ' (no limit set)' : ` of ${headroom.maxWorkers}`}, ${headroom.availableMb} MB available`

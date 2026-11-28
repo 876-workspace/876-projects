@@ -26,11 +26,16 @@ export type ExitFacts = {
   diedDuringStartup?: boolean
   /** Only managed processes can fail to start; watched ones are already running. */
   managed: boolean
+  /**
+   * The worker did work without ever connecting to 876: it changed files,
+   * wrote its report file or ran past the startup window and exited cleanly.
+   */
+  worked?: boolean
   outputTail: string
   /** Result of a worker-filed final report, if any. */
   reportResult: string | null
   maxRuntimeMs: number | null
-  cause: 'exit' | 'max-runtime' | 'cancelled' | 'lost'
+  cause: 'exit' | 'max-runtime' | 'cancelled' | 'lost' | 'dependency-failed'
   /** Cancel reason or lost detail. */
   detail: string | null
   /** The kernel log names this process as an out-of-memory kill. */
@@ -99,6 +104,15 @@ async function readKernelLog(sinceSeconds: number): Promise<string> {
 }
 
 export function classifyExit(facts: ExitFacts): ExitClassification {
+  if (facts.cause === 'dependency-failed')
+    return {
+      outcome: 'failed',
+      runtimeStatus: 'startup_failed',
+      endReason: 'crashed',
+      endDetail: facts.detail ?? 'Dependency check failed before start.',
+      endClass: 'crash',
+      quota: null,
+    }
   if (facts.cause === 'lost')
     return {
       outcome: 'failed',
@@ -126,6 +140,23 @@ export function classifyExit(facts: ExitFacts): ExitClassification {
       endClass: 'killed',
       quota: null,
     }
+  // A managed process whose exit nobody saw and that filed no report is lost,
+  // not a clean exit: the daemon restarted, or the process was killed from outside.
+  if (
+    facts.managed &&
+    !facts.exitKnown &&
+    facts.cause === 'exit' &&
+    facts.reportResult === null &&
+    !facts.worked
+  )
+    return {
+      outcome: 'failed',
+      runtimeStatus: 'lost',
+      endReason: 'lost',
+      endDetail: 'The process ended and nothing saw how; it filed no report.',
+      endClass: 'crash',
+      quota: null,
+    }
   const neverStarted =
     facts.exitKnown && facts.exitCode === null && facts.signal === null
   const failedExit =
@@ -134,6 +165,7 @@ export function classifyExit(facts: ExitFacts): ExitClassification {
   const startupFailed =
     facts.managed &&
     !facts.connected &&
+    !facts.worked &&
     (neverStarted ||
       !facts.observerRefused ||
       (failedExit && facts.diedDuringStartup === true))
