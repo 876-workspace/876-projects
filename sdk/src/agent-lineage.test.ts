@@ -100,6 +100,26 @@ describe('native lineage', () => {
       expect(await findHarnessPid('gemini', 42, fakeProcess(name))).toBeNull()
     }
   )
+  it('binds a Remote Control session to its own claude.exe, never the rc host', async () => {
+    const cmd: Record<number, string> = {
+      42: 'claude.exe\0--print\0--sdk-url\0x\0--session-id\0cse_1',
+      43: 'claude\0--dangerously-skip-permissions\0rc',
+    }
+    const name: Record<number, string> = { 42: 'claude.exe', 43: 'claude' }
+    const io: ProcessIO = {
+      platform: 'linux',
+      exec: async () => '',
+      readFile: async (path) => {
+        const pid = Number(/\/proc\/(\d+)\//.exec(path)?.[1])
+        if (path.endsWith('/stat'))
+          return `${pid} (${name[pid]}) S ${pid === 42 ? 43 : 1} ${Array(17).fill('0').join(' ')} 9`
+        if (path.endsWith('/cmdline')) return cmd[pid]!
+        throw new Error('gone')
+      },
+    }
+    expect(await findHarnessPid('claude-code', 42, io)).toBe(42)
+    expect(await findHarnessPid('claude-code', 43, io)).toBeNull()
+  })
   it('writes private atomic entries and removes stale or deleted registrations', async () => {
     const dir = await home()
     await registerPid(dir, entry())

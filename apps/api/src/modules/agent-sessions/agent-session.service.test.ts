@@ -2146,3 +2146,30 @@ describe('re-parenting a live session (PROJ-210)', () => {
     expect(rows[1]?.parentExecutionId).toBe('a')
   })
 })
+
+describe('idleExpired', () => {
+  const at = Date.parse('2026-11-28T12:00:00Z')
+  const session = (
+    ago: number,
+    state: 'idle' | 'ended' = 'idle',
+    children?: unknown[]
+  ) =>
+    ({
+      state,
+      startedAt: new Date(at - ago).toISOString(),
+      lastActivityAt: new Date(at - ago).toISOString(),
+      children,
+    }) as never
+  it('drops long-idle sessions unless a worker is still open', async () => {
+    const { idleExpired, IDLE_DROP_MS } =
+      await import('./agent-session.service.js')
+    expect(idleExpired(session(IDLE_DROP_MS - 1), at)).toBe(false)
+    expect(idleExpired(session(IDLE_DROP_MS), at)).toBe(true)
+    expect(
+      idleExpired(session(IDLE_DROP_MS, 'idle', [session(1000)]), at)
+    ).toBe(false)
+    expect(
+      idleExpired(session(IDLE_DROP_MS, 'idle', [session(1000, 'ended')]), at)
+    ).toBe(true)
+  })
+})

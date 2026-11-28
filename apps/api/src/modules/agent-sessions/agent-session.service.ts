@@ -1688,6 +1688,24 @@ function sessionsInScope(
 }
 
 /**
+ * An idle session (no recent activity, whatever its process says) leaves the
+ * active list after this long unless one of its workers is still open. A
+ * shared host process can keep a heartbeat fresh long after its work ended.
+ */
+export const IDLE_DROP_MS = 60 * 60_000
+export function idleExpired(session: AgentSession, at = Date.now()): boolean {
+  const last = Date.parse(session.lastActivityAt ?? session.startedAt)
+  if (!Number.isFinite(last) || at - last < IDLE_DROP_MS) return false
+  const open = (nodes: AgentSession[] | undefined): boolean =>
+    (nodes ?? []).some(
+      (node) =>
+        (node.state !== 'ended' && !idleExpired(node, at)) ||
+        open(node.children)
+    )
+  return !open(session.children)
+}
+
+/**
  * Lists the agent session tree. `readableProjectIds`, when set, limits it to
  * the caller's readable Projects before the limit is applied.
  */
@@ -1715,7 +1733,8 @@ export async function list(
       (query.state === 'all' ||
         (query.state === 'ended'
           ? session.state === 'ended'
-          : session.state === 'active' || session.state === 'idle'))
+          : session.state === 'active' ||
+            (session.state === 'idle' && !idleExpired(session))))
     const limit = Math.min(query.limit ?? 50, 200)
     const scopedRoots = roots.filter(
       (root) => !query.rootId || root.id === query.rootId
