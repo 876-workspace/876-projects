@@ -85,6 +85,7 @@ export type Entry = {
   reportReadyAt: number | null
   runtimeStatus: RuntimeStatus | null
   endReason: AgentEndReason | null
+  endDetail?: string
   reportId: string | null
   seq: number | null
   finalizedAt: number | null

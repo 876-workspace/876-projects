@@ -129,6 +129,7 @@ export type DaemonEvent = {
   parentExecutionId: string | null
   runtimeStatus: RuntimeStatus | 'suspended' | 'restored' | 'healthy'
   endReason: AgentEndReason | null
+  endDetail?: string
   reportId: string | null
   route?: {
     scopeKey: string

@@ -182,7 +182,7 @@ describe('classifyExit', () => {
         endClass: 'quota',
         endReason: 'usage-limit',
         quota: {
-          limitText: 'usage limit reached. Resets in 2h30m',
+          limitText: 'Claude AI usage limit reached. Resets in 2h30m',
           resetAt: now + 9000,
         },
       })
