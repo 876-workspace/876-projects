@@ -19,6 +19,7 @@ import {
 import {
   findLiveSessionByNativeRef,
   PARENT_SESSION_ENV,
+  parseParentSession,
   resolveAncestorEntry,
   resolveParentSessionExecution,
 } from '@876/projects/agent-lineage'
@@ -353,9 +354,22 @@ export async function resolveCallingExecutionId(
   lookup: CallingExecutionLookup = {}
 ): Promise<string | null> {
   const env = lookup.env ?? process.env
+  if (explicitParent?.trim()) return explicitParent.trim()
+  if (env.PROJECTS_PARENT_EXECUTION_ID?.trim())
+    return env.PROJECTS_PARENT_EXECUTION_ID.trim()
+  // PROJ-208: PROJECTS_EXECUTION_ID can be inherited by a shell that outlives
+  // the session it named (tmux server env, reused terminals). The hook-exported
+  // harness ref names the session actually running this command, so it wins.
+  const hooked = parseParentSession(env[PARENT_SESSION_ENV]?.trim())
+  if (env.PROJECTS_EXECUTION_ID?.trim() && hooked && 'nativeRef' in hooked) {
+    const resolved = await resolveParentSessionValue(
+      homeDir,
+      env[PARENT_SESSION_ENV],
+      lookup
+    )
+    if (resolved) return resolved
+  }
   return (
-    explicitParent?.trim() ||
-    env.PROJECTS_PARENT_EXECUTION_ID?.trim() ||
     env.PROJECTS_EXECUTION_ID?.trim() ||
     (
       await readOfflineExecution(

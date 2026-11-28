@@ -85,6 +85,47 @@ describe('resolveCallingExecutionId (PROJ-210)', () => {
   })
 })
 
+describe('resolveCallingExecutionId (PROJ-208)', () => {
+  it('prefers the hooked session over a stale inherited PROJECTS_EXECUTION_ID', async () => {
+    await writeState(home, 'sess-orch', {
+      harness: 'claude-code',
+      sessionId: 'agex_real',
+    })
+    const api = {
+      sessionLookup: vi.fn(async () => ({
+        status: 'found' as const,
+        session: live('agex_real'),
+      })),
+      liveSessions: vi.fn(),
+    }
+    const env = {
+      PROJECTS_EXECUTION_ID: 'agex_stale',
+      PROJECTS_PARENT_SESSION: 'claude-code:sess-orch',
+    }
+    expect(await resolveCallingExecutionId(home, undefined, { env, api })).toBe(
+      'agex_real'
+    )
+    expect(
+      await resolveCallingExecutionId(home, undefined, {
+        env: { ...env, PROJECTS_PARENT_EXECUTION_ID: 'agex_explicit' },
+        api,
+      })
+    ).toBe('agex_explicit')
+  })
+
+  it('falls back to the execution env when the hooked ref resolves nowhere', async () => {
+    expect(
+      await resolveCallingExecutionId(home, undefined, {
+        env: {
+          PROJECTS_EXECUTION_ID: 'agex_managed',
+          PROJECTS_PARENT_SESSION: 'claude-code:unknown',
+        },
+        api: null,
+      })
+    ).toBe('agex_managed')
+  })
+})
+
 describe('resumeEnv (PROJ-210)', () => {
   it('drops the caller lineage and sets the recorded parent', () => {
     const env = resumeEnv(
