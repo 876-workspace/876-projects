@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 
 import { clientIdentityHeaders } from '@876/projects/client-compat'
+import { runtimeObserverRegistrationSchema } from '@876/projects/contracts'
 import type { RuntimeEventIngest } from '@876/projects/runtime/envelope'
 import type { ServiceCredential } from '@876/projects/shared/core/service-auth/client'
 
@@ -331,5 +332,67 @@ describe('createLaunchProjectsClient', () => {
       harnessKey: 'claude-code',
       machineId: 'mach_77',
     })
+  })
+
+  it('normalizes observer registration payloads against the API schema and rejects blank/overlong session ids before sending', async () => {
+    const bodies: unknown[] = []
+    const fetchImpl = vi.fn(async (_url: string, init?: RequestInit) => {
+      bodies.push(init?.body ? JSON.parse(String(init.body)) : null)
+      return jsonResponse({ data: { id: 'rtobs_clean' } })
+    })
+    const client = createLaunchProjectsClient(CONFIG, {
+      fetch: fetchImpl as unknown as typeof fetch,
+      credential: stubCredential(),
+    })
+
+    const cleaned = await client.registerObserver({
+      executionId: '   ',
+      adapterInstanceId: '   ',
+      projectId: '   ',
+      externalSessionId: '  native-session-1  ',
+      harnessKey: '  claude-code  ',
+      harnessVersion: `  ${'1'.repeat(140)}  `,
+      machineId: '   ',
+    })
+    expect(cleaned).toEqual({ data: { id: 'rtobs_clean' }, error: null })
+    expect(fetchImpl).toHaveBeenCalledTimes(1)
+    const sent = bodies[0] as Record<string, unknown>
+    expect(runtimeObserverRegistrationSchema.parse(sent)).toEqual(sent)
+    expect(sent).toEqual({
+      externalSessionId: 'native-session-1',
+      harnessKey: 'claude-code',
+      harnessVersion: '1'.repeat(100),
+    })
+
+    // Null projectId is also omitted so older/stricter validators never reject it.
+    const noProject = await client.registerObserver({
+      executionId: ' agex_1 ',
+      adapterInstanceId: ` ${'a'.repeat(350)} `,
+      projectId: null,
+      externalSessionId: 'native-session-2',
+      harnessKey: 'codex',
+      harnessVersion: null,
+    })
+    expect(noProject).toEqual({ data: { id: 'rtobs_clean' }, error: null })
+    const sent2 = bodies[1] as Record<string, unknown>
+    expect(runtimeObserverRegistrationSchema.parse(sent2)).toEqual(sent2)
+    expect(sent2).not.toHaveProperty('projectId')
+    expect(sent2.executionId).toBe('agex_1')
+    expect(sent2.adapterInstanceId).toBe('a'.repeat(300))
+
+    // Blank or >300-char externalSessionId fails locally without sending an invalid HTTP request.
+    const blankSid = await client.registerObserver({
+      externalSessionId: '   ',
+      harnessKey: 'codex',
+    })
+    const overlongSid = await client.registerObserver({
+      externalSessionId: 's'.repeat(301),
+      harnessKey: 'codex',
+    })
+    expect(blankSid.data).toBeNull()
+    expect(blankSid.error).toMatch(/externalSessionId/i)
+    expect(overlongSid.data).toBeNull()
+    expect(overlongSid.error).toMatch(/externalSessionId/i)
+    expect(fetchImpl).toHaveBeenCalledTimes(2)
   })
 })

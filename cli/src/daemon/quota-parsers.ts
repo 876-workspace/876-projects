@@ -4,6 +4,7 @@ import {
   cleanModelErrorMessage,
   extractTerminalFailure,
   findModelRejectionLine,
+  isEight76RefusalLine,
   isQuotaOrAuthMessage,
   isStructuredModelError,
 } from '../end-reason.js'
@@ -106,7 +107,7 @@ export function parseHarnessEnd(input: QuotaParseInput): QuotaParse {
     }
   }
 
-  const lines = terminal.lines
+  const lines = terminal.lines.filter((line) => !isEight76RefusalLine(line))
   const matcher = MATCHERS[input.launch.harness]
   if (matcher) {
     const authLine = lines.find((line) => matcher.auth.test(line))

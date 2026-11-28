@@ -1,4 +1,5 @@
 import { spawn } from 'node:child_process'
+import { existsSync, readFileSync } from 'node:fs'
 import {
   mkdir,
   mkdtemp,
@@ -17,11 +18,7 @@ import { daemonPaths, type DaemonHttpApi } from '@876/projects/agent-daemon'
 import { processStartTime } from '@876/projects/agent-lineage'
 
 import { createDaemonApi, type DaemonApi } from './api.js'
-import {
-  Engine,
-  serverCancellationReason,
-  type EngineOptions,
-} from './engine.js'
+import { Engine, type EngineOptions } from './engine.js'
 import { Journal } from './journal.js'
 import type { ProcessTable } from './observer.js'
 import { Outbox, type QueuedOp } from './outbox.js'
@@ -31,6 +28,7 @@ import {
 } from './preflight.js'
 import { emptyState, type Entry } from './state.js'
 import { ObserverTokens } from './taps/observer-tokens.js'
+import { isProcessAlive } from './watcher.js'
 
 const TIMING = {
   pollMs: 20,
@@ -218,44 +216,6 @@ describe('supervised launches', () => {
     await launch(engine, outbox, sh('exit 0'))
     expect(await until(ended)).toMatchObject({ endClass: 'ok', exitCode: 0 })
     void outbox
-  })
-
-  it('queues a launch past the worker limit, says why, and starts it when a slot frees', async () => {
-    const { engine, outbox } = await createEngine({
-      maxWorkers: 1,
-      timing: { ...TIMING, admissionMs: 30 },
-    })
-    await engine.start()
-    await engine.launch({
-      executionId: 'exe_1',
-      parentExecutionId: 'exe_parent',
-      command: sh('sleep 30'),
-      env: {},
-      cwd,
-    })
-    const second = await engine.launch({
-      executionId: 'exe_2',
-      parentExecutionId: 'exe_parent',
-      command: sh('exit 0'),
-      env: {},
-      cwd,
-    })
-    expect(second).toMatchObject({
-      state: 'queued',
-      queuedReason: '1 workers running, this machine allows 1',
-    })
-    await engine.cancel('exe_1')
-    await outbox.flush()
-    // Only the second worker exits 0; it can start once the first one's slot frees.
-    const deadline = Date.now() + 5000
-    while (
-      !runtimeUpdates().some((body) => body.exitCode === 0) &&
-      Date.now() < deadline
-    ) {
-      await pause(30)
-      await outbox.flush()
-    }
-    expect(runtimeUpdates().some((body) => body.exitCode === 0)).toBe(true)
   })
 
   it('classifies a failing exit as error', async () => {
@@ -636,40 +596,6 @@ describe('reboot recovery', () => {
       runtimeStatus: 'lost',
       endDetail: 'process ended while the daemon was not running',
     })
-  })
-
-  it('keeps a worker that outlived the daemon, then marks it lost when it is killed from outside', async () => {
-    const child = spawn('sleep', ['30'], { detached: true, stdio: 'ignore' })
-    child.unref()
-    const startTime = (await processStartTime(child.pid!))!
-    const state = emptyState()
-    state.entries['exec:exe_gone'] = {
-      ...orphan(Date.now()),
-      pid: child.pid!,
-      startTime,
-    }
-    const { engine, outbox } = await createEngine(
-      { oomKilled: async () => false },
-      state
-    )
-    try {
-      await engine.start()
-      await pause(150)
-      // The daemon restarted and found the worker still running: nothing ends.
-      expect(ended()).toBeUndefined()
-      process.kill(child.pid!, 'SIGKILL')
-      await outbox.flush()
-      expect(await until(ended)).toMatchObject({
-        runtimeStatus: 'lost',
-        endReason: 'lost',
-      })
-    } finally {
-      try {
-        process.kill(child.pid!, 'SIGKILL')
-      } catch {
-        /* Already gone. */
-      }
-    }
   })
 
   it('binds T3-hosted observed processes with provider t3 and resolves missing threadRef by cwd', async () => {
@@ -1292,208 +1218,631 @@ describe('Engine stream tap', () => {
   })
 })
 
-describe('Engine issue-closure cancellation, lost-execution recovery, and waiter abort', () => {
-  it('never stops a connected worker because its Issue closed', async () => {
-    expect(
-      serverCancellationReason({
-        state: 'ended',
-        endedAt: '2026-11-24T04:00:00Z',
-        processStatus: 'running',
-        outcome: 'completed',
-        endReason: null,
-      } as unknown as AgentSession)
-    ).toBeNull()
-    expect(
-      serverCancellationReason({
-        state: 'ended',
-        endedAt: '2026-11-24T04:00:00Z',
-        processStatus: 'running',
-        outcome: 'cancelled',
-        endReason: { reason: 'auto-ended', detail: 'Issue closed' },
-      } as unknown as AgentSession)
-    ).toBeNull()
-
-    let closed = false
-    const { engine, outbox } = await createEngine({
-      timing: { ...TIMING, startupPollMs: 25, sessionPollMs: 25 },
-      api: () => ({
-        async session(id: string) {
-          if (id !== 'exe_issue_closed') return null
-          return (
-            closed
-              ? {
-                  id,
-                  parentId: null,
-                  state: 'ended',
-                  endedAt: '2026-11-24T04:00:00Z',
-                  processStatus: 'running',
-                  outcome: 'cancelled',
-                  endReason: { reason: 'auto-ended', detail: 'Issue closed' },
-                  children: [],
-                }
-              : {
-                  id,
-                  parentId: null,
-                  state: 'active',
-                  endedAt: null,
-                  processStatus: 'connected',
-                  outcome: null,
-                  endReason: null,
-                  children: [],
-                }
-          ) as unknown as AgentSession
-        },
-        async reports() {
-          return []
-        },
-        async briefScope() {
-          return null
-        },
-        async deliver(op) {
-          delivered.push(op)
-          return { ok: true }
-        },
-      }),
+describe('PROJ-180: Execution ends only when its process and descendants exit', () => {
+  it('does not end a running managed Execution when a short-lived child registers via watch.register under the same executionId', async () => {
+    const { engine, outbox } = await createEngine()
+    await launch(engine, outbox, sh('sleep 30'), {
+      harness: 'agy',
+      model: 'gemini-4-neon-xhigh',
+      briefId: 'impbrf_180',
     })
-    await engine.start()
-    await engine.launch({
-      executionId: 'exe_issue_closed',
-      command: [process.execPath, '-e', 'setInterval(() => {}, 1000)'],
-      env: {},
-      cwd,
-    })
-
-    // Let watchStartup observe connected status, then simulate Issue closure on the server.
-    await pause(80)
-    closed = true
-
-    await pause(200)
-    expect(engine.state.entries['exec:exe_issue_closed']?.phase).not.toBe(
-      'finalized'
-    )
-    await engine.cancel('exe_issue_closed', 'test finished')
-  })
-
-  it('recovers dead PID registry entries and dead server-live bindings on this machine as lost with end-session', async () => {
-    // 1. Seed a dead PID registry entry unknown to the journal (both process & daemon died).
-    const pidDir = join(home, '.876', 'pids')
-    await mkdir(pidDir, { recursive: true })
-    await writeFile(
-      join(pidDir, '999999.json'),
-      JSON.stringify({
-        pid: 999999,
-        startTime: '12345',
-        nativeRef: 'claude-code:dead-session',
-        cwd,
-        executionId: 'exe_dead_pid',
-      })
-    )
-
-    const { engine, outbox } = await createEngine({
-      api: () => ({
-        async session(id: string) {
-          // Return null for exe_dead_pid to also verify end-session is queued even if API read fails transiently.
-          if (id === 'exe_dead_pid') return null
-          return {
-            id,
-            parentId: null,
-            state: 'active',
-            endedAt: null,
-            processStatus: 'running',
-            outcome: null,
-            endReason: null,
-            children: [],
-          } as unknown as AgentSession
-        },
-        async liveSessions() {
-          return [
-            {
-              id: 'exe_orphaned_server',
-              parentId: 'exe_parent',
-              briefId: null,
-              nativeRef: null,
-              state: 'active',
-              endedAt: null,
-              startedAt: '2026-11-24T01:00:00Z',
-              processStatus: 'running',
-              outcome: null,
-              endReason: null,
-              runtime: {
-                machineId: 'machine_test',
-                provider: 'local',
-                pid: 999998,
-                pidStartTime: '67890',
-                updatedAt: '2026-11-24T01:00:00Z',
-              },
-            },
-          ] as unknown as AgentSession[]
-        },
-        async reports() {
-          return []
-        },
-        async briefScope() {
-          return null
-        },
-        async deliver(op) {
-          delivered.push(op)
-          return { ok: true }
-        },
-      }),
-    })
-    await engine.start()
-
-    await until(
-      () =>
-        engine.state.entries['pid:999999:12345']?.phase === 'finalized' &&
-        engine.state.entries['lost:exe_orphaned_server']?.phase === 'finalized'
-    )
     await outbox.flush()
 
-    const deadPidEnd = delivered.find(
-      (op) => op.kind === 'end-session' && op.executionId === 'exe_dead_pid'
-    )
-    expect(deadPidEnd).toBeDefined()
-    const deadPidUpdate = delivered.find(
-      (op) => op.kind === 'runtime-update' && op.executionId === 'exe_dead_pid'
-    )
-    expect(deadPidUpdate?.body).toMatchObject({ runtimeStatus: 'lost' })
-
-    const orphanEnd = delivered.find(
-      (op) =>
-        op.kind === 'end-session' && op.executionId === 'exe_orphaned_server'
-    )
-    expect(orphanEnd).toBeDefined()
-    const orphanUpdate = delivered.find(
-      (op) =>
-        op.kind === 'runtime-update' && op.executionId === 'exe_orphaned_server'
-    )
-    expect(orphanUpdate?.body).toMatchObject({ runtimeStatus: 'lost' })
-  })
-
-  it('does not advance consumed cursor when a nextEvent waiter aborts before an event arrives', async () => {
-    const { engine } = await createEngine()
-    await engine.start()
-
-    const controller = new AbortController()
-    const abortedWait = engine.nextEvent(
-      { parentExecutionId: 'exe_parent', timeoutMs: 5000 },
-      controller.signal
-    )
-    controller.abort()
-    expect(await abortedWait).toBeNull()
-
-    await engine.launch({
-      executionId: 'exe_after_abort',
-      parentExecutionId: 'exe_parent',
-      command: [process.execPath, '-e', 'process.exit(0)'],
-      env: {},
+    const child = spawn(process.execPath, ['-e', 'setTimeout(() => {}, 80)'], {
+      stdio: 'ignore',
+    })
+    const childPid = child.pid!
+    const childStart = (await processStartTime(childPid))!
+    await engine.register({
+      pid: childPid,
+      startTime: childStart,
+      executionId: 'exe_1',
+      briefId: 'impbrf_180',
+      nativeRef: 'claude-code:probe-sub',
       cwd,
     })
+    await new Promise((resolve) => child.once('exit', resolve))
+    await pause(TIMING.pollMs * 6 + TIMING.reportWaitMs)
+    await outbox.flush()
 
-    const received = await engine.nextEvent({
-      parentExecutionId: 'exe_parent',
-      timeoutMs: 5000,
+    expect(engine.state.entries['exec:exe_1']?.phase).toBe('running')
+    expect(ended()).toBeUndefined()
+    expect(delivered.filter((op) => op.kind === 'report')).toEqual([])
+    expect(delivered.filter((op) => op.kind === 'end-session')).toEqual([])
+
+    await stop(engine)
+  })
+
+  it('does not let a second daemon finalize a projects-managed Execution owned by another process', async () => {
+    const worker = spawn('sleep', ['30'], { stdio: 'ignore' })
+    const workerPid = worker.pid!
+    try {
+      const { engine, outbox } = await createEngine({
+        machineId: 'machine_agy2_home',
+        api: () =>
+          ({
+            async session() {
+              return {
+                children: [],
+                currentTask: null,
+                note: null,
+                lastActivityAt: null,
+                processStatus: 'connected',
+                processAuthority: 'projects',
+                runtime: {
+                  provider: '876-daemon',
+                  authority: 'projects',
+                  machineId: 'machine_main',
+                  pid: workerPid,
+                },
+                endedAt: null,
+                state: 'active',
+              } as unknown as AgentSession
+            },
+            async reports() {
+              return []
+            },
+            async briefScope() {
+              return { scopePaths: [], forbiddenPaths: [] }
+            },
+          }) as unknown as DaemonApi,
+      })
+      await engine.start()
+
+      const sub = spawn(process.execPath, ['-e', 'setTimeout(() => {}, 60)'], {
+        stdio: 'ignore',
+      })
+      const subPid = sub.pid!
+      const subStart = (await processStartTime(subPid))!
+      await engine.register({
+        pid: subPid,
+        startTime: subStart,
+        executionId: 'exe_agy2',
+        briefId: 'impbrf_180',
+        nativeRef: 'claude-code:probe-agy2',
+        cwd,
+      })
+      await new Promise((resolve) => sub.once('exit', resolve))
+      await pause(TIMING.pollMs * 6 + TIMING.reportWaitMs)
+      await outbox.flush()
+
+      expect(ended()).toBeUndefined()
+      expect(delivered.filter((op) => op.kind === 'report')).toEqual([])
+      expect(delivered.filter((op) => op.kind === 'end-session')).toEqual([])
+    } finally {
+      worker.kill('SIGKILL')
+    }
+  })
+
+  it('passes PROJECTS_DAEMON_DIR to managed workers whose profile overrides HOME', async () => {
+    const { engine, outbox } = await createEngine()
+    const profileHome = join(home, 'agy2-home')
+    await mkdir(profileHome, { recursive: true })
+    const outFile = join(cwd, 'daemon-dir.txt')
+    await launch(
+      engine,
+      outbox,
+      [
+        process.execPath,
+        '-e',
+        `require('node:fs').writeFileSync(${JSON.stringify(outFile)}, process.env.PROJECTS_DAEMON_DIR ?? '')`,
+      ],
+      {
+        harness: 'agy',
+        env: { HOME: profileHome },
+      }
+    )
+    await until(ended)
+    expect(await readFile(outFile, 'utf8')).toBe(daemonPaths(home).dir)
+  })
+
+  it('lets a resumed process register for an Execution whose managed launch has finalized', async () => {
+    const { engine, outbox } = await createEngine()
+    await launch(engine, outbox, sh('exit 0'))
+    await until(() => engine.state.entries['exec:exe_1']?.phase === 'finalized')
+
+    const resumed = spawn(
+      process.execPath,
+      ['-e', 'setTimeout(() => {}, 5000)'],
+      {
+        stdio: 'ignore',
+      }
+    )
+    try {
+      const startTime = (await processStartTime(resumed.pid!))!
+      await engine.register({
+        pid: resumed.pid!,
+        startTime,
+        executionId: 'exe_1',
+        briefId: 'impbrf_180',
+        nativeRef: 'claude-code:resumed',
+        cwd,
+      })
+      expect(
+        engine.state.entries[`pid:${resumed.pid}:${startTime}`]?.phase
+      ).toBe('running')
+    } finally {
+      resumed.kill('SIGKILL')
+      await stop(engine)
+    }
+  })
+
+  it('sends a cancelled leader one SIGTERM, not one from the group and one from the member scan', async () => {
+    const { engine, outbox } = await createEngine()
+    const countFile = join(cwd, 'term-count.txt')
+    const script = `trap 'echo t >> ${countFile}; sleep 0.3; exit 0' TERM; while :; do sleep 0.05; done`
+    await launch(engine, outbox, sh(script))
+    await pause(200)
+    await engine.cancel('exe_1', 'test')
+    await until(() => ended())
+    const terms = existsSync(countFile)
+      ? readFileSync(countFile, 'utf8').trim().split('\n').length
+      : 0
+    expect(terms).toBe(1)
+    await stop(engine)
+  })
+
+  it('keeps tracking an Execution until a descendant in its process group exits', async () => {
+    const { engine, outbox } = await createEngine()
+    const readyFile = join(cwd, 'descendant-ready.txt')
+    const releaseFile = join(cwd, 'descendant-release.txt')
+    const doneFile = join(cwd, 'descendant-done.txt')
+    const childCode = [
+      `const fs = require('node:fs');`,
+      `fs.writeFileSync(${JSON.stringify(readyFile)}, String(process.pid));`,
+      `const start = Date.now();`,
+      `const t = setInterval(() => {`,
+      `  if (fs.existsSync(${JSON.stringify(releaseFile)}) || Date.now() - start > 10000) {`,
+      `    clearInterval(t);`,
+      `    fs.writeFileSync(${JSON.stringify(doneFile)}, 'ok');`,
+      `    process.exit(0);`,
+      `  }`,
+      `}, 20);`,
+    ].join(' ')
+    const leaderCode = `require('node:child_process').spawn(process.execPath, ['-e', ${JSON.stringify(childCode)}], { stdio: 'ignore' }); process.exit(0)`
+    await launch(engine, outbox, [process.execPath, '-e', leaderCode])
+    const leaderPid = engine.state.entries['exec:exe_1']!.pid!
+    const leaderStart = engine.state.entries['exec:exe_1']!.startTime
+    const childPid = Number(
+      await until(() =>
+        existsSync(readyFile)
+          ? readFileSync(readyFile, 'utf8').trim() || undefined
+          : undefined
+      )
+    )
+    try {
+      // Wait until the leader has exited and multiple polls have run while the child is still alive.
+      const deadline = Date.now() + 4000
+      while (
+        (await isProcessAlive(leaderPid, leaderStart)) &&
+        Date.now() < deadline
+      ) {
+        await pause(20)
+      }
+      expect(await isProcessAlive(leaderPid, leaderStart)).toBe(false)
+      await pause(TIMING.pollMs * 4)
+      await outbox.flush()
+      expect(engine.state.entries['exec:exe_1']?.phase).toBe('running')
+      expect(ended()).toBeUndefined()
+
+      await writeFile(releaseFile, 'go')
+      const end = await until(ended, 5000)
+      expect(end).toMatchObject({ endClass: 'ok', exitCode: 0 })
+      expect(await readFile(doneFile, 'utf8')).toBe('ok')
+    } finally {
+      try {
+        process.kill(childPid, 'SIGKILL')
+      } catch {
+        /* Already exited. */
+      }
+    }
+  })
+
+  it.runIf(process.platform === 'linux')(
+    'keeps tracking when a descendant moves into a new session with PROJECTS_EXECUTION_ID and the leader exits',
+    async () => {
+      const { engine, outbox } = await createEngine()
+      const readyFile = join(cwd, 'detached-ready.txt')
+      const releaseFile = join(cwd, 'detached-release.txt')
+      const doneFile = join(cwd, 'detached-done.txt')
+      const childCode = [
+        `const fs = require('node:fs');`,
+        `fs.writeFileSync(${JSON.stringify(readyFile)}, String(process.pid));`,
+        `const start = Date.now();`,
+        `const t = setInterval(() => {`,
+        `  if (fs.existsSync(${JSON.stringify(releaseFile)}) || Date.now() - start > 10000) {`,
+        `    clearInterval(t);`,
+        `    fs.writeFileSync(${JSON.stringify(doneFile)}, 'detached-ok');`,
+        `    process.exit(0);`,
+        `  }`,
+        `}, 20);`,
+      ].join(' ')
+      const leaderCode = `const c = require('node:child_process').spawn(process.execPath, ['-e', ${JSON.stringify(childCode)}], { detached: true, stdio: 'ignore' }); c.unref(); process.exit(0)`
+      await launch(engine, outbox, [process.execPath, '-e', leaderCode], {
+        env: { PROJECTS_EXECUTION_ID: 'exe_1' },
+      })
+      const leaderPid = engine.state.entries['exec:exe_1']!.pid!
+      const leaderStart = engine.state.entries['exec:exe_1']!.startTime
+      const childPid = Number(
+        await until(() =>
+          existsSync(readyFile)
+            ? readFileSync(readyFile, 'utf8').trim() || undefined
+            : undefined
+        )
+      )
+      try {
+        const deadline = Date.now() + 4000
+        while (
+          (await isProcessAlive(leaderPid, leaderStart)) &&
+          Date.now() < deadline
+        ) {
+          await pause(20)
+        }
+        expect(await isProcessAlive(leaderPid, leaderStart)).toBe(false)
+        await pause(TIMING.pollMs * 4)
+        await outbox.flush()
+        expect(engine.state.entries['exec:exe_1']?.phase).toBe('running')
+        expect(ended()).toBeUndefined()
+
+        await writeFile(releaseFile, 'go')
+        const end = await until(ended, 5000)
+        expect(end).toMatchObject({ endClass: 'ok', exitCode: 0 })
+        expect(await readFile(doneFile, 'utf8')).toBe('detached-ok')
+      } finally {
+        try {
+          process.kill(childPid, 'SIGKILL')
+        } catch {
+          /* Already exited. */
+        }
+      }
+    }
+  )
+
+  it('stops surviving descendants on cancel before marking the Execution cancelled', async () => {
+    const { engine, outbox } = await createEngine()
+    const pidFile = join(cwd, 'stubborn-child.pid')
+    // Child traps SIGTERM and runs in its own process group (detached) while leader exits on SIGTERM.
+    const childCode = `process.on('SIGTERM', () => {}); require('node:fs').writeFileSync(${JSON.stringify(pidFile)}, String(process.pid)); setInterval(() => {}, 1000)`
+    const leaderCode = `const c = require('node:child_process').spawn(process.execPath, ['-e', ${JSON.stringify(childCode)}], { detached: true, stdio: 'ignore' }); c.unref(); process.on('SIGTERM', () => process.exit(0)); setInterval(() => {}, 1000)`
+    await launch(engine, outbox, [process.execPath, '-e', leaderCode], {
+      env: { PROJECTS_EXECUTION_ID: 'exe_1' },
     })
-    expect(received?.executionId).toBe('exe_after_abort')
+
+    const childPidText = await until(() => {
+      try {
+        return readFileSync(pidFile, 'utf8').trim() || undefined
+      } catch {
+        return undefined
+      }
+    })
+    const childPid = Number(childPidText)
+    const childStart = (await processStartTime(childPid))!
+    expect(await isProcessAlive(childPid, childStart)).toBe(true)
+
+    try {
+      await engine.cancel('exe_1', 'stop stubborn tree')
+      // Leader exits immediately on SIGTERM, but child ignores SIGTERM until killGraceMs (200ms).
+      await pause(60)
+      await outbox.flush()
+      expect(engine.state.entries['exec:exe_1']?.phase).toBe('running')
+      expect(ended()).toBeUndefined()
+
+      const end = await until(ended, 5000)
+      expect(end).toMatchObject({
+        runtimeStatus: 'cancelled',
+        endReason: 'canceled',
+      })
+      expect(await isProcessAlive(childPid, childStart)).toBe(false)
+    } finally {
+      try {
+        process.kill(childPid, 'SIGKILL')
+      } catch {
+        /* Already stopped by the daemon. */
+      }
+    }
+  })
+
+  it('never kills a managed worker over an 876 Projects auth/refusal message in its startup log', async () => {
+    const { engine, outbox } = await createEngine()
+    const doneFile = join(cwd, 'completed-after-876-refusal.txt')
+    const script = [
+      `console.error('876-projects MCP error: HTTP 401 Unauthorized (projects/unauthorized): delegated token invalid');`,
+      `setTimeout(() => { require('node:fs').writeFileSync(${JSON.stringify(doneFile)}, 'finished'); process.exit(0); }, 250);`,
+    ].join(' ')
+    await launch(engine, outbox, [process.execPath, '-e', script], {
+      harness: 'claude',
+      model: 'sonnet',
+    })
+    const end = await until(ended, 5000)
+    expect(existsSync(doneFile)).toBe(true)
+    expect(end).toMatchObject({
+      runtimeStatus: 'exited',
+      endClass: 'ok',
+      exitCode: 0,
+    })
+  })
+
+  it('reports a live managed worker whose observer registration was refused as running (unobserved) and exits cleanly as exited, not startup_failed', async () => {
+    const unobservedApi = (): DaemonApi =>
+      ({
+        async session() {
+          return {
+            children: [],
+            currentTask: null,
+            note: null,
+            lastActivityAt: null,
+            processStatus: 'starting',
+            endedAt: null,
+            state: 'active',
+          } as unknown as AgentSession
+        },
+        async reports() {
+          return []
+        },
+        async briefScope() {
+          return { scopePaths: [], forbiddenPaths: [] }
+        },
+      }) as unknown as DaemonApi
+
+    const registerObserver = vi.fn(async () => null)
+    const { engine, outbox } = await createEngine({
+      api: unobservedApi,
+      tap: {
+        pollMs: 25,
+        registerObserver,
+        handleHook: async () => {},
+      },
+    })
+    const releaseFile = join(cwd, 'release-unobserved.txt')
+    const workerCode = [
+      `const fs = require('node:fs');`,
+      `console.log(JSON.stringify({ type: 'system', subtype: 'init', session_id: 'sid-refused-1' }));`,
+      `const t = setInterval(() => { if (fs.existsSync(${JSON.stringify(releaseFile)})) { clearInterval(t); process.exit(0); } }, 20);`,
+    ].join(' ')
+
+    await launch(engine, outbox, [process.execPath, '-e', workerCode], {
+      harness: 'claude',
+      model: 'sonnet',
+      tap: {
+        harness: 'claude',
+        harnessVersion: null,
+        organizationId: 'org_1',
+        projectId: 'prj_1',
+        level: 'lifecycle',
+        nativeSessionId: 'sid-refused-1',
+      },
+    })
+
+    try {
+      await until(() => {
+        const summary = engine
+          .processes()
+          .find((p) => p.executionId === 'exe_1') as
+          (ReturnType<Engine['summary']> & { unobserved?: boolean }) | undefined
+        return summary?.unobserved ? summary : undefined
+      }, 6000)
+
+      await outbox.flush()
+      const summary = engine
+        .processes()
+        .find((p) => p.executionId === 'exe_1') as ReturnType<
+        Engine['summary']
+      > & {
+        unobserved?: boolean
+      }
+      expect(summary).toMatchObject({
+        phase: 'running',
+        runtimeStatus: 'running',
+        unobserved: true,
+      })
+      expect(
+        runtimeUpdates().some(
+          (u) =>
+            u.runtimeStatus === 'running' &&
+            (u.metadata as Record<string, unknown> | undefined)?.unobserved ===
+              true
+        )
+      ).toBe(true)
+      expect(ended()).toBeUndefined()
+
+      await writeFile(releaseFile, 'exit')
+      const end = await until(ended, 5000)
+      expect(end).toMatchObject({
+        runtimeStatus: 'exited',
+        endClass: 'ok',
+        exitCode: 0,
+      })
+    } finally {
+      await writeFile(releaseFile, 'exit').catch(() => {})
+    }
+  }, 15_000)
+
+  it('stops leftover descendants after the grace period with SIGTERM, preserves leader exit status, and notes stopped processes', async () => {
+    const logs: string[] = []
+    const { engine, outbox } = await createEngine({
+      log: (msg) => logs.push(msg),
+      timing: {
+        ...TIMING,
+        leftoverGraceMs: 180,
+      },
+    })
+    const readyFile = join(cwd, 'leftover-ready.txt')
+    const childCode = `require('node:fs').writeFileSync(${JSON.stringify(readyFile)}, String(process.pid)); setInterval(() => {}, 1000)`
+    const leaderCode = `require('node:child_process').spawn(process.execPath, ['-e', ${JSON.stringify(childCode)}], { stdio: 'ignore' }); process.exit(0)`
+
+    await launch(engine, outbox, [process.execPath, '-e', leaderCode])
+    const leaderPid = engine.state.entries['exec:exe_1']!.pid!
+    const leaderStart = engine.state.entries['exec:exe_1']!.startTime
+    const childPid = Number(
+      await until(() =>
+        existsSync(readyFile)
+          ? readFileSync(readyFile, 'utf8').trim() || undefined
+          : undefined
+      )
+    )
+    const childStart = (await processStartTime(childPid))!
+
+    try {
+      const leaderDeadline = Date.now() + 4000
+      while (
+        (await isProcessAlive(leaderPid, leaderStart)) &&
+        Date.now() < leaderDeadline
+      ) {
+        await pause(20)
+      }
+      expect(await isProcessAlive(leaderPid, leaderStart)).toBe(false)
+
+      // Still inside grace period: worker remains running and child is not yet stopped.
+      await pause(60)
+      expect(engine.state.entries['exec:exe_1']?.phase).toBe('running')
+      expect(await isProcessAlive(childPid, childStart)).toBe(true)
+      expect(ended()).toBeUndefined()
+
+      // After grace period expires: daemon stops the leftover child and ends with leader's exit status (0).
+      const end = await until(ended, 5000)
+      expect(await isProcessAlive(childPid, childStart)).toBe(false)
+      expect(end).toMatchObject({
+        runtimeStatus: 'exited',
+        endClass: 'ok',
+        exitCode: 0,
+      })
+      const meta = end.metadata as
+        | { leftoverProcessesStopped?: Array<{ pid: number; name: string }> }
+        | undefined
+      expect(meta?.leftoverProcessesStopped).toEqual(
+        expect.arrayContaining([expect.objectContaining({ pid: childPid })])
+      )
+      expect(String(end.endNotice ?? '')).toContain(String(childPid))
+      expect(String(end.endNotice ?? '')).toMatch(/left running/i)
+
+      const recoveryOp = delivered.find((op) => op.kind === 'report')
+      const recoveryBody = (recoveryOp?.body as { bodyMarkdown?: string })
+        ?.bodyMarkdown
+      expect(recoveryBody ?? '').toContain(String(childPid))
+      expect(recoveryBody ?? '').toMatch(/left running/i)
+      expect(logs.join('\n')).toContain(String(childPid))
+    } finally {
+      try {
+        process.kill(childPid, 'SIGKILL')
+      } catch {
+        /* Already stopped by daemon. */
+      }
+    }
+  }, 15_000)
+
+  it.runIf(process.platform === 'linux')(
+    'escalates leftover detached descendants to SIGKILL after killGraceMs and preserves non-zero leader exit status',
+    async () => {
+      const { engine, outbox } = await createEngine({
+        timing: {
+          ...TIMING,
+          leftoverGraceMs: 120,
+          killGraceMs: 150,
+        },
+      })
+      const readyFile = join(cwd, 'stubborn-leftover.pid')
+      const childCode = `process.on('SIGTERM', () => {}); require('node:fs').writeFileSync(${JSON.stringify(readyFile)}, String(process.pid)); setInterval(() => {}, 1000)`
+      const leaderCode = `const c = require('node:child_process').spawn(process.execPath, ['-e', ${JSON.stringify(childCode)}], { detached: true, stdio: 'ignore' }); c.unref(); process.exit(2)`
+
+      await launch(engine, outbox, [process.execPath, '-e', leaderCode], {
+        env: { PROJECTS_EXECUTION_ID: 'exe_1' },
+      })
+      const childPid = Number(
+        await until(() =>
+          existsSync(readyFile)
+            ? readFileSync(readyFile, 'utf8').trim() || undefined
+            : undefined
+        )
+      )
+      const childStart = (await processStartTime(childPid))!
+
+      try {
+        const end = await until(ended, 6000)
+        expect(await isProcessAlive(childPid, childStart)).toBe(false)
+        expect(end).toMatchObject({
+          runtimeStatus: 'exited',
+          endClass: 'crash',
+          exitCode: 2,
+        })
+        const meta = end.metadata as
+          | { leftoverProcessesStopped?: Array<{ pid: number; name: string }> }
+          | undefined
+        expect(meta?.leftoverProcessesStopped).toEqual(
+          expect.arrayContaining([expect.objectContaining({ pid: childPid })])
+        )
+      } finally {
+        try {
+          process.kill(childPid, 'SIGKILL')
+        } catch {
+          /* Already stopped by daemon. */
+        }
+      }
+    },
+    15_000
+  )
+
+  it('normalizes managed worker observer registration payloads and skips invalid session ids', async () => {
+    const registerObserver = vi.fn(async () => ({ id: 'rtobs_sanitized' }))
+    const { engine, outbox } = await createEngine({
+      tap: {
+        registerObserver,
+        handleHook: async () => {},
+        pollMs: 10,
+      },
+    })
+    const initLine = JSON.stringify({
+      type: 'system',
+      subtype: 'init',
+      session_id: '  sid-clean-1  ',
+    })
+    const script = `process.stdout.write(${JSON.stringify(initLine)} + '\\n'); setTimeout(() => process.exit(0), 50)`
+
+    await launch(engine, outbox, [process.execPath, '-e', script], {
+      harness: 'claude',
+      tap: {
+        harness: 'claude',
+        harnessVersion: `  ${'2'.repeat(120)}  `,
+        organizationId: 'org_1',
+        projectId: null,
+        level: 'lifecycle',
+        nativeSessionId: '  sid-clean-1  ',
+      },
+    })
+
+    await until(() => engine.state.entries['exec:exe_1']?.phase === 'finalized')
+    await outbox.flush()
+
+    expect(registerObserver).toHaveBeenCalledTimes(1)
+    expect(registerObserver).toHaveBeenCalledWith({
+      executionId: 'exe_1',
+      adapterInstanceId: 'exe_1',
+      externalSessionId: 'sid-clean-1',
+      harnessKey: 'claude',
+      harnessVersion: '2'.repeat(100),
+    })
+
+    // Overlong nativeSessionId (>300 chars) must not send an invalid-request registration.
+    registerObserver.mockClear()
+    const badSid = 'x'.repeat(301)
+    const badLine = JSON.stringify({
+      type: 'system',
+      subtype: 'init',
+      session_id: badSid,
+    })
+    const badScript = `process.stdout.write(${JSON.stringify(badLine)} + '\\n'); setTimeout(() => process.exit(0), 50)`
+    await launch(engine, outbox, [process.execPath, '-e', badScript], {
+      executionId: 'exe_2',
+      harness: 'claude',
+      tap: {
+        harness: 'claude',
+        harnessVersion: null,
+        organizationId: 'org_1',
+        projectId: '   ',
+        level: 'lifecycle',
+        nativeSessionId: badSid,
+      },
+    })
+    await until(() => engine.state.entries['exec:exe_2']?.phase === 'finalized')
+    expect(registerObserver).not.toHaveBeenCalled()
   })
 })

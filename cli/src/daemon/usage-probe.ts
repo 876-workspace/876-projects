@@ -529,14 +529,16 @@ export async function probeBucket(
         },
         deps.now()
       )
-      if (status.settled) return { kind: 'shared', rows }
+      if (status.settled && status.observedAt !== null && status.observedAt >= now)
+        return { kind: 'shared', rows }
     }
     return { kind: 'failed', evidence: 'another machine is probing this bucket' }
   }
   try {
     if (!(await deps.budget.allows(`${subject.harness}:${subject.accountRef}`, bucket, deps.now()))) return { kind: 'budget-spent' }
     const latest = bucketStatus(await deps.ledger.read(), { harnessKey: subject.harness, accountRef: subject.accountRef, bucket, model: subject.model }, deps.now())
-    if (latest.settled) return { kind: 'shared', rows: await deps.ledger.read() }
+    // Only an exhaustion read since this probe began answers for it; an older one is the reason it runs.
+    if (latest.settled && latest.state !== 'exhausted') return { kind: 'shared', rows: await deps.ledger.read() }
     const previous = (await deps.ledger.read()).filter((entry) => entry.harnessKey === subject.harness && entry.accountRef === subject.accountRef && entry.bucket === bucket && entry.provenance === 'probed')
     if (previous.some((entry) => now - entry.observedAt < PROBE_PER_BUCKET_SECONDS)) return { kind: 'budget-spent' }
     const day = new Date(now * 1000).toISOString().slice(0, 10)

@@ -121,6 +121,8 @@ export type DaemonProcessSummary = {
   cwd: string
   startedAt: number | null
   runtimeStatus: RuntimeStatus | null
+  /** True when the live managed process is running without an 876 observer. */
+  unobserved?: boolean
   endReason: StoredEndReason | null
   reportId: string | null
 }

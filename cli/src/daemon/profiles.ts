@@ -13,8 +13,9 @@ import {
 import { formatModelSelector, type BriefSize } from '@876/projects/preferences'
 import type { HostEnvironment } from '../env.js'
 import type { HarnessId } from '../harness.js'
+import { TRUSTED_ACCESS_FLAGS } from '../harnesses/command.js'
 import { isValidModelToken } from '../model-token.js'
-import { resolveProfileAccount } from './accounts.js'
+import { inferAccountLabelFromEnv, resolveProfileAccount } from './accounts.js'
 import { createBucketMap, type BucketMap } from './buckets.js'
 
 export const launchProfileEntrySchema = z
@@ -140,6 +141,36 @@ export async function getProfile(
   return config.profiles[name] ?? null
 }
 
+export function checkStandardAccessWarning(
+  entry: Pick<LaunchProfileEntry, 'harness' | 'access' | 'runtime'>
+): string | null {
+  if (entry.runtime === 't3') return null
+  const trustedFlag = TRUSTED_ACCESS_FLAGS[entry.harness]
+  if (!trustedFlag || entry.access === 'trusted') return null
+  return `Warning: ${entry.harness} profile uses standard access (writes require interactive approval). Pass --access trusted to allow writes without approval (headless eight76 run launches pass ${trustedFlag} automatically).`
+}
+
+export function checkMissingAccountWarning(
+  entry: Pick<LaunchProfileEntry, 'harness' | 'account' | 'env' | 'runtime'>,
+  homeDir: string
+): string | null {
+  if (entry.runtime === 't3' || entry.account || !entry.env) return null
+  const cleanHome = homeDir.replace(/\/+$/, '')
+  const overrideVar =
+    entry.harness === 'claude' && entry.env.CLAUDE_CONFIG_DIR?.trim()
+      ? 'CLAUDE_CONFIG_DIR'
+      : entry.harness === 'codex' && entry.env.CODEX_HOME?.trim()
+        ? 'CODEX_HOME'
+        : entry.env.HOME?.trim() &&
+            entry.env.HOME.trim().replace(/\/+$/, '') !== cleanHome
+          ? 'HOME'
+          : null
+  if (!overrideVar) return null
+  const inferred =
+    inferAccountLabelFromEnv(entry.harness, entry.env, homeDir) ?? entry.harness
+  return `Warning: profile overrides ${overrideVar} without setting account (inferred "${inferred}"). Pass --account ${inferred} so quota and route tracking stay isolated.`
+}
+
 export async function addProfile(
   env: HostEnvironment,
   name: string,
@@ -147,6 +178,10 @@ export async function addProfile(
 ): Promise<string[]> {
   const validated = launchProfileEntrySchema.parse(entry)
   const warnings = checkSecretLookingEnv(validated.env)
+  const accessWarning = checkStandardAccessWarning(validated)
+  if (accessWarning) warnings.push(accessWarning)
+  const accountWarning = checkMissingAccountWarning(validated, env.homeDir)
+  if (accountWarning) warnings.push(accountWarning)
   const config = await readProfilesConfig(env)
   config.profiles[name] = validated
   await writeProfilesConfig(env, config)

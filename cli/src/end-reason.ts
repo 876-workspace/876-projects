@@ -139,9 +139,22 @@ const PERMISSION = new RegExp(
   `permission denied|not permitted|access denied|forbidden|${httpCode(403, 'forbidden')}`,
   'i'
 )
+// A bare name inside a path (/root/projects/876-projects/..., /root/bin/eight76) is
+// the harness talking about files, not 876 refusing a call.
+const NOT_IN_PATH = String.raw`(?<![\w/.-])`
+const EIGHT76_REFUSAL = new RegExp(
+  String.raw`${NOT_IN_PATH}876-projects(?![\w/-])|\bprojects\.87six\.dev\b|\bprojects/(?:unauthorized|forbidden|invalid-request|service-unavailable|rate-limited|permission-denied|access-denied)\b|\bservice-auth/|\bdelegat(?:ed|ion)\s+(?:credential|token)\b|\bobserver registration\b|${NOT_IN_PATH}eight76\b.*(?:401|403|429|unauthori[sz]ed|unauthenticated|forbidden|refus)`,
+  'i'
+)
 const STOP_SIGNALS = new Set(['SIGTERM', 'SIGINT', 'SIGHUP'])
 
+/** True when a log line reports an 876 Projects / MCP refusal rather than a harness failure. */
+export function isEight76RefusalLine(line: string): boolean {
+  return EIGHT76_REFUSAL.test(line)
+}
+
 export function isQuotaOrAuthMessage(text: string): boolean {
+  if (isEight76RefusalLine(text)) return false
   return USAGE_LIMIT.test(text) || AUTH.test(text)
 }
 
@@ -490,16 +503,22 @@ export function classifyWorkerEnd(input: WorkerEndInput): WorkerEnd {
         modelError: true,
       }
     }
-    for (const [reason, pattern] of [
-      ['usage-limit', USAGE_LIMIT],
-      ['auth', AUTH],
-    ] as const)
-      if (pattern.test(terminal.message))
-        return {
-          outcome: 'failed',
-          reason,
-          detail: sanitizeActivityText(terminal.message, 140),
-        }
+    const harnessLines = terminal.lines.filter(
+      (line) => !isEight76RefusalLine(line)
+    )
+    const harnessMessage = harnessLines.join(' ')
+    if (harnessMessage) {
+      for (const [reason, pattern] of [
+        ['usage-limit', USAGE_LIMIT],
+        ['auth', AUTH],
+      ] as const)
+        if (pattern.test(harnessMessage))
+          return {
+            outcome: 'failed',
+            reason,
+            detail: sanitizeActivityText(harnessMessage, 140),
+          }
+    }
     if (failedExit) {
       const modelLine = findModelRejectionLine(terminal)
       if (modelLine) {
@@ -512,11 +531,11 @@ export function classifyWorkerEnd(input: WorkerEndInput): WorkerEnd {
         }
       }
     }
-    if (PERMISSION.test(terminal.message))
+    if (harnessMessage && PERMISSION.test(harnessMessage))
       return {
         outcome: 'failed',
         reason: 'permission-denied',
-        detail: sanitizeActivityText(terminal.message, 140),
+        detail: sanitizeActivityText(harnessMessage, 140),
       }
   }
   if (input.signal)

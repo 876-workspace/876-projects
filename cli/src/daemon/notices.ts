@@ -2,6 +2,21 @@ import type { ExecutionNotice } from '@876/projects/notices'
 import type { DelegationApi } from './delegations.js'
 import { sanitizeActivityText } from '@876/projects/agent-activity'
 import type { ExitClassification } from './classify.js'
+import type { StoppedLeftoverProcess } from './state.js'
+
+export function formatLeftoverProcessesList(
+  processes: readonly StoppedLeftoverProcess[]
+): string {
+  return processes
+    .map((proc) => `${sanitizeActivityText(proc.name, 60) || 'process'} (pid ${proc.pid})`)
+    .join(', ')
+}
+
+export function formatLeftoverProcessesNote(
+  processes: readonly StoppedLeftoverProcess[]
+): string {
+  return `Leftover processes were left running after the leader exited and were stopped by the daemon: ${formatLeftoverProcessesList(processes)}.`
+}
 
 /** Every managed harness ends with the same parseable first line and evidence. */
 export function formatEndNotice(input: {
@@ -15,6 +30,7 @@ export function formatEndNotice(input: {
   reportWritten: boolean
   outputTail: string
   attempts?: string[]
+  leftoverProcesses?: readonly StoppedLeftoverProcess[]
 }): string {
   const { classification: end } = input
   const safe = (value: string) => sanitizeActivityText(value, 300)
@@ -38,7 +54,10 @@ export function formatEndNotice(input: {
   const attempts = input.attempts && input.attempts.length > 1
     ? `\nattempts: ${input.attempts.map((attempt) => safe(attempt)).join(' -> ')}`
     : ''
-  return `${head}${attempts}\nevidence: ${evidence}\nwork: worktree ${safe(input.cwd)} (${input.changedFiles} files changed), report ${input.reportWritten ? 'written' : 'not written'}. ${resume}${end.refusal ? `\n${end.refusal}` : ''}`.slice(0, 2000)
+  const leftovers = input.leftoverProcesses?.length
+    ? `\nleftover processes: ${safe(formatLeftoverProcessesNote(input.leftoverProcesses))}`
+    : ''
+  return `${head}${attempts}\nevidence: ${evidence}\nwork: worktree ${safe(input.cwd)} (${input.changedFiles} files changed), report ${input.reportWritten ? 'written' : 'not written'}. ${resume}${leftovers}${end.refusal ? `\n${end.refusal}` : ''}`.slice(0, 2000)
 }
 
 export const DAEMON_NOTICES_CACHE_TTL_MS = 10_000

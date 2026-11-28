@@ -12,6 +12,7 @@ import {
 
 import type { HookHarness } from '../../integration/hook-normalize.js'
 import { handleHookEvent } from '../../integration/hook-run.js'
+import { prepareObserverRegistration } from '../../projects.js'
 import { remoteUrl } from '../baseline.js'
 import type { DelegationApi } from '../delegations.js'
 import {
@@ -27,6 +28,7 @@ import {
   createClaudeTranscriptParser,
 } from './claude-transcript.js'
 import { createCodexRolloutParser } from './codex-rollout.js'
+import { createObserverRetryState } from './observer-retry.js'
 import type { ObserverTokens } from './observer-tokens.js'
 import { TapRunner, type TapSink } from './runner.js'
 
@@ -43,10 +45,8 @@ const MAX_ANCESTOR_HOPS = 16
 const CODEX_HEAD_BYTES = 8 * 1024
 const MAX_SOURCE_EVENT_ID_LENGTH = 300
 const MAX_OBSERVER_FIELD_LENGTH = 300
-const OBSERVER_BACKOFF_INITIAL_MS = 5_000
-const OBSERVER_BACKOFF_MAX_MS = 300_000
-const OBSERVER_TRANSIENT_CODE =
-  /^(?:network\/|projects\/(?:service-unavailable|internal-error|rate-limited|timeout)|.*(?:timeout|rate-limit))$/i
+const OBSERVER_RETRYABLE_CODE =
+  /^(?:network\/|projects\/(?:service-unavailable|internal-error|rate-limited|timeout|unauthorized|forbidden)|.*(?:timeout|rate-limit))$/i
 const T3_ANCESTOR_RE = /^t3(?:-resource-monitor)?$/
 
 function extractErrorCode(message: string | null | undefined): string | null {
@@ -69,13 +69,18 @@ function isPermanentObserverFailure(result: {
     result.status >= 400 &&
     result.status < 500
   ) {
+    // 401/403 refusals can clear after credential refresh or server policy fix; retry quietly with backoff.
     return (
-      result.status !== 408 && result.status !== 425 && result.status !== 429
+      result.status !== 401 &&
+      result.status !== 403 &&
+      result.status !== 408 &&
+      result.status !== 425 &&
+      result.status !== 429
     )
   }
   const code = result.code ?? extractErrorCode(result.error)
-  if (code) return !OBSERVER_TRANSIENT_CODE.test(code)
-  return /\bHTTP\s+4(?:0[0-79]|1\d|2[0-46-8]|[3-9]\d)\b/i.test(
+  if (code) return !OBSERVER_RETRYABLE_CODE.test(code)
+  return /\bHTTP\s+4(?:0[024-79]|1\d|2[0-46-8]|[3-9]\d)\b/i.test(
     result.error ?? ''
   )
 }
@@ -462,12 +467,15 @@ async function loadHookContext(
     }
   }
 
-  const executionId =
-    proc.executionId ?? pidMatch?.executionId ?? sessionState?.sessionId ?? null
+  const cleanExecutionId =
+    proc.executionId?.trim() ||
+    pidMatch?.executionId?.trim() ||
+    sessionState?.sessionId?.trim() ||
+    null
 
   return {
     ...(nativeSessionId ? { nativeSessionId } : {}),
-    executionId,
+    executionId: cleanExecutionId,
     sessionState,
   }
 }
@@ -785,12 +793,12 @@ export function createTranscriptAttacher(
     }
     if (!resolved) return
 
-    let nativeSessionId = resolved.nativeSessionId ?? hookCtx.nativeSessionId
+    const nativeSessionId = resolved.nativeSessionId ?? hookCtx.nativeSessionId
     let executionId = hookCtx.executionId
     if (nativeSessionId && !hookCtx.sessionState) {
       const state = await readSessionStateForId(homes, nativeSessionId)
       if (state?.tapped?.by === 'stream') return
-      executionId ??= state?.sessionId ?? null
+      executionId ||= state?.sessionId?.trim() || null
     }
 
     const fileStat = await stat(resolved.file).catch(() => null)
@@ -819,9 +827,7 @@ export function createTranscriptAttacher(
     let observerPromise: Promise<{ observerId: string } | null> | null = null
     let registeredNativeId: string | null = null
     const permanentFailedSids = new Set<string>()
-    const warnedFailures = new Set<string>()
-    let transientFailures = 0
-    let nextObserverRetryAtMs = 0
+    const observerRetry = createObserverRetryState(now)
 
     const session: AttachedSession = {
       key,
@@ -865,8 +871,8 @@ export function createTranscriptAttacher(
         if (session.observerId) return { observerId: session.observerId }
         const cleanSid = sid.trim()
         if (!cleanSid || cleanSid.length > MAX_OBSERVER_FIELD_LENGTH) {
-          if (cleanSid && !warnedFailures.has(cleanSid)) {
-            warnedFailures.add(cleanSid)
+          if (cleanSid && !observerRetry.logged) {
+            observerRetry.recordFailure('invalid externalSessionId')
             options.warn?.(
               `observer registration failed for ${key}: invalid externalSessionId`
             )
@@ -875,52 +881,60 @@ export function createTranscriptAttacher(
           return null
         }
         if (permanentFailedSids.has(cleanSid)) return null
-        if (now() < nextObserverRetryAtMs) return null
+        if (!observerRetry.canAttempt()) return null
         if (observerPromise && registeredNativeId === cleanSid) {
           return observerPromise
         }
         registeredNativeId = cleanSid
-        const adapterInstanceId = (executionId ?? key).slice(
-          0,
-          MAX_OBSERVER_FIELD_LENGTH
-        )
-        const warnOnce = (detail: string) => {
-          const warnKey = `${cleanSid}:${detail}`
-          if (warnedFailures.has(warnKey)) return
-          warnedFailures.add(warnKey)
-          options.warn?.(`observer registration failed for ${key}: ${detail}`)
+        const prepared = prepareObserverRegistration({
+          ...(executionId ? { executionId } : {}),
+          adapterInstanceId: executionId || key,
+          externalSessionId: cleanSid,
+          harnessKey: hookHarness,
+          harnessVersion: null,
+          ...(projectId ? { projectId } : {}),
+        })
+        if (prepared.error !== null) {
+          permanentFailedSids.add(cleanSid)
+          if (observerRetry.recordFailure(prepared.error).shouldLog)
+            options.warn?.(
+              `observer registration failed for ${key}: ${prepared.error}`
+            )
+          return null
+        }
+        const recordFailure = (detail: string) => {
+          // Log at most once per attached worker regardless of changing error details.
+          if (observerRetry.recordFailure(detail).shouldLog)
+            options.warn?.(`observer registration failed for ${key}: ${detail}`)
         }
         observerPromise = (async () => {
           const delegation = await Promise.resolve(options.api()).catch(
             () => null
           )
           if (!delegation) return null
-          const res = await delegation.launch.registerObserver({
-            ...(executionId ? { executionId } : {}),
-            adapterInstanceId,
-            externalSessionId: cleanSid,
-            harnessKey: hookHarness,
-            harnessVersion: null,
-            ...(projectId ? { projectId } : {}),
-          })
+          let res: Awaited<
+            ReturnType<typeof delegation.launch.registerObserver>
+          >
+          try {
+            res = await delegation.launch.registerObserver(prepared.data)
+          } catch (error) {
+            const detail =
+              error instanceof Error ? error.message : String(error)
+            recordFailure(detail)
+            return null
+          }
           if (res.error || !res.data) {
             const detail = res.error ?? 'unknown'
             if (isPermanentObserverFailure(res)) {
               permanentFailedSids.add(cleanSid)
-              warnOnce(detail)
+              recordFailure(detail)
               return null
             }
-            transientFailures += 1
-            const delayMs = Math.min(
-              OBSERVER_BACKOFF_MAX_MS,
-              OBSERVER_BACKOFF_INITIAL_MS * 2 ** (transientFailures - 1)
-            )
-            nextObserverRetryAtMs = now() + delayMs
-            warnOnce(detail)
+            recordFailure(detail)
             return null
           }
-          transientFailures = 0
-          nextObserverRetryAtMs = 0
+          if (observerRetry.recordSuccess().recovered)
+            options.warn?.(`observer registration recovered for ${key}`)
           session.observerId = res.data.id
           return { observerId: res.data.id }
         })()

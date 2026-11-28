@@ -6,6 +6,18 @@
     "PreInvocation": [
       { "command": "eight76 hook agy PreInvocation", "timeout": 10 }
     ],
+    "PostToolUse": [
+      {
+        "matcher": "update_steps",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "eight76 hook agy PostToolUse",
+            "timeout": 10
+          }
+        ]
+      }
+    ],
     "Stop": [{ "command": "eight76 hook agy Stop", "timeout": 10 }]
   }
 }

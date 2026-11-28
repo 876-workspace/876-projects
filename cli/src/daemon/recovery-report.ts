@@ -3,6 +3,7 @@ import type { CreateExecutionReportInput } from '@876/projects'
 
 import type { Changes, ScopeCheck } from './baseline.js'
 import type { ExitClassification } from './classify.js'
+import { formatLeftoverProcessesNote } from './notices.js'
 import type { ExitRecord } from './state.js'
 import { redactSecrets } from './redact.js'
 
@@ -114,6 +115,11 @@ export function buildRecoveryReport(
     `- Exit: ${exitLine}`,
     `- Duration: ${formatDuration(input.durationMs)}`,
     `- Last activity: ${input.lastActivity ? `${input.lastActivity.text} (${input.lastActivity.time})` : 'none recorded'}`,
+    ...(input.exit.leftoverProcessesStopped?.length
+      ? [
+          `- Leftover processes stopped: ${formatLeftoverProcessesNote(input.exit.leftoverProcessesStopped)}`,
+        ]
+      : []),
     '',
     '## Changes',
     changed.length
@@ -156,7 +162,7 @@ export function buildRecoveryReport(
       ? { status: 'partial' as const }
       : { status: 'final' as const, result: 'failed' as const }),
     title: `Recovery report (synthetic): ${cause}`,
-    summary: `876 wrote this report because the worker ended without one. ${changed.length} changed paths; ${flagged.size} outside scope; no checks observed.`,
+    summary: `876 wrote this report because the worker ended without one. ${changed.length} changed paths; ${flagged.size} outside scope; no checks observed.${input.exit.leftoverProcessesStopped?.length ? ` ${input.exit.leftoverProcessesStopped.length} leftover process(es) stopped.` : ''}`,
     bodyMarkdown: body,
     sourceRef: `daemon:recovery:${input.executionId}`,
   }

@@ -53,9 +53,7 @@ describe('Outbox', () => {
       createRuntimeEvent({ sourceEventId: 'native_1:20:0' }),
     ]
 
-    expect(runtimeEventsKey('rtobs_1', events)).toBe(
-      're:rtobs_1:native_1:10:0'
-    )
+    expect(runtimeEventsKey('rtobs_1', events)).toBe('re:rtobs_1:native_1:10:0')
     expect(runtimeEventsKey('rtobs_1', [])).toBe('re:rtobs_1:')
   })
 
@@ -297,5 +295,52 @@ describe('Outbox', () => {
     expect(warn).toHaveBeenCalledWith(
       'dropping outbox entry re:rtobs_1:e1 older than 24 h'
     )
+  })
+
+  it('flushes operations enqueued while an earlier flush pass is already in flight', async () => {
+    const deliveredKeys: string[] = []
+    let releaseFirst!: () => void
+    const firstBlocked = new Promise<void>((resolve) => {
+      releaseFirst = resolve
+    })
+    let firstStarted!: () => void
+    const onFirstStarted = new Promise<void>((resolve) => {
+      firstStarted = resolve
+    })
+    const outbox = new Outbox(
+      file,
+      async (op) => {
+        if (op.key === 'ru:agex_1:starting') {
+          firstStarted()
+          await firstBlocked
+        }
+        deliveredKeys.push(op.key)
+        return { ok: true }
+      },
+      {
+        now: () => 10_000,
+        warn: vi.fn(),
+        onError: vi.fn(),
+        onDelivered: vi.fn(),
+      }
+    )
+
+    await outbox.enqueue('ru:agex_1:starting', 'agex_1', {
+      kind: 'runtime-update',
+      body: { runtimeStatus: 'starting' },
+    })
+    const firstFlush = outbox.flush()
+    await onFirstStarted
+
+    await outbox.enqueue('ru:agex_1:exited', 'agex_1', {
+      kind: 'runtime-update',
+      body: { runtimeStatus: 'exited' },
+    })
+    const secondFlush = outbox.flush()
+    releaseFirst()
+    await Promise.all([firstFlush, secondFlush])
+
+    expect(deliveredKeys).toEqual(['ru:agex_1:starting', 'ru:agex_1:exited'])
+    expect(outbox.depth).toBe(0)
   })
 })

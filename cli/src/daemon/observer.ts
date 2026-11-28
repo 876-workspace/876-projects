@@ -58,6 +58,7 @@ const HARNESS_ALIASES: Record<string, string> = {
   claude2: 'claude',
   agy2: 'agy',
   agy3: 'agy',
+  'agy.real': 'agy',
   antigravity: 'agy',
   'agy-acp': 'agy',
   'agy2-acp': 'agy',
@@ -366,8 +367,8 @@ export function observe(
         ? accountInstance(harness, raw.env, options.homeDir)
         : null,
       executionId:
-        raw.env.PROJECTS_EXECUTION_ID ??
-        options.links?.executionOf(raw.pid, raw.startTime) ??
+        raw.env.PROJECTS_EXECUTION_ID?.trim() ||
+        options.links?.executionOf(raw.pid, raw.startTime)?.trim() ||
         null,
       protected: reason !== null,
       protectedReason: reason,
@@ -465,4 +466,126 @@ export function descendants(table: ProcessTable, pid: number): RawProcess[] {
       }
   }
   return found
+}
+
+const startTicks = (value: string | null | undefined) =>
+  value && /^\d+$/.test(value) ? Number(value) : null
+
+/**
+ * Live processes belonging to the launch rooted at `pid`: the leader (when its
+ * start time still matches), every member of its process group or session
+ * started at or after it, any previously tracked descendant still alive with
+ * the same start time, any process carrying `executionId`, and all live
+ * descendants of those roots.
+ */
+export function liveProcessGroup(
+  table: ProcessTable,
+  pid: number,
+  startTime: string | null,
+  options: {
+    tracked?: ReadonlyMap<number, string>
+    executionId?: string | null
+    excludePid?: number
+    /** Upper bound on process age when `startTime` is null (leader exited before stat). */
+    maxAgeSeconds?: number | null
+  } = {}
+): RawProcess[] {
+  const leader = table.get(pid)
+  const leaderReused =
+    leader !== undefined && startTime !== null && leader.startTime !== startTime
+  const launched = startTicks(startTime)
+  const maxAge =
+    launched === null &&
+    typeof options.maxAgeSeconds === 'number' &&
+    Number.isFinite(options.maxAgeSeconds)
+      ? Math.max(0, options.maxAgeSeconds)
+      : null
+  const afterLaunch = (proc: RawProcess) => {
+    if (launched !== null) {
+      return (startTicks(proc.startTime) ?? launched) >= launched
+    }
+    if (maxAge !== null && proc.elapsedSeconds !== null) {
+      return proc.elapsedSeconds <= maxAge
+    }
+    return true
+  }
+  const roots = new Map<number, RawProcess>()
+  if (leader && !leaderReused) roots.set(leader.pid, leader)
+  for (const proc of table.values()) {
+    if (proc.pid === pid || proc.pid === options.excludePid) continue
+    const inGroup = !leaderReused && (proc.pgid === pid || proc.sid === pid)
+    const sameExecution =
+      Boolean(options.executionId) &&
+      proc.env.PROJECTS_EXECUTION_ID === options.executionId
+    if ((inGroup || sameExecution) && afterLaunch(proc))
+      roots.set(proc.pid, proc)
+  }
+  if (options.tracked) {
+    for (const [childPid, childStart] of options.tracked) {
+      if (childPid === options.excludePid) continue
+      const proc = table.get(childPid)
+      if (proc && proc.startTime === childStart) roots.set(proc.pid, proc)
+    }
+  }
+  const found = new Map(roots)
+  if (!leaderReused) {
+    for (const desc of descendants(table, pid))
+      if (desc.pid !== options.excludePid) found.set(desc.pid, desc)
+  }
+  for (const root of roots.values()) {
+    for (const desc of descendants(table, root.pid))
+      if (desc.pid !== options.excludePid) found.set(desc.pid, desc)
+  }
+  return [...found.values()]
+}
+
+/**
+ * Populates `PROJECTS_EXECUTION_ID` on Linux processes started at or after
+ * `sinceStartTime` whose env was not loaded by `readProcfs`, so detached
+ * (`setsid`) descendants of a managed launch stay linked to their Execution.
+ */
+export async function readExecutionMatches(
+  table: ProcessTable,
+  executionId: string,
+  sinceStartTime: string | null,
+  root = '/proc',
+  /** `pid:startTime` of processes already read without a match; environ never changes after exec. */
+  checked: Set<string> = new Set(),
+  /** Upper bound on process age when `sinceStartTime` is null. */
+  maxAgeSeconds?: number | null
+): Promise<void> {
+  if (process.platform !== 'linux' || !executionId) return
+  const launched = startTicks(sinceStartTime)
+  const maxAge =
+    launched === null &&
+    typeof maxAgeSeconds === 'number' &&
+    Number.isFinite(maxAgeSeconds)
+      ? Math.max(0, maxAgeSeconds)
+      : null
+  const needle = `PROJECTS_EXECUTION_ID=${executionId}`
+  await Promise.all(
+    [...table.values()].map(async (proc) => {
+      if (proc.pid === process.pid || proc.env.PROJECTS_EXECUTION_ID) return
+      const key = `${proc.pid}:${proc.startTime}`
+      if (checked.has(key)) return
+      if (
+        launched !== null &&
+        (startTicks(proc.startTime) ?? launched) < launched
+      )
+        return
+      if (
+        maxAge !== null &&
+        proc.elapsedSeconds !== null &&
+        proc.elapsedSeconds > maxAge
+      )
+        return
+      const text = await readFile(
+        join(root, String(proc.pid), 'environ'),
+        'utf8'
+      ).catch(() => '')
+      if (text.split('\0').includes(needle))
+        proc.env.PROJECTS_EXECUTION_ID = executionId
+      else checked.add(key)
+    })
+  )
 }

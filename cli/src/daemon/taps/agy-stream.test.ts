@@ -454,4 +454,50 @@ describe('createAgyStreamParser', () => {
       'AGY_ERROR: {"short_error":"INTERNAL: network lost"}'
     )
   })
+  it('forwards the native update_steps checklist as a hook, and nothing else about tool input', () => {
+    const parser = createAgyStreamParser({ cwd: '/repo', now: () => NOW_MS })
+    const step = (state: string, index: number) =>
+      JSON.stringify({
+        event: 'step_update',
+        step_update: {
+          conversation_id: 'c1',
+          step_index: index,
+          state,
+          step_type: 'tool',
+          tool_name: 'update_steps',
+          tool_info: {
+            name: 'update_steps',
+            parameters: {
+              steps: [
+                { title: 'Read the brief', status: 'done' },
+                { title: 'Fix the hook', status: 'in_progress' },
+                { title: 'Ship it', status: 'pending' },
+              ],
+              secret: 'never forwarded',
+            },
+          },
+        },
+      })
+    parser.push(JSON.stringify({ event: 'init', conversation_id: 'c1', init: {} }))
+    const active = parser.push(step('ACTIVE', 2))
+    expect(active.hooks).toEqual([
+      expect.objectContaining({
+        kind: 'tool',
+        toolName: 'update_steps',
+        toolInput: {
+          steps: [
+            { title: 'Read the brief', status: 'done' },
+            { title: 'Fix the hook', status: 'in_progress' },
+            { title: 'Ship it', status: 'pending' },
+          ],
+        },
+      }),
+    ])
+    // A checklist that is only ever seen finished still syncs once.
+    const doneOnly = parser.push(step('DONE', 3))
+    expect(doneOnly.hooks).toHaveLength(1)
+    expect(JSON.stringify(doneOnly.hooks)).not.toContain('never forwarded')
+    const finished = parser.push(step('DONE', 2))
+    expect(finished.hooks).toEqual([])
+  })
 })

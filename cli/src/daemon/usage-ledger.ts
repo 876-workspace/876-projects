@@ -113,18 +113,6 @@ const UNKNOWN: BucketStatus = {
 const inferred = (row: LedgerRow) =>
   row.windowMinutes === null && row.provenance !== 'manual'
 
-/** Rows a harness reported or a reader took from the harness's own quota view. */
-export const isLiveReading = (row: LedgerRow) =>
-  row.provenance === 'reader' ||
-  row.provenance === 'reported' ||
-  row.provenance === 't3'
-
-/** Rows that guess a window: an error's text, a deduction, or a probe that named none. */
-export const isEstimate = (row: LedgerRow) =>
-  row.provenance === 'error' ||
-  row.provenance === 'inferred' ||
-  (row.provenance === 'probed' && row.windowMinutes === null)
-
 /** The state of one account's bucket for a model, from every window the ledger holds. */
 export function bucketStatus(
   rows: readonly LedgerRow[],
@@ -144,20 +132,19 @@ export function bucketStatus(
       row.bucket === scope.bucket &&
       (row.scopeModel === null || model.includes(row.scopeModel.toLowerCase()))
   )
-  // A live reading of the bucket outranks any estimate made before it: an
-  // error's own text, or a probe's, only guessed which window was spent.
-  const newestLive = relevant
-    .filter(isLiveReading)
-    .reduce((latest, row) => Math.max(latest, row.observedAt), -Infinity)
+  if (!relevant.length) return UNKNOWN
+  // A newer reading of the same window supersedes an older exhaustion.
+  const superseded = (row: LedgerRow) =>
+    relevant.some(
+      (other) =>
+        other.state === 'available' &&
+        other.windowKind === row.windowKind &&
+        other.observedAt > row.observedAt
+    )
   const current = relevant.filter(
-    (row) => !(isEstimate(row) && row.observedAt < newestLive)
+    (row) => !(row.state === 'exhausted' && superseded(row))
   )
-  if (!current.length) return UNKNOWN
-  return statusOf(current, now)
-}
-
-function statusOf(relevant: readonly LedgerRow[], now: number): BucketStatus {
-  const exhausted = relevant.filter((row) => row.state === 'exhausted')
+  const exhausted = current.filter((row) => row.state === 'exhausted')
   const active = exhausted.filter((row) =>
     row.resetsAt === null
       ? now - row.observedAt < LEDGER_STALE_SECONDS
@@ -179,7 +166,7 @@ function statusOf(relevant: readonly LedgerRow[], now: number): BucketStatus {
       observedAt: last.observedAt,
     }
   }
-  const newest = relevant.reduce((a, b) => (b.observedAt > a.observedAt ? b : a))
+  const newest = current.reduce((a, b) => (b.observedAt > a.observedAt ? b : a))
   if (exhausted.some((row) => row.resetsAt !== null && row.resetsAt <= now))
     return {
       state: 'presumed-available',
@@ -194,7 +181,7 @@ function statusOf(relevant: readonly LedgerRow[], now: number): BucketStatus {
   const age = now - newest.observedAt
   if (exhausted.length) return UNKNOWN
   if (age > LEDGER_STALE_SECONDS) return UNKNOWN
-  const tightest = relevant.reduce((a, b) =>
+  const tightest = current.reduce((a, b) =>
     (b.usedPercent ?? -1) > (a.usedPercent ?? -1) ? b : a
   )
   return {

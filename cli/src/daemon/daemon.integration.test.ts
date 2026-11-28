@@ -216,10 +216,12 @@ describe('daemon', () => {
       env: { PROJECTS_EXECUTION_ID: 'agex_m' },
       cwd: repo,
       parentExecutionId: 'agex_p',
+      harness: 'agy',
     })
     await until(() => updates('exited').length > 0)
     expect(updates('starting')[0]!.body).toMatchObject({
       runtimeStatus: 'starting',
+      harness: 'antigravity',
     })
     expect(updates('exited')[0]!.body).toMatchObject({
       exitCode: 0,

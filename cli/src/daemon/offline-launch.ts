@@ -10,6 +10,7 @@ import type { HostEnvironment } from '../env.js'
 import {
   buildDelegatedHarnessCommand,
   forwardCodexMcpEnv,
+  headlessAccessFor,
 } from '../harnesses/command.js'
 import { findBinary } from '../harnesses/shared.js'
 import { buildChildEnv, OFFLINE_EXECUTION_ENV } from './child-env.js'
@@ -189,7 +190,7 @@ export async function launchOffline(
             harness: profile.harness,
             model: profile.model,
             effort: profile.effort,
-            access: profile.access ?? 'standard',
+            access: headlessAccessFor(profile.harness, profile.access),
             taskId: id,
             briefId: request.briefId ?? '',
           },

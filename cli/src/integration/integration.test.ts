@@ -18,7 +18,12 @@ import {
 } from './credentials.js'
 import { runIntegrationCommand, type IntegrationIo } from './commands.js'
 import { runDoctor } from './doctor.js'
-import { hookCommand, mergeHooks, opencodePluginSource } from './hook-config.js'
+import {
+  hookCommand,
+  hooksPresent,
+  mergeHooks,
+  opencodePluginSource,
+} from './hook-config.js'
 import type { HookSessionApi } from './hook-client.js'
 import {
   extractSessionId,
@@ -1906,5 +1911,210 @@ describe('live activity', () => {
         { homeDir: h, env: {}, api: failing }
       )
     ).resolves.toBe('')
+  })
+})
+
+describe('agy native checklist sync', () => {
+  const steps = [
+    { title: 'Read the brief', status: 'done' },
+    { title: 'Fix the hook', status: 'in_progress' },
+    { title: 'Ship it', status: 'pending' },
+    { title: 'Give up', status: 'failed' },
+  ]
+
+  it('maps update_steps to todos', () => {
+    expect(mapNativeTodos('update_steps', { steps })).toEqual([
+      { title: 'Read the brief', status: 'done' },
+      { title: 'Fix the hook', status: 'in_progress' },
+      { title: 'Ship it', status: 'pending' },
+      { title: 'Give up', status: 'skipped' },
+    ])
+  })
+
+  it('reads an agy PostToolUse payload for update_steps as a tool event', () => {
+    const event = normalizeHookPayload('agy', 'PostToolUse', {
+      conversationId: 'c1',
+      modelName: 'm',
+      hookEventName: 'PostToolUse',
+      toolCall: { id: 't1', name: 'update_steps', args: { steps } },
+    })
+    expect(event).toMatchObject({
+      kind: 'tool',
+      nativeId: 'c1',
+      toolName: 'update_steps',
+    })
+    if (event.kind !== 'tool') throw new Error('expected a tool event')
+    expect(mapNativeTodos(event.toolName, event.toolInput)).toHaveLength(4)
+  })
+
+  it('registers a grouped PostToolUse entry for update_steps and replaces it on re-merge', () => {
+    const cmd = ['eight76']
+    const merged = mergeHooks('agy', undefined, cmd)
+    expect(merged.PostToolUse).toEqual([
+      {
+        matcher: 'update_steps',
+        hooks: [
+          {
+            type: 'command',
+            command: 'eight76 hook agy PostToolUse',
+            timeout: 10,
+          },
+        ],
+      },
+    ])
+    expect(merged.SessionStart).toEqual([
+      { command: 'eight76 hook agy SessionStart', timeout: 10 },
+    ])
+    const again = mergeHooks('agy', merged, cmd)
+    expect(again.PostToolUse).toHaveLength(1)
+    expect(again.SessionStart).toHaveLength(1)
+    expect(hooksPresent('agy', merged)).toBe(true)
+  })
+
+  it('syncs the agy plan to the worker session through the hook', async () => {
+    const h = home()
+    const { api, calls } = mockApi()
+    const deps = { homeDir: h, env: { PROJECTS_EXECUTION_ID: 'ses_w' }, api }
+    const payload = (event: string, extra: object = {}) =>
+      JSON.stringify({
+        conversationId: 'conv-1',
+        modelName: 'gemini-3',
+        hookEventName: event,
+        ...extra,
+      })
+    await runHook('agy', 'SessionStart', payload('SessionStart'), deps)
+    calls.length = 0
+    await runHook(
+      'agy',
+      'PostToolUse',
+      payload('PostToolUse', {
+        toolCall: { id: 't1', name: 'update_steps', args: { steps } },
+      }),
+      deps
+    )
+    expect(calls).toContainEqual([
+      'update',
+      'ses_w',
+      expect.objectContaining({
+        tasks: [
+          { title: 'Read the brief', status: 'done' },
+          { title: 'Fix the hook', status: 'in_progress' },
+          { title: 'Ship it', status: 'pending' },
+          { title: 'Give up', status: 'skipped' },
+        ],
+      }),
+    ])
+  })
+})
+
+describe('876 refusal never blocks workers', () => {
+  it('tells workers in guidance and delegated active lines to keep working on 876 refusal or outage', () => {
+    expect(GUIDANCE_NUDGE).toMatch(/refus|unavail/i)
+    expect(GUIDANCE_NUDGE).toMatch(/keep working/i)
+    expect(GUIDANCE_NUDGE).toMatch(/report/i)
+    for (const line of [
+      ACTIVE_LINE('ses_w', 'ses_p', 'brf_1'),
+      ACTIVE_LINE('ses_w', 'ses_p'),
+    ]) {
+      expect(line).toMatch(/refus|unavail/i)
+      expect(line).toMatch(/keep working/i)
+      expect(line).toMatch(/report/i)
+    }
+  })
+
+  it('still emits SessionStart guidance context when 876 refuses api.connected or api.update', async () => {
+    const h = home()
+    const refusingApi: HookSessionApi = {
+      listWorkers: () => Promise.reject(new Error('403 forbidden')),
+      start: () => Promise.reject(new Error('403 forbidden')),
+      update: () =>
+        Promise.reject(
+          new Error('403 delegated credential cannot perform this operation')
+        ),
+      isOpen: () => Promise.reject(new Error('403 forbidden')),
+      unseenNotices: () => Promise.reject(new Error('403 forbidden')),
+      markNoticesSeen: () => Promise.reject(new Error('403 forbidden')),
+      end: () => Promise.reject(new Error('403 forbidden')),
+      connected: () =>
+        Promise.reject(
+          new Error('403 delegated credential cannot perform this operation')
+        ),
+      recover: () => Promise.reject(new Error('403 forbidden')),
+    }
+    const out = await runHook(
+      'claude-code',
+      'SessionStart',
+      JSON.stringify({ session_id: 'refused-worker-1' }),
+      {
+        homeDir: h,
+        env: {
+          PROJECTS_EXECUTION_ID: 'agex_refused',
+          PROJECTS_DELEGATION_TOKEN: 'del_tok',
+          PROJECTS_BRIEF_ID: 'impbrf_1',
+        },
+        api: refusingApi,
+      }
+    )
+    expect(out).not.toBe('')
+    const parsed = JSON.parse(out) as {
+      hookSpecificOutput?: { additionalContext?: string }
+    }
+    expect(parsed.hookSpecificOutput?.additionalContext).toContain(
+      GUIDANCE_NUDGE
+    )
+    expect(parsed.hookSpecificOutput?.additionalContext).toContain(
+      'agex_refused'
+    )
+  })
+
+  const sessionStartDeps = (h: string, api: HookSessionApi) => ({
+    homeDir: h,
+    env: {
+      PROJECTS_EXECUTION_ID: 'agex_logged',
+      PROJECTS_DELEGATION_TOKEN: 'del_tok',
+      PROJECTS_BRIEF_ID: 'impbrf_1',
+    },
+    api,
+  })
+  const failingApi = (failure: () => Error): HookSessionApi => ({
+    listWorkers: () => Promise.resolve([]),
+    start: () => Promise.reject(failure()),
+    update: () => Promise.reject(failure()),
+    isOpen: () => Promise.reject(failure()),
+    unseenNotices: () => Promise.resolve([]),
+    markNoticesSeen: () => Promise.resolve([]),
+    end: () => Promise.reject(failure()),
+    connected: () => Promise.reject(failure()),
+    recover: () => Promise.reject(failure()),
+  })
+
+  it('logs a swallowed 876 refusal once per hook run where a person can find it', async () => {
+    const h = home()
+    await runHook(
+      'claude-code',
+      'SessionStart',
+      JSON.stringify({ session_id: 'logged-1' }),
+      sessionStartDeps(h, failingApi(() => new Error('403 forbidden')))
+    )
+    const log = readFileSync(join(h, 'hook-errors.log'), 'utf8')
+    expect(log).toContain('403 forbidden')
+    expect(log.match(/403 forbidden/g)).toHaveLength(1)
+  })
+
+  it('does not swallow a local bug as an 876 refusal', async () => {
+    const h = home()
+    const out = await runHook(
+      'claude-code',
+      'SessionStart',
+      JSON.stringify({ session_id: 'bug-1' }),
+      sessionStartDeps(
+        h,
+        failingApi(() => new TypeError('x is not a function'))
+      )
+    )
+    const log = readFileSync(join(h, 'hook-errors.log'), 'utf8')
+    expect(log).toContain('TypeError')
+    expect(log).toContain('local bug')
+    expect(out).toBe('')
   })
 })

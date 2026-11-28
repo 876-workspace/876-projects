@@ -507,4 +507,60 @@ describe('accounts registry, salted refs, metadata readers, and API sync', () =>
       label: 'Claude 2',
     })
   })
+
+  it('resolves a profile without account from its HOME/config dir instead of collapsing to the default harness account', async () => {
+    const agy2Home = join(home, 'agy2-home')
+    await mkdir(join(agy2Home, '.gemini'), { recursive: true })
+
+    // Even before accounts.json is written, HOME=/.../agy2-home resolves to agy2, never agy.
+    const withoutConfig = await resolveProfileAccount(host, {
+      harness: 'agy',
+      model: 'claude-sonnet-5-5-medium',
+      env: { HOME: agy2Home },
+    })
+    expect(withoutConfig.label).toBe('agy2')
+    expect(withoutConfig.accountRef).toBe('agy2')
+
+    // With accounts.json mapping agy and agy2, HOME=/.../agy2-home matches agy2 even without profile.account.
+    await writeAccountsConfig(home, {
+      accounts: {
+        agy: {
+          accountKey: 'agy',
+          label: 'agy',
+          providerKey: 'google',
+          kind: 'subscription',
+          accountRef: 'acct_agy1',
+        },
+        agy2: {
+          accountKey: 'agy2',
+          label: 'agy2',
+          providerKey: 'google',
+          kind: 'subscription',
+          accountRef: 'acct_agy2',
+        },
+      },
+      instances: {
+        agy: {
+          id: 'agy',
+          harness: 'agy',
+          accountKey: 'agy',
+          configDir: join(home, '.gemini'),
+        },
+        agy2: {
+          id: 'agy2',
+          harness: 'agy',
+          accountKey: 'agy2',
+          configDir: join(agy2Home, '.gemini'),
+        },
+      },
+    })
+
+    const withConfig = await resolveProfileAccount(host, {
+      harness: 'agy',
+      model: 'claude-sonnet-5-5-medium',
+      env: { HOME: agy2Home },
+    })
+    expect(withConfig.label).toBe('agy2')
+    expect(withConfig.accountRef).toBe('acct_agy2')
+  })
 })

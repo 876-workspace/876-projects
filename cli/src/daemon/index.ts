@@ -17,6 +17,10 @@ import {
 } from './api.js'
 import { createLaunchProjectsClient } from '../projects.js'
 import { createTranscriptAttacher } from './taps/attach.js'
+import {
+  createObserverRetryState,
+  type ObserverRetryState,
+} from './taps/observer-retry.js'
 import { ObserverTokens } from './taps/observer-tokens.js'
 import { syncAccountsToApi } from './accounts.js'
 import { machineConfig, machineId } from './machine.js'
@@ -88,6 +92,22 @@ export function createLogger(file: string, now: () => number = Date.now) {
       /* Logging must never take the daemon down. */
     }
   }
+}
+
+/** Milliseconds from `PROJECTS_LEFTOVER_GRACE_MS`, or null (default) when unset or not a positive number. */
+export function parseLeftoverGraceMs(
+  raw: string | undefined,
+  warn: (message: string) => void = () => undefined
+): number | null {
+  if (raw === undefined || raw.trim() === '') return null
+  const value = Number(raw)
+  if (!Number.isFinite(value) || value <= 0) {
+    warn(
+      `ignoring PROJECTS_LEFTOVER_GRACE_MS=${JSON.stringify(raw)}: expected a positive number of milliseconds`
+    )
+    return null
+  }
+  return Math.trunc(value)
 }
 
 export type RunDaemonOptions = {
@@ -366,6 +386,16 @@ export async function runDaemon(
     observerTokens,
     log: (message: string) => void log(message),
   })
+  const leftoverGraceMs = parseLeftoverGraceMs(
+    options.env?.PROJECTS_LEFTOVER_GRACE_MS ??
+      process.env.PROJECTS_LEFTOVER_GRACE_MS,
+    (message) => void log(message)
+  )
+  const timing = {
+    ...(leftoverGraceMs === null ? {} : { leftoverGraceMs }),
+    ...options.timing,
+  }
+  const directObserverRetries = new Map<string, ObserverRetryState>()
   running = new Engine({
     homeDir: options.homeDir,
     paths,
@@ -377,12 +407,60 @@ export async function runDaemon(
     outbox,
     api,
     log: (message) => void log(message),
-    ...(observerTokens ? { tap: { observerTokens } } : {}),
+    tap: {
+      ...(observerTokens ? { observerTokens } : {}),
+      registerObserver: async (input) => {
+        const key =
+          input.executionId ??
+          input.adapterInstanceId ??
+          input.externalSessionId
+        let retry = directObserverRetries.get(key)
+        if (!retry) {
+          retry = createObserverRetryState()
+          directObserverRetries.set(key, retry)
+        }
+        if (!retry.canAttempt()) return null
+        const resolved = await delegationApi().catch(() => null)
+        if (!resolved) return null
+        try {
+          const registered = await resolved.launch.registerObserver(input)
+          if (registered.error || !registered.data) {
+            const reason = registered.error ?? 'unknown error'
+            const { shouldLog } = retry.recordFailure(reason)
+            if (shouldLog) {
+              void log(
+                `warning: observer registration failed for ${key}: ${reason}`
+              )
+            }
+            return { refused: reason }
+          }
+          if (retry.recordSuccess().recovered)
+            void log(`observer registration recovered for ${key}`)
+          directObserverRetries.delete(key)
+          return { id: registered.data.id }
+        } catch (error) {
+          const reason = error instanceof Error ? error.message : String(error)
+          const { shouldLog } = retry.recordFailure(reason)
+          if (shouldLog) {
+            void log(
+              `warning: observer registration failed for ${key}: ${reason}`
+            )
+          }
+          return { refused: reason }
+        }
+      },
+      revokeObserverCredential: async (credentialId) => {
+        const resolved = await delegationApi().catch(() => null)
+        await resolved?.launch
+          .revokeObserverCredential(credentialId)
+          .catch(() => undefined)
+      },
+    },
     sessionArtifacts: createSessionArtifacts({
       homeDir: options.homeDir,
       api,
     }),
-    timing: options.timing,
+    timing,
     readMeminfo: options.readMeminfo,
     workerScopes: options.workerScopes ?? false,
     ...(options.maxWorkers !== undefined
@@ -394,6 +472,7 @@ export async function runDaemon(
       }),
     onManagedExit: async (entry, classification, outputTail) => {
       if (!entry.executionId) return
+      directObserverRetries.delete(entry.executionId)
       const api = await delegationApi()
       if (api)
         await handleDelegationExit({

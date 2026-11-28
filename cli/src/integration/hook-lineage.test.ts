@@ -383,3 +383,38 @@ it('forwards T3 thread attribution from env, ancestor check, and projects_sessio
     await daemon2?.stop()
   }
 })
+
+it('does not register a pid or observed daemon watcher from a delegated worker hook', async () => {
+  const deps = await setup()
+  const env = {
+    ...deps.env,
+    PROJECTS_DAEMON: '',
+    PROJECTS_DAEMON_DIR: join(deps.homeDir, 'daemon'),
+    PROJECTS_EXECUTION_ID: 'agex_delegated_owner',
+    PROJECTS_DELEGATION_TOKEN: 'pjdt_scoped',
+    PROJECTS_BRIEF_ID: 'impbrf_180',
+  }
+  const daemon = await runDaemon({
+    homeDir: deps.homeDir,
+    env,
+    version: 'test',
+    api: () => null,
+  })
+  try {
+    await runHook(
+      'claude-code',
+      'SessionStart',
+      JSON.stringify({ session_id: 'nested_claude_usage' }),
+      { ...deps, env }
+    )
+    expect(await readPidEntry(deps.homeDir, process.pid)).toBeNull()
+    const { createDaemonClient, daemonPaths } = await import(
+      '@876/projects/agent-daemon'
+    )
+    const client = createDaemonClient(daemonPaths(deps.homeDir, env).socket)
+    const status = await client.call('status', {})
+    expect(status.processes).toEqual([])
+  } finally {
+    await daemon?.stop()
+  }
+})

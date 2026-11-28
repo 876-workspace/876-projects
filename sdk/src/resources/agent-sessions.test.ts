@@ -308,4 +308,116 @@ describe('agent session resource', () => {
       'x-876-agent-session': 'default-session',
     })
   })
+  it('tolerates newer API session fields, evolved attempts, unknown enums, and longer workerBrief on start and lifecycle calls', async () => {
+    const newerSession = {
+      ...session,
+      stage: 'triaging',
+      progressStatus: 'streaming',
+      processStatus: 'draining',
+      processAuthority: 'delegated',
+      endReason: { reason: 'policy-paused', detail: 'Waiting', extra: true },
+      extraApiField: 'from-newer-api',
+      attempts: [
+        {
+          issueId: 'issue',
+          executionId: 'worker_1',
+          number: 1,
+          outcome: 'superseded',
+          briefId: 'brf_1',
+          briefRevision: 3,
+        },
+      ],
+      milestones: [
+        {
+          kind: 'canary-verified',
+          at: 100,
+          source: { type: 'canary-check', id: 'chk_1', url: '/checks/chk_1' },
+          metadata: { region: 'eu' },
+        },
+      ],
+      runtimeSummary: {
+        source: 'remote-agent',
+        observerHealth: 'recovering',
+        openTurnStartedAt: null,
+        currentTool: null,
+        filesTouched: { count: 0, recent: [] },
+        tokens: null,
+        lastActivityAt: null,
+        waiting: {
+          reason: 'rate-window',
+          since: '2026-10-24T00:00:00Z',
+          detail: null,
+        },
+        endClass: 'superseded',
+        addedMetric: 42,
+      },
+      children: [
+        {
+          ...session,
+          id: 'child_1',
+          parentId: 'session',
+          depth: 1,
+          attempts: [
+            {
+              issueId: 'issue',
+              executionId: 'child_1',
+              number: 1,
+              outcome: 'completed',
+              briefId: 'brf_2',
+              briefRevision: 1,
+            },
+          ],
+        },
+      ],
+    }
+    const longBrief = 'W'.repeat(750)
+    fetch.mockResolvedValueOnce(
+      response({
+        session: newerSession,
+        url: '/agents/session',
+        workerBrief: longBrief,
+        apiContractVersion: 99,
+      })
+    )
+    const started = await client.agentSessions.start('org', {
+      title: 'Orchestrate release',
+      issueKey: 'PRJ-1',
+    })
+    expect(started.error).toBeNull()
+    expect(started.data?.session.id).toBe('session')
+    expect(started.data?.workerBrief).toBe(longBrief)
+    expect(started.data?.session.attempts?.[0]).toMatchObject({
+      executionId: 'worker_1',
+      briefRevision: 3,
+    })
+    expect(started.data?.session.children?.[0]?.id).toBe('child_1')
+    expect(
+      (started.data?.session as unknown as Record<string, unknown>)
+        .extraApiField
+    ).toBe('from-newer-api')
+
+    // Optional enrichment fields that change shape completely degrade instead of failing start.
+    fetch.mockResolvedValueOnce(
+      response({
+        session: {
+          ...session,
+          runtimeSummary: { version: 2, summaryText: 'future shape' },
+          milestones: [{ v2: true }],
+        },
+        url: '/agents/session',
+      })
+    )
+    const degraded = await client.agentSessions.start('org', {
+      title: 'Future projection',
+    })
+    expect(degraded.error).toBeNull()
+    expect(degraded.data?.session.id).toBe('session')
+    expect(degraded.data?.workerBrief).toBe('')
+
+    // Corrupt payloads without core session identity still fail with projects/invalid-response.
+    fetch.mockResolvedValueOnce(response({ url: '/agents' }))
+    const broken = await client.agentSessions.start('org', { title: 'Broken' })
+    expect(broken.data).toBeNull()
+    expect(broken.error?.code).toBe('projects/invalid-response')
+  })
 })

@@ -25,6 +25,16 @@ function label(value: string | undefined): string | undefined {
   return cleaned ? cleaned : undefined
 }
 
+/**
+ * Agent session lifecycle endpoints stay callable by older MCP builds
+ * (PROJ-164) so an orchestrator can still start, update, read and end its own
+ * session while responses continue advertising `x-projects-client-status:
+ * unsupported` and `x-projects-min-client-version`. Route auth and tenant
+ * scoping still run normally.
+ */
+const AGENT_SESSION_LIFECYCLE_PATH =
+  /^\/v1\/organizations\/[^/]+\/delivery\/agent-sessions(?:\/[^/]+(?:\/(?:update|end))?)?$/
+
 export type ClientCompatibilityOptions = {
   minVersion?: string
   minRevision?: string | null
@@ -77,8 +87,14 @@ export function clientCompatibility(
       minRevision
     )
     res.setHeader(CLIENT_STATUS_HEADER, result.status)
-    // Health stays readable so stale clients and `doctor` can diagnose themselves.
-    if (result.status !== 'unsupported' || req.path === '/health') return next()
+    // Health and agent-session lifecycle routes stay callable so stale clients
+    // can diagnose themselves and orchestrators can still start/manage a session.
+    if (
+      result.status !== 'unsupported' ||
+      req.path === '/health' ||
+      AGENT_SESSION_LIFECYCLE_PATH.test(req.path)
+    )
+      return next()
 
     const versionOutdated =
       version !== null && compareVersions(version, minVersion) < 0

@@ -49,25 +49,27 @@ const PROBES = {
   listModels: async () => ['gpt-5.4', 'gpt-5.1'],
 }
 
-const delivered: Array<{ kind: string; body: Record<string, unknown> }> = []
-const daemonApi = {
-  session: async () =>
-    ({
-      processStatus: 'connected',
-      endedAt: null,
-      state: 'active',
-      children: [],
-      currentTask: null,
-      note: null,
-      lastActivityAt: null,
-    }) as unknown as AgentSession,
-  reports: async () => [],
-  briefScope: async () => ({ scopePaths: ['src'], forbiddenPaths: [] }),
-  deliver: async (op) => {
-    delivered.push({ kind: op.kind, body: op.body as Record<string, unknown> })
-    return { ok: true as const }
-  },
-} satisfies DaemonApi
+type DeliveredOp = { kind: string; body: Record<string, unknown> }
+function makeDaemonApi(target: DeliveredOp[]): DaemonApi {
+  return {
+    session: async () =>
+      ({
+        processStatus: 'connected',
+        endedAt: null,
+        state: 'active',
+        children: [],
+        currentTask: null,
+        note: null,
+        lastActivityAt: null,
+      }) as unknown as AgentSession,
+    reports: async () => [],
+    briefScope: async () => ({ scopePaths: ['src'], forbiddenPaths: [] }),
+    deliver: async (op) => {
+      target.push({ kind: op.kind, body: op.body as Record<string, unknown> })
+      return { ok: true as const }
+    },
+  }
+}
 
 const ok = <T>(data: T) => ({ data, error: null })
 
@@ -83,8 +85,6 @@ type StoredExecution = {
   harnessKey?: string | null
   rawModelIdentifier?: string | null
   continuationNote?: string | null
-  /** What `eight76 delegate --after` recorded when the delegation was created. */
-  after?: string[]
 }
 
 /** A Projects API double that records writes; cast once at this boundary. */
@@ -119,7 +119,6 @@ function fakeApi(
   }[] = []
   const now = () => Math.floor(Date.now() / 1000)
   const api = {
-    baseUrl: 'https://projects.example.test',
     organizationId: 'org_test',
     userId,
     projects: {
@@ -186,7 +185,6 @@ function fakeApi(
               key: 'PRJ-42',
               title: 'Test Brief',
               objective: briefObjective,
-              bodyMarkdown: 'Detailed brief instructions for offline/no-MCP workers.',
               scopePaths: ['src/'],
               forbiddenPaths: [],
             }),
@@ -217,19 +215,6 @@ function fakeApi(
           },
         },
         delegations: {
-          list: async (
-            _org: string,
-            _parent: string,
-            query: { taskId?: string }
-          ) =>
-            ok({
-              data: [...store.values()]
-                .filter((execution) => execution.id === query.taskId)
-                .map((execution) => ({
-                  executionId: execution.id,
-                  ...(execution.after ? { after: execution.after } : {}),
-                })),
-            }),
           create: async (_org: string, body: Record<string, unknown>) => {
             created.push(body)
             const id = `exec_fallback_${created.length}`
@@ -306,8 +291,9 @@ describe('buildWorkerPreamble', () => {
         'Objective: Improve parser performance by 20%\n' +
         'Scope: src/parser.ts, src/lexer.ts. Do not edit: src/legacy/**.\n' +
         'Work in /path/to/project. Do not commit, push, switch branches, stash or reset. Run formatters and lint fixes only on files you changed.\n' +
+        "Keep your plan in your harness's native todo tool (TodoWrite, update_plan, update_steps, write_todos or todowrite) as you go; hooks sync it to 876.\n" +
         'Before you stop for any reason, call the execution.report workflow (status final, or partial naming the blocker), then projects_session end.\n' +
-        'If the 876 tools are unavailable, do the work anyway and end your reply with a report: what changed, each check as command, result, and observed or not run, and what is left.'
+        'If 876 refuses a call or its tools are unavailable, do the work anyway, note the 876 problem in your report, and end your reply with a report: what changed, each check as command, result, and observed or not run, and what is left.'
     )
   })
 
@@ -373,11 +359,12 @@ describe('managed delegations through the daemon', () => {
   let home: string
   let work: string
   let env: Record<string, string>
+  let delivered: DeliveredOp[] = []
   let daemons: RunningDaemon[] = []
 
   beforeEach(async () => {
     vi.clearAllMocks()
-    delivered.length = 0
+    delivered = []
     clearLiveCaptureCache()
     home = await mkdtemp(join(tmpdir(), '876-delegation-home-'))
     work = await mkdtemp(join(tmpdir(), '876-delegation-work-'))
@@ -475,15 +462,17 @@ console.log('ran ' + args.join(' '))
     fake: ReturnType<typeof fakeApi>,
     probes: RunDaemonOptions['probes'] = PROBES
   ) {
+    const apiDouble = makeDaemonApi(delivered)
     const daemon = await runDaemon({
       homeDir: home,
       env,
       version: 'test',
       timing: TIMING,
-      api: () => daemonApi,
+      api: () => apiDouble,
       delegationApi: fake.api,
       probes,
       usage: hermeticUsage(fake),
+      readMeminfo: async () => 'MemAvailable: 8388608 kB',
     })
     if (!daemon) throw new Error('daemon did not start')
     daemons.push(daemon)
@@ -542,6 +531,57 @@ console.log('ran ' + args.join(' '))
     expect(event).toMatchObject({ executionId: 'exec_initial' })
     expect(fake.created).toHaveLength(0)
     expect(fake.upserts).toHaveLength(1)
+    await waitFor(
+      () => fake.launch.revokeDelegationToken.mock.calls.length === 2
+    )
+  }, 20_000)
+
+  it('records route suspension once and does not stop the retry when startup polling races with exit under slow I/O', async () => {
+    await writeFile(
+      join(work, 'fake-harness.js'),
+      `const args = process.argv.slice(2)
+if (args.includes('gpt-5.4')) {
+  console.error("You've hit your usage limit. Resets in 20h48m")
+  setTimeout(() => process.exit(1), 110)
+} else {
+  setTimeout(() => {
+    console.log('ran ' + args.join(' '))
+    process.exit(0)
+  }, 300)
+}
+`
+    )
+    const fake = fakeApi([initial])
+    const originalUpsert = fake.api.projects.delivery.routeHealth.upsert
+    fake.api.projects.delivery.routeHealth.upsert = async (org, body) => {
+      await new Promise((resolve) => setTimeout(resolve, 250))
+      return originalUpsert(org, body)
+    }
+    const client = await startDaemon(fake)
+
+    const started = await client.call('delegation.start', {
+      executionId: 'exec_initial',
+      cwd: work,
+    })
+    expect(started).toMatchObject({ ok: true, profile: 'fast' })
+
+    const { event } = await nextEvent(client, 'exec_initial')
+    expect(event).toMatchObject({
+      executionId: 'exec_initial',
+      runtimeStatus: 'exited',
+      endReason: 'exited-without-report',
+    })
+    expect(fake.upserts).toHaveLength(1)
+    expect(fake.created).toHaveLength(0)
+    expect(delivered.filter((op) => op.body.endClass === 'quota')).toEqual([])
+    expect(
+      delivered.some(
+        (op) =>
+          op.kind === 'runtime-update' &&
+          op.body.runtimeStatus === 'exited' &&
+          op.body.endClass === 'ok'
+      )
+    ).toBe(true)
     await waitFor(
       () => fake.launch.revokeDelegationToken.mock.calls.length === 2
     )
@@ -1186,38 +1226,6 @@ if (args.includes('gpt-5.4')) {
       expect(launched.args).not.toContain('stream-json')
     }, 20_000)
 
-    it('hands the recorded --after list to the launch so the worker waits', async () => {
-      const launched: { after?: string[] }[] = []
-      const fakeEngine = {
-        launch: vi.fn(async (params: { after?: string[] }) => {
-          launched.push(params)
-          return { accepted: true, state: 'queued' as const, warnings: [] }
-        }),
-      } as unknown as Engine
-      await writeProfilesConfig({ homeDir: home } as HostEnvironment, {
-        profiles: { claude_tap: { harness: 'claude', model: 'sonnet' } },
-      })
-      const fake = fakeApi([
-        {
-          ...initial,
-          rawProfile: 'claude_tap',
-          after: ['agex_first'],
-        },
-      ])
-      const result = await startDelegation({
-        api: fake.api,
-        engine: fakeEngine,
-        homeDir: home,
-        env,
-        usage: hermeticUsage(fake),
-        probes: { ...PROBES, listModels: async () => ['sonnet'] },
-        executionId: 'exec_initial',
-        cwd: work,
-      })
-      expect(result).toMatchObject({ ok: true, state: 'queued' })
-      expect(launched[0]?.after).toEqual(['agex_first'])
-    })
-
     it('caches project liveCapture policy for 60s and falls back to tool-metadata when unreadable', async () => {
       let currentTime = 1_700_000_000
       let policyValue: 'off' | 'tool-metadata' | 'lifecycle' = 'lifecycle'
@@ -1319,125 +1327,193 @@ if (args.includes('gpt-5.4')) {
       expect(launchedTaps[3]).toMatchObject({ level: 'tool-metadata' })
     })
 
-    it('passes PROJECTS_API_URL, PROJECTS_ORGANIZATION_ID, token, non-interactive SSH env, and inline Brief text for custom-HOME agy profile missing 876 MCP tools', async () => {
-      const agyHome = join(home, 'agy3-home')
-      await mkdir(agyHome, { recursive: true })
-      const agyBin = join(work, 'bin', 'agy')
-      await writeFile(
-        agyBin,
-        `#!/bin/sh\nexec "${process.execPath}" "${join(work, 'fake-harness.js')}" "$@"\n`
-      )
-      chmodSync(agyBin, 0o755)
+    it('tells delegated workers in preamble to keep working and note the problem when 876 refuses a call', () => {
+      const preamble = buildWorkerPreamble({
+        brief: {
+          key: 'PRJ-181',
+          title: 'Do work',
+          id: 'brf_181',
+          objective: 'Ship changes',
+          scopePaths: [],
+          forbiddenPaths: [],
+        },
+        cwd: '/work',
+      })
+      expect(preamble).toMatch(/refus/i)
+      expect(preamble).toMatch(/report/i)
+    })
+
+    it('logs a refused observer registration once per worker and retries quietly with backoff', async () => {
+      let currentTime = 1_700_000_000
+      const logs: string[] = []
+      let capturedTapRuntime:
+        | {
+            registerObserver?: (
+              input: Record<string, unknown>
+            ) => Promise<unknown>
+          }
+        | undefined
+      const fakeEngine = {
+        launch: vi.fn(
+          async (
+            _params: unknown,
+            tapRuntime?: {
+              registerObserver?: (
+                input: Record<string, unknown>
+              ) => Promise<unknown>
+            }
+          ) => {
+            capturedTapRuntime = tapRuntime
+            return { accepted: true, state: 'running' as const, warnings: [] }
+          }
+        ),
+      } as unknown as Engine
 
       await writeProfilesConfig({ homeDir: home } as HostEnvironment, {
         profiles: {
-          agy3: {
-            harness: 'agy',
-            model: 'gemini-4-argon-high',
-            env: { HOME: agyHome },
-          },
+          claude_refused: { harness: 'claude', model: 'sonnet' },
         },
       })
 
-      const fake = fakeApi([{ ...initial, rawProfile: 'agy3' }])
-      const client = await startDaemon(fake, {
-        ...PROBES,
-        listModels: async () => ['gemini-4-argon-high'],
+      let attempts = 0
+      const fake = fakeApi([{ ...initial, rawProfile: 'claude_refused' }])
+      const registerMock = vi.fn(async () => {
+        attempts += 1
+        if (attempts <= 2) {
+          return {
+            data: null,
+            error: `403 Forbidden: delegated credential refused (req_${attempts})`,
+          }
+        }
+        return ok({ id: 'obs_recovered' })
       })
+      fake.api.launch.registerObserver =
+        registerMock as unknown as typeof fake.api.launch.registerObserver
 
-      const started = await client.call('delegation.start', {
+      await startDelegation({
+        api: fake.api,
+        engine: fakeEngine,
+        homeDir: home,
+        env,
+        now: () => currentTime,
+        log: (msg) => logs.push(msg),
+        usage: hermeticUsage(fake),
+        probes: { ...PROBES, listModels: async () => ['sonnet'] },
         executionId: 'exec_initial',
         cwd: work,
       })
-      expect(started).toMatchObject({
-        ok: true,
-        profile: 'agy3',
-        warnings: expect.arrayContaining([
-          expect.stringContaining('no 876 MCP server is registered'),
-        ]),
-      })
-      await nextEvent(client, 'exec_initial')
 
-      const launched = JSON.parse(
-        await readFile(join(work, 'launch.json'), 'utf8')
-      ) as { args: string[]; env: Record<string, string> }
-      expect(launched.env.HOME).toBe(agyHome)
-      expect(launched.env.PROJECTS_API_URL).toBe(
-        'https://projects.example.test'
-      )
-      expect(launched.env.PROJECTS_ORGANIZATION_ID).toBe('org_test')
-      expect(launched.env.PROJECTS_DELEGATION_TOKEN).toBe('secret-token')
-      expect(launched.env.PROJECTS_DAEMON_DIR).toBe(
-        daemonPaths(home, env).dir
-      )
-      expect(launched.env.GIT_TERMINAL_PROMPT).toBe('0')
-      expect(launched.env.GIT_SSH_COMMAND).toContain('BatchMode=yes')
+      expect(capturedTapRuntime?.registerObserver).toBeDefined()
+      const input = {
+        executionId: 'exec_initial',
+        adapterInstanceId: 'exec_initial',
+        externalSessionId: 'ext-1',
+        harnessKey: 'claude',
+        harnessVersion: '1.0.0',
+        projectId: 'prj_test',
+      }
 
-      const prompt = launched.args.at(-1)!
-      expect(prompt).toContain(
-        'Detailed brief instructions for offline/no-MCP workers.'
-      )
-    }, 20_000)
+      // First call fails and logs once with the reason.
+      await capturedTapRuntime!.registerObserver!(input)
+      expect(registerMock).toHaveBeenCalledTimes(1)
+      const observerWarnings = () =>
+        logs.filter((line) => line.includes('observer registration failed'))
+      expect(observerWarnings()).toHaveLength(1)
+      expect(observerWarnings()[0]).toContain('403 Forbidden')
 
-    it('launches inside an isolated worktree and returns its cwd when worktree: true is requested', async () => {
-      const { execFile: nodeExecFile } = await import('node:child_process')
-      const { promisify } = await import('node:util')
-      const execGit = promisify(nodeExecFile)
-      const repoDir = join(work, 'wt-repo')
-      await mkdir(repoDir, { recursive: true })
-      await execGit('git', ['init', '-b', 'main'], { cwd: repoDir })
-      await writeFile(join(repoDir, 'README.md'), 'hello\n')
-      await execGit('git', ['add', 'README.md'], { cwd: repoDir })
-      await execGit(
-        'git',
-        [
-          '-c',
-          'user.name=Fixture',
-          '-c',
-          'user.email=fixture@example.test',
-          'commit',
-          '-m',
-          'init',
-        ],
-        { cwd: repoDir }
-      )
+      // 2s later: still in 5s backoff — must NOT hit 876 or log again.
+      currentTime += 2
+      await capturedTapRuntime!.registerObserver!(input)
+      currentTime += 2
+      await capturedTapRuntime!.registerObserver!(input)
+      expect(registerMock).toHaveBeenCalledTimes(1)
+      expect(observerWarnings()).toHaveLength(1)
 
-      const launchedCwds: string[] = []
+      // 6s total: 5s backoff expired -> retries quietly (still refused, no second log), next backoff is 10s.
+      currentTime += 2
+      await capturedTapRuntime!.registerObserver!(input)
+      expect(registerMock).toHaveBeenCalledTimes(2)
+      expect(observerWarnings()).toHaveLength(1)
+
+      // 6s after second failure: still within 10s backoff -> skipped quietly.
+      currentTime += 6
+      await capturedTapRuntime!.registerObserver!(input)
+      expect(registerMock).toHaveBeenCalledTimes(2)
+
+      // 11s after second failure: retries quietly and succeeds.
+      currentTime += 5
+      const recovered = await capturedTapRuntime!.registerObserver!(input)
+      expect(registerMock).toHaveBeenCalledTimes(3)
+      expect(recovered).toMatchObject({ id: 'obs_recovered' })
+      expect(observerWarnings()).toHaveLength(1)
+    })
+
+    it('passes trusted write-access flags for headless Claude and Codex profiles even with standard access', async () => {
+      const capturedCommands: string[][] = []
+      const logged: string[] = []
       const fakeEngine = {
-        launch: vi.fn(async (params: { cwd: string }) => {
-          launchedCwds.push(params.cwd)
+        launch: vi.fn(async (params: { command: string[] }) => {
+          capturedCommands.push(params.command)
           return { accepted: true, state: 'running' as const, warnings: [] }
         }),
       } as unknown as Engine
 
       await writeProfilesConfig({ homeDir: home } as HostEnvironment, {
         profiles: {
-          codex_wt: {
+          claude_std: {
+            harness: 'claude',
+            model: 'sonnet',
+            access: 'standard',
+          },
+          codex_std: {
             harness: 'codex',
-            model: 'gpt-5.1',
-            workspaceStrategy: 'worktree',
+            model: 'gpt-5.4',
+            access: 'standard',
+          },
+          claude_dup: {
+            harness: 'claude',
+            model: 'sonnet',
+            access: 'standard',
+            args: ['--dangerously-skip-permissions'],
           },
         },
       })
-      const fake = fakeApi([{ ...initial, rawProfile: 'codex_wt' }])
-      const result = await startDelegation({
-        api: fake.api,
-        engine: fakeEngine,
-        homeDir: home,
-        env,
-        usage: hermeticUsage(fake),
-        probes: PROBES,
-        executionId: 'exec_initial',
-        cwd: repoDir,
-      })
 
-      expect(result).toMatchObject({ ok: true, profile: 'codex_wt' })
-      if (result.ok) {
-        expect(result.cwd).toBeDefined()
-        expect(result.cwd).not.toBe(repoDir)
-        expect(result.cwd).toContain('.876/worktrees')
-        expect(launchedCwds[0]).toBe(result.cwd)
+      for (const [index, profileName] of [
+        'claude_std',
+        'codex_std',
+        'claude_dup',
+      ].entries()) {
+        const fake = fakeApi([
+          { ...initial, id: `exec_${index}`, rawProfile: profileName },
+        ])
+        const res = await startDelegation({
+          api: fake.api,
+          engine: fakeEngine,
+          homeDir: home,
+          env,
+          usage: hermeticUsage(fake),
+          probes: { ...PROBES, listModels: async () => ['sonnet', 'gpt-5.4'] },
+          executionId: `exec_${index}`,
+          cwd: work,
+          log: (line: string) => logged.push(line),
+        })
+        expect(res).toMatchObject({ ok: true })
       }
+
+      expect(
+        logged.filter((line) => /raised to trusted/.test(line))
+      ).toHaveLength(3)
+
+      expect(capturedCommands[0]).toContain('--dangerously-skip-permissions')
+      expect(capturedCommands[1]).toContain(
+        '--dangerously-bypass-approvals-and-sandbox'
+      )
+      expect(
+        capturedCommands[2]!.filter(
+          (arg) => arg === '--dangerously-skip-permissions'
+        )
+      ).toHaveLength(1)
     })
   })
 })

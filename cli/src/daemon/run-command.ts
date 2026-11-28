@@ -18,8 +18,12 @@ import {
 import { isProjectsApiUnavailable, type DelegationStatus } from '@876/projects'
 
 import type { HostEnvironment } from '../env.js'
-import type { HarnessId } from '../harness.js'
-import { forwardCodexMcpEnv } from '../harnesses/command.js'
+import { catalogHarnessKey, type HarnessId } from '../harness.js'
+import {
+  forwardCodexMcpEnv,
+  TRUSTED_ACCESS_FLAGS,
+} from '../harnesses/command.js'
+import { findBinary } from '../harnesses/shared.js'
 import {
   CHILD_SCOPED_VARS,
   MANAGED_TELEMETRY_VARS,
@@ -41,17 +45,14 @@ import {
   projectsRequestDeadline,
 } from './offline-executions.js'
 import { isValidModelToken } from '../model-token.js'
-import {
-  checkLocalProfileBeforeLaunch,
-  checkProfileMcpTools,
-} from './preflight.js'
+import { readProjectManifest } from '../project-manifest.js'
 import { readProfilesConfig, type LaunchProfileEntry } from './profiles.js'
-import { prepareIsolatedWorktree } from './worktree.js'
+import { resolveRunTitle } from './run-title.js'
 
 const execFileAsync = promisify(execFile)
 
 export const RUN_USAGE =
-  'Usage: eight76 run <profile>|--harness <h> --model <m> --name <name> [--cwd <dir>] [--worktree] [--brief <id>] [--allow-open-decisions] [--report <path>] [--parent <id>] [--max-runtime <ms>] [--attach] [--json] -- [prompt args]'
+  'Usage: eight76 run <profile>|--harness <h> --model <m> --name <name> [--title <text>] [--cwd <dir>] [--brief <id>] [--allow-open-decisions] [--report <path>] [--parent <id>] [--max-runtime <ms>] [--attach] [--json] -- [prompt args]'
 
 export type RunArgs = {
   profile?: string
@@ -59,8 +60,8 @@ export type RunArgs = {
   model?: string
   effort?: string
   name: string
+  title?: string
   cwd: string
-  worktree?: boolean
   brief?: string
   allowOpenDecisions?: boolean
   report?: string
@@ -75,10 +76,7 @@ export type TapProvenance = 'stream' | 'transcript' | 'process'
 
 const TRANSCRIPT_HARNESSES = new Set<string>(['claude', 'codex'])
 
-const TRUSTED_ACCESS_FLAGS: Partial<Record<HarnessId, string>> = {
-  claude: '--dangerously-skip-permissions',
-  codex: '--dangerously-bypass-approvals-and-sandbox',
-}
+export { TRUSTED_ACCESS_FLAGS }
 
 const HEADLESS_COMMAND_TOKENS = new Set([
   '-p',
@@ -94,6 +92,7 @@ const VALUE_FLAGS = [
   '--model',
   '--effort',
   '--name',
+  '--title',
   '--cwd',
   '--brief',
   '--report',
@@ -113,7 +112,6 @@ export function parseRunArgs(
   const attach = flags.includes('--attach')
   const json = flags.includes('--json')
   const allowOpenDecisions = flags.includes('--allow-open-decisions')
-  const worktree = flags.includes('--worktree')
   const values: Record<string, string> = {}
   const positional: string[] = []
   for (let index = 0; index < flags.length; index++) {
@@ -121,8 +119,7 @@ export function parseRunArgs(
     if (
       flag === '--json' ||
       flag === '--attach' ||
-      flag === '--allow-open-decisions' ||
-      flag === '--worktree'
+      flag === '--allow-open-decisions'
     )
       continue
     if ((VALUE_FLAGS as readonly string[]).includes(flag)) {
@@ -162,8 +159,8 @@ export function parseRunArgs(
     ...(values['--model'] ? { model: values['--model'] } : {}),
     ...(values['--effort'] ? { effort: values['--effort'] } : {}),
     name: values['--name'],
+    ...(values['--title']?.trim() ? { title: values['--title'].trim() } : {}),
     cwd: resolve(cwd, values['--cwd'] ?? '.'),
-    ...(worktree ? { worktree: true } : {}),
     ...(values['--brief'] ? { brief: values['--brief'] } : {}),
     ...(allowOpenDecisions ? { allowOpenDecisions: true } : {}),
     ...(values['--report'] ? { report: values['--report'] } : {}),
@@ -471,9 +468,7 @@ async function resolveRunHarness(
 async function resolveAttachPrompt(
   args: RunArgs,
   api: DelegationApi,
-  briefId: string | undefined,
-  effectiveCwd: string,
-  includeBriefBody: boolean
+  briefId: string | undefined
 ): Promise<string | undefined> {
   if (args.prompt) return args.prompt
   if (!briefId) return undefined
@@ -482,7 +477,7 @@ async function resolveAttachPrompt(
     .catch(() => null)
   const brief = briefRes?.data
   if (!brief) {
-    return `Work on Brief ${briefId} in ${effectiveCwd}.${args.report ? ` Write your report to ${args.report}.` : ''}`
+    return `Work on Brief ${briefId} in ${args.cwd}.${args.report ? ` Write your report to ${args.report}.` : ''}`
   }
   const preamble = buildWorkerPreamble({
     brief: {
@@ -492,10 +487,8 @@ async function resolveAttachPrompt(
       objective: brief.objective,
       scopePaths: brief.scopePaths,
       forbiddenPaths: brief.forbiddenPaths,
-      bodyMarkdown: brief.bodyMarkdown,
     },
-    cwd: effectiveCwd,
-    includeBriefBody,
+    cwd: args.cwd,
   })
   return args.report
     ? `${preamble}\nWrite your report to ${args.report}.`
@@ -589,7 +582,6 @@ async function runDelegated(
       {
         executionId,
         cwd: args.cwd,
-        ...(args.worktree ? { worktree: true } : {}),
         ...(args.report ? { reportPath: args.report } : {}),
         ...(args.maxRuntimeMs ? { maxRuntimeMs: args.maxRuntimeMs } : {}),
       },
@@ -671,42 +663,14 @@ async function runAttached(
       return 1
     }
   }
-  let effectiveCwd = args.cwd
-  if (args.worktree || target.profile.workspaceStrategy === 'worktree') {
-    try {
-      const prepared = await prepareIsolatedWorktree({
-        repoCwd: args.cwd,
-        executionId,
-        homeDir: env.homeDir,
-        daemonDir: daemonPaths(env.homeDir, process.env).dir,
-        env: process.env,
-      })
-      effectiveCwd = prepared.cwd
-    } catch (error) {
-      const message = error instanceof Error ? error.message : String(error)
-      await markAttachFailed(api, executionId, parentExecutionId, message)
-      logError(out, args.json, executionId, message)
-      return 1
-    }
-  }
   const liveCapture = process.env.PROJECTS_LIVE_CAPTURE
-  const apiBaseUrl = api.baseUrl ?? process.env.PROJECTS_API_URL
-  const hasCustomHome = Boolean(
-    target.profile.env?.HOME &&
-      resolve(target.profile.env.HOME) !== resolve(env.homeDir)
-  )
   const injection: Record<string, string> = {
     PROJECTS_EXECUTION_ID: executionId,
     PROJECTS_PARENT_SESSION: parentExecutionId,
-    PROJECTS_ORGANIZATION_ID: api.organizationId,
-    ...(apiBaseUrl ? { PROJECTS_API_URL: apiBaseUrl } : {}),
     ...(created.runId ? { PROJECTS_RUN_ID: created.runId } : {}),
     ...(briefId ? { PROJECTS_BRIEF_ID: briefId } : {}),
     ...(token ? { PROJECTS_DELEGATION_TOKEN: token } : {}),
     ...(liveCapture ? { PROJECTS_LIVE_CAPTURE: liveCapture } : {}),
-    ...(hasCustomHome && !target.profile.env?.PROJECTS_DAEMON_DIR
-      ? { PROJECTS_DAEMON_DIR: daemonPaths(env.homeDir, process.env).dir }
-      : {}),
   }
   const childEnv = buildChildEnv(
     process.env,
@@ -718,23 +682,9 @@ async function runAttached(
     logError(out, args.json, executionId, childEnv.error)
     return 1
   }
-  const mcpTools = await checkProfileMcpTools(
-    target.profile,
-    effectiveCwd,
-    env
-  )
-  if (mcpTools.warning && !args.json) {
-    out.log(mcpTools.warning)
-  }
   const sessionUuid =
     target.harness === 'claude' ? (deps.sessionId ?? randomUUID)() : undefined
-  const initialPrompt = await resolveAttachPrompt(
-    args,
-    api,
-    briefId,
-    effectiveCwd,
-    mcpTools.status === 'missing' || mcpTools.status === 'broken'
-  )
+  const initialPrompt = await resolveAttachPrompt(args, api, briefId)
   const command = buildInteractiveHarnessCommand({
     harness: target.harness,
     model: target.profile.model,
@@ -776,7 +726,7 @@ async function runAttached(
   try {
     launched = await (deps.startTmux ?? startTmuxSession)({
       name: args.name,
-      cwd: effectiveCwd,
+      cwd: args.cwd,
       command,
       env: childEnv.env,
       setEnv,
@@ -822,6 +772,7 @@ async function runAttached(
       pid: launched.pid,
       pidStartTime: startTime,
       ...(account ? { account } : {}),
+      harness: catalogHarnessKey(target.harness),
       model: target.profile.model,
       ...(resolvedMachineId ? { machineId: resolvedMachineId } : {}),
       metadata: {
@@ -839,7 +790,7 @@ async function runAttached(
       executionId,
       parentExecutionId,
       nativeRef: sessionUuid ? `claude-code:${sessionUuid}` : '',
-      cwd: effectiveCwd,
+      cwd: args.cwd,
       ...(briefId ? { briefId } : {}),
     })
   } catch (error) {
@@ -876,6 +827,71 @@ async function runAttached(
   return 0
 }
 
+async function createParentOrchestratorExecution(
+  api: DelegationApi,
+  args: RunArgs,
+  title: string | undefined
+): Promise<{ executionId: string | null } | { outage: string }> {
+  const startSession = api.projects?.agentSessions?.start
+  if (typeof startSession !== 'function') return { executionId: null }
+
+  let projectId: string | undefined
+  let projectKey: string | undefined
+  let issueKey: string | undefined
+
+  if (args.brief && api.projects?.delivery?.briefs?.retrieve) {
+    const briefRes = await api.projects.delivery.briefs
+      .retrieve(api.organizationId, args.brief, projectsRequestDeadline())
+      .catch(() => null)
+    if (briefRes?.error && isProjectsApiUnavailable(briefRes.error)) {
+      return { outage: briefRes.error.message }
+    }
+    const runId = briefRes?.data?.runId
+    if (runId && api.projects?.delivery?.runs?.retrieve) {
+      const runRes = await api.projects.delivery.runs
+        .retrieve(api.organizationId, runId, projectsRequestDeadline())
+        .catch(() => null)
+      if (runRes?.error && isProjectsApiUnavailable(runRes.error)) {
+        return { outage: runRes.error.message }
+      }
+      if (runRes?.data) {
+        projectId = runRes.data.projectId
+        issueKey = runRes.data.issueId
+      }
+    }
+  }
+
+  if (!projectId && !issueKey) {
+    const manifest = readProjectManifest(args.cwd)
+    if (manifest.status === 'ok') {
+      projectKey = manifest.manifest.project
+    }
+  }
+
+  if (!projectId && !projectKey && !issueKey) return { executionId: null }
+
+  const started = await startSession(
+    api.organizationId,
+    {
+      title: (title ?? args.name).slice(0, 200),
+      stage: 'implementing',
+      ...(projectId ? { projectId } : {}),
+      ...(!projectId && projectKey ? { projectKey } : {}),
+      ...(issueKey ? { issueKey } : {}),
+      identity: { role: 'orchestrator', source: 'reported' },
+    },
+    projectsRequestDeadline()
+  ).catch(() => null)
+  if (!started) return { executionId: null }
+  if (started.error) {
+    if (isProjectsApiUnavailable(started.error)) {
+      return { outage: started.error.message }
+    }
+    return { executionId: null }
+  }
+  return { executionId: started.data.session.id }
+}
+
 /**
  * `eight76 run`: creates the Execution for a worker and hands it to the local
  * daemon, which runs preflight, spawns it in its own process group, records
@@ -901,7 +917,7 @@ export async function commandRun(
     out.log('No credentials: run eight76 login or connect first.')
     return 1
   }
-  const parentExecutionId =
+  let parentExecutionId =
     args.parent ??
     (await (
       deps.parentExecutionId ?? (() => resolveCallingExecutionId(env.homeDir))
@@ -914,11 +930,14 @@ export async function commandRun(
         model: args.model!,
         ...(args.effort ? { effort: args.effort } : {}),
       }
+  // `--name` is the tmux/internal name; the title people read comes from the
+  // Brief, `--title` or the heading of the file the prompt names.
+  const title = await resolveRunTitle(args)
   const request = {
-    title: args.name,
+    ...(title ? { title } : {}),
     ...(args.brief
       ? { briefId: args.brief }
-      : { task: args.prompt || `Interactive session: ${args.name}` }),
+      : { task: args.prompt || 'Interactive session' }),
     ...(args.allowOpenDecisions ? { allowOpenDecisions: true } : {}),
     target,
   }
@@ -930,7 +949,6 @@ export async function commandRun(
       outage,
       parentExecutionId,
       cwd: args.cwd,
-      worktree: args.worktree,
       request: {
         ...request,
         target: { ...target, ...(args.effort ? { effort: args.effort } : {}) },
@@ -983,6 +1001,16 @@ export async function commandRun(
         : {}),
     })
   if (!parentExecutionId) {
+    const autoParent = await createParentOrchestratorExecution(api, args, title)
+    if ('outage' in autoParent) return offline(autoParent.outage)
+    if (autoParent.executionId) {
+      parentExecutionId = autoParent.executionId
+      if (!args.json) {
+        out.log(`Created parent orchestrator session ${parentExecutionId}.`)
+      }
+    }
+  }
+  if (!parentExecutionId) {
     const outage = await probeDelegationOutage(api)
     if (outage) return offline(outage.message)
     out.log(
@@ -1004,43 +1032,27 @@ export async function commandRun(
         out.log(check.message ?? 'Preflight failed.')
         return 1
       }
-    } else {
-      const profileCheck = await checkLocalProfileBeforeLaunch({
-        env,
-        cwd: args.cwd,
-        profiles: { [resolved.profileName]: resolved.profile },
-        target: { profile: resolved.profileName },
-        checkBinary: !deps.startTmux && Boolean(env.pathDirs?.length),
-        checkAuth: !deps.startTmux,
-      })
-      if (!profileCheck.ok) {
-        out.log(profileCheck.message ?? 'Preflight failed.')
+    } else if (!deps.startTmux) {
+      const dirOk = await stat(args.cwd).then(
+        (info) => info.isDirectory(),
+        () => false
+      )
+      if (!dirOk) {
+        out.log(`Working directory does not exist: ${args.cwd}`)
         return 1
       }
-      if (!deps.startTmux) {
-        const dirOk = await stat(args.cwd).then(
-          (info) => info.isDirectory(),
-          () => false
+      if (env.pathDirs?.length) {
+        const binary = await findBinary(
+          env,
+          HARNESS_LAUNCH_PROFILES[resolved.harness].binaries
         )
-        if (!dirOk) {
-          out.log(`Working directory does not exist: ${args.cwd}`)
+        if (!binary) {
+          out.log(
+            `Harness binary not found for ${resolved.harness}: ${HARNESS_LAUNCH_PROFILES[resolved.harness].binaries.join(', ')}`
+          )
           return 1
         }
       }
-    }
-  } else {
-    const profiles = await loadProfiles(env, deps)
-    const profileCheck = await checkLocalProfileBeforeLaunch({
-      env,
-      cwd: args.cwd,
-      profiles,
-      target,
-      checkBinary: !deps.client,
-      checkAuth: !deps.client,
-    })
-    if (!profileCheck.ok) {
-      out.log(profileCheck.message ?? 'Preflight failed.')
-      return 1
     }
   }
   const created = await api.projects.delivery.delegations.create(

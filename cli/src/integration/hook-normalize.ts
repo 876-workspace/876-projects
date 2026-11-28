@@ -307,6 +307,8 @@ export const NATIVE_TODO_TOOLS = [
   'update_plan',
   'write_todos',
   'todowrite',
+  // Antigravity (agy): its native checklist tool, `{ steps: [{ title, status }] }`.
+  'update_steps',
 ]
 
 const STATUS: Record<string, TodoStatus> = {
@@ -320,6 +322,7 @@ const STATUS: Record<string, TodoStatus> = {
   cancelled: 'skipped',
   canceled: 'skipped',
   skipped: 'skipped',
+  failed: 'skipped',
 }
 
 /** Map a native todo tool call to `{title,status}`; null if not a todo tool. */
@@ -330,7 +333,9 @@ export function mapNativeTodos(
   const bare = toolName.split(/__|\./).pop() ?? toolName
   if (!NATIVE_TODO_TOOLS.includes(bare)) return null
   const input = rec(toolInput)
-  const list = [input.todos, input.plan, input.items].find(Array.isArray) as
+  const list = [input.todos, input.plan, input.items, input.steps].find(
+    Array.isArray
+  ) as
     unknown[] | undefined
   if (!list) return null
   const out: MappedTodo[] = []

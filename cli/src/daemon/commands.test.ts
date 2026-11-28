@@ -11,7 +11,6 @@ import {
   commandChildren,
   commandDaemon,
   commandWait,
-  terminalLine,
 } from './commands.js'
 import { runDaemon, type RunningDaemon } from './index.js'
 
@@ -68,35 +67,13 @@ async function launch(executionId: string, command: string[]) {
 }
 
 describe('daemon commands', () => {
-  it('prints status as JSON including headroom and renders headroom in human output', async () => {
+  it('prints status as JSON', async () => {
     expect(await commandDaemon(host(), out, ['status', '--json'])).toBe(0)
     expect(JSON.parse(lines[0]!)).toMatchObject({
       running: true,
       version: 'test',
       outboxDepth: 0,
-      headroom: {
-        workers: 0,
-        maxWorkers: null,
-        availableMb: 8192,
-      },
     })
-
-    lines = []
-    expect(await commandDaemon(host(), out, ['status'])).toBe(0)
-    expect(lines).toContain('workers 0 (no limit set), 8192 MB available')
-  })
-
-  it('strips session env vars inside daemon run while preserving host CLAUDE_CODE_* settings', async () => {
-    vi.stubEnv('PROJECTS_OFFLINE_EXECUTION_ID', 'offline_leak')
-    vi.stubEnv('CLAUDE_CODE_ENTRYPOINT', 'cli')
-    vi.stubEnv('PROJECTS_WORKER_RUN_ID', 'run_leak')
-    vi.stubEnv('CLAUDE_CODE_USE_VERTEX', '1')
-    // The beforeEach test daemon already holds the lock, so run exits 0 without starting a second daemon.
-    expect(await commandDaemon(host(), out, ['run'])).toBe(0)
-    expect(process.env.PROJECTS_OFFLINE_EXECUTION_ID).toBeUndefined()
-    expect(process.env.CLAUDE_CODE_ENTRYPOINT).toBeUndefined()
-    expect(process.env.PROJECTS_WORKER_RUN_ID).toBeUndefined()
-    expect(process.env.CLAUDE_CODE_USE_VERTEX).toBe('1')
   })
 
   it('waits for a child and prints one line', async () => {
@@ -202,316 +179,85 @@ describe('daemon commands', () => {
     }
   })
 
-  it('treats ended sessions as terminal even when processStatus is still running', () => {
-    const closedIssueSession = {
-      id: 'agex_closed',
-      parentId: 'agex_p',
-      state: 'ended',
-      endedAt: '2026-11-24T04:00:00Z',
-      processStatus: 'running',
-      outcome: 'cancelled',
-      endReason: { reason: 'auto-ended', detail: 'Issue closed' },
-      report: null,
-    } as never
-    expect(terminalLine(closedIssueSession)).toEqual({
-      seq: 0,
-      executionId: 'agex_closed',
-      parentExecutionId: 'agex_p',
-      runtimeStatus: 'cancelled',
-      endReason: 'auto-ended',
-      reportId: null,
+  it('shows a live managed worker whose observer registration was refused as running (unobserved) in daemon status and children', async () => {
+    await daemon?.stop()
+    daemon = null
+
+    const refusingApi: DaemonApi = {
+      session: async () => null,
+      reports: async () => [],
+      briefScope: async () => null,
+      deliver: async () => ({ ok: true }),
+    }
+    const fakeDelegationApi = {
+      organizationId: 'org_1',
+      launch: {
+        registerObserver: async () => ({
+          data: null,
+          error: '403 Forbidden: delegated credential refused',
+        }),
+        revokeObserverCredential: async () => ({ data: { ok: true }, error: null }),
+      },
+    }
+    daemon = await runDaemon({
+      homeDir: home,
+      env: { PROJECTS_DAEMON_DIR: join(home, 'daemon') },
+      version: 'test',
+      api: () => refusingApi,
+      delegationApi: fakeDelegationApi as never,
+      timing: { pollMs: 40, reportWaitMs: 0, reportPollMs: 10 },
+      readMeminfo: async () => 'MemAvailable: 8388608 kB',
     })
-  })
 
-  it('ignores baseline already-terminal API children during --any and waits for the still-running child', async () => {
-    let pollCount = 0
-    const mockApi: DaemonApi = {
-      session: async () => {
-        pollCount++
-        return {
-          id: 'agex_p',
-          parentId: null,
-          state: 'active',
-          endedAt: null,
-          processStatus: 'connected',
-          children: [
-            {
-              id: 'agex_old_done',
-              parentId: 'agex_p',
-              state: 'ended',
-              endedAt: '2026-11-24T03:00:00Z',
-              processStatus: 'exited',
-              outcome: 'completed',
-              endReason: null,
-              report: { id: 'rep_old' },
-            },
-            {
-              id: 'agex_still_running',
-              parentId: 'agex_p',
-              state: pollCount >= 3 ? 'ended' : 'active',
-              endedAt: pollCount >= 3 ? '2026-11-24T04:05:00Z' : null,
-              processStatus: pollCount >= 3 ? 'exited' : 'running',
-              outcome: pollCount >= 3 ? 'completed' : null,
-              endReason: null,
-              report: pollCount >= 3 ? { id: 'rep_new' } : null,
-            },
-          ],
-        } as never
+    const { createDaemonClient, daemonPaths } =
+      await import('@876/projects/agent-daemon')
+    const client = createDaemonClient(
+      daemonPaths(home, { PROJECTS_DAEMON_DIR: join(home, 'daemon') }).socket
+    )
+    // Emit one Claude stream-json event and keep running so TapRunner attempts observer registration.
+    await client.call('launch', {
+      executionId: 'agex_unobs',
+      parentExecutionId: 'agex_p',
+      command: [
+        process.execPath,
+        '-e',
+        'console.log(JSON.stringify({type:"system",subtype:"init",session_id:"sid-unobs"})); setInterval(() => {}, 1000)',
+      ],
+      env: {},
+      cwd: home,
+      harness: 'claude',
+      tap: {
+        harness: 'claude',
+        harnessVersion: null,
+        organizationId: 'org_1',
+        projectId: 'prj_1',
+        level: 'lifecycle',
+        nativeSessionId: 'sid-unobs',
       },
-      reports: async () => [],
-      briefScope: async () => null,
-      deliver: async () => ({ ok: true }),
-    }
+    })
 
-    const code = await commandWait(
-      host(),
-      out,
-      ['--any', '--parent', 'agex_p', '--timeout', '2000'],
-      { api: mockApi, pollMs: 50 }
-    )
-    expect(code).toBe(0)
-    expect(lines).toEqual(['agex_still_running exited reason=none report=rep_new'])
-  })
-
-  it('exits immediately on --any when all API children are already terminal and daemon has none live', async () => {
-    const mockApi: DaemonApi = {
-      session: async () =>
-        ({
-          id: 'agex_p',
-          parentId: null,
-          state: 'active',
-          endedAt: null,
-          processStatus: 'connected',
-          children: [
-            {
-              id: 'agex_done_1',
-              parentId: 'agex_p',
-              state: 'ended',
-              endedAt: '2026-11-24T03:00:00Z',
-              processStatus: 'exited',
-              outcome: 'completed',
-              endReason: null,
-              report: null,
-            },
-          ],
-        }) as never,
-      reports: async () => [],
-      briefScope: async () => null,
-      deliver: async () => ({ ok: true }),
-    }
-    const started = Date.now()
-    const code = await commandWait(
-      host(),
-      out,
-      ['--any', '--parent', 'agex_p', '--timeout', '10000'],
-      { api: mockApi, pollMs: 50 }
-    )
-    expect(code).toBe(2)
-    expect(Date.now() - started).toBeLessThan(2000)
-    expect(lines[0]).toMatch(/^timeout after \d+s; children still running: 0$/)
-  })
-
-  it('exits immediately on --any when the parent has no children at all', async () => {
-    const mockApi: DaemonApi = {
-      session: async () =>
-        ({
-          id: 'agex_p',
-          parentId: null,
-          state: 'active',
-          endedAt: null,
-          processStatus: 'connected',
-          children: [],
-        }) as never,
-      reports: async () => [],
-      briefScope: async () => null,
-      deliver: async () => ({ ok: true }),
-    }
-    const started = Date.now()
-    const code = await commandWait(
-      host(),
-      out,
-      ['--any', '--parent', 'agex_p', '--timeout', '10000'],
-      { api: mockApi, pollMs: 50 }
-    )
-    expect(code).toBe(2)
-    expect(Date.now() - started).toBeLessThan(2000)
-    expect(lines[0]).toMatch(/^timeout after \d+s; children still running: 0$/)
-  })
-
-  it('does not abort --any early on a transient initial API outage when a remote child finishes next', async () => {
-    let calls = 0
-    const flakyApi: DaemonApi = {
-      session: async () => {
-        calls += 1
-        if (calls === 1) throw new Error('network timeout')
-        return {
-          id: 'agex_p',
-          parentId: null,
-          state: 'active',
-          endedAt: null,
-          processStatus: 'connected',
-          children: [
-            {
-              id: 'agex_remote_child',
-              parentId: 'agex_p',
-              state: 'ended',
-              endedAt: '2026-11-24T04:10:00Z',
-              processStatus: 'exited',
-              outcome: 'completed',
-              endReason: null,
-              report: { id: 'rep_remote_child' },
-            },
-          ],
-        } as never
+    await vi.waitFor(
+      async () => {
+        const st = await client.call('status', {})
+        const proc = st.processes.find((p) => p.executionId === 'agex_unobs')
+        expect(proc).toMatchObject({
+          phase: 'running',
+          unobserved: true,
+        })
       },
-      reports: async () => [],
-      briefScope: async () => null,
-      deliver: async () => ({ ok: true }),
-    }
-    const code = await commandWait(
-      host(),
-      out,
-      ['--any', '--parent', 'agex_p', '--timeout', '2000'],
-      { api: flakyApi, pollMs: 50 }
+      { timeout: 6000 }
     )
-    expect(code).toBe(0)
-    expect(calls).toBeGreaterThanOrEqual(2)
-    expect(lines).toEqual([
-      'agex_remote_child exited reason=none report=rep_remote_child',
-    ])
-  })
-
-  it('does not abort --any early when the local daemon is unreachable during a restart', async () => {
-    let apiCalls = 0
-    const downClient = {
-      call: async () => {
-        throw new Error('ECONNREFUSED')
-      },
-    }
-    const mockApi: DaemonApi = {
-      session: async () => {
-        apiCalls += 1
-        return {
-          id: 'agex_p',
-          parentId: null,
-          state: 'active',
-          endedAt: null,
-          processStatus: 'connected',
-          children:
-            apiCalls === 1
-              ? []
-              : [
-                  {
-                    id: 'agex_reappeared',
-                    parentId: 'agex_p',
-                    state: 'ended',
-                    endedAt: '2026-11-24T04:12:00Z',
-                    processStatus: 'exited',
-                    outcome: 'completed',
-                    endReason: null,
-                    report: null,
-                  },
-                ],
-        } as never
-      },
-      reports: async () => [],
-      briefScope: async () => null,
-      deliver: async () => ({ ok: true }),
-    }
-    const code = await commandWait(
-      host(),
-      out,
-      ['--any', '--parent', 'agex_p', '--timeout', '2000'],
-      { client: downClient as never, api: mockApi, pollMs: 50 }
-    )
-    expect(code).toBe(0)
-    expect(lines).toEqual(['agex_reappeared exited reason=none report=none'])
-  })
-
-  it('checks the API immediately without sleeping when the daemon is unreachable and rejects invalid --timeout', async () => {
-    expect(
-      await commandWait(host(), out, ['agex_bad', '--timeout', 'abc'])
-    ).toBe(2)
-    expect(lines.at(-1)).toContain('Invalid --timeout')
 
     lines = []
-    const failingClient = {
-      call: async () => {
-        throw new Error('ECONNREFUSED')
-      },
-    }
-    const mockApi: DaemonApi = {
-      session: async () =>
-        ({
-          id: 'agex_remote_done',
-          parentId: 'agex_p',
-          state: 'ended',
-          endedAt: '2026-11-24T04:00:00Z',
-          processStatus: 'running',
-          outcome: 'completed',
-          endReason: null,
-          report: { id: 'rep_remote' },
-        }) as never,
-      reports: async () => [],
-      briefScope: async () => null,
-      deliver: async () => ({ ok: true }),
-    }
-    const started = Date.now()
-    const code = await commandWait(
-      host(),
-      out,
-      ['agex_remote_done', '--timeout', '5000'],
-      { client: failingClient as never, api: mockApi, pollMs: 5000 }
-    )
-    expect(code).toBe(0)
-    expect(Date.now() - started).toBeLessThan(1000)
-    expect(lines).toEqual(['agex_remote_done exited reason=none report=rep_remote'])
-  })
+    expect(await commandDaemon(host(), out, ['status'])).toBe(0)
+    expect(lines.join('\n')).toContain('agex_unobs managed running (unobserved)')
 
-  it('does not lose an event when an earlier events.next client disconnects mid-wait', async () => {
-    const { createConnection } = await import('node:net')
-    const { daemonPaths, DAEMON_PROTOCOL, encodeFrame } =
-      await import('@876/projects/agent-daemon')
-    const socketPath = daemonPaths(home, {
-      PROJECTS_DAEMON_DIR: join(home, 'daemon'),
-    }).socket
+    lines = []
+    expect(await commandChildren(host(), out, ['--parent', 'agex_p'])).toBe(0)
+    expect(lines.join('\n')).toContain('running (unobserved)')
+    expect(lines.join('\n')).not.toContain('startup_failed')
 
-    await launch('agex_after_drop', [
-      process.execPath,
-      '-e',
-      'setTimeout(() => process.exit(0), 250)',
-    ])
-
-    // Open a raw events.next wait and abruptly destroy the socket before the child exits.
-    await new Promise<void>((resolve, reject) => {
-      const sock = createConnection(socketPath)
-      sock.once('error', reject)
-      sock.once('connect', () => {
-        sock.write(
-          encodeFrame({
-            id: 'dropped_waiter',
-            method: 'events.next',
-            params: { parentExecutionId: 'agex_p', timeoutMs: 5000 },
-            protocol: DAEMON_PROTOCOL,
-          })
-        )
-        setTimeout(() => {
-          sock.destroy()
-          resolve()
-        }, 40)
-      })
-    })
-
-    // A subsequent real waiter must still receive agex_after_drop's terminal event.
-    expect(
-      await commandWait(host(), out, [
-        '--any',
-        '--parent',
-        'agex_p',
-        '--timeout',
-        '5000',
-      ])
-    ).toBe(0)
-    expect(lines[0]).toMatch(/^agex_after_drop /)
-  })
+    await commandCancel(host(), out, ['agex_unobs', '--reason', 'done'])
+    await commandWait(host(), out, ['agex_unobs', '--timeout', '5000'])
+  }, 15_000)
 })

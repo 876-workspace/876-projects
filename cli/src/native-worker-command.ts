@@ -8,7 +8,10 @@ import {
 import { listProfiles } from './daemon/profiles.js'
 import type { HostEnvironment } from './env.js'
 import type { HarnessId } from './harness.js'
-import { buildDelegatedHarnessCommand } from './harnesses/command.js'
+import {
+  buildDelegatedHarnessCommand,
+  headlessAccessFor,
+} from './harnesses/command.js'
 
 export type NativeWorkerTarget = {
   profile?: string
@@ -74,7 +77,10 @@ export async function buildNativeWorkerCommand(
       harness: spec.harness,
       model: spec.model,
       effort: spec.effort,
-      access: 'access' in spec && spec.access ? spec.access : 'standard',
+      access: headlessAccessFor(
+        spec.harness,
+        'access' in spec ? spec.access : undefined
+      ),
     },
     buildWorkerPreamble({
       brief: input.brief,

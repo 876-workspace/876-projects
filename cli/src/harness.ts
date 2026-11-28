@@ -1,7 +1,18 @@
 import type { HostEnvironment } from './env.js'
 
 export type { LaunchHarnessId as HarnessId } from '@876/projects/ai-catalog/seed'
-import type { LaunchHarnessId as HarnessId } from '@876/projects/ai-catalog/seed'
+import {
+  CATALOG_LAUNCH_IDS,
+  type LaunchHarnessId as HarnessId,
+} from '@876/projects/ai-catalog/seed'
+
+/** The catalog key of a launch harness id (`claude` is `claude-code`), else the id itself. */
+export function catalogHarnessKey(harness: string): string {
+  return (
+    Object.entries(CATALOG_LAUNCH_IDS).find(([, id]) => id === harness)?.[0] ??
+    harness
+  )
+}
 
 export type HarnessMcpState =
   'registered' | 'broken' | 'missing' | 'unreadable' | 'not-installed'

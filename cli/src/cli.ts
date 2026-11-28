@@ -30,6 +30,7 @@ import {
 } from './daemon/commands.js'
 import {
   addProfile,
+  checkMissingAccountWarning,
   launchProfileEntrySchema,
   readProfilesConfig,
   removeProfile,
@@ -398,7 +399,7 @@ function usage(out: CliOutput): number {
     '       eight76 delegate --task <text>|--brief <id> [--parent <id>] [--role] [--profile|--harness --model --effort] [--cwd] [--scope <glob>…] [--forbid <glob>…] [--after <id>…] [--allow-open-decisions] [--max-runtime <ms>] [--wait [--timeout <ms>]] [--install] [--json]'
   )
   out.log(
-    '       eight76 run <profile>|--harness <h> --model <m> --name <name> [--cwd <dir>] [--brief <id>] [--allow-open-decisions] [--report <path>] [--parent <id>] [--max-runtime <ms>] [--json] -- [prompt args]'
+    '       eight76 run <profile>|--harness <h> --model <m> --name <name> [--title <text>] [--cwd <dir>] [--brief <id>] [--allow-open-decisions] [--report <path>] [--parent <id>] [--max-runtime <ms>] [--json] -- [prompt args]'
   )
   out.log(
     '       eight76 run finalize --run <id> [--pr <url>] [--plan <folder>] [--remove-plan-folder] [--dry-run]'
@@ -704,6 +705,8 @@ export async function commandProfiles(
       if (isJson) {
         out.log(JSON.stringify(result, null, 2))
       } else {
+        const accountWarning = checkMissingAccountWarning(profile, env.homeDir)
+        if (accountWarning) out.log(accountWarning)
         if (result.ok) {
           out.log(`Profile "${name}": OK`)
           if (result.warning) out.log(`  ${result.warning}`)
@@ -739,6 +742,8 @@ export async function commandProfiles(
       results[pName] = res
       if (!res.ok) anyFailed = true
       if (!isJson) {
+        const accountWarning = checkMissingAccountWarning(pEntry, env.homeDir)
+        if (accountWarning) out.log(`Profile "${pName}": ${accountWarning}`)
         if (res.ok) {
           out.log(`Profile "${pName}": OK`)
           if (res.warning) out.log(`  ${res.warning}`)

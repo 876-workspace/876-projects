@@ -328,14 +328,16 @@ it('records each refusal on the Execution and escalates on the second', async ()
     metadata: { path: ['unitKey'], equals: 'endpoint:apps/api/fleet' },
   })
   expect(
-    tx.activityEvent.create.mock.calls.map(([args]) => args.data.eventType)
-  ).toEqual(['docs.unit-refused', 'docs.unit-refused', 'docs.unit-escalated'])
-  expect(
-    tx.activityEvent.create.mock.calls.every(
-      ([args]) =>
-        args.data.actorType === 'agent' && args.data.actorId === 'exec_1'
-    )
-  ).toBe(true)
+    tx.activityEvent.create.mock.calls.map(([args]) => ({
+      eventType: args.data.eventType,
+      actorType: args.data.actorType,
+      actorId: args.data.actorId,
+    }))
+  ).toEqual([
+    { eventType: 'docs.unit-refused', actorType: 'agent', actorId: 'exec_1' },
+    { eventType: 'docs.unit-refused', actorType: 'agent', actorId: 'exec_1' },
+    { eventType: 'docs.unit-escalated', actorType: 'agent', actorId: 'exec_1' },
+  ])
 })
 
 it('rejects writing into an archived unit page while still storing other units in the batch', async () => {

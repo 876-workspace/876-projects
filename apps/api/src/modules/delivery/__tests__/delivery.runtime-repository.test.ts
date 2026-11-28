@@ -142,6 +142,43 @@ describe('updateProcessRuntime', () => {
       currentStatus: 'exited',
     })
   })
+  it('records the harness on an Execution that launched without one, and never overwrites it', async () => {
+    mocks.tx.execution.findFirst.mockResolvedValueOnce({
+      id: 'agex_p',
+      status: 'running',
+      startedAt: 100n,
+      harnessKey: null,
+      runtimeBinding: null,
+    })
+    await updateProcessRuntime({
+      tenantId: 'ten_1',
+      runId: 'run_1',
+      executionId: 'agex_p',
+      harness: 'antigravity',
+      updatedAt: 300n,
+    })
+    expect(mocks.tx.execution.update).toHaveBeenCalledWith({
+      where: { id: 'agex_p' },
+      data: { harnessKey: 'antigravity', updatedAt: 300n },
+    })
+
+    mocks.tx.execution.update.mockClear()
+    mocks.tx.execution.findFirst.mockResolvedValueOnce({
+      id: 'agex_q',
+      status: 'running',
+      startedAt: 100n,
+      harnessKey: 'claude-code',
+      runtimeBinding: null,
+    })
+    await updateProcessRuntime({
+      tenantId: 'ten_1',
+      runId: 'run_1',
+      executionId: 'agex_q',
+      harness: 'antigravity',
+      updatedAt: 310n,
+    })
+    expect(mocks.tx.execution.update).not.toHaveBeenCalled()
+  })
 })
 
 describe('bindExecutionRuntime', () => {

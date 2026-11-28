@@ -522,6 +522,45 @@ function agyVariantLabel(id: string): string {
   return suffix ? `Antigravity ${suffix.replace(/^-/, '')}` : 'Antigravity'
 }
 
+/**
+ * Infers an account label from a profile's account-scoping env overrides
+ * (`CLAUDE_CONFIG_DIR`, `CODEX_HOME`, or a non-default `HOME` such as
+ * `/root/agy2-home`) when `profile.account` is omitted. Returns `null` when
+ * the profile uses the default home/config directory.
+ */
+export function inferAccountLabelFromEnv(
+  harness: string,
+  env: Record<string, string | undefined> | undefined,
+  homeDir: string
+): string | null {
+  if (!env) return null
+  const cleanHome = homeDir.replace(/\/+$/, '')
+  if (harness === 'claude' && env.CLAUDE_CONFIG_DIR?.trim()) {
+    const dir = env.CLAUDE_CONFIG_DIR.trim().replace(/\/+$/, '')
+    if (dir && dir !== join(cleanHome, '.claude')) {
+      return claudeVariantId(basename(dir))
+    }
+  }
+  if (harness === 'codex' && env.CODEX_HOME?.trim()) {
+    const dir = env.CODEX_HOME.trim().replace(/\/+$/, '')
+    if (dir && dir !== join(cleanHome, '.codex')) {
+      return codexVariantId(basename(dir))
+    }
+  }
+  if (env.HOME?.trim()) {
+    const dir = env.HOME.trim().replace(/\/+$/, '')
+    if (dir && dir !== cleanHome) {
+      const base = basename(dir)
+      if (harness === 'agy' || harness === 'gemini') {
+        const match = /^agy(\d*)-home$/.exec(base)
+        if (match) return match[1] ? `agy${match[1]}` : 'agy'
+      }
+      if (base) return `${harness}-${base}`
+    }
+  }
+  return null
+}
+
 export async function detectAccounts(
   host: HostEnvironment,
   options: {
@@ -801,26 +840,41 @@ export async function resolveProfileAccount(
     machineId?: string | null
   } = {}
 ): Promise<ResolvedAccountInfo> {
-  const fallbackLabel = profile.account ?? profile.harness
+  const inferredLabel = !profile.account
+    ? inferAccountLabelFromEnv(profile.harness, profile.env, host.homeDir)
+    : null
+  const fallbackLabel = profile.account ?? inferredLabel ?? profile.harness
   const config = await readAccountsConfig(host.homeDir).catch(
     emptyAccountsConfig
   )
   const mergedEnv = { ...(options.env ?? {}), ...(profile.env ?? {}) }
   const dirFromEnv = accountInstance(profile.harness, mergedEnv, host.homeDir)
 
-  const instance = Object.values(config.instances).find((entry) => {
-    if (entry.harness !== profile.harness) return false
-    if (profile.account && (entry.id === profile.account || entry.accountKey === profile.account)) {
-      return true
-    }
-    if (dirFromEnv && entry.configDir) {
-      return (
-        normalizeConfigLocation(entry.configDir, host.homeDir) ===
-        normalizeConfigLocation(dirFromEnv, host.homeDir)
-      )
-    }
-    return !profile.account && entry.id === profile.harness
-  })
+  const harnessInstances = Object.values(config.instances).filter(
+    (entry) => entry.harness === profile.harness
+  )
+  const normalizedDir = dirFromEnv
+    ? normalizeConfigLocation(dirFromEnv, host.homeDir)
+    : null
+  const instance =
+    (profile.account
+      ? harnessInstances.find(
+          (entry) =>
+            entry.id === profile.account ||
+            entry.accountKey === profile.account
+        )
+      : undefined) ??
+    (normalizedDir
+      ? harnessInstances.find(
+          (entry) =>
+            entry.configDir &&
+            normalizeConfigLocation(entry.configDir, host.homeDir) ===
+              normalizedDir
+        )
+      : undefined) ??
+    (!profile.account && !inferredLabel
+      ? harnessInstances.find((entry) => entry.id === profile.harness)
+      : undefined)
 
   const account =
     (instance ? lookupRecord(config.accounts, instance.accountKey) : undefined) ??

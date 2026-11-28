@@ -121,6 +121,45 @@ describe('classifyExit', () => {
     ).toBe('exited')
   })
 
+  it('classifies an unobserved managed worker that ran and exited cleanly as exited, reserving startup_failed for processes that never started or died during startup', () => {
+    expect(
+      classifyExit(
+        facts({
+          connected: false,
+          managed: true,
+          exitCode: 0,
+          observerRefused: true,
+        })
+      ).runtimeStatus
+    ).toBe('exited')
+
+    expect(
+      classifyExit(
+        facts({
+          connected: false,
+          managed: true,
+          exitCode: null,
+          signal: null,
+          exitKnown: true,
+          observerRefused: true,
+        })
+      ).runtimeStatus
+    ).toBe('startup_failed')
+
+    expect(
+      classifyExit(
+        facts({
+          connected: false,
+          managed: true,
+          exitCode: 1,
+          exitKnown: true,
+          observerRefused: true,
+          diedDuringStartup: true,
+        })
+      ).runtimeStatus
+    ).toBe('startup_failed')
+  })
+
   describe('end classes', () => {
     it('ok: a clean exit', () => {
       expect(classifyExit(facts({ exitCode: 0 }))).toMatchObject({

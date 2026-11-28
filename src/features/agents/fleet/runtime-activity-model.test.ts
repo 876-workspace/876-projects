@@ -101,6 +101,27 @@ describe('runtimeActivityView', () => {
     }
   })
 
+  it('is observable through hooks when the plan or activity arrives by hook', () => {
+    const silent = summary({ source: 'none', observerHealth: 'unsupported' })
+    const withPlan = runtimeActivityView(
+      {
+        ...live(silent),
+        todos: [{ title: 'Write tests', status: 'in_progress' }] as never,
+      },
+      NOW
+    )!
+    expect(withPlan.notObservable).toBe(false)
+    expect(withPlan.source).toBe('Hooks')
+    const withActivity = runtimeActivityView(
+      {
+        ...live(silent),
+        activity: { text: 'Reading', kind: 'read', at: NOW - 5, title: null },
+      },
+      NOW
+    )!
+    expect(withActivity.notObservable).toBe(false)
+  })
+
   it.each([
     ['blind', 'Telemetry blind'],
     ['degraded', 'Telemetry degraded'],

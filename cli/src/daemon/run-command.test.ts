@@ -1,4 +1,4 @@
-import { mkdtemp, readdir, rm } from 'node:fs/promises'
+import { mkdtemp, readdir, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { describe, expect, it, vi } from 'vitest'
@@ -262,7 +262,6 @@ describe('commandRun', () => {
       'org_1',
       expect.objectContaining({
         parentExecutionId: 'exe_parent',
-        title: 'p3',
         task: 'Do it',
         target: { profile: 'claude2' },
       }),
@@ -354,10 +353,66 @@ describe('commandRun', () => {
     )
     expect(create.mock.calls[0]![1]).toMatchObject({
       parentExecutionId: 'exe_parent',
-      title: 'n',
       briefId: 'brf_1',
       target: { harness: 'claude', model: 'sonnet' },
     })
+  })
+
+  it('never sends the --name slug as the title: file heading, then --title, else none', async () => {
+    const dir = await mkdtemp(join(tmpdir(), 'run-title-cmd-'))
+    try {
+      await writeFile(join(dir, 'brief.md'), '# Readable brief title\n\nBody')
+      const first = setup()
+      await first.run(
+        '--harness',
+        'claude',
+        '--model',
+        'sonnet',
+        '--name',
+        'proj132-p06',
+        '--cwd',
+        dir,
+        '--',
+        'Read brief.md'
+      )
+      expect(first.create.mock.calls[0]![1]).toMatchObject({
+        title: 'Readable brief title',
+      })
+      const explicit = setup()
+      await explicit.run(
+        '--harness',
+        'claude',
+        '--model',
+        'sonnet',
+        '--name',
+        'proj132-p06',
+        '--title',
+        'Chosen title',
+        '--cwd',
+        dir,
+        '--',
+        'Read brief.md'
+      )
+      expect(explicit.create.mock.calls[0]![1]).toMatchObject({
+        title: 'Chosen title',
+      })
+      const none = setup()
+      await none.run(
+        '--harness',
+        'claude',
+        '--model',
+        'sonnet',
+        '--name',
+        'proj132-p06',
+        '--cwd',
+        dir,
+        '--',
+        'fix the flaky test'
+      )
+      expect(none.create.mock.calls[0]![1]).not.toHaveProperty('title')
+    } finally {
+      await rm(dir, { recursive: true, force: true })
+    }
   })
 
   it('forwards allowOpenDecisions: true when --allow-open-decisions is passed with --brief', async () => {
@@ -377,7 +432,6 @@ describe('commandRun', () => {
     ).toBe(0)
     expect(create.mock.calls[0]![1]).toMatchObject({
       parentExecutionId: 'exe_parent',
-      title: 'n',
       briefId: 'brf_1',
       allowOpenDecisions: true,
       target: { harness: 'claude', model: 'sonnet' },
@@ -404,6 +458,76 @@ describe('commandRun', () => {
     expect(await run('claude2', '--name', 'n', '--', 'x')).toBe(2)
     expect(create).not.toHaveBeenCalled()
     expect(lines[0]).toMatch(/No calling execution found/)
+  })
+
+  it('creates a parent orchestrator session when none exists and --brief resolves its Run (PROJ-164)', async () => {
+    const lines: string[] = []
+    const create = vi.fn().mockResolvedValue({
+      data: { executionId: 'exe_child', runId: 'run_brief' },
+      error: null,
+    })
+    const briefRetrieve = vi.fn().mockResolvedValue({
+      data: { id: 'impbrf_1', runId: 'run_brief', title: 'Fix daemon' },
+      error: null,
+    })
+    const runRetrieve = vi.fn().mockResolvedValue({
+      data: { id: 'run_brief', projectId: 'prj_1', issueId: 'iss_1' },
+      error: null,
+    })
+    const sessionStart = vi.fn().mockResolvedValue({
+      data: { session: { id: 'agex_auto_parent' }, url: '/agents/agex_auto_parent', workerBrief: '' },
+      error: null,
+    })
+    const call = vi.fn().mockResolvedValue({
+      ok: true,
+      executionId: 'exe_child',
+      profile: 'claude2',
+      state: 'running',
+      warnings: [],
+    })
+
+    const code = await commandRun(
+      env,
+      { log: (line) => lines.push(line) },
+      ['claude2', '--name', 'worker-1', '--brief', 'impbrf_1'],
+      {
+        cwd,
+        profiles: DEFAULT_PROFILES,
+        parentExecutionId: async () => undefined,
+        api: {
+          organizationId: 'org_1',
+          projects: {
+            agentSessions: { start: sessionStart },
+            delivery: {
+              delegations: { create },
+              briefs: { retrieve: briefRetrieve },
+              runs: { retrieve: runRetrieve },
+            },
+          },
+        } as unknown as DelegationApi,
+        client: async () => ({ call }),
+      }
+    )
+
+    expect(code).toBe(0)
+    expect(sessionStart).toHaveBeenCalledWith(
+      'org_1',
+      expect.objectContaining({
+        projectId: 'prj_1',
+        issueKey: 'iss_1',
+        identity: { role: 'orchestrator', source: 'reported' },
+      }),
+      expect.objectContaining({ signal: expect.any(AbortSignal) })
+    )
+    expect(create).toHaveBeenCalledWith(
+      'org_1',
+      expect.objectContaining({
+        briefId: 'impbrf_1',
+        parentExecutionId: 'agex_auto_parent',
+      }),
+      expect.objectContaining({ signal: expect.any(AbortSignal) })
+    )
+    expect(lines[0]).toContain('agex_auto_parent')
   })
 
   it('uses PROJECTS_PARENT_EXECUTION_ID over PROJECTS_EXECUTION_ID when no --parent flag is given', async () => {
@@ -502,7 +626,6 @@ describe('commandRun --attach', () => {
       'org_1',
       expect.objectContaining({
         parentExecutionId: 'exe_parent',
-        title: 'pair-claude',
         task: 'investigate bug',
         target: { profile: 'claude2' },
       }),
@@ -546,6 +669,7 @@ describe('commandRun --attach', () => {
       parentExecutionId: 'exe_parent',
       status: 'running',
       runtimeStatus: 'running',
+      harness: 'claude-code',
       pid: 4321,
       pidStartTime: '987654',
       account: '/home/dev/.claude-2',
@@ -580,8 +704,7 @@ describe('commandRun --attach', () => {
       'org_1',
       expect.objectContaining({
         parentExecutionId: 'exe_parent',
-        title: 'pair-codex',
-        task: 'Interactive session: pair-codex',
+        task: 'Interactive session',
         target: { profile: 'codex1' },
       }),
       expect.objectContaining({ signal: expect.any(AbortSignal) })
