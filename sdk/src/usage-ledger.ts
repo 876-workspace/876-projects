@@ -1,6 +1,6 @@
 import { z } from 'zod'
 
-/** A bucket window is `available` or `exhausted`; `presumed-available` is derived once a reset time passes. */
+/** A recorded bucket window is `available` or `exhausted`. */
 export const LIMIT_STATES = ['available', 'exhausted'] as const
 export const limitStateSchema = z.enum(LIMIT_STATES)
 export type LimitState = z.infer<typeof limitStateSchema>
@@ -68,6 +68,34 @@ export const usageLimitReadingSchema = z.object({
   observedOnMachineId: z.string().nullable(),
 })
 export type UsageLimitReading = z.infer<typeof usageLimitReadingSchema>
+
+export const USAGE_READING_STALE_SECONDS = 15 * 60
+
+export function usageReadingAge(observedAt: number, now: number) {
+  const ageSeconds = Math.max(0, now - observedAt)
+  return { ageSeconds, stale: ageSeconds > USAGE_READING_STALE_SECONDS }
+}
+
+export function formatUsageReadingAge(observedAt: number, now: number): string {
+  const { ageSeconds, stale } = usageReadingAge(observedAt, now)
+  return `${new Date(observedAt * 1000).toISOString()} (${formatResetDuration(ageSeconds)} ago${stale ? ', stale' : ''})`
+}
+
+/** A completed turn confirms bucket availability even when its window is unknown. */
+export const SUCCESSFUL_TURN_WINDOW = 'successful_turn'
+
+export function currentUsageReadings<T extends Pick<UsageLimitReading,
+  'harnessKey' | 'accountRef' | 'bucket' | 'windowKind' | 'scopeModel' | 'state' | 'observedAt'
+>>(rows: readonly T[]): T[] {
+  return rows.filter((row) => row.state !== 'exhausted' || !rows.some((other) =>
+    other.state === 'available' && other.observedAt > row.observedAt &&
+    other.harnessKey === row.harnessKey && other.accountRef === row.accountRef &&
+    other.bucket === row.bucket &&
+    (other.scopeModel === null || other.scopeModel === row.scopeModel) &&
+    (other.windowKind === row.windowKind ||
+      other.windowKind === SUCCESSFUL_TURN_WINDOW || row.windowKind === 'unknown')
+  ))
+}
 
 function formatLimitNumber(value: number): string {
   return Number.isInteger(value)

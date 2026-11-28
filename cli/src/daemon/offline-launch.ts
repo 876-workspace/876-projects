@@ -25,6 +25,7 @@ import {
   runWorkspaceInstall,
 } from './preflight.js'
 import { runLogPath, spawnManaged, terminateGroup } from './processes.js'
+import { createUsageDependencies, runUsageStep } from './usage-preflight.js'
 import {
   readProfilesConfig,
   resolveLaunchProfile,
@@ -82,11 +83,20 @@ export async function launchOffline(
     const effectiveProfiles = options.profiles
       ? { ...profilesConfig, profiles: options.profiles }
       : profilesConfig
-    const { profileName, profile: selected } = resolveLaunchProfile({
+    const route = resolveLaunchProfile({
       target: request.target,
       role: request.role,
       profilesConfig: effectiveProfiles,
     })
+    const explicit = Boolean(request.target?.profile || request.target?.harness || request.target?.model)
+    const candidates = explicit ? route.candidates : route.candidates.filter((candidate) => candidate.profile.runtime !== 't3')
+    const quota = candidates.length ? await runUsageStep({ candidates }, {
+      ...createUsageDependencies({ host: env, machineId: 'local' }),
+      now: Math.floor(Date.now() / 1000),
+    }) : null
+    const profileName = quota?.chosen.name ?? route.profileName
+    const selected = quota?.chosen.profile ?? route.profile
+    if (quota?.warning) warn(quota.warning)
     const profile = request.target?.effort
       ? { ...selected, effort: request.target.effort }
       : selected

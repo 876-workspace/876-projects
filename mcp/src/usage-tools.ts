@@ -4,6 +4,7 @@ import type { ProjectsOperatorClient } from '@876/projects/operator'
 import {
   formatLimitQuantity,
   formatResetDuration,
+  formatUsageReadingAge,
   usageAccountLimitsSchema,
   usageLimitReadingSchema,
   usageSummarySchema,
@@ -62,7 +63,7 @@ function formatUtcTimestamp(unixSeconds: number): string {
 }
 
 /** guidance/runtime-text.md §15 */
-export function formatUsageSummary(summary: UsageSummaryOutput): string {
+export function formatUsageSummary(summary: UsageSummaryOutput, now = Math.floor(Date.now() / 1000)): string {
   const lines = [
     `Usage ${summary.since} to ${summary.until} by ${summary.groupBy} (estimated cost at public prices, not a bill):`,
   ]
@@ -84,7 +85,7 @@ export function formatUsageSummary(summary: UsageSummaryOutput): string {
           ? `, resets in ${formatResetDuration(account.tightestWindow.resetsIn)}`
           : ''
       const tightestPart = account.tightestWindow
-        ? `; tightest ${account.tightestWindow.windowKind} (${formatLimitQuantity(account.tightestWindow)}${tightestReset})`
+        ? `; tightest ${account.tightestWindow.windowKind} (${formatLimitQuantity(account.tightestWindow)}${tightestReset}, ${formatUsageReadingAge(account.tightestWindow.observedAt, now)})`
         : ''
       lines.push(
         `- ${account.label} (${account.providerKey}, ${account.kind}, ${account.status}${tightestPart}):`
@@ -98,8 +99,9 @@ export function formatUsageSummary(summary: UsageSummaryOutput): string {
             : limit.resetsIn !== null
               ? `, resets in ${formatResetDuration(limit.resetsIn)}`
               : ''
+        const state = limit.state === 'exhausted' && limit.resetsAt !== null && limit.resetsAt <= now ? 'unknown' : limit.state
         lines.push(
-          `  - ${limit.harnessKey} ${limit.bucket}/${limit.windowKind}${scopePart}${modelPart}: ${limit.state}, ${formatLimitQuantity(limit)}${resetPart} (${limit.provenance}, ${limit.confidence})`
+          `  - ${limit.harnessKey} ${limit.bucket}/${limit.windowKind}${scopePart}${modelPart}: ${state}, ${formatLimitQuantity(limit)}${resetPart} (${limit.provenance}, ${limit.confidence}), ${formatUsageReadingAge(limit.observedAt, now)}`
         )
       }
     }

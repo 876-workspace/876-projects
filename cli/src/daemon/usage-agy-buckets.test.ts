@@ -11,7 +11,6 @@ import {
   type LedgerRow,
 } from './usage-ledger.js'
 import { runUsageStep, type UsageStepDeps } from './usage-preflight.js'
-import { ProbeBudget, localProbeLock } from './usage-probe.js'
 import { readAgyUsage } from './usage-readers.js'
 import type { LaunchProfileEntry } from './profiles.js'
 
@@ -87,13 +86,10 @@ describe('agy readings with a Claude/GPT bucket and a Gemini bucket', () => {
       host: { homeDir: home, platform: 'linux', pathDirs: [], pathSeparator: ':' },
       now: NOW,
       ledger: new UsageLedger({ homeDir: home }),
-      budget: new ProbeBudget(join(home, 'budget.json')),
-      lock: localProbeLock(home),
       run: vi.fn(),
       reader: vi.fn(async (subject) =>
         readAgyUsage(output, { accountRef: subject.accountRef, observedAt: NOW })
       ),
-      probe: vi.fn(async () => ({ kind: 'budget-spent' as const })),
     }
   })
   afterEach(() => rm(home, { recursive: true, force: true }))
@@ -107,12 +103,15 @@ describe('agy readings with a Claude/GPT bucket and a Gemini bucket', () => {
   })
 
   it('lets a fresh reading of the Gemini bucket win over a stale estimate', async () => {
-    await deps.ledger.record([staleEstimate()])
-    // Before the fix this refused with "agy (gemini, weekly~) exhausted".
+    await deps.ledger.record([
+      staleEstimate(),
+      ...readAgyUsage(output, { accountRef: 'agy1', observedAt: NOW }),
+    ])
     expect(await runUsageStep({ candidates: [gemini()] }, deps)).toMatchObject({
-      ok: true,
+      chosen: expect.objectContaining({ name: 'agy1-neon' }),
+      warning: null,
     })
-    expect(deps.reader).toHaveBeenCalledTimes(1)
+    expect(deps.reader).not.toHaveBeenCalled()
     const rows = await deps.ledger.read()
     expect(
       bucketStatus(rows, { harnessKey: 'agy', accountRef: 'agy1', bucket: 'gemini' }, NOW)
@@ -120,6 +119,9 @@ describe('agy readings with a Claude/GPT bucket and a Gemini bucket', () => {
   })
 
   it('lets the fresh reading win over a quota suspension made from the same estimate', async () => {
+    await deps.ledger.record(
+      readAgyUsage(output, { accountRef: 'agy1', observedAt: NOW })
+    )
     deps.suspendedRoutes = [
       {
         scopeKey: 'agy:agy1:gemini',
@@ -134,34 +136,60 @@ describe('agy readings with a Claude/GPT bucket and a Gemini bucket', () => {
       },
     ] as unknown as UsageStepDeps['suspendedRoutes']
     expect(await runUsageStep({ candidates: [gemini()] }, deps)).toMatchObject({
-      ok: true,
+      chosen: expect.objectContaining({ name: 'agy1-neon' }),
+      warning: null,
     })
   })
 
-  it('still refuses the Claude/GPT bucket, which the same reading shows spent', async () => {
+  it('warns without refusing the Claude/GPT bucket, which the same reading shows spent', async () => {
+    const fresh = readAgyUsage(output, { accountRef: 'agy1', observedAt: NOW })
+    await deps.ledger.record(fresh)
+    expect(
+      bucketStatus(fresh, { harnessKey: 'agy', accountRef: 'agy1', bucket: 'claude' }, NOW)
+    ).toMatchObject({
+      state: 'exhausted',
+      windowKind: 'weekly',
+      windowInferred: false,
+      resetsAt: at(CLAUDE_RESET),
+    })
     const result = await runUsageStep({ candidates: [claude()] }, deps)
-    expect(result).toMatchObject({ ok: false })
-    if (result.ok) throw new Error('expected refusal')
-    expect(result.message).toContain('claude, weekly')
+    expect(result).toMatchObject({
+      chosen: expect.objectContaining({ name: 'agy1-claude' }),
+      warning: expect.stringContaining('agy1 (claude) was recorded exhausted'),
+    })
+    expect(result.warning).toContain('launching anyway')
   })
 
-  it('still refuses a Gemini bucket that is genuinely exhausted, with the reading\'s reset', async () => {
+  it('lets a fresh exhausted Gemini reading replace a stale estimate reset, warning without refusing', async () => {
     output = twoBucketReading(0)
-    await deps.ledger.record([staleEstimate()])
+    await deps.ledger.record([
+      staleEstimate(),
+      ...readAgyUsage(output, { accountRef: 'agy1', observedAt: NOW }),
+    ])
+    const rows = await deps.ledger.read()
+    expect(
+      bucketStatus(rows, { harnessKey: 'agy', accountRef: 'agy1', bucket: 'gemini' }, NOW)
+    ).toMatchObject({
+      state: 'exhausted',
+      windowKind: 'weekly',
+      windowInferred: false,
+      resetsAt: at(GEMINI_RESET),
+      provenance: 'reported',
+    })
     const result = await runUsageStep({ candidates: [gemini()] }, deps)
-    expect(result).toMatchObject({ ok: false })
-    if (result.ok) throw new Error('expected refusal')
-    expect(result.message).toContain('gemini, weekly')
-    expect(result.message).not.toContain('weekly~')
-    expect(result.message).toContain('2026-11-30T20:25Z')
+    expect(result).toMatchObject({
+      chosen: expect.objectContaining({ name: 'agy1-neon' }),
+      warning: expect.stringContaining('agy1 (gemini) was recorded exhausted'),
+    })
+    expect(result.warning).toContain('launching anyway')
   })
 
-  it('launches unverified on trust when a recorded estimate cannot be checked live (PROJ-169)', async () => {
-    vi.mocked(deps.reader!).mockResolvedValue(null)
+  it('launches with a stale warning when only an older recorded estimate is in the ledger (PROJ-169)', async () => {
     await deps.ledger.record([staleEstimate()])
     expect(await runUsageStep({ candidates: [gemini()] }, deps)).toMatchObject({
-      ok: true,
-      unverified: true,
+      chosen: expect.objectContaining({ name: 'agy1-neon' }),
+      warning: expect.stringContaining('(stale), launching anyway'),
     })
+    expect(deps.reader).not.toHaveBeenCalled()
   })
 })

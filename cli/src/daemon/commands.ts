@@ -19,7 +19,7 @@ import {
 import { resolveAncestorEntry } from '@876/projects/agent-lineage'
 import { readOfflineExecution } from './offline-executions.js'
 import { OFFLINE_EXECUTION_ENV } from './child-env.js'
-import type { AgentSession } from '@876/projects'
+import type { AgentSession, QuotaCheckIn } from '@876/projects'
 
 import type { HostEnvironment } from '../env.js'
 import { agentRuntimeProvenance } from '../version.js'
@@ -352,6 +352,7 @@ export const terminalLine = (session: AgentSession): DaemonEvent | null => {
         runtimeStatus: status as DaemonEvent['runtimeStatus'],
         endReason:
           (session.endReason?.reason as DaemonEvent['endReason']) ?? null,
+        ...(session.endReason?.detail ? { endDetail: session.endReason.detail } : {}),
         reportId: session.report?.id ?? null,
       }
     : null
@@ -380,6 +381,8 @@ export type WaitDeps = {
   client?: DaemonClient
   api?: DaemonApi | null
   pollMs?: number
+  readQuota?: () => Promise<QuotaCheckIn>
+  warnings?: string[]
 }
 
 export async function commandWait(
@@ -417,8 +420,21 @@ export async function commandWait(
   const api =
     deps.api !== undefined ? deps.api : await resolveDaemonApi(env.homeDir)
   const started = Date.now()
-  const print = (event: DaemonEvent) =>
-    out.log(json ? JSON.stringify(event) : formatWaitLine(event))
+  const print = async (event: DaemonEvent) => {
+    const quota = await deps.readQuota?.()
+    if (json) {
+      out.log(
+        JSON.stringify({
+          ...event,
+          ...(quota ? { quota } : {}),
+          ...(deps.warnings?.length ? { warnings: deps.warnings } : {}),
+        })
+      )
+    } else {
+      out.log(formatWaitLine(event))
+      if (quota) out.log(quota.text)
+    }
+  }
 
   // For --any, first return any unconsumed daemon event immediately, then record
   // children already terminal on the API so earlier finished children never
@@ -434,7 +450,7 @@ export async function commandWait(
       .then((result) => result.event)
       .catch(() => null)
     if (immediate) {
-      print(immediate)
+      await print(immediate)
       return 0
     }
     const parentSession = await (api
@@ -496,7 +512,7 @@ export async function commandWait(
         executionId ? undefined : baselineApiTerminal
       ))
     if (found) {
-      print(found)
+      await print(found)
       return 0
     }
     if (daemonError) {

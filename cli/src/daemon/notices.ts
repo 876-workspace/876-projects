@@ -1,6 +1,6 @@
 import type { ExecutionNotice } from '@876/projects/notices'
 import type { DelegationApi } from './delegations.js'
-import { sanitizeActivityText } from '@876/projects/agent-activity'
+import { sanitizeActivityText, sanitizeHarnessRefusal } from '@876/projects/agent-activity'
 import type { ExitClassification } from './classify.js'
 import type { StoppedLeftoverProcess } from './state.js'
 
@@ -43,21 +43,23 @@ export function formatEndNotice(input: {
     ? safe(end.endDetail ?? (lastLines || 'model rejected by harness'))
     : end.endClass === 'crash'
       ? lastLines || safe(end.endDetail ?? 'process ended')
-      : safe(quota?.limitText ?? end.endDetail ?? (end.endClass === 'ok' ? 'process completed' : lastLines || 'process ended'))
+      : end.endClass === 'quota' || end.endClass === 'auth'
+        ? sanitizeHarnessRefusal(end.endDetail ?? lastLines)
+        : safe(end.endDetail ?? (end.endClass === 'ok' ? 'process completed' : lastLines || 'process ended'))
   const resume = end.endClass === 'ok'
     ? 'Review the report and changes.'
     : end.modelError
       ? 'Choose a model the harness supports, then delegate again.'
       : end.endClass === 'auth'
-        ? `Sign in to ${safe(input.account)}, then delegate again (next launch re-checks login and clears the suspension).`
-        : 'Resume: delegate again (auto-picks an account with quota) or wait; continue in the same worktree using the recovery report.'
+        ? `Sign in to ${safe(input.account)}, then delegate again.`
+        : 'Resume: delegate again or wait; continue in the same worktree using the recovery report.'
   const attempts = input.attempts && input.attempts.length > 1
     ? `\nattempts: ${input.attempts.map((attempt) => safe(attempt)).join(' -> ')}`
     : ''
   const leftovers = input.leftoverProcesses?.length
     ? `\nleftover processes: ${safe(formatLeftoverProcessesNote(input.leftoverProcesses))}`
     : ''
-  return `${head}${attempts}\nevidence: ${evidence}\nwork: worktree ${safe(input.cwd)} (${input.changedFiles} files changed), report ${input.reportWritten ? 'written' : 'not written'}. ${resume}${leftovers}${end.refusal ? `\n${end.refusal}` : ''}`.slice(0, 2000)
+  return `${head}${attempts}\nevidence: ${evidence}\nwork: worktree ${safe(input.cwd)} (${input.changedFiles} files changed), report ${input.reportWritten ? 'written' : 'not written'}. ${resume}${leftovers}`.slice(0, 2000)
 }
 
 export const DAEMON_NOTICES_CACHE_TTL_MS = 10_000

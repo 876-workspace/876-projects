@@ -9,6 +9,10 @@ import {
 } from '@876/projects/agent-daemon'
 
 import { cliClientIdentity } from '../version.js'
+import { hostEnvironmentFromProcess } from '../env.js'
+import { createUsageDependencies } from './usage-preflight.js'
+import { collectUsageSnapshot, USAGE_REFRESH_MS } from './usage-snapshot.js'
+import { createBucketMap } from './buckets.js'
 
 import {
   createDaemonApi,
@@ -189,6 +193,28 @@ export async function runDaemon(
   let running!: Engine
   const delegationApi = async () =>
     options.delegationApi ?? (await resolveDelegationApi(options.homeDir))
+  const quotaHost = {
+    ...hostEnvironmentFromProcess({ ...process.env, ...options.env }),
+    homeDir: options.homeDir,
+  }
+  const quotaDeps = async () => {
+    if (options.usage) return options.usage
+    const connection = await delegationApi().catch(() => null)
+    return createUsageDependencies({
+      host: quotaHost, machineId: id, projects: connection?.projects,
+      organizationId: connection?.organizationId,
+    })
+  }
+  const quotaStop = new AbortController()
+  let quotaRefresh: Promise<unknown> | undefined
+  const refreshQuota = () => {
+    quotaRefresh ??= (async () => {
+      const usage = await quotaDeps()
+      const { readings } = await collectUsageSnapshot(usage, { signal: quotaStop.signal })
+      if (!quotaStop.signal.aborted) await usage.ledger.record(readings)
+    })().catch((error) => log(`Quota refresh failed: ${String(error)}`))
+      .finally(() => { quotaRefresh = undefined })
+  }
   const attacher = createTranscriptAttacher({
     homeDir: options.homeDir,
     outbox: () => outbox,
@@ -470,6 +496,14 @@ export async function runDaemon(
       matchT3ThreadByCwd(options.homeDir, cwd, {
         log: (message) => void log(message),
       }),
+    onModelTurnSucceeded: async ({ launch }, observedAt) => {
+      if (!launch?.harness || !launch.accountRef || !launch.model) return
+      const usage = await quotaDeps()
+      const bucket = (usage.buckets ?? createBucketMap()).bucketOf(launch.harness, launch.model)
+      await usage.ledger.recordSuccessfulTurn({
+        harnessKey: launch.harness, accountRef: launch.accountRef, bucket,
+      }, observedAt)
+    },
     onManagedExit: async (entry, classification, outputTail) => {
       if (!entry.executionId) return
       directObserverRetries.delete(entry.executionId)
@@ -541,6 +575,7 @@ export async function runDaemon(
   let stopping: Promise<void> | null = null
   let stopLocalTools: () => void = () => {}
   let stopOfflineSync: () => void = () => {}
+  let quotaTimer: ReturnType<typeof setInterval> | undefined
   let offlineSync: Promise<boolean | void> | undefined
   const tickOffline = () => {
     offlineSync ??= syncOfflineExecutions(
@@ -562,6 +597,8 @@ export async function runDaemon(
     (stopping ??= (async () => {
       try {
         stopOfflineSync()
+        clearInterval(quotaTimer)
+        quotaStop.abort()
         stopLocalTools()
         commandChannel.stop()
         cleanup.stop()
@@ -573,6 +610,7 @@ export async function runDaemon(
             machine.settle(),
             heavy.stop(),
             offlineSync,
+            quotaRefresh,
           ]),
           new Promise<void>((resolve) => setTimeout(resolve, 2000)),
         ])
@@ -813,6 +851,11 @@ export async function runDaemon(
       log(error instanceof Error ? error.message : 'Machine enrollment failed.')
     )
   await running.start()
+  if (!quotaStop.signal.aborted) {
+    quotaTimer = setInterval(refreshQuota, USAGE_REFRESH_MS)
+    quotaTimer.unref()
+    refreshQuota()
+  }
   const offlineTimer = setInterval(tickOffline, 30_000)
   offlineTimer.unref()
   stopOfflineSync = () => clearInterval(offlineTimer)

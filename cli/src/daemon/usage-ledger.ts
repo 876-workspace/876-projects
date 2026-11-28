@@ -7,11 +7,12 @@ import type {
   LimitState,
 } from '@876/projects'
 import type { AgentRouteHealth } from '@876/projects/route-health'
+import {
+  currentUsageReadings,
+  SUCCESSFUL_TURN_WINDOW,
+  usageReadingAge,
+} from '@876/projects/usage-ledger'
 
-/** A reading older than this is stale: it no longer tells whether quota is left. */
-export const LEDGER_STALE_SECONDS = 30 * 60
-/** An `available` reading this young answers without asking again. */
-export const LEDGER_FRESH_SECONDS = 10 * 60
 /** API reads are reused for this long. */
 export const LEDGER_API_CACHE_MS = 30_000
 const PENDING_MAX = 500
@@ -86,10 +87,7 @@ export function mergeRows(
 }
 
 export type BucketStatus = {
-  /** `presumed-available`: an exhausted reading whose reset time has passed. */
-  state: 'available' | 'exhausted' | 'presumed-available' | 'unknown'
-  /** No reader or probe is needed: a young `available`, or an exhaustion with a future reset. */
-  settled: boolean
+  state: 'available' | 'exhausted' | 'unknown'
   resetsAt: number | null
   windowKind: string | null
   /** The window was inferred from a reset time, so it is shown with `~`. */
@@ -101,7 +99,6 @@ export type BucketStatus = {
 
 const UNKNOWN: BucketStatus = {
   state: 'unknown',
-  settled: false,
   resetsAt: null,
   windowKind: null,
   windowInferred: false,
@@ -144,36 +141,27 @@ export function bucketStatus(
       row.bucket === scope.bucket &&
       (row.scopeModel === null || model.includes(row.scopeModel.toLowerCase()))
   )
+  if (!relevant.length) return UNKNOWN
   // A live reading of the bucket outranks any estimate made before it: an
   // error's own text, or a probe's, only guessed which window was spent.
   const newestLive = relevant
     .filter(isLiveReading)
     .reduce((latest, row) => Math.max(latest, row.observedAt), -Infinity)
-  const current = relevant.filter(
+  const unshadowed = relevant.filter(
     (row) => !(isEstimate(row) && row.observedAt < newestLive)
   )
-  if (!current.length) return UNKNOWN
-  return statusOf(current, now)
-}
-
-function statusOf(relevant: readonly LedgerRow[], now: number): BucketStatus {
-  // A newer reading of the same window supersedes an older exhaustion.
-  const superseded = (row: LedgerRow) =>
-    relevant.some(
-      (other) =>
-        other.state === 'available' &&
-        other.windowKind === row.windowKind &&
-        other.observedAt > row.observedAt
+  if (!unshadowed.length) return UNKNOWN
+  const current = currentUsageReadings(mergeRows(unshadowed)).filter((row) =>
+    row.state !== 'exhausted' || !unshadowed.some((other) =>
+      other.state === 'available' && other.windowKind === row.windowKind &&
+      other.observedAt > row.observedAt
     )
-  const current = relevant.filter(
-    (row) => !(row.state === 'exhausted' && superseded(row))
   )
-  const exhausted = current.filter((row) => row.state === 'exhausted')
-  const active = exhausted.filter((row) =>
+  const active = current.filter((row) => row.state === 'exhausted' && (
     row.resetsAt === null
-      ? now - row.observedAt < LEDGER_STALE_SECONDS
+      ? !usageReadingAge(row.observedAt, now).stale
       : row.resetsAt > now
-  )
+  ))
   if (active.length) {
     // Blocked until the last window to reopen does.
     const last = active.reduce((a, b) =>
@@ -181,7 +169,6 @@ function statusOf(relevant: readonly LedgerRow[], now: number): BucketStatus {
     )
     return {
       state: 'exhausted',
-      settled: true,
       resetsAt: last.resetsAt,
       windowKind: last.windowKind,
       windowInferred: inferred(last),
@@ -190,27 +177,26 @@ function statusOf(relevant: readonly LedgerRow[], now: number): BucketStatus {
       observedAt: last.observedAt,
     }
   }
-  const newest = current.reduce((a, b) => (b.observedAt > a.observedAt ? b : a))
-  if (exhausted.some((row) => row.resetsAt !== null && row.resetsAt <= now))
-    return {
-      state: 'presumed-available',
-      settled: true,
-      resetsAt: null,
-      windowKind: null,
-      windowInferred: false,
-      usedPercent: null,
-      provenance: 'inferred',
-      observedAt: newest.observedAt,
-    }
-  const age = now - newest.observedAt
-  if (exhausted.length) return UNKNOWN
-  if (age > LEDGER_STALE_SECONDS) return UNKNOWN
-  const tightest = current.reduce((a, b) =>
+  const available = current.filter((row) => row.state === 'available' &&
+    !usageReadingAge(row.observedAt, now).stale
+  )
+  const lastObserved = current.reduce((latest, row) => Math.max(latest, row.observedAt), 0)
+  if (!available.length) return { ...UNKNOWN, observedAt: lastObserved }
+  const newest = available.reduce((a, b) => (b.observedAt > a.observedAt ? b : a))
+  if (
+    current.some(
+      (row) =>
+        row.state === 'exhausted' &&
+        (row.observedAt >= newest.observedAt ||
+          (row.resetsAt !== null && row.resetsAt > newest.observedAt))
+    )
+  )
+    return { ...UNKNOWN, observedAt: lastObserved }
+  const tightest = available.reduce((a, b) =>
     (b.usedPercent ?? -1) > (a.usedPercent ?? -1) ? b : a
   )
   return {
     state: 'available',
-    settled: age <= LEDGER_FRESH_SECONDS,
     resetsAt: tightest.resetsAt,
     windowKind: tightest.windowKind,
     windowInferred: inferred(tightest),
@@ -299,6 +285,8 @@ export class UsageLedger {
 
   /** Every reading this machine can see; the newest per key wins. */
   async read(refresh = false): Promise<LedgerRow[]> {
+    if (!this.options.readRemote && !this.options.writeRemote && !this.options.writeRouteRemote)
+      return this.cached()
     return this.serialized(async () => {
       let cache = await this.load()
       if (this.options.readRemote && (refresh || cache.remoteReadAt === null || this.now() - cache.remoteReadAt >= LEDGER_API_CACHE_MS)) {
@@ -314,6 +302,12 @@ export class UsageLedger {
     })
   }
 
+  /** Read the local cache without refreshing or flushing its outbox. */
+  async cached(): Promise<LedgerRow[]> {
+    const cache = await this.load()
+    return mergeRows(cache.rows, cache.pending)
+  }
+
   /** Records readings locally at once and queues them for the shared ledger. */
   async record(rows: readonly LedgerRowInput[]): Promise<void> {
     if (!rows.length) return
@@ -321,12 +315,14 @@ export class UsageLedger {
     await this.serialized(async () => {
       const cache = await this.load()
       const pending = mergeRows(cache.pending, normalized).slice(-PENDING_MAX)
-      const flushed = await this.flush({
+      const next = {
         ...cache,
         rows: mergeRows(cache.rows, normalized),
         pending,
-      })
-      await this.save(flushed)
+      }
+      await this.save(next)
+      const flushed = await this.flush(next)
+      if (flushed !== next) await this.save(flushed)
     })
   }
 
@@ -334,10 +330,19 @@ export class UsageLedger {
     return this.serialized(async () => (await this.load()).routes)
   }
 
-  /** Auth suspensions have no expiry and survive API outages and daemon restarts. */
+  async recordSuccessfulTurn(scope: { harnessKey: string; accountRef: string; bucket: string }, observedAt: number): Promise<void> {
+    await this.record([{
+      ...scope, windowKind: SUCCESSFUL_TURN_WINDOW, windowMinutes: null,
+      scopeModel: null, state: 'available', provenance: 'inferred',
+      usedPercent: null, resetsAt: null, observedAt,
+    }])
+  }
+
+  /** Route evidence survives API outages and daemon restarts. */
   async recordRoute(route: AgentRouteHealth): Promise<void> {
     await this.serialized(async () => {
       const cache = await this.load()
+      if (cache.routes.some((row) => row.scopeKey === route.scopeKey && row.observedAt > route.observedAt)) return
       const replace = (rows: AgentRouteHealth[]) => [...rows.filter((row) => row.scopeKey !== route.scopeKey), route].slice(-PENDING_MAX)
       await this.save(await this.flush({ ...cache, routes: replace(cache.routes), routePending: replace(cache.routePending) }))
     })

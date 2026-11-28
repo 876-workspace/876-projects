@@ -40,7 +40,7 @@ import {
   DELEGATION_START_TIMEOUT_MS,
   ensureDaemon,
 } from '@876/projects/agent-daemon'
-import { isProjectsApiUnavailable, type DelegationRole } from '@876/projects'
+import { isProjectsApiUnavailable, quotaCheckIn, type DelegationRole } from '@876/projects'
 import { commandRun } from './daemon/run-command.js'
 import { daemonHeadroom, formatHeadroomLine } from './integration/headroom.js'
 import { commandRunFinalize } from './run-finalize.js'
@@ -896,6 +896,16 @@ export async function commandDelegate(
     return 1
   }
   const created = createdRes.data
+  const readQuota = async () => {
+    try {
+      const fleet = await api.projects.delivery.fleet.retrieve(api.organizationId, {
+        signal: AbortSignal.timeout(3000),
+      })
+      return quotaCheckIn(fleet.data?.accounts ?? [])
+    } catch {
+      return quotaCheckIn([])
+    }
+  }
 
   let briefKey = created.briefId ?? 'unknown'
   let briefRecord:
@@ -947,12 +957,13 @@ export async function commandDelegate(
       `It joins the Brief when it calls projects_context. Run eight76 daemon start to let 876 launch and watch workers.`,
     ].join('\n')
 
+    const quota = await readQuota()
     if (json) {
       out.log(
-        JSON.stringify({ ...created, status: 'queued', summary }, null, 2)
+        JSON.stringify({ ...created, status: 'queued', summary, quota }, null, 2)
       )
     } else {
-      out.log(summary)
+      out.log(`${summary}\n${quota.text}`)
     }
     return 0
   }
@@ -978,6 +989,7 @@ export async function commandDelegate(
   }
 
   if (!startResult.ok) {
+    const quota = await readQuota()
     const code =
       (startResult.code &&
         PREFLIGHT_ERROR_CODES[startResult.code as PreflightCode]) ??
@@ -986,22 +998,24 @@ export async function commandDelegate(
     const line = `Error [${code}]: ${startResult.error || 'Preflight failed.'}`
     if (json) {
       out.log(
-        JSON.stringify({ ok: false, code, error: startResult.error }, null, 2)
+        JSON.stringify({ ok: false, code, error: startResult.error, quota }, null, 2)
       )
       emitCliError(out, line)
     } else {
       out.log(line)
+      out.log(quota.text)
     }
     return 1
   }
 
   if (wait) {
+    if (!json) for (const warning of startResult.warnings ?? []) out.log(warning)
     return commandWait(env, out, [
       created.executionId,
       '--timeout',
       String(timeoutMs),
       ...(json ? ['--json'] : []),
-    ])
+    ], { readQuota, warnings: startResult.warnings ?? [] })
   }
 
   const pName = startResult.profile
@@ -1016,6 +1030,7 @@ export async function commandDelegate(
       ? `Started ${pName} (${hName}, ${mName}) on Brief ${briefKey} as task ${created.taskId}. You will get a notice when it finishes; check projects_read resource delegation before reporting its state.`
       : `Queued task ${created.taskId} on Brief ${briefKey}: ${startResult.queuedReason ?? 'waiting for admission'}. It starts automatically; you will get a notice.`
 
+  const quota = await readQuota()
   if (json) {
     out.log(
       JSON.stringify(
@@ -1027,6 +1042,7 @@ export async function commandDelegate(
             ? { warnings: startResult.warnings }
             : {}),
           summary,
+          quota,
         },
         null,
         2
@@ -1034,6 +1050,7 @@ export async function commandDelegate(
     )
   } else {
     out.log(summary)
+    out.log(quota.text)
   }
   return 0
 }

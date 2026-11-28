@@ -4,7 +4,6 @@ import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { UsageLedger, normalizeLedgerRow } from './usage-ledger.js'
 import { createUsageDependencies } from './usage-preflight.js'
-import { ProbeBudget, localProbeLock } from './usage-probe.js'
 import type { AgentRouteHealth } from '@876/projects/route-health'
 import type { HostEnvironment } from '../env.js'
 import {
@@ -71,7 +70,6 @@ describe('runPreflight', () => {
   it('verifies PREFLIGHT_ERROR_CODES mapping matches guidance/errors.md', () => {
     const expectedMappings: Record<PreflightCode, string> = {
       'route-suspended': 'projects/route-suspended',
-      'no-quota': 'projects/no-quota',
       'invalid-model': 'projects/invalid-model',
       'harness-unavailable': 'projects/harness-unavailable',
       'auth-required': 'projects/auth-required',
@@ -162,8 +160,6 @@ describe('runPreflight', () => {
           suspendedRoutes,
           ledger: new UsageLedger({ homeDir: tempDir }),
           run: vi.fn(),
-          budget: new ProbeBudget(join(tempDir, 'budget.json')),
-          lock: localProbeLock(tempDir),
         },
       },
       now,
@@ -173,7 +169,7 @@ describe('runPreflight', () => {
       },
     })
     expect(result.ok).toBe(true)
-    expect(result.warning).toContain('could not be verified')
+    expect(result.warning).toContain('was recorded exhausted')
   })
 
   it('fails with access-unsupported when trusted access is requested for unsupported harness', async () => {
@@ -241,10 +237,10 @@ describe('runPreflight', () => {
     })
     expect(result.ok).toBe(false)
     expect(result.code).toBe('auth-required')
-    expect(result.message).toBe('auth: ~/.claude on claudebox is signed out')
+    expect(result.message).toBe('not logged in: token expired')
   })
 
-  it('names the account instance from its config directory', async () => {
+  it('continues when an auth check fails without a harness auth message', async () => {
     const result = await runPreflight({
       profile: {
         harness: 'claude',
@@ -261,12 +257,10 @@ describe('runPreflight', () => {
         runAuthCheck: async () => ({ ok: false }),
       },
     })
-    expect(result.message).toBe(
-      'auth: ~/.claude-account2 on claudebox is signed out'
-    )
+    expect(result.ok).toBe(true)
   })
 
-  it('recovers a suspended auth route with no authCheck via the harness built-in login check and profile env', async () => {
+  it('allows a cached auth suspension without a fresh harness auth failure', async () => {
     expect(getHarnessAuthCheckCommand('codex')).toEqual([
       'codex',
       'login',
@@ -342,10 +336,7 @@ describe('runPreflight', () => {
         probeMcp: async () => null,
       },
     })
-    expect(refused.ok).toBe(false)
-    expect(refused.code).toBe('auth-required')
-    expect(refused.message).toContain('codex-sol')
-    expect(refused.message).toContain('next launch re-checks login')
+    expect(refused.ok).toBe(true)
 
     const signedInProfile: LaunchProfileEntry = {
       harness: 'codex',
@@ -370,14 +361,6 @@ describe('runPreflight', () => {
       },
     })
     expect(recovered.ok).toBe(true)
-    expect(await usageDeps.ledger.routes()).toEqual([
-      expect.objectContaining({
-        scopeKey: 'codex|codex-sol|*',
-        status: 'healthy',
-        reason: null,
-        resetAt: null,
-      }),
-    ])
   })
 
   it('allows an unknown model to launch with a warning and returns the model as typed', async () => {

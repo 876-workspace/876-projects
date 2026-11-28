@@ -214,10 +214,7 @@ export function readCodexRollout(
         unit: 'percent',
         used: usedPercent,
         limit: 100,
-        state:
-          usedPercent >= 100 && (resetsAt === null || resetsAt > lastRateLimitsObservedAt)
-            ? 'exhausted'
-            : 'available',
+        state: usedPercent >= 100 ? 'exhausted' : 'available',
         provenance: 'reported',
         confidence: ctx.confidence ?? 'high',
         usedPercent,
@@ -337,30 +334,44 @@ export function readAgyUsage(
     confidence?: LimitConfidence
   }
 ): LedgerRow[] {
-  let parsed: unknown
-  try {
-    parsed = JSON.parse(output)
-  } catch {
-    return []
+  let groups: Array<Record<string, unknown>> | undefined
+  for (const text of [output, ...output.split(/\r?\n/).reverse()]) {
+    if (!text.trimStart().startsWith('{')) continue
+    try {
+      const parsed = JSON.parse(text) as { command?: { data?: { groups?: unknown } } }
+      const candidate = parsed.command?.data?.groups
+      if (Array.isArray(candidate)) {
+        groups = candidate
+        break
+      }
+    } catch {
+      // The harness may print non-protocol logs around its JSON response.
+    }
   }
-  const groups = (
-    parsed as { command?: { data?: { groups?: unknown } } } | null
-  )?.command?.data?.groups
-  if (!Array.isArray(groups)) return []
+  if (!groups) return []
   const buckets = ctx.buckets ?? createBucketMap()
   const rows: LedgerRow[] = []
-  for (const group of groups as Array<Record<string, unknown>>) {
+  for (const group of groups) {
     const name = typeof group.name === 'string' ? group.name : ''
     // A group names the models it shares; a model's bucket comes from the map.
-    const bucket = /claude|gpt/i.test(name)
-      ? buckets.bucketOf('agy', 'claude-model')
-      : /argon/i.test(name)
-        ? buckets.bucketOf('agy', 'gemini-4-argon-model')
+    const namedBucket = /argon|gemini.pro.orchestrator/i.test(name)
+      ? buckets.bucketOf('agy', 'gemini-4-argon-model')
+      : /claude|gpt/i.test(name)
+        ? buckets.bucketOf('agy', 'claude-model')
         : /gemini/i.test(name)
           ? buckets.bucketOf('agy', 'gemini-model')
-          : slug(name)
-    if (!bucket || !Array.isArray(group.buckets)) continue
+          : null
+    if (!Array.isArray(group.buckets)) continue
     for (const entry of group.buckets as Array<Record<string, unknown>>) {
+      const rawId = typeof entry.id === 'string' && entry.id ? entry.id : null
+      const bucket =
+        namedBucket ??
+        (rawId && /^(3p|claude|gpt)-/i.test(rawId)
+          ? buckets.bucketOf('agy', 'claude-model')
+          : rawId && /^gemini-/i.test(rawId)
+            ? buckets.bucketOf('agy', 'gemini-model')
+            : slug(name))
+      if (!bucket) continue
       const fraction = entry.remaining_fraction
       if (
         entry.disabled === true ||
@@ -370,9 +381,13 @@ export function readAgyUsage(
       )
         continue
       const minutes = agyWindowMinutes(entry.window)
-      const resetsAt =
-        typeof entry.reset_time === 'string'
+      const parsedReset =
+        typeof entry.reset_time === 'string' && entry.reset_time
           ? Math.floor(Date.parse(entry.reset_time) / 1000)
+          : null
+      const resetsAt =
+        parsedReset !== null && Number.isFinite(parsedReset) && parsedReset > 0
+          ? parsedReset
           : null
       const description =
         typeof entry.description === 'string' ? entry.description : ''
@@ -386,7 +401,7 @@ export function readAgyUsage(
           minutes !== null ? windowKindFromMinutes(minutes) : entry.window,
         windowMinutes: minutes,
         scope: 'model_family',
-        rawId: typeof entry.id === 'string' && entry.id ? entry.id : null,
+        rawId,
         scopeModel: null,
         unit: 'percent',
         used: usedPercent,
@@ -398,7 +413,7 @@ export function readAgyUsage(
         provenance: 'reported',
         confidence: ctx.confidence ?? 'high',
         usedPercent,
-        resetsAt: resetsAt !== null && Number.isFinite(resetsAt) ? resetsAt : null,
+        resetsAt,
         observedAt: ctx.observedAt,
       })
     }
@@ -421,15 +436,26 @@ export function readClaudeUsage(
     confidence?: LimitConfidence
   }
 ): LedgerRow[] {
+  let body = text
+  if (body.trimStart().startsWith('{')) {
+    try {
+      const parsed = JSON.parse(body) as { result?: unknown }
+      if (typeof parsed.result === 'string') body = parsed.result
+    } catch {
+      // plain text output
+    }
+  }
+  const clean = body.replace(/\u001b\[[0-9;]*[a-zA-Z]/g, '')
   const bucket = (ctx.buckets ?? createBucketMap()).bucketOf('claude', null)
   const rows: LedgerRow[] = []
-  for (const line of text.split(/\r?\n/)) {
+  for (const line of clean.split(/\r?\n/)) {
     const match =
       /^\s*Current (session|week(?: \(([^)]+)\))?):\s*(\d+(?:\.\d+)?)%\s+used(.*)$/i.exec(
         line
       )
     if (!match) continue
     const used = Number(match[3])
+    if (!Number.isFinite(used) || used < 0 || used > 100) continue
     const resetsAt = parseQuotaReset(match[4] ?? '', ctx.observedAt)
     const session = match[1]!.toLowerCase() === 'session'
     const scopeLabel = match[2]?.trim()

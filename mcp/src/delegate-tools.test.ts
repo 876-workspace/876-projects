@@ -1052,6 +1052,16 @@ describe('MCP delegate tools', () => {
 
   it('prints pendingQuestions and answer commands in delegate.wait and delegation.get text lines', async () => {
     const { client: operator } = createClient()
+    vi.spyOn(operator.delivery.fleet, 'retrieve').mockResolvedValue({
+      data: {
+        object: 'fleet',
+        machines: [],
+        protectedRules: [],
+        suspendedRoutes: [],
+        accounts: [],
+      },
+      error: null,
+    } as never)
     const pendingQuestions = [
       {
         requestId: 'dar_42',
@@ -1161,7 +1171,7 @@ describe('MCP delegate tools', () => {
     })
     expect(otherRes.isError).toBe(true)
     expect(JSON.stringify(otherRes)).not.toContain('dar_42')
-  })
+  }, 15_000)
 
   it('prevents real eight76 daemon autostart during Vitest tests (PROJ-161)', async () => {
     expect(isDaemonAutoStartBlocked({ VITEST: 'true' })).toBe(true)

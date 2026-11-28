@@ -3,6 +3,8 @@ import {
   agentLine,
   formatLimitQuantity,
   formatResetDuration,
+  quotaCheckIn,
+  usageReadingAge,
   heavyEntryLine,
   heavyWaiterLine,
   machineSummary,
@@ -48,7 +50,7 @@ function accountNextAvailableText(
     (row) =>
       row.state === 'exhausted' &&
       (row.resetsAt === null
-        ? nowSeconds - row.observedAt <= 1800
+        ? !usageReadingAge(row.observedAt, nowSeconds).stale
         : row.resetsAt > nowSeconds)
   )
   if (blocked.length > 0) {
@@ -80,12 +82,8 @@ function accountNextAvailableText(
       ? stale
       : account.windows.some(
           (row) =>
-            nowSeconds - row.observedAt > 1800 &&
-            !(
-              row.state === 'exhausted' &&
-              row.resetsAt !== null &&
-              row.resetsAt <= nowSeconds
-            )
+            usageReadingAge(row.observedAt, nowSeconds).stale ||
+            (row.state === 'exhausted' && row.resetsAt !== null && row.resetsAt <= nowSeconds)
         )
   return hasUnverifiedWindow ? 'unverified' : 'now'
 }
@@ -104,7 +102,7 @@ function formatAccountSection(
     account.stale ||
     (latestObservedAt === null
       ? account.kind !== 'api'
-      : nowSeconds - latestObservedAt > 1800)
+      : usageReadingAge(latestObservedAt, nowSeconds).stale)
   const machineLabels = account.machines.map(
     (id) => machineLabelById.get(id) ?? id
   )
@@ -117,7 +115,8 @@ function formatAccountSection(
       : resetsIn !== null
         ? `, resets in ${formatResetDuration(resetsIn)}`
         : ''
-    tightestPart = `tightest=${tightest.windowKind} (${formatLimitQuantity(tightest)}${resetSuffix})`
+    const staleSuffix = usageReadingAge(tightest.observedAt, nowSeconds).stale ? ', stale' : ''
+    tightestPart = `tightest=${tightest.windowKind} (${formatLimitQuantity(tightest)}${resetSuffix}${staleSuffix})`
   }
   const suspendedPart = account.suspendedModels.length
     ? account.suspendedModels.join(', ')
@@ -136,10 +135,10 @@ function formatAccountSection(
       row.state === 'exhausted' &&
       row.resetsAt !== null &&
       row.resetsAt <= nowSeconds
-    const age = Math.max(0, nowSeconds - row.observedAt)
+    const { ageSeconds: age, stale: rowStale } = usageReadingAge(row.observedAt, nowSeconds)
     const state = resetPassed
-      ? 'presumed-available'
-      : age > 1800 &&
+      ? 'unknown'
+      : rowStale &&
           !(
             row.state === 'exhausted' &&
             row.resetsAt !== null &&
@@ -161,7 +160,7 @@ function formatAccountSection(
         ? `in ${formatResetDuration(resetsIn)}`
         : 'unknown'
     lines.push(
-      `    ${row.harnessKey}/${row.bucket} (${row.windowKind}${row.windowMinutes === null ? '~' : ''})${scopeLabel}: ${state}, ${formatLimitQuantity(row)}, reset=${resetText}, provenance=${provenance}, confidence=${row.confidence}, age=${Math.floor(age / 60)}m`
+      `    ${row.harnessKey}/${row.bucket} (${row.windowKind}${row.windowMinutes === null ? '~' : ''})${scopeLabel}: ${state}, ${formatLimitQuantity(row)}, reset=${resetText}, provenance=${provenance}, confidence=${row.confidence}, age=${Math.floor(age / 60)}m${rowStale ? ' (stale)' : ''}`
     )
   }
   return lines
@@ -269,16 +268,24 @@ export function formatFleet(
   return lines.join('\n')
 }
 
-export async function fleetSummary(
+export async function fleetCheckIn(
   client: ProjectsOperatorClient,
   organizationId: string
-): Promise<string> {
+) {
   try {
     const result = await client.delivery.fleet.retrieve(organizationId, {
       signal: AbortSignal.timeout(3000),
     })
-    return result.error ? 'Machines: unavailable' : machinesSummary(result.data)
+    if (!result.error) {
+      const quota = quotaCheckIn(result.data.accounts ?? [])
+      return { machines: machinesSummary(result.data), quota }
+    }
   } catch {
-    return 'Machines: unavailable'
+    // Fleet information is advisory for both context and delegation.
   }
+  return { machines: 'Machines: unavailable', quota: quotaCheckIn([]) }
+}
+
+export async function fleetSummary(client: ProjectsOperatorClient, organizationId: string): Promise<string> {
+  return (await fleetCheckIn(client, organizationId)).machines
 }

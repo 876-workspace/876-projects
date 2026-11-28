@@ -117,9 +117,10 @@ export const formatWaitLine = (event: {
   executionId: string | null
   runtimeStatus: string
   endReason: string | null
+  endDetail?: string
   reportId: string | null
 }) =>
-  `${event.executionId ?? '-'} ${event.runtimeStatus} reason=${event.endReason ?? 'none'} report=${event.reportId ?? 'none'}`
+  `${event.executionId ?? '-'} ${event.runtimeStatus} reason=${event.endReason ?? 'none'} report=${event.reportId ?? 'none'}${event.endDetail ? `\n${event.endDetail}` : ''}`
 
 export const formatWaitTimeout = (waitedMs: number, running: number) =>
   `timeout after ${formatDuration(waitedMs)}; children still running: ${running}`

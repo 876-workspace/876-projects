@@ -473,7 +473,7 @@ export const sessionSchemas = {
     outcome: z.enum(['completed', 'failed', 'cancelled', 'handed_off']),
     summary: text.max(2000),
     endReason: z.enum(AGENT_END_REASONS).optional(),
-    endDetail: text.max(500).optional(),
+    endDetail: text.max(900).optional(),
     changedPaths: z.array(text.max(500)).max(500).optional(),
     acknowledgements: z
       .array(z.object({ childId: text, reason: text.max(2000) }))

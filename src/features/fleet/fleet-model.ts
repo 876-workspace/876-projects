@@ -6,9 +6,8 @@ import {
   type Machine,
   type UsageLimitReading,
 } from '@876/projects/contracts'
+import { usageReadingAge } from '@876/projects/usage-ledger'
 
-/** A reading older than this is no longer a fresh observation. */
-export const STALE_READING_SECONDS = 1800
 /** Pressure at or above this percentage is shown as high, as in the fleet text. */
 export const HIGH_PRESSURE_PERCENT = 10
 
@@ -120,7 +119,7 @@ export function machineLabel(
 
 export type BucketState = 'available' | 'exhausted' | 'unknown'
 
-/** The state a person should read: a passed reset is presumed available, an old reading unknown. */
+/** Derive the current state from the dated observation and its reset. */
 export function bucketState(
   reading: UsageLimitReading,
   now: number
@@ -129,12 +128,12 @@ export function bucketState(
     reading.state === 'exhausted' &&
     reading.resetsAt !== null &&
     reading.resetsAt <= now
-  if (resetPassed) return { state: 'available', inferred: true }
+  if (resetPassed) return { state: 'unknown', inferred: true }
   const stillBlocked =
     reading.state === 'exhausted' &&
     reading.resetsAt !== null &&
     reading.resetsAt > now
-  if (now - reading.observedAt > STALE_READING_SECONDS && !stillBlocked)
+  if (usageReadingAge(reading.observedAt, now).stale && !stillBlocked)
     return { state: 'unknown', inferred: false }
   return { state: reading.state, inferred: false }
 }
@@ -188,7 +187,7 @@ export function bucketView(
     resetsIn: showReset ? resetsIn : null,
     resetCountdown: showReset ? formatResetDuration(resetsIn!) : null,
     provenance: inferred ? 'inferred' : reading.provenance,
-    stale: now - reading.observedAt > STALE_READING_SECONDS,
+    stale: usageReadingAge(reading.observedAt, now).stale,
   }
 }
 
@@ -196,11 +195,12 @@ export function accountIsStale(account: FleetAccount, now: number): boolean {
   if (account.stale) return true
   if (account.windows.length === 0) return account.kind !== 'api'
   const latest = Math.max(...account.windows.map((row) => row.observedAt))
-  return now - latest > STALE_READING_SECONDS
+  return usageReadingAge(latest, now).stale
 }
 
 export type Availability =
   | { kind: 'now' }
+  | { kind: 'unverified' }
   | { kind: 'at'; at: number }
   | { kind: 'unknown' }
   | { kind: 'signed-out' }
@@ -214,10 +214,13 @@ export function availabilityOf(
     (row) =>
       row.state === 'exhausted' &&
       (row.resetsAt === null
-        ? now - row.observedAt <= STALE_READING_SECONDS
+        ? !usageReadingAge(row.observedAt, now).stale
         : row.resetsAt > now)
   )
-  if (blocked.length === 0) return { kind: 'now' }
+  if (blocked.length === 0)
+    return windows.some((row) => bucketState(row, now).state === 'unknown')
+      ? { kind: 'unverified' }
+      : { kind: 'now' }
   // A bucket opens when its last window resets; the account opens with its first bucket.
   const perScope = new Map<string, number | null>()
   for (const row of blocked) {
@@ -303,9 +306,13 @@ export function nextAvailableByFamily(
   const rank = (entry: { availability: Availability }) =>
     entry.availability.kind === 'now'
       ? 0
-      : entry.availability.kind === 'at'
-        ? 1 + entry.availability.at / 1e12
-        : 3
+      : entry.availability.kind === 'unverified'
+        ? 1
+        : entry.availability.kind === 'at'
+          ? 2 + entry.availability.at / 1e12
+          : entry.availability.kind === 'unknown'
+            ? 3
+            : 4
   return [...families.entries()]
     .sort(([a], [b]) => a.localeCompare(b))
     .map(([family, entries]) => {
@@ -317,11 +324,13 @@ export function nextAvailableByFamily(
           ? `now on ${now_.map((entry) => entry.account).join(', ')}`
           : null,
         ...rest.map((entry) =>
-          entry.availability.kind === 'at'
-            ? `${entry.account} at ${formatUtcClock(entry.availability.at)}`
-            : entry.availability.kind === 'signed-out'
-              ? `${entry.account} signed out`
-              : `${entry.account} reset unknown`
+          entry.availability.kind === 'unverified'
+            ? `${entry.account} unverified`
+            : entry.availability.kind === 'at'
+              ? `${entry.account} at ${formatUtcClock(entry.availability.at)}`
+              : entry.availability.kind === 'signed-out'
+                ? `${entry.account} signed out`
+                : `${entry.account} reset unknown`
         ),
       ].filter((part): part is string => part !== null)
       return { family, entries: sorted, text: `${family}: ${parts.join('; ')}` }

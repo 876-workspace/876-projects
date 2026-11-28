@@ -219,6 +219,7 @@ describe('daemon commands', () => {
       parentExecutionId: 'agex_p',
       runtimeStatus: 'cancelled',
       endReason: 'auto-ended',
+      endDetail: 'Issue closed',
       reportId: null,
     })
   })
