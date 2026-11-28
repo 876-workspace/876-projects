@@ -584,7 +584,7 @@ describe('incident replay', () => {
       state: 'active',
     }
     const { client } = await start({
-      timing: { startupWindowMs: 150, startupPollMs: 40 },
+      timing: { startupWindowMs: 600, startupPollMs: 40 },
     })
     await launchFake(client, 'agex_7', 'never-connect-sleep.mjs', {
       FAKE_SLEEP_MS: '1500',
