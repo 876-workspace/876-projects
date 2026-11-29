@@ -93,6 +93,17 @@ What it does:
   (`PROJECTS_DAEMON_DIR` overrides it). A process that ended while the daemon
   was down is finalized as `lost`.
 
+Set `maxWorkers` in `~/.876/machine.json` to a positive integer, for example
+`{"maxWorkers":3}`. Preserve any other fields in the file. The daemon reloads
+the limit during admission and reports it in `eight76 daemon status`.
+Remove `maxWorkers` to restore the machine's default. Lowering the limit lets
+running workers finish and queues new launches until a slot is available.
+Managed launches from `eight76 run` and `eight76 delegate` share this limit.
+For interactive work, the `eight76 run --attach` option starts a tmux session
+directly and registers it with the daemon for observation.
+Queued launches survive daemon restarts and can start when capacity and their
+dependencies allow.
+
 `wait` blocks on the daemon's next terminal event and falls back to polling the
 API every 5 s. It prints one line, `<executionId> <status> reason=<endReason|none>
 report=<reportId|none>`, and exits 0, or 2 on timeout. The daemon is a separate
