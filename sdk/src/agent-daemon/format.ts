@@ -132,3 +132,17 @@ export const formatHeadroom = (headroom: {
   availableMb: number
 }) =>
   `workers ${headroom.workers}${headroom.maxWorkers === null ? ' (no limit set)' : ` of ${headroom.maxWorkers}`}, ${headroom.availableMb} MB available`
+
+/**
+ * The route a started worker runs on, for launch summaries: harness, model
+ * and effort as the daemon launched them, e.g. `claude, claude-sonnet-5-5, high`.
+ */
+export function formatLaunchRoute(route: {
+  harness?: string | null
+  model?: string | null
+  effort?: string | null
+}): string {
+  return [route.harness, route.model, route.effort]
+    .filter((part): part is string => Boolean(part))
+    .join(', ')
+}

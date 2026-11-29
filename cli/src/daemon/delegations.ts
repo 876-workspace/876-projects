@@ -551,7 +551,8 @@ export async function startDelegation(
   let resolved
   try {
     resolved = await resolveProfileWithSdk(host, projects, organizationId, {
-      target: hasExplicitTarget ? target : undefined,
+      // An effort alone still routes by role, at that effort.
+      target: hasExplicitTarget || target.effort ? target : undefined,
       role: execution.role ?? undefined,
       policy: routing.data?.policy,
       rules,
@@ -791,6 +792,7 @@ export async function startDelegation(
       ok: true,
       executionId,
       profile: profileName,
+      ...effectiveRoute(profile),
       state: 'running',
       warnings,
       ...(preflight.chose ? { chose: preflight.chose } : {}),
@@ -1047,11 +1049,25 @@ export async function startDelegation(
     ok: true,
     executionId,
     profile: profileName,
+    ...effectiveRoute(profile),
     state: launched.state,
     warnings: [...warnings, ...launched.warnings],
     ...(createdWorktree ? { cwd } : {}),
     ...(launched.queuedReason ? { queuedReason: launched.queuedReason } : {}),
     ...(preflight.chose ? { chose: preflight.chose } : {}),
+  }
+}
+
+/** The harness, model and effort a launch runs with, for its summary. */
+function effectiveRoute(profile: LaunchProfileEntry): {
+  harness: string
+  model: string
+  effort?: string
+} {
+  return {
+    harness: profile.harness,
+    model: profile.model,
+    ...(profile.effort ? { effort: profile.effort } : {}),
   }
 }
 

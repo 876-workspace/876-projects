@@ -26,7 +26,9 @@ import { accountInstance } from './observer.js'
 import { parseHarnessEnd } from './quota-parsers.js'
 import {
   checkSecretLookingEnv,
+  ProfileResolutionError,
   readProfilesConfig,
+  withRequestedEffort,
   type LaunchProfileEntry,
 } from './profiles.js'
 import {
@@ -1788,7 +1790,17 @@ export async function checkLocalProfileBeforeLaunch(options: {
         details: { profile: target.profile, profiles: Object.keys(profiles) },
       }
     }
-    profile = target.effort ? { ...found, effort: target.effort } : found
+    try {
+      profile = withRequestedEffort(target.profile, found, target.effort)
+    } catch (error) {
+      if (!(error instanceof ProfileResolutionError)) throw error
+      return {
+        ok: false,
+        code: 'invalid-model',
+        message: error.message,
+        details: error.details,
+      }
+    }
     profileName = target.profile
   } else {
     const harness = target.harness!

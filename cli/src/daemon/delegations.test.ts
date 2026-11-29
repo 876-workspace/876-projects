@@ -774,6 +774,41 @@ if (args.includes('gpt-5.4')) {
     expect(launched.args).toContain('--json')
   }, 20_000)
 
+  it('launches a named profile at the effort the delegation asked for (PROJ-230)', async () => {
+    await writeProfilesConfig({ homeDir: home } as HostEnvironment, {
+      profiles: {
+        slow: {
+          harness: 'codex',
+          model: 'gpt-5.1',
+          effort: 'medium',
+          account: 'codex-b',
+        },
+      },
+    })
+    const fake = fakeApi([
+      { ...initial, rawProfile: 'slow', rawReasoningEffort: 'high' },
+    ])
+    const client = await startDaemon(fake)
+
+    const started = await client.call('delegation.start', {
+      executionId: 'exec_initial',
+      cwd: work,
+    })
+    expect(started).toMatchObject({
+      ok: true,
+      profile: 'slow',
+      harness: 'codex',
+      model: 'gpt-5.1',
+      effort: 'high',
+    })
+    await nextEvent(client, 'exec_initial')
+    const launched = JSON.parse(
+      await readFile(join(work, 'launch.json'), 'utf8')
+    ) as { args: string[] }
+    expect(launched.args).toContain('model_reasoning_effort="high"')
+    expect(launched.args).not.toContain('model_reasoning_effort="medium"')
+  }, 20_000)
+
   it('does not suspend or fall back on other failures', async () => {
     const fake = fakeApi([initial])
     const client = await startDaemon(fake)

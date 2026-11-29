@@ -141,6 +141,59 @@ describe('profiles configuration and resolution', () => {
       expect(resolved.isAdHoc).toBe(false)
     })
 
+    it("applies an explicit effort over the named profile's own effort (PROJ-230)", () => {
+      const resolved = resolveLaunchProfile({
+        target: { profile: 'deep', effort: 'low' },
+        profilesConfig: baseConfig,
+        now,
+      })
+      expect(resolved.profile).toMatchObject({
+        harness: 'claude',
+        model: 'claude-3-7-sonnet',
+        effort: 'low',
+      })
+      expect(resolved.candidates[0]!.profile.effort).toBe('low')
+      expect(baseConfig.profiles.deep!.effort).toBe('high')
+    })
+
+    it("refuses an effort the profile's harness cannot take instead of dropping it", () => {
+      expect(() =>
+        resolveLaunchProfile({
+          target: { profile: 'editor', effort: 'high' },
+          profilesConfig: {
+            profiles: {
+              editor: { harness: 'cursor', model: 'auto', access: 'standard' },
+            },
+          },
+          now,
+        })
+      ).toThrowError(
+        'Effort "high" was requested for editor, but cursor does not support effort selection.'
+      )
+    })
+
+    it('routes by role at a requested effort and drops fallbacks that cannot take it', () => {
+      const resolved = resolveLaunchProfile({
+        target: { effort: 'low' },
+        role: 'implementer',
+        profilesByRole: { implementer: ['deep', 'editor', 'fast'] },
+        profilesConfig: {
+          profiles: {
+            ...baseConfig.profiles,
+            editor: { harness: 'cursor', model: 'auto', access: 'standard' },
+          },
+        },
+        now,
+      })
+      expect(resolved.profileName).toBe('deep')
+      expect(resolved.profile.effort).toBe('low')
+      const names = resolved.candidates.map((candidate) => candidate.name)
+      expect(names).not.toContain('editor')
+      expect(
+        resolved.candidates.every((candidate) => candidate.profile.effort === 'low')
+      ).toBe(true)
+    })
+
     it('throws verbatim error when explicit target.profile is not found', () => {
       expect(() =>
         resolveLaunchProfile({

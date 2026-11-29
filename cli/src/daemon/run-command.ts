@@ -8,6 +8,7 @@ import {
   DELEGATION_START_TIMEOUT_MS,
   daemonPaths,
   ensureDaemon,
+  formatLaunchRoute,
 } from '@876/projects/agent-daemon'
 import type { DaemonClient } from '@876/projects/agent-daemon'
 import {
@@ -54,7 +55,12 @@ import {
   checkLocalProfileBeforeLaunch,
   checkProfileMcpTools,
 } from './preflight.js'
-import { readProfilesConfig, type LaunchProfileEntry } from './profiles.js'
+import {
+  ProfileResolutionError,
+  readProfilesConfig,
+  withRequestedEffort,
+  type LaunchProfileEntry,
+} from './profiles.js'
 import { resolveRunTitle } from './run-title.js'
 import { createUsageDependencies, runUsageStep } from './usage-preflight.js'
 import { prepareIsolatedWorktree } from './worktree.js'
@@ -439,10 +445,16 @@ async function resolveAttachTarget(
     if (!isKnownHarness(entry.harness)) {
       return { error: `Unsupported harness "${entry.harness}".` }
     }
-    return {
-      profileName: args.profile,
-      harness: entry.harness,
-      profile: args.effort ? { ...entry, effort: args.effort } : entry,
+    try {
+      return {
+        profileName: args.profile,
+        harness: entry.harness,
+        profile: withRequestedEffort(args.profile, entry, args.effort),
+      }
+    } catch (error) {
+      if (error instanceof ProfileResolutionError)
+        return { error: error.message }
+      throw error
     }
   }
   const harness = args.harness!
@@ -649,10 +661,20 @@ async function runDelegated(
     }
   }
   out.log(
-    `${args.name}: ${started.state === 'running' ? 'started' : 'queued'} as ${executionId} on profile ${started.profile}. You will get a notice when it ends${args.report ? ' and when its report is ready' : ''}.`
+    `${args.name}: ${started.state === 'running' ? 'started' : 'queued'} as ${executionId} on profile ${started.profile}${startedRoute(started)}. You will get a notice when it ends${args.report ? ' and when its report is ready' : ''}.`
   )
   out.log(`tap: ${tap}`)
   return 0
+}
+
+/** ` (harness, model, effort)` as the daemon launched it, or nothing when it did not say. */
+function startedRoute(started: {
+  harness?: string
+  model?: string
+  effort?: string
+}): string {
+  const route = formatLaunchRoute(started)
+  return started.harness ? ` (${route})` : ''
 }
 
 async function runAttached(
@@ -1008,13 +1030,12 @@ export async function commandRun(
       deps.parentExecutionId ?? (() => resolveCallingExecutionId(env.homeDir))
     )()) ??
     null
-  const target = args.profile
-    ? { profile: args.profile }
-    : {
-        harness: args.harness!,
-        model: args.model!,
-        ...(args.effort ? { effort: args.effort } : {}),
-      }
+  const target = {
+    ...(args.profile
+      ? { profile: args.profile }
+      : { harness: args.harness!, model: args.model! }),
+    ...(args.effort ? { effort: args.effort } : {}),
+  }
   // `--name` is the tmux/internal name; the title people read comes from the
   // Brief, `--title` or the heading of the file the prompt names.
   const title = await resolveRunTitle(args)
@@ -1035,10 +1056,7 @@ export async function commandRun(
       parentExecutionId,
       cwd: args.cwd,
       worktree: args.worktree,
-      request: {
-        ...request,
-        target: { ...target, ...(args.effort ? { effort: args.effort } : {}) },
-      },
+      request,
       prompt: args.prompt,
       json: args.json,
       reportPath: args.report,
