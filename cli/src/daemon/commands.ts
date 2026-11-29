@@ -37,7 +37,6 @@ import {
   readRefreshRecord,
 } from './local-tools-refresh.js'
 import { readLock, type LockRecord } from './lock.js'
-import { machineConfig } from './machine.js'
 import { defaultWorkerCap } from './queue.js'
 import {
   execRunner,
@@ -115,9 +114,7 @@ export async function commandDaemon(
         env: process.env,
         version: agentRuntimeProvenance().version,
         workerScopes: true,
-        maxWorkers:
-          (await machineConfig(env.homeDir)).maxWorkers ??
-          defaultWorkerCap(totalmem() / 1024 / 1024, cpus().length),
+        maxWorkers: defaultWorkerCap(totalmem() / 1024 / 1024, cpus().length),
       })
       if (!daemon) return 0
       // Survive controlling-terminal / SSH session hangups when started without systemd.

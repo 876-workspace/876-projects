@@ -209,6 +209,31 @@ describe('projects_context', () => {
     expect(textOf(result).split('\n')[0]).toBe('context: project, guidance')
   })
 
+  it('loads the requested Brief’s phase and Run instead of inherited project context', async () => {
+    const g = await connectedGateway(worker)
+    close = g.close
+    vi.stubEnv('PROJECTS_PROJECT_ID', 'OTHER')
+    const stubs = stubAll(g, 3)
+    stub(g, 'context.assignment', ok('assigned', {
+      briefContext: {
+        brief: { phaseId: 'phase_current', planId: 'plan_current' },
+        run: { id: 'run_current' },
+        issue: { projectId: 'prj_current' },
+      },
+    }))
+    const work = stub(g, 'context.work', ok('Phase on the Brief’s Plan'))
+
+    const result = await g.client.callTool({
+      name: 'projects_context',
+      arguments: { brief: 'brf_1', include: ['project', 'run'] },
+    })
+
+    expect(result.isError).not.toBe(true)
+    expect(work.mock.calls[0]![0]).toEqual({ phase: 'phase_current' })
+    expect(stubs.runContext.mock.calls[0]![0]).toEqual({ run: 'run_current' })
+    expect(stubs.overview).not.toHaveBeenCalled()
+  })
+
   it('falls back to the bundled role default when the live artifact is unavailable', async () => {
     const g = await connectedGateway(orchestrator)
     close = g.close
@@ -243,6 +268,31 @@ describe('projects_context', () => {
       { projectId: 'prj_1', path: 'sdk/src' },
     ])
   })
+
+  it.each(['projects/brief-attempt-conflict', 'projects/brief-attempt-run-conflict'])(
+    'refuses the whole context call on %s',
+    async (code) => {
+      const g = await connectedGateway(worker)
+      close = g.close
+      const stubs = stubAll(g, 3)
+      const message = 'Start a separate worker for the requested Brief.'
+      stub(g, 'context.assignment', {
+        isError: true,
+        structuredContent: { error: { code, message } },
+        content: [{ type: 'text', text: message }],
+      })
+
+      const result = await g.client.callTool({
+        name: 'projects_context',
+        arguments: { brief: 'brf_1', include: ['project', 'run'] },
+      })
+
+      expect(result.isError).toBe(true)
+      expect(textOf(result)).toContain(message)
+      expect(stubs.overview).not.toHaveBeenCalled()
+      expect(stubs.runContext).not.toHaveBeenCalled()
+    }
+  )
 
   it('isolates a failing section', async () => {
     const g = await connectedGateway(worker)

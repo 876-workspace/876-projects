@@ -1008,6 +1008,7 @@ describe('delivery handlers', () => {
         brief: 'impbrf_1',
       })
       expect(attemptSpy).toHaveBeenCalledWith('org_test_123', 'impbrf_1', {
+        requireBriefRun: true,
         sessionId: undefined,
         nativeRef: 'codex:native_1',
         parent: { nativeRef: 'claude-code:parent_sess' },
@@ -1071,6 +1072,27 @@ describe('delivery handlers', () => {
       setCurrentSession(undefined)
       await rm(homeDir, { recursive: true, force: true })
     }
+  })
+
+  it('refuses an inherited execution on a different Run without using it as a parent', async () => {
+    vi.stubEnv('PROJECTS_EXECUTION_ID', 'agex_inherited')
+    vi.stubEnv('PROJECTS_BRIEF_ID', 'impbrf_inherited')
+    const message = 'Session agex_inherited is on a different Run. Start a separate worker.'
+    const attempt = vi.spyOn(client.delivery.briefs, 'attempt').mockResolvedValue({
+      data: null,
+      error: { code: 'projects/brief-attempt-run-conflict', message },
+    } as never)
+    const context = vi.spyOn(client.delivery.briefs, 'context')
+
+    const result = await handleBriefContext(client, config, { brief: 'impbrf_1' })
+
+    expect(attempt).toHaveBeenCalledWith('org_test_123', 'impbrf_1', {
+      requireBriefRun: true,
+      sessionId: 'agex_inherited',
+    })
+    expect(result.isError).toBe(true)
+    expect(textOf(result)).toContain(message)
+    expect(context).not.toHaveBeenCalled()
   })
 
   it('context.assignment does not rebind parent session or PID entry when joining a Brief on a shared MCP connection (PROJ-158)', async () => {
@@ -1137,6 +1159,7 @@ describe('delivery handlers', () => {
       })
       expect(first.isError).toBeFalsy()
       expect(attemptSpy).toHaveBeenNthCalledWith(1, 'org_test_123', 'impbrf_1', {
+        requireBriefRun: true,
         parent: { sessionId: 'agex_parent' },
       })
       expect(getCurrentSession()).toBe('agex_parent')
@@ -1158,6 +1181,7 @@ describe('delivery handlers', () => {
       })
       expect(second.isError).toBeFalsy()
       expect(attemptSpy).toHaveBeenNthCalledWith(2, 'org_test_123', 'impbrf_1', {
+        requireBriefRun: true,
         sessionId: 'agex_subagent_1',
       })
       expect(getCurrentSession()).toBe('agex_parent')
@@ -1227,7 +1251,7 @@ describe('delivery handlers', () => {
       expect(attemptSpy).toHaveBeenCalledWith(
         'org_test_123',
         'impbrf_child',
-        { parent: { sessionId: 'agex_managed_orch' } }
+        { requireBriefRun: true, parent: { sessionId: 'agex_managed_orch' } }
       )
       expect(res.structuredContent).toEqual(
         expect.objectContaining({ executionId: 'agex_sub_orch' })
@@ -1275,6 +1299,7 @@ describe('delivery handlers', () => {
 
       await handleBriefContext(client, config, { brief: 'impbrf_1' })
       expect(attemptSpy).toHaveBeenCalledWith('org_test_123', 'impbrf_1', {
+        requireBriefRun: true,
         sessionId: undefined,
       })
       expect(contextSpy).toHaveBeenCalledWith('org_test_123', 'impbrf_1', {
@@ -1311,6 +1336,7 @@ describe('delivery handlers', () => {
 
       await handleBriefContext(client, config, { brief: 'impbrf_1' })
       expect(errorAttemptSpy).toHaveBeenCalledWith('org_test_123', 'impbrf_1', {
+        requireBriefRun: true,
         sessionId: undefined,
       })
       expect(fallbackContextSpy).toHaveBeenCalledWith(
@@ -1348,6 +1374,7 @@ describe('delivery handlers', () => {
         'org_test_123',
         'impbrf_1',
         {
+          requireBriefRun: true,
           sessionId: undefined,
         }
       )

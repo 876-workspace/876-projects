@@ -429,6 +429,8 @@ describe('eight76 delegate CLI', () => {
     expect(output).toContain('Brief PRJ-B101')
     expect(output).toContain('child task agex_child_down')
     expect(output).toContain('PROJECTS_BRIEF_ID=brief_down')
+    expect(output).toContain('env -u PROJECTS_DELEGATION_TOKEN -u PROJECTS_EXECUTION_ID')
+    expect(output).toContain('-u PROJECTS_PARENT_EXECUTION_ID -u PROJECTS_PARENT_SESSION')
     expect(output).toContain('PROJECTS_PARENT_SESSION=agex_parent_root')
     expect(output).toMatch(/ codex exec .*--model gpt-5/)
     expect(output).toContain('projects_context')

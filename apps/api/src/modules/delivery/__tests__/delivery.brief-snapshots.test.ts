@@ -786,6 +786,79 @@ describe('Phase 5b: Brief and Execution snapshots', () => {
       expect(result.data?.created).toBe(true)
     })
 
+    it.each([
+      { identity: { sessionId: 'exe_caller' }, briefId: 'b_1' },
+      { identity: { nativeRef: 'codex:worker' }, briefId: null },
+    ])(
+      'refuses to resume an Execution in another Run using $identity',
+      async ({ identity, briefId }) => {
+        const brief = makeBriefRow('b_1', {
+          status: 'ready',
+          runId: 'run_brief',
+          phaseId: 'phase_1',
+        })
+        storedBriefs.set('b_1', brief)
+        const caller = makeExecutionRow('exe_caller', {
+          briefId,
+          runId: 'run_other',
+        })
+        mocks.retrieveExecution.mockResolvedValue(caller)
+        mocks.findOpenExecutionByNativeRef.mockResolvedValue(caller)
+
+        const result = await joinBriefAttempt('org_1', 'b_1', {
+          ...identity,
+          requireBriefRun: true,
+        })
+
+        expect(result.data).toBeNull()
+        expect(result.error?.code).toBe('projects/brief-attempt-run-conflict')
+        expect(result.error?.message).toContain('Start a separate worker')
+        expect(mocks.createExecution).not.toHaveBeenCalled()
+      }
+    )
+
+    it('starts a fresh native worker in the Brief’s Run with its step and phase', async () => {
+      storedBriefs.set(
+        'b_1',
+        makeBriefRow('b_1', {
+          status: 'ready',
+          phaseId: 'phase_1',
+          stepId: 'step_1',
+        })
+      )
+      mocks.findOpenExecutionByNativeRef.mockResolvedValue(null)
+      const workerRow = (id: string) =>
+        makeExecutionRow(id, { briefId: 'b_1', stepId: 'step_1' })
+      mocks.createExecution.mockImplementation(async (params) =>
+        workerRow(params.id)
+      )
+      mocks.updateExecutionSnapshot.mockImplementation(async (_tenantId, id) =>
+        workerRow(id)
+      )
+
+      const result = await joinBriefAttempt('org_1', 'b_1', {
+        nativeRef: 'codex:fresh',
+        requireBriefRun: true,
+      })
+
+      expect(result.error).toBeNull()
+      expect(result.data?.brief.phaseId).toBe('phase_1')
+      expect(result.data?.execution).toMatchObject({
+        runId: 'run_1',
+        briefId: 'b_1',
+        stepId: 'step_1',
+      })
+      expect(mocks.createExecution).toHaveBeenCalledWith(
+        expect.objectContaining({
+          runId: 'run_1',
+          briefId: 'b_1',
+          stepId: 'step_1',
+          nativeRef: 'codex:fresh',
+          placeBrief: expect.objectContaining({ requireBriefRun: true }),
+        })
+      )
+    })
+
     it('does not touch snapshot when joinBriefAttempt reuses an Execution', async () => {
       const existingExecution = makeExecutionRow('exe_caller', {
         briefId: 'b_1',
@@ -801,6 +874,7 @@ describe('Phase 5b: Brief and Execution snapshots', () => {
 
       const joinResult = await joinBriefAttempt('org_1', 'b_1', {
         sessionId: 'exe_caller',
+        requireBriefRun: true,
       })
 
       expect(joinResult.error).toBeNull()

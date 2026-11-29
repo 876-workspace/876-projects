@@ -6,6 +6,7 @@ import { isDeepStrictEqual } from 'node:util'
 import { briefCapabilities } from './delivery.brief-policy.js'
 import {
   BriefAttemptConflictError,
+  BriefAttemptRunConflictError,
   BriefClosedError,
   BriefLiveAttemptInOtherRunError,
   BriefParentChangedError,
@@ -1084,6 +1085,7 @@ async function placeBriefTreeInRunTx(
     updatedAt: bigint
     excludeExecutionId?: string | null
     requireOpen?: boolean
+    requireBriefRun?: boolean
     briefStatusUpdate?: {
       status: string
       issuedAt: bigint
@@ -1100,6 +1102,13 @@ async function placeBriefTreeInRunTx(
     throw new BriefClosedError(brief.key, brief.status)
   }
   const moving = brief.runId !== params.targetRunId
+  if (moving && params.requireBriefRun && brief.runId !== null) {
+    throw new BriefAttemptRunConflictError(
+      brief.key,
+      params.targetRunId,
+      brief.runId
+    )
+  }
   const liveCheckIds = moving ? treeIds : [params.briefId]
   const liveInOtherRun = await tx.execution.findFirst({
     where: {
@@ -3377,6 +3386,7 @@ export async function createExecution(
       briefId: string
       updatedAt: bigint
       requireOpen?: boolean
+      requireBriefRun?: boolean
       excludeExecutionId?: string | null
       briefStatusUpdate?: {
         status: string
@@ -3451,6 +3461,7 @@ export async function createExecution(
           updatedAt: placeBrief.updatedAt,
           excludeExecutionId: placeBrief.excludeExecutionId,
           requireOpen: placeBrief.requireOpen,
+          requireBriefRun: placeBrief.requireBriefRun,
           briefStatusUpdate: placeBrief.briefStatusUpdate,
         })
         if (placeBrief.supersedeRoot) {
@@ -3539,13 +3550,14 @@ export async function attachChildExecutionToBrief(params: {
   rawModelIdentifier?: string | null
   rawReasoningEffort?: string | null
   role?: string
+  requireBriefRun?: boolean
   briefStatusUpdate?: {
     status: string
     issuedAt: bigint
   }
   updatedAt: bigint
 }): Promise<ExecutionRow | null> {
-  const { tenantId, id, briefStatusUpdate, ...data } = params
+  const { tenantId, id, briefStatusUpdate, requireBriefRun, ...data } = params
   return withRunTransaction(tenantId, params.runId, async (tx, run) => {
     if (isTerminalRunStatus(run.status)) return null
     // Lock the child Execution row first so racing joins or a concurrent
@@ -3585,6 +3597,7 @@ export async function attachChildExecutionToBrief(params: {
       updatedAt: params.updatedAt,
       excludeExecutionId: id,
       requireOpen: true,
+      requireBriefRun,
       briefStatusUpdate,
     })
     const briefRevisionId = await currentBriefRevisionId(

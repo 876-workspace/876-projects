@@ -1,4 +1,5 @@
-import { execFile } from 'node:child_process'
+import { execFile, spawn } from 'node:child_process'
+import { once } from 'node:events'
 import { mkdir, mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -267,6 +268,38 @@ describe('launch admission', () => {
       workers: 1,
       maxWorkers: 1,
     })
+  })
+
+  it('admits a queued worker when the occupying process dies before its journal is finalized', async () => {
+    const engine = await createEngine({
+      maxWorkers: 1,
+      timing: { ...TIMING, pollMs: 60_000 },
+    })
+    const child = spawn('sleep', ['30'])
+    await once(child, 'spawn')
+    const exited = once(child, 'exit')
+    try {
+      const pid = child.pid!
+      const startTime = (await processStartTime(pid))!
+      await engine.register(
+        await attach('exe_occupying', 'exe_parent', { pid, startTime })
+      )
+      expect(await engine.launch(worker('exe_next'))).toMatchObject({
+        state: 'queued',
+      })
+      child.kill('SIGKILL')
+      await exited
+      expect(engine.state.entries[`pid:${pid}:${startTime}`]?.phase).toBe('running')
+      expect(await engine.headroom()).toMatchObject({ workers: 0, maxWorkers: 1 })
+
+      await engine.admitQueued()
+
+      expect(engine.state.entries['exec:exe_next']?.phase).toBe('running')
+      await engine.cancel('exe_next')
+    } finally {
+      child.kill('SIGKILL')
+      await exited
+    }
   })
 
   it('does not count a root session toward the machine limit', async () => {

@@ -3099,16 +3099,19 @@ export async function handleBriefContext(
       selfHarnessPid: entry?.pid,
     })
     const principalSession = config.principal?.grant.executionId
-    const envSession = process.env.PROJECTS_EXECUTION_ID?.trim() || undefined
+    const envSession =
+      process.env.PROJECTS_EXECUTION_ID?.trim() ||
+      process.env.PROJECTS_CALLER_EXECUTION_ID?.trim() ||
+      undefined
     const envBrief = process.env.PROJECTS_BRIEF_ID?.trim() || undefined
     const requestSession = getRequestSession()
     const existingSession = principalSession ?? envSession ?? requestSession
+    // A process's launch identity is a resume candidate. Only a shared MCP
+    // session or an authenticated orchestrator can act as the worker's parent.
     const isDedicatedWorkerSession =
       config.principal?.role === 'worker' ||
-      (envSession !== undefined &&
-        existingSession === envSession &&
-        envBrief !== undefined &&
-        envBrief === parsed.data.brief)
+      (config.principal?.role !== 'orchestrator' &&
+        (envSession !== undefined || envBrief !== undefined))
     const sharedParentSession =
       existingSession && !isDedicatedWorkerSession ? existingSession : undefined
     const reusingSelfBrief =
@@ -3130,45 +3133,39 @@ export async function handleBriefContext(
       sharedParentSession !== undefined &&
       !reusingSelfBrief &&
       existingChildForBrief === undefined
+    const attachment = joiningAsSharedSubagent
+      ? { parent: { sessionId: sharedParentSession } }
+      : existingChildForBrief !== undefined
+        ? { sessionId: existingChildForBrief }
+        : {
+            sessionId: existingSession,
+            ...(entry ? { nativeRef: entry.nativeRef } : {}),
+            ...(lineage.kind === 'parent'
+              ? { parent: parentInput(lineage.parent) }
+              : {}),
+          }
     const joined = await client.delivery.briefs.attempt(
       config.organizationId,
       parsed.data.brief,
-      joiningAsSharedSubagent
-        ? {
-            parent: { sessionId: sharedParentSession },
-            ...(parsed.data.correction
-              ? { correction: parsed.data.correction }
-              : {}),
-            ...(parsed.data.allowOpenDecisions !== undefined
-              ? { allowOpenDecisions: parsed.data.allowOpenDecisions }
-              : {}),
-          }
-        : existingChildForBrief !== undefined
-          ? {
-              sessionId: existingChildForBrief,
-              ...(parsed.data.correction
-                ? { correction: parsed.data.correction }
-                : {}),
-              ...(parsed.data.allowOpenDecisions !== undefined
-                ? { allowOpenDecisions: parsed.data.allowOpenDecisions }
-                : {}),
-            }
-          : {
-              sessionId: existingSession,
-              ...(entry ? { nativeRef: entry.nativeRef } : {}),
-              ...(lineage.kind === 'parent'
-                ? { parent: parentInput(lineage.parent) }
-                : {}),
-              ...(parsed.data.correction
-                ? { correction: parsed.data.correction }
-                : {}),
-              ...(parsed.data.allowOpenDecisions !== undefined
-                ? { allowOpenDecisions: parsed.data.allowOpenDecisions }
-                : {}),
-            }
+      {
+        ...attachment,
+        requireBriefRun: true,
+        ...(parsed.data.correction
+          ? { correction: parsed.data.correction }
+          : {}),
+        ...(parsed.data.allowOpenDecisions !== undefined
+          ? { allowOpenDecisions: parsed.data.allowOpenDecisions }
+          : {}),
+      }
     )
     if (joined.error) {
-      if (parsed.data.correction) return toolError(joined.error)
+      if (
+        parsed.data.correction ||
+        joined.error.code === 'projects/brief-attempt-conflict' ||
+        joined.error.code === 'projects/brief-attempt-run-conflict'
+      ) {
+        return toolError(joined.error)
+      }
       throw new Error(joined.error.message)
     }
     const id = joined.data.execution.id

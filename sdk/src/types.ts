@@ -6523,6 +6523,8 @@ export type BriefAttemptSummary = z.infer<typeof briefAttemptSummarySchema>
 export type BriefAttemptInput = {
   sessionId?: string
   nativeRef?: string
+  /** Refuse to resume a session from a Run other than the Brief's current Run. */
+  requireBriefRun?: boolean
   parent?: { sessionId: string } | { nativeRef: string }
   continuationOfExecutionId?: string | null
   continuationNote?: string | null

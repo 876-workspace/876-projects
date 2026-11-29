@@ -5,6 +5,10 @@ import {
   buildWorkerPreamble,
   type WorkerPreambleParams,
 } from './daemon/delegations.js'
+import {
+  CHILD_SCOPED_VARS,
+  STRIPPED_ORCHESTRATOR_VARS,
+} from './daemon/child-env.js'
 import { listProfiles } from './daemon/profiles.js'
 import type { HostEnvironment } from './env.js'
 import type { HarnessId } from './harness.js'
@@ -89,6 +93,11 @@ export async function buildNativeWorkerCommand(
     })
   )
   return [
+    'env',
+    ...[...CHILD_SCOPED_VARS, ...STRIPPED_ORCHESTRATOR_VARS].flatMap((name) => [
+      '-u',
+      name,
+    ]),
     `${BRIEF_ENV}=${quote(input.brief.id)}`,
     `${PARENT_SESSION_ENV}=${quote(input.parentExecutionId)}`,
     ...command.map(quote),

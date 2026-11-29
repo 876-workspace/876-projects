@@ -199,6 +199,7 @@ describe.runIf(process.env.PROJECTS_DELIVERY_DB_TESTS === '1')(
       const join1 = ok(
         await executionService.joinBriefAttempt(orgA, phaseBrief.id, {
           sessionId: exec1Row.id,
+          requireBriefRun: true,
         })
       )
       expect(join1.brief.runId).toBe(run1.id)
@@ -269,6 +270,16 @@ describe.runIf(process.env.PROJECTS_DELIVERY_DB_TESTS === '1')(
           updatedAt: stamp + 200n,
         },
       })
+      const refused = await executionService.joinBriefAttempt(
+        orgA,
+        phaseBrief.id,
+        { sessionId: exec2Row.id, requireBriefRun: true }
+      )
+      expect(refused.data).toBeNull()
+      expect(refused.error?.code).toBe('projects/brief-attempt-run-conflict')
+      expect((await prisma.brief.findUnique({ where: { id: phaseBrief.id } }))?.runId)
+        .toBe(run1.id)
+
       const join2 = ok(
         await executionService.joinBriefAttempt(orgA, phaseBrief.id, {
           sessionId: exec2Row.id,
