@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import { emptyRefreshRecord } from './local-tools-refresh.js'
-import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
@@ -117,5 +117,18 @@ describe('installed build from the running CLI', () => {
     const fallback = await readInstalledTools(fixed.root, '/nonexistent/x.js')
     expect(fallback.installed?.commit).toBe('d'.repeat(40))
     expect(fallback.repo).toBe(fixed.root)
+  })
+
+  it('resolves the checkout when dist is a symlink into cli/.builds', () => {
+    const root = mkdtempSync(join(tmpdir(), 'cli-co-'))
+    const build = join(root, 'cli', '.builds', 'b1')
+    mkdirSync(build, { recursive: true })
+    writeFileSync(join(build, 'cli.js'), '')
+    writeFileSync(join(build, 'build-info.json'), '{}')
+    symlinkSync(join('.builds', 'b1'), join(root, 'cli', 'dist'), 'dir')
+    expect(resolveCliCheckout(join(root, 'cli', 'dist', 'cli.js'))).toEqual({
+      repo: root,
+      pkgDir: join(root, 'cli'),
+    })
   })
 })

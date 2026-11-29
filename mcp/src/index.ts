@@ -4,6 +4,11 @@ import { mcpClientIdentity, mcpStaleBuildWarning } from './build-info.js'
 import { loadConfig } from './config.js'
 import { DelegationError, resolveDelegationPrincipal } from './principal.js'
 import {
+  buildLabel,
+  configureRequestGuard,
+  createBuildWatch,
+} from './request-guard.js'
+import {
   createFeatureAwareMcpServer,
   buildProjectsOperatorClient,
 } from './server.js'
@@ -26,6 +31,19 @@ async function main() {
     }
     throw error
   }
+
+  // Stops after answering once a newer build is installed; the harness
+  // relaunches the server on that build (PROJ-228).
+  configureRequestGuard({
+    watch: createBuildWatch(),
+    onStale: (installed) => {
+      console.error(
+        `876 Projects MCP: exiting so the harness restarts it on build ${buildLabel(installed)}.`
+      )
+      // Let the last answer flush to stdout before closing.
+      setTimeout(() => void shutdown(), 250)
+    },
+  })
 
   const handle = serveStdio(() => createFeatureAwareMcpServer(config, client), {
     legacy: 'serve',

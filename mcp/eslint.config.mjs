@@ -5,6 +5,6 @@ export default [
   ...rootConfig,
   ...typesafetyRules,
   {
-    ignores: ['dist/**', 'coverage/**', 'node_modules/**'],
+    ignores: ['dist/**', '.builds/**', 'coverage/**', 'node_modules/**'],
   },
 ]

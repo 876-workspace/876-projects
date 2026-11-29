@@ -135,6 +135,9 @@ plans/**/*-run.log
 
 # Immutable local MCP launcher builds
 mcp/.mcp-builds/
+# Agent-tools builds; dist is a symlink to the current one (PROJ-228)
+mcp/.builds/
+cli/.builds/
 
 # Netlify CLI
 .netlify/
