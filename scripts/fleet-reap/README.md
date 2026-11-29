@@ -23,6 +23,7 @@ Every line is written to stdout and appended to `/var/log/fleet-reap.log` (overr
 | 6. Worker git worktrees under `REAP_WORKTREE_ROOT` whose worker ended (checked via `eight76 children --json` by `cwd`, falling back to live `/proc` process `cwd`) | `WOULD STOP` (clean) / `WARN dirty` (uncommitted or unpushed/unmerged) | Removes only clean pushed/merged worktrees; dirty or unpushed worktrees are reported and never deleted |
 | 7. Stopped process trees (`state T` / `SIGSTOP` > `REAP_STOPPED_MINUTES`) | `WARN` | Report only (never resumes or kills) |
 | 8. Ghost 876 executions (`eight76 children --json` showing `connected`/`running` on this machine with no live process) | `WARN` | Report only |
+| 9. `/tmp` usage over `REAP_TMP_PERCENT`; lists the top 5 entries with owners | `WARN` + `WOULD REMOVE` stale `vitest*` folders | Removes `vitest*` folders in `REAP_TMP_DIR` older than `REAP_TMP_STALE_MINUTES` that no process has open |
 
 Protected services (`remote-control`, `rc`, `--sdk-url`, `daemon.js`, `app-server`, `opencode serve`, `agy --hub`, `.vscode`, `fleet-reap`) are never stopped.
 
@@ -37,6 +38,9 @@ Protected services (`remote-control`, `rc`, `--sdk-url`, `daemon.js`, `app-serve
 | `REAP_SWAP_PERCENT` | `80` | Swap usage percent threshold before warning |
 | `REAP_STOPPED_MINUTES` | `60` | Minutes in state `T` (`SIGSTOP`) before warning |
 | `REAP_WORKTREE_ROOT` | `/root/wt` | Root directory scanned for linked worker git worktrees |
+| `REAP_TMP_DIR` | `/tmp` | Temp directory checked in check 9 |
+| `REAP_TMP_PERCENT` | `80` | `/tmp` usage percent threshold |
+| `REAP_TMP_STALE_MINUTES` | `60` | Age before a `vitest*` folder counts as stale |
 | `REAP_LOG` | `/var/log/fleet-reap.log` | Log file path |
 | `REAP_HOSTNAME` | `$(hostname)` | Hostname used for log lines and 876 execution machine matching |
 | `REAP_PROC_ROOT` | `/proc` | Procfs root (test override; disables host `tmux`/`ps`/`df` unless explicitly set) |

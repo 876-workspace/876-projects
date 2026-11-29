@@ -374,5 +374,35 @@ make_fake_eight76 "$t6/fake-eight76-err" "No current session: pass --parent <exe
 out6="$(run_reap "$t6/proc" "$t6/err.log" "$t6/fake-eight76-err" "$t6/wt")"
 assert_not_contains "$out6" "WARN " "t6 gracefully ignores non-zero eight76 exit"
 
+# ===========================================================================
+# Test 7: /tmp usage report and stale Vitest folder cleanup
+# ===========================================================================
+t7="$tmp_root/t7"
+mkdir -p "$t7/proc" "$t7/wt" "$t7/tmp/vitest-stale" "$t7/tmp/vitest-open" "$t7/tmp/vitest-fresh" "$t7/tmp/other"
+printf '20000.00 20000.00\n' > "$t7/proc/uptime"
+write_meminfo "$t7/proc" 8192 6000 4096 100
+printf 'x' > "$t7/tmp/vitest-stale/f"
+touch -d '3 hours ago' "$t7/tmp/vitest-stale" "$t7/tmp/vitest-open" "$t7/tmp/other"
+mkdir -p "$t7/proc/500/fd"
+ln -s "$t7/tmp/vitest-open/cache.json" "$t7/proc/500/fd/3"
+cat > "$t7/fake-df" <<'EOF2'
+#!/usr/bin/env bash
+if [[ "$*" == *"/tmp"* || "$*" == *"t7/tmp"* ]]; then printf 'Use%%\n 99%%\n'; else printf 'Use%%\n 10%%\n'; fi
+EOF2
+chmod +x "$t7/fake-df"
+run_tmp() {
+  REAP_PROC_ROOT="$t7/proc" REAP_LOG="$t7/log" REAP_EIGHT76_BIN="" REAP_WORKTREE_ROOT="$t7/wt"   REAP_HOSTNAME="test-host" REAP_TMUX_BIN="" REAP_PS_BIN="" REAP_DF_BIN="$t7/fake-df"   REAP_TMP_DIR="$t7/tmp" "$reap" "$@"
+}
+out7="$(run_tmp)"
+assert_contains "$out7" "WARN $t7/tmp at 99% (limit 80%)" "t7 reports full /tmp"
+assert_contains "$out7" "WOULD REMOVE stale Vitest folder $t7/tmp/vitest-stale" "t7 report mode names stale folder"
+assert_dir_exists "$t7/tmp/vitest-stale" "t7 report mode removes nothing"
+out7k="$(run_tmp --kill)"
+assert_dir_absent "$t7/tmp/vitest-stale" "t7 --kill removes stale Vitest folder"
+assert_dir_exists "$t7/tmp/vitest-open" "t7 keeps Vitest folder a process has open"
+assert_dir_exists "$t7/tmp/vitest-fresh" "t7 keeps fresh Vitest folder"
+assert_dir_exists "$t7/tmp/other" "t7 keeps non-Vitest folders"
+assert_contains "$out7k" "$t7/tmp/vitest-open is open by a process" "t7 reports open folder kept"
+
 printf '\nSummary: %d passed, %d failed\n' "$pass" "$fail"
 (( fail == 0 ))
