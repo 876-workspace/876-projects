@@ -68,6 +68,17 @@ export class BriefAttemptConflictError extends Error {
   }
 }
 
+export class BriefAttemptRunConflictError extends Error {
+  constructor(
+    readonly briefKey: string,
+    readonly runId: string,
+    readonly briefRunId: string | null
+  ) {
+    super(`Brief ${briefKey} is on Run ${briefRunId ?? 'unassigned'}.`)
+    this.name = 'BriefAttemptRunConflictError'
+  }
+}
+
 /** Thrown inside attachChildExecutionToBrief when the child Execution has already finished (S3). */
 export class ExecutionTerminalError extends Error {
   constructor(readonly executionId: string) {

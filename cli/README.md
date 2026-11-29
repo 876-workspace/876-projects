@@ -164,7 +164,7 @@ build messages and never deny a tool call. See
 Delegation in 876 Projects is handled by two first-class paths:
 
 - **Managed delegation** (`eight76 delegate`, `delegate` MCP tool): The 876 daemon validates preflight, selects a healthy route, launches the worker in its own process group, monitors PIDs and heartbeats, and files synthetic recovery reports on abnormal exit.
-- **Observed delegation** (native launches): Workers attach by context inheritance (`PROJECTS_PARENT_SESSION`), process ancestry walk against `~/.876/pids/`, or `brief_context` claim.
+- **Observed delegation** (native launches): If the daemon is unreachable, run the shell command printed by `eight76 delegate` from the worker's checkout. The command clears inherited session variables and sets the worker's Brief and intended parent. The worker calls `projects_context` with that Brief to attach to its Run.
 
 Related commands:
 

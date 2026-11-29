@@ -867,6 +867,7 @@ async function startOnBrief(
   const { joinBriefAttempt } =
     await import('../delivery/delivery.execution-service.js')
   const joined = await joinBriefAttempt(organizationId, briefId, {
+    requireBriefRun: true,
     ...(input.nativeRef ? { nativeRef: input.nativeRef } : {}),
     ...(input.parent ? { parent: input.parent } : {}),
     ...(input.identity ? { identity: input.identity } : {}),

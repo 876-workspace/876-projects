@@ -1,5 +1,5 @@
 import { execFileSync, spawn, type ChildProcess } from 'node:child_process'
-import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
@@ -126,10 +126,13 @@ async function start(extra: Partial<RunDaemonOptions> = {}): Promise<{
     client: createDaemonClient(daemonPaths(home, env()).socket),
   }
 }
-async function until<T>(read: () => T | undefined | false, ms = 4000) {
+async function until<T>(
+  read: () => T | undefined | false | Promise<T | undefined | false>,
+  ms = 4000
+) {
   const deadline = Date.now() + ms
   for (;;) {
-    const value = read()
+    const value = await read()
     if (value) return value
     if (Date.now() > deadline) throw new Error('condition not met in time')
     await new Promise((resolve) => setTimeout(resolve, 25))
@@ -327,11 +330,11 @@ describe('daemon', () => {
     )
   })
 
-  it('picks up a changed machine.json worker limit while running', async () => {
+  it.each(['change', 'remove'])('picks up a worker limit override %s while running', async (operation) => {
     await mkdir(join(home, '.876'), { recursive: true })
     const config = join(home, '.876', 'machine.json')
     await writeFile(config, JSON.stringify({ maxWorkers: 1 }))
-    const { client } = await start()
+    const { client } = await start({ maxWorkers: 2 })
     await client.call('launch', {
       executionId: 'agex_cap1',
       command: ['sleep', '30'],
@@ -345,7 +348,8 @@ describe('daemon', () => {
       cwd: repo,
     })
     expect(second.state).toBe('queued')
-    await writeFile(config, JSON.stringify({ maxWorkers: 2 }))
+    if (operation === 'remove') await rm(config)
+    else await writeFile(config, JSON.stringify({ maxWorkers: 2 }))
     await until(() =>
       api.delivered.some(
         (op) =>
@@ -360,8 +364,9 @@ describe('daemon', () => {
     const first = await start({ maxWorkers: 1 })
     const queued = await first.client.call('launch', {
       executionId: 'agex_persist',
-      command: [process.execPath, '-e', ''],
-      env: {},
+      briefId: 'impbrf_persist',
+      command: [process.execPath, '-e', 'console.log(process.env.PROJECTS_BRIEF_ID)'],
+      env: { PROJECTS_BRIEF_ID: 'impbrf_persist' },
       cwd: repo,
     })
     expect(queued.state).toBe('queued')
@@ -375,6 +380,10 @@ describe('daemon', () => {
           op.executionId === 'agex_persist' &&
           (op.body as { runtimeStatus?: string }).runtimeStatus === 'starting'
       )
+    )
+    const log = join(daemonPaths(home, env()).runs, 'agex_persist.log')
+    await until(async () =>
+      (await readFile(log, 'utf8').catch(() => '')).includes('impbrf_persist')
     )
     expect(updates('lost')).toHaveLength(0)
   })

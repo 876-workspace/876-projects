@@ -788,6 +788,11 @@ export const PROJECTS_ERRORS = {
       'This session is already working on Brief {currentBriefKey}, so it cannot join Brief {briefKey}. Finish the current Brief first, or start a separate worker.',
     httpStatus: 409 as HttpStatusCode,
   },
+  'projects/brief-attempt-run-conflict': {
+    message:
+      'Cannot join Brief {briefKey} from Run {runId}. The Brief is on Run {briefRunId}. Start a separate worker for that Brief.',
+    httpStatus: 409 as HttpStatusCode,
+  },
   'projects/brief-closed': {
     message:
       'Brief {briefKey} is closed. Create a new Brief if the assignment changed, or reopen this one.',

@@ -1185,6 +1185,7 @@ export const briefAttemptIdentitySchema = z.strictObject({
 export const joinBriefAttemptBodySchema = z.strictObject({
   sessionId: requiredText(200).optional(),
   nativeRef: nativeRefValueSchema.optional(),
+  requireBriefRun: z.boolean().optional(),
   parent: briefAttemptParentSchema.optional(),
   continuationOfExecutionId: requiredText(200).nullish(),
   continuationNote: z.string().trim().max(2000).nullish(),
