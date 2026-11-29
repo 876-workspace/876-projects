@@ -32,10 +32,12 @@ import { agentRuntimeProvenance } from '../version.js'
 import { resolveDaemonApi, type DaemonApi } from './api.js'
 import { daemonEntryOf } from './hook.js'
 import { runDaemon } from './index.js'
+import { localToolsRepo, readRefreshRecord } from './local-tools-refresh.js'
 import {
-  formatRefreshRecord,
-  readRefreshRecord,
-} from './local-tools-refresh.js'
+  describeToolsStatus,
+  formatToolsStatus,
+  readInstalledTools,
+} from './tools-status.js'
 import { readLock, type LockRecord } from './lock.js'
 import { defaultWorkerCap, defaultWorkerMemoryMaxMb } from './queue.js'
 import { guardScriptBeside } from './guard-bin.js'
@@ -264,6 +266,13 @@ export async function commandDaemon(
           daemonPaths(env.homeDir, process.env).dir
         )
         const commit = ping.commit ?? 'unknown'
+        const toolsRepo = localToolsRepo(env.homeDir)
+        const toolsStatus = describeToolsStatus({
+          running: commit,
+          ...(await readInstalledTools(toolsRepo)),
+          refresh: localTools,
+          repo: toolsRepo,
+        })
         if (json)
           out.log(
             JSON.stringify({
@@ -272,6 +281,7 @@ export async function commandDaemon(
               ...status,
               commit,
               localTools,
+              tools: toolsStatus,
             })
           )
         else {
@@ -284,7 +294,7 @@ export async function commandDaemon(
           if (status.headroom) out.log(formatHeadroom(status.headroom))
           if (status.lastApiError)
             out.log(`last API error: ${status.lastApiError}`)
-          out.log(`local tools refresh: ${formatRefreshRecord(localTools)}`)
+          for (const line of formatToolsStatus(toolsStatus)) out.log(line)
           for (const proc of status.processes) {
             const state =
               proc.phase === 'running' && proc.unobserved
