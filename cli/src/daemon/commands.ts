@@ -1,4 +1,4 @@
-import { existsSync } from 'node:fs'
+import { existsSync, realpathSync } from 'node:fs'
 import { rm } from 'node:fs/promises'
 import { cpus, totalmem } from 'node:os'
 
@@ -37,7 +37,8 @@ import {
   readRefreshRecord,
 } from './local-tools-refresh.js'
 import { readLock, type LockRecord } from './lock.js'
-import { defaultWorkerCap } from './queue.js'
+import { defaultWorkerCap, defaultWorkerMemoryMaxMb } from './queue.js'
+import { guardScriptBeside } from './guard-bin.js'
 import {
   execRunner,
   installService,
@@ -110,6 +111,12 @@ export async function commandDaemon(
       // variables to every worker it launches (and systemd cannot unset by prefix).
       dropSessionEnv(process.env)
       const { version, commit } = agentRuntimeProvenance()
+      let guardScript: string | null = null
+      try {
+        guardScript = guardScriptBeside(realpathSync(process.argv[1] ?? ''))
+      } catch {
+        /* Started without a resolvable entry; workers run unguarded. */
+      }
       const daemon = await runDaemon({
         homeDir: env.homeDir,
         env: process.env,
@@ -117,6 +124,8 @@ export async function commandDaemon(
         commit,
         workerScopes: true,
         maxWorkers: defaultWorkerCap(totalmem() / 1024 / 1024, cpus().length),
+        workerMemoryMaxMb: defaultWorkerMemoryMaxMb(totalmem() / 1024 / 1024),
+        ...(guardScript ? { guardScript } : {}),
       })
       if (!daemon) return 0
       // Survive controlling-terminal / SSH session hangups when started without systemd.

@@ -289,6 +289,34 @@ describe('default signatures across check, test, build, and install', () => {
     })
   })
 
+  it('routes the commands that starved hz-main: tsgo, pnpm test/build, vitest and next build (PROJ-216)', () => {
+    expect(matchToolArgs('tsgo', ['--noEmit', '-p', 'apps/api'], { cwd })).toMatchObject({
+      jobClass: 'check',
+      key: 'tsgo:apps-api',
+    })
+    expect(matchToolArgs('pnpm', ['exec', 'tsgo', '--noEmit'], { cwd })).toMatchObject({
+      jobClass: 'check',
+    })
+    expect(matchToolArgs('npx', ['tsgo'], { cwd })).toMatchObject({ jobClass: 'check' })
+    expect(matchToolArgs('pnpm', ['test'], { cwd })).toMatchObject({
+      jobClass: 'test',
+      key: 'pnpm-test:apps-web',
+    })
+    expect(matchToolArgs('pnpm', ['--filter', '@876/api', 'run', 'test'], { cwd })).toMatchObject({
+      jobClass: 'test',
+      key: 'pnpm-test:876-api',
+    })
+    expect(matchToolArgs('pnpm', ['vitest', 'run'], { cwd })).toMatchObject({ jobClass: 'test' })
+    expect(matchToolArgs('pnpm', ['build'], { cwd })).toMatchObject({
+      jobClass: 'build',
+      key: 'pnpm-build:apps-web',
+    })
+    expect(matchToolArgs('pnpm', ['next', 'build'], { cwd })).toMatchObject({ jobClass: 'build' })
+    expect(matchToolArgs('pnpm', ['install'], { cwd })).toMatchObject({ jobClass: 'install' })
+    expect(GUARD_TOOLS).toContain('tsgo')
+    expect(matchToolArgs('pnpm', ['dev'], { cwd })).toBeNull()
+  })
+
   it('skips query flags and unrelated commands cleanly', () => {
     expect(matchToolArgs('pnpm', ['--version'], { cwd })).toBeNull()
     expect(matchToolArgs('pnpm', ['ls'], { cwd })).toBeNull()

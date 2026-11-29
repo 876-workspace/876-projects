@@ -21,6 +21,7 @@ export type FaceStatus = (typeof FACE_STATUSES)[number]
 export const FACE_REASONS = [
   'out of quota',
   'crashed',
+  'oom-killed',
   'cancelled',
   'lost',
   'never started',

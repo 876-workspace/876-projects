@@ -740,27 +740,31 @@ describe('handlers', () => {
     })
   })
 
-  it('issue_comment requires a default user so created comments remain owned', async () => {
-    const commentSpy = vi.spyOn(client.comments, 'create')
+  it('issue_comment lets an agent without a default user comment as itself', async () => {
     vi.spyOn(client.issues, 'retrieve').mockResolvedValue({
       data: mockIssue,
       error: null,
     })
-    const missingAuthor = await handleIssueComment(client, config, {
+    const commentSpy = vi
+      .spyOn(client.comments, 'create')
+      .mockResolvedValue({ data: mockComment, error: null })
+
+    const asAgent = await handleIssueComment(client, config, {
       issue: 'CONSOLE-12',
       body: 'A comment',
     })
-    expect(commentSpy).not.toHaveBeenCalled()
-    expect(missingAuthor.isError).toBe(true)
-    expect(textOf(missingAuthor)).toContain('projects/comment-author-required')
+    expect(asAgent.isError).toBeUndefined()
+    expect(textOf(asAgent)).not.toContain('projects/comment-author-required')
+    expect(commentSpy).toHaveBeenLastCalledWith('org_test_123', 'CONSOLE-12', {
+      body: 'A comment',
+    })
 
-    commentSpy.mockResolvedValueOnce({ data: mockComment, error: null })
     const withUser: Config = { ...config, defaultUserId: 'usr_commenter' }
     const result = await handleIssueComment(client, withUser, {
       issue: 'CONSOLE-12',
       body: 'A comment',
     })
-    expect(commentSpy).toHaveBeenCalledWith('org_test_123', 'CONSOLE-12', {
+    expect(commentSpy).toHaveBeenLastCalledWith('org_test_123', 'CONSOLE-12', {
       body: 'A comment',
       authorUserId: 'usr_commenter',
     })

@@ -132,6 +132,32 @@ export async function retrieveById(
   return { data: serializeComment(row), error: null }
 }
 
+/**
+ * The human who owns an agent's work: the user who created the agent's Run.
+ * Agent comments carry this owner the same way agent-created Issues do, so a
+ * comment written without a configured user still has an accountable person.
+ */
+async function agentOwnerUserId(
+  organizationId: string,
+  actor: { type: 'user' | 'agent' | 'system'; id?: string | null } | undefined
+): Promise<string | null> {
+  if (actor?.type !== 'agent' || !actor.id?.startsWith('agex_')) return null
+  try {
+    const delivery = await import('../delivery/index.js')
+    const execution = await delivery.retrieveExecution(organizationId, actor.id)
+    if (execution.error) return null
+    const run = await delivery.retrieveRun(organizationId, execution.data.runId)
+    if (run.error) return null
+    return run.data.createdByUserId ?? null
+  } catch (error) {
+    getLogger('comments').warn(
+      { error, executionId: actor.id },
+      'Agent comment owner lookup failed'
+    )
+    return null
+  }
+}
+
 export async function create(
   organizationId: string,
   issueRef: string,
@@ -164,6 +190,10 @@ export async function create(
       }),
     }
   }
+
+  const authorUserId =
+    body.authorUserId ?? (await agentOwnerUserId(organizationId, actor))
+  body = authorUserId ? { ...body, authorUserId } : body
 
   const timestamp = toDbUnixSeconds(nowUnixSeconds())
   const created = await repository.create({

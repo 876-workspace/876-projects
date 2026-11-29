@@ -18,6 +18,7 @@ import { daemonPaths, type DaemonHttpApi } from '@876/projects/agent-daemon'
 import { processStartTime } from '@876/projects/agent-lineage'
 
 import { createDaemonApi, type DaemonApi } from './api.js'
+import type { OomTarget } from './classify.js'
 import {
   Engine,
   isRecoveryReportKey,
@@ -121,6 +122,8 @@ async function createEngine(
     log: () => {},
     timing: TIMING,
     readMeminfo: async () => 'MemAvailable: 8388608 kB',
+    readPressure: async () => 'some avg10=0.00',
+    oomKilled: async () => false,
     ...extra,
   })
   engines.push(engine)
@@ -427,8 +430,9 @@ describe('supervised launches', () => {
   it('classifies a kernel-attributed kill as oom, asking about that pid', async () => {
     const asked: number[] = []
     const { engine, outbox } = await createEngine({
-      oomKilled: async (pid) => {
-        asked.push(pid)
+      oomKilled: async ({ pids, unit }) => {
+        asked.push(...pids)
+        expect(unit).toBeNull()
         return true
       },
     })
@@ -442,7 +446,56 @@ describe('supervised launches', () => {
       endClass: 'oom',
       endReason: 'oom',
     })
-    expect(asked).toEqual([pid])
+    expect(asked[0]).toBe(pid)
+  })
+
+  it('reports oom when a build inside the worker was OOM-killed and the worker then got SIGTERM (PROJ-216)', async () => {
+    const asked: OomTarget[] = []
+    const { engine, outbox } = await createEngine({
+      oomKilled: async (target) => {
+        asked.push(target)
+        return true
+      },
+    })
+    await launch(engine, outbox, sh('sleep 30 & wait'))
+    await outbox.flush()
+    const pid = runtimeUpdates().find(
+      (body) => body.runtimeStatus === 'starting'
+    )?.pid as number
+    // Let the daemon see the descendant before the worker ends.
+    await pause(300)
+    process.kill(-pid, 'SIGTERM')
+    expect(await until(ended)).toMatchObject({
+      endClass: 'oom',
+      endReason: 'oom',
+    })
+    expect(asked).toHaveLength(1)
+    expect(asked[0]!.pids[0]).toBe(pid)
+    expect(asked[0]!.pids.length).toBeGreaterThan(1)
+  })
+
+  it('does not ask the kernel log about a clean exit', async () => {
+    let asked = false
+    const { engine, outbox } = await createEngine({
+      oomKilled: async () => {
+        asked = true
+        return true
+      },
+    })
+    await launch(engine, outbox, sh('exit 0'))
+    expect(await until(ended)).not.toMatchObject({ endClass: 'oom' })
+    expect(asked).toBe(false)
+  })
+
+  it('puts the heavy-command guard first on the worker PATH unless the launch turns it off (PROJ-216)', async () => {
+    const guardBin = join(home, 'guard-bin')
+    const out = join(cwd, 'path.txt')
+    const { engine, outbox } = await createEngine({ guardBinDir: guardBin })
+    await launch(engine, outbox, sh(`printf %s "$PATH" > ${out}`))
+    await until(ended)
+    const path = await readFile(out, 'utf8')
+    expect(path.split(':')[0]).toBe(guardBin)
+    expect(path.split(':').filter((entry) => entry === guardBin)).toHaveLength(1)
   })
 
   it('classifies a usage limit as quota with its limit text and reset time', async () => {
@@ -1042,6 +1095,7 @@ describe('Engine stream tap', () => {
       log: () => {},
       timing: TIMING,
       readMeminfo: async () => 'MemAvailable: 8388608 kB',
+      readPressure: async () => 'some avg10=0.00',
       tap: {
         registerObserver,
         revokeObserverCredential,

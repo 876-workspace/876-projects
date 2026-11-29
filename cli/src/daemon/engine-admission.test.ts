@@ -119,6 +119,7 @@ async function createEngine(extra: Partial<EngineOptions> = {}) {
     log: () => {},
     timing: TIMING,
     readMeminfo: async () => 'MemAvailable: 8388608 kB',
+    readPressure: async () => 'some avg10=0.00',
     ...extra,
   })
   engines.push(engine)
@@ -161,6 +162,29 @@ function deferred<T>() {
 }
 
 describe('launch admission', () => {
+  it('queues a new worker while the machine is under memory pressure and starts it once pressure eases (PROJ-216)', async () => {
+    let psi = 'some avg10=42.00 avg60=30.00 avg300=10.00 total=1'
+    const engine = await createEngine({ readPressure: async () => psi })
+    const result = await engine.launch(worker('exe_pressed'))
+    expect(result).toMatchObject({
+      state: 'queued',
+      queuedReason: 'memory pressure 42% (limit <20%)',
+    })
+    psi = 'some avg10=1.00 avg60=1.00 avg300=1.00 total=1'
+    await engine.admitQueued()
+    expect(engine.state.entries['exec:exe_pressed']!.phase).toBe('running')
+    await engine.cancel('exe_pressed')
+  })
+
+  it('queues a new worker when available memory is below its minimum (PROJ-216)', async () => {
+    const engine = await createEngine({
+      readMeminfo: async () => 'MemAvailable: 512000 kB',
+    })
+    const result = await engine.launch(worker('exe_short'))
+    expect(result.state).toBe('queued')
+    expect(result.queuedReason).toMatch(/^500 MB available, \d+ MB required$/)
+  })
+
   it('holds a launch that waits for an Execution this daemon never saw', async () => {
     const engine = await createEngine({
       api: apiWith({ exe_elsewhere: {} }),

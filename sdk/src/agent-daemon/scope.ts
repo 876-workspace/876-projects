@@ -17,12 +17,14 @@ export function detectScopeSupport(
 
 /**
  * Wraps a command in `systemd-run --scope` so it lives in its own cgroup
- * outside the caller's login session or worker scope.
+ * outside the caller's login session or worker scope. `properties` become
+ * `-p Name=Value` unit settings (for example a memory cap).
  */
 export function scopedUnitCommand(
   command: string[],
   unitName: string,
-  support: ScopeSupport = detectScopeSupport()
+  support: ScopeSupport = detectScopeSupport(),
+  properties: Readonly<Record<string, string>> = {}
 ): string[] {
   if (!support) return command
   const safeUnit = unitName.replace(/[^A-Za-z0-9_.-]/g, '-')
@@ -33,6 +35,10 @@ export function scopedUnitCommand(
     '--quiet',
     '--collect',
     `--unit=${safeUnit}`,
+    ...Object.entries(properties).flatMap(([name, value]) => [
+      '-p',
+      `${name}=${value}`,
+    ]),
     '--',
     ...command,
   ]

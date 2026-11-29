@@ -48,6 +48,7 @@ const REQUIRED_TOOLS = [
   'playwright',
   'pyright',
   'vue-tsc',
+  'tsgo',
   'eslint',
   'vite',
   'next',
@@ -236,6 +237,23 @@ export async function tryLoadSignatures(homeDir?: string): Promise<{
   }
 }
 
+const TSC_VALUE_FLAGS: ReadonlySet<string> = new Set([
+  '-p',
+  '--project',
+  '--outDir',
+  '--outFile',
+  '--rootDir',
+  '--tsBuildInfoFile',
+  '--target',
+  '--module',
+  '--moduleResolution',
+  '--jsx',
+  '--lib',
+  '--types',
+  '--typeRoots',
+  '--baseUrl',
+])
+
 const VALUE_FLAGS_BY_TOOL: Record<string, ReadonlySet<string>> = {
   pnpm: new Set([
     '-F',
@@ -289,22 +307,9 @@ const VALUE_FLAGS_BY_TOOL: Record<string, ReadonlySet<string>> = {
     '--team',
     '--api',
   ]),
-  tsc: new Set([
-    '-p',
-    '--project',
-    '--outDir',
-    '--outFile',
-    '--rootDir',
-    '--tsBuildInfoFile',
-    '--target',
-    '--module',
-    '--moduleResolution',
-    '--jsx',
-    '--lib',
-    '--types',
-    '--typeRoots',
-    '--baseUrl',
-  ]),
+  tsc: TSC_VALUE_FLAGS,
+  // tsgo (TypeScript's native compiler) takes tsc's flags.
+  tsgo: TSC_VALUE_FLAGS,
   'vue-tsc': new Set([
     '-p',
     '--project',
@@ -559,6 +564,7 @@ const VERBOSE_NOT_VERSION_TOOLS = new Set([
 
 const QUERY_ONLY_FLAGS_BY_TOOL: Record<string, ReadonlySet<string>> = {
   tsc: new Set(['--init', '--showConfig']),
+  tsgo: new Set(['--init', '--showConfig']),
   'vue-tsc': new Set(['--init', '--showConfig']),
   eslint: new Set(['--print-config']),
   jest: new Set(['--listTests', '--showConfig']),
@@ -728,6 +734,7 @@ function extractFilterValue(
   const filters: string[] = []
   const projectCapable = new Set([
     'tsc',
+    'tsgo',
     'vue-tsc',
     'mypy',
     'cargo',
@@ -787,7 +794,7 @@ function extractFilterValue(
       index++
     }
   }
-  if (!filters.length && (activeTool === 'tsc' || activeTool === 'vue-tsc')) {
+  if (!filters.length && (activeTool === 'tsc' || activeTool === 'tsgo' || activeTool === 'vue-tsc')) {
     const hasBuildMode = remainingArgs.includes('-b') || remainingArgs.includes('--build')
     if (hasBuildMode) {
       const firstPositional = remainingArgs.find((arg) => !arg.startsWith('-'))

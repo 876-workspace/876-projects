@@ -65,7 +65,9 @@ export function buildProjectsOperatorClient(
       headers.set('x-issue-actor-type', 'agent')
       headers.set(
         'x-issue-actor-id',
-        config.principal?.grant.executionId ?? 'mcp-client'
+        config.principal?.grant.executionId ??
+          getRequestSession() ??
+          'mcp-client'
       )
       if (
         config.defaultUserId &&
@@ -96,7 +98,9 @@ export function buildCaptureProjectsOperatorClient(
       headers.set('x-issue-actor-type', 'agent')
       headers.set(
         'x-issue-actor-id',
-        config.principal?.grant.executionId ?? 'mcp-client'
+        config.principal?.grant.executionId ??
+          getRequestSession() ??
+          'mcp-client'
       )
       if (
         config.defaultUserId &&
