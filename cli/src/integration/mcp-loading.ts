@@ -21,13 +21,17 @@ export interface McpLoadProbe {
 }
 
 /** Harness MCP listing commands; a harness absent here cannot be asked. */
-const LISTING: Partial<Record<HarnessId, string[]>> = {
-  claude: ['mcp', 'list'],
-  codex: ['mcp', 'list'],
-  opencode: ['mcp', 'list'],
-  agy: ['mcp', 'list'],
-  grok: ['mcp', 'list'],
-  'command-code': ['mcp', 'list'],
+const LISTING: Partial<
+  Record<HarnessId, { args: string[]; binaries?: string[] }>
+> = {
+  claude: { args: ['mcp', 'list'] },
+  codex: { args: ['mcp', 'list'] },
+  opencode: { args: ['mcp', 'list'] },
+  agy: { args: ['mcp', 'list'] },
+  grok: { args: ['mcp', 'list'] },
+  'command-code': { args: ['mcp', 'list'] },
+  // `hermes-agent` only runs the agent module; the `hermes` CLI owns `mcp`.
+  hermes: { args: ['mcp', 'list'], binaries: ['hermes'] },
 }
 
 const BAD =
@@ -70,37 +74,51 @@ function run(
   })
 }
 
-/** Ask one installed harness whether it loaded the 876 MCP server. */
-export async function probeMcpLoading(
+export interface McpLoadAccount extends McpLoadResult {
+  /** Which login the answer is for: the harness id, or `claude2`. */
+  account: string
+}
+
+/** Ask one installed harness, per account, whether it loaded the 876 MCP server. */
+export async function probeMcpLoadingAccounts(
   env: HostEnvironment,
   id: HarnessId,
   processEnv: Record<string, string | undefined> = process.env,
   runCommand: typeof run = run
-): Promise<McpLoadResult> {
-  const args = LISTING[id]
-  if (!args)
-    return {
-      state: 'unverified',
-      reason: 'no non-interactive MCP listing command',
-    }
+): Promise<McpLoadAccount[]> {
+  const listing = LISTING[id]
+  if (!listing)
+    return [
+      {
+        account: id,
+        state: 'unverified',
+        reason: 'no non-interactive MCP listing command',
+      },
+    ]
   const profile = HARNESS_LAUNCH_PROFILES[id]
-  const binary = await findBinary(env, profile.binaries)
-  if (!binary) return { state: 'unverified', reason: 'binary not on PATH' }
+  const binary = await findBinary(env, listing.binaries ?? profile.binaries)
+  if (!binary)
+    return [
+      {
+        account: id,
+        state: 'unverified',
+        reason: `${(listing.binaries ?? profile.binaries).join(' or ')} not on PATH`,
+      },
+    ]
   const serverName = profile.mcp?.serverName ?? PROJECTS_MCP_SERVER_NAME
-  const probes: { label: string; env: Record<string, string | undefined> }[] = [
-    { label: '', env: processEnv },
-  ]
+  const probes: { account: string; env: Record<string, string | undefined> }[] =
+    [{ account: id, env: processEnv }]
   if (id === 'claude') {
     const second = join(env.homeDir, '.claude-account2')
     if (await fileExists(second))
       probes.push({
-        label: 'claude2: ',
+        account: 'claude2',
         env: { ...processEnv, CLAUDE_CONFIG_DIR: second },
       })
   }
-  let combined: McpLoadResult | null = null
+  const answers: McpLoadAccount[] = []
   for (const probe of probes) {
-    const result = await runCommand(binary, args, probe.env)
+    const result = await runCommand(binary, listing.args, probe.env)
     const verdict = result.ok
       ? interpretListing(result.output, serverName)
       : {
@@ -111,12 +129,26 @@ export async function probeMcpLoading(
               200
             ),
         }
-    const labelled = { ...verdict, reason: `${probe.label}${verdict.reason}` }
-    if (
-      !combined ||
-      (combined.state === 'loaded' && verdict.state !== 'loaded')
-    )
-      combined = labelled
+    answers.push({ account: probe.account, ...verdict })
   }
-  return combined!
+  return answers
+}
+
+/** One answer for a harness: the worst of its accounts, labelled when not the first. */
+export async function probeMcpLoading(
+  env: HostEnvironment,
+  id: HarnessId,
+  processEnv: Record<string, string | undefined> = process.env,
+  runCommand: typeof run = run
+): Promise<McpLoadResult> {
+  const answers = await probeMcpLoadingAccounts(env, id, processEnv, runCommand)
+  const worst =
+    answers.find((answer) => answer.state === 'not-loaded') ??
+    answers.find((answer) => answer.state === 'unverified') ??
+    answers[0]!
+  return {
+    state: worst.state,
+    reason:
+      worst.account === id ? worst.reason : `${worst.account}: ${worst.reason}`,
+  }
 }

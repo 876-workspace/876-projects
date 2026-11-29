@@ -184,6 +184,13 @@ export const SEED_ORGANIZATIONS: SeedOrganization[] = [
       'Independent agent research lab behind the Amp coding environment.',
   },
   {
+    key: 'nous-research',
+    name: 'Nous Research',
+    type: 'company',
+    status: 'active',
+    description: 'Developer of the Hermes agent.',
+  },
+  {
     key: 'aaif',
     name: 'Agentic AI Foundation',
     type: 'foundation',

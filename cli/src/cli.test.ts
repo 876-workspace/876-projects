@@ -1,7 +1,7 @@
 import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { createServer } from 'node:net'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { dirname, join } from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
   createFrameReader,
@@ -126,11 +126,55 @@ describe('eight76 mcp', () => {
       'kiro',
       'droid',
       'grok',
+      'hermes',
       'q',
       'kilo',
       'warp',
       'openhands',
     ])
+  })
+
+  it('doctor proves loading and says not verified when it cannot', async () => {
+    const env = await emptyEnv()
+    const bin = join(env.homeDir, 'bin')
+    await mkdir(bin)
+    env.pathDirs = [bin]
+    const script = (body: string) => `#!/bin/sh\n${body}\n`
+    await writeFile(
+      join(bin, 'claude'),
+      script('echo "876-projects: x - ! Needs authentication"'),
+      { mode: 0o755 }
+    )
+    await writeFile(
+      join(bin, 'agy'),
+      script('echo "  876-projects  stdio  enabled"'),
+      {
+        mode: 0o755,
+      }
+    )
+    await writeFile(join(bin, 'cline'), script('exit 0'), { mode: 0o755 })
+    const entry = {
+      command: '/bin/sh',
+      args: ['-c', 'true'],
+    }
+    for (const [file, key] of [
+      ['.claude.json', 'mcpServers'],
+      ['.gemini/config/mcp_config.json', 'mcpServers'],
+      ['.cline/data/settings/cline_mcp_settings.json', 'mcpServers'],
+    ] as const) {
+      await mkdir(dirname(join(env.homeDir, file)), { recursive: true })
+      await writeFile(
+        join(env.homeDir, file),
+        JSON.stringify({ [key]: { '876-projects': entry } })
+      )
+    }
+    const out = collector()
+    expect(await runCli(['mcp', 'doctor'], env, out)).toBe(1)
+    const text = out.lines.join('\n')
+    expect(text).toMatch(/Claude Code: registered, NOT loaded .*\[ACTION\]/)
+    expect(text).toMatch(/Antigravity: registered, loaded \[ok\]/)
+    expect(text).toMatch(/Cline: registered, not verified .*\[ok\]/)
+    expect(text).not.toContain('registered [ok]')
   })
 
   it('reports status and doctor verdicts', async () => {
