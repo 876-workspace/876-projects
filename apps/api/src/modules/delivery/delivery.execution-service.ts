@@ -297,7 +297,11 @@ export async function hasBriefAttemptInRun(
 ): Promise<boolean> {
   const tenantResolution = await resolveEnabledTenant(organizationId)
   if (tenantResolution.error !== null) return false
-  return repository.hasBriefAttemptInRun(tenantResolution.data.id, briefId, runId)
+  return repository.hasBriefAttemptInRun(
+    tenantResolution.data.id,
+    briefId,
+    runId
+  )
 }
 
 /** Whether an Execution other than `excludeExecutionId` ever attempted a Brief. */
@@ -831,6 +835,28 @@ export async function retrieveExecution(
   return { data: execution, error: null }
 }
 
+/**
+ * Whether an Execution has a process that is still alive (starting, connected
+ * or running). An in-process sub-agent has no runtime binding and never does.
+ */
+export async function hasLiveProcess(
+  organizationId: string,
+  executionId: string
+): Promise<boolean> {
+  const tenantResolution = await resolveEnabledTenant(organizationId)
+  if (tenantResolution.error !== null) return true
+  const [binding] = await repository.listRuntimeBindingsByExecutionIds(
+    tenantResolution.data.id,
+    [executionId]
+  )
+  return (
+    binding !== undefined &&
+    ['pending', 'starting', 'connected', 'running'].includes(
+      binding.runtimeStatus
+    )
+  )
+}
+
 export async function updateExecution(
   organizationId: string,
   executionId: string,
@@ -1193,7 +1219,9 @@ export async function acceptExecution(
 async function resolveVerificationReuse(projectId: string): Promise<string> {
   if (typeof policyRepository.retrieveVerificationReuse !== 'function')
     return 'allowed'
-  return (await policyRepository.retrieveVerificationReuse(projectId)) ?? 'allowed'
+  return (
+    (await policyRepository.retrieveVerificationReuse(projectId)) ?? 'allowed'
+  )
 }
 
 function serializeCheckWithFreshness(
@@ -1626,8 +1654,15 @@ export async function joinBriefAttempt(
   const run = await resolveRun(tenantId, attemptRunId)
   if (run.error !== null) return run
 
-  if (body.requireBriefRun && storedBrief.runId === null && storedBrief.phaseId) {
-    const phase = await repository.retrievePlanPhase(tenantId, storedBrief.phaseId)
+  if (
+    body.requireBriefRun &&
+    storedBrief.runId === null &&
+    storedBrief.phaseId
+  ) {
+    const phase = await repository.retrievePlanPhase(
+      tenantId,
+      storedBrief.phaseId
+    )
     if (!phase || phase.planId !== run.data.planId)
       return {
         data: null,
@@ -1935,7 +1970,8 @@ export async function joinBriefAttempt(
     })
   } catch (error) {
     const placementTxError = mapBriefPlacementTxError(error)
-    if (placementTxError !== null) return { data: null, error: placementTxError }
+    if (placementTxError !== null)
+      return { data: null, error: placementTxError }
     throw error
   }
   if (!createdRow)
@@ -1977,12 +2013,9 @@ export async function joinBriefAttempt(
     executionRow = { ...executionRow, taskId: body.correction }
   }
 
-  await cascadeBriefExecutionBoundSafely(
-    tenantId,
-    run.data.id,
-    createdRow.id,
-    { organizationId }
-  )
+  await cascadeBriefExecutionBoundSafely(tenantId, run.data.id, createdRow.id, {
+    organizationId,
+  })
   const updatedBrief =
     (await repository.retrieveBrief(tenantId, storedBrief.id)) ?? storedBrief
   const allAttempts = await repository.listBriefExecutions(

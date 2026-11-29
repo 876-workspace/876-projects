@@ -47,6 +47,7 @@ import {
 import {
   createHookClient,
   createHookSessionApi,
+  type HookEndInput,
   type HookSessionApi,
 } from './hook-client.js'
 import {
@@ -393,7 +394,6 @@ async function recordHookError(
   await appendFile(`${homeDir}/hook-errors.log`, line).catch(() => undefined)
 }
 
-
 export interface HookDeps {
   homeDir: string
   env: Record<string, string | undefined>
@@ -423,8 +423,7 @@ async function resolveApi(deps: HookDeps): Promise<HookSessionApi | null> {
       : null
   }
   const legacy = await readCredentials(deps.homeDir)
-  if (legacy)
-    return createHookSessionApi(legacy, undefined, deps.homeDir)
+  if (legacy) return createHookSessionApi(legacy, undefined, deps.homeDir)
   // No platform key on this machine: fall back to the OAuth connect session,
   // whose per-read access token helper refreshes and persists on expiry.
   try {
@@ -569,6 +568,50 @@ function parseObject(value: unknown): Record<string, unknown> {
     : {}
 }
 
+const SUBAGENT_FINISHED: HookEndInput = {
+  outcome: 'completed',
+  summary: 'Sub-agent finished',
+}
+
+/**
+ * How the Agent tool's hand-back ends its sub-agent: completed work ends it
+ * completed, a failed or interrupted call ends it with the harness's reason.
+ * Any other status (an async launch still running) leaves it open.
+ */
+export function handBackEnd(
+  response: Record<string, unknown>
+): HookEndInput | null {
+  const error =
+    typeof response.error === 'string' && response.error.trim()
+      ? response.error.trim().slice(0, 900)
+      : undefined
+  switch (response.status) {
+    case 'completed':
+      return SUBAGENT_FINISHED
+    case 'interrupted':
+    case 'cancelled':
+    case 'canceled':
+      return {
+        outcome: 'cancelled',
+        summary: 'Sub-agent was interrupted before it finished',
+        endReason: 'canceled',
+        ...(error ? { endDetail: error } : {}),
+      }
+    case 'failed':
+    case 'error':
+      return {
+        outcome: 'failed',
+        summary: error
+          ? `Sub-agent failed: ${error.slice(0, 200)}`
+          : 'Sub-agent failed',
+        endReason: 'crashed',
+        ...(error ? { endDetail: error } : {}),
+      }
+    default:
+      return null
+  }
+}
+
 /** A sub-agent's title: its type and what it was asked to do. */
 export function subagentTitle(
   agentType: string | undefined,
@@ -705,7 +748,10 @@ async function handle(
     if (deps.env.PROJECTS_DELEGATION_TOKEN) return
     const projectId = deps.env.PROJECTS_PROJECT_ID?.trim()
     const manifestResult =
-      !parent && !projectId && !deps.env.PROJECTS_PROJECT_KEY?.trim() && deps.cwd
+      !parent &&
+      !projectId &&
+      !deps.env.PROJECTS_PROJECT_KEY?.trim() &&
+      deps.cwd
         ? readProjectManifest(deps.cwd)
         : null
     if (manifestResult?.status === 'invalid') {
@@ -754,15 +800,30 @@ async function handle(
     )
   }
 
-  const endChild = async (key: string, childId: string) => {
-    if (api && (await api.isOpen(childId)))
-      await api.end(childId, {
-        outcome: 'completed',
-        summary: 'Sub-agent finished',
-      })
+  // Ends a finished sub-agent's 876 session. The bookkeeping is dropped only
+  // once the end succeeded, so session-end retries a child whose end failed.
+  const endChild = async (
+    key: string,
+    childId: string,
+    end: HookEndInput = SUBAGENT_FINISHED
+  ) => {
+    if (!api) return
+    const ended = await tolerate876(
+      homeDir,
+      'end',
+      async () => {
+        if (await api.isOpen(childId)) await api.end(childId, end)
+        return true
+      },
+      false
+    )
+    if (!ended) return
     await commit((latest) => {
       if (latest.children) delete latest.children[key]
       if (latest.agentTasks) delete latest.agentTasks[key]
+      if (latest.childToolUses)
+        for (const [toolUseId, owner] of Object.entries(latest.childToolUses))
+          if (owner === key) delete latest.childToolUses[toolUseId]
     })
   }
   // Creates (or adopts) the 876 Execution for a harness sub-agent. Siblings
@@ -838,8 +899,14 @@ async function handle(
             })
           ).id
         }
+        const toolUseId = launch?.toolUseId ?? meta?.toolUseId
         await commit((latest) => {
           latest.children = { ...latest.children, [key]: id }
+          if (toolUseId)
+            latest.childToolUses = {
+              ...latest.childToolUses,
+              [toolUseId]: key,
+            }
           if (!reusable)
             latest.created = [...(latest.created ?? []), id].slice(-200)
           if (launch)
@@ -859,7 +926,11 @@ async function handle(
   ) => {
     const response = parseObject(result.toolResponse)
     const agentId =
-      typeof response.agentId === 'string' ? subKey(response.agentId) : null
+      typeof response.agentId === 'string'
+        ? subKey(response.agentId)
+        : result.toolUseId
+          ? (state.childToolUses?.[result.toolUseId] ?? null)
+          : null
     if (result.toolUseId)
       await commit((latest) => {
         latest.launches = (latest.launches ?? []).filter(
@@ -875,29 +946,37 @@ async function handle(
       typeof response.resolvedModel === 'string'
         ? response.resolvedModel
         : undefined
+    // A failed title update never keeps the sub-agent from ending below.
     if (description || resolved)
-      await api.update(childId, {
-        ...(description
-          ? {
-              title: subagentTitle(
-                typeof input.subagent_type === 'string'
-                  ? input.subagent_type
-                  : undefined,
-                description
-              ),
-            }
-          : {}),
-        ...(resolved
-          ? {
-              identity: {
-                harness,
-                model: resolved,
-                source: 'observed' as const,
-              },
-            }
-          : {}),
-      })
-    if (response.status === 'completed') await endChild(agentId, childId)
+      await tolerate876(
+        homeDir,
+        'update',
+        () =>
+          api.update(childId, {
+            ...(description
+              ? {
+                  title: subagentTitle(
+                    typeof input.subagent_type === 'string'
+                      ? input.subagent_type
+                      : undefined,
+                    description
+                  ),
+                }
+              : {}),
+            ...(resolved
+              ? {
+                  identity: {
+                    harness,
+                    model: resolved,
+                    source: 'observed' as const,
+                  },
+                }
+              : {}),
+          }),
+        undefined
+      )
+    const end = handBackEnd(response)
+    if (end) await endChild(agentId, childId, end)
   }
 
   switch (event.kind) {
@@ -1045,7 +1124,8 @@ async function handle(
         await tolerate876(
           homeDir,
           'ensureSession',
-          () => ensureSession('Claude Code session', undefined, undefined, true),
+          () =>
+            ensureSession('Claude Code session', undefined, undefined, true),
           undefined
         )
         const startTime = harnessPid ? await processStartTime(harnessPid) : null
@@ -1348,14 +1428,20 @@ async function handle(
       const model =
         event.model ?? (await transcriptModel(event.agentTranscriptPath))
       if (model || event.effort)
-        await api.update(childId, {
-          identity: {
-            harness,
-            ...(model ? { model } : {}),
-            ...(event.effort ? { reasoningEffort: event.effort } : {}),
-            source: 'observed',
-          },
-        })
+        await tolerate876(
+          homeDir,
+          'update',
+          () =>
+            api.update(childId, {
+              identity: {
+                harness,
+                ...(model ? { model } : {}),
+                ...(event.effort ? { reasoningEffort: event.effort } : {}),
+                source: 'observed',
+              },
+            }),
+          undefined
+        )
       await endChild(key, childId)
       return ''
     }
@@ -1380,7 +1466,9 @@ async function handle(
           ids.push(state.sessionId)
         await Promise.all(
           ids.map(async (id) => {
-            if (await tolerate876(homeDir, 'isOpen', () => api.isOpen(id), false))
+            if (
+              await tolerate876(homeDir, 'isOpen', () => api.isOpen(id), false)
+            )
               await tolerate876(
                 homeDir,
                 'end',
