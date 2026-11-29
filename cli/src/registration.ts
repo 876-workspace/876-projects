@@ -3,6 +3,7 @@ import { basename, isAbsolute } from 'node:path'
 
 import { parse as parseJsonc, type ParseError } from 'jsonc-parser'
 import { parse as parseToml } from 'smol-toml'
+import { parse as parseYaml } from 'yaml'
 import { HARNESS_LAUNCH_PROFILES } from '@876/projects/ai-catalog/seed'
 
 import {
@@ -131,6 +132,7 @@ export function registrationStatus(
   let parsed: unknown
   try {
     if (profile.format === 'toml') parsed = parseToml(text)
+    else if (profile.format === 'yaml') parsed = parseYaml(text) ?? {}
     else if (profile.format === 'jsonc') {
       const errors: ParseError[] = []
       parsed = parseJsonc(text, errors, { allowTrailingComma: true })

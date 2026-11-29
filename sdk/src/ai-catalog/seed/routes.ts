@@ -71,4 +71,5 @@ export const SEED_HARNESS_ROUTES: SeedHarnessRoute[] = [
   { harnessKey: 'roo-code', routeKey: 'native', providerKey: null },
   { harnessKey: 'aider', routeKey: 'native', providerKey: null },
   { harnessKey: 'goose', routeKey: 'native', providerKey: null },
+  { harnessKey: 'hermes-agent', routeKey: 'native', providerKey: null },
 ]

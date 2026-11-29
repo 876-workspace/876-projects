@@ -60,6 +60,7 @@ describe('discoverHarnesses', () => {
       'kiro',
       'droid',
       'grok',
+      'hermes',
       'q',
       'kilo',
       'warp',

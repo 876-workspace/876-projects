@@ -75,6 +75,10 @@
     "monochrome": true,
     "verifiedAt": "2026-10-12"
   },
+  "harnesses/hermes-agent": {
+    "source": "manual",
+    "monochrome": true
+  },
   "harnesses/grok-build": {
     "source": "lobe-icons",
     "sourceUrl": "https://unpkg.com/@lobehub/icons-static-svg@1.95.1/icons/grok.svg",

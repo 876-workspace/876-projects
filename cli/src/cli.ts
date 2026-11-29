@@ -11,6 +11,10 @@ import {
 import { HARNESS_LAUNCH_PROFILES } from '@876/projects/ai-catalog/seed'
 import { hostEnvironmentFromProcess, type HostEnvironment } from './env.js'
 import { discoverHarnesses } from './harnesses/index.js'
+import {
+  probeMcpLoadingAccounts,
+  type McpLoadAccount,
+} from './integration/mcp-loading.js'
 import type { HarnessDetection, HarnessId, HarnessMcpState } from './harness.js'
 import { readCredentials } from './integration/credentials.js'
 import {
@@ -221,6 +225,23 @@ async function commandDoctor(
       detection.projectsMcp === 'broken' ||
       detection.projectsMcp === 'unreadable'
   )
+  // Registered is not loaded: ask each registered harness itself.
+  const loading: { id: string; label: string; answer: McpLoadAccount }[] = []
+  for (const detection of installed) {
+    if (detection.projectsMcp !== 'registered') continue
+    for (const answer of await probeMcpLoadingAccounts(env, detection.id))
+      loading.push({
+        id: detection.id,
+        label:
+          answer.account === detection.id
+            ? detection.displayName
+            : `${detection.displayName} (${answer.account})`,
+        answer,
+      })
+  }
+  const notLoaded = loading.filter(
+    ({ answer }) => answer.state === 'not-loaded'
+  )
   const provenance = agentRuntimeProvenance()
   const creds = await readCredentials(env.homeDir).catch(() => null)
   const apiBaseUrl =
@@ -230,7 +251,8 @@ async function commandDoctor(
     env: process.env,
     apiBaseUrl,
   })
-  const hasProblems = problems.length > 0 || buildCurrency.stale
+  const hasProblems =
+    problems.length > 0 || notLoaded.length > 0 || buildCurrency.stale
   const headroom = await daemonHeadroom(env, process.env)
   if (json) {
     out.log(
@@ -241,8 +263,10 @@ async function commandDoctor(
           mcpBuild: buildCurrency,
           headroom,
           detections,
+          loading: loading.map(({ id, answer }) => ({ id, ...answer })),
           problems: [
             ...problems.map((detection) => detection.id),
+            ...notLoaded.map(({ answer }) => `${answer.account}-not-loaded`),
             ...(buildCurrency.stale ? ['mcp-build-stale'] : []),
           ],
           warning: buildCurrency.warning,
@@ -290,12 +314,29 @@ async function commandDoctor(
       out.log(`${detection.displayName}: not installed`)
       continue
     }
-    const mark = detection.projectsMcp === 'registered' ? 'ok' : 'ACTION'
-    out.log(
-      `${detection.displayName}: ${mcpLabel(detection.projectsMcp)} [${mark}]`
-    )
+    if (detection.projectsMcp !== 'registered') {
+      out.log(
+        `${detection.displayName}: ${mcpLabel(detection.projectsMcp)} [ACTION]`
+      )
+      continue
+    }
+    for (const { id, label, answer } of loading) {
+      if (id !== detection.id) continue
+      out.log(
+        answer.state === 'loaded'
+          ? `${label}: registered, loaded [ok]`
+          : answer.state === 'unverified'
+            ? `${label}: registered, not verified (${answer.reason}) [ok]`
+            : `${label}: registered, NOT loaded (${answer.reason}) [ACTION]`
+      )
+    }
   }
   out.log('')
+  if (problems.length === 0 && notLoaded.length > 0) {
+    out.log('Registered harnesses that do not load the server need attention:')
+    out.log('open the harness, read its MCP list, then run eight76 mcp sync')
+    return 1
+  }
   if (problems.length > 0) {
     out.log('Recommended action:')
     out.log('eight76 mcp sync')
@@ -306,7 +347,9 @@ async function commandDoctor(
     out.log(agentToolsBuildCommand())
     return 1
   }
-  out.log('All installed harnesses have Projects MCP registered.')
+  out.log(
+    'All installed harnesses have Projects MCP registered; those marked not verified have no listing command to confirm it loads.'
+  )
   return 0
 }
 

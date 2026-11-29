@@ -9,6 +9,7 @@ import {
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
+import { parse as parseYaml } from 'yaml'
 
 import { CANONICAL_PROJECTS_MCP } from './canonical.js'
 import type { HostEnvironment } from './env.js'
@@ -141,6 +142,47 @@ describe('syncHarness', () => {
       await readFile(join(homeDir, '.claude.json.876-backup'), 'utf8')
     )
     expect(backup.mcpServers['876-projects']).toBeUndefined()
+  })
+
+  it('registers Hermes in config.yaml, keeping other servers and comments', async () => {
+    const { homeDir, binDir, env } = await fixtureHome()
+    await installBinary(binDir, 'hermes-agent')
+    await mkdir(join(homeDir, '.hermes'), { recursive: true })
+    const path = join(homeDir, '.hermes', 'config.yaml')
+    await writeFile(
+      path,
+      '# my hermes\nmodel: x\nmcp_servers:\n  other:\n    command: other\n'
+    )
+    const result = await syncHarness(env, 'hermes')
+    expect(result.action).toBe('configured')
+    const text = await readFile(path, 'utf8')
+    expect(text).toContain('# my hermes')
+    const written = parseYaml(text)
+    expect(written.model).toBe('x')
+    expect(written.mcp_servers.other).toEqual({ command: 'other' })
+    expect(written.mcp_servers['876-projects']).toEqual({
+      command: CANONICAL_PROJECTS_MCP.command,
+      args: CANONICAL_PROJECTS_MCP.args,
+    })
+    expect((await syncHarness(env, 'hermes')).action).toBe('already-configured')
+    expect(
+      (await discoverHarnesses(env)).find((entry) => entry.id === 'hermes')
+        ?.projectsMcp
+    ).toBe('registered')
+  })
+
+  it('creates Hermes config.yaml and refuses invalid YAML', async () => {
+    const { homeDir, binDir, env } = await fixtureHome()
+    await installBinary(binDir, 'hermes-agent')
+    expect((await syncHarness(env, 'hermes')).action).toBe('configured')
+    const path = join(homeDir, '.hermes', 'config.yaml')
+    expect(parseYaml(await readFile(path, 'utf8')).mcp_servers).toHaveProperty(
+      '876-projects'
+    )
+    await writeFile(path, 'a: [unclosed\n')
+    const result = await syncHarness(env, 'hermes', { force: true })
+    expect(result.action).toBe('failed')
+    expect(await readFile(path, 'utf8')).toBe('a: [unclosed\n')
   })
 
   it('is idempotent on repeat runs', async () => {
