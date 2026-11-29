@@ -324,9 +324,10 @@ describe('decision SDK resource', () => {
 
     await client.delivery.decisions.listForProject('org_1', 'prj_1', {
       status: ['proposed', 'accepted'],
+      q: 'launch plan',
     })
     expect(fetch.mock.calls[0][0]).toBe(
-      'http://projects.test/v1/organizations/org_1/delivery/projects/prj_1/decisions?status=proposed%2Caccepted'
+      'http://projects.test/v1/organizations/org_1/delivery/projects/prj_1/decisions?status=proposed%2Caccepted&q=launch+plan'
     )
   })
 })

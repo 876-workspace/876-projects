@@ -10,6 +10,7 @@ import {
   executionRulesSchema,
   upsertCleanupReceiptInputSchema,
   runFinalizeInputSchema,
+  delegationRoleSchema,
 } from '@876/projects/contracts'
 import { AGENT_END_REASONS, END_CLASSES } from '@876/projects/agent-end-reason'
 import { planContentPatchSchema } from '@876/projects/contracts'
@@ -252,6 +253,10 @@ export const issueDelegationTokenBodySchema = z.strictObject({
     .array(z.string().trim().min(1).max(120))
     .max(60)
     .nullable()
+    .optional(),
+  additionalCapabilities: z
+    .array(z.string().trim().min(1).max(120))
+    .max(60)
     .optional(),
   briefId: z.string().trim().min(1).nullable().optional(),
   phaseId: z.string().trim().min(1).nullable().optional(),
@@ -1193,16 +1198,6 @@ export const joinBriefAttemptBodySchema = z.strictObject({
   identity: briefAttemptIdentitySchema.optional(),
   allowOpenDecisions: z.boolean().optional(),
 })
-
-export const DELEGATION_ROLES = [
-  'implementer',
-  'researcher',
-  'reviewer',
-  'verifier',
-  'planner',
-  'documenter',
-] as const
-export const delegationRoleSchema = z.enum(DELEGATION_ROLES)
 
 export const delegationTargetBodySchema = z.strictObject({
   profile: requiredText(100).optional(),

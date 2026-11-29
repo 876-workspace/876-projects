@@ -36,7 +36,7 @@ describe('goals resource', () => {
   beforeEach(() => requestMock.mockReset())
 
   it('keeps project-scoped list compatibility and supports organization goal listing', async () => {
-    await resource.list('org 1', 'prj/1', { status: 'open' })
+    await resource.list('org 1', 'prj/1', { status: 'open', q: 'launch goal' })
     await resource.listAll('org 1', { status: 'completed' })
 
     expect(requestMock).toHaveBeenNthCalledWith(
@@ -44,7 +44,7 @@ describe('goals resource', () => {
       expect.anything(),
       {
         method: 'GET',
-        path: '/v1/organizations/org%201/goals?projectId=prj%2F1&status=open',
+        path: '/v1/organizations/org%201/goals?projectId=prj%2F1&status=open&q=launch+goal',
         signal: undefined,
       },
       goalDetailListSchema

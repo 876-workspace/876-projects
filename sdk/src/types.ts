@@ -2434,6 +2434,7 @@ export interface UpdateGoalInput {
 export interface GoalListParams {
   projectId: string
   status?: 'open' | 'completed' | 'canceled'
+  q?: string
 }
 
 export interface TaskListListParams {
@@ -5521,6 +5522,7 @@ export type DecisionInboxItem = z.infer<typeof decisionInboxItemSchema>
 export const decisionInboxListSchema = createListSchema(decisionInboxItemSchema)
 export type DecisionInboxList = z.infer<typeof decisionInboxListSchema>
 export type ListProjectDecisionsInput = {
+  q?: string
   /** Defaults to `['proposed']`. */
   status?: z.infer<typeof decisionStatusSchema>[] | string[]
 }
@@ -5771,6 +5773,7 @@ export type ExecutionList = z.infer<typeof executionListSchema>
 export const delegationTokenIssueSchema = z.strictObject({
   ttlSeconds: z.number().int().min(60).max(86400).optional(),
   capabilities: z.array(z.string().min(1)).max(60).optional(),
+  additionalCapabilities: z.array(z.string().min(1)).max(60).optional(),
   briefId: z.string().trim().min(1).nullable().optional(),
   phaseId: z.string().trim().min(1).nullable().optional(),
   createdByExecutionId: z.string().trim().min(1).nullable().optional(),

@@ -168,7 +168,8 @@ export async function createDelegation(
 ): Promise<ServiceResult<DelegationStatus>> {
   if (
     callerPrincipal &&
-    callerPrincipal.executionId !== body.parentExecutionId
+    (callerPrincipal.executionId !== body.parentExecutionId ||
+      (body.role === 'orchestrator' && callerPrincipal.role !== 'orchestrator'))
   ) {
     return { data: null, error: getError('projects/forbidden') }
   }

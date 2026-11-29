@@ -139,7 +139,8 @@ export async function listGoals(req: Request, res: Response) {
   const result = await service.listGoals(
     organizationId,
     query.projectId,
-    query.status
+    query.status,
+    query.q
   )
   if (result.error === null && scope && !scope.unrestricted) {
     result.data = result.data.filter((goal) =>

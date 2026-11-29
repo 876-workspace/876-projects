@@ -74,7 +74,7 @@ describe('delegated access requests', () => {
       })
     )
   })
-  it('rejects another project and capabilities outside the worker role', async () => {
+  it('rejects a request for an issue in another project', async () => {
     mocks.issue.mockResolvedValueOnce({
       data: { id: 'foreign', projectId: 'other' },
       error: null,
@@ -88,17 +88,34 @@ describe('delegated access requests', () => {
         })
       ).error?.code
     ).toBe('projects/forbidden')
-    expect(
-      (
-        await service.createAccessRequest('org', 'child', 'token', {
-          issueId: 'issue',
-          capability: 'goal.manage',
-          reason: 'Update',
-        })
-      ).error?.code
-    ).toBe('projects/delegation-capability-invalid')
     expect(mocks.create).not.toHaveBeenCalled()
   })
+  it.each(['goal.manage', 'issue.update'] as const)(
+    'accepts a worker request for %s',
+    async (capability) => {
+      const result = await service.createAccessRequest(
+        'org',
+        'child',
+        'token',
+        {
+          issueId: 'issue',
+          capability,
+          reason: 'Update the record',
+        }
+      )
+      expect(result).toEqual({
+        data: { id: 'request', status: 'pending' },
+        error: null,
+      })
+      expect(mocks.create).toHaveBeenCalledWith(
+        expect.objectContaining({
+          issueId: 'issue',
+          capability,
+          access: 'capability',
+        })
+      )
+    }
+  )
   it('allows a worker to request an explicit transition exception', async () => {
     const result = await service.createAccessRequest('org', 'child', 'token', {
       issueId: 'issue',

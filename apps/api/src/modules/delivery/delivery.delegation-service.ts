@@ -1,6 +1,9 @@
 import { createHash, randomBytes } from 'node:crypto'
 
-import { ROLE_CAPABILITIES } from '@876/projects/agent-authority'
+import {
+  AGENT_CAPABILITIES,
+  ROLE_CAPABILITIES,
+} from '@876/projects/agent-authority'
 import type {
   DelegationToken,
   DelegationTokenClaims,
@@ -37,6 +40,7 @@ export function hashDelegationToken(rawToken: string): string {
 function issueInput(input: {
   ttlSeconds?: number | null
   capabilities?: string[] | null
+  additionalCapabilities?: string[]
   briefId?: string | null
   phaseId?: string | null
   createdByExecutionId?: string | null
@@ -45,6 +49,7 @@ function issueInput(input: {
   return {
     ttlSeconds: input.ttlSeconds ?? DEFAULT_DELEGATION_TTL_SECONDS,
     capabilities: input.capabilities ?? null,
+    additionalCapabilities: input.additionalCapabilities ?? [],
     briefId: input.briefId ?? null,
     phaseId: input.phaseId ?? null,
     createdByExecutionId: input.createdByExecutionId ?? null,
@@ -62,6 +67,7 @@ export async function issueDelegationToken(
   rawInput: {
     ttlSeconds?: number | null
     capabilities?: string[] | null
+    additionalCapabilities?: string[]
     briefId?: string | null
     phaseId?: string | null
     createdByExecutionId?: string | null
@@ -86,16 +92,19 @@ export async function issueDelegationToken(
   const scopeRole =
     execution.role === 'orchestrator' ? 'orchestrator' : 'worker'
   const roleCapabilities = ROLE_CAPABILITIES[scopeRole]
-  if (input.capabilities) {
-    const roleSet = new Set<string>(roleCapabilities)
-    if (input.capabilities.some((capability) => !roleSet.has(capability)))
-      return {
-        data: null,
-        error: getError('projects/delegation-capability-invalid'),
-      }
-  }
+  const knownCapabilities = new Set<string>(AGENT_CAPABILITIES)
+  const requested = [
+    ...(input.capabilities ?? []),
+    ...input.additionalCapabilities,
+  ]
+  if (requested.some((capability) => !knownCapabilities.has(capability)))
+    return {
+      data: null,
+      error: getError('projects/delegation-capability-invalid'),
+    }
+  let creator: Awaited<ReturnType<typeof repository.retrieveExecution>> = null
   if (input.createdByExecutionId) {
-    const creator = await repository.retrieveExecution(
+    creator = await repository.retrieveExecution(
       tenantId,
       input.createdByExecutionId
     )
@@ -111,17 +120,24 @@ export async function issueDelegationToken(
   // Nested narrowing (§20.2): a token minted through a creator execution
   // must never exceed what the creator itself may do. When the creator
   // holds live tokens with explicit capabilities the child request must be
-  // a subset of their union; a null (full worker set) request clamps to
-  // that union instead of widening. A creator without a live token runs on
-  // operator lineage and keeps the full worker set default.
+  // a subset of their union. Defaults clamp to that union before adding
+  // capabilities requested explicitly by the launcher.
   let capabilities = input.capabilities
   let nestedNarrowed = false
-  if (input.createdByExecutionId) {
+  if (creator) {
     const creatorGrants = await repository.listLiveDelegationTokensByExecution(
       tenantId,
-      input.createdByExecutionId,
+      creator.id,
       timestamp
     )
+    if (
+      isTerminalExecutionStatus(creator.status) ||
+      (creator.parentExecutionId && creatorGrants.length === 0)
+    )
+      return {
+        data: null,
+        error: getError('projects/delegation-capability-invalid'),
+      }
     const assignedIssueId = execution.assignedIssueId ?? run.data.issueId
     const ancestry = new Set([assignedIssueId])
     if (
@@ -141,6 +157,7 @@ export async function issueDelegationToken(
     }
     const applicableGrants = creatorGrants.filter(
       (grant) =>
+        grant.projectId === run.data.projectId &&
         Array.isArray(grant.issueIds) &&
         grant.issueIds.some(
           (issueId: unknown) =>
@@ -156,42 +173,52 @@ export async function issueDelegationToken(
       }
     if (
       scopeRole === 'orchestrator' &&
-      creatorGrants.length > 0 &&
-      !applicableGrants.some(
-        (grant) => grant.scopeRole === 'orchestrator'
-      )
+      (creatorGrants.length > 0
+        ? !applicableGrants.some((grant) => grant.scopeRole === 'orchestrator')
+        : creator.role !== 'orchestrator')
     )
       return {
         data: null,
         error: getError('projects/delegation-capability-invalid'),
       }
-    if (applicableGrants.length > 0) {
+    if (applicableGrants.length > 0 || creator.role !== 'orchestrator') {
       const union = new Set<string>(
-        applicableGrants.flatMap((grant) =>
-          Array.isArray(grant.capabilities)
-            ? (grant.capabilities as string[])
-            : [
-                ...ROLE_CAPABILITIES[
-                  grant.scopeRole === 'orchestrator'
-                    ? 'orchestrator'
-                    : 'worker'
-                ],
-              ]
-        )
+        applicableGrants.length === 0
+          ? ROLE_CAPABILITIES.worker
+          : applicableGrants.flatMap((grant) =>
+              Array.isArray(grant.capabilities)
+                ? (grant.capabilities as string[])
+                : [
+                    ...ROLE_CAPABILITIES[
+                      grant.scopeRole === 'orchestrator'
+                        ? 'orchestrator'
+                        : 'worker'
+                    ],
+                  ]
+            )
       )
-      if (capabilities === null) {
-        capabilities = roleCapabilities.filter((capability) =>
-          union.has(capability)
-        )
-        nestedNarrowed = capabilities.length < roleCapabilities.length
-      } else if (capabilities.some((capability) => !union.has(capability))) {
+      if (requested.some((capability) => !union.has(capability)))
         return {
           data: null,
           error: getError('projects/delegation-capability-invalid'),
         }
+      if (capabilities === null) {
+        const narrowed = roleCapabilities.filter((capability) =>
+          union.has(capability)
+        )
+        nestedNarrowed = narrowed.length < roleCapabilities.length
+        if (nestedNarrowed || applicableGrants.length > 0)
+          capabilities = narrowed
       }
     }
   }
+  if (input.additionalCapabilities.length > 0)
+    capabilities = [
+      ...new Set([
+        ...(capabilities ?? roleCapabilities),
+        ...input.additionalCapabilities,
+      ]),
+    ]
   // Agent authority inheritance: an agent token can never exceed the live
   // project authority of the person or Run that launched it.
   const effectiveCapabilities = capabilities ?? [...roleCapabilities]

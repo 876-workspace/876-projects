@@ -119,7 +119,7 @@ describe('delegated hook session authority', () => {
       false
     )
   })
-  it('requires the parent capability and subtree for capability grants', async () => {
+  it('requires the parent capability and project for capability grants', async () => {
     const request = {
       executionId: 'child',
       parentExecutionId: 'worker',
@@ -174,6 +174,10 @@ describe('delegated hook session authority', () => {
     })
     vi.mocked(retrieveAccessRequest).mockResolvedValue({
       data: { ...request, issueId: 'outside' },
+      error: null,
+    } as never)
+    vi.mocked(retrieveIssue).mockResolvedValue({
+      data: { id: 'outside', projectId: 'foreign' },
       error: null,
     } as never)
     expect(await authorizeWorkerRequest(input)).toBe(false)
@@ -235,7 +239,7 @@ describe('delegated hook session authority', () => {
       })
     ).toBe(true)
   })
-  it('reads the Issues its Brief lists without an access request and nothing outside them', async () => {
+  it('reads all Issues in its project without an access request', async () => {
     verify.mockResolvedValue({
       data: { ...grant, readIssueIds: ['listed'] },
       error: null,
@@ -257,7 +261,7 @@ describe('delegated hook session authority', () => {
         body: {},
       })
     expect(await read('listed')).toBe(true)
-    expect(await read('outside')).toBe(false)
+    expect(await read('outside')).toBe(true)
     // The read list never allows a change.
     expect(await read('listed', 'PATCH')).toBe(false)
   })
@@ -473,7 +477,7 @@ describe('delegated hook session authority', () => {
       })
     ).toBe(false)
   })
-  it('limits versioned Run reads to issues and executions in that Run', async () => {
+  it('reads project Issues while restricting Execution reads to the Run', async () => {
     verify.mockResolvedValue({
       data: { ...grant },
       error: null,
@@ -498,7 +502,7 @@ describe('delegated hook session authority', () => {
     for (const [ref, allowed] of [
       ['second', true],
       ['child', true],
-      ['other', false],
+      ['other', true],
       ['foreign', false],
     ] as const) {
       expect(
@@ -654,7 +658,7 @@ describe('delegated hook session authority', () => {
     ['GET', 'issue.read'],
     ['POST', 'issue.comment.write'],
   ])(
-    'allows %s comments only on assigned issues with %s',
+    'authorizes %s comments within the capability scope for %s',
     async (method, capability) => {
       const input = {
         organizationId: 'org',
@@ -680,7 +684,7 @@ describe('delegated hook session authority', () => {
             error: null,
           }) as never
       )
-      expect(await authorizeWorkerRequest(input)).toBe(false)
+      expect(await authorizeWorkerRequest(input)).toBe(method === 'GET')
       vi.mocked(retrieveIssue).mockResolvedValue({
         data: { id: 'issue', projectId: 'project', parentIssueId: null },
         error: null,
@@ -698,7 +702,7 @@ describe('delegated hook session authority', () => {
     }
   )
 
-  it('reads ancestors and siblings and their comments without granting writes', async () => {
+  it('reads project Issues and their comments without granting writes', async () => {
     const issues: Record<
       string,
       { id: string; projectId: string; parentIssueId: string | null }
@@ -730,9 +734,7 @@ describe('delegated hook session authority', () => {
           params: { issueRef: ref },
           body: {},
         }
-        expect(await authorizeWorkerRequest(input)).toBe(
-          !['unrelated', 'foreign'].includes(ref)
-        )
+        expect(await authorizeWorkerRequest(input)).toBe(ref !== 'foreign')
         if (route.endsWith('/comments'))
           expect(
             await authorizeWorkerRequest({ ...input, method: 'POST' })

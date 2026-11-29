@@ -119,6 +119,11 @@ export function toolPolicyDenial(
     return null
   if (name === 'docs.write' && isDocumentationBriefWorker(config))
     return requireToolCapability(config, 'documentation.propose', 'write')
+  if (name === 'issue.update') {
+    for (const capability of ['issue.update', 'issue.transition'] as const) {
+      if (!requireToolCapability(config, capability, 'write')) return null
+    }
+  }
   const role = effectiveAuthorityRole(config)
   if (policy.roles && !policy.roles.includes(role))
     return toolError({

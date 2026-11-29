@@ -810,6 +810,8 @@ export async function runDaemon(
         worktree: params.worktree,
         maxRuntimeMs: params.maxRuntimeMs,
         reportPath: params.reportPath,
+        grants: params.grants,
+        capabilities: params.capabilities,
       })
     },
     cancel: async (params) => ({

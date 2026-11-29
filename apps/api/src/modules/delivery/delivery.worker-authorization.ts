@@ -13,7 +13,6 @@ import {
   hasLiveProcess,
   retrieveExecution,
   retrieveCheck,
-  listRunAssignedIssueIds,
 } from './delivery.execution-service.js'
 import { retrieveSession } from '../harness-sessions/index.js'
 import { listRunTasks } from '../run-tasks/index.js'
@@ -60,41 +59,7 @@ async function canReadIssue(
   issueRef: string
 ): Promise<boolean> {
   const target = await retrieveIssue(organizationId, issueRef)
-  if (target.error || target.data.projectId !== grant.projectId) return false
-  if (grant.readIssueIds?.includes(target.data.id)) return true
-  let issueIds = grant.issueIds
-  const assigned = await listRunAssignedIssueIds(organizationId, grant.runId)
-  if (assigned.error) return false
-  issueIds = [...new Set([...issueIds, ...assigned.data])]
-  const seen = new Set<string>()
-  let current = target.data
-  while (current.parentIssueId && !seen.has(current.id)) {
-    seen.add(current.id)
-    if (issueIds.includes(current.parentIssueId)) return true
-    const parent = await retrieveIssue(organizationId, current.parentIssueId)
-    if (parent.error || parent.data.projectId !== grant.projectId) break
-    current = parent.data
-  }
-  for (const assignedId of issueIds) {
-    const assigned = await retrieveIssue(organizationId, assignedId)
-    if (assigned.error || assigned.data.projectId !== grant.projectId) continue
-    if (target.data.id === assigned.data.id) return true
-    if (
-      assigned.data.parentIssueId &&
-      target.data.parentIssueId === assigned.data.parentIssueId
-    )
-      return true
-    const seen = new Set<string>([assigned.data.id])
-    let parentId = assigned.data.parentIssueId
-    while (parentId && !seen.has(parentId)) {
-      seen.add(parentId)
-      const parent = await retrieveIssue(organizationId, parentId)
-      if (parent.error || parent.data.projectId !== grant.projectId) break
-      if (parent.data.id === target.data.id) return true
-      parentId = parent.data.parentIssueId
-    }
-  }
-  return false
+  return !target.error && target.data.projectId === grant.projectId
 }
 
 async function canWriteIssue(
@@ -206,13 +171,12 @@ async function authorizeGrantedWorkerRequest(
     )
   }
   const allowedIssueRead = async (issueRef: string) => {
-    if (allowed('issue.read') && (await scope.canReadIssue(issueRef)))
-      return true
     const issue = await retrieveIssue(input.organizationId, issueRef)
     return (
       !issue.error &&
       issue.data.projectId === grant.projectId &&
-      (grant.readIssueIds ?? []).includes(issue.data.id)
+      (allowed('issue.read') ||
+        grant.readIssueIds?.includes(issue.data.id) === true)
     )
   }
   const route = `${input.method} ${input.route}`
@@ -271,7 +235,6 @@ async function authorizeGrantedWorkerRequest(
         request.data.parentExecutionId === grant.executionId
       )
     if (
-      !orchestrator ||
       !allowed('execution.delegate') ||
       request.data.parentExecutionId !== grant.executionId ||
       input.body.parentExecutionId !== grant.executionId
@@ -283,7 +246,7 @@ async function authorizeGrantedWorkerRequest(
     if (request.data.access === 'read')
       return scope.canReadIssue(request.data.issueId)
     if (request.data.access === 'capability')
-      return scope.canWriteIssue(request.data.issueId)
+      return scope.canReadIssue(request.data.issueId)
     return (
       allowed('issue.read') &&
       (await scope.canReadIssue(request.data.issueId)) &&
@@ -362,7 +325,7 @@ async function authorizeGrantedWorkerRequest(
     )
   if (route === 'POST /delivery/delegations')
     return (
-      (orchestrator || allowed('execution.delegate')) &&
+      allowed('execution.delegate') &&
       input.body?.parentExecutionId === grant.executionId
     )
   if (route === 'GET /delivery/executions/:executionId/delegations')
@@ -436,10 +399,7 @@ async function authorizeGrantedWorkerRequest(
       ))
     )
   }
-  if (
-    orchestrator &&
-    route === 'POST /delivery/executions/:executionId/delegation-tokens'
-  ) {
+  if (route === 'POST /delivery/executions/:executionId/delegation-tokens') {
     if (
       !allowed('execution.delegate') ||
       typeof input.params.executionId !== 'string' ||
@@ -482,8 +442,8 @@ async function authorizeGrantedWorkerRequest(
     )
     if (
       child.error ||
-      child.data.runId !== grant.runId ||
       child.data.parentExecutionId !== grant.executionId ||
+      (child.data.role === 'orchestrator' && !orchestrator) ||
       typeof child.data.assignedIssueId !== 'string' ||
       !(await scope.canWriteIssue(child.data.assignedIssueId))
     )
@@ -492,17 +452,23 @@ async function authorizeGrantedWorkerRequest(
       ROLE_CAPABILITIES[
         child.data.role === 'orchestrator' ? 'orchestrator' : 'worker'
       ]
-    const permittedCapabilities = childCapabilities.filter((capability) =>
-      capabilities.has(capability)
+    const additional = input.body.additionalCapabilities
+    if (
+      additional !== undefined &&
+      (!Array.isArray(additional) ||
+        additional.some(
+          (capability) => !allowed(capability as AgentCapability)
+        ))
     )
+      return false
     if (input.body.capabilities == null)
-      input.body.capabilities = permittedCapabilities
+      input.body.capabilities = childCapabilities.filter(allowed)
     else if (
       !Array.isArray(input.body.capabilities) ||
       input.body.capabilities.some(
         (capability) =>
           typeof capability !== 'string' ||
-          !permittedCapabilities.includes(capability as AgentCapability)
+          !allowed(capability as AgentCapability)
       )
     )
       return false
@@ -934,24 +900,80 @@ async function authorizeGrantedWorkerRequest(
     if (typeof input.params.issueRef !== 'string') return false
     return allowedIssueRead(input.params.issueRef)
   }
+  if (route === 'GET /issues')
+    return (
+      allowed('issue.read') &&
+      (input.query?.project === undefined ||
+        (await matchesGrantedProject(
+          input.organizationId,
+          grant,
+          input.query.project
+        )))
+    )
+  if (route === 'GET /goals')
+    return (
+      allowed('projects.read') &&
+      matchesGrantedProject(input.organizationId, grant, input.query?.projectId)
+    )
+  if (route === 'GET /goals/:id' || route === 'PATCH /goals/:id')
+    return input.method === 'GET'
+      ? allowed('projects.read')
+      : allowed('goal.manage') && input.body.actorUserId == null
+  if (
+    [
+      'GET /projects/:projectId/plans',
+      'GET /projects/:projectId/plans/:planId',
+    ].includes(route)
+  )
+    return (
+      allowed('documentation.read') &&
+      matchesGrantedProject(input.organizationId, grant, input.params.projectId)
+    )
+  if (
+    [
+      'GET /delivery/projects/:projectId/decisions',
+      'GET /delivery/projects/:projectId/decisions/by-number/:number',
+    ].includes(route)
+  )
+    return (
+      allowed('run.read') &&
+      matchesGrantedProject(input.organizationId, grant, input.params.projectId)
+    )
+  if (
+    [
+      'GET /delivery/decisions/:decisionId',
+      'GET /delivery/plans/:planId/decisions',
+      'GET /delivery/plans/:planId/decisions/by-number/:number',
+      'GET /delivery/phases/:phaseId/decisions',
+      'GET /delivery/runs/:runId/decisions',
+    ].includes(route)
+  )
+    return allowed('run.read')
   if (route === 'PATCH /issues/:issueRef') {
+    if (typeof input.params.issueRef !== 'string') return false
     if (
-      typeof input.params.issueRef !== 'string' ||
-      typeof input.body.status !== 'string' ||
       Object.keys(input.body).some(
         (key) => key !== 'status' && key !== 'expectedRevision'
       )
     )
-      return false
+      return (
+        allowed('issue.update') &&
+        !('projectId' in input.body) &&
+        !('parentIssueId' in input.body) &&
+        input.body.actorUserId == null &&
+        input.body.actor == null &&
+        (input.body.status === undefined || allowed('issue.transition')) &&
+        scope.canReadIssue(input.params.issueRef)
+      )
+    if (typeof input.body.status !== 'string') return false
+    if (allowed('issue.transition'))
+      return scope.canWriteIssue(input.params.issueRef)
     if (
       !orchestrator &&
       !['in_progress', 'in_review'].includes(input.body.status)
     )
       return allowedIssueWrite(input.params.issueRef, 'issue.transition')
-    return allowedIssueWrite(
-      input.params.issueRef,
-      orchestrator ? 'issue.transition' : 'issue.transition.assigned'
-    )
+    return allowedIssueWrite(input.params.issueRef, 'issue.transition.assigned')
   }
   if (orchestrator && route === 'POST /issues/:issueRef/sub-issues')
     return (

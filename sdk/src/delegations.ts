@@ -3,6 +3,7 @@ import { dataLevelSchema } from './execution-policy.js'
 import { createListSchema } from './list-schema.js'
 
 export const DELEGATION_ROLES = [
+  'orchestrator',
   'implementer',
   'researcher',
   'reviewer',

@@ -49,12 +49,22 @@ const profilesOf = (id: string) =>
  * Route `context` operations are composed by projects_context for every role
  * and reachable through no other tool, so they carry no role limit.
  */
+const NEW_PROJECT_RECORD_OPERATIONS = new Set([
+  'access_request.grant',
+  'decision.get',
+  'plan.get',
+  'plan.list',
+])
+
 const legacyAllowsWorker = (op: Operation): boolean => {
   const entry = MCP_TOOL_POLICY[op.registeredName]
   if (!entry) return false
   if (!ROLE_CAPABILITIES.worker.includes(entry.capability)) return false
   if (op.route === 'context') return true
-  return profilesOf(op.id).some((p) => DELEGATED_PROFILES.includes(p))
+  return (
+    NEW_PROJECT_RECORD_OPERATIONS.has(op.id) ||
+    profilesOf(op.id).some((p) => DELEGATED_PROFILES.includes(p))
+  )
 }
 
 /**
@@ -69,19 +79,15 @@ const legacyAllowsWorker = (op: Operation): boolean => {
 const HIDDEN_FROM_DELEGATED = [
   'acceptance_criteria.get',
   'acceptance_criteria.list',
-  'access_request.grant',
   'context.project',
   'context.work',
-  'decision.get',
   'decision.history',
   'decision_impact.get',
   'development_reconciliation_candidate.list',
   'issue_dependency.list',
   'issue_development_link.list',
   'plan.export',
-  'plan.get',
   'plan.history',
-  'plan.list',
   'plan_artifact.get',
   'plan_artifact.resolve',
   'plan_document.get',
@@ -303,7 +309,7 @@ describe('authorization equivalence with the removed profiles (D03)', () => {
 const isLegacyOperation = (id: string) =>
   Object.prototype.hasOwnProperty.call(legacyProfiles, id)
 
-  it('covers exactly the 36 operations the profiles hid and a capability lets through', async () => {
+  it('covers every operation that still needs a role gate beyond its capability', async () => {
     const g = await serve('workerA')
     const derived = g.registry
       .list()
@@ -313,11 +319,11 @@ const isLegacyOperation = (id: string) =>
         return (
           entry !== undefined &&
           ROLE_CAPABILITIES.worker.includes(entry.capability) &&
+          !NEW_PROJECT_RECORD_OPERATIONS.has(op.id) &&
           !profilesOf(op.id).some((p) => DELEGATED_PROFILES.includes(p))
         )
       })
     expect(ids(derived)).toEqual([...HIDDEN_FROM_DELEGATED].sort())
-    expect(HIDDEN_FROM_DELEGATED).toHaveLength(36)
   })
 
   describe.each(['read', 'write', 'workflow', 'context', 'session'] as const)(
@@ -342,12 +348,11 @@ const isLegacyOperation = (id: string) =>
     }
   )
 
-  it('refuses each of the 34 gateway-routed hidden operations to Worker A with the Not authorized text, and calls nothing', async () => {
+  it('refuses hidden gateway operations to Worker A without calling the API', async () => {
     const g = await serve('workerA')
     const routed = HIDDEN_FROM_DELEGATED.map((id) =>
       g.registry.get(id)!
     ).filter((op) => op.route !== 'context')
-    expect(routed).toHaveLength(34)
     const invalid: string[] = []
     for (const op of routed) {
       const input = sampleInput(op)
@@ -400,7 +405,6 @@ const isLegacyOperation = (id: string) =>
   it('refuses a hidden operation before validating its input, so its schema never leaks', async () => {
     const g = await serve('workerA')
     for (const [resource, action] of [
-      ['plan', 'get'],
       ['acceptance_criteria', 'list'],
       ['run', 'get'],
     ]) {
@@ -421,7 +425,7 @@ const isLegacyOperation = (id: string) =>
     expect(g.fetchMock).not.toHaveBeenCalled()
   })
 
-  it('leaves each of the 36 to the orchestrator and the service key', async () => {
+  it('allows the orchestrator and service key to use the hidden operations', async () => {
     for (const name of ['orchestrator', 'agent'] as const) {
       const g = await serve(name)
       for (const id of HIDDEN_FROM_DELEGATED) {
@@ -489,6 +493,28 @@ const isLegacyOperation = (id: string) =>
 })
 
 describe('worker scope', () => {
+  it('forwards a project issue rename when the worker holds issue.update', async () => {
+    const principal = configFor('workerA').principal!
+    const g = await serve('workerA', {
+      principal: {
+        ...principal,
+        capabilities: [...ROLE_CAPABILITIES.worker, 'issue.update'],
+      },
+    })
+    const title = 'Updated customer export'
+    const update = vi.spyOn(g.operator.issues, 'update')
+      .mockResolvedValue(ok({ ...issueB, title }))
+
+    const result = await g.write({
+      resource: 'issue',
+      action: 'update',
+      items: [{ ref: 'PROJ-2', input: { title } }],
+    })
+
+    expect(result.isError).toBeFalsy()
+    expect(update).toHaveBeenCalledWith(g.config.organizationId, 'PROJ-2', { title })
+  })
+
   it('refuses Worker A writing PROJ-2 and writes nothing', async () => {
     const g = await serve('workerA')
     stubIssues(g)
@@ -922,13 +948,12 @@ describe('projects_describe', () => {
     }
   )
 
-  it('shows Worker A none of the 34 hidden gateway operations and shows the orchestrator all of them', async () => {
+  it('lists gateway operations according to the caller’s role', async () => {
     const worker = listed(await (await serve('workerA')).describe())
     const orchestrator = listed(await (await serve('orchestrator')).describe())
     const gatewayRouted = HIDDEN_FROM_DELEGATED.filter(
       (id) => !id.startsWith('context.')
     )
-    expect(gatewayRouted).toHaveLength(34)
     for (const id of gatewayRouted) {
       expect(worker.has(id), `Worker A ${id}`).toBe(false)
       expect(orchestrator.has(id), `orchestrator ${id}`).toBe(true)

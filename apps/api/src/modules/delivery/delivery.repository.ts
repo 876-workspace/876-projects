@@ -19,6 +19,7 @@ import { generateId } from '../../platform/ids.js'
 import { nowUnixSeconds } from '../../platform/timestamps.js'
 import type { BriefKind, WorkflowTemplate } from '@876/projects/contracts'
 import { hasBoundExecutionIdentityChange } from '@876/projects/ai-execution-runtime'
+import { ROLE_CAPABILITIES } from '@876/projects/agent-authority'
 import { decodeRunFinalizationSnapshot } from '@876/projects/contracts'
 import { prisma } from '../../db/index.js'
 import { recordEntityEvent } from '../projects/project-activity.js'
@@ -3103,13 +3104,14 @@ export async function decideAccessRequest(params: {
               readIssueIds: [...new Set([...readIssueIds, request.issueId])],
             },
           })
-        } else if (
-          request.access === 'capability' &&
-          Array.isArray(token.capabilities)
-        ) {
-          const capabilities = token.capabilities.filter(
-            (value): value is string => typeof value === 'string'
-          )
+        } else if (request.access === 'capability') {
+          const capabilities = Array.isArray(token.capabilities)
+            ? token.capabilities.filter(
+                (value): value is string => typeof value === 'string'
+              )
+            : ROLE_CAPABILITIES[
+                token.scopeRole === 'orchestrator' ? 'orchestrator' : 'worker'
+              ]
           await tx.delegationToken.update({
             where: { id: token.id },
             data: {

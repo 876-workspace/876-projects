@@ -342,10 +342,15 @@ function hasResourceRef(resource: AgentResourceRef): boolean {
 export function authorizeCapability(input: {
   role: AgentAuthorityRole
   capability: AgentCapability
+  capabilities?: readonly AgentCapability[] | null
   scope?: AgentResourceScope | null
   resource?: AgentResourceRef | null
 }): AuthorizeCapabilityResult {
-  if (!ROLE_CAPABILITIES[input.role].includes(input.capability)) {
+  if (
+    !(input.capabilities ?? ROLE_CAPABILITIES[input.role]).includes(
+      input.capability
+    )
+  ) {
     return {
       allowed: false,
       reason: `role '${input.role}' lacks capability '${input.capability}'`,

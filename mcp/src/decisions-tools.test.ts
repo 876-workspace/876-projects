@@ -597,7 +597,7 @@ describe('5. Descriptions equal tools.md strings exactly', () => {
 })
 
 describe('7. Additional handler tests for decision tools', () => {
-  it('handleDecisionsList with project calls listForProject with statuses', async () => {
+  it('passes a project key, status, and search text to the bounded decisions list', async () => {
     const listForProjectSpy = vi.fn().mockResolvedValue({
       data: {
         data: [makeDecision({ id: 'dec_1', displayId: '#0001' })],
@@ -607,12 +607,6 @@ describe('7. Additional handler tests for decision tools', () => {
       error: null,
     })
     const client = {
-      projects: {
-        list: vi.fn().mockResolvedValue({
-          data: { data: [{ id: 'prj_1', key: 'PROJ' }] },
-          error: null,
-        }),
-      },
       delivery: {
         decisions: {
           listForProject: listForProjectSpy,
@@ -623,9 +617,11 @@ describe('7. Additional handler tests for decision tools', () => {
     const result = await handleDecisionsList(client, testConfig(), {
       project: 'PROJ',
       status: ['proposed'],
+      q: 'release',
     })
-    expect(listForProjectSpy).toHaveBeenCalledWith('org_test', 'prj_1', {
+    expect(listForProjectSpy).toHaveBeenCalledWith('org_test', 'PROJ', {
       status: ['proposed'],
+      q: 'release',
     })
     expect(textOf(result)).toContain('#0001 [accepted] Test Decision')
   })

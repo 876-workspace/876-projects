@@ -1219,7 +1219,15 @@ export async function handleIssueUpdate(
     })
 
   const worker = effectiveAuthorityRole(config) !== 'orchestrator'
-  if (worker) {
+  const statusOnly =
+    parsed.data.status !== undefined &&
+    Object.keys(parsed.data).every((key) =>
+      ['issue', 'status', 'expectedRevision'].includes(key)
+    )
+  const explicitGrant = config.principal?.capabilities?.includes(
+    statusOnly ? 'issue.transition' : 'issue.update'
+  )
+  if (worker && !explicitGrant) {
     if (
       !parsed.data.status ||
       Object.keys(parsed.data).some(
@@ -1256,11 +1264,6 @@ export async function handleIssueUpdate(
     )
     if (authz) return authz
   } else {
-    const statusOnly =
-      parsed.data.status !== undefined &&
-      Object.keys(parsed.data).every((key) =>
-        ['issue', 'status', 'expectedRevision'].includes(key)
-      )
     const authz = requireWriteCapability(
       config,
       statusOnly ? 'issue.transition' : 'issue.update'
@@ -1291,7 +1294,8 @@ export async function handleIssueUpdate(
     input.introducedInReleaseId = parsed.data.introducedInReleaseId
   if (parsed.data.expectedRevision !== undefined)
     input.expectedRevision = parsed.data.expectedRevision
-  if (!worker && config.defaultUserId) input.actorUserId = config.defaultUserId
+  if (!worker && !config.principal && config.defaultUserId)
+    input.actorUserId = config.defaultUserId
   if (input.parentIssueId && !input.parentIssueId.startsWith('iss_')) {
     const parent = await client.issues.retrieve(
       config.organizationId,
@@ -1683,15 +1687,17 @@ export async function handleGoalsList(
         .join(', '),
     })
 
-  const statusFilter =
-    parsed.data.status !== undefined ? { status: parsed.data.status } : {}
+  const { status, q } = parsed.data
+  const statusFilter = status !== undefined ? { status } : {}
+  const projectId = parsed.data.projectId ?? config.principal?.grant.projectId
+  if (q && !projectId)
+    return toolError('projects/invalid-request', 'Goal search needs a Project.')
   const result =
-    parsed.data.projectId !== undefined
-      ? await client.goals.list(
-          config.organizationId,
-          parsed.data.projectId,
-          statusFilter
-        )
+    projectId !== undefined && projectId !== null
+      ? await client.goals.list(config.organizationId, projectId, {
+          ...statusFilter,
+          ...(q ? { q } : {}),
+        })
       : await client.goals.listAll(config.organizationId, statusFilter)
   if (result.error !== null) return toolError(result.error)
 
@@ -3305,21 +3311,20 @@ export async function handleDecisionsList(
 ): Promise<ToolResult> {
   const parsed = decisionsListSchema.safeParse(args)
   if (!parsed.success) return invalidArguments(parsed.error)
-  const { run, plan, phase, project, status } = parsed.data
-  if (project) {
-    const resolvedProject = await resolveProjectId(
-      client,
-      config.organizationId,
-      project
+  const { run, plan, phase, project, status, q } = parsed.data
+  if (q && !project)
+    return toolError(
+      'projects/invalid-request',
+      'Decision search needs a Project.'
     )
-    if (resolvedProject.error !== null) return toolError(resolvedProject.error)
+  if (project) {
     const statuses = status?.length
       ? status
       : (['proposed', 'accepted', 'rejected', 'superseded'] as const)
     const result = await client.delivery.decisions.listForProject(
       config.organizationId,
-      resolvedProject.id,
-      { status: [...statuses] }
+      project,
+      { status: [...statuses], ...(q ? { q } : {}) }
     )
     if (result.error !== null) return toolError(result.error)
     return toolSuccess(formatDecisionList(result.data), {
