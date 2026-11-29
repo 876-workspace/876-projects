@@ -4,7 +4,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "tsx watch --import ./scripts/hosted-providers-loader.mjs -C react-server -C projects-source --env-file-if-exists=.env --env-file-if-exists=.env.development --env-file-if-exists=.env.development.local src/server.ts",
+    "dev": "tsx watch -C react-server -C projects-source --env-file-if-exists=.env --env-file-if-exists=.env.development --env-file-if-exists=.env.development.local src/server.ts",
     "build": "pnpm generate && tsup --config tsup.config.ts",
     "start": "node dist/server.js",
     "typecheck": "tsc --noEmit",

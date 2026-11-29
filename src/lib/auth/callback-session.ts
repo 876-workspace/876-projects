@@ -22,8 +22,8 @@
  * @module @876/core/auth/callback-session
  */
 
-import { verifySession876 } from '@876/projects/shared/core/auth/session-cookie'
 import { getSetCookies } from '@876/projects/shared/core/fetch/bridge'
+import { cookieHeaderOf, resolveBrowserSession } from './browser-session.js'
 
 const DEFAULT_SESSION_COOKIE_NAME = '876-session'
 
@@ -41,29 +41,36 @@ export function setsSessionCookie(response: Response): boolean {
   )
 }
 
+type CallbackRequest = {
+  cookies: { getAll: () => Array<{ name: string; value: string }> }
+}
+
 /**
- * Whether the incoming request already carries a valid, signed 876 session.
+ * Whether the incoming request already carries a valid hosted session.
  *
- * Verification is local (HMAC over the shared cookie secret) — the same check
- * every app's route guards already trust — so this costs no network round trip
- * on the redirect path.
+ * The Projects API's identity provider verifies it (`GET /identity/session`);
+ * the web app never decodes the hosted cookie itself. An identity outage
+ * counts as no established session, so the callback falls back to login.
  *
  * @param request - The incoming callback request.
- * @returns `true` when a signed, unexpired session cookie is present.
+ * @returns `true` when the identity provider accepts the request's session.
  */
-export async function hasEstablishedSession(request: {
-  cookies: { get: (name: string) => { value: string } | undefined }
-}): Promise<boolean> {
+export async function hasEstablishedSession(
+  request: CallbackRequest
+): Promise<boolean> {
   return (await establishedSessionUserId(request)) !== null
 }
 
-/** The local platform user carried by a valid, signed callback session. */
-export async function establishedSessionUserId(request: {
-  cookies: { get: (name: string) => { value: string } | undefined }
-}): Promise<string | null> {
-  const cookie = request.cookies.get(sessionCookieName())
-  if (!cookie?.value) return null
-
-  const session = await verifySession876(cookie.value)
-  return session?.userId || null
+/** The platform user carried by the request's verified session. */
+export async function establishedSessionUserId(
+  request: CallbackRequest
+): Promise<string | null> {
+  try {
+    const session = await resolveBrowserSession(
+      cookieHeaderOf(request.cookies.getAll())
+    )
+    return session?.user.id || null
+  } catch {
+    return null
+  }
 }

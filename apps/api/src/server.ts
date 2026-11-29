@@ -11,7 +11,7 @@ configureLogging({
 
 const log = getLogger('server')
 const port = Number(process.env.PORT ?? 4030)
-initializeProviders()
+await initializeProviders()
 const app = createApp()
 const server = app.listen(port, '0.0.0.0', () => {
   log.info({ port }, 'server_started')

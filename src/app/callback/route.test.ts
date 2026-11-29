@@ -149,7 +149,7 @@ describe('GET /callback', () => {
       expect(init.headers['x-876-client-ua']).toBe('Mozilla/5.0 Test')
     })
 
-    it('forwards the secret key in X-876-API-Key when exchanging the code', async () => {
+    it('leaves 876 credentials to the API identity provider', async () => {
       vi.resetModules()
       process.env.API_876_SECRET_KEY = '876_sk_test_secret'
       const { GET: freshGet } = await import('./route.js')
@@ -162,7 +162,8 @@ describe('GET /callback', () => {
         string,
         { headers: Record<string, string>; body: string },
       ]
-      expect(init.headers['X-876-API-Key']).toBe('876_sk_test_secret')
+      expect(init.headers['X-876-API-Key']).toBeUndefined()
+      expect(init.headers['X-876-Realm']).toBeUndefined()
       delete process.env.API_876_SECRET_KEY
     })
 

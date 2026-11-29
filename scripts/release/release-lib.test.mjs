@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test } from 'node:test'
 import {
+  PROVIDER_INSTALL_DIR,
   RETIRED_BUILD_ENV,
   buildEnv,
   buildSteps,
@@ -103,26 +104,45 @@ test('manifests round-trip through validation', () => {
   )
 })
 
-test('the build env drops retired composition inputs and pins the provider entry', () => {
+test('the build env drops every retired composition input, the provider entry included', () => {
   const base = Object.fromEntries(
     RETIRED_BUILD_ENV.map((key) => [key, '/876/x'])
   )
-  base.PROJECTS_PROVIDERS_ENTRY =
-    '/876/packages/projects-hosted/src/providers/entry.ts'
-  const manifest = { provider: { entry: 'dist/index.js' } }
-  const { env, removed } = buildEnv(base, { root: '/rel', manifest })
+  assert.ok(RETIRED_BUILD_ENV.includes('PROJECTS_PROVIDERS_ENTRY'))
+  const { env, removed } = buildEnv(base)
   assert.deepEqual(removed, RETIRED_BUILD_ENV)
   for (const key of RETIRED_BUILD_ENV) assert.equal(env[key], undefined)
-  assert.equal(
-    env.PROJECTS_PROVIDERS_ENTRY,
-    '/rel/.release/provider/package/dist/index.js'
-  )
   assert.equal(env.NODE_OPTIONS, '--max-old-space-size=4096')
-  const community = buildEnv(base, {
-    root: '/rel',
-    manifest: { provider: null },
-  }).env
-  assert.equal(community.PROJECTS_PROVIDERS_ENTRY, undefined)
+})
+
+test('a pinned provider is installed into the API node_modules after the frozen install', () => {
+  const manifest = { provider: { ...pin, entry: 'dist/index.js' } }
+  const steps = buildSteps({ root: '/rel', manifest })
+  assert.deepEqual(
+    steps.map((s) => s.name),
+    ['install', 'provider', 'sdk', 'api', 'web']
+  )
+  const provider = steps[1]
+  assert.equal(
+    PROVIDER_INSTALL_DIR,
+    'apps/api/node_modules/@876/projects-provider-876'
+  )
+  assert.match(provider.cmd, /cp -R '\.release\/provider\/package'/)
+  assert.ok(provider.cmd.endsWith(`'${PROVIDER_INSTALL_DIR}'`))
+  assert.equal(provider.expect, `${PROVIDER_INSTALL_DIR}/dist/index.js`)
+  assert.deepEqual(
+    buildSteps({ root: '/rel', target: 'api', manifest }).map((s) => s.name),
+    ['install', 'provider', 'sdk', 'api']
+  )
+  assert.deepEqual(
+    buildSteps({ root: '/rel', target: 'web', manifest }).map((s) => s.name),
+    ['install', 'sdk', 'web']
+  )
+  assert.ok(
+    !buildSteps({ root: '/rel', manifest: { provider: null } }).some(
+      (s) => s.name === 'provider'
+    )
+  )
 })
 
 test('build steps are frozen and serial, SDK before the apps', () => {

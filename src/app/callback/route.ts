@@ -28,11 +28,7 @@ import {
 } from '@/lib/auth/pending-state'
 import type { AuthChallenge } from '@876/projects/auth'
 import { completeOidcSignInRequest } from '@/lib/auth/oidc'
-import {
-  isLocalIdentity,
-  isOidcAuth,
-  projectsServiceKey,
-} from '@/lib/configuration'
+import { isLocalIdentity, isOidcAuth } from '@/lib/configuration'
 
 export const runtime = 'nodejs'
 
@@ -86,13 +82,12 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
   // code before falling back to the cookie for a replay of a spent code.
   let apiResponse: Response
   try {
-    const apiKey = projectsServiceKey()
+    // The API's identity provider adds the realm and its own credentials.
     apiResponse = await fetchProjectsAuth('/auth/callback', {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
         ...requestContextHeaders(extractRequestContext(request)),
-        ...(apiKey ? { 'X-876-API-Key': apiKey } : {}),
       },
       // The API validates this body strictly (`code`, `codeVerifier`,
       // `invitationToken`) and answers 422 to anything else. Browser context

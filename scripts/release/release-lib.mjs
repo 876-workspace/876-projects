@@ -6,7 +6,7 @@
 import { createHash } from 'node:crypto'
 import { spawnSync } from 'node:child_process'
 import { existsSync, readFileSync } from 'node:fs'
-import { join, normalize } from 'node:path'
+import { dirname, join, normalize } from 'node:path'
 
 export const MANIFEST_SCHEMA = 1
 export const RELEASE_DIR = '.release'
@@ -17,14 +17,23 @@ export const PROVIDER_DIR = join(RELEASE_DIR, 'provider')
 
 /**
  * Build inputs the tagged app must not receive. Features, schema and MCP
- * tools ship in the tagged source; only the provider entry is substituted.
+ * tools ship in the tagged source, and the private provider package is
+ * installed into node_modules, never substituted into a bundle.
  */
 export const RETIRED_BUILD_ENV = [
   'PROJECTS_EXTENSIONS_ENTRY',
   'PROJECTS_API_EXTENSIONS_ENTRY',
   'PROJECTS_MCP_EXTENSIONS_ENTRY',
   'PROJECTS_SCHEMA_EXTENSIONS_DIR',
+  'PROJECTS_PROVIDERS_ENTRY',
 ]
+
+/**
+ * Where the API loads the private provider package from at startup
+ * (`apps/api/src/providers/hosted-package.ts` imports it by this name).
+ */
+export const PROVIDER_INSTALL_DIR =
+  'apps/api/node_modules/@876/projects-provider-876'
 
 const TAG = /^v\d+\.\d+\.\d+(-[0-9A-Za-z.-]+)?$/
 const SHA1 = /^[0-9a-f]{40}$/
@@ -177,18 +186,10 @@ export function validateManifest(manifest) {
 }
 
 /** Environment for the release build: retired composition inputs removed. */
-export function buildEnv(base, { root, manifest }) {
+export function buildEnv(base) {
   const env = { ...base }
   const removed = RETIRED_BUILD_ENV.filter((key) => env[key])
   for (const key of RETIRED_BUILD_ENV) delete env[key]
-  delete env.PROJECTS_PROVIDERS_ENTRY
-  if (manifest.provider)
-    env.PROJECTS_PROVIDERS_ENTRY = join(
-      root,
-      PROVIDER_DIR,
-      'package',
-      manifest.provider.entry
-    )
   env.NODE_OPTIONS ??= '--max-old-space-size=4096'
   env.NEXT_TELEMETRY_DISABLED = '1'
   return { env, removed }
@@ -197,9 +198,21 @@ export function buildEnv(base, { root, manifest }) {
 /**
  * The frozen, serial build. Each step runs alone; the first failure stops the
  * release. The SDK is packed from the same tree, so it is the tag's SDK.
+ * A pinned provider is installed after the frozen install (which would prune
+ * it) into the API's node_modules, where the API imports it at startup; the
+ * API bundle keeps it external, so the same build serves Community.
  */
-export function buildSteps({ root, target = 'all' }) {
+export function buildSteps({ root, target = 'all', manifest }) {
   const install = { name: 'install', cmd: 'pnpm install --frozen-lockfile' }
+  const provider = manifest?.provider
+    ? [
+        {
+          name: 'provider',
+          cmd: `rm -rf '${PROVIDER_INSTALL_DIR}' && mkdir -p '${dirname(PROVIDER_INSTALL_DIR)}' && cp -R '${join(PROVIDER_DIR, 'package')}' '${PROVIDER_INSTALL_DIR}'`,
+          expect: join(PROVIDER_INSTALL_DIR, manifest.provider.entry),
+        },
+      ]
+    : []
   // `pack` runs the SDK's prepack build, so the tarball is built from this tree.
   const sdk = [
     {
@@ -213,9 +226,9 @@ export function buildSteps({ root, target = 'all' }) {
     expect: 'apps/api/dist/server.js',
   }
   const web = { name: 'web', cmd: 'pnpm build:next', expect: '.next/BUILD_ID' }
-  if (target === 'api') return [install, ...sdk, api]
+  if (target === 'api') return [install, ...provider, ...sdk, api]
   if (target === 'web') return [install, ...sdk, web]
-  if (target === 'all') return [install, ...sdk, api, web]
+  if (target === 'all') return [install, ...provider, ...sdk, api, web]
   throw new Error(`Unknown build target "${target}"; use all, api or web.`)
 }
 

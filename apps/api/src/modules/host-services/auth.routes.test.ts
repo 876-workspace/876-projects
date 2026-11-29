@@ -23,6 +23,7 @@ describe('identity provider auth bridge', () => {
     const response = await request(app)
       .post('/auth/login?returnTo=%2F')
       .set('Cookie', 'existing=value')
+      .set('X-876-API-Key', 'caller-key')
       .send({ email: 'person@example.com' })
     expect(response.status).toBe(201)
     expect(response.headers['set-cookie']).toEqual(['session=value; HttpOnly'])
@@ -30,7 +31,9 @@ describe('identity provider auth bridge', () => {
     const init = proxyAuth.mock.calls[0]?.[1]
     expect(init.search).toBe('?returnTo=%2F')
     expect(init.headers.get('cookie')).toBe('existing=value')
-    expect(init.headers.get('x-876-realm')).toBe('enterprise')
+    // Realm and 876 credentials belong to the hosted provider package.
+    expect(init.headers.get('x-876-realm')).toBeNull()
+    expect(init.headers.get('x-876-api-key')).toBeNull()
     expect(Buffer.from(init.body).toString()).toBe(
       '{"email":"person@example.com"}'
     )
@@ -54,13 +57,11 @@ describe('identity provider auth bridge', () => {
       },
       error: null,
     }
-    const proxyAuth = vi
-      .fn()
-      .mockResolvedValue(
-        Response.json(body, {
-          headers: { 'x-876-auth-pending': 'next.sealed' },
-        })
-      )
+    const proxyAuth = vi.fn().mockResolvedValue(
+      Response.json(body, {
+        headers: { 'x-876-auth-pending': 'next.sealed' },
+      })
+    )
     setProvidersForTest({ identity: { ...identityLocal, proxyAuth } })
     const response = await request(express().use('/auth', createAuthRouter()))
       .post('/auth/challenges/mfa')

@@ -6,11 +6,8 @@ import { cache } from 'react'
 
 import type { Current876Session, Signed876Session } from '@/types/auth'
 
-import { verifySession876 } from './session-cookie.js'
-
-const COOKIE_NAME = process.env.SESSION_COOKIE_NAME ?? '876-session'
-
 import { isLocalIdentity } from '@/lib/configuration'
+import { cookieHeaderOf, resolveBrowserSession } from './browser-session.js'
 import { getLocalSession, LOCAL_SESSION_COOKIE } from './local-session.js'
 
 async function resolveLocalSession(
@@ -53,31 +50,15 @@ const getCachedSession = cache(async function getCachedSession(
     return local
   }
 
-  const cookie = cookieStore.get(COOKIE_NAME)
-
-  if (!cookie?.value) {
+  // Hosted identity: the API's identity provider verifies the session.
+  const session = await resolveBrowserSession(
+    cookieHeaderOf(cookieStore.getAll())
+  )
+  if (!session) {
     if (ensureSignedIn) redirect('/login')
     return { user: null }
   }
-
-  const session = await verifySession876(cookie.value)
-  if (!session?.userId) {
-    if (ensureSignedIn) redirect('/login')
-    return { user: null }
-  }
-
-  return {
-    user: {
-      id: session.userId,
-      email: session.email ?? '',
-      accountType: session.accountType,
-      orgId: session.orgId ?? null,
-      firstName: session.firstName,
-      lastName: session.lastName,
-      avatar: session.avatar ?? null,
-    },
-    accessToken: session.accessToken,
-  }
+  return session
 })
 
 export function isSignedSession(

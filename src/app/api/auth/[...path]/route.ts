@@ -18,7 +18,7 @@ import {
   challengeOf,
   PENDING_COOKIE,
 } from '@/lib/auth/pending-state'
-import { isLocalIdentity, projectsServiceKey } from '@/lib/configuration'
+import { isLocalIdentity } from '@/lib/configuration'
 import { POST as localAuthPost } from '@/app/api/local/auth/[...path]/route'
 
 export const runtime = 'nodejs'
@@ -60,8 +60,6 @@ async function proxyAuthRequest(
     headers.set(key, value)
   }
   headers.set('x-876-origin', getRequestOrigin(request))
-  const apiKey = projectsServiceKey()
-  if (apiKey) headers.set('X-876-API-Key', apiKey)
 
   const body =
     request.method === 'GET' || request.method === 'HEAD'

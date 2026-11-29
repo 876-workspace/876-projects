@@ -5,8 +5,8 @@
  *   cd <release> && node scripts/release/build.mjs [--target all|api|web]
  *
  * Reads .release/release.json, re-proves the provider checksum, runs a frozen
- * install, builds and packs the tag's SDK, then builds the API (with the
- * pinned provider substituted) and the web app. Steps never run in parallel:
+ * install, installs the pinned provider package into the API's node_modules,
+ * builds and packs the tag's SDK, then builds the API and the web app. Steps never run in parallel:
 ^ * hosts without measured headroom for concurrent Next and tsup builds.
  * Writes .release/build.json with the produced artifact identities.
  */
@@ -55,11 +55,11 @@ if (manifest.provider) {
 
 let steps
 try {
-  steps = buildSteps({ root, target: args.target ?? 'all' })
+  steps = buildSteps({ root, target: args.target ?? 'all', manifest })
 } catch (error) {
   fail(error.message)
 }
-const { env, removed } = buildEnv(process.env, { root, manifest })
+const { env, removed } = buildEnv(process.env)
 if (removed.length)
   console.error(
     `build: ignoring retired composition inputs: ${removed.join(', ')}`
