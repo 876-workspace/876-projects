@@ -1876,6 +1876,73 @@ describe('session activity', () => {
     })
   })
 
+  it('re-registers a child session as an orchestrator on its own Issue (PROJ-220)', async () => {
+    rows.push(
+      row('parent', { role: 'orchestrator' }),
+      row('wrong-child', {
+        role: 'implementer',
+        nativeRef: 'claude-code:wrong',
+        parentExecutionId: 'parent',
+        delegationDepth: 1,
+      }),
+      row('grandchild', {
+        role: 'implementer',
+        parentExecutionId: 'wrong-child',
+        delegationDepth: 2,
+      })
+    )
+    const result = await service.start('org', {
+      title: 'Own orchestration',
+      issueKey: 'PRJ-9',
+      nativeRef: 'claude-code:wrong',
+      identity: { role: 'orchestrator', source: 'observed' },
+    })
+    expect(result.error).toBeNull()
+    expect(result.data?.session.id).toBe('wrong-child')
+    expect(mocks.execution).not.toHaveBeenCalled()
+    expect(tx.execution.update).toHaveBeenCalledWith({
+      where: { id: 'wrong-child' },
+      data: expect.objectContaining({
+        parentExecutionId: null,
+        runId: 'run',
+        sessionTitle: 'Own orchestration',
+      }),
+    })
+    // Its own children keep pointing at it: nothing rewrites them.
+    expect(tx.execution.update).not.toHaveBeenCalledWith(
+      expect.objectContaining({ where: { id: 'grandchild' } })
+    )
+    expect(rows.find((r) => r.id === 'grandchild')?.parentExecutionId).toBe(
+      'wrong-child'
+    )
+  })
+
+  it('keeps a Brief-bound worker under its orchestrator when it claims the orchestrator role (PROJ-220)', async () => {
+    rows.push(
+      row('parent', { role: 'orchestrator' }),
+      row('briefed-child', {
+        role: 'implementer',
+        nativeRef: 'claude-code:briefed',
+        parentExecutionId: 'parent',
+        delegationDepth: 1,
+        briefId: 'impbrf_1',
+      })
+    )
+    const result = await service.start('org', {
+      title: 'Escape attempt',
+      issueKey: 'PRJ-9',
+      nativeRef: 'claude-code:briefed',
+      identity: { role: 'orchestrator', source: 'observed' },
+    })
+    expect(result.error).toBeNull()
+    expect(tx.execution.update).not.toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { id: 'briefed-child' },
+        data: expect.objectContaining({ parentExecutionId: null }),
+      })
+    )
+  })
+
   it('records identity and refreshes server activity + observed heartbeat when resuming by nativeRef', async () => {
     rows.push(
       row('resumed', {

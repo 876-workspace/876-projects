@@ -55,6 +55,25 @@ function now(): bigint {
   return BigInt(Math.floor(Date.now() / 1000))
 }
 
+/**
+ * PROJ-220: names the closed Run and the way out, instead of the generic
+ * "This run is closed" that left callers guessing which Run it meant.
+ */
+export function closedDelegationRunError(
+  run: { id: string; status: string; number?: number; title?: string },
+  callerRunId: string | null | undefined
+) {
+  if (assertRunMutable(run) === null) return null
+  const label = run.number !== undefined ? `Run ${run.number}` : `Run ${run.id}`
+  const next =
+    callerRunId && callerRunId !== run.id
+      ? `Delegate on your current Run (${callerRunId}) or pass --issue to start work on an open Issue.`
+      : 'Pass --issue to delegate onto an open Issue, or start a new Run.'
+  return getError('projects/run-immutable', {
+    message: `${label} (${run.id}, ${run.status}) is closed and can no longer be changed. ${next}`,
+  })
+}
+
 export interface DelegationCallerPrincipal {
   executionId: string
   runId: string
@@ -265,7 +284,7 @@ export async function createDelegation(
       targetRun = run.data
     }
 
-    const immutable = assertRunMutable(targetRun)
+    const immutable = closedDelegationRunError(targetRun, parent.runId)
     if (immutable !== null) return { data: null, error: immutable }
 
     const placementError = await validateBriefPlacement(
@@ -366,7 +385,7 @@ export async function createDelegation(
       targetRun = run.data
     }
 
-    const immutable = assertRunMutable(targetRun)
+    const immutable = closedDelegationRunError(targetRun, parent.runId)
     if (immutable !== null) return { data: null, error: immutable }
 
     briefId = generateId('brief')

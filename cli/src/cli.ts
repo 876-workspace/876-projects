@@ -783,7 +783,57 @@ export async function commandProfiles(
   return 1
 }
 
+/**
+ * PROJ-220: `eight76 delegate` never fails silently. Any thrown error, and any
+ * non-zero exit that printed nothing, becomes an error line (stderr as well in
+ * --json mode) with a non-zero exit.
+ */
 export async function commandDelegate(
+  env: HostEnvironment,
+  out: CliOutput,
+  args: string[]
+): Promise<number> {
+  const json = args.includes('--json')
+  const logged: string[] = []
+  let errored = false
+  const tracked: CliOutput = {
+    log: (message) => {
+      logged.push(message)
+      out.log(message)
+    },
+    error: (message) => {
+      errored = true
+      if (out.error) out.error(message)
+      else console.error(message)
+    },
+  }
+  let code: number
+  try {
+    code = await commandDelegateInner(env, tracked, args)
+  } catch (error) {
+    const message = `Error: eight76 delegate failed: ${error instanceof Error ? error.message : String(error)}`
+    tracked.log(message)
+    emitCliError(out, message)
+    return 1
+  }
+  if (code !== 0 && !errored && !logged.length) {
+    const message =
+      'Error: eight76 delegate failed and reported no reason. Nothing was started; check eight76 daemon status and retry.'
+    out.log(message)
+    emitCliError(out, message)
+  } else if (code !== 0 && json && !errored) {
+    emitCliError(out, logged.at(-1) ?? 'Error: eight76 delegate failed.')
+  } else if (code === 0 && !logged.length) {
+    const message =
+      'Error: eight76 delegate produced no result, so no worker was started.'
+    out.log(message)
+    emitCliError(out, message)
+    return 1
+  }
+  return code
+}
+
+async function commandDelegateInner(
   env: HostEnvironment,
   out: CliOutput,
   args: string[]

@@ -1076,7 +1076,7 @@ describe('automatic harness lifecycle', () => {
   it('injects guidance at session start only and keeps prompts as silent activity', async () => {
     const h = home()
     const { api, calls } = mockApi()
-    const deps = { homeDir: h, env: { PROJECTS_EXECUTION_ID: 'ses_p' }, api }
+    const deps = { homeDir: h, env: { PROJECTS_EXECUTION_ID: 'ses_p', PROJECTS_LAUNCHED_BY: 'eight76' }, api }
     const start = await runHook(
       'claude-code',
       'SessionStart',
@@ -1162,7 +1162,7 @@ describe('automatic harness lifecycle', () => {
       })
       await runHook('claude-code', 'UserPromptSubmit', prompt('bound'), {
         homeDir: h,
-        env: { PROJECTS_PROJECT_KEY: 'WEB', PROJECTS_EXECUTION_ID: 'ses_x' },
+        env: { PROJECTS_PROJECT_KEY: 'WEB', PROJECTS_EXECUTION_ID: 'ses_x', PROJECTS_LAUNCHED_BY: 'eight76' },
         api,
       })
       for (const harness of ['codex', 'opencode'] as const)
@@ -1180,7 +1180,7 @@ describe('automatic harness lifecycle', () => {
     const { api, calls } = mockApi()
     const deps = {
       homeDir: h,
-      env: { PROJECTS_EXECUTION_ID: 'agex_worker' },
+      env: { PROJECTS_EXECUTION_ID: 'agex_worker', PROJECTS_LAUNCHED_BY: 'eight76' },
       api,
     }
     const output = await runHook(
@@ -1434,6 +1434,7 @@ describe('automatic harness lifecycle', () => {
       api,
       env: {
         PROJECTS_EXECUTION_ID: 'delegated',
+        PROJECTS_LAUNCHED_BY: 'eight76',
         PROJECTS_DELEGATION_TOKEN: 'scoped',
         PROJECTS_PROJECT_KEY: 'WEB',
       },
@@ -2040,7 +2041,7 @@ describe('agy native checklist sync', () => {
   it('syncs the agy plan to the worker session through the hook', async () => {
     const h = home()
     const { api, calls } = mockApi()
-    const deps = { homeDir: h, env: { PROJECTS_EXECUTION_ID: 'ses_w' }, api }
+    const deps = { homeDir: h, env: { PROJECTS_EXECUTION_ID: 'ses_w', PROJECTS_LAUNCHED_BY: 'eight76' }, api }
     const payload = (event: string, extra: object = {}) =>
       JSON.stringify({
         conversationId: 'conv-1',
