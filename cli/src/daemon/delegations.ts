@@ -549,18 +549,19 @@ export async function startDelegation(
         { taskId: executionId }
       )
     : null
-  if (recorded?.error)
+  const snapshot = recorded?.data?.data.find(
+    (status) => status.executionId === executionId
+  )
+  if (recorded && !snapshot)
     return await failStartup(
       {
         ok: false,
         executionId,
-        error: `Could not read what ${executionId} waits for: ${recorded.error.message}`,
+        error: `Could not read what ${executionId} waits for: ${recorded.error?.message ?? 'delegation was not found'}`,
       },
       'crashed'
     )
-  const after =
-    recorded?.data.data.find((status) => status.executionId === executionId)
-      ?.after ?? []
+  const after = snapshot?.after ?? []
   const briefResult = execution.briefId
     ? await projects.delivery.briefs.retrieve(organizationId, execution.briefId)
     : null
@@ -793,6 +794,15 @@ export async function startDelegation(
   }
 
   if (profile.runtime === 't3') {
+    if (after.length)
+      return await failStartup(
+        {
+          ok: false,
+          executionId,
+          error: 'A local process profile is required to queue a delegation with --after.',
+        },
+        'crashed'
+      )
     if (options.grants?.length || execution.role === 'orchestrator')
       return await failStartup(
         {

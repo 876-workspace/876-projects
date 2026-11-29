@@ -933,7 +933,14 @@ async function commandDelegateInner(
   const worktree = args.includes('--worktree')
   const scopePaths = flagValues(args, '--scope')
   const forbiddenPaths = flagValues(args, '--forbid')
-  const after = flagValues(args, '--after')
+  const after = flagValues(args, '--after').map((id) => id.trim())
+  if (
+    after.length !== args.filter((arg) => arg === '--after').length ||
+    after.some((id) => !id || id.startsWith('--'))
+  ) {
+    out.log('--after needs an Execution ID for each occurrence.')
+    return 2
+  }
   const allowOpenDecisions = args.includes('--allow-open-decisions')
   const maxRuntimeRaw = flagValue(args, '--max-runtime')
   const maxRuntimeMs = maxRuntimeRaw ? parseInt(maxRuntimeRaw, 10) : undefined
@@ -1078,6 +1085,21 @@ async function commandDelegateInner(
       return 1
     }
   }
+  const connectDaemon = () =>
+    ensureDaemon({
+      homeDir: env.homeDir,
+      daemonEntry: daemonEntryOf(process.argv[1] ?? ''),
+      env: process.env,
+      startTimeoutMs: 3000,
+    })
+  const dependencyClient = after.length ? await connectDaemon() : undefined
+  if (dependencyClient === null) {
+    const message =
+      'A local 876 daemon is required to queue a delegation with --after.'
+    out.log(message)
+    if (json) emitCliError(out, message)
+    return 1
+  }
   const createdRes = await api.projects.delivery.delegations.create(
     api.organizationId,
     { ...request, parentExecutionId, clientRequestId: id },
@@ -1093,6 +1115,12 @@ async function commandDelegateInner(
     return 1
   }
   const created = createdRes.data
+  if (after.some((id) => !created.after?.includes(id))) {
+    const message = `Projects did not record all --after dependencies for ${created.executionId}. The worker was not started.`
+    out.log(message)
+    if (json) emitCliError(out, message)
+    return 1
+  }
   const readQuota = async () => {
     try {
       const fleet = await api.projects.delivery.fleet.retrieve(
@@ -1120,12 +1148,7 @@ async function commandDelegateInner(
     if (briefRecord?.key) briefKey = briefRecord.key
   }
 
-  const client = await ensureDaemon({
-    homeDir: env.homeDir,
-    daemonEntry: daemonEntryOf(process.argv[1] ?? ''),
-    env: process.env,
-    startTimeoutMs: 3000,
-  })
+  const client = dependencyClient ?? (await connectDaemon())
 
   if (!client) {
     if (grants || role.data === 'orchestrator' || authority.capabilities) {

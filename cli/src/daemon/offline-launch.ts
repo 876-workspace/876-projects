@@ -76,6 +76,10 @@ export async function launchOffline(
   }
   try {
     const { id, request } = options
+    if (request.after?.length)
+      throw new Error(
+        'Projects is unavailable. Cannot check --after dependencies. Retry when Projects is reachable.'
+      )
     if (request.role) delegationRoleSchema.parse(request.role)
     let cwd = resolve(options.cwd)
     if (!(await stat(cwd).catch(() => null))?.isDirectory())
@@ -182,10 +186,6 @@ export async function launchOffline(
     warn(
       `Warning: ${options.outage} Launching locally. Execution ${id} will sync when Projects is reachable and its parent or Run is known.`
     )
-    if (request.after?.length)
-      warn(
-        'Warning: Projects dependency checks are unavailable for this launch.'
-      )
     const maxRuntimeMs = options.maxRuntimeMs ?? profile.maxRuntimeMs
     if (maxRuntimeMs && (options.attach || options.waitMs === undefined))
       warn(

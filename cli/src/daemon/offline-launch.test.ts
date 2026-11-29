@@ -136,6 +136,31 @@ describe('offline eight76 launches', () => {
     await rm(home, { recursive: true, force: true })
   })
 
+  it('does not start an offline delegate whose predecessors cannot be checked', async () => {
+    const code = await cli(
+      'delegate',
+      '--task',
+      'Work after two predecessors',
+      ...launchTarget(),
+      '--after',
+      'agex_first',
+      '--after',
+      'agex_second',
+      '--wait',
+      '--json'
+    )
+
+    expect(code).toBe(1)
+    expect(lines.map((line) => JSON.parse(line))).toEqual([
+      {
+        ok: false,
+        error:
+          'Projects is unavailable. Cannot check --after dependencies. Retry when Projects is reachable.',
+      },
+    ])
+    expect(await readdir(state).catch(() => [])).not.toContain('runs')
+  })
+
   it('launches delegate without a registered parent on 402 and syncs once the parent is supplied', async () => {
     expect(
       await cli(
