@@ -98,7 +98,9 @@ describe('PlanMap', () => {
         attempts={attempts}
       />
     )
-    expect(screen.getByText('attempt 2 · live')).toBeInTheDocument()
+    // The attempt line names the attempt only; the row carries the status.
+    expect(screen.getByText('attempt 2')).toBeInTheDocument()
+    expect(screen.queryByText(/attempt 2 · /)).not.toBeInTheDocument()
     // The replaced attempt collapses into the disclosure.
     expect(screen.queryByText('first')).not.toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: /1 launch failed/ }))

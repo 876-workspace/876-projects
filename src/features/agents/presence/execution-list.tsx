@@ -139,7 +139,7 @@ export function rowFaceLine(
 }
 
 /** A quota route's known reset for this worker, from the fleet facts. */
-function useRouteResetAt(execution: PresenceExecution): number | null {
+export function useRouteResetAt(execution: PresenceExecution): number | null {
   const { routes } = useFleetFacts()
   return (
     routes.find(
