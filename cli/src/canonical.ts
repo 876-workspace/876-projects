@@ -44,11 +44,19 @@ export function findOnPath(
   return null
 }
 
-/** Root of the 876 Projects checkout this CLI build runs from, if any. */
+/**
+ * Root of the 876 Projects checkout this CLI build runs from, if any. The
+ * bundle sits in `cli/dist/` or, resolved through the dist symlink, in
+ * `cli/.builds/<build>/`, so look a few levels up.
+ */
 function ownCheckoutRoot(): string | null {
   try {
-    const root = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..')
-    return existsSync(join(root, 'mcp', 'package.json')) ? root : null
+    let dir = dirname(fileURLToPath(import.meta.url))
+    for (let depth = 0; depth < 4; depth++) {
+      dir = resolve(dir, '..')
+      if (existsSync(join(dir, 'mcp', 'package.json'))) return dir
+    }
+    return null
   } catch {
     return null
   }

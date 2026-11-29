@@ -4,6 +4,7 @@ import {
 } from '@876/projects/agent-session-state'
 import { CANONICAL_PROJECTS_MCP } from './canonical.js'
 import { inspectMcpBuildCurrency } from './api-version.js'
+import { findStaleMcpServers, formatStaleMcpServers } from './mcp-processes.js'
 import {
   agentToolsBuildCommand,
   staleCliBuildWarning,
@@ -251,8 +252,12 @@ async function commandDoctor(
     env: process.env,
     apiBaseUrl,
   })
+  const staleServers = findStaleMcpServers()
   const hasProblems =
-    problems.length > 0 || notLoaded.length > 0 || buildCurrency.stale
+    problems.length > 0 ||
+    notLoaded.length > 0 ||
+    buildCurrency.stale ||
+    staleServers.length > 0
   const headroom = await daemonHeadroom(env, process.env)
   if (json) {
     out.log(
@@ -261,6 +266,7 @@ async function commandDoctor(
           runtime: provenance,
           canonical: CANONICAL_PROJECTS_MCP,
           mcpBuild: buildCurrency,
+          staleServers,
           headroom,
           detections,
           loading: loading.map(({ id, answer }) => ({ id, ...answer })),
@@ -268,6 +274,7 @@ async function commandDoctor(
             ...problems.map((detection) => detection.id),
             ...notLoaded.map(({ answer }) => `${answer.account}-not-loaded`),
             ...(buildCurrency.stale ? ['mcp-build-stale'] : []),
+            ...(staleServers.length > 0 ? ['mcp-servers-stale'] : []),
           ],
           warning: buildCurrency.warning,
           recommendation:
@@ -303,6 +310,7 @@ async function commandDoctor(
   if (buildCurrency.warning) {
     out.log(`Warning: ${buildCurrency.warning}`)
   }
+  for (const line of formatStaleMcpServers(staleServers)) out.log(line)
   out.log(formatHeadroomLine(headroom))
   out.log('')
   out.log(
@@ -345,6 +353,11 @@ async function commandDoctor(
   if (buildCurrency.stale) {
     out.log('Recommended action:')
     out.log(agentToolsBuildCommand())
+    return 1
+  }
+  if (staleServers.length > 0) {
+    out.log('Recommended action:')
+    out.log(`kill ${staleServers.map((server) => server.pid).join(' ')}`)
     return 1
   }
   out.log(

@@ -20,6 +20,8 @@ export const generatedIgnores = [
   'sdk/dist/**',
   'mcp/dist/**',
   'cli/dist/**',
+  'mcp/.builds/**',
+  'cli/.builds/**',
   'apps/api/src/db/generated/**',
   'next-env.d.ts',
   'public/sw.js',

@@ -1,6 +1,6 @@
 import { execFile } from 'node:child_process'
 import { existsSync, realpathSync } from 'node:fs'
-import { dirname, join } from 'node:path'
+import { basename, dirname, join } from 'node:path'
 import { promisify } from 'node:util'
 
 import { readBuildInfo } from '@876/projects/agent-tools/build-provenance'
@@ -93,7 +93,9 @@ export function resolveCliCheckout(
     let dir = dirname(realpathSync(entry))
     for (let i = 0; i < 8; i++) {
       if (existsSync(join(dir, 'build-info.json')) && dirname(dir) !== dir) {
-        const pkgDir = dirname(dir)
+        // `<pkg>/dist` is a symlink to `<pkg>/.builds/<build>` (PROJ-228).
+        const parent = dirname(dir)
+        const pkgDir = basename(parent) === '.builds' ? dirname(parent) : parent
         return { repo: dirname(pkgDir), pkgDir }
       }
       const parent = dirname(dir)
