@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import type { HostEnvironment } from '../env.js'
 import type { DaemonClient } from '@876/projects/agent-daemon'
+import * as daemonApi from './api.js'
 import type { DaemonApi } from './api.js'
 import {
   commandCancel,
@@ -203,6 +204,48 @@ describe('daemon commands', () => {
     expect(lines[0]).toMatch(/^agex_k  /)
     await commandCancel(host(), out, ['agex_k', '--reason', 'done'])
     await commandWait(host(), out, ['agex_k', '--timeout', '5000'])
+  })
+
+  it('lists distinct execution IDs for workers linked to the same task', async () => {
+    const executionIds = ['agex_worker_one', 'agex_worker_two']
+    const taskId = 'itask_shared'
+    const session: DaemonApi['session'] = async () =>
+      ({
+        children: executionIds.map((id) => ({
+          id,
+          processStatus: 'running',
+          identity: {
+            harness: { value: 'codex' },
+            model: { value: 'gpt' },
+          },
+          assignment: { task: { id: taskId } },
+          startedAt: '2026-11-24T00:00:00Z',
+          summary: 'Working',
+        })),
+      }) as Awaited<ReturnType<DaemonApi['session']>>
+    const resolveApi = vi.spyOn(daemonApi, 'resolveDaemonApi').mockResolvedValue({
+      ...api,
+      session,
+    })
+
+    try {
+      const args = ['--parent', 'agex_p']
+      expect(await commandChildren(host(), out, args)).toBe(0)
+      const rows = lines.filter((line) => !line.startsWith('  '))
+      expect(rows.map((row) => row.split('  ')[0])).toEqual(executionIds)
+      expect(rows.map((row) => row.split('  ').at(-1))).toEqual([
+        `task ${taskId}`,
+        `task ${taskId}`,
+      ])
+
+      lines = []
+      expect(await commandChildren(host(), out, [...args, '--json'])).toBe(0)
+      expect(JSON.parse(lines[0]!)).toMatchObject(
+        executionIds.map((executionId) => ({ executionId, taskId }))
+      )
+    } finally {
+      resolveApi.mockRestore()
+    }
   })
 
   it('uses PROJECTS_PARENT_EXECUTION_ID over PROJECTS_EXECUTION_ID in eight76 children', async () => {
