@@ -24,6 +24,7 @@ import type { ServiceResult } from '../../http/result.js'
 import { generateId } from '../../platform/ids.js'
 import { nowUnixSeconds, toDbUnixSeconds } from '../../platform/timestamps.js'
 import * as issues from '../issues/index.js'
+import { findPlanRevisionBody } from '../plans/index.js'
 import {
   DEFAULT_PAGE,
   MAX_PAGE,
@@ -926,11 +927,12 @@ async function resolvePlanMarkdownForRun(
     return briefBody
   }
   if (run.planId && run.planRevisionId) {
-    const rev = await prisma.planRevision?.findFirst?.({
-      where: { tenantId, planId: run.planId, id: run.planRevisionId },
-      select: { bodyMarkdown: true },
-    })
-    if (rev?.bodyMarkdown) return rev.bodyMarkdown
+    const revision = await findPlanRevisionBody(
+      tenantId,
+      run.planId,
+      run.planRevisionId
+    )
+    if (revision?.body) return revision.body
   }
   return briefBody
 }

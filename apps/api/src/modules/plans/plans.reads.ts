@@ -124,14 +124,25 @@ export async function findPlanRevisionBody(
   planId: string,
   revisionId: string
 ): Promise<{ id: string; planId: string; title: string; body: string } | null> {
-  const revision = await retrieveRevisionById(planId, revisionId)
-  if (!revision || revision.tenantId !== tenantId) return null
+  const revision = await prisma.planRevision.findFirst({
+    where: { tenantId, planId, id: revisionId },
+    select: { id: true, planId: true, title: true, bodyMarkdown: true },
+  })
+  if (!revision) return null
   return {
     id: revision.id,
     planId: revision.planId,
     title: revision.title,
     body: revision.bodyMarkdown,
   }
+}
+
+export function listPlanRevisionBodies(tenantId: string, ids: string[]) {
+  if (ids.length === 0) return []
+  return prisma.planRevision.findMany({
+    where: { tenantId, id: { in: ids } },
+    select: { id: true, bodyMarkdown: true },
+  })
 }
 
 export async function readAssociations(plan: Plan): Promise<DocumentLink[]> {
@@ -591,6 +602,22 @@ export function findPlanSummary(tenantId: string, planId: string) {
   return prisma.plan.findFirst({
     where: { tenantId, id: planId },
     select: { id: true, title: true, status: true },
+  })
+}
+
+export async function findPlanProjectId(tenantId: string, planId: string) {
+  const plan = await prisma.plan.findFirst({
+    where: { tenantId, id: planId },
+    select: { projectId: true },
+  })
+  return plan?.projectId ?? null
+}
+
+export function listPlanProjects(tenantId: string, ids: string[]) {
+  if (ids.length === 0) return []
+  return prisma.plan.findMany({
+    where: { tenantId, id: { in: ids } },
+    select: { id: true, projectId: true },
   })
 }
 

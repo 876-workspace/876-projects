@@ -357,6 +357,52 @@ export function listPageTitles(
   })
 }
 
+export function listPageProjects(tenantId: string, ids: string[]) {
+  if (ids.length === 0) return []
+  return prisma.docsPage.findMany({
+    where: { tenantId, id: { in: ids } },
+    select: { id: true, projectId: true },
+  })
+}
+
+export function listEntityPageSummaries(
+  tenantId: string,
+  projectId: string,
+  entityId: string,
+  take: number
+) {
+  return prisma.docsPage.findMany({
+    where: { tenantId, projectId, entityId, archivedAt: null },
+    select: { id: true, title: true, unitKey: true },
+    orderBy: { id: 'asc' },
+    take,
+  })
+}
+
+export function listSystemMapUnitPages(
+  tenantId: string,
+  unitKind: 'overview' | 'workflow',
+  entityIds: string[],
+  take: number
+) {
+  return prisma.docsPage.findMany({
+    where: {
+      tenantId,
+      unitKind,
+      entityId: { in: entityIds },
+      archivedAt: null,
+    },
+    select: {
+      entityId: true,
+      projectId: true,
+      unitStatus: true,
+      sections: { where: { key: 'fields' }, select: { bodyMarkdown: true } },
+    },
+    orderBy: { id: 'asc' },
+    take,
+  })
+}
+
 function projectUnitPageScope(tenantId: string, projectId: string) {
   return {
     tenantId,

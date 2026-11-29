@@ -49,14 +49,6 @@ vi.mock('../../../db/index.js', () => ({
     return { docsPage: { findMany: state.findMany } }
   },
 }))
-vi.mock('../../docs/index.js', () => ({
-  parseFieldsMarkdown: vi.fn((markdown: string | null) => {
-    if (!markdown) return {}
-    const match = markdown.match(/```json\n([\s\S]*?)\n```/)
-    return match ? (JSON.parse(match[1]!) as Record<string, unknown>) : {}
-  }),
-}))
-
 import {
   SYSTEM_MAP_ENTITY_LIMIT,
   listSystemMapUnitPages,

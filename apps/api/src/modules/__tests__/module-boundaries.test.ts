@@ -21,6 +21,8 @@ function sourceFiles(dir: string): string[] {
 }
 
 const files = sourceFiles(MODULES_DIR)
+// Co-located tests may seed or mock sibling tables.
+const production = files.filter((file) => !/\.(?:test|spec)\.ts$/.test(file))
 
 describe('module boundaries', () => {
   it('never imports hosted provider implementations or hosted credential construction into product modules', () => {
@@ -32,9 +34,6 @@ describe('module boundaries', () => {
     expect(
       forbidden.test("import('../../platform/service-credential.js')")
     ).toBe(true)
-    const production = files.filter(
-      (file) => !/\.(?:test|spec)\.ts$/.test(file)
-    )
     expect(production.length).toBeGreaterThan(100)
     expect(
       production.filter((file) => forbidden.test(readFileSync(file, 'utf8')))
@@ -90,10 +89,10 @@ describe('module boundaries', () => {
   })
 
   it('queries Docs tables only from the docs module', () => {
-    const offenders = files.filter(
+    const offenders = production.filter(
       (file) =>
         !file.includes('/docs/') &&
-        /prisma\.docs[A-Z][A-Za-z]*\./.test(readFileSync(file, 'utf8'))
+        /prisma\.docs[A-Z][A-Za-z]*\??\./.test(readFileSync(file, 'utf8'))
     )
 
     expect(offenders.map((file) => file.replace(MODULES_DIR, ''))).toEqual([])
@@ -101,10 +100,12 @@ describe('module boundaries', () => {
 
   it('queries Plans tables only from the plans module', () => {
     // Exact models only: planArtifact tables belong to plan-artifacts.
-    const offenders = files.filter(
+    const offenders = production.filter(
       (file) =>
         !file.includes('/plans/') &&
-        /prisma\.plan(\.|Revision|Association)/.test(readFileSync(file, 'utf8'))
+        /prisma\.plan(?:Revision|Association)?\??\./.test(
+          readFileSync(file, 'utf8')
+        )
     )
 
     expect(offenders.map((file) => file.replace(MODULES_DIR, ''))).toEqual([])

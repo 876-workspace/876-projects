@@ -8,6 +8,8 @@ import {
   sendProjectsResult,
 } from '../../http/result.js'
 import { getSessionUserId } from '../../http/session-auth.js'
+import { listPageProjects } from '../docs/index.js'
+import { listPlanProjects } from '../plans/index.js'
 import {
   canReadSharedScope,
   canWriteSharedScope,
@@ -392,12 +394,7 @@ async function notificationProjectIds(
           },
         })
       : Promise.resolve([]),
-    planIds.length && prisma.plan?.findMany
-      ? prisma.plan.findMany({
-          where: { tenantId, id: { in: planIds } },
-          select: { id: true, projectId: true },
-        })
-      : Promise.resolve([]),
+    listPlanProjects(tenantId, planIds),
     decisionIds.length && prisma.decision?.findMany
       ? prisma.decision.findMany({
           where: { tenantId, id: { in: decisionIds } },
@@ -415,12 +412,7 @@ async function notificationProjectIds(
           select: { id: true, projectId: true },
         })
       : Promise.resolve([]),
-    docsPageIds.length && prisma.docsPage?.findMany
-      ? prisma.docsPage.findMany({
-          where: { tenantId, id: { in: docsPageIds } },
-          select: { id: true, projectId: true },
-        })
-      : Promise.resolve([]),
+    listPageProjects(tenantId, docsPageIds),
     releaseIds.length && prisma.release?.findMany
       ? prisma.release.findMany({
           where: { tenantId, id: { in: releaseIds } },

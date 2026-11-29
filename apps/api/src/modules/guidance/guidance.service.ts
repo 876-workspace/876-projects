@@ -504,6 +504,29 @@ export async function resolve(
 export type ModelGuidanceDeliveryStatus =
   'delivered' | 'none' | 'unresolved' | 'disabled' | 'failed'
 
+export async function readModelGuidanceBody(
+  guidanceId: string,
+  revisionId: string
+) {
+  const revision = await repository.retrieveRevision(guidanceId, {
+    id: revisionId,
+  })
+  return revision?.bodyMarkdown
+}
+
+export function recordBriefGuidanceExposure(
+  executionId: string,
+  revisionIds: string[],
+  harnessKey?: string
+) {
+  return repository.recordExposure(
+    executionId,
+    revisionIds,
+    'brief_context',
+    harnessKey
+  )
+}
+
 /**
  * Model guides for the model running an Execution, for `projects_context`.
  * Never throws; returns status `failed` on error, `disabled` when capability is off,

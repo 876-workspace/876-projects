@@ -7,6 +7,7 @@ import { formatProjectDecisionNumber } from '@876/projects/decision-mentions'
 import { prisma } from '../../db/index.js'
 import { getError } from '../../http/errors.js'
 import type { ServiceResult } from '../../http/result.js'
+import { listEntityPageSummaries } from '../docs/index.js'
 import {
   hiddenProjectIds,
   resolveEntity,
@@ -113,17 +114,7 @@ export async function entityUnderstanding(
       select: { subjectId: true },
       take: ISSUE_CAP,
     }),
-    prisma.docsPage.findMany({
-      where: {
-        tenantId,
-        projectId: scope.projectId,
-        entityId: entity.id,
-        archivedAt: null,
-      },
-      select: { id: true, title: true, unitKey: true },
-      orderBy: { id: 'asc' },
-      take: PAGE_CAP,
-    }),
+    listEntityPageSummaries(tenantId, scope.projectId, entity.id, PAGE_CAP),
     prisma.behaviourChange.findMany({
       where: { tenantId, entityId: entity.id },
       orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],

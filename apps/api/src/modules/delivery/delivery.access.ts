@@ -4,6 +4,7 @@ import { prisma } from '../../db/index.js'
 import { getError } from '../../http/errors.js'
 import { sendProjectsError, toClientError } from '../../http/result.js'
 import * as issues from '../issues/index.js'
+import { findPlanProjectId } from '../plans/index.js'
 import {
   canReadSharedScope,
   canWriteSharedScope,
@@ -73,11 +74,7 @@ export async function projectIdForPlan(
 ): Promise<string | null> {
   const tenantId = await tenantIdFor(organizationId)
   if (!tenantId) return null
-  const plan = await prisma.plan.findFirst({
-    where: { tenantId, id: param(req, 'planId') },
-    select: { projectId: true },
-  })
-  return plan?.projectId ?? null
+  return findPlanProjectId(tenantId, param(req, 'planId'))
 }
 
 export async function projectIdForExecution(

@@ -26,12 +26,10 @@ import { reportContract } from '@876/projects/contracts'
 import * as tenants from '../tenants/index.js'
 import {
   modelGuidanceForExecution,
+  readModelGuidanceBody,
+  recordBriefGuidanceExposure,
   type ModelGuidanceDeliveryStatus,
-} from '../guidance/guidance.service.js'
-import {
-  retrieveRevision,
-  recordExposure,
-} from '../guidance/guidance.repository.js'
+} from '../guidance/index.js'
 import { systemGuidanceSeed } from '@876/projects/guidance'
 import { modelGuidanceInlineBudget } from '../../configuration/guidance.js'
 import { getLogger } from '../../platform/logger.js'
@@ -806,9 +804,7 @@ export async function formatModelGuidance(
     })}`
 
   for (const item of mandatory) {
-    let body = (
-      await retrieveRevision(item.guidanceId, { id: item.revisionId })
-    )?.bodyMarkdown
+    let body = await readModelGuidanceBody(item.guidanceId, item.revisionId)
     if (!body) {
       const seedEntry = systemGuidanceSeed.find(
         (s) =>
@@ -1989,10 +1985,9 @@ export async function getBriefContext(
 
       if (options.executionId && formatted.deliveredRevisionIds.length > 0) {
         try {
-          await recordExposure(
+          await recordBriefGuidanceExposure(
             options.executionId,
             formatted.deliveredRevisionIds,
-            'brief_context',
             runData?.harnessKey ?? undefined
           )
         } catch (err) {

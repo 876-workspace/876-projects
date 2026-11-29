@@ -122,4 +122,15 @@ The MCP operation catalog records the five Time and Finance legacy names. The Cu
 - Contact mail delivery is still optional at the Customers service boundary. The default standalone assembly and the prior hosted manifest do not inject a mailer. A deployment needs a scoped mail adapter to send sign-in links. The API continues to invalidate undelivered tokens and report the delivery failure.
 - The contact project API and its SDK client are available to contact-session consumers. The contact-session browser shell continues to expose engagement views. The signed-in project portal uses the independent user-grant flow.
 - The configured hosted Billing/Storage/mail services and deployment profiles require live integration verification. The bounded Billing fallback reads one scoped page and fails closed if a missing match could be on a later page.
-- Empty and standalone-upgrade database rehearsals and build verification with the old extension and schema inputs absent are Phase 2 release proofs outside this lane.
+- The [Phase 2 migration rehearsal](phase2-migration-rehearsal.md) records the empty database and standalone upgrade checks.
+
+## Build proof
+
+The standalone proof used a Git archive of `43773c64` and a fresh frozen pnpm install. The archive contained only this repository and its workspace packages. Builds ran with `PROJECTS_SCHEMA_EXTENSIONS_DIR`, all four private provider and extension entrypoint variables, and `NODE_PATH` unset. Prisma generation also ran with the database URL variables unset.
+
+| Command run through `eight76 heavy` | Observed result |
+| --- | --- |
+| `pnpm install --frozen-lockfile` | Passed. Public registry dependencies and the in-repository workspaces installed. |
+| `pnpm generate` | Passed. Prisma 7.9.1 generated its client from the committed schema. |
+| `pnpm build:api` | Passed. Prisma generation and the Express tsup build completed. |
+| `pnpm --filter @876/projects-mcp build` | Passed. The MCP server and CLI entrypoints bundled. |

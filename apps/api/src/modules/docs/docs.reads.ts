@@ -92,6 +92,42 @@ export function listPageTitles(
   return repository.listPageTitles(...args)
 }
 
+export function listPageProjects(
+  ...args: Parameters<typeof repository.listPageProjects>
+) {
+  return repository.listPageProjects(...args)
+}
+
+export function listEntityPageSummaries(
+  ...args: Parameters<typeof repository.listEntityPageSummaries>
+) {
+  return repository.listEntityPageSummaries(...args)
+}
+
+export function listReadableDecisionPages(
+  ...args: Parameters<typeof repository.listReadableDecisionPages>
+) {
+  return repository.listReadableDecisionPages(...args)
+}
+
+export function markDecisionPagesStale(
+  ...args: Parameters<typeof repository.markDecisionPagesStale>
+) {
+  return repository.markDecisionPagesStale(...args)
+}
+
+export async function listSystemMapUnitPages(
+  ...args: Parameters<typeof repository.listSystemMapUnitPages>
+) {
+  const rows = await repository.listSystemMapUnitPages(...args)
+  return rows.map((row) => ({
+    entityId: row.entityId,
+    projectId: row.projectId,
+    unitStatus: row.unitStatus,
+    fields: parseFieldsMarkdown(row.sections[0]?.bodyMarkdown ?? null),
+  }))
+}
+
 /**
  * Normal readers see published state; pending approval reads require an
  * explicit opt-in and verified maintainer authority.

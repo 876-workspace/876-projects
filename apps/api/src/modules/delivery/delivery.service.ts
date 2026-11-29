@@ -14,6 +14,8 @@ import * as tenants from '../tenants/index.js'
 import * as plans from '../plans/index.js'
 import { resolveTenantSession } from '../harness-sessions/index.js'
 import * as repository from './delivery.repository.js'
+import * as decisionNumbers from './delivery.decision-number.repository.js'
+import * as decisionDependents from './delivery.decision-dependents.repository.js'
 import { emitDeliveryEvent, resolveEventActor } from './delivery.event-write.js'
 import {
   canTransitionRun,
@@ -28,9 +30,33 @@ export {
 } from './delivery.finalization-service.js'
 import { buildRunPolicySnapshot } from './delivery.policy-snapshot.js'
 import { ensurePolicy } from './delivery.policy-repository.js'
+
 const DECLARED_WAIT_MAX_SECONDS = 4 * 60 * 60
 export type { CompletionBlocker } from '@876/projects/contracts'
 
+export function expirePendingAccessRequests(
+  ...args: Parameters<typeof repository.expirePendingAccessRequests>
+) {
+  return repository.expirePendingAccessRequests(...args)
+}
+
+export function allocateDecisionNumber(
+  ...args: Parameters<typeof decisionNumbers.allocateDecisionNumber>
+) {
+  return decisionNumbers.allocateDecisionNumber(...args)
+}
+
+export function flagDecisionDependentsForReview(
+  ...args: Parameters<typeof decisionDependents.flagDecisionDependentsForReview>
+) {
+  return decisionDependents.flagDecisionDependentsForReview(...args)
+}
+
+export function listModuleDecisionLinks(
+  ...args: Parameters<typeof decisionDependents.listModuleDecisionLinks>
+) {
+  return decisionDependents.listModuleDecisionLinks(...args)
+}
 async function validateRunPlanPin(
   organizationId: string,
   projectId: string,

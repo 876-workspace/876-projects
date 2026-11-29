@@ -1,18 +1,18 @@
 export { createPlansRouter, createPlanDocumentsRouter } from './plans.routes.js'
-export {
-  getPlanDocument,
-  upsertPlanDocument,
-} from './plan-documents.repository.js'
+export { getPlanDocument, upsertPlanDocument } from './plan-documents.js'
 export {
   findPlanByKey,
   findPlanByRefInProject,
   findPlanBySourceRef,
+  findPlanProjectId,
   findPlanRevisionBody,
   findPlanSummary,
   findPlanTitle,
   listPlanAssociationsForTarget,
   listPlanPhaseIdsForPlans,
   listPlanPhaseSummaries,
+  listPlanProjects,
+  listPlanRevisionBodies,
   listPlanTitles,
   listProjectPlanAssociations,
   listProjectPlanLabels,
