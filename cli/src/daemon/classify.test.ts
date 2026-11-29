@@ -112,6 +112,19 @@ describe('classifyExit', () => {
     ).toMatchObject({ runtimeStatus: 'lost', endReason: 'lost' })
   })
 
+  it('lets a filed report decide the end of a process whose exit was not seen', () => {
+    expect(
+      classifyExit(
+        facts({
+          cause: 'lost',
+          exitKnown: false,
+          reportResult: 'completed',
+          detail: 'The worker PID disappeared before the daemon received an exit status.',
+        })
+      )
+    ).toMatchObject({ runtimeStatus: 'exited', endReason: 'completed', endClass: 'ok' })
+  })
+
   it('marks a managed process that never connected as startup_failed', () => {
     expect(classifyExit(facts({ connected: false })).runtimeStatus).toBe(
       'startup_failed'

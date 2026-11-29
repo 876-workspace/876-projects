@@ -96,6 +96,75 @@ describe('buildRecoveryReport', () => {
     expect(body).toContain('Other workers were active in the same working tree')
   })
 
+  it('names a lost worker by its detail and an exit 876 started but did not see', () => {
+    const lostExit = {
+      ...exit,
+      known: false,
+      code: null,
+      cause: 'lost' as const,
+      detail: 'worker process disappeared before the daemon saw its exit status',
+    }
+    const report = buildRecoveryReport(
+      input({
+        exit: lostExit,
+        classification: classifyExit({
+          exitCode: null,
+          signal: null,
+          exitKnown: false,
+          connected: true,
+          managed: true,
+          outputTail: '',
+          reportResult: null,
+          maxRuntimeMs: null,
+          cause: 'lost',
+          detail: lostExit.detail,
+        }),
+        changes: { paths: [], diffStat: '' },
+        scope: { inScope: [], outsideScope: [], forbidden: [] },
+      })
+    )
+    expect(report).toMatchObject({
+      status: 'final',
+      result: 'failed',
+      title:
+        'Recovery report (synthetic): worker process disappeared before the daemon saw its exit status',
+    })
+    expect(report.bodyMarkdown).toContain(
+      '- Exit: unknown (876 did not observe an exit status)'
+    )
+  })
+
+  it('is partial with its own source per attempt when the worker hit a usage limit, even with no changes', () => {
+    const report = buildRecoveryReport(
+      input({
+        exit: { ...exit, code: 1 },
+        classification: classifyExit({
+          exitCode: 1,
+          signal: null,
+          exitKnown: true,
+          connected: true,
+          managed: true,
+          outputTail: "You've hit your usage limit.",
+          reportResult: null,
+          maxRuntimeMs: null,
+          cause: 'exit',
+          detail: null,
+          now: 1,
+          launch: { harness: 'codex', model: 'gpt-6.2-sol' },
+        }),
+        changes: { paths: [], diffStat: '' },
+        scope: { inScope: [], outsideScope: [], forbidden: [] },
+        quotaAttempt: 2,
+      })
+    )
+    expect(report).toMatchObject({
+      status: 'partial',
+      sourceRef: 'daemon:recovery:agex_1:quota:2',
+      title: 'Recovery report (synthetic): quota reached',
+    })
+    expect(report).not.toHaveProperty('result')
+  })
+
   it('lists forbidden and out-of-scope paths', () => {
     const report = buildRecoveryReport(
       input({

@@ -110,6 +110,7 @@ export async function commandDaemon(
       // A daemon started from inside a session must not hand that session's
       // variables to every worker it launches (and systemd cannot unset by prefix).
       dropSessionEnv(process.env)
+      const { version, commit } = agentRuntimeProvenance()
       let guardScript: string | null = null
       try {
         guardScript = guardScriptBeside(realpathSync(process.argv[1] ?? ''))
@@ -119,7 +120,8 @@ export async function commandDaemon(
       const daemon = await runDaemon({
         homeDir: env.homeDir,
         env: process.env,
-        version: agentRuntimeProvenance().version,
+        version,
+        commit,
         workerScopes: true,
         maxWorkers: defaultWorkerCap(totalmem() / 1024 / 1024, cpus().length),
         workerMemoryMaxMb: defaultWorkerMemoryMaxMb(totalmem() / 1024 / 1024),
@@ -261,12 +263,21 @@ export async function commandDaemon(
         const localTools = await readRefreshRecord(
           daemonPaths(env.homeDir, process.env).dir
         )
+        const commit = ping.commit ?? 'unknown'
         if (json)
           out.log(
-            JSON.stringify({ running: true, ...ping, ...status, localTools })
+            JSON.stringify({
+              running: true,
+              ...ping,
+              ...status,
+              commit,
+              localTools,
+            })
           )
         else {
-          out.log(`daemon running, pid ${ping.pid}, version ${ping.version}`)
+          out.log(
+            `daemon running, pid ${ping.pid}, version ${ping.version}, build ${commit}`
+          )
           out.log(
             `${status.processes.length} processes, outbox ${status.outboxDepth}, ${status.memoryRssMb} MB`
           )

@@ -119,6 +119,7 @@ export type RunDaemonOptions = {
   homeDir: string
   env?: Record<string, string | undefined>
   version: string
+  commit?: string
   /** Defaults to the stored credentials; tests inject a fake. */
   api?: () => DaemonApi | null
   /** Defaults to the stored credentials; tests inject fakes. */
@@ -759,6 +760,7 @@ export async function runDaemon(
     },
     ping: async () => ({
       version: options.version,
+      commit: options.commit ?? 'unknown',
       protocol: DAEMON_PROTOCOL,
       pid: process.pid,
       startedAt,

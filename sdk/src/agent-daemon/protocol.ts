@@ -286,6 +286,8 @@ export type DaemonMethods = {
     params: Record<string, never>
     result: {
       version: string
+      /** Absent on daemons built before ping exposed build provenance. */
+      commit?: string
       protocol: number
       pid: number
       startedAt: number
