@@ -24,6 +24,8 @@ export function recordBuild({ commit, at = Date.now(), file }) {
     ...previous,
     builtSha: commit,
     at,
+    // When the build finished; a failure recorded before this is superseded.
+    buildCompletedAt: at,
     result: 'ok',
     error: null,
     failedSha: null,

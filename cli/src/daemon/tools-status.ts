@@ -1,5 +1,6 @@
 import { execFile } from 'node:child_process'
-import { join } from 'node:path'
+import { existsSync, realpathSync } from 'node:fs'
+import { dirname, join } from 'node:path'
 import { promisify } from 'node:util'
 
 import { readBuildInfo } from '@876/projects/agent-tools/build-provenance'
@@ -40,8 +41,9 @@ export function describeToolsStatus(input: ToolsStatusInput): ToolsStatus {
   const superseded =
     refresh.result === 'failed' &&
     refresh.at !== null &&
-    installed?.builtAt != null &&
-    installed.builtAt > refresh.at
+    ((installed?.builtAt != null && installed.builtAt > refresh.at) ||
+      (refresh.buildCompletedAt != null &&
+        refresh.buildCompletedAt > refresh.at))
   const lastRefresh = superseded
     ? `${formatRefreshRecord(refresh)} (superseded by the build installed later)`
     : formatRefreshRecord(refresh)
@@ -79,14 +81,49 @@ export function formatToolsStatus(status: ToolsStatus): string[] {
   return lines
 }
 
-/** Reads the installed build and the local origin/main; never fetches or throws. */
-export async function readInstalledTools(repo: string): Promise<{
+/**
+ * The checkout the running CLI was built from: the first ancestor of the CLI
+ * entry that holds dist/build-info.json, as `<checkout>/cli/dist/...`.
+ */
+export function resolveCliCheckout(
+  entry: string | undefined = process.argv[1]
+): { repo: string; pkgDir: string } | null {
+  if (!entry) return null
+  try {
+    let dir = dirname(realpathSync(entry))
+    for (let i = 0; i < 8; i++) {
+      if (existsSync(join(dir, 'build-info.json')) && dirname(dir) !== dir) {
+        const pkgDir = dirname(dir)
+        return { repo: dirname(pkgDir), pkgDir }
+      }
+      const parent = dirname(dir)
+      if (parent === dir) break
+      dir = parent
+    }
+  } catch {
+    // entry not resolvable
+  }
+  return null
+}
+
+/**
+ * Reads the installed build (from the running CLI's own dist, falling back to
+ * `fallbackRepo`) and the local origin/main; never fetches or throws. `repo`
+ * is the checkout the build came from, for the rebuild recommendation.
+ */
+export async function readInstalledTools(
+  fallbackRepo: string,
+  entry?: string
+): Promise<{
   installed: ToolsStatusInput['installed']
   originMain: string | null
+  repo: string
 }> {
+  const own = resolveCliCheckout(entry)
+  const repo = own?.repo ?? fallbackRepo
   let installed: ToolsStatusInput['installed'] = null
   try {
-    const info = readBuildInfo(join(repo, 'cli'))
+    const info = readBuildInfo(own?.pkgDir ?? join(repo, 'cli'))
     if (info) {
       const builtAt = Date.parse(info.builtAt)
       installed = {
@@ -102,5 +139,5 @@ export async function readInstalledTools(repo: string): Promise<{
   })
     .then((r) => r.stdout.trim() || null)
     .catch(() => null)
-  return { installed, originMain }
+  return { installed, originMain, repo }
 }
