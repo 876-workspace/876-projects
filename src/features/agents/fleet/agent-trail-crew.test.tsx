@@ -81,7 +81,7 @@ const quotaRuntime = {
   observerHealth: 'stopped',
   openTurnStartedAt: null,
   currentTool: null,
-  filesTouched: { count: 0, recent: [] },
+  filesTouched: { count: 0, recent: [] as string[] },
   tokens: null,
   lastActivityAt: null,
   waiting: null,
