@@ -30,6 +30,11 @@ export type ExitFacts = {
    * wrote its report file or ran past the startup window and exited cleanly.
    */
   worked?: boolean
+  /**
+   * 876 saw no sign of work for the whole run: no session bound, no activity,
+   * no changed files, no report file and no filed report.
+   */
+  noWork?: boolean
   outputTail: string
   /** Result of a worker-filed final report, if any. */
   reportResult: string | null
@@ -60,7 +65,13 @@ export type ExitClassification = {
   /** True when the harness itself rejected the requested model. */
   modelError?: boolean
   /** The limit text and reset time when the end was a quota stop. */
-  quota: { limitText: string | null; resetAt: number | null; bucket?: string; windowKind?: string; windowInferred?: boolean } | null
+  quota: {
+    limitText: string | null
+    resetAt: number | null
+    bucket?: string
+    windowKind?: string
+    windowInferred?: boolean
+  } | null
 }
 
 /** What an out-of-memory kill may name for one worker: its pids and its scope unit. */
@@ -71,7 +82,8 @@ export type OomTarget = {
   unit: string | null
 }
 
-const escapeRegExp = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+const escapeRegExp = (text: string) =>
+  text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 
 /**
  * Whether the kernel log names one of the worker's processes, or its scope's
@@ -201,6 +213,26 @@ export function classifyExit(facts: ExitFacts): ExitClassification {
       endClass: 'oom',
       quota: null,
     }
+  // A clean exit that left no trace (no session, activity, changes or report)
+  // did no work; calling it an ordinary exit hides a broken launch.
+  if (
+    facts.managed &&
+    facts.noWork &&
+    facts.cause === 'exit' &&
+    facts.exitKnown &&
+    facts.exitCode === 0 &&
+    facts.signal === null &&
+    facts.reportResult === null
+  )
+    return {
+      outcome: 'failed',
+      runtimeStatus,
+      endReason: 'no-work',
+      endDetail:
+        'Exited 0 without binding a session, recording activity, changing files or filing a report.',
+      endClass: 'crash',
+      quota: null,
+    }
   const end = classifyWorkerEnd({
     // An unobserved exit carries no failure evidence; treat it as a clean one.
     exitCode: facts.exitKnown ? facts.exitCode : 0,
@@ -210,16 +242,17 @@ export function classifyExit(facts: ExitFacts): ExitClassification {
     reportResult: facts.reportResult,
     outputTail: facts.outputTail,
   })
-  const parsed = facts.launch && facts.reportResult !== 'completed' && facts.cause === 'exit'
-    ? parseHarnessEnd({
-        exitCode: facts.exitKnown ? facts.exitCode : 0,
-        signal: facts.exitKnown ? facts.signal : null,
-        tail: facts.outputTail,
-        launch: facts.launch,
-        now: facts.now,
-        buckets: facts.buckets,
-      })
-    : null
+  const parsed =
+    facts.launch && facts.reportResult !== 'completed' && facts.cause === 'exit'
+      ? parseHarnessEnd({
+          exitCode: facts.exitKnown ? facts.exitCode : 0,
+          signal: facts.exitKnown ? facts.signal : null,
+          tail: facts.outputTail,
+          launch: facts.launch,
+          now: facts.now,
+          buckets: facts.buckets,
+        })
+      : null
   const modelError =
     parsed?.class === 'model' ||
     ((!parsed || parsed.class === 'none') && Boolean(end.modelError))
@@ -236,9 +269,15 @@ export function classifyExit(facts: ExitFacts): ExitClassification {
     end.reason === 'usage-limit'
       ? {
           limitText: end.detail,
-          resetAt: parsed?.resetsAt ?? parseQuotaReset(facts.outputTail, facts.now),
+          resetAt:
+            parsed?.resetsAt ?? parseQuotaReset(facts.outputTail, facts.now),
           ...(parsed?.bucket ? { bucket: parsed.bucket } : {}),
-          ...(parsed?.windowKind ? { windowKind: parsed.windowKind, windowInferred: parsed.windowInferred ?? false } : {}),
+          ...(parsed?.windowKind
+            ? {
+                windowKind: parsed.windowKind,
+                windowInferred: parsed.windowInferred ?? false,
+              }
+            : {}),
         }
       : null
   return {

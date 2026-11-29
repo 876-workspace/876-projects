@@ -46,6 +46,7 @@ export function classifyEndFace(
   if (
     endReason === 'auth' ||
     endReason === 'startup-timeout' ||
+    endReason === 'no-work' ||
     runtimeStatus === 'startup_failed'
   )
     return face('never started')

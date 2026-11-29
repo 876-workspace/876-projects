@@ -44,9 +44,7 @@ describe('classifyExit', () => {
       )
     ).toMatchObject({ runtimeStatus: 'exited' })
     expect(
-      classifyExit(
-        facts({ exitKnown: false, exitCode: null, worked: true })
-      )
+      classifyExit(facts({ exitKnown: false, exitCode: null, worked: true }))
     ).toMatchObject({ runtimeStatus: 'exited' })
   })
 
@@ -119,10 +117,38 @@ describe('classifyExit', () => {
           cause: 'lost',
           exitKnown: false,
           reportResult: 'completed',
-          detail: 'The worker PID disappeared before the daemon received an exit status.',
+          detail:
+            'The worker PID disappeared before the daemon received an exit status.',
         })
       )
-    ).toMatchObject({ runtimeStatus: 'exited', endReason: 'completed', endClass: 'ok' })
+    ).toMatchObject({
+      runtimeStatus: 'exited',
+      endReason: 'completed',
+      endClass: 'ok',
+    })
+  })
+
+  it('fails a managed worker that exited 0 having done no work (PROJ-226)', () => {
+    const noWork = facts({ connected: false, worked: true, noWork: true })
+    expect(classifyExit(noWork)).toMatchObject({
+      outcome: 'failed',
+      runtimeStatus: 'exited',
+      endReason: 'no-work',
+      endClass: 'crash',
+    })
+    expect(classifyExit({ ...noWork, managed: false }).endReason).not.toBe(
+      'no-work'
+    )
+    expect(classifyExit({ ...noWork, exitCode: 2 }).endReason).toBe('crashed')
+    expect(
+      classifyExit({ ...noWork, reportResult: 'completed' }).endReason
+    ).not.toBe('no-work')
+    expect(
+      classifyExit(facts({ connected: false, worked: true }))
+    ).toMatchObject({
+      outcome: 'completed',
+      endReason: 'exited-without-report',
+    })
   })
 
   it('marks a managed process that never connected as startup_failed', () => {
@@ -331,7 +357,9 @@ describe('classifyExit', () => {
       const unit = 'eight76-worker-agex_1.scope'
       const capKill =
         'oom-kill:constraint=CONSTRAINT_MEMCG,nodemask=(null),oom_memcg=/system.slice/eight76-worker-agex_1.scope,task_memcg=/system.slice/eight76-worker-agex_1.scope,task=tsgo,pid=5,uid=0\n'
-      expect(await kernelOomKilled({ pids: [], unit }, 0, log(capKill))).toBe(true)
+      expect(await kernelOomKilled({ pids: [], unit }, 0, log(capKill))).toBe(
+        true
+      )
       expect(
         await kernelOomKilled(
           { pids: [], unit: 'eight76-worker-agex_2.scope' },

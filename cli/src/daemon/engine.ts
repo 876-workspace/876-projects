@@ -2993,15 +2993,16 @@ export class Engine {
         : null
     this.reportWatch.delete(entry.id)
     if (this.stopped) return
+    const connected =
+      this.connected.has(entry.id) ||
+      workerReport !== null ||
+      session?.processStatus === 'connected' ||
+      session?.processStatus === 'running'
     const classification: ExitClassification = classifyExit({
       exitCode: exit.code,
       signal: exit.signal,
       exitKnown: exit.known,
-      connected:
-        this.connected.has(entry.id) ||
-        workerReport !== null ||
-        session?.processStatus === 'connected' ||
-        session?.processStatus === 'running',
+      connected,
       observerRefused: Boolean(entry.observerRefused),
       diedDuringStartup:
         !this.sawHarnessEvent.has(entry.id) &&
@@ -3018,6 +3019,15 @@ export class Engine {
           exit.code === 0 &&
           exit.at - (entry.spawnedAt ?? entry.registeredAt) >=
             this.timing.startupWindowMs),
+      noWork:
+        !connected &&
+        !this.observers.has(entry.id) &&
+        !this.worked.has(entry.id) &&
+        (changes?.paths.length ?? 0) === 0 &&
+        reportReady === null &&
+        !entry.reportReadyAt &&
+        !session?.lastActivityAt &&
+        !session?.currentTask,
       outputTail: outputTail ?? '',
       reportResult: workerReport?.result ?? null,
       maxRuntimeMs: entry.launch?.maxRuntimeMs ?? null,
@@ -3062,6 +3072,7 @@ export class Engine {
       entry.launch?.tap &&
       classification.endClass === 'crash' &&
       classification.endReason !== 'lost' &&
+      classification.endReason !== 'no-work' &&
       !classification.modelError
     ) {
       classification.endDetail = exit.signal
@@ -3096,9 +3107,12 @@ export class Engine {
           writtenReport: entry.launch?.reportPath
             ? await readFile(entry.launch.reportPath, 'utf8').catch(() => null)
             : null,
-          // A worker that never started has nothing private in its stderr.
+          // A worker that never started or did no work has nothing private in
+          // its output, and its tail is the only clue to why.
           outputTail:
-            entry.launch?.tap && !startupFailure
+            entry.launch?.tap &&
+            !startupFailure &&
+            classification.endReason !== 'no-work'
               ? 'Harness output stays on the machine; live capture sends metadata only.'
               : outputTail,
           ...(startupFailure

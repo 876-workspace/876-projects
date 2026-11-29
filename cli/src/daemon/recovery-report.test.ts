@@ -69,6 +69,41 @@ describe('buildRecoveryReport', () => {
     expect(report.bodyMarkdown).toContain('Nothing was changed.')
   })
 
+  it('says a worker that did no work failed, and shows its output (PROJ-226)', () => {
+    const report = buildRecoveryReport(
+      input({
+        classification: classifyExit({
+          exitCode: 0,
+          signal: null,
+          exitKnown: true,
+          connected: false,
+          worked: true,
+          noWork: true,
+          managed: true,
+          outputTail: '',
+          reportResult: null,
+          maxRuntimeMs: null,
+          cause: 'exit',
+          detail: null,
+        }),
+        harness: 'agy',
+        changes: { paths: [], diffStat: '' },
+        scope: { inScope: [], outsideScope: [], forbidden: [] },
+        outputTail: 'agy: no MCP server configured',
+      })
+    )
+    expect(report).toMatchObject({
+      status: 'final',
+      result: 'failed',
+      title:
+        'Recovery report (synthetic): did no work: exited without a session, activity, changes or a report',
+    })
+    expect(report.bodyMarkdown).toContain('agy: no MCP server configured')
+    expect(report.bodyMarkdown).toContain(
+      'Read the output above to see why agy did nothing'
+    )
+  })
+
   it('redacts secrets in the output tail and keeps 20 lines', () => {
     const tail = [
       ...Array.from({ length: 30 }, (_, index) => `line ${index}`),
@@ -102,7 +137,8 @@ describe('buildRecoveryReport', () => {
       known: false,
       code: null,
       cause: 'lost' as const,
-      detail: 'worker process disappeared before the daemon saw its exit status',
+      detail:
+        'worker process disappeared before the daemon saw its exit status',
     }
     const report = buildRecoveryReport(
       input({

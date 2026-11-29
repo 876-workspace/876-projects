@@ -63,7 +63,9 @@ export function causeText(input: RecoveryInput): string {
   if (refusedAsRoot(input))
     return 'refused to start: --dangerously-skip-permissions cannot be used with root'
   if (modelError) {
-    return endDetail ? `model error (${endDetail})` : 'model rejected by harness'
+    return endDetail
+      ? `model error (${endDetail})`
+      : 'model rejected by harness'
   }
   switch (endReason) {
     case 'usage-limit':
@@ -76,6 +78,8 @@ export function causeText(input: RecoveryInput): string {
       return 'cancelled'
     case 'lost':
       return endDetail ?? 'ended without an observed exit status'
+    case 'no-work':
+      return 'did no work: exited without a session, activity, changes or a report'
     case 'crashed':
       return exit.signal
         ? `crashed (${exit.signal})`
@@ -97,6 +101,8 @@ function nextAction(input: RecoveryInput, hasChanges: boolean): string {
     return 'Wait until the quota resets for this route, or delegate the same Brief without a target to use the next healthy route.'
   if (classification.endReason === 'auth')
     return `Log ${input.harness} in again for this profile, then re-delegate the same Brief.`
+  if (classification.endReason === 'no-work')
+    return `The worker exited without reaching 876, changing files or filing a report. Read the output above to see why ${input.harness} did nothing, then re-delegate the same Brief.`
   if (classification.runtimeStatus === 'startup_failed')
     return `Fix the environment (${classification.endDetail ?? causeText(input)}) and re-delegate the same Brief.`
   if (classification.endReason === 'max-runtime')
