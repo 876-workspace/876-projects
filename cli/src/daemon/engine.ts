@@ -42,9 +42,10 @@ import {
 import {
   ADMISSION_RECHECK_MS,
   availableMemoryMb,
-  memoryPressure,
+  DEFAULT_HEAVY_IDLE_FLOOR_MB,
   DEFAULT_MIN_MEMORY_MB,
   decideAdmission,
+  memoryPressure,
   NEW_WORKER_RESERVE_MS,
 } from './queue.js'
 import type { BriefScope, DaemonApi } from './api.js'
@@ -261,6 +262,7 @@ export type EngineOptions = {
   readMeminfo?: () => Promise<string>
   /** Reads /proc/pressure/memory; tests inject it. */
   readPressure?: () => Promise<string>
+  heavyIdleFloorMb?: () => Promise<number>
   /** Most memory one worker's scope may use (systemd MemoryMax); unset leaves it uncapped. */
   workerMemoryMaxMb?: number
   /**
@@ -1650,7 +1652,8 @@ export class Engine {
     entry: Entry,
     availableMb: number,
     dead: ReadonlySet<Entry>,
-    pressure = 0
+    pressure: number,
+    heavyIdleFloorMb: number
   ) {
     const now = this.now()
     const running = this.entries().filter(
@@ -1664,7 +1667,7 @@ export class Engine {
       0
     )
     return decideAdmission({
-      minMemoryMb: entry.launch!.minMemoryMb,
+      minMemoryMb: Math.max(entry.launch!.minMemoryMb, heavyIdleFloorMb),
       availableMb,
       pressure,
       // A worker that just started has not used its memory yet.
@@ -1814,11 +1817,13 @@ export class Engine {
           continue
         }
 
-        const [availableMb, deadWorkers, pressure] = await Promise.all([
-          availableMemoryMb(this.options.readMeminfo),
-          this.deadWorkerEntries(),
-          memoryPressure(this.options.readPressure),
-        ])
+        const [availableMb, deadWorkers, pressure, heavyIdleFloorMb] =
+          await Promise.all([
+            availableMemoryMb(this.options.readMeminfo),
+            this.deadWorkerEntries(),
+            memoryPressure(this.options.readPressure),
+            this.options.heavyIdleFloorMb?.() ?? DEFAULT_HEAVY_IDLE_FLOOR_MB,
+          ])
         if (this.stopped || this.options.machine?.isDraining) return
         if (entry.phase !== 'queued' || !entry.launch) return
 
@@ -1826,7 +1831,8 @@ export class Engine {
           entry,
           availableMb,
           deadWorkers,
-          pressure
+          pressure,
+          heavyIdleFloorMb
         )
         if (!capacity.admit) {
           await this.setQueuedReason(entry, capacity.reason)
@@ -1877,7 +1883,8 @@ export class Engine {
           entry,
           availableMb,
           deadWorkers,
-          pressure
+          pressure,
+          heavyIdleFloorMb
         )
         if (!recheckCap.admit) {
           await this.setQueuedReason(entry, recheckCap.reason)

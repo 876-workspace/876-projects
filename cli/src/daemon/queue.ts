@@ -831,7 +831,7 @@ export class HeavyQueue {
     return this.options.machine?.() || hostname()
   }
 
-  private async idleFloorMb(): Promise<number> {
+  async idleFloorMb(): Promise<number> {
     try {
       return (await this.options.idleFloorMb?.()) ?? DEFAULT_HEAVY_IDLE_FLOOR_MB
     } catch (error) {

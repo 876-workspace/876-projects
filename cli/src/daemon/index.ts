@@ -509,6 +509,7 @@ export async function runDaemon(
     timing,
     readMeminfo: options.readMeminfo,
     readPressure: options.readPressure,
+    heavyIdleFloorMb: () => heavy.idleFloorMb(),
     ...(workerMemoryMaxMb !== undefined ? { workerMemoryMaxMb } : {}),
     ...(guardBin ? { guardBinDir: guardBin } : {}),
     workerScopes: options.workerScopes ?? false,
