@@ -14,9 +14,9 @@ import type {
   PrismaClient,
   Project,
   ScopeBaseline,
-  Tenant,
   WorkItemType,
 } from '../../../db/generated/prisma/client.js'
+import type { HostIssue, HostProject, HostTenant } from '../host-reads.js'
 import type {
   CustomersBilling,
   CustomersBillingCustomer,
@@ -35,13 +35,13 @@ export class FakePrismaUniqueError extends Error {
 }
 
 export type InMemoryDbState = {
-  tenants: Tenant[]
-  projects: Project[]
+  tenants: HostTenant[]
+  projects: Array<HostProject & Pick<Project, 'archivedAt'>>
   workItemTypes: WorkItemType[]
   customerProjectLinks: CustomerProjectLink[]
   engagements: Engagement[]
   engagementProjects: EngagementProject[]
-  issues: Issue[]
+  issues: Array<HostIssue & Partial<Issue>>
   issueAcceptanceCriteria: IssueAcceptanceCriterion[]
   clientRequests: ClientRequest[]
   scopeBaselines: ScopeBaseline[]

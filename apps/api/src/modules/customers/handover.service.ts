@@ -1,17 +1,13 @@
 import type { ZodError } from 'zod'
 
+import { findPageSummary } from '../docs/index.js'
 import { getPrisma } from './customers-db.repository.js'
 import { type ErrorOptions, getError } from './kernel/errors.js'
 import { hashHandoverSubject } from './kernel/hash.js'
 import { generateId } from './kernel/ids.js'
 import type { ServiceResult } from './kernel/result.js'
 import { nowUnixSeconds, toDbUnixSeconds } from './kernel/timestamps.js'
-import {
-  type HostDocsPage,
-  type HostReadsPrisma,
-  resolveDocsPage,
-  resolveTenant,
-} from './host-reads.js'
+import { type HostReadsPrisma, resolveTenant } from './host-reads.js'
 import {
   PROJECTS_CUSTOMERS_SOURCE_APP_ID,
   retrieveCustomerStorageFile,
@@ -71,11 +67,11 @@ export interface HandoverServiceDeps {
   now?: () => number
   /** Typed Storage client; required to attach a storageFileId. */
   storage?: CustomersStorageProvider
-  /** Tenant-scoped Docs page lookup; defaults to the host read. */
+  /** Tenant-scoped Docs page lookup. */
   resolveDocsPage?: (
     tenantId: string,
     docsPageId: string
-  ) => Promise<HostDocsPage | null>
+  ) => Promise<{ id: string } | null>
 }
 
 export interface HandoverService {
@@ -210,11 +206,11 @@ export function createHandoverService(
     actor?: HandoverActor
   ): Promise<ServiceResult<null>> {
     if (refs.projectsDocId) {
-      const page = await (deps.resolveDocsPage ?? resolveDocsPage)(
+      const page = await (deps.resolveDocsPage ?? findPageSummary)(
         tenantId,
         refs.projectsDocId
       )
-      if (!page || page.tenantId !== tenantId) {
+      if (!page) {
         return fail('projects/invalid-request', {
           param: 'projectsDocId',
           description: 'The Docs page could not be found for this organization.',

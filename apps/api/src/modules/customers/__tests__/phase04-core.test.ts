@@ -1,6 +1,8 @@
 import { createHash } from 'node:crypto'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 
+import { prisma } from '../../../db/index.js'
+import { findPageSummary } from '../../docs/index.js'
 import {
   buildCustomerAppFileCaller,
   completeCustomerUploadSession,
@@ -14,7 +16,6 @@ import {
   isAppArbitratedUploadRoute,
   listCustomerResourceLinks,
   PROJECTS_CUSTOMERS_SOURCE_APP_ID,
-  resolveDocsPage,
   resolveGoal,
   resolveGoalsMap,
   resolveRelease,
@@ -201,23 +202,6 @@ describe('Phase 04 host-reads helpers', () => {
     releasedAt: bigint | null
   }
 
-  type DocsPageRecord = {
-    id: string
-    tenantId: string
-    projectId: string
-    key: string
-    title: string
-    summary: string | null
-    entityId: string | null
-    mode: string
-    audience: string
-    visibility: string
-    lifecycle: string
-    parentPageId: string | null
-    navigationOrder: number | null
-    publishedRevisionId: string | null
-  }
-
   type IssueRecord = {
     id: string
     tenantId: string
@@ -313,25 +297,6 @@ describe('Phase 04 host-reads helpers', () => {
       startDate: null,
       releaseDate: null,
       releasedAt: null,
-    },
-  ]
-
-  const docsPages: DocsPageRecord[] = [
-    {
-      id: 'doc_1',
-      tenantId: 'ten_a',
-      projectId: 'prj_1',
-      key: 'msa-draft',
-      title: 'MSA Draft',
-      summary: null,
-      entityId: null,
-      mode: 'authored',
-      audience: 'internal',
-      visibility: 'internal',
-      lifecycle: 'active',
-      parentPageId: null,
-      navigationOrder: 1,
-      publishedRevisionId: 'rev_1',
     },
   ]
 
@@ -464,17 +429,7 @@ describe('Phase 04 host-reads helpers', () => {
           .sort((a, b) => a.number - b.number)
       },
     },
-    docsPage: {
-      async findFirst(args: { where: { id: string; tenantId: string } }) {
-        return (
-          docsPages.find(
-            (row) =>
-              row.id === args.where.id && row.tenantId === args.where.tenantId
-          ) ?? null
-        )
-      },
-    },
-  } as unknown as Pick<PrismaClient, 'goal' | 'release' | 'issue' | 'docsPage'>
+  } as unknown as Pick<PrismaClient, 'goal' | 'release' | 'issue'>
 
   it('resolves tenant-scoped goals and skips deleted or cross-tenant records', async () => {
     const active = await resolveGoal('ten_a', 'gol_1', fakePrisma)
@@ -515,9 +470,20 @@ describe('Phase 04 host-reads helpers', () => {
   })
 
   it('resolves tenant-scoped docs pages', async () => {
-    const doc = await resolveDocsPage('ten_a', 'doc_1', fakePrisma)
-    expect(doc?.title).toBe('MSA Draft')
-    expect(await resolveDocsPage('ten_b', 'doc_1', fakePrisma)).toBeNull()
+    const find = vi
+      .spyOn(prisma.docsPage, 'findFirst')
+      .mockResolvedValueOnce({ title: 'MSA Draft' } as never)
+      .mockResolvedValueOnce(null)
+    try {
+      const doc = await findPageSummary('ten_a', 'doc_1')
+      expect(doc?.title).toBe('MSA Draft')
+      expect(await findPageSummary('ten_b', 'doc_1')).toBeNull()
+      expect(find).toHaveBeenLastCalledWith(
+        expect.objectContaining({ where: { id: 'doc_1', tenantId: 'ten_b' } })
+      )
+    } finally {
+      find.mockRestore()
+    }
   })
 })
 

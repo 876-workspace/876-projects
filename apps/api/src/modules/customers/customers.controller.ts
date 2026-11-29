@@ -1,7 +1,18 @@
 import type { NextFunction, Request, Response } from 'express'
 import type { z } from 'zod'
 
-import { sendProjectsError, sendProjectsList, sendProjectsResult } from './kernel/result.js'
+import { sendProjectsError as sendAccessError } from '../../http/result.js'
+import {
+  isPlainService,
+  resolveProjectActor,
+  resolveProjectScope,
+  sendAccessFailure,
+} from '../software/project-access.js'
+import {
+  sendProjectsError,
+  sendProjectsList,
+  sendProjectsResult,
+} from './kernel/result.js'
 import {
   createEngagementSchema,
   linkEngagementProjectSchema,
@@ -221,6 +232,31 @@ export function createCustomersController(service: CustomersService) {
       }
       const body = parseInput(res, createEngagementSchema, req.body)
       if (!body) return
+      if (body.projects?.length) {
+        try {
+          const actor = await resolveProjectActor(req, res)
+          if (!isPlainService(actor)) {
+            const projectIds = new Set(
+              body.projects.map(({ projectId }) => projectId)
+            )
+            for (const projectId of projectIds) {
+              const { error } = await resolveProjectScope(
+                organizationId,
+                projectId,
+                actor,
+                'write'
+              )
+              if (error) {
+                sendAccessError(res, error.code)
+                return
+              }
+            }
+          }
+        } catch (error) {
+          if (!sendAccessFailure(res, error)) throw error
+          return
+        }
+      }
       sendProjectsResult(
         res,
         await service.createEngagement(organizationId, body),

@@ -92,7 +92,6 @@ export {
 } from './crm.js'
 
 export {
-  resolveDocsPage,
   resolveGoal,
   resolveGoalsMap,
   resolveIssue,
@@ -104,7 +103,6 @@ export {
   resolveReleasesMap,
   resolveReleaseIssues,
   resolveTenant,
-  type HostDocsPage,
   type HostGoal,
   type HostIssue,
   type HostIssueAcceptanceCriterion,

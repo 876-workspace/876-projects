@@ -83,25 +83,33 @@ describe('Customers SDK routes', () => {
       {
         object: 'projects.handover-checklist',
         engagementId: 'eng_1',
+        handoverHash: 'sha256:abc',
+        handoverApproval: null,
         summary: {
           total: 0,
-          complete: 0,
-          incomplete: 0,
-          blocked: 0,
+          completed: 0,
+          pending: 0,
           notApplicable: 0,
+          requiredIncomplete: 0,
         },
         items: [],
       },
       {
-        object: 'projects.renewal-reminders',
-        asOf: 1,
-        withinDays: 30,
-        reminders: [],
+        object: 'list',
+        data: [],
+        has_more: false,
+        total_count: 0,
+        url: '/v1/organizations/org_1/x/customers/renewals',
       },
       {
-        object: 'projects.client-changelog',
+        object: 'projects.engagement-changelog',
         engagementId: 'eng_1',
+        engagementKey: 'ENG-1',
+        engagementName: 'Portal launch',
+        generatedAt: 1,
         entries: [],
+        hasMore: false,
+        totalCount: 0,
       },
       {
         object: 'list',
@@ -112,21 +120,26 @@ describe('Customers SDK routes', () => {
       },
     ]
     let index = 0
-    const fetch = vi.fn<typeof globalThis.fetch>().mockImplementation(async () =>
-      Response.json({ data: responses[index++] ?? {}, error: null })
-    )
+    const fetch = vi
+      .fn<typeof globalThis.fetch>()
+      .mockImplementation(async () =>
+        Response.json({ data: responses[index++] ?? {}, error: null })
+      )
     const client = createProjectsClient({
       baseUrl: 'https://projects.test',
       credential: testCredential().credential,
       fetch,
     })
 
-    await client.customers.list('org_1')
-    await client.engagements.list('org_1')
-    await client.handover.getChecklist('org_1', 'eng_1')
-    await client.renewals.list('org_1')
-    await client.changelog.getForEngagement('org_1', 'eng_1')
-    await client.contactAccess.list('org_1')
+    const results = [
+      await client.customers.list('org_1'),
+      await client.engagements.list('org_1'),
+      await client.handover.getChecklist('org_1', 'eng_1'),
+      await client.renewals.list('org_1'),
+      await client.changelog.getForEngagement('org_1', 'eng_1'),
+      await client.contactAccess.list('org_1'),
+    ]
+    expect(results).toEqual(responses.map((data) => ({ data, error: null })))
 
     expect(fetch.mock.calls.map(([url]) => String(url))).toEqual([
       'https://projects.test/v1/organizations/org_1/x/customers/customers',

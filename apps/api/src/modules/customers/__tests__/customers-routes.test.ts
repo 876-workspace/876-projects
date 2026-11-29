@@ -1,15 +1,21 @@
 import express from 'express'
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 
+import { prisma as hostPrisma } from '../../../db/index.js'
 import type { CustomersRouterHelpers } from '../kernel/host.js'
 import { createCustomersApiRouter } from '../extension.js'
 import { createFakeBilling, createFakePrisma } from './test-helpers.js'
+
+afterEach(() => {
+  vi.restoreAllMocks()
+})
 
 function createHarness(options?: {
   gate?: (...modules: string[]) => express.RequestHandler
   authorizeScope?: CustomersRouterHelpers['authorizeProjectsScope']
   gates?: Parameters<typeof createCustomersApiRouter>[0]['gates']
   sessionPermissions?: string[]
+  organizationRole?: 'admin' | 'member'
 }) {
   const { prisma, state } = createFakePrisma({
     tenants: [{ id: 'ten_a', organizationId: 'org_a' }],
@@ -85,6 +91,9 @@ function createHarness(options?: {
       res.locals.session = {
         userId: 'usr_reader',
         organizationId: 'org_a',
+        membershipId: 'mem_reader',
+        memberType: 'member',
+        organizationRole: options.organizationRole ?? 'admin',
         permissions: options.sessionPermissions,
       }
       next()
@@ -137,6 +146,85 @@ async function request(
 }
 
 describe('Customers API router & module gates', () => {
+  it('denies engagement creation when a linked project grants read access only', async () => {
+    const { app, state } = createHarness({
+      sessionPermissions: ['projects.view', 'projects.edit'],
+      organizationRole: 'member',
+    })
+    vi.spyOn(hostPrisma.tenant, 'findUnique').mockResolvedValue({
+      id: 'ten_a',
+    } as never)
+    vi.spyOn(hostPrisma.project, 'findFirst').mockResolvedValue({
+      id: 'prj_a1',
+      tenantId: 'ten_a',
+      visibility: 'private',
+    } as never)
+    vi.spyOn(hostPrisma.projectMember, 'findMany').mockResolvedValue([
+      { role: 'viewer' } as never,
+    ])
+
+    const response = await request(
+      app,
+      'POST',
+      '/v1/organizations/org_a/x/customers/engagements',
+      {
+        billingCustomerId: 'cus_acme',
+        name: 'Portal launch',
+        ownerUserId: 'usr_reader',
+        projects: [{ projectId: 'prj_a1' }],
+      }
+    )
+
+    expect(response.status, JSON.stringify(response.body)).toBe(403)
+    expect(response.body).toMatchObject({
+      data: null,
+      error: { code: 'projects/forbidden' },
+    })
+    expect(state.engagements).toEqual([])
+  })
+
+  it('denies engagement creation when any linked project is outside the tenant', async () => {
+    const { app, state } = createHarness({
+      sessionPermissions: ['projects.view', 'projects.edit'],
+    })
+    vi.spyOn(hostPrisma.tenant, 'findUnique').mockResolvedValue({
+      id: 'ten_a',
+    } as never)
+    const findProject = vi
+      .spyOn(hostPrisma.project, 'findFirst')
+      .mockResolvedValueOnce({
+        id: 'prj_a1',
+        tenantId: 'ten_a',
+        visibility: 'organization',
+      } as never)
+      .mockResolvedValueOnce(null)
+    vi.spyOn(hostPrisma.project, 'findUnique').mockResolvedValue(null)
+
+    const response = await request(
+      app,
+      'POST',
+      '/v1/organizations/org_a/x/customers/engagements',
+      {
+        billingCustomerId: 'cus_acme',
+        name: 'Portal launch',
+        ownerUserId: 'usr_reader',
+        projects: [{ projectId: 'prj_a1' }, { projectId: 'prj_other_tenant' }],
+      }
+    )
+
+    expect(response.status, JSON.stringify(response.body)).toBe(404)
+    expect(response.body).toMatchObject({
+      data: null,
+      error: { code: 'projects/project-not-found' },
+    })
+    expect(findProject).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { tenantId: 'ten_a', id: 'prj_other_tenant' },
+      })
+    )
+    expect(state.engagements).toEqual([])
+  })
+
   it('denies an approval write from an attested read-only user', async () => {
     const { app } = createHarness({ sessionPermissions: ['projects.view'] })
     const result = await request(

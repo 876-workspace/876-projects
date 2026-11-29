@@ -4,7 +4,6 @@ import type { Result } from '@876/projects'
 import type {
   EngagementChangelogResponse,
   PortalEngagement,
-  PortalPendingApproval,
 } from '@876/projects/customers'
 import type { HostedWebClient } from '../data/context.js'
 import { verifyPortalSignIn } from '../data/portal-actions.js'
@@ -64,51 +63,53 @@ function all(
   return out
 }
 
-const ok = <T,>(data: T): Promise<Result<T>> =>
+const ok = <T>(data: T): Promise<Result<T>> =>
   Promise.resolve({ data, error: null })
 const err = (code: string, message = 'nope'): Promise<Result<never>> =>
   Promise.resolve({ data: null, error: { code, message } })
 
-const pending = (
-  over: Partial<PortalPendingApproval> = {}
-): PortalPendingApproval => ({
-  id: 'apr_1',
-  subjectHash: 'hash_1',
-  requestedAt: 1,
-  requiredCapabilities: ['approve_scope'],
-  canDecide: true,
-  ...over,
-})
-
 const engagement: PortalEngagement = {
   object: 'portal.engagement',
   id: 'eng_1',
+  number: 1,
   name: 'Website Relaunch',
   status: 'active',
   type: 'project',
-  startAt: null,
+  startsAt: null,
   targetEndAt: null,
-  warrantyEndsAt: null,
   capabilities: ['view', 'request'],
-  pendingApprovals: [pending()],
 }
 
 const changelog: EngagementChangelogResponse = {
-  object: 'projects.client-changelog',
+  object: 'projects.engagement-changelog',
   engagementId: 'eng_1',
+  engagementKey: 'ENG-1',
+  engagementName: 'Website Relaunch',
+  generatedAt: 86_400,
+  hasMore: false,
+  totalCount: 1,
   entries: [
     {
-      object: 'projects.client-changelog-entry',
       deliverableId: 'dlv_1',
       name: 'Site Launch',
       description: 'Public marketing launch',
+      projectId: 'prj_1',
       acceptedAt: 86_400,
       approvalDecision: 'conditional',
       approvalExceptions: 'Update footer copyright next week',
       previewUrl: 'https://preview.example',
       goal: { id: 'goal_1', name: 'Launch Goal' },
-      release: { id: 'rel_1', version: 'v1.0.0', name: 'v1.0.0' },
-      issues: [{ id: 'iss_1', identifier: 'WEB-1', title: 'Landing page copy' }],
+      release: {
+        id: 'rel_1',
+        name: 'v1.0.0',
+        description: null,
+        status: 'released',
+        releaseDate: 86_400,
+        releasedAt: 86_400,
+      },
+      issues: [
+        { id: 'iss_1', identifier: 'WEB-1', title: 'Landing page copy' },
+      ],
     },
   ],
 }
@@ -124,6 +125,7 @@ function makeClient(capabilities: string[]) {
         engagements: [
           {
             id: 'eng_1',
+            number: 1,
             name: 'Website Relaunch',
             status: 'active',
             type: 'project',

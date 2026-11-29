@@ -12,10 +12,9 @@ import type {
   Issue,
   IssueAcceptanceCriterion,
   PrismaClient,
-  Project,
   ScopeBaseline,
-  Tenant,
 } from '../../../db/generated/prisma/client.js'
+import type { InMemoryDbState } from './test-helpers.js'
 import { hashScopeBaselineSnapshot } from '../kernel/hash.js'
 import type { CustomersRouterHelpers } from '../kernel/host.js'
 import {
@@ -85,8 +84,8 @@ type FakeCriterionRow = Pick<
 >
 
 type FakeDbState = {
-  tenants: Tenant[]
-  projects: Project[]
+  tenants: InMemoryDbState['tenants']
+  projects: InMemoryDbState['projects']
   engagements: Engagement[]
   agreements: Agreement[]
   deliverables: Deliverable[]
