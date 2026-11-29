@@ -1,0 +1,48 @@
+{
+  "organization": "org_01a1ff8b315b746da5f6ce43bb774f94",
+  "generatedAt": "2026-11-29T22:26:21.660Z",
+  "files": [
+    {
+      "path": ".agents/rules/projects/delivery-lifecycle.md",
+      "slug": "projects/delivery-lifecycle",
+      "revision": 1,
+      "sha256": "c715702cb92ceae2567f952986a632cceac765415ed4660fe982b3bff9a7ee08"
+    },
+    {
+      "path": ".agents/rules/projects/git-and-releases.md",
+      "slug": "projects/git-and-releases",
+      "revision": 1,
+      "sha256": "0a7beca618726978d99d2687e6c5f115850fe13ecec0687c59c787a3178a3b0d"
+    },
+    {
+      "path": ".agents/rules/projects/index.md",
+      "slug": "projects/index",
+      "revision": 1,
+      "sha256": "12d84ce3b129623ee43c6ea676af0a5823ea284edce9c8819671829e9db4c1e3"
+    },
+    {
+      "path": ".agents/rules/projects/templates.md",
+      "slug": "projects/templates",
+      "revision": 1,
+      "sha256": "38fff22ce1f8550e8652823e73aa4eba06d8bdb038b82df9cee2216436ab2bb9"
+    },
+    {
+      "path": ".agents/rules/projects/titles.md",
+      "slug": "projects/titles",
+      "revision": 1,
+      "sha256": "0f7961f08fc4d8e6a99734b5a1c87c08c6b8056f7eb3fc0aa80438e29dde56ce"
+    },
+    {
+      "path": ".agents/rules/projects/work-management.md",
+      "slug": "projects/work-management",
+      "revision": 1,
+      "sha256": "ee7aea7b332dc8e76c323788ca239db6c03bd7459bf4ca83fcf57282ed780d57"
+    },
+    {
+      "path": ".agents/rules/projects/writing.md",
+      "slug": "projects/writing",
+      "revision": 1,
+      "sha256": "396ba3307f4925fc55af09c76b0c9233da9675064745e7bfd49e7135caf68b0f"
+    }
+  ]
+}
