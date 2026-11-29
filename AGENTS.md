@@ -41,6 +41,11 @@ implementation accepts agreed Decisions; an open Decision (`kind: "open-question
 `OPEN:` title) blocks only its own part — propose a recommended default and keep going
 elsewhere. Full shared rule: [.agents/rules/projects/index.md](.agents/rules/projects/index.md).
 
+**Record writing.** Write and title every record (Issue, Goal, Plan, Brief, Report, Decision,
+pull request, handoff) by the 876 engineering handbook: open
+[.agents/rules/projects/index.md](.agents/rules/projects/index.md) and read only the file
+for your task. Titles name the thing, never an outcome claim.
+
 **Docs live only in 876 Projects.** Never create a docs site, a `docs/` folder or
 docs files in a repository, with three exceptions owned in Git and synced one-way
 through `eight76 knowledge sync`: `.agents/adr/` (short Decisions that pass the three
@@ -113,7 +118,8 @@ during implementation. Ordinary React edits do not require performance rules.
 | Measured latency, rerenders, bundle size, or rendering bottleneck                                 | [.agents/rules/performance/index.md](.agents/rules/performance/index.md)                                                 |
 | File upload, object reference, storage key, or file listing                                       | [.agents/rules/storage/index.md](.agents/rules/storage/index.md)                                                         |
 | Code, types, naming, errors, tests, time integration, scripts, environment, or external contracts | [.agents/rules/code/index.md](.agents/rules/code/index.md)                                                               |
-| Planning, importing, implementing, delegating, reconciling, or closing work in 876 Projects       | [.agents/rules/projects/index.md](.agents/rules/projects/index.md)                                                       |
+| Planning, importing, implementing, delegating, reconciling, closing, titling or writing records in 876 Projects | [.agents/rules/projects/index.md](.agents/rules/projects/index.md)                                                       |
+| Write or title any record: issue, goal, plan, brief, report, decision, PR, handoff, update | [.agents/skills/engineering-handbook/SKILL.md](.agents/skills/engineering-handbook/SKILL.md) |
 | Branch, commit, push, PR, review, conflicts, or merge                                             | [.agents/skills/git-workflow/SKILL.md](.agents/skills/git-workflow/SKILL.md)                                             |
 | Deploy, release, production verification, or check status                                         | [.agents/skills/deployment/SKILL.md](.agents/skills/deployment/SKILL.md)                                                 |
 | Community vs Cloud placement: shared, Community-only or Cloud-only features and their gates       | Edition feature map in 876 Projects (architecture/editions-feature-map) |

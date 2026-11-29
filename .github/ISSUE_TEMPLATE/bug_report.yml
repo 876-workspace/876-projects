@@ -1,0 +1,71 @@
+name: Bug report
+description: Something behaves wrongly.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for taking the time. Please search existing issues first. Write the title as the broken behaviour (for example "Completed workers keep stalled status"), with no prefix. Do not include secrets or private data; report security problems privately (see SECURITY.md).
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      description: Where do you see the problem?
+      options:
+        - Web app (UI)
+        - API
+        - MCP server
+        - CLI
+        - SDK
+        - Other
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: 'Numbered steps that show the problem.'
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What I expected
+      description: 'What should have happened?'
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: What happened
+      description: 'What happened instead? Paste error text.'
+    validations:
+      required: true
+  - type: textarea
+    id: impact
+    attributes:
+      label: Impact
+      description: 'How does this affect you?'
+    validations:
+      required: true
+  - type: textarea
+    id: version
+    attributes:
+      label: Version
+      description: 'Version or commit of 876 Projects.'
+    validations:
+      required: true
+  - type: textarea
+    id: environment
+    attributes:
+      label: Environment
+      description: 'Browser, OS, Node version, or how you run it.'
+    validations:
+      required: false
+  - type: textarea
+    id: screenshots
+    attributes:
+      label: Screenshots or recordings
+      description: 'I would really like one if the problem is visible in the UI. GitHub forms cannot require it, so please attach one when you chose Web app.'
+    validations:
+      required: false
