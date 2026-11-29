@@ -8,6 +8,8 @@ import express from 'express'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { guidanceArtifactSchema, guidanceRevisionSchema } from '@876/projects/guidance'
+import { API_KEY_HEADER, SERVICE_TOKEN_HEADER } from '@876/projects/shared/core/service-auth/claims'
+import { fakePrincipal } from '../../../test/fake-service-auth.js'
 import type { DeliveryLibraryRouterHelpers } from '../delivery-library.routes.js'
 
 const generatorMocks = vi.hoisted(() => ({
@@ -39,6 +41,7 @@ const createdTempDirs: string[] = []
 
 afterEach(() => {
   vi.clearAllMocks()
+  vi.unstubAllEnvs()
   while (createdTempDirs.length > 0) {
     const dir = createdTempDirs.pop()
     if (dir) {
@@ -272,12 +275,12 @@ function createInMemoryGuidanceAdmin(): GuidanceAdminClient & {
 async function startTestApp(options: {
   moduleEnabled?: boolean
   scopeOk?: boolean
-  scopeReason?: string
+  scopeReason?: 'forbidden' | 'unauthenticated'
   workerAuth?: boolean
   authRole?: string
   authOrgId?: string
   sessionOrgId?: string
-  deps?: Parameters<typeof createDeliveryLibraryApiRouter>[0]
+  deps?: Parameters<typeof createDeliveryLibraryRouter>[1]
 }) {
   const app = express()
   if (options.workerAuth || options.authRole || options.authOrgId || options.sessionOrgId) {
@@ -299,10 +302,10 @@ async function startTestApp(options: {
     requireInternalKey: (_req, _res, next) => next(),
     authorizeProjectsScope: async () =>
       options.scopeOk === false
-        ? { ok: false, reason: options.scopeReason ?? 'missing scope projects.platform.manage' }
-        : { ok: true },
+        ? { ok: false, reason: options.scopeReason ?? 'forbidden' }
+        : { ok: true, principal: fakePrincipal() },
     createRouter: () => express.Router({ mergeParams: true }),
-    requireModules: (...modules) => (_req, res, next) => {
+    requireModules: (...modules) => async (_req, res, next) => {
       if (options.moduleEnabled === false) {
         res.status(403).json({
           data: null,
@@ -648,7 +651,7 @@ describe('indexDeliveryLibraryToProjects', () => {
   })
 })
 
-describe('createDeliveryLibraryApiRouter', () => {
+describe('createDeliveryLibraryRouter', () => {
   it('enforces module gate and permission scope for every role', async () => {
     const disabled = await startTestApp({ moduleEnabled: false })
     try {
@@ -698,56 +701,65 @@ describe('createDeliveryLibraryApiRouter', () => {
     }
   })
 
-  it('keeps the service credential over forwarded request headers', async () => {
-    const seen: Record<string, string>[] = []
+  it('exchanges the configured Projects credential and isolates it from caller headers', async () => {
+    vi.stubEnv('LOCAL_SERVICE_KEY', 'configured-service-key-for-this-test')
+    const fetchHost = vi.fn<typeof fetch>(async (url, init) => {
+      const headers = new Headers(init?.headers)
+      expect(init?.redirect).toBe('manual')
+      expect(headers.get('authorization')).toBeNull()
+      expect(headers.get('x-projects-actor-permissions')).toBeNull()
+      expect(headers.get('x-actor-session-token')).toBeNull()
+      if (new URL(String(url)).pathname === '/service-tokens') {
+        expect(headers.get(API_KEY_HEADER)).toBe('configured-service-key-for-this-test')
+        return Response.json({ data: {
+          object: 'service-token', accessToken: 'exchanged-token', tokenType: 'Bearer',
+          expiresIn: 300, expiresAt: Math.floor(Date.now() / 1000) + 300,
+          audience: 'projects', scopes: ['projects.platform.manage'], organizationId: null,
+        }, error: null })
+      }
+      expect(headers.get(API_KEY_HEADER)).toBeNull()
+      expect(headers.get(SERVICE_TOKEN_HEADER)).toBe('exchanged-token')
+      expect(headers.get('x-request-id')).toBe('req_1')
+      return Response.json({ data: {
+        object: 'list', data: [], has_more: false, total_count: 0, url: new URL(String(url)).pathname,
+      }, error: null })
+    })
     const srv = await startTestApp({
       moduleEnabled: true,
       scopeOk: true,
       deps: {
         apiBaseUrl: 'http://projects.test',
-        credential: {
-          async headersFor() {
-            return { data: { authorization: 'Bearer service' }, error: null }
-          },
-        } as never,
-        fetch: (async (_url: unknown, init?: RequestInit) => {
-          seen.push(Object.fromEntries(new Headers(init?.headers).entries()))
-          return new Response(JSON.stringify({ data: { object: 'list', data: [], has_more: false }, error: null }), {
-            status: 200,
-            headers: { 'content-type': 'application/json' },
-          })
-        }) as typeof fetch,
+        fetch: fetchHost,
       },
     })
     try {
       generatorMocks.listProjectPinnedResources.mockImplementationOnce(async (clients: unknown, orgId: string, projectId: string) => {
-        await (clients as { resourcePins: { list(o: string, p: string): Promise<unknown> } }).resourcePins.list(orgId, projectId)
+        const result = await (clients as { resourcePins: { list(o: string, p: string): Promise<{ error: unknown }> } }).resourcePins.list(orgId, projectId)
+        if (result.error) throw result.error
         return { object: 'projects.delivery-library.project-pins', projectId, pinnedResources: [], pinIds: [] }
       })
-      await fetch(`${srv.baseUrl}/v1/organizations/org_1/x/delivery-library/projects/prj_1/pins`, {
+      const response = await fetch(`${srv.baseUrl}/v1/organizations/org_1/x/delivery-library/projects/prj_1/pins`, {
         headers: {
-          authorization: 'Bearer attacker',
-          'x-api-key': 'attacker',
+          authorization: 'Bearer caller',
+          [API_KEY_HEADER]: 'caller-key',
+          [SERVICE_TOKEN_HEADER]: 'caller-token',
+          'x-actor-session-token': 'unverified-session-token',
           'x-projects-actor-permissions': 'all',
           'x-request-id': 'req_1',
         },
       })
+      expect(response.status).toBe(200)
     } finally {
       await srv.close()
     }
-    expect(seen.length).toBeGreaterThan(0)
-    for (const headers of seen) {
-      expect(headers.authorization).toBe('Bearer service')
-      expect(headers['x-api-key']).toBeUndefined()
-      expect(headers['x-projects-actor-permissions']).toBeUndefined()
-    }
+    expect(fetchHost).toHaveBeenCalledTimes(2)
   })
 
   it('returns 401 projects/unauthorized when scope denial reports missing credentials', async () => {
     const unauthenticated = await startTestApp({
       moduleEnabled: true,
       scopeOk: false,
-      scopeReason: 'missing token',
+      scopeReason: 'unauthenticated',
     })
     try {
       const res = await fetch(

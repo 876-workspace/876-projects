@@ -5,6 +5,7 @@ import path from 'node:path'
 
 import express from 'express'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { fakePrincipal } from '../../../test/fake-service-auth.js'
 
 import {
   createDeliveryLibraryRouter,
@@ -86,9 +87,10 @@ async function start(options: {
   host?: boolean
   moduleEnabled?: boolean
   scopeOk?: boolean
-  scopeReason?: string
+  scopeReason?: 'forbidden' | 'unauthenticated'
   authRole?: string
   sessionOrgId?: string
+  sessionPermissions?: string[]
   billingMode?: 'full' | 'local-no-items' | 'none'
 } = {}) {
   const repo = libraryRepo()
@@ -103,10 +105,16 @@ async function start(options: {
         ? { createClient: () => ({}) }
         : billing.billing
   const app = express()
-  if (options.authRole || options.sessionOrgId) {
+  if (options.authRole || options.sessionOrgId || options.sessionPermissions) {
     app.use((_req, res, next) => {
       if (options.authRole) res.locals.projectsAuth = { role: options.authRole }
-      if (options.sessionOrgId) res.locals.session = { organizationId: options.sessionOrgId }
+      if (options.sessionOrgId || options.sessionPermissions) {
+        res.locals.session = {
+          userId: 'usr_1',
+          organizationId: options.sessionOrgId ?? 'org_a',
+          permissions: options.sessionPermissions ?? ['projects.view', 'projects.edit'],
+        }
+      }
       next()
     })
   }
@@ -114,10 +122,10 @@ async function start(options: {
     requireInternalKey: (_req, _res, next) => next(),
     authorizeProjectsScope: async () =>
       options.scopeOk === false
-        ? { ok: false, reason: options.scopeReason ?? 'insufficient_scope' }
-        : { ok: true },
+        ? { ok: false, reason: options.scopeReason ?? 'forbidden' }
+        : { ok: true, principal: fakePrincipal() },
     createRouter: () => express.Router({ mergeParams: true }),
-    requireModules: (...modules) => (_req, res, next) => {
+    requireModules: (...modules) => async (_req, res, next) => {
       if (options.moduleEnabled === false) {
         res.status(403).json({
           data: null,
@@ -291,12 +299,12 @@ describe('delivery catalog API', () => {
     expect(disabledRes.status).toBe(403)
     expect(disabledRes.body!.error!.code).toBe('projects/module-disabled')
 
-    const noScope = await start({ scopeOk: false, scopeReason: 'insufficient_scope' })
+    const noScope = await start({ scopeOk: false })
     const noScopeRes = await noScope.call('GET', '/offerings')
     expect(noScopeRes.status).toBe(403)
     expect(noScopeRes.body!.error!.code).toBe('projects/forbidden')
 
-    const unauth = await start({ scopeOk: false, scopeReason: 'missing_token' })
+    const unauth = await start({ scopeOk: false, scopeReason: 'unauthenticated' })
     const unauthRes = await unauth.call('GET', '/offerings')
     expect(unauthRes.status).toBe(401)
     expect(unauthRes.body!.error!.code).toBe('projects/unauthorized')
@@ -315,6 +323,14 @@ describe('delivery catalog API', () => {
     const mismatchedRes = await mismatched.call('GET', '/catalog')
     expect(mismatchedRes.status).toBe(403)
     expect(mismatchedRes.body!.error!.code).toBe('projects/forbidden')
+  })
+
+  it('requires the attested user to have edit access for writes', async () => {
+    const { call } = await start({ sessionPermissions: ['projects.view'] })
+    expect((await call('GET', '/catalog')).status).toBe(200)
+    const denied = await call('POST', '/sync', { dryRun: true })
+    expect(denied.status).toBe(403)
+    expect(denied.body?.error?.code).toBe('projects/forbidden')
   })
 
   it('gates upstream billing price and quote operations behind provider capability checks', async () => {

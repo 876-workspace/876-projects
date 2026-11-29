@@ -106,4 +106,4 @@ export type {
   PinnedLibraryResource,
   PinnedResourceKind,
   SyncLibraryResultDto,
-} from '../types.js'
+} from './types.js'

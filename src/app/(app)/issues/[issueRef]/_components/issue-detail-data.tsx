@@ -166,6 +166,7 @@ export async function IssueDetailData({
     })),
   }
   const editHref = `/issues/${issue.identifier}/edit`
+  const appOrigin = projectsWebOrigin(process.env)
   const agentBrief = formatAgentBrief({
     issue,
     comments: commentsResult.data?.data,
@@ -174,7 +175,7 @@ export async function IssueDetailData({
     doneStatusKeys: statesResult.data?.data
       .filter((state) => state.category === 'completed')
       .map((state) => state.key),
-    appOrigin: projectsWebOrigin(process.env),
+    appOrigin,
     externalWorkItems: issue.externalWorkItems,
   })
 

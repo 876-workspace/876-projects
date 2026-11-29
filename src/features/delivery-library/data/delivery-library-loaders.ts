@@ -35,7 +35,7 @@ export type DeliveryLibraryEngagementOption = {
   status?: string
 }
 
-type OptionalCustomersExtensions = {
+type PickerClients = {
   customers?: {
     list(
       organizationId: string,
@@ -52,18 +52,9 @@ type OptionalCustomersExtensions = {
   }
 }
 
-/**
- * Structural client for Delivery Library web loaders and server actions.
- * Extends `HostedWebClient` locally without modifying `web/data/context.ts`.
- */
-export type DeliveryLibraryWebClient = Partial<HostedWebClient> &
-  OptionalCustomersExtensions & {
-    deliveryLibrary?: DeliveryLibraryResourceClient
-    extensions?: Partial<HostedWebClient['extensions']> &
-      OptionalCustomersExtensions & {
-        deliveryLibrary?: DeliveryLibraryResourceClient
-      }
-  }
+export type DeliveryLibraryWebClient = PickerClients & {
+  deliveryLibrary?: DeliveryLibraryResourceClient
+}
 
 export type DeliveryLibraryWebContext = Omit<HostedWebContext, 'client'> & {
   client: HostedWebClient | DeliveryLibraryWebClient
@@ -76,12 +67,7 @@ export type DeliveryLibraryLoaded<T> =
 export function getDeliveryLibraryClient(
   client: HostedWebClient | DeliveryLibraryWebClient
 ): DeliveryLibraryResourceClient | null {
-  const candidate = client as DeliveryLibraryWebClient
-  return (
-    candidate.deliveryLibrary ??
-    candidate.extensions?.deliveryLibrary ??
-    null
-  )
+  return client.deliveryLibrary ?? null
 }
 
 function failDeliveryLibrary(error: unknown): DeliveryLibraryLoaded<never> {
@@ -219,11 +205,7 @@ export async function loadPickerClientOptions(
     return { customersEnabled: false, customers: [], engagements: [] }
   }
 
-  const candidate = ctx.client as DeliveryLibraryWebClient
-  const customersClient =
-    candidate.customers ?? candidate.extensions?.customers
-  const engagementsClient =
-    candidate.engagements ?? candidate.extensions?.engagements
+  const { customers: customersClient, engagements: engagementsClient } = ctx.client
   if (!customersClient && !engagementsClient) {
     return { customersEnabled: false, customers: [], engagements: [] }
   }

@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 
 import { createGenerationService } from '../catalog/generation.js'
 import { seedCatalog, type CatalogSeedStore } from '../catalog/seed.js'
@@ -185,13 +185,53 @@ describe('price links and resolved prices', () => {
 })
 
 describe('generation from a selection', () => {
-  async function priced() {
-    const ctx = await setup()
+  async function priced(options?: Parameters<typeof setup>[0]) {
+    const ctx = await setup(options)
     await ctx.catalog.addPriceLink('org_a', ctx.menu.id, { billingItemId: 'itm_menu', pricing: 'fixed', unitLabel: null })
     await ctx.catalog.addPriceLink('org_a', ctx.reservations.id, { billingItemId: 'itm_res', pricing: 'fixed', unitLabel: null })
     await ctx.catalog.addPriceLink('org_a', ctx.preorder.id, { billingItemId: 'itm_pre', pricing: 'fixed', unitLabel: null })
     return ctx
   }
+
+  it('links a newly generated project through the canonical engagements client', async () => {
+    const ctx = await priced({ engagements: { eng_1: { billingProjectId: 'bpr_1' } } })
+    const sdk = createFakeSdk()
+    const linkProject = vi.fn(async () => ({ data: {}, error: null }))
+    const selection = await ctx.catalog.createSelection('org_a', {
+      engagementId: 'eng_1', offeringId: ctx.restaurant.id, capabilities: [],
+    })
+
+    const result = await ctx.generation.generate('org_a', selection.id, {
+      ...sdk.clients, extensions: undefined, engagements: { linkProject },
+    }, { projectName: 'Restaurant delivery' })
+
+    expect(sdk.state.projects).toEqual([{ id: result.selection.projectId, name: 'Restaurant delivery' }])
+    expect(linkProject).toHaveBeenCalledWith('org_a', 'eng_1', {
+      projectId: result.selection.projectId, role: 'primary',
+    })
+  })
+
+  it('checks project access before materializing a selection or returning a generated retry', async () => {
+    const ctx = await priced()
+    const sdk = createFakeSdk()
+    const selection = await ctx.catalog.createSelection('org_a', {
+      engagementId: 'eng_1', offeringId: ctx.restaurant.id, capabilities: [],
+    })
+    const denied = new Error('Project access denied')
+    const authorize = vi.fn().mockRejectedValue(denied)
+
+    await expect(ctx.generation.generate('org_a', selection.id, sdk.clients, {}, authorize)).rejects.toBe(denied)
+    expect(authorize).toHaveBeenCalledWith('prj_1')
+    expect(sdk.state.goals).toHaveLength(0)
+    expect(ctx.billing.quoteCalls).toHaveLength(0)
+    expect((await ctx.catalog.getSelection('org_a', selection.id)).status).toBe('selected')
+
+    await ctx.generation.generate('org_a', selection.id, sdk.clients, {})
+    authorize.mockClear()
+    await expect(ctx.generation.generate('org_a', selection.id, sdk.clients, {}, authorize)).rejects.toBe(denied)
+    expect(authorize).toHaveBeenCalledWith('prj_1')
+    expect(ctx.billing.quoteCalls).toHaveLength(1)
+  })
 
   it('creates requirements, a baseline draft and a quote draft whose lines equal the price links', async () => {
     const ctx = await priced()

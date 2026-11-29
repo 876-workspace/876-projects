@@ -1,12 +1,15 @@
 import express from 'express'
 import request from 'supertest'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { buildRoutes } from '../../../http/routes.js'
+import { setServiceAuthenticatorForTests } from '../../../http/scoped-auth.js'
+import { resolveModuleEntitlements } from '../../../platform/module-entitlements.js'
+import { createFakeServiceAuthenticator, fakePrincipal } from '../../../test/fake-service-auth.js'
 
 // Contract for the canonical mount in http/routes.ts: every Delivery Library
 // path refuses a caller without credentials before it reaches the module gate,
 // a service, the library checkout or the database.
-describe('Delivery Library mount denies unauthenticated callers', () => {
+describe('Delivery Library mount', () => {
   const app = express()
   app.use(buildRoutes())
 
@@ -37,4 +40,24 @@ describe('Delivery Library mount denies unauthenticated callers', () => {
       expect(response.status).toBe(401)
     }
   )
+
+  it('rejects insufficient scope and organization-bound credentials', async () => {
+    setServiceAuthenticatorForTests(createFakeServiceAuthenticator({
+      'read-only': fakePrincipal({ scopes: ['projects.platform.read'] }),
+      'org-bound': fakePrincipal({ organizationId: 'org_2', scopes: ['projects.platform.manage'] }),
+    }))
+
+    for (const token of ['read-only', 'org-bound']) {
+      const response = await request(app).post(`${api}/sync`).set('x-876-service-token', token)
+      expect(response.status).toBe(403)
+      expect(response.body.error.code).toBe('projects/forbidden')
+    }
+  })
+
+  it('rejects an authorized service when Delivery Library is disabled', async () => {
+    vi.mocked(resolveModuleEntitlements).mockResolvedValueOnce([])
+    const response = await request(app).post(`${api}/sync`).set('x-876-service-token', 'scoped-test-token')
+    expect(response.status).toBe(403)
+    expect(response.body.error.code).toBe('projects/forbidden')
+  })
 })

@@ -1,6 +1,5 @@
 import type { ReactNode } from 'react'
 import type { HostedPageProps } from '@/app-host/extension-types'
-import { resolveActionClient } from '../data/action-client'
 import type { HostedWebClient } from '../data/context'
 import {
   addPriceLink,
@@ -31,7 +30,7 @@ import {
   loadSelection,
   loadSelectionPreview,
 } from '../data/delivery-library-loaders'
-import { type ActionIds, finishAction, runPageAction } from '../data/finish'
+import { type ActionIds, runPageAction } from '../data/finish'
 import { LoadError } from '../data/notice'
 import { firstParam, withQuery } from '../data/period'
 import { LibraryCatalogView } from '../catalog-view'
@@ -68,7 +67,6 @@ function idsFrom(props: DeliveryLibraryOrgPageProps): ActionIds {
   return {
     organizationId: props.organizationId,
     userId: props.userId,
-    actorMembershipId: props.actorMembershipId,
   }
 }
 
@@ -162,70 +160,40 @@ function makeSyncLibraryAction(ids: ActionIds): FormAction {
   return async function syncLibraryAction(formData: FormData) {
     'use server'
     const channel = text(formData, 'channel') === 'canary' ? 'canary' : 'stable'
-    const client = await resolveActionClient()
-    if (!client) {
-      return finishAction(
-        {
-          ok: false,
-          message:
-            'Changes are not available: the host has not provided an action client.',
-        },
-        deliveryLibraryHref()
-      )
-    }
-    const res = await syncDeliveryLibrary({ ...ids, client }, { channel })
-    if (!res.ok) return finishAction(res, deliveryLibraryHref())
-    return finishAction(
-      { ok: true },
-      withQuery(deliveryLibraryHref(), { synced: '1', channel })
-    )
+    return runPageAction(ids, deliveryLibraryHref(), async (ctx) => {
+      const result = await syncDeliveryLibrary(ctx, { channel })
+      return result.ok
+        ? { ok: true, href: withQuery(deliveryLibraryHref(), { synced: '1', channel }) }
+        : result
+    })
   }
 }
 
 function makeSeedCatalogAction(ids: ActionIds): FormAction {
   return async function seedCatalogAction() {
     'use server'
-    const client = await resolveActionClient()
-    if (!client) {
-      return finishAction(
-        {
-          ok: false,
-          message:
-            'Changes are not available: the host has not provided an action client.',
-        },
-        deliveryLibraryHref()
-      )
-    }
-    const res = await seedCatalog({ ...ids, client })
-    if (!res.ok) return finishAction(res, deliveryLibraryHref())
-    return finishAction({ ok: true }, withQuery(deliveryLibraryHref(), { seeded: '1' }))
+    return runPageAction(ids, deliveryLibraryHref(), async (ctx) => {
+      const result = await seedCatalog(ctx)
+      return result.ok
+        ? { ok: true, href: withQuery(deliveryLibraryHref(), { seeded: '1' }) }
+        : result
+    })
   }
 }
 
 function makeCreateOfferingAction(ids: ActionIds): FormAction {
   return async function createOfferingAction(formData: FormData) {
     'use server'
-    const client = await resolveActionClient()
-    if (!client) {
-      return finishAction(
-        {
-          ok: false,
-          message:
-            'Changes are not available: the host has not provided an action client.',
-        },
-        deliveryLibraryHref()
-      )
-    }
-    const res = await createOffering(
-      { ...ids, client },
-      {
+    return runPageAction(ids, deliveryLibraryHref(), async (ctx) => {
+      const result = await createOffering(ctx, {
         name: text(formData, 'name'),
         kind: text(formData, 'kind') || 'website',
         description: text(formData, 'description'),
-      }
-    )
-    if (!res.ok) return finishAction(res, deliveryLibraryHref())
-    return finishAction({ ok: true }, deliveryLibraryOfferingHref(res.data.id))
+      })
+      return result.ok
+        ? { ok: true, href: deliveryLibraryOfferingHref(result.data.id) }
+        : result
+    })
   }
 }
 
@@ -247,22 +215,10 @@ function makeUpdateOfferingAction(ids: ActionIds, offeringId: string): FormActio
 function makeDeleteOfferingAction(ids: ActionIds, offeringId: string): FormAction {
   return async function deleteOfferingAction() {
     'use server'
-    const client = await resolveActionClient()
-    if (!client) {
-      return finishAction(
-        {
-          ok: false,
-          message:
-            'Changes are not available: the host has not provided an action client.',
-        },
-        deliveryLibraryOfferingHref(offeringId)
-      )
-    }
-    const res = await deleteOffering({ ...ids, client }, offeringId)
-    return finishAction(
-      res,
-      res.ok ? deliveryLibraryHref() : deliveryLibraryOfferingHref(offeringId)
-    )
+    return runPageAction(ids, deliveryLibraryOfferingHref(offeringId), async (ctx) => {
+      const result = await deleteOffering(ctx, offeringId)
+      return result.ok ? { ok: true, href: deliveryLibraryHref() } : result
+    })
   }
 }
 
@@ -344,20 +300,12 @@ function makeCreateSelectionAction(ids: ActionIds): FormAction {
       caps: formData.getAll('cap').filter((entry): entry is string => typeof entry === 'string'),
       qty: (id) => text(formData, `qty_${id}`) || undefined,
     })
-    const client = await resolveActionClient()
-    if (!client) {
-      return finishAction(
-        {
-          ok: false,
-          message:
-            'Changes are not available: the host has not provided an action client.',
-        },
-        returnHref
-      )
-    }
-    const res = await createSelection({ ...ids, client }, { engagementId, offeringId, picks })
-    if (!res.ok) return finishAction(res, returnHref)
-    return finishAction({ ok: true }, deliveryLibrarySelectionHref(res.data.id))
+    return runPageAction(ids, returnHref, async (ctx) => {
+      const result = await createSelection(ctx, { engagementId, offeringId, picks })
+      return result.ok
+        ? { ok: true, href: deliveryLibrarySelectionHref(result.data.id) }
+        : result
+    })
   }
 }
 

@@ -8,7 +8,6 @@ import type {
 } from '../../customers/baselines.schemas.js'
 
 import {
-  DeliveryLibraryGenerationError,
   buildExternalPinTitle,
   buildExternalPinUrl,
   clipText,
@@ -285,10 +284,10 @@ export function createGenerationService(deps: GenerationDeps) {
     if (linked) return linked.projectId
     const engagementsClient = clients.engagements ?? clients.extensions?.engagements
     if (!engagementsClient) {
-      throw new DeliveryLibraryGenerationError(
+      throw new CatalogError(
+        503,
         'projects/delivery-library-host-unavailable',
-        'Engagements client is required to link a new project to the engagement.',
-        503
+        'Engagements client is required to link a new project to the engagement.'
       )
     }
     const project = unwrapSdkResult(
@@ -339,11 +338,13 @@ export function createGenerationService(deps: GenerationDeps) {
       organizationId: string,
       selectionId: string,
       clients: GenerationClients,
-      input: GenerateSelectionInput
+      input: GenerateSelectionInput,
+      authorizeProjectWrite?: (projectId: string) => Promise<void>
     ): Promise<GenerationResultDto> {
       const tenantId = await deps.catalog.tenantIdFor(organizationId)
       const selection = await deps.catalog.getSelection(organizationId, selectionId)
       if (selection.status === 'generated') {
+        if (selection.projectId) await authorizeProjectWrite?.(selection.projectId)
         return { object: 'projects.delivery-library.generation', mode: selection.changeOrderId ? 'change-order' : 'initial', alreadyGenerated: true, selection, counts: countsOf(selection) }
       }
       if (selection.status === 'superseded') {
@@ -352,6 +353,7 @@ export function createGenerationService(deps: GenerationDeps) {
       if (!(await claim(tenantId, selection))) {
         const current = await deps.catalog.getSelection(organizationId, selectionId)
         if (current.status === 'generated') {
+          if (current.projectId) await authorizeProjectWrite?.(current.projectId)
           return { object: 'projects.delivery-library.generation', mode: current.changeOrderId ? 'change-order' : 'initial', alreadyGenerated: true, selection: current, counts: countsOf(current) }
         }
         throw conflict('This selection is already being generated.', 'projects/delivery-library-generation-in-progress')
@@ -359,7 +361,7 @@ export function createGenerationService(deps: GenerationDeps) {
       try {
         // Re-read under the lock: progress checkpointed by an earlier attempt is reused.
         const locked = await deps.catalog.getSelection(organizationId, selectionId)
-        return await generateLocked(organizationId, tenantId, locked, clients, input)
+        return await generateLocked(organizationId, tenantId, locked, clients, input, authorizeProjectWrite)
       } catch (error) {
         await release(tenantId, selectionId)
         throw error
@@ -372,7 +374,8 @@ export function createGenerationService(deps: GenerationDeps) {
     tenantId: string,
     initial: SelectionDto,
     clients: GenerationClients,
-    input: GenerateSelectionInput
+    input: GenerateSelectionInput,
+    authorizeProjectWrite?: (projectId: string) => Promise<void>
   ): Promise<GenerationResultDto> {
       let selection = initial
       const priorRow = await db().engagementSelection.findFirst({
@@ -412,6 +415,7 @@ export function createGenerationService(deps: GenerationDeps) {
       const addedIds = new Set(toBuild.map((item) => item.id))
 
       const projectId = prior?.projectId ?? selection.projectId ?? (await resolveProject(organizationId, clients, engagement, input))
+      await authorizeProjectWrite?.(projectId)
 
       // Stage 1: Goals, Issues and acceptance criteria (checkpointed).
       let generated = await materialize({

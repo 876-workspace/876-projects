@@ -3,7 +3,7 @@ import { createProjectsClient } from './client.js'
 import { testCredential } from './test-credential.js'
 
 describe('Delivery Library SDK routes', () => {
-  it('calls organization-scoped catalog and selection routes with service credentials', async () => {
+  it('calls organization-scoped catalog and pin routes with service credentials', async () => {
     const fetch = vi
       .fn<typeof globalThis.fetch>()
       .mockResolvedValueOnce(
@@ -59,6 +59,28 @@ describe('Delivery Library SDK routes', () => {
     expect(String(fetch.mock.calls[1]![0])).toBe(
       'https://projects.test/v1/organizations/org_1/x/delivery-library/projects/proj_1/pins'
     )
+  })
+
+  it('posts a pinned guidance sync to the organization Delivery Library route', async () => {
+    const pin = 'a'.repeat(40)
+    const input = { channel: 'canary', dryRun: true, commitShaPin: pin } as const
+    const sync = {
+      object: 'delivery-library-sync', organizationId: 'org_1', repositoryId: 'delivery-library',
+      headCommitSha: pin, channel: 'canary', dryRun: true, guidanceAvailable: true,
+      guidance: [], counts: { guidanceCreated: 0, guidanceUpdated: 0, guidanceUnchanged: 0 },
+    }
+    const fetch = vi.fn<typeof globalThis.fetch>().mockResolvedValue(
+      Response.json({ data: sync, error: null })
+    )
+    const client = createProjectsClient({
+      baseUrl: 'https://projects.test', credential: testCredential().credential, fetch,
+    })
+
+    expect(await client.deliveryLibrary.syncLibrary('org_1', input)).toEqual({ data: sync, error: null })
+    const [url, request] = fetch.mock.calls[0]!
+    expect(String(url)).toBe('https://projects.test/v1/organizations/org_1/x/delivery-library/sync')
+    expect(request?.method).toBe('POST')
+    expect(JSON.parse(String(request?.body))).toEqual(input)
   })
 
   it('preserves denied access and billing capability errors without throwing', async () => {

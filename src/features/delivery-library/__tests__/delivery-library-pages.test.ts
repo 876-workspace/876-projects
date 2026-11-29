@@ -36,11 +36,11 @@ import {
 } from '../index'
 
 const actionClientState = vi.hoisted(() => ({
-  resolver: null as null | (() => Promise<DeliveryLibraryWebClient>),
+  resolver: null as null | ((organizationId: string, userId: string) => Promise<DeliveryLibraryWebClient | null>),
 }))
 
 function registerHostedActionClient(
-  resolver: null | (() => Promise<DeliveryLibraryWebClient>)
+  resolver: typeof actionClientState.resolver
 ) {
   actionClientState.resolver = resolver
 }
@@ -52,8 +52,8 @@ vi.mock('../data/action-client', () => ({
   },
   resolveActionClient: async (organizationId: string, userId: string) => {
     if (!actionClientState.resolver) return null
-    const client = await actionClientState.resolver()
-    return { client, organizationId, userId }
+    const client = await actionClientState.resolver(organizationId, userId)
+    return client ? { client, organizationId, userId } : null
   },
 }))
 
@@ -333,10 +333,6 @@ function makeClient(
   const client = {
     deliveryLibrary,
     ...(engagementsClient ? { engagements: engagementsClient } : {}),
-    extensions: {
-      deliveryLibrary,
-      ...(engagementsClient ? { engagements: engagementsClient } : {}),
-    },
   } as unknown as DeliveryLibraryWebClient
   return { client, deliveryLibrary: deliveryLibrary as unknown as Record<string, ReturnType<typeof vi.fn>> }
 }
@@ -431,6 +427,19 @@ describe('module and permission states', () => {
 })
 
 describe('catalog page', () => {
+  it('rechecks the account and organization before a catalog write', async () => {
+    const { client, deliveryLibrary } = makeClient()
+    const resolveClient = vi.fn(async () => null)
+    registerHostedActionClient(resolveClient)
+    const tree = await DeliveryLibraryOrgPage(props(client))
+
+    await (await submit(tree, 'create-offering-form', { name: 'Gym site' })).toThrow(
+      /Your\+account\+or\+organization\+changed/
+    )
+    expect(resolveClient).toHaveBeenCalledWith('org_1', 'usr_1')
+    expect(deliveryLibrary.createOffering).not.toHaveBeenCalled()
+  })
+
   it('shows offerings with Billing-resolved prices, per-unit labels and unpriced capabilities', async () => {
     const { client } = makeClient()
     const tree = await DeliveryLibraryOrgPage(props(client, { enabledModules: ['delivery-library'] }))

@@ -98,6 +98,9 @@ export const projects = {
   get deliverables() {
     return getServiceClient().deliverables
   },
+  get deliveryLibrary() {
+    return getServiceClient().deliveryLibrary
+  },
   get documentRegister() {
     return getServiceClient().documentRegister
   },

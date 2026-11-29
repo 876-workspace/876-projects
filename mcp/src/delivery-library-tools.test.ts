@@ -117,4 +117,20 @@ describe('deliveryLibraryToolPack', () => {
     expect(bad.content[0]!.text).toContain('Invalid arguments')
     expect(deliveryLibrary.listResources).not.toHaveBeenCalled()
   })
+
+  it('binds selection generation to the configured organization', async () => {
+    const { handlers, deliveryLibrary } = setupPack()
+    const generation = {
+      selection: { id: 'esl_1' }, mode: 'initial', alreadyGenerated: false,
+      counts: { goals: 1, issues: 2, acceptanceCriteria: 2, resourcePins: 1 },
+    }
+    deliveryLibrary.generateSelection.mockResolvedValue({ data: generation, error: null })
+    const generate = handlers.get('delivery_library.generate_selection')!
+
+    expect((await generate({ selectionId: 'esl_1', organizationId: 'org_other' })).isError).toBe(true)
+    expect(deliveryLibrary.generateSelection).not.toHaveBeenCalled()
+    const response = await generate({ selectionId: 'esl_1', projectId: 'prj_1' })
+    expect(deliveryLibrary.generateSelection).toHaveBeenCalledWith('org_1', 'esl_1', { projectId: 'prj_1' })
+    expect(response.structuredContent).toEqual({ generation })
+  })
 })

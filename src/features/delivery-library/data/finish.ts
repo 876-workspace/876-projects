@@ -1,10 +1,10 @@
 import { revalidatePath } from 'next/cache'
 import { redirect } from 'next/navigation'
 import { resolveActionClient } from './action-client'
-import type { HostedWebContext } from './context'
+import type { DeliveryLibraryWebContext } from './delivery-library-loaders'
 import { withQuery } from './period'
 
-export type ActionResult = { ok: true } | { ok: false; message: string }
+export type ActionResult = { ok: true; href?: string } | { ok: false; message: string }
 
 /**
  * Ends an inline server action: revalidates the page and redirects back to
@@ -21,8 +21,8 @@ export function finishAction(result: ActionResult, returnHref: string): never {
 
 /** The primitive ids an inline server action may capture (never the client). */
 export type ActionIds = Pick<
-  HostedWebContext,
-  'organizationId' | 'userId' | 'actorMembershipId'
+  DeliveryLibraryWebContext,
+  'organizationId' | 'userId'
 >
 
 /**
@@ -32,7 +32,7 @@ export type ActionIds = Pick<
 export async function runPageAction(
   ids: ActionIds,
   returnHref: string,
-  body: (ctx: HostedWebContext) => Promise<ActionResult>
+  body: (ctx: DeliveryLibraryWebContext) => Promise<ActionResult>
 ): Promise<never> {
   const context = await resolveActionClient(ids.organizationId, ids.userId)
   const result: ActionResult = context
@@ -42,5 +42,5 @@ export async function runPageAction(
         message:
           'Your account or organization changed. Reload the page and try again.',
       }
-  return finishAction(result, returnHref)
+  return finishAction(result, result.ok ? result.href ?? returnHref : returnHref)
 }

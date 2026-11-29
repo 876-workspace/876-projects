@@ -2,13 +2,24 @@ import express, { type NextFunction, type Request, type RequestHandler, type Res
 import { ZodError } from 'zod'
 
 import { createProjectsOperatorClient } from '@876/projects/operator'
-import type { ExtensionRouterHelpers } from '../../extensions/types.js'
+import { createProjectsServiceCredential } from '@876/projects/service'
+import { providerSelections } from '../../configuration/providers.js'
 import { prisma as defaultPrisma } from '../../db/index.js'
+import type { ExtensionRouterHelpers } from '../../extensions/types.js'
+import { ACTOR_SESSION_TOKEN_HEADER } from '../../http/person-attestation.js'
+import { getSessionPrincipal } from '../../http/session-auth.js'
+import { providers } from '../../providers/index.js'
 import { createBaselinesService } from '../customers/baselines.service.js'
 import { createCustomersService } from '../customers/customers.service.js'
+import {
+  isPlainService,
+  requireProjectAccess,
+  resolveProjectActor,
+  resolveProjectScope,
+} from '../software/index.js'
 
 import type { CatalogBilling } from './catalog/billing.js'
-import { CatalogError } from './catalog/errors.js'
+import { CatalogError, fromServiceError } from './catalog/errors.js'
 import {
   createGenerationService,
   type GenerationDeps,
@@ -83,15 +94,21 @@ export type DeliveryLibraryApiDependencies = {
   aiDiscoveryRunner?: DiscoveryAiRunner
   /** Billing client the catalog reads prices from and drafts quotes through. */
   billing?: CatalogBilling
-  /** Delivery catalog database client; defaults to the package client. */
+  /** Delivery catalog database client; defaults to the Projects client. */
   prisma?: () => CatalogPrisma
   /** Overrides for the Customers services generation delegates to (tests). */
   engagements?: CatalogEngagements
   baselines?: GenerationDeps['baselines']
 }
 
-/** Only correlation headers cross to the Projects API; credentials and actor identity never do. */
 const FORWARDABLE_HEADER_NAMES = ['x-request-id', 'traceparent', 'tracestate'] as const
+const ACTOR_HEADERS = [
+  'x-actor-membership-id',
+  'x-actor-user-id',
+  'x-876-agent-session',
+  'x-issue-actor-type',
+  'x-issue-actor-id',
+] as const
 
 type ApiErrorPayload = {
   code: string
@@ -122,56 +139,70 @@ function sendList<T>(res: Response, items: T[], url: string): void {
   })
 }
 
-function extractForwardedHeaders(req: Request): Record<string, string> {
+function extractForwardedHeaders(
+  req: Request,
+  res: Response,
+): Record<string, string> {
   const headers: Record<string, string> = {}
   for (const name of FORWARDABLE_HEADER_NAMES) {
-    const raw = req.headers[name]
-    if (typeof raw === 'string' && raw.trim().length > 0) {
-      headers[name] = raw.trim()
-    } else if (Array.isArray(raw) && raw[0] && raw[0].trim().length > 0) {
-      headers[name] = raw[0].trim()
+    const value = req.header(name)?.trim()
+    if (value) headers[name] = value
+  }
+  // Preserve the actor so the owning routes apply their normal project checks.
+  // The configured credential authenticates the downstream service call.
+  if (res.locals.projectsAuth?.role === 'service') {
+    for (const name of ACTOR_HEADERS) {
+      const value = req.header(name)?.trim()
+      if (value) headers[name] = value
     }
+    const sessionToken = req.header(ACTOR_SESSION_TOKEN_HEADER)?.trim()
+    if (sessionToken && getSessionPrincipal(res))
+      headers[ACTOR_SESSION_TOKEN_HEADER] = sessionToken
   }
   return headers
 }
 
 function createDefaultProjectsClientFactory(
   deps: DeliveryLibraryApiDependencies,
-): (req: Request) => DeliveryLibraryHostClients | null {
-  return (req) => {
+): (req: Request, res: Response) => DeliveryLibraryHostClients | null {
+  let configuredCredential: OperatorServiceCredential | undefined
+  return (req, res) => {
     const baseUrl = (deps.apiBaseUrl ?? process.env.PROJECTS_API_URL ?? '').trim()
-    if (!baseUrl) {
-      return null
-    }
+    if (!URL.canParse(baseUrl)) return null
 
-    const forwarded = extractForwardedHeaders(req)
-    const baseCredential = deps.credential
+    const url = new URL(baseUrl)
+    if (!['http:', 'https:'].includes(url.protocol) || url.username || url.password) return null
+
+    const localKey = process.env.LOCAL_SERVICE_KEY?.trim()
+    const baseCredential = deps.credential ?? (configuredCredential ??=
+      providerSelections().identity === '876'
+        ? providers.identity.serviceCredential()
+        : localKey
+          ? createProjectsServiceCredential({
+              secretKey: localKey,
+              baseUrl,
+              fetch: deps.fetch,
+            })
+          : undefined)
+    if (!baseCredential) return null
+
+    const forwarded = extractForwardedHeaders(req, res)
     const credential: OperatorServiceCredential = {
-      async headersFor(
-        audience: Parameters<OperatorServiceCredential['headersFor']>[0],
-        options: Parameters<OperatorServiceCredential['headersFor']>[1],
-      ) {
-        if (baseCredential) {
-          const baseResult = await baseCredential.headersFor(audience, options)
-          if (baseResult.error !== null) {
-            return baseResult
-          }
-          return {
-            data: { ...forwarded, ...baseResult.data },
-            error: null,
-          }
-        }
-        return { data: forwarded, error: null }
+      async headersFor(audience, options) {
+        const result = await baseCredential.headersFor(audience, options)
+        return result.error === null
+          ? { data: { ...forwarded, ...result.data }, error: null }
+          : result
       },
     }
 
-    const requestId = forwarded['x-request-id']
+    const fetch = deps.fetch ?? globalThis.fetch
     return createProjectsOperatorClient({
       baseUrl,
       credential,
-      fetch: deps.fetch,
-      requestId,
-    }) as unknown as DeliveryLibraryHostClients
+      fetch: (input, init) => fetch(input, { ...init, redirect: 'manual' }),
+      requestId: forwarded['x-request-id'],
+    })
   }
 }
 
@@ -220,6 +251,17 @@ function requireManageScope(helpers: DeliveryLibraryRouterHelpers): RequestHandl
         sendError(res, status, {
           code,
           message: decision.reason || 'Insufficient scope for delivery-library operation.',
+        })
+        return
+      }
+
+      const principal = getSessionPrincipal(res)
+      const permission =
+        req.method === 'GET' || req.method === 'HEAD' ? 'projects.view' : 'projects.edit'
+      if (principal && !principal.permissions.includes(permission)) {
+        sendError(res, 403, {
+          code: 'projects/forbidden',
+          message: 'Insufficient scope for delivery-library operation.',
         })
         return
       }
@@ -338,14 +380,14 @@ export function createDeliveryLibraryRouter(
 
   router.use(express.json())
 
-  const resolveHostClient = (req: Request): DeliveryLibraryHostClients | null => {
+  const resolveHostClient = (req: Request, res: Response): DeliveryLibraryHostClients | null => {
     if (deps.projectsClient) {
       return deps.projectsClient
     }
     if (deps.projectsClientFactory) {
       return deps.projectsClientFactory(req) ?? null
     }
-    return defaultFactory(req)
+    return defaultFactory(req, res)
   }
 
   const loadWithOptionalPin = (commitShaPin?: string) =>
@@ -537,7 +579,7 @@ export function createDeliveryLibraryRouter(
     const { organizationId } = organizationIdParamSchema.parse(req.params)
     const { id } = idParamSchema.parse(req.params)
     const body = generateSelectionSchema.parse(req.body ?? {})
-    const hostClient = resolveHostClient(req)
+    const hostClient = resolveHostClient(req, res)
     if (!hostClient) {
       sendError(res, 503, {
         code: 'projects/delivery-library-host-unavailable',
@@ -546,7 +588,18 @@ export function createDeliveryLibraryRouter(
       })
       return
     }
-    const result = await catalogServices().generation.generate(organizationId, id, hostClient as GenerationClients, body)
+    const actor = await resolveProjectActor(req, res)
+    const result = await catalogServices().generation.generate(
+      organizationId,
+      id,
+      hostClient as GenerationClients,
+      body,
+      async (projectId) => {
+        if (isPlainService(actor)) return
+        const resolved = await resolveProjectScope(organizationId, projectId, actor, 'write')
+        if (resolved.error) throw fromServiceError(resolved.error)
+      },
+    )
     sendItem(res, result.alreadyGenerated ? 200 : 201, result)
   }))
 
@@ -562,7 +615,7 @@ export function createDeliveryLibraryRouter(
     const { organizationId } = organizationIdParamSchema.parse(req.params)
     const body = syncLibraryRequestBodySchema.parse(req.body ?? {})
     const dryRun = body.dryRun ?? false
-    const hostClient = resolveHostClient(req)
+    const hostClient = resolveHostClient(req, res)
     const guidanceAdmin = deps.guidanceAdmin ?? hostClient?.guidanceAdmin
 
     if (!guidanceAdmin && !dryRun) {
@@ -606,10 +659,10 @@ export function createDeliveryLibraryRouter(
     sendItem(res, 200, draft)
   }))
 
-  router.get('/projects/:projectId/pins', gate, requireScope, route(async (req, res) => {
+  router.get('/projects/:projectId/pins', gate, requireScope, requireProjectAccess('read'), route(async (req, res) => {
     const { organizationId } = organizationIdParamSchema.parse(req.params)
     const { projectId } = projectIdParamSchema.parse(req.params)
-    const hostClient = resolveHostClient(req)
+    const hostClient = resolveHostClient(req, res)
 
     if (!hostClient) {
       sendError(res, 503, {

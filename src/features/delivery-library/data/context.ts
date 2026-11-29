@@ -10,5 +10,5 @@ export type HostedWebContext = Pick<
 
 export type HostedWebClient = Pick<
   HostedProjectsClient,
-  'deliveryLibrary' | 'customers' | 'engagements' | 'extensions'
+  'deliveryLibrary' | 'customers' | 'engagements'
 >
