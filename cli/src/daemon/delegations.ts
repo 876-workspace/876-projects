@@ -72,6 +72,7 @@ import {
   type PreflightResult,
   type RunPreflightOptions,
 } from './preflight.js'
+import { headlessProfileEnv } from './root-sandbox.js'
 import {
   isRouteSuspended,
   ProfileResolutionError,
@@ -895,7 +896,7 @@ export async function startDelegation(
   const childEnv = buildChildEnv(
     nonInteractiveGitEnv(options.env ?? process.env),
     injection,
-    profile.env ?? {}
+    headlessProfileEnv(profile)
   )
   const activeEntry: ActiveDelegation = {
     profileName,
@@ -1000,7 +1001,7 @@ export async function startDelegation(
 
   const launchRuntime: LaunchTapRuntime = {
     ...(tapRuntime ?? {}),
-    profileEnv: profile.env ?? {},
+    profileEnv: headlessProfileEnv(profile),
     harnessVersion: preflight.harnessVersion ?? null,
   }
 

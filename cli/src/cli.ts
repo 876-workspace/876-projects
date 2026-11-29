@@ -530,7 +530,7 @@ export async function commandProfiles(
   if (!subcommand || subcommand === '--help' || subcommand === '-h') {
     out.log('Usage: eight76 profiles list [--json]')
     out.log(
-      '       eight76 profiles add <name> --harness <harness> --model <model> [--effort <effort>] [--account <account>] [--env K=V...] [--access standard|trusted] [--auth-check <cmd>]'
+      '       eight76 profiles add <name> --harness <harness> --model <model> [--effort <effort>] [--account <account>] [--env K=V...] [--access standard|trusted] [--auth-check <cmd>] [--root-sandbox|--no-root-sandbox]'
     )
     out.log('       eight76 profiles remove <name>')
     out.log('       eight76 profiles check [<name>] [--json]')
@@ -577,7 +577,7 @@ export async function commandProfiles(
     const name = rest[0] && !rest[0].startsWith('--') ? rest[0] : undefined
     if (!name) {
       out.log(
-        'Usage: eight76 profiles add <name> --harness <harness> --model <model> [--effort <effort>] [--account <account>] [--env K=V...] [--access standard|trusted] [--auth-check <cmd>]'
+        'Usage: eight76 profiles add <name> --harness <harness> --model <model> [--effort <effort>] [--account <account>] [--env K=V...] [--access standard|trusted] [--auth-check <cmd>] [--root-sandbox|--no-root-sandbox]'
       )
       return 1
     }
@@ -635,6 +635,11 @@ export async function commandProfiles(
       ...(account ? { account } : {}),
       ...(access === 'standard' || access === 'trusted' ? { access } : {}),
       ...(Object.keys(envEntries).length > 0 ? { env: envEntries } : {}),
+      ...(rest.includes('--root-sandbox')
+        ? { rootSandbox: true }
+        : rest.includes('--no-root-sandbox')
+          ? { rootSandbox: false }
+          : {}),
       ...(authCheck?.length ? { authCheck } : {}),
       ...(profileArgs ? { args: profileArgs } : {}),
       ...(minMemoryMbRaw ? { minMemoryMb: parseInt(minMemoryMbRaw, 10) } : {}),
@@ -713,6 +718,7 @@ export async function commandProfiles(
         profileName: name,
         cwd: checkCwd,
         env,
+        probeHeadlessLaunch: true,
       })
       if (isJson) {
         out.log(JSON.stringify(result, null, 2))
@@ -750,6 +756,7 @@ export async function commandProfiles(
         profileName: pName,
         cwd: checkCwd,
         env,
+        probeHeadlessLaunch: true,
       })
       results[pName] = res
       if (!res.ok) anyFailed = true

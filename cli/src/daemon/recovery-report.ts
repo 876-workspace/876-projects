@@ -6,6 +6,7 @@ import type { ExitClassification } from './classify.js'
 import { formatLeftoverProcessesNote } from './notices.js'
 import type { ExitRecord } from './state.js'
 import { redactSecrets } from './redact.js'
+import { ROOT_REFUSAL_PATTERN } from './root-sandbox.js'
 
 const OUTPUT_TAIL_LINES = 20
 
@@ -27,7 +28,30 @@ export type RecoveryInput = {
   writtenReport?: string | null
   /** Distinguishes quota exits when startup retries reuse the Execution. */
   quotaAttempt?: number
+  /** The worker never got going: its stderr tail and command are reported. */
+  startupFailure?: boolean
+  /** The command 876 launched; secrets are redacted before it is shown. */
+  launchCommand?: readonly string[] | null
 }
+
+const COMMAND_ARG_CHARS = 160
+
+/** The launch command on one line, long arguments (the prompt) shortened and secrets redacted. */
+export function formatLaunchCommand(command: readonly string[]): string {
+  return redactSecrets(
+    command
+      .map((arg) =>
+        arg.length > COMMAND_ARG_CHARS
+          ? `${arg.slice(0, COMMAND_ARG_CHARS)}... (${arg.length} chars)`
+          : arg
+      )
+      .map((arg) => (/\s/.test(arg) ? JSON.stringify(arg) : arg))
+      .join(' ')
+  )
+}
+
+const refusedAsRoot = (input: RecoveryInput) =>
+  Boolean(input.outputTail && ROOT_REFUSAL_PATTERN.test(input.outputTail))
 
 /** The most of a worker's written report a recovery report carries. */
 export const WRITTEN_REPORT_CHARS = 12_000
@@ -36,6 +60,8 @@ export const WRITTEN_REPORT_CHARS = 12_000
 export function causeText(input: RecoveryInput): string {
   const { endReason, modelError, endDetail } = input.classification
   const { exit } = input
+  if (refusedAsRoot(input))
+    return 'refused to start: --dangerously-skip-permissions cannot be used with root'
   if (modelError) {
     return endDetail ? `model error (${endDetail})` : 'model rejected by harness'
   }
@@ -63,6 +89,8 @@ export function causeText(input: RecoveryInput): string {
 
 function nextAction(input: RecoveryInput, hasChanges: boolean): string {
   const { classification } = input
+  if (refusedAsRoot(input))
+    return `Claude Code refuses --dangerously-skip-permissions as root. Set "rootSandbox": true on the ${input.harness} profile in ~/.876/profiles.json (IS_SANDBOX=1 reaches the worker), then re-delegate the same Brief.`
   if (classification.modelError)
     return `Choose a model ${input.harness} supports (${classification.endDetail ?? 'model rejected by harness'}) and re-delegate the same Brief.`
   if (classification.endReason === 'usage-limit')
@@ -143,6 +171,13 @@ export function buildRecoveryReport(
     '',
     '## Output (last lines, secrets redacted)',
     tail,
+    ...(input.startupFailure && input.launchCommand?.length
+      ? [
+          '',
+          '## Launch command (secrets redacted)',
+          formatLaunchCommand(input.launchCommand),
+        ]
+      : []),
     ...(input.writtenReport?.trim()
       ? [
           '',
