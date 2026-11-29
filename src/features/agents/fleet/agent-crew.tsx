@@ -72,10 +72,12 @@ function CrewMember({
           >
             {face.status}
           </span>
-          <span className="text-fg-muted tabular-nums">
-            {' · '}
-            {face.time}
-          </span>
+          {face.time ? (
+            <span className="text-fg-muted tabular-nums">
+              {' · '}
+              {face.time}
+            </span>
+          ) : null}
         </span>
       </p>
     </li>

@@ -338,6 +338,82 @@ describe('display standard (PROJ-214)', () => {
   const raw =
     "You've hit your usage limit. Upgrade to Pro (https://chatgpt.com/explore/pro), visit https://chatgpt.com/codex/settings/usage to purchase more credits or try again at 9:15 PM."
   const NOW = 1_800_000_000
+  const iso = (at: number) => new Date(at * 1000).toISOString()
+
+  const openTool = (
+    name = 'mcp__876-projects__projects_workflow',
+    openTurnStartedAt: string | null = iso(NOW - 300),
+    startedAt = iso(NOW - 120)
+  ): NonNullable<PresenceExecution['runtimeSummary']> => ({
+    source: 'transcript',
+    observerHealth: 'healthy',
+    endClass: null,
+    waiting: null,
+    currentTool: {
+      name,
+      category: null,
+      startedAt,
+    },
+    filesTouched: { count: 0, recent: [] },
+    tokens: null,
+    lastActivityAt: iso(NOW - 120),
+    openTurnStartedAt,
+  })
+
+  it.each([
+    'mcp__876-projects__projects_workflow',
+    'mcp__876_projects__projects_workflow',
+    '876-projects.projects_workflow',
+    'projects876.projects_workflow',
+  ])(
+    'replaces the working status and runtime for %s with one stuck tool status',
+    (name) => {
+      render(
+        <WorkerRow
+          execution={{ ...worker(1), runtimeSummary: openTool(name) }}
+          depth={1}
+          now={NOW}
+        />
+      )
+      expect(screen.getByTestId('row-face')).toHaveTextContent(
+        /^Stuck: waiting on projects_workflow for 2 min$/
+      )
+      expect(screen.queryByTestId('row-elapsed')).toBeNull()
+    }
+  )
+
+  it.each([
+    ['a shell command', { runtimeSummary: openTool('shell') }],
+    [
+      'another MCP server',
+      { runtimeSummary: openTool('github.projects_read') },
+    ],
+    ['a closed turn', { runtimeSummary: openTool(undefined, null) }],
+    ['an earlier turn', { runtimeSummary: openTool(undefined, iso(NOW - 90)) }],
+    [
+      'a tool with an invalid start timestamp',
+      { runtimeSummary: openTool(undefined, undefined, 'invalid') },
+    ],
+    [
+      'a tool with a future start timestamp',
+      { runtimeSummary: openTool(undefined, undefined, iso(NOW + 1)) },
+    ],
+    ['an ended session', { state: 'ended', live: false, finishedAt: NOW }],
+    ['a queued session', { queued: true }],
+  ] satisfies [string, Partial<PresenceExecution>][])(
+    'keeps %s off the stuck face',
+    (_, patch) => {
+      render(
+        <WorkerRow
+          execution={{ ...worker(1), runtimeSummary: openTool(), ...patch }}
+          depth={1}
+          now={NOW}
+        />
+      )
+      expect(screen.getByTestId('row-face')).not.toHaveTextContent('Stuck')
+    }
+  )
+
   const codex = (patch: Partial<PresenceExecution> = {}): PresenceExecution => ({
     ...worker(1),
     id: 'w-codex',

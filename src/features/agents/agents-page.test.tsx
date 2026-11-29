@@ -136,6 +136,65 @@ it('labels quiet and stalled sessions from server activity', () => {
   expect(screen.queryByText('No recent activity')).toBeNull()
   expect(screen.getByTestId('last-sync')).toHaveTextContent('Synced 1h ago')
 })
+
+it('shows a stuck Projects MCP call on the lead card until the call clears', () => {
+  const turnAt = Date.parse(session.startedAt) / 1000
+  const toolAt = turnAt + 120
+  const toolTime = new Date(toolAt * 1000).toISOString()
+  const runtimeSummary: NonNullable<AgentSession['runtimeSummary']> = {
+    source: 'stream',
+    observerHealth: 'healthy',
+    openTurnStartedAt: session.startedAt,
+    currentTool: {
+      name: '876.projects_read',
+      category: null,
+      startedAt: toolTime,
+    },
+    filesTouched: { count: 0, recent: [] },
+    tokens: null,
+    lastActivityAt: toolTime,
+    waiting: null,
+    endClass: null,
+  }
+  const current = { ...session, lastActivityAt: toolTime, runtimeSummary }
+  const onSelect = vi.fn()
+  const { rerender } = render(
+    <AgentSessionRow session={current} now={toolAt + 59} onSelect={onSelect} />
+  )
+  expect(screen.getByText('Working')).toBeInTheDocument()
+  rerender(
+    <AgentSessionRow session={current} now={toolAt + 60} onSelect={onSelect} />
+  )
+  expect(
+    screen.getByText('Stuck: waiting on projects_read for 1 min')
+  ).toBeInTheDocument()
+  expect(screen.queryByText('Working')).toBeNull()
+  expect(screen.queryByTestId('run-duration')).toBeNull()
+  expect(screen.queryByTestId('last-sync')).toBeNull()
+
+  rerender(
+    <AgentSessionRow session={current} now={toolAt + 120} onSelect={onSelect} />
+  )
+  expect(
+    screen.getByText('Stuck: waiting on projects_read for 2 min')
+  ).toBeInTheDocument()
+
+  rerender(
+    <AgentSessionRow
+      session={{
+        ...current,
+        runtimeSummary: { ...runtimeSummary, currentTool: null },
+      }}
+      now={toolAt + 121}
+      onSelect={onSelect}
+    />
+  )
+  expect(screen.queryByText(/^Stuck:/)).toBeNull()
+  expect(screen.getByText('Working')).toBeInTheDocument()
+  expect(screen.getByTestId('run-duration')).toBeInTheDocument()
+  expect(screen.getByTestId('last-sync')).toBeInTheDocument()
+})
+
 it('summarizes subagents and expands the execution list and todos', () => {
   const child = {
     ...session,

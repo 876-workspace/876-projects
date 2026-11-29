@@ -8,12 +8,10 @@ import {
   readBuildInfo,
   type BuildInfo,
 } from '@876/projects/agent-tools/build-provenance'
+import { DEFAULT_TOOL_TIMEOUT_MS } from '@876/projects/agent-tools/tool-timeout'
 import type { CallToolResult } from '@modelcontextprotocol/server'
 
 import { toolError } from './format.js'
-
-/** Every tool call answers within this limit unless overridden by env. */
-export const DEFAULT_TOOL_TIMEOUT_MS = 60_000
 
 /** `PROJECTS_MCP_TOOL_TIMEOUT_MS`, or the default when unset or invalid. */
 export function toolTimeoutMs(env: NodeJS.ProcessEnv = process.env): number {

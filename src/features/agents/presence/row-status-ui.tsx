@@ -31,6 +31,8 @@ export function SpinnerArc({ className }: { className?: string }) {
 
 /** Status mark. The label always travels with it, so shape and text carry meaning. */
 export function StatusIcon({ status }: { status: RowStatus }) {
+  if (status.label === 'Stuck')
+    return <AlertCircle aria-hidden className="text-bad size-4 shrink-0" />
   if (status.label === 'Waiting on you')
     return <AlertCircle aria-hidden className="text-warn size-4 shrink-0" />
   if (status.kind === 'working')

@@ -4,7 +4,12 @@ import {
   type EndClass,
   type StoredEndReason,
 } from '@876/projects/agent-end-reason'
-import { storedEndFace, type FaceReason, type FaceStatus } from './row-face'
+import {
+  storedEndFace,
+  stuckToolLabel,
+  type FaceReason,
+  type FaceStatus,
+} from './row-face'
 import type { PresenceExecution } from './types'
 
 export type RowStatusKind =
@@ -16,16 +21,16 @@ export type RowStatusKind =
   | 'quiet'
   | 'superseded'
 
-/** The only five words a worker row shows as its badge. */
 export type RowBadge = FaceStatus
 
 export type RowStatus = {
   kind: RowStatusKind
-  /** One of five badges; always shown as text, never colour alone. */
+  /** Always shown as text, never colour alone. */
   label: RowBadge
   tone: 'live' | 'bad' | 'good' | 'muted'
   /** The one face reason, from the fixed vocabulary; only Stopped or Waiting. */
   face: FaceReason | null
+  stuckTool?: string
   /** Why a stopped row ended: one plain sentence, shown in Details. */
   reason: string | null
   /** What to do next, for stopped rows. Never raw logs. */
@@ -122,8 +127,7 @@ const status = (
 
 /**
  * One status per row, from existing fields so old rows with no recorded
- * reason still read sensibly. The badge is one of four words; the specific
- * reason is a separate short line.
+ * reason still read sensibly.
  */
 export function rowStatus(
   execution: PresenceExecution,
@@ -162,6 +166,8 @@ function endedStatus(execution: PresenceExecution, now: number): RowStatus {
   if (execution.queued && execution.state !== 'ended')
     return status('queued', 'Queued', 'muted')
   if (execution.state !== 'ended') {
+    const stuckTool = stuckToolLabel(execution, now)
+    if (stuckTool) return status('working', 'Stuck', 'bad', { stuckTool })
     const stale =
       !execution.live ||
       now - (execution.activity?.at ?? execution.lastActivityAt) >
