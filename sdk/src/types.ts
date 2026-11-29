@@ -6941,6 +6941,7 @@ export const planImportItemSchema = z.object({
     'report',
     'execution',
     'review',
+    'document',
     'issue',
     'goal',
   ]),
@@ -6957,6 +6958,12 @@ export const planImportProblemSchema = z.object({
 })
 export type PlanImportProblem = z.infer<typeof planImportProblemSchema>
 
+const planImportContentSchema = z.record(
+  z.string(),
+  z.union([z.string(), z.array(z.string()), z.null()])
+)
+export type PlanImportContent = z.infer<typeof planImportContentSchema>
+
 export const planImportResultSchema = z.object({
   planId: z.string().nullable(),
   runId: z.string().nullable(),
@@ -6964,6 +6971,11 @@ export const planImportResultSchema = z.object({
   goalId: z.string().nullable().optional(),
   items: z.array(planImportItemSchema),
   problems: z.array(planImportProblemSchema),
+  sync: z.record(z.string(), z.object({
+    base: planImportContentSchema.optional(),
+    repo: planImportContentSchema.optional(),
+    diff: z.string().optional(),
+  })).optional(),
   documents: z.object({
     created: z.number(),
     updated: z.number(),
@@ -6988,6 +7000,7 @@ export const planImportInputSchema = z.strictObject({
       z.strictObject({
         path: z.string().min(1).max(500),
         content: z.string().max(1000000),
+        base: planImportContentSchema.optional(),
       })
     )
     .max(500),
@@ -6996,6 +7009,7 @@ export const planImportInputSchema = z.strictObject({
   goal: z.string().min(1).optional(),
   dryRun: z.boolean().optional(),
   lastImportedAt: z.number().int().optional(),
+  prefer: z.enum(['repo', '876']).optional(),
 })
 export type PlanImportInput = z.infer<typeof planImportInputSchema>
 

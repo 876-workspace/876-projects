@@ -7,6 +7,7 @@ export {
   findPlanByKey,
   findPlanByRefInProject,
   findPlanBySourceRef,
+  planImportRevisionAt,
   findPlanRevisionBody,
   findPlanSummary,
   findPlanTitle,

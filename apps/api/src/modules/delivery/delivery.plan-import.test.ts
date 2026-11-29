@@ -54,6 +54,8 @@ const mocks = vi.hoisted(() => ({
   repositoryRetrieveRunExecutionBySourceRef: vi.fn(),
   repositoryListImportedReports: vi.fn(),
   repositoryFindBriefNoteBySourceRef: vi.fn(),
+  planImportRevisionAt: vi.fn(),
+  repositoryListDecisionRevisions: vi.fn(),
 }))
 
 vi.mock('../../db/index.js', () => ({
@@ -100,6 +102,7 @@ vi.mock('../plans/index.js', async () => ({
   ).upsertPlanDocument,
   getPlanDocument: async (_tenant: string, _plan: string, path: string) =>
     mocks.documents.get(path) ?? null,
+  planImportRevisionAt: mocks.planImportRevisionAt,
 }))
 vi.mock('../plans/plans.service.js', () => ({
   create: mocks.plansCreate,
@@ -180,6 +183,7 @@ vi.mock('./delivery.repository.js', () => ({
   retrieveRunExecutionBySourceRef:
     mocks.repositoryRetrieveRunExecutionBySourceRef,
   listImportedReports: mocks.repositoryListImportedReports,
+  listDecisionRevisions: mocks.repositoryListDecisionRevisions,
 }))
 
 const ok = <T>(data: T) => ({ data, error: null })
@@ -256,6 +260,8 @@ describe('delivery.plan-import', () => {
     mocks.repositoryFindPlanDecisionBySourceRef.mockResolvedValue(null)
     mocks.repositoryRetrieveRunExecutionBySourceRef.mockResolvedValue(null)
     mocks.repositoryListImportedReports.mockResolvedValue([])
+    mocks.planImportRevisionAt.mockResolvedValue(null)
+    mocks.repositoryListDecisionRevisions.mockResolvedValue([])
     mocks.repositoryCountBriefExecutions.mockResolvedValue(0)
     mocks.plansUpdate.mockResolvedValue(ok({}))
     mocks.planServiceUpdateBrief.mockResolvedValue(ok({}))
@@ -1875,6 +1881,143 @@ describe('delivery.plan-import', () => {
       reason: 'Edited in 876 since the last import.',
     })
     expect(mocks.plansUpdate).not.toHaveBeenCalled()
+  })
+
+  describe('PROJ-211: only content edits in 876 count as remote edits', () => {
+    function existingPlan(body: string) {
+      mocks.repositoryFindPlanBySourceRef.mockResolvedValue({
+        id: 'plan_1',
+        // A status change in 876 moved updatedAt past the last import.
+        updatedAt: 2000n,
+      })
+      mocks.plansRetrieve.mockResolvedValue(
+        ok({ page: { body, currentRevisionId: 'rev_2' } })
+      )
+      mocks.repositoryRetrieveProjectRunBySourceRef.mockResolvedValue({
+        id: 'run_1',
+        issueId: 'iss_1',
+      })
+      mocks.planPhasesListPhases.mockResolvedValue(ok([]))
+      mocks.planServiceListBriefs.mockResolvedValue(ok([]))
+    }
+
+    it('updates plan.md when 876 content still matches the base the manifest recorded', async () => {
+      existingPlan('# Plan\n\nOld body.')
+      const result = await importPlanningFolder(orgId, projectId, {
+        folder: 'test-folder',
+        files: [{
+          path: 'plan.md',
+          content: '# Plan\n\nNew body.',
+          base: { title: 'Plan', body: '# Plan\n\nOld body.' },
+        }],
+        lastImportedAt: 1500,
+      })
+      expect(result.error).toBeNull()
+      expect(result.data?.items.find((i) => i.kind === 'plan')?.action).toBe('updated')
+      expect(mocks.plansUpdate).toHaveBeenCalledWith(
+        orgId, projectId, 'plan_1',
+        expect.objectContaining({ body: '# Plan\n\nNew body.' })
+      )
+      expect(result.data?.sync?.['plan.md']).toEqual({
+        base: { title: 'Plan', body: '# Plan\n\nNew body.' },
+      })
+    })
+
+    it('falls back to the plan revision current at the last import when the manifest has no base', async () => {
+      existingPlan('# Plan\n\nOld body.')
+      mocks.planImportRevisionAt.mockResolvedValue({
+        title: 'Plan',
+        bodyMarkdown: '# Plan\n\nOld body.',
+      })
+      const result = await importPlanningFolder(orgId, projectId, {
+        folder: 'test-folder',
+        files: [{ path: 'plan.md', content: '# Plan\n\nNew body.' }],
+        lastImportedAt: 1500,
+      })
+      expect(result.error).toBeNull()
+      expect(mocks.planImportRevisionAt).toHaveBeenCalledWith(tenantId, 'plan_1', 1500)
+      expect(result.data?.items.find((i) => i.kind === 'plan')?.action).toBe('updated')
+      expect(mocks.plansUpdate).toHaveBeenCalled()
+    })
+
+    it('returns an 876 content edit for the repo instead of a conflict when plan.md is unchanged', async () => {
+      existingPlan('# Plan\n\nEdited in 876.')
+      const result = await importPlanningFolder(orgId, projectId, {
+        folder: 'test-folder',
+        files: [{
+          path: 'plan.md',
+          content: '# Plan\n\nOld body.',
+          base: { title: 'Plan', body: '# Plan\n\nOld body.' },
+        }],
+        lastImportedAt: 1500,
+      })
+      expect(result.error).toBeNull()
+      expect(result.data?.items.find((i) => i.kind === 'plan')?.action).not.toBe('conflict')
+      expect(mocks.plansUpdate).not.toHaveBeenCalled()
+      expect(result.data?.sync?.['plan.md']?.repo).toEqual({
+        title: 'Plan',
+        body: '# Plan\n\nEdited in 876.',
+      })
+    })
+
+    it('shows a diff for a real conflict and resolves it with prefer', async () => {
+      existingPlan('# Plan\n\nEdited in 876.')
+      const files = [{
+        path: 'plan.md',
+        content: '# Plan\n\nEdited in the repo.',
+        base: { title: 'Plan', body: '# Plan\n\nOld body.' },
+      }]
+      const conflict = await importPlanningFolder(orgId, projectId, {
+        folder: 'test-folder', files, lastImportedAt: 1500,
+      })
+      expect(conflict.data?.items.find((i) => i.kind === 'plan')?.action).toBe('conflict')
+      expect(conflict.data?.sync?.['plan.md']?.diff).toContain('+Edited in 876.')
+      expect(mocks.plansUpdate).not.toHaveBeenCalled()
+
+      const preferred = await importPlanningFolder(orgId, projectId, {
+        folder: 'test-folder', files, lastImportedAt: 1500, prefer: 'repo',
+      })
+      expect(preferred.data?.items.find((i) => i.kind === 'plan')?.action).toBe('updated')
+      expect(mocks.plansUpdate).toHaveBeenCalledWith(
+        orgId, projectId, 'plan_1',
+        expect.objectContaining({ body: '# Plan\n\nEdited in the repo.' })
+      )
+    })
+
+    it('updates a Brief whose 876 content matches its base', async () => {
+      existingPlan('# Plan\n\nBody')
+      const brief = {
+        id: 'brief_1',
+        key: '01-phase-one',
+        title: 'Phase 01: Phase One',
+        bodyMarkdown: 'Old body',
+        size: null,
+        parentBriefId: null,
+        parentSections: [],
+        scopePaths: [],
+        forbiddenPaths: [],
+      }
+      mocks.planPhasesListPhases.mockResolvedValue(ok([{ id: 'phase_1', number: 1 }]))
+      mocks.planServiceListBriefs.mockResolvedValue(ok([brief]))
+      mocks.planServiceUpdateBrief.mockResolvedValue(ok({ id: 'brief_1', currentRevision: 2 }))
+      const result = await importPlanningFolder(orgId, projectId, {
+        folder: 'test-folder',
+        files: [
+          { path: 'plan.md', content: '# Plan\n\nBody' },
+          {
+            path: 'briefs/01-phase-one.md',
+            content: '# Phase 01: Phase One\n\nNew body',
+            base: {
+              title: brief.title, body: 'Old body', size: null, parent: null,
+              parentSections: [], scopePaths: [], forbiddenPaths: [],
+            },
+          },
+        ],
+        lastImportedAt: 1500,
+      })
+      expect(result.error).toBeNull()
+      expect(result.data?.items.find((i) => i.kind === 'brief')?.action).toBe('updated')
+    })
   })
 
   it('12. a Brief with an Execution and a changed file creates a new revision instead of a conflict', async () => {

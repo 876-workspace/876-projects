@@ -7,6 +7,7 @@ import {
 } from '@876/projects/planning-folder'
 import type {
   PlanImportInput,
+  PlanImportContent,
   PlanImportItem,
   PlanImportResult,
 } from '@876/projects'
@@ -23,6 +24,7 @@ import * as plansService from '../plans/plans.service.js'
 import {
   findPlanBySourceRef,
   getPlanDocument,
+  planImportRevisionAt,
   upsertPlanDocument,
 } from '../plans/index.js'
 import type { PlanStatus } from '../plans/plan-status.js'
@@ -40,6 +42,7 @@ import type {
   SerializedRunStep,
 } from './delivery.serializers.js'
 import { writePlanningFile } from './delivery.plan-import-write.js'
+import { resolveImportContent } from './delivery.plan-import-merge.js'
 
 type ServiceResult<T> =
   { data: T; error: null } | { data: null; error: ProjectsError }
@@ -386,9 +389,12 @@ function decisionBody(decision: {
     verification?: string
   }
 }): string {
+  const fallback = decision.body
+    .replace(/^Status:[ \t]*(?:proposed|accepted|rejected|superseded)[ \t]*\r?$/gim, '')
+    .replace(/^##[ \t]+Status[ \t]*\r?\n(?:[ \t]*\r?\n)*(?:proposed|accepted|rejected|superseded)[ \t]*\r?\n?/gim, '')
   return [
     decision.sections.context,
-    decision.sections.decision || decision.body,
+    decision.sections.decision || (decision.sections.context || decision.sections.rationale || decision.sections.verification ? '' : fallback),
     decision.sections.rationale,
     decision.sections.verification,
   ]
@@ -545,6 +551,27 @@ export async function importPlanningFolder(
   if (completeness.error) return completeness
 
   const items: PlanImportItem[] = []
+  const sync: NonNullable<PlanImportResult['sync']> = Object.create(null)
+  const bases = new Map(input.files.map((file) => [
+    file.path.replace(/\\/g, '/').replace(/^\.?\//, ''), file.base,
+  ]))
+  const changedSinceImport = (updatedAt?: bigint | number) =>
+    input.lastImportedAt !== undefined && Number(updatedAt) > input.lastImportedAt
+  const reconcileContent = async <T extends PlanImportContent>(
+    path: string,
+    repo: T,
+    remote: T,
+    updatedAt?: bigint | number,
+    legacyBase?: (at: number) => Promise<PlanImportContent | undefined>
+  ) => {
+    const changed = changedSinceImport(updatedAt)
+    const base = bases.get(path) ?? (changed && legacyBase
+      ? await legacyBase(input.lastImportedAt!)
+      : undefined)
+    const resolved = resolveImportContent(path, repo, remote, base, input.prefer, changed)
+    sync[path] = resolved.sync
+    return resolved
+  }
   const problems = [...parsed.problems]
   const documents: PlanImportResult['documents'] = {
     created: 0,
@@ -648,6 +675,7 @@ export async function importPlanningFolder(
   let existingPlanAssociations: DocumentLink[] = []
 
   if (!existingPlan) {
+    sync['plan.md'] = { base: parsed.plan }
     if (input.dryRun) {
       items.push({
         path: 'plan.md',
@@ -710,13 +738,19 @@ export async function importPlanningFolder(
         relation: link.relation,
       })
     )
-    const existingBody = retrieved.data.page.body
-    const bodyDiffers = existingBody !== parsed.plan.body
-    if (bodyDiffers) {
-      const isConflict =
-        input.lastImportedAt !== undefined &&
-        Number(existingPlan.updatedAt) > input.lastImportedAt
-      if (isConflict) {
+    const remotePlan = {
+      title: retrieved.data.title ?? existingPlan.title ?? parsed.plan.title,
+      body: retrieved.data.page.body,
+    }
+    const resolved = await reconcileContent(
+      'plan.md', parsed.plan, remotePlan, existingPlan.updatedAt,
+      async (at) => {
+        const revision = await planImportRevisionAt(tenantId, existingPlan.id, at)
+        return revision ? { title: revision.title, body: revision.bodyMarkdown } : undefined
+      }
+    )
+    if (resolved.action !== 'unchanged') {
+      if (resolved.action === 'conflict') {
         items.push({
           path: 'plan.md',
           kind: 'plan',
@@ -739,8 +773,8 @@ export async function importPlanningFolder(
             plansService.update(organizationId, projectId, existingPlan.id, {
               expectedRevisionId:
                 retrieved.data.page.currentRevisionId ?? undefined,
-              body: parsed.plan.body,
-              title: parsed.plan.title,
+              ...(resolved.content.body !== remotePlan.body ? { body: resolved.content.body } : {}),
+              title: resolved.content.title,
             })
         )
         if (updateResult.error) return { data: null, error: updateResult.error }
@@ -776,6 +810,30 @@ export async function importPlanningFolder(
     if (reason) {
       documents.notUploaded.push({ path: document.path, reason })
       continue
+    }
+    if (document.kind === 'runbook') {
+      const existing = planId
+        ? await getPlanDocument(tenantId, planId, document.path)
+        : null
+      const repo = { body: document.content }
+      if (existing) {
+        const resolved = await reconcileContent(
+          document.path, repo, { body: existing.body }, existing.updatedAt
+        )
+        if (resolved.action === 'conflict') {
+          items.push({
+            path: document.path,
+            kind: 'document',
+            action: 'conflict',
+            id: existing.id,
+            reason: 'Edited in 876 since the last import.',
+          })
+          continue
+        }
+        document.content = resolved.content.body
+      } else {
+        sync[document.path] = { base: repo }
+      }
     }
     if (input.dryRun) {
       const existing = planId
@@ -1388,6 +1446,15 @@ export async function importPlanningFolder(
 
   for (const brief of [...pass1, ...pass2]) {
     const existingBrief = existingBriefsByKey.get(brief.key)
+    const briefContent = {
+      title: brief.title,
+      body: brief.body,
+      size: brief.size,
+      parent: brief.parentKey,
+      parentSections: brief.parentSections,
+      scopePaths: brief.scopePaths,
+      forbiddenPaths: brief.forbiddenPaths,
+    }
     if (!existingBrief) {
       const phaseId = brief.isSharedRules
         ? null
@@ -1497,6 +1564,7 @@ export async function importPlanningFolder(
           id: createBriefRes.data.id,
         })
       }
+      sync[brief.path] = { base: briefContent }
     } else {
       const parentKnown = brief.parentKey
         ? allBriefsByKey.has(brief.parentKey)
@@ -1513,16 +1581,29 @@ export async function importPlanningFolder(
         existingBrief.runId === runId &&
         wantedStepId !== null &&
         existingBrief.stepId === null
-      const differs =
-        existingBrief.bodyMarkdown !== brief.body ||
-        existingBrief.title !== brief.title ||
-        existingBrief.size !== (brief.size ?? null) ||
-        !sameList(existingBrief.scopePaths, brief.scopePaths) ||
-        !sameList(existingBrief.forbiddenPaths, brief.forbiddenPaths) ||
-        !sameList(existingBrief.parentSections, brief.parentSections ?? []) ||
-        // An unknown parent leaves the stored parent alone.
-        (parentKnown && existingBrief.parentBriefId !== wantedParentId)
-      if (differs) {
+      const remoteParent = existingBrief.parentBriefId
+        ? [...allBriefsByKey.values()].find((candidate) => candidate.id === existingBrief.parentBriefId)?.key ?? brief.parentKey
+        : null
+      // An unknown parent leaves the stored parent alone.
+      const repo = parentKnown ? briefContent : { ...briefContent, parent: remoteParent }
+      const resolved = await reconcileContent(brief.path, repo, {
+        title: existingBrief.title,
+        body: existingBrief.bodyMarkdown,
+        size: existingBrief.size ?? null,
+        parent: remoteParent,
+        parentSections: existingBrief.parentSections ?? [],
+        scopePaths: existingBrief.scopePaths,
+        forbiddenPaths: existingBrief.forbiddenPaths,
+      })
+      if (resolved.action === 'conflict') {
+        items.push({
+          path: brief.path,
+          kind: 'brief',
+          action: 'conflict',
+          id: existingBrief.id,
+          reason: 'Edited in 876 since the last import.',
+        })
+      } else if (resolved.action === 'updated') {
         if (input.dryRun) {
           items.push({
             path: brief.path,
@@ -1539,14 +1620,18 @@ export async function importPlanningFolder(
                 organizationId,
                 existingBrief.id,
                 {
-                  title: brief.title,
-                  bodyMarkdown: brief.body,
-                  size: brief.size,
-                  ...(parentKnown ? { parentBriefId: wantedParentId } : {}),
+                  title: resolved.content.title,
+                  bodyMarkdown: resolved.content.body,
+                  size: resolved.content.size,
+                  ...(parentKnown ? {
+                    parentBriefId: resolved.content.parent === brief.parentKey
+                      ? wantedParentId
+                      : existingBrief.parentBriefId,
+                  } : {}),
                   ...(needsStepBackfill ? { stepId: wantedStepId } : {}),
-                  parentSections: brief.parentSections,
-                  scopePaths: brief.scopePaths,
-                  forbiddenPaths: brief.forbiddenPaths,
+                  parentSections: resolved.content.parentSections,
+                  scopePaths: resolved.content.scopePaths,
+                  forbiddenPaths: resolved.content.forbiddenPaths,
                   revisionNote: 'Imported from planning folder.',
                 },
                 { isIndex: indexKeys.has(brief.key) }
@@ -1777,6 +1862,11 @@ export async function importPlanningFolder(
   }
 
   for (const d of sortedDecisions) {
+    const decisionContent = {
+      title: d.title,
+      body: decisionBody(d),
+      consequences: d.sections.consequences,
+    }
     const decisionSourceRef = `decision:${projectId}:${input.folder}/D${String(d.sourceNumber ?? d.number).padStart(2, '0')}`
     // A Plan that does not exist yet has no Decisions.
     const recordedDecision = planId && d.recordId
@@ -1808,6 +1898,7 @@ export async function importPlanningFolder(
         : null)
 
     if (!existingDecision) {
+      sync[d.path] = { base: decisionContent }
       if (input.dryRun || !planId) {
         items.push({
           path: d.path,
@@ -1832,7 +1923,7 @@ export async function importPlanningFolder(
               { planId },
               {
                 title: d.title,
-                bodyMarkdown: decisionBody(d),
+                bodyMarkdown: decisionContent.body,
                 consequencesMarkdown: d.sections.consequences || undefined,
                 status: importedStatus,
                 provenance: 'imported',
@@ -1855,13 +1946,21 @@ export async function importPlanningFolder(
       }
     } else {
       decisionsByNumber.set(d.number, existingDecision.id)
-      const incomingMarkdown = decisionBody(d)
-      const differs = existingDecision.bodyMarkdown !== incomingMarkdown
-      if (differs) {
-        const isConflict =
-          input.lastImportedAt !== undefined &&
-          Number(existingDecision.updatedAt) > input.lastImportedAt
-        if (isConflict) {
+      const resolved = await reconcileContent(d.path, decisionContent, {
+        title: existingDecision.title ?? d.title,
+        body: existingDecision.bodyMarkdown,
+        consequences: existingDecision.consequencesMarkdown ?? '',
+      }, existingDecision.updatedAt, async (at) => {
+        const revisions = await repository.listDecisionRevisions(tenantId, existingDecision.id)
+        const revision = revisions.find((entry) => Number(entry.createdAt) <= at)
+        return revision ? {
+          title: revision.title,
+          body: revision.bodyMarkdown,
+          consequences: revision.consequencesMarkdown,
+        } : undefined
+      })
+      if (resolved.action !== 'unchanged') {
+        if (resolved.action === 'conflict') {
           items.push({
             path: d.path,
             kind: 'decision',
@@ -1884,9 +1983,9 @@ export async function importPlanningFolder(
             'decision-update',
             () =>
               planService.updateDecision(organizationId, existingDecision.id, {
-                title: d.title,
-                bodyMarkdown: incomingMarkdown,
-                consequencesMarkdown: d.sections.consequences || undefined,
+                title: resolved.content.title,
+                bodyMarkdown: resolved.content.body,
+                consequencesMarkdown: resolved.content.consequences,
               })
           )
           if (updateDecRes.error) {
@@ -2247,6 +2346,7 @@ export async function importPlanningFolder(
       goalId,
       items,
       problems,
+      sync,
       documents,
       skippedTools: parsed.skippedTools,
       ...(completeness.data.length
