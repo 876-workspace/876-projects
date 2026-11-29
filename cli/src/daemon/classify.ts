@@ -107,7 +107,8 @@ export function classifyExit(facts: ExitFacts): ExitClassification {
       endClass: 'crash',
       quota: null,
     }
-  if (facts.cause === 'lost')
+  // A worker that filed its own report before vanishing ended on its word, not lost.
+  if (facts.cause === 'lost' && facts.reportResult === null)
     return {
       outcome: 'failed',
       runtimeStatus: 'lost',

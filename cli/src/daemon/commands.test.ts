@@ -14,6 +14,7 @@ import {
   terminalLine,
 } from './commands.js'
 import { runDaemon, type RunningDaemon } from './index.js'
+import { localToolsRefreshFile } from './local-tools-refresh.js'
 
 let home: string
 let daemon: RunningDaemon | null
@@ -41,6 +42,7 @@ beforeEach(async () => {
     homeDir: home,
     env: { PROJECTS_DAEMON_DIR: join(home, 'daemon') },
     version: 'test',
+    commit: '1f880227',
     api: () => api,
     timing: { pollMs: 40, reportWaitMs: 0, reportPollMs: 10 },
     readMeminfo: async () => 'MemAvailable: 8388608 kB',
@@ -68,6 +70,24 @@ async function launch(executionId: string, command: string[]) {
 }
 
 describe('daemon commands', () => {
+  it.each(['text', 'json'])('shows the running build alongside an older refresh record in %s status', async (format) => {
+    await writeFile(localToolsRefreshFile(join(home, 'daemon')), JSON.stringify({
+      builtSha: '4baef2419496', result: 'ok', at: 1,
+    }))
+
+    const args = format === 'json' ? ['status', '--json'] : ['status']
+    expect(await commandDaemon(host(), out, args)).toBe(0)
+
+    if (format === 'json') {
+      expect(JSON.parse(lines[0]!)).toMatchObject({
+        commit: '1f880227', localTools: { builtSha: '4baef2419496' },
+      })
+    } else {
+      expect(lines[0]).toBe(`daemon running, pid ${process.pid}, version test, build 1f880227`)
+      expect(lines).toContain('local tools refresh: built 4baef2419496 at 1970-01-01T00:00:00.001Z')
+    }
+  })
+
   it('prints status as JSON including headroom and renders headroom in human output', async () => {
     expect(await commandDaemon(host(), out, ['status', '--json'])).toBe(0)
     expect(JSON.parse(lines[0]!)).toMatchObject({

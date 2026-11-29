@@ -20,12 +20,14 @@ import { processStartTime } from '@876/projects/agent-lineage'
 import { createDaemonApi, type DaemonApi } from './api.js'
 import {
   Engine,
+  isRecoveryReportKey,
   serverCancellationReason,
   type EngineOptions,
 } from './engine.js'
 import { Journal } from './journal.js'
 import type { ProcessTable } from './observer.js'
 import { Outbox, type QueuedOp } from './outbox.js'
+import * as processes from './processes.js'
 import {
   resolveModelCacheAccountKey,
   validateHarnessModel,
@@ -370,6 +372,58 @@ describe('supervised launches', () => {
     })
   })
 
+  it('marks a managed worker lost when its PID disappears without an exit callback', async () => {
+    const spawnManaged = processes.spawnManaged
+    const spawnWithoutExit = vi
+      .spyOn(processes, 'spawnManaged')
+      .mockImplementationOnce(async (input) => ({
+        ...(await spawnManaged(input)),
+        exited: new Promise(() => {}),
+      }))
+    const { engine, outbox } = await createEngine()
+    let pid: number | null = null
+    try {
+      await launch(engine, outbox, sh('exec sleep 30'))
+      pid = engine.processes()[0]!.pid!
+      expect(await isProcessAlive(pid, null)).toBe(true)
+
+      process.kill(pid, 'SIGKILL')
+
+      await until(() =>
+        engine.processes().find((entry) => entry.phase === 'finalized')
+      )
+      expect(
+        (await engine.childrenOf({ parentExecutionId: 'exe_parent' }))[0]
+      ).toMatchObject({
+        phase: 'finalized',
+        runtimeStatus: 'lost',
+        endReason: 'lost',
+      })
+      expect(ended()).toMatchObject({
+        runtimeStatus: 'lost',
+        endReason: 'lost',
+      })
+      expect(delivered.filter((op) => op.kind === 'report')).toEqual([
+        expect.objectContaining({
+          executionId: 'exe_1',
+          body: expect.objectContaining({
+            kind: 'recovery',
+            status: 'final',
+            result: 'failed',
+            title:
+              'Recovery report (synthetic): worker process disappeared before the daemon saw its exit status',
+            bodyMarkdown: expect.stringContaining(
+              'unknown (876 did not observe an exit status)'
+            ),
+          }),
+        }),
+      ])
+    } finally {
+      spawnWithoutExit.mockRestore()
+      if (pid && (await isProcessAlive(pid, null))) process.kill(pid, 'SIGKILL')
+    }
+  })
+
   it('classifies a kernel-attributed kill as oom, asking about that pid', async () => {
     const asked: number[] = []
     const { engine, outbox } = await createEngine({
@@ -406,6 +460,16 @@ describe('supervised launches', () => {
     })
     const expected = Math.floor(Date.now() / 1000) + 7200
     expect(Math.abs((end.quotaResetAt as number) - expected)).toBeLessThan(30)
+    expect(delivered.filter((op) => op.kind === 'report')).toEqual([
+      expect.objectContaining({
+        executionId: 'exe_1',
+        body: expect.objectContaining({
+          kind: 'recovery',
+          status: 'partial',
+          title: 'Recovery report (synthetic): quota reached',
+        }),
+      }),
+    ])
   })
 
   it('does not terminate a live codex worker during startup watch when stderr has a prefixed auth/401 line alongside normal JSON events', async () => {
@@ -1406,29 +1470,27 @@ describe('Engine issue-closure cancellation, lost-execution recovery, and waiter
       api: () => ({
         async session(id: string) {
           if (id !== 'exe_issue_closed') return null
-          return (
-            closed
-              ? {
-                  id,
-                  parentId: null,
-                  state: 'ended',
-                  endedAt: '2026-11-24T04:00:00Z',
-                  processStatus: 'running',
-                  outcome: 'cancelled',
-                  endReason: { reason: 'auto-ended', detail: 'Issue closed' },
-                  children: [],
-                }
-              : {
-                  id,
-                  parentId: null,
-                  state: 'active',
-                  endedAt: null,
-                  processStatus: 'connected',
-                  outcome: null,
-                  endReason: null,
-                  children: [],
-                }
-          ) as unknown as AgentSession
+          return (closed
+            ? {
+                id,
+                parentId: null,
+                state: 'ended',
+                endedAt: '2026-11-24T04:00:00Z',
+                processStatus: 'running',
+                outcome: 'cancelled',
+                endReason: { reason: 'auto-ended', detail: 'Issue closed' },
+                children: [],
+              }
+            : {
+                id,
+                parentId: null,
+                state: 'active',
+                endedAt: null,
+                processStatus: 'connected',
+                outcome: null,
+                endReason: null,
+                children: [],
+              }) as unknown as AgentSession
         },
         async reports() {
           return []
@@ -2211,5 +2273,22 @@ describe('PROJ-180: Execution ends only when its process and descendants exit', 
     })
     await until(() => engine.state.entries['exec:exe_2']?.phase === 'finalized')
     expect(registerObserver).not.toHaveBeenCalled()
+  })
+})
+
+describe('PROJ-217: recovery report delivery matching', () => {
+  it('matches the recovery key with or without any quota attempt suffix', () => {
+    const id = 'exec-1'
+    expect(isRecoveryReportKey(`report:daemon:recovery:${id}`, id)).toBe(true)
+    expect(
+      isRecoveryReportKey(`report:daemon:recovery:${id}:quota:1`, id)
+    ).toBe(true)
+    expect(
+      isRecoveryReportKey(`report:daemon:recovery:${id}:quota:7`, id)
+    ).toBe(true)
+    expect(
+      isRecoveryReportKey(`report:daemon:recovery:other:quota:1`, id)
+    ).toBe(false)
+    expect(isRecoveryReportKey(`report:daemon:recovery:${id}2`, id)).toBe(false)
   })
 })

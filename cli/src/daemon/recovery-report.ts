@@ -25,6 +25,8 @@ export type RecoveryInput = {
   outputTail: string | null
   /** What the worker wrote to its report file before it ended, if anything. */
   writtenReport?: string | null
+  /** Distinguishes quota exits when startup retries reuse the Execution. */
+  quotaAttempt?: number
 }
 
 /** The most of a worker's written report a recovery report carries. */
@@ -47,7 +49,7 @@ export function causeText(input: RecoveryInput): string {
     case 'canceled':
       return 'cancelled'
     case 'lost':
-      return 'ended while the daemon was not running'
+      return endDetail ?? 'ended without an observed exit status'
     case 'crashed':
       return exit.signal
         ? `crashed (${exit.signal})`
@@ -98,7 +100,9 @@ export function buildRecoveryReport(
     ? input.exit.signal
       ? `signal ${input.exit.signal}`
       : `exit code ${input.exit.code}`
-    : 'unknown (876 did not start this process)'
+    : input.outputTail === null
+      ? 'unknown (876 did not start this process)'
+      : 'unknown (876 did not observe an exit status)'
   const tail =
     input.outputTail === null
       ? 'No output was captured (876 did not start this process).'
@@ -158,12 +162,17 @@ export function buildRecoveryReport(
   ].join('\n')
   return {
     kind: 'recovery',
-    ...(changed.length > 0
+    ...(changed.length > 0 || input.classification.endReason === 'usage-limit'
       ? { status: 'partial' as const }
       : { status: 'final' as const, result: 'failed' as const }),
     title: `Recovery report (synthetic): ${cause}`,
     summary: `876 wrote this report because the worker ended without one. ${changed.length} changed paths; ${flagged.size} outside scope; no checks observed.${input.exit.leftoverProcessesStopped?.length ? ` ${input.exit.leftoverProcessesStopped.length} leftover process(es) stopped.` : ''}`,
     bodyMarkdown: body,
-    sourceRef: `daemon:recovery:${input.executionId}`,
+    sourceRef: recoverySourceRef(input.executionId, input.quotaAttempt),
   }
+}
+
+export function recoverySourceRef(executionId: string, quotaAttempt?: number) {
+  const base = `daemon:recovery:${executionId}`
+  return quotaAttempt === undefined ? base : `${base}:quota:${quotaAttempt}`
 }
