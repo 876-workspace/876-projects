@@ -73,13 +73,13 @@ else
   fi
 
   case "$tool" in
-    tsc|vue-tsc|mypy|pyright|eslint|vitest|jest|pytest|tsup|webpack|make|ninja|gcc|g++|clang)
+    tsc|tsgo|vue-tsc|mypy|pyright|eslint|vitest|jest|pytest|tsup|webpack|make|ninja|gcc|g++|clang)
       is_candidate=1
       ;;
     pnpm)
       for arg in "$@"; do
         case "$arg" in
-          exec|dlx|tsc|vue-tsc|typecheck|typecheck:all|check|install|i)
+          exec|dlx|tsc|tsgo|vue-tsc|typecheck|typecheck:all|check|install|i|test|build|vitest|next)
             is_candidate=1
             break
             ;;
@@ -89,7 +89,7 @@ else
     npx)
       for arg in "$@"; do
         case "$arg" in
-          tsc|vue-tsc|pyright|eslint|turbo|vitest|jest|playwright|next|vite|tsup|webpack)
+          tsc|tsgo|vue-tsc|pyright|eslint|turbo|vitest|jest|playwright|next|vite|tsup|webpack)
             is_candidate=1
             break
             ;;

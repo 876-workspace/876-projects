@@ -257,7 +257,8 @@ function endedStatus(execution: PresenceExecution, now: number): RowStatus {
 /**
  * Every stored end reason folded into the fixed face vocabulary. Refusals at
  * launch (sign-in, never connected) read as never started; a supervisor's
- * time limit reads as cancelled; any other failure as crashed.
+ * time limit reads as cancelled; an out-of-memory kill as oom-killed; any
+ * other failure as crashed.
  */
 export function faceReasonOf(
   reason: StoredEndReason,
@@ -276,6 +277,8 @@ export function faceReasonOf(
     case 'auth':
     case 'startup-timeout':
       return 'never started'
+    case 'oom':
+      return launchFailed ? 'never started' : 'oom-killed'
     case 'completed':
       return null
     default:

@@ -39,6 +39,9 @@ export async function availableMemoryMb(
   return Math.floor(freemem() / 1024 / 1024)
 }
 
+/** Memory pressure at or above this percentage admits no new worker or heavy job. */
+export const MEMORY_PRESSURE_LIMIT = 20
+
 export type Admission = { admit: true } | { admit: false; reason: string }
 
 /** Dependencies, the machine's worker limit and memory admission shared with managed worker launches. */
@@ -51,10 +54,17 @@ export function decideAdmission(input: {
   reservedMb?: number
   /** The machine's worker limit and how many managed workers run now. */
   workers?: { running: number; max: number }
+  /** Memory pressure (PSI `some avg10`, percent); swapping machines report it before MemAvailable drops. */
+  pressure?: number
 }): Admission {
   const waiting = input.after.filter((id) => !input.isTerminal(id))
   if (waiting.length)
     return { admit: false, reason: `waiting for ${waiting.join(', ')}` }
+  if (input.pressure !== undefined && input.pressure >= MEMORY_PRESSURE_LIMIT)
+    return {
+      admit: false,
+      reason: `memory pressure ${input.pressure}% (limit <${MEMORY_PRESSURE_LIMIT}%)`,
+    }
   if (input.workers && input.workers.running >= input.workers.max)
     return {
       admit: false,
@@ -80,6 +90,16 @@ export function defaultWorkerCap(totalMb: number, cores: number): number {
   )
 }
 
+/**
+ * The most memory one worker and everything it starts may use unless
+ * machine.json sets `workerMemoryMaxMb`: all but the machine's reserve and
+ * room for one more 2 GB worker, never under 2 GB. A runaway build then hits
+ * its own worker's cap instead of starving every other worker.
+ */
+export function defaultWorkerMemoryMaxMb(totalMb: number): number {
+  return Math.max(2048, Math.floor(totalMb - memoryReserveMb(totalMb) - 2048))
+}
+
 /** A worker that started this recently may not have used its memory yet. */
 export const NEW_WORKER_RESERVE_MS = 60_000
 
@@ -92,19 +112,23 @@ export type Capacity = {
 export const memoryReserveMb = (totalMb: number) =>
   totalMb <= 4096 ? 768 : 1536
 
-export async function readCapacity(): Promise<Capacity> {
-  let pressure = 0
+/** PSI `some avg10` for memory, in percent; 0 where the kernel has no PSI. */
+export async function memoryPressure(
+  read: () => Promise<string> = () => readFile('/proc/pressure/memory', 'utf8')
+): Promise<number> {
   try {
-    const text = await readFile('/proc/pressure/memory', 'utf8')
-    pressure = Number(/^some avg10=([\d.]+)/m.exec(text)?.[1] ?? 0)
+    return Number(/^some avg10=([\d.]+)/m.exec(await read())?.[1] ?? 0) || 0
   } catch {
-    /* PSI is Linux-only. */
+    return 0 /* PSI is Linux-only. */
   }
+}
+
+export async function readCapacity(): Promise<Capacity> {
   return {
     availableMb: await availableMemoryMb(),
     totalMb: totalmem() / 1024 / 1024,
     cores: cpus().length,
-    pressure,
+    pressure: await memoryPressure(),
   }
 }
 
@@ -114,10 +138,10 @@ export function decideHeavyAdmission(
   running: number,
   reservedMb = 0
 ): Admission {
-  if (capacity.pressure >= 20)
+  if (capacity.pressure >= MEMORY_PRESSURE_LIMIT)
     return {
       admit: false,
-      reason: `memory pressure ${capacity.pressure}% (limit <20%)`,
+      reason: `memory pressure ${capacity.pressure}% (limit <${MEMORY_PRESSURE_LIMIT}%)`,
     }
   const cap = Math.max(1, Math.floor(capacity.cores / 2))
   if (running >= cap)

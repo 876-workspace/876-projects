@@ -37,7 +37,10 @@ export type ExitFacts = {
   cause: 'exit' | 'max-runtime' | 'cancelled' | 'lost' | 'dependency-failed'
   /** Cancel reason or lost detail. */
   detail: string | null
-  /** The kernel log names this process as an out-of-memory kill. */
+  /**
+   * The kernel log names this worker, a process it started or its scope's
+   * cgroup in an out-of-memory kill during its life.
+   */
   oomKilled?: boolean
   /** Unix seconds; quota reset times are relative to it. */
   now?: number
@@ -60,20 +63,42 @@ export type ExitClassification = {
   quota: { limitText: string | null; resetAt: number | null; bucket?: string; windowKind?: string; windowInferred?: boolean } | null
 }
 
+/** What an out-of-memory kill may name for one worker: its pids and its scope unit. */
+export type OomTarget = {
+  /** The worker and every descendant seen under it. */
+  pids: readonly number[]
+  /** The worker's systemd scope (`eight76-worker-….scope`) when it has one. */
+  unit: string | null
+}
+
+const escapeRegExp = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+
 /**
- * Whether the kernel log names `pid` as an out-of-memory kill since
- * `sinceMs`. Unreadable logs mean "no": a kill signal then stays `killed`.
+ * Whether the kernel log names one of the worker's processes, or its scope's
+ * cgroup, in an out-of-memory kill since `sinceMs`. Unreadable logs mean "no".
  */
 export async function kernelOomKilled(
-  pid: number,
+  target: OomTarget,
   sinceMs: number,
   read: (sinceSeconds: number) => Promise<string> = readKernelLog
 ): Promise<boolean> {
+  if (!target.pids.length && !target.unit) return false
   try {
     const log = await read(Math.floor(sinceMs / 1000))
-    return new RegExp(
-      `Killed process ${pid}\\b|oom-kill:.*\\bpid=${pid}\\b|Out of memory: Kill(?:ed)? process ${pid}\\b`
-    ).test(log)
+    const pids = target.pids.join('|')
+    const patterns = [
+      ...(pids
+        ? [
+            `Killed process (?:${pids})\\b`,
+            `oom-kill:.*\\bpid=(?:${pids})\\b`,
+            `Out of memory: Kill(?:ed)? process (?:${pids})\\b`,
+          ]
+        : []),
+      ...(target.unit
+        ? [`oom-kill:.*\\btask_memcg=[^,]*/${escapeRegExp(target.unit)}\\b`]
+        : []),
+    ]
+    return new RegExp(patterns.join('|')).test(log)
   } catch {
     return false
   }
@@ -164,7 +189,9 @@ export function classifyExit(facts: ExitFacts): ExitClassification {
       !facts.observerRefused ||
       (failedExit && facts.diedDuringStartup === true))
   const runtimeStatus = startupFailed ? 'startup_failed' : 'exited'
-  if (facts.oomKilled && facts.exitKnown && facts.signal === 'SIGKILL')
+  // An OOM kill anywhere in the worker's tree, then a failed end: the build's
+  // kill took the worker down (directly, or by SIGTERM from its scope).
+  if (facts.oomKilled && failedExit && facts.reportResult !== 'completed')
     return {
       outcome: 'failed',
       runtimeStatus,

@@ -192,6 +192,7 @@ async function startDaemon(
     delegationApi: fake.api,
     probes: PROBES,
     readMeminfo: async () => 'MemAvailable: 8388608 kB',
+    readPressure: async () => 'some avg10=0.00',
     ...(extra.usage ? { usage: extra.usage } : {}),
   })
   if (!daemon) throw new Error('daemon did not start')

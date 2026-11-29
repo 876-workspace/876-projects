@@ -160,6 +160,7 @@ async function start(
     api: () => api,
     timing: { ...TIMING, ...overrides.timing },
     readMeminfo: async () => 'MemAvailable: 8388608 kB',
+    readPressure: async () => 'some avg10=0.00',
     delegationApi: overrides.delegationApi,
     probes: overrides.probes,
   })

@@ -28,7 +28,7 @@ describe('classifyEndFace', () => {
 
   it.each([
     [{ endReason: 'crashed' }, 'crashed'],
-    [{ endReason: 'oom' }, 'crashed'],
+    [{ endReason: 'oom' }, 'oom-killed'],
     [{ endReason: 'exited-without-report' }, 'crashed'],
     [{ endReason: 'permission-denied' }, 'crashed'],
     [{ endReason: 'canceled', outcome: 'cancelled', runtimeStatus: 'cancelled' }, 'cancelled'],

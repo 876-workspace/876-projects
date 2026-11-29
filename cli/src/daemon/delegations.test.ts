@@ -490,6 +490,7 @@ console.log('ran ' + args.join(' '))
       probes,
       usage: hermeticUsage(fake),
       readMeminfo: async () => 'MemAvailable: 8388608 kB',
+      readPressure: async () => 'some avg10=0.00',
     })
     if (!daemon) throw new Error('daemon did not start')
     daemons.push(daemon)

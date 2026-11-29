@@ -42,6 +42,7 @@ import {
 import {
   ADMISSION_RECHECK_MS,
   availableMemoryMb,
+  memoryPressure,
   DEFAULT_MIN_MEMORY_MB,
   decideAdmission,
   NEW_WORKER_RESERVE_MS,
@@ -59,6 +60,7 @@ import {
   classifyExit,
   kernelOomKilled,
   type ExitClassification,
+  type OomTarget,
 } from './classify.js'
 import { queueHeartbeats, HEARTBEAT_MS } from './heartbeat.js'
 import { identifySession } from './resume.js'
@@ -83,8 +85,10 @@ import {
   runLogPath,
   spawnManaged,
   terminateGroup,
+  workerScopeUnit,
   type Spawned,
 } from './processes.js'
+import { guardedPath } from './guard-bin.js'
 import {
   liveProcessGroup,
   readExecutionMatches,
@@ -255,13 +259,23 @@ export type EngineOptions = {
   now?: () => number
   timing?: Partial<EngineTiming>
   readMeminfo?: () => Promise<string>
+  /** Reads /proc/pressure/memory; tests inject it. */
+  readPressure?: () => Promise<string>
+  /** Most memory one worker's scope may use (systemd MemoryMax); unset leaves it uncapped. */
+  workerMemoryMaxMb?: number
+  /**
+   * A directory of heavy-command guard links (tsc, vitest, next, pnpm…)
+   * put first on every managed worker's PATH, so its builds and tests wait in
+   * the heavy queue instead of running beside every other worker's.
+   */
+  guardBinDir?: string
   /** Most managed workers that run at once; without it nothing caps them. */
   maxWorkers?: number
   maxWorkersProvider?: () => Promise<number | undefined>
   /** Give each worker its own systemd scope so a daemon crash leaves it running. */
   workerScopes?: boolean
-  /** Whether the kernel log names the pid as an out-of-memory kill; tests inject it. */
-  oomKilled?: (pid: number, sinceMs: number) => Promise<boolean>
+  /** Whether the kernel log names the worker's processes or scope in an out-of-memory kill; tests inject it. */
+  oomKilled?: (target: OomTarget, sinceMs: number) => Promise<boolean>
   /** The process table, for the live-children check; tests inject it. */
   processTable?: () => Promise<ProcessTable>
   /** When this machine booted (epoch ms); a process older than that did not survive a restart. */
@@ -339,6 +353,8 @@ const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
 /** Owns the watched and managed processes and their lifecycle to the API. */
 /** processes.ts keeps this many characters of a run log. */
 const LIVE_TAIL_CHARS = 16_000
+/** Descendant pids remembered per worker for OOM attribution. */
+const MAX_SEEN_DESCENDANTS = 2_000
 /** How much of a log's start is scanned for the first harness event. */
 const LOG_HEAD_BYTES = 64 * 1024
 
@@ -407,6 +423,8 @@ export class Engine {
   >()
   /** Non-leader descendants (pid -> startTime) observed under a running entry. */
   private readonly trackedDescendants = new Map<string, Map<number, string>>()
+  /** Every descendant pid ever seen under a managed entry, for OOM attribution after it ends. */
+  private readonly seenDescendantPids = new Map<string, Set<number>>()
   /** Per entry, processes whose environ was read without finding the Execution id. */
   private readonly envChecked = new Map<string, Set<string>>()
   /** Entries whose process tree is being stopped (SIGTERM sent; SIGKILL at deadline). */
@@ -579,8 +597,15 @@ export class Engine {
       for (const pid of seen.keys()) {
         if (!alivePids.has(pid)) seen.delete(pid)
       }
+      let ever = this.seenDescendantPids.get(entry.id)
+      if (!ever && entry.managed) {
+        ever = new Set()
+        this.seenDescendantPids.set(entry.id, ever)
+      }
       for (const proc of members) {
-        if (proc.pid !== entry.pid) seen.set(proc.pid, proc.startTime)
+        if (proc.pid === entry.pid) continue
+        seen.set(proc.pid, proc.startTime)
+        if (ever && ever.size < MAX_SEEN_DESCENDANTS) ever.add(proc.pid)
       }
     } else if (tracked) {
       this.trackedDescendants.delete(entry.id)
@@ -1057,6 +1082,7 @@ export class Engine {
     this.pendingExits.clear()
     this.leftoverStopped.clear()
     this.trackedDescendants.clear()
+    this.seenDescendantPids.clear()
     this.envChecked.clear()
     for (const runner of this.taps.values()) {
       void runner.stop({ endClass: 'killed', at: this.now() })
@@ -1519,6 +1545,7 @@ export class Engine {
     this.pendingExits.delete(entry.id)
     this.leftoverStopped.delete(entry.id)
     this.trackedDescendants.delete(entry.id)
+    this.seenDescendantPids.delete(entry.id)
     this.envChecked.delete(entry.id)
     this.connected.delete(entry.id)
     this.modelRecorded.delete(entry.id)
@@ -1612,7 +1639,8 @@ export class Engine {
   private checkCapacity(
     entry: Entry,
     availableMb: number,
-    dead: ReadonlySet<Entry>
+    dead: ReadonlySet<Entry>,
+    pressure = 0
   ) {
     const now = this.now()
     const running = this.entries().filter(
@@ -1628,6 +1656,7 @@ export class Engine {
     return decideAdmission({
       minMemoryMb: entry.launch!.minMemoryMb,
       availableMb,
+      pressure,
       // A worker that just started has not used its memory yet.
       reservedMb:
         running
@@ -1772,14 +1801,20 @@ export class Engine {
           continue
         }
 
-        const [availableMb, deadWorkers] = await Promise.all([
+        const [availableMb, deadWorkers, pressure] = await Promise.all([
           availableMemoryMb(this.options.readMeminfo),
           this.deadWorkerEntries(),
+          memoryPressure(this.options.readPressure),
         ])
         if (this.stopped || this.options.machine?.isDraining) return
         if (entry.phase !== 'queued' || !entry.launch) return
 
-        const capacity = this.checkCapacity(entry, availableMb, deadWorkers)
+        const capacity = this.checkCapacity(
+          entry,
+          availableMb,
+          deadWorkers,
+          pressure
+        )
         if (!capacity.admit) {
           await this.setQueuedReason(entry, capacity.reason)
           continue
@@ -1825,7 +1860,12 @@ export class Engine {
           await this.setQueuedReason(entry, recheckDeps.reason)
           continue
         }
-        const recheckCap = this.checkCapacity(entry, availableMb, deadWorkers)
+        const recheckCap = this.checkCapacity(
+          entry,
+          availableMb,
+          deadWorkers,
+          pressure
+        )
         if (!recheckCap.admit) {
           await this.setQueuedReason(entry, recheckCap.reason)
           continue
@@ -2009,13 +2049,23 @@ export class Engine {
           : {}),
         ...(env ?? {}),
       }
+      if (this.options.guardBinDir && childEnv.EIGHT76_GUARD !== 'off')
+        childEnv.PATH = guardedPath(
+          childEnv.PATH ?? process.env.PATH ?? '',
+          this.options.guardBinDir
+        )
       const child = await spawnManaged({
         command: launch.command,
         cwd: entry.cwd,
         env: childEnv,
         logFile: runLogPath(this.options.paths.runs, entry.executionId!),
         ...(this.options.workerScopes
-          ? { scope: { unit: entry.executionId! } }
+          ? {
+              scope: {
+                unit: entry.executionId!,
+                memoryMaxMb: this.options.workerMemoryMaxMb ?? null,
+              },
+            }
           : {}),
       })
       if (this.stopped || entry.phase !== 'queued') {
@@ -2833,10 +2883,23 @@ export class Engine {
             now: Math.floor(exit.at / 1000),
           }).class !== 'none'
         : false
+    const descendants = this.seenDescendantPids.get(entry.id)
+    this.seenDescendantPids.delete(entry.id)
+    // A build the kernel killed inside the worker usually takes the worker
+    // down with a SIGTERM or an error exit, not its own SIGKILL.
     const oomKilled =
-      entry.managed && entry.pid && exit.known && exit.signal === 'SIGKILL'
+      entry.managed &&
+      entry.pid &&
+      exit.known &&
+      (exit.signal !== null || (exit.code !== null && exit.code !== 0))
         ? await (this.options.oomKilled ?? kernelOomKilled)(
-            entry.pid,
+            {
+              pids: [entry.pid, ...(descendants ?? [])],
+              unit:
+                this.options.workerScopes && entry.executionId
+                  ? `${workerScopeUnit(entry.executionId)}.scope`
+                  : null,
+            },
             entry.spawnedAt ?? entry.registeredAt
           )
         : false
