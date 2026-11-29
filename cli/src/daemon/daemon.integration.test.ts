@@ -117,6 +117,7 @@ async function start(extra: Partial<RunDaemonOptions> = {}): Promise<{
     api: () => api,
     timing: TIMING,
     readMeminfo: async () => meminfo,
+    readPressure: async () => 'some avg10=0.00',
     ...extra,
   })
   if (!daemon) throw new Error('daemon did not start')
@@ -421,6 +422,7 @@ describe('daemon', () => {
         api: () => api,
         timing: TIMING,
         readMeminfo: async () => meminfo,
+        readPressure: async () => 'some avg10=0.00',
       })
     ).toBeNull()
   })
@@ -501,6 +503,7 @@ describe('daemon', () => {
       api: () => api,
       timing: TIMING,
       readMeminfo: async () => meminfo,
+      readPressure: async () => 'some avg10=0.00',
       usage: {
         host,
         ledger,

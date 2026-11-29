@@ -45,6 +45,7 @@ beforeEach(async () => {
     api: () => api,
     timing: { pollMs: 40, reportWaitMs: 0, reportPollMs: 10 },
     readMeminfo: async () => 'MemAvailable: 8388608 kB',
+    readPressure: async () => 'some avg10=0.00',
   })
 })
 afterEach(async () => {
@@ -564,6 +565,7 @@ describe('daemon commands', () => {
       delegationApi: fakeDelegationApi as never,
       timing: { pollMs: 40, reportWaitMs: 0, reportPollMs: 10 },
       readMeminfo: async () => 'MemAvailable: 8388608 kB',
+      readPressure: async () => 'some avg10=0.00',
     })
 
     const { createDaemonClient, daemonPaths } =

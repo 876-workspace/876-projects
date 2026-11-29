@@ -347,7 +347,7 @@ describe('face reasons (PROJ-214)', () => {
   it.each([
     ['usage-limit', 'out of quota'],
     ['crashed', 'crashed'],
-    ['oom', 'crashed'],
+    ['oom', 'oom-killed'],
     ['permission-denied', 'crashed'],
     ['exited-without-report', 'crashed'],
     ['lost', 'lost'],
