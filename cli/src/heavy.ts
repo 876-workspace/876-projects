@@ -68,6 +68,8 @@ export type VerifyLevel = (typeof VERIFY_LEVELS)[number]
 export const MAX_VERIFY_OUTPUT_BYTES = 65_536
 const ANSI_ESCAPE_PATTERN = /\x1B(?:[@-Z\\-_]|\[[0-?]*[ -/]*[@-~]|\][^\x07\x1B]*(?:\x07|\x1B\\))/g
 const QUEUE_STATUS_TIMEOUT_MS = 10_000
+/** A queued `eight76 heavy` prints why it still waits at least this often. */
+export const HEAVY_WAIT_REPORT_MS = 60_000
 const QUEUE_STATUS_BACKOFF_MS = 500
 const QUEUE_STATUS_BACKOFF_MAX_MS = 5_000
 const TRANSPORT_CODES = new Set(['timeout', 'closed', 'socket', 'ECONNREFUSED', 'ECONNRESET', 'ENOENT', 'EPIPE', 'EAGAIN'])
@@ -176,6 +178,10 @@ export type ParsedHeavyArgs =
       mode: 'stats'
       args: string[]
     }
+  | {
+      mode: 'queue'
+      json: boolean
+    }
 
 function parseCheckArgs(args: string[]): Extract<ParsedHeavyArgs, { mode: 'check' }> {
   if (args.includes('--')) throw new Error('heavy --check does not accept a command')
@@ -244,6 +250,12 @@ function inferVerifyKind(
 
 export function parseHeavyArgs(args: string[]): ParsedHeavyArgs {
   if (args[0] === 'stats') return { mode: 'stats', args: args.slice(1) }
+  if (args[0] === 'queue') {
+    const rest = args.slice(1)
+    if (rest.some((arg) => arg !== '--json'))
+      throw new Error('Usage: eight76 heavy queue [--json]')
+    return { mode: 'queue', json: rest.includes('--json') }
+  }
   if (args.includes('--check')) return parseCheckArgs(args)
   const separator = args.indexOf('--')
   if (separator < 0 || separator === args.length - 1) throw new Error('heavy requires -- command…')
@@ -455,6 +467,22 @@ export function formatHeavyCheck(result: HeavyCheckResult, now = Date.now()): st
   return lines.join('\n')
 }
 
+/** Every queued heavy job on this machine, in admission order, with why it waits. */
+export function formatHeavyQueue(result: HeavyCheckResult): string {
+  const activeCount = result.admitted.length + result.observed.length
+  const lines = [
+    `${result.machine}: ${activeCount} heavy running, ${result.queued.length} queued, ${Math.round(result.memAvailableMb)} MB available`,
+  ]
+  for (const holder of result.holders)
+    lines.push(`running: ${holder.key} (${holder.provenance}, ${holder.who})`)
+  if (result.queued.length === 0) lines.push('queue is empty')
+  for (const waiter of result.queued)
+    lines.push(
+      `#${waiter.position} ${waiter.key} (${waiter.jobClass}, ${waiter.who}, waited ${formatElapsedAge(waiter.waitedMs)}): ${waiter.reason ?? 'waiting'}`
+    )
+  return lines.join('\n')
+}
+
 export type HeavyDependencies = {
   client?: DaemonClient
   run?: typeof runHeavyCommand
@@ -468,6 +496,8 @@ export type HeavyDependencies = {
   cwd?: string
   inspectRepo?: typeof inspectLocalRepoCommit
   pollIntervalMs?: number
+  /** How often a queued job repeats its wait reason; defaults to HEAVY_WAIT_REPORT_MS. */
+  waitReportMs?: number
   computeFingerprint?: typeof computeVerificationFingerprint
   verificationApi?: HeavyVerificationApi
   machineId?: (homeDir: string) => Promise<string>
@@ -724,6 +754,29 @@ async function commandHeavyCheck(
   return result.busy ? 75 : 0
 }
 
+async function commandHeavyQueue(
+  env: HostEnvironment,
+  out: CliOutput,
+  parsed: Extract<ParsedHeavyArgs, { mode: 'queue' }>,
+  dependencies: HeavyDependencies
+): Promise<number> {
+  const client =
+    dependencies.client ??
+    createDaemonClient(daemonPaths(env.homeDir, process.env).socket)
+  let result: HeavyCheckResult
+  try {
+    if (process.env.PROJECTS_DAEMON === 'off' && !dependencies.client)
+      throw new Error('disabled')
+    await client.call('ping', {})
+    result = await client.call('heavy.check', {})
+  } catch {
+    out.log('Daemon unavailable; the heavy queue lives in the daemon.')
+    return 1
+  }
+  out.log(parsed.json ? JSON.stringify(result, null, 2) : formatHeavyQueue(result))
+  return 0
+}
+
 async function waitForHeavyStep(
   stepMs: number,
   holder: HeavyHolder | undefined,
@@ -940,6 +993,9 @@ export async function commandHeavy(env: HostEnvironment, out: CliOutput, args: s
   if (parsed.mode === 'check') {
     return commandHeavyCheck(env, out, parsed, dependencies)
   }
+  if (parsed.mode === 'queue') {
+    return commandHeavyQueue(env, out, parsed, dependencies)
+  }
   if (parsed.mode === 'remote') {
     return commandHeavyRemote(env, out, parsed, dependencies)
   }
@@ -1061,6 +1117,8 @@ export async function commandHeavy(env: HostEnvironment, out: CliOutput, args: s
     const deadline = waitStartedAt + parsed.maxWaitMs
     let statusFailures = 0
     let lastStatusError: string | undefined
+    const waitReportMs = dependencies.waitReportMs ?? HEAVY_WAIT_REPORT_MS
+    let lastReportAt = Date.now()
     while (status.state === 'queued' && Date.now() < deadline) {
       const step = statusFailures
         ? Math.min(QUEUE_STATUS_BACKOFF_MS * 2 ** (statusFailures - 1), QUEUE_STATUS_BACKOFF_MAX_MS)
@@ -1070,6 +1128,15 @@ export async function commandHeavy(env: HostEnvironment, out: CliOutput, args: s
         status = await client.call('heavy.status', { id }, QUEUE_STATUS_TIMEOUT_MS)
         statusFailures = 0
         lastStatusError = undefined
+        if (status.state === 'queued' && !status.shared) {
+          const at = Date.now()
+          if (at - lastReportAt >= waitReportMs) {
+            lastReportAt = at
+            out.log(
+              `Still queued ${parsed.key} (${formatElapsedAge(Math.max(0, at - waitStartedAt))}, #${status.position ?? 1}): ${status.reason ?? 'waiting'}`
+            )
+          }
+        }
       } catch (error) {
         const message = error instanceof Error ? error.message : String(error)
         if (!isTransientStatusError(error)) {

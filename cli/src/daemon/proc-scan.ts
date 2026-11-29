@@ -222,6 +222,9 @@ export type ProcScanResult = {
   totalMemoryMb: number
   cores: number
   memoryPressure: number
+  /** SwapTotal and SwapFree in MB; absent where the platform does not report them. */
+  swapTotalMb?: number
+  swapFreeMb?: number
   busyTrees: ObservedBusyTree[]
   treeRssMb: (pid: number, startTime: string) => number
 }
@@ -285,6 +288,19 @@ function isShellProcess(proc: ProcProcess): boolean {
   return SHELL_NAMES.has(proc.name) || SHELL_NAMES.has(own)
 }
 
+/** SwapTotal and SwapFree from `/proc/meminfo`, in MB; empty when either is missing. */
+export function parseSwapMb(
+  meminfo: string
+): { swapTotalMb: number; swapFreeMb: number } | Record<string, never> {
+  const totalKb = /^SwapTotal:\s+(\d+) kB/m.exec(meminfo)?.[1]
+  const freeKb = /^SwapFree:\s+(\d+) kB/m.exec(meminfo)?.[1]
+  if (totalKb === undefined || freeKb === undefined) return {}
+  return {
+    swapTotalMb: Math.floor(Number(totalKb) / 1024),
+    swapFreeMb: Math.floor(Number(freeKb) / 1024),
+  }
+}
+
 async function readProcCapacity(
   proc: string,
   totalMbOverride?: () => number,
@@ -293,6 +309,7 @@ async function readProcCapacity(
   const meminfo = await readFile(join(proc, 'meminfo'), 'utf8').catch(() => '')
   const availKb = /^MemAvailable:\s+(\d+) kB/m.exec(meminfo)?.[1]
   const totalKb = /^MemTotal:\s+(\d+) kB/m.exec(meminfo)?.[1]
+  const swap = parseSwapMb(meminfo)
   const memAvailableMb = availKb
     ? Math.floor(Number(availKb) / 1024)
     : Math.floor(freemem() / 1024 / 1024)
@@ -324,6 +341,7 @@ async function readProcCapacity(
     totalMemoryMb,
     cores,
     memoryPressure: Number.isFinite(pressure) ? pressure : 0,
+    ...swap,
   }
 }
 
@@ -447,6 +465,8 @@ type RawScanState = {
   totalMemoryMb: number
   cores: number
   memoryPressure: number
+  swapTotalMb?: number
+  swapFreeMb?: number
   uptimeSeconds: number | null
   table: Map<number, ProcProcess>
   cpuCoresByPid: Map<number, number>
@@ -616,6 +636,9 @@ export class ProcScanner {
       totalMemoryMb: raw.totalMemoryMb,
       cores: raw.cores,
       memoryPressure: raw.memoryPressure,
+      ...(raw.swapTotalMb !== undefined
+        ? { swapTotalMb: raw.swapTotalMb, swapFreeMb: raw.swapFreeMb }
+        : {}),
       busyTrees,
       treeRssMb,
     }
@@ -665,6 +688,9 @@ export class ProcScanner {
       totalMemoryMb: cap.totalMemoryMb,
       cores: cap.cores,
       memoryPressure: cap.memoryPressure,
+      ...(cap.swapTotalMb !== undefined
+        ? { swapTotalMb: cap.swapTotalMb, swapFreeMb: cap.swapFreeMb }
+        : {}),
       uptimeSeconds: procData.uptimeSeconds,
       table: procData.table,
       cpuCoresByPid,
