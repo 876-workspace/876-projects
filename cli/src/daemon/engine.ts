@@ -2046,6 +2046,8 @@ export class Engine {
       )
       const env = JSON.parse(rawEnv) as Record<string, string>
       const deadWorkers = await this.deadWorkerEntries()
+      // The limit may have changed while admission waited for the server or disk.
+      await this.refreshMaxWorkers()
       if (
         this.stopped ||
         this.options.machine?.isDraining ||
