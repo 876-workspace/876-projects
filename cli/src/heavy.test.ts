@@ -9,6 +9,7 @@ import {
   TailByteBuffer,
   commandHeavy,
   formatHeavyCheck,
+  formatHeavyQueue,
   parseHeavyArgs,
   parseVitestCounts,
   runHeavyCommand,
@@ -925,6 +926,65 @@ describe('heavy queued status polling', () => {
     expect(message).toContain('refused the queue status check')
     expect(message).toContain('unknown job')
     expect(message).toContain('not run: pnpm agent-tools:build')
+  })
+})
+
+describe('heavy wait reasons (PROJ-225)', () => {
+  it('repeats why a queued job waits at least once a minute', async () => {
+    vi.useFakeTimers()
+    let polls = 0
+    const call = vi.fn(async (method: string) => {
+      if (method === 'heavy.enqueue')
+        return { id: 'job', state: 'queued', position: 1, reason: '2900 MB available, 3072 MB required' }
+      if (method === 'heavy.status') {
+        polls++
+        return polls < 130
+          ? { id: 'job', state: 'queued', position: 1, reason: 'no heavy job running, but 650 MB available is under this machine\'s 700 MB floor' }
+          : { id: 'job', state: 'admitted' }
+      }
+      if (method === 'heavy.started') return { accepted: true }
+      return {}
+    })
+    const out = { log: vi.fn() }
+    const run = vi.fn(async () => 0)
+    const result = commandHeavy(env, out, ['--class', 'test', '--key', 'projects:test', '--max-wait', '10m', '--', 'node'], { client: { call } as unknown as DaemonClient, run })
+    await vi.waitFor(() => expect(call).toHaveBeenCalledWith('heavy.enqueue', expect.anything(), 15000))
+    await vi.advanceTimersByTimeAsync(135_000)
+    expect(await result).toBe(0)
+    const still = out.log.mock.calls.map(([line]) => String(line)).filter((line) => line.startsWith('Still queued'))
+    expect(still).toHaveLength(2)
+    expect(still[0]).toContain('700 MB floor')
+    expect(still[0]).toContain('#1')
+  })
+
+  it('lists the queue with each wait reason', async () => {
+    const check: HeavyCheckResult = {
+      machine: 'dev-host',
+      busy: true,
+      busyReason: '1 heavy job(s) queued',
+      concurrencyCap: 2,
+      memAvailableMb: 650,
+      totalMemoryMb: 16_384,
+      reserveMb: 1536,
+      memoryPressure: 0,
+      admitted: [],
+      queued: [
+        { id: 'a', key: 'projects:test', jobClass: 'test', provenance: 'queued', position: 1, costMb: 1536, who: 'exec_a', waitedMs: 125_000, reason: "no heavy job running, but 650 MB available is under this machine's 700 MB floor" },
+        { id: 'b', key: 'cli:build', jobClass: 'build', provenance: 'queued', position: 2, costMb: 3072, who: 'exec_b', waitedMs: 5_000, reason: 'behind projects:test' },
+      ],
+      observed: [],
+      holders: [],
+    }
+    const call = vi.fn(async (method: string) => (method === 'heavy.check' ? check : {}))
+    const out = { log: vi.fn() }
+    expect(await commandHeavy(env, out, ['queue'], { client: { call } as unknown as DaemonClient })).toBe(0)
+    const text = String(out.log.mock.calls[0]?.[0])
+    expect(text).toBe(formatHeavyQueue(check))
+    expect(text).toContain('#1 projects:test (test, exec_a, waited 2m')
+    expect(text).toContain("700 MB floor")
+    expect(text).toContain('#2 cli:build (build, exec_b, waited 5s): behind projects:test')
+    expect(parseHeavyArgs(['queue', '--json'])).toEqual({ mode: 'queue', json: true })
+    expect(() => parseHeavyArgs(['queue', '--bogus'])).toThrow('heavy queue')
   })
 })
 

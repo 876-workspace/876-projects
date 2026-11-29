@@ -282,6 +282,8 @@ export async function runDaemon(
       await api()?.activity?.(id, text, isRunning)
     },
     warn: (message) => void log(message),
+    idleFloorMb: async () =>
+      (await machineConfig(options.homeDir)).heavyIdleFloorMb,
   })
   const journal = new Journal(paths)
   const sessions = cachedSessions(async (executionId) => {
