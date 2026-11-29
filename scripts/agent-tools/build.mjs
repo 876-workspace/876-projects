@@ -18,6 +18,8 @@ import {
 import { join, resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
 
+import { recordBuild, refreshRecordFile } from './refresh-record.mjs'
+
 const repoDir = resolve(import.meta.dirname, '..', '..')
 const MAX_OLD_SPACE_MB = 3072
 const PACKAGES = ['cli', 'mcp']
@@ -187,3 +189,12 @@ for (const pkg of PACKAGES)
   console.log(
     `agent-tools:build ${pkg}: dist/build-info.json ${sources[pkg].sourceHash.slice(0, 12)}${sources[pkg].dirty ? ' (dirty)' : ''}`
   )
+
+// Make a manual build visible to `eight76 daemon status`. Never fails the build.
+try {
+  recordBuild({ commit: sources.cli.commit, file: refreshRecordFile() })
+} catch (error) {
+  console.warn(
+    `agent-tools:build: could not record the build: ${error instanceof Error ? error.message : error}`
+  )
+}

@@ -86,7 +86,8 @@ describe('daemon commands', () => {
       })
     } else {
       expect(lines[0]).toBe(`daemon running, pid ${process.pid}, version test, build 1f880227`)
-      expect(lines).toContain('local tools refresh: built 4baef2419496 at 1970-01-01T00:00:00.001Z')
+      expect(lines).toContain('last scheduled refresh: built 4baef2419496 at 1970-01-01T00:00:00.001Z')
+      expect(lines).toContain('running daemon build: 1f880227')
     }
   })
 
