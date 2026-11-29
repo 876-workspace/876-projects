@@ -176,7 +176,7 @@ describe('guidance protocol and populated contracts', () => {
       tenantId: 't1',
       workItemId: 'i1',
       kind: 'pull-request',
-      url: 'https://github.com/876-workspace/876/pull/832',
+      url: 'https://github.com/example/example-repo/pull/832',
       label: 'Ownership',
       externalId: '832',
       state: 'merged',

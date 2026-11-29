@@ -1,6 +1,6 @@
 export const AUTH_RETURN_TO_PARAM = 'returnTo'
 
-export const AUTH_RETURN_TO_COOKIE = 'efesto_auth_return_to'
+export const AUTH_RETURN_TO_COOKIE = 'projects_auth_return_to'
 
 export const AUTH_CLIENT_ID_PARAM = 'client_id'
 

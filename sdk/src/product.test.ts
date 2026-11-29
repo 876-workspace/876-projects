@@ -25,7 +25,7 @@ describe('Projects product manifest', () => {
       PROJECTS_PRODUCT_MANIFEST
     )
     expect(JSON.stringify(PROJECTS_PRODUCT_MANIFEST)).not.toMatch(
-      /876|efesto|priceId|planId|subscriptionId|schemaVersion/i
+      /876|priceId|planId|subscriptionId|schemaVersion/i
     )
   })
 

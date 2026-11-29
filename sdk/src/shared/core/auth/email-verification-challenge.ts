@@ -6,9 +6,9 @@ import {
 } from '../types/auth.js'
 
 const EMAIL_VERIFICATION_CHALLENGE_STORAGE_KEY =
-  'efesto:auth:email-verification-challenge:v1'
+  'projects:auth:email-verification-challenge:v1'
 const LEGACY_EMAIL_VERIFICATION_CHALLENGE_STORAGE_KEY =
-  'efesto:auth:email-verification-challenge'
+  'projects:auth:email-verification-challenge'
 const EMAIL_VERIFICATION_CHALLENGE_SERVER_SNAPSHOT = '__server_snapshot__'
 
 export function saveEmailVerificationChallenge(

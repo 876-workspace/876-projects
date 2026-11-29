@@ -19,7 +19,7 @@ if [[ -n "${PROJECTS_MCP_DIR:-}" ]]; then
 else
   managed=1
   root="${PROJECTS_MCP_SOURCE:-${PROJECTS_MCP_CHECKOUT:-${XDG_CACHE_HOME:-$HOME/.cache}/876-projects-mcp/checkout}}"
-  remote="${PROJECTS_MCP_REMOTE:-https://github.com/876-workspace/876-projects.git}"
+  remote="${PROJECTS_MCP_REMOTE:?set PROJECTS_MCP_REMOTE to the Git remote of this repository}"
   ttl="${PROJECTS_MCP_FETCH_TTL:-300}"
   mkdir -p "$root" || exit 1
   if [[ "$(basename "$root")" == "mcp" && -d "$(dirname "$root")/.git" ]]; then

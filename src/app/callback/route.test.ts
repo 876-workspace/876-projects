@@ -75,7 +75,7 @@ describe('GET /callback', () => {
 
       const response = await GET(
         createRequest('?code=auth_code_1', {
-          efesto_auth_return_to: encodeURIComponent('/requests?view=mine'),
+          projects_auth_return_to: encodeURIComponent('/requests?view=mine'),
         })
       )
 
@@ -170,7 +170,7 @@ describe('GET /callback', () => {
     it('honours the return-to cookie the login page set', async () => {
       const response = await GET(
         createRequest('?code=auth_code_1', {
-          efesto_auth_return_to: encodeURIComponent('/requests'),
+          projects_auth_return_to: encodeURIComponent('/requests'),
         })
       )
 
@@ -180,12 +180,12 @@ describe('GET /callback', () => {
     it('clears the return-to cookie once it has been consumed', async () => {
       const response = await GET(
         createRequest('?code=auth_code_1', {
-          efesto_auth_return_to: encodeURIComponent('/requests'),
+          projects_auth_return_to: encodeURIComponent('/requests'),
         })
       )
 
       expect(response.headers.getSetCookie()).toContain(
-        'efesto_auth_return_to=; Path=/; Max-Age=0; SameSite=Lax'
+        'projects_auth_return_to=; Path=/; Max-Age=0; SameSite=Lax'
       )
     })
   })
@@ -215,7 +215,7 @@ describe('GET /callback', () => {
           '876-auth-step': Buffer.from(JSON.stringify(pending)).toString(
             'base64url'
           ),
-          efesto_auth_return_to: encodeURIComponent('/requests'),
+          projects_auth_return_to: encodeURIComponent('/requests'),
         })
       )
 
@@ -255,7 +255,7 @@ describe('GET /callback', () => {
 
       const response = await GET(
         createRequest('?code=auth_code_1', {
-          efesto_auth_return_to: encodeURIComponent('/customers'),
+          projects_auth_return_to: encodeURIComponent('/customers'),
         })
       )
 
@@ -322,7 +322,7 @@ describe('GET /callback', () => {
 
       const response = await GET(
         createRequest('?code=spent_code', {
-          efesto_auth_return_to: encodeURIComponent('/requests'),
+          projects_auth_return_to: encodeURIComponent('/requests'),
         })
       )
 
@@ -335,7 +335,9 @@ describe('GET /callback', () => {
     it('ignores an off-site return-to cookie', async () => {
       const response = await GET(
         createRequest('?code=auth_code_1', {
-          efesto_auth_return_to: encodeURIComponent('https://evil.example.com'),
+          projects_auth_return_to: encodeURIComponent(
+            'https://evil.example.com'
+          ),
         })
       )
 

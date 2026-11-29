@@ -422,8 +422,8 @@ describe('Stripe-style reference layouts (16c)', () => {
         {
           language: 'TypeScript',
           title: 'Create customer',
-          code: 'const customer = await client.customers.create({ email: "a@876.dev" })',
-          response: '{ "id": "cus_1", "email": "a@876.dev" }',
+          code: 'const customer = await client.customers.create({ email: "a@example.com" })',
+          response: '{ "id": "cus_1", "email": "a@example.com" }',
         },
       ],
     })
@@ -454,7 +454,7 @@ describe('Stripe-style reference layouts (16c)', () => {
       'customers.create(input: CreateCustomerInput): Promise<Customer>'
     )
     expect(desktopRight).toHaveTextContent(
-      'const customer = await client.customers.create({ email: "a@876.dev" })'
+      'const customer = await client.customers.create({ email: "a@example.com" })'
     )
     expect(desktopRight).toHaveTextContent('"id": "cus_1"')
   })
@@ -479,7 +479,8 @@ describe('Stripe-style reference layouts (16c)', () => {
       ],
       errors: ['projects/issue-invalid: Title is blank.'],
       sideEffects: [],
-      example: 'curl -X POST https://api.876.dev/v1/organizations/org_1/issues',
+      example:
+        'curl -X POST https://api.example.com/v1/organizations/org_1/issues',
     })
     const examples = docsCodeExamples(detail, unit)
     const { container } = render(
@@ -585,7 +586,7 @@ describe('Stripe-style reference layouts (16c)', () => {
 
   it('persists chosen client language in localStorage across pages and falls back to the first tab when localStorage throws', () => {
     const examples = [
-      { language: 'curl', title: 'cURL', code: 'curl https://api.876.dev' },
+      { language: 'curl', title: 'cURL', code: 'curl https://api.example.com' },
       {
         language: 'TypeScript',
         title: 'SDK',
@@ -610,7 +611,7 @@ describe('Stripe-style reference layouts (16c)', () => {
           {
             language: 'curl',
             title: 'cURL 2',
-            code: 'curl -X POST https://api.876.dev/issues',
+            code: 'curl -X POST https://api.example.com/issues',
           },
           {
             language: 'TypeScript',
@@ -642,7 +643,9 @@ describe('Stripe-style reference layouts (16c)', () => {
         'aria-selected',
         'true'
       )
-      expect(screen.getByText('curl https://api.876.dev')).toBeInTheDocument()
+      expect(
+        screen.getByText('curl https://api.example.com')
+      ).toBeInTheDocument()
     } finally {
       getItemSpy.mockRestore()
     }

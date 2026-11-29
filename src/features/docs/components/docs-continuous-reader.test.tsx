@@ -568,7 +568,7 @@ describe('DocsContinuousReader', () => {
                   title: 'Secondary API',
                   description: 'Overview of the secondary API.',
                 },
-                servers: [{ url: 'https://api.876.dev' }],
+                servers: [{ url: 'https://api.example.com' }],
                 components: {
                   securitySchemes: {
                     bearerAuth: { type: 'http', scheme: 'bearer' },

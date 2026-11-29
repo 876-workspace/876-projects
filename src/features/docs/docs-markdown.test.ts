@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest'
-import { DOC_GENERATOR_NAMES, type DocsPageDetail } from '@876/projects/contracts'
+import {
+  DOC_GENERATOR_NAMES,
+  type DocsPageDetail,
+} from '@876/projects/contracts'
 import { buildReferenceFormulaBody } from '../../../apps/api/src/modules/docs/docs.reference-generators.js'
 
 import {
@@ -81,8 +84,10 @@ describe('docsMarkdownHref', () => {
       '/api/projects/prj_1/docs/markdown/billing/overview.md'
     )
     expect(
-      docsMarkdownHref('prj_1', 'billing/overview', 'https://docs.876.dev/')
-    ).toBe('https://docs.876.dev/api/projects/prj_1/docs/markdown/billing/overview.md')
+      docsMarkdownHref('prj_1', 'billing/overview', 'https://docs.example.com/')
+    ).toBe(
+      'https://docs.example.com/api/projects/prj_1/docs/markdown/billing/overview.md'
+    )
   })
 })
 
@@ -120,7 +125,9 @@ Signing secret.
     expect(first).toContain('Data scope: Current organization')
     expect(first).toContain('#### Path parameters')
     expect(first).toContain('#### Body parameters')
-    expect(first).toContain('- `orgId` (string, required, in: path): Organization identifier.')
+    expect(first).toContain(
+      '- `orgId` (string, required, in: path): Organization identifier.'
+    )
     expect(first).toContain('  - `active` (default): Active customer')
     expect(first).toContain('  - `paused`: Billing paused')
     // Nested child attribute indented under parent
@@ -163,7 +170,9 @@ Run docs.check after updating the schema.
     expect(readerOut).toContain('Shared paragraph visible to everyone.')
     expect(readerOut).toContain('Agent directive: always send Idempotency-Key.')
     expect(readerOut).toContain('Idempotency-Key: req_123')
-    expect(readerOut).not.toContain('Human-only interactive walkthrough tooltip.')
+    expect(readerOut).not.toContain(
+      'Human-only interactive walkthrough tooltip.'
+    )
     expect(readerOut).not.toContain(
       'Maintainer note: sync OpenAPI schema after release.'
     )
@@ -217,38 +226,47 @@ curl -X POST https://api.example.com/v1/customers
     expect(readerOut).toContain(
       '- `billing/locked` (HTTP 409, retryable): Retry after lock release.'
     )
-    expect(readerOut).toContain('```bash\ncurl -X POST https://api.example.com/v1/customers\n```')
+    expect(readerOut).toContain(
+      '```bash\ncurl -X POST https://api.example.com/v1/customers\n```'
+    )
     expect(readerOut).not.toContain('<script>')
     expect(readerOut).not.toContain('alert("xss")')
     expect(readerOut).not.toContain('unknown-tag')
 
     const maintainerOut = serializeMarkdocToMarkdown(md, { canMaintain: true })
-    expect(maintainerOut).toContain('**Invoice lock** (Applies in: US, GB) [specified]')
+    expect(maintainerOut).toContain(
+      '**Invoice lock** (Applies in: US, GB) [specified]'
+    )
   })
 })
 
 describe('docsPageMarkdown visibility, tier, and archive enforcement', () => {
   it('excludes archived pages (both lifecycle=archived and archivedAt timestamp)', () => {
-    const byLifecycle = makeDetail(
-      { lifecycle: 'archived' },
-      [{ title: 'Overview', bodyMarkdown: 'Archived content.' }]
-    )
-    expect(isDocsPageExportable(byLifecycle, unitMetaFromPage(byLifecycle.page))).toBe(false)
-    expect(docsPageMarkdown(byLifecycle, unitMetaFromPage(byLifecycle.page))).toBe('')
+    const byLifecycle = makeDetail({ lifecycle: 'archived' }, [
+      { title: 'Overview', bodyMarkdown: 'Archived content.' },
+    ])
+    expect(
+      isDocsPageExportable(byLifecycle, unitMetaFromPage(byLifecycle.page))
+    ).toBe(false)
+    expect(
+      docsPageMarkdown(byLifecycle, unitMetaFromPage(byLifecycle.page))
+    ).toBe('')
 
-    const byTimestamp = makeDetail(
-      { archivedAt: '2026-11-18T12:00:00Z' },
-      [{ title: 'Overview', bodyMarkdown: 'Archived content.' }]
-    )
-    expect(isDocsPageExportable(byTimestamp, unitMetaFromPage(byTimestamp.page))).toBe(false)
-    expect(docsPageMarkdown(byTimestamp, unitMetaFromPage(byTimestamp.page))).toBe('')
+    const byTimestamp = makeDetail({ archivedAt: '2026-11-18T12:00:00Z' }, [
+      { title: 'Overview', bodyMarkdown: 'Archived content.' },
+    ])
+    expect(
+      isDocsPageExportable(byTimestamp, unitMetaFromPage(byTimestamp.page))
+    ).toBe(false)
+    expect(
+      docsPageMarkdown(byTimestamp, unitMetaFromPage(byTimestamp.page))
+    ).toBe('')
   })
 
   it('excludes non-internal page and section visibilities', () => {
-    const customerPage = makeDetail(
-      { visibility: 'customer' },
-      [{ title: 'Overview', bodyMarkdown: 'Customer portal content.' }]
-    )
+    const customerPage = makeDetail({ visibility: 'customer' }, [
+      { title: 'Overview', bodyMarkdown: 'Customer portal content.' },
+    ])
     expect(
       isDocsPageExportable(customerPage, unitMetaFromPage(customerPage.page))
     ).toBe(false)
@@ -360,15 +378,27 @@ describe('generated reference bodies through the Markdown export (F06)', () => {
     },
     schema: {
       models: [
-        { name: 'Item', fields: [{ name: 'id', type: 'string', required: true }] },
+        {
+          name: 'Item',
+          fields: [{ name: 'id', type: 'string', required: true }],
+        },
       ],
     },
     'job-registry': {
-      jobs: [{ name: 'cleanup', schedule: '0 * * * *', description: 'Clean temp files.' }],
+      jobs: [
+        {
+          name: 'cleanup',
+          schedule: '0 * * * *',
+          description: 'Clean temp files.',
+        },
+      ],
     },
     storybook: {
       components: [
-        { name: 'Button', stories: [{ name: 'primary', description: 'Primary button.' }] },
+        {
+          name: 'Button',
+          stories: [{ name: 'primary', description: 'Primary button.' }],
+        },
       ],
     },
   }

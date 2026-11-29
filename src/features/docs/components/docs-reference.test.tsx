@@ -376,7 +376,7 @@ describe('typed Docs reference', () => {
         />
       )
       expect(screen.queryByText('Storybook')).toBeNull()
-      process.env.DOCS_STORYBOOK_BASE_URL = 'https://storybook.876.dev/'
+      process.env.DOCS_STORYBOOK_BASE_URL = 'https://storybook.example.com/'
       rerender(
         <DocsReference
           generated={generated('storybook', {
@@ -399,7 +399,7 @@ describe('typed Docs reference', () => {
       )
       const link = screen.getByText('Storybook').closest('a')
       expect(link).toBeTruthy()
-      expect(link!.getAttribute('href')).toBe('https://storybook.876.dev/')
+      expect(link!.getAttribute('href')).toBe('https://storybook.example.com/')
       expect(screen.getAllByText('label').length).toBeGreaterThan(0)
     } finally {
       if (previous === undefined) delete process.env.DOCS_STORYBOOK_BASE_URL
@@ -413,7 +413,7 @@ describe('typed Docs reference', () => {
         generated={generated('openapi', {
           title: 'Projects API',
           document: {
-            servers: [{ url: 'https://api.876.dev' }],
+            servers: [{ url: 'https://api.example.com' }],
           },
           operations: [
             {
@@ -471,12 +471,12 @@ describe('typed Docs reference', () => {
     expect(createBlock).toBeTruthy()
     const listRight = listBlock!.querySelector('[data-column="right"]')!
     expect(listRight.textContent).toContain(
-      'https://api.876.dev/v1/organizations/{organizationId}/issues?limit=25'
+      'https://api.example.com/v1/organizations/{organizationId}/issues?limit=25'
     )
     const createRight = createBlock!.querySelector('[data-column="right"]')!
     expect(createRight.textContent).toContain('curl -X POST')
     expect(createRight.textContent).toContain(
-      'https://api.876.dev/v1/organizations/{organizationId}/issues'
+      'https://api.example.com/v1/organizations/{organizationId}/issues'
     )
     expect(createRight.textContent).toContain('"title": "Ship reference sets"')
     expect(createRight.textContent).toContain('"id": "iss_1"')
@@ -492,7 +492,7 @@ describe('typed Docs reference', () => {
               title: 'Projects Integration API',
               description: 'Manage **Issues** and **Goals** over HTTP.',
             },
-            servers: [{ url: 'https://api.876.dev' }],
+            servers: [{ url: 'https://api.example.com' }],
             components: {
               securitySchemes: {
                 bearerAuth: {
@@ -519,7 +519,7 @@ describe('typed Docs reference', () => {
     expect(intro).toBeTruthy()
     expect(intro!.textContent).toContain('Projects Integration API')
     expect(intro!.textContent).toContain('Manage Issues and Goals over HTTP.')
-    expect(intro!.textContent).toContain('https://api.876.dev')
+    expect(intro!.textContent).toContain('https://api.example.com')
     expect(auth).toBeTruthy()
     expect(auth!.textContent).toContain('bearerAuth')
     expect(auth!.textContent).toContain('http (bearer)')

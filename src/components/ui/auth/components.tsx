@@ -26,7 +26,11 @@ import {
   InputGroupButton,
   InputGroupInput,
 } from '../components/input-group.js'
-import { InputOTP, InputOTPGroup, InputOTPSlot } from '../components/input-otp.js'
+import {
+  InputOTP,
+  InputOTPGroup,
+  InputOTPSlot,
+} from '../components/input-otp.js'
 
 import type { FlowNotice } from './use-auth-flow.js'
 
@@ -55,10 +59,7 @@ type AuthFooterLinkItem = {
   href: string
 }
 
-const DEFAULT_AUTH_FOOTER_LINKS: AuthFooterLinkItem[] = [
-  { label: 'Privacy', href: 'https://876.dev/privacy' },
-  { label: 'Terms', href: 'https://876.dev/terms' },
-]
+const DEFAULT_AUTH_FOOTER_LINKS: AuthFooterLinkItem[] = []
 
 /**
  * The shared 876 auth canvas. On `sm` and up: a gray page with one compact,
@@ -137,12 +138,7 @@ function AuthPageFooter({ links }: { links: AuthFooterLinkItem[] }) {
   return (
     <footer className="mt-auto flex flex-col gap-4 pt-8 text-[0.6875rem] font-medium text-[var(--auth-muted)] sm:flex-row sm:items-center sm:justify-between sm:gap-6 sm:pt-5">
       <p className="flex items-center gap-2">
-        <span>&copy; 876 Platforms</span>
-        <span
-          aria-hidden="true"
-          className="h-1 w-1 rounded-full bg-[color-mix(in_oklab,var(--auth-muted)_55%,transparent)]"
-        />
-        <span>efesto</span>
+        <span>&copy; 876 Projects</span>
       </p>
       {links.length > 0 ? (
         <nav

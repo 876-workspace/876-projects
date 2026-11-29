@@ -1077,14 +1077,19 @@ describe('delivery handlers', () => {
   it('refuses an inherited execution on a different Run without using it as a parent', async () => {
     vi.stubEnv('PROJECTS_EXECUTION_ID', 'agex_inherited')
     vi.stubEnv('PROJECTS_BRIEF_ID', 'impbrf_inherited')
-    const message = 'Session agex_inherited is on a different Run. Start a separate worker.'
-    const attempt = vi.spyOn(client.delivery.briefs, 'attempt').mockResolvedValue({
-      data: null,
-      error: { code: 'projects/brief-attempt-run-conflict', message },
-    } as never)
+    const message =
+      'Session agex_inherited is on a different Run. Start a separate worker.'
+    const attempt = vi
+      .spyOn(client.delivery.briefs, 'attempt')
+      .mockResolvedValue({
+        data: null,
+        error: { code: 'projects/brief-attempt-run-conflict', message },
+      } as never)
     const context = vi.spyOn(client.delivery.briefs, 'context')
 
-    const result = await handleBriefContext(client, config, { brief: 'impbrf_1' })
+    const result = await handleBriefContext(client, config, {
+      brief: 'impbrf_1',
+    })
 
     expect(attempt).toHaveBeenCalledWith('org_test_123', 'impbrf_1', {
       requireBriefRun: true,
@@ -1158,10 +1163,15 @@ describe('delivery handlers', () => {
         brief: 'impbrf_1',
       })
       expect(first.isError).toBeFalsy()
-      expect(attemptSpy).toHaveBeenNthCalledWith(1, 'org_test_123', 'impbrf_1', {
-        requireBriefRun: true,
-        parent: { sessionId: 'agex_parent' },
-      })
+      expect(attemptSpy).toHaveBeenNthCalledWith(
+        1,
+        'org_test_123',
+        'impbrf_1',
+        {
+          requireBriefRun: true,
+          parent: { sessionId: 'agex_parent' },
+        }
+      )
       expect(getCurrentSession()).toBe('agex_parent')
       expect((await readPidEntry(homeDir, process.pid))?.executionId).toBe(
         'agex_parent'
@@ -1180,10 +1190,15 @@ describe('delivery handlers', () => {
         brief: 'impbrf_1',
       })
       expect(second.isError).toBeFalsy()
-      expect(attemptSpy).toHaveBeenNthCalledWith(2, 'org_test_123', 'impbrf_1', {
-        requireBriefRun: true,
-        sessionId: 'agex_subagent_1',
-      })
+      expect(attemptSpy).toHaveBeenNthCalledWith(
+        2,
+        'org_test_123',
+        'impbrf_1',
+        {
+          requireBriefRun: true,
+          sessionId: 'agex_subagent_1',
+        }
+      )
       expect(getCurrentSession()).toBe('agex_parent')
     } finally {
       setCurrentPidEntry(null)
@@ -1248,11 +1263,10 @@ describe('delivery handlers', () => {
       })
       expect(res.isError).toBeFalsy()
       // Must attach child to agex_managed_orch, NOT grandparent lineage and NOT rebinding agex_managed_orch.
-      expect(attemptSpy).toHaveBeenCalledWith(
-        'org_test_123',
-        'impbrf_child',
-        { requireBriefRun: true, parent: { sessionId: 'agex_managed_orch' } }
-      )
+      expect(attemptSpy).toHaveBeenCalledWith('org_test_123', 'impbrf_child', {
+        requireBriefRun: true,
+        parent: { sessionId: 'agex_managed_orch' },
+      })
       expect(res.structuredContent).toEqual(
         expect.objectContaining({ executionId: 'agex_sub_orch' })
       )
@@ -2031,7 +2045,7 @@ describe('issue_development_link.create', () => {
           tenantId: 'tnt_123',
           workItemId: 'iss_123',
           kind: 'pull-request',
-          url: 'https://github.com/876-workspace/876/pull/727',
+          url: 'https://github.com/example/example-repo/pull/727',
           label: '#727',
           externalId: null,
           state: null,
@@ -2051,7 +2065,7 @@ describe('issue_development_link.create', () => {
     const result = await handleIssueDevelopmentLink(client, config, {
       ref: 'SHOP-1',
       kind: 'pull-request',
-      url: 'https://github.com/876-workspace/876/pull/727',
+      url: 'https://github.com/example/example-repo/pull/727',
       label: '#727',
       runId: 'imprun_1',
       executionId: 'agex_1',
@@ -2060,7 +2074,7 @@ describe('issue_development_link.create', () => {
 
     expect(createSpy).toHaveBeenCalledWith('org_test_123', 'SHOP-1', {
       kind: 'pull-request',
-      url: 'https://github.com/876-workspace/876/pull/727',
+      url: 'https://github.com/example/example-repo/pull/727',
       label: '#727',
       runId: 'imprun_1',
       executionId: 'agex_1',

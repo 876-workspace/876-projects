@@ -209,7 +209,7 @@ describe('RichTextEditor', () => {
 
 describe('normalizeLinkHref', () => {
   it.each([
-    ['https://876.dev/pay', 'https://876.dev/pay'],
+    ['https://example.com/pay', 'https://example.com/pay'],
     ['http://example.com', 'http://example.com'],
     ['mailto:billing@example.com', 'mailto:billing@example.com'],
     ['tel:+18765550100', 'tel:+18765550100'],

@@ -14,7 +14,6 @@ on:
       - 'scripts/database-schema-baseline.json'
       - 'scripts/guard-migrate.mjs'
       - 'scripts/guard-migrate.test.mjs'
-      - '.agents/rules/database-schema.md'
       - '.github/workflows/projects-migrations.yml'
   pull_request:
     paths:
@@ -28,7 +27,6 @@ on:
       - 'scripts/database-schema-baseline.json'
       - 'scripts/guard-migrate.mjs'
       - 'scripts/guard-migrate.test.mjs'
-      - '.agents/rules/database-schema.md'
       - '.github/workflows/projects-migrations.yml'
 jobs:
   migrations:
@@ -45,7 +43,7 @@ jobs:
           --health-cmd pg_isready --health-interval 5s
           --health-timeout 5s --health-retries 10
     env:
-      PROJECTS_MIGRATION_BASE: ${{ github.event.pull_request.base.sha || '714672e0ec51095e7c20e2c8f53954189945031d' }}
+      PROJECTS_MIGRATION_BASE: ${{ github.event.pull_request.base.sha || 'origin/main' }}
       PROJECTS_DATABASE_URL: postgresql://postgres@127.0.0.1:5432/projects_migration_test
       PROJECTS_DIRECT_DATABASE_URL: postgresql://postgres@127.0.0.1:5432/projects_migration_test
     steps:

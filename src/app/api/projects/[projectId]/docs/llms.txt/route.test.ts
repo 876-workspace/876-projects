@@ -30,7 +30,12 @@ function pageDetail(
   return {
     data: {
       object: 'projects.docs-page-detail',
-      approval: { awaiting: false, since: null, approvedBy: null, approvedAt: null },
+      approval: {
+        awaiting: false,
+        since: null,
+        approvedBy: null,
+        approvedAt: null,
+      },
       placement: null,
       page: {
         id: `pg_${key}`,
@@ -70,18 +75,29 @@ const context = {
   params: Promise.resolve({ projectId: 'prj_1' }),
 }
 
-function makeRequest(url = 'https://projects.876.dev/api/projects/prj_1/docs/llms.txt') {
+function makeRequest(
+  url = 'https://projects.example.com/api/projects/prj_1/docs/llms.txt'
+) {
   return new NextRequest(url)
 }
 
 beforeEach(() => {
   vi.clearAllMocks()
-  mocks.pageByKey.mockImplementation(async (_o: string, _p: string, key: string) => {
-    if (key === 'overview') return pageDetail(key, { title: 'Billing overview', summary: 'How billing works.' })
-    if (key === 'api/invoices')
-      return pageDetail(key, { title: 'Invoices API', summary: 'Create and finalize customer invoices.' })
-    return notFound
-  })
+  mocks.pageByKey.mockImplementation(
+    async (_o: string, _p: string, key: string) => {
+      if (key === 'overview')
+        return pageDetail(key, {
+          title: 'Billing overview',
+          summary: 'How billing works.',
+        })
+      if (key === 'api/invoices')
+        return pageDetail(key, {
+          title: 'Invoices API',
+          summary: 'Create and finalize customer invoices.',
+        })
+      return notFound
+    }
+  )
   mocks.access.mockResolvedValue({
     response: null,
     orgId: 'org_1',
@@ -164,7 +180,11 @@ beforeEach(() => {
             key: 'billing-api',
             name: 'Billing API',
           },
-          set: { key: 'api-reference', label: 'API Reference', reference: true },
+          set: {
+            key: 'api-reference',
+            label: 'API Reference',
+            reference: true,
+          },
           groups: [
             {
               key: 'invoices',
@@ -231,7 +251,7 @@ describe('GET /api/projects/[projectId]/docs/llms.txt', () => {
 
       ## Overview
 
-      - [Billing overview](https://projects.876.dev/api/projects/prj_1/docs/markdown/overview.md): How billing works.
+      - [Billing overview](https://projects.example.com/api/projects/prj_1/docs/markdown/overview.md): How billing works.
 
       ## Billing API
 
@@ -239,7 +259,7 @@ describe('GET /api/projects/[projectId]/docs/llms.txt', () => {
 
       ### API Reference
 
-      - [Invoices API](https://projects.876.dev/api/projects/prj_1/docs/markdown/api/invoices.md): Create and finalize customer invoices.
+      - [Invoices API](https://projects.example.com/api/projects/prj_1/docs/markdown/api/invoices.md): Create and finalize customer invoices.
       "
     `)
     expect(text).not.toContain('Subscriptions and invoicing.')
@@ -275,7 +295,10 @@ describe('GET /api/projects/[projectId]/docs/llms.txt', () => {
   it('propagates catalog errors cleanly', async () => {
     mocks.catalog.mockResolvedValue({
       data: null,
-      error: { code: 'projects/project-not-found', message: 'Project not found.' },
+      error: {
+        code: 'projects/project-not-found',
+        message: 'Project not found.',
+      },
     })
     const response = await GET(makeRequest(), context)
     expect(response.status).toBe(404)
@@ -283,15 +306,37 @@ describe('GET /api/projects/[projectId]/docs/llms.txt', () => {
 
   describe('export visibility matrix (value × caller × page state)', () => {
     const callers = [
-      { name: 'anonymous', access: { response: new Response(null, { status: 401 }) } },
-      { name: 'reader', access: { response: null, orgId: 'org_1', userId: 'usr_reader' } },
-      { name: 'maintainer', access: { response: null, orgId: 'org_1', userId: 'usr_maint' } },
+      {
+        name: 'anonymous',
+        access: { response: new Response(null, { status: 401 }) },
+      },
+      {
+        name: 'reader',
+        access: { response: null, orgId: 'org_1', userId: 'usr_reader' },
+      },
+      {
+        name: 'maintainer',
+        access: { response: null, orgId: 'org_1', userId: 'usr_maint' },
+      },
     ] as const
     const states: Array<[string, () => unknown]> = [
-      ['archived (lifecycle)', () => pageDetail('api/invoices', { lifecycle: 'archived' })],
-      ['archived (archivedAt)', () => pageDetail('api/invoices', { archivedAt: '2026-10-01T00:00:00Z' })],
-      ['customer visibility', () => pageDetail('api/invoices', { visibility: 'customer' })],
-      ['undefined visibility', () => pageDetail('api/invoices', { visibility: undefined })],
+      [
+        'archived (lifecycle)',
+        () => pageDetail('api/invoices', { lifecycle: 'archived' }),
+      ],
+      [
+        'archived (archivedAt)',
+        () =>
+          pageDetail('api/invoices', { archivedAt: '2026-10-01T00:00:00Z' }),
+      ],
+      [
+        'customer visibility',
+        () => pageDetail('api/invoices', { visibility: 'customer' }),
+      ],
+      [
+        'undefined visibility',
+        () => pageDetail('api/invoices', { visibility: undefined }),
+      ],
       ['stub', () => pageDetail('api/invoices', { publishedRevisionId: null })],
       ['other-project (404)', () => notFound],
     ]
@@ -300,8 +345,14 @@ describe('GET /api/projects/[projectId]/docs/llms.txt', () => {
       for (const [stateName, make] of states) {
         it(`${caller.name}: omits a ${stateName} page, its title and summary`, async () => {
           mocks.access.mockResolvedValue(caller.access)
-          mocks.pageByKey.mockImplementation(async (_o: string, _p: string, key: string) =>
-            key === 'api/invoices' ? make() : pageDetail(key, { title: 'Billing overview', summary: 'How billing works.' })
+          mocks.pageByKey.mockImplementation(
+            async (_o: string, _p: string, key: string) =>
+              key === 'api/invoices'
+                ? make()
+                : pageDetail(key, {
+                    title: 'Billing overview',
+                    summary: 'How billing works.',
+                  })
           )
           const response = await GET(makeRequest(), context)
           if (caller.name === 'anonymous') {
@@ -320,8 +371,11 @@ describe('GET /api/projects/[projectId]/docs/llms.txt', () => {
     }
 
     it('omits an overview key that is not exportable and never prints its fallback name', async () => {
-      mocks.pageByKey.mockImplementation(async (_o: string, _p: string, key: string) =>
-        key === 'overview' ? notFound : pageDetail(key, { title: 'Invoices API', summary: 'S' })
+      mocks.pageByKey.mockImplementation(
+        async (_o: string, _p: string, key: string) =>
+          key === 'overview'
+            ? notFound
+            : pageDetail(key, { title: 'Invoices API', summary: 'S' })
       )
       const text = await (await GET(makeRequest(), context)).text()
       expect(text).not.toContain('overview.md')
@@ -331,11 +385,16 @@ describe('GET /api/projects/[projectId]/docs/llms.txt', () => {
     it('never emits prose that only appears inside a maintainers-only block', async () => {
       const body =
         'Public prose.\n\n{% visibility for="maintainers" %}\nMAINTAINER-ONLY-SECRET\n{% /visibility %}'
-      mocks.pageByKey.mockImplementation(async (_o: string, _p: string, key: string) =>
-        pageDetail(key, { title: 'T', summary: 'S' }, body)
+      mocks.pageByKey.mockImplementation(
+        async (_o: string, _p: string, key: string) =>
+          pageDetail(key, { title: 'T', summary: 'S' }, body)
       )
       for (const userId of ['usr_reader', 'usr_maint']) {
-        mocks.access.mockResolvedValue({ response: null, orgId: 'org_1', userId })
+        mocks.access.mockResolvedValue({
+          response: null,
+          orgId: 'org_1',
+          userId,
+        })
         const text = await (await GET(makeRequest(), context)).text()
         expect(text).not.toContain('MAINTAINER-ONLY-SECRET')
       }
@@ -346,7 +405,9 @@ describe('GET /api/projects/[projectId]/docs/llms.txt', () => {
         data: null,
         error: { code: 'projects/forbidden', message: 'No.' },
       })
-      expect((await GET(makeRequest(), context)).status).toBeGreaterThanOrEqual(400)
+      expect((await GET(makeRequest(), context)).status).toBeGreaterThanOrEqual(
+        400
+      )
     })
   })
 })

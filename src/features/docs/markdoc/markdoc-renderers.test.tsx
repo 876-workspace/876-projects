@@ -178,7 +178,8 @@ describe('Markdoc tag registry completeness', () => {
       const runtimeImports = src
         .split('\n')
         .filter(
-          (line) => /^\s*import\b/.test(line) && !/^\s*import\s+type\b/.test(line)
+          (line) =>
+            /^\s*import\b/.test(line) && !/^\s*import\s+type\b/.test(line)
         )
         .join('\n')
       expect(runtimeImports, file).not.toMatch(/docs-markdoc|sanitize\.js/)
@@ -318,7 +319,9 @@ Plan commercial model.
 {% /attribute %}
 `
     const { container } = render(<MarkdocContent markdown={inlineEnumMd} />)
-    expect(container.querySelector('p [data-markdoc-tag="enum-value"]')).toBeNull()
+    expect(
+      container.querySelector('p [data-markdoc-tag="enum-value"]')
+    ).toBeNull()
     expect(container.querySelector('p li')).toBeNull()
     expect(container.querySelector('p div')).toBeNull()
 
@@ -438,7 +441,7 @@ Too many requests hit the endpoint.
       '{% code-tabs title="Create a customer" syncKey="codeLanguage" %}',
       '{% code language="curl" title="cURL" kind="request" panel="aside" %}',
       '```bash',
-      'curl -X POST https://api.876.dev/v1/customers',
+      'curl -X POST https://api.example.com/v1/customers',
       '```',
       '{% /code %}',
       '{% code language="ts" title="Node SDK" kind="request" panel="aside" variant="local-development" %}',
@@ -450,21 +453,21 @@ Too many requests hit the endpoint.
     ].join('\n')
 
     const { container } = render(<MarkdocContent markdown={md} hasAsidePanel />)
-    const tabsSection = container.querySelector('[data-markdoc-tag="code-tabs"]')!
+    const tabsSection = container.querySelector(
+      '[data-markdoc-tag="code-tabs"]'
+    )!
     expect(tabsSection.className).toContain('xl:hidden')
 
     const curlTab = screen.getByRole('tab', { name: 'cURL' })
     const nodeTab = screen.getByRole('tab', { name: 'Node SDK' })
     expect(curlTab).toHaveAttribute('aria-selected', 'true')
     expect(
-      screen.getByText(/curl -X POST https:\/\/api\.876\.dev\/v1\/customers/)
+      screen.getByText(/curl -X POST https:\/\/api\.example\.com\/v1\/customers/)
     ).toBeInTheDocument()
 
     fireEvent.click(nodeTab)
     expect(nodeTab).toHaveAttribute('aria-selected', 'true')
-    expect(
-      screen.getByText(/client\.customers\.create/)
-    ).toBeInTheDocument()
+    expect(screen.getByText(/client\.customers\.create/)).toBeInTheDocument()
     expect(window.localStorage.getItem(DOCS_CODE_LANGUAGE_STORAGE_KEY)).toBe(
       'ts'
     )
@@ -610,9 +613,7 @@ Canonical billing obligation owned exclusively by Billing API.
     )
     expect(screen.getByText('Data model')).toBeInTheDocument()
     expect(screen.getByText('billing-api')).toBeInTheDocument()
-    expect(
-      screen.getByText('data-model:apps/api/Invoice')
-    ).toBeInTheDocument()
+    expect(screen.getByText('data-model:apps/api/Invoice')).toBeInTheDocument()
   })
 
   it('16, 17 & 18. renders {% state-machine %}, {% state %}, and {% transition %} with SVG diagram, Statuses table, and Changes that are not allowed table', () => {
@@ -628,7 +629,9 @@ Canonical billing obligation owned exclusively by Billing API.
 `
     const { container } = render(<MarkdocContent markdown={md} />)
     expect(screen.getByText('Invoice lifecycle')).toBeInTheDocument()
-    expect(container.querySelector('svg[aria-label="State diagram"]')).not.toBeNull()
+    expect(
+      container.querySelector('svg[aria-label="State diagram"]')
+    ).not.toBeNull()
     expect(screen.getByText('Statuses')).toBeInTheDocument()
     expect(screen.getByText('Overdue (after due date)')).toBeInTheDocument()
     expect(screen.getByText('Emits invoice.finalized')).toBeInTheDocument()
@@ -666,7 +669,9 @@ When an open invoice remains unpaid 3 days after its due date, the system sends 
     expect(screen.getByText('Overdue reminder cadence')).toBeInTheDocument()
     expect(screen.getByText('JM')).toBeInTheDocument()
     expect(screen.getByText('US')).toBeInTheDocument()
-    expect(container.textContent).not.toMatch(/\bobserved\b|\bspecified\b|\bundefined\b/i)
+    expect(container.textContent).not.toMatch(
+      /\bobserved\b|\bspecified\b|\bundefined\b/i
+    )
   })
 
   it('21. renders {% source /%} collapsed in Using it mode and open in How it is built mode', () => {
@@ -676,7 +681,9 @@ When an open invoice remains unpaid 3 days after its due date, the system sends 
         <MarkdocContent markdown={md} />
       </DocsLayerProvider>
     )
-    const details = container.querySelector('details[data-markdoc-tag="source"]')!
+    const details = container.querySelector(
+      'details[data-markdoc-tag="source"]'
+    )!
     expect(details).not.toHaveAttribute('open')
     expect(
       screen.getByText(
@@ -702,7 +709,9 @@ When an open invoice remains unpaid 3 days after its due date, the system sends 
         <MarkdocContent markdown={md} projectId="prj_1" pageLayer="guides" />
       </DocsLayerProvider>
     )
-    const details = container.querySelector('details[data-markdoc-tag="decision"]')!
+    const details = container.querySelector(
+      'details[data-markdoc-tag="decision"]'
+    )!
     expect(details).toBeInTheDocument()
     expect(details).not.toHaveAttribute('open')
     const chip = screen.getByRole('button', { name: 'Decision D04' })
@@ -817,7 +826,9 @@ Calls [POST /v1/invoices](/projects/prj_1/docs/api/invoices/create) and acquires
     )!
     expect(details).not.toHaveAttribute('open')
     // Source inside UnderTheHood renders inline without a nested <details>
-    expect(details.querySelector('details[data-markdoc-tag="source"]')).toBeNull()
+    expect(
+      details.querySelector('details[data-markdoc-tag="source"]')
+    ).toBeNull()
     expect(
       details.querySelector('[data-markdoc-tag="source"]')
     ).toBeInTheDocument()
@@ -863,9 +874,10 @@ Calls [POST /v1/invoices](/projects/prj_1/docs/api/invoices/create) and acquires
     expect(
       screen.getByRole('link', { name: 'Create an invoice' })
     ).toHaveAttribute('href', `${docsBase}/api/invoices/create`)
-    expect(
-      screen.getByRole('link', { name: 'Send Invoice' })
-    ).toHaveAttribute('href', `${docsBase}/feature/apps/web/send-invoice`)
+    expect(screen.getByRole('link', { name: 'Send Invoice' })).toHaveAttribute(
+      'href',
+      `${docsBase}/feature/apps/web/send-invoice`
+    )
     expect(
       screen.getByRole('link', { name: 'Send an invoice' })
     ).toHaveAttribute('href', '/projects/prj_1/docs/guides/send-invoice')
@@ -923,25 +935,25 @@ describe('Markdoc security & forbidden content (never reaches the DOM)', () => {
   it('enforces allowed URL schemes on links and images matching the SDK validator', () => {
     expect(isAllowedMarkdocHref('https://example.com')).toBe(true)
     expect(isAllowedMarkdocHref('http://localhost:3008/docs')).toBe(true)
-    expect(isAllowedMarkdocHref('mailto:support@876.dev')).toBe(true)
+    expect(isAllowedMarkdocHref('mailto:support@example.com')).toBe(true)
     expect(isAllowedMarkdocHref('/projects/p1/docs/api')).toBe(true)
     expect(isAllowedMarkdocHref('#parameters')).toBe(true)
     expect(isAllowedMarkdocHref('./create')).toBe(true)
 
     expect(isAllowedMarkdocHref('javascript:alert(1)')).toBe(false)
     expect(isAllowedMarkdocHref('JaVa%09ScRiPt:alert(1)')).toBe(false)
-    expect(isAllowedMarkdocHref('data:text/html,<script>alert(1)</script>')).toBe(
-      false
-    )
+    expect(
+      isAllowedMarkdocHref('data:text/html,<script>alert(1)</script>')
+    ).toBe(false)
     expect(isAllowedMarkdocHref('vbscript:msgbox(1)')).toBe(false)
     expect(isAllowedMarkdocHref('file:///etc/passwd')).toBe(false)
     expect(isAllowedMarkdocHref('//evil.example/x')).toBe(false)
 
     expect(isAllowedMarkdocImageSrc('https://cdn.example.com/a.png')).toBe(true)
     expect(isAllowedMarkdocImageSrc('/images/diagram.png')).toBe(true)
-    expect(
-      isAllowedMarkdocImageSrc('data:image/png;base64,iVBORw0KGgo=')
-    ).toBe(false)
+    expect(isAllowedMarkdocImageSrc('data:image/png;base64,iVBORw0KGgo=')).toBe(
+      false
+    )
     expect(isAllowedMarkdocImageSrc('javascript:alert(1)')).toBe(false)
     expect(isAllowedMarkdocImageSrc('mailto:a@b.com')).toBe(false)
   })
@@ -977,9 +989,10 @@ describe('Markdoc security & forbidden content (never reaches the DOM)', () => {
     const { container } = render(<MarkdocContent markdown={malicious} />)
 
     // Allowed content remains
-    expect(
-      screen.getByRole('link', { name: 'good link' })
-    ).toHaveAttribute('href', 'https://example.com/ok')
+    expect(screen.getByRole('link', { name: 'good link' })).toHaveAttribute(
+      'href',
+      'https://example.com/ok'
+    )
     expect(screen.getByRole('link', { name: 'mail' })).toHaveAttribute(
       'href',
       'mailto:hi@example.com'
@@ -1078,7 +1091,7 @@ describe('Markdoc security & forbidden content (never reaches the DOM)', () => {
 
   it('keeps relative Markdoc links relative in built mode and distinguishes internal next/link from external/mailto anchors (F01, F06)', () => {
     const md = [
-      'Read [relative guide](../a?lang=ts#h), [query link](?x=1), [internal page](/projects/prj_1/docs/guides/start), [external](https://example.com/docs), and [support](mailto:support@876.dev).',
+      'Read [relative guide](../a?lang=ts#h), [query link](?x=1), [internal page](/projects/prj_1/docs/guides/start), [external](https://example.com/docs), and [support](mailto:support@example.com).',
     ].join('\n')
 
     render(
@@ -1107,7 +1120,7 @@ describe('Markdoc security & forbidden content (never reaches the DOM)', () => {
     expect(external).toHaveAttribute('rel', 'noopener noreferrer')
 
     const mailto = screen.getByRole('link', { name: 'support' })
-    expect(mailto).toHaveAttribute('href', 'mailto:support@876.dev')
+    expect(mailto).toHaveAttribute('href', 'mailto:support@example.com')
     expect(mailto).not.toHaveAttribute('rel')
   })
 
@@ -1142,7 +1155,7 @@ Owning customer id.
 {% code-tabs %}
 {% code language="curl" title="cURL" kind="request" panel="aside" %}
 \`\`\`bash
-curl -X POST https://api.876.dev/v1/invoices
+curl -X POST https://api.example.com/v1/invoices
 \`\`\`
 {% /code %}
 {% /code-tabs %}

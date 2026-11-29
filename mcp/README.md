@@ -6,37 +6,37 @@ The stdio MCP server exposes agent sessions, Progressive Docs and Projects tools
 
 The server registers the same six tools for every caller and every harness. The list never changes during a connection: role and feature changes do not send `tools/list_changed`. Authority comes from the caller's delegation principal or role and is enforced per operation by capability and by the Projects API.
 
-| Tool | Purpose |
-| ---- | ------- |
-| `projects_context` | Start here. One call returns what applies to you now: your session and role, your assignment, the project and run, the guidance that applies, and the docs pages for paths you pass. Passing a Brief joins it as an attempt. |
-| `projects_read` | Read 876 records of any kind. Pass refs to get several at once, or a filter to list or search. |
-| `projects_write` | Create, update, link or delete 876 records. Send up to 25 items of one resource and action; each is checked and reported on its own. |
-| `projects_describe` | List the resources, actions and workflows you may use, or pass a resource and action to get its input schema and an example. Describing grants no permission. |
-| `projects_workflow` | Run a named multi-step operation, such as `delegate.start`, `docs.check`, `docs.write`, `execution.report` or `plan.import`. `dryRun` previews what would change. |
-| `projects_session` | Start, update or end your work session. Launchers and hooks usually start and end it for you. |
+| Tool                | Purpose                                                                                                                                                                                                                      |
+| ------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `projects_context`  | Start here. One call returns what applies to you now: your session and role, your assignment, the project and run, the guidance that applies, and the docs pages for paths you pass. Passing a Brief joins it as an attempt. |
+| `projects_read`     | Read 876 records of any kind. Pass refs to get several at once, or a filter to list or search.                                                                                                                               |
+| `projects_write`    | Create, update, link or delete 876 records. Send up to 25 items of one resource and action; each is checked and reported on its own.                                                                                         |
+| `projects_describe` | List the resources, actions and workflows you may use, or pass a resource and action to get its input schema and an example. Describing grants no permission.                                                                |
+| `projects_workflow` | Run a named multi-step operation, such as `delegate.start`, `docs.check`, `docs.write`, `execution.report` or `plan.import`. `dryRun` previews what would change.                                                            |
+| `projects_session`  | Start, update or end your work session. Launchers and hooks usually start and end it for you.                                                                                                                                |
 
 The operation catalog behind them (`pnpm --dir mcp tools:export -- --operations`) lists every operation with its route, effect and input schema.
 
 ## Budget
 
-The tool definitions and server instructions have a fixed size ceiling that tests enforce; see [D07, budgets are tests](../plans/mcp-tool-surface/decisions/D07-budgets-are-tests.md).
+The tool definitions and server instructions have a fixed size ceiling that tests enforce; the budget is enforced by tests, so growing a definition means updating the ceiling in the same change.
 
 ## Operator commands
 
 Operator operations (route `cli` in the catalog) are `eight76` commands, not MCP operations:
 
-| Command | Purpose |
-| ------- | ------- |
-| `eight76 routing show` / `routing set` | Read or change agent routing |
-| `eight76 catalog attribution` / `harness` / `harnesses` / `model` / `models` / `runtime-options` | Read the AI catalog |
-| `eight76 policy show` / `policy set` | Read or change the development policy |
-| `eight76 fleet` | Fleet status |
-| `eight76 usage` | Usage summary |
-| `eight76 doctor` | Runtime capabilities and setup check |
-| `eight76 deploy rollback` | Roll back a deployment |
-| `eight76 labels create` | Create a label |
-| `eight76 projects create` | Create a Project |
-| `eight76 repos add` / `repos set` | Add or change a Repository |
+| Command                                                                                          | Purpose                               |
+| ------------------------------------------------------------------------------------------------ | ------------------------------------- |
+| `eight76 routing show` / `routing set`                                                           | Read or change agent routing          |
+| `eight76 catalog attribution` / `harness` / `harnesses` / `model` / `models` / `runtime-options` | Read the AI catalog                   |
+| `eight76 policy show` / `policy set`                                                             | Read or change the development policy |
+| `eight76 fleet`                                                                                  | Fleet status                          |
+| `eight76 usage`                                                                                  | Usage summary                         |
+| `eight76 doctor`                                                                                 | Runtime capabilities and setup check  |
+| `eight76 deploy rollback`                                                                        | Roll back a deployment                |
+| `eight76 labels create`                                                                          | Create a label                        |
+| `eight76 projects create`                                                                        | Create a Project                      |
+| `eight76 repos add` / `repos set`                                                                | Add or change a Repository            |
 
 ## Working practice
 

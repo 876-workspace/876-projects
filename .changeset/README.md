@@ -1,3 +1,3 @@
 # Changesets
 
-See [`.agents/rules/releases.md`](../.agents/rules/releases.md) for when to add a changeset and how releases work.
+Add a changeset (`pnpm changeset`) for every change to a published package; releases version and publish from the accumulated changesets.

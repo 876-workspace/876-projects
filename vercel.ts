@@ -1,5 +1,5 @@
 // Both Vercel projects build from the repository root.
-// Set PROJECTS_DEPLOY_TARGET=api only on 876-projects-api.
+// Set PROJECTS_DEPLOY_TARGET=api only on the API deployment.
 const api = process.env.PROJECTS_DEPLOY_TARGET === 'api'
 
 export const config = api

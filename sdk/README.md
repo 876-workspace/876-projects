@@ -51,15 +51,12 @@ registry for dependencies. It checks compiled ESM imports and the
 the package or run migrations.
 
 `public-exports.json` classifies every exported subpath. Runtime-neutral clients
-are separate from Node utilities. The folded `shared/*` contracts remain a
-transitional hosted surface until migration phase M6; their availability does
-not imply complete product decoupling. Wildcard source exports have an explicit
+are separate from Node utilities. The `shared/*` contracts are part of the released SDK surface. Wildcard source exports have an explicit
 file allowlist. Test files, private test helpers and fixture directories are
 excluded from the artifact; exported RichDoc example fixtures remain available.
 
-Contracts from the folded internal packages live under `src/shared/`;
+Shared contracts live under `src/shared/`;
 there are no provider implementations or web components in the SDK.
-See development for repository commands.
 
 # `@876/projects`
 

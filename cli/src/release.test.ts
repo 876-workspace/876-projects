@@ -39,7 +39,11 @@ function gitSync(args: string[], cwd: string): string {
   return execFileSync('git', args, { cwd, encoding: 'utf8' }).trim()
 }
 
-function createTempRepo(): { repoRoot: string; bareRemote: string; cleanup: () => void } {
+function createTempRepo(): {
+  repoRoot: string
+  bareRemote: string
+  cleanup: () => void
+} {
   const base = fs.mkdtempSync(path.join(os.tmpdir(), 'eight76-release-test-'))
   const bareRemote = path.join(base, 'origin.git')
   const repoRoot = path.join(base, 'repo')
@@ -64,11 +68,19 @@ function createTempRepo(): { repoRoot: string; bareRemote: string; cleanup: () =
   )
   fs.writeFileSync(
     path.join(repoRoot, 'packages', 'sdk', 'package.json'),
-    JSON.stringify({ name: '@repo/sdk', version: '0.1.0', private: false }, null, 2) + '\n'
+    JSON.stringify(
+      { name: '@repo/sdk', version: '0.1.0', private: false },
+      null,
+      2
+    ) + '\n'
   )
   fs.writeFileSync(
     path.join(repoRoot, 'apps', 'api', 'package.json'),
-    JSON.stringify({ name: '@repo/api', version: '0.1.0', private: true }, null, 2) + '\n'
+    JSON.stringify(
+      { name: '@repo/api', version: '0.1.0', private: true },
+      null,
+      2
+    ) + '\n'
   )
   fs.writeFileSync(
     path.join(repoRoot, '.changeset', 'config.json'),
@@ -81,7 +93,12 @@ function createTempRepo(): { repoRoot: string; bareRemote: string; cleanup: () =
         organization: 'org_1',
         generatedAt: '2026-01-01T00:00:00.000Z',
         files: [
-          { path: '.agents/rules/versions.md', slug: 'versions', revision: 2, sha256: 'abc' },
+          {
+            path: '.agents/rules/versions.md',
+            slug: 'versions',
+            revision: 2,
+            sha256: 'abc',
+          },
         ],
       },
       null,
@@ -100,7 +117,9 @@ function createTempRepo(): { repoRoot: string; bareRemote: string; cleanup: () =
   }
 }
 
-function makeUnit(overrides: Partial<ReleaseUnit> & Pick<ReleaseUnit, 'id' | 'tagPrefix'>): ReleaseUnit {
+function makeUnit(
+  overrides: Partial<ReleaseUnit> & Pick<ReleaseUnit, 'id' | 'tagPrefix'>
+): ReleaseUnit {
   const { id, tagPrefix, ...rest } = overrides
   return {
     object: 'projects.release_unit',
@@ -131,7 +150,12 @@ function makeMockApi(options?: {
   impact?: unknown
 }) {
   const units = options?.units ?? [
-    makeUnit({ id: 'ru_sdk', tagPrefix: 'sdk', packageName: '@repo/sdk', sourcePath: 'packages/sdk' }),
+    makeUnit({
+      id: 'ru_sdk',
+      tagPrefix: 'sdk',
+      packageName: '@repo/sdk',
+      sourcePath: 'packages/sdk',
+    }),
     makeUnit({
       id: 'ru_api',
       tagPrefix: 'api',
@@ -142,7 +166,8 @@ function makeMockApi(options?: {
   ]
   const releases: Release[] = [...(options?.releases ?? [])]
   const changeEntries: ChangeEntry[] = [...(options?.changeEntries ?? [])]
-  const linkedIssues: Array<{ identifier: string; releaseId: string | null }> = []
+  const linkedIssues: Array<{ identifier: string; releaseId: string | null }> =
+    []
   let nextReleaseNum = 1
   let nextEntryNum = 1
 
@@ -165,13 +190,28 @@ function makeMockApi(options?: {
         list: vi.fn(() => ok({ object: 'list', data: [], has_more: false })),
       },
       goals: {
-        list: vi.fn(() => ok({ object: 'list', data: [{ id: 'gol_1', name: 'Q1' }], has_more: false })),
+        list: vi.fn(() =>
+          ok({
+            object: 'list',
+            data: [{ id: 'gol_1', name: 'Q1' }],
+            has_more: false,
+          })
+        ),
       },
       issues: {
-        update: vi.fn((_org: string, id: string, input: { releaseId?: string | null }) => {
-          linkedIssues.push({ identifier: id, releaseId: input.releaseId ?? null })
-          return ok({ id, identifier: id, releaseId: input.releaseId ?? null })
-        }),
+        update: vi.fn(
+          (_org: string, id: string, input: { releaseId?: string | null }) => {
+            linkedIssues.push({
+              identifier: id,
+              releaseId: input.releaseId ?? null,
+            })
+            return ok({
+              id,
+              identifier: id,
+              releaseId: input.releaseId ?? null,
+            })
+          }
+        ),
       },
       releaseUnits: {
         list: vi.fn(() => ok({ items: units })),
@@ -181,7 +221,9 @@ function makeMockApi(options?: {
           const status: ReleaseUnitStatus = {
             unit: u,
             proposedVersion: '0.1.0',
-            pending: changeEntries.filter((e) => e.releaseUnitId === unitId && !e.releaseId),
+            pending: changeEntries.filter(
+              (e) => e.releaseUnitId === unitId && !e.releaseId
+            ),
             current: [],
             consumers: [],
             readiness: null,
@@ -204,7 +246,14 @@ function makeMockApi(options?: {
             ],
             breaking: [],
             migrations: ['apps/api/prisma/migrations/001/migration.sql'],
-            billOfMaterials: [{ package: '@repo/sdk', change: 'updated', from: '0.1.0', to: '0.2.0' }],
+            billOfMaterials: [
+              {
+                package: '@repo/sdk',
+                change: 'updated',
+                from: '0.1.0',
+                to: '0.2.0',
+              },
+            ],
           })
         ),
         impact: vi.fn(() =>
@@ -243,72 +292,103 @@ function makeMockApi(options?: {
       },
       changeEntries: {
         list: vi.fn((_org: string, _proj: string, unitId: string) => {
-          const filtered = changeEntries.filter((e) => e.releaseUnitId === unitId)
+          const filtered = changeEntries.filter(
+            (e) => e.releaseUnitId === unitId
+          )
           return ok(filtered)
         }),
-        create: vi.fn((_org: string, _proj: string, unitId: string, input: Record<string, unknown>) => {
-          const entry = {
-            object: 'projects.change_entry',
-            id: `ce_${nextEntryNum++}`,
-            releaseUnitId: unitId,
-            releaseId: null,
-            issueId: null,
-            commitSha: null,
-            source: (input.source as string | undefined) ?? '',
-            summary: String(input.summary),
-            bump: (input.bump as 'minor' | 'patch') ?? 'patch',
-            category: (input.category as ChangeEntry['category']) ?? 'added',
-            breaking: Boolean(input.breaking),
-            prUrl: (input.prUrl as string | undefined) ?? null,
-            createdAt: 1000,
-          } as unknown as ChangeEntry
-          changeEntries.push(entry)
-          return ok(entry)
-        }),
+        create: vi.fn(
+          (
+            _org: string,
+            _proj: string,
+            unitId: string,
+            input: Record<string, unknown>
+          ) => {
+            const entry = {
+              object: 'projects.change_entry',
+              id: `ce_${nextEntryNum++}`,
+              releaseUnitId: unitId,
+              releaseId: null,
+              issueId: null,
+              commitSha: null,
+              source: (input.source as string | undefined) ?? '',
+              summary: String(input.summary),
+              bump: (input.bump as 'minor' | 'patch') ?? 'patch',
+              category: (input.category as ChangeEntry['category']) ?? 'added',
+              breaking: Boolean(input.breaking),
+              prUrl: (input.prUrl as string | undefined) ?? null,
+              createdAt: 1000,
+            } as unknown as ChangeEntry
+            changeEntries.push(entry)
+            return ok(entry)
+          }
+        ),
       },
       releases: {
-        list: vi.fn((_org: string, _proj: string, query?: { unit?: string; status?: Release['status'] }) => {
-          const items = releases.filter((r) => {
-            if (query?.unit && r.releaseUnitId !== query.unit) return false
-            if (query?.status && r.status !== query.status) return false
-            return true
-          })
-          return ok({ object: 'list', data: items, has_more: false, total_count: items.length })
-        }),
-        prepare: vi.fn((_org: string, _proj: string, unitId: string, input?: { pre?: 'alpha' | 'beta' }) => {
-          const unattached = changeEntries.filter((e) => e.releaseUnitId === unitId && !e.releaseId)
-          const version = input?.pre ? `0.2.0-${input.pre}.0` : '0.1.0'
-          const rel = {
-            object: 'projects.release',
-            tenantId: 'org_1',
-            projectId: 'prj_1',
-            id: `rel_${nextReleaseNum++}`,
-            releaseUnitId: unitId,
-            name: `${unitId} ${version}`,
-            description: null,
-            version,
-            channel: input?.pre ?? 'stable',
-            status: 'draft',
-            tag: null,
-            commitSha: null,
-            artifact: null,
-            billOfMaterials: null,
-            notes: null,
-            standardsSnapshot: null,
-            releasedAt: null,
-            createdAt: 1000,
-            updatedAt: 1000,
-            revision: 1,
-          } as unknown as Release
-          for (const e of unattached) e.releaseId = rel.id
-          releases.unshift(rel)
-          return ok(rel)
-        }),
+        list: vi.fn(
+          (
+            _org: string,
+            _proj: string,
+            query?: { unit?: string; status?: Release['status'] }
+          ) => {
+            const items = releases.filter((r) => {
+              if (query?.unit && r.releaseUnitId !== query.unit) return false
+              if (query?.status && r.status !== query.status) return false
+              return true
+            })
+            return ok({
+              object: 'list',
+              data: items,
+              has_more: false,
+              total_count: items.length,
+            })
+          }
+        ),
+        prepare: vi.fn(
+          (
+            _org: string,
+            _proj: string,
+            unitId: string,
+            input?: { pre?: 'alpha' | 'beta' }
+          ) => {
+            const unattached = changeEntries.filter(
+              (e) => e.releaseUnitId === unitId && !e.releaseId
+            )
+            const version = input?.pre ? `0.2.0-${input.pre}.0` : '0.1.0'
+            const rel = {
+              object: 'projects.release',
+              tenantId: 'org_1',
+              projectId: 'prj_1',
+              id: `rel_${nextReleaseNum++}`,
+              releaseUnitId: unitId,
+              name: `${unitId} ${version}`,
+              description: null,
+              version,
+              channel: input?.pre ?? 'stable',
+              status: 'draft',
+              tag: null,
+              commitSha: null,
+              artifact: null,
+              billOfMaterials: null,
+              notes: null,
+              standardsSnapshot: null,
+              releasedAt: null,
+              createdAt: 1000,
+              updatedAt: 1000,
+              revision: 1,
+            } as unknown as Release
+            for (const e of unattached) e.releaseId = rel.id
+            releases.unshift(rel)
+            return ok(rel)
+          }
+        ),
         retrieve: vi.fn((_org: string, _proj: string, releaseId: string) => {
           const rel = releases.find((r) => r.id === releaseId)!
           const detail: ReleaseDetail = {
             ...rel,
-            changeEntries: changeEntries.filter((e) => e.releaseId === releaseId),
+            changeEntries: changeEntries.filter(
+              (e) => e.releaseId === releaseId
+            ),
             deployments: [],
             readiness: {
               state: rel.status === 'candidate' ? 'ready' : 'blocked',
@@ -317,12 +397,19 @@ function makeMockApi(options?: {
           }
           return ok(detail)
         }),
-        update: vi.fn((_org: string, _proj: string, releaseId: string, input: Record<string, unknown>) => {
-          const rel = releases.find((r) => r.id === releaseId)!
-          Object.assign(rel, input)
-          rel.revision += 1
-          return ok({ ...rel })
-        }),
+        update: vi.fn(
+          (
+            _org: string,
+            _proj: string,
+            releaseId: string,
+            input: Record<string, unknown>
+          ) => {
+            const rel = releases.find((r) => r.id === releaseId)!
+            Object.assign(rel, input)
+            rel.revision += 1
+            return ok({ ...rel })
+          }
+        ),
       },
     },
   }
@@ -353,11 +440,19 @@ describe('eight76 release CLI', () => {
       '---\n"@repo/sdk": patch\n---\n\nAdd local helper\n'
     )
 
-    const apiUnit = makeUnit({ id: 'ru_api', tagPrefix: 'api', sourcePath: 'apps/api' })
+    const apiUnit = makeUnit({
+      id: 'ru_api',
+      tagPrefix: 'api',
+      sourcePath: 'apps/api',
+    })
     const { api } = makeMockApi({
       statuses: {
         ru_sdk: {
-          unit: makeUnit({ id: 'ru_sdk', tagPrefix: 'sdk', sourcePath: 'packages/sdk' }),
+          unit: makeUnit({
+            id: 'ru_sdk',
+            tagPrefix: 'sdk',
+            sourcePath: 'packages/sdk',
+          }),
           proposedVersion: '0.1.0',
           pending: [
             {
@@ -423,23 +518,35 @@ describe('eight76 release CLI', () => {
     })
 
     const { out, logs } = createOutput()
-    const code = await commandRelease(makeEnv(repo.repoRoot), out, ['status', '--project', 'PRJ'], {
-      cwd: repo.repoRoot,
-      api,
-      originUrl: 'https://projects.876.dev',
-    })
+    const code = await commandRelease(
+      makeEnv(repo.repoRoot),
+      out,
+      ['status', '--project', 'PRJ'],
+      {
+        cwd: repo.repoRoot,
+        api,
+        originUrl: 'https://projects.example.com',
+      }
+    )
 
     expect(code).toBe(0)
-    expect(logs.join('\n')).toContain('sdk  unreleased  →  0.1.0  (2 changes, breaking)')
+    expect(logs.join('\n')).toContain(
+      'sdk  unreleased  →  0.1.0  (2 changes, breaking)'
+    )
     expect(logs.join('\n')).toContain('  Add local helper (local)')
     expect(logs.join('\n')).toContain('  api runs 0.0.9 (2 behind)')
 
     // No creds still exits 0
     const { out: noCredsOut } = createOutput()
-    const noCredsCode = await commandRelease(makeEnv(repo.repoRoot), noCredsOut, ['status'], {
-      cwd: repo.repoRoot,
-      api: null,
-    })
+    const noCredsCode = await commandRelease(
+      makeEnv(repo.repoRoot),
+      noCredsOut,
+      ['status'],
+      {
+        cwd: repo.repoRoot,
+        api: null,
+      }
+    )
     expect(noCredsCode).toBe(0)
   })
 
@@ -449,7 +556,10 @@ describe('eight76 release CLI', () => {
 
     gitSync(['tag', '-a', 'api@0.1.0', '-m', 'api 0.1.0'], repo.repoRoot)
     gitSync(['checkout', '-b', 'release/api-0.1', 'api@0.1.0'], repo.repoRoot)
-    fs.writeFileSync(path.join(repo.repoRoot, 'apps', 'api', 'fix.txt'), 'fix\n')
+    fs.writeFileSync(
+      path.join(repo.repoRoot, 'apps', 'api', 'fix.txt'),
+      'fix\n'
+    )
     gitSync(['add', '-A'], repo.repoRoot)
     gitSync(['commit', '-m', 'fix: hotfix commit'], repo.repoRoot)
 
@@ -472,7 +582,9 @@ describe('eight76 release CLI', () => {
       { cwd: repo.repoRoot, api }
     )
     expect(cmpCode).toBe(0)
-    expect(cmpLogs.join('\n')).toContain('sdk: 0.1.0 → 0.2.0 (1 changes, 0 breaking)')
+    expect(cmpLogs.join('\n')).toContain(
+      'sdk: 0.1.0 → 0.2.0 (1 changes, 0 breaking)'
+    )
   })
 
   it('prepare enforces clean tree and default branch guards unless --force', async () => {
@@ -548,15 +660,36 @@ describe('eight76 release CLI', () => {
       path.join(repo.repoRoot, '.changeset', 'api-only.md'),
       '---\n"@repo/api": patch\n---\n\nAPI only tweak\n'
     )
-    fs.mkdirSync(path.join(repo.repoRoot, 'packages', 'sdk', 'prisma', 'migrations', '001_init'), {
-      recursive: true,
-    })
+    fs.mkdirSync(
+      path.join(
+        repo.repoRoot,
+        'packages',
+        'sdk',
+        'prisma',
+        'migrations',
+        '001_init'
+      ),
+      {
+        recursive: true,
+      }
+    )
     fs.writeFileSync(
-      path.join(repo.repoRoot, 'packages', 'sdk', 'prisma', 'migrations', '001_init', 'migration.sql'),
+      path.join(
+        repo.repoRoot,
+        'packages',
+        'sdk',
+        'prisma',
+        'migrations',
+        '001_init',
+        'migration.sql'
+      ),
       'CREATE TABLE t (id INT);'
     )
     gitSync(['add', '-A'], repo.repoRoot)
-    gitSync(['commit', '-m', 'feat: add endpoint\n\nFixes PRJ-12'], repo.repoRoot)
+    gitSync(
+      ['commit', '-m', 'feat: add endpoint\n\nFixes PRJ-12'],
+      repo.repoRoot
+    )
 
     const loginHome = path.join(repo.repoRoot, '.git', 'login-home')
     const credentialsDir = path.join(loginHome, '.config', '876')
@@ -577,29 +710,37 @@ describe('eight76 release CLI', () => {
     )
 
     const { api, mocks, linkedIssues, releases } = makeMockApi()
-    const execMock: ReleaseCommandDeps['exec'] = vi.fn(async (_cmd, execArgs) => {
-      if (execArgs[0] === 'changeset' && execArgs[1] === 'version') {
-        // Assert unchosen api-only.md was isolated out and shared.md split to @repo/sdk only
-        expect(fs.existsSync(path.join(repo.repoRoot, '.changeset', 'api-only.md'))).toBe(false)
-        const sharedText = fs.readFileSync(
-          path.join(repo.repoRoot, '.changeset', 'shared.md'),
-          'utf8'
-        )
-        expect(sharedText).toContain('"@repo/sdk"')
-        expect(sharedText).not.toContain('"@repo/api"')
-        fs.unlinkSync(path.join(repo.repoRoot, '.changeset', 'shared.md'))
-        fs.writeFileSync(
-          path.join(repo.repoRoot, 'packages', 'sdk', 'package.json'),
-          JSON.stringify({ name: '@repo/sdk', version: '0.2.0', private: false }, null, 2) + '\n'
-        )
-        fs.writeFileSync(
-          path.join(repo.repoRoot, 'packages', 'sdk', 'CHANGELOG.md'),
-          '# @repo/sdk\n\n## 0.2.0\n\n- Add shared endpoint\n'
-        )
+    const execMock: ReleaseCommandDeps['exec'] = vi.fn(
+      async (_cmd, execArgs) => {
+        if (execArgs[0] === 'changeset' && execArgs[1] === 'version') {
+          // Assert unchosen api-only.md was isolated out and shared.md split to @repo/sdk only
+          expect(
+            fs.existsSync(path.join(repo.repoRoot, '.changeset', 'api-only.md'))
+          ).toBe(false)
+          const sharedText = fs.readFileSync(
+            path.join(repo.repoRoot, '.changeset', 'shared.md'),
+            'utf8'
+          )
+          expect(sharedText).toContain('"@repo/sdk"')
+          expect(sharedText).not.toContain('"@repo/api"')
+          fs.unlinkSync(path.join(repo.repoRoot, '.changeset', 'shared.md'))
+          fs.writeFileSync(
+            path.join(repo.repoRoot, 'packages', 'sdk', 'package.json'),
+            JSON.stringify(
+              { name: '@repo/sdk', version: '0.2.0', private: false },
+              null,
+              2
+            ) + '\n'
+          )
+          fs.writeFileSync(
+            path.join(repo.repoRoot, 'packages', 'sdk', 'CHANGELOG.md'),
+            '# @repo/sdk\n\n## 0.2.0\n\n- Add shared endpoint\n'
+          )
+          return { stdout: '', stderr: '', exitCode: 0 }
+        }
         return { stdout: '', stderr: '', exitCode: 0 }
       }
-      return { stdout: '', stderr: '', exitCode: 0 }
-    })
+    )
 
     const { out, logs } = createOutput()
     const code = await commandRelease(
@@ -616,9 +757,14 @@ describe('eight76 release CLI', () => {
 
     expect(code).toBe(0)
     // Restored unchosen api-only.md
-    expect(fs.existsSync(path.join(repo.repoRoot, '.changeset', 'api-only.md'))).toBe(true)
+    expect(
+      fs.existsSync(path.join(repo.repoRoot, '.changeset', 'api-only.md'))
+    ).toBe(true)
     // Issue linked via commit magic word
-    expect(linkedIssues).toContainEqual({ identifier: 'PRJ-12', releaseId: releases[0]!.id })
+    expect(linkedIssues).toContainEqual({
+      identifier: 'PRJ-12',
+      releaseId: releases[0]!.id,
+    })
     // Change entry created once for sdk only
     expect(mocks.projects.changeEntries.create).toHaveBeenCalledTimes(1)
     expect(logs.join('\n')).toContain('Prepared sdk 0.2.0')
@@ -628,7 +774,9 @@ describe('eight76 release CLI', () => {
     expect(logs.join('\n')).toContain('Linked 1 Issues')
     expect(logs.join('\n')).toContain('This release includes 1 migrations:')
     // Commit created
-    expect(gitSync(['log', '-1', '--format=%s'], repo.repoRoot)).toBe('release: sdk@0.2.0')
+    expect(gitSync(['log', '-1', '--format=%s'], repo.repoRoot)).toBe(
+      'release: sdk@0.2.0'
+    )
     expect(releases[0]!.status).toBe('candidate')
   })
 
@@ -644,20 +792,25 @@ describe('eight76 release CLI', () => {
     gitSync(['commit', '-m', 'feat: alpha work'], repo.repoRoot)
 
     const { api, releases } = makeMockApi()
-    const execMock: ReleaseCommandDeps['exec'] = vi.fn(async (_cmd, execArgs) => {
-      if (execArgs[0] === 'changeset' && execArgs[1] === 'version') {
-        fs.writeFileSync(
-          path.join(repo.repoRoot, 'packages', 'sdk', 'package.json'),
-          JSON.stringify({ name: '@repo/sdk', version: '0.2.0-alpha.0', private: false }, null, 2) +
-            '\n'
-        )
+    const execMock: ReleaseCommandDeps['exec'] = vi.fn(
+      async (_cmd, execArgs) => {
+        if (execArgs[0] === 'changeset' && execArgs[1] === 'version') {
+          fs.writeFileSync(
+            path.join(repo.repoRoot, 'packages', 'sdk', 'package.json'),
+            JSON.stringify(
+              { name: '@repo/sdk', version: '0.2.0-alpha.0', private: false },
+              null,
+              2
+            ) + '\n'
+          )
+        }
+        return {
+          stdout: '',
+          stderr: '',
+          exitCode: 0,
+        }
       }
-      return {
-        stdout: '',
-        stderr: '',
-        exitCode: 0,
-      }
-    })
+    )
 
     // First run without --commit leaves draft and dirty files (we simulate user committing release commit)
     const { out: out1, logs: logs1 } = createOutput()
@@ -670,10 +823,15 @@ describe('eight76 release CLI', () => {
     expect(code1).toBe(0)
     expect(releases[0]!.version).toBe('0.2.0-alpha.0')
     expect(releases[0]!.status).toBe('draft')
-    expect(logs1.join('\n')).toContain('git commit -m "release: sdk@0.2.0-alpha.0"')
+    expect(logs1.join('\n')).toContain(
+      'git commit -m "release: sdk@0.2.0-alpha.0"'
+    )
 
     // User makes the release commit; second run promotes draft -> candidate
-    fs.writeFileSync(path.join(repo.repoRoot, 'packages', 'sdk', 'CHANGELOG.md'), '## 0.2.0-alpha.0\n')
+    fs.writeFileSync(
+      path.join(repo.repoRoot, 'packages', 'sdk', 'CHANGELOG.md'),
+      '## 0.2.0-alpha.0\n'
+    )
     gitSync(['add', '-A'], repo.repoRoot)
     gitSync(['commit', '-m', 'release: sdk@0.2.0-alpha.0'], repo.repoRoot)
 
@@ -719,8 +877,12 @@ describe('eight76 release CLI', () => {
       { cwd: repo.repoRoot, api, exec: execFail }
     )
     expect(code).toBe(1)
-    expect(fs.existsSync(path.join(repo.repoRoot, '.changeset', 'api.md'))).toBe(true)
-    expect(fs.existsSync(path.join(repo.repoRoot, '.changeset', 'sdk.md'))).toBe(true)
+    expect(
+      fs.existsSync(path.join(repo.repoRoot, '.changeset', 'api.md'))
+    ).toBe(true)
+    expect(
+      fs.existsSync(path.join(repo.repoRoot, '.changeset', 'sdk.md'))
+    ).toBe(true)
   })
 
   it('prepare --at <sha> cuts release from an earlier commit via temporary worktree', async () => {
@@ -741,20 +903,25 @@ describe('eight76 release CLI', () => {
     const headBefore = gitSync(['rev-parse', 'HEAD'], repo.repoRoot)
 
     const { api, releases } = makeMockApi()
-    const execMock: ReleaseCommandDeps['exec'] = vi.fn(async (_cmd, execArgs) => {
-      if (execArgs[0] === 'changeset' && execArgs[1] === 'version') {
-        fs.writeFileSync(
-          path.join(repo.repoRoot, 'packages', 'sdk', 'package.json'),
-          JSON.stringify({ name: '@repo/sdk', version: '0.2.0-alpha.0', private: false }, null, 2) +
-            '\n'
-        )
+    const execMock: ReleaseCommandDeps['exec'] = vi.fn(
+      async (_cmd, execArgs) => {
+        if (execArgs[0] === 'changeset' && execArgs[1] === 'version') {
+          fs.writeFileSync(
+            path.join(repo.repoRoot, 'packages', 'sdk', 'package.json'),
+            JSON.stringify(
+              { name: '@repo/sdk', version: '0.2.0-alpha.0', private: false },
+              null,
+              2
+            ) + '\n'
+          )
+        }
+        return {
+          stdout: '',
+          stderr: '',
+          exitCode: 0,
+        }
       }
-      return {
-        stdout: '',
-        stderr: '',
-        exitCode: 0,
-      }
-    })
+    )
 
     const { out, logs } = createOutput()
     const code = await commandRelease(
@@ -834,11 +1001,18 @@ describe('eight76 release CLI', () => {
     expect(npmPublishCalls).toHaveLength(0)
     expect(gitSync(['tag', '-l', 'sdk@0.1.0'], repo.repoRoot)).toBe('sdk@0.1.0')
     expect(releases[0]!.status).toBe('released')
-    expect(releases[0]!.standardsSnapshot).toMatchObject({ organization: 'org_1' })
-    expect(releases[0]!.notes).toMatchObject({
-      changelog: { state: 'approved', markdown: expect.stringContaining('Initial release') },
+    expect(releases[0]!.standardsSnapshot).toMatchObject({
+      organization: 'org_1',
     })
-    expect(logs.join('\n')).toMatch(/Published sdk 0\.1\.0: tag sdk@0\.1\.0, sha256 [a-f0-9]{12}\. Not deployed\./)
+    expect(releases[0]!.notes).toMatchObject({
+      changelog: {
+        state: 'approved',
+        markdown: expect.stringContaining('Initial release'),
+      },
+    })
+    expect(logs.join('\n')).toMatch(
+      /Published sdk 0\.1\.0: tag sdk@0\.1\.0, sha256 [a-f0-9]{12}\. Not deployed\./
+    )
 
     // Scenario G: reset status back to candidate (as if PATCH failed mid-publish) and re-run with --npm
     releases[0]!.status = 'candidate'
@@ -897,7 +1071,9 @@ describe('eight76 release CLI', () => {
       { cwd: repo.repoRoot, api }
     )
     expect(hfCode).toBe(0)
-    expect(gitSync(['branch', '--show-current'], repo.repoRoot)).toBe('release/api-0.2')
+    expect(gitSync(['branch', '--show-current'], repo.repoRoot)).toBe(
+      'release/api-0.2'
+    )
     expect(hfLogs[0]).toBe(
       'Hotfix branch release/api-0.2 from api@0.2.0. Make the fix, then run eight76 release prepare api --commit. Remember to cherry-pick the fix to main.'
     )
@@ -910,9 +1086,15 @@ describe('eight76 release CLI', () => {
       { cwd: repo.repoRoot, api }
     )
     expect(impCode).toBe(0)
-    expect(impLogs).toContain('sdk is used by 2 units (1 direct, 1 transitive):')
-    expect(impLogs).toContain('  api (Test Project) runs 0.1.0 in production [workspace]')
-    expect(impLogs).toContain('  web (Test Project) runs unreleased in production [registry]')
+    expect(impLogs).toContain(
+      'sdk is used by 2 units (1 direct, 1 transitive):'
+    )
+    expect(impLogs).toContain(
+      '  api (Test Project) runs 0.1.0 in production [workspace]'
+    )
+    expect(impLogs).toContain(
+      '  web (Test Project) runs unreleased in production [registry]'
+    )
 
     const { out: verOut, logs: verLogs } = createOutput()
     const verCode = await commandRelease(
@@ -922,6 +1104,9 @@ describe('eight76 release CLI', () => {
       { cwd: repo.repoRoot, api }
     )
     expect(verCode).toBe(0)
-    expect(verLogs).toEqual(['shasum -a 256 repo-sdk-0.1.0.tgz', `expected: ${'a'.repeat(64)}`])
+    expect(verLogs).toEqual([
+      'shasum -a 256 repo-sdk-0.1.0.tgz',
+      `expected: ${'a'.repeat(64)}`,
+    ])
   })
 })

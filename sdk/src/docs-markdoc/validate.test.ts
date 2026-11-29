@@ -16,7 +16,11 @@ import {
  */
 function assertTeachingError(
   error: MarkdocValidationError,
-  expected: { line?: number; tag?: string; code?: MarkdocValidationError['code'] }
+  expected: {
+    line?: number
+    tag?: string
+    code?: MarkdocValidationError['code']
+  }
 ) {
   if (expected.code) expect(error.code).toBe(expected.code)
   if (expected.line !== undefined) expect(error.line).toBe(expected.line)
@@ -75,7 +79,7 @@ describe('validateMarkdoc — plain Markdown and spec §4.2 examples', () => {
 
 Use \`Promise<Customer>\` or \`<div>example</div>\` in code spans, and Promise<Customer> or List<string> in prose.
 Placeholders like <YOUR_API_KEY> and <SECRET_VALUE> and math like a < b and c > d are valid.
-Autolinks like <https://docs.876.dev> and <support@876.dev> are valid.
+Autolinks like <https://docs.example.com> and <support@example.com> are valid.
 
 | Column | Description |
 | ------ | ----------- |
@@ -155,7 +159,7 @@ Too many requests hit the endpoint. Wait for \`Retry-After\` seconds before retr
         `{% code-tabs syncKey="codeLanguage" %}
 {% code language="curl" title="Create customer" kind="request" panel="aside" %}
 \`\`\`bash
-curl -X POST https://api.876.dev/v1/customers -H "Authorization: Bearer <YOUR_API_KEY>" -d '{"email":"ada@example.com"}'
+curl -X POST https://api.example.com/v1/customers -H "Authorization: Bearer <YOUR_API_KEY>" -d '{"email":"ada@example.com"}'
 \`\`\`
 {% /code %}
 {% code language="ts" title="Node SDK" kind="request" panel="aside" %}
@@ -288,24 +292,33 @@ Updates a customer.
 {% decision id="D01" /%}
 {% /endpoint %}`)
 
-    expectInvalid(`{% endpoint path="/v1/x" auth="Bearer" %}\nHi.\n{% /endpoint %}`, {
-      code: 'missing-attribute',
-      tag: 'endpoint',
-      line: 1,
-      messageIncludes: 'method="POST"',
-    })
-    expectInvalid(`{% endpoint method="GET" auth="Bearer" %}\nHi.\n{% /endpoint %}`, {
-      code: 'missing-attribute',
-      tag: 'endpoint',
-      line: 1,
-      messageIncludes: 'path="/v1/customers"',
-    })
-    expectInvalid(`{% endpoint method="GET" path="/v1/x" %}\nHi.\n{% /endpoint %}`, {
-      code: 'missing-attribute',
-      tag: 'endpoint',
-      line: 1,
-      messageIncludes: 'auth=',
-    })
+    expectInvalid(
+      `{% endpoint path="/v1/x" auth="Bearer" %}\nHi.\n{% /endpoint %}`,
+      {
+        code: 'missing-attribute',
+        tag: 'endpoint',
+        line: 1,
+        messageIncludes: 'method="POST"',
+      }
+    )
+    expectInvalid(
+      `{% endpoint method="GET" auth="Bearer" %}\nHi.\n{% /endpoint %}`,
+      {
+        code: 'missing-attribute',
+        tag: 'endpoint',
+        line: 1,
+        messageIncludes: 'path="/v1/customers"',
+      }
+    )
+    expectInvalid(
+      `{% endpoint method="GET" path="/v1/x" %}\nHi.\n{% /endpoint %}`,
+      {
+        code: 'missing-attribute',
+        tag: 'endpoint',
+        line: 1,
+        messageIncludes: 'auth=',
+      }
+    )
     expectInvalid(
       `{% endpoint method="OPTIONS" path="/v1/x" auth="None" %}\nHi.\n{% /endpoint %}`,
       {
@@ -412,12 +425,15 @@ Maximum records per page.
       messageIncludes: 'maximum depth of 8',
     })
 
-    expectInvalid(`{% attribute type="string" %}\nMissing name.\n{% /attribute %}`, {
-      code: 'missing-attribute',
-      tag: 'attribute',
-      line: 1,
-      messageIncludes: 'name=',
-    })
+    expectInvalid(
+      `{% attribute type="string" %}\nMissing name.\n{% /attribute %}`,
+      {
+        code: 'missing-attribute',
+        tag: 'attribute',
+        line: 1,
+        messageIncludes: 'name=',
+      }
+    )
     expectInvalid(`{% attribute name="x" %}\nMissing type.\n{% /attribute %}`, {
       code: 'missing-attribute',
       tag: 'attribute',
@@ -562,12 +578,15 @@ Locked invoices cannot be edited.
       line: 1,
       messageIncludes: '{% errors %}',
     })
-    expectInvalid(`{% errors %}\n{% error status=400 %}No code.{% /error %}\n{% /errors %}`, {
-      code: 'missing-attribute',
-      tag: 'error',
-      line: 2,
-      messageIncludes: 'code=',
-    })
+    expectInvalid(
+      `{% errors %}\n{% error status=400 %}No code.{% /error %}\n{% /errors %}`,
+      {
+        code: 'missing-attribute',
+        tag: 'error',
+        line: 2,
+        messageIncludes: 'code=',
+      }
+    )
     expectInvalid(
       `{% errors %}\n{% error code="a/b" status="400" %}String status.{% /error %}\n{% /errors %}`,
       {
@@ -680,24 +699,34 @@ See the [tax guide](/docs/tax) for details.
 {% /code %}
 {% /callout %}`)
 
-    expectInvalid(`{% callout type="danger" %}\nInvalid type.\n{% /callout %}`, {
-      code: 'invalid-attribute',
-      tag: 'callout',
-      line: 1,
-      messageIncludes: '"note", "caution", "warning", "mistake", "tip", "preview", "regional"',
-    })
-    expectInvalid(`{% callout type="regional" region="jamaica" %}\nBad region.\n{% /callout %}`, {
-      code: 'invalid-attribute',
-      tag: 'callout',
-      line: 1,
-      messageIncludes: 'ISO country code',
-    })
-    expectInvalid(`{% callout type="regional" region="XX" %}\nUnassigned region.\n{% /callout %}`, {
-      code: 'invalid-attribute',
-      tag: 'callout',
-      line: 1,
-      messageIncludes: 'ISO 3166-1 alpha-2',
-    })
+    expectInvalid(
+      `{% callout type="danger" %}\nInvalid type.\n{% /callout %}`,
+      {
+        code: 'invalid-attribute',
+        tag: 'callout',
+        line: 1,
+        messageIncludes:
+          '"note", "caution", "warning", "mistake", "tip", "preview", "regional"',
+      }
+    )
+    expectInvalid(
+      `{% callout type="regional" region="jamaica" %}\nBad region.\n{% /callout %}`,
+      {
+        code: 'invalid-attribute',
+        tag: 'callout',
+        line: 1,
+        messageIncludes: 'ISO country code',
+      }
+    )
+    expectInvalid(
+      `{% callout type="regional" region="XX" %}\nUnassigned region.\n{% /callout %}`,
+      {
+        code: 'invalid-attribute',
+        tag: 'callout',
+        line: 1,
+        messageIncludes: 'ISO 3166-1 alpha-2',
+      }
+    )
     expectInvalid(
       `{% callout type="note" %}\n{% tabs %}\n{% tab label="A" %}No tabs.{% /tab %}\n{% /tabs %}\n{% /callout %}`,
       {
@@ -723,12 +752,15 @@ Rotating keys invalidates active webhook signatures.
 {% /step %}
 {% /steps %}`)
 
-    expectInvalid(`{% steps variant="bullet" %}\n{% step title="A" %}Body.{% /step %}\n{% /steps %}`, {
-      code: 'invalid-attribute',
-      tag: 'steps',
-      line: 1,
-      messageIncludes: '"numbered", "collapsible", "checklist"',
-    })
+    expectInvalid(
+      `{% steps variant="bullet" %}\n{% step title="A" %}Body.{% /step %}\n{% /steps %}`,
+      {
+        code: 'invalid-attribute',
+        tag: 'steps',
+        line: 1,
+        messageIncludes: '"numbered", "collapsible", "checklist"',
+      }
+    )
     expectInvalid(`{% steps %}\nStray text.\n{% /steps %}`, {
       code: 'disallowed-child',
       tag: 'steps',
@@ -740,12 +772,15 @@ Rotating keys invalidates active webhook signatures.
       line: 1,
       messageIncludes: '{% steps %}',
     })
-    expectInvalid(`{% steps %}\n{% step scope="server" %}\nNo title.\n{% /step %}\n{% /steps %}`, {
-      code: 'missing-attribute',
-      tag: 'step',
-      line: 2,
-      messageIncludes: 'title=',
-    })
+    expectInvalid(
+      `{% steps %}\n{% step scope="server" %}\nNo title.\n{% /step %}\n{% /steps %}`,
+      {
+        code: 'missing-attribute',
+        tag: 'step',
+        line: 2,
+        messageIncludes: 'title=',
+      }
+    )
     expectInvalid(
       `{% steps %}\n{% step title="Run" scope="mobile" %}\nBad scope.\n{% /step %}\n{% /steps %}`,
       {
@@ -785,12 +820,15 @@ Rotating keys invalidates active webhook signatures.
       line: 1,
       messageIncludes: '{% tabs %}',
     })
-    expectInvalid(`{% tabs %}\n{% tab value="ts" %}\nNo label.\n{% /tab %}\n{% /tabs %}`, {
-      code: 'missing-attribute',
-      tag: 'tab',
-      line: 2,
-      messageIncludes: 'label=',
-    })
+    expectInvalid(
+      `{% tabs %}\n{% tab value="ts" %}\nNo label.\n{% /tab %}\n{% /tabs %}`,
+      {
+        code: 'missing-attribute',
+        tag: 'tab',
+        line: 2,
+        messageIncludes: 'label=',
+      }
+    )
     expectInvalid(
       `{% tabs %}\n{% tab label="A" %}\n{% rule id="r1" name="R" status="specified" %}Bad.{% /rule %}\n{% /tab %}\n{% /tabs %}`,
       {
@@ -802,31 +840,41 @@ Rotating keys invalidates active webhook signatures.
   })
 
   it('10. entity: validates required name/entityKey/kind and allowed children', () => {
-    expectInvalid(`{% entity entityKey="k" kind="service" %}\nBody.\n{% /entity %}`, {
-      code: 'missing-attribute',
-      tag: 'entity',
-      line: 1,
-      messageIncludes: 'name=',
-    })
-    expectInvalid(`{% entity name="Billing" kind="service" %}\nBody.\n{% /entity %}`, {
-      code: 'missing-attribute',
-      tag: 'entity',
-      line: 1,
-      messageIncludes: 'entityKey=',
-    })
-    expectInvalid(`{% entity name="Billing" entityKey="k" %}\nBody.\n{% /entity %}`, {
-      code: 'missing-attribute',
-      tag: 'entity',
-      line: 1,
-      messageIncludes: 'kind=',
-    })
+    expectInvalid(
+      `{% entity entityKey="k" kind="service" %}\nBody.\n{% /entity %}`,
+      {
+        code: 'missing-attribute',
+        tag: 'entity',
+        line: 1,
+        messageIncludes: 'name=',
+      }
+    )
+    expectInvalid(
+      `{% entity name="Billing" kind="service" %}\nBody.\n{% /entity %}`,
+      {
+        code: 'missing-attribute',
+        tag: 'entity',
+        line: 1,
+        messageIncludes: 'entityKey=',
+      }
+    )
+    expectInvalid(
+      `{% entity name="Billing" entityKey="k" %}\nBody.\n{% /entity %}`,
+      {
+        code: 'missing-attribute',
+        tag: 'entity',
+        line: 1,
+        messageIncludes: 'kind=',
+      }
+    )
     expectInvalid(
       `{% entity name="Billing" entityKey="k" kind="database" %}\nBody.\n{% /entity %}`,
       {
         code: 'invalid-attribute',
         tag: 'entity',
         line: 1,
-        messageIncludes: '"data-model", "api-resource", "service", "module", "package", "workflow"',
+        messageIncludes:
+          '"data-model", "api-resource", "service", "module", "package", "workflow"',
       }
     )
     expectInvalid(
@@ -840,18 +888,24 @@ Rotating keys invalidates active webhook signatures.
   })
 
   it('11. state-machine, state & transition: validates attributes, nesting, and state id references', () => {
-    expectInvalid(`{% state-machine initial="draft" %}\n{% state id="draft" label="Draft" /%}\n{% /state-machine %}`, {
-      code: 'missing-attribute',
-      tag: 'state-machine',
-      line: 1,
-      messageIncludes: 'entity=',
-    })
-    expectInvalid(`{% state-machine entity="Invoice" %}\n{% state id="draft" label="Draft" /%}\n{% /state-machine %}`, {
-      code: 'missing-attribute',
-      tag: 'state-machine',
-      line: 1,
-      messageIncludes: 'initial=',
-    })
+    expectInvalid(
+      `{% state-machine initial="draft" %}\n{% state id="draft" label="Draft" /%}\n{% /state-machine %}`,
+      {
+        code: 'missing-attribute',
+        tag: 'state-machine',
+        line: 1,
+        messageIncludes: 'entity=',
+      }
+    )
+    expectInvalid(
+      `{% state-machine entity="Invoice" %}\n{% state id="draft" label="Draft" /%}\n{% /state-machine %}`,
+      {
+        code: 'missing-attribute',
+        tag: 'state-machine',
+        line: 1,
+        messageIncludes: 'initial=',
+      }
+    )
     expectInvalid(
       `{% state-machine entity="Invoice" initial="missing" %}\n{% state id="draft" label="Draft" /%}\n{% /state-machine %}`,
       {
@@ -924,11 +978,14 @@ Rotating keys invalidates active webhook signatures.
 Writes a new audit event.
 {% /side-effects %}`)
 
-    expectInvalid(`{% side-effects async="yes" %}\n- Writes row.\n{% /side-effects %}`, {
-      code: 'invalid-attribute',
-      tag: 'side-effects',
-      line: 1,
-    })
+    expectInvalid(
+      `{% side-effects async="yes" %}\n- Writes row.\n{% /side-effects %}`,
+      {
+        code: 'invalid-attribute',
+        tag: 'side-effects',
+        line: 1,
+      }
+    )
     expectInvalid(
       `{% side-effects %}\n{% callout %}Bad child.{% /callout %}\n{% /side-effects %}`,
       {
@@ -950,12 +1007,15 @@ Requests stay below 100 per minute.
 {% source path="apps/api/src/rate-limit.ts" /%}
 {% /rule %}`)
 
-    expectInvalid(`{% rule name="R" status="specified" %}\nBody.\n{% /rule %}`, {
-      code: 'missing-attribute',
-      tag: 'rule',
-      line: 1,
-      messageIncludes: 'id=',
-    })
+    expectInvalid(
+      `{% rule name="R" status="specified" %}\nBody.\n{% /rule %}`,
+      {
+        code: 'missing-attribute',
+        tag: 'rule',
+        line: 1,
+        messageIncludes: 'id=',
+      }
+    )
     expectInvalid(`{% rule id="r1" status="specified" %}\nBody.\n{% /rule %}`, {
       code: 'missing-attribute',
       tag: 'rule',
@@ -1064,11 +1124,14 @@ Applies standard Jamaica GCT to domestic invoices.
       line: 1,
       messageIncludes: '"accepted", "superseded", "proposed"',
     })
-    expectInvalid(`{% decision id="D03" %}\n- list not allowed\n{% /decision %}`, {
-      code: 'disallowed-child',
-      tag: 'decision',
-      line: 2,
-    })
+    expectInvalid(
+      `{% decision id="D03" %}\n- list not allowed\n{% /decision %}`,
+      {
+        code: 'disallowed-child',
+        tag: 'decision',
+        line: 2,
+      }
+    )
   })
 
   it('16. sequence & sequence-step: validates actors shape, actor references, and parent requirement', () => {
@@ -1165,11 +1228,14 @@ Applies standard Jamaica GCT to domestic invoices.
   })
 
   it('18. used-by & visibility: validates targets/for and allowed children', () => {
-    expectInvalid(`{% used-by targets="not-an-array" %}\nBody.\n{% /used-by %}`, {
-      code: 'invalid-attribute',
-      tag: 'used-by',
-      line: 1,
-    })
+    expectInvalid(
+      `{% used-by targets="not-an-array" %}\nBody.\n{% /used-by %}`,
+      {
+        code: 'invalid-attribute',
+        tag: 'used-by',
+        line: 1,
+      }
+    )
     expectInvalid(
       `{% used-by %}\n{% callout %}Not allowed.{% /callout %}\n{% /used-by %}`,
       {
@@ -1184,12 +1250,15 @@ Applies standard Jamaica GCT to domestic invoices.
       line: 1,
       messageIncludes: 'for=',
     })
-    expectInvalid(`{% visibility for="bots" %}\nInvalid for.\n{% /visibility %}`, {
-      code: 'invalid-attribute',
-      tag: 'visibility',
-      line: 1,
-      messageIncludes: '"all", "humans", "agents", "maintainers"',
-    })
+    expectInvalid(
+      `{% visibility for="bots" %}\nInvalid for.\n{% /visibility %}`,
+      {
+        code: 'invalid-attribute',
+        tag: 'visibility',
+        line: 1,
+        messageIncludes: '"all", "humans", "agents", "maintainers"',
+      }
+    )
     expectInvalid(
       `{% visibility for="agents" %}\n{% steps %}\n{% step title="S" %}No steps.{% /step %}\n{% /steps %}\n{% /visibility %}`,
       {
@@ -1341,7 +1410,9 @@ describe('validateMarkdoc — security, forbidden attributes, raw HTML, expressi
       line: 1,
       messageIncludes: 'only id is allowed in an annotation',
     })
-    const mixedAnnErrors = validateMarkdoc('Hello {% style="color:red" foo=1 %}').errors
+    const mixedAnnErrors = validateMarkdoc(
+      'Hello {% style="color:red" foo=1 %}'
+    ).errors
     expect(mixedAnnErrors.map((e) => e.code)).toEqual([
       'forbidden-attribute',
       'unknown-attribute',
@@ -1349,14 +1420,11 @@ describe('validateMarkdoc — security, forbidden attributes, raw HTML, expressi
     expectValid('Hello {% #anchor %}')
     expectValid('# Heading {% #sec-1 %}')
     expectValid('```ts {% #code-1 %}\nconst x = 1\n```')
-    expectInvalid(
-      `{% code language="ts" %}\n{% unknown-tag /%}\n{% /code %}`,
-      {
-        code: 'unknown-tag',
-        tag: 'unknown-tag',
-        line: 2,
-      }
-    )
+    expectInvalid(`{% code language="ts" %}\n{% unknown-tag /%}\n{% /code %}`, {
+      code: 'unknown-tag',
+      tag: 'unknown-tag',
+      line: 2,
+    })
   })
 
   it('refuses forbidden URL schemes (javascript:, data:, vbscript:) on links and images while permitting safe URLs', () => {
@@ -1436,9 +1504,9 @@ describe('validateMarkdoc — security, forbidden attributes, raw HTML, expressi
     // Safe schemes, relative URLs, and code examples remain valid.
     expectValid(
       [
-        '[HTTPS](https://docs.876.dev)',
+        '[HTTPS](https://docs.example.com)',
         '[HTTP](http://localhost:3008)',
-        '[Mail](mailto:support@876.dev)',
+        '[Mail](mailto:support@example.com)',
         '[Relative](/docs/start)',
         '[Anchor](#overview)',
         '![Diagram](/images/flow.png)',
@@ -1602,7 +1670,9 @@ Token used for outbound signing.
       tag: 'steps',
     })
     expect(signals.strictProse[1]!.text).toContain('apps/api/src/config.ts')
-    expect(signals.strictProse[1]!.text).not.toContain('apps/api/src/ignored.ts')
+    expect(signals.strictProse[1]!.text).not.toContain(
+      'apps/api/src/ignored.ts'
+    )
 
     expect(signals.stepTagCount).toBe(2)
     expect(signals.hasTaggedCodeTag).toBe(true)

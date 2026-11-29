@@ -3,7 +3,7 @@
 Harness hooks, the MCP launcher and the `eight76` command all run **prebuilt**
 bundles. Nothing in the hook, MCP or CLI path compiles code: a hook that
 rebuilt on every call took 2 GB+ of RAM on the 7 GB host and ran out of
-budget. Decision: plan agent-delegation D12 in 876 Projects.
+budget. Hooks and the launcher must stay prebuilt.
 
 ## What is here
 
