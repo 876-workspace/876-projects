@@ -6,6 +6,7 @@
     "./agent-brief",
     "./agent-configuration",
     "./agent-end-reason",
+    "./agent-tools/tool-timeout",
     "./ai-catalog/seed",
     "./ai-execution-runtime",
     "./ai-runtime",
