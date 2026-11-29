@@ -650,3 +650,49 @@ describe('eight76 delegate CLI', () => {
     )
   })
 })
+
+describe('eight76 delegate never fails silently (PROJ-220)', () => {
+  const env = { homeDir: '/nonexistent-proj220' } as HostEnvironment
+  it('reports a thrown error and exits non-zero, also in --json mode', async () => {
+    apiMock.resolveDelegationApi.mockRejectedValue(new Error('boom'))
+    for (const json of [false, true]) {
+      const out = collector()
+      const code = await runCli(
+        ['delegate', '--task', 'x', ...(json ? ['--json'] : [])],
+        env,
+        out
+      )
+      expect(code).toBe(1)
+      expect(out.lines.join('\n')).toContain('boom')
+      if (json) expect(out.errors.join('\n')).toContain('boom')
+    }
+  })
+  it('turns a closed-Run API error into stderr output in --json mode', async () => {
+    apiMock.resolveDelegationApi.mockResolvedValue({
+      organizationId: 'org',
+      projects: {
+        agentSessions: { retrieve: vi.fn() },
+        delivery: {
+          delegations: {
+            create: vi.fn(async () => ({
+              data: null,
+              error: {
+                code: 'projects/run-immutable',
+                message: 'Run 3 (run_x, completed) is closed. Pass --issue.',
+              },
+            })),
+          },
+          briefs: { retrieve: vi.fn() },
+        },
+      },
+    })
+    const out = collector()
+    const code = await runCli(
+      ['delegate', '--task', 'x', '--parent', 'agex_p', '--json'],
+      env,
+      out
+    )
+    expect(code).toBe(1)
+    expect(out.errors.join('\n')).toContain('Run 3')
+  })
+})

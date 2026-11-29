@@ -716,6 +716,7 @@ async function runAttached(
   const injection: Record<string, string> = {
     PROJECTS_EXECUTION_ID: executionId,
     PROJECTS_PARENT_SESSION: parentExecutionId,
+    PROJECTS_LAUNCHED_BY: 'eight76',
     PROJECTS_ORGANIZATION_ID: api.organizationId,
     ...(apiBaseUrl ? { PROJECTS_API_URL: apiBaseUrl } : {}),
     ...(created.runId ? { PROJECTS_RUN_ID: created.runId } : {}),

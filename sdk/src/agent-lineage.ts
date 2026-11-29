@@ -7,6 +7,24 @@ import { readState } from './agent-session-state.js'
 
 export const PARENT_SESSION_ENV = 'PROJECTS_PARENT_SESSION'
 export const BRIEF_ENV = 'PROJECTS_BRIEF_ID'
+export const LAUNCHED_BY_ENV = 'PROJECTS_LAUNCHED_BY'
+/**
+ * PROJ-220: true only when this environment was built by eight76 delegate/run
+ * for this process (delegation token, Brief, or the launch marker). A bare
+ * PROJECTS_EXECUTION_ID / PROJECTS_PARENT_SESSION inherited from a shell,
+ * tmux server or earlier session proves nothing and must not make a
+ * person-started session another orchestrator's worker.
+ */
+export function isLaunchedEnv(
+  env: Record<string, string | undefined>
+): boolean {
+  return Boolean(
+    env.PROJECTS_EXECUTION_ID?.trim() &&
+      (env.PROJECTS_DELEGATION_TOKEN?.trim() ||
+        env[BRIEF_ENV]?.trim() ||
+        env[LAUNCHED_BY_ENV]?.trim() === 'eight76')
+  )
+}
 export type HarnessKey =
   'claude-code' | 'codex' | 'cursor' | 'opencode' | 'agy' | 'gemini'
 export type NativeRef = {
@@ -295,7 +313,8 @@ export async function resolveLineage(
   | { kind: 'none'; briefId?: string }
 > {
   const brief = opts.env[BRIEF_ENV] ? { briefId: opts.env[BRIEF_ENV] } : {}
-  if (opts.env.PROJECTS_EXECUTION_ID)
+  const launched = isLaunchedEnv(opts.env)
+  if (launched)
     return {
       kind: 'managed',
       executionId: opts.env.PROJECTS_EXECUTION_ID,
@@ -304,8 +323,9 @@ export async function resolveLineage(
   const parent = parseParentSession(opts.env[PARENT_SESSION_ENV])
   if (
     parent &&
-    (!('nativeRef' in parent) ||
-      formatNativeRef(parent.nativeRef) !== opts.selfNativeRef)
+    (('nativeRef' in parent
+      ? formatNativeRef(parent.nativeRef) !== opts.selfNativeRef
+      : launched || !opts.env.PROJECTS_EXECUTION_ID))
   )
     return { kind: 'parent', parent, source: 'env', ...brief }
   const ancestor = await resolveAncestorEntry(

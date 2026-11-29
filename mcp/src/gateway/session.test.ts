@@ -585,6 +585,7 @@ describe('projects_session', () => {
       // Must not pass parent sessionId or nativeRef (which would supersede the parent on the API)
       expect(attemptSpy).toHaveBeenCalledWith('org_test_123', 'impbrf_1', {
         parent: { sessionId: 'agex_parent' },
+        requireBriefRun: true,
       })
       // Joining returns the new ID without replacing the parent's binding or PID entry
       expect(getCurrentSession()).toBe('agex_parent')

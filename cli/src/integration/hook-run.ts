@@ -13,6 +13,7 @@ import {
   updatePidEntry,
   removePidEntry,
   resolveLineage,
+  isLaunchedEnv,
   formatNativeRef,
   parentInput,
   readMachineId,
@@ -627,12 +628,12 @@ async function handle(
     : existing) ?? {
     harness,
     organizationId,
-    ...(deps.env.PROJECTS_EXECUTION_ID
+    ...(isLaunchedEnv(deps.env)
       ? { sessionId: deps.env.PROJECTS_EXECUTION_ID }
       : {}),
   }
   if (organizationId) state.organizationId = organizationId
-  if (deps.env.PROJECTS_EXECUTION_ID && !state.parentNativeId)
+  if (isLaunchedEnv(deps.env) && !state.parentNativeId)
     state.sessionId = deps.env.PROJECTS_EXECUTION_ID
   // Hooks of one native session run in parallel processes (sub-agents start
   // together), so every write re-reads the file under its lock. `save` copies
@@ -1039,7 +1040,7 @@ async function handle(
         !state.sessionId &&
         !state.parentNativeId &&
         !deps.env.PROJECTS_DELEGATION_TOKEN &&
-        !deps.env.PROJECTS_EXECUTION_ID
+        !isLaunchedEnv(deps.env)
       ) {
         await tolerate876(
           homeDir,
@@ -1484,7 +1485,11 @@ export async function runHook(
     if (!record?.executionId) return ''
     deps = {
       ...deps,
-      env: { ...deps.env, PROJECTS_EXECUTION_ID: record.executionId },
+      env: {
+        ...deps.env,
+        PROJECTS_EXECUTION_ID: record.executionId,
+        PROJECTS_LAUNCHED_BY: 'eight76',
+      },
     }
   }
   let event: HookEvent
