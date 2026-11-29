@@ -1,0 +1,36 @@
+name: Feature request
+description: Suggest a capability.
+labels: [enhancement]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for taking the time. Please search existing issues first. Write the title as the capability you want (for example "Invoice payment reminders"), with no prefix. Do not include secrets or private data; report security problems privately (see SECURITY.md).
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem or use case
+      description: 'What are you trying to do, and what stops you?'
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed capability
+      description: 'What would you like to be able to do?'
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives I considered
+      description: 'Other approaches or workarounds.'
+    validations:
+      required: false
+  - type: textarea
+    id: context
+    attributes:
+      label: Context
+      description: 'Links, mockups or related issues.'
+    validations:
+      required: false

@@ -136,7 +136,7 @@ describe('contextual guidance seed', () => {
       {
         slug: 'preferences/titles',
         summary:
-          'Titles say the outcome in plain words, in sentence case, without ticket keys or prefixes.',
+          'Titles name the thing in plain sentence case, about 80 characters at most, never cut mid-word, with no keys or prefixes.',
       },
       {
         slug: 'preferences/writing-style',

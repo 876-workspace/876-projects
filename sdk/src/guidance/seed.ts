@@ -731,12 +731,12 @@ const preferences = [
     slug: 'preferences/titles',
     name: 'Titles',
     summary:
-      'Titles say the outcome in plain words, in sentence case, without ticket keys or prefixes.',
+      'Titles name the thing in plain sentence case, about 80 characters at most, never cut mid-word, with no keys or prefixes.',
     rules: [
-      'Start with what will be true when the work is done, for example "Workers receive guidance for their model".',
-      'Use sentence case and no trailing period.',
-      'Do not put issue keys, phase numbers, model names or tags in titles; they are shown separately.',
-      'Name Runs after their outcome, never "Run 1".',
+      'Name the thing, not an outcome: a bug is the component plus the wrong behaviour ("Completed workers keep stalled status"), a feature the capability, a task a verb plus the deliverable. Outcomes go under Acceptance criteria.',
+      'No trailing period, issue keys, phase numbers, model names, type prefixes or tags.',
+      'Name Runs after their work, never "Run 1".',
+      'Full rules: .agents/rules/projects/titles.md, writing.md and templates.md.',
     ],
   },
   {
@@ -749,6 +749,7 @@ const preferences = [
       'State each fact once, where it belongs, and link to it elsewhere.',
       'Mark anything not verified as unverified.',
       'Omit sections that do not apply instead of filling them.',
+      'Use the canonical headings (Changed files, Verification, Acceptance criteria, Requirements, Known limitations, Follow-up actions).',
     ],
   },
   {
@@ -873,6 +874,350 @@ translate meaning, not word order.`,
 - **Run \`plan.reconcile\` before removing a plan folder.** After merging, run \`eight76 run finalize\` and run the \`plan.reconcile\` workflow (\`dryRun\`) or \`eight76 plans reconcile\` until nothing remains, then delete \`plans/<slug>/\` in the same pull request.
 `,
   },
+  {
+    slug: 'projects/index',
+    name: 'Engineering handbook index',
+    summary:
+      'Routes to the 876 engineering handbook file for the task: lifecycle, titles, writing, templates, work management, Git and releases.',
+    enforcement: 'optional',
+    scopeType: 'organization',
+    workIntents: [],
+    changeSummary: 'Publish the 876 engineering handbook as a shared rule',
+    body: `# 876 engineering handbook
+
+Read only the row matching the task. Skip this index when none matches.
+Paths below are relative to this index. A companion reference is not a preload list.
+
+| Read when                                                                                                  | Rule                                           |
+| ---------------------------------------------------------------------------------------------------------- | ---------------------------------------------- |
+| planning, importing, implementing, delegating, reconciling, or closing work in 876 Projects                | [delivery-lifecycle.md](delivery-lifecycle.md) |
+| titling any Goal, milestone, Issue, Plan, Decision, Brief, Report or research item                         | [titles.md](titles.md)                         |
+| writing the body of any record, comment, report or handoff: style, Markdown and AI-specific rules          | [writing.md](writing.md)                       |
+| creating an Issue, Goal, milestone, Plan, phase, Brief, Report, Decision, handoff, update, audit, research item, UI specification or pull request description | [templates.md](templates.md) |
+| deciding whether work needs an Issue or Plan, setting priority, searching for duplicates, or commenting    | [work-management.md](work-management.md)       |
+| committing, naming a branch or pull request, or writing release notes                                      | [git-and-releases.md](git-and-releases.md)     |
+`,
+  },
+  {
+    slug: 'projects/titles',
+    name: 'Titles for records',
+    summary:
+      'Title every record by type: name the thing in plain sentence case, about 80 characters, never cut mid-word, no keys, labels or outcome claims.',
+    enforcement: 'optional',
+    scopeType: 'organization',
+    workIntents: [],
+    changeSummary: 'Publish the 876 engineering handbook as a shared rule',
+    body: `# Titles for 876 Projects records
+
+**Read when:** writing or importing a title for a Goal, milestone, Issue, Plan, Decision, Brief, Report, Run or research item, in 876 Projects or in a \`plans/<slug>/\` folder.
+
+**Skip when:** naming code, branches or commits; see [git-and-releases.md](git-and-releases.md) for those.
+
+This mirrors the 876 Projects title guidance so it applies when 876 Projects is unreachable. Body structure is in [writing.md](writing.md) and [templates.md](templates.md).
+
+## Rules for every title
+
+- Sentence case, no trailing full stop, about 80 characters at most. Shorten the wording; never truncate mid-word.
+- Name the thing, in plain words a new reader understands. Avoid jargon, internal nicknames and acronyms nobody outside the work would know.
+- Outcome statements ("X works", "Y is complete", "tests pass") do not belong in a title. Put them under Acceptance criteria.
+- No labels or codes: \`M1\`, \`G3\`, \`P4\`, \`R-A\`, \`Wave 1\`, \`Milestone 3\`, \`v1\`-style shorthand, ticket keys (\`PROJ-123\`), bracketed tags, model or harness names. 876 Projects shows keys, order and tags separately.
+- No type prefixes ("Audit:", "Gap:", "Research:", "Feature:"). Use the record type. The one exception is \`OPEN:\` for an open Decision (see [delivery-lifecycle.md](delivery-lifecycle.md)).
+- Only plan phases are numbered: "Phase 1", and child Briefs "Phase 1a". Files follow \`NN-slug.md\`, \`NNa-slug.md\`, \`Dnn-slug.md\`.
+- A heading in a planning folder that will become a record is written as its final title.
+
+## By record type
+
+| Type          | Title is                                          | Example                                           |
+| ------------- | ------------------------------------------------- | ------------------------------------------------- |
+| Goal          | A short noun phrase for the result                | Per-app sign-in rules                             |
+| Milestone     | A delivery checkpoint, named by what is delivered | Console security screens                          |
+| Phase         | "Phase N" is a field; the name is the workstream  | Sign-in policy settings                           |
+| Bug           | The component plus the wrong behaviour            | Completed workers keep stalled status             |
+| Feature       | The capability                                    | Invoice payment reminders                         |
+| Enhancement   | The existing capability plus the change           | Customer list filters by balance                  |
+| Refactor      | The code area plus what changes shape             | Billing client split into typed modules           |
+| Research      | The question investigated                         | How other invoicing apps handle recurring billing |
+| Documentation | The page or topic written                         | Webhook signing guide                             |
+| Testing       | The behaviour covered                             | Journeys for app sign-in policies                 |
+| Task          | A verb plus the deliverable                       | Rotate the Resend API key                         |
+| Brief         | The assignment, never prompt text                 | Write the engineering writing standards           |
+| Report        | The work done                                     | Engineering writing standards written             |
+| Decision      | The subject decided; \`OPEN:\` while unresolved     | Where record templates live                       |
+
+## Wrong and right
+
+| Wrong                                       | Right                                     | Why                                    |
+| ------------------------------------------- | ----------------------------------------- | -------------------------------------- |
+| M1 CRUD completeness                        | Resource create, edit and delete coverage | Label removed; names the work          |
+| Audit: customers CRUD                       | Customer create, edit and archive         | No prefix; names the capability        |
+| Invoice v1                                  | 876 Invoice first release                 | No version shorthand                   |
+| Requests are complete                       | Remaining Requests module work            | Names the work, not a completion claim |
+| Portal post pages tests pass                | Failing portal post page tests            | Names the failure, not the result      |
+| Document templates and personalization work | Document templates and personalization    | Drops the outcome word                 |
+| Fix the thing where workers stay stalled    | Completed workers keep stalled status     | Component plus wrong behaviour         |
+`,
+  },
+  {
+    slug: 'projects/writing',
+    name: 'Writing in records',
+    summary:
+      'Plain, exact writing for record bodies: canonical headings, style, Markdown rules and rules for agents (no invented evidence, disclose skipped checks).',
+    enforcement: 'optional',
+    scopeType: 'organization',
+    workIntents: [],
+    changeSummary: 'Publish the 876 engineering handbook as a shared rule',
+    body: `# Writing in 876 records
+
+**Read when:** writing the body of an Issue, Goal, milestone, Plan, phase, Brief, Report, Decision, comment, handoff or pull request, in 876 Projects, GitHub or a \`plans/<slug>/\` folder.
+
+**Skip when:** writing code comments or product UI copy.
+
+Titles are in [titles.md](titles.md). Section layouts per record type are in [templates.md](templates.md).
+
+## Conventions
+
+- Write plain, direct English. Short sentences, concrete names, no filler.
+- Use sentence-case headings, H2 and H3 only.
+- Write for a reader who never saw the conversation. Name the file, command, field or record instead of "the above" or "as discussed".
+- Do not repeat the title, status or other metadata in the body. Never add a "Description" heading inside a description field.
+- No empty sections. Omit a heading that has nothing under it. Simple Issues need no headings at all.
+- Keep facts apart from assumptions. Label an assumption as one.
+- Machine, account and owner-feedback details go in evidence or run settings, not in requirements.
+- Never claim verification that was not run. Report a check as not run, with the reason.
+- Module documentation lives in 876 Projects docs: update the existing page; don't create a new one.
+
+## Canonical headings
+
+Use the left-hand heading. Replace the synonyms on the right.
+
+| Use                 | Instead of                    |
+| ------------------- | ----------------------------- |
+| Changed files       | Files touched                 |
+| Verification        | Proof                         |
+| Acceptance criteria | Done when                     |
+| Requirements        | What to build, Wanted         |
+| Known limitations   | Caveats                       |
+| Follow-up actions   | Next actions                  |
+
+## Style
+
+- Cut filler and intensifiers: successfully, comprehensive, robust, seamlessly, leveraged, utilized. Say what happened.
+- Give exact counts and names. Write "Passed 143 unit tests; integration tests not run", not "all tests pass".
+- Lead with the result, then the detail.
+
+## Markdown
+
+- Sentence-case headings. Bold sparingly, for a term or warning, not for emphasis on whole sentences.
+- Inline code for identifiers, paths, commands and field names. Put a language on every code block.
+- Tables for comparisons and checks. Checklists for acceptance criteria.
+- Dates in ISO 8601 (\`2026-11-29\`).
+- No emojis. Few dividers. Link text describes the target ("the delivery lifecycle rule"), never "here".
+
+## Rules for agents
+
+- Never invent evidence: no made-up output, file paths, line numbers, counts or links. Cite what you observed.
+- Do not state an assumption as a fact. Say "assumed" or "unverified".
+- Do not narrate tool calls ("I will now run..."). Report results.
+- Keep private infrastructure (hosts, internal URLs, account names, keys) out of public records.
+- Do not widen scope silently. Name what you changed beyond the request, or leave it out.
+- Do not invent terms. Use the words the code and existing records use.
+- Update an existing record before creating a new one.
+- Disclose every skipped check, with the reason.
+`,
+  },
+  {
+    slug: 'projects/templates',
+    name: 'Templates for records',
+    summary:
+      'Section layouts for Issues, Goals, milestones, Plans, phases, Briefs, Reports, Decisions, pull requests, handoffs, updates, research, audits and UI specifications.',
+    enforcement: 'optional',
+    scopeType: 'organization',
+    workIntents: [],
+    changeSummary: 'Publish the 876 engineering handbook as a shared rule',
+    body: `# Templates for 876 Projects records
+
+**Read when:** creating a record, planning-folder file or pull request description: Issue, Goal, milestone, Plan, phase, Brief, Report, Decision, handoff, update, research item, audit or UI specification.
+
+**Skip when:** the record already exists and you are only changing its status.
+
+Headings are available sections, not boilerplate. Include a section only when it has content. Conventions are in [writing.md](writing.md); titles are in [titles.md](titles.md).
+
+## Issues
+
+A simple Issue is a sentence or two with no headings. Add sections only as needed.
+
+| Type          | Available sections                                                                        |
+| ------------- | ----------------------------------------------------------------------------------------- |
+| Bug           | Summary, Steps to reproduce, Expected behaviour, Actual behaviour, Impact, Environment, Screenshots (UI bugs) |
+| Feature       | Problem or use case, Proposed capability, Alternatives considered, Context                |
+| Enhancement   | Current behaviour, Proposed change, Context                                               |
+| Refactor      | Current structure, Target structure, Constraints                                          |
+| Research      | Question, Scope, Output expected                                                          |
+| Documentation | Topic, Audience, Sources                                                                  |
+| Testing       | Behaviour to cover, Gaps today                                                            |
+| Task          | Objective, Requirements                                                                   |
+
+Any Issue may add Acceptance criteria (checkbox list of outcomes) and Out of scope.
+
+## Goal
+
+Summary (one paragraph: the result and who it is for), Success measures, Out of scope.
+
+## Milestone
+
+What is delivered, Acceptance criteria.
+
+## Plan
+
+Summary, Decisions, Phases (one line each), Risks, Verification.
+
+## Phase
+
+Workstream, Scope, Dependencies, Acceptance criteria.
+
+## Brief
+
+Objective, Scope, Requirements, Constraints, Out of scope, Verification, Deliverables.
+
+## Report
+
+Summary, Changes, Changed files, Verification, Deviations, Known limitations, Follow-up actions.
+
+Verification is a table:
+
+| Check                | Result                      |
+| -------------------- | --------------------------- |
+| \`pnpm check:instructions\` | Passed                 |
+| \`pnpm test\` (scoped) | Not run: needs a database   |
+
+Variants:
+
+- **Fix report:** Summary, Cause, Fix, Changed files, Verification, Known limitations.
+- **Review report:** Summary, Findings (severity, file, issue), Verification, Follow-up actions.
+- **Research report:** Question, Findings, Sources, Recommendation, Open questions.
+- **Interrupted report:** Summary of what finished, What remains, Changed files so far, Verification run, Follow-up actions.
+
+## Decision
+
+Context, Decision, Rationale, Alternatives considered, Consequences.
+
+## Pull request
+
+Summary (what changed and why, in a few sentences), Verification (table of checks and results), Notes (known limitations, follow-up actions, screenshots for UI changes). Delete Notes when empty. Title rules are in [git-and-releases.md](git-and-releases.md).
+
+## Handoff
+
+Current state, Completed, Outstanding, Active executions, Verification, Blockers, References, Resume steps. Resume steps are commands or actions a new owner can run without asking.
+
+## Project or Goal update
+
+Health (on track, at risk or off track), Progress, Risks and blockers, Next steps.
+
+## Research
+
+Objective, Questions, Sources, Findings, Recommendations, Limitations.
+
+## Audit
+
+Scope, Method, Findings, Evidence, Remediation. Give every finding a severity and one label: confirmed, suspected or unverified. Back each with \`file:line\` or other evidence. Mark a finding unverified when you did not reproduce it.
+
+## UI specification
+
+Overview, User flow, Layout, States, Interactions, Responsive, Accessibility, References, Acceptance criteria.
+`,
+  },
+  {
+    slug: 'projects/work-management',
+    name: 'Managing work',
+    summary:
+      'Match the record to the size of the work, define priorities, search before creating, and comment only on findings, decisions, blockers, scope changes and outcomes.',
+    enforcement: 'optional',
+    scopeType: 'organization',
+    workIntents: [],
+    changeSummary: 'Publish the 876 engineering handbook as a shared rule',
+    body: `# Managing work in 876 Projects
+
+**Read when:** deciding whether work needs an Issue or Plan, setting priority, creating or closing Issues, or commenting on a record.
+
+**Skip when:** the task is already tracked and you only need its status to change.
+
+## Proportionality
+
+Match the record to the size of the work.
+
+| Work                  | Record                                  |
+| --------------------- | --------------------------------------- |
+| Typo or one-line fix  | An Issue reference in the commit        |
+| Bug                   | Issue, evidence, verification           |
+| Complex feature       | Plan and Issues                         |
+| Multi-agent delivery  | Plan, Briefs and Reports                |
+
+## Priority
+
+| Priority | Use for                                                      |
+| -------- | ------------------------------------------------------------ |
+| Urgent   | Security, outage, data integrity or a hard blocker           |
+| High     | Important to the current delivery; blocks other planned work |
+| Medium   | Planned work with no deadline pressure                       |
+| Low      | Useful, not needed soon                                      |
+| None     | Not triaged                                                  |
+
+Agents never mark something urgent just because they found it. Set a priority only when the evidence meets its definition.
+
+## Backlog hygiene
+
+- Search before creating. Update or link an existing Issue instead of adding a duplicate.
+- Link duplicates, blocking and related Issues.
+- Cancel with a reason.
+- Not every observation becomes an Issue. Record what someone needs to act on.
+
+## Ready and done
+
+These are guidance, not gates.
+
+- **Ready:** the problem is clear, the scope is bounded, and a worker could start without asking.
+- **Done:** the Acceptance criteria are met and Verification is recorded.
+
+## Comments
+
+Comment only to record a finding, decision, blocker, scope change or outcome. Never post "still working" or progress without news.
+`,
+  },
+  {
+    slug: 'projects/git-and-releases',
+    name: 'Git and release conventions',
+    summary:
+      'Commit, branch and pull request naming, and how to write user-facing release notes apart from technical changes.',
+    enforcement: 'optional',
+    scopeType: 'organization',
+    workIntents: [],
+    changeSummary: 'Publish the 876 engineering handbook as a shared rule',
+    body: `# Git and release conventions
+
+**Read when:** committing, naming a branch or pull request, or writing release notes.
+
+**Skip when:** the task needs no Git operation. Authorization to commit, push or merge is covered by the repository's git-workflow skill, not here.
+
+## Commits
+
+- Format: \`type(scope): summary\`. Types: \`feat\`, \`fix\`, \`docs\`, \`style\`, \`refactor\`, \`perf\`, \`test\`, \`chore\`, \`revert\`, \`build\`, \`ci\`.
+- The summary is imperative, specific and says what changed. Add the issue key or pull request number at the end when there is one: \`fix(auth): resolve login timeout (#123)\`.
+- One logical change per commit.
+
+## Branches
+
+Prefix with the commit type: \`feat/\`, \`fix/\`, \`chore/\`, \`docs/\`, \`refactor/\`, \`test/\`. Follow the repository's existing prefixes (for example \`feature/\`) when it has them. Use lowercase words separated by hyphens.
+
+## Pull requests
+
+- The title names the change, in the commit format. Never "Phase 4 complete" or a model name.
+- Keep the description light: Summary, Verification and Notes, as in [templates.md](templates.md).
+
+## Release notes
+
+Write user-facing notes separately from technical changes. User-facing notes say what a customer can now do, in plain words, without internal paths or issue keys. Technical changes list contracts, migrations and required actions for integrators. Follow the 876 Projects release-notes guidance when drafting from records.
+`,
+  },
 ]
 
 export const ORGANIZATION_REQUIRED_GUIDES: ReadonlySet<string> = new Set([
@@ -882,6 +1227,12 @@ export const ORGANIZATION_REQUIRED_GUIDES: ReadonlySet<string> = new Set([
 
 export const ORGANIZATION_SHARED_RULES: ReadonlySet<string> = new Set([
   'projects/delivery-lifecycle',
+  'projects/index',
+  'projects/titles',
+  'projects/writing',
+  'projects/templates',
+  'projects/work-management',
+  'projects/git-and-releases',
 ])
 
 export const systemGuidanceSeed = [
