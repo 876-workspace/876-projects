@@ -61,6 +61,20 @@ export const parentRefSchema = z.union([
 export const startSchema = object({
   title: title.max(200),
   plan: z.preprocess(singleArray, z.array(title).max(50)).optional(),
+  tasks: z
+    .array(
+      object({
+        title,
+        status: enumValue('status', [
+          'pending',
+          'in_progress',
+          'done',
+          'skipped',
+        ]),
+      })
+    )
+    .max(50)
+    .optional(),
   stage: enumValue('stage', ['planning', 'implementing']).optional(),
   projectId: z.string().min(1).optional(),
   projectKey: z.string().min(1).optional(),
@@ -69,6 +83,8 @@ export const startSchema = object({
   parent: parentRefSchema.optional(),
   nativeRef: nativeRefSchema.optional(),
   briefId: z.string().min(1).optional(),
+  /** Hook-only: attach to the project's standing Issue instead of creating one. */
+  unplanned: z.boolean().optional(),
   summary: z.string().optional(),
   threadRef: z.string().trim().min(1).max(200).optional(),
   runRef: z.string().trim().min(1).max(200).optional(),
@@ -109,6 +125,7 @@ export const updateSchema = object({
     .max(50)
     .optional(),
   identity: identity.optional(),
+  parentId: z.string().trim().min(1).optional(),
 })
 export const endSchema = object({
   outcome: enumValue('outcome', AGENT_SESSION_OUTCOMES),

@@ -12,6 +12,8 @@ import { join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
 import {
   findHarnessPid,
+  findLiveSessionByNativeRef,
+  resolveParentSessionExecution,
   formatNativeRef,
   hasT3Ancestor,
   isT3ServeProcess,
@@ -98,6 +100,26 @@ describe('native lineage', () => {
       expect(await findHarnessPid('gemini', 42, fakeProcess(name))).toBeNull()
     }
   )
+  it('binds a Remote Control session to its own claude.exe, never the rc host', async () => {
+    const cmd: Record<number, string> = {
+      42: 'claude.exe\0--print\0--sdk-url\0x\0--session-id\0cse_1',
+      43: 'claude\0--dangerously-skip-permissions\0rc',
+    }
+    const name: Record<number, string> = { 42: 'claude.exe', 43: 'claude' }
+    const io: ProcessIO = {
+      platform: 'linux',
+      exec: async () => '',
+      readFile: async (path) => {
+        const pid = Number(/\/proc\/(\d+)\//.exec(path)?.[1])
+        if (path.endsWith('/stat'))
+          return `${pid} (${name[pid]}) S ${pid === 42 ? 43 : 1} ${Array(17).fill('0').join(' ')} 9`
+        if (path.endsWith('/cmdline')) return cmd[pid]!
+        throw new Error('gone')
+      },
+    }
+    expect(await findHarnessPid('claude-code', 42, io)).toBe(42)
+    expect(await findHarnessPid('claude-code', 43, io)).toBeNull()
+  })
   it('writes private atomic entries and removes stale or deleted registrations', async () => {
     const dir = await home()
     await registerPid(dir, entry())
@@ -180,7 +202,10 @@ describe('native lineage', () => {
       isT3ServeProcess({ name: 'node', args: ['node', '/usr/lib/t3.mjs'] })
     ).toBe(true)
     expect(
-      isT3ServeProcess({ name: 't3-resource-monitor', args: ['t3-resource-monitor'] })
+      isT3ServeProcess({
+        name: 't3-resource-monitor',
+        args: ['t3-resource-monitor'],
+      })
     ).toBe(false)
 
     const procRoot = join(dir, 'proc')
@@ -196,5 +221,85 @@ describe('native lineage', () => {
     expect(await hasT3Ancestor(10, { root: procRoot, platform: 'linux' })).toBe(
       false
     )
+  })
+})
+
+describe('resolveParentSessionExecution (PROJ-210)', () => {
+  const state =
+    (sessions: Record<string, unknown>) =>
+    async (_home: string, nativeId: string) =>
+      (sessions[nativeId] as never) ?? null
+
+  it('returns an execution id as is', async () => {
+    expect(await resolveParentSessionExecution('/h', 'agex_abc')).toBe(
+      'agex_abc'
+    )
+  })
+
+  it('resolves a Claude Code ref through the hook state binding', async () => {
+    expect(
+      await resolveParentSessionExecution('/h', 'claude-code:sess-1', {
+        readSessionState: state({ 'sess-1': { sessionId: 'agex_orch' } }),
+      })
+    ).toBe('agex_orch')
+    expect(
+      await resolveParentSessionExecution('/h', 'claude-code:sess-1#agent-7', {
+        readSessionState: state({
+          'sess-1': {
+            sessionId: 'agex_orch',
+            children: { 'agent-7': 'agex_sub' },
+          },
+        }),
+      })
+    ).toBe('agex_sub')
+  })
+
+  it('skips an ended binding and falls back to the live lookup', async () => {
+    const lookupNativeRef = async (ref: string) =>
+      ref === 'claude-code:sess-1' ? 'agex_live' : null
+    expect(
+      await resolveParentSessionExecution('/h', 'claude-code:sess-1', {
+        readSessionState: state({ 'sess-1': { sessionId: 'agex_old' } }),
+        isLive: async () => false,
+        lookupNativeRef,
+      })
+    ).toBe('agex_live')
+  })
+
+  it('resolves nothing for empty or unknown values', async () => {
+    expect(await resolveParentSessionExecution('/h', undefined)).toBeNull()
+    expect(await resolveParentSessionExecution('/h', 'nonsense')).toBeNull()
+    expect(
+      await resolveParentSessionExecution('/h', 'codex:t1', {
+        readSessionState: state({}),
+      })
+    ).toBeNull()
+  })
+
+  it('finds the live session for a ref anywhere in a session tree', () => {
+    const tree = [
+      {
+        id: 'root',
+        nativeRef: 'codex:x',
+        state: 'active',
+        endedAt: null,
+        children: [
+          {
+            id: 'old',
+            nativeRef: 'claude-code:s',
+            state: 'ended',
+            endedAt: 'x',
+          },
+          {
+            id: 'live',
+            nativeRef: 'claude-code:s',
+            state: 'active',
+            endedAt: null,
+          },
+        ],
+      },
+    ]
+    expect(findLiveSessionByNativeRef(tree, 'claude-code:s')?.id).toBe('live')
+    expect(findLiveSessionByNativeRef(tree, 'claude-code:none')).toBeNull()
   })
 })

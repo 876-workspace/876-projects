@@ -5870,7 +5870,7 @@ export const delegationAccessRequestSchema = z.object({
   capability: z.string(),
   access: z.enum(['read', 'write', 'capability']),
   reason: z.string(),
-  status: z.enum(['pending', 'approved', 'denied']),
+  status: z.enum(['pending', 'approved', 'denied', 'expired']),
   decisionReason: z.string().nullable(),
   createdAt: z.number(),
   decidedAt: z.number().nullable(),
@@ -6523,6 +6523,8 @@ export type BriefAttemptSummary = z.infer<typeof briefAttemptSummarySchema>
 export type BriefAttemptInput = {
   sessionId?: string
   nativeRef?: string
+  /** Refuse to resume a session from a Run other than the Brief's current Run. */
+  requireBriefRun?: boolean
   parent?: { sessionId: string } | { nativeRef: string }
   continuationOfExecutionId?: string | null
   continuationNote?: string | null

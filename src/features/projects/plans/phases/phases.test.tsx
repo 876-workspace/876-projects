@@ -119,8 +119,8 @@ describe('PlanPhasesView', () => {
         ])}
       />
     )
-    for (const l of ['Working', 'Completed', 'Stopped', 'Taken over'])
-      expect(screen.getByText(l)).toBeInTheDocument()
+    for (const l of ['Working', 'Done', 'Stopped'])
+      expect(screen.getAllByText(l).length).toBeGreaterThan(0)
     expect(screen.getByText('Overlap')).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'PROJ-7' })).toHaveAttribute(
       'href',

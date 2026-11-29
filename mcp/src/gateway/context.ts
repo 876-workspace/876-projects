@@ -343,6 +343,8 @@ async function buildContext(
       briefId ? 'context.assignment' : 'context.execution',
       briefId ? { brief: briefId } : {}
     )
+  if (briefId && assignment?.isError)
+    return withFirstLine(assignment, contextFirstLine([]))
   const assignmentData = assignment?.isError
     ? undefined
     : assignment?.structuredContent
@@ -367,7 +369,9 @@ async function buildContext(
     envProject ??
     manifestProject
   const runId = stringAt(findKey(assignmentData, 'run'), ['id'])
-  const planId = stringAt(findKey(assignmentData, 'run'), ['planId'])
+  const planId =
+    stringAt(findKey(assignmentData, 'brief'), ['planId']) ??
+    stringAt(findKey(assignmentData, 'run'), ['planId'])
   const phaseId = stringAt(findKey(assignmentData, 'brief'), ['phaseId'])
 
   const builders: Record<ContextSection, () => Promise<Built | undefined>> = {

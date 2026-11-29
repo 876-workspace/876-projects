@@ -3,14 +3,18 @@
 import { useId, useState } from 'react'
 import { ChevronDown, ChevronRight } from '@/components/ui/icons'
 import { cn } from '@/lib/utils'
+import { useFleetFacts } from '@/features/agents/fleet/fleet-facts'
+import { SessionFleetLine } from '@/features/agents/fleet/session-fleet-line'
 import {
-  formatDuration,
-  formatRelativeTime,
-} from '@/features/agents/polling/relative-time'
-import { AgentRow, agentAccentStyle, CurrentTaskLine } from './agent-row'
+  AgentRow,
+  agentAccentStyle,
+  CurrentTaskLine,
+  meaningfulRole,
+  rowName,
+} from './agent-row'
+import { faceStatusText, faceTime, quotaResetLabel } from './row-face'
 import {
   countsSummary,
-  formatElapsed,
   groupRows,
   isUntitledName,
   quietDisclosureLabel,
@@ -117,10 +121,71 @@ function Chevron({ open }: { open: boolean }) {
 export const SECTION_LABEL =
   'text-fg-muted text-[11px] font-semibold tracking-[0.06em] uppercase'
 
+/** The one status line on a row's face: "Stopped: out of quota (resets 9:15 PM) · ended 21m ago". */
+export function rowFaceLine(
+  execution: PresenceExecution,
+  status: RowStatus,
+  now: number,
+  routeResetAt: number | null = null
+): { status: string; time: string } {
+  const reset =
+    status.face === 'out of quota'
+      ? quotaResetLabel(execution, now, { routeResetAt })
+      : null
+  return {
+    status: faceStatusText(status.label, status.face, reset),
+    time: faceTime(execution, status.label, now),
+  }
+}
+
+/** A quota route's known reset for this worker, from the fleet facts. */
+function useRouteResetAt(execution: PresenceExecution): number | null {
+  const { routes } = useFleetFacts()
+  return (
+    routes.find(
+      (entry) =>
+        entry.observedByExecutionId === execution.id && entry.reason === 'quota'
+    )?.resetAt ?? null
+  )
+}
+
+/** Everything a row knows beyond its face, for the Details disclosure. */
+function rowDetailLines(
+  execution: PresenceExecution,
+  status: RowStatus,
+  tick: number
+): string[] {
+  const role = meaningfulRole(execution.role)
+  return [
+    status.kind === 'working' && status.stale
+      ? staleLabel(tick - (execution.activity?.at ?? execution.lastActivityAt))
+      : null,
+    status.reason,
+    status.hint,
+    execution.summary?.trim() || null,
+    role ? `Role: ${role}` : null,
+    execution.assignment?.task
+      ? `Task: ${execution.assignment.task.title}`
+      : null,
+    execution.assignment?.brief
+      ? `Brief: ${execution.assignment.brief.title}`
+      : null,
+    execution.runtime
+      ? `Runtime: ${execution.runtime.provider} (${execution.runtime.authority})${
+          execution.runtime.accessMode
+            ? ` · Access: ${execution.runtime.accessMode}`
+            : ''
+        }`
+      : null,
+  ].filter((line): line is string => Boolean(line))
+}
+
 /**
  * One worker as a flat row, never a card: a rail tinted with the agent's brand
- * accent (strong while live), indented a step per level up to two. The row
- * carries identity, current task, progress and its own todos.
+ * accent (strong while live), indented a step per level up to two. Its face
+ * follows the display standard: short name, model · harness · effort, and one
+ * line with the status word, a fixed reason and one time. Everything else
+ * (activity, todos, machine, telemetry, raw end text) is in Details.
  */
 export function WorkerRow({
   execution,
@@ -144,14 +209,16 @@ export function WorkerRow({
   const [open, setOpen] = useState(false)
   const tick = useTickingNow(now, execution.live)
   const status = rowStatus(execution, tick)
-  const hasTodos = execution.todos.length > 0
-  const activeLine =
-    execution.currentTask && execution.currentTask !== execution.title
-      ? execution.currentTask
-      : null
-  // Stopped and taken-over rows explain themselves on tap.
-  const failed = Boolean(status.reason)
-  const expandable = hasTodos || Boolean(activeLine || onSelect || failed)
+  const face = rowFaceLine(execution, status, tick, useRouteResetAt(execution))
+  const name = rowName(execution)
+  const details = rowDetailLines(execution, status, tick)
+  const rawEnd = execution.endReason?.detail?.trim() || null
+  const activity =
+    execution.activity && !isFinished(execution)
+      ? execution.activity.text
+      : execution.currentTask && execution.currentTask !== execution.title
+        ? execution.currentTask
+        : null
   return (
     <Tag
       data-depth={depth}
@@ -175,168 +242,127 @@ export function WorkerRow({
               className="text-left [overflow-wrap:anywhere] hover:underline"
               onClick={() => onSelect(execution.id)}
             >
-              {execution.title}
+              {name}
             </button>
           ) : undefined
         }
         trailing={
           <div className="flex shrink-0 flex-wrap items-center justify-end gap-x-1">
-            {expandable ? (
-              <button
-                type="button"
-                aria-expanded={open}
-                aria-controls={id}
-                aria-label={`${open ? 'Hide' : 'Show'} ${hasTodos ? 'todos' : 'details'} for ${execution.title}`}
-                onClick={() => setOpen(!open)}
-                className="text-fg-muted hover:text-fg hover:bg-surface-2 focus-visible:outline-info -my-2 flex size-11 items-center justify-center rounded-lg focus-visible:outline-2"
-              >
-                <Chevron open={open} />
-              </button>
-            ) : null}
-          </div>
-        }
-      />
-      <div className="mt-2 space-y-2 ps-10">
-        <div
-          data-testid="row-status"
-          data-status={status.kind}
-          className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1"
-        >
-          <StatusIcon status={status} />
-          <span
-            className={cn(
-              'text-xs [overflow-wrap:anywhere]',
-              status.tone === 'bad' && 'text-bad font-medium',
-              status.tone === 'live' && 'text-good font-medium',
-              status.tone === 'good' && 'text-fg font-medium',
-              status.tone === 'muted' && 'text-fg-muted'
-            )}
-          >
-            {status.kind === 'working' && status.stale
-              ? staleLabel(
-                  tick - (execution.activity?.at ?? execution.lastActivityAt)
-                )
-              : status.label}
-          </span>
-          {status.kind === 'working' ? (
-            <time
-              className="text-fg-muted text-xs tabular-nums"
-              data-testid="row-elapsed"
-              aria-label={`Elapsed ${formatElapsed(tick - execution.startedAt)}`}
-            >
-              {formatElapsed(tick - execution.startedAt)}
-            </time>
-          ) : (
-            <span className="text-fg-muted text-xs">
-              {finishedLine(execution, now)}
-            </span>
-          )}
-          {status.label === 'Completed' && execution.report && onSelect ? (
-            <button
-              type="button"
-              onClick={() => onSelect(execution.id)}
-              className="text-info hover:bg-surface-2 focus-visible:outline-info inline-flex min-h-11 items-center rounded-lg px-2 text-xs font-medium focus-visible:outline-2"
-            >
-              Review
-            </button>
-          ) : null}
-          {failed ? (
             <button
               type="button"
               aria-expanded={open}
               aria-controls={id}
+              aria-label={`${open ? 'Hide' : 'Show'} details for ${name}`}
               onClick={() => setOpen(!open)}
-              className="text-info hover:bg-surface-2 focus-visible:outline-info inline-flex min-h-11 items-center rounded-lg px-2 text-xs focus-visible:outline-2"
+              className="text-fg-muted hover:text-fg hover:bg-surface-2 focus-visible:outline-info -my-2 flex size-11 items-center justify-center rounded-lg focus-visible:outline-2"
             >
-              {open ? 'Hide details' : 'Details'}
+              <Chevron open={open} />
+            </button>
+          </div>
+        }
+      />
+      <div className="mt-1.5 ps-10">
+        <div
+          data-testid="row-status"
+          data-status={status.kind}
+          data-face={status.face ?? undefined}
+          className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1"
+        >
+          <StatusIcon status={status} />
+          <span
+            data-testid="row-face"
+            className="text-xs [overflow-wrap:anywhere]"
+          >
+            <span
+              className={cn(
+                status.tone === 'bad' && 'text-bad font-medium',
+                status.tone === 'live' && 'text-good font-medium',
+                status.tone === 'good' && 'text-fg font-medium',
+                status.tone === 'muted' && 'text-fg-muted'
+              )}
+            >
+              {face.status}
+            </span>
+            <time
+              suppressHydrationWarning
+              data-testid="row-elapsed"
+              className="text-fg-muted tabular-nums"
+            >
+              {' · '}
+              {face.time}
+            </time>
+          </span>
+          {status.label === 'Done' && execution.report && onSelect ? (
+            <button
+              type="button"
+              onClick={() => onSelect(execution.id)}
+              className="text-info hover:bg-surface-2 focus-visible:outline-info -my-2.5 inline-flex min-h-11 items-center rounded-lg px-2 text-xs font-medium focus-visible:outline-2"
+            >
+              Review
             </button>
           ) : null}
         </div>
-        {execution.activity && !isFinished(execution) ? (
-          <CurrentTaskLine
-            text={execution.activity.text}
-            live={execution.live}
-            at={execution.activity.at}
-            now={now}
-          />
-        ) : (
-          <CurrentTaskLine
-            text={
-              execution.currentTask === execution.title
-                ? null
-                : execution.currentTask
-            }
-            live={execution.live}
-          />
-        )}
-        {execution.assignment?.task ||
-        execution.assignment?.brief ||
-        execution.runtime ? (
-          <p className="text-fg-muted min-w-0 text-xs [overflow-wrap:anywhere]">
-            {[
-              execution.assignment?.task
-                ? `Task: ${execution.assignment.task.title}`
-                : null,
-              execution.assignment?.brief
-                ? `Brief: ${execution.assignment.brief.title}`
-                : null,
-              execution.runtime
-                ? `Runtime: ${execution.runtime.provider} (${execution.runtime.authority})`
-                : null,
-              execution.runtime?.accessMode
-                ? `Access: ${execution.runtime.accessMode}`
-                : null,
-            ]
-              .filter(Boolean)
-              .join(' · ')}
-          </p>
-        ) : null}
-        {!isFinished(execution) ? (
-          <TaskProgress
-            counts={execution.taskCounts}
-            label={`${execution.title} tasks`}
-          />
-        ) : null}
       </div>
-      {expandable ? (
-        <Collapse open={open} id={id}>
-          <div className="space-y-3 ps-10 pt-3">
-            {failed ? (
-              <div data-testid="failure-reason" className="space-y-1 text-xs">
-                <p className="text-fg [overflow-wrap:anywhere]">
-                  {status.reason}
+      <Collapse open={open} id={id}>
+        <div data-testid="row-details" className="space-y-3 ps-10 pt-3">
+          {details.length ? (
+            <div data-testid="failure-reason" className="space-y-1 text-xs">
+              {details.map((line, index) => (
+                <p
+                  key={`${index}-${line}`}
+                  className={cn(
+                    '[overflow-wrap:anywhere]',
+                    index === 0 ? 'text-fg' : 'text-fg-muted'
+                  )}
+                >
+                  {line}
                 </p>
-                {status.hint ? (
-                  <p className="text-fg-muted">{status.hint}</p>
-                ) : null}
-              </div>
-            ) : null}
-            {activeLine ? (
-              <p className="text-fg text-[13px] leading-5 [overflow-wrap:anywhere]">
-                Now: {activeLine}
-              </p>
-            ) : null}
-            {hasTodos ? (
-              <LiveTodos todos={execution.todos} owner={execution} />
-            ) : null}
-            {onSelect ? (
-              <button
-                type="button"
-                onClick={() => onSelect(execution.id)}
-                className="text-info hover:bg-surface-2 focus-visible:outline-info -ms-2 inline-flex min-h-11 items-center rounded-lg px-2 text-sm focus-visible:outline-2"
-              >
-                Open session
-              </button>
-            ) : null}
-          </div>
-        </Collapse>
-      ) : null}
+              ))}
+            </div>
+          ) : null}
+          {rawEnd ? (
+            <p
+              data-testid="raw-end-text"
+              className="text-fg-muted bg-surface-2 rounded-lg px-2.5 py-2 font-mono text-[11px] leading-4 [overflow-wrap:anywhere] whitespace-pre-wrap"
+            >
+              {rawEnd}
+            </p>
+          ) : null}
+          {activity ? (
+            <CurrentTaskLine
+              text={activity}
+              live={execution.live}
+              at={execution.activity?.at}
+              now={execution.activity ? now : undefined}
+            />
+          ) : null}
+          {!isFinished(execution) ? (
+            <TaskProgress
+              counts={execution.taskCounts}
+              label={`${name} tasks`}
+            />
+          ) : null}
+          <SessionFleetLine execution={execution} now={now} />
+          {execution.todos.length > 0 ? (
+            <LiveTodos todos={execution.todos} owner={execution} />
+          ) : null}
+          {onSelect ? (
+            <button
+              type="button"
+              onClick={() => onSelect(execution.id)}
+              className="text-info hover:bg-surface-2 focus-visible:outline-info -ms-2 inline-flex min-h-11 items-center rounded-lg px-2 text-sm focus-visible:outline-2"
+            >
+              Open session
+            </button>
+          ) : null}
+        </div>
+      </Collapse>
     </Tag>
   )
 }
 
 /**
- * Workers that matter now: live first, then needs attention, then done.
+ * Workers that matter now: live first, then queued, needs attention, done.
  * Quiet and replaced rows live in `EarlierAgents`. Stable within a group.
  */
 export function LiveWorkers({
@@ -349,7 +375,12 @@ export function LiveWorkers({
   onSelect?: (id: string) => void
 }) {
   const grouped = groupRows(executions, now)
-  const shown = [...grouped.live, ...grouped.attention, ...grouped.done]
+  const shown = [
+    ...grouped.live,
+    ...grouped.queued,
+    ...grouped.attention,
+    ...grouped.done,
+  ]
   if (!shown.length) return null
   const summary = countsSummary(grouped.counts)
   return (
@@ -378,18 +409,6 @@ export function LiveWorkers({
   )
 }
 
-function finishedLine(execution: PresenceExecution, now: number): string {
-  const verb = execution.outcome === 'completed' ? 'finished' : 'ended'
-  const when =
-    execution.finishedAt != null
-      ? `${verb} ${formatRelativeTime(execution.finishedAt, now)}`
-      : null
-  const duration = formatDuration(
-    Math.max(0, (execution.finishedAt ?? now) - execution.startedAt)
-  )
-  return [when, duration].filter(Boolean).join(' · ')
-}
-
 function FinishedRow({
   execution,
   now,
@@ -414,13 +433,16 @@ function FinishedRow({
 function LaunchFailureLine({
   execution,
   status,
+  now,
 }: {
   execution: PresenceExecution
   status: RowStatus
+  now: number
 }) {
+  const face = rowFaceLine(execution, status, now)
   const who =
     [
-      isUntitledName(execution.title) ? null : execution.title,
+      isUntitledName(execution.title) ? null : rowName(execution),
       execution.modelName ?? execution.harnessName,
     ]
       .filter(Boolean)
@@ -433,10 +455,7 @@ function LaunchFailureLine({
       <StatusIcon status={status} />
       <span className="min-w-0 [overflow-wrap:anywhere]">
         <span className="text-fg font-medium">{who}</span>
-        {' · '}
-        {status.label}
-        {status.reason ? `: ${status.reason}` : ''}
-        {status.hint ? ` ${status.hint}` : ''}
+        {` · ${face.status} · ${face.time}`}
       </span>
     </li>
   )
@@ -489,6 +508,7 @@ export function EarlierAgents({
                 key={execution.id}
                 execution={execution}
                 status={s}
+                now={now}
               />
             ) : (
               <FinishedRow
@@ -528,11 +548,12 @@ export function WorkerTimeline({
   onSelect?: (id: string) => void
 }) {
   const grouped = groupRows(executions, now)
-  // Live, needs attention, done; quiet and replaced steps collapse below.
+  // Live, queued, needs attention, done; quiet and replaced steps collapse below.
   const byStart = (list: PresenceExecution[]) =>
     [...list].sort((a, b) => a.startedAt - b.startedAt)
   const steps = executionTree([
     ...byStart(grouped.live),
+    ...byStart(grouped.queued),
     ...byStart(grouped.attention),
     ...byStart(grouped.done),
   ])

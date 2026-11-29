@@ -1,7 +1,16 @@
-import { createHash } from 'node:crypto'
-import { open, readFile, stat, writeFile } from 'node:fs/promises'
+import { createHash, randomUUID } from 'node:crypto'
+import {
+  mkdir,
+  open,
+  readdir,
+  readFile,
+  rename,
+  rm,
+  stat,
+  writeFile,
+} from 'node:fs/promises'
 import { uptime } from 'node:os'
-import { dirname } from 'node:path'
+import { dirname, join } from 'node:path'
 
 import type {
   DaemonEvent,
@@ -12,6 +21,7 @@ import type {
   WatchRegisterParams,
 } from '@876/projects/agent-daemon'
 import { formatEndReason } from '@876/projects/agent-end-reason'
+import { classifyEndFace, endFaceSummary } from './end-face.js'
 import {
   parseNativeRef,
   processStartTime,
@@ -247,6 +257,7 @@ export type EngineOptions = {
   readMeminfo?: () => Promise<string>
   /** Most managed workers that run at once; without it nothing caps them. */
   maxWorkers?: number
+  maxWorkersProvider?: () => Promise<number | undefined>
   /** Give each worker its own systemd scope so a daemon crash leaves it running. */
   workerScopes?: boolean
   /** Whether the kernel log names the pid as an out-of-memory kill; tests inject it. */
@@ -365,7 +376,10 @@ export class Engine {
   private readonly timing: EngineTiming
   private readonly now: () => number
   private readonly timers: ReturnType<typeof setInterval>[] = []
-  private readonly launchEnv = new Map<string, Record<string, string>>()
+  private readonly launchRequests = new Map<
+    string,
+    ReturnType<Engine['requestLaunch']>
+  >()
   private readonly children = new Map<string, Spawned>()
   private readonly taps = new Map<string, TapRunner>()
   private readonly observers = new Map<string, string>()
@@ -457,10 +471,23 @@ export class Engine {
   private scanning = false
   private stopped = false
 
+  private maxWorkers: number | undefined
+
   constructor(private readonly options: EngineOptions) {
     this.state = options.state
     this.now = options.now ?? Date.now
     this.timing = { ...DEFAULT_TIMING, ...options.timing }
+    this.maxWorkers = options.maxWorkers
+  }
+
+  private async refreshMaxWorkers() {
+    const provider = this.options.maxWorkersProvider
+    if (!provider) return
+    try {
+      this.maxWorkers = (await provider()) ?? this.options.maxWorkers
+    } catch (error) {
+      this.options.log(`could not refresh maxWorkers: ${String(error)}`)
+    }
   }
 
   private isCurrentRunning(entry: Entry): boolean {
@@ -826,14 +853,25 @@ export class Engine {
 
   /** Replays the journal against reality, then starts the loops. */
   async start() {
+    const queuedEnvDir = this.queuedEnvDir()
+    const files = await readdir(queuedEnvDir).catch(() => [])
+    const retained = new Set(
+      this.entries()
+        .filter((entry) => entry.phase === 'queued')
+        .map((entry) => this.queuedEnvName(entry.id))
+    )
+    if (this.launchRequests.size === 0)
+      await Promise.all(
+        files
+          .filter((file) => !retained.has(file))
+          .map((file) =>
+            rm(join(queuedEnvDir, file), { force: true }).catch(() => undefined)
+          )
+      )
     for (const entry of this.entries()) {
       if (entry.phase === 'finalized') continue
       if (entry.phase === 'exited') void this.finalize(entry)
-      else if (entry.phase === 'queued')
-        await this.markExited(entry, {
-          cause: 'lost',
-          detail: 'The queued launch did not start before the daemon stopped.',
-        })
+      else if (entry.phase === 'queued') continue
       else if (this.children.has(entry.id) || this.pendingExits.has(entry.id))
         continue
       else if (
@@ -1316,7 +1354,55 @@ export class Engine {
 
   // --- managed launches ---------------------------------------------------
 
+  private queuedEnvDir() {
+    return join(this.options.paths.dir, 'queued-env')
+  }
+
+  private queuedEnvName(id: string) {
+    return createHash('sha256').update(id).digest('hex') + '.json'
+  }
+
+  private queuedEnvPath(id: string) {
+    return join(this.queuedEnvDir(), this.queuedEnvName(id))
+  }
+
+  private async saveQueuedEnv(id: string, env: Record<string, string>) {
+    const file = this.queuedEnvPath(id)
+    const temp = `${file}.${randomUUID()}.tmp`
+    await mkdir(dirname(file), { recursive: true, mode: 0o700 })
+    try {
+      await writeFile(temp, JSON.stringify(env), {
+        mode: 0o600,
+        flag: 'wx',
+        flush: true,
+      })
+      await rename(temp, file)
+    } finally {
+      await rm(temp, { force: true })
+    }
+  }
+
+  private async removeQueuedEnv(id: string) {
+    await rm(this.queuedEnvPath(id), { force: true }).catch((error) =>
+      this.options.log(
+        `could not remove queued launch environment: ${String(error)}`
+      )
+    )
+  }
+
   async launch(params: LaunchParams, tapRuntime?: LaunchTapRuntime) {
+    const inFlight = this.launchRequests.get(params.executionId)
+    if (inFlight) return inFlight
+    const request = this.requestLaunch(params, tapRuntime)
+    this.launchRequests.set(params.executionId, request)
+    try {
+      return await request
+    } finally {
+      this.launchRequests.delete(params.executionId)
+    }
+  }
+
+  private async requestLaunch(params: LaunchParams, tapRuntime?: LaunchTapRuntime) {
     await this.options.machine?.tick(
       this.entries()
         .filter((entry) => entry.phase === 'running')
@@ -1386,9 +1472,10 @@ export class Engine {
       seq: null,
       finalizedAt: null,
     }
-    this.launchEnv.set(id, params.env)
+    await this.saveQueuedEnv(id, params.env)
     if (tapRuntime) this.launchTapRuntime.set(id, tapRuntime)
     await this.record({ type: 'launch.requested', id, entry })
+    await this.refreshMaxWorkers()
     await this.admitEntry(entry)
     const current = this.state.entries[id]!
     return {
@@ -1438,6 +1525,7 @@ export class Engine {
     this.pollingStartup.delete(entry.id)
     this.pollingSession.delete(entry.id)
     this.startupEvidence.delete(entry.id)
+    this.endedRemoteDeps.delete(executionId)
     this.sawHarnessEvent.delete(entry.id)
     this.worked.delete(entry.id)
     this.finalizing.delete(entry.id)
@@ -1447,13 +1535,44 @@ export class Engine {
     })
   }
 
-  /** Distinct running workers, deduplicated by executionId and (pid, startTime). */
-  private runningWorkerCount(): number {
+  private isRunningWorker(entry: Entry): boolean {
+    return (
+      entry.phase === 'running' &&
+      isWorker(entry) &&
+      entry.pid !== null &&
+      !this.machineRestarted(entry) &&
+      !(entry.executionId && this.endedRemoteDeps.has(entry.executionId))
+    )
+  }
+
+  private async deadWorkerEntries(): Promise<Set<Entry>> {
+    const candidates = this.entries().filter((entry) =>
+      this.isRunningWorker(entry)
+    )
+    const missingLeaders = (
+      await Promise.all(
+        candidates.map(async (entry) =>
+          (await isProcessAlive(entry.pid!, entry.startTime)) ? null : entry
+        )
+      )
+    ).filter((entry) => entry !== null)
+    if (!missingLeaders.length) return new Set()
+    const table = await this.readProcessTable()
+    const dead = await Promise.all(
+      missingLeaders.map(async (entry) =>
+        (await this.isEntryAlive(entry, table)).alive ? null : entry
+      )
+    )
+    return new Set(dead.filter((entry) => entry !== null))
+  }
+
+  /** Include new running entries even if they appeared during the liveness check. */
+  private runningWorkerCount(dead: ReadonlySet<Entry>): number {
     const seenExec = new Set<string>()
     const seenPid = new Set<string>()
     let count = 0
     for (const entry of this.entries()) {
-      if (!isWorker(entry) || entry.phase !== 'running') continue
+      if (!this.isRunningWorker(entry) || dead.has(entry)) continue
       const execKey = entry.executionId
       const pidKey =
         entry.pid !== null && entry.startTime !== null
@@ -1484,20 +1603,28 @@ export class Engine {
       if (key.startsWith(prefix)) this.depUnreadableSince.delete(key)
   }
 
-  private checkCapacity(entry: Entry, availableMb: number, extraSpawning = 0) {
+  private reservedSpawns(exceptId: string): Entry[] {
+    return [...this.spawning]
+      .map((id) => this.state.entries[id])
+      .filter((entry) => entry?.phase === 'queued' && entry.id !== exceptId)
+  }
+
+  private checkCapacity(
+    entry: Entry,
+    availableMb: number,
+    dead: ReadonlySet<Entry>
+  ) {
     const now = this.now()
     const running = this.entries().filter(
-      (other) => other.managed && other.phase === 'running'
+      (other) =>
+        other.managed && this.isRunningWorker(other) && !dead.has(other)
     )
-    const spawningReserve = [...this.spawning]
-      .filter((id) => id !== entry.id)
-      .reduce(
-        (total, id) =>
-          total +
-          (this.state.entries[id]?.launch?.minMemoryMb ??
-            DEFAULT_MIN_MEMORY_MB),
-        0
-      )
+    const spawning = this.reservedSpawns(entry.id)
+    const spawningReserve = spawning.reduce(
+      (total, other) =>
+        total + (other.launch?.minMemoryMb ?? DEFAULT_MIN_MEMORY_MB),
+      0
+    )
     return decideAdmission({
       minMemoryMb: entry.launch!.minMemoryMb,
       availableMb,
@@ -1514,11 +1641,11 @@ export class Engine {
               total + (other.launch?.minMemoryMb ?? DEFAULT_MIN_MEMORY_MB),
             0
           ) + spawningReserve,
-      ...(this.options.maxWorkers
+      ...(this.maxWorkers
         ? {
             workers: {
-              running: this.runningWorkerCount() + extraSpawning,
-              max: this.options.maxWorkers,
+              running: this.runningWorkerCount(dead) + spawning.length,
+              max: this.maxWorkers,
             },
           }
         : {}),
@@ -1580,6 +1707,7 @@ export class Engine {
 
   async admitQueued() {
     if (this.stopped || this.options.machine?.isDraining) return
+    await this.refreshMaxWorkers()
     const queued = this.entries().filter(
       (entry) => entry.phase === 'queued' && entry.launch
     )
@@ -1644,15 +1772,14 @@ export class Engine {
           continue
         }
 
-        const availableMb = await availableMemoryMb(this.options.readMeminfo)
+        const [availableMb, deadWorkers] = await Promise.all([
+          availableMemoryMb(this.options.readMeminfo),
+          this.deadWorkerEntries(),
+        ])
         if (this.stopped || this.options.machine?.isDraining) return
         if (entry.phase !== 'queued' || !entry.launch) return
 
-        const capacity = this.checkCapacity(
-          entry,
-          availableMb,
-          this.spawning.size
-        )
+        const capacity = this.checkCapacity(entry, availableMb, deadWorkers)
         if (!capacity.admit) {
           await this.setQueuedReason(entry, capacity.reason)
           continue
@@ -1698,11 +1825,7 @@ export class Engine {
           await this.setQueuedReason(entry, recheckDeps.reason)
           continue
         }
-        const recheckCap = this.checkCapacity(
-          entry,
-          availableMb,
-          this.spawning.size
-        )
+        const recheckCap = this.checkCapacity(entry, availableMb, deadWorkers)
         if (!recheckCap.admit) {
           await this.setQueuedReason(entry, recheckCap.reason)
           continue
@@ -1825,10 +1948,15 @@ export class Engine {
 
   /** How many workers run on this machine against its limit, and the memory left for the next one. */
   async headroom() {
+    const [, deadWorkers, availableMb] = await Promise.all([
+      this.refreshMaxWorkers(),
+      this.deadWorkerEntries(),
+      availableMemoryMb(this.options.readMeminfo),
+    ])
     return {
-      workers: this.runningWorkerCount(),
-      maxWorkers: this.options.maxWorkers ?? null,
-      availableMb: await availableMemoryMb(this.options.readMeminfo),
+      workers: this.runningWorkerCount(deadWorkers),
+      maxWorkers: this.maxWorkers ?? null,
+      availableMb,
     }
   }
 
@@ -1840,7 +1968,6 @@ export class Engine {
       !entry.launch
     )
       return
-    const env = this.launchEnv.get(entry.id)
     const launch = entry.launch
     const baseline = await captureBaseline(entry.cwd)
     if (
@@ -1851,21 +1978,28 @@ export class Engine {
       return
     try {
       await pruneRunLogs(this.options.paths.runs)
+      const rawEnv = await readFile(this.queuedEnvPath(entry.id), 'utf8').catch(
+        (error: NodeJS.ErrnoException) => {
+          // Queues from older daemons never saved the environment.
+          if (error.code === 'ENOENT' && !entry.briefId) return '{}'
+          throw error
+        }
+      )
+      const env = JSON.parse(rawEnv) as Record<string, string>
+      const deadWorkers = await this.deadWorkerEntries()
       if (
         this.stopped ||
         this.options.machine?.isDraining ||
         entry.phase !== 'queued'
       )
         return
-      if (
-        this.options.maxWorkers &&
-        this.runningWorkerCount() + Math.max(0, this.spawning.size - 1) >=
-          this.options.maxWorkers
-      ) {
-        const running = this.runningWorkerCount() + Math.max(0, this.spawning.size - 1)
+      const running =
+        this.runningWorkerCount(deadWorkers) +
+        this.reservedSpawns(entry.id).length
+      if (this.maxWorkers && running >= this.maxWorkers) {
         await this.setQueuedReason(
           entry,
-          `${running} workers running, this machine allows ${this.options.maxWorkers}`
+          `${running} workers running, this machine allows ${this.maxWorkers}`
         )
         return
       }
@@ -1889,7 +2023,6 @@ export class Engine {
         return
       }
       this.children.set(entry.id, child)
-      this.launchEnv.delete(entry.id)
       this.queuedReason.delete(entry.id)
       this.clearDependencyTimers(entry.id)
       await this.options.outbox.enqueue(
@@ -1925,19 +2058,23 @@ export class Engine {
             : null,
         },
       })
+      await this.removeQueuedEnv(entry.id)
       this.startTap(entry, childEnv)
       await this.markSharedTree(entry)
       void child.exited.then((exit) =>
         this.stopped ? undefined : this.handleChildExit(entry, exit)
       )
-    } catch {
-      this.launchEnv.delete(entry.id)
+    } catch (error) {
       if (this.stopped || entry.phase !== 'queued') return
       await this.markExited(entry, {
         cause: 'exit',
         code: null,
         signal: null,
         known: true,
+        detail:
+          (error as NodeJS.ErrnoException).code === 'ENOENT' && entry.briefId
+            ? 'Queued Brief launch environment is missing. Start a new attempt from the Brief.'
+            : null,
       })
     }
   }
@@ -2396,8 +2533,8 @@ export class Engine {
         if (entry.managed) {
           await this.watchStartup(entry, now)
           if (!this.isCurrentRunning(entry)) continue
-          await this.watchServerCancel(entry, now)
         }
+        if (isWorker(entry)) await this.watchWorkerSession(entry, now)
         if (!this.isCurrentRunning(entry)) continue
         if (
           entry.executionId &&
@@ -2472,6 +2609,8 @@ export class Engine {
       ?.session(entry.executionId)
       .catch(() => null)
     if (session) {
+      if (isRemoteSessionTerminal(session))
+        this.rememberEndedRemoteDep(entry.executionId)
       const cancelReason = serverCancellationReason(session)
       if (cancelReason) {
         await this.cancel(entry.executionId, cancelReason)
@@ -2515,11 +2654,11 @@ export class Engine {
     }
   }
 
-  /** Stops a running managed worker when the server cancels its Execution. Closing an Issue or ending a Run does not (PROJ-107). */
-  private async watchServerCancel(entry: Entry, now: number) {
+  /** Refreshes worker occupancy and stops managed workers explicitly cancelled by the server. */
+  private async watchWorkerSession(entry: Entry, now: number) {
     if (
-      !this.connected.has(entry.id) ||
       !entry.executionId ||
+      this.endedRemoteDeps.has(entry.executionId) ||
       this.intents.has(entry.id)
     )
       return
@@ -2531,8 +2670,11 @@ export class Engine {
       ?.session(entry.executionId)
       .catch(() => null)
     if (!session || this.stopped) return
+    if (isRemoteSessionTerminal(session))
+      this.rememberEndedRemoteDep(entry.executionId)
     const cancelReason = serverCancellationReason(session)
-    if (cancelReason) await this.cancel(entry.executionId, cancelReason)
+    if (entry.managed && cancelReason)
+      await this.cancel(entry.executionId, cancelReason)
   }
 
   private async recordModelStarted(entry: Entry): Promise<void> {
@@ -2613,12 +2755,15 @@ export class Engine {
       detail: exit.detail ?? intent?.detail ?? null,
       ...(leftoverProcessesStopped ? { leftoverProcessesStopped } : {}),
     }
+    const wasQueued = entry.phase === 'queued'
     await this.record({
       type: 'process.exited',
       id: entry.id,
       patch: { phase: 'exited', exit: record },
     })
+    if (wasQueued) await this.removeQueuedEnv(entry.id)
     if (this.stopped) return
+    void this.admitQueued()
     void this.finalize(entry).catch((error) =>
       this.options.log(`finalize ${entry.id} failed: ${String(error)}`)
     )
@@ -2887,8 +3032,12 @@ export class Engine {
           ? `${baseEndDetail} ${leftoverNote}`
           : leftoverNote
         : baseEndDetail
+      // The live view shows only this fixed reason and reset time; the raw
+      // end text stays in endDetail for Details (PROJ-214).
+      const endFace = classifyEndFace(classification)
       const metadata: Record<string, unknown> = {
         ...(artifacts ?? {}),
+        ...(endFace ? { endFace } : {}),
         ...(leftoverProcesses?.length
           ? {
               leftoverProcessesStopped: leftoverProcesses,
@@ -2950,9 +3099,14 @@ export class Engine {
           kind: 'end-session',
           body: {
             outcome: classification.outcome,
-            summary: classification.endReason
-              ? formatEndReason(classification.endReason, finalEndDetail)
-              : (leftoverNote ?? 'Process ended'),
+            summary:
+              endFace &&
+              (classification.endReason === 'usage-limit' ||
+                classification.endReason === 'auth')
+                ? endFaceSummary(endFace)
+                : classification.endReason
+                  ? formatEndReason(classification.endReason, finalEndDetail)
+                  : (leftoverNote ?? 'Process ended'),
             ...(classification.endReason
               ? { endReason: classification.endReason }
               : {}),

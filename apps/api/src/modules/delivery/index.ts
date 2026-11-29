@@ -38,6 +38,9 @@ export type {
 export * from './delivery.review-source.js'
 export * from './delivery.run-finalize.js'
 export * from './delivery.status-cascade.js'
-export { findCompletedRunForPlan } from './delivery.repository.js'
+export {
+  expirePendingAccessRequests,
+  findCompletedRunForPlan,
+} from './delivery.repository.js'
 export { allocateDecisionNumber } from './delivery.decision-number.repository.js'
 export { flagDecisionDependentsForReview, listModuleDecisionLinks } from './delivery.decision-dependents.repository.js'

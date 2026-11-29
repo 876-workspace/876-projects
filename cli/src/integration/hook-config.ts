@@ -215,6 +215,28 @@ export function hooksPresent(harness: HookHarness, hooks: unknown): boolean {
   )
 }
 
+/** Tool names the MCP surface retired; a matcher naming one never fires. */
+const RETIRED_TOOL_MATCHER = /__session_(?:start|update|end)\b|MCP:\S*session_(?:start|update|end)\b/
+
+/** Matchers of our own hook entries that name a retired tool. */
+export function staleHookMatchers(
+  harness: HookHarness,
+  hooks: unknown
+): string[] {
+  if (typeof hooks !== 'object' || hooks === null) return []
+  const stale: string[] = []
+  for (const entry of Object.values(hooks as Hooks).flat()) {
+    const ours =
+      harness === 'cursor' || harness === 'agy'
+        ? isOursFlat(entry, harness) || isOursNested(entry, harness)
+        : isOursNested(entry, harness)
+    const matcher = (entry as { matcher?: unknown })?.matcher
+    if (ours && typeof matcher === 'string' && RETIRED_TOOL_MATCHER.test(matcher))
+      stale.push(matcher)
+  }
+  return stale
+}
+
 /** OpenCode has no declarative hooks; a plugin forwards events to the CLI. */
 export function opencodePluginSource(cli: CliInvocation): string {
   return `// Managed by \`eight76 setup\`. Forwards OpenCode events to \`eight76 hook\`.

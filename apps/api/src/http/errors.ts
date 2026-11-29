@@ -44,6 +44,16 @@ export const PROJECTS_ERRORS = {
     message: 'Maximum delegation depth exceeded.',
     httpStatus: 422 as HttpStatusCode,
   },
+  'agent-sessions/invalid-parent': {
+    message:
+      'The new parent must be another live session in the same project that is not a descendant of this session.',
+    httpStatus: 422 as HttpStatusCode,
+  },
+  'agent-sessions/reparent-forbidden': {
+    message:
+      'Delegated worker credentials cannot re-parent sessions; re-parent with your own 876 credentials (eight76 reparent).',
+    httpStatus: 403 as HttpStatusCode,
+  },
   'projects/issue-update-conflict': {
     message: 'This issue changed while it was being edited. Please retry.',
     httpStatus: 409 as HttpStatusCode,
@@ -364,8 +374,7 @@ export const PROJECTS_ERRORS = {
   },
   'projects/release-transition-invalid': {
     // TODO(guidance): wording for a disallowed release status change
-    message:
-      'Release {unit} {version} is {status} and cannot become {to}.',
+    message: 'Release {unit} {version} is {status} and cannot become {to}.',
     httpStatus: 409 as HttpStatusCode,
   },
   'projects/release-publish-incomplete': {
@@ -779,6 +788,11 @@ export const PROJECTS_ERRORS = {
       'This session is already working on Brief {currentBriefKey}, so it cannot join Brief {briefKey}. Finish the current Brief first, or start a separate worker.',
     httpStatus: 409 as HttpStatusCode,
   },
+  'projects/brief-attempt-run-conflict': {
+    message:
+      'Cannot join Brief {briefKey} from Run {runId}. The Brief is on Run {briefRunId}. Start a separate worker for that Brief.',
+    httpStatus: 409 as HttpStatusCode,
+  },
   'projects/brief-closed': {
     message:
       'Brief {briefKey} is closed. Create a new Brief if the assignment changed, or reopen this one.',
@@ -1091,7 +1105,8 @@ export const PROJECTS_ERRORS = {
     httpStatus: 409 as HttpStatusCode,
   },
   'projects/invalid-parent-goal': {
-    message: 'Choose a top-level Goal in the same project as the parent. A Goal with children must stay at the top level.',
+    message:
+      'Choose a top-level Goal in the same project as the parent. A Goal with children must stay at the top level.',
     httpStatus: 400 as HttpStatusCode,
   },
   'projects/goal-section-not-found': {

@@ -10,7 +10,12 @@ import {
   ensureDaemon,
 } from '@876/projects/agent-daemon'
 import type { DaemonClient } from '@876/projects/agent-daemon'
-import { processStartTime } from '@876/projects/agent-lineage'
+import {
+  formatNativeRef,
+  PARENT_SESSION_ENV,
+  parseParentSession,
+  processStartTime,
+} from '@876/projects/agent-lineage'
 import {
   HARNESS_LAUNCH_PROFILES,
   type HarnessLaunchProfile,
@@ -76,6 +81,8 @@ export type RunArgs = {
   attach: boolean
   json: boolean
   prompt: string
+  /** Launch warnings added while resolving the parent; shown in text and --json output. */
+  warnings?: string[]
 }
 
 export type TapProvenance = 'stream' | 'transcript' | 'process'
@@ -627,7 +634,11 @@ async function runDelegated(
         executionId,
         state: started.state,
         tap,
-        ...(started.warnings?.length ? { warnings: started.warnings } : {}),
+        ...(started.warnings?.length || args.warnings?.length
+          ? {
+              warnings: [...(args.warnings ?? []), ...(started.warnings ?? [])],
+            }
+          : {}),
       })
     )
     return 0
@@ -700,7 +711,7 @@ async function runAttached(
   const apiBaseUrl = api.baseUrl ?? process.env.PROJECTS_API_URL
   const hasCustomHome = Boolean(
     target.profile.env?.HOME &&
-      resolve(target.profile.env.HOME) !== resolve(env.homeDir)
+    resolve(target.profile.env.HOME) !== resolve(env.homeDir)
   )
   const injection: Record<string, string> = {
     PROJECTS_EXECUTION_ID: executionId,
@@ -725,11 +736,7 @@ async function runAttached(
     logError(out, args.json, executionId, childEnv.error)
     return 1
   }
-  const mcpTools = await checkProfileMcpTools(
-    target.profile,
-    effectiveCwd,
-    env
-  )
+  const mcpTools = await checkProfileMcpTools(target.profile, effectiveCwd, env)
   if (mcpTools.warning && !args.json) {
     out.log(mcpTools.warning)
   }
@@ -873,7 +880,14 @@ async function runAttached(
         session: args.name,
         pid: launched.pid,
         tap,
-        ...(target.quotaWarning ? { warnings: [target.quotaWarning] } : {}),
+        ...(target.quotaWarning || args.warnings?.length
+          ? {
+              warnings: [
+                ...(args.warnings ?? []),
+                ...(target.quotaWarning ? [target.quotaWarning] : []),
+              ],
+            }
+          : {}),
       })
     )
     return 0
@@ -888,7 +902,8 @@ async function runAttached(
 async function createParentOrchestratorExecution(
   api: DelegationApi,
   args: RunArgs,
-  title: string | undefined
+  title: string | undefined,
+  callerNativeRef?: string
 ): Promise<{ executionId: string | null } | { outage: string }> {
   const startSession = api.projects?.agentSessions?.start
   if (typeof startSession !== 'function') return { executionId: null }
@@ -926,8 +941,12 @@ async function createParentOrchestratorExecution(
     }
   }
 
-  if (!projectId && !projectKey && !issueKey) return { executionId: null }
+  if (!projectId && !projectKey && !issueKey && !callerNativeRef)
+    return { executionId: null }
 
+  // With the caller's harness ref, the API returns the caller's open session
+  // for that ref (or opens it bound to the ref, which its hooks then adopt),
+  // so the worker lands under the real orchestrator, never a ghost parent.
   const started = await startSession(
     api.organizationId,
     {
@@ -936,7 +955,14 @@ async function createParentOrchestratorExecution(
       ...(projectId ? { projectId } : {}),
       ...(!projectId && projectKey ? { projectKey } : {}),
       ...(issueKey ? { issueKey } : {}),
-      identity: { role: 'orchestrator', source: 'reported' },
+      ...(callerNativeRef ? { nativeRef: callerNativeRef } : {}),
+      identity: {
+        role: 'orchestrator',
+        source: callerNativeRef ? 'observed' : 'reported',
+        ...(callerNativeRef
+          ? { harness: callerNativeRef.slice(0, callerNativeRef.indexOf(':')) }
+          : {}),
+      },
     },
     projectsRequestDeadline()
   ).catch(() => null)
@@ -1060,12 +1086,29 @@ export async function commandRun(
         : {}),
     })
   if (!parentExecutionId) {
-    const autoParent = await createParentOrchestratorExecution(api, args, title)
+    const caller = parseParentSession(process.env[PARENT_SESSION_ENV]?.trim())
+    const callerNativeRef =
+      caller && 'nativeRef' in caller
+        ? formatNativeRef(caller.nativeRef)
+        : undefined
+    const autoParent = await createParentOrchestratorExecution(
+      api,
+      args,
+      title,
+      callerNativeRef
+    )
     if ('outage' in autoParent) return offline(autoParent.outage)
     if (autoParent.executionId) {
       parentExecutionId = autoParent.executionId
-      if (!args.json) {
-        out.log(`Created parent orchestrator session ${parentExecutionId}.`)
+      if (callerNativeRef) {
+        if (!args.json)
+          out.log(
+            `Bound this launch to your session ${parentExecutionId} (${callerNativeRef}).`
+          )
+      } else {
+        const warning = `Warning: no calling 876 session was found, so a new parent orchestrator session ${parentExecutionId} was created. This worker will not appear under your own session; pass --parent <executionId> or start your session (projects_session start) first.`
+        args.warnings = [...(args.warnings ?? []), warning]
+        if (!args.json) out.log(warning)
       }
     }
   }
@@ -1085,10 +1128,15 @@ export async function commandRun(
       return 1
     }
     attachTarget = resolved
-    const quota = await runUsageStep({ candidates: [{ name: resolved.profileName, profile: resolved.profile }] }, {
-      ...createUsageDependencies({ host: env, machineId: 'local' }),
-      now: Math.floor(Date.now() / 1000),
-    })
+    const quota = await runUsageStep(
+      {
+        candidates: [{ name: resolved.profileName, profile: resolved.profile }],
+      },
+      {
+        ...createUsageDependencies({ host: env, machineId: 'local' }),
+        now: Math.floor(Date.now() / 1000),
+      }
+    )
     if (quota.warning) {
       resolved.quotaWarning = quota.warning
       if (!args.json) out.log(quota.warning)

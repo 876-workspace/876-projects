@@ -95,19 +95,35 @@ function renderLine(
   )
 }
 
+const watched: AgentSessionRuntime = {
+  source: 'hook',
+  observerHealth: 'healthy',
+  openTurnStartedAt: null,
+  currentTool: null,
+  filesTouched: { count: 0, recent: [] },
+  tokens: null,
+  lastActivityAt: iso(NOW - 10),
+  waiting: null,
+  endClass: null,
+}
+
 describe('SessionFleetLine', () => {
-  it('names the machine and the provenance of a managed session', () => {
-    renderLine(execution())
+  it('names the machine and keeps provenance out of sight', () => {
+    renderLine(execution({ runtimeSummary: watched }))
     expect(screen.getByTestId('machine-chip')).toHaveTextContent('worker-1')
-    expect(screen.getByTestId('provenance-badge')).toHaveTextContent('Managed')
+    expect(screen.queryByText('Managed')).toBeNull()
+    expect(screen.getByTestId('last-activity').title).toMatch(
+      /^Managed: .* · Data source: Hooks$/
+    )
   })
 
   it.each([
     ['observed', 'Observed'],
     ['external', 'Unknown'],
-  ])('reads %s authority as "%s"', (authority, label) => {
+  ])('reads %s authority as "%s" in the tooltip', (authority, label) => {
     renderLine(
       execution({
+        runtimeSummary: watched,
         runtime: {
           provider: 'local',
           authority,
@@ -116,7 +132,15 @@ describe('SessionFleetLine', () => {
         },
       })
     )
-    expect(screen.getByTestId('provenance-badge')).toHaveTextContent(label)
+    expect(screen.queryByText(label)).toBeNull()
+    expect(screen.getByTestId('last-activity').title).toMatch(
+      new RegExp(`^${label}: `)
+    )
+  })
+
+  it('shows nothing for a queued worker', () => {
+    const { container } = renderLine(execution({ queued: true }))
+    expect(container).toBeEmptyDOMElement()
   })
 
   it('shows the machine as offline or draining in the chip', () => {
@@ -231,7 +255,10 @@ describe('SessionFleetLine', () => {
       'data-amber',
       'true'
     )
-    expect(within(activity).getByText('Source Transcript')).toBeInTheDocument()
+    expect(within(activity).queryByText(/Source/)).toBeNull()
+    expect(screen.getByTestId('last-activity').title).toContain(
+      'Data source: Transcript'
+    )
     expect(screen.getByText('src/a.ts')).not.toBeVisible()
     fireEvent.click(screen.getByRole('button', { name: 'Files touched 2' }))
     expect(screen.getByText('src/a.ts')).toBeVisible()

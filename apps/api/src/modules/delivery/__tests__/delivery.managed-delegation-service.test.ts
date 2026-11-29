@@ -95,6 +95,8 @@ const {
   createDelegation,
   listDelegations,
   defaultBriefTitleFromTask,
+  deriveTaskBriefTitle,
+  issueRefInTask,
   firstSentenceOfTask,
 } = await import('../delivery.managed-delegation-service.js')
 
@@ -161,6 +163,17 @@ describe('delivery.managed-delegation-service', () => {
       expect(title).toBe(
         'This is a very long task description that extends beyond eighty characters and n'
       )
+    })
+
+    it('titles a task from its Issue, else a cleaned short sentence', () => {
+      const task =
+        'Fix PROJ-193 (read it with projects_read resource issue ref PROJ-193). Then test.'
+      expect(issueRefInTask(task)).toBe('PROJ-193')
+      expect(deriveTaskBriefTitle(task, 'Live view shows the harness')).toBe(
+        'Live view shows the harness'
+      )
+      expect(deriveTaskBriefTitle(task, null)).toBe('Fix PROJ-193')
+      expect(deriveTaskBriefTitle('   ')).toBe('Delegated task')
     })
 
     it('extracts first sentence from task', () => {
@@ -279,7 +292,7 @@ describe('delivery.managed-delegation-service', () => {
           tenantId: 'tnt_1',
           runId: 'run_parent',
           newBrief: expect.objectContaining({
-            title: 'Build the route health probe and verify status.',
+            title: 'Build the route health probe and verify status',
             kind: 'research',
             authorExecutionId: 'exec_parent',
           }),

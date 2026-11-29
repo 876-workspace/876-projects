@@ -83,7 +83,7 @@ describe('syncHarness', () => {
     }
   )
 
-  it('writes native OpenCode local MCP configuration and preserves other servers', async () => {
+  it('writes opencode v2 mcp.servers, preserves other servers and drops a flat v1 entry', async () => {
     const { homeDir, binDir, env } = await fixtureHome()
     await installBinary(binDir, 'opencode')
     const path = join(homeDir, '.config', 'opencode', 'opencode.json')
@@ -91,19 +91,23 @@ describe('syncHarness', () => {
     await writeFile(
       path,
       JSON.stringify({
-        mcp: { other: { type: 'remote', url: 'https://example.com' } },
+        mcp: {
+          '876-projects': { type: 'local', command: ['/gone'], enabled: true },
+          servers: { other: { type: 'remote', url: 'https://example.com' } },
+        },
       })
     )
     expect((await syncHarness(env, 'opencode')).action).toBe('configured')
     expect(JSON.parse(await readFile(path, 'utf8')).mcp).toEqual({
-      other: { type: 'remote', url: 'https://example.com' },
-      '876-projects': {
-        type: 'local',
-        command: [
-          CANONICAL_PROJECTS_MCP.command,
-          ...CANONICAL_PROJECTS_MCP.args,
-        ],
-        enabled: true,
+      servers: {
+        other: { type: 'remote', url: 'https://example.com' },
+        '876-projects': {
+          type: 'local',
+          command: [
+            CANONICAL_PROJECTS_MCP.command,
+            ...CANONICAL_PROJECTS_MCP.args,
+          ],
+        },
       },
     })
     expect((await syncHarness(env, 'opencode')).action).toBe(

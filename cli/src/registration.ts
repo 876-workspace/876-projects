@@ -18,6 +18,20 @@ function record(value: unknown): Record<string, unknown> | null {
     : null
 }
 
+/** Where a harness keeps its servers map: nested for opencode v2, else the top-level key. */
+export function mcpKeyPath(profile: {
+  key: string
+  keyPath?: string[] | undefined
+}): string[] {
+  return profile.keyPath ?? [profile.key]
+}
+
+export function readPath(root: unknown, path: string[]): unknown {
+  let value = root
+  for (const part of path) value = record(value)?.[part]
+  return value
+}
+
 export function canonicalEntry(opencode: boolean): Record<string, unknown> {
   return opencode
     ? {
@@ -26,7 +40,6 @@ export function canonicalEntry(opencode: boolean): Record<string, unknown> {
           CANONICAL_PROJECTS_MCP.command,
           ...CANONICAL_PROJECTS_MCP.args,
         ],
-        enabled: true,
       }
     : {
         command: CANONICAL_PROJECTS_MCP.command,
@@ -129,8 +142,7 @@ export function registrationStatus(
   const config = record(parsed)
   if (!config) return 'unreadable'
   if (profile.forbiddenKeys?.some((key) => key in config)) return 'unreadable'
-  const key = profile.key
-  const entry = record(config[key])?.[
+  const entry = record(readPath(config, mcpKeyPath(profile)))?.[
     profile.serverName ?? PROJECTS_MCP_SERVER_NAME
   ]
   return entryState(entry, profile.entry === 'opencode')

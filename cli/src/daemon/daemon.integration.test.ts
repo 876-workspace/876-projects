@@ -1,5 +1,5 @@
 import { execFileSync, spawn, type ChildProcess } from 'node:child_process'
-import { mkdtemp, rm, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
@@ -13,7 +13,7 @@ import {
 import { processStartTime } from '@876/projects/agent-lineage'
 
 import type { DaemonApi } from './api.js'
-import { runDaemon, type RunningDaemon } from './index.js'
+import { runDaemon, type RunningDaemon, type RunDaemonOptions } from './index.js'
 import type { Delivery, QueuedOp } from './outbox.js'
 import { writeProfilesConfig } from './profiles.js'
 import { UsageLedger, normalizeLedgerRow } from './usage-ledger.js'
@@ -106,7 +106,7 @@ afterEach(async () => {
 })
 
 const env = () => ({ PROJECTS_DAEMON_DIR: join(home, 'daemon') })
-async function start(): Promise<{
+async function start(extra: Partial<RunDaemonOptions> = {}): Promise<{
   client: DaemonClient
   daemon: RunningDaemon
 }> {
@@ -117,6 +117,7 @@ async function start(): Promise<{
     api: () => api,
     timing: TIMING,
     readMeminfo: async () => meminfo,
+    ...extra,
   })
   if (!daemon) throw new Error('daemon did not start')
   daemons.push(daemon)
@@ -125,10 +126,13 @@ async function start(): Promise<{
     client: createDaemonClient(daemonPaths(home, env()).socket),
   }
 }
-async function until<T>(read: () => T | undefined | false, ms = 4000) {
+async function until<T>(
+  read: () => T | undefined | false | Promise<T | undefined | false>,
+  ms = 4000
+) {
   const deadline = Date.now() + ms
   for (;;) {
-    const value = read()
+    const value = await read()
     if (value) return value
     if (Date.now() > deadline) throw new Error('condition not met in time')
     await new Promise((resolve) => setTimeout(resolve, 25))
@@ -324,6 +328,64 @@ describe('daemon', () => {
           (op.body as { runtimeStatus?: string }).runtimeStatus === 'starting'
       )
     )
+  })
+
+  it.each(['change', 'remove'])('picks up a worker limit override %s while running', async (operation) => {
+    await mkdir(join(home, '.876'), { recursive: true })
+    const config = join(home, '.876', 'machine.json')
+    await writeFile(config, JSON.stringify({ maxWorkers: 1 }))
+    const { client } = await start({ maxWorkers: 2 })
+    await client.call('launch', {
+      executionId: 'agex_cap1',
+      command: ['sleep', '30'],
+      env: {},
+      cwd: repo,
+    })
+    const second = await client.call('launch', {
+      executionId: 'agex_cap2',
+      command: [process.execPath, '-e', ''],
+      env: {},
+      cwd: repo,
+    })
+    expect(second.state).toBe('queued')
+    if (operation === 'remove') await rm(config)
+    else await writeFile(config, JSON.stringify({ maxWorkers: 2 }))
+    await until(() =>
+      api.delivered.some(
+        (op) =>
+          op.executionId === 'agex_cap2' &&
+          (op.body as { runtimeStatus?: string }).runtimeStatus === 'starting'
+      )
+    )
+  })
+
+  it('keeps a queued launch across a daemon restart and starts it', async () => {
+    meminfo = 'MemAvailable: 102400 kB'
+    const first = await start({ maxWorkers: 1 })
+    const queued = await first.client.call('launch', {
+      executionId: 'agex_persist',
+      briefId: 'impbrf_persist',
+      command: [process.execPath, '-e', 'console.log(process.env.PROJECTS_BRIEF_ID)'],
+      env: { PROJECTS_BRIEF_ID: 'impbrf_persist' },
+      cwd: repo,
+    })
+    expect(queued.state).toBe('queued')
+    await first.daemon.stop()
+    daemons = []
+    meminfo = 'MemAvailable: 8388608 kB'
+    await start({ maxWorkers: 1 })
+    await until(() =>
+      api.delivered.some(
+        (op) =>
+          op.executionId === 'agex_persist' &&
+          (op.body as { runtimeStatus?: string }).runtimeStatus === 'starting'
+      )
+    )
+    const log = join(daemonPaths(home, env()).runs, 'agex_persist.log')
+    await until(async () =>
+      (await readFile(log, 'utf8').catch(() => '')).includes('impbrf_persist')
+    )
+    expect(updates('lost')).toHaveLength(0)
   })
 
   it('finalizes a process that died while the daemon was down as lost', async () => {

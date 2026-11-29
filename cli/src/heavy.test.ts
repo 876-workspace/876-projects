@@ -151,7 +151,7 @@ describe('heavy CLI', () => {
   })
   it('prints queued and admitted once and returns the command exit code', async () => {
     vi.useFakeTimers()
-    let status: HeavyStatus = { id: 'job', state: 'queued', reason: 'memory pressure' }
+    const status: HeavyStatus = { id: 'job', state: 'queued', reason: 'memory pressure' }
     const call = vi.fn(async (method: string) => {
       if (method === 'heavy.enqueue') return status
       if (method === 'heavy.status') return { id: 'job', state: 'admitted' }
@@ -767,6 +767,73 @@ describe('operation lease', () => {
     expect(post).toHaveBeenLastCalledWith('/delivery/operation-locks/release', expect.objectContaining({ fencingToken: '42', machineId: 'agents' }), expect.any(AbortSignal))
     await vi.advanceTimersByTimeAsync(90000)
     expect(post).toHaveBeenCalledTimes(4)
+  })
+
+  it('holds the lease for a command longer than its TTL when a status check fails', async () => {
+    vi.useFakeTimers()
+    vi.stubEnv('PROJECTS_EXECUTION_ID', 'exec_orchestrator')
+    const homeDir = await mkdtemp(join(tmpdir(), '876-heavy-long-lease-'))
+    try {
+      const post = vi.fn(async (path: string) => path.endsWith('/acquire')
+        ? { data: { fencingToken: '77' }, error: null }
+        : { data: { renewed: true }, error: null })
+      vi.spyOn(operationLock, 'resolveLockHttp').mockResolvedValue({ post } as unknown as DaemonHttpApi)
+      let statusChecks = 0
+      const call = vi.fn(async (method: string, _params: unknown, timeoutMs?: number) => {
+        if (method === 'heavy.enqueue') return { id: 'job', state: 'admitted' }
+        if (method === 'heavy.started') return { accepted: true }
+        if (method === 'heavy.status') {
+          statusChecks++
+          expect(timeoutMs).toBe(10_000)
+          if (statusChecks === 2) throw new Error('heavy.status timed out')
+          return { id: 'job', state: 'admitted' }
+        }
+        return {}
+      })
+      const out = { log: vi.fn() }
+      const result = commandHeavy(
+        { ...env, homeDir }, out,
+        ['--class', 'deploy', '--lock', 'deploy:projects', '--', process.execPath, '-e', 'setTimeout(() => {}, 300)'],
+        { client: { call } as unknown as DaemonClient }
+      )
+      await vi.waitFor(() => expect(call).toHaveBeenCalledWith('heavy.started', expect.anything()))
+      await vi.advanceTimersByTimeAsync(120_000)
+      expect(await result).toBe(0)
+      expect(out.log).not.toHaveBeenCalledWith('Operation lease or daemon connection lost; stopping command.')
+      expect(post.mock.calls.filter(([path]) => path === '/delivery/operation-locks/renew').length).toBeGreaterThanOrEqual(3)
+      expect(post).toHaveBeenLastCalledWith('/delivery/operation-locks/release', expect.objectContaining({ fencingToken: '77' }), expect.any(AbortSignal))
+    } finally {
+      await rm(homeDir, { recursive: true, force: true })
+    }
+  })
+
+  it('stops a command when status keeps failing after two consecutive failures are tolerated', async () => {
+    vi.useFakeTimers()
+    let statusChecks = 0
+    const call = vi.fn(async (method: string, _params: unknown, timeoutMs?: number) => {
+      if (method === 'heavy.enqueue') return { id: 'job', state: 'admitted' }
+      if (method === 'heavy.started') return { accepted: true }
+      if (method === 'heavy.status') {
+        statusChecks++
+        expect(timeoutMs).toBe(10_000)
+        throw new Error('heavy.status timed out')
+      }
+      return {}
+    })
+    const out = { log: vi.fn() }
+    const result = commandHeavy(
+      env, out,
+      ['--class', 'test', '--', process.execPath, '-e', 'setInterval(() => {}, 1000)'],
+      { client: { call } as unknown as DaemonClient }
+    )
+    await vi.waitFor(() => expect(call).toHaveBeenCalledWith('heavy.started', expect.anything()))
+    await vi.advanceTimersByTimeAsync(2_000)
+    expect(statusChecks).toBe(2)
+    expect(out.log).not.toHaveBeenCalledWith('Operation lease or daemon connection lost; stopping command.')
+    await vi.advanceTimersByTimeAsync(1_000)
+    expect(statusChecks).toBe(3)
+    expect(await result).toBe(75)
+    expect(out.log).toHaveBeenCalledWith('Operation lease or daemon connection lost; stopping command.')
   })
 })
 

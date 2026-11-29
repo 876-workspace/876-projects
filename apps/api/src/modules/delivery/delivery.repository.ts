@@ -6,6 +6,7 @@ import { isDeepStrictEqual } from 'node:util'
 import { briefCapabilities } from './delivery.brief-policy.js'
 import {
   BriefAttemptConflictError,
+  BriefAttemptRunConflictError,
   BriefClosedError,
   BriefLiveAttemptInOtherRunError,
   BriefParentChangedError,
@@ -1084,6 +1085,7 @@ async function placeBriefTreeInRunTx(
     updatedAt: bigint
     excludeExecutionId?: string | null
     requireOpen?: boolean
+    requireBriefRun?: boolean
     briefStatusUpdate?: {
       status: string
       issuedAt: bigint
@@ -1100,6 +1102,13 @@ async function placeBriefTreeInRunTx(
     throw new BriefClosedError(brief.key, brief.status)
   }
   const moving = brief.runId !== params.targetRunId
+  if (moving && params.requireBriefRun && brief.runId !== null) {
+    throw new BriefAttemptRunConflictError(
+      brief.key,
+      params.targetRunId,
+      brief.runId
+    )
+  }
   const liveCheckIds = moving ? treeIds : [params.briefId]
   const liveInOtherRun = await tx.execution.findFirst({
     where: {
@@ -2834,6 +2843,12 @@ export async function updateProcessRuntime(params: {
             updatedAt: params.updatedAt,
           },
         })
+        await expirePendingAccessRequests(
+          tx,
+          params.tenantId,
+          [execution.id],
+          params.updatedAt
+        )
       }
       // A launch by profile names no harness on the Execution; the daemon
       // reports it here so the live view never reads "Unknown harness".
@@ -2969,6 +2984,27 @@ export function retrieveAccessRequest(tenantId: string, id: string) {
   return prisma.delegationAccessRequest.findFirst({ where: { tenantId, id } })
 }
 
+export async function expirePendingAccessRequests(
+  tx: Prisma.TransactionClient,
+  tenantId: string,
+  executionIds: readonly string[],
+  timestamp: bigint
+): Promise<number> {
+  if (executionIds.length === 0) return 0
+  const result = await tx.delegationAccessRequest.updateMany({
+    where: {
+      tenantId,
+      executionId: { in: [...new Set(executionIds)] },
+      status: 'pending',
+    },
+    data: {
+      status: 'expired',
+      decidedAt: timestamp,
+    },
+  })
+  return result.count
+}
+
 export async function decideAccessRequest(params: {
   tenantId: string
   runId: string
@@ -3008,8 +3044,21 @@ export async function decideAccessRequest(params: {
           expiresAt: { gt: params.timestamp },
         },
       })
-      if (!execution || !token || isTerminalExecutionStatus(execution.status))
+      if (
+        !execution ||
+        !token ||
+        execution.finishedAt !== null ||
+        isTerminalExecutionStatus(execution.status)
+      ) {
+        await tx.delegationAccessRequest.update({
+          where: { id: request.id },
+          data: {
+            status: 'expired',
+            decidedAt: params.timestamp,
+          },
+        })
         return 'not-found' as const
+      }
       if (params.approve) {
         if (request.access === 'read') {
           const readIssueIds = Array.isArray(token.readIssueIds)
@@ -3169,10 +3218,22 @@ export async function purgeExpiredDelegationTokens(
   tenantId: string,
   now: bigint
 ): Promise<number> {
-  const result = await prisma.delegationToken.deleteMany({
-    where: { tenantId, expiresAt: { lte: now } },
+  return prisma.$transaction(async (tx) => {
+    const expired = await tx.delegationToken.findMany({
+      where: { tenantId, expiresAt: { lte: now } },
+      select: { id: true },
+    })
+    if (expired.length === 0) return 0
+    const tokenIds = expired.map((token) => token.id)
+    await tx.delegationAccessRequest.updateMany({
+      where: { tenantId, tokenId: { in: tokenIds }, status: 'pending' },
+      data: { status: 'expired', decidedAt: now },
+    })
+    const result = await tx.delegationToken.deleteMany({
+      where: { tenantId, id: { in: tokenIds } },
+    })
+    return result.count
   })
-  return result.count
 }
 
 export async function releaseDelegationTokenSourceRef(
@@ -3190,16 +3251,28 @@ export async function revokeDelegationToken(
   id: string,
   revokedAt: bigint
 ): Promise<DelegationTokenRow | null> {
-  const existing = await prisma.delegationToken.findFirst({
-    where: { id, tenantId },
+  return prisma.$transaction(async (tx) => {
+    const existing = await tx.delegationToken.findFirst({
+      where: { id, tenantId },
+    })
+    if (!existing) return null
+    if (existing.revokedAt !== null) {
+      await tx.delegationAccessRequest.updateMany({
+        where: { tenantId, tokenId: id, status: 'pending' },
+        data: { status: 'expired', decidedAt: existing.revokedAt },
+      })
+      return existing as DelegationTokenRow
+    }
+    const row = await tx.delegationToken.update({
+      where: { id },
+      data: { revokedAt },
+    })
+    await tx.delegationAccessRequest.updateMany({
+      where: { tenantId, tokenId: id, status: 'pending' },
+      data: { status: 'expired', decidedAt: revokedAt },
+    })
+    return row as DelegationTokenRow
   })
-  if (!existing) return null
-  if (existing.revokedAt !== null) return existing as DelegationTokenRow
-  const row = await prisma.delegationToken.update({
-    where: { id },
-    data: { revokedAt },
-  })
-  return row as DelegationTokenRow
 }
 
 export async function refreshDelegationToken(
@@ -3313,6 +3386,7 @@ export async function createExecution(
       briefId: string
       updatedAt: bigint
       requireOpen?: boolean
+      requireBriefRun?: boolean
       excludeExecutionId?: string | null
       briefStatusUpdate?: {
         status: string
@@ -3387,6 +3461,7 @@ export async function createExecution(
           updatedAt: placeBrief.updatedAt,
           excludeExecutionId: placeBrief.excludeExecutionId,
           requireOpen: placeBrief.requireOpen,
+          requireBriefRun: placeBrief.requireBriefRun,
           briefStatusUpdate: placeBrief.briefStatusUpdate,
         })
         if (placeBrief.supersedeRoot) {
@@ -3402,6 +3477,12 @@ export async function createExecution(
               updatedAt: placeBrief.supersedeRoot.timestamp,
             },
           })
+          await expirePendingAccessRequests(
+            tx,
+            data.tenantId,
+            [placeBrief.supersedeRoot.id],
+            placeBrief.supersedeRoot.timestamp
+          )
         }
       }
       const row = await tx.execution.create({
@@ -3469,13 +3550,14 @@ export async function attachChildExecutionToBrief(params: {
   rawModelIdentifier?: string | null
   rawReasoningEffort?: string | null
   role?: string
+  requireBriefRun?: boolean
   briefStatusUpdate?: {
     status: string
     issuedAt: bigint
   }
   updatedAt: bigint
 }): Promise<ExecutionRow | null> {
-  const { tenantId, id, briefStatusUpdate, ...data } = params
+  const { tenantId, id, briefStatusUpdate, requireBriefRun, ...data } = params
   return withRunTransaction(tenantId, params.runId, async (tx, run) => {
     if (isTerminalRunStatus(run.status)) return null
     // Lock the child Execution row first so racing joins or a concurrent
@@ -3515,6 +3597,7 @@ export async function attachChildExecutionToBrief(params: {
       updatedAt: params.updatedAt,
       excludeExecutionId: id,
       requireOpen: true,
+      requireBriefRun,
       briefStatusUpdate,
     })
     const briefRevisionId = await currentBriefRevisionId(
@@ -3556,17 +3639,26 @@ export async function supersedeRootExecutionForAttempt(params: {
   terminationReason: string
   timestamp: bigint
 }): Promise<void> {
-  await prisma.execution.update({
-    where: { id: params.id },
-    data: {
-      nativeRef: null,
-      status: 'canceled',
-      sessionOutcome: 'cancelled',
-      finishedAt: params.timestamp,
-      reportSummary: params.summary,
-      terminationReason: params.terminationReason,
-      updatedAt: params.timestamp,
-    },
+  await prisma.$transaction(async (tx) => {
+    const updated = await tx.execution.update({
+      where: { id: params.id },
+      data: {
+        nativeRef: null,
+        status: 'canceled',
+        sessionOutcome: 'cancelled',
+        finishedAt: params.timestamp,
+        reportSummary: params.summary,
+        terminationReason: params.terminationReason,
+        updatedAt: params.timestamp,
+      },
+      select: { tenantId: true },
+    })
+    await expirePendingAccessRequests(
+      tx,
+      updated.tenantId,
+      [params.id],
+      params.timestamp
+    )
   })
 }
 
@@ -3740,6 +3832,12 @@ export async function updateExecutionIfStatus(
               terminationReason: `Taken over by Execution ${id}; previous outcome was not recorded.`,
             },
           })
+          await expirePendingAccessRequests(
+            tx,
+            tenantId,
+            [predecessor.id],
+            params.updatedAt
+          )
           const takeoverEvent = deliveryEventData(
             tenantId,
             run.projectId,
@@ -3806,6 +3904,7 @@ export async function updateExecutionIfStatus(
         },
         data: taskData,
       })
+      await expirePendingAccessRequests(tx, tenantId, [id], params.updatedAt)
     }
     const events = event ? (Array.isArray(event) ? event : [event]) : []
     for (const change of events) {
@@ -4231,27 +4330,56 @@ async function attachPendingAccessRequests(
   tx: Prisma.TransactionClient | typeof prisma = prisma
 ): Promise<DelegationSnapshotRow[]> {
   if (rows.length === 0) return []
-  const ids = rows.map((row) => row.id)
+  const liveIds = rows
+    .filter(
+      (row) =>
+        row.finishedAt === null &&
+        row.sessionOutcome === null &&
+        !isTerminalExecutionStatus(row.status)
+    )
+    .map((row) => row.id)
+  if (liveIds.length === 0) {
+    return rows.map((row) => ({ ...row, pendingAccessRequests: [] }))
+  }
   const pending = await tx.delegationAccessRequest.findMany({
     where: {
       tenantId,
-      executionId: { in: ids },
+      executionId: { in: liveIds },
       status: 'pending',
     },
     select: {
       id: true,
       executionId: true,
+      tokenId: true,
       status: true,
       issueId: true,
       capability: true,
       reason: true,
     },
   })
+  const tokenIds = [...new Set(pending.map((item) => item.tokenId))]
+  const liveTokenIds =
+    tokenIds.length > 0
+      ? new Set(
+          (
+            await tx.delegationToken.findMany({
+              where: {
+                tenantId,
+                id: { in: tokenIds },
+                revokedAt: null,
+                expiresAt: { gt: BigInt(Math.floor(Date.now() / 1000)) },
+              },
+              select: { id: true },
+            })
+          ).map((token) => token.id)
+        )
+      : new Set<string>()
   const byExecution = new Map<
     string,
     DelegationSnapshotRow['pendingAccessRequests']
   >()
   for (const item of pending) {
+    if (!liveTokenIds.has(item.tokenId)) continue
     const list = byExecution.get(item.executionId) ?? []
     list.push({
       id: item.id,

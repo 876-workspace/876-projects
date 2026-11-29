@@ -138,8 +138,15 @@ describe('runtimeActivityView', () => {
       state: 'ended' as const,
     }
     const view = runtimeActivityView(ended, NOW)!
-    expect(view.end).toBe('Out of quota')
+    // The quota line says Out of quota; the activity does not repeat it.
+    expect(view.end).toBeNull()
     expect(view.tool).toBeNull()
+    expect(
+      runtimeActivityView(
+        { ...live(summary({ endClass: 'crash' })), state: 'ended' as const },
+        NOW
+      )!.end
+    ).toBe('Crashed')
     expect(
       runtimeActivityView(live(summary({ endClass: 'ok' })), NOW)!.end
     ).toBeNull()

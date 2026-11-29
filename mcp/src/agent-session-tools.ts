@@ -8,8 +8,11 @@ import { docsRequirementLine } from './docs-requirement-line.js'
 import {
   findHarnessPid,
   hasT3Ancestor,
+  PARENT_SESSION_ENV,
+  parseParentSession,
   readMachineId,
   readPidEntry,
+  resolveParentSessionExecution,
   readT3EnvThreadRef,
   type HarnessKey,
   type PidEntry,
@@ -109,8 +112,7 @@ function releaseEndedCurrentSession(organizationId: string, endedId: string) {
   }
   const briefPrefixToken = `:${endedId}:`
   for (const briefKey of ownedBriefChildren.keys()) {
-    if (briefKey.includes(briefPrefixToken))
-      ownedBriefChildren.delete(briefKey)
+    if (briefKey.includes(briefPrefixToken)) ownedBriefChildren.delete(briefKey)
   }
   sessionBriefRefs.delete(key)
   endedBoundSessionOrgs.add(organizationId)
@@ -190,7 +192,10 @@ export function isSessionBoundToBrief(
 ): boolean {
   const trimmed = briefRef.trim()
   if (!organizationId || !sessionId || !trimmed) return false
-  return sessionBriefRefs.get(`${organizationId}:${sessionId}`)?.has(trimmed) ?? false
+  return (
+    sessionBriefRefs.get(`${organizationId}:${sessionId}`)?.has(trimmed) ??
+    false
+  )
 }
 
 export function registerOwnedChildSession(
@@ -277,6 +282,32 @@ let currentPidEntry: PidEntry | null = null
 let currentPidHomeDir = homedir()
 export const getCurrentPidEntry = () => currentPidEntry
 export const getCurrentPidHomeDir = () => currentPidHomeDir
+
+/**
+ * The caller's parent for a session.start without `parent`: the
+ * PROJECTS_PARENT_SESSION the launching process exported, resolved to its
+ * execution through the local hook state. A ref naming this session itself,
+ * or one that cannot be resolved, gives no parent (the start stays a root).
+ */
+export async function inheritedParentSession(
+  selfNativeId: string | null,
+  env: NodeJS.ProcessEnv = process.env,
+  homeDir = currentPidHomeDir
+): Promise<string | undefined> {
+  const value = env[PARENT_SESSION_ENV]?.trim()
+  const parsed = parseParentSession(value)
+  if (!parsed) return undefined
+  if (
+    'nativeRef' in parsed &&
+    (parsed.nativeRef.nativeSessionId === selfNativeId ||
+      parsed.nativeRef.nativeSessionId === currentPidEntry?.nativeSessionId)
+  )
+    return undefined
+  return (
+    (await resolveParentSessionExecution(homeDir, value).catch(() => null)) ??
+    undefined
+  )
+}
 export function setCurrentPidEntry(
   entry: PidEntry | null,
   homeDir = homedir()
@@ -440,6 +471,17 @@ export const sessionSchemas = {
   'session.start': z.object({
     title: text.max(200),
     plan: z.array(text.max(300)).max(50).optional(),
+    tasks: z
+      .array(
+        z.object({
+          title: text.max(300),
+          status: z
+            .enum(['pending', 'in_progress', 'done', 'skipped'])
+            .default('pending'),
+        })
+      )
+      .max(50)
+      .optional(),
     stage: z.enum(['planning', 'implementing']).optional(),
     project: text.optional(),
     issue: text.optional(),
@@ -509,7 +551,7 @@ export function registerAgentSessionTools(
     stage: 'Current work stage.',
     project: 'Project key or id.',
     issue: 'Existing issue named by the user.',
-    goal: 'Goal id.',
+    goal: 'Goal key or id; sets the Issue Goal when it has none.',
     parent: 'On start: session id of the agent that launched you.',
     model: 'Reported model.',
     reasoningEffort: 'Reported reasoning effort.',
@@ -763,9 +805,17 @@ export function registerAgentSessionTools(
               Boolean(threadRef) ||
               (await hasT3Ancestor(process.pid).catch(() => false))
             const machineId = await readMachineId(getCurrentPidHomeDir())
-            const result = await client.agentSessions.start(org, {
+            // A worker launched by hand from a hooked session inherits the
+            // orchestrator's PROJECTS_PARENT_SESSION: start under it, not as
+            // a detached root.
+            const inheritedParent =
+              !a.parent && !envBound
+                ? await inheritedParentSession(nativeId)
+                : undefined
+            const startInput = {
               title: a.title,
               plan: a.plan,
+              ...(a.tasks?.length ? { tasks: a.tasks } : {}),
               stage: a.stage as 'planning' | 'implementing' | undefined,
               ...(project
                 ? /^(?:prj_|proj_|[0-9a-f]{8}-)/i.test(project)
@@ -774,7 +824,6 @@ export function registerAgentSessionTools(
                 : {}),
               issueKey: a.issue,
               goalId: a.goal,
-              ...(a.parent ? { parent: { sessionId: a.parent } } : {}),
               ...(threadRef ? { threadRef } : {}),
               ...(t3Thread ? { t3Thread: true } : {}),
               ...(machineId ? { machineId } : {}),
@@ -786,7 +835,16 @@ export function registerAgentSessionTools(
                 role: a.role,
                 source: 'reported',
               },
+            } satisfies Parameters<typeof client.agentSessions.start>[1]
+            const parentId = a.parent ?? inheritedParent
+            let result = await client.agentSessions.start(org, {
+              ...startInput,
+              ...(parentId ? { parent: { sessionId: parentId } } : {}),
             })
+            // An inherited parent is a best-effort placement: if 876 refuses
+            // it (ended, another owner), start as before instead of failing.
+            if (result.error && inheritedParent && !a.parent)
+              result = await client.agentSessions.start(org, startInput)
             if (result.error) return toolError(result.error)
             const { session, url } = result.data
             if (!a.parent) {

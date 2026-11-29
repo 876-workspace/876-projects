@@ -58,7 +58,7 @@ describe('PlanMap', () => {
     expect(within(task).getByText('one')).toBeInTheDocument()
     expect(within(task).getByText('two')).toBeInTheDocument()
     expect(screen.queryByText('Worker detail')).not.toBeInTheDocument()
-    fireEvent.click(screen.getByRole('button', { name: 'Show todos for one' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Show details for one' }))
     expect(screen.getByText('Worker detail')).toBeInTheDocument()
   })
   it('shows prior attempt outcome and the live retry', () => {

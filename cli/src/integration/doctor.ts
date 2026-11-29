@@ -34,10 +34,13 @@ import {
   type Credentials,
 } from './credentials.js'
 import type { HookHarness } from './hook-normalize.js'
+import { HARNESS_ADAPTERS } from '../harnesses/adapters.js'
+import { probeMcpLoading } from './mcp-loading.js'
 import { findMcpRepoRoot, mcpDotEnvMismatches } from './mcp-connection.js'
 import {
   detectTargets,
   hasHooks,
+  staleHooks,
   hasMcpEntry,
   mcpEntryProblem,
 } from './setup.js'
@@ -179,16 +182,19 @@ export async function runDoctor(
     }
   }
   if (buildCurrency.builtRevision !== null || buildCurrency.stale) {
+    const dirty = buildCurrency.builtRevision?.endsWith('-dirty') ?? false
     checks.push({
       name: 'mcp build',
-      ok: !buildCurrency.stale,
+      ok: !buildCurrency.stale && !dirty,
       detail: buildCurrency.stale
         ? (buildCurrency.warning ?? 'stale MCP build')
-        : `revision ${buildCurrency.builtRevision}${
-            buildCurrency.originMain
-              ? ` (origin/main ${buildCurrency.originMain})`
-              : ''
-          }`,
+        : dirty
+          ? `revision ${buildCurrency.builtRevision} was built from uncommitted changes; rebuild from a clean checkout`
+          : `revision ${buildCurrency.builtRevision}${
+              buildCurrency.originMain
+                ? ` (origin/main ${buildCurrency.originMain})`
+                : ''
+            }`,
     })
   }
   const refresh = await readRefreshRecord(
@@ -236,6 +242,18 @@ export async function runDoctor(
           ? `entry cannot launch (${problem}); run eight76 mcp sync to repair`
           : 'entry present',
     })
+    if (present && problem === null) {
+      const adapter = HARNESS_ADAPTERS.find((entry) => entry.id === target.id)
+      if (adapter) {
+        const load = await probeMcpLoading(env, adapter.id, processEnv)
+        checks.push({
+          name: `${target.id} mcp loaded`,
+          ok: load.state !== 'not-loaded',
+          warning: load.state === 'unverified',
+          detail: `${load.state}: ${load.reason}`,
+        })
+      }
+    }
     if (target.hooks && target.hooksFile) {
       const hooks = await readOptional(target.hooksFile(env.homeDir))
       const ok = hasHooks(target.id as HookHarness, hooks)
@@ -244,6 +262,13 @@ export async function runDoctor(
         ok,
         detail: ok ? 'present' : 'missing; run eight76 setup',
       })
+      const stale = staleHooks(target.id as HookHarness, hooks)
+      if (stale.length)
+        checks.push({
+          name: `${target.id} hook matchers`,
+          ok: false,
+          detail: `matcher names a retired tool (${stale.join(', ')}); run eight76 setup to rewrite it`,
+        })
     }
   }
   if (options?.cwd) {

@@ -23,7 +23,7 @@ import { PROJECTS_NAVIGATION as navConfig } from '@876/projects/product'
 import { getFeatures } from '@/lib/features'
 import { getAuthSession, isSignedSession } from '@/lib/auth/session'
 import { isLocalIdentity } from '@/lib/configuration'
-import { REAUTH_PARAM } from '@/lib/auth/reauth'
+import { REAUTH_PARAM, shouldReauthenticate } from '@/lib/auth/reauth'
 
 export default async function AppLayout({ children }: { children: ReactNode }) {
   const result = await getProjectsContextResult()
@@ -41,14 +41,21 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
   }
 
   const access = await resolveAccessContext(userId, orgId)
-  // Core rejected the session's bearer token (ended, expired or unknown
-  // session). That is a sign-out, not an outage: send the user to sign in again.
-  if (access.status === 'unavailable' && access.code === 'auth/invalid-token')
+  const session = await getAuthSession()
+  // Core or the Projects API rejected the session's bearer token (ended,
+  // expired, malformed, foreign or missing its organization). That is a
+  // sign-out, not an outage: send the user to sign in again.
+  if (
+    access.status === 'unavailable' &&
+    shouldReauthenticate(
+      access.code,
+      isSignedSession(session) ? session.accessToken : null
+    )
+  )
     redirect(`/login?${REAUTH_PARAM}=1`)
   if (access.status === 'ok' && access.context.permissions.length === 0)
     redirect('/no-access')
 
-  const session = await getAuthSession()
   const user = isSignedSession(session) ? session.user : null
   const email = user?.email ?? ''
   const displayName =

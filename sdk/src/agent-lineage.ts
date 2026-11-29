@@ -3,6 +3,7 @@ import { randomUUID } from 'node:crypto'
 import { mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises'
 import { basename, join } from 'node:path'
 import { promisify } from 'node:util'
+import { readState } from './agent-session-state.js'
 
 export const PARENT_SESSION_ENV = 'PROJECTS_PARENT_SESSION'
 export const BRIEF_ENV = 'PROJECTS_BRIEF_ID'
@@ -126,6 +127,29 @@ const nodePackages: Partial<Record<HarnessKey, RegExp>> = {
   opencode: /\/opencode[^/]*\/.*\.(?:m?js|cjs)$/,
   agy: /\/(?:agy|antigravity)[^/]*\/.*\.(?:m?js|cjs)$/,
 }
+const HOST_SUBCOMMANDS = new Set(['rc', 'remote-control'])
+async function isHostProcess(
+  harness: HarnessKey,
+  pid: number,
+  io: ProcessIO
+): Promise<boolean> {
+  if (harness !== 'claude-code') return false
+  try {
+    const command =
+      io.platform === 'linux'
+        ? await io.readFile(`/proc/${pid}/cmdline`)
+        : await io.exec('ps', ['-o', 'command=', '-p', String(pid)])
+    const args = command
+      .split(/\0|\s+/)
+      .filter(Boolean)
+      .slice(1)
+    if (args.some((arg) => arg === '--print' || arg === '--sdk-url'))
+      return false
+    return args.some((arg) => HOST_SUBCOMMANDS.has(arg))
+  } catch {
+    return false
+  }
+}
 export async function findHarnessPid(
   harness: HarnessKey,
   startPid = process.ppid,
@@ -139,9 +163,17 @@ export async function findHarnessPid(
     if (!info) break
     const matches = (name: string) =>
       binaryNames[harness].some((bin) =>
-        new RegExp(`^${bin}(?:-bin)?(?:-\\d[\\w.-]*)?$`).test(basename(name))
+        new RegExp(`^${bin}(?:-bin)?(?:-\\d[\\w.-]*)?(?:\\.exe)?$`).test(
+          basename(name)
+        )
       )
-    if (matches(info.name)) return pid
+    if (matches(info.name)) {
+      // A Remote Control host runs many sessions as children; it is never one
+      // session's process, so keep walking instead of binding to it.
+      if (!(await isHostProcess(harness, pid, io))) return pid
+      pid = info.parent
+      continue
+    }
     if (/^(node|nodejs)(?:$|-)/.test(basename(info.name))) {
       try {
         const command =
@@ -434,4 +466,70 @@ export async function hasT3Ancestor(
     nextPid = ancestor.ppid
   }
   return false
+}
+
+/**
+ * Maps a PROJECTS_PARENT_SESSION value to the 876 execution it names. An
+ * execution id is returned as is. A harness ref (`claude-code:<id>[#agent]`)
+ * is resolved through the local hook state the harness hooks write
+ * (`~/.876/sessions/<nativeId>.json`), then through `lookupNativeRef` (a live
+ * API lookup) when given. `isLive` rejects a locally bound execution that has
+ * ended so a stale binding never becomes a parent.
+ */
+export async function resolveParentSessionExecution(
+  homeDir: string,
+  value: string | undefined,
+  opts: {
+    readSessionState?: (
+      homeDir: string,
+      nativeId: string
+    ) => Promise<{
+      sessionId?: string
+      children?: Record<string, string>
+    } | null>
+    lookupNativeRef?: (nativeRef: string) => Promise<string | null>
+    isLive?: (executionId: string) => Promise<boolean>
+  } = {}
+): Promise<string | null> {
+  const parsed = parseParentSession(value?.trim())
+  if (!parsed) return null
+  if ('executionId' in parsed) return parsed.executionId
+  const { nativeSessionId, agentId } = parsed.nativeRef
+  const readSessionState = opts.readSessionState ?? readState
+  const state = await readSessionState(homeDir, nativeSessionId).catch(
+    () => null
+  )
+  const bound = agentId ? state?.children?.[agentId] : state?.sessionId
+  if (bound && (!opts.isLive || (await opts.isLive(bound).catch(() => true))))
+    return bound
+  return (
+    (await opts
+      .lookupNativeRef?.(formatNativeRef(parsed.nativeRef))
+      .catch(() => null)) ?? null
+  )
+}
+
+/** Depth-first search of a session tree for the newest live session with `nativeRef`. */
+export function findLiveSessionByNativeRef<
+  T extends {
+    id: string
+    nativeRef?: string | null
+    state?: string
+    endedAt?: unknown
+    children?: T[]
+  },
+>(sessions: readonly T[], nativeRef: string): T | null {
+  for (const session of sessions) {
+    if (
+      session.nativeRef === nativeRef &&
+      session.state !== 'ended' &&
+      session.endedAt == null
+    )
+      return session
+    const child = session.children?.length
+      ? findLiveSessionByNativeRef(session.children, nativeRef)
+      : null
+    if (child) return child
+  }
+  return null
 }

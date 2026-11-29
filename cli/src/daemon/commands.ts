@@ -16,7 +16,13 @@ import {
   type DaemonEvent,
   type DaemonProcessSummary,
 } from '@876/projects/agent-daemon'
-import { resolveAncestorEntry } from '@876/projects/agent-lineage'
+import {
+  findLiveSessionByNativeRef,
+  PARENT_SESSION_ENV,
+  parseParentSession,
+  resolveAncestorEntry,
+  resolveParentSessionExecution,
+} from '@876/projects/agent-lineage'
 import { readOfflineExecution } from './offline-executions.js'
 import { OFFLINE_EXECUTION_ENV } from './child-env.js'
 import type { AgentSession, QuotaCheckIn } from '@876/projects'
@@ -31,7 +37,6 @@ import {
   readRefreshRecord,
 } from './local-tools-refresh.js'
 import { readLock, type LockRecord } from './lock.js'
-import { machineConfig } from './machine.js'
 import { defaultWorkerCap } from './queue.js'
 import {
   execRunner,
@@ -109,9 +114,7 @@ export async function commandDaemon(
         env: process.env,
         version: agentRuntimeProvenance().version,
         workerScopes: true,
-        maxWorkers:
-          (await machineConfig(env.homeDir)).maxWorkers ??
-          defaultWorkerCap(totalmem() / 1024 / 1024, cpus().length),
+        maxWorkers: defaultWorkerCap(totalmem() / 1024 / 1024, cpus().length),
       })
       if (!daemon) return 0
       // Survive controlling-terminal / SSH session hangups when started without systemd.
@@ -258,8 +261,7 @@ export async function commandDaemon(
           out.log(
             `${status.processes.length} processes, outbox ${status.outboxDepth}, ${status.memoryRssMb} MB`
           )
-          if (status.headroom)
-            out.log(formatHeadroom(status.headroom))
+          if (status.headroom) out.log(formatHeadroom(status.headroom))
           if (status.lastApiError)
             out.log(`last API error: ${status.lastApiError}`)
           out.log(`local tools refresh: ${formatRefreshRecord(localTools)}`)
@@ -306,21 +308,77 @@ export async function commandDaemon(
   }
 }
 
-/** The execution of the current session: flag, parent/execution env, then pid registry. */
+export type CallingExecutionLookup = {
+  /** Live API lookups; defaults to the daemon API from saved credentials. */
+  api?: Pick<DaemonApi, 'liveSessions' | 'sessionLookup'> | null
+  env?: Record<string, string | undefined>
+}
+
+/** Resolves a PROJECTS_PARENT_SESSION value to its live execution. */
+export async function resolveParentSessionValue(
+  homeDir: string,
+  value: string | undefined,
+  lookup: CallingExecutionLookup = {}
+): Promise<string | null> {
+  if (!value?.trim()) return null
+  let api: CallingExecutionLookup['api'] | undefined = lookup.api
+  const daemonApi = async () =>
+    api === undefined
+      ? (api = await resolveDaemonApi(homeDir).catch(() => null))
+      : api
+  return resolveParentSessionExecution(homeDir, value, {
+    isLive: async (executionId) => {
+      const found = await (await daemonApi())?.sessionLookup?.(executionId)
+      if (!found || found.status === 'unreadable') return true
+      return found.status === 'found' && found.session.state !== 'ended'
+    },
+    lookupNativeRef: async (nativeRef) => {
+      const live = await (await daemonApi())?.liveSessions?.()
+      return live
+        ? (findLiveSessionByNativeRef(live, nativeRef)?.id ?? null)
+        : null
+    },
+  })
+}
+
+/**
+ * The execution of the current session: flag, parent/execution env, offline
+ * record, the hook-exported PROJECTS_PARENT_SESSION, then the pid registry.
+ */
 export async function resolveCallingExecutionId(
   homeDir: string,
-  explicitParent?: string
+  explicitParent?: string,
+  lookup: CallingExecutionLookup = {}
 ): Promise<string | null> {
+  const env = lookup.env ?? process.env
+  if (explicitParent?.trim()) return explicitParent.trim()
+  if (env.PROJECTS_PARENT_EXECUTION_ID?.trim())
+    return env.PROJECTS_PARENT_EXECUTION_ID.trim()
+  // PROJ-208: PROJECTS_EXECUTION_ID can be inherited by a shell that outlives
+  // the session it named (tmux server env, reused terminals). The hook-exported
+  // harness ref names the session actually running this command, so it wins.
+  const hooked = parseParentSession(env[PARENT_SESSION_ENV]?.trim())
+  if (env.PROJECTS_EXECUTION_ID?.trim() && hooked && 'nativeRef' in hooked) {
+    const resolved = await resolveParentSessionValue(
+      homeDir,
+      env[PARENT_SESSION_ENV],
+      lookup
+    )
+    if (resolved) return resolved
+  }
   return (
-    explicitParent?.trim() ||
-    process.env.PROJECTS_PARENT_EXECUTION_ID?.trim() ||
-    process.env.PROJECTS_EXECUTION_ID?.trim() ||
+    env.PROJECTS_EXECUTION_ID?.trim() ||
     (
       await readOfflineExecution(
         homeDir,
-        process.env[OFFLINE_EXECUTION_ENV] ?? ''
+        env[OFFLINE_EXECUTION_ENV] ?? ''
       ).catch(() => null)
     )?.executionId ||
+    (await resolveParentSessionValue(
+      homeDir,
+      env[PARENT_SESSION_ENV],
+      lookup
+    )) ||
     (await resolveAncestorEntry(homeDir))?.executionId ||
     null
   )
@@ -352,7 +410,9 @@ export const terminalLine = (session: AgentSession): DaemonEvent | null => {
         runtimeStatus: status as DaemonEvent['runtimeStatus'],
         endReason:
           (session.endReason?.reason as DaemonEvent['endReason']) ?? null,
-        ...(session.endReason?.detail ? { endDetail: session.endReason.detail } : {}),
+        ...(session.endReason?.detail
+          ? { endDetail: session.endReason.detail }
+          : {}),
         reportId: session.report?.id ?? null,
       }
     : null
@@ -410,7 +470,8 @@ export async function commandWait(
     return 2
   }
   const rawTimeout = flag(args, '--timeout')
-  const timeoutMs = rawTimeout !== undefined ? Number(rawTimeout) : DEFAULT_WAIT_MS
+  const timeoutMs =
+    rawTimeout !== undefined ? Number(rawTimeout) : DEFAULT_WAIT_MS
   if (!Number.isFinite(timeoutMs) || timeoutMs < 0) {
     out.log('Invalid --timeout: pass a non-negative number of milliseconds.')
     return 2
@@ -442,11 +503,7 @@ export async function commandWait(
   const baselineApiTerminal = new Set<string>()
   if (!executionId && parentId) {
     const immediate = await client
-      .call(
-        'events.next',
-        { timeoutMs: 0, parentExecutionId: parentId },
-        2000
-      )
+      .call('events.next', { timeoutMs: 0, parentExecutionId: parentId }, 2000)
       .then((result) => result.event)
       .catch(() => null)
     if (immediate) {

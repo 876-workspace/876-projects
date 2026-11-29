@@ -69,11 +69,16 @@ export const harnessLaunchProfileSchema = z.strictObject({
       paths: z.array(z.string()).min(1),
       format: z.enum(['json', 'jsonc', 'toml']),
       key: z.string().min(1),
+      /** Nested location of the servers map when it is not the top-level `key` (opencode v2: `mcp.servers`). */
+      keyPath: z.array(z.string().min(1)).min(2).optional(),
       entry: z.enum(['stdio', 'opencode']),
       rootDefaults: z.record(z.string(), z.unknown()).optional(),
       forbiddenKeys: z.array(z.string()).optional(),
       /** Server name when the harness rejects the default `876-projects` (Grok rejects names that start with a digit). */
-      serverName: z.string().regex(/^[A-Za-z][A-Za-z0-9_-]*$/).optional(),
+      serverName: z
+        .string()
+        .regex(/^[A-Za-z][A-Za-z0-9_-]*$/)
+        .optional(),
     })
     .nullable(),
   hooks: z

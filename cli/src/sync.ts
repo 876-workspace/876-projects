@@ -15,6 +15,8 @@ import {
   canonicalEntry,
   entryLaunchProblem,
   entryState,
+  mcpKeyPath,
+  readPath,
   registrationStatus,
 } from './registration.js'
 
@@ -45,13 +47,18 @@ export function registryPath(env: HostEnvironment): string {
   return join(env.homeDir, '.config', '876', 'mcp.json')
 }
 
+function record(value: unknown): Record<string, unknown> | null {
+  return value !== null && typeof value === 'object' && !Array.isArray(value)
+    ? (value as Record<string, unknown>)
+    : null
+}
+
 async function backupFile(path: string): Promise<void> {
   await copyFile(path, `${path}.876-backup`)
 }
 
 async function writeJsonConfig(
   path: string,
-  serversKey: string,
   options: SyncOptions,
   profile: NonNullable<(typeof HARNESS_LAUNCH_PROFILES)[HarnessId]['mcp']>
 ): Promise<{
@@ -82,7 +89,8 @@ async function writeJsonConfig(
       action: 'failed',
       detail: `${path}: incompatible legacy MCP key; migrate before setup`,
     }
-  const serversRaw = parsed[serversKey]
+  const keyPath = mcpKeyPath(profile)
+  const serversRaw = readPath(parsed, keyPath)
   const servers: Record<string, unknown> =
     serversRaw !== null &&
     typeof serversRaw === 'object' &&
@@ -91,7 +99,7 @@ async function writeJsonConfig(
       : {}
   const serverName = profile.serverName ?? PROJECTS_MCP_SERVER_NAME
   const current = servers[serverName]
-  const opencode = serversKey === 'mcp'
+  const opencode = profile.entry === 'opencode'
   const state = current === undefined ? null : entryState(current, opencode)
   // A launch that works from any directory is respected, canonical or not;
   // one that cannot launch is repaired without --force.
@@ -108,7 +116,14 @@ async function writeJsonConfig(
   const repaired =
     state === 'broken' ? entryLaunchProblem(current, opencode) : null
   servers[serverName] = canonicalEntry(opencode)
-  parsed[serversKey] = servers
+  if (keyPath.length === 2) {
+    // opencode v2 keeps servers under `mcp.servers`; a flat v1 entry beside
+    // it (`mcp.<name>`) is dropped so the server is declared once.
+    const parent = record(parsed[keyPath[0]!]) ?? {}
+    delete parent[serverName]
+    parent[keyPath[1]!] = servers
+    parsed[keyPath[0]!] = parent
+  } else parsed[keyPath[0]!] = servers
   for (const [key, value] of Object.entries(profile.rootDefaults ?? {}))
     if (!(key in parsed)) parsed[key] = value
   await mkdir(dirname(path), { recursive: true })
@@ -206,12 +221,10 @@ async function syncJsonHarness(
   id: HarnessId,
   displayName: string,
   targetPath: string,
-  serversKey: string,
   options: SyncOptions
 ): Promise<HarnessSyncResult> {
   const outcome = await writeJsonConfig(
     targetPath,
-    serversKey,
     options,
     HARNESS_LAUNCH_PROFILES[id].mcp!
   )
@@ -283,7 +296,7 @@ export async function syncHarness(
       action: 'failed',
       detail: `${target}: jsonc is not merge-safe; migrate to JSON or register manually`,
     }
-  return syncJsonHarness(id, adapter.displayName, target, profile.key, options)
+  return syncJsonHarness(id, adapter.displayName, target, options)
 }
 
 async function syncRegistry(

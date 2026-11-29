@@ -18,7 +18,10 @@ import { docsDebtForRun } from '../docs/index.js'
 import { appendOutboxEvent } from '../automation/index.js'
 import { recordEntityEvent } from '../projects/project-activity.js'
 import { deliveryEventData } from './delivery.event-repository.js'
-import { withRunTransaction } from './delivery.repository.js'
+import {
+  expirePendingAccessRequests,
+  withRunTransaction,
+} from './delivery.repository.js'
 import type { RunCompletionState } from './delivery.completion.js'
 import { EXTERNAL_EVIDENCE_PROVENANCE } from '@876/projects/runtime/trust'
 import { serializeRun, type RunRow } from './delivery.serializers.js'
@@ -279,8 +282,8 @@ export function withRunCompletionWrite<T>(
             finalization?: RunRow['finalization']
           }
         ) => {
-          if (patch?.cancelChildren)
-            await tx.execution.updateMany({
+          if (patch?.cancelChildren) {
+            const canceledChildren = await tx.execution.updateManyAndReturn({
               where: {
                 tenantId,
                 runId,
@@ -294,7 +297,15 @@ export function withRunCompletionWrite<T>(
                 terminationReason:
                   'Child cancellation explicitly requested at Run finalization.',
               },
+              select: { id: true },
             })
+            await expirePendingAccessRequests(
+              tx,
+              tenantId,
+              canceledChildren.map((child) => child.id),
+              timestamp
+            )
+          }
           for (const waiver of patch?.waivers ?? []) {
             if (waiver.kind === 'verification')
               await tx.verification.update({
@@ -318,17 +329,30 @@ export function withRunCompletionWrite<T>(
                 },
               })
           }
-          if (patch?.result === 'interrupted')
-            await tx.execution.updateMany({
-              where: { tenantId, runId, status: { in: ['queued', 'running'] } },
-              data: {
-                status: 'interrupted',
-                terminationReason:
-                  'Delivery ended without a trustworthy recorded outcome.',
-                finishedAt: timestamp,
-                updatedAt: timestamp,
-              },
-            })
+          if (patch?.result === 'interrupted') {
+            const interruptedExecutions =
+              await tx.execution.updateManyAndReturn({
+                where: {
+                  tenantId,
+                  runId,
+                  status: { in: ['queued', 'running'] },
+                },
+                data: {
+                  status: 'interrupted',
+                  terminationReason:
+                    'Delivery ended without a trustworthy recorded outcome.',
+                  finishedAt: timestamp,
+                  updatedAt: timestamp,
+                },
+                select: { id: true },
+              })
+            await expirePendingAccessRequests(
+              tx,
+              tenantId,
+              interruptedExecutions.map((execution) => execution.id),
+              timestamp
+            )
+          }
           const resolutions = patch?.taskResolutions ?? []
           if (resolutions.length) {
             const attempts = await tx.runTaskAttempt.findMany({
@@ -421,7 +445,7 @@ export function withRunCompletionWrite<T>(
                 : 'completed'
             if (patch?.finalization)
               patch.finalization.execution = { id: root.id, status }
-            if (!isTerminalExecutionStatus(root.status))
+            if (!isTerminalExecutionStatus(root.status)) {
               await tx.execution.update({
                 where: { tenantId, id: root.id },
                 data: {
@@ -432,6 +456,13 @@ export function withRunCompletionWrite<T>(
                   terminationReason: `delivery-finalization:${patch?.result ?? 'completed'}`,
                 },
               })
+              await expirePendingAccessRequests(
+                tx,
+                tenantId,
+                [root.id],
+                timestamp
+              )
+            }
             const report = await tx.executionReport.aggregate({
               where: { tenantId, executionId: root.id },
               _max: { sequence: true },

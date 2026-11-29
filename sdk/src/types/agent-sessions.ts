@@ -88,6 +88,8 @@ export interface AgentSession {
   issueKey: string | null
   runId: string
   goalId: string | null
+  /** Name of the Issue's Goal, when it has one. */
+  goalName?: string | null
   title: string
   stage: AgentSessionStage
   /** Recorded transitions in order; older sessions may have no recorded history. */
@@ -268,6 +270,8 @@ export type AgentSessionParentInput =
 export interface StartAgentSessionInput {
   title: string // ≤ 200 chars
   plan?: string[] // ≤ 50 steps, each ≤ 300 chars → RunTasks (pending)
+  /** Plan steps with statuses (kept as given); used instead of `plan` when both are sent. */
+  tasks?: { title: string; status: AgentSessionTaskStatus }[]
   stage?: 'planning' | 'implementing' // default 'implementing'
   projectId?: string
   projectKey?: string // either; required for a root session
@@ -276,6 +280,8 @@ export interface StartAgentSessionInput {
   parent?: AgentSessionParentInput // child session: nests under parent
   nativeRef?: string // <harness>:<nativeSessionId>[#<agentId>]
   briefId?: string // starts child as an attempt on this Brief
+  /** Hooks only: with no issueKey, join the project's standing "Agent sessions without an Issue" Issue. */
+  unplanned?: boolean
   summary?: string // optional Issue description lead
   threadRef?: string
   runRef?: string
@@ -303,6 +309,12 @@ export interface UpdateAgentSessionInput {
     workerExecutionIds?: string[]
   }[] // full replacement; match existing by normalized title to keep ids; omitted links are preserved, [] detaches
   identity?: StartAgentSessionInput['identity'] // an 'observed' value always overwrites 'reported'; never the reverse
+  /**
+   * Re-parents this live session under another live session of the same
+   * project (lineage only; Run membership is unchanged). Refused for
+   * delegated worker credentials and for cycles.
+   */
+  parentId?: string
 }
 export interface EndAgentSessionInput {
   outcome: AgentSessionOutcome

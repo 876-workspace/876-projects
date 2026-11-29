@@ -13,6 +13,7 @@ import {
   touch,
   listRun,
   reconcile,
+  accessRequests,
   buildServerRecoveryReport,
 } from './agent-session.repository.js'
 import type { Prisma } from '../../db/generated/prisma/client.js'
@@ -33,14 +34,29 @@ describe('agent session activity repository', () => {
   })
   it('expires only open tenant-owned executions at the cutoff and never ends work because its issue closed (PROJ-107)', async () => {
     const update = vi.fn().mockResolvedValue({ count: 1 })
+    const expireRequests = vi.fn().mockResolvedValue({ count: 1 })
     const tx = {
       execution: {
         updateMany: update,
         findMany: vi.fn().mockResolvedValue([{ id: 'stale' }]),
       },
+      delegationAccessRequest: {
+        updateMany: expireRequests,
+      },
     } as unknown as Prisma.TransactionClient
     const ended = await reconcile(tx, 'tenant', 10_000n)
     expect(ended).toEqual(['stale'])
+    expect(expireRequests).toHaveBeenCalledWith({
+      where: {
+        tenantId: 'tenant',
+        executionId: { in: ['stale'] },
+        status: 'pending',
+      },
+      data: {
+        status: 'expired',
+        decidedAt: 10_000n,
+      },
+    })
     expect(tx.execution.findMany).toHaveBeenCalledWith(
       expect.objectContaining({ take: 50, select: { id: true } })
     )
@@ -129,14 +145,27 @@ describe('agent session activity repository', () => {
         },
       ]) // lostCandidates
       .mockResolvedValueOnce([]) // terminalCandidates
+    const expireRequests = vi.fn().mockResolvedValue({ count: 1 })
     const tx = {
       execution: { updateMany: execUpdateMany, findMany },
       executionRuntimeBinding: { updateMany: bindingUpdateMany },
       executionReport: { upsert: reportUpsert },
+      delegationAccessRequest: { updateMany: expireRequests },
     } as unknown as Prisma.TransactionClient
 
     const ended = await reconcile(tx, 'tenant', 10_000n)
     expect(ended).toEqual(['exec_lost'])
+    expect(expireRequests).toHaveBeenCalledWith({
+      where: {
+        tenantId: 'tenant',
+        executionId: { in: ['exec_lost'] },
+        status: 'pending',
+      },
+      data: {
+        status: 'expired',
+        decidedAt: 10_000n,
+      },
+    })
     expect(bindingUpdateMany).toHaveBeenCalledWith(
       expect.objectContaining({
         where: expect.objectContaining({ executionId: 'exec_lost' }),
@@ -186,14 +215,27 @@ describe('agent session activity repository', () => {
           reports: [],
         },
       ]) // terminalCandidates
+    const expireRequests = vi.fn().mockResolvedValue({ count: 1 })
     const tx = {
       execution: { updateMany: execUpdateMany, findMany },
       executionRuntimeBinding: { updateMany: bindingUpdateMany },
       executionReport: { upsert: reportUpsert },
+      delegationAccessRequest: { updateMany: expireRequests },
     } as unknown as Prisma.TransactionClient
 
     const ended = await reconcile(tx, 'tenant', 10_000n)
     expect(ended).toEqual(['exec_exited'])
+    expect(expireRequests).toHaveBeenCalledWith({
+      where: {
+        tenantId: 'tenant',
+        executionId: { in: ['exec_exited'] },
+        status: 'pending',
+      },
+      data: {
+        status: 'expired',
+        decidedAt: 10_000n,
+      },
+    })
     expect(reportUpsert).toHaveBeenCalledWith(
       expect.objectContaining({
         where: {
@@ -359,15 +401,30 @@ describe('agent session activity repository', () => {
     const partialUpdate = vi
       .fn()
       .mockResolvedValueOnce({ count: 1 }) // stale updated 1 of 2
+    const partialExpire = vi.fn().mockResolvedValue({ count: 1 })
     const partialTx = {
       execution: {
         updateMany: partialUpdate,
         findMany: partialFindMany,
       },
+      delegationAccessRequest: {
+        updateMany: partialExpire,
+      },
     } as unknown as Prisma.TransactionClient
     expect(await reconcile(partialTx, 'tenant', 10_000n)).toEqual([
       'ended_here',
     ])
+    expect(partialExpire).toHaveBeenCalledWith({
+      where: {
+        tenantId: 'tenant',
+        executionId: { in: ['ended_here'] },
+        status: 'pending',
+      },
+      data: {
+        status: 'expired',
+        decidedAt: 10_000n,
+      },
+    })
     expect(partialFindMany).toHaveBeenLastCalledWith({
       where: {
         tenantId: 'tenant',
@@ -377,5 +434,75 @@ describe('agent session activity repository', () => {
       },
       select: { id: true },
     })
+  })
+
+  it('flags pending access requests whose delegated token is expired or revoked', async () => {
+    const requestFindMany = vi.fn().mockResolvedValue([
+      {
+        id: 'dlar_live',
+        executionId: 'child_live',
+        parentExecutionId: 'root',
+        tokenId: 'tok_live',
+        issueId: 'iss_1',
+        capability: 'issue.read',
+        reason: 'live token',
+        status: 'pending',
+      },
+      {
+        id: 'dlar_expired',
+        executionId: 'child_live',
+        parentExecutionId: 'root',
+        tokenId: 'tok_expired',
+        issueId: 'iss_2',
+        capability: 'issue.read',
+        reason: 'expired token',
+        status: 'pending',
+      },
+      {
+        id: 'dlar_approved',
+        executionId: 'child_live',
+        parentExecutionId: 'root',
+        tokenId: 'tok_expired',
+        issueId: 'iss_3',
+        capability: 'issue.read',
+        reason: 'already approved',
+        status: 'approved',
+      },
+    ])
+    const tokenFindMany = vi.fn().mockResolvedValue([{ id: 'tok_live' }])
+    const tx = {
+      delegationAccessRequest: { findMany: requestFindMany },
+      delegationToken: { findMany: tokenFindMany },
+      execution: { findMany: vi.fn() },
+    } as unknown as Prisma.TransactionClient
+
+    const rows = await accessRequests(tx, 'tenant', ['root', 'child_live'], 5000n)
+    expect(tokenFindMany).toHaveBeenCalledWith({
+      where: {
+        tenantId: 'tenant',
+        id: { in: ['tok_live', 'tok_expired'] },
+        revokedAt: null,
+        expiresAt: { gt: 5000n },
+      },
+      select: { id: true },
+    })
+    expect(rows).toEqual([
+      expect.objectContaining({
+        id: 'dlar_live',
+        tokenExpired: false,
+        executionTerminal: false,
+      }),
+      expect.objectContaining({
+        id: 'dlar_expired',
+        tokenExpired: true,
+        executionTerminal: false,
+      }),
+      expect.objectContaining({
+        id: 'dlar_approved',
+        tokenExpired: false,
+        executionTerminal: false,
+      }),
+    ])
+    expect(rows[0]).not.toHaveProperty('tokenId')
   })
 })

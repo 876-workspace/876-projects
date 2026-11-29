@@ -112,9 +112,10 @@ export const TERMINAL_EXECUTION_STATUS_LIST = [
   'interrupted',
 ] as const
 
-const TERMINAL_EXECUTION_STATUSES: ReadonlySet<string> = new Set(
-  TERMINAL_EXECUTION_STATUS_LIST
-)
+const TERMINAL_EXECUTION_STATUSES: ReadonlySet<string> = new Set([
+  ...TERMINAL_EXECUTION_STATUS_LIST,
+  'cancelled',
+])
 
 export function isTerminalExecutionStatus(status: string): boolean {
   return TERMINAL_EXECUTION_STATUSES.has(status)

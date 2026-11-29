@@ -9,6 +9,12 @@ import {
   formatRelativeTime,
 } from '@/features/agents/polling/relative-time'
 import { SessionFleetLine } from '@/features/agents/fleet/session-fleet-line'
+import { SOURCE_LABELS } from '@/features/agents/fleet/runtime-activity-model'
+import {
+  PROVENANCE_HINTS,
+  PROVENANCE_LABELS,
+  sessionProvenance,
+} from '@/features/fleet/provenance'
 import { AgentAvatar, AgentIdentity, CurrentTaskLine } from './agent-row'
 import {
   Collapse,
@@ -22,9 +28,9 @@ import { LiveTodos } from './live-todos'
 import { StageTrack } from './stage-track'
 import { MilestoneBadges } from './milestone-badges'
 import { PlanMap } from './plan-map'
-import { countsSummary, groupRows, quietDisclosureLabel } from './row-status'
+import { countsSummary, groupRows } from './row-status'
 import { TaskProgress } from './task-blocks'
-import type { PresenceCardModel } from './types'
+import type { PresenceCardModel, PresenceExecution } from './types'
 import './live-delivery.css'
 
 function Dot({ live }: { live: boolean }) {
@@ -41,15 +47,53 @@ function Dot({ live }: { live: boolean }) {
   )
 }
 
+/** Run length at a glance: "45m", "3h 25m", "2d 4h". */
+export function formatRunDuration(seconds: number): string {
+  const minutes = Math.floor(Math.max(0, seconds) / 60)
+  if (minutes < 60) return `${minutes}m`
+  const hours = Math.floor(minutes / 60)
+  if (hours < 24) return `${hours}h ${minutes % 60}m`
+  return `${Math.floor(hours / 24)}d ${hours % 24}h`
+}
+
+/** Where the lead's data comes from; kept to a tooltip so the card stays short. */
+function provenanceHint(lead: PresenceExecution | undefined): string | null {
+  if (!lead?.runtime) return null
+  const provenance = sessionProvenance(lead.runtime.authority)
+  const source = lead.runtimeSummary?.source
+  return [
+    `${PROVENANCE_LABELS[provenance]}: ${PROVENANCE_HINTS[provenance]}`,
+    source && source !== 'none'
+      ? `Data source: ${SOURCE_LABELS[source]}`
+      : null,
+  ]
+    .filter(Boolean)
+    .join(' · ')
+}
+
+/**
+ * The card's one status word, from the same five a row uses: Queued, Working,
+ * Done or Stopped (Waiting on you comes from the stage). Telemetry states such
+ * as "No recent activity" belong to the expanded details.
+ */
+export function cardStatusWord(
+  model: Pick<PresenceCardModel, 'terminal' | 'status'>,
+  lead: PresenceExecution | undefined
+): string {
+  if (!model.terminal) return lead?.queued ? 'Queued' : 'Working'
+  return model.status === 'Completed' ? 'Done' : 'Stopped'
+}
+
 const ATTENTION = {
   waiting: { label: 'Waiting on you', tone: 'warn' },
   blocked: { label: 'Blocked', tone: 'bad' },
 } as const
 
 /**
- * One Run on Live: the Issue it serves, who leads it, the stage it is in,
- * what it is doing now and how far along it is. Workers stay folded behind
- * an avatar strip until the card is expanded.
+ * One Run on Live, kept short: the Goal or work it serves, how long it has
+ * run, who leads it, its workers as an avatar strip, and a footer with what
+ * it is doing and when it last synced. Stage, milestones, machine, telemetry
+ * and tokens sit in the expanded details.
  */
 export function LiveScopeCard({
   model,
@@ -81,10 +125,25 @@ export function LiveScopeCard({
       ? ATTENTION[model.stage]
       : null
   const hasDetails =
+    Boolean(model.sessionTitle) ||
+    Boolean(lead?.runtimeSummary || lead?.runtime) ||
+    (model.stageHistory?.length ?? 0) > 0 ||
+    (model.milestones?.length ?? 0) > 0 ||
     Boolean(model.summary?.trim()) ||
     model.todos.length > 0 ||
     children.length > 0 ||
     earlier.some(isFinished)
+  const runStart = lead?.startedAt ?? model.lastActivityAt
+  const runEnd = terminal
+    ? (lead?.finishedAt ?? model.lastActivityAt)
+    : Math.max(now, runStart)
+  const duration = formatRunDuration(runEnd - runStart)
+  const syncHint = [
+    `Last synced ${formatRelativeTime(model.lastActivityAt, now)}`,
+    provenanceHint(lead),
+  ]
+    .filter(Boolean)
+    .join(' · ')
   const activity = [lead?.currentTask, model.description].find(
     (text) => text && text !== title && text !== 'Working'
   )
@@ -158,18 +217,20 @@ export function LiveScopeCard({
                   : 'text-fg-muted'
             )}
           >
-            {attention && !terminal ? attention.label : model.status}
+            {attention && !terminal ? attention.label : cardStatusWord(model, lead)}
           </span>
-          <time
+          <span
             suppressHydrationWarning
+            data-testid="run-duration"
             className="text-fg-muted tabular-nums"
-            dateTime={new Date(model.lastActivityAt * 1000).toISOString()}
-            title={`Last updated ${formatRelativeTime(model.lastActivityAt, now)}`}
+            title={`${terminal ? 'Ran for' : 'Running for'} ${duration}`}
           >
             <span aria-hidden>· </span>
-            <span className="sr-only">Last updated </span>
-            {formatCompactRelativeTime(model.lastActivityAt, now)}
-          </time>
+            <span className="sr-only">
+              {terminal ? 'Ran for ' : 'Running for '}
+            </span>
+            {duration}
+          </span>
         </span>
         {hasDetails ? (
           <button
@@ -207,8 +268,6 @@ export function LiveScopeCard({
             <DetailsLink execution={lead} onSelect={onSelect} />
           </div>
         ) : null}
-        {lead ? <SessionFleetLine execution={lead} now={now} /> : null}
-
         {orchestrated ? (
           <div className="border-line flex min-w-0 items-center gap-3 border-y py-3">
             <span aria-hidden className="flex shrink-0 items-center ps-1.5">
@@ -231,25 +290,12 @@ export function LiveScopeCard({
               className="flex min-w-0 flex-1 flex-wrap items-baseline gap-x-3 gap-y-0.5 text-xs tabular-nums"
             >
               <span className="text-fg text-[13px] font-medium">
-                {rollup || `${children.length} ${children.length === 1 ? 'agent' : 'agents'}, none active`}
+                {rollup ||
+                  `${children.length} ${children.length === 1 ? 'agent' : 'agents'}, none active`}
               </span>
-              {grouped.counts.quiet ? (
-                <span className="text-fg-muted ms-auto">
-                  {quietDisclosureLabel(grouped.quiet, grouped.statuses)}
-                </span>
-              ) : null}
             </span>
           </div>
         ) : null}
-
-        <StageTrack
-          history={model.stageHistory ?? []}
-          terminal={terminal}
-        />
-        <MilestoneBadges
-          milestones={model.milestones ?? []}
-          runId={model.runId}
-        />
 
         {attention ? (
           <p
@@ -293,27 +339,64 @@ export function LiveScopeCard({
           </section>
         ) : null}
 
-        {attention ? null : lead?.activity ? (
-          <CurrentTaskLine
-            text={lead.activity.text}
-            live={Boolean(lead.live)}
-            at={lead.activity.at}
-            now={now}
-          />
-        ) : (
-          <CurrentTaskLine text={activity ?? null} live={Boolean(lead?.live)} />
-        )}
-
         {!model.terminal && model.taskCounts.total > 0 ? (
           <section aria-label="Implementation tasks">
             <TaskProgress counts={model.taskCounts} />
           </section>
         ) : null}
+
+        <footer
+          data-testid="card-footer"
+          className="flex min-w-0 items-center gap-3"
+        >
+          <div className="min-w-0 flex-1">
+            {attention ? null : (
+              <CurrentTaskLine
+                text={
+                  lead?.activity?.text ??
+                  activity ??
+                  (orchestrated && !terminal
+                    ? grouped.counts.live > 0
+                      ? `Coordinating ${grouped.counts.live} ${grouped.counts.live === 1 ? 'worker' : 'workers'}`
+                      : 'Idle'
+                    : null)
+                }
+                live={Boolean(lead?.live)}
+              />
+            )}
+          </div>
+          <time
+            suppressHydrationWarning
+            data-testid="last-sync"
+            className="text-fg-subtle ms-auto shrink-0 text-xs tabular-nums"
+            dateTime={new Date(model.lastActivityAt * 1000).toISOString()}
+            title={syncHint}
+          >
+            Synced {formatCompactRelativeTime(model.lastActivityAt, now)}
+          </time>
+        </footer>
       </div>
 
       {hasDetails ? (
         <Collapse open={expanded} id={id}>
           <div className="live-delivery-expand border-line -mx-4 mt-4 space-y-5 border-t px-4 pt-4 @min-[30rem]:-mx-5 @min-[30rem]:px-5">
+            {model.sessionTitle ? (
+              <p
+                data-testid="session-title"
+                className="text-fg text-[13px] leading-5 font-medium [overflow-wrap:anywhere]"
+              >
+                {model.sessionTitle}
+              </p>
+            ) : null}
+            {lead ? <SessionFleetLine execution={lead} now={now} /> : null}
+            <StageTrack
+              history={model.stageHistory ?? []}
+              terminal={terminal}
+            />
+            <MilestoneBadges
+              milestones={model.milestones ?? []}
+              runId={model.runId}
+            />
             {model.summary?.trim() ? (
               <p className="text-fg-muted text-[13px] leading-5 [overflow-wrap:anywhere]">
                 {model.summary}

@@ -66,6 +66,36 @@ export function defaultBriefTitleFromTask(task: string): string {
   return singleLine.slice(0, 80).trim() || 'Delegated task'
 }
 
+const TASK_ISSUE_REF = /\b[A-Za-z][A-Za-z0-9]{1,9}-\d+\b/
+
+/** The first Issue identifier a task names, uppercased, or null. */
+export function issueRefInTask(task: string): string | null {
+  return task.match(TASK_ISSUE_REF)?.[0]?.toUpperCase() ?? null
+}
+
+/**
+ * A worker title is never prompt text: the named Issue's title when there is
+ * one, else a short first sentence with parentheticals dropped.
+ */
+export function deriveTaskBriefTitle(
+  task: string,
+  issueTitle?: string | null
+): string {
+  const fromIssue = issueTitle?.trim().replace(/\s+/g, ' ')
+  if (fromIssue) return fromIssue.slice(0, 120)
+  const cleaned = firstSentenceOfTask(task)
+    .replace(/\([^)]*\)?/g, ' ')
+    .replace(/\s+([.!?,;:])/g, '$1')
+    .replace(/[.!?:;,]+$/, '')
+    .replace(/\s+/g, ' ')
+    .trim()
+  if (!cleaned) return 'Delegated task'
+  if (cleaned.length <= 80) return cleaned
+  const cut = cleaned.slice(0, 80)
+  const space = cut.lastIndexOf(' ')
+  return (space > 40 ? cut.slice(0, space) : cut).trim()
+}
+
 export function firstSentenceOfTask(task: string): string {
   const normalized = task.trim().replace(/\s+/g, ' ')
   const match = normalized.match(/^(.+?[.!?])(?:\s|$)/)
@@ -340,7 +370,13 @@ export async function createDelegation(
     if (immutable !== null) return { data: null, error: immutable }
 
     briefId = generateId('brief')
-    briefTitle = body.title?.trim() || defaultBriefTitleFromTask(taskText)
+    let titleIssue = resolvedIssue
+    if (!body.title?.trim() && !titleIssue) {
+      const ref = issueRefInTask(taskText)
+      titleIssue = ref ? await resolveIssue(tenantId, ref) : null
+    }
+    briefTitle =
+      body.title?.trim() || deriveTaskBriefTitle(taskText, titleIssue?.title)
     role = body.role ?? 'implementer'
     briefScopePaths = body.scopePaths ?? []
     briefDataLevel = body.dataLevel ?? null

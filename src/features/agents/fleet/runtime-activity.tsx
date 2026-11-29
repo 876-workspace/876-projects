@@ -6,13 +6,19 @@ import { FleetBadge } from '@/features/fleet/fleet-badge'
 import type { PresenceExecution } from '@/features/agents/presence/types'
 import { runtimeActivityView } from './runtime-activity-model'
 
-/** What the agent is doing: its tool, files, tokens, waiting reason and how far we can see. */
+/**
+ * What the agent is doing: its tool, files, tokens and waiting reason. Where
+ * the data comes from (provenance, source) is only in the activity tooltip.
+ */
 export function RuntimeActivity({
   execution,
   now,
+  provenance = null,
 }: {
   execution: PresenceExecution
   now: number
+  /** "Observed: found running on the machine…", shown only as a tooltip. */
+  provenance?: string | null
 }) {
   const [showFiles, setShowFiles] = useState(false)
   const filesId = useId()
@@ -58,6 +64,11 @@ export function RuntimeActivity({
           <span
             data-testid="last-activity"
             data-amber={view.lastActivity.amber}
+            title={
+              [provenance, view.source ? `Data source: ${view.source}` : null]
+                .filter(Boolean)
+                .join(' · ') || undefined
+            }
             className={cn(view.lastActivity.amber && 'text-warn-fg')}
           >
             Last activity {view.lastActivity.text}
@@ -75,7 +86,6 @@ export function RuntimeActivity({
           </button>
         ) : null}
         {view.tokens ? <span>{view.tokens}</span> : null}
-        {view.source ? <span>Source {view.source}</span> : null}
       </p>
       {view.files ? (
         <ul

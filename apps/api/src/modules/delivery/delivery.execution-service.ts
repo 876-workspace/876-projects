@@ -32,6 +32,7 @@ import {
 import { getError, type ProjectsError } from '../../http/errors.js'
 import {
   BriefAttemptConflictError,
+  BriefAttemptRunConflictError,
   BriefClosedError,
   BriefLiveAttemptInOtherRunError,
   BriefRunKeyConflictError,
@@ -247,6 +248,15 @@ async function invalidExecutionRoute(
 }
 
 export function mapBriefPlacementTxError(error: unknown): ProjectsError | null {
+  if (error instanceof BriefAttemptRunConflictError) {
+    return getError('projects/brief-attempt-run-conflict', {
+      params: {
+        briefKey: error.briefKey,
+        runId: error.runId,
+        briefRunId: error.briefRunId ?? 'unassigned',
+      },
+    })
+  }
   if (error instanceof BriefLiveAttemptInOtherRunError) {
     return getError('projects/brief-live-attempt', {
       params: { briefKey: error.briefKey },
@@ -1513,6 +1523,24 @@ export async function joinBriefAttempt(
     )
   }
 
+  if (
+    body.requireBriefRun &&
+    caller &&
+    storedBrief.runId !== null &&
+    caller.runId !== storedBrief.runId
+  ) {
+    return {
+      data: null,
+      error: mapBriefPlacementTxError(
+        new BriefAttemptRunConflictError(
+          storedBrief.key,
+          caller.runId,
+          storedBrief.runId
+        )
+      )!,
+    }
+  }
+
   // Rule 3: caller already on this Brief -> return it without moving the Brief.
   if (caller && caller.briefId === storedBrief.id) {
     if (body.correction) {
@@ -1562,11 +1590,12 @@ export async function joinBriefAttempt(
     }
   }
 
-  // A finished unattached child Execution cannot attach to or move a Brief (S3).
+  // A finished session cannot resume onto a Brief. Explicit delivery attempts
+  // still support superseding a root as part of a transition to planned work.
   if (
     caller &&
     caller.briefId === null &&
-    caller.parentExecutionId !== null &&
+    (caller.parentExecutionId !== null || body.requireBriefRun) &&
     (caller.finishedAt !== null || isTerminalExecutionStatus(caller.status))
   ) {
     return {
@@ -1587,13 +1616,24 @@ export async function joinBriefAttempt(
   // A phase Brief moves to the caller's Run inside the attempt transaction so a
   // retry in a new Run stays an attempt on the same Brief. A run-only Brief
   // stays in its own Run so Rule 4 can supersede an unattached root session.
-  const attemptRunId = storedBrief.phaseId
+  const canPlacePhaseBrief =
+    storedBrief.phaseId && (!body.requireBriefRun || storedBrief.runId === null)
+  const attemptRunId = canPlacePhaseBrief
     ? (caller?.runId ?? storedBrief.runId)
     : storedBrief.runId
   if (!attemptRunId)
     return { data: null, error: getError('projects/brief-run-required') }
   const run = await resolveRun(tenantId, attemptRunId)
   if (run.error !== null) return run
+
+  if (body.requireBriefRun && storedBrief.runId === null && storedBrief.phaseId) {
+    const phase = await repository.retrievePlanPhase(tenantId, storedBrief.phaseId)
+    if (!phase || phase.planId !== run.data.planId)
+      return {
+        data: null,
+        error: getError('projects/brief-run-required'),
+      }
+  }
 
   const immutable = assertRunMutable(run.data)
   if (immutable !== null) return { data: null, error: immutable }
@@ -1665,11 +1705,12 @@ export async function joinBriefAttempt(
       storedBrief.issuedAt !== null ? BigInt(storedBrief.issuedAt) : timestamp,
   }
 
-  // Rule 2: caller execution is an open child without a Brief -> move Brief & attach atomically.
+  // Rule 2: attach an open unbound child. Strict resumes also keep an open
+  // unbound root on the same Execution when it already belongs to this Run.
   if (
     caller &&
     caller.briefId === null &&
-    caller.parentExecutionId !== null &&
+    (caller.parentExecutionId !== null || body.requireBriefRun) &&
     caller.finishedAt === null &&
     !isTerminalExecutionStatus(caller.status)
   ) {
@@ -1706,6 +1747,7 @@ export async function joinBriefAttempt(
           : {}),
         role,
         briefStatusUpdate,
+        ...(body.requireBriefRun ? { requireBriefRun: true } : {}),
         updatedAt: timestamp,
       })
     } catch (error) {
@@ -1873,6 +1915,7 @@ export async function joinBriefAttempt(
         briefId: storedBrief.id,
         updatedAt: timestamp,
         requireOpen: true,
+        ...(body.requireBriefRun ? { requireBriefRun: true } : {}),
         excludeExecutionId: caller?.id,
         briefStatusUpdate,
         ...(supersedeRoot ? { supersedeRoot } : {}),

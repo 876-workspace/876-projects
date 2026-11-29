@@ -35,9 +35,12 @@ import { sortBriefAttempts } from '../delivery/brief-attempts.js'
 
 export const sessionInclude = {
   run: {
-    include: { issue: true, steps: { orderBy: { position: 'asc' as const } } },
+    include: {
+      issue: { include: { goal: { select: { name: true } } } },
+      steps: { orderBy: { position: 'asc' as const } },
+    },
   },
-  assignedIssue: true,
+  assignedIssue: { include: { goal: { select: { name: true } } } },
   task: { select: { id: true, title: true } },
   brief: { select: { id: true, key: true, title: true } },
   runtimeBinding: {
@@ -685,6 +688,7 @@ export function mapSession(
       )
     ),
     goalId: issue.goalId,
+    goalName: issue.goal?.name ?? null,
     title: titleCandidates(row, executions)[0]!,
     stage: (row.sessionStage ?? 'implementing') as AgentSessionStage,
     state,
