@@ -2,6 +2,7 @@ import { createAgentSessionRouter } from '../modules/agent-sessions/index.js'
 import { createAgentConfigurationRouter } from '../modules/agent-configuration/agent-configuration.routes.js'
 import { Router } from 'express'
 import {
+  createContactProjectAccessResolver,
   createCustomersRouter,
   createCustomersPortalApiRouter,
   customersBilling,
@@ -131,6 +132,7 @@ import {
   createClientGrantsRouter,
 } from '../modules/portal/index.js'
 import { createPortalRouter } from '../modules/portal/portal.routes.js'
+import { requireContactPortalAccess } from '../modules/portal/portal-auth.js'
 import { createHomeDashboardRouter } from '../modules/home-dashboard/index.js'
 import { createTeamsRouter } from '../modules/teams/index.js'
 import { createLinearCompatRouter } from '../modules/linear-compat/index.js'
@@ -354,6 +356,19 @@ export function buildRoutes(
     '/portal/organizations/:organizationId/projects/:projectId',
     createPortalRouter()
   )
+  const portalAuthorUserId = process.env.PROJECTS_PORTAL_AUTHOR_USER_ID?.trim()
+  if (portalAuthorUserId) {
+    router.use(
+      '/portal/organizations/:organizationId/x/client-portal/projects/:projectId',
+      createPortalRouter([
+        requireContactPortalAccess(
+          createContactProjectAccessResolver({ billing: customersBilling }),
+          portalAuthorUserId
+        ),
+        requireModules('client-portal'),
+      ])
+    )
+  }
   router.use('/public/changelog', createPublicChangelogRouter())
   router.use('/internal', createAutomationInternalRouter())
   router.use('/internal', createTeamCycleSchedulerRouter())

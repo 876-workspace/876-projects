@@ -637,6 +637,58 @@ function consumeBudget(
   }
 }
 
+async function resolveInvoiceRecipient(
+  organizationId: string,
+  tenantId: string,
+  projectId: string
+): Promise<ServiceResult<{ customerId: string; currency: string }>> {
+  const config = await repository.retrieveBilling(tenantId, projectId)
+  if (config) {
+    return config.billingCustomerId
+      ? {
+          data: {
+            customerId: config.billingCustomerId,
+            currency: config.currency,
+          },
+          error: null,
+        }
+      : { data: null, error: getError('projects/invoice-customer-missing') }
+  }
+
+  const billingProjects = billing().billingProjects
+  if (!billingProjects?.list)
+    return { data: null, error: getError('projects/billing-config-not-found') }
+
+  const result = await billingProjects.list(organizationId)
+  if (result.error || !result.data)
+    return {
+      data: null,
+      error: getError('projects/billing-unavailable', {
+        description: 'The linked Billing project could not be loaded.',
+      }),
+    }
+
+  const linked = result.data.data.find(
+    (item) => item.projectsProjectId === projectId
+  )
+  if (!linked && result.data.has_more)
+    return {
+      data: null,
+      error: getError('projects/billing-unavailable', {
+          description:
+            'The linked project was not on the available Billing project page.',
+      }),
+    }
+  if (!linked?.customerId)
+    return { data: null, error: getError('projects/invoice-customer-missing') }
+  if (!linked.currency)
+    return { data: null, error: getError('projects/invoice-currency-missing') }
+  return {
+    data: { customerId: linked.customerId, currency: linked.currency },
+    error: null,
+  }
+}
+
 export async function createInvoiceDraft(
   organizationId: string,
   projectIdOrKey: string,
@@ -651,20 +703,12 @@ export async function createInvoiceDraft(
   )
   if (!project)
     return { data: null, error: getError('projects/project-not-found') }
-  const config = await repository.retrieveBilling(
+  const recipient = await resolveInvoiceRecipient(
+    organizationId,
     resolved.tenant.id,
     project.id
   )
-  if (!config)
-    return {
-      data: null,
-      error: getError('projects/billing-config-not-found'),
-    }
-  if (!config.billingCustomerId)
-    return {
-      data: null,
-      error: getError('projects/invoice-customer-missing'),
-    }
+  if (recipient.error) return recipient
 
   const fromDb = toDbUnixSeconds(body.from)
   const toDb = toDbUnixSeconds(body.to)
@@ -760,8 +804,7 @@ export async function createInvoiceDraft(
   }
 
   const invoice = {
-    customerId: config.billingCustomerId,
-    currency: config.currency,
+    ...recipient.data,
     subject: `Project ${project.key} time ${body.from}-${body.to}`,
     sourceExternalReference: `projects/${project.id}/${body.from}/${body.to}`,
     lines,
@@ -823,7 +866,8 @@ export async function createInvoiceDraft(
 
 export async function listBilledInvoices(
   organizationId: string,
-  projectIdOrKey: string
+  projectIdOrKey: string,
+  billingCustomerId?: string
 ): Promise<ServiceResult<SerializedBilledInvoice[]>> {
   const resolved = await resolveTenant(organizationId)
   if (resolved.error || !resolved.tenant)
@@ -866,6 +910,8 @@ export async function listBilledInvoices(
             : 'The billing service returned no invoice.',
         }),
       }
+    if (billingCustomerId && retrieved.data.customerId !== billingCustomerId)
+      continue
     invoices.push({
       object: 'projects.billed-invoice',
       invoiceId,

@@ -1,89 +1,118 @@
 import type { NextFunction, Request, Response } from 'express'
 
-import { getError } from '../../http/errors.js'
 import { authorizeProjectsScope } from '../../http/scoped-auth.js'
-import { toClientError } from '../../http/result.js'
+import { sendProjectsError } from '../../http/result.js'
 import * as projects from '../projects/index.js'
 import * as tenants from '../tenants/index.js'
 import type { ProjectRow } from '../projects/projects.serializers.js'
 import * as grants from './client-grants.repository.js'
 import type { ClientGrantRow } from './client-grants.serializers.js'
 
-export type PortalContext = {
+type ResolvedProject = {
   organizationId: string
   tenantId: string
   project: ProjectRow
-  grant: ClientGrantRow
-  portalUserId: string
 }
 
-function unauthorized(res: Response) {
-  const error = getError('projects/unauthorized')
-  return res
-    .status(error.httpStatus)
-    .json({ data: null, error: toClientError(error) })
+type ContactPortalAccess = {
+  contactId: string
+  billingCustomerId: string
+  capabilities: ReadonlySet<string>
 }
 
-function forbidden(res: Response) {
-  const error = getError('projects/forbidden')
-  return res
-    .status(error.httpStatus)
-    .json({ data: null, error: toClientError(error) })
-}
+type ContactAccessResolver = (
+  req: Request,
+  scope: { organizationId: string; tenantId: string; projectId: string }
+) => Promise<ContactPortalAccess | null>
 
-function grantNotFound(res: Response) {
-  const error = getError('projects/client-grant-not-found')
-  return res
-    .status(error.httpStatus)
-    .json({ data: null, error: toClientError(error) })
-}
+type PortalActor =
+  | {
+      grant: ClientGrantRow
+      portalUserId: string
+    }
+  | {
+      contact: ContactPortalAccess
+      portalUserId: string
+    }
+
+type PortalContext = ResolvedProject & PortalActor
 
 /**
- * Session-tier portal guard. The app calls portal routes with the internal
- * key plus the acting user's id; this guard resolves the unrevoked client
- * grant for (tenant, project, user). Anything without a live grant reads
- * as 404 so grant existence never leaks across tenants, projects, or users.
+ * The host service authenticates before either portal resolves its live grant
+ * for the tenant and project. Missing projects and grants receive the same 404.
  */
-export async function requirePortalGrant(
-  req: Request,
-  res: Response,
-  next: NextFunction
+function requirePortalActor(
+  notFound:
+    'projects/client-grant-not-found' | 'projects/portal-access-not-found',
+  resolveActor: (
+    req: Request,
+    project: ResolvedProject
+  ) => Promise<PortalActor | null>,
+  requireUserHeader = false
 ) {
-  const decision = await authorizeProjectsScope(req, 'projects.platform.manage')
-  if (!decision.ok)
-    return decision.reason === 'forbidden' ? forbidden(res) : unauthorized(res)
+  return async (req: Request, res: Response, next: NextFunction) => {
+    const decision = await authorizeProjectsScope(
+      req,
+      'projects.platform.manage'
+    )
+    if (!decision.ok)
+      return sendProjectsError(
+        res,
+        decision.reason === 'forbidden'
+          ? 'projects/forbidden'
+          : 'projects/unauthorized'
+      )
+    if (requireUserHeader && !req.header('x-user-id')?.trim())
+      return sendProjectsError(res, 'projects/unauthorized')
 
-  const portalUserId = req.header('x-user-id')?.trim()
-  if (!portalUserId) return unauthorized(res)
+    const { organizationId, projectId } = req.params
+    if (typeof organizationId !== 'string' || typeof projectId !== 'string')
+      return sendProjectsError(res, notFound)
 
-  const { organizationId, projectId } = req.params as {
-    organizationId?: string
-    projectId?: string
+    const tenant = await tenants.resolveTenant(organizationId)
+    if (!tenant) return sendProjectsError(res, notFound)
+
+    const project = await projects.resolveProject(tenant.id, projectId)
+    if (!project) return sendProjectsError(res, notFound)
+
+    const scope = { organizationId, tenantId: tenant.id, project }
+    const actor = await resolveActor(req, scope)
+    if (!actor) return sendProjectsError(res, notFound)
+    res.locals.portal = { ...scope, ...actor } satisfies PortalContext
+    next()
   }
-  if (!organizationId || !projectId) return grantNotFound(res)
+}
 
-  const tenant = await tenants.resolveTenant(organizationId)
-  if (!tenant) return grantNotFound(res)
+export const requirePortalGrant = requirePortalActor(
+  'projects/client-grant-not-found',
+  async (req, { tenantId, project }) => {
+    const portalUserId = req.header('x-user-id')?.trim()
+    if (!portalUserId) return null
+    const grant = await grants.resolveActiveGrant(
+      tenantId,
+      project.id,
+      portalUserId
+    )
+    return grant ? { grant, portalUserId } : null
+  },
+  true
+)
 
-  const project = await projects.resolveProject(tenant.id, projectId)
-  if (!project) return grantNotFound(res)
-
-  const grant = await grants.resolveActiveGrant(
-    tenant.id,
-    project.id,
-    portalUserId
+export function requireContactPortalAccess(
+  resolveAccess: ContactAccessResolver,
+  portalUserId: string
+) {
+  return requirePortalActor(
+    'projects/portal-access-not-found',
+    async (req, { organizationId, tenantId, project }) => {
+      const contact = await resolveAccess(req, {
+        organizationId,
+        tenantId,
+        projectId: project.id,
+      })
+      return contact ? { contact, portalUserId } : null
+    }
   )
-  if (!grant) return grantNotFound(res)
-
-  res.locals.portal = {
-    organizationId,
-    tenantId: tenant.id,
-    project,
-    grant,
-    portalUserId,
-  } satisfies PortalContext
-
-  next()
 }
 
 export function portalContext(res: Response): PortalContext {
@@ -94,16 +123,9 @@ export type PortalScopeInput = {
   organizationId: string
   tenantId: string
   projectId: string
-  grant: ClientGrantRow
-  portalUserId: string
-}
+} & PortalActor
 
 export function portalScope(context: PortalContext): PortalScopeInput {
-  return {
-    organizationId: context.organizationId,
-    tenantId: context.tenantId,
-    projectId: context.project.id,
-    grant: context.grant,
-    portalUserId: context.portalUserId,
-  }
+  const { project, ...scope } = context
+  return { ...scope, projectId: project.id }
 }

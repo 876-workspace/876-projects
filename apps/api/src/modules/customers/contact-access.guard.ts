@@ -133,10 +133,13 @@ export async function resolveProjectAccess(
   prisma: ContactAccessPrisma,
   tenantId: string,
   contactId: string,
+  billingCustomerId: string,
   projectId: string,
   nowSeconds: number
 ): Promise<Set<ContactCapability> | null> {
-  const rows = await listLiveAccess(prisma, tenantId, contactId, nowSeconds)
+  const rows = (
+    await listLiveAccess(prisma, tenantId, contactId, nowSeconds)
+  ).filter((row) => row.billingCustomerId === billingCustomerId)
   if (rows.length === 0) return null
   const links = await prisma.engagementProject.findMany({
     where: { tenantId, projectId },
@@ -145,28 +148,25 @@ export async function resolveProjectAccess(
     links.length === 0
       ? []
       : await prisma.engagement.findMany({
-          where: { tenantId, id: { in: links.map((link) => link.engagementId) } },
+          where: {
+            tenantId,
+            billingCustomerId,
+            id: { in: links.map((link) => link.engagementId) },
+          },
         })
-  const customerLinks = await prisma.customerProjectLink.findMany({
-    where: { tenantId, projectId },
-  })
-  const customersOfProject = new Set([
-    ...engagements.map((engagement) => engagement.billingCustomerId),
-    ...customerLinks.map((link) => link.billingCustomerId),
-  ])
+  if (engagements.length === 0) {
+    const link = await prisma.customerProjectLink.findFirst({
+      where: { tenantId, projectId, billingCustomerId },
+    })
+    if (!link) return null
+  }
   const engagementIds = new Set(engagements.map((engagement) => engagement.id))
   const capabilities = new Set<ContactCapability>()
   for (const row of rows) {
     const reaches =
       (row.scopeType === 'project' && row.scopeId === projectId) ||
       (row.scopeType === 'engagement' && engagementIds.has(row.scopeId))
-    if (!reaches || !customersOfProject.has(row.billingCustomerId)) continue
-    if (
-      row.scopeType === 'engagement' &&
-      engagements.find((item) => item.id === row.scopeId)?.billingCustomerId !==
-        row.billingCustomerId
-    )
-      continue
+    if (!reaches) continue
     for (const capability of row.capabilities)
       capabilities.add(capability as ContactCapability)
   }

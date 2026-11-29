@@ -557,6 +557,8 @@ export function createHarness() {
       res.locals.session = {
         userId: req.header('x-internal-user'),
         organizationId: 'org_1',
+        organizationRole: 'admin',
+        memberType: 'member',
         permissions: ['projects.view', 'projects.edit'],
       }
     if (req.header('x-agent') === '1')
@@ -610,6 +612,8 @@ export async function withServer<T>(
       ...(init.body === undefined ? {} : { body: JSON.stringify(init.body) }),
     })
     const raw = await response.text()
+    if (!response.headers.get('content-type')?.includes('application/json'))
+      throw new Error(`Unexpected response (${response.status}): ${raw}`)
     return { status: response.status, body: JSON.parse(raw), raw }
   }
   try {

@@ -1,0 +1,125 @@
+# Phase 2 route, SDK and MCP inventory
+
+Compared the hosted package source at monorepo revision `c8d90f67da15d680d2f57b8146bd3f0a4ff11b4f` with standalone revision `b6a1e52070f887ed8da06c321ea1cf533e370fd1` plus the lane 3 changes. The hosted feature route declarations match the revision used in audit B. This is a source inventory. Runtime verification is recorded on the lane's Execution Report.
+
+## API routes
+
+The tables list method and path suffix. `V` is `/v1/organizations/:organizationId`. `P` is `/portal/organizations/:organizationId`.
+
+| Family | Hosted mount | Standalone mount | Owner |
+| --- | --- | --- | --- |
+| Time Tracking | `V/x/time-tracking` | `V` | `apps/api/src/modules/time/time.routes.ts` |
+| Project Finance | `V/x/project-finance` | `V` | `apps/api/src/modules/finance/finance.routes.ts` |
+| Time and budget variance reports | `V` through the shared app | `V` | `apps/api/src/modules/reports/reports.routes.ts` |
+| Contact project portal | `P/x/client-portal/projects/:projectId` | Same, when `PROJECTS_PORTAL_AUTHOR_USER_ID` is configured | `apps/api/src/modules/portal/portal.routes.ts` |
+| Signed-in user project portal | `P/projects/:projectId` through the shared app | Same | Same portal router with the signed-in user grant guard |
+| Customers and change control | `V/x/customers` | Same | `apps/api/src/modules/customers/customers.routes.ts` and related routers |
+| Contact sign-in and engagement portal | `P/x/customers` | Same | `apps/api/src/modules/customers/contact-portal.routes.ts` |
+| Delivery Library | `V/x/delivery-library` | Same | `apps/api/src/modules/delivery-library/delivery-library.routes.ts` |
+
+### Time, Finance and project portal
+
+| Family | Methods and suffixes | Standalone coverage |
+| --- | --- | --- |
+| Time entries | `GET, POST /time-entries`, `GET, PATCH, DELETE /time-entries/:timeEntryId` | All five |
+| Timer | `POST /time-entries/timer/start`, `POST /time-entries/timer/stop`, `GET /time-entries/timer/current` | All three |
+| Timesheets | `GET, POST /timesheets`, `GET /timesheets/:timesheetId`, `POST /timesheets/:timesheetId/submit`, `POST /timesheets/:timesheetId/approve`, `POST /timesheets/:timesheetId/reject`, `POST /timesheets/:timesheetId/recall`, `GET /timesheets/:timesheetId/events` | All eight |
+| Time summary | `GET /time-summary` | Same operation |
+| Budgets | `GET, POST /projects/:projectId/budgets`, `GET, PATCH, DELETE /projects/:projectId/budgets/:budgetId` | All five |
+| Rates | `GET, POST /projects/:projectId/rates`, `GET, PATCH, DELETE /projects/:projectId/rates/:rateId` | All five |
+| Finance summary and draft | `GET /projects/:projectId/financial-summary`, `POST /projects/:projectId/invoice-drafts` | Both, plus `GET, PUT /projects/:projectId/billing`. A linked Billing project supplies the recipient and currency when the provider exposes the lookup and local billing configuration is absent. |
+| Shared reporting | `GET /reports/time`, `GET /reports/budget-variance` | Both, plus local capacity management via `GET, POST /capacity` and `PATCH, DELETE /capacity/:capacityId`. |
+| Portal work | `GET /issues`, `GET /issues/:issueRef`, `GET, POST /issues/:issueRef/comments` | All four on both portal mounts |
+| Portal goals | `GET /goals`, `GET /goals/:goalId`, `GET, POST /goals/:goalId/comments` | All four on both portal mounts |
+| Portal discussions | `GET /discussions`, `GET /discussions/:discussionId`, `POST /discussions/:discussionId/posts` | All three on both portal mounts |
+| Other portal sections | `GET /attachments`, `GET /activity`, `GET /time-by-goal`, `GET /invoices` | All four on both portal mounts |
+| Signed-in user grant management | Under `V/projects/:projectId/client-grants`, `GET, POST /`, `GET, PATCH /:grantId`, `POST /:grantId/revoke` | Shared app routes |
+| Shared file links | Under `V/projects/:projectId/attachment-links`, `GET, POST /`, `GET, PATCH, DELETE /:attachmentId`, `PATCH /:attachmentId/client-visibility` | Shared app routes |
+
+### Customers and contact portal
+
+All listed routes have the same methods and suffixes in both repositories.
+
+| Family | Methods and suffixes |
+| --- | --- |
+| Customers | `POST /bootstrap`, `GET /customers`, `GET /customers/:customerId`, `GET /customer-links` |
+| Customer links | `GET, POST /projects/:projectId/customers`, `PATCH, DELETE /projects/:projectId/customers/:linkId` |
+| Engagements | `GET, POST /engagements`, `GET, PATCH /engagements/:engagementId`, `POST /engagements/:engagementId/transition`, `GET /engagements/:engagementId/close-readiness`, `GET, POST /engagements/:engagementId/projects`, `DELETE /engagements/:engagementId/projects/:projectId` |
+| Agreements | `GET, POST /agreements`, `GET, PATCH /agreements/:agreementId`, `POST /agreements/:agreementId/transition`, `POST /agreements/:agreementId/upload`, `POST /agreements/:agreementId/execute` |
+| Approvals | `GET, POST /approvals`, `GET /approvals/:approvalId`, `POST /approvals/:approvalId/decide` |
+| Requests and triage | `GET, POST /requests`, `POST /requests/intake-crm`, `GET, PATCH /requests/:requestId`, `POST /requests/:requestId/disposition`, `GET /engagements/:engagementId/requests`, `GET /requests/:requestId/triage-context`, `POST /requests/:requestId/triage` |
+| Scope baselines | `GET, POST /engagements/:engagementId/baselines`, `GET, PATCH /baselines/:baselineId` |
+| Change orders | `GET /change-orders`, `GET, POST /engagements/:engagementId/change-orders`, `GET, PATCH /change-orders/:changeOrderId`, `POST /change-orders/:changeOrderId/transition`, `POST /change-orders/:changeOrderId/issues`, `POST /change-orders/:changeOrderId/quote`, `POST /change-orders/:changeOrderId/promote-baseline`, `GET /change-orders/:changeOrderId/estimate-context`, `POST /change-orders/:changeOrderId/estimate`, `POST /change-orders/delegation-check`, `GET /issues/:issueId/delegation-authorization` |
+| Deliverables | `GET /deliverables`, `GET, POST /engagements/:engagementId/deliverables`, `GET, PATCH /deliverables/:deliverableId`, `POST /deliverables/:deliverableId/transition`, `POST /deliverables/:deliverableId/evidence/uploads`, `POST /deliverables/:deliverableId/evidence/uploads/complete` |
+| Document register | `GET, POST /document-register`, `GET, PATCH, DELETE /document-register/:entryId` |
+| Handover | `GET /engagements/:engagementId/handover`, `POST /engagements/:engagementId/handover/initialize`, `POST /engagements/:engagementId/handover/items`, `PATCH, DELETE /handover/items/:itemId` |
+| Renewals and changelog | `GET /renewals`, `GET /engagements/:engagementId/renewals`, `GET /engagements/:engagementId/changelog` |
+| Contact access management | `GET, POST /contact-access`, `PATCH /contact-access/:accessId`, `POST /contact-access/:accessId/revoke`, `POST /contact-access/:accessId/send-link` |
+| Contact session | `POST /session/verify`, `POST /session/end`, `GET /me` |
+| Engagement portal | `GET /engagements/:engagementId`, `GET /engagements/:engagementId/baseline`, `GET /engagements/:engagementId/change-orders`, `GET /engagements/:engagementId/deliverables`, `GET /engagements/:engagementId/changelog`, `GET, POST /engagements/:engagementId/requests`, `GET /engagements/:engagementId/documents`, `GET /engagements/:engagementId/invoices`, `POST /approvals/:approvalId/decide` |
+
+### Delivery Library
+
+Both routers declare the same 25 operations.
+
+| Family | Methods and suffixes |
+| --- | --- |
+| Catalog | `GET /catalog`, `POST /catalog/seed` |
+| Offerings | `GET, POST /offerings`, `GET, PATCH, DELETE /offerings/:id` |
+| Capabilities | `GET, POST /capabilities`, `GET, PATCH, DELETE /capabilities/:id`, `POST /capabilities/:id/prices`, `DELETE /capabilities/:id/prices/:linkId`, `POST /capabilities/:id/starters`, `DELETE /capabilities/:id/starters/:linkId` |
+| Selections | `GET, POST /selections`, `GET /selections/:id`, `GET /selections/:id/preview`, `POST /selections/:id/generate` |
+| Resources and discovery | `GET /resources`, `POST /sync`, `POST /discovery`, `GET /projects/:projectId/pins` |
+
+## SDK resources
+
+Hosted extension registrations are in `packages/projects-hosted/src/extensions/sdk.ts`. Standalone registrations are in `sdk/src/client.ts` and `sdk/src/resources/customers/index.ts`.
+
+| Family | Hosted client | Standalone client |
+| --- | --- | --- |
+| Time | `extensions.timeEntries`, `extensions.timesheets`, shared `reports.time` | `timeEntries`, `timesheets`, `reports.time`. All timer, entry, summary and timesheet methods have canonical equivalents. |
+| Finance | `extensions.budgets`, `extensions.rates`, shared `projectBilling`, `reports.budgetVariance`, `capacity` | `budgets`, `rates`, `projectBilling`, `reports.budgetVariance`, `capacity`. Budget and rate CRUD is canonical. |
+| Project portal | Shared `createProjectsPortalClient` for user grants. The hosted contact project route had no registered extension SDK resource. | `createProjectsPortalClient` for user grants and `createContactProjectPortalClient` for contact sessions, both in `@876/projects/portal`. Both expose issues, goals, comments, discussions, attachments, activity, time-by-goal and invoices. |
+| Clients and sharing | Shared `clientGrants` and project attachment-link methods | Same |
+| Customers, agreements and approvals | `extensions.customers`, `extensions.engagements`, `extensions.agreements`, `extensions.deliverables`, `extensions.approvals` | `customers`, `engagements`, `agreements`, `deliverables`, `approvals` |
+| Requests and change control | `extensions.clientRequests`, `extensions.scopeBaselines`, `extensions.changeOrders` | `clientRequests`, `scopeBaselines`, `changeOrders` |
+| Contacts and engagement portal | `extensions.contactAccess`, `extensions.contactPortal` | `contactAccess`, `contactPortal` |
+| Document register, handover, renewals and changelog | `extensions.documentRegister`, `extensions.handover`, `extensions.renewals`, `extensions.changelog` | `documentRegister`, `handover`, `renewals`, `changelog` |
+| Delivery Library | `extensions.deliveryLibrary` | `deliveryLibrary` |
+
+## MCP tools
+
+Hosted registrations are in `packages/projects-hosted/src/extensions/mcp.ts`. Standalone registers the canonical operations in `mcp/src/tool-definitions.ts`, `mcp/src/customers-tools.ts` and `mcp/src/delivery-library-tools.ts`.
+
+| Family | Hosted tool | Standalone operation |
+| --- | --- | --- |
+| Time | `time_entries_list` | `time_entry.list` |
+| Time | `time_entry_create` | `time_entry.create` |
+| Time | `time_summary` | `time_summary.get` |
+| Time | `report_time` | `report.get_time` |
+| Finance | `report_budget_variance` | `report.get_budget_variance` |
+| Requests | `customers.get_triage_context` | `client_request.get_triage_context` |
+| Requests | `customers.draft_request_triage` | `client_request.draft_triage` |
+| Change orders | `customers.get_estimate_context` | `change_order.get_estimate_context` |
+| Change orders | `customers.draft_change_order_impact` | `change_order.draft_impact` |
+| Change orders | `customers.check_issue_delegation` | `issue.check_client_delegation` |
+| Document register | `customers.document_register_list`, `customers.document_register_retrieve`, `customers.document_register_create`, `customers.document_register_update`, `customers.document_register_delete` | `document_register.list`, `document_register.get`, `document_register.create`, `document_register.update`, `document_register.delete` |
+| Delivery Library | No hosted tool pack | `delivery_library.get_catalog`, `delivery_library.list_resources`, `delivery_library.get_project_pins`, `delivery_library.list_selections`, `delivery_library.preview_selection`, `delivery_library.generate_discovery`, `delivery_library.sync`, `delivery_library.generate_selection` |
+| Project portal, contact portal, agreements, approvals, deliverables, handover, renewals and changelog | No dedicated hosted tools | No dedicated standalone tools |
+
+The MCP operation catalog records the five Time and Finance legacy names. The Customers and document register aliases resolve to their canonical operations in the registry and use the same authorization policy.
+
+## Web and guidance
+
+- Time uses `/time`, `/time/approvals`, `/projects/:projectId/time` and `/reports/time`. The canonical UI covers weekly entries, timer start/stop/discard, submission, approvals and project time.
+- Finance uses `/reports/budget-variance` and `/projects/:projectId/finance` with budget, rate and billing editors. External invoice and profitability actions depend on Billing capabilities.
+- `/projects/:projectId/x/client-portal` manages Billing contact grants. The tab requires Customers, Client Portal and Projects read access. The owning API filters direct project grants by readable project IDs and checks writable project scope for mutations.
+- `/portal/:projectId` serves the signed-in user portal. `/portal/contact/:organizationId` serves contact sign-in and engagement views. The contact project API uses live ContactAccess for the session's Billing customer on every request. Writes require the comment capability, and invoice reads require the invoice capability and show only invoices for that customer.
+- The standalone Customers and Delivery Library modules supply the two guidance sources previously registered by the hosted API manifest. The hosted Time, Finance and project portal packages contribute no dedicated guidance source.
+
+## Remaining gaps and rollout verification
+
+- Hosted extension callers that still use `V/x/time-tracking`, `V/x/project-finance`, SDK `client.extensions.*`, or the Time and Finance MCP operation names in the hosted column need to switch to the canonical surfaces above. The contact project URL carries the contact session.
+- Contact mail delivery is still optional at the Customers service boundary. The default standalone assembly and the prior hosted manifest do not inject a mailer. A deployment needs a scoped mail adapter to send sign-in links. The API continues to invalidate undelivered tokens and report the delivery failure.
+- The contact project API and its SDK client are available to contact-session consumers. The contact-session browser shell continues to expose engagement views. The signed-in project portal uses the independent user-grant flow.
+- The configured hosted Billing/Storage/mail services and deployment profiles require live integration verification. The bounded Billing fallback reads one scoped page and fails closed if a missing match could be on a later page.
+- Empty and standalone-upgrade database rehearsals and build verification with the old extension and schema inputs absent are Phase 2 release proofs outside this lane.

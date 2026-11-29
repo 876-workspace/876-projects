@@ -1,6 +1,15 @@
 import type { Request, RequestHandler, Response, Router } from 'express'
 
+import {
+  attachOrganizationProjectScope,
+  getRequestProjectAccessScope,
+  isPlainService,
+  resolveProjectActor,
+  resolveProjectScope,
+  sendAccessFailure,
+} from '../software/project-access.js'
 import type { CustomersRouterHelpers } from './kernel/host.js'
+import { getError } from './kernel/errors.js'
 import { sendProjectsError, sendProjectsList, sendProjectsResult } from './kernel/result.js'
 import { extractApprovalActor } from './approvals.routes.js'
 import type { ContactAccessService } from './contact-access.service.js'
@@ -32,7 +41,23 @@ export function mountContactAccessRoutes(
       })
       return null
     }
-    return actor
+    return {
+      ...actor,
+      async authorizeProject(projectId: string) {
+        const projectActor = await resolveProjectActor(req, res)
+        if (isPlainService(projectActor)) return null
+        const { error } = await resolveProjectScope(
+          organizationId(req),
+          projectId,
+          projectActor,
+          'write'
+        )
+        if (!error) return null
+        return error.httpStatus === 404
+          ? getError('projects/customers-contact-access-not-found')
+          : getError('projects/forbidden')
+      },
+    }
   }
 
   const handle =
@@ -41,7 +66,7 @@ export function mountContactAccessRoutes(
       try {
         await fn(req, res)
       } catch (error) {
-        next(error)
+        if (!sendAccessFailure(res, error)) next(error)
       }
     }
 
@@ -49,13 +74,19 @@ export function mountContactAccessRoutes(
     '/contact-access',
     read,
     gate,
-    handle(async (req, res) =>
-      sendProjectsList(
+    attachOrganizationProjectScope(),
+    handle(async (req, res) => {
+      const scope = getRequestProjectAccessScope(res)
+      return sendProjectsList(
         res,
-        await service.list(organizationId(req), req.query as never),
+        await service.list(
+          organizationId(req),
+          req.query as never,
+          scope && !scope.unrestricted ? [...scope.readableIds] : undefined
+        ),
         req.originalUrl
       )
-    )
+    })
   )
   router.post(
     '/contact-access',

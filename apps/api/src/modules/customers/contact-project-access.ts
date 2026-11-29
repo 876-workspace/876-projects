@@ -24,7 +24,7 @@ export function createContactProjectAccessResolver(deps: {
   return async function resolveContactProjectAccess(
     req: Request,
     scope: { organizationId: string; tenantId: string; projectId: string }
-  ): Promise<{ contactId: string; capabilities: ReadonlySet<string> } | null> {
+  ) {
     const session = await sessions.resolveSession(
       scope.organizationId,
       req.header(CONTACT_SESSION_HEADER)?.trim() ?? ''
@@ -35,11 +35,16 @@ export function createContactProjectAccessResolver(deps: {
       deps.prisma ?? getPrisma(),
       scope.tenantId,
       session.data.contactId,
+      session.data.billingCustomerId,
       scope.projectId,
       nowUnixSeconds()
     )
     return capabilities
-      ? { contactId: session.data.contactId, capabilities }
+      ? {
+          contactId: session.data.contactId,
+          billingCustomerId: session.data.billingCustomerId,
+          capabilities,
+        }
       : null
   }
 }

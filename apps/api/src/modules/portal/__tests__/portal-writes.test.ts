@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import type { PortalScope } from '../portal.service.js'
 
 const {
   collaborationMod,
@@ -83,6 +84,54 @@ function makeScope(grantOverrides: Record<string, unknown> = {}) {
 }
 
 const scope = makeScope()
+
+function contactScope(...capabilities: string[]): PortalScope {
+  return {
+    organizationId: 'org_alpha',
+    tenantId: 'ten_alpha',
+    projectId: 'prj_alpha',
+    portalUserId: 'usr_portal_author',
+    contact: { contactId: 'con_contact', billingCustomerId: 'cus_contact', capabilities: new Set(capabilities) },
+  }
+}
+
+describe('contact project portal capabilities', () => {
+  beforeEach(() => vi.clearAllMocks())
+
+  it('denies a view-only contact from writing comments or reading invoices', async () => {
+    const contact = contactScope('view')
+    const comment = await service.createIssueComment(contact, 'ALPHA-7', { body: 'Hello' })
+    expect(comment.error?.code).toBe('projects/portal-forbidden')
+    expect(commentsMod.create).not.toHaveBeenCalled()
+    const invoices = await service.listInvoices(contact)
+    expect(invoices.error?.code).toBe('projects/portal-forbidden')
+    expect(financeMod.listBilledInvoices).not.toHaveBeenCalled()
+  })
+
+  it('requires view access for discussion reads even when the contact can comment', async () => {
+    const result = await service.listDiscussions(contactScope('comment'), {})
+    expect(result.error?.code).toBe('projects/portal-forbidden')
+    expect(discussionsMod.listDiscussions).not.toHaveBeenCalled()
+  })
+
+  it('scopes contact invoice reads to the verified Billing customer', async () => {
+    financeMod.listBilledInvoices.mockResolvedValue({ data: [], error: null })
+    await service.listInvoices(contactScope('view_invoices'))
+    expect(financeMod.listBilledInvoices).toHaveBeenCalledWith('org_alpha', 'prj_alpha', 'cus_contact')
+  })
+
+  it('attributes a contact comment to the configured author with contact identification', async () => {
+    issuesMod.retrieveVisibleIssue.mockResolvedValue({ data: visibleIssue(), error: null })
+    commentsMod.create.mockResolvedValue({ data: null, error: { code: 'projects/forbidden' } })
+
+    await service.createIssueComment(contactScope('comment'), 'ALPHA-7', { body: 'Hello' })
+
+    expect(commentsMod.create).toHaveBeenCalledWith('org_alpha', 'ALPHA-7', {
+      authorUserId: 'usr_portal_author',
+      body: '**Client contact con_contact**\n\nHello',
+    })
+  })
+})
 
 function visibleIssue() {
   return {

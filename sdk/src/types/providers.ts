@@ -1,7 +1,7 @@
 import type { ServicePrincipal } from '../shared/core/service-auth/claims.js'
 import type { ServiceCredential } from '../shared/core/service-auth/client.js'
 import type { TeamFlag } from '../teams/contracts.js'
-import type { ClientError } from '../types.js'
+import type { ClientError, Result } from '../types.js'
 import type { AccountOperations } from '../host-contracts/account.js'
 import type {
   BillingCapabilities,
@@ -210,7 +210,21 @@ export interface BillingProvider {
     entries: ProjectInvoiceDraftEntries,
     ...invoice: Parameters<InvoicesOperations['invoices']['create']>
   ): ReturnType<InvoicesOperations['invoices']['create']>
-  createClient(): InvoicesOperations
+  createClient(): InvoicesOperations & {
+    /** One tenant-scoped page of Billing projects linked back to Projects IDs. */
+    billingProjects?: {
+      list?(organizationId: string): Promise<
+        Result<{
+          data: readonly {
+            projectsProjectId: string | null
+            customerId: string
+            currency: string
+          }[]
+          has_more: boolean
+        }>
+      >
+    }
+  }
   createSessionClient(
     organizationId: string,
     accessToken?: string,

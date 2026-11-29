@@ -11,7 +11,7 @@ function grant(h: Harness, over: Record<string, unknown>) {
   })
 }
 const resolve = (h: Harness, contactId = 'con_req', tenantId = T1) =>
-  resolveProjectAccess(h.db as never, tenantId, contactId, 'prj_1', Math.floor(Date.now() / 1000))
+  resolveProjectAccess(h.db as never, tenantId, contactId, 'cus_1', 'prj_1', Math.floor(Date.now() / 1000))
 
 describe('project access from ContactAccess', () => {
   it('reaches a project through an engagement grant or a project grant', async () => {
@@ -31,5 +31,13 @@ describe('project access from ContactAccess', () => {
     grant(h, {})
     expect(await resolve(h)).not.toBeNull()
     expect(await resolve(h, 'con_req', 'ten_2')).toBeNull()
+  })
+
+  it('does not merge grants from another customer on the same project', async () => {
+    const h = createHarness()
+    h.state.customerProjectLinks.push({ tenantId: T1, projectId: 'prj_1', billingCustomerId: 'cus_2' })
+    grant(h, {})
+    grant(h, { billingCustomerId: 'cus_2', scopeType: 'project', scopeId: 'prj_1', capabilities: ['view_invoices'] })
+    expect(await resolve(h)).toEqual(new Set(['view']))
   })
 })

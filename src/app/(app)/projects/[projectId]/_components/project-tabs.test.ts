@@ -72,6 +72,15 @@ describe('buildProjectTabs', () => {
     expect(labels).toContain('Docs')
   })
 
+  it('shows one Client Portal tab when contact management is available', () => {
+    const path = '/projects/p%201/x/client-portal'
+    const portalTab = { label: 'Client Portal', href: path, overflow: true }
+    expect(buildProjectTabs('p 1', [], { contactPortal: false })).not.toContainEqual(portalTab)
+    expect(buildProjectTabs('p 1', [], { contactPortal: true })).toContainEqual(portalTab)
+    const tabs = buildProjectTabs('p 1', [], { contactPortal: true, extensions: [portalTab] })
+    expect(tabs.filter(({ href }) => href === path)).toEqual([portalTab])
+  })
+
   it('drops built-in Time and Finance tabs when hosted project pages supersede them', () => {
     const load = async () => ({ default: () => null })
     const hostedPages = [

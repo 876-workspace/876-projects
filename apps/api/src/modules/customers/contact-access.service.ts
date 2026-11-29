@@ -1,6 +1,6 @@
 import { getPrisma } from './customers-db.repository.js'
 import type { PrismaClient } from '../../db/generated/prisma/client.js'
-import { getError } from './kernel/errors.js'
+import { getError, type ProjectsError } from './kernel/errors.js'
 import { generateId } from './kernel/ids.js'
 import type { ListPayload, ServiceResult } from './kernel/result.js'
 import { nowUnixSeconds, toDbUnixSeconds } from './kernel/timestamps.js'
@@ -35,12 +35,17 @@ export type ContactAccessServicePrisma = Pick<
   | 'customerProjectLink'
 >
 
-export type ContactAccessActor = { userId?: string | null; isAgent?: boolean }
+export type ContactAccessActor = {
+  userId?: string | null
+  isAgent?: boolean
+  authorizeProject?: (projectId: string) => Promise<ProjectsError | null>
+}
 
 export type ContactAccessService = {
   list(
     organizationId: string,
-    query?: ListContactAccessQuery
+    query?: ListContactAccessQuery,
+    readableProjectIds?: readonly string[]
   ): Promise<ServiceResult<ListPayload<ContactAccessDto>>>
   invite(
     organizationId: string,
@@ -151,8 +156,16 @@ export function createContactAccessService(
     return { data: { prisma, tenant, row }, error: null } as const
   }
 
+  function authorizeProject(
+    actor: ContactAccessActor,
+    scopeType: string,
+    scopeId: string
+  ) {
+    return scopeType === 'project' ? actor.authorizeProject?.(scopeId) : null
+  }
+
   return {
-    async list(organizationId, rawQuery = {}) {
+    async list(organizationId, rawQuery = {}, readableProjectIds) {
       const parsed = listContactAccessQuerySchema.safeParse(rawQuery)
       if (!parsed.success) return { data: null, error: invalid(parsed.error) }
       const prisma = db()
@@ -168,6 +181,17 @@ export function createContactAccessService(
           ...(q.scopeType ? { scopeType: q.scopeType } : {}),
           ...(q.scopeId ? { scopeId: q.scopeId } : {}),
           ...(q.includeRevoked ? {} : { revokedAt: null }),
+          ...(readableProjectIds
+            ? {
+                OR: [
+                  { scopeType: { not: 'project' } },
+                  {
+                    scopeType: 'project',
+                    scopeId: { in: [...readableProjectIds] },
+                  },
+                ],
+              }
+            : {}),
         },
         orderBy: { createdAt: 'asc' },
       })
@@ -187,6 +211,12 @@ export function createContactAccessService(
       const parsed = inviteContactAccessSchema.safeParse(rawInput)
       if (!parsed.success) return { data: null, error: invalid(parsed.error) }
       const input = parsed.data
+      const denied = await authorizeProject(
+        actor,
+        input.scopeType,
+        input.scopeId
+      )
+      if (denied) return { data: null, error: denied }
       const prisma = db()
       const tenant = await resolveTenant(organizationId, prisma)
       if (!tenant)
@@ -283,6 +313,8 @@ export function createContactAccessService(
       const found = await load(organizationId, accessId)
       if (found.error) return found
       const { prisma, tenant, row } = found.data
+      const denied = await authorizeProject(actor, row.scopeType, row.scopeId)
+      if (denied) return { data: null, error: denied }
       if (row.revokedAt !== null)
         return {
           data: null,
@@ -325,6 +357,8 @@ export function createContactAccessService(
       const found = await load(organizationId, accessId)
       if (found.error) return found
       const { prisma, tenant, row } = found.data
+      const denied = await authorizeProject(actor, row.scopeType, row.scopeId)
+      if (denied) return { data: null, error: denied }
       const at = toDbUnixSeconds(now())
       if (row.revokedAt === null)
         await prisma.contactAccess.updateMany({
@@ -354,6 +388,12 @@ export function createContactAccessService(
       if (human.error) return human
       const found = await load(organizationId, accessId)
       if (found.error) return found
+      const denied = await authorizeProject(
+        actor,
+        found.data.row.scopeType,
+        found.data.row.scopeId
+      )
+      if (denied) return { data: null, error: denied }
       return deps.sessions.issueLoginLink(organizationId, {
         contactId: found.data.row.contactId,
         billingCustomerId: found.data.row.billingCustomerId,

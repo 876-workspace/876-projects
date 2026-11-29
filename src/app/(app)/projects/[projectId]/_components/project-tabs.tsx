@@ -34,6 +34,7 @@ export function buildProjectTabs(
   options: {
     delivery?: boolean
     customers?: boolean
+    contactPortal?: boolean
     extensions?: readonly ProjectsTab[]
     hostedPages?: readonly HostedPage[]
     hostedProjectTabs?: readonly HostedProjectTab[]
@@ -82,6 +83,9 @@ export function buildProjectTabs(
       ? [{ label: 'Time', href: `${base}/time`, overflow: true }]
       : []),
     { label: 'Clients', href: `${base}/clients`, overflow: true },
+    ...(options.contactPortal && !hostedTabHrefs.has(`${base}/x/client-portal`)
+      ? [{ label: 'Client Portal', href: `${base}/x/client-portal`, overflow: true }]
+      : []),
     ...(options.customers
       ? [
           {
@@ -134,6 +138,11 @@ export async function ProjectTabs({
         delivery,
         customers:
           access.status === 'ok' &&
+          canAccessModule(access.context, 'customers') &&
+          canAccess(access.context, 'projects.view'),
+        contactPortal:
+          access.status === 'ok' &&
+          canAccessModule(access.context, 'client-portal') &&
           canAccessModule(access.context, 'customers') &&
           canAccess(access.context, 'projects.view'),
         extensions,

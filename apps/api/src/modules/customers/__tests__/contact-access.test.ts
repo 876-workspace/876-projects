@@ -1,11 +1,17 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 
 import { createContactAccessService } from '../contact-access.service.js'
 import { createContactSessionService } from '../contact-session.service.js'
+import { getError } from '../kernel/errors.js'
 import { createHarness, T1, T2, withServer, type Harness } from './contact-harness.js'
 
 const OPERATOR = { 'x-internal-user': 'user_ops', 'x-service': 'ok' }
 const FAR = 4_000_000_000
+
+vi.mock('../../tenants/tenants.repository.js', () => ({
+  retrieveByOrganization: async (organizationId: string) =>
+    organizationId === 'org_1' ? { id: 'ten_1' } : null,
+}))
 
 function service(h: Harness) {
   return createContactAccessService({
@@ -67,6 +73,34 @@ describe('contact access management', () => {
       human
     )
     expect(result.error).toBeNull()
+  })
+
+  it('keeps direct project grants within the actor’s read and write scope', async () => {
+    const h = createHarness()
+    const access = service(h)
+    const input = {
+      contactId: 'con_req',
+      billingCustomerId: 'cus_1',
+      scopeType: 'project' as const,
+      scopeId: 'prj_1',
+      capabilities: ['view' as const],
+    }
+    const restricted = {
+      ...human,
+      authorizeProject: vi.fn(async () => getError('projects/forbidden')),
+    }
+    expect((await access.invite('org_1', input, restricted)).error?.code).toBe('projects/forbidden')
+
+    const created = await access.invite('org_1', input, human)
+    const id = created.data!.access.id
+    expect((await access.list('org_1', {}, [])).data?.items).toEqual([])
+    expect((await access.list('org_1', {}, ['prj_1'])).data?.items).toHaveLength(1)
+    expect((await access.update('org_1', id, { capabilities: ['comment'] }, restricted)).error?.code).toBe('projects/forbidden')
+    expect((await access.revoke('org_1', id, restricted)).error?.code).toBe('projects/forbidden')
+    expect((await access.sendLink('org_1', id, restricted)).error?.code).toBe('projects/forbidden')
+    expect(restricted.authorizeProject.mock.calls).toEqual(Array.from({ length: 4 }, () => ['prj_1']))
+    expect(h.sent).toHaveLength(1)
+    expect(h.state.contactAccess[0]).toMatchObject({ capabilities: ['view'], revokedAt: null })
   })
 
   it('refuses duplicates, renews expired grants, and needs a human actor', async () => {

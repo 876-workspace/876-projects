@@ -1,7 +1,7 @@
 import type { Request, Response } from 'express'
 
 import { sendProjectsList, sendProjectsResult } from '../../http/result.js'
-import { portalContext, portalScope } from './portal-auth.js'
+import { portalContext, portalScope, type PortalScopeInput } from './portal-auth.js'
 import {
   portalActivityQuerySchema,
   portalCreateCommentBodySchema,
@@ -14,6 +14,12 @@ import {
 } from './portal.schemas.js'
 import * as service from './portal.service.js'
 
+function portalListUrl(scope: PortalScopeInput, section: string) {
+  const { organizationId, projectId } = scope
+  const prefix = 'contact' in scope ? '/x/client-portal' : ''
+  return `/portal/organizations/${organizationId}${prefix}/projects/${projectId}/${section}`
+}
+
 export async function listIssues(req: Request, res: Response) {
   const scope = portalScope(portalContext(res))
   const query = portalListQuerySchema.parse(req.query)
@@ -21,7 +27,7 @@ export async function listIssues(req: Request, res: Response) {
   return sendProjectsList(
     res,
     result,
-    `/portal/organizations/${scope.organizationId}/projects/${scope.projectId}/issues`
+    portalListUrl(scope, 'issues')
   )
 }
 
@@ -54,7 +60,7 @@ export async function listGoals(req: Request, res: Response) {
   return sendProjectsList(
     res,
     result,
-    `/portal/organizations/${scope.organizationId}/projects/${scope.projectId}/goals`
+    portalListUrl(scope, 'goals')
   )
 }
 
@@ -88,7 +94,7 @@ export async function listDiscussions(req: Request, res: Response) {
   return sendProjectsList(
     res,
     result,
-    `/portal/organizations/${scope.organizationId}/projects/${scope.projectId}/discussions`
+    portalListUrl(scope, 'discussions')
   )
 }
 
@@ -112,7 +118,7 @@ export async function listAttachments(req: Request, res: Response) {
   return sendProjectsList(
     res,
     result,
-    `/portal/organizations/${scope.organizationId}/projects/${scope.projectId}/attachments`
+    portalListUrl(scope, 'attachments')
   )
 }
 

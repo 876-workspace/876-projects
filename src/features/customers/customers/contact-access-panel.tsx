@@ -27,6 +27,7 @@ export type ContactAccessPanelProps = {
   contacts: readonly { id: string; name: string }[]
   /** Unix seconds; passed in so the panel stays deterministic. */
   nowSeconds: number
+  canEdit?: boolean
   onInvite: FormAction
   onUpdate: FormAction
   onRevoke: FormAction
@@ -76,6 +77,7 @@ export function ContactAccessPanel({
   scopes,
   contacts,
   nowSeconds,
+  canEdit = true,
   onInvite,
   onUpdate,
   onRevoke,
@@ -125,7 +127,9 @@ export function ContactAccessPanel({
                 <th className="px-3 py-2">Scope</th>
                 <th className="px-3 py-2">Can do</th>
                 <th className="px-3 py-2">Status</th>
-                <th className="px-3 py-2 text-right">Actions</th>
+                {canEdit ? (
+                  <th className="px-3 py-2 text-right">Actions</th>
+                ) : null}
               </tr>
             </thead>
             <tbody className="divide-y">
@@ -140,7 +144,7 @@ export function ContactAccessPanel({
                       {scopeLabel(row)}
                     </td>
                     <td className="text-muted-foreground px-3 py-2 text-xs">
-                      {state === 'active' ? (
+                      {canEdit && state === 'active' ? (
                         <form
                           action={onUpdate}
                           className="space-y-1"
@@ -165,38 +169,40 @@ export function ContactAccessPanel({
                     >
                       {STATE_LABEL[state]}
                     </td>
-                    <td className="px-3 py-2 text-right">
-                      {state === 'active' ? (
-                        <div className="flex justify-end gap-2">
-                          <form action={onSendLink}>
-                            <input
-                              type="hidden"
-                              name="accessId"
-                              value={row.id}
-                            />
-                            <button
-                              type="submit"
-                              className={SECONDARY_BUTTON_CLASS}
-                            >
-                              Send link
-                            </button>
-                          </form>
-                          <form action={onRevoke}>
-                            <input
-                              type="hidden"
-                              name="accessId"
-                              value={row.id}
-                            />
-                            <button
-                              type="submit"
-                              className={DESTRUCTIVE_BUTTON_CLASS}
-                            >
-                              Revoke
-                            </button>
-                          </form>
-                        </div>
-                      ) : null}
-                    </td>
+                    {canEdit ? (
+                      <td className="px-3 py-2 text-right">
+                        {state === 'active' ? (
+                          <div className="flex justify-end gap-2">
+                            <form action={onSendLink}>
+                              <input
+                                type="hidden"
+                                name="accessId"
+                                value={row.id}
+                              />
+                              <button
+                                type="submit"
+                                className={SECONDARY_BUTTON_CLASS}
+                              >
+                                Send link
+                              </button>
+                            </form>
+                            <form action={onRevoke}>
+                              <input
+                                type="hidden"
+                                name="accessId"
+                                value={row.id}
+                              />
+                              <button
+                                type="submit"
+                                className={DESTRUCTIVE_BUTTON_CLASS}
+                              >
+                                Revoke
+                              </button>
+                            </form>
+                          </div>
+                        ) : null}
+                      </td>
+                    ) : null}
                   </tr>
                 )
               })}
@@ -205,7 +211,7 @@ export function ContactAccessPanel({
         </div>
       )}
 
-      {scopes.length === 0 ? (
+      {!canEdit ? null : scopes.length === 0 ? (
         <p
           className="text-muted-foreground text-sm"
           data-testid="contact-access-no-scopes"
