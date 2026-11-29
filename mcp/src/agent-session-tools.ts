@@ -142,6 +142,25 @@ export function isDetachedOwnedChildSession(
   return detachedOwnedChildren.get(organizationId)?.has(childSessionId) ?? false
 }
 
+const LIVE_PROCESS_STATUSES = new Set([
+  'pending',
+  'starting',
+  'connected',
+  'running',
+])
+
+/** True when `childId` is a direct child of `parentId` with no live process. */
+async function isEndableDirectChild(
+  client: ProjectsOperatorClient,
+  organizationId: string,
+  parentId: string,
+  childId: string
+): Promise<boolean> {
+  const r = await client.agentSessions.retrieve(organizationId, childId)
+  if (r.error || r.data.parentId !== parentId) return false
+  return !r.data.process || !LIVE_PROCESS_STATUSES.has(r.data.process.status)
+}
+
 export const getCurrentSession = () => currentSession
 export function setCurrentSession(id?: string) {
   const previous = currentSession
@@ -970,18 +989,27 @@ export function registerAgentSessionTools(
             'projects/invalid-request',
             'session: supply a session id or call projects_session start'
           )
+        // A parent ends its own direct child once no child process is running
+        // (in-process sub-agents never have one), even when this connection
+        // did not start it (PROJ-218). The API re-checks the same rule.
+        const endsDirectChild =
+          name === 'session.end' &&
+          Boolean(a.session && boundSession && a.session !== boundSession) &&
+          !isOwnedChildSession(org, boundSession!, a.session!) &&
+          (await isEndableDirectChild(client, org, boundSession!, a.session!))
         if (config.principal || process.env.PROJECTS_CALLER_EXECUTION_ID) {
           const denial = requireWriteCapability(
             config,
             'execution.self.write',
-            { executionId: id }
+            { executionId: endsDirectChild ? boundSession! : id }
           )
           if (denial) return denial
         }
         if (a.session && boundSession && a.session !== boundSession) {
           const mayTargetOwnedChild =
-            (!config.principal || config.principal.role === 'orchestrator') &&
-            isOwnedChildSession(org, boundSession, a.session)
+            endsDirectChild ||
+            ((!config.principal || config.principal.role === 'orchestrator') &&
+              isOwnedChildSession(org, boundSession, a.session))
           if (!mayTargetOwnedChild)
             return toolError(
               'auth/forbidden-capability',

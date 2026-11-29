@@ -103,6 +103,7 @@ export const HARNESS_LAUNCH_PROFILES = {
         'SessionStart',
         'PreCompact',
         'PostToolUse',
+        'PostToolUseFailure',
         'SubagentStart',
         'SubagentStop',
         'SessionEnd',

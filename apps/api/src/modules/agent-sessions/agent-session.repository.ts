@@ -239,7 +239,12 @@ export async function accessRequests(
   if (missingPendingExecutionIds.length > 0) {
     const found = await tx.execution.findMany({
       where: { tenantId, id: { in: missingPendingExecutionIds } },
-      select: { id: true, status: true, finishedAt: true, sessionOutcome: true },
+      select: {
+        id: true,
+        status: true,
+        finishedAt: true,
+        sessionOutcome: true,
+      },
     })
     const byId = new Map(found.map((row) => [row.id, row]))
     for (const executionId of missingPendingExecutionIds) {
@@ -262,6 +267,16 @@ export async function accessRequests(
       missingTerminalExecutionIds.has(row.executionId),
   }))
 }
+
+/**
+ * How long a sub-agent of a live parent may stay silent before reconcile ends
+ * it. Its stop signal normally ends it first; this catches a lost one.
+ */
+export const STALLED_CHILD_SECONDS = 3n * 60n * 60n
+const STALLED_CHILD_SUMMARY =
+  'Auto-ended after three hours without server activity while its parent stayed live.'
+const STALLED_CHILD_REASON =
+  'Sub-agent sent nothing for three hours while its parent stayed live.'
 
 /** Most auto-ended Executions that get a server-written checkpoint per pass. */
 const RECONCILE_CHECKPOINT_LIMIT = 50
@@ -323,8 +338,20 @@ export async function reconcile(
     status: 'running',
   } satisfies Prisma.ExecutionWhereInput
   const cutoff = timestamp - 60n * 60n
-  // A sub-agent ends on its own stop signal, not on silence: while its parent
-  // is open it is never stale. It becomes stale only once the parent has ended.
+  const silentSince = (before: bigint) => ({
+    OR: [
+      { lastServerActivityAt: { lte: before } },
+      { lastServerActivityAt: null, startedAt: { lte: before } },
+      {
+        lastServerActivityAt: null,
+        startedAt: null,
+        createdAt: { lte: before },
+      },
+    ],
+  })
+  // A sub-agent ends on its own stop signal, not on a short silence: while its
+  // parent is open it gets the longer child cutoff below. Once the parent has
+  // ended it is stale after the normal hour.
   const stale = {
     ...open,
     runtimeBinding: null,
@@ -345,15 +372,16 @@ export async function reconcile(
         ],
       },
     ],
-    OR: [
-      { lastServerActivityAt: { lte: cutoff } },
-      { lastServerActivityAt: null, startedAt: { lte: cutoff } },
-      {
-        lastServerActivityAt: null,
-        startedAt: null,
-        createdAt: { lte: cutoff },
-      },
-    ],
+    ...silentSince(cutoff),
+  } satisfies Prisma.ExecutionWhereInput
+  // A sub-agent whose stop signal never arrived (PROJ-218): its parent is
+  // still live, but the child has not reported for STALLED_CHILD_SECONDS.
+  const staleChildCutoff = timestamp - STALLED_CHILD_SECONDS
+  const staleChild = {
+    ...open,
+    runtimeBinding: null,
+    parent: { is: { finishedAt: null, sessionOutcome: null } },
+    ...silentSince(staleChildCutoff),
   } satisfies Prisma.ExecutionWhereInput
   // Closing an Issue never ends its workers (PROJ-107): a live Execution
   // stops on its own report, its stop signal or silence, never because the
@@ -405,7 +433,9 @@ export async function reconcile(
   const hasBindingQueries = Boolean(tx.executionRuntimeBinding)
   const pending = await tx.execution.findMany({
     where: {
-      OR: hasBindingQueries ? [stale, lostBinding, terminalBinding] : [stale],
+      OR: hasBindingQueries
+        ? [stale, lostBinding, terminalBinding, staleChild]
+        : [stale, staleChild],
     },
     select: { id: true },
     take: RECONCILE_CHECKPOINT_LIMIT,
@@ -423,6 +453,17 @@ export async function reconcile(
         'auto-ended',
         'No server activity for one hour.'
       ),
+    },
+  })
+  const staleChildEnded = await tx.execution.updateMany({
+    where: staleChild,
+    data: {
+      status: 'cancelled',
+      sessionOutcome: 'cancelled',
+      finishedAt: timestamp,
+      updatedAt: timestamp,
+      reportSummary: STALLED_CHILD_SUMMARY,
+      terminationReason: formatEndReason('auto-ended', STALLED_CHILD_REASON),
     },
   })
   // Return only Executions that this call actually ended, never racing candidates.
@@ -663,7 +704,7 @@ export async function reconcile(
       }
     }
   }
-  if (staleEnded.count > 0) {
+  if (staleEnded.count + staleChildEnded.count > 0) {
     const nonBindingIds = pending
       .map((row) => row.id)
       .filter((id) => !bindingCandidateIds.has(id))

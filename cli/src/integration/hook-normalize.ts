@@ -223,6 +223,28 @@ export function normalizeHookPayload(
         ...(transcriptPath ? { transcriptPath } : {}),
       }
     }
+    case 'posttoolusefailure': {
+      // code.claude.com/docs/en/hooks#posttoolusefailure: a failed or
+      // interrupted tool call carries `error` and `is_interrupt`, no response.
+      // Only the Agent tool's failure is bookkeeping (it ends the sub-agent).
+      const toolName = str(p.tool_name)
+      if (!toolName) return { kind: 'ignore' }
+      const error = str(p.error)
+      return {
+        kind: 'tool',
+        nativeId,
+        toolName,
+        toolInput: p.tool_input,
+        toolResponse: {
+          status: p.is_interrupt === true ? 'interrupted' : 'failed',
+          ...(error ? { error } : {}),
+        },
+        ...(str(p.tool_use_id) ? { toolUseId: str(p.tool_use_id) } : {}),
+        model,
+        ...(effort ? { effort } : {}),
+        ...(transcriptPath ? { transcriptPath } : {}),
+      }
+    }
     case 'pretooluse': {
       // code.claude.com/docs/en/hooks#agent, verified 2026-10-31: the Agent
       // tool input carries description, subagent_type and an optional model
@@ -335,8 +357,7 @@ export function mapNativeTodos(
   const input = rec(toolInput)
   const list = [input.todos, input.plan, input.items, input.steps].find(
     Array.isArray
-  ) as
-    unknown[] | undefined
+  ) as unknown[] | undefined
   if (!list) return null
   const out: MappedTodo[] = []
   for (const raw of list) {
@@ -436,7 +457,8 @@ export function applyTaskTool(
 /** True when the tool name is `base` on the 876 MCP server. */
 function isProjectsTool(toolName: string, base: string): boolean {
   return (
-    new RegExp(`(^|__|\\.|:|-|_)${base}$`).test(toolName) && /876/.test(toolName)
+    new RegExp(`(^|__|\\.|:|-|_)${base}$`).test(toolName) &&
+    /876/.test(toolName)
   )
 }
 

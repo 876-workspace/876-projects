@@ -8,6 +8,7 @@ vi.mock('../delivery.delegation-service.js', () => ({
 vi.mock('../delivery.execution-service.js', () => ({
   hasBriefAttemptInRun: vi.fn(),
   hasBriefAttemptByOtherExecution: vi.fn(),
+  hasLiveProcess: vi.fn(),
   retrieveExecution: vi.fn(),
   retrieveCheck: vi.fn(),
   listRunAssignedIssueIds: vi.fn(),
@@ -36,6 +37,7 @@ import { retrieve as retrieveProject } from '../../projects/index.js'
 import {
   hasBriefAttemptByOtherExecution,
   hasBriefAttemptInRun,
+  hasLiveProcess,
   listRunAssignedIssueIds,
   retrieveExecution,
 } from '../delivery.execution-service.js'
@@ -585,6 +587,53 @@ describe('delegated hook session authority', () => {
     verify.mockResolvedValue({ data: null, error: { code: 'revoked' } })
     expect(await authorizeWorkerRequest(input)).toBe(false)
   })
+
+  it.each([
+    '/delivery/agent-sessions/:sessionId/update',
+    '/delivery/agent-sessions/:sessionId/end',
+  ])(
+    'lets a parent %s its own direct child once no child process runs (PROJ-218)',
+    async (route) => {
+      const input = {
+        organizationId: 'org',
+        token: 'scoped',
+        method: 'POST',
+        route,
+        params: { sessionId: 'sub-agent' },
+        body: {},
+      }
+      const child = (data: Record<string, unknown>) =>
+        vi.mocked(retrieveExecution).mockResolvedValue({
+          data: {
+            id: 'sub-agent',
+            runId: 'run',
+            parentExecutionId: 'worker',
+            ...data,
+          },
+          error: null,
+        } as never)
+      // An in-process sub-agent: no process of its own.
+      child({})
+      vi.mocked(hasLiveProcess).mockResolvedValue(false)
+      expect(await authorizeWorkerRequest(input)).toBe(true)
+      expect(hasLiveProcess).toHaveBeenCalledWith('org', 'sub-agent')
+      // A child whose own process still runs ends itself.
+      vi.mocked(hasLiveProcess).mockResolvedValue(true)
+      expect(await authorizeWorkerRequest(input)).toBe(false)
+      vi.mocked(hasLiveProcess).mockResolvedValue(false)
+      // Grandchildren, siblings and other Runs stay out of reach.
+      child({ parentExecutionId: 'other' })
+      expect(await authorizeWorkerRequest(input)).toBe(false)
+      child({ runId: 'other-run' })
+      expect(await authorizeWorkerRequest(input)).toBe(false)
+      child({})
+      verify.mockResolvedValue({
+        data: { ...grant, capabilities: ['execution.self.read'] },
+        error: null,
+      })
+      expect(await authorizeWorkerRequest(input)).toBe(false)
+    }
+  )
 
   it.each(['GET', 'POST'])(
     'keeps %s root session collection denied',

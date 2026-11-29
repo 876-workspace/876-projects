@@ -15,6 +15,7 @@ import {
   reconcile,
   accessRequests,
   buildServerRecoveryReport,
+  STALLED_CHILD_SECONDS,
 } from './agent-session.repository.js'
 import type { Prisma } from '../../db/generated/prisma/client.js'
 describe('agent session activity repository', () => {
@@ -61,8 +62,9 @@ describe('agent session activity repository', () => {
       expect.objectContaining({ take: 50, select: { id: true } })
     )
     const [expired] = update.mock.calls.map(([input]) => input)
-    // One update only: the stale one. No update targets a closed issue.
-    expect(update).toHaveBeenCalledTimes(1)
+    // Two updates only: stale sessions and stalled sub-agents of live
+    // parents. No update targets a closed issue.
+    expect(update).toHaveBeenCalledTimes(2)
     expect(
       JSON.stringify(update.mock.calls, (_k, v) =>
         typeof v === 'bigint' ? v.toString() : v
@@ -112,6 +114,60 @@ describe('agent session activity repository', () => {
     expect(expired.data.terminationReason).toMatch(/^auto-ended: /)
     expect(expired.data).not.toHaveProperty('lastServerActivityAt')
     expect(expired.where).not.toHaveProperty('id')
+  })
+  it('ends a sub-agent of a live parent only after three silent hours (PROJ-218)', async () => {
+    const update = vi.fn().mockResolvedValue({ count: 1 })
+    const findMany = vi
+      .fn()
+      .mockResolvedValueOnce([{ id: 'stalled-child' }])
+      .mockResolvedValueOnce([{ id: 'stalled-child' }])
+    const tx = {
+      execution: { updateMany: update, findMany },
+      delegationAccessRequest: {
+        updateMany: vi.fn().mockResolvedValue({ count: 0 }),
+      },
+    } as unknown as Prisma.TransactionClient
+    const ended = await reconcile(tx, 'tenant', 20_000n)
+    expect(ended).toEqual(['stalled-child'])
+    const probe = findMany.mock.calls[0]![0] as {
+      where: { OR: unknown[] }
+    }
+    const stalledChild = update.mock.calls[1]![0] as {
+      where: Record<string, unknown>
+      data: Record<string, unknown>
+    }
+    expect(probe.where.OR).toContainEqual(stalledChild.where)
+    expect(stalledChild.where).toEqual({
+      tenantId: 'tenant',
+      run: { executions: { some: { sessionTitle: { not: null } } } },
+      finishedAt: null,
+      sessionOutcome: null,
+      status: 'running',
+      runtimeBinding: null,
+      // Only children whose parent is still live; the hour rule covers the rest.
+      parent: { is: { finishedAt: null, sessionOutcome: null } },
+      OR: [
+        { lastServerActivityAt: { lte: 20_000n - STALLED_CHILD_SECONDS } },
+        {
+          lastServerActivityAt: null,
+          startedAt: { lte: 20_000n - STALLED_CHILD_SECONDS },
+        },
+        {
+          lastServerActivityAt: null,
+          startedAt: null,
+          createdAt: { lte: 20_000n - STALLED_CHILD_SECONDS },
+        },
+      ],
+    })
+    expect(STALLED_CHILD_SECONDS).toBe(3n * 60n * 60n)
+    expect(stalledChild.data).toMatchObject({
+      status: 'cancelled',
+      sessionOutcome: 'cancelled',
+      finishedAt: 20_000n,
+    })
+    expect(stalledChild.data.terminationReason).toMatch(
+      /^auto-ended: Sub-agent sent nothing/
+    )
   })
   it('skips every write when nothing is stale', async () => {
     const update = vi.fn()
@@ -354,6 +410,7 @@ describe('agent session activity repository', () => {
     const bindingExecUpdate = vi
       .fn()
       .mockResolvedValueOnce({ count: 0 }) // stale
+      .mockResolvedValueOnce({ count: 0 }) // stalled sub-agent
       .mockResolvedValueOnce({ count: 0 }) // lost candidate raced
       .mockResolvedValueOnce({ count: 0 }) // terminal candidate raced
     const findMany = vi
@@ -401,6 +458,7 @@ describe('agent session activity repository', () => {
     const partialUpdate = vi
       .fn()
       .mockResolvedValueOnce({ count: 1 }) // stale updated 1 of 2
+      .mockResolvedValueOnce({ count: 0 }) // stalled sub-agent: none
     const partialExpire = vi.fn().mockResolvedValue({ count: 1 })
     const partialTx = {
       execution: {
@@ -476,7 +534,12 @@ describe('agent session activity repository', () => {
       execution: { findMany: vi.fn() },
     } as unknown as Prisma.TransactionClient
 
-    const rows = await accessRequests(tx, 'tenant', ['root', 'child_live'], 5000n)
+    const rows = await accessRequests(
+      tx,
+      'tenant',
+      ['root', 'child_live'],
+      5000n
+    )
     expect(tokenFindMany).toHaveBeenCalledWith({
       where: {
         tenantId: 'tenant',

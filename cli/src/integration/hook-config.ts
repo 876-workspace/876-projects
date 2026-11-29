@@ -77,6 +77,8 @@ const MATCHERS: Partial<
       { matcher: ACTIVITY_MATCHER_CLAUDE, async: true },
       { arg: NOTICES_ARG.PostToolUse },
     ],
+    // A failed or interrupted Agent call ends its sub-agent with the reason (PROJ-218).
+    PostToolUseFailure: { matcher: 'Agent|Task' },
   },
   codex: { PostToolUse: { matcher: TODO_MATCHER_CODEX } },
   agy: { PostToolUse: { matcher: TODO_MATCHER_AGY } },
@@ -216,7 +218,8 @@ export function hooksPresent(harness: HookHarness, hooks: unknown): boolean {
 }
 
 /** Tool names the MCP surface retired; a matcher naming one never fires. */
-const RETIRED_TOOL_MATCHER = /__session_(?:start|update|end)\b|MCP:\S*session_(?:start|update|end)\b/
+const RETIRED_TOOL_MATCHER =
+  /__session_(?:start|update|end)\b|MCP:\S*session_(?:start|update|end)\b/
 
 /** Matchers of our own hook entries that name a retired tool. */
 export function staleHookMatchers(
@@ -231,7 +234,11 @@ export function staleHookMatchers(
         ? isOursFlat(entry, harness) || isOursNested(entry, harness)
         : isOursNested(entry, harness)
     const matcher = (entry as { matcher?: unknown })?.matcher
-    if (ours && typeof matcher === 'string' && RETIRED_TOOL_MATCHER.test(matcher))
+    if (
+      ours &&
+      typeof matcher === 'string' &&
+      RETIRED_TOOL_MATCHER.test(matcher)
+    )
       stale.push(matcher)
   }
   return stale
