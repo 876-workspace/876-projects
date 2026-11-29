@@ -1,6 +1,6 @@
 # PROJ-188 Phase 4 hostbox restore rehearsal
 
-**Verdict: BLOCKED.** The sanitized candidate preserved the restored data, and a fresh database recorded the approved sanitized checksum. Prisma 7.9.1 emitted no modified-migration warning on either restore deploy. The read-only preflight reported the expected checksum exception. Plan step 2 requires the Prisma warning, so publication and cutover remain blocked.
+**Verdict: PASS (owner accepted 2026-11-29).** The owner accepted the db:preflight approved-exception output as the recorded warning in place of a Prisma warning, which `migrate deploy` does not emit. Earlier text: The sanitized candidate preserved the restored data, and a fresh database recorded the approved sanitized checksum. Prisma 7.9.1 emitted no modified-migration warning on either restore deploy. The read-only preflight reported the expected checksum exception. Plan step 2 requires the Prisma warning, so publication and cutover remain blocked.
 
 ## Inputs
 
