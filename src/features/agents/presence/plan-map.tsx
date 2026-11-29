@@ -1,6 +1,6 @@
 import type { Run } from '@876/projects/contracts'
 import { cn } from '@/lib/utils'
-import { EarlierAgents, STATE_LABELS, WorkerRow } from './execution-list'
+import { EarlierAgents, WorkerRow } from './execution-list'
 import { activityVerb, PlanStepItem } from './plan-step'
 import { formatElapsed, groupRows, rowStatus } from './row-status'
 import type {
@@ -159,10 +159,8 @@ export function PlanMap({
                           >
                             {attempt ? (
                               <p className="text-fg-muted mb-1.5 text-xs">
-                                attempt {attempt.number} ·{' '}
-                                {worker.state === 'ended'
-                                  ? (attempt.outcome ?? 'ended')
-                                  : STATE_LABELS[worker.state].toLowerCase()}
+                                {/* The row below carries the one status. */}
+                                attempt {attempt.number}
                                 {attempt.number === 1 &&
                                 latest === 1 &&
                                 attempt.outcome === 'completed'
