@@ -21,7 +21,7 @@ function payload(overrides: Record<string, unknown> = {}) {
     pull_request: {
       number: 832,
       merged: true,
-      html_url: 'https://github.com/876-workspace/876/pull/832',
+      html_url: 'https://github.com/example-org/876/pull/832',
       merge_commit_sha: 'b'.repeat(40),
       head: { sha: 'a'.repeat(40) },
       ...overrides,
@@ -48,13 +48,13 @@ describe('reconcileSignedMerge', () => {
     const result = await github.reconcileSignedMerge(
       'tenant1',
       'repo1',
-      '876-workspace/876',
+      'example-org/876',
       payload({ base: { sha: 'c'.repeat(40) } })
     )
     expect(mocks.applyMergedPullRequest).toHaveBeenCalledWith(
       'tenant1',
       'repo1',
-      'https://github.com/876-workspace/876/pull/832',
+      'https://github.com/example-org/876/pull/832',
       'a'.repeat(40),
       'b'.repeat(40),
       'c'.repeat(40)
@@ -74,7 +74,7 @@ describe('reconcileSignedMerge', () => {
     await github.reconcileSignedMerge(
       'tenant1',
       'repo1',
-      '876-workspace/876',
+      'example-org/876',
       payload()
     )
     expect(issues.advanceForDeliverySafely).toHaveBeenCalledWith(
@@ -89,7 +89,7 @@ describe('reconcileSignedMerge', () => {
     await github.reconcileSignedMerge(
       'tenant1',
       'repo1',
-      '876-workspace/876',
+      'example-org/876',
       payload()
     )
     expect(issues.advanceForDeliverySafely).not.toHaveBeenCalled()
@@ -99,7 +99,7 @@ describe('reconcileSignedMerge', () => {
     const result = await github.reconcileSignedMerge(
       'tenant1',
       'repo1',
-      '876-workspace/876',
+      'example-org/876',
       payload()
     )
     expect(mocks.applyMergedPullRequest).toHaveBeenCalledWith(
@@ -118,7 +118,7 @@ describe('reconcileSignedMerge', () => {
       github.reconcileSignedMerge(
         'tenant1',
         'repo1',
-        '876-workspace/other',
+        'example-org/other',
         payload()
       )
     ).rejects.toBeInstanceOf(github.SignedMergeRepositoryMismatchError)
@@ -130,12 +130,12 @@ describe('reconcileSignedMerge', () => {
       github.reconcileSignedMerge(
         'tenant1',
         'repo1',
-        '876-workspace/876',
+        'example-org/876',
         payload({ merged: false })
       )
     ).rejects.toThrow()
     await expect(
-      github.reconcileSignedMerge('tenant1', 'repo1', '876-workspace/876', {
+      github.reconcileSignedMerge('tenant1', 'repo1', 'example-org/876', {
         action: 'closed',
       })
     ).rejects.toThrow()

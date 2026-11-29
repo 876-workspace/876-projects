@@ -1,8 +1,9 @@
 import assert from 'node:assert/strict'
-import { execFileSync } from 'node:child_process'
+import { execFileSync, spawnSync } from 'node:child_process'
 import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { dirname, join } from 'node:path'
+import { fileURLToPath } from 'node:url'
 import { test } from 'node:test'
 import {
   PROVIDER_INSTALL_DIR,
@@ -207,4 +208,15 @@ test('tags resolve only when their commit is on the release branch', () => {
   } finally {
     rmSync(dir, { recursive: true, force: true })
   }
+})
+
+test('staging requires an explicit --repository', () => {
+  const stage = join(dirname(fileURLToPath(import.meta.url)), 'stage.mjs')
+  const result = spawnSync(
+    process.execPath,
+    [stage, '--tag', 'v1.0.0', '--out', join(tmpdir(), 'unused-releases')],
+    { encoding: 'utf8' }
+  )
+  assert.equal(result.status, 1)
+  assert.match(result.stderr, /--repository are required/)
 })

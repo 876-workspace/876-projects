@@ -46,7 +46,7 @@ const scope = {
   orgId: 'org_1',
   userId: 'usr_1',
   projectId: 'prj_1',
-  labels: { usr_1: 'Raheem' },
+  labels: { usr_1: 'Alex' },
   canEdit: false,
 }
 let root: Root | undefined
@@ -142,6 +142,6 @@ it('hides the shell + on a thread and exposes a single reply action', async () =
   expect(document.querySelector('button[aria-label="Create new"]')).toBeNull()
   await page.getByRole('button', { name: 'Reply…', exact: true }).click()
   await expect
-    .element(page.getByRole('dialog', { name: 'Replying to Raheem' }))
+    .element(page.getByRole('dialog', { name: 'Replying to Alex' }))
     .toBeVisible()
 })

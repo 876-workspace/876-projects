@@ -1105,7 +1105,7 @@ async function httpRequest(
 
 describe('Phase 03c AI Guidance verbatim contract', () => {
   it('matches the reviewed triage.md and estimator.md guidance byte-for-byte', () => {
-    // SHA-256 of 876:plans/client-delivery/guidance/{triage,estimator}.md at migration.
+    // SHA-256 of the triage and estimator prompts as migrated.
     expect(TRIAGE_GUIDANCE_CHECKSUM).toBe(TRIAGE_SOURCE_CHECKSUM)
     expect(ESTIMATOR_GUIDANCE_CHECKSUM).toBe(ESTIMATOR_SOURCE_CHECKSUM)
     expect(computeGuidanceChecksum(TRIAGE_GUIDANCE_PROMPT)).toBe(

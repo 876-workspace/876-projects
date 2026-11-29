@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Checks the Prisma schema against `.agents/rules/database-schema.md`.
+ * Checks the Prisma schema against the repository database schema rules.
  *
  * Reads `apps/api/prisma/schema/*.prisma` and the SQL under
  * `apps/api/prisma/migrations`. It never connects to a database.
@@ -1681,7 +1681,7 @@ export function run(argv, log = console) {
     )
   if (fresh.length > 0 || stale.length > 0) {
     log.error(
-      `check:database: ${fresh.length} new violation(s), ${stale.length} stale baseline entr${stale.length === 1 ? 'y' : 'ies'}. Rules: .agents/rules/database-schema.md`
+      `check:database: ${fresh.length} new violation(s), ${stale.length} stale baseline entr${stale.length === 1 ? 'y' : 'ies'}`
     )
     return 1
   }

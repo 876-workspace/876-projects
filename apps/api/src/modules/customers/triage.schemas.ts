@@ -13,16 +13,14 @@ export const AI_TRIAGE_CONFIDENCES = ['low', 'medium', 'high'] as const
 export type AiTriageConfidence = (typeof AI_TRIAGE_CONFIDENCES)[number]
 
 /**
- * Strict AI output contract matching `plans/client-delivery/guidance/triage.md`
+ * Strict AI output contract matching the triage prompt (`TRIAGE_GUIDANCE_PROMPT`)
  * and D08. Rejects any decision, disposition, approval, or monetary fields.
  */
 export const aiTriageAssessmentSchema = z.strictObject({
   classification: z.enum(CLIENT_REQUEST_CLASSIFICATIONS),
   recommendedDisposition: z.enum(CLIENT_REQUEST_DISPOSITIONS),
   reasoning: z.string().trim().min(1).max(4000),
-  matchedRequirementIds: z
-    .array(z.string().trim().min(1).max(200))
-    .max(200),
+  matchedRequirementIds: z.array(z.string().trim().min(1).max(200)).max(200),
   openQuestions: z.array(z.string().trim().min(1).max(1000)).max(200),
   confidence: z.enum(AI_TRIAGE_CONFIDENCES),
 })
@@ -58,7 +56,7 @@ export const aiEffortEstimateSchema = z
 export type AiEffortEstimate = z.infer<typeof aiEffortEstimateSchema>
 
 /**
- * Strict AI output contract matching `plans/client-delivery/guidance/estimator.md`
+ * Strict AI output contract matching the estimator prompt (`ESTIMATOR_GUIDANCE_PROMPT`)
  * and D08. Strict objects reject any money, pricing, quote, or approval keys.
  */
 export const aiChangeOrderImpactDraftSchema = z.strictObject({

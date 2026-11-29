@@ -52,7 +52,9 @@ const currencySchema = z
 const minorUnitAmountSchema = z
   .union([
     z.number().int().nonnegative().safe(),
-    z.string().regex(/^(0|[1-9]\d*)$/, 'Use a non-negative integer minor-unit amount.'),
+    z
+      .string()
+      .regex(/^(0|[1-9]\d*)$/, 'Use a non-negative integer minor-unit amount.'),
   ])
   .transform((value) => String(value))
 
@@ -72,8 +74,14 @@ export const scopeBaselinePriceReferenceSchema = z.strictObject({
 })
 
 export const scopeBaselineSnapshotSchema = z.strictObject({
-  requirements: z.array(scopeBaselineRequirementSnapshotSchema).max(500).default([]),
-  deliverables: z.array(scopeBaselineDeliverableSnapshotSchema).max(500).default([]),
+  requirements: z
+    .array(scopeBaselineRequirementSnapshotSchema)
+    .max(500)
+    .default([]),
+  deliverables: z
+    .array(scopeBaselineDeliverableSnapshotSchema)
+    .max(500)
+    .default([]),
   exclusions: z.array(z.string().trim().min(1).max(2000)).max(500).default([]),
   assumptions: z.array(z.string().trim().min(1).max(2000)).max(500).default([]),
   priceReference: scopeBaselinePriceReferenceSchema.default({ quoteId: null }),
@@ -84,16 +92,27 @@ export const listScopeBaselinesQuerySchema = z.object({
   offset: z.coerce.number().int().min(0).default(0),
 })
 
-export type ListScopeBaselinesQuery = z.infer<typeof listScopeBaselinesQuerySchema>
+export type ListScopeBaselinesQuery = z.infer<
+  typeof listScopeBaselinesQuerySchema
+>
 
 export const createScopeBaselineSchema = z
   .strictObject({
     snapshot: scopeBaselineSnapshotSchema.optional(),
     requirementIssueIds: z.array(z.string().trim().min(1)).max(500).optional(),
-    requirements: z.array(scopeBaselineRequirementSnapshotSchema).max(500).optional(),
-    deliverables: z.array(scopeBaselineDeliverableSnapshotSchema).max(500).optional(),
+    requirements: z
+      .array(scopeBaselineRequirementSnapshotSchema)
+      .max(500)
+      .optional(),
+    deliverables: z
+      .array(scopeBaselineDeliverableSnapshotSchema)
+      .max(500)
+      .optional(),
     exclusions: z.array(z.string().trim().min(1).max(2000)).max(500).optional(),
-    assumptions: z.array(z.string().trim().min(1).max(2000)).max(500).optional(),
+    assumptions: z
+      .array(z.string().trim().min(1).max(2000))
+      .max(500)
+      .optional(),
     quoteId: z.string().trim().min(1).nullable().optional(),
     priceReference: scopeBaselinePriceReferenceSchema.optional(),
   })
@@ -110,11 +129,13 @@ export const createScopeBaselineSchema = z
           value.priceReference !== undefined)
       ),
     {
-      message: 'Provide either snapshot or top-level baseline fields, not both.',
+      message:
+        'Provide either snapshot or top-level baseline fields, not both.',
     }
   )
   .refine(
-    (value) => !(value.quoteId !== undefined && value.priceReference !== undefined),
+    (value) =>
+      !(value.quoteId !== undefined && value.priceReference !== undefined),
     {
       message: 'Provide either quoteId or priceReference, not both.',
       path: ['priceReference'],
@@ -127,10 +148,19 @@ export const updateScopeBaselineSchema = z
   .strictObject({
     snapshot: scopeBaselineSnapshotSchema.optional(),
     requirementIssueIds: z.array(z.string().trim().min(1)).max(500).optional(),
-    requirements: z.array(scopeBaselineRequirementSnapshotSchema).max(500).optional(),
-    deliverables: z.array(scopeBaselineDeliverableSnapshotSchema).max(500).optional(),
+    requirements: z
+      .array(scopeBaselineRequirementSnapshotSchema)
+      .max(500)
+      .optional(),
+    deliverables: z
+      .array(scopeBaselineDeliverableSnapshotSchema)
+      .max(500)
+      .optional(),
     exclusions: z.array(z.string().trim().min(1).max(2000)).max(500).optional(),
-    assumptions: z.array(z.string().trim().min(1).max(2000)).max(500).optional(),
+    assumptions: z
+      .array(z.string().trim().min(1).max(2000))
+      .max(500)
+      .optional(),
     quoteId: z.string().trim().min(1).nullable().optional(),
     priceReference: scopeBaselinePriceReferenceSchema.optional(),
   })
@@ -147,11 +177,13 @@ export const updateScopeBaselineSchema = z
           value.priceReference !== undefined)
       ),
     {
-      message: 'Provide either snapshot or top-level baseline fields, not both.',
+      message:
+        'Provide either snapshot or top-level baseline fields, not both.',
     }
   )
   .refine(
-    (value) => !(value.quoteId !== undefined && value.priceReference !== undefined),
+    (value) =>
+      !(value.quoteId !== undefined && value.priceReference !== undefined),
     {
       message: 'Provide either quoteId or priceReference, not both.',
       path: ['priceReference'],
@@ -169,7 +201,10 @@ export const changeOrderScopeChangeItemSchema = z
     kind: scopeChangeKindSchema,
     requirementId: z.string().trim().min(1).optional(),
     title: z.string().trim().min(1).max(500).optional(),
-    acceptance: z.array(z.string().trim().min(1).max(2000)).max(200).default([]),
+    acceptance: z
+      .array(z.string().trim().min(1).max(2000))
+      .max(200)
+      .default([]),
   })
   .refine(
     (item) => item.requirementId !== undefined || item.title !== undefined,
@@ -190,7 +225,7 @@ export const changeOrderEffortEstimateSchema = z
 
 /**
  * Structured non-monetary change-order impact assessment aligned with
- * `plans/client-delivery/guidance/estimator.md`. Amounts live strictly in
+ * the estimator prompt (`ESTIMATOR_GUIDANCE_PROMPT`). Amounts live strictly in
  * `@876/billing`.
  */
 export const changeOrderImpactSchema = z.strictObject({
@@ -198,8 +233,14 @@ export const changeOrderImpactSchema = z.strictObject({
   scheduleImpact: z.string().trim().min(1).max(2000).default('unknown'),
   effortEstimate: changeOrderEffortEstimateSchema.nullable().default(null),
   risks: z.array(z.string().trim().min(1).max(1000)).max(200).default([]),
-  dependenciesOnClient: z.array(z.string().trim().min(1).max(1000)).max(200).default([]),
-  openQuestions: z.array(z.string().trim().min(1).max(1000)).max(200).default([]),
+  dependenciesOnClient: z
+    .array(z.string().trim().min(1).max(1000))
+    .max(200)
+    .default([]),
+  openQuestions: z
+    .array(z.string().trim().min(1).max(1000))
+    .max(200)
+    .default([]),
 })
 
 export type ChangeOrderImpact = z.infer<typeof changeOrderImpactSchema>
@@ -218,11 +259,19 @@ export const changeOrderImpactInputSchema = z.strictObject({
   scheduleImpact: z.string().trim().min(1).max(2000).optional(),
   effortEstimate: changeOrderEffortEstimateSchema.nullable().optional(),
   risks: z.array(z.string().trim().min(1).max(1000)).max(200).optional(),
-  dependenciesOnClient: z.array(z.string().trim().min(1).max(1000)).max(200).optional(),
-  openQuestions: z.array(z.string().trim().min(1).max(1000)).max(200).optional(),
+  dependenciesOnClient: z
+    .array(z.string().trim().min(1).max(1000))
+    .max(200)
+    .optional(),
+  openQuestions: z
+    .array(z.string().trim().min(1).max(1000))
+    .max(200)
+    .optional(),
 })
 
-export type ChangeOrderImpactInput = z.infer<typeof changeOrderImpactInputSchema>
+export type ChangeOrderImpactInput = z.infer<
+  typeof changeOrderImpactInputSchema
+>
 
 export const listChangeOrdersQuerySchema = z.object({
   engagementId: z.string().trim().min(1).optional(),
@@ -263,20 +312,19 @@ export const transitionChangeOrderSchema = z.strictObject({
   status: changeOrderStatusSchema,
 })
 
-export type TransitionChangeOrderInput = z.infer<typeof transitionChangeOrderSchema>
+export type TransitionChangeOrderInput = z.infer<
+  typeof transitionChangeOrderSchema
+>
 
 export const linkChangeOrderIssuesSchema = z
   .strictObject({
     issueIds: z.array(z.string().trim().min(1)).max(200),
     mode: z.enum(['add', 'replace']).default('add'),
   })
-  .refine(
-    (value) => value.mode === 'replace' || value.issueIds.length > 0,
-    {
-      message: 'Provide at least one issueId when linking issues.',
-      path: ['issueIds'],
-    }
-  )
+  .refine((value) => value.mode === 'replace' || value.issueIds.length > 0, {
+    message: 'Provide at least one issueId when linking issues.',
+    path: ['issueIds'],
+  })
 
 export type LinkChangeOrderIssuesInput = z.infer<
   typeof linkChangeOrderIssuesSchema
@@ -313,11 +361,20 @@ export type CreateChangeOrderQuoteInput = z.infer<
 export const promoteChangeOrderToBaselineSchema = z
   .strictObject({
     requirementIssueIds: z.array(z.string().trim().min(1)).max(500).optional(),
-    requirements: z.array(scopeBaselineRequirementSnapshotSchema).max(500).optional(),
+    requirements: z
+      .array(scopeBaselineRequirementSnapshotSchema)
+      .max(500)
+      .optional(),
     removeIssueIds: z.array(z.string().trim().min(1)).max(500).optional(),
-    deliverables: z.array(scopeBaselineDeliverableSnapshotSchema).max(500).optional(),
+    deliverables: z
+      .array(scopeBaselineDeliverableSnapshotSchema)
+      .max(500)
+      .optional(),
     exclusions: z.array(z.string().trim().min(1).max(2000)).max(500).optional(),
-    assumptions: z.array(z.string().trim().min(1).max(2000)).max(500).optional(),
+    assumptions: z
+      .array(z.string().trim().min(1).max(2000))
+      .max(500)
+      .optional(),
     quoteId: z.string().trim().min(1).nullable().optional(),
     linkChangeOrderApproval: z.boolean().optional(),
   })

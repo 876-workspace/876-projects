@@ -1,8 +1,8 @@
 import { sha256Hex } from './kernel/hash.js'
 
 /**
- * Verbatim copy of `plans/client-delivery/guidance/triage.md` (1622 bytes).
- * Do not edit directly; update only by copying `plans/client-delivery/guidance/triage.md` verbatim.
+ * Client request triage prompt (1622 bytes). Its checksum is pinned by tests
+ * and stored with persisted guidance, so any edit is a deliberate revision.
  */
 export const TRIAGE_GUIDANCE_PROMPT = [
   '# Client request triage',
@@ -26,8 +26,8 @@ export const TRIAGE_GUIDANCE_PROMPT = [
 ].join('\n')
 
 /**
- * Verbatim copy of `plans/client-delivery/guidance/estimator.md` (1211 bytes).
- * Do not edit directly; update only by copying `plans/client-delivery/guidance/estimator.md` verbatim.
+ * Change order impact prompt (1211 bytes). Its checksum is pinned by tests
+ * and stored with persisted guidance, so any edit is a deliberate revision.
  */
 export const ESTIMATOR_GUIDANCE_PROMPT = [
   '# Change order impact draft',
@@ -50,12 +50,6 @@ export const ESTIMATOR_GUIDANCE_PROMPT = [
   '',
 ].join('\n')
 
-export const TRIAGE_GUIDANCE_SOURCE_PATH =
-  'plans/client-delivery/guidance/triage.md' as const
-
-export const ESTIMATOR_GUIDANCE_SOURCE_PATH =
-  'plans/client-delivery/guidance/estimator.md' as const
-
 export type GuidanceChecksum = `sha256:${string}`
 
 export function computeGuidanceChecksum(prompt: string): GuidanceChecksum {
@@ -76,7 +70,8 @@ export type CustomersAiGuidanceMetadata = {
   name: string
   description: string
   kind: 'guide'
-  sourcePath: string
+  /** Built-in prompts have no repository source file. */
+  sourcePath: null
   checksum: GuidanceChecksum
   byteLength: number
   prompt: string
@@ -89,7 +84,7 @@ export const TRIAGE_GUIDANCE_METADATA: CustomersAiGuidanceMetadata = {
   description:
     'Assess one client request against the engagement baseline, agreement summary, and warranty window to recommend classification and disposition without making decisions.',
   kind: 'guide',
-  sourcePath: TRIAGE_GUIDANCE_SOURCE_PATH,
+  sourcePath: null,
   checksum: TRIAGE_GUIDANCE_CHECKSUM,
   byteLength: Buffer.byteLength(TRIAGE_GUIDANCE_PROMPT, 'utf8'),
   prompt: TRIAGE_GUIDANCE_PROMPT,
@@ -102,7 +97,7 @@ export const ESTIMATOR_GUIDANCE_METADATA: CustomersAiGuidanceMetadata = {
   description:
     'Draft non-monetary scope, schedule, effort, risk, client-dependency, and open-question impact for a proposed change order against the latest approved scope baseline.',
   kind: 'guide',
-  sourcePath: ESTIMATOR_GUIDANCE_SOURCE_PATH,
+  sourcePath: null,
   checksum: ESTIMATOR_GUIDANCE_CHECKSUM,
   byteLength: Buffer.byteLength(ESTIMATOR_GUIDANCE_PROMPT, 'utf8'),
   prompt: ESTIMATOR_GUIDANCE_PROMPT,

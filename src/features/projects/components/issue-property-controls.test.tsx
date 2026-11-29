@@ -202,8 +202,8 @@ describe('IssueAssigneeControl', () => {
         revision={3}
         assigneeUserId={assigneeUserId}
         userLabels={{
-          usr_me: 'Raheem S',
-          mem_me: 'Raheem S',
+          usr_me: 'Alex S',
+          mem_me: 'Alex S',
           usr_ada: 'Ada L',
         }}
         currentUserId={currentUserId}
@@ -305,12 +305,7 @@ describe('IssueAssigneeControl', () => {
 describe('IssueLabelsControl', () => {
   it('loads tenant labels on open and sends the full label set', async () => {
     render(
-      <IssueLabelsControl
-        issueRef="PROJ-34"
-        revision={3}
-        labels={[]}
-        canEdit
-      />
+      <IssueLabelsControl issueRef="PROJ-34" revision={3} labels={[]} canEdit />
     )
 
     fireEvent.click(screen.getByRole('button', { name: 'Edit labels' }))
@@ -377,12 +372,7 @@ describe('IssueLabelsControl', () => {
       },
     })
     render(
-      <IssueLabelsControl
-        issueRef="PROJ-34"
-        revision={3}
-        labels={[]}
-        canEdit
-      />
+      <IssueLabelsControl issueRef="PROJ-34" revision={3} labels={[]} canEdit />
     )
 
     fireEvent.click(screen.getByRole('button', { name: 'Edit labels' }))

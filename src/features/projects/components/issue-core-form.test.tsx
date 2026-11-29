@@ -46,7 +46,7 @@ const project = { id: 'prj_1', name: 'Shop' } as Project
 const props = {
   projects: [project],
   workflowStates: [state],
-  members: [{ userId: 'user_1', label: 'Raheem' }],
+  members: [{ userId: 'user_1', label: 'Alex' }],
 }
 beforeEach(() => {
   vi.clearAllMocks()

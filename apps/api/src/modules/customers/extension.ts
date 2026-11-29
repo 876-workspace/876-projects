@@ -1,9 +1,18 @@
-import { createCustomersRouter, type CustomersRouterDependencies } from './customers.routes.js'
+import {
+  createCustomersRouter,
+  type CustomersRouterDependencies,
+} from './customers.routes.js'
 import type { CustomersRouterMount } from './kernel/host.js'
 
-export { createAgreementsService, type AgreementsService } from './agreements.service.js'
+export {
+  createAgreementsService,
+  type AgreementsService,
+} from './agreements.service.js'
 export { mountAgreementRoutes } from './agreements.routes.js'
-export { createDeliverablesService, type DeliverablesService } from './deliverables.service.js'
+export {
+  createDeliverablesService,
+  type DeliverablesService,
+} from './deliverables.service.js'
 export {
   hasUnacceptedDeliverables,
   listUnacceptedDeliverables,
@@ -211,7 +220,6 @@ export {
   type RequirementWorkItemTypeRecord,
 } from './requirement-seed.js'
 
-
 export {
   CLIENT_REQUEST_CLASSIFICATIONS,
   CLIENT_REQUEST_DISPOSITIONS,
@@ -368,10 +376,7 @@ export {
   type Phase03ApprovalSubjectType,
 } from './approvals.schemas.js'
 
-export {
-  serializeApproval,
-  type ApprovalDto,
-} from './approvals.serializers.js'
+export { serializeApproval, type ApprovalDto } from './approvals.serializers.js'
 
 export {
   createApprovalsService,
@@ -392,12 +397,10 @@ export {
   ESTIMATOR_GUIDANCE_CHECKSUM,
   ESTIMATOR_GUIDANCE_METADATA,
   ESTIMATOR_GUIDANCE_PROMPT,
-  ESTIMATOR_GUIDANCE_SOURCE_PATH,
   getCustomersAiGuidance,
   TRIAGE_GUIDANCE_CHECKSUM,
   TRIAGE_GUIDANCE_METADATA,
   TRIAGE_GUIDANCE_PROMPT,
-  TRIAGE_GUIDANCE_SOURCE_PATH,
   type CustomersAiGuidanceKey,
   type CustomersAiGuidanceMetadata,
   type GuidanceChecksum,
@@ -472,7 +475,10 @@ export {
   type InviteContactAccessInput,
   type UpdateContactAccessInput,
 } from './contact-access.schemas.js'
-export { serializeContactAccess, type ContactAccessDto } from './contact-access.serializers.js'
+export {
+  serializeContactAccess,
+  type ContactAccessDto,
+} from './contact-access.serializers.js'
 export {
   hasCapabilities,
   isLiveAccess,
@@ -482,7 +488,10 @@ export {
   resolveProjectAccess,
   type EngagementAccess,
 } from './contact-access.guard.js'
-export { createContactAccessService, type ContactAccessService } from './contact-access.service.js'
+export {
+  createContactAccessService,
+  type ContactAccessService,
+} from './contact-access.service.js'
 export { mountContactAccessRoutes } from './contact-access.routes.js'
 export {
   createContactSessionService,
@@ -506,9 +515,16 @@ export {
   type CustomersPortalDependencies,
 } from './contact-portal.routes.js'
 
-export { createDocumentRegisterService, type DocumentRegisterService } from './document-register.service.js'
+export {
+  createDocumentRegisterService,
+  type DocumentRegisterService,
+} from './document-register.service.js'
 export { mountDocumentRegisterRoutes } from './document-register.routes.js'
-export { createDocumentEntrySchema, updateDocumentEntrySchema, listDocumentEntriesSchema } from './document-register.schemas.js'
+export {
+  createDocumentEntrySchema,
+  updateDocumentEntrySchema,
+  listDocumentEntriesSchema,
+} from './document-register.schemas.js'
 
 export {
   HANDOVER_CHECKLIST_CATEGORIES,
@@ -608,7 +624,11 @@ export {
 } from './changelog.service.js'
 export { mountChangelogRoutes } from './changelog.routes.js'
 
-
-export function createCustomersApiRouter(deps: CustomersRouterDependencies): CustomersRouterMount {
-  return { module: 'customers', create: (helpers) => createCustomersRouter(helpers, deps) }
+export function createCustomersApiRouter(
+  deps: CustomersRouterDependencies
+): CustomersRouterMount {
+  return {
+    module: 'customers',
+    create: (helpers) => createCustomersRouter(helpers, deps),
+  }
 }

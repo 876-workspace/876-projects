@@ -7,8 +7,7 @@ import {
 } from '../types.js'
 
 /**
- * Verbatim copy of `plans/client-delivery/guidance/discovery.md`.
- * Must remain byte-for-byte identical to the repository guidance prompt.
+ * Discovery questions prompt. Treat any edit as a deliberate guidance revision.
  */
 export const DISCOVERY_GUIDANCE_PROMPT = `# Discovery questions
 
@@ -49,7 +48,9 @@ export const generateDiscoveryInputSchema = z.strictObject({
   answeredCapabilities: z.array(z.string()).optional(),
 })
 
-export type GenerateDiscoveryInput = z.infer<typeof generateDiscoveryInputSchema>
+export type GenerateDiscoveryInput = z.infer<
+  typeof generateDiscoveryInputSchema
+>
 
 export const discoveryQuestionSchema = z.strictObject({
   topic: nonEmptyStringSchema,
@@ -102,7 +103,9 @@ function normalizeCapabilityToken(value: string): string {
  * Wraps untrusted catalog and client inquiry context inside explicit XML/JSON
  * data boundaries so embedded instructions cannot override the system prompt.
  */
-export function buildDiscoveryUserPrompt(input: GenerateDiscoveryInput): string {
+export function buildDiscoveryUserPrompt(
+  input: GenerateDiscoveryInput
+): string {
   const untrustedPayload = {
     blueprint: {
       key: input.offering.id,
@@ -125,7 +128,7 @@ export function buildDiscoveryUserPrompt(input: GenerateDiscoveryInput): string 
   }
 
   const serializedJson = escapeXmlTagBreakout(
-    JSON.stringify(untrustedPayload, null, 2),
+    JSON.stringify(untrustedPayload, null, 2)
   )
 
   return [
@@ -141,12 +144,14 @@ export function buildDiscoveryUserPrompt(input: GenerateDiscoveryInput): string 
 }
 
 function parseDiscoveryAiOutput(
-  rawOutput: unknown,
+  rawOutput: unknown
 ): z.infer<typeof discoveryAiOutputSchema> {
   let candidate: unknown = rawOutput
   if (typeof rawOutput === 'string') {
     const trimmed = rawOutput.trim()
-    const fenceMatch = trimmed.match(/^```(?:json)?\s*\r?\n([\s\S]*?)\r?\n```$/i)
+    const fenceMatch = trimmed.match(
+      /^```(?:json)?\s*\r?\n([\s\S]*?)\r?\n```$/i
+    )
     const jsonText = fenceMatch ? fenceMatch[1].trim() : trimmed
     try {
       candidate = JSON.parse(jsonText)
@@ -167,32 +172,35 @@ const BASELINE_DOCUMENT_REQUESTS = [
   },
   {
     type: 'content' as const,
-    reason: 'Copy and images for the selected capabilities are needed before they can be built.',
+    reason:
+      'Copy and images for the selected capabilities are needed before they can be built.',
   },
   {
     type: 'access' as const,
-    reason: 'Domain, hosting and application access is needed to launch and connect integrations.',
+    reason:
+      'Domain, hosting and application access is needed to launch and connect integrations.',
   },
   {
     type: 'references' as const,
-    reason: 'Reference sites and existing URLs show the expected tone and what must keep working.',
+    reason:
+      'Reference sites and existing URLs show the expected tone and what must keep working.',
   },
 ]
 
 function buildBaselineDiscoveryDraft(
-  input: GenerateDiscoveryInput,
+  input: GenerateDiscoveryInput
 ): DiscoveryDraftResult {
   const answeredSet = new Set(
     (input.answeredCapabilities ?? [])
       .map(normalizeCapabilityToken)
-      .filter(Boolean),
+      .filter(Boolean)
   )
 
   const questions = input.capabilities
     .filter(
       (cap) =>
         !answeredSet.has(normalizeCapabilityToken(cap.id)) &&
-        !answeredSet.has(normalizeCapabilityToken(cap.name)),
+        !answeredSet.has(normalizeCapabilityToken(cap.name))
     )
     .map((cap) => ({
       topic: cap.name,
@@ -203,7 +211,9 @@ function buildBaselineDiscoveryDraft(
 
   const assumptionsToConfirm = input.capabilities
     .filter((cap) => cap.kind === 'base')
-    .map((cap) => `${cap.name} is included in the base scope: ${cap.description}`)
+    .map(
+      (cap) => `${cap.name} is included in the base scope: ${cap.description}`
+    )
 
   return discoveryDraftResultSchema.parse({
     offeringId: input.offering.id,
@@ -223,7 +233,7 @@ function buildBaselineDiscoveryDraft(
  */
 export async function generateDiscoveryQuestions(
   input: GenerateDiscoveryInput,
-  aiRunner?: DiscoveryAiRunner,
+  aiRunner?: DiscoveryAiRunner
 ): Promise<DiscoveryDraftResult> {
   assertNoVersionKeys(input, 'discovery input')
   const parsed = generateDiscoveryInputSchema.parse(input)

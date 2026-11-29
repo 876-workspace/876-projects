@@ -410,7 +410,7 @@ describe('GitHub signed inbound issue events', () => {
       pull_request: {
         number: 832,
         merged: true,
-        html_url: 'https://github.com/876-workspace/876/pull/832',
+        html_url: 'https://github.com/example-org/876/pull/832',
         merge_commit_sha: 'b'.repeat(40),
         head: { sha: 'a'.repeat(40) },
         body: 'Private PR description must not be retained',
@@ -456,7 +456,7 @@ describe('GitHub signed inbound issue events', () => {
       pull_request: {
         number: 832,
         merged: true,
-        html_url: 'https://github.com/876-workspace/876/pull/832',
+        html_url: 'https://github.com/example-org/876/pull/832',
         merge_commit_sha: 'b'.repeat(40),
         head: { sha: 'a'.repeat(40) },
       },
@@ -475,7 +475,7 @@ describe('GitHub signed inbound issue events', () => {
       {
         tenantId: 'tenant1',
         repositoryId: 'repo1',
-        fullName: '876-workspace/876',
+        fullName: 'example-org/876',
       },
     ])
     expect(
@@ -488,7 +488,7 @@ describe('GitHub signed inbound issue events', () => {
     expect(mocks.merge).toHaveBeenCalledWith(
       'tenant1',
       'repo1',
-      '876-workspace/876',
+      'example-org/876',
       payload
     )
     expect(mocks.snapshot).not.toHaveBeenCalled()
@@ -598,7 +598,7 @@ describe('GitHub signed inbound issue events', () => {
       pull_request: {
         number: 832,
         merged: true,
-        html_url: 'https://github.com/876-workspace/876/pull/832',
+        html_url: 'https://github.com/example-org/876/pull/832',
         merge_commit_sha: 'b'.repeat(40),
         head: { sha: 'a'.repeat(40) },
         base: { sha: 'c'.repeat(40) },
@@ -620,7 +620,7 @@ describe('GitHub signed inbound issue events', () => {
         repositoryId: 'repo1',
         installationId: '7',
         githubRepositoryId: '88',
-        fullName: '876-workspace/876',
+        fullName: 'example-org/876',
       },
     ])
     mocks.merge.mockResolvedValue({
@@ -663,7 +663,7 @@ describe('GitHub signed inbound issue events', () => {
           runId,
           baseRevision: 'c'.repeat(40),
           mergeRevision: 'b'.repeat(40),
-          pullRequestUrl: 'https://github.com/876-workspace/876/pull/832',
+          pullRequestUrl: 'https://github.com/example-org/876/pull/832',
           repositoryId: 'repo1',
           contracts: [],
         },
@@ -695,7 +695,7 @@ describe('GitHub signed inbound issue events', () => {
       pull_request: {
         number: 832,
         merged: true,
-        html_url: 'https://github.com/876-workspace/876/pull/832',
+        html_url: 'https://github.com/example-org/876/pull/832',
         merge_commit_sha: 'b'.repeat(40),
         head: { sha: 'a'.repeat(40) },
         base: { sha: 'c'.repeat(40), ref: 'main' },
@@ -717,7 +717,7 @@ describe('GitHub signed inbound issue events', () => {
         repositoryId: 'repo1',
         installationId: '7',
         githubRepositoryId: '88',
-        fullName: '876-workspace/876',
+        fullName: 'example-org/876',
       },
     ])
     mocks.merge.mockResolvedValue({
@@ -774,7 +774,7 @@ describe('GitHub signed inbound issue events', () => {
       pull_request: {
         number: 832,
         merged: true,
-        html_url: 'https://github.com/876-workspace/876/pull/832',
+        html_url: 'https://github.com/example-org/876/pull/832',
         merge_commit_sha: 'b'.repeat(40),
         head: { sha: 'a'.repeat(40) },
       },
@@ -795,7 +795,7 @@ describe('GitHub signed inbound issue events', () => {
         repositoryId: 'repo1',
         installationId: '7',
         githubRepositoryId: '88',
-        fullName: '876-workspace/876',
+        fullName: 'example-org/876',
       },
     ])
     mocks.merge.mockResolvedValue({
@@ -848,7 +848,7 @@ describe('GitHub signed inbound issue events', () => {
       pull_request: {
         number: 832,
         merged: true,
-        html_url: 'https://github.com/876-workspace/876/pull/832',
+        html_url: 'https://github.com/example-org/876/pull/832',
         merge_commit_sha: 'b'.repeat(40),
         head: { sha: 'a'.repeat(40) },
         base: { sha: 'c'.repeat(40) },
@@ -870,7 +870,7 @@ describe('GitHub signed inbound issue events', () => {
         repositoryId: 'repo1',
         installationId: '7',
         githubRepositoryId: '88',
-        fullName: '876-workspace/876',
+        fullName: 'example-org/876',
       },
     ])
     mocks.merge.mockResolvedValue({
@@ -900,7 +900,7 @@ describe('GitHub signed inbound issue events', () => {
       pull_request: {
         number: 832,
         merged: true,
-        html_url: 'https://github.com/876-workspace/876/pull/832',
+        html_url: 'https://github.com/example-org/876/pull/832',
         merge_commit_sha: 'b'.repeat(40),
         head: { sha: 'a'.repeat(40) },
         base: { sha: 'c'.repeat(40) },
@@ -922,14 +922,14 @@ describe('GitHub signed inbound issue events', () => {
         repositoryId: 'repo-stale',
         installationId: '7',
         githubRepositoryId: '88',
-        fullName: '876-workspace/renamed',
+        fullName: 'example-org/renamed',
       },
       {
         tenantId: 'tenant1',
         repositoryId: 'repo1',
         installationId: '7',
         githubRepositoryId: '88',
-        fullName: '876-workspace/876',
+        fullName: 'example-org/876',
       },
     ])
     mocks.merge.mockImplementation(async (tenantId: string) => {
@@ -962,7 +962,7 @@ describe('GitHub signed inbound issue events', () => {
         pull_request: {
           number: 832,
           merged: true,
-          html_url: 'https://github.com/876-workspace/876/pull/832',
+          html_url: 'https://github.com/example-org/876/pull/832',
           merge_commit_sha: 'b'.repeat(40),
           head: { sha: 'a'.repeat(40) },
           base: { sha: 'c'.repeat(40) },
@@ -984,7 +984,7 @@ describe('GitHub signed inbound issue events', () => {
           repositoryId: 'repo1',
           installationId: '7',
           githubRepositoryId: '88',
-          fullName: '876-workspace/876',
+          fullName: 'example-org/876',
         },
       ])
       mocks.merge.mockResolvedValue({

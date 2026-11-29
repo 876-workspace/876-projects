@@ -33,7 +33,7 @@ describe('docs.reference-generators (§3.1 formulas)', () => {
         },
         servers: [
           { url: 'http://localhost:4000' },
-          { url: 'https://api.876.dev' },
+          { url: 'https://api.example.org' },
         ],
         components: {
           securitySchemes: {
@@ -135,7 +135,9 @@ describe('docs.reference-generators (§3.1 formulas)', () => {
     const out = buildOpenApiFormula(snapshot)
 
     // Unlabelled localhost server is excluded; remote server is kept (D08).
-    expect(out.servers).toEqual([{ url: 'https://api.876.dev', local: false }])
+    expect(out.servers).toEqual([
+      { url: 'https://api.example.org', local: false },
+    ])
 
     // §3.1 #1 Resource object: `id` first, then alphabetical.
     expect(out.resourceObjects).toHaveLength(1)
@@ -178,7 +180,9 @@ describe('docs.reference-generators (§3.1 formulas)', () => {
       ['ts', 'request', 'aside'],
       ['json', 'response', 'aside'],
     ])
-    expect(op.codePanel[0]!.code).toContain('https://api.876.dev/v1/customers')
+    expect(op.codePanel[0]!.code).toContain(
+      'https://api.example.org/v1/customers'
+    )
     expect(op.codePanel[0]!.code).not.toContain('localhost')
 
     expectValidMarkdoc(out.bodyMarkdown)
@@ -221,7 +225,10 @@ describe('docs.reference-generators (§3.1 formulas)', () => {
             example: { id: 'cus_1', email: 'ada@example.com' },
           },
           errors: [
-            { code: 'customer/email_in_use', when: 'Email already registered.' },
+            {
+              code: 'customer/email_in_use',
+              when: 'Email already registered.',
+            },
           ],
           examples: [
             {
@@ -264,7 +271,9 @@ describe('docs.reference-generators (§3.1 formulas)', () => {
     expectValidMarkdoc(out.bodyMarkdown)
     expect(out.bodyMarkdown).toContain('{% method ')
     expect(out.bodyMarkdown).toContain('since="1.4.0"')
-    expect(out.bodyMarkdown).toContain('{% source path="sdk/src/resources/customers.ts"')
+    expect(out.bodyMarkdown).toContain(
+      '{% source path="sdk/src/resources/customers.ts"'
+    )
 
     // Collector-format TypeDoc projection (§3.1 #1 resource + #3 method)
     const collected = buildTypeDocCollectorFormula({
@@ -292,7 +301,8 @@ describe('docs.reference-generators (§3.1 formulas)', () => {
           methods: [
             {
               name: 'create',
-              signature: 'releases.create(input: CreateRelease): Promise<Release>',
+              signature:
+                'releases.create(input: CreateRelease): Promise<Release>',
               parameters: [
                 {
                   name: 'input',
@@ -302,7 +312,10 @@ describe('docs.reference-generators (§3.1 formulas)', () => {
                   description: 'Release input.',
                 },
               ],
-              returns: { type: 'Promise<Release>', description: 'Created release.' },
+              returns: {
+                type: 'Promise<Release>',
+                description: 'Created release.',
+              },
               source: 'sdk/src/resources/releases.ts',
             },
           ],
@@ -379,7 +392,9 @@ describe('docs.reference-generators (§3.1 formulas)', () => {
       { field: 'customer', target: 'Customer', onDelete: 'Restrict' },
     ])
     expect(model.indexes).toEqual(['id(id)', 'unique(tenantId, number)'])
-    expect(model.constraints).toContain('customer -> Customer (onDelete: Restrict)')
+    expect(model.constraints).toContain(
+      'customer -> Customer (onDelete: Restrict)'
+    )
     expect(model.source).toEqual({
       path: 'apps/api/prisma/schema/billing.prisma',
       symbol: 'Invoice',
@@ -390,7 +405,9 @@ describe('docs.reference-generators (§3.1 formulas)', () => {
 
     expectValidMarkdoc(out.bodyMarkdown)
     expect(out.bodyMarkdown).toContain('{% entity name="Invoice"')
-    expect(out.bodyMarkdown).toContain('{% source path="apps/api/prisma/schema/billing.prisma"')
+    expect(out.bodyMarkdown).toContain(
+      '{% source path="apps/api/prisma/schema/billing.prisma"'
+    )
 
     // Direct schema snapshot with PII, secret, dataHandling
     const rich = buildSchemaFormula({
@@ -402,7 +419,13 @@ describe('docs.reference-generators (§3.1 formulas)', () => {
           description: 'Hashed credentials.',
           dataHandling: 'Stores SHA-256 hash only; raw key is never persisted.',
           fields: [
-            { name: 'secretHash', type: 'string', required: true, secret: true, default: 'should-be-masked' },
+            {
+              name: 'secretHash',
+              type: 'string',
+              required: true,
+              secret: true,
+              default: 'should-be-masked',
+            },
             { name: 'id', type: 'string', required: true },
           ],
         },
@@ -466,9 +489,15 @@ describe('docs.reference-generators (§3.1 formulas)', () => {
     ])
 
     expectValidMarkdoc(out.bodyMarkdown)
-    expect(out.bodyMarkdown).toContain('{% errors title="Error codes" searchable=true %}')
-    expect(out.bodyMarkdown).toContain('{% error code="rate_limit/exceeded" status=429 retryable=true')
-    expect(out.bodyMarkdown).toContain('{% source path="apps/api/src/http/rate-limit.ts"')
+    expect(out.bodyMarkdown).toContain(
+      '{% errors title="Error codes" searchable=true %}'
+    )
+    expect(out.bodyMarkdown).toContain(
+      '{% error code="rate_limit/exceeded" status=429 retryable=true'
+    )
+    expect(out.bodyMarkdown).toContain(
+      '{% source path="apps/api/src/http/rate-limit.ts"'
+    )
   })
 
   it('emits §3.1 #6 MCP tool and registry operation fields matching mcp/src/operations contracts', () => {
@@ -500,8 +529,11 @@ describe('docs.reference-generators (§3.1 formulas)', () => {
               id: { type: 'string', description: 'Mutated record id.' },
             },
           },
-          sequencing: 'Call projects_describe first when unsure of input fields.',
-          sideEffects: ['Persists changes in Projects API and records audit activity.'],
+          sequencing:
+            'Call projects_describe first when unsure of input fields.',
+          sideEffects: [
+            'Persists changes in Projects API and records audit activity.',
+          ],
         },
       ],
       operations: [
@@ -569,9 +601,25 @@ describe('docs.reference-generators (§3.1 formulas)', () => {
           name: 'docs check',
           description: 'Validate local docs changes.',
           usage: 'eight76 docs check [paths...]',
-          args: [{ name: 'paths', type: 'string[]', required: false, description: 'Changed file paths.' }],
-          options: [{ name: '--strict', type: 'boolean', default: false, description: 'Fail on warnings.' }],
-          env: [{ name: 'EIGHT76_API_URL', description: 'Projects API base URL.' }],
+          args: [
+            {
+              name: 'paths',
+              type: 'string[]',
+              required: false,
+              description: 'Changed file paths.',
+            },
+          ],
+          options: [
+            {
+              name: '--strict',
+              type: 'boolean',
+              default: false,
+              description: 'Fail on warnings.',
+            },
+          ],
+          env: [
+            { name: 'EIGHT76_API_URL', description: 'Projects API base URL.' },
+          ],
           exitCodes: [
             { code: 0, meaning: 'All checks passed.' },
             { code: 1, meaning: 'Validation errors found.' },
@@ -611,12 +659,19 @@ describe('docs.reference-generators (§3.1 formulas)', () => {
       openapi: {
         title: 'Demo',
         operations: [
-          { operationId: 'ping', method: 'get', path: '/ping', summary: 'Ping' },
+          {
+            operationId: 'ping',
+            method: 'get',
+            path: '/ping',
+            summary: 'Ping',
+          },
         ],
       },
       typedoc: {
         package: '@876/demo',
-        symbols: [{ name: 'ping', kind: 'function', signature: 'ping(): void' }],
+        symbols: [
+          { name: 'ping', kind: 'function', signature: 'ping(): void' },
+        ],
       },
       cli: {
         bin: 'eight76',
@@ -632,15 +687,27 @@ describe('docs.reference-generators (§3.1 formulas)', () => {
       },
       schema: {
         models: [
-          { name: 'Item', fields: [{ name: 'id', type: 'string', required: true }] },
+          {
+            name: 'Item',
+            fields: [{ name: 'id', type: 'string', required: true }],
+          },
         ],
       },
       'job-registry': {
-        jobs: [{ name: 'cleanup', schedule: '0 * * * *', description: 'Clean temp files.' }],
+        jobs: [
+          {
+            name: 'cleanup',
+            schedule: '0 * * * *',
+            description: 'Clean temp files.',
+          },
+        ],
       },
       storybook: {
         components: [
-          { name: 'Button', stories: [{ name: 'primary', description: 'Primary button.' }] },
+          {
+            name: 'Button',
+            stories: [{ name: 'primary', description: 'Primary button.' }],
+          },
         ],
       },
     }

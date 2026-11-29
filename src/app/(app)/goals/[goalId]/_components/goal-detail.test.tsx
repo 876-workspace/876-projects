@@ -74,7 +74,7 @@ describe('GoalDetailView', () => {
         events={events}
         fields={[]}
         fieldValues={[]}
-        ownerLabels={{ 'user-1': 'Raheem' }}
+        ownerLabels={{ 'user-1': 'Alex' }}
       />
     )
 
@@ -88,7 +88,10 @@ describe('GoalDetailView', () => {
   it('renders the goal summary below the title when present', () => {
     render(
       <GoalDetailView
-        goal={{ ...goal, summary: 'All launch blockers resolved and verified.' }}
+        goal={{
+          ...goal,
+          summary: 'All launch blockers resolved and verified.',
+        }}
         projectName="Acme"
         projectKey="ACME"
         summary={summary}
@@ -97,7 +100,7 @@ describe('GoalDetailView', () => {
         events={events}
         fields={[]}
         fieldValues={[]}
-        ownerLabels={{ 'user-1': 'Raheem' }}
+        ownerLabels={{ 'user-1': 'Alex' }}
       />
     )
 
@@ -140,11 +143,11 @@ describe('GoalDetailView', () => {
         events={events}
         fields={[]}
         fieldValues={[]}
-        ownerLabels={{ 'user-1': 'Raheem' }}
+        ownerLabels={{ 'user-1': 'Alex' }}
       />
     )
 
-    expect(screen.getAllByText('Raheem')).toHaveLength(2)
+    expect(screen.getAllByText('Alex')).toHaveLength(2)
     expect(screen.getByText('status changed')).toBeInTheDocument()
     expect(screen.getByText(/open → completed/)).toBeInTheDocument()
   })
@@ -157,13 +160,19 @@ describe('GoalDetailView', () => {
         projectKey="ACME"
         summary={{
           ...summary,
-          childGoals: [{
-            id: 'goal-child',
-            key: 'child',
-            name: 'Billing readiness',
-            status: 'open',
-            progress: { issueCount: 2, completedIssueCount: 1, progressPercent: 50 },
-          }],
+          childGoals: [
+            {
+              id: 'goal-child',
+              key: 'child',
+              name: 'Billing readiness',
+              status: 'open',
+              progress: {
+                issueCount: 2,
+                completedIssueCount: 1,
+                progressPercent: 50,
+              },
+            },
+          ],
         }}
         issues={issues}
         planning={planning}
@@ -174,10 +183,14 @@ describe('GoalDetailView', () => {
       />
     )
 
-    expect(screen.getByRole('link', { name: 'Billing readiness' })).toHaveAttribute('href', '/goals/goal-child')
+    expect(
+      screen.getByRole('link', { name: 'Billing readiness' })
+    ).toHaveAttribute('href', '/goals/goal-child')
     expect(screen.getByText('1 of 2 issues complete · 50%')).toBeInTheDocument()
     expect(screen.getByText('1 of 4 issues complete · 25%')).toBeInTheDocument()
-    expect(screen.getByRole('heading', { name: 'Issues (2)' })).toBeInTheDocument()
+    expect(
+      screen.getByRole('heading', { name: 'Issues (2)' })
+    ).toBeInTheDocument()
   })
 
   it('renders an empty activity state and the details rail', () => {

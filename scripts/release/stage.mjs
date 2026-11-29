@@ -3,7 +3,7 @@
  * Stages one immutable Projects release directory from a tag.
  *
  *   node scripts/release/stage.mjs --tag v1.2.3 --out <releases-dir> \
- *     [--source .] [--branch origin/main] [--repository 876-workspace/876-projects] \
+ *     --repository <owner>/<repo> [--source .] [--branch origin/main] \
  *     [--provider ./projects-provider-876-0.1.0.tgz --provider-package @876/projects-provider-876 \
  *      --provider-version 0.1.0 --provider-sha256 <64 hex>] [--dry-run]
  *
@@ -59,11 +59,12 @@ try {
 } catch (error) {
   fail(error.message)
 }
-if (!args.tag || !args.out) fail('--tag and --out are required.')
+if (!args.tag || !args.out || !args.repository)
+  fail('--tag, --out and --repository are required.')
 
 const source = resolve(args.source ?? '.')
 const branch = args.branch ?? 'origin/main'
-const repository = args.repository ?? '876-workspace/876-projects'
+const repository = args.repository
 
 let commit, pin
 try {

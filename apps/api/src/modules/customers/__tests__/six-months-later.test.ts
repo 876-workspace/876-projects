@@ -310,7 +310,7 @@ describe('Phase 03 MVP E2E: six-months-later scenario & invariants', () => {
   })
 
   it('matches triage.md and estimator.md guidance texts verbatim', () => {
-    // SHA-256 of 876:plans/client-delivery/guidance/{triage,estimator}.md at migration.
+    // SHA-256 of the triage and estimator prompts as migrated.
     expect(computeGuidanceChecksum(TRIAGE_GUIDANCE_PROMPT)).toBe(
       'sha256:6b8f45dceebb3e025b13dcdef0bea7b20849d11a21529e74fb9cf9df3cd42b1e'
     )

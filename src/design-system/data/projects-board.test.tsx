@@ -35,11 +35,11 @@ describe('ProjectsBoardCard', () => {
       <ProjectsBoardCard
         issue={makeIssue()}
         issuesHref="/issues"
-        assigneeLabels={{ usr_1: 'Raheem S' }}
+        assigneeLabels={{ usr_1: 'Alex S' }}
       />
     )
 
-    expect(markup).toContain('Raheem S')
+    expect(markup).toContain('Alex S')
   })
 
   it('labels numeric and date properties for screen readers', () => {

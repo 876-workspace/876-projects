@@ -1,8 +1,8 @@
 /**
- * Every user-visible string of the gateway tools. The text is
- * plans/mcp-tool-surface/guidance/agent-text.md §5 and §5.1 verbatim, as
- * functions with typed placeholders. Nothing else in the gateway writes
- * agent-facing text; text the guidance does not give is `TODO(guidance)`.
+ * Every user-visible string of the gateway tools, as functions with typed
+ * placeholders. The wording follows the reviewed agent-text guidance verbatim.
+ * Nothing else in the gateway writes agent-facing text; text the guidance does
+ * not give is `TODO(guidance)`.
  */
 
 export type OperationKind =
