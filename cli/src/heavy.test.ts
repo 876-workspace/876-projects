@@ -837,6 +837,97 @@ describe('operation lease', () => {
   })
 })
 
+describe('heavy queued status polling', () => {
+  const queuedArgs = ['--class', 'build', '--key', 'agent-tools-main:build', '--max-wait', '30s', '--', 'pnpm', 'agent-tools:build']
+  const transportError = (message: string, code = 'timeout') => Object.assign(new Error(message), { code })
+
+  it('retries a timed-out status call while queued and runs once admitted', async () => {
+    vi.useFakeTimers()
+    let polls = 0
+    const call = vi.fn(async (method: string, _p?: unknown, timeoutMs?: number) => {
+      if (method === 'heavy.enqueue') return { id: 'job', state: 'queued', reason: 'behind cli:test' }
+      if (method === 'heavy.status') {
+        polls++
+        expect(timeoutMs).toBe(10_000)
+        if (polls <= 3) throw transportError('heavy.status timed out')
+        return { id: 'job', state: 'admitted' }
+      }
+      if (method === 'heavy.started') return { accepted: true }
+      return {}
+    })
+    const out = { log: vi.fn() }
+    const run = vi.fn(async () => 0)
+    const result = commandHeavy(env, out, queuedArgs, { client: { call } as unknown as DaemonClient, run })
+    await vi.waitFor(() => expect(call).toHaveBeenCalledWith('heavy.enqueue', expect.anything(), 15000))
+    await vi.advanceTimersByTimeAsync(10_000)
+    expect(await result).toBe(0)
+    expect(polls).toBe(4)
+    expect(run).toHaveBeenCalledOnce()
+    expect(out.log).toHaveBeenCalledWith('Admitted agent-tools-main:build')
+    expect(out.log.mock.calls.some(([line]) => String(line).startsWith('Heavy work stopped'))).toBe(false)
+  })
+
+  it('ends a queued command at --max-wait naming the cause and the command not run when status keeps failing', async () => {
+    vi.useFakeTimers()
+    const call = vi.fn(async (method: string) => {
+      if (method === 'heavy.enqueue') return { id: 'job', state: 'queued', reason: 'behind cli:test' }
+      if (method === 'heavy.status') throw transportError('heavy.status timed out')
+      return {}
+    })
+    const out = { log: vi.fn() }
+    const run = vi.fn(async () => 0)
+    const result = commandHeavy(env, out, queuedArgs, { client: { call } as unknown as DaemonClient, run })
+    await vi.waitFor(() => expect(call).toHaveBeenCalledWith('heavy.enqueue', expect.anything(), 15000))
+    await vi.advanceTimersByTimeAsync(29_000)
+    expect(call.mock.calls.filter(([m]) => m === 'heavy.status').length).toBeGreaterThan(3)
+    await vi.advanceTimersByTimeAsync(2_000)
+    expect(await result).toBe(75)
+    expect(run).not.toHaveBeenCalled()
+    const message = out.log.mock.calls.map(([line]) => String(line)).find((line) => line.startsWith('Heavy work stopped'))
+    expect(message).toContain('--max-wait elapsed')
+    expect(message).toContain('heavy.status timed out')
+    expect(message).toContain('not run: pnpm agent-tools:build')
+    expect(call).toHaveBeenCalledWith('heavy.finish', { id: 'job', expired: true })
+  })
+
+  it('still ends a queued command at --max-wait when status answers queued', async () => {
+    vi.useFakeTimers()
+    const call = vi.fn(async (method: string) => {
+      if (method === 'heavy.enqueue') return { id: 'job', state: 'queued', reason: 'behind cli:test' }
+      if (method === 'heavy.status') return { id: 'job', state: 'queued', reason: 'behind cli:test' }
+      return {}
+    })
+    const out = { log: vi.fn() }
+    const run = vi.fn(async () => 0)
+    const stderr = vi.fn()
+    const result = commandHeavy(env, out, queuedArgs, { client: { call } as unknown as DaemonClient, run, stderr })
+    await vi.waitFor(() => expect(call).toHaveBeenCalledWith('heavy.enqueue', expect.anything(), 15000))
+    await vi.advanceTimersByTimeAsync(31_000)
+    expect(await result).toBe(75)
+    expect(run).not.toHaveBeenCalled()
+  })
+
+  it('stops at once on a definite daemon refusal and names the command not run', async () => {
+    vi.useFakeTimers()
+    const call = vi.fn(async (method: string) => {
+      if (method === 'heavy.enqueue') return { id: 'job', state: 'queued', reason: 'behind cli:test' }
+      if (method === 'heavy.status') throw transportError('unknown job', 'heavy/unknown-job')
+      return {}
+    })
+    const out = { log: vi.fn() }
+    const run = vi.fn(async () => 0)
+    const result = commandHeavy(env, out, queuedArgs, { client: { call } as unknown as DaemonClient, run })
+    await vi.waitFor(() => expect(call).toHaveBeenCalledWith('heavy.enqueue', expect.anything(), 15000))
+    await vi.advanceTimersByTimeAsync(1_000)
+    expect(await result).toBe(75)
+    expect(run).not.toHaveBeenCalled()
+    const message = out.log.mock.calls.map(([line]) => String(line)).find((line) => line.startsWith('Heavy work stopped'))
+    expect(message).toContain('refused the queue status check')
+    expect(message).toContain('unknown job')
+    expect(message).toContain('not run: pnpm agent-tools:build')
+  })
+})
+
 describe('heavy --verify', () => {
   const sampleFp = (fingerprint = 'f'.repeat(64)): VerificationFingerprintResult => ({
     fingerprint,

@@ -67,6 +67,17 @@ export type VerifyKind = (typeof VERIFY_KINDS)[number]
 export type VerifyLevel = (typeof VERIFY_LEVELS)[number]
 export const MAX_VERIFY_OUTPUT_BYTES = 65_536
 const ANSI_ESCAPE_PATTERN = /\x1B(?:[@-Z\\-_]|\[[0-?]*[ -/]*[@-~]|\][^\x07\x1B]*(?:\x07|\x1B\\))/g
+const QUEUE_STATUS_TIMEOUT_MS = 10_000
+const QUEUE_STATUS_BACKOFF_MS = 500
+const QUEUE_STATUS_BACKOFF_MAX_MS = 5_000
+const TRANSPORT_CODES = new Set(['timeout', 'closed', 'socket', 'ECONNREFUSED', 'ECONNRESET', 'ENOENT', 'EPIPE', 'EAGAIN'])
+
+/** A timed-out or dropped status call says nothing about the queued job; only a daemon answer is definite. */
+function isTransientStatusError(error: unknown): boolean {
+  const code = (error as { code?: unknown } | null)?.code
+  return typeof code !== 'string' || TRANSPORT_CODES.has(code)
+}
+
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
 
 export type VerifyOutputCapture = {
@@ -1048,13 +1059,30 @@ export async function commandHeavy(env: HostEnvironment, out: CliOutput, args: s
       }
     }
     const deadline = waitStartedAt + parsed.maxWaitMs
+    let statusFailures = 0
+    let lastStatusError: string | undefined
     while (status.state === 'queued' && Date.now() < deadline) {
-      await waitForHeavyStep(
-        Math.min(status.shared ? 200 : 1000, Math.max(1, deadline - Date.now())),
-        status.holder,
-        holderAlive
+      const step = statusFailures
+        ? Math.min(QUEUE_STATUS_BACKOFF_MS * 2 ** (statusFailures - 1), QUEUE_STATUS_BACKOFF_MAX_MS)
+        : status.shared ? 200 : 1000
+      await waitForHeavyStep(Math.min(step, Math.max(1, deadline - Date.now())), status.holder, holderAlive)
+      try {
+        status = await client.call('heavy.status', { id }, QUEUE_STATUS_TIMEOUT_MS)
+        statusFailures = 0
+        lastStatusError = undefined
+      } catch (error) {
+        const message = error instanceof Error ? error.message : String(error)
+        if (!isTransientStatusError(error)) {
+          throw new Error(`the daemon refused the queue status check for ${parsed.key} (${message}); not run: ${parsed.command.join(' ')}`)
+        }
+        statusFailures++
+        lastStatusError = message
+      }
+    }
+    if (lastStatusError && status.state === 'queued') {
+      throw new Error(
+        `--max-wait elapsed while ${parsed.key} was queued and the daemon status check kept failing (${lastStatusError}); not run: ${parsed.command.join(' ')}`
       )
-      status = await client.call('heavy.status', { id })
     }
 
     if (

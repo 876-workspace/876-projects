@@ -5,6 +5,7 @@ import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import type { HostEnvironment } from '../env.js'
+import type { DaemonClient } from '@876/projects/agent-daemon'
 import type { DaemonApi } from './api.js'
 import {
   commandCancel,
@@ -130,6 +131,25 @@ describe('daemon commands', () => {
     expect(lines[0]).toMatch(/^timeout after \d+s; children still running: 1$/)
     await commandCancel(host(), out, ['agex_slow'])
     await commandWait(host(), out, ['agex_slow', '--timeout', '5000'])
+  })
+
+  it('keeps waiting through failed events.next calls and still honours --timeout', async () => {
+    let calls = 0
+    const client = {
+      call: vi.fn(async (method: string) => {
+        if (method === 'events.next') {
+          calls++
+          if (calls <= 2) throw new Error('events.next timed out')
+          return { event: null }
+        }
+        return { children: [] }
+      }),
+    } as unknown as DaemonClient
+    expect(
+      await commandWait(host(), out, ['agex_flaky', '--timeout', '1500'], { client, api: null, pollMs: 100 })
+    ).toBe(2)
+    expect(calls).toBeGreaterThan(2)
+    expect(lines.at(-1)).toMatch(/^timeout after \d+s/)
   })
 
   it('lists children of a parent', async () => {
