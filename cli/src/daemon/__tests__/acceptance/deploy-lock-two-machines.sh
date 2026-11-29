@@ -1,8 +1,8 @@
 #!/bin/sh
-# Row 9: a deploy from main while a deploy from claudebox holds the lock.
+# Row 9: a deploy from main while a deploy from worker-2 holds the lock.
 # The "deploy" is a harmless sleep: this tests the lock, not a deployment.
 #
-#   on claudebox:  deploy-lock-two-machines.sh holder
+#   on worker-2:  deploy-lock-two-machines.sh holder
 #   on main (while the holder runs, within HOLD_SECONDS):  deploy-lock-two-machines.sh waiter
 #   on main again after the holder has finished:           deploy-lock-two-machines.sh after
 #

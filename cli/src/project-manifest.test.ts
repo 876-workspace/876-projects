@@ -34,7 +34,7 @@ describe('project manifest (.876/project.json)', () => {
     fs.writeFileSync(
       manifestPath,
       JSON.stringify({
-        organization: 'org_fa2cfb0bce834ae6a6537830159e5f14',
+        organization: 'org_00000000000000000000000000000001',
         project: 'PROJ',
         profile: 'standard-development',
       }),
@@ -48,7 +48,7 @@ describe('project manifest (.876/project.json)', () => {
       path: manifestPath,
       repoRoot: repo,
       manifest: {
-        organization: 'org_fa2cfb0bce834ae6a6537830159e5f14',
+        organization: 'org_00000000000000000000000000000001',
         project: 'PROJ',
         profile: 'standard-development',
       },

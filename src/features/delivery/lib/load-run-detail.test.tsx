@@ -223,7 +223,7 @@ describe('standalone run detail', () => {
             executionId: null,
             kind: 'branch',
             label: 'Branch',
-            url: 'https://github.com/876-workspace/876/tree/feature/inventory',
+            url: 'https://github.com/example/example-repo/tree/feature/inventory',
             state: 'open',
           },
           {

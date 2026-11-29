@@ -297,7 +297,7 @@ describe('supervised launch updates', () => {
       runtimeStatus: 'exited',
       endReason: 'usage-limit',
       endClass: 'quota',
-      endNotice: `876-ended: quota account=agy2 bucket=claude window=weekly~ resets=2026-11-15T17:30Z run=run_1 machine=hz-agents\nevidence: quota reached Authorization: Bearer ${token}\nwork: worktree /work/feature (3 files changed), report not written. Resume: delegate again.`,
+      endNotice: `876-ended: quota account=agy2 bucket=claude window=weekly~ resets=2026-11-15T17:30Z run=run_1 machine=worker-2\nevidence: quota reached Authorization: Bearer ${token}\nwork: worktree /work/feature (3 files changed), report not written. Resume: delegate again.`,
     })
     const notice = notices().find((notice) => notice.kind === 'child.exited')
     expect(notice.summary).toContain(

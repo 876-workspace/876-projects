@@ -63,7 +63,10 @@ interface FakeAs {
 /** In-memory authorization server bound to a random 127.0.0.1 port. */
 function startFakeAs(): Promise<FakeAs> {
   const calls: FakeCall[] = []
-  let handler: (call: FakeCall) => { status: number; payload: unknown } = () => ({
+  let handler: (call: FakeCall) => {
+    status: number
+    payload: unknown
+  } = () => ({
     status: 404,
     payload: {},
   })
@@ -155,11 +158,16 @@ function serveAs(as: FakeAs, behavior: AsBehavior = {}) {
           (behavior.wellKnownStatus ?? 200) === 200 ? discoveryFor(as.url) : {},
       }
     if (call.method === 'POST' && call.path === '/token') {
-      if (call.body.get('grant_type') === 'urn:ietf:params:oauth:grant-type:device_code')
-        return behavior.poll?.(call) ?? {
-          status: 200,
-          payload: tokenPayload(behavior.tokens),
-        }
+      if (
+        call.body.get('grant_type') ===
+        'urn:ietf:params:oauth:grant-type:device_code'
+      )
+        return (
+          behavior.poll?.(call) ?? {
+            status: 200,
+            payload: tokenPayload(behavior.tokens),
+          }
+        )
       behavior.onToken?.(call)
       return { status: 200, payload: tokenPayload(behavior.tokens) }
     }
@@ -242,7 +250,11 @@ describe('authorization server discovery', () => {
 })
 
 describe('browser PKCE connect', () => {
-  const browserConnect = async (as: FakeAs, dir: string, optionsResidents: ConnectOptions = {}) => {
+  const browserConnect = async (
+    as: FakeAs,
+    dir: string,
+    optionsResidents: ConnectOptions = {}
+  ) => {
     const { logs, io } = ioFor(dir)
     let resolveOpen!: (url: string) => void
     const opened = new Promise<string>((resolve) => {
@@ -334,7 +346,8 @@ describe('browser PKCE connect', () => {
         ]
       ).toBeDefined()
       expect(
-        JSON.parse(readFileSync(join(dir, '.claude', 'settings.json'), 'utf8')).hooks
+        JSON.parse(readFileSync(join(dir, '.claude', 'settings.json'), 'utf8'))
+          .hooks
       ).toBeDefined()
     } finally {
       await as.close()
@@ -352,11 +365,13 @@ describe('browser PKCE connect', () => {
       )
       expect(await pending).toBe(1)
       expect(logs.join('\n')).toMatch(/state mismatch/)
+      expect(existsSync(join(dir, '.config', '876', 'credentials.json'))).toBe(
+        false
+      )
       expect(
-        existsSync(join(dir, '.config', '876', 'credentials.json'))
-      ).toBe(false)
-      expect(
-        as.calls.filter((call) => call.path === '/token' && call.method === 'POST')
+        as.calls.filter(
+          (call) => call.path === '/token' && call.method === 'POST'
+        )
       ).toHaveLength(0)
     } finally {
       await as.close()
@@ -393,12 +408,23 @@ describe('browser PKCE connect', () => {
       )
       expect(code).toBe(1)
       expect(logs.join('\n')).toMatch(/eight76 login --org/)
-      expect(
-        existsSync(join(dir, '.config', '876', 'credentials.json'))
-      ).toBe(false)
+      expect(existsSync(join(dir, '.config', '876', 'credentials.json'))).toBe(
+        false
+      )
     } finally {
       await as.close()
     }
+  })
+
+  it('requires a configured issuer before starting discovery', async () => {
+    const dir = home()
+    const { logs, io } = ioFor(dir)
+    const fetch = vi.fn()
+    expect(await commandConnect([], envFor(dir), io, { fetch })).toBe(1)
+    expect(fetch).not.toHaveBeenCalled()
+    expect(logs.join('\n')).toMatch(
+      /Connect requires an issuer URL.*eight76 login/
+    )
   })
 })
 
@@ -665,9 +691,7 @@ describe('token refresh', () => {
       expect(await readConnectAccessToken(dir)).toMatchObject({
         accessToken: 'at_live',
       })
-      expect(
-        as.calls.filter((call) => call.path === '/token')
-      ).toHaveLength(0)
+      expect(as.calls.filter((call) => call.path === '/token')).toHaveLength(0)
     } finally {
       await as.close()
     }
@@ -776,9 +800,7 @@ describe('doctor', () => {
       // refresh heals it at use time.
       const fakeNow = () => epoch + 3600
       const after = await runDoctor(envFor(dir), fetch, fakeNow)
-      const tokensCheck = after.find(
-        (check) => check.name === 'connect tokens'
-      )
+      const tokensCheck = after.find((check) => check.name === 'connect tokens')
       expect(tokensCheck?.detail).toMatch(/refreshable/)
       expect(tokensCheck?.ok).toBe(true)
     } finally {

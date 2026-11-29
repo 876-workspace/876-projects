@@ -17,7 +17,7 @@ vi.mock('../../tenants/index.js', () => tenantsMod)
 vi.mock('../../projects/index.js', () => projectsMod)
 vi.mock('../client-grants.repository.js', () => grantsRepo)
 
-const { requirePortalGrant } = await import('../portal-auth.js')
+const { requireContactPortalAccess, requirePortalGrant } = await import('../portal-auth.js')
 
 const tenant = { id: 'ten_alpha' }
 const project = { id: 'prj_alpha' }
@@ -224,5 +224,64 @@ describe('requirePortalGrant', () => {
     )
     expect(next).not.toHaveBeenCalled()
     expect(res.status).toHaveBeenCalledWith(404)
+  })
+})
+
+describe('contact project portal', () => {
+  const contact = { contactId: 'con_contact', billingCustomerId: 'cus_contact', capabilities: new Set(['view']) }
+  const resolve = vi.fn()
+  const guard = requireContactPortalAccess(resolve, 'usr_portal_author')
+
+  it('uses the resolved contact and configured author even with an acting-user header', async () => {
+    resolve.mockResolvedValue(contact)
+    const req = mockReq({
+      'x-876-service-token': 'scoped-test-token',
+      'x-contact-session': 'contact-session',
+      'x-user-id': 'usr_impersonator',
+    })
+    const res = mockRes()
+    const next = vi.fn()
+
+    await guard(req as never, res as never, next)
+
+    expect(next).toHaveBeenCalledOnce()
+    expect(resolve).toHaveBeenCalledWith(req, {
+      organizationId: 'org_alpha',
+      tenantId: tenant.id,
+      projectId: project.id,
+    })
+    expect(res.locals.portal).toMatchObject({ contact, portalUserId: 'usr_portal_author' })
+    expect(grantsRepo.resolveActiveGrant).not.toHaveBeenCalled()
+  })
+
+  it('conceals a missing or revoked contact grant without falling back to the user grant', async () => {
+    resolve.mockResolvedValue(null)
+    const req = mockReq({
+      'x-876-service-token': 'scoped-test-token',
+      'x-user-id': 'usr_client',
+    })
+    const res = mockRes()
+    const next = vi.fn()
+
+    await guard(req as never, res as never, next)
+
+    expect(next).not.toHaveBeenCalled()
+    expect(res.status).toHaveBeenCalledWith(404)
+    expect(grantsRepo.resolveActiveGrant).not.toHaveBeenCalled()
+  })
+
+  it.each([
+    [undefined, 401],
+    ['scoped-other-token', 403],
+  ])('rejects credentials without platform management scope before resolving access', async (token, status) => {
+    const req = mockReq(token ? { 'x-876-service-token': token } : {})
+    const res = mockRes()
+    const next = vi.fn()
+
+    await guard(req as never, res as never, next)
+
+    expect(res.status).toHaveBeenCalledWith(status)
+    expect(resolve).not.toHaveBeenCalled()
+    expect(next).not.toHaveBeenCalled()
   })
 })

@@ -1,10 +1,16 @@
 import { generateId as generateCoreId } from '@876/projects/shared/core/lib/id/index'
 import { createHash } from 'node:crypto'
 import { z } from 'zod'
-import type { BillingProvider } from '@876/projects/providers'
+import type {
+  BillingProvider,
+  ProjectInvoiceDraftEntries,
+} from '@876/projects/providers'
 import { generateId } from '../../platform/ids.js'
 import { localSuccess, localFailure } from '../local-result.js'
-import { localInvoiceRepository as repository } from './local.repository.js'
+import {
+  LocalInvoiceEntriesConflict,
+  localInvoiceRepository as repository,
+} from './local.repository.js'
 
 // Local billing keeps draft invoices only. Explicit minor-unit amounts avoid
 // inventing a catalog, tax engine, exchange rates or payment processing.
@@ -46,8 +52,12 @@ const inputSchema = z.object({
   taxBehavior: z.literal('EXCLUSIVE').default('EXCLUSIVE'),
 })
 
-const invoiceFetch: typeof fetch = async (url, init) => {
-  const parts = new URL(String(url)).pathname.split('/').map(decodeURIComponent)
+async function invoiceFetch(
+  url: string,
+  init: RequestInit,
+  draftEntries?: ProjectInvoiceDraftEntries
+) {
+  const parts = new URL(url).pathname.split('/').map(decodeURIComponent)
   const organizationId = parts[5] ?? '',
     id = parts[7]
   const fail = (code: string, status = 400) =>
@@ -148,19 +158,60 @@ const invoiceFetch: typeof fetch = async (url, init) => {
     lines,
   }
   const hash = createHash('sha256').update(JSON.stringify(input)).digest('hex')
-  const row = await repository.create(
-    organizationId,
-    key,
-    hash,
-    invoiceId,
-    data
+  try {
+    const row = draftEntries
+      ? await repository.createProjectDraft(
+          draftEntries,
+          organizationId,
+          key,
+          hash,
+          invoiceId,
+          data
+        )
+      : await repository.create(organizationId, key, hash, invoiceId, data)
+    return row.requestHash === hash
+      ? Response.json(localSuccess(row.data))
+      : fail('billing/idempotency-conflict', 409)
+  } catch (error) {
+    if (error instanceof LocalInvoiceEntriesConflict)
+      return fail('billing/project-entries-conflict', 409)
+    throw error
+  }
+}
+
+const base = (organizationId: string) =>
+  `http://projects.local/api/v1/integrations/organizations/${encodeURIComponent(organizationId)}/invoices`
+
+type CreateInvoice = ReturnType<
+  BillingProvider['createClient']
+>['invoices']['create']
+
+async function createInvoice(
+  organizationId: string,
+  params: Parameters<CreateInvoice>[1],
+  options: Parameters<CreateInvoice>[2],
+  entries?: ProjectInvoiceDraftEntries
+): ReturnType<CreateInvoice> {
+  const result = await invoiceFetch(
+    base(organizationId),
+    {
+      method: 'POST',
+      headers: { 'Idempotency-Key': options.idempotencyKey },
+      body: JSON.stringify(params),
+    },
+    entries
   )
-  return row.requestHash === hash
-    ? Response.json(localSuccess(row.data))
-    : fail('billing/idempotency-conflict', 409)
+  return (await result.json()) as Awaited<ReturnType<CreateInvoice>>
 }
 
 export const billingLocal: BillingProvider = {
+  capabilities: {
+    projections: false,
+    externalBilling: false,
+    projectInvoiceDrafts: true,
+  },
+  createProjectDraft: (entries, organizationId, params, options) =>
+    createInvoice(organizationId, params, options, entries),
   createSessionClient: () => ({
     projects: {
       list: async () =>
@@ -176,24 +227,18 @@ export const billingLocal: BillingProvider = {
     },
   }),
   createClient: () => {
-    const call = async (path: string, init: RequestInit) =>
-      (await (
-        await invoiceFetch(`http://projects.local${path}`, init)
-      ).json()) as never
-    const base = (organizationId: string) =>
-      `/api/v1/integrations/organizations/${encodeURIComponent(organizationId)}/invoices`
     return {
       invoices: {
-        create: (organizationId, params, options) =>
-          call(base(organizationId), {
-            method: 'POST',
-            headers: { 'Idempotency-Key': options.idempotencyKey },
-            body: JSON.stringify(params),
-          }),
-        retrieve: (organizationId, invoiceId) =>
-          call(`${base(organizationId)}/${encodeURIComponent(invoiceId)}`, {
-            method: 'GET',
-          }),
+        create: createInvoice,
+        retrieve: async (organizationId, invoiceId) =>
+          (await (
+            await invoiceFetch(
+              `${base(organizationId)}/${encodeURIComponent(invoiceId)}`,
+              {
+                method: 'GET',
+              }
+            )
+          ).json()) as never,
       },
     }
   },

@@ -68,6 +68,51 @@ function getOperatorClient() {
  * modules before runtime secrets exist.
  */
 export const projects = {
+  get agreements() {
+    return getServiceClient().agreements
+  },
+  get approvals() {
+    return getServiceClient().approvals
+  },
+  get scopeBaselines() {
+    return getServiceClient().scopeBaselines
+  },
+  get changeOrders() {
+    return getServiceClient().changeOrders
+  },
+  get changelog() {
+    return getServiceClient().changelog
+  },
+  get clientRequests() {
+    return getServiceClient().clientRequests
+  },
+  get contactAccess() {
+    return getServiceClient().contactAccess
+  },
+  get contactPortal() {
+    return getServiceClient().contactPortal
+  },
+  get customers() {
+    return getServiceClient().customers
+  },
+  get deliverables() {
+    return getServiceClient().deliverables
+  },
+  get deliveryLibrary() {
+    return getServiceClient().deliveryLibrary
+  },
+  get documentRegister() {
+    return getServiceClient().documentRegister
+  },
+  get engagements() {
+    return getServiceClient().engagements
+  },
+  get handover() {
+    return getServiceClient().handover
+  },
+  get renewals() {
+    return getServiceClient().renewals
+  },
   get agentSessions() {
     return getServiceClient().agentSessions
   },

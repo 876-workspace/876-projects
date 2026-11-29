@@ -1,6 +1,18 @@
 import type { DeliveryEvent } from '@876/projects/contracts'
 
 import * as eventRepository from './delivery.event-repository.js'
+
+export function listExecutionStageEvents(
+  ...args: Parameters<typeof eventRepository.listExecutionStageEvents>
+) {
+  return eventRepository.listExecutionStageEvents(...args)
+}
+
+export function countExecutionStageEvents(
+  ...args: Parameters<typeof eventRepository.countExecutionStageEvents>
+) {
+  return eventRepository.countExecutionStageEvents(...args)
+}
 import {
   resolveEnabledTenant,
   resolveRun,

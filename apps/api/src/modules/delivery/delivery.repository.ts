@@ -910,10 +910,7 @@ export async function isPlanCompleted(
   tenantId: string,
   planId: string
 ): Promise<boolean> {
-  const plan = await prisma.plan.findFirst({
-    where: { id: planId, tenantId },
-    select: { status: true },
-  })
+  const plan = await findPlanSummary(tenantId, planId)
   if (plan?.status === 'completed') return true
   const completedRun = await prisma.run.findFirst({
     where: { tenantId, planId, status: 'completed' },

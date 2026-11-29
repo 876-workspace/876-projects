@@ -1,8 +1,8 @@
 {
-  "provenance": "captured from ~/.cline/data/sessions, cline 3.0.68 store format v1; content redacted",
+  "provenance": "anonymized fixture matching cline 3.0.68 store format v1; content redacted",
   "session": {
     "version": 1,
-    "session_id": "1791581216631_ixxla",
+    "session_id": "1791581216631_fx001",
     "source": "cli",
     "pid": 632224,
     "started_at": "2026-10-09T21:26:56.760Z",
@@ -12,9 +12,9 @@
     "interactive": false,
     "provider": "cline",
     "model": "cline-free/mimo-v2.6-flash",
-    "cwd": "/root/projects/876",
-    "workspace_root": "/root/projects/876",
-    "team_name": "team-ieXXy",
+    "cwd": "/workspace/example-repo",
+    "workspace_root": "/workspace/example-repo",
+    "team_name": "team-fx001",
     "enable_tools": true,
     "enable_spawn": true,
     "enable_teams": true,
@@ -25,26 +25,26 @@
         "version": "3.0.68"
       },
       "git": {
-        "url": "https://github.com/876-workspace/876.git",
-        "branch": "feature/plan-workspace-live-view"
+        "url": "https://github.com/example/example-repo.git",
+        "branch": "feature/example-branch"
       },
       "checkpoint": {
         "latest": {
-          "ref": "6ec732eff173733819213e2ef61468ab3df5f884",
+          "ref": "0000000000000000000000000000000000000001",
           "createdAt": 1791581217603,
           "runCount": 1,
           "kind": "stash"
         },
         "history": [
           {
-            "ref": "6ec732eff173733819213e2ef61468ab3df5f884",
+            "ref": "0000000000000000000000000000000000000001",
             "createdAt": 1791581217603,
             "runCount": 1,
             "kind": "stash"
           }
         ]
       },
-      "title": "Implement the assigned documentation-only work-intake guidance brief from .876/delivery/briefs/PROJ-531-intake-guidance.",
+      "title": "Example documentation task fixture.",
       "totalCost": 0,
       "aggregatedAgentsCost": 0,
       "usage": {
@@ -62,23 +62,23 @@
         "totalCost": 0
       }
     },
-    "messages_path": "/root/.cline/data/sessions/1791581216631_ixxla/1791581216631_ixxla.messages.json"
+    "messages_path": "~/.cline/data/sessions/1791581216631_fx001/1791581216631_fx001.messages.json"
   },
   "messagesEnvelope": {
     "version": 1,
     "updated_at": "2026-10-09T21:52:53.515Z",
     "agent": "lead",
-    "sessionId": "1791581216631_ixxla",
+    "sessionId": "1791581216631_fx001",
     "origin": {
       "source": "cli",
       "mode": "user",
-      "sessionId": "1791581216631_ixxla",
+      "sessionId": "1791581216631_fx001",
       "version": "3.0.68"
     },
     "system_prompt": "<redacted>",
     "messages": [
       {
-        "id": "7dc07c0b-64ea-4ca7-8d22-ff39866610d3",
+        "id": "00000000-0000-4000-8000-000000000001",
         "role": "user",
         "content": [
           {
@@ -89,12 +89,12 @@
         "ts": 1791581217303
       },
       {
-        "id": "msg_yfkGb-Av",
+        "id": "msg_fx0001",
         "role": "assistant",
         "content": [
           {
             "type": "thinking",
-            "thinking": "Let me start by reading the brief and the relevant rules files.",
+            "thinking": "<redacted>",
             "text": "<redacted>"
           },
           {
@@ -103,13 +103,13 @@
           },
           {
             "type": "tool_use",
-            "id": "call_21f95bb9e5844a40a7e0e3fa",
+            "id": "call_000000000000000000000001",
             "name": "read_files",
             "input": "<redacted>"
           },
           {
             "type": "tool_use",
-            "id": "call_dec156fce8234708b2fd8840",
+            "id": "call_000000000000000000000002",
             "name": "run_commands",
             "input": "<redacted>"
           }
@@ -128,12 +128,12 @@
         }
       },
       {
-        "id": "msg_SlMJqx7P",
+        "id": "msg_fx0002",
         "role": "user",
         "content": [
           {
             "type": "tool_result",
-            "tool_use_id": "call_21f95bb9e5844a40a7e0e3fa",
+            "tool_use_id": "call_000000000000000000000001",
             "name": "read_files",
             "content": [
               "<redacted>",
@@ -145,12 +145,12 @@
         "ts": 1791581221670
       },
       {
-        "id": "msg_1g6D_jda",
+        "id": "msg_fx0003",
         "role": "user",
         "content": [
           {
             "type": "tool_result",
-            "tool_use_id": "call_dec156fce8234708b2fd8840",
+            "tool_use_id": "call_000000000000000000000002",
             "name": "run_commands",
             "content": [
               "<redacted>"
@@ -160,12 +160,12 @@
         "ts": 1791581221781
       },
       {
-        "id": "msg_eb4wPbql",
+        "id": "msg_fx0004",
         "role": "assistant",
         "content": [
           {
             "type": "thinking",
-            "thinking": "The read tool seems to resolve relative paths against a subdirectory (/root/projects/876/mcp). Let me use absolute paths properly.",
+            "thinking": "<redacted>",
             "text": "<redacted>"
           },
           {
@@ -174,7 +174,7 @@
           },
           {
             "type": "tool_use",
-            "id": "call_9cdfd543c6c1434ca5a6db7d",
+            "id": "call_000000000000000000000003",
             "name": "read_files",
             "input": "<redacted>"
           }
@@ -193,12 +193,12 @@
         }
       },
       {
-        "id": "msg_3RTl3Usr",
+        "id": "msg_fx0005",
         "role": "user",
         "content": [
           {
             "type": "tool_result",
-            "tool_use_id": "call_9cdfd543c6c1434ca5a6db7d",
+            "tool_use_id": "call_000000000000000000000003",
             "name": "read_files",
             "content": [
               "<redacted>",
@@ -210,12 +210,12 @@
         "ts": 1791581226332
       },
       {
-        "id": "msg_13vueibb",
+        "id": "msg_fx0006",
         "role": "assistant",
         "content": [
           {
             "type": "thinking",
-            "thinking": "Let me read the rest of cli.md if needed (mainly the parts about how I should operate - I'm Cline running... actually I'm being used as an agent). The brief is what matters. Let me look at the target files.\n\nFiles to change:\n1. `AGENTS.md` and `CLAUDE.md` (root) \u2014 add compact mandatory intake invariant.\n2. `.agents/rules/implementation-tracker.md` and `.claude/rules/implementation-tracker.md` \u2014 reorder so normal path is: Project context \u2192 classify \u2192 resolve types \u2192 bounded discovery \u2192 prepare/reuse hierarchy \u2192 select Issue \u2192 session \u2192 Run \u2192 execution \u2192 implementation.\n3. Clarify exploration, bug, single-change, feature, initiative. Distinguish Feature WorkItemType, Software Feature/Entity, feature-set initiative.\n4. Keep root invariant concise; taxonomy/examples + fixture table in `docs/projects/mcp-agent-guide.md`.\n5. `mcp/src/instructions.ts` \u2014 short operational sequence + link to guide; preserve non-blocking Projects outage rule and precedence for user/repo conventions.\n6. Mirror portable semantics in `docs/projects/agent-rules/876-projects-mcp.md` and `mcp/templates/876-projects-agent-rule.md`.\n\nLet me read all these files.",
+            "thinking": "<redacted>",
             "text": "<redacted>"
           },
           {
@@ -224,13 +224,13 @@
           },
           {
             "type": "tool_use",
-            "id": "call_7bba38084f31413ca4ca91a4",
+            "id": "call_000000000000000000000004",
             "name": "read_files",
             "input": "<redacted>"
           },
           {
             "type": "tool_use",
-            "id": "call_024c5efc8393408a915d2980",
+            "id": "call_000000000000000000000005",
             "name": "read_files",
             "input": "<redacted>"
           }
@@ -249,12 +249,12 @@
         }
       },
       {
-        "id": "msg_PJr_E2-o",
+        "id": "msg_fx0007",
         "role": "user",
         "content": [
           {
             "type": "tool_result",
-            "tool_use_id": "call_7bba38084f31413ca4ca91a4",
+            "tool_use_id": "call_000000000000000000000004",
             "name": "read_files",
             "content": [
               "<redacted>",
@@ -265,12 +265,12 @@
         "ts": 1791581234249
       },
       {
-        "id": "msg_CAYNOIbN",
+        "id": "msg_fx0008",
         "role": "user",
         "content": [
           {
             "type": "tool_result",
-            "tool_use_id": "call_024c5efc8393408a915d2980",
+            "tool_use_id": "call_000000000000000000000005",
             "name": "read_files",
             "content": [
               "<redacted>",
@@ -281,12 +281,12 @@
         "ts": 1791581234252
       },
       {
-        "id": "msg_s2zc6Dyc",
+        "id": "msg_fx0009",
         "role": "assistant",
         "content": [
           {
             "type": "thinking",
-            "thinking": "Both implementation-tracker files seem identical. Let me read the full content of both (they got truncated). Let me read them fully with line ranges. Also read the other target files: docs/projects/mcp-agent-guide.md, mcp/src/instructions.ts, docs/projects/agent-rules/876-projects-mcp.md, mcp/templates/876-projects-agent-rule.md.\n\nLet me read the full implementation-tracker.md files.",
+            "thinking": "<redacted>",
             "text": "<redacted>"
           },
           {
@@ -295,13 +295,13 @@
           },
           {
             "type": "tool_use",
-            "id": "call_803d025afff74e1f9e67c82d",
+            "id": "call_000000000000000000000006",
             "name": "read_files",
             "input": "<redacted>"
           },
           {
             "type": "tool_use",
-            "id": "call_8dcee09c30784132ac8f6540",
+            "id": "call_000000000000000000000007",
             "name": "run_commands",
             "input": "<redacted>"
           }
@@ -320,12 +320,12 @@
         }
       },
       {
-        "id": "msg_B5QbUHd7",
+        "id": "msg_fx0010",
         "role": "user",
         "content": [
           {
             "type": "tool_result",
-            "tool_use_id": "call_803d025afff74e1f9e67c82d",
+            "tool_use_id": "call_000000000000000000000006",
             "name": "read_files",
             "content": [
               "<redacted>",
@@ -336,12 +336,12 @@
         "ts": 1791581240259
       },
       {
-        "id": "msg_Nnn_SvqO",
+        "id": "msg_fx0011",
         "role": "user",
         "content": [
           {
             "type": "tool_result",
-            "tool_use_id": "call_8dcee09c30784132ac8f6540",
+            "tool_use_id": "call_000000000000000000000007",
             "name": "run_commands",
             "content": [
               "<redacted>"
@@ -351,12 +351,12 @@
         "ts": 1791581240272
       },
       {
-        "id": "msg_ZPhJ7EDC",
+        "id": "msg_fx0012",
         "role": "assistant",
         "content": [
           {
             "type": "thinking",
-            "thinking": "The two implementation-tracker files are identical. Now let me read the other target files: instructions.ts, mcp-agent-guide.md, agent-rules/876-projects-mcp.md, templates/876-projects-agent-rule.md.",
+            "thinking": "<redacted>",
             "text": "<redacted>"
           },
           {
@@ -365,13 +365,13 @@
           },
           {
             "type": "tool_use",
-            "id": "call_3084a7c1f0e2443a9f57343c",
+            "id": "call_000000000000000000000008",
             "name": "read_files",
             "input": "<redacted>"
           },
           {
             "type": "tool_use",
-            "id": "call_260eb6479b6d49d08eebfd9b",
+            "id": "call_000000000000000000000009",
             "name": "read_files",
             "input": "<redacted>"
           }
@@ -390,12 +390,12 @@
         }
       },
       {
-        "id": "msg_A-zj__Rj",
+        "id": "msg_fx0013",
         "role": "user",
         "content": [
           {
             "type": "tool_result",
-            "tool_use_id": "call_3084a7c1f0e2443a9f57343c",
+            "tool_use_id": "call_000000000000000000000008",
             "name": "read_files",
             "content": [
               "<redacted>",
@@ -409,7 +409,7 @@
   },
   "failedSession": {
     "version": 1,
-    "session_id": "1789401347620_eko55",
+    "session_id": "1789401347620_fx002",
     "source": "cli",
     "pid": 2397171,
     "started_at": "2026-09-14T15:55:47.783Z",
@@ -419,9 +419,9 @@
     "interactive": false,
     "provider": "cline",
     "model": "cline-free/muse-spark-1.3-contributor",
-    "cwd": "/root/projects/876",
-    "workspace_root": "/root/projects/876",
-    "team_name": "team-eFagB",
+    "cwd": "/workspace/example-repo",
+    "workspace_root": "/workspace/example-repo",
+    "team_name": "team-fx002",
     "enable_tools": true,
     "enable_spawn": true,
     "enable_teams": true,
@@ -444,26 +444,26 @@
       "checkpointEnabled": true,
       "autoApproveTools": false,
       "git": {
-        "url": "https://github.com/876-workspace/876.git",
+        "url": "https://github.com/example/example-repo.git",
         "branch": "main"
       },
       "checkpoint": {
         "latest": {
-          "ref": "062d33939eaf07e1f6aba6e6d25db69bc59579e6",
+          "ref": "0000000000000000000000000000000000000002",
           "createdAt": 1789401349443,
           "runCount": 1,
           "kind": "stash"
         },
         "history": [
           {
-            "ref": "062d33939eaf07e1f6aba6e6d25db69bc59579e6",
+            "ref": "0000000000000000000000000000000000000002",
             "createdAt": 1789401349443,
             "runCount": 1,
             "kind": "stash"
           }
         ]
       },
-      "title": "## Shared rules for this run (read first)",
+      "title": "Example failed session fixture",
       "totalCost": 0,
       "aggregatedAgentsCost": 0,
       "usage": {
@@ -481,7 +481,7 @@
         "totalCost": 0
       }
     },
-    "messages_path": "/root/.cline/data/sessions/1789401347620_eko55/1789401347620_eko55.messages.json",
-    "compaction_path": "/root/.cline/data/sessions/1789401347620_eko55/1789401347620_eko55.compaction.json"
+    "messages_path": "~/.cline/data/sessions/1789401347620_fx002/1789401347620_fx002.messages.json",
+    "compaction_path": "~/.cline/data/sessions/1789401347620_fx002/1789401347620_fx002.compaction.json"
   }
 }

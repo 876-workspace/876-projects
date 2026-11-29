@@ -35,6 +35,7 @@ const allAccess: AccessContext = {
     'client-portal',
     'custom-data',
     'customers',
+    'delivery-library',
   ],
 }
 
@@ -61,13 +62,6 @@ const cloudNavigation: NavGroupDefinition[] = [
         icon: 'time',
         requires: { module: 'time-tracking', permission: 'projects.view' },
       },
-      {
-        key: 'cloud-customers',
-        title: 'Customers',
-        href: '/x/customers',
-        icon: 'members',
-        requires: { module: 'customers', permission: 'projects.view' },
-      },
     ],
   },
 ]
@@ -80,7 +74,10 @@ describe('mergeShellNavigation', () => {
     expect(workEntries.map((entry) => entry.href)).toEqual([
       '/',
       '/my-work',
+      '/review',
       '/time',
+      '/x/customers',
+      '/x/delivery-library',
     ])
   })
 
@@ -96,8 +93,10 @@ describe('mergeShellNavigation', () => {
     expect(workHrefs).toEqual([
       '/',
       '/my-work',
-      '/x/time-tracking',
+      '/review',
       '/x/customers',
+      '/x/delivery-library',
+      '/x/time-tracking',
     ])
     expect(workHrefs).not.toContain('/time')
     expect(

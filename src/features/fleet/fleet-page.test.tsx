@@ -36,7 +36,7 @@ function busyMachine(): Machine {
         provenance: 'managed',
         harness: 'claude',
         accountRef: 'acct_1',
-        accountLabel: 'claude2',
+        accountLabel: 'account-2',
         model: 'claude-sonnet-5-5',
         runId: 'run_1',
         executionId: 'exec_1',
@@ -156,7 +156,7 @@ describe('FleetPage', () => {
           busyMachine(),
           machine({
             id: 'm2',
-            label: 'hz-agents',
+            label: 'worker-2',
             role: 'agents',
             draining: true,
           }),
@@ -305,7 +305,7 @@ describe('FleetPage', () => {
         machines: [machine()],
         accounts: [
           account({
-            label: 'claude2',
+            label: 'account-2',
             accountRef: 'a',
             windows: [
               reading({
@@ -340,7 +340,7 @@ describe('FleetPage', () => {
     expect(buckets[1]).toHaveTextContent('stale')
     expect(screen.getByText('Stale')).toBeInTheDocument()
     expect(screen.getByTestId('next-available')).toHaveTextContent(
-      /claude-sonnet: now on agy; claude2 at \d\d:\d\dZ/
+      /claude-sonnet: now on agy; account-2 at \d\d:\d\dZ/
     )
   })
 

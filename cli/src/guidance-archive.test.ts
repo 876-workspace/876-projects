@@ -17,7 +17,7 @@ function mockOutput(): CliOutput & { lines: string[] } {
 }
 
 const fakeEnv: HostEnvironment = {
-  homeDir: '/root/fake-home',
+  homeDir: '/home/dev/fake-home',
   pathDirs: [],
   platform: 'linux',
   pathSeparator: ':',

@@ -146,7 +146,7 @@ describe('portal reply page reads', () => {
       error: null,
     })
     mocks.members.mockResolvedValue({
-      labels: { usr_owner: 'Raheem', usr_private: 'Unrelated member' },
+      labels: { usr_owner: 'Alex', usr_private: 'Unrelated member' },
     })
     const response = await GET(
       new Request(
@@ -168,7 +168,7 @@ describe('portal reply page reads', () => {
             id: 'reply_26',
             body: 'A reply',
             authorLabel: 'Codex',
-            ownerLabel: 'Raheem',
+            ownerLabel: 'Alex',
           },
         ],
         hasMore: true,

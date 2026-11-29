@@ -62,12 +62,15 @@ export class ProviderConfigurationError extends Error {
  */
 export function parseProviderSelections(env: Environment): ProviderSelections {
   const problems: string[] = []
+  const profile = env.PROJECTS_PROVIDERS?.trim() || 'local'
+  if (profile !== 'local' && profile !== '876')
+    problems.push('PROJECTS_PROVIDERS must be 876 or local.')
   const selected = {} as ProviderSelections
   for (const [key, variable] of Object.entries(selectors)) {
     const value = (
       env[variable] ??
       (key === 'entitlements' ? env.IDENTITY_PROVIDER : undefined) ??
-      'local'
+      profile
     ).trim()
     if (
       value !== '876' &&
@@ -133,7 +136,8 @@ export function validateProviderConfiguration(
     requireValue('OAUTH_AUDIENCE')
     if (env.OAUTH_JWKS_URL) requireUrl('OAUTH_JWKS_URL')
   }
-  for (const problem of validateAuthentication(env)) problems.add(problem)
+  for (const problem of validateAuthentication(env, selected.identity))
+    problems.add(problem)
   if (selected.identity === 'local' || selected.storage === 'local')
     requireSecret('LOCAL_AUTH_SECRET')
   if (env.LOCAL_SERVICE_KEY) requireSecret('LOCAL_SERVICE_KEY')

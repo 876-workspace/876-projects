@@ -4,7 +4,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { errorHandler } from '../../http/error-handler.js'
 import { setProvidersForTest } from '../../providers/index.js'
 import { providerSelections } from '../../configuration/providers.js'
-import { createLocalAuthRouter } from './local-access.routes.js'
+import {
+  createLocalAuthRouter,
+  createLocalStorageRouter,
+} from './local-access.routes.js'
 
 const { loginLocal, verifyLocalSession } = vi.hoisted(() => ({
   loginLocal: vi.fn(),
@@ -50,6 +53,26 @@ beforeEach(() => {
 afterEach(() => {
   setProvidersForTest()
   vi.unstubAllEnvs()
+})
+
+describe('local storage routes', () => {
+  it.each([undefined, 'https://projects.example.test/'])(
+    'allows browser uploads from the installation web origin (%s)',
+    async (publicUrl) => {
+      const origin = publicUrl?.replace(/\/$/, '') ?? 'http://localhost:3008'
+      vi.stubEnv('PROJECTS_PUBLIC_URL', publicUrl)
+      vi.stubEnv('PROJECTS_WEB_URL', undefined)
+      vi.stubEnv('NEXT_PUBLIC_PROJECTS_URL', undefined)
+      const server = express()
+      server.use(createLocalStorageRouter())
+      const response = await supertest(server)
+        .options('/local/storage/file/upload')
+        .set('Origin', origin)
+        .set('Access-Control-Request-Method', 'PUT')
+      expect(response.status).toBe(204)
+      expect(response.headers['access-control-allow-origin']).toBe(origin)
+    }
+  )
 })
 
 describe('local authentication routes', () => {

@@ -171,15 +171,15 @@ describe('IssueMetaRail', () => {
           labels: [{ id: 'l1', name: 'bug', color: '#e5338a' }],
         })}
 
-        userLabels={{ usr_1: 'Raheem S' }}
+        userLabels={{ usr_1: 'Alex S' }}
         projectHref="/projects/prj_1"
       />
     )
 
     expect(markup).toContain('Details')
     expect(markup).toContain('CONSOLE')
-    expect(markup).toContain('Raheem S')
-    expect(markup).toContain('RS')
+    expect(markup).toContain('Alex S')
+    expect(markup).toContain('AS')
     expect(markup).toContain('4 points')
     expect(markup).toContain('bug')
   })
@@ -246,12 +246,12 @@ describe('IssueActivityTimeline', () => {
             createdAt: 1760000000,
           },
         ]}
-        userLabels={{ usr_1: 'Raheem S' }}
+        userLabels={{ usr_1: 'Alex S' }}
       />
     )
 
     expect(markup).toContain('Activity')
-    expect(markup).toContain('Raheem S')
+    expect(markup).toContain('Alex S')
     expect(markup).toContain('Todo')
     expect(markup).toContain('In Progress')
   })

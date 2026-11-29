@@ -67,7 +67,7 @@ function setup(options: { confirm?: boolean } = {}) {
       client: { call } as unknown as DaemonClient,
       resolveApi: async () => api as DaemonApi,
       confirm,
-      local: async () => ({ id: 'machine-self', label: 'hz-agents' }),
+      local: async () => ({ id: 'machine-self', label: 'worker-2' }),
     })
   return { logs, call, api, confirm, run }
 }
@@ -75,9 +75,9 @@ function setup(options: { confirm?: boolean } = {}) {
 describe('eight76 fleet stop', () => {
   it('asks, then has the local daemon recheck and stop', async () => {
     const { run, call, confirm, logs } = setup()
-    expect(await run('stop', 'hz-agents', '7:70')).toBe(0)
+    expect(await run('stop', 'worker-2', '7:70')).toBe(0)
     expect(confirm).toHaveBeenCalledWith(
-      'Stop pid 7 (start 70) on hz-agents? The daemon rechecks the safe-to-stop rule first.'
+      'Stop pid 7 (start 70) on worker-2? The daemon rechecks the safe-to-stop rule first.'
     )
     expect(call).toHaveBeenCalledWith(
       'fleet.stop',
@@ -88,15 +88,15 @@ describe('eight76 fleet stop', () => {
 
   it('does nothing without confirmation', async () => {
     const { run, call } = setup({ confirm: false })
-    expect(await run('stop', 'hz-agents', '7:70')).toBe(1)
+    expect(await run('stop', 'worker-2', '7:70')).toBe(1)
     expect(call).not.toHaveBeenCalled()
   })
 
   it('sends a stop for another machine through the server', async () => {
     const { run, api, confirm } = setup()
-    expect(await run('stop', 'hz-main', '7:70', '--yes')).toBe(0)
+    expect(await run('stop', 'worker-1', '7:70', '--yes')).toBe(0)
     expect(confirm).not.toHaveBeenCalled()
-    expect(api.machineCommand).toHaveBeenCalledWith('hz-main', {
+    expect(api.machineCommand).toHaveBeenCalledWith('worker-1', {
       kind: 'stop',
       pid: 7,
       startTime: '70',
@@ -105,7 +105,7 @@ describe('eight76 fleet stop', () => {
 
   it('rejects a target without a start time', async () => {
     const { run, logs } = setup()
-    expect(await run('stop', 'hz-agents', '7')).toBe(1)
+    expect(await run('stop', 'worker-2', '7')).toBe(1)
     expect(logs[0]).toMatch(/^Usage/)
   })
 })
@@ -120,8 +120,8 @@ describe('eight76 fleet cleanup', () => {
 
   it('requests a pass on another machine, or on every machine of a Run', async () => {
     const { run, api } = setup()
-    expect(await run('cleanup', '--on', 'hz-main')).toBe(0)
-    expect(api.machineCommand).toHaveBeenCalledWith('hz-main', {
+    expect(await run('cleanup', '--on', 'worker-1')).toBe(0)
+    expect(api.machineCommand).toHaveBeenCalledWith('worker-1', {
       kind: 'cleanup',
       runId: null,
     })
@@ -146,7 +146,7 @@ describe('eight76 fleet status', () => {
       args,
       {
         client: { call } as unknown as DaemonClient,
-        local: async () => ({ id: 'machine-self', label: 'hz-agents' }),
+        local: async () => ({ id: 'machine-self', label: 'worker-2' }),
       }
     )
     return { code, logs }
@@ -160,7 +160,7 @@ describe('eight76 fleet status', () => {
       'status'
     )
     expect(await code).toBe(0)
-    expect(logs).toEqual(['hz-agents: workers 2 of 4, 5120 MB available'])
+    expect(logs).toEqual(['worker-2: workers 2 of 4, 5120 MB available'])
   })
 
   it('says so when the machine has no worker limit', async () => {
@@ -172,7 +172,7 @@ describe('eight76 fleet status', () => {
     )
     expect(await code).toBe(0)
     expect(logs[0]).toBe(
-      'hz-agents: workers 0 (no limit set), 900 MB available'
+      'worker-2: workers 0 (no limit set), 900 MB available'
     )
   })
 
@@ -181,6 +181,6 @@ describe('eight76 fleet status', () => {
       throw new Error('ECONNREFUSED')
     }, 'status')
     expect(await code).toBe(1)
-    expect(logs).toEqual(['hz-agents: daemon is not running'])
+    expect(logs).toEqual(['worker-2: daemon is not running'])
   })
 })

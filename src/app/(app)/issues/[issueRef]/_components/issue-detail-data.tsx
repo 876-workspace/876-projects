@@ -3,6 +3,7 @@ import { IssueArchiveAction } from '@/features/projects/components/issue-archive
 import { ExternalTrackingData } from '@/features/projects/components/external-tracking-data'
 import { LinkedDocumentsData } from '@/features/delivery/components/linked-documents-data'
 import { formatAgentBrief } from '@876/projects/agent-brief'
+import { projectsWebOrigin } from '@876/projects/shared/projects-origins'
 import {
   DropdownMenu,
   DropdownMenuTrigger,
@@ -165,9 +166,7 @@ export async function IssueDetailData({
     })),
   }
   const editHref = `/issues/${issue.identifier}/edit`
-  const appOrigin =
-    process.env.NEXT_PUBLIC_PROJECTS_URL?.trim() ||
-    'https://876-projects.vercel.app'
+  const appOrigin = projectsWebOrigin(process.env)
   const agentBrief = formatAgentBrief({
     issue,
     comments: commentsResult.data?.data,

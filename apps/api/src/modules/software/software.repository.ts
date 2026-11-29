@@ -1332,33 +1332,17 @@ export function listSystemMapWorkflowEntities(
 }
 
 /** Overview and workflow unit pages of the given entities, with their fields section. */
-export async function listSystemMapUnitPages(
+export function listSystemMapUnitPages(
   tenantId: string,
   unitKind: 'overview' | 'workflow',
   entityIds: string[]
 ) {
-  const rows = await prisma.docsPage.findMany({
-    where: {
-      tenantId,
-      unitKind,
-      entityId: { in: entityIds },
-      archivedAt: null,
-    },
-    select: {
-      entityId: true,
-      projectId: true,
-      unitStatus: true,
-      sections: { where: { key: 'fields' }, select: { bodyMarkdown: true } },
-    },
-    orderBy: { id: 'asc' },
-    take: SYSTEM_MAP_ENTITY_LIMIT,
-  })
-  return rows.map((row) => ({
-    entityId: row.entityId,
-    projectId: row.projectId,
-    unitStatus: row.unitStatus,
-    fields: docs.parseFieldsMarkdown(row.sections[0]?.bodyMarkdown ?? null),
-  }))
+  return docs.listSystemMapUnitPages(
+    tenantId,
+    unitKind,
+    entityIds,
+    SYSTEM_MAP_ENTITY_LIMIT
+  )
 }
 
 /**

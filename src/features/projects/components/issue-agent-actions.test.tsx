@@ -8,7 +8,7 @@ import { IssueAgentActions } from './issue-agent-actions.js'
 const props = {
   issueRef: 'BILL-100',
   brief: '# BILL-100 — Storage-backed images for billing plans\n\nBrief body',
-  issueUrl: 'https://876-projects.vercel.app/issues/BILL-100',
+  issueUrl: 'https://projects.example.com/issues/BILL-100',
 }
 
 describe('IssueAgentActions', () => {

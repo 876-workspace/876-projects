@@ -241,7 +241,7 @@ export function availabilityOf(
 export type FamilyAvailability = {
   family: string
   entries: { account: string; availability: Availability }[]
-  /** `claude-sonnet: now on claude2; agy at 18:42Z` */
+  /** `claude-sonnet: now on account-2; agy at 18:42Z` */
   text: string
 }
 

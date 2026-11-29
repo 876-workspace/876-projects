@@ -3,6 +3,7 @@ import {
   mkdirSync,
   mkdtempSync,
   readdirSync,
+  rmSync,
   readFileSync as read,
   writeFileSync,
 } from 'node:fs'
@@ -845,6 +846,32 @@ describe('credentials', () => {
     })
     expect(await readCredentials(home())).toBeNull()
   })
+  it.each([
+    [' https://api.example.test ', 'https://api.example.test'],
+    [undefined, 'http://localhost:4030'],
+  ])(
+    'fills missing legacy credential URLs from %s',
+    async (configured, expected) => {
+      const h = home()
+      const file = credentialsPath(h)
+      try {
+        mkdirSync(join(h, '.config', '876'), { recursive: true })
+        writeFileSync(
+          file,
+          JSON.stringify({ apiKey: '876_sk_x', organizationId: 'org' })
+        )
+        vi.stubEnv('PROJECTS_API_URL', configured)
+
+        expect(await readCredentials(h)).toMatchObject({
+          apiUrl: expected,
+          projectsApiUrl: expected,
+        })
+      } finally {
+        vi.unstubAllEnvs()
+        rmSync(h, { recursive: true, force: true })
+      }
+    }
+  )
   it('login validates by token exchange and writes the file', async () => {
     const h = home()
     const fetchMock = vi.fn(
@@ -867,6 +894,10 @@ describe('credentials', () => {
       io
     )
     expect(code).toBe(1)
+    expect(fetchMock).toHaveBeenCalledWith(
+      'http://localhost:4030/service-tokens',
+      expect.anything()
+    )
     expect(existsSync(credentialsPath(h))).toBe(false)
     expect(
       await runIntegrationCommand(
@@ -877,6 +908,55 @@ describe('credentials', () => {
       )
     ).toBe(1)
   })
+
+  it.each([false, true])(
+    'logs in with a standalone service key at the default API (explicit URL: %s)',
+    async (explicitUrl) => {
+      const h = home()
+      const key = 'a'.repeat(64)
+      const fetch = vi.fn<typeof globalThis.fetch>(async () =>
+        Response.json({
+          object: 'service-token',
+          accessToken: 'signed',
+          tokenType: 'Bearer',
+          expiresIn: 300,
+          expiresAt: Math.floor(Date.now() / 1000) + 300,
+          audience: 'projects',
+          scopes: [],
+          organizationId: 'org_local',
+        })
+      )
+      expect(
+        await runIntegrationCommand(
+          'login',
+          [
+            ...(explicitUrl ? ['--url', 'http://localhost:4030'] : []),
+            '--key',
+            '-',
+            '--org',
+            'org_local',
+          ],
+          envFor(h),
+          {
+            log: vi.fn(),
+            ask: vi.fn(),
+            readStdin: async () => key,
+            stdinIsTTY: false,
+            env: {},
+            fetch,
+            cwd: h,
+          }
+        )
+      ).toBe(0)
+      expect(fetch.mock.calls[0]?.[0]).toBe(
+        'http://localhost:4030/service-tokens'
+      )
+      expect(await readCredentials(h)).toMatchObject({
+        apiKey: key,
+        projectsApiUrl: 'http://localhost:4030',
+      })
+    }
+  )
 })
 
 describe('setup', () => {
@@ -2275,7 +2355,10 @@ describe('876 refusal never blocks workers', () => {
       'claude-code',
       'SessionStart',
       JSON.stringify({ session_id: 'logged-1' }),
-      sessionStartDeps(h, failingApi(() => new Error('403 forbidden')))
+      sessionStartDeps(
+        h,
+        failingApi(() => new Error('403 forbidden'))
+      )
     )
     const log = readFileSync(join(h, 'hook-errors.log'), 'utf8')
     expect(log).toContain('403 forbidden')

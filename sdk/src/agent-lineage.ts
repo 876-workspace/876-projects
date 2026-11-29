@@ -313,11 +313,11 @@ export async function resolveLineage(
   | { kind: 'none'; briefId?: string }
 > {
   const brief = opts.env[BRIEF_ENV] ? { briefId: opts.env[BRIEF_ENV] } : {}
-  const launched = isLaunchedEnv(opts.env)
-  if (launched)
+  const executionId = opts.env.PROJECTS_EXECUTION_ID
+  if (executionId && isLaunchedEnv(opts.env))
     return {
       kind: 'managed',
-      executionId: opts.env.PROJECTS_EXECUTION_ID,
+      executionId,
       ...brief,
     }
   const parent = parseParentSession(opts.env[PARENT_SESSION_ENV])
@@ -325,7 +325,7 @@ export async function resolveLineage(
     parent &&
     (('nativeRef' in parent
       ? formatNativeRef(parent.nativeRef) !== opts.selfNativeRef
-      : launched || !opts.env.PROJECTS_EXECUTION_ID))
+      : !executionId))
   )
     return { kind: 'parent', parent, source: 'env', ...brief }
   const ancestor = await resolveAncestorEntry(

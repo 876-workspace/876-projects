@@ -43,7 +43,13 @@ export function oidcConfiguration(env: Environment): OidcConfiguration {
 }
 
 /** Problems that make the selected authentication provider unusable at startup. */
-export function validateAuthentication(env: Environment): string[] {
+export function validateAuthentication(
+  env: Environment,
+  identity = (
+    env.IDENTITY_PROVIDER ??
+    (env.PROJECTS_PROVIDERS?.trim() || 'local')
+  ).trim()
+): string[] {
   let kind: AuthProviderKind
   try {
     kind = parseAuthProvider(env)
@@ -52,7 +58,7 @@ export function validateAuthentication(env: Environment): string[] {
   }
   if (kind === 'local') return []
   const problems: string[] = []
-  if ((env.IDENTITY_PROVIDER ?? 'local').trim() !== 'local')
+  if (identity !== 'local')
     problems.push('AUTH_PROVIDER=oidc requires IDENTITY_PROVIDER=local.')
   const url = (name: string) => {
     const value = env[name]?.trim()

@@ -45,6 +45,73 @@ const text = (result: { content?: unknown }) =>
 afterEach(() => vi.restoreAllMocks())
 
 describe('operation registry', () => {
+  it('dispatches a hosted Customers action through the current read gateway', async () => {
+    const { operator, client, registry, close } = await connected()
+    const list = vi.spyOn(operator.documentRegister, 'list').mockResolvedValue({
+      data: {
+        object: 'list',
+        data: [],
+        has_more: false,
+        total_count: 0,
+        url: '/documents',
+      },
+      error: null,
+    })
+    try {
+      const result = await client.callTool({
+        name: 'projects_read',
+        arguments: {
+          resource: 'customers',
+          action: 'document_register_list',
+          filter: { subjectType: 'engagement', subjectId: 'eng_1' },
+        },
+      })
+      expect(result.isError).not.toBe(true)
+      expect(list).toHaveBeenCalledWith(
+        config.organizationId,
+        expect.objectContaining({
+          subjectType: 'engagement',
+          subjectId: 'eng_1',
+        })
+      )
+      expect(registry.get('customers.document_register_list')).toBe(
+        registry.get('document_register.list')
+      )
+    } finally {
+      await close()
+    }
+  })
+
+  it('enforces the canonical Customers policy on a hosted write action', async () => {
+    const { operator, registry, close } = await connected({
+      principal: {
+        role: 'worker',
+        grant: {
+          executionId: 'exec_own',
+          runId: 'run_own',
+          issueIds: ['iss_123'],
+        },
+        capabilities: ['documentation.manage'],
+        expiresAt: 2_000_000_000,
+      },
+    })
+    const create = vi.spyOn(operator.documentRegister, 'create')
+    try {
+      const result = await registry.dispatch(
+        'customers.document_register_create',
+        {},
+        extra
+      )
+      expect(result.isError).toBe(true)
+      expect(JSON.stringify(result.structuredContent)).toContain(
+        'auth/forbidden-capability'
+      )
+      expect(create).not.toHaveBeenCalled()
+    } finally {
+      await close()
+    }
+  })
+
   it('captures every tool while tools/list stays at the six gateway tools', async () => {
     const { client, registry, close } = await connected()
     try {
@@ -79,9 +146,26 @@ describe('operation registry', () => {
         'behaviour_change.list',
         'behaviour_change.update',
         'brief_note.resolve',
+        'change_order.draft_impact',
+        'change_order.get_estimate_context',
+        'client_request.draft_triage',
+        'client_request.get_triage_context',
+        'delivery_library.generate_discovery',
+        'delivery_library.generate_selection',
+        'delivery_library.get_catalog',
+        'delivery_library.get_project_pins',
+        'delivery_library.list_resources',
+        'delivery_library.list_selections',
+        'delivery_library.preview_selection',
+        'delivery_library.sync',
         'docs.archive',
         'docs.delete',
         'docs.restore',
+        'document_register.create',
+        'document_register.delete',
+        'document_register.get',
+        'document_register.list',
+        'document_register.update',
         'example.create',
         'example.get',
         'example.list',
@@ -91,6 +175,7 @@ describe('operation registry', () => {
         'glossary_term.list',
         'glossary_term.update',
         'goal.delete',
+        'issue.check_client_delegation',
         'knowledge_source.get',
         'knowledge_source.list',
         'knowledge_source.update',

@@ -9,13 +9,9 @@ import {
 } from '@876/agent-runtime'
 import type { ServiceCredential } from '@876/projects/shared/core/service-auth/client'
 import { isSecretKey } from '@876/projects/shared/core/service-auth/key-format'
+import { DEFAULT_PROJECTS_API_ORIGIN } from '@876/projects/shared/projects-origins'
 
-/**
- * Production 876 Projects API. The MCP server points here unless a caller
- * explicitly overrides PROJECTS_API_URL, so a normally-configured agent host
- * reaches real data instead of a local port that may not be running.
- */
-export const DEFAULT_PROJECTS_API_URL = 'https://876-projects-api.vercel.app'
+export const DEFAULT_PROJECTS_API_URL = DEFAULT_PROJECTS_API_ORIGIN
 
 export const PROJECTS_WRITE_SCOPE = 'projects:write'
 
@@ -63,25 +59,51 @@ export class ConfigError extends Error {
   }
 }
 
+const withoutTrailingSlash = (url: string) => url.replace(/\/+$/, '')
+
+function isProjectsApiUrl(value: string): boolean {
+  if (!URL.canParse(value)) return false
+  const url = new URL(value)
+  return (
+    ['http:', 'https:'].includes(url.protocol) &&
+    !url.username &&
+    !url.password &&
+    !url.search &&
+    !url.hash
+  )
+}
+
 export function validateConfig(
   env: Record<string, string | undefined>,
   connectCredential?: ServiceCredential
 ): Config {
   const apiUrl = env.PROJECTS_API_URL?.trim() || DEFAULT_PROJECTS_API_URL
+  if (!isProjectsApiUrl(apiUrl))
+    throw new ConfigError(
+      'PROJECTS_API_URL',
+      'Projects API URL must be an HTTP(S) URL without credentials, a query or a fragment.'
+    )
 
   const delegationToken = env.PROJECTS_DELEGATION_TOKEN?.trim()
+  const platformKey = env.API_876_SECRET_KEY?.trim()
+  const localKey = platformKey ? undefined : env.LOCAL_SERVICE_KEY?.trim()
   const secretKey =
-    env.API_876_SECRET_KEY?.trim() || env.PROJECTS_INTERNAL_KEY?.trim() || ''
+    platformKey || localKey || env.PROJECTS_INTERNAL_KEY?.trim() || ''
   if (!secretKey && !delegationToken && !connectCredential) {
     throw new ConfigError(
       'API_876_SECRET_KEY',
-      'Missing Projects credentials. Run eight76 login or eight76 connect, or set API_876_SECRET_KEY.'
+      'Missing Projects credentials. Run eight76 login or eight76 connect, or set LOCAL_SERVICE_KEY for standalone Projects or API_876_SECRET_KEY for hosted Projects.'
     )
   }
-  // Service-token exchange requires an 876_sk_ platform key. Reject anything
-  // else here so a misconfigured host fails at startup instead of failing
-  // every tool call with service-auth/not-configured.
-  if (secretKey && !isSecretKey(secretKey)) {
+  // The configured key source determines how to validate it. The API
+  // authenticates the key through its selected identity provider.
+  if (localKey) {
+    if (Buffer.byteLength(localKey) < 32)
+      throw new ConfigError(
+        'LOCAL_SERVICE_KEY',
+        'LOCAL_SERVICE_KEY must contain at least 32 bytes.'
+      )
+  } else if (secretKey && !isSecretKey(secretKey)) {
     throw new ConfigError(
       'API_876_SECRET_KEY',
       'Invalid API_876_SECRET_KEY: expected a platform secret key (876_sk_...). ' +
@@ -126,17 +148,34 @@ export async function resolveConfig(
   env: Record<string, string | undefined>,
   home: string = homedir()
 ): Promise<Config> {
-  const file = await readCredentialsFile(home)
+  const file = await readCredentialsFile(home, env)
   const connect = file?.active === 'connect' ? file.connect : null
   const legacy = file?.active === 'login' ? file.legacy : null
   const savedConnectUrl = connect && (connect.projectsApiUrl ?? connect.origin)
-  const apiUrl =
-    env.PROJECTS_API_URL?.trim() || savedConnectUrl || legacy?.projectsApiUrl
   const delegationToken = env.PROJECTS_DELEGATION_TOKEN?.trim()
   const explicitKey = env.API_876_SECRET_KEY?.trim()
+  const localKey =
+    !delegationToken && !explicitKey ? env.LOCAL_SERVICE_KEY?.trim() : undefined
+  const apiUrl =
+    env.PROJECTS_API_URL?.trim() ||
+    (localKey ? undefined : savedConnectUrl || legacy?.projectsApiUrl)
+  const savedKey =
+    !delegationToken && !explicitKey && !localKey ? legacy?.apiKey : undefined
+  if (
+    legacy &&
+    savedKey &&
+    apiUrl &&
+    withoutTrailingSlash(apiUrl) !== withoutTrailingSlash(legacy.projectsApiUrl)
+  )
+    throw new ConfigError(
+      'PROJECTS_API_URL',
+      'PROJECTS_API_URL differs from the saved login. Run eight76 login for this API or supply a launcher credential.'
+    )
+  const savedPlatformKey =
+    savedKey && isSecretKey(savedKey) ? savedKey : undefined
   const inheritedKey = env.PROJECTS_INTERNAL_KEY?.trim()
   let fallbackKey: string | undefined
-  if (inheritedKey && !file && !delegationToken && !explicitKey) {
+  if (inheritedKey && !file && !delegationToken && !explicitKey && !localKey) {
     // A failed parse can also return null. Use the inherited key only on ENOENT.
     const missing = await lstat(credentialsPath(home)).then(
       () => false,
@@ -148,7 +187,8 @@ export async function resolveConfig(
     ...env,
     API_876_SECRET_KEY: delegationToken
       ? undefined
-      : explicitKey || legacy?.apiKey,
+      : explicitKey || savedPlatformKey,
+    LOCAL_SERVICE_KEY: localKey || (savedPlatformKey ? undefined : savedKey),
     PROJECTS_INTERNAL_KEY: fallbackKey,
     PROJECTS_API_URL: apiUrl,
     PROJECTS_ORGANIZATION_ID:
@@ -158,10 +198,15 @@ export async function resolveConfig(
     PROJECTS_DEFAULT_USER_ID:
       env.PROJECTS_DEFAULT_USER_ID?.trim() || connect?.userId || legacy?.userId,
   }
-  if (!connect || !savedConnectUrl || delegationToken || explicitKey)
+  if (
+    !connect ||
+    !savedConnectUrl ||
+    delegationToken ||
+    explicitKey ||
+    localKey
+  )
     return validateConfig(merged)
 
-  const withoutTrailingSlash = (url: string) => url.replace(/\/+$/, '')
   const connectUrl = withoutTrailingSlash(savedConnectUrl)
   if (apiUrl && withoutTrailingSlash(apiUrl) !== connectUrl)
     throw new ConfigError(

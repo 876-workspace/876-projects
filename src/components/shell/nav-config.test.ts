@@ -54,6 +54,7 @@ function routeSource(href: string): string {
     `src/app/(app)${segment}/page.tsx`,
     `src/app/(app)${segment}/layout.tsx`,
     `src/app/(app)${segment}/(list)/page.tsx`,
+    `src/app/(app)${segment}/[[...path]]/page.tsx`,
   ]
 
   for (const candidate of candidates) {
@@ -199,7 +200,13 @@ describe('Projects navigation access binding', () => {
         .find((candidate) => candidate.key === key)!
         .entries.map(({ href }) => href)
 
-    expect(group('work')).toEqual(['/', '/my-work', '/review', '/time'])
+    expect(group('work')).toEqual([
+      '/',
+      '/my-work',
+      '/review',
+      '/time',
+      '/x/customers',
+    ])
     expect(group('plan')).toEqual([
       '/projects',
       '/docs',

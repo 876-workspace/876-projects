@@ -17,6 +17,12 @@ import { archetypesForCapabilities } from '@876/projects/software-detection'
 export type ServiceResult<T> =
   { data: T; error: null } | { data: null; error: ProjectsError }
 
+export function ensureDefaultProjectConfig(
+  ...args: Parameters<typeof repository.ensureDefaultProjectConfig>
+) {
+  return repository.ensureDefaultProjectConfig(...args)
+}
+
 async function resolveScope(organizationId: string, projectRef: string) {
   const tenant = await tenants.resolveTenant(organizationId)
   if (!tenant)

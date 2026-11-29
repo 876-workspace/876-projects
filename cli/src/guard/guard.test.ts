@@ -320,7 +320,7 @@ describe('runGuard waiting, wakeup, PID reuse, and fail-open behavior', () => {
     await rm(join(root, '.876', 'heavy-signatures.json'))
     const warningsB: string[] = []
     const freeCheck: HeavyCheckResult = {
-      machine: 'hz-main',
+      machine: 'worker-1',
       busy: false,
       concurrencyCap: 1,
       memAvailableMb: 4096,
@@ -355,7 +355,7 @@ describe('runGuard waiting, wakeup, PID reuse, and fail-open behavior', () => {
     let fakeNow = 2_000_000
     const busyStderr: string[] = []
     const busyCheck: HeavyCheckResult = {
-      machine: 'hz-main',
+      machine: 'worker-1',
       busy: true,
       busyReason: 'observed heavy holder',
       concurrencyCap: 1,
@@ -391,7 +391,7 @@ describe('runGuard waiting, wakeup, PID reuse, and fail-open behavior', () => {
       sleep: async (ms) => {
         fakeNow += ms
       },
-      resolveMachineNameFn: async () => 'hz-main',
+      resolveMachineNameFn: async () => 'worker-1',
       readLocalHeavyCheckFn: async () => busyCheck,
       spawnTool: spawnA,
       stderr: (line) => busyStderr.push(line),
@@ -400,7 +400,7 @@ describe('runGuard waiting, wakeup, PID reuse, and fail-open behavior', () => {
     expect(timeoutCode).toBe(75)
     expect(spawnA).not.toHaveBeenCalled()
     expect(busyStderr.some((l) => l.startsWith('876-guard: waiting for capacity'))).toBe(true)
-    expect(busyStderr[busyStderr.length - 1]).toContain('876-host-busy: machine=hz-main class=check key=tsc:')
+    expect(busyStderr[busyStderr.length - 1]).toContain('876-host-busy: machine=worker-1 class=check key=tsc:')
     expect(busyStderr[busyStderr.length - 1]).toContain('retry-after=120s')
 
     let checks = 0
@@ -415,7 +415,7 @@ describe('runGuard waiting, wakeup, PID reuse, and fail-open behavior', () => {
         fakeNow += ms
         await rm(join(fakeProc, '9911'), { recursive: true, force: true })
       },
-      resolveMachineNameFn: async () => 'hz-main',
+      resolveMachineNameFn: async () => 'worker-1',
       readLocalHeavyCheckFn: async () => {
         checks++
         return checks === 1 ? busyCheck : { ...busyCheck, busy: false, holders: [] }
@@ -444,7 +444,7 @@ describe('runGuard waiting, wakeup, PID reuse, and fail-open behavior', () => {
       id: 'job-1',
       state: 'queued',
       position: 1,
-      machine: 'hz-main',
+      machine: 'worker-1',
       reason: 'behind tsc:apps-api',
       retryAfterSec: 240,
       holder: {
@@ -488,7 +488,7 @@ describe('runGuard waiting, wakeup, PID reuse, and fail-open behavior', () => {
       },
       resolveOwnerStartTime: async () => '555',
       resolveExecutionId: async () => 'exe_2',
-      resolveMachineNameFn: async () => 'hz-main',
+      resolveMachineNameFn: async () => 'worker-1',
       isHolderAliveFn: async () => true,
       spawnTool,
       stderr: (line) => stderrLines.push(line),
@@ -507,7 +507,7 @@ describe('runGuard waiting, wakeup, PID reuse, and fail-open behavior', () => {
 
     const busyBlock = stderrLines[stderrLines.length - 1]!
     expect(busyBlock.split('\n')).toEqual([
-      '876-host-busy: machine=hz-main class=check key=tsc:apps-api waited=90s retry-after=240s',
+      '876-host-busy: machine=worker-1 class=check key=tsc:apps-api waited=90s retry-after=240s',
       'holder: tsc --noEmit -p apps/api (pid 41822, 2.9 GB, running 4m, orchestrator in 876-projects)',
       'This command did NOT run. Do not retry it right away and do not start another heavy command.',
       'Do other work that does not compile, test or build, then run the same command again after retry-after.',
@@ -537,7 +537,7 @@ describe('runGuard waiting, wakeup, PID reuse, and fail-open behavior', () => {
           return {
             id: 'job-reuse',
             state: 'queued',
-            machine: 'hz-main',
+            machine: 'worker-1',
             holder: {
               pid: holderPid,
               startTime: '100',
@@ -554,8 +554,8 @@ describe('runGuard waiting, wakeup, PID reuse, and fail-open behavior', () => {
         if (method === 'heavy.status') {
           const alive = await isHolderAlive(holderPid, '100', fakeProc)
           return alive
-            ? { id: 'job-reuse', state: 'queued', machine: 'hz-main' }
-            : { id: 'job-reuse', state: 'admitted', machine: 'hz-main' }
+            ? { id: 'job-reuse', state: 'queued', machine: 'worker-1' }
+            : { id: 'job-reuse', state: 'admitted', machine: 'worker-1' }
         }
         if (method === 'heavy.started') {
           startedCalled = true
@@ -586,7 +586,7 @@ describe('runGuard waiting, wakeup, PID reuse, and fail-open behavior', () => {
       },
       resolveOwnerStartTime: async () => '555',
       resolveExecutionId: async () => undefined,
-      resolveMachineNameFn: async () => 'hz-main',
+      resolveMachineNameFn: async () => 'worker-1',
       spawnTool,
       stderr: () => undefined,
     })
@@ -615,7 +615,7 @@ describe('runGuard waiting, wakeup, PID reuse, and fail-open behavior', () => {
           return {
             id: 'job-zero',
             state: 'queued',
-            machine: 'hz-main',
+            machine: 'worker-1',
             reason: 'capacity busy',
           }
         }
@@ -634,7 +634,7 @@ describe('runGuard waiting, wakeup, PID reuse, and fail-open behavior', () => {
       client,
       resolveOwnerStartTime: async () => '555',
       resolveExecutionId: async () => undefined,
-      resolveMachineNameFn: async () => 'hz-main',
+      resolveMachineNameFn: async () => 'worker-1',
       stderr: (line) => stderrLines.push(line),
     })
 
@@ -806,7 +806,7 @@ describe('entry.sh + bundled guard.js end-to-end execution', () => {
         return {
           id: 'job-timeout',
           state: 'queued',
-          machine: 'hz-main',
+          machine: 'worker-1',
           reason: 'behind vitest:cli',
           retryAfterSec: 75,
         }
@@ -837,7 +837,7 @@ describe('entry.sh + bundled guard.js end-to-end execution', () => {
     expect(result.status).toBe(75)
     expect(result.stdout).toBe('')
     expect(finished).toEqual([{ id: 'job-timeout', expired: true }])
-    expect(result.stderr).toContain('876-host-busy: machine=hz-main class=check key=tsc:repo')
+    expect(result.stderr).toContain('876-host-busy: machine=worker-1 class=check key=tsc:repo')
     expect(result.stderr).toContain('retry-after=75s')
     expect(result.stderr).toContain('could-not-run-here: host busy.')
   })

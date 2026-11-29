@@ -110,7 +110,7 @@ const heavyStats = {
 const row = {
   id: 'machine',
   tenantId: 'tenant',
-  label: 'hz-agents',
+  label: 'worker-2',
   role: 'agents',
   facts: null,
   osFingerprint: 'a'.repeat(64),
@@ -203,7 +203,7 @@ describe('delivery.fleet stop candidates and cleanup', () => {
     })
     expect(fleet.body.data.machines[0].cleanupReport).toBeUndefined()
     const detail = await request(app())
-      .get(`${base}/fleet?machine=hz-agents`)
+      .get(`${base}/fleet?machine=worker-2`)
       .set('x-876-service-token', 'platform')
     expect(detail.body.data.machines[0].cleanupReport).toEqual(report)
   })
@@ -250,7 +250,7 @@ describe('delivery.fleet stop candidates and cleanup', () => {
 
   it('queues a stop with its requester and delivers it with the next heartbeat', async () => {
     const queued = await request(app())
-      .post(`${base}/machines/hz-agents/commands`)
+      .post(`${base}/machines/worker-2/commands`)
       .set('x-876-service-token', 'platform')
       .send({ kind: 'stop', pid: 77, startTime: '123456' })
     expect(queued.status).toBe(200)

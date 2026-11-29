@@ -7,6 +7,7 @@ import {
   type DocumentLink,
   type PlanFeedback,
 } from '@876/projects/contracts'
+import { projectsWebOrigin } from '@876/projects/shared/projects-origins'
 import type {
   Plan,
   PlanRevision,
@@ -180,11 +181,7 @@ export function serializePlanSummary(params: {
     format,
     updatedAt: Number(plan.updatedAt),
     currentRevision: revisionCount,
-    webUrl: planWebUrl(
-      plan.projectId,
-      plan.id,
-      process.env.PROJECTS_WEB_URL ?? process.env.NEXT_PUBLIC_PROJECTS_URL
-    ),
+    webUrl: planWebUrl(plan.projectId, plan.id, projectsWebOrigin(process.env)),
   })
 }
 

@@ -20,7 +20,6 @@ const securityHeaders = [
 ]
 
 const previewDevOrigins = devResourceHosts()
-const hostedExtensionsEntry = process.env.PROJECTS_EXTENSIONS_ENTRY?.trim()
 const nextConfig: NextConfig = {
   env: { NEXT_TELEMETRY_DISABLED: '1' },
   reactCompiler: true,
@@ -82,20 +81,8 @@ const nextConfig: NextConfig = {
   },
   transpilePackages: ['@876/projects'],
   // `pnpm dev:web` and `pnpm build` run webpack, which resolves the `.js`
-  // import specifiers used in source (extensionAlias below). The Turbopack
-  // alias is kept for anyone running `next dev --turbopack`, but Turbopack does
-  // not map `.js` to `.ts`, so it is not a supported development path.
-  turbopack: hostedExtensionsEntry
-    ? {
-        resolveAlias: {
-          '@/app-host/extensions': path.resolve(
-            __dirname,
-            hostedExtensionsEntry
-          ),
-        },
-      }
-    : undefined,
-  webpack(config, { webpack }) {
+  // import specifiers used in source (extensionAlias below).
+  webpack(config) {
     config.resolve.conditionNames = [
       'projects-source',
       ...config.resolve.conditionNames,
@@ -105,19 +92,6 @@ const nextConfig: NextConfig = {
       '.js': ['.ts', '.tsx', '.js'],
       '.mjs': ['.mts', '.mjs'],
       '.cjs': ['.cts', '.cjs'],
-    }
-    if (hostedExtensionsEntry) {
-      // A hosted distribution substitutes the reviewed extension entrypoint
-      // with its private implementation at build time. The replacement
-      // happens after resolution, so Next's tsconfig-path handling cannot
-      // shadow it; a private module is never referenced by source.
-      const { NormalModuleReplacementPlugin } = webpack
-      config.plugins.push(
-        new NormalModuleReplacementPlugin(
-          /[\\/]app-host[\\/]extensions(?:\.[cm]?[jt]sx?)?$/,
-          path.resolve(__dirname, hostedExtensionsEntry)
-        )
-      )
     }
     return config
   },
@@ -136,8 +110,8 @@ const nextConfig: NextConfig = {
 }
 
 export default withSentryConfig(nextConfig, {
-  org: 'efesto',
-  project: '876-projects',
+  org: process.env.SENTRY_ORG,
+  project: process.env.SENTRY_PROJECT,
   silent: !process.env.CI,
   widenClientFileUpload: true,
   tunnelRoute: '/monitoring',

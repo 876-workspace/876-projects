@@ -12,7 +12,8 @@ const mocks = vi.hoisted(() => ({
 vi.mock('next/navigation', () => ({
   useRouter: () => ({ push: mocks.push, refresh: mocks.refresh }),
 }))
-vi.mock('@/lib/client/collaboration', () => ({
+vi.mock('@/lib/client/collaboration', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/lib/client/collaboration')>()),
   discussionsClient: { create: mocks.create, reply: mocks.reply },
 }))
 vi.mock('@/lib/client/request', () => ({ request: mocks.request }))
@@ -45,7 +46,7 @@ const scope = {
   userId: 'usr_1',
   projectId: 'prj_1',
   canEdit: false,
-  labels: { usr_1: 'Raheem' },
+  labels: { usr_1: 'Alex' },
 }
 beforeEach(() => {
   vi.clearAllMocks()
@@ -64,7 +65,7 @@ it('shows body-first roots, human author, legacy title, reply activity and quiet
     />
   )
   expect(screen.getByRole('heading', { name: 'Posts' })).toBeInTheDocument()
-  expect(screen.getByText('Raheem')).toBeInTheDocument()
+  expect(screen.getByText('Alex')).toBeInTheDocument()
   expect(screen.getByText('Legacy title')).toBeInTheDocument()
   expect(screen.getByText('Keep Live View visible.')).toBeInTheDocument()
   expect(
@@ -97,14 +98,14 @@ it('distinguishes agent identity and owner without a fake human account', () => 
     />
   )
   expect(screen.getByText('Codex')).toBeInTheDocument()
-  expect(screen.getByText('Owner: Raheem')).toBeInTheDocument()
+  expect(screen.getByText('Owner: Alex')).toBeInTheDocument()
 })
 it('opens direct reply with parent preview, preserves draft on close and clears on success', async () => {
   const user = userEvent.setup()
   render(<PostFeed {...scope} initial={initial} />)
   await user.click(screen.getByRole('button', { name: '↩ Reply' }))
   expect(
-    screen.getByRole('dialog', { name: 'Replying to Raheem' })
+    screen.getByRole('dialog', { name: 'Replying to Alex' })
   ).toBeInTheDocument()
   const textbox = screen.getByRole('textbox')
   await user.type(textbox, 'A saved reply')

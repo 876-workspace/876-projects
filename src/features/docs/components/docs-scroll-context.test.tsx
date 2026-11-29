@@ -1,6 +1,13 @@
 /** @vitest-environment jsdom */
 import '@testing-library/jest-dom/vitest'
-import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
+import {
+  act,
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  within,
+} from '@testing-library/react'
 import { renderToString } from 'react-dom/server'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { DocsSection } from '@876/projects/contracts'
@@ -37,7 +44,9 @@ type MockIOInstance = {
   callback: IntersectionObserverCallback
   options: IntersectionObserverInit | undefined
   elements: Set<Element>
-  trigger: (entries: Array<{ target: Element; isIntersecting: boolean }>) => void
+  trigger: (
+    entries: Array<{ target: Element; isIntersecting: boolean }>
+  ) => void
 }
 
 const ioInstances: MockIOInstance[] = []
@@ -127,7 +136,11 @@ beforeEach(() => {
   installMockIO()
   setScrollY(0)
   window.localStorage.clear()
-  window.history.replaceState(null, '', '/projects/prj_1/docs/projects-api/issues')
+  window.history.replaceState(
+    null,
+    '',
+    '/projects/prj_1/docs/projects-api/issues'
+  )
   vi.spyOn(window, 'requestAnimationFrame').mockImplementation((cb) => {
     cb(0)
     return 1
@@ -199,7 +212,11 @@ describe('pickActiveSection (spec §5.1)', () => {
       { id: 'intro', top: -400, intersecting: false },
       { id: 'auth', top: -20, intersecting: false },
       { id: 'errors', top: SCROLL_SPY_FALLBACK_TOP, intersecting: false },
-      { id: 'pagination', top: SCROLL_SPY_FALLBACK_TOP + 1, intersecting: false },
+      {
+        id: 'pagination',
+        top: SCROLL_SPY_FALLBACK_TOP + 1,
+        intersecting: false,
+      },
     ]
     expect(pickActiveSection(entries, 600)).toBe('errors')
   })
@@ -268,10 +285,9 @@ describe('scroll-spy observer, TOC and 700 ms click lock', () => {
     })
 
     const toc = screen.getByRole('navigation', { name: 'On this page' })
-    expect(within(toc).getByRole('link', { name: 'Parameters' })).toHaveAttribute(
-      'aria-current',
-      'location'
-    )
+    expect(
+      within(toc).getByRole('link', { name: 'Parameters' })
+    ).toHaveAttribute('aria-current', 'location')
     expect(
       within(toc).getByRole('link', { name: 'Overview' })
     ).not.toHaveAttribute('aria-current')
@@ -357,10 +373,9 @@ describe('scroll-spy observer, TOC and 700 ms click lock', () => {
     act(() => {
       vi.advanceTimersByTime(350)
     })
-    expect(within(toc).getByRole('link', { name: 'Parameters' })).toHaveAttribute(
-      'aria-current',
-      'location'
-    )
+    expect(
+      within(toc).getByRole('link', { name: 'Parameters' })
+    ).toHaveAttribute('aria-current', 'location')
   })
 })
 
@@ -795,10 +810,10 @@ describe('code panel switching & unified DocsReference right column (spec §5.3)
         { target: conceptEl, isIntersecting: true },
       ])
     })
+    expect(screen.queryByText('await client.customers.retrieve(id)')).toBeNull()
     expect(
-      screen.queryByText('await client.customers.retrieve(id)')
-    ).toBeNull()
-    expect(screen.getByText('No code example for this section.')).toBeInTheDocument()
+      screen.getByText('No code example for this section.')
+    ).toBeInTheDocument()
   })
 
   it('unifies OpenAPI and MCP references under DocsShell without duplicate desktop code columns', () => {
@@ -808,7 +823,7 @@ describe('code panel switching & unified DocsReference right column (spec §5.3)
       verifiedSha: 'sha',
       snapshot: {
         title: 'Projects API',
-        document: { servers: [{ url: 'https://api.876.dev' }] },
+        document: { servers: [{ url: 'https://api.example.com' }] },
         operations: [
           {
             operationId: 'issues-list',
@@ -853,7 +868,7 @@ describe('code panel switching & unified DocsReference right column (spec §5.3)
       '.xl\\:block[data-column="right"]'
     )!
     expect(desktopRight).toHaveTextContent(
-      'curl -X GET "https://api.876.dev/v1/issues"'
+      'curl -X GET "https://api.example.com/v1/issues"'
     )
 
     const createSection = document.getElementById('issues-create')!
@@ -868,7 +883,7 @@ describe('code panel switching & unified DocsReference right column (spec §5.3)
     })
 
     expect(desktopRight).toHaveTextContent(
-      'curl -X POST "https://api.876.dev/v1/issues"'
+      'curl -X POST "https://api.example.com/v1/issues"'
     )
   })
 
@@ -921,9 +936,9 @@ describe('code panel switching & unified DocsReference right column (spec §5.3)
     const listTool = document.getElementById('issues_list')!
     const createTool = document.getElementById('issues_create')!
     expect(listTool.className).not.toContain('xl:grid-cols-')
-    expect(listTool.querySelector('[data-column="right"]')!.className).toContain(
-      'xl:hidden'
-    )
+    expect(
+      listTool.querySelector('[data-column="right"]')!.className
+    ).toContain('xl:hidden')
 
     const desktopRight = container.querySelector<HTMLElement>(
       '.xl\\:block[data-column="right"]'

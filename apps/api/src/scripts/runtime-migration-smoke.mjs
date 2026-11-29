@@ -14,9 +14,7 @@ if (
   !target.pathname.includes('test')
 )
   throw new Error('Migration smoke requires a local disposable test database')
-const base =
-  process.env.PROJECTS_MIGRATION_BASE ??
-  '714672e0ec51095e7c20e2c8f53954189945031d'
+const base = process.env.PROJECTS_MIGRATION_BASE || 'origin/main'
 const prefixes = ['apps/api/prisma/migrations/', 'prisma/migrations/']
 const root = new URL('../../prisma/migrations/', import.meta.url)
 const current = (await readdir(root)).filter((name) => /^\d/.test(name)).sort()

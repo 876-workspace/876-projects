@@ -99,7 +99,7 @@ function makeLabel(): Label {
   }
 }
 
-const MEMBERS = [{ userId: 'user_1', label: 'Raheem' }]
+const MEMBERS = [{ userId: 'user_1', label: 'Alex' }]
 
 function renderBar({
   action = '/issues',
@@ -184,7 +184,7 @@ describe('IssueFilterBar', () => {
 
     expect(screen.getByText('Project: Console')).toBeInTheDocument()
     expect(screen.getByText('Priority: High')).toBeInTheDocument()
-    expect(screen.getByText('Assignee: Raheem')).toBeInTheDocument()
+    expect(screen.getByText('Assignee: Alex')).toBeInTheDocument()
     expect(screen.getByText('Label: bug')).toBeInTheDocument()
     expect(screen.getByText('Order: Recently updated')).toBeInTheDocument()
     expect(screen.getByText('Group: Workflow state')).toBeInTheDocument()

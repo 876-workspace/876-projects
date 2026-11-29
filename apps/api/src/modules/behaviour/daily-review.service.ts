@@ -20,6 +20,7 @@ import {
   getPageReadsSummary,
   listRecentInternalDocsPages,
 } from '../docs/index.js'
+import { listPlanRevisionBodies } from '../plans/index.js'
 import {
   canReadProject,
   hiddenProjectIds,
@@ -500,13 +501,7 @@ export async function getDailyReview(
       )
     ),
   ]
-  const planRevisions =
-    planRevIds.length > 0
-      ? (await prisma.planRevision?.findMany?.({
-          where: { tenantId, id: { in: planRevIds } },
-          select: { id: true, bodyMarkdown: true },
-        })) ?? []
-      : []
+  const planRevisions = await listPlanRevisionBodies(tenantId, planRevIds)
   const planBodyByRevId = new Map(
     planRevisions.map((rev) => [rev.id, rev.bodyMarkdown])
   )

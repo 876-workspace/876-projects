@@ -121,7 +121,7 @@ function isInsideDir(target: string, parent: string): boolean {
  * True when this daemon is isolated to a test or temporary directory and must
  * stay inside the caller's cgroup instead of escaping into a peer host scope.
  * A real custom-HOME profile pointing `PROJECTS_DAEMON_DIR` at the host's
- * daemon directory (for example `/root/.876/daemon`) is NOT isolated and keeps
+ * daemon directory (for example `~/.876/daemon`) is NOT isolated and keeps
  * its transient systemd scope.
  */
 function isIsolatedDaemonEnv(env: Record<string, string | undefined>): boolean {

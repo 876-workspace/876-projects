@@ -291,6 +291,7 @@ export const PROJECTS_MODULE_REGISTRY = defineAppModuleRegistry({
     PROJECTS_MODULES.documentation,
     PROJECTS_MODULES.projectFinance,
     PROJECTS_MODULES.clientPortal,
+    PROJECTS_MODULES.deliveryLibrary,
     PROJECTS_MODULES.customData,
   ],
 })

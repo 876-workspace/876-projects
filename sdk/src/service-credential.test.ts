@@ -58,6 +58,23 @@ function listResponse() {
 }
 
 describe('projects service credential', () => {
+  it('rejects redirects from the configured token exchange URL', async () => {
+    const fetch = vi.fn<typeof globalThis.fetch>(async () =>
+      Response.redirect('https://other.example.test/service-tokens', 307)
+    )
+    const credential = createProjectsServiceCredential({
+      secretKey: '876_sk_private',
+      baseUrl: BASE,
+      fetch,
+    })
+    const result = await credential.headersFor('projects')
+    expect(fetch).toHaveBeenCalledExactlyOnceWith(
+      `${BASE}/service-tokens`,
+      expect.objectContaining({ redirect: 'manual' })
+    )
+    expect(result.error?.code).toBe('service-auth/unavailable')
+  })
+
   it.each([402, 502])(
     'describes HTTP %i from the Projects token exchange',
     async (status) => {

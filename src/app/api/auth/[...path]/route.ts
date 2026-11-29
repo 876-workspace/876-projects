@@ -25,9 +25,9 @@ export const runtime = 'nodejs'
 
 type RouteContext = { params: Promise<{ path: string[] }> }
 
-const API_KEY = process.env.API_876_SECRET_KEY
-
 export async function GET(request: NextRequest, context: RouteContext) {
+  if (isLocalIdentity())
+    return apiJson({ error: 'Not found.' }, { status: 404 })
   return proxyAuthRequest(request, context)
 }
 
@@ -60,8 +60,6 @@ async function proxyAuthRequest(
     headers.set(key, value)
   }
   headers.set('x-876-origin', getRequestOrigin(request))
-  if (API_KEY) headers.set('X-876-API-Key', API_KEY)
-  headers.set('X-876-Realm', 'enterprise')
 
   const body =
     request.method === 'GET' || request.method === 'HEAD'

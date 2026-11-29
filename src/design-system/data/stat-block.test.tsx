@@ -24,10 +24,10 @@ describe('StatBlock', () => {
   })
 
   it('renders the compact summary size', () => {
-    render(<StatBlock label="Owner" value="Raheem" size="sm" />)
+    render(<StatBlock label="Owner" value="Alex" size="sm" />)
 
-    expect(screen.getByText('Raheem')).toHaveClass('text-heading')
-    expect(screen.getByText('Raheem')).not.toHaveClass('text-stat')
+    expect(screen.getByText('Alex')).toHaveClass('text-heading')
+    expect(screen.getByText('Alex')).not.toHaveClass('text-stat')
   })
 
   it('links the whole block when href is set', () => {

@@ -229,7 +229,11 @@ describe('createCodexStreamParser', () => {
     const reasoning = parser.push(
       JSON.stringify({
         type: 'item.started',
-        item: { id: 'r1', type: 'reasoning', text: 'private reasoning content' },
+        item: {
+          id: 'r1',
+          type: 'reasoning',
+          text: 'private reasoning content',
+        },
       })
     )
     const command = parser.push(
@@ -249,14 +253,20 @@ describe('createCodexStreamParser', () => {
         item: {
           id: 'f1',
           type: 'file_change',
-          changes: [{ path: '/Users/alice/private/secret.ts', kind: 'update' }],
+          changes: [
+            { path: '/workspace/project/private/secret.ts', kind: 'update' },
+          ],
         },
       })
     )
     const message = parser.push(
       JSON.stringify({
         type: 'item.completed',
-        item: { id: 'm1', type: 'agent_message', text: 'customer private data' },
+        item: {
+          id: 'm1',
+          type: 'agent_message',
+          text: 'customer private data',
+        },
       })
     )
 
@@ -275,11 +285,19 @@ describe('createCodexStreamParser', () => {
 
     const cmdHook = command.hooks[0]
     const editHook = edit.hooks[0]
-    if (!cmdHook || cmdHook.kind !== 'tool' || !editHook || editHook.kind !== 'tool') {
+    if (
+      !cmdHook ||
+      cmdHook.kind !== 'tool' ||
+      !editHook ||
+      editHook.kind !== 'tool'
+    ) {
       throw new Error('Expected tool hooks for command and file_change')
     }
     const derivedCmd = deriveToolActivity(cmdHook.toolName, cmdHook.toolInput)
-    const derivedEdit = deriveToolActivity(editHook.toolName, editHook.toolInput)
+    const derivedEdit = deriveToolActivity(
+      editHook.toolName,
+      editHook.toolInput
+    )
     expect(derivedCmd).toEqual({
       text: 'Running a package script',
       kind: 'running',
@@ -289,11 +307,16 @@ describe('createCodexStreamParser', () => {
       kind: 'editing',
     })
 
-    const serialized = JSON.stringify([command.taps, edit.taps, derivedCmd, derivedEdit])
+    const serialized = JSON.stringify([
+      command.taps,
+      edit.taps,
+      derivedCmd,
+      derivedEdit,
+    ])
     for (const privateValue of [
       'private reasoning content',
       'vitest run',
-      'Users/alice',
+      'workspace/project',
       'customer private data',
       'sk_live_',
     ]) {
@@ -324,7 +347,12 @@ describe('createCodexStreamParser', () => {
     parser.push(
       JSON.stringify({
         type: 'item.started',
-        item: { id: 'mcp_err', type: 'mcp_tool_call', server: '876', tool: 'ping' },
+        item: {
+          id: 'mcp_err',
+          type: 'mcp_tool_call',
+          server: '876',
+          tool: 'ping',
+        },
       })
     )
     const mcpDone = parser.push(
@@ -356,7 +384,10 @@ describe('createCodexStreamParser', () => {
     expect(netError).toEqual({
       taps: [],
       hooks: [],
-      terminal: JSON.stringify({ type: 'error', message: 'stream disconnected' }),
+      terminal: JSON.stringify({
+        type: 'error',
+        message: 'stream disconnected',
+      }),
     })
   })
 

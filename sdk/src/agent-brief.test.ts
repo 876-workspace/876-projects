@@ -93,7 +93,7 @@ const comment = (id: string, createdAt: number, body: string): Comment => ({
   id,
   tenantId: 'ten_1',
   issueId: issue.id,
-  authorUserId: 'raheem',
+  authorUserId: 'user_example',
   body,
   createdAt,
   updatedAt: createdAt,
@@ -110,9 +110,9 @@ describe('formatAgentBrief', () => {
     expect(
       brief({
         projectName: '876 Billing',
-        appOrigin: 'https://876-projects.vercel.app',
+        appOrigin: 'https://projects.example.com',
       })
-    ).toContain('| URL | https://876-projects.vercel.app/issues/BILL-100 |'))
+    ).toContain('| URL | https://projects.example.com/issues/BILL-100 |'))
   it('renders dashes for null optional metadata', () =>
     expect(brief()).toContain('| Goal | — |'))
   it('omits the URL row without an app origin', () =>
@@ -196,7 +196,8 @@ describe('formatAgentBrief', () => {
   })
   it('quotes every line of a multiline continuation notice', () => {
     const output = brief({
-      commentNotice: 'More comments remain.\n\nContinue:\nprojects_read resource issue_comment {',
+      commentNotice:
+        'More comments remain.\n\nContinue:\nprojects_read resource issue_comment {',
     })
     expect(output).toContain(
       '> More comments remain.\n> \n> Continue:\n> projects_read resource issue_comment {'
@@ -287,7 +288,9 @@ describe('formatAgentBrief', () => {
   })
 
   it('names the tool and ref in the footer', () =>
-    expect(brief()).toContain('MCP server: `projects_read resource issue` with ref `BILL-100`.'))
+    expect(brief()).toContain(
+      'MCP server: `projects_read resource issue` with ref `BILL-100`.'
+    ))
   it('is deterministic', () =>
     expect(brief({ comments: [comment('cmt_1', 1, 'body')] })).toBe(
       brief({ comments: [comment('cmt_1', 1, 'body')] })

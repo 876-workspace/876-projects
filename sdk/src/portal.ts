@@ -24,10 +24,6 @@ import {
   type RequestOptions,
 } from './types.js'
 
-function root(organizationId: string, projectId: string) {
-  return `/portal/organizations/${encodeURIComponent(organizationId)}/projects/${encodeURIComponent(projectId)}`
-}
-
 function toListQueryString(params: PortalListQuery): string {
   const search = new URLSearchParams()
   if (typeof params.limit === 'number')
@@ -48,7 +44,7 @@ function toActivityQueryString(params: PortalActivityQuery): string {
 
 type PortalRuntime = {
   runtime: Runtime
-  actingUserId: string
+  headers: Record<string, string>
 }
 
 function portalRequest<T>(
@@ -58,7 +54,7 @@ function portalRequest<T>(
 ) {
   return request(
     portal.runtime,
-    { ...init, headers: { 'x-user-id': portal.actingUserId } },
+    { ...init, headers: portal.headers },
     dataSchema
   )
 }
@@ -67,12 +63,43 @@ export const portalDiscussionPostSchema =
   portalDiscussionDetailSchema.shape.posts.element
 
 export function createProjectsPortalClient(options: PortalClientOptions) {
-  const portal: PortalRuntime = {
-    runtime: buildRuntime(options),
-    actingUserId: options.actingUserId,
-  }
+  return createPortalClient(
+    buildRuntime(options),
+    {
+      'x-user-id': options.actingUserId,
+    },
+    ''
+  )
+}
+
+export type ContactProjectPortalClientOptions = Omit<
+  PortalClientOptions,
+  'actingUserId'
+> & {
+  /** A verified contact session token. Keep it on the server. */
+  sessionToken: string
+}
+
+export function createContactProjectPortalClient(
+  options: ContactProjectPortalClientOptions
+) {
+  return createPortalClient(
+    buildRuntime(options),
+    {
+      'x-contact-session': options.sessionToken,
+    },
+    '/x/client-portal'
+  )
+}
+
+function createPortalClient(
+  runtime: Runtime,
+  headers: Record<string, string>,
+  prefix: string
+) {
+  const portal = { runtime, headers }
   const base = (organizationId: string, projectId: string) =>
-    root(organizationId, projectId)
+    `/portal/organizations/${encodeURIComponent(organizationId)}${prefix}/projects/${encodeURIComponent(projectId)}`
   return {
     listIssues(
       organizationId: string,

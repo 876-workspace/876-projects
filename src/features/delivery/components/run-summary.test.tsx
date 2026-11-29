@@ -38,9 +38,9 @@ function summary(runValue: Run, ownerLabel?: string | null) {
 
 describe('RunSummary', () => {
   it('shows the run owner by label', () => {
-    render(summary(run(), 'Raheem'))
+    render(summary(run(), 'Alex'))
     expect(screen.getByText('Owner')).toBeInTheDocument()
-    expect(screen.getByText('Raheem')).toBeInTheDocument()
+    expect(screen.getByText('Alex')).toBeInTheDocument()
   })
 
   it('never shows the owner id: unresolved reads as a former member', () => {

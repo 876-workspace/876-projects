@@ -2,7 +2,7 @@
 
 This directory is part of the public `@876/projects` SDK. The former
 `@876/account` package is no longer a workspace or publication in this repository.
-Runtime provider clients belong in `src/server/providers/account/`; consumers use
+Runtime provider clients live outside the SDK; consumers use
 Projects resource methods. The reference below preserves upstream wire and
 contract details rather than an instruction to install the former package.
 
@@ -106,7 +106,7 @@ errors can still pass through from the API with their API-provided message.
 import { createOAuthClient, generatePkce } from '@876/sdk'
 
 const oauth = createOAuthClient({
-  baseUrl: 'https://app.876.dev',
+  baseUrl: 'https://auth.example.com',
   clientId: 'app_123',
   redirectUri: 'https://example.com/oauth/callback',
 })
@@ -145,13 +145,12 @@ Do not expose `clientSecret` in browser bundles.
 
 `create876Client()` resolves the API base URL internally:
 
-| Runtime                              | Base URL                           |
-| ------------------------------------ | ---------------------------------- |
-| Explicit `baseUrl`                   | `baseUrl`                          |
-| `NEXT_PUBLIC_876_API_URL` configured | `NEXT_PUBLIC_876_API_URL`          |
-| `NEXT_PUBLIC_API_URL` configured     | `NEXT_PUBLIC_API_URL`              |
-| Local development without env        | `http://localhost:4000`            |
-| Production without env               | `https://eight76-api.onrender.com` |
+| Runtime                              | Base URL                  |
+| ------------------------------------ | ------------------------- |
+| Explicit `baseUrl`                   | `baseUrl`                 |
+| `NEXT_PUBLIC_876_API_URL` configured | `NEXT_PUBLIC_876_API_URL` |
+| `NEXT_PUBLIC_API_URL` configured     | `NEXT_PUBLIC_API_URL`     |
+| Without a configured URL             | `http://localhost:4000`   |
 
 ## Package Commands
 

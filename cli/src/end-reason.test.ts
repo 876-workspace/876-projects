@@ -119,7 +119,7 @@ describe('classifyWorkerEnd', () => {
       type: 'item.completed',
       item: {
         type: 'command_execution',
-        aggregated_output: 'EACCES: permission denied, open /root/x 403',
+        aggregated_output: 'EACCES: permission denied, open /workspace/x 403',
         exit_code: 1,
       },
     })
@@ -442,10 +442,10 @@ describe('isEight76RefusalLine', () => {
 
   it('does not hide harness failures that merely mention the 876-projects path or eight76 binary', () => {
     for (const line of [
-      'Error: permission denied: /root/projects/876-projects/plans/x.md',
-      'EACCES: permission denied, open /root/wt/876-projects/file',
-      'Claude usage limit reached, resets at 5pm. cwd=/root/projects/876-projects',
-      '/root/bin/eight76 child: 429 usage limit reached',
+      'Error: permission denied: /workspace/876-projects/plans/x.md',
+      'EACCES: permission denied, open /workspace/wt/876-projects/file',
+      'Claude usage limit reached, resets at 5pm. cwd=/workspace/876-projects',
+      '/usr/local/bin/eight76 child: 429 usage limit reached',
     ])
       expect(isEight76RefusalLine(line), line).toBe(false)
   })
@@ -453,7 +453,7 @@ describe('isEight76RefusalLine', () => {
   it('still classifies a harness permission failure that names the repo path', () => {
     const end = classifyWorkerEnd({
       ...base,
-      outputTail: 'Error: permission denied: /root/projects/876-projects/a.md',
+      outputTail: 'Error: permission denied: /workspace/876-projects/a.md',
     })
     expect(end.reason).toBe('permission-denied')
   })

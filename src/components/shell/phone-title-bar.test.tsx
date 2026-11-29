@@ -98,7 +98,7 @@ describe('PhoneTitleBar', () => {
     const { container } = render(
       <div className="projects-main">
         <PhoneTitleBar />
-        <h1 className="projects-page-title">Good morning, Raheem</h1>
+        <h1 className="projects-page-title">Good morning, Alex</h1>
       </div>
     )
 

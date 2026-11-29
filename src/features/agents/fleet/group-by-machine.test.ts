@@ -27,8 +27,8 @@ describe('groupSessionsByMachine', () => {
         session('e', 'gone'),
       ],
       [
-        machine({ id: 'm1', label: 'hz-main' }),
-        machine({ id: 'm2', label: 'hz-agents', online: false }),
+        machine({ id: 'm1', label: 'worker-1' }),
+        machine({ id: 'm2', label: 'worker-2', online: false }),
       ]
     )
     expect(
@@ -38,8 +38,8 @@ describe('groupSessionsByMachine', () => {
         group.sessions.map((s) => s.id),
       ])
     ).toEqual([
-      ['hz-main', 'Online', ['c']],
-      ['hz-agents', 'Offline', ['a', 'd']],
+      ['worker-1', 'Online', ['c']],
+      ['worker-2', 'Offline', ['a', 'd']],
       ['gone', null, ['e']],
       ['No machine', null, ['b']],
     ])

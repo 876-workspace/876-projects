@@ -1,8 +1,12 @@
 import { beforeEach, afterEach, expect, it, vi } from 'vitest'
 const { repository } = vi.hoisted(() => ({
-  repository: { get: vi.fn(), create: vi.fn() },
+  repository: { get: vi.fn(), create: vi.fn(), createProjectDraft: vi.fn() },
 }))
-vi.mock('./local.repository.js', () => ({ localInvoiceRepository: repository }))
+vi.mock('./local.repository.js', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('./local.repository.js')>()),
+  localInvoiceRepository: repository,
+}))
+import { LocalInvoiceEntriesConflict } from './local.repository.js'
 import { billingLocal } from './local.js'
 beforeEach(() => {
   vi.clearAllMocks()
@@ -115,4 +119,46 @@ it('returns explicit errors for hosted finance projections', async () => {
   expect(
     (await client.projects.profitability('project_local')).error?.message
   ).toContain('not available in local mode')
+})
+
+it('writes project drafts through the entry-aware repository operation', async () => {
+  const entries = {
+    tenantId: 'tenant_local',
+    projectId: 'project_local',
+    entryIds: ['time_local'],
+  }
+  const input = { customerId: 'customer_local', lines: [{ unitAmount: '100' }] }
+  const options = { idempotencyKey: 'local-invoice-1' }
+  repository.createProjectDraft.mockImplementationOnce(
+    async (_entries, _org, _key, requestHash, _id, data) => ({
+      requestHash,
+      data,
+    })
+  )
+  const result = await billingLocal.createProjectDraft!(
+    entries,
+    'org_local',
+    input,
+    options
+  )
+  expect(result.data).toMatchObject({ status: 'DRAFT', totalAmount: '100' })
+  expect(repository.createProjectDraft).toHaveBeenCalledWith(
+    entries,
+    'org_local',
+    options.idempotencyKey,
+    expect.any(String),
+    expect.any(String),
+    expect.objectContaining({ status: 'DRAFT' })
+  )
+  expect(repository.create).not.toHaveBeenCalled()
+  repository.createProjectDraft.mockRejectedValueOnce(
+    new LocalInvoiceEntriesConflict()
+  )
+  const conflict = await billingLocal.createProjectDraft!(
+    entries,
+    'org_local',
+    input,
+    options
+  )
+  expect(conflict.error?.code).toBe('billing/project-entries-conflict')
 })

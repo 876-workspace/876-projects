@@ -19,7 +19,7 @@ describe.runIf(process.env.PROJECTS_DELIVERY_DB_TESTS === '1')(
     const endpoint = `/v1/organizations/${organizationId}/delivery/runs/${runId}/reconcile-historical`
     const body = {
       reconciliationBasis: 'legacy-import',
-      sourceEvidence: ['https://github.com/876-workspace/876/pull/832'],
+      sourceEvidence: ['https://github.com/example-org/876/pull/832'],
       missingEvidence: ['plan', 'report'],
       summary:
         'Historical partial attempt; original planning and report evidence were never recorded.',

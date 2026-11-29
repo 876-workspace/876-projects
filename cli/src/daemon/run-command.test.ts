@@ -489,12 +489,12 @@ describe('commandRun', () => {
         ok: false,
         executionId: 'exe_child',
         code: 'auth-required',
-        error: 'auth: ~/.claude-account2 on claudebox is signed out',
+        error: 'auth: ~/.claude-account2 on worker-2 is signed out',
       },
     })
     expect(await run('claude2', '--name', 'n', '--', 'x')).toBe(1)
     expect(lines).toEqual([
-      'auth: ~/.claude-account2 on claudebox is signed out',
+      'auth: ~/.claude-account2 on worker-2 is signed out',
     ])
   })
 

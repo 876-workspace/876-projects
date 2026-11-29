@@ -52,6 +52,22 @@ describe('authentication configuration', () => {
     ).toContain('AUTH_PROVIDER=oidc requires IDENTITY_PROVIDER=local.')
   })
 
+  it('uses the same identity profile for startup validation and OIDC requests', () => {
+    expect(
+      oidcConfiguration({ ...oidc, PROJECTS_PROVIDERS: ' ' }).redirectUri
+    ).toBe('https://projects.example.com/callback')
+    expect(() =>
+      oidcConfiguration({ ...oidc, PROJECTS_PROVIDERS: '876' })
+    ).toThrow('AUTH_PROVIDER=oidc requires IDENTITY_PROVIDER=local.')
+    expect(
+      oidcConfiguration({
+        ...oidc,
+        PROJECTS_PROVIDERS: '876',
+        IDENTITY_PROVIDER: 'local',
+      }).redirectUri
+    ).toBe('https://projects.example.com/callback')
+  })
+
   it('derives the redirect URI and trims the issuer', () => {
     const config = oidcConfiguration({
       ...oidc,

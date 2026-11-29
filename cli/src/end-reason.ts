@@ -1,5 +1,8 @@
 import type { AgentEndReason } from '@876/projects/agent-end-reason'
-import { sanitizeActivityText, sanitizeHarnessRefusal } from '@876/projects/agent-activity'
+import {
+  sanitizeActivityText,
+  sanitizeHarnessRefusal,
+} from '@876/projects/agent-activity'
 import type { AgentSessionOutcome } from '@876/projects/contracts'
 
 export type WorkerEnd = {
@@ -139,11 +142,11 @@ const PERMISSION = new RegExp(
   `permission denied|not permitted|access denied|forbidden|${httpCode(403, 'forbidden')}`,
   'i'
 )
-// A bare name inside a path (/root/projects/876-projects/..., /root/bin/eight76) is
+// A bare name inside a path (~/projects/876-projects/..., ~/.local/bin/eight76) is
 // the harness talking about files, not 876 refusing a call.
 const NOT_IN_PATH = String.raw`(?<![\w/.-])`
 const EIGHT76_REFUSAL = new RegExp(
-  String.raw`${NOT_IN_PATH}876-projects(?![\w/-])|\bprojects\.87six\.dev\b|\bprojects/(?:unauthorized|forbidden|invalid-request|service-unavailable|rate-limited|permission-denied|access-denied)\b|\bservice-auth/|\bdelegat(?:ed|ion)\s+(?:credential|token)\b|\bobserver registration\b|${NOT_IN_PATH}eight76\b.*(?:401|403|429|unauthori[sz]ed|unauthenticated|forbidden|refus)`,
+  String.raw`${NOT_IN_PATH}876-projects(?![\w/-])|\bprojects/(?:unauthorized|forbidden|invalid-request|service-unavailable|rate-limited|permission-denied|access-denied)\b|\bservice-auth/|\bdelegat(?:ed|ion)\s+(?:credential|token)\b|\bobserver registration\b|${NOT_IN_PATH}eight76\b.*(?:401|403|429|unauthori[sz]ed|unauthenticated|forbidden|refus)`,
   'i'
 )
 const STOP_SIGNALS = new Set(['SIGTERM', 'SIGINT', 'SIGHUP'])
@@ -516,7 +519,9 @@ export function classifyWorkerEnd(input: WorkerEndInput): WorkerEnd {
           return {
             outcome: 'failed',
             reason,
-            detail: sanitizeHarnessRefusal(harnessLines.find((line) => pattern.test(line)) ?? harnessMessage),
+            detail: sanitizeHarnessRefusal(
+              harnessLines.find((line) => pattern.test(line)) ?? harnessMessage
+            ),
           }
     }
     if (failedExit) {

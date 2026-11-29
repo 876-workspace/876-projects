@@ -254,7 +254,7 @@ describe('buildDocsLlmsTxt', () => {
       catalog: makeCatalog(),
       menus: makeMenus(),
       allowedPageKeys: allowAll(makeCatalog(), makeMenus()),
-      origin: 'https://projects.876.dev',
+      origin: 'https://projects.example.com',
     })
 
     expect(out).toMatchInlineSnapshot(`
@@ -268,11 +268,11 @@ describe('buildDocsLlmsTxt', () => {
 
       ## Overview
 
-      - [Project overview](https://projects.876.dev/api/projects/prj_876/docs/markdown/overview.md): Architecture and core concepts.
+      - [Project overview](https://projects.example.com/api/projects/prj_876/docs/markdown/overview.md): Architecture and core concepts.
 
       ## Guides
 
-      - [Quickstart](https://projects.876.dev/api/projects/prj_876/docs/markdown/guides/quickstart.md): Create your first workspace in five minutes.
+      - [Quickstart](https://projects.example.com/api/projects/prj_876/docs/markdown/guides/quickstart.md): Create your first workspace in five minutes.
 
       ## Projects API
 
@@ -280,16 +280,16 @@ describe('buildDocsLlmsTxt', () => {
 
       ### Overview
 
-      - [Projects API overview](https://projects.876.dev/api/projects/prj_876/docs/markdown/api/overview.md): HTTP API for issues, runs, and documentation.
+      - [Projects API overview](https://projects.example.com/api/projects/prj_876/docs/markdown/api/overview.md): HTTP API for issues, runs, and documentation.
 
       ### API Reference
 
-      - [Introduction](https://projects.876.dev/api/projects/prj_876/docs/markdown/api/reference.md): OpenAPI endpoints for 876 Projects.
-      - [Errors](https://projects.876.dev/api/projects/prj_876/docs/markdown/api/errors.md): Canonical HTTP error codes and retry semantics.
+      - [Introduction](https://projects.example.com/api/projects/prj_876/docs/markdown/api/reference.md): OpenAPI endpoints for 876 Projects.
+      - [Errors](https://projects.example.com/api/projects/prj_876/docs/markdown/api/errors.md): Canonical HTTP error codes and retry semantics.
 
       ### Internals
 
-      - [Database failover](https://projects.876.dev/api/projects/prj_876/docs/markdown/ops/db-failover.md)
+      - [Database failover](https://projects.example.com/api/projects/prj_876/docs/markdown/ops/db-failover.md)
 
       ## Projects SDK
 
@@ -297,7 +297,7 @@ describe('buildDocsLlmsTxt', () => {
 
       ### SDK Reference
 
-      - [ProjectsClient](https://projects.876.dev/api/projects/prj_876/docs/markdown/sdk/client.md): Typed client initialization and retries.
+      - [ProjectsClient](https://projects.example.com/api/projects/prj_876/docs/markdown/sdk/client.md): Typed client initialization and retries.
       "
     `)
     expect(out).not.toContain(
@@ -317,13 +317,13 @@ describe('buildDocsLlmsTxt', () => {
       catalog,
       menus: menusWithoutOverview,
       allowedPageKeys: allowAll(catalog, menusWithoutOverview),
-      origin: 'https://projects.876.dev',
+      origin: 'https://projects.example.com',
     })
     expect(out).not.toContain(
       'Engineering project tracking and documentation engine.'
     )
     expect(out).toContain(
-      '- [876 Projects overview](https://projects.876.dev/api/projects/prj_876/docs/markdown/overview.md)'
+      '- [876 Projects overview](https://projects.example.com/api/projects/prj_876/docs/markdown/overview.md)'
     )
   })
 
@@ -335,7 +335,7 @@ describe('buildDocsLlmsTxt', () => {
       catalog,
       menus,
       allowedPageKeys: allowAll(catalog, menus),
-      origin: 'https://projects.876.dev',
+      origin: 'https://projects.example.com',
     })
 
     const shuffledCatalog: DocsCatalog = {
@@ -350,7 +350,7 @@ describe('buildDocsLlmsTxt', () => {
       catalog: shuffledCatalog,
       menus: [...menus].reverse(),
       allowedPageKeys: allowAll(catalog, menus),
-      origin: 'https://projects.876.dev',
+      origin: 'https://projects.example.com',
     })
 
     expect(b).toBe(a)
@@ -360,8 +360,8 @@ describe('buildDocsLlmsTxt', () => {
     expect(resolvePublicLlmsOrigin('http://localhost:3000/api/x')).toBeNull()
     expect(resolvePublicLlmsOrigin('http://127.0.0.1:4000/api/x')).toBeNull()
     expect(resolvePublicLlmsOrigin('http://[::1]:3000/api/x')).toBeNull()
-    expect(resolvePublicLlmsOrigin('https://projects.876.dev/api/x')).toBe(
-      'https://projects.876.dev'
+    expect(resolvePublicLlmsOrigin('https://projects.example.com/api/x')).toBe(
+      'https://projects.example.com'
     )
 
     const out = buildDocsLlmsTxt({

@@ -201,7 +201,8 @@ describe('docs.write Markdoc refusal and passthrough (writeBatch)', () => {
       sections: [
         {
           heading: 'Parameters',
-          markdown: '{% endpoint method="GET" %}\nMissing path and auth.\n{% /endpoint %}',
+          markdown:
+            '{% endpoint method="GET" %}\nMissing path and auth.\n{% /endpoint %}',
         },
       ],
     }
@@ -221,7 +222,9 @@ describe('docs.write Markdoc refusal and passthrough (writeBatch)', () => {
     })
     expect(second.errors[0]?.code).toBe('docs/invalid-markdoc')
     expect(second.errors[0]?.escalation).toBe(DOCS_UNIT_ESCALATION_LINE)
-    expect(tx.activityEvent.create.mock.calls[0]?.[0].data.metadata).toMatchObject({
+    expect(
+      tx.activityEvent.create.mock.calls[0]?.[0].data.metadata
+    ).toMatchObject({
       unitKey: badUnit.unitKey,
       ruleIds: expect.arrayContaining(['docs/invalid-markdoc']),
     })
@@ -230,10 +233,15 @@ describe('docs.write Markdoc refusal and passthrough (writeBatch)', () => {
   it('validateDocsUnitMarkdoc returns structured per-section teaching errors and ignores the fields section', () => {
     const errors = validateDocsUnitMarkdoc({
       sections: [
-        { key: 'fields', heading: 'Structured fields', bodyMarkdown: '<div>ignored</div>' },
+        {
+          key: 'fields',
+          heading: 'Structured fields',
+          bodyMarkdown: '<div>ignored</div>',
+        },
         {
           heading: 'Steps',
-          markdown: '{% steps %}\n{% step %}Missing title.{% /step %}\n{% /steps %}',
+          markdown:
+            '{% steps %}\n{% step %}Missing title.{% /step %}\n{% /steps %}',
         },
       ],
     })
@@ -263,7 +271,7 @@ describe('DW-02 and DW-08 Markdoc checks in lintDocsUnit (spec §4.1)', () => {
         {
           heading: 'Examples',
           markdown: `{% code language="bash" %}
-curl -H "Authorization: Bearer sk_live_51HabcdefGhijkl" https://api.876.dev/v1/customers
+curl -H "Authorization: Bearer sk_live_51HabcdefGhijkl" https://api.example.org/v1/customers
 {% /code %}`,
         },
       ],
@@ -418,9 +426,21 @@ Call evaluateReminders() to queue reminder notifications.
       title: string
       heading: string
     }> = [
-      { kind: 'module', title: 'apps/api/src/modules/invoices/service.ts', heading: 'Purpose' },
-      { kind: 'symbol', title: 'runSweep() in reminders.service.ts', heading: 'Purpose' },
-      { kind: 'runbook', title: 'Recover reminders.service.ts', heading: 'Overview' },
+      {
+        kind: 'module',
+        title: 'apps/api/src/modules/invoices/service.ts',
+        heading: 'Purpose',
+      },
+      {
+        kind: 'symbol',
+        title: 'runSweep() in reminders.service.ts',
+        heading: 'Purpose',
+      },
+      {
+        kind: 'runbook',
+        title: 'Recover reminders.service.ts',
+        heading: 'Overview',
+      },
     ]
 
     for (const page of maintainerPages) {
@@ -440,7 +460,10 @@ Implemented in apps/api/src/modules/invoices/service.ts via runSweep().
         ],
       }).filter((f) => f.ruleId === 'DW-08')
 
-      expect(findings, `Expected full DW-08 exemption for maintainer kind ${page.kind}`).toEqual([])
+      expect(
+        findings,
+        `Expected full DW-08 exemption for maintainer kind ${page.kind}`
+      ).toEqual([])
     }
 
     const internalsAndOpsPages: Array<{
@@ -449,12 +472,28 @@ Implemented in apps/api/src/modules/invoices/service.ts via runSweep().
       fields?: Record<string, unknown>
       heading: string
     }> = [
-      { kind: 'architecture', title: 'Billing architecture', heading: 'Overview' },
-      { kind: 'decision', title: 'Markdoc rendering pipeline', heading: 'Context' },
+      {
+        kind: 'architecture',
+        title: 'Billing architecture',
+        heading: 'Overview',
+      },
+      {
+        kind: 'decision',
+        title: 'Markdoc rendering pipeline',
+        heading: 'Context',
+      },
       { kind: 'job', title: 'Reminder sweep job', heading: 'Overview' },
       { kind: 'config', title: 'Invoice configuration', heading: 'Keys' },
-      { kind: 'metric', title: 'Invoice payment latency', heading: 'Definition' },
-      { kind: 'analytics-report', title: 'Monthly revenue report', heading: 'Overview' },
+      {
+        kind: 'metric',
+        title: 'Invoice payment latency',
+        heading: 'Definition',
+      },
+      {
+        kind: 'analytics-report',
+        title: 'Monthly revenue report',
+        heading: 'Overview',
+      },
       {
         kind: 'endpoint',
         title: 'Sync billing state',

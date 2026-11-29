@@ -30,8 +30,8 @@ export function readClientEnv(): Record<string, string | undefined> {
 }
 
 export const DEFAULT_DEVELOPMENT_API_BASE_URL = 'http://localhost:4000'
-export const DEFAULT_PRODUCTION_API_BASE_URL =
-  'https://eight76-api.onrender.com'
+/** @deprecated Configure the Core API URL for each deployment. */
+export const DEFAULT_PRODUCTION_API_BASE_URL = DEFAULT_DEVELOPMENT_API_BASE_URL
 
 /**
  * Resolves a client base URL from an explicit option or ordered env keys.
@@ -59,21 +59,12 @@ export function resolveClientBaseUrl(
   return undefined
 }
 
-/**
- * Resolves the 876 API URL with the platform production API as the final
- * production fallback. Local development still falls back to the local API
- * server when no env var is configured.
- */
+/** Resolves the Core API URL, defaulting to the local Core server. */
 export function resolve876ApiBaseUrl(
   baseUrl: string | undefined,
   envKeys: readonly string[]
 ): string {
-  const configured = resolveClientBaseUrl(baseUrl, envKeys)
-  if (configured) return configured
-
-  return isProductionEnv()
-    ? DEFAULT_PRODUCTION_API_BASE_URL
-    : DEFAULT_DEVELOPMENT_API_BASE_URL
+  return resolveClientBaseUrl(baseUrl, envKeys) ?? DEFAULT_DEVELOPMENT_API_BASE_URL
 }
 
 /** Returns whether the current build runs in production mode. */

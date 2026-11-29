@@ -1,4 +1,11 @@
-import { chmod, mkdir, readdir, readFile, stat, writeFile } from 'node:fs/promises'
+import {
+  chmod,
+  mkdir,
+  readdir,
+  readFile,
+  stat,
+  writeFile,
+} from 'node:fs/promises'
 import { basename, dirname, join } from 'node:path'
 import { z } from 'zod'
 import {
@@ -252,10 +259,7 @@ function nonEmptyString(value: unknown): string | null {
     : null
 }
 
-function pickSafeId(
-  candidate: string | null,
-  field: string
-): string | null {
+function pickSafeId(candidate: string | null, field: string): string | null {
   if (!candidate) return null
   if (RAW_SECRET_TEXT_RE.test(candidate)) return null
   if (checkSecretLookingEnv({ [field]: candidate }).length > 0) return null
@@ -525,7 +529,7 @@ function agyVariantLabel(id: string): string {
 /**
  * Infers an account label from a profile's account-scoping env overrides
  * (`CLAUDE_CONFIG_DIR`, `CODEX_HOME`, or a non-default `HOME` such as
- * `/root/agy2-home`) when `profile.account` is omitted. Returns `null` when
+ * `~/agy2-home`) when `profile.account` is omitted. Returns `null` when
  * the profile uses the default home/config directory.
  */
 export function inferAccountLabelFromEnv(
@@ -608,7 +612,9 @@ export async function detectAccounts(
   // Claude: ~/.claude first, then ~/.claude-* variants (e.g. ~/.claude-account2)
   const claudeDirs = homeEntries
     .filter((name) => name === '.claude' || name.startsWith('.claude-'))
-    .sort((a, b) => (a === '.claude' ? -1 : b === '.claude' ? 1 : a.localeCompare(b)))
+    .sort((a, b) =>
+      a === '.claude' ? -1 : b === '.claude' ? 1 : a.localeCompare(b)
+    )
   for (const dirName of claudeDirs) {
     const full = join(host.homeDir, dirName)
     if (!(await isDirectory(full))) continue
@@ -625,7 +631,9 @@ export async function detectAccounts(
   // Codex: ~/.codex first, then ~/.codex-* variants
   const codexDirs = homeEntries
     .filter((name) => name === '.codex' || name.startsWith('.codex-'))
-    .sort((a, b) => (a === '.codex' ? -1 : b === '.codex' ? 1 : a.localeCompare(b)))
+    .sort((a, b) =>
+      a === '.codex' ? -1 : b === '.codex' ? 1 : a.localeCompare(b)
+    )
   for (const dirName of codexDirs) {
     const full = join(host.homeDir, dirName)
     if (!(await isDirectory(full))) continue
@@ -691,7 +699,9 @@ export async function detectAccounts(
       profiles: {},
     })
   )
-  for (const [profileName, profile] of Object.entries(profilesConfig.profiles)) {
+  for (const [profileName, profile] of Object.entries(
+    profilesConfig.profiles
+  )) {
     if (!profile.env) continue
     const loc = accountInstance(profile.harness, profile.env, host.homeDir)
     if (!loc) continue
@@ -810,7 +820,7 @@ export async function resolveAccountEntryRef(input: {
     ? normalizeConfigLocation(input.instance.configDir, input.homeDir)
     : input.instance?.apiKeyEnv
       ? `env:${input.instance.apiKeyEnv}`
-      : input.instance?.id ?? input.account.accountKey
+      : (input.instance?.id ?? input.account.accountKey)
 
   return resolveAccountRefFromParts({
     salt,
@@ -860,8 +870,7 @@ export async function resolveProfileAccount(
     (profile.account
       ? harnessInstances.find(
           (entry) =>
-            entry.id === profile.account ||
-            entry.accountKey === profile.account
+            entry.id === profile.account || entry.accountKey === profile.account
         )
       : undefined) ??
     (normalizedDir
@@ -877,8 +886,12 @@ export async function resolveProfileAccount(
       : undefined)
 
   const account =
-    (instance ? lookupRecord(config.accounts, instance.accountKey) : undefined) ??
-    (profile.account ? lookupRecord(config.accounts, profile.account) : undefined) ??
+    (instance
+      ? lookupRecord(config.accounts, instance.accountKey)
+      : undefined) ??
+    (profile.account
+      ? lookupRecord(config.accounts, profile.account)
+      : undefined) ??
     (profile.account
       ? Object.values(config.accounts).find(
           (entry) =>
@@ -1035,9 +1048,7 @@ export async function syncAccountsToApi(options: {
         ? { planLabel: account.planLabel }
         : {}),
       ...(account.renew !== undefined ? { renew: account.renew } : {}),
-      ...(account.renewsAt !== undefined
-        ? { renewsAt: account.renewsAt }
-        : {}),
+      ...(account.renewsAt !== undefined ? { renewsAt: account.renewsAt } : {}),
       ...(account.notes !== undefined ? { notes: account.notes } : {}),
     })
     if (result) {

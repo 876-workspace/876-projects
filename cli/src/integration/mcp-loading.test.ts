@@ -61,7 +61,7 @@ describe('interpretListing', () => {
   })
   it('loads an enabled codex/agy/command-code row', () => {
     for (const row of [
-      '876-projects  /root/.local/bin/876-projects-mcp  -  -  -  enabled  Unsupported',
+      '876-projects  /home/user/.local/bin/876-projects-mcp  -  -  -  enabled  Unsupported',
       '  876-projects  stdio  user     -     enabled',
     ])
       expect(interpretListing(row, '876-projects').state).toBe('loaded')

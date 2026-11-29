@@ -271,8 +271,7 @@ export async function updateBudget(
     amountMinor:
       body.amountMinor === undefined ? existing.amountMinor : body.amountMinor,
     hours: body.hours === undefined ? existing.hours : body.hours,
-    goalId:
-      body.goalId === undefined ? existing.goalId : body.goalId,
+    goalId: body.goalId === undefined ? existing.goalId : body.goalId,
     userId: body.userId === undefined ? existing.userId : body.userId,
   }
   const invalid = checkMergedBudget(
@@ -299,9 +298,7 @@ export async function updateBudget(
     ...(body.periodEnd === undefined
       ? {}
       : { periodEnd: nullableToDbUnixSeconds(body.periodEnd) }),
-    ...(body.goalId === undefined
-      ? {}
-      : { goalId: body.goalId }),
+    ...(body.goalId === undefined ? {} : { goalId: body.goalId }),
     ...(body.userId === undefined ? {} : { userId: body.userId }),
     updatedAt: toDbUnixSeconds(nowUnixSeconds()),
   })
@@ -582,8 +579,7 @@ function matchScopedEntry(
   entry: { goalId: string | null; userId: string },
   budget: BudgetRow
 ): boolean {
-  if (budget.scope === 'goal')
-    return entry.goalId === budget.goalId
+  if (budget.scope === 'goal') return entry.goalId === budget.goalId
   if (budget.scope === 'user') return entry.userId === budget.userId
   return true
 }
@@ -641,6 +637,58 @@ function consumeBudget(
   }
 }
 
+async function resolveInvoiceRecipient(
+  organizationId: string,
+  tenantId: string,
+  projectId: string
+): Promise<ServiceResult<{ customerId: string; currency: string }>> {
+  const config = await repository.retrieveBilling(tenantId, projectId)
+  if (config) {
+    return config.billingCustomerId
+      ? {
+          data: {
+            customerId: config.billingCustomerId,
+            currency: config.currency,
+          },
+          error: null,
+        }
+      : { data: null, error: getError('projects/invoice-customer-missing') }
+  }
+
+  const billingProjects = billing().billingProjects
+  if (!billingProjects?.list)
+    return { data: null, error: getError('projects/billing-config-not-found') }
+
+  const result = await billingProjects.list(organizationId)
+  if (result.error || !result.data)
+    return {
+      data: null,
+      error: getError('projects/billing-unavailable', {
+        description: 'The linked Billing project could not be loaded.',
+      }),
+    }
+
+  const linked = result.data.data.find(
+    (item) => item.projectsProjectId === projectId
+  )
+  if (!linked && result.data.has_more)
+    return {
+      data: null,
+      error: getError('projects/billing-unavailable', {
+          description:
+            'The linked project was not on the available Billing project page.',
+      }),
+    }
+  if (!linked?.customerId)
+    return { data: null, error: getError('projects/invoice-customer-missing') }
+  if (!linked.currency)
+    return { data: null, error: getError('projects/invoice-currency-missing') }
+  return {
+    data: { customerId: linked.customerId, currency: linked.currency },
+    error: null,
+  }
+}
+
 export async function createInvoiceDraft(
   organizationId: string,
   projectIdOrKey: string,
@@ -655,20 +703,12 @@ export async function createInvoiceDraft(
   )
   if (!project)
     return { data: null, error: getError('projects/project-not-found') }
-  const config = await repository.retrieveBilling(
+  const recipient = await resolveInvoiceRecipient(
+    organizationId,
     resolved.tenant.id,
     project.id
   )
-  if (!config)
-    return {
-      data: null,
-      error: getError('projects/billing-config-not-found'),
-    }
-  if (!config.billingCustomerId)
-    return {
-      data: null,
-      error: getError('projects/invoice-customer-missing'),
-    }
+  if (recipient.error) return recipient
 
   const fromDb = toDbUnixSeconds(body.from)
   const toDb = toDbUnixSeconds(body.to)
@@ -763,17 +803,26 @@ export async function createInvoiceDraft(
     })
   }
 
-  const created = await billing().invoices.create(
-    organizationId,
-    {
-      customerId: config.billingCustomerId,
-      currency: config.currency,
-      subject: `Project ${project.key} time ${body.from}-${body.to}`,
-      sourceExternalReference: `projects/${project.id}/${body.from}/${body.to}`,
-      lines,
-    },
-    { idempotencyKey }
-  )
+  const invoice = {
+    ...recipient.data,
+    subject: `Project ${project.key} time ${body.from}-${body.to}`,
+    sourceExternalReference: `projects/${project.id}/${body.from}/${body.to}`,
+    lines,
+  }
+  const entryIds = unbilled.map((entry) => entry.id)
+  const billingProvider = providers.billing
+  const created = billingProvider.createProjectDraft
+    ? await billingProvider.createProjectDraft(
+        { tenantId: resolved.tenant.id, projectId: project.id, entryIds },
+        organizationId,
+        invoice,
+        { idempotencyKey }
+      )
+    : await billingProvider
+        .createClient()
+        .invoices.create(organizationId, invoice, { idempotencyKey })
+  if (created.error?.code === 'billing/project-entries-conflict')
+    return { data: null, error: getError('projects/entries-already-billed') }
   if (created.error || !created.data)
     return {
       data: null,
@@ -785,17 +834,19 @@ export async function createInvoiceDraft(
     }
 
   const invoiceId = created.data.id
-  const marked = await repository.markEntriesBilled(
-    resolved.tenant.id,
-    unbilled.map((entry) => entry.id),
-    invoiceId,
-    toDbUnixSeconds(nowUnixSeconds())
-  )
-  if (marked !== unbilled.length)
-    return {
-      data: null,
-      error: getError('projects/entries-already-billed'),
-    }
+  if (!billingProvider.createProjectDraft) {
+    const marked = await repository.markEntriesBilled(
+      resolved.tenant.id,
+      entryIds,
+      invoiceId,
+      toDbUnixSeconds(nowUnixSeconds())
+    )
+    if (marked !== entryIds.length)
+      return {
+        data: null,
+        error: getError('projects/entries-already-billed'),
+      }
+  }
   return {
     data: {
       object: 'projects.invoice-draft',
@@ -805,8 +856,8 @@ export async function createInvoiceDraft(
       from: body.from,
       to: body.to,
       idempotencyKey,
-      billedEntryIds: unbilled.map((entry) => entry.id),
-      billedCount: unbilled.length,
+      billedEntryIds: entryIds,
+      billedCount: entryIds.length,
       billedAmountMinor,
     },
     error: null,
@@ -815,7 +866,8 @@ export async function createInvoiceDraft(
 
 export async function listBilledInvoices(
   organizationId: string,
-  projectIdOrKey: string
+  projectIdOrKey: string,
+  billingCustomerId?: string
 ): Promise<ServiceResult<SerializedBilledInvoice[]>> {
   const resolved = await resolveTenant(organizationId)
   if (resolved.error || !resolved.tenant)
@@ -858,6 +910,8 @@ export async function listBilledInvoices(
             : 'The billing service returned no invoice.',
         }),
       }
+    if (billingCustomerId && retrieved.data.customerId !== billingCustomerId)
+      continue
     invoices.push({
       object: 'projects.billed-invoice',
       invoiceId,

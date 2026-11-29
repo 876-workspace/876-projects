@@ -16,7 +16,7 @@ describe('DetailHero', () => {
         title="876 Projects"
         status={<span>Active</span>}
         description="Project and issue tracking for 876 organizations."
-        facts={['PROJ', null, '12 open issues', false, 'Owner: Raheem']}
+        facts={['PROJ', null, '12 open issues', false, 'Owner: Alex']}
       />
     )
 
@@ -33,7 +33,7 @@ describe('DetailHero', () => {
     ).toBeInTheDocument()
     expect(screen.getByText('PROJ')).toBeInTheDocument()
     expect(screen.getByText('12 open issues')).toBeInTheDocument()
-    expect(screen.getByText('Owner: Raheem')).toBeInTheDocument()
+    expect(screen.getByText('Owner: Alex')).toBeInTheDocument()
   })
 
   it('renders a single responsive header in responsive mode without duplicating headings', () => {

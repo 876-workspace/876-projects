@@ -232,6 +232,7 @@ const {
     deleteRate: vi.fn(),
     listSummaryEntries: vi.fn(),
     listPeriodBillableEntries: vi.fn(),
+    listBilledEntries: vi.fn(),
     listPlannedIssues: vi.fn(),
     markEntriesBilled: vi.fn(),
   },
@@ -268,6 +269,7 @@ vi.mock(
 )
 const { setProvidersForTest } = await import('../../../providers/index.js')
 const { createFinanceRouter } = await import('../finance.routes.js')
+const { listBilledInvoices } = await import('../finance.service.js')
 const { buildInvoiceIdempotencyKey } =
   await import('../finance.calculations.js')
 
@@ -303,6 +305,8 @@ const project = {
 
 const T0 = 1788000000
 let invoicesCreate: ReturnType<typeof vi.fn>
+let invoicesRetrieve: ReturnType<typeof vi.fn>
+let billingProjects: { list: ReturnType<typeof vi.fn> } | undefined
 
 function billingRow(overrides: Record<string, unknown> = {}) {
   return {
@@ -423,9 +427,14 @@ beforeEach(() => {
   projectsRepo.retrieve.mockResolvedValue(project)
   projectsRepo.retrieveByKey.mockResolvedValue(null)
   invoicesCreate = vi.fn()
+  invoicesRetrieve = vi.fn()
+  billingProjects = undefined
   setProvidersForTest({
     billing: {
-      createClient: () => ({ invoices: { create: invoicesCreate } }),
+      createClient: () => ({
+        invoices: { create: invoicesCreate, retrieve: invoicesRetrieve },
+        billingProjects,
+      }),
       createSessionClient: vi.fn(),
     } as never,
   })
@@ -1056,6 +1065,59 @@ describe('invoice drafts', () => {
     expect(result.body.error.code).toBe('projects/billing-config-not-found')
   })
 
+  it('uses the matching linked Billing project when explicit config is absent', async () => {
+    draftFixtures()
+    financeRepo.retrieveBilling.mockResolvedValue(null)
+    const list = vi.fn().mockResolvedValue({
+      data: {
+        data: [
+          { projectsProjectId: 'prj_other', customerId: 'cus_other', currency: 'USD' },
+          { projectsProjectId: project.id, customerId: 'cus_linked', currency: 'EUR' },
+        ],
+        has_more: true,
+      },
+      error: null,
+    })
+    billingProjects = { list }
+
+    const result = await requestJson(
+      projectPath('/invoice-drafts'),
+      'POST',
+      period
+    )
+
+    expect(result.status).toBe(201)
+    expect(list).toHaveBeenCalledExactlyOnceWith('org_fin_1')
+    expect(invoicesCreate).toHaveBeenCalledWith(
+      'org_fin_1',
+      expect.objectContaining({ customerId: 'cus_linked', currency: 'EUR' }),
+      expect.anything()
+    )
+  })
+
+  it('never drafts for another Billing project when the first page is incomplete', async () => {
+    const list = vi.fn().mockResolvedValue({
+      data: {
+        data: [{ projectsProjectId: 'prj_other', customerId: 'cus_other', currency: 'USD' }],
+        has_more: true,
+      },
+      error: null,
+    })
+    billingProjects = { list }
+
+    const result = await requestJson(
+      projectPath('/invoice-drafts'),
+      'POST',
+      period
+    )
+
+    expect(result.status).toBe(502)
+    expect(result.body.error.code).toBe('projects/billing-unavailable')
+    expect(list).toHaveBeenCalledOnce()
+    expect(invoicesCreate).not.toHaveBeenCalled()
+    expect(financeRepo.markEntriesBilled).not.toHaveBeenCalled()
+  })
+
   it('returns 422 naming entries without a rate', async () => {
     financeRepo.retrieveBilling.mockResolvedValueOnce(billingRow())
     financeRepo.listRates.mockResolvedValueOnce([])
@@ -1082,4 +1144,20 @@ describe('invoice drafts', () => {
     )
     expect(result.status).toBe(401)
   })
+})
+
+it('limits project invoice summaries to the contact’s Billing customer when specified', async () => {
+  financeRepo.listBilledEntries.mockResolvedValue([
+    entryRow({ billedInvoiceId: 'inv_client', durationMinutes: 60 }),
+    entryRow({ billedInvoiceId: 'inv_other', durationMinutes: 30 }),
+  ])
+  invoicesRetrieve
+    .mockResolvedValueOnce({ data: { customerId: 'cus_client', status: 'paid' }, error: null })
+    .mockResolvedValueOnce({ data: { customerId: 'cus_other', status: 'paid' }, error: null })
+
+  const result = await listBilledInvoices('org_fin_1', project.id, 'cus_client')
+
+  expect(result.error).toBeNull()
+  expect(result.data?.map(({ invoiceId }) => invoiceId)).toEqual(['inv_client'])
+  expect(financeRepo.listBilledEntries).toHaveBeenCalledWith(tenant.id, project.id)
 })

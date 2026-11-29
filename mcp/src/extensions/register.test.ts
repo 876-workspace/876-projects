@@ -7,11 +7,38 @@ const client = {} as never
 const config = {} as never
 
 describe('MCP extension tool packs', () => {
-  it('is empty in Community and registers nothing', () => {
+  it('registers the built-in Customers tools with no distribution manifest', () => {
     expect(mcpExtensions.toolPacks).toEqual([])
-    expect(() =>
-      registerExtensionToolPacks(server, client, config)
-    ).not.toThrow()
+    registerExtensionToolPacks(server, client, config)
+    expect(server).toMatchObject({ registerTool: expect.any(Function) })
+    expect(
+      (server as { registerTool: ReturnType<typeof vi.fn> }).registerTool
+    ).toHaveBeenCalledWith(
+      'client_request.get_triage_context',
+      expect.any(Object),
+      expect.any(Function)
+    )
+    expect(
+      (server as { registerTool: ReturnType<typeof vi.fn> }).registerTool
+    ).toHaveBeenCalledWith(
+      'document_register.list',
+      expect.any(Object),
+      expect.any(Function)
+    )
+    expect(
+      (server as { registerTool: ReturnType<typeof vi.fn> }).registerTool
+    ).toHaveBeenCalledWith(
+      'delivery_library.get_catalog',
+      expect.any(Object),
+      expect.any(Function)
+    )
+    expect(
+      (server as { registerTool: ReturnType<typeof vi.fn> }).registerTool
+    ).toHaveBeenCalledWith(
+      'delivery_library.generate_selection',
+      expect.any(Object),
+      expect.any(Function)
+    )
   })
   it('passes the pack its server and context', () => {
     const register = vi.fn()

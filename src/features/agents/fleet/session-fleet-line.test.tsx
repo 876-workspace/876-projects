@@ -110,7 +110,7 @@ const watched: AgentSessionRuntime = {
 describe('SessionFleetLine', () => {
   it('names the machine and keeps provenance out of sight', () => {
     renderLine(execution({ runtimeSummary: watched }))
-    expect(screen.getByTestId('machine-chip')).toHaveTextContent('hz-main')
+    expect(screen.getByTestId('machine-chip')).toHaveTextContent('worker-1')
     expect(screen.queryByText('Managed')).toBeNull()
     expect(screen.getByTestId('last-activity').title).toMatch(
       /^Managed: .* · Data source: Hooks$/
@@ -146,12 +146,12 @@ describe('SessionFleetLine', () => {
   it('shows the machine as offline or draining in the chip', () => {
     renderLine(execution(), fleet({ machines: [machine({ online: false })] }))
     expect(screen.getByTestId('machine-chip')).toHaveTextContent(
-      'hz-main · Offline'
+      'worker-1 · Offline'
     )
     cleanup()
     renderLine(execution(), fleet({ machines: [machine({ draining: true })] }))
     expect(screen.getByTestId('machine-chip')).toHaveTextContent(
-      'hz-main · Draining'
+      'worker-1 · Draining'
     )
   })
 

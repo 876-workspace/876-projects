@@ -13,7 +13,6 @@ export * from './delivery.execution-service.js'
 export * from './delivery.report-service.js'
 export * from './delivery.event-service.js'
 export * from './delivery.event-write.js'
-export * from './delivery.event-repository.js'
 export * from './delivery.context-service.js'
 export * from './delivery.issue-projection-service.js'
 export * from './delivery.schemas.js'
@@ -38,9 +37,3 @@ export type {
 export * from './delivery.review-source.js'
 export * from './delivery.run-finalize.js'
 export * from './delivery.status-cascade.js'
-export {
-  expirePendingAccessRequests,
-  findCompletedRunForPlan,
-} from './delivery.repository.js'
-export { allocateDecisionNumber } from './delivery.decision-number.repository.js'
-export { flagDecisionDependentsForReview, listModuleDecisionLinks } from './delivery.decision-dependents.repository.js'

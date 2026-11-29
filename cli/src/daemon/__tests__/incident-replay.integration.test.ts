@@ -1,9 +1,7 @@
 /**
- * Replay of the 2026-11-07/08 delegation incidents against the new system
- * (plan agent-delegation, brief 11-incident-replay-suite in 876 Projects, rows 1–19).
+ * Replay of recorded delegation incidents against the current system (rows 1–19).
  *
- * Rows decided by the API, MCP or SDK are replayed by tests in those packages
- * and mapped in the agent-delegation 11-incident-replay-suite report in 876 Projects:
+ * Rows decided by the API, MCP or SDK are replayed by tests in those packages:
  * 8 (child.exited notice), 9, 10 (route.suspended notice), 12, 13, 14, 15, 18 (MCP appender).
  */
 import { execFileSync, spawnSync } from 'node:child_process'
@@ -323,11 +321,20 @@ describe('incident replay', () => {
         projects: {
           delivery: {
             executions: {
-              policyEligibility: async (_o: string, executionId: string, body: { candidates: { key: string }[] }) =>
+              policyEligibility: async (
+                _o: string,
+                executionId: string,
+                body: { candidates: { key: string }[] }
+              ) =>
                 ok({
                   object: 'projects.execution-policy-eligibility',
                   executionId,
-                  results: body.candidates.map(({ key }) => ({ key, eligible: true, violations: [], reviewers: [] })),
+                  results: body.candidates.map(({ key }) => ({
+                    key,
+                    eligible: true,
+                    violations: [],
+                    reviewers: [],
+                  })),
                 }),
               retrieve: async (_o: string, id: string) =>
                 store.has(id)

@@ -19,6 +19,7 @@ import {
   planDocumentSchema,
   type PlanDocumentKind,
 } from '@876/projects/contracts'
+import { projectsWebOrigin } from '@876/projects/shared/projects-origins'
 import { getError, type ProjectsError } from '../../http/errors.js'
 import { nowUnixSeconds, toDbUnixSeconds } from '../../platform/timestamps.js'
 import * as tenants from '../tenants/index.js'
@@ -289,7 +290,7 @@ export async function writeIssuePlan(
       webUrl: planWebUrl(
         page.projectId,
         page.id,
-        process.env.PROJECTS_WEB_URL ?? process.env.NEXT_PUBLIC_PROJECTS_URL
+        projectsWebOrigin(process.env)
       ),
       id: page.id,
       tenantId: page.tenantId,

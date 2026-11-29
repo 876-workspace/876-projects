@@ -2,7 +2,7 @@
 
 The `@876/projects-api` package owns the API source, Prisma schema and migrations.
 Root commands delegate to this package; package commands run from `apps/api`.
-See development and Vercel settings.
+See the repository README.md for development commands.
 
 # Projects API
 
@@ -140,11 +140,11 @@ usage fields and preserve independent reported and calculated costs.
 
 ## Production deployment
 
-The Vercel project `876-projects-api` builds from the repository root with
+The API Vercel project builds from the repository root with
 `pnpm build:api`. Its independent Express artifact is
 `dist/server/index.js`, exported by root `server.js`. Set
 `PROJECTS_DEPLOY_TARGET=api` on that Vercel project; root `vercel.ts` preserves
-the API-only cron jobs. See deployment settings.
+the API-only cron jobs. Configure the project settings in Vercel.
 
 Vercel builds do not run database migrations or seeds. Run
 `pnpm db:migrate:deploy` (and `pnpm db:seed:deployment` when AI catalog or

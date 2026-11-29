@@ -19,7 +19,7 @@ describe('CompactUserMenu', () => {
       <CompactUserMenu
         user={user}
         onSignOut={vi.fn()}
-        accountOrigin="https://876-app.vercel.app/"
+        accountOrigin="https://app.example.com/"
       />
     )
 
@@ -27,7 +27,7 @@ describe('CompactUserMenu', () => {
 
     expect(
       screen.getByRole('link', { name: 'Manage your 876 Account' })
-    ).toHaveAttribute('href', 'https://876-app.vercel.app/app')
+    ).toHaveAttribute('href', 'https://app.example.com/app')
   })
 
   it('omits the account link when no origin is configured', async () => {

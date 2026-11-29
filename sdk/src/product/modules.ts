@@ -76,6 +76,17 @@ export const PROJECTS_MODULES = {
     description:
       'Control external project access and client-visible resources.',
   },
+  customers: {
+    key: 'customers',
+    label: 'Customers',
+    description: 'Manage customer engagements, agreements, and delivery.',
+  },
+  deliveryLibrary: {
+    key: 'delivery-library',
+    label: 'Delivery Library',
+    description:
+      'Manage delivery offerings, capabilities, price links, starters, and engagement selections.',
+  },
   customData: {
     key: 'custom-data',
     label: 'Custom Data',

@@ -34,6 +34,30 @@ describe('host service routes on the assembled Projects API', () => {
       vi.unstubAllEnvs()
     }
   })
+  it('advertises standalone drafts and gates unsupported billing projection calls', async () => {
+    const createSessionClient = vi.fn(providers.billing.createSessionClient)
+    setProvidersForTest({
+      billing: { ...providers.billing, createSessionClient },
+    })
+    const app = createApp()
+    const capabilities = await request(app)
+      .post('/v1/host/billing/capabilities')
+      .set('x-876-service-token', 'host')
+      .send([])
+    expect(capabilities.status).toBe(200)
+    expect(capabilities.body.data).toEqual({
+      projections: false,
+      externalBilling: false,
+      projectInvoiceDrafts: true,
+    })
+    const projection = await request(app)
+      .post('/v1/host/billing/projects/list')
+      .set('x-876-service-token', 'host')
+      .send([null])
+    expect(projection.status).toBe(503)
+    expect(projection.body.error.code).toBe('billing/local-unavailable')
+    expect(createSessionClient).not.toHaveBeenCalled()
+  })
   it('requires the Projects service scope and keeps unknown operations at 404', async () => {
     const app = createApp()
     expect(

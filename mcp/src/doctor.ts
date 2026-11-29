@@ -307,8 +307,14 @@ export async function runDoctor(deps: DoctorDeps): Promise<DoctorResult> {
   }
 
   checks.push({
-    name: 'API_876_SECRET_KEY',
-    status: isSecretConfigured(deps.env) ? 'configured' : 'missing',
+    name:
+      deps.env.LOCAL_SERVICE_KEY?.trim() && !deps.env.API_876_SECRET_KEY?.trim()
+        ? 'LOCAL_SERVICE_KEY'
+        : 'API_876_SECRET_KEY',
+    status:
+      isSecretConfigured(deps.env) || deps.env.LOCAL_SERVICE_KEY?.trim()
+        ? 'configured'
+        : 'missing',
   })
   checks.push({
     name: 'PROJECTS_ORGANIZATION_ID',

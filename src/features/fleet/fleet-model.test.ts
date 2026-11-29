@@ -145,7 +145,7 @@ describe('next available per model family', () => {
       fleet({
         accounts: [
           account({
-            label: 'claude2',
+            label: 'account-2',
             accountRef: 'a',
             windows: [
               reading({ scopeModel: 'claude-sonnet', accountRef: 'a' }),
@@ -170,7 +170,7 @@ describe('next available per model family', () => {
     )
     expect(families).toHaveLength(1)
     expect(families[0]!.text).toBe(
-      'claude-sonnet: now on claude2; agy at 18:42Z'
+      'claude-sonnet: now on account-2; agy at 18:42Z'
     )
   })
 

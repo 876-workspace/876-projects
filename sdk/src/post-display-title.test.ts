@@ -16,9 +16,9 @@ describe('post display title', () => {
   it('normalizes Markdown and readable mentions', () => {
     expect(
       getPostDisplayTitle({
-        body: '# **Hello**\n@[Raheem](user:usr_1) and [PROJ-753](/issues/PROJ-753)',
+        body: '# **Hello**\n@[Alex](user:usr_1) and [PROJ-753](/issues/PROJ-753)',
       })
-    ).toBe('Hello Raheem and PROJ-753')
+    ).toBe('Hello Alex and PROJ-753')
   })
   it('clamps with an ellipsis and handles empty content', () => {
     expect(getPostDisplayTitle({ body: 'x'.repeat(100) })).toHaveLength(80)

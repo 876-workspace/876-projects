@@ -25,7 +25,7 @@ const initial: PortalDiscussionList = {
 const reply = (id: string) => ({
   id,
   body: `Reply ${id}`,
-  authorLabel: 'Raheem',
+  authorLabel: 'Alex',
   ownerLabel: null,
 })
 beforeEach(() => {
@@ -64,7 +64,7 @@ it('keeps the full reply conversation when appending pages and preserves agent o
       data: {
         items: [
           reply('2'),
-          { ...reply('3'), authorLabel: 'Codex', ownerLabel: 'Raheem' },
+          { ...reply('3'), authorLabel: 'Codex', ownerLabel: 'Alex' },
         ],
         hasMore: true,
       },
@@ -88,7 +88,7 @@ it('keeps the full reply conversation when appending pages and preserves agent o
   expect(within(firstReplyRow).getByText('Reply 1')).toBeInTheDocument()
   expect(screen.getAllByText('Reply 2')).toHaveLength(1)
   expect(screen.getByText('Codex')).toBeInTheDocument()
-  expect(screen.getByText('Owner: Raheem')).toBeInTheDocument()
+  expect(screen.getByText('Owner: Alex')).toBeInTheDocument()
   await user.click(screen.getByRole('button', { name: 'Load more replies' }))
   await screen.findByText('Reply 4')
   expect(screen.getAllByRole('listitem')).toHaveLength(4)

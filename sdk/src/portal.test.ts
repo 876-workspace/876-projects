@@ -4,6 +4,7 @@ import { testCredential } from './test-credential.js'
 vi.mock('./request.js', () => ({ request: vi.fn() }))
 
 import {
+  createContactProjectPortalClient,
   createProjectsPortalClient,
   portalDiscussionPostSchema,
 } from './portal.js'
@@ -40,6 +41,26 @@ describe('portal client', () => {
         headers: { 'x-user-id': 'usr_client' },
       },
       portalIssueListSchema
+    )
+  })
+
+  it('sends only the contact session on the contact project routes', async () => {
+    const contact = createContactProjectPortalClient({
+      baseUrl: 'http://localhost:4030',
+      credential: testCredential().credential,
+      sessionToken: 'contact-token',
+    })
+    await contact.createIssueComment('org_1', 'prj_1', 'ALPHA-7', {
+      body: 'Hello',
+    })
+    expect(requestMock).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({
+        method: 'POST',
+        path: '/portal/organizations/org_1/x/client-portal/projects/prj_1/issues/ALPHA-7/comments',
+        headers: { 'x-contact-session': 'contact-token' },
+      }),
+      portalCommentSchema
     )
   })
 

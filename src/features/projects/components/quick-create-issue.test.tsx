@@ -39,7 +39,7 @@ const options = {
     { key: 'in-progress', name: 'In progress', isDefault: false },
   ],
   labels: [{ id: 'lbl_1', name: 'bug', color: '#ff0000' }],
-  members: [{ userId: 'user_1', label: 'Raheem' }],
+  members: [{ userId: 'user_1', label: 'Alex' }],
 }
 
 function renderHost(enabled = true) {
@@ -100,11 +100,7 @@ describe('QuickCreateIssueHost', () => {
   it('ignores c while typing in an input or editor', () => {
     render(
       <>
-        <QuickCreateIssueHost
-          orgId="org_1"
-          userId="user_1"
-          enabled
-        />
+        <QuickCreateIssueHost orgId="org_1" userId="user_1" enabled />
         <input aria-label="Other field" />
       </>
     )
@@ -284,7 +280,9 @@ describe('QuickCreateIssueHost', () => {
 
     // Picker now shows the Team states
     await screen.findByRole('option', { name: 'Triage' })
-    expect(screen.getByRole('option', { name: 'In Review' })).toBeInTheDocument()
+    expect(
+      screen.getByRole('option', { name: 'In Review' })
+    ).toBeInTheDocument()
     expect(screen.getByRole('option', { name: 'Shipped' })).toBeInTheDocument()
     expect(screen.queryByRole('option', { name: 'To do' })).toBeNull()
   })

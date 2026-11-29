@@ -12,6 +12,7 @@ import { dirname, join } from 'node:path'
 import { createProjectsServiceCredential } from '@876/projects'
 import { SERVICE_TOKEN_HEADER } from '@876/projects/shared/core/service-auth/claims'
 import type { ServiceCredential } from '@876/projects/shared/core/service-auth/client'
+import { DEFAULT_PROJECTS_API_ORIGIN } from '@876/projects/shared/projects-origins'
 
 import {
   DEFAULT_CLIENT_ID,
@@ -19,8 +20,8 @@ import {
   refreshTokens,
 } from './connect-oauth.js'
 
-export const DEFAULT_API_URL = 'https://876-projects-api.vercel.app'
-export const DEFAULT_PROJECTS_API_URL = 'https://876-projects-api.vercel.app'
+export const DEFAULT_API_URL = DEFAULT_PROJECTS_API_ORIGIN
+export const DEFAULT_PROJECTS_API_URL = DEFAULT_PROJECTS_API_ORIGIN
 
 export interface Credentials {
   version?: 1
@@ -91,21 +92,21 @@ const str = (record: Record<string, unknown>, key: string) => {
 }
 
 function parseLegacyCredentials(
-  raw: Record<string, unknown>
+  raw: Record<string, unknown>,
+  configuredApiUrl: string | undefined
 ): Credentials | null {
   const apiKey = str(raw, 'apiKey')
   const organizationId = str(raw, 'organizationId')
   if (!apiKey || !organizationId) return null
   const projectKey = str(raw, 'projectKey')
+  const apiUrl =
+    str(raw, 'apiUrl') ?? (configuredApiUrl?.trim() || DEFAULT_API_URL)
   return {
     version: 1,
     apiKey,
     organizationId,
-    apiUrl: str(raw, 'apiUrl') ?? DEFAULT_API_URL,
-    projectsApiUrl:
-      str(raw, 'projectsApiUrl') ??
-      str(raw, 'apiUrl') ??
-      DEFAULT_PROJECTS_API_URL,
+    apiUrl,
+    projectsApiUrl: str(raw, 'projectsApiUrl') ?? apiUrl,
     userId: str(raw, 'userId') ?? '',
     ...(projectKey ? { projectKey } : {}),
   }
@@ -168,11 +169,12 @@ function parseConnectSession(value: unknown): ConnectSession | null {
  * credential generations keep coexisting in one file.
  */
 export async function readCredentialsFile(
-  homeDir: string
+  homeDir: string,
+  env: Record<string, string | undefined> = process.env
 ): Promise<CredentialFile | null> {
   const raw = await readRawCredentials(homeDir)
   if (!raw) return null
-  const legacy = parseLegacyCredentials(raw)
+  const legacy = parseLegacyCredentials(raw, env.PROJECTS_API_URL)
   const version = raw.version === 2 ? 2 : 1
   const connect = version === 2 ? parseConnectSession(raw.connect) : null
   // Older files with both credentials used the platform key first.
@@ -314,7 +316,7 @@ export async function readConnectAccessToken(
   }
 }
 
-/** Validate a platform key by performing the service-token exchange. */
+/** Validate the supplied key with the configured Projects API. */
 export async function validatePlatformKey(
   input: {
     apiKey: string
@@ -324,12 +326,13 @@ export async function validatePlatformKey(
   },
   fetchImpl: typeof fetch = globalThis.fetch.bind(globalThis)
 ): Promise<{ ok: true } | { ok: false; error: string }> {
-  if (!input.apiKey.startsWith('876_sk_'))
-    return { ok: false, error: 'expected a platform key starting with 876_sk_' }
+  if (!input.apiKey.trim())
+    return { ok: false, error: 'Projects service key required' }
   try {
+    const baseUrl = input.projectsApiUrl ?? input.apiUrl
     const credential = createProjectsServiceCredential({
       secretKey: input.apiKey,
-      baseUrl: input.projectsApiUrl ?? input.apiUrl,
+      baseUrl,
       fetch: fetchImpl,
     })
     const result = await credential.headersFor('projects', {

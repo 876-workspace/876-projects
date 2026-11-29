@@ -48,15 +48,15 @@ const machine = (
 const fixture: FleetStatus = {
   object: 'fleet',
   machines: [
-    machine('main', 'hz-main', 2.1, 7.6),
-    machine('agents', 'hz-agents', 2.9, 3.7, true),
+    machine('main', 'worker-1', 2.1, 7.6),
+    machine('agents', 'worker-2', 2.9, 3.7, true),
   ],
   protectedRules: ['sshd', 'opencode serve'],
   suspendedRoutes: [],
   accounts: [],
 }
 const expected =
-  'hz-main (interactive, online): 2.1/7.6 GB free, pressure low; limits unknown\nhz-agents (agents, online): 2.9/3.7 GB free, draining; limits unknown\nNever stopped: sshd, opencode serve.\nAccounts: none.\nSuspended routes: none.'
+  'worker-1 (interactive, online): 2.1/7.6 GB free, pressure low; limits unknown\nworker-2 (agents, online): 2.9/3.7 GB free, draining; limits unknown\nNever stopped: sshd, opencode serve.\nAccounts: none.\nSuspended routes: none.'
 
 describe('fleet status', () => {
   it('formats account sections with machines, tightest window, stale flag, unknown state after reset, and signed-out routes', () => {
@@ -84,7 +84,7 @@ describe('fleet status', () => {
     }
     const claudeWindow = {
       harnessKey: 'claude',
-      accountRef: 'ref_claude2',
+      accountRef: 'ref_claude-alt',
       bucket: 'claude',
       windowKind: 'five_hour',
       windowMinutes: 300,
@@ -181,8 +181,8 @@ describe('fleet status', () => {
         windows: [agyWindow],
       },
       {
-        accountRef: 'ref_claude2',
-        label: 'claude2',
+        accountRef: 'ref_claude-alt',
+        label: 'claude-alt',
         providerKey: 'anthropic',
         kind: 'subscription',
         status: 'suspended',
@@ -227,7 +227,7 @@ describe('fleet status', () => {
         suspendedRoutes: [
           {
             harnessKey: 'claude',
-            accountRef: 'ref_claude2',
+            accountRef: 'ref_claude-alt',
             bucket: null,
             model: null,
             reason: 'auth',
@@ -250,20 +250,20 @@ describe('fleet status', () => {
     )
     expect(text).toBe(
       [
-        'hz-main (interactive, online): 2.1/7.6 GB free, pressure low; limits unknown',
-        'hz-agents (agents, online): 2.9/3.7 GB free, draining; limits unknown',
+        'worker-1 (interactive, online): 2.1/7.6 GB free, pressure low; limits unknown',
+        'worker-2 (agents, online): 2.9/3.7 GB free, draining; limits unknown',
         'Never stopped: sshd, opencode serve.',
         'Accounts:',
-        '  agy2 (google, subscription, active, stale): machines=hz-main; tightest=weekly (usage unknown, reset passed, stale); suspendedModels=none; nextAvailable=unverified',
+        '  agy2 (google, subscription, active, stale): machines=worker-1; tightest=weekly (usage unknown, reset passed, stale); suspendedModels=none; nextAvailable=unverified',
         '    agy/claude (weekly): unknown, usage unknown, reset=2026-11-15T11:50:00.000Z (passed), provenance=inferred, confidence=medium, age=40m (stale)',
-        '  claude2 (anthropic, subscription, suspended): machines=hz-agents; tightest=five_hour (41% used, resets in 50m); suspendedModels=claude-opus-4-1; nextAvailable=signed out',
+        '  claude-alt (anthropic, subscription, suspended): machines=worker-2; tightest=five_hour (41% used, resets in 50m); suspendedModels=claude-opus-4-1; nextAvailable=signed out',
         '    claude/claude (five_hour): available, 41% used, reset=2026-11-15T12:50:00.000Z (in 50m), provenance=reported, confidence=high, age=5m',
-        '  codex-work (openai, subscription, exhausted): machines=hz-agents; tightest=five_hour (100% used, resets in 2h15m); suspendedModels=none; nextAvailable=at 14:15Z (in 2h15m)',
+        '  codex-work (openai, subscription, exhausted): machines=worker-2; tightest=five_hour (100% used, resets in 2h15m); suspendedModels=none; nextAvailable=at 14:15Z (in 2h15m)',
         '    codex/codex (five_hour) [model:gpt-5-codex]: exhausted, 100% used, reset=2026-11-15T14:15:00.000Z (in 2h15m), provenance=reported, confidence=high, age=2m',
         '    codex/codex (weekly): available, 62% used, reset=2026-11-18T16:00:00.000Z (in 3d4h), provenance=reported, confidence=high, age=2m',
-        '  OpenRouter Team (openrouter, api, active, stale): machines=hz-main, hz-agents; tightest=balance (12.5/50 usd (25%), stale); suspendedModels=none; nextAvailable=unverified',
+        '  OpenRouter Team (openrouter, api, active, stale): machines=worker-1, worker-2; tightest=balance (12.5/50 usd (25%), stale); suspendedModels=none; nextAvailable=unverified',
         '    openrouter/openrouter (balance~): unknown, 12.5/50 usd (25%), reset=unknown, provenance=reader, confidence=high, age=40m (stale)',
-        'Suspended routes: claude/claude2 (auth); opencode/gpt-5 (auth)',
+        'Suspended routes: claude/claude-alt (auth); opencode/gpt-5 (auth)',
       ].join('\n')
     )
   })
@@ -271,7 +271,7 @@ describe('fleet status', () => {
   it('formats a two-machine fixture compactly and supplies the shared summary', () => {
     expect(formatFleet(fixture)).toBe(expected)
     expect(machinesSummary(fixture)).toBe(
-      'Machines: hz-main 2.1/7.6 GB free, pressure low; hz-agents 2.9/3.7 GB free, draining'
+      'Machines: worker-1 2.1/7.6 GB free, pressure low; worker-2 2.9/3.7 GB free, draining'
     )
   })
   it('lists managed and observed agents under their machine', () => {
@@ -284,7 +284,7 @@ describe('fleet status', () => {
             {
               provenance: 'managed',
               harness: 'claude',
-              accountRef: 'ref_claude2',
+              accountRef: 'ref_claude-alt',
               accountLabel: '~/.claude-account2',
               model: 'claude-sonnet-5-5',
               runId: 'run_1',
@@ -317,7 +317,7 @@ describe('fleet status', () => {
     }
     expect(formatFleet(withAgents, false, 1000 + 7200)).toBe(
       [
-        'hz-agents (agents, online): 2.9/3.7 GB free, draining; limits unknown',
+        'worker-2 (agents, online): 2.9/3.7 GB free, draining; limits unknown',
         '  claude · ~/.claude-account2 · claude-sonnet-5-5 · run run_1 · running · managed · 2h · pid 4242',
         '  opencode · unknown account · unknown model · no run · unlinked · observed · age unknown · protected · pid 99',
         'Never stopped: sshd, opencode serve.',
@@ -355,8 +355,8 @@ describe('fleet status', () => {
     }
     expect(formatFleet(withCandidates, false, 1000)).toBe(
       [
-        'hz-agents (agents, online): 2.9/3.7 GB free, draining; limits unknown',
-        '  stop candidate 77:123456 claude in /work/tree: its session exe_9 ended 25 min ago; idle for 12 min (eight76 fleet stop hz-agents 77:123456)',
+        'worker-2 (agents, online): 2.9/3.7 GB free, draining; limits unknown',
+        '  stop candidate 77:123456 claude in /work/tree: its session exe_9 ended 25 min ago; idle for 12 min (eight76 fleet stop worker-2 77:123456)',
         '  cleanup hourly 2027-01-15T08:00:00.000Z: 2 actions, 3 proposals; disk 81.5% used',
         'Never stopped: sshd, opencode serve.',
         'Accounts: none.',
@@ -371,7 +371,7 @@ describe('fleet status', () => {
         {
           object: 'machine',
           id: 'mach_main',
-          label: 'hz-main',
+          label: 'worker-1',
           role: 'agents',
           online: true,
           draining: false,
@@ -488,7 +488,7 @@ describe('fleet status', () => {
     )
   })
   it('renders and returns the heavy block in formatFleet, machinesSummary, and fleet.status', async () => {
-    const baseMachine = machine('main', 'hz-main', 2.4, 7.6)
+    const baseMachine = machine('main', 'worker-1', 2.4, 7.6)
     const heavySnapshot = {
       ...baseMachine.snapshot!,
       heavy: {
@@ -529,7 +529,7 @@ describe('fleet status', () => {
         memoryPressure: 4.5,
       },
     }
-    const idleMachine = machine('agents', 'foxy-boxy', 2.9, 3.7)
+    const idleMachine = machine('agents', 'worker-2', 2.9, 3.7)
     const idleWithHeavy: Machine = {
       ...idleMachine,
       snapshot: {
@@ -551,15 +551,15 @@ describe('fleet status', () => {
       accounts: [],
     }
     expect(machinesSummary(heavyFleet)).toBe(
-      'Machines: hz-main 2.4/7.6 GB free, pressure low, heavy 2 running, 1 waiting; foxy-boxy 2.9/3.7 GB free, pressure low'
+      'Machines: worker-1 2.4/7.6 GB free, pressure low, heavy 2 running, 1 waiting; worker-2 2.9/3.7 GB free, pressure low'
     )
     const expectedHeavyText = [
-      'hz-main (interactive, online): 2.4/7.6 GB free, pressure low, heavy 2 running, 1 waiting; limits unknown',
+      'worker-1 (interactive, online): 2.4/7.6 GB free, pressure low, heavy 2 running, 1 waiting; limits unknown',
       '  heavy: 2 running, 1 waiting (2.4 GB avail, PSI 4.5%)',
       '  heavy running tsc:apps-api · check · guarded · orchestrator (exe_1 / run_1) · 2.9 GB (peak 3.1 GB) · 3m · pid 41822:987654',
       '  heavy running observed:cargo:build · observed · observed · unattributed · 1.5 GB (peak 1.5 GB) · 30s · pid 50100:112233',
       '  heavy waiting #1 vitest:cli · test · worker (exe_2 / run_1) · behind tsc:apps-api · waited 15s',
-      'foxy-boxy (interactive, online): 2.9/3.7 GB free, pressure low; limits unknown',
+      'worker-2 (interactive, online): 2.9/3.7 GB free, pressure low; limits unknown',
       '  heavy: idle (2.9 GB avail, PSI 0%)',
       'Never stopped: sshd, opencode serve.',
       'Accounts: none.',

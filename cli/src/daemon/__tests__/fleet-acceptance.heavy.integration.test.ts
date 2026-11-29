@@ -196,7 +196,7 @@ describe('fleet acceptance: heavy-work queue and guard', () => {
       client,
       now: clock.now,
       sleep: clock.sleep,
-      resolveMachineNameFn: async () => 'claudebox',
+      resolveMachineNameFn: async () => 'worker2',
       resolveExecutionId: async () => undefined,
       stderr: (line) => stderr.push(line),
     })
@@ -279,7 +279,7 @@ describe('fleet acceptance: heavy-work queue and guard', () => {
       client,
       now: clock.now,
       sleep: clock.sleep,
-      resolveMachineNameFn: async () => 'claudebox',
+      resolveMachineNameFn: async () => 'worker2',
       resolveExecutionId: async () => undefined,
       isHolderAliveFn: async () => true,
       spawnTool: async () => {
@@ -304,7 +304,7 @@ describe('fleet acceptance: heavy-work queue and guard', () => {
       cwd: home,
       homeDir: home,
       client,
-      resolveMachineNameFn: async () => 'claudebox',
+      resolveMachineNameFn: async () => 'worker2',
       resolveExecutionId: async () => undefined,
       spawnTool: async () => {
         ran = true
@@ -333,7 +333,7 @@ describe('fleet acceptance: heavy-work queue and guard', () => {
       client,
       now: clock.now,
       sleep: clock.sleep,
-      resolveMachineNameFn: async () => 'claudebox',
+      resolveMachineNameFn: async () => 'worker2',
       resolveExecutionId: async () => undefined,
       stderr: (line) => stderr.push(line),
     })
@@ -428,7 +428,7 @@ describe('fleet acceptance: heavy-work queue and guard', () => {
 
     it('the second deploy fails closed while the first holds the lock; no double deploy', async () => {
       const { url, state } = await lockService()
-      const claudebox = mkdtempSync(join(home, 'claudebox-'))
+      const worker2 = mkdtempSync(join(home, 'worker2-'))
       const main = mkdtempSync(join(home, 'main-'))
       vi.stubEnv('PROJECTS_EXECUTION_ID', 'exec_orchestrator')
       useLockService(url)
@@ -444,7 +444,7 @@ describe('fleet acceptance: heavy-work queue and guard', () => {
         `require('fs').appendFileSync(${JSON.stringify(marker)},'${who}\\n');setTimeout(()=>{},600)`,
       ]
       const firstLines: string[] = []
-      const first = commandHeavy(host(claudebox), { log: (l) => firstLines.push(l) }, deploy('claudebox'), {
+      const first = commandHeavy(host(worker2), { log: (l) => firstLines.push(l) }, deploy('worker2'), {
         client: admit,
       })
       await vi.waitFor(() => expect(state.get('deploy:projects')?.live).toBe(true))
@@ -455,12 +455,12 @@ describe('fleet acceptance: heavy-work queue and guard', () => {
       expect(second).toBe(75)
       expect(await first).toBe(0)
       // Only the holder deployed.
-      expect(readFileSync(marker, 'utf8')).toBe('claudebox\n')
+      expect(readFileSync(marker, 'utf8')).toBe('worker2\n')
       // After release the other machine can deploy, with a higher fencing token.
       expect(
         await commandHeavy(host(main), { log: () => {} }, deploy('main'), { client: admit })
       ).toBe(0)
-      expect(readFileSync(marker, 'utf8')).toBe('claudebox\nmain\n')
+      expect(readFileSync(marker, 'utf8')).toBe('worker2\nmain\n')
       expect(state.get('deploy:projects')?.token).toBe(2)
     })
   })

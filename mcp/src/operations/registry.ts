@@ -12,6 +12,21 @@ import { deferredInputError } from '../lenient.js'
 import { policyPreview, toolPolicyDenial } from '../tool-authorization.js'
 import type { Operation } from './types.js'
 
+// Resolve the hosted Customers names to the same registered operation so the
+// gateway applies its existing route, schema, and authority checks.
+const customersOperationAliases = new Map([
+  ['customers.get_triage_context', 'client_request.get_triage_context'],
+  ['customers.draft_request_triage', 'client_request.draft_triage'],
+  ['customers.get_estimate_context', 'change_order.get_estimate_context'],
+  ['customers.draft_change_order_impact', 'change_order.draft_impact'],
+  ['customers.check_issue_delegation', 'issue.check_client_delegation'],
+  ['customers.document_register_list', 'document_register.list'],
+  ['customers.document_register_retrieve', 'document_register.get'],
+  ['customers.document_register_create', 'document_register.create'],
+  ['customers.document_register_update', 'document_register.update'],
+  ['customers.document_register_delete', 'document_register.delete'],
+])
+
 export type OperationRegistry = {
   /** Store an operation; throws on a duplicate id unless the route is `context`. */
   add(op: Operation): void
@@ -156,7 +171,8 @@ export function createOperationRegistry(
       byName.set(op.registeredName, op)
       if (!byId.has(op.id)) byId.set(op.id, op)
     },
-    get: (id) => byId.get(id),
+    get: (id) =>
+      byId.get(id) ?? byId.get(customersOperationAliases.get(id) ?? id),
     byRegisteredName: (name) => byName.get(name),
     list: () => [...operations].sort(byIdThenName),
     byResource: (resource) =>
@@ -172,7 +188,7 @@ export function createOperationRegistry(
         )
     },
     async validate(id, args) {
-      const op = byId.get(id)
+      const op = registry.get(id)
       if (!op)
         return {
           ok: false,
@@ -184,7 +200,7 @@ export function createOperationRegistry(
       return validateOperation(op, args)
     },
     async dispatch(id, args, extra) {
-      const op = byId.get(id)
+      const op = registry.get(id)
       // The gateway tools resolve resource and action first and answer with the
       // agent-text §5 unknown resource/action text, which needs the caller's
       // allowed list. This id-level text is only reached by internal callers.

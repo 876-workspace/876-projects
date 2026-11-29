@@ -65,14 +65,14 @@ const facts = {
 }
 const enrollment = {
   machineId: 'machine',
-  label: 'hz-main',
+  label: 'worker-1',
   facts,
   role: 'interactive' as const,
 }
 const row = {
   id: 'machine',
   tenantId: 'tenant',
-  label: 'hz-main',
+  label: 'worker-1',
   role: 'interactive',
   facts,
   osFingerprint: facts.osFingerprint,
@@ -355,14 +355,14 @@ describe('delivery.machine enrollment and fleet routes', () => {
     expect(fresh.data?.machines[0]?.online).toBe(true)
     expect(fresh.data?.machines[0]?.facts).toEqual(facts)
     expect(fresh.data?.machines[0]).not.toHaveProperty('inventories')
-    const stale = await fleetStatus('org_1', 'hz-main', 1181)
+    const stale = await fleetStatus('org_1', 'worker-1', 1181)
     expect(stale.data?.machines[0]?.online).toBe(false)
     expect(stale.data?.machines[0]?.facts).toEqual(facts)
   })
   it('drains only the selected tenant machine and does not return credential hashes', async () => {
     repository.setMachineDraining.mockResolvedValue({ ...row, draining: true })
     const result = await request(app())
-      .post(`${base}/machines/hz-main/drain`)
+      .post(`${base}/machines/worker-1/drain`)
       .set('x-876-service-token', 'platform')
       .send({ draining: true })
     expect(result.status).toBe(200)
@@ -567,7 +567,7 @@ describe('delivery.machine enrollment and fleet routes', () => {
     delete snapshotWithoutHeavy.heavy
     repository.listMachines.mockResolvedValue([
       { ...row, snapshot: heavySnapshot },
-      { ...row, id: 'machine_2', label: 'foxy-boxy', snapshot: snapshotWithoutHeavy },
+      { ...row, id: 'machine_2', label: 'worker-2', snapshot: snapshotWithoutHeavy },
     ])
     const fleetResponse = await request(app())
       .get(`${base}/fleet`)

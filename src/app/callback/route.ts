@@ -28,11 +28,10 @@ import {
 } from '@/lib/auth/pending-state'
 import type { AuthChallenge } from '@876/projects/auth'
 import { completeOidcSignInRequest } from '@/lib/auth/oidc'
-import { isOidcAuth } from '@/lib/configuration'
+import { isLocalIdentity, isOidcAuth } from '@/lib/configuration'
 
 export const runtime = 'nodejs'
 
-const API_KEY = process.env.API_876_SECRET_KEY
 const DEFAULT_DESTINATION = '/auth/complete'
 
 /**
@@ -66,6 +65,13 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
 
   const code = request.nextUrl.searchParams.get('code')
 
+  if (isLocalIdentity())
+    return redirectToLogin(
+      request,
+      code ? 'auth/oauth-failed' : 'auth/missing-code',
+      returnTo
+    )
+
   if (!code) {
     if (await hasEstablishedSession(request))
       return continueIntoApp(request, returnTo)
@@ -76,15 +82,12 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
   // code before falling back to the cookie for a replay of a spent code.
   let apiResponse: Response
   try {
+    // The API's identity provider adds the realm and its own credentials.
     apiResponse = await fetchProjectsAuth('/auth/callback', {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
-        // Must match the realm `/api/auth/*` signs in with. The API defaults an
-        // absent `X-876-Realm` to `consumer`; Projects is an org workspace.
-        'X-876-Realm': 'enterprise',
         ...requestContextHeaders(extractRequestContext(request)),
-        ...(API_KEY ? { 'X-876-API-Key': API_KEY } : {}),
       },
       // The API validates this body strictly (`code`, `codeVerifier`,
       // `invitationToken`) and answers 422 to anything else. Browser context

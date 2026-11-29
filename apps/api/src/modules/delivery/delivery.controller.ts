@@ -29,6 +29,7 @@ import {
   sendProjectsResult,
 } from '../../http/result.js'
 import * as contextService from './delivery.context-service.js'
+import { findPlanProjectId } from '../plans/index.js'
 import * as eventService from './delivery.event-service.js'
 import * as issueProjectionService from './delivery.issue-projection-service.js'
 import * as executionService from './delivery.execution-service.js'
@@ -953,11 +954,7 @@ export async function getWorkContext(req: Request, res: Response) {
         })
         projectId = phase?.projectId ?? null
       } else if (query.planId) {
-        const plan = await prisma.plan.findFirst({
-          where: { tenantId: tenant.id, id: query.planId },
-          select: { projectId: true },
-        })
-        projectId = plan?.projectId ?? null
+        projectId = await findPlanProjectId(tenant.id, query.planId)
       }
       if (!projectId || !scope.readableIds.has(projectId)) {
         return sendProjectsError(

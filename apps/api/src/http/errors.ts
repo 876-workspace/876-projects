@@ -1673,6 +1673,10 @@ export const PROJECTS_ERRORS = {
       'Configure a billing customer for this project before drafting an invoice.',
     httpStatus: 422 as HttpStatusCode,
   },
+  'projects/invoice-currency-missing': {
+    message: 'Configure a currency for the linked Billing project before drafting an invoice.',
+    httpStatus: 422 as HttpStatusCode,
+  },
   'projects/nothing-to-invoice': {
     message:
       'There are no approved, unbilled, billable time entries in this period.',
@@ -1876,6 +1880,10 @@ export const PROJECTS_ERRORS = {
   'projects/client-grant-exists': {
     message: 'This project is already shared with that user.',
     httpStatus: 409 as HttpStatusCode,
+  },
+  'projects/portal-access-not-found': {
+    message: 'This project is not shared with that contact.',
+    httpStatus: 404 as HttpStatusCode,
   },
   'projects/portal-forbidden': {
     message: 'This shared project does not include that section.',

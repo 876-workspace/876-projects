@@ -53,8 +53,8 @@ describe('SettingsNav', () => {
       <ShellChromeProvider
         value={{
           user: {
-            name: 'Raheem McDonald',
-            email: 'raheem@876.test',
+            name: 'Alex Example',
+            email: 'alex@example.org',
             avatar: null,
           },
           userRole: 'owner',

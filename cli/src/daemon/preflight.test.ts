@@ -226,7 +226,7 @@ describe('runPreflight', () => {
     const result = await runPreflight({
       profile,
       profileName: 'deep',
-      machineLabel: 'claudebox',
+      machineLabel: 'worker-2',
       cwd: tempDir,
       env: host,
       probes: {
@@ -251,7 +251,7 @@ describe('runPreflight', () => {
         authCheck: ['claude', 'auth', 'status'],
       },
       profileName: 'deep2',
-      machineLabel: 'claudebox',
+      machineLabel: 'worker-2',
       cwd: tempDir,
       env: host,
       probes: {
@@ -283,7 +283,7 @@ describe('runPreflight', () => {
     }
     const usageDeps = createUsageDependencies({
       host: codexHost,
-      machineId: 'foxy-boxy',
+      machineId: 'worker-2',
     })
     await usageDeps.ledger.record([
       normalizeLedgerRow({

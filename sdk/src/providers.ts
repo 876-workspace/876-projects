@@ -13,13 +13,18 @@ export type {
   IdentityDirectoryMembership,
   IdentityDirectoryFeature,
   IdentityClientOptions,
+  IdentityAuthRequest,
   IdentityWorkspaceClient,
   IdentityProvider,
   FlagsProvider,
   StorageProvider,
   BillingProvider,
+  ProjectInvoiceDraftEntries,
   WorkProvider,
   TimeProvider,
   RuntimeFeaturesProvider,
   PreferencePolicyProvider,
+  ProjectsProviders,
+  ProjectsProviderEntry,
 } from './types/providers.js'
+export type { BillingCapabilities } from './host-contracts/billing.js'

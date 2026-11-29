@@ -1,9 +1,8 @@
 #!/usr/bin/env node
 /**
- * Checks the Prisma schema against `.agents/rules/database-schema.md`.
+ * Checks the Prisma schema against the repository database schema rules.
  *
- * Reads `apps/api/prisma/schema/*.prisma`, the extension schema directory named
- * by `PROJECTS_SCHEMA_EXTENSIONS_DIR` (or `--extensions-dir`), and the SQL under
+ * Reads `apps/api/prisma/schema/*.prisma` and the SQL under
  * `apps/api/prisma/migrations`. It never connects to a database.
  *
  * Rules (the key of a violation is `<rule>:<Model>` or `<rule>:<Model>.<field>`):
@@ -35,9 +34,9 @@
  * only shrinks. `--update-baseline` rewrites it after violations are fixed and
  * refuses to add an entry unless `--accept-new` is also given, so a new
  * violation is never baselined by accident. Extension schemas are checked only
- * when `PROJECTS_SCHEMA_EXTENSIONS_DIR` (or `--extensions-dir`) names an
- * existing directory; an update that did not read them keeps their baseline
- * entries. Any schema or extension directory with no models is an error.
+ * when `--extensions-dir` names an existing directory. Baseline updates keep
+ * entries for extension schemas they did not read. Any schema or extension
+ * directory with no models is an error.
  */
 import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
@@ -1594,18 +1593,17 @@ export function loadAndAnalyze({ schemaDir, migrationsDir, extensionsDir }) {
   return { models, violations: analyzeSchema(models, sql) }
 }
 
-function parseArguments(argv, env = process.env) {
+function parseArguments(argv) {
   const options = {
     schemaDir: path.join(repositoryRoot, 'apps/api/prisma/schema'),
     migrationsDir: path.join(repositoryRoot, 'apps/api/prisma/migrations'),
-    extensionsDir: env.PROJECTS_SCHEMA_EXTENSIONS_DIR || undefined,
     baselineFile: path.join(
       repositoryRoot,
       'scripts/database-schema-baseline.json'
     ),
     updateBaseline: false,
     acceptNew: false,
-    requireExtensions: env.PROJECTS_SCHEMA_EXTENSIONS_REQUIRED === '1',
+    requireExtensions: false,
   }
   for (let index = 0; index < argv.length; index += 1) {
     const flag = argv[index]
@@ -1632,15 +1630,13 @@ function readBaseline(file) {
 }
 
 /** Runs the check; returns the process exit code. */
-export function run(argv, log = console, env = process.env) {
+export function run(argv, log = console) {
   let options
   let violations
   try {
-    options = parseArguments(argv, env)
+    options = parseArguments(argv)
     if (options.requireExtensions && !options.extensionsDir)
-      throw new Error(
-        'Extension schemas are required: set PROJECTS_SCHEMA_EXTENSIONS_DIR or pass --extensions-dir.'
-      )
+      throw new Error('Extension schemas are required: pass --extensions-dir.')
     ;({ violations } = loadAndAnalyze(options))
   } catch (error) {
     log.error(
@@ -1685,14 +1681,10 @@ export function run(argv, log = console, env = process.env) {
     )
   if (fresh.length > 0 || stale.length > 0) {
     log.error(
-      `check:database: ${fresh.length} new violation(s), ${stale.length} stale baseline entr${stale.length === 1 ? 'y' : 'ies'}. Rules: .agents/rules/database-schema.md`
+      `check:database: ${fresh.length} new violation(s), ${stale.length} stale baseline entr${stale.length === 1 ? 'y' : 'ies'}`
     )
     return 1
   }
-  if (!extensionsRead)
-    log.log(
-      'check:database: extension schemas were not checked (set PROJECTS_SCHEMA_EXTENSIONS_DIR to check them).'
-    )
   log.log(
     `check:database: ok (${violations.length} known violations in the baseline).`
   )

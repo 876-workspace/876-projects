@@ -1,59 +1,38 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
+vi.mock('server-only', () => ({}))
+
 import {
   establishedSessionUserId,
   hasEstablishedSession,
   sessionCookieName,
 } from './callback-session.js'
 
-const SECRET = 'test-session-cookie-secret-at-least-32-chars'
-
-/**
- * Seals a cookie exactly the way the API does, so these tests exercise the real
- * HMAC verification rather than a stub of it.
- */
-async function seal(payload: Record<string, unknown>): Promise<string> {
-  const json = JSON.stringify(payload)
-  const key = await crypto.subtle.importKey(
-    'raw',
-    new TextEncoder().encode(SECRET),
-    { name: 'HMAC', hash: 'SHA-256' },
-    false,
-    ['sign']
-  )
-  const signature = await crypto.subtle.sign(
-    'HMAC',
-    key,
-    new TextEncoder().encode(json)
-  )
-  const hex = [...new Uint8Array(signature)]
-    .map((byte) => byte.toString(16).padStart(2, '0'))
-    .join('')
-
-  return Buffer.from(`${json}.${hex}`, 'utf8')
-    .toString('base64url')
-    .replace(/=+$/, '')
-}
-
 function requestWith(cookies: Record<string, string>) {
   return {
     cookies: {
-      get: (name: string) =>
-        name in cookies ? { value: cookies[name]! } : undefined,
+      getAll: () =>
+        Object.entries(cookies).map(([name, value]) => ({ name, value })),
     },
   }
 }
 
-function futureExpiry(): number {
-  return Math.floor(Date.now() / 1000) + 3_600
+const session = {
+  user: { id: 'user_1', email: 'a@example.test', orgId: null, avatar: null },
+  accessToken: 'token_1',
 }
 
+const fetchMock = vi.fn<typeof fetch>()
+
 beforeEach(() => {
-  vi.stubEnv('SESSION_COOKIE_SECRET', SECRET)
+  vi.stubEnv('PROJECTS_API_URL', 'http://projects-api.test')
+  vi.stubGlobal('fetch', fetchMock)
+  fetchMock.mockReset()
 })
 
 afterEach(() => {
   vi.unstubAllEnvs()
+  vi.unstubAllGlobals()
 })
 
 describe('sessionCookieName', () => {
@@ -68,86 +47,48 @@ describe('sessionCookieName', () => {
 })
 
 describe('hasEstablishedSession', () => {
-  it('reports a session for a validly sealed cookie', async () => {
-    const cookie = await seal({ userId: 'user_1', exp: futureExpiry() })
+  it('asks the API identity contract with the request cookies', async () => {
+    fetchMock.mockResolvedValueOnce(
+      Response.json({ data: session, error: null })
+    )
 
     await expect(
-      hasEstablishedSession(requestWith({ '876-session': cookie }))
+      hasEstablishedSession(requestWith({ 'host-session': 'sealed' }))
     ).resolves.toBe(true)
+    const [url, init] = fetchMock.mock.calls[0]!
+    expect(String(url)).toBe('http://projects-api.test/identity/session')
+    expect(new Headers(init?.headers).get('cookie')).toBe('host-session=sealed')
   })
 
-  it('reports no session when the cookie is absent', async () => {
+  it('reports no session without cookies and makes no request', async () => {
     await expect(hasEstablishedSession(requestWith({}))).resolves.toBe(false)
+    expect(fetchMock).not.toHaveBeenCalled()
   })
 
-  it('reports no session when the cookie is empty', async () => {
+  it('reports no session when the identity provider rejects it', async () => {
+    fetchMock.mockResolvedValueOnce(
+      Response.json({ data: null, error: {} }, { status: 401 })
+    )
     await expect(
-      hasEstablishedSession(requestWith({ '876-session': '' }))
+      hasEstablishedSession(requestWith({ 'host-session': 'forged' }))
     ).resolves.toBe(false)
   })
 
-  it('reports no session when the signature was made with another secret', async () => {
-    const cookie = await seal({ userId: 'user_1', exp: futureExpiry() })
-    vi.stubEnv('SESSION_COOKIE_SECRET', 'a-completely-different-secret-value')
-
+  it('treats an identity outage as no established session', async () => {
+    fetchMock.mockResolvedValueOnce(new Response('down', { status: 503 }))
     await expect(
-      hasEstablishedSession(requestWith({ '876-session': cookie }))
-    ).resolves.toBe(false)
-  })
-
-  it('reports no session for a forged, unsigned cookie', async () => {
-    const forged = Buffer.from(
-      `${JSON.stringify({ userId: 'user_1' })}.deadbeef`,
-      'utf8'
-    ).toString('base64url')
-
-    await expect(
-      hasEstablishedSession(requestWith({ '876-session': forged }))
-    ).resolves.toBe(false)
-  })
-
-  it('reports no session when the cookie has expired', async () => {
-    const cookie = await seal({
-      userId: 'user_1',
-      exp: Math.floor(Date.now() / 1000) - 60,
-    })
-
-    await expect(
-      hasEstablishedSession(requestWith({ '876-session': cookie }))
-    ).resolves.toBe(false)
-  })
-
-  it('reports no session when the payload carries no user', async () => {
-    const cookie = await seal({ email: 'ada@example.com', exp: futureExpiry() })
-
-    await expect(
-      hasEstablishedSession(requestWith({ '876-session': cookie }))
-    ).resolves.toBe(false)
-  })
-
-  it('reads the cookie name the deployment configured', async () => {
-    vi.stubEnv('SESSION_COOKIE_NAME', '876-session-staging')
-    const cookie = await seal({ userId: 'user_1', exp: futureExpiry() })
-
-    await expect(
-      hasEstablishedSession(requestWith({ '876-session-staging': cookie }))
-    ).resolves.toBe(true)
-    await expect(
-      hasEstablishedSession(requestWith({ '876-session': cookie }))
+      hasEstablishedSession(requestWith({ 'host-session': 'sealed' }))
     ).resolves.toBe(false)
   })
 })
 
 describe('establishedSessionUserId', () => {
-  it('returns the local user ID from a validly sealed cookie', async () => {
-    const cookie = await seal({ userId: 'user_1', exp: futureExpiry() })
-
+  it('returns the user ID the identity provider resolved', async () => {
+    fetchMock.mockResolvedValueOnce(
+      Response.json({ data: session, error: null })
+    )
     await expect(
-      establishedSessionUserId(requestWith({ '876-session': cookie }))
+      establishedSessionUserId(requestWith({ 'host-session': 'sealed' }))
     ).resolves.toBe('user_1')
-  })
-
-  it('returns null when no valid session is established', async () => {
-    await expect(establishedSessionUserId(requestWith({}))).resolves.toBeNull()
   })
 })

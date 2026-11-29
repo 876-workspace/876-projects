@@ -524,4 +524,49 @@ export const MCP_TOOL_POLICY: Record<string, McpToolPolicyEntry> = {
     resource: 'args.releaseId identifies the release whose notes are updated',
   }),
   'report.get_delivery': orchestratorOnly(read('projects.read')),
+
+  // Customers: client records stay with the orchestrator; the API also checks
+  // the customers module gate, service scopes and project authorization.
+  'client_request.get_triage_context': orchestratorRead('projects.read'),
+  'client_request.draft_triage': orchestratorWrite(
+    'work.prepare',
+    'args.requestId identifies the client request'
+  ),
+  'change_order.get_estimate_context': orchestratorRead('projects.read'),
+  'change_order.draft_impact': orchestratorWrite(
+    'work.prepare',
+    'args.changeOrderId identifies the change order'
+  ),
+  'issue.check_client_delegation': orchestratorRead('issue.read'),
+  'document_register.list': orchestratorRead('documentation.read'),
+  'document_register.get': orchestratorRead('documentation.read'),
+  'document_register.create': orchestratorWrite('documentation.manage'),
+  'document_register.update': orchestratorWrite(
+    'documentation.manage',
+    'args.id identifies the document register entry'
+  ),
+  'document_register.delete': orchestratorWrite(
+    'documentation.manage',
+    'args.id identifies the document register entry'
+  ),
+
+  // Delivery Library: catalog, starter pins, selections, discovery and guidance sync.
+  // The API also enforces the delivery-library module gate and service scopes.
+  'delivery_library.get_catalog': orchestratorRead('projects.read'),
+  'delivery_library.list_resources': orchestratorRead('projects.read'),
+  'delivery_library.get_project_pins': orchestratorRead('projects.read'),
+  'delivery_library.list_selections': orchestratorRead('projects.read'),
+  'delivery_library.preview_selection': orchestratorRead('projects.read'),
+  'delivery_library.generate_discovery': orchestratorWrite(
+    'work.prepare',
+    'args.offeringId identifies the catalog offering for discovery'
+  ),
+  'delivery_library.sync': orchestratorWrite(
+    'policy.manage',
+    'Syncs Delivery Library guidance artifacts for the organization'
+  ),
+  'delivery_library.generate_selection': orchestratorWrite(
+    'work.prepare',
+    'args.selectionId identifies the engagement selection to materialize'
+  ),
 }

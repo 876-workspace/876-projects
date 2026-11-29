@@ -96,6 +96,29 @@ describe('Projects host service boundary', () => {
     ).toBe('projects/invalid-response')
   })
 
+  it('retrieves typed billing capability data from the Projects API', async () => {
+    const data = {
+      projections: false,
+      externalBilling: false,
+      projectInvoiceDrafts: true,
+    }
+    const fetch = vi
+      .fn<typeof globalThis.fetch>()
+      .mockResolvedValue(Response.json({ data, error: null }))
+    const client = createProjectsClient({
+      baseUrl: 'https://projects.test',
+      credential: testCredential().credential,
+      fetch,
+    })
+    expect(await client.host.billing.capabilities()).toEqual({
+      data,
+      error: null,
+    })
+    expect(String(fetch.mock.calls[0]?.[0])).toBe(
+      'https://projects.test/v1/host/billing/capabilities'
+    )
+  })
+
   it('exchanges the presented service key only at Projects', async () => {
     const fetch = vi.fn<typeof globalThis.fetch>().mockResolvedValue(
       Response.json({

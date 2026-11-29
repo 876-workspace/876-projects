@@ -1,6 +1,12 @@
 export * from './software.routes.js'
 export { createKnowledgeRouter } from './knowledge.routes.js'
 export {
+  isPlainService,
+  requireProjectAccess,
+  resolveProjectActor,
+  resolveProjectScope,
+} from './project-access.js'
+export {
   actorFromRequest,
   canReadProject,
   canWriteProject,

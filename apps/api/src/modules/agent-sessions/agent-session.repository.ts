@@ -4,7 +4,7 @@ import type { Prisma } from '../../db/generated/prisma/client.js'
 import { generateId } from '../../platform/ids.js'
 import { sessionInclude } from './agent-session.mapper.js'
 import { isTerminalExecutionStatus } from '../delivery/delivery.lifecycle.js'
-import { expirePendingAccessRequests } from '../delivery/delivery.repository.js'
+import { expirePendingAccessRequests } from '../delivery/index.js'
 import { produceChildLostNotice } from '../delivery/delivery.notice-service.js'
 
 // Include launcher-created workers and roots whose session metadata is absent.

@@ -28,9 +28,8 @@ in with **one browser login** — authorization code + PKCE against a
 the machine is headless (`--device` or no TTY), then configures every
 detected harness (non-interactive `setup`) and prints a `doctor` summary.
 No platform keys are ever requested; the published skill file
-(the agent-connect skill in 876 Projects) tells agents to run `npx -y
-@876/projects@latest connect` and then `doctor`. See
-the agent-connect architecture page in 876 Projects for the design.
+(the agent-connect skill) tells agents to run `npx -y
+@876/projects@latest connect` and then `doctor`.
 
 Login saves credentials and an optional default project in `~/.config/876/credentials.json` with mode 0600. It prompts for the default project interactively. Hook auto-start uses explicit PROJECTS_PROJECT_ID or PROJECTS_PROJECT_KEY first, then the saved default. Setup installs MCP entries and session/todo hooks for selected supported harnesses. Users must re-run `eight76 setup` after upgrading eight76 to install new hook entries (such as notice injection and context hooks). Hooks start assigned work on the first nonempty todo write in that project, then mirror changes including clears. Connection and prompt events do not create cards; prompts reuse an existing binding and record activity without publishing chat text. Review/trust the new hooks in the harness when required. See the agent guide for the per-harness mappings and platform limits.
 

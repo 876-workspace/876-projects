@@ -112,7 +112,7 @@ describe('protected list', () => {
     [name('cloudflared'), [], 'cloudflared'],
     [name('code-server'), [], 'VS Code or code-server'],
     [
-      name('node', ['node', '/root/.vscode-server/bin/x/out/server.js']),
+      name('node', ['node', '/home/dev/.vscode-server/bin/x/out/server.js']),
       [],
       'VS Code agent host',
     ],
@@ -427,7 +427,7 @@ describe('T3 thread attribution and wrapper aliases', () => {
     expect(harnessOf('claude2', ['claude2', '-p', 'hi'])).toBe('claude')
     expect(harnessOf('agy2', ['agy2'])).toBe('agy')
     expect(harnessOf('agy3', ['agy3'])).toBe('agy')
-    expect(harnessOf('agy.real', ['/root/.local/bin/agy.real'])).toBe('agy')
+    expect(harnessOf('agy.real', ['/home/dev/.local/bin/agy.real'])).toBe('agy')
     expect(harnessOf('agy2-acp', ['agy2-acp'])).toBe('agy')
     expect(harnessOf('agy3-acp', ['agy3-acp'])).toBe('agy')
     expect(harnessOf('node', ['node', '/opt/agy_acp_server.par'])).toBe('agy')

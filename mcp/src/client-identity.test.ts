@@ -143,7 +143,7 @@ describe('client identity discovery', () => {
       [
         'model = "gpt-5.4" # default',
         'model_reasoning_effort = "high"',
-        '[projects."/root/repo"]',
+        '[projects."/workspace/repo"]',
         'model = "ignored-section-value"',
       ].join('\n')
     )

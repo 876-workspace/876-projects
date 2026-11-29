@@ -10,6 +10,18 @@
   },
   "sideEffects": false,
   "exports": {
+    "./customers": {
+      "projects-source": "./src/customers.ts",
+      "types": "./dist/customers.d.ts",
+      "import": "./dist/customers.js",
+      "default": "./dist/customers.js"
+    },
+    "./delivery-library": {
+      "projects-source": "./src/delivery-library.ts",
+      "types": "./dist/delivery-library.d.ts",
+      "import": "./dist/delivery-library.js",
+      "default": "./dist/delivery-library.js"
+    },
     "./agent-daemon": {
       "projects-source": "./src/agent-daemon/index.ts",
       "types": "./dist/agent-daemon/index.d.ts",

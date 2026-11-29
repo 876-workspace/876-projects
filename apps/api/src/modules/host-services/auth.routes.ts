@@ -31,7 +31,6 @@ export function createAuthRouter() {
         'cookie',
         'x-request-id',
         'x-876-origin',
-        'x-876-api-key',
         'x-876-device',
         AUTH_PENDING_HEADER,
         'user-agent',
@@ -39,7 +38,6 @@ export function createAuthRouter() {
         const value = req.get(key)
         if (value) headers.set(key, value)
       }
-      headers.set('x-876-realm', 'enterprise')
       const response = await providers.identity.proxyAuth(path, {
         method: req.method,
         headers,

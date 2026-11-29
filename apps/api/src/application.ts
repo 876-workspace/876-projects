@@ -3,6 +3,7 @@ import cors from 'cors'
 import express, { type Express } from 'express'
 import helmet from 'helmet'
 import { createAuthRouter } from './modules/host-services/auth.routes.js'
+import { createIdentitySessionRouter } from './modules/auth/session.routes.js'
 
 import { errorHandler, notFoundHandler } from './http/error-handler.js'
 import { clientCompatibility } from './http/middleware/client-compatibility.js'
@@ -26,6 +27,7 @@ export function createApp(
   app.use(helmet())
   app.use(cors({ origin: false }))
   app.use('/auth', createAuthRouter())
+  app.use('/identity', createIdentitySessionRouter())
   app.use(createLocalStorageRouter())
   const defaultJson = express.json({ limit: '1mb' })
   const importJson = express.json({ limit: '6mb' })

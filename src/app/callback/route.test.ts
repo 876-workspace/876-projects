@@ -51,9 +51,11 @@ function sessionResponse(): Response {
 }
 
 beforeEach(() => {
+  vi.stubEnv('IDENTITY_PROVIDER', '876')
   mocks.hasEstablishedSession.mockResolvedValue(false)
   mocks.fetchApiBridge.mockResolvedValue(sessionResponse())
 })
+afterEach(() => vi.unstubAllEnvs())
 
 describe('GET /callback', () => {
   describe('happy path', () => {
@@ -73,7 +75,7 @@ describe('GET /callback', () => {
 
       const response = await GET(
         createRequest('?code=auth_code_1', {
-          efesto_auth_return_to: encodeURIComponent('/requests?view=mine'),
+          projects_auth_return_to: encodeURIComponent('/requests?view=mine'),
         })
       )
 
@@ -129,7 +131,6 @@ describe('GET /callback', () => {
         { headers: Record<string, string>; body: string },
       ]
       expect(path).toBe('/auth/callback')
-      expect(init.headers['X-876-Realm']).toBe('enterprise')
       expect(JSON.parse(init.body)).toMatchObject({ code: 'auth_code_1' })
     })
 
@@ -148,7 +149,7 @@ describe('GET /callback', () => {
       expect(init.headers['x-876-client-ua']).toBe('Mozilla/5.0 Test')
     })
 
-    it('forwards the secret key in X-876-API-Key when exchanging the code', async () => {
+    it('leaves 876 credentials to the API identity provider', async () => {
       vi.resetModules()
       process.env.API_876_SECRET_KEY = '876_sk_test_secret'
       const { GET: freshGet } = await import('./route.js')
@@ -161,14 +162,15 @@ describe('GET /callback', () => {
         string,
         { headers: Record<string, string>; body: string },
       ]
-      expect(init.headers['X-876-API-Key']).toBe('876_sk_test_secret')
+      expect(init.headers['X-876-API-Key']).toBeUndefined()
+      expect(init.headers['X-876-Realm']).toBeUndefined()
       delete process.env.API_876_SECRET_KEY
     })
 
     it('honours the return-to cookie the login page set', async () => {
       const response = await GET(
         createRequest('?code=auth_code_1', {
-          efesto_auth_return_to: encodeURIComponent('/requests'),
+          projects_auth_return_to: encodeURIComponent('/requests'),
         })
       )
 
@@ -178,14 +180,23 @@ describe('GET /callback', () => {
     it('clears the return-to cookie once it has been consumed', async () => {
       const response = await GET(
         createRequest('?code=auth_code_1', {
-          efesto_auth_return_to: encodeURIComponent('/requests'),
+          projects_auth_return_to: encodeURIComponent('/requests'),
         })
       )
 
       expect(response.headers.getSetCookie()).toContain(
-        'efesto_auth_return_to=; Path=/; Max-Age=0; SameSite=Lax'
+        'projects_auth_return_to=; Path=/; Max-Age=0; SameSite=Lax'
       )
     })
+  })
+
+  it('keeps a standalone password installation off the hosted exchange', async () => {
+    vi.stubEnv('IDENTITY_PROVIDER', 'local')
+    vi.stubEnv('AUTH_PROVIDER', 'local')
+    const response = await GET(createRequest('?code=unexpected'))
+    expect(new URL(response.headers.get('location')!).pathname).toBe('/login')
+    expect(mocks.fetchApiBridge).not.toHaveBeenCalled()
+    expect(mocks.hasEstablishedSession).not.toHaveBeenCalled()
   })
 
   describe('duplicate requests (the mobile failure)', () => {
@@ -204,7 +215,7 @@ describe('GET /callback', () => {
           '876-auth-step': Buffer.from(JSON.stringify(pending)).toString(
             'base64url'
           ),
-          efesto_auth_return_to: encodeURIComponent('/requests'),
+          projects_auth_return_to: encodeURIComponent('/requests'),
         })
       )
 
@@ -244,7 +255,7 @@ describe('GET /callback', () => {
 
       const response = await GET(
         createRequest('?code=auth_code_1', {
-          efesto_auth_return_to: encodeURIComponent('/customers'),
+          projects_auth_return_to: encodeURIComponent('/customers'),
         })
       )
 
@@ -311,7 +322,7 @@ describe('GET /callback', () => {
 
       const response = await GET(
         createRequest('?code=spent_code', {
-          efesto_auth_return_to: encodeURIComponent('/requests'),
+          projects_auth_return_to: encodeURIComponent('/requests'),
         })
       )
 
@@ -324,7 +335,9 @@ describe('GET /callback', () => {
     it('ignores an off-site return-to cookie', async () => {
       const response = await GET(
         createRequest('?code=auth_code_1', {
-          efesto_auth_return_to: encodeURIComponent('https://evil.example.com'),
+          projects_auth_return_to: encodeURIComponent(
+            'https://evil.example.com'
+          ),
         })
       )
 

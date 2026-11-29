@@ -1,5 +1,6 @@
 import type { IssuePlan, IssuePlanRevision } from '@876/projects/contracts'
 import { planWebUrl } from '@876/projects/contracts'
+import { projectsWebOrigin } from '@876/projects/shared/projects-origins'
 import { getError } from '../../http/errors.js'
 import type { ServiceResult } from '../../http/result.js'
 import * as issues from '../issues/index.js'
@@ -80,11 +81,7 @@ function serializePlan(
       : 'active'
   return {
     object: 'projects.plan',
-    webUrl: planWebUrl(
-      page.projectId,
-      page.id,
-      process.env.PROJECTS_WEB_URL ?? process.env.NEXT_PUBLIC_PROJECTS_URL
-    ),
+    webUrl: planWebUrl(page.projectId, page.id, projectsWebOrigin(process.env)),
     id: page.id,
     tenantId: page.tenantId,
     projectId: page.projectId,

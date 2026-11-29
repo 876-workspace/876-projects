@@ -1,0 +1,1009 @@
+# PROJ-188 · Standalone Projects audit
+
+## Outcome
+
+The public API composition already selects local providers by default and rejects a selection of 876 providers when the private entry is absent. The remaining consolidation work is in the web identity boundary, CLI and MCP onboarding, production URL defaults, the SDK's folded platform surface, and hosted features that extend beyond the provider map. Evidence is from the tracked main tree at 4baef2419496eabd02ce086a40eecf3b309e2ce1. This report is Brief A. The private repository and Git history are separate PROJ-188 assignments.
+
+**Sizing** — S is an isolated change or compatibility decision. M spans one capability or a coordinated change in several callers. L changes a public contract, end-to-end behavior, or deployment composition. Sizes describe the work to isolate or verify a finding, and repeated evidence for the same work is counted once.
+
+## Runtime and operational dependencies
+
+| Size | Finding and file evidence |
+| --- | --- |
+| L | **Web session and callback.** The session reader chooses the local API-backed cookie or a locally decoded hosted HMAC cookie. The hosted callback validates/replays the shared session, posts a one-use code to Projects API, sends the enterprise realm and optional platform key, handles pending challenges, and copies raw Set-Cookie headers. Hosted signing requires the shared secret or its WorkOS alias. Local password auth takes its own route and local OIDC branches before the hosted callback. Evidence — `src/lib/auth/session.ts:42`, `src/lib/auth/session.ts:56`, `src/lib/auth/callback-session.ts:25`, `src/lib/auth/callback-session.ts:28`, `src/lib/auth/callback-session.ts:67`, `src/app/callback/route.ts:35`, `src/app/callback/route.ts:53`, `src/app/callback/route.ts:79`, `src/app/callback/route.ts:113`, `src/app/callback/route.ts:136`, `sdk/src/shared/core/auth/session-cookie.ts:82`. |
+| M | **Auth bridge and hosted product UI.** The web auth catch-all proxies GET and hosted POST, hard-codes the 876 origin and enterprise realm headers, and directly reads the hosted service key. Requests go to Projects API, which calls the selected identity provider's `proxyAuth`. The standalone provider returns 404 for this hosted bridge. The login page selects local methods versus hosted UI. Signup and session completion should be included when moving this boundary. Evidence — `src/app/api/auth/[...path]/route.ts:28`, `src/app/api/auth/[...path]/route.ts:34`, `src/app/api/auth/[...path]/route.ts:62`, `src/lib/clients/projects-auth.ts:4`, `apps/api/src/modules/host-services/auth.routes.ts:43`, `apps/api/src/providers/identity/local.test.ts:29`, `src/app/login/page.tsx:69`, `src/app/register/_components/registration-auth.tsx:1`, `src/app/auth/complete/route.ts:1`. |
+| M | **Host selection and credentials.** Web repeats the `local`/`876` identity selector and selects a different service key for each. API recognizes nine selectors, inherits Entitlements from Identity when unset, and validates `API_URL`, `API_876_SECRET_KEY`, issuer/audience/JWKS and selected service origins. The hosted env example duplicates these values and omits runtime-feature and preference-policy selectors. `NEXT_PUBLIC_876_API_URL` and `NEXT_PUBLIC_API_URL` appear as compatibility keys in env examples and SDK prose. Evidence — `src/lib/configuration.ts:4`, `src/lib/configuration.ts:19`, `src/lib/configuration.ts:37`, `apps/api/src/configuration/providers.ts:20`, `apps/api/src/configuration/providers.ts:63`, `apps/api/src/configuration/providers.ts:123`, `apps/api/src/configuration/providers.ts:162`, `deploy/876-hosted.env.example:51`, `deploy/876-hosted.env.example:79`, `apps/api/.env.example:101`, `sdk/src/shared/account/README.md:150`. |
+| L | **SDK package boundary.** The public SDK publishes wildcard `./shared/*` and `./host-contracts/*` imports. The folded Core, Account, Billing, Storage, Work, and Time types/client helpers are in-tree. Provider APIs and consumers still carry service principals, Core directory projections, host-style REST schemas, permission catalogs, IDs, money and other shared utilities. The manifests, lockfile and source scan showed in-repo 876 workspace packages. The separate `@876/core`, `@876/billing` and `@876/account` names appeared in comments, examples or prose. The app also declares the public WorkOS AuthKit dependency; no application import of that package surfaced. Review public subpath compatibility before pruning. Evidence — `sdk/package.json:541`, `sdk/package.json:547`, `sdk/src/types/providers.ts:1`, `sdk/src/types/providers.ts:127`, `sdk/src/types/providers.ts:144`, `sdk/src/types/providers.ts:189`, `apps/api/src/platform/team-identity.ts:14`, `apps/api/src/platform/workspace-membership.ts:45`, `apps/api/src/providers/identity/local-directory.ts:30`, `apps/api/src/scripts/seed-local-admin.ts:10`, `package.json:64`, `package.json:100`, `apps/api/package.json:37`, `cli/package.json:29`, `mcp/package.json:30`, `pnpm-lock.yaml:15`, `pnpm-lock.yaml:516`. The appendix gives matching source lines. |
+| M | **Protocol compatibility.** The SDK retains the Core issuer, Projects audience, service-token route, headers and key prefix. The local API implements its own issuer, signing key and operator authentication while accepting the common Projects header and audience. Renaming can break client/server compatibility or stored configuration even in a standalone deployment. Evidence — `sdk/src/shared/core/service-auth/claims.ts:22`, `sdk/src/shared/core/service-auth/claims.ts:28`, `sdk/src/shared/core/service-auth/claims.ts:33`, `sdk/src/shared/core/service-auth/key-format.ts:1`, `apps/api/src/providers/identity/local-service.ts:12`, `apps/api/src/providers/identity/local-service.ts:38`, `apps/api/src/providers/identity/local-service.ts:60`, `apps/api/src/providers/identity/local-service.ts:84`, `apps/api/src/modules/host-services/service-token.routes.ts:20`. |
+| M | **MCP bootstrap.** The default API origin is `876-projects-api.vercel.app`. Explicit and legacy paths use `API_876_SECRET_KEY`/`PROJECTS_INTERNAL_KEY`, and the startup validator rejects configured keys lacking the 876 prefix. An arbitrary generated local `LOCAL_SERVICE_KEY` can be accepted by the API but fail MCP validation. The startup also supports a saved Connect credential and delegated tokens. Doctor and env samples repeat the hosted terminology. Evidence — `mcp/src/config.ts:18`, `mcp/src/config.ts:66`, `mcp/src/config.ts:84`, `mcp/src/config.ts:125`, `mcp/src/config.ts:180`, `mcp/src/doctor.ts:263`, `mcp/src/doctor.ts:322`, `mcp/.env.example:3`, `mcp/.env.example:8`, `.env.example:2`, `apps/api/src/providers/identity/local-service.ts:84`, `sdk/src/service-credential.ts:22`. |
+| L | **CLI browser/device onboarding.** `connect` defaults to `projects.87six.dev` and needs authorization-server discovery, token exchange and Projects context. It permits overriding the origin. Source search found discovery in the CLI caller and no matching standalone issuer route. `login` separately accepts a Projects API URL, validates by service-token exchange, and stores the URL and credential using legacy defaults. Local service-token exchange exists, so validate the local CLI-to-MCP path before replacing the legacy prompt or credential shape. Evidence — `cli/src/integration/connect.ts:25`, `cli/src/integration/connect.ts:34`, `cli/src/integration/connect-oauth.ts:110`, `cli/src/integration/connect-oauth.ts:281`, `cli/src/integration/connect-oauth.ts:342`, `cli/src/integration/commands.ts:90`, `cli/src/integration/commands.ts:108`, `cli/src/integration/commands.ts:127`, `cli/src/integration/credentials.ts:22`, `cli/src/integration/credentials.ts:104`, `cli/src/integration/credentials.ts:317`, `cli/src/integration/service-token-store.ts:5`, `cli/src/integration/mcp-connection.ts:33`, `apps/api/src/modules/host-services/service-token.routes.ts:20`. |
+| M | **Hosted origin defaults escape the deployment boundary.** Plan share URLs, API agent-session URLs and issue-detail links fall back to `876-projects.vercel.app`. CLI release links fall back to `projects.876.dev`. CLI credential and MCP defaults add a second production API origin. A self-hoster can emit or dial a first-party URL if configuration is missing. Resolve links and client defaults from one installation configuration. Evidence — `sdk/src/plans.ts:427`, `apps/api/src/modules/agent-sessions/agent-session.service.ts:693`, `src/app/(app)/issues/[issueRef]/_components/issue-detail-data.tsx:169`, `cli/src/release.ts:233`, `cli/src/integration/credentials.ts:22`, `mcp/src/config.ts:18`. |
+| M | **Account Center, app switcher and external links.** Account UI and no-access UI know about the 876 consumer account destination. The SDK builds the first-party app directory from browser env variables including APP, BILLING, COURIERS, CRM, INVOICE, ENTERPRISE, CONSOLE, COMMERCE and EVENTS. Auth footer links point to 876 privacy and terms. Evidence — `src/components/shell/account-sheet.tsx:30`, `src/components/shell/account-sheet.tsx:44`, `src/app/(app)/layout.tsx:139`, `src/app/no-access/page.tsx:3`, `src/app/no-access/page.tsx:18`, `sdk/src/shared/core/lib/apps-directory.ts:14`, `sdk/src/shared/core/lib/apps-directory.ts:48`, `src/components/ui/auth/components.tsx:59`, `deploy/876-hosted.env.example:15`. |
+| S | **Money formatting is local.** The Finance utility imports a folded SDK formatter, with a stale `@876/core/money` ownership reference. Formatting minor units does not require Billing. Keep its output and move or re-export the utility if the folded SDK surface is narrowed. Evidence — `src/features/finance/format-money.ts:4`, `src/features/finance/format-money.ts:9`, `sdk/src/shared/core/lib/money/index.ts:1`. |
+| M | **Finance has an external UI handoff.** The finance view constructs create-invoice and billing-project links with `NEXT_PUBLIC_BILLING_URL` or `/billing`, while its SDK session client asks Projects API for projections. The local invoice-draft API does not supply that upstream UI or full ledger. Evidence — `src/features/finance/components/finance-data.tsx:24`, `src/features/finance/components/finance-data.tsx:47`, `src/features/finance/components/finance-data.tsx:58`, `apps/api/src/modules/host-services/billing.service.ts:10`, `apps/api/src/providers/billing/local.ts:163`. |
+| L | **Private composition is broader than providers and currently selected at build/load time.** The public provider stub is empty and the registry checks for installation. API uses separate private entries for providers and API extensions, with a dev loader and tsup build replacement. Next substitutes a UI entry, MCP substitutes tool packs, and Prisma composes extension-owned schema and migration files. API extension contracts include routers, portal routes, jobs, guidance sources and preference definitions. One deployment configuration can orchestrate these seams, or a runtime plug-in design must replace build-time parts explicitly. Evidence — `apps/api/src/providers/hosted-compose.ts:11`, `apps/api/src/providers/index.ts:65`, `apps/api/tsup.config.ts:11`, `apps/api/tsup.config.ts:28`, `apps/api/scripts/hosted-providers-hooks.mjs:8`, `next.config.ts:23`, `next.config.ts:91`, `next.config.ts:110`, `src/app-host/extensions.tsx:29`, `apps/api/src/extensions/types.ts:64`, `apps/api/src/extensions/mount.ts:37`, `mcp/tsup.config.ts:13`, `mcp/scripts/hosted-mcp-hooks.mjs:7`, `mcp/src/extensions/manifest.ts:4`, `apps/api/prisma.config.ts:15`, `scripts/compose-prisma-schema.mjs:190`, `scripts/compose-prisma-schema.mjs:211`, `deploy/876-hosted.env.example:82`. |
+| M | **Deployment and build scripts assume first-party conventions.** The MCP launcher defaults to the 876 GitHub remote, fetches `origin/main`, and refreshes its managed checkout. Vercel config encodes the two distribution targets, Sentry encodes the project name, and the Serwist script requires the 876 workspace scope for its cache namespace. The Vercel provider in the CLI is a configurable third-party integration. Evidence — `scripts/876-projects-mcp:21`, `scripts/876-projects-mcp:42`, `scripts/876-projects-mcp:52`, `mcp/src/doctor.ts:357`, `vercel.ts:1`, `next.config.ts:140`, `scripts/build-serwist.mjs:20`, `scripts/build-serwist.mjs:52`, `cli/src/deploy.ts:327`. |
+| S | **Fleet and extraction artifacts.** The operator tooling includes fleet host names, a GitHub login note, home-directory examples, a first-party Claude permission helper, and a migration script defaulting to internal project keys. These are publication and configuration review items. The `876.local` URL in the markdown component is a parsing base. Evidence — `scripts/fleet-reap/README.md:3`, `src/features/fleet/fleet-fixtures.ts:59`, `.agents/skills/delegation/references/cli.md:88`, `cli/src/end-reason.ts:142`, `scripts/claude/allow-orchestrator-auto-mode.sh:41`, `apps/api/src/scripts/merge-comm-cloud-into-proj.ts:290`, `src/components/ui/components/markdown.tsx:23`, `README.md:13`. |
+
+## Standalone provider defaults
+
+All nine interfaces are re-exported by `sdk/src/providers.ts:1`, wired in `apps/api/src/providers/index.ts:48`, and selected by `apps/api/src/configuration/providers.ts:63`. The auxiliary exported resolver, directory/workspace clients and authenticator are implemented through their respective providers and do not have separate selectors. “Works” below means that the tracked tree contains a configured implementation and a downstream caller or test source. The audit did not execute those tests.
+
+| Size | Provider | Standalone implementation and evidence |
+| --- | --- | --- |
+| L | Identity | **Works for local password/session, configured OIDC and local service-token exchange.** Local directory/workspace fetches use the local persistence and an in-process adapter. Hosted social/auth bridge and platform-wide identity administration are outside the local default. Evidence — `sdk/src/types/providers.ts:89`, `sdk/src/types/providers.ts:127`, `sdk/src/types/providers.ts:144`, `apps/api/src/providers/identity/local.ts:21`, `apps/api/src/providers/identity/local-clients.ts:12`, `apps/api/src/modules/local-access/local-access.routes.ts:46`, `apps/api/src/providers/identity/oidc.test.ts:207`, `apps/api/src/providers/identity/local.test.ts:181`, `apps/api/src/providers/identity/local-service.test.ts:15`. |
+| M | Entitlements | **Works through local organization module rows and local Team policy defaults.** Seed grants product-manifest modules. Hosted commercial plan and cross-app entitlement policy belongs to hosted configuration. Evidence — `sdk/src/types/providers.ts:23`, `sdk/src/types/providers.ts:28`, `apps/api/src/providers/entitlements/local.ts:5`, `apps/api/src/providers/entitlements/local.test.ts:18`, `apps/api/src/scripts/seed-local-admin.ts:61`. |
+| S | Flags | **Works through local active-organization flag rows.** Missing/inactive organizations get an empty set. Evidence — `sdk/src/types/providers.ts:192`, `apps/api/src/providers/flags/local.ts:5`, `apps/api/src/providers/flags/local.test.ts:10`. |
+| M | Storage | **Works with configured persistent disk or S3-compatible object storage.** Local disk signs upload/read URLs and persists metadata. S3 is a separate standalone option. Evidence — `sdk/src/types/providers.ts:198`, `apps/api/src/configuration/providers.ts:137`, `apps/api/src/configuration/providers.ts:155`, `apps/api/src/providers/storage/local.ts:59`, `apps/api/src/providers/storage/local.ts:112`, `apps/api/src/providers/storage/local.test.ts:90`, `apps/api/src/providers/storage/s3.ts:162`, `apps/api/src/providers/storage/s3.minio.test.ts:139`. |
+| L | Billing | **Partial.** Local can create and retrieve persisted draft invoices with minor-unit and idempotency handling. Financial projections and profitability return `billing/local-unavailable`. Specs exercise unsupported pricing and projection behavior. Evidence — `sdk/src/types/providers.ts:203`, `apps/api/src/providers/billing/local.ts:49`, `apps/api/src/providers/billing/local.ts:163`, `apps/api/src/providers/billing/local.test.ts:26`, `apps/api/src/providers/billing/local.test.ts:91`, `apps/api/src/providers/billing/local.test.ts:110`. |
+| M | Work | **Works for Projects-scoped calendars, events, reminders, recurrence and participants.** Uses local work persistence and Projects context helpers. A Core-wide shared Work dataset is outside that scope. Evidence — `sdk/src/types/providers.ts:212`, `apps/api/src/providers/work/local.ts:89`, `apps/api/src/providers/work/local.ts:146`, `apps/api/src/providers/work/local.test.ts:20`, `apps/api/src/providers/work/local.test.ts:46`, `apps/api/src/modules/calendar/calendar.service.ts:12`. |
+| M | Time | **Works for Projects contexts.** Enabled by default. Adapts local entries, timers, timesheets, audit events and summaries. Context resolver accepts project and issue contexts and rejects foreign services. Evidence — `sdk/src/types/providers.ts:242`, `apps/api/src/providers/time/local.ts:21`, `apps/api/src/providers/time/local.ts:105`, `apps/api/src/providers/time/local.test.ts:63`, `apps/api/src/providers/time/local.test.ts:148`, `apps/api/src/providers/time/local.test.ts:185`, `apps/api/src/providers/time/local.test.ts:287`. |
+| M | Runtime features | **Working capability default, with Cloud features disabled.** Returns false for transcript upload, remote continue, cloud runners and model guidance. Evidence — `sdk/src/types/providers.ts:253`, `apps/api/src/providers/runtime-features/local.ts:4`, `apps/api/src/providers/runtime-features/local.test.ts:6`. |
+| S | Preference policy | **Working baseline.** Returns standard profile and no policy locks. A managed policy backend is outside its behavior. Evidence — `sdk/src/types/providers.ts:257`, `apps/api/src/providers/preference-policy/local.ts:3`, `apps/api/src/providers/preference-policy/local.test.ts:5`. |
+
+## Features that need the hosted platform or an explicit replacement
+
+| Size | Capability and dependency |
+| --- | --- |
+| L | **Hosted sign-in, shared sessions, enterprise account lifecycle, and CLI Connect.** The hosted callback contract, Core identity bridge and shared cookie are host features. Browser/device Connect needs a matching issuer plus Projects authorization. Local password sign-in and local OIDC establish local sessions independently. Evidence — `src/app/callback/route.ts:53`, `src/app/callback/route.ts:79`, `src/lib/auth/session.ts:42`, `apps/api/src/modules/host-services/auth.routes.ts:43`, `cli/src/integration/connect-oauth.ts:110`. |
+| L | **Console, cross-app assignments/directory, centrally managed provider tokens, brands/links and commercial entitlements.** The edition map identifies Console and managed tokens as hosted. Provider contracts mediate the application's read side and the local directory supplies a Projects-only projection. Evidence — `sdk/src/product/editions.ts:313`, `sdk/src/product/editions.ts:320`, `sdk/src/product/editions.ts:328`, `sdk/src/types/providers.ts:144`, `apps/api/src/modules/host-services/account.service.ts:15`, `apps/api/src/providers/identity/local-directory.ts:49`, `apps/api/src/providers/entitlements/local.ts:5`. |
+| L | **Billing projections, profitability and external invoice/ledger UI.** Require hosted Billing or a provider and UI implementing those functions. The existing invoice-draft API still has a standalone path. Time and Work use independent providers, with unsupported upstream or foreign contexts outside their local scope. Evidence — `apps/api/src/providers/billing/local.ts:163`, `src/features/finance/components/finance-data.tsx:47`, `apps/api/src/providers/time/local.ts:21`, `apps/api/src/providers/work/local.ts:146`. |
+| L | **Hosted customer portal additions.** Shared source already mounts a portal project router and customer-facing pages. The web guard uses the selected session and an active grant, and its portal client uses the selected service credential. This gives standalone a source-level path for local users with grants. Additional portal UI/API and any hosted customer authentication supplied by the private composition need Brief B verification. Evidence — `apps/api/src/http/routes.ts:341`, `apps/api/src/modules/portal/portal-auth.ts:47`, `src/app/portal/[projectId]/layout.tsx:17`, `src/lib/portal-access/index.ts:89`, `src/lib/clients/portal.ts:28`, `apps/api/src/extensions/types.ts:37`, `apps/api/src/extensions/types.ts:68`, `src/app-host/extensions.tsx:29`, `sdk/src/product/editions.ts:305`. |
+| L | **Cloud runtime capabilities and Labs.** Local runtime deliberately disables the four named capabilities. Transcript upload, command-channel resume and model-guidance writes have explicit runtime gates. Cloud runners and Labs are documented as hosted infrastructure/extension features. Capability flags alone do not prove an upstream Core call. Evidence — `apps/api/src/providers/runtime-features/local.ts:7`, `apps/api/src/modules/agent-capture/agent-capture.service.ts:384`, `apps/api/src/modules/delivery/delivery.commands-service.ts:222`, `cli/src/daemon/command-channel.ts:49`, `apps/api/src/modules/guidance/guidance.service.ts:703`, `sdk/src/product/editions.ts:282`, `sdk/src/product/editions.ts:336`. |
+| M | **Edition map describes intent and lags standalone source.** Its time/finance/portal rows claim Cloud-only ownership while the product manifest includes all three modules, local admin seeds them, public API/UI guards use those modules and standalone adapters cover some features. Align documentation against the chosen product surface using the capability and provider tests. Evidence — `sdk/src/product/editions.ts:289`, `sdk/src/product/modules.ts:36`, `sdk/src/product/modules.ts:68`, `sdk/src/product/modules.ts:74`, `apps/api/src/scripts/seed-local-admin.ts:61`, `apps/api/src/modules/time/time.routes.ts:37`, `apps/api/src/modules/finance/finance.routes.ts:12`, `apps/api/src/modules/portal/client-grants.routes.ts:12`. |
+
+## Recommendation
+
+Keep the public provider registry and in-repo product behavior. Isolate hosted web identity/session handling, credential onboarding, first-party navigation and deployment defaults first. Preserve wire and persisted identifiers until their compatibility migrations are defined. Use the private composition slots for hosted additions and settle the local Billing/portal feature boundary before removing edition labels or routes. Validate with both a standalone installation and the real hostbox composition, including explicit-origin CLI/MCP, service auth, browser sign-in, Billing, and extensions.
+
+## Verification and uncertainty
+
+- Observed `git --no-optional-locks status --short --branch` and `git rev-parse HEAD`. The audit was on main at the revision above with two pre-existing untracked files under `plans/software-understanding/`.
+- Observed `git ls-files -z` and tracked line inventory built with `python3`, then inspected owners and consumers with `rg -n` and `nl -ba`. `rg -n 'oauth-authorization-server|/oauth/(authorize|device|token)'` found client/docs matches and no standalone issuer source. Folded references can be imports, re-exports, config, or comments, and the package references in the appendix include examples.
+- The classification and provider assessment came from local source and existing test definitions. Build, live services, browser smoke, existing provider test execution, package installation and schema migration were not run during the read-only source audit. Literal search cannot prove absence of dynamically constructed dependencies. The private hosted implementations, hostbox configuration, and repository history were outside this Brief.
+- The 876 context call joined the Brief. Project and Run details were unavailable under the delegated credential, and guidance fell back to bundled defaults. The `docs.check` workflow passed with the explicit project and Run IDs. It returned zero open documentation requirements and no repository writes.
+
+## Sources
+
+The evidence links use repository-relative file paths and lines. The source inventory below records names and locations. Credential values are omitted. The first line shown for each file identifies the file location, with additional matched line numbers in parentheses.
+
+### Literal inventory
+
+Input is the tracked working tree at the audited revision, including hidden configuration and extensionless operational files. Historical plan folders and the dependency lockfile are excluded. The inventory matches folded SDK subpaths, platform configuration names, common hosted domains and operational identifiers, and separate 876 package references. Broad folded-SDK hits share the L boundary estimate above. Configuration and protocol hits inherit the M estimate unless their owning finding is sized independently. Fixture and prose hits are S for publication review.
+
+#### Source and configuration · external 876 package references (3 files)
+
+- S · `apps/api/prisma/schema/release.prisma:10` (lines 10) · `@876/billing`
+- S · `cli/src/bill-of-materials.ts:159` (lines 159) · `@876/foo`
+- S · `src/components/ui/auth/index.ts:12` (lines 12) · `@876/client`
+
+#### Source and configuration · folded SDK references (461 files)
+
+- L · `apps/api/src/http/errors.ts:1` (lines 1)
+- L · `apps/api/src/modules/ai-catalog/ai-catalog.attribution.ts:7` (lines 7)
+- L · `apps/api/src/modules/ai-catalog/ai-catalog.repository.ts:2` (lines 2)
+- L · `apps/api/src/modules/ai-catalog/ai-catalog.service.ts:14` (lines 14)
+- L · `apps/api/src/modules/delivery/delivery.historical-repository.ts:1` (lines 1)
+- L · `apps/api/src/modules/delivery/delivery.machine-service.ts:2` (lines 2)
+- L · `apps/api/src/modules/discussions/discussions.service.ts:5` (lines 5)
+- L · `apps/api/src/modules/host-services/account.routes.ts:2` (lines 2)
+- L · `apps/api/src/modules/host-services/account.service.ts:2` (lines 2)
+- L · `apps/api/src/modules/host-services/auth.routes.ts:6` (lines 6)
+- L · `apps/api/src/modules/host-services/billing.routes.ts:2` (lines 2)
+- L · `apps/api/src/modules/host-services/billing.service.ts:2` (lines 2)
+- L · `apps/api/src/modules/host-services/host-route.ts:3` (lines 3, 4)
+- L · `apps/api/src/modules/host-services/platform.routes.ts:2` (lines 2)
+- L · `apps/api/src/modules/host-services/platform.service.ts:2` (lines 2)
+- L · `apps/api/src/modules/host-services/storage.routes.ts:2` (lines 2)
+- L · `apps/api/src/modules/host-services/storage.service.ts:2` (lines 2)
+- L · `apps/api/src/modules/host-services/time.routes.ts:2` (lines 2)
+- L · `apps/api/src/modules/host-services/time.service.ts:2` (lines 2)
+- L · `apps/api/src/modules/host-services/workspace.routes.ts:2` (lines 2)
+- L · `apps/api/src/modules/host-services/workspace.service.ts:2` (lines 2)
+- L · `apps/api/src/modules/software/software.obligation-repository.ts:2` (lines 2)
+- L · `apps/api/src/platform/ids.ts:1` (lines 1)
+- L · `apps/api/src/providers/billing/local.ts:1` (lines 1)
+- L · `apps/api/src/providers/billing/types.ts:2` (lines 2)
+- L · `apps/api/src/providers/identity/local-auth.ts:1` (lines 1)
+- L · `apps/api/src/providers/identity/local-service.ts:9` (lines 9)
+- L · `apps/api/src/providers/identity/local.ts:5` (lines 5)
+- L · `apps/api/src/providers/identity/oidc.ts:1` (lines 1)
+- L · `apps/api/src/providers/storage/local.repository.ts:1` (lines 1)
+- L · `apps/api/src/providers/storage/local.ts:4` (lines 4)
+- L · `apps/api/src/providers/storage/storage-client.ts:6` (lines 6, 7, 13)
+- L · `apps/api/src/providers/storage/types.ts:2` (lines 2)
+- L · `apps/api/src/providers/time/local.ts:2` (lines 2)
+- L · `apps/api/src/providers/work/local.ts:6` (lines 6)
+- L · `apps/api/src/providers/work/types.ts:3` (lines 3)
+- L · `apps/api/src/scripts/seed-local-admin.ts:3` (lines 3)
+- L · `apps/api/src/test/fake-service-auth.ts:5` (lines 5)
+- L · `cli/src/daemon/api.ts:31` (lines 31)
+- L · `cli/src/integration/credentials.ts:13` (lines 13, 14)
+- L · `cli/src/integration/hook-client.ts:10` (lines 10)
+- L · `cli/src/integration/service-token-store.ts:5` (lines 5, 9)
+- L · `cli/src/projects.ts:1` (lines 1)
+- L · `mcp/src/config.ts:10` (lines 10, 11)
+- L · `mcp/src/docs-collectors.ts:6` (lines 6)
+- L · `mcp/src/handlers.test-fixtures.ts:16` (lines 16)
+- L · `mcp/src/service-credential.ts:2` (lines 2)
+- L · `mcp/src/time-client.ts:3` (lines 3)
+- L · `src/ai/branding/react/ai-brand-icon.tsx:1` (lines 1, 2)
+- L · `src/app-host/extension-registry.ts:6` (lines 6)
+- L · `src/app-host/extension-types.ts:5` (lines 5)
+- L · `src/app-host/extensions.tsx:7` (lines 7)
+- L · `src/app/(app)/calendar/events/[eventId]/_components/event-detail-data.tsx:1` (lines 1)
+- L · `src/app/(app)/layout.tsx:5` (lines 5, 6)
+- L · `src/app/(app)/m/[moduleKey]/[recordId]/edit/_components/record-edit-form.tsx:10` (lines 10)
+- L · `src/app/(app)/m/[moduleKey]/new/_components/record-create-form.tsx:10` (lines 10)
+- L · `src/app/(app)/notifications/_components/notifications-manager.tsx:4` (lines 4)
+- L · `src/app/(app)/settings/_lib/resolve-settings-nav.ts:1` (lines 1)
+- L · `src/app/(app)/settings/automation/[ruleId]/_components/automation-test-panel.tsx:4` (lines 4)
+- L · `src/app/(app)/settings/automation/_components/automation-rule-form.tsx:4` (lines 4)
+- L · `src/app/(app)/settings/automation/_components/automation-rules-manager.tsx:3` (lines 3)
+- L · `src/app/(app)/settings/custom-modules/[moduleId]/_components/custom-module-access-form.tsx:4` (lines 4)
+- L · `src/app/(app)/settings/custom-modules/[moduleId]/_components/custom-module-fields-manager.tsx:4` (lines 4)
+- L · `src/app/(app)/settings/custom-modules/[moduleId]/_components/custom-module-layout-section.tsx:5` (lines 5)
+- L · `src/app/(app)/settings/custom-modules/[moduleId]/_components/custom-module-statuses-form.tsx:4` (lines 4)
+- L · `src/app/(app)/settings/custom-modules/new/_components/custom-module-create-form.tsx:3` (lines 3)
+- L · `src/app/(app)/settings/dashboard/_components/dashboard-widgets-manager.tsx:4` (lines 4)
+- L · `src/app/(app)/settings/imports/[jobId]/_components/import-job-commit-panel.tsx:3` (lines 3)
+- L · `src/app/(app)/settings/imports/_components/import-upload-form.tsx:3` (lines 3)
+- L · `src/app/(app)/settings/imports/_components/linear-api-import-form.tsx:3` (lines 3)
+- L · `src/app/(app)/settings/integrations/_components/integration-clients-manager.tsx:4` (lines 4)
+- L · `src/app/(app)/settings/integrations/new/_components/integration-create-form.tsx:3` (lines 3)
+- L · `src/app/(app)/settings/modules/page.tsx:3` (lines 3, 9)
+- L · `src/app/(app)/settings/teams/_components/team-create-form.tsx:3` (lines 3)
+- L · `src/app/(app)/settings/users/[membershipId]/permissions/page.tsx:5` (lines 5)
+- L · `src/app/(app)/settings/webhooks/[endpointId]/_components/webhook-delivery-manager.tsx:4` (lines 4)
+- L · `src/app/(app)/settings/webhooks/[endpointId]/edit/_components/webhook-edit-form.tsx:3` (lines 3)
+- L · `src/app/(app)/settings/webhooks/new/_components/webhook-create-form.tsx:3` (lines 3)
+- L · `src/app/(app)/settings/workflows/[workItemTypeId]/_components/blueprint-form.tsx:4` (lines 4)
+- L · `src/app/(app)/time/page.tsx:1` (lines 1)
+- L · `src/app/api/_lib/follow-route.ts:3` (lines 3)
+- L · `src/app/api/_lib/projects-failure.ts:3` (lines 3)
+- L · `src/app/api/_lib/reporting-api.ts:8` (lines 8)
+- L · `src/app/api/_lib/subscription-route.ts:3` (lines 3)
+- L · `src/app/api/_lib/template-api.ts:12` (lines 12)
+- L · `src/app/api/_lib/visibility-route.ts:3` (lines 3)
+- L · `src/app/api/agent-sessions/route.ts:1` (lines 1)
+- L · `src/app/api/ai-catalog/observations/[id]/reconcile/route.ts:2` (lines 2)
+- L · `src/app/api/attachments/_lib/attachments-api.ts:3` (lines 3, 4)
+- L · `src/app/api/attachments/complete/route.ts:3` (lines 3)
+- L · `src/app/api/attachments/link/[linkId]/route.ts:3` (lines 3)
+- L · `src/app/api/attachments/link/route.ts:3` (lines 3)
+- L · `src/app/api/attachments/upload-session/route.ts:3` (lines 3)
+- L · `src/app/api/auth/[...path]/route.ts:2` (lines 2, 7, 11)
+- L · `src/app/api/auth/switch-org/route.ts:1` (lines 1)
+- L · `src/app/api/automation-rules/[ruleId]/route.ts:3` (lines 3)
+- L · `src/app/api/automation-rules/[ruleId]/runs/route.ts:3` (lines 3)
+- L · `src/app/api/automation-rules/[ruleId]/test/route.ts:3` (lines 3)
+- L · `src/app/api/automation-rules/preview/route.ts:3` (lines 3)
+- L · `src/app/api/automation-rules/route.ts:3` (lines 3)
+- L · `src/app/api/capacity/[capacityId]/route.ts:3` (lines 3)
+- L · `src/app/api/capacity/route.ts:3` (lines 3)
+- L · `src/app/api/captures/[captureId]/plan/route.ts:2` (lines 2)
+- L · `src/app/api/code/automation/shadow-results/route.ts:2` (lines 2)
+- L · `src/app/api/code/automation/suggested-rules/route.ts:2` (lines 2)
+- L · `src/app/api/code/github-user-links/[id]/route.ts:2` (lines 2)
+- L · `src/app/api/code/github-user-links/route.ts:2` (lines 2)
+- L · `src/app/api/code/overview/route.ts:2` (lines 2)
+- L · `src/app/api/code/repositories/[repositoryId]/enabled/route.ts:2` (lines 2)
+- L · `src/app/api/code/repositories/[repositoryId]/pull-requests/[number]/files/route.ts:2` (lines 2)
+- L · `src/app/api/code/repositories/[repositoryId]/pull-requests/[number]/merge/route.ts:2` (lines 2)
+- L · `src/app/api/code/repositories/[repositoryId]/pull-requests/[number]/reconcile/route.ts:2` (lines 2)
+- L · `src/app/api/comments/[commentId]/route.ts:3` (lines 3)
+- L · `src/app/api/comments/route.ts:3` (lines 3)
+- L · `src/app/api/custom-modules/[moduleId]/fields/[fieldId]/route.ts:3` (lines 3)
+- L · `src/app/api/custom-modules/[moduleId]/fields/route.ts:3` (lines 3)
+- L · `src/app/api/custom-modules/[moduleId]/records/[recordId]/links/[linkId]/route.ts:3` (lines 3)
+- L · `src/app/api/custom-modules/[moduleId]/records/[recordId]/links/route.ts:3` (lines 3)
+- L · `src/app/api/custom-modules/[moduleId]/records/[recordId]/route.ts:3` (lines 3)
+- L · `src/app/api/custom-modules/[moduleId]/records/route.ts:3` (lines 3)
+- L · `src/app/api/custom-modules/[moduleId]/reports/by-field/route.ts:3` (lines 3)
+- L · `src/app/api/custom-modules/[moduleId]/reports/by-status/route.ts:3` (lines 3)
+- L · `src/app/api/custom-modules/[moduleId]/reports/created/route.ts:3` (lines 3)
+- L · `src/app/api/custom-modules/[moduleId]/route.ts:3` (lines 3)
+- L · `src/app/api/custom-modules/[moduleId]/statuses/[statusId]/route.ts:3` (lines 3)
+- L · `src/app/api/custom-modules/[moduleId]/statuses/route.ts:3` (lines 3)
+- L · `src/app/api/custom-modules/route.ts:3` (lines 3)
+- L · `src/app/api/cycles/[cycleId]/issues/[issueId]/route.ts:3` (lines 3)
+- L · `src/app/api/cycles/[cycleId]/issues/route.ts:3` (lines 3)
+- L · `src/app/api/cycles/[cycleId]/route.ts:3` (lines 3)
+- L · `src/app/api/cycles/route.ts:3` (lines 3)
+- L · `src/app/api/daily-review/questions/[statementId]/defer/route.ts:2` (lines 2)
+- L · `src/app/api/dashboard-widgets/[widgetId]/route.ts:3` (lines 3)
+- L · `src/app/api/dashboard-widgets/route.ts:3` (lines 3)
+- L · `src/app/api/decisions/resolve/route.ts:2` (lines 2)
+- L · `src/app/api/delivery/decisions/[decisionId]/review/route.ts:2` (lines 2)
+- L · `src/app/api/delivery/executions/[executionId]/timeline/route.ts:2` (lines 2)
+- L · `src/app/api/delivery/fleet/route.ts:2` (lines 2)
+- L · `src/app/api/delivery/module-state/route.ts:3` (lines 3)
+- L · `src/app/api/delivery/runs/[runId]/agent-artifacts/[kind]/[artifactId]/route.ts:1` (lines 1)
+- L · `src/app/api/delivery/runs/[runId]/executions/route.ts:3` (lines 3)
+- L · `src/app/api/delivery/runs/[runId]/finalize/route.ts:2` (lines 2)
+- L · `src/app/api/delivery/runs/[runId]/resume/route.ts:2` (lines 2)
+- L · `src/app/api/delivery/runs/[runId]/retry-issue/route.ts:2` (lines 2)
+- L · `src/app/api/delivery/runs/[runId]/route.ts:3` (lines 3)
+- L · `src/app/api/delivery/runs/[runId]/tasks/route.ts:3` (lines 3)
+- L · `src/app/api/delivery/runs/[runId]/traces/[traceId]/events/route.ts:1` (lines 1)
+- L · `src/app/api/delivery/runs/[runId]/transcripts/[transcriptId]/search/route.ts:1` (lines 1)
+- L · `src/app/api/deployments/current/route.ts:2` (lines 2)
+- L · `src/app/api/development-links/[id]/route.ts:2` (lines 2)
+- L · `src/app/api/docs-teamspaces/[teamspaceId]/[...resource]/route.ts:2` (lines 2)
+- L · `src/app/api/docs-teamspaces/route.ts:2` (lines 2)
+- L · `src/app/api/events/[eventId]/attendees/[userId]/route.ts:3` (lines 3)
+- L · `src/app/api/events/[eventId]/attendees/route.ts:3` (lines 3)
+- L · `src/app/api/events/[eventId]/route.ts:3` (lines 3)
+- L · `src/app/api/events/route.ts:3` (lines 3)
+- L · `src/app/api/execution-reports/[reportId]/promote/route.ts:2` (lines 2)
+- L · `src/app/api/exports/time-entries/route.ts:3` (lines 3)
+- L · `src/app/api/exports/work-items/route.ts:3` (lines 3)
+- L · `src/app/api/glossary/route.ts:2` (lines 2)
+- L · `src/app/api/goals/[goalId]/clone/route.ts:3` (lines 3)
+- L · `src/app/api/goals/[goalId]/comments/[commentId]/route.ts:3` (lines 3)
+- L · `src/app/api/goals/[goalId]/comments/route.ts:3` (lines 3)
+- L · `src/app/api/goals/[goalId]/custom-fields/route.ts:3` (lines 3)
+- L · `src/app/api/goals/[goalId]/route.ts:3` (lines 3)
+- L · `src/app/api/goals/route.ts:3` (lines 3)
+- L · `src/app/api/guidance/[guidanceId]/applicability/route.ts:4` (lines 4)
+- L · `src/app/api/guidance/[guidanceId]/propose-upstream/route.ts:3` (lines 3)
+- L · `src/app/api/guidance/_lib.ts:3` (lines 3)
+- L · `src/app/api/import-jobs/[jobId]/commit/route.ts:3` (lines 3)
+- L · `src/app/api/import-jobs/[jobId]/linear/people/[linearId]/route.ts:3` (lines 3)
+- L · `src/app/api/import-jobs/[jobId]/linear/people/route.ts:3` (lines 3)
+- L · `src/app/api/import-jobs/[jobId]/linear/report/route.ts:3` (lines 3)
+- L · `src/app/api/import-jobs/[jobId]/linear/resume/route.ts:3` (lines 3)
+- L · `src/app/api/import-jobs/[jobId]/resume/route.ts:3` (lines 3)
+- L · `src/app/api/import-jobs/[jobId]/route.ts:3` (lines 3)
+- L · `src/app/api/import-jobs/[jobId]/rows/route.ts:3` (lines 3)
+- L · `src/app/api/import-jobs/github/route.ts:3` (lines 3)
+- L · `src/app/api/import-jobs/linear/route.ts:3` (lines 3)
+- L · `src/app/api/import-jobs/route.ts:3` (lines 3)
+- L · `src/app/api/initiatives/_lib.ts:3` (lines 3)
+- L · `src/app/api/integration-clients/[clientId]/revoke/route.ts:3` (lines 3)
+- L · `src/app/api/integration-clients/route.ts:3` (lines 3)
+- L · `src/app/api/issue-templates/[templateId]/issues/route.ts:3` (lines 3)
+- L · `src/app/api/issue-templates/[templateId]/route.ts:3` (lines 3)
+- L · `src/app/api/issue-templates/route.ts:3` (lines 3)
+- L · `src/app/api/issues/[issueRef]/archive/route.ts:2` (lines 2)
+- L · `src/app/api/issues/[issueRef]/code/branch-copied/route.ts:2` (lines 2)
+- L · `src/app/api/issues/[issueRef]/code/branch/route.ts:2` (lines 2)
+- L · `src/app/api/issues/[issueRef]/dependencies/[dependencyId]/route.ts:3` (lines 3)
+- L · `src/app/api/issues/[issueRef]/dependencies/route.ts:3` (lines 3)
+- L · `src/app/api/issues/[issueRef]/dependencies/schedule-suggestion/route.ts:3` (lines 3)
+- L · `src/app/api/issues/[issueRef]/development-links/route.ts:2` (lines 2)
+- L · `src/app/api/issues/[issueRef]/external-work-items/route.ts:2` (lines 2)
+- L · `src/app/api/issues/[issueRef]/github/[externalLinkId]/refresh/route.ts:2` (lines 2)
+- L · `src/app/api/issues/[issueRef]/github/[externalLinkId]/route.ts:2` (lines 2)
+- L · `src/app/api/issues/[issueRef]/github/link/route.ts:2` (lines 2)
+- L · `src/app/api/issues/[issueRef]/github/preview/route.ts:2` (lines 2)
+- L · `src/app/api/issues/[issueRef]/github/publish/route.ts:2` (lines 2)
+- L · `src/app/api/issues/[issueRef]/mark-duplicate/route.ts:3` (lines 3)
+- L · `src/app/api/issues/[issueRef]/relations/[relationId]/route.ts:3` (lines 3)
+- L · `src/app/api/issues/[issueRef]/relations/route.ts:3` (lines 3)
+- L · `src/app/api/issues/[issueRef]/reorder/route.ts:3` (lines 3)
+- L · `src/app/api/issues/[issueRef]/restore/route.ts:2` (lines 2)
+- L · `src/app/api/issues/[issueRef]/route.ts:3` (lines 3)
+- L · `src/app/api/issues/[issueRef]/sub-issues/route.ts:3` (lines 3)
+- L · `src/app/api/issues/bulk/route.ts:3` (lines 3)
+- L · `src/app/api/issues/create-options/route.ts:3` (lines 3)
+- L · `src/app/api/issues/route.ts:4` (lines 4)
+- L · `src/app/api/issues/search/route.ts:3` (lines 3)
+- L · `src/app/api/labels/[labelId]/route.ts:3` (lines 3)
+- L · `src/app/api/labels/route.ts:3` (lines 3)
+- L · `src/app/api/layouts/[layoutId]/make-default/route.ts:3` (lines 3)
+- L · `src/app/api/layouts/[layoutId]/route.ts:3` (lines 3)
+- L · `src/app/api/layouts/resolve/route.ts:3` (lines 3)
+- L · `src/app/api/layouts/route.ts:3` (lines 3)
+- L · `src/app/api/metrics/summary/route.ts:3` (lines 3)
+- L · `src/app/api/modules/[module]/route.ts:4` (lines 4)
+- L · `src/app/api/notification-preferences/route.ts:3` (lines 3)
+- L · `src/app/api/notifications/[notificationId]/read/route.ts:3` (lines 3)
+- L · `src/app/api/notifications/route.ts:3` (lines 3)
+- L · `src/app/api/onboarding/organization/route.ts:3` (lines 3)
+- L · `src/app/api/portal/[projectId]/discussions/[discussionId]/posts/route.ts:5` (lines 5)
+- L · `src/app/api/portal/[projectId]/discussions/route.ts:2` (lines 2)
+- L · `src/app/api/portal/[projectId]/goals/[goalId]/comments/route.ts:3` (lines 3)
+- L · `src/app/api/portal/[projectId]/work/[issueRef]/comments/route.ts:3` (lines 3)
+- L · `src/app/api/preferences/[key]/route.ts:3` (lines 3)
+- L · `src/app/api/project-custom-fields/[id]/route.ts:3` (lines 3)
+- L · `src/app/api/project-custom-fields/route.ts:3` (lines 3)
+- L · `src/app/api/project-templates/[templateId]/instantiate/route.ts:3` (lines 3)
+- L · `src/app/api/project-templates/[templateId]/preview/route.ts:3` (lines 3)
+- L · `src/app/api/project-templates/[templateId]/route.ts:3` (lines 3)
+- L · `src/app/api/project-templates/[templateId]/versions/route.ts:3` (lines 3)
+- L · `src/app/api/project-templates/route.ts:3` (lines 3)
+- L · `src/app/api/projects/[projectId]/attachments/[attachmentId]/route.ts:3` (lines 3)
+- L · `src/app/api/projects/[projectId]/attachments/route.ts:3` (lines 3)
+- L · `src/app/api/projects/[projectId]/baselines/[baselineId]/route.ts:3` (lines 3)
+- L · `src/app/api/projects/[projectId]/baselines/route.ts:3` (lines 3)
+- L · `src/app/api/projects/[projectId]/behaviour-changes/[id]/route.ts:2` (lines 2)
+- L · `src/app/api/projects/[projectId]/behaviour-changes/[id]/surprise/route.ts:2` (lines 2)
+- L · `src/app/api/projects/[projectId]/billing/route.ts:3` (lines 3)
+- L · `src/app/api/projects/[projectId]/budgets/[budgetId]/route.ts:3` (lines 3)
+- L · `src/app/api/projects/[projectId]/budgets/route.ts:3` (lines 3)
+- L · `src/app/api/projects/[projectId]/client-grants/[grantId]/revoke/route.ts:3` (lines 3)
+- L · `src/app/api/projects/[projectId]/client-grants/route.ts:3` (lines 3)
+- L · `src/app/api/projects/[projectId]/clone/route.ts:3` (lines 3)
+- L · `src/app/api/projects/[projectId]/code/overview/route.ts:2` (lines 2)
+- L · `src/app/api/projects/[projectId]/code/pull-requests/[pullRequestId]/route.ts:2` (lines 2)
+- L · `src/app/api/projects/[projectId]/collaborators/[membershipId]/route.ts:2` (lines 2)
+- L · `src/app/api/projects/[projectId]/collaborators/route.ts:2` (lines 2)
+- L · `src/app/api/projects/[projectId]/custom-field-values/route.ts:3` (lines 3)
+- L · `src/app/api/projects/[projectId]/discussions/[discussionId]/posts/[postId]/route.ts:3` (lines 3)
+- L · `src/app/api/projects/[projectId]/discussions/[discussionId]/posts/route.ts:3` (lines 3)
+- L · `src/app/api/projects/[projectId]/discussions/[discussionId]/route.ts:3` (lines 3)
+- L · `src/app/api/projects/[projectId]/discussions/route.ts:3` (lines 3)
+- L · `src/app/api/projects/[projectId]/docs/approve/route.ts:3` (lines 3)
+- L · `src/app/api/projects/[projectId]/docs/fragment/route.ts:2` (lines 2)
+- L · `src/app/api/projects/[projectId]/docs/llms.txt/route.ts:3` (lines 3)
+- L · `src/app/api/projects/[projectId]/docs/markdown/[...key]/route.ts:2` (lines 2)
+- L · `src/app/api/projects/[projectId]/docs/page-reads/stop-generating/route.ts:2` (lines 2)
+- L · `src/app/api/projects/[projectId]/docs/pages/[pageId]/reads/route.ts:2` (lines 2)
+- L · `src/app/api/projects/[projectId]/docs/pages/route.ts:3` (lines 3)
+- L · `src/app/api/projects/[projectId]/docs/project-config/route.ts:2` (lines 2)
+- L · `src/app/api/projects/[projectId]/docs/undecided/[itemId]/propose/route.ts:2` (lines 2)
+- L · `src/app/api/projects/[projectId]/examples/route.ts:2` (lines 2)
+- L · `src/app/api/projects/[projectId]/financial-summary/route.ts:3` (lines 3)
+- L · `src/app/api/projects/[projectId]/github/route.ts:2` (lines 2)
+- L · `src/app/api/projects/[projectId]/invoice-drafts/route.ts:3` (lines 3)
+- L · `src/app/api/projects/[projectId]/labels/route.ts:2` (lines 2)
+- L · `src/app/api/projects/[projectId]/members/route.ts:3` (lines 3)
+- L · `src/app/api/projects/[projectId]/plan-artifacts/_lib/handlers.ts:2` (lines 2)
+- L · `src/app/api/projects/[projectId]/plans/-/summaries/route.ts:3` (lines 3)
+- L · `src/app/api/projects/[projectId]/plans/[planId]/documents/by-path/route.ts:2` (lines 2)
+- L · `src/app/api/projects/[projectId]/plans/[planId]/feedback/[feedbackId]/resolve/route.ts:2` (lines 2)
+- L · `src/app/api/projects/[projectId]/plans/[planId]/feedback/route.ts:2` (lines 2)
+- L · `src/app/api/projects/[projectId]/plans/[planId]/links/route.ts:2` (lines 2)
+- L · `src/app/api/projects/[projectId]/plans/[planId]/route.ts:2` (lines 2)
+- L · `src/app/api/projects/[projectId]/plans/[planId]/supersede/route.ts:2` (lines 2)
+- L · `src/app/api/projects/[projectId]/plans/[planId]/work/route.ts:2` (lines 2)
+- L · `src/app/api/projects/[projectId]/plans/route.ts:2` (lines 2)
+- L · `src/app/api/projects/[projectId]/progress/[dimension]/route.ts:2` (lines 2)
+- L · `src/app/api/projects/[projectId]/rates/[rateId]/route.ts:3` (lines 3)
+- L · `src/app/api/projects/[projectId]/rates/route.ts:3` (lines 3)
+- L · `src/app/api/projects/[projectId]/release-units/[unitId]/change-entries/route.ts:2` (lines 2)
+- L · `src/app/api/projects/[projectId]/release-units/[unitId]/releases/prepare/route.ts:2` (lines 2)
+- L · `src/app/api/projects/[projectId]/release-units/[unitId]/rollback/route.ts:2` (lines 2)
+- L · `src/app/api/projects/[projectId]/release-units/[unitId]/route.ts:2` (lines 2)
+- L · `src/app/api/projects/[projectId]/release-units/[unitId]/status/route.ts:2` (lines 2)
+- L · `src/app/api/projects/[projectId]/release-units/[unitId]/whats-new/route.ts:2` (lines 2)
+- L · `src/app/api/projects/[projectId]/release-units/route.ts:2` (lines 2)
+- L · `src/app/api/projects/[projectId]/releases/[releaseId]/notes/[view]/approve/route.ts:2` (lines 2)
+- L · `src/app/api/projects/[projectId]/releases/[releaseId]/notes/route.ts:2` (lines 2)
+- L · `src/app/api/projects/[projectId]/releases/[releaseId]/route.ts:2` (lines 2)
+- L · `src/app/api/projects/[projectId]/releases/route.ts:2` (lines 2)
+- L · `src/app/api/projects/[projectId]/repositories/route.ts:2` (lines 2)
+- L · `src/app/api/projects/[projectId]/resource-pins/[pinId]/route.ts:2` (lines 2)
+- L · `src/app/api/projects/[projectId]/resource-pins/route.ts:2` (lines 2)
+- L · `src/app/api/projects/[projectId]/route.ts:2` (lines 2)
+- L · `src/app/api/projects/[projectId]/save-as-template/route.ts:3` (lines 3)
+- L · `src/app/api/projects/[projectId]/software/[entityRef]/bindings/[linkId]/review/route.ts:2` (lines 2)
+- L · `src/app/api/projects/[projectId]/software/[entityRef]/review/route.ts:2` (lines 2)
+- L · `src/app/api/projects/[projectId]/software/[entityRef]/route.ts:2` (lines 2)
+- L · `src/app/api/projects/[projectId]/software/route.ts:2` (lines 2)
+- L · `src/app/api/projects/[projectId]/software/seed/route.ts:2` (lines 2)
+- L · `src/app/api/projects/[projectId]/statements/[id]/problem/route.ts:2` (lines 2)
+- L · `src/app/api/projects/[projectId]/statements/[id]/route.ts:2` (lines 2)
+- L · `src/app/api/projects/[projectId]/task-lists/order/route.ts:3` (lines 3)
+- L · `src/app/api/projects/[projectId]/teams/[teamId]/route.ts:3` (lines 3)
+- L · `src/app/api/projects/[projectId]/teams/route.ts:3` (lines 3)
+- L · `src/app/api/projects/[projectId]/updates/[updateId]/comments/route.ts:2` (lines 2)
+- L · `src/app/api/projects/[projectId]/updates/[updateId]/publish/route.ts:2` (lines 2)
+- L · `src/app/api/projects/[projectId]/updates/[updateId]/route.ts:2` (lines 2)
+- L · `src/app/api/projects/[projectId]/updates/route.ts:2` (lines 2)
+- L · `src/app/api/projects/route.ts:3` (lines 3)
+- L · `src/app/api/reactions/toggle/route.ts:3` (lines 3)
+- L · `src/app/api/reminders/[reminderId]/route.ts:3` (lines 3)
+- L · `src/app/api/reminders/route.ts:3` (lines 3)
+- L · `src/app/api/reports/ai-delivery/[...report]/route.ts:3` (lines 3)
+- L · `src/app/api/reports/budget-variance/route.ts:3` (lines 3)
+- L · `src/app/api/reports/delivery/route.ts:3` (lines 3)
+- L · `src/app/api/reports/health/route.ts:3` (lines 3)
+- L · `src/app/api/reports/time/route.ts:3` (lines 3)
+- L · `src/app/api/reports/work/route.ts:3` (lines 3)
+- L · `src/app/api/reports/workload/route.ts:3` (lines 3)
+- L · `src/app/api/repositories/[repositoryId]/github/route.ts:2` (lines 2)
+- L · `src/app/api/repositories/route.ts:2` (lines 2)
+- L · `src/app/api/reviews/findings/[id]/route.ts:2` (lines 2)
+- L · `src/app/api/saved-views/[viewId]/route.ts:2` (lines 2)
+- L · `src/app/api/saved-views/route.ts:2` (lines 2)
+- L · `src/app/api/task-lists/[taskListId]/archive/route.ts:3` (lines 3)
+- L · `src/app/api/task-lists/[taskListId]/issues/route.ts:3` (lines 3)
+- L · `src/app/api/task-lists/[taskListId]/restore/route.ts:3` (lines 3)
+- L · `src/app/api/task-lists/[taskListId]/route.ts:3` (lines 3)
+- L · `src/app/api/task-lists/route.ts:3` (lines 3)
+- L · `src/app/api/teams/[teamId]/cycle-settings/route.ts:3` (lines 3)
+- L · `src/app/api/teams/[teamId]/group-bindings/[bindingId]/route.ts:3` (lines 3)
+- L · `src/app/api/teams/[teamId]/group-bindings/[bindingId]/sync/route.ts:3` (lines 3)
+- L · `src/app/api/teams/[teamId]/group-bindings/[bindingId]/unbind-preview/route.ts:3` (lines 3)
+- L · `src/app/api/teams/[teamId]/group-bindings/route.ts:3` (lines 3)
+- L · `src/app/api/teams/[teamId]/issue-template-defaults/route.ts:3` (lines 3)
+- L · `src/app/api/teams/[teamId]/members/[membershipId]/route.ts:3` (lines 3)
+- L · `src/app/api/teams/[teamId]/members/route.ts:3` (lines 3)
+- L · `src/app/api/teams/[teamId]/parent-preview/route.ts:3` (lines 3)
+- L · `src/app/api/teams/[teamId]/parent/route.ts:3` (lines 3)
+- L · `src/app/api/teams/[teamId]/route.ts:3` (lines 3)
+- L · `src/app/api/teams/[teamId]/triage/[issueRef]/[action]/route.ts:3` (lines 3)
+- L · `src/app/api/teams/[teamId]/triage/count/route.ts:3` (lines 3)
+- L · `src/app/api/teams/[teamId]/triage/route.ts:3` (lines 3)
+- L · `src/app/api/teams/[teamId]/workflow-states/[stateId]/archive/route.ts:3` (lines 3)
+- L · `src/app/api/teams/[teamId]/workflow-states/[stateId]/route.ts:3` (lines 3)
+- L · `src/app/api/teams/[teamId]/workflow-states/customize/route.ts:3` (lines 3)
+- L · `src/app/api/teams/[teamId]/workflow-states/reorder/route.ts:3` (lines 3)
+- L · `src/app/api/teams/[teamId]/workflow-states/route.ts:3` (lines 3)
+- L · `src/app/api/teams/route.ts:3` (lines 3)
+- L · `src/app/api/time-entries/[timeEntryId]/route.ts:3` (lines 3)
+- L · `src/app/api/time-entries/route.ts:3` (lines 3)
+- L · `src/app/api/timer/discard/route.ts:3` (lines 3)
+- L · `src/app/api/timer/route.ts:3` (lines 3)
+- L · `src/app/api/timer/start/route.ts:3` (lines 3)
+- L · `src/app/api/timer/stop/route.ts:3` (lines 3)
+- L · `src/app/api/timesheets/[timesheetId]/approve/route.ts:3` (lines 3)
+- L · `src/app/api/timesheets/[timesheetId]/recall/route.ts:3` (lines 3)
+- L · `src/app/api/timesheets/[timesheetId]/reject/route.ts:3` (lines 3)
+- L · `src/app/api/timesheets/[timesheetId]/submit/route.ts:3` (lines 3)
+- L · `src/app/api/timesheets/route.ts:3` (lines 3)
+- L · `src/app/api/webhook-deliveries/[deliveryId]/replay/route.ts:3` (lines 3)
+- L · `src/app/api/webhook-endpoints/[endpointId]/deliveries/route.ts:3` (lines 3)
+- L · `src/app/api/webhook-endpoints/[endpointId]/route.ts:3` (lines 3)
+- L · `src/app/api/webhook-endpoints/route.ts:3` (lines 3)
+- L · `src/app/api/workflows/[workItemTypeId]/blueprint/route.ts:3` (lines 3)
+- L · `src/app/auth/complete/route.ts:4` (lines 4)
+- L · `src/app/callback/route.ts:2` (lines 2, 12, 13, 17)
+- L · `src/app/login/_components/embedded-auth.tsx:8` (lines 8)
+- L · `src/app/login/page.tsx:4` (lines 4, 5)
+- L · `src/components/access/entries.ts:1` (lines 1)
+- L · `src/components/access/permission-matrix.tsx:2` (lines 2)
+- L · `src/components/shell/hosted-navigation.ts:4` (lines 4)
+- L · `src/components/shell/mobile-dock.tsx:6` (lines 6)
+- L · `src/components/shell/phone-search.tsx:3` (lines 3)
+- L · `src/components/shell/shell.tsx:13` (lines 13)
+- L · `src/components/ui/auth/business-sign-up-step.tsx:3` (lines 3)
+- L · `src/components/ui/components/brand-scope.tsx:5` (lines 5)
+- L · `src/components/ui/components/contextual-product-mobile-nav.tsx:6` (lines 6)
+- L · `src/components/ui/components/product-mobile-nav.tsx:7` (lines 7)
+- L · `src/components/ui/sidebar-context.ts:1` (lines 1)
+- L · `src/components/work/agenda.tsx:1` (lines 1)
+- L · `src/components/work/alerts.tsx:1` (lines 1)
+- L · `src/components/work/calendar-list.tsx:1` (lines 1)
+- L · `src/components/work/calendar-sync.tsx:6` (lines 6)
+- L · `src/components/work/calendar.tsx:8` (lines 8)
+- L · `src/components/work/collaboration.tsx:7` (lines 7)
+- L · `src/components/work/create.tsx:9` (lines 9)
+- L · `src/components/work/manage.tsx:6` (lines 6)
+- L · `src/components/work/recurrence.tsx:1` (lines 1)
+- L · `src/components/work/summary.tsx:1` (lines 1)
+- L · `src/components/work/task-list.tsx:1` (lines 1)
+- L · `src/components/work/tasks.tsx:6` (lines 6)
+- L · `src/components/work/today.tsx:1` (lines 1)
+- L · `src/design-system/layout/projects-sidebar.tsx:6` (lines 6)
+- L · `src/features/agents/presence/agent-row.tsx:4` (lines 4)
+- L · `src/features/agents/presence/identity.ts:4` (lines 4, 5)
+- L · `src/features/delivery/components/execution-detail-data.tsx:2` (lines 2)
+- L · `src/features/delivery/components/run-detail-data.tsx:3` (lines 3)
+- L · `src/features/delivery/lib/execution-attribution.ts:2` (lines 2)
+- L · `src/features/docs/docs-bulk-server.ts:4` (lines 4, 8)
+- L · `src/features/finance/billing-projection-panel.tsx:1` (lines 1)
+- L · `src/features/finance/components/billing-projection.tsx:1` (lines 1)
+- L · `src/features/finance/format-money.ts:9` (lines 9)
+- L · `src/features/projects/activity-agent.ts:2` (lines 2)
+- L · `src/features/projects/components/create-resource-form.tsx:3` (lines 3)
+- L · `src/features/projects/components/goal-custom-field-settings.tsx:4` (lines 4)
+- L · `src/features/projects/components/layout-form.tsx:4` (lines 4)
+- L · `src/features/projects/components/layouts-settings.tsx:4` (lines 4)
+- L · `src/features/projects/components/my-work-sections.tsx:1` (lines 1)
+- L · `src/features/projects/components/new-project-form.tsx:7` (lines 7)
+- L · `src/features/projects/components/project-custom-field-settings.tsx:4` (lines 4)
+- L · `src/features/projects/components/task-list-form.tsx:4` (lines 4)
+- L · `src/features/projects/components/work-breakdown.tsx:9` (lines 9)
+- L · `src/features/projects/components/work-structure-settings.tsx:10` (lines 10)
+- L · `src/features/projects/my-time-workspace.tsx:3` (lines 3)
+- L · `src/features/projects/project-time-tab.tsx:5` (lines 5)
+- L · `src/features/projects/reminder-timing.ts:1` (lines 1)
+- L · `src/features/projects/time-approval-workspace.tsx:5` (lines 5)
+- L · `src/features/projects/weekly-time-entry.tsx:3` (lines 3)
+- L · `src/features/reports/components/capacity-form.tsx:4` (lines 4)
+- L · `src/features/templates/components/clone-project-form.tsx:3` (lines 3)
+- L · `src/features/templates/components/edit-template-form.tsx:3` (lines 3)
+- L · `src/features/templates/components/from-template-form.tsx:4` (lines 4)
+- L · `src/features/templates/components/save-as-template-form.tsx:3` (lines 3)
+- L · `src/features/time/components/time-entries-panel.tsx:3` (lines 3)
+- L · `src/features/time/components/time-entry-form.tsx:3` (lines 3)
+- L · `src/features/time/components/time-entry-input.ts:1` (lines 1)
+- L · `src/features/time/components/time-entry-rows.ts:1` (lines 1)
+- L · `src/features/time/components/time-summary-rows.ts:1` (lines 1)
+- L · `src/features/time/components/timer-state.ts:1` (lines 1)
+- L · `src/features/time/components/timesheet-card.tsx:3` (lines 3)
+- L · `src/features/time/ui/shared.ts:1` (lines 1, 4)
+- L · `src/features/time/ui/time-entry-detail.tsx:1` (lines 1)
+- L · `src/lib/api/issue-templates.ts:3` (lines 3)
+- L · `src/lib/api/team-triage.ts:3` (lines 3)
+- L · `src/lib/api/team-workflow.ts:3` (lines 3)
+- L · `src/lib/api/work-structure.ts:3` (lines 3)
+- L · `src/lib/auth/access-context.ts:8` (lines 8)
+- L · `src/lib/auth/api-permission.ts:3` (lines 3, 4)
+- L · `src/lib/auth/callback-session.ts:25` (lines 25, 26)
+- L · `src/lib/auth/context.ts:3` (lines 3)
+- L · `src/lib/auth/create-actions.ts:1` (lines 1)
+- L · `src/lib/auth/local-session.ts:5` (lines 5)
+- L · `src/lib/auth/oidc.ts:3` (lines 3, 4)
+- L · `src/lib/auth/session-cookie.ts:6` (lines 6)
+- L · `src/lib/client/app-memberships.ts:3` (lines 3)
+- L · `src/lib/client/request.ts:3` (lines 3)
+- L · `src/lib/client/time.ts:4` (lines 4)
+- L · `src/lib/clients/credential.ts:5` (lines 5)
+- L · `src/lib/custom-modules/module-access.ts:1` (lines 1)
+- L · `src/lib/features/index.ts:8` (lines 8)
+- L · `src/lib/portal-access/index.ts:3` (lines 3, 4)
+- L · `src/lib/provisioning/manifest.ts:3` (lines 3)
+- L · `src/types/access.ts:1` (lines 1)
+- L · `src/types/client.ts:1` (lines 1)
+- L · `src/types/users.ts:1` (lines 1)
+
+#### Source and configuration · host configuration (70 files)
+
+- M · `.env.development:1` (lines 1, 2, 3) · `NEXT_PUBLIC_APP_URL`, `NEXT_PUBLIC_PROJECTS_URL`, `PROJECTS_API_URL`
+- M · `.env.example:6` (lines 6, 9, 11, 12) · `IDENTITY_PROVIDER`, `NEXT_PUBLIC_PROJECTS_URL`, `PROJECTS_API_URL`, `PROJECTS_PUBLIC_URL`
+- M · `.gitignore:108` (lines 108) · `PROJECTS_SCHEMA_EXTENSIONS_DIR`
+- M · `apps/api/.env.development:1` (lines 1) · `API_URL`
+- M · `apps/api/.env.example:26` (lines 26, 27, 28, 29, 30, 31, 32, 33, 40, 45, 51, 54, 58, 80, 81, 83, 102, 103, 104) · `API_URL`, `BILLING_PROVIDER`, `ENTITLEMENTS_PROVIDER`, `FLAGS_PROVIDER`, `IDENTITY_PROVIDER`, `NEXT_PUBLIC_876_API_URL`, `NEXT_PUBLIC_API_URL`, `NEXT_PUBLIC_PROJECTS_URL`, `PROJECTS_PUBLIC_URL`, `STORAGE_PROVIDER`, `TIME_PROVIDER`, `WORK_PROVIDER`
+- M · `apps/api/prisma.config.ts:15` (lines 15) · `PROJECTS_SCHEMA_EXTENSIONS_DIR`
+- M · `apps/api/scripts/hosted-providers-hooks.mjs:8` (lines 8, 9) · `PROJECTS_API_EXTENSIONS_ENTRY`, `PROJECTS_PROVIDERS_ENTRY`
+- M · `apps/api/src/configuration/authentication.ts:27` (lines 27, 55, 56, 79) · `IDENTITY_PROVIDER`, `PROJECTS_PUBLIC_URL`
+- M · `apps/api/src/configuration/providers.ts:21` (lines 21, 22, 23, 24, 25, 26, 27, 28, 29, 69, 125, 128, 129, 132, 133, 134, 140, 162, 163, 165) · `API_876_SECRET_KEY`, `API_URL`, `BILLING_API_URL`, `BILLING_PROVIDER`, `ENTITLEMENTS_PROVIDER`, `FLAGS_PROVIDER`, `IDENTITY_PROVIDER`, `OAUTH_AUDIENCE`, `OAUTH_ISSUER`, `OAUTH_JWKS_URL`, `PREFERENCE_POLICY_PROVIDER`, `RUNTIME_FEATURES_PROVIDER`, `STORAGE_API_URL`, `STORAGE_PROVIDER`, `TIME_API_URL`, `TIME_PROVIDER`, `WORK_API_URL`, `WORK_PROVIDER`
+- M · `apps/api/src/extensions/manifest.ts:6` (lines 6) · `PROJECTS_API_EXTENSIONS_ENTRY`
+- M · `apps/api/src/extensions/types.ts:62` (lines 62) · `PROJECTS_API_EXTENSIONS_ENTRY`
+- M · `apps/api/src/modules/agent-sessions/agent-session.service.ts:693` (lines 693) · `NEXT_PUBLIC_PROJECTS_URL`
+- M · `apps/api/src/modules/code/code.provider-actions.ts:41` (lines 41) · `PROJECTS_PUBLIC_URL`
+- M · `apps/api/src/modules/delivery/delivery.context-service.ts:440` (lines 440) · `NEXT_PUBLIC_PROJECTS_URL`
+- M · `apps/api/src/modules/delivery/delivery.plan-doc-service.ts:86` (lines 86) · `NEXT_PUBLIC_PROJECTS_URL`
+- M · `apps/api/src/modules/plans/plans.service.ts:292` (lines 292) · `NEXT_PUBLIC_PROJECTS_URL`
+- M · `apps/api/src/modules/plans/serializers.ts:186` (lines 186) · `NEXT_PUBLIC_PROJECTS_URL`
+- M · `apps/api/src/platform/team-identity.ts:52` (lines 52) · `API_URL`
+- M · `apps/api/src/platform/workspace-membership.ts:46` (lines 46, 75) · `API_URL`
+- M · `apps/api/src/providers/hosted-compose.ts:5` (lines 5) · `PROJECTS_PROVIDERS_ENTRY`
+- M · `apps/api/src/providers/storage/s3.ts:49` (lines 49) · `STORAGE_PROVIDER`
+- M · `apps/api/src/scripts/seed-local-admin.ts:20` (lines 20) · `IDENTITY_PROVIDER`
+- M · `apps/api/tsup.config.ts:11` (lines 11, 28) · `PROJECTS_API_EXTENSIONS_ENTRY`, `PROJECTS_PROVIDERS_ENTRY`
+- M · `cli/src/cli.ts:216` (lines 216) · `PROJECTS_API_URL`
+- M · `cli/src/daemon/child-env.ts:3` (lines 3, 4) · `API_876_SECRET_KEY`, `PROJECTS_INTERNAL_KEY`
+- M · `cli/src/daemon/delegations.ts:875` (lines 875, 876, 886) · `PROJECTS_API_URL`
+- M · `cli/src/daemon/operation-lock.ts:11` (lines 11, 14) · `PROJECTS_API_URL`
+- M · `cli/src/daemon/run-command.ts:700` (lines 700, 709) · `PROJECTS_API_URL`
+- M · `cli/src/integration/commands.ts:109` (lines 109, 166, 167) · `API_876_SECRET_KEY`, `PROJECTS_API_URL`
+- M · `cli/src/integration/connect-oauth.ts:158` (lines 158) · `projects_api_url`
+- M · `cli/src/integration/doctor.ts:129` (lines 129, 147) · `API_876_SECRET_KEY`, `PROJECTS_API_URL`, `PROJECTS_INTERNAL_KEY`
+- M · `cli/src/integration/hook-run.ts:412` (lines 412, 416, 418) · `PROJECTS_API_URL`
+- M · `cli/src/integration/mcp-connection.ts:33` (lines 33, 34, 39, 40) · `API_876_SECRET_KEY`, `API_URL`, `PROJECTS_API_URL`
+- M · `deploy/876-hosted.env.example:5` (lines 5, 9, 13, 14, 17, 21, 22, 23, 24, 25, 26, 27, 30, 33, 35, 36, 47, 48, 49, 54, 55, 56, 57, 58, 59, 60, 61, 62, 66, 67, 68, 69, 70, 71, 72, 74, 75, 76, 77, 79, 80, 85, 86, 87, 88, 89) · `API_876_SECRET_KEY`, `API_URL`, `BILLING_API_URL`, `BILLING_PROVIDER`, `ENTITLEMENTS_PROVIDER`, `FLAGS_PROVIDER`, `IDENTITY_PROVIDER`, `NEXT_PUBLIC_876_API_URL`, `NEXT_PUBLIC_API_URL`, `NEXT_PUBLIC_APP_URL`, `NEXT_PUBLIC_BILLING_URL`, `NEXT_PUBLIC_COMMERCE_URL`, `NEXT_PUBLIC_CONSOLE_URL`, `NEXT_PUBLIC_COURIERS_URL`, `NEXT_PUBLIC_CRM_URL`, `NEXT_PUBLIC_ENTERPRISE_URL`, `NEXT_PUBLIC_IDENTITY_PROVIDER`, `NEXT_PUBLIC_INVOICE_URL`, `NEXT_PUBLIC_PROJECTS_URL`, `OAUTH_AUDIENCE`, `OAUTH_ISSUER`, `OAUTH_JWKS_URL`, `PROJECTS_API_EXTENSIONS_ENTRY`, `PROJECTS_API_URL`, `PROJECTS_EXTENSIONS_ENTRY`, `PROJECTS_MCP_EXTENSIONS_ENTRY`, `PROJECTS_PROVIDERS_ENTRY`, `PROJECTS_PUBLIC_URL`, `PROJECTS_SCHEMA_EXTENSIONS_DIR`, `SESSION_COOKIE_NAME`, `SESSION_COOKIE_SECRET`, `STORAGE_API_URL`, `STORAGE_PROVIDER`, `TIME_API_URL`, `TIME_PROVIDER`, `WORK_API_URL`, `WORK_PROVIDER`, `WORKOS_COOKIE_PASSWORD`
+- M · `mcp/.env.example:6` (lines 6, 10, 12, 13, 14, 32) · `API_876_SECRET_KEY`, `PROJECTS_API_URL`, `PROJECTS_INTERNAL_KEY`, `TIME_API_URL`
+- M · `mcp/scripts/hosted-mcp-hooks.mjs:7` (lines 7) · `PROJECTS_MCP_EXTENSIONS_ENTRY`
+- M · `mcp/src/config.ts:15` (lines 15, 70, 74, 77, 78, 86, 87, 134, 136, 137, 149, 152, 153, 168, 169, 230) · `API_876_SECRET_KEY`, `PROJECTS_API_URL`, `PROJECTS_INTERNAL_KEY`
+- M · `mcp/src/doctor.ts:263` (lines 263, 310) · `API_876_SECRET_KEY`, `PROJECTS_INTERNAL_KEY`
+- M · `mcp/src/extensions/manifest.ts:6` (lines 6) · `PROJECTS_MCP_EXTENSIONS_ENTRY`
+- M · `mcp/tsup.config.ts:13` (lines 13) · `PROJECTS_MCP_EXTENSIONS_ENTRY`
+- M · `next.config.ts:23` (lines 23) · `PROJECTS_EXTENSIONS_ENTRY`
+- M · `scripts/876-projects-mcp:9` (lines 9, 22) · `PROJECTS_MCP_REMOTE`
+- M · `scripts/check-database-schema.mjs:6` (lines 6, 38, 1601, 1608, 1642, 1694) · `PROJECTS_SCHEMA_EXTENSIONS_DIR`, `PROJECTS_SCHEMA_EXTENSIONS_REQUIRED`
+- M · `scripts/compose-prisma-schema.mjs:4` (lines 4, 156, 211, 226) · `PROJECTS_SCHEMA_EXTENSIONS_DIR`
+- M · `scripts/verify-extension-slots.mjs:141` (lines 141, 186, 244, 252, 273, 281, 311, 336) · `PROJECTS_API_EXTENSIONS_ENTRY`, `PROJECTS_EXTENSIONS_ENTRY`, `PROJECTS_MCP_EXTENSIONS_ENTRY`, `PROJECTS_SCHEMA_EXTENSIONS_DIR`
+- M · `scripts/verify-hosted-composition.mjs:24` (lines 24, 25, 26, 67, 75, 87) · `PROJECTS_EXTENSIONS_ENTRY`, `PROJECTS_EXTENSIONS_PROOF_ENTRY`, `PROJECTS_EXTENSIONS_PROOF_MARKER`
+- M · `scripts/verify-hosted-provider-composition.mjs:43` (lines 43, 52, 79) · `PROJECTS_PROVIDERS_ENTRY`
+- M · `scripts/verify-self-hosted.mjs:38` (lines 38, 39, 40, 41, 42, 43, 44, 53, 54, 55, 56, 57, 58, 152, 263) · `API_876_SECRET_KEY`, `API_URL`, `BILLING_API_URL`, `BILLING_PROVIDER`, `ENTITLEMENTS_PROVIDER`, `FLAGS_PROVIDER`, `IDENTITY_PROVIDER`, `PROJECTS_API_URL`, `PROJECTS_PROVIDERS_ENTRY`, `PROJECTS_PUBLIC_URL`, `PROJECTS_VERIFY_HOSTED_UI`, `STORAGE_API_URL`, `STORAGE_PROVIDER`, `TIME_PROVIDER`, `WORK_API_URL`, `WORK_PROVIDER`
+- M · `sdk/src/shared/core/auth/session-cookie.ts:5` (lines 5, 64, 73, 82) · `SESSION_COOKIE_SECRET`, `WORKOS_COOKIE_PASSWORD`
+- M · `sdk/src/shared/core/lib/apps-directory.ts:50` (lines 50, 51, 52, 53, 54, 55, 56, 57, 58, 59) · `NEXT_PUBLIC_APP_URL`, `NEXT_PUBLIC_BILLING_URL`, `NEXT_PUBLIC_COMMERCE_URL`, `NEXT_PUBLIC_CONSOLE_URL`, `NEXT_PUBLIC_COURIERS_URL`, `NEXT_PUBLIC_CRM_URL`, `NEXT_PUBLIC_ENTERPRISE_URL`, `NEXT_PUBLIC_EVENTS_URL`, `NEXT_PUBLIC_INVOICE_URL`, `NEXT_PUBLIC_PROJECTS_URL`
+- M · `sdk/src/shared/core/platform/types.ts:459` (lines 459) · `API_URL`
+- M · `sdk/src/shared/storage/types/common.ts:74` (lines 74) · `STORAGE_API_URL`
+- M · `src/app-host/extensions.tsx:13` (lines 13) · `PROJECTS_EXTENSIONS_ENTRY`
+- M · `src/app/(app)/issues/[issueRef]/_components/issue-detail-data.tsx:169` (lines 169) · `NEXT_PUBLIC_PROJECTS_URL`
+- M · `src/app/api/auth/[...path]/route.ts:28` (lines 28) · `API_876_SECRET_KEY`
+- M · `src/app/callback/route.ts:35` (lines 35) · `API_876_SECRET_KEY`
+- M · `src/app/layout.tsx:12` (lines 12) · `NEXT_PUBLIC_PROJECTS_URL`
+- M · `src/app/no-access/page.tsx:3` (lines 3) · `NEXT_PUBLIC_APP_URL`
+- M · `src/components/shell/account-sheet.tsx:44` (lines 44) · `NEXT_PUBLIC_APP_URL`
+- M · `src/features/finance/components/finance-data.tsx:47` (lines 47, 48) · `NEXT_PUBLIC_BILLING_URL`
+- M · `src/lib/attachment-links/index.ts:22` (lines 22) · `PROJECTS_API_URL`
+- M · `src/lib/auth/callback-session.ts:32` (lines 32) · `SESSION_COOKIE_NAME`
+- M · `src/lib/auth/session.ts:11` (lines 11) · `SESSION_COOKIE_NAME`
+- M · `src/lib/clients/integration.ts:31` (lines 31) · `PROJECTS_API_URL`
+- M · `src/lib/clients/portal.ts:12` (lines 12) · `PROJECTS_API_URL`
+- M · `src/lib/clients/projects-auth.ts:5` (lines 5) · `PROJECTS_API_URL`
+- M · `src/lib/configuration.ts:5` (lines 5, 7, 21, 24, 32, 40) · `API_876_SECRET_KEY`, `IDENTITY_PROVIDER`, `PROJECTS_API_URL`
+- M · `src/lib/custom-modules/service-with-roles.ts:9` (lines 9) · `PROJECTS_API_URL`
+- M · `src/lib/visibility/index.ts:32` (lines 32) · `PROJECTS_API_URL`
+- M · `vercel.ts:2` (lines 2, 3) · `PROJECTS_DEPLOY_TARGET`
+
+#### Source and configuration · host or protocol identifiers (55 files)
+
+- M · `apps/api/src/http/errors.ts:966` (lines 966) · `X-876-Harness`
+- M · `apps/api/src/http/person-attestation.ts:22` (lines 22, 30) · `x-876-agent-session`
+- M · `apps/api/src/modules/agent-sessions/agent-session.activity.ts:42` (lines 42) · `x-876-agent-session`
+- M · `apps/api/src/modules/agent-sessions/agent-session.service.ts:694` (lines 694) · `876-projects.vercel.app`
+- M · `apps/api/src/modules/delivery/delivery.commands-controller.ts:20` (lines 20) · `x-876-machine-token`
+- M · `apps/api/src/modules/delivery/delivery.machine-controller.ts:16` (lines 16) · `x-876-machine-token`
+- M · `apps/api/src/modules/external-work-items/external-work-items.docs.ts:155` (lines 155) · `x-876-service-token`
+- M · `apps/api/src/modules/host-services/auth.routes.ts:33` (lines 33, 34, 35, 42) · `x-876-api-key`, `x-876-device`, `x-876-origin`, `x-876-realm`
+- M · `apps/api/src/modules/host-services/service-token.routes.ts:16` (lines 16) · `x-876-api-key`
+- M · `apps/api/src/modules/plan-artifacts/plan-artifacts.routes.ts:22` (lines 22) · `x-876-actor-user-id`
+- M · `apps/api/src/modules/record-attachments/record-attachments.routes.ts:20` (lines 20) · `x-876-actor-user-id`
+- M · `apps/api/src/modules/runtime/runtime.controller.ts:70` (lines 70, 81, 82) · `x-876-harness`, `x-876-harness-version`, `x-876-otlp-signal`
+- M · `apps/api/src/modules/software/project-access.ts:395` (lines 395, 486, 664, 667) · `x-876-agent-session`
+- M · `apps/api/src/platform/logger.ts:16` (lines 16) · `x-876-service-token`
+- M · `apps/api/src/platform/webhook-signature.ts:16` (lines 16) · `x-876-signature`
+- M · `apps/api/src/providers/identity/local-service.ts:60` (lines 60, 97) · `876:projects`
+- M · `cli/src/daemon/api.ts:305` (lines 305, 321, 342) · `x-876-machine-token`
+- M · `cli/src/end-reason.ts:142` (lines 142) · `/root/projects/876-projects`
+- M · `cli/src/integration/commands.ts:131` (lines 131) · `876_sk_…`
+- M · `cli/src/integration/connect.ts:34` (lines 34) · `projects.87six.dev`
+- M · `cli/src/integration/credentials.ts:22` (lines 22, 23, 327, 328) · `876-projects-api.vercel.app`, `876_sk_…`
+- M · `cli/src/release.ts:233` (lines 233) · `projects.876.dev`
+- M · `deploy/876-hosted.env.example:29` (lines 29) · `876-session`
+- M · `mcp/.env.example:3` (lines 3, 11) · `876-projects-api.vercel.app`, `876_sk_…`
+- M · `mcp/src/config.ts:18` (lines 18, 81, 87) · `876-projects-api.vercel.app`, `876_sk_…`
+- M · `mcp/src/docs-collectors.ts:223` (lines 223) · `876_sk_…`
+- M · `mcp/src/handlers.test-fixtures.ts:28` (lines 28) · `x-876-service-token`
+- M · `mcp/src/server.ts:78` (lines 78, 109) · `x-876-agent-session`
+- M · `package.json:100` (lines 100, 101) · `@workos-inc/authkit-nextjs`, `@workos-inc/node`
+- M · `scripts/876-projects-mcp:22` (lines 22) · `876-workspace/876-projects`
+- M · `scripts/claude/allow-orchestrator-auto-mode.sh:41` (lines 41) · `876-workspace/876-projects`
+- M · `scripts/verify-self-hosted.mjs:105` (lines 105) · `X-876-API-Key`
+- M · `sdk/src/plans.ts:427` (lines 427) · `876-projects.vercel.app`
+- M · `sdk/src/request.ts:89` (lines 89) · `x-876-agent-session`
+- M · `sdk/src/resources/machines.ts:66` (lines 66, 86, 124) · `x-876-machine-token`
+- M · `sdk/src/resources/plan-artifacts.ts:25` (lines 25) · `x-876-actor-user-id`
+- M · `sdk/src/resources/record-attachments.ts:55` (lines 55) · `x-876-actor-user-id`
+- M · `sdk/src/shared/account/lib/device/index.ts:7` (lines 7, 128) · `x-876-device`
+- M · `sdk/src/shared/account/request.ts:60` (lines 60, 117) · `X-876-API-Key`, `x-876-device`
+- M · `sdk/src/shared/account/types/api.ts:46` (lines 46, 110) · `876_sk_…`
+- M · `sdk/src/shared/account/types/auth.ts:132` (lines 132) · `x-876-auth-pending`
+- M · `sdk/src/shared/core/request-context/index.ts:25` (lines 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 89) · `x-876-client-ip`, `x-876-client-ua`, `x-876-device`, `x-876-geo-as-org`, `x-876-geo-asn`, `x-876-geo-city`, `x-876-geo-country`, `x-876-geo-latitude`, `x-876-geo-longitude`, `x-876-geo-postal`, `x-876-geo-region`, `x-876-geo-region-code`, `x-876-geo-timezone`
+- M · `sdk/src/shared/core/service-auth/claims.ts:28` (lines 28, 30) · `x-876-api-key`, `x-876-service-token`
+- M · `sdk/src/shared/core/service-auth/key-format.ts:1` (lines 1) · `876_sk_…`
+- M · `sdk/src/shared/core/types/workos.ts:9` (lines 9) · `@workos-inc/node`
+- M · `sdk/src/test-credential.ts:6` (lines 6) · `x-876-service-token`
+- M · `sdk/src/types.ts:140` (lines 140) · `x-876-agent-session`
+- M · `src/app/(app)/issues/[issueRef]/_components/issue-detail-data.tsx:170` (lines 170) · `876-projects.vercel.app`
+- M · `src/app/api/auth/[...path]/route.ts:62` (lines 62, 63, 64) · `X-876-API-Key`, `x-876-origin`, `X-876-Realm`
+- M · `src/app/callback/route.ts:84` (lines 84, 85, 87, 135) · `876-session`, `X-876-API-Key`, `X-876-Realm`
+- M · `src/components/ui/auth/components.tsx:59` (lines 59, 60) · `876.dev`
+- M · `src/components/ui/components/markdown.tsx:23` (lines 23) · `876.local`
+- M · `src/features/fleet/fleet-fixtures.ts:59` (lines 59) · `hz-main`
+- M · `src/lib/auth/callback-session.ts:28` (lines 28) · `876-session`
+- M · `src/lib/auth/session.ts:11` (lines 11) · `876-session`
+
+#### Fixtures and prose · external 876 package references (51 files)
+
+- S · `.agents/rules/access-control.md:26` (lines 26) · `@876/core/access`
+- S · `.agents/rules/api-backend.md:111` (lines 111, 112, 113) · `@876/billing-api`
+- S · `.agents/rules/api-credentials.md:18` (lines 18, 113) · `@876/api`
+- S · `.agents/rules/app-access.md:27` (lines 27, 47, 135) · `@876/account`, `@876/core/modules`, `@876/platform`
+- S · `.agents/rules/app-layout.md:10` (lines 10, 151, 220, 245, 246, 247, 248, 249, 310, 544, 565, 566) · `@876/app`, `@876/core/phone`, `@876/ui/detail-card`, `@876/ui/email-input`, `@876/ui/form-row`, `@876/ui/icons`, `@876/ui/list-detail-section`, `@876/ui/list-detail-shell`, `@876/ui/list-pane`, `@876/ui/phone-input`, `@876/ui/status-filter-heading`
+- S · `.agents/rules/app-structure.md:213` (lines 213, 295, 300) · `@876/core`, `@876/ui`, `@876/ui/sidebar`
+- S · `.agents/rules/app-theming.md:9` (lines 9) · `@876/core/branding`
+- S · `.agents/rules/data-fetching.md:22` (lines 22, 29, 79, 87, 88, 90, 105) · `@876/account`, `@876/db`, `@876/platform/operator`, `@876/ui/app-error`, `@876/workspace/operator`, `@876/workspace/session`
+- S · `.agents/rules/module-settings.md:48` (lines 48, 54, 79, 189, 192) · `@876/core/modules`, `@876/settings`
+- S · `.agents/rules/navigation-performance.md:131` (lines 131) · `@876/ui/nav-progress`
+- S · `.agents/rules/platform-services.md:13` (lines 13) · `@876/projects`
+- S · `.agents/rules/production-render-errors.md:67` (lines 67) · `@876/ui/segment-error`
+- S · `.agents/rules/sdk-conventions.md:7` (lines 7) · `@876/projects`
+- S · `.agents/rules/time-tracking.md:15` (lines 15, 16, 17, 18, 25, 34, 44, 57) · `@876/billing`, `@876/projects`, `@876/time`, `@876/time-ui`
+- S · `.agents/rules/versions.md:15` (lines 15) · `@876/billing`
+- S · `.agents/rules/workspace-control-plane.md:102` (lines 102) · `@876/workspace/operator`, `@876/workspace/session`
+- S · `README.md:11` (lines 11) · `@876/projects`
+- S · `apps/api/src/modules/docs/__tests__/docs.init.test.ts:102` (lines 102, 103, 104, 105, 312) · `@876/api`, `@876/sdk`, `@876/ui`, `@876/web`, `@876/website`
+- S · `apps/api/src/modules/docs/__tests__/docs.reference-generators.test.ts:618` (lines 618) · `@876/demo`
+- S · `apps/api/src/modules/releases/__tests__/release-notices.test.ts:51` (lines 51, 58, 77, 81, 91, 158, 171, 175, 180) · `@876/api`, `@876/billing`, `@876/core`, `@876/other`
+- S · `apps/api/src/modules/releases/__tests__/releases.integration.test.ts:98` (lines 98, 219) · `@876/sdk`
+- S · `apps/api/src/modules/reports/__tests__/delivery-report.test.ts:45` (lines 45, 290, 301) · `@876/web`
+- S · `cli/README.md:32` (lines 32) · `@876/projects`
+- S · `cli/src/bill-of-materials.test.ts:37` (lines 37, 41, 50, 53, 62, 66, 67, 78, 79, 81, 93, 103, 111, 117, 171, 173, 184, 186, 195, 201, 209, 217) · `@876/a`, `@876/b`, `@876/cli`, `@876/ext`, `@876/logger`, `@876/logger/-/logger-0.1.4.tgz`, `@876/sdk`
+- S · `cli/src/changesets.test.ts:31` (lines 31, 35, 36, 44, 55, 59, 66, 70, 77, 82, 86, 95, 96, 97, 103, 116, 135, 136, 137, 143, 158) · `@876/a`, `@876/b`, `@876/cli`, `@876/core`, `@876/web`
+- S · `cli/src/guard/signatures.test.ts:34` (lines 34, 104, 116, 357) · `@876/api`, `@876/cli`
+- S · `cli/src/run-finalize.test.ts:1948` (lines 1948, 1954) · `@876/a`
+- S · `mcp/src/agent-session-tools.test.ts:908` (lines 908, 926, 953, 963) · `@876/billing`
+- S · `mcp/src/docs-unit-tools.test.ts:749` (lines 749, 757) · `@876/billing`
+- S · `mcp/src/guidance-tools.test.ts:864` (lines 864, 877) · `@876/api`, `@876/core`
+- S · `mcp/src/handlers.releases.test.ts:33` (lines 33, 49, 157, 162, 180, 191, 215, 273, 329, 392, 401, 418, 426, 500, 510, 525, 534, 548, 557, 564, 574, 613, 622, 658, 667, 678, 733, 758, 767, 785) · `@876/billing`, `@876/core`, `@876/web`
+- S · `sdk/README.md:64` (lines 64, 98) · `@876/projects`
+- S · `sdk/src/boundaries.test.ts:162` (lines 162) · `@876/core`
+- S · `sdk/src/docs-markdoc/validate.test.ts:772` (lines 772) · `@876/projects`
+- S · `sdk/src/richdoc/portability.test.ts:36` (lines 36) · `@876/ui`
+- S · `sdk/src/runtime/__fixtures__/opencode/native-store.json:377` (lines 377) · `@876/ui/markdown-editor`
+- S · `sdk/src/shared/account/README.md:3` (lines 3, 4, 9, 14, 26, 32, 38, 73, 76, 106, 159, 160, 161, 162) · `@876/account`, `@876/app`, `@876/client`, `@876/projects`, `@876/sdk`, `@876/sdk/errors`, `@876/workspace/session`
+- S · `sdk/src/shared/billing/README.md:3` (lines 3, 4, 9, 22, 49) · `@876/admin`, `@876/billing`, `@876/client`, `@876/projects`
+- S · `sdk/src/shared/core/README.md:3` (lines 3, 4, 9, 17, 18, 19, 20, 21, 22, 27, 28, 43) · `@876/core`, `@876/core/auth/return-to`, `@876/core/errors`, `@876/core/fetch/data`, `@876/core/id`, `@876/core/timestamps`, `@876/core/types/`, `@876/projects`
+- S · `sdk/src/shared/reports/README.md:3` (lines 3, 4, 9, 31, 38, 39, 40, 41, 42, 49, 50) · `@876/billing`, `@876/billing/reports`, `@876/couriers`, `@876/projects`, `@876/reports`, `@876/reports-ui`, `@876/reports/definition`, `@876/reports/periods`, `@876/reports/query`, `@876/reports/registry`, `@876/reports/result`
+- S · `sdk/src/shared/time/README.md:3` (lines 3, 4, 9, 20, 21, 22, 24, 32, 33, 34) · `@876/projects`, `@876/time`, `@876/time/operator`, `@876/time/service`, `@876/time/session`
+- S · `sdk/src/shared/workspace/README.md:3` (lines 3, 4, 9, 12, 13, 19) · `@876/projects`, `@876/workspace`, `@876/workspace/app-access`, `@876/workspace/operator`, `@876/workspace/session`
+- S · `src/ai/branding/README.md:1` (lines 1, 63) · `@876/ai-branding`
+- S · `src/app/api/reports/delivery/route.test.ts:77` (lines 77, 83) · `@876/web`
+- S · `src/features/docs/components/docs-reference-phase6.test.tsx:202` (lines 202) · `@876/billing`
+- S · `src/features/docs/docs-markdown.test.ts:346` (lines 346) · `@876/demo`
+- S · `src/features/projects/releases/release-detail-view.test.tsx:31` (lines 31, 68, 159, 196, 226, 362) · `@876/api`, `@876/sdk`
+- S · `src/features/projects/releases/release-unit-view.test.tsx:24` (lines 24, 40, 47, 141, 174, 183, 189) · `@876/cli`, `@876/core`, `@876/sdk`, `@876/web`
+- S · `src/features/projects/releases/releases-view.test.tsx:34` (lines 34, 51, 295) · `@876/sdk`, `@876/web`
+- S · `src/features/reports/components/delivery-report-view.test.tsx:59` (lines 59, 79) · `@876/web`
+- S · `src/features/reports/components/deployed-report-view.test.tsx:18` (lines 18, 112) · `@876/web`
+
+#### Fixtures and prose · folded SDK references (46 files)
+
+- S · `.agents/rules/database-schema.md:21` (lines 21)
+- S · `apps/api/src/http/__tests__/project-access-matrix.integration.test.ts:5` (lines 5)
+- S · `apps/api/src/providers/identity/local-service.test.ts:8` (lines 8)
+- S · `apps/api/src/providers/provider-ids.test.ts:88` (lines 88)
+- S · `apps/api/src/providers/storage/local.test.ts:24` (lines 24, 28, 29)
+- S · `apps/api/src/providers/storage/s3.minio.test.ts:42` (lines 42, 43)
+- S · `apps/api/src/providers/storage/s3.test.ts:42` (lines 42, 43)
+- S · `cli/src/daemon/api.test.ts:8` (lines 8)
+- S · `cli/src/projects.test.ts:6` (lines 6)
+- S · `mcp/src/__fixtures__/docs/billing-errors.fixture.ts:3` (lines 3)
+- S · `mcp/src/service-credential.test.ts:1` (lines 1)
+- S · `scripts/fixtures/hosted-extension/web.tsx:10` (lines 10)
+- S · `src/app-host/extension-registry.test.ts:2` (lines 2)
+- S · `src/app/(app)/settings/_lib/resolve-settings-nav.test.ts:1` (lines 1)
+- S · `src/app/api/goals/[goalId]/route.test.ts:1` (lines 1)
+- S · `src/app/api/projects/[projectId]/docs/pages/archive/route.test.ts:27` (lines 27, 30)
+- S · `src/app/api/projects/[projectId]/docs/pages/delete/route.test.ts:27` (lines 27, 30)
+- S · `src/app/api/projects/[projectId]/docs/pages/restore/route.test.ts:27` (lines 27, 30)
+- S · `src/app/callback/route.test.ts:12` (lines 12, 13)
+- S · `src/components/shell/custom-module-nav.test.ts:1` (lines 1)
+- S · `src/components/shell/hosted-navigation.test.ts:10` (lines 10)
+- S · `src/components/shell/mobile-dock.test.tsx:11` (lines 11)
+- S · `src/components/shell/nav-config.test.ts:5` (lines 5)
+- S · `src/components/ui/components/contextual-product-mobile-nav.test.tsx:6` (lines 6)
+- S · `src/components/ui/components/product-mobile-nav.test.tsx:6` (lines 6)
+- S · `src/components/ui/sidebar-context.test.ts:2` (lines 2)
+- S · `src/design-system/layout/projects-sidebar.test.tsx:11` (lines 11)
+- S · `src/features/docs/docs-bulk-server.test.ts:32` (lines 32, 35)
+- S · `src/features/finance/billing-projection-panel.test.tsx:5` (lines 5)
+- S · `src/features/projects/my-time-workspace.test.tsx:2` (lines 2)
+- S · `src/features/projects/project-time-tab.test.tsx:2` (lines 2)
+- S · `src/features/projects/time-approval-workspace.test.tsx:2` (lines 2)
+- S · `src/features/time/components/approvals-data.test.tsx:1` (lines 1)
+- S · `src/features/time/components/my-time-data.test.tsx:1` (lines 1)
+- S · `src/features/time/components/project-time-data.test.tsx:1` (lines 1)
+- S · `src/features/time/components/time-entries-panel.test.tsx:1` (lines 1)
+- S · `src/features/time/components/time-entry-form.test.tsx:1` (lines 1)
+- S · `src/features/time/components/time-entry-rows.test.ts:1` (lines 1)
+- S · `src/features/time/components/time-summary-rows.test.ts:1` (lines 1)
+- S · `src/features/time/components/timer-state.test.ts:1` (lines 1)
+- S · `src/features/time/components/timesheet-card.test.tsx:1` (lines 1)
+- S · `src/features/time/ui/time-entry-table.test.tsx:6` (lines 6)
+- S · `src/lib/auth/api-permission.test.ts:1` (lines 1)
+- S · `src/lib/auth/create-actions.test.ts:1` (lines 1)
+- S · `src/lib/auth/require-projects-context.test.ts:1` (lines 1)
+- S · `src/lib/clients/credential.test.ts:61` (lines 61)
+
+#### Fixtures and prose · host configuration (58 files)
+
+- S · `.agents/rules/access-control.md:21` (lines 21) · `API_876_SECRET_KEY`
+- S · `.agents/rules/api-credentials.md:22` (lines 22, 28, 60, 136, 137) · `API_876_SECRET_KEY`, `API_INTERNAL_KEY`, `SESSION_COOKIE_SECRET`
+- S · `.agents/rules/data-fetching.md:100` (lines 100, 101) · `API_INTERNAL_KEY`, `API_URL`
+- S · `.agents/rules/env-configuration.md:21` (lines 21, 22, 24, 46) · `API_876_SECRET_KEY`, `BILLING_API_URL`, `SESSION_COOKIE_SECRET`
+- S · `.agents/rules/platform-services.md:47` (lines 47) · `API_876_SECRET_KEY`
+- S · `.agents/skills/deployment/references/procedure.md:33` (lines 33) · `API_876_SECRET_KEY`
+- S · `apps/api/README.md:30` (lines 30, 146) · `PROJECTS_DEPLOY_TARGET`, `WORK_API_URL`
+- S · `apps/api/src/configuration/authentication.test.ts:14` (lines 14, 31, 51, 52) · `IDENTITY_PROVIDER`, `PROJECTS_PUBLIC_URL`
+- S · `apps/api/src/configuration/providers.test.ts:9` (lines 9, 10, 11, 12, 13, 14, 36, 37, 39, 41, 42, 58, 59, 82) · `API_876_SECRET_KEY`, `API_URL`, `BILLING_PROVIDER`, `ENTITLEMENTS_PROVIDER`, `FLAGS_PROVIDER`, `IDENTITY_PROVIDER`, `STORAGE_PROVIDER`, `TIME_PROVIDER`, `WORK_PROVIDER`
+- S · `apps/api/src/http/__tests__/session-auth.test.ts:410` (lines 410, 411) · `ENTITLEMENTS_PROVIDER`, `IDENTITY_PROVIDER`
+- S · `apps/api/src/modules/finance/__tests__/finance-audit.test.ts:421` (lines 421) · `BILLING_API_URL`
+- S · `apps/api/src/modules/finance/__tests__/finance.test.ts:421` (lines 421) · `BILLING_API_URL`
+- S · `apps/api/src/modules/host-services/account.service.test.ts:57` (lines 57) · `ENTITLEMENTS_PROVIDER`
+- S · `apps/api/src/modules/local-access/auth-methods.routes.test.ts:11` (lines 11, 12, 13, 14, 15, 16, 17, 72) · `BILLING_PROVIDER`, `ENTITLEMENTS_PROVIDER`, `FLAGS_PROVIDER`, `IDENTITY_PROVIDER`, `PROJECTS_PUBLIC_URL`, `STORAGE_PROVIDER`, `TIME_PROVIDER`, `WORK_PROVIDER`
+- S · `apps/api/src/modules/local-access/local-access.routes.test.ts:46` (lines 46) · `IDENTITY_PROVIDER`
+- S · `apps/api/src/providers/__tests__/registry.test.ts:9` (lines 9, 13, 14, 21, 29, 30, 31, 32, 33, 44, 46, 81) · `API_876_SECRET_KEY`, `API_URL`, `IDENTITY_PROVIDER`, `OAUTH_AUDIENCE`, `OAUTH_ISSUER`, `STORAGE_PROVIDER`
+- S · `apps/api/src/providers/entitlements/selection.test.ts:15` (lines 15, 18, 20) · `ENTITLEMENTS_PROVIDER`, `IDENTITY_PROVIDER`
+- S · `apps/api/src/providers/identity/oidc.test.ts:102` (lines 102, 104) · `IDENTITY_PROVIDER`, `PROJECTS_PUBLIC_URL`
+- S · `apps/api/src/providers/provider-ids.test.ts:307` (lines 307, 309) · `IDENTITY_PROVIDER`, `PROJECTS_PUBLIC_URL`
+- S · `apps/api/src/providers/storage/s3.test.ts:128` (lines 128) · `STORAGE_PROVIDER`
+- S · `cli/README.md:48` (lines 48) · `PROJECTS_API_URL`
+- S · `cli/src/daemon/__tests__/fleet-acceptance.heavy.integration.test.ts:417` (lines 417, 477) · `PROJECTS_API_URL`
+- S · `cli/src/daemon/child-env.test.ts:23` (lines 23, 24, 27, 36, 37, 40) · `API_876_SECRET_KEY`, `PROJECTS_API_URL`, `PROJECTS_INTERNAL_KEY`
+- S · `cli/src/daemon/delegations.test.ts:1379` (lines 1379, 1422) · `PROJECTS_API_URL`
+- S · `cli/src/daemon/run-command.test.ts:659` (lines 659, 664) · `API_876_SECRET_KEY`, `PROJECTS_API_URL`
+- S · `cli/src/heavy.test.ts:612` (lines 612, 617) · `PROJECTS_API_URL`
+- S · `cli/src/integration/connect.test.ts:119` (lines 119) · `projects_api_url`
+- S · `cli/src/integration/doctor.test.ts:131` (lines 131, 132, 133, 153, 162, 163, 167, 186) · `API_876_SECRET_KEY`, `API_URL`, `PROJECTS_API_URL`, `PROJECTS_INTERNAL_KEY`
+- S · `cli/src/integration/integration.test.ts:682` (lines 682, 685) · `PROJECTS_API_URL`, `PROJECTS_INTERNAL_KEY`
+- S · `cli/src/mcp-launcher.test.ts:110` (lines 110) · `PROJECTS_MCP_REMOTE`
+- S · `mcp/README.md:70` (lines 70, 71, 78) · `API_876_SECRET_KEY`, `PROJECTS_API_URL`, `TIME_API_URL`
+- S · `mcp/src/config.scopes.test.ts:13` (lines 13, 22, 30, 39, 52, 69) · `API_876_SECRET_KEY`
+- S · `mcp/src/config.test.ts:25` (lines 25, 27, 37, 38, 45, 47, 48, 55, 57, 58, 65, 68, 75, 81, 82, 90, 91, 97, 98, 112, 119, 126, 134, 135, 146, 147, 189, 190, 191, 208, 212, 228, 240, 241, 256, 258, 259, 292, 308, 317, 321, 338) · `API_876_SECRET_KEY`, `API_URL`, `PROJECTS_API_URL`, `PROJECTS_INTERNAL_KEY`
+- S · `mcp/src/doctor.test.ts:18` (lines 18) · `API_876_SECRET_KEY`
+- S · `mcp/src/mcp-serve.test.ts:58` (lines 58) · `API_876_SECRET_KEY`
+- S · `mcp/src/service-credential.test.ts:69` (lines 69, 70) · `API_876_SECRET_KEY`, `PROJECTS_API_URL`
+- S · `scripts/check-database-schema.test.mjs:670` (lines 670) · `PROJECTS_SCHEMA_EXTENSIONS_REQUIRED`
+- S · `scripts/compose-prisma-schema.test.mjs:257` (lines 257) · `PROJECTS_SCHEMA_EXTENSIONS_DIR`
+- S · `scripts/fixtures/hosted-extension/api.ts:3` (lines 3) · `PROJECTS_API_EXTENSIONS_ENTRY`
+- S · `scripts/fixtures/hosted-extension/mcp.ts:3` (lines 3) · `PROJECTS_MCP_EXTENSIONS_ENTRY`
+- S · `scripts/fixtures/hosted-extension/web.tsx:3` (lines 3) · `PROJECTS_EXTENSIONS_ENTRY`
+- S · `sdk/README.md:114` (lines 114, 115) · `PROJECTS_API_URL`, `PROJECTS_INTERNAL_KEY`
+- S · `sdk/src/base-url.test.ts:22` (lines 22, 47) · `PROJECTS_API_URL`
+- S · `sdk/src/client.test.ts:124` (lines 124, 127, 258, 268) · `NEXT_PUBLIC_PROJECTS_URL`, `PROJECTS_API_URL`
+- S · `sdk/src/shared/account/README.md:151` (lines 151, 152) · `NEXT_PUBLIC_876_API_URL`, `NEXT_PUBLIC_API_URL`
+- S · `sdk/src/shared/billing/README.md:52` (lines 52, 54, 55) · `API_INTERNAL_KEY`, `BILLING_API_URL`, `BILLING_INTERNAL_KEY`
+- S · `sdk/src/shared/core/README.md:32` (lines 32) · `API_URL`
+- S · `sdk/src/shared/core/lib/apps-directory.test.ts:9` (lines 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 31, 52, 68, 69, 70, 81, 82, 90, 91, 100, 101, 112, 113, 121, 122, 123) · `NEXT_PUBLIC_APP_URL`, `NEXT_PUBLIC_BILLING_URL`, `NEXT_PUBLIC_COMMERCE_URL`, `NEXT_PUBLIC_CONSOLE_URL`, `NEXT_PUBLIC_COURIERS_URL`, `NEXT_PUBLIC_CRM_URL`, `NEXT_PUBLIC_ENTERPRISE_URL`, `NEXT_PUBLIC_EVENTS_URL`, `NEXT_PUBLIC_INVOICE_URL`, `NEXT_PUBLIC_PROJECTS_URL`
+- S · `sdk/src/shared/core/service-auth/client.test.ts:59` (lines 59, 60, 235, 237, 246, 248) · `API_URL`, `NEXT_PUBLIC_API_URL`
+- S · `spikes/hosted-composition/private-extensions.tsx:5` (lines 5) · `PROJECTS_EXTENSIONS_ENTRY`
+- S · `spikes/hosted-composition/private-providers.ts:5` (lines 5) · `PROJECTS_PROVIDERS_ENTRY`
+- S · `src/app/api/auth/[...path]/route.test.ts:19` (lines 19) · `IDENTITY_PROVIDER`
+- S · `src/app/api/local/auth/[...path]/route.test.ts:29` (lines 29, 41) · `IDENTITY_PROVIDER`
+- S · `src/app/callback/route.test.ts:153` (lines 153, 165) · `API_876_SECRET_KEY`
+- S · `src/app/login/page.test.tsx:20` (lines 20) · `IDENTITY_PROVIDER`
+- S · `src/lib/__tests__/visibility.test.ts:25` (lines 25, 26) · `API_876_SECRET_KEY`, `PROJECTS_API_URL`
+- S · `src/lib/auth/callback-session.test.ts:52` (lines 52, 65, 91, 129) · `SESSION_COOKIE_NAME`, `SESSION_COOKIE_SECRET`
+- S · `src/lib/clients/credential.test.ts:23` (lines 23, 42, 43, 59, 85) · `API_876_SECRET_KEY`, `API_INTERNAL_KEY`, `IDENTITY_PROVIDER`, `PROJECTS_API_URL`
+
+#### Fixtures and prose · host or protocol identifiers (169 files)
+
+- S · `.agents/rules/access-tiers.md:16` (lines 16) · `876_sk_…`
+- S · `.agents/rules/api-credentials.md:34` (lines 34, 35, 37, 67, 73, 141) · `876_sk_…`, `X-876-Api-Key`, `X-876-Service-Token`
+- S · `.agents/rules/env-configuration.md:22` (lines 22) · `X-876-Api-Key`
+- S · `SECURITY.md:7` (lines 7) · `876-workspace/876-projects`
+- S · `apps/api/src/http/__tests__/module-access.test.ts:38` (lines 38, 49, 69, 76, 82) · `x-876-service-token`
+- S · `apps/api/src/http/__tests__/session-auth.test.ts:206` (lines 206, 224, 242, 253) · `x-876-service-token`
+- S · `apps/api/src/http/internal-auth.test.ts:79` (lines 79, 86, 93, 97, 104, 111, 120, 129, 138, 147, 186) · `x-876-api-key`, `x-876-service-token`
+- S · `apps/api/src/http/person-attestation.test.ts:96` (lines 96, 105, 114, 123, 135, 143, 154, 162, 170, 179) · `x-876-service-token`
+- S · `apps/api/src/modules/agent-capture/agent-capture.auth.test.ts:45` (lines 45, 53) · `x-876-service-token`
+- S · `apps/api/src/modules/automation/__tests__/automation.routes.test.ts:62` (lines 62, 161, 262, 275, 292, 309) · `x-876-service-token`
+- S · `apps/api/src/modules/behaviour/behaviour.plan-pr-check.test.ts:399` (lines 399) · `x-876-service-token`
+- S · `apps/api/src/modules/behaviour/behaviour.service.test.ts:785` (lines 785) · `x-876-service-token`
+- S · `apps/api/src/modules/behaviour/daily-review.service.test.ts:700` (lines 700) · `x-876-service-token`
+- S · `apps/api/src/modules/calendar/__tests__/calendar.test.ts:473` (lines 473) · `x-876-service-token`
+- S · `apps/api/src/modules/code/__tests__/code.webhooks.test.ts:413` (lines 413, 459, 478, 491, 601, 623, 666, 698, 720, 777, 798, 851, 873, 903, 932, 965, 987) · `876-workspace/876`
+- S · `apps/api/src/modules/collaboration/__tests__/collaboration-routes.test.ts:69` (lines 69, 119, 201, 213, 225) · `x-876-service-token`
+- S · `apps/api/src/modules/comments/__tests__/comments.test.ts:149` (lines 149, 597) · `x-876-service-token`
+- S · `apps/api/src/modules/custom-fields/__tests__/project-custom-fields.routes.test.ts:100` (lines 100) · `x-876-service-token`
+- S · `apps/api/src/modules/custom-modules/__tests__/custom-modules.routes.test.ts:78` (lines 78, 100) · `x-876-service-token`
+- S · `apps/api/src/modules/delivery/__tests__/delivery.accounts.test.ts:711` (lines 711) · `x-876-service-token`
+- S · `apps/api/src/modules/delivery/__tests__/delivery.ai-plans.test.ts:20` (lines 20) · `x-876-service-token`
+- S · `apps/api/src/modules/delivery/__tests__/delivery.brief-review-fixes.routes.test.ts:648` (lines 648, 701, 714, 727, 740, 753, 766, 779, 792, 862, 885, 962, 978) · `x-876-service-token`
+- S · `apps/api/src/modules/delivery/__tests__/delivery.commands.test.ts:98` (lines 98, 363, 373, 444) · `x-876-machine-token`, `x-876-service-token`
+- S · `apps/api/src/modules/delivery/__tests__/delivery.decision-approval.test.ts:195` (lines 195) · `x-876-agent-session`
+- S · `apps/api/src/modules/delivery/__tests__/delivery.delegations-http.test.ts:53` (lines 53, 59) · `x-876-service-token`
+- S · `apps/api/src/modules/delivery/__tests__/delivery.execution-policy-http.test.ts:42` (lines 42) · `x-876-service-token`
+- S · `apps/api/src/modules/delivery/__tests__/delivery.fleet-cleanup.test.ts:189` (lines 189, 207, 214, 228, 239, 247, 254, 276, 305, 317, 337, 346, 367) · `x-876-machine-token`, `x-876-service-token`
+- S · `apps/api/src/modules/delivery/__tests__/delivery.foundation.integration.test.ts:1186` (lines 1186) · `X-876-Service-Token`
+- S · `apps/api/src/modules/delivery/__tests__/delivery.historical.integration.test.ts:22` (lines 22, 83, 98, 120) · `876-workspace/876`, `x-876-service-token`
+- S · `apps/api/src/modules/delivery/__tests__/delivery.issue-projection-http.test.ts:78` (lines 78, 87, 105) · `x-876-service-token`
+- S · `apps/api/src/modules/delivery/__tests__/delivery.machine-repository.test.ts:36` (lines 36) · `hz-main`
+- S · `apps/api/src/modules/delivery/__tests__/delivery.machine.test.ts:68` (lines 68, 75, 130, 144, 203, 211, 238, 358, 365, 366, 398, 410, 539, 552, 570, 574) · `foxy-boxy`, `hz-main`, `x-876-machine-token`, `x-876-service-token`
+- S · `apps/api/src/modules/delivery/__tests__/delivery.notices.test.ts:474` (lines 474, 497) · `x-876-service-token`
+- S · `apps/api/src/modules/delivery/__tests__/delivery.orchestrator.integration.test.ts:19` (lines 19) · `X-876-Service-Token`
+- S · `apps/api/src/modules/delivery/__tests__/delivery.publication-refresh.integration.test.ts:405` (lines 405, 677, 743, 767, 828) · `x-876-service-token`
+- S · `apps/api/src/modules/delivery/__tests__/delivery.report-http.test.ts:55` (lines 55, 60, 118, 214) · `x-876-service-token`
+- S · `apps/api/src/modules/delivery/__tests__/delivery.route-health.test.ts:55` (lines 55, 61) · `x-876-service-token`
+- S · `apps/api/src/modules/delivery/__tests__/delivery.runtime-binding.routes.test.ts:41` (lines 41) · `x-876-service-token`
+- S · `apps/api/src/modules/delivery/__tests__/delivery.runtime-capabilities.test.ts:57` (lines 57, 65, 97) · `x-876-service-token`
+- S · `apps/api/src/modules/delivery/__tests__/delivery.subscriptions.test.ts:21` (lines 21) · `x-876-service-token`
+- S · `apps/api/src/modules/delivery/delivery.locks.test.ts:36` (lines 36, 83) · `x-876-service-token`
+- S · `apps/api/src/modules/development-links/__tests__/development-links.github.test.ts:24` (lines 24, 51, 57, 77, 92, 102, 133, 138) · `876-workspace/876`
+- S · `apps/api/src/modules/discussions/__tests__/discussion-routes.test.ts:120` (lines 120, 146, 158, 240, 252, 261, 310, 388, 400, 412, 424) · `x-876-service-token`
+- S · `apps/api/src/modules/docs/__tests__/docs.approval.routes.test.ts:140` (lines 140) · `x-876-service-token`
+- S · `apps/api/src/modules/docs/__tests__/docs.archive.test.ts:327` (lines 327, 331) · `x-876-service-token`
+- S · `apps/api/src/modules/docs/__tests__/docs.gaps.routes.test.ts:115` (lines 115) · `x-876-service-token`
+- S · `apps/api/src/modules/docs/__tests__/docs.markdoc-validation.test.ts:266` (lines 266) · `api.876.dev`
+- S · `apps/api/src/modules/docs/__tests__/docs.page-reads-stop.test.ts:267` (lines 267) · `x-876-service-token`
+- S · `apps/api/src/modules/docs/__tests__/docs.page-reads.routes.test.ts:348` (lines 348, 355) · `x-876-service-token`
+- S · `apps/api/src/modules/docs/__tests__/docs.reads.routes.test.ts:327` (lines 327, 354, 579) · `x-876-agent-session`, `x-876-service-token`
+- S · `apps/api/src/modules/docs/__tests__/docs.reference-generators.test.ts:36` (lines 36, 138, 181) · `api.876.dev`
+- S · `apps/api/src/modules/docs/__tests__/docs.why.routes.test.ts:39` (lines 39) · `x-876-service-token`
+- S · `apps/api/src/modules/finance/__tests__/finance-audit.test.ts:394` (lines 394) · `x-876-service-token`
+- S · `apps/api/src/modules/finance/__tests__/finance.test.ts:394` (lines 394, 1081) · `x-876-service-token`
+- S · `apps/api/src/modules/glossary/glossary.security.routes.test.ts:1433` (lines 1433, 1620, 1684, 1701, 1832, 2027, 2154, 2184) · `x-876-service-token`
+- S · `apps/api/src/modules/guidance/guidance.integration.test.ts:176` (lines 176, 193, 303, 349) · `x-876-service-token`
+- S · `apps/api/src/modules/guidance/guidance.permissions.test.ts:43` (lines 43, 58, 64, 76, 82, 122, 144, 156, 163, 174, 185, 196, 206, 226, 255, 262, 273, 283, 300, 306) · `x-876-service-token`
+- S · `apps/api/src/modules/host-services/auth.routes.test.ts:33` (lines 33, 61, 67, 70, 73) · `x-876-auth-pending`, `x-876-realm`
+- S · `apps/api/src/modules/host-services/host-services.test.ts:50` (lines 50, 126, 134, 142, 150, 169, 177, 194, 225, 245, 256, 284, 293) · `x-876-api-key`, `x-876-service-token`
+- S · `apps/api/src/modules/integration/__tests__/integration.internal-routes.test.ts:38` (lines 38, 59) · `x-876-service-token`
+- S · `apps/api/src/modules/issues/__tests__/issue-links.test.ts:439` (lines 439, 1060) · `x-876-service-token`
+- S · `apps/api/src/modules/issues/__tests__/issues.test.ts:422` (lines 422, 2009) · `x-876-service-token`
+- S · `apps/api/src/modules/labels/__tests__/labels.test.ts:231` (lines 231, 476) · `x-876-service-token`
+- S · `apps/api/src/modules/layouts/__tests__/layouts.routes.test.ts:81` (lines 81) · `x-876-service-token`
+- S · `apps/api/src/modules/metrics/__tests__/metrics.routes.test.ts:26` (lines 26) · `x-876-service-token`
+- S · `apps/api/src/modules/module-state/module-state.routes.test.ts:102` (lines 102) · `x-876-service-token`
+- S · `apps/api/src/modules/plan-artifacts/__tests__/plan-artifacts.routes.test.ts:51` (lines 51) · `x-876-service-token`
+- S · `apps/api/src/modules/plans/plans.documents.routes.test.ts:79` (lines 79, 162, 198) · `x-876-service-token`
+- S · `apps/api/src/modules/plans/plans.feedback.test.ts:194` (lines 194, 195, 220) · `x-876-agent-session`
+- S · `apps/api/src/modules/portal/__tests__/grant-attachment-routes.test.ts:90` (lines 90, 158, 170, 179, 191, 203, 290, 302, 314, 326, 338, 350) · `x-876-service-token`
+- S · `apps/api/src/modules/portal/__tests__/portal-auth.test.ts:80` (lines 80, 115, 128, 146, 161, 174, 210) · `x-876-api-key`, `x-876-service-token`
+- S · `apps/api/src/modules/portal/__tests__/portal-routes.test.ts:82` (lines 82, 135, 215) · `x-876-service-token`
+- S · `apps/api/src/modules/portal/__tests__/portal-write-routes.test.ts:81` (lines 81) · `x-876-service-token`
+- S · `apps/api/src/modules/projects/__tests__/baselines.test.ts:300` (lines 300) · `x-876-service-token`
+- S · `apps/api/src/modules/projects/__tests__/gantt.test.ts:312` (lines 312) · `x-876-service-token`
+- S · `apps/api/src/modules/projects/__tests__/project-reads.integration.test.ts:71` (lines 71) · `x-876-service-token`
+- S · `apps/api/src/modules/projects/__tests__/project-reads.routes.test.ts:141` (lines 141) · `x-876-service-token`
+- S · `apps/api/src/modules/projects/__tests__/projects.routes.test.ts:207` (lines 207, 222, 236, 247) · `x-876-service-token`
+- S · `apps/api/src/modules/record-attachments/__tests__/record-attachments.routes.test.ts:43` (lines 43) · `x-876-service-token`
+- S · `apps/api/src/modules/reports/__tests__/reports-ai-http.test.ts:36` (lines 36) · `x-876-service-token`
+- S · `apps/api/src/modules/reports/__tests__/reports-routes.test.ts:222` (lines 222, 348) · `x-876-service-token`
+- S · `apps/api/src/modules/software/__tests__/review-11-core-access.test.ts:680` (lines 680, 690, 698, 702, 776, 781) · `x-876-agent-session`
+- S · `apps/api/src/modules/software/knowledge.auth.routes.test.ts:586` (lines 586, 618, 718, 872, 884, 894, 903, 916, 924, 1582, 1746, 1915, 1976, 2003, 2013) · `x-876-service-token`
+- S · `apps/api/src/modules/software/knowledge.integration.test.ts:825` (lines 825, 1112) · `x-876-service-token`
+- S · `apps/api/src/modules/software/knowledge.walkthroughs.routes.test.ts:470` (lines 470, 477, 485, 494) · `x-876-service-token`
+- S · `apps/api/src/modules/teams/__tests__/teams.routes.test.ts:137` (lines 137, 350) · `x-876-service-token`
+- S · `apps/api/src/modules/templates/__tests__/issue-templates.routes.test.ts:67` (lines 67) · `x-876-service-token`
+- S · `apps/api/src/modules/templates/__tests__/templates.routes.test.ts:71` (lines 71, 130) · `x-876-service-token`
+- S · `apps/api/src/modules/tenants/__tests__/tenants.test.ts:234` (lines 234, 574) · `x-876-service-token`
+- S · `apps/api/src/modules/time/__tests__/time-audit.test.ts:374` (lines 374) · `x-876-service-token`
+- S · `apps/api/src/modules/time/__tests__/time.test.ts:374` (lines 374) · `x-876-service-token`
+- S · `apps/api/src/modules/webhooks/__tests__/webhook-signature.test.ts:34` (lines 34) · `x-876-signature`
+- S · `apps/api/src/modules/webhooks/__tests__/webhooks.routes.test.ts:33` (lines 33) · `x-876-service-token`
+- S · `apps/api/src/modules/work-structure/__tests__/task-lists-cycles.routes.test.ts:197` (lines 197, 284) · `x-876-service-token`
+- S · `apps/api/src/modules/work-structure/__tests__/team-triage.routes.test.ts:54` (lines 54) · `x-876-service-token`
+- S · `apps/api/src/modules/work-structure/__tests__/team-workflow.routes.test.ts:62` (lines 62) · `x-876-service-token`
+- S · `apps/api/src/modules/work-structure/__tests__/work-structure.routes.test.ts:265` (lines 265, 414, 425, 437) · `x-876-service-token`
+- S · `apps/api/src/platform/__tests__/webhook-transport.test.ts:99` (lines 99, 158) · `x-876-signature`
+- S · `apps/api/src/providers/identity/local-service.test.ts:30` (lines 30, 63) · `876:projects`
+- S · `cli/src/daemon/fleet-command.test.ts:97` (lines 97, 99, 123, 124) · `hz-main`
+- S · `cli/src/daemon/offline-launch.test.ts:75` (lines 75) · `876_sk_…`
+- S · `cli/src/daemon/preflight.test.ts:284` (lines 284) · `foxy-boxy`
+- S · `cli/src/daemon/usage-preflight.test.ts:127` (lines 127, 272) · `foxy-boxy`, `hz-main`
+- S · `cli/src/end-reason.test.ts:445` (lines 445, 447, 456) · `/root/projects/876-projects`
+- S · `cli/src/guard/busy.test.ts:28` (lines 28, 44) · `hz-main`
+- S · `cli/src/guard/guard.test.ts:323` (lines 323, 358, 394, 403, 418, 447, 491, 510, 540, 557, 558, 589, 618, 637, 809, 840) · `hz-main`
+- S · `cli/src/heavy.test.ts:607` (lines 607) · `876_sk_…`
+- S · `cli/src/integration/connect.test.ts:329` (lines 329, 594, 681, 704, 708, 715, 731, 740, 794) · `876_sk_…`, `x-876-service-token`
+- S · `cli/src/integration/doctor.test.ts:122` (lines 122, 133, 155, 162, 163, 165, 166, 169, 177, 207, 576) · `876_sk_…`
+- S · `cli/src/integration/integration.test.ts:645` (lines 645, 685, 720, 728, 750, 1021, 1568) · `876_sk_…`
+- S · `cli/src/integration/service-token-store.test.ts:78` (lines 78, 105, 116) · `x-876-service-token`
+- S · `cli/src/release.test.ts:429` (lines 429, 594) · `projects.876.dev`
+- S · `mcp/README.md:70` (lines 70) · `876-projects-api.vercel.app`
+- S · `mcp/src/__fixtures__/docs/docs-resource-typedoc.json:1` (lines 1) · `876-workspace/876-projects`
+- S · `mcp/src/agent-session-tools.test.ts:743` (lines 743, 752) · `x-876-agent-session`
+- S · `mcp/src/config.scopes.test.ts:13` (lines 13, 22, 30, 39, 52, 61, 69, 70, 75) · `876_sk_…`
+- S · `mcp/src/config.test.ts:27` (lines 27, 32, 38, 42, 48, 58, 91, 98, 109, 127, 135, 139, 147, 178, 191, 208, 214, 223, 231, 237, 240, 246, 252, 278, 292, 303, 317, 338) · `876-projects-api.vercel.app`, `876_sk_…`, `x-876-service-token`
+- S · `mcp/src/doctor.test.ts:18` (lines 18, 170, 182) · `876_sk_…`
+- S · `mcp/src/fleet.test.ts:51` (lines 51, 59, 253, 257, 264, 274, 374, 491, 532, 554, 557, 562) · `foxy-boxy`, `hz-main`
+- S · `mcp/src/guidance-tools.test.ts:179` (lines 179) · `876-workspace/876`
+- S · `mcp/src/handlers.delivery.test.ts:2007` (lines 2007, 2027, 2036) · `876-workspace/876`
+- S · `mcp/src/mcp-serve.test.ts:58` (lines 58) · `876_sk_…`
+- S · `mcp/src/service-credential.test.ts:11` (lines 11, 70, 75, 98, 105, 114, 116, 138, 159, 161, 189) · `876_sk_…`, `x-876-api-key`, `x-876-service-token`
+- S · `mcp/src/test-support/no-leaked-daemon.test.ts:17` (lines 17, 34, 49) · `/root/projects/876-projects`
+- S · `scripts/claude/allow-orchestrator-auto-mode.test.py:14` (lines 14) · `876-workspace/876`
+- S · `scripts/fleet-reap/README.md:3` (lines 3) · `foxy-boxy`, `hz-main`
+- S · `scripts/fleet-reap/fleet-reap.test.sh:140` (lines 140, 151, 347) · `/root/projects/876-projects`, `hz-main`
+- S · `sdk/src/agent-brief.test.ts:113` (lines 113, 115) · `876-projects.vercel.app`
+- S · `sdk/src/agent-daemon/http-api.test.ts:8` (lines 8, 24, 28, 29, 92) · `x-876-machine-token`, `x-876-service-token`
+- S · `sdk/src/base-url.test.ts:85` (lines 85, 93) · `x-876-api-key`, `x-876-service-token`
+- S · `sdk/src/boundaries.test.ts:165` (lines 165) · `@workos-inc/node`
+- S · `sdk/src/client.test.ts:327` (lines 327, 414) · `x-876-service-token`
+- S · `sdk/src/docs-markdoc/validate.test.ts:78` (lines 78, 158, 1439, 1441) · `876.dev`, `api.876.dev`, `docs.876.dev`
+- S · `sdk/src/host-services.test.ts:42` (lines 42, 116) · `876_sk_…`, `x-876-service-token`
+- S · `sdk/src/machines.test.ts:127` (lines 127, 226, 240, 250) · `hz-main`
+- S · `sdk/src/resources/agent-sessions.test.ts:157` (lines 157, 179, 308) · `x-876-agent-session`
+- S · `sdk/src/resources/integration.test.ts:144` (lines 144, 258) · `x-876-service-token`
+- S · `sdk/src/resources/issues.test.ts:158` (lines 158, 190, 220, 254, 311, 368, 401) · `x-876-service-token`
+- S · `sdk/src/resources/plan-artifacts.test.ts:5` (lines 5, 103, 196, 197) · `x-876-actor-user-id`, `x-876-service-token`
+- S · `sdk/src/resources/projects.test.ts:255` (lines 255, 276, 306, 331, 360, 383, 407, 436, 515, 601, 624) · `x-876-service-token`
+- S · `sdk/src/resources/record-attachments.test.ts:108` (lines 108, 109) · `x-876-actor-user-id`, `x-876-service-token`
+- S · `sdk/src/resources/teams.test.ts:61` (lines 61) · `x-876-service-token`
+- S · `sdk/src/runtime/__fixtures__/cline/native-store.json:15` (lines 15, 16, 28, 168, 422, 423, 447) · `/root/projects/876`, `876-workspace/876`
+- S · `sdk/src/runtime/__fixtures__/opencode/native-store.json:9` (lines 9, 50, 55, 56, 96, 137, 198, 405, 406, 441, 491, 589, 654, 655) · `/root/projects/876`, `876-workspace/876`
+- S · `sdk/src/service-credential.test.ts:70` (lines 70, 85, 120, 134, 160, 161) · `876_sk_…`, `x-876-service-app`, `x-876-service-key`, `x-876-service-token`
+- S · `sdk/src/session.test.ts:88` (lines 88, 127) · `x-876-service-token`
+- S · `sdk/src/shared/account/README.md:109` (lines 109) · `app.876.dev`
+- S · `sdk/src/shared/core/request-context/index.test.ts:175` (lines 175, 224, 262, 267, 268, 269, 270, 271, 272, 273, 274, 275, 276, 277, 278, 279, 289) · `x-876-client-ip`, `x-876-client-ua`, `x-876-device`, `x-876-geo-as-org`, `x-876-geo-asn`, `x-876-geo-city`, `x-876-geo-country`, `x-876-geo-latitude`, `x-876-geo-longitude`, `x-876-geo-postal`, `x-876-geo-region`, `x-876-geo-region-code`, `x-876-geo-timezone`
+- S · `sdk/src/shared/core/service-auth/client.test.ts:26` (lines 26) · `876_sk_…`
+- S · `src/app/api/auth/[...path]/route.test.ts:13` (lines 13, 33, 39, 49, 69) · `876-session`, `x-876-auth-pending`
+- S · `src/app/api/projects/[projectId]/docs/llms.txt/route.test.ts:73` (lines 73, 234, 242) · `projects.876.dev`
+- S · `src/app/api/projects/[projectId]/plan-artifacts/[artifactRef]/versions/[version]/content/route.test.ts:83` (lines 83) · `x-876-service-token`
+- S · `src/app/callback/route.test.ts:47` (lines 47, 69, 92, 119, 132, 148, 151, 153, 164, 226, 293) · `876-session`, `876_sk_…`, `X-876-API-Key`, `x-876-auth-pending`, `x-876-client-ua`, `X-876-Realm`
+- S · `src/components/ui/components/rich-text-editor.test.tsx:212` (lines 212) · `876.dev`
+- S · `src/features/agents/agents-page.fleet.test.tsx:70` (lines 70, 86, 103) · `hz-main`
+- S · `src/features/agents/fleet/group-by-machine.test.ts:30` (lines 30, 41) · `hz-main`
+- S · `src/features/agents/fleet/session-fleet-line.test.tsx:101` (lines 101, 125, 130) · `hz-main`
+- S · `src/features/delivery/lib/load-run-detail.test.tsx:226` (lines 226) · `876-workspace/876`
+- S · `src/features/docs/components/docs-continuous-reader.test.tsx:571` (lines 571) · `api.876.dev`
+- S · `src/features/docs/components/docs-reference.test.tsx:379` (lines 379, 402, 416, 474, 479, 495, 522) · `api.876.dev`, `storybook.876.dev`
+- S · `src/features/docs/components/docs-scroll-context.test.tsx:811` (lines 811, 856, 871) · `api.876.dev`
+- S · `src/features/docs/components/docs-units.test.tsx:425` (lines 425, 426, 457, 482, 588, 613, 645) · `876.dev`, `api.876.dev`
+- S · `src/features/docs/docs-llms-txt.test.ts:257` (lines 257, 271, 275, 283, 287, 288, 292, 300, 320, 326, 338, 353, 363, 364) · `projects.876.dev`
+- S · `src/features/docs/docs-markdown.test.ts:84` (lines 84, 85) · `docs.876.dev`
+- S · `src/features/docs/markdoc/markdoc-renderers.test.tsx:441` (lines 441, 926, 1081, 1110, 1145) · `876.dev`, `api.876.dev`
+- S · `src/features/projects/components/issue-agent-actions.test.tsx:11` (lines 11) · `876-projects.vercel.app`
+- S · `src/lib/__tests__/visibility.test.ts:14` (lines 14, 25, 153) · `876_sk_…`, `X-876-Service-Token`
+- S · `src/lib/auth/callback-session.test.ts:61` (lines 61, 65, 66, 75, 85, 94, 105, 116, 124, 129, 133, 136, 146) · `876-session`
+- S · `src/lib/clients/credential.test.ts:59` (lines 59, 79, 80) · `876_sk_…`, `X-876-API-Key`, `X-876-Realm`

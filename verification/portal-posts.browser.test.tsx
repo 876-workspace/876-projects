@@ -27,7 +27,7 @@ const post = (index: number) => ({
 const reply = (index: number) => ({
   id: `reply-${index}`,
   body: `Project reply ${index}`,
-  authorLabel: 'Raheem',
+  authorLabel: 'Alex',
   ownerLabel: null,
 })
 for (const width of [390, 1280]) {

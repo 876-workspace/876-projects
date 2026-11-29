@@ -9,6 +9,7 @@ import * as workStructure from '../work-structure/index.js'
 import { goalDetails } from '../work-structure/index.js'
 import * as attachments from './attachment-links.service.js'
 import type { ClientGrantRow } from './client-grants.serializers.js'
+import type { PortalScopeInput } from './portal-auth.js'
 import type { PortalActivityQuery, PortalListQuery } from './portal.schemas.js'
 import {
   serializePortalAttachment,
@@ -33,16 +34,31 @@ import {
 export type ServiceResult<T> =
   { data: T; error: null } | { data: null; error: ProjectsError }
 
-export type PortalScope = {
-  organizationId: string
-  tenantId: string
-  projectId: string
-  grant: ClientGrantRow
-  portalUserId: string
+export type PortalScope = PortalScopeInput
+
+function sectionError(
+  scope: PortalScope,
+  flag: keyof Pick<
+    ClientGrantRow,
+    'allowComments' | 'allowDiscussions' | 'allowFiles' | 'allowTime' | 'allowInvoices'
+  >,
+  capability: 'view' | 'comment' | 'view_invoices'
+): ProjectsError | null {
+  const allowed =
+    'contact' in scope
+      ? scope.contact.capabilities.has(capability)
+      : scope.grant[flag]
+  return allowed ? null : getError('projects/portal-forbidden')
 }
 
-function flagError(flag: boolean): ProjectsError | null {
-  return flag ? null : getError('projects/portal-forbidden')
+function authorComment(scope: PortalScope, body: string) {
+  return {
+    authorUserId: scope.portalUserId,
+    body:
+      'contact' in scope
+        ? `**Client contact ${scope.contact.contactId}**\n\n${body}`
+        : body,
+  }
 }
 
 function toHours(minutes: number): number {
@@ -85,7 +101,7 @@ export async function listIssueComments(
   scope: PortalScope,
   issueRef: string
 ): Promise<ServiceResult<PortalComment[]>> {
-  const denied = flagError(scope.grant.allowComments)
+  const denied = sectionError(scope, 'allowComments', 'view')
   if (denied) return { data: null, error: denied }
   const issue = await issues.retrieveVisibleIssue(
     scope.organizationId,
@@ -140,7 +156,7 @@ export async function listGoalComments(
   scope: PortalScope,
   goalId: string
 ): Promise<ServiceResult<PortalGoalComment[]>> {
-  const denied = flagError(scope.grant.allowComments)
+  const denied = sectionError(scope, 'allowComments', 'view')
   if (denied) return { data: null, error: denied }
   const goal = await workStructure.retrieveVisibleGoal(
     scope.organizationId,
@@ -163,7 +179,7 @@ export async function listDiscussions(
   scope: PortalScope,
   query: PortalListQuery
 ): Promise<ServiceResult<{ items: PortalDiscussion[]; hasMore: boolean }>> {
-  const denied = flagError(scope.grant.allowDiscussions)
+  const denied = sectionError(scope, 'allowDiscussions', 'view')
   if (denied) return { data: null, error: denied }
   const result = await discussions.listDiscussions(
     scope.organizationId,
@@ -194,7 +210,7 @@ export async function retrieveDiscussion(
     repliesHasMore: boolean
   }>
 > {
-  const denied = flagError(scope.grant.allowDiscussions)
+  const denied = sectionError(scope, 'allowDiscussions', 'view')
   if (denied) return { data: null, error: denied }
   const result = await discussions.retrieveDiscussion(
     scope.organizationId,
@@ -225,7 +241,7 @@ export async function listAttachments(
   scope: PortalScope,
   query: PortalListQuery
 ): Promise<ServiceResult<{ items: PortalAttachment[]; hasMore: boolean }>> {
-  const denied = flagError(scope.grant.allowFiles)
+  const denied = sectionError(scope, 'allowFiles', 'view')
   if (denied) return { data: null, error: denied }
   const result = await attachments.listAttachmentLinks(
     scope.organizationId,
@@ -340,7 +356,7 @@ export async function listActivity(
 export async function getTimeByGoal(
   scope: PortalScope
 ): Promise<ServiceResult<PortalGoalHours[]>> {
-  const denied = flagError(scope.grant.allowTime)
+  const denied = sectionError(scope, 'allowTime', 'view')
   if (denied) return { data: null, error: denied }
   const entries = await time.listTimeEntries(scope.organizationId, {
     projectId: scope.projectId,
@@ -382,12 +398,16 @@ export async function getTimeByGoal(
 export async function listInvoices(
   scope: PortalScope
 ): Promise<ServiceResult<PortalInvoice[]>> {
-  const denied = flagError(scope.grant.allowInvoices)
+  const denied = sectionError(scope, 'allowInvoices', 'view_invoices')
   if (denied) return { data: null, error: denied }
-  const result = await finance.listBilledInvoices(
-    scope.organizationId,
-    scope.projectId
-  )
+  const result =
+    'contact' in scope
+      ? await finance.listBilledInvoices(
+          scope.organizationId,
+          scope.projectId,
+          scope.contact.billingCustomerId
+        )
+      : await finance.listBilledInvoices(scope.organizationId, scope.projectId)
   if (result.error) return { data: null, error: result.error }
   return {
     data: result.data.map((invoice) => ({
@@ -402,6 +422,7 @@ export async function listInvoices(
 }
 
 function revokedGrantError(scope: PortalScope): ProjectsError | null {
+  if ('contact' in scope) return null
   if (scope.grant.revokedAt !== null)
     return getError('projects/client-grant-not-found')
   if (scope.grant.projectId !== scope.projectId)
@@ -420,7 +441,7 @@ export async function createIssueComment(
 ): Promise<ServiceResult<PortalComment>> {
   const revoked = revokedGrantError(scope)
   if (revoked) return { data: null, error: revoked }
-  const denied = flagError(scope.grant.allowComments)
+  const denied = sectionError(scope, 'allowComments', 'comment')
   if (denied) return { data: null, error: denied }
   const issue = await issues.retrieveVisibleIssue(
     scope.organizationId,
@@ -431,7 +452,7 @@ export async function createIssueComment(
   const created = await comments.create(
     scope.organizationId,
     issue.data.identifier,
-    { body: body.body, authorUserId: scope.portalUserId }
+    authorComment(scope, body.body)
   )
   if (created.error) return { data: null, error: created.error }
   const visibility = await comments.setCommentVisibility(
@@ -461,7 +482,7 @@ export async function createGoalComment(
 ): Promise<ServiceResult<PortalGoalComment>> {
   const revoked = revokedGrantError(scope)
   if (revoked) return { data: null, error: revoked }
-  const denied = flagError(scope.grant.allowComments)
+  const denied = sectionError(scope, 'allowComments', 'comment')
   if (denied) return { data: null, error: denied }
   const goal = await workStructure.retrieveVisibleGoal(
     scope.organizationId,
@@ -472,7 +493,7 @@ export async function createGoalComment(
   const created = await goalDetails.createComment(
     scope.organizationId,
     goal.data.id,
-    { body: body.body, authorUserId: scope.portalUserId }
+    authorComment(scope, body.body)
   )
   if (created.error) return { data: null, error: created.error }
   const visibility = await goalDetails.setGoalCommentVisibility(
@@ -502,7 +523,7 @@ export async function createDiscussionPost(
 ): Promise<ServiceResult<PortalDiscussionPost>> {
   const revoked = revokedGrantError(scope)
   if (revoked) return { data: null, error: revoked }
-  const denied = flagError(scope.grant.allowDiscussions)
+  const denied = sectionError(scope, 'allowDiscussions', 'comment')
   if (denied) return { data: null, error: denied }
   const existing = await discussions.retrieveDiscussion(
     scope.organizationId,
@@ -519,9 +540,8 @@ export async function createDiscussionPost(
     scope.projectId,
     existing.data.id,
     {
-      body: body.body,
+      ...authorComment(scope, body.body),
       ...(body.requestId ? { requestId: body.requestId } : {}),
-      authorUserId: scope.portalUserId,
     }
   )
   if (created.error) return { data: null, error: created.error }
