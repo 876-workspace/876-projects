@@ -116,7 +116,7 @@ describe('MCP delegate tools', () => {
       expect(result.isError).toBeFalsy()
       const content = result.content[0] as { type: 'text'; text: string }
       expect(content.text).toContain(
-        'Started claude-sonnet (claude-sonnet, default) on Brief PRJ-B1 as task agex_child_456.'
+        'Started claude-sonnet (claude-sonnet) on Brief PRJ-B1 as task agex_child_456.'
       )
       expect(content.text).toContain('You will get a notice when it finishes')
 
@@ -135,6 +135,86 @@ describe('MCP delegate tools', () => {
       )
     } finally {
     }
+  })
+
+  it('sends a profile with an effort and reports the route the daemon launched (PROJ-230)', async () => {
+    const { client: operator } = createClient()
+    process.env.PROJECTS_CALLER_EXECUTION_ID = 'agex_parent_123'
+    const create = vi
+      .spyOn(operator.delivery.delegations, 'create')
+      .mockResolvedValue({
+        data: {
+          taskId: 'agex_child_eff',
+          executionId: 'agex_child_eff',
+          briefId: 'brief_eff',
+          runId: 'run_123',
+          status: 'queued',
+          workState: 'none',
+          hasPendingQuestion: false,
+        },
+        error: null,
+      } as never)
+    vi.spyOn(operator.delivery.briefs, 'retrieve').mockResolvedValue({
+      data: { id: 'brief_eff', key: 'PRJ-EFF', title: 'Effort' },
+      error: null,
+    } as never)
+    daemonCallMock.mockImplementation(async (method: string) => {
+      if (method === 'delegation.start')
+        return {
+          ok: true,
+          executionId: 'agex_child_eff',
+          profile: 'claude2-sonnet',
+          harness: 'claude',
+          model: 'claude-sonnet-5-5',
+          effort: 'high',
+          state: 'running',
+          warnings: [],
+        }
+      throw new Error(`Unexpected daemon method: ${method}`)
+    })
+    vi.spyOn(operator.delivery.executions, 'retrieve').mockResolvedValue({
+      data: { status: 'running' },
+      error: null,
+    } as never)
+    const { registry } = buildProjectsMcpServerWithRegistry(
+      {
+        ...config,
+        principal: {
+          role: 'orchestrator',
+          grant: {
+            executionId: 'agex_parent_123',
+            runId: 'run_123',
+            issueIds: [],
+          },
+          capabilities: null,
+          expiresAt: 9999999999,
+        },
+      },
+      operator,
+      undefined,
+      { getDaemonClient: async () => mockDaemon }
+    )
+
+    const result = await callOperation(registry, 'delegate.start', {
+      task: 'Work at high effort.',
+      target: { profile: 'claude2-sonnet', effort: 'high' },
+    })
+
+    expect(result.isError).toBeFalsy()
+    expect(create.mock.calls[0]![1]).toMatchObject({
+      target: { profile: 'claude2-sonnet', effort: 'high' },
+    })
+    const content = result.content[0] as { type: 'text'; text: string }
+    expect(content.text).toContain(
+      'Started claude2-sonnet (claude, claude-sonnet-5-5, high) on Brief PRJ-EFF'
+    )
+    expect(content.text).not.toContain('default')
+  })
+
+  it('reports an effort the profile cannot take as a model error, not a silent drop (PROJ-230)', () => {
+    expect(mapDaemonPreflightCode('effort-unsupported')).toBe(
+      'projects/invalid-model'
+    )
   })
 
   it('forwards allowOpenDecisions: true to delegations.create when set on delegate.start', async () => {

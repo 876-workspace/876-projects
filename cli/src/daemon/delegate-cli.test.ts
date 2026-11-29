@@ -606,6 +606,106 @@ describe('eight76 delegate CLI', () => {
     expect(fakeApi.projects.delivery.delegations.create).not.toHaveBeenCalled()
   })
 
+  it('refuses --effort for a profile whose harness cannot take one (PROJ-230)', async () => {
+    process.env.PROJECTS_EXECUTION_ID = 'agex_parent_root'
+    await writeProfilesConfig(env, {
+      profiles: { editor: { harness: 'cursor', model: 'auto' } },
+    })
+    const out = collector()
+    expect(
+      await runCli(
+        [
+          'delegate',
+          '--task',
+          'Effort task',
+          '--profile',
+          'editor',
+          '--effort',
+          'high',
+        ],
+        env,
+        out
+      )
+    ).toBe(1)
+    expect(out.lines.join('\n')).toContain(
+      'Error [projects/invalid-model]: Effort "high" was requested for editor, but cursor does not support effort selection.'
+    )
+    expect(fakeApi.projects.delivery.delegations.create).not.toHaveBeenCalled()
+  })
+
+  it('sends --effort with --profile and prints the effective route (PROJ-230)', async () => {
+    process.env.PROJECTS_EXECUTION_ID = 'agex_parent_root'
+    const binDir = join(tempHome, 'bin')
+    await mkdir(binDir, { recursive: true })
+    await writeFile(join(binDir, 'claude'), '#!/bin/sh\necho "claude 1.0.0"\n')
+    await chmod(join(binDir, 'claude'), 0o755)
+    env = { ...env, pathDirs: [binDir, '/usr/bin'] }
+    await writeProfilesConfig(env, {
+      profiles: {
+        'claude2-sonnet': {
+          harness: 'claude',
+          model: 'claude-sonnet-5-5',
+          effort: 'medium',
+        },
+      },
+    })
+    fakeApi.projects.delivery.delegations.create.mockResolvedValueOnce({
+      data: {
+        taskId: 'agex_child_eff',
+        executionId: 'agex_child_eff',
+        briefId: 'brief_eff',
+        runId: 'run_cli',
+        status: 'queued',
+        workState: 'none',
+        hasPendingQuestion: false,
+      },
+      error: null,
+    })
+    fakeApi.projects.delivery.briefs.retrieve.mockResolvedValueOnce({
+      data: { id: 'brief_eff', key: 'PRJ-EFF', title: 'Effort brief' },
+      error: null,
+    })
+    fakeClient.call.mockResolvedValueOnce({
+      ok: true,
+      executionId: 'agex_child_eff',
+      profile: 'claude2-sonnet',
+      harness: 'claude',
+      model: 'claude-sonnet-5-5',
+      effort: 'high',
+      state: 'running',
+      warnings: [],
+    })
+
+    const out = collector()
+    const code = await runCli(
+      [
+        'delegate',
+        '--task',
+        'Effort task',
+        '--profile',
+        'claude2-sonnet',
+        '--effort',
+        'high',
+      ],
+      env,
+      out
+    )
+    expect(code).toBe(0)
+    expect(
+      fakeApi.projects.delivery.delegations.create.mock.calls[0]![1]
+    ).toMatchObject({
+      target: {
+        profile: 'claude2-sonnet',
+        harness: 'claude',
+        model: 'claude-sonnet-5-5',
+        effort: 'high',
+      },
+    })
+    expect(out.lines.join('\n')).toContain(
+      'Started claude2-sonnet (claude, claude-sonnet-5-5, high) on Brief PRJ-EFF'
+    )
+  })
+
   it('forwards --worktree to delegation.start', async () => {
     process.env.PROJECTS_EXECUTION_ID = 'agex_parent_root'
     fakeApi.projects.delivery.delegations.create.mockResolvedValueOnce({

@@ -286,6 +286,47 @@ describe('commandRun', () => {
     ])
   })
 
+  it('sends --effort with --profile and prints the route the daemon launched (PROJ-230)', async () => {
+    const { run, create, lines } = setup({
+      started: {
+        ok: true,
+        executionId: 'exe_child',
+        profile: 'codex1',
+        harness: 'codex',
+        model: 'gpt-5',
+        effort: 'low',
+        state: 'running',
+        warnings: [],
+      },
+    })
+    expect(
+      await run('codex1', '--effort', 'low', '--name', 'p3', '--', 'Do it')
+    ).toBe(0)
+    expect(create).toHaveBeenCalledWith(
+      'org_1',
+      expect.objectContaining({
+        target: { profile: 'codex1', effort: 'low' },
+      }),
+      expect.anything()
+    )
+    expect(lines[0]).toBe(
+      'p3: started as exe_child on profile codex1 (codex, gpt-5, low). You will get a notice when it ends.'
+    )
+  })
+
+  it('refuses --effort for a profile whose harness cannot take one, before creating anything (PROJ-230)', async () => {
+    const { run, create, lines } = setup({
+      profiles: { editor: { harness: 'cursor', model: 'auto' } },
+    })
+    expect(
+      await run('editor', '--effort', 'high', '--name', 'p3', '--', 'Do it')
+    ).toBe(1)
+    expect(create).not.toHaveBeenCalled()
+    expect(lines.join('\n')).toContain(
+      'Effort "high" was requested for editor, but cursor does not support effort selection.'
+    )
+  })
+
   it('prints preflight warnings returned by delegation.start', async () => {
     const { run, lines } = setup({
       started: {

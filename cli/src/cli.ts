@@ -50,6 +50,7 @@ import {
 import {
   DELEGATION_START_TIMEOUT_MS,
   ensureDaemon,
+  formatLaunchRoute,
 } from '@876/projects/agent-daemon'
 import {
   isProjectsApiUnavailable,
@@ -1194,11 +1195,14 @@ async function commandDelegateInner(
   if (!json && startResult.warnings?.length) {
     for (const warning of startResult.warnings) out.log(warning)
   }
-  const hName = created.harness ?? target?.harness ?? pName
-  const mName = created.model ?? target?.model ?? 'default'
+  const route = formatLaunchRoute({
+    harness: startResult.harness ?? created.harness ?? target?.harness ?? pName,
+    model: startResult.model ?? created.model ?? target?.model,
+    effort: startResult.effort ?? target?.effort,
+  })
   const summary =
     startResult.state === 'running'
-      ? `Started ${pName} (${hName}, ${mName}) on Brief ${briefKey} as task ${created.taskId}. You will get a notice when it finishes; check projects_read resource delegation before reporting its state.`
+      ? `Started ${pName} (${route}) on Brief ${briefKey} as task ${created.taskId}. You will get a notice when it finishes; check projects_read resource delegation before reporting its state.`
       : `Queued task ${created.taskId} on Brief ${briefKey}: ${startResult.queuedReason ?? 'waiting for admission'}. It starts automatically; you will get a notice.`
 
   const quota = await readQuota()

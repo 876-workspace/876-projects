@@ -285,7 +285,8 @@ export class ProfileResolutionError extends Error {
     public readonly code:
       | 'profile-not-found'
       | 'no-healthy-route'
-      | 'route-unavailable',
+      | 'route-unavailable'
+      | 'effort-unsupported',
     message: string,
     public readonly details: Record<string, unknown> = {}
   ) {
@@ -328,10 +329,55 @@ export interface ResolvedProfileResult {
   candidates: Array<{ name: string; profile: LaunchProfileEntry }>
 }
 
+/** Whether the harness can be given a reasoning effort on its command line. */
+export function harnessSupportsEffort(harness: string): boolean {
+  const launch = Object.hasOwn(HARNESS_LAUNCH_PROFILES, harness)
+    ? HARNESS_LAUNCH_PROFILES[harness as HarnessId]
+    : undefined
+  return Boolean(
+    launch?.effortFlags[0] ||
+    launch?.configEffortFlags[0] ||
+    harness === 'opencode'
+  )
+}
+
+/**
+ * An explicit effort overrides the route's own effort for this launch. A
+ * harness that cannot take an effort refuses it instead of dropping it.
+ */
+export function withRequestedEffort(
+  profileName: string,
+  profile: LaunchProfileEntry,
+  effort: string | undefined
+): LaunchProfileEntry {
+  if (!effort || effort === profile.effort) return profile
+  const unsupported =
+    profile.runtime === 't3'
+      ? 'the T3 runtime does not pass an effort'
+      : harnessSupportsEffort(profile.harness)
+        ? null
+        : `${profile.harness} does not support effort selection`
+  if (unsupported)
+    throw new ProfileResolutionError(
+      'effort-unsupported',
+      `Effort "${effort}" was requested for ${profileName}, but ${unsupported}. Choose a profile that already runs at that effort, or omit effort.`,
+      { profile: profileName, harness: profile.harness, effort }
+    )
+  return { ...profile, effort }
+}
+
 export function resolveLaunchProfile(
   input: ResolveLaunchProfileInput
 ): ResolvedProfileResult {
-  const resolved = resolveRoute(input)
+  const route = resolveRoute(input)
+  const resolved = {
+    ...route,
+    profile: withRequestedEffort(
+      route.profileName,
+      route.profile,
+      input.target?.effort
+    ),
+  }
   const explicit = Boolean(input.target?.profile || input.target?.harness || input.target?.model)
   const roleNames = [...new Set([
     ...(input.role ? input.profilesByRole?.[input.role] ?? [] : []),
@@ -348,9 +394,13 @@ export function resolveLaunchProfile(
           harnessKey: profile.harness, modelKey: profile.model, rawModel: profile.model,
           modelFamily: input.modelFamilies?.[profile.model] ?? null,
         }, input.rules, input.briefSize ?? null).ok)
-        return profile && allowed && name !== resolved.profileName
-          ? [{ name, profile }]
-          : []
+        if (!profile || !allowed || name === resolved.profileName) return []
+        // A requested effort holds for every fallback; skip routes that cannot take it.
+        const effort = input.target?.effort
+        if (!effort) return [{ name, profile }]
+        if (profile.runtime === 't3' || !harnessSupportsEffort(profile.harness))
+          return []
+        return [{ name, profile: { ...profile, effort } }]
       })
   return {
     ...resolved,
