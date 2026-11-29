@@ -271,7 +271,6 @@ export async function commandDaemon(
           running: commit,
           ...(await readInstalledTools(toolsRepo)),
           refresh: localTools,
-          repo: toolsRepo,
         })
         if (json)
           out.log(

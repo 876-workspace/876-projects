@@ -25,6 +25,7 @@ test('a manual build writes commit and time, clearing an older failure', () => {
     catalogSyncedSha: null,
     builtSha: 'a'.repeat(40),
     at: 5,
+    buildCompletedAt: 5,
     result: 'ok',
     error: null,
     failedSha: null,
@@ -46,5 +47,6 @@ test('a manual build writes commit and time, clearing an older failure', () => {
   assert.equal(next.builtSha, 'b')
   assert.equal(next.error, null)
   assert.equal(next.failedSha, null)
+  assert.equal(next.buildCompletedAt, 9)
   assert.equal(next.knowledgeSyncedSha, 'k')
 })
