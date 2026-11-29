@@ -192,3 +192,71 @@ describe('Engine finalize changes outbox operation', () => {
     expect(changesCalls).toHaveLength(0)
   })
 })
+
+describe('Engine finalize for a worker that did no work (PROJ-226)', () => {
+  it('fails a tapped agy worker that left no trace and reports its output tail', async () => {
+    const { mkdtemp, mkdir, writeFile, rm } = await import('node:fs/promises')
+    const { tmpdir } = await import('node:os')
+    const { join } = await import('node:path')
+    const dir = await mkdtemp(join(tmpdir(), 'proj226-'))
+    try {
+      await mkdir(join(dir, 'runs'), { recursive: true })
+      await writeFile(
+        join(dir, 'runs', 'agex_1.log'),
+        'root agent idle; waiting for 3 background task(s) to finish\n'
+      )
+      vi.mocked(changesSince).mockResolvedValueOnce({
+        paths: [],
+        diffStat: '',
+      })
+      vi.mocked(remoteUrl).mockResolvedValueOnce(null)
+      const { engine, enqueue } = createDummyEngine({})
+      ;(
+        engine as unknown as { options: { paths: { runs: string } } }
+      ).options.paths.runs = join(dir, 'runs')
+      const entry = baseEntry({
+        managed: true,
+        spawnedAt: 1000,
+        exit: {
+          code: 0,
+          signal: null,
+          known: true,
+          at: 1000 + 16 * 60_000,
+          cause: 'exit',
+          detail: null,
+        },
+        launch: {
+          command: ['agy', '--print', 'work'],
+          harness: 'agy',
+          profile: 'agy1-sonnet',
+          tap: {
+            harness: 'agy',
+            organizationId: 'org_1',
+            projectId: 'prj_1',
+            level: 'tool-metadata',
+          },
+        } as unknown as Entry['launch'],
+      })
+      ;(
+        engine as unknown as { state: { entries: Record<string, Entry> } }
+      ).state.entries[entry.id] = entry
+
+      await (
+        engine as unknown as { finalize: (e: Entry) => Promise<void> }
+      ).finalize(entry)
+
+      const reportCall = enqueue.mock.calls.find(
+        ([, , op]) => (op as { kind: string }).kind === 'report'
+      )
+      expect(reportCall).toBeDefined()
+      const body = (reportCall![2] as { body: Record<string, string> }).body
+      expect(body).toMatchObject({ status: 'final', result: 'failed' })
+      expect(body.title).toContain('did no work')
+      expect(body.bodyMarkdown).toContain(
+        'root agent idle; waiting for 3 background task(s) to finish'
+      )
+    } finally {
+      await rm(dir, { recursive: true, force: true })
+    }
+  })
+})

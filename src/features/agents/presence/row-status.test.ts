@@ -82,12 +82,7 @@ describe('rowStatus', () => {
       'done-no-report',
       'Done',
     ],
-    [
-      'completed, no work',
-      { outcome: 'completed', ...short },
-      'quiet',
-      'Done',
-    ],
+    ['completed, no work', { outcome: 'completed', ...short }, 'quiet', 'Done'],
     [
       'handed off',
       { outcome: 'handed_off', report: { title: 'r', status: 'partial' } },
@@ -356,6 +351,7 @@ describe('face reasons (PROJ-214)', () => {
     ['timed-out', 'cancelled'],
     ['auth', 'never started'],
     ['startup-timeout', 'never started'],
+    ['no-work', 'never started'],
   ] as const)('%s reads as "%s"', (reason, face) => {
     const s = rowStatus(
       exec({ outcome: 'failed', ...work, endReason: { reason, detail: 'x' } }),

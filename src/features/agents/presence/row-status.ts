@@ -245,8 +245,7 @@ function endedStatus(execution: PresenceExecution, now: number): RowStatus {
         : 'Ended before doing any work.',
       'Start it again if the work is still needed.'
     )
-  if (report && report.status === 'final')
-    return status('done', 'Done', 'good')
+  if (report && report.status === 'final') return status('done', 'Done', 'good')
   if (reason === 'lost')
     return stopped(
       'attention',
@@ -322,6 +321,7 @@ export function faceReasonOf(
       return 'cancelled'
     case 'auth':
     case 'startup-timeout':
+    case 'no-work':
       return 'never started'
     case 'oom':
       return launchFailed ? 'never started' : 'oom-killed'
