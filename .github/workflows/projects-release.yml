@@ -1,0 +1,57 @@
+name: Projects release
+# A release tag on main stages and builds the Community release from that tag
+# alone (no 876 monorepo, no private provider) and keeps the SDK packed from
+# the same tag. The private provider is added only on the operator's host.
+on:
+  push:
+    tags:
+      - 'v*'
+  pull_request:
+    paths:
+      - 'scripts/release/**'
+      - '.github/workflows/projects-release.yml'
+permissions:
+  contents: read
+jobs:
+  scripts:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node --test scripts/release/release-lib.test.mjs
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: scripts
+    runs-on: ubuntu-latest
+    concurrency:
+      group: projects-release
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Stage the tag
+        run: |
+          node scripts/release/stage.mjs --source . --branch origin/main \
+            --tag "${GITHUB_REF_NAME}" --repository "${GITHUB_REPOSITORY}" --out "${RUNNER_TEMP}/releases"
+          echo "RELEASE_DIR=$(ls -d "${RUNNER_TEMP}"/releases/*)" >> "$GITHUB_ENV"
+      - name: Build serially from the staged tree
+        working-directory: ${{ env.RELEASE_DIR }}
+        env:
+          NODE_OPTIONS: --max-old-space-size=6144
+          CI: '1'
+        run: node scripts/release/build.mjs
+      - uses: actions/upload-artifact@v4
+        with:
+          name: projects-${{ github.ref_name }}
+          path: |
+            ${{ env.RELEASE_DIR }}/.release/release.json
+            ${{ env.RELEASE_DIR }}/.release/build.json
+            ${{ env.RELEASE_DIR }}/.release/artifacts/*.tgz
+          if-no-files-found: error

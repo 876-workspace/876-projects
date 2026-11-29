@@ -1,0 +1,105 @@
+/* ─────────────────────────────────────────────────────────────────────────
+   Shared list surface (ProjectsTableCard): one card holding an optional
+   title row, an optional toolbar, the table, and a quiet footer. Cell
+   padding (10px) plus content padding (12px) lands row text on the card's
+   22px title inset, so headers, rows, and title share one left edge.
+   ───────────────────────────────────────────────────────────────────────── */
+@layer components {
+  .projects-table-card {
+    min-width: 0;
+    border: 1px solid var(--projects-border);
+    border-radius: var(--projects-radius-card);
+    background: var(--projects-card);
+    box-shadow: var(--projects-shadow-card);
+  }
+
+  .projects-table-card-header {
+    display: flex;
+    min-width: 0;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 12px;
+    padding: var(--projects-card-padding) var(--projects-card-padding) 10px;
+  }
+
+  .projects-table-card-toolbar,
+  .projects-table-card-filters {
+    min-width: 0;
+    padding: 0 var(--projects-card-padding) 12px;
+  }
+
+  .projects-table-card-header + .projects-table-card-content,
+  .projects-table-card-toolbar + .projects-table-card-content,
+  .projects-table-card-filters + .projects-table-card-content {
+    padding-top: 0;
+  }
+
+  .projects-table-card-content {
+    min-width: 0;
+    overflow-x: auto;
+    padding: 10px 12px 12px;
+  }
+
+  .projects-table-card-footer {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 4px var(--projects-card-padding) 16px;
+    color: var(--projects-fg-subtle);
+    font-size: var(--projects-text-micro);
+  }
+
+  .projects-table tr[data-last-viewed='true'] td {
+    animation: projects-returned-row 1800ms ease-out;
+  }
+
+  @keyframes projects-returned-row {
+    from {
+      background-color: var(--projects-accent-soft);
+    }
+    to {
+      background-color: transparent;
+    }
+  }
+
+  /* Phone list rows: the table collapses to stacked records. */
+  .projects-list-rows {
+    display: flex;
+    min-width: 0;
+    flex-direction: column;
+  }
+
+  .projects-list-row {
+    display: flex;
+    min-width: 0;
+    align-items: center;
+    gap: 12px;
+    min-height: var(--projects-list-row);
+    padding: 10px;
+    border-bottom: 1px solid var(--projects-divider);
+    border-radius: 0;
+  }
+
+  .projects-list-row:last-child {
+    border-bottom-color: transparent;
+  }
+
+  .projects-list-row:is(a):active {
+    border-radius: var(--projects-radius-tile);
+    background: var(--projects-surface);
+  }
+
+  @media (max-width: 39.99rem) {
+    .projects-table-card-content {
+      padding: 4px 0;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .projects-table tr[data-last-viewed='true'] td {
+      animation: none;
+    }
+  }
+}

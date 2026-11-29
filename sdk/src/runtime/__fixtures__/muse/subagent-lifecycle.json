@@ -1,0 +1,84 @@
+[
+  {
+    "schema_version": 1,
+    "id": "a7d29177-3708-57a2-8b04-8ff5cb3e7b25",
+    "stream": {
+      "kind": "session",
+      "id": "01a13c80-bdd4-7b73-b8f0-a86aa88d6e20"
+    },
+    "sequence": 34457,
+    "recorded_at": 1792031747022024,
+    "record_type": "event",
+    "durability": "durable",
+    "causation_id": null,
+    "payload_type": "subagent.control.spawn_accepted",
+    "payload_schema_version": 4,
+    "payload": {
+      "kind": "subagent_control",
+      "record": {
+        "agent_path": "main/projects-tracker/1",
+        "command_id": "lv2-704-steps-001",
+        "depth": 1,
+        "kind": "spawn_accepted",
+        "parent_run_id": "01a13d16-87aa-7190-96b6-313d53f0b097",
+        "parent_session_id": "01a13c80-bdd4-7b73-b8f0-a86aa88d6e20",
+        "role": "projects-tracker",
+        "subagent_id": "01a13d6a-6bc8-7dc0-85bb-28ba42fa84e2",
+        "task_id": "01a13d6a-6bb9-7c80-b999-d2393aa06242",
+        "task_stream": "task/01a13d6a-6bb9-7c80-b999-d2393aa06242"
+      }
+    }
+  },
+  {
+    "schema_version": 1,
+    "id": "01a13d6a-6c4e-7850-b91b-47f17a2a0ad2",
+    "stream": {
+      "kind": "session",
+      "id": "01a13c80-bdd4-7b73-b8f0-a86aa88d6e20"
+    },
+    "sequence": 34467,
+    "recorded_at": 1792031747150380,
+    "record_type": "event",
+    "durability": "durable",
+    "causation_id": null,
+    "payload_type": "subagent.control.status_updated",
+    "payload_schema_version": 1,
+    "payload": {
+      "kind": "subagent_control",
+      "record": {
+        "control_status": "running",
+        "kind": "status_updated",
+        "subagent_id": "01a13d6a-6bc8-7dc0-85bb-28ba42fa84e2"
+      }
+    }
+  },
+  {
+    "schema_version": 1,
+    "id": "01a13d6a-b20c-71f1-9848-758c97ca9a75",
+    "stream": {
+      "kind": "session",
+      "id": "01a13c80-bdd4-7b73-b8f0-a86aa88d6e20"
+    },
+    "sequence": 34507,
+    "recorded_at": 1792031765004984,
+    "record_type": "event",
+    "durability": "durable",
+    "causation_id": null,
+    "payload_type": "subagent.control.result_ready",
+    "payload_schema_version": 2,
+    "payload": {
+      "kind": "subagent_control",
+      "record": {
+        "error_kind": null,
+        "final_message_chars": 445,
+        "kind": "result_ready",
+        "result_channel": "final_text",
+        "result_not_quiescent_rejections": 0,
+        "result_report_nudges": 0,
+        "result_report_outcome": "reported",
+        "result_validation_rejections": 0,
+        "subagent_id": "01a13d6a-6bc8-7dc0-85bb-28ba42fa84e2"
+      }
+    }
+  }
+]

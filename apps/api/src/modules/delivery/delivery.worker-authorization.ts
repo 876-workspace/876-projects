@@ -1,0 +1,1198 @@
+import {
+  isPathWithinBriefScope,
+  ROLE_CAPABILITIES,
+  type AgentCapability,
+} from '@876/projects/agent-authority'
+import {
+  delegationTokenOwnedByParent,
+  verifyDelegationToken,
+} from './delivery.delegation-service.js'
+import {
+  hasBriefAttemptByOtherExecution,
+  hasBriefAttemptInRun,
+  hasLiveProcess,
+  retrieveExecution,
+  retrieveCheck,
+  listRunAssignedIssueIds,
+} from './delivery.execution-service.js'
+import { retrieveSession } from '../harness-sessions/index.js'
+import { listRunTasks } from '../run-tasks/index.js'
+import { retrieve as retrieveIssue } from '../issues/index.js'
+import { retrieve as retrieveProject } from '../projects/index.js'
+import { evaluateLauncherProjectCeiling } from '../software/project-access.js'
+import * as tenants from '../tenants/index.js'
+import {
+  findTermProjectId,
+  isKnowledgeRebindInProject,
+  isKnowledgeSourceInProject,
+  isKnowledgeSyncInProject,
+  isKnowledgeUpsertInProject,
+  isRepositoryInProject,
+} from '../glossary/index.js'
+import {
+  phaseIsInProject,
+  retrieveBrief,
+  retrieveStep,
+} from './delivery.plan-service.js'
+import {
+  listReportsByExecution,
+  retrieveExecutionReport,
+} from './delivery.report-service.js'
+import { retrieveAccessRequest } from './delivery.access-service.js'
+import { retrieveDaemonCommand } from './delivery.commands-service.js'
+import type { DelegationTokenClaims } from '@876/projects/contracts'
+
+type WorkerRequest = {
+  organizationId: string
+  token: string
+  method: string
+  route: string
+  params: Record<string, unknown>
+  query?: Record<string, unknown>
+  body: Record<string, unknown>
+  onAuthorized?: (executionId: string, claims: DelegationTokenClaims) => void
+  onDenied?: (claims: DelegationTokenClaims) => void
+}
+
+async function canReadIssue(
+  organizationId: string,
+  grant: DelegationTokenClaims,
+  issueRef: string
+): Promise<boolean> {
+  const target = await retrieveIssue(organizationId, issueRef)
+  if (target.error || target.data.projectId !== grant.projectId) return false
+  if (grant.readIssueIds?.includes(target.data.id)) return true
+  let issueIds = grant.issueIds
+  const assigned = await listRunAssignedIssueIds(organizationId, grant.runId)
+  if (assigned.error) return false
+  issueIds = [...new Set([...issueIds, ...assigned.data])]
+  const seen = new Set<string>()
+  let current = target.data
+  while (current.parentIssueId && !seen.has(current.id)) {
+    seen.add(current.id)
+    if (issueIds.includes(current.parentIssueId)) return true
+    const parent = await retrieveIssue(organizationId, current.parentIssueId)
+    if (parent.error || parent.data.projectId !== grant.projectId) break
+    current = parent.data
+  }
+  for (const assignedId of issueIds) {
+    const assigned = await retrieveIssue(organizationId, assignedId)
+    if (assigned.error || assigned.data.projectId !== grant.projectId) continue
+    if (target.data.id === assigned.data.id) return true
+    if (
+      assigned.data.parentIssueId &&
+      target.data.parentIssueId === assigned.data.parentIssueId
+    )
+      return true
+    const seen = new Set<string>([assigned.data.id])
+    let parentId = assigned.data.parentIssueId
+    while (parentId && !seen.has(parentId)) {
+      seen.add(parentId)
+      const parent = await retrieveIssue(organizationId, parentId)
+      if (parent.error || parent.data.projectId !== grant.projectId) break
+      if (parent.data.id === target.data.id) return true
+      parentId = parent.data.parentIssueId
+    }
+  }
+  return false
+}
+
+async function canWriteIssue(
+  organizationId: string,
+  grant: DelegationTokenClaims,
+  issueRef: string
+): Promise<boolean> {
+  const seen = new Set<string>()
+  let ref: string | null = issueRef
+  while (ref && !seen.has(ref)) {
+    seen.add(ref)
+    const issue = await retrieveIssue(organizationId, ref)
+    if (issue.error || issue.data.projectId !== grant.projectId) return false
+    if (grant.issueIds.includes(issue.data.id)) return true
+    if (grant.scopeRole !== 'orchestrator') return false
+    ref = issue.data.parentIssueId
+  }
+  return false
+}
+
+function resolveDelegatedScope(
+  organizationId: string,
+  grant: DelegationTokenClaims
+) {
+  return {
+    canReadIssue: (issueRef: string) =>
+      canReadIssue(organizationId, grant, issueRef),
+    canWriteIssue: (issueRef: string) =>
+      canWriteIssue(organizationId, grant, issueRef),
+    orchestrator: grant.scopeRole === 'orchestrator',
+  }
+}
+
+async function matchesGrantedProject(
+  organizationId: string,
+  grant: DelegationTokenClaims,
+  projectRef: unknown
+): Promise<boolean> {
+  if (typeof projectRef !== 'string' || !projectRef) return false
+  if (projectRef === grant.projectId) return true
+  const project = await retrieveProject(organizationId, projectRef)
+  return !project.error && project.data.id === grant.projectId
+}
+
+/** Exact route allowlist. Operator routes remain denied even when MCP policy is bypassed. */
+export async function authorizeWorkerRequest(
+  input: WorkerRequest
+): Promise<boolean> {
+  const verified = await verifyDelegationToken(
+    input.organizationId,
+    input.token
+  )
+  if (verified.error) return false
+  const permitted = await authorizeGrantedWorkerRequest(input, verified.data)
+  if (permitted) input.onAuthorized?.(verified.data.executionId, verified.data)
+  else input.onDenied?.(verified.data)
+  return permitted
+}
+
+async function authorizeGrantedWorkerRequest(
+  input: WorkerRequest,
+  grant: DelegationTokenClaims
+): Promise<boolean> {
+  if (
+    input.body.createdByUserId != null ||
+    (input.body.createdByExecutionId != null &&
+      input.body.createdByExecutionId !== grant.executionId)
+  )
+    return false
+  // Live launcher ceiling: agents inherit the authority of the person or Run
+  // that launched them, never more. If the launching person loses project
+  // access or is demoted to viewer, live worker credentials immediately lose
+  // the corresponding read/write access on the project.
+  if (grant.launchedByUserId) {
+    const tenant = await tenants.resolveTenant(input.organizationId)
+    if (!tenant) return false
+    const access =
+      input.method === 'GET' || input.method === 'HEAD' ? 'read' : 'write'
+    const ceiling = await evaluateLauncherProjectCeiling(
+      input.organizationId,
+      tenant.id,
+      grant.projectId,
+      { userId: grant.launchedByUserId },
+      access
+    )
+    if (!ceiling.allowed) return false
+  }
+  const scope = resolveDelegatedScope(input.organizationId, grant)
+  const orchestrator = scope.orchestrator
+  const capabilities = new Set(
+    grant.capabilities ??
+      ROLE_CAPABILITIES[orchestrator ? 'orchestrator' : 'worker']
+  )
+  const allowed = (capability: AgentCapability) => capabilities.has(capability)
+  const allowedIssueWrite = async (
+    issueRef: string,
+    capability: AgentCapability
+  ) => {
+    if (allowed(capability) && (await scope.canWriteIssue(issueRef)))
+      return true
+    const issue = await retrieveIssue(input.organizationId, issueRef)
+    return (
+      !issue.error &&
+      issue.data.projectId === grant.projectId &&
+      (grant.extraIssueGrants ?? []).some(
+        (entry) =>
+          entry.issueId === issue.data.id && entry.capability === capability
+      )
+    )
+  }
+  const allowedIssueRead = async (issueRef: string) => {
+    if (allowed('issue.read') && (await scope.canReadIssue(issueRef)))
+      return true
+    const issue = await retrieveIssue(input.organizationId, issueRef)
+    return (
+      !issue.error &&
+      issue.data.projectId === grant.projectId &&
+      (grant.readIssueIds ?? []).includes(issue.data.id)
+    )
+  }
+  const route = `${input.method} ${input.route}`
+  if (
+    [
+      'POST /delivery/operation-locks/acquire',
+      'POST /delivery/operation-locks/renew',
+      'POST /delivery/operation-locks/release',
+    ].includes(route)
+  )
+    return (
+      allowed('execution.self.write') &&
+      input.body.holderExecutionId === grant.executionId
+    )
+  if (route === 'POST /delivery/daemon/commands')
+    return (
+      allowed('execution.self.write') &&
+      input.body.kind === 'heavy_job' &&
+      input.body.requestedByExecutionId === grant.executionId
+    )
+  if (route === 'GET /delivery/daemon/commands/:commandId') {
+    if (
+      !(allowed('execution.self.read') || allowed('run.read')) ||
+      typeof input.params.commandId !== 'string'
+    )
+      return false
+    const command = await retrieveDaemonCommand(
+      input.organizationId,
+      input.params.commandId
+    )
+    return (
+      !command.error &&
+      command.data.requestedByExecutionId === grant.executionId
+    )
+  }
+  if (route === 'POST /delivery/executions/:executionId/access-requests')
+    return (
+      typeof grant.tokenId === 'string' &&
+      input.params.executionId === grant.executionId
+    )
+  if (
+    [
+      'GET /delivery/access-requests/:requestId',
+      'POST /delivery/access-requests/:requestId/decision',
+    ].includes(route)
+  ) {
+    if (typeof input.params.requestId !== 'string') return false
+    const request = await retrieveAccessRequest(
+      input.organizationId,
+      input.params.requestId
+    )
+    if (request.error) return false
+    if (input.method === 'GET')
+      return (
+        request.data.executionId === grant.executionId ||
+        request.data.parentExecutionId === grant.executionId
+      )
+    if (
+      !orchestrator ||
+      !allowed('execution.delegate') ||
+      request.data.parentExecutionId !== grant.executionId ||
+      input.body.parentExecutionId !== grant.executionId
+    )
+      return false
+    if (input.body.approve === false) return true
+    const cap = request.data.capability as AgentCapability
+    if (!allowed(cap)) return false
+    if (request.data.access === 'read')
+      return scope.canReadIssue(request.data.issueId)
+    if (request.data.access === 'capability')
+      return scope.canWriteIssue(request.data.issueId)
+    return (
+      allowed('issue.read') &&
+      (await scope.canReadIssue(request.data.issueId)) &&
+      scope.canWriteIssue(request.data.issueId)
+    )
+  }
+  if (route === 'GET /delivery/agent-sessions/:sessionId') {
+    if (
+      !allowed('execution.self.read') ||
+      typeof input.params.sessionId !== 'string'
+    )
+      return false
+    if (input.params.sessionId === grant.executionId) return true
+    const target = await retrieveExecution(
+      input.organizationId,
+      input.params.sessionId
+    )
+    return !target.error && target.data.runId === grant.runId
+  }
+  if (
+    route === 'POST /delivery/agent-sessions/:sessionId/update' ||
+    route === 'POST /delivery/agent-sessions/:sessionId/end'
+  ) {
+    if (
+      !allowed('execution.self.write') ||
+      typeof input.params.sessionId !== 'string'
+    )
+      return false
+    if (input.params.sessionId === grant.executionId) return true
+    // A parent may update or end its own direct child once no process of the
+    // child is running: in-process sub-agents (Claude's Agent tool) have no
+    // process of their own, so their parent's hook ends them (PROJ-218).
+    const child = await retrieveExecution(
+      input.organizationId,
+      input.params.sessionId
+    )
+    return (
+      !child.error &&
+      child.data.runId === grant.runId &&
+      child.data.parentExecutionId === grant.executionId &&
+      !(await hasLiveProcess(input.organizationId, input.params.sessionId))
+    )
+  }
+  if (route === 'POST /delivery/delegation-tokens/verify')
+    return input.body.token === input.token
+  if (
+    orchestrator &&
+    route === 'POST /delivery/delegation-tokens/:tokenId/refresh'
+  )
+    return (
+      allowed('execution.delegate') &&
+      input.body.parentExecutionId === grant.executionId &&
+      typeof input.params.tokenId === 'string'
+    )
+  if (
+    orchestrator &&
+    route === 'POST /delivery/delegation-tokens/:tokenId/revoke'
+  )
+    return (
+      allowed('execution.delegate') &&
+      typeof input.params.tokenId === 'string' &&
+      delegationTokenOwnedByParent(
+        input.organizationId,
+        input.params.tokenId,
+        grant.executionId,
+        grant.runId
+      )
+    )
+  if (orchestrator && route === 'POST /delivery/runs/:runId/executions')
+    return (
+      allowed('execution.delegate') &&
+      input.params.runId === grant.runId &&
+      input.body.parentExecutionId === grant.executionId &&
+      typeof input.body.issueId === 'string' &&
+      scope.canWriteIssue(input.body.issueId)
+    )
+  if (route === 'POST /delivery/delegations')
+    return (
+      (orchestrator || allowed('execution.delegate')) &&
+      input.body?.parentExecutionId === grant.executionId
+    )
+  if (route === 'GET /delivery/executions/:executionId/delegations')
+    return (
+      (orchestrator ||
+        allowed('execution.self.read') ||
+        allowed('execution.delegate')) &&
+      input.params?.executionId === grant.executionId
+    )
+  if (route === 'GET /delivery/executions/:executionId/notices')
+    return (
+      (orchestrator ||
+        allowed('execution.self.read') ||
+        allowed('execution.delegate')) &&
+      input.params?.executionId === grant.executionId
+    )
+  if (route === 'POST /delivery/executions/:executionId/notices/seen')
+    return (
+      (orchestrator ||
+        allowed('execution.self.write') ||
+        allowed('execution.self.read') ||
+        allowed('execution.delegate')) &&
+      input.params?.executionId === grant.executionId
+    )
+  if (route === 'GET /delivery/fleet')
+    return (
+      allowed('projects.read') ||
+      allowed('run.read') ||
+      allowed('execution.self.read') ||
+      allowed('execution.delegate')
+    )
+  if (route === 'POST /delivery/route-health')
+    return (
+      (orchestrator ||
+        allowed('execution.delegate') ||
+        allowed('execution.self.write')) &&
+      (input.body?.observedByExecutionId === undefined ||
+        input.body?.observedByExecutionId === grant.executionId)
+    )
+  if (orchestrator && route === 'POST /delivery/runs/:runId/briefs')
+    return (
+      allowed('execution.delegate') &&
+      input.params.runId === grant.runId &&
+      input.body.executionId === grant.executionId
+    )
+  if (orchestrator && route === 'POST /delivery/phases/:phaseId/briefs') {
+    if (
+      !allowed('execution.delegate') ||
+      typeof input.params.phaseId !== 'string' ||
+      (input.body.executionId != null &&
+        input.body.executionId !== grant.executionId)
+    )
+      return false
+    return phaseIsInProject(
+      input.organizationId,
+      input.params.phaseId,
+      grant.projectId
+    )
+  }
+  if (
+    orchestrator &&
+    route ===
+      'POST /projects/:projectId/plans/:planId/phases/:phaseId/notes/:noteId/resolve'
+  ) {
+    return (
+      (allowed('documentation.manage') || allowed('execution.delegate')) &&
+      (await matchesGrantedProject(
+        input.organizationId,
+        grant,
+        input.params.projectId
+      ))
+    )
+  }
+  if (
+    orchestrator &&
+    route === 'POST /delivery/executions/:executionId/delegation-tokens'
+  ) {
+    if (
+      !allowed('execution.delegate') ||
+      typeof input.params.executionId !== 'string' ||
+      input.body.createdByExecutionId !== grant.executionId
+    )
+      return false
+    if (input.body.briefId != null) {
+      if (typeof input.body.briefId !== 'string' || !input.body.briefId.trim())
+        return false
+      const targetBrief = await retrieveBrief(
+        input.organizationId,
+        input.body.briefId
+      )
+      if (targetBrief.error) return false
+      const briefAllowed =
+        targetBrief.data.runId === grant.runId ||
+        (targetBrief.data.phaseId !== null &&
+          (await phaseIsInProject(
+            input.organizationId,
+            targetBrief.data.phaseId,
+            grant.projectId
+          )))
+      if (!briefAllowed) return false
+    }
+    if (input.body.phaseId != null) {
+      if (typeof input.body.phaseId !== 'string' || !input.body.phaseId.trim())
+        return false
+      if (
+        !(await phaseIsInProject(
+          input.organizationId,
+          input.body.phaseId,
+          grant.projectId
+        ))
+      )
+        return false
+    }
+    const child = await retrieveExecution(
+      input.organizationId,
+      input.params.executionId
+    )
+    if (
+      child.error ||
+      child.data.runId !== grant.runId ||
+      child.data.parentExecutionId !== grant.executionId ||
+      typeof child.data.assignedIssueId !== 'string' ||
+      !(await scope.canWriteIssue(child.data.assignedIssueId))
+    )
+      return false
+    const childCapabilities =
+      ROLE_CAPABILITIES[
+        child.data.role === 'orchestrator' ? 'orchestrator' : 'worker'
+      ]
+    const permittedCapabilities = childCapabilities.filter((capability) =>
+      capabilities.has(capability)
+    )
+    if (input.body.capabilities == null)
+      input.body.capabilities = permittedCapabilities
+    else if (
+      !Array.isArray(input.body.capabilities) ||
+      input.body.capabilities.some(
+        (capability) =>
+          typeof capability !== 'string' ||
+          !permittedCapabilities.includes(capability as AgentCapability)
+      )
+    )
+      return false
+    return true
+  }
+  if (
+    route === 'POST /delivery/executions/:executionId/runtime-update' &&
+    input.params.executionId === grant.executionId
+  ) {
+    if (!allowed('execution.self.write')) return false
+    const allowedSelfKeys = new Set([
+      'runtimeStatus',
+      'heartbeat',
+      'pid',
+      'machineId',
+      'threadRef',
+      'runRef',
+      'harness',
+      'provider',
+    ])
+    if (Object.keys(input.body).some((key) => !allowedSelfKeys.has(key)))
+      return false
+    if (
+      input.body.runtimeStatus !== undefined &&
+      input.body.runtimeStatus !== 'connected' &&
+      input.body.runtimeStatus !== 'running'
+    )
+      return false
+    if (input.body.heartbeat !== undefined && input.body.heartbeat !== true)
+      return false
+    return (
+      input.body.runtimeStatus !== undefined ||
+      input.body.heartbeat === true ||
+      input.body.threadRef !== undefined ||
+      input.body.runRef !== undefined
+    )
+  }
+  if (
+    orchestrator &&
+    [
+      'POST /delivery/executions/:executionId/runtime-binding',
+      'POST /delivery/executions/:executionId/runtime-update',
+    ].includes(route)
+  ) {
+    if (
+      !allowed('execution.delegate') ||
+      typeof input.params.executionId !== 'string' ||
+      input.body.parentExecutionId !== grant.executionId
+    )
+      return false
+    const child = await retrieveExecution(
+      input.organizationId,
+      input.params.executionId
+    )
+    return (
+      !child.error &&
+      child.data.runId === grant.runId &&
+      child.data.parentExecutionId === grant.executionId &&
+      typeof child.data.assignedIssueId === 'string' &&
+      scope.canWriteIssue(child.data.assignedIssueId)
+    )
+  }
+  if (route === 'GET /guidance/:slug') return allowed('projects.read')
+  if (route === 'GET /agent-configuration') return allowed('projects.read')
+  if (orchestrator && route === 'GET /agent-routing')
+    return allowed('projects.read') && allowed('execution.delegate')
+  if (route === 'POST /guidance/cards/deliver')
+    return (
+      allowed('projects.read') &&
+      input.body.sessionId === grant.executionId &&
+      input.body.channel !== 'canary'
+    )
+  if (route === 'POST /guidance/resolve')
+    return (
+      allowed('projects.read') &&
+      input.body.executionId === grant.executionId &&
+      (input.body.runId === undefined || input.body.runId === grant.runId) &&
+      input.body.channel !== 'canary'
+    )
+  if (
+    [
+      'GET /delivery/runs/:runId',
+      'GET /delivery/runs/:runId/context',
+      'GET /delivery/runs/:runId/plan',
+      'GET /delivery/runs/:runId/tasks',
+      'GET /delivery/runs/:runId/steps',
+      'GET /delivery/runs/:runId/verifications',
+      'GET /delivery/runs/:runId/reconciliation-obligations',
+    ].includes(route)
+  )
+    return allowed('run.read') && input.params.runId === grant.runId
+  if (
+    [
+      'GET /delivery/runs/:runId/plan/history',
+      'GET /delivery/runs/:runId/briefs',
+      'GET /delivery/runs/:runId/executions',
+      'GET /delivery/runs/:runId/reports',
+    ].includes(route)
+  )
+    return allowed('run.read') && input.params.runId === grant.runId
+  if (
+    route === 'GET /delivery/executions/:executionId' ||
+    route === 'GET /delivery/executions/:executionId/reports'
+  ) {
+    if (
+      !allowed('execution.self.read') ||
+      typeof input.params.executionId !== 'string'
+    )
+      return false
+    if (input.params.executionId === grant.executionId) return true
+    const target = await retrieveExecution(
+      input.organizationId,
+      input.params.executionId
+    )
+    return !target.error && target.data.runId === grant.runId
+  }
+  if (route === 'GET /delivery/reports')
+    return allowed('run.read') && input.query?.runId === grant.runId
+  if (route === 'GET /delivery/reports/:reportId') {
+    if (!allowed('run.read') || typeof input.params.reportId !== 'string')
+      return false
+    const report = await retrieveExecutionReport(
+      input.organizationId,
+      input.params.reportId
+    )
+    if (report.error) return false
+    const execution = await retrieveExecution(
+      input.organizationId,
+      report.data.executionId
+    )
+    return !execution.error && execution.data.runId === grant.runId
+  }
+  if (route === 'PATCH /delivery/executions/:executionId') {
+    if (
+      orchestrator &&
+      allowed('execution.delegate') &&
+      typeof input.params.executionId === 'string' &&
+      input.params.executionId !== grant.executionId
+    ) {
+      if (
+        Object.keys(input.body).some(
+          (key) =>
+            !['status', 'exitCode', 'terminationReason', 'finishedAt'].includes(
+              key
+            )
+        )
+      )
+        return false
+      const child = await retrieveExecution(
+        input.organizationId,
+        input.params.executionId
+      )
+      if (
+        child.error ||
+        child.data.runId !== grant.runId ||
+        child.data.parentExecutionId !== grant.executionId ||
+        typeof child.data.assignedIssueId !== 'string' ||
+        !(await scope.canWriteIssue(child.data.assignedIssueId))
+      )
+        return false
+      if (input.body.status === 'completed') {
+        const reports = await listReportsByExecution(
+          input.organizationId,
+          input.params.executionId,
+          { limit: 1 }
+        )
+        if (
+          reports.error ||
+          reports.data.items[0]?.status !== 'final' ||
+          reports.data.items[0]?.result !== 'completed'
+        )
+          return false
+      }
+      return true
+    }
+    if (
+      !allowed('execution.self.write') ||
+      input.params.executionId !== grant.executionId
+    )
+      return false
+    if (typeof input.body.harnessSessionId === 'string') {
+      const session = await retrieveSession(
+        input.organizationId,
+        input.body.harnessSessionId
+      )
+      if (
+        session.error ||
+        session.data.sourceRef !== `delegated:${grant.executionId}`
+      )
+        return false
+    }
+    return true
+  }
+  if (
+    route === 'POST /delivery/executions/:executionId/reports' ||
+    route === 'POST /delivery/executions/:executionId/report'
+  ) {
+    if (
+      allowed('delivery.self.create') &&
+      input.params.executionId === grant.executionId
+    )
+      return true
+    if (
+      orchestrator &&
+      route === 'POST /delivery/executions/:executionId/reports' &&
+      input.body.kind === 'recovery' &&
+      typeof input.params.executionId === 'string'
+    ) {
+      const child = await retrieveExecution(
+        input.organizationId,
+        input.params.executionId
+      )
+      return (
+        !child.error &&
+        child.data.runId === grant.runId &&
+        child.data.parentExecutionId === grant.executionId
+      )
+    }
+    return false
+  }
+  if (
+    route === 'GET /delivery/briefs/:briefId/context' ||
+    route === 'GET /delivery/briefs/:briefId' ||
+    route === 'GET /delivery/briefs/:briefId/revisions' ||
+    route === 'GET /delivery/briefs/:briefId/executions' ||
+    route === 'GET /delivery/briefs/:briefId/notes' ||
+    route === 'POST /delivery/briefs/:briefId/attempts' ||
+    route === 'POST /delivery/briefs/:briefId/notes' ||
+    route === 'POST /delivery/briefs/:briefId/notes/:noteId/resolve'
+  ) {
+    if (typeof input.params.briefId !== 'string') return false
+    if (route === 'POST /delivery/briefs/:briefId/notes/:noteId/resolve') {
+      if (
+        !orchestrator ||
+        !(allowed('documentation.manage') || allowed('execution.delegate'))
+      )
+        return false
+    } else {
+      const requiredCap =
+        route === 'POST /delivery/briefs/:briefId/notes'
+          ? 'delivery.self.create'
+          : 'run.read'
+      if (!allowed(requiredCap)) return false
+    }
+    if (route === 'POST /delivery/briefs/:briefId/attempts') {
+      if (
+        input.body.sessionId !== undefined &&
+        input.body.sessionId !== grant.executionId
+      )
+        return false
+      input.body.sessionId ??= grant.executionId
+    }
+    if (route === 'POST /delivery/briefs/:briefId/notes') {
+      if (
+        input.body.authorUserId != null ||
+        (input.body.authorExecutionId != null &&
+          input.body.authorExecutionId !== grant.executionId)
+      )
+        return false
+      input.body.authorExecutionId ??= grant.executionId
+    }
+    const brief = await retrieveBrief(
+      input.organizationId,
+      input.params.briefId
+    )
+    if (brief.error) return false
+    if (
+      route === 'GET /delivery/briefs/:briefId/context' &&
+      input.query?.executionId !== undefined
+    ) {
+      if (
+        typeof input.query.executionId !== 'string' ||
+        !input.query.executionId.trim()
+      )
+        return false
+      if (input.query.executionId !== grant.executionId) {
+        if (!orchestrator) return false
+        const targetExecution = await retrieveExecution(
+          input.organizationId,
+          input.query.executionId
+        )
+        if (
+          targetExecution.error ||
+          targetExecution.data.runId !== grant.runId ||
+          (targetExecution.data.briefId !== null &&
+            targetExecution.data.briefId !== brief.data.id)
+        )
+          return false
+      }
+    }
+    // Attempt ownership wins over where the Brief currently sits: a worker
+    // running on this Brief keeps access even if the Brief later moves to
+    // another Run. A worker bound to a different Brief never reads, notes, or
+    // joins this one. Orchestrators keep Run- and project-phase-scoped access.
+    const callerExecution = await retrieveExecution(
+      input.organizationId,
+      grant.executionId
+    )
+    const callerBriefId = !callerExecution.error
+      ? callerExecution.data.briefId
+      : null
+    if (orchestrator) {
+      if (callerBriefId === brief.data.id) return true
+      if (brief.data.runId === grant.runId) return true
+      if (
+        await hasBriefAttemptInRun(
+          input.organizationId,
+          brief.data.id,
+          grant.runId
+        )
+      )
+        return true
+      if (
+        brief.data.phaseId !== null &&
+        (await phaseIsInProject(
+          input.organizationId,
+          brief.data.phaseId,
+          grant.projectId
+        ))
+      )
+        return true
+      return false
+    }
+    if (callerBriefId !== null) {
+      return callerBriefId === brief.data.id
+    }
+    const hasExplicitTarget = grant.briefId != null || grant.phaseId != null
+    if (hasExplicitTarget) {
+      const matchesTarget =
+        grant.briefId != null
+          ? grant.briefId === brief.data.id
+          : brief.data.phaseId !== null && grant.phaseId === brief.data.phaseId
+      if (!matchesTarget) return false
+      const inProjectOrRun =
+        brief.data.runId === grant.runId ||
+        (await hasBriefAttemptInRun(
+          input.organizationId,
+          brief.data.id,
+          grant.runId
+        )) ||
+        (brief.data.phaseId !== null &&
+          (await phaseIsInProject(
+            input.organizationId,
+            brief.data.phaseId,
+            grant.projectId
+          )))
+      if (!inProjectOrRun) return false
+      // Before joining a Brief sitting in another Run, an unattached worker may
+      // read it or POST /attempts to join, never inject notes into the old Run.
+      if (
+        route === 'POST /delivery/briefs/:briefId/notes' &&
+        brief.data.runId !== null &&
+        brief.data.runId !== grant.runId
+      )
+        return false
+      return true
+    }
+    // No grant names a Brief: an unattached plain worker reaches only Briefs of
+    // its own Run that no other worker has attempted (R3-B1). Another worker's
+    // Brief, live or finished, is never reachable without an explicit grant.
+    if (brief.data.runId !== grant.runId) return false
+    return !(await hasBriefAttemptByOtherExecution(
+      input.organizationId,
+      brief.data.id,
+      grant.executionId
+    ))
+  }
+  if (route === 'GET /delivery/steps/:stepId') {
+    if (!allowed('run.read') || typeof input.params.stepId !== 'string')
+      return false
+    const step = await retrieveStep(input.organizationId, input.params.stepId)
+    return !step.error && step.data.runId === grant.runId
+  }
+  if (
+    [
+      'GET /delivery/tasks/:taskId',
+      'GET /delivery/tasks/:taskId/attempts',
+    ].includes(route)
+  ) {
+    if (!allowed('run.read') || typeof input.params.taskId !== 'string')
+      return false
+    const tasks = await listRunTasks(input.organizationId, grant.runId)
+    return (
+      !tasks.error && tasks.data.some((task) => task.id === input.params.taskId)
+    )
+  }
+  if (route === 'POST /delivery/runs/:runId/verifications')
+    return (
+      allowed('verification.self.create') &&
+      input.params.runId === grant.runId &&
+      input.body.executionId === grant.executionId
+    )
+  if (route === 'POST /projects/:projectId/software-entities/reconcile')
+    return (
+      allowed('run.reconcile.self') &&
+      input.params.projectId === grant.projectId &&
+      input.body.runId === grant.runId &&
+      input.body.executionId === grant.executionId
+    )
+  if (
+    route === 'PATCH /delivery/verifications/:checkId' ||
+    route === 'GET /delivery/verifications/:checkId'
+  ) {
+    if (typeof input.params.checkId !== 'string') return false
+    const check = await retrieveCheck(
+      input.organizationId,
+      input.params.checkId
+    )
+    return (
+      !check.error &&
+      check.data.runId === grant.runId &&
+      check.data.executionId === grant.executionId &&
+      allowed(
+        route.startsWith('PATCH') ? 'verification.self.update' : 'run.read'
+      )
+    )
+  }
+  if (
+    route === 'GET /issues/:issueRef/comments' ||
+    route === 'POST /issues/:issueRef/comments'
+  ) {
+    const capability =
+      input.method === 'GET' ? 'issue.read' : 'issue.comment.write'
+    if (typeof input.params.issueRef !== 'string') return false
+    if (input.method === 'GET') return allowedIssueRead(input.params.issueRef)
+    return allowedIssueWrite(input.params.issueRef, capability)
+  }
+  if (route === 'GET /issues/:issueRef') {
+    if (typeof input.params.issueRef !== 'string') return false
+    return allowedIssueRead(input.params.issueRef)
+  }
+  if (route === 'PATCH /issues/:issueRef') {
+    if (
+      typeof input.params.issueRef !== 'string' ||
+      typeof input.body.status !== 'string' ||
+      Object.keys(input.body).some(
+        (key) => key !== 'status' && key !== 'expectedRevision'
+      )
+    )
+      return false
+    if (
+      !orchestrator &&
+      !['in_progress', 'in_review'].includes(input.body.status)
+    )
+      return allowedIssueWrite(input.params.issueRef, 'issue.transition')
+    return allowedIssueWrite(
+      input.params.issueRef,
+      orchestrator ? 'issue.transition' : 'issue.transition.assigned'
+    )
+  }
+  if (orchestrator && route === 'POST /issues/:issueRef/sub-issues')
+    return (
+      allowed('issue.create') &&
+      typeof input.params.issueRef === 'string' &&
+      scope.canWriteIssue(input.params.issueRef)
+    )
+  if (orchestrator && route === 'POST /issues')
+    return (
+      allowed('issue.create') &&
+      input.body.projectId === grant.projectId &&
+      typeof input.body.parentIssueId === 'string' &&
+      scope.canWriteIssue(input.body.parentIssueId)
+    )
+  if (
+    route === 'GET /issues/:issueRef/development-links' ||
+    route === 'POST /issues/:issueRef/development-links'
+  ) {
+    const capability =
+      input.method === 'GET' ? 'issue.read' : 'development_link.create.assigned'
+    if (!allowed(capability) || typeof input.params.issueRef !== 'string')
+      return false
+    if (
+      input.method === 'POST' &&
+      (input.body.executionId !== grant.executionId ||
+        input.body.runId !== grant.runId)
+    )
+      return false
+    return input.method === 'GET'
+      ? scope.canReadIssue(input.params.issueRef)
+      : scope.canWriteIssue(input.params.issueRef)
+  }
+  if (route === 'POST /projects/:projectId/docs/units') {
+    if (
+      !(await matchesGrantedProject(
+        input.organizationId,
+        grant,
+        input.params.projectId
+      ))
+    )
+      return false
+    if (
+      input.body.executionId !== undefined &&
+      input.body.executionId !== grant.executionId
+    )
+      return false
+    if (orchestrator) {
+      if (!allowed('documentation.manage')) return false
+      input.body.executionId ??= grant.executionId
+      return true
+    }
+    if (
+      grant.briefKind !== 'documentation' ||
+      !(allowed('documentation.propose') || allowed('documentation.manage'))
+    )
+      return false
+    const units = input.body.units
+    if (!Array.isArray(units) || units.length === 0) return false
+    const scopeSpec = {
+      scopePaths: grant.briefScopePaths ?? [],
+      forbiddenPaths: grant.briefForbiddenPaths ?? [],
+    }
+    for (const unit of units) {
+      if (typeof unit !== 'object' || unit === null) return false
+      const sources = (unit as { sources?: unknown }).sources
+      if (!Array.isArray(sources) || sources.length === 0) return false
+      for (const source of sources) {
+        const sourcePath =
+          typeof source === 'object' && source !== null
+            ? (source as { path?: unknown }).path
+            : undefined
+        if (
+          typeof sourcePath !== 'string' ||
+          !isPathWithinBriefScope(sourcePath, scopeSpec)
+        )
+          return false
+      }
+    }
+    input.body.executionId ??= grant.executionId
+    return true
+  }
+  if (
+    [
+      'POST /projects/:projectId/docs/check',
+      'GET /projects/:projectId/docs/gaps',
+      'GET /projects/:projectId/docs/pages',
+      'GET /projects/:projectId/docs/pages/by-key',
+      'GET /projects/:projectId/docs/pages/:pageRef',
+      'GET /projects/:projectId/docs/catalog',
+      'GET /projects/:projectId/docs/search',
+    ].includes(route)
+  )
+    return (
+      allowed('documentation.read') &&
+      matchesGrantedProject(input.organizationId, grant, input.params.projectId)
+    )
+  if (
+    [
+      'GET /projects/:projectId/software-entities',
+      'GET /projects/:projectId/software-entities/:entityRef',
+      'GET /projects/:projectId/software-entities/:entityRef/detail',
+      'GET /projects/:projectId/software-entities/:entityRef/understanding',
+      'GET /projects/:projectId/statements',
+      'GET /projects/:projectId/statements/:id',
+      'GET /projects/:projectId/statements/:id/history',
+      'GET /projects/:projectId/examples',
+      'GET /projects/:projectId/examples/:id',
+      'GET /projects/:projectId/settings',
+      'GET /projects/:projectId/settings/:entityRef',
+      'GET /projects/:projectId/lifecycles',
+      'GET /projects/:projectId/lifecycles/:entityRef',
+      'GET /projects/:projectId/walkthroughs',
+      'GET /projects/:projectId/walkthroughs/:id',
+      'GET /projects/:projectId/behaviour-changes',
+      'GET /projects/:projectId/behaviour-changes/:id',
+    ].includes(route)
+  )
+    return (
+      allowed('software.read') &&
+      matchesGrantedProject(input.organizationId, grant, input.params.projectId)
+    )
+  if (
+    [
+      'POST /projects/:projectId/statements',
+      'PATCH /projects/:projectId/statements/:id',
+      'POST /projects/:projectId/examples',
+      'PATCH /projects/:projectId/examples/:id',
+      'PUT /projects/:projectId/settings',
+      'PUT /projects/:projectId/lifecycles',
+      'POST /projects/:projectId/walkthroughs',
+      'PATCH /projects/:projectId/walkthroughs/:id',
+      'POST /projects/:projectId/behaviour-changes',
+      'PATCH /projects/:projectId/behaviour-changes/:id',
+      'POST /projects/:projectId/behaviour-changes/check',
+      'POST /projects/:projectId/behaviour-changes/plan-check',
+      'POST /projects/:projectId/behaviour-changes/pr-check',
+    ].includes(route)
+  )
+    return (
+      (allowed('software_change.propose') || allowed('software.manage')) &&
+      matchesGrantedProject(input.organizationId, grant, input.params.projectId)
+    )
+  if (route === 'GET /glossary-terms') {
+    if (!allowed('software.read')) return false
+    if (input.query?.project !== undefined)
+      return matchesGrantedProject(
+        input.organizationId,
+        grant,
+        input.query.project
+      )
+    if (input.query?.shared === 'true' || input.query?.shared === true)
+      return true
+    return orchestrator
+  }
+  if (route === 'GET /glossary-terms/:id') {
+    if (!allowed('software.read') || typeof input.params.id !== 'string')
+      return false
+    const term = await findTermProjectId(input.organizationId, input.params.id)
+    if (!term.found) return false
+    return term.projectId === null || term.projectId === grant.projectId
+  }
+  if (route === 'POST /glossary-terms') {
+    if (input.body.project == null) return false
+    return (
+      (allowed('software_change.propose') || allowed('software.manage')) &&
+      matchesGrantedProject(input.organizationId, grant, input.body.project)
+    )
+  }
+  if (route === 'PATCH /glossary-terms/:id') {
+    if (typeof input.params.id !== 'string') return false
+    const term = await findTermProjectId(input.organizationId, input.params.id)
+    if (!term.found || term.projectId === null) return false
+    return (
+      (allowed('software_change.propose') || allowed('software.manage')) &&
+      term.projectId === grant.projectId
+    )
+  }
+  if (route === 'GET /knowledge-sources') {
+    if (!allowed('software.read')) return false
+    if (input.query?.repository !== undefined) {
+      if (typeof input.query.repository !== 'string' || !input.query.repository)
+        return false
+      return isRepositoryInProject(
+        input.organizationId,
+        input.query.repository,
+        grant.projectId
+      )
+    }
+    return true
+  }
+  if (route === 'GET /knowledge-sources/:id') {
+    if (!allowed('software.read') || typeof input.params.id !== 'string')
+      return false
+    return isKnowledgeSourceInProject(
+      input.organizationId,
+      input.params.id,
+      grant.projectId
+    )
+  }
+  if (route === 'PUT /knowledge-sources') {
+    if (!orchestrator || !allowed('software.manage')) return false
+    return isKnowledgeUpsertInProject(
+      input.organizationId,
+      grant.projectId,
+      input.body
+    )
+  }
+  if (route === 'POST /knowledge-sources/sync') {
+    if (!orchestrator || !allowed('software.manage')) return false
+    return isKnowledgeSyncInProject(
+      input.organizationId,
+      grant.projectId,
+      input.body
+    )
+  }
+  if (route === 'PATCH /knowledge-sources/:id') {
+    if (
+      !orchestrator ||
+      !allowed('software.manage') ||
+      typeof input.params.id !== 'string'
+    )
+      return false
+    return isKnowledgeRebindInProject(
+      input.organizationId,
+      grant.projectId,
+      input.params.id,
+      input.body
+    )
+  }
+  if (route === 'GET /projects/:projectId')
+    return (
+      allowed('projects.read') &&
+      matchesGrantedProject(input.organizationId, grant, input.params.projectId)
+    )
+  if (route === 'POST /delivery/harness-sessions')
+    return (
+      allowed('session.start') &&
+      input.body.projectId === grant.projectId &&
+      input.body.userId == null &&
+      input.body.parentSessionId == null &&
+      input.body.sourceRef === `delegated:${grant.executionId}`
+    )
+  return false
+}

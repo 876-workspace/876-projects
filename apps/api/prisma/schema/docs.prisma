@@ -1,0 +1,518 @@
+model DocsPage {
+  reads               DocsPageRead[]
+  id                  String   @id
+  tenantId            String   @map("tenant_id")
+  projectId           String   @map("project_id")
+  key                 String
+  title               String
+  summary             String?
+  sourceReferences    String[] @default([]) @map("source_references")
+  entityId            String?  @map("entity_id")
+  mode                String
+  audience            String
+  visibility          String   @default("internal")
+  lifecycle           String   @default("active")
+  parentPageId        String?  @map("parent_page_id")
+  navigationOrder     Int?     @map("navigation_order")
+  publishedRevisionId String?  @map("published_revision_id")
+  structureVersion    Int      @default(1) @map("structure_version")
+  unitKind            String?   @map("unit_kind")
+  unitKey             String?   @map("unit_key")
+  sourceAnchors       Json?     @map("source_anchors")
+  unitStatus          String?   @map("unit_status")
+  archivedAt          DateTime? @map("archived_at")
+  archivedBy          String?   @map("archived_by")
+  // Plans live in projects_plans (modules/plans). DocsPage carries no
+  // plan semantics; the mode CHECK in 20261017200000_docs_purity_contract
+  // restricts rows to documentation modes only. Issue/run ownership comes
+  // from DocsPageLink rows only.
+  createdAt           BigInt   @map("created_at")
+  updatedAt           BigInt   @map("updated_at")
+
+  tenant              Tenant               @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  project             Project              @relation(fields: [tenantId, projectId], references: [tenantId, id], onDelete: Cascade)
+  entity              SoftwareEntity?      @relation(fields: [tenantId, entityId], references: [tenantId, id], onDelete: SetNull)
+  parent              DocsPage?            @relation("DocsPageTree", fields: [tenantId, parentPageId], references: [tenantId, id], onDelete: SetNull)
+  children            DocsPage[]           @relation("DocsPageTree")
+  sections            DocsSection[]
+  revisions           DocsRevision[]
+  aliases             DocsAlias[]
+  publications        DocsPublication[]
+  searchDocuments     DocsSearchDocument[]
+  links               DocsPageLink[]
+  docsBaselineEntries DocsBaselineEntry[]
+  teamspaceLinks      DocsPageTeamspace[]
+
+  @@unique([projectId, key])
+  @@unique([tenantId, id])
+  @@index([tenantId, projectId, entityId])
+  @@index([tenantId, projectId, lifecycle])
+  @@index([tenantId, projectId, archivedAt])
+  @@index([tenantId, entityId])
+  @@index([tenantId, parentPageId])
+  @@map("projects_docs_pages")
+}
+
+
+model DocsPublicationBatch {
+  id                 String  @id
+  tenantId           String  @map("tenant_id")
+  projectId          String  @map("project_id")
+  batchId            String  @map("batch_id")
+  requestFingerprint String  @map("request_fingerprint")
+  result             Json
+  createdAt          BigInt  @map("created_at")
+  tenant             Tenant  @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  project            Project @relation(fields: [tenantId, projectId], references: [tenantId, id], onDelete: Cascade)
+
+  @@unique([tenantId, projectId, batchId], map: "docs_publication_batch_scope_key")
+  @@map("projects_docs_publication_batches")
+}
+
+
+model DocsCollectorSnapshot {
+  id               String  @id
+  tenantId         String  @map("tenant_id")
+  projectId        String  @map("project_id")
+  sourceId         String  @map("source_id")
+  collectorKey     String  @map("collector_key")
+  collectorVersion String  @map("collector_version")
+  sourcePath       String  @map("source_path")
+  trust            String
+  observedRevision String? @map("observed_revision")
+  fingerprint      String
+  payload          Json
+  history          Json    @default("[]")
+  collectedAt      BigInt  @map("collected_at")
+
+  source ProjectSource @relation(fields: [tenantId, sourceId], references: [tenantId, id], onDelete: Cascade)
+
+  @@unique([tenantId, projectId, sourceId, collectorKey, sourcePath], map: "projects_docs_collector_snapshots_scope_key")
+  @@index([tenantId, projectId, collectorKey], map: "docs_collector_project_kind_idx")
+  @@index([tenantId, sourceId])
+  @@map("projects_docs_collector_snapshots")
+}
+
+model DocsErrorAnnotation {
+  requestFingerprint String? @map("request_fingerprint")
+  version            Int     @default(1)
+  id                 String  @id
+  tenantId           String  @map("tenant_id")
+  projectId          String  @map("project_id")
+  code               String
+  annotation         Json
+  provenance         Json?
+  updatedAt          BigInt  @map("updated_at")
+  tenant             Tenant  @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  project            Project @relation(fields: [tenantId, projectId], references: [tenantId, id], onDelete: Cascade)
+
+  @@unique([tenantId, projectId, code])
+  @@map("projects_docs_error_annotations")
+}
+
+model DocsProjectConfig {
+  id             String   @id
+  tenantId       String   @map("tenant_id")
+  projectId      String   @unique @map("project_id")
+  archetypes     String[] @default([])
+  categoryGroups String[] @default([]) @map("category_groups")
+  profile        Json?
+  repoWrites     Boolean  @default(false) @map("repo_writes")
+  updatedAt      BigInt   @map("updated_at")
+
+  tenant  Tenant  @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  project Project @relation(fields: [tenantId, projectId], references: [tenantId, id], onDelete: Cascade)
+
+  @@unique([tenantId, projectId])
+  @@map("projects_docs_project_configs")
+}
+
+// No-impact decisions for Docs requirements, per Run. Contract requirements
+// are never recorded here: they need a page.
+model DocsRequirementResolution {
+  id            String  @id
+  tenantId      String  @map("tenant_id")
+  projectId     String  @map("project_id")
+  runId         String  @map("run_id")
+  requirementId String  @map("requirement_id")
+  rule          String
+  tier          String
+  path          String
+  reason        String
+  executionId   String? @map("execution_id")
+  createdAt     BigInt  @map("created_at")
+
+  @@unique([tenantId, runId, requirementId])
+  @@index([tenantId, projectId])
+  @@map("projects_docs_requirement_resolutions")
+}
+
+// Teamspaces organize Docs navigation. Page authorization remains derived from
+// the owning Project and its Teams; this relation never grants page access.
+model DocsTeamspace {
+  id                    String  @id
+  tenantId              String  @map("tenant_id")
+  name                  String
+  slug                  String
+  description           String?
+  icon                  String?
+  accessMode            String  @default("open") @map("access_mode")
+  allowGuests           Boolean @default(false) @map("allow_guests")
+  status                String  @default("active")
+  isDefault             Boolean @default(false) @map("is_default")
+  createdByMembershipId String? @map("created_by_membership_id")
+  createdAt             BigInt  @map("created_at")
+  updatedAt             BigInt  @map("updated_at")
+  archivedAt            BigInt? @map("archived_at")
+
+  tenant        Tenant                      @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  memberships   DocsTeamspaceMembership[]
+  groupBindings DocsTeamspaceGroupBinding[]
+  teamBindings  DocsTeamspaceTeamBinding[]
+  pageLinks     DocsPageTeamspace[]
+
+  @@unique([tenantId, id])
+  @@unique([tenantId, slug])
+  @@index([tenantId, status, name])
+  @@map("projects_docs_teamspaces")
+}
+
+model DocsTeamspaceMembership {
+  id           String @id
+  tenantId     String @map("tenant_id")
+  teamspaceId  String @map("teamspace_id")
+  membershipId String @map("membership_id")
+  status       String @default("active")
+  createdAt    BigInt @map("created_at")
+  updatedAt    BigInt @map("updated_at")
+
+  teamspace DocsTeamspace                   @relation(fields: [tenantId, teamspaceId], references: [tenantId, id], onDelete: Cascade)
+  sources   DocsTeamspaceMembershipSource[]
+
+  @@unique([teamspaceId, membershipId])
+  @@index([tenantId, membershipId, status])
+  @@unique([tenantId, id])
+  @@index([tenantId, teamspaceId])
+  @@map("projects_docs_teamspace_memberships")
+}
+
+model DocsTeamspaceMembershipSource {
+  tenantId String @map("tenant_id")
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  id           String @id
+  membershipId String @map("teamspace_membership_id")
+  sourceType   String @map("source_type")
+  sourceId     String @default("") @map("source_id")
+  createdAt    BigInt @map("created_at")
+
+  teamspaceMembership DocsTeamspaceMembership @relation(fields: [tenantId, membershipId], references: [tenantId, id], onDelete: Cascade)
+
+  @@unique([membershipId, sourceType, sourceId])
+  @@index([sourceType, sourceId])
+  @@index([tenantId, membershipId])
+  @@map("projects_docs_teamspace_membership_sources")
+}
+
+model DocsTeamspaceGroupBinding {
+  id             String  @id
+  tenantId       String  @map("tenant_id")
+  teamspaceId    String  @map("teamspace_id")
+  orgGroupId     String  @map("org_group_id")
+  syncMode       String  @default("additive") @map("sync_mode")
+  status         String  @default("active")
+  lastSyncedAt   BigInt? @map("last_synced_at")
+  lastSyncStatus String? @map("last_sync_status")
+  lastSyncError  String? @map("last_sync_error")
+  createdAt      BigInt  @map("created_at")
+  updatedAt      BigInt  @map("updated_at")
+
+  teamspace DocsTeamspace @relation(fields: [tenantId, teamspaceId], references: [tenantId, id], onDelete: Cascade)
+
+  @@unique([tenantId, teamspaceId, orgGroupId])
+  @@index([tenantId, orgGroupId, status])
+  @@map("projects_docs_teamspace_group_bindings")
+}
+
+model DocsTeamspaceTeamBinding {
+  id             String  @id
+  tenantId       String  @map("tenant_id")
+  teamspaceId    String  @map("teamspace_id")
+  teamId         String  @map("team_id")
+  status         String  @default("active")
+  lastSyncedAt   BigInt? @map("last_synced_at")
+  lastSyncStatus String? @map("last_sync_status")
+  lastSyncError  String? @map("last_sync_error")
+  createdAt      BigInt  @map("created_at")
+
+  teamspace DocsTeamspace @relation(fields: [tenantId, teamspaceId], references: [tenantId, id], onDelete: Cascade)
+  team      Team          @relation(fields: [tenantId, teamId], references: [tenantId, id], onDelete: Cascade)
+
+  @@unique([teamspaceId, teamId])
+  @@index([tenantId, teamId, status])
+  @@index([tenantId, teamspaceId])
+  @@map("projects_docs_teamspace_team_bindings")
+}
+
+model DocsPageTeamspace {
+  tenantId    String @map("tenant_id")
+  pageId      String @map("page_id")
+  teamspaceId String @map("teamspace_id")
+  createdAt   BigInt @map("created_at")
+
+  page      DocsPage      @relation(fields: [tenantId, pageId], references: [tenantId, id], onDelete: Cascade)
+  teamspace DocsTeamspace @relation(fields: [tenantId, teamspaceId], references: [tenantId, id], onDelete: Cascade)
+
+  @@id([pageId, teamspaceId])
+  @@index([tenantId, teamspaceId, pageId])
+  @@index([tenantId, pageId])
+  @@map("projects_docs_page_teamspaces")
+}
+
+model DocsSection {
+  possiblyStale     Boolean @default(false) @map("possibly_stale")
+  provenance        Json?
+  id                String  @id
+  tenantId          String  @map("tenant_id")
+  projectId         String  @map("project_id")
+  pageId            String  @map("page_id")
+  key               String
+  title             String
+  order             Int
+  owner             String
+  bodyMarkdown      String? @map("body_markdown")
+  contentFormat     String? @map("content_format")
+  contentJson       Json?   @map("content_json")
+  sourceFingerprint String? @map("source_fingerprint")
+  verifiedRevision  String? @map("verified_revision")
+  verifiedAt        BigInt? @map("verified_at")
+  visibility        String  @default("internal")
+  version           Int     @default(1)
+  createdAt         BigInt  @map("created_at")
+  updatedAt         BigInt  @map("updated_at")
+
+  tenant          Tenant               @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  project         Project              @relation(fields: [tenantId, projectId], references: [tenantId, id], onDelete: Cascade)
+  page            DocsPage             @relation(fields: [tenantId, pageId], references: [tenantId, id], onDelete: Cascade)
+  generatedSource DocsGeneratedSource?
+
+  @@unique([pageId, key])
+  @@unique([id, version])
+  @@index([tenantId, projectId, pageId, order])
+  @@unique([tenantId, id])
+  @@index([tenantId, pageId])
+  @@map("projects_docs_sections")
+}
+
+model DocsRevision {
+  awaitingApproval        Boolean @default(false) @map("awaiting_approval")
+  publishedByMembershipId String? @map("published_by_membership_id")
+  publicationEvidence  Json?   @map("publication_evidence")
+  publicationBoundary  String? @map("publication_boundary")
+  publicationRevision  String? @map("publication_revision")
+  id                   String  @id
+  tenantId             String  @map("tenant_id")
+  projectId            String  @map("project_id")
+  pageId               String  @map("page_id")
+  state                String  @default("draft")
+  runId                String? @map("run_id")
+  executionId          String? @map("execution_id")
+  branch               String?
+  pullRequestUrl       String? @map("pull_request_url")
+  baseRevision         String? @map("base_revision")
+  baseStructureVersion Int?    @map("base_structure_version")
+  reparent             Boolean @default(false)
+  parentPageId         String? @map("parent_page_id")
+  headRevision         String? @map("head_revision")
+  mergeRevision        String? @map("merge_revision")
+  draftedByKind        String  @map("drafted_by_kind")
+  draftedById          String? @map("drafted_by_id")
+  // Commentary outlet: agents record why a revision exists here (visible in
+  // history and Maintain), never as delivery narration in reader prose.
+  reason               String?
+  createdAt            BigInt  @map("created_at")
+  publishedAt          BigInt? @map("published_at")
+
+  tenant   Tenant                @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  project  Project               @relation(fields: [tenantId, projectId], references: [tenantId, id], onDelete: Cascade)
+  page     DocsPage              @relation(fields: [tenantId, pageId], references: [tenantId, id], onDelete: Cascade)
+  sections DocsRevisionSection[]
+
+  @@index([tenantId, projectId, pageId, createdAt])
+  @@index([tenantId, projectId, runId])
+  @@index([tenantId, projectId, state])
+  @@unique([tenantId, id])
+  @@index([tenantId, pageId])
+  @@map("projects_docs_revisions")
+}
+
+model DocsRevisionSection {
+  tenantId String @map("tenant_id")
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  provenance       Json?
+  id               String  @id
+  revisionId       String  @map("revision_id")
+  sectionId        String? @map("section_id")
+  key              String
+  title            String
+  order            Int
+  owner            String
+  bodyMarkdown     String? @map("body_markdown")
+  contentFormat    String? @map("content_format")
+  contentJson      Json?   @map("content_json")
+  version          Int
+  removed          Boolean @default(false)
+  baseVersion      Int?    @map("base_version")
+  baseBodyMarkdown String? @map("base_body_markdown")
+
+  revision DocsRevision @relation(fields: [tenantId, revisionId], references: [tenantId, id], onDelete: Cascade)
+
+  @@unique([revisionId, key])
+  @@index([tenantId, revisionId])
+  @@map("projects_docs_revision_sections")
+}
+
+model DocsAlias {
+  id        String @id
+  tenantId  String @map("tenant_id")
+  projectId String @map("project_id")
+  alias     String
+  pageId    String @map("page_id")
+  createdAt BigInt @map("created_at")
+
+  tenant  Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  project Project  @relation(fields: [tenantId, projectId], references: [tenantId, id], onDelete: Cascade)
+  page    DocsPage @relation(fields: [tenantId, pageId], references: [tenantId, id], onDelete: Cascade)
+
+  @@unique([projectId, alias])
+  @@index([tenantId, pageId])
+  @@index([tenantId, projectId])
+  @@map("projects_docs_aliases")
+}
+
+
+
+
+model DocsPublication {
+  id              String  @id
+  tenantId        String  @map("tenant_id")
+  projectId       String  @map("project_id")
+  pageId          String  @map("page_id")
+  revisionId      String  @map("revision_id")
+  visibility      String
+  publishedAt     BigInt  @map("published_at")
+  publishedByKind String? @map("published_by_kind")
+  publishedById   String? @map("published_by_id")
+  createdAt       BigInt  @map("created_at")
+
+  tenant  Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  project Project  @relation(fields: [tenantId, projectId], references: [tenantId, id], onDelete: Cascade)
+  page    DocsPage @relation(fields: [tenantId, pageId], references: [tenantId, id], onDelete: Cascade)
+
+  @@index([tenantId, projectId, pageId, publishedAt])
+  @@index([tenantId, pageId])
+  @@map("projects_docs_publications")
+}
+
+model DocsGeneratedSource {
+  id                String  @id
+  tenantId          String  @map("tenant_id")
+  projectId         String  @map("project_id")
+  sectionId         String  @map("section_id")
+  generator         String
+  generatorVersion  String  @map("generator_version")
+  rendererKey       String? @map("renderer_key")
+  snapshotJson      Json?   @map("snapshot_json")
+  sourceFingerprint String  @map("source_fingerprint")
+  verifiedSha       String? @map("verified_sha")
+  lastRefreshedAt   BigInt? @map("last_refreshed_at")
+
+  tenant  Tenant      @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  project Project     @relation(fields: [tenantId, projectId], references: [tenantId, id], onDelete: Cascade)
+  section DocsSection @relation(fields: [tenantId, sectionId], references: [tenantId, id], onDelete: Cascade)
+
+  @@index([tenantId, projectId])
+  @@unique([tenantId, sectionId])
+  @@map("projects_docs_generated_sources")
+}
+
+model DocsSearchDocument {
+  id        String  @id
+  tenantId  String  @map("tenant_id")
+  projectId String  @map("project_id")
+  pageId    String  @map("page_id")
+  sectionId String? @map("section_id")
+  title     String
+  body      String
+  updatedAt BigInt  @map("updated_at")
+
+  tenant  Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  project Project  @relation(fields: [tenantId, projectId], references: [tenantId, id], onDelete: Cascade)
+  page    DocsPage @relation(fields: [tenantId, pageId], references: [tenantId, id], onDelete: Cascade)
+
+  @@index([tenantId, projectId, pageId, sectionId])
+  @@index([tenantId, pageId])
+  @@map("projects_docs_search_documents")
+}
+
+model DocsPageLink {
+  id                   String  @id
+  tenantId             String  @map("tenant_id")
+  projectId            String  @map("project_id")
+  pageId               String  @map("page_id")
+  targetType           String  @map("target_type")
+  targetId             String  @map("target_id")
+  relation             String
+  createdByUserId      String? @map("created_by_user_id")
+  createdByExecutionId String? @map("created_by_execution_id")
+  createdAt            BigInt  @map("created_at")
+
+  tenant  Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  project Project  @relation(fields: [tenantId, projectId], references: [tenantId, id], onDelete: Cascade)
+  page    DocsPage @relation(fields: [tenantId, pageId], references: [tenantId, id], onDelete: Cascade)
+
+  @@unique([pageId, targetType, targetId, relation])
+  @@index([tenantId, projectId, targetType, targetId])
+  @@index([tenantId, pageId])
+  @@map("projects_docs_page_links")
+}
+
+// M24 regulated-mode foundations (schema only; no behavior yet). A
+// baseline freezes named page revisions for a release; traces-to relations
+// ride the existing DocsPageLink.relation value 'traces-to'.
+model DocsBaseline {
+  id            String  @id
+  tenantId      String  @map("tenant_id")
+  projectId     String  @map("project_id")
+  tag           String
+  createdByKind String? @map("created_by_kind")
+  createdById   String? @map("created_by_id")
+  createdAt     BigInt  @map("created_at")
+
+  tenant  Tenant              @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  project Project             @relation(fields: [tenantId, projectId], references: [tenantId, id], onDelete: Cascade)
+  entries DocsBaselineEntry[]
+
+  @@unique([tenantId, projectId, tag])
+  @@unique([tenantId, id])
+  @@map("projects_docs_baselines")
+}
+
+model DocsBaselineEntry {
+  id         String @id
+  tenantId   String @map("tenant_id")
+  projectId  String @map("project_id")
+  baselineId String @map("baseline_id")
+  pageId     String @map("page_id")
+  revisionId String @map("revision_id")
+
+  tenant   Tenant       @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  project  Project      @relation(fields: [tenantId, projectId], references: [tenantId, id], onDelete: Cascade)
+  baseline DocsBaseline @relation(fields: [tenantId, baselineId], references: [tenantId, id], onDelete: Cascade)
+  page     DocsPage     @relation(fields: [tenantId, pageId], references: [tenantId, id], onDelete: Cascade)
+
+  @@unique([baselineId, pageId])
+  @@index([tenantId, baselineId])
+  @@index([tenantId, pageId])
+  @@index([tenantId, projectId])
+  @@map("projects_docs_baseline_entries")
+}

@@ -1,0 +1,371 @@
+import type { RunMilestone } from '../run-milestones.js'
+import type { Run, RunStep, RunTask } from '../contracts.js'
+import type { AgentEndReason, StoredEndReason } from '../agent-end-reason.js'
+import type { AgentActivity, AgentActivityInput } from '../agent-activity.js'
+import type { ObserverHealth } from '../runtime/display-state.js'
+import type { EndClass } from '../runtime/tap.js'
+
+export const AGENT_SESSION_STAGES = [
+  'planning',
+  'implementing',
+  'verifying',
+  'reviewing',
+  'blocked',
+  'waiting',
+] as const
+export type AgentSessionStage = (typeof AGENT_SESSION_STAGES)[number]
+export const AGENT_SESSION_OUTCOMES = [
+  'completed',
+  'failed',
+  'cancelled',
+  'handed_off',
+] as const
+export type AgentSessionOutcome = (typeof AGENT_SESSION_OUTCOMES)[number]
+export type AgentSessionState = 'active' | 'idle' | 'stalled' | 'ended'
+export const AGENT_SESSION_ACTIVE_MS = 2 * 60_000
+export const AGENT_SESSION_IDLE_MS = 15 * 60_000
+export const AGENT_PROCESS_STALE_MS = 180_000
+export const AGENT_PROCESS_LOST_MS = 600_000
+export const RUNTIME_STATUSES = [
+  'pending',
+  'starting',
+  'connected',
+  'running',
+  'exited',
+  'lost',
+  'startup_failed',
+  'cancelled',
+] as const
+export type RuntimeStatus = (typeof RUNTIME_STATUSES)[number]
+export const EXECUTION_RUNTIME_STATUSES = RUNTIME_STATUSES
+export type ExecutionRuntimeStatus = RuntimeStatus
+export const RUNTIME_AUTHORITIES = ['projects', 'external', 'observed'] as const
+export type RuntimeAuthority = (typeof RUNTIME_AUTHORITIES)[number]
+export const EXECUTION_RUNTIME_AUTHORITIES = RUNTIME_AUTHORITIES
+export type ExecutionRuntimeAuthority = RuntimeAuthority
+export type AgentIdentitySource = 'observed' | 'reported'
+export type AgentSessionTaskStatus =
+  'pending' | 'in_progress' | 'done' | 'skipped'
+
+export interface AgentIdentityField {
+  value: string | null
+  source: AgentIdentitySource | null
+}
+export interface AgentSessionIdentity {
+  harness: AgentIdentityField
+  harnessVersion: AgentIdentityField
+  model: AgentIdentityField
+  reasoningEffort: AgentIdentityField
+  role: string | null
+}
+export interface AgentSessionTask {
+  id: string
+  title: string
+  status: AgentSessionTaskStatus
+  position: number
+  issueId?: string
+  workerExecutions?: RunTask['workerExecutions']
+  workerStatus?: string | null
+}
+export interface AgentSession {
+  accessRequests?: {
+    id: string
+    executionId: string
+    issueId: string
+    capability: string
+    reason: string
+    status: string
+  }[]
+  runSteps?: RunStep[]
+  milestones?: RunMilestone[]
+  attempts?: Run['attempts']
+  id: string
+  rootId: string
+  parentId: string | null
+  depth: number
+  projectId: string
+  issueId: string
+  issueKey: string | null
+  runId: string
+  goalId: string | null
+  /** Name of the Issue's Goal, when it has one. */
+  goalName?: string | null
+  title: string
+  stage: AgentSessionStage
+  /** Recorded transitions in order; older sessions may have no recorded history. */
+  stageHistory?: { stage: AgentSessionStage; at: string }[]
+  state: AgentSessionState
+  /** Server-derived progress and observer signal; independent of execution liveness. */
+  progressStatus?: 'reported' | 'no_progress' | 'telemetry_lost' | 'unknown'
+  outcome: AgentSessionOutcome | null
+  /** Why the session ended, when the worker or supervisor recorded it. */
+  endReason?: { reason: StoredEndReason; detail: string | null } | null
+  /**
+   * Ended before any real server activity (never connected, startup timeout,
+   * auth or usage limit at startup): no activity signal, plan tasks or report.
+   * The UI may collapse these.
+   */
+  launchFailed?: boolean
+  summary: string | null
+  note: string | null
+  /** Latest sanitized "doing now" signal; absent when the harness reports none. */
+  activity?: AgentActivity | null
+  identity: AgentSessionIdentity
+  assignment?: {
+    task: { id: string; title: string } | null
+    brief: { id: string; key?: string; title: string } | null
+  }
+  runtime?: {
+    provider: string
+    authority: string
+    accessMode: string | null
+    threadRef?: string | null
+    runRef?: string | null
+    machineId?: string | null
+    pid?: number | null
+    /** Daemon-written facts such as `resume` and `transcriptPath`. */
+    metadata?: Record<string, unknown> | null
+  } | null
+  /** Live telemetry and activity summary folded from runtime projections, items, and events. */
+  runtimeSummary?: AgentSessionRuntime
+  processStatus?: RuntimeStatus | null
+  processHeartbeatAt?: string | null
+  processAuthority?: RuntimeAuthority | null
+  briefId?: string | null
+  briefKey?: string | null
+  attempt?: number | null
+  nativeRef?: string | null
+  taskCounts: { total: number; done: number }
+  currentTask: string | null
+  tasks?: AgentSessionTask[]
+  startedAt: string // ISO
+  lastActivityAt: string | null // ISO
+  endedAt: string | null // ISO
+  changedPaths?: string[]
+  releaseNotices?: {
+    releaseUnitId: string
+    unit: string
+    fileCount: number
+    required: boolean
+    message: string
+  }[]
+  warnings?: {
+    code: string
+    message: string
+    required: boolean
+    unit?: string
+    fileCount?: number
+  }[]
+  /** Latest written Execution Report; null when none was filed. */
+  report?: AgentSessionReport | null
+  children?: AgentSession[]
+}
+
+/** Live runtime observation summary exposed on an AgentSession. */
+export interface AgentSessionRuntime {
+  source: 'stream' | 'transcript' | 'hook' | 'process' | 't3' | 'none'
+  observerHealth: ObserverHealth | null
+  openTurnStartedAt: string | null
+  currentTool: {
+    name: string
+    category: string | null
+    startedAt: string
+  } | null
+  filesTouched: { count: number; recent: string[] }
+  tokens: { in: number; out: number; cached: number } | null
+  lastActivityAt: string | null
+  waiting: {
+    reason: 'host-busy' | 'quota' | 'approval' | 'input' | 'delegating'
+    since: string
+    detail: string | null
+  } | null
+  endClass: EndClass | null
+}
+export interface AgentSessionReport {
+  id: string
+  status: string // final | partial
+  result: string | null
+  title: string
+  summary?: string | null
+  submittedAt: string // ISO
+}
+
+/** End reasons that mean the harness never got going. */
+const STARTUP_END_REASONS: readonly StoredEndReason[] = [
+  'startup-timeout',
+  'usage-limit',
+  'auth',
+  'permission-denied',
+]
+/**
+ * Pure; used by API and UI. A failed launch ended without a completed outcome,
+ * without any activity signal, plan task or report, and either never touched
+ * the server or ended for a startup reason.
+ */
+export function isFailedLaunch(input: {
+  ended: boolean
+  outcome: AgentSessionOutcome | null
+  reason: StoredEndReason | null
+  hasServerActivity: boolean
+  hasWork: boolean
+}): boolean {
+  if (!input.ended || input.outcome === 'completed' || input.hasWork)
+    return false
+  return (
+    !input.hasServerActivity ||
+    (input.reason !== null && STARTUP_END_REASONS.includes(input.reason))
+  )
+}
+
+const TERMINAL_RUNTIME_STATUSES: readonly RuntimeStatus[] = [
+  'exited',
+  'lost',
+  'startup_failed',
+  'cancelled',
+]
+const LIVE_RUNTIME_STATUSES: readonly RuntimeStatus[] = [
+  'starting',
+  'connected',
+  'running',
+]
+
+/** Pure; used by API and UI. ended if outcome/finishedAt or terminal process; else by process heartbeat and lastActivityAt age. */
+export function agentSessionState(
+  input: {
+    endedAt: string | null
+    lastActivityAt: string | null
+    startedAt: string
+    process?: { status: RuntimeStatus; heartbeatAt: string | null } | null
+  },
+  now = Date.now()
+): AgentSessionState {
+  if (input.endedAt) return 'ended'
+  const process = input.process
+  if (process && TERMINAL_RUNTIME_STATUSES.includes(process.status))
+    return 'ended'
+  const age = now - Date.parse(input.lastActivityAt ?? input.startedAt)
+  if (
+    process &&
+    LIVE_RUNTIME_STATUSES.includes(process.status) &&
+    process.heartbeatAt !== null &&
+    now - Date.parse(process.heartbeatAt) < AGENT_PROCESS_STALE_MS
+  ) {
+    return age < AGENT_SESSION_ACTIVE_MS ? 'active' : 'idle'
+  }
+  // A process the owner watches but no longer confirms is not trusted as live,
+  // however recent the last tool activity was.
+  if (
+    process &&
+    LIVE_RUNTIME_STATUSES.includes(process.status) &&
+    process.heartbeatAt !== null
+  )
+    return 'stalled'
+  if (age < AGENT_SESSION_ACTIVE_MS) return 'active'
+  return age < AGENT_SESSION_IDLE_MS ? 'idle' : 'stalled'
+}
+
+export type AgentSessionParentInput =
+  { sessionId: string } | { nativeRef: string }
+
+export interface StartAgentSessionInput {
+  title: string // ≤ 200 chars
+  plan?: string[] // ≤ 50 steps, each ≤ 300 chars → RunTasks (pending)
+  /** Plan steps with statuses (kept as given); used instead of `plan` when both are sent. */
+  tasks?: { title: string; status: AgentSessionTaskStatus }[]
+  stage?: 'planning' | 'implementing' // default 'implementing'
+  projectId?: string
+  projectKey?: string // either; required for a root session
+  issueKey?: string // ONLY when the user explicitly names existing work; otherwise a new Issue is always created
+  goalId?: string // goal id; links the new Issue
+  parent?: AgentSessionParentInput // child session: nests under parent
+  nativeRef?: string // <harness>:<nativeSessionId>[#<agentId>]
+  briefId?: string // starts child as an attempt on this Brief
+  /** Hooks only: with no issueKey, join the project's standing "Agent sessions without an Issue" Issue. */
+  unplanned?: boolean
+  summary?: string // optional Issue description lead
+  threadRef?: string
+  runRef?: string
+  t3Thread?: boolean
+  machineId?: string
+  identity?: {
+    harness?: string
+    harnessVersion?: string
+    model?: string
+    reasoningEffort?: string
+    role?: string
+    source?: AgentIdentitySource // default 'reported'
+  }
+}
+export interface UpdateAgentSessionInput {
+  title?: string // ≤ 200 chars; session display title
+  stage?: AgentSessionStage
+  note?: string // ≤ 1000
+  /** Overwrites the single current activity; text is sanitized again server-side. */
+  activity?: AgentActivityInput
+  tasks?: {
+    title: string
+    status: AgentSessionTaskStatus
+    issueId?: string
+    workerExecutionIds?: string[]
+  }[] // full replacement; match existing by normalized title to keep ids; omitted links are preserved, [] detaches
+  identity?: StartAgentSessionInput['identity'] // an 'observed' value always overwrites 'reported'; never the reverse
+  /**
+   * Re-parents this live session under another live session of the same
+   * project (lineage only; Run membership is unchanged). Refused for
+   * delegated worker credentials and for cycles.
+   */
+  parentId?: string
+}
+export interface EndAgentSessionInput {
+  outcome: AgentSessionOutcome
+  summary: string /* ≤ 2000 */
+  endReason?: AgentEndReason
+  /** Short sentence; sanitized and capped by the server. */
+  endDetail?: string
+  changedPaths?: string[] // ≤ 500 paths, each ≤ 500 chars
+  acknowledgements?: { childId: string; reason: string }[]
+}
+
+/** Latest direct attempt per issue that has not completed successfully. */
+export function unfinishedChildren(session: AgentSession): AgentSession[] {
+  const latest = new Map<string, AgentSession>()
+  const numbers = new Map(
+    (session.attempts ?? []).map((attempt) => [
+      attempt.executionId,
+      attempt.number,
+    ])
+  )
+  for (const child of session.children ?? []) {
+    const previous = latest.get(child.issueId)
+    if (
+      !previous ||
+      (numbers.get(child.id) ?? 0) > (numbers.get(previous.id) ?? 0) ||
+      ((numbers.get(child.id) ?? 0) === (numbers.get(previous.id) ?? 0) &&
+        (child.startedAt > previous.startedAt ||
+          (child.startedAt === previous.startedAt && child.id > previous.id)))
+    )
+      latest.set(child.issueId, child)
+  }
+  return [...latest.values()].filter(
+    (child) =>
+      child.stage === 'blocked' ||
+      child.outcome === 'failed' ||
+      child.outcome === 'handed_off' ||
+      child.outcome === 'cancelled' ||
+      child.report?.status !== 'final' ||
+      child.report.result !== 'completed'
+  )
+}
+export interface ListAgentSessionsQuery {
+  rootId?: string
+  parentId?: string
+  projectId?: string
+  state?: 'live' | 'ended' | 'all' // live = active|idle; stalled remains in all/history
+  harness?: string
+  limit?: number // roots; default 50, max 200
+}
+export interface AgentSessionStartResult {
+  session: AgentSession
+  url: string // app link to the Agents page focused on this session
+  workerBrief: string // ≤ 600 chars; reusable template for roots
+}

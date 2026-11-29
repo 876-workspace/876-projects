@@ -1,0 +1,1941 @@
+import type {
+  AgentSession,
+  AgentSessionStartResult,
+  StartAgentSessionInput,
+  UpdateAgentSessionInput,
+  EndAgentSessionInput,
+  ListAgentSessionsQuery,
+} from '@876/projects/contracts'
+import {
+  AGENT_SESSION_STAGES,
+  normalizeExecutionRole,
+  sanitizeActivityText,
+  unfinishedChildren,
+} from '@876/projects/contracts'
+import { formatEndReason } from '@876/projects/agent-end-reason'
+import { projectsWebOrigin } from '@876/projects/shared/projects-origins'
+import { Prisma } from '../../db/generated/prisma/client.js'
+import {
+  getError,
+  type ErrorOptions,
+  type ProjectsErrorCode,
+} from '../../http/errors.js'
+import { withErrorField, type ServiceResult } from '../../http/result.js'
+import { generateId } from '../../platform/ids.js'
+import {
+  resolveEnabledTenant,
+  createRunInTransaction,
+  createExecutionInTransaction,
+  recordDeliveryEvent,
+  listExecutionStageEvents,
+  countExecutionStageEvents,
+  readRunMilestones,
+  readRunAttempts,
+  expirePendingAccessRequests,
+  isTerminalExecutionStatus,
+} from '../delivery/index.js'
+import { createIssueInTransaction, resolveIssue } from '../issues/index.js'
+import { recordEndCheckpointSafely } from '../plans/index.js'
+import { missingChangesetNotices } from '../releases/index.js'
+import { createRunTaskInTransaction } from '../run-tasks/index.js'
+import * as repository from './agent-session.repository.js'
+import {
+  sessionInclude,
+  sessionTree,
+  type RuntimeEventInput,
+  type RuntimeInputs,
+  type RuntimeItemInput,
+  type SessionRow,
+} from './agent-session.mapper.js'
+
+class SessionError extends Error {
+  constructor(
+    readonly code: ProjectsErrorCode,
+    readonly options?: ErrorOptions
+  ) {
+    super(code)
+  }
+}
+const fail = (code: ProjectsErrorCode, options?: ErrorOptions): never => {
+  throw new SessionError(code, options)
+}
+const now = () => BigInt(Math.floor(Date.now() / 1000))
+const normalized = (title: string) =>
+  title.trim().replace(/\s+/g, ' ').toLowerCase()
+
+async function recordStage(
+  tx: Prisma.TransactionClient,
+  input: {
+    tenantId: string
+    projectId: string
+    issueId: string
+    runId: string
+    executionId: string
+    stage: string
+    timestamp: bigint
+  }
+) {
+  const sequence = await countExecutionStageEvents(
+    tx,
+    input.tenantId,
+    input.executionId
+  )
+  await recordDeliveryEvent(
+    input.tenantId,
+    {
+      projectId: input.projectId,
+      issueId: input.issueId,
+      runId: input.runId,
+      subjectType: 'execution',
+      subjectId: input.executionId,
+      executionId: input.executionId,
+      eventType: 'execution.stage-changed',
+      actorType: 'execution',
+      actorExecutionId: input.executionId,
+      metadata: { stage: input.stage, sequence },
+      occurredAt: Number(input.timestamp),
+    },
+    tx
+  )
+}
+
+/** Server-written phase checkpoints; a failure never fails the caller. */
+async function checkpointEnded(tenantId: string, executionIds: string[]) {
+  if (tenantId && executionIds.length)
+    await recordEndCheckpointSafely(tenantId, executionIds)
+}
+
+async function execute<T>(
+  organizationId: string,
+  operation: (tx: Prisma.TransactionClient, tenantId: string) => Promise<T>
+): Promise<ServiceResult<T>> {
+  const tenant = await resolveEnabledTenant(organizationId)
+  if (tenant.error)
+    return {
+      data: null,
+      error: withErrorField(tenant.error, 'organizationId'),
+    }
+  try {
+    return {
+      data: await repository.transaction((tx) => operation(tx, tenant.data.id)),
+      error: null,
+    }
+  } catch (error) {
+    if (error instanceof SessionError)
+      return { data: null, error: getError(error.code, error.options) }
+    // P2028: interactive transaction expired or could not start in time.
+    if ((error as { code?: string } | null)?.code === 'P2028')
+      return {
+        data: null,
+        error: getError('agent-sessions/transaction-timeout'),
+      }
+    throw error
+  }
+}
+async function lockedSession(
+  tx: Prisma.TransactionClient,
+  tenantId: string,
+  id: string,
+  param = 'sessionId'
+) {
+  const existing = await repository.retrieve(tx, tenantId, id)
+  if (!existing) return fail('agent-sessions/not-found', { param })
+  // Use the delivery lock order: Issue, Run, then Executions.
+  await tx.$queryRaw(
+    Prisma.sql`SELECT id FROM projects_issues WHERE tenant_id = ${tenantId} AND id = ${existing.run.issueId} FOR UPDATE`
+  )
+  await tx.$queryRaw(
+    Prisma.sql`SELECT id FROM projects_runs WHERE tenant_id = ${tenantId} AND id = ${existing.runId} FOR UPDATE`
+  )
+  await tx.$queryRaw(
+    Prisma.sql`SELECT id FROM projects_executions WHERE tenant_id = ${tenantId} AND run_id = ${existing.runId} ORDER BY id FOR UPDATE`
+  )
+  const row = (await repository.retrieve(tx, tenantId, id))!
+  if (row.finishedAt || row.sessionOutcome)
+    fail('agent-sessions/ended', { param })
+  return row
+}
+/**
+ * The single current activity, overwritten in place. Text is sanitized here
+ * even though the CLI already did: the server never trusts a client to have
+ * removed secrets. Unusable text clears nothing and stores nothing.
+ */
+export function activityColumns(
+  input: NonNullable<UpdateAgentSessionInput['activity']>,
+  timestamp: bigint
+): Prisma.ExecutionUpdateInput {
+  const text = sanitizeActivityText(input.text)
+  if (!text) return {}
+  const observed =
+    input.at !== undefined &&
+    BigInt(input.at) <= timestamp &&
+    timestamp - BigInt(input.at) < 86_400n
+      ? BigInt(input.at)
+      : timestamp
+  return {
+    sessionActivityText: text,
+    sessionActivityKind: input.kind,
+    sessionActivitySource: input.source,
+    sessionActivityTitle: sanitizeActivityText(input.title, 80),
+    sessionActivityAt: observed,
+  }
+}
+function identityPatch(
+  identity: StartAgentSessionInput['identity'],
+  existing?: SessionRow
+): Prisma.ExecutionUpdateInput {
+  if (!identity) return {}
+  const sources = {
+    ...((existing?.identitySources ?? {}) as Record<string, string>),
+  }
+  const data: Prisma.ExecutionUpdateInput = {}
+  const source = identity.source ?? 'reported'
+  const columns = {
+    harness: 'harnessKey',
+    harnessVersion: 'harnessVersion',
+    model: 'rawModelIdentifier',
+    reasoningEffort: 'rawReasoningEffort',
+  } as const
+  for (const key of Object.keys(columns) as (keyof typeof columns)[]) {
+    if (
+      identity[key] !== undefined &&
+      !(sources[key] === 'observed' && source === 'reported')
+    ) {
+      data[columns[key]] = identity[key]
+      sources[key] = source
+    }
+  }
+  if (identity.role !== undefined) data.role = identity.role
+  data.identitySources = sources
+  return data
+}
+async function replaceTasks(
+  tx: Prisma.TransactionClient,
+  row: SessionRow,
+  tasks: NonNullable<UpdateAgentSessionInput['tasks']>,
+  timestamp: bigint
+) {
+  const remaining = [...row.assignedTasks]
+  const workerIds = tasks.flatMap((task) => task.workerExecutionIds ?? [])
+  if (new Set(workerIds).size !== workerIds.length)
+    fail('projects/invalid-request', {
+      param: 'tasks.workerExecutionIds',
+      message:
+        'Invalid tasks.workerExecutionIds: A worker may be linked to only one task.',
+      description: 'A worker may be linked to only one task.',
+    })
+  const canLinkWorkers =
+    row.role === 'orchestrator' ||
+    (!row.parentExecutionId && (!row.role || row.role === 'agent'))
+  if (
+    tasks.some((task) => task.workerExecutionIds !== undefined) &&
+    !canLinkWorkers
+  )
+    fail('projects/invalid-request', {
+      param: 'tasks.workerExecutionIds',
+      message:
+        'Invalid tasks.workerExecutionIds: Only an orchestrator can link workers.',
+      description: 'Only an orchestrator can link workers.',
+    })
+  const kept: string[] = []
+  // Prefer a newly active task; if several are new, the last one wins. The
+  // session lock serializes concurrent plan replacements.
+  const activePositions = tasks.flatMap((task, position) =>
+    task.status === 'in_progress' ? [position] : []
+  )
+  const newlyActive = activePositions.filter((position) => {
+    const old = row.assignedTasks.find(
+      (candidate) =>
+        normalized(candidate.title) === normalized(tasks[position]!.title)
+    )
+    return old?.status !== 'in-progress' && old?.status !== 'in_progress'
+  })
+  const activePosition = (
+    newlyActive.length ? newlyActive : activePositions
+  ).at(-1)
+  for (const [position, inputTask] of tasks.entries()) {
+    let task = inputTask
+    if (task.issueId) {
+      const issue = await resolveIssue(row.tenantId, task.issueId)
+      if (
+        !issue ||
+        issue.projectId !== row.run.projectId ||
+        issue.deletedAt ||
+        issue.archivedAt
+      ) {
+        const param = `tasks.${position}.issueId`
+        const description =
+          "Issue must be active and belong to this session's project."
+        return fail('projects/invalid-request', {
+          param,
+          message: `Invalid ${param}: ${description}`,
+          description,
+        })
+      }
+      task = { ...task, issueId: issue.id }
+    }
+    const index = remaining.findIndex(
+      (old) => normalized(old.title) === normalized(task.title)
+    )
+    const old = index < 0 ? undefined : remaining.splice(index, 1)[0]
+    const status =
+      task.status === 'done'
+        ? 'completed'
+        : task.status === 'in_progress'
+          ? position === activePosition
+            ? 'in-progress'
+            : 'pending'
+          : task.status
+    const startedAt =
+      status === 'in-progress' || status === 'completed'
+        ? (old?.startedAt ?? timestamp)
+        : null
+    const completedAt = status === 'completed' ? timestamp : null
+    const canceledAt = null
+    if (old) {
+      await tx.runTask.update({
+        where: { id: old.id },
+        data: {
+          title: task.title,
+          ...(task.issueId ? { issueId: task.issueId } : {}),
+          status,
+          position,
+          startedAt,
+          completedAt,
+          canceledAt,
+          updatedAt: timestamp,
+          revision: { increment: 1 },
+        },
+      })
+      await tx.runTaskAttempt.updateMany({
+        where: {
+          tenantId: row.tenantId,
+          runId: row.runId,
+          taskId: old.id,
+          executionId: row.id,
+        },
+        data: { status, startedAt, completedAt, updatedAt: timestamp },
+      })
+      kept.push(old.id)
+    } else {
+      const id = generateId('runTask')
+      const created = await createRunTaskInTransaction(
+        {
+          id,
+          tenantId: row.tenantId,
+          projectId: row.run.projectId,
+          issueId: task.issueId ?? row.assignedIssueId ?? row.run.issueId,
+          planId: null,
+          goalKey: null,
+          parentTaskId: null,
+          key: null,
+          title: task.title,
+          description: '',
+          status,
+          position,
+          priority: 'none',
+          origin: 'projects',
+          sourceRef: null,
+          createdByUserId: null,
+          createdByExecutionId: row.id,
+          assignedExecutionId: row.id,
+          blockingReason: null,
+          startedAt,
+          completedAt,
+          canceledAt,
+          revision: 1,
+          createdAt: timestamp,
+          updatedAt: timestamp,
+          runId: row.runId,
+          executionId: row.id,
+        },
+        tx
+      )
+      if (!created) fail('agent-sessions/ended', { param: 'sessionId' })
+      kept.push(id)
+    }
+    if (
+      task.workerExecutionIds !== undefined &&
+      !(await repository.replaceTaskWorkers(
+        tx,
+        row.tenantId,
+        row.runId,
+        row.id,
+        kept.at(-1)!,
+        task.workerExecutionIds,
+        timestamp
+      ))
+    ) {
+      const detail = Object.hasOwn(repository, 'diagnoseInvalidTaskWorkers')
+        ? ((await repository.diagnoseInvalidTaskWorkers?.(
+            tx,
+            row.tenantId,
+            row.id,
+            kept.at(-1)!,
+            task.workerExecutionIds
+          )) ?? null)
+        : null
+      const description =
+        detail ??
+        'Each worker must be a direct child of this session and not linked to another task.'
+      fail('projects/invalid-request', {
+        param: 'tasks.workerExecutionIds',
+        message: `Invalid tasks.workerExecutionIds: ${description}`,
+        description,
+      })
+    }
+  }
+  if (
+    row.role !== 'orchestrator' &&
+    tasks.some((task) => (task.workerExecutionIds?.length ?? 0) > 0)
+  ) {
+    await tx.execution.update({
+      where: { id: row.id },
+      data: { role: 'orchestrator', updatedAt: timestamp },
+    })
+  }
+  await tx.runTask.deleteMany({
+    where: {
+      tenantId: row.tenantId,
+      assignedExecutionId: row.id,
+      id: { notIn: kept },
+    },
+  })
+}
+function findSession(
+  roots: AgentSession[],
+  id: string
+): AgentSession | undefined {
+  for (const root of roots) {
+    if (root.id === id) return root
+    const child = findSession(root.children ?? [], id)
+    if (child) return child
+  }
+}
+async function mapped(
+  tx: Prisma.TransactionClient,
+  tenantId: string,
+  id: string,
+  runId?: string
+) {
+  const rows = runId
+    ? await repository.listRun(tx, tenantId, runId)
+    : await repository.list(tx, tenantId)
+  const result = findSession(await treeWithReports(tx, tenantId, rows), id)
+  if (result) return result
+  if (runId) {
+    const allRows = await repository.list(tx, tenantId)
+    const fallback = findSession(
+      await treeWithReports(tx, tenantId, allRows),
+      id
+    )
+    if (fallback) return fallback
+  }
+  return fail('agent-sessions/not-found', { param: 'sessionId' })
+}
+/**
+ * Five minutes without an observer heartbeat is lost harness telemetry. An
+ * execution is "Telemetry lost" only when it has at least one live binding
+ * whose observer promised expected capabilities and every such observer went
+ * silent; harnesses that never report telemetry are never "lost".
+ */
+export const TELEMETRY_LOST_MS = 5 * 60_000
+async function telemetryLostExecutions(
+  tx: Prisma.TransactionClient,
+  tenantId: string,
+  rows: SessionRow[]
+): Promise<Set<string>> {
+  const bindings = await tx.runtimeSessionBinding.findMany({
+    where: {
+      tenantId,
+      executionId: { in: rows.map((row) => row.id) },
+      endedAt: null,
+    },
+    include: { observer: true },
+  })
+  const expectFresh = (observer: (typeof bindings)[number]['observer']) => {
+    const capabilities = observer.capabilitiesJson
+    return (
+      !observer.stoppedAt &&
+      Array.isArray(capabilities) &&
+      capabilities.some(
+        (capability) =>
+          capability !== null &&
+          typeof capability === 'object' &&
+          (capability as { expected?: unknown }).expected === true
+      )
+    )
+  }
+  const fresh = new Map<string, boolean[]>()
+  for (const binding of bindings) {
+    if (!binding.executionId || !expectFresh(binding.observer)) continue
+    const healthy =
+      Date.now() -
+        Number(binding.observer.lastHeartbeatAt ?? binding.observer.startedAt) *
+          1000 <
+      TELEMETRY_LOST_MS
+    fresh.set(binding.executionId, [
+      ...(fresh.get(binding.executionId) ?? []),
+      healthy,
+    ])
+  }
+  return new Set(
+    [...fresh]
+      .filter(([, heartbeats]) => heartbeats.every((healthy) => !healthy))
+      .map(([executionId]) => executionId)
+  )
+}
+async function loadRuntimeInputs(
+  tx: Prisma.TransactionClient,
+  tenantId: string,
+  executionIds: string[]
+): Promise<ReadonlyMap<string, RuntimeInputs>> {
+  const byExecution = new Map<
+    string,
+    {
+      projection: RuntimeInputs['projection']
+      items: RuntimeItemInput[]
+      events: RuntimeEventInput[]
+    }
+  >()
+  if (executionIds.length === 0) return byExecution
+
+  const projections = await tx.executionRuntimeProjection.findMany({
+    where: { tenantId, executionId: { in: executionIds } },
+  })
+  const items = await tx.executionItem.findMany({
+    where: { tenantId, executionId: { in: executionIds } },
+    include: { modelCall: true },
+    orderBy: [{ startedAt: 'desc' }, { id: 'desc' }],
+  })
+  const runtimeEvents = await tx.runtimeEvent.findMany({
+    where: { tenantId, executionId: { in: executionIds } },
+    orderBy: [{ occurredAt: 'desc' }, { receivedAt: 'desc' }, { id: 'desc' }],
+  })
+
+  const ensure = (executionId: string) => {
+    const existing = byExecution.get(executionId)
+    if (existing) return existing
+    const created = {
+      projection: null as RuntimeInputs['projection'],
+      items: [] as RuntimeItemInput[],
+      events: [] as RuntimeEventInput[],
+    }
+    byExecution.set(executionId, created)
+    return created
+  }
+
+  for (const projection of projections) {
+    ensure(projection.executionId).projection = projection
+  }
+  for (const item of items) {
+    if (!item.executionId) continue
+    ensure(item.executionId).items.push(item)
+  }
+  for (const event of runtimeEvents) {
+    if (!event.executionId) continue
+    ensure(event.executionId).events.push(event)
+  }
+  return byExecution
+}
+
+async function treeWithReports(
+  tx: Prisma.TransactionClient,
+  tenantId: string,
+  rows: SessionRow[]
+) {
+  if (!rows.length) return []
+  const executionIds = rows.map((row) => row.id)
+  const telemetryLost = await telemetryLostExecutions(tx, tenantId, rows)
+  const reports = await repository.reports(tx, tenantId, executionIds)
+  const accessRequests = await repository.accessRequests(
+    tx,
+    tenantId,
+    executionIds,
+    now()
+  )
+  const events = await listExecutionStageEvents(tx, tenantId, executionIds)
+  const runtimeInputs = await loadRuntimeInputs(tx, tenantId, executionIds)
+  const histories = new Map<string, NonNullable<AgentSession['stageHistory']>>()
+  const ids = new Set(rows.map((row) => row.id))
+  for (const event of events) {
+    const metadata = event.metadata
+    if (
+      !event.executionId ||
+      !ids.has(event.executionId) ||
+      !metadata ||
+      typeof metadata !== 'object' ||
+      Array.isArray(metadata) ||
+      !AGENT_SESSION_STAGES.some((stage) => stage === metadata.stage)
+    )
+      continue
+    const history = histories.get(event.executionId) ?? []
+    history.push({
+      stage: metadata.stage as NonNullable<
+        AgentSession['stageHistory']
+      >[number]['stage'],
+      at: new Date(Number(event.occurredAt) * 1000).toISOString(),
+    })
+    histories.set(event.executionId, history)
+  }
+  const preferred = new Map<string, (typeof reports)[number]>()
+  for (const report of reports) {
+    if (!preferred.has(report.executionId))
+      preferred.set(report.executionId, report)
+  }
+  const milestones = await readRunMilestones(
+    tenantId,
+    [...new Set(rows.map((row) => row.runId))],
+    tx
+  )
+  const attempts = await readRunAttempts(
+    tenantId,
+    [...new Set(rows.map((row) => row.runId))],
+    tx
+  )
+  const tree = sessionTree(
+    rows,
+    Date.now(),
+    new Map(
+      [...preferred].map(([id, report]) => [
+        id,
+        {
+          id: report.id,
+          status: report.status,
+          result: report.result,
+          title: report.title,
+          // A synthetic recovery report speaks for 876, not the worker: its
+          // summary is never the session's subtitle (PROJ-214).
+          summary: report.kind === 'recovery' ? null : (report.summary ?? null),
+          submittedAt: new Date(
+            Number(report.submittedAt) * 1000
+          ).toISOString(),
+        },
+      ])
+    ),
+    histories,
+    runtimeInputs
+  )
+  const terminalExecutionIds = new Set<string>()
+  for (const row of rows) {
+    if (
+      row.finishedAt !== null ||
+      row.sessionOutcome !== null ||
+      isTerminalExecutionStatus(row.status)
+    ) {
+      terminalExecutionIds.add(row.id)
+    }
+  }
+  const collectEndedSessions = (sessions: AgentSession[]) => {
+    for (const session of sessions) {
+      if (session.state === 'ended') terminalExecutionIds.add(session.id)
+      collectEndedSessions(session.children ?? [])
+    }
+  }
+  collectEndedSessions(tree)
+  const isStalePendingRequest = (request: (typeof accessRequests)[number]) =>
+    request.status === 'pending' &&
+    (terminalExecutionIds.has(request.executionId) ||
+      request.executionTerminal === true ||
+      request.tokenExpired === true)
+  const attach = (sessions: AgentSession[]) => {
+    for (const session of sessions) {
+      session.accessRequests = accessRequests
+        .filter(
+          (request) =>
+            !isStalePendingRequest(request) &&
+            (request.executionId === session.id ||
+              (request.parentExecutionId === session.id &&
+                request.status === 'pending'))
+        )
+        .map(
+          ({
+            parentExecutionId: _parentExecutionId,
+            tokenExpired: _tokenExpired,
+            executionTerminal: _executionTerminal,
+            ...request
+          }) => request
+        )
+      session.milestones = milestones.get(session.runId) ?? []
+      session.attempts = attempts.get(session.runId) ?? []
+      // Progress is only a live signal: ended sessions have outcome, and a
+      // quiet execution needs fresh server activity to tell "No progress
+      // reported" apart from "No recent activity".
+      if (session.state === 'ended') session.progressStatus = 'unknown'
+      else if (telemetryLost.has(session.id))
+        session.progressStatus = 'telemetry_lost'
+      else if (session.state !== 'active') session.progressStatus = 'unknown'
+      attach(session.children ?? [])
+    }
+  }
+  attach(tree)
+  return tree
+}
+function workerBrief(id: string, parentId: string): string {
+  return `876 tracking — your session: ${id} (parent ${parentId}).
+Use projects_session update. Save the report with the execution.report workflow (execution="${id}", bodyMarkdown, status="final", result), then projects_session end (session="${id}", outcome, summary, changedPaths). No new Issue or session. Docs if assigned.
+Without Projects access, return report for orchestrator to save, then:
+876: OUTCOME=<completed|failed> CHANGED=<comma-separated paths> SUMMARY=<one line>`
+}
+type StartContext = {
+  project: { id: string }
+  issue: { id: string } | null
+  state: { id: string; key: string } | null
+  type: { id: string; key: string } | null
+  /** The resolved Goal (input is a key or id); only ever fills an Issue with none. */
+  goalId?: string
+}
+/** Fill an existing Issue's empty Goal; a Goal already set is never replaced. */
+async function adoptGoalForExistingIssue(
+  tx: Prisma.TransactionClient,
+  tenantId: string,
+  context: StartContext
+): Promise<void> {
+  if (!context.issue || !context.goalId) return
+  await tx.issue.updateMany({
+    where: { tenantId, id: context.issue.id, goalId: null },
+    data: { goalId: context.goalId },
+  })
+}
+/** Catalogue and parent-less lookups need no atomicity; keep them off the transaction clock. */
+async function startContext(
+  tenantId: string,
+  input: StartAgentSessionInput
+): Promise<StartContext> {
+  if (!input.projectId && !input.projectKey && !input.issueKey)
+    return fail('agent-sessions/project-required', { param: 'projectKey' })
+  const found = await repository.startLookups(tenantId, input)
+  if (
+    input.issueKey &&
+    !found.issue &&
+    (found.project || (!input.projectId && !input.projectKey))
+  )
+    return fail('agent-sessions/issue-not-found', { param: 'issueKey' })
+  if (!found.project)
+    return fail('projects/project-not-found', {
+      param: input.projectId ? 'projectId' : 'projectKey',
+    })
+  if (input.goalId && !found.goal)
+    return fail('projects/invalid-request', {
+      param: 'goalId',
+      message: 'Invalid goalId: Goal not found in this project.',
+      description: 'Goal not found in this project.',
+    })
+  if (input.issueKey && !found.issue)
+    return fail('agent-sessions/issue-not-found', { param: 'issueKey' })
+  const { project, issue, state, type } = found
+  const goalId = found.goal?.id
+  if (issue) return { project, issue, state: null, type: null, goalId }
+  if (!state || !type)
+    return fail('projects/invalid-request', {
+      param: !state ? 'workflowState' : 'workItemType',
+      message: !state
+        ? 'Invalid workflowState: Project has no default workflow state.'
+        : 'Invalid workItemType: Project has no default work item type.',
+      description: !state
+        ? 'Project has no default workflow state.'
+        : 'Project has no default work item type.',
+    })
+  return { project, issue: null, state, type, goalId }
+}
+function sessionWebUrl(id: string): string {
+  return `${projectsWebOrigin(process.env)}/agents?session=${encodeURIComponent(id)}`
+}
+
+/**
+ * A session that starts on a Brief is an attempt on it. The attempt rules
+ * (conflicts, closed Briefs, superseded roots, continuation chains) live only
+ * in joinBriefAttempt, so this adapter maps its result to a session.
+ */
+function hasRuntimeAttachment(input: StartAgentSessionInput): boolean {
+  return (
+    Boolean(input.t3Thread) ||
+    input.threadRef !== undefined ||
+    input.runRef !== undefined
+  )
+}
+
+async function refreshObservedRuntimeHeartbeat(
+  tx: Prisma.TransactionClient,
+  tenantId: string,
+  executionId: string,
+  timestamp: bigint
+) {
+  if (typeof tx.executionRuntimeBinding?.updateMany !== 'function') return
+  await tx.executionRuntimeBinding.updateMany({
+    where: {
+      tenantId,
+      executionId,
+      authority: { not: 'projects' },
+      runtimeStatus: { in: ['starting', 'connected', 'running'] },
+    },
+    data: {
+      heartbeatAt: timestamp,
+      runtimeUpdatedAt: timestamp,
+    },
+  })
+}
+
+async function attachSessionRuntime(
+  tx: Prisma.TransactionClient,
+  tenantId: string,
+  executionId: string,
+  input: StartAgentSessionInput,
+  timestamp: bigint
+): Promise<void> {
+  if (!hasRuntimeAttachment(input)) return
+  const isT3 = Boolean(input.t3Thread) || input.threadRef !== undefined
+  let validMachineId = input.machineId
+  if (validMachineId !== undefined) {
+    const machineDelegate = (
+      tx as Prisma.TransactionClient & {
+        machine?: {
+          findUnique: (args: {
+            where: { tenantId_id: { tenantId: string; id: string } }
+            select: { id: true }
+          }) => Promise<{ id: string } | null>
+        }
+      }
+    ).machine
+    if (machineDelegate) {
+      const enrolled = await machineDelegate.findUnique({
+        where: { tenantId_id: { tenantId, id: validMachineId } },
+        select: { id: true },
+      })
+      if (!enrolled) validMachineId = undefined
+    }
+  }
+  if (!isT3 && input.runRef === undefined) return
+  const existing = await tx.executionRuntimeBinding.findUnique({
+    where: { executionId },
+  })
+  if (existing) {
+    const canRefreshHeartbeat =
+      existing.authority !== 'projects' &&
+      ['starting', 'connected', 'running'].includes(existing.runtimeStatus)
+    await tx.executionRuntimeBinding.update({
+      where: { executionId },
+      data: {
+        ...(input.threadRef !== undefined
+          ? { threadRef: input.threadRef }
+          : {}),
+        ...(input.runRef !== undefined ? { runRef: input.runRef } : {}),
+        ...(validMachineId !== undefined ? { machineId: validMachineId } : {}),
+        ...(isT3 && existing.provider === 'local' ? { provider: 't3' } : {}),
+        ...(input.identity?.harness !== undefined &&
+        (!existing.harness || input.identity.source === 'observed')
+          ? { harness: input.identity.harness }
+          : {}),
+        ...(input.identity?.model !== undefined &&
+        (!existing.model || input.identity.source === 'observed')
+          ? { model: input.identity.model }
+          : {}),
+        ...(canRefreshHeartbeat
+          ? { heartbeatAt: timestamp, runtimeUpdatedAt: timestamp }
+          : {}),
+      },
+    })
+  } else {
+    await tx.executionRuntimeBinding.create({
+      data: {
+        executionId,
+        tenantId,
+        provider: isT3 ? 't3' : 'local',
+        authority: 'observed',
+        harness: input.identity?.harness ?? null,
+        model: input.identity?.model ?? null,
+        machineId: validMachineId ?? null,
+        threadRef: input.threadRef ?? null,
+        runRef: input.runRef ?? null,
+        runtimeStatus: 'running',
+        runtimeUpdatedAt: timestamp,
+        heartbeatAt: timestamp,
+      },
+    })
+  }
+}
+
+async function startOnBrief(
+  organizationId: string,
+  briefId: string,
+  input: StartAgentSessionInput
+): Promise<ServiceResult<AgentSessionStartResult>> {
+  // Dynamic import: the delivery service imports this module for parents.
+  const { joinBriefAttempt } =
+    await import('../delivery/delivery.execution-service.js')
+  const joined = await joinBriefAttempt(organizationId, briefId, {
+    requireBriefRun: true,
+    ...(input.nativeRef ? { nativeRef: input.nativeRef } : {}),
+    ...(input.parent ? { parent: input.parent } : {}),
+    ...(input.identity ? { identity: input.identity } : {}),
+  })
+  if (joined.error) return { data: null, error: joined.error }
+  const id = joined.data.execution.id
+  if (hasRuntimeAttachment(input)) {
+    const attached = await execute(organizationId, async (tx, tenantId) => {
+      await attachSessionRuntime(tx, tenantId, id, input, now())
+      return true
+    })
+    if (attached.error) return { data: null, error: attached.error }
+  }
+  const session = await retrieve(organizationId, id)
+  if (session.error) return { data: null, error: session.error }
+  return {
+    data: {
+      session: session.data,
+      url: sessionWebUrl(id),
+      workerBrief: workerBrief(id, session.data.parentId ?? id),
+    },
+    error: null,
+  }
+}
+
+async function findOpenByNativeRef(
+  tx: Prisma.TransactionClient,
+  tenantId: string,
+  nativeRef: string
+): Promise<SessionRow | null> {
+  const all = await repository.list(tx, tenantId)
+  const matches = all
+    .filter(
+      (row) =>
+        row.nativeRef === nativeRef &&
+        row.finishedAt === null &&
+        row.sessionOutcome === null &&
+        row.status !== 'completed' &&
+        row.status !== 'failed' &&
+        row.status !== 'cancelled' &&
+        row.status !== 'canceled'
+    )
+    .sort(
+      (a, b) =>
+        Number((b.startedAt ?? b.createdAt) - (a.startedAt ?? a.createdAt)) ||
+        b.id.localeCompare(a.id)
+    )
+  if (matches[0]) return matches[0]
+  if (typeof tx.execution?.findFirst === 'function') {
+    return tx.execution.findFirst({
+      where: {
+        tenantId,
+        nativeRef,
+        finishedAt: null,
+        sessionOutcome: null,
+        status: { notIn: ['completed', 'failed', 'cancelled', 'canceled'] },
+      },
+      orderBy: [{ startedAt: 'desc' }, { createdAt: 'desc' }, { id: 'desc' }],
+      include: sessionInclude,
+    })
+  }
+  return null
+}
+
+async function ensureActiveRunForSession(
+  tx: Prisma.TransactionClient,
+  tenantId: string,
+  options: {
+    projectId: string
+    issueId: string
+    existingIssue: boolean
+    title: string
+    timestamp: bigint
+  }
+): Promise<string> {
+  if (options.existingIssue) {
+    const openRun =
+      (await repository.findOpenRunByIssue?.(tx, tenantId, options.issueId)) ??
+      null
+    if (openRun) {
+      if (openRun.status === 'proposed' || openRun.startedAt == null) {
+        await tx.run.update({
+          where: { id: openRun.id },
+          data: {
+            ...(openRun.status === 'proposed'
+              ? { status: 'implementing' }
+              : {}),
+            ...(openRun.startedAt == null
+              ? { startedAt: options.timestamp }
+              : {}),
+          },
+        })
+      }
+      return openRun.id
+    }
+  }
+  const run = await createRunInTransaction(
+    {
+      id: generateId('run'),
+      tenantId,
+      issueId: options.issueId,
+      projectId: options.projectId,
+      title: options.title,
+      strategy: 'direct',
+      baseBranch: null,
+      workingBranch: null,
+      targets: [],
+      sourceRef: null,
+      createdByUserId: null,
+      planId: null,
+      planRevisionId: null,
+      harnessSessionId: null,
+      executionPattern: null,
+      baseRevision: null,
+      result: null,
+      completionSummary: null,
+      createdAt: options.timestamp,
+      updatedAt: options.timestamp,
+    },
+    tx
+  )
+  await tx.run.update({
+    where: { id: run.id },
+    data: { status: 'implementing', startedAt: options.timestamp },
+  })
+  return run.id
+}
+
+async function createRootSessionFromContext(
+  tx: Prisma.TransactionClient,
+  tenantId: string,
+  context: StartContext,
+  options: {
+    title: string
+    summary?: string
+    goalId?: string
+    stage?: StartAgentSessionInput['stage']
+    identity?: StartAgentSessionInput['identity']
+    nativeRef?: string
+    role?: string
+    timestamp: bigint
+  }
+): Promise<{
+  executionId: string
+  runId: string
+  projectId: string
+  issueId: string
+}> {
+  const { project, state, type } = context
+  let issue = context.issue
+  if (!issue) {
+    issue = await createIssueInTransaction(
+      tx,
+      {
+        id: generateId('issue'),
+        tenantId,
+        projectId: project.id,
+        title: options.title,
+        description: options.summary ?? null,
+        goalId: context.goalId ?? null,
+        status: state!.key,
+        workflowStateId: state!.id,
+        typeKey: type!.key,
+        workItemTypeId: type!.id,
+        priority: 'none',
+        position: 0,
+        createdAt: options.timestamp,
+        updatedAt: options.timestamp,
+      },
+      { type: 'agent' }
+    )
+  }
+  await adoptGoalForExistingIssue(tx, tenantId, context)
+  const runId = await ensureActiveRunForSession(tx, tenantId, {
+    projectId: project.id,
+    issueId: issue.id,
+    existingIssue: Boolean(context.issue),
+    title: options.title,
+    timestamp: options.timestamp,
+  })
+  const executionId = generateId('execution')
+  const created = await createExecutionInTransaction(
+    {
+      id: executionId,
+      tenantId,
+      runId,
+      parentExecutionId: null,
+      delegationDepth: 0,
+      stepId: null,
+      briefId: null,
+      sourceRef: null,
+      harnessSessionId: null,
+      role: options.role ?? '',
+      harnessKey: null,
+      harnessVersion: null,
+      routeKey: null,
+      rawProfile: null,
+      modelKey: null,
+      rawModelIdentifier: null,
+      reasoningEffort: null,
+      rawReasoningEffort: null,
+      status: 'running',
+      startedAt: options.timestamp,
+      createdAt: options.timestamp,
+      updatedAt: options.timestamp,
+    },
+    tx
+  )
+  if (!created) fail('agent-sessions/ended')
+  await tx.execution.update({
+    where: { id: executionId },
+    data: {
+      sessionTitle: options.title,
+      sessionStage: options.stage ?? 'implementing',
+      lastServerActivityAt: options.timestamp,
+      ...(options.nativeRef ? { nativeRef: options.nativeRef } : {}),
+      ...identityPatch(options.identity),
+    },
+  })
+  await recordStage(tx, {
+    tenantId,
+    projectId: project.id,
+    issueId: issue.id,
+    runId,
+    executionId,
+    stage: options.stage ?? 'implementing',
+    timestamp: options.timestamp,
+  })
+  return {
+    executionId,
+    runId,
+    projectId: project.id,
+    issueId: issue.id,
+  }
+}
+
+/** Marks the one standing Issue per project that holds unplanned hook sessions. */
+export const UNPLANNED_ACTOR_ID = 'agent-sessions:standing'
+const UNPLANNED_ISSUE_TITLE = 'Agent sessions without an Issue'
+
+/** Finds or creates the project's standing Issue, serialized per project. */
+async function standingIssue(
+  tx: Prisma.TransactionClient,
+  tenantId: string,
+  context: StartContext,
+  timestamp: bigint
+): Promise<{ id: string; created: boolean }> {
+  const { project, state, type } = context
+  await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${`standing-issue:${tenantId}:${project.id}`}, 0))`
+  const found = await tx.issue.findFirst({
+    where: {
+      tenantId,
+      projectId: project.id,
+      creatorActorType: 'agent',
+      creatorActorId: UNPLANNED_ACTOR_ID,
+      deletedAt: null,
+    },
+    orderBy: { createdAt: 'asc' },
+    select: { id: true },
+  })
+  if (found) return { id: found.id, created: false }
+  const issue = await createIssueInTransaction(
+    tx,
+    {
+      id: generateId('issue'),
+      tenantId,
+      projectId: project.id,
+      title: UNPLANNED_ISSUE_TITLE,
+      description:
+        'Standing Issue for agent sessions that started without an Issue. Sessions move to their own Issue when the agent names one.',
+      goalId: null,
+      status: state!.key,
+      workflowStateId: state!.id,
+      typeKey: type!.key,
+      workItemTypeId: type!.id,
+      priority: 'none',
+      position: 0,
+      createdAt: timestamp,
+      updatedAt: timestamp,
+    },
+    { type: 'agent', id: UNPLANNED_ACTOR_ID }
+  )
+  return { id: issue.id, created: true }
+}
+
+/** The Run a new root session joins: the standing Issue's for unplanned starts. */
+async function resolveRootRun(
+  tx: Prisma.TransactionClient,
+  tenantId: string,
+  context: StartContext,
+  input: StartAgentSessionInput,
+  timestamp: bigint
+): Promise<{ runId: string; projectId: string; issueId: string }> {
+  const { project } = context
+  if (input.unplanned && !context.issue) {
+    const standing = await standingIssue(tx, tenantId, context, timestamp)
+    const runId = await ensureActiveRunForSession(tx, tenantId, {
+      projectId: project.id,
+      issueId: standing.id,
+      existingIssue: !standing.created,
+      title: UNPLANNED_ISSUE_TITLE,
+      timestamp,
+    })
+    return { runId, projectId: project.id, issueId: standing.id }
+  }
+  let issue = context.issue
+  if (!issue) {
+    issue = await createIssueInTransaction(
+      tx,
+      {
+        id: generateId('issue'),
+        tenantId,
+        projectId: project.id,
+        title: input.title,
+        description: input.summary ?? null,
+        goalId: context.goalId ?? null,
+        status: context.state!.key,
+        workflowStateId: context.state!.id,
+        typeKey: context.type!.key,
+        workItemTypeId: context.type!.id,
+        priority: 'none',
+        position: 0,
+        createdAt: timestamp,
+        updatedAt: timestamp,
+      },
+      { type: 'agent' }
+    )
+  }
+  await adoptGoalForExistingIssue(tx, tenantId, context)
+  const runId = await ensureActiveRunForSession(tx, tenantId, {
+    projectId: project.id,
+    issueId: issue.id,
+    existingIssue: Boolean(context.issue),
+    title: input.title,
+    timestamp,
+  })
+  return { runId, projectId: project.id, issueId: issue.id }
+}
+
+/** True when the session's Run belongs to the project's standing Issue. */
+async function onStandingIssue(
+  tx: Prisma.TransactionClient,
+  tenantId: string,
+  row: SessionRow
+): Promise<boolean> {
+  return Boolean(
+    await tx.issue.findFirst({
+      where: {
+        tenantId,
+        id: row.run.issueId,
+        creatorActorId: UNPLANNED_ACTOR_ID,
+      },
+      select: { id: true },
+    })
+  )
+}
+
+export async function start(
+  organizationId: string,
+  input: StartAgentSessionInput
+): Promise<ServiceResult<AgentSessionStartResult>> {
+  const tenant = await resolveEnabledTenant(organizationId)
+  if (tenant.error)
+    return {
+      data: null,
+      error: withErrorField(tenant.error, 'organizationId'),
+    }
+  // One implementation of the Brief attempt rules: joinBriefAttempt (D08).
+  if (input.briefId) {
+    // A Brief attempt is a new Execution: retire the unplanned one it replaces.
+    if (input.nativeRef && !input.unplanned)
+      await execute(organizationId, async (tx, tenantId) => {
+        const open = await findOpenByNativeRef(tx, tenantId, input.nativeRef!)
+        if (!open || !(await onStandingIssue(tx, tenantId, open))) return null
+        const timestamp = now()
+        await tx.execution.update({
+          where: { id: open.id },
+          data: {
+            status: 'completed',
+            finishedAt: timestamp,
+            sessionOutcome: 'handed_off',
+            reportSummary: 'Moved to a Brief attempt',
+            updatedAt: timestamp,
+          },
+        })
+        return null
+      })
+    return startOnBrief(organizationId, input.briefId, input)
+  }
+  let context: StartContext | null = null
+  const hasExplicitParentSessionId = Boolean(
+    input.parent && 'sessionId' in input.parent
+  )
+  if (
+    !hasExplicitParentSessionId &&
+    (Boolean(input.projectId || input.projectKey || input.issueKey) ||
+      (!input.parent && !input.briefId && !input.nativeRef))
+  ) {
+    try {
+      context = await startContext(tenant.data.id, input)
+    } catch (error) {
+      if (error instanceof SessionError)
+        return { data: null, error: getError(error.code, error.options) }
+      throw error
+    }
+  }
+  return execute(organizationId, async (tx, tenantId) => {
+    const timestamp = now()
+    const existingByRef = input.nativeRef
+      ? await findOpenByNativeRef(tx, tenantId, input.nativeRef)
+      : null
+
+    if (existingByRef) {
+      // An unplanned session moves to the real Issue's Run when the agent
+      // names its work; the Execution (and its live card) stays the same.
+      // PROJ-220: a session wrongly registered as another orchestrator's
+      // worker re-registers itself as an orchestrator on the Issue it names.
+      // It leaves that parent and keeps its own children, which reference it.
+      const reroot = Boolean(
+        context &&
+          !input.unplanned &&
+          !input.parent &&
+          input.identity?.role === 'orchestrator' &&
+          existingByRef.parentExecutionId &&
+          // A worker delegated on a Brief stays under its orchestrator.
+          !existingByRef.briefId
+      )
+      const moved =
+        context &&
+        !input.unplanned &&
+        (reroot || (await onStandingIssue(tx, tenantId, existingByRef)))
+          ? await resolveRootRun(tx, tenantId, context, input, timestamp)
+          : null
+      await tx.execution.update({
+        where: { id: existingByRef.id },
+        data: {
+          lastServerActivityAt: timestamp,
+          updatedAt: timestamp,
+          ...(reroot ? { parentExecutionId: null } : {}),
+          ...(moved ? { runId: moved.runId, sessionTitle: input.title } : {}),
+          ...identityPatch(input.identity, existingByRef),
+        },
+      })
+      if (moved)
+        await recordStage(tx, {
+          tenantId,
+          projectId: moved.projectId,
+          issueId: moved.issueId,
+          runId: moved.runId,
+          executionId: existingByRef.id,
+          stage: input.stage ?? 'implementing',
+          timestamp,
+        })
+      await refreshObservedRuntimeHeartbeat(
+        tx,
+        tenantId,
+        existingByRef.id,
+        timestamp
+      )
+      await attachSessionRuntime(
+        tx,
+        tenantId,
+        existingByRef.id,
+        input,
+        timestamp
+      )
+      const session = await mapped(
+        tx,
+        tenantId,
+        existingByRef.id,
+        moved?.runId ?? existingByRef.runId
+      )
+      return {
+        session,
+        url: sessionWebUrl(existingByRef.id),
+        workerBrief: workerBrief(
+          existingByRef.parentExecutionId ? existingByRef.id : '{sessionId}',
+          existingByRef.parentExecutionId ?? session.id
+        ),
+      }
+    }
+
+    let parent: SessionRow | null = null
+    if (input.parent) {
+      if ('sessionId' in input.parent) {
+        parent = await lockedSession(
+          tx,
+          tenantId,
+          input.parent.sessionId,
+          'parent.sessionId'
+        )
+      } else {
+        const openParent = await findOpenByNativeRef(
+          tx,
+          tenantId,
+          input.parent.nativeRef
+        )
+        if (openParent) {
+          parent = await lockedSession(
+            tx,
+            tenantId,
+            openParent.id,
+            'parent.nativeRef'
+          )
+        } else {
+          if (!context)
+            return fail('agent-sessions/project-required', {
+              param: 'projectKey',
+            })
+          const refHarness = input.parent.nativeRef
+            .slice(0, input.parent.nativeRef.indexOf(':'))
+            .toLowerCase()
+          const createdParent = await createRootSessionFromContext(
+            tx,
+            tenantId,
+            context,
+            {
+              title: 'Agent session',
+              identity: { harness: refHarness, source: 'observed' },
+              nativeRef: input.parent.nativeRef,
+              role: 'orchestrator',
+              timestamp,
+            }
+          )
+          parent = (await repository.retrieve(
+            tx,
+            tenantId,
+            createdParent.executionId
+          ))!
+        }
+      }
+    }
+
+    if (
+      parent &&
+      parent.delegationDepth + 1 > (parent.run.delegationMaxDepth ?? 2)
+    )
+      fail('agent-sessions/depth-exceeded', { param: 'parent' })
+
+    let runId = parent?.runId
+    let projectId = parent?.run.projectId
+    let issueId = parent?.run.issueId
+
+    if (!runId) {
+      if (!context) return fail('agent-sessions/project-required')
+      const root = await resolveRootRun(tx, tenantId, context, input, timestamp)
+      runId = root.runId
+      projectId = root.projectId
+      issueId = root.issueId
+    }
+    if (parent) {
+      const roots = sessionTree(
+        await repository.listRun(tx, tenantId, parent.runId)
+      )
+      const foundParent = findSession(roots, parent.id)
+      const root = foundParent ? findSession(roots, foundParent.rootId) : null
+      if (root && root.identity.role === null)
+        await tx.execution.update({
+          where: { id: root.id },
+          data: { role: 'orchestrator' },
+        })
+    }
+    const id = generateId('execution')
+
+    const execution = await createExecutionInTransaction(
+      {
+        id,
+        tenantId,
+        runId: runId!,
+        parentExecutionId: parent?.id ?? null,
+        delegationDepth: parent ? parent.delegationDepth + 1 : 0,
+        stepId: null,
+        briefId: null,
+        sourceRef: null,
+        harnessSessionId: null,
+        // Execution.role is non-nullable; an empty role maps to null in the API.
+        // Store the canonical role so report summaries can parse it.
+        role: input.identity?.role
+          ? (normalizeExecutionRole(input.identity.role) ?? input.identity.role)
+          : parent
+            ? 'implementer'
+            : '',
+        harnessKey: null,
+        harnessVersion: null,
+        routeKey: null,
+        rawProfile: null,
+        modelKey: null,
+        rawModelIdentifier: null,
+        reasoningEffort: null,
+        rawReasoningEffort: null,
+        status: 'running',
+        startedAt: timestamp,
+        createdAt: timestamp,
+        updatedAt: timestamp,
+      },
+      tx
+    )
+    if (!execution) return fail('agent-sessions/ended')
+    await tx.execution.update({
+      where: { id },
+      data: {
+        sessionTitle: input.title,
+        sessionStage: input.stage ?? 'implementing',
+        lastServerActivityAt: timestamp,
+        ...(input.nativeRef ? { nativeRef: input.nativeRef } : {}),
+        ...identityPatch(input.identity),
+      },
+    })
+    await recordStage(tx, {
+      tenantId,
+      projectId: projectId!,
+      issueId: issueId!,
+      runId: runId!,
+      executionId: id,
+      stage: input.stage ?? 'implementing',
+      timestamp,
+    })
+    // A fresh execution has no prior tasks: insert the plan in two batches
+    // (the Run is already locked by the execution insert above).
+    const plan = input.tasks?.length
+      ? input.tasks
+      : (input.plan ?? []).map((title) => ({
+          title,
+          status: 'pending' as const,
+        }))
+    if (plan.length) {
+      const taskIds = plan.map(() => generateId('runTask'))
+      let activeSeen = false
+      const states = plan.map((entry) => {
+        // Only the first in-progress step stays active, as in replaceTasks.
+        const status =
+          entry.status === 'done'
+            ? 'completed'
+            : entry.status === 'in_progress'
+              ? activeSeen
+                ? 'pending'
+                : ((activeSeen = true), 'in-progress')
+              : entry.status
+        return {
+          status,
+          startedAt:
+            status === 'in-progress' || status === 'completed' ? timestamp : null,
+          completedAt: status === 'completed' ? timestamp : null,
+        }
+      })
+      await tx.runTask.createMany({
+        data: plan.map(({ title }, position) => ({
+          id: taskIds[position],
+          tenantId,
+          projectId: projectId!,
+          issueId: issueId!,
+          planId: null,
+          goalKey: null,
+          parentTaskId: null,
+          key: null,
+          title,
+          description: '',
+          status: states[position]!.status,
+          position,
+          priority: 'none',
+          origin: 'projects',
+          sourceRef: null,
+          createdByUserId: null,
+          createdByExecutionId: id,
+          assignedExecutionId: id,
+          blockingReason: null,
+          startedAt: states[position]!.startedAt,
+          completedAt: states[position]!.completedAt,
+          canceledAt: null,
+          revision: 1,
+          createdAt: timestamp,
+          updatedAt: timestamp,
+        })),
+      })
+      await tx.runTaskAttempt.createMany({
+        data: taskIds.map((taskId, position) => ({
+          id: generateId('runTaskAttempt'),
+          tenantId,
+          taskId,
+          runId: runId!,
+          executionId: id,
+          status: states[position]!.status,
+          startedAt: states[position]!.startedAt,
+          completedAt: states[position]!.completedAt,
+          failureReason: null,
+          sourceRef: null,
+          attemptNumber: 1,
+          createdAt: timestamp,
+          updatedAt: timestamp,
+        })),
+      })
+    }
+    await attachSessionRuntime(tx, tenantId, id, input, timestamp)
+    const session = await mapped(tx, tenantId, id, runId)
+    return {
+      session,
+      url: sessionWebUrl(id),
+      workerBrief: workerBrief(
+        parent ? id : '{sessionId}',
+        parent?.id ?? session.id
+      ),
+    }
+  })
+}
+export async function retrieve(organizationId: string, id: string) {
+  let endedIds: string[] = []
+  let ownerTenantId = ''
+  const result = await execute(organizationId, async (tx, tenantId) => {
+    ownerTenantId = tenantId
+    endedIds = await repository.reconcile(tx, tenantId, now())
+    const row = await repository.retrieve(tx, tenantId, id)
+    if (!row) return fail('agent-sessions/not-found', { param: 'sessionId' })
+    return mapped(tx, tenantId, id, row.runId)
+  })
+  await checkpointEnded(ownerTenantId, endedIds)
+  return result
+}
+
+/**
+ * Moves a live session (and its subtree's depth) under another live session
+ * of the same project. Lineage only: Run membership stays as it is (D09).
+ */
+async function reparent(
+  tx: Prisma.TransactionClient,
+  tenantId: string,
+  row: SessionRow,
+  parentId: string
+) {
+  const invalid = () =>
+    fail('agent-sessions/invalid-parent', { param: 'parentId' })
+  if (parentId === row.id) return invalid()
+  const parent = await repository.retrieve(tx, tenantId, parentId)
+  if (!parent) return fail('agent-sessions/not-found', { param: 'parentId' })
+  if (parent.finishedAt || parent.sessionOutcome)
+    return fail('agent-sessions/ended', { param: 'parentId' })
+  if (parent.run.projectId !== row.run.projectId) return invalid()
+  // Walk the new parent's ancestors: reaching this session would be a cycle.
+  const seen = new Set<string>()
+  let cursor: string | null = parent.parentExecutionId
+  while (cursor && !seen.has(cursor)) {
+    if (cursor === row.id) return invalid()
+    seen.add(cursor)
+    cursor =
+      (
+        await tx.execution.findFirst({
+          where: { tenantId, id: cursor },
+          select: { parentExecutionId: true },
+        })
+      )?.parentExecutionId ?? null
+  }
+  const depth = parent.delegationDepth + 1
+  if (depth > (parent.run.delegationMaxDepth ?? 2))
+    fail('agent-sessions/depth-exceeded', { param: 'parentId' })
+  const delta = depth - row.delegationDepth
+  await tx.execution.update({
+    where: { id: row.id },
+    data: { parentExecutionId: parent.id, delegationDepth: depth },
+  })
+  if (delta === 0) return
+  let level = [row.id]
+  const moved = new Set(level)
+  while (level.length) {
+    const children: { id: string; delegationDepth: number }[] =
+      await tx.execution.findMany({
+        where: { tenantId, parentExecutionId: { in: level } },
+        select: { id: true, delegationDepth: true },
+      })
+    const next = children.filter((child) => !moved.has(child.id))
+    for (const child of next) {
+      moved.add(child.id)
+      await tx.execution.update({
+        where: { id: child.id },
+        data: { delegationDepth: child.delegationDepth + delta },
+      })
+    }
+    level = next.map((child) => child.id)
+  }
+}
+
+export function update(
+  organizationId: string,
+  id: string,
+  input: UpdateAgentSessionInput
+) {
+  return execute(organizationId, async (tx, tenantId) => {
+    const row = await lockedSession(tx, tenantId, id)
+    const timestamp = now()
+    if (
+      input.parentId !== undefined &&
+      input.parentId !== row.parentExecutionId
+    )
+      await reparent(tx, tenantId, row, input.parentId)
+    const stageChanged =
+      input.stage && input.stage !== (row.sessionStage ?? 'implementing')
+    const activity = input.activity
+      ? activityColumns(input.activity, timestamp)
+      : {}
+    await tx.execution.update({
+      where: { id },
+      data: {
+        sessionStage: input.stage,
+        sessionTitle: input.title,
+        sessionNote: input.note,
+        ...activity,
+        lastServerActivityAt: timestamp,
+        lastSessionUpdateAt: timestamp,
+        updatedAt: timestamp,
+        ...identityPatch(input.identity, row),
+      },
+    })
+    await refreshObservedRuntimeHeartbeat(tx, tenantId, id, timestamp)
+    if (input.stage && stageChanged)
+      await recordStage(tx, {
+        tenantId,
+        projectId: row.run.projectId,
+        issueId: row.assignedIssueId ?? row.run.issueId,
+        runId: row.runId,
+        executionId: id,
+        stage: input.stage,
+        timestamp,
+      })
+    if (input.tasks)
+      await replaceTasks(
+        tx,
+        { ...row, role: input.identity?.role ?? row.role },
+        input.tasks,
+        timestamp
+      )
+    return mapped(tx, tenantId, id, row.runId)
+  })
+}
+export async function end(
+  organizationId: string,
+  id: string,
+  input: EndAgentSessionInput
+) {
+  let ownerTenantId = ''
+  const result = await execute(organizationId, async (tx, tenantId) => {
+    ownerTenantId = tenantId
+    const row = await lockedSession(tx, tenantId, id)
+    const timestamp = now()
+    if (input.outcome === 'completed' && row.role === 'orchestrator') {
+      const unfinished = unfinishedChildren(
+        await mapped(tx, tenantId, id, row.runId)
+      )
+      const acknowledgements = input.acknowledgements ?? []
+      if (
+        unfinished.some(
+          (child) =>
+            !acknowledgements.some(
+              (ack) => ack.childId === child.id && ack.reason.trim()
+            )
+        )
+      )
+        fail('agent-sessions/unfinished-children', {
+          param: 'acknowledgements',
+          details: {
+            children: unfinished.map((child) => ({
+              id: child.id,
+              issueId: child.issueId,
+              outcome: child.outcome,
+              report: child.report ?? null,
+            })),
+          },
+        })
+    }
+    let outcome = input.outcome
+    if (row.parentExecutionId && outcome === 'completed') {
+      const reports = await repository.reports(tx, tenantId, [id])
+      const final = reports[0]?.status === 'final' ? reports[0] : undefined
+      if (!final || final.result === 'failed') outcome = 'failed'
+      else if (final.result === 'partial') outcome = 'handed_off'
+    }
+    const status = outcome === 'handed_off' ? 'completed' : outcome
+    await tx.execution.update({
+      where: { id },
+      data: {
+        status,
+        finishedAt: timestamp,
+        sessionOutcome: outcome,
+        reportSummary: input.summary,
+        ...(input.endReason
+          ? {
+              terminationReason: formatEndReason(
+                input.endReason,
+                input.endDetail
+              ),
+            }
+          : {}),
+        ...(input.changedPaths !== undefined ||
+        input.acknowledgements !== undefined
+          ? {
+              runtimeConfiguration: {
+                ...(row.runtimeConfiguration &&
+                typeof row.runtimeConfiguration === 'object' &&
+                !Array.isArray(row.runtimeConfiguration)
+                  ? row.runtimeConfiguration
+                  : {}),
+                ...(input.changedPaths !== undefined
+                  ? { changedPaths: [...new Set(input.changedPaths)] }
+                  : {}),
+                ...(input.acknowledgements !== undefined
+                  ? { acknowledgements: input.acknowledgements }
+                  : {}),
+              },
+            }
+          : {}),
+        updatedAt: timestamp,
+      },
+    })
+    await expirePendingAccessRequests(tx, tenantId, [id], timestamp)
+    const taskStatus = outcome === 'completed' ? 'completed' : 'skipped'
+    await tx.runTask.updateMany({
+      where: {
+        tenantId,
+        assignedExecutionId: id,
+        status: { in: ['pending', 'in-progress', 'in_progress'] },
+      },
+      data: {
+        status: taskStatus,
+        ...(taskStatus === 'completed' ? { completedAt: timestamp } : {}),
+        updatedAt: timestamp,
+        revision: { increment: 1 },
+      },
+    })
+    await tx.runTaskAttempt.updateMany({
+      where: {
+        tenantId,
+        runId: row.runId,
+        executionId: id,
+        status: { in: ['pending', 'in-progress', 'in_progress'] },
+      },
+      data: {
+        status: taskStatus,
+        ...(taskStatus === 'completed' ? { completedAt: timestamp } : {}),
+        updatedAt: timestamp,
+      },
+    })
+    if (!row.parentExecutionId)
+      await tx.run.update({
+        where: { id: row.runId },
+        data: {
+          status: 'completed',
+          completedAt: timestamp,
+          updatedAt: timestamp,
+        },
+      })
+    return mapped(tx, tenantId, id, row.runId)
+  })
+  if (result.error === null) {
+    await checkpointEnded(ownerTenantId, [id])
+    const changedPaths = result.data.changedPaths ?? input.changedPaths ?? []
+    if (changedPaths.length > 0 && ownerTenantId) {
+      const { notices, required } = await missingChangesetNotices({
+        organizationId,
+        tenantId: ownerTenantId,
+        projectId: result.data.projectId,
+        executionId: id,
+        changedPaths,
+      })
+      if (notices.length > 0) {
+        return {
+          error: null,
+          data: {
+            ...result.data,
+            releaseNotices: notices,
+            ...(required
+              ? {
+                  warnings: notices.map((notice) => ({
+                    code: 'RELEASE_CHANGESET_MISSING',
+                    message: notice.message,
+                    required: true,
+                    unit: notice.unit,
+                    fileCount: notice.fileCount,
+                  })),
+                }
+              : {}),
+          },
+        }
+      }
+    }
+  }
+  return result
+}
+/** Drops sessions on Projects outside `readableIds`, at every depth of the tree. */
+function sessionsInScope(
+  sessions: AgentSession[],
+  readableIds: ReadonlySet<string>
+): AgentSession[] {
+  return sessions
+    .filter(
+      (session) => !session.projectId || readableIds.has(session.projectId)
+    )
+    .map((session) =>
+      session.children?.length
+        ? {
+            ...session,
+            children: sessionsInScope(session.children, readableIds),
+          }
+        : session
+    )
+}
+
+/**
+ * An idle session (no recent activity, whatever its process says) leaves the
+ * active list after this long unless one of its workers is still open. A
+ * shared host process can keep a heartbeat fresh long after its work ended.
+ */
+export const IDLE_DROP_MS = 60 * 60_000
+export function idleExpired(session: AgentSession, at = Date.now()): boolean {
+  const last = Date.parse(session.lastActivityAt ?? session.startedAt)
+  if (!Number.isFinite(last) || at - last < IDLE_DROP_MS) return false
+  const open = (nodes: AgentSession[] | undefined): boolean =>
+    (nodes ?? []).some(
+      (node) =>
+        (node.state !== 'ended' && !idleExpired(node, at)) ||
+        open(node.children)
+    )
+  return !open(session.children)
+}
+
+/**
+ * Lists the agent session tree. `readableProjectIds`, when set, limits it to
+ * the caller's readable Projects before the limit is applied.
+ */
+export async function list(
+  organizationId: string,
+  query: ListAgentSessionsQuery = {},
+  readableProjectIds?: ReadonlySet<string>
+) {
+  let endedIds: string[] = []
+  let ownerTenantId = ''
+  const result = await execute(organizationId, async (tx, tenantId) => {
+    ownerTenantId = tenantId
+    endedIds = await repository.reconcile(tx, tenantId, now())
+    const tree = await treeWithReports(
+      tx,
+      tenantId,
+      await repository.list(tx, tenantId)
+    )
+    const roots = readableProjectIds
+      ? sessionsInScope(tree, readableProjectIds)
+      : tree
+    const matches = (session: AgentSession): boolean =>
+      (!query.projectId || session.projectId === query.projectId) &&
+      (!query.harness || session.identity.harness.value === query.harness) &&
+      (query.state === 'all' ||
+        (query.state === 'ended'
+          ? session.state === 'ended'
+          : session.state === 'active' ||
+            (session.state === 'idle' && !idleExpired(session))))
+    const limit = Math.min(query.limit ?? 50, 200)
+    const scopedRoots = roots.filter(
+      (root) => !query.rootId || root.id === query.rootId
+    )
+    if (query.parentId) {
+      const children: AgentSession[] = []
+      const collectChildren = (nodes: AgentSession[]) => {
+        for (const node of nodes) {
+          if (node.parentId === query.parentId && matches(node))
+            children.push(node)
+          if (node.children?.length) collectChildren(node.children)
+        }
+      }
+      collectChildren(scopedRoots)
+      return { sessions: children.slice(0, limit) }
+    }
+    return {
+      sessions: scopedRoots.filter(matches).slice(0, limit),
+    }
+  })
+  await checkpointEnded(ownerTenantId, endedIds)
+  return result
+}

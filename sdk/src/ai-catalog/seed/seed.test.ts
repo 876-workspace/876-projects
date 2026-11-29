@@ -1,0 +1,282 @@
+import { describe, expect, it } from 'vitest'
+
+import { isCanonicalReasoningEffort } from '../../delivery-enums.js'
+import { normalizeSelectOptions } from '../../ai-runtime.js'
+import { seedRuntimeOptionSchema } from './types.js'
+import {
+  SEED_HARNESSES,
+  SEED_HARNESS_MODELS,
+  SEED_MODELS,
+  SEED_ORGANIZATIONS,
+  SEED_PROVIDERS,
+  deriveHarnessAliases,
+  validateSeedCatalog,
+  HARNESS_LAUNCH_PROFILES,
+  harnessLaunchProfileSchema,
+} from './index.js'
+
+describe('ai catalog seed validity', () => {
+  it('validates every launch profile and binds each launcher exactly once', () => {
+    const launchIds = new Set<string>()
+    const binaries = new Set<string>()
+    for (const [id, profile] of Object.entries(HARNESS_LAUNCH_PROFILES)) {
+      expect(harnessLaunchProfileSchema.parse(profile)).toEqual(profile)
+      expect(profile.id).toBe(id)
+      expect(
+        SEED_HARNESSES.filter((h) => h.launchProfile?.id === id)
+      ).toHaveLength(1)
+      for (const binary of profile.binaries) {
+        expect(binaries.has(binary)).toBe(false)
+        binaries.add(binary)
+      }
+      launchIds.add(id)
+    }
+    expect(launchIds.size).toBe(22)
+    for (const key of [
+      'roo-code',
+      'vscode',
+      'chatgpt-web',
+      'codex-app',
+      'zed-agent',
+      'devin',
+    ]) {
+      expect(SEED_HARNESSES.find((h) => h.key === key)).toMatchObject({
+        launchability: 'not-launchable',
+        launchProfile: null,
+      })
+    }
+  })
+
+  it('seeds tap configuration on every harness launch profile', () => {
+    expect(HARNESS_LAUNCH_PROFILES.claude.tap).toEqual({
+      mode: 'stream',
+      flags: ['--output-format', 'stream-json', '--verbose'],
+      sessionIdFlag: '--session-id',
+    })
+    expect(HARNESS_LAUNCH_PROFILES.codex.tap).toEqual({
+      mode: 'stream',
+      flags: ['--json'],
+    })
+    expect(HARNESS_LAUNCH_PROFILES.agy.tap).toEqual({
+      mode: 'stream',
+      flags: ['--output-format', 'stream-json'],
+    })
+    expect(HARNESS_LAUNCH_PROFILES.opencode.tap).toEqual({
+      mode: 'hooks',
+      flags: [],
+    })
+    for (const [id, profile] of Object.entries(HARNESS_LAUNCH_PROFILES)) {
+      if (id === 'claude' || id === 'codex' || id === 'agy' || id === 'opencode') {
+        continue
+      }
+      expect(profile.tap, id).toEqual({ mode: 'process', flags: [] })
+    }
+  })
+
+  it('defines explicit model listing probes with parser kinds for codex, opencode, agy and command-code', () => {
+    expect(HARNESS_LAUNCH_PROFILES.codex.probes.models).toEqual({
+      args: ['debug', 'models'],
+      parser: 'json',
+    })
+    expect(HARNESS_LAUNCH_PROFILES.opencode.probes.models).toEqual({
+      args: ['models'],
+      parser: 'lines',
+    })
+    expect(HARNESS_LAUNCH_PROFILES.agy.probes.models).toEqual({
+      args: ['models'],
+      parser: 'lines',
+    })
+    expect(HARNESS_LAUNCH_PROFILES['command-code'].probes.models).toEqual({
+      args: ['--list-models'],
+      parser: 'lines',
+    })
+    expect(HARNESS_LAUNCH_PROFILES.claude.probes.models).toBeUndefined()
+    expect(
+      harnessLaunchProfileSchema.safeParse({
+        ...HARNESS_LAUNCH_PROFILES.codex,
+        probes: {
+          ...HARNESS_LAUNCH_PROFILES.codex.probes,
+          models: { args: ['debug', 'models'], parser: 'codex-json' },
+        },
+      }).success
+    ).toBe(false)
+  })
+
+  it('rejects malformed launch profiles and never claims absent CLIs were verified', () => {
+    expect(
+      harnessLaunchProfileSchema.safeParse({
+        ...HARNESS_LAUNCH_PROFILES.codex,
+        tap: { mode: 'invalid', flags: [] },
+      }).success
+    ).toBe(false)
+    expect(
+      harnessLaunchProfileSchema.safeParse({
+        ...HARNESS_LAUNCH_PROFILES.codex,
+        binaries: [],
+      }).success
+    ).toBe(false)
+    expect(
+      harnessLaunchProfileSchema.safeParse({
+        ...HARNESS_LAUNCH_PROFILES.agy,
+        prompt: { kind: 'flag', flags: [] },
+      }).success
+    ).toBe(false)
+    for (const id of [
+      'cursor',
+      'copilot',
+      'amp',
+      'goose',
+      'aider',
+      'qwen',
+      'kimi',
+      'kiro',
+      'droid',
+      'grok',
+      'q',
+      'kilo',
+      'warp',
+      'openhands',
+    ] as const) {
+      expect(HARNESS_LAUNCH_PROFILES[id]).toMatchObject({
+        verification: 'unverified',
+        verifiedAt: null,
+      })
+    }
+  })
+  it('parses the whole bootstrap dataset', () => {
+    const catalog = validateSeedCatalog()
+    expect(catalog.models.length).toBeGreaterThanOrEqual(90)
+    expect(catalog.harnesses.length).toBeGreaterThanOrEqual(35)
+    expect(catalog.organizations.length).toBeGreaterThanOrEqual(30)
+  })
+
+  it('gives every canonical model a developer organization', () => {
+    const orgKeys = new Set(SEED_ORGANIZATIONS.map((org) => org.key))
+    for (const model of SEED_MODELS) {
+      if (model.recordClass === 'custom') continue
+      expect(
+        orgKeys.has(model.developerOrganizationKey),
+        `${model.key} developer`
+      ).toBe(true)
+    }
+  })
+
+  it('gives every provider a known organization or an explicit null', () => {
+    const orgKeys = new Set(SEED_ORGANIZATIONS.map((org) => org.key))
+    for (const provider of SEED_PROVIDERS) {
+      if (
+        provider.organizationKey === null ||
+        provider.organizationKey === undefined
+      )
+        continue
+      expect(orgKeys.has(provider.organizationKey)).toBe(true)
+    }
+  })
+
+  it('never uses ultra as canonical reasoning effort', () => {
+    for (const model of SEED_MODELS) {
+      for (const option of model.runtimeOptions ?? []) {
+        if (
+          option.semanticKey !== 'reasoning.effort' ||
+          option.type !== 'select'
+        )
+          continue
+        for (const { value } of normalizeSelectOptions(option.options))
+          expect(isCanonicalReasoningEffort(value), `${model.key}`).toBe(true)
+      }
+    }
+    for (const binding of SEED_HARNESS_MODELS) {
+      for (const option of binding.optionDescriptors ?? []) {
+        if (
+          option.semanticKey !== 'reasoning.effort' ||
+          option.type !== 'select'
+        )
+          continue
+        for (const { value } of normalizeSelectOptions(option.options))
+          expect(
+            isCanonicalReasoningEffort(value),
+            `${binding.harnessKey}/${binding.rawModelIdentifier}`
+          ).toBe(true)
+      }
+    }
+  })
+
+  it('keeps model provider keys pointed at known providers', () => {
+    const providerKeys = new Set(SEED_PROVIDERS.map((provider) => provider.key))
+    for (const model of SEED_MODELS)
+      expect(providerKeys.has(model.providerKey), model.key).toBe(true)
+  })
+
+  it('resolves every harness-model binding to a known harness and model', () => {
+    const harnessKeys = new Set(SEED_HARNESSES.map((harness) => harness.key))
+    const modelKeys = new Set(SEED_MODELS.map((model) => model.key))
+    for (const binding of SEED_HARNESS_MODELS) {
+      expect(harnessKeys.has(binding.harnessKey)).toBe(true)
+      expect(modelKeys.has(binding.modelKey), binding.modelKey).toBe(true)
+    }
+  })
+
+  it('gives every harness a kind, status, and steward-or-null', () => {
+    const orgKeys = new Set(SEED_ORGANIZATIONS.map((org) => org.key))
+    const { harnesses } = validateSeedCatalog()
+    for (const harness of harnesses) {
+      expect(harness.kind).toBeTruthy()
+      expect(harness.status).toBeTruthy()
+      if (harness.organizationKey)
+        expect(orgKeys.has(harness.organizationKey)).toBe(true)
+    }
+  })
+
+  it('derives harness-scoped aliases including the Junie gpt mapping', () => {
+    const aliases = deriveHarnessAliases()
+    const junieGpt = aliases.find(
+      (alias) =>
+        alias.scope === 'harness' &&
+        alias.harnessKey === 'junie' &&
+        alias.alias === 'gpt'
+    )
+    expect(junieGpt?.modelKey).toBe('gpt-6.1-sol')
+  })
+
+  it('keeps controller harnesses distinct from execution harnesses', () => {
+    const t3 = SEED_HARNESSES.find((harness) => harness.key === 't3-code')
+    expect(t3?.kind).toBe('controller')
+  })
+
+  it('does not label unaudited bootstrap claims as authoritative', () => {
+    expect(
+      [...SEED_MODELS, ...SEED_HARNESSES].filter(
+        (record) => record.verificationStatus === 'authoritative'
+      )
+    ).toEqual([])
+    expect(
+      SEED_MODELS.find((model) => model.key === 'gpt-4.1')?.runtimeOptions
+    ).toEqual([])
+    expect(
+      validateSeedCatalog()
+        .models.filter((model) => model.providerKey === 'openai')
+        .flatMap((model) => model.runtimeOptions)
+        .some((option) => option.semanticKey === 'reasoning.mode')
+    ).toBe(false)
+  })
+
+  it('validates boolean and integer seed descriptors with their native defaults and limits', () => {
+    const boolean = {
+      semanticKey: 'reasoning.enabled',
+      rawKey: 'thinking',
+      type: 'boolean',
+      defaultValue: false,
+    }
+    const integer = {
+      semanticKey: 'reasoning.token-budget',
+      rawKey: 'budget',
+      type: 'integer',
+      defaultValue: 16000,
+      min: 0,
+      max: 32000,
+      unit: 'tokens',
+    }
+    expect(seedRuntimeOptionSchema.parse(boolean)).toEqual(boolean)
+    expect(seedRuntimeOptionSchema.parse(integer)).toEqual(integer)
+  })
+})

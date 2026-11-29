@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Cooperative artifact fixture</title>
+    <style>
+      body {
+        font-family: sans-serif;
+        margin: 0;
+        padding: 1rem;
+      }
+    </style>
+  </head>
+  <body>
+    <h1>Cooperative artifact</h1>
+    <p>Static content renders with or without scripts.</p>
+    <script>
+      var instance = new URLSearchParams(location.search).get('instance')
+      parent.postMessage({ type: 'artifact:ready', instanceId: instance }, '*')
+      var theme = 'light'
+      window.addEventListener('message', function (event) {
+        if (event.data && event.data.type === 'host:set-theme') {
+          theme = event.data.theme
+          document.body.setAttribute('data-theme', theme)
+        }
+      })
+      setTimeout(function () {
+        parent.postMessage(
+          { type: 'artifact:resize', instanceId: instance, height: 300 },
+          '*'
+        )
+      }, 50)
+      // Echo the received theme back through resize so the host can verify
+      // host:set-theme delivery across the opaque boundary.
+      setTimeout(function () {
+        parent.postMessage(
+          {
+            type: 'artifact:resize',
+            instanceId: instance,
+            height: theme === 'dark' ? 301 : 300,
+          },
+          '*'
+        )
+      }, 150)
+      setTimeout(function () {
+        parent.postMessage(
+          {
+            type: 'artifact:export-data',
+            instanceId: instance,
+            mediaType: 'text/csv',
+            fileName: 'data.csv',
+            text: 'a,b',
+          },
+          '*'
+        )
+      }, 100)
+    </script>
+  </body>
+</html>

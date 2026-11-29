@@ -1,0 +1,636 @@
+{
+  "name": "@876/projects",
+  "version": "0.0.0",
+  "description": "876 Projects product client and contracts.",
+  "license": "AGPL-3.0-only",
+  "type": "module",
+  "private": false,
+  "publishConfig": {
+    "access": "public"
+  },
+  "sideEffects": false,
+  "exports": {
+    "./customers": {
+      "projects-source": "./src/customers.ts",
+      "types": "./dist/customers.d.ts",
+      "import": "./dist/customers.js",
+      "default": "./dist/customers.js"
+    },
+    "./delivery-library": {
+      "projects-source": "./src/delivery-library.ts",
+      "types": "./dist/delivery-library.d.ts",
+      "import": "./dist/delivery-library.js",
+      "default": "./dist/delivery-library.js"
+    },
+    "./agent-daemon": {
+      "projects-source": "./src/agent-daemon/index.ts",
+      "types": "./dist/agent-daemon/index.d.ts",
+      "import": "./dist/agent-daemon/index.js",
+      "default": "./dist/agent-daemon/index.js"
+    },
+    "./agent-lineage": {
+      "projects-source": "./src/agent-lineage.ts",
+      "types": "./dist/agent-lineage.d.ts",
+      "import": "./dist/agent-lineage.js",
+      "default": "./dist/agent-lineage.js"
+    },
+    "./agent-configuration": {
+      "projects-source": "./src/agent-configuration.ts",
+      "types": "./dist/agent-configuration.d.ts",
+      "import": "./dist/agent-configuration.js",
+      "default": "./dist/agent-configuration.js"
+    },
+    "./agent-activity": {
+      "projects-source": "./src/agent-activity.ts",
+      "types": "./dist/agent-activity.d.ts",
+      "import": "./dist/agent-activity.js",
+      "default": "./dist/agent-activity.js"
+    },
+    "./agent-end-reason": {
+      "projects-source": "./src/agent-end-reason.ts",
+      "types": "./dist/agent-end-reason.d.ts",
+      "import": "./dist/agent-end-reason.js",
+      "default": "./dist/agent-end-reason.js"
+    },
+    "./agent-tools/build-provenance": {
+      "projects-source": "./src/agent-tools/build-provenance.ts",
+      "types": "./dist/agent-tools/build-provenance.d.ts",
+      "import": "./dist/agent-tools/build-provenance.js",
+      "default": "./dist/agent-tools/build-provenance.js"
+    },
+    "./agent-tools/tool-timeout": {
+      "projects-source": "./src/agent-tools/tool-timeout.ts",
+      "types": "./dist/agent-tools/tool-timeout.d.ts",
+      "import": "./dist/agent-tools/tool-timeout.js",
+      "default": "./dist/agent-tools/tool-timeout.js"
+    },
+    "./agent-session-state": {
+      "projects-source": "./src/agent-session-state.ts",
+      "types": "./dist/agent-session-state.d.ts",
+      "import": "./dist/agent-session-state.js",
+      "default": "./dist/agent-session-state.js"
+    },
+    "./teams": {
+      "projects-source": "./src/teams/index.ts",
+      "types": "./dist/teams/index.d.ts",
+      "import": "./dist/teams/index.js",
+      "default": "./dist/teams/index.js"
+    },
+    "./teamspaces": {
+      "projects-source": "./src/teamspaces/index.ts",
+      "types": "./dist/teamspaces/index.d.ts",
+      "import": "./dist/teamspaces/index.js",
+      "default": "./dist/teamspaces/index.js"
+    },
+    "./post-display-title": {
+      "projects-source": "./src/post-display-title.ts",
+      "types": "./dist/post-display-title.d.ts",
+      "import": "./dist/post-display-title.js",
+      "default": "./dist/post-display-title.js"
+    },
+    "./software-detection": {
+      "projects-source": "./src/software-detection.ts",
+      "types": "./dist/software-detection.d.ts",
+      "import": "./dist/software-detection.js",
+      "default": "./dist/software-detection.js"
+    },
+    "./doc-generators": {
+      "projects-source": "./src/doc-generators.ts",
+      "types": "./dist/doc-generators.d.ts",
+      "import": "./dist/doc-generators.js",
+      "default": "./dist/doc-generators.js"
+    },
+    "./fingerprints": {
+      "projects-source": "./src/fingerprints.ts",
+      "types": "./dist/fingerprints.d.ts",
+      "import": "./dist/fingerprints.js",
+      "default": "./dist/fingerprints.js"
+    },
+    "./settings-catalog": {
+      "projects-source": "./src/settings-catalog.ts",
+      "types": "./dist/settings-catalog.d.ts",
+      "import": "./dist/settings-catalog.js",
+      "default": "./dist/settings-catalog.js"
+    },
+    "./guidance/digest": {
+      "projects-source": "./src/guidance/digest.ts",
+      "types": "./dist/guidance/digest.d.ts",
+      "import": "./dist/guidance/digest.js",
+      "default": "./dist/guidance/digest.js"
+    },
+    "./client-compat": {
+      "projects-source": "./src/client-compat.ts",
+      "types": "./dist/client-compat.d.ts",
+      "import": "./dist/client-compat.js",
+      "default": "./dist/client-compat.js"
+    },
+    "./guidance": {
+      "projects-source": "./src/guidance/index.ts",
+      "types": "./dist/guidance/index.d.ts",
+      "import": "./dist/guidance/index.js",
+      "default": "./dist/guidance/index.js"
+    },
+    "./preferences": {
+      "projects-source": "./src/preferences/index.ts",
+      "types": "./dist/preferences/index.d.ts",
+      "import": "./dist/preferences/index.js",
+      "default": "./dist/preferences/index.js"
+    },
+    "./reviews": {
+      "projects-source": "./src/reviews.ts",
+      "types": "./dist/reviews.d.ts",
+      "import": "./dist/reviews.js",
+      "default": "./dist/reviews.js"
+    },
+    "./planning-folder": {
+      "projects-source": "./src/planning-folder.ts",
+      "types": "./dist/planning-folder.d.ts",
+      "import": "./dist/planning-folder.js",
+      "default": "./dist/planning-folder.js"
+    },
+    "./agent-features": {
+      "projects-source": "./src/agent-features.ts",
+      "types": "./dist/agent-features.d.ts",
+      "import": "./dist/agent-features.js",
+      "default": "./dist/agent-features.js"
+    },
+    "./document-quality": {
+      "projects-source": "./src/document-quality.ts",
+      "types": "./dist/document-quality.d.ts",
+      "import": "./dist/document-quality.js",
+      "default": "./dist/document-quality.js"
+    },
+    "./project-execution": {
+      "projects-source": "./src/project-execution.ts",
+      "types": "./dist/project-execution.d.ts",
+      "import": "./dist/project-execution.js",
+      "default": "./dist/project-execution.js"
+    },
+    "./project-reads": {
+      "projects-source": "./src/project-reads.ts",
+      "types": "./dist/project-reads.d.ts",
+      "import": "./dist/project-reads.js",
+      "default": "./dist/project-reads.js"
+    },
+    "./project-progress": {
+      "projects-source": "./src/project-progress.ts",
+      "types": "./dist/project-progress.d.ts",
+      "import": "./dist/project-progress.js",
+      "default": "./dist/project-progress.js"
+    },
+    "./project-identity": {
+      "projects-source": "./src/project-identity.ts",
+      "types": "./dist/project-identity.d.ts",
+      "import": "./dist/project-identity.js",
+      "default": "./dist/project-identity.js"
+    },
+    ".": {
+      "projects-source": "./src/index.ts",
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js",
+      "default": "./dist/index.js"
+    },
+    "./contracts": {
+      "projects-source": "./src/contracts.ts",
+      "types": "./dist/contracts.d.ts",
+      "import": "./dist/contracts.js",
+      "default": "./dist/contracts.js"
+    },
+    "./decision-mentions": {
+      "projects-source": "./src/decision-mentions.ts",
+      "types": "./dist/decision-mentions.d.ts",
+      "import": "./dist/decision-mentions.js",
+      "default": "./dist/decision-mentions.js"
+    },
+    "./finding-mentions": {
+      "projects-source": "./src/finding-mentions.ts",
+      "types": "./dist/finding-mentions.d.ts",
+      "import": "./dist/finding-mentions.js",
+      "default": "./dist/finding-mentions.js"
+    },
+    "./delegations": {
+      "projects-source": "./src/delegations.ts",
+      "types": "./dist/delegations.d.ts",
+      "import": "./dist/delegations.js",
+      "default": "./dist/delegations.js"
+    },
+    "./route-health": {
+      "projects-source": "./src/route-health.ts",
+      "types": "./dist/route-health.d.ts",
+      "import": "./dist/route-health.js",
+      "default": "./dist/route-health.js"
+    },
+    "./accounts": {
+      "projects-source": "./src/accounts.ts",
+      "types": "./dist/accounts.d.ts",
+      "import": "./dist/accounts.js",
+      "default": "./dist/accounts.js"
+    },
+    "./plan-catalog": {
+      "projects-source": "./src/plan-catalog.ts",
+      "types": "./dist/plan-catalog.d.ts",
+      "import": "./dist/plan-catalog.js",
+      "default": "./dist/plan-catalog.js"
+    },
+    "./usage-ledger": {
+      "projects-source": "./src/usage-ledger.ts",
+      "types": "./dist/usage-ledger.d.ts",
+      "import": "./dist/usage-ledger.js",
+      "default": "./dist/usage-ledger.js"
+    },
+    "./delegation-policy": {
+      "projects-source": "./src/delegation-policy.ts",
+      "types": "./dist/delegation-policy.d.ts",
+      "import": "./dist/delegation-policy.js",
+      "default": "./dist/delegation-policy.js"
+    },
+    "./notices": {
+      "projects-source": "./src/notices.ts",
+      "types": "./dist/notices.d.ts",
+      "import": "./dist/notices.js",
+      "default": "./dist/notices.js"
+    },
+    "./runtime/display-state": {
+      "projects-source": "./src/runtime/display-state.ts",
+      "types": "./dist/runtime/display-state.d.ts",
+      "import": "./dist/runtime/display-state.js",
+      "default": "./dist/runtime/display-state.js"
+    },
+    "./runtime/envelope": {
+      "projects-source": "./src/runtime/envelope.ts",
+      "types": "./dist/runtime/envelope.d.ts",
+      "import": "./dist/runtime/envelope.js",
+      "default": "./dist/runtime/envelope.js"
+    },
+    "./runtime/tap": {
+      "projects-source": "./src/runtime/tap.ts",
+      "types": "./dist/runtime/tap.d.ts",
+      "import": "./dist/runtime/tap.js",
+      "default": "./dist/runtime/tap.js"
+    },
+    "./runtime/file-tail": {
+      "projects-source": "./src/runtime/file-tail.ts",
+      "types": "./dist/runtime/file-tail.d.ts",
+      "import": "./dist/runtime/file-tail.js",
+      "default": "./dist/runtime/file-tail.js"
+    },
+    "./runtime/capabilities": {
+      "projects-source": "./src/runtime/capabilities.ts",
+      "types": "./dist/runtime/capabilities.d.ts",
+      "import": "./dist/runtime/capabilities.js",
+      "default": "./dist/runtime/capabilities.js"
+    },
+    "./runtime/binding": {
+      "projects-source": "./src/runtime/binding.ts",
+      "types": "./dist/runtime/binding.d.ts",
+      "import": "./dist/runtime/binding.js",
+      "default": "./dist/runtime/binding.js"
+    },
+    "./runtime/trust": {
+      "projects-source": "./src/runtime/trust.ts",
+      "types": "./dist/runtime/trust.d.ts",
+      "import": "./dist/runtime/trust.js",
+      "default": "./dist/runtime/trust.js"
+    },
+    "./runtime/content-policy": {
+      "projects-source": "./src/runtime/content-policy.ts",
+      "types": "./dist/runtime/content-policy.d.ts",
+      "import": "./dist/runtime/content-policy.js",
+      "default": "./dist/runtime/content-policy.js"
+    },
+    "./runtime/projection": {
+      "projects-source": "./src/runtime/projection.ts",
+      "types": "./dist/runtime/projection.d.ts",
+      "import": "./dist/runtime/projection.js",
+      "default": "./dist/runtime/projection.js"
+    },
+    "./runtime/otlp-records": {
+      "projects-source": "./src/runtime/otlp-records.ts",
+      "types": "./dist/runtime/otlp-records.d.ts",
+      "import": "./dist/runtime/otlp-records.js",
+      "default": "./dist/runtime/otlp-records.js"
+    },
+    "./runtime/otlp-shared": {
+      "projects-source": "./src/runtime/otlp-shared.ts",
+      "types": "./dist/runtime/otlp-shared.d.ts",
+      "import": "./dist/runtime/otlp-shared.js",
+      "default": "./dist/runtime/otlp-shared.js"
+    },
+    "./runtime/claude-otlp": {
+      "projects-source": "./src/runtime/claude-otlp.ts",
+      "types": "./dist/runtime/claude-otlp.d.ts",
+      "import": "./dist/runtime/claude-otlp.js",
+      "default": "./dist/runtime/claude-otlp.js"
+    },
+    "./runtime/codex-otlp": {
+      "projects-source": "./src/runtime/codex-otlp.ts",
+      "types": "./dist/runtime/codex-otlp.d.ts",
+      "import": "./dist/runtime/codex-otlp.js",
+      "default": "./dist/runtime/codex-otlp.js"
+    },
+    "./runtime/muse-native": {
+      "projects-source": "./src/runtime/muse-native.ts",
+      "types": "./dist/runtime/muse-native.d.ts",
+      "import": "./dist/runtime/muse-native.js",
+      "default": "./dist/runtime/muse-native.js"
+    },
+    "./runtime/opencode-native": {
+      "projects-source": "./src/runtime/opencode-native.ts",
+      "types": "./dist/runtime/opencode-native.d.ts",
+      "import": "./dist/runtime/opencode-native.js",
+      "default": "./dist/runtime/opencode-native.js"
+    },
+    "./runtime/cline-native": {
+      "projects-source": "./src/runtime/cline-native.ts",
+      "types": "./dist/runtime/cline-native.d.ts",
+      "import": "./dist/runtime/cline-native.js",
+      "default": "./dist/runtime/cline-native.js"
+    },
+    "./runtime/generic-process": {
+      "projects-source": "./src/runtime/generic-process.ts",
+      "types": "./dist/runtime/generic-process.d.ts",
+      "import": "./dist/runtime/generic-process.js",
+      "default": "./dist/runtime/generic-process.js"
+    },
+    "./runtime/tool-kinds": {
+      "projects-source": "./src/runtime/tool-kinds.ts",
+      "types": "./dist/runtime/tool-kinds.d.ts",
+      "import": "./dist/runtime/tool-kinds.js",
+      "default": "./dist/runtime/tool-kinds.js"
+    },
+    "./issue-state": {
+      "projects-source": "./src/issue-state.ts",
+      "types": "./dist/issue-state.d.ts",
+      "import": "./dist/issue-state.js",
+      "default": "./dist/issue-state.js"
+    },
+    "./work-item-icons": {
+      "projects-source": "./src/work-item-icons.ts",
+      "types": "./dist/work-item-icons.d.ts",
+      "import": "./dist/work-item-icons.js",
+      "default": "./dist/work-item-icons.js"
+    },
+    "./exhibits": {
+      "projects-source": "./src/exhibits/index.ts",
+      "types": "./dist/exhibits/index.d.ts",
+      "import": "./dist/exhibits/index.js",
+      "default": "./dist/exhibits/index.js"
+    },
+    "./richdoc": {
+      "projects-source": "./src/richdoc/index.ts",
+      "types": "./dist/richdoc/index.d.ts",
+      "import": "./dist/richdoc/index.js",
+      "default": "./dist/richdoc/index.js"
+    },
+    "./agent-brief": {
+      "projects-source": "./src/agent-brief.ts",
+      "types": "./dist/agent-brief.d.ts",
+      "import": "./dist/agent-brief.js",
+      "default": "./dist/agent-brief.js"
+    },
+    "./agent-authority": {
+      "projects-source": "./src/agent-authority.ts",
+      "types": "./dist/agent-authority.d.ts",
+      "import": "./dist/agent-authority.js",
+      "default": "./dist/agent-authority.js"
+    },
+    "./service": {
+      "projects-source": "./src/service-client.ts",
+      "types": "./dist/service-client.d.ts",
+      "import": "./dist/service-client.js",
+      "default": "./dist/service-client.js"
+    },
+    "./operator": {
+      "projects-source": "./src/operator.ts",
+      "types": "./dist/operator.d.ts",
+      "import": "./dist/operator.js",
+      "default": "./dist/operator.js"
+    },
+    "./branch-name": {
+      "projects-source": "./src/branch-name.ts",
+      "types": "./dist/branch-name.d.ts",
+      "import": "./dist/branch-name.js",
+      "default": "./dist/branch-name.js"
+    },
+    "./layout-rules": {
+      "projects-source": "./src/layout-rules.ts",
+      "types": "./dist/layout-rules.d.ts",
+      "import": "./dist/layout-rules.js",
+      "default": "./dist/layout-rules.js"
+    },
+    "./portal": {
+      "projects-source": "./src/portal.ts",
+      "types": "./dist/portal.d.ts",
+      "import": "./dist/portal.js",
+      "default": "./dist/portal.js"
+    },
+    "./integration": {
+      "projects-source": "./src/integration.ts",
+      "types": "./dist/integration.d.ts",
+      "import": "./dist/integration.js",
+      "default": "./dist/integration.js"
+    },
+    "./session": {
+      "projects-source": "./src/session.ts",
+      "types": "./dist/session.d.ts",
+      "import": "./dist/session.js",
+      "default": "./dist/session.js"
+    },
+    "./delivery-brief": {
+      "projects-source": "./src/delivery-brief.ts",
+      "types": "./dist/delivery-brief.d.ts",
+      "import": "./dist/delivery-brief.js",
+      "default": "./dist/delivery-brief.js"
+    },
+    "./delivery-capabilities": {
+      "projects-source": "./src/delivery-capabilities.ts",
+      "types": "./dist/delivery-capabilities.d.ts",
+      "import": "./dist/delivery-capabilities.js",
+      "default": "./dist/delivery-capabilities.js"
+    },
+    "./delivery-catalog": {
+      "projects-source": "./src/delivery-catalog.ts",
+      "types": "./dist/delivery-catalog.d.ts",
+      "import": "./dist/delivery-catalog.js",
+      "default": "./dist/delivery-catalog.js"
+    },
+    "./ai-runtime": {
+      "projects-source": "./src/ai-runtime.ts",
+      "types": "./dist/ai-runtime.d.ts",
+      "import": "./dist/ai-runtime.js",
+      "default": "./dist/ai-runtime.js"
+    },
+    "./ai-execution-runtime": {
+      "projects-source": "./src/ai-execution-runtime.ts",
+      "types": "./dist/ai-execution-runtime.d.ts",
+      "import": "./dist/ai-execution-runtime.js",
+      "default": "./dist/ai-execution-runtime.js"
+    },
+    "./ai-catalog/seed": {
+      "projects-source": "./src/ai-catalog/seed/index.ts",
+      "types": "./dist/ai-catalog/seed/index.d.ts",
+      "import": "./dist/ai-catalog/seed/index.js",
+      "default": "./dist/ai-catalog/seed/index.js"
+    },
+    "./formal-issue": {
+      "projects-source": "./src/formal-issue.ts",
+      "types": "./dist/formal-issue.d.ts",
+      "import": "./dist/formal-issue.js",
+      "default": "./dist/formal-issue.js"
+    },
+    "./code": {
+      "projects-source": "./src/code.ts",
+      "types": "./dist/code.d.ts",
+      "import": "./dist/code.js",
+      "default": "./dist/code.js"
+    },
+    "./external-work-items": {
+      "projects-source": "./src/external-work-items.ts",
+      "types": "./dist/external-work-items.d.ts",
+      "import": "./dist/external-work-items.js",
+      "default": "./dist/external-work-items.js"
+    },
+    "./vocabulary": {
+      "projects-source": "./src/vocabulary.ts",
+      "types": "./dist/vocabulary.d.ts",
+      "import": "./dist/vocabulary.js",
+      "default": "./dist/vocabulary.js"
+    },
+    "./software-vocabulary": {
+      "projects-source": "./src/software-vocabulary.ts",
+      "types": "./dist/software-vocabulary.d.ts",
+      "import": "./dist/software-vocabulary.js",
+      "default": "./dist/software-vocabulary.js"
+    },
+    "./vocabulary-analytics": {
+      "projects-source": "./src/vocabulary-analytics.ts",
+      "types": "./dist/vocabulary-analytics.d.ts",
+      "import": "./dist/vocabulary-analytics.js",
+      "default": "./dist/vocabulary-analytics.js"
+    },
+    "./docs-templates": {
+      "projects-source": "./src/docs-templates.ts",
+      "types": "./dist/docs-templates.d.ts",
+      "import": "./dist/docs-templates.js",
+      "default": "./dist/docs-templates.js"
+    },
+    "./docs-classify": {
+      "projects-source": "./src/docs-classify.ts",
+      "types": "./dist/docs-classify.d.ts",
+      "import": "./dist/docs-classify.js",
+      "default": "./dist/docs-classify.js"
+    },
+    "./docs-markdoc": {
+      "projects-source": "./src/docs-markdoc/index.ts",
+      "types": "./dist/docs-markdoc/index.d.ts",
+      "import": "./dist/docs-markdoc/index.js",
+      "default": "./dist/docs-markdoc/index.js"
+    },
+    "./docs-readiness": {
+      "projects-source": "./src/docs-readiness.ts",
+      "types": "./dist/docs-readiness.d.ts",
+      "import": "./dist/docs-readiness.js",
+      "default": "./dist/docs-readiness.js"
+    },
+    "./docs-vocabulary": {
+      "projects-source": "./src/docs-vocabulary.ts",
+      "types": "./dist/docs-vocabulary.d.ts",
+      "import": "./dist/docs-vocabulary.js",
+      "default": "./dist/docs-vocabulary.js"
+    },
+    "./extensions": {
+      "projects-source": "./src/extensions/index.ts",
+      "types": "./dist/extensions/index.d.ts",
+      "import": "./dist/extensions/index.js",
+      "default": "./dist/extensions/index.js"
+    },
+    "./guidance/agent-instructions": {
+      "projects-source": "./src/guidance/agent-instructions.ts",
+      "types": "./dist/guidance/agent-instructions.d.ts",
+      "import": "./dist/guidance/agent-instructions.js",
+      "default": "./dist/guidance/agent-instructions.js"
+    },
+    "./docs-publication": {
+      "projects-source": "./src/docs-publication.ts",
+      "types": "./dist/docs-publication.d.ts",
+      "import": "./dist/docs-publication.js",
+      "default": "./dist/docs-publication.js"
+    },
+    "./host-contracts/*": {
+      "projects-source": "./src/host-contracts/*.ts",
+      "types": "./dist/host-contracts/*.d.ts",
+      "import": "./dist/host-contracts/*.js",
+      "default": "./dist/host-contracts/*.js"
+    },
+    "./shared/*": {
+      "projects-source": "./src/shared/*.ts",
+      "types": "./dist/shared/*.d.ts",
+      "import": "./dist/shared/*.js",
+      "default": "./dist/shared/*.js"
+    },
+    "./auth": {
+      "projects-source": "./src/auth.ts",
+      "types": "./dist/auth.d.ts",
+      "import": "./dist/auth.js",
+      "default": "./dist/auth.js"
+    },
+    "./shared/core/countries.json": {
+      "projects-source": "./src/shared/core/countries.json",
+      "default": "./dist/shared/core/countries.json"
+    },
+    "./product": {
+      "projects-source": "./src/product.ts",
+      "types": "./dist/product.d.ts",
+      "import": "./dist/product.js",
+      "default": "./dist/product.js"
+    },
+    "./providers": {
+      "projects-source": "./src/providers.ts",
+      "types": "./dist/providers.d.ts",
+      "import": "./dist/providers.js",
+      "default": "./dist/providers.js"
+    }
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "lint": "eslint .",
+    "test": "vitest run",
+    "clean": "rm -rf .turbo",
+    "prepack": "pnpm build",
+    "build": "node -e \"const fs=require('node:fs');const {version}=JSON.parse(fs.readFileSync('package.json','utf8'));fs.writeFileSync('src/sdk-version.ts','// Generated by \\`pnpm build\\` from \\`sdk/package.json\\`.\\nexport const SDK_VERSION = \\''+version+'\\'\\n')\" && rm -rf dist && tsc -p tsconfig.build.json"
+  },
+  "dependencies": {
+    "@markdoc/markdoc": "0.5.13",
+    "yaml": "2.9.1",
+    "zod": "4.4.3"
+  },
+  "devDependencies": {
+    "@types/node": "26.2.0",
+    "typescript": "5.9.3",
+    "vitest": "4.1.11"
+  },
+  "files": [
+    "dist/**/*.js",
+    "dist/**/*.d.ts",
+    "dist/**/*.json",
+    "src/**/*.ts",
+    "src/**/*.json",
+    "!**/*.test.*",
+    "!**/*.spec.*",
+    "!**/__tests__/**",
+    "!**/__fixtures__/**",
+    "!**/fixtures/**",
+    "!**/test/**",
+    "!**/test-credential.*",
+    "!**/test-helpers.*",
+    "!**/testing.*",
+    "public-exports.json",
+    "README.md",
+    "LICENSE"
+  ],
+  "engines": {
+    "node": ">=22.13"
+  },
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts"
+}

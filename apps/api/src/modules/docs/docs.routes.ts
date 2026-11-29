@@ -1,0 +1,107 @@
+import { Router } from 'express'
+
+import { requireInternalKey } from '../../http/internal-auth.js'
+import { requireModules } from '../../http/module-access.js'
+import {
+  docsTeamAuthorization,
+  organizationDocsTeamAuthorization,
+} from './docs-team-authorization.js'
+import * as controller from './docs.controller.js'
+import { requireInternalKeyOrSession } from '../../http/session-auth.js'
+
+export function createDocsRouter(): Router {
+  const router = Router({ mergeParams: true })
+  router.post(
+    '/pages/:pageRef/approve',
+    requireInternalKeyOrSession({ module: 'documentation' }),
+    docsTeamAuthorization(),
+    controller.approve
+  )
+  const maintainPagesAccess = [
+    requireInternalKeyOrSession({ module: 'documentation' }),
+    docsTeamAuthorization(),
+  ]
+  router.post('/pages/archive', maintainPagesAccess, controller.archivePages)
+  router.post('/pages/restore', maintainPagesAccess, controller.restorePages)
+  router.post('/pages/delete', maintainPagesAccess, controller.deletePages)
+  const docsAccess = [
+    requireInternalKey,
+    requireModules('documentation'),
+    docsTeamAuthorization(),
+  ]
+  router.post('/references/collect', docsAccess, controller.collect)
+  router.put('/errors/:code', docsAccess, controller.annotate)
+  router.post('/revisions/:revisionId/publish', docsAccess, controller.publish)
+
+  router.post('/pages/patch', docsAccess, controller.patch)
+  router.post('/check', docsAccess, controller.checkUnits)
+  router.post('/units', docsAccess, controller.writeUnits)
+  router.post('/init', docsAccess, controller.initDocs)
+  const readDocs = docsAccess
+  router.get('/gaps', readDocs, controller.gaps)
+  router.get('/project-config', readDocs, controller.getProjectConfig)
+  router.put('/project-config', readDocs, controller.updateProjectConfig)
+  router.get('/coverage', readDocs, controller.coverage)
+  router.get('/why', readDocs, controller.why)
+  router.get('/changes', readDocs, controller.changes)
+  router.get('/undecided', readDocs, controller.undecided)
+  router.post(
+    '/undecided/:itemId/propose',
+    [...docsAccess, requireModules('delivery')],
+    controller.proposeDecision
+  )
+  router.get('/pages', readDocs, controller.listNav)
+  router.get('/catalog', readDocs, controller.catalog)
+  router.get('/catalog/sets/:setKey', readDocs, controller.catalogSet)
+  const pageDetailAccess = [
+    requireInternalKeyOrSession({ module: 'documentation' }),
+    docsTeamAuthorization(),
+  ]
+  const pageReadAccess = [
+    requireInternalKeyOrSession({
+      module: 'documentation',
+      anyPermission: ['projects.view', 'docs.maintain'],
+    }),
+    docsTeamAuthorization({ access: 'read' }),
+  ]
+  router.get('/page-reads', pageReadAccess, controller.getPageReads)
+  router.post(
+    '/page-reads/stop-generating',
+    [
+      requireInternalKeyOrSession({
+        module: 'documentation',
+        permission: 'docs.maintain',
+      }),
+      docsTeamAuthorization(),
+    ],
+    controller.stopGeneratingPageKind
+  )
+  router.post(
+    '/pages/:pageRef/reads',
+    pageReadAccess,
+    controller.recordPageRead
+  )
+  router.get('/pages/by-key', pageDetailAccess, controller.retrieveByKey)
+  router.get('/pages/:pageRef', pageDetailAccess, controller.retrieve)
+  router.get('/pages/:pageRef/revisions', readDocs, controller.listRevisions)
+  router.get('/pages/:pageRef/review', readDocs, controller.reviewDraft)
+  router.get('/search', readDocs, controller.search)
+  router.post('/merge-reconcile', docsAccess, controller.merge)
+
+  return router
+}
+
+/** Organization-level Docs reads, mounted under `/organizations/:organizationId/docs`. */
+export function createOrganizationDocsRouter(): Router {
+  const router = Router({ mergeParams: true })
+  router.get(
+    '/system-map',
+    [
+      requireInternalKey,
+      requireModules('documentation'),
+      organizationDocsTeamAuthorization(),
+    ],
+    controller.systemMap
+  )
+  return router
+}

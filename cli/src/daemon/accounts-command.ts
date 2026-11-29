@@ -1,0 +1,627 @@
+import {
+  ACCOUNT_KINDS,
+  ACCOUNT_STATUSES,
+  ACCOUNT_VISIBILITIES,
+  type AccountKind,
+  type AccountStatus,
+  type AccountVisibility,
+} from '@876/projects/accounts'
+import { LIMIT_STATES, type LimitState } from '@876/projects/usage-ledger'
+import type { HostEnvironment } from '../env.js'
+import {
+  assertNoSecretText,
+  assertSafeEnvMap,
+  assertSafeEnvVarName,
+  defaultProviderForHarness,
+  detectAccounts,
+  mapLocalInstance,
+  readAccountsConfig,
+  readProviderAccountMetadata,
+  resolveAccountEntryRef,
+  resolveAccountTargetRef,
+  syncAccountsToApi,
+  upsertLocalAccount,
+  writeAccountsConfig,
+} from './accounts.js'
+import { machineId } from './machine.js'
+import { readMachineCredential } from './machine-monitor.js'
+import { UsageLedger, type LedgerRowInput } from './usage-ledger.js'
+import { createUsageDependencies, type UsageStepDeps } from './usage-preflight.js'
+
+export interface AccountsOutput {
+  log(message: string): void
+}
+
+export interface AccountsCommandDeps {
+  now?: () => number
+  usage?: UsageStepDeps
+  resolveProjectApi?: (homeDir: string) => Promise<{
+    projects: {
+      delivery: {
+        accounts: {
+          upsert: (orgId: string, body: never) => Promise<{ data: unknown; error: unknown }>
+          upsertInstance: (orgId: string, body: never) => Promise<{ data: unknown; error: unknown }>
+        }
+        usage: {
+          recordLimits: (orgId: string, body: never) => Promise<{ data: unknown; error: unknown }>
+        }
+      }
+    }
+    organizationId: string
+  } | null>
+}
+
+function flagValue(args: string[], name: string): string | undefined {
+  const index = args.indexOf(name)
+  if (index < 0 || index + 1 >= args.length) return undefined
+  return args[index + 1]
+}
+
+function flagValues(args: string[], name: string): string[] {
+  const values: string[] = []
+  for (let i = 0; i < args.length; i += 1) {
+    if (args[i] === name && i + 1 < args.length) {
+      values.push(args[i + 1]!)
+      i += 1
+    }
+  }
+  return values
+}
+
+function parseTimestampInput(raw: string | undefined): number | null {
+  if (!raw) return null
+  if (/^\d+$/.test(raw)) return Number(raw)
+  const ms = Date.parse(raw)
+  if (!Number.isFinite(ms)) {
+    throw new Error(`Invalid timestamp: "${raw}"`)
+  }
+  return Math.floor(ms / 1000)
+}
+
+function parseDurationSeconds(raw: string): number {
+  if (/^\d+$/.test(raw)) return Number(raw)
+  let total = 0
+  let matched = false
+  for (const part of raw.matchAll(/(\d+)\s*([dhms])/gi)) {
+    matched = true
+    const amount = Number(part[1])
+    const unit = part[2]!.toLowerCase()
+    total +=
+      unit === 'd'
+        ? amount * 86400
+        : unit === 'h'
+          ? amount * 3600
+          : unit === 'm'
+            ? amount * 60
+            : amount
+  }
+  if (!matched) {
+    throw new Error(`Invalid duration: "${raw}"`)
+  }
+  return total
+}
+
+function accountsUsage(out: AccountsOutput): number {
+  out.log(
+    'Usage: eight76 accounts <list|add|map|detect|set-window> [options]'
+  )
+  return 2
+}
+
+async function resolveDefaultProjectApi(homeDir: string) {
+  const { resolveDelegationApi } = await import('./delegations.js')
+  const api = await resolveDelegationApi(homeDir)
+  return api ? { projects: api.projects, organizationId: api.organizationId } : null
+}
+
+export async function commandAccounts(
+  env: HostEnvironment,
+  out: AccountsOutput,
+  args: string[],
+  deps: AccountsCommandDeps = {}
+): Promise<number> {
+  const [subcommand, ...rest] = args
+  const json = rest.includes('--json')
+  const nowSeconds = () => deps.now?.() ?? Math.floor(Date.now() / 1000)
+  const getProjectApi = deps.resolveProjectApi ?? resolveDefaultProjectApi
+
+  try {
+    switch (subcommand) {
+      case 'list': {
+        const config = await readAccountsConfig(env.homeDir)
+        const cred = await readMachineCredential(env.homeDir)
+        const machine = cred?.machineId ?? null
+        const salt = cred?.accountRefSalt ?? null
+
+        const accounts = await Promise.all(
+          Object.values(config.accounts).map(async (account) => {
+            const instances = Object.values(config.instances).filter(
+              (instance) => instance.accountKey === account.accountKey
+            )
+            const resolved = await resolveAccountEntryRef({
+              homeDir: env.homeDir,
+              account,
+              instance: instances[0],
+              salt,
+              machineId: machine,
+            })
+            return {
+              ...account,
+              accountRef: resolved.accountRef,
+              confidence: resolved.confidence,
+              instances,
+            }
+          })
+        )
+
+        if (json) {
+          out.log(JSON.stringify({ accounts }, null, 2))
+          return 0
+        }
+        if (accounts.length === 0) {
+          out.log('No accounts configured in ~/.876/accounts.json.')
+          return 0
+        }
+        for (const account of accounts) {
+          out.log(
+            `${account.accountKey}: ${account.label} (${account.providerKey}, ${account.kind}, ${account.status ?? 'active'}, confidence=${account.confidence}${account.accountRef ? `, ref=${account.accountRef.slice(0, 12)}` : ''})`
+          )
+          for (const instance of account.instances) {
+            const loc = instance.configDir
+              ? `config=${instance.configDir}`
+              : instance.apiKeyEnv
+                ? `env=${instance.apiKeyEnv}`
+                : 'unmapped'
+            out.log(
+              `  instance ${instance.id}: harness=${instance.harness} ${loc}${instance.t3InstanceId ? ` t3=${instance.t3InstanceId}` : ''}`
+            )
+          }
+        }
+        return 0
+      }
+
+      case 'add': {
+        const accountKey = rest.find((arg) => !arg.startsWith('-'))
+        const providerKey = flagValue(rest, '--provider')
+        if (!accountKey || !providerKey) {
+          out.log(
+            'Usage: eight76 accounts add <accountKey> --provider <providerKey> [--label <label>] [--kind <subscription|api|install>] [--provider-account-id <id>] [--account-ref <ref>] [--plan <planLabel>] [--status <status>] [--renew <renew>] [--visibility <private|organization>] [--notes <text>] [--json]'
+          )
+          return 2
+        }
+        const label = flagValue(rest, '--label') ?? accountKey
+        const kindRaw = (flagValue(rest, '--kind') ?? 'subscription') as AccountKind
+        if (!ACCOUNT_KINDS.includes(kindRaw)) {
+          out.log(`Invalid kind "${kindRaw}". Expected: ${ACCOUNT_KINDS.join(', ')}.`)
+          return 2
+        }
+        const statusRaw = flagValue(rest, '--status') as AccountStatus | undefined
+        if (statusRaw && !ACCOUNT_STATUSES.includes(statusRaw)) {
+          out.log(`Invalid status "${statusRaw}". Expected: ${ACCOUNT_STATUSES.join(', ')}.`)
+          return 2
+        }
+        const visibilityRaw = flagValue(rest, '--visibility') as
+          | AccountVisibility
+          | undefined
+        if (visibilityRaw && !ACCOUNT_VISIBILITIES.includes(visibilityRaw)) {
+          out.log(
+            `Invalid visibility "${visibilityRaw}". Expected: ${ACCOUNT_VISIBILITIES.join(', ')}.`
+          )
+          return 2
+        }
+        const providerAccountId = flagValue(rest, '--provider-account-id') ?? null
+        const explicitRef = flagValue(rest, '--account-ref') ?? null
+        const planLabel = flagValue(rest, '--plan') ?? null
+        const renew = flagValue(rest, '--renew') ?? null
+        const notes = flagValue(rest, '--notes') ?? null
+        assertNoSecretText('accountKey', accountKey)
+        assertNoSecretText('providerKey', providerKey)
+        assertNoSecretText('label', label)
+        if (providerAccountId) assertNoSecretText('providerAccountId', providerAccountId)
+        if (explicitRef) assertNoSecretText('accountRef', explicitRef)
+
+        const entry = {
+          accountKey,
+          label,
+          providerKey,
+          kind: kindRaw,
+          ...(visibilityRaw ? { visibility: visibilityRaw } : {}),
+          ...(statusRaw ? { status: statusRaw } : {}),
+          ...(providerAccountId ? { providerAccountId } : {}),
+          ...(explicitRef ? { accountRef: explicitRef } : {}),
+          ...(planLabel ? { planLabel } : {}),
+          ...(renew ? { renew } : {}),
+          ...(notes ? { notes } : {}),
+        }
+        await upsertLocalAccount(env, entry)
+
+        const cred = await readMachineCredential(env.homeDir)
+        const resolved = await resolveAccountEntryRef({
+          homeDir: env.homeDir,
+          account: entry,
+          salt: cred?.accountRefSalt ?? null,
+          machineId: cred?.machineId ?? null,
+        })
+        if (resolved.accountRef) {
+          const api = await getProjectApi(env.homeDir).catch(() => null)
+          if (api) {
+            await api.projects.delivery.accounts
+              .upsert(api.organizationId, {
+                accountRef: resolved.accountRef,
+                providerKey: entry.providerKey,
+                label: entry.label,
+                kind: entry.kind,
+                ...(entry.visibility ? { visibility: entry.visibility } : {}),
+                ...(entry.status ? { status: entry.status } : {}),
+                ...(entry.planLabel ? { planLabel: entry.planLabel } : {}),
+                ...(entry.renew ? { renew: entry.renew } : {}),
+                ...(entry.notes ? { notes: entry.notes } : {}),
+              } as never)
+              .catch(() => null)
+          }
+        }
+        if (json) {
+          out.log(
+            JSON.stringify({
+              account: entry,
+              accountRef: resolved.accountRef,
+              confidence: resolved.confidence,
+            })
+          )
+        } else {
+          out.log(`Account "${accountKey}" saved.`)
+        }
+        return 0
+      }
+
+      case 'map': {
+        const instanceId = rest.find((arg) => !arg.startsWith('-'))
+        const harness = flagValue(rest, '--harness')
+        const accountKey = flagValue(rest, '--account')
+        if (!instanceId || !harness || !accountKey) {
+          out.log(
+            'Usage: eight76 accounts map <instanceId> --harness <harness> --account <accountKey> [--config-dir <path>] [--env <VAR_NAME|KEY=VALUE>] [--api-key-env <VAR_NAME>] [--t3-instance <id>] [--provider <providerKey>] [--label <label>] [--kind <subscription|api|install>] [--provider-account-id <id>] [--json]'
+          )
+          return 2
+        }
+        const configDir = flagValue(rest, '--config-dir') ?? null
+        const t3InstanceId = flagValue(rest, '--t3-instance') ?? null
+        let apiKeyEnv = flagValue(rest, '--api-key-env') ?? null
+        const envFlags = flagValues(rest, '--env')
+        const envMap: Record<string, string> = {}
+        for (const rawEnv of envFlags) {
+          const eq = rawEnv.indexOf('=')
+          if (eq === -1) {
+            assertSafeEnvVarName('env', rawEnv)
+            apiKeyEnv = rawEnv
+          } else {
+            const key = rawEnv.slice(0, eq)
+            const value = rawEnv.slice(eq + 1)
+            assertSafeEnvVarName('env', key)
+            envMap[key] = value
+          }
+        }
+        if (apiKeyEnv) assertSafeEnvVarName('apiKeyEnv', apiKeyEnv)
+        assertSafeEnvMap('map', envMap)
+        if (configDir) assertNoSecretText('configDir', configDir)
+        if (t3InstanceId) assertNoSecretText('t3InstanceId', t3InstanceId)
+
+        const config = await readAccountsConfig(env.homeDir)
+        let account = config.accounts[accountKey]
+        const providerFlag = flagValue(rest, '--provider')
+        const explicitProviderId = flagValue(rest, '--provider-account-id') ?? null
+        if (explicitProviderId) {
+          assertNoSecretText('providerAccountId', explicitProviderId)
+        }
+        const metadata = configDir
+          ? await readProviderAccountMetadata({
+              harness,
+              configDir,
+              homeDir: env.homeDir,
+            })
+          : null
+
+        if (!account) {
+          const providerKey =
+            providerFlag ?? metadata?.providerKey ?? defaultProviderForHarness(harness)
+          const kindRaw = flagValue(rest, '--kind') as AccountKind | undefined
+          if (kindRaw && !ACCOUNT_KINDS.includes(kindRaw)) {
+            out.log(`Invalid kind "${kindRaw}". Expected: ${ACCOUNT_KINDS.join(', ')}.`)
+            return 2
+          }
+          const kind: AccountKind =
+            kindRaw ??
+            (apiKeyEnv || harness === 'openrouter'
+              ? 'api'
+              : metadata?.kind ?? 'subscription')
+          account = {
+            accountKey,
+            label: flagValue(rest, '--label') ?? accountKey,
+            providerKey,
+            kind,
+            ...((explicitProviderId ?? metadata?.providerAccountId)
+              ? { providerAccountId: explicitProviderId ?? metadata?.providerAccountId }
+              : {}),
+          }
+          await upsertLocalAccount(env, account)
+        }
+
+        const confidence =
+          explicitProviderId || metadata?.providerAccountId || account.providerAccountId
+            ? 'high'
+            : metadata?.confidence ?? (account.kind === 'install' ? 'high' : 'low')
+
+        const instanceEntry = {
+          id: instanceId,
+          harness,
+          accountKey,
+          ...(configDir ? { configDir } : {}),
+          ...(Object.keys(envMap).length > 0 ? { env: envMap } : {}),
+          ...(apiKeyEnv ? { apiKeyEnv } : {}),
+          ...(t3InstanceId ? { t3InstanceId } : {}),
+          confidence,
+        }
+        await mapLocalInstance(env, instanceEntry)
+
+        const cred = await readMachineCredential(env.homeDir)
+        const salt = cred?.accountRefSalt ?? null
+        const resolved = await resolveAccountEntryRef({
+          homeDir: env.homeDir,
+          account,
+          instance: instanceEntry,
+          salt,
+          machineId: cred?.machineId ?? null,
+        })
+        if (salt && cred?.machineId) {
+          const api = await getProjectApi(env.homeDir).catch(() => null)
+          if (api) {
+            await syncAccountsToApi({
+              homeDir: env.homeDir,
+              machineId: cred.machineId,
+              salt,
+              now: nowSeconds(),
+              upsertAccount: async (input) =>
+                (
+                  await api.projects.delivery.accounts.upsert(
+                    api.organizationId,
+                    input as never
+                  )
+                ).data as never,
+              upsertInstance: async (input) =>
+                (
+                  await api.projects.delivery.accounts.upsertInstance(
+                    api.organizationId,
+                    input as never
+                  )
+                ).data as never,
+            }).catch(() => null)
+          }
+        }
+
+        if (json) {
+          out.log(
+            JSON.stringify({
+              account,
+              instance: instanceEntry,
+              ...(resolved.accountRef
+                ? { accountRef: resolved.accountRef, confidence: resolved.confidence }
+                : {}),
+            })
+          )
+        } else {
+          out.log(
+            `Mapped instance "${instanceId}" (${harness}) -> account "${accountKey}".`
+          )
+        }
+        return 0
+      }
+
+      case 'detect': {
+        const apply = rest.includes('--apply')
+        const cred = await readMachineCredential(env.homeDir)
+        const salt = flagValue(rest, '--salt') ?? cred?.accountRefSalt ?? null
+        const machineIdOpt =
+          flagValue(rest, '--machine-id') ?? cred?.machineId ?? (apply ? await machineId(env.homeDir) : null)
+        const proposed = await detectAccounts(env, {
+          salt,
+          machineId: machineIdOpt,
+        })
+
+        if (apply) {
+          const config = await readAccountsConfig(env.homeDir)
+          for (const item of proposed) {
+            if (!config.accounts[item.accountKey]) {
+              config.accounts[item.accountKey] = {
+                accountKey: item.accountKey,
+                label: item.label,
+                providerKey: item.providerKey,
+                kind: item.kind,
+                ...(item.providerAccountId
+                  ? { providerAccountId: item.providerAccountId }
+                  : {}),
+              }
+            }
+            if (!config.instances[item.id]) {
+              config.instances[item.id] = {
+                id: item.id,
+                harness: item.harness,
+                accountKey: item.accountKey,
+                configDir: item.configLocation,
+                confidence: item.confidence,
+              }
+            }
+          }
+          await writeAccountsConfig(env.homeDir, config)
+
+          if (salt && machineIdOpt) {
+            const api = await getProjectApi(env.homeDir).catch(() => null)
+            if (api) {
+              await syncAccountsToApi({
+                homeDir: env.homeDir,
+                machineId: machineIdOpt,
+                salt,
+                now: nowSeconds(),
+                upsertAccount: async (input) =>
+                  (
+                    await api.projects.delivery.accounts.upsert(
+                      api.organizationId,
+                      input as never
+                    )
+                  ).data as never,
+                upsertInstance: async (input) =>
+                  (
+                    await api.projects.delivery.accounts.upsertInstance(
+                      api.organizationId,
+                      input as never
+                    )
+                  ).data as never,
+              }).catch(() => null)
+            }
+          }
+        }
+
+        if (json) {
+          out.log(JSON.stringify({ proposed, applied: apply }, null, 2))
+          return 0
+        }
+        if (proposed.length === 0) {
+          out.log('No harness accounts detected.')
+          return 0
+        }
+        for (const item of proposed) {
+          out.log(
+            `${item.id}: harness=${item.harness} provider=${item.providerKey} kind=${item.kind} location=${item.configLocation} confidence=${item.confidence}${item.accountRef ? ` ref=${item.accountRef.slice(0, 12)}` : ''}`
+          )
+        }
+        if (apply) {
+          out.log(`Saved ${proposed.length} detected entries to ~/.876/accounts.json.`)
+        }
+        return 0
+      }
+
+      case 'set-window': {
+        const target = rest.find((arg) => !arg.startsWith('-'))
+        const harness = flagValue(rest, '--harness')
+        const bucket = flagValue(rest, '--bucket')
+        const windowKind = flagValue(rest, '--window')
+        if (!target || !harness || !bucket || !windowKind) {
+          out.log(
+            'Usage: eight76 accounts set-window <accountKeyOrRef> --harness <harness> --bucket <bucket> --window <windowKind> [--state <available|exhausted>] [--used <n>] [--limit <n>] [--used-percent <n>] [--unit <unit>] [--scope <scope>] [--raw-id <id>] [--scope-model <model>] [--resets-at <unix|iso>] [--resets-in <seconds|duration>] [--observed-at <unix|iso>] [--json]'
+          )
+          return 2
+        }
+        const now =
+          parseTimestampInput(flagValue(rest, '--observed-at')) ?? nowSeconds()
+        const resetsInRaw = flagValue(rest, '--resets-in')
+        const resetsAt =
+          parseTimestampInput(flagValue(rest, '--resets-at')) ??
+          (resetsInRaw ? now + parseDurationSeconds(resetsInRaw) : null)
+        const usedRaw = flagValue(rest, '--used')
+        const limitRaw = flagValue(rest, '--limit')
+        const usedPercentRaw = flagValue(rest, '--used-percent')
+        const used = usedRaw !== undefined ? Number(usedRaw) : null
+        const limit = limitRaw !== undefined ? Number(limitRaw) : null
+        if (used !== null && !Number.isFinite(used)) {
+          out.log(`Invalid --used value "${usedRaw}".`)
+          return 2
+        }
+        if (limit !== null && !Number.isFinite(limit)) {
+          out.log(`Invalid --limit value "${limitRaw}".`)
+          return 2
+        }
+        const usedPercent =
+          usedPercentRaw !== undefined
+            ? Number(usedPercentRaw)
+            : used !== null && limit !== null && limit > 0
+              ? Math.min(100, Math.max(0, (used / limit) * 100))
+              : null
+        if (usedPercent !== null && !Number.isFinite(usedPercent)) {
+          out.log(`Invalid --used-percent value "${usedPercentRaw}".`)
+          return 2
+        }
+        const stateRaw = flagValue(rest, '--state') as LimitState | undefined
+        if (stateRaw !== undefined && !LIMIT_STATES.includes(stateRaw)) {
+          out.log(
+            `Invalid --state value "${stateRaw}". Expected: ${LIMIT_STATES.join(', ')}.`
+          )
+          return 2
+        }
+        const state: LimitState =
+          stateRaw ??
+          ((usedPercent !== null && usedPercent >= 100) ||
+          (limit !== null && limit > 0 && used !== null && used >= limit)
+            ? 'exhausted'
+            : 'available')
+        const scope = flagValue(rest, '--scope') ?? 'account'
+        const rawId = flagValue(rest, '--raw-id') ?? null
+        const scopeModel = flagValue(rest, '--scope-model') ?? null
+        const unit = flagValue(rest, '--unit') ?? null
+        assertNoSecretText('harness', harness)
+        assertNoSecretText('bucket', bucket)
+        assertNoSecretText('windowKind', windowKind)
+        assertNoSecretText('scope', scope)
+        if (rawId) assertNoSecretText('rawId', rawId)
+        if (scopeModel) assertNoSecretText('scopeModel', scopeModel)
+        if (unit) assertNoSecretText('unit', unit)
+
+        const { accountRef, label } = await resolveAccountTargetRef(
+          env.homeDir,
+          target
+        )
+        const row: LedgerRowInput = {
+          harnessKey: harness,
+          accountRef,
+          bucket,
+          windowKind,
+          windowMinutes: null,
+          scope,
+          rawId,
+          scopeModel,
+          unit,
+          used,
+          limit,
+          state,
+          provenance: 'manual',
+          confidence: 'high',
+          usedPercent,
+          resetsAt,
+          observedAt: now,
+        }
+
+        if (deps.usage) {
+          await deps.usage.ledger.record([row])
+        } else {
+          const api = await getProjectApi(env.homeDir).catch(() => null)
+          const id = await machineId(env.homeDir)
+          if (api) {
+            const usageDeps = createUsageDependencies({
+              host: env,
+              machineId: id,
+              projects: api.projects as never,
+              organizationId: api.organizationId,
+            })
+            await usageDeps.ledger.record([row])
+          } else {
+            const ledger = new UsageLedger({ homeDir: env.homeDir, now: () => now * 1000 })
+            await ledger.record([row])
+          }
+        }
+
+        if (json) {
+          out.log(JSON.stringify({ account: label, accountRef, window: row }))
+        } else {
+          out.log(
+            `Recorded manual ${windowKind} window for ${label} (${harness}/${bucket}): ${state}${usedPercent !== null ? ` (${usedPercent}%)` : ''}.`
+          )
+        }
+        return 0
+      }
+
+      default:
+        return accountsUsage(out)
+    }
+  } catch (error) {
+    out.log(error instanceof Error ? error.message : String(error))
+    return 1
+  }
+}

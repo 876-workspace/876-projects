@@ -1,0 +1,86 @@
+// Delivery catalog. Billing item IDs are opaque references.
+model Offering {
+  id               String @id
+  tenantId         String @map("tenant_id")
+  name             String
+  kind             String
+  description      String
+  baseCapabilityId String? @map("base_capability_id")
+  status           String
+  createdAt        BigInt @map("created_at")
+  updatedAt        BigInt @map("updated_at")
+
+  @@unique([tenantId, id])
+  @@index([tenantId, status])
+  @@map("projects_delivery_offerings")
+}
+
+model Capability {
+  id                String @id
+  tenantId          String @map("tenant_id")
+  offeringId        String? @map("offering_id")
+  name              String
+  description       String
+  kind              String
+  requirements      Json
+  effortMinHours    Float @map("effort_min_hours")
+  effortMaxHours    Float @map("effort_max_hours")
+  integrationTarget Json? @map("integration_target")
+  createdAt         BigInt @map("created_at")
+  updatedAt         BigInt @map("updated_at")
+
+  @@unique([tenantId, id])
+  @@index([tenantId, offeringId])
+  @@map("projects_delivery_capabilities")
+}
+
+model CapabilityPrice {
+  id            String @id
+  tenantId      String @map("tenant_id")
+  capabilityId  String @map("capability_id")
+  billingItemId String @map("billing_item_id")
+  pricing       String
+  unitLabel     String? @map("unit_label")
+  createdAt     BigInt @map("created_at")
+  updatedAt     BigInt @map("updated_at")
+
+  @@unique([tenantId, id])
+  @@index([tenantId, capabilityId])
+  @@map("projects_delivery_capability_prices")
+}
+
+model CapabilityStarter {
+  id           String @id
+  tenantId     String @map("tenant_id")
+  capabilityId String @map("capability_id")
+  path         String
+  commitSha    String @map("commit_sha")
+  createdAt    BigInt @map("created_at")
+
+  @@unique([tenantId, id])
+  @@index([tenantId, capabilityId])
+  @@map("projects_delivery_capability_starters")
+}
+
+model EngagementSelection {
+  id            String  @id
+  tenantId      String  @map("tenant_id")
+  engagementId  String  @map("engagement_id")
+  offeringId    String  @map("offering_id")
+  capabilities  Json
+  starters      Json
+  catalogRows   Json    @map("catalog_rows")
+  status        String
+  supersedesId  String? @map("supersedes_id")
+  projectId     String? @map("project_id")
+  baselineId    String? @map("baseline_id")
+  quoteId       String? @map("quote_id")
+  changeOrderId String? @map("change_order_id")
+  generated     Json?
+  createdAt     BigInt  @map("created_at")
+  updatedAt     BigInt  @map("updated_at")
+
+  @@unique([tenantId, id])
+  @@index([tenantId, engagementId])
+  @@map("projects_delivery_engagement_selections")
+}

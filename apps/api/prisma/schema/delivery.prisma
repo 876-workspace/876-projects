@@ -1,0 +1,1506 @@
+model Repository {
+  id                   String  @id
+  tenantId             String  @map("tenant_id")
+  name                 String
+  url                  String?
+  providerKey          String? @map("provider_key")
+  defaultBranch        String? @map("default_branch")
+  lastObservedRevision String? @map("last_observed_revision")
+  lastObservedAt       BigInt? @map("last_observed_at")
+  createdAt            BigInt  @map("created_at")
+  updatedAt            BigInt  @map("updated_at")
+
+  tenant           Tenant                    @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  projectLinks     ProjectRepository[]
+  releaseUnits     ReleaseUnit[]
+  developmentLinks WorkItemDevelopmentLink[]
+
+  externalWorkItems    ExternalWorkItemLink[]
+  externalPublications ExternalPublication[]
+  githubConnection     GitHubRepositoryConnection?
+  codePullRequests     CodePullRequest[]
+  harnessSessions      HarnessSession[]
+  softwareBindings     SoftwareBinding[]
+  changes              RepositoryChange[]
+  knowledgeSources     KnowledgeSource[]
+
+  @@unique([tenantId, id])
+  @@index([tenantId, name])
+  @@map("projects_repositories")
+}
+
+model ProjectRepository {
+  id           String @id
+  tenantId     String @map("tenant_id")
+  projectId    String @map("project_id")
+  repositoryId String @map("repository_id")
+  rootPath     String @default("") @map("root_path")
+  createdAt    BigInt @map("created_at")
+  updatedAt    BigInt @map("updated_at")
+
+  tenant     Tenant     @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  project    Project    @relation(fields: [tenantId, projectId], references: [tenantId, id], onDelete: Cascade)
+  repository Repository @relation(fields: [tenantId, repositoryId], references: [tenantId, id], onDelete: Cascade)
+
+  @@unique([projectId, repositoryId])
+  @@index([tenantId, projectId])
+  @@index([tenantId, repositoryId])
+  @@map("projects_project_repositories")
+}
+
+model Run {
+  delegationMaxDepth Int @default(2) @map("delegation_max_depth")
+  dispatchConcurrency Int @default(5) @map("dispatch_concurrency")
+  dispatchProfiles Json @default("{}") @map("dispatch_profiles")
+  dispatchPolicy Json @default("[]") @map("dispatch_policy")
+  id                      String   @id
+  tenantId                String   @map("tenant_id")
+  issueId                 String   @map("issue_id")
+  projectId               String   @map("project_id")
+  number                  Int
+  title                   String
+  status                  String   @default("proposed")
+  strategy                String   @default("direct")
+  baseBranch              String?  @map("base_branch")
+  workingBranch           String?  @map("working_branch")
+  targets                 String[]
+  startedAt               BigInt?  @map("started_at")
+  completedAt             BigInt?  @map("completed_at")
+  createdByUserId         String?  @map("created_by_user_id")
+  sourceRef               String?  @map("source_ref")
+  planId                  String?  @map("plan_id")
+  planRevisionId          String?  @map("plan_revision_id")
+  harnessSessionId        String?  @map("harness_session_id")
+  executionPattern        String?  @map("execution_pattern")
+  baseRevision            String?  @map("base_revision")
+  headRevision            String?  @map("head_revision")
+  docsStatus              String?  @map("docs_status")
+  docsNote                String?  @map("docs_note")
+  publicContractChanged   Boolean  @default(false) @map("public_contract_changed")
+  reconciledAt            BigInt?  @map("reconciled_at")
+  reconciledByExecutionId String?  @map("reconciled_by_execution_id")
+  reconciliationSourceRef String?  @map("reconciliation_source_ref")
+  documentationEvidence   Json?    @map("documentation_evidence")
+  result                  String?
+  completionSummary       String?  @map("completion_summary")
+  trackingPolicySnapshot  String?  @map("tracking_policy_snapshot")
+  waitReason              String?  @map("wait_reason")
+  waitExpectedUntil       BigInt?  @map("wait_expected_until")
+  summary                 String? // one-line goal for the run picker and run card
+  createdAt               BigInt   @map("created_at")
+  updatedAt               BigInt   @map("updated_at")
+
+  tenant             Tenant                   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  issue              Issue                    @relation(fields: [tenantId, issueId], references: [tenantId, id], onDelete: Cascade)
+  project            Project                  @relation(fields: [tenantId, projectId], references: [tenantId, id], onDelete: Cascade)
+  harnessSession     HarnessSession?          @relation(fields: [tenantId, harnessSessionId], references: [tenantId, id], onDelete: SetNull)
+  steps              RunStep[]
+  planAdoptions      RunPlanAdoption[]
+  plan               Plan?                    @relation(fields: [tenantId, planId], references: [tenantId, id], onDelete: Restrict)
+  planRevision       PlanRevision?            @relation(fields: [planRevisionId, planId], references: [id, planId], onDelete: Restrict)
+  briefs             Brief[]
+  dependencies       RunDependency[]
+  decisions          Decision[]
+  executions         Execution[]
+  verifications      Verification[]
+  taskAttempts       RunTaskAttempt[]
+  transcripts        AgentTranscript[]
+  transcriptSegments AgentTranscriptSegment[]
+  traceArtifacts     AgentTraceArtifact[]
+  dispatchItems      RunDispatchItem[]
+  dispatchSupervisors RunDispatchSupervisor[]
+
+  cleanupReceipt     RunCleanupReceipt?
+
+  @@unique([issueId, number])
+  @@unique([tenantId, sourceRef])
+  @@index([tenantId, waitExpectedUntil])
+  @@index([tenantId, issueId])
+  @@index([tenantId, projectId])
+  @@index([tenantId, planId, planRevisionId])
+  @@index([tenantId, harnessSessionId])
+  @@unique([tenantId, id])
+  @@index([planRevisionId, planId])
+  @@map("projects_runs")
+}
+
+model RunCleanupReceipt {
+  id        String  @id
+  tenantId  String  @map("tenant_id")
+  runId     String  @map("run_id")
+  steps     Json
+  remaining Json    @default("[]")
+  recovery  String?
+  createdAt BigInt  @map("created_at")
+  updatedAt BigInt  @map("updated_at")
+
+  run Run @relation(fields: [tenantId, runId], references: [tenantId, id], onDelete: Cascade)
+
+  @@unique([tenantId, runId])
+  @@map("projects_run_cleanup_receipts")
+}
+
+// Unused since agent delegation (plan agent-delegation); drop only with explicit approval.
+model RunDispatchSupervisor {
+  runId             String @map("run_id")
+  parentExecutionId String @map("parent_execution_id")
+  tenantId          String @map("tenant_id")
+  leaseId           String @map("lease_id")
+  expiresAt         BigInt @map("expires_at")
+  run               Run @relation(fields: [tenantId, runId], references: [tenantId, id], onDelete: Cascade)
+
+  @@id([runId, parentExecutionId])
+  @@index([tenantId, expiresAt])
+  @@index([tenantId, runId])
+  @@map("projects_run_dispatch_supervisors")
+}
+
+// Dispatch is execution scheduling; semantic task progress remains on RunTask.
+// Unused since agent delegation (plan agent-delegation); drop only with explicit approval.
+model RunDispatchItem {
+  id                String @id
+  tenantId          String @map("tenant_id")
+  runId             String @map("run_id")
+  parentExecutionId String @map("parent_execution_id")
+  issueId           String @map("issue_id")
+  taskId            String @map("task_id")
+  briefId           String @map("brief_id")
+  priority          Int @default(0)
+  dependsOn         Json @default("[]") @map("depends_on")
+  spec              Json
+  policy            Json
+  state             String @default("queued")
+  attemptCount      Int @default(0) @map("attempt_count")
+  leaseId           String? @map("lease_id")
+  leaseExpiresAt    BigInt? @map("lease_expires_at")
+  previousSummary   String? @map("previous_summary")
+  createdAt         BigInt @map("created_at")
+  updatedAt         BigInt @map("updated_at")
+  tenant            Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  run               Run @relation(fields: [tenantId, runId], references: [tenantId, id], onDelete: Cascade)
+  attempts          RunDispatchAttempt[]
+
+  @@unique([runId, taskId])
+  @@index([tenantId, runId, state, priority])
+  @@unique([tenantId, id])
+  @@map("projects_run_dispatch_items")
+}
+
+// Unused since agent delegation (plan agent-delegation); drop only with explicit approval.
+model RunDispatchAttempt {
+  id             String @id
+  tenantId       String @map("tenant_id")
+  itemId         String @map("item_id")
+  attemptNumber  Int @map("attempt_number")
+  leaseId        String @map("lease_id")
+  executionId    String? @map("execution_id")
+  status         String @default("running")
+  harness        String
+  modelProfile   String? @map("model_profile")
+  modelIdentifier String? @map("model_identifier")
+  workerPid      Int? @map("worker_pid")
+  workerHost     String? @map("worker_host")
+  baseRevision   String? @map("base_revision")
+  resultRevision String? @map("result_revision")
+  verificationCount Int? @map("verification_count")
+  effort         String?
+  worktree       String?
+  startedAt      BigInt @map("started_at")
+  heartbeatAt    BigInt @map("heartbeat_at")
+  leaseExpiresAt BigInt @map("lease_expires_at")
+  summary        String?
+  finishedAt     BigInt? @map("finished_at")
+  tenant         Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  item           RunDispatchItem @relation(fields: [tenantId, itemId], references: [tenantId, id], onDelete: Cascade)
+
+  @@unique([itemId, attemptNumber])
+  @@index([tenantId, itemId])
+  @@map("projects_run_dispatch_attempts")
+}
+
+model RunStep {
+  id                  String  @id
+  tenantId            String  @map("tenant_id")
+  runId               String  @map("run_id")
+  key                 String
+  title               String
+  descriptionMarkdown String  @default("") @map("description_markdown")
+  status              String  @default("planned")
+  kind                String?
+  objectiveMarkdown   String? @map("objective_markdown")
+  completionCriteria  Json?   @map("completion_criteria")
+  sourceRef           String? @map("source_ref")
+  position            Int     @default(0)
+  startedAt           BigInt? @map("started_at")
+  finishedAt          BigInt? @map("finished_at")
+  createdAt           BigInt  @map("created_at")
+  updatedAt           BigInt  @map("updated_at")
+
+  tenant        Tenant         @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  run           Run            @relation(fields: [tenantId, runId], references: [tenantId, id], onDelete: Cascade)
+  briefs        Brief[]
+  decisions     Decision[]
+  executions    Execution[]
+  verifications Verification[]
+
+  @@unique([runId, key])
+  @@unique([tenantId, sourceRef])
+  @@index([tenantId, runId])
+  @@unique([tenantId, id])
+  @@map("projects_run_steps")
+}
+
+// Durable issue-scoped development work. Run-local progress is recorded by
+// RunTaskAttempt; TaskList remains project planning over Issues.
+model RunTask {
+  id                   String  @id
+  tenantId             String  @map("tenant_id")
+  projectId            String  @map("project_id")
+  issueId              String  @map("issue_id")
+  planId               String? @map("plan_id")
+  goalKey              String? @map("goal_key")
+  parentTaskId         String? @map("parent_task_id")
+  key                  String?
+  title                String
+  description          String  @default("")
+  content              String?
+  activeForm           String? @map("active_form")
+  taskClass            String? @map("task_class")
+  status               String  @default("pending")
+  position             Int     @default(0)
+  priority             String  @default("none")
+  origin               String  @default("projects")
+  sourceRef            String? @map("source_ref")
+  createdByUserId      String? @map("created_by_user_id")
+  createdByExecutionId String? @map("created_by_execution_id")
+  assignedExecutionId  String? @map("assigned_execution_id")
+  blockingReason       String? @map("blocking_reason")
+  startedAt            BigInt? @map("started_at")
+  completedAt          BigInt? @map("completed_at")
+  canceledAt           BigInt? @map("canceled_at")
+  revision             Int     @default(1)
+  createdAt            BigInt  @map("created_at")
+  updatedAt            BigInt  @map("updated_at")
+
+  tenant           Tenant           @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  plan             Plan?            @relation(fields: [tenantId, planId], references: [tenantId, id], onDelete: Restrict)
+  project          Project          @relation(fields: [tenantId, projectId], references: [tenantId, id], onDelete: Cascade)
+  issue            Issue            @relation(fields: [tenantId, issueId], references: [tenantId, id], onDelete: Cascade)
+  parent           RunTask?         @relation("RunTaskTree", fields: [tenantId, parentTaskId], references: [tenantId, id], onDelete: SetNull)
+  children         RunTask[]        @relation("RunTaskTree")
+  attempts         RunTaskAttempt[]
+  workerExecutions Execution[]      @relation("TaskWorkers")
+  // M6: plan pins reference Docs pages by id. No DB relation: pins are
+  // validated in service code and nulled when Docs cut over from Wiki.
+  creator          Execution?       @relation("TaskCreator", fields: [tenantId, createdByExecutionId], references: [tenantId, id], onDelete: SetNull)
+  assignee         Execution?       @relation("TaskAssignee", fields: [tenantId, assignedExecutionId], references: [tenantId, id], onDelete: SetNull)
+  findingRemediations FindingRemediation[]
+
+  @@unique([tenantId, issueId, key])
+  @@unique([tenantId, sourceRef])
+  @@index([tenantId, projectId, issueId, status, position])
+  @@index([tenantId, assignedExecutionId])
+  @@unique([tenantId, id])
+  @@index([tenantId, createdByExecutionId])
+  @@index([tenantId, parentTaskId])
+  @@index([tenantId, planId])
+  @@map("projects_run_tasks")
+}
+
+model RunTaskAttempt {
+  id            String  @id
+  tenantId      String  @map("tenant_id")
+  taskId        String  @map("task_id")
+  runId         String  @map("run_id")
+  executionId   String? @map("execution_id")
+  sourceRef     String? @map("source_ref")
+  attemptNumber Int     @default(1) @map("attempt_number")
+  status        String  @default("pending")
+  startedAt     BigInt? @map("started_at")
+  completedAt   BigInt? @map("completed_at")
+  failureReason String? @map("failure_reason")
+  createdAt     BigInt  @map("created_at")
+  updatedAt     BigInt  @map("updated_at")
+
+  tenant    Tenant     @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  task      RunTask    @relation(fields: [tenantId, taskId], references: [tenantId, id], onDelete: Cascade)
+  run       Run        @relation(fields: [tenantId, runId], references: [tenantId, id], onDelete: Cascade)
+  execution Execution? @relation(fields: [tenantId, executionId], references: [tenantId, id], onDelete: SetNull)
+
+  @@unique([tenantId, sourceRef])
+  @@unique([tenantId, taskId, runId, attemptNumber], map: "projects_run_task_attempt_number_key")
+  @@index([tenantId, runId, status])
+  @@index([tenantId, taskId, createdAt])
+  @@index([tenantId, executionId])
+  @@map("projects_run_task_attempts")
+}
+
+/// One top-level Brief per phase (phase_id, across every Run), enforced by the partial unique index projects_briefs_phase_root_key in migration 20261124120000_knowledge_data_model; child Briefs carry parentBriefId. A Run does not own the Brief: attempts (Executions) carry their Run, and run_id is where the Brief is placed now.
+model Brief {
+  kind                  String   @default("implementation")
+  id                    String   @id
+  tenantId              String   @map("tenant_id")
+  runId                 String?  @map("run_id")
+  phaseId               String?  @map("phase_id")
+  stepId                String?  @map("step_id")
+  key                   String
+  title                 String
+  objective             String?
+  bodyMarkdown          String   @map("body_markdown")
+  status                String   @default("draft")
+  scopePaths            String[] @map("scope_paths")
+  forbiddenPaths        String[] @map("forbidden_paths")
+  recommendedCapability String?  @map("recommended_capability")
+  position              Int      @default(0)
+  size                  String?
+  /// `public`, `internal`, `confidential`, or `restricted`; read by execution rules.
+  dataLevel             String?  @map("data_level")
+  parentBriefId         String?  @map("parent_brief_id")
+  parentSections        String[] @default([]) @map("parent_sections")
+  snapshot              Json?
+  authorExecutionId     String?  @map("author_execution_id") // orchestrator execution that wrote this brief
+  authorUserId          String?  @map("author_user_id") // human author when origin is manual
+  currentRevision       Int      @default(1) @map("current_revision")
+  issuedAt              BigInt?  @map("issued_at")
+  closedAt              BigInt?  @map("closed_at")
+  createdAt             BigInt   @map("created_at")
+  updatedAt             BigInt   @map("updated_at")
+
+  tenant          Tenant         @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  run             Run?           @relation(fields: [tenantId, runId], references: [tenantId, id], onDelete: Cascade)
+  step            RunStep?       @relation(fields: [tenantId, stepId], references: [tenantId, id], onDelete: SetNull)
+  phase           PlanPhase?     @relation(fields: [tenantId, phaseId], references: [tenantId, id], onDelete: SetNull)
+  authorExecution Execution?     @relation("BriefAuthor", fields: [tenantId, authorExecutionId], references: [tenantId, id], onDelete: SetNull)
+  revisions       BriefRevision[]
+  notes           PhaseNote[]
+  parent          Brief?         @relation("BriefComposition", fields: [tenantId, parentBriefId], references: [tenantId, id], onDelete: SetNull)
+  children        Brief[]        @relation("BriefComposition")
+  executions      Execution[]
+  verifications   Verification[]
+  delegationTokens DelegationToken[]
+
+  @@unique([tenantId, id])
+  @@unique([runId, key])
+  @@index([tenantId, runId])
+  @@index([tenantId, phaseId, createdAt])
+  @@index([tenantId, authorExecutionId])
+  @@index([tenantId, parentBriefId])
+  @@index([tenantId, stepId])
+  @@map("projects_briefs")
+}
+
+model RunDependency {
+  id        String @id
+  tenantId  String @map("tenant_id")
+  runId     String @map("run_id")
+  fromType  String @map("from_type")
+  fromId    String @map("from_id")
+  toType    String @map("to_type")
+  toId      String @map("to_id")
+  createdAt BigInt @map("created_at")
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  run    Run    @relation(fields: [tenantId, runId], references: [tenantId, id], onDelete: Cascade)
+
+  @@unique([runId, fromType, fromId, toType, toId])
+  @@index([tenantId, runId])
+  @@map("projects_run_dependencies")
+}
+
+/// Project numbers are immutable. The old plan number is only a lookup alias.
+model Decision {
+  id                   String  @id
+  tenantId             String  @map("tenant_id")
+  runId                String? @map("run_id")
+  planId               String? @map("plan_id")
+  phaseId              String? @map("phase_id")
+  stepId               String? @map("step_id")
+  title                String
+  kind                 String  @default("decision")
+  createdByUserId      String? @map("created_by_user_id")
+  createdByExecutionId String? @map("created_by_execution_id")
+  bodyMarkdown         String  @map("body_markdown")
+  status               String  @default("proposed")
+  supersededById       String? @map("superseded_by_id")
+  projectId            String? @map("project_id")
+  number               Int?
+  legacyPlanNumber     Int?    @map("legacy_plan_number")
+  category             String?
+  alternatives         Json    @default("[]")
+  consequencesMarkdown String  @default("") @map("consequences_markdown")
+  decidedAt            BigInt? @map("decided_at")
+  decidedByUserId      String? @map("decided_by_user_id")
+  decidedByExecutionId String? @map("decided_by_execution_id")
+  provenance           String  @default("native")
+  sourceRef            String? @map("source_ref")
+  currentRevision      Int     @default(1) @map("current_revision")
+  createdAt            BigInt  @map("created_at")
+  updatedAt            BigInt  @map("updated_at")
+
+  tenant       Tenant              @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  run          Run?                @relation(fields: [tenantId, runId], references: [tenantId, id], onDelete: Cascade)
+  plan         Plan?               @relation(fields: [tenantId, planId], references: [tenantId, id], onDelete: SetNull)
+  phase        PlanPhase?          @relation(fields: [tenantId, phaseId], references: [tenantId, id], onDelete: SetNull)
+  step         RunStep?            @relation(fields: [tenantId, stepId], references: [tenantId, id], onDelete: SetNull)
+  supersededBy Decision?           @relation("DecisionSupersede", fields: [tenantId, supersededById], references: [tenantId, id], onDelete: SetNull)
+  supersedes   Decision[]          @relation("DecisionSupersede")
+  revisions    DecisionRevision[]
+  references   DecisionReference[]
+  statements   SoftwareStatement[]
+
+  @@unique([tenantId, id])
+  @@unique([tenantId, projectId, number], map: "projects_decisions_project_number_key")
+  @@index([tenantId, runId])
+  @@index([tenantId, planId])
+  @@index([tenantId, phaseId])
+  @@index([tenantId, projectId, status])
+  @@index([tenantId, stepId])
+  @@index([tenantId, supersededById])
+  @@map("projects_decisions")
+}
+
+/// Text history of a Decision. Revision 1 is the original text.
+model DecisionRevision {
+  id                   String  @id
+  tenantId             String  @map("tenant_id")
+  decisionId           String  @map("decision_id")
+  revision             Int
+  title                String
+  bodyMarkdown         String  @map("body_markdown")
+  alternatives         Json
+  consequencesMarkdown String  @map("consequences_markdown")
+  note                 String?
+  createdByUserId      String? @map("created_by_user_id")
+  createdByExecutionId String? @map("created_by_execution_id")
+  createdAt            BigInt  @map("created_at")
+
+  tenant   Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  decision Decision @relation(fields: [tenantId, decisionId], references: [tenantId, id], onDelete: Cascade)
+
+  @@unique([decisionId, revision])
+  @@index([tenantId, decisionId])
+  @@map("projects_decision_revisions")
+}
+
+/// A link from a Decision to what it governs or relates to. Targets are
+/// referenced by opaque id (no foreign key), so links can point at any record.
+model DecisionReference {
+  id                   String  @id
+  tenantId             String  @map("tenant_id")
+  decisionId           String  @map("decision_id")
+  targetType           String  @map("target_type")
+  targetId             String  @map("target_id")
+  targetBlockId        String  @default("") @map("target_block_id")
+  relation             String
+  pinnedRevision       Int?    @map("pinned_revision")
+  provenance           String  @default("native")
+  createdByUserId      String? @map("created_by_user_id")
+  createdByExecutionId String? @map("created_by_execution_id")
+  createdAt            BigInt  @map("created_at")
+
+  tenant   Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  decision Decision @relation(fields: [tenantId, decisionId], references: [tenantId, id], onDelete: Cascade)
+
+  @@unique([decisionId, targetType, targetId, targetBlockId, relation])
+  @@index([tenantId, targetType, targetId])
+  @@index([tenantId, decisionId])
+  @@map("projects_decision_references")
+}
+
+model Execution {
+  sessionTitle          String? @map("session_title")
+  sessionStage          String? @map("session_stage")
+  sessionNote           String? @map("session_note")
+  // One current "doing now" signal, overwritten in place (never a row per event).
+  sessionActivityText   String? @map("session_activity_text")
+  sessionActivityKind   String? @map("session_activity_kind")
+  sessionActivitySource String? @map("session_activity_source")
+  sessionActivityTitle  String? @map("session_activity_title")
+  sessionActivityAt     BigInt? @map("session_activity_at")
+  sessionOutcome        String? @map("session_outcome")
+  identitySources       Json?   @map("identity_sources")
+  id                    String  @id
+  tenantId              String  @map("tenant_id")
+  runId                 String  @map("run_id")
+  assignedIssueId       String? @map("assigned_issue_id")
+  taskId                String? @map("task_id")
+  stepId                String? @map("step_id")
+  briefId               String? @map("brief_id")
+  briefRevisionId       String? @map("brief_revision_id")
+  briefSnapshot         Json?   @map("brief_snapshot")
+  parentExecutionId     String? @map("parent_execution_id")
+  delegationDepth       Int     @default(0) @map("delegation_depth")
+  sourceRef             String? @map("source_ref")
+  modelProviderKey      String? @map("model_provider_key")
+  gatewayProviderKey    String? @map("gateway_provider_key")
+  role                  String
+  harnessKey            String? @map("harness_key")
+  harnessVersion        String? @map("harness_version")
+  routeKey              String? @map("route_key")
+  rawProfile            String? @map("raw_profile")
+  modelKey              String? @map("model_key")
+  rawModelIdentifier    String? @map("raw_model_identifier")
+  reasoningEffort       String? @map("reasoning_effort")
+  rawReasoningEffort    String? @map("raw_reasoning_effort")
+  // AI Runtime Catalogue execution configuration snapshot. The catalogue
+  // describes what is true now; this JSON describes what was true when the
+  // execution ran. Raw identifiers/values are always preserved here even
+  // when no catalogue record matches. Legacy projected columns above stay
+  // for filtering and backward compatibility.
+  runtimeConfiguration  Json?   @map("runtime_configuration")
+  reasoningCanonical    String? @map("reasoning_canonical")
+  canonicalModelKey     String? @map("canonical_model_key")
+  modelFamily           String? @map("model_family")
+  modelDeveloperOrgKey  String? @map("model_developer_org_key")
+  harnessOrgKey         String? @map("harness_org_key")
+  controllerHarnessKey  String? @map("controller_harness_key")
+  status                String  @default("queued")
+  startedAt             BigInt? @map("started_at")
+  finishedAt            BigInt? @map("finished_at")
+  exitCode              Int?    @map("exit_code")
+  terminationReason     String? @map("termination_reason")
+  reportMarkdown        String? @map("report_markdown")
+  reportSummary         String? @map("report_summary")
+  reportResult          String? @map("report_result")
+  accepted              Boolean @default(false)
+  acceptedAt            BigInt? @map("accepted_at")
+  acceptedByUserId      String? @map("accepted_by_user_id")
+  acceptedByExecutionId String? @map("accepted_by_execution_id")
+  harnessSessionId          String? @map("harness_session_id")
+  nativeRef                 String? @map("native_ref")
+  continuationOfExecutionId String? @map("continuation_of_execution_id")
+  continuationNote          String? @map("continuation_note")
+  lastServerActivityAt      BigInt? @map("last_server_activity_at")
+  lastSessionUpdateAt       BigInt? @map("last_session_update_at")
+  createdAt                 BigInt  @map("created_at")
+  updatedAt                 BigInt  @map("updated_at")
+
+  tenant             Tenant                    @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  run                Run                       @relation(fields: [tenantId, runId], references: [tenantId, id], onDelete: Cascade)
+  assignedIssue      Issue?                    @relation("ExecutionAssignedIssue", fields: [tenantId, assignedIssueId], references: [tenantId, id], onDelete: SetNull)
+  task               RunTask?                  @relation("TaskWorkers", fields: [tenantId, taskId], references: [tenantId, id], onDelete: SetNull)
+  step               RunStep?                  @relation(fields: [tenantId, stepId], references: [tenantId, id], onDelete: SetNull)
+  brief              Brief?                    @relation(fields: [tenantId, briefId], references: [tenantId, id], onDelete: SetNull)
+  briefRevision      BriefRevision?            @relation(fields: [tenantId, briefRevisionId], references: [tenantId, id], onDelete: SetNull)
+  harnessSession     HarnessSession?           @relation(fields: [tenantId, harnessSessionId], references: [tenantId, id], onDelete: SetNull)
+  parent             Execution?                @relation("ExecutionTree", fields: [tenantId, parentExecutionId], references: [tenantId, id], onDelete: SetNull)
+  children           Execution[]               @relation("ExecutionTree")
+  continuationOf     Execution?                @relation("ExecutionContinuation", fields: [tenantId, continuationOfExecutionId], references: [tenantId, id], onDelete: SetNull)
+  continuations      Execution[]               @relation("ExecutionContinuation")
+  reports            ExecutionReport[]
+  developmentLinks   WorkItemDevelopmentLink[]
+  verifications      Verification[]
+  taskAttempts       RunTaskAttempt[]
+  createdTasks       RunTask[]                 @relation("TaskCreator")
+  assignedTasks      RunTask[]                 @relation("TaskAssignee")
+  authoredBriefs     Brief[]                   @relation("BriefAuthor")
+  authoredSections   IssueSection[]            @relation("IssueSectionAuthor")
+  transcripts        AgentTranscript[]
+  transcriptSegments AgentTranscriptSegment[]
+  traceArtifacts     AgentTraceArtifact[]
+  usage              ExecutionUsage?
+  delegationTokens   DelegationToken[]
+  delegationClaims   DelegationClaim[]
+  runtimeBinding       ExecutionRuntimeBinding?
+  launchProvenance     ExecutionLaunchProvenance?
+  observedRouteHealths AgentRouteHealth[]        @relation("ExecutionObservedRouteHealth")
+  receivedNotices      ExecutionNotice[]         @relation("ExecutionReceivedNotices")
+  subjectNotices       ExecutionNotice[]         @relation("ExecutionSubjectNotices")
+  executionReviews     ExecutionReview[]
+  findingRemediations  FindingRemediation[]
+
+  @@unique([tenantId, sourceRef])
+  @@index([parentExecutionId])
+  @@index([tenantId, taskId])
+  @@index([tenantId, runId])
+  @@index([tenantId, briefId])
+  @@index([tenantId, briefRevisionId])
+  @@index([tenantId, harnessSessionId])
+  @@index([tenantId, canonicalModelKey])
+  @@index([tenantId, nativeRef])
+  @@unique([tenantId, id])
+  @@index([tenantId, assignedIssueId])
+  @@index([tenantId, continuationOfExecutionId])
+  @@index([tenantId, parentExecutionId])
+  @@index([tenantId, stepId])
+  @@map("projects_executions")
+}
+
+// Immutable launch intent and resolution; credentials are never stored here.
+model ExecutionLaunchProvenance {
+  tenantId String @map("tenant_id")
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  executionId            String  @id @map("execution_id")
+  launchSource           String  @map("launch_source")
+  requestedHarness       String? @map("requested_harness")
+  resolvedHarness        String? @map("resolved_harness")
+  requestedModel         String? @map("requested_model")
+  resolvedModel          String? @map("resolved_model")
+  requestedEffort        String? @map("requested_effort")
+  resolvedEffort         String? @map("resolved_effort")
+  requestedAccess        String? @map("requested_access")
+  resolvedAccess         String? @map("resolved_access")
+  taskId                 String? @map("task_id")
+  briefId                String? @map("brief_id")
+
+  execution Execution @relation(fields: [tenantId, executionId], references: [tenantId, id], onDelete: Cascade)
+
+  @@unique([tenantId, executionId])
+  @@map("projects_execution_launch_provenance")
+}
+
+// Runtime references are provider-neutral; they do not establish execution
+// liveness or replace a worker's final report and session outcome.
+model ExecutionRuntimeBinding {
+  executionId       String  @id @map("execution_id")
+  tenantId          String  @map("tenant_id")
+  provider          String
+  authority         String
+  taskRef           String? @map("task_ref")
+  threadRef         String? @map("thread_ref")
+  runRef            String? @map("run_ref")
+  nodeRef           String? @map("node_ref")
+  harness           String?
+  model             String?
+  reasoningEffort   String? @map("reasoning_effort")
+  accessMode        String? @map("access_mode")
+  metadata          Json?
+  runtimeStatus     String  @default("pending") @map("runtime_status")
+  runtimeUpdatedAt  BigInt? @map("runtime_updated_at")
+  exitCode          Int?    @map("exit_code")
+  terminationReason String? @map("termination_reason")
+  pid               Int?
+  pidStartTime      String? @map("pid_start_time")
+  account           String?
+  /// Opaque Account reference the worker ran on; read by execution rules at acceptance.
+  accountRef        String? @map("account_ref")
+  machineId         String? @map("machine_id")
+  heartbeatAt       BigInt? @map("heartbeat_at")
+
+  execution Execution @relation(fields: [tenantId, executionId], references: [tenantId, id], onDelete: Cascade)
+  machine   Machine?  @relation(fields: [tenantId, machineId], references: [tenantId, id], onDelete: Restrict)
+
+  @@index([runtimeStatus, heartbeatAt])
+  @@index([tenantId, machineId])
+  @@unique([tenantId, executionId])
+  @@map("projects_execution_runtime_bindings")
+}
+
+model DelegationToken {
+  id                   String  @id
+  tenantId             String  @map("tenant_id")
+  executionId          String  @map("execution_id")
+  runId                String  @map("run_id")
+  projectId            String  @map("project_id")
+  briefId              String? @map("brief_id")
+  phaseId              String? @map("phase_id")
+  issueIds             Json    @map("issue_ids")
+  readIssueIds         Json    @default("[]") @map("read_issue_ids")
+  extraIssueGrants     Json    @default("[]") @map("extra_issue_grants")
+  capabilities         Json?   @map("capabilities")
+  scopeRole            String  @default("worker") @map("scope_role")
+  tokenHash            String  @map("token_hash")
+  createdByExecutionId String? @map("created_by_execution_id")
+  sourceRef            String? @map("source_ref")
+  expiresAt            BigInt  @map("expires_at")
+  revokedAt            BigInt? @map("revoked_at")
+  createdAt            BigInt  @map("created_at")
+
+  tenant    Tenant     @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  execution Execution  @relation(fields: [tenantId, executionId], references: [tenantId, id], onDelete: Cascade)
+  // Composite tenant keys; the delete trigger in migration 20261125060000
+  // revokes a token before its Brief or phase goes, so SET NULL never widens it.
+  brief     Brief?     @relation(fields: [tenantId, briefId], references: [tenantId, id], onDelete: SetNull)
+  phase     PlanPhase? @relation(fields: [tenantId, phaseId], references: [tenantId, id], onDelete: SetNull)
+
+  @@unique([tenantId, tokenHash])
+  @@unique([tenantId, sourceRef])
+  @@index([tenantId, executionId])
+  @@index([tenantId, briefId])
+  @@index([tenantId, phaseId])
+  @@map("projects_delegation_tokens")
+}
+
+model DelegationAccessRequest {
+  id                String @id
+  tenantId          String @map("tenant_id")
+  executionId       String @map("execution_id")
+  parentExecutionId String @map("parent_execution_id")
+  tokenId           String @map("token_id")
+  issueId           String @map("issue_id")
+  capability        String
+  access            String
+  reason            String
+  status            String @default("pending")
+  decisionReason    String? @map("decision_reason")
+  createdAt         BigInt @map("created_at")
+  decidedAt         BigInt? @map("decided_at")
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId, executionId, status], map: "projects_access_requests_execution_idx")
+  @@index([tenantId, parentExecutionId, status], map: "projects_access_requests_parent_idx")
+  @@map("projects_delegation_access_requests")
+}
+
+// A claim is a short-lived bearer secret exchanged once for a worker token.
+// Only its digest is stored; consumption is atomic across API instances.
+// Unused since agent delegation (plan agent-delegation); drop only with explicit approval.
+model DelegationClaim {
+  tokenHash            String @id @map("token_hash")
+  tenantId             String @map("tenant_id")
+  executionId          String @map("execution_id")
+  createdByExecutionId String @map("created_by_execution_id")
+  creatorTokenId       String? @map("creator_token_id")
+  capabilities         Json?
+  expiresAt            BigInt @map("expires_at")
+  consumedAt           BigInt? @map("consumed_at")
+
+  execution Execution @relation(fields: [tenantId, executionId], references: [tenantId, id], onDelete: Cascade)
+
+  @@index([tenantId, executionId])
+  @@map("projects_delegation_claims")
+}
+
+model RunPlanAdoption {
+  id                   String  @id
+  tenantId             String  @map("tenant_id")
+  runId                String  @map("run_id")
+  sequence             Int
+  planId               String  @map("plan_id")
+  planRevisionId       String  @map("plan_revision_id")
+  relation             String
+  reason               String?
+  stepId               String? @map("step_id")
+  executionId          String? @map("execution_id")
+  adoptedByUserId      String? @map("adopted_by_user_id")
+  adoptedByExecutionId String? @map("adopted_by_execution_id")
+  adoptedAt            BigInt  @map("adopted_at")
+
+  tenant       Tenant       @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  run          Run          @relation(fields: [tenantId, runId], references: [tenantId, id], onDelete: Cascade)
+  plan         Plan         @relation(fields: [tenantId, planId], references: [tenantId, id], onDelete: Restrict)
+  planRevision PlanRevision @relation(fields: [planRevisionId, planId], references: [id, planId], onDelete: Restrict)
+
+  @@unique([runId, sequence], map: "projects_run_plan_adoptions_run_sequence_key")
+  @@index([tenantId, runId, sequence], map: "projects_run_plan_adoptions_tenant_run_sequence_idx")
+  @@index([tenantId, planId])
+  @@index([planRevisionId, planId])
+  @@map("projects_run_plan_adoptions")
+}
+
+model GoalReconciliationMapping {
+  id               String  @id
+  tenantId         String  @map("tenant_id")
+  legacyGoalId     String  @map("legacy_goal_id")
+  batchId          String  @map("batch_id")
+  classification   String
+  destinationKind  String? @map("destination_kind")
+  destinationIds   Json?   @map("destination_ids")
+  movedIssueIds    Json?   @map("moved_issue_ids")
+  status           String  @default("proposed")
+  reviewedByUserId String? @map("reviewed_by_user_id")
+  appliedAt        BigInt? @map("applied_at")
+  auditNote        String? @map("audit_note")
+  createdAt        BigInt  @map("created_at")
+  updatedAt        BigInt  @map("updated_at")
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@unique([tenantId, legacyGoalId], map: "projects_goal_reconciliation_tenant_legacy_key")
+  @@index([tenantId, batchId, status], map: "projects_goal_reconciliation_tenant_batch_status_idx")
+  @@map("projects_goal_reconciliation_mappings")
+}
+
+// Token/latency/cost usage reported for one execution. All fields nullable:
+// unavailable metrics are never mandatory. reportedCost is the trusted
+// provider/harness figure; calculatedCost is derived from usage + catalogue
+// pricing and must never overwrite it.
+model ExecutionUsage {
+  id                 String   @id
+  tenantId           String   @map("tenant_id")
+  executionId        String   @map("execution_id")
+  inputTokens        Int?     @map("input_tokens")
+  cachedInputTokens  Int?     @map("cached_input_tokens")
+  outputTokens       Int?     @map("output_tokens")
+  reasoningTokens    Int?     @map("reasoning_tokens")
+  cacheWrites        Int?     @map("cache_writes")
+  cacheReads         Int?     @map("cache_reads")
+  requestCount       Int?     @map("request_count")
+  durationMs         Int?     @map("duration_ms")
+  reportedCost       Decimal? @map("reported_cost") @db.Decimal(18, 8)
+  reportedCurrency   String?  @map("reported_currency")
+  calculatedCost     Decimal? @map("calculated_cost") @db.Decimal(18, 8)
+  calculatedCurrency String?  @map("calculated_currency")
+  pricingId          String?  @map("pricing_id")
+  metadata           Json?
+  createdAt          BigInt   @map("created_at")
+  updatedAt          BigInt   @map("updated_at")
+
+  tenant    Tenant    @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  execution Execution @relation(fields: [tenantId, executionId], references: [tenantId, id], onDelete: Cascade)
+
+  @@unique([tenantId, executionId])
+  @@map("projects_execution_usage")
+}
+
+/// One usage reading for one Execution, deduplicated by its source event.
+model UsageObservation {
+  id                String   @id
+  tenantId          String   @map("tenant_id")
+  executionId       String   @map("execution_id")
+  runId             String?  @map("run_id")
+  projectId         String?  @map("project_id")
+  harnessKey        String?  @map("harness_key")
+  modelKey          String?  @map("model_key")
+  rawModel          String?  @map("raw_model")
+  source            String
+  sourceEventId     String   @map("source_event_id")
+  sourceFingerprint String?  @map("source_fingerprint")
+  inputTokens       Int      @default(0) @map("input_tokens")
+  cachedInputTokens Int      @default(0) @map("cached_input_tokens")
+  cacheWriteTokens  Int      @default(0) @map("cache_write_tokens")
+  outputTokens      Int      @default(0) @map("output_tokens")
+  reasoningTokens   Int      @default(0) @map("reasoning_tokens")
+  reportedCost      Decimal? @map("reported_cost") @db.Decimal(18, 8)
+  quality           String
+  observedAt        BigInt   @map("observed_at")
+  createdAt         BigInt   @map("created_at")
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@unique([tenantId, source, sourceEventId])
+  @@index([tenantId, executionId])
+  @@index([tenantId, projectId, observedAt])
+  @@map("projects_usage_observations")
+}
+
+/// A logical provider account shared across machines and harness installs.
+model Account {
+  id          String  @id
+  tenantId    String  @map("tenant_id")
+  accountRef  String  @map("account_ref")
+  ownerUserId String? @map("owner_user_id")
+  /// `private` or `organization`.
+  visibility  String  @default("private")
+  providerKey String  @map("provider_key")
+  label       String
+  /// `subscription`, `api`, or `install`.
+  kind        String
+  planId      String? @map("plan_id")
+  planLabel   String? @map("plan_label")
+  /// Owner-set override of the plan default; null defers to the plan.
+  trainsOnInputs Boolean? @map("trains_on_inputs")
+  /// Owner-set override; null means retention is not confirmed.
+  zeroRetention  Boolean? @map("zero_retention")
+  /// `active`, `exhausted`, `suspended`, or `disabled`.
+  status      String  @default("active")
+  renewsAt    BigInt? @map("renews_at")
+  renew       String?
+  notes       String?
+  createdAt   BigInt  @map("created_at")
+  updatedAt   BigInt  @map("updated_at")
+
+  tenant    Tenant            @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  instances     AccountInstance[]
+  subscriptions Subscription[]
+
+  @@unique([tenantId, accountRef])
+  @@index([tenantId, providerKey])
+  @@index([tenantId, ownerUserId])
+  @@unique([tenantId, id])
+  @@map("projects_accounts")
+}
+
+/// A machine-local harness credential/config binding to a logical Account.
+model AccountInstance {
+  id             String  @id
+  tenantId       String  @map("tenant_id")
+  accountId      String  @map("account_id")
+  machineId      String  @map("machine_id")
+  harnessKey     String  @map("harness_key")
+  configLocation String  @map("config_location")
+  t3InstanceId   String? @map("t3_instance_id")
+  lastSeenAt     BigInt? @map("last_seen_at")
+  createdAt      BigInt  @map("created_at")
+  updatedAt      BigInt  @map("updated_at")
+
+  tenant  Tenant  @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  account Account @relation(fields: [tenantId, accountId], references: [tenantId, id], onDelete: Cascade)
+  machine Machine @relation(fields: [tenantId, machineId], references: [tenantId, id], onDelete: Cascade, map: "projects_account_instances_machine_fkey")
+
+  @@unique([tenantId, machineId, harnessKey, configLocation], map: "projects_account_instances_machine_harness_config_key")
+  @@index([tenantId, accountId])
+  @@map("projects_account_instances")
+}
+
+/// A provider plan as data with a lifecycle. Renames and new tiers are rows, never code.
+model AiPlan {
+  id                      String  @id
+  tenantId                String  @map("tenant_id")
+  /// Seller of access; the same opaque key an Account carries.
+  providerKey             String  @map("provider_key")
+  /// Maker of the models when it differs from the seller of access.
+  modelDeveloperKey       String? @map("model_developer_key")
+  /// Stable slug, unique per tenant and provider; imports upsert on it.
+  key                     String
+  name                    String
+  /// `consumer`, `coding`, `bundled`, `api`, `credits`, or `organization`.
+  kind                    String
+  /// `draft`, `active`, `renamed`, or `retired`.
+  status                  String  @default("active")
+  /// List prices: [{ amount, currency, period, billing, basis, label }].
+  prices                  Json    @default("[]")
+  /// Quota buckets as data: [{ key, kind, unit, windowMinutes, scope, poolKey, notes }].
+  buckets                 Json    @default("[]")
+  /// Null means unknown.
+  trainsOnInputsByDefault Boolean? @map("trains_on_inputs_by_default")
+  optOutAvailable         Boolean? @map("opt_out_available")
+  zeroRetentionAvailable  Boolean? @map("zero_retention_available")
+  supersedesPlanId        String?  @map("supersedes_plan_id")
+  effectiveFrom           BigInt?  @map("effective_from")
+  effectiveTo             BigInt?  @map("effective_to")
+  sourceUrl               String?  @map("source_url")
+  checkedAt               BigInt?  @map("checked_at")
+  notes                   String?
+  createdAt               BigInt   @map("created_at")
+  updatedAt               BigInt   @map("updated_at")
+
+  tenant        Tenant         @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  supersedes    AiPlan?        @relation("AiPlanSupersession", fields: [tenantId, supersedesPlanId], references: [tenantId, id], onDelete: SetNull)
+  supersededBy  AiPlan[]       @relation("AiPlanSupersession")
+  aliases       AiPlanAlias[]
+  subscriptions Subscription[]
+
+  @@unique([tenantId, providerKey, key])
+  @@index([tenantId, providerKey, status])
+  @@index([supersedesPlanId])
+  @@unique([tenantId, id])
+  @@index([tenantId, supersedesPlanId])
+  @@map("projects_ai_plans")
+}
+
+/// An old or alternative name that still resolves to a plan.
+model AiPlanAlias {
+  id        String @id
+  tenantId  String @map("tenant_id")
+  planId    String @map("plan_id")
+  alias     String
+  /// Lower-cased, whitespace-collapsed alias used for matching.
+  aliasKey  String @map("alias_key")
+  createdAt BigInt @map("created_at")
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  plan   AiPlan @relation(fields: [tenantId, planId], references: [tenantId, id], onDelete: Cascade)
+
+  @@unique([planId, aliasKey])
+  @@index([tenantId, aliasKey])
+  @@index([tenantId, planId])
+  @@map("projects_ai_plan_aliases")
+}
+
+/// What an account actually pays for a plan. Every change appends a history row.
+model Subscription {
+  id          String  @id
+  tenantId    String  @map("tenant_id")
+  accountId   String  @map("account_id")
+  planId      String  @map("plan_id")
+  priceAmount Decimal @map("price_amount") @db.Decimal(18, 4)
+  currency    String
+  /// `day`, `week`, `month`, or `year`.
+  period      String
+  startedAt   BigInt  @map("started_at")
+  renewsAt    BigInt? @map("renews_at")
+  renew       Boolean @default(true)
+  cancelledAt BigInt? @map("cancelled_at")
+  notes       String?
+  /// Counts changes; the matching history row carries the same number.
+  revision    Int     @default(1)
+  createdAt   BigInt  @map("created_at")
+  updatedAt   BigInt  @map("updated_at")
+
+  tenant  Tenant                @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  account Account               @relation(fields: [tenantId, accountId], references: [tenantId, id], onDelete: Cascade)
+  plan    AiPlan                @relation(fields: [tenantId, planId], references: [tenantId, id], onDelete: Restrict)
+  history SubscriptionHistory[]
+
+  @@index([tenantId, accountId])
+  @@index([tenantId, planId])
+  @@unique([tenantId, id])
+  @@map("projects_subscriptions")
+}
+
+/// Immutable snapshot of a subscription after one change.
+model SubscriptionHistory {
+  id             String  @id
+  tenantId       String  @map("tenant_id")
+  subscriptionId String  @map("subscription_id")
+  revision       Int
+  /// `created`, `updated`, or `cancelled`.
+  changeKind     String  @map("change_kind")
+  accountId      String  @map("account_id")
+  planId         String  @map("plan_id")
+  priceAmount    Decimal @map("price_amount") @db.Decimal(18, 4)
+  currency       String
+  period         String
+  startedAt      BigInt  @map("started_at")
+  renewsAt       BigInt? @map("renews_at")
+  renew          Boolean
+  cancelledAt    BigInt? @map("cancelled_at")
+  notes          String?
+  changedAt      BigInt  @map("changed_at")
+
+  tenant       Tenant       @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  subscription Subscription @relation(fields: [tenantId, subscriptionId], references: [tenantId, id], onDelete: Cascade)
+
+  @@unique([subscriptionId, revision])
+  @@index([tenantId, subscriptionId])
+  @@map("projects_subscription_history")
+}
+
+/// A subscription limit reading shared by every machine using an account.
+model AgentLimitSnapshot {
+  id          String  @id
+  tenantId            String  @map("tenant_id")
+  observedOnMachineId String  @map("observed_on_machine_id")
+  harnessKey          String  @map("harness_key")
+  /// Opaque salted per-tenant account reference hash; never a raw credential or email.
+  accountRef          String  @map("account_ref")
+  /// The quota a set of models shares on this harness (`claude`, `argon`); an open string.
+  bucket              String
+  /// An open string: `five_hour`, `daily`, `weekly`, `weekly_model`, `monthly`, `credits`, `balance`, etc.
+  windowKind          String  @map("window_kind")
+  windowMinutes       Int?    @map("window_minutes")
+  /// Open limit scope: `account`, `model`, `model_family`, `tool`, `pool`, etc.
+  scope               String  @default("account")
+  scopeModel          String? @map("scope_model")
+  rawId               String? @map("raw_id")
+  unit                String?
+  used                Float?
+  limit               Float?
+  /// `available` or `exhausted`; `presumed-available` is derived when a reset time passes.
+  state               String  @default("available")
+  /// `t3`, `reader`, `reported`, `probed`, `error`, `inferred`, or `manual`.
+  provenance          String  @default("reported")
+  usedPercent         Float?  @map("used_percent")
+  /// `high`, `medium`, or `low`.
+  confidence          String  @default("medium")
+  resetsAt            BigInt? @map("resets_at")
+  observedAt          BigInt  @map("observed_at")
+
+  tenant  Tenant  @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  machine Machine @relation(fields: [tenantId, observedOnMachineId], references: [tenantId, id], onDelete: Restrict)
+
+  @@unique([tenantId, harnessKey, accountRef, bucket, windowKind, scopeModel], map: "projects_agent_limit_snapshots_account_bucket_window_key")
+  @@index([tenantId, harnessKey, observedAt])
+  @@index([tenantId, accountRef])
+  @@index([tenantId, observedOnMachineId])
+  @@map("projects_agent_limit_snapshots")
+}
+
+model ExecutionReport {
+  id                 String  @id
+  tenantId           String  @map("tenant_id")
+  executionId        String  @map("execution_id")
+  sequence           Int
+  kind               String
+  status             String  @default("partial")
+  result             String?
+  title              String
+  summary            String  @default("")
+  bodyMarkdown       String  @map("body_markdown")
+  sourceRef          String? @map("source_ref")
+  artifactType       String? @map("artifact_type")
+  artifactMetadata   Json?   @map("artifact_metadata")
+  supersedesReportId String? @map("supersedes_report_id")
+  submittedAt        BigInt  @map("submitted_at")
+  finalizedAt        BigInt? @map("finalized_at")
+  createdAt          BigInt  @map("created_at")
+  updatedAt          BigInt  @map("updated_at")
+
+  tenant       Tenant            @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  execution    Execution         @relation(fields: [tenantId, executionId], references: [tenantId, id], onDelete: Cascade)
+  supersedes   ExecutionReport?  @relation("ExecutionReportSupersession", fields: [tenantId, supersedesReportId], references: [tenantId, id], onDelete: SetNull)
+  supersededBy ExecutionReport[] @relation("ExecutionReportSupersession")
+
+  @@unique([executionId, sequence])
+  @@unique([executionId, sourceRef])
+  @@index([tenantId, executionId])
+  @@index([tenantId, submittedAt])
+  @@unique([tenantId, id])
+  @@index([tenantId, supersedesReportId])
+  @@map("projects_execution_reports")
+}
+
+model DeliveryEvent {
+  id       String @id
+  tenantId String @map("tenant_id")
+
+  projectId String @map("project_id")
+  issueId   String @map("issue_id")
+  runId     String @map("run_id")
+
+  subjectType String @map("subject_type")
+  subjectId   String @map("subject_id")
+
+  stepId      String? @map("step_id")
+  briefId     String? @map("brief_id")
+  executionId String? @map("execution_id")
+  reportId    String? @map("report_id")
+
+  eventType String @map("event_type")
+
+  actorType        String  @map("actor_type")
+  actorUserId      String? @map("actor_user_id")
+  actorExecutionId String? @map("actor_execution_id")
+
+  metadata Json?
+
+  occurredAt BigInt @map("occurred_at")
+  createdAt  BigInt @map("created_at")
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId, occurredAt])
+  @@index([tenantId, runId, occurredAt])
+  @@index([tenantId, issueId, occurredAt])
+  @@index([tenantId, executionId, occurredAt])
+  @@map("projects_delivery_events")
+}
+
+model Verification {
+  id                 String  @id
+  tenantId           String  @map("tenant_id")
+  runId              String? @map("run_id")
+  subjectType        String  @default("run") @map("subject_type")
+  subjectId          String? @map("subject_id")
+  stepId             String? @map("step_id")
+  briefId            String? @map("brief_id")
+  executionId        String? @map("execution_id")
+  name               String
+  kind               String
+  level              String  @default("worker")
+  command            String  @default("")
+  status             String  @default("pending")
+  summary            String  @default("")
+  testCount          Int?    @map("test_count")
+  failureCount       Int?    @map("failure_count")
+  durationMs         Int?    @map("duration_ms")
+  externalUrl        String? @map("external_url")
+  verifiedAt         BigInt? @map("verified_at")
+  evidenceProvenance String? @map("evidence_provenance")
+  fingerprint        String?
+  machineId          String? @map("machine_id")
+  exitCode           Int?    @map("exit_code")
+  startedAt          BigInt? @map("started_at")
+  finishedAt         BigInt? @map("finished_at")
+  toolchain          Json?
+  metadata           Json?
+  outputDigest       String? @map("output_digest")
+  createdAt          BigInt  @map("created_at")
+  updatedAt          BigInt  @map("updated_at")
+
+  tenant    Tenant     @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  run       Run?       @relation(fields: [tenantId, runId], references: [tenantId, id], onDelete: Cascade)
+  step      RunStep?   @relation(fields: [tenantId, stepId], references: [tenantId, id], onDelete: SetNull)
+  brief     Brief?     @relation(fields: [tenantId, briefId], references: [tenantId, id], onDelete: SetNull)
+  execution Execution? @relation(fields: [tenantId, executionId], references: [tenantId, id], onDelete: SetNull)
+  findingRemediations FindingRemediation[]
+
+  @@unique([tenantId, id])
+  @@index([tenantId, runId, fingerprint])
+  @@index([tenantId, subjectType, subjectId, kind, createdAt])
+  @@index([tenantId, briefId])
+  @@index([tenantId, executionId])
+  @@index([tenantId, stepId])
+  @@map("projects_verifications")
+}
+
+model IssueAcceptanceCriterion {
+  id                    String  @id
+  tenantId              String  @map("tenant_id")
+  issueId               String  @map("issue_id")
+  description           String
+  position              Int     @default(0)
+  status                String  @default("pending")
+  verifiedAt            BigInt? @map("verified_at")
+  verifiedByUserId      String? @map("verified_by_user_id")
+  verifiedByExecutionId String? @map("verified_by_execution_id")
+  createdAt             BigInt  @map("created_at")
+  updatedAt             BigInt  @map("updated_at")
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  issue  Issue  @relation(fields: [tenantId, issueId], references: [tenantId, id], onDelete: Cascade)
+
+  @@index([tenantId, issueId])
+  @@map("projects_acceptance_criteria")
+}
+
+model OrganizationModule {
+  id        String  @id
+  tenantId  String  @map("tenant_id")
+  module    String
+  isEnabled Boolean @default(true) @map("is_enabled")
+  updatedBy String? @map("updated_by")
+  createdAt BigInt  @map("created_at")
+  updatedAt BigInt  @map("updated_at")
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@unique([tenantId, module])
+  @@map("projects_organization_modules")
+}
+
+model ProjectDevelopmentPolicy {
+  id                        String  @id
+  tenantId                  String  @map("tenant_id")
+  projectId                 String  @map("project_id")
+  closePolicy               String  @default("on-run-complete") @map("close_policy")
+  startedStateId            String? @map("started_state_id")
+  completedStateId          String? @map("completed_state_id")
+  trackingMode              String  @default("standard") @map("tracking_mode")
+  planPolicy                String  @default("on-demand") @map("plan_policy")
+  nativeTaskSync            Boolean @default(false) @map("native_task_sync")
+  briefPolicy               String  @default("delegated-only") @map("brief_policy")
+  reportPolicy              String  @default("all-executions") @map("report_policy")
+  verificationPolicy        String  @default("recommended") @map("verification_policy")
+  verificationReuse         String  @default("allowed") @map("verification_reuse")
+  docsImpactPolicy          String  @default("required") @map("docs_impact_policy")
+  docsEnforcementPolicy     String  @default("advisory") @map("docs_enforcement_policy")
+  docsRigor                 String  @default("lightweight") @map("docs_rigor")
+  docsSignoffPolicy         String  @default("off") @map("docs_signoff_policy")
+  reconciliationPolicy      String  @default("required") @map("reconciliation_policy")
+  developmentLinkPolicy     String  @default("when-known") @map("development_link_policy")
+  childResultVisibility     String  @default("summary") @map("child_result_visibility")
+  repositoryBootstrapPolicy String  @default("link-if-known") @map("repository_bootstrap_policy")
+  transcriptCapture         String  @default("off") @map("transcript_capture")
+  traceCapture              String  @default("off") @map("trace_capture")
+  liveCapture               String  @default("tool-metadata") @map("live_capture")
+  captureMainAgent          Boolean @default(true) @map("capture_main_agent")
+  captureSubagents          Boolean @default(true) @map("capture_subagents")
+  transcriptRetentionDays   Int?    @default(30) @map("transcript_retention_days")
+  traceRetentionDays        Int?    @default(30) @map("trace_retention_days")
+  captureToolPayloads       Boolean @default(false) @map("capture_tool_payloads")
+  decisionApproval          String  @default("agent") @map("decision_approval")
+  workItemRoles             Json    @default("{}") @map("work_item_roles")
+  /// Ordered execution rules: who may work on which paths and data levels.
+  executionRules            Json    @default("[]") @map("execution_rules")
+  createdAt                 BigInt  @map("created_at")
+  updatedAt                 BigInt  @map("updated_at")
+
+  tenant  Tenant  @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  project Project @relation(fields: [tenantId, projectId], references: [tenantId, id], onDelete: Cascade)
+
+  @@index([tenantId, trackingMode])
+  @@unique([tenantId, projectId])
+  @@map("projects_project_development_policies")
+}
+
+model HarnessSession {
+  id           String  @id
+  tenantId     String  @map("tenant_id")
+  projectId    String? @map("project_id")
+  repositoryId String? @map("repository_id")
+  userId       String? @map("user_id")
+
+  harnessKey     String? @map("harness_key")
+  harnessVersion String? @map("harness_version")
+  clientName     String? @map("client_name")
+  clientVersion  String? @map("client_version")
+
+  externalSessionId String? @map("external_session_id")
+  sourceRef         String? @map("source_ref")
+  parentSessionId   String? @map("parent_session_id")
+
+  status     String  @default("active")
+  startedAt  BigInt  @map("started_at")
+  endedAt    BigInt? @map("ended_at")
+  lastSeenAt BigInt  @map("last_seen_at")
+
+  metadata Json?
+
+  createdAt BigInt @map("created_at")
+  updatedAt BigInt @map("updated_at")
+
+  tenant         Tenant               @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  executions     Execution[]
+  runs           Run[]
+  transcripts    AgentTranscript[]
+  traceArtifacts AgentTraceArtifact[]
+  project        Project?             @relation(fields: [tenantId, projectId], references: [tenantId, id], onDelete: Restrict)
+  repository     Repository?          @relation(fields: [tenantId, repositoryId], references: [tenantId, id], onDelete: SetNull)
+  parent         HarnessSession?      @relation("SessionTree", fields: [tenantId, parentSessionId], references: [tenantId, id], onDelete: SetNull)
+  children       HarnessSession[]     @relation("SessionTree")
+
+  @@unique([tenantId, sourceRef])
+  @@index([tenantId, status, lastSeenAt])
+  @@index([tenantId, projectId])
+  @@unique([tenantId, id])
+  @@index([tenantId, parentSessionId])
+  @@index([tenantId, repositoryId])
+  @@map("projects_harness_sessions")
+}
+
+// Transcript bytes live in 876 Storage; Projects stores only its opaque file ID.
+// Never expose file IDs to the client; resolve content through the Storage boundary.
+// Only serve content when redactionStatus is 'redacted' or when capturePolicy allows 'skipped'.
+model AgentTranscript {
+  id                     String  @id
+  tenantId               String  @map("tenant_id")
+  harnessSessionId       String? @map("harness_session_id")
+  executionId            String? @map("execution_id")
+  runId                  String? @map("run_id")
+  captureKey             String  @map("capture_key")
+  chunkIndex             Int     @default(0) @map("chunk_index")
+  scope                  String  @default("session")
+  sourceAgentId          String? @map("source_agent_id")
+  sourceSessionRef       String? @map("source_session_ref")
+  storageUploadSessionId String? @map("storage_upload_session_id")
+  fileId                 String? @map("file_id") // opaque 876 Storage file ID
+  format                 String  @default("jsonl") // jsonl|markdown
+  mimeType               String? @map("mime_type")
+  sourceFormatVersion    String? @map("source_format_version")
+  encoding               String  @default("identity")
+  messageCount           Int     @default(0) @map("message_count")
+  byteSize               Int     @default(0) @map("byte_size")
+  capturePolicy          String  @map("capture_policy") // copied from ProjectDevelopmentPolicy at capture time
+  captureStatus          String  @default("pending") @map("capture_status")
+  redactionStatus        String  @default("pending") @map("redaction_status") // pending|redacted|skipped
+  contentSha256          String? @map("content_sha256")
+  redactionRulesVersion  String? @map("redaction_rules_version")
+  startedAt              BigInt? @map("started_at")
+  endedAt                BigInt? @map("ended_at")
+  capturedAt             BigInt? @map("captured_at")
+  failureCode            String? @map("failure_code")
+  createdAt              BigInt  @map("created_at")
+  updatedAt              BigInt  @map("updated_at")
+
+  tenant         Tenant                   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  harnessSession HarnessSession?          @relation(fields: [tenantId, harnessSessionId], references: [tenantId, id], onDelete: SetNull)
+  execution      Execution?               @relation(fields: [tenantId, executionId], references: [tenantId, id], onDelete: SetNull)
+  run            Run?                     @relation(fields: [tenantId, runId], references: [tenantId, id], onDelete: SetNull)
+  segments       AgentTranscriptSegment[]
+
+  @@unique([tenantId, harnessSessionId, captureKey])
+  @@index([tenantId, runId])
+  @@index([tenantId, executionId])
+  @@index([tenantId, captureStatus])
+  @@unique([tenantId, id])
+  @@map("projects_agent_transcripts")
+}
+
+model AgentTranscriptSegment {
+  id           String  @id
+  tenantId     String  @map("tenant_id")
+  transcriptId String  @map("transcript_id")
+  runId        String  @map("run_id")
+  executionId  String? @map("execution_id")
+  startOffset  BigInt? @map("start_offset")
+  endOffset    BigInt? @map("end_offset")
+  startedAt    BigInt? @map("started_at")
+  endedAt      BigInt? @map("ended_at")
+  createdAt    BigInt  @map("created_at")
+  updatedAt    BigInt  @map("updated_at")
+
+  tenant     Tenant          @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  transcript AgentTranscript @relation(fields: [tenantId, transcriptId], references: [tenantId, id], onDelete: Cascade)
+  run        Run             @relation(fields: [tenantId, runId], references: [tenantId, id], onDelete: Cascade)
+  execution  Execution?      @relation(fields: [tenantId, executionId], references: [tenantId, id], onDelete: SetNull)
+
+  @@unique([transcriptId, runId, executionId])
+  @@index([tenantId, runId, startedAt])
+  @@index([tenantId, executionId])
+  @@index([tenantId, transcriptId])
+  @@map("projects_agent_transcript_segments")
+}
+
+// Trace events are kept in a compact NDJSON bundle in private 876 Storage.
+// Projects stores bundle metadata here instead of one row per event.
+model AgentTraceArtifact {
+  id                     String  @id
+  tenantId               String  @map("tenant_id")
+  harnessSessionId       String? @map("harness_session_id")
+  executionId            String? @map("execution_id")
+  runId                  String? @map("run_id")
+  captureKey             String  @map("capture_key")
+  chunkIndex             Int     @default(0) @map("chunk_index")
+  storageUploadSessionId String? @map("storage_upload_session_id")
+  fileId                 String? @map("file_id")
+  format                 String  @default("ndjson")
+  encoding               String  @default("identity")
+  eventCount             Int     @default(0) @map("event_count")
+  byteSize               Int     @default(0) @map("byte_size")
+  capturePolicy          String  @map("capture_policy")
+  captureStatus          String  @default("pending") @map("capture_status")
+  redactionStatus        String  @default("pending") @map("redaction_status")
+  contentSha256          String? @map("content_sha256")
+  redactionRulesVersion  String? @map("redaction_rules_version")
+  startedAt              BigInt? @map("started_at")
+  endedAt                BigInt? @map("ended_at")
+  capturedAt             BigInt? @map("captured_at")
+  failureCode            String? @map("failure_code")
+  createdAt              BigInt  @map("created_at")
+  updatedAt              BigInt  @map("updated_at")
+
+  tenant         Tenant          @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  harnessSession HarnessSession? @relation(fields: [tenantId, harnessSessionId], references: [tenantId, id], onDelete: SetNull)
+  execution      Execution?      @relation(fields: [tenantId, executionId], references: [tenantId, id], onDelete: SetNull)
+  run            Run?            @relation(fields: [tenantId, runId], references: [tenantId, id], onDelete: SetNull)
+
+  @@unique([tenantId, harnessSessionId, captureKey])
+  @@index([tenantId, runId])
+  @@index([tenantId, executionId])
+  @@index([tenantId, captureStatus])
+  @@map("projects_agent_trace_artifacts")
+}
+
+model AgentRouteHealth {
+  id                    String  @id
+  tenantId              String  @map("tenant_id")
+  scopeKey              String  @map("scope_key")
+  harnessKey            String  @map("harness_key")
+  accountRef            String? @map("account_ref")
+  model                 String?
+  /// The quota bucket a suspension covers: every model in it is suspended together.
+  bucket                String?
+  status                String
+  reason                String?
+  resetAt               BigInt? @map("reset_at")
+  detail                String?
+  observedAt            BigInt  @map("observed_at")
+  observedByExecutionId String? @map("observed_by_execution_id")
+  createdAt             BigInt  @map("created_at")
+  updatedAt             BigInt  @map("updated_at")
+
+  tenant              Tenant     @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  observedByExecution Execution? @relation("ExecutionObservedRouteHealth", fields: [tenantId, observedByExecutionId], references: [tenantId, id], onDelete: SetNull)
+
+  @@unique([tenantId, scopeKey])
+  @@index([tenantId, status, resetAt])
+  @@index([tenantId, harnessKey, accountRef, bucket], map: "projects_agent_route_health_account_bucket_idx")
+  @@index([observedByExecutionId])
+  @@index([tenantId, observedByExecutionId])
+  @@map("projects_agent_route_health")
+}
+
+model ExecutionNotice {
+  id                   String  @id
+  tenantId             String  @map("tenant_id")
+  recipientExecutionId String  @map("recipient_execution_id")
+  subjectExecutionId   String? @map("subject_execution_id")
+  kind                 String
+  summary              String  @db.VarChar(300)
+  payload              Json    @default("{}")
+  dedupeKey            String  @map("dedupe_key")
+  createdAt            BigInt  @map("created_at")
+  seenAt               BigInt? @map("seen_at")
+
+  tenant             Tenant     @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  recipientExecution Execution  @relation("ExecutionReceivedNotices", fields: [tenantId, recipientExecutionId], references: [tenantId, id], onDelete: Cascade)
+  subjectExecution   Execution? @relation("ExecutionSubjectNotices", fields: [tenantId, subjectExecutionId], references: [tenantId, id], onDelete: SetNull)
+
+  @@unique([tenantId, dedupeKey])
+  @@index([tenantId, recipientExecutionId, seenAt])
+  @@index([tenantId, subjectExecutionId])
+  @@map("projects_execution_notices")
+}

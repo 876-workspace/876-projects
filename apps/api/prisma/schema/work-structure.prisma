@@ -1,0 +1,361 @@
+model WorkItemType {
+  id             String  @id
+  tenantId       String  @map("tenant_id")
+  key            String
+  name           String
+  iconKey        String  @map("icon_key")
+  color          String
+  hierarchyLevel Int     @default(1) @map("hierarchy_level")
+  description    String?
+  isDefault      Boolean @default(false) @map("is_default")
+  position       Int     @default(0)
+  archivedAt     BigInt? @map("archived_at")
+  createdAt      BigInt  @map("created_at")
+  updatedAt      BigInt  @map("updated_at")
+
+  tenant             Tenant              @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  issues             Issue[]
+  customFieldTypes   CustomFieldOnType[]
+  defaultForProjects Project[]           @relation("ProjectDefaultWorkItemType")
+
+  @@unique([tenantId, key])
+  @@unique([tenantId, id])
+  @@map("projects_work_item_types")
+}
+
+model WorkflowState {
+  id          String  @id
+  tenantId    String  @map("tenant_id")
+  teamId      String? @map("team_id")
+  key         String
+  name        String
+  category    String
+  color       String
+  description String?
+  isDefault   Boolean @default(false) @map("is_default")
+  position    Int     @default(0)
+  archivedAt  BigInt? @map("archived_at")
+  createdAt   BigInt  @map("created_at")
+  updatedAt   BigInt  @map("updated_at")
+
+  tenant Tenant  @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  team   Team?   @relation(fields: [tenantId, teamId], references: [tenantId, id], onDelete: Restrict)
+  issues Issue[]
+
+  @@unique([id, tenantId])
+  @@unique([tenantId, id])
+  @@unique([tenantId, teamId, key])
+  @@index([tenantId, category])
+  @@map("projects_workflow_states")
+}
+
+model Goal {
+  id            String  @id
+  tenantId      String  @map("tenant_id")
+  projectId     String  @map("project_id")
+  parentGoalId  String? @map("parent_goal_id")
+  key           String
+  name          String
+  summary       String? @db.VarChar(280)
+  description   String?
+  status        String  @default("open")
+  ownerUserId   String? @map("owner_user_id")
+  startDate     BigInt? @map("start_date")
+  targetDate    BigInt? @map("target_date")
+  completedAt   BigInt? @map("completed_at")
+  position      Int     @default(0)
+  clientVisible Boolean @default(false) @map("client_visible")
+  deletedAt     BigInt? @map("deleted_at")
+  createdAt     BigInt  @map("created_at")
+  updatedAt     BigInt  @map("updated_at")
+
+  tenant                  Tenant                         @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  project                 Project                        @relation(fields: [tenantId, projectId], references: [tenantId, id], onDelete: Cascade)
+  parent                  Goal?                          @relation("GoalHierarchy", fields: [tenantId, parentGoalId], references: [tenantId, id], onDelete: SetNull)
+  children                Goal[]                         @relation("GoalHierarchy")
+  issues                  Issue[]
+  projectEventLinks       ProjectEventLink[]
+  timeEntries             TimeEntry[]
+  comments                GoalComment[]
+  events                  GoalEvent[]
+  customFieldValues       GoalCustomFieldValue[]
+  taskLists               TaskList[]
+  budgets                 Budget[]
+  sections                GoalSection[]
+  acceptanceCriteria      GoalAcceptanceCriterion[]
+  predecessorDependencies GoalDependency[]          @relation("GoalDependencyPredecessor")
+  successorDependencies   GoalDependency[]          @relation("GoalDependencySuccessor")
+
+  @@unique([projectId, key])
+  @@index([tenantId, status])
+  @@index([tenantId, ownerUserId])
+  @@index([tenantId, parentGoalId])
+  @@unique([tenantId, id])
+  @@index([tenantId, projectId])
+  @@map("projects_goals")
+}
+
+model GoalSection {
+  id           String @id
+  tenantId     String @map("tenant_id")
+  goalId  String @map("goal_id")
+  key          String
+  title        String
+  bodyMarkdown String @map("body_markdown")
+  position     Int    @default(0)
+  createdAt    BigInt @map("created_at")
+  updatedAt    BigInt @map("updated_at")
+
+  tenant    Tenant    @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  goal Goal @relation(fields: [tenantId, goalId], references: [tenantId, id], onDelete: Cascade)
+
+  @@unique([goalId, key])
+  @@index([tenantId, goalId, position])
+  @@map("projects_goal_sections")
+}
+
+model GoalAcceptanceCriterion {
+  id                    String  @id
+  tenantId              String  @map("tenant_id")
+  goalId           String  @map("goal_id")
+  description           String
+  position              Int     @default(0)
+  status                String  @default("pending")
+  verifiedAt            BigInt? @map("verified_at")
+  verifiedByUserId      String? @map("verified_by_user_id")
+  verifiedByExecutionId String? @map("verified_by_execution_id")
+  createdAt             BigInt  @map("created_at")
+  updatedAt             BigInt  @map("updated_at")
+
+  tenant    Tenant    @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  goal Goal @relation(fields: [tenantId, goalId], references: [tenantId, id], onDelete: Cascade)
+
+  @@index([tenantId, goalId, position])
+  @@map("projects_goal_acceptance_criteria")
+}
+
+model GoalDependency {
+  id                     String @id
+  tenantId               String @map("tenant_id")
+  predecessorGoalId String @map("predecessor_goal_id")
+  successorGoalId   String @map("successor_goal_id")
+  createdAt              BigInt @map("created_at")
+
+  tenant      Tenant    @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  predecessor Goal @relation("GoalDependencyPredecessor", fields: [tenantId, predecessorGoalId], references: [tenantId, id], onDelete: Cascade)
+  successor   Goal @relation("GoalDependencySuccessor", fields: [tenantId, successorGoalId], references: [tenantId, id], onDelete: Cascade)
+
+  @@unique([tenantId, predecessorGoalId, successorGoalId], map: "projects_goal_dep_tenant_pre_succ_key")
+  @@index([tenantId, predecessorGoalId], map: "projects_goal_dep_tenant_pre_idx")
+  @@index([tenantId, successorGoalId], map: "projects_goal_dep_tenant_succ_idx")
+  @@map("projects_goal_dependencies")
+}
+
+model GoalComment {
+  id            String  @id
+  tenantId      String  @map("tenant_id")
+  goalId   String  @map("goal_id")
+  authorUserId  String? @map("author_user_id")
+  body          String
+  clientVisible Boolean @default(false) @map("client_visible")
+  deletedAt     BigInt? @map("deleted_at")
+  createdAt     BigInt  @map("created_at")
+  updatedAt     BigInt  @map("updated_at")
+
+  tenant    Tenant    @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  goal Goal @relation(fields: [tenantId, goalId], references: [tenantId, id], onDelete: Cascade)
+
+  @@index([goalId, createdAt])
+  @@index([tenantId, goalId])
+  @@map("projects_goal_comments")
+}
+
+model GoalEvent {
+  id          String  @id
+  tenantId    String  @map("tenant_id")
+  goalId String  @map("goal_id")
+  actorUserId String? @map("actor_user_id")
+  type        String
+  fromValue   String? @map("from_value")
+  toValue     String? @map("to_value")
+  createdAt   BigInt  @map("created_at")
+
+  tenant    Tenant    @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  goal Goal @relation(fields: [tenantId, goalId], references: [tenantId, id], onDelete: Cascade)
+
+  @@index([goalId, createdAt])
+  @@index([tenantId, goalId])
+  @@map("projects_goal_events")
+}
+
+model Cycle {
+  id          String  @id
+  tenantId    String  @map("tenant_id")
+  projectId   String? @map("project_id")
+  teamId      String? @map("team_id")
+  number      Int
+  name        String
+  description String?
+  focus       String?
+  startsAt    BigInt  @map("starts_at")
+  endsAt      BigInt  @map("ends_at")
+  completedAt BigInt? @map("completed_at")
+  endSnapshot Json?   @map("end_snapshot")
+  deletedAt   BigInt? @map("deleted_at")
+  createdAt   BigInt  @map("created_at")
+  updatedAt   BigInt  @map("updated_at")
+
+  tenant  Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  project Project? @relation(fields: [tenantId, projectId], references: [tenantId, id], onDelete: SetNull)
+  team    Team?    @relation(fields: [tenantId, teamId], references: [tenantId, id], onDelete: Restrict)
+  issues  Issue[]
+
+  @@unique([tenantId, teamId, number])
+  @@index([tenantId, startsAt])
+  @@index([projectId])
+  @@unique([tenantId, id])
+  @@index([tenantId, projectId])
+  @@map("projects_cycles")
+}
+
+model TaskList {
+  id          String  @id
+  tenantId    String  @map("tenant_id")
+  projectId   String  @map("project_id")
+  goalId String? @map("goal_id")
+  name        String
+  description String?
+  ownerUserId String? @map("owner_user_id")
+  startDate   BigInt? @map("start_date")
+  targetDate  BigInt? @map("target_date")
+  position    Int     @default(0)
+  archivedAt  BigInt? @map("archived_at")
+  deletedAt   BigInt? @map("deleted_at")
+  createdAt   BigInt  @map("created_at")
+  updatedAt   BigInt  @map("updated_at")
+
+  tenant      Tenant      @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  project     Project     @relation(fields: [tenantId, projectId], references: [tenantId, id], onDelete: Cascade)
+  goal   Goal?  @relation(fields: [tenantId, goalId], references: [tenantId, id], onDelete: SetNull)
+  issues      Issue[]
+  timeEntries TimeEntry[]
+
+  @@index([tenantId, projectId])
+  @@index([projectId, position])
+  @@index([goalId])
+  @@unique([tenantId, id])
+  @@index([tenantId, goalId])
+  @@map("projects_task_lists")
+}
+
+model CustomField {
+  id          String  @id
+  tenantId    String  @map("tenant_id")
+  key         String
+  label       String
+  fieldType   String  @map("field_type")
+  options     Json?
+  required    Boolean @default(false)
+  description String?
+  position    Int     @default(0)
+  archivedAt  BigInt? @map("archived_at")
+  createdAt   BigInt  @map("created_at")
+  updatedAt   BigInt  @map("updated_at")
+
+  tenant Tenant              @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  types  CustomFieldOnType[]
+  values CustomFieldValue[]
+
+  @@unique([tenantId, key])
+  @@unique([tenantId, id])
+  @@map("projects_custom_fields")
+}
+
+model CustomFieldOnType {
+  tenantId String @map("tenant_id")
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  fieldId String @map("field_id")
+  typeId  String @map("type_id")
+
+  field CustomField  @relation(fields: [tenantId, fieldId], references: [tenantId, id], onDelete: Cascade)
+  type  WorkItemType @relation(fields: [tenantId, typeId], references: [tenantId, id], onDelete: Cascade)
+
+  @@id([fieldId, typeId])
+  @@index([tenantId, fieldId])
+  @@index([tenantId, typeId])
+  @@map("projects_custom_fields_on_types")
+}
+
+model CustomFieldValue {
+  id           String   @id
+  tenantId     String   @map("tenant_id")
+  issueId      String   @map("issue_id")
+  fieldId      String   @map("field_id")
+  stringValue  String?  @map("string_value")
+  integerValue Int?     @map("integer_value")
+  decimalValue Decimal? @map("decimal_value") @db.Decimal(20, 6)
+  booleanValue Boolean? @map("boolean_value")
+  dateValue    BigInt?  @map("date_value")
+  selectKey    String?  @map("select_key")
+  selectKeys   String[] @map("select_keys")
+  updatedBy    String?  @map("updated_by")
+  createdAt    BigInt   @map("created_at")
+  updatedAt    BigInt   @map("updated_at")
+
+  tenant Tenant      @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  issue  Issue       @relation(fields: [tenantId, issueId], references: [tenantId, id], onDelete: Cascade)
+  field  CustomField @relation(fields: [tenantId, fieldId], references: [tenantId, id], onDelete: Cascade)
+
+  @@unique([issueId, fieldId])
+  @@index([tenantId, fieldId])
+  @@index([tenantId, issueId])
+  @@map("projects_custom_field_values")
+}
+
+model GoalCustomField {
+  id          String  @id
+  tenantId    String  @map("tenant_id")
+  key         String
+  label       String
+  fieldType   String  @map("field_type")
+  options     Json?
+  required    Boolean @default(false)
+  description String?
+  position    Int     @default(0)
+  archivedAt  BigInt? @map("archived_at")
+  createdAt   BigInt  @map("created_at")
+  updatedAt   BigInt  @map("updated_at")
+
+  tenant Tenant                      @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  values GoalCustomFieldValue[]
+
+  @@unique([tenantId, key])
+  @@unique([tenantId, id])
+  @@map("projects_goal_custom_fields")
+}
+
+model GoalCustomFieldValue {
+  id           String   @id
+  tenantId     String   @map("tenant_id")
+  goalId  String   @map("goal_id")
+  fieldId      String   @map("field_id")
+  stringValue  String?  @map("string_value")
+  integerValue Int?     @map("integer_value")
+  decimalValue Decimal? @map("decimal_value") @db.Decimal(20, 6)
+  booleanValue Boolean? @map("boolean_value")
+  dateValue    BigInt?  @map("date_value")
+  selectKey    String?  @map("select_key")
+  selectKeys   String[] @map("select_keys")
+  updatedBy    String?  @map("updated_by")
+  createdAt    BigInt   @map("created_at")
+  updatedAt    BigInt   @map("updated_at")
+
+  tenant    Tenant               @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  goal Goal            @relation(fields: [tenantId, goalId], references: [tenantId, id], onDelete: Cascade)
+  field     GoalCustomField @relation(fields: [tenantId, fieldId], references: [tenantId, id], onDelete: Cascade)
+
+  @@unique([goalId, fieldId])
+  @@index([tenantId, fieldId])
+  @@index([tenantId, goalId])
+  @@map("projects_goal_custom_field_values")
+}

@@ -1,0 +1,144 @@
+import { request } from '../request.js'
+import type { Runtime } from '../runtime.js'
+import type { RequestOptions } from '../types.js'
+import {
+  executionItemsPageSchema,
+  executionTimelineSchema,
+  executionTurnSchema,
+  runtimeObserverSchema,
+  runtimeObserverCredentialSchema,
+  taskRollupListSchema,
+  type TimelineQuery,
+  type RuntimeObserverRegistration,
+} from '../runtime-contracts.js'
+import { z } from 'zod'
+
+const base = (organizationId: string) =>
+  `/v1/organizations/${encodeURIComponent(organizationId)}/runtime`
+
+function timelineSuffix(query: TimelineQuery): string {
+  const params = new URLSearchParams()
+  if (query.turnId) params.set('turnId', query.turnId)
+  if (query.kinds && query.kinds.length > 0)
+    params.set('kinds', query.kinds.join(','))
+  if (query.limit !== undefined) params.set('limit', String(query.limit))
+  if (query.cursor) params.set('cursor', query.cursor)
+  return params.size ? `?${params}` : ''
+}
+
+export function createRuntimeResource(runtime: Runtime) {
+  return {
+    mintObserverCredential(
+      organizationId: string,
+      observerId: string,
+      options: RequestOptions & { ttlSeconds?: number } = {}
+    ) {
+      return request(
+        runtime,
+        {
+          method: 'POST',
+          path: `${base(organizationId)}/observers/${encodeURIComponent(observerId)}/credentials`,
+          body: { ttlSeconds: options.ttlSeconds ?? 24 * 3600 },
+          signal: options.signal,
+        },
+        runtimeObserverCredentialSchema
+      )
+    },
+    revokeObserverCredential(
+      organizationId: string,
+      credentialId: string,
+      options: RequestOptions = {}
+    ) {
+      return request(
+        runtime,
+        {
+          method: 'POST',
+          path: `${base(organizationId)}/observer-credentials/${encodeURIComponent(credentialId)}/revoke`,
+          body: {},
+          signal: options.signal,
+        },
+        z.object({ revoked: z.boolean() })
+      )
+    },
+    registerObserver(
+      organizationId: string,
+      input: RuntimeObserverRegistration,
+      options: RequestOptions = {}
+    ) {
+      return request(
+        runtime,
+        {
+          method: 'POST',
+          path: `${base(organizationId)}/observers`,
+          body: input,
+          signal: options.signal,
+        },
+        runtimeObserverSchema
+      )
+    },
+    timeline(
+      organizationId: string,
+      executionId: string,
+      query: TimelineQuery = {},
+      options: RequestOptions = {}
+    ) {
+      return request(
+        runtime,
+        {
+          method: 'GET',
+          path: `${base(organizationId)}/executions/${encodeURIComponent(executionId)}/timeline${timelineSuffix(query)}`,
+          signal: options.signal,
+        },
+        executionTimelineSchema
+      )
+    },
+    turns(
+      organizationId: string,
+      executionId: string,
+      options: RequestOptions = {}
+    ) {
+      return request(
+        runtime,
+        {
+          method: 'GET',
+          path: `${base(organizationId)}/executions/${encodeURIComponent(executionId)}/turns`,
+          signal: options.signal,
+        },
+        z.array(executionTurnSchema)
+      )
+    },
+    items(
+      organizationId: string,
+      executionId: string,
+      query: TimelineQuery = {},
+      options: RequestOptions = {}
+    ) {
+      return request(
+        runtime,
+        {
+          method: 'GET',
+          path: `${base(organizationId)}/executions/${encodeURIComponent(executionId)}/items${timelineSuffix(query)}`,
+          signal: options.signal,
+        },
+        executionItemsPageSchema
+      )
+    },
+    taskRollups(
+      organizationId: string,
+      runId: string,
+      options: RequestOptions = {}
+    ) {
+      return request(
+        runtime,
+        {
+          method: 'GET',
+          path: `${base(organizationId)}/runs/${encodeURIComponent(runId)}/task-rollups`,
+          signal: options.signal,
+        },
+        taskRollupListSchema
+      )
+    },
+  }
+}
+
+export type RuntimeResource = ReturnType<typeof createRuntimeResource>

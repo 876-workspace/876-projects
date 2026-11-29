@@ -1,0 +1,904 @@
+import { appendFile, mkdir, rename, rm, stat } from 'node:fs/promises'
+import { hostname, totalmem } from 'node:os'
+import { dirname, join } from 'node:path'
+
+import {
+  createDaemonHttpApi,
+  daemonPaths,
+  DAEMON_PROTOCOL,
+} from '@876/projects/agent-daemon'
+
+import { cliClientIdentity } from '../version.js'
+import { guardBinDir, installGuardBin } from './guard-bin.js'
+import { hostEnvironmentFromProcess } from '../env.js'
+import { createUsageDependencies } from './usage-preflight.js'
+import { collectUsageSnapshot, USAGE_REFRESH_MS } from './usage-snapshot.js'
+import { createBucketMap } from './buckets.js'
+
+import {
+  createDaemonApi,
+  resolveDaemonCredentials,
+  type DaemonApi,
+} from './api.js'
+import { createLaunchProjectsClient } from '../projects.js'
+import { createTranscriptAttacher } from './taps/attach.js'
+import {
+  createObserverRetryState,
+  type ObserverRetryState,
+} from './taps/observer-retry.js'
+import { ObserverTokens } from './taps/observer-tokens.js'
+import { syncAccountsToApi } from './accounts.js'
+import { machineConfig, machineId } from './machine.js'
+import { MachineMonitor } from './machine-monitor.js'
+import { ProcessObserver } from './observer.js'
+import {
+  handleDelegationExit,
+  resolveDelegationApi,
+  startDelegation,
+  type DelegationApi,
+  type DelegationContext,
+} from './delegations.js'
+import {
+  machineCommandHandler,
+  startCommandChannel,
+  resumeLauncher,
+} from './command-channel.js'
+import { runRemoteHeavyJob } from './remote-job.js'
+import { cachedSessions, CleanupService } from './cleanup.js'
+import { readProcfs } from './observer.js'
+import { createSessionArtifacts } from './session-artifacts.js'
+import { Engine, type EngineOptions } from './engine.js'
+import {
+  cancelT3Delegation,
+  matchT3ThreadByCwd,
+  stopT3Thread,
+} from './runtimes/t3.js'
+import { Journal } from './journal.js'
+import { acquireLock } from './lock.js'
+import { Outbox } from './outbox.js'
+import { createDaemonNoticesCache } from './notices.js'
+import { clampWait, startServer, RequestError } from './server.js'
+import { Costs } from './costs.js'
+import { ProcScanner } from './proc-scan.js'
+import { HeavyQueue, memoryReserveMb, type Capacity } from './queue.js'
+import {
+  createLocalToolsRefresher,
+  execCommandRunner,
+  heavyQueueLock,
+  localToolsRepo,
+  startLocalToolsRefresh,
+} from './local-tools-refresh.js'
+import { matchCommandArgv, tryLoadSignatures } from '../guard/signatures.js'
+import { syncOfflineExecutions } from './offline-executions.js'
+
+const LOG_ROTATE_BYTES = 5 * 1024 * 1024
+const LOG_KEPT = 2
+
+/** Appends to `daemon.log`, rotating at 5 MB and keeping two old files. */
+export function createLogger(file: string, now: () => number = Date.now) {
+  return async (message: string) => {
+    try {
+      await mkdir(dirname(file), { recursive: true, mode: 0o700 })
+      const size = await stat(file).then(
+        (info) => info.size,
+        () => 0
+      )
+      if (size > LOG_ROTATE_BYTES) {
+        for (let index = LOG_KEPT; index > 1; index--)
+          await rename(`${file}.${index - 1}`, `${file}.${index}`).catch(
+            () => undefined
+          )
+        await rename(file, `${file}.1`)
+      }
+      await appendFile(file, `${new Date(now()).toISOString()} ${message}\n`, {
+        mode: 0o600,
+      })
+    } catch {
+      /* Logging must never take the daemon down. */
+    }
+  }
+}
+
+/** Milliseconds from `PROJECTS_LEFTOVER_GRACE_MS`, or null (default) when unset or not a positive number. */
+export function parseLeftoverGraceMs(
+  raw: string | undefined,
+  warn: (message: string) => void = () => undefined
+): number | null {
+  if (raw === undefined || raw.trim() === '') return null
+  const value = Number(raw)
+  if (!Number.isFinite(value) || value <= 0) {
+    warn(
+      `ignoring PROJECTS_LEFTOVER_GRACE_MS=${JSON.stringify(raw)}: expected a positive number of milliseconds`
+    )
+    return null
+  }
+  return Math.trunc(value)
+}
+
+export type RunDaemonOptions = {
+  homeDir: string
+  env?: Record<string, string | undefined>
+  version: string
+  commit?: string
+  /** Defaults to the stored credentials; tests inject a fake. */
+  api?: () => DaemonApi | null
+  /** Defaults to the stored credentials; tests inject fakes. */
+  delegationApi?: DelegationApi
+  /** Preflight probes for managed delegations; tests inject fakes. */
+  probes?: DelegationContext['probes']
+  usage?: DelegationContext['usage']
+  timing?: EngineOptions['timing']
+  readMeminfo?: EngineOptions['readMeminfo']
+  readPressure?: EngineOptions['readPressure']
+  /** Give each worker its own systemd scope; the installed daemon turns this on. */
+  workerScopes?: boolean
+  /** Most managed workers at once; the installed daemon passes the machine's limit. */
+  maxWorkers?: number
+  /** Memory cap for each worker's scope; machine.json `workerMemoryMaxMb` overrides it. */
+  workerMemoryMaxMb?: number
+  /** The built guard script (`dist/guard.sh`); with it, workers' heavy commands go through the heavy queue. */
+  guardScript?: string
+  heavyCapacity?: () => Promise<Capacity>
+  heavyScan?: ProcScanner
+}
+
+function resolveHeavyWho(
+  executionId?: string,
+  role?: string,
+  runId?: string
+): string | undefined {
+  if (role && executionId && runId)
+    return `${role} (${executionId}, run ${runId})`
+  if (role && executionId) return `${role} (${executionId})`
+  if (executionId && runId) return `${executionId} (run ${runId})`
+  if (executionId) return executionId
+  if (role) return role
+  return undefined
+}
+export type RunningDaemon = {
+  /** Resolves once the daemon has stopped (shutdown request or `stop()`). */
+  stopped: Promise<void>
+  stop(): Promise<void>
+}
+
+/**
+ * Runs the daemon in this process. Returns null when another instance holds
+ * the lock, so a second `daemon run` exits 0 without doing anything.
+ */
+export async function runDaemon(
+  options: RunDaemonOptions
+): Promise<RunningDaemon | null> {
+  const paths = daemonPaths(options.homeDir, options.env)
+  await mkdir(paths.runs, { recursive: true, mode: 0o700 })
+  if (!(await acquireLock(paths.lock))) return null
+  const log = createLogger(paths.log)
+  const startedAt = Date.now()
+  const id = await machineId(options.homeDir)
+  const observerTokens = options.api ? undefined : new ObserverTokens()
+  let stored: DaemonApi | null = null
+  if (!options.api) {
+    const credentials = await resolveDaemonCredentials(options.homeDir)
+    stored = credentials
+      ? createDaemonApi(
+          createDaemonHttpApi({ ...credentials, client: cliClientIdentity() }),
+          credentials.userId,
+          {
+            launch: createLaunchProjectsClient(
+              {
+                baseUrl: credentials.baseUrl,
+                organizationId: credentials.organizationId,
+              },
+              { credential: credentials.credential }
+            ),
+            tokens: observerTokens,
+          }
+        )
+      : null
+  }
+  const api = options.api ?? (() => stored)
+  let outbox!: Outbox
+  let running!: Engine
+  const delegationApi = async () =>
+    options.delegationApi ?? (await resolveDelegationApi(options.homeDir))
+  const quotaHost = {
+    ...hostEnvironmentFromProcess({ ...process.env, ...options.env }),
+    homeDir: options.homeDir,
+  }
+  const quotaDeps = async () => {
+    if (options.usage) return options.usage
+    const connection = await delegationApi().catch(() => null)
+    return createUsageDependencies({
+      host: quotaHost, machineId: id, projects: connection?.projects,
+      organizationId: connection?.organizationId,
+    })
+  }
+  const quotaStop = new AbortController()
+  let quotaRefresh: Promise<unknown> | undefined
+  const refreshQuota = () => {
+    quotaRefresh ??= (async () => {
+      const usage = await quotaDeps()
+      const { readings } = await collectUsageSnapshot(usage, { signal: quotaStop.signal })
+      if (!quotaStop.signal.aborted) await usage.ledger.record(readings)
+    })().catch((error) => log(`Quota refresh failed: ${String(error)}`))
+      .finally(() => { quotaRefresh = undefined })
+  }
+  const attacher = createTranscriptAttacher({
+    homeDir: options.homeDir,
+    outbox: () => outbox,
+    api: delegationApi,
+    observerTokens,
+    isManaged: (pid) =>
+      running
+        ?.processes()
+        .some(
+          (proc) =>
+            proc.pid === pid &&
+            proc.managed &&
+            (proc.phase === 'running' || proc.phase === 'queued')
+        ) ?? false,
+    warn: (message) => void log(`warning: ${message}`),
+  })
+  const observer: ProcessObserver = new ProcessObserver({
+    homeDir: options.homeDir,
+    links: {
+      executionOf: (pid, startTime) =>
+        running?.executionOf(pid, startTime) ?? null,
+      threadOf: (pid, startTime) => running?.threadOf(pid, startTime) ?? null,
+    },
+    onScan: (scan) => attacher.reconcile(scan),
+    onStop: () => attacher.stop(),
+  })
+  const machineLabel = await machineConfig(options.homeDir)
+    .then((cfg) => cfg.label)
+    .catch(() => hostname())
+  const { signatures, warning: signatureWarning } = await tryLoadSignatures(
+    options.homeDir
+  )
+  if (signatureWarning) void log(`warning: ${signatureWarning}`)
+  const costs = new Costs(join(paths.dir, 'costs.json'))
+  await costs.load()
+  const heavyScanner =
+    options.heavyScan ??
+    (options.heavyCapacity
+      ? undefined
+      : new ProcScanner({
+          homeDir: options.homeDir,
+          selfPid: process.pid,
+          links: {
+            executionOf: (pid, startTime) =>
+              running.executionOf(pid, startTime),
+          },
+        }))
+  const heavy = new HeavyQueue({
+    costs,
+    machine: () => machineLabel,
+    capacity: options.heavyCapacity,
+    scanner: heavyScanner,
+    matchSignature: (argv) => {
+      const match = matchCommandArgv(argv, { signatures })
+      return match ? { jobClass: match.jobClass, key: match.key } : null
+    },
+    activity: async (id, text, isRunning) => {
+      await api()?.activity?.(id, text, isRunning)
+    },
+    warn: (message) => void log(message),
+    idleFloorMb: async () =>
+      (await machineConfig(options.homeDir)).heavyIdleFloorMb,
+  })
+  const journal = new Journal(paths)
+  const sessions = cachedSessions(async (executionId) => {
+    const session = await api()?.session(executionId)
+    return session ? { endedAt: session.endedAt, runId: session.runId } : null
+  })
+  const state = await journal.load()
+  const cleanup: CleanupService = new CleanupService({
+    homeDir: options.homeDir,
+    runsDir: paths.runs,
+    dir: paths.dir,
+    entries: () => Object.values(state.entries),
+    repositories: () => machine.checkouts,
+    sessions,
+    read: () => readProcfs(),
+    report: (report) => machine.sendCleanupReport(report),
+    recordOnBinding: (executionId, action) =>
+      outbox.enqueue(`cleanup:${executionId}:${Date.now()}`, executionId, {
+        kind: 'runtime-update',
+        body: {
+          metadata: {
+            cleanup: {
+              at: Date.now(),
+              target: action.target,
+              reason: action.reason,
+            },
+          },
+        },
+      }),
+    log: (message) => void log(message),
+  })
+  const runMachineCommands = machineCommandHandler(
+    {
+      cleanup: (runId, commandId) => cleanup.pass('run', runId, commandId),
+      stop: (pid, startTime, requestedBy, commandId) =>
+        cleanup.stopProcess(pid, startTime, requestedBy, commandId),
+    },
+    (message) => void log(message)
+  )
+  const machine: MachineMonitor = new MachineMonitor(
+    options.homeDir,
+    id,
+    api,
+    observer,
+    {
+      heavy: () => heavy.liveSnapshot(),
+      heavyStats: () =>
+        costs.machineStats(7, memoryReserveMb(totalmem() / 1024 / 1024)),
+      fleet: {
+        candidates: () => cleanup.candidates,
+        onCommands: (commands) => void runMachineCommands(commands),
+      },
+      log: (message) => void log(message),
+      onAcceptedT3Executions: async (accepted) => {
+        let queued = false
+        for (const item of accepted) {
+          try {
+            const stopped = await stopT3Thread({
+              homeDir: options.homeDir,
+              executionId: item.executionId,
+              threadRef: item.threadRef,
+              runRef: item.runRef,
+              environmentUrl: item.environmentUrl,
+              log: (message) => void log(message),
+            })
+            if (stopped) {
+              await outbox.enqueue(
+                `ru:${item.executionId}:t3-stopped`,
+                item.executionId,
+                {
+                  kind: 'runtime-update',
+                  body: { metadata: { t3Stopped: true } },
+                }
+              )
+              queued = true
+            }
+          } catch (error) {
+            void log(
+              `warning: t3 thread stop failed for ${item.executionId}: ${error instanceof Error ? error.message : String(error)}`
+            )
+          }
+        }
+        if (queued) void outbox.flush()
+      },
+      onEnrolled: async (enrolled) => {
+        const client = api()
+        if (!client?.upsertAccount || !client?.upsertAccountInstance) return
+        await syncAccountsToApi({
+          homeDir: options.homeDir,
+          machineId: enrolled.machineId,
+          salt: enrolled.accountRefSalt,
+          now: Math.floor(Date.now() / 1000),
+          upsertAccount: (input) => client.upsertAccount!(input),
+          upsertInstance: (input) => client.upsertAccountInstance!(input),
+        }).catch((err) => {
+          void log(
+            `Account sync after enrollment failed: ${err instanceof Error ? err.message : String(err)}`
+          )
+        })
+      },
+    }
+  )
+  outbox = new Outbox(
+    paths.outbox,
+    async (op) =>
+      (await api())?.deliver(op) ?? {
+        ok: false,
+        retry: true,
+        message: 'No Projects credentials.',
+      },
+    {
+      now: Date.now,
+      warn: (message) => void log(`warning: ${message}`),
+      onError: (message) => {
+        if (message && message !== lastApiError)
+          void journal.append([
+            { ts: Date.now(), type: 'sync.failed', message },
+          ])
+        lastApiError = message
+      },
+      onDelivered: (op, result) =>
+        void running.onDelivered(op, { ok: true, ...result }),
+    }
+  )
+  let lastApiError: string | null = null
+  await outbox.load()
+  const noticesCache = createDaemonNoticesCache(delegationApi)
+  const delegationContext = (api: DelegationApi) => ({
+    api,
+    engine: running,
+    homeDir: options.homeDir,
+    env: options.env,
+    probes: options.probes,
+    usage: options.usage,
+    observerTokens,
+    log: (message: string) => void log(message),
+  })
+  const leftoverGraceMs = parseLeftoverGraceMs(
+    options.env?.PROJECTS_LEFTOVER_GRACE_MS ??
+      process.env.PROJECTS_LEFTOVER_GRACE_MS,
+    (message) => void log(message)
+  )
+  const timing = {
+    ...(leftoverGraceMs === null ? {} : { leftoverGraceMs }),
+    ...options.timing,
+  }
+  const directObserverRetries = new Map<string, ObserverRetryState>()
+  const workerMemoryMaxMb =
+    (await machineConfig(options.homeDir)).workerMemoryMaxMb ??
+    options.workerMemoryMaxMb
+  const guardBin = options.guardScript
+    ? await installGuardBin(guardBinDir(options.homeDir), options.guardScript)
+        .then(() => guardBinDir(options.homeDir))
+        .catch((error: unknown) => {
+          void log(`could not install the heavy-command guard: ${String(error)}`)
+          return undefined
+        })
+    : undefined
+  running = new Engine({
+    homeDir: options.homeDir,
+    paths,
+    machineId: id,
+    machineLabel: (await machineConfig(options.homeDir)).label,
+    machine,
+    state,
+    journal,
+    outbox,
+    api,
+    log: (message) => void log(message),
+    tap: {
+      ...(observerTokens ? { observerTokens } : {}),
+      registerObserver: async (input) => {
+        const key =
+          input.executionId ??
+          input.adapterInstanceId ??
+          input.externalSessionId
+        let retry = directObserverRetries.get(key)
+        if (!retry) {
+          retry = createObserverRetryState()
+          directObserverRetries.set(key, retry)
+        }
+        if (!retry.canAttempt()) return null
+        const resolved = await delegationApi().catch(() => null)
+        if (!resolved) return null
+        try {
+          const registered = await resolved.launch.registerObserver(input)
+          if (registered.error || !registered.data) {
+            const reason = registered.error ?? 'unknown error'
+            const { shouldLog } = retry.recordFailure(reason)
+            if (shouldLog) {
+              void log(
+                `warning: observer registration failed for ${key}: ${reason}`
+              )
+            }
+            return { refused: reason }
+          }
+          if (retry.recordSuccess().recovered)
+            void log(`observer registration recovered for ${key}`)
+          directObserverRetries.delete(key)
+          return { id: registered.data.id }
+        } catch (error) {
+          const reason = error instanceof Error ? error.message : String(error)
+          const { shouldLog } = retry.recordFailure(reason)
+          if (shouldLog) {
+            void log(
+              `warning: observer registration failed for ${key}: ${reason}`
+            )
+          }
+          return { refused: reason }
+        }
+      },
+      revokeObserverCredential: async (credentialId) => {
+        const resolved = await delegationApi().catch(() => null)
+        await resolved?.launch
+          .revokeObserverCredential(credentialId)
+          .catch(() => undefined)
+      },
+    },
+    sessionArtifacts: createSessionArtifacts({
+      homeDir: options.homeDir,
+      api,
+    }),
+    timing,
+    readMeminfo: options.readMeminfo,
+    readPressure: options.readPressure,
+    heavyIdleFloorMb: () => heavy.idleFloorMb(),
+    ...(workerMemoryMaxMb !== undefined ? { workerMemoryMaxMb } : {}),
+    ...(guardBin ? { guardBinDir: guardBin } : {}),
+    workerScopes: options.workerScopes ?? false,
+    ...(options.maxWorkers !== undefined
+      ? { maxWorkers: options.maxWorkers }
+      : {}),
+    maxWorkersProvider: async () =>
+      (await machineConfig(options.homeDir)).maxWorkers ?? options.maxWorkers,
+    resolveT3Thread: (cwd) =>
+      matchT3ThreadByCwd(options.homeDir, cwd, {
+        log: (message) => void log(message),
+      }),
+    onModelTurnSucceeded: async ({ launch }, observedAt) => {
+      if (!launch?.harness || !launch.accountRef || !launch.model) return
+      const usage = await quotaDeps()
+      const bucket = (usage.buckets ?? createBucketMap()).bucketOf(launch.harness, launch.model)
+      await usage.ledger.recordSuccessfulTurn({
+        harnessKey: launch.harness, accountRef: launch.accountRef, bucket,
+      }, observedAt)
+    },
+    onManagedExit: async (entry, classification, outputTail) => {
+      if (!entry.executionId) return
+      directObserverRetries.delete(entry.executionId)
+      const api = await delegationApi()
+      if (api)
+        await handleDelegationExit({
+          ...delegationContext(api),
+          executionId: entry.executionId,
+          classification,
+          outputTail,
+        })
+    },
+    onStartupFailure: async (entry, classification, outputTail) => {
+      if (!entry.executionId) return false
+      const api = await delegationApi()
+      return api
+        ? handleDelegationExit({
+            ...delegationContext(api),
+            executionId: entry.executionId,
+            classification,
+            outputTail,
+            startup: true,
+          })
+        : false
+    },
+    onStartupEvidence: async (entry, classification, outputTail) => {
+      if (!entry.executionId) return
+      const api = await delegationApi()
+      if (api)
+        await handleDelegationExit({
+          ...delegationContext(api),
+          executionId: entry.executionId,
+          classification,
+          outputTail,
+          evidenceOnly: true,
+        })
+    },
+  })
+  let finish!: () => void
+  const commandChannel = startCommandChannel({
+    api,
+    machineId: id,
+    prepare: () => machine.tick(),
+    isDraining: () => machine.isDraining,
+    log: (message) => void log(message),
+    launchResume: resumeLauncher(async (executionId) => {
+      const session = await api()?.session(executionId)
+      const resume = session?.runtime?.metadata?.resume as
+        { cwd: string; command: string[] } | undefined
+      return resume ? { ...resume, parent: session?.parentId } : null
+    }),
+    runHeavyJob: (command, signal, onStarted) =>
+      runRemoteHeavyJob(
+        {
+          id: command.id,
+          ...command.payload,
+        },
+        {
+          homeDir: options.homeDir,
+          queue: heavy,
+          repositories: machine.registeredRepositories,
+          signal,
+          onStarted,
+          log: (message) => void log(message),
+        }
+      ),
+  })
+  const stopped = new Promise<void>((resolve) => (finish = resolve))
+  let stopping: Promise<void> | null = null
+  let stopLocalTools: () => void = () => {}
+  let stopOfflineSync: () => void = () => {}
+  let quotaTimer: ReturnType<typeof setInterval> | undefined
+  let offlineSync: Promise<boolean | void> | undefined
+  const tickOffline = () => {
+    offlineSync ??= syncOfflineExecutions(
+      options.homeDir,
+      (message) => void log(message),
+      {
+        env: options.env ?? {},
+        api: options.delegationApi,
+      }
+    )
+      .catch((error: unknown) =>
+        log(`Offline execution sync failed: ${String(error)}`)
+      )
+      .finally(() => {
+        offlineSync = undefined
+      })
+  }
+  const stop = () =>
+    (stopping ??= (async () => {
+      try {
+        stopOfflineSync()
+        clearInterval(quotaTimer)
+        quotaStop.abort()
+        stopLocalTools()
+        commandChannel.stop()
+        cleanup.stop()
+        await observer.stop()
+        running.stop()
+        await Promise.race([
+          Promise.allSettled([
+            commandChannel.settle(),
+            machine.settle(),
+            heavy.stop(),
+            offlineSync,
+            quotaRefresh,
+          ]),
+          new Promise<void>((resolve) => setTimeout(resolve, 2000)),
+        ])
+        await new Promise<void>((resolve) => {
+          let settled = false
+          const done = () => {
+            if (settled) return
+            settled = true
+            resolve()
+          }
+          server.close(done)
+          const timer = setTimeout(() => {
+            ;(
+              server as { closeAllConnections?: () => void }
+            ).closeAllConnections?.()
+            done()
+          }, 50)
+          timer.unref?.()
+        })
+      } finally {
+        await rm(paths.socket, { force: true }).catch(() => undefined)
+        await rm(paths.lock, { force: true }).catch(() => undefined)
+        finish()
+      }
+    })())
+  const server = await startServer(paths.socket, {
+    'heavy.enqueue': async (params) => {
+      const validFingerprint =
+        params.fingerprint === undefined ||
+        (typeof params.fingerprint === 'string' &&
+          params.fingerprint.length > 0 &&
+          params.fingerprint.length <= 256)
+      const validVerify =
+        params.verify === undefined ||
+        (typeof params.verify === 'object' &&
+          params.verify !== null &&
+          typeof params.verify.name === 'string' &&
+          params.verify.name.length > 0 &&
+          params.verify.name.length <= 200 &&
+          (params.verify.kind === undefined ||
+            (typeof params.verify.kind === 'string' &&
+              params.verify.kind.length <= 100)) &&
+          (params.verify.level === undefined ||
+            (typeof params.verify.level === 'string' &&
+              params.verify.level.length <= 100)) &&
+          (params.verify.cwd === undefined ||
+            (typeof params.verify.cwd === 'string' &&
+              params.verify.cwd.length <= 500)))
+      if (
+        !['check', 'test', 'build', 'install', 'deploy', 'migrate'].includes(
+          params.jobClass
+        ) ||
+        typeof params.key !== 'string' ||
+        !/^[a-zA-Z0-9][a-zA-Z0-9:._/-]{0,119}$/.test(params.key) ||
+        !Number.isSafeInteger(params.ownerPid) ||
+        params.ownerPid <= 0 ||
+        typeof params.ownerStartTime !== 'string' ||
+        !params.ownerStartTime ||
+        !Number.isFinite(params.maxWaitMs) ||
+        params.maxWaitMs <= 0 ||
+        params.maxWaitMs > 86400000 ||
+        (params.provenance !== undefined &&
+          params.provenance !== 'queued' &&
+          params.provenance !== 'guarded') ||
+        (params.command !== undefined &&
+          (typeof params.command !== 'string' ||
+            params.command.length > 2000)) ||
+        !validFingerprint ||
+        !validVerify
+      )
+        throw new RequestError('bad-request', 'Invalid heavy job request.')
+      // Priority and attribution come from the Execution, never client claims.
+      const session = params.executionId
+        ? await api()?.session(params.executionId)
+        : null
+      const role = session?.identity.role ?? undefined
+      const who = resolveHeavyWho(params.executionId, role, session?.runId)
+      return heavy.enqueue({
+        ...params,
+        role,
+        who,
+      })
+    },
+    'heavy.status': async (params) => {
+      await heavy.tick()
+      return heavy.status(params.id)
+    },
+    'heavy.started': async (params) => ({
+      accepted: await heavy.started(
+        params.id,
+        params.pid,
+        params.startTime,
+        params.verificationId
+      ),
+    }),
+    'heavy.finish': async (params) => {
+      await heavy.finish(
+        params.id,
+        Boolean(params.expired),
+        params.verifyResult
+      )
+      return { released: true }
+    },
+    'heavy.check': async (params) => {
+      if (
+        params.jobClass !== undefined &&
+        !['check', 'test', 'build', 'install', 'deploy', 'migrate'].includes(
+          params.jobClass
+        )
+      )
+        throw new RequestError('bad-request', 'Invalid heavy class.')
+      if (
+        params.key !== undefined &&
+        (typeof params.key !== 'string' ||
+          !/^[a-zA-Z0-9][a-zA-Z0-9:._/-]{0,119}$/.test(params.key))
+      )
+        throw new RequestError('bad-request', 'Invalid heavy key.')
+      if (
+        params.costMb !== undefined &&
+        (!Number.isFinite(params.costMb) || params.costMb <= 0)
+      )
+        throw new RequestError('bad-request', 'Invalid heavy cost.')
+      return heavy.check(params)
+    },
+    ping: async () => ({
+      version: options.version,
+      commit: options.commit ?? 'unknown',
+      protocol: DAEMON_PROTOCOL,
+      pid: process.pid,
+      startedAt,
+    }),
+    status: async () => ({
+      processes: running.processes(),
+      outboxDepth: outbox.depth,
+      lastApiError,
+      memoryRssMb: Math.round(process.memoryUsage().rss / 1024 / 1024),
+      headroom: await running.headroom(),
+    }),
+    'watch.register': async (params) => {
+      await running.register(params)
+      return { watching: true }
+    },
+    launch: (params) => {
+      if (!params.executionId || !params.command?.length || !params.cwd)
+        throw new RequestError(
+          'bad-request',
+          'launch needs executionId, command and cwd.'
+        )
+      return running.launch(params)
+    },
+    'delegation.start': async (params) => {
+      await machine.tick()
+      if (machine.isDraining)
+        throw new RequestError(
+          'machine-draining',
+          'Machine is draining; new managed launches are refused.'
+        )
+      if (!params.executionId)
+        throw new RequestError(
+          'bad-request',
+          'delegation.start needs executionId.'
+        )
+      const api = await delegationApi()
+      if (!api)
+        throw new RequestError('no-credentials', 'No Projects credentials.')
+      return startDelegation({
+        ...delegationContext(api),
+        executionId: params.executionId,
+        cwd: params.cwd,
+        install: params.install,
+        worktree: params.worktree,
+        maxRuntimeMs: params.maxRuntimeMs,
+        reportPath: params.reportPath,
+      })
+    },
+    cancel: async (params) => ({
+      cancelled:
+        (await running.cancel(params.executionId, params.reason)) ||
+        (await cancelT3Delegation(params.executionId, {
+          homeDir: options.homeDir,
+          log: (message) => void log(message),
+        })),
+    }),
+    children: async (params) => ({
+      children: await running.childrenOf(params),
+    }),
+    'events.next': async (params, context) => ({
+      event: await running.nextEvent(
+        {
+          ...params,
+          timeoutMs: clampWait(params.timeoutMs),
+        },
+        context?.signal
+      ),
+    }),
+    'notices.unseen': async (params) => {
+      if (!params.executionId)
+        throw new RequestError(
+          'bad-request',
+          'notices.unseen needs executionId.'
+        )
+      return noticesCache.unseen(params.executionId)
+    },
+    'notices.seen': async (params) => {
+      if (!params.executionId || !Array.isArray(params.ids))
+        throw new RequestError(
+          'bad-request',
+          'notices.seen needs executionId and ids.'
+        )
+      return noticesCache.seen(params.executionId, params.ids)
+    },
+    'fleet.cleanup': (params) =>
+      cleanup.pass(params.runId ? 'run' : 'manual', params.runId ?? null),
+    'fleet.stop': (params) => {
+      if (
+        !Number.isSafeInteger(params.pid) ||
+        params.pid <= 0 ||
+        typeof params.startTime !== 'string' ||
+        !params.startTime
+      )
+        throw new RequestError(
+          'bad-request',
+          'fleet.stop needs pid and startTime.'
+        )
+      return cleanup.stopProcess(
+        params.pid,
+        params.startTime,
+        params.requestedBy ?? null
+      )
+    },
+    shutdown: async () => {
+      setImmediate(() => void stop())
+      return { stopping: true }
+    },
+  })
+  void machine
+    .tick()
+    .catch((error) =>
+      log(error instanceof Error ? error.message : 'Machine enrollment failed.')
+    )
+  await running.start()
+  if (!quotaStop.signal.aborted) {
+    quotaTimer = setInterval(refreshQuota, USAGE_REFRESH_MS)
+    quotaTimer.unref()
+    refreshQuota()
+  }
+  const offlineTimer = setInterval(tickOffline, 30_000)
+  offlineTimer.unref()
+  stopOfflineSync = () => clearInterval(offlineTimer)
+  tickOffline()
+  heavy.start()
+  cleanup.start()
+  stopLocalTools = startLocalToolsRefresh(
+    createLocalToolsRefresher({
+      repo: localToolsRepo(options.homeDir, options.env),
+      daemonDir: paths.dir,
+      run: execCommandRunner,
+      withLock: heavyQueueLock(heavy),
+      log: (message) => void log(message),
+    }),
+    (message) => void log(message)
+  )
+  await log(`daemon ${options.version} started, pid ${process.pid}`)
+  return { stopped, stop }
+}

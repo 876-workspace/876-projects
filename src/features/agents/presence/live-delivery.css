@@ -1,0 +1,253 @@
+@keyframes live-delivery-ping {
+  0% {
+    transform: scale(1);
+    opacity: 0.5;
+  }
+  75%,
+  100% {
+    transform: scale(2.1);
+    opacity: 0;
+  }
+}
+
+@keyframes live-delivery-breathe {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.45;
+  }
+}
+
+/* Soft, slow pulse for text that belongs to a live agent. */
+@keyframes live-delivery-text-pulse {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.5;
+  }
+}
+
+@keyframes live-delivery-pulse {
+  0%,
+  100% {
+    opacity: 0.45;
+  }
+  50% {
+    opacity: 0.9;
+  }
+}
+
+/* A worker settling into Earlier / a finished timeline step. */
+@keyframes live-delivery-settle {
+  from {
+    opacity: 0;
+    transform: translateY(-6px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes live-delivery-pop {
+  from {
+    opacity: 0;
+    transform: translateY(2px) scale(0.9);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.live-delivery-active-block {
+  opacity: 1;
+}
+
+.live-delivery-sheen {
+  position: relative;
+  overflow: hidden;
+}
+
+.live-delivery-sheen::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    90deg,
+    transparent,
+    color-mix(in srgb, var(--projects-positive) 16%, transparent),
+    transparent
+  );
+  transform: translateX(-100%);
+}
+
+.live-delivery-ping {
+  position: absolute;
+  inset: 0;
+  border-radius: 9999px;
+  background: var(--projects-positive);
+  opacity: 0.55;
+}
+
+/* Brand tint: --agent-accent is set inline from the ai-branding accent
+   lookup and only ever mixed into theme surfaces, so contrast follows the
+   theme in light and dark. Agents without an accent stay neutral. */
+.agent-tint {
+  --agent: var(--agent-accent, var(--projects-fg-subtle));
+}
+
+.agent-tile {
+  --agent: var(--agent-accent, var(--projects-fg-subtle));
+  border-color: color-mix(in srgb, var(--agent) 38%, var(--projects-border));
+  background: color-mix(in srgb, var(--agent) 13%, var(--projects-card));
+}
+
+.agent-rail {
+  --agent: var(--agent-accent, var(--projects-fg-subtle));
+  border-inline-start: 2px solid
+    color-mix(in srgb, var(--agent) 28%, var(--projects-border));
+}
+
+.agent-rail[data-live='true'] {
+  border-inline-start-color: color-mix(
+    in srgb,
+    var(--agent) 80%,
+    var(--projects-card)
+  );
+}
+
+/* Smooth expand/collapse without measuring height. */
+.live-delivery-collapse {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: 0fr;
+  transition: grid-template-rows 200ms ease;
+}
+
+.live-delivery-collapse[data-open='true'] {
+  grid-template-rows: 1fr;
+}
+
+.live-delivery-collapse > * {
+  min-height: 0;
+  overflow: hidden;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .live-delivery-ping {
+    animation: live-delivery-ping 1.8s cubic-bezier(0, 0, 0.2, 1) infinite;
+  }
+
+  .live-delivery-text-pulse {
+    animation: live-delivery-text-pulse 2.4s ease-in-out infinite;
+  }
+
+  .live-delivery-breathe {
+    animation: live-delivery-breathe 1.8s ease-in-out infinite;
+  }
+
+  .live-delivery-settle {
+    animation: live-delivery-settle 320ms ease-out;
+  }
+
+  .live-delivery-active-block {
+    animation: live-delivery-pulse 1.8s ease-in-out infinite;
+  }
+
+  .live-delivery-handoff {
+    animation: live-delivery-settle 320ms ease-out;
+  }
+  .live-delivery-celebrate {
+    animation: live-delivery-pop 400ms ease-out;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .live-delivery-ping {
+    opacity: 0;
+  }
+  .live-delivery-collapse {
+    transition: none;
+  }
+}
+
+/* Agent work states. Everything here is transform/opacity or a
+   background-position sweep, and only runs while a row is live. Under
+   reduced motion each state keeps its icon and text, just static. */
+.agent-spinner-arc {
+  transform-origin: center;
+}
+
+.agent-shimmer {
+  color: var(--projects-fg-muted);
+}
+
+.agent-dash {
+  position: absolute;
+  inset-inline-start: 0;
+  top: 0;
+  width: 100%;
+  height: 8px;
+  border-radius: 9999px;
+  background: var(--projects-positive);
+  opacity: 0;
+}
+
+@keyframes agent-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes agent-shimmer {
+  from {
+    background-position: 200% 0;
+  }
+  to {
+    background-position: -100% 0;
+  }
+}
+
+@keyframes agent-dash {
+  0% {
+    transform: translateY(-8px);
+    opacity: 0;
+  }
+  20%,
+  80% {
+    opacity: 0.9;
+  }
+  100% {
+    transform: translateY(100%);
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .agent-spinner-arc {
+    animation: agent-spin 0.9s linear infinite;
+  }
+
+  .agent-shimmer {
+    background-image: linear-gradient(
+      90deg,
+      var(--projects-fg-muted) 35%,
+      var(--projects-fg) 50%,
+      var(--projects-fg-muted) 65%
+    );
+    background-size: 300% 100%;
+    background-clip: text;
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    animation: agent-shimmer 2.8s linear infinite;
+  }
+
+  .agent-dash {
+    animation: agent-dash 1.6s ease-in-out infinite;
+  }
+}

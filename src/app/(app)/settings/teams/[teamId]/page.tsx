@@ -1,0 +1,153 @@
+import Link from 'next/link'
+import { notFound } from 'next/navigation'
+import { DetailHero } from '@/components/patterns/detail/detail-hero'
+import { Users } from '@/components/ui/icons'
+import { requireAppPermission, requireProjectsContext } from '@/lib/auth/require-projects-context'
+import { canAccess } from '@/lib/auth/access-context'
+import { getWorkspace } from '@/lib/clients/workspace'
+import { projects } from '@/lib/clients/projects'
+import { resolveTeamActorMembershipId } from '@/lib/teams/actor'
+import { IconTile } from '@/design-system/primitives/icon-tile'
+import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
+import { TeamMembersManager } from '../_components/team-members-manager.js'
+import { TeamGroupBindingsManager } from '../_components/team-group-bindings-manager.js'
+import { TeamTriageSettings } from '../_components/team-triage-settings.js'
+import { TeamCycleSettings } from '../_components/team-cycle-settings.js'
+import { TeamWorkflowManager } from '../_components/team-workflow-manager.js'
+import { TeamIssueTemplatesManager } from '../_components/team-issue-templates-manager.js'
+import { TeamHierarchyManager } from '../_components/team-hierarchy-manager.js'
+
+export const metadata = { title: 'Team members' }
+
+export default async function TeamMembersPage({ params }: { params: Promise<{ teamId: string }> }) {
+  const appAccess = await requireAppPermission('projects.view')
+  const { teamId } = await params
+  const { orgId, userId } = await requireProjectsContext()
+  const workspace = await getWorkspace()
+  const [actorId, teamResult, membersResult] = await Promise.all([
+    resolveTeamActorMembershipId(orgId, userId),
+    projects.teams.retrieve(orgId, teamId),
+    workspace.members.list(orgId),
+  ])
+  if (teamResult.error || !teamResult.data) notFound()
+  const team = teamResult.data
+  const members = membersResult.data?.data ?? []
+  const membersById = new Map(members.map((member) => [member.id, member]))
+  const activeMembers = members.filter((member) => member.status === 'active')
+  const teamMembersResult = actorId
+    ? await projects.teams.members.list(orgId, teamId, { actorMembershipId: actorId })
+    : null
+  const teamMembers = teamMembersResult?.data?.data ?? []
+  const ownMembership = teamMembers.find((member) => member.membershipId === actorId)
+  const canManage = ownMembership?.effectiveRole === 'owner'
+  const teamsResult = actorId
+    ? await projects.teams.list(orgId, {}, { actorMembershipId: actorId })
+    : null
+  const visibleTeams = teamsResult?.data?.data ?? []
+  const [groupList, groupBindingList] = canManage
+    ? await Promise.all([
+        workspace.groups.list(orgId, { status: 'active' }),
+        projects.teams.groupBindings.list(orgId, teamId, { actorMembershipId: actorId ?? '' }),
+      ])
+    : [null, null]
+
+  const cycleSettingsResult = actorId
+    ? await projects.teamCycles.getSettings(orgId, teamId, { actorMembershipId: actorId })
+    : null
+  const workflowResult = await projects.workflowStates.listTeamStates(orgId, teamId)
+  const templateOptions = actorId ? { actorMembershipId: actorId } : {}
+  const [templatesResult, templateDefaultsResult, workspaceStates] = await Promise.all([
+    projects.issueTemplates.list(orgId, { teamId }, templateOptions),
+    projects.issueTemplates.getTeamDefaults(orgId, teamId, templateOptions),
+    workflowResult.data?.data.length ? Promise.resolve(null) : projects.workflowStates.list(orgId),
+  ])
+
+  return (
+    <div className="flex min-w-0 flex-col gap-4">
+      <DetailHero
+        responsive
+        iconDesktop="hide"
+        icon={
+          <IconTile tone="blue" variant="solid" size="xl">
+            <Users aria-hidden="true" />
+          </IconTile>
+        }
+        eyebrow={
+          <Link href="/settings/teams" className="hover:text-fg">
+            Teams
+          </Link>
+        }
+        title={`${team.name} members`}
+        description={`Manage membership and ownership for ${team.name}.`}
+      />
+      {membersResult.error ? <ProjectsNotice title="People could not be loaded" description={membersResult.error.message} /> : null}
+      {teamMembersResult?.error ? <ProjectsNotice title="Team membership could not be loaded" description={teamMembersResult.error.message} /> : null}
+      <TeamMembersManager
+        teamId={teamId}
+        members={teamMembers.map((member) => ({
+          membershipId: member.membershipId,
+          role: member.effectiveRole,
+          status: member.status,
+          sourceTypes: [...new Set(member.sources.map((source) => source.sourceType))],
+          label: membersById.get(member.membershipId)?.email ?? member.membershipId,
+        }))}
+        candidates={activeMembers.map((member) => ({
+          id: member.id,
+          label: member.email ?? member.user_id,
+        })).filter((candidate) => !teamMembers.some((member) => member.membershipId === candidate.id))}
+        canManage={canManage}
+        actorMembershipId={actorId ?? ''}
+      />
+      {teamsResult?.error ? (
+        <ProjectsNotice title="Team hierarchy could not be loaded" description={teamsResult.error.message} />
+      ) : null}
+      <TeamHierarchyManager
+        teamId={teamId}
+        parentTeamId={team.parentTeamId ?? null}
+        teams={visibleTeams.filter((item) => item.status === 'active').map(({ id, name, key }) => ({ id, name, key }))}
+        canManage={canAccess(appAccess, 'teams.manage-hierarchy')}
+      />
+      <TeamTriageSettings
+        teamId={teamId}
+        initial={{
+          triageEnabled: team.triageEnabled,
+          triageApiEnabled: team.triageApiEnabled,
+          triageOwnerUserId: team.triageOwnerUserId,
+          triageRotationUserIds: team.triageRotationUserIds,
+        }}
+        people={activeMembers.map((member) => ({
+          userId: member.user_id,
+          label: member.email ?? member.user_id,
+        }))}
+        canManage={canManage}
+      />
+      <TeamCycleSettings
+        teamId={teamId}
+        initial={cycleSettingsResult?.data ?? null}
+        canManage={canManage}
+        loadError={cycleSettingsResult?.error?.message ?? null}
+      />
+      <TeamWorkflowManager
+        teamId={teamId}
+        initialStates={workflowResult.data?.data ?? []}
+        canManage={canManage}
+        loadError={workflowResult.error?.message ?? null}
+      />
+      <TeamIssueTemplatesManager
+        teamId={teamId}
+        initialTemplates={templatesResult.data?.data ?? []}
+        initialDefaults={templateDefaultsResult.data ?? null}
+        states={(workflowResult.data?.data.length ? workflowResult.data.data : (workspaceStates?.data?.data ?? [])).filter((state) => !state.archivedAt).map(({ key, name }) => ({ key, name }))}
+        canManage={canManage}
+        loadError={templatesResult.error?.message ?? templateDefaultsResult.error?.message ?? null}
+      />
+      {canManage && groupList?.data && groupBindingList?.data ? (
+        <TeamGroupBindingsManager
+          teamId={teamId}
+          groups={groupList.data.data.map((group) => ({ id: group.id, name: group.name }))}
+          bindings={groupBindingList.data.data.map((binding) => ({ id: binding.id, groupId: binding.orgGroupId, onUnbind: binding.onUnbind }))}
+        />
+      ) : null}
+    </div>
+  )
+}

@@ -1,0 +1,953 @@
+import {
+  agentSessionState,
+  isFailedLaunch,
+  type AgentActivityKind,
+  type AgentActivitySource,
+  runStepSchema,
+  type AgentSession,
+  type AgentSessionRuntime,
+  type AgentSessionStage,
+  type AgentSessionOutcome,
+  type AgentIdentitySource,
+  type AgentSessionTaskStatus,
+  type AgentSessionReport,
+  type RuntimeAuthority,
+  type RuntimeStatus,
+  workNameCandidates,
+} from '@876/projects/contracts'
+import {
+  parseEndReason,
+  type StoredEndReason,
+} from '@876/projects/agent-end-reason'
+import {
+  observerHealthSchema,
+  type ObserverHealth,
+} from '@876/projects/runtime/display-state'
+import {
+  isWorkEvidenceKind,
+  type RuntimeEventKind,
+} from '@876/projects/runtime/envelope'
+import { END_CLASSES, type EndClass } from '@876/projects/runtime/tap'
+import type { Prisma } from '../../db/generated/prisma/client.js'
+import { serializeRunStep } from '../delivery/index.js'
+import { serializeTaskWorkers } from '../run-tasks/index.js'
+import { sortBriefAttempts } from '../delivery/brief-attempts.js'
+
+export const sessionInclude = {
+  run: {
+    include: {
+      issue: { include: { goal: { select: { name: true } } } },
+      steps: { orderBy: { position: 'asc' as const } },
+    },
+  },
+  assignedIssue: { include: { goal: { select: { name: true } } } },
+  task: { select: { id: true, title: true } },
+  brief: { select: { id: true, key: true, title: true } },
+  runtimeBinding: {
+    select: {
+      provider: true,
+      authority: true,
+      harness: true,
+      model: true,
+      reasoningEffort: true,
+      accessMode: true,
+      threadRef: true,
+      runRef: true,
+      machineId: true,
+      pid: true,
+      runtimeStatus: true,
+      heartbeatAt: true,
+      runtimeUpdatedAt: true,
+      metadata: true,
+    },
+  },
+  assignedTasks: { orderBy: { position: 'asc' as const } },
+} satisfies Prisma.ExecutionInclude
+export type SessionRow = Prisma.ExecutionGetPayload<{
+  include: typeof sessionInclude
+}>
+const iso = (value: bigint | number | null | undefined) =>
+  value == null ? null : new Date(Number(value) * 1000).toISOString()
+
+export interface RuntimeProjectionInput {
+  observerHealth: string | null
+  nativeSessionState: string | null
+  currentActivity: string | null
+  currentActivityAt: bigint | null
+  lastRuntimeEventAt: bigint | null
+  lastMcpActivityAt?: bigint | null
+  quotaStateJson: unknown
+  openTurnStartedAt: bigint | null
+  approvalRequestedAt: bigint | null
+  approvalDecidedAt: bigint | null
+  quotaExhaustedAt: bigint | null
+}
+
+export interface RuntimeModelCallInput {
+  tokensIn: number | null
+  tokensOut: number | null
+  tokensCached: number | null
+}
+
+export interface RuntimeItemInput {
+  id: string
+  kind: string
+  title: string
+  status: string
+  startedAt: bigint
+  endedAt: bigint | null
+  safeAttributesJson: unknown
+  modelCall?: RuntimeModelCallInput | null
+}
+
+export interface RuntimeEventInput {
+  id?: string
+  kind: string
+  occurredAt: bigint
+  receivedAt?: bigint | null
+  source: string
+  safeAttributesJson: unknown
+}
+
+export interface RuntimeInputs {
+  projection: RuntimeProjectionInput | null
+  items: readonly RuntimeItemInput[]
+  events: readonly RuntimeEventInput[]
+}
+
+const EMPTY_RUNTIME_INPUTS: RuntimeInputs = {
+  projection: null,
+  items: [],
+  events: [],
+}
+
+const TAP_SOURCES = new Set<AgentSessionRuntime['source']>([
+  'stream',
+  'transcript',
+  'hook',
+  'process',
+])
+
+const EVENT_SOURCE_MAP: Record<string, AgentSessionRuntime['source']> = {
+  hook: 'hook',
+  process: 'process',
+  'native-log': 'transcript',
+  otlp: 'stream',
+  plugin: 'stream',
+}
+
+const TOOL_ITEM_KINDS = new Set(['tool_call', 'command', 'mcp_call', 'edit'])
+const MAX_RECENT_FILES = 10
+
+const END_REASON_TO_END_CLASS: Partial<Record<StoredEndReason, EndClass>> = {
+  completed: 'ok',
+  'usage-limit': 'quota',
+  auth: 'auth',
+  'permission-denied': 'auth',
+  oom: 'oom',
+  canceled: 'killed',
+  crashed: 'crash',
+  'startup-timeout': 'crash',
+  'timed-out': 'crash',
+  'max-runtime': 'crash',
+  lost: 'crash',
+  'exited-without-report': 'crash',
+  'no-work': 'crash',
+}
+
+function asAttributesRecord(value: unknown): Record<string, unknown> | null {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return null
+  return value as Record<string, unknown>
+}
+
+function readStringAttr(json: unknown, ...keys: string[]): string | null {
+  const attrs = asAttributesRecord(json)
+  if (!attrs) return null
+  for (const key of keys) {
+    const raw = attrs[key]
+    if (typeof raw === 'string' && raw.length > 0) return raw
+  }
+  return null
+}
+
+function readNumberAttr(json: unknown, ...keys: string[]): number | null {
+  const attrs = asAttributesRecord(json)
+  if (!attrs) return null
+  for (const key of keys) {
+    const raw = attrs[key]
+    if (typeof raw === 'number' && Number.isFinite(raw)) return raw
+  }
+  return null
+}
+
+function readFilePathsAttr(json: unknown): string[] {
+  const attrs = asAttributesRecord(json)
+  if (!attrs) return []
+  const raw = attrs.filePaths ?? attrs.file_paths
+  if (!Array.isArray(raw)) return []
+  return raw.filter(
+    (entry): entry is string => typeof entry === 'string' && entry.length > 0
+  )
+}
+
+function isT3Binding(row: SessionRow): boolean {
+  const provider = row.runtimeBinding?.provider
+  return provider === 't3' || provider === 't3-code'
+}
+
+function resolveRuntimeSource(
+  row: SessionRow,
+  sortedEvents: readonly RuntimeEventInput[]
+): AgentSessionRuntime['source'] {
+  const newest = sortedEvents[0]
+  if (newest) {
+    const provenance = readStringAttr(newest.safeAttributesJson, 'provenance')
+    if (
+      provenance &&
+      TAP_SOURCES.has(provenance as AgentSessionRuntime['source'])
+    )
+      return provenance as AgentSessionRuntime['source']
+    const mapped = EVENT_SOURCE_MAP[newest.source]
+    if (mapped) return mapped
+  }
+  return isT3Binding(row) ? 't3' : 'none'
+}
+
+function resolveObserverHealth(
+  projection: RuntimeProjectionInput | null
+): ObserverHealth | null {
+  const raw = projection?.observerHealth
+  if (!raw) return null
+  const parsed = observerHealthSchema.safeParse(raw)
+  return parsed.success ? parsed.data : null
+}
+
+function resolveCurrentTool(
+  sortedItems: readonly RuntimeItemInput[]
+): AgentSessionRuntime['currentTool'] {
+  const open = sortedItems.find(
+    (item) =>
+      TOOL_ITEM_KINDS.has(item.kind) &&
+      item.endedAt == null &&
+      item.status !== 'completed' &&
+      item.status !== 'failed'
+  )
+  if (!open) return null
+  const startedAt = iso(open.startedAt)
+  if (!startedAt) return null
+  return {
+    name:
+      readStringAttr(open.safeAttributesJson, 'toolName', 'tool_name') ??
+      open.title,
+    category: readStringAttr(
+      open.safeAttributesJson,
+      'commandCategory',
+      'command_category'
+    ),
+    startedAt,
+  }
+}
+
+function resolveFilesTouched(
+  items: readonly RuntimeItemInput[],
+  events: readonly RuntimeEventInput[]
+): AgentSessionRuntime['filesTouched'] {
+  const batches: { at: number; paths: string[] }[] = []
+  for (const item of items) {
+    const paths = readFilePathsAttr(item.safeAttributesJson)
+    if (paths.length > 0)
+      batches.push({ at: Number(item.endedAt ?? item.startedAt), paths })
+  }
+  for (const event of events) {
+    const paths = readFilePathsAttr(event.safeAttributesJson)
+    if (paths.length > 0) batches.push({ at: Number(event.occurredAt), paths })
+  }
+  batches.sort((a, b) => b.at - a.at)
+  const distinct = new Set<string>()
+  const recent: string[] = []
+  for (const batch of batches) {
+    for (const path of batch.paths) {
+      if (distinct.has(path)) continue
+      distinct.add(path)
+      if (recent.length < MAX_RECENT_FILES) recent.push(path)
+    }
+  }
+  return { count: distinct.size, recent }
+}
+
+function resolveTokens(
+  items: readonly RuntimeItemInput[],
+  events: readonly RuntimeEventInput[]
+): AgentSessionRuntime['tokens'] {
+  let totalIn = 0
+  let totalOut = 0
+  let totalCached = 0
+  let hasUsage = false
+  const hasModelCalls = items.some((item) => item.modelCall != null)
+  if (hasModelCalls) {
+    for (const item of items) {
+      const call = item.modelCall
+      if (!call) continue
+      if (
+        call.tokensIn == null &&
+        call.tokensOut == null &&
+        call.tokensCached == null
+      )
+        continue
+      hasUsage = true
+      totalIn += call.tokensIn ?? 0
+      totalOut += call.tokensOut ?? 0
+      totalCached += call.tokensCached ?? 0
+    }
+    return hasUsage ? { in: totalIn, out: totalOut, cached: totalCached } : null
+  }
+  for (const event of events) {
+    if (event.kind !== 'model.completed' && event.kind !== 'model.failed')
+      continue
+    const tokensIn = readNumberAttr(
+      event.safeAttributesJson,
+      'tokensIn',
+      'inputTokens'
+    )
+    const tokensOut = readNumberAttr(
+      event.safeAttributesJson,
+      'tokensOut',
+      'outputTokens'
+    )
+    const tokensCached = readNumberAttr(
+      event.safeAttributesJson,
+      'tokensCached',
+      'cachedTokens',
+      'cacheReadTokens'
+    )
+    if (tokensIn == null && tokensOut == null && tokensCached == null) continue
+    hasUsage = true
+    totalIn += tokensIn ?? 0
+    totalOut += tokensOut ?? 0
+    totalCached += tokensCached ?? 0
+  }
+  return hasUsage ? { in: totalIn, out: totalOut, cached: totalCached } : null
+}
+
+function resolveRuntimeLastActivityAt(
+  row: SessionRow,
+  projection: RuntimeProjectionInput | null
+): string | null {
+  const candidates = [
+    projection?.lastRuntimeEventAt ?? null,
+    projection?.lastMcpActivityAt ?? null,
+    row.lastServerActivityAt ?? null,
+    row.runtimeBinding?.heartbeatAt ??
+      row.runtimeBinding?.runtimeUpdatedAt ??
+      null,
+  ].filter((value): value is bigint => value != null)
+  if (candidates.length === 0) return null
+  const latest = candidates.reduce((max, value) => (value > max ? value : max))
+  return iso(latest)
+}
+
+function isHostBusyActivity(text: string | null | undefined): boolean {
+  if (!text) return false
+  const lower = text.trim().toLowerCase()
+  return (
+    lower.startsWith('host busy:') || lower.startsWith('waiting for capacity')
+  )
+}
+
+function waitSince(
+  row: SessionRow,
+  ...preferred: (bigint | null | undefined)[]
+): string {
+  for (const candidate of preferred) {
+    const formatted = iso(candidate)
+    if (formatted) return formatted
+  }
+  return (
+    iso(
+      row.sessionActivityAt ??
+        row.lastServerActivityAt ??
+        row.startedAt ??
+        row.createdAt
+    ) ?? iso(row.createdAt)!
+  )
+}
+
+function resolveWaiting(
+  row: SessionRow,
+  state: AgentSession['state'],
+  executions: readonly SessionRow[],
+  projection: RuntimeProjectionInput | null,
+  sortedItems: readonly RuntimeItemInput[],
+  sortedEvents: readonly RuntimeEventInput[]
+): AgentSessionRuntime['waiting'] {
+  if (state === 'ended' || row.finishedAt != null) return null
+
+  const quotaAt = projection?.quotaExhaustedAt ?? null
+  if (quotaAt != null) {
+    const hasLaterWork = sortedEvents.some(
+      (event) =>
+        isWorkEvidenceKind(event.kind as RuntimeEventKind) &&
+        event.occurredAt > quotaAt
+    )
+    if (!hasLaterWork) {
+      return {
+        reason: 'quota',
+        since: iso(quotaAt)!,
+        detail: readStringAttr(projection?.quotaStateJson, 'detail', 'reason'),
+      }
+    }
+  }
+
+  const openApproval = sortedItems.find(
+    (item) =>
+      item.kind === 'approval' &&
+      item.endedAt == null &&
+      item.status !== 'completed' &&
+      item.status !== 'failed'
+  )
+  const approvalOpenInProjection =
+    projection?.approvalRequestedAt != null &&
+    (projection.approvalDecidedAt == null ||
+      projection.approvalRequestedAt > projection.approvalDecidedAt)
+  if (openApproval || approvalOpenInProjection) {
+    return {
+      reason: 'approval',
+      since: waitSince(
+        row,
+        openApproval?.startedAt,
+        projection?.approvalRequestedAt
+      ),
+      detail:
+        openApproval?.title ??
+        (row.sessionActivityKind === 'waiting'
+          ? (row.sessionActivityText ?? null)
+          : null),
+    }
+  }
+
+  if (isHostBusyActivity(row.sessionActivityText)) {
+    return {
+      reason: 'host-busy',
+      since: waitSince(row),
+      detail: row.sessionActivityText?.trim() ?? null,
+    }
+  }
+
+  if (row.sessionActivityKind === 'delegating') {
+    const hasOpenChild = executions.some(
+      (child) =>
+        child.parentExecutionId === row.id &&
+        child.finishedAt == null &&
+        child.sessionOutcome == null
+    )
+    if (hasOpenChild) {
+      return {
+        reason: 'delegating',
+        since: waitSince(row),
+        detail: row.sessionActivityText ?? null,
+      }
+    }
+  }
+
+  if (projection?.nativeSessionState === 'awaiting-input') {
+    return {
+      reason: 'input',
+      since: waitSince(
+        row,
+        projection.lastRuntimeEventAt,
+        projection.currentActivityAt
+      ),
+      detail:
+        projection.currentActivity ??
+        (row.sessionActivityKind === 'waiting'
+          ? (row.sessionActivityText ?? null)
+          : null),
+    }
+  }
+
+  return null
+}
+
+function resolveEndClass(
+  row: SessionRow,
+  endReason: ReturnType<typeof parseEndReason>,
+  sortedEvents: readonly RuntimeEventInput[]
+): EndClass | null {
+  const endedEvent = sortedEvents.find(
+    (event) => event.kind === 'session.ended'
+  )
+  if (endedEvent) {
+    const raw = readStringAttr(endedEvent.safeAttributesJson, 'endClass')
+    if (raw && (END_CLASSES as readonly string[]).includes(raw))
+      return raw as EndClass
+  }
+  if (endReason) {
+    const mapped = END_REASON_TO_END_CLASS[endReason.reason]
+    if (mapped) return mapped
+  }
+  if (row.sessionOutcome === 'completed') return 'ok'
+  if (row.sessionOutcome === 'failed') return 'crash'
+  return null
+}
+
+function buildRuntimeSummary(
+  row: SessionRow,
+  state: AgentSession['state'],
+  endReason: ReturnType<typeof parseEndReason>,
+  executions: readonly SessionRow[],
+  inputs: RuntimeInputs
+): AgentSessionRuntime {
+  const sortedItems = [...inputs.items].sort(
+    (a, b) => Number(b.startedAt - a.startedAt) || b.id.localeCompare(a.id)
+  )
+  const sortedEvents = [...inputs.events].sort(
+    (a, b) =>
+      Number(b.occurredAt - a.occurredAt) ||
+      Number((b.receivedAt ?? 0n) - (a.receivedAt ?? 0n))
+  )
+  return {
+    source: resolveRuntimeSource(row, sortedEvents),
+    observerHealth: resolveObserverHealth(inputs.projection),
+    openTurnStartedAt: iso(inputs.projection?.openTurnStartedAt ?? null),
+    currentTool: resolveCurrentTool(sortedItems),
+    filesTouched: resolveFilesTouched(sortedItems, sortedEvents),
+    tokens: resolveTokens(sortedItems, sortedEvents),
+    lastActivityAt: resolveRuntimeLastActivityAt(row, inputs.projection),
+    waiting: resolveWaiting(
+      row,
+      state,
+      executions,
+      inputs.projection,
+      sortedItems,
+      sortedEvents
+    ),
+    endClass: resolveEndClass(row, endReason, sortedEvents),
+  }
+}
+/**
+ * Five minutes without a RunTask change or a projects_session update is "No progress
+ * reported". Server activity (the execution state) is a separate signal: the
+ * two together tell a stuck worker apart from a quiet one.
+ */
+export const NO_PROGRESS_MS = 5 * 60_000
+export function progressStatus(
+  row: SessionRow,
+  now: number
+): NonNullable<AgentSession['progressStatus']> {
+  const started = Number(row.startedAt ?? row.createdAt) * 1000
+  const latest = Math.max(
+    started,
+    Number(row.lastSessionUpdateAt ?? 0) * 1000,
+    ...row.assignedTasks.map((task) => Number(task.updatedAt ?? 0) * 1000)
+  )
+  return now - latest >= NO_PROGRESS_MS ? 'no_progress' : 'reported'
+}
+/**
+ * Ordered candidate names for what the agent is doing (see
+ * workNameCandidates for the precedence). The card already shows the harness
+ * and the Issue key, so neither appears in the name.
+ */
+export function titleCandidates(
+  row: SessionRow,
+  executions: readonly SessionRow[] = []
+): string[] {
+  const tasks = row.assignedTasks
+  const parent = row.parentExecutionId
+    ? executions.find((candidate) => candidate.id === row.parentExecutionId)
+    : undefined
+  return workNameCandidates({
+    isRoot: !row.parentExecutionId || row.role === 'orchestrator',
+    sessionTitle: row.sessionTitle,
+    runTitle: row.run.title,
+    issueTitle: row.run.issue.title,
+    assignedIssueTitle: row.assignedIssue?.title,
+    parentTitle: parent?.sessionTitle ?? parent?.run.title,
+    briefTitle: row.brief?.title,
+    taskTitle: row.task?.title,
+    currentTask: tasks.find(
+      (t) => t.status === 'in-progress' || t.status === 'in_progress'
+    )?.title,
+    pendingTask: tasks.find((t) => t.status === 'pending')?.title,
+    doneTask: tasks.findLast((t) => t.status === 'completed')?.title,
+    role: row.role,
+    reserved: [row.harnessKey, row.modelKey, row.rawModelIdentifier],
+  })
+}
+export function mapSession(
+  row: SessionRow,
+  rootId: string,
+  now = Date.now(),
+  report: AgentSessionReport | null = null,
+  executions: readonly SessionRow[] = [],
+  attempt: number | null = null,
+  runtimeInputs: RuntimeInputs | null = null
+): AgentSession {
+  const sources = (row.identitySources ?? {}) as Record<
+    string,
+    AgentIdentitySource
+  >
+  const field = (key: string, value: string | null) => ({
+    value,
+    source: sources[key] ?? null,
+  })
+  const boundField = (
+    key: string,
+    resolved: string | null | undefined,
+    fallback: string | null
+  ) =>
+    resolved
+      ? { value: resolved, source: 'reported' as const }
+      : field(key, fallback)
+  const taskStatus = (status: string): AgentSessionTaskStatus =>
+    status === 'completed'
+      ? 'done'
+      : status === 'canceled' || status === 'skipped'
+        ? 'skipped'
+        : status === 'in-progress' || status === 'in_progress'
+          ? 'in_progress'
+          : 'pending'
+  const tasks = row.assignedTasks.map((task) => ({
+    id: task.id,
+    title: task.title,
+    status: taskStatus(task.status),
+    position: task.position,
+    issueId: task.issueId,
+    ...serializeTaskWorkers(
+      executions.filter(
+        (worker) =>
+          worker.taskId === task.id &&
+          worker.tenantId === row.tenantId &&
+          worker.parentExecutionId === row.id
+      ),
+      task.issueId
+    ),
+  }))
+  const endedAt = iso(row.finishedAt)
+  const startedAt = iso(row.startedAt ?? row.createdAt)!
+  const latestServerActivity = [
+    row.lastServerActivityAt ?? null,
+    runtimeInputs?.projection?.lastMcpActivityAt ?? null,
+  ].reduce<bigint | null>(
+    (max, cur) => (cur == null ? max : max == null || cur > max ? cur : max),
+    null
+  )
+  const lastActivityAt = iso(latestServerActivity)
+  const endReason = parseEndReason(row.terminationReason)
+  const issue = row.assignedIssue ?? row.run.issue
+  const processStatus = (row.runtimeBinding?.runtimeStatus ??
+    null) as RuntimeStatus | null
+  const rawHeartbeat =
+    row.runtimeBinding?.heartbeatAt ??
+    row.runtimeBinding?.runtimeUpdatedAt ??
+    null
+  const processAuthority = (row.runtimeBinding?.authority ??
+    null) as RuntimeAuthority | null
+  // MCP-connected/observed sessions without a daemon process monitor advance
+  // liveness from verified server/MCP activity instead of freezing at start.
+  const isObservedLiveBinding =
+    Boolean(row.runtimeBinding) &&
+    processAuthority !== 'projects' &&
+    processStatus !== null &&
+    ['starting', 'connected', 'running'].includes(processStatus)
+  const effectiveHeartbeat =
+    isObservedLiveBinding &&
+    latestServerActivity !== null &&
+    (rawHeartbeat === null || latestServerActivity > rawHeartbeat)
+      ? latestServerActivity
+      : rawHeartbeat
+  const processHeartbeatAt = iso(effectiveHeartbeat)
+  const process = processStatus
+    ? { status: processStatus, heartbeatAt: processHeartbeatAt }
+    : null
+  const state: AgentSession['state'] = row.sessionOutcome
+    ? 'ended'
+    : agentSessionState({ endedAt, startedAt, lastActivityAt, process }, now)
+  const runtimeSummary = buildRuntimeSummary(
+    row,
+    state,
+    endReason,
+    executions,
+    runtimeInputs ?? EMPTY_RUNTIME_INPUTS
+  )
+  return {
+    id: row.id,
+    rootId,
+    parentId: row.parentExecutionId,
+    depth: row.delegationDepth,
+    projectId: row.run.projectId,
+    issueId: issue.id,
+    issueKey: issue.identifier,
+    runId: row.runId,
+    runSteps: row.run.steps.map((step) =>
+      runStepSchema.parse(
+        serializeRunStep({
+          ...step,
+          completionCriteria: runStepSchema.shape.completionCriteria.parse(
+            step.completionCriteria
+          ),
+        })
+      )
+    ),
+    goalId: issue.goalId,
+    goalName: issue.goal?.name ?? null,
+    title: titleCandidates(row, executions)[0]!,
+    stage: (row.sessionStage ?? 'implementing') as AgentSessionStage,
+    state,
+    progressStatus: progressStatus(row, now),
+    outcome: row.sessionOutcome as AgentSessionOutcome | null,
+    endReason,
+    launchFailed: isFailedLaunch({
+      ended: Boolean(endedAt),
+      outcome: row.sessionOutcome as AgentSessionOutcome | null,
+      reason: endReason?.reason ?? null,
+      hasServerActivity: row.lastServerActivityAt !== null,
+      hasWork: Boolean(row.sessionActivityText || tasks.length > 0 || report),
+    }),
+    summary: row.reportSummary,
+    note: row.sessionNote,
+    ...(row.sessionActivityText &&
+    row.sessionActivityKind &&
+    row.sessionActivitySource &&
+    row.sessionActivityAt !== null
+      ? {
+          activity: {
+            text: row.sessionActivityText,
+            kind: row.sessionActivityKind as AgentActivityKind,
+            source: row.sessionActivitySource as AgentActivitySource,
+            at: iso(row.sessionActivityAt)!,
+            title: row.sessionActivityTitle,
+          },
+        }
+      : {}),
+    identity: {
+      harness: boundField(
+        'harness',
+        row.runtimeBinding?.harness,
+        row.harnessKey
+      ),
+      harnessVersion: field('harnessVersion', row.harnessVersion),
+      model: boundField(
+        'model',
+        row.runtimeBinding?.model,
+        row.rawModelIdentifier ?? row.modelKey
+      ),
+      reasoningEffort: boundField(
+        'reasoningEffort',
+        row.runtimeBinding?.reasoningEffort,
+        row.rawReasoningEffort ?? row.reasoningEffort
+      ),
+      role: row.role || null,
+    },
+    assignment: {
+      task: row.task ? { id: row.task.id, title: row.task.title } : null,
+      brief: row.brief
+        ? {
+            id: row.brief.id,
+            ...('key' in row.brief && row.brief.key !== undefined
+              ? { key: row.brief.key }
+              : {}),
+            title: row.brief.title,
+          }
+        : null,
+    },
+    runtime: row.runtimeBinding
+      ? {
+          provider: row.runtimeBinding.provider,
+          authority: row.runtimeBinding.authority,
+          accessMode: row.runtimeBinding.accessMode,
+          threadRef: row.runtimeBinding.threadRef ?? null,
+          runRef: row.runtimeBinding.runRef ?? null,
+          machineId: row.runtimeBinding.machineId ?? null,
+          pid: row.runtimeBinding.pid ?? null,
+          metadata:
+            row.runtimeBinding.metadata &&
+            typeof row.runtimeBinding.metadata === 'object' &&
+            !Array.isArray(row.runtimeBinding.metadata)
+              ? (row.runtimeBinding.metadata as Record<string, unknown>)
+              : null,
+        }
+      : null,
+    runtimeSummary,
+    processStatus,
+    processHeartbeatAt,
+    processAuthority,
+    briefId: row.briefId ?? row.brief?.id ?? null,
+    briefKey:
+      row.brief && 'key' in row.brief && typeof row.brief.key === 'string'
+        ? row.brief.key
+        : null,
+    attempt,
+    nativeRef: row.nativeRef ?? null,
+    ...((row.runtimeConfiguration as { changedPaths?: unknown } | null)
+      ?.changedPaths instanceof Array
+      ? {
+          changedPaths: (
+            row.runtimeConfiguration as { changedPaths: string[] }
+          ).changedPaths.filter((path) => typeof path === 'string'),
+        }
+      : {}),
+    tasks,
+    taskCounts: {
+      total: tasks.length,
+      done: tasks.filter((task) => task.status === 'done').length,
+    },
+    // Present-tense form ("Wiring goals over MCP") when the plan carries one.
+    currentTask:
+      row.assignedTasks
+        .find((task) => taskStatus(task.status) === 'in_progress')
+        ?.activeForm?.trim() ||
+      tasks.find((task) => task.status === 'in_progress')?.title ||
+      null,
+    startedAt,
+    lastActivityAt,
+    endedAt,
+    report,
+  }
+}
+export function sessionTree(
+  rows: SessionRow[],
+  now = Date.now(),
+  reports: ReadonlyMap<string, AgentSessionReport> = new Map(),
+  stageHistories: ReadonlyMap<
+    string,
+    NonNullable<AgentSession['stageHistory']>
+  > = new Map(),
+  runtimeInputsByExecution: ReadonlyMap<string, RuntimeInputs> = new Map()
+): AgentSession[] {
+  const byId = new Map(rows.map((row) => [row.id, row]))
+  const runRoots = new Map<string, SessionRow>()
+  const ordered = [...rows].sort(
+    (a, b) =>
+      Number((a.startedAt ?? a.createdAt) - (b.startedAt ?? b.createdAt)) ||
+      a.id.localeCompare(b.id)
+  )
+  const byCreatedOrder = sortBriefAttempts(rows)
+  const briefAttemptCounts = new Map<string, number>()
+  const attemptByExecutionId = new Map<string, number>()
+  for (const row of byCreatedOrder) {
+    const briefId = row.briefId ?? row.brief?.id ?? null
+    if (!briefId) continue
+    const next = (briefAttemptCounts.get(briefId) ?? 0) + 1
+    briefAttemptCounts.set(briefId, next)
+    attemptByExecutionId.set(row.id, next)
+  }
+  const isLiveRow = (row: SessionRow) =>
+    row.finishedAt == null && row.sessionOutcome == null
+  const rootCandidates = [...ordered].sort(
+    (a, b) =>
+      Number(isLiveRow(b)) - Number(isLiveRow(a)) ||
+      Number((a.startedAt ?? a.createdAt) - (b.startedAt ?? b.createdAt)) ||
+      a.id.localeCompare(b.id)
+  )
+  for (const row of rootCandidates) {
+    if (
+      !row.parentExecutionId &&
+      row.delegationDepth === 0 &&
+      !runRoots.has(row.runId)
+    )
+      runRoots.set(row.runId, row)
+  }
+  const rootIds = new Set<string>([...runRoots.values()].map((row) => row.id))
+  for (const row of ordered) {
+    if (
+      !row.parentExecutionId &&
+      row.delegationDepth === 0 &&
+      !isLiveRow(row) &&
+      runRoots.has(row.runId) &&
+      runRoots.get(row.runId)!.id !== row.id
+    ) {
+      rootIds.add(row.id)
+    }
+  }
+  const rootOf = (row: SessionRow): SessionRow | undefined => {
+    const seen = new Set<string>()
+    let current: SessionRow | undefined = row
+    while (current && !seen.has(current.id)) {
+      if (rootIds.has(current.id)) return current
+      seen.add(current.id)
+      if (current.parentExecutionId) {
+        current = byId.get(current.parentExecutionId)
+      } else {
+        return runRoots.get(current.runId)
+      }
+    }
+    return runRoots.get(row.runId)
+  }
+  const parentOf = (row: SessionRow): string | null => {
+    const root = rootOf(row)
+    if (!root || root.id === row.id) return null
+    if (!row.parentExecutionId) return root.id
+    const seen = new Set([row.id])
+    let ancestor = row
+    while (ancestor.parentExecutionId) {
+      const parent = byId.get(ancestor.parentExecutionId)
+      if (!parent || seen.has(parent.id)) return root.id
+      if (
+        parent.id === root.id ||
+        rootIds.has(parent.id) ||
+        (!parent.parentExecutionId && rootOf(parent)?.id === root.id)
+      )
+        return row.parentExecutionId
+      seen.add(parent.id)
+      ancestor = parent
+    }
+    return root.id
+  }
+  const mapped = new Map(
+    rows.map((row) => [
+      row.id,
+      {
+        ...mapSession(
+          row,
+          rootOf(row)?.id ?? row.id,
+          now,
+          reports.get(row.id) ?? null,
+          rows,
+          attemptByExecutionId.get(row.id) ?? null,
+          runtimeInputsByExecution.get(row.id) ?? null
+        ),
+        parentId: parentOf(row),
+        stageHistory: stageHistories.get(row.id) ?? [],
+        children: [] as AgentSession[],
+      },
+    ])
+  )
+  // Siblings that resolved to the same name fall through to the next
+  // distinguishing candidate. Retries of one task keep a shared name.
+  const siblingKey = (row: SessionRow) => row.taskId ?? row.briefId ?? row.id
+  const groups = new Map<string, SessionRow[]>()
+  for (const row of ordered) {
+    const parentId = mapped.get(row.id)?.parentId
+    if (parentId) groups.set(parentId, [...(groups.get(parentId) ?? []), row])
+  }
+  for (const group of groups.values()) {
+    const owner = new Map<string, string>()
+    for (const row of group) {
+      const candidates = titleCandidates(row, rows)
+      const key = siblingKey(row)
+      const pick =
+        candidates.find((name) => {
+          const holder = owner.get(name.toLowerCase())
+          return holder === undefined || holder === key
+        }) ?? candidates[0]!
+      owner.set(pick.toLowerCase(), key)
+      mapped.get(row.id)!.title = pick
+    }
+  }
+  const roots: AgentSession[] = []
+  for (const session of mapped.values()) {
+    const parent = session.parentId ? mapped.get(session.parentId) : null
+    if (parent) parent.children.push(session)
+    else if (rootIds.has(session.id)) roots.push(session)
+  }
+  const sort = (items: AgentSession[]) => {
+    items.sort(
+      (a, b) =>
+        Date.parse(b.lastActivityAt ?? b.startedAt) -
+        Date.parse(a.lastActivityAt ?? a.startedAt)
+    )
+    items.forEach((item) => sort(item.children ?? []))
+  }
+  sort(roots)
+  return roots
+}

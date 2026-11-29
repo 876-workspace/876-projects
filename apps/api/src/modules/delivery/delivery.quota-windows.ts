@@ -1,0 +1,366 @@
+import type {
+  AccountKind,
+  AccountStatus,
+  AgentRouteHealth,
+  FleetAccount,
+  LimitConfidence,
+  LimitProvenance,
+  LimitState,
+  UsageAccountLimits,
+  UsageLimitReading,
+} from '@876/projects/contracts'
+import { currentUsageReadings, usageReadingAge } from '@876/projects/usage-ledger'
+import {
+  fromDbUnixSeconds,
+  nullableFromDbUnixSeconds,
+} from '../../platform/timestamps.js'
+import type { AccountWithInstancesRow } from './delivery.accounts-repository.js'
+
+export type QuotaSnapshotRow = {
+  harnessKey: string
+  accountRef: string
+  bucket: string
+  windowKind: string
+  windowMinutes: number | null
+  scope?: string | null
+  rawId?: string | null
+  scopeModel: string | null
+  unit?: string | null
+  used?: number | null
+  limit?: number | null
+  usedPercent: number | null
+  state: string
+  provenance: string
+  confidence?: string | null
+  resetsAt: bigint | number | null
+  observedAt: bigint | number
+  observedOnMachineId: string | null
+}
+
+/** Converts a raw database limit snapshot row into the shared quota reading contract. */
+export function toUsageLimitReading(
+  row: QuotaSnapshotRow,
+  now: number
+): UsageLimitReading {
+  const resetsAt = nullableFromDbUnixSeconds(row.resetsAt)
+  return {
+    harnessKey: row.harnessKey,
+    accountRef: row.accountRef,
+    bucket: row.bucket,
+    windowKind: row.windowKind,
+    windowMinutes: row.windowMinutes,
+    scope: row.scope ?? 'account',
+    rawId: row.rawId ?? null,
+    scopeModel: row.scopeModel ?? null,
+    unit: row.unit ?? null,
+    used: row.used ?? null,
+    limit: row.limit ?? null,
+    usedPercent: row.usedPercent ?? null,
+    state: row.state as LimitState,
+    provenance: row.provenance as LimitProvenance,
+    confidence: (row.confidence ?? 'medium') as LimitConfidence,
+    resetsAt,
+    resetsIn: resetsAt === null ? null : Math.max(0, resetsAt - now),
+    observedAt: fromDbUnixSeconds(row.observedAt),
+    observedOnMachineId: row.observedOnMachineId ?? null,
+  }
+}
+
+export function isWindowExhausted(
+  reading: UsageLimitReading,
+  now: number
+): boolean {
+  return (
+    reading.state === 'exhausted' &&
+    (reading.resetsAt === null ? !usageReadingAge(reading.observedAt, now).stale : reading.resetsAt > now)
+  )
+}
+
+function effectiveUsedPercent(reading: UsageLimitReading): number {
+  if (reading.usedPercent !== null) return reading.usedPercent
+  if (reading.used !== null && reading.limit !== null && reading.limit > 0) {
+    return Math.min(100, Math.max(0, (reading.used / reading.limit) * 100))
+  }
+  return -1
+}
+
+function compareReadingsByTightness(
+  a: UsageLimitReading,
+  b: UsageLimitReading,
+  now: number
+): number {
+  const exhaustedDiff =
+    Number(isWindowExhausted(b, now)) - Number(isWindowExhausted(a, now))
+  if (exhaustedDiff !== 0) return exhaustedDiff
+
+  const pctDiff = effectiveUsedPercent(b) - effectiveUsedPercent(a)
+  if (pctDiff !== 0) return pctDiff
+
+  const aMinutes = a.windowMinutes ?? Number.MAX_SAFE_INTEGER
+  const bMinutes = b.windowMinutes ?? Number.MAX_SAFE_INTEGER
+  if (aMinutes !== bMinutes) return aMinutes - bMinutes
+
+  const aResetsIn = a.resetsIn ?? Number.MAX_SAFE_INTEGER
+  const bResetsIn = b.resetsIn ?? Number.MAX_SAFE_INTEGER
+  if (aResetsIn !== bResetsIn) return aResetsIn - bResetsIn
+
+  if (b.observedAt !== a.observedAt) return b.observedAt - a.observedAt
+  const bucketCmp = a.bucket.localeCompare(b.bucket)
+  if (bucketCmp !== 0) return bucketCmp
+  const kindCmp = a.windowKind.localeCompare(b.windowKind)
+  if (kindCmp !== 0) return kindCmp
+  return (a.scopeModel ?? '').localeCompare(b.scopeModel ?? '')
+}
+
+/** Selects the highest-pressure quota window among an account's windows. */
+export function selectTightestWindow(
+  windows: UsageLimitReading[],
+  now: number
+): UsageLimitReading | null {
+  if (windows.length === 0) return null
+  const sorted = [...windows].sort((a, b) =>
+    compareReadingsByTightness(a, b, now)
+  )
+  return sorted[0] ?? null
+}
+
+function dedupeSnapshotsByWindow(
+  snapshots: QuotaSnapshotRow[],
+  now: number
+): UsageLimitReading[] {
+  const latest = new Map<string, UsageLimitReading>()
+  for (const snap of snapshots) {
+    const reading = toUsageLimitReading(snap, now)
+    const key = `${reading.harnessKey}\0${reading.accountRef}\0${reading.bucket}\0${reading.windowKind}\0${reading.scopeModel ?? ''}`
+    const prev = latest.get(key)
+    if (!prev || reading.observedAt > prev.observedAt) {
+      latest.set(key, reading)
+    }
+  }
+  return currentUsageReadings([...latest.values()])
+}
+
+type AccountSummaryGroup = {
+  accountRef: string
+  label: string
+  providerKey: string
+  kind: AccountKind
+  status: AccountStatus
+  machines: string[]
+  tightestWindow: UsageLimitReading | null
+  suspendedModels: string[]
+  stale: boolean
+  nextAvailableAt: number | null
+  windows: UsageLimitReading[]
+}
+
+function computeNextAvailableAt(params: {
+  windows: UsageLimitReading[]
+  routes: AgentRouteHealth[]
+  now: number
+}): number | null {
+  const accountBlockedWithoutReset = params.routes.some(
+    (route) =>
+      !route.bucket &&
+      !route.model &&
+      (route.resetAt === null || route.resetAt <= params.now)
+  )
+  if (accountBlockedWithoutReset) return null
+
+  // Within a single bucket/scope, all exhausted windows and suspensions must clear
+  // (max); across independent buckets or models, the earliest to clear frees a route (min).
+  const maxResetByScope = new Map<string, number | null>()
+  const recordBlocker = (scopeKey: string, resetAt: number | null) => {
+    const existing = maxResetByScope.get(scopeKey)
+    if (existing === null) return
+    if (resetAt !== null && resetAt > params.now) {
+      maxResetByScope.set(
+        scopeKey,
+        existing === undefined ? resetAt : Math.max(existing, resetAt)
+      )
+    } else {
+      maxResetByScope.set(scopeKey, null)
+    }
+  }
+
+  for (const window of params.windows) {
+    if (!isWindowExhausted(window, params.now)) continue
+    const scopeKey = `${window.harnessKey}\0${window.bucket}\0${window.scopeModel ?? ''}`
+    recordBlocker(scopeKey, window.resetsAt)
+  }
+  for (const route of params.routes) {
+    const scopeKey = route.bucket
+      ? `${route.harnessKey}\0${route.bucket}\0`
+      : `${route.harnessKey}\0\0${route.model ?? ''}`
+    recordBlocker(scopeKey, route.resetAt)
+  }
+
+  const knownResets = [...maxResetByScope.values()].filter(
+    (value): value is number => value !== null
+  )
+  return knownResets.length > 0 ? Math.min(...knownResets) : null
+}
+
+function buildGroupedAccounts(params: {
+  accounts: AccountWithInstancesRow[]
+  snapshots: QuotaSnapshotRow[]
+  suspendedRoutes?: AgentRouteHealth[]
+  includeEmptyAccounts: boolean
+  now: number
+}): AccountSummaryGroup[] {
+  const accountByRef = new Map<string, AccountWithInstancesRow>()
+  for (const account of params.accounts) {
+    accountByRef.set(account.accountRef, account)
+  }
+
+  const windowsByRef = new Map<string, UsageLimitReading[]>()
+  for (const reading of dedupeSnapshotsByWindow(params.snapshots, params.now)) {
+    const list = windowsByRef.get(reading.accountRef)
+    if (list) list.push(reading)
+    else windowsByRef.set(reading.accountRef, [reading])
+  }
+
+  const routesByRef = new Map<string, AgentRouteHealth[]>()
+  for (const route of params.suspendedRoutes ?? []) {
+    if (route.status !== 'suspended' || !route.accountRef) continue
+    const list = routesByRef.get(route.accountRef)
+    if (list) list.push(route)
+    else routesByRef.set(route.accountRef, [route])
+  }
+
+  const refs = new Set<string>()
+  for (const ref of windowsByRef.keys()) refs.add(ref)
+  if (params.includeEmptyAccounts) {
+    for (const account of params.accounts) refs.add(account.accountRef)
+    for (const ref of routesByRef.keys()) refs.add(ref)
+  }
+
+  const groups: AccountSummaryGroup[] = []
+  for (const accountRef of refs) {
+    const account = accountByRef.get(accountRef)
+    const windows = [...(windowsByRef.get(accountRef) ?? [])].sort((a, b) =>
+      compareReadingsByTightness(a, b, params.now)
+    )
+    const routes = (routesByRef.get(accountRef) ?? []).filter((route) =>
+      route.reason !== 'quota' || !windows.some((window) =>
+        window.harnessKey === route.harnessKey &&
+        (!route.bucket || window.bucket === route.bucket) &&
+        window.state === 'available' && window.observedAt > route.observedAt
+      )
+    )
+
+    const label = account?.label ?? accountRef
+    const providerKey =
+      account?.providerKey ??
+      windows[0]?.harnessKey ??
+      routes[0]?.harnessKey ??
+      'unknown'
+    const kind = (account?.kind ?? 'subscription') as AccountKind
+
+    const machines =
+      account && account.instances.length > 0
+        ? [...new Set(account.instances.map((inst) => inst.machineId))].sort()
+        : [
+            ...new Set(
+              windows
+                .map((w) => w.observedOnMachineId)
+                .filter((id): id is string => Boolean(id))
+            ),
+          ].sort()
+
+    const suspendedModels = [
+      ...new Set(
+        routes.map((route) =>
+          route.model ?? (route.bucket ? `* (${route.bucket})` : '*')
+        )
+      ),
+    ].sort()
+
+    const hasExhaustedWindow = windows.some((w) =>
+      isWindowExhausted(w, params.now)
+    )
+    const hasSuspendedRoute = routes.length > 0
+    let status: AccountStatus
+    if (account?.status === 'disabled') {
+      status = 'disabled'
+    } else if (hasSuspendedRoute || account?.status === 'suspended') {
+      status = 'suspended'
+    } else if (
+      hasExhaustedWindow ||
+      (windows.length === 0 && account?.status === 'exhausted')
+    ) {
+      status = 'exhausted'
+    } else {
+      status = 'active'
+    }
+
+    const latestObservedAt =
+      windows.length > 0
+        ? Math.max(...windows.map((w) => w.observedAt))
+        : null
+    const stale =
+      latestObservedAt === null
+        ? kind !== 'api'
+        : usageReadingAge(latestObservedAt, params.now).stale
+
+    const nextAvailableAt =
+      hasExhaustedWindow || hasSuspendedRoute
+        ? computeNextAvailableAt({ windows, routes, now: params.now })
+        : null
+
+    groups.push({
+      accountRef,
+      label,
+      providerKey,
+      kind,
+      status,
+      machines,
+      tightestWindow: windows[0] ?? null,
+      suspendedModels,
+      stale,
+      nextAvailableAt,
+      windows,
+    })
+  }
+
+  return groups.sort(
+    (a, b) =>
+      a.label.localeCompare(b.label) ||
+      a.accountRef.localeCompare(b.accountRef)
+  )
+}
+
+/** Builds the account-grouped fleet status section including machines, staleness, and route suspensions. */
+export function buildFleetAccounts(params: {
+  accounts: AccountWithInstancesRow[]
+  snapshots: QuotaSnapshotRow[]
+  suspendedRoutes: AgentRouteHealth[]
+  now: number
+}): FleetAccount[] {
+  return buildGroupedAccounts({
+    ...params,
+    includeEmptyAccounts: true,
+  })
+}
+
+/** Builds account-grouped quota limit summaries for eight76 usage. */
+export function buildUsageAccountLimits(params: {
+  accounts: AccountWithInstancesRow[]
+  snapshots: QuotaSnapshotRow[]
+  now: number
+}): UsageAccountLimits[] {
+  return buildGroupedAccounts({
+    accounts: params.accounts,
+    snapshots: params.snapshots,
+    includeEmptyAccounts: false,
+    now: params.now,
+  }).map((group) => ({
+    accountRef: group.accountRef,
+    label: group.label,
+    providerKey: group.providerKey,
+    kind: group.kind,
+    status: group.status,
+    tightestWindow: group.tightestWindow,
+    windows: group.windows,
+  }))
+}

@@ -1,0 +1,99 @@
+// Shared coordination primitives. Polymorphic by subjectType/subjectId (the
+// Notification and ActivityEvent precedent), so these tables carry no foreign
+// keys to Project or Initiative; the coordination module removes rows when a
+// subject is deleted.
+
+model StatusUpdate {
+  // Insertion order breaks ties between Updates created in the same second.
+  ordinal              BigInt  @unique @default(autoincrement())
+  id                   String  @id
+  tenantId             String  @map("tenant_id")
+  subjectType          String  @map("subject_type") // project|initiative
+  subjectId            String  @map("subject_id")
+  health               String // on-track|at-risk|off-track
+  body                 String
+  contentFormat        String  @default("markdown") @map("content_format")
+  contentJson          Json?   @map("content_json")
+  contentSchemaVersion Int?    @map("content_schema_version")
+  source               String  @default("manual") // manual|agent-draft|automation
+  actor                Json?
+  authorUserId         String? @map("author_user_id")
+  authorExecutionId    String? @map("author_execution_id")
+  progress             Json?
+  requestKey           String? @unique @map("request_key")
+  revision             Int     @default(1)
+  publishedAt          BigInt? @map("published_at")
+  publishedByUserId    String? @map("published_by_user_id")
+  editedAt             BigInt? @map("edited_at")
+  deletedAt            BigInt? @map("deleted_at")
+  createdAt            BigInt  @map("created_at")
+  updatedAt            BigInt  @map("updated_at")
+
+  comments StatusUpdateComment[]
+
+  @@index([tenantId, subjectType, subjectId, ordinal(sort: Desc)], map: "projects_status_updates_feed_idx")
+  @@unique([tenantId, id])
+  @@map("projects_status_updates")
+}
+
+model StatusUpdateComment {
+  id                   String  @id
+  tenantId             String  @map("tenant_id")
+  updateId             String  @map("update_id")
+  body                 String
+  contentFormat        String  @default("markdown") @map("content_format")
+  contentJson          Json?   @map("content_json")
+  contentSchemaVersion Int?    @map("content_schema_version")
+  actor                Json?
+  authorUserId         String? @map("author_user_id")
+  requestKey           String? @unique @map("request_key")
+  deletedAt            BigInt? @map("deleted_at")
+  createdAt            BigInt  @map("created_at")
+  updatedAt            BigInt  @map("updated_at")
+
+  update StatusUpdate @relation(fields: [tenantId, updateId], references: [tenantId, id], onDelete: Cascade)
+
+  @@index([tenantId, updateId, createdAt, id], map: "projects_status_update_comments_idx")
+  @@map("projects_status_update_comments")
+}
+
+model ResourcePin {
+  id              String  @id
+  tenantId        String  @map("tenant_id")
+  subjectType     String  @map("subject_type") // project|initiative
+  subjectId       String  @map("subject_id")
+  kind            String // internal|external-link
+  targetType      String? @map("target_type") // issue|goal|project when kind=internal
+  targetId        String? @map("target_id")
+  url             String?
+  title           String
+  position        Int     @default(0)
+  actor           Json?
+  createdByUserId String? @map("created_by_user_id")
+  createdAt       BigInt  @map("created_at")
+  updatedAt       BigInt  @map("updated_at")
+
+  @@index([tenantId, subjectType, subjectId, position, id], map: "projects_resource_pins_subject_idx")
+  @@map("projects_resource_pins")
+}
+
+model SavedView {
+  id          String  @id
+  tenantId    String  @map("tenant_id")
+  subjectType String  @map("subject_type") // issue|project|initiative
+  scopeType   String  @map("scope_type") // tenant|project|initiative|team
+  scopeId     String? @map("scope_id")
+  name        String
+  description String?
+  filters     Json
+  display     Json
+  position    Int     @default(0)
+  visibility  String  @default("personal") // personal|shared
+  ownerUserId String  @map("owner_user_id")
+  createdAt   BigInt  @map("created_at")
+  updatedAt   BigInt  @map("updated_at")
+
+  @@index([tenantId, subjectType, scopeType, scopeId, position], map: "projects_saved_views_scope_idx")
+  @@index([tenantId, ownerUserId], map: "projects_saved_views_owner_idx")
+  @@map("projects_saved_views")
+}

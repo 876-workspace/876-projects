@@ -1,0 +1,207 @@
+import express from 'express'
+import request from 'supertest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { errorHandler } from '../../http/error-handler.js'
+import { getError } from '../../http/errors.js'
+
+const service = vi.hoisted(() => ({
+  start: vi.fn(),
+  list: vi.fn(),
+  retrieve: vi.fn(),
+  update: vi.fn(),
+  end: vi.fn(),
+}))
+
+vi.mock('./agent-session.service.js', () => service)
+vi.mock('../../http/internal-auth.js', () => ({
+  requireInternalKey: (_req: unknown, _res: unknown, next: () => void) =>
+    next(),
+}))
+vi.mock('../../http/module-access.js', () => ({
+  requireModules: () => (_req: unknown, _res: unknown, next: () => void) =>
+    next(),
+}))
+
+import * as controller from './agent-session.controller.js'
+import { createAgentSessionRouter } from './agent-session.routes.js'
+
+function createApp() {
+  const app = express()
+  app.use(express.json())
+  app.use('/v1/organizations/:organizationId', createAgentSessionRouter())
+  app.use(errorHandler)
+  return app
+}
+
+const basePath = '/v1/organizations/org/delivery/agent-sessions'
+
+beforeEach(() => vi.clearAllMocks())
+
+describe('agent session HTTP 4xx field reporting', () => {
+  it('names the failing field and reason for invalid update payloads (Zod validation)', async () => {
+    const app = createApp()
+
+    const badStage = await request(app)
+      .post(`${basePath}/sess_1/update`)
+      .send({ stage: 'bogus_stage' })
+    expect(badStage.status).toBe(400)
+    expect(badStage.body.error).toMatchObject({
+      code: 'projects/invalid-request',
+      param: 'stage',
+    })
+    expect(badStage.body.error.message).toContain('stage')
+    expect(badStage.body.error.message).not.toBe(
+      'The request could not be processed.'
+    )
+
+    const badTaskStatus = await request(app)
+      .post(`${basePath}/sess_1/update`)
+      .send({
+        tasks: [{ title: 'Do work', status: 'invalid-status' }],
+      })
+    expect(badTaskStatus.status).toBe(400)
+    expect(badTaskStatus.body.error).toMatchObject({
+      code: 'projects/invalid-request',
+      param: 'tasks.0.status',
+    })
+    expect(badTaskStatus.body.error.message).toContain('tasks.0.status')
+
+    const emptyTitle = await request(app)
+      .post(`${basePath}/sess_1/update`)
+      .send({ title: '   ' })
+    expect(emptyTitle.status).toBe(400)
+    expect(emptyTitle.body.error).toMatchObject({
+      code: 'projects/invalid-request',
+      param: 'title',
+    })
+    expect(emptyTitle.body.error.message).toContain('title')
+    expect(emptyTitle.body.error.message).not.toBe(
+      'The request could not be processed.'
+    )
+    expect(emptyTitle.body.error.description).toEqual(expect.any(String))
+
+    const unknownField = await request(app)
+      .post(`${basePath}/sess_1/update`)
+      .send({ extraUnknownKey: 'nope' })
+    expect(unknownField.status).toBe(400)
+    expect(unknownField.body.error.code).toBe('projects/invalid-request')
+    expect(unknownField.body.error.message).not.toBe(
+      'The request could not be processed.'
+    )
+
+    expect(service.update).not.toHaveBeenCalled()
+  })
+
+  it('preserves failing param and descriptive reason for service-level update errors', async () => {
+    service.update.mockResolvedValueOnce({
+      data: null,
+      error: getError('projects/invalid-request', {
+        param: 'tasks.workerExecutionIds',
+        description: 'worker_9 is not a direct child of this session.',
+      }),
+    })
+
+    const response = await request(createApp())
+      .post(`${basePath}/sess_1/update`)
+      .send({
+        tasks: [
+          {
+            title: 'Coordinate work',
+            status: 'in_progress',
+            workerExecutionIds: ['worker_9'],
+          },
+        ],
+      })
+
+    expect(response.status).toBe(400)
+    expect(response.body.error).toMatchObject({
+      code: 'projects/invalid-request',
+      param: 'tasks.workerExecutionIds',
+      description: 'worker_9 is not a direct child of this session.',
+    })
+    expect(response.body.error.message).toContain('tasks.workerExecutionIds')
+    expect(response.body.error.message).toContain('direct child')
+  })
+
+  it('names failing params for invalid start, list, and end inputs', async () => {
+    const app = createApp()
+
+    const badStart = await request(app)
+      .post(basePath)
+      .send({ title: '   ', projectKey: 'PRJ' })
+    expect(badStart.status).toBe(400)
+    expect(badStart.body.error).toMatchObject({
+      code: 'projects/invalid-request',
+      param: 'title',
+    })
+
+    const badList = await request(app).get(`${basePath}?limit=0`)
+    expect(badList.status).toBe(400)
+    expect(badList.body.error).toMatchObject({
+      code: 'projects/invalid-request',
+      param: 'limit',
+    })
+
+    const badState = await request(app).get(`${basePath}?state=bogus`)
+    expect(badState.status).toBe(400)
+    expect(badState.body.error).toMatchObject({
+      code: 'projects/invalid-request',
+      param: 'state',
+    })
+
+    const badEnd = await request(app)
+      .post(`${basePath}/sess_1/end`)
+      .send({ outcome: 'unknown', summary: 'done' })
+    expect(badEnd.status).toBe(400)
+    expect(badEnd.body.error).toMatchObject({
+      code: 'projects/invalid-request',
+      param: 'outcome',
+    })
+
+    expect(service.start).not.toHaveBeenCalled()
+    expect(service.list).not.toHaveBeenCalled()
+    expect(service.end).not.toHaveBeenCalled()
+  })
+})
+
+describe('re-parent owner check (PROJ-210)', () => {
+  it('refuses parentId from a delegated worker credential', async () => {
+    let status = 0
+    let body: { error?: { code?: string } } = {}
+    const res = {
+      locals: { projectsDelegation: { executionId: 'agex_worker' } },
+      status(code: number) {
+        status = code
+        return this
+      },
+      json(payload: typeof body) {
+        body = payload
+        return this
+      },
+    }
+    await controller.update(
+      {
+        params: { organizationId: 'org', sessionId: 'agex_worker' },
+        body: { parentId: 'agex_other' },
+      } as never,
+      res as never
+    )
+    expect(status).toBe(403)
+    expect(body.error?.code).toBe('agent-sessions/reparent-forbidden')
+    expect(service.update).not.toHaveBeenCalled()
+  })
+
+  it("passes parentId to the service for the person's own credentials", async () => {
+    service.update.mockResolvedValue({
+      data: { id: 'agex_worker' },
+      error: null,
+    })
+    const response = await request(createApp())
+      .post(`${basePath}/agex_worker/update`)
+      .send({ parentId: 'agex_orchestrator' })
+    expect(response.status).toBe(200)
+    expect(service.update).toHaveBeenCalledWith('org', 'agex_worker', {
+      parentId: 'agex_orchestrator',
+    })
+  })
+})

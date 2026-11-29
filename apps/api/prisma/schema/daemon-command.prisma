@@ -1,0 +1,25 @@
+model DaemonCommand {
+  id                     String  @id
+  tenantId               String  @map("tenant_id")
+  machineId              String  @map("machine_id")
+  machineLabel           String? @map("machine_label")
+  kind                   String
+  status                 String
+  executionId            String? @map("execution_id")
+  runId                  String? @map("run_id")
+  requestedByExecutionId String? @map("requested_by_execution_id")
+  payload                Json
+  result                 Json?
+  createdAt              BigInt  @map("created_at")
+  acknowledgedAt         BigInt? @map("acknowledged_at")
+  startedAt              BigInt? @map("started_at")
+  finishedAt             BigInt? @map("finished_at")
+  expiresAt              BigInt  @map("expires_at")
+  updatedAt              BigInt  @map("updated_at")
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId, machineId, status, expiresAt])
+  @@index([tenantId, requestedByExecutionId])
+  @@map("projects_daemon_commands")
+}

@@ -1,0 +1,20 @@
+model ProjectEventLink {
+  tenantId    String  @map("tenant_id")
+  eventId     String  @id @map("event_id")
+  projectId   String  @map("project_id")
+  goalId String? @map("goal_id")
+  issueId     String? @map("issue_id")
+  kind        String  @default("event")
+  createdAt   BigInt  @map("created_at")
+  updatedAt   BigInt  @map("updated_at")
+
+  tenant    Tenant     @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  project   Project    @relation(fields: [tenantId, projectId], references: [tenantId, id], onDelete: Cascade)
+  goal Goal? @relation(fields: [tenantId, goalId], references: [tenantId, id], onDelete: SetNull)
+  issue     Issue?     @relation(fields: [tenantId, issueId], references: [tenantId, id], onDelete: SetNull)
+
+  @@index([tenantId, projectId])
+  @@index([tenantId, goalId])
+  @@index([tenantId, issueId])
+  @@map("projects_event_links")
+}

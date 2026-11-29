@@ -1,0 +1,337 @@
+import { PROJECTS_PERMISSION_CATALOG } from '../../../product/permissions.js'
+import { definePermissionModules as modules } from '../../../permission-catalog.js'
+import type { PermissionModuleDraft } from '../../../types/product.js'
+import {
+  COMMERCE_MODULES,
+  EVENTS_MODULE_REGISTRY,
+  FINANCE_MODULES,
+} from '../modules.js'
+import { defineAppPermissionCatalog } from './index.js'
+import type { AppPermission, AppPermissionCatalog } from './types.js'
+
+/**
+ * Canonical app permission catalogs.
+ *
+ * These are the single definition of each product app's permission vocabulary.
+ * The identity API seeds `app_permissions` from them and every product app
+ * resolves guards against them, so a permission exists in exactly one place.
+ * Copying a catalog into an app or into the seeds reintroduces the drift this
+ * module exists to prevent — import from here instead.
+ *
+ * A key is a durable identifier. Rename one only through an explicit coordinated
+ * contract + data migration that updates stored roles and assignments.
+ */
+
+/**
+ * Positions are assigned from declaration order, so the order a catalog is
+ * written in is the order a permission matrix renders in. Without them every
+ * module and permission defaults to position 0 and sorts alphabetically.
+ */
+const CRUD = ['view', 'create', 'edit', 'delete'] as const
+
+function crud(
+  key: string,
+  label: string,
+  extra: readonly string[] = []
+): PermissionModuleDraft {
+  return { key, label, actions: [...CRUD, ...extra] }
+}
+
+function crudModule(
+  definition: { key: string; label: string },
+  extra: readonly string[] = []
+): PermissionModuleDraft {
+  return crud(definition.key, definition.label, extra)
+}
+
+function moduleActions(
+  definition: { key: string; label: string },
+  actions: readonly string[]
+): PermissionModuleDraft {
+  return { key: definition.key, label: definition.label, actions }
+}
+
+function withConsoleKey(permission: AppPermission): AppPermission {
+  return {
+    ...permission,
+    key: `${permission.moduleKey}:${permission.action}`,
+  }
+}
+
+/**
+ * Narrows persisted Console role permissions to usable string keys.
+ *
+ * Stored role rows can contain malformed or partially-written values at
+ * runtime even though the type says `string[]`. Filtering here keeps a bad row
+ * from throwing during authorization; the catalog intersection downstream still
+ * decides what the keys actually grant.
+ */
+export function toStoredPermissionKeys(permissions: unknown): string[] {
+  if (!Array.isArray(permissions)) return []
+
+  return permissions.filter(
+    (permission): permission is string => typeof permission === 'string'
+  )
+}
+
+/**
+ * Console predates product-app catalogs and persists colon-delimited permission
+ * identifiers (`users:read`, `console:access`). The generic catalog builder
+ * remains dot-delimited for product apps, so Console is adapted after
+ * validation instead of changing the established delimiter.
+ *
+ * Console's real app slug is also `console`, while the generic builder validates
+ * product slugs as `876-*`; the adapter keeps that exception beside the only
+ * catalog that needs it. The action segments themselves follow the platform
+ * naming contract, including `danger-zone`.
+ */
+function defineConsolePermissionCatalog(): AppPermissionCatalog {
+  const catalog = defineAppPermissionCatalog({
+    app: '876-console',
+    modules: modules([
+      {
+        key: 'console',
+        label: 'Console',
+        actions: [
+          'access',
+          'projects',
+          'requests',
+          'settings',
+          'billing',
+          'users',
+          'organizations',
+          'apps',
+          'features',
+          'widgets',
+          'storage',
+          'security',
+          'api-credentials',
+          'reports',
+          'danger-zone',
+        ],
+      },
+      {
+        key: 'users',
+        label: 'Users',
+        actions: ['read', 'list', 'search', 'create', 'update', 'delete'],
+      },
+      {
+        key: 'organizations',
+        label: 'Organizations',
+        actions: ['read', 'list', 'search', 'create', 'update', 'delete'],
+      },
+      {
+        key: 'memberships',
+        label: 'Memberships',
+        actions: ['read', 'list', 'create', 'update', 'delete'],
+      },
+      {
+        key: 'apps',
+        label: 'Apps',
+        actions: ['read', 'list', 'create', 'update', 'delete'],
+      },
+      {
+        key: 'roles',
+        label: 'Roles',
+        actions: ['read', 'list', 'create', 'update', 'delete'],
+      },
+      {
+        key: 'team',
+        label: 'Team',
+        actions: ['read', 'list', 'invite', 'update', 'suspend', 'revoke'],
+      },
+    ]),
+  })
+
+  return {
+    app: 'console',
+    modules: catalog.modules.map((module) => ({
+      ...module,
+      permissions: module.permissions.map(withConsoleKey),
+    })),
+    permissions: catalog.permissions
+      .map(withConsoleKey)
+      .sort((left, right) => left.key.localeCompare(right.key)),
+  }
+}
+
+export const consolePermissionCatalog = defineConsolePermissionCatalog()
+
+export const couriersPermissionCatalog: AppPermissionCatalog =
+  defineAppPermissionCatalog({
+    app: '876-couriers',
+    modules: modules([
+      crud('items', 'Items'),
+      crud('customers', 'Customers', ['import', 'export']),
+      crud('packages', 'Packages', ['export']),
+      crud('pre-alerts', 'Pre-alerts'),
+      crud('warehouse', 'Warehouse'),
+      crud('manifests', 'Manifests'),
+      crud('deliveries', 'Deliveries'),
+      crud('invoices', 'Invoices'),
+      crud('payments', 'Payments'),
+      { key: 'reports', label: 'Reports', actions: ['view'] },
+      { key: 'settings', label: 'Settings', actions: ['view', 'edit'] },
+    ]),
+  })
+
+export const crmPermissionCatalog: AppPermissionCatalog =
+  defineAppPermissionCatalog({
+    app: '876-crm',
+    modules: modules([
+      crud('requests', 'Requests'),
+      crud('customers', 'Customers'),
+      crud('tasks', 'Tasks'),
+      crud('reminders', 'Reminders'),
+      crud('events', 'Events'),
+      crud('calendars', 'Calendars'),
+      { key: 'my-work', label: 'My Work', actions: ['view'] },
+      crud('notes', 'Notes'),
+      crud('teams', 'Teams'),
+      crud('categories', 'Categories'),
+      crud('priorities', 'Priorities'),
+      crud('request-forms', 'Request forms'),
+      { key: 'reports', label: 'Reports', actions: ['view'] },
+      { key: 'settings', label: 'Settings', actions: ['view', 'edit'] },
+    ]),
+  })
+
+export const eventsPermissionCatalog: AppPermissionCatalog =
+  defineAppPermissionCatalog({
+    app: EVENTS_MODULE_REGISTRY.app,
+    modules: modules([
+      ...EVENTS_MODULE_REGISTRY.modules.map((module) =>
+        crudModule(module, module.key === 'events' ? ['publish'] : [])
+      ),
+      { key: 'settings', label: 'Settings', actions: ['view', 'edit'] },
+    ]),
+  })
+
+/** Hosted identity projection; vocabulary is owned by the product. */
+export const projectsPermissionCatalog: AppPermissionCatalog = {
+  app: '876-projects',
+  ...PROJECTS_PERMISSION_CATALOG,
+}
+
+export const timePermissionCatalog: AppPermissionCatalog =
+  defineAppPermissionCatalog({
+    app: '876-time',
+    modules: modules([
+      {
+        key: 'time',
+        label: 'Time',
+        actions: ['view', 'log', 'view-team', 'approve', 'manage'],
+      },
+    ]),
+  })
+
+export const hrPermissionCatalog: AppPermissionCatalog =
+  defineAppPermissionCatalog({
+    app: '876-hr',
+    modules: modules([
+      { key: 'workers', label: 'Workers', actions: ['view', 'manage'] },
+      {
+        key: 'employments',
+        label: 'Employments',
+        actions: ['view', 'manage'],
+      },
+      { key: 'hr', label: 'HR', actions: ['admin'] },
+    ]),
+  })
+
+export const commercePermissionCatalog: AppPermissionCatalog =
+  defineAppPermissionCatalog({
+    app: '876-commerce',
+    modules: modules([
+      { key: 'dashboard', label: 'Dashboard', actions: ['view'] },
+      crudModule(COMMERCE_MODULES.customers),
+      crudModule(COMMERCE_MODULES.products, ['publish']),
+      moduleActions(COMMERCE_MODULES.orders, [
+        'view',
+        'create',
+        'edit',
+        'cancel',
+        'fulfill',
+        'refund',
+      ]),
+      crudModule(COMMERCE_MODULES.discounts),
+      moduleActions(COMMERCE_MODULES.analytics, ['view', 'export']),
+      moduleActions(COMMERCE_MODULES.onlineStore, ['view', 'edit', 'publish']),
+      moduleActions(COMMERCE_MODULES.pointOfSale, ['view', 'edit']),
+      { key: 'settings', label: 'Settings', actions: ['view', 'edit'] },
+    ]),
+  })
+
+export const billingPermissionCatalog: AppPermissionCatalog =
+  defineAppPermissionCatalog({
+    app: '876-billing',
+    modules: modules([
+      { key: 'dashboard', label: 'Dashboard', actions: ['view'] },
+      crudModule(FINANCE_MODULES.customers),
+      crud('catalog', 'Catalog'),
+      crud('sales', 'Sales'),
+      {
+        key: FINANCE_MODULES.salesOrders.key,
+        label: FINANCE_MODULES.salesOrders.label,
+        actions: ['view', 'edit'],
+      },
+      crudModule(FINANCE_MODULES.subscriptions),
+      { key: 'reports', label: 'Reports', actions: ['view'] },
+      crud('currencies', 'Currencies'),
+      crud('taxes', 'Taxes'),
+      crud('vendors', 'Vendors'),
+      crudModule(FINANCE_MODULES.purchases),
+      crudModule(FINANCE_MODULES.banking),
+      crudModule(FINANCE_MODULES.payments),
+      // Handling a stored instrument is a different sensitivity from recording a
+      // receipt: a bookkeeper can reconcile payments without being able to
+      // attach or detach a customer's card. Billing's own plane separates these
+      // as `payment_methods:*`; the canonical key is kebab-case per naming.md.
+      crud('payment-methods', 'Payment methods'),
+      {
+        key: 'requests',
+        label: 'Requests',
+        actions: ['view', 'create', 'edit'],
+      },
+      { key: 'settings', label: 'Settings', actions: ['view', 'edit'] },
+    ]),
+  })
+
+export const invoicePermissionCatalog: AppPermissionCatalog =
+  defineAppPermissionCatalog({
+    app: '876-invoice',
+    modules: modules([
+      { key: 'dashboard', label: 'Dashboard', actions: ['view'] },
+      crudModule(FINANCE_MODULES.customers),
+      crudModule(FINANCE_MODULES.items),
+      crudModule(FINANCE_MODULES.invoices, ['export']),
+      crudModule(FINANCE_MODULES.quotes, ['export']),
+      crudModule(FINANCE_MODULES.payments),
+      {
+        key: 'requests',
+        label: 'Requests',
+        actions: ['view', 'create', 'edit'],
+      },
+      crud('tasks', 'Tasks', ['assign', 'respond']),
+      crud('reminders', 'Reminders'),
+      crud('events', 'Events', ['invite', 'respond']),
+      crud('calendars', 'Calendars'),
+      { key: 'my-work', label: 'My Work', actions: ['view'] },
+      { key: 'reports', label: 'Reports', actions: ['view'] },
+      { key: 'settings', label: 'Settings', actions: ['view', 'edit'] },
+    ]),
+  })
+
+/** Every canonical catalog, keyed by the app slug that owns it. */
+export const appPermissionCatalogs: Record<string, AppPermissionCatalog> = {
+  console: consolePermissionCatalog,
+  '876-billing': billingPermissionCatalog,
+  '876-couriers': couriersPermissionCatalog,
+  '876-crm': crmPermissionCatalog,
+  '876-events': eventsPermissionCatalog,
+  '876-invoice': invoicePermissionCatalog,
+  '876-projects': projectsPermissionCatalog,
+  '876-time': timePermissionCatalog,
+  '876-hr': hrPermissionCatalog,
+  '876-commerce': commercePermissionCatalog,
+}

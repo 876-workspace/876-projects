@@ -1,0 +1,296 @@
+import { renderToStaticMarkup } from 'react-dom/server'
+import type { Issue } from '@876/projects/contracts'
+import { describe, expect, it, vi } from 'vitest'
+
+vi.mock('next/navigation', () => ({
+  useRouter: () => ({ refresh: vi.fn() }),
+}))
+
+import { IssueActivityTimeline } from './issue-activity.js'
+import { IssueHeader } from './issue-header.js'
+import { IssueMetaRail } from './issue-meta-rail.js'
+import { IssueOverview } from './issue-overview.js'
+
+type IssueFixtureOverrides = Omit<
+  Partial<Issue>,
+  'type' | 'state' | 'labels'
+> & {
+  type?: Partial<NonNullable<Issue['type']>> | null
+  state?: Partial<NonNullable<Issue['state']>> | null
+  labels?: Array<Partial<Issue['labels'][number]>>
+}
+
+function makeIssue(overrides: IssueFixtureOverrides = {}): Issue {
+  return {
+    object: 'projects.issue',
+    id: 'iss_2',
+    tenantId: 'tnt_1',
+    projectId: 'prj_1',
+    projectKey: 'CONSOLE',
+    number: 2,
+    identifier: 'CONSOLE-2',
+    title: 'Verify the release',
+    description: 'Check the **production** build.',
+    status: 'in-progress',
+    typeKey: 'task',
+    type: { name: 'Task', hierarchyLevel: 1 },
+    state: { name: 'In Progress', category: 'started' },
+    goal: null,
+    taskListId: null,
+    cycleId: null,
+    customFields: [],
+    priority: 'high',
+    assigneeUserId: null,
+    creatorUserId: null,
+    parentIssueId: null,
+    estimate: 4,
+    dueDate: null,
+    plannedStartDate: null,
+    plannedFinishDate: null,
+    plannedDurationMinutes: null,
+    blocked: false,
+    relationCount: 0,
+    dependencyCount: 0,
+    position: 0,
+    labels: [],
+    commentCount: 3,
+    subIssueCount: 0,
+    startedAt: null,
+    completedAt: null,
+    canceledAt: null,
+    createdAt: 1,
+    updatedAt: 1,
+    ...overrides,
+  } as Issue
+}
+
+describe('IssueHeader', () => {
+  it('renders breadcrumb, title, meta, and actions', () => {
+    const markup = renderToStaticMarkup(
+      <IssueHeader
+        issue={makeIssue()}
+        editHref="/issues/CONSOLE-2/edit"
+        actions={<button type="button">Follow</button>}
+      />
+    )
+
+    expect(markup).toContain('CONSOLE-2')
+    expect(markup).toContain('Verify the release')
+    expect(markup).toContain('High')
+    expect(markup).toContain('Task')
+    expect(markup).toContain('href="/issues/CONSOLE-2/edit"')
+    expect(markup).toContain('Follow')
+  })
+
+  it('links the parent issue when present', () => {
+    const markup = renderToStaticMarkup(
+      <IssueHeader
+        issue={makeIssue()}
+        parentIssue={makeIssue({ identifier: 'CONSOLE-1' })}
+      />
+    )
+
+    expect(markup).toContain('CONSOLE-1')
+    expect(markup).toContain('/issues/CONSOLE-1')
+  })
+
+  it('omits the work-item icon on the open issue page', () => {
+    const markup = renderToStaticMarkup(
+      <IssueHeader
+        issue={makeIssue({
+          typeKey: 'bug',
+          type: { name: 'Bug', hierarchyLevel: 1 },
+        })}
+      />
+    )
+
+    expect(markup).toContain('Verify the release')
+    expect(markup).not.toContain('role="img"')
+    expect(markup).not.toContain('🐛')
+  })
+})
+
+describe('IssueOverview', () => {
+  it('renders the description markdown and criteria slot', () => {
+    const markup = renderToStaticMarkup(
+      <IssueOverview
+        issue={makeIssue()}
+
+        editHref="/issues/CONSOLE-2/edit"
+        acceptanceCriteria={<div>Criteria panel</div>}
+      />
+    )
+
+    expect(markup).toContain('Description')
+    expect(markup).toContain('production')
+    expect(markup).toContain('Criteria panel')
+    expect(markup).toContain('projects-card')
+  })
+
+  it('renders container progress for container types', () => {
+    const markup = renderToStaticMarkup(
+      <IssueOverview
+        issue={makeIssue({
+          type: { name: 'Epic', hierarchyLevel: 2 },
+        })}
+
+        subIssues={[
+          makeIssue({ id: 's1', state: { category: 'completed' } }),
+          makeIssue({ id: 's2', state: { category: 'started' } }),
+        ]}
+      />
+    )
+
+    expect(markup).toContain('Container work summary')
+    expect(markup).toContain('1 / 2 complete')
+    expect(markup).toContain('role="progressbar"')
+  })
+
+  it('groups child work by goal', () => {
+    const markup = renderToStaticMarkup(
+      <IssueOverview
+        issue={makeIssue({
+          type: { name: 'Epic', hierarchyLevel: 2 },
+        })}
+
+        subIssues={[makeIssue({ id: 's1' })]}
+      />
+    )
+
+    expect(markup).toContain('Child work by goal')
+    expect(markup).not.toContain('Child work by phase')
+  })
+})
+
+describe('IssueMetaRail', () => {
+  it('renders fact rows with labels and values', () => {
+    const markup = renderToStaticMarkup(
+      <IssueMetaRail
+        issue={makeIssue({
+          assigneeUserId: 'usr_1',
+          labels: [{ id: 'l1', name: 'bug', color: '#e5338a' }],
+        })}
+
+        userLabels={{ usr_1: 'Alex S' }}
+        projectHref="/projects/prj_1"
+      />
+    )
+
+    expect(markup).toContain('Details')
+    expect(markup).toContain('CONSOLE')
+    expect(markup).toContain('Alex S')
+    expect(markup).toContain('AS')
+    expect(markup).toContain('4 points')
+    expect(markup).toContain('bug')
+  })
+
+  it('marks an overdue open issue', () => {
+    const markup = renderToStaticMarkup(
+      <IssueMetaRail issue={makeIssue({ dueDate: 1 })} />
+    )
+
+    expect(markup).toContain('Overdue')
+  })
+
+  it('shows custom issue type names', () => {
+    const markup = renderToStaticMarkup(
+      <IssueMetaRail
+        issue={makeIssue({
+          typeKey: 'initiative',
+          type: { key: 'initiative', name: 'Initiative', hierarchyLevel: 2 },
+        })}
+      />
+    )
+
+    expect(markup).toContain('Initiative')
+    expect(markup).not.toContain('Epic')
+    expect(markup).not.toContain('Introduced in')
+  })
+
+  it('shows Introduced in release only for bug issues', () => {
+    const markup = renderToStaticMarkup(
+      <IssueMetaRail
+        issue={makeIssue({
+          typeKey: 'bug',
+          introducedInReleaseId: 'rel_1',
+        })}
+        releaseOptions={[
+          {
+            id: 'rel_1',
+            projectId: 'prj_1',
+            name: 'Web',
+            version: '1.2.0',
+          },
+        ]}
+      />
+    )
+
+    expect(markup).toContain('Introduced in')
+    expect(markup).toContain('Web (1.2.0)')
+  })
+})
+
+describe('IssueActivityTimeline', () => {
+  it('renders events with actor and timestamp', () => {
+    const markup = renderToStaticMarkup(
+      <IssueActivityTimeline
+        events={[
+          {
+            object: 'projects.issue-event',
+            id: 'e1',
+            issueId: 'iss_2',
+            type: 'status_changed',
+            actorUserId: 'usr_1',
+            fromValue: 'Todo',
+            toValue: 'In Progress',
+            createdAt: 1760000000,
+          },
+        ]}
+        userLabels={{ usr_1: 'Alex S' }}
+      />
+    )
+
+    expect(markup).toContain('Activity')
+    expect(markup).toContain('Alex S')
+    expect(markup).toContain('Todo')
+    expect(markup).toContain('In Progress')
+  })
+
+  it('renders a quiet empty state', () => {
+    const markup = renderToStaticMarkup(<IssueActivityTimeline events={[]} />)
+
+    expect(markup).toContain('No activity yet.')
+  })
+
+  it('renders an agent logo and resolved attribution for agent activity events', () => {
+    const markup = renderToStaticMarkup(
+      <IssueActivityTimeline
+        events={[
+          {
+            object: 'projects.issue-event',
+            id: 'e2',
+            issueId: 'iss_2',
+            type: 'status-changed',
+            actorType: 'agent',
+            actorId: 'agex_1',
+            actorUserId: null,
+            fromValue: 'todo',
+            toValue: 'in-progress',
+            createdAt: 1760000100,
+          },
+        ]}
+        agentActors={{
+          agex_1: {
+            label: 'Claude Sonnet · Claude Code',
+            iconKey: 'harnesses/claude-code',
+            iconName: 'Claude Code',
+          },
+        }}
+      />
+    )
+
+    expect(markup).toContain('data-slot="activity-agent-logo"')
+    expect(markup).toContain('<img ')
+    expect(markup).toContain('Agent · Claude Sonnet · Claude Code')
+  })
+})

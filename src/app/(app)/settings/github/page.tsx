@@ -1,0 +1,128 @@
+import Link from 'next/link'
+import { Suspense } from 'react'
+import {
+  requireAppAccess,
+  requireProjectsContext,
+} from '@/lib/auth/require-projects-context'
+import { canAccess } from '@/lib/auth/access-context'
+import { projects } from '@/lib/clients/projects'
+import { GitHubConfiguration } from '@/features/projects/components/github-configuration'
+import { ProjectsTableCard } from '@/design-system/data/projects-table-card'
+import { ProjectsPageHeader } from '@/design-system/layout/projects-page-header'
+import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
+import { ProjectsSkeleton } from '@/design-system/surfaces/projects-skeleton'
+
+export const metadata = { title: 'GitHub issue tracking' }
+
+const linkClass =
+  'focus-visible:outline-info rounded-sm underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2'
+
+export default async function GitHubSettingsPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ project?: string }>
+}) {
+  const access = await requireAppAccess({
+    module: 'integrations',
+    permission: 'projects.view',
+  })
+  const { orgId } = await requireProjectsContext()
+  const { project } = await searchParams
+  return (
+    <div className="flex min-w-0 flex-col gap-4">
+      <ProjectsPageHeader
+        title="GitHub issue tracking"
+        description="Publish selected formal work to GitHub. Projects continues to own implementation and verification."
+      />
+      <Suspense fallback={<ProjectsSkeleton className="h-64" />}>
+        <ConfigurationData
+          orgId={orgId}
+          selected={project}
+          canEdit={canAccess(access, 'projects.edit')}
+        />
+      </Suspense>
+    </div>
+  )
+}
+async function ConfigurationData({
+  orgId,
+  selected,
+  canEdit,
+}: {
+  orgId: string
+  selected?: string
+  canEdit: boolean
+}) {
+  const [projectList, types] = await Promise.all([
+    projects.projects.list(orgId, { limit: 100 }),
+    projects.workItemTypes.list(orgId),
+  ])
+  const error = projectList.error ?? types.error
+  if (error)
+    return (
+      <ProjectsNotice
+        title="GitHub configuration could not be loaded"
+        description={error.message}
+      />
+    )
+  const project = projectList.data?.data.find((item) => item.id === selected)
+  if (!project)
+    return (
+      <ProjectsTableCard
+        title="Projects"
+        footer={`${projectList.data?.data.length ?? 0} projects in this view`}
+      >
+        <div className="flex flex-col gap-2">
+          <p className="text-fg text-small">Select a project:</p>
+          {projectList.data?.data.map((item) => (
+            <Link
+              className={`${linkClass} text-small block w-fit`}
+              key={item.id}
+              href={`/settings/github?project=${item.id}`}
+            >
+              {item.name}
+            </Link>
+          ))}
+        </div>
+      </ProjectsTableCard>
+    )
+  const [config, associations, repositories] = await Promise.all([
+    projects.externalWorkItems.getConfig(orgId, project.id),
+    projects.delivery.repositories.listByProject(orgId, project.id),
+    projects.delivery.repositories.list(orgId),
+  ])
+  const loadError = config.error ?? associations.error ?? repositories.error
+  if (loadError || !config.data)
+    return (
+      <ProjectsNotice
+        title="Repository settings could not be loaded"
+        description={loadError?.message ?? 'Configuration unavailable.'}
+      />
+    )
+  const associated = new Set(
+    associations.data?.data.map((item) => item.repositoryId)
+  )
+  return (
+    <div className="flex flex-col gap-4">
+      <h2 className="text-fg text-small font-medium">{project.name}</h2>
+      <Link className={`${linkClass} text-small w-fit`} href="/settings/github">
+        Choose another project
+      </Link>
+      <GitHubConfiguration
+        availableRepositories={(repositories.data?.data ?? []).map((item) => ({
+          id: item.id,
+          name: item.name,
+        }))}
+        config={config.data}
+        repositories={(repositories.data?.data ?? [])
+          .filter((item) => associated.has(item.id))
+          .map((item) => ({ id: item.id, name: item.name }))}
+        workItemTypes={(types.data?.data ?? []).map((item) => ({
+          key: item.key,
+          name: item.name,
+        }))}
+        canEdit={canEdit}
+      />
+    </div>
+  )
+}

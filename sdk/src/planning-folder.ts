@@ -1,0 +1,980 @@
+import { parse as parseYaml } from 'yaml'
+import { PHASE_NOTE_KINDS, type PhaseNoteKind } from './plan-phases.js'
+import type { PlanDocumentKind } from './plans.js'
+import {
+  mapReviewVerdict,
+  parseOrchestratorReviews,
+  type ParsedCorrection,
+  type ParsedFinding,
+  type ParsedReview,
+} from './planning-folder-review.js'
+
+export {
+  mapReviewVerdict,
+  parseOrchestratorReviews,
+  type ParsedCorrection,
+  type ParsedFinding,
+  type ParsedReview,
+}
+
+export type FolderFile = { path: string; content: string }
+export type ParsedDocument = FolderFile & {
+  kind: PlanDocumentKind
+  title: string
+}
+
+export function planDocumentKindForPath(path: string): PlanDocumentKind {
+  if (path === 'runbook.md') return 'runbook'
+  if (path.startsWith('guidance/')) return 'guidance'
+  if (path.startsWith('research/')) return 'research'
+  if (path.startsWith('verification/')) return 'verification'
+  if (path.startsWith('references/')) return 'reference'
+  return 'other'
+}
+
+export type ParsedBrief = {
+  path: string
+  key: string
+  number: number
+  letter: string | null
+  slug: string
+  title: string
+  size: 'small' | 'medium' | 'large' | null
+  parentKey: string | null
+  parentSections: string[]
+  scopePaths: string[]
+  forbiddenPaths: string[]
+  dependsOn: string[]
+  isSharedRules: boolean
+  body: string
+}
+
+export type ParsedDecision = {
+  path: string
+  number: number
+  sourceNumber?: number
+  recordId?: string
+  title: string
+  status: 'proposed' | 'accepted' | 'rejected' | 'superseded'
+  supersedes: number | null
+  body: string
+  sections: {
+    context: string
+    decision: string
+    rationale: string
+    alternatives: string
+    consequences: string
+    verification: string
+  }
+}
+
+export type ParsedReport = {
+  path: string
+  briefKey: string
+  status: 'complete' | 'partial' | 'blocked' | 'unknown'
+  result: string | null
+  worker: {
+    harness: string
+    account: string | null
+    model: string
+    effort: string | null
+  } | null
+  attempt: number
+  started: string | null
+  ended: string | null
+  body: string
+  reviews: ParsedReview[]
+}
+
+export type ParsedGoal = {
+  key: string | null
+  name: string | null
+}
+
+export type ParsedBriefNote = {
+  path: string
+  briefKey: string
+  kind: PhaseNoteKind
+  briefRevision: number | null
+  date: string | null
+  title: string | null
+  /** The note's own reference when exported (`ref:<id>`); import is idempotent on it. */
+  ref: string | null
+  /** True when the exported heading says the blocker was resolved. */
+  resolved: boolean
+  body: string
+}
+
+export type ParsedFolder = {
+  plan: { title: string; body: string } | null
+  goal: ParsedGoal | null
+  issueKey: string | null
+  briefs: ParsedBrief[]
+  notes: ParsedBriefNote[]
+  decisions: ParsedDecision[]
+  reports: ParsedReport[]
+  documents: ParsedDocument[]
+  skippedTools: number
+  manifest: unknown | null
+  problems: { path: string; message: string }[]
+}
+
+function parseFrontMatter(content: string): {
+  frontMatter: Record<string, unknown>
+  body: string
+} {
+  const match = content.match(/^---\r?\n([\s\S]*?)\r?\n---\r?\n?/)
+  if (!match) {
+    return { frontMatter: {}, body: content }
+  }
+  try {
+    const parsed = parseYaml(match[1])
+    return {
+      frontMatter:
+        parsed && typeof parsed === 'object'
+          ? (parsed as Record<string, unknown>)
+          : {},
+      body: content.slice(match[0].length),
+    }
+  } catch {
+    return { frontMatter: {}, body: content.slice(match[0].length) }
+  }
+}
+
+function parseBriefSize(val: unknown): 'small' | 'medium' | 'large' | null {
+  if (typeof val !== 'string') return null
+  const s = val.trim().toLowerCase()
+  if (s === 'small' || s === 's') return 'small'
+  if (s === 'medium' || s === 'm') return 'medium'
+  if (s === 'large' || s === 'l') return 'large'
+  return null
+}
+
+function toStringArray(val: unknown): string[] {
+  if (!Array.isArray(val)) return []
+  return val.map((item) => String(item))
+}
+
+function toIsoOrString(val: unknown): string | null {
+  if (val == null) return null
+  if (val instanceof Date) return val.toISOString()
+  return String(val)
+}
+
+function extractDecisionSections(markdown: string): ParsedDecision['sections'] {
+  const sections: ParsedDecision['sections'] = {
+    context: '',
+    decision: '',
+    rationale: '',
+    alternatives: '',
+    consequences: '',
+    verification: '',
+  }
+
+  const lines = markdown.split(/\r?\n/)
+  let currentKey: keyof ParsedDecision['sections'] | null = null
+  let currentLines: string[] = []
+
+  function flush(): void {
+    if (currentKey) {
+      sections[currentKey] = currentLines.join('\n').trim()
+    }
+    currentKey = null
+    currentLines = []
+  }
+
+  for (const line of lines) {
+    const headingMatch = line.match(/^##\s+(.+)$/)
+    if (headingMatch) {
+      flush()
+      const title = headingMatch[1].trim()
+      if (/^context\b/i.test(title)) {
+        currentKey = 'context'
+      } else if (/^decision\b/i.test(title)) {
+        currentKey = 'decision'
+      } else if (/^(?:rationale|why)\b/i.test(title)) {
+        currentKey = 'rationale'
+      } else if (/^(?:alternatives\s+considered|alternatives)\b/i.test(title)) {
+        currentKey = 'alternatives'
+      } else if (/^consequences\b/i.test(title)) {
+        currentKey = 'consequences'
+      } else if (/^verification\b/i.test(title)) {
+        currentKey = 'verification'
+      }
+    } else if (currentKey) {
+      currentLines.push(line)
+    }
+  }
+  flush()
+
+  return sections
+}
+
+const BRIEF_NOTES_FILE_RE = /^(\d{2}[a-z]?-[a-z0-9-]+)\.notes\.md$/
+const BRIEF_FILE_RE = /^(\d{2})([a-z]?)-([a-z0-9-]+)\.md$/
+const NOTE_KIND_SET = new Set<string>(PHASE_NOTE_KINDS)
+const NOTE_BRACKET_KIND_RE = /\[([a-z-]+)\]/i
+const NOTE_PREFIX_KIND_RE = /^([a-z-]+)\s*[:—–-]\s*/i
+const NOTE_REVISION_RE = /\(\s*r(\d+)\s*\)|\br(\d+)\b/i
+const NOTE_DATE_RE = /\b(\d{4}-\d{2}-\d{2})\b/
+const NOTE_REF_RE = /\bref:([^\s]+)/
+const NOTE_RESOLVED_TAG_RE = /\[resolved\]/i
+const NOTE_FENCE_OPEN_RE = /^(`{3,}|~{3,})/
+const NOTE_BODY_FENCE_RE = /^(~{4,})note\r?\n([\s\S]*?)\r?\n\1\s*$/
+const READ_BRIEF_FIRST_RE = /^read\s+`?[^`\n]+\.md`?\s+first\.?$/i
+
+function parseNoteHeadingMeta(heading: string): {
+  kind: PhaseNoteKind
+  briefRevision: number | null
+  date: string | null
+  title: string | null
+  ref: string | null
+  resolved: boolean
+} {
+  let rest = heading.trim()
+  let kind: PhaseNoteKind = 'progress'
+  let ref: string | null = null
+  const refMatch = rest.match(NOTE_REF_RE)
+  if (refMatch) {
+    ref = refMatch[1]!
+    rest = rest.replace(refMatch[0], ' ').trim()
+  }
+
+  const bracketMatch = rest.match(NOTE_BRACKET_KIND_RE)
+  if (bracketMatch && NOTE_KIND_SET.has(bracketMatch[1]!.toLowerCase())) {
+    kind = bracketMatch[1]!.toLowerCase() as PhaseNoteKind
+    rest = rest.replace(bracketMatch[0], ' ').trim()
+  } else {
+    const prefixMatch = rest.match(NOTE_PREFIX_KIND_RE)
+    if (prefixMatch && NOTE_KIND_SET.has(prefixMatch[1]!.toLowerCase())) {
+      kind = prefixMatch[1]!.toLowerCase() as PhaseNoteKind
+      rest = rest.slice(prefixMatch[0].length).trim()
+    }
+  }
+
+  let date: string | null = null
+  const dateMatch = rest.match(NOTE_DATE_RE)
+  if (dateMatch) {
+    date = dateMatch[1]!
+    rest = rest.replace(dateMatch[0], ' ').trim()
+  }
+
+  let briefRevision: number | null = null
+  const revMatch = rest.match(NOTE_REVISION_RE)
+  if (revMatch) {
+    const parsedRev = parseInt(revMatch[1] ?? revMatch[2] ?? '', 10)
+    if (Number.isInteger(parsedRev) && parsedRev >= 1) {
+      briefRevision = parsedRev
+    }
+    rest = rest.replace(revMatch[0], ' ').trim()
+  }
+
+  let resolved = false
+  if (kind === 'blocker') {
+    if (NOTE_RESOLVED_TAG_RE.test(rest)) {
+      resolved = true
+      rest = rest.replace(NOTE_RESOLVED_TAG_RE, ' ').trim()
+    } else if (/^resolved$/i.test(rest)) {
+      resolved = true
+      rest = ''
+    }
+  }
+
+  const cleanedTitle = rest
+    .replace(/^[:—–·-]+\s*/, '')
+    .replace(/\s*[:—–·-]+$/, '')
+    .replace(/\s{2,}/g, ' ')
+    .trim()
+
+  return {
+    kind,
+    briefRevision,
+    date,
+    title: cleanedTitle || null,
+    ref,
+    resolved,
+  }
+}
+
+function parseBriefNotesFile(
+  path: string,
+  briefKey: string,
+  content: string
+): ParsedBriefNote[] {
+  const { body } = parseFrontMatter(content)
+  const lines = body.split(/\r?\n/)
+  const entries: ParsedBriefNote[] = []
+  let currentHeading: string | null = null
+  let currentLines: string[] = []
+  const preambleLines: string[] = []
+
+  function flush(): void {
+    if (currentHeading === null) return
+    const meta = parseNoteHeadingMeta(currentHeading)
+    const rawBody = currentLines.join('\n').trim()
+    // An exported note keeps its text inside one fenced block, so headings in
+    // the note never start a new entry; unwrap it.
+    const fenced = rawBody.match(NOTE_BODY_FENCE_RE)
+    const bodyText = fenced
+      ? fenced[2]!
+      : meta.title && rawBody
+        ? `**${meta.title}**\n\n${rawBody}`
+        : rawBody || meta.title || ''
+    if (bodyText) {
+      entries.push({
+        path,
+        briefKey,
+        kind: meta.kind,
+        briefRevision: meta.briefRevision,
+        date: meta.date,
+        title: meta.title,
+        ref: meta.ref,
+        resolved: meta.resolved,
+        body: bodyText,
+      })
+    }
+    currentHeading = null
+    currentLines = []
+  }
+
+  let fence: { char: string; length: number } | null = null
+  for (const line of lines) {
+    // A fenced block (``` or ~~~) is note text: headings inside it are not entries.
+    if (fence) {
+      const close = line.trim()
+      if (
+        close.length >= fence.length &&
+        close.split('').every((ch) => ch === fence!.char)
+      )
+        fence = null
+      if (currentHeading !== null) currentLines.push(line)
+      else preambleLines.push(line)
+      continue
+    }
+    const fenceOpen = line.trim().match(NOTE_FENCE_OPEN_RE)
+    if (fenceOpen) {
+      fence = { char: fenceOpen[1]![0]!, length: fenceOpen[1]!.length }
+      if (currentHeading !== null) currentLines.push(line)
+      else preambleLines.push(line)
+      continue
+    }
+    const headingMatch = line.match(/^##\s+(.+)$/)
+    if (headingMatch) {
+      flush()
+      currentHeading = headingMatch[1]!.trim()
+      continue
+    }
+    if (currentHeading !== null) {
+      currentLines.push(line)
+      continue
+    }
+    const trimmed = line.trim()
+    if (!trimmed) continue
+    if (/^#\s+/.test(trimmed)) continue
+    if (READ_BRIEF_FIRST_RE.test(trimmed)) continue
+    preambleLines.push(line)
+  }
+  flush()
+
+  if (entries.length === 0) {
+    const fallbackBody = preambleLines.join('\n').trim()
+    if (fallbackBody) {
+      entries.push({
+        path,
+        briefKey,
+        kind: 'progress',
+        briefRevision: null,
+        date: null,
+        title: null,
+        ref: null,
+        resolved: false,
+        body: fallbackBody,
+      })
+    }
+  }
+
+  return entries
+}
+const DECISION_FILE_RE = /^D(\d{2,10})-([a-z0-9-]+)\.md$/
+const REPORT_FILE_RE = /^(.+)-report\.md$/
+const WORKER_LINE_RE =
+  /^Worker:\s*([^/\n]+?)\s*\/\s*([^/\n]+?)(?:\s*\/\s*([^\n]+))?\s*$/im
+const GOAL_KEY_RE = /^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/
+const TITLE_ISSUE_KEY_RE = /\b([A-Z]+-\d+)\b/
+const GOAL_LABEL_PATTERN =
+  '(?:\\*\\*Goal:\\*\\*|__Goal:__|(?:\\*\\*Goal\\*\\*|__Goal__|Goal)\\s*:)'
+const GOAL_LINE_RE = new RegExp(
+  `^(?:[-*]\\s+)?${GOAL_LABEL_PATTERN}\\s*(.+)$`,
+  'i'
+)
+const GOAL_SEGMENT_RE = new RegExp(`^${GOAL_LABEL_PATTERN}\\s*(.+)$`, 'i')
+const GOAL_TABLE_ROW_RE =
+  /^\|\s*(?:\*\*|__)?Goal(?:\*\*|__)?\s*\|\s*([^|\n]+?)\s*(?:\||$)/i
+const TABLE_SEPARATOR_RE = /^\|\s*:?-{2,}:?\s*\|/
+
+function stripFencedCodeBlocks(markdown: string): string {
+  const lines = markdown.split(/\r?\n/)
+  const kept: string[] = []
+  let fence: string | null = null
+  for (const line of lines) {
+    const fenceMatch = line.match(/^\s*(`{3,}|~{3,})/)
+    if (fenceMatch) {
+      const marker = fenceMatch[1]![0]!
+      if (fence === null) {
+        fence = marker
+      } else if (fence === marker) {
+        fence = null
+      }
+      kept.push('')
+      continue
+    }
+    kept.push(fence === null ? line : '')
+  }
+  return kept.join('\n')
+}
+
+function cleanInlineGoalValue(raw: string): string | null {
+  let value = (raw.split(/\s+·\s+/)[0] ?? '').trim()
+  while (value.length >= 2) {
+    if (
+      (value.startsWith('**') && value.endsWith('**') && value.length > 4) ||
+      (value.startsWith('__') && value.endsWith('__') && value.length > 4)
+    ) {
+      value = value.slice(2, -2).trim()
+    } else if (
+      (value.startsWith('`') && value.endsWith('`') && value.length > 2) ||
+      (value.startsWith('*') && value.endsWith('*') && value.length > 2)
+    ) {
+      value = value.slice(1, -1).trim()
+    } else {
+      break
+    }
+  }
+  if (!value || !/[A-Za-z0-9]/.test(value)) return null
+  return value
+}
+
+function parseGoalValue(value: unknown): ParsedGoal | null {
+  if (typeof value === 'string') {
+    const cleaned = cleanInlineGoalValue(value)
+    if (!cleaned) return null
+    return GOAL_KEY_RE.test(cleaned)
+      ? { key: cleaned, name: null }
+      : { key: null, name: cleaned }
+  }
+  if (value && typeof value === 'object' && !Array.isArray(value)) {
+    const record = value as Record<string, unknown>
+    const key = typeof record.key === 'string' ? record.key.trim() || null : null
+    const name =
+      typeof record.name === 'string' ? record.name.trim() || null : null
+    return key || name ? { key, name } : null
+  }
+  return null
+}
+
+function extractPlanGoal(
+  body: string,
+  frontMatter: Record<string, unknown>
+): ParsedGoal | null {
+  const lines = stripFencedCodeBlocks(body).split(/\r?\n/)
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i]!.trim()
+    if (!line) continue
+    const lineMatch = line.match(GOAL_LINE_RE)
+    if (lineMatch) {
+      const parsed = parseGoalValue(lineMatch[1])
+      if (parsed) return parsed
+    }
+    if (line.includes('·')) {
+      for (const segment of line.split(/\s+·\s+/)) {
+        const segMatch = segment.trim().match(GOAL_SEGMENT_RE)
+        if (segMatch) {
+          const parsed = parseGoalValue(segMatch[1])
+          if (parsed) return parsed
+        }
+      }
+    }
+    const tableMatch = line.match(GOAL_TABLE_ROW_RE)
+    if (tableMatch) {
+      const nextLine = lines[i + 1]?.trim() ?? ''
+      if (!TABLE_SEPARATOR_RE.test(nextLine)) {
+        const parsed = parseGoalValue(tableMatch[1])
+        if (parsed) return parsed
+      }
+    }
+  }
+  return parseGoalValue(frontMatter.goal)
+}
+
+function extractManifestGoal(manifest: unknown): ParsedGoal | null {
+  if (!manifest || typeof manifest !== 'object' || Array.isArray(manifest)) {
+    return null
+  }
+  return parseGoalValue((manifest as Record<string, unknown>).goal)
+}
+
+function extractManifestIssue(manifest: unknown): string | null {
+  if (!manifest || typeof manifest !== 'object' || Array.isArray(manifest)) {
+    return null
+  }
+  const issue = (manifest as Record<string, unknown>).issue
+  return typeof issue === 'string' && issue.trim() ? issue.trim() : null
+}
+
+function extractTitleIssueKey(title: string): string | null {
+  const match = title.match(TITLE_ISSUE_KEY_RE)
+  return match ? match[1]! : null
+}
+
+type RawBrief = Omit<ParsedBrief, 'parentKey'> & {
+  explicitParent: string | null
+}
+
+export function parsePlanningFolder(
+  files: readonly FolderFile[]
+): ParsedFolder {
+  let plan: ParsedFolder['plan'] = null
+  let planGoal: ParsedGoal | null = null
+  let manifest: ParsedFolder['manifest'] = null
+  const rawBriefs: RawBrief[] = []
+  const notes: ParsedBriefNote[] = []
+  const decisions: ParsedDecision[] = []
+  const reports: ParsedReport[] = []
+  const documents: ParsedDocument[] = []
+  let skippedTools = 0
+  const problems: ParsedFolder['problems'] = []
+
+  for (const file of files) {
+    const normPath = file.path.replace(/\\/g, '/').replace(/^\.?\//, '')
+
+    // tools/ is ignored
+    if (normPath.startsWith('tools/') || normPath === 'tools') {
+      skippedTools++
+      continue
+    }
+
+    if (normPath === 'plan.md') {
+      const { frontMatter, body } = parseFrontMatter(file.content)
+      const headingMatch = body.match(/^#\s+(.+)$/m)
+      const title = (typeof frontMatter.title === 'string' && frontMatter.title.trim())
+        || (headingMatch ? headingMatch[1].trim() : 'Plan')
+      plan = { title, body }
+      planGoal = extractPlanGoal(body, frontMatter)
+      continue
+    }
+
+    if (normPath === 'manifest.json') {
+      try {
+        manifest = JSON.parse(file.content)
+      } catch (err: unknown) {
+        problems.push({
+          path: normPath,
+          message: err instanceof Error ? err.message : String(err),
+        })
+      }
+      continue
+    }
+
+    if (normPath.startsWith('briefs/') || normPath.startsWith('chunks/')) {
+      const fileName = normPath.split('/').pop()!
+      const notesMatch = fileName.match(BRIEF_NOTES_FILE_RE)
+      if (notesMatch) {
+        notes.push(...parseBriefNotesFile(normPath, notesMatch[1]!, file.content))
+        continue
+      }
+      const match = fileName.match(BRIEF_FILE_RE)
+      if (!match) {
+        problems.push({
+          path: normPath,
+          message:
+            'Brief file name must be NN-slug.md, NNa-slug.md, or NN-slug.notes.md.',
+        })
+        continue
+      }
+
+      const { frontMatter, body } = parseFrontMatter(file.content)
+      const key = fileName.slice(0, -3)
+      const number = parseInt(match[1], 10)
+      const letter = match[2] ? match[2] : null
+      const slug = match[3]
+      const isSharedRules = number === 0 && slug === 'shared-rules'
+
+      const headingMatch = body.match(/^#\s+(.+)$/m)
+      const frontMatterTitle =
+        typeof frontMatter.title === 'string' ? frontMatter.title.trim() : ''
+      const title =
+        frontMatterTitle || (headingMatch ? headingMatch[1].trim() : '')
+
+      const size = parseBriefSize(frontMatter.size)
+      const explicitParent =
+        frontMatter.parent != null ? String(frontMatter.parent).trim() : null
+      const parentSections = toStringArray(frontMatter.parentSections)
+      const scopePaths = toStringArray(frontMatter.scopePaths)
+      const forbiddenPaths = toStringArray(frontMatter.forbiddenPaths)
+      const dependsOn = toStringArray(frontMatter.dependsOn)
+
+      rawBriefs.push({
+        path: normPath,
+        key,
+        number,
+        letter,
+        slug,
+        title,
+        size,
+        explicitParent,
+        parentSections,
+        scopePaths,
+        forbiddenPaths,
+        dependsOn,
+        isSharedRules,
+        body,
+      })
+      continue
+    }
+
+    if (normPath.startsWith('decisions/')) {
+      const fileName = normPath.split('/').pop()!
+      const match = fileName.match(DECISION_FILE_RE)
+      if (match) {
+        const number = parseInt(match[1], 10)
+        const { frontMatter, body } = parseFrontMatter(file.content)
+        const sourceMatch =
+          typeof frontMatter.id === 'string'
+            ? /^(?:D|#)(\d{2,10})$/i.exec(frontMatter.id.trim())
+            : null
+        const sourceNumber = sourceMatch ? Number(sourceMatch[1]) : number
+        const recordId = typeof frontMatter.recordId === 'string'
+          ? frontMatter.recordId.trim()
+          : null
+
+        const headingMatch = body.match(/^#\s+(.+)$/m)
+        const rawTitle = headingMatch ? headingMatch[1].trim() : ''
+        const title = rawTitle
+          .replace(/^(?:D|#)\d{1,10}(?:\s*[:—–-]\s*|\s+)/i, '')
+          .trim()
+
+        let status: ParsedDecision['status'] = 'proposed'
+        const fmStatus =
+          typeof frontMatter.status === 'string'
+            ? frontMatter.status.trim().toLowerCase()
+            : null
+        if (
+          fmStatus === 'proposed' ||
+          fmStatus === 'accepted' ||
+          fmStatus === 'rejected' ||
+          fmStatus === 'superseded'
+        ) {
+          status = fmStatus
+        } else {
+          const statusLine = body.match(
+            /^Status:\s*(proposed|accepted|rejected|superseded)/im
+          )
+          if (statusLine) {
+            status = statusLine[1].toLowerCase() as ParsedDecision['status']
+          } else {
+            const statusSection = body.match(/^##\s+Status\s*\n+([a-z]+)/im)
+            if (
+              statusSection &&
+              (statusSection[1].toLowerCase() === 'proposed' ||
+                statusSection[1].toLowerCase() === 'accepted' ||
+                statusSection[1].toLowerCase() === 'rejected' ||
+                statusSection[1].toLowerCase() === 'superseded')
+            ) {
+              status =
+                statusSection[1].toLowerCase() as ParsedDecision['status']
+            }
+          }
+        }
+
+        let supersedes: number | null = null
+        if (typeof frontMatter.supersedes === 'number') {
+          supersedes = frontMatter.supersedes
+        } else if (typeof frontMatter.supersedes === 'string') {
+          const numMatch = frontMatter.supersedes.match(/\d+/)
+          supersedes = numMatch ? parseInt(numMatch[0], 10) : null
+        }
+
+        const sections = extractDecisionSections(body)
+
+        decisions.push({
+          path: normPath,
+          number,
+          ...(sourceNumber !== number ? { sourceNumber } : {}),
+          ...(recordId ? { recordId } : {}),
+          title,
+          status,
+          supersedes,
+          body,
+          sections,
+        })
+      }
+      continue
+    }
+
+    if (normPath.startsWith('reports/')) {
+      const fileName = normPath.split('/').pop()!
+      const match = fileName.match(REPORT_FILE_RE)
+      if (match) {
+        const briefKey = match[1]
+        const { frontMatter, body } = parseFrontMatter(file.content)
+
+        let status: ParsedReport['status'] = 'unknown'
+        const fmStatus =
+          typeof frontMatter.status === 'string'
+            ? frontMatter.status.trim().toLowerCase()
+            : null
+        if (
+          fmStatus === 'complete' ||
+          fmStatus === 'partial' ||
+          fmStatus === 'blocked' ||
+          fmStatus === 'unknown'
+        ) {
+          status = fmStatus
+        } else {
+          const statusLine = body.match(
+            /^Status:\s*(complete|partial|blocked)/im
+          )
+          if (statusLine) {
+            status = statusLine[1].toLowerCase() as ParsedReport['status']
+          }
+        }
+
+        let worker: ParsedReport['worker'] = null
+        if (
+          frontMatter.worker &&
+          typeof frontMatter.worker === 'object' &&
+          !Array.isArray(frontMatter.worker)
+        ) {
+          const w = frontMatter.worker as Record<string, unknown>
+          worker = {
+            harness: String(w.harness ?? ''),
+            account: w.account != null ? String(w.account) : null,
+            model: String(w.model ?? ''),
+            effort: w.effort != null ? String(w.effort) : null,
+          }
+        } else {
+          const workerMatch = body.match(WORKER_LINE_RE)
+          if (workerMatch) {
+            worker = {
+              harness: workerMatch[1].trim(),
+              account: null,
+              model: workerMatch[2].trim(),
+              effort: workerMatch[3] ? workerMatch[3].trim() : null,
+            }
+          }
+        }
+
+        let attempt = 1
+        if (
+          frontMatter.attempt != null &&
+          !Number.isNaN(Number(frontMatter.attempt))
+        ) {
+          attempt = Number(frontMatter.attempt)
+        }
+
+        const result =
+          frontMatter.result != null ? String(frontMatter.result) : null
+        const started = toIsoOrString(frontMatter.started)
+        const ended = toIsoOrString(frontMatter.ended)
+
+        reports.push({
+          path: normPath,
+          briefKey,
+          status,
+          result,
+          worker,
+          attempt,
+          started,
+          ended,
+          body,
+          reviews: parseOrchestratorReviews(body),
+        })
+      }
+      continue
+    }
+
+    const heading = file.content.match(/^#{1,6}\s+(.+?)\s*#*\s*$/m)
+    const name = normPath.split('/').pop() ?? normPath
+    documents.push({
+      path: normPath,
+      content: file.content,
+      kind: planDocumentKindForPath(normPath),
+      title: heading?.[1].trim() || name.replace(/\.[^.]+$/, ''),
+    })
+  }
+
+  // Check for duplicate parentless briefs sharing a phase number.
+  // Never guess a winner by path order: an ambiguous phase is refused as a whole
+  // so import never overwrites or drops the Brief already stored for that phase.
+  const parentlessByPhase = new Map<number, RawBrief[]>()
+  for (const b of rawBriefs) {
+    if (b.isSharedRules || b.letter !== null || b.explicitParent) continue
+    const list = parentlessByPhase.get(b.number) ?? []
+    list.push(b)
+    parentlessByPhase.set(b.number, list)
+  }
+  const primaryPhaseBriefs = new Map<number, RawBrief>()
+  const duplicatePhaseNumbers = new Set<number>()
+  const duplicatePhasePaths = new Set<string>()
+  for (const [phaseNumber, group] of [...parentlessByPhase.entries()].sort(
+    ([a], [b]) => a - b
+  )) {
+    if (group.length === 1) {
+      primaryPhaseBriefs.set(phaseNumber, group[0]!)
+      continue
+    }
+    duplicatePhaseNumbers.add(phaseNumber)
+    const sorted = [...group].sort((a, b) => a.path.localeCompare(b.path))
+    const nn = String(phaseNumber).padStart(2, '0')
+    const listed = sorted.map((b) => b.path).join(', ')
+    for (const b of sorted) {
+      duplicatePhasePaths.add(b.path)
+      problems.push({
+        path: b.path,
+        message: `Phase ${nn} has more than one top-level brief (${listed}). One Brief per phase is allowed; keep one file and use child briefs (${nn}a-slug.md) for splits.`,
+      })
+    }
+  }
+
+  // Resolve parentKey for briefs
+  const briefs: ParsedBrief[] = []
+  for (const b of rawBriefs) {
+    if (duplicatePhasePaths.has(b.path)) continue
+    let parentKey: string | null = null
+    if (b.explicitParent) {
+      parentKey = b.explicitParent
+    } else if (b.letter !== null) {
+      const parentBrief = primaryPhaseBriefs.get(b.number)
+      if (parentBrief) {
+        parentKey = parentBrief.key
+      } else if (duplicatePhaseNumbers.has(b.number)) {
+        problems.push({
+          path: b.path,
+          message: `Child brief parent is ambiguous because phase ${String(b.number).padStart(2, '0')} has duplicate top-level briefs.`,
+        })
+        continue
+      } else {
+        problems.push({
+          path: b.path,
+          message: 'Child brief has no parent phase brief.',
+        })
+      }
+    }
+    const parsedBrief: Omit<RawBrief, 'explicitParent'> = {
+      path: b.path,
+      key: b.key,
+      number: b.number,
+      letter: b.letter,
+      slug: b.slug,
+      title: b.title,
+      size: b.size,
+      parentSections: b.parentSections,
+      scopePaths: b.scopePaths,
+      forbiddenPaths: b.forbiddenPaths,
+      dependsOn: b.dependsOn,
+      isSharedRules: b.isSharedRules,
+      body: b.body,
+    }
+    briefs.push({ ...parsedBrief, parentKey })
+  }
+
+  // Sort
+  briefs.sort((a, b) => {
+    if (a.number !== b.number) {
+      return a.number - b.number
+    }
+    if (a.letter === null && b.letter !== null) return -1
+    if (a.letter !== null && b.letter === null) return 1
+    if (a.letter !== null && b.letter !== null) {
+      const cmp = a.letter.localeCompare(b.letter)
+      if (cmp !== 0) return cmp
+    }
+    return a.slug.localeCompare(b.slug)
+  })
+
+  decisions.sort((a, b) => a.number - b.number)
+  reports.sort((a, b) => a.briefKey.localeCompare(b.briefKey))
+  documents.sort((a, b) => a.path.localeCompare(b.path))
+
+  const goal = extractManifestGoal(manifest) ?? planGoal
+  const issueKey =
+    extractManifestIssue(manifest) ??
+    (plan ? extractTitleIssueKey(plan.title) : null)
+
+  return {
+    plan,
+    goal,
+    issueKey,
+    briefs,
+    notes,
+    decisions,
+    reports,
+    documents,
+    skippedTools,
+    manifest,
+    problems,
+  }
+}
+
+/** The folder name for an import whose files were passed without one: a slug of the plan's heading. */
+export function planFolderName(files: readonly FolderFile[]): string {
+  const plan = files.find((file) => file.path === 'plan.md')
+  const heading = plan?.content.match(/^#\s+(.+)$/m)?.[1] ?? ''
+  const slug = heading
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, 60)
+    .replace(/-+$/, '')
+  return slug || 'import'
+}
+
+/** The summary printed by the CLI and returned by the MCP tool (runtime-text.md section 7). */
+export function formatPlanImportSummary(
+  folder: string,
+  items: readonly { path: string; action: string; reason?: string; decisionNumber?: number }[],
+  problems: readonly { path: string; message: string }[] = [],
+  documentResult?: {
+    documents: {
+      created: number
+      updated: number
+      unchanged: number
+      notUploaded: readonly { path: string; reason: string }[]
+    }
+    skippedTools: number
+  }
+): string {
+  const count = (action: string) =>
+    items.filter((item) => item.action === action).length
+  const lines = [
+    `Imported ${folder}: ${count('created')} created, ${count('updated')} updated, ${count('unchanged')} unchanged, ${count('staged')} staged, ${count('conflict')} conflicts.`,
+  ]
+  if (documentResult) {
+    const { documents, skippedTools } = documentResult
+    lines.push(
+      `Documents: ${documents.created} new, ${documents.updated} updated, ${documents.unchanged} unchanged.`
+    )
+    lines.push(`Skipped: ${skippedTools} files under tools/.`)
+    for (const entry of documents.notUploaded)
+      lines.push(`Not uploaded: ${entry.path}. ${entry.reason}`)
+  }
+  for (const item of items) {
+    if (item.action === 'conflict') {
+      lines.push(`conflict: ${item.path}: ${item.reason ?? ''}`)
+    }
+  }
+  for (const item of items) {
+    if (item.action === 'staged') {
+      lines.push(`staged: ${item.path}: ${item.reason ?? ''}`)
+    }
+  }
+  for (const item of items) {
+    if (item.decisionNumber !== undefined) {
+      lines.push(`Decision #${String(item.decisionNumber).padStart(4, '0')} · ${item.path}`)
+    }
+  }
+  for (const problem of problems) {
+    lines.push(`problem: ${problem.path}: ${problem.message}`)
+  }
+  return lines.join('\n')
+}

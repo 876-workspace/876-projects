@@ -1,0 +1,704 @@
+import {
+  toDelegationStatus,
+  type DelegationStatus,
+} from '@876/projects/contracts'
+import { Prisma } from '../../db/generated/prisma/client.js'
+import { getError } from '../../http/errors.js'
+import { generateId } from '../../platform/ids.js'
+import {
+  checkModelPolicy,
+  DELEGATION_RULE_KEYS,
+  delegationRulesFromPreferences,
+} from '@876/projects/delegation-policy'
+import { formatModelSelector, type BriefSize } from '@876/projects/preferences'
+import type { DataLevel } from '@876/projects/contracts'
+import {
+  attributeExecutionRuntime,
+  resolveCatalogModel,
+} from '../ai-catalog/index.js'
+import { resolveForProject } from '../preferences/index.js'
+import {
+  briefKindForRole,
+  isBriefClosedForAttempts,
+  resolveLatestBriefAttemptId,
+  roleForBriefKind,
+} from './brief-attempts.js'
+import {
+  mapBriefPlacementTxError,
+  resolveDelegationDepth,
+  validateBriefPlacement,
+} from './delivery.execution-service.js'
+import { isTerminalRunStatus } from './delivery.lifecycle.js'
+import { OpenChildLimitReachedError } from './delivery.delegation-errors.js'
+import type { RunRow } from './delivery.serializers.js'
+import * as repository from './delivery.repository.js'
+import { budgetStatus } from './delivery.usage.js'
+import { checkDelegation } from './delivery.execution-policy-service.js'
+import { advanceForDeliverySafely, resolveIssue } from '../issues/index.js'
+import type {
+  CreateDelegationBody,
+  ListDelegationsQuery,
+} from './delivery.schemas.js'
+import {
+  assertRunMutable,
+  resolveEnabledTenant,
+  resolveRun,
+  type ServiceResult,
+} from './delivery.service.js'
+import {
+  cascadeBriefExecutionBoundSafely,
+  findOpenDecisionBlockersForBrief,
+  formatOpenDecisionBlockerList,
+} from './delivery.status-cascade.js'
+
+function now(): bigint {
+  return BigInt(Math.floor(Date.now() / 1000))
+}
+
+/**
+ * PROJ-220: names the closed Run and the way out, instead of the generic
+ * "This run is closed" that left callers guessing which Run it meant.
+ */
+export function closedDelegationRunError(
+  run: { id: string; status: string; number?: number; title?: string },
+  callerRunId: string | null | undefined
+) {
+  if (assertRunMutable(run) === null) return null
+  const label = run.number !== undefined ? `Run ${run.number}` : `Run ${run.id}`
+  const next =
+    callerRunId && callerRunId !== run.id
+      ? `Delegate on your current Run (${callerRunId}) or pass --issue to start work on an open Issue.`
+      : 'Pass --issue to delegate onto an open Issue, or start a new Run.'
+  return getError('projects/run-immutable', {
+    message: `${label} (${run.id}, ${run.status}) is closed and can no longer be changed. ${next}`,
+  })
+}
+
+export interface DelegationCallerPrincipal {
+  executionId: string
+  runId: string
+  role: 'worker' | 'orchestrator'
+}
+
+export function defaultBriefTitleFromTask(task: string): string {
+  const singleLine = task.trim().replace(/\s+/g, ' ')
+  return singleLine.slice(0, 80).trim() || 'Delegated task'
+}
+
+const TASK_ISSUE_REF = /\b[A-Za-z][A-Za-z0-9]{1,9}-\d+\b/
+
+/** The first Issue identifier a task names, uppercased, or null. */
+export function issueRefInTask(task: string): string | null {
+  return task.match(TASK_ISSUE_REF)?.[0]?.toUpperCase() ?? null
+}
+
+/**
+ * A worker title is never prompt text: the named Issue's title when there is
+ * one, else a short first sentence with parentheticals dropped.
+ */
+export function deriveTaskBriefTitle(
+  task: string,
+  issueTitle?: string | null
+): string {
+  const fromIssue = issueTitle?.trim().replace(/\s+/g, ' ')
+  if (fromIssue) return fromIssue.slice(0, 120)
+  const cleaned = firstSentenceOfTask(task)
+    .replace(/\([^)]*\)?/g, ' ')
+    .replace(/\s+([.!?,;:])/g, '$1')
+    .replace(/[.!?:;,]+$/, '')
+    .replace(/\s+/g, ' ')
+    .trim()
+  if (!cleaned) return 'Delegated task'
+  if (cleaned.length <= 80) return cleaned
+  const cut = cleaned.slice(0, 80)
+  const space = cut.lastIndexOf(' ')
+  return (space > 40 ? cut.slice(0, space) : cut).trim()
+}
+
+export function firstSentenceOfTask(task: string): string {
+  const normalized = task.trim().replace(/\s+/g, ' ')
+  const match = normalized.match(/^(.+?[.!?])(?:\s|$)/)
+  const sentence = match ? match[1]! : normalized
+  return sentence.slice(0, 500).trim()
+}
+
+export function buildDelegationBriefKey(
+  title: string,
+  briefId: string
+): string {
+  const baseSlug = title
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, 48)
+    .replace(/-+$/g, '')
+  const suffix = briefId
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '')
+    .slice(-10)
+  return `${baseSlug || 'delegation'}-${suffix || 'brief'}`
+}
+
+function isSourceRefConflict(error: unknown): boolean {
+  return (
+    error instanceof Prisma.PrismaClientKnownRequestError &&
+    error.code === 'P2002'
+  )
+}
+
+function toStatusFromSnapshot(
+  snapshot: repository.DelegationSnapshotRow
+): DelegationStatus {
+  return toDelegationStatus(
+    {
+      ...snapshot,
+      briefRevisionId: snapshot.briefRevisionId ?? null,
+      briefRevision: snapshot.briefRevision?.revision ?? null,
+    },
+    snapshot.runtimeBinding,
+    snapshot.reports,
+    snapshot.pendingAccessRequests
+  )
+}
+
+export async function createDelegation(
+  organizationId: string,
+  body: CreateDelegationBody & { allowOpenDecisions?: boolean },
+  callerPrincipal?: DelegationCallerPrincipal | null
+): Promise<ServiceResult<DelegationStatus>> {
+  if (
+    callerPrincipal &&
+    callerPrincipal.executionId !== body.parentExecutionId
+  ) {
+    return { data: null, error: getError('projects/forbidden') }
+  }
+
+  const tenantResolution = await resolveEnabledTenant(organizationId)
+  if (tenantResolution.error !== null) {
+    return { data: null, error: tenantResolution.error }
+  }
+  const tenantId = tenantResolution.data.id
+
+  const parent = await repository.retrieveExecution(
+    tenantId,
+    body.parentExecutionId
+  )
+  if (!parent) {
+    return {
+      data: null,
+      error: getError('projects/execution-parent-not-found'),
+    }
+  }
+
+  const sourceRef = body.clientRequestId
+    ? `delegation:${parent.id}:${body.clientRequestId}`
+    : null
+  if (sourceRef) {
+    const existing = await repository.findDelegationSnapshotBySourceRef(
+      tenantId,
+      sourceRef
+    )
+    if (existing) {
+      if (existing.parentExecutionId !== parent.id) {
+        return {
+          data: null,
+          error: getError('projects/execution-source-conflict'),
+        }
+      }
+      return { data: toStatusFromSnapshot(existing), error: null }
+    }
+  }
+
+  const resolvedIssue = body.issue
+    ? await resolveIssue(tenantId, body.issue)
+    : null
+  if (body.issue && !resolvedIssue) {
+    return { data: null, error: getError('projects/issue-not-found') }
+  }
+
+  const timestamp = now()
+  let targetRun: RunRow
+  let briefId: string
+  let briefTitle: string
+  let briefKey: string | null = null
+  let briefSize: BriefSize | null = null
+  let briefStepId: string | null = null
+  let briefScopePaths: string[] = []
+  let briefDataLevel: DataLevel | null = null
+  let role: string
+  let continuationOfExecutionId: string | null = null
+  let newBrief:
+    | NonNullable<
+        Parameters<typeof repository.createManagedDelegation>[0]['newBrief']
+      >
+    | undefined
+  let updateBrief:
+    | NonNullable<
+        Parameters<typeof repository.createManagedDelegation>[0]['updateBrief']
+      >
+    | undefined
+  let placeBrief:
+    | NonNullable<
+        Parameters<typeof repository.createManagedDelegation>[0]['placeBrief']
+      >
+    | undefined
+
+  if (body.briefId) {
+    const brief = await repository.retrieveBrief(tenantId, body.briefId)
+    if (!brief) {
+      return { data: null, error: getError('projects/brief-not-found') }
+    }
+    if (isBriefClosedForAttempts(brief)) {
+      return {
+        data: null,
+        error: getError('projects/brief-closed', {
+          params: { briefKey: brief.key, status: brief.status },
+        }),
+      }
+    }
+
+    // The attempt runs in the requested Run, else the Brief's own (or the
+    // parent's when retrying a phase Brief whose previous Run closed), else
+    // the parent's. Moving happens inside the attempt transaction.
+    if (body.runId) {
+      const run = await resolveRun(tenantId, body.runId)
+      if (run.error !== null) return run
+      targetRun = run.data
+    } else if (brief.runId) {
+      const run = await resolveRun(tenantId, brief.runId)
+      if (run.error !== null) return run
+      if (
+        brief.phaseId &&
+        assertRunMutable(run.data) !== null &&
+        parent.runId !== brief.runId
+      ) {
+        const parentRun = await resolveRun(tenantId, parent.runId)
+        if (parentRun.error !== null) return parentRun
+        targetRun = parentRun.data
+      } else {
+        targetRun = run.data
+      }
+    } else {
+      const run = await resolveRun(tenantId, parent.runId)
+      if (run.error !== null) return run
+      targetRun = run.data
+    }
+
+    const immutable = closedDelegationRunError(targetRun, parent.runId)
+    if (immutable !== null) return { data: null, error: immutable }
+
+    const placementError = await validateBriefPlacement(
+      tenantId,
+      brief,
+      targetRun
+    )
+    if (placementError !== null) return { data: null, error: placementError }
+
+    const movingBrief = brief.runId !== targetRun.id
+    const targetBriefStepId = movingBrief ? null : brief.stepId
+
+    if (body.allowOpenDecisions !== true) {
+      const blockers = await findOpenDecisionBlockersForBrief(tenantId, {
+        id: brief.id,
+        runId: targetRun.id,
+        phaseId: brief.phaseId ?? null,
+        stepId: targetBriefStepId,
+      })
+      if (blockers.length > 0) {
+        return {
+          data: null,
+          error: getError('projects/brief-blocked-by-decision', {
+            params: {
+              briefKey: brief.key,
+              decisions: formatOpenDecisionBlockerList(blockers),
+            },
+            details: {
+              briefId: brief.id,
+              briefKey: brief.key,
+              blockers,
+            },
+          }),
+        }
+      }
+    }
+
+    const priorAttempts = await repository.listBriefExecutions(
+      tenantId,
+      brief.id
+    )
+    continuationOfExecutionId = resolveLatestBriefAttemptId(priorAttempts)
+    briefId = brief.id
+    briefTitle = brief.title
+    briefKey = brief.key
+    briefSize = (brief.size as BriefSize | null) ?? null
+    briefStepId = targetBriefStepId
+    briefScopePaths = brief.scopePaths
+    briefDataLevel = (brief.dataLevel as DataLevel | null) ?? null
+    role = body.role ?? roleForBriefKind(brief.kind)
+
+    if (movingBrief) {
+      placeBrief = { briefId: brief.id, updatedAt: timestamp }
+    }
+    if (brief.status === 'draft' || brief.issuedAt === null) {
+      updateBrief = {
+        id: brief.id,
+        status: brief.status === 'draft' ? 'ready' : brief.status,
+        issuedAt:
+          brief.issuedAt !== null ? BigInt(brief.issuedAt) : timestamp,
+        updatedAt: timestamp,
+      }
+    }
+  } else {
+    const taskText = body.task?.trim()
+    if (!taskText) {
+      return {
+        data: null,
+        error: getError('projects/invalid-request', {
+          param: 'task',
+          description: 'Provide task or briefId when creating a delegation.',
+        }),
+      }
+    }
+
+    if (body.runId) {
+      const run = await resolveRun(tenantId, body.runId)
+      if (run.error !== null) return run
+      targetRun = run.data
+    } else if (resolvedIssue) {
+      const issueRuns = await repository.listRunsByIssue(
+        tenantId,
+        resolvedIssue.id
+      )
+      const openRun = issueRuns.find(
+        (candidate) => !isTerminalRunStatus(candidate.status)
+      )
+      if (openRun) {
+        targetRun = openRun
+      } else {
+        const run = await resolveRun(tenantId, parent.runId)
+        if (run.error !== null) return run
+        targetRun = run.data
+      }
+    } else {
+      const run = await resolveRun(tenantId, parent.runId)
+      if (run.error !== null) return run
+      targetRun = run.data
+    }
+
+    const immutable = closedDelegationRunError(targetRun, parent.runId)
+    if (immutable !== null) return { data: null, error: immutable }
+
+    briefId = generateId('brief')
+    let titleIssue = resolvedIssue
+    if (!body.title?.trim() && !titleIssue) {
+      const ref = issueRefInTask(taskText)
+      titleIssue = ref ? await resolveIssue(tenantId, ref) : null
+    }
+    briefTitle =
+      body.title?.trim() || deriveTaskBriefTitle(taskText, titleIssue?.title)
+    role = body.role ?? 'implementer'
+    briefScopePaths = body.scopePaths ?? []
+    briefDataLevel = body.dataLevel ?? null
+    newBrief = {
+      id: briefId,
+      key: buildDelegationBriefKey(briefTitle, briefId),
+      kind: briefKindForRole(role),
+      title: briefTitle,
+      bodyMarkdown: taskText,
+      objective: firstSentenceOfTask(taskText),
+      scopePaths: body.scopePaths ?? [],
+      forbiddenPaths: body.forbiddenPaths ?? [],
+      dataLevel: briefDataLevel,
+      authorExecutionId: parent.id,
+      issuedAt: timestamp,
+      createdAt: timestamp,
+      updatedAt: timestamp,
+      eventId: generateId('deliveryEvent'),
+    }
+  }
+
+  const executionId = generateId('execution')
+  const ancestry = await resolveDelegationDepth(
+    tenantId,
+    targetRun.id,
+    executionId,
+    parent.id
+  )
+  if ('error' in ancestry) return { data: null, error: ancestry.error }
+  const rules = delegationRulesFromPreferences(
+    await resolveForProject(
+      organizationId,
+      targetRun.projectId,
+      DELEGATION_RULE_KEYS
+    )
+  )
+  if (
+    ancestry.depth > Math.min(targetRun.delegationMaxDepth ?? 2, rules.maxDepth)
+  ) {
+    return { data: null, error: getError('projects/execution-max-depth') }
+  }
+  if (
+    (await repository.countOpenChildren(tenantId, parent.id)) >=
+    rules.maxConcurrentWorkers
+  ) {
+    return {
+      data: null,
+      error: getError('projects/delegation-limit-reached', {
+        params: { limit: `${rules.maxConcurrentWorkers} workers at once` },
+      }),
+    }
+  }
+
+  try {
+    const status = await budgetStatus(
+      organizationId,
+      tenantId,
+      targetRun.projectId
+    )
+    if (
+      status &&
+      status.budget.mode === 'block-delegation' &&
+      status.spent.gte(status.budget.amount)
+    ) {
+      return {
+        data: null,
+        error: getError('projects/usage-budget-exceeded', {
+          params: {
+            scope: status.scope,
+            period: status.month,
+            spent: status.spent.toFixed(2),
+            amount: String(status.budget.amount),
+            currency: status.budget.currency,
+          },
+        }),
+      }
+    }
+  } catch {
+    // Fail open: a budget lookup failure never blocks a delegation.
+  }
+
+  const requestedHarness = body.target?.harness ?? null
+  const requestedModel = body.target?.model ?? null
+  // Without a model the route is chosen on the daemon, which checks every rule
+  // (including model families from the catalog) against the profile it picks.
+  if (requestedModel) {
+    const catalog = await resolveCatalogModel({
+      tenantId,
+      rawModelIdentifier: requestedModel,
+      harnessKey: requestedHarness,
+      recordObservation: false,
+    })
+    const verdict = checkModelPolicy(
+      {
+        harnessKey: requestedHarness,
+        modelKey: catalog.canonicalModelKey,
+        rawModel: requestedModel,
+        modelFamily: catalog.modelFamily,
+      },
+      rules,
+      briefSize
+    )
+    if (!verdict.ok) {
+      const model = requestedModel ?? requestedHarness ?? ''
+      return {
+        data: null,
+        error:
+          verdict.code === 'brief-too-large'
+            ? getError('projects/brief-size-exceeds-route', {
+                params: {
+                  briefKey: briefKey ?? '',
+                  size: briefSize ?? '',
+                  model,
+                  maxSize: verdict.maxSize,
+                },
+              })
+            : getError('projects/model-not-allowed', {
+                params: {
+                  model,
+                  allowed: rules.allowed.length
+                    ? rules.allowed.map(formatModelSelector).join(', ')
+                    : 'all except denied',
+                },
+              }),
+      }
+    }
+  }
+  // Execution rules decide before the Brief is released: a refused worker route
+  // never reaches the Brief, the Run or the worker.
+  const policy = await checkDelegation(organizationId, {
+    run: {
+      id: targetRun.id,
+      projectId: targetRun.projectId,
+      issueId: resolvedIssue?.id ?? targetRun.issueId,
+    },
+    brief: {
+      id: body.briefId ?? null,
+      scopePaths: briefScopePaths,
+      dataLevel: briefDataLevel,
+    },
+    target: { harness: requestedHarness, model: requestedModel },
+  })
+  if (policy.error !== null) return { data: null, error: policy.error }
+  const requestedEffort = body.target?.effort ?? null
+  const requestedProfile = body.target?.profile ?? null
+
+  const attribution = await attributeExecutionRuntime(tenantId, {
+    harnessKey: requestedHarness,
+    harnessVersion: null,
+    routeKey: null,
+    rawProfile: requestedProfile,
+    modelKey: null,
+    rawModelIdentifier: requestedModel,
+    reasoningEffort: null,
+    rawReasoningEffort: requestedEffort,
+    modelProviderKey: null,
+    gatewayProviderKey: null,
+  })
+
+  const bindingMetadata: Prisma.InputJsonObject | null =
+    requestedProfile || (body.after && body.after.length > 0)
+      ? {
+          ...(requestedProfile ? { profile: requestedProfile } : {}),
+          ...(body.after && body.after.length > 0 ? { after: body.after } : {}),
+        }
+      : null
+
+  let snapshot: repository.DelegationSnapshotRow | null
+  try {
+    snapshot = await repository.createManagedDelegation({
+      tenantId,
+      runId: targetRun.id,
+      ...(newBrief ? { newBrief } : {}),
+      ...(updateBrief ? { updateBrief } : {}),
+      ...(placeBrief ? { placeBrief } : {}),
+      maxOpenChildren: rules.maxConcurrentWorkers,
+      execution: {
+        id: executionId,
+        assignedIssueId: resolvedIssue?.id ?? targetRun.issueId,
+        stepId: briefStepId,
+        briefId,
+        parentExecutionId: parent.id,
+        delegationDepth: ancestry.depth,
+        sourceRef,
+        sessionTitle: briefTitle,
+        continuationOfExecutionId,
+        continuationNote: body.continuationNote ?? null,
+        role,
+        harnessKey: attribution.harnessKey ?? requestedHarness,
+        rawProfile: requestedProfile,
+        modelKey: attribution.modelKey,
+        rawModelIdentifier: requestedModel,
+        reasoningEffort: attribution.reasoningEffort,
+        rawReasoningEffort: requestedEffort,
+        reasoningCanonical: attribution.reasoningCanonical,
+        canonicalModelKey: attribution.canonicalModelKey,
+        modelFamily: attribution.modelFamily,
+        modelDeveloperOrgKey: attribution.modelDeveloperOrgKey,
+        harnessOrgKey: attribution.harnessOrgKey,
+        controllerHarnessKey: attribution.controllerHarnessKey,
+        runtimeConfiguration: attribution.runtimeConfiguration,
+        createdAt: timestamp,
+        updatedAt: timestamp,
+      },
+      launchProvenance: {
+        launchSource: 'delegation',
+        requestedHarness,
+        resolvedHarness: attribution.harnessKey,
+        requestedModel,
+        resolvedModel: attribution.modelKey,
+        requestedEffort,
+        resolvedEffort: attribution.reasoningCanonical ?? null,
+        requestedAccess: null,
+        resolvedAccess: null,
+      },
+      runtimeBinding: {
+        provider: '876-daemon',
+        authority: 'projects',
+        runtimeStatus: 'pending',
+        harness: requestedHarness,
+        model: requestedModel,
+        reasoningEffort: requestedEffort,
+        metadata: bindingMetadata,
+        runtimeUpdatedAt: timestamp,
+      },
+      eventId: generateId('deliveryEvent'),
+    })
+  } catch (error) {
+    const placementTxError = mapBriefPlacementTxError(error)
+    if (placementTxError !== null) {
+      return { data: null, error: placementTxError }
+    }
+    if (error instanceof OpenChildLimitReachedError) {
+      return {
+        data: null,
+        error: getError('projects/delegation-limit-reached', {
+          params: { limit: `${rules.maxConcurrentWorkers} workers at once` },
+        }),
+      }
+    }
+    if (sourceRef && isSourceRefConflict(error)) {
+      const existing = await repository.findDelegationSnapshotBySourceRef(
+        tenantId,
+        sourceRef
+      )
+      if (existing && existing.parentExecutionId === parent.id) {
+        return { data: toStatusFromSnapshot(existing), error: null }
+      }
+      return {
+        data: null,
+        error: getError('projects/execution-source-conflict'),
+      }
+    }
+    throw error
+  }
+
+  if (!snapshot) {
+    return { data: null, error: getError('projects/run-immutable') }
+  }
+
+  await cascadeBriefExecutionBoundSafely(tenantId, targetRun.id, executionId, {
+    organizationId,
+  })
+
+  // A started worker moves its unstarted Issues to In progress (forward only).
+  await advanceForDeliverySafely(
+    organizationId,
+    [targetRun.issueId, resolvedIssue?.id ?? targetRun.issueId],
+    'in-progress',
+    { type: 'agent', id: parent.id }
+  )
+
+  return { data: toStatusFromSnapshot(snapshot), error: null }
+}
+
+export async function listDelegations(
+  organizationId: string,
+  parentExecutionId: string,
+  query: ListDelegationsQuery = {},
+  callerPrincipal?: DelegationCallerPrincipal | null
+): Promise<ServiceResult<DelegationStatus[]>> {
+  if (callerPrincipal && callerPrincipal.executionId !== parentExecutionId) {
+    return { data: null, error: getError('projects/forbidden') }
+  }
+
+  const tenantResolution = await resolveEnabledTenant(organizationId)
+  if (tenantResolution.error !== null) {
+    return { data: null, error: tenantResolution.error }
+  }
+  const tenantId = tenantResolution.data.id
+
+  const parent = await repository.retrieveExecution(tenantId, parentExecutionId)
+  if (!parent) {
+    return { data: null, error: getError('projects/execution-not-found') }
+  }
+
+  const rows = await repository.listDelegationSnapshotsByParent(
+    tenantId,
+    parent.id,
+    query.taskId
+  )
+  return {
+    data: rows.map(toStatusFromSnapshot),
+    error: null,
+  }
+}

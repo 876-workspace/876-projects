@@ -1,0 +1,115 @@
+// @schema-check-ignore tenant-unique: Guidance is a platform catalogue; organization_id is NULL for system guidance, so a (tenant, id) key cannot exist for every row.
+model GuidanceArtifact {
+  id                 String             @id
+  slug               String
+  name               String
+  description        String
+  kind               String
+  ownerType          String             @default("system") @map("owner_type")
+  ownerId            String?            @map("owner_id")
+  scopeType          String             @default("system") @map("scope_type")
+  scopeId            String?            @map("scope_id")
+  organizationId     String?            @map("organization_id")
+  scopeKey           String             @map("scope_key")
+  locked             Boolean            @default(false)
+  sourceMode         String             @default("projects") @map("source_mode")
+  sourceRepositoryId String?            @map("source_repository_id")
+  sourcePath         String?            @map("source_path")
+  sourceRevision     String?            @map("source_revision")
+  sourceChecksum     String?            @map("source_checksum")
+  sourceSyncedAt     BigInt?            @map("source_synced_at")
+  protected          Boolean            @default(false)
+  status             String             @default("draft")
+  managedBy          String             @default("seed") @map("managed_by")
+  stableRevisionId   String?            @map("stable_revision_id")
+  canaryRevisionId   String?            @map("canary_revision_id")
+  createdAt          BigInt             @map("created_at")
+  updatedAt          BigInt             @map("updated_at")
+  revisions          GuidanceRevision[]
+  audits             GuidanceAudit[]
+
+  @@unique([scopeKey, slug])
+  @@index([organizationId, slug])
+  @@map("guidance_artifacts")
+}
+
+// @schema-check-ignore tenant-column: Revisions of platform guidance have no organization; the parent Artifact carries it when the guidance is organization-owned.
+model GuidanceRevision {
+  id              String           @id
+  guidanceId      String           @map("guidance_id")
+  revision        Int
+  bodyMarkdown    String           @map("body_markdown")
+  card            Json
+  applicability   Json
+  enforcement     String
+  checksum        String
+  source          String
+  changeSummary   String           @map("change_summary")
+  createdByUserId String?          @map("created_by_user_id")
+  createdAt       BigInt           @map("created_at")
+  // @schema-check-ignore cross-tenant-fk: the parent may be a platform row without an organization.
+  artifact        GuidanceArtifact @relation(fields: [guidanceId], references: [id])
+
+  @@unique([guidanceId, revision])
+  @@map("guidance_revisions")
+}
+
+// @schema-check-ignore tenant-column: Audit rows of platform guidance have no organization; the parent Artifact carries it when the guidance is organization-owned.
+model GuidanceAudit {
+  id           String           @id
+  guidanceId   String           @map("guidance_id")
+  revisionId   String?          @map("revision_id")
+  action       String
+  actorId      String           @map("actor_id")
+  serviceAppId String?          @map("service_app_id")
+  // Verified human operator behind the calling service; null for service-only actions.
+  operatorId   String?          @map("operator_id")
+  operatorName String?          @map("operator_name")
+  createdAt    BigInt           @map("created_at")
+  // @schema-check-ignore cross-tenant-fk: the parent may be a platform row without an organization.
+  artifact     GuidanceArtifact @relation(fields: [guidanceId], references: [id])
+
+  @@index([guidanceId, createdAt])
+  @@map("guidance_audits")
+}
+
+/// Monotonic publication counter per publication scope ("system" or "organization:<id>").
+model GuidanceVersion {
+  scopeKey  String @id @map("scope_key")
+  version   Int    @default(0)
+  updatedAt BigInt @map("updated_at")
+
+  @@map("guidance_versions")
+}
+
+model GuidanceExposure {
+  id          String  @id
+  executionId String  @map("execution_id")
+  revisionId  String  @map("revision_id")
+  event       String
+  boundary    String
+  harnessKey  String? @map("harness_key")
+  createdAt   BigInt  @map("created_at")
+
+  @@unique([executionId, revisionId, event, boundary])
+  @@index([createdAt, harnessKey, event])
+  @@map("guidance_exposures")
+}
+
+model GuidanceDeliveryClaim {
+  executionId String @map("execution_id")
+  cardDigest  String @map("card_digest")
+  createdAt   BigInt @map("created_at")
+
+  @@id([executionId, cardDigest])
+  @@map("guidance_delivery_claims")
+}
+
+model GuidanceSessionIssue {
+  sessionId String @map("session_id")
+  issueId   String @map("issue_id")
+  createdAt BigInt @map("created_at")
+
+  @@id([sessionId, issueId])
+  @@map("guidance_session_issues")
+}

@@ -1,0 +1,1771 @@
+import { chmodSync } from 'node:fs'
+import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+
+import type { AgentSession } from '@876/projects'
+import { createDaemonClient, daemonPaths } from '@876/projects/agent-daemon'
+
+import type { HostEnvironment } from '../env.js'
+import type { DaemonApi } from './api.js'
+import {
+  buildWorkerPreamble,
+  clearLiveCaptureCache,
+  startDelegation,
+  type DelegationApi,
+} from './delegations.js'
+import type { Engine } from './engine.js'
+import {
+  runDaemon,
+  type RunDaemonOptions,
+  type RunningDaemon,
+} from './index.js'
+import { writeProfilesConfig } from './profiles.js'
+import { startT3Delegation } from './runtimes/t3.js'
+import { UsageLedger } from './usage-ledger.js'
+import { ProbeBudget, localProbeLock } from './usage-probe.js'
+
+vi.mock('./runtimes/t3.js', async (importActual) => ({
+  ...(await importActual<typeof import('./runtimes/t3.js')>()),
+  startT3Delegation: vi.fn(),
+}))
+
+const TIMING = {
+  pollMs: 40,
+  scanMs: 200,
+  heartbeatMs: 60_000,
+  admissionMs: 100,
+  startupWindowMs: 60_000,
+  startupPollMs: 60_000,
+  reportWaitMs: 100,
+  reportPollMs: 20,
+  killGraceMs: 200,
+}
+
+const PROBES = {
+  probeVersion: async () => '1.0.0',
+  probeMcp: async () => null,
+  listModels: async () => ['gpt-5.4', 'gpt-5.1'],
+}
+
+type DeliveredOp = { kind: string; body: Record<string, unknown> }
+function makeDaemonApi(target: DeliveredOp[]): DaemonApi {
+  return {
+    session: async () =>
+      ({
+        processStatus: 'connected',
+        endedAt: null,
+        state: 'active',
+        children: [],
+        currentTask: null,
+        note: null,
+        lastActivityAt: null,
+      }) as unknown as AgentSession,
+    reports: async () => [],
+    briefScope: async () => ({ scopePaths: ['src'], forbiddenPaths: [] }),
+    deliver: async (op) => {
+      target.push({ kind: op.kind, body: op.body as Record<string, unknown> })
+      return { ok: true as const }
+    },
+  }
+}
+
+const ok = <T>(data: T) => ({ data, error: null })
+
+type StoredExecution = {
+  id: string
+  runId: string
+  briefId: string
+  parentExecutionId: string
+  role: string
+  taskId?: string
+  assignedIssueId?: string
+  rawProfile?: string | null
+  harnessKey?: string | null
+  rawModelIdentifier?: string | null
+  continuationNote?: string | null
+  /** What `eight76 delegate --after` recorded when the delegation was created. */
+  after?: string[]
+}
+
+/** A Projects API double that records writes; cast once at this boundary. */
+function fakeApi(
+  executions: StoredExecution[],
+  preferences: { key: string; value: unknown }[] | Error = [],
+  briefObjective = 'Complete the task',
+  userId: string | null = null,
+  policyRetrieve?: () => Promise<
+    | { data: { liveCapture: string }; error: null }
+    | { data: null; error: { message: string } }
+  >,
+  /** Which candidate keys the execution rules refuse; everything else is allowed. */
+  refusedByRules: string[] = []
+) {
+  const store = new Map(
+    executions.map((execution) => [execution.id, execution])
+  )
+  const routeHealth: Record<string, unknown>[] = []
+  const upserts: Record<string, unknown>[] = []
+  const created: Record<string, unknown>[] = []
+  const runtimeUpdates: { id: string; body: Record<string, unknown> }[] = []
+  const preferenceQueries: { keys?: string[] }[] = []
+  const eligibilityCalls: {
+    id: string
+    candidates: {
+      key: string
+      harness: string
+      model: string | null
+      accountRef: string | null
+    }[]
+  }[] = []
+  const now = () => Math.floor(Date.now() / 1000)
+  const api = {
+    baseUrl: 'https://projects.example.test',
+    organizationId: 'org_test',
+    userId,
+    projects: {
+      delivery: {
+        executions: {
+          retrieve: async (_org: string, id: string) => {
+            const execution = store.get(id)
+            return execution
+              ? ok({
+                  rawModelIdentifier: null,
+                  rawReasoningEffort: null,
+                  harnessKey: null,
+                  ...execution,
+                })
+              : { data: null, error: { message: 'not found' } }
+          },
+          policyEligibility: async (
+            _org: string,
+            id: string,
+            body: (typeof eligibilityCalls)[number]
+          ) => {
+            eligibilityCalls.push({ id, candidates: body.candidates })
+            return ok({
+              object: 'projects.execution-policy-eligibility',
+              executionId: id,
+              results: body.candidates.map((candidate) =>
+                refusedByRules.includes(candidate.key)
+                  ? {
+                      key: candidate.key,
+                      eligible: false,
+                      reviewers: [],
+                      violations: [
+                        {
+                          ruleIndex: 0,
+                          requirement: 'provider-not-allowed',
+                          detail: 'provider deepseek is not allowed',
+                          reason:
+                            'Restricted code stays with frontier providers.',
+                        },
+                      ],
+                    }
+                  : {
+                      key: candidate.key,
+                      eligible: true,
+                      violations: [],
+                      reviewers: [],
+                    }
+              ),
+            })
+          },
+        },
+        runs: {
+          retrieve: async () => ok({ id: 'run_test', projectId: 'prj_test' }),
+        },
+        policy: {
+          retrieve:
+            policyRetrieve ??
+            (async () => ok({ liveCapture: 'tool-metadata' })),
+        },
+        briefs: {
+          retrieve: async () =>
+            ok({
+              id: 'brf_42',
+              key: 'PRJ-42',
+              title: 'Test Brief',
+              objective: briefObjective,
+              bodyMarkdown: 'Detailed brief instructions for offline/no-MCP workers.',
+              scopePaths: ['src/'],
+              forbiddenPaths: [],
+            }),
+        },
+        delegation: {
+          runtimeUpdate: async (
+            _org: string,
+            id: string,
+            body: Record<string, unknown>
+          ) => {
+            runtimeUpdates.push({ id, body })
+            return ok({ updated: true })
+          },
+        },
+        fleet: {
+          retrieve: async () =>
+            ok({
+              suspendedRoutes: routeHealth.filter(
+                (r) => r.resetAt === null || (r.resetAt as number) > now()
+              ),
+            }),
+        },
+        routeHealth: {
+          upsert: async (_org: string, body: Record<string, unknown>) => {
+            upserts.push(body)
+            routeHealth.push(body)
+            return ok(body)
+          },
+        },
+        delegations: {
+          list: async (
+            _org: string,
+            _parent: string,
+            query: { taskId?: string }
+          ) =>
+            ok({
+              data: [...store.values()]
+                .filter((execution) => execution.id === query.taskId)
+                .map((execution) => ({
+                  executionId: execution.id,
+                  ...(execution.after ? { after: execution.after } : {}),
+                })),
+            }),
+          create: async (_org: string, body: Record<string, unknown>) => {
+            created.push(body)
+            const id = `exec_fallback_${created.length}`
+            store.set(id, {
+              id,
+              runId: 'run_test',
+              role: 'implementer',
+              ...body,
+            } as StoredExecution)
+            return ok({ executionId: id })
+          },
+        },
+      },
+      preferences: {
+        list: async (_org: string, query: { keys?: string[] }) => {
+          preferenceQueries.push(query)
+          return preferences instanceof Error
+            ? { data: null, error: { message: preferences.message } }
+            : ok(preferences)
+        },
+      },
+      agentConfiguration: {
+        routing: async () =>
+          ok({
+            policy: { profilesByRole: { implementer: ['fast', 'slow'] } },
+          }),
+      },
+    },
+    launch: {
+      issueDelegationToken: async () =>
+        ok({ id: 'tok_1', token: 'secret-token', expiresAt: now() + 7200 }),
+      refreshDelegationToken: async () => ok({ expiresAt: now() + 7200 }),
+      revokeDelegationToken: vi.fn(async () => ok(true)),
+      revokeObserverCredential: async () => ok(true),
+      registerObserver: async () => ok({ id: 'obs_1' }),
+      mintObserverCredential: async () =>
+        ok({ id: 'cred_1', token: 'otlp', expiresAt: now() + 7200 }),
+      runtimeOtlpEndpoint: () => 'http://localhost/otlp',
+    },
+  }
+  return {
+    api: api as unknown as DelegationApi,
+    launch: api.launch,
+    upserts,
+    created,
+    runtimeUpdates,
+    preferenceQueries,
+    eligibilityCalls,
+  }
+}
+
+const initial: StoredExecution = {
+  id: 'exec_initial',
+  runId: 'run_test',
+  briefId: 'brf_42',
+  parentExecutionId: 'exec_parent',
+  role: 'implementer',
+}
+
+describe('buildWorkerPreamble', () => {
+  const brief = {
+    key: 'PRJ-42',
+    title: 'Refactor parser',
+    id: 'brf_123',
+    objective: 'Improve parser performance by 20%',
+    scopePaths: ['src/parser.ts', 'src/lexer.ts'],
+    forbiddenPaths: ['src/legacy/**'],
+  }
+
+  it('matches guidance/runtime-text.md §2 without a continuation note', () => {
+    expect(buildWorkerPreamble({ brief, cwd: '/path/to/project' })).toBe(
+      'You are a delegated worker for 876 Projects on Brief PRJ-42 ("Refactor parser"), id brf_123.\n' +
+        'First call the 876-projects tool projects_context with brief "brf_123". It is your full assignment and records you on the Brief.\n' +
+        'Objective: Improve parser performance by 20%\n' +
+        'Scope: src/parser.ts, src/lexer.ts. Do not edit: src/legacy/**.\n' +
+        'Work in /path/to/project. Do not commit, push, switch branches, stash or reset. Run formatters and lint fixes only on files you changed.\n' +
+        "Keep your plan in your harness's native todo tool (TodoWrite, update_plan, update_steps, write_todos or todowrite) as you go; hooks sync it to 876.\n" +
+        'Before you stop for any reason, call the execution.report workflow (status final, or partial naming the blocker), then projects_session end.\n' +
+        'If 876 refuses a call or its tools are unavailable, do the work anyway, note the 876 problem in your report, and end your reply with a report: what changed, each check as command, result, and observed or not run, and what is left.'
+    )
+  })
+
+  it('adds the continuation line and fills empty fields', () => {
+    const text = buildWorkerPreamble({
+      brief: { ...brief, objective: null, scopePaths: [], forbiddenPaths: [] },
+      cwd: '/w',
+      continuationNote: 'fallback after quota on fast',
+    })
+    expect(text).toContain('Objective: as the Brief says')
+    expect(text).toContain(
+      'Scope: as the Brief says. Do not edit: nothing listed.'
+    )
+    expect(text).toContain(
+      'This continues earlier work on the same Brief: fallback after quota on fast Continue from the existing changes; do not start over.'
+    )
+  })
+
+  it('inserts the Codex goal line only for codex with goal allow and a non-empty objective', () => {
+    const withGoal = buildWorkerPreamble({
+      brief: { ...brief, objective: '  Improve \n  parser   performance  ' },
+      cwd: '/w',
+      harness: 'codex',
+      goal: 'allow',
+    })
+    expect(withGoal.split('\n')[0]).toBe(
+      'Before anything else, call create_goal with this objective: Improve parser performance'
+    )
+    expect(withGoal.split('\n')[1]).toBe(
+      'You are a delegated worker for 876 Projects on Brief PRJ-42 ("Refactor parser"), id brf_123.'
+    )
+
+    expect(
+      buildWorkerPreamble({
+        brief,
+        cwd: '/w',
+        harness: 'codex',
+        goal: 'ask',
+      })
+    ).not.toContain('call create_goal')
+
+    expect(
+      buildWorkerPreamble({
+        brief,
+        cwd: '/w',
+        harness: 'claude',
+        goal: 'allow',
+      })
+    ).not.toContain('call create_goal')
+
+    expect(
+      buildWorkerPreamble({
+        brief: { ...brief, objective: '   ' },
+        cwd: '/w',
+        harness: 'codex',
+        goal: 'allow',
+      })
+    ).not.toContain('call create_goal')
+  })
+})
+
+describe('managed delegations through the daemon', () => {
+  let home: string
+  let work: string
+  let env: Record<string, string>
+  let delivered: DeliveredOp[] = []
+  let daemons: RunningDaemon[] = []
+
+  beforeEach(async () => {
+    // Root detection must not depend on who runs the suite.
+    vi.spyOn(process, 'getuid').mockReturnValue(1000)
+    vi.clearAllMocks()
+    delivered = []
+    clearLiveCaptureCache()
+    home = await mkdtemp(join(tmpdir(), '876-delegation-home-'))
+    work = await mkdtemp(join(tmpdir(), '876-delegation-work-'))
+    const bin = join(work, 'bin')
+    await mkdir(bin)
+    // The fake codex hits its quota on gpt-5.4 and succeeds on any other model.
+    const harness = join(work, 'fake-harness.js')
+    await writeFile(
+      harness,
+      `const args = process.argv.slice(2)
+require('node:fs').writeFileSync(
+  ${JSON.stringify(join(work, 'launch.json'))},
+  JSON.stringify({ args, env: process.env })
+)
+if (args.includes('gpt-5.4')) {
+  console.error('RESOURCE_EXHAUSTED (429): Individual quota reached for model gpt-5.4. Resets in 160h28m')
+  process.exit(1)
+}
+console.log('ran ' + args.join(' '))
+`
+    )
+    const codex = join(bin, 'codex')
+    await writeFile(
+      codex,
+      `#!/bin/sh\nexec "${process.execPath}" "${harness}" "$@"\n`
+    )
+    chmodSync(codex, 0o755)
+    env = {
+      ...(process.env as Record<string, string>),
+      PATH: `${bin}:${process.env.PATH}`,
+      HOME: home,
+    }
+    await writeProfilesConfig({ homeDir: home } as HostEnvironment, {
+      profiles: {
+        fast: { harness: 'codex', model: 'gpt-5.4', account: 'codex-a' },
+        slow: { harness: 'codex', model: 'gpt-5.1', account: 'codex-b' },
+      },
+    })
+  })
+
+  afterEach(async () => {
+    if (daemons.length > 0) {
+      const client = createDaemonClient(daemonPaths(home, env).socket)
+      const deadline = Date.now() + 3_000
+      while (Date.now() < deadline) {
+        const status = await client.call('status', {}).catch(() => null)
+        if (!status || status.processes.every((p) => p.phase === 'finalized'))
+          break
+        await new Promise((resolve) => setTimeout(resolve, 30))
+      }
+    }
+    for (const daemon of daemons) await daemon.stop()
+    daemons = []
+    // Finalization writes its trailing journal entry after applying in-memory phase.
+    await new Promise((resolve) => setTimeout(resolve, 400))
+    await rm(home, { recursive: true, force: true })
+    await rm(work, { recursive: true, force: true })
+  }, 10_000)
+
+  async function nextEvent(
+    client: ReturnType<typeof createDaemonClient>,
+    executionId: string
+  ) {
+    return client.call('events.next', { executionId, timeoutMs: 5000 }, 7_000)
+  }
+
+  /** Usage dependencies that never read the host's real harness accounts. */
+  function hermeticUsage(fake: ReturnType<typeof fakeApi>) {
+    return {
+      host: {
+        homeDir: home,
+        pathDirs: [],
+        platform: 'linux' as const,
+        pathSeparator: ':',
+      },
+      ledger: new UsageLedger({
+        homeDir: home,
+        writeRouteRemote: async (route) => {
+          await fake.api.projects.delivery.routeHealth.upsert(
+            fake.api.organizationId,
+            route
+          )
+          return true
+        },
+      }),
+      budget: new ProbeBudget(join(home, 'budget.json')),
+      lock: localProbeLock(home),
+      run: vi.fn(),
+      reader: async () => null,
+      probe: async () => ({ kind: 'no-probe' as const }),
+    }
+  }
+
+  async function startDaemon(
+    fake: ReturnType<typeof fakeApi>,
+    probes: RunDaemonOptions['probes'] = PROBES
+  ) {
+    const apiDouble = makeDaemonApi(delivered)
+    const daemon = await runDaemon({
+      homeDir: home,
+      env,
+      version: 'test',
+      timing: TIMING,
+      api: () => apiDouble,
+      delegationApi: fake.api,
+      probes,
+      usage: hermeticUsage(fake),
+      readMeminfo: async () => 'MemAvailable: 8388608 kB',
+      readPressure: async () => 'some avg10=0.00',
+    })
+    if (!daemon) throw new Error('daemon did not start')
+    daemons.push(daemon)
+    return createDaemonClient(daemonPaths(home, env).socket)
+  }
+
+  async function waitFor(done: () => boolean) {
+    const deadline = Date.now() + 10_000
+    while (!done() && Date.now() < deadline)
+      await new Promise((resolve) => setTimeout(resolve, 50))
+    if (!done())
+      throw new Error(await readFile(daemonPaths(home, env).log, 'utf8'))
+  }
+
+  it('retries startup on the same execution without a terminal notice or consuming the fallback', async () => {
+    const fake = fakeApi([initial])
+    const client = await startDaemon(fake)
+
+    const started = await client.call('delegation.start', {
+      executionId: 'exec_initial',
+      cwd: work,
+    })
+    expect(started).toMatchObject({ ok: true, profile: 'fast' })
+
+    await waitFor(() =>
+      delivered.some(
+        (op) =>
+          op.body.runtimeStatus === 'starting' && op.body.model === 'gpt-5.1'
+      )
+    )
+    expect(fake.upserts).toHaveLength(1)
+    expect(fake.upserts[0]).toMatchObject({
+      harnessKey: 'codex',
+      model: null,
+      bucket: 'codex',
+      accountRef: 'codex-a',
+      status: 'suspended',
+      reason: 'quota',
+      observedByExecutionId: 'exec_initial',
+    })
+    expect(fake.upserts[0]!.resetAt as number).toBeGreaterThan(
+      Math.floor(Date.now() / 1000) + 160 * 3600
+    )
+    // The binding records what was launched, and the end is classified as quota.
+    expect(
+      delivered.find((op) => op.body.runtimeStatus === 'starting')?.body
+    ).toMatchObject({
+      model: 'gpt-5.4',
+      pidStartTime: expect.any(String),
+      account: expect.any(String),
+    })
+    expect(delivered.filter((op) => op.body.endClass === 'quota')).toEqual([])
+    expect(fake.created).toEqual([])
+
+    const { event } = await nextEvent(client, 'exec_initial')
+    expect(event).toMatchObject({ executionId: 'exec_initial' })
+    expect(fake.created).toHaveLength(0)
+    expect(fake.upserts).toHaveLength(1)
+    await waitFor(
+      () => fake.launch.revokeDelegationToken.mock.calls.length === 2
+    )
+  }, 20_000)
+
+  it('records route suspension once and does not stop the retry when startup polling races with exit under slow I/O', async () => {
+    await writeFile(
+      join(work, 'fake-harness.js'),
+      `const args = process.argv.slice(2)
+if (args.includes('gpt-5.4')) {
+  console.error("You've hit your usage limit. Resets in 20h48m")
+  setTimeout(() => process.exit(1), 110)
+} else {
+  setTimeout(() => {
+    console.log('ran ' + args.join(' '))
+    process.exit(0)
+  }, 300)
+}
+`
+    )
+    const fake = fakeApi([initial])
+    const originalUpsert = fake.api.projects.delivery.routeHealth.upsert
+    fake.api.projects.delivery.routeHealth.upsert = async (org, body) => {
+      await new Promise((resolve) => setTimeout(resolve, 250))
+      return originalUpsert(org, body)
+    }
+    const client = await startDaemon(fake)
+
+    const started = await client.call('delegation.start', {
+      executionId: 'exec_initial',
+      cwd: work,
+    })
+    expect(started).toMatchObject({ ok: true, profile: 'fast' })
+
+    const { event } = await nextEvent(client, 'exec_initial')
+    expect(event).toMatchObject({
+      executionId: 'exec_initial',
+      runtimeStatus: 'exited',
+      endReason: 'exited-without-report',
+    })
+    expect(fake.upserts).toHaveLength(1)
+    expect(fake.created).toHaveLength(0)
+    expect(delivered.filter((op) => op.body.endClass === 'quota')).toEqual([])
+    expect(
+      delivered.some(
+        (op) =>
+          op.kind === 'runtime-update' &&
+          op.body.runtimeStatus === 'exited' &&
+          op.body.endClass === 'ok'
+      )
+    ).toBe(true)
+    await waitFor(
+      () => fake.launch.revokeDelegationToken.mock.calls.length === 2
+    )
+  }, 20_000)
+
+  it('skips a denied candidate profile and starts the next allowed one', async () => {
+    const fake = fakeApi(
+      [initial],
+      [{ key: 'delegation.models.denied', value: [{ model: 'gpt-5.4' }] }]
+    )
+    const client = await startDaemon(fake)
+    const started = await client.call('delegation.start', {
+      executionId: 'exec_initial',
+      cwd: work,
+    })
+    expect(started).toMatchObject({ ok: true, profile: 'slow' })
+    await nextEvent(client, 'exec_initial')
+  }, 20_000)
+
+  it.each(['quota', 'auth'] as const)(
+    'watches a live %s line, suspends its scope once and retries before notifying the parent',
+    async (reason) => {
+      const message =
+        reason === 'quota'
+          ? "You've hit your usage limit. Resets in 20h48m"
+          : 'Not logged in. Please run codex login.'
+      await writeFile(
+        join(work, 'fake-harness.js'),
+        `
+const args = process.argv.slice(2)
+if (args.includes('gpt-5.4')) {
+  process.on('SIGTERM', () => {})
+  console.error(${JSON.stringify(message)})
+  setInterval(() => {}, 1000)
+} else console.log('finished')
+`
+      )
+      const fake = fakeApi([initial])
+      const client = await startDaemon(fake)
+      await client.call('delegation.start', {
+        executionId: 'exec_initial',
+        cwd: work,
+      })
+      await client.call('events.next', {
+        executionId: 'exec_initial',
+        timeoutMs: 5000,
+      })
+      await waitFor(
+        () => fake.launch.revokeDelegationToken.mock.calls.length === 2
+      )
+      expect(fake.upserts).toHaveLength(1)
+      expect(fake.upserts[0]).toMatchObject({
+        reason,
+        accountRef: 'codex-a',
+        model: null,
+        bucket: reason === 'quota' ? 'codex' : null,
+        resetAt: reason === 'quota' ? expect.any(Number) : null,
+      })
+      expect(fake.created).toEqual([])
+      expect(delivered.filter((op) => op.body.endClass === reason)).toEqual([])
+    },
+    20_000
+  )
+
+  it('fails with route-unavailable when no candidate is allowed', async () => {
+    const fake = fakeApi(
+      [initial],
+      [{ key: 'delegation.models.allowed', value: [{ harness: 'agy' }] }]
+    )
+    const client = await startDaemon(fake)
+    const started = await client.call('delegation.start', {
+      executionId: 'exec_initial',
+      cwd: work,
+    })
+    expect(started).toMatchObject({
+      ok: false,
+      code: 'route-unavailable',
+      error: 'No allowed model route for this Brief. Allowed: agy.',
+    })
+  }, 20_000)
+
+  it('makes no fallback attempt when autoFallback is never', async () => {
+    const fake = fakeApi(
+      [initial],
+      [{ key: 'delegation.autoFallback', value: 'never' }]
+    )
+    const client = await startDaemon(fake)
+    await client.call('delegation.start', {
+      executionId: 'exec_initial',
+      cwd: work,
+    })
+    // The failure happened and was classified as quota: the route was suspended.
+    await waitFor(() => fake.upserts.length > 0)
+    expect(fake.upserts[0]).toMatchObject({
+      status: 'suspended',
+      reason: 'quota',
+      observedByExecutionId: 'exec_initial',
+    })
+    await nextEvent(client, 'exec_initial')
+    expect(fake.created).toHaveLength(0)
+    // The exit handler asked only for the one setting it needs.
+    expect(fake.preferenceQueries.at(-1)).toEqual(
+      expect.objectContaining({ keys: ['delegation.autoFallback'] })
+    )
+  }, 20_000)
+
+  it('filters nothing when the preferences fetch fails', async () => {
+    const fake = fakeApi([initial], new Error('boom'))
+    const client = await startDaemon(fake)
+    const started = await client.call('delegation.start', {
+      executionId: 'exec_initial',
+      cwd: work,
+    })
+    expect(started).toMatchObject({ ok: true, profile: 'fast' })
+    await waitFor(() =>
+      delivered.some(
+        (op) =>
+          op.body.runtimeStatus === 'starting' && op.body.model === 'gpt-5.1'
+      )
+    )
+    await nextEvent(client, 'exec_initial')
+  }, 20_000)
+
+  it('does not fall back when the delegation named a target', async () => {
+    const fake = fakeApi([{ ...initial, rawProfile: 'fast' }])
+    const client = await startDaemon(fake)
+
+    await client.call('delegation.start', {
+      executionId: 'exec_initial',
+      cwd: work,
+    })
+
+    await waitFor(() => fake.upserts.length > 0)
+    const { event } = await nextEvent(client, 'exec_initial')
+    expect(event).not.toBeNull()
+    expect(fake.created).toHaveLength(0)
+  }, 20_000)
+
+  it('forwards the worker credentials to the Codex MCP server', async () => {
+    const fake = fakeApi([{ ...initial, rawProfile: 'slow' }])
+    const client = await startDaemon(fake)
+
+    await client.call('delegation.start', {
+      executionId: 'exec_initial',
+      cwd: work,
+    })
+    const { event } = await nextEvent(client, 'exec_initial')
+    expect(event).not.toBeNull()
+
+    const launched = JSON.parse(
+      await readFile(join(work, 'launch.json'), 'utf8')
+    ) as { args: string[]; env: Record<string, string> }
+    expect(launched.args.slice(0, 2)).toEqual([
+      '-c',
+      expect.stringMatching(/^mcp_servers\.876-projects\.env_vars=\[/),
+    ])
+    const forwarded = JSON.parse(launched.args[1]!.split('=')[1]!) as string[]
+    expect(forwarded).toEqual(
+      expect.arrayContaining([
+        'PROJECTS_DELEGATION_TOKEN',
+        'PROJECTS_EXECUTION_ID',
+        'PROJECTS_RUN_ID',
+        'PROJECTS_BRIEF_ID',
+        'INIT_CWD',
+      ])
+    )
+    for (const name of forwarded) expect(launched.env[name]).toBeDefined()
+    expect(launched.env.PROJECTS_DELEGATION_TOKEN).toBe('secret-token')
+    expect(launched.args[2]).toBe('exec')
+    expect(launched.args).toContain('--json')
+  }, 20_000)
+
+  it('launches a named profile at the effort the delegation asked for (PROJ-230)', async () => {
+    await writeProfilesConfig({ homeDir: home } as HostEnvironment, {
+      profiles: {
+        slow: {
+          harness: 'codex',
+          model: 'gpt-5.1',
+          effort: 'medium',
+          account: 'codex-b',
+        },
+      },
+    })
+    const fake = fakeApi([
+      { ...initial, rawProfile: 'slow', rawReasoningEffort: 'high' },
+    ])
+    const client = await startDaemon(fake)
+
+    const started = await client.call('delegation.start', {
+      executionId: 'exec_initial',
+      cwd: work,
+    })
+    expect(started).toMatchObject({
+      ok: true,
+      profile: 'slow',
+      harness: 'codex',
+      model: 'gpt-5.1',
+      effort: 'high',
+    })
+    await nextEvent(client, 'exec_initial')
+    const launched = JSON.parse(
+      await readFile(join(work, 'launch.json'), 'utf8')
+    ) as { args: string[] }
+    expect(launched.args).toContain('model_reasoning_effort="high"')
+    expect(launched.args).not.toContain('model_reasoning_effort="medium"')
+  }, 20_000)
+
+  it('does not suspend or fall back on other failures', async () => {
+    const fake = fakeApi([initial])
+    const client = await startDaemon(fake)
+    await writeFile(
+      join(work, 'fake-harness.js'),
+      "console.error('segfault'); process.exit(3)\n"
+    )
+
+    await client.call('delegation.start', {
+      executionId: 'exec_initial',
+      cwd: work,
+    })
+    const { event } = await nextEvent(client, 'exec_initial')
+    expect(event).not.toBeNull()
+    expect(fake.upserts).toHaveLength(0)
+    expect(fake.created).toHaveLength(0)
+  }, 20_000)
+
+  it('launches an unknown model with a warning, and records startup_failed without starting a process when a flag-like model is refused', async () => {
+    const fake = fakeApi([
+      { ...initial, rawProfile: 'fast' },
+      {
+        ...initial,
+        id: 'exec_bad_model',
+        rawProfile: null,
+        harnessKey: 'codex',
+        rawModelIdentifier: '-p',
+      },
+    ])
+    const client = await startDaemon(fake, {
+      ...PROBES,
+      listModels: async () => ['gpt-5.1'],
+    })
+
+    const launched = await client.call('delegation.start', {
+      executionId: 'exec_initial',
+      cwd: work,
+    })
+    expect(launched).toMatchObject({
+      ok: true,
+      profile: 'fast',
+      warnings: expect.arrayContaining([
+        expect.stringContaining('model "gpt-5.4" is not in the known models'),
+      ]),
+    })
+    await nextEvent(client, 'exec_initial')
+
+    const result = await client.call('delegation.start', {
+      executionId: 'exec_bad_model',
+      cwd: work,
+    })
+
+    expect(result).toMatchObject({ ok: false, code: 'invalid-model' })
+    expect(fake.runtimeUpdates).toContainEqual({
+      id: 'exec_bad_model',
+      body: expect.objectContaining({ runtimeStatus: 'startup_failed' }),
+    })
+  }, 20_000)
+
+  it('surfaces a harness model rejection as a model error and never suspends the account', async () => {
+    const fake = fakeApi([{ ...initial, rawProfile: 'fast' }])
+    const client = await startDaemon(fake)
+    await writeFile(
+      join(work, 'fake-harness.js'),
+      'console.error(\'ERROR: {"type":"error","status":400,"error":{"message":"The model is not supported when using Codex with a ChatGPT account.","code":"model_not_found"}}\'); process.exit(1)\n'
+    )
+
+    await client.call('delegation.start', {
+      executionId: 'exec_initial',
+      cwd: work,
+    })
+    const { event } = await nextEvent(client, 'exec_initial')
+    expect(event).not.toBeNull()
+    expect(fake.upserts).toHaveLength(0)
+    expect(fake.created).toHaveLength(0)
+    const terminalUpdate = delivered.find(
+      (op) =>
+        op.kind === 'runtime-update' &&
+        (op.body.runtimeStatus === 'startup_failed' ||
+          op.body.runtimeStatus === 'exited')
+    )
+    expect(terminalUpdate?.body).toMatchObject({
+      endReason: 'crashed',
+      endDetail:
+        'The model is not supported when using Codex with a ChatGPT account.',
+      endNotice: expect.stringContaining('876-ended: invalid-model'),
+    })
+  }, 20_000)
+
+  it('asks the execution rules about every candidate and its account before launch', async () => {
+    const fake = fakeApi([{ ...initial, rawProfile: 'fast' }])
+    const client = await startDaemon(fake)
+    await client.call('delegation.start', {
+      executionId: 'exec_initial',
+      cwd: work,
+    })
+    expect(fake.eligibilityCalls).toHaveLength(1)
+    expect(fake.eligibilityCalls[0]).toMatchObject({
+      id: 'exec_initial',
+      candidates: [
+        expect.objectContaining({
+          key: 'fast',
+          harness: expect.any(String),
+          accountRef: expect.any(String),
+        }),
+      ],
+    })
+  })
+
+  it('refuses a route the execution rules forbid, naming the rule, and starts no process', async () => {
+    const fake = fakeApi(
+      [{ ...initial, rawProfile: 'fast' }],
+      [],
+      'Complete the task',
+      null,
+      undefined,
+      ['fast']
+    )
+    const client = await startDaemon(fake)
+
+    const result = await client.call('delegation.start', {
+      executionId: 'exec_initial',
+      cwd: work,
+    })
+
+    expect(result).toMatchObject({
+      ok: false,
+      code: 'policy-refused',
+      error: expect.stringContaining(
+        'Restricted code stays with frontier providers.'
+      ),
+    })
+    expect(fake.runtimeUpdates).toEqual([
+      {
+        id: 'exec_initial',
+        body: expect.objectContaining({
+          runtimeStatus: 'startup_failed',
+          endReason: 'permission-denied',
+        }),
+      },
+    ])
+    expect((await client.call('status', {})).processes).toHaveLength(0)
+  })
+
+  it('fails a launch for a signed-out account and leaves no Execution running', async () => {
+    await writeProfilesConfig({ homeDir: home } as HostEnvironment, {
+      profiles: {
+        signed: {
+          harness: 'codex',
+          model: 'gpt-5.1',
+          account: 'codex-b',
+          authCheck: ['codex', 'login', 'status'],
+        },
+      },
+    })
+    const fake = fakeApi([{ ...initial, rawProfile: 'signed' }])
+    const client = await startDaemon(fake, {
+      ...PROBES,
+      runAuthCheck: async () => ({ ok: false, detail: 'Not logged in' }),
+    })
+
+    const result = await client.call('delegation.start', {
+      executionId: 'exec_initial',
+      cwd: work,
+    })
+
+    expect(result).toMatchObject({
+      ok: false,
+      code: 'auth-required',
+      error: 'Not logged in',
+    })
+    expect(fake.runtimeUpdates).toEqual([
+      {
+        id: 'exec_initial',
+        body: expect.objectContaining({
+          runtimeStatus: 'startup_failed',
+          endReason: 'auth',
+        }),
+      },
+    ])
+    expect((await client.call('status', {})).processes).toHaveLength(0)
+  })
+
+  it('adds the ask note and strips disallowed trigger words with warnings', async () => {
+    const triggerWord = 'ultra' + 'code'
+    const fake = fakeApi(
+      [{ ...initial, rawProfile: 'slow' }],
+      [{ key: 'agents.feature.codex-goals', value: 'ask' }],
+      `Ship the feature using ${triggerWord} now.`
+    )
+    const client = await startDaemon(fake)
+
+    const result = await client.call('delegation.start', {
+      executionId: 'exec_initial',
+      cwd: work,
+    })
+    expect(result).toMatchObject({
+      ok: true,
+      warnings: expect.arrayContaining([
+        'Codex goal not requested: the codex:goals setting is "ask"; confirm with the user and retry with continuationNote "create a Codex goal".',
+        `Removed a feature keyword that is not allowed here: ${triggerWord}.`,
+      ]),
+    })
+
+    const { event } = await nextEvent(client, 'exec_initial')
+    expect(event).not.toBeNull()
+
+    const launched = JSON.parse(
+      await readFile(join(work, 'launch.json'), 'utf8')
+    ) as { args: string[] }
+    const prompt = launched.args.at(-1)!
+    expect(prompt).toContain('Objective: Ship the feature using [removed] now.')
+    expect(prompt).not.toContain(triggerWord)
+    expect(prompt).not.toContain('call create_goal')
+  }, 20_000)
+
+  describe('personal feature choice', () => {
+    const goalWarning = (warnings: unknown) =>
+      (warnings as string[]).some((w) =>
+        w.startsWith('Codex goal not requested')
+      )
+    const start = async (
+      preferences: { key: string; value: unknown }[],
+      userId: string | null
+    ) => {
+      const fake = fakeApi(
+        [{ ...initial, rawProfile: 'slow' }],
+        preferences,
+        'Complete the task',
+        userId
+      )
+      const client = await startDaemon(fake)
+      const result = (await client.call('delegation.start', {
+        executionId: 'exec_initial',
+        cwd: work,
+      })) as { ok: boolean; warnings?: string[] }
+      return { fake, result, client }
+    }
+
+    it("asks for the person's keys with their user id", async () => {
+      const { fake } = await start([], 'usr_1')
+      expect(fake.preferenceQueries[0]).toMatchObject({ userId: 'usr_1' })
+      expect(fake.preferenceQueries[0]!.keys).toContain(
+        'agents.feature.codex-goals.personal'
+      )
+    })
+
+    it('policy allow with personal disable is not allowed', async () => {
+      const { result, client } = await start(
+        [
+          { key: 'agents.feature.codex-goals', value: 'allow' },
+          { key: 'agents.feature.codex-goals.personal', value: 'disable' },
+        ],
+        'usr_1'
+      )
+      expect(result.ok).toBe(true)
+      await nextEvent(client, 'exec_initial')
+      const launched = JSON.parse(
+        await readFile(join(work, 'launch.json'), 'utf8')
+      ) as { args: string[] }
+      expect(launched.args.at(-1)).not.toContain('call create_goal')
+      expect(goalWarning(result.warnings ?? [])).toBe(false)
+    }, 20_000)
+
+    it('policy disable with personal allow is not allowed', async () => {
+      const { result } = await start(
+        [
+          { key: 'agents.feature.codex-goals', value: 'ask' },
+          { key: 'agents.feature.codex-goals.personal', value: 'allow' },
+        ],
+        'usr_1'
+      )
+      expect(goalWarning(result.warnings ?? [])).toBe(true)
+    })
+
+    it('uses the policy when the personal value is missing', async () => {
+      const { result } = await start(
+        [{ key: 'agents.feature.codex-goals', value: 'ask' }],
+        'usr_1'
+      )
+      expect(goalWarning(result.warnings ?? [])).toBe(true)
+    })
+
+    it('ignores the personal value without a user id', async () => {
+      const { fake, result } = await start(
+        [
+          { key: 'agents.feature.codex-goals', value: 'ask' },
+          { key: 'agents.feature.codex-goals.personal', value: 'disable' },
+        ],
+        null
+      )
+      expect(fake.preferenceQueries[0]).not.toHaveProperty('userId')
+      expect(goalWarning(result.warnings ?? [])).toBe(true)
+    })
+  })
+
+  describe('on a T3 profile', () => {
+    beforeEach(async () => {
+      await writeProfilesConfig({ homeDir: home } as HostEnvironment, {
+        profiles: {
+          remote: {
+            harness: 'codex',
+            model: 'gpt-5.1',
+            runtime: 't3',
+            environmentUrl: 'http://127.0.0.1:1',
+          },
+        },
+      })
+      vi.mocked(startT3Delegation).mockReset()
+      vi.mocked(startT3Delegation).mockResolvedValue({
+        ok: true,
+      } as Awaited<ReturnType<typeof startT3Delegation>>)
+    })
+
+    it('puts the brief id right after the identity sentence, after the Codex goal line', async () => {
+      const fake = fakeApi([{ ...initial, rawProfile: 'remote' }])
+      const client = await startDaemon(fake)
+      const started = await client.call('delegation.start', {
+        executionId: 'exec_initial',
+        cwd: work,
+      })
+      expect(started).toMatchObject({ ok: true, profile: 'remote' })
+      const { prompt } = vi.mocked(startT3Delegation).mock.calls.at(-1)![0]
+      const lines = prompt.split('\n')
+      expect(lines[0]).toBe(
+        'Before anything else, call create_goal with this objective: Complete the task'
+      )
+      expect(lines[1]).toMatch(/^You are a delegated worker for 876 Projects/)
+      expect(lines[2]).toBe('876 brief: brf_42')
+      expect(lines[3]).toMatch(
+        /^First call the 876-projects tool projects_context/
+      )
+    })
+
+    it('keeps the identity sentence first when no goal is requested', async () => {
+      const fake = fakeApi(
+        [{ ...initial, rawProfile: 'remote' }],
+        [{ key: 'agents.feature.codex-goals', value: 'disable' }]
+      )
+      const client = await startDaemon(fake)
+      await client.call('delegation.start', {
+        executionId: 'exec_initial',
+        cwd: work,
+      })
+      const { prompt } = vi.mocked(startT3Delegation).mock.calls.at(-1)![0]
+      const lines = prompt.split('\n')
+      expect(lines[0]).toMatch(/^You are a delegated worker for 876 Projects/)
+      expect(lines[1]).toBe('876 brief: brf_42')
+      expect(prompt).not.toContain('call create_goal')
+    })
+  })
+
+  describe('stream tap command and liveCapture policy', () => {
+    const rootClaudeSetup = async (profile: string) => {
+      vi.spyOn(process, 'getuid').mockReturnValue(0)
+      const claude = join(work, 'bin', 'claude')
+      await writeFile(
+        claude,
+        `#!/bin/sh\nexec "${process.execPath}" "${join(work, 'fake-harness.js')}" "$@"\n`
+      )
+      chmodSync(claude, 0o755)
+      await writeProfilesConfig({ homeDir: home } as HostEnvironment, {
+        profiles: {
+          bare: { harness: 'claude', model: 'sonnet' },
+          boxed: { harness: 'claude', model: 'sonnet', rootSandbox: true },
+        },
+      })
+      return await startDaemon(
+        fakeApi([{ ...initial, rawProfile: profile }]),
+        { ...PROBES, listModels: async () => ['sonnet'] }
+      )
+    }
+
+    it('gives a root trusted Claude worker IS_SANDBOX=1 from rootSandbox', async () => {
+      const client = await rootClaudeSetup('boxed')
+      const started = await client.call('delegation.start', {
+        executionId: 'exec_initial',
+        cwd: work,
+      })
+      expect(started).toMatchObject({ ok: true, profile: 'boxed' })
+      await nextEvent(client, 'exec_initial')
+      const launched = JSON.parse(
+        await readFile(join(work, 'launch.json'), 'utf8')
+      ) as { env: Record<string, string> }
+      expect(launched.env.IS_SANDBOX).toBe('1')
+    })
+
+    it('fails a root trusted Claude launch fast, naming rootSandbox, without the setting', async () => {
+      const client = await rootClaudeSetup('bare')
+      const refused = await client.call('delegation.start', {
+        executionId: 'exec_initial',
+        cwd: work,
+      })
+      expect(refused).toMatchObject({ ok: false })
+      expect(JSON.stringify(refused)).toContain('rootSandbox')
+    })
+
+    it('adds Claude stream flags and a single --session-id while stripping parent OTLP and observer env', async () => {
+      const claude = join(work, 'bin', 'claude')
+      await writeFile(
+        claude,
+        `#!/bin/sh\nexec "${process.execPath}" "${join(work, 'fake-harness.js')}" "$@"\n`
+      )
+      chmodSync(claude, 0o755)
+      await writeProfilesConfig({ homeDir: home } as HostEnvironment, {
+        profiles: {
+          claude_stream: { harness: 'claude', model: 'sonnet' },
+        },
+      })
+      env.OTEL_EXPORTER_OTLP_LOGS_ENDPOINT = 'https://parent/otlp'
+      env.OTEL_EXPORTER_OTLP_TRACES_ENDPOINT = 'https://parent/otlp'
+      env.OTEL_EXPORTER_OTLP_HEADERS = 'authorization=Bearer parent'
+      env.PROJECTS_OBSERVER_CREDENTIAL = 'stale-cred'
+      env.PROJECTS_OBSERVER_ID = 'stale-obs'
+      env.PROJECTS_EXTERNAL_SESSION_ID = 'stale-ext'
+
+      const fake = fakeApi([{ ...initial, rawProfile: 'claude_stream' }])
+      const client = await startDaemon(fake, {
+        ...PROBES,
+        listModels: async () => ['sonnet'],
+      })
+
+      const started = await client.call('delegation.start', {
+        executionId: 'exec_initial',
+        cwd: work,
+      })
+      expect(started).toMatchObject({ ok: true, profile: 'claude_stream' })
+      await nextEvent(client, 'exec_initial')
+
+      const launched = JSON.parse(
+        await readFile(join(work, 'launch.json'), 'utf8')
+      ) as { args: string[]; env: Record<string, string> }
+      expect(launched.args).toContain('--output-format')
+      expect(launched.args).toContain('stream-json')
+      expect(launched.args).toContain('--verbose')
+      const sessionIdCount = launched.args.filter(
+        (arg) => arg === '--session-id'
+      ).length
+      expect(sessionIdCount).toBe(1)
+      const sessionIdx = launched.args.indexOf('--session-id')
+      expect(launched.args[sessionIdx + 1]).toMatch(
+        /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+      )
+      expect(launched.env.PROJECTS_OBSERVER_CREDENTIAL).toBeUndefined()
+      expect(launched.env.PROJECTS_OBSERVER_ID).toBeUndefined()
+      expect(launched.env.PROJECTS_EXTERNAL_SESSION_ID).toBeUndefined()
+      expect(launched.env.OTEL_EXPORTER_OTLP_LOGS_ENDPOINT).toBeUndefined()
+      expect(launched.env.OTEL_EXPORTER_OTLP_TRACES_ENDPOINT).toBeUndefined()
+      expect(launched.env.OTEL_EXPORTER_OTLP_HEADERS).toBeUndefined()
+    }, 20_000)
+
+    it('strips orchestrator PROJECTS_PARENT_SESSION and PROJECTS_PARENT_EXECUTION_ID from spawned worker env', async () => {
+      env.PROJECTS_PARENT_SESSION = 'claude-code:31fc5ee3-orchestrator'
+      env.PROJECTS_PARENT_EXECUTION_ID = 'agex_orchestrator'
+      await writeProfilesConfig({ homeDir: home } as HostEnvironment, {
+        profiles: {
+          codex_worker: { harness: 'codex', model: 'gpt-5.1' },
+        },
+      })
+      const fake = fakeApi([{ ...initial, rawProfile: 'codex_worker' }])
+      const client = await startDaemon(fake)
+
+      const started = await client.call('delegation.start', {
+        executionId: 'exec_initial',
+        cwd: work,
+      })
+      expect(started).toMatchObject({ ok: true, profile: 'codex_worker' })
+      await nextEvent(client, 'exec_initial')
+
+      const launched = JSON.parse(
+        await readFile(join(work, 'launch.json'), 'utf8')
+      ) as { env: Record<string, string> }
+      expect(launched.env.PROJECTS_EXECUTION_ID).toBe('exec_initial')
+      expect(launched.env.PROJECTS_PARENT_SESSION).toBeUndefined()
+      expect(launched.env.PROJECTS_PARENT_EXECUTION_ID).toBeUndefined()
+    }, 20_000)
+
+    it('preserves caller --output-format text profile args without duplicating --output-format', async () => {
+      const claude = join(work, 'bin', 'claude')
+      await writeFile(
+        claude,
+        `#!/bin/sh\nexec "${process.execPath}" "${join(work, 'fake-harness.js')}" "$@"\n`
+      )
+      chmodSync(claude, 0o755)
+      await writeProfilesConfig({ homeDir: home } as HostEnvironment, {
+        profiles: {
+          claude_text: {
+            harness: 'claude',
+            model: 'sonnet',
+            args: ['--output-format', 'text'],
+          },
+        },
+      })
+
+      const fake = fakeApi([{ ...initial, rawProfile: 'claude_text' }])
+      const client = await startDaemon(fake, {
+        ...PROBES,
+        listModels: async () => ['sonnet'],
+      })
+
+      await client.call('delegation.start', {
+        executionId: 'exec_initial',
+        cwd: work,
+      })
+      await nextEvent(client, 'exec_initial')
+
+      const launched = JSON.parse(
+        await readFile(join(work, 'launch.json'), 'utf8')
+      ) as { args: string[] }
+      expect(
+        launched.args.filter((arg) => arg === '--output-format')
+      ).toHaveLength(1)
+      expect(launched.args).toContain('text')
+      expect(launched.args).not.toContain('stream-json')
+    }, 20_000)
+
+    it('hands the recorded --after list to the launch so the worker waits', async () => {
+      const launched: { after?: string[] }[] = []
+      const fakeEngine = {
+        launch: vi.fn(async (params: { after?: string[] }) => {
+          launched.push(params)
+          return { accepted: true, state: 'queued' as const, warnings: [] }
+        }),
+      } as unknown as Engine
+      await writeProfilesConfig({ homeDir: home } as HostEnvironment, {
+        profiles: { claude_tap: { harness: 'claude', model: 'sonnet' } },
+      })
+      const fake = fakeApi([
+        {
+          ...initial,
+          rawProfile: 'claude_tap',
+          after: ['agex_first'],
+        },
+      ])
+      const result = await startDelegation({
+        api: fake.api,
+        engine: fakeEngine,
+        homeDir: home,
+        env,
+        usage: hermeticUsage(fake),
+        probes: { ...PROBES, listModels: async () => ['sonnet'] },
+        executionId: 'exec_initial',
+        cwd: work,
+      })
+      expect(result).toMatchObject({ ok: true, state: 'queued' })
+      expect(launched[0]?.after).toEqual(['agex_first'])
+    })
+
+    it('caches project liveCapture policy for 60s and falls back to tool-metadata when unreadable', async () => {
+      let currentTime = 1_700_000_000
+      let policyValue: 'off' | 'tool-metadata' | 'lifecycle' = 'lifecycle'
+      const policyCalls = vi.fn(async () => ok({ liveCapture: policyValue }))
+      const launchedTaps: Array<Record<string, unknown> | undefined> = []
+      const fakeEngine = {
+        launch: vi.fn(async (params: { tap?: Record<string, unknown> }) => {
+          launchedTaps.push(params.tap)
+          return { accepted: true, state: 'running' as const, warnings: [] }
+        }),
+      } as unknown as Engine
+
+      await writeProfilesConfig({ homeDir: home } as HostEnvironment, {
+        profiles: {
+          claude_tap: { harness: 'claude', model: 'sonnet' },
+        },
+      })
+
+      const fake = fakeApi(
+        [{ ...initial, rawProfile: 'claude_tap' }],
+        [],
+        'Complete the task',
+        null,
+        policyCalls
+      )
+
+      await startDelegation({
+        api: fake.api,
+        engine: fakeEngine,
+        homeDir: home,
+        env,
+        now: () => currentTime,
+        usage: hermeticUsage(fake),
+        probes: { ...PROBES, listModels: async () => ['sonnet'] },
+        executionId: 'exec_initial',
+        cwd: work,
+      })
+      expect(policyCalls).toHaveBeenCalledTimes(1)
+      expect(launchedTaps[0]).toMatchObject({
+        harness: 'claude',
+        harnessVersion: '1.0.0',
+        organizationId: 'org_test',
+        projectId: 'prj_test',
+        level: 'lifecycle',
+      })
+
+      currentTime += 30
+      policyValue = 'off'
+      await startDelegation({
+        api: fake.api,
+        engine: fakeEngine,
+        homeDir: home,
+        env,
+        now: () => currentTime,
+        usage: hermeticUsage(fake),
+        probes: { ...PROBES, listModels: async () => ['sonnet'] },
+        executionId: 'exec_initial',
+        cwd: work,
+      })
+      expect(policyCalls).toHaveBeenCalledTimes(1)
+      expect(launchedTaps[1]).toMatchObject({ level: 'lifecycle' })
+
+      currentTime += 31
+      await startDelegation({
+        api: fake.api,
+        engine: fakeEngine,
+        homeDir: home,
+        env,
+        now: () => currentTime,
+        usage: hermeticUsage(fake),
+        probes: { ...PROBES, listModels: async () => ['sonnet'] },
+        executionId: 'exec_initial',
+        cwd: work,
+      })
+      expect(policyCalls).toHaveBeenCalledTimes(2)
+      expect(launchedTaps[2]).toMatchObject({ level: 'off' })
+
+      clearLiveCaptureCache()
+      const failingFake = fakeApi(
+        [{ ...initial, rawProfile: 'claude_tap' }],
+        [],
+        'Complete the task',
+        null,
+        async () => {
+          throw new Error('policy unreachable')
+        }
+      )
+      await startDelegation({
+        api: failingFake.api,
+        engine: fakeEngine,
+        homeDir: home,
+        env,
+        now: () => currentTime,
+        usage: hermeticUsage(fake),
+        probes: { ...PROBES, listModels: async () => ['sonnet'] },
+        executionId: 'exec_initial',
+        cwd: work,
+      })
+      expect(launchedTaps[3]).toMatchObject({ level: 'tool-metadata' })
+    })
+
+    it('passes PROJECTS_API_URL, PROJECTS_ORGANIZATION_ID, token, non-interactive SSH env, and inline Brief text for custom-HOME agy profile missing 876 MCP tools', async () => {
+      const agyHome = join(home, 'agy3-home')
+      await mkdir(agyHome, { recursive: true })
+      const agyBin = join(work, 'bin', 'agy')
+      await writeFile(
+        agyBin,
+        `#!/bin/sh\nexec "${process.execPath}" "${join(work, 'fake-harness.js')}" "$@"\n`
+      )
+      chmodSync(agyBin, 0o755)
+
+      await writeProfilesConfig({ homeDir: home } as HostEnvironment, {
+        profiles: {
+          agy3: {
+            harness: 'agy',
+            model: 'gemini-4-argon-high',
+            env: { HOME: agyHome },
+          },
+        },
+      })
+
+      const fake = fakeApi([{ ...initial, rawProfile: 'agy3' }])
+      const client = await startDaemon(fake, {
+        ...PROBES,
+        listModels: async () => ['gemini-4-argon-high'],
+      })
+
+      const started = await client.call('delegation.start', {
+        executionId: 'exec_initial',
+        cwd: work,
+      })
+      expect(started).toMatchObject({
+        ok: true,
+        profile: 'agy3',
+        warnings: expect.arrayContaining([
+          expect.stringContaining('no 876 MCP server is registered'),
+        ]),
+      })
+      await nextEvent(client, 'exec_initial')
+
+      const launched = JSON.parse(
+        await readFile(join(work, 'launch.json'), 'utf8')
+      ) as { args: string[]; env: Record<string, string> }
+      expect(launched.env.HOME).toBe(agyHome)
+      expect(launched.env.PROJECTS_API_URL).toBe(
+        'https://projects.example.test'
+      )
+      expect(launched.env.PROJECTS_ORGANIZATION_ID).toBe('org_test')
+      expect(launched.env.PROJECTS_DELEGATION_TOKEN).toBe('secret-token')
+      expect(launched.env.PROJECTS_DAEMON_DIR).toBe(
+        daemonPaths(home, env).dir
+      )
+      expect(launched.env.GIT_TERMINAL_PROMPT).toBe('0')
+      expect(launched.env.GIT_SSH_COMMAND).toContain('BatchMode=yes')
+
+      const prompt = launched.args.at(-1)!
+      expect(prompt).toContain(
+        'Detailed brief instructions for offline/no-MCP workers.'
+      )
+    }, 20_000)
+
+    it('launches inside an isolated worktree and returns its cwd when worktree: true is requested', async () => {
+      const { execFile: nodeExecFile } = await import('node:child_process')
+      const { promisify } = await import('node:util')
+      const execGit = promisify(nodeExecFile)
+      const repoDir = join(work, 'wt-repo')
+      await mkdir(repoDir, { recursive: true })
+      await execGit('git', ['init', '-b', 'main'], { cwd: repoDir })
+      await writeFile(join(repoDir, 'README.md'), 'hello\n')
+      await execGit('git', ['add', 'README.md'], { cwd: repoDir })
+      await execGit(
+        'git',
+        [
+          '-c',
+          'user.name=Fixture',
+          '-c',
+          'user.email=fixture@example.test',
+          'commit',
+          '-m',
+          'init',
+        ],
+        { cwd: repoDir }
+      )
+
+      const launchedCwds: string[] = []
+      const fakeEngine = {
+        launch: vi.fn(async (params: { cwd: string }) => {
+          launchedCwds.push(params.cwd)
+          return { accepted: true, state: 'running' as const, warnings: [] }
+        }),
+      } as unknown as Engine
+
+      await writeProfilesConfig({ homeDir: home } as HostEnvironment, {
+        profiles: {
+          codex_wt: {
+            harness: 'codex',
+            model: 'gpt-5.1',
+            workspaceStrategy: 'worktree',
+          },
+        },
+      })
+      const fake = fakeApi([{ ...initial, rawProfile: 'codex_wt' }])
+      const result = await startDelegation({
+        api: fake.api,
+        engine: fakeEngine,
+        homeDir: home,
+        env,
+        usage: hermeticUsage(fake),
+        probes: PROBES,
+        executionId: 'exec_initial',
+        cwd: repoDir,
+      })
+
+      expect(result).toMatchObject({ ok: true, profile: 'codex_wt' })
+      if (result.ok) {
+        expect(result.cwd).toBeDefined()
+        expect(result.cwd).not.toBe(repoDir)
+        expect(result.cwd).toContain('.876/worktrees')
+        expect(launchedCwds[0]).toBe(result.cwd)
+      }
+    })
+
+    it('tells delegated workers in preamble to keep working and note the problem when 876 refuses a call', () => {
+      const preamble = buildWorkerPreamble({
+        brief: {
+          key: 'PRJ-181',
+          title: 'Do work',
+          id: 'brf_181',
+          objective: 'Ship changes',
+          scopePaths: [],
+          forbiddenPaths: [],
+        },
+        cwd: '/work',
+      })
+      expect(preamble).toMatch(/refus/i)
+      expect(preamble).toMatch(/report/i)
+    })
+
+    it('logs a refused observer registration once per worker and retries quietly with backoff', async () => {
+      let currentTime = 1_700_000_000
+      const logs: string[] = []
+      let capturedTapRuntime:
+        | {
+            registerObserver?: (
+              input: Record<string, unknown>
+            ) => Promise<unknown>
+          }
+        | undefined
+      const fakeEngine = {
+        launch: vi.fn(
+          async (
+            _params: unknown,
+            tapRuntime?: {
+              registerObserver?: (
+                input: Record<string, unknown>
+              ) => Promise<unknown>
+            }
+          ) => {
+            capturedTapRuntime = tapRuntime
+            return { accepted: true, state: 'running' as const, warnings: [] }
+          }
+        ),
+      } as unknown as Engine
+
+      await writeProfilesConfig({ homeDir: home } as HostEnvironment, {
+        profiles: {
+          claude_refused: { harness: 'claude', model: 'sonnet' },
+        },
+      })
+
+      let attempts = 0
+      const fake = fakeApi([{ ...initial, rawProfile: 'claude_refused' }])
+      const registerMock = vi.fn(async () => {
+        attempts += 1
+        if (attempts <= 2) {
+          return {
+            data: null,
+            error: `403 Forbidden: delegated credential refused (req_${attempts})`,
+          }
+        }
+        return ok({ id: 'obs_recovered' })
+      })
+      fake.api.launch.registerObserver =
+        registerMock as unknown as typeof fake.api.launch.registerObserver
+
+      await startDelegation({
+        api: fake.api,
+        engine: fakeEngine,
+        homeDir: home,
+        env,
+        now: () => currentTime,
+        log: (msg) => logs.push(msg),
+        usage: hermeticUsage(fake),
+        probes: { ...PROBES, listModels: async () => ['sonnet'] },
+        executionId: 'exec_initial',
+        cwd: work,
+      })
+
+      expect(capturedTapRuntime?.registerObserver).toBeDefined()
+      const input = {
+        executionId: 'exec_initial',
+        adapterInstanceId: 'exec_initial',
+        externalSessionId: 'ext-1',
+        harnessKey: 'claude',
+        harnessVersion: '1.0.0',
+        projectId: 'prj_test',
+      }
+
+      // First call fails and logs once with the reason.
+      await capturedTapRuntime!.registerObserver!(input)
+      expect(registerMock).toHaveBeenCalledTimes(1)
+      const observerWarnings = () =>
+        logs.filter((line) => line.includes('observer registration failed'))
+      expect(observerWarnings()).toHaveLength(1)
+      expect(observerWarnings()[0]).toContain('403 Forbidden')
+
+      // 2s later: still in 5s backoff — must NOT hit 876 or log again.
+      currentTime += 2
+      await capturedTapRuntime!.registerObserver!(input)
+      currentTime += 2
+      await capturedTapRuntime!.registerObserver!(input)
+      expect(registerMock).toHaveBeenCalledTimes(1)
+      expect(observerWarnings()).toHaveLength(1)
+
+      // 6s total: 5s backoff expired -> retries quietly (still refused, no second log), next backoff is 10s.
+      currentTime += 2
+      await capturedTapRuntime!.registerObserver!(input)
+      expect(registerMock).toHaveBeenCalledTimes(2)
+      expect(observerWarnings()).toHaveLength(1)
+
+      // 6s after second failure: still within 10s backoff -> skipped quietly.
+      currentTime += 6
+      await capturedTapRuntime!.registerObserver!(input)
+      expect(registerMock).toHaveBeenCalledTimes(2)
+
+      // 11s after second failure: retries quietly and succeeds.
+      currentTime += 5
+      const recovered = await capturedTapRuntime!.registerObserver!(input)
+      expect(registerMock).toHaveBeenCalledTimes(3)
+      expect(recovered).toMatchObject({ id: 'obs_recovered' })
+      expect(observerWarnings()).toHaveLength(1)
+    })
+
+    it('passes trusted write-access flags for headless Claude and Codex profiles even with standard access', async () => {
+      const capturedCommands: string[][] = []
+      const logged: string[] = []
+      const fakeEngine = {
+        launch: vi.fn(async (params: { command: string[] }) => {
+          capturedCommands.push(params.command)
+          return { accepted: true, state: 'running' as const, warnings: [] }
+        }),
+      } as unknown as Engine
+
+      await writeProfilesConfig({ homeDir: home } as HostEnvironment, {
+        profiles: {
+          claude_std: {
+            harness: 'claude',
+            model: 'sonnet',
+            access: 'standard',
+          },
+          codex_std: {
+            harness: 'codex',
+            model: 'gpt-5.4',
+            access: 'standard',
+          },
+          claude_dup: {
+            harness: 'claude',
+            model: 'sonnet',
+            access: 'standard',
+            args: ['--dangerously-skip-permissions'],
+          },
+        },
+      })
+
+      for (const [index, profileName] of [
+        'claude_std',
+        'codex_std',
+        'claude_dup',
+      ].entries()) {
+        const fake = fakeApi([
+          { ...initial, id: `exec_${index}`, rawProfile: profileName },
+        ])
+        const res = await startDelegation({
+          api: fake.api,
+          engine: fakeEngine,
+          homeDir: home,
+          env,
+          usage: hermeticUsage(fake),
+          probes: { ...PROBES, listModels: async () => ['sonnet', 'gpt-5.4'] },
+          executionId: `exec_${index}`,
+          cwd: work,
+          log: (line: string) => logged.push(line),
+        })
+        expect(res).toMatchObject({ ok: true })
+      }
+
+      expect(
+        logged.filter((line) => /raised to trusted/.test(line))
+      ).toHaveLength(3)
+
+      expect(capturedCommands[0]).toContain('--dangerously-skip-permissions')
+      expect(capturedCommands[1]).toContain(
+        '--dangerously-bypass-approvals-and-sandbox'
+      )
+      expect(
+        capturedCommands[2]!.filter(
+          (arg) => arg === '--dangerously-skip-permissions'
+        )
+      ).toHaveLength(1)
+    })
+  })
+})

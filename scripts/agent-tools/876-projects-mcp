@@ -1,0 +1,23 @@
+#!/usr/bin/env bash
+# Launch the prebuilt 876 Projects MCP server from any working directory. This
+# wrapper never builds, and stdout stays a clean MCP stdio channel: every
+# message it prints goes to stderr. Refresh the build with the repo's
+# agent-tools build script.
+set -uo pipefail
+
+# install.sh replaces the placeholder below with the checkout it installed
+# from; run straight from the repo, the checkout is found from this file.
+recorded='@REPO_DIR@'
+if [[ "$recorded" == @*@ ]]; then
+  recorded="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." 2>/dev/null && pwd)"
+fi
+repo="${PROJECTS_REPO_DIR:-$recorded}"
+
+export INIT_CWD="${INIT_CWD:-$PWD}"
+
+cd "$repo/mcp" || exit 1
+if [[ ! -f dist/index.js ]]; then
+  echo "876-projects-mcp: no build at $repo/mcp/dist/index.js; run: pnpm --dir $repo agent-tools:build" >&2
+  exit 1
+fi
+exec node --conditions=react-server dist/index.js "$@"

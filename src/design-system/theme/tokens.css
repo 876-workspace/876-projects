@@ -1,0 +1,416 @@
+/* ─────────────────────────────────────────────────────────────────────────
+   Projects design system: runtime tokens (the 876 apps theme). Every custom
+   property lives under the --projects-* namespace so shared 876 tokens
+   never collide.
+
+   Two themes exist in 876 and must not mix:
+   - The apps theme (this file): near-neutral cool greys, a charcoal primary,
+     blue as the one accent, and seven fixed tones (blue, violet, pink,
+     green, amber, teal, slate). No orange anywhere.
+   - The 876 Identity theme (sign-in surfaces): grey and white base with
+     Jamaica's black, green and gold. Projects app UI never uses identity
+     green or gold.
+
+   Existing --projects-* token names remain mapped onto the new values so
+   every Projects component inherits the apps theme automatically.
+   ───────────────────────────────────────────────────────────────────────── */
+:root {
+  /* surfaces: frame < card < raised. Raised (--projects-raised /
+     --projects-surface) is white: inputs, selected and hovered rows, active
+     segments, menus, modals. */
+  --projects-frame: #eef0f2;
+  --projects-canvas: var(--projects-frame);
+  --projects-shell: var(--projects-frame);
+  --projects-card: #fbfbfc;
+  --projects-raised: #ffffff;
+  --projects-surface: #ffffff;
+  --projects-surface-subtle: #e7e9ec;
+  --projects-sunken: #e4e6ea;
+  --projects-secondary: #e7e9ec;
+  --projects-secondary-hover: #dfe2e6;
+  --projects-track: #e4e6ea;
+  --projects-hover: rgb(15 23 42 / 0.04);
+  --projects-scrim: rgb(15 23 42 / 0.28);
+  --projects-overlay: var(--projects-scrim);
+  --projects-scrollbar: rgb(15 23 42 / 0.16);
+
+  /* lines */
+  --projects-divider: rgb(15 23 42 / 0.06);
+  --projects-border: rgb(15 23 42 / 0.08);
+  --projects-border-strong: rgb(15 23 42 / 0.14);
+
+  /* text. muted/subtle hold 4.5:1 on card (#fbfbfc) and frame (#eef0f2);
+     faint is for placeholders, axis ticks and disabled text only. */
+  --projects-fg: #101214;
+  --projects-fg-body: #3f444b;
+  --projects-fg-muted: #646a73;
+  --projects-fg-subtle: #646a73;
+  --projects-fg-faint: #8b9099;
+  --projects-fg-inverse: #ffffff;
+
+  /* actions: the primary button is charcoal; blue is the one accent
+     (focus, selection, switches, checkboxes, radios, links, active tab). */
+  --projects-primary: #1f2226;
+  --projects-primary-hover: #33373d;
+  --projects-primary-fg: #ffffff;
+  --projects-accent: #255cea;
+  --projects-accent-hover: #1e4fd0;
+  --projects-accent-fg: #1d4ed8;
+  --projects-accent-soft: #e8efff;
+  --projects-accent-line: #c9d8fd;
+  --projects-on-accent: #ffffff;
+  --projects-focus: rgb(37 92 234 / 0.4);
+
+  /* tones: the seven fixed app colours. Each has solid (dots, bars, solid
+     icons), fg (text), soft (tinted fills), line (tinted borders) and tint
+     (light chart fills, estimate hatch). Status and charts read these. */
+  --projects-blue: #255cea;
+  --projects-blue-fg: #1d4ed8;
+  --projects-blue-soft: #e8efff;
+  --projects-blue-line: #c9d8fd;
+  --projects-blue-tint: #a9c2fb;
+  --projects-violet: #7c5cf0;
+  --projects-violet-fg: #6141d6;
+  --projects-violet-soft: #f0ecff;
+  --projects-violet-line: #dcd3fd;
+  --projects-violet-tint: #c4b5fd;
+  --projects-pink: #df1881;
+  --projects-pink-fg: #c0136f;
+  --projects-pink-soft: #fde8f3;
+  --projects-pink-line: #f8c6e1;
+  --projects-pink-tint: #f5a3cf;
+  --projects-green: #22a845;
+  --projects-green-fg: #15803d;
+  --projects-green-soft: #e3f7e8;
+  --projects-green-line: #bfe9ca;
+  --projects-green-tint: #a5e6ab;
+  --projects-amber: #d99a06;
+  --projects-amber-fg: #8a6100;
+  --projects-amber-soft: #fdf3d7;
+  --projects-amber-line: #f3dfa3;
+  --projects-amber-tint: #f1cd6b;
+  --projects-teal: #0e9f9a;
+  --projects-teal-fg: #0b7a76;
+  --projects-teal-soft: #e0f5f4;
+  --projects-teal-line: #b5e4e1;
+  --projects-teal-tint: #8dd5d0;
+  --projects-slate: #7b818b;
+  --projects-slate-fg: #4b515a;
+  --projects-slate-soft: #eef0f2;
+  --projects-slate-line: #dde0e5;
+  --projects-slate-tint: #c4c8cf;
+  /* glyphs and switch thumbs on a solid tone fill. White in light and dark. */
+  --projects-on-tone: #ffffff;
+
+  /* semantic: pink = below target / bad / destructive, green = on target /
+     good, blue = data and selection, amber = at risk and notices. No orange. */
+  --projects-negative: var(--projects-pink);
+  --projects-negative-fg: var(--projects-pink-fg);
+  --projects-negative-soft: var(--projects-pink-soft);
+  --projects-negative-line: var(--projects-pink-line);
+  --projects-negative-tint: var(--projects-pink-tint);
+  --projects-positive: var(--projects-green);
+  --projects-positive-fg: var(--projects-green-fg);
+  --projects-positive-soft: var(--projects-green-soft);
+  --projects-positive-line: var(--projects-green-line);
+  --projects-positive-tint: var(--projects-green-tint);
+  --projects-info: var(--projects-blue);
+  --projects-info-fg: var(--projects-blue-fg);
+  --projects-info-soft: var(--projects-blue-soft);
+  --projects-info-line: var(--projects-blue-line);
+  --projects-info-tint: var(--projects-blue-tint);
+  --projects-warning: var(--projects-amber);
+  --projects-warning-fg: var(--projects-amber-fg);
+  --projects-warning-soft: var(--projects-amber-soft);
+  --projects-warning-border: var(--projects-amber-line);
+  --projects-warning-line: var(--projects-amber-line);
+  --projects-warning-tint: var(--projects-amber-tint);
+
+  /* exhibit categories: categorical series in D06 order (blue, violet, teal,
+     green, amber, pink — no orange), each holding 3:1 or better against
+     frame, card and surface (exhibit-palette.test.ts). */
+  --projects-exhibit-1: #255cea;
+  --projects-exhibit-2: #7c5cf0;
+  --projects-exhibit-3: #0b7a76;
+  --projects-exhibit-4: #15803d;
+  --projects-exhibit-5: #8a6100;
+  --projects-exhibit-6: #df1881;
+
+  /* hatch: the signature stripe, for estimates and unfinished parts only.
+     2px stroke, 2px gap, leaning "/" */
+  --projects-hatch-stroke: 2px;
+  --projects-hatch-step: 4px;
+  --projects-hatch-neutral: #a3a8b0;
+  --projects-hatch-track: rgb(15 23 42 / 0.07);
+
+  /* insight panel gradient stops: navy into blue, lit by lilac and rose.
+     No peach or orange. */
+  --projects-insight-navy: #131a3a;
+  --projects-insight-blue: #3a5fb8;
+  --projects-insight-sky: #78a3d8;
+  --projects-insight-sand: #b9b0e8;
+  --projects-insight-peach: #e3a9c6;
+  --projects-insight-fg: #ffffff;
+
+  /* elevation */
+  --projects-shadow-card:
+    0 1px 2px rgb(16 24 40 / 0.04), 0 1px 3px rgb(16 24 40 / 0.03);
+  --projects-shadow-control: 0 1px 2px rgb(16 24 40 / 0.07);
+  --projects-shadow-sm: var(--projects-shadow-control);
+  --projects-shadow-raised:
+    0 1px 2px rgb(16 24 40 / 0.05), 0 8px 24px rgb(16 24 40 / 0.08);
+  --projects-shadow-primary:
+    0 1px 2px rgb(16 24 40 / 0.22), inset 0 1px 0 rgb(255 255 255 / 0.1);
+  --projects-shadow-pop:
+    0 4px 12px rgb(16 24 40 / 0.08), 0 24px 48px rgb(16 24 40 / 0.14);
+  --projects-shadow-modal: 0 24px 70px rgb(16 24 40 / 0.22);
+  --projects-shadow-dock:
+    0 2px 8px rgb(16 24 40 / 0.06), 0 14px 36px rgb(16 24 40 / 0.14);
+
+  /* shape */
+  --projects-radius-modal: 26px;
+  --projects-radius-card: 22px;
+  --projects-radius-panel: 16px;
+  --projects-radius-tile: 12px;
+  --projects-radius-row: 12px;
+  --projects-radius-control: 12px;
+  --projects-radius-sm: 8px;
+  --projects-radius-icon: 8px;
+  --projects-radius-pill: 999px;
+
+  /* type: phone defaults use system font and bold large titles; desktop
+     switches to Geist/Inter with light display titles. */
+  --projects-font-sans:
+    -apple-system, BlinkMacSystemFont, 'SF Pro Text',
+    var(--font-geist-sans, 'Geist'), 'Inter', system-ui, 'Segoe UI', sans-serif;
+  --projects-text-display: 56px;
+  --projects-text-title: 30px;
+  --projects-title-weight: 700;
+  --projects-tracking-title: -0.025em;
+  --projects-text-stat: 28px;
+  --projects-text-heading: 19px;
+  --projects-heading-weight: 700;
+  --projects-text-card-title: var(--projects-text-heading);
+  --projects-text-section-title: var(--projects-text-heading);
+  --projects-text-body: 15px;
+  --projects-text-small: 13px;
+  --projects-text-caption: 12px;
+  --projects-text-micro: 12px;
+  --projects-text-tiny: 11px;
+  --projects-tracking-display: -0.04em;
+  --projects-tracking-heading: -0.015em;
+
+  /* control heights */
+  --projects-control-lg: 48px;
+  --projects-control: 40px;
+  --projects-control-sm: 32px;
+  --projects-control-xs: 26px;
+  --projects-control-height: var(--projects-control);
+  --projects-control-height-sm: var(--projects-control-sm);
+
+  /* layout & density: comfortable by default (56px table rows, 52px phone
+     list rows), compact as an explicit option. */
+  --projects-card-padding: 16px;
+  --projects-sidebar-width: 212px;
+  --projects-sidebar-collapsed-width: 64px;
+  --projects-workspace-pad-top: 24px;
+  --projects-workspace-pad-x: 28px;
+  --projects-workspace-pad-bottom: 40px;
+  --projects-page-max: none;
+  --projects-stack-gap: 16px;
+  --projects-section-gap: 16px;
+  --projects-section-header-gap: 14px;
+  --projects-tab-height: 40px;
+  --projects-list-row: 52px;
+  --projects-list-row-compact: 44px;
+  --projects-list-icon: 29px;
+  --projects-table-row: 56px;
+  --projects-table-row-compact: 44px;
+  --projects-table-head: 40px;
+  --projects-table-cell-x: 16px;
+  --projects-table-inset: 8px;
+  --projects-modal-width: 560px;
+  --projects-modal-pad: 24px;
+}
+
+/* Desktop: Geist/Inter, light display titles, comfortable density, and pages
+   capped at 1360px (--projects-page-max). */
+@media (min-width: 40rem) {
+  :root {
+    --projects-font-sans:
+      var(--font-geist-sans, 'Geist'), 'Inter', system-ui, -apple-system,
+      'Segoe UI', sans-serif;
+    --projects-text-display: 52px;
+    --projects-text-title: 32px;
+    --projects-title-weight: 400;
+    --projects-tracking-title: -0.035em;
+    --projects-text-stat: 26px;
+    --projects-text-heading: 16px;
+    --projects-heading-weight: 500;
+    --projects-text-body: 14px;
+    --projects-text-small: 13px;
+    --projects-text-caption: 12px;
+    --projects-control-lg: 40px;
+    --projects-control: 34px;
+    --projects-control-sm: 28px;
+    --projects-control-xs: 24px;
+    --projects-radius-modal: 22px;
+    --projects-radius-card: 18px;
+    --projects-radius-panel: 14px;
+    --projects-radius-tile: 10px;
+    --projects-radius-row: 10px;
+    --projects-radius-control: 10px;
+    --projects-card-padding: 20px;
+    --projects-page-max: 1360px;
+    --projects-list-row: 48px;
+    --projects-list-row-compact: 40px;
+    --projects-table-row: 56px;
+    --projects-table-row-compact: 42px;
+    --projects-table-head: 40px;
+    --projects-table-cell-x: 16px;
+    --projects-modal-width: 480px;
+    --projects-modal-pad: 20px;
+  }
+}
+
+/* Dark: same structure, each plane lighter than the one behind it. The
+   charcoal primary becomes near-white. */
+:root[data-theme='dark'],
+:root.dark,
+.dark {
+  --projects-frame: #111214;
+  --projects-shell: #111214;
+  --projects-card: #18191c;
+  --projects-raised: #212327;
+  --projects-surface: #212327;
+  --projects-surface-subtle: #26282c;
+  --projects-sunken: #2b2d31;
+  --projects-secondary: #26282c;
+  --projects-secondary-hover: #2f3236;
+  --projects-track: #2b2d31;
+  --projects-hover: rgb(255 255 255 / 0.05);
+  --projects-scrim: rgb(0 0 0 / 0.6);
+  --projects-scrollbar: rgb(255 255 255 / 0.16);
+
+  --projects-divider: rgb(255 255 255 / 0.06);
+  --projects-border: rgb(255 255 255 / 0.08);
+  --projects-border-strong: rgb(255 255 255 / 0.14);
+
+  --projects-fg: #f3f4f6;
+  --projects-fg-body: #c9ccd2;
+  --projects-fg-muted: #9ca1aa;
+  --projects-fg-subtle: #9ca1aa;
+  --projects-fg-faint: #6f747d;
+  --projects-fg-inverse: #111214;
+
+  --projects-primary: #f1f2f4;
+  --projects-primary-hover: #ffffff;
+  --projects-primary-fg: #15171a;
+  --projects-accent: #5b8cff;
+  --projects-accent-hover: #7aa2ff;
+  --projects-accent-fg: #8fb0ff;
+  --projects-accent-soft: #172443;
+  --projects-accent-line: #2c3f6e;
+  --projects-on-accent: #0c1426;
+  --projects-focus: rgb(110 150 255 / 0.55);
+
+  --projects-blue: #5b8cff;
+  --projects-blue-fg: #9db8ff;
+  --projects-blue-soft: #16223f;
+  --projects-blue-line: #26386a;
+  --projects-blue-tint: #3a5590;
+  --projects-violet: #9a82ff;
+  --projects-violet-fg: #c2b3ff;
+  --projects-violet-soft: #221b40;
+  --projects-violet-line: #352a63;
+  --projects-violet-tint: #5a47a3;
+  --projects-pink: #f0479e;
+  --projects-pink-fg: #f68bc2;
+  --projects-pink-soft: #3a1329;
+  --projects-pink-line: #5a1f40;
+  --projects-pink-tint: #7d2a57;
+  --projects-green: #3fcf63;
+  --projects-green-fg: #7ee29a;
+  --projects-green-soft: #10291a;
+  --projects-green-line: #1d4a2c;
+  --projects-green-tint: #2a6a3f;
+  --projects-amber: #f0b429;
+  --projects-amber-fg: #f5cf6e;
+  --projects-amber-soft: #33270c;
+  --projects-amber-line: #574316;
+  --projects-amber-tint: #8d6c1f;
+  --projects-teal: #2cc4bd;
+  --projects-teal-fg: #7fded8;
+  --projects-teal-soft: #0e2a29;
+  --projects-teal-line: #184746;
+  --projects-teal-tint: #226a66;
+  --projects-slate: #8a909a;
+  --projects-slate-fg: #c3c7ce;
+  --projects-slate-soft: #23252a;
+  --projects-slate-line: #33363c;
+  --projects-slate-tint: #4a4e56;
+
+  --projects-exhibit-1: #5b8cff;
+  --projects-exhibit-2: #9a82ff;
+  --projects-exhibit-3: #2cc4bd;
+  --projects-exhibit-4: #3fcf63;
+  --projects-exhibit-5: #f0b429;
+  --projects-exhibit-6: #f0479e;
+
+  --projects-hatch-neutral: #5c6068;
+  --projects-hatch-track: rgb(255 255 255 / 0.12);
+
+  --projects-insight-navy: #0d1330;
+  --projects-insight-blue: #2a4a96;
+  --projects-insight-sky: #4f7cb8;
+  --projects-insight-sand: #6f64b0;
+  --projects-insight-peach: #9c5f86;
+
+  --projects-shadow-card: none;
+  --projects-shadow-control: 0 1px 2px rgb(0 0 0 / 0.4);
+  --projects-shadow-raised:
+    0 1px 2px rgb(0 0 0 / 0.4), 0 8px 24px rgb(0 0 0 / 0.35);
+  --projects-shadow-primary: 0 1px 2px rgb(0 0 0 / 0.4);
+  --projects-shadow-pop:
+    0 4px 12px rgb(0 0 0 / 0.4), 0 24px 48px rgb(0 0 0 / 0.5);
+  --projects-shadow-modal: 0 24px 70px rgb(0 0 0 / 0.6);
+  --projects-shadow-dock:
+    0 2px 8px rgb(0 0 0 / 0.4), 0 14px 36px rgb(0 0 0 / 0.55);
+}
+
+html {
+  font-family: var(--projects-font-sans);
+  color: var(--projects-fg);
+  background: var(--projects-frame);
+  -webkit-font-smoothing: antialiased;
+}
+
+/* Signature hatched bar. --projects-hatch-c is set per element via style. */
+.hatch-track {
+  position: relative;
+  height: 6px;
+  border-radius: var(--projects-radius-pill);
+  background: repeating-linear-gradient(
+    135deg,
+    var(--projects-hatch-track) 0 1px,
+    transparent 1px var(--projects-hatch-step)
+  );
+}
+.hatch-fill {
+  position: absolute;
+  inset: 0 auto 0 0;
+  border-radius: var(--projects-radius-pill);
+  background: repeating-linear-gradient(
+    135deg,
+    var(--projects-hatch-c) 0 var(--projects-hatch-stroke),
+    transparent var(--projects-hatch-stroke) var(--projects-hatch-step)
+  );
+}
+.hatch-target {
+  position: absolute;
+  top: -4px;
+  height: 14px;
+  width: 2px;
+  background: var(--projects-fg);
+  opacity: 0.7;
+}

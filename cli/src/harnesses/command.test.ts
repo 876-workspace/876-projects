@@ -1,0 +1,389 @@
+import { describe, expect, it } from 'vitest'
+import { HARNESS_LAUNCH_PROFILES } from '@876/projects/ai-catalog/seed'
+
+import type { HarnessId } from '../harness.js'
+import { detectDelegateLaunch } from '../integration/hook-run.js'
+import {
+  buildHarnessCommand,
+  buildDelegatedHarnessCommand,
+  extractHarnessIdentity,
+  forwardCodexMcpEnv,
+  type DelegationSpec,
+  injectWorkerPrompt,
+} from './command.js'
+
+const commands: [HarnessId, string[]][] = [
+  ['claude', ['claude', '-p', 'Fix auth']],
+  ['codex', ['codex', 'exec', 'Fix auth']],
+  ['opencode', ['opencode', 'run', 'Fix auth']],
+  ['cline', ['cline', 'Fix auth']],
+  ['agy', ['agy', '--print', 'Fix auth']],
+  ['command-code', ['command-code', '-p', 'Fix auth']],
+  ['muse', ['muse', 'exec', 'Fix auth']],
+  ['cursor', ['cursor-agent', '-p', 'Fix auth']],
+  ['copilot', ['copilot', '-p', 'Fix auth']],
+  ['amp', ['amp', '-x', 'Fix auth']],
+  ['goose', ['goose', 'run', '-t', 'Fix auth']],
+  ['aider', ['aider', '--message', 'Fix auth']],
+  ['qwen', ['qwen', '--prompt', 'Fix auth']],
+  ['kimi', ['kimi', '--print', '--prompt', 'Fix auth']],
+  ['kiro', ['kiro-cli', 'chat', '--no-interactive', 'Fix auth']],
+  ['droid', ['droid', 'exec', 'Fix auth']],
+  ['grok', ['grok', '-p', 'Fix auth']],
+  ['q', ['q', 'chat', '--no-interactive', 'Fix auth']],
+  ['kilo', ['kilo', 'run', 'Fix auth']],
+  ['warp', ['oz', 'agent', 'run', '--prompt', 'Fix auth']],
+  ['openhands', ['openhands', '--headless', '--task', 'Fix auth']],
+]
+
+describe('catalog headless commands', () => {
+  it.each(commands)(
+    'preserves structured %s settings when injecting the worker protocol',
+    (id) => {
+      const supportsModel = HARNESS_LAUNCH_PROFILES[id].modelFlags.length > 0
+      const command = buildDelegatedHarnessCommand(
+        {
+          taskId: 'task',
+          briefId: 'brief',
+          harness: id,
+          access: 'standard',
+          ...(supportsModel ? { model: 'chosen-model' } : {}),
+        },
+        'assignment'
+      )
+      const injected = injectWorkerPrompt(
+        command,
+        (prompt) => `Worker: ${prompt}`
+      )
+      if (supportsModel) expect(injected).toContain('chosen-model')
+      expect(injected).toContain('Worker: assignment')
+    }
+  )
+  it.each([
+    ['claude', 'mcp list', "-p 'Fix auth'"],
+    ['codex', 'features list', "exec 'Fix auth'"],
+    ['opencode', 'models', "run 'Fix auth'"],
+    ['cline', 'version', "'Fix auth'"],
+    ['agy', 'models', "--print 'Fix auth'"],
+    ['command-code', '--list-models', "-p 'Fix auth'"],
+    ['muse', 'config status', "exec 'Fix auth'"],
+  ])(
+    'ignores %s read-only probes but detects agent starts',
+    (binary, probe, launch) => {
+      const detect = (command: string) =>
+        detectDelegateLaunch({ tool_name: 'Bash', tool_input: { command } })
+      expect(detect(`${binary} ${probe}`)).toBeNull()
+      expect(detect(`${binary} ${launch}`)).not.toBeNull()
+      expect(detect(`${binary} ${launch} --help`)).not.toBeNull()
+    }
+  )
+  it.each(commands)(
+    'builds and tracks %s without changing flag values',
+    (id, command) => {
+      expect(buildHarnessCommand(id, 'Fix auth')).toEqual(command)
+      const withModel = [...command, '--model', 'chosen-model']
+      expect(
+        injectWorkerPrompt(withModel, (prompt) => `Worker: ${prompt}`)
+      ).toEqual([
+        ...command.slice(0, -1),
+        'Worker: Fix auth',
+        '--model',
+        'chosen-model',
+      ])
+      expect(withModel).toEqual([...command, '--model', 'chosen-model'])
+    }
+  )
+
+  it.each(commands)(
+    'detects raw %s launches and ignores tracked commands and probes',
+    (id, command) => {
+      const detect = (text: string) =>
+        detectDelegateLaunch({
+          tool_name: 'Bash',
+          tool_input: { command: text },
+        })
+      const native = command.map((arg) => `'${arg}'`).join(' ')
+      expect(detect(native)).toMatchObject({ harness: id })
+      expect(detect(`eight76 delegate ${id} -- ${native}`)).toBeNull()
+      expect(detect(`${command[0]} --help`)).toBeNull()
+      expect(detect(`${command[0]} --version`)).toBeNull()
+      expect(
+        detect(`eight76 delegate ${id} -- ${native}; ${native}`)
+      ).toMatchObject({
+        harness: id,
+      })
+    }
+  )
+
+  it.each([
+    [
+      ['claude', '-p', 'Fix auth', '--model=x', '--effort', 'max'],
+      { rawModelIdentifier: 'x', rawReasoningEffort: 'max' },
+    ],
+    [
+      [
+        'codex',
+        'exec',
+        '-m',
+        'x',
+        '-c',
+        'model_reasoning_effort="high"',
+        'Fix auth',
+      ],
+      { rawModelIdentifier: 'x', rawReasoningEffort: 'high' },
+    ],
+    [
+      ['opencode', 'run', '--model=p/x#max', 'Fix auth'],
+      { rawModelIdentifier: 'p/x', rawReasoningEffort: 'max' },
+    ],
+    [
+      ['cline', '-m', 'x', '--thinking=xhigh', 'Fix auth'],
+      { rawModelIdentifier: 'x', rawReasoningEffort: 'xhigh' },
+    ],
+    [
+      ['agy', '-c', '--model=x', '--effort=max', '-p', 'Fix auth'],
+      { rawModelIdentifier: 'x', rawReasoningEffort: 'max' },
+    ],
+    [
+      ['command-code', '-p', 'Fix auth', '-m', 'x', '--effort=max'],
+      { rawModelIdentifier: 'x', rawReasoningEffort: 'max' },
+    ],
+    [
+      ['muse', 'exec', '--model=x', '--effort=ultra', 'Fix auth'],
+      { rawModelIdentifier: 'x', rawReasoningEffort: 'ultra' },
+    ],
+    [
+      ['cursor-agent', '-p', 'Fix auth', '--model=x'],
+      { rawModelIdentifier: 'x' },
+    ],
+    [
+      ['copilot', '-p', 'Fix auth', '--model=x', '--reasoning-effort=high'],
+      { rawModelIdentifier: 'x', rawReasoningEffort: 'high' },
+    ],
+    [['amp', '-x', 'Fix auth', '--model=x'], {}],
+    [['goose', 'run', '--text', 'Fix auth'], {}],
+    [
+      ['aider', '-m', 'Fix auth', '--model=x', '--reasoning-effort=high'],
+      { rawModelIdentifier: 'x', rawReasoningEffort: 'high' },
+    ],
+    [['qwen', '-p', 'Fix auth', '--model=x'], { rawModelIdentifier: 'x' }],
+    [
+      ['kimi', '--print', '-p', 'Fix auth', '-m', 'x'],
+      { rawModelIdentifier: 'x' },
+    ],
+    [
+      ['kiro-cli', 'chat', '--model=x', '--effort=high', 'Fix auth'],
+      { rawModelIdentifier: 'x', rawReasoningEffort: 'high' },
+    ],
+    [
+      ['droid', 'exec', '--model=x', '--reasoning-effort=high', 'Fix auth'],
+      { rawModelIdentifier: 'x', rawReasoningEffort: 'high' },
+    ],
+    [
+      ['grok', '-p', 'Fix auth', '--model=x', '--effort=high'],
+      { rawModelIdentifier: 'x', rawReasoningEffort: 'high' },
+    ],
+    [['q', 'chat', '--model=x', 'Fix auth'], { rawModelIdentifier: 'x' }],
+    [
+      ['kilo', 'run', '--model=x', '--variant=high', 'Fix auth'],
+      { rawModelIdentifier: 'x', rawReasoningEffort: 'high' },
+    ],
+    [
+      ['oz', 'agent', 'run', '--prompt', 'Fix auth', '--model=x'],
+      { rawModelIdentifier: 'x' },
+    ],
+    [['openhands', '--headless', '--task', 'Fix auth'], {}],
+  ] satisfies [string[], Record<string, string>][])(
+    'extracts native identity from %j',
+    (command, expected) => {
+      expect(extractHarnessIdentity(command)).toEqual(expected)
+    }
+  )
+
+  it('preserves wrappers, missing prompt values and literal option-shaped prompts', () => {
+    expect(
+      injectWorkerPrompt(['node', 'worker.js', 'text'], (p) => `Worker: ${p}`)
+    ).toEqual(['node', 'worker.js', 'text'])
+    expect(
+      injectWorkerPrompt(['agy', '-p', '--model', 'x'], (p) => `Worker: ${p}`)
+    ).toEqual(['agy', '-p', '--model', 'x'])
+    expect(
+      injectWorkerPrompt(
+        ['codex', 'exec', '-p', 'profile', '--', '--model=x'],
+        (p) => `Worker: ${p}`
+      )
+    ).toEqual(['codex', 'exec', '-p', 'profile', '--', 'Worker: --model=x'])
+    expect(
+      injectWorkerPrompt(
+        ['agy', '--print=Fix auth', '--effort=max'],
+        (p) => `Worker: ${p}`
+      )
+    ).toEqual(['agy', '--print=Worker: Fix auth', '--effort=max'])
+    expect(
+      extractHarnessIdentity(['codex', 'exec', '--', '--model=x'])
+    ).toEqual({})
+    expect(extractHarnessIdentity(['agy', '--print', '--model=x'])).toEqual({})
+    expect(
+      injectWorkerPrompt(
+        ['command-code', '--print=Fix auth', '--model=x'],
+        (p) => `Worker: ${p}`
+      )
+    ).toEqual(['command-code', '--print=Worker: Fix auth', '--model=x'])
+    expect(
+      injectWorkerPrompt(['codex', 'exec', 'exec'], (p) => `Worker: ${p}`)
+    ).toEqual(['codex', 'exec', 'Worker: exec'])
+  })
+})
+
+describe('forwardCodexMcpEnv', () => {
+  it('names the worker variables in the Codex MCP server env_vars', () => {
+    expect(
+      forwardCodexMcpEnv(
+        ['codex', 'exec', '--model', 'gpt-5', 'work'],
+        ['PROJECTS_DELEGATION_TOKEN', 'PROJECTS_EXECUTION_ID', 'INIT_CWD']
+      )
+    ).toEqual([
+      'codex',
+      '-c',
+      'mcp_servers.876-projects.env_vars=["PROJECTS_DELEGATION_TOKEN","PROJECTS_EXECUTION_ID","INIT_CWD"]',
+      'exec',
+      '--model',
+      'gpt-5',
+      'work',
+    ])
+  })
+
+  it('leaves other harnesses and empty lists unchanged', () => {
+    expect(forwardCodexMcpEnv(['claude', '-p', 'x'], ['A'])).toEqual([
+      'claude',
+      '-p',
+      'x',
+    ])
+    expect(forwardCodexMcpEnv(['codex', 'exec'], [])).toEqual(['codex', 'exec'])
+  })
+})
+
+function spec(overrides: Partial<DelegationSpec> = {}): DelegationSpec {
+  return {
+    taskId: 'task_1',
+    briefId: 'brief_1',
+    harness: 'codex',
+    access: 'standard',
+    ...overrides,
+  }
+}
+
+describe('structured delegation commands', () => {
+  it('translates Codex model, effort and trusted access', () => {
+    expect(
+      buildDelegatedHarnessCommand(
+        spec({ model: 'gpt-5', effort: 'high', access: 'trusted' }),
+        'work'
+      )
+    ).toEqual([
+      'codex',
+      'exec',
+      '--model',
+      'gpt-5',
+      '-c',
+      'model_reasoning_effort="high"',
+      '--dangerously-bypass-approvals-and-sandbox',
+      '--json',
+      'work',
+    ])
+  })
+
+  it('translates Claude settings', () => {
+    expect(
+      buildDelegatedHarnessCommand(
+        spec({
+          harness: 'claude',
+          model: 'sonnet',
+          effort: 'low',
+          access: 'trusted',
+        }),
+        'work'
+      )
+    ).toEqual([
+      'claude',
+      '-p',
+      '--model',
+      'sonnet',
+      '--effort',
+      'low',
+      '--dangerously-skip-permissions',
+      '--output-format',
+      'stream-json',
+      '--verbose',
+      'work',
+    ])
+  })
+
+  it('adds Claude stream flags and a single --session-id when provided', () => {
+    const command = buildDelegatedHarnessCommand(spec({ harness: 'claude' }), 'work', {
+      nativeSessionId: '11111111-1111-4111-8111-111111111111',
+    })
+    expect(command).toEqual([
+      'claude',
+      '-p',
+      '--output-format',
+      'stream-json',
+      '--verbose',
+      '--session-id',
+      '11111111-1111-4111-8111-111111111111',
+      'work',
+    ])
+    expect(command.filter((arg) => arg === '--session-id')).toHaveLength(1)
+  })
+
+  it('preserves caller --output-format without duplicating it', () => {
+    const command = buildDelegatedHarnessCommand(spec({ harness: 'claude' }), 'work', {
+      nativeSessionId: '11111111-1111-4111-8111-111111111111',
+      args: ['--output-format', 'text'],
+    })
+    expect(command.filter((arg) => arg === '--output-format')).toHaveLength(1)
+    expect(command).toContain('text')
+    expect(command).not.toContain('stream-json')
+    expect(command).toEqual([
+      'claude',
+      '-p',
+      '--verbose',
+      '--session-id',
+      '11111111-1111-4111-8111-111111111111',
+      '--output-format',
+      'text',
+      'work',
+    ])
+  })
+
+  it('adds --json for Codex and ignores nativeSessionId when unsupported', () => {
+    expect(
+      buildDelegatedHarnessCommand(spec({ harness: 'codex' }), 'work', {
+        nativeSessionId: 'unused-id',
+      })
+    ).toEqual(['codex', 'exec', '--json', 'work'])
+  })
+
+  it('adds --output-format stream-json for agy, ignores nativeSessionId, and preserves caller --output-format', () => {
+    expect(
+      buildDelegatedHarnessCommand(spec({ harness: 'agy' }), 'work', {
+        nativeSessionId: 'unused-id',
+      })
+    ).toEqual(['agy', '--output-format', 'stream-json', '--print', 'work'])
+
+    expect(
+      buildDelegatedHarnessCommand(spec({ harness: 'agy' }), 'work', {
+        args: ['--output-format', 'text'],
+      })
+    ).toEqual(['agy', '--output-format', 'text', '--print', 'work'])
+  })
+
+  it('rejects trusted access where it cannot be represented', () => {
+    expect(() =>
+      buildDelegatedHarnessCommand(
+        spec({ harness: 'opencode', access: 'trusted' }),
+        'work'
+      )
+    ).toThrow(expect.objectContaining({ code: 'ACCESS_MODE_UNSUPPORTED' }))
+  })
+})

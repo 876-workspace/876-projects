@@ -1,0 +1,295 @@
+import type { Request, Response } from 'express'
+
+import {
+  sendProjectsError,
+  sendProjectsList,
+  sendProjectsResult,
+} from '../../http/result.js'
+import { requestModules } from '../../http/module-access.js'
+import {
+  getSessionPrincipal,
+  getSessionUserId,
+} from '../../http/session-auth.js'
+import {
+  getRequestProjectAccessScope,
+  resolveProjectActor,
+  resolveProjectScope,
+  sendAccessFailure,
+} from '../software/project-access.js'
+import * as service from './calendar.service.js'
+import {
+  addAttendeeBodySchema,
+  attendeeParamsSchema,
+  createEventBodySchema,
+  createReminderBodySchema,
+  dueRemindersQuerySchema,
+  eventParamsSchema,
+  listEventsQuerySchema,
+  listRemindersQuerySchema,
+  myWorkQuerySchema,
+  organizationParamsSchema,
+  parseCalendarQuery,
+  parseDueRemindersQuery,
+  reminderMutationQuerySchema,
+  reminderParamsSchema,
+  respondAttendeeBodySchema,
+  updateEventBodySchema,
+  updateReminderBodySchema,
+} from './calendar.schemas.js'
+
+export async function listEvents(req: Request, res: Response) {
+  const params = organizationParamsSchema.parse(req.params)
+  const query = listEventsQuerySchema.parse(req.query)
+  const scope = getRequestProjectAccessScope(res)
+  if (scope && !scope.unrestricted && query.projectId) {
+    try {
+      const actor = await resolveProjectActor(req, res)
+      const checked = await resolveProjectScope(
+        params.organizationId,
+        query.projectId,
+        actor,
+        'read'
+      )
+      if (checked.error)
+        return sendProjectsResult(res, { data: null, error: checked.error })
+    } catch (error) {
+      if (sendAccessFailure(res, error)) return
+      throw error
+    }
+  }
+  const result = await service.listEvents(params.organizationId, query)
+  if (result.error === null && scope && !scope.unrestricted) {
+    result.data = result.data.filter((event) =>
+      scope.readableIds.has(event.projectId)
+    )
+  }
+  return sendProjectsList(
+    res,
+    result,
+    `/v1/organizations/${params.organizationId}/events`
+  )
+}
+
+export async function createEvent(req: Request, res: Response) {
+  const params = organizationParamsSchema.parse(req.params)
+  const body = createEventBodySchema.parse(req.body)
+  try {
+    const actor = await resolveProjectActor(req, res)
+    const checked = await resolveProjectScope(
+      params.organizationId,
+      body.projectId,
+      actor,
+      'write'
+    )
+    if (checked.error)
+      return sendProjectsResult(res, { data: null, error: checked.error })
+  } catch (error) {
+    if (sendAccessFailure(res, error)) return
+    throw error
+  }
+  return sendProjectsResult(
+    res,
+    await service.createEvent(params.organizationId, body),
+    201
+  )
+}
+
+export async function retrieveEvent(req: Request, res: Response) {
+  const params = eventParamsSchema.parse(req.params)
+  return sendProjectsResult(
+    res,
+    await service.retrieveEvent(params.organizationId, params.eventId)
+  )
+}
+
+export async function updateEvent(req: Request, res: Response) {
+  const params = eventParamsSchema.parse(req.params)
+  return sendProjectsResult(
+    res,
+    await service.updateEvent(
+      params.organizationId,
+      params.eventId,
+      updateEventBodySchema.parse(req.body)
+    )
+  )
+}
+
+export async function removeEvent(req: Request, res: Response) {
+  const params = eventParamsSchema.parse(req.params)
+  return sendProjectsResult(
+    res,
+    await service.removeEvent(params.organizationId, params.eventId)
+  )
+}
+
+export async function addAttendee(req: Request, res: Response) {
+  const params = eventParamsSchema.parse(req.params)
+  return sendProjectsResult(
+    res,
+    await service.addAttendee(
+      params.organizationId,
+      params.eventId,
+      addAttendeeBodySchema.parse(req.body)
+    ),
+    201
+  )
+}
+
+export async function respondAttendee(req: Request, res: Response) {
+  const params = attendeeParamsSchema.parse(req.params)
+  return sendProjectsResult(
+    res,
+    await service.respondAttendee(
+      params.organizationId,
+      params.eventId,
+      params.userId,
+      respondAttendeeBodySchema.parse(req.body)
+    )
+  )
+}
+
+export async function removeAttendee(req: Request, res: Response) {
+  const params = attendeeParamsSchema.parse(req.params)
+  return sendProjectsResult(
+    res,
+    await service.removeAttendee(
+      params.organizationId,
+      params.eventId,
+      params.userId
+    )
+  )
+}
+
+export async function listReminders(req: Request, res: Response) {
+  const params = organizationParamsSchema.parse(req.params)
+  const query = listRemindersQuerySchema.parse(req.query)
+  return sendProjectsList(
+    res,
+    await service.listReminders(params.organizationId, query.createdBy),
+    `/v1/organizations/${params.organizationId}/reminders`
+  )
+}
+
+export async function createReminder(req: Request, res: Response) {
+  const params = organizationParamsSchema.parse(req.params)
+  return sendProjectsResult(
+    res,
+    await service.createReminder(
+      params.organizationId,
+      createReminderBodySchema.parse(req.body)
+    ),
+    201
+  )
+}
+
+export async function updateReminder(req: Request, res: Response) {
+  const params = reminderParamsSchema.parse(req.params)
+  const query = reminderMutationQuerySchema.parse(req.query)
+  return sendProjectsResult(
+    res,
+    await service.updateReminder(
+      params.organizationId,
+      params.reminderId,
+      query.userId,
+      updateReminderBodySchema.parse(req.body)
+    )
+  )
+}
+
+export async function removeReminder(req: Request, res: Response) {
+  const params = reminderParamsSchema.parse(req.params)
+  const query = reminderMutationQuerySchema.parse(req.query)
+  return sendProjectsResult(
+    res,
+    await service.removeReminder(
+      params.organizationId,
+      params.reminderId,
+      query.userId
+    )
+  )
+}
+
+export async function listDueReminders(req: Request, res: Response) {
+  const params = organizationParamsSchema.parse(req.params)
+  const raw = dueRemindersQuerySchema.parse(req.query)
+  const query = parseDueRemindersQuery(raw)
+  return sendProjectsList(
+    res,
+    await service.listDueReminders(
+      params.organizationId,
+      query.at,
+      query.createdBy
+    ),
+    `/v1/organizations/${params.organizationId}/reminders/due`
+  )
+}
+
+export async function getCalendar(req: Request, res: Response) {
+  const params = organizationParamsSchema.parse(req.params)
+  const query = parseCalendarQuery({
+    from: req.query.from,
+    to: req.query.to,
+    projectId: req.query.projectId,
+    kinds: req.query.kinds,
+  })
+  const modules = await requestModules(req)
+  if (!modules) return sendProjectsError(res, 'projects/identity-unavailable')
+  const scope = getRequestProjectAccessScope(res)
+  if (scope && !scope.unrestricted && query.projectId) {
+    try {
+      const actor = await resolveProjectActor(req, res)
+      const checked = await resolveProjectScope(
+        params.organizationId,
+        query.projectId,
+        actor,
+        'read'
+      )
+      if (checked.error)
+        return sendProjectsResult(res, { data: null, error: checked.error })
+    } catch (error) {
+      if (sendAccessFailure(res, error)) return
+      throw error
+    }
+  }
+  const result = await service.getCalendar(params.organizationId, query, modules)
+  if (result.error === null && scope && !scope.unrestricted) {
+    result.data = {
+      ...result.data,
+      entries: result.data.entries.filter(
+        (entry) => !entry.projectId || scope.readableIds.has(entry.projectId)
+      ),
+    }
+  }
+  return sendProjectsResult(res, result)
+}
+
+export async function getMyWork(req: Request, res: Response) {
+  const params = organizationParamsSchema.parse(req.params)
+  const query = myWorkQuerySchema.parse(req.query)
+  const sessionUserId = getSessionUserId(res)
+  if (sessionUserId && query.userId !== sessionUserId)
+    return sendProjectsError(res, 'projects/forbidden')
+  // The session tier already resolved effective modules; internal callers
+  // resolve them once per request through the memoized module reader.
+  const modules =
+    getSessionPrincipal(res)?.modules ?? (await requestModules(req))
+  if (!modules) return sendProjectsError(res, 'projects/identity-unavailable')
+  const result = await service.getMyWork(
+    params.organizationId,
+    query.userId,
+    modules
+  )
+  const scope = getRequestProjectAccessScope(res)
+  if (result.error === null && scope && !scope.unrestricted) {
+    result.data = {
+      ...result.data,
+      assignedIssues: result.data.assignedIssues.filter((issue) =>
+        scope.readableIds.has(issue.projectId)
+      ),
+      upcomingEvents: result.data.upcomingEvents.filter((event) =>
+        scope.readableIds.has(event.projectId)
+      ),
+    }
+  }
+  return sendProjectsResult(res, result)
+}

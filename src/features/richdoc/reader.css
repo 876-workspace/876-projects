@@ -1,0 +1,294 @@
+/* Static reader composition. Loaded with the server-safe reader, so plans
+   without upgraded blocks need nothing else. Exhibit views add their own
+   styles in features/exhibits/exhibits.css. */
+
+.rd-reader {
+  --rd-wide-bleed: 0px;
+  color: var(--projects-fg-body);
+  font-size: var(--projects-text-body, 14px);
+  line-height: 1.65;
+}
+
+@media (min-width: 64rem) {
+  .rd-reader {
+    --rd-wide-bleed: 1.5rem;
+  }
+}
+
+/* Rhythm: blocks sit close, sections breathe. */
+.rd-reader .rd-doc > * {
+  margin-block: 0 1rem;
+}
+
+.rd-reader .rd-doc > h1,
+.rd-reader .rd-doc > h2,
+.rd-reader .rd-doc > h3,
+.rd-reader .rd-doc > h4 {
+  color: var(--projects-fg);
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  line-height: 1.25;
+  position: relative;
+  scroll-margin-top: 1.5rem;
+}
+
+.rd-reader .rd-doc > h1,
+.rd-reader .rd-doc > h2 {
+  font-size: 1.25rem;
+  margin-top: 3rem;
+  margin-bottom: 1rem;
+  padding-top: 1.25rem;
+  border-top: 1px solid var(--projects-border);
+}
+
+.rd-reader .rd-doc > h3 {
+  font-size: 1.0625rem;
+  margin-top: 2rem;
+  margin-bottom: 0.75rem;
+}
+
+.rd-reader .rd-doc > h4 {
+  font-size: 0.9375rem;
+  margin-top: 1.5rem;
+  margin-bottom: 0.5rem;
+}
+
+.rd-reader .rd-doc > :first-child {
+  margin-top: 0;
+  padding-top: 0;
+  border-top: 0;
+}
+
+.rd-reader .rd-doc > h1 + *,
+.rd-reader .rd-doc > h2 + *,
+.rd-reader .rd-doc > h3 + * {
+  margin-top: 0;
+}
+
+.rd-reader strong {
+  color: var(--projects-fg);
+}
+
+.rd-reader .rd-link {
+  color: var(--projects-fg);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  text-decoration-thickness: 1px;
+}
+
+.rd-reader .rd-list {
+  padding-left: 1.25rem;
+}
+
+/* Heading anchors: present for keyboard and touch, quiet until wanted. */
+.rd-reader .rd-anchor {
+  margin-left: 0.5rem;
+  color: var(--projects-fg-subtle);
+  text-decoration: none;
+  opacity: 0;
+  transition: opacity 120ms;
+}
+
+.rd-reader :is(h1, h2, h3, h4):hover .rd-anchor,
+.rd-reader .rd-anchor:focus-visible {
+  opacity: 1;
+}
+
+@media (hover: none) {
+  .rd-reader .rd-anchor {
+    opacity: 0.5;
+  }
+}
+
+/* Code: contained scroll, never the page. */
+.rd-reader pre.rd-code,
+.rd-reader .rd-code-block pre {
+  max-width: 100%;
+  overflow-x: auto;
+  margin: 0;
+  padding: 0.875rem 1rem;
+  border: 1px solid var(--projects-border);
+  border-radius: var(--projects-radius-control, 10px);
+  background: var(--projects-sunken);
+  color: var(--projects-fg);
+  font-size: 0.8125rem;
+  line-height: 1.55;
+  tab-size: 2;
+}
+
+.rd-reader .rd-code-block {
+  margin-inline: 0;
+}
+
+.rd-reader .rd-code-block .rd-filename {
+  padding: 0 0.125rem 0.375rem;
+  color: var(--projects-fg-muted);
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 0.75rem;
+}
+
+.rd-reader .rd-code-inline {
+  padding: 0.0625rem 0.3125rem;
+  border-radius: 5px;
+  background: var(--projects-sunken);
+  color: var(--projects-fg);
+  font-size: 0.85em;
+}
+
+/* Tables: scroll inside their own box. */
+.rd-reader .rd-table-scroll {
+  min-width: 0;
+  max-width: 100%;
+  overflow-x: auto;
+  border: 1px solid var(--projects-border);
+  border-radius: var(--projects-radius-control, 10px);
+}
+
+.rd-reader table.rd-table {
+  width: 100%;
+  min-width: 36rem;
+  font-size: 0.8125rem;
+  font-variant-numeric: tabular-nums;
+  border-collapse: collapse;
+}
+
+.rd-reader table.rd-table caption {
+  padding: 0.5rem 0.75rem;
+  caption-side: bottom;
+  color: var(--projects-fg-muted);
+  font-size: 0.75rem;
+  text-align: left;
+}
+
+.rd-reader table.rd-table th,
+.rd-reader table.rd-table td {
+  padding: 0.5rem 0.75rem;
+  border: 0;
+  border-bottom: 1px solid var(--projects-border);
+  text-align: left;
+  vertical-align: top;
+}
+
+.rd-reader table.rd-table tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+.rd-reader table.rd-table th {
+  background: var(--projects-surface-subtle);
+  color: var(--projects-fg-muted);
+  font-size: 0.75rem;
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.rd-reader table.rd-table .rd-align-right {
+  text-align: right;
+}
+
+.rd-reader table.rd-table .rd-align-center {
+  text-align: center;
+}
+
+.rd-reader .rd-callout,
+.rd-reader aside.rd-block[class*='rd-tone-'] {
+  padding: 0.75rem 1rem;
+  border-left: 2px solid var(--projects-border-strong);
+  background: var(--projects-surface-subtle);
+  border-radius: 0 var(--projects-radius-sm, 8px) var(--projects-radius-sm, 8px)
+    0;
+}
+
+.rd-reader .rd-callout-title {
+  margin: 0 0 0.25rem;
+  color: var(--projects-fg);
+  font-weight: 600;
+}
+
+.rd-reader aside.rd-block > p {
+  margin: 0;
+}
+
+.rd-reader .rd-tone-warning {
+  border-left-color: var(--projects-warning);
+}
+
+.rd-reader .rd-tone-error,
+.rd-reader .rd-tone-danger {
+  border-left-color: var(--projects-negative);
+}
+
+/* Reference and dependency rows: a quiet hairline row, not a card. */
+.rd-reader aside.rd-block:not([class*='rd-tone-']):not(.rd-artifact) {
+  padding: 0.5rem 0;
+  border-block: 1px solid var(--projects-border);
+}
+
+.rd-reader aside.rd-block + aside.rd-block:not([class*='rd-tone-']) {
+  margin-top: -1rem;
+  border-top: 0;
+}
+
+.rd-reader .rd-ref-kind,
+.rd-reader .rd-kind {
+  color: var(--projects-fg-muted);
+  font-size: var(--projects-text-micro, 12px);
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+/* Breakout for content that wants more width than the text column. It
+   never widens the page: wide content scrolls inside its own container. */
+.rd-reader .rd-wide {
+  max-width: none;
+  margin-inline: calc(-1 * var(--rd-wide-bleed));
+}
+
+.rd-reader .rd-wide :is(pre, .rd-table-scroll, .fl-scroll) {
+  max-width: 100%;
+  overflow-x: auto;
+}
+
+/* Upgraded blocks: the static original stays in the DOM and is hidden only
+   after the view has rendered. */
+.rd-reader [data-upgraded='true'],
+[data-upgraded='true'].rd-block {
+  display: none;
+}
+
+.rd-upgrade:empty {
+  display: none;
+}
+
+.rd-reader .rd-upgrade {
+  margin-block: 0 1.5rem;
+}
+
+@media print {
+  .rd-reader {
+    color: #111;
+    font-size: 11pt;
+  }
+
+  .rd-reader .rd-anchor {
+    display: none;
+  }
+
+  .rd-reader .rd-doc > h1,
+  .rd-reader .rd-doc > h2,
+  .rd-reader .rd-doc > h3 {
+    break-after: avoid;
+  }
+
+  .rd-reader :is(pre, .rd-table-scroll, .rd-block, .rd-upgrade, .ex) {
+    break-inside: avoid;
+  }
+
+  .rd-reader .rd-wide {
+    margin-inline: 0;
+  }
+
+  .rd-reader :is(pre, .rd-table-scroll, .fl-scroll) {
+    overflow: visible;
+  }
+}

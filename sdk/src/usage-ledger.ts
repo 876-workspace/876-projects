@@ -1,0 +1,140 @@
+import { z } from 'zod'
+
+/** A recorded bucket window is `available` or `exhausted`. */
+export const LIMIT_STATES = ['available', 'exhausted'] as const
+export const limitStateSchema = z.enum(LIMIT_STATES)
+export type LimitState = z.infer<typeof limitStateSchema>
+
+/** How a reading was learned: an external monitor, a local reader, reported telemetry, a probe, an error's own text, a deduction, or a person. */
+export const LIMIT_PROVENANCES = [
+  't3',
+  'reader',
+  'reported',
+  'probed',
+  'error',
+  'inferred',
+  'manual',
+] as const
+export const limitProvenanceSchema = z.enum(LIMIT_PROVENANCES)
+export type LimitProvenance = z.infer<typeof limitProvenanceSchema>
+
+/** How confident the reporter is that a reading identifies the right account and limit numbers. */
+export const LIMIT_CONFIDENCES = ['high', 'medium', 'low'] as const
+export const limitConfidenceSchema = z.enum(LIMIT_CONFIDENCES)
+export type LimitConfidence = z.infer<typeof limitConfidenceSchema>
+
+/** Well-known quota window kinds; callers may pass additional open strings. */
+export const WELL_KNOWN_WINDOW_KINDS = [
+  'five_hour',
+  'daily',
+  'weekly',
+  'weekly_model',
+  'monthly',
+  'credits',
+  'balance',
+] as const
+export type WellKnownWindowKind = (typeof WELL_KNOWN_WINDOW_KINDS)[number]
+
+/** Well-known quota scopes; callers may pass additional open strings. */
+export const WELL_KNOWN_LIMIT_SCOPES = [
+  'account',
+  'model',
+  'model_family',
+  'tool',
+  'pool',
+] as const
+export type WellKnownLimitScope = (typeof WELL_KNOWN_LIMIT_SCOPES)[number]
+
+/** Single quota window reading returned inside account-grouped fleet and usage summaries. */
+export const usageLimitReadingSchema = z.object({
+  harnessKey: z.string(),
+  accountRef: z.string(),
+  bucket: z.string(),
+  windowKind: z.string(),
+  windowMinutes: z.number().int().nullable(),
+  scope: z.string(),
+  rawId: z.string().nullable(),
+  scopeModel: z.string().nullable(),
+  unit: z.string().nullable(),
+  used: z.number().nullable(),
+  limit: z.number().nullable(),
+  usedPercent: z.number().nullable(),
+  state: limitStateSchema,
+  provenance: limitProvenanceSchema,
+  confidence: limitConfidenceSchema,
+  resetsAt: z.number().int().nullable(),
+  resetsIn: z.number().int().nullable(),
+  observedAt: z.number().int(),
+  observedOnMachineId: z.string().nullable(),
+})
+export type UsageLimitReading = z.infer<typeof usageLimitReadingSchema>
+
+export const USAGE_READING_STALE_SECONDS = 15 * 60
+
+export function usageReadingAge(observedAt: number, now: number) {
+  const ageSeconds = Math.max(0, now - observedAt)
+  return { ageSeconds, stale: ageSeconds > USAGE_READING_STALE_SECONDS }
+}
+
+export function formatUsageReadingAge(observedAt: number, now: number): string {
+  const { ageSeconds, stale } = usageReadingAge(observedAt, now)
+  return `${new Date(observedAt * 1000).toISOString()} (${formatResetDuration(ageSeconds)} ago${stale ? ', stale' : ''})`
+}
+
+/** A completed turn confirms bucket availability even when its window is unknown. */
+export const SUCCESSFUL_TURN_WINDOW = 'successful_turn'
+
+export function currentUsageReadings<T extends Pick<UsageLimitReading,
+  'harnessKey' | 'accountRef' | 'bucket' | 'windowKind' | 'scopeModel' | 'state' | 'observedAt'
+>>(rows: readonly T[]): T[] {
+  return rows.filter((row) => row.state !== 'exhausted' || !rows.some((other) =>
+    other.state === 'available' && other.observedAt > row.observedAt &&
+    other.harnessKey === row.harnessKey && other.accountRef === row.accountRef &&
+    other.bucket === row.bucket &&
+    (other.scopeModel === null || other.scopeModel === row.scopeModel) &&
+    (other.windowKind === row.windowKind ||
+      other.windowKind === SUCCESSFUL_TURN_WINDOW || row.windowKind === 'unknown')
+  ))
+}
+
+function formatLimitNumber(value: number): string {
+  return Number.isInteger(value)
+    ? String(value)
+    : value.toFixed(2).replace(/\.?0+$/, '')
+}
+
+/** Format a remaining duration in seconds concisely (e.g. `45s`, `12m`, `3h20m`, `2d4h`). */
+export function formatResetDuration(seconds: number): string {
+  const clamped = Math.max(0, Math.round(seconds))
+  if (clamped < 60) return `${clamped}s`
+  const minutes = Math.ceil(clamped / 60)
+  if (minutes < 60) return `${minutes}m`
+  const hours = Math.floor(minutes / 60)
+  const remMinutes = minutes % 60
+  if (hours < 24) return remMinutes > 0 ? `${hours}h${remMinutes}m` : `${hours}h`
+  const days = Math.floor(hours / 24)
+  const remHours = hours % 24
+  return remHours > 0 ? `${days}d${remHours}h` : `${days}d`
+}
+
+/** Format a window's consumed amount/limit or percentage for status summaries. */
+export function formatLimitQuantity(
+  reading: Pick<UsageLimitReading, 'used' | 'limit' | 'unit' | 'usedPercent'>
+): string {
+  if (reading.unit === 'percent' && reading.usedPercent !== null) {
+    return `${formatLimitNumber(reading.usedPercent)}% used`
+  }
+  const unitSuffix = reading.unit ? ` ${reading.unit}` : ''
+  if (reading.used !== null && reading.limit !== null) {
+    const pct =
+      reading.usedPercent !== null ? ` (${formatLimitNumber(reading.usedPercent)}%)` : ''
+    return `${formatLimitNumber(reading.used)}/${formatLimitNumber(reading.limit)}${unitSuffix}${pct}`
+  }
+  if (reading.usedPercent !== null) {
+    return `${formatLimitNumber(reading.usedPercent)}% used`
+  }
+  if (reading.used !== null) {
+    return `${formatLimitNumber(reading.used)}${unitSuffix}`
+  }
+  return 'usage unknown'
+}

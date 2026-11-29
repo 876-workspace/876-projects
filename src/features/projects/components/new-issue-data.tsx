@@ -1,0 +1,89 @@
+import { loadMemberLabels } from '@/features/projects/member-labels'
+import { requireProjectsContext } from '@/lib/auth/require-projects-context'
+import { projects } from '@/lib/clients/projects'
+import { resolveTeamActorMembershipId } from '@/lib/teams/actor'
+import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
+import { IssueCoreForm } from './issue-core-form.js'
+
+export async function NewIssueData({
+  projectId,
+  parentRef,
+}: {
+  projectId?: string
+  parentRef?: string
+}) {
+  if (parentRef) {
+    const { NewIssueData: LegacyNewIssueData } =
+      await import('./new-issue-advanced-data.js')
+    return <LegacyNewIssueData parentRef={parentRef} />
+  }
+  const { orgId, userId } = await requireProjectsContext()
+  const actorMembershipId = userId
+    ? await resolveTeamActorMembershipId(orgId, userId)
+    : null
+
+  const [projectTeams, projectList, members, selectedProject] =
+    await Promise.all([
+      projectId && projects.projectTeams?.list
+        ? projects.projectTeams.list(
+            orgId,
+            projectId,
+            actorMembershipId ? { actorMembershipId } : undefined
+          )
+        : Promise.resolve({ data: null, error: null }),
+      projects.projects.list(orgId, { limit: 100 }),
+      loadMemberLabels(orgId),
+      projectId
+        ? projects.projects.retrieve(orgId, projectId)
+        : Promise.resolve({ data: null, error: null }),
+    ])
+
+  const initialError =
+    selectedProject.error ??
+    projectList.error ??
+    members.error ??
+    (projectId ? projectTeams.error : null)
+  if (initialError)
+    return (
+      <ProjectsNotice
+        title="Issue options could not be loaded"
+        description={initialError.message}
+      />
+    )
+
+  const leadTeamId = (projectTeams.data?.data ?? []).find(
+    (pt) => pt.role === 'lead'
+  )?.teamId
+
+  const states = await projects.workflowStates.list(
+    orgId,
+    leadTeamId ? { teamId: leadTeamId } : {}
+  )
+  if (states.error)
+    return (
+      <ProjectsNotice
+        title="Issue options could not be loaded"
+        description={states.error.message}
+      />
+    )
+
+  const items = [
+    ...(projectList.data?.data ?? []).filter(
+      (p) => p.id !== selectedProject.data?.id
+    ),
+    ...(selectedProject.data ? [selectedProject.data] : []),
+  ]
+  return (
+    <IssueCoreForm
+      workflowStates={states.data?.data ?? []}
+      projects={items}
+      initialProjectId={
+        items.some((p) => p.id === projectId) ? projectId : undefined
+      }
+      members={Object.entries(members.labels).map(([userId, label]) => ({
+        userId,
+        label,
+      }))}
+    />
+  )
+}

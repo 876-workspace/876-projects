@@ -1,0 +1,59 @@
+// Initiatives group Projects toward a strategic outcome. Updates, resources and
+// saved views live in the coordination tables (subjectType=initiative); labels
+// in EntityLabel. Goals stay Project-scoped and Issues carry no initiative id.
+
+model Initiative {
+  id                  String  @id
+  tenantId            String  @map("tenant_id")
+  name                String
+  slug                String
+  summary             String?
+  description         String?
+  status              String  @default("proposed") // proposed|planned|active|completed|canceled
+  health              String  @default("no-signal") // no-signal|on-track|at-risk|off-track
+  priority            String  @default("none") // none|low|medium|high|urgent
+  updateCadence       String  @default("off") @map("update_cadence") // off|weekly|biweekly|monthly
+  ownerUserId         String? @map("owner_user_id") // opaque Core user id; stays readable once deactivated
+  leadTeamId          String? @map("lead_team_id")
+  startDate           BigInt? @map("start_date")
+  targetDate          BigInt? @map("target_date")
+  startDatePrecision  String  @default("day") @map("start_date_precision")
+  targetDatePrecision String  @default("day") @map("target_date_precision")
+  parentInitiativeId  String? @map("parent_initiative_id")
+  position            Int     @default(0)
+  revision            Int     @default(0)
+  archivedAt          BigInt? @map("archived_at")
+  createdAt           BigInt  @map("created_at")
+  updatedAt           BigInt  @map("updated_at")
+
+  tenant   Tenant              @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  leadTeam Team?               @relation(fields: [tenantId, leadTeamId], references: [tenantId, id], onDelete: Restrict)
+  parent   Initiative?         @relation("InitiativeTree", fields: [tenantId, parentInitiativeId], references: [tenantId, id], onDelete: Restrict)
+  children Initiative[]        @relation("InitiativeTree")
+  projects InitiativeProject[]
+
+  @@unique([tenantId, id])
+  @@unique([tenantId, slug])
+  @@index([tenantId, status])
+  @@index([tenantId, parentInitiativeId])
+  @@index([tenantId, ownerUserId])
+  @@index([tenantId, leadTeamId])
+  @@map("projects_initiatives")
+}
+
+model InitiativeProject {
+  id           String @id
+  tenantId     String @map("tenant_id")
+  initiativeId String @map("initiative_id")
+  projectId    String @map("project_id")
+  position     Int    @default(0)
+  createdAt    BigInt @map("created_at")
+
+  initiative Initiative @relation(fields: [tenantId, initiativeId], references: [tenantId, id], onDelete: Cascade)
+  project    Project    @relation(fields: [tenantId, projectId], references: [tenantId, id], onDelete: Cascade)
+
+  @@unique([initiativeId, projectId])
+  @@index([tenantId, projectId])
+  @@index([tenantId, initiativeId, position])
+  @@map("projects_initiative_projects")
+}

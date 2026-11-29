@@ -1,0 +1,21 @@
+model ProjectSource {
+  id                   String                  @id
+  tenantId             String                  @map("tenant_id")
+  projectId            String                  @map("project_id")
+  key                  String
+  kind                 String
+  rootPath             String?                 @map("root_path")
+  vcs                  Json?
+  packageIdentity      String?                 @map("package_identity")
+  providerConnectionId String?                 @map("provider_connection_id")
+  observation          Json
+  lastObservedAt       BigInt                  @map("last_observed_at")
+  snapshots            DocsCollectorSnapshot[]
+
+  tenant  Tenant  @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  project Project @relation(fields: [tenantId, projectId], references: [tenantId, id], onDelete: Cascade)
+
+  @@unique([tenantId, projectId, key])
+  @@unique([tenantId, id])
+  @@map("projects_project_sources")
+}

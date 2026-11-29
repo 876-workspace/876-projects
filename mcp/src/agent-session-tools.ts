@@ -1,0 +1,1146 @@
+import { AsyncLocalStorage } from 'node:async_hooks'
+import {
+  OFFLINE_EXECUTION_ENV,
+  readOfflineExecution,
+  readProjectManifest,
+} from '@876/agent-runtime'
+import { docsRequirementLine } from './docs-requirement-line.js'
+import {
+  findHarnessPid,
+  hasT3Ancestor,
+  PARENT_SESSION_ENV,
+  parseParentSession,
+  readMachineId,
+  readPidEntry,
+  resolveParentSessionExecution,
+  readT3EnvThreadRef,
+  type HarnessKey,
+  type PidEntry,
+  type ProcessIO,
+} from '@876/projects/agent-lineage'
+import { z } from 'zod'
+import type { McpServer } from '@modelcontextprotocol/server'
+import type { ProjectsOperatorClient } from '@876/projects/operator'
+import { unfinishedChildren } from '@876/projects/contracts'
+import { AGENT_END_REASONS } from '@876/projects/agent-end-reason'
+import type { Config } from './config.js'
+import { toolError, toolSuccess, withToolErrorBoundary } from './format.js'
+import { fleetSummary } from './fleet.js'
+import { lenientSchema } from './lenient.js'
+import { requireWriteCapability } from './authorization.js'
+import { homedir } from 'node:os'
+import {
+  readState,
+  writeState,
+  withSessionStateLock,
+} from '@876/projects/agent-session-state'
+import {
+  discoverClientIdentity,
+  findHarnessAncestor,
+  harnessFromEnv,
+  harnessKey,
+} from './client-identity.js'
+import {
+  hasRequestThread,
+  nativeWorkSessionKey,
+  requestClientInfo,
+  type ClientInfo,
+} from './work-session.js'
+
+export { harnessKey }
+
+export const MCP_ACTIVITY_INTERVAL_MS = 15_000
+const MAX_TRACKED_SESSIONS = 500
+
+const requestSession = new AsyncLocalStorage<string>()
+// A thread on a shared MCP process needs its own binding.
+export const getRequestSession = () =>
+  requestSession.getStore() ??
+  (hasRequestThread()
+    ? process.env.PROJECTS_EXECUTION_ID?.trim() ||
+      process.env.PROJECTS_CALLER_EXECUTION_ID?.trim() ||
+      undefined
+    : getCurrentSession())
+export const withSessionActivity = <T>(id: string, fn: () => T): T =>
+  requestSession.run(id, fn)
+let currentSession: string | undefined
+const lastActivityAt = new Map<string, number>()
+const endedSessions = new Set<string>()
+/** Child sessions minted or joined on this MCP connection, keyed by `${org}:${parentId}`. */
+const ownedChildSessions = new Map<string, Set<string>>()
+/** Live child sessions whose parent ended on this connection, keyed by `${org}`. */
+const detachedOwnedChildren = new Map<string, Set<string>>()
+/** Organizations whose bound parent session ended on this connection. */
+const endedBoundSessionOrgs = new Set<string>()
+/** Brief refs joined by a session on this connection, keyed by `${org}:${sessionId}`. */
+const sessionBriefRefs = new Map<string, Set<string>>()
+/** Live child session joined for a Brief under a parent, keyed by `${org}:${parentId}:${briefRef}`. */
+const ownedBriefChildren = new Map<string, string>()
+let attemptedRequestPidAdoption = false
+
+function pruneOwnedForParent(parentId?: string) {
+  if (!parentId) {
+    ownedChildSessions.clear()
+    detachedOwnedChildren.clear()
+    endedBoundSessionOrgs.clear()
+    sessionBriefRefs.clear()
+    ownedBriefChildren.clear()
+    return
+  }
+  const suffix = `:${parentId}`
+  for (const key of ownedChildSessions.keys()) {
+    if (key.endsWith(suffix)) ownedChildSessions.delete(key)
+  }
+  const briefPrefixToken = `:${parentId}:`
+  for (const key of ownedBriefChildren.keys()) {
+    if (key.includes(briefPrefixToken)) ownedBriefChildren.delete(key)
+  }
+  for (const key of sessionBriefRefs.keys()) {
+    if (key.endsWith(suffix)) sessionBriefRefs.delete(key)
+  }
+}
+
+function releaseEndedCurrentSession(organizationId: string, endedId: string) {
+  const key = `${organizationId}:${endedId}`
+  const children = ownedChildSessions.get(key)
+  if (children) {
+    for (const childId of children) {
+      if (!endedSessions.has(childId))
+        addBoundedSetEntry(detachedOwnedChildren, organizationId, childId)
+    }
+    ownedChildSessions.delete(key)
+  }
+  const briefPrefixToken = `:${endedId}:`
+  for (const briefKey of ownedBriefChildren.keys()) {
+    if (briefKey.includes(briefPrefixToken)) ownedBriefChildren.delete(briefKey)
+  }
+  sessionBriefRefs.delete(key)
+  endedBoundSessionOrgs.add(organizationId)
+  if (currentSession === endedId) {
+    currentSession = undefined
+    attemptedRequestPidAdoption = false
+  }
+}
+
+function removeOwnedChild(organizationId: string, childId: string) {
+  const prefix = `${organizationId}:`
+  for (const [key, set] of ownedChildSessions.entries()) {
+    if (key.startsWith(prefix)) set.delete(childId)
+  }
+  detachedOwnedChildren.get(organizationId)?.delete(childId)
+  for (const [briefKey, id] of ownedBriefChildren.entries()) {
+    if (briefKey.startsWith(prefix) && id === childId)
+      ownedBriefChildren.delete(briefKey)
+  }
+}
+
+export function isDetachedOwnedChildSession(
+  organizationId: string,
+  childSessionId: string
+): boolean {
+  if (!organizationId || !childSessionId) return false
+  return detachedOwnedChildren.get(organizationId)?.has(childSessionId) ?? false
+}
+
+const LIVE_PROCESS_STATUSES = new Set([
+  'pending',
+  'starting',
+  'connected',
+  'running',
+])
+
+/** True when `childId` is a direct child of `parentId` with no live process. */
+async function isEndableDirectChild(
+  client: ProjectsOperatorClient,
+  organizationId: string,
+  parentId: string,
+  childId: string
+): Promise<boolean> {
+  const r = await client.agentSessions.retrieve(organizationId, childId)
+  if (r.error || r.data.parentId !== parentId) return false
+  return !r.data.process || !LIVE_PROCESS_STATUSES.has(r.data.process.status)
+}
+
+export const getCurrentSession = () => currentSession
+export function setCurrentSession(id?: string) {
+  const previous = currentSession
+  currentSession = id
+  if (id) {
+    endedSessions.delete(id)
+    if (previous && previous !== id) pruneOwnedForParent(previous)
+  } else {
+    attemptedRequestPidAdoption = false
+    pruneOwnedForParent()
+  }
+}
+
+function addBoundedSetEntry(
+  map: Map<string, Set<string>>,
+  key: string,
+  value: string
+) {
+  let entries = map.get(key)
+  if (!entries) {
+    if (map.size >= MAX_TRACKED_SESSIONS) {
+      const oldest = map.keys().next().value
+      if (oldest !== undefined) map.delete(oldest)
+    }
+    entries = new Set<string>()
+    map.set(key, entries)
+  }
+  entries.add(value)
+}
+
+export function registerSessionBrief(
+  organizationId: string,
+  sessionId: string,
+  briefRefs: readonly string[]
+) {
+  if (!organizationId || !sessionId) return
+  const key = `${organizationId}:${sessionId}`
+  for (const ref of briefRefs) {
+    const trimmed = ref.trim()
+    if (trimmed) addBoundedSetEntry(sessionBriefRefs, key, trimmed)
+  }
+}
+
+export function isSessionBoundToBrief(
+  organizationId: string,
+  sessionId: string,
+  briefRef: string
+): boolean {
+  const trimmed = briefRef.trim()
+  if (!organizationId || !sessionId || !trimmed) return false
+  return (
+    sessionBriefRefs.get(`${organizationId}:${sessionId}`)?.has(trimmed) ??
+    false
+  )
+}
+
+export function registerOwnedChildSession(
+  organizationId: string,
+  parentSessionId: string,
+  childSessionId: string,
+  briefRefs: readonly string[] = []
+) {
+  if (!organizationId || !parentSessionId || !childSessionId) return
+  endedSessions.delete(childSessionId)
+  addBoundedSetEntry(
+    ownedChildSessions,
+    `${organizationId}:${parentSessionId}`,
+    childSessionId
+  )
+  registerSessionBrief(organizationId, childSessionId, briefRefs)
+  for (const ref of briefRefs) {
+    const trimmed = ref.trim()
+    if (!trimmed) continue
+    const briefKey = `${organizationId}:${parentSessionId}:${trimmed}`
+    ownedBriefChildren.delete(briefKey)
+    ownedBriefChildren.set(briefKey, childSessionId)
+    if (ownedBriefChildren.size > MAX_TRACKED_SESSIONS) {
+      const oldest = ownedBriefChildren.keys().next().value
+      if (oldest !== undefined) ownedBriefChildren.delete(oldest)
+    }
+  }
+}
+
+export function isOwnedChildSession(
+  organizationId: string,
+  parentSessionId: string,
+  childSessionId: string
+): boolean {
+  if (!organizationId || !parentSessionId || !childSessionId) return false
+  return (
+    ownedChildSessions
+      .get(`${organizationId}:${parentSessionId}`)
+      ?.has(childSessionId) ?? false
+  )
+}
+
+export function getOwnedBriefChildSession(
+  organizationId: string,
+  parentSessionId: string,
+  briefRef: string
+): string | undefined {
+  const trimmed = briefRef.trim()
+  if (!organizationId || !parentSessionId || !trimmed) return undefined
+  const childId = ownedBriefChildren.get(
+    `${organizationId}:${parentSessionId}:${trimmed}`
+  )
+  if (!childId || isSessionEnded(childId)) return undefined
+  return childId
+}
+
+export function noteSessionActivity(id: string, at = Date.now()) {
+  if (!id) return
+  lastActivityAt.delete(id)
+  lastActivityAt.set(id, at)
+  if (lastActivityAt.size > MAX_TRACKED_SESSIONS) {
+    const oldest = lastActivityAt.keys().next().value
+    if (oldest !== undefined) lastActivityAt.delete(oldest)
+  }
+}
+
+export const lastSessionActivity = (id: string): number | undefined =>
+  lastActivityAt.get(id)
+
+export function markSessionEnded(id: string) {
+  if (!id) return
+  lastActivityAt.delete(id)
+  endedSessions.delete(id)
+  endedSessions.add(id)
+  if (endedSessions.size > MAX_TRACKED_SESSIONS) {
+    const oldest = endedSessions.values().next().value
+    if (oldest !== undefined) endedSessions.delete(oldest)
+  }
+}
+
+export const isSessionEnded = (id: string): boolean => endedSessions.has(id)
+
+let currentPidEntry: PidEntry | null = null
+let currentPidHomeDir = homedir()
+export const getCurrentPidEntry = () => currentPidEntry
+export const getCurrentPidHomeDir = () => currentPidHomeDir
+
+/**
+ * The caller's parent for a session.start without `parent`: the
+ * PROJECTS_PARENT_SESSION the launching process exported, resolved to its
+ * execution through the local hook state. A ref naming this session itself,
+ * or one that cannot be resolved, gives no parent (the start stays a root).
+ */
+export async function inheritedParentSession(
+  selfNativeId: string | null,
+  env: NodeJS.ProcessEnv = process.env,
+  homeDir = currentPidHomeDir
+): Promise<string | undefined> {
+  const value = env[PARENT_SESSION_ENV]?.trim()
+  const parsed = parseParentSession(value)
+  if (!parsed) return undefined
+  if (
+    'nativeRef' in parsed &&
+    (parsed.nativeRef.nativeSessionId === selfNativeId ||
+      parsed.nativeRef.nativeSessionId === currentPidEntry?.nativeSessionId)
+  )
+    return undefined
+  return (
+    (await resolveParentSessionExecution(homeDir, value).catch(() => null)) ??
+    undefined
+  )
+}
+export function setCurrentPidEntry(
+  entry: PidEntry | null,
+  homeDir = homedir()
+) {
+  currentPidEntry = entry
+  currentPidHomeDir = homeDir
+}
+
+function resolvePidHarnessKey(
+  clientName: string | undefined,
+  env: NodeJS.ProcessEnv
+): HarnessKey | undefined {
+  if (clientName) {
+    const mapped = harnessKey(clientName)
+    const key = mapped === 'antigravity' ? 'agy' : mapped
+    return [
+      'claude-code',
+      'codex',
+      'cursor',
+      'opencode',
+      'agy',
+      'gemini',
+    ].includes(key)
+      ? (key as HarnessKey)
+      : undefined
+  }
+  const inferred = harnessFromEnv(env)
+  if (
+    inferred &&
+    ['claude-code', 'codex', 'cursor', 'opencode', 'agy', 'gemini'].includes(
+      inferred
+    )
+  ) {
+    return inferred as HarnessKey
+  }
+  return undefined
+}
+
+async function readOpenStateSession(
+  organizationId: string | undefined,
+  env: NodeJS.ProcessEnv,
+  homeDir: string
+): Promise<string | undefined> {
+  const nativeId = nativeWorkSessionKey(env)
+  if (!nativeId) return undefined
+  const state = await readState(homeDir, nativeId).catch(() => null)
+  if (!state?.sessionId || isSessionEnded(state.sessionId)) return undefined
+  if (
+    organizationId &&
+    state.organizationId &&
+    state.organizationId !== organizationId
+  ) {
+    return undefined
+  }
+  return state.sessionId
+}
+
+export async function adoptPidSession(
+  clientName: string | undefined,
+  env = process.env,
+  homeDir = homedir(),
+  io?: ProcessIO,
+  startPid = process.pid,
+  organizationId?: string
+): Promise<void> {
+  currentPidHomeDir = homeDir
+  const key = resolvePidHarnessKey(clientName, env)
+  if (clientName && !key) {
+    currentPidEntry = null
+    if (!getCurrentSession() && !env.PROJECTS_EXECUTION_ID) {
+      const openStateSession = await readOpenStateSession(
+        organizationId,
+        env,
+        homeDir
+      )
+      if (openStateSession) setCurrentSession(openStateSession)
+    }
+    return
+  }
+  let pid = key ? await findHarnessPid(key, startPid, io) : null
+  if (!pid) {
+    const ancestor = await findHarnessAncestor(startPid, key, io)
+    pid = ancestor?.pid ?? null
+  }
+  currentPidEntry = pid ? await readPidEntry(homeDir, pid, io) : null
+  if (
+    !getCurrentSession() &&
+    !env.PROJECTS_EXECUTION_ID &&
+    currentPidEntry?.executionId &&
+    !isSessionEnded(currentPidEntry.executionId)
+  ) {
+    setCurrentSession(currentPidEntry.executionId)
+  }
+  if (!getCurrentSession() && !env.PROJECTS_EXECUTION_ID) {
+    const openStateSession = await readOpenStateSession(
+      organizationId,
+      env,
+      homeDir
+    )
+    if (openStateSession) setCurrentSession(openStateSession)
+  }
+}
+
+/**
+ * Resolve an active session id for the current MCP request when `initialize`
+ * did not run or when per-request transport threads carry separate SessionState.
+ */
+export async function adoptSessionForRequest(
+  organizationId: string,
+  env = process.env,
+  homeDir = homedir()
+): Promise<string | undefined> {
+  const scoped = requestSession.getStore()
+  if (scoped) return scoped
+  const offlineId = env[OFFLINE_EXECUTION_ENV]
+  if (offlineId) {
+    const record = await readOfflineExecution(homeDir, offlineId, env).catch(
+      () => null
+    )
+    return record?.organizationId === organizationId
+      ? record.executionId
+      : undefined
+  }
+  if (!env.PROJECTS_EXECUTION_ID && !env.PROJECTS_CALLER_EXECUTION_ID) {
+    const stateSession = await readOpenStateSession(
+      organizationId,
+      env,
+      homeDir
+    )
+    if (stateSession) return stateSession
+  }
+  if (hasRequestThread()) return undefined
+  if (!getCurrentSession() && !attemptedRequestPidAdoption) {
+    const envelopeClient = requestClientInfo()
+    if (envelopeClient) {
+      attemptedRequestPidAdoption = true
+      await adoptPidSession(
+        envelopeClient.name,
+        env,
+        homeDir,
+        undefined,
+        process.pid,
+        organizationId
+      )
+      const current = getCurrentSession()
+      if (current && !isSessionEnded(current)) return current
+    }
+  }
+  return undefined
+}
+const text = z.string().min(1)
+const stage = z.enum([
+  'planning',
+  'implementing',
+  'verifying',
+  'reviewing',
+  'blocked',
+  'waiting',
+])
+export const sessionSchemas = {
+  'session.start': z.object({
+    title: text.max(200),
+    plan: z.array(text.max(300)).max(50).optional(),
+    tasks: z
+      .array(
+        z.object({
+          title: text.max(300),
+          status: z
+            .enum(['pending', 'in_progress', 'done', 'skipped'])
+            .default('pending'),
+        })
+      )
+      .max(50)
+      .optional(),
+    stage: z.enum(['planning', 'implementing']).optional(),
+    project: text.optional(),
+    issue: text.optional(),
+    goal: text.optional(),
+    parent: text.optional(),
+    model: text.optional(),
+    reasoningEffort: text.optional(),
+    role: text.optional(),
+    harness: text.optional(),
+  }),
+  'session.update': z.object({
+    session: text.optional(),
+    title: text.max(200).optional(),
+    role: text.optional(),
+    stage: stage.optional(),
+    note: text.max(1000).optional(),
+    tasks: z
+      .array(
+        z.object({
+          title: text.max(300),
+          issueId: text
+            .optional()
+            .describe('Issue doing this task, in the same project.'),
+          workerExecutionIds: z
+            .array(text)
+            .max(50)
+            .optional()
+            .describe(
+              'Direct child executions doing this task. Omit to preserve links; [] detaches. Worker todos stay on the worker.'
+            ),
+          status: z.enum(['pending', 'in_progress', 'done', 'skipped']),
+        })
+      )
+      .max(50)
+      .optional(),
+  }),
+  'session.end': z.object({
+    session: text.optional(),
+    outcome: z.enum(['completed', 'failed', 'cancelled', 'handed_off']),
+    summary: text.max(2000),
+    endReason: z.enum(AGENT_END_REASONS).optional(),
+    endDetail: text.max(900).optional(),
+    changedPaths: z.array(text.max(500)).max(500).optional(),
+    acknowledgements: z
+      .array(z.object({ childId: text, reason: text.max(2000) }))
+      .max(500)
+      .optional(),
+  }),
+  'session.list': z.object({
+    root: text.optional(),
+    parentId: text.optional(),
+    project: text.optional(),
+    state: z.enum(['live', 'ended', 'all']).optional(),
+    limit: z.number().int().min(1).max(100).optional(),
+    startingAfter: text.optional(),
+  }),
+}
+export function registerAgentSessionTools(
+  server: McpServer,
+  client: ProjectsOperatorClient,
+  config: Config,
+  identity: () => ClientInfo | undefined
+) {
+  const descriptions: Record<string, string> = {
+    title: 'Work title.',
+    plan: 'Implementation steps.',
+    stage: 'Current work stage.',
+    project: 'Project key or id.',
+    issue: 'Existing issue named by the user.',
+    goal: 'Goal key or id; sets the Issue Goal when it has none.',
+    parent: 'On start: session id of the agent that launched you.',
+    model: 'Reported model.',
+    reasoningEffort: 'Reported reasoning effort.',
+    role: 'Reported agent role.',
+    harness: 'Reported worker harness; roots use initialize identity.',
+    session: 'Session id; defaults to current.',
+    note: 'Progress note.',
+    tasks: 'Complete plan with current statuses.',
+    outcome: 'Final outcome.',
+    summary: 'Result summary.',
+    endReason: 'Why the work ended, when it did not complete.',
+    endDetail: 'One short sentence; no logs.',
+    changedPaths: 'Changed repository paths.',
+    acknowledgements: 'Explicit reasons for unfinished child work.',
+    root: 'Subtree session id.',
+    parentId: 'Parent session id.',
+    state: 'Session state filter.',
+    limit: 'Page size (default 25).',
+    startingAfter: 'Session ID cursor; returns the sessions after it.',
+  }
+  const workerSession =
+    config.principal?.grant.executionId ??
+    process.env.PROJECTS_EXECUTION_ID ??
+    process.env.PROJECTS_CALLER_EXECUTION_ID
+  if (workerSession) setCurrentSession(workerSession)
+  const org = config.organizationId
+  for (const name of Object.keys(
+    sessionSchemas
+  ) as (keyof typeof sessionSchemas)[]) {
+    server.registerTool(
+      name,
+      {
+        description: {
+          'session.start':
+            'Start tracked work when you have no session yet. Hooks, launchers and projects_context usually create it for you; use the session id you were given instead of starting another.',
+          'session.update': 'Update session stage, note or plan progress.',
+          'session.end':
+            'Finish a session with outcome and changed paths. For delegated work, submit the execution.report workflow first; this summary alone is not its written report.',
+          'session.list': 'List current session activity as a compact tree.',
+        }[name],
+        inputSchema: lenientSchema(
+          z.object(
+            Object.fromEntries(
+              Object.entries(sessionSchemas[name].shape).map(
+                ([field, schema]) => [
+                  field,
+                  schema.describe(descriptions[field]!),
+                ]
+              )
+            )
+          )
+        ),
+        outputSchema: z.object({}).passthrough(),
+        annotations: {
+          readOnlyHint: name === 'session.list',
+          destructiveHint: false,
+          idempotentHint: name !== 'session.start',
+          openWorldHint: false,
+        },
+      },
+      withToolErrorBoundary(async (raw: unknown) => {
+        // Registration combines heterogeneous schemas; each branch uses its own validated shape.
+        const a = raw as z.infer<(typeof sessionSchemas)['session.start']> &
+          z.infer<(typeof sessionSchemas)['session.update']> &
+          z.infer<(typeof sessionSchemas)['session.end']> &
+          z.infer<(typeof sessionSchemas)['session.list']>
+        if (name === 'session.start') {
+          const offlineId = process.env[OFFLINE_EXECUTION_ENV]
+          if (offlineId && !a.parent) {
+            const record = await readOfflineExecution(
+              homedir(),
+              offlineId
+            ).catch(() => null)
+            if (!record?.executionId || record.organizationId !== org)
+              return toolError(
+                'offline/sync-pending',
+                `Local execution ${offlineId} is waiting to sync. Run eight76 offline sync when Projects is reachable.`
+              )
+            setCurrentSession(record.executionId)
+            return toolSuccess(
+              `Using synced execution ${record.executionId}.`,
+              { sessionId: record.executionId }
+            )
+          }
+          const envBound =
+            process.env.PROJECTS_EXECUTION_ID?.trim() ||
+            process.env.PROJECTS_CALLER_EXECUTION_ID?.trim() ||
+            undefined
+          const boundSession =
+            config.principal?.grant.executionId ??
+            envBound ??
+            getRequestSession()
+          if (
+            config.principal &&
+            a.parent !== config.principal.grant.executionId
+          )
+            return toolError(
+              'auth/forbidden-capability',
+              'parent: use your bound session to create a child'
+            )
+          if (
+            !config.principal &&
+            boundSession &&
+            ((a.parent && a.parent !== boundSession) ||
+              (!a.parent && envBound !== undefined))
+          )
+            return toolError(
+              'auth/forbidden-capability',
+              'parent: use your bound session to create a child'
+            )
+          const observed = requestClientInfo() ?? identity()
+          const nativeId = !a.parent ? nativeWorkSessionKey() : null
+          const start = async () => {
+            const binding = nativeId
+              ? await readState(homedir(), nativeId)
+              : null
+            const discovered = !a.parent
+              ? await discoverClientIdentity({
+                  clientInfo: observed,
+                  binding,
+                  nativeId,
+                })
+              : {}
+            const boundId =
+              binding?.organizationId === org ? binding.sessionId : undefined
+            const bound = boundId
+              ? await client.agentSessions.retrieve(org, boundId)
+              : null
+            if (bound?.error) return toolError(bound.error)
+            if (bound?.data && bound.data.state !== 'ended') {
+              const boundIdentity = (
+                bound.data as {
+                  identity?: {
+                    harness?: { value?: string | null }
+                    model?: { value?: string | null }
+                    reasoningEffort?: { value?: string | null }
+                  }
+                }
+              ).identity
+              const missingHarness =
+                boundIdentity && !boundIdentity.harness?.value
+                  ? discovered.harness
+                  : undefined
+              const resolvedModel =
+                a.model ??
+                (boundIdentity && !boundIdentity.model?.value
+                  ? discovered.model
+                  : undefined)
+              const resolvedEffort =
+                a.reasoningEffort ??
+                (boundIdentity && !boundIdentity.reasoningEffort?.value
+                  ? discovered.reasoningEffort
+                  : undefined)
+              const updated = await withSessionActivity(bound.data.id, () =>
+                client.agentSessions.update(org, bound.data.id, {
+                  identity: {
+                    ...(missingHarness
+                      ? {
+                          harness: missingHarness,
+                          ...(discovered.harnessVersion
+                            ? { harnessVersion: discovered.harnessVersion }
+                            : {}),
+                        }
+                      : {}),
+                    model: resolvedModel,
+                    reasoningEffort: resolvedEffort,
+                    role: a.role,
+                    source: 'reported',
+                  },
+                })
+              )
+              if (updated.error) return toolError(updated.error)
+              if (nativeId && binding) {
+                const nextHarness =
+                  discovered.harness ??
+                  (binding.harness !== 'unknown' ? binding.harness : undefined)
+                const nextModel = resolvedModel ?? binding.model
+                const nextEffort = resolvedEffort ?? binding.effort
+                const nextVersion = discovered.harnessVersion ?? binding.version
+                if (
+                  (nextHarness && nextHarness !== binding.harness) ||
+                  (nextModel && nextModel !== binding.model) ||
+                  (nextEffort && nextEffort !== binding.effort) ||
+                  (nextVersion && nextVersion !== binding.version)
+                ) {
+                  await writeState(homedir(), nativeId, {
+                    ...binding,
+                    harness: nextHarness ?? binding.harness,
+                    ...(nextModel ? { model: nextModel } : {}),
+                    ...(nextEffort ? { effort: nextEffort } : {}),
+                    ...(nextVersion ? { version: nextVersion } : {}),
+                  })
+                }
+              }
+              if (!hasRequestThread()) setCurrentSession(bound.data.id)
+              noteSessionActivity(bound.data.id)
+              return toolSuccess(
+                `session: ${bound.data.id}\nexecution: ${bound.data.id}\nrun: ${bound.data.runId}\nAlready tracked; keep using your own todo tool.\n${await fleetSummary(client, org)}`,
+                { session: updated.data, sessionId: bound.data.id }
+              )
+            }
+            if (
+              !config.principal &&
+              !a.parent &&
+              boundSession &&
+              !isSessionEnded(boundSession)
+            )
+              return toolError(
+                'auth/forbidden-capability',
+                'parent: use your bound session to create a child'
+              )
+            const resolvedHarness = a.parent
+              ? a.harness
+              : (discovered.observedHarness ?? a.harness ?? discovered.harness)
+            const resolvedVersion = a.parent
+              ? undefined
+              : discovered.harnessVersion
+            const resolvedModel = a.parent
+              ? a.model
+              : (a.model ?? discovered.model)
+            const resolvedEffort = a.parent
+              ? a.reasoningEffort
+              : (a.reasoningEffort ?? discovered.reasoningEffort)
+            const envProject =
+              process.env.PROJECTS_PROJECT_ID?.trim() || undefined
+            const manifestResult =
+              !a.project && !a.issue && !a.parent && !envProject
+                ? readProjectManifest(process.cwd())
+                : null
+            if (manifestResult?.status === 'invalid')
+              return toolError(
+                'projects/invalid-manifest',
+                `Invalid project manifest (${manifestResult.path}): ${manifestResult.error}`
+              )
+            if (
+              manifestResult?.status === 'ok' &&
+              manifestResult.manifest.organization !== org
+            )
+              return toolError(
+                'projects/invalid-manifest',
+                `Project manifest (${manifestResult.path}) belongs to organization "${manifestResult.manifest.organization}", which does not match the caller's organization "${org}".`
+              )
+            const project =
+              a.project ??
+              envProject ??
+              (manifestResult?.status === 'ok'
+                ? manifestResult.manifest.project
+                : undefined)
+            const threadRef = readT3EnvThreadRef(process.env)
+            const t3Thread =
+              Boolean(threadRef) ||
+              (await hasT3Ancestor(process.pid).catch(() => false))
+            const machineId = await readMachineId(getCurrentPidHomeDir())
+            // A worker launched by hand from a hooked session inherits the
+            // orchestrator's PROJECTS_PARENT_SESSION: start under it, not as
+            // a detached root.
+            const inheritedParent =
+              !a.parent && !envBound
+                ? await inheritedParentSession(nativeId)
+                : undefined
+            const startInput = {
+              title: a.title,
+              plan: a.plan,
+              ...(a.tasks?.length ? { tasks: a.tasks } : {}),
+              stage: a.stage as 'planning' | 'implementing' | undefined,
+              ...(project
+                ? /^(?:prj_|proj_|[0-9a-f]{8}-)/i.test(project)
+                  ? { projectId: project }
+                  : { projectKey: project }
+                : {}),
+              issueKey: a.issue,
+              goalId: a.goal,
+              ...(threadRef ? { threadRef } : {}),
+              ...(t3Thread ? { t3Thread: true } : {}),
+              ...(machineId ? { machineId } : {}),
+              identity: {
+                harness: resolvedHarness,
+                harnessVersion: resolvedVersion,
+                model: resolvedModel,
+                reasoningEffort: resolvedEffort,
+                role: a.role,
+                source: 'reported',
+              },
+            } satisfies Parameters<typeof client.agentSessions.start>[1]
+            const parentId = a.parent ?? inheritedParent
+            let result = await client.agentSessions.start(org, {
+              ...startInput,
+              ...(parentId ? { parent: { sessionId: parentId } } : {}),
+            })
+            // An inherited parent is a best-effort placement: if 876 refuses
+            // it (ended, another owner), start as before instead of failing.
+            if (result.error && inheritedParent && !a.parent)
+              result = await client.agentSessions.start(org, startInput)
+            if (result.error) return toolError(result.error)
+            const { session, url } = result.data
+            if (!a.parent) {
+              endedBoundSessionOrgs.delete(org)
+              if (!hasRequestThread()) setCurrentSession(session.id)
+              noteSessionActivity(session.id)
+            } else {
+              registerOwnedChildSession(org, a.parent, session.id)
+            }
+            if (nativeId)
+              await writeState(homedir(), nativeId, {
+                ...binding,
+                harness: resolvedHarness ?? 'unknown',
+                ...(resolvedVersion ? { version: resolvedVersion } : {}),
+                ...(resolvedModel ? { model: resolvedModel } : {}),
+                ...(resolvedEffort ? { effort: resolvedEffort } : {}),
+                organizationId: org,
+                sessionId: session.id,
+              })
+            let identityWarning: string | undefined
+            if (!a.parent && discovered.observedHarness) {
+              const reported = await withSessionActivity(session.id, () =>
+                client.agentSessions.update(org, session.id, {
+                  identity: {
+                    harness: discovered.observedHarness,
+                    harnessVersion: discovered.observedVersion,
+                    source: 'observed',
+                  },
+                })
+              )
+              if (reported.error)
+                identityWarning = `Identity: ${reported.error.message.replace(/\n/g, ' ')}`
+            }
+            const brief =
+              (result.data as unknown as { workerBrief?: string })
+                .workerBrief ?? ''
+            return toolSuccess(
+              [
+                `session: ${session.id}`,
+                `execution: ${session.id}`,
+                `run: ${session.runId}`,
+                `issue: ${session.issueKey ?? session.issueId}`,
+                url,
+                await fleetSummary(client, org),
+                a.parent
+                  ? brief
+                  : 'To give another agent work, use the delegate.start workflow or launch it with the Brief id in its prompt.',
+                ...(identityWarning ? [identityWarning] : []),
+                `next: keep using your own todo tool; send plan progress with projects_session update`,
+              ].join('\n'),
+              { ...result.data, sessionId: session.id }
+            )
+          }
+          return nativeId
+            ? withSessionStateLock(homedir(), nativeId, start)
+            : start()
+        }
+        if (name === 'session.list') {
+          const root = config.principal ? (workerSession ?? a.root) : a.root
+          if (config.principal && !root)
+            return toolError(
+              'projects/invalid-request',
+              'root: supply a bound worker session'
+            )
+          let projectId = a.project
+          if (projectId && !/^(?:prj_|proj_|[0-9a-f]{8}-)/i.test(projectId)) {
+            const project = await client.projects.retrieve(org, projectId)
+            if (project.error) return toolError(project.error)
+            projectId = project.data.id
+          }
+          const r = await client.agentSessions.list(org, {
+            rootId: root,
+            ...(a.parentId ? { parentId: a.parentId } : {}),
+            projectId,
+            state: a.state,
+          })
+          if (r.error) return toolError(r.error)
+          const flattened: typeof r.data.sessions = []
+          const visit = (sessions: typeof r.data.sessions) => {
+            for (const s of sessions) {
+              if (!a.parentId || s.parentId === a.parentId) {
+                flattened.push({
+                  ...s,
+                  children: [],
+                  tasks: [],
+                  changedPaths: [],
+                  summary: null,
+                  note: null,
+                })
+              }
+              visit(s.children ?? [])
+            }
+          }
+          visit(r.data.sessions)
+          const offset = a.startingAfter
+            ? flattened.findIndex((s) => s.id === a.startingAfter) + 1
+            : 0
+          if (a.startingAfter && offset === 0)
+            return toolError(
+              'projects/invalid-request',
+              'startingAfter: session not found in this result'
+            )
+          const page = flattened.slice(offset, offset + (a.limit ?? 25))
+          const hasMore = offset + page.length < flattened.length
+          const nextStartingAfter = hasMore ? (page.at(-1)?.id ?? null) : null
+          return toolSuccess(
+            page
+              .map((s) => `${s.id} ${s.stage} ${s.state} ${s.title}`)
+              .join('\n') || 'No sessions.',
+            { sessions: page, hasMore, nextStartingAfter }
+          )
+        }
+        const envBound =
+          process.env.PROJECTS_EXECUTION_ID?.trim() ||
+          process.env.PROJECTS_CALLER_EXECUTION_ID?.trim() ||
+          undefined
+        const requestBound = getRequestSession()
+        const boundSession =
+          config.principal?.grant.executionId ?? envBound ?? requestBound
+        const id = a.session ?? boundSession
+        if (!id)
+          return toolError(
+            'projects/invalid-request',
+            'session: supply a session id or call projects_session start'
+          )
+        // A parent ends its own direct child once no child process is running
+        // (in-process sub-agents never have one), even when this connection
+        // did not start it (PROJ-218). The API re-checks the same rule.
+        const endsDirectChild =
+          name === 'session.end' &&
+          Boolean(a.session && boundSession && a.session !== boundSession) &&
+          !isOwnedChildSession(org, boundSession!, a.session!) &&
+          (await isEndableDirectChild(client, org, boundSession!, a.session!))
+        if (config.principal || process.env.PROJECTS_CALLER_EXECUTION_ID) {
+          const denial = requireWriteCapability(
+            config,
+            'execution.self.write',
+            { executionId: endsDirectChild ? boundSession! : id }
+          )
+          if (denial) return denial
+        }
+        if (a.session && boundSession && a.session !== boundSession) {
+          const mayTargetOwnedChild =
+            endsDirectChild ||
+            ((!config.principal || config.principal.role === 'orchestrator') &&
+              isOwnedChildSession(org, boundSession, a.session))
+          if (!mayTargetOwnedChild)
+            return toolError(
+              'auth/forbidden-capability',
+              `session "${a.session}" does not match the bound session "${boundSession}".`
+            )
+        }
+        if (
+          a.session &&
+          !boundSession &&
+          (config.principal || endedBoundSessionOrgs.has(org)) &&
+          !isDetachedOwnedChildSession(org, a.session)
+        ) {
+          return toolError(
+            'auth/forbidden-capability',
+            `session "${a.session}" is not an owned session on this connection.`
+          )
+        }
+        const r =
+          name === 'session.update'
+            ? await withSessionActivity(id, () =>
+                client.agentSessions.update(org, id, {
+                  title: a.title,
+                  stage: a.stage,
+                  note: a.note,
+                  tasks: a.tasks,
+                  ...(a.role
+                    ? {
+                        identity: { role: a.role, source: 'reported' as const },
+                      }
+                    : {}),
+                })
+              )
+            : await withSessionActivity(id, () =>
+                client.agentSessions.end(org, id, {
+                  outcome: a.outcome,
+                  summary: a.summary,
+                  ...(a.endReason ? { endReason: a.endReason } : {}),
+                  ...(a.endDetail ? { endDetail: a.endDetail } : {}),
+                  ...(a.changedPaths ? { changedPaths: a.changedPaths } : {}),
+                  ...(a.acknowledgements
+                    ? { acknowledgements: a.acknowledgements }
+                    : {}),
+                })
+              )
+        if (r.error) return toolError(r.error)
+        if (name === 'session.update') {
+          noteSessionActivity(id)
+        }
+        const unfinished =
+          name === 'session.update' && r.data.identity?.role === 'orchestrator'
+            ? unfinishedChildren(r.data)
+            : []
+        const warning = unfinished.length
+          ? `\nWarning: unfinished children: ${unfinished.map((child) => child.id).join(', ')}`
+          : ''
+        if (name === 'session.end') {
+          markSessionEnded(id)
+          if (id === boundSession || id === getCurrentSession()) {
+            releaseEndedCurrentSession(org, id)
+          } else {
+            removeOwnedChild(org, id)
+          }
+        }
+        const docsLine =
+          name === 'session.end'
+            ? await docsRequirementLine(client, config, r.data.runId)
+            : ''
+        const releaseWarning =
+          name === 'session.end'
+            ? r.data.warnings?.length
+              ? r.data.warnings
+                  .map((w) =>
+                    w.required
+                      ? `\nWarning (required): ${w.message}`
+                      : `\nWarning: ${w.message}`
+                  )
+                  .join('')
+              : r.data.releaseNotices?.length
+                ? r.data.releaseNotices.map((n) => `\n${n.message}`).join('')
+                : ''
+            : ''
+        if (name === 'session.update') {
+          const openChildren: Array<{
+            id: string
+            state: string
+            briefKey: string | null
+          }> = []
+          const collectOpenChildren = (children: typeof r.data.children) => {
+            for (const child of children ?? []) {
+              if (child.state !== 'ended') {
+                openChildren.push({
+                  id: child.id,
+                  state: child.state,
+                  briefKey:
+                    child.briefKey ??
+                    child.assignment?.brief?.key ??
+                    child.briefId ??
+                    null,
+                })
+              }
+              collectOpenChildren(child.children)
+            }
+          }
+          collectOpenChildren(r.data.children)
+          const notices = [
+            ...(warning ? [warning.trim()] : []),
+            ...(r.data.warnings?.map((w) => w.message) ?? []),
+            ...(r.data.releaseNotices?.map((n) => n.message) ?? []),
+          ]
+          return toolSuccess(
+            `${id} ${r.data.stage} ${r.data.outcome ?? r.data.state}${warning}`,
+            {
+              id: r.data.id ?? id,
+              sessionId: id,
+              ...(r.data.title ? { title: r.data.title } : {}),
+              stage: r.data.stage,
+              state: r.data.state,
+              ...(r.data.outcome !== undefined
+                ? { outcome: r.data.outcome }
+                : {}),
+              taskCounts: r.data.taskCounts ?? { total: 0, done: 0 },
+              openChildren,
+              notices,
+            }
+          )
+        }
+        return toolSuccess(
+          `${id} ${r.data.stage} ${r.data.outcome ?? r.data.state}${warning}${docsLine}${releaseWarning}`,
+          { ...r.data, sessionId: id }
+        )
+      })
+    )
+  }
+}

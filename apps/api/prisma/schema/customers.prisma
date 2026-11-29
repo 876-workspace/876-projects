@@ -1,0 +1,385 @@
+// Customers and engagements.
+//
+// References to tenants, projects, users, and Billing records use scalar
+// opaque IDs.
+//
+// Timestamps use `BigInt` Unix epoch seconds. Billing owns monetary amounts.
+
+model CustomerProjectLink {
+  id                String  @id
+  tenantId          String  @map("tenant_id")
+  projectId         String  @map("project_id")
+  billingCustomerId String  @map("billing_customer_id")
+  role              String  @default("primary") // primary|sponsor|partner|stakeholder
+  isPrimary         Boolean @default(false) @map("is_primary")
+  createdAt         BigInt  @map("created_at")
+
+  // NOTE: at most one primary customer link per (tenant_id, project_id) is
+  // enforced in PostgreSQL by a partial unique index in migration
+  // `20261112000000_customers_init`:
+  //   CREATE UNIQUE INDEX "projects_customer_project_links_one_primary_idx"
+  //     ON "projects_customer_project_links"("tenant_id", "project_id")
+  //     WHERE "is_primary" = true;
+  // Prisma cannot express partial unique indexes directly, so the schema
+  // documents it here while the service and SQL index enforce it together.
+  @@unique([tenantId, projectId, billingCustomerId], map: "projects_customer_project_links_unique")
+  @@index([tenantId, billingCustomerId], map: "projects_customer_project_links_tenant_customer_idx")
+  @@index([tenantId, projectId], map: "projects_customer_project_links_tenant_project_idx")
+  @@map("projects_customer_project_links")
+}
+
+model Engagement {
+  id                String  @id
+  tenantId          String  @map("tenant_id")
+  number            Int
+  billingCustomerId String  @map("billing_customer_id")
+  billingProjectId  String? @map("billing_project_id")
+  name              String
+  type              String  // build|enhancement|maintenance|consulting|discovery|support
+  status            String  @default("inquiry") // inquiry|discovery|proposed|agreed|active|delivered|aftercare|closed|cancelled|on_hold
+  ownerUserId       String  @map("owner_user_id")
+  primaryContactId  String? @map("primary_contact_id")
+  startsAt          BigInt? @map("starts_at")
+  targetEndAt       BigInt? @map("target_end_at")
+  completedAt       BigInt? @map("completed_at")
+  warrantyEndsAt    BigInt? @map("warranty_ends_at")
+  coverageNotes     String? @map("coverage_notes")
+  createdAt         BigInt  @map("created_at")
+  updatedAt         BigInt  @map("updated_at")
+
+  projects       EngagementProject[]
+  clientRequests ClientRequest[]
+  scopeBaselines ScopeBaseline[]
+  changeOrders   ChangeOrder[]
+  deliverables           Deliverable[]
+  agreements             Agreement[]
+  handoverChecklistItems HandoverChecklistItem[]
+
+  @@unique([tenantId, id], map: "projects_engagements_tenant_id_key")
+  @@unique([tenantId, number], map: "projects_engagements_tenant_number_key")
+  @@unique([tenantId, billingProjectId], map: "projects_engagements_tenant_billing_project_key")
+  @@index([tenantId, billingCustomerId], map: "projects_engagements_tenant_customer_idx")
+  @@index([tenantId, status], map: "projects_engagements_tenant_status_idx")
+  @@map("projects_engagements")
+}
+
+model EngagementProject {
+  tenantId     String @map("tenant_id")
+  engagementId String @map("engagement_id")
+  projectId    String @map("project_id")
+  role         String @default("primary") // primary|affected
+  createdAt    BigInt @map("created_at")
+
+  engagement Engagement @relation(fields: [tenantId, engagementId], references: [tenantId, id], onDelete: Cascade)
+
+  @@id([engagementId, projectId])
+  @@index([tenantId, engagementId], map: "projects_engagement_projects_tenant_engagement_idx")
+  @@index([tenantId, projectId], map: "projects_engagement_projects_tenant_project_idx")
+  @@map("projects_engagement_projects")
+}
+
+model ClientRequest {
+  id                 String  @id
+  tenantId           String  @map("tenant_id")
+  number             Int
+  billingCustomerId  String  @map("billing_customer_id")
+  crmRequestId       String? @map("crm_request_id")
+  subject            String?
+  body               String?
+  requesterContactId String? @map("requester_contact_id")
+  engagementId       String? @map("engagement_id")
+  projectId          String? @map("project_id")
+  classification     String  // defect|feature|change|content|support|inquiry|clarification
+  disposition        String  @default("pending") // pending|in_scope|warranty|covered_by_agreement|change_order|new_engagement|duplicate|rejected|deferred
+  duplicateOfId      String? @map("duplicate_of_id")
+  changeOrderId      String? @map("change_order_id")
+  aiAssessment       Json?   @map("ai_assessment")
+  decidedByUserId    String? @map("decided_by_user_id")
+  decidedAt          BigInt? @map("decided_at")
+  createdAt          BigInt  @map("created_at")
+  updatedAt          BigInt  @map("updated_at")
+
+  engagement  Engagement?     @relation(fields: [tenantId, engagementId], references: [tenantId, id], onDelete: Restrict, map: "projects_client_requests_engagement_fkey")
+  changeOrder ChangeOrder?    @relation(fields: [tenantId, changeOrderId], references: [tenantId, id], onDelete: Restrict, map: "projects_client_requests_change_order_fkey")
+  duplicateOf ClientRequest?  @relation("ClientRequestDuplicate", fields: [tenantId, duplicateOfId], references: [tenantId, id], onDelete: Restrict, map: "projects_client_requests_duplicate_of_fkey")
+  duplicates  ClientRequest[] @relation("ClientRequestDuplicate")
+
+  // PostgreSQL treats NULLs as distinct in standard unique indexes (`NULLS DISTINCT`),
+  // allowing multiple direct requests (`crm_request_id IS NULL`) per tenant while
+  // enforcing uniqueness for non-null `(tenant_id, crm_request_id)` CRM intake.
+  @@unique([tenantId, id], map: "projects_client_requests_tenant_id_key")
+  @@unique([tenantId, number], map: "projects_client_requests_tenant_number_key")
+  @@unique([tenantId, crmRequestId], map: "projects_client_requests_tenant_crm_request_key")
+  @@index([tenantId, billingCustomerId], map: "projects_client_requests_tenant_customer_idx")
+  @@index([tenantId, engagementId], map: "projects_client_requests_tenant_engagement_idx")
+  @@index([tenantId, disposition], map: "projects_client_requests_tenant_disposition_idx")
+  @@index([tenantId, changeOrderId], map: "projects_client_requests_tenant_change_order_idx")
+  @@index([tenantId, projectId], map: "projects_client_requests_tenant_project_idx")
+  @@map("projects_client_requests")
+}
+
+model ScopeBaseline {
+  id           String  @id
+  tenantId     String  @map("tenant_id")
+  engagementId String  @map("engagement_id")
+  sequence     Int
+  snapshot     Json
+  contentHash  String  @map("content_hash")
+  // Polymorphic Approval ID (`subject_type = 'scope_baseline'`); kept scalar to avoid circular FKs.
+  approvalId   String? @map("approval_id")
+  createdAt    BigInt  @map("created_at")
+
+  engagement       Engagement    @relation(fields: [tenantId, engagementId], references: [tenantId, id], onDelete: Restrict, map: "projects_scope_baselines_engagement_fkey")
+  fromChangeOrders ChangeOrder[] @relation("ChangeOrderFromBaseline")
+  toChangeOrders   ChangeOrder[] @relation("ChangeOrderToBaseline")
+
+  @@unique([tenantId, id], map: "projects_scope_baselines_tenant_id_key")
+  @@unique([tenantId, engagementId, sequence], map: "projects_scope_baselines_tenant_engagement_seq_key")
+  @@index([tenantId, engagementId], map: "projects_scope_baselines_tenant_engagement_idx")
+  @@map("projects_scope_baselines")
+}
+
+model ChangeOrder {
+  id             String  @id
+  tenantId       String  @map("tenant_id")
+  number         Int
+  engagementId   String  @map("engagement_id")
+  fromBaselineId String  @map("from_baseline_id")
+  toBaselineId   String? @map("to_baseline_id")
+  title          String
+  impact         Json
+  status         String  @default("draft") // draft|assessed|internal_review|sent|approved|declined|withdrawn|expired|scheduled|implemented|closed
+  quoteId        String? @map("quote_id")
+  createdAt      BigInt  @map("created_at")
+  updatedAt      BigInt  @map("updated_at")
+
+  engagement     Engagement         @relation(fields: [tenantId, engagementId], references: [tenantId, id], onDelete: Restrict, map: "projects_change_orders_engagement_fkey")
+  fromBaseline   ScopeBaseline      @relation("ChangeOrderFromBaseline", fields: [tenantId, fromBaselineId], references: [tenantId, id], onDelete: Restrict, map: "projects_change_orders_from_baseline_fkey")
+  toBaseline     ScopeBaseline?     @relation("ChangeOrderToBaseline", fields: [tenantId, toBaselineId], references: [tenantId, id], onDelete: Restrict, map: "projects_change_orders_to_baseline_fkey")
+  issues         ChangeOrderIssue[]
+  clientRequests ClientRequest[]
+
+  @@unique([tenantId, id], map: "projects_change_orders_tenant_id_key")
+  @@unique([tenantId, number], map: "projects_change_orders_tenant_number_key")
+  @@index([tenantId, engagementId], map: "projects_change_orders_tenant_engagement_idx")
+  @@index([tenantId, status], map: "projects_change_orders_tenant_status_idx")
+  @@index([tenantId, fromBaselineId], map: "projects_change_orders_tenant_from_baseline_idx")
+  @@map("projects_change_orders")
+}
+
+model ChangeOrderIssue {
+  tenantId      String @map("tenant_id")
+  changeOrderId String @map("change_order_id")
+  issueId       String @map("issue_id")
+  createdAt     BigInt @map("created_at")
+
+  changeOrder ChangeOrder @relation(fields: [tenantId, changeOrderId], references: [tenantId, id], onDelete: Cascade, map: "projects_change_order_issues_change_order_fkey")
+
+  @@id([changeOrderId, issueId])
+  @@index([tenantId, issueId], map: "projects_change_order_issues_tenant_issue_idx")
+  @@index([tenantId, changeOrderId], map: "projects_change_order_issues_tenant_co_idx")
+  @@map("projects_change_order_issues")
+}
+
+model Approval {
+  id                String  @id
+  tenantId          String  @map("tenant_id")
+  subjectType       String  @map("subject_type") // scope_baseline|change_order|deliverable|handover|agreement
+  subjectId         String  @map("subject_id")
+  subjectHash       String  @map("subject_hash")
+  objectIdentity    String? @map("object_identity")
+  kind              String  // internal|client
+  decision          String  @default("pending") // pending|approved|rejected|conditional
+  exceptions        String?
+  approverUserId    String? @map("approver_user_id")
+  approverContactId String? @map("approver_contact_id")
+  method            String? // portal|email|upload|in_person
+  evidenceFileId    String? @map("evidence_file_id")
+  requestedByUserId String  @map("requested_by_user_id")
+  requestedAt       BigInt  @map("requested_at")
+  decidedAt         BigInt? @map("decided_at")
+
+  @@unique([tenantId, id], map: "projects_approvals_tenant_id_key")
+  @@index([tenantId, subjectType, subjectId], map: "projects_approvals_tenant_subject_idx")
+  @@index([tenantId, decision], map: "projects_approvals_tenant_decision_idx")
+  @@map("projects_approvals")
+}
+
+model Deliverable {
+  id                   String  @id
+  tenantId             String  @map("tenant_id")
+  engagementId         String  @map("engagement_id")
+  projectId            String  @map("project_id")
+  goalId               String? @map("goal_id")
+  releaseId            String? @map("release_id")
+  name                 String
+  description          String
+  // planned | in_progress | ready_for_review | accepted | rejected
+  status               String  @default("planned")
+  targetAt             BigInt? @map("target_at")
+  acceptanceApprovalId String? @map("acceptance_approval_id")
+  previewUrl           String? @map("preview_url")
+  createdAt            BigInt  @map("created_at")
+  updatedAt            BigInt  @map("updated_at")
+
+  engagement Engagement @relation(fields: [tenantId, engagementId], references: [tenantId, id], onDelete: Restrict, map: "projects_deliverables_engagement_fkey")
+
+  @@unique([tenantId, id], map: "projects_deliverables_tenant_id_key")
+  @@index([tenantId, engagementId], map: "projects_deliverables_tenant_engagement_idx")
+  @@index([tenantId, projectId], map: "projects_deliverables_tenant_project_idx")
+  @@index([tenantId, goalId], map: "projects_deliverables_tenant_goal_idx")
+  @@index([tenantId, releaseId], map: "projects_deliverables_tenant_release_idx")
+  @@index([tenantId, status], map: "projects_deliverables_tenant_status_idx")
+  @@map("projects_deliverables")
+}
+
+model Agreement {
+  id                String  @id
+  tenantId          String  @map("tenant_id")
+  number            Int
+  billingCustomerId String  @map("billing_customer_id")
+  engagementId      String? @map("engagement_id")
+  parentAgreementId String? @map("parent_agreement_id")
+  // msa | sow | nda | dpa | amendment | maintenance | other
+  type              String
+  title             String
+  // draft | internal_review | sent | executed | superseded | expired | terminated
+  status            String  @default("draft")
+  effectiveAt       BigInt? @map("effective_at")
+  expiresAt         BigInt? @map("expires_at")
+  draftDocId        String? @map("draft_doc_id")
+  executedFileId    String? @map("executed_file_id")
+  executedHash      String? @map("executed_hash")
+  executedAt        BigInt? @map("executed_at")
+  createdAt         BigInt  @map("created_at")
+  updatedAt         BigInt  @map("updated_at")
+
+  engagement      Engagement? @relation(fields: [tenantId, engagementId], references: [tenantId, id], onDelete: Restrict, map: "projects_agreements_engagement_fkey")
+  parentAgreement Agreement?  @relation("AgreementAmendments", fields: [tenantId, parentAgreementId], references: [tenantId, id], onDelete: Restrict, map: "projects_agreements_parent_fkey")
+  amendments      Agreement[] @relation("AgreementAmendments")
+
+  @@unique([tenantId, id], map: "projects_agreements_tenant_id_key")
+  @@unique([tenantId, number], map: "projects_agreements_tenant_number_key")
+  @@index([tenantId, billingCustomerId], map: "projects_agreements_tenant_billing_customer_idx")
+  @@index([tenantId, engagementId], map: "projects_agreements_tenant_engagement_idx")
+  @@index([tenantId, parentAgreementId], map: "projects_agreements_tenant_parent_idx")
+  @@index([tenantId, status], map: "projects_agreements_tenant_status_idx")
+  @@map("projects_agreements")
+}
+
+model DocumentRegisterEntry {
+  id            String  @id
+  tenantId      String  @map("tenant_id")
+  // customer | engagement | project | change_order | agreement | deliverable
+  subjectType   String  @map("subject_type")
+  subjectId     String  @map("subject_id")
+  // Plain text identifier per D09 (never a database enum)
+  docType       String  @map("doc_type")
+  title         String
+  storageFileId String? @map("storage_file_id")
+  projectsDocId String? @map("projects_doc_id")
+  vaultPointer  String? @map("vault_pointer")
+  // requested | received | draft | approved | final
+  status        String  @default("requested")
+  // internal | client | restricted
+  audience      String  @default("internal")
+  required      Boolean @default(false)
+  createdAt     BigInt  @map("created_at")
+  updatedAt     BigInt  @map("updated_at")
+
+  @@unique([tenantId, id], map: "projects_document_register_entries_tenant_id_key")
+  @@index([tenantId, subjectType, subjectId], map: "projects_document_register_entries_tenant_subject_idx")
+  @@index([tenantId, audience], map: "projects_document_register_entries_tenant_audience_idx")
+  @@index([tenantId, status], map: "projects_document_register_entries_tenant_status_idx")
+  @@index([tenantId, storageFileId], map: "projects_document_register_entries_tenant_storage_file_idx")
+  @@map("projects_document_register_entries")
+}
+
+// Phase 05: per-contact portal access. `contactId` is a
+// Billing Contact (opaque ID); authority is never inferred from email domain or
+// customer membership. At most one live (unrevoked) row per
+// (tenant_id, contact_id, scope_type, scope_id) is enforced in PostgreSQL by a
+// partial unique index in migration `20261113000000_contact_access`.
+model ContactAccess {
+  id                String   @id
+  tenantId          String   @map("tenant_id")
+  contactId         String   @map("contact_id")
+  billingCustomerId String   @map("billing_customer_id")
+  scopeType         String   @map("scope_type") // engagement|project
+  scopeId           String   @map("scope_id")
+  // view|request|comment|review|approve_scope|approve_spend|sign|view_invoices
+  capabilities      String[]
+  expiresAt         BigInt?  @map("expires_at")
+  revokedAt         BigInt?  @map("revoked_at")
+  invitedByUserId   String   @map("invited_by_user_id")
+  createdAt         BigInt   @map("created_at")
+  updatedAt         BigInt   @map("updated_at")
+
+  @@unique([tenantId, id], map: "projects_contact_access_tenant_id_key")
+  @@index([tenantId, contactId], map: "projects_contact_access_tenant_contact_idx")
+  @@index([tenantId, billingCustomerId], map: "projects_contact_access_tenant_customer_idx")
+  @@index([tenantId, scopeType, scopeId], map: "projects_contact_access_tenant_scope_idx")
+  @@map("projects_contact_access")
+}
+
+// Single-use magic-link tokens, stored only as SHA-256 hashes.
+model ContactLoginToken {
+  id                String  @id
+  tenantId          String  @map("tenant_id")
+  contactId         String  @map("contact_id")
+  billingCustomerId String  @map("billing_customer_id")
+  tokenHash         String  @unique @map("token_hash")
+  expiresAt         BigInt  @map("expires_at")
+  usedAt            BigInt? @map("used_at")
+  createdAt         BigInt  @map("created_at")
+
+  @@index([tenantId, contactId, createdAt], map: "projects_contact_login_tokens_tenant_contact_idx")
+  @@map("projects_contact_login_tokens")
+}
+
+// Contact portal sessions; the host holds the raw token in a cookie, only the
+// SHA-256 hash is stored.
+model ContactSession {
+  id                String  @id
+  tenantId          String  @map("tenant_id")
+  contactId         String  @map("contact_id")
+  billingCustomerId String  @map("billing_customer_id")
+  tokenHash         String  @unique @map("token_hash")
+  expiresAt         BigInt  @map("expires_at")
+  revokedAt         BigInt? @map("revoked_at")
+  createdAt         BigInt  @map("created_at")
+
+  @@index([tenantId, contactId], map: "projects_contact_sessions_tenant_contact_idx")
+  @@map("projects_contact_sessions")
+}
+
+// Phase 07: Engagement handover checklist (credentials reference vault pointers only per D19).
+model HandoverChecklistItem {
+  id                String  @id
+  tenantId          String  @map("tenant_id")
+  engagementId      String  @map("engagement_id")
+  // repo_transfer | domain | dns | hosting | analytics | backups | credentials | documentation
+  category          String
+  title             String
+  // pending | completed | not_applicable
+  status            String  @default("pending")
+  required          Boolean @default(true)
+  vaultPointer      String? @map("vault_pointer")
+  documentationUrl  String? @map("documentation_url")
+  projectsDocId     String? @map("projects_doc_id")
+  storageFileId     String? @map("storage_file_id")
+  notes             String?
+  completedByUserId String? @map("completed_by_user_id")
+  completedAt       BigInt? @map("completed_at")
+  // Optimistic-concurrency counter; every update increments it.
+  revision          Int     @default(0)
+  createdAt         BigInt  @map("created_at")
+  updatedAt         BigInt  @map("updated_at")
+
+  engagement Engagement @relation(fields: [tenantId, engagementId], references: [tenantId, id], onDelete: Cascade, map: "projects_handover_checklist_items_engagement_fkey")
+
+  @@unique([tenantId, id], map: "projects_handover_checklist_items_tenant_id_key")
+  @@index([tenantId, engagementId], map: "projects_handover_checklist_items_tenant_engagement_idx")
+  @@index([tenantId, engagementId, category], map: "projects_handover_items_tenant_engagement_category_idx")
+  @@map("projects_handover_checklist_items")
+}

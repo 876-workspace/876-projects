@@ -1,0 +1,118 @@
+import Link from 'next/link'
+import { notFound } from 'next/navigation'
+
+import {
+  requireAppAccess,
+  requireProjectsContext,
+} from '@/lib/auth/require-projects-context'
+import {
+  toUiImportPreview,
+  toUiUnmappedFields,
+} from '@/lib/integration-mappers'
+import { integration } from '@/lib/clients/integration'
+import { ProjectsPageHeader } from '@/design-system/layout/projects-page-header'
+import { ProjectsTableCard } from '@/design-system/data/projects-table-card'
+import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
+
+import { loadUsers } from '../../users/_data'
+import { LinearPeopleMapping } from './_components/linear-people-mapping.js'
+import { LinearReportPanel } from './_components/linear-report-panel.js'
+import { LinearUnmatchedSections } from './_components/linear-unmatched-sections.js'
+import { ImportJobCommitPanel } from './_components/import-job-commit-panel.js'
+import { ProjectsImportPreviewTable } from './_components/import-preview-table.js'
+import { ProjectsUnmappedFieldsTable } from './_components/unmapped-fields-table.js'
+
+export const metadata = { title: 'Import job' }
+
+type Props = { params: Promise<{ jobId: string }> }
+
+export default async function ImportJobPage({ params }: Props) {
+  await requireAppAccess({ module: 'projects', permission: 'projects.view' })
+  const { orgId } = await requireProjectsContext()
+  const { jobId } = await params
+  const decodedId = decodeURIComponent(jobId)
+
+  const [job, rows] = await Promise.all([
+    integration.retrieveImportJob(orgId, decodedId),
+    integration.listImportJobRows(orgId, decodedId),
+  ])
+
+  if (job.error?.code === 'projects/import-job-not-found') notFound()
+  if (job.error || !job.data)
+    return (
+      <div className="flex min-w-0 flex-col gap-4">
+        <p className="projects-eyebrow">
+          <Link href="/settings/imports" className="hover:text-fg">
+            Imports
+          </Link>
+        </p>
+        <ProjectsNotice
+          title="The import job could not be loaded"
+          description={
+            job.error?.message ?? 'The import job could not be loaded.'
+          }
+        />
+      </div>
+    )
+
+  const isLinear = job.data.source === 'linear-api'
+  const roster = isLinear ? await loadUsers(orgId) : null
+  const members = (roster?.members ?? []).flatMap((member) =>
+    member.status === 'active' && member.user_id
+      ? [{ userId: member.user_id, name: [member.first_name, member.last_name].filter(Boolean).join(' ') || member.email || member.user_id, email: member.email ?? null }]
+      : []
+  )
+  const preview = toUiImportPreview(job.data.preview)
+  const unmapped = toUiUnmappedFields(job.data.source, job.data.unmappedFields)
+
+  return (
+    <div className="flex min-w-0 flex-col gap-4">
+      <p className="projects-eyebrow">
+        <Link href="/settings/imports" className="hover:text-fg">
+          Imports
+        </Link>
+      </p>
+      <ProjectsPageHeader
+        title="Import job"
+        description={`${job.data.source} · ${job.data.status} · ${job.data.rowCount} rows · ${job.data.successCount} ready · ${job.data.failureCount} with errors`}
+      />
+      <div className="flex max-w-4xl flex-col gap-8">
+        <ProjectsTableCard
+          title="Preview"
+          footer={`${preview.length} rows in this view`}
+        >
+          <ProjectsImportPreviewTable rows={preview} />
+        </ProjectsTableCard>
+        <ProjectsTableCard
+          title="Unmapped fields"
+          footer={`${unmapped.length} fields in this view`}
+        >
+          <ProjectsUnmappedFieldsTable fields={unmapped} />
+        </ProjectsTableCard>
+        <LinearUnmatchedSections unmatched={job.data.unmatched ?? null} />
+        {isLinear ? (
+          <>
+            <LinearPeopleMapping
+              jobId={job.data.id}
+              people={job.data.people ?? []}
+              members={members}
+              editable={job.data.status === 'preview' && job.data.fetchStatus === 'complete'}
+            />
+            <LinearReportPanel jobId={job.data.id} report={job.data.report ?? null} />
+          </>
+        ) : null}
+        {rows.error ? (
+          <ProjectsNotice
+            title="Import rows could not be loaded"
+            description={rows.error.message}
+          />
+        ) : null}
+        <ImportJobCommitPanel
+          jobId={job.data.id}
+          status={job.data.status}
+          failureCount={job.data.failureCount}
+        />
+      </div>
+    </div>
+  )
+}

@@ -1,0 +1,348 @@
+import type { EnrollMachine, MachineHeartbeat } from '@876/projects/contracts'
+import { Prisma } from '../../db/generated/prisma/client.js'
+import { prisma } from '../../db/index.js'
+
+export async function enrollMachine(input: {
+  tenantId: string
+  enrollment: EnrollMachine
+  tokenHash: string
+  presentedHash: string | null
+  credentialId: string
+  now: bigint
+}) {
+  const { tenantId, enrollment, tokenHash, presentedHash, credentialId, now } =
+    input
+  return prisma.$transaction(async (tx) => {
+    // Serialize first enrollment as well as re-enrollment of an existing ID.
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${`${tenantId}:${enrollment.machineId}`}, 0))`
+    const where = { tenantId_id: { tenantId, id: enrollment.machineId } }
+    const existing = await tx.machine.findUnique({ where })
+    if (
+      existing?.osFingerprint &&
+      existing.osFingerprint !== enrollment.facts.osFingerprint
+    )
+      return 'fingerprint-conflict' as const
+    if (existing?.osFingerprint) {
+      const credential =
+        presentedHash &&
+        (await tx.machineEnrollment.findFirst({
+          where: {
+            tenantId,
+            machineId: enrollment.machineId,
+            tokenHash: presentedHash,
+            revokedAt: null,
+          },
+        }))
+      if (!credential) return 'credential-invalid' as const
+    }
+    const data = {
+      label: enrollment.label,
+      role: enrollment.role ?? 'agents',
+      osFingerprint: enrollment.facts.osFingerprint,
+      facts: enrollment.facts,
+      ...(enrollment.facts.t3EnvironmentId !== undefined
+        ? { t3EnvironmentId: enrollment.facts.t3EnvironmentId }
+        : {}),
+      ...(enrollment.facts.t3Version !== undefined
+        ? { t3Version: enrollment.facts.t3Version }
+        : {}),
+      ...(enrollment.facts.t3LinkedEnvironments !== undefined
+        ? {
+            t3LinkedEnvironments:
+              enrollment.facts.t3LinkedEnvironments === null
+                ? Prisma.DbNull
+                : (enrollment.facts
+                    .t3LinkedEnvironments as Prisma.InputJsonValue),
+          }
+        : {}),
+      updatedAt: now,
+    }
+    await tx.machine.upsert({
+      where,
+      update: data,
+      create: { id: enrollment.machineId, tenantId, ...data, createdAt: now },
+    })
+    if (!existing?.osFingerprint)
+      await tx.machineEnrollment.create({
+        data: {
+          id: credentialId,
+          tenantId,
+          machineId: enrollment.machineId,
+          tokenHash,
+          createdAt: now,
+        },
+      })
+    return 'enrolled' as const
+  })
+}
+
+export function findMachineCredential(
+  tenantId: string,
+  machineId: string,
+  tokenHash: string
+) {
+  return prisma.machineEnrollment.findFirst({
+    where: { tenantId, machineId, tokenHash, revokedAt: null },
+  })
+}
+
+export function listMachines(tenantId: string) {
+  return prisma.machine.findMany({
+    where: { tenantId },
+    orderBy: [{ label: 'asc' }, { id: 'asc' }],
+  })
+}
+
+/** The usage ledger: one row per account, bucket and window, whichever machine read it. */
+export function listLimitSnapshots(tenantId: string) {
+  return prisma.agentLimitSnapshot.findMany({
+    where: { tenantId },
+    orderBy: [
+      { harnessKey: 'asc' },
+      { accountRef: 'asc' },
+      { bucket: 'asc' },
+      { windowKind: 'asc' },
+    ],
+  })
+}
+
+export function findMachineById(tenantId: string, machineId: string) {
+  return prisma.machine.findUnique({
+    where: { tenantId_id: { tenantId, id: machineId } },
+  })
+}
+
+export async function hasActiveMachineEnrollment(
+  tenantId: string,
+  machineId: string
+) {
+  const row = await prisma.machineEnrollment.findFirst({
+    where: { tenantId, machineId, revokedAt: null },
+    select: { id: true },
+  })
+  return Boolean(row)
+}
+
+export async function recordMachineHeartbeat(
+  tenantId: string,
+  machineId: string,
+  body: MachineHeartbeat,
+  now: bigint
+) {
+  return prisma.$transaction(async (tx) => {
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${`${tenantId}:${machineId}`}, 0))`
+    const where = { tenantId_id: { tenantId, id: machineId } }
+    const machine = await tx.machine.findUnique({ where })
+    if (!machine) return null
+    const newer =
+      body.snapshot &&
+      (!machine.sampledAt ||
+        BigInt(body.snapshot.sampledAt) > machine.sampledAt)
+    const sampledAt = body.sampledAt ?? body.snapshot?.sampledAt
+    const newerInventory =
+      body.inventories &&
+      (!machine.inventories ||
+        body.inventories.refreshedAt >=
+          (machine.inventories as { refreshedAt: number }).refreshedAt)
+    const nextT3EnvironmentId =
+      body.t3EnvironmentId !== undefined
+        ? body.t3EnvironmentId
+        : body.facts?.t3EnvironmentId
+    const nextT3Version =
+      body.t3Version !== undefined ? body.t3Version : body.facts?.t3Version
+    const nextT3LinkedEnvironments =
+      body.t3LinkedEnvironments !== undefined
+        ? body.t3LinkedEnvironments
+        : body.facts?.t3LinkedEnvironments
+
+    return tx.machine.update({
+      where,
+      data: {
+        lastHeartbeatAt: now,
+        updatedAt: now,
+        ...(newer
+          ? {
+              snapshot: body.snapshot as Prisma.InputJsonValue,
+              sampledAt: BigInt(body.snapshot!.sampledAt),
+            }
+          : {}),
+        ...(sampledAt !== undefined &&
+        (!machine.sampledAt || BigInt(sampledAt) > machine.sampledAt)
+          ? { sampledAt: BigInt(sampledAt) }
+          : {}),
+        ...(body.facts ? { facts: body.facts } : {}),
+        ...(nextT3EnvironmentId !== undefined
+          ? { t3EnvironmentId: nextT3EnvironmentId }
+          : {}),
+        ...(nextT3Version !== undefined ? { t3Version: nextT3Version } : {}),
+        ...(nextT3LinkedEnvironments !== undefined
+          ? {
+              t3LinkedEnvironments:
+                nextT3LinkedEnvironments === null
+                  ? Prisma.DbNull
+                  : (nextT3LinkedEnvironments as Prisma.InputJsonValue),
+            }
+          : {}),
+        ...(body.processes
+          ? { observedProcesses: body.processes as Prisma.InputJsonValue }
+          : {}),
+        ...(body.stopCandidates
+          ? { stopCandidates: body.stopCandidates as Prisma.InputJsonValue }
+          : {}),
+        ...(body.heavyStats
+          ? { heavyStats: body.heavyStats as Prisma.InputJsonValue }
+          : {}),
+        ...(newerInventory
+          ? { inventories: body.inventories as Prisma.InputJsonValue }
+          : {}),
+      },
+    })
+  })
+}
+
+export function setMachineDraining(
+  tenantId: string,
+  id: string,
+  draining: boolean,
+  now: bigint
+) {
+  return prisma.machine.update({
+    where: { tenantId_id: { tenantId, id } },
+    data: { draining, updatedAt: now },
+  })
+}
+
+export function revokeMachine(
+  tenantId: string,
+  machineId: string,
+  now: bigint
+) {
+  return prisma.machineEnrollment.updateMany({
+    where: { tenantId, machineId, revokedAt: null },
+    data: { revokedAt: now },
+  })
+}
+
+/** Bindings of processes that are alive on a machine, for the fleet agents section. */
+export function listActiveBindings(tenantId: string) {
+  return prisma.executionRuntimeBinding.findMany({
+    where: {
+      tenantId,
+      machineId: { not: null },
+      runtimeStatus: { in: ['starting', 'connected', 'running'] },
+    },
+    select: {
+      executionId: true,
+      machineId: true,
+      provider: true,
+      authority: true,
+      harness: true,
+      model: true,
+      account: true,
+      pid: true,
+      threadRef: true,
+      runRef: true,
+      runtimeStatus: true,
+      execution: {
+        select: { runId: true, startedAt: true, createdAt: true },
+      },
+    },
+  })
+}
+
+/** T3-backed bindings on a machine whose Execution was accepted and whose warm thread is not yet stopped. */
+export function listAcceptedT3Bindings(tenantId: string, machineId: string) {
+  return prisma.executionRuntimeBinding.findMany({
+    where: {
+      tenantId,
+      machineId,
+      threadRef: { not: null },
+      runtimeStatus: {
+        in: ['pending', 'starting', 'connected', 'running', 'exited'],
+      },
+      execution: { accepted: true },
+    },
+    select: {
+      executionId: true,
+      provider: true,
+      harness: true,
+      threadRef: true,
+      runRef: true,
+      metadata: true,
+    },
+  })
+}
+
+/** The Runs and open state of the Executions that observed processes name. */
+export function listExecutionsByIds(tenantId: string, ids: string[]) {
+  return prisma.execution.findMany({
+    where: { tenantId, id: { in: ids } },
+    select: { id: true, runId: true, finishedAt: true },
+  })
+}
+
+/** Commands not yet answered by a report; marks them delivered. */
+export async function takePendingCommands(
+  tenantId: string,
+  machineId: string,
+  now: bigint
+) {
+  const rows = await prisma.machineCommand.findMany({
+    where: { tenantId, machineId, completedAt: null },
+    orderBy: { requestedAt: 'asc' },
+    take: 20,
+  })
+  const fresh = rows.filter((row) => row.deliveredAt === null)
+  if (fresh.length)
+    await prisma.machineCommand.updateMany({
+      where: { tenantId, id: { in: fresh.map((row) => row.id) } },
+      data: { deliveredAt: now },
+    })
+  return rows
+}
+
+export function createMachineCommand(data: {
+  id: string
+  tenantId: string
+  machineId: string
+  kind: 'cleanup' | 'stop'
+  runId: string | null
+  pid: number | null
+  startTime: string | null
+  requestedBy: string
+  requestedAt: bigint
+}) {
+  return prisma.machineCommand.create({ data })
+}
+
+/** Stores the latest report on the machine and completes the command it answers. */
+export function recordCleanupReport(
+  tenantId: string,
+  machineId: string,
+  report: Prisma.InputJsonObject,
+  commandId: string | null,
+  now: bigint
+) {
+  return prisma.$transaction(async (tx) => {
+    await tx.machine.update({
+      where: { tenantId_id: { tenantId, id: machineId } },
+      data: { cleanupReport: report, updatedAt: now },
+    })
+    if (!commandId) return true
+    const done = await tx.machineCommand.updateMany({
+      where: { tenantId, machineId, id: commandId, completedAt: null },
+      data: { completedAt: now, result: report },
+    })
+    return done.count > 0
+  })
+}
+
+/** Machines that hosted any Execution of a Run. */
+export async function listRunMachineIds(tenantId: string, runId: string) {
+  const rows = await prisma.executionRuntimeBinding.findMany({
+    where: { tenantId, machineId: { not: null }, execution: { runId } },
+    select: { machineId: true },
+    distinct: ['machineId'],
+  })
+  return rows.flatMap((row) => row.machineId ?? [])
+}

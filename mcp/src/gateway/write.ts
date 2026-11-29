@@ -1,0 +1,373 @@
+import type {
+  CallToolResult,
+  McpServer,
+  ServerContext,
+} from '@modelcontextprotocol/server'
+import { z } from 'zod'
+
+import type { Operation } from '../operations/index.js'
+import {
+  processIdempotencyStore,
+  type IdempotencyStore,
+} from './idempotency.js'
+import {
+  BATCH_TOO_LARGE,
+  DRY_RUN_HEADER,
+  DUPLICATE_IDEMPOTENCY_KEY,
+  REF_NOT_SUPPORTED,
+  REVISION_NOT_SUPPORTED,
+  confirmRequired,
+  mixedBatchHeader,
+  mixedBatchLine,
+  writeFirstLine,
+} from './messages.js'
+import { withFirstLine } from './projection.js'
+import {
+  errorMessage,
+  gatewayError,
+  isUnauthorized,
+  resolveOperation,
+  withNotAuthorizedText,
+} from './resolve.js'
+import {
+  looseObject,
+  plainInteger,
+  registerGatewayTool,
+  type GatewayDeps,
+} from './tool-definition.js'
+
+const MAX_ITEMS = 25
+
+/** Actions that cannot be undone and so need `confirm: true`. */
+const CONFIRM_ACTIONS = new Set([
+  'delete',
+  'unlink',
+  'supersede',
+  'mark_duplicate',
+  'cancel',
+  'complete',
+])
+
+const writeItemSchema = z.strictObject({
+  ref: z.string().describe('Target key or ID; omit for create.').optional(),
+  input: looseObject('Fields for this action.'),
+  expectedRevision: plainInteger(
+    'Fail if the record changed since this revision.'
+  ).optional(),
+})
+
+export const writeInputSchema = z.strictObject({
+  resource: z
+    .string()
+    .describe(
+      'Record kind, e.g. issue, issue_comment, decision, run_step, brief, verification.'
+    ),
+  action: z
+    .string()
+    .describe(
+      'e.g. create, update, link, unlink, delete; see projects_describe.'
+    ),
+  items: z.array(writeItemSchema).min(1).max(MAX_ITEMS),
+  idempotencyKey: z
+    .string()
+    .describe('Repeat with the same key to retry without writing twice.')
+    .optional(),
+  dryRun: z
+    .boolean()
+    .describe('Validate and show the result without writing.')
+    .optional(),
+  confirm: z
+    .boolean()
+    .describe('Required for irreversible actions.')
+    .optional(),
+})
+
+export const WRITE_TOOL = {
+  name: 'projects_write',
+  title: 'Change records',
+  description:
+    'Create, update, link or delete 876 records. Send up to 25 items of one resource and action; each is checked and reported on its own. Get the input shape from projects_describe. Deletes and other irreversible actions need confirm: true.',
+  annotations: {
+    title: 'Change records',
+    readOnlyHint: false,
+    destructiveHint: true,
+    idempotentHint: false,
+    openWorldHint: false,
+  },
+  inputSchema: writeInputSchema,
+} as const
+
+export type WriteArgs = z.infer<typeof writeInputSchema>
+type Item = WriteArgs['items'][number]
+type Json = Record<string, unknown>
+
+const VERBS: Record<string, 'created' | 'updated' | 'deleted' | 'linked'> = {
+  create: 'created',
+  update: 'updated',
+  delete: 'deleted',
+  link: 'linked',
+}
+
+/** The input a call to the operation gets for one item, or why it cannot. */
+function inputFor(
+  op: Operation,
+  item: Item
+): { input: Json } | { error: string } {
+  const input: Json = { ...item.input }
+  if (item.ref !== undefined && op.action !== 'create') {
+    if (!op.refParam) return { error: REF_NOT_SUPPORTED }
+    input[op.refParam] = item.ref
+  }
+  if (item.expectedRevision !== undefined) {
+    if (!('expectedRevision' in op.inputSchema.shape))
+      return { error: REVISION_NOT_SUPPORTED }
+    input.expectedRevision = item.expectedRevision
+  }
+  return { input }
+}
+
+/** The native dry-run flag of an operation's input, when it has one. */
+function nativeDryRun(op: Operation): string | undefined {
+  return ['dryRun', 'preview'].find((key) => key in op.inputSchema.shape)
+}
+
+const textOf = (result: CallToolResult): string => {
+  const first = (result.content ?? [])[0]
+  return first && first.type === 'text' ? first.text : ''
+}
+
+/** The id of the record a write produced, when its result names one. */
+function idOf(result: CallToolResult): string | undefined {
+  const found = (value: unknown): string | undefined => {
+    if (Array.isArray(value)) {
+      for (const child of value) {
+        const id = found(child)
+        if (id) return id
+      }
+      return undefined
+    }
+    if (typeof value !== 'object' || value === null) return undefined
+    const record = value as Json
+    const head = record.identifier ?? record.id ?? record.key
+    if (typeof head === 'string') return head
+    for (const child of Object.values(record)) {
+      const id = found(child)
+      if (id) return id
+    }
+    return undefined
+  }
+  return found(result.structuredContent)
+}
+
+function stored(result: CallToolResult): CallToolResult {
+  const [first, ...rest] = result.content ?? []
+  const text = first && first.type === 'text' ? first.text : ''
+  const [line, ...body] = text.split('\n')
+  return {
+    ...result,
+    content: [
+      {
+        type: 'text',
+        text: [line, DUPLICATE_IDEMPOTENCY_KEY, ...body].join('\n'),
+      },
+      ...rest,
+    ],
+  }
+}
+
+/** The `projects_write` handler. */
+export async function handleWrite(
+  deps: GatewayDeps,
+  args: WriteArgs,
+  extra: ServerContext,
+  store: IdempotencyStore = processIdempotencyStore
+): Promise<CallToolResult> {
+  const { resource, action } = args
+  const line = (detail: Parameters<typeof writeFirstLine>[2], dry = false) =>
+    writeFirstLine(resource, action, detail, dry)
+  const none = line({ ok: 0, total: args.items.length })
+  const resolved = await resolveOperation(
+    deps,
+    'write',
+    resource,
+    action,
+    extra
+  )
+  if ('result' in resolved) return withFirstLine(resolved.result, none)
+  const { op } = resolved
+
+  if (args.items.length > MAX_ITEMS)
+    return withFirstLine(
+      gatewayError('validation/batch-too-large', BATCH_TOO_LARGE),
+      none
+    )
+  if (CONFIRM_ACTIONS.has(op.action) && args.confirm !== true)
+    return withFirstLine(
+      gatewayError(
+        'validation/confirm-required',
+        confirmRequired(resource, action)
+      ),
+      none
+    )
+
+  const dryRun = args.dryRun === true
+  const key =
+    args.idempotencyKey && !dryRun
+      ? store.keyFor(args.idempotencyKey, resource, action, args.items)
+      : undefined
+  const earlier = key ? store.get(key) : undefined
+  if (earlier) return stored(earlier)
+
+  const native = dryRun ? nativeDryRun(op) : undefined
+  const outcomes: {
+    index: number
+    ref?: string
+    ok: boolean
+    id?: string
+    error?: string
+    result: CallToolResult
+    normalized?: unknown
+  }[] = []
+
+  for (const [index, item] of args.items.entries()) {
+    const prepared = inputFor(op, item)
+    if ('error' in prepared) {
+      outcomes.push({
+        index,
+        ref: item.ref,
+        ok: false,
+        error: prepared.error,
+        result: gatewayError('validation/item', prepared.error),
+      })
+      continue
+    }
+    const input = native
+      ? { ...prepared.input, [native]: true }
+      : prepared.input
+    if (dryRun && !native) {
+      const checked = await deps.registry.validate(op.id, input)
+      outcomes.push(
+        checked.ok
+          ? {
+              index,
+              ref: item.ref,
+              ok: true,
+              normalized: checked.value,
+              result: { content: [] },
+            }
+          : {
+              index,
+              ref: item.ref,
+              ok: false,
+              error: errorMessage(checked.result),
+              result: checked.result,
+            }
+      )
+      continue
+    }
+    const raw = await deps.registry.dispatch(op.id, input, extra)
+    const result = withNotAuthorizedText(raw, action, resource, item.ref)
+    outcomes.push({
+      index,
+      ref: item.ref,
+      ok: !result.isError,
+      ...(result.isError
+        ? {
+            error: isUnauthorized(result)
+              ? textOf(result)
+              : errorMessage(result),
+          }
+        : { id: idOf(result) }),
+      result,
+    })
+  }
+
+  const ok = outcomes.filter((o) => o.ok).length
+  const total = outcomes.length
+
+  let output: CallToolResult
+  if (dryRun) {
+    const lines = outcomes.map((o) =>
+      o.ok
+        ? mixedBatchLine(o.index, o.ref, { ok: true }) +
+          ` ${JSON.stringify(o.normalized ?? textOf(o.result))}`
+        : mixedBatchLine(o.index, o.ref, { ok: false, message: o.error ?? '' })
+    )
+    output = withFirstLine(
+      {
+        ...(ok === 0 ? { isError: true } : {}),
+        content: [
+          { type: 'text', text: [DRY_RUN_HEADER, ...lines].join('\n') },
+        ],
+        structuredContent: {
+          dryRun: true,
+          results: outcomes.map((o) => ({
+            index: o.index,
+            ref: o.ref,
+            ok: o.ok,
+            ...(o.ok ? { input: o.normalized } : { error: o.error }),
+          })),
+        },
+      },
+      line({ ok, total }, true)
+    )
+  } else if (outcomes.length === 1) {
+    const only = outcomes[0]!
+    const id = only.ref ?? only.id ?? 'new'
+    output = withFirstLine(
+      only.result,
+      only.ok
+        ? line({ ref: only.id ?? id, verb: VERBS[op.action] ?? 'done' })
+        : none
+    )
+  } else {
+    const appended = outcomes.flatMap((o) =>
+      o.ok ? (o.result.content ?? []).slice(1) : []
+    )
+    output = withFirstLine(
+      {
+        ...(ok === 0 ? { isError: true } : {}),
+        content: [
+          {
+            type: 'text',
+            text: [
+              mixedBatchHeader(ok, total),
+              ...outcomes.map((o) =>
+                mixedBatchLine(
+                  o.index,
+                  o.ref,
+                  o.ok
+                    ? { ok: true, ...(o.id ? { id: o.id } : {}) }
+                    : { ok: false, message: o.error ?? '' }
+                )
+              ),
+            ].join('\n'),
+          },
+          ...appended,
+        ],
+        structuredContent: {
+          results: outcomes.map((o) => ({
+            index: o.index,
+            ref: o.ref,
+            ok: o.ok,
+            ...(o.id ? { id: o.id } : {}),
+            ...(o.error ? { error: o.error } : {}),
+          })),
+        },
+      },
+      line({ ok, total })
+    )
+  }
+  if (key) store.set(key, output)
+  return output
+}
+
+export function registerWriteTool(
+  server: McpServer,
+  deps: GatewayDeps,
+  store: IdempotencyStore = processIdempotencyStore
+) {
+  return registerGatewayTool(server, WRITE_TOOL, (args, extra) =>
+    handleWrite(deps, args, extra, store)
+  )
+}

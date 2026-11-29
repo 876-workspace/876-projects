@@ -1,0 +1,530 @@
+/** @vitest-environment jsdom */
+import '@testing-library/jest-dom/vitest'
+import { fireEvent, render, screen } from '@testing-library/react'
+import { describe, expect, it } from 'vitest'
+import { EarlierAgents, LiveWorkers, WorkerRow } from './execution-list'
+import type { PresenceExecution } from './types'
+
+function worker(depth: number): PresenceExecution {
+  return {
+    id: `w${depth}`,
+    parentId: depth ? `w${depth - 1}` : null,
+    depth,
+    startedAt: 1,
+    finishedAt: null,
+    lastActivityAt: 1,
+    state: 'live',
+    live: true,
+    harnessName: 'Codex',
+    harnessIconKey: null,
+    modelName: null,
+    modelIconKey: null,
+    title: `https://example.com/${'a'.repeat(200)}`,
+    todos: [],
+    taskCounts: { total: 0, completed: 0, inProgress: 0 },
+    role: 'worker',
+    reasoning: null,
+    currentTask: null,
+  }
+}
+
+describe('WorkerRow nesting', () => {
+  it('is never a card at any depth and caps the indent', () => {
+    const { container } = render(
+      <ol>
+        {[0, 1, 4].map((depth) => (
+          <WorkerRow
+            key={depth}
+            execution={worker(depth)}
+            depth={depth}
+            now={2}
+          />
+        ))}
+      </ol>
+    )
+    const rows = container.querySelectorAll<HTMLElement>('li')
+    for (const row of rows) {
+      expect(row).not.toHaveClass('border', 'p-3', 'rounded-[14px]')
+      expect(row).toHaveClass('agent-rail', 'min-w-0')
+    }
+    expect(rows[0].style.marginInlineStart).toBe('')
+    expect(rows[2].style.marginInlineStart).toBe('24px')
+  })
+
+  it('wraps a long clickable title instead of truncating it', () => {
+    render(
+      <WorkerRow execution={worker(1)} depth={1} now={2} onSelect={() => {}} />
+    )
+    const button = screen.getByRole('button', {
+      name: /^https:\/\/example\.com/,
+    })
+    expect(button).not.toHaveClass('truncate')
+    const title = screen.getByTestId('worker-title')
+    expect(title).toHaveClass('line-clamp-2')
+    expect(title).not.toHaveClass('truncate')
+    expect(title).toHaveAttribute('title', worker(1).title)
+  })
+
+  it('keeps the summary off the face and in Details', () => {
+    render(
+      <WorkerRow
+        execution={{ ...worker(0), summary: 'Wired the retry path.' }}
+        depth={0}
+        now={2}
+      />
+    )
+    expect(screen.queryByText('Wired the retry path.')).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: /^Show details for/ }))
+    expect(screen.getByTestId('row-details')).toHaveTextContent(
+      'Wired the retry path.'
+    )
+  })
+
+  it('prefers the harness mark over the model mark and tints with the brand', () => {
+    render(
+      <WorkerRow
+        execution={{
+          ...worker(0),
+          modelName: 'GPT 6.1 Terra',
+          modelIconKey: 'providers/openai',
+          harnessIconKey: 'harnesses/codex-cli',
+        }}
+        depth={0}
+        now={2}
+      />
+    )
+    const avatar = screen.getByRole('img', { name: 'GPT 6.1 Terra · Codex' })
+    expect(avatar.querySelector('img')).toHaveAttribute(
+      'src',
+      '/harnesses/codex-cli.svg'
+    )
+    expect(avatar.style.getPropertyValue('--agent-accent')).toBe('#3b6cff')
+  })
+})
+
+describe('WorkerRow expansion', () => {
+  const base = (): PresenceExecution => ({
+    ...worker(1),
+    title: 'Fix the card',
+    role: 'general-purpose',
+    currentTask: 'Editing the card',
+    stage: 'verifying',
+    todos: [{ id: 't1', title: 'Write tests', status: 'in-progress' }],
+  })
+
+  it('expands in place to the current task, stage, todos and a session link', () => {
+    const picked: string[] = []
+    render(
+      <WorkerRow
+        execution={base()}
+        depth={1}
+        now={2}
+        onSelect={(id) => picked.push(id)}
+      />
+    )
+    const toggle = screen.getByRole('button', {
+      name: 'Show details for Fix the card',
+    })
+    expect(toggle).toHaveClass('size-11')
+    expect(toggle).toHaveAttribute('aria-expanded', 'false')
+    fireEvent.click(toggle)
+    expect(toggle).toHaveAttribute('aria-expanded', 'true')
+    expect(screen.queryByText(/Stage:/)).toBeNull()
+    expect(screen.getByText('Editing the card')).toBeInTheDocument()
+    expect(screen.getByText('Write tests')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Open session' }))
+    expect(picked).toEqual(['w1'])
+  })
+
+  it('does not show a role that every sub-agent shares', () => {
+    render(<WorkerRow execution={base()} depth={1} now={2} />)
+    expect(screen.queryByText(/General purpose/i)).not.toBeInTheDocument()
+  })
+})
+
+describe('WorkerRow activity line', () => {
+  it('shows the activity with an honest age and nothing when absent', () => {
+    const live = {
+      ...worker(1),
+      title: 'Fix the card',
+      activity: {
+        text: 'Editing agent-row.tsx',
+        kind: 'editing',
+        at: 100,
+        title: null,
+      },
+    }
+    const { rerender } = render(
+      <WorkerRow execution={live} depth={1} now={190} />
+    )
+    expect(screen.queryByText('Editing agent-row.tsx')).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: /^Show details for/ }))
+    expect(screen.getByText('Editing agent-row.tsx')).toBeInTheDocument()
+    expect(screen.getByText(/1m ago/)).toBeInTheDocument()
+    rerender(
+      <WorkerRow execution={{ ...live, activity: null }} depth={1} now={190} />
+    )
+    expect(screen.queryByTestId('agent-current-task')).not.toBeInTheDocument()
+  })
+})
+
+describe('LiveWorkers grouping, counts and order', () => {
+  it('orders live first, then needs attention, then done, with truthful counts', () => {
+    const live = {
+      ...worker(1),
+      id: 'w-live',
+      title: 'Live worker',
+      state: 'live' as const,
+      live: true,
+    }
+    const attention = {
+      ...worker(1),
+      id: 'w-attn',
+      title: 'Attention worker',
+      state: 'ended' as const,
+      live: false,
+      outcome: 'failed' as const,
+      endReason: { reason: 'usage-limit' as const, detail: 'Quota hit' },
+      changedPathCount: 2,
+      finishedAt: 10,
+    }
+    const done = {
+      ...worker(1),
+      id: 'w-done',
+      title: 'Done worker',
+      state: 'ended' as const,
+      live: false,
+      outcome: 'completed' as const,
+      report: { title: 'Final Report', status: 'final' },
+      taskCounts: { total: 1, completed: 1, inProgress: 0 },
+      finishedAt: 10,
+    }
+    const quiet = {
+      ...worker(1),
+      id: 'w-quiet',
+      title: 'Quiet worker',
+      state: 'ended' as const,
+      live: false,
+      startedAt: 90,
+      finishedAt: 100,
+      outcome: null,
+    }
+
+    render(
+      <LiveWorkers executions={[done, quiet, live, attention]} now={100} />
+    )
+
+    // Truthful header count: quiet row excluded from live workers
+    expect(
+      screen.getByText(/1 running · 1 need attention · 1 done/)
+    ).toBeInTheDocument()
+
+    // Order check: live, attention, done
+    const items = screen.getAllByRole('listitem')
+    expect(items).toHaveLength(3)
+    expect(items[0]).toHaveTextContent('Live worker')
+    expect(items[1]).toHaveTextContent('Attention worker')
+    expect(items[2]).toHaveTextContent('Done worker')
+    expect(screen.queryByText('Quiet worker')).toBeNull()
+  })
+})
+
+describe('EarlierAgents disclosure and expansion', () => {
+  it('collapses failed launches and superseded rows into one disclosure and expands in place', () => {
+    const stopped = {
+      ...worker(1),
+      id: 'w-stopped',
+      title: 'Stopped worker',
+      state: 'ended' as const,
+      live: false,
+      startedAt: 90,
+      finishedAt: 100,
+      outcome: null,
+    }
+    const superseded = {
+      ...worker(1),
+      id: 'w-superseded',
+      title: 'Replaced worker',
+      state: 'ended' as const,
+      live: false,
+      outcome: 'failed' as const,
+      supersededBy: 'w-newer',
+      finishedAt: 95,
+    }
+
+    render(<EarlierAgents executions={[stopped, superseded]} now={100} />)
+
+    const disclosure = screen.getByRole('button', {
+      name: /1 launch failed · 1 earlier attempt/i,
+    })
+    expect(disclosure).toHaveAttribute('aria-expanded', 'false')
+    expect(disclosure).toHaveClass('min-h-11')
+
+    // Clicking expands in place
+    fireEvent.click(disclosure)
+    expect(disclosure).toHaveAttribute('aria-expanded', 'true')
+    // A failed launch is one compact line, not a card.
+    expect(screen.getByTestId('launch-failure')).toBeInTheDocument()
+    expect(screen.queryByText('Stopped worker')).toBeNull()
+    expect(screen.getByText('Replaced worker')).toBeInTheDocument()
+    expect(screen.getByText(/Stopped: taken over/)).toBeInTheDocument()
+  })
+})
+
+describe('WorkerRow failure reason tap target', () => {
+  it('reveals failure reason and actionable hint without raw logs on tap', () => {
+    const failedWorker = {
+      ...worker(1),
+      id: 'w-failed',
+      title: 'Quota worker',
+      state: 'ended' as const,
+      live: false,
+      outcome: 'failed' as const,
+      endReason: {
+        reason: 'usage-limit' as const,
+        detail: 'Exceeded model quota',
+      },
+      finishedAt: 10,
+      changedPathCount: 3,
+    }
+
+    render(<WorkerRow execution={failedWorker} depth={1} now={100} />)
+
+    const whyBtn = screen.getByRole('button', {
+      name: 'Show details for Quota worker',
+    })
+    expect(whyBtn).toHaveClass('size-11')
+    expect(whyBtn).toHaveAttribute('aria-expanded', 'false')
+    expect(screen.queryByTestId('failure-reason')).toBeNull()
+    expect(screen.getByTestId('row-face')).toHaveTextContent(
+      'Stopped: out of quota · ended 1m ago'
+    )
+
+    fireEvent.click(whyBtn)
+    expect(whyBtn).toHaveAttribute('aria-expanded', 'true')
+    const failureSection = screen.getByTestId('failure-reason')
+    expect(screen.getByTestId('raw-end-text')).toHaveTextContent(
+      'Exceeded model quota'
+    )
+    expect(failureSection).toHaveTextContent('Usage limit reached.')
+    expect(failureSection).toHaveTextContent(/Resume or retry/i)
+  })
+})
+
+describe('Accessibility and tap targets', () => {
+  it('provides 44px tap targets, a11y labels, and status not by colour alone', () => {
+    const live = {
+      ...worker(1),
+      id: 'w-live',
+      title: 'Live worker',
+      state: 'live' as const,
+      live: true,
+    }
+    render(<WorkerRow execution={live} depth={1} now={100} />)
+
+    // Status element carries plain-language text label and icon, not color alone
+    const statusElem = screen.getByTestId('row-status')
+    expect(statusElem).toHaveTextContent('Working')
+    expect(statusElem.querySelector('svg')).toBeInTheDocument()
+
+    // One time, as plain text
+    expect(screen.getByTestId('row-elapsed')).toHaveTextContent(
+      'running for 1m'
+    )
+  })
+})
+
+describe('display standard (PROJ-214)', () => {
+  const raw =
+    "You've hit your usage limit. Upgrade to Pro (https://chatgpt.com/explore/pro), visit https://chatgpt.com/codex/settings/usage to purchase more credits or try again at 9:15 PM."
+  const NOW = 1_800_000_000
+  const iso = (at: number) => new Date(at * 1000).toISOString()
+
+  const openTool = (
+    name = 'mcp__876-projects__projects_workflow',
+    openTurnStartedAt: string | null = iso(NOW - 300),
+    startedAt = iso(NOW - 120)
+  ): NonNullable<PresenceExecution['runtimeSummary']> => ({
+    source: 'transcript',
+    observerHealth: 'healthy',
+    endClass: null,
+    waiting: null,
+    currentTool: {
+      name,
+      category: null,
+      startedAt,
+    },
+    filesTouched: { count: 0, recent: [] },
+    tokens: null,
+    lastActivityAt: iso(NOW - 120),
+    openTurnStartedAt,
+  })
+
+  it.each([
+    'mcp__876-projects__projects_workflow',
+    'mcp__876_projects__projects_workflow',
+    '876-projects.projects_workflow',
+    'projects876.projects_workflow',
+  ])(
+    'replaces the working status and runtime for %s with one stuck tool status',
+    (name) => {
+      render(
+        <WorkerRow
+          execution={{ ...worker(1), runtimeSummary: openTool(name) }}
+          depth={1}
+          now={NOW}
+        />
+      )
+      expect(screen.getByTestId('row-face')).toHaveTextContent(
+        /^Stuck: waiting on projects_workflow for 2 min$/
+      )
+      expect(screen.queryByTestId('row-elapsed')).toBeNull()
+    }
+  )
+
+  it.each([
+    ['a shell command', { runtimeSummary: openTool('shell') }],
+    [
+      'another MCP server',
+      { runtimeSummary: openTool('github.projects_read') },
+    ],
+    ['a closed turn', { runtimeSummary: openTool(undefined, null) }],
+    ['an earlier turn', { runtimeSummary: openTool(undefined, iso(NOW - 90)) }],
+    [
+      'a tool with an invalid start timestamp',
+      { runtimeSummary: openTool(undefined, undefined, 'invalid') },
+    ],
+    [
+      'a tool with a future start timestamp',
+      { runtimeSummary: openTool(undefined, undefined, iso(NOW + 1)) },
+    ],
+    ['an ended session', { state: 'ended', live: false, finishedAt: NOW }],
+    ['a queued session', { queued: true }],
+  ] satisfies [string, Partial<PresenceExecution>][])(
+    'keeps %s off the stuck face',
+    (_, patch) => {
+      render(
+        <WorkerRow
+          execution={{ ...worker(1), runtimeSummary: openTool(), ...patch }}
+          depth={1}
+          now={NOW}
+        />
+      )
+      expect(screen.getByTestId('row-face')).not.toHaveTextContent('Stuck')
+    }
+  )
+
+  const codex = (patch: Partial<PresenceExecution> = {}): PresenceExecution => ({
+    ...worker(1),
+    id: 'w-codex',
+    title: 'Phase 2: Session lifetime follows policy',
+    stableTitle: 'Phase 2: Session lifetime follows policy',
+    summary:
+      '876 wrote this report because the worker ended without one. 0 changed paths.',
+    state: 'ended',
+    live: false,
+    harnessName: 'Codex',
+    modelName: 'GPT 6.2 Sol',
+    reasoning: 'Low',
+    role: 'implementer',
+    startedAt: NOW - 1280,
+    finishedAt: NOW - 1260,
+    lastActivityAt: NOW - 1260,
+    outcome: 'failed',
+    report: { title: 'Recovery report (synthetic): quota reached', status: 'final' },
+    endReason: { reason: 'usage-limit', detail: raw },
+    assignment: {
+      task: null,
+      brief: { id: 'b1', title: 'Phase 2: Session lifetime follows policy' },
+    },
+    runtime: {
+      provider: 'codex',
+      authority: 'projects',
+      accessMode: 'workspace-write',
+    },
+    runtimeSummary: {
+      source: 'none',
+      observerHealth: 'unsupported',
+      endClass: 'quota',
+      waiting: null,
+      currentTool: null,
+      filesTouched: { count: 3, recent: ['a.ts'] },
+      tokens: { in: 1000, out: 10, cached: 0 },
+      lastActivityAt: null,
+      openTurnStartedAt: null,
+    } as never,
+    ...patch,
+  })
+
+  it('reads as name · identity · status: reason (reset) · one time', () => {
+    const { container } = render(
+      <WorkerRow execution={codex()} depth={1} now={NOW} />
+    )
+    expect(screen.getByTestId('worker-title')).toHaveTextContent(
+      /^Session lifetime follows policy$/
+    )
+    expect(screen.getByTestId('worker-meta')).toHaveTextContent(
+      /^GPT 6.2 Sol · Codex · Low$/
+    )
+    expect(screen.getByTestId('row-face')).toHaveTextContent(
+      /^Stopped: out of quota \(resets 9:15 PM\) · ended 21m ago$/
+    )
+    const face = container.textContent ?? ''
+    for (const banned of [
+      'https://',
+      'chatgpt.com',
+      "You've hit",
+      '876 wrote this report',
+      'Not observable',
+      'Managed',
+      'Observed',
+      'Out of quota',
+      '0 min',
+      'Brief:',
+      'Runtime:',
+      'Implementer',
+      'in ·',
+    ])
+      expect(face).not.toContain(banned)
+  })
+
+  it('keeps raw end text, Brief, runtime and telemetry in Details', () => {
+    render(<WorkerRow execution={codex()} depth={1} now={NOW} />)
+    fireEvent.click(
+      screen.getByRole('button', {
+        name: 'Show details for Session lifetime follows policy',
+      })
+    )
+    const details = screen.getByTestId('row-details')
+    expect(screen.getByTestId('raw-end-text')).toHaveTextContent(
+      'https://chatgpt.com/explore/pro'
+    )
+    expect(details).toHaveTextContent('Brief: Phase 2: Session lifetime')
+    expect(details).toHaveTextContent('Runtime: codex (projects)')
+    expect(details).toHaveTextContent('Not observable')
+    // Out of quota is said once, not as both an end badge and a quota line.
+    expect(details.textContent?.match(/Out of quota/g)?.length ?? 0).toBeLessThanOrEqual(1)
+  })
+
+  it.each([
+    [{ endReason: { reason: 'crashed' as const, detail: 'Exited with code 1. https://x.io' } }, 'Stopped: crashed · ended 21m ago'],
+    [{ endReason: { reason: 'canceled' as const, detail: null }, outcome: 'cancelled' }, 'Stopped: cancelled · ended 21m ago'],
+    [{ endReason: { reason: 'lost' as const, detail: null }, report: null, taskCounts: { total: 1, completed: 1, inProgress: 0 } }, 'Stopped: lost · ended 21m ago'],
+    [{ endReason: { reason: 'auth' as const, detail: 'Please log in at https://x.io' } }, 'Stopped: never started · ended 21m ago'],
+    [{ supersededBy: 'w-next', endReason: null }, 'Stopped: taken over · ended 21m ago'],
+    [{ outcome: 'completed', endReason: null, report: { title: 'r', status: 'final' } }, 'Done · ended 21m ago'],
+    [{ state: 'live' as const, live: true, finishedAt: null, outcome: null, endReason: null, lastActivityAt: NOW - 5 }, 'Working · running for 21m'],
+    [{ state: 'inactive' as const, queued: true, finishedAt: null, outcome: null, endReason: null }, 'Queued · queued for 21m'],
+  ] as const)('face %#: %s', (patch, text) => {
+    render(
+      <WorkerRow
+        execution={codex(patch as Partial<PresenceExecution>)}
+        depth={1}
+        now={NOW}
+      />
+    )
+    const face = screen.getByTestId('row-face')
+    expect(face).toHaveTextContent(text)
+    expect(face.textContent).not.toMatch(/https?:|log in|Exited with code/)
+  })
+})

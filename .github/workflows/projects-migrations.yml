@@ -1,0 +1,66 @@
+name: Projects migrations
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - 'apps/api/prisma/**'
+      - 'apps/api/prisma.config.ts'
+      - 'apps/api/src/scripts/check-migrations.mjs'
+      - 'apps/api/package.json'
+      - 'package.json'
+      - 'scripts/check-database-schema.mjs'
+      - 'scripts/check-database-schema.test.mjs'
+      - 'scripts/database-schema-baseline.json'
+      - 'scripts/guard-migrate.mjs'
+      - 'scripts/guard-migrate.test.mjs'
+      - '.github/workflows/projects-migrations.yml'
+  pull_request:
+    paths:
+      - 'apps/api/prisma/**'
+      - 'apps/api/prisma.config.ts'
+      - 'apps/api/src/scripts/check-migrations.mjs'
+      - 'apps/api/package.json'
+      - 'package.json'
+      - 'scripts/check-database-schema.mjs'
+      - 'scripts/check-database-schema.test.mjs'
+      - 'scripts/database-schema-baseline.json'
+      - 'scripts/guard-migrate.mjs'
+      - 'scripts/guard-migrate.test.mjs'
+      - '.github/workflows/projects-migrations.yml'
+jobs:
+  migrations:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:18
+        env:
+          POSTGRES_HOST_AUTH_METHOD: trust
+          POSTGRES_DB: projects_migration_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready --health-interval 5s
+          --health-timeout 5s --health-retries 10
+    env:
+      PROJECTS_MIGRATION_BASE: ${{ github.event.pull_request.base.sha || 'origin/main' }}
+      PROJECTS_DATABASE_URL: postgresql://postgres@127.0.0.1:5432/projects_migration_test
+      PROJECTS_DIRECT_DATABASE_URL: postgresql://postgres@127.0.0.1:5432/projects_migration_test
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: node apps/api/src/scripts/check-migrations.mjs
+      - run: pnpm check:database
+      - run: pnpm test:scripts
+      - run: pnpm db:deploy
+      - run: pnpm --filter @876/projects-api exec prisma migrate status
+      - run: node apps/api/src/scripts/runtime-migration-smoke.mjs
+        env:
+          PROJECTS_MIGRATION_TEST_DATABASE_URL: postgresql://postgres@127.0.0.1:5432/projects_migration_test

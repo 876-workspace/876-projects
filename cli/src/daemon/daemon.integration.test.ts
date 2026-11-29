@@ -1,0 +1,530 @@
+import { execFileSync, spawn, type ChildProcess } from 'node:child_process'
+import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+
+import type { AgentSession } from '@876/projects'
+import {
+  createDaemonClient,
+  daemonPaths,
+  type DaemonClient,
+} from '@876/projects/agent-daemon'
+import { processStartTime } from '@876/projects/agent-lineage'
+
+import type { DaemonApi } from './api.js'
+import { runDaemon, type RunningDaemon, type RunDaemonOptions } from './index.js'
+import type { Delivery, QueuedOp } from './outbox.js'
+import { writeProfilesConfig } from './profiles.js'
+import { UsageLedger, normalizeLedgerRow } from './usage-ledger.js'
+import type { HostEnvironment } from '../env.js'
+
+const TIMING = {
+  pollMs: 40,
+  scanMs: 200,
+  heartbeatMs: 60_000,
+  admissionMs: 100,
+  startupWindowMs: 60_000,
+  startupPollMs: 60_000,
+  reportWaitMs: 100,
+  reportPollMs: 20,
+  killGraceMs: 200,
+}
+
+type FakeApi = DaemonApi & {
+  delivered: QueuedOp[]
+  failNext: number
+  sessionState: Partial<AgentSession>
+}
+function fakeApi(): FakeApi {
+  const api: FakeApi = {
+    delivered: [],
+    failNext: 0,
+    sessionState: {
+      processStatus: 'connected',
+      endedAt: null,
+      state: 'active',
+    },
+    async session() {
+      return {
+        children: [],
+        currentTask: null,
+        note: null,
+        lastActivityAt: null,
+        ...api.sessionState,
+      } as unknown as AgentSession
+    },
+    async reports() {
+      return []
+    },
+    async briefScope() {
+      return { scopePaths: ['src'], forbiddenPaths: ['secrets'] }
+    },
+    async deliver(op): Promise<Delivery> {
+      if (api.failNext > 0) {
+        api.failNext -= 1
+        return { ok: false, retry: true, message: 'network/offline' }
+      }
+      api.delivered.push(op)
+      return op.kind === 'report'
+        ? { ok: true, reportId: 'rpt_1' }
+        : { ok: true }
+    },
+  }
+  return api
+}
+
+let home: string
+let repo: string
+let api: FakeApi
+let meminfo: string
+let daemons: RunningDaemon[] = []
+let children: ChildProcess[] = []
+beforeEach(async () => {
+  home = await mkdtemp(join(tmpdir(), '876-daemon-'))
+  repo = await mkdtemp(join(tmpdir(), '876-daemon-repo-'))
+  const git = (...args: string[]) =>
+    execFileSync('git', args, { cwd: repo, stdio: 'ignore' })
+  git('init', '-q')
+  git('config', 'user.email', 't@example.com')
+  git('config', 'user.name', 't')
+  await writeFile(join(repo, 'a.txt'), 'a\n')
+  git('add', '.')
+  git('commit', '-qm', 'init')
+  api = fakeApi()
+  meminfo = 'MemAvailable: 8388608 kB'
+})
+afterEach(async () => {
+  for (const child of children) child.kill('SIGKILL')
+  for (const daemon of daemons) await daemon.stop()
+  daemons = []
+  children = []
+  // Finalization journals its last event after the daemon stops.
+  await new Promise((resolve) => setTimeout(resolve, 300))
+  await rm(home, { recursive: true, force: true, maxRetries: 5, retryDelay: 20 })
+  await rm(repo, { recursive: true, force: true })
+})
+
+const env = () => ({ PROJECTS_DAEMON_DIR: join(home, 'daemon') })
+async function start(extra: Partial<RunDaemonOptions> = {}): Promise<{
+  client: DaemonClient
+  daemon: RunningDaemon
+}> {
+  const daemon = await runDaemon({
+    homeDir: home,
+    env: env(),
+    version: 'test',
+    api: () => api,
+    timing: TIMING,
+    readMeminfo: async () => meminfo,
+    readPressure: async () => 'some avg10=0.00',
+    ...extra,
+  })
+  if (!daemon) throw new Error('daemon did not start')
+  daemons.push(daemon)
+  return {
+    daemon,
+    client: createDaemonClient(daemonPaths(home, env()).socket),
+  }
+}
+async function until<T>(
+  read: () => T | undefined | false | Promise<T | undefined | false>,
+  ms = 4000
+) {
+  const deadline = Date.now() + ms
+  for (;;) {
+    const value = await read()
+    if (value) return value
+    if (Date.now() > deadline) throw new Error('condition not met in time')
+    await new Promise((resolve) => setTimeout(resolve, 25))
+  }
+}
+const updates = (status: string) =>
+  api.delivered.filter(
+    (op) =>
+      op.kind === 'runtime-update' &&
+      (op.body as { runtimeStatus?: string }).runtimeStatus === status
+  )
+const reports = () => api.delivered.filter((op) => op.kind === 'report')
+
+async function sleeper() {
+  const child = spawn('sleep', ['30'], { stdio: 'ignore' })
+  children.push(child)
+  const startTime = (await processStartTime(child.pid!))!
+  return { child, pid: child.pid!, startTime }
+}
+
+describe('daemon', () => {
+  it('finalizes a killed watched child with a recovery report', async () => {
+    const { client } = await start()
+    const { child, pid, startTime } = await sleeper()
+    await client.call('watch.register', {
+      pid,
+      startTime,
+      executionId: 'agex_a',
+      parentExecutionId: 'agex_p',
+      briefId: 'brf_1',
+      nativeRef: 'codex:abc',
+      cwd: repo,
+    })
+    await writeFile(join(repo, 'src.txt'), 'edited\n')
+    const killedAt = Date.now()
+    child.kill('SIGKILL')
+    await until(() => updates('exited').length > 0)
+    expect(Date.now() - killedAt).toBeLessThan(4000)
+    const [report] = reports()
+    expect(report!.body).toMatchObject({
+      kind: 'recovery',
+      status: 'partial',
+      sourceRef: 'daemon:recovery:agex_a',
+    })
+    expect((report!.body as { bodyMarkdown: string }).bodyMarkdown).toContain(
+      'unknown (876 did not start this process)'
+    )
+    expect(updates('exited')[0]!.body).toMatchObject({
+      endReason: 'exited-without-report',
+      exitCode: null,
+      scopeViolations: ['src.txt'],
+    })
+    const { event } = await client.call('events.next', {
+      executionId: 'agex_a',
+      timeoutMs: 1000,
+    })
+    expect(event).toMatchObject({
+      runtimeStatus: 'exited',
+      reportId: 'rpt_1',
+      endReason: 'exited-without-report',
+    })
+  })
+
+  it('binds an observed process and marks it running', async () => {
+    api.sessionState = { processStatus: undefined }
+    const { client } = await start()
+    const { pid, startTime } = await sleeper()
+    await client.call('watch.register', {
+      pid,
+      startTime,
+      executionId: 'agex_b',
+      nativeRef: 'codex:b',
+      cwd: repo,
+    })
+    await until(() => updates('running').length > 0)
+    expect(api.delivered.find((op) => op.kind === 'bind')?.body).toMatchObject({
+      provider: '876-daemon',
+      authority: 'observed',
+      pid,
+    })
+  })
+
+  it('runs a managed fake worker that exits 0 without a report', async () => {
+    const { client } = await start()
+    await client.call('launch', {
+      executionId: 'agex_m',
+      command: [process.execPath, '-e', 'console.log("done")'],
+      env: { PROJECTS_EXECUTION_ID: 'agex_m' },
+      cwd: repo,
+      parentExecutionId: 'agex_p',
+      harness: 'agy',
+    })
+    await until(() => updates('exited').length > 0)
+    expect(updates('starting')[0]!.body).toMatchObject({
+      runtimeStatus: 'starting',
+      harness: 'antigravity',
+    })
+    expect(updates('exited')[0]!.body).toMatchObject({
+      exitCode: 0,
+      endReason: 'exited-without-report',
+    })
+    const body = (reports()[0]!.body as { bodyMarkdown: string }).bodyMarkdown
+    expect(body).toContain('- Exit: exit code 0')
+    expect(body).toContain('done')
+  })
+
+  it('marks a managed worker that never connected as startup_failed', async () => {
+    api.sessionState = {
+      processStatus: 'starting',
+      endedAt: null,
+      state: 'active',
+    }
+    const { client } = await start()
+    await client.call('launch', {
+      executionId: 'agex_n',
+      command: [process.execPath, '-e', 'process.exit(3)'],
+      env: {},
+      cwd: repo,
+    })
+    await until(() => updates('startup_failed').length > 0)
+  })
+
+  it('kills a managed worker at maxRuntimeMs', async () => {
+    const { client } = await start()
+    await client.call('launch', {
+      executionId: 'agex_t',
+      command: ['sleep', '30'],
+      env: {},
+      cwd: repo,
+      maxRuntimeMs: 200,
+    })
+    await until(() => updates('exited').length > 0)
+    expect(updates('exited')[0]!.body).toMatchObject({
+      endReason: 'max-runtime',
+      endDetail: 'killed by maxRuntimeMs after 200 ms',
+    })
+  })
+
+  it('cancels a managed worker', async () => {
+    const { client } = await start()
+    await client.call('launch', {
+      executionId: 'agex_c',
+      command: ['sleep', '30'],
+      env: {},
+      cwd: repo,
+    })
+    await until(() => updates('starting').length > 0)
+    expect(
+      await client.call('cancel', { executionId: 'agex_c', reason: 'stop' })
+    ).toEqual({ cancelled: true })
+    await until(() => updates('cancelled').length > 0)
+    expect(updates('cancelled')[0]!.body).toMatchObject({
+      endReason: 'canceled',
+      endDetail: 'cancelled by orchestrator: stop',
+    })
+  })
+
+  it('keeps a launch queued while memory is short, then starts it', async () => {
+    meminfo = 'MemAvailable: 102400 kB'
+    const { client } = await start()
+    const queued = await client.call('launch', {
+      executionId: 'agex_mem',
+      command: ['sleep', '30'],
+      env: {},
+      cwd: repo,
+    })
+    expect(queued.state).toBe('queued')
+    meminfo = 'MemAvailable: 8388608 kB'
+    await until(() => updates('starting').length > 0)
+  })
+
+  it('queues a launch until its dependency has finished', async () => {
+    const { client } = await start()
+    await client.call('launch', {
+      executionId: 'agex_first',
+      command: ['sleep', '30'],
+      env: {},
+      cwd: repo,
+    })
+    const second = await client.call('launch', {
+      executionId: 'agex_second',
+      command: [process.execPath, '-e', ''],
+      env: {},
+      cwd: repo,
+      after: ['agex_first'],
+    })
+    expect(second.state).toBe('queued')
+    await client.call('cancel', { executionId: 'agex_first' })
+    await until(() =>
+      api.delivered.some(
+        (op) =>
+          op.executionId === 'agex_second' &&
+          (op.body as { runtimeStatus?: string }).runtimeStatus === 'starting'
+      )
+    )
+  })
+
+  it.each(['change', 'remove'])('picks up a worker limit override %s while running', async (operation) => {
+    await mkdir(join(home, '.876'), { recursive: true })
+    const config = join(home, '.876', 'machine.json')
+    await writeFile(config, JSON.stringify({ maxWorkers: 1 }))
+    const { client } = await start({ maxWorkers: 2 })
+    await client.call('launch', {
+      executionId: 'agex_cap1',
+      command: ['sleep', '30'],
+      env: {},
+      cwd: repo,
+    })
+    const second = await client.call('launch', {
+      executionId: 'agex_cap2',
+      command: [process.execPath, '-e', ''],
+      env: {},
+      cwd: repo,
+    })
+    expect(second.state).toBe('queued')
+    if (operation === 'remove') await rm(config)
+    else await writeFile(config, JSON.stringify({ maxWorkers: 2 }))
+    await until(() =>
+      api.delivered.some(
+        (op) =>
+          op.executionId === 'agex_cap2' &&
+          (op.body as { runtimeStatus?: string }).runtimeStatus === 'starting'
+      )
+    )
+  })
+
+  it('keeps a queued launch across a daemon restart and starts it', async () => {
+    meminfo = 'MemAvailable: 102400 kB'
+    const first = await start({ maxWorkers: 1 })
+    const queued = await first.client.call('launch', {
+      executionId: 'agex_persist',
+      briefId: 'impbrf_persist',
+      command: [process.execPath, '-e', 'console.log(process.env.PROJECTS_BRIEF_ID)'],
+      env: { PROJECTS_BRIEF_ID: 'impbrf_persist' },
+      cwd: repo,
+    })
+    expect(queued.state).toBe('queued')
+    await first.daemon.stop()
+    daemons = []
+    meminfo = 'MemAvailable: 8388608 kB'
+    await start({ maxWorkers: 1 })
+    await until(() =>
+      api.delivered.some(
+        (op) =>
+          op.executionId === 'agex_persist' &&
+          (op.body as { runtimeStatus?: string }).runtimeStatus === 'starting'
+      )
+    )
+    const log = join(daemonPaths(home, env()).runs, 'agex_persist.log')
+    await until(async () =>
+      (await readFile(log, 'utf8').catch(() => '')).includes('impbrf_persist')
+    )
+    expect(updates('lost')).toHaveLength(0)
+  })
+
+  it('finalizes a process that died while the daemon was down as lost', async () => {
+    const first = await start()
+    const { child, pid, startTime } = await sleeper()
+    await first.client.call('watch.register', {
+      pid,
+      startTime,
+      executionId: 'agex_l',
+      parentExecutionId: 'agex_p',
+      nativeRef: 'codex:l',
+      cwd: repo,
+    })
+    await first.daemon.stop()
+    daemons = []
+    child.kill('SIGKILL')
+    await new Promise((resolve) => setTimeout(resolve, 100))
+    await start()
+    await until(() => updates('lost').length > 0)
+    expect(updates('lost')[0]!.body).toMatchObject({ endReason: 'lost' })
+    expect((reports()[0]!.body as { title: string }).title).toBe(
+      'Recovery report (synthetic): ended while the daemon was not running'
+    )
+  })
+
+  it('lets only one instance run', async () => {
+    await start()
+    expect(
+      await runDaemon({
+        homeDir: home,
+        env: env(),
+        version: 'test',
+        api: () => api,
+        timing: TIMING,
+        readMeminfo: async () => meminfo,
+        readPressure: async () => 'some avg10=0.00',
+      })
+    ).toBeNull()
+  })
+
+  it('retries API mutations until they are delivered', async () => {
+    api.failNext = 1
+    const { client } = await start()
+    const { child, pid, startTime } = await sleeper()
+    await client.call('watch.register', {
+      pid,
+      startTime,
+      executionId: 'agex_o',
+      parentExecutionId: 'agex_p',
+      nativeRef: 'codex:o',
+      cwd: repo,
+    })
+    child.kill('SIGKILL')
+    await until(() => updates('exited').length > 0, 10_000)
+    const status = await client.call('status', {})
+    expect(status.outboxDepth).toBe(0)
+  }, 15_000)
+
+  it('warns when a launch shares a working tree', async () => {
+    const { client } = await start()
+    await client.call('launch', {
+      executionId: 'agex_s1',
+      command: ['sleep', '30'],
+      env: {},
+      cwd: repo,
+    })
+    await until(() => updates('starting').length > 0)
+    const second = await client.call('launch', {
+      executionId: 'agex_s2',
+      command: ['sleep', '30'],
+      env: {},
+      cwd: repo,
+    })
+    expect(second.warnings).toEqual([
+      expect.stringContaining('Another worker is active in'),
+    ])
+  })
+
+  it('refreshes quota snapshots into the ledger on daemon startup without spending tokens', async () => {
+    const host: HostEnvironment = {
+      homeDir: home,
+      pathDirs: [],
+      platform: process.platform,
+      pathSeparator: ':',
+    }
+    await writeProfilesConfig(host, {
+      profiles: {
+        gemini: {
+          harness: 'agy',
+          account: 'agy2',
+          model: 'gemini-3.8-flash-high',
+        },
+      },
+    })
+    const ledger = new UsageLedger({ homeDir: home })
+    const row = normalizeLedgerRow({
+      harnessKey: 'agy',
+      accountRef: 'agy2',
+      bucket: 'gemini',
+      windowKind: 'five_hour',
+      windowMinutes: 300,
+      scopeModel: null,
+      state: 'available',
+      provenance: 'reported',
+      usedPercent: 12,
+      resetsAt: 9_999_999_999,
+      observedAt: Math.floor(Date.now() / 1000),
+    })
+    let readerCalls = 0
+    const daemon = await runDaemon({
+      homeDir: home,
+      env: env(),
+      version: 'test',
+      api: () => api,
+      timing: TIMING,
+      readMeminfo: async () => meminfo,
+      readPressure: async () => 'some avg10=0.00',
+      usage: {
+        host,
+        ledger,
+        run: async () => {
+          throw new Error('run should not be invoked when reader stub handles snapshot')
+        },
+        reader: async () => {
+          readerCalls += 1
+          return [row]
+        },
+      },
+    })
+    if (!daemon) throw new Error('daemon did not start')
+    daemons.push(daemon)
+    const deadline = Date.now() + 4000
+    let cached = await ledger.cached()
+    while (cached.length === 0 && Date.now() < deadline) {
+      await new Promise((r) => setTimeout(r, 25))
+      cached = await ledger.cached()
+    }
+    expect(readerCalls).toBe(1)
+    expect(cached).toEqual([row])
+  })
+})

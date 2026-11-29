@@ -1,0 +1,354 @@
+import type { ReactNode } from 'react'
+import type {
+  CustomerDetailDto,
+  CustomerProjectSummary,
+} from '@876/projects/customers'
+import {
+  customersOrgHref,
+  engagementDetailHref,
+  engagementsListHref,
+  projectClientHref,
+} from '../data/hrefs.js'
+import {
+  CUSTOMER_LINK_ROLES,
+  formatContactName,
+  formatCustomerRole,
+  formatEngagementType,
+  formatUnixDay,
+} from './constants.js'
+import {
+  CreateEngagementForm,
+  CustomerLinkRoleBadge,
+  CustomersSubnav,
+  DESTRUCTIVE_BUTTON_CLASS,
+  EngagementStatusBadge,
+  type FormAction,
+  INPUT_CLASS,
+  PRIMARY_BUTTON_CLASS,
+  ProjectSelectField,
+  SECONDARY_BUTTON_CLASS,
+} from './shared.js'
+
+export type CustomerDetailViewProps = {
+  customer: CustomerDetailDto
+  projects: readonly CustomerProjectSummary[]
+  defaultOwnerUserId: string
+  onLinkProject: FormAction
+  onUpdateLink: FormAction
+  onUnlinkProject: FormAction
+  onCreateEngagement: FormAction
+  /** Client access panel; rendered last when the page provides it. */
+  contactAccessPanel?: ReactNode
+}
+
+export function CustomerDetailView({
+  customer,
+  projects,
+  defaultOwnerUserId,
+  onLinkProject,
+  onUpdateLink,
+  onUnlinkProject,
+  onCreateEngagement,
+  contactAccessPanel,
+}: CustomerDetailViewProps): ReactNode {
+  const linkedProjectIds = new Set(
+    customer.projectLinks.map((link) => link.projectId)
+  )
+  const unlinkedProjects = projects.filter((p) => !linkedProjectIds.has(p.id))
+
+  return (
+    <div className="space-y-6" data-testid="customer-detail-view">
+      <CustomersSubnav active="customers" />
+
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b pb-3">
+        <div>
+          <div className="text-muted-foreground text-xs">
+            <a
+              href={customersOrgHref()}
+              className="text-primary hover:underline"
+            >
+              Customers
+            </a>{' '}
+            / {customer.name}
+          </div>
+          <h2 className="mt-1 text-xl font-semibold">{customer.name}</h2>
+        </div>
+        <span className="bg-muted inline-flex items-center rounded px-2.5 py-1 text-xs font-medium">
+          {customer.status}
+        </span>
+      </div>
+
+      <dl className="grid gap-3 rounded border p-4 text-sm sm:grid-cols-2 lg:grid-cols-4">
+        <div>
+          <dt className="text-muted-foreground text-xs">Company</dt>
+          <dd className="font-medium">{customer.companyName ?? '—'}</dd>
+        </div>
+        <div>
+          <dt className="text-muted-foreground text-xs">Type / Kind</dt>
+          <dd className="font-medium">
+            {customer.customerType}
+            {customer.customerKind ? ` · ${customer.customerKind}` : ''}
+          </dd>
+        </div>
+        <div>
+          <dt className="text-muted-foreground text-xs">Primary contact</dt>
+          <dd className="font-medium">
+            {formatContactName(customer.primaryContact)}
+          </dd>
+        </div>
+        <div>
+          <dt className="text-muted-foreground text-xs">Email / Phone</dt>
+          <dd className="font-medium">
+            {customer.email ?? customer.primaryContact?.email ?? '—'}
+            {customer.phone || customer.workPhone
+              ? ` · ${customer.phone ?? customer.workPhone}`
+              : ''}
+          </dd>
+        </div>
+      </dl>
+
+      <section
+        className="space-y-3"
+        aria-labelledby="customer-projects-heading"
+      >
+        <h3 id="customer-projects-heading" className="text-base font-medium">
+          Linked projects ({customer.projectLinks.length})
+        </h3>
+
+        {customer.projectLinks.length === 0 ? (
+          <p
+            className="text-muted-foreground text-sm"
+            data-testid="customer-links-empty"
+          >
+            No projects linked to this customer yet.
+          </p>
+        ) : (
+          <div className="overflow-x-auto rounded border">
+            <table
+              className="w-full text-left text-sm"
+              data-testid="customer-links-table"
+            >
+              <thead>
+                <tr className="text-muted-foreground border-b text-xs">
+                  <th className="px-3 py-2 font-medium">Project</th>
+                  <th className="px-3 py-2 font-medium">Role</th>
+                  <th className="px-3 py-2 font-medium">Linked</th>
+                  <th className="px-3 py-2 text-right font-medium">Actions</th>
+                </tr>
+              </thead>
+              <tbody>
+                {customer.projectLinks.map((link) => (
+                  <tr key={link.id} className="border-b last:border-b-0">
+                    <td className="px-3 py-2">
+                      <a
+                        href={projectClientHref(link.projectId)}
+                        className="text-primary font-medium hover:underline"
+                      >
+                        {link.project
+                          ? `${link.project.key} — ${link.project.name}`
+                          : link.projectId}
+                      </a>
+                    </td>
+                    <td className="px-3 py-2">
+                      <CustomerLinkRoleBadge
+                        role={link.role}
+                        isPrimary={link.isPrimary}
+                      />
+                    </td>
+                    <td className="text-muted-foreground px-3 py-2 text-xs">
+                      {formatUnixDay(link.createdAt)}
+                    </td>
+                    <td className="px-3 py-2">
+                      <div className="flex flex-wrap items-center justify-end gap-2">
+                        <form
+                          action={onUpdateLink}
+                          data-testid={`update-customer-link-form-${link.id}`}
+                          className="flex items-center gap-1.5"
+                        >
+                          <input type="hidden" name="linkId" value={link.id} />
+                          <input
+                            type="hidden"
+                            name="projectId"
+                            value={link.projectId}
+                          />
+                          <select
+                            name="role"
+                            aria-label="Role"
+                            defaultValue={link.role}
+                            className="bg-background rounded border px-2 py-1 text-xs"
+                          >
+                            {CUSTOMER_LINK_ROLES.map((role) => (
+                              <option key={role} value={role}>
+                                {formatCustomerRole(role)}
+                              </option>
+                            ))}
+                          </select>
+                          <label className="flex items-center gap-1 text-xs">
+                            <input
+                              type="checkbox"
+                              name="isPrimary"
+                              defaultChecked={link.isPrimary}
+                            />
+                            Primary
+                          </label>
+                          <button
+                            type="submit"
+                            className={SECONDARY_BUTTON_CLASS}
+                          >
+                            Update
+                          </button>
+                        </form>
+                        <form
+                          action={onUnlinkProject}
+                          data-testid={`unlink-customer-link-form-${link.id}`}
+                        >
+                          <input type="hidden" name="linkId" value={link.id} />
+                          <input
+                            type="hidden"
+                            name="projectId"
+                            value={link.projectId}
+                          />
+                          <button
+                            type="submit"
+                            className={DESTRUCTIVE_BUTTON_CLASS}
+                          >
+                            Unlink
+                          </button>
+                        </form>
+                      </div>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+
+        <form
+          action={onLinkProject}
+          data-testid="link-customer-project-form"
+          className="flex flex-wrap items-end gap-2 rounded border p-3"
+        >
+          <label className="text-muted-foreground flex flex-col gap-1 text-xs">
+            Project
+            <ProjectSelectField
+              projects={unlinkedProjects}
+              name="projectId"
+              required
+            />
+          </label>
+
+          <label className="text-muted-foreground flex flex-col gap-1 text-xs">
+            Role
+            <select
+              name="role"
+              defaultValue="stakeholder"
+              className={INPUT_CLASS}
+            >
+              {CUSTOMER_LINK_ROLES.map((role) => (
+                <option key={role} value={role}>
+                  {formatCustomerRole(role)}
+                </option>
+              ))}
+            </select>
+          </label>
+
+          <label className="flex items-center gap-1.5 py-1.5 text-xs">
+            <input type="checkbox" name="isPrimary" />
+            Set as primary client
+          </label>
+
+          <button type="submit" className={PRIMARY_BUTTON_CLASS}>
+            Link project
+          </button>
+        </form>
+      </section>
+
+      <section
+        className="space-y-3"
+        aria-labelledby="customer-engagements-heading"
+      >
+        <div className="flex items-center justify-between gap-2">
+          <h3
+            id="customer-engagements-heading"
+            className="text-base font-medium"
+          >
+            Engagements ({customer.engagements.length})
+          </h3>
+          <a
+            href={`${engagementsListHref()}?billingCustomerId=${encodeURIComponent(customer.id)}`}
+            className="text-primary text-xs hover:underline"
+          >
+            Filter in engagements list
+          </a>
+        </div>
+
+        {customer.engagements.length === 0 ? (
+          <p
+            className="text-muted-foreground text-sm"
+            data-testid="customer-engagements-empty"
+          >
+            No engagements recorded for this customer.
+          </p>
+        ) : (
+          <div className="overflow-x-auto rounded border">
+            <table
+              className="w-full text-left text-sm"
+              data-testid="customer-engagements-table"
+            >
+              <thead>
+                <tr className="text-muted-foreground border-b text-xs">
+                  <th className="px-3 py-2 font-medium">Engagement</th>
+                  <th className="px-3 py-2 font-medium">Type</th>
+                  <th className="px-3 py-2 font-medium">Status</th>
+                  <th className="px-3 py-2 font-medium">Target</th>
+                  <th className="px-3 py-2 font-medium">Warranty</th>
+                  <th className="px-3 py-2 text-right font-medium">Projects</th>
+                </tr>
+              </thead>
+              <tbody>
+                {customer.engagements.map((engagement) => (
+                  <tr key={engagement.id} className="border-b last:border-b-0">
+                    <td className="px-3 py-2">
+                      <a
+                        href={engagementDetailHref(engagement.id)}
+                        className="text-primary font-medium hover:underline"
+                      >
+                        {engagement.key} — {engagement.name}
+                      </a>
+                    </td>
+                    <td className="text-muted-foreground px-3 py-2 text-xs">
+                      {formatEngagementType(engagement.type)}
+                    </td>
+                    <td className="px-3 py-2">
+                      <EngagementStatusBadge status={engagement.status} />
+                    </td>
+                    <td className="text-muted-foreground px-3 py-2 text-xs">
+                      {formatUnixDay(engagement.targetEndAt)}
+                    </td>
+                    <td className="text-muted-foreground px-3 py-2 text-xs">
+                      {formatUnixDay(engagement.warrantyEndsAt)}
+                    </td>
+                    <td className="px-3 py-2 text-right">
+                      {engagement.projects.length}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+
+        <CreateEngagementForm
+          action={onCreateEngagement}
+          projects={projects}
+          defaultCustomerId={customer.id}
+          defaultOwnerUserId={defaultOwnerUserId}
+          defaultPrimaryContactId={customer.primaryContact?.id ?? ''}
+        />
+      </section>
+
+      {contactAccessPanel ?? null}
+    </div>
+  )
+}

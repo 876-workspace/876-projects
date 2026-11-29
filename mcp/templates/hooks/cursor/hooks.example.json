@@ -1,0 +1,46 @@
+{
+  "version": 1,
+  "hooks": {
+    "sessionStart": [
+      {
+        "command": "eight76 hook cursor sessionStart",
+        "timeout": 10
+      }
+    ],
+    "preCompact": [
+      {
+        "command": "eight76 hook cursor preCompact",
+        "timeout": 10
+      }
+    ],
+    "postToolUse": [
+      {
+        "command": "eight76 hook cursor postToolUse",
+        "timeout": 10,
+        "matcher": "TodoWrite|MCP:.*projects_session"
+      },
+      {
+        "command": "eight76 hook cursor postToolUseNotices",
+        "timeout": 10
+      }
+    ],
+    "subagentStart": [
+      {
+        "command": "eight76 hook cursor subagentStart",
+        "timeout": 10
+      }
+    ],
+    "subagentStop": [
+      {
+        "command": "eight76 hook cursor subagentStop",
+        "timeout": 10
+      }
+    ],
+    "sessionEnd": [
+      {
+        "command": "eight76 hook cursor sessionEnd",
+        "timeout": 10
+      }
+    ]
+  }
+}

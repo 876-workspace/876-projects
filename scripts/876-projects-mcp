@@ -1,0 +1,116 @@
+#!/usr/bin/env bash
+# Build immutable snapshots so an existing server can continue loading chunks.
+#
+# Default (managed) mode builds only from a clean, detached checkout of
+# origin/main that this launcher owns, never from a developer's branch, and
+# records the built revision in `<snapshot>/REVISION` and `dist/.build-revision`.
+#
+#   PROJECTS_MCP_SOURCE    clean checkout path (alias: PROJECTS_MCP_CHECKOUT; default ~/.cache/876-projects-mcp/checkout)
+#   PROJECTS_MCP_REMOTE    clone URL (default the 876-projects GitHub repository)
+#   PROJECTS_MCP_FETCH_TTL seconds between `git fetch` runs (default 300)
+#
+# PROJECTS_MCP_DIR is the explicit developer override: it builds that mcp/
+# directory as-is (the revision gets a `-dirty` suffix when it has edits).
+set -uo pipefail
+
+managed=0
+if [[ -n "${PROJECTS_MCP_DIR:-}" ]]; then
+  app="$PROJECTS_MCP_DIR"
+else
+  managed=1
+  root="${PROJECTS_MCP_SOURCE:-${PROJECTS_MCP_CHECKOUT:-${XDG_CACHE_HOME:-$HOME/.cache}/876-projects-mcp/checkout}}"
+  remote="${PROJECTS_MCP_REMOTE:?set PROJECTS_MCP_REMOTE to the Git remote of this repository}"
+  ttl="${PROJECTS_MCP_FETCH_TTL:-300}"
+  mkdir -p "$root" || exit 1
+  if [[ "$(basename "$root")" == "mcp" && -d "$(dirname "$root")/.git" ]]; then
+    root="$(dirname "$root")"
+  fi
+  app="$root/mcp"
+fi
+export INIT_CWD="${INIT_CWD:-$PWD}"
+lock="${XDG_RUNTIME_DIR:-/tmp}/876-projects-mcp-build.lock"
+
+# Brings the managed checkout to a clean origin/main. Fails soft: the caller
+# keeps serving the last build when the network or install is unavailable.
+sync_checkout() {
+  if [[ ! -d "$root/.git" ]]; then
+    git clone --quiet --no-checkout "$remote" "$root" || return 1
+  fi
+  local stamp="$root/.git/FETCH_HEAD" now age
+  now="$(date +%s)"
+  age=$((now - $(stat -c %Y "$stamp" 2>/dev/null || echo 0)))
+  if ! git -C "$root" rev-parse --verify --quiet origin/main >/dev/null || ((age >= ttl)); then
+    git -C "$root" fetch --quiet origin main || {
+      echo '876-projects-mcp: fetch failed; using existing origin/main' >&2
+      git -C "$root" rev-parse --verify --quiet origin/main >/dev/null || return 1
+    }
+  fi
+  local want have
+    want="$(git -C "$root" rev-parse origin/main)" || return 1
+    have="$(git -C "$root" rev-parse HEAD 2>/dev/null || true)"
+    if [[ "$want" != "$have" || -n "$(git -C "$root" status --porcelain)" ]]; then
+      git -C "$root" checkout --quiet --detach --force origin/main || return 1
+      git -C "$root" clean -fdq -e mcp/.mcp-builds -e mcp/dist || return 1
+      (cd "$root" && pnpm --silent install --frozen-lockfile) >&2 || return 1
+    fi
+  revision="$want"
+}
+
+revision_of_app() {
+  local head
+  head="$(git -C "$app" rev-parse HEAD 2>/dev/null)" || { echo unknown; return; }
+  if [[ -n "$(git -C "$app" status --porcelain . ../sdk 2>/dev/null)" ]]; then
+    echo "${head}-dirty"
+  else
+    echo "$head"
+  fi
+}
+
+revision=""
+if ((managed)); then
+  (
+    flock -w 120 9 || exit 1
+    sync_checkout
+  ) 9>"$lock" >&2 || echo '876-projects-mcp: could not sync origin/main; using last build' >&2
+  # The subshell cannot export; resolve the checked-out revision again.
+  revision="$(git -C "$root" rev-parse HEAD 2>/dev/null || true)"
+  [[ -d "$app" ]] || { echo '876-projects-mcp: no checkout and no usable build' >&2; }
+else
+  app="$(cd "$app" && pwd -P)" || exit 1
+fi
+
+if [[ -d "$app" ]]; then app="$(cd "$app" && pwd -P)"; fi
+builds="${PROJECTS_MCP_BUILDS:-$app/.mcp-builds}"
+mkdir -p "$builds" || exit 1
+
+stale() {
+  [[ ! -f "$builds/current/index.js" ]] && return 0
+  if ((managed)); then
+    [[ -n "$revision" && "$(cat "$builds/current/REVISION" 2>/dev/null)" != "$revision" ]]
+  else
+    [[ -n "$(find "$app/src" "$app/../sdk/src" -name '*.ts' -newer "$builds/current/index.js" -print -quit 2>/dev/null)" ]]
+  fi
+}
+if [[ -d "$app" ]] && stale; then
+  (
+    flock -w 60 9 || exit 1
+    if stale; then
+      built="${revision:-$(revision_of_app)}"
+      snapshot="$(mktemp -d "$builds/build.XXXXXXXX")" || exit 1
+      if (cd "$app" && PROJECTS_MCP_BUILD_REVISION="$built" pnpm --silent exec tsup --out-dir "$snapshot"); then
+        printf '%s\n' "$built" >"$snapshot/REVISION"
+        printf '%s\n' "$built" >"$snapshot/.build-revision"
+        mkdir -p "$app/dist" && printf '%s\n' "$built" >"$app/dist/.build-revision"
+        ln -s "${snapshot##*/}" "$builds/current.next.$$" &&
+          mv -Tf "$builds/current.next.$$" "$builds/current"
+      else
+        rm -rf "$snapshot"
+        echo '876-projects-mcp: rebuild failed; using last build' >&2
+      fi
+    fi
+  ) 9>"$lock" >&2
+fi
+snapshot="$(readlink -f "$builds/current")"
+[[ -f "$snapshot/index.js" ]] || { echo '876-projects-mcp: no usable build' >&2; exit 1; }
+echo "876-projects-mcp: revision $(cat "$snapshot/REVISION" 2>/dev/null || echo unknown)" >&2
+exec node --conditions=react-server "$snapshot/index.js" "$@"

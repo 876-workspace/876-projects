@@ -1,0 +1,36 @@
+model WorkItemDevelopmentLink {
+  id           String  @id
+  tenantId     String  @map("tenant_id")
+  workItemId   String  @map("work_item_id")
+  kind         String
+  url          String
+  label        String?
+  externalId   String  @map("external_id")
+  state        String?
+  runId        String? @map("run_id")
+  executionId  String? @map("execution_id")
+  repositoryId String? @map("repository_id")
+  metadata     Json?
+  /// Provider pull request state lives in the Code domain; reconcile and webhooks fill this.
+  codePullRequestId String? @map("code_pull_request_id")
+  /// closing | non-closing | relation. Null for links that predate magic words and for manual non-PR evidence.
+  tier         String?
+  /// How the tier was decided: manual, generated-branch, branch, title, title-keyword, body-keyword, body, commit-keyword
+  referenceSource String? @map("reference_source")
+  createdAt    BigInt  @map("created_at")
+  updatedAt    BigInt  @map("updated_at")
+
+  tenant     Tenant      @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  workItem   Issue       @relation(fields: [tenantId, workItemId], references: [tenantId, id], onDelete: Cascade)
+  repository Repository? @relation(fields: [tenantId, repositoryId], references: [tenantId, id], onDelete: SetNull)
+  execution  Execution?  @relation(fields: [tenantId, executionId], references: [tenantId, id], onDelete: SetNull)
+  codePullRequest CodePullRequest? @relation(fields: [tenantId, codePullRequestId], references: [tenantId, id], onDelete: SetNull)
+
+  @@unique([workItemId, kind, externalId])
+  @@index([tenantId, workItemId])
+  @@index([codePullRequestId])
+  @@index([tenantId, codePullRequestId])
+  @@index([tenantId, executionId])
+  @@index([tenantId, repositoryId])
+  @@map("work_item_development_links")
+}

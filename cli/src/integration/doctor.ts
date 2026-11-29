@@ -1,0 +1,496 @@
+import { readFile, stat } from 'node:fs/promises'
+import { join } from 'node:path'
+import {
+  createProjectsClient,
+  createProjectsServiceCredential,
+  isProjectsOutageStatus,
+  projectsApiUnavailable,
+} from '@876/projects'
+import {
+  formatBuildProvenance,
+  type BuildCurrency,
+} from '@876/projects/agent-tools/build-provenance'
+import { daemonPaths } from '@876/projects/agent-daemon'
+import {
+  formatRefreshRecord,
+  readRefreshRecord,
+} from '../daemon/local-tools-refresh.js'
+import { apiVersion, inspectMcpBuildCurrency } from '../api-version.js'
+import type { AgentToolsBuilds } from '../build-currency.js'
+import { checkCharterBlock, findRepoRootForCharter } from '../charter-block.js'
+import type { HostEnvironment } from '../env.js'
+import {
+  readProjectManifest,
+  type ProjectManifest,
+} from '../project-manifest.js'
+import { cliClientIdentity } from '../version.js'
+import {
+  createConnectServiceCredential,
+  credentialsPath,
+  readConnectAccessToken,
+  readCredentialsFile,
+  validatePlatformKey,
+  type ConnectSession,
+  type Credentials,
+} from './credentials.js'
+import type { HookHarness } from './hook-normalize.js'
+import { HARNESS_ADAPTERS } from '../harnesses/adapters.js'
+import { readProfilesConfig } from '../daemon/profiles.js'
+import { rootSandboxFailure } from '../daemon/root-sandbox.js'
+import { probeMcpLoading } from './mcp-loading.js'
+import { findMcpRepoRoot, mcpDotEnvMismatches } from './mcp-connection.js'
+import {
+  detectTargets,
+  hasHooks,
+  staleHooks,
+  hasMcpEntry,
+  mcpEntryProblem,
+} from './setup.js'
+
+export interface DoctorCheck {
+  name: string
+  ok: boolean
+  detail: string
+  warning?: boolean
+}
+
+export interface DoctorOptions {
+  /** Working directory for repository checks (`project manifest`, `charter block`). */
+  cwd?: string
+  /** Override path to the canonical charter block file; pass `null` to treat it as unreachable. */
+  canonicalCharterPath?: string | null
+  env?: Record<string, string | undefined>
+  /** Overrides root detection (tests). */
+  isRoot?: boolean
+}
+
+async function readOptional(path: string): Promise<string | null> {
+  try {
+    return await readFile(path, 'utf8')
+  } catch {
+    return null
+  }
+}
+
+const epochSeconds = () => Math.floor(Date.now() / 1000)
+
+export async function runDoctor(
+  env: HostEnvironment,
+  fetchImpl: typeof fetch = globalThis.fetch.bind(globalThis),
+  now: () => number = epochSeconds,
+  /** Build currency to report; `eight76 doctor` passes it, `connect` does not. */
+  builds: AgentToolsBuilds | null = null,
+  /** Repository checks; `eight76 doctor` passes `{ cwd }`, `connect` does not. */
+  options?: DoctorOptions
+): Promise<DoctorCheck[]> {
+  const checks: DoctorCheck[] = []
+  const file = await readCredentialsFile(env.homeDir)
+  const creds = file?.active === 'login' ? file.legacy : null
+  const connect = file?.active === 'connect' ? file.connect : null
+  const processEnv = options?.env ?? process.env
+  const path = credentialsPath(env.homeDir)
+  if (!creds && !connect) {
+    checks.push({
+      name: 'credentials',
+      ok: false,
+      detail: `missing or incomplete (${path}); run eight76 connect (or eight76 login --org)`,
+    })
+  } else {
+    let mode = ''
+    try {
+      mode = ((await stat(path)).mode & 0o777).toString(8)
+    } catch {}
+    checks.push({
+      name: 'credentials',
+      ok: mode === '600' || env.platform === 'win32',
+      detail: mode === '600' ? path : `${path} has mode ${mode}, expected 600`,
+    })
+    if (connect) {
+      // Hosted/self-hosted connect sessions carry access + refresh tokens;
+      // a refreshable expired token still passes until refresh fails.
+      const ttl = connect.tokens.expiresAt - now()
+      const refreshable = Boolean(connect.tokens.refreshToken)
+      const ok = !expired(ttl, refreshable)
+      checks.push({
+        name: 'connect tokens',
+        ok,
+        detail:
+          ttl >= 0
+            ? `access token valid for ${ttl}s`
+            : refreshable
+              ? 'expired; refreshable with the stored refresh token'
+              : 'expired without a refresh token',
+      })
+    }
+    if (creds) {
+      const key = await validatePlatformKey(creds, fetchImpl)
+      checks.push({
+        name: 'platform key',
+        ok: key.ok,
+        detail: key.ok ? 'service-token exchange succeeded' : key.error,
+      })
+    }
+  }
+  const savedKey = file?.legacy?.apiKey
+  if (savedKey) {
+    const mismatches = ['PROJECTS_INTERNAL_KEY', 'API_876_SECRET_KEY'].filter(
+      (name) => {
+        const value = processEnv[name]?.trim()
+        return value && value !== savedKey
+      }
+    )
+    if (mismatches.length)
+      checks.push({
+        name: 'mcp environment',
+        ok: true,
+        warning: true,
+        detail: `Saved key in credentials.json differs from the environment for ${mismatches.join(', ')}.`,
+      })
+  }
+  const apiBaseUrl =
+    creds?.projectsApiUrl ??
+    (connect
+      ? (connect.projectsApiUrl ?? connect.origin)
+      : processEnv.PROJECTS_API_URL?.trim() || null)
+  if (apiBaseUrl) await reachabilityCheck('projects api', apiBaseUrl)
+  const buildCurrency = await inspectMcpBuildCurrency({
+    homeDir: env.homeDir,
+    env: processEnv,
+    apiBaseUrl,
+    fetchImpl,
+  })
+  const stored =
+    creds ??
+    (connect && {
+      apiUrl: connect.projectsApiUrl ?? connect.origin,
+      projectsApiUrl: connect.projectsApiUrl ?? connect.origin,
+    })
+  if (stored) {
+    const cwdRepo = options?.cwd ? findMcpRepoRoot(options.cwd) : null
+    const mcpDirs = new Set([
+      buildCurrency.mcpDir,
+      cwdRepo ? join(cwdRepo, 'mcp') : null,
+      builds?.repoDir ? join(builds.repoDir, 'mcp') : null,
+    ])
+    for (const mcpDir of mcpDirs) {
+      if (!mcpDir) continue
+      const dotEnv = join(mcpDir, '.env')
+      const mismatches = await mcpDotEnvMismatches(dotEnv, stored)
+      if (mismatches.length)
+        checks.push({
+          name: 'mcp .env',
+          ok: true,
+          warning: true,
+          detail: `${dotEnv} differs from credentials.json for ${mismatches.join(', ')}. Older MCP launchers that load this file can override saved credentials.`,
+        })
+    }
+  }
+  if (buildCurrency.builtRevision !== null || buildCurrency.stale) {
+    const dirty = buildCurrency.builtRevision?.endsWith('-dirty') ?? false
+    checks.push({
+      name: 'mcp build',
+      ok: !buildCurrency.stale && !dirty,
+      detail: buildCurrency.stale
+        ? (buildCurrency.warning ?? 'stale MCP build')
+        : dirty
+          ? `revision ${buildCurrency.builtRevision} was built from uncommitted changes; rebuild from a clean checkout`
+          : `revision ${buildCurrency.builtRevision}${
+              buildCurrency.originMain
+                ? ` (origin/main ${buildCurrency.originMain})`
+                : ''
+            }`,
+    })
+  }
+  const refresh = await readRefreshRecord(
+    daemonPaths(env.homeDir, process.env).dir
+  )
+  if (refresh.result)
+    checks.push({
+      name: 'local tools refresh',
+      ok: refresh.result === 'ok',
+      detail: formatRefreshRecord(refresh),
+    })
+  if (builds) {
+    for (const [name, currency] of [
+      ['cli build provenance', builds.cli],
+      ['mcp build provenance', builds.mcp],
+    ] as const)
+      checks.push({
+        name,
+        ok: isBuildOk(currency),
+        detail: formatBuildProvenance(currency),
+      })
+  }
+  const profilesConfig = await readProfilesConfig(env).catch(() => null)
+  for (const [name, profile] of Object.entries(profilesConfig?.profiles ?? {})) {
+    if (profile.runtime === 't3') continue
+    const problem = rootSandboxFailure(profile, name, options?.isRoot)
+    if (problem)
+      checks.push({ name: `profile ${name} root sandbox`, ok: false, detail: problem })
+  }
+  const detected = await detectTargets(env)
+  if (detected.length === 0)
+    checks.push({ name: 'harnesses', ok: false, detail: 'none detected' })
+  for (const { target } of detected) {
+    if (!target.mcpFile) {
+      checks.push({
+        name: `${target.id} mcp`,
+        ok: true,
+        detail:
+          'No verified MCP file integration; launcher process tracking only',
+      })
+      continue
+    }
+    const mcp = await readOptional(target.mcpFile(env.homeDir))
+    const present = hasMcpEntry(target.id, mcp)
+    const problem = present ? mcpEntryProblem(target.id, mcp) : null
+    checks.push({
+      name: `${target.id} mcp`,
+      ok: present && problem === null,
+      detail: !present
+        ? 'entry missing; run eight76 setup'
+        : problem
+          ? `entry cannot launch (${problem}); run eight76 mcp sync to repair`
+          : 'entry present',
+    })
+    if (present && problem === null) {
+      const adapter = HARNESS_ADAPTERS.find((entry) => entry.id === target.id)
+      if (adapter) {
+        const load = await probeMcpLoading(env, adapter.id, processEnv)
+        checks.push({
+          name: `${target.id} mcp loaded`,
+          ok: load.state !== 'not-loaded',
+          warning: load.state === 'unverified',
+          detail: `${load.state}: ${load.reason}`,
+        })
+      }
+    }
+    if (target.hooks && target.hooksFile) {
+      const hooks = await readOptional(target.hooksFile(env.homeDir))
+      const ok = hasHooks(target.id as HookHarness, hooks)
+      checks.push({
+        name: `${target.id} hooks`,
+        ok,
+        detail: ok ? 'present' : 'missing; run eight76 setup',
+      })
+      const stale = staleHooks(target.id as HookHarness, hooks)
+      if (stale.length)
+        checks.push({
+          name: `${target.id} hook matchers`,
+          ok: false,
+          detail: `matcher names a retired tool (${stale.join(', ')}); run eight76 setup to rewrite it`,
+        })
+    }
+  }
+  if (options?.cwd) {
+    const manifestResult = readProjectManifest(options.cwd)
+    if (manifestResult.status === 'missing') {
+      checks.push({
+        name: 'project manifest',
+        ok: false,
+        detail:
+          'missing (.876/project.json not found); create .876/project.json with organization, project, and profile',
+      })
+    } else if (manifestResult.status === 'invalid') {
+      checks.push({
+        name: 'project manifest',
+        ok: false,
+        detail: `invalid (${manifestResult.path}): ${manifestResult.error}`,
+      })
+    } else {
+      const { manifest } = manifestResult
+      const lookup = await verifyManifestProject(
+        manifest,
+        creds,
+        connect,
+        env,
+        fetchImpl,
+        now
+      )
+      if (lookup.ok) {
+        checks.push({
+          name: 'project manifest',
+          ok: true,
+          detail: `${lookup.key} (${lookup.name}) in ${manifest.organization} (profile ${manifest.profile})`,
+        })
+      } else if (lookup.notFound) {
+        checks.push({
+          name: 'project manifest',
+          ok: false,
+          detail: `project "${manifest.project}" not found in organization ${manifest.organization} (${manifestResult.path})`,
+        })
+      } else {
+        checks.push({
+          name: 'project manifest',
+          ok: false,
+          detail: `valid (${manifest.project} in ${manifest.organization}), but project lookup failed: ${lookup.error}`,
+        })
+      }
+    }
+
+    const repoRoot =
+      manifestResult.status === 'missing'
+        ? findRepoRootForCharter(options.cwd)
+        : manifestResult.repoRoot
+    const charter = checkCharterBlock(repoRoot, options.canonicalCharterPath)
+    switch (charter.status) {
+      case 'matches':
+        checks.push({
+          name: 'charter block',
+          ok: true,
+          detail: `present and matches canonical (${charter.canonicalPath})`,
+        })
+        break
+      case 'present-unverified':
+        checks.push({
+          name: 'charter block',
+          ok: true,
+          detail: `present in ${charter.agentsPath} (canonical charter file not reachable)`,
+        })
+        break
+      case 'differs':
+        checks.push({
+          name: 'charter block',
+          ok: false,
+          detail: `AGENTS.md charter block differs from canonical (${charter.canonicalPath}); copy the block from the canonical file`,
+        })
+        break
+      case 'missing-block':
+        checks.push({
+          name: 'charter block',
+          ok: false,
+          detail: `missing 876-ecosystem charter block in ${charter.agentsPath}`,
+        })
+        break
+      case 'missing-file':
+        checks.push({
+          name: 'charter block',
+          ok: false,
+          detail: `AGENTS.md not found in ${repoRoot}`,
+        })
+        break
+    }
+  }
+  return checks
+
+  function expired(ttl: number, refreshable: boolean): boolean {
+    return ttl < 0 && !refreshable
+  }
+
+  async function reachabilityCheck(name: string, baseUrl: string) {
+    try {
+      const response = await fetchImpl(
+        `${baseUrl.replace(/\/+$/, '')}/health`,
+        {
+          method: 'GET',
+          redirect: 'manual',
+          signal: AbortSignal.timeout(5000),
+        }
+      )
+      const detail = isProjectsOutageStatus(response.status)
+        ? projectsApiUnavailable(baseUrl, response.status).message
+        : `${baseUrl} responded ${response.status}${response.ok ? `; API commit: ${await apiVersion(baseUrl, fetchImpl)}` : ''}`
+      checks.push({
+        name,
+        ok: response.ok,
+        detail,
+      })
+    } catch (error) {
+      checks.push({
+        name,
+        ok: false,
+        detail: `${baseUrl} unreachable: ${error instanceof Error ? error.message : 'error'}`,
+      })
+    }
+  }
+}
+
+/** Current and installed-package builds pass; stale or missing ones need `agent-tools:build`. */
+function isBuildOk(currency: BuildCurrency): boolean {
+  return currency.status === 'current' || currency.status === 'unknown'
+}
+
+type ManifestProjectLookup =
+  | { ok: true; id: string; key: string; name: string }
+  | { ok: false; notFound: true }
+  | { ok: false; notFound?: false; error: string }
+
+async function verifyManifestProject(
+  manifest: ProjectManifest,
+  creds: Credentials | null,
+  connect: ConnectSession | null,
+  env: HostEnvironment,
+  fetchImpl: typeof fetch,
+  now: () => number
+): Promise<ManifestProjectLookup> {
+  let baseUrl: string
+  let credential
+  if (connect) {
+    const token = await readConnectAccessToken(env.homeDir, {
+      fetch: fetchImpl,
+      now,
+    })
+    if (!token) {
+      return {
+        ok: false,
+        error: 'connect access token missing or could not be refreshed',
+      }
+    }
+    baseUrl = connect.projectsApiUrl ?? connect.origin
+    credential = createConnectServiceCredential(async () => token.accessToken)
+  } else if (creds) {
+    baseUrl = creds.projectsApiUrl ?? creds.apiUrl
+    credential = createProjectsServiceCredential({
+      secretKey: creds.apiKey,
+      baseUrl,
+      fetch: fetchImpl,
+    })
+  } else {
+    return {
+      ok: false,
+      error: 'credentials missing; run eight76 connect or eight76 login',
+    }
+  }
+
+  const client = createProjectsClient({
+    baseUrl,
+    credential,
+    fetch: fetchImpl,
+    client: cliClientIdentity(),
+  })
+
+  try {
+    let startingAfter: string | undefined
+    const needleUpper = manifest.project.toUpperCase()
+    do {
+      const listed = await client.projects.list(manifest.organization, {
+        limit: 100,
+        includeArchived: true,
+        ...(startingAfter ? { startingAfter } : {}),
+        signal: AbortSignal.timeout(5000),
+      })
+      if (listed.error) {
+        return { ok: false, error: listed.error.message }
+      }
+      const match = listed.data.data.find(
+        (project) =>
+          project.id === manifest.project ||
+          project.key.toUpperCase() === needleUpper
+      )
+      if (match) {
+        return { ok: true, id: match.id, key: match.key, name: match.name }
+      }
+      if (!listed.data.has_more) break
+      startingAfter = listed.data.data.at(-1)?.id
+    } while (startingAfter)
+    return { ok: false, notFound: true }
+  } catch (error) {
+    return {
+      ok: false,
+      error: error instanceof Error ? error.message : String(error),
+    }
+  }
+}
+
+export const renderCheck = (c: DoctorCheck) =>
+  `${c.warning ? 'WARN' : c.ok ? 'ok  ' : 'FAIL'} ${c.name}: ${c.detail}`

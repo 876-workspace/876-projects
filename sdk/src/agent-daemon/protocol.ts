@@ -1,0 +1,388 @@
+import { join } from 'node:path'
+
+import type { AgentEndReason, StoredEndReason } from '../agent-end-reason.js'
+import type { CleanupReport } from '../machines.js'
+import type { ExecutionNotice } from '../notices.js'
+import type { TapLevel } from '../runtime/tap.js'
+import type { RuntimeStatus } from '../types/agent-sessions.js'
+
+export const DAEMON_PROTOCOL = 1
+/** Longest `events.next` long-poll the daemon accepts. */
+export const DAEMON_MAX_WAIT_MS = 30 * 60_000
+
+/** Runtime directory and file names shared by the daemon and its clients. */
+export function daemonPaths(
+  homeDir: string,
+  env: Record<string, string | undefined> = {}
+) {
+  const dir = env.PROJECTS_DAEMON_DIR || join(homeDir, '.876', 'daemon')
+  return {
+    dir,
+    socket: join(dir, 'daemon.sock'),
+    lock: join(dir, 'daemon.lock'),
+    journal: join(dir, 'journal.jsonl'),
+    state: join(dir, 'state.json'),
+    outbox: join(dir, 'outbox.jsonl'),
+    log: join(dir, 'daemon.log'),
+    runs: join(dir, 'runs'),
+  }
+}
+export type DaemonPaths = ReturnType<typeof daemonPaths>
+
+export type DaemonRequest = {
+  id: string
+  method: string
+  params: Record<string, unknown>
+  protocol: number
+}
+export type DaemonResponse =
+  | { id: string; result: unknown }
+  | { id: string; error: { code: string; message: string } }
+
+export type WatchRegisterParams = {
+  pid: number
+  startTime: string
+  executionId?: string
+  parentExecutionId?: string
+  nativeRef: string
+  cwd: string
+  briefId?: string
+  t3Thread?: boolean
+  threadRef?: string
+}
+export type LaunchTapParams = {
+  harness: string
+  harnessVersion: string | null
+  organizationId: string
+  projectId: string | null
+  level: TapLevel
+  nativeSessionId?: string
+}
+
+export type LaunchParams = {
+  runId?: string
+  executionId: string
+  parentExecutionId?: string
+  briefId?: string
+  command: string[]
+  env: Record<string, string>
+  cwd: string
+  maxRuntimeMs?: number
+  after?: string[]
+  minMemoryMb?: number
+  profile?: string
+  /** What the binding records about the launched process. */
+  harness?: string
+  model?: string
+  /** The account instance (config directory) the process runs under. */
+  account?: string
+  /** Canonical salted account hash used for ledger readings and route health. */
+  accountRef?: string
+  /** The account label the usage ledger keys notices under. */
+  usageAccount?: string
+  /** A file the worker writes its report to; the daemon says when it is ready. */
+  reportPath?: string
+  /** The worker prompt asked the harness to create a goal. */
+  goalRequested?: boolean
+  tap?: LaunchTapParams
+}
+/** Outcome of `delegation.start`; `code` is a preflight or resolution code. */
+export type DelegationStartResult =
+  | {
+      ok: true
+      executionId: string
+      profile: string
+      /** The route this launch actually uses, after any explicit effort override. */
+      harness?: string
+      model?: string
+      effort?: string
+      state: DaemonEntryPhase
+      warnings: string[]
+      /** Effective working directory (differs from requested cwd when an isolated worktree was created). */
+      cwd?: string
+      chose?: string
+      /** Why a queued worker is not running yet, such as the workers it waits for. */
+      queuedReason?: string
+    }
+  | {
+      ok: false
+      executionId: string
+      profile?: string
+      code?: string
+      error: string
+      details?: Record<string, unknown>
+    }
+export type DaemonEntryPhase = 'queued' | 'running' | 'exited' | 'finalized'
+
+/** One process the daemon watches or manages. */
+export type DaemonProcessSummary = {
+  executionId: string | null
+  parentExecutionId: string | null
+  nativeRef: string | null
+  pid: number | null
+  managed: boolean
+  phase: DaemonEntryPhase
+  cwd: string
+  startedAt: number | null
+  runtimeStatus: RuntimeStatus | null
+  /** True when the live managed process is running without an 876 observer. */
+  unobserved?: boolean
+  endReason: StoredEndReason | null
+  reportId: string | null
+}
+/** A terminal event; `seq` increases with every finalized process. */
+export type DaemonEvent = {
+  seq: number
+  executionId: string | null
+  parentExecutionId: string | null
+  runtimeStatus: RuntimeStatus | 'suspended' | 'restored' | 'healthy'
+  endReason: AgentEndReason | null
+  endDetail?: string
+  reportId: string | null
+  route?: {
+    scopeKey: string
+    status: 'suspended' | 'restored' | 'healthy'
+    reason?: string | null
+    resetAt?: number | null
+  } | null
+}
+export type EventsNextParams = {
+  parentExecutionId?: string
+  executionId?: string
+  after?: number
+  timeoutMs: number
+  any?: boolean
+}
+
+export type HeavyClass =
+  | 'check'
+  | 'test'
+  | 'build'
+  | 'install'
+  | 'deploy'
+  | 'migrate'
+export type HeavyProvenance = 'queued' | 'guarded' | 'observed'
+export type HeavyHolder = {
+  pid: number
+  startTime: string
+  key: string
+  jobClass?: HeavyClass
+  provenance: HeavyProvenance
+  command: string
+  rssMb: number
+  peakMb: number
+  startedAt: number
+  who: string
+}
+export type HeavyVerifyResult = {
+  exitCode: number
+  durationMs: number
+  testCount: number | null
+  failureCount: number | null
+  outputDigest: string | null
+  verificationId: string | null
+  status: 'passed' | 'failed' | 'could-not-run'
+  summary: string
+  startedAt: number
+  finishedAt: number
+}
+
+export type HeavyRequest = {
+  jobClass: HeavyClass
+  key: string
+  maxWaitMs: number
+  ownerPid: number
+  ownerStartTime: string
+  executionId?: string
+  role?: string
+  provenance?: 'queued' | 'guarded'
+  command?: string
+  who?: string
+  fingerprint?: string
+  verify?: { name: string; kind?: string; level?: string; cwd?: string }
+}
+export type HeavyStatus = {
+  id: string
+  state: 'queued' | 'admitted' | 'completed' | 'expired' | 'failed'
+  reason?: string
+  position?: number
+  machine?: string
+  holder?: HeavyHolder
+  retryAfterSec?: number
+  shared?: boolean
+  verificationId?: string
+  verifyResult?: HeavyVerifyResult
+}
+export type HeavyCheckParams = {
+  jobClass?: HeavyClass
+  key?: string
+  costMb?: number
+}
+export type HeavyCheckAdmittedJob = {
+  id: string
+  key: string
+  jobClass: HeavyClass
+  provenance: 'queued' | 'guarded'
+  costMb: number
+  pid: number
+  startTime: string
+  command: string
+  rssMb: number
+  peakMb: number
+  startedAt: number
+  who: string
+  executionId?: string
+}
+export type HeavyCheckQueuedJob = {
+  id: string
+  key: string
+  jobClass: HeavyClass
+  provenance: 'queued' | 'guarded'
+  position: number
+  costMb: number
+  who: string
+  executionId?: string
+  waitedMs: number
+  behindKey?: string
+  reason?: string
+}
+export type HeavyCheckObservedTree = {
+  pid: number
+  startTime: string
+  key: string
+  command: string
+  argv: string[]
+  rssMb: number
+  cpuCores: number
+  startedAt: number
+  who: string
+  jobClass?: HeavyClass
+}
+export type HeavyCheckResult = {
+  machine: string
+  busy: boolean
+  busyReason?: string
+  concurrencyCap: number
+  memAvailableMb: number
+  totalMemoryMb: number
+  reserveMb: number
+  memoryPressure: number
+  admitted: HeavyCheckAdmittedJob[]
+  queued: HeavyCheckQueuedJob[]
+  observed: HeavyCheckObservedTree[]
+  holders: HeavyHolder[]
+  retryAfterSec?: number
+}
+
+export type DaemonMethods = {
+  'heavy.enqueue': { params: HeavyRequest; result: HeavyStatus }
+  'heavy.status': { params: { id: string }; result: HeavyStatus }
+  'heavy.started': {
+    params: { id: string; pid: number; startTime: string; verificationId?: string }
+    result: { accepted: boolean }
+  }
+  'heavy.finish': {
+    params: { id: string; expired?: boolean; verifyResult?: HeavyVerifyResult }
+    result: { released: true }
+  }
+  'heavy.check': { params: HeavyCheckParams; result: HeavyCheckResult }
+  ping: {
+    params: Record<string, never>
+    result: {
+      version: string
+      /** Absent on daemons built before ping exposed build provenance. */
+      commit?: string
+      protocol: number
+      pid: number
+      startedAt: number
+    }
+  }
+  status: {
+    params: Record<string, never>
+    result: {
+      processes: DaemonProcessSummary[]
+      outboxDepth: number
+      lastApiError: string | null
+      memoryRssMb: number
+      /** Workers running here against the machine's limit, and the memory left for the next one. */
+      headroom?: {
+        workers: number
+        maxWorkers: number | null
+        availableMb: number
+      }
+    }
+  }
+  'watch.register': { params: WatchRegisterParams; result: { watching: true } }
+  launch: {
+    params: LaunchParams
+    result: {
+      accepted: boolean
+      state: DaemonEntryPhase
+      warnings: string[]
+      queuedReason?: string
+    }
+  }
+  /** Starts a queued delegation Execution: profile, preflight, launch. */
+  'delegation.start': {
+    params: {
+      executionId: string
+      cwd?: string
+      install?: boolean
+      worktree?: boolean
+      maxRuntimeMs?: number
+      reportPath?: string
+    }
+    result: DelegationStartResult
+  }
+  cancel: {
+    params: { executionId: string; reason?: string }
+    result: { cancelled: boolean }
+  }
+  children: {
+    params: { parentExecutionId?: string; parentNativeRef?: string }
+    result: { children: DaemonProcessSummary[] }
+  }
+  'events.next': {
+    params: EventsNextParams
+    result: { event: DaemonEvent | null }
+  }
+  'notices.unseen': {
+    params: { executionId: string }
+    result: { notices: ExecutionNotice[] }
+  }
+  'notices.seen': {
+    params: { executionId: string; ids: string[] }
+    result: { seen: string[]; count: number }
+  }
+  shutdown: { params: Record<string, never>; result: { stopping: true } }
+  /** Runs a cleanup pass now: daemon-owned removals plus proposals. */
+  'fleet.cleanup': {
+    params: { runId?: string | null }
+    result: CleanupReport
+  }
+  /** Rechecks the safe-to-stop rule for one process and stops it if allowed. */
+  'fleet.stop': {
+    params: { pid: number; startTime: string; requestedBy?: string }
+    result: CleanupReport
+  }
+}
+export type DaemonMethod = keyof DaemonMethods
+
+/** Frames are one JSON document per line. */
+export const encodeFrame = (message: DaemonRequest | DaemonResponse) =>
+  `${JSON.stringify(message)}\n`
+
+/** Splits a byte stream into complete lines; keeps the unfinished tail. */
+export function createFrameReader(onFrame: (line: string) => void) {
+  let buffer = ''
+  return (chunk: Buffer | string) => {
+    buffer += String(chunk)
+    let index = buffer.indexOf('\n')
+    while (index >= 0) {
+      const line = buffer.slice(0, index).trim()
+      buffer = buffer.slice(index + 1)
+      if (line) onFrame(line)
+      index = buffer.indexOf('\n')
+    }
+  }
+}

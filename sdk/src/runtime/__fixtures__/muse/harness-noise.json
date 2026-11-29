@@ -1,0 +1,126 @@
+[
+  {
+    "schema_version": 1,
+    "id": "01a13c81-e3d6-78c1-bf47-57b1ff1c3948",
+    "stream": {
+      "kind": "session",
+      "id": "01a13c80-bdd4-7b73-b8f0-a86aa88d6e20"
+    },
+    "sequence": 56,
+    "recorded_at": 1792016507862942,
+    "record_type": "event",
+    "durability": "durable",
+    "causation_id": null,
+    "payload_type": "runtime.session",
+    "payload_schema_version": 1,
+    "payload": {
+      "event": {
+        "kind": "proposed",
+        "task_id": "01a13c81-e3d3-7991-95cc-2cde7cc5ddb4",
+        "task_kind": "reminder.agent.skill-reminder"
+      },
+      "kind": "task",
+      "run_id": "01a13c81-e30e-73e3-a8bd-db7cb9e87be6",
+      "task_id": "01a13c81-e3d3-7991-95cc-2cde7cc5ddb4"
+    }
+  },
+  {
+    "schema_version": 1,
+    "id": "01a13c82-0909-7c22-a694-6a96928cb5b4",
+    "stream": {
+      "kind": "session",
+      "id": "01a13c80-bdd4-7b73-b8f0-a86aa88d6e20"
+    },
+    "sequence": 98,
+    "recorded_at": 1792016517385107,
+    "record_type": "event",
+    "durability": "durable",
+    "causation_id": null,
+    "payload_type": "runtime.session",
+    "payload_schema_version": 1,
+    "payload": {
+      "event": {
+        "kind": "proposed",
+        "task_id": "01a13c82-0904-74e3-a77f-7117182eb5f1",
+        "task_kind": "reminder.agent.skill-reminder"
+      },
+      "kind": "task",
+      "run_id": "01a13c81-e30e-73e3-a8bd-db7cb9e87be6",
+      "task_id": "01a13c82-0904-74e3-a77f-7117182eb5f1"
+    }
+  },
+  {
+    "schema_version": 1,
+    "id": "01a13c82-08f8-7ef1-a1d1-219677fa2a7e",
+    "stream": {
+      "kind": "session",
+      "id": "01a13c80-bdd4-7b73-b8f0-a86aa88d6e20"
+    },
+    "sequence": 94,
+    "recorded_at": 1792016517368731,
+    "record_type": "event",
+    "durability": "durable",
+    "causation_id": null,
+    "payload_type": "runtime.session",
+    "payload_schema_version": 1,
+    "payload": {
+      "event": {
+        "advisory_text": "",
+        "command_id": "f4736bc7-b6a6-49b0-86ac-b6ad7bad2223",
+        "decision_call_id": "call_01a13c81e6ea7675a551596238b46ee1",
+        "decision_reason": "Empty conversation window, no active user objective to support.",
+        "decision_run_stream": {
+          "id": "01a13c81-e3d3-7991-95cc-2ce0a4bcbb50",
+          "kind": "run"
+        },
+        "effective_priority": "normal",
+        "estimated_tokens": 1,
+        "generation_id": 1,
+        "kind": "reminder_proposal",
+        "reminder_agent_id": "skill-reminder",
+        "reminder_kind": "skill",
+        "requested_priority": "normal",
+        "round_id": "2230c634-084a-4654-ba99-16f9434aee00",
+        "snapshot_sequence": 16,
+        "subject_key": "convex"
+      },
+      "kind": "run",
+      "run_id": "01a13c81-e30e-73e3-a8bd-db7cb9e87be6",
+      "source_run_record_id": "82d5251d-2631-46f5-bca9-756f9456847f",
+      "source_run_record_sequence": 33
+    }
+  },
+  {
+    "schema_version": 1,
+    "id": "01a13c82-e173-7d43-82c9-56610215f4ce",
+    "stream": {
+      "kind": "session",
+      "id": "01a13c80-bdd4-7b73-b8f0-a86aa88d6e20"
+    },
+    "sequence": 394,
+    "recorded_at": 1792016572787435,
+    "record_type": "event",
+    "durability": "durable",
+    "causation_id": null,
+    "payload_type": "runtime.session",
+    "payload_schema_version": 1,
+    "payload": {
+      "event": {
+        "kind": "resource_usage_sampled",
+        "usage": {
+          "cpu_children_ms": 4364,
+          "cpu_self_ms": 30218,
+          "fds_open": 60,
+          "procs_live": 5,
+          "rss_self_bytes": 394563584,
+          "rss_tree_bytes": 797609984,
+          "unified_exec_live_sessions": 0
+        }
+      },
+      "kind": "run",
+      "run_id": "01a13c81-e30e-73e3-a8bd-db7cb9e87be6",
+      "source_run_record_id": "66148591-633e-41cf-a884-82c1375d2c28",
+      "source_run_record_sequence": 161
+    }
+  }
+]

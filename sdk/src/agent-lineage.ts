@@ -1,0 +1,555 @@
+import { execFile } from 'node:child_process'
+import { randomUUID } from 'node:crypto'
+import { mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises'
+import { basename, join } from 'node:path'
+import { promisify } from 'node:util'
+import { readState } from './agent-session-state.js'
+
+export const PARENT_SESSION_ENV = 'PROJECTS_PARENT_SESSION'
+export const BRIEF_ENV = 'PROJECTS_BRIEF_ID'
+export const LAUNCHED_BY_ENV = 'PROJECTS_LAUNCHED_BY'
+/**
+ * PROJ-220: true only when this environment was built by eight76 delegate/run
+ * for this process (delegation token, Brief, or the launch marker). A bare
+ * PROJECTS_EXECUTION_ID / PROJECTS_PARENT_SESSION inherited from a shell,
+ * tmux server or earlier session proves nothing and must not make a
+ * person-started session another orchestrator's worker.
+ */
+export function isLaunchedEnv(
+  env: Record<string, string | undefined>
+): boolean {
+  return Boolean(
+    env.PROJECTS_EXECUTION_ID?.trim() &&
+      (env.PROJECTS_DELEGATION_TOKEN?.trim() ||
+        env[BRIEF_ENV]?.trim() ||
+        env[LAUNCHED_BY_ENV]?.trim() === 'eight76')
+  )
+}
+export type HarnessKey =
+  'claude-code' | 'codex' | 'cursor' | 'opencode' | 'agy' | 'gemini'
+export type NativeRef = {
+  harness: HarnessKey
+  nativeSessionId: string
+  agentId?: string
+}
+const harnesses: HarnessKey[] = [
+  'claude-code',
+  'codex',
+  'cursor',
+  'opencode',
+  'agy',
+  'gemini',
+]
+export function formatNativeRef(ref: NativeRef): string {
+  return `${ref.harness}:${ref.nativeSessionId}${ref.agentId ? `#${ref.agentId}` : ''}`
+}
+export function parseNativeRef(value: string): NativeRef | null {
+  const match = /^([^:]+):([^:#\s]+)(?:#([^#\s]+))?$/.exec(value)
+  if (!match || !harnesses.includes(match[1] as HarnessKey)) return null
+  return {
+    harness: match[1] as HarnessKey,
+    nativeSessionId: match[2]!,
+    ...(match[3] ? { agentId: match[3] } : {}),
+  }
+}
+export function parseParentSession(
+  value: string | undefined
+): { executionId: string } | { nativeRef: NativeRef } | null {
+  if (!value) return null
+  if (/^agex_[A-Za-z0-9_-]+$/.test(value)) return { executionId: value }
+  const ref = parseNativeRef(value)
+  return ref ? { nativeRef: ref } : null
+}
+export type PidEntry = {
+  pid: number
+  startTime: string
+  harness: HarnessKey
+  nativeSessionId: string
+  nativeRef: string
+  executionId: string | null
+  cwd: string
+  registeredAt: number
+}
+export const pidRegistryDir = (homeDir: string) => join(homeDir, '.876', 'pids')
+/** Injectable process I/O keeps ancestry tests independent of the host. */
+export type ProcessIO = {
+  readFile: (path: string) => Promise<string>
+  exec: (file: string, args: string[]) => Promise<string>
+  platform: string
+}
+const execute = promisify(execFile)
+const processIO: ProcessIO = {
+  readFile: (path) => readFile(path, 'utf8'),
+  exec: async (file, args) =>
+    (await execute(file, args, { timeout: 500, maxBuffer: 65536 })).stdout,
+  platform: process.platform,
+}
+async function processInfo(pid: number, io: ProcessIO) {
+  if (!Number.isSafeInteger(pid) || pid <= 0) return null
+  try {
+    if (io.platform === 'linux') {
+      const stat = await io.readFile(`/proc/${pid}/stat`)
+      const end = stat.lastIndexOf(')')
+      const fields = stat
+        .slice(end + 2)
+        .trim()
+        .split(/\s+/)
+      return {
+        parent: Number(fields[1]),
+        start: fields[19] ?? null,
+        name: stat.slice(stat.indexOf('(') + 1, end),
+      }
+    }
+    if (io.platform === 'darwin') {
+      const start = Date.parse(
+        (await io.exec('ps', ['-o', 'lstart=', '-p', String(pid)])).trim()
+      )
+      return {
+        parent: Number(
+          (await io.exec('ps', ['-o', 'ppid=', '-p', String(pid)])).trim()
+        ),
+        start: Number.isFinite(start) ? String(start) : null,
+        name: (await io.exec('ps', ['-o', 'comm=', '-p', String(pid)])).trim(),
+      }
+    }
+  } catch {
+    /* Exited processes and unavailable process inspection are no match. */
+  }
+  return null
+}
+export async function processStartTime(
+  pid: number,
+  io = processIO
+): Promise<string | null> {
+  return (await processInfo(pid, io))?.start ?? null
+}
+export async function parentPid(
+  pid: number,
+  io = processIO
+): Promise<number | null> {
+  return (await processInfo(pid, io))?.parent || null
+}
+const binaryNames: Record<HarnessKey, string[]> = {
+  'claude-code': ['claude'],
+  codex: ['codex'],
+  cursor: ['cursor', 'cursor-agent', 'agent'],
+  opencode: ['opencode'],
+  agy: ['agy', 'antigravity'],
+  gemini: ['gemini'],
+}
+const nodePackages: Partial<Record<HarnessKey, RegExp>> = {
+  'claude-code': /\/@anthropic-ai\/claude-code\/.*cli\.js$/,
+  codex: /\/@openai\/codex\/.*codex\.js$/,
+  gemini: /\/@google\/gemini-cli\/.*(?:index|gemini)\.js$/,
+  cursor: /\/(?:@cursor\/|cursor-agent\/).*\.(?:m?js|cjs)$/,
+  opencode: /\/opencode[^/]*\/.*\.(?:m?js|cjs)$/,
+  agy: /\/(?:agy|antigravity)[^/]*\/.*\.(?:m?js|cjs)$/,
+}
+const HOST_SUBCOMMANDS = new Set(['rc', 'remote-control'])
+async function isHostProcess(
+  harness: HarnessKey,
+  pid: number,
+  io: ProcessIO
+): Promise<boolean> {
+  if (harness !== 'claude-code') return false
+  try {
+    const command =
+      io.platform === 'linux'
+        ? await io.readFile(`/proc/${pid}/cmdline`)
+        : await io.exec('ps', ['-o', 'command=', '-p', String(pid)])
+    const args = command
+      .split(/\0|\s+/)
+      .filter(Boolean)
+      .slice(1)
+    if (args.some((arg) => arg === '--print' || arg === '--sdk-url'))
+      return false
+    return args.some((arg) => HOST_SUBCOMMANDS.has(arg))
+  } catch {
+    return false
+  }
+}
+export async function findHarnessPid(
+  harness: HarnessKey,
+  startPid = process.ppid,
+  io = processIO
+): Promise<number | null> {
+  let pid: number | null = startPid
+  const seen = new Set<number>()
+  for (let depth = 0; pid && depth < 20 && !seen.has(pid); depth++) {
+    seen.add(pid)
+    const info = await processInfo(pid, io)
+    if (!info) break
+    const matches = (name: string) =>
+      binaryNames[harness].some((bin) =>
+        new RegExp(`^${bin}(?:-bin)?(?:-\\d[\\w.-]*)?(?:\\.exe)?$`).test(
+          basename(name)
+        )
+      )
+    if (matches(info.name)) {
+      // A Remote Control host runs many sessions as children; it is never one
+      // session's process, so keep walking instead of binding to it.
+      if (!(await isHostProcess(harness, pid, io))) return pid
+      pid = info.parent
+      continue
+    }
+    if (/^(node|nodejs)(?:$|-)/.test(basename(info.name))) {
+      try {
+        const command =
+          io.platform === 'linux'
+            ? await io.readFile(`/proc/${pid}/cmdline`)
+            : await io.exec('ps', ['-o', 'command=', '-p', String(pid)])
+        const script = command
+          .split(/\0|\s+/)
+          .slice(1)
+          .find((part) => part && !part.startsWith('-'))
+        if (
+          script &&
+          (matches(script.replace(/\.(?:m?js|cjs)$/, '')) ||
+            nodePackages[harness]?.test(script))
+        )
+          return pid
+      } catch {
+        /* The process may exit between stat and cmdline. */
+      }
+    }
+    pid = info.parent
+  }
+  return null
+}
+export async function registerPid(
+  homeDir: string,
+  entry: PidEntry
+): Promise<void> {
+  await mkdir(pidRegistryDir(homeDir), { recursive: true, mode: 0o700 })
+  const file = join(pidRegistryDir(homeDir), `${entry.pid}.json`)
+  const tmp = `${file}.${randomUUID()}.tmp`
+  try {
+    await writeFile(tmp, JSON.stringify(entry), { mode: 0o600 })
+    await rename(tmp, file)
+  } finally {
+    await rm(tmp, { force: true })
+  }
+}
+export async function removePidEntry(
+  homeDir: string,
+  pid: number
+): Promise<void> {
+  await rm(join(pidRegistryDir(homeDir), `${pid}.json`), { force: true })
+}
+export async function readPidEntry(
+  homeDir: string,
+  pid: number,
+  io = processIO
+): Promise<PidEntry | null> {
+  try {
+    const entry: PidEntry = JSON.parse(
+      await readFile(join(pidRegistryDir(homeDir), `${pid}.json`), 'utf8')
+    )
+    if (
+      entry.pid === pid &&
+      entry.startTime &&
+      entry.startTime === (await processStartTime(pid, io)) &&
+      parseNativeRef(entry.nativeRef)
+    )
+      return entry
+    await removePidEntry(homeDir, pid)
+  } catch (error) {
+    if (
+      (error as NodeJS.ErrnoException).code !== 'ENOENT' &&
+      !(error instanceof SyntaxError)
+    )
+      throw error
+    if (error instanceof SyntaxError) await removePidEntry(homeDir, pid)
+  }
+  return null
+}
+export async function updatePidEntry(
+  homeDir: string,
+  pid: number,
+  change: Partial<PidEntry>
+): Promise<void> {
+  const entry = await readPidEntry(homeDir, pid)
+  if (entry)
+    await registerPid(homeDir, {
+      ...entry,
+      ...change,
+      pid: entry.pid,
+      startTime: entry.startTime,
+    })
+}
+export async function resolveAncestorEntry(
+  homeDir: string,
+  opts: { startPid?: number; excludePid?: number } = {},
+  io = processIO
+): Promise<PidEntry | null> {
+  let pid: number | null = opts.startPid ?? process.ppid
+  const seen = new Set<number>()
+  for (let depth = 0; pid && depth < 20 && !seen.has(pid); depth++) {
+    seen.add(pid)
+    if (pid !== opts.excludePid) {
+      const entry = await readPidEntry(homeDir, pid, io)
+      if (entry) return entry
+    }
+    pid = await parentPid(pid, io)
+  }
+  return null
+}
+export async function resolveLineage(
+  opts: {
+    env: Record<string, string | undefined>
+    homeDir: string
+    selfNativeRef?: string
+    selfHarnessPid?: number
+  },
+  io = processIO
+): Promise<
+  | { kind: 'managed'; executionId: string; briefId?: string }
+  | {
+      kind: 'parent'
+      parent: { executionId: string } | { nativeRef: NativeRef }
+      briefId?: string
+      source: 'env' | 'ancestry'
+    }
+  | { kind: 'none'; briefId?: string }
+> {
+  const brief = opts.env[BRIEF_ENV] ? { briefId: opts.env[BRIEF_ENV] } : {}
+  const executionId = opts.env.PROJECTS_EXECUTION_ID
+  if (executionId && isLaunchedEnv(opts.env))
+    return {
+      kind: 'managed',
+      executionId,
+      ...brief,
+    }
+  const parent = parseParentSession(opts.env[PARENT_SESSION_ENV])
+  if (
+    parent &&
+    (('nativeRef' in parent
+      ? formatNativeRef(parent.nativeRef) !== opts.selfNativeRef
+      : !executionId))
+  )
+    return { kind: 'parent', parent, source: 'env', ...brief }
+  const ancestor = await resolveAncestorEntry(
+    opts.homeDir,
+    { excludePid: opts.selfHarnessPid },
+    io
+  )
+  if (ancestor && ancestor.nativeRef !== opts.selfNativeRef)
+    return {
+      kind: 'parent',
+      parent: ancestor.executionId
+        ? { executionId: ancestor.executionId }
+        : { nativeRef: parseNativeRef(ancestor.nativeRef)! },
+      source: 'ancestry',
+      ...brief,
+    }
+  return { kind: 'none', ...brief }
+}
+
+/** The session-start/attempt `parent` input for a resolved lineage parent. */
+export function parentInput(
+  parent: { executionId: string } | { nativeRef: NativeRef }
+): { sessionId: string } | { nativeRef: string } {
+  return 'executionId' in parent
+    ? { sessionId: parent.executionId }
+    : { nativeRef: formatNativeRef(parent.nativeRef) }
+}
+
+const UUID_MACHINE_ID = /^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/i
+const T3_INTERPRETERS = new Set(['node', 'bun', 'deno', 'python', 'python3'])
+const MAX_T3_ANCESTOR_DEPTH = 8
+
+/** Reads ~/.876/machine-id when present and valid without creating one. */
+export async function readMachineId(homeDir: string): Promise<string | null> {
+  try {
+    const existing = (
+      await readFile(join(homeDir, '.876', 'machine-id'), 'utf8')
+    ).trim()
+    return UUID_MACHINE_ID.test(existing) ? existing : null
+  } catch {
+    return null
+  }
+}
+
+/** Extracts the T3 thread id from process env when present. */
+export function readT3EnvThreadRef(
+  env: Record<string, string | undefined>
+): string | undefined {
+  const value = env.T3_THREAD_ID?.trim() || env.T3CODE_THREAD_ID?.trim() || ''
+  return value ? value.slice(0, 200) : undefined
+}
+
+/** True when a process is the T3 server/CLI host itself (not `t3-resource-monitor`). */
+export function isT3ServeProcess(proc: {
+  name: string
+  args?: readonly string[]
+}): boolean {
+  const args = proc.args ?? []
+  const own = basename(args[0] ?? proc.name)
+  if (/^t3$/.test(proc.name) || /^t3$/.test(own)) return true
+  if (!T3_INTERPRETERS.has(proc.name) && !T3_INTERPRETERS.has(own)) return false
+  const script = basename(
+    args.find((arg, index) => index > 0 && !arg.startsWith('-')) ?? ''
+  )
+  return /^t3(?:\.m?js)?$/.test(script)
+}
+
+/** Walks up `pid`'s parent chain and returns true when an ancestor is the T3 server. */
+export async function hasT3Ancestor(
+  pid: number,
+  options: {
+    root?: string
+    platform?: NodeJS.Platform
+    psCommand?: (
+      pid: number
+    ) => Promise<{ ppid: number; args: string[] } | null>
+  } = {}
+): Promise<boolean> {
+  if (!Number.isSafeInteger(pid) || pid <= 0) return false
+  const plat = options.platform ?? process.platform
+  const root = options.root ?? '/proc'
+  const seen = new Set<number>([pid])
+
+  const readNode = async (
+    targetPid: number
+  ): Promise<{ ppid: number; name: string; args: string[] } | null> => {
+    if (plat === 'linux') {
+      try {
+        const stat = await readFile(
+          join(root, String(targetPid), 'stat'),
+          'utf8'
+        )
+        const end = stat.lastIndexOf(')')
+        const name = stat.slice(stat.indexOf('(') + 1, end)
+        const fields = stat
+          .slice(end + 2)
+          .trim()
+          .split(/\s+/)
+        const ppid = Number(fields[1])
+        const args = (
+          await readFile(
+            join(root, String(targetPid), 'cmdline'),
+            'utf8'
+          ).catch(() => '')
+        )
+          .split('\0')
+          .filter(Boolean)
+        return { ppid, name, args }
+      } catch {
+        return null
+      }
+    }
+    if (plat === 'darwin') {
+      try {
+        if (options.psCommand) {
+          const info = await options.psCommand(targetPid)
+          return info
+            ? {
+                ppid: info.ppid,
+                name: basename(info.args[0] ?? ''),
+                args: info.args,
+              }
+            : null
+        }
+        const out = (
+          await execute(
+            'ps',
+            ['-o', 'ppid=,command=', '-p', String(targetPid)],
+            { timeout: 500, maxBuffer: 65536 }
+          )
+        ).stdout.trim()
+        const match = /^(\d+)\s+(.*)$/.exec(out)
+        if (!match) return null
+        const args = match[2]!.trim().split(/\s+/).filter(Boolean)
+        return {
+          ppid: Number(match[1]),
+          name: basename(args[0] ?? ''),
+          args,
+        }
+      } catch {
+        return null
+      }
+    }
+    return null
+  }
+
+  const self = await readNode(pid)
+  let nextPid = self?.ppid ?? 0
+  for (
+    let depth = 0;
+    depth < MAX_T3_ANCESTOR_DEPTH && nextPid > 0 && !seen.has(nextPid);
+    depth++
+  ) {
+    seen.add(nextPid)
+    const ancestor = await readNode(nextPid)
+    if (!ancestor) break
+    if (isT3ServeProcess(ancestor)) return true
+    nextPid = ancestor.ppid
+  }
+  return false
+}
+
+/**
+ * Maps a PROJECTS_PARENT_SESSION value to the 876 execution it names. An
+ * execution id is returned as is. A harness ref (`claude-code:<id>[#agent]`)
+ * is resolved through the local hook state the harness hooks write
+ * (`~/.876/sessions/<nativeId>.json`), then through `lookupNativeRef` (a live
+ * API lookup) when given. `isLive` rejects a locally bound execution that has
+ * ended so a stale binding never becomes a parent.
+ */
+export async function resolveParentSessionExecution(
+  homeDir: string,
+  value: string | undefined,
+  opts: {
+    readSessionState?: (
+      homeDir: string,
+      nativeId: string
+    ) => Promise<{
+      sessionId?: string
+      children?: Record<string, string>
+    } | null>
+    lookupNativeRef?: (nativeRef: string) => Promise<string | null>
+    isLive?: (executionId: string) => Promise<boolean>
+  } = {}
+): Promise<string | null> {
+  const parsed = parseParentSession(value?.trim())
+  if (!parsed) return null
+  if ('executionId' in parsed) return parsed.executionId
+  const { nativeSessionId, agentId } = parsed.nativeRef
+  const readSessionState = opts.readSessionState ?? readState
+  const state = await readSessionState(homeDir, nativeSessionId).catch(
+    () => null
+  )
+  const bound = agentId ? state?.children?.[agentId] : state?.sessionId
+  if (bound && (!opts.isLive || (await opts.isLive(bound).catch(() => true))))
+    return bound
+  return (
+    (await opts
+      .lookupNativeRef?.(formatNativeRef(parsed.nativeRef))
+      .catch(() => null)) ?? null
+  )
+}
+
+/** Depth-first search of a session tree for the newest live session with `nativeRef`. */
+export function findLiveSessionByNativeRef<
+  T extends {
+    id: string
+    nativeRef?: string | null
+    state?: string
+    endedAt?: unknown
+    children?: T[]
+  },
+>(sessions: readonly T[], nativeRef: string): T | null {
+  for (const session of sessions) {
+    if (
+      session.nativeRef === nativeRef &&
+      session.state !== 'ended' &&
+      session.endedAt == null
+    )
+      return session
+    const child = session.children?.length
+      ? findLiveSessionByNativeRef(session.children, nativeRef)
+      : null
+    if (child) return child
+  }
+  return null
+}

@@ -1,0 +1,459 @@
+import type {
+  DocsApplyPageCreate,
+  DocsApplyPatchInput,
+  DocsApplyPatchResult,
+} from '@876/projects/contracts'
+import { isReservedDocsPageKey } from '@876/projects/contracts'
+import { getError, type ProjectsError } from '../../http/errors.js'
+import { generateId } from '../../platform/ids.js'
+import { nowUnixSeconds } from '../../platform/timestamps.js'
+import * as projects from '../projects/index.js'
+import * as software from '../software/index.js'
+import * as tenants from '../tenants/index.js'
+import * as applyRepository from './docs.apply.repository.js'
+import {
+  lintPatchSections,
+  requiresEntityBinding,
+} from './docs.content-contracts.js'
+import * as repository from './docs.repository.js'
+import * as revisions from './docs.revisions.repository.js'
+import type { Prisma } from '../../db/generated/prisma/client.js'
+
+// Stages section revisions for atomic unit publication.
+export type ServiceResult<T> =
+  { data: T; error: null } | { data: null; error: ProjectsError }
+
+async function resolveScope(organizationId: string, projectRef: string) {
+  const tenant = await tenants.resolveTenant(organizationId)
+  if (!tenant)
+    return { data: null, error: getError('projects/tenant-not-found') }
+  const project = await projects.resolveProject(tenant.id, projectRef)
+  if (!project)
+    return { data: null, error: getError('projects/project-not-found') }
+  return { data: { tenant, project }, error: null }
+}
+
+function invalidRequest(param: string, description: string): ProjectsError {
+  return getError('projects/invalid-request', { param, description })
+}
+
+const GENERATED_OWNER_PREFIX = 'generated-'
+
+export async function applyPatch(
+  organizationId: string,
+  projectRef: string,
+  input: DocsApplyPatchInput,
+  context?: {
+    tenant: { id: string }
+    project: { id: string }
+    transaction: Prisma.TransactionClient
+  }
+): Promise<ServiceResult<DocsApplyPatchResult>> {
+  const scope = context
+    ? { data: context, error: null }
+    : await resolveScope(organizationId, projectRef)
+  if (!scope.data) return scope
+  const { tenant, project } = scope.data
+  const transaction = context?.transaction
+
+  for (const entityId of new Set(input.coveredEntityIds ?? [])) {
+    if (
+      !(await software.findEntityById(
+        tenant.id,
+        project.id,
+        entityId,
+        transaction
+      ))
+    )
+      return {
+        data: null,
+        error: invalidRequest(
+          'coveredEntityIds',
+          'Covered entities must belong to this project.'
+        ),
+      }
+  }
+
+  const keys = input.sections.map((section) => section.key)
+  if (new Set(keys).size !== keys.length)
+    return {
+      data: null,
+      error: invalidRequest(
+        'sections.key',
+        'Patch section keys must be unique within the call.'
+      ),
+    }
+  for (const section of input.sections) {
+    for (const source of section.provenance?.sources ?? []) {
+      if (
+        source.sourceId &&
+        !(await software.findProjectSource(
+          tenant.id,
+          project.id,
+          source.sourceId,
+          transaction
+        ))
+      )
+        return {
+          data: null,
+          error: invalidRequest(
+            'sections.provenance.sources.sourceId',
+            'Provenance sources must belong to this Project.'
+          ),
+        }
+    }
+    if (section.provenance?.trust === 'provider-verified')
+      return {
+        data: null,
+        error: invalidRequest(
+          'sections.provenance.trust',
+          'Provider verification is recorded by provider reconciliation, not supplied by an authored patch.'
+        ),
+      }
+    if (
+      section.remove &&
+      (!section.sectionId || section.expectedVersion == null)
+    )
+      return {
+        data: null,
+        error: invalidRequest(
+          'sections',
+          'Section removal requires sectionId and expectedVersion.'
+        ),
+      }
+    if (section.owner.startsWith(GENERATED_OWNER_PREFIX))
+      return {
+        data: null,
+        error: invalidRequest(
+          'sections.owner',
+          `Section '${section.key}' claims a generated owner; only generators write generated sections.`
+        ),
+      }
+  }
+
+  // Assigned in the resolve branch or the deferred-create block below;
+  // every path assigns before the draft write.
+  let pageId!: string
+  let pageKey!: string
+  let pageCreated = false
+  let publishedRevisionId: string | null
+  let pendingCreate: DocsApplyPageCreate | null = null
+  let structureVersion = 1
+  if (input.createPage) {
+    const spec = input.createPage
+    if (
+      input.sections.some(
+        (section) =>
+          section.sectionId || section.remove || section.expectedVersion != null
+      )
+    )
+      return {
+        data: null,
+        error: invalidRequest(
+          'sections',
+          'A new page accepts only new sections without existing section identities or versions.'
+        ),
+      }
+    if (!spec.summary || spec.summary.trim().length === 0) {
+      return {
+        data: null,
+        error: invalidRequest(
+          'createPage.summary',
+          'A non-empty summary of up to 160 characters is required for reader pages.'
+        ),
+      }
+    }
+    if (spec.summary.trim().length > 160) {
+      return {
+        data: null,
+        error: invalidRequest(
+          'createPage.summary',
+          'Docs page summary must not exceed 160 characters.'
+        ),
+      }
+    }
+    if (isReservedDocsPageKey(spec.key))
+      return {
+        data: null,
+        error: getError('projects/docs-page-key-reserved'),
+      }
+    const duplicate = await applyRepository.findPageByKey(
+      tenant.id,
+      project.id,
+      spec.key,
+      transaction
+    )
+    if (duplicate)
+      return {
+        data: null,
+        error: invalidRequest(
+          'createPage.key',
+          `Docs page '${spec.key}' already exists; use pageRef to patch it.`
+        ),
+      }
+    if (spec.entityId) {
+      const entity = await software.findEntityById(
+        tenant.id,
+        project.id,
+        spec.entityId,
+        transaction
+      )
+      if (!entity)
+        return {
+          data: null,
+          error: invalidRequest(
+            'createPage.entityId',
+            `Software Entity ${spec.entityId} does not exist in this project.`
+          ),
+        }
+    }
+    let parentId = spec.parentPageId
+    const ancestors = new Set<string>()
+    const ancestorTitles: string[] = []
+    while (parentId) {
+      if (ancestors.has(parentId) || ancestors.size >= 4)
+        return {
+          data: null,
+          error: invalidRequest(
+            'createPage.parentPageId',
+            'Docs hierarchy must be acyclic and no deeper than four levels below the root.'
+          ),
+        }
+      ancestors.add(parentId)
+      const parent = await repository.resolvePageRef(
+        tenant.id,
+        project.id,
+        parentId,
+        transaction
+      )
+      if (!parent)
+        return {
+          data: null,
+          error: invalidRequest(
+            'createPage.parentPageId',
+            `Parent Docs page ${spec.parentPageId} could not be found.`
+          ),
+        }
+      parentId = parent.page.parentPageId
+      ancestorTitles.push(parent.page.title)
+    }
+    if (!spec.entityId && requiresEntityBinding(spec.mode, ancestorTitles))
+      return {
+        data: null,
+        error: invalidRequest(
+          'createPage.entityId',
+          'Reference, product, Developer, Operations and system Architecture pages require a Software Entity binding.'
+        ),
+      }
+    // Creation is deferred until the lint below passes: a rejected patch
+    // leaves no page, no draft, and no entity depth change behind.
+    pendingCreate = spec
+    pageCreated = true
+    publishedRevisionId = null
+  } else {
+    const resolved = await repository.resolvePageRef(
+      tenant.id,
+      project.id,
+      input.pageRef as string,
+      transaction
+    )
+    if (!resolved)
+      return { data: null, error: getError('projects/docs-page-not-found') }
+    pageId = resolved.page.id
+    pageKey = resolved.page.key
+    publishedRevisionId = resolved.page.publishedRevisionId
+    structureVersion = resolved.page.structureVersion
+  }
+
+  const isUnitPatch = input.sections.some((section) => section.key === 'fields')
+  const lint = lintPatchSections(
+    input.sections
+      .filter((section) => !section.remove)
+      .map((section) => ({
+        key: section.key,
+        title: section.title,
+        bodyMarkdown: section.bodyMarkdown,
+      }))
+  )
+  const blockingLintErrors = isUnitPatch
+    ? lint.errors.filter((finding) => finding.code !== 'empty-section')
+    : lint.errors
+  if (blockingLintErrors.length > 0)
+    return {
+      data: null,
+      error: invalidRequest(
+        'sections',
+        blockingLintErrors
+          .map((finding) => `Section '${finding.key}': ${finding.message}`)
+          .join(' ')
+      ),
+    }
+
+  if (pendingCreate) {
+    const spec = pendingCreate
+    const now = BigInt(nowUnixSeconds())
+    const created = await applyRepository.createPage(
+      {
+        id: generateId('docsPage'),
+        tenantId: tenant.id,
+        projectId: project.id,
+        key: spec.key,
+        title: spec.title,
+        summary: spec.summary ?? null,
+        entityId: spec.entityId ?? null,
+        mode: spec.mode,
+        audience: spec.audience,
+        visibility: spec.visibility,
+        lifecycle: 'active',
+        parentPageId: spec.parentPageId ?? null,
+        navigationOrder: spec.navigationOrder ?? null,
+        publishedRevisionId: null,
+        createdAt: now,
+        updatedAt: now,
+      },
+      transaction
+    )
+    if (!created)
+      return {
+        data: null,
+        error: invalidRequest(
+          'createPage.parentPageId',
+          'The parent changed or the proposed hierarchy exceeds the depth limit.'
+        ),
+      }
+    pageId = created.id
+    pageKey = created.key
+  }
+
+  const current = await revisions.getPageSections(
+    tenant.id,
+    pageId,
+    transaction
+  )
+  const byId = new Map(current.map((section) => [section.id, section]))
+  const byKey = new Map(current.map((section) => [section.key, section]))
+  for (const section of input.sections) {
+    if (section.sectionId && !byId.has(section.sectionId))
+      return {
+        data: null,
+        error: invalidRequest(
+          'sections.sectionId',
+          'The section must belong to this Docs page.'
+        ),
+      }
+    const match =
+      (section.sectionId ? byId.get(section.sectionId) : undefined) ??
+      byKey.get(section.key)
+    if (
+      match &&
+      (match.owner.startsWith(GENERATED_OWNER_PREFIX) ||
+        match.generatedSource?.generator === 'error-catalog')
+    )
+      return {
+        data: null,
+        error: invalidRequest(
+          'sections.key',
+          `Section '${section.key}' is generator-owned (${match.owner}); agents patch authored sections only.`
+        ),
+      }
+    if (match && section.expectedVersion == null)
+      return {
+        data: null,
+        error: invalidRequest(
+          'sections.expectedVersion',
+          'Editing an existing section requires its observed version from the current section revision.'
+        ),
+      }
+    if (
+      section.expectedVersion !== null &&
+      section.expectedVersion !== undefined
+    ) {
+      if (!match || match.version !== section.expectedVersion)
+        return {
+          data: null,
+          error: getError('projects/docs-section-conflict'),
+        }
+    }
+  }
+
+  const open = input.runId
+    ? await revisions.getDraftForRun(
+        tenant.id,
+        project.id,
+        pageId,
+        input.runId,
+        transaction
+      )
+    : null
+  const now = BigInt(nowUnixSeconds())
+  const saved = await applyRepository.upsertDraftSections(
+    open ? open.revision.id : null,
+    {
+      id: generateId('docsRevision'),
+      tenantId: tenant.id,
+      projectId: project.id,
+      pageId,
+      state: 'draft',
+      runId: input.runId,
+      executionId: input.executionId ?? null,
+      branch: input.branch ?? null,
+      pullRequestUrl: input.pullRequestUrl ?? null,
+      baseRevision: publishedRevisionId,
+      headRevision: null,
+      mergeRevision: null,
+      draftedByKind: input.draftedBy.kind,
+      draftedById: input.draftedBy.id,
+      reason: input.reason ?? null,
+      reparent: input.parentPageId !== undefined,
+      parentPageId: input.parentPageId ?? null,
+      createdAt: now,
+      publishedAt: null,
+    },
+    input.sections.map((section) => {
+      const match =
+        (section.sectionId ? byId.get(section.sectionId) : undefined) ??
+        byKey.get(section.key)
+      return {
+        id: generateId('docsRevisionSection'),
+        sectionId: match?.id ?? section.sectionId ?? null,
+        key: section.key,
+        title: section.title,
+        order: section.order,
+        owner: section.owner,
+        bodyMarkdown: section.bodyMarkdown,
+        contentFormat: section.contentFormat,
+        contentJson: undefined,
+        ...(section.provenance ? { provenance: section.provenance } : {}),
+        version: (match?.version ?? 0) + 1,
+        removed: section.remove === true,
+      }
+    }),
+    pageCreated ? structureVersion : input.expectedStructureVersion,
+    input.coveredEntityIds,
+    transaction
+  )
+  if (!saved)
+    return { data: null, error: getError('projects/docs-draft-conflict') }
+  const savedByKey = new Map(saved.sections.map((row) => [row.key, row]))
+  return {
+    data: {
+      object: 'projects.docs-apply',
+      operation: 'patch',
+      pageId,
+      pageKey,
+      pageCreated,
+      revisionId: saved.revision.id,
+      revisionState: 'draft',
+      sections: input.sections.map((section) => {
+        const row = savedByKey.get(section.key)
+        return {
+          key: section.key,
+          sectionId: row?.sectionId ?? null,
+          version: row?.version ?? 1,
+        }
+      }),
+      warnings: lint.warnings,
+    },
+    error: null,
+  }
+}

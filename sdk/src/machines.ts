@@ -1,0 +1,642 @@
+import { z } from 'zod'
+import {
+  operationLockSchema,
+  type OperationLock,
+} from './types/operation-locks.js'
+import { accountKindSchema, accountStatusSchema } from './accounts.js'
+import { agentRouteHealthSchema } from './route-health.js'
+import { formatUsageReadingAge, usageLimitReadingSchema, usageReadingAge } from './usage-ledger.js'
+
+const bytes = z.number().finite().nonnegative()
+export const MACHINE_HEAVY_CLASSES = [
+  'check',
+  'test',
+  'build',
+  'install',
+  'deploy',
+  'migrate',
+] as const
+export const machineHeavyClassSchema = z.enum(MACHINE_HEAVY_CLASSES)
+export const machineHeavyEntryClassSchema = z.enum([
+  ...MACHINE_HEAVY_CLASSES,
+  'observed',
+])
+
+export const machineHeavyEntrySchema = z
+  .object({
+    key: z.string().min(1).max(200),
+    class: machineHeavyEntryClassSchema,
+    provenance: z.enum(['queued', 'guarded', 'observed']),
+    who: z.string().min(1).max(300),
+    startedAt: z.number().int().nonnegative(),
+    rssMb: z.number().finite().nonnegative(),
+    peakMb: z.number().finite().nonnegative(),
+    pidStart: z.string().min(1).max(80),
+  })
+  .strict()
+
+export const machineHeavyWaiterSchema = z
+  .object({
+    key: z.string().min(1).max(200),
+    class: machineHeavyClassSchema,
+    position: z.number().int().positive(),
+    who: z.string().min(1).max(300),
+    waitedMs: z.number().finite().nonnegative().optional(),
+    behindKey: z.string().min(1).max(200).optional(),
+  })
+  .strict()
+
+export const machineHeavySnapshotSchema = z
+  .object({
+    entries: z.array(machineHeavyEntrySchema).max(200),
+    waiters: z.array(machineHeavyWaiterSchema).max(200),
+    learnedLimits: z.array(z.string().min(1).max(300)).max(200).optional(),
+    memAvailableMb: z.number().finite().nonnegative(),
+    availableMemoryBytes: bytes,
+    memoryPressure: z.number().min(0).max(100).nullable(),
+  })
+  .strict()
+
+/**
+ * What `eight76 heavy stats` knows about one machine, trimmed for the fleet:
+ * per-key p90 cost and duration, keys that cannot fit, and daily wait and
+ * exit-75 counts.
+ */
+export const machineHeavyStatsSchema = z
+  .object({
+    sinceDays: z.number().int().min(1).max(365),
+    computedAt: z.number().int().nonnegative(),
+    keys: z
+      .array(
+        z
+          .object({
+            key: z.string().min(1).max(200),
+            p90PeakMb: z.number().finite().nonnegative(),
+            p90DurationMs: z.number().finite().nonnegative(),
+            samples: z.number().int().nonnegative(),
+            machineMb: z.number().finite().nonnegative(),
+          })
+          .strict()
+      )
+      .max(100),
+    cannotFit: z
+      .array(
+        z
+          .object({
+            key: z.string().min(1).max(200),
+            reason: z.string().min(1).max(500),
+          })
+          .strict()
+      )
+      .max(100),
+    daily: z
+      .array(
+        z
+          .object({
+            date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+            waitMinutes: z.number().finite().nonnegative(),
+            exit75Count: z.number().int().nonnegative(),
+          })
+          .strict()
+      )
+      .max(90),
+    totals: z
+      .object({
+        waitMinutes: z.number().finite().nonnegative(),
+        exit75Count: z.number().int().nonnegative(),
+      })
+      .strict(),
+  })
+  .strict()
+
+export const t3LinkedEnvironmentSchema = z
+  .object({
+    id: z.string().min(1).max(200),
+    label: z.string().max(200).nullable().optional(),
+    url: z.string().max(1000).nullable().optional(),
+    status: z.string().max(100).nullable().optional(),
+  })
+  .strict()
+
+export const machineFactsSchema = z
+  .object({
+    os: z.string().min(1).max(100),
+    arch: z.string().min(1).max(100),
+    kernel: z.string().min(1).max(200),
+    cpuModel: z.string().max(500),
+    cpuCount: z.number().int().positive(),
+    totalMemoryBytes: bytes,
+    diskTotalBytes: bytes.nullable(),
+    diskFreeBytes: bytes.nullable(),
+    osFingerprint: z.string().regex(/^[a-f0-9]{64}$/),
+    t3EnvironmentId: z.string().min(1).max(200).nullable().optional(),
+    t3Version: z.string().min(1).max(100).nullable().optional(),
+    t3LinkedEnvironments: z
+      .array(t3LinkedEnvironmentSchema)
+      .max(50)
+      .nullable()
+      .optional(),
+  })
+  .strict()
+
+export const machineSnapshotSchema = z
+  .object({
+    sampledAt: z.number().int().nonnegative(),
+    cpuUtilization: z.number().min(0).max(1).nullable(),
+    freeMemoryBytes: bytes,
+    availableMemoryBytes: bytes,
+    totalMemoryBytes: bytes,
+    loadAverage: z.array(z.number().finite().nonnegative()).length(3),
+    swapTotalBytes: bytes.nullable(),
+    swapFreeBytes: bytes.nullable(),
+    cpuPressure: z.number().min(0).max(100).nullable(),
+    memoryPressure: z.number().min(0).max(100).nullable(),
+    diskTotalBytes: bytes.nullable(),
+    diskFreeBytes: bytes.nullable(),
+    processIds: z.array(z.string().max(200)).max(1000),
+    queuedCount: z.number().int().nonnegative(),
+    heavy: machineHeavySnapshotSchema.optional(),
+  })
+  .strict()
+
+export const machineInventoriesSchema = z
+  .object({
+    refreshedAt: z.number().int().nonnegative(),
+    tools: z
+      .array(
+        z
+          .object({
+            name: z.string().min(1).max(100),
+            version: z.string().max(500).nullable(),
+          })
+          .strict()
+      )
+      .max(50),
+    credentials: z
+      .array(
+        z
+          .object({
+            path: z.string().max(2000),
+            exists: z.boolean(),
+            mtime: z.number().nonnegative().nullable(),
+          })
+          .strict()
+      )
+      .max(100),
+    checkouts: z
+      .array(
+        z
+          .object({
+            path: z.string().max(2000),
+            repositoryId: z.string().max(200),
+            branch: z.string().max(500).nullable(),
+            head: z.string().max(100),
+            dirty: z.boolean(),
+            nodeModules: z.boolean(),
+          })
+          .strict()
+      )
+      .max(200),
+  })
+  .strict()
+
+export const OBSERVED_HARNESSES = [
+  'claude',
+  'codex',
+  'agy',
+  'opencode',
+  'cline',
+  'gemini',
+  'aider',
+] as const
+
+export const observedProcessSchema = z
+  .object({
+    pid: z.number().int().positive(),
+    /** The kernel's process start tick, so a reused pid is a different process. */
+    startTime: z.string().min(1).max(40),
+    harness: z.string().min(1).max(40),
+    /** Executable names of the parent chain, nearest parent first. */
+    parents: z
+      .array(
+        z
+          .object({
+            pid: z.number().int().positive(),
+            name: z.string().max(100),
+          })
+          .strict()
+      )
+      .max(8),
+    cwd: z.string().max(2000).nullable(),
+    cpuPercent: z.number().min(0).max(100000).nullable(),
+    rssBytes: bytes.nullable(),
+    /** Config directory of the account the process runs under; Linux only. */
+    account: z.string().max(500).nullable(),
+    executionId: z.string().max(200).nullable(),
+    protected: z.boolean(),
+    protectedReason: z.string().max(200).nullable(),
+    t3Thread: z.boolean().optional(),
+    threadRef: z.string().max(200).nullable().optional(),
+    runRef: z.string().max(200).nullable().optional(),
+  })
+  .strict()
+
+/**
+ * Why a process must never be stopped by the daemon or a stop request. Each
+ * entry is a rule of the safe-to-stop check.
+ */
+export const PROTECTED_PROCESS_RULES = [
+  'init process',
+  'T3 server',
+  'cloudflared',
+  'VS Code or code-server',
+  'VS Code agent host',
+  'VS Code terminal',
+  'sshd',
+  'systemd',
+  '876 daemon',
+  'Codex app-server',
+  'opencode serve',
+  'attached terminal session',
+] as const
+
+export const STOP_DECISIONS = [
+  'protected',
+  'keep',
+  'candidate',
+  'reap',
+] as const
+export type StopDecision = (typeof STOP_DECISIONS)[number]
+
+/** An observed process the owner or an orchestrator may confirm stopping. */
+export const stopCandidateSchema = z
+  .object({
+    pid: z.number().int().positive(),
+    startTime: z.string().min(1).max(40),
+    harness: z.string().max(40).nullable(),
+    cwd: z.string().max(2000).nullable(),
+    executionId: z.string().max(200).nullable(),
+    reason: z.string().min(1).max(500),
+  })
+  .strict()
+
+export const CLEANUP_ITEM_KINDS = [
+  'process',
+  'worktree',
+  'branch',
+  'log',
+  'dev-server',
+  'port',
+  'node_modules',
+  'pnpm-store',
+  'disk',
+] as const
+const cleanupItemSchema = z
+  .object({
+    kind: z.enum(CLEANUP_ITEM_KINDS),
+    target: z.string().min(1).max(2000),
+    reason: z.string().min(1).max(1000),
+  })
+  .strict()
+export type CleanupItem = z.infer<typeof cleanupItemSchema>
+
+/** One cleanup pass on one machine: what was done, proposed and deliberately kept. */
+export const cleanupReportSchema = z
+  .object({
+    trigger: z.enum(['hourly', 'run', 'manual', 'stop']),
+    runId: z.string().max(200).nullable(),
+    /** The server command this pass answers, if any. */
+    commandId: z.string().max(200).nullable(),
+    startedAt: z.number().int().nonnegative(),
+    finishedAt: z.number().int().nonnegative(),
+    actions: z.array(cleanupItemSchema).max(500),
+    proposals: z.array(cleanupItemSchema).max(500),
+    kept: z.array(cleanupItemSchema).max(500),
+    disk: z
+      .object({
+        path: z.string().max(2000),
+        totalBytes: bytes,
+        freeBytes: bytes,
+        usedPercent: z.number().min(0).max(100),
+        alert: z.boolean(),
+      })
+      .strict()
+      .nullable(),
+  })
+  .strict()
+
+/** A cleanup or stop the server asks one machine's daemon to perform. */
+export const machineCommandRequestSchema = z.discriminatedUnion('kind', [
+  z
+    .object({
+      kind: z.literal('cleanup'),
+      runId: z.string().min(1).max(200).nullable().default(null),
+    })
+    .strict(),
+  z
+    .object({
+      kind: z.literal('stop'),
+      pid: z.number().int().positive(),
+      startTime: z.string().min(1).max(40),
+    })
+    .strict(),
+])
+export const machineCommandSchema = z.object({
+  id: z.string(),
+  kind: z.enum(['cleanup', 'stop']),
+  runId: z.string().nullable(),
+  pid: z.number().int().nullable(),
+  startTime: z.string().nullable(),
+  requestedBy: z.string(),
+  requestedAt: z.number(),
+})
+
+export const enrollMachineSchema = z
+  .object({
+    machineId: z.string().min(1).max(200),
+    label: z.string().min(1).max(200),
+    role: z.enum(['interactive', 'agents']).default('agents'),
+    facts: machineFactsSchema,
+  })
+  .strict()
+export const machineHeartbeatSchema = z
+  .object({
+    sampledAt: z.number().int().nonnegative().optional(),
+    snapshot: machineSnapshotSchema.optional(),
+    facts: machineFactsSchema.optional(),
+    inventories: machineInventoriesSchema.optional(),
+    /** The full set of observed harness processes, sent when it changes. */
+    processes: z.array(observedProcessSchema).max(500).optional(),
+    /** Observed processes the safe-to-stop rule allows stopping, sent when the set changes. */
+    stopCandidates: z.array(stopCandidateSchema).max(200).optional(),
+    /** Heavy-work statistics, sent when they change and at most every ten minutes. */
+    heavyStats: machineHeavyStatsSchema.optional(),
+    t3EnvironmentId: z.string().min(1).max(200).nullable().optional(),
+    t3Version: z.string().min(1).max(100).nullable().optional(),
+    t3LinkedEnvironments: z
+      .array(t3LinkedEnvironmentSchema)
+      .max(50)
+      .nullable()
+      .optional(),
+  })
+  .strict()
+export const acceptedT3ExecutionSchema = z.object({
+  executionId: z.string(),
+  organizationId: z.string(),
+  threadRef: z.string(),
+  runRef: z.string().nullable(),
+  environmentUrl: z.string().nullable(),
+})
+export const machineHeartbeatResponseSchema = z.object({
+  draining: z.boolean(),
+  repositories: z.array(
+    z.object({ id: z.string(), url: z.string().nullable() })
+  ),
+  commands: z.array(machineCommandSchema).default([]),
+  acceptedT3Executions: z.array(acceptedT3ExecutionSchema).optional(),
+})
+export const fleetAgentSchema = z.object({
+  provenance: z.enum(['managed', 'reported', 'observed']),
+  harness: z.string().nullable(),
+  accountRef: z.string().nullable(),
+  accountLabel: z.string().nullable(),
+  model: z.string().nullable(),
+  runId: z.string().nullable(),
+  executionId: z.string().nullable(),
+  pid: z.number().int().nullable(),
+  state: z.string(),
+  linked: z.boolean(),
+  protected: z.boolean(),
+  startedAt: z.number().nullable(),
+  cwd: z.string().nullable(),
+  t3Thread: z.boolean().optional(),
+  threadRef: z.string().nullable().optional(),
+  runRef: z.string().nullable().optional(),
+})
+export const machineSchema = z.object({
+  object: z.literal('machine'),
+  id: z.string(),
+  label: z.string(),
+  role: z.string(),
+  online: z.boolean(),
+  draining: z.boolean(),
+  sampledAt: z.number().nullable(),
+  lastHeartbeatAt: z.number().nullable(),
+  snapshot: machineSnapshotSchema.nullable(),
+  facts: machineFactsSchema.nullable().optional(),
+  inventories: machineInventoriesSchema.nullable().optional(),
+  t3EnvironmentId: z.string().nullable().optional(),
+  t3Version: z.string().nullable().optional(),
+  t3LinkedEnvironments: z
+    .array(t3LinkedEnvironmentSchema)
+    .nullable()
+    .optional(),
+  learnedLimits: z.array(z.string()),
+  agents: z.array(fleetAgentSchema),
+  locks: z.array(operationLockSchema).optional(),
+  stopCandidates: z.array(stopCandidateSchema),
+  heavyStats: machineHeavyStatsSchema.nullable().optional(),
+  /** The latest cleanup pass; the full report only with a machine selected. */
+  cleanup: z
+    .object({
+      trigger: cleanupReportSchema.shape.trigger,
+      finishedAt: z.number(),
+      actions: z.number().int(),
+      proposals: z.number().int(),
+      diskUsedPercent: z.number().nullable(),
+      diskAlert: z.boolean(),
+    })
+    .nullable(),
+  cleanupReport: cleanupReportSchema.nullable().optional(),
+})
+/** Aggregated account state, enrolled machines, tightest window, suspensions, and bucket readings. */
+export const fleetAccountSchema = z.object({
+  accountRef: z.string(),
+  label: z.string(),
+  providerKey: z.string(),
+  kind: accountKindSchema,
+  status: accountStatusSchema,
+  machines: z.array(z.string()),
+  tightestWindow: usageLimitReadingSchema.nullable(),
+  suspendedModels: z.array(z.string()),
+  stale: z.boolean(),
+  nextAvailableAt: z.number().int().nullable(),
+  windows: z.array(usageLimitReadingSchema),
+})
+export const fleetStatusSchema = z.object({
+  object: z.literal('fleet'),
+  machines: z.array(machineSchema),
+  /** Processes that are never stopped, by rule. */
+  protectedRules: z.array(z.string()),
+  suspendedRoutes: z.array(agentRouteHealthSchema),
+  accounts: z.array(fleetAccountSchema),
+})
+export const machineEnrollmentSchema = z.object({
+  machineId: z.string(),
+  credential: z.string(),
+  accountRefSalt: z.string(),
+})
+export type T3LinkedEnvironment = z.infer<typeof t3LinkedEnvironmentSchema>
+export type AcceptedT3Execution = z.infer<typeof acceptedT3ExecutionSchema>
+export type MachineHeartbeatResponse = z.infer<
+  typeof machineHeartbeatResponseSchema
+>
+export type MachineFacts = z.infer<typeof machineFactsSchema>
+export type MachineHeavyClass = z.infer<typeof machineHeavyClassSchema>
+export type MachineHeavyEntryClass = z.infer<
+  typeof machineHeavyEntryClassSchema
+>
+export type MachineHeavyEntry = z.infer<typeof machineHeavyEntrySchema>
+export type MachineHeavyWaiter = z.infer<typeof machineHeavyWaiterSchema>
+export type MachineHeavyStats = z.infer<typeof machineHeavyStatsSchema>
+export type MachineHeavySnapshot = z.infer<typeof machineHeavySnapshotSchema>
+export type MachineSnapshot = z.infer<typeof machineSnapshotSchema>
+export type ObservedProcess = z.infer<typeof observedProcessSchema>
+export type FleetAccount = z.infer<typeof fleetAccountSchema>
+export type FleetAgent = z.infer<typeof fleetAgentSchema>
+export type MachineInventories = z.infer<typeof machineInventoriesSchema>
+export type EnrollMachine = z.input<typeof enrollMachineSchema>
+export type MachineHeartbeat = z.infer<typeof machineHeartbeatSchema>
+export type MachineEnrollment = z.infer<typeof machineEnrollmentSchema>
+export type Machine = z.infer<typeof machineSchema>
+export type FleetStatus = z.infer<typeof fleetStatusSchema>
+export type StopCandidate = z.infer<typeof stopCandidateSchema>
+export type CleanupReport = z.infer<typeof cleanupReportSchema>
+export type MachineCommandRequest = z.input<typeof machineCommandRequestSchema>
+export type MachineCommand = z.infer<typeof machineCommandSchema>
+
+export function operationLockLine(
+  lock: OperationLock,
+  nowSeconds = Math.floor(Date.now() / 1000)
+): string {
+  const remaining = Math.max(0, Math.round(lock.expiresAt - nowSeconds))
+  return `  lock ${lock.scope} holder=${lock.holderExecutionId} machine=${lock.machineId} fence=${lock.fencingToken} (${remaining}s remaining, expiresAt ${lock.expiresAt})`
+}
+
+export function machineSummary(machine: Machine): string {
+  const snapshot = machine.snapshot
+  const capacity = snapshot
+    ? `${(snapshot.availableMemoryBytes / 1024 ** 3).toFixed(1)}/${(snapshot.totalMemoryBytes / 1024 ** 3).toFixed(1)} GB free`
+    : 'capacity unknown'
+  const pressure =
+    snapshot?.memoryPressure == null && snapshot?.cpuPressure == null
+      ? 'unknown'
+      : Math.max(snapshot?.memoryPressure ?? 0, snapshot?.cpuPressure ?? 0) >=
+          10
+        ? 'high'
+        : 'low'
+  const heavy = snapshot?.heavy
+  const heavyText =
+    heavy && (heavy.entries.length > 0 || heavy.waiters.length > 0)
+      ? `, heavy ${heavy.entries.length} running${heavy.waiters.length ? `, ${heavy.waiters.length} waiting` : ''}`
+      : ''
+  return `${machine.label} ${capacity}, ${!machine.online ? 'offline' : machine.draining ? 'draining' : `pressure ${pressure}`}${!machine.online && machine.draining ? ', draining' : ''}${heavyText}`
+}
+
+export function machinesSummary(fleet: FleetStatus): string {
+  return `Machines: ${fleet.machines.map(machineSummary).join('; ') || 'none enrolled'}`
+}
+
+export function quotaCheckIn(accounts: readonly FleetAccount[], now = Math.floor(Date.now() / 1000)) {
+  const readings = accounts.map((account) => {
+    const observedAt = account.windows.reduce<number | null>(
+      (latest, row) => Math.max(latest ?? row.observedAt, row.observedAt), null
+    )
+    const windows = account.windows.flatMap((row) => {
+      if (row.resetsAt !== null && row.resetsAt <= now) return []
+      const remaining = row.state === 'exhausted' ? 0
+        : row.usedPercent !== null ? 100 - row.usedPercent
+        : row.used !== null && row.limit !== null && row.limit > 0
+          ? 100 * (1 - row.used / row.limit) : null
+      return remaining === null ? [] : [{
+        bucket: row.bucket, windowKind: row.windowKind, scopeModel: row.scopeModel,
+        remainingPercent: Math.max(0, Math.min(100, remaining)),
+        observedAt: row.observedAt, ...usageReadingAge(row.observedAt, now),
+      }]
+    }).sort((a, b) => a.remainingPercent - b.remainingPercent || b.observedAt - a.observedAt)
+    return {
+      accountRef: account.accountRef, label: account.label, observedAt, windows,
+      ...(observedAt === null ? { ageSeconds: null, stale: null } : usageReadingAge(observedAt, now)),
+    }
+  })
+  const latestObservedAt = readings.reduce<number | null>(
+    (latest, account) => account.observedAt === null ? latest : Math.max(latest ?? account.observedAt, account.observedAt), null
+  )
+  const underTenPercent = readings.filter((account) =>
+    account.windows.some((window) => window.remainingPercent < 10)
+  ).map((account) => account.accountRef)
+  return {
+    latestObservedAt,
+    ...(latestObservedAt === null ? { ageSeconds: null, stale: null } : usageReadingAge(latestObservedAt, now)),
+    accounts: readings,
+    underTenPercent,
+    text: [
+      latestObservedAt === null ? 'Quota readings unavailable.'
+        : `Latest quota reading ${formatUsageReadingAge(latestObservedAt, now)}.`,
+      ...readings.map((account) => {
+        const perBucket: typeof account.windows = []
+        const seenBuckets = new Set<string>()
+        for (const window of account.windows) {
+          if (seenBuckets.has(window.bucket)) continue
+          seenBuckets.add(window.bucket)
+          perBucket.push(window)
+        }
+        const detail = perBucket.length
+          ? perBucket
+              .map(
+                (window) =>
+                  `${Number(window.remainingPercent.toFixed(1))}% left in ${window.bucket}/${window.windowKind} · ${formatUsageReadingAge(window.observedAt, now)}`
+              )
+              .join('; ')
+          : account.observedAt === null ? 'no reading' : `remaining quota unknown · ${formatUsageReadingAge(account.observedAt, now)}`
+        return `${account.label}${underTenPercent.includes(account.accountRef) ? ' (under 10%)' : ''} · ${detail}`
+      }),
+    ].join('\n'),
+  }
+}
+
+export type QuotaCheckIn = ReturnType<typeof quotaCheckIn>
+
+const age = (seconds: number) =>
+  seconds < 3600
+    ? `${Math.max(1, Math.round(seconds / 60))}m`
+    : seconds < 86400
+      ? `${Math.round(seconds / 3600)}h`
+      : `${Math.round(seconds / 86400)}d`
+
+const heavyAge = (seconds: number) =>
+  seconds < 60 ? `${Math.max(0, Math.round(seconds))}s` : age(seconds)
+
+/** One line per agent: harness, account, model, Run, state, provenance and age. */
+export function agentLine(agent: FleetAgent, nowSeconds: number): string {
+  const parts = [
+    agent.harness ?? 'unknown harness',
+    agent.accountLabel ?? agent.accountRef ?? 'unknown account',
+    agent.model ?? 'unknown model',
+    agent.runId ? `run ${agent.runId}` : 'no run',
+    agent.state,
+    agent.provenance,
+    agent.startedAt === null
+      ? 'age unknown'
+      : age(nowSeconds - agent.startedAt),
+  ]
+  return `  ${parts.join(' · ')}${agent.protected ? ' · protected' : ''}${agent.pid === null ? '' : ` · pid ${agent.pid}`}${agent.t3Thread ? ' · t3-thread' : ''}${agent.threadRef ? ` · thread:${agent.threadRef}` : ''}`
+}
+
+/** One line per active heavy workload entry on a machine. */
+export function heavyEntryLine(
+  entry: MachineHeavyEntry,
+  nowSeconds: number
+): string {
+  return `  heavy running ${entry.key} · ${entry.class} · ${entry.provenance} · ${entry.who} · ${(entry.rssMb / 1024).toFixed(1)} GB (peak ${(entry.peakMb / 1024).toFixed(1)} GB) · ${heavyAge(nowSeconds - entry.startedAt)} · pid ${entry.pidStart}`
+}
+
+/** One line per heavy waiter queued on a machine. */
+export function heavyWaiterLine(waiter: MachineHeavyWaiter): string {
+  const behind = waiter.behindKey ? ` · behind ${waiter.behindKey}` : ''
+  const waited =
+    waiter.waitedMs !== undefined
+      ? ` · waited ${Math.round(waiter.waitedMs / 1000)}s`
+      : ''
+  return `  heavy waiting #${waiter.position} ${waiter.key} · ${waiter.class} · ${waiter.who}${behind}${waited}`
+}

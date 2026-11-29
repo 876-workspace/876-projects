@@ -1,0 +1,186 @@
+import { describe, expect, it, vi } from 'vitest'
+
+import type { CleanupReport } from '@876/projects'
+import type { DaemonClient } from '@876/projects/agent-daemon'
+
+import type { DaemonApi } from './api.js'
+import { commandFleet, formatCleanupReport } from './fleet-command.js'
+
+const report = (overrides: Partial<CleanupReport> = {}): CleanupReport => ({
+  trigger: 'manual',
+  runId: null,
+  commandId: null,
+  startedAt: 1,
+  finishedAt: 2,
+  actions: [],
+  proposals: [],
+  kept: [],
+  disk: {
+    path: '/home/u',
+    totalBytes: 100,
+    freeBytes: 40,
+    usedPercent: 60,
+    alert: false,
+  },
+  ...overrides,
+})
+
+function setup(options: { confirm?: boolean } = {}) {
+  const logs: string[] = []
+  const call = vi.fn(async (method: string) =>
+    method === 'fleet.stop'
+      ? report({
+          trigger: 'stop',
+          actions: [{ kind: 'process', target: '7:70', reason: 'stopped: x' }],
+        })
+      : report({
+          proposals: [
+            { kind: 'branch', target: '/r old', reason: 'merged into main' },
+          ],
+        })
+  )
+  const api: Partial<DaemonApi> = {
+    machineCommand: vi.fn(async (_machine, request) => ({
+      id: 'cmd_1',
+      kind: request.kind,
+      runId: null,
+      pid: null,
+      startTime: null,
+      requestedBy: 'u',
+      requestedAt: 1,
+    })),
+    runCleanup: vi.fn(async () => [
+      {
+        id: 'c1',
+        kind: 'cleanup' as const,
+        runId: 'run_1',
+        pid: null,
+        startTime: null,
+        requestedBy: 'u',
+        requestedAt: 1,
+      },
+    ]),
+  }
+  const confirm = vi.fn(async () => options.confirm ?? true)
+  const run = (...args: string[]) =>
+    commandFleet('/home/u', { log: (message) => logs.push(message) }, args, {
+      client: { call } as unknown as DaemonClient,
+      resolveApi: async () => api as DaemonApi,
+      confirm,
+      local: async () => ({ id: 'machine-self', label: 'worker-2' }),
+    })
+  return { logs, call, api, confirm, run }
+}
+
+describe('eight76 fleet stop', () => {
+  it('asks, then has the local daemon recheck and stop', async () => {
+    const { run, call, confirm, logs } = setup()
+    expect(await run('stop', 'worker-2', '7:70')).toBe(0)
+    expect(confirm).toHaveBeenCalledWith(
+      'Stop pid 7 (start 70) on worker-2? The daemon rechecks the safe-to-stop rule first.'
+    )
+    expect(call).toHaveBeenCalledWith(
+      'fleet.stop',
+      expect.objectContaining({ pid: 7, startTime: '70' })
+    )
+    expect(logs[0]).toContain('process 7:70: stopped: x')
+  })
+
+  it('does nothing without confirmation', async () => {
+    const { run, call } = setup({ confirm: false })
+    expect(await run('stop', 'worker-2', '7:70')).toBe(1)
+    expect(call).not.toHaveBeenCalled()
+  })
+
+  it('sends a stop for another machine through the server', async () => {
+    const { run, api, confirm } = setup()
+    expect(await run('stop', 'worker-1', '7:70', '--yes')).toBe(0)
+    expect(confirm).not.toHaveBeenCalled()
+    expect(api.machineCommand).toHaveBeenCalledWith('worker-1', {
+      kind: 'stop',
+      pid: 7,
+      startTime: '70',
+    })
+  })
+
+  it('rejects a target without a start time', async () => {
+    const { run, logs } = setup()
+    expect(await run('stop', 'worker-2', '7')).toBe(1)
+    expect(logs[0]).toMatch(/^Usage/)
+  })
+})
+
+describe('eight76 fleet cleanup', () => {
+  it('runs a local pass and prints every proposal with its reason', async () => {
+    const { run, call, logs } = setup()
+    expect(await run('cleanup', '--run', 'run_1')).toBe(0)
+    expect(call).toHaveBeenCalledWith('fleet.cleanup', { runId: 'run_1' })
+    expect(logs[0]).toContain('branch /r old: merged into main')
+  })
+
+  it('requests a pass on another machine, or on every machine of a Run', async () => {
+    const { run, api } = setup()
+    expect(await run('cleanup', '--on', 'worker-1')).toBe(0)
+    expect(api.machineCommand).toHaveBeenCalledWith('worker-1', {
+      kind: 'cleanup',
+      runId: null,
+    })
+    expect(await run('cleanup', '--run', 'run_1', '--all')).toBe(0)
+    expect(api.runCleanup).toHaveBeenCalledWith('run_1')
+    expect(await run('cleanup', '--all')).toBe(1)
+  })
+
+  it('formats an empty report', () => {
+    expect(formatCleanupReport(report())).toBe(
+      'Cleanup (manual)\nActions: none\nProposals: none\nKept: none\nDisk: 60% used of /home/u'
+    )
+  })
+})
+
+describe('eight76 fleet status', () => {
+  const statusRun = (call: () => Promise<unknown>, ...args: string[]) => {
+    const logs: string[] = []
+    const code = commandFleet(
+      '/home/u',
+      { log: (message) => logs.push(message) },
+      args,
+      {
+        client: { call } as unknown as DaemonClient,
+        local: async () => ({ id: 'machine-self', label: 'worker-2' }),
+      }
+    )
+    return { code, logs }
+  }
+
+  it("shows this machine's worker headroom", async () => {
+    const { code, logs } = statusRun(
+      async () => ({
+        headroom: { workers: 2, maxWorkers: 4, availableMb: 5120 },
+      }),
+      'status'
+    )
+    expect(await code).toBe(0)
+    expect(logs).toEqual(['worker-2: workers 2 of 4, 5120 MB available'])
+  })
+
+  it('says so when the machine has no worker limit', async () => {
+    const { code, logs } = statusRun(
+      async () => ({
+        headroom: { workers: 0, maxWorkers: null, availableMb: 900 },
+      }),
+      'status'
+    )
+    expect(await code).toBe(0)
+    expect(logs[0]).toBe(
+      'worker-2: workers 0 (no limit set), 900 MB available'
+    )
+  })
+
+  it('exits 1 when the daemon is not running', async () => {
+    const { code, logs } = statusRun(async () => {
+      throw new Error('ECONNREFUSED')
+    }, 'status')
+    expect(await code).toBe(1)
+    expect(logs).toEqual(['worker-2: daemon is not running'])
+  })
+})

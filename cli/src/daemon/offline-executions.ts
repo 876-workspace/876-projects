@@ -1,0 +1,375 @@
+import { randomUUID } from 'node:crypto'
+import {
+  mkdir,
+  readdir,
+  readFile,
+  rename,
+  rm,
+  writeFile,
+} from 'node:fs/promises'
+import { join } from 'node:path'
+
+import {
+  isProjectsApiUnavailable,
+  type AgentSession,
+  type CreateDelegationInput,
+} from '@876/projects'
+import { daemonPaths } from '@876/projects/agent-daemon'
+import {
+  parseParentSession,
+  readPidEntry,
+  resolveAncestorEntry,
+} from '@876/projects/agent-lineage'
+import { withSessionStateLock } from '@876/projects/agent-session-state'
+
+import { resolveDelegationApi, type DelegationApi } from './delegations.js'
+import { isProcessAlive } from './watcher.js'
+import { OFFLINE_EXECUTION_ENV } from './child-env.js'
+
+type ParentHint = {
+  executionId?: string
+  nativeRef?: string
+  pid?: number
+  startTime?: string
+  offlineId?: string
+}
+
+export type OfflineExecution = {
+  id: string
+  organizationId: string
+  request: Omit<CreateDelegationInput, 'parentExecutionId'>
+  parent: ParentHint
+  harness: string
+  model: string
+  effort: string | null
+  cwd: string
+  startedAt: number
+  pid: number
+  pidStartTime: string | null
+  exit?: { code: number | null; signal: string | null }
+  executionId?: string
+  resolvedParentId?: string
+}
+
+const stateDir = (homeDir: string, env: NodeJS.ProcessEnv) =>
+  join(daemonPaths(homeDir, env).dir, 'offline-executions')
+const isOfflineId = (id: string) => /^offline-[\da-f-]{36}$/.test(id)
+export const newOfflineExecutionId = () => `offline-${randomUUID()}`
+export const projectsRequestDeadline = () => ({
+  signal: AbortSignal.timeout(5000),
+})
+
+export async function offlineParentHint(
+  homeDir: string,
+  executionId: string | null
+): Promise<ParentHint> {
+  if (executionId) return { executionId }
+  const offlineId = process.env[OFFLINE_EXECUTION_ENV]
+  if (offlineId && isOfflineId(offlineId)) return { offlineId }
+  const ancestor = await resolveAncestorEntry(homeDir)
+  if (ancestor) {
+    return {
+      ...(ancestor.executionId ? { executionId: ancestor.executionId } : {}),
+      nativeRef: ancestor.nativeRef,
+      pid: ancestor.pid,
+      startTime: ancestor.startTime,
+    }
+  }
+  const ref = parseParentSession(process.env.PROJECTS_PARENT_SESSION)
+  if (ref && 'executionId' in ref) return ref
+  if (ref && 'nativeRef' in ref)
+    return { nativeRef: process.env.PROJECTS_PARENT_SESSION }
+  return {}
+}
+
+export async function readOfflineExecution(
+  homeDir: string,
+  id: string,
+  env = process.env
+): Promise<OfflineExecution | null> {
+  if (!isOfflineId(id)) return null
+  try {
+    return JSON.parse(
+      await readFile(join(stateDir(homeDir, env), `${id}.json`), 'utf8')
+    ) as OfflineExecution
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error
+    return null
+  }
+}
+
+export async function saveOfflineExecution(
+  homeDir: string,
+  record: OfflineExecution,
+  env = process.env
+): Promise<void> {
+  const dir = stateDir(homeDir, env)
+  await mkdir(dir, { recursive: true, mode: 0o700 })
+  const file = join(dir, `${record.id}.json`)
+  const temporary = `${file}.${randomUUID()}.tmp`
+  try {
+    await writeFile(temporary, JSON.stringify(record), { mode: 0o600 })
+    await rename(temporary, file)
+  } finally {
+    await rm(temporary, { force: true })
+  }
+}
+
+export async function recordOfflineExit(
+  homeDir: string,
+  id: string,
+  exit: NonNullable<OfflineExecution['exit']>
+): Promise<void> {
+  await withSessionStateLock(homeDir, id, async () => {
+    const record = await readOfflineExecution(homeDir, id)
+    if (record) await saveOfflineExecution(homeDir, { ...record, exit })
+  })
+}
+
+/** A missing local parent is only an outage if a real API request confirms it. */
+export async function probeDelegationOutage(api: DelegationApi) {
+  const result = await api.projects.projects?.list(api.organizationId, {
+    limit: 1,
+    ...projectsRequestDeadline(),
+  })
+  return result?.error && isProjectsApiUnavailable(result.error)
+    ? result.error
+    : null
+}
+
+function findNativeSession(
+  sessions: AgentSession[],
+  nativeRef: string
+): string | undefined {
+  for (const session of sessions) {
+    if (session.nativeRef === nativeRef) return session.id
+    const found = findNativeSession(session.children ?? [], nativeRef)
+    if (found) return found
+  }
+}
+
+async function syncExecution(
+  homeDir: string,
+  env: NodeJS.ProcessEnv,
+  api: DelegationApi,
+  record: OfflineExecution
+) {
+  const org = api.organizationId
+  const { projects } = api
+  const { delivery } = projects
+  let parentId = record.resolvedParentId ?? record.parent.executionId
+  if (
+    !parentId &&
+    record.parent.offlineId &&
+    isOfflineId(record.parent.offlineId)
+  ) {
+    const parent = await readOfflineExecution(
+      homeDir,
+      record.parent.offlineId,
+      env
+    )
+    parentId =
+      parent?.executionId ??
+      (await readFile(
+        join(stateDir(homeDir, env), `${record.parent.offlineId}.synced`),
+        'utf8'
+      ).catch(() => undefined))
+  }
+  if (!parentId && record.parent.pid) {
+    const entry = await readPidEntry(homeDir, record.parent.pid)
+    if (entry?.startTime === record.parent.startTime)
+      parentId = entry?.executionId ?? undefined
+  }
+  if (!parentId && record.parent.nativeRef) {
+    const result = await projects.agentSessions.list(org, {
+      state: 'all',
+      limit: 200,
+      ...projectsRequestDeadline(),
+    })
+    if (result.error) return result.error
+    parentId = findNativeSession(result.data.sessions, record.parent.nativeRef)
+  }
+  if (!parentId && (record.parent.nativeRef || record.parent.offlineId))
+    return {
+      code: 'offline/parent-unresolved',
+      message: 'The calling session has not registered an execution yet.',
+    }
+
+  let executionId = record.executionId
+  if (!executionId && parentId) {
+    const result = await delivery.delegations.create(
+      org,
+      {
+        ...record.request,
+        parentExecutionId: parentId,
+        clientRequestId: record.id,
+      },
+      projectsRequestDeadline()
+    )
+    if (result.error) return result.error
+    executionId = result.data.executionId
+  }
+  if (!executionId) {
+    const { briefId, runId, role, title, task, allowOpenDecisions } =
+      record.request
+    let targetRun = runId
+    if (briefId) {
+      const brief = await delivery.briefs.retrieve(
+        org,
+        briefId,
+        projectsRequestDeadline()
+      )
+      if (brief.error) return brief.error
+      targetRun = brief.data.runId ?? undefined
+    }
+    if (!targetRun)
+      return {
+        code: 'offline/parent-unresolved',
+        message: 'No parent or Run could be identified.',
+      }
+    const result = await delivery.executions.create(
+      org,
+      targetRun,
+      {
+        sourceRef: record.id,
+        sessionTitle: (title ?? task)?.slice(0, 200),
+        role: role ?? 'implementer',
+        briefId,
+        allowOpenDecisions,
+        harnessKey: record.harness,
+        rawModelIdentifier: record.model,
+        rawReasoningEffort: record.effort,
+        startedAt: Math.floor(record.startedAt / 1000),
+      },
+      projectsRequestDeadline()
+    )
+    if (result.error) return result.error
+    executionId = result.data.id
+  }
+
+  const alive =
+    !record.exit &&
+    record.pidStartTime !== null &&
+    (await isProcessAlive(record.pid, record.pidStartTime))
+  if (alive && record.executionId) return
+  const result = await delivery.delegation.runtimeUpdate(
+    org,
+    executionId,
+    {
+      ...(parentId ? { parentExecutionId: parentId } : {}),
+      runtimeStatus: alive ? 'running' : record.exit ? 'exited' : 'lost',
+      ...(record.exit
+        ? { exitCode: record.exit.code, signal: record.exit.signal }
+        : {}),
+      pid: record.pid,
+      pidStartTime: record.pidStartTime,
+      model: record.model,
+      harness: record.harness,
+      metadata: {
+        offlineExecutionId: record.id,
+        cwd: record.cwd,
+        startedAt: record.startedAt,
+        effort: record.effort,
+      },
+    },
+    projectsRequestDeadline()
+  )
+  if (result.error && result.error.code !== 'projects/runtime-status-terminal')
+    return result.error
+  if (alive)
+    await saveOfflineExecution(
+      homeDir,
+      { ...record, executionId, resolvedParentId: parentId },
+      env
+    )
+  else {
+    const dir = stateDir(homeDir, env)
+    // Keep only the server ID for any offline children still waiting to replay.
+    await writeFile(join(dir, `${record.id}.synced`), executionId, {
+      mode: 0o600,
+    })
+    await rm(join(dir, `${record.id}.json`), { force: true })
+  }
+}
+
+export async function syncOfflineExecutions(
+  homeDir: string,
+  log: (message: string) => void,
+  options: {
+    env?: NodeJS.ProcessEnv
+    api?: DelegationApi
+    parentOverride?: { id: string; executionId: string }
+  } = {}
+): Promise<boolean> {
+  const env = options.env ?? process.env
+  const names = await readdir(stateDir(homeDir, env)).catch(
+    (error: NodeJS.ErrnoException) => {
+      if (error.code === 'ENOENT') return []
+      throw error
+    }
+  )
+  const ids = names
+    .filter((name) => name.endsWith('.json'))
+    .map((name) => name.slice(0, -5))
+    .filter(isOfflineId)
+  if (options.parentOverride && !ids.includes(options.parentOverride.id)) {
+    log(`No offline execution found with ID ${options.parentOverride.id}.`)
+    return false
+  }
+  if (!ids.length) return true
+  const api = options.api ?? (await resolveDelegationApi(homeDir))
+  if (!api) {
+    if (options.parentOverride)
+      log('No Projects credentials are available to sync this execution.')
+    return false
+  }
+  let synced = true
+  for (const id of ids) {
+    if (options.parentOverride && options.parentOverride.id !== id) continue
+    const result = await withSessionStateLock(
+      homeDir,
+      id,
+      async () => {
+        const record = await readOfflineExecution(homeDir, id, env)
+        if (!record || record.organizationId !== api.organizationId) {
+          if (options.parentOverride)
+            return {
+              code: 'offline/organization-mismatch',
+              message:
+                'This execution is unavailable for the current organization.',
+            }
+          return
+        }
+        if (options.parentOverride && !record.executionId) {
+          record.parent = { executionId: options.parentOverride.executionId }
+          await saveOfflineExecution(homeDir, record, env)
+        }
+        return syncExecution(homeDir, env, api, record)
+      },
+      250
+    ).catch((error: NodeJS.ErrnoException) => {
+      if (error.code !== 'EEXIST') throw error
+      if (options.parentOverride)
+        return {
+          code: 'offline/sync-busy',
+          message:
+            'Another eight76 process is syncing this execution. Retry in a moment.',
+        }
+    })
+    if (!result) continue
+    synced = false
+    if (isProjectsApiUnavailable(result)) {
+      if (options.parentOverride) log(result.message)
+      break
+    }
+    const hint =
+      result.code === 'offline/parent-unresolved' ||
+      result.code === 'projects/execution-parent-not-found'
+        ? ` Use eight76 offline sync ${id} --parent <executionId> to supply its parent.`
+        : ''
+    log(
+      `Warning: offline execution ${id} is still pending. ${result.message}${hint}`
+    )
+  }
+  return synced
+}

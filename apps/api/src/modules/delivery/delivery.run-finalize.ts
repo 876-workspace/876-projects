@@ -1,0 +1,819 @@
+import {
+  type CleanupReceiptStep,
+  type RunFinalizeClientWorkItem,
+  type RunFinalizeInput,
+  type RunFinalizeResult,
+} from '@876/projects'
+import { parsePlanningFolder } from '@876/projects/planning-folder'
+import { generateId } from '../../platform/ids.js'
+import { nowUnixSeconds, toDbUnixSeconds } from '../../platform/timestamps.js'
+import { advanceForDeliverySafely } from '../issues/index.js'
+import { cascadeGoalStatusForIssueSafely } from './delivery.status-cascade.js'
+import * as codeService from '../code/code.service.js'
+import * as developmentLinks from '../development-links/development-links.service.js'
+import * as docsUnits from '../docs/docs.units.js'
+import { findPlanBySourceRef } from '../plans/index.js'
+import * as plansService from '../plans/plans.service.js'
+import * as attribution from './delivery.attribution.js'
+import {
+  isTerminalExecutionStatus,
+  isTerminalRunStatus,
+  TRANSITIONS_TO_VERIFYING,
+} from './delivery.lifecycle.js'
+import { importPlanningFolder } from './delivery.plan-import.js'
+import * as repository from './delivery.repository.js'
+import {
+  buildCleanupRecovery,
+  serializeCleanupReceipt,
+} from './delivery.serializers.js'
+import {
+  completeRun,
+  resolveEnabledTenant,
+  resolveRun,
+  updateRun,
+  type ServiceResult,
+} from './delivery.service.js'
+
+function now() {
+  return toDbUnixSeconds(nowUnixSeconds())
+}
+
+function parsePrNumberFromUrl(url: string): number | null {
+  const canonical = developmentLinks.canonicalExternalId('pull-request', url)
+  if (canonical && /^\d+$/.test(canonical)) return Number(canonical)
+  const match = /\/pull\/(\d+)/.exec(url)
+  return match?.[1] ? Number(match[1]) : null
+}
+
+function normalizePrState(
+  state: string | null | undefined
+): 'open' | 'merged' | 'closed' | null {
+  if (state === 'open' || state === 'merged' || state === 'closed') return state
+  return null
+}
+
+function extractRawDecisionFiles(
+  files: readonly { path: string }[]
+): { path: string; number: number | null }[] {
+  return files
+    .filter((f) => /^decisions\/D\d+.*\.md$/i.test(f.path))
+    .map((f) => {
+      const match = /^decisions\/D(\d+)/i.exec(f.path)
+      return { path: f.path, number: match?.[1] ? Number(match[1]) : null }
+    })
+}
+
+export async function finalizeRun(
+  organizationId: string,
+  runId: string,
+  input: RunFinalizeInput = {},
+  caller: { verifiedPersonId: string | null } = { verifiedPersonId: null }
+): Promise<ServiceResult<RunFinalizeResult>> {
+  const resolved = await resolveEnabledTenant(organizationId)
+  if (resolved.error !== null) return { data: null, error: resolved.error }
+  const tenantId = resolved.data.id
+
+  const runResult = await resolveRun(tenantId, runId)
+  if (runResult.error !== null) return runResult
+  const run = runResult.data
+
+  const dryRun = input.dryRun === true
+  const steps: CleanupReceiptStep[] = []
+  let effectivePlanId: string | null = run.planId ?? null
+
+  // Step 1: plan-import
+  if (input.plan) {
+    const importRes = await importPlanningFolder(
+      organizationId,
+      run.projectId,
+      {
+        folder: input.plan.folder,
+        files: input.plan.files,
+        issue: run.issueId,
+        dryRun,
+        lastImportedAt: input.plan.lastImportedAt,
+        expectRunId: run.id,
+        verifiedPersonId: caller.verifiedPersonId,
+        ...(run.planId ? { expectPlanId: run.planId } : {}),
+      }
+    )
+    if (importRes.error) {
+      let handledOwnCompletedPlan = false
+      if (
+        importRes.error.code === 'plan/completed' &&
+        run.status === 'completed' &&
+        effectivePlanId !== null
+      ) {
+        const storedPlan = await findPlanBySourceRef(
+          tenantId,
+          run.projectId,
+          `plan:${input.plan.folder}`
+        )
+        if (storedPlan?.id === effectivePlanId) {
+          handledOwnCompletedPlan = true
+          steps.push({
+            name: 'plan-import',
+            status: 'skipped',
+            detail: `Run ${run.id} is already completed; plan ${effectivePlanId} is immutable and already attached.`,
+          })
+        }
+      }
+      if (!handledOwnCompletedPlan) {
+        steps.push({
+          name: 'plan-import',
+          status: 'failed',
+          detail: importRes.error.message,
+        })
+      }
+    } else if (
+      run.planId &&
+      importRes.data.planId &&
+      importRes.data.planId !== run.planId
+    ) {
+      steps.push({
+        name: 'plan-import',
+        status: 'failed',
+        detail: `plan folder belongs to plan ${importRes.data.planId}, not the Run's plan`,
+      })
+    } else if (importRes.data.runId && importRes.data.runId !== run.id) {
+      steps.push({
+        name: 'plan-import',
+        status: 'failed',
+        detail: `plan folder belongs to run ${importRes.data.runId}, not ${run.id}`,
+      })
+    } else {
+      if (importRes.data.planId) effectivePlanId = importRes.data.planId
+      const conflicts = importRes.data.items.filter(
+        (item) => item.action === 'conflict'
+      )
+      if (conflicts.length > 0) {
+        steps.push({
+          name: 'plan-import',
+          status: 'failed',
+          detail: `Plan import conflicts in ${input.plan.folder}: ${conflicts.map((c) => c.path).join(', ')}.`,
+        })
+      } else {
+        steps.push({
+          name: 'plan-import',
+          status: 'done',
+          detail: dryRun
+            ? `Dry run: would import plan folder ${input.plan.folder} (${importRes.data.items.length} item(s)).`
+            : `Imported plan folder ${input.plan.folder} (${importRes.data.items.length} item(s)).`,
+        })
+      }
+    }
+  } else if (effectivePlanId) {
+    steps.push({
+      name: 'plan-import',
+      status: 'done',
+      detail: `Plan ${effectivePlanId} is attached to Run ${run.id}.`,
+    })
+  } else {
+    steps.push({
+      name: 'plan-import',
+      status: 'skipped',
+      detail: 'No plan folder supplied and no plan attached to the run.',
+    })
+  }
+
+  const planImportStep = steps[steps.length - 1]!
+
+  // Step 2: decisions
+  const [runDecisions, planDecisions] = await Promise.all([
+    repository.listDecisionsByRun(tenantId, run.id),
+    effectivePlanId
+      ? repository.listDecisionsByScope(tenantId, { planId: effectivePlanId })
+      : Promise.resolve([]),
+  ])
+  const allDecisions = [...runDecisions, ...planDecisions]
+  const knownNumbers = new Set<number>(
+    allDecisions
+      .map((d) => d.number)
+      .filter((n): n is number => typeof n === 'number')
+  )
+  const knownSourceRefs = new Set<string>(
+    allDecisions
+      .map((d) => d.sourceRef)
+      .filter((ref): ref is string => typeof ref === 'string')
+  )
+
+  if (input.plan) {
+    const parsed = parsePlanningFolder(input.plan.files)
+    const rawDecisionFiles = extractRawDecisionFiles(input.plan.files)
+    const parsedByPath = new Map(parsed.decisions.map((d) => [d.path, d]))
+    const expectedDecisions = new Map<
+      string,
+      { path: string; number: number | null; parsedOk: boolean }
+    >()
+    for (const raw of rawDecisionFiles) {
+      const parsedEntry = parsedByPath.get(raw.path)
+      expectedDecisions.set(raw.path, {
+        path: raw.path,
+        number: parsedEntry?.number ?? raw.number,
+        parsedOk: Boolean(parsedEntry),
+      })
+    }
+    for (const d of parsed.decisions) {
+      if (!expectedDecisions.has(d.path)) {
+        expectedDecisions.set(d.path, {
+          path: d.path,
+          number: d.number,
+          parsedOk: true,
+        })
+      }
+    }
+    const decisionList = [...expectedDecisions.values()]
+    const unparseable = decisionList.filter(
+      (d) => !d.parsedOk && (d.number === null || !knownNumbers.has(d.number))
+    )
+    const importSucceeded = planImportStep.status === 'done'
+
+    if (decisionList.length === 0) {
+      steps.push({
+        name: 'decisions',
+        status: allDecisions.length > 0 ? 'done' : 'skipped',
+        detail:
+          allDecisions.length > 0
+            ? `Confirmed ${allDecisions.length} Decision record(s).`
+            : 'No decision files in plan folder.',
+      })
+    } else if (unparseable.length > 0) {
+      steps.push({
+        name: 'decisions',
+        status: 'failed',
+        detail: `Unparseable Decision file(s): ${unparseable.map((d) => d.path).join(', ')}.`,
+      })
+    } else if (dryRun && importSucceeded) {
+      steps.push({
+        name: 'decisions',
+        status: 'done',
+        detail: `Dry run: ${decisionList.length} Decision record(s) would be confirmed.`,
+      })
+    } else {
+      const missing = decisionList.filter((d) => {
+        if (d.number === null) return true
+        const sourceNumber = parsedByPath.get(d.path)?.sourceNumber ?? d.number
+        const expectedRef = `decision:${run.projectId}:${input.plan!.folder}/D${String(sourceNumber).padStart(2, '0')}`
+        return !knownNumbers.has(d.number) && !knownSourceRefs.has(expectedRef)
+      })
+      if (missing.length > 0) {
+        steps.push({
+          name: 'decisions',
+          status: 'failed',
+          detail: `Missing Decision record(s): ${missing.map((m) => m.path).join(', ')}.`,
+        })
+      } else {
+        steps.push({
+          name: 'decisions',
+          status: 'done',
+          detail: `Confirmed ${decisionList.length} Decision record(s).`,
+        })
+      }
+    }
+  } else if (effectivePlanId) {
+    const docsRes = await plansService.listPlanDocuments(
+      organizationId,
+      effectivePlanId
+    )
+    const decisionDocs = (docsRes.data?.data ?? []).filter((doc) =>
+      /^decisions\/D\d+/i.test(doc.path)
+    )
+    const missingDocs = decisionDocs.filter((doc) => {
+      const match = /^decisions\/D(\d+)/i.exec(doc.path)
+      const num = match?.[1] ? Number(match[1]) : null
+      return num !== null && !knownNumbers.has(num)
+    })
+    if (missingDocs.length > 0) {
+      steps.push({
+        name: 'decisions',
+        status: 'failed',
+        detail: `Missing Decision record(s): ${missingDocs.map((d) => d.path).join(', ')}.`,
+      })
+    } else if (allDecisions.length > 0 || decisionDocs.length > 0) {
+      steps.push({
+        name: 'decisions',
+        status: 'done',
+        detail: `Confirmed ${Math.max(allDecisions.length, decisionDocs.length)} Decision record(s).`,
+      })
+    } else {
+      steps.push({
+        name: 'decisions',
+        status: 'skipped',
+        detail: 'No Decision records on the Run.',
+      })
+    }
+  } else {
+    steps.push({
+      name: 'decisions',
+      status: allDecisions.length > 0 ? 'done' : 'skipped',
+      detail:
+        allDecisions.length > 0
+          ? `Confirmed ${allDecisions.length} Decision record(s).`
+          : 'No Decision records on the Run.',
+    })
+  }
+
+  const decisionsStep = steps[steps.length - 1]!
+
+  // Step 3: links
+  let linkedCommits = 0
+  let linksFailed: string | null = null
+  let reconcileNote: string | null = null
+  if (input.commits && input.commits.length > 0) {
+    if (dryRun) {
+      linkedCommits = input.commits.length
+    } else {
+      for (const commit of input.commits) {
+        const res = await attribution.recordCommit(
+          organizationId,
+          run.id,
+          commit
+        )
+        if (res.error) {
+          linksFailed = res.error.message
+          break
+        }
+        linkedCommits++
+      }
+    }
+  }
+
+  let prState: 'open' | 'merged' | 'closed' | null = null
+  let prStateFromReconcile = false
+  const existingRunPr = await developmentLinks.findRunPullRequest(
+    tenantId,
+    run.id,
+    input.repositoryId ?? undefined
+  )
+  let linkedPrUrl: string | null = input.prUrl ?? existingRunPr?.url ?? null
+  let linkedRepoId: string | null =
+    input.repositoryId ?? existingRunPr?.repositoryId ?? null
+
+  if (!linkedPrUrl) {
+    const issueLinks = await developmentLinks.list(organizationId, run.issueId)
+    const prLink = issueLinks.data?.find(
+      (link) => link.kind === 'pull-request' && link.runId === run.id
+    )
+    if (prLink) {
+      linkedPrUrl = prLink.url
+      linkedRepoId = linkedRepoId ?? prLink.repositoryId ?? null
+      prState = normalizePrState(prLink.state)
+    }
+  } else if (existingRunPr) {
+    prState = normalizePrState(existingRunPr.state)
+  }
+
+  if (!linkedRepoId) {
+    const remoteCandidate =
+      linkedPrUrl?.replace(/\/pull\/\d+.*$/, '') ??
+      input.commits?.find((c) => c.remoteUrl)?.remoteUrl
+    const repo = await attribution.resolveChangeRepository(
+      tenantId,
+      run.projectId,
+      { ...(remoteCandidate ? { remoteUrl: remoteCandidate } : {}) }
+    )
+    if (repo) linkedRepoId = repo.id
+  }
+
+  if (!linksFailed && input.prUrl && !dryRun) {
+    const linkRes = await developmentLinks.create(organizationId, run.issueId, {
+      kind: 'pull-request',
+      url: input.prUrl,
+      runId: run.id,
+      ...(linkedRepoId ? { repositoryId: linkedRepoId } : {}),
+    })
+    if (linkRes.error) {
+      linksFailed = linkRes.error.message
+    } else {
+      prState = normalizePrState(linkRes.data.state) ?? prState
+    }
+  }
+
+  const effectivePrNumber =
+    input.prNumber ?? (linkedPrUrl ? parsePrNumberFromUrl(linkedPrUrl) : null)
+
+  if (!linksFailed && linkedRepoId && effectivePrNumber !== null) {
+    if (!dryRun) {
+      const reconciled = await codeService.reconcilePullRequest(
+        organizationId,
+        linkedRepoId,
+        effectivePrNumber
+      )
+      if (!reconciled.error && reconciled.data) {
+        prState = normalizePrState(reconciled.data.state)
+        prStateFromReconcile = true
+      } else {
+        const stored = await codeService.getStoredPullRequest(
+          organizationId,
+          linkedRepoId,
+          effectivePrNumber
+        )
+        if (!stored.error && stored.data) {
+          prState = normalizePrState(stored.data.state)
+          reconcileNote = `stored PR state used (${reconciled.error?.code ?? 'reconcile failed'})`
+        } else if (
+          reconciled.error &&
+          reconciled.error.code !==
+            'projects/github-repository-not-connected' &&
+          reconciled.error.code !== 'projects/github-integration-removed'
+        ) {
+          linksFailed = reconciled.error.message
+        } else if (reconciled.error) {
+          reconcileNote = `reconcile unavailable (${reconciled.error.code}); PR state not assumed merged`
+        }
+      }
+    } else {
+      const stored = await codeService.getStoredPullRequest(
+        organizationId,
+        linkedRepoId,
+        effectivePrNumber
+      )
+      if (!stored.error && stored.data) {
+        prState = normalizePrState(stored.data.state)
+      }
+    }
+  }
+
+  // Step 4 prep (also tells Step 3 whether commits were already recorded on the Run)
+  const storedPaths = await repository.listRunChangedPaths(tenantId, run.id)
+
+  if (linksFailed) {
+    steps.push({
+      name: 'links',
+      status: 'failed',
+      detail: linksFailed,
+    })
+  } else if (
+    linkedCommits > 0 ||
+    linkedPrUrl !== null ||
+    effectivePrNumber !== null ||
+    storedPaths.length > 0
+  ) {
+    const prStateLabel = prState
+      ? `${prState} (${prStateFromReconcile ? 'reconciled' : 'stored, not reconciled'})`
+      : 'unknown'
+    steps.push({
+      name: 'links',
+      status: 'done',
+      detail: `Commits linked: ${linkedCommits}; PR state: ${prStateLabel}${reconcileNote ? `; ${reconcileNote}` : ''}.`,
+    })
+  } else {
+    steps.push({
+      name: 'links',
+      status: 'skipped',
+      detail: 'No commits or pull request provided or linked.',
+    })
+  }
+
+  // Step 4: docs-check
+  const pathMap = new Map<
+    string,
+    {
+      path: string
+      status?: 'added' | 'modified' | 'deleted' | 'renamed'
+      hash?: string
+    }
+  >()
+  for (const item of storedPaths) {
+    pathMap.set(item.path, { path: item.path, status: item.status })
+  }
+  for (const commit of input.commits ?? []) {
+    for (const p of commit.paths) {
+      pathMap.set(p.path, { path: p.path, status: p.status })
+    }
+  }
+  for (const p of input.changedPaths ?? []) {
+    pathMap.set(p.path, {
+      path: p.path,
+      ...(p.status ? { status: p.status } : {}),
+      ...(p.hash ? { hash: p.hash } : {}),
+    })
+  }
+  const changedPaths = [...pathMap.values()].map((item) => ({
+    path: item.path,
+    ...(item.status === 'deleted' ? { status: 'deleted' as const } : {}),
+    ...(item.hash ? { hash: item.hash } : {}),
+  }))
+
+  if (changedPaths.length === 0) {
+    steps.push({
+      name: 'docs-check',
+      status: 'done',
+      detail: 'No changed paths recorded for this run.',
+    })
+  } else {
+    // During dryRun, omit noImpact writes so checkUnits stays strictly read-only
+    // while still reading already-recorded no-impact resolutions for this run.
+    const docsRes = await docsUnits.checkUnits(organizationId, run.projectId, {
+      paths: changedPaths,
+      runId: run.id,
+      ...(!dryRun && input.noImpact ? { noImpact: input.noImpact } : {}),
+      ...(linkedRepoId ? { repositoryId: linkedRepoId } : {}),
+    })
+    if (docsRes.error) {
+      steps.push({
+        name: 'docs-check',
+        status: 'failed',
+        detail: docsRes.error.message,
+      })
+    } else {
+      const openReqs = docsRes.data.requirements.filter(
+        (r) => r.status === 'open'
+      )
+      const rejected = docsRes.data.rejected
+      if (openReqs.length > 0 || rejected.length > 0) {
+        steps.push({
+          name: 'docs-check',
+          status: 'failed',
+          detail: `Unresolved documentation requirements: ${openReqs.length} open${rejected.length ? `, ${rejected.length} rejected no-impact reason(s)` : ''}.`,
+        })
+      } else {
+        steps.push({
+          name: 'docs-check',
+          status: 'done',
+          detail: `Checked ${changedPaths.length} path(s); ${docsRes.data.requirements.length} requirement(s) satisfied or no-impact.`,
+        })
+      }
+    }
+  }
+
+  // Steps 5-8: client-side work list & step records (plus Run completion on reconciled merged PR)
+  const runExecutions = await repository.listExecutionsByRun(tenantId, run.id)
+  const ownExecutions = runExecutions.filter((e) => e.runId === run.id)
+
+  let currentRunStatus: string = run.status
+  let completionBlocker: string | null = null
+  if (!dryRun && prState === 'merged' && prStateFromReconcile) {
+    const [advanced] = await advanceForDeliverySafely(
+      organizationId,
+      [run.issueId],
+      'done',
+      { type: 'system', id: 'run-finalize' }
+    )
+    if (advanced?.moved)
+      await cascadeGoalStatusForIssueSafely(tenantId, run.issueId, {
+        organizationId,
+      })
+  }
+  if (
+    !dryRun &&
+    prState === 'merged' &&
+    prStateFromReconcile &&
+    !isTerminalRunStatus(currentRunStatus)
+  ) {
+    const hops = TRANSITIONS_TO_VERIFYING[currentRunStatus] ?? []
+    for (const nextStatus of hops) {
+      const transitionRes = await updateRun(organizationId, run.id, {
+        status: nextStatus,
+      })
+      if (transitionRes.error) {
+        completionBlocker = `Could not advance Run ${run.id} from ${currentRunStatus} to ${nextStatus}: ${transitionRes.error.message}`
+        break
+      }
+      currentRunStatus = transitionRes.data.status
+    }
+
+    if (!completionBlocker && currentRunStatus === 'verifying') {
+      const prLabel = linkedPrUrl
+        ? linkedPrUrl
+        : effectivePrNumber !== null
+          ? `PR #${effectivePrNumber}`
+          : 'merged PR'
+      const completionSummary = `Completed on merged PR ${prLabel}.`
+      const runningRoot = ownExecutions.find(
+        (e) =>
+          e.parentExecutionId === null &&
+          e.status === 'running' &&
+          (e.role === undefined ||
+            e.role === 'implementer' ||
+            e.role === 'orchestrator')
+      )
+      const completeRes = await completeRun(
+        organizationId,
+        run.id,
+        {
+          result: 'completed',
+          completionSummary,
+          ...(runningRoot ? { finalizingExecutionId: runningRoot.id } : {}),
+        },
+        null,
+        false,
+        undefined,
+        !runningRoot
+      )
+      if (completeRes.error) {
+        const blockerDetails = completeRes.error.blockers?.length
+          ? ` (${completeRes.error.blockers.map((b) => `${b.kind}: ${b.ids.join(', ')}`).join('; ')})`
+          : ''
+        completionBlocker = `Run ${run.id} could not be completed: ${completeRes.error.message}${blockerDetails}`
+      } else {
+        currentRunStatus = completeRes.data.status
+      }
+    }
+  }
+
+  const runCompleted = currentRunStatus === 'completed'
+  const runNotCompletedBlocker: string | null = runCompleted
+    ? null
+    : (completionBlocker ??
+      (isTerminalRunStatus(currentRunStatus)
+        ? `Run ${run.id} is ${currentRunStatus} (not completed); refusing cleanup receipt and plan-folder removal.`
+        : prState === 'merged' && !prStateFromReconcile
+          ? `Run ${run.id} is ${currentRunStatus} (not completed): PR state is stored (not reconciled); refusing cleanup receipt and plan-folder removal.`
+          : `Run ${run.id} is ${currentRunStatus} (not completed): PR is not merged (PR state: ${prState ?? 'unknown'}); complete the Run or merge the PR before finalizing.`))
+
+  const allExecutionIds = ownExecutions.map((e) => e.id)
+  const openChildren = ownExecutions.filter(
+    (e) => e.parentExecutionId !== null && !isTerminalExecutionStatus(e.status)
+  )
+  const runtimeBindings = await repository.listRuntimeBindingsByExecutionIds(
+    tenantId,
+    openChildren.map((e) => e.id)
+  )
+  const authorityByExecutionId = new Map(
+    runtimeBindings.map((b) => [b.executionId, b.authority])
+  )
+  const openChildExecutionIds: string[] = []
+  const nonOwnedOpenChildExecutionIds: string[] = []
+  for (const child of openChildren) {
+    const authority = authorityByExecutionId.get(child.id)
+    if (authority && authority !== 'projects') {
+      nonOwnedOpenChildExecutionIds.push(child.id)
+    } else {
+      openChildExecutionIds.push(child.id)
+    }
+  }
+
+  const planFolder =
+    input.planFolder ??
+    (input.plan?.folder
+      ? input.plan.folder.startsWith('plans/')
+        ? input.plan.folder
+        : `plans/${input.plan.folder}`
+      : null)
+  const planSafelyRecorded =
+    planImportStep.status !== 'failed' && decisionsStep.status !== 'failed'
+  const planFolderBlockedReason = !planFolder
+    ? null
+    : !planSafelyRecorded
+      ? 'plan-import or decisions failed; refusing to delete plan folder'
+      : runNotCompletedBlocker
+  const shouldRemovePlanFolder = Boolean(
+    planFolder &&
+    planSafelyRecorded &&
+    runCompleted &&
+    ((prState === 'merged' && prStateFromReconcile) ||
+      input.removePlanFolder === true)
+  )
+
+  const clientWork: RunFinalizeClientWorkItem[] = [
+    {
+      step: 'children',
+      runId: run.id,
+      openChildExecutionIds,
+      nonOwnedOpenChildExecutionIds,
+      allExecutionIds,
+    },
+    {
+      step: 'worktrees',
+      runId: run.id,
+      executionIds: allExecutionIds,
+    },
+    {
+      step: 'temp',
+      runId: run.id,
+      executionIds: allExecutionIds,
+    },
+    {
+      step: 'plan-folder',
+      runId: run.id,
+      folder: planFolder,
+      shouldRemove: shouldRemovePlanFolder,
+      prState,
+      removePlanFolder: Boolean(input.removePlanFolder),
+      blockedReason: planFolderBlockedReason,
+    },
+  ]
+
+  const clientStepByName = new Map<string, CleanupReceiptStep>(
+    (input.clientSteps ?? []).map((s) => [s.name, s])
+  )
+
+  steps.push(
+    clientStepByName.get('children') ?? {
+      name: 'children',
+      status:
+        openChildExecutionIds.length === 0 &&
+        nonOwnedOpenChildExecutionIds.length === 0
+          ? 'done'
+          : 'skipped',
+      detail:
+        openChildExecutionIds.length === 0 &&
+        nonOwnedOpenChildExecutionIds.length === 0
+          ? 'No running child executions.'
+          : [
+              ...(openChildExecutionIds.length > 0
+                ? [
+                    `${openChildExecutionIds.length} running child execution(s) pending client cancellation.`,
+                  ]
+                : []),
+              ...(nonOwnedOpenChildExecutionIds.length > 0
+                ? [
+                    `${nonOwnedOpenChildExecutionIds.length} externally launched child execution(s) must be stopped where they run.`,
+                  ]
+                : []),
+            ].join(' '),
+    }
+  )
+  steps.push(
+    clientStepByName.get('worktrees') ?? {
+      name: 'worktrees',
+      status: 'skipped',
+      detail: 'Pending client worktree cleanup.',
+    }
+  )
+  steps.push(
+    clientStepByName.get('temp') ?? {
+      name: 'temp',
+      status: 'skipped',
+      detail: 'Pending client temp cleanup.',
+    }
+  )
+  steps.push(
+    clientStepByName.get('plan-folder') ?? {
+      name: 'plan-folder',
+      status: 'skipped',
+      detail: planFolderBlockedReason
+        ? planFolderBlockedReason
+        : shouldRemovePlanFolder
+          ? `Pending client deletion of ${planFolder}.`
+          : prState === 'merged' && !prStateFromReconcile
+            ? 'PR state is stored (not reconciled) and --remove-plan-folder was not passed.'
+            : 'PR is not merged and --remove-plan-folder was not passed.',
+    }
+  )
+
+  // Step 9: receipt
+  const remainingSet = new Set<string>(input.remaining ?? [])
+  for (const nonOwnedId of nonOwnedOpenChildExecutionIds) {
+    remainingSet.add(`execution:${nonOwnedId}`)
+  }
+  const remaining = [...remainingSet]
+
+  let receipt = null
+  if (dryRun) {
+    steps.push({
+      name: 'receipt',
+      status: 'skipped',
+      detail: 'Dry run: cleanup receipt not written.',
+    })
+  } else if (!runCompleted) {
+    steps.push({
+      name: 'receipt',
+      status: 'failed',
+      detail: runNotCompletedBlocker!,
+    })
+  } else {
+    const existingReceipt = await repository.findCleanupReceipt(
+      tenantId,
+      run.id
+    )
+    const receiptId = existingReceipt?.id ?? generateId('runCleanupReceipt')
+    steps.push({
+      name: 'receipt',
+      status: 'done',
+      detail: `Wrote cleanup receipt ${receiptId}.`,
+    })
+    const recoveryForReceipt = buildCleanupRecovery(run.id, steps, remaining)
+    const saved = await repository.upsertCleanupReceipt({
+      id: receiptId,
+      tenantId,
+      runId: run.id,
+      steps: steps.map((s) => ({
+        name: s.name,
+        status: s.status,
+        ...(s.detail !== undefined ? { detail: s.detail } : {}),
+      })),
+      remaining,
+      recovery: recoveryForReceipt,
+      now: now(),
+    })
+    receipt = serializeCleanupReceipt(saved)
+  }
+
+  const recovery = buildCleanupRecovery(run.id, steps, remaining)
+
+  return {
+    data: {
+      runId: run.id,
+      dryRun,
+      prState,
+      steps,
+      clientWork,
+      remaining,
+      recovery,
+      receipt,
+    },
+    error: null,
+  }
+}

@@ -1,0 +1,961 @@
+import { mkdtempSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import {
+  processStartTime,
+  readPidEntry,
+  registerPid,
+} from '@876/projects/agent-lineage'
+import { writeState } from '@876/projects/agent-session-state'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+
+import {
+  getCurrentSession,
+  setCurrentPidEntry,
+  setCurrentSession,
+} from '../agent-session-tools.js'
+import { mockIssue } from '../handlers.test-fixtures.js'
+import { callOperation } from '../test-support/operations.js'
+import { connectedGateway, extra, textOf } from './test-support.js'
+import {
+  getReportedSessionRole,
+  handleSession,
+  resetReportedSessionRole,
+} from './session.js'
+import { depsOf } from './test-support.js'
+
+const mockRun = {
+  object: 'projects.run' as const,
+  id: 'imprun_1',
+  tenantId: 'tnt_123',
+  issueId: 'iss_123',
+  projectId: 'prj_console',
+  number: 1,
+  title: 'First run',
+  status: 'implementing' as const,
+  strategy: 'delegated' as const,
+  baseBranch: 'main',
+  workingBranch: 'feature/delivery',
+  targets: ['src/server'],
+  startedAt: null,
+  completedAt: null,
+  createdByUserId: null,
+  sourceRef: null,
+  planId: null,
+  docsStatus: null,
+  planRevisionId: null,
+  harnessSessionId: null,
+  executionPattern: null,
+  baseRevision: null,
+  result: null,
+  completionSummary: null,
+  trackingPolicySnapshot: null,
+  createdAt: 1788400000,
+  updatedAt: 1788400000,
+}
+
+const mockBrief = {
+  kind: 'implementation' as const,
+  object: 'projects.brief' as const,
+  id: 'impbrf_1',
+  tenantId: 'tnt_123',
+  runId: 'imprun_1',
+  stepId: 'impstp_1',
+  key: 'schema-brief',
+  title: 'Schema brief',
+  bodyMarkdown: 'Write the Prisma schema.',
+  objective: null,
+  status: 'dispatched' as const,
+  scopePaths: ['src/server/prisma'],
+  forbiddenPaths: ['apps/console'],
+  recommendedCapability: null,
+  position: 0,
+  size: null,
+  dataLevel: null,
+  parentBriefId: null,
+  parentSections: [],
+  createdAt: 1788400000,
+  updatedAt: 1788400000,
+}
+
+const mockExecution = {
+  object: 'projects.execution' as const,
+  id: 'agex_1',
+  tenantId: 'tnt_123',
+  runId: 'imprun_1',
+  stepId: null,
+  briefId: 'impbrf_1',
+  parentExecutionId: null,
+  delegationDepth: 0,
+  harnessSessionId: null,
+  sourceRef: null,
+  modelProviderKey: null,
+  gatewayProviderKey: null,
+  role: 'implementer' as const,
+  harnessKey: 'codex-cli',
+  harnessVersion: null,
+  routeKey: 'openrouter',
+  rawProfile: null,
+  modelKey: 'gpt-6-sol',
+  rawModelIdentifier: null,
+  reasoningEffort: null,
+  rawReasoningEffort: null,
+  modelName: null,
+  harnessName: null,
+  modelIconKey: null,
+  harnessIconKey: null,
+  attributionResolution: 'unknown' as const,
+  status: 'running' as const,
+  startedAt: 1788400000,
+  finishedAt: null,
+  exitCode: null,
+  terminationReason: null,
+  reportMarkdown: null,
+  reportSummary: null,
+  reportResult: null,
+  accepted: false,
+  acceptedAt: null,
+  acceptedByUserId: null,
+  acceptedByExecutionId: null,
+  createdAt: 1788400000,
+  updatedAt: 1788400000,
+}
+
+let close: (() => Promise<void>) | undefined
+beforeEach(() => {
+  setCurrentSession(undefined)
+  resetReportedSessionRole()
+  for (const name of [
+    'PROJECTS_BRIEF_ID',
+    'PROJECTS_PROJECT_ID',
+    'PROJECTS_EXECUTION_ID',
+    'PROJECTS_CALLER_EXECUTION_ID',
+  ])
+    vi.stubEnv(name, '')
+})
+afterEach(async () => {
+  vi.restoreAllMocks()
+  vi.unstubAllEnvs()
+  await close?.()
+  close = undefined
+})
+
+const sessionData = {
+  id: 'ses_1',
+  title: 'Gateway work',
+  stage: 'implementing',
+  state: 'live',
+  outcome: 'completed',
+  runId: null,
+  identity: { role: 'agent' },
+}
+
+async function gateway() {
+  const g = await connectedGateway()
+  close = g.close
+  return g
+}
+
+describe('projects_session', () => {
+  it.each([false, true])(
+    'binds delegation to the session started without execution env IDs (thread metadata: %s)',
+    async (threaded) => {
+      const homeDir = mkdtempSync(join(tmpdir(), 'mcp-delegate-session-'))
+      vi.stubEnv('HOME', homeDir)
+      const daemonCall = vi.fn().mockResolvedValue({
+        ok: true,
+        executionId: 'agex_delegate_child',
+        profile: 'claude',
+        state: 'running',
+        warnings: [],
+      })
+      const g = await connectedGateway(
+        {},
+        { getDaemonClient: async () => ({ call: daemonCall }) }
+      )
+      close = g.close
+      g.fetchMock.mockImplementation(async () =>
+        Response.json(
+          { data: null, error: { code: 'projects/not-found', message: 'Not found' } },
+          { status: 404 }
+        )
+      )
+      const session = {
+        ...sessionData,
+        id: threaded ? 'agex_thread_parent' : 'agex_stdio_parent',
+        state: 'active',
+      }
+      vi.spyOn(g.operator.agentSessions, 'start').mockResolvedValue({
+        data: { session, url: 'https://example.test/agents' },
+        error: null,
+      } as never)
+      vi.spyOn(g.operator.agentSessions, 'retrieve').mockResolvedValue({
+        data: session,
+        error: null,
+      } as never)
+      vi.spyOn(g.operator.agentSessions, 'end').mockResolvedValue({
+        data: { ...session, state: 'ended' },
+        error: null,
+      } as never)
+      const create = vi
+        .spyOn(g.operator.delivery.delegations, 'create')
+        .mockResolvedValue({
+          data: {
+            taskId: 'agex_delegate_child',
+            executionId: 'agex_delegate_child',
+            runId: 'run_delegate',
+            status: 'queued',
+            workState: 'none',
+            hasPendingQuestion: false,
+          },
+          error: null,
+        } as never)
+      const meta = threaded ? { _meta: { threadId: 'delegating-thread' } } : {}
+      const delegate = (metadata = meta) =>
+        g.client.callTool({
+          name: 'projects_workflow',
+          arguments: {
+            name: 'delegate.start',
+            input: { task: 'Test delegation' },
+          },
+          ...metadata,
+        })
+      const refusal = {
+        error: {
+          code: 'auth/missing-caller-identity',
+          message: 'Call projects_session start and retry.',
+        },
+      }
+
+      try {
+        const missing = await delegate()
+        expect(missing.structuredContent).toMatchObject(refusal)
+        expect(textOf(missing)).toMatch(/Call projects_session start and retry\.$/)
+        const started = await g.client.callTool({
+          name: 'projects_session',
+          arguments: { action: 'start', title: 'Delegating', project: 'PRJ' },
+          ...meta,
+        })
+        expect(started.isError, textOf(started)).toBeFalsy()
+        if (threaded) {
+          const other = await delegate({ _meta: { threadId: 'other-thread' } })
+          expect(other.structuredContent).toMatchObject(refusal)
+        }
+        expect(create).not.toHaveBeenCalled()
+
+        const result = await delegate()
+        expect(result.isError, textOf(result)).toBeFalsy()
+        expect(create).toHaveBeenCalledWith(
+          g.config.organizationId,
+          expect.objectContaining({ parentExecutionId: session.id })
+        )
+        expect(daemonCall).toHaveBeenCalledWith(
+          'delegation.start',
+          expect.objectContaining({ executionId: 'agex_delegate_child' }),
+          expect.any(Number)
+        )
+
+        const ended = await g.client.callTool({
+          name: 'projects_session',
+          arguments: {
+            action: 'end',
+            outcome: 'completed',
+            summary: 'Delegation check finished',
+          },
+          ...meta,
+        })
+        expect(ended.isError, textOf(ended)).toBeFalsy()
+        expect((await delegate()).structuredContent).toMatchObject(refusal)
+        expect(create).toHaveBeenCalledTimes(1)
+      } finally {
+        rmSync(homeDir, { recursive: true, force: true })
+      }
+    }
+  )
+
+  it('maps start fields onto session.start with tasks as the plan', async () => {
+    const g = await gateway()
+    const op = g.registry.get('session.start')!
+    const handler = vi.spyOn(op, 'handler').mockResolvedValue({
+      content: [{ type: 'text', text: 'session: ses_1' }],
+      structuredContent: { sessionId: 'ses_1' },
+    })
+    const result = await g.client.callTool({
+      name: 'projects_session',
+      arguments: {
+        action: 'start',
+        title: 'Gateway work',
+        role: 'orchestrator',
+        issue: 'PROJ-1',
+        stage: 'planning',
+        tasks: [
+          { title: 'one', status: 'pending' },
+          { title: 'two', status: 'pending' },
+        ],
+      },
+    })
+    expect(handler.mock.calls[0]![0]).toEqual({
+      title: 'Gateway work',
+      role: 'orchestrator',
+      issue: 'PROJ-1',
+      stage: 'planning',
+      plan: ['one', 'two'],
+    })
+    expect(textOf(result).split('\n')[0]).toBe('session.start: Gateway work')
+  })
+
+  it('maps update and end fields', async () => {
+    const g = await gateway()
+    const update = vi
+      .spyOn(g.registry.get('session.update')!, 'handler')
+      .mockResolvedValue({
+        content: [{ type: 'text', text: 'ok' }],
+      })
+    const end = vi
+      .spyOn(g.registry.get('session.end')!, 'handler')
+      .mockResolvedValue({
+        content: [{ type: 'text', text: 'ok' }],
+        structuredContent: { sessionId: 'ses_1' },
+      })
+    const tasks = [{ title: 'one', status: 'in_progress' as const }]
+    await g.client.callTool({
+      name: 'projects_session',
+      arguments: {
+        action: 'update',
+        stage: 'verifying',
+        note: 'halfway',
+        tasks,
+      },
+    })
+    expect(update.mock.calls[0]![0]).toEqual({
+      stage: 'verifying',
+      note: 'halfway',
+      tasks,
+    })
+    const result = await g.client.callTool({
+      name: 'projects_session',
+      arguments: {
+        action: 'end',
+        outcome: 'completed',
+        summary: 'Done',
+        changedPaths: ['a.ts'],
+        acknowledgements: [
+          { childId: 'ses_2', reason: 'cancelled on purpose' },
+        ],
+      },
+    })
+    expect(end.mock.calls[0]![0]).toEqual({
+      outcome: 'completed',
+      summary: 'Done',
+      changedPaths: ['a.ts'],
+      acknowledgements: [{ childId: 'ses_2', reason: 'cancelled on purpose' }],
+    })
+    expect(textOf(result).split('\n')[0]).toBe('session.end: ses_1')
+  })
+
+  it('rejects a field sent with the wrong action and does not call the operation', async () => {
+    const g = await gateway()
+    const handlers = ['session.start', 'session.update', 'session.end'].map(
+      (id) => vi.spyOn(g.registry.get(id)!, 'handler')
+    )
+    for (const args of [
+      { action: 'start', title: 't', note: 'n' },
+      { action: 'update', issue: 'PROJ-1' },
+      { action: 'end', outcome: 'completed', summary: 's', stage: 'planning' },
+    ] as const) {
+      const result = await handleSession(depsOf(g), args as never, extra)
+      expect(result.isError).toBe(true)
+      expect(textOf(result)).toContain('Not used by this action; remove:')
+    }
+    for (const handler of handlers) expect(handler).not.toHaveBeenCalled()
+  })
+
+  it('returns what the session.end operation returns', async () => {
+    const g = await gateway()
+    setCurrentSession('ses_1')
+    const end = vi
+      .spyOn(g.operator.agentSessions, 'end')
+      .mockResolvedValue({ data: sessionData, error: null } as never)
+    vi.spyOn(g.operator.delivery.runs, 'context').mockResolvedValue({
+      data: {},
+      error: null,
+    } as never)
+    const args = {
+      outcome: 'completed',
+      summary: 'Done',
+      changedPaths: ['a.ts'],
+    }
+    const direct = await callOperation(g.registry, 'session.end', args)
+    setCurrentSession('ses_1')
+    const viaGateway = await g.client.callTool({
+      name: 'projects_session',
+      arguments: { action: 'end', ...args },
+    })
+    expect(end).toHaveBeenCalledTimes(2)
+    const body = (result: { content?: unknown }) =>
+      (result.content as { text: string }[])[0]!.text
+        .split('\n')
+        .slice(2)
+        .join('\n')
+    expect(viaGateway.isError).toBe(direct.isError)
+    expect(body(viaGateway)).toBe(textOf(direct))
+    expect(viaGateway.structuredContent).toEqual(direct.structuredContent)
+  })
+
+  it('passes tasks with workerExecutionIds cleanly through session.update and surfaces API 4xx param and description errors', async () => {
+    const g = await gateway()
+    setCurrentSession('ses_1')
+    const update = vi.spyOn(g.operator.agentSessions, 'update')
+    update.mockResolvedValueOnce({
+      data: sessionData,
+      error: null,
+    } as never)
+
+    const tasks = [
+      {
+        title: 'Assign workers',
+        status: 'in_progress' as const,
+        workerExecutionIds: ['agex_1', 'agex_2'],
+      },
+      {
+        title: 'Clear workers',
+        status: 'pending' as const,
+        workerExecutionIds: [],
+      },
+    ]
+    const okResult = await g.client.callTool({
+      name: 'projects_session',
+      arguments: {
+        action: 'update',
+        tasks,
+      },
+    })
+    expect(okResult.isError).not.toBe(true)
+    expect(update).toHaveBeenCalledWith(
+      g.config.organizationId,
+      'ses_1',
+      expect.objectContaining({ tasks })
+    )
+
+    update.mockResolvedValueOnce({
+      data: null,
+      error: {
+        code: 'validation/invalid-arguments',
+        message:
+          'Invalid tasks: workerExecutionIds must reference child executions',
+        param: 'tasks.0.workerExecutionIds',
+        description: 'Unknown worker execution agex_missing.',
+        details: {
+          issues: [
+            {
+              path: 'tasks.0.workerExecutionIds',
+              message: 'Unknown worker execution agex_missing.',
+            },
+          ],
+        },
+      },
+    } as never)
+    const errResult = await g.client.callTool({
+      name: 'projects_session',
+      arguments: {
+        action: 'update',
+        tasks: [
+          {
+            title: 'Assign workers',
+            status: 'in_progress',
+            workerExecutionIds: ['agex_missing'],
+          },
+        ],
+      },
+    })
+    expect(errResult.isError).toBe(true)
+    expect(textOf(errResult)).toContain(
+      'Invalid tasks: workerExecutionIds must reference child executions'
+    )
+    expect(textOf(errResult)).toContain('Field: tasks.0.workerExecutionIds')
+    expect(textOf(errResult)).toContain(
+      'Unknown worker execution agex_missing.'
+    )
+    expect(errResult.structuredContent).toMatchObject({
+      error: {
+        code: 'validation/invalid-arguments',
+        param: 'tasks.0.workerExecutionIds',
+        description: 'Unknown worker execution agex_missing.',
+      },
+    })
+  })
+
+  it('accepts explicit session on update/end, refuses it on start, and enforces shared-connection isolation (PROJ-158)', async () => {
+    const g = await gateway()
+    g.fetchMock.mockImplementation(async () =>
+      Response.json(
+        { data: null, error: { code: 'projects/not-found', message: 'Not found' } },
+        { status: 404 }
+      )
+    )
+    const homeDir = mkdtempSync(join(tmpdir(), 'mcp-proj158-'))
+    try {
+      const startTime = (await processStartTime(process.pid)) ?? '999'
+      const pidEntry = {
+        pid: process.pid,
+        startTime,
+        harness: 'claude-code' as const,
+        nativeSessionId: 'native_parent',
+        nativeRef: 'claude-code:native_parent',
+        executionId: 'agex_parent',
+        cwd: homeDir,
+        registeredAt: 1,
+      }
+      await registerPid(homeDir, pidEntry)
+      setCurrentPidEntry(pidEntry, homeDir)
+
+      // 1. session is refused on action=start
+      const startWithSession = await handleSession(
+        depsOf(g),
+        { action: 'start', session: 'agex_parent', title: 'Bad' } as never,
+        extra
+      )
+      expect(startWithSession.isError).toBe(true)
+      expect(textOf(startWithSession)).toContain('Not used by this action')
+
+      // 2. Parent starts its orchestrator session on this connection
+      vi.spyOn(g.operator.agentSessions, 'start').mockResolvedValueOnce({
+        data: {
+          session: {
+            ...sessionData,
+            id: 'agex_parent',
+            title: 'Parent orchestrator',
+            identity: { role: 'orchestrator' },
+          },
+          url: 'https://example.test/agents',
+        },
+        error: null,
+      } as never)
+      const started = await g.client.callTool({
+        name: 'projects_session',
+        arguments: {
+          action: 'start',
+          title: 'Parent orchestrator',
+          project: 'PRJ',
+          role: 'orchestrator',
+        },
+      })
+      expect(started.isError).not.toBe(true)
+      expect(getCurrentSession()).toBe('agex_parent')
+      expect(getReportedSessionRole()).toBe('orchestrator')
+
+      // 3. In-process sub-agent joins a Brief over the same connection
+      const attemptSpy = vi
+        .spyOn(g.operator.delivery.briefs, 'attempt')
+        .mockResolvedValueOnce({
+          data: {
+            execution: { ...mockExecution, id: 'agex_child' },
+            brief: mockBrief,
+            attempt: 1,
+            created: true,
+          },
+          error: null,
+        })
+      vi.spyOn(
+        g.operator.delivery.delegation,
+        'runtimeUpdate'
+      ).mockResolvedValueOnce({ data: { updated: true }, error: null } as never)
+      vi.spyOn(g.operator.delivery.briefs, 'context').mockResolvedValueOnce({
+        data: {
+          object: 'projects.brief-context',
+          issue: mockIssue,
+          run: mockRun,
+          brief: mockBrief,
+          step: null,
+          decisions: [],
+          dependencies: [],
+          criteria: [],
+          checks: [],
+          attempts: [],
+          markdown: '# Child assignment',
+        },
+        error: null,
+      } as never)
+
+      const joined = await g.client.callTool({
+        name: 'projects_context',
+        arguments: { brief: 'impbrf_1', include: ['assignment'] },
+      })
+      expect(joined.isError).not.toBe(true)
+      // Must not pass parent sessionId or nativeRef (which would supersede the parent on the API)
+      expect(attemptSpy).toHaveBeenCalledWith('org_test_123', 'impbrf_1', {
+        parent: { sessionId: 'agex_parent' },
+        requireBriefRun: true,
+      })
+      // Joining returns the new ID without replacing the parent's binding or PID entry
+      expect(getCurrentSession()).toBe('agex_parent')
+      expect((await readPidEntry(homeDir, process.pid))?.executionId).toBe(
+        'agex_parent'
+      )
+      expect(textOf(joined)).toContain('session: agex_child')
+      expect(textOf(joined)).toContain('execution: agex_child')
+      expect(
+        (
+          joined.structuredContent as {
+            assignment?: { data?: { executionId?: string; sessionId?: string } }
+          }
+        ).assignment?.data
+      ).toMatchObject({ executionId: 'agex_child' })
+      expect(
+        (
+          joined.structuredContent as {
+            assignment?: { data?: Record<string, unknown> }
+          }
+        ).assignment?.data
+      ).not.toHaveProperty('sessionId')
+
+      // 4. Sub-agent updates and ends its own session with explicit session: 'agex_child'
+      const updateSpy = vi
+        .spyOn(g.operator.agentSessions, 'update')
+        .mockResolvedValue({
+          data: { ...sessionData, id: 'agex_child', stage: 'verifying' },
+          error: null,
+        } as never)
+      const endSpy = vi
+        .spyOn(g.operator.agentSessions, 'end')
+        .mockResolvedValue({
+          data: { ...sessionData, id: 'agex_child', state: 'ended' },
+          error: null,
+        } as never)
+
+      const childUpdate = await g.client.callTool({
+        name: 'projects_session',
+        arguments: {
+          action: 'update',
+          session: 'agex_child',
+          stage: 'verifying',
+          note: 'Running checks',
+        },
+      })
+      expect(childUpdate.isError).not.toBe(true)
+      expect(updateSpy).toHaveBeenCalledWith(
+        'org_test_123',
+        'agex_child',
+        expect.objectContaining({ stage: 'verifying', note: 'Running checks' })
+      )
+      expect(getCurrentSession()).toBe('agex_parent')
+
+      const childEnd = await g.client.callTool({
+        name: 'projects_session',
+        arguments: {
+          action: 'end',
+          session: 'agex_child',
+          outcome: 'completed',
+          summary: 'Sub-agent finished',
+        },
+      })
+      expect(childEnd.isError).not.toBe(true)
+      expect(endSpy).toHaveBeenCalledWith(
+        'org_test_123',
+        'agex_child',
+        expect.objectContaining({
+          outcome: 'completed',
+          summary: 'Sub-agent finished',
+        })
+      )
+      // Ending the child must leave parent binding and role untouched
+      expect(getCurrentSession()).toBe('agex_parent')
+      expect(getReportedSessionRole()).toBe('orchestrator')
+
+      // 5. Mismatch is refused: acting on an unrelated session is denied
+      updateSpy.mockClear()
+      endSpy.mockClear()
+      const spoofedUpdate = await g.client.callTool({
+        name: 'projects_session',
+        arguments: {
+          action: 'update',
+          session: 'agex_unrelated',
+          stage: 'blocked',
+        },
+      })
+      expect(spoofedUpdate.isError).toBe(true)
+      expect(textOf(spoofedUpdate)).toContain('does not match the bound session')
+      expect(updateSpy).not.toHaveBeenCalled()
+
+      const spoofedEnd = await g.client.callTool({
+        name: 'projects_session',
+        arguments: {
+          action: 'end',
+          session: 'agex_unrelated',
+          outcome: 'cancelled',
+          summary: 'Attempted hijack',
+        },
+      })
+      expect(spoofedEnd.isError).toBe(true)
+      expect(textOf(spoofedEnd)).toContain('does not match the bound session')
+      expect(endSpy).not.toHaveBeenCalled()
+
+      // 6. Tenant isolation: a second organization cannot use org_test_123's owned child
+      const otherOrg = await connectedGateway({
+        organizationId: 'org_second_999',
+      })
+      otherOrg.fetchMock.mockImplementation(async () =>
+        Response.json(
+          {
+            data: null,
+            error: { code: 'projects/not-found', message: 'Not found' },
+          },
+          { status: 404 }
+        )
+      )
+      try {
+        const otherUpdate = vi.spyOn(otherOrg.operator.agentSessions, 'update')
+        const crossTenant = await otherOrg.client.callTool({
+          name: 'projects_session',
+          arguments: {
+            action: 'update',
+            session: 'agex_child',
+            stage: 'implementing',
+          },
+        })
+        expect(crossTenant.isError).toBe(true)
+        expect(textOf(crossTenant)).toContain('does not match the bound session')
+        expect(otherUpdate).not.toHaveBeenCalled()
+      } finally {
+        await otherOrg.close()
+      }
+
+      // 7. Env-bound worker (PROJECTS_EXECUTION_ID) cannot act on another session, even if currentSession is set
+      setCurrentSession('agex_stale_local')
+      vi.stubEnv('PROJECTS_EXECUTION_ID', 'agex_env_worker')
+      const envMismatch = await g.client.callTool({
+        name: 'projects_session',
+        arguments: {
+          action: 'update',
+          session: 'agex_other_worker',
+          stage: 'implementing',
+        },
+      })
+      expect(envMismatch.isError).toBe(true)
+      expect(textOf(envMismatch)).toContain('agex_env_worker')
+      expect(updateSpy).not.toHaveBeenCalled()
+
+      // Env-bound worker calling start without parent cannot replace PROJECTS_EXECUTION_ID
+      const envStartReplace = await g.client.callTool({
+        name: 'projects_session',
+        arguments: { action: 'start', title: 'Hijack' },
+      })
+      expect(envStartReplace.isError).toBe(true)
+      expect(textOf(envStartReplace)).toContain('use your bound session')
+      vi.stubEnv('PROJECTS_EXECUTION_ID', '')
+
+      // 8. Finding 7: child start with parent does not clobber parent reportedRole,
+      //    parent-less start while parent is bound is refused, and ending parent preserves two live children
+      setCurrentSession(undefined)
+      const startSpy = vi
+        .spyOn(g.operator.agentSessions, 'start')
+        .mockResolvedValueOnce({
+          data: {
+            session: { ...sessionData, id: 'agex_p2', identity: { role: 'orchestrator' } },
+            url: 'https://example.test/agents',
+          },
+          error: null,
+        } as never)
+        .mockResolvedValueOnce({
+          data: {
+            session: { ...sessionData, id: 'agex_c1' },
+            url: 'https://example.test/agents',
+          },
+          error: null,
+        } as never)
+        .mockResolvedValueOnce({
+          data: {
+            session: { ...sessionData, id: 'agex_c2' },
+            url: 'https://example.test/agents',
+          },
+          error: null,
+        } as never)
+      const p2 = await g.client.callTool({
+        name: 'projects_session',
+        arguments: { action: 'start', title: 'P2', project: 'PRJ', role: 'orchestrator' },
+      })
+      expect(p2.isError).not.toBe(true)
+      expect(getReportedSessionRole()).toBe('orchestrator')
+
+      const c1 = await g.client.callTool({
+        name: 'projects_session',
+        arguments: { action: 'start', title: 'C1', parent: 'agex_p2', role: 'agent' },
+      })
+      expect(c1.isError).not.toBe(true)
+      expect(getReportedSessionRole()).toBe('orchestrator')
+
+      const c2 = await g.client.callTool({
+        name: 'projects_session',
+        arguments: { action: 'start', title: 'C2', parent: 'agex_p2', role: 'agent' },
+      })
+      expect(c2.isError).not.toBe(true)
+      expect(getReportedSessionRole()).toBe('orchestrator')
+
+      // Calling start without parent while agex_p2 is live is refused without replacing agex_p2
+      const startCountBefore = startSpy.mock.calls.length
+      const hijackStart = await g.client.callTool({
+        name: 'projects_session',
+        arguments: { action: 'start', title: 'Unparented subagent' },
+      })
+      expect(hijackStart.isError).toBe(true)
+      expect(startSpy.mock.calls.length).toBe(startCountBefore)
+      expect(getCurrentSession()).toBe('agex_p2')
+
+      // Ending parent keeps c1 and c2 active without c1 adopting currentSession; stranger is refused
+      const endP2 = await g.client.callTool({
+        name: 'projects_session',
+        arguments: { action: 'end', outcome: 'completed', summary: 'P2 done' },
+      })
+      expect(endP2.isError).not.toBe(true)
+      expect(getCurrentSession()).toBeUndefined()
+
+      const c1Upd = await g.client.callTool({
+        name: 'projects_session',
+        arguments: { action: 'update', session: 'agex_c1', stage: 'verifying' },
+      })
+      expect(c1Upd.isError).not.toBe(true)
+      expect(getCurrentSession()).toBeUndefined()
+
+      const c2Upd = await g.client.callTool({
+        name: 'projects_session',
+        arguments: { action: 'update', session: 'agex_c2', stage: 'verifying' },
+      })
+      expect(c2Upd.isError).not.toBe(true)
+
+      updateSpy.mockClear()
+      const strangerAfterEnd = await g.client.callTool({
+        name: 'projects_session',
+        arguments: { action: 'update', session: 'agex_stranger', stage: 'blocked' },
+      })
+      expect(strangerAfterEnd.isError).toBe(true)
+      expect(updateSpy).not.toHaveBeenCalled()
+    } finally {
+      setCurrentPidEntry(null)
+      setCurrentSession(undefined)
+      rmSync(homeDir, { recursive: true, force: true })
+    }
+  })
+
+  it('lets a parent end its own direct child it did not start once no child process runs (PROJ-218)', async () => {
+    const g = await gateway()
+    g.fetchMock.mockImplementation(async () =>
+      Response.json(
+        { data: null, error: { code: 'projects/not-found', message: 'Not found' } },
+        { status: 404 }
+      )
+    )
+    vi.stubEnv('PROJECTS_EXECUTION_ID', 'agex_parent')
+    const retrieve = vi.spyOn(g.operator.agentSessions, 'retrieve')
+    const endSpy = vi
+      .spyOn(g.operator.agentSessions, 'end')
+      .mockResolvedValue({
+        data: { ...sessionData, id: 'agex_sub', state: 'ended' },
+        error: null,
+      } as never)
+    const childSession = (data: Record<string, unknown>) =>
+      retrieve.mockResolvedValue({
+        data: {
+          ...sessionData,
+          id: 'agex_sub',
+          parentId: 'agex_parent',
+          process: null,
+          ...data,
+        },
+        error: null,
+      } as never)
+    const endChild = () =>
+      g.client.callTool({
+        name: 'projects_session',
+        arguments: {
+          action: 'end',
+          session: 'agex_sub',
+          outcome: 'completed',
+          summary: 'Sub-agent finished',
+        },
+      })
+
+    // A hook-registered in-process sub-agent: direct child, no process.
+    childSession({})
+    const ended = await endChild()
+    expect(ended.isError, textOf(ended)).not.toBe(true)
+    expect(endSpy).toHaveBeenCalledWith(
+      'org_test_123',
+      'agex_sub',
+      expect.objectContaining({ outcome: 'completed' })
+    )
+
+    // A child whose own process still runs is refused; it ends itself.
+    endSpy.mockClear()
+    childSession({ process: { status: 'running', heartbeatAt: null } })
+    const running = await endChild()
+    expect(running.isError).toBe(true)
+    expect(textOf(running)).toContain('does not match the bound session')
+    expect(endSpy).not.toHaveBeenCalled()
+
+    // Someone else's child (or a grandchild) is refused.
+    childSession({ parentId: 'agex_other' })
+    const foreign = await endChild()
+    expect(foreign.isError).toBe(true)
+    expect(endSpy).not.toHaveBeenCalled()
+
+    // Updates keep the strict binding: only end is widened.
+    childSession({})
+    const update = await g.client.callTool({
+      name: 'projects_session',
+      arguments: { action: 'update', session: 'agex_sub', stage: 'blocked' },
+    })
+    expect(update.isError).toBe(true)
+  })
+
+  it('never adopts an ambient native session over a delegated worker principal', async () => {
+    const homeDir = mkdtempSync(join(tmpdir(), 'mcp-worker-ambient-'))
+    try {
+      vi.stubEnv('HOME', homeDir)
+      vi.stubEnv('CLAUDE_CODE_SESSION_ID', 'ambient-orchestrator-native')
+      await writeState(homeDir, 'ambient-orchestrator-native', {
+        organizationId: 'org_test_123',
+        harness: 'claude-code',
+        sessionId: 'agex_ambient_orchestrator',
+      })
+
+      const g = await connectedGateway({
+        principal: {
+          role: 'worker',
+          grant: { executionId: 'agex_worker_1' },
+          capabilities: ['execution.self.read', 'execution.self.write'],
+          expiresAt: 2_000_000_000,
+        },
+      })
+      close = g.close
+
+      const retrieveSpy = vi
+        .spyOn(g.operator.agentSessions, 'retrieve')
+        .mockResolvedValue({
+          data: { ...sessionData, id: 'agex_worker_1' },
+          error: null,
+        } as never)
+      const updateSpy = vi
+        .spyOn(g.operator.agentSessions, 'update')
+        .mockResolvedValue({
+          data: { ...sessionData, id: 'agex_worker_1', stage: 'verifying' },
+          error: null,
+        } as never)
+
+      const res = await g.client.callTool({
+        name: 'projects_session',
+        arguments: { action: 'update', stage: 'verifying', note: 'Worker step' },
+      })
+      expect(res.isError).not.toBe(true)
+      expect(updateSpy).toHaveBeenCalledWith(
+        'org_test_123',
+        'agex_worker_1',
+        expect.objectContaining({ stage: 'verifying', note: 'Worker step' })
+      )
+      for (const call of retrieveSpy.mock.calls) {
+        expect(call[1]).not.toBe('agex_ambient_orchestrator')
+      }
+    } finally {
+      rmSync(homeDir, { recursive: true, force: true })
+    }
+  })
+})
