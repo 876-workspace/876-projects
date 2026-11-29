@@ -26,6 +26,9 @@
 #      in state T (SIGSTOP) for more than REAP_STOPPED_MINUTES (default 60).
 #   8. Ghost 876 executions (report only): executions shown as connected/running
 #      by `eight76 children --json` for this machine with no live process.
+#   9. /tmp usage over REAP_TMP_PERCENT (default 80): report usage and the top 5
+#      entries with owners; with --kill, remove vitest* folders in REAP_TMP_DIR
+#      untouched for REAP_TMP_STALE_MINUTES (default 60) that no process has open.
 # Every action is logged to /var/log/fleet-reap.log (override via REAP_LOG).
 set -uo pipefail
 
@@ -38,6 +41,9 @@ disk_limit="${REAP_DISK_PERCENT:-85}"
 mem_mb_override="${REAP_MEM_MB:-}"
 swap_limit="${REAP_SWAP_PERCENT:-80}"
 stopped_minutes="${REAP_STOPPED_MINUTES:-60}"
+tmp_dir="${REAP_TMP_DIR:-/tmp}"
+tmp_limit="${REAP_TMP_PERCENT:-80}"
+tmp_stale_minutes="${REAP_TMP_STALE_MINUTES:-60}"
 worktree_root="${REAP_WORKTREE_ROOT:-/root/wt}"
 worktree_root="${worktree_root%/}"
 proc_root="${REAP_PROC_ROOT:-/proc}"
@@ -875,5 +881,54 @@ check_ghost_executions() {
   done
 }
 check_ghost_executions
+
+# ---------------------------------------------------------------------------
+# 9. /tmp usage. /tmp can be a small memory disk (tmpfs) that fills with test
+#    leftovers and kills test runs. Report its usage and the biggest entries;
+#    with --kill, remove stale Vitest transform folders no process has open.
+# ---------------------------------------------------------------------------
+# True when any process in the proc tree has a file or cwd inside $1.
+path_in_use() {
+  local target="${1%/}" link
+  for link in "$proc_root"/[0-9]*/fd/* "$proc_root"/[0-9]*/cwd; do
+    [[ -L "$link" ]] || continue
+    link="$(readlink "$link" 2>/dev/null)" || continue
+    [[ "$link" == "$target" || "$link" == "$target"/* ]] && return 0
+  done
+  return 1
+}
+
+check_tmp_usage() {
+  [[ -n "$df_bin" ]] && command -v "$df_bin" >/dev/null || return 0
+  [[ -d "$tmp_dir" ]] || return 0
+  local used
+  used=$("$df_bin" --output=pcent "$tmp_dir" 2>/dev/null | tail -1 | tr -dc 0-9)
+  [[ -n "$used" ]] || return 0
+  (( used > tmp_limit )) || return 0
+
+  say "WARN ${tmp_dir} at ${used}% (limit ${tmp_limit}%)"
+  local size name owner
+  while read -r size name; do
+    [[ -n "${name:-}" ]] || continue
+    owner="$(stat -c %U "$name" 2>/dev/null || echo unknown)"
+    say "NOTE ${name} uses ${size} KB (owner ${owner})"
+  done < <(du -skx "$tmp_dir"/* "$tmp_dir"/.[!.]* 2>/dev/null | sort -rn | head -5)
+
+  local dir
+  while IFS= read -r dir; do
+    [[ -n "$dir" ]] || continue
+    if path_in_use "$dir"; then
+      say "NOTE ${dir} is open by a process (kept)"
+      continue
+    fi
+    if ((kill_mode)); then
+      say "REMOVE stale Vitest folder ${dir}"
+      rm -rf "$dir"
+    else
+      say "WOULD REMOVE stale Vitest folder ${dir}"
+    fi
+  done < <(find "$tmp_dir" -maxdepth 1 -type d \( -name 'vitest*' -o -name '.vitest*' \) -mmin "+${tmp_stale_minutes}" 2>/dev/null)
+}
+check_tmp_usage
 
 exit 0
