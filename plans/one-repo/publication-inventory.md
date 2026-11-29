@@ -269,3 +269,8 @@ The current graph must not be published (Audit C §1, §4): personal Gmail autho
 3. **`vercel.ts`.** Either ship a generic Vercel template or move the file to the private deployment repository; the file is small but names the hosted project.
 4. **`sdk/src/shared/account/README.md`.** Keep a scrubbed contract note or archive it with the folded hosted surface. It documents a package that does not ship in this repository.
 5. **Contributor docs destination.** `README.md`, `CONTRIBUTING.md` and `SECURITY.md` now describe the repository itself; confirm the public repository URL for `SECURITY.md` and whether a public docs site exists to link instead of internal 876 Projects pages.
+
+## Owner decisions after the export dry run (2026-11-29)
+
+- **Efesto branding (export finding F3): approved, keep as is.** "Efesto application integration" in `apps/api/src/modules/delivery-library/catalog/seed.ts`, `src/features/delivery-library/catalog-view.tsx` and `apps/api/src/modules/delivery-library/__tests__/catalog-api.test.ts` is intended product branding for the parent company, not private information. Export scans treat `efesto` hits as approved.
+- **Seed exception form:** use the literal deletion of lines 6–9 of `20261013060000_project_identity/migration.sql`, keeping blank line 5, as this inventory specifies. The approved checksum pair is original `f5ef93374489d08c1960e52b2ebcf86ba5a2c6bf2912ef2daab2a5c893d2e531`, sanitized `2534dda3ffd905bdfa547feb098ee6fbca0c639d068c05ba75d0920d3557f8f5`.
