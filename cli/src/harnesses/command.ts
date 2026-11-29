@@ -76,6 +76,34 @@ function omitFlagOption(flags: readonly string[], flag: string): string[] {
   return result
 }
 
+function omitEffortOptions(
+  args: readonly string[],
+  profile: HarnessLaunchProfile
+): string[] {
+  const remaining = profile.effortFlags.reduce(
+    (result, flag) => omitFlagOption(result, flag),
+    [...args]
+  )
+  if (profile.configEffortFlags.length === 0) return remaining
+
+  const result: string[] = []
+  for (let index = 0; index < remaining.length; index++) {
+    const arg = remaining[index]!
+    const equals = arg.indexOf('=')
+    const flag = equals < 0 ? arg : arg.slice(0, equals)
+    const value = equals < 0 ? remaining[index + 1] : arg.slice(equals + 1)
+    if (
+      profile.configEffortFlags.includes(flag) &&
+      value && /^\s*model_reasoning_effort\s*=/.test(value)
+    ) {
+      if (equals < 0) index++
+      continue
+    }
+    result.push(arg)
+  }
+  return result
+}
+
 /** Build a headless command without silently dropping requested settings. */
 export function buildDelegatedHarnessCommand(
   spec: DelegationSpec,
@@ -115,7 +143,10 @@ export function buildDelegatedHarnessCommand(
         `${spec.harness} does not support effort selection`
       )
   }
-  const extraArgs = commandOptions?.args
+  const extraArgs =
+    spec.effort && commandOptions?.args
+      ? omitEffortOptions(commandOptions.args, profile)
+      : commandOptions?.args
   if (spec.access === 'trusted') {
     const trustedFlag = TRUSTED_ACCESS_FLAGS[spec.harness]
     if (!trustedFlag) {

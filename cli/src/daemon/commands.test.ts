@@ -155,6 +155,29 @@ describe('daemon commands', () => {
     await commandWait(host(), out, ['agex_slow', '--timeout', '5000'])
   })
 
+  it('waits for a locally running worker even if the API says its session ended', async () => {
+    const executionId = 'agex_reported_early'
+    await launch(executionId, ['sleep', '30'])
+    const session: DaemonApi['session'] = async () => ({
+      id: executionId,
+      parentId: 'agex_p',
+      state: 'ended',
+      endedAt: '2026-11-28T04:00:00Z',
+      processStatus: 'running',
+      outcome: 'completed',
+      endReason: null,
+      report: { id: 'rep_early' },
+    }) as Awaited<ReturnType<DaemonApi['session']>>
+
+    const code = await commandWait(host(), out, [executionId, '--timeout', '0'], {
+      api: { ...api, session },
+    })
+
+    expect(code).toBe(2)
+    expect(lines).toEqual(['timeout after 0s; children still running: 1'])
+    await commandCancel(host(), out, [executionId])
+  })
+
   it('keeps waiting through failed events.next calls and still honours --timeout', async () => {
     let calls = 0
     const client = {

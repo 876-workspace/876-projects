@@ -80,7 +80,7 @@ export async function buildNativeWorkerCommand(
       briefId: input.brief.id,
       harness: spec.harness,
       model: spec.model,
-      effort: spec.effort,
+      effort: input.target?.effort ?? ('effort' in spec ? spec.effort : undefined),
       access: headlessAccessFor(
         spec.harness,
         'access' in spec ? spec.access : undefined

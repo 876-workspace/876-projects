@@ -589,17 +589,33 @@ export async function commandWait(
         daemonError = true
         return null
       })
-    const found =
-      event ??
-      (await apiTerminal(
-        api,
-        executionId ?? null,
-        parentId,
-        executionId ? undefined : baselineApiTerminal
-      ))
-    if (found) {
-      await print(found)
+    if (event) {
+      await print(event)
       return 0
+    }
+    const remoteEvent = await apiTerminal(
+      api,
+      executionId ?? null,
+      parentId,
+      executionId ? undefined : baselineApiTerminal
+    )
+    if (remoteEvent) {
+      // A session can end on the server before its local worker exits.
+      const stillTracked =
+        executionId &&
+        (await client
+          .call('status', {}, 1500)
+          .then(({ processes }) =>
+            processes.some(
+              (process) =>
+                process.executionId === executionId && process.phase !== 'finalized'
+            )
+          )
+          .catch(() => false))
+      if (!stillTracked) {
+        await print(remoteEvent)
+        return 0
+      }
     }
     if (daemonError) {
       const waitLeft = timeoutMs - (Date.now() - started)
