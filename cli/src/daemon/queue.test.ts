@@ -8,11 +8,14 @@ import type {
 } from '@876/projects/agent-daemon'
 
 import { Costs } from './costs.js'
-import { ProcScanner, type ProcScanResult } from './proc-scan.js'
+import { ProcScanner, parseSwapMb, type ProcScanResult } from './proc-scan.js'
 import {
+  DEFAULT_HEAVY_IDLE_FLOOR_MB,
   HeavyQueue,
   computeRetryAfterSec,
   decideHeavyAdmission,
+  decideIdleHeavyAdmission,
+  swapExhausted,
   heavyClassRank,
   heavyPriority,
   memoryReserveMb,
@@ -420,6 +423,101 @@ describe('HeavyQueue', () => {
     expect(queue.liveSnapshot().learnedLimits).toEqual([
       'projects:build needs 7.2 GB; this machine has 8.0 GB',
     ])
+    await queue.stop()
+  })
+})
+
+describe('idle heavy queue (PROJ-225)', () => {
+  // Idle agents hold memory just under reserve + cost: 16 GB machine, 1536 MB
+  // reserve, a 1536 MB test job needs 3072 MB, and only 2900 MB is available.
+  const idle: Capacity = {
+    availableMb: 2900,
+    totalMb: 16_384,
+    cores: 8,
+    pressure: 0,
+    swapTotalMb: 4096,
+    swapFreeMb: 3000,
+  }
+
+  it('decides on the idle floor and pressure only, even with swap full', () => {
+    expect(decideHeavyAdmission(idle, 1536, 0).admit).toBe(false)
+    expect(decideIdleHeavyAdmission(idle, DEFAULT_HEAVY_IDLE_FLOOR_MB)).toEqual({
+      admit: true,
+    })
+    expect(
+      decideIdleHeavyAdmission({ ...idle, availableMb: 699 }, 700)
+    ).toMatchObject({ admit: false, reason: expect.stringContaining('700 MB floor') })
+    expect(
+      decideIdleHeavyAdmission({ ...idle, swapFreeMb: 3 }, 700)
+    ).toEqual({ admit: true })
+    expect(
+      decideIdleHeavyAdmission({ ...idle, pressure: 25 }, 700)
+    ).toMatchObject({ admit: false, reason: expect.stringContaining('pressure') })
+    expect(swapExhausted({ ...idle, swapTotalMb: 0, swapFreeMb: 0 })).toBe(false)
+    expect(swapExhausted({ ...idle, swapTotalMb: undefined })).toBe(false)
+    expect(parseSwapMb('SwapTotal:  4194304 kB\nSwapFree:   102400 kB\n')).toEqual({
+      swapTotalMb: 4096,
+      swapFreeMb: 100,
+    })
+    expect(parseSwapMb('MemTotal: 1 kB\n')).toEqual({})
+  })
+
+  it('admits the oldest queued job when nothing heavy runs instead of deadlocking', async () => {
+    const { queue, setCapacity } = setup()
+    setCapacity(idle)
+    const first = await queue.enqueue(request({ key: 'first' }))
+    const second = await queue.enqueue(request({ key: 'second' }))
+    expect(first.state).toBe('admitted')
+    // The relaxed rule only applies while nothing heavy runs.
+    expect(queue.status(second.id)).toMatchObject({
+      state: 'queued',
+      reason: expect.stringContaining('MB required'),
+    })
+    await queue.finish(first.id)
+    expect(queue.status(second.id).state).toBe('admitted')
+    await queue.stop()
+  })
+
+  it('admits the oldest of several jobs that queued while the machine was under the floor', async () => {
+    const { queue, setCapacity } = setup()
+    setCapacity({ ...idle, availableMb: 500 })
+    const jobs = [
+      await queue.enqueue(request({ key: 'a' })),
+      await queue.enqueue(request({ key: 'b' })),
+      await queue.enqueue(request({ key: 'c' })),
+    ]
+    expect(queue.status(jobs[0]!.id)).toMatchObject({
+      state: 'queued',
+      reason: expect.stringContaining('700 MB floor'),
+    })
+    setCapacity(idle)
+    await queue.tick()
+    expect(jobs.map((job) => queue.status(job.id).state)).toEqual([
+      'admitted',
+      'queued',
+      'queued',
+    ])
+    await queue.stop()
+  })
+
+  it('reads the floor from the machine and admits with swap full', async () => {
+    const { queue, setCapacity } = setup({ idleFloorMb: async () => 3000 })
+    setCapacity(idle)
+    const job = await queue.enqueue(request())
+    expect(queue.status(job.id)).toMatchObject({
+      state: 'queued',
+      reason: expect.stringContaining('3000 MB floor'),
+    })
+    setCapacity({ ...idle, availableMb: 3010, swapFreeMb: 3 })
+    await queue.tick()
+    expect(queue.status(job.id).state).toBe('admitted')
+    await queue.stop()
+  })
+
+  it('reports an idle machine as free in heavy.check', async () => {
+    const { queue, setCapacity } = setup()
+    setCapacity(idle)
+    expect((await queue.check({ jobClass: 'test' })).busy).toBe(false)
     await queue.stop()
   })
 })

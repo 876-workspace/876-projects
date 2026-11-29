@@ -15,6 +15,12 @@ export interface SessionState {
   /** Child 876 sessions keyed by the harness subagent id. */
   children?: Record<string, string>
   /**
+   * The Agent tool call that launched each bound child: tool_use_id to the
+   * harness subagent id, so a failed hand-back (which names only the tool
+   * call) still ends the right child.
+   */
+  childToolUses?: Record<string, string>
+  /**
    * Set while this session delegates (delegate intent, `delegate` tool or a
    * child attaching): hooks fetch notices only until `until` (ms).
    */

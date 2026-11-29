@@ -1,0 +1,1 @@
+/root/.local/bin/hermes-agent: 2: exec: /usr/local/lib/hermes-agent/.hermes/bin/hermes: not found

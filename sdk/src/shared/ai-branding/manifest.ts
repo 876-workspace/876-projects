@@ -134,6 +134,14 @@ export const AI_BRAND_MANIFEST: AiBrandManifest = {
     license: 'MIT',
     verifiedAt: '2026-10-12',
   },
+  'harnesses/hermes-agent': {
+    iconKey: 'harnesses/hermes-agent',
+    category: 'harnesses',
+    file: 'harnesses/hermes-agent.svg',
+    url: '/harnesses/hermes-agent.svg',
+    monochrome: true,
+    source: 'manual',
+  },
   'harnesses/grok-build': {
     iconKey: 'harnesses/grok-build',
     category: 'harnesses',

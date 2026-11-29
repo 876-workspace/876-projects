@@ -50,6 +50,11 @@ vi.mock('../../collaboration/index.js', async () => {
 })
 vi.mock('../../issues/index.js', () => issuesRepo)
 vi.mock('../comments.repository.js', () => repository)
+const delivery = vi.hoisted(() => ({
+  retrieveExecution: vi.fn(),
+  retrieveRun: vi.fn(),
+}))
+vi.mock('../../delivery/index.js', () => delivery)
 
 const service = await import('../comments.service.js')
 const { createCommentsRouter } = await import('../comments.routes.js')
@@ -162,6 +167,10 @@ beforeEach(() => {
   delete process.env.DELETION_MODE
   tenantsRepo.resolveTenant.mockResolvedValue(tenant)
   issuesRepo.resolveIssue.mockResolvedValue(mockIssueRow)
+  delivery.retrieveExecution.mockResolvedValue({
+    data: null,
+    error: { code: 'projects/execution-not-found' },
+  })
 })
 
 describe('comments module', () => {
@@ -208,6 +217,80 @@ describe('comments module', () => {
       actorType: 'agent',
       actorId: 'agex_worker',
     })
+  })
+
+  it('attributes an agent comment to the agent and the owner of its Run', async () => {
+    delivery.retrieveExecution.mockResolvedValue({
+      data: { id: 'agex_worker', runId: 'imprun_1' },
+      error: null,
+    })
+    delivery.retrieveRun.mockResolvedValue({
+      data: { id: 'imprun_1', createdByUserId: 'usr_owner' },
+      error: null,
+    })
+    repository.create.mockResolvedValue({
+      ...mockCommentRow,
+      authorUserId: 'usr_owner',
+      actorType: 'agent',
+      actorId: 'agex_worker',
+    })
+    const result = await service.create(
+      'org_test_1',
+      mockIssueRow.id,
+      { body: 'Finding' },
+      { type: 'agent', id: 'agex_worker' }
+    )
+    expect(delivery.retrieveExecution).toHaveBeenCalledWith(
+      'org_test_1',
+      'agex_worker'
+    )
+    expect(delivery.retrieveRun).toHaveBeenCalledWith('org_test_1', 'imprun_1')
+    expect(repository.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        authorUserId: 'usr_owner',
+        actorType: 'agent',
+        actorId: 'agex_worker',
+      })
+    )
+    expect(collaboration.ensureFollowsForTenant).toHaveBeenCalledWith(
+      tenant.id,
+      [
+        {
+          subjectType: 'work-item',
+          subjectId: mockIssueRow.id,
+          userId: 'usr_owner',
+        },
+      ]
+    )
+    expect(result.error).toBeNull()
+  })
+
+  it('keeps an explicit author and skips owner lookup for non-execution agents', async () => {
+    repository.create.mockResolvedValue(mockCommentRow)
+    await service.create(
+      'org_test_1',
+      mockIssueRow.id,
+      { body: 'Finding', authorUserId: 'usr_default' },
+      { type: 'agent', id: 'agex_worker' }
+    )
+    await service.create(
+      'org_test_1',
+      mockIssueRow.id,
+      { body: 'Finding' },
+      { type: 'agent', id: 'mcp-client' }
+    )
+    expect(delivery.retrieveExecution).not.toHaveBeenCalled()
+    expect(repository.create).toHaveBeenNthCalledWith(
+      1,
+      expect.objectContaining({
+        authorUserId: 'usr_default',
+        actorType: 'agent',
+      })
+    )
+    expect(repository.create).toHaveBeenNthCalledWith(
+      2,
+      expect.objectContaining({ authorUserId: null, actorId: 'mcp-client' })
+    )
   })
 
   it('list remains issue-scoped and oldest-first repository order', async () => {

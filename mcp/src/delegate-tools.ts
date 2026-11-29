@@ -5,6 +5,7 @@ import {
   DELEGATION_START_TIMEOUT_MS,
   ensureDaemon,
   formatChildLines,
+  formatLaunchRoute,
   type DaemonClient,
 } from '@876/projects/agent-daemon'
 import type { Brief, DelegationRole, DelegationStatus } from '@876/projects'
@@ -39,6 +40,7 @@ const annotations = {
 export const DAEMON_PREFLIGHT_TO_PROJECTS_CODE: Record<string, string> = {
   'route-suspended': 'projects/route-suspended',
   'invalid-model': 'projects/invalid-model',
+  'effort-unsupported': 'projects/invalid-model',
   'harness-unavailable': 'projects/harness-unavailable',
   'auth-required': 'projects/auth-required',
   'access-unsupported': 'projects/access-unsupported',
@@ -630,12 +632,19 @@ export function registerDelegateTools(
       }
 
       const profile = startResult.profile
-      const harness = created.harness ?? input.target?.harness ?? profile
-      const model = created.model ?? input.target?.model ?? 'default'
+      const route = formatLaunchRoute({
+        harness:
+          startResult.harness ??
+          created.harness ??
+          input.target?.harness ??
+          profile,
+        model: startResult.model ?? created.model ?? input.target?.model,
+        effort: startResult.effort ?? input.target?.effort,
+      })
 
       const summary =
         startResult.state === 'running'
-          ? `Started ${profile} (${harness}, ${model}) on Brief ${briefKey} as task ${created.taskId}. You will get a notice when it finishes; check projects_read resource delegation before reporting its state.`
+          ? `Started ${profile} (${route}) on Brief ${briefKey} as task ${created.taskId}. You will get a notice when it finishes; check projects_read resource delegation before reporting its state.`
           : `Queued task ${created.taskId} on Brief ${briefKey}: waiting for admission. It starts automatically; you will get a notice.`
 
       let currentStatus: DelegationStatus = {

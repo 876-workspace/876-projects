@@ -4,6 +4,7 @@ import {
 } from '@876/projects'
 import type { AgentActivityInput } from '@876/projects/agent-activity'
 import type { ExecutionNotice } from '@876/projects/notices'
+import type { AgentEndReason } from '@876/projects/agent-end-reason'
 import type { AgentSessionParentInput } from '@876/projects'
 import { execFile } from 'node:child_process'
 import { promisify } from 'node:util'
@@ -27,6 +28,12 @@ export interface HookIdentity {
 export interface HookTask {
   title: string
   status: 'pending' | 'in_progress' | 'done' | 'skipped'
+}
+export interface HookEndInput {
+  outcome: 'completed' | 'failed' | 'cancelled'
+  summary: string
+  endReason?: AgentEndReason
+  endDetail?: string
 }
 export interface HookSessionApi {
   connected(id: string): Promise<void>
@@ -68,10 +75,7 @@ export interface HookSessionApi {
   ): Promise<string[]>
   /** Returns false when the session is already ended (or unknown). */
   isOpen(id: string): Promise<boolean>
-  end(
-    id: string,
-    input: { outcome: 'completed'; summary: string }
-  ): Promise<void>
+  end(id: string, input: HookEndInput): Promise<void>
 }
 
 const REQUEST_TIMEOUT_MS = 3000

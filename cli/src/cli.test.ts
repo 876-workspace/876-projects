@@ -1,7 +1,7 @@
 import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { createServer } from 'node:net'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { dirname, join } from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
   createFrameReader,
@@ -11,6 +11,13 @@ import {
 
 import { runCli, type CliOutput } from './cli.js'
 import type { HostEnvironment } from './env.js'
+import { findStaleMcpServers } from './mcp-processes.js'
+
+// The doctor scans /proc for MCP servers; keep the real host out of tests.
+vi.mock('./mcp-processes.js', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('./mcp-processes.js')>()),
+  findStaleMcpServers: vi.fn(() => []),
+}))
 
 let fixtureDirs: string[] = []
 
@@ -126,11 +133,55 @@ describe('eight76 mcp', () => {
       'kiro',
       'droid',
       'grok',
+      'hermes',
       'q',
       'kilo',
       'warp',
       'openhands',
     ])
+  })
+
+  it('doctor proves loading and says not verified when it cannot', async () => {
+    const env = await emptyEnv()
+    const bin = join(env.homeDir, 'bin')
+    await mkdir(bin)
+    env.pathDirs = [bin]
+    const script = (body: string) => `#!/bin/sh\n${body}\n`
+    await writeFile(
+      join(bin, 'claude'),
+      script('echo "876-projects: x - ! Needs authentication"'),
+      { mode: 0o755 }
+    )
+    await writeFile(
+      join(bin, 'agy'),
+      script('echo "  876-projects  stdio  enabled"'),
+      {
+        mode: 0o755,
+      }
+    )
+    await writeFile(join(bin, 'cline'), script('exit 0'), { mode: 0o755 })
+    const entry = {
+      command: '/bin/sh',
+      args: ['-c', 'true'],
+    }
+    for (const [file, key] of [
+      ['.claude.json', 'mcpServers'],
+      ['.gemini/config/mcp_config.json', 'mcpServers'],
+      ['.cline/data/settings/cline_mcp_settings.json', 'mcpServers'],
+    ] as const) {
+      await mkdir(dirname(join(env.homeDir, file)), { recursive: true })
+      await writeFile(
+        join(env.homeDir, file),
+        JSON.stringify({ [key]: { '876-projects': entry } })
+      )
+    }
+    const out = collector()
+    expect(await runCli(['mcp', 'doctor'], env, out)).toBe(1)
+    const text = out.lines.join('\n')
+    expect(text).toMatch(/Claude Code: registered, NOT loaded .*\[ACTION\]/)
+    expect(text).toMatch(/Antigravity: registered, loaded \[ok\]/)
+    expect(text).toMatch(/Cline: registered, not verified .*\[ok\]/)
+    expect(text).not.toContain('registered [ok]')
   })
 
   it('reports status and doctor verdicts', async () => {
@@ -146,6 +197,24 @@ describe('eight76 mcp', () => {
     const jsonOut = collector()
     await runCli(['mcp', 'doctor', '--json'], env, jsonOut)
     expect(JSON.parse(jsonOut.lines.join('\n'))).toHaveProperty('headroom')
+  })
+
+  it('lists MCP servers older than the installed build and offers to stop them', async () => {
+    vi.mocked(findStaleMcpServers).mockReturnValueOnce([
+      {
+        pid: 4242,
+        mcpDir: '/repo/mcp',
+        startedAt: '2026-11-29T11:41:00.000Z',
+        installedBuiltAt: '2026-11-29T16:08:41.067Z',
+      },
+    ])
+    const env = await emptyEnv()
+    const out = collector()
+    expect(await runCli(['mcp', 'doctor'], env, out)).toBe(1)
+    const text = out.lines.join('\n')
+    expect(text).toContain('MCP servers older than their installed build: 1')
+    expect(text).toContain('pid 4242 (/repo/mcp) started 2026-11-29T11:41')
+    expect(text).toMatch(/Recommended action:\nkill 4242/)
   })
 
   it('calls daemon status only once in mcp doctor non-JSON mode and prints the fetched headroom', async () => {

@@ -42,8 +42,10 @@ import {
 import {
   ADMISSION_RECHECK_MS,
   availableMemoryMb,
+  DEFAULT_HEAVY_IDLE_FLOOR_MB,
   DEFAULT_MIN_MEMORY_MB,
   decideAdmission,
+  memoryPressure,
   NEW_WORKER_RESERVE_MS,
 } from './queue.js'
 import type { BriefScope, DaemonApi } from './api.js'
@@ -59,6 +61,7 @@ import {
   classifyExit,
   kernelOomKilled,
   type ExitClassification,
+  type OomTarget,
 } from './classify.js'
 import { queueHeartbeats, HEARTBEAT_MS } from './heartbeat.js'
 import { identifySession } from './resume.js'
@@ -83,8 +86,10 @@ import {
   runLogPath,
   spawnManaged,
   terminateGroup,
+  workerScopeUnit,
   type Spawned,
 } from './processes.js'
+import { guardedPath } from './guard-bin.js'
 import {
   liveProcessGroup,
   readExecutionMatches,
@@ -93,7 +98,7 @@ import {
   type ProcessTable,
   type RawProcess,
 } from './observer.js'
-import { buildRecoveryReport } from './recovery-report.js'
+import { buildRecoveryReport, recoverySourceRef } from './recovery-report.js'
 import { recordLaunchedHarnessModel } from './preflight.js'
 import { dropPartialFirstLine, isEight76RefusalLine } from '../end-reason.js'
 import { parseHarnessEnd, type QuotaParse } from './quota-parsers.js'
@@ -255,13 +260,24 @@ export type EngineOptions = {
   now?: () => number
   timing?: Partial<EngineTiming>
   readMeminfo?: () => Promise<string>
+  /** Reads /proc/pressure/memory; tests inject it. */
+  readPressure?: () => Promise<string>
+  heavyIdleFloorMb?: () => Promise<number>
+  /** Most memory one worker's scope may use (systemd MemoryMax); unset leaves it uncapped. */
+  workerMemoryMaxMb?: number
+  /**
+   * A directory of heavy-command guard links (tsc, vitest, next, pnpm…)
+   * put first on every managed worker's PATH, so its builds and tests wait in
+   * the heavy queue instead of running beside every other worker's.
+   */
+  guardBinDir?: string
   /** Most managed workers that run at once; without it nothing caps them. */
   maxWorkers?: number
   maxWorkersProvider?: () => Promise<number | undefined>
   /** Give each worker its own systemd scope so a daemon crash leaves it running. */
   workerScopes?: boolean
-  /** Whether the kernel log names the pid as an out-of-memory kill; tests inject it. */
-  oomKilled?: (pid: number, sinceMs: number) => Promise<boolean>
+  /** Whether the kernel log names the worker's processes or scope in an out-of-memory kill; tests inject it. */
+  oomKilled?: (target: OomTarget, sinceMs: number) => Promise<boolean>
   /** The process table, for the live-children check; tests inject it. */
   processTable?: () => Promise<ProcessTable>
   /** When this machine booted (epoch ms); a process older than that did not survive a restart. */
@@ -339,6 +355,8 @@ const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
 /** Owns the watched and managed processes and their lifecycle to the API. */
 /** processes.ts keeps this many characters of a run log. */
 const LIVE_TAIL_CHARS = 16_000
+/** Descendant pids remembered per worker for OOM attribution. */
+const MAX_SEEN_DESCENDANTS = 2_000
 /** How much of a log's start is scanned for the first harness event. */
 const LOG_HEAD_BYTES = 64 * 1024
 
@@ -369,6 +387,12 @@ async function logHeadHasEvent(logPath: string): Promise<boolean> {
   } catch {
     return false
   }
+}
+
+/** True for `report:<recovery ref>` with or without a `:quota:<n>` suffix. */
+export function isRecoveryReportKey(key: string, executionId: string) {
+  const base = `report:${recoverySourceRef(executionId)}`
+  return key === base || key.startsWith(`${base}:quota:`)
 }
 
 export class Engine {
@@ -407,6 +431,8 @@ export class Engine {
   >()
   /** Non-leader descendants (pid -> startTime) observed under a running entry. */
   private readonly trackedDescendants = new Map<string, Map<number, string>>()
+  /** Every descendant pid ever seen under a managed entry, for OOM attribution after it ends. */
+  private readonly seenDescendantPids = new Map<string, Set<number>>()
   /** Per entry, processes whose environ was read without finding the Execution id. */
   private readonly envChecked = new Map<string, Set<string>>()
   /** Entries whose process tree is being stopped (SIGTERM sent; SIGKILL at deadline). */
@@ -579,8 +605,15 @@ export class Engine {
       for (const pid of seen.keys()) {
         if (!alivePids.has(pid)) seen.delete(pid)
       }
+      let ever = this.seenDescendantPids.get(entry.id)
+      if (!ever && entry.managed) {
+        ever = new Set()
+        this.seenDescendantPids.set(entry.id, ever)
+      }
       for (const proc of members) {
-        if (proc.pid !== entry.pid) seen.set(proc.pid, proc.startTime)
+        if (proc.pid === entry.pid) continue
+        seen.set(proc.pid, proc.startTime)
+        if (ever && ever.size < MAX_SEEN_DESCENDANTS) ever.add(proc.pid)
       }
     } else if (tracked) {
       this.trackedDescendants.delete(entry.id)
@@ -1057,6 +1090,7 @@ export class Engine {
     this.pendingExits.clear()
     this.leftoverStopped.clear()
     this.trackedDescendants.clear()
+    this.seenDescendantPids.clear()
     this.envChecked.clear()
     for (const runner of this.taps.values()) {
       void runner.stop({ endClass: 'killed', at: this.now() })
@@ -1122,9 +1156,9 @@ export class Engine {
       if (dedupTarget.managed && !sameProcess) return
       const isT3 = Boolean(
         params.t3Thread ||
-          dedupTarget.t3Thread ||
-          params.threadRef ||
-          dedupTarget.threadRef
+        dedupTarget.t3Thread ||
+        params.threadRef ||
+        dedupTarget.threadRef
       )
       let resolvedThreadRef = params.threadRef ?? dedupTarget.threadRef ?? null
       if (isT3 && !resolvedThreadRef && this.options.resolveT3Thread) {
@@ -1186,18 +1220,18 @@ export class Engine {
       // overwrite the root session or flip it into a counted worker.
       const differentExecution = Boolean(
         params.executionId &&
-          known.executionId &&
-          params.executionId !== known.executionId
+        known.executionId &&
+        params.executionId !== known.executionId
       )
       const differentNative = Boolean(
         params.nativeRef &&
-          known.nativeRef &&
-          params.nativeRef !== known.nativeRef
+        known.nativeRef &&
+        params.nativeRef !== known.nativeRef
       )
       const childOfKnown = Boolean(
         params.parentExecutionId &&
-          known.executionId &&
-          params.parentExecutionId === known.executionId
+        known.executionId &&
+        params.parentExecutionId === known.executionId
       )
       if (differentExecution || differentNative || childOfKnown) return
 
@@ -1212,7 +1246,8 @@ export class Engine {
           patch.parentExecutionId = params.parentExecutionId
         if (params.briefId && !known.briefId) patch.briefId = params.briefId
       }
-      if (params.nativeRef && !known.nativeRef) patch.nativeRef = params.nativeRef
+      if (params.nativeRef && !known.nativeRef)
+        patch.nativeRef = params.nativeRef
       if (isT3 && !known.t3Thread) patch.t3Thread = true
       if (resolvedThreadRef && !known.threadRef)
         patch.threadRef = resolvedThreadRef
@@ -1402,7 +1437,10 @@ export class Engine {
     }
   }
 
-  private async requestLaunch(params: LaunchParams, tapRuntime?: LaunchTapRuntime) {
+  private async requestLaunch(
+    params: LaunchParams,
+    tapRuntime?: LaunchTapRuntime
+  ) {
     await this.options.machine?.tick(
       this.entries()
         .filter((entry) => entry.phase === 'running')
@@ -1519,6 +1557,7 @@ export class Engine {
     this.pendingExits.delete(entry.id)
     this.leftoverStopped.delete(entry.id)
     this.trackedDescendants.delete(entry.id)
+    this.seenDescendantPids.delete(entry.id)
     this.envChecked.delete(entry.id)
     this.connected.delete(entry.id)
     this.modelRecorded.delete(entry.id)
@@ -1612,7 +1651,9 @@ export class Engine {
   private checkCapacity(
     entry: Entry,
     availableMb: number,
-    dead: ReadonlySet<Entry>
+    dead: ReadonlySet<Entry>,
+    pressure: number,
+    heavyIdleFloorMb: number
   ) {
     const now = this.now()
     const running = this.entries().filter(
@@ -1626,8 +1667,9 @@ export class Engine {
       0
     )
     return decideAdmission({
-      minMemoryMb: entry.launch!.minMemoryMb,
+      minMemoryMb: Math.max(entry.launch!.minMemoryMb, heavyIdleFloorMb),
       availableMb,
+      pressure,
       // A worker that just started has not used its memory yet.
       reservedMb:
         running
@@ -1701,7 +1743,10 @@ export class Engine {
       waitingParts.push(`${depId} (cannot read from server: ${reason})`)
     }
     if (waitingParts.length > 0)
-      return { status: 'wait', reason: `waiting for ${waitingParts.join(', ')}` }
+      return {
+        status: 'wait',
+        reason: `waiting for ${waitingParts.join(', ')}`,
+      }
     return { status: 'ready' }
   }
 
@@ -1772,14 +1817,23 @@ export class Engine {
           continue
         }
 
-        const [availableMb, deadWorkers] = await Promise.all([
-          availableMemoryMb(this.options.readMeminfo),
-          this.deadWorkerEntries(),
-        ])
+        const [availableMb, deadWorkers, pressure, heavyIdleFloorMb] =
+          await Promise.all([
+            availableMemoryMb(this.options.readMeminfo),
+            this.deadWorkerEntries(),
+            memoryPressure(this.options.readPressure),
+            this.options.heavyIdleFloorMb?.() ?? DEFAULT_HEAVY_IDLE_FLOOR_MB,
+          ])
         if (this.stopped || this.options.machine?.isDraining) return
         if (entry.phase !== 'queued' || !entry.launch) return
 
-        const capacity = this.checkCapacity(entry, availableMb, deadWorkers)
+        const capacity = this.checkCapacity(
+          entry,
+          availableMb,
+          deadWorkers,
+          pressure,
+          heavyIdleFloorMb
+        )
         if (!capacity.admit) {
           await this.setQueuedReason(entry, capacity.reason)
           continue
@@ -1825,7 +1879,13 @@ export class Engine {
           await this.setQueuedReason(entry, recheckDeps.reason)
           continue
         }
-        const recheckCap = this.checkCapacity(entry, availableMb, deadWorkers)
+        const recheckCap = this.checkCapacity(
+          entry,
+          availableMb,
+          deadWorkers,
+          pressure,
+          heavyIdleFloorMb
+        )
         if (!recheckCap.admit) {
           await this.setQueuedReason(entry, recheckCap.reason)
           continue
@@ -1905,7 +1965,8 @@ export class Engine {
           message?: string
         }
         const message =
-          err?.message || (error instanceof Error ? error.message : String(error))
+          err?.message ||
+          (error instanceof Error ? error.message : String(error))
         if (
           err?.notFound === true ||
           err?.status === 404 ||
@@ -1936,12 +1997,10 @@ export class Engine {
   ): Promise<Map<string, DepLookup>> {
     const unique = [...new Set(ids)].filter((id) => !this.byExecution(id))
     const entries = await Promise.all(
-      unique.map(
-        async (id): Promise<[string, DepLookup]> => [
-          id,
-          await this.lookupRemoteDependency(id),
-        ]
-      )
+      unique.map(async (id): Promise<[string, DepLookup]> => [
+        id,
+        await this.lookupRemoteDependency(id),
+      ])
     )
     return new Map(entries)
   }
@@ -2009,13 +2068,23 @@ export class Engine {
           : {}),
         ...(env ?? {}),
       }
+      if (this.options.guardBinDir && childEnv.EIGHT76_GUARD !== 'off')
+        childEnv.PATH = guardedPath(
+          childEnv.PATH ?? process.env.PATH ?? '',
+          this.options.guardBinDir
+        )
       const child = await spawnManaged({
         command: launch.command,
         cwd: entry.cwd,
         env: childEnv,
         logFile: runLogPath(this.options.paths.runs, entry.executionId!),
         ...(this.options.workerScopes
-          ? { scope: { unit: entry.executionId! } }
+          ? {
+              scope: {
+                unit: entry.executionId!,
+                memoryMaxMb: this.options.workerMemoryMaxMb ?? null,
+              },
+            }
           : {}),
       })
       if (this.stopped || entry.phase !== 'queued') {
@@ -2459,53 +2528,85 @@ export class Engine {
         }
         const table = await tableOf()
         if (!this.isCurrentRunning(entry)) continue
-        if (this.children.has(entry.id)) {
+        const hasChild = this.children.has(entry.id)
+        const supervisedLeaderAlive =
+          hasChild && (await isProcessAlive(entry.pid, entry.startTime))
+        if (!this.isCurrentRunning(entry)) continue
+        if (supervisedLeaderAlive) {
           const members = await this.liveMembers(entry, table)
           if (!this.isCurrentRunning(entry)) continue
           if (this.stoppingEntries.has(entry.id))
             await this.stopTick(entry, members, now, table)
         } else {
-          // A process this daemon did not start, started before a restart, or whose
-          // leader exited while descendants or process-group members remained alive.
+          // Check the whole group when no living supervised leader is known.
           const { alive, members } = await this.isEntryAlive(entry, table, true)
           if (!this.isCurrentRunning(entry)) continue
-          if (!alive) {
-            const pending = this.pendingExits.get(entry.id)
-            this.pendingExits.delete(entry.id)
-            await this.markExited(
-              entry,
-              pending ?? { cause: 'exit', known: false }
-            )
-            continue
-          }
           let pending = this.pendingExits.get(entry.id)
-          if (!pending) {
-            const leaderAlive =
-              members.some(
-                (proc) =>
-                  proc.pid === entry.pid &&
-                  (entry.startTime === null ||
-                    proc.startTime === entry.startTime)
-              ) || (await isProcessAlive(entry.pid, entry.startTime))
+          const callbackOwnsExit =
+            hasChild &&
+            pending?.cause === 'exit' &&
+            'known' in pending &&
+            pending.known === true
+          if (callbackOwnsExit || (hasChild && alive)) {
+            // The exit callback is in flight or descendants remain: the
+            // callback owns the exit status, as for a supervised leader.
+            if (this.stoppingEntries.has(entry.id))
+              await this.stopTick(entry, members, now, table)
             if (!this.isCurrentRunning(entry)) continue
-            if (!leaderAlive) {
-              pending = { cause: 'exit', known: false, leaderExitedAt: now }
-              this.pendingExits.set(entry.id, pending)
+          } else {
+            const missingExit =
+              entry.managed &&
+              !this.intents.has(entry.id) &&
+              !this.startupEvidence.has(entry.id)
+                ? {
+                    cause: 'lost' as const,
+                    detail:
+                      'worker process disappeared before the daemon saw its exit status',
+                  }
+                : { cause: 'exit' as const, known: false }
+            if (!alive) {
+              if (hasChild && !pending) {
+                // Allow one poll for the child callback to supply the real exit status.
+                this.pendingExits.set(entry.id, {
+                  ...missingExit,
+                  leaderExitedAt: now,
+                })
+                continue
+              }
+              await this.markExited(entry, pending ?? missingExit)
+              continue
             }
-          }
-          if (this.stoppingEntries.has(entry.id)) {
-            if (this.leftoverStopped.has(entry.id))
-              this.recordLeftoverProcesses(entry, members)
-            await this.stopTick(entry, members, now, table)
-          } else if (
-            pending &&
-            now - pending.leaderExitedAt >= this.timing.leftoverGraceMs
-          ) {
-            const stopped = this.recordLeftoverProcesses(entry, members)
-            this.options.log(
-              `stopping leftover processes for ${entry.id} after ${this.timing.leftoverGraceMs}ms grace period: ${formatLeftoverProcessesList(stopped)}`
-            )
-            await this.beginStop(entry)
+            if (!pending) {
+              const leaderAlive =
+                members.some(
+                  (proc) =>
+                    proc.pid === entry.pid &&
+                    (entry.startTime === null ||
+                      proc.startTime === entry.startTime)
+                ) || (await isProcessAlive(entry.pid, entry.startTime))
+              if (!this.isCurrentRunning(entry)) continue
+              if (!leaderAlive) {
+                pending = this.pendingExits.get(entry.id) ?? {
+                  ...missingExit,
+                  leaderExitedAt: now,
+                }
+                this.pendingExits.set(entry.id, pending)
+              }
+            }
+            if (this.stoppingEntries.has(entry.id)) {
+              if (this.leftoverStopped.has(entry.id))
+                this.recordLeftoverProcesses(entry, members)
+              await this.stopTick(entry, members, now, table)
+            } else if (
+              pending &&
+              now - pending.leaderExitedAt >= this.timing.leftoverGraceMs
+            ) {
+              const stopped = this.recordLeftoverProcesses(entry, members)
+              this.options.log(
+                `stopping leftover processes for ${entry.id} after ${this.timing.leftoverGraceMs}ms grace period: ${formatLeftoverProcessesList(stopped)}`
+              )
+              await this.beginStop(entry)
+            }
           }
         }
         if (!this.isCurrentRunning(entry)) continue
@@ -2590,7 +2691,13 @@ export class Engine {
 
   private async hasWorked(entry: Entry): Promise<boolean> {
     const report = entry.launch?.reportPath
-    if (report && (await stat(report).then(() => true, () => false)))
+    if (
+      report &&
+      (await stat(report).then(
+        () => true,
+        () => false
+      ))
+    )
       return true
     if (!entry.baseline) return false
     const changes = await changesSince(entry.baseline).catch(() => null)
@@ -2709,9 +2816,17 @@ export class Engine {
     await writePromise
   }
 
-  private async recordTurnQuota(entry: Entry, observedAt: number): Promise<void> {
-    await this.options.onModelTurnSucceeded?.(entry, observedAt)
-      .catch((error) => this.options.log(`Quota observation failed for ${entry.id}: ${String(error)}`))
+  private async recordTurnQuota(
+    entry: Entry,
+    observedAt: number
+  ): Promise<void> {
+    await this.options
+      .onModelTurnSucceeded?.(entry, observedAt)
+      .catch((error) =>
+        this.options.log(
+          `Quota observation failed for ${entry.id}: ${String(error)}`
+        )
+      )
   }
 
   // --- exit and finalization ---------------------------------------------
@@ -2833,10 +2948,23 @@ export class Engine {
             now: Math.floor(exit.at / 1000),
           }).class !== 'none'
         : false
+    const descendants = this.seenDescendantPids.get(entry.id)
+    this.seenDescendantPids.delete(entry.id)
+    // A build the kernel killed inside the worker usually takes the worker
+    // down with a SIGTERM or an error exit, not its own SIGKILL.
     const oomKilled =
-      entry.managed && entry.pid && exit.known && exit.signal === 'SIGKILL'
+      entry.managed &&
+      entry.pid &&
+      exit.known &&
+      (exit.signal !== null || (exit.code !== null && exit.code !== 0))
         ? await (this.options.oomKilled ?? kernelOomKilled)(
-            entry.pid,
+            {
+              pids: [entry.pid, ...(descendants ?? [])],
+              unit:
+                this.options.workerScopes && entry.executionId
+                  ? `${workerScopeUnit(entry.executionId)}.scope`
+                  : null,
+            },
             entry.spawnedAt ?? entry.registeredAt
           )
         : false
@@ -2845,7 +2973,7 @@ export class Engine {
     const owesReport = isWorker(entry)
     const workerReport =
       executionId && owesReport
-        ? earlyFailure
+        ? earlyFailure || exit.cause === 'lost'
           ? this.workerReport((await api?.reports(executionId)) ?? null)
           : await this.awaitWorkerReport(executionId)
         : null
@@ -2872,15 +3000,16 @@ export class Engine {
         : null
     this.reportWatch.delete(entry.id)
     if (this.stopped) return
+    const connected =
+      this.connected.has(entry.id) ||
+      workerReport !== null ||
+      session?.processStatus === 'connected' ||
+      session?.processStatus === 'running'
     const classification: ExitClassification = classifyExit({
       exitCode: exit.code,
       signal: exit.signal,
       exitKnown: exit.known,
-      connected:
-        this.connected.has(entry.id) ||
-        workerReport !== null ||
-        session?.processStatus === 'connected' ||
-        session?.processStatus === 'running',
+      connected,
       observerRefused: Boolean(entry.observerRefused),
       diedDuringStartup:
         !this.sawHarnessEvent.has(entry.id) &&
@@ -2897,6 +3026,15 @@ export class Engine {
           exit.code === 0 &&
           exit.at - (entry.spawnedAt ?? entry.registeredAt) >=
             this.timing.startupWindowMs),
+      noWork:
+        !connected &&
+        !this.observers.has(entry.id) &&
+        !this.worked.has(entry.id) &&
+        (changes?.paths.length ?? 0) === 0 &&
+        reportReady === null &&
+        !entry.reportReadyAt &&
+        !session?.lastActivityAt &&
+        !session?.currentTask,
       outputTail: outputTail ?? '',
       reportResult: workerReport?.result ?? null,
       maxRuntimeMs: entry.launch?.maxRuntimeMs ?? null,
@@ -2940,6 +3078,8 @@ export class Engine {
     if (
       entry.launch?.tap &&
       classification.endClass === 'crash' &&
+      classification.endReason !== 'lost' &&
+      classification.endReason !== 'no-work' &&
       !classification.modelError
     ) {
       classification.endDetail = exit.signal
@@ -2948,28 +3088,73 @@ export class Engine {
           ? 'The worker process failed to start.'
           : `Exited with code ${exit.code}.`
     }
-    if (
-      entry.managed &&
-      !workerReport &&
-      exit.cause === 'exit' &&
-      exit.at - (entry.spawnedAt ?? entry.registeredAt) <= 90_000 &&
-      !classification.modelError &&
-      (classification.endReason === 'usage-limit' ||
-        classification.endReason === 'auth') &&
-      this.options.onStartupFailure &&
-      (await this.options.onStartupFailure(
-        entry,
-        classification,
-        outputTail ?? ''
-      ))
-    )
-      return
     if (classification.endClass === 'ok' && !classification.modelError) {
       await this.recordModelStarted(entry)
     }
     let reportId = workerReport?.id ?? null
     const ownedElsewhere = await this.ownedByOtherProcess(entry, session)
     if (executionId && !ownedElsewhere) {
+      const quotaExit = classification.endReason === 'usage-limit'
+      const startupFailure = classification.runtimeStatus === 'startup_failed'
+      const queueRecoveryReport = async () => {
+        const report = buildRecoveryReport({
+          executionId,
+          classification,
+          exit,
+          harness:
+            (entry.nativeRef && parseNativeRef(entry.nativeRef)?.harness) ||
+            entry.launch?.profile ||
+            entry.launch?.command[0] ||
+            'the harness',
+          durationMs: exit.at - (entry.spawnedAt ?? entry.registeredAt),
+          lastActivity: session ? lastActivity(session) : null,
+          changes,
+          scope,
+          sharedTree: entry.sharedTree,
+          writtenReport: entry.launch?.reportPath
+            ? await readFile(entry.launch.reportPath, 'utf8').catch(() => null)
+            : null,
+          // A worker that never started or did no work has nothing private in
+          // its output, and its tail is the only clue to why.
+          outputTail:
+            entry.launch?.tap &&
+            !startupFailure &&
+            classification.endReason !== 'no-work'
+              ? 'Harness output stays on the machine; live capture sends metadata only.'
+              : outputTail,
+          ...(startupFailure
+            ? {
+                startupFailure: true,
+                launchCommand: entry.launch?.command ?? null,
+              }
+            : {}),
+          ...(quotaExit ? { quotaAttempt: entry.startupAttempts.length } : {}),
+        })
+        await outbox.enqueue(`report:${report.sourceRef}`, executionId, {
+          kind: 'report',
+          body: report,
+        })
+      }
+      // A startup retry can replace the current attempt and clear its log.
+      if (owesReport && !workerReport && quotaExit) await queueRecoveryReport()
+      if (
+        entry.managed &&
+        !workerReport &&
+        exit.cause === 'exit' &&
+        exit.at - (entry.spawnedAt ?? entry.registeredAt) <= 90_000 &&
+        !classification.modelError &&
+        (quotaExit || classification.endReason === 'auth') &&
+        this.options.onStartupFailure &&
+        (await this.options
+          .onStartupFailure(entry, classification, outputTail ?? '')
+          .catch((error) => {
+            this.options.log(
+              `startup retry failed for ${entry.id}: ${String(error)}`
+            )
+            return false
+          }))
+      )
+        return
       if (changes && entry.baseline) {
         await outbox.enqueue(`changes:${executionId}`, executionId, {
           kind: 'changes',
@@ -2985,39 +3170,7 @@ export class Engine {
           },
         })
       }
-      if (owesReport && !workerReport) {
-        const harness =
-          (entry.nativeRef && parseNativeRef(entry.nativeRef)?.harness) ||
-          entry.launch?.profile ||
-          entry.launch?.command[0] ||
-          'the harness'
-        await outbox.enqueue(
-          `report:daemon:recovery:${executionId}`,
-          executionId,
-          {
-            kind: 'report',
-            body: buildRecoveryReport({
-              executionId,
-              classification,
-              exit,
-              harness,
-              durationMs: exit.at - (entry.spawnedAt ?? entry.registeredAt),
-              lastActivity: session ? lastActivity(session) : null,
-              changes,
-              scope,
-              sharedTree: entry.sharedTree,
-              writtenReport: entry.launch?.reportPath
-                ? await readFile(entry.launch.reportPath, 'utf8').catch(
-                    () => null
-                  )
-                : null,
-              outputTail: entry.launch?.tap
-                ? 'Harness output stays on the machine; live capture sends metadata only.'
-                : outputTail,
-            }),
-          }
-        )
-      }
+      if (owesReport && !workerReport && !quotaExit) await queueRecoveryReport()
       const artifacts = await this.options
         .sessionArtifacts?.(entry, session)
         .catch(() => null)
@@ -3027,11 +3180,14 @@ export class Engine {
         : null
       const baseEndDetail =
         classification.quota?.limitText ?? classification.endDetail
-      const finalEndDetail = leftoverNote && classification.endClass !== 'quota' && classification.endClass !== 'auth'
-        ? baseEndDetail
-          ? `${baseEndDetail} ${leftoverNote}`
-          : leftoverNote
-        : baseEndDetail
+      const finalEndDetail =
+        leftoverNote &&
+        classification.endClass !== 'quota' &&
+        classification.endClass !== 'auth'
+          ? baseEndDetail
+            ? `${baseEndDetail} ${leftoverNote}`
+            : leftoverNote
+          : baseEndDetail
       // The live view shows only this fixed reason and reset time; the raw
       // end text stays in endDetail for Details (PROJ-214).
       const endFace = classifyEndFace(classification)
@@ -3134,8 +3290,11 @@ export class Engine {
         seq,
         runtimeStatus: classification.runtimeStatus,
         endReason: classification.endReason,
-        ...((classification.endClass === 'auth' || classification.endClass === 'quota') && refusalDetail
-          ? { endDetail: refusalDetail } : {}),
+        ...((classification.endClass === 'auth' ||
+          classification.endClass === 'quota') &&
+        refusalDetail
+          ? { endDetail: refusalDetail }
+          : {}),
         reportId,
       },
     })
@@ -3165,7 +3324,7 @@ export class Engine {
   async onDelivered(op: QueuedOp, result: Extract<Delivery, { ok: true }>) {
     if (op.kind !== 'report' || !result.reportId) return
     const entry = this.byExecution(op.executionId)
-    if (entry)
+    if (entry && isRecoveryReportKey(op.key, op.executionId))
       await this.record({
         type: 'report.recovery_submitted',
         id: entry.id,

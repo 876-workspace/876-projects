@@ -6,6 +6,7 @@ import type { ExitClassification } from './classify.js'
 import { formatLeftoverProcessesNote } from './notices.js'
 import type { ExitRecord } from './state.js'
 import { redactSecrets } from './redact.js'
+import { ROOT_REFUSAL_PATTERN } from './root-sandbox.js'
 
 const OUTPUT_TAIL_LINES = 20
 
@@ -25,7 +26,32 @@ export type RecoveryInput = {
   outputTail: string | null
   /** What the worker wrote to its report file before it ended, if anything. */
   writtenReport?: string | null
+  /** Distinguishes quota exits when startup retries reuse the Execution. */
+  quotaAttempt?: number
+  /** The worker never got going: its stderr tail and command are reported. */
+  startupFailure?: boolean
+  /** The command 876 launched; secrets are redacted before it is shown. */
+  launchCommand?: readonly string[] | null
 }
+
+const COMMAND_ARG_CHARS = 160
+
+/** The launch command on one line, long arguments (the prompt) shortened and secrets redacted. */
+export function formatLaunchCommand(command: readonly string[]): string {
+  return redactSecrets(
+    command
+      .map((arg) =>
+        arg.length > COMMAND_ARG_CHARS
+          ? `${arg.slice(0, COMMAND_ARG_CHARS)}... (${arg.length} chars)`
+          : arg
+      )
+      .map((arg) => (/\s/.test(arg) ? JSON.stringify(arg) : arg))
+      .join(' ')
+  )
+}
+
+const refusedAsRoot = (input: RecoveryInput) =>
+  Boolean(input.outputTail && ROOT_REFUSAL_PATTERN.test(input.outputTail))
 
 /** The most of a worker's written report a recovery report carries. */
 export const WRITTEN_REPORT_CHARS = 12_000
@@ -34,8 +60,12 @@ export const WRITTEN_REPORT_CHARS = 12_000
 export function causeText(input: RecoveryInput): string {
   const { endReason, modelError, endDetail } = input.classification
   const { exit } = input
+  if (refusedAsRoot(input))
+    return 'refused to start: --dangerously-skip-permissions cannot be used with root'
   if (modelError) {
-    return endDetail ? `model error (${endDetail})` : 'model rejected by harness'
+    return endDetail
+      ? `model error (${endDetail})`
+      : 'model rejected by harness'
   }
   switch (endReason) {
     case 'usage-limit':
@@ -47,7 +77,9 @@ export function causeText(input: RecoveryInput): string {
     case 'canceled':
       return 'cancelled'
     case 'lost':
-      return 'ended while the daemon was not running'
+      return endDetail ?? 'ended without an observed exit status'
+    case 'no-work':
+      return 'did no work: exited without a session, activity, changes or a report'
     case 'crashed':
       return exit.signal
         ? `crashed (${exit.signal})`
@@ -61,12 +93,16 @@ export function causeText(input: RecoveryInput): string {
 
 function nextAction(input: RecoveryInput, hasChanges: boolean): string {
   const { classification } = input
+  if (refusedAsRoot(input))
+    return `Claude Code refuses --dangerously-skip-permissions as root. Set "rootSandbox": true on the ${input.harness} profile in ~/.876/profiles.json (IS_SANDBOX=1 reaches the worker), then re-delegate the same Brief.`
   if (classification.modelError)
     return `Choose a model ${input.harness} supports (${classification.endDetail ?? 'model rejected by harness'}) and re-delegate the same Brief.`
   if (classification.endReason === 'usage-limit')
     return 'Wait until the quota resets for this route, or delegate the same Brief without a target to use the next healthy route.'
   if (classification.endReason === 'auth')
     return `Log ${input.harness} in again for this profile, then re-delegate the same Brief.`
+  if (classification.endReason === 'no-work')
+    return `The worker exited without reaching 876, changing files or filing a report. Read the output above to see why ${input.harness} did nothing, then re-delegate the same Brief.`
   if (classification.runtimeStatus === 'startup_failed')
     return `Fix the environment (${classification.endDetail ?? causeText(input)}) and re-delegate the same Brief.`
   if (classification.endReason === 'max-runtime')
@@ -98,7 +134,9 @@ export function buildRecoveryReport(
     ? input.exit.signal
       ? `signal ${input.exit.signal}`
       : `exit code ${input.exit.code}`
-    : 'unknown (876 did not start this process)'
+    : input.outputTail === null
+      ? 'unknown (876 did not start this process)'
+      : 'unknown (876 did not observe an exit status)'
   const tail =
     input.outputTail === null
       ? 'No output was captured (876 did not start this process).'
@@ -139,6 +177,13 @@ export function buildRecoveryReport(
     '',
     '## Output (last lines, secrets redacted)',
     tail,
+    ...(input.startupFailure && input.launchCommand?.length
+      ? [
+          '',
+          '## Launch command (secrets redacted)',
+          formatLaunchCommand(input.launchCommand),
+        ]
+      : []),
     ...(input.writtenReport?.trim()
       ? [
           '',
@@ -158,12 +203,17 @@ export function buildRecoveryReport(
   ].join('\n')
   return {
     kind: 'recovery',
-    ...(changed.length > 0
+    ...(changed.length > 0 || input.classification.endReason === 'usage-limit'
       ? { status: 'partial' as const }
       : { status: 'final' as const, result: 'failed' as const }),
     title: `Recovery report (synthetic): ${cause}`,
     summary: `876 wrote this report because the worker ended without one. ${changed.length} changed paths; ${flagged.size} outside scope; no checks observed.${input.exit.leftoverProcessesStopped?.length ? ` ${input.exit.leftoverProcessesStopped.length} leftover process(es) stopped.` : ''}`,
     bodyMarkdown: body,
-    sourceRef: `daemon:recovery:${input.executionId}`,
+    sourceRef: recoverySourceRef(input.executionId, input.quotaAttempt),
   }
+}
+
+export function recoverySourceRef(executionId: string, quotaAttempt?: number) {
+  const base = `daemon:recovery:${executionId}`
+  return quotaAttempt === undefined ? base : `${base}:quota:${quotaAttempt}`
 }

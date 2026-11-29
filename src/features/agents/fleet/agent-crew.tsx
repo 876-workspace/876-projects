@@ -1,15 +1,18 @@
-import type { AgentSession } from '@876/projects/contracts'
-import { FleetBadge, type FleetTone } from '@/features/fleet/fleet-badge'
-import { toPresenceExecution } from '@/features/agents/presence/adapter'
-import { STATE_LABELS } from '@/features/agents/presence/execution-list'
-import { END_CLASS_LABELS } from './runtime-activity-model'
+'use client'
 
-const OUTCOME_LABELS = {
-  completed: 'Completed',
-  failed: 'Failed',
-  cancelled: 'Cancelled',
-  handed_off: 'Handed off',
-} as const
+import type { AgentSession } from '@876/projects/contracts'
+import { cn } from '@/lib/utils'
+import { toPresenceExecution } from '@/features/agents/presence/adapter'
+import { rowName } from '@/features/agents/presence/agent-row'
+import {
+  rowFaceLine,
+  useRouteResetAt,
+} from '@/features/agents/presence/execution-list'
+import { UNKNOWN_HARNESS } from '@/features/agents/presence/identity'
+import { identityLine } from '@/features/agents/presence/row-face'
+import { rowStatus } from '@/features/agents/presence/row-status'
+import { StatusIcon } from '@/features/agents/presence/row-status-ui'
+import type { PresenceExecution } from '@/features/agents/presence/types'
 
 function flatten(
   sessions: readonly AgentSession[],
@@ -21,7 +24,67 @@ function flatten(
   ])
 }
 
-/** The sub-agents a session started: who, on what model, doing what, and how each ended. */
+/**
+ * One sub-agent, by the live view display standard: short name, model ·
+ * harness · effort, and one status with a fixed reason and one time.
+ */
+function CrewMember({
+  execution,
+  depth,
+  now,
+}: {
+  execution: PresenceExecution
+  depth: number
+  now: number
+}) {
+  const status = rowStatus(execution, now)
+  const face = rowFaceLine(execution, status, now, useRouteResetAt(execution))
+  const identity = identityLine(execution, UNKNOWN_HARNESS)
+  return (
+    <li
+      data-testid="crew-member"
+      style={{ paddingInlineStart: `${Math.min(depth, 3) * 16}px` }}
+      className="min-w-0 space-y-0.5 py-2"
+    >
+      <p
+        className="text-fg min-w-0 truncate text-sm"
+        title={execution.stableTitle ?? execution.title}
+      >
+        {rowName(execution)}
+      </p>
+      {identity ? (
+        <p className="text-fg-muted text-xs break-words">{identity}</p>
+      ) : null}
+      <p
+        data-testid="crew-face"
+        data-face={status.face ?? undefined}
+        className="flex min-w-0 items-center gap-1.5 text-xs"
+      >
+        <StatusIcon status={status} />
+        <span>
+          <span
+            className={cn(
+              status.tone === 'bad' && 'text-bad font-medium',
+              status.tone === 'live' && 'text-good font-medium',
+              status.tone === 'good' && 'text-fg font-medium',
+              status.tone === 'muted' && 'text-fg-muted'
+            )}
+          >
+            {face.status}
+          </span>
+          {face.time ? (
+            <span className="text-fg-muted tabular-nums">
+              {' · '}
+              {face.time}
+            </span>
+          ) : null}
+        </span>
+      </p>
+    </li>
+  )
+}
+
+/** The sub-agents a session started: what each was for, who ran it, and where it stands. */
 export function AgentCrew({
   session,
   now,
@@ -37,53 +100,14 @@ export function AgentCrew({
         Sub-agents ({crew.length})
       </h3>
       <ul className="divide-line divide-y" data-testid="agent-crew">
-        {crew.map(({ session: child, depth }) => {
-          const execution = toPresenceExecution(child, now, depth)
-          const ended = execution.state === 'ended'
-          const end = ended
-            ? child.runtimeSummary?.endClass
-              ? END_CLASS_LABELS[child.runtimeSummary.endClass]
-              : child.outcome
-                ? OUTCOME_LABELS[child.outcome]
-                : null
-            : null
-          const tone: FleetTone = ended
-            ? child.outcome === 'failed'
-              ? 'bad'
-              : 'neutral'
-            : execution.live
-              ? 'good'
-              : 'neutral'
-          return (
-            <li
-              key={child.id}
-              data-testid="crew-member"
-              style={{ paddingInlineStart: `${Math.min(depth, 3) * 16}px` }}
-              className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5 py-2"
-            >
-              <span className="text-fg min-w-0 flex-1 truncate text-sm">
-                {execution.title}
-              </span>
-              <FleetBadge
-                tone={tone}
-                live={execution.live}
-                dot={!execution.live}
-              >
-                {STATE_LABELS[execution.state]}
-              </FleetBadge>
-              {end ? <FleetBadge tone={tone}>{end}</FleetBadge> : null}
-              <p className="text-fg-muted w-full text-xs break-words">
-                {[
-                  child.identity.role,
-                  execution.modelName,
-                  execution.harnessName,
-                ]
-                  .filter(Boolean)
-                  .join(' · ')}
-              </p>
-            </li>
-          )
-        })}
+        {crew.map(({ session: child, depth }) => (
+          <CrewMember
+            key={child.id}
+            execution={toPresenceExecution(child, now, depth)}
+            depth={depth}
+            now={now}
+          />
+        ))}
       </ul>
     </section>
   )

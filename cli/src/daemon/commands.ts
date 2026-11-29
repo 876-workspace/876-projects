@@ -1,4 +1,4 @@
-import { existsSync } from 'node:fs'
+import { existsSync, realpathSync } from 'node:fs'
 import { rm } from 'node:fs/promises'
 import { cpus, totalmem } from 'node:os'
 
@@ -32,12 +32,15 @@ import { agentRuntimeProvenance } from '../version.js'
 import { resolveDaemonApi, type DaemonApi } from './api.js'
 import { daemonEntryOf } from './hook.js'
 import { runDaemon } from './index.js'
+import { localToolsRepo, readRefreshRecord } from './local-tools-refresh.js'
 import {
-  formatRefreshRecord,
-  readRefreshRecord,
-} from './local-tools-refresh.js'
+  describeToolsStatus,
+  formatToolsStatus,
+  readInstalledTools,
+} from './tools-status.js'
 import { readLock, type LockRecord } from './lock.js'
-import { defaultWorkerCap } from './queue.js'
+import { defaultWorkerCap, defaultWorkerMemoryMaxMb } from './queue.js'
+import { guardScriptBeside } from './guard-bin.js'
 import {
   execRunner,
   installService,
@@ -109,12 +112,22 @@ export async function commandDaemon(
       // A daemon started from inside a session must not hand that session's
       // variables to every worker it launches (and systemd cannot unset by prefix).
       dropSessionEnv(process.env)
+      const { version, commit } = agentRuntimeProvenance()
+      let guardScript: string | null = null
+      try {
+        guardScript = guardScriptBeside(realpathSync(process.argv[1] ?? ''))
+      } catch {
+        /* Started without a resolvable entry; workers run unguarded. */
+      }
       const daemon = await runDaemon({
         homeDir: env.homeDir,
         env: process.env,
-        version: agentRuntimeProvenance().version,
+        version,
+        commit,
         workerScopes: true,
         maxWorkers: defaultWorkerCap(totalmem() / 1024 / 1024, cpus().length),
+        workerMemoryMaxMb: defaultWorkerMemoryMaxMb(totalmem() / 1024 / 1024),
+        ...(guardScript ? { guardScript } : {}),
       })
       if (!daemon) return 0
       // Survive controlling-terminal / SSH session hangups when started without systemd.
@@ -252,19 +265,35 @@ export async function commandDaemon(
         const localTools = await readRefreshRecord(
           daemonPaths(env.homeDir, process.env).dir
         )
+        const commit = ping.commit ?? 'unknown'
+        const toolsRepo = localToolsRepo(env.homeDir)
+        const toolsStatus = describeToolsStatus({
+          running: commit,
+          ...(await readInstalledTools(toolsRepo)),
+          refresh: localTools,
+        })
         if (json)
           out.log(
-            JSON.stringify({ running: true, ...ping, ...status, localTools })
+            JSON.stringify({
+              running: true,
+              ...ping,
+              ...status,
+              commit,
+              localTools,
+              tools: toolsStatus,
+            })
           )
         else {
-          out.log(`daemon running, pid ${ping.pid}, version ${ping.version}`)
+          out.log(
+            `daemon running, pid ${ping.pid}, version ${ping.version}, build ${commit}`
+          )
           out.log(
             `${status.processes.length} processes, outbox ${status.outboxDepth}, ${status.memoryRssMb} MB`
           )
           if (status.headroom) out.log(formatHeadroom(status.headroom))
           if (status.lastApiError)
             out.log(`last API error: ${status.lastApiError}`)
-          out.log(`local tools refresh: ${formatRefreshRecord(localTools)}`)
+          for (const line of formatToolsStatus(toolsStatus)) out.log(line)
           for (const proc of status.processes) {
             const state =
               proc.phase === 'running' && proc.unobserved

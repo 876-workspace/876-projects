@@ -5,6 +5,7 @@ import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import type { HostEnvironment } from '../env.js'
+import type { DaemonClient } from '@876/projects/agent-daemon'
 import type { DaemonApi } from './api.js'
 import {
   commandCancel,
@@ -14,6 +15,7 @@ import {
   terminalLine,
 } from './commands.js'
 import { runDaemon, type RunningDaemon } from './index.js'
+import { localToolsRefreshFile } from './local-tools-refresh.js'
 
 let home: string
 let daemon: RunningDaemon | null
@@ -41,9 +43,11 @@ beforeEach(async () => {
     homeDir: home,
     env: { PROJECTS_DAEMON_DIR: join(home, 'daemon') },
     version: 'test',
+    commit: '1f880227',
     api: () => api,
     timing: { pollMs: 40, reportWaitMs: 0, reportPollMs: 10 },
     readMeminfo: async () => 'MemAvailable: 8388608 kB',
+    readPressure: async () => 'some avg10=0.00',
   })
 })
 afterEach(async () => {
@@ -68,6 +72,25 @@ async function launch(executionId: string, command: string[]) {
 }
 
 describe('daemon commands', () => {
+  it.each(['text', 'json'])('shows the running build alongside an older refresh record in %s status', async (format) => {
+    await writeFile(localToolsRefreshFile(join(home, 'daemon')), JSON.stringify({
+      builtSha: '4baef2419496', result: 'ok', at: 1,
+    }))
+
+    const args = format === 'json' ? ['status', '--json'] : ['status']
+    expect(await commandDaemon(host(), out, args)).toBe(0)
+
+    if (format === 'json') {
+      expect(JSON.parse(lines[0]!)).toMatchObject({
+        commit: '1f880227', localTools: { builtSha: '4baef2419496' },
+      })
+    } else {
+      expect(lines[0]).toBe(`daemon running, pid ${process.pid}, version test, build 1f880227`)
+      expect(lines).toContain('last scheduled refresh: built 4baef2419496 at 1970-01-01T00:00:00.001Z')
+      expect(lines).toContain('running daemon build: 1f880227')
+    }
+  })
+
   it('prints status as JSON including headroom and renders headroom in human output', async () => {
     expect(await commandDaemon(host(), out, ['status', '--json'])).toBe(0)
     expect(JSON.parse(lines[0]!)).toMatchObject({
@@ -130,6 +153,25 @@ describe('daemon commands', () => {
     expect(lines[0]).toMatch(/^timeout after \d+s; children still running: 1$/)
     await commandCancel(host(), out, ['agex_slow'])
     await commandWait(host(), out, ['agex_slow', '--timeout', '5000'])
+  })
+
+  it('keeps waiting through failed events.next calls and still honours --timeout', async () => {
+    let calls = 0
+    const client = {
+      call: vi.fn(async (method: string) => {
+        if (method === 'events.next') {
+          calls++
+          if (calls <= 2) throw new Error('events.next timed out')
+          return { event: null }
+        }
+        return { children: [] }
+      }),
+    } as unknown as DaemonClient
+    expect(
+      await commandWait(host(), out, ['agex_flaky', '--timeout', '1500'], { client, api: null, pollMs: 100 })
+    ).toBe(2)
+    expect(calls).toBeGreaterThan(2)
+    expect(lines.at(-1)).toMatch(/^timeout after \d+s/)
   })
 
   it('lists children of a parent', async () => {
@@ -544,6 +586,7 @@ describe('daemon commands', () => {
       delegationApi: fakeDelegationApi as never,
       timing: { pollMs: 40, reportWaitMs: 0, reportPollMs: 10 },
       readMeminfo: async () => 'MemAvailable: 8388608 kB',
+      readPressure: async () => 'some avg10=0.00',
     })
 
     const { createDaemonClient, daemonPaths } =

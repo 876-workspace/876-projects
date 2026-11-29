@@ -1,9 +1,15 @@
 import {
   END_REASON_COPY,
   type AgentEndReason,
+  type EndClass,
   type StoredEndReason,
 } from '@876/projects/agent-end-reason'
-import type { FaceReason, FaceStatus } from './row-face'
+import {
+  storedEndFace,
+  stuckToolLabel,
+  type FaceReason,
+  type FaceStatus,
+} from './row-face'
 import type { PresenceExecution } from './types'
 
 export type RowStatusKind =
@@ -15,16 +21,16 @@ export type RowStatusKind =
   | 'quiet'
   | 'superseded'
 
-/** The only five words a worker row shows as its badge. */
 export type RowBadge = FaceStatus
 
 export type RowStatus = {
   kind: RowStatusKind
-  /** One of five badges; always shown as text, never colour alone. */
+  /** Always shown as text, never colour alone. */
   label: RowBadge
   tone: 'live' | 'bad' | 'good' | 'muted'
   /** The one face reason, from the fixed vocabulary; only Stopped or Waiting. */
   face: FaceReason | null
+  stuckTool?: string
   /** Why a stopped row ended: one plain sentence, shown in Details. */
   reason: string | null
   /** What to do next, for stopped rows. Never raw logs. */
@@ -121,14 +127,13 @@ const status = (
 
 /**
  * One status per row, from existing fields so old rows with no recorded
- * reason still read sensibly. The badge is one of four words; the specific
- * reason is a separate short line.
+ * reason still read sensibly.
  */
 export function rowStatus(
   execution: PresenceExecution,
   now: number
 ): RowStatus {
-  const result = endedStatus(execution, now)
+  const result = withStoredFace(execution, endedStatus(execution, now))
   const untitled = isUntitledName(execution.title)
   // A live or queued worker always keeps its card, named by the adapter's
   // fallback. Only an ended row with no usable name drops into the quiet
@@ -138,10 +143,31 @@ export function rowStatus(
   return { ...result, kind: 'quiet', untitled }
 }
 
+/**
+ * The daemon's classified end reason wins on the face of a stopped row: it
+ * read the exit itself, and it never carries raw provider text. A row taken
+ * over keeps "taken over"; rows with no recorded face keep the derived one.
+ */
+function withStoredFace(
+  execution: PresenceExecution,
+  result: RowStatus
+): RowStatus {
+  if (
+    execution.state !== 'ended' ||
+    result.label !== 'Stopped' ||
+    result.face === 'taken over'
+  )
+    return result
+  const stored = storedEndFace(execution)
+  return stored ? { ...result, face: stored.reason } : result
+}
+
 function endedStatus(execution: PresenceExecution, now: number): RowStatus {
   if (execution.queued && execution.state !== 'ended')
     return status('queued', 'Queued', 'muted')
   if (execution.state !== 'ended') {
+    const stuckTool = stuckToolLabel(execution, now)
+    if (stuckTool) return status('working', 'Stuck', 'bad', { stuckTool })
     const stale =
       !execution.live ||
       now - (execution.activity?.at ?? execution.lastActivityAt) >
@@ -160,7 +186,10 @@ function endedStatus(execution: PresenceExecution, now: number): RowStatus {
     return status('working', 'Working', 'live', { stale })
   }
   const { outcome, endReason } = execution
-  const reason = endReason?.reason ?? null
+  const reason =
+    endReason?.reason ??
+    endReasonOfClass(execution.runtimeSummary?.endClass) ??
+    null
   const attentionReason = (value: typeof reason): value is AgentEndReason =>
     ATTENTION_REASONS.some((item) => item === value)
   const work = didRealWork(execution, now)
@@ -222,8 +251,7 @@ function endedStatus(execution: PresenceExecution, now: number): RowStatus {
         : 'Ended before doing any work.',
       'Start it again if the work is still needed.'
     )
-  if (report && report.status === 'final')
-    return status('done', 'Done', 'good')
+  if (report && report.status === 'final') return status('done', 'Done', 'good')
   if (reason === 'lost')
     return stopped(
       'attention',
@@ -255,9 +283,33 @@ function endedStatus(execution: PresenceExecution, now: number): RowStatus {
 }
 
 /**
+ * The daemon's end class for a row that has no stored end reason, so an
+ * out-of-quota or out-of-memory end still reads as one. A clean end adds none.
+ */
+function endReasonOfClass(
+  endClass: EndClass | null | undefined
+): AgentEndReason | null {
+  switch (endClass) {
+    case 'quota':
+      return 'usage-limit'
+    case 'auth':
+      return 'auth'
+    case 'oom':
+      return 'oom'
+    case 'killed':
+      return 'canceled'
+    case 'crash':
+      return 'crashed'
+    default:
+      return null
+  }
+}
+
+/**
  * Every stored end reason folded into the fixed face vocabulary. Refusals at
  * launch (sign-in, never connected) read as never started; a supervisor's
- * time limit reads as cancelled; any other failure as crashed.
+ * time limit reads as cancelled; an out-of-memory kill as oom-killed; any
+ * other failure as crashed.
  */
 export function faceReasonOf(
   reason: StoredEndReason,
@@ -275,7 +327,10 @@ export function faceReasonOf(
       return 'cancelled'
     case 'auth':
     case 'startup-timeout':
+    case 'no-work':
       return 'never started'
+    case 'oom':
+      return launchFailed ? 'never started' : 'oom-killed'
     case 'completed':
       return null
     default:

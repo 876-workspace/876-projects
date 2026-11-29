@@ -44,9 +44,7 @@ describe('classifyExit', () => {
       )
     ).toMatchObject({ runtimeStatus: 'exited' })
     expect(
-      classifyExit(
-        facts({ exitKnown: false, exitCode: null, worked: true })
-      )
+      classifyExit(facts({ exitKnown: false, exitCode: null, worked: true }))
     ).toMatchObject({ runtimeStatus: 'exited' })
   })
 
@@ -110,6 +108,47 @@ describe('classifyExit', () => {
         })
       )
     ).toMatchObject({ runtimeStatus: 'lost', endReason: 'lost' })
+  })
+
+  it('lets a filed report decide the end of a process whose exit was not seen', () => {
+    expect(
+      classifyExit(
+        facts({
+          cause: 'lost',
+          exitKnown: false,
+          reportResult: 'completed',
+          detail:
+            'The worker PID disappeared before the daemon received an exit status.',
+        })
+      )
+    ).toMatchObject({
+      runtimeStatus: 'exited',
+      endReason: 'completed',
+      endClass: 'ok',
+    })
+  })
+
+  it('fails a managed worker that exited 0 having done no work (PROJ-226)', () => {
+    const noWork = facts({ connected: false, worked: true, noWork: true })
+    expect(classifyExit(noWork)).toMatchObject({
+      outcome: 'failed',
+      runtimeStatus: 'exited',
+      endReason: 'no-work',
+      endClass: 'crash',
+    })
+    expect(classifyExit({ ...noWork, managed: false }).endReason).not.toBe(
+      'no-work'
+    )
+    expect(classifyExit({ ...noWork, exitCode: 2 }).endReason).toBe('crashed')
+    expect(
+      classifyExit({ ...noWork, reportResult: 'completed' }).endReason
+    ).not.toBe('no-work')
+    expect(
+      classifyExit(facts({ connected: false, worked: true }))
+    ).toMatchObject({
+      outcome: 'completed',
+      endReason: 'exited-without-report',
+    })
   })
 
   it('marks a managed process that never connected as startup_failed', () => {
@@ -242,11 +281,33 @@ describe('classifyExit', () => {
       })
     })
 
-    it('oom: needs the kill signal; a plain SIGKILL stays killed', () => {
+    it('oom: a build killed inside the worker, then the worker ended by SIGTERM (PROJ-216)', () => {
+      expect(
+        classifyExit(
+          facts({ exitCode: null, signal: 'SIGTERM', oomKilled: true })
+        )
+      ).toMatchObject({ endClass: 'oom', endReason: 'oom', outcome: 'failed' })
       expect(
         classifyExit(facts({ exitCode: 1, signal: null, oomKilled: true }))
           .endClass
-      ).toBe('crash')
+      ).toBe('oom')
+    })
+
+    it('oom: needs a failed end; a clean or completed end and a plain SIGKILL are not oom', () => {
+      expect(
+        classifyExit(facts({ exitCode: 0, signal: null, oomKilled: true }))
+          .endClass
+      ).not.toBe('oom')
+      expect(
+        classifyExit(
+          facts({
+            exitCode: 1,
+            signal: null,
+            oomKilled: true,
+            reportResult: 'completed',
+          })
+        ).endClass
+      ).not.toBe('oom')
       expect(
         classifyExit(facts({ exitCode: null, signal: 'SIGKILL' })).endClass
       ).toBe('killed')
@@ -265,23 +326,59 @@ describe('classifyExit', () => {
 
   describe('kernelOomKilled', () => {
     const log = (text: string) => async () => text
+    const only = (pid: number) => ({ pids: [pid], unit: null })
     it('matches the kernel kill lines for this pid only', async () => {
       const killed =
         'Out of memory: Killed process 4242 (claude) total-vm:1kB\n'
-      expect(await kernelOomKilled(4242, 0, log(killed))).toBe(true)
-      expect(await kernelOomKilled(424, 0, log(killed))).toBe(false)
+      expect(await kernelOomKilled(only(4242), 0, log(killed))).toBe(true)
+      expect(await kernelOomKilled(only(424), 0, log(killed))).toBe(false)
       expect(
         await kernelOomKilled(
-          7,
+          only(7),
           0,
           log('oom-kill:constraint=CONSTRAINT_NONE,task=node,pid=7,uid=0')
         )
       ).toBe(true)
     })
 
+    it('matches a descendant the worker started, such as its tsgo (PROJ-216)', async () => {
+      const killed =
+        'oom-kill:constraint=CONSTRAINT_NONE,nodemask=(null),task_memcg=/user.slice,task=tsgo,pid=9191,uid=0\n' +
+        'Out of memory: Killed process 9191 (tsgo) total-vm:6291456kB\n'
+      expect(
+        await kernelOomKilled({ pids: [100, 9191], unit: null }, 0, log(killed))
+      ).toBe(true)
+      expect(
+        await kernelOomKilled({ pids: [100, 919], unit: null }, 0, log(killed))
+      ).toBe(false)
+    })
+
+    it("matches any kill inside the worker's scope cgroup, including its own memory cap", async () => {
+      const unit = 'eight76-worker-agex_1.scope'
+      const capKill =
+        'oom-kill:constraint=CONSTRAINT_MEMCG,nodemask=(null),oom_memcg=/system.slice/eight76-worker-agex_1.scope,task_memcg=/system.slice/eight76-worker-agex_1.scope,task=tsgo,pid=5,uid=0\n'
+      expect(await kernelOomKilled({ pids: [], unit }, 0, log(capKill))).toBe(
+        true
+      )
+      expect(
+        await kernelOomKilled(
+          { pids: [], unit: 'eight76-worker-agex_2.scope' },
+          0,
+          log(capKill)
+        )
+      ).toBe(false)
+      expect(
+        await kernelOomKilled(
+          { pids: [], unit: 'eight76-worker-agex_1.scope' },
+          0,
+          log(capKill.replaceAll('agex_1', 'agex_10'))
+        )
+      ).toBe(false)
+    })
+
     it('asks the log only for lines since the process started', async () => {
       let since = 0
-      await kernelOomKilled(1, 5_000_000, async (seconds) => {
+      await kernelOomKilled(only(1), 5_000_000, async (seconds) => {
         since = seconds
         return ''
       })
@@ -290,7 +387,7 @@ describe('classifyExit', () => {
 
     it('is false when the kernel log cannot be read', async () => {
       expect(
-        await kernelOomKilled(1, 0, async () => {
+        await kernelOomKilled(only(1), 0, async () => {
           throw new Error('Operation not permitted')
         })
       ).toBe(false)

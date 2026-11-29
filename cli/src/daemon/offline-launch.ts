@@ -29,6 +29,7 @@ import { createUsageDependencies, runUsageStep } from './usage-preflight.js'
 import {
   readProfilesConfig,
   resolveLaunchProfile,
+  withRequestedEffort,
   type LaunchProfileEntry,
 } from './profiles.js'
 import { prepareIsolatedWorktree } from './worktree.js'
@@ -97,9 +98,11 @@ export async function launchOffline(
     const profileName = quota?.chosen.name ?? route.profileName
     const selected = quota?.chosen.profile ?? route.profile
     if (quota?.warning) warn(quota.warning)
-    const profile = request.target?.effort
-      ? { ...selected, effort: request.target.effort }
-      : selected
+    const profile = withRequestedEffort(
+      profileName,
+      selected,
+      request.target?.effort
+    )
     const launchProfile = HARNESS_LAUNCH_PROFILES[profile.harness]
     if (!launchProfile || profile.runtime === 't3')
       throw new Error(

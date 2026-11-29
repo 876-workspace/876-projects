@@ -10,6 +10,7 @@ import {
 import {
   hasBriefAttemptByOtherExecution,
   hasBriefAttemptInRun,
+  hasLiveProcess,
   retrieveExecution,
   retrieveCheck,
   listRunAssignedIssueIds,
@@ -215,12 +216,17 @@ async function authorizeGrantedWorkerRequest(
     )
   }
   const route = `${input.method} ${input.route}`
-  if ([
-    'POST /delivery/operation-locks/acquire',
-    'POST /delivery/operation-locks/renew',
-    'POST /delivery/operation-locks/release',
-  ].includes(route))
-    return allowed('execution.self.write') && input.body.holderExecutionId === grant.executionId
+  if (
+    [
+      'POST /delivery/operation-locks/acquire',
+      'POST /delivery/operation-locks/renew',
+      'POST /delivery/operation-locks/release',
+    ].includes(route)
+  )
+    return (
+      allowed('execution.self.write') &&
+      input.body.holderExecutionId === grant.executionId
+    )
   if (route === 'POST /delivery/daemon/commands')
     return (
       allowed('execution.self.write') &&
@@ -238,7 +244,8 @@ async function authorizeGrantedWorkerRequest(
       input.params.commandId
     )
     return (
-      !command.error && command.data.requestedByExecutionId === grant.executionId
+      !command.error &&
+      command.data.requestedByExecutionId === grant.executionId
     )
   }
   if (route === 'POST /delivery/executions/:executionId/access-requests')
@@ -299,11 +306,27 @@ async function authorizeGrantedWorkerRequest(
   if (
     route === 'POST /delivery/agent-sessions/:sessionId/update' ||
     route === 'POST /delivery/agent-sessions/:sessionId/end'
-  )
-    return (
-      allowed('execution.self.write') &&
-      input.params.sessionId === grant.executionId
+  ) {
+    if (
+      !allowed('execution.self.write') ||
+      typeof input.params.sessionId !== 'string'
     )
+      return false
+    if (input.params.sessionId === grant.executionId) return true
+    // A parent may update or end its own direct child once no process of the
+    // child is running: in-process sub-agents (Claude's Agent tool) have no
+    // process of their own, so their parent's hook ends them (PROJ-218).
+    const child = await retrieveExecution(
+      input.organizationId,
+      input.params.sessionId
+    )
+    return (
+      !child.error &&
+      child.data.runId === grant.runId &&
+      child.data.parentExecutionId === grant.executionId &&
+      !(await hasLiveProcess(input.organizationId, input.params.sessionId))
+    )
+  }
   if (route === 'POST /delivery/delegation-tokens/verify')
     return input.body.token === input.token
   if (
@@ -401,7 +424,8 @@ async function authorizeGrantedWorkerRequest(
   }
   if (
     orchestrator &&
-    route === 'POST /projects/:projectId/plans/:planId/phases/:phaseId/notes/:noteId/resolve'
+    route ===
+      'POST /projects/:projectId/plans/:planId/phases/:phaseId/notes/:noteId/resolve'
   ) {
     return (
       (allowed('documentation.manage') || allowed('execution.delegate')) &&

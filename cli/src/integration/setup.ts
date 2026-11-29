@@ -3,6 +3,7 @@ import { dirname, join } from 'node:path'
 
 import { applyEdits, modify, parse } from 'jsonc-parser'
 import { parse as parseToml } from 'smol-toml'
+import { Document, parse as parseYaml, parseDocument } from 'yaml'
 import { HARNESS_LAUNCH_PROFILES } from '@876/projects/ai-catalog/seed'
 
 import {
@@ -193,6 +194,13 @@ export function applyMcpEntry(
   before: string | null,
   launch: McpLaunch
 ): string {
+  if (setupProfile(id).mcp?.format === 'yaml') {
+    const doc = before?.trim() ? parseDocument(before) : new Document({})
+    if (doc.errors.length > 0)
+      throw new Error(`${id}: config is not valid YAML; refusing to overwrite`)
+    doc.setIn([...mcpKeyFor(id), serverName(id)], mcpEntryFor(id, launch))
+    return String(doc)
+  }
   if (setupProfile(id).mcp?.format === 'toml') {
     const text = before ?? ''
     const block = tomlBlock(id, launch)
@@ -223,8 +231,13 @@ export function mcpEntryProblem(
   if (text === null) return null
   let entry: unknown
   try {
+    const format = setupProfile(id).mcp?.format
     const parsed =
-      setupProfile(id).mcp?.format === 'toml' ? parseToml(text) : parse(text)
+      format === 'toml'
+        ? parseToml(text)
+        : format === 'yaml'
+          ? parseYaml(text)
+          : parse(text)
     entry = (readPath(parsed, mcpKeyFor(id)) as Record<string, unknown>)?.[
       serverName(id)
     ]
@@ -240,7 +253,9 @@ export function hasMcpEntry(id: SetupHarnessId, text: string | null): boolean {
   if (text === null) return false
   if (setupProfile(id).mcp?.format === 'toml')
     return tomlEntryPattern(id).test(text)
-  const servers = readPath(parse(text), mcpKeyFor(id)) as
+  const parsed =
+    setupProfile(id).mcp?.format === 'yaml' ? parseYaml(text) : parse(text)
+  const servers = readPath(parsed, mcpKeyFor(id)) as
     Record<string, unknown> | undefined
   return servers?.[serverName(id)] !== undefined
 }

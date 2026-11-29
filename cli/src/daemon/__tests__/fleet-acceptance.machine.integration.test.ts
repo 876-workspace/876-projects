@@ -99,6 +99,7 @@ async function startDaemon(extra: Partial<Parameters<typeof runDaemon>[0]> = {})
     api: () => fakeApi(),
     timing: TIMING,
     readMeminfo: async () => 'MemAvailable: 8388608 kB',
+    readPressure: async () => 'some avg10=0.00',
     ...extra,
   })
   if (!daemon) throw new Error('daemon did not start')

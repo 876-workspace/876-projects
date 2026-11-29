@@ -17,6 +17,7 @@ export {
   listProjectPlanAssociations,
   listProjectPlanLabels,
   listProjectPlanSummaries,
+  planImportRevisionAt,
   resolvePlanById,
 } from './plans.reads.js'
 export type {

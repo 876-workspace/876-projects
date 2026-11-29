@@ -380,6 +380,8 @@ describe('managed delegations through the daemon', () => {
   let daemons: RunningDaemon[] = []
 
   beforeEach(async () => {
+    // Root detection must not depend on who runs the suite.
+    vi.spyOn(process, 'getuid').mockReturnValue(1000)
     vi.clearAllMocks()
     delivered = []
     clearLiveCaptureCache()
@@ -490,6 +492,7 @@ console.log('ran ' + args.join(' '))
       probes,
       usage: hermeticUsage(fake),
       readMeminfo: async () => 'MemAvailable: 8388608 kB',
+      readPressure: async () => 'some avg10=0.00',
     })
     if (!daemon) throw new Error('daemon did not start')
     daemons.push(daemon)
@@ -769,6 +772,41 @@ if (args.includes('gpt-5.4')) {
     expect(launched.env.PROJECTS_DELEGATION_TOKEN).toBe('secret-token')
     expect(launched.args[2]).toBe('exec')
     expect(launched.args).toContain('--json')
+  }, 20_000)
+
+  it('launches a named profile at the effort the delegation asked for (PROJ-230)', async () => {
+    await writeProfilesConfig({ homeDir: home } as HostEnvironment, {
+      profiles: {
+        slow: {
+          harness: 'codex',
+          model: 'gpt-5.1',
+          effort: 'medium',
+          account: 'codex-b',
+        },
+      },
+    })
+    const fake = fakeApi([
+      { ...initial, rawProfile: 'slow', rawReasoningEffort: 'high' },
+    ])
+    const client = await startDaemon(fake)
+
+    const started = await client.call('delegation.start', {
+      executionId: 'exec_initial',
+      cwd: work,
+    })
+    expect(started).toMatchObject({
+      ok: true,
+      profile: 'slow',
+      harness: 'codex',
+      model: 'gpt-5.1',
+      effort: 'high',
+    })
+    await nextEvent(client, 'exec_initial')
+    const launched = JSON.parse(
+      await readFile(join(work, 'launch.json'), 'utf8')
+    ) as { args: string[] }
+    expect(launched.args).toContain('model_reasoning_effort="high"')
+    expect(launched.args).not.toContain('model_reasoning_effort="medium"')
   }, 20_000)
 
   it('does not suspend or fall back on other failures', async () => {
@@ -1124,6 +1162,50 @@ if (args.includes('gpt-5.4')) {
   })
 
   describe('stream tap command and liveCapture policy', () => {
+    const rootClaudeSetup = async (profile: string) => {
+      vi.spyOn(process, 'getuid').mockReturnValue(0)
+      const claude = join(work, 'bin', 'claude')
+      await writeFile(
+        claude,
+        `#!/bin/sh\nexec "${process.execPath}" "${join(work, 'fake-harness.js')}" "$@"\n`
+      )
+      chmodSync(claude, 0o755)
+      await writeProfilesConfig({ homeDir: home } as HostEnvironment, {
+        profiles: {
+          bare: { harness: 'claude', model: 'sonnet' },
+          boxed: { harness: 'claude', model: 'sonnet', rootSandbox: true },
+        },
+      })
+      return await startDaemon(
+        fakeApi([{ ...initial, rawProfile: profile }]),
+        { ...PROBES, listModels: async () => ['sonnet'] }
+      )
+    }
+
+    it('gives a root trusted Claude worker IS_SANDBOX=1 from rootSandbox', async () => {
+      const client = await rootClaudeSetup('boxed')
+      const started = await client.call('delegation.start', {
+        executionId: 'exec_initial',
+        cwd: work,
+      })
+      expect(started).toMatchObject({ ok: true, profile: 'boxed' })
+      await nextEvent(client, 'exec_initial')
+      const launched = JSON.parse(
+        await readFile(join(work, 'launch.json'), 'utf8')
+      ) as { env: Record<string, string> }
+      expect(launched.env.IS_SANDBOX).toBe('1')
+    })
+
+    it('fails a root trusted Claude launch fast, naming rootSandbox, without the setting', async () => {
+      const client = await rootClaudeSetup('bare')
+      const refused = await client.call('delegation.start', {
+        executionId: 'exec_initial',
+        cwd: work,
+      })
+      expect(refused).toMatchObject({ ok: false })
+      expect(JSON.stringify(refused)).toContain('rootSandbox')
+    })
+
     it('adds Claude stream flags and a single --session-id while stripping parent OTLP and observer env', async () => {
       const claude = join(work, 'bin', 'claude')
       await writeFile(

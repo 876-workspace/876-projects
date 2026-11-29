@@ -103,6 +103,7 @@ export const HARNESS_LAUNCH_PROFILES = {
         'SessionStart',
         'PreCompact',
         'PostToolUse',
+        'PostToolUseFailure',
         'SubagentStart',
         'SubagentStop',
         'SessionEnd',
@@ -414,6 +415,20 @@ export const HARNESS_LAUNCH_PROFILES = {
       serverName: 'projects876',
     },
   }),
+  hermes: profile('hermes', ['chat', '-q'], positional, {
+    binaries: ['hermes-agent', 'hermes'],
+    source: 'hermes mcp --help',
+    modelFlags: ['--model', '-m'],
+    mcp: {
+      // Hermes reads `mcp_servers` from $HERMES_HOME/config.yaml (default ~/.hermes).
+      paths: ['.hermes/config.yaml'],
+      format: 'yaml',
+      key: 'mcp_servers',
+      entry: 'stdio',
+    },
+    notes:
+      'MCP format taken from Hermes documentation; the installed binary was not runnable when added.',
+  }),
   q: profile('q', ['chat', '--no-interactive'], positional, {
     source:
       'https://docs.aws.amazon.com/amazonq/latest/qdeveloper-ug/command-line.html',
@@ -457,6 +472,7 @@ export const CATALOG_LAUNCH_IDS: Readonly<Record<string, LaunchHarnessId>> = {
   aider: 'aider',
   'qwen-code': 'qwen',
   'kimi-code': 'kimi',
+  'hermes-agent': 'hermes',
   kiro: 'kiro',
   'factory-droid': 'droid',
   'grok-build': 'grok',

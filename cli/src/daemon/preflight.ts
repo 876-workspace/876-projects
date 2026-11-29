@@ -17,6 +17,7 @@ import { resolveMcpLaunch, type McpLaunch } from '../canonical.js'
 import { hostEnvironmentFromProcess, type HostEnvironment } from '../env.js'
 import type { HarnessId } from '../harness.js'
 import { harnessConfigPaths } from '../harnesses/adapters.js'
+import { TRUSTED_ACCESS_FLAGS } from '../harnesses/command.js'
 import { findBinary } from '../harnesses/shared.js'
 import { isValidModelToken } from '../model-token.js'
 import { registrationStatus } from '../registration.js'
@@ -25,7 +26,9 @@ import { accountInstance } from './observer.js'
 import { parseHarnessEnd } from './quota-parsers.js'
 import {
   checkSecretLookingEnv,
+  ProfileResolutionError,
   readProfilesConfig,
+  withRequestedEffort,
   type LaunchProfileEntry,
 } from './profiles.js'
 import {
@@ -34,6 +37,12 @@ import {
   type EligibilityCheck,
 } from './eligibility.js'
 import { redactSecrets } from './redact.js'
+import {
+  ROOT_REFUSAL_PATTERN,
+  headlessProfileEnv,
+  rootSandboxFailure,
+  runningAsRoot,
+} from './root-sandbox.js'
 import {
   getHarnessAuthCheckCommand,
   runUsageStep,
@@ -49,6 +58,75 @@ export { getHarnessAuthCheckCommand }
 export const MCP_START_PROBE_TIMEOUT_MS = 90_000
 
 export type ProbeMcpFn = (host: HostEnvironment) => Promise<string | null>
+
+export type ProbeHeadlessLaunchFn = (
+  profile: LaunchProfileEntry,
+  host: HostEnvironment,
+  isRoot: boolean
+) => Promise<string | null>
+
+/**
+ * Starts the harness with the trusted flag the daemon passes headless and the
+ * env it would get, and reports why it refused. Claude Code checks the flag
+ * (and root) before it reads any prompt, so `--version` spends no tokens.
+ */
+export const probeHeadlessLaunch: ProbeHeadlessLaunchFn = async (
+  profile,
+  host,
+  isRoot
+) => {
+  const harness = profile.harness as HarnessId
+  const flag = TRUSTED_ACCESS_FLAGS[harness]
+  const binary = HARNESS_LAUNCH_PROFILES[harness]?.binaries[0]
+  if (!flag || !binary) return null
+  const profileEnv = headlessProfileEnv(profile, isRoot)
+  const path = [
+    ...(profileEnv.PATH?.split(host.pathSeparator) ?? []),
+    ...host.pathDirs,
+    ...(process.env.PATH?.split(host.pathSeparator) ?? []),
+  ]
+    .filter(Boolean)
+    .join(host.pathSeparator)
+  return await new Promise<string | null>((resolvePromise) => {
+    let output = ''
+    let settled = false
+    const done = (value: string | null) => {
+      if (settled) return
+      settled = true
+      clearTimeout(timer)
+      resolvePromise(value)
+    }
+    const timer = setTimeout(() => {
+      try {
+        child?.kill('SIGKILL')
+      } catch {}
+      done(null)
+    }, 15_000)
+    timer.unref?.()
+    let child: ReturnType<typeof nodeSpawn> | undefined
+    try {
+      child = nodeSpawn(binary, [flag, '--version'], {
+        env: { ...process.env, ...profileEnv, PATH: path },
+        stdio: ['ignore', 'pipe', 'pipe'],
+      })
+    } catch (error) {
+      return done(error instanceof Error ? error.message : String(error))
+    }
+    const record = (chunk: Buffer) => {
+      output = (output + chunk.toString()).slice(-2000)
+    }
+    child.stdout?.on('data', record)
+    child.stderr?.on('data', record)
+    child.on('error', (error) => done(error.message))
+    child.on('close', (code) =>
+      done(
+        code === 0 && !ROOT_REFUSAL_PATTERN.test(output)
+          ? null
+          : redactSecrets(output.trim()) || `exited with code ${code}`
+      )
+    )
+  })
+}
 
 export type ProbeVersionFn = (
   harnessId: HarnessId,
@@ -1037,6 +1115,14 @@ export interface RunPreflightOptions {
     deps: UsageStepDeps
   }
   now?: number
+  /** Overrides root detection (tests). */
+  isRoot?: boolean
+  /**
+   * Runs the harness with the headless trusted flag and the env the daemon
+   * would give it, failing when that launch would be refused. `profiles check`
+   * sets it; the daemon's own launches skip the extra process.
+   */
+  probeHeadlessLaunch?: boolean
   skipMcp?: boolean
   /** Skips workspace-not-installed when an isolated worktree will be provisioned after preflight. */
   skipWorkspaceInstallCheck?: boolean
@@ -1045,6 +1131,7 @@ export interface RunPreflightOptions {
   probes?: {
     probeVersion?: ProbeVersionFn
     probeMcp?: ProbeMcpFn
+    probeLaunch?: ProbeHeadlessLaunchFn
     listModels?: (
       harnessId: HarnessId,
       account?: string
@@ -1315,6 +1402,24 @@ export async function runPreflight(
     }
   }
 
+  const rootFailure = rootSandboxFailure(
+    profile,
+    profileName,
+    options.isRoot
+  )
+  if (rootFailure) {
+    return {
+      ok: false,
+      code: 'access-unsupported',
+      message: rootFailure,
+      details: {
+        profile: profileName,
+        harness: profile.harness,
+        setting: 'rootSandbox',
+      },
+    }
+  }
+
   // 5. Harness availability check
   const probeVersion = probes.probeVersion ?? probeHarnessVersion
   const harnessVersion = await probeVersion(
@@ -1329,6 +1434,22 @@ export async function runPreflight(
       code: 'harness-unavailable',
       message: `${profile.harness} is not installed or did not start (${detail}). Install it or choose another profile.`,
       details: { harness: profile.harness, detail },
+    }
+  }
+
+  if (options.probeHeadlessLaunch && TRUSTED_ACCESS_FLAGS[profile.harness]) {
+    const refusal = await (probes.probeLaunch ?? probeHeadlessLaunch)(
+      profile,
+      host,
+      options.isRoot ?? runningAsRoot()
+    )
+    if (refusal) {
+      return {
+        ok: false,
+        code: 'access-unsupported',
+        message: `Headless launch of ${profileName} would fail: ${refusal}`,
+        details: { profile: profileName, harness: profile.harness },
+      }
     }
   }
 
@@ -1669,7 +1790,17 @@ export async function checkLocalProfileBeforeLaunch(options: {
         details: { profile: target.profile, profiles: Object.keys(profiles) },
       }
     }
-    profile = target.effort ? { ...found, effort: target.effort } : found
+    try {
+      profile = withRequestedEffort(target.profile, found, target.effort)
+    } catch (error) {
+      if (!(error instanceof ProfileResolutionError)) throw error
+      return {
+        ok: false,
+        code: 'invalid-model',
+        message: error.message,
+        details: error.details,
+      }
+    }
     profileName = target.profile
   } else {
     const harness = target.harness!

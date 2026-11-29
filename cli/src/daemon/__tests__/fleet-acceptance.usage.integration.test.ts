@@ -192,6 +192,7 @@ async function startDaemon(
     delegationApi: fake.api,
     probes: PROBES,
     readMeminfo: async () => 'MemAvailable: 8388608 kB',
+    readPressure: async () => 'some avg10=0.00',
     ...(extra.usage ? { usage: extra.usage } : {}),
   })
   if (!daemon) throw new Error('daemon did not start')
@@ -273,6 +274,19 @@ describe('fleet acceptance: quota, usage preflight and buckets', () => {
     expect(fake.upserts).toHaveLength(1)
     expect(fake.upserts[0]).toMatchObject({ accountRef: 'codex-a', status: 'suspended', reason: 'quota' })
     expect(delivered.filter((op) => (op.body as { endClass?: string }).endClass === 'quota')).toEqual([])
+    expect(delivered.filter((op) =>
+      op.kind === 'report' && op.key.endsWith(':quota:1')
+    )).toEqual([
+      expect.objectContaining({
+        executionId: 'exec_initial',
+        body: expect.objectContaining({
+          kind: 'recovery',
+          status: 'partial',
+          sourceRef: 'daemon:recovery:exec_initial:quota:1',
+          title: 'Recovery report (synthetic): quota reached',
+        }),
+      }),
+    ])
     expect(updates('exited')).toHaveLength(1)
     expect(updates('exited')[0]!.body).toMatchObject({ endClass: 'ok' })
     expect((updates('exited')[0]!.body as { endNotice: string }).endNotice).toContain(

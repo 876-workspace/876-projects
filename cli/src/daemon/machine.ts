@@ -105,6 +105,10 @@ export type MachineConfig = {
   roots: string[]
   /** Most managed workers this machine runs at once; unset means the default for its size. */
   maxWorkers?: number
+  /** Memory cap (MB) for each worker's systemd scope; unset means the default for its size. */
+  workerMemoryMaxMb?: number
+  /** MemAvailable (MB) that lets the oldest heavy job start while no heavy job runs; unset means 700 MB. */
+  heavyIdleFloorMb?: number
 }
 export async function machineConfig(homeDir: string): Promise<MachineConfig> {
   let config: Partial<MachineConfig> = {}
@@ -130,6 +134,14 @@ export async function machineConfig(homeDir: string): Promise<MachineConfig> {
     roots: config.roots ?? [join(homeDir, 'projects')],
     ...(Number.isInteger(config.maxWorkers) && config.maxWorkers! > 0
       ? { maxWorkers: config.maxWorkers }
+      : {}),
+    ...(Number.isInteger(config.workerMemoryMaxMb) &&
+    config.workerMemoryMaxMb! >= 512
+      ? { workerMemoryMaxMb: config.workerMemoryMaxMb }
+      : {}),
+    ...(Number.isInteger(config.heavyIdleFloorMb) &&
+    config.heavyIdleFloorMb! >= 128
+      ? { heavyIdleFloorMb: config.heavyIdleFloorMb }
       : {}),
   }
 }

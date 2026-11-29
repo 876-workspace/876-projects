@@ -31,7 +31,7 @@ describe('ai catalog seed validity', () => {
       }
       launchIds.add(id)
     }
-    expect(launchIds.size).toBe(21)
+    expect(launchIds.size).toBe(22)
     for (const key of [
       'roo-code',
       'vscode',

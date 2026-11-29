@@ -28,6 +28,7 @@ import { LiveTodos } from './live-todos'
 import { StageTrack } from './stage-track'
 import { MilestoneBadges } from './milestone-badges'
 import { PlanMap } from './plan-map'
+import { stuckToolLabel } from './row-face'
 import { countsSummary, groupRows } from './row-status'
 import { TaskProgress } from './task-blocks'
 import type { PresenceCardModel, PresenceExecution } from './types'
@@ -72,9 +73,8 @@ function provenanceHint(lead: PresenceExecution | undefined): string | null {
 }
 
 /**
- * The card's one status word, from the same five a row uses: Queued, Working,
- * Done or Stopped (Waiting on you comes from the stage). Telemetry states such
- * as "No recent activity" belong to the expanded details.
+ * The card's basic lifecycle status. The stage and tool watchdog can override
+ * it while the card is open.
  */
 export function cardStatusWord(
   model: Pick<PresenceCardModel, 'terminal' | 'status'>,
@@ -120,10 +120,14 @@ export function LiveScopeCard({
   const showPlanMap = orchestrated && model.todos.length > 0
   // A chain keeps finished steps on its timeline, so Earlier would repeat them.
   const earlier = shape === 'chain' ? [] : children
-  const attention =
+  const stuckTool = !terminal && lead ? stuckToolLabel(lead, now) : null
+  const stageAttention =
     model.stage === 'waiting' || model.stage === 'blocked'
       ? ATTENTION[model.stage]
       : null
+  const attention = stuckTool
+    ? { label: stuckTool, tone: 'bad' }
+    : stageAttention
   const hasDetails =
     Boolean(model.sessionTitle) ||
     Boolean(lead?.runtimeSummary || lead?.runtime) ||
@@ -194,12 +198,17 @@ export function LiveScopeCard({
             </span>
           ) : null}
         </span>
-        <span className="ml-auto inline-flex shrink-0 items-center gap-1.5">
+        <span
+          className={cn(
+            'ml-auto inline-flex items-center gap-1.5',
+            stuckTool ? 'min-w-0 [overflow-wrap:anywhere]' : 'shrink-0'
+          )}
+        >
           {attention ? (
             <span
               aria-hidden
               className={cn(
-                'size-2 rounded-full',
+                'size-2 shrink-0 rounded-full',
                 attention.tone === 'warn' ? 'bg-warn' : 'bg-bad'
               )}
             />
@@ -217,20 +226,24 @@ export function LiveScopeCard({
                   : 'text-fg-muted'
             )}
           >
-            {attention && !terminal ? attention.label : cardStatusWord(model, lead)}
+            {attention && !terminal
+              ? attention.label
+              : cardStatusWord(model, lead)}
           </span>
-          <span
-            suppressHydrationWarning
-            data-testid="run-duration"
-            className="text-fg-muted tabular-nums"
-            title={`${terminal ? 'Ran for' : 'Running for'} ${duration}`}
-          >
-            <span aria-hidden>· </span>
-            <span className="sr-only">
-              {terminal ? 'Ran for ' : 'Running for '}
+          {stuckTool ? null : (
+            <span
+              suppressHydrationWarning
+              data-testid="run-duration"
+              className="text-fg-muted tabular-nums"
+              title={`${terminal ? 'Ran for' : 'Running for'} ${duration}`}
+            >
+              <span aria-hidden>· </span>
+              <span className="sr-only">
+                {terminal ? 'Ran for ' : 'Running for '}
+              </span>
+              {duration}
             </span>
-            {duration}
-          </span>
+          )}
         </span>
         {hasDetails ? (
           <button
@@ -297,23 +310,23 @@ export function LiveScopeCard({
           </div>
         ) : null}
 
-        {attention ? (
+        {stageAttention && !stuckTool ? (
           <p
             role="status"
             className={cn(
               'flex items-start gap-2.5 rounded-xl px-3 py-2.5 text-[13px] leading-[18px]',
-              attention.tone === 'warn' ? 'bg-warn-soft' : 'bg-bad-soft'
+              stageAttention.tone === 'warn' ? 'bg-warn-soft' : 'bg-bad-soft'
             )}
           >
             <AlertCircle
               aria-hidden
               className={cn(
                 'mt-px size-4 shrink-0',
-                attention.tone === 'warn' ? 'text-warn' : 'text-bad'
+                stageAttention.tone === 'warn' ? 'text-warn' : 'text-bad'
               )}
             />
             <span className="text-fg min-w-0 break-words">
-              {activity ?? attention.label}
+              {activity ?? stageAttention.label}
             </span>
           </p>
         ) : null}
@@ -345,36 +358,38 @@ export function LiveScopeCard({
           </section>
         ) : null}
 
-        <footer
-          data-testid="card-footer"
-          className="flex min-w-0 items-center gap-3"
-        >
-          <div className="min-w-0 flex-1">
-            {attention ? null : (
-              <CurrentTaskLine
-                text={
-                  lead?.activity?.text ??
-                  activity ??
-                  (orchestrated && !terminal
-                    ? grouped.counts.live > 0
-                      ? `Coordinating ${grouped.counts.live} ${grouped.counts.live === 1 ? 'worker' : 'workers'}`
-                      : 'Idle'
-                    : null)
-                }
-                live={Boolean(lead?.live)}
-              />
-            )}
-          </div>
-          <time
-            suppressHydrationWarning
-            data-testid="last-sync"
-            className="text-fg-subtle ms-auto shrink-0 text-xs tabular-nums"
-            dateTime={new Date(model.lastActivityAt * 1000).toISOString()}
-            title={syncHint}
+        {stuckTool ? null : (
+          <footer
+            data-testid="card-footer"
+            className="flex min-w-0 items-center gap-3"
           >
-            Synced {formatCompactRelativeTime(model.lastActivityAt, now)}
-          </time>
-        </footer>
+            <div className="min-w-0 flex-1">
+              {attention ? null : (
+                <CurrentTaskLine
+                  text={
+                    lead?.activity?.text ??
+                    activity ??
+                    (orchestrated && !terminal
+                      ? grouped.counts.live > 0
+                        ? `Coordinating ${grouped.counts.live} ${grouped.counts.live === 1 ? 'worker' : 'workers'}`
+                        : 'Idle'
+                      : null)
+                  }
+                  live={Boolean(lead?.live)}
+                />
+              )}
+            </div>
+            <time
+              suppressHydrationWarning
+              data-testid="last-sync"
+              className="text-fg-subtle ms-auto shrink-0 text-xs tabular-nums"
+              dateTime={new Date(model.lastActivityAt * 1000).toISOString()}
+              title={syncHint}
+            >
+              Synced {formatCompactRelativeTime(model.lastActivityAt, now)}
+            </time>
+          </footer>
+        )}
       </div>
 
       {hasDetails ? (

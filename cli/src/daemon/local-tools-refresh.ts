@@ -39,6 +39,16 @@ export type LocalToolsRefreshRecord = {
   knowledgeSyncedSha: string | null
   /** The origin/main commit whose software catalog was last discovered and synced. */
   catalogSyncedSha: string | null
+  /** When the last agent-tools build (manual or scheduled) finished, epoch ms. */
+  buildCompletedAt?: number | null
+}
+
+/** The heavy lock was not granted: another build holds the host. */
+export class HostBusyError extends Error {
+  constructor() {
+    super('host busy: the heavy lock was not granted')
+    this.name = 'HostBusyError'
+  }
 }
 
 export const emptyRefreshRecord = (): LocalToolsRefreshRecord => ({
@@ -288,6 +298,17 @@ export function createLocalToolsRefresher(deps: RefreshDeps) {
       deps.log(`local tools refresh: built ${head.slice(0, 12)}`)
       return 'refreshed'
     } catch (error) {
+      if (error instanceof HostBusyError) {
+        // An agent-tools build holds the lock: not a failure, retried next tick.
+        notice(`skipped ${head.slice(0, 12)}: build in progress`)
+        return 'skipped'
+      }
+      // A build may have recorded itself while this refresh waited.
+      record = {
+        ...(await readRefreshRecord(deps.daemonDir)),
+        knowledgeSyncedSha: record.knowledgeSyncedSha,
+        catalogSyncedSha: record.catalogSyncedSha,
+      }
       await writeRefreshRecord(deps.daemonDir, {
         ...record,
         builtSha: built,
@@ -325,7 +346,7 @@ export function heavyQueueLock(queue: HeavyQueue) {
         status = await queue.status(id)
       }
       if (status.state !== 'admitted')
-        throw new Error('host busy: the heavy lock was not granted')
+        throw new HostBusyError()
       return await work()
     } finally {
       await queue.finish(id).catch(() => undefined)

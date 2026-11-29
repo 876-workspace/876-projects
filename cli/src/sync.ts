@@ -1,5 +1,6 @@
 import { copyFile, mkdir, writeFile } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
+import { Document, parseDocument } from 'yaml'
 import { HARNESS_LAUNCH_PROFILES } from '@876/projects/ai-catalog/seed'
 
 import {
@@ -217,6 +218,53 @@ async function writeTomlConfig(
     : { action: 'configured' }
 }
 
+async function writeYamlConfig(
+  path: string,
+  id: HarnessId,
+  options: SyncOptions
+): Promise<{
+  action: 'configured' | 'already-configured' | 'misconfigured' | 'failed'
+  detail?: string
+}> {
+  const exists = await fileExists(path)
+  const text = exists ? await readTextFile(path) : ''
+  if (text === null) return { action: 'failed', detail: `${path}: unreadable` }
+  const doc = text.trim() ? parseDocument(text) : new Document({})
+  if (doc.errors.length > 0 || (text.trim() && !record(doc.toJS())))
+    return {
+      action: 'failed',
+      detail: `${path}: unparseable; refusing to overwrite`,
+    }
+  const profile = HARNESS_LAUNCH_PROFILES[id].mcp!
+  const entryPath = [
+    ...mcpKeyPath(profile),
+    profile.serverName ?? PROJECTS_MCP_SERVER_NAME,
+  ]
+  const current: unknown = (
+    doc.getIn(entryPath) as { toJSON?: () => unknown } | undefined
+  )?.toJSON?.()
+  const state = current === undefined ? null : entryState(current, false)
+  if (state === 'registered' && !options.force)
+    return { action: 'already-configured' }
+  if (state === 'missing' && !options.force)
+    return {
+      action: 'misconfigured',
+      detail: `${path}: entry is disabled; run \`eight76 mcp sync --force\` to re-enable`,
+    }
+  if (state !== 'broken' && options.repairOnly)
+    return { action: 'already-configured' }
+  if (options.dryRun) return { action: 'configured', detail: 'dry-run' }
+  const repaired =
+    state === 'broken' ? entryLaunchProblem(current, false) : null
+  doc.setIn(entryPath, canonicalEntry(false))
+  await mkdir(dirname(path), { recursive: true })
+  if (exists) await backupFile(path)
+  await writeFile(path, String(doc), 'utf8')
+  return repaired
+    ? { action: 'configured', detail: `repaired: ${repaired}` }
+    : { action: 'configured' }
+}
+
 async function syncJsonHarness(
   id: HarnessId,
   displayName: string,
@@ -272,8 +320,11 @@ export async function syncHarness(
   const target =
     detection.configPaths.find((path) => detection.evidence.includes(path)) ??
     detection.configPaths[0]!
-  if (profile.format === 'toml') {
-    const outcome = await writeTomlConfig(target, id, options)
+  if (profile.format === 'toml' || profile.format === 'yaml') {
+    const outcome =
+      profile.format === 'toml'
+        ? await writeTomlConfig(target, id, options)
+        : await writeYamlConfig(target, id, options)
     if (outcome.action === 'configured' && outcome.detail === 'dry-run') {
       return {
         id,

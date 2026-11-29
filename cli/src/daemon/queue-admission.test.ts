@@ -4,6 +4,8 @@ import {
   availableMemoryMb,
   decideAdmission,
   defaultWorkerCap,
+  defaultWorkerMemoryMaxMb,
+  memoryPressure,
 } from './queue.js'
 
 describe('admission', () => {
@@ -64,6 +66,40 @@ describe('admission', () => {
         isTerminal: () => true,
       })
     ).toEqual({ admit: false, reason: '500 MB available, 1500 MB required' })
+  })
+
+  it('queues new workers under memory pressure even when MemAvailable looks fine (PROJ-216)', () => {
+    const base = {
+      minMemoryMb: 1500,
+      availableMb: 5000,
+      after: [],
+      isTerminal: () => true,
+    }
+    expect(decideAdmission({ ...base, pressure: 35.5 })).toEqual({
+      admit: false,
+      reason: 'memory pressure 35.5% (limit <20%)',
+    })
+    expect(decideAdmission({ ...base, pressure: 4 })).toEqual({ admit: true })
+  })
+
+  it('reads memory pressure from PSI, and 0 where there is none', async () => {
+    expect(
+      await memoryPressure(
+        async () => 'some avg10=27.31 avg60=3.00 avg300=1.00 total=1\nfull avg10=9.00'
+      )
+    ).toBe(27.31)
+    expect(
+      await memoryPressure(async () => {
+        throw new Error('ENOENT')
+      })
+    ).toBe(0)
+  })
+
+  it('caps each worker below the machine so one build cannot take it all (PROJ-216)', () => {
+    // hz-main: 7.7 GB, 1.5 GB reserve, room for one more 2 GB worker.
+    expect(defaultWorkerMemoryMaxMb(7745)).toBe(4161)
+    expect(defaultWorkerMemoryMaxMb(32_768)).toBe(29_184)
+    expect(defaultWorkerMemoryMaxMb(3000)).toBe(2048)
   })
 
   it('sizes the default limit from cores and memory', () => {

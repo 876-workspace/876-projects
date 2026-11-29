@@ -35,6 +35,8 @@ import {
 } from './credentials.js'
 import type { HookHarness } from './hook-normalize.js'
 import { HARNESS_ADAPTERS } from '../harnesses/adapters.js'
+import { readProfilesConfig } from '../daemon/profiles.js'
+import { rootSandboxFailure } from '../daemon/root-sandbox.js'
 import { probeMcpLoading } from './mcp-loading.js'
 import { findMcpRepoRoot, mcpDotEnvMismatches } from './mcp-connection.js'
 import {
@@ -58,6 +60,8 @@ export interface DoctorOptions {
   /** Override path to the canonical charter block file; pass `null` to treat it as unreachable. */
   canonicalCharterPath?: string | null
   env?: Record<string, string | undefined>
+  /** Overrides root detection (tests). */
+  isRoot?: boolean
 }
 
 async function readOptional(path: string): Promise<string | null> {
@@ -216,6 +220,13 @@ export async function runDoctor(
         ok: isBuildOk(currency),
         detail: formatBuildProvenance(currency),
       })
+  }
+  const profilesConfig = await readProfilesConfig(env).catch(() => null)
+  for (const [name, profile] of Object.entries(profilesConfig?.profiles ?? {})) {
+    if (profile.runtime === 't3') continue
+    const problem = rootSandboxFailure(profile, name, options?.isRoot)
+    if (problem)
+      checks.push({ name: `profile ${name} root sandbox`, ok: false, detail: problem })
   }
   const detected = await detectTargets(env)
   if (detected.length === 0)

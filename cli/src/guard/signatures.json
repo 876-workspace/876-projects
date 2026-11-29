@@ -1,6 +1,7 @@
 [
   { "tool": "tsc", "argv": [], "class": "check", "key": "tsc:{filter|cwd}" },
   { "tool": "vue-tsc", "argv": [], "class": "check", "key": "vue-tsc:{filter|cwd}" },
+  { "tool": "tsgo", "argv": [], "class": "check", "key": "tsgo:{filter|cwd}" },
   { "tool": "mypy", "argv": [], "class": "check", "key": "mypy:{filter|cwd}" },
   { "tool": "pyright", "argv": [], "class": "check", "key": "pyright:{filter|cwd}" },
   { "tool": "eslint", "argv": [], "class": "check", "key": "eslint:{cwd}", "when": "repo-wide" },
@@ -48,6 +49,8 @@
 
   { "tool": "pnpm", "argv": ["exec|dlx", "tsc"], "class": "check", "key": "tsc:{filter|cwd}" },
   { "tool": "pnpm", "argv": ["tsc"], "class": "check", "key": "tsc:{filter|cwd}" },
+  { "tool": "pnpm", "argv": ["exec|dlx", "tsgo"], "class": "check", "key": "tsgo:{filter|cwd}" },
+  { "tool": "pnpm", "argv": ["tsgo"], "class": "check", "key": "tsgo:{filter|cwd}" },
   { "tool": "pnpm", "argv": ["exec|dlx", "vue-tsc"], "class": "check", "key": "vue-tsc:{filter|cwd}" },
   { "tool": "pnpm", "argv": ["vue-tsc"], "class": "check", "key": "vue-tsc:{filter|cwd}" },
   { "tool": "pnpm", "argv": ["exec|dlx", "pyright"], "class": "check", "key": "pyright:{filter|cwd}" },
@@ -62,10 +65,16 @@
   { "tool": "pnpm", "argv": ["check"], "class": "check", "key": "pnpm-check:{filter|cwd}" },
 
   { "tool": "pnpm", "argv": ["exec|dlx", "vitest"], "class": "test", "key": "vitest:{filter|cwd}" },
+  { "tool": "pnpm", "argv": ["vitest"], "class": "test", "key": "vitest:{filter|cwd}" },
+  { "tool": "pnpm", "argv": ["run", "test"], "class": "test", "key": "pnpm-test:{filter|cwd}" },
+  { "tool": "pnpm", "argv": ["test"], "class": "test", "key": "pnpm-test:{filter|cwd}" },
   { "tool": "pnpm", "argv": ["exec|dlx", "jest"], "class": "test", "key": "jest:{filter|cwd}" },
   { "tool": "pnpm", "argv": ["exec|dlx", "playwright", "test"], "class": "test", "key": "playwright-test:{filter|cwd}" },
 
   { "tool": "pnpm", "argv": ["exec|dlx", "next", "build"], "class": "build", "key": "next-build:{filter|cwd}" },
+  { "tool": "pnpm", "argv": ["next", "build"], "class": "build", "key": "next-build:{filter|cwd}" },
+  { "tool": "pnpm", "argv": ["run", "build"], "class": "build", "key": "pnpm-build:{filter|cwd}" },
+  { "tool": "pnpm", "argv": ["build"], "class": "build", "key": "pnpm-build:{filter|cwd}" },
   { "tool": "pnpm", "argv": ["exec|dlx", "vite", "build"], "class": "build", "key": "vite-build:{filter|cwd}" },
   { "tool": "pnpm", "argv": ["exec|dlx", "turbo", "run", "build"], "class": "build", "key": "turbo-build:{filter|cwd}" },
   { "tool": "pnpm", "argv": ["exec|dlx", "turbo", "build"], "class": "build", "key": "turbo-build:{filter|cwd}" },
@@ -74,6 +83,7 @@
   { "tool": "pnpm", "argv": ["install|i"], "class": "install", "key": "pnpm-install:{filter|cwd}" },
 
   { "tool": "npx", "argv": ["tsc"], "class": "check", "key": "tsc:{filter|cwd}" },
+  { "tool": "npx", "argv": ["tsgo"], "class": "check", "key": "tsgo:{filter|cwd}" },
   { "tool": "npx", "argv": ["vue-tsc"], "class": "check", "key": "vue-tsc:{filter|cwd}" },
   { "tool": "npx", "argv": ["pyright"], "class": "check", "key": "pyright:{filter|cwd}" },
   { "tool": "npx", "argv": ["eslint"], "class": "check", "key": "eslint:{cwd}", "when": "repo-wide" },

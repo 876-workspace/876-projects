@@ -82,12 +82,7 @@ describe('rowStatus', () => {
       'done-no-report',
       'Done',
     ],
-    [
-      'completed, no work',
-      { outcome: 'completed', ...short },
-      'quiet',
-      'Done',
-    ],
+    ['completed, no work', { outcome: 'completed', ...short }, 'quiet', 'Done'],
     [
       'handed off',
       { outcome: 'handed_off', report: { title: 'r', status: 'partial' } },
@@ -347,7 +342,7 @@ describe('face reasons (PROJ-214)', () => {
   it.each([
     ['usage-limit', 'out of quota'],
     ['crashed', 'crashed'],
-    ['oom', 'crashed'],
+    ['oom', 'oom-killed'],
     ['permission-denied', 'crashed'],
     ['exited-without-report', 'crashed'],
     ['lost', 'lost'],
@@ -356,6 +351,7 @@ describe('face reasons (PROJ-214)', () => {
     ['timed-out', 'cancelled'],
     ['auth', 'never started'],
     ['startup-timeout', 'never started'],
+    ['no-work', 'never started'],
   ] as const)('%s reads as "%s"', (reason, face) => {
     const s = rowStatus(
       exec({ outcome: 'failed', ...work, endReason: { reason, detail: 'x' } }),
@@ -363,6 +359,93 @@ describe('face reasons (PROJ-214)', () => {
     )
     expect(s.label).toBe('Stopped')
     expect(s.face).toBe(face)
+  })
+
+  it.each([
+    ['quota', 'out of quota'],
+    ['crash', 'crashed'],
+    ['oom', 'oom-killed'],
+    ['killed', 'cancelled'],
+  ] as const)(
+    'with no stored reason, end class %s reads as "%s"',
+    (endClass, face) => {
+      const s = rowStatus(
+        exec({
+          outcome: 'failed',
+          ...work,
+          runtimeSummary: { endClass } as never,
+        }),
+        NOW
+      )
+      expect(s.label).toBe('Stopped')
+      expect(s.face).toBe(face)
+    }
+  )
+
+  it('a stored end reason wins over the end class', () => {
+    const s = rowStatus(
+      exec({
+        outcome: 'failed',
+        ...work,
+        endReason: { reason: 'lost', detail: null },
+        runtimeSummary: { endClass: 'quota' } as never,
+      }),
+      NOW
+    )
+    expect(s.face).toBe('lost')
+  })
+
+  const withEndFace = (endFace: unknown) =>
+    ({ metadata: { endFace } }) as unknown as PresenceExecution['runtime']
+
+  it("the daemon's classified end face wins over the derived reason", () => {
+    const s = rowStatus(
+      exec({
+        outcome: 'failed',
+        ...work,
+        endReason: { reason: 'crashed', detail: 'model not found' },
+        runtime: withEndFace({ reason: 'never started', resetsAt: null }),
+      }),
+      NOW
+    )
+    expect(s).toMatchObject({ label: 'Stopped', face: 'never started' })
+  })
+
+  it('an unknown stored end face is ignored, and taken over is kept', () => {
+    expect(
+      rowStatus(
+        exec({
+          outcome: 'failed',
+          ...work,
+          endReason: { reason: 'usage-limit', detail: null },
+          runtime: withEndFace({ reason: "You've hit your usage limit" }),
+        }),
+        NOW
+      ).face
+    ).toBe('out of quota')
+    expect(
+      rowStatus(
+        exec({
+          outcome: 'failed',
+          supersededBy: 'e2',
+          runtime: withEndFace({ reason: 'crashed', resetsAt: null }),
+        }),
+        NOW
+      ).face
+    ).toBe('taken over')
+  })
+
+  it('a stored end face never puts a reason on a Done row', () => {
+    expect(
+      rowStatus(
+        exec({
+          outcome: 'completed',
+          report: { title: 'r', status: 'final' },
+          runtime: withEndFace({ reason: 'crashed', resetsAt: null }),
+        }),
+        NOW
+      ).face
+    ).toBeNull()
   })
 
   it('a replaced or handed-off worker was taken over', () => {

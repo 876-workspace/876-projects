@@ -92,6 +92,10 @@ export type DelegationStartResult =
       ok: true
       executionId: string
       profile: string
+      /** The route this launch actually uses, after any explicit effort override. */
+      harness?: string
+      model?: string
+      effort?: string
       state: DaemonEntryPhase
       warnings: string[]
       /** Effective working directory (differs from requested cwd when an isolated worktree was created). */
@@ -286,6 +290,8 @@ export type DaemonMethods = {
     params: Record<string, never>
     result: {
       version: string
+      /** Absent on daemons built before ping exposed build provenance. */
+      commit?: string
       protocol: number
       pid: number
       startedAt: number

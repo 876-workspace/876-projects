@@ -28,16 +28,28 @@ export function managedCommand(command: string[], platform = process.platform) {
     : command
 }
 
+/** The systemd scope a managed worker runs in, named after its execution. */
+export const workerScopeUnit = (unit: string) =>
+  `eight76-worker-${unit}`.replace(/[^A-Za-z0-9_.-]/g, '-')
+
 /**
  * Runs a worker in its own systemd scope, outside the daemon's cgroup, so a
- * daemon crash or restart leaves the worker running.
+ * daemon crash or restart leaves the worker running. `OOMPolicy=continue`
+ * keeps the worker alive when the kernel kills one of its builds (systemd's
+ * default stops the whole scope); `memoryMaxMb` caps the scope's memory.
  */
 export function scopedWorkerCommand(
   command: string[],
   unit: string,
-  support: ScopeSupport = detectScopeSupport()
+  support: ScopeSupport = detectScopeSupport(),
+  limits: { memoryMaxMb?: number | null } = {}
 ): string[] {
-  return scopedUnitCommand(command, `eight76-worker-${unit}`, support)
+  return scopedUnitCommand(command, workerScopeUnit(unit), support, {
+    OOMPolicy: 'continue',
+    ...(limits.memoryMaxMb && limits.memoryMaxMb > 0
+      ? { MemoryMax: `${Math.floor(limits.memoryMaxMb)}M` }
+      : {}),
+  })
 }
 
 export const runLogPath = (runsDir: string, executionId: string) =>
@@ -59,11 +71,13 @@ export async function spawnManaged(input: {
   unref?: boolean
   inheritEnv?: false
   /** Names the worker's systemd scope; without it the worker stays in the daemon's cgroup. */
-  scope?: { unit: string; support?: ScopeSupport }
+  scope?: { unit: string; support?: ScopeSupport; memoryMaxMb?: number | null }
 }): Promise<Spawned> {
   const wrapped = managedCommand(input.command)
   const [file, ...args] = input.scope
-    ? scopedWorkerCommand(wrapped, input.scope.unit, input.scope.support)
+    ? scopedWorkerCommand(wrapped, input.scope.unit, input.scope.support, {
+        memoryMaxMb: input.scope.memoryMaxMb ?? null,
+      })
     : wrapped
   const { env } = buildChildEnv(
     input.inheritEnv === false ? {} : process.env,

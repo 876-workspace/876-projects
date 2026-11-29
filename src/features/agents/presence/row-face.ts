@@ -1,26 +1,54 @@
+import { DEFAULT_TOOL_TIMEOUT_MS } from '@876/projects/agent-tools/tool-timeout'
 import { formatCompactRelativeTime } from '@/features/agents/polling/relative-time'
 import type { PresenceExecution } from './types'
 
 /**
  * The live view display standard (PROJ-214). A worker row's face carries at
- * most: a short name, model · harness · effort, one status word, one reason
- * from a fixed vocabulary (Stopped or Waiting only) and one time. Everything
- * else (provenance, telemetry, tokens, files, raw end text, Brief and runtime
- * lines, report wording) lives in Details.
+ * most: a short name, model · harness · effort, one status, one reason and
+ * one time. The stuck reason includes its time. Provenance, telemetry, tokens,
+ * files, raw end text, Brief and runtime lines, and report wording live in Details.
  */
 export const FACE_STATUSES = [
   'Queued',
   'Working',
   'Waiting on you',
+  'Stuck',
   'Done',
   'Stopped',
 ] as const
 export type FaceStatus = (typeof FACE_STATUSES)[number]
 
+// Claude's MCP prefix and Codex's server.tool form both carry the server name.
+const PROJECTS_MCP_TOOL =
+  /^(?:mcp__(?:876(?:[-_]projects)?|projects876)__|(?:876(?:[-_]projects)?|projects876)\.)([a-z][a-z0-9_-]{0,63})$/
+
+/** The runtime can retain an unfinished tool item after its turn closes. */
+export function stuckToolLabel(
+  execution: Pick<PresenceExecution, 'state' | 'queued' | 'runtimeSummary'>,
+  now: number
+): string | null {
+  if (execution.state === 'ended' || execution.queued) return null
+  const { currentTool, openTurnStartedAt } = execution.runtimeSummary ?? {}
+  if (!currentTool || !openTurnStartedAt) return null
+  const tool = PROJECTS_MCP_TOOL.exec(currentTool.name)?.[1]
+  if (!tool) return null
+
+  const toolStart = Date.parse(currentTool.startedAt)
+  const turnStart = Date.parse(openTurnStartedAt)
+  const elapsedMs = now * 1000 - toolStart
+  const inCurrentTurn = toolStart >= turnStart
+  const overdue =
+    Number.isFinite(elapsedMs) && elapsedMs >= DEFAULT_TOOL_TIMEOUT_MS
+  if (!inCurrentTurn || !overdue) return null
+
+  return `Stuck: waiting on ${tool} for ${Math.floor(elapsedMs / 60_000)} min`
+}
+
 /** The only reasons a row may show. Never raw harness or provider text. */
 export const FACE_REASONS = [
   'out of quota',
   'crashed',
+  'oom-killed',
   'cancelled',
   'lost',
   'never started',

@@ -4,6 +4,7 @@ import {
 } from '@876/projects/agent-session-state'
 import { CANONICAL_PROJECTS_MCP } from './canonical.js'
 import { inspectMcpBuildCurrency } from './api-version.js'
+import { findStaleMcpServers, formatStaleMcpServers } from './mcp-processes.js'
 import {
   agentToolsBuildCommand,
   staleCliBuildWarning,
@@ -11,6 +12,10 @@ import {
 import { HARNESS_LAUNCH_PROFILES } from '@876/projects/ai-catalog/seed'
 import { hostEnvironmentFromProcess, type HostEnvironment } from './env.js'
 import { discoverHarnesses } from './harnesses/index.js'
+import {
+  probeMcpLoadingAccounts,
+  type McpLoadAccount,
+} from './integration/mcp-loading.js'
 import type { HarnessDetection, HarnessId, HarnessMcpState } from './harness.js'
 import { readCredentials } from './integration/credentials.js'
 import {
@@ -45,6 +50,7 @@ import {
 import {
   DELEGATION_START_TIMEOUT_MS,
   ensureDaemon,
+  formatLaunchRoute,
 } from '@876/projects/agent-daemon'
 import {
   isProjectsApiUnavailable,
@@ -221,6 +227,23 @@ async function commandDoctor(
       detection.projectsMcp === 'broken' ||
       detection.projectsMcp === 'unreadable'
   )
+  // Registered is not loaded: ask each registered harness itself.
+  const loading: { id: string; label: string; answer: McpLoadAccount }[] = []
+  for (const detection of installed) {
+    if (detection.projectsMcp !== 'registered') continue
+    for (const answer of await probeMcpLoadingAccounts(env, detection.id))
+      loading.push({
+        id: detection.id,
+        label:
+          answer.account === detection.id
+            ? detection.displayName
+            : `${detection.displayName} (${answer.account})`,
+        answer,
+      })
+  }
+  const notLoaded = loading.filter(
+    ({ answer }) => answer.state === 'not-loaded'
+  )
   const provenance = agentRuntimeProvenance()
   const creds = await readCredentials(env.homeDir).catch(() => null)
   const apiBaseUrl =
@@ -230,7 +253,12 @@ async function commandDoctor(
     env: process.env,
     apiBaseUrl,
   })
-  const hasProblems = problems.length > 0 || buildCurrency.stale
+  const staleServers = findStaleMcpServers()
+  const hasProblems =
+    problems.length > 0 ||
+    notLoaded.length > 0 ||
+    buildCurrency.stale ||
+    staleServers.length > 0
   const headroom = await daemonHeadroom(env, process.env)
   if (json) {
     out.log(
@@ -239,11 +267,15 @@ async function commandDoctor(
           runtime: provenance,
           canonical: CANONICAL_PROJECTS_MCP,
           mcpBuild: buildCurrency,
+          staleServers,
           headroom,
           detections,
+          loading: loading.map(({ id, answer }) => ({ id, ...answer })),
           problems: [
             ...problems.map((detection) => detection.id),
+            ...notLoaded.map(({ answer }) => `${answer.account}-not-loaded`),
             ...(buildCurrency.stale ? ['mcp-build-stale'] : []),
+            ...(staleServers.length > 0 ? ['mcp-servers-stale'] : []),
           ],
           warning: buildCurrency.warning,
           recommendation:
@@ -279,6 +311,7 @@ async function commandDoctor(
   if (buildCurrency.warning) {
     out.log(`Warning: ${buildCurrency.warning}`)
   }
+  for (const line of formatStaleMcpServers(staleServers)) out.log(line)
   out.log(formatHeadroomLine(headroom))
   out.log('')
   out.log(
@@ -290,12 +323,29 @@ async function commandDoctor(
       out.log(`${detection.displayName}: not installed`)
       continue
     }
-    const mark = detection.projectsMcp === 'registered' ? 'ok' : 'ACTION'
-    out.log(
-      `${detection.displayName}: ${mcpLabel(detection.projectsMcp)} [${mark}]`
-    )
+    if (detection.projectsMcp !== 'registered') {
+      out.log(
+        `${detection.displayName}: ${mcpLabel(detection.projectsMcp)} [ACTION]`
+      )
+      continue
+    }
+    for (const { id, label, answer } of loading) {
+      if (id !== detection.id) continue
+      out.log(
+        answer.state === 'loaded'
+          ? `${label}: registered, loaded [ok]`
+          : answer.state === 'unverified'
+            ? `${label}: registered, not verified (${answer.reason}) [ok]`
+            : `${label}: registered, NOT loaded (${answer.reason}) [ACTION]`
+      )
+    }
   }
   out.log('')
+  if (problems.length === 0 && notLoaded.length > 0) {
+    out.log('Registered harnesses that do not load the server need attention:')
+    out.log('open the harness, read its MCP list, then run eight76 mcp sync')
+    return 1
+  }
   if (problems.length > 0) {
     out.log('Recommended action:')
     out.log('eight76 mcp sync')
@@ -306,7 +356,14 @@ async function commandDoctor(
     out.log(agentToolsBuildCommand())
     return 1
   }
-  out.log('All installed harnesses have Projects MCP registered.')
+  if (staleServers.length > 0) {
+    out.log('Recommended action:')
+    out.log(`kill ${staleServers.map((server) => server.pid).join(' ')}`)
+    return 1
+  }
+  out.log(
+    'All installed harnesses have Projects MCP registered; those marked not verified have no listing command to confirm it loads.'
+  )
   return 0
 }
 
@@ -398,6 +455,7 @@ function usage(out: CliOutput): number {
   out.log(
     '       eight76 heavy [--class check|test|build|deploy|migrate] [--key <key>] [--max-wait 20m] [--lock <scope>] [--on <machine>] [--commit <sha>] [--verify <name> [--kind <kind>] [--level <level>]] -- command…'
   )
+  out.log('       eight76 heavy queue [--json]')
   out.log('       eight76 wait <executionId> | --any [--timeout <ms>] [--json]')
   out.log('       eight76 children [--parent <id>] [--json]')
   out.log('       eight76 reparent <executionId> [--parent <id>] [--json]')
@@ -530,7 +588,7 @@ export async function commandProfiles(
   if (!subcommand || subcommand === '--help' || subcommand === '-h') {
     out.log('Usage: eight76 profiles list [--json]')
     out.log(
-      '       eight76 profiles add <name> --harness <harness> --model <model> [--effort <effort>] [--account <account>] [--env K=V...] [--access standard|trusted] [--auth-check <cmd>]'
+      '       eight76 profiles add <name> --harness <harness> --model <model> [--effort <effort>] [--account <account>] [--env K=V...] [--access standard|trusted] [--auth-check <cmd>] [--root-sandbox|--no-root-sandbox]'
     )
     out.log('       eight76 profiles remove <name>')
     out.log('       eight76 profiles check [<name>] [--json]')
@@ -577,7 +635,7 @@ export async function commandProfiles(
     const name = rest[0] && !rest[0].startsWith('--') ? rest[0] : undefined
     if (!name) {
       out.log(
-        'Usage: eight76 profiles add <name> --harness <harness> --model <model> [--effort <effort>] [--account <account>] [--env K=V...] [--access standard|trusted] [--auth-check <cmd>]'
+        'Usage: eight76 profiles add <name> --harness <harness> --model <model> [--effort <effort>] [--account <account>] [--env K=V...] [--access standard|trusted] [--auth-check <cmd>] [--root-sandbox|--no-root-sandbox]'
       )
       return 1
     }
@@ -635,6 +693,11 @@ export async function commandProfiles(
       ...(account ? { account } : {}),
       ...(access === 'standard' || access === 'trusted' ? { access } : {}),
       ...(Object.keys(envEntries).length > 0 ? { env: envEntries } : {}),
+      ...(rest.includes('--root-sandbox')
+        ? { rootSandbox: true }
+        : rest.includes('--no-root-sandbox')
+          ? { rootSandbox: false }
+          : {}),
       ...(authCheck?.length ? { authCheck } : {}),
       ...(profileArgs ? { args: profileArgs } : {}),
       ...(minMemoryMbRaw ? { minMemoryMb: parseInt(minMemoryMbRaw, 10) } : {}),
@@ -713,6 +776,7 @@ export async function commandProfiles(
         profileName: name,
         cwd: checkCwd,
         env,
+        probeHeadlessLaunch: true,
       })
       if (isJson) {
         out.log(JSON.stringify(result, null, 2))
@@ -750,6 +814,7 @@ export async function commandProfiles(
         profileName: pName,
         cwd: checkCwd,
         env,
+        probeHeadlessLaunch: true,
       })
       results[pName] = res
       if (!res.ok) anyFailed = true
@@ -775,7 +840,57 @@ export async function commandProfiles(
   return 1
 }
 
+/**
+ * PROJ-220: `eight76 delegate` never fails silently. Any thrown error, and any
+ * non-zero exit that printed nothing, becomes an error line (stderr as well in
+ * --json mode) with a non-zero exit.
+ */
 export async function commandDelegate(
+  env: HostEnvironment,
+  out: CliOutput,
+  args: string[]
+): Promise<number> {
+  const json = args.includes('--json')
+  const logged: string[] = []
+  let errored = false
+  const tracked: CliOutput = {
+    log: (message) => {
+      logged.push(message)
+      out.log(message)
+    },
+    error: (message) => {
+      errored = true
+      if (out.error) out.error(message)
+      else console.error(message)
+    },
+  }
+  let code: number
+  try {
+    code = await commandDelegateInner(env, tracked, args)
+  } catch (error) {
+    const message = `Error: eight76 delegate failed: ${error instanceof Error ? error.message : String(error)}`
+    tracked.log(message)
+    emitCliError(out, message)
+    return 1
+  }
+  if (code !== 0 && !errored && !logged.length) {
+    const message =
+      'Error: eight76 delegate failed and reported no reason. Nothing was started; check eight76 daemon status and retry.'
+    out.log(message)
+    emitCliError(out, message)
+  } else if (code !== 0 && json && !errored) {
+    emitCliError(out, logged.at(-1) ?? 'Error: eight76 delegate failed.')
+  } else if (code === 0 && !logged.length) {
+    const message =
+      'Error: eight76 delegate produced no result, so no worker was started.'
+    out.log(message)
+    emitCliError(out, message)
+    return 1
+  }
+  return code
+}
+
+async function commandDelegateInner(
   env: HostEnvironment,
   out: CliOutput,
   args: string[]
@@ -1080,11 +1195,14 @@ export async function commandDelegate(
   if (!json && startResult.warnings?.length) {
     for (const warning of startResult.warnings) out.log(warning)
   }
-  const hName = created.harness ?? target?.harness ?? pName
-  const mName = created.model ?? target?.model ?? 'default'
+  const route = formatLaunchRoute({
+    harness: startResult.harness ?? created.harness ?? target?.harness ?? pName,
+    model: startResult.model ?? created.model ?? target?.model,
+    effort: startResult.effort ?? target?.effort,
+  })
   const summary =
     startResult.state === 'running'
-      ? `Started ${pName} (${hName}, ${mName}) on Brief ${briefKey} as task ${created.taskId}. You will get a notice when it finishes; check projects_read resource delegation before reporting its state.`
+      ? `Started ${pName} (${route}) on Brief ${briefKey} as task ${created.taskId}. You will get a notice when it finishes; check projects_read resource delegation before reporting its state.`
       : `Queued task ${created.taskId} on Brief ${briefKey}: ${startResult.queuedReason ?? 'waiting for admission'}. It starts automatically; you will get a notice.`
 
   const quota = await readQuota()

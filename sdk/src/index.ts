@@ -866,6 +866,7 @@ export type {
   PlanImportItem,
   PlanImportProblem,
   PlanImportResult,
+  PlanImportContent,
   PlanReconcileChange,
   PlanReconcileInput,
   PlanReconcileResult,

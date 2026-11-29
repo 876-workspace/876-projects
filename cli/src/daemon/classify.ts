@@ -30,6 +30,11 @@ export type ExitFacts = {
    * wrote its report file or ran past the startup window and exited cleanly.
    */
   worked?: boolean
+  /**
+   * 876 saw no sign of work for the whole run: no session bound, no activity,
+   * no changed files, no report file and no filed report.
+   */
+  noWork?: boolean
   outputTail: string
   /** Result of a worker-filed final report, if any. */
   reportResult: string | null
@@ -37,7 +42,10 @@ export type ExitFacts = {
   cause: 'exit' | 'max-runtime' | 'cancelled' | 'lost' | 'dependency-failed'
   /** Cancel reason or lost detail. */
   detail: string | null
-  /** The kernel log names this process as an out-of-memory kill. */
+  /**
+   * The kernel log names this worker, a process it started or its scope's
+   * cgroup in an out-of-memory kill during its life.
+   */
   oomKilled?: boolean
   /** Unix seconds; quota reset times are relative to it. */
   now?: number
@@ -57,23 +65,52 @@ export type ExitClassification = {
   /** True when the harness itself rejected the requested model. */
   modelError?: boolean
   /** The limit text and reset time when the end was a quota stop. */
-  quota: { limitText: string | null; resetAt: number | null; bucket?: string; windowKind?: string; windowInferred?: boolean } | null
+  quota: {
+    limitText: string | null
+    resetAt: number | null
+    bucket?: string
+    windowKind?: string
+    windowInferred?: boolean
+  } | null
 }
 
+/** What an out-of-memory kill may name for one worker: its pids and its scope unit. */
+export type OomTarget = {
+  /** The worker and every descendant seen under it. */
+  pids: readonly number[]
+  /** The worker's systemd scope (`eight76-worker-….scope`) when it has one. */
+  unit: string | null
+}
+
+const escapeRegExp = (text: string) =>
+  text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+
 /**
- * Whether the kernel log names `pid` as an out-of-memory kill since
- * `sinceMs`. Unreadable logs mean "no": a kill signal then stays `killed`.
+ * Whether the kernel log names one of the worker's processes, or its scope's
+ * cgroup, in an out-of-memory kill since `sinceMs`. Unreadable logs mean "no".
  */
 export async function kernelOomKilled(
-  pid: number,
+  target: OomTarget,
   sinceMs: number,
   read: (sinceSeconds: number) => Promise<string> = readKernelLog
 ): Promise<boolean> {
+  if (!target.pids.length && !target.unit) return false
   try {
     const log = await read(Math.floor(sinceMs / 1000))
-    return new RegExp(
-      `Killed process ${pid}\\b|oom-kill:.*\\bpid=${pid}\\b|Out of memory: Kill(?:ed)? process ${pid}\\b`
-    ).test(log)
+    const pids = target.pids.join('|')
+    const patterns = [
+      ...(pids
+        ? [
+            `Killed process (?:${pids})\\b`,
+            `oom-kill:.*\\bpid=(?:${pids})\\b`,
+            `Out of memory: Kill(?:ed)? process (?:${pids})\\b`,
+          ]
+        : []),
+      ...(target.unit
+        ? [`oom-kill:.*\\btask_memcg=[^,]*/${escapeRegExp(target.unit)}\\b`]
+        : []),
+    ]
+    return new RegExp(patterns.join('|')).test(log)
   } catch {
     return false
   }
@@ -107,7 +144,8 @@ export function classifyExit(facts: ExitFacts): ExitClassification {
       endClass: 'crash',
       quota: null,
     }
-  if (facts.cause === 'lost')
+  // A worker that filed its own report before vanishing ended on its word, not lost.
+  if (facts.cause === 'lost' && facts.reportResult === null)
     return {
       outcome: 'failed',
       runtimeStatus: 'lost',
@@ -164,13 +202,35 @@ export function classifyExit(facts: ExitFacts): ExitClassification {
       !facts.observerRefused ||
       (failedExit && facts.diedDuringStartup === true))
   const runtimeStatus = startupFailed ? 'startup_failed' : 'exited'
-  if (facts.oomKilled && facts.exitKnown && facts.signal === 'SIGKILL')
+  // An OOM kill anywhere in the worker's tree, then a failed end: the build's
+  // kill took the worker down (directly, or by SIGTERM from its scope).
+  if (facts.oomKilled && failedExit && facts.reportResult !== 'completed')
     return {
       outcome: 'failed',
       runtimeStatus,
       endReason: 'oom',
       endDetail: 'Killed by the kernel out-of-memory killer.',
       endClass: 'oom',
+      quota: null,
+    }
+  // A clean exit that left no trace (no session, activity, changes or report)
+  // did no work; calling it an ordinary exit hides a broken launch.
+  if (
+    facts.managed &&
+    facts.noWork &&
+    facts.cause === 'exit' &&
+    facts.exitKnown &&
+    facts.exitCode === 0 &&
+    facts.signal === null &&
+    facts.reportResult === null
+  )
+    return {
+      outcome: 'failed',
+      runtimeStatus,
+      endReason: 'no-work',
+      endDetail:
+        'Exited 0 without binding a session, recording activity, changing files or filing a report.',
+      endClass: 'crash',
       quota: null,
     }
   const end = classifyWorkerEnd({
@@ -182,16 +242,17 @@ export function classifyExit(facts: ExitFacts): ExitClassification {
     reportResult: facts.reportResult,
     outputTail: facts.outputTail,
   })
-  const parsed = facts.launch && facts.reportResult !== 'completed' && facts.cause === 'exit'
-    ? parseHarnessEnd({
-        exitCode: facts.exitKnown ? facts.exitCode : 0,
-        signal: facts.exitKnown ? facts.signal : null,
-        tail: facts.outputTail,
-        launch: facts.launch,
-        now: facts.now,
-        buckets: facts.buckets,
-      })
-    : null
+  const parsed =
+    facts.launch && facts.reportResult !== 'completed' && facts.cause === 'exit'
+      ? parseHarnessEnd({
+          exitCode: facts.exitKnown ? facts.exitCode : 0,
+          signal: facts.exitKnown ? facts.signal : null,
+          tail: facts.outputTail,
+          launch: facts.launch,
+          now: facts.now,
+          buckets: facts.buckets,
+        })
+      : null
   const modelError =
     parsed?.class === 'model' ||
     ((!parsed || parsed.class === 'none') && Boolean(end.modelError))
@@ -208,9 +269,15 @@ export function classifyExit(facts: ExitFacts): ExitClassification {
     end.reason === 'usage-limit'
       ? {
           limitText: end.detail,
-          resetAt: parsed?.resetsAt ?? parseQuotaReset(facts.outputTail, facts.now),
+          resetAt:
+            parsed?.resetsAt ?? parseQuotaReset(facts.outputTail, facts.now),
           ...(parsed?.bucket ? { bucket: parsed.bucket } : {}),
-          ...(parsed?.windowKind ? { windowKind: parsed.windowKind, windowInferred: parsed.windowInferred ?? false } : {}),
+          ...(parsed?.windowKind
+            ? {
+                windowKind: parsed.windowKind,
+                windowInferred: parsed.windowInferred ?? false,
+              }
+            : {}),
         }
       : null
   return {

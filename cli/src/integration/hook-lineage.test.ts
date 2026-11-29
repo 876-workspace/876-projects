@@ -418,3 +418,47 @@ it('does not register a pid or observed daemon watcher from a delegated worker h
     await daemon?.stop()
   }
 })
+it('does not adopt an inherited execution or parent as its own (PROJ-220)', async () => {
+  for (const harness of ['claude-code', 'codex', 'agy'] as const) {
+    const deps = await setup()
+    deps.env.PROJECTS_EXECUTION_ID = 'agex_stale'
+    deps.env.PROJECTS_PARENT_SESSION = 'agex_stale_parent'
+    await runHook(
+      harness,
+      'SessionStart',
+      JSON.stringify({ session_id: 'direct', source: 'startup' }),
+      deps
+    )
+    await runHook(
+      harness,
+      'UserPromptSubmit',
+      JSON.stringify({ session_id: 'direct', prompt: 'hello' }),
+      deps
+    )
+    const state = await readState(deps.homeDir, 'direct')
+    expect(state?.sessionId).not.toBe('agex_stale')
+    expect(state?.parentNativeId).toBeUndefined()
+    for (const call of (deps.api.start as ReturnType<typeof vi.fn>).mock
+      .calls as unknown[][])
+      expect(call[0]).not.toHaveProperty('parent')
+    expect(deps.api.update).not.toHaveBeenCalledWith(
+      'agex_stale',
+      expect.anything()
+    )
+  }
+})
+it('still adopts the execution of a launched worker', async () => {
+  const deps = await setup()
+  deps.env.PROJECTS_EXECUTION_ID = 'agex_worker'
+  deps.env.PROJECTS_PARENT_SESSION = 'agex_orch'
+  deps.env.PROJECTS_LAUNCHED_BY = 'eight76'
+  await runHook(
+    'codex',
+    'SessionStart',
+    JSON.stringify({ session_id: 'worker', source: 'startup' }),
+    deps
+  )
+  expect((await readState(deps.homeDir, 'worker'))?.sessionId).toBe(
+    'agex_worker'
+  )
+})

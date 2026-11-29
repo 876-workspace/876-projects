@@ -152,6 +152,7 @@ const END_REASON_TO_END_CLASS: Partial<Record<StoredEndReason, EndClass>> = {
   'max-runtime': 'crash',
   lost: 'crash',
   'exited-without-report': 'crash',
+  'no-work': 'crash',
 }
 
 function asAttributesRecord(value: unknown): Record<string, unknown> | null {

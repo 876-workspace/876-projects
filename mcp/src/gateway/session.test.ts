@@ -585,6 +585,7 @@ describe('projects_session', () => {
       // Must not pass parent sessionId or nativeRef (which would supersede the parent on the API)
       expect(attemptSpy).toHaveBeenCalledWith('org_test_123', 'impbrf_1', {
         parent: { sessionId: 'agex_parent' },
+        requireBriefRun: true,
       })
       // Joining returns the new ID without replacing the parent's binding or PID entry
       expect(getCurrentSession()).toBe('agex_parent')
@@ -833,6 +834,77 @@ describe('projects_session', () => {
       setCurrentSession(undefined)
       rmSync(homeDir, { recursive: true, force: true })
     }
+  })
+
+  it('lets a parent end its own direct child it did not start once no child process runs (PROJ-218)', async () => {
+    const g = await gateway()
+    g.fetchMock.mockImplementation(async () =>
+      Response.json(
+        { data: null, error: { code: 'projects/not-found', message: 'Not found' } },
+        { status: 404 }
+      )
+    )
+    vi.stubEnv('PROJECTS_EXECUTION_ID', 'agex_parent')
+    const retrieve = vi.spyOn(g.operator.agentSessions, 'retrieve')
+    const endSpy = vi
+      .spyOn(g.operator.agentSessions, 'end')
+      .mockResolvedValue({
+        data: { ...sessionData, id: 'agex_sub', state: 'ended' },
+        error: null,
+      } as never)
+    const childSession = (data: Record<string, unknown>) =>
+      retrieve.mockResolvedValue({
+        data: {
+          ...sessionData,
+          id: 'agex_sub',
+          parentId: 'agex_parent',
+          process: null,
+          ...data,
+        },
+        error: null,
+      } as never)
+    const endChild = () =>
+      g.client.callTool({
+        name: 'projects_session',
+        arguments: {
+          action: 'end',
+          session: 'agex_sub',
+          outcome: 'completed',
+          summary: 'Sub-agent finished',
+        },
+      })
+
+    // A hook-registered in-process sub-agent: direct child, no process.
+    childSession({})
+    const ended = await endChild()
+    expect(ended.isError, textOf(ended)).not.toBe(true)
+    expect(endSpy).toHaveBeenCalledWith(
+      'org_test_123',
+      'agex_sub',
+      expect.objectContaining({ outcome: 'completed' })
+    )
+
+    // A child whose own process still runs is refused; it ends itself.
+    endSpy.mockClear()
+    childSession({ process: { status: 'running', heartbeatAt: null } })
+    const running = await endChild()
+    expect(running.isError).toBe(true)
+    expect(textOf(running)).toContain('does not match the bound session')
+    expect(endSpy).not.toHaveBeenCalled()
+
+    // Someone else's child (or a grandchild) is refused.
+    childSession({ parentId: 'agex_other' })
+    const foreign = await endChild()
+    expect(foreign.isError).toBe(true)
+    expect(endSpy).not.toHaveBeenCalled()
+
+    // Updates keep the strict binding: only end is widened.
+    childSession({})
+    const update = await g.client.callTool({
+      name: 'projects_session',
+      arguments: { action: 'update', session: 'agex_sub', stage: 'blocked' },
+    })
+    expect(update.isError).toBe(true)
   })
 
   it('never adopts an ambient native session over a delegated worker principal', async () => {

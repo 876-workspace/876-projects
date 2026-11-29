@@ -1,22 +1,19 @@
 #!/usr/bin/env node
 // Builds the prebuilt agent tools (CLI and MCP bundles) that harness hooks and
 // the MCP launcher run. DTS is off and the heap is bounded, because the
-// declaration step OOMs the 7 GB host. Each bundle is built into dist.next and
-// its files are renamed into dist one by one (chunks first, entry points and
-// build-info.json last), so running processes keep the chunks they loaded and
-// a concurrent start never sees a deleted or half-written build. Nothing
-// else in the repo compiles code at runtime; this is the only build path.
+// declaration step OOMs the 7 GB host. Each bundle is built into its own
+// directory under `<pkg>/.builds/`, smoke-tested there, and published by
+// swapping the `<pkg>/dist` symlink in one rename (see publish.mjs), so a
+// running server keeps the build it loaded and a concurrent start never sees
+// a deleted or half-written build. Nothing else in the repo compiles code at
+// runtime; this is the only build path.
 import { spawnSync } from 'node:child_process'
-import {
-  existsSync,
-  mkdirSync,
-  readdirSync,
-  renameSync,
-  rmSync,
-  writeFileSync,
-} from 'node:fs'
-import { join, resolve } from 'node:path'
+import { existsSync, rmSync } from 'node:fs'
+import { join, relative, resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
+
+import { newBuildDir, publishBuild, pruneBuilds } from './publish.mjs'
+import { recordBuild, refreshRecordFile } from './refresh-record.mjs'
 
 const repoDir = resolve(import.meta.dirname, '..', '..')
 const MAX_OLD_SPACE_MB = 3072
@@ -30,9 +27,12 @@ const provenance = await import(
   ).href
 )
 
+// Unpublished build directories, removed when the build fails.
+const buildDirs = {}
+
 function fail(message) {
-  for (const pkg of PACKAGES)
-    rmSync(join(repoDir, pkg, 'dist.next'), { recursive: true, force: true })
+  for (const dir of Object.values(buildDirs))
+    rmSync(dir, { recursive: true, force: true })
   console.error(`agent-tools:build failed: ${message}`)
   process.exit(1)
 }
@@ -45,7 +45,8 @@ function buildBundle(pkg) {
   console.log(
     `agent-tools:build ${pkg}: tsup (DTS off, heap ${MAX_OLD_SPACE_MB} MB)`
   )
-  const result = spawnSync(tsup, ['--out-dir', 'dist.next'], {
+  buildDirs[pkg] = newBuildDir(pkgDir)
+  const result = spawnSync(tsup, ['--out-dir', buildDirs[pkg]], {
     cwd: pkgDir,
     stdio: 'inherit',
     env: {
@@ -86,11 +87,12 @@ function smoke(pkg, args, allowedStatuses = [0]) {
 }
 
 function smokeBundle(pkg) {
+  const out = relative(join(repoDir, pkg), buildDirs[pkg])
   if (pkg === 'cli') {
     // The CLI's usage path currently returns 2, including for --help.
-    smoke(pkg, ['dist.next/cli.js', '--help'], [0, 2])
+    smoke(pkg, [`${out}/cli.js`, '--help'], [0, 2])
     // Missing login/API state is allowed; loader errors and timeouts are not.
-    smoke(pkg, ['dist.next/cli.js', 'hook', 'claude-code', 'Stop'], null)
+    smoke(pkg, [`${out}/cli.js`, 'hook', 'claude-code', 'Stop'], null)
     // daemon.js always runs the daemon, ignoring --help. Link its static
     // imports without evaluating its top-level code or starting a service.
     smoke(pkg, [
@@ -103,7 +105,7 @@ import { createRequire, isBuiltin } from 'node:module'
 import { resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { SourceTextModule, SyntheticModule } from 'node:vm'
-const entry = pathToFileURL(resolve('dist.next/daemon.js'))
+const entry = pathToFileURL(resolve(${JSON.stringify(`${out}/daemon.js`)}))
 const require = createRequire(entry)
 const module = new SourceTextModule(readFileSync(entry, 'utf8'), {
   identifier: entry.href,
@@ -120,40 +122,9 @@ await module.link(async (specifier) => {
     ])
   } else {
     // Imports the full server graph, then exits before config/auth/network.
-    smoke(pkg, [
-      '--conditions=react-server',
-      'dist.next/index.js',
-      '--build-info',
-    ])
+    smoke(pkg, ['--conditions=react-server', `${out}/index.js`, '--build-info'])
   }
 }
-
-// Chunks, then source maps, then entry points; build-info.json is written last.
-function publishOrder(name) {
-  if (name.startsWith('chunk-') && !name.endsWith('.map')) return 0
-  if (name.endsWith('.map')) return 1
-  return 2
-}
-
-function publish(pkg, info) {
-  const pkgDir = join(repoDir, pkg)
-  const next = join(pkgDir, 'dist.next')
-  const dist = join(pkgDir, 'dist')
-  writeFileSync(
-    join(next, 'build-info.json'),
-    `${JSON.stringify(info, null, 2)}\n`
-  )
-  mkdirSync(dist, { recursive: true })
-  const names = readdirSync(next)
-    .filter((name) => name !== 'build-info.json')
-    .sort((a, b) => publishOrder(a) - publishOrder(b) || a.localeCompare(b))
-  for (const name of [...names, 'build-info.json'])
-    renameSync(join(next, name), join(dist, name))
-  rmSync(next, { recursive: true, force: true })
-}
-
-for (const pkg of PACKAGES)
-  rmSync(join(repoDir, pkg, 'dist.next'), { recursive: true, force: true })
 
 const sources = {}
 try {
@@ -169,21 +140,40 @@ try {
 }
 
 try {
-  for (const pkg of PACKAGES)
-    publish(pkg, {
+  for (const pkg of PACKAGES) {
+    publishBuild(join(repoDir, pkg), buildDirs[pkg], {
       package: pkg,
       commit: sources[pkg].commit,
       dirty: sources[pkg].dirty,
       sourceHash: sources[pkg].sourceHash,
       builtAt: new Date().toISOString(),
     })
+    delete buildDirs[pkg]
+  }
 } catch (error) {
   fail(
     `publishing into dist: ${error instanceof Error ? error.message : error}`
   )
 }
 
+for (const pkg of PACKAGES) {
+  const removed = pruneBuilds(join(repoDir, pkg))
+  if (removed.length)
+    console.log(
+      `agent-tools:build ${pkg}: removed ${removed.length} old build(s)`
+    )
+}
+
 for (const pkg of PACKAGES)
   console.log(
     `agent-tools:build ${pkg}: dist/build-info.json ${sources[pkg].sourceHash.slice(0, 12)}${sources[pkg].dirty ? ' (dirty)' : ''}`
   )
+
+// Make a manual build visible to `eight76 daemon status`. Never fails the build.
+try {
+  recordBuild({ commit: sources.cli.commit, file: refreshRecordFile() })
+} catch (error) {
+  console.warn(
+    `agent-tools:build: could not record the build: ${error instanceof Error ? error.message : error}`
+  )
+}

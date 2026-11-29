@@ -67,7 +67,7 @@ export const harnessLaunchProfileSchema = z.strictObject({
   mcp: z
     .strictObject({
       paths: z.array(z.string()).min(1),
-      format: z.enum(['json', 'jsonc', 'toml']),
+      format: z.enum(['json', 'jsonc', 'toml', 'yaml']),
       key: z.string().min(1),
       /** Nested location of the servers map when it is not the top-level `key` (opencode v2: `mcp.servers`). */
       keyPath: z.array(z.string().min(1)).min(2).optional(),

@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from '@testing-library/react'
+import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, expect, it, vi } from 'vitest'
 import type { PortalDiscussionList } from '@876/projects/portal'
@@ -29,7 +29,7 @@ const reply = (id: string) => ({
   ownerLabel: null,
 })
 beforeEach(() => {
-  vi.clearAllMocks()
+  mock.request.mockReset()
 })
 it('appends multiple Post pages without navigation, losing previous rows, or duplicate overlaps', async () => {
   const user = userEvent.setup()
@@ -81,10 +81,11 @@ it('keeps the full reply conversation when appending pages and preserves agent o
       initial={{ items: [reply('1'), reply('2')], hasMore: true }}
     />
   )
-  const first = screen.getByText('Reply 1')
+  const [firstReplyRow] = screen.getAllByRole('listitem')
   await user.click(screen.getByRole('button', { name: 'Load more replies' }))
   await screen.findByText('Reply 3')
-  expect(screen.getByText('Reply 1')).toBe(first)
+  expect(screen.getAllByRole('listitem')[0]).toBe(firstReplyRow)
+  expect(within(firstReplyRow).getByText('Reply 1')).toBeInTheDocument()
   expect(screen.getAllByText('Reply 2')).toHaveLength(1)
   expect(screen.getByText('Codex')).toBeInTheDocument()
   expect(screen.getByText('Owner: Alex')).toBeInTheDocument()

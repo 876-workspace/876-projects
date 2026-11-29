@@ -127,7 +127,8 @@ export function rowFaceLine(
   status: RowStatus,
   now: number,
   routeResetAt: number | null = null
-): { status: string; time: string } {
+): { status: string; time: string | null } {
+  if (status.stuckTool) return { status: status.stuckTool, time: null }
   const reset =
     status.face === 'out of quota'
       ? quotaResetLabel(execution, now, { routeResetAt })
@@ -139,7 +140,7 @@ export function rowFaceLine(
 }
 
 /** A quota route's known reset for this worker, from the fleet facts. */
-function useRouteResetAt(execution: PresenceExecution): number | null {
+export function useRouteResetAt(execution: PresenceExecution): number | null {
   const { routes } = useFleetFacts()
   return (
     routes.find(
@@ -283,14 +284,16 @@ export function WorkerRow({
             >
               {face.status}
             </span>
-            <time
-              suppressHydrationWarning
-              data-testid="row-elapsed"
-              className="text-fg-muted tabular-nums"
-            >
-              {' · '}
-              {face.time}
-            </time>
+            {face.time ? (
+              <time
+                suppressHydrationWarning
+                data-testid="row-elapsed"
+                className="text-fg-muted tabular-nums"
+              >
+                {' · '}
+                {face.time}
+              </time>
+            ) : null}
           </span>
           {status.label === 'Done' && execution.report && onSelect ? (
             <button
@@ -455,7 +458,7 @@ function LaunchFailureLine({
       <StatusIcon status={status} />
       <span className="min-w-0 [overflow-wrap:anywhere]">
         <span className="text-fg font-medium">{who}</span>
-        {` · ${face.status} · ${face.time}`}
+        {` · ${face.status}${face.time ? ` · ${face.time}` : ''}`}
       </span>
     </li>
   )

@@ -9,6 +9,7 @@ import {
 } from '@876/projects/agent-daemon'
 
 import { cliClientIdentity } from '../version.js'
+import { guardBinDir, installGuardBin } from './guard-bin.js'
 import { hostEnvironmentFromProcess } from '../env.js'
 import { createUsageDependencies } from './usage-preflight.js'
 import { collectUsageSnapshot, USAGE_REFRESH_MS } from './usage-snapshot.js'
@@ -118,6 +119,7 @@ export type RunDaemonOptions = {
   homeDir: string
   env?: Record<string, string | undefined>
   version: string
+  commit?: string
   /** Defaults to the stored credentials; tests inject a fake. */
   api?: () => DaemonApi | null
   /** Defaults to the stored credentials; tests inject fakes. */
@@ -127,10 +129,15 @@ export type RunDaemonOptions = {
   usage?: DelegationContext['usage']
   timing?: EngineOptions['timing']
   readMeminfo?: EngineOptions['readMeminfo']
+  readPressure?: EngineOptions['readPressure']
   /** Give each worker its own systemd scope; the installed daemon turns this on. */
   workerScopes?: boolean
   /** Most managed workers at once; the installed daemon passes the machine's limit. */
   maxWorkers?: number
+  /** Memory cap for each worker's scope; machine.json `workerMemoryMaxMb` overrides it. */
+  workerMemoryMaxMb?: number
+  /** The built guard script (`dist/guard.sh`); with it, workers' heavy commands go through the heavy queue. */
+  guardScript?: string
   heavyCapacity?: () => Promise<Capacity>
   heavyScan?: ProcScanner
 }
@@ -275,6 +282,8 @@ export async function runDaemon(
       await api()?.activity?.(id, text, isRunning)
     },
     warn: (message) => void log(message),
+    idleFloorMb: async () =>
+      (await machineConfig(options.homeDir)).heavyIdleFloorMb,
   })
   const journal = new Journal(paths)
   const sessions = cachedSessions(async (executionId) => {
@@ -422,6 +431,17 @@ export async function runDaemon(
     ...options.timing,
   }
   const directObserverRetries = new Map<string, ObserverRetryState>()
+  const workerMemoryMaxMb =
+    (await machineConfig(options.homeDir)).workerMemoryMaxMb ??
+    options.workerMemoryMaxMb
+  const guardBin = options.guardScript
+    ? await installGuardBin(guardBinDir(options.homeDir), options.guardScript)
+        .then(() => guardBinDir(options.homeDir))
+        .catch((error: unknown) => {
+          void log(`could not install the heavy-command guard: ${String(error)}`)
+          return undefined
+        })
+    : undefined
   running = new Engine({
     homeDir: options.homeDir,
     paths,
@@ -488,6 +508,10 @@ export async function runDaemon(
     }),
     timing,
     readMeminfo: options.readMeminfo,
+    readPressure: options.readPressure,
+    heavyIdleFloorMb: () => heavy.idleFloorMb(),
+    ...(workerMemoryMaxMb !== undefined ? { workerMemoryMaxMb } : {}),
+    ...(guardBin ? { guardBinDir: guardBin } : {}),
     workerScopes: options.workerScopes ?? false,
     ...(options.maxWorkers !== undefined
       ? { maxWorkers: options.maxWorkers }
@@ -739,6 +763,7 @@ export async function runDaemon(
     },
     ping: async () => ({
       version: options.version,
+      commit: options.commit ?? 'unknown',
       protocol: DAEMON_PROTOCOL,
       pid: process.pid,
       startedAt,

@@ -19,6 +19,7 @@ import {
   ProcScanner,
   processTreeRssMb,
   type ObservedBusyTree,
+  parseSwapMb,
 } from './proc-scan.js'
 import { isProcessAlive } from './watcher.js'
 
@@ -39,6 +40,9 @@ export async function availableMemoryMb(
   return Math.floor(freemem() / 1024 / 1024)
 }
 
+/** Memory pressure at or above this percentage admits no new worker or heavy job. */
+export const MEMORY_PRESSURE_LIMIT = 20
+
 export type Admission = { admit: true } | { admit: false; reason: string }
 
 /** Dependencies, the machine's worker limit and memory admission shared with managed worker launches. */
@@ -51,10 +55,17 @@ export function decideAdmission(input: {
   reservedMb?: number
   /** The machine's worker limit and how many managed workers run now. */
   workers?: { running: number; max: number }
+  /** Memory pressure (PSI `some avg10`, percent); swapping machines report it before MemAvailable drops. */
+  pressure?: number
 }): Admission {
   const waiting = input.after.filter((id) => !input.isTerminal(id))
   if (waiting.length)
     return { admit: false, reason: `waiting for ${waiting.join(', ')}` }
+  if (input.pressure !== undefined && input.pressure >= MEMORY_PRESSURE_LIMIT)
+    return {
+      admit: false,
+      reason: `memory pressure ${input.pressure}% (limit <${MEMORY_PRESSURE_LIMIT}%)`,
+    }
   if (input.workers && input.workers.running >= input.workers.max)
     return {
       admit: false,
@@ -80,6 +91,16 @@ export function defaultWorkerCap(totalMb: number, cores: number): number {
   )
 }
 
+/**
+ * The most memory one worker and everything it starts may use unless
+ * machine.json sets `workerMemoryMaxMb`: all but the machine's reserve and
+ * room for one more 2 GB worker, never under 2 GB. A runaway build then hits
+ * its own worker's cap instead of starving every other worker.
+ */
+export function defaultWorkerMemoryMaxMb(totalMb: number): number {
+  return Math.max(2048, Math.floor(totalMb - memoryReserveMb(totalMb) - 2048))
+}
+
 /** A worker that started this recently may not have used its memory yet. */
 export const NEW_WORKER_RESERVE_MS = 60_000
 
@@ -88,24 +109,78 @@ export type Capacity = {
   totalMb: number
   cores: number
   pressure: number
+  /** SwapTotal and SwapFree in MB; absent where the platform does not report them. */
+  swapTotalMb?: number
+  swapFreeMb?: number
 }
 export const memoryReserveMb = (totalMb: number) =>
   totalMb <= 4096 ? 768 : 1536
 
-export async function readCapacity(): Promise<Capacity> {
-  let pressure = 0
+/** PSI `some avg10` for memory, in percent; 0 where the kernel has no PSI. */
+export async function memoryPressure(
+  read: () => Promise<string> = () => readFile('/proc/pressure/memory', 'utf8')
+): Promise<number> {
   try {
-    const text = await readFile('/proc/pressure/memory', 'utf8')
-    pressure = Number(/^some avg10=([\d.]+)/m.exec(text)?.[1] ?? 0)
+    return Number(/^some avg10=([\d.]+)/m.exec(await read())?.[1] ?? 0) || 0
   } catch {
-    /* PSI is Linux-only. */
+    return 0 /* PSI is Linux-only. */
   }
+}
+
+export async function readCapacity(): Promise<Capacity> {
+  const meminfo = await readFile('/proc/meminfo', 'utf8').catch(() => '')
   return {
-    availableMb: await availableMemoryMb(),
+    availableMb: await availableMemoryMb(async () => meminfo),
     totalMb: totalmem() / 1024 / 1024,
     cores: cpus().length,
-    pressure,
+    pressure: await memoryPressure(),
+    ...parseSwapMb(meminfo),
   }
+}
+
+/**
+ * MemAvailable a machine needs before it runs a heavy job while no other heavy
+ * job runs, unless machine.json sets `heavyIdleFloorMb`. Idle agents can hold
+ * memory just under the normal reserve-plus-cost requirement for hours; without
+ * this floor the queue would never start anything.
+ */
+export const DEFAULT_HEAVY_IDLE_FLOOR_MB = 700
+
+/** Swap counts as exhausted when less than this share of it is free. */
+export const SWAP_EXHAUSTED_FREE_RATIO = 0.1
+
+/** A machine without swap is never swap-exhausted; the memory floor protects it. */
+export function swapExhausted(capacity: Capacity): boolean {
+  if (!capacity.swapTotalMb || capacity.swapFreeMb === undefined) return false
+  return capacity.swapFreeMb < capacity.swapTotalMb * SWAP_EXHAUSTED_FREE_RATIO
+}
+
+/**
+ * Admission for the oldest queued heavy job when no heavy job runs: the job's
+ * cost, the machine reserve and swap no longer count, only pressure and the
+ * idle floor, so the queue always makes progress.
+ */
+export function decideIdleHeavyAdmission(
+  capacity: Capacity,
+  floorMb: number
+): Admission {
+  // Pressure is a ten-second average and falls once the machine settles, so it
+  // cannot hold the queue forever the way a fixed memory requirement can.
+  if (capacity.pressure >= MEMORY_PRESSURE_LIMIT)
+    return {
+      admit: false,
+      reason: `memory pressure ${capacity.pressure}% (limit <${MEMORY_PRESSURE_LIMIT}%)`,
+    }
+  // Full swap alone must not hold the queue: idle agents fill it for hours
+  // while nothing heavy runs. The per-worker memory cap (PROJ-216) contains a
+  // job that overruns, so only pressure and the idle floor gate admission.
+  const availableMb = Math.floor(capacity.availableMb)
+  if (availableMb < floorMb)
+    return {
+      admit: false,
+      reason: `no heavy job running, but ${availableMb} MB available is under this machine's ${floorMb} MB floor`,
+    }
+  return { admit: true }
 }
 
 export function decideHeavyAdmission(
@@ -114,10 +189,10 @@ export function decideHeavyAdmission(
   running: number,
   reservedMb = 0
 ): Admission {
-  if (capacity.pressure >= 20)
+  if (capacity.pressure >= MEMORY_PRESSURE_LIMIT)
     return {
       admit: false,
-      reason: `memory pressure ${capacity.pressure}% (limit <20%)`,
+      reason: `memory pressure ${capacity.pressure}% (limit <${MEMORY_PRESSURE_LIMIT}%)`,
     }
   const cap = Math.max(1, Math.floor(capacity.cores / 2))
   if (running >= cap)
@@ -309,6 +384,8 @@ export class HeavyQueue {
       warn?: (message: string) => void
       now?: () => number
       completedTtlMs?: number
+      /** MemAvailable (MB) that admits the oldest job while no heavy job runs; machine.json `heavyIdleFloorMb`. */
+      idleFloorMb?: () => Promise<number | undefined> | number | undefined
     }
   ) {
     this.scanner =
@@ -624,12 +701,20 @@ export class HeavyQueue {
       (sum, job) => sum + Math.max(0, job.costMb - job.rssMb),
       0
     )
-    const decision = decideHeavyAdmission(
-      capacity,
-      checkCostMb,
-      active.length + observed.length,
-      reserved
-    )
+    const decision =
+      pending.length > 0
+        ? decideHeavyAdmission(
+            capacity,
+            checkCostMb,
+            active.length + observed.length,
+            reserved
+          )
+        : await this.admission(
+            capacity,
+            checkCostMb,
+            active.length + observed.length,
+            reserved
+          )
     const busy = !decision.admit || queued.length > 0
     const busyReason = !decision.admit
       ? decision.reason
@@ -744,6 +829,30 @@ export class HeavyQueue {
 
   private machineName(): string {
     return this.options.machine?.() || hostname()
+  }
+
+  async idleFloorMb(): Promise<number> {
+    try {
+      return (await this.options.idleFloorMb?.()) ?? DEFAULT_HEAVY_IDLE_FLOOR_MB
+    } catch (error) {
+      this.options.warn?.(`Heavy idle floor: ${String(error)}`)
+      return DEFAULT_HEAVY_IDLE_FLOOR_MB
+    }
+  }
+
+  /**
+   * The normal admission, except that with no heavy job running (queued or
+   * observed) the head of the queue only needs the idle floor and spare swap.
+   */
+  private async admission(
+    capacity: Capacity,
+    costMb: number,
+    running: number,
+    reservedMb: number
+  ): Promise<Admission> {
+    const decision = decideHeavyAdmission(capacity, costMb, running, reservedMb)
+    if (decision.admit || running > 0) return decision
+    return decideIdleHeavyAdmission(capacity, await this.idleFloorMb())
   }
 
   private sortedPending(): Job[] {
@@ -1066,12 +1175,11 @@ export class HeavyQueue {
       if (job.holderPidStart && !activeHolderIds.has(job.holderPidStart))
         job.holderPidStart = undefined
 
-      const decision = decideHeavyAdmission(
-        capacity,
-        job.costMb,
-        running,
-        reserved
-      )
+      // Only the head of the queue may use the idle rule; `running` is 0 only
+      // before anything has been admitted this pass.
+      const decision = blockedBy
+        ? decideHeavyAdmission(capacity, job.costMb, running, reserved)
+        : await this.admission(capacity, job.costMb, running, reserved)
       const fallbackBlockedHolder: HeavyHolder | undefined = blockedBy
         ? {
             pid: blockedBy.request.ownerPid,

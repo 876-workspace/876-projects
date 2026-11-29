@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   createLocalToolsRefresher,
   formatRefreshRecord,
+  HostBusyError,
   readRefreshRecord,
 } from './local-tools-refresh.js'
 
@@ -25,6 +26,7 @@ function setup(
     changed?: string
     head?: string
     failOn?: string
+    lockBusy?: boolean
   } = {}
 ) {
   const calls: string[] = []
@@ -41,7 +43,10 @@ function setup(
     return ''
   })
   const logs: string[] = []
-  const withLock = vi.fn(async <T>(work: () => Promise<T>) => work())
+  const withLock = vi.fn(async <T>(work: () => Promise<T>) => {
+    if (opts.lockBusy) throw new HostBusyError()
+    return work()
+  })
   const check = createLocalToolsRefresher({
     repo: dir,
     daemonDir: dir,
@@ -174,5 +179,16 @@ describe('local tools refresh', () => {
         line.includes('knowledge sync failed')
       )
     ).toBe(true)
+  })
+
+  it('records nothing as a failure when an agent-tools build holds the lock', async () => {
+    await seedBuilt()
+    const t = setup({ lockBusy: true })
+    expect(await t.check()).toBe('skipped')
+    expect(t.logs.some((l) => l.includes('build in progress'))).toBe(true)
+    const record = await readRefreshRecord(dir)
+    expect(record.result).toBe('ok')
+    expect(record.failedSha).toBeNull()
+    expect(await t.check()).toBe('skipped')
   })
 })

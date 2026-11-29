@@ -28,15 +28,23 @@ describe('classifyEndFace', () => {
 
   it.each([
     [{ endReason: 'crashed' }, 'crashed'],
-    [{ endReason: 'oom' }, 'crashed'],
+    [{ endReason: 'oom' }, 'oom-killed'],
     [{ endReason: 'exited-without-report' }, 'crashed'],
     [{ endReason: 'permission-denied' }, 'crashed'],
-    [{ endReason: 'canceled', outcome: 'cancelled', runtimeStatus: 'cancelled' }, 'cancelled'],
+    [
+      {
+        endReason: 'canceled',
+        outcome: 'cancelled',
+        runtimeStatus: 'cancelled',
+      },
+      'cancelled',
+    ],
     [{ endReason: 'max-runtime' }, 'cancelled'],
     [{ endReason: 'timed-out' }, 'cancelled'],
     [{ endReason: 'lost', runtimeStatus: 'lost' }, 'lost'],
     [{ endReason: 'auth' }, 'never started'],
     [{ endReason: 'startup-timeout' }, 'never started'],
+    [{ endReason: 'no-work' }, 'never started'],
     [{ runtimeStatus: 'startup_failed' }, 'never started'],
     [{ endReason: 'crashed', modelError: true }, 'never started'],
     [{ outcome: 'handed_off', endReason: null }, 'taken over'],

@@ -25,6 +25,82 @@ afterEach(async () => {
 
 describe('heavy command over the daemon socket', () => {
   it.each([
+    {
+      constraint: 'the configured idle floor',
+      availableMb: 899,
+      pressure: 0,
+      workerReason: '899 MB available, 900 MB required',
+      heavyReason:
+        "no heavy job running, but 899 MB available is under this machine's 900 MB floor",
+    },
+    {
+      constraint: 'memory pressure',
+      availableMb: 900,
+      pressure: 20,
+      workerReason: 'memory pressure 20% (limit <20%)',
+      heavyReason: 'memory pressure 20% (limit <20%)',
+    },
+  ])('holds worker launches and accepts heavy work under $constraint', async ({
+    availableMb,
+    pressure,
+    workerReason,
+    heavyReason,
+  }) => {
+    home = await mkdtemp(join(tmpdir(), 'eight76-heavy-socket-'))
+    await mkdir(join(home, '.876'))
+    await writeFile(join(home, '.876', 'machine.json'), '{"heavyIdleFloorMb":900}')
+    const env = { PROJECTS_DAEMON_DIR: join(home, 'daemon') }
+    daemon = await runDaemon({
+      homeDir: home,
+      env,
+      version: 'test',
+      api: () => null,
+      readMeminfo: async () => `MemAvailable: ${availableMb * 1024} kB`,
+      readPressure: async () => `some avg10=${pressure}`,
+      heavyCapacity: async () => ({
+        availableMb,
+        pressure,
+        totalMb: 4096,
+        cores: 2,
+      }),
+    })
+    const client = createDaemonClient(daemonPaths(home, env).socket)
+    expect(
+      await client.call('launch', {
+        executionId: 'exec_low_memory',
+        command: [process.execPath, '-e', 'process.exit(0)'],
+        cwd: home,
+        env: {},
+        minMemoryMb: 128,
+      })
+    ).toEqual({
+      accepted: true,
+      state: 'queued',
+      warnings: [],
+      queuedReason: workerReason,
+    })
+
+    const ownerStartTime = await processStartTime(process.pid)
+    if (!ownerStartTime) throw new Error('test process start time unavailable')
+    const job = await client.call('heavy.enqueue', {
+      jobClass: 'check',
+      key: 'projects:check',
+      ownerPid: process.pid,
+      ownerStartTime,
+      maxWaitMs: 60_000,
+    })
+    expect(job).toMatchObject({ state: 'queued', position: 1, reason: heavyReason })
+
+    availableMb = 900
+    pressure = 0
+    expect(await client.call('heavy.status', { id: job.id })).toMatchObject({
+      id: job.id,
+      state: 'admitted',
+    })
+    await client.call('heavy.finish', { id: job.id })
+  })
+
+  it.each([
     { serverRole: 'orchestrator', clientRole: 'implementer', overtakes: true },
     { serverRole: 'implementer', clientRole: 'orchestrator', overtakes: false },
     { serverRole: null, clientRole: 'orchestrator', overtakes: false },

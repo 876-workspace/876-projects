@@ -37,6 +37,7 @@ import {
   ACTIVE_LINE,
   GUIDANCE_NUDGE,
   contextOutput,
+  handBackEnd,
   runHook,
 } from './hook-run.js'
 import { transcriptModel } from './hook-identity.js'
@@ -498,6 +499,119 @@ describe('child sessions', () => {
     ])
     // A stopped sub-agent is no longer tracked, so nothing ends it a second time.
     expect((await readState(h, 'p'))?.children?.a1).toBeUndefined()
+  })
+  it.each([
+    [
+      { error: 'API Error: 529 overloaded' },
+      {
+        outcome: 'failed',
+        summary: 'Sub-agent failed: API Error: 529 overloaded',
+        endReason: 'crashed',
+        endDetail: 'API Error: 529 overloaded',
+      },
+    ],
+    [
+      { error: 'Interrupted by user', is_interrupt: true },
+      {
+        outcome: 'cancelled',
+        summary: 'Sub-agent was interrupted before it finished',
+        endReason: 'canceled',
+        endDetail: 'Interrupted by user',
+      },
+    ],
+  ])(
+    'ends a sub-agent whose Agent call failed with the reason (PROJ-218): %o',
+    async (failure, expected) => {
+      const h = home()
+      const { api, calls, open } = mockApi()
+      await writeState(h, 'p', {
+        harness: 'claude-code',
+        sessionId: 'ses_root',
+      })
+      open.add('ses_root')
+      const deps = { homeDir: h, env: {}, api }
+      await runHook(
+        'claude-code',
+        'PreToolUse',
+        JSON.stringify({
+          session_id: 'p',
+          tool_name: 'Agent',
+          tool_use_id: 'tu1',
+          tool_input: { description: 'Review', subagent_type: 'reviewer' },
+        }),
+        deps
+      )
+      await runHook(
+        'claude-code',
+        'SubagentStart',
+        JSON.stringify({ session_id: 'p', agent_id: 'a1' }),
+        deps
+      )
+      expect((await readState(h, 'p'))?.childToolUses).toEqual({ tu1: 'a1' })
+      // The failure names only the tool call, never the sub-agent id.
+      await runHook(
+        'claude-code',
+        'PostToolUseFailure',
+        JSON.stringify({
+          session_id: 'p',
+          tool_name: 'Agent',
+          tool_use_id: 'tu1',
+          tool_input: { description: 'Review', subagent_type: 'reviewer' },
+          ...failure,
+        }),
+        deps
+      )
+      expect(calls.filter(([kind]) => kind === 'end')).toEqual([
+        ['end', 'ses_1', expected],
+      ])
+      const state = await readState(h, 'p')
+      expect(state?.children?.a1).toBeUndefined()
+      expect(state?.childToolUses).toEqual({})
+    }
+  )
+  it('keeps a sub-agent whose end failed so session end retries it (PROJ-218)', async () => {
+    const h = home()
+    const { api, calls, open } = mockApi()
+    await writeState(h, 'p', {
+      harness: 'claude-code',
+      sessionId: 'ses_root',
+      children: { a1: 'ses_child' },
+    })
+    open.add('ses_root')
+    open.add('ses_child')
+    const end = api.end
+    let refuse = true
+    api.end = async (id, input) => {
+      if (refuse) throw new Error('projects/forbidden')
+      return end(id, input)
+    }
+    const deps = { homeDir: h, env: {}, api }
+    await runHook(
+      'claude-code',
+      'SubagentStop',
+      JSON.stringify({ session_id: 'p', agent_id: 'a1' }),
+      deps
+    )
+    expect((await readState(h, 'p'))?.children?.a1).toBe('ses_child')
+    refuse = false
+    await runHook(
+      'claude-code',
+      'SessionEnd',
+      JSON.stringify({ session_id: 'p' }),
+      deps
+    )
+    expect(calls).toContainEqual([
+      'end',
+      'ses_child',
+      { outcome: 'completed', summary: 'Session ended' },
+    ])
+  })
+  it('leaves a sub-agent open while its Agent call only launched it in the background', () => {
+    expect(handBackEnd({ status: 'async_launched' })).toBeNull()
+    expect(handBackEnd({ status: 'completed' })).toEqual({
+      outcome: 'completed',
+      summary: 'Sub-agent finished',
+    })
   })
   it('session end closes the bound session only if still open', async () => {
     const h = home()
@@ -1156,7 +1270,7 @@ describe('automatic harness lifecycle', () => {
   it('injects guidance at session start only and keeps prompts as silent activity', async () => {
     const h = home()
     const { api, calls } = mockApi()
-    const deps = { homeDir: h, env: { PROJECTS_EXECUTION_ID: 'ses_p' }, api }
+    const deps = { homeDir: h, env: { PROJECTS_EXECUTION_ID: 'ses_p', PROJECTS_LAUNCHED_BY: 'eight76' }, api }
     const start = await runHook(
       'claude-code',
       'SessionStart',
@@ -1242,7 +1356,7 @@ describe('automatic harness lifecycle', () => {
       })
       await runHook('claude-code', 'UserPromptSubmit', prompt('bound'), {
         homeDir: h,
-        env: { PROJECTS_PROJECT_KEY: 'WEB', PROJECTS_EXECUTION_ID: 'ses_x' },
+        env: { PROJECTS_PROJECT_KEY: 'WEB', PROJECTS_EXECUTION_ID: 'ses_x', PROJECTS_LAUNCHED_BY: 'eight76' },
         api,
       })
       for (const harness of ['codex', 'opencode'] as const)
@@ -1260,7 +1374,7 @@ describe('automatic harness lifecycle', () => {
     const { api, calls } = mockApi()
     const deps = {
       homeDir: h,
-      env: { PROJECTS_EXECUTION_ID: 'agex_worker' },
+      env: { PROJECTS_EXECUTION_ID: 'agex_worker', PROJECTS_LAUNCHED_BY: 'eight76' },
       api,
     }
     const output = await runHook(
@@ -1514,6 +1628,7 @@ describe('automatic harness lifecycle', () => {
       api,
       env: {
         PROJECTS_EXECUTION_ID: 'delegated',
+        PROJECTS_LAUNCHED_BY: 'eight76',
         PROJECTS_DELEGATION_TOKEN: 'scoped',
         PROJECTS_PROJECT_KEY: 'WEB',
       },
@@ -2120,7 +2235,7 @@ describe('agy native checklist sync', () => {
   it('syncs the agy plan to the worker session through the hook', async () => {
     const h = home()
     const { api, calls } = mockApi()
-    const deps = { homeDir: h, env: { PROJECTS_EXECUTION_ID: 'ses_w' }, api }
+    const deps = { homeDir: h, env: { PROJECTS_EXECUTION_ID: 'ses_w', PROJECTS_LAUNCHED_BY: 'eight76' }, api }
     const payload = (event: string, extra: object = {}) =>
       JSON.stringify({
         conversationId: 'conv-1',

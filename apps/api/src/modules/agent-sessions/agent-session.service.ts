@@ -1280,10 +1280,22 @@ export async function start(
     if (existingByRef) {
       // An unplanned session moves to the real Issue's Run when the agent
       // names its work; the Execution (and its live card) stays the same.
+      // PROJ-220: a session wrongly registered as another orchestrator's
+      // worker re-registers itself as an orchestrator on the Issue it names.
+      // It leaves that parent and keeps its own children, which reference it.
+      const reroot = Boolean(
+        context &&
+          !input.unplanned &&
+          !input.parent &&
+          input.identity?.role === 'orchestrator' &&
+          existingByRef.parentExecutionId &&
+          // A worker delegated on a Brief stays under its orchestrator.
+          !existingByRef.briefId
+      )
       const moved =
         context &&
         !input.unplanned &&
-        (await onStandingIssue(tx, tenantId, existingByRef))
+        (reroot || (await onStandingIssue(tx, tenantId, existingByRef)))
           ? await resolveRootRun(tx, tenantId, context, input, timestamp)
           : null
       await tx.execution.update({
@@ -1291,6 +1303,7 @@ export async function start(
         data: {
           lastServerActivityAt: timestamp,
           updatedAt: timestamp,
+          ...(reroot ? { parentExecutionId: null } : {}),
           ...(moved ? { runId: moved.runId, sessionTitle: input.title } : {}),
           ...identityPatch(input.identity, existingByRef),
         },

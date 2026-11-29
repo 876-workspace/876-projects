@@ -1,9 +1,9 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { PLAN_DOCUMENT_MAX_BYTES } from '@876/projects'
-import type { PlanImportResult, PlanReconcileChange } from '@876/projects'
+import type { PlanImportContent, PlanImportResult, PlanReconcileChange } from '@876/projects'
 import { mergePlanImportResults, planImportBatches } from './plans-batches.js'
-import { formatPlanImportSummary } from '@876/projects/planning-folder'
+import { formatPlanImportSummary, parsePlanningFolder } from '@876/projects/planning-folder'
 import type { DelegationApi } from './daemon/delegations.js'
 import { resolveDelegationApi } from './daemon/delegations.js'
 
@@ -14,6 +14,52 @@ export type PlansDeps = {
   homeDir?: string
   api?: DelegationApi | null
   print: (line: string) => void
+}
+
+type ImportManifestFile = {
+  kind: string
+  id: string | null
+  action: string
+  base?: PlanImportContent
+}
+
+function renderImportedContent(file: FolderFile, content: PlanImportContent): string {
+  const frontMatter = file.content.match(/^---\r?\n([\s\S]*?)\r?\n---\r?\n?/)
+  const body = String(content.body)
+  if (file.path === 'runbook.md') return body
+  if (file.path === 'plan.md') {
+    const title = String(content.title)
+    const heading = body.match(/^#\s+(.+)$/m)?.[1]?.trim() ?? 'Plan'
+    const metadata = frontMatter?.[1]?.replace(/^title:.*(?:\r?\n|$)/m, '').trimEnd()
+    const values = [metadata, title === heading ? null : `title: ${formatYamlScalar(title)}`].filter(Boolean)
+    return values.length ? `---\n${values.join('\n')}\n---\n${body}` : body
+  }
+  const parsed = parsePlanningFolder([file])
+  const brief = parsed.briefs[0]
+  if (brief) {
+    return formatBriefFile({
+      ...brief,
+      title: String(content.title),
+      bodyMarkdown: body,
+      size: content.size as string | null,
+      parentSections: content.parentSections as string[],
+      scopePaths: content.scopePaths as string[],
+      forbiddenPaths: content.forbiddenPaths as string[],
+    }, content.parent as string | null, brief.dependsOn)
+  }
+  const decision = parsed.decisions[0]
+  if (decision) {
+    const heading = `# D${String(decision.number).padStart(2, '0')}: ${String(content.title)}`
+    const alternatives = decision.sections.alternatives
+    const consequences = String(content.consequences)
+    return [
+      frontMatter?.[0].trimEnd(), heading, `## Status\n\n${decision.status}`,
+      `## Decision\n\n${body}`,
+      alternatives && `## Alternatives considered\n\n${alternatives}`,
+      consequences && `## Consequences\n\n${consequences}`,
+    ].filter(Boolean).join('\n\n') + '\n'
+  }
+  return file.content
 }
 
 export function readFolder(
@@ -353,6 +399,7 @@ export async function plansImportCommand(
   const project = flagValue(args, '--project')
   const issue = flagValue(args, '--issue')
   const goal = flagValue(args, '--goal')
+  const prefer = flagValue(args, '--prefer')
   const dryRun = args.includes('--dry-run')
 
   const nonFlagArgs: string[] = []
@@ -360,7 +407,8 @@ export async function plansImportCommand(
     if (
       args[i] === '--project' ||
       args[i] === '--issue' ||
-      args[i] === '--goal'
+      args[i] === '--goal' ||
+      args[i] === '--prefer'
     ) {
       i++
     } else if (args[i] === '--dry-run') {
@@ -375,10 +423,11 @@ export async function plansImportCommand(
     !folderArg ||
     !project ||
     (args.includes('--issue') && !issue) ||
-    (args.includes('--goal') && !goal)
+    (args.includes('--goal') && !goal) ||
+    (args.includes('--prefer') && prefer !== 'repo' && prefer !== '876')
   ) {
     deps.print(
-      'Usage: eight76 plans import <folder> --project <id|key> [--issue <key>] [--goal <key|name>] [--dry-run]'
+      'Usage: eight76 plans import <folder> --project <id|key> [--issue <key>] [--goal <key|name>] [--prefer repo|876] [--dry-run]'
     )
     return 1
   }
@@ -407,10 +456,13 @@ export async function plansImportCommand(
   let lastImportedAt: number | undefined
   let manifestIssue: string | undefined
   let manifestGoal: string | undefined
+  let manifestFiles: Record<string, ImportManifestFile> = {}
+  const manifestPath = path.join(folderPath, 'manifest.json')
   const manifestFile = files.find((f) => f.path === 'manifest.json')
-  if (manifestFile) {
+  if (manifestFile || oversizedFiles.includes('manifest.json')) {
     try {
-      const parsed = JSON.parse(manifestFile.content)
+      const parsed = JSON.parse(manifestFile?.content ?? fs.readFileSync(manifestPath, 'utf8'))
+      if (parsed.files && typeof parsed.files === 'object') manifestFiles = parsed.files
       if (typeof parsed.importedAt === 'number') {
         lastImportedAt = parsed.importedAt
       }
@@ -437,7 +489,10 @@ export async function plansImportCommand(
   const effectiveIssue = issue ?? manifestIssue
   const effectiveGoal = goal ?? manifestGoal
 
-  const apiFiles = files.filter((f) => f.path !== 'manifest.json')
+  const apiFiles = files.filter((f) => f.path !== 'manifest.json').map((file) => {
+    const base = manifestFiles[file.path]?.base
+    return base ? { ...file, base } : file
+  })
 
   const api =
     deps.api ??
@@ -464,23 +519,30 @@ export async function plansImportCommand(
     ? { batches: [apiFiles], notUploaded: [] }
     : planImportBatches(apiFiles)
   const results: PlanImportResult[] = []
+  const repoChanges = new Map<string, string>()
+  const syncedBases = new Map<string, PlanImportContent>()
+  let importFailed = false
   for (const [index, batch] of batches.entries()) {
     if (batches.length > 1) {
       deps.print(
         `Importing ${folderName}: group ${index + 1} of ${batches.length}`
       )
     }
+    const request = {
+      folder: folderName,
+      files: batch.map((file) => repoChanges.has(file.path)
+        ? { ...file, content: repoChanges.get(file.path)!, base: syncedBases.get(file.path) }
+        : file),
+      issue: effectiveIssue,
+      ...(effectiveGoal !== undefined ? { goal: effectiveGoal } : {}),
+      ...(prefer === 'repo' || prefer === '876' ? { prefer } : {}),
+      dryRun,
+      lastImportedAt,
+    } satisfies Parameters<typeof api.projects.delivery.planImports.create>[2]
     let res = await api.projects.delivery.planImports.create(
       api.organizationId,
       projectId,
-      {
-        folder: folderName,
-        files: batch,
-        issue: effectiveIssue,
-        ...(effectiveGoal !== undefined ? { goal: effectiveGoal } : {}),
-        dryRun,
-        lastImportedAt,
-      }
+      request
     )
     // A group is idempotent, so a transient server failure (a slow database
     // transaction, a function timeout) is retried before the import stops.
@@ -493,14 +555,7 @@ export async function plansImportCommand(
       res = await api.projects.delivery.planImports.create(
         api.organizationId,
         projectId,
-        {
-          folder: folderName,
-          files: batch,
-          issue: effectiveIssue,
-          ...(effectiveGoal !== undefined ? { goal: effectiveGoal } : {}),
-          dryRun,
-          lastImportedAt,
-        }
+        request
       )
     }
     if (res.error) {
@@ -515,11 +570,18 @@ export async function plansImportCommand(
           `Groups 1 to ${index} were imported; run the command again to continue.`
         )
       }
-      return 1
+      importFailed = true
+      break
     }
     results.push(res.data)
+    for (const file of request.files) {
+      const entry = res.data.sync?.[file.path]
+      if (entry?.base) syncedBases.set(file.path, entry.base)
+      if (entry?.repo) repoChanges.set(file.path, renderImportedContent(file, entry.repo))
+    }
   }
 
+  if (results.length === 0 && importFailed) return 1
   const result = mergePlanImportResults(results, notUploaded)
   const summaryLines = formatPlanImportSummary(
     folderName,
@@ -531,15 +593,23 @@ export async function plansImportCommand(
     deps.print(line)
   }
   for (const filePath of oversizedFiles) {
+    if (filePath === 'manifest.json') continue
     deps.print(`Not sent: ${filePath}. Larger than 512 KB.`)
   }
 
   const conflicts = result.items.filter((i) => i.action === 'conflict').length
+  for (const item of result.items.filter((item) => item.action === 'conflict')) {
+    const diff = results.map((group) => group.sync?.[item.path]?.diff).find(Boolean)
+    if (diff) deps.print(diff)
+  }
+  if (conflicts > 0 && results.some((group) => Object.values(group.sync ?? {}).some((entry) => entry.diff))) {
+    deps.print('Resolve content conflicts with --prefer repo or --prefer 876.')
+  }
   // With conflicts the previous import time stays: advancing it would make the 876-side
   // edits that caused them look older than the last import, and the next run would overwrite them.
   const importedAt =
-    conflicts > 0 ? lastImportedAt : Math.floor(Date.now() / 1000)
-  if (!dryRun && importedAt !== undefined) {
+    conflicts > 0 || importFailed ? lastImportedAt : Math.floor(Date.now() / 1000)
+  if (!dryRun && (importedAt !== undefined || syncedBases.size > 0)) {
     const manifest = {
       schemaVersion: 1,
       importedAt,
@@ -548,13 +618,11 @@ export async function plansImportCommand(
       runId: result.runId,
       issueId: result.issueId,
       ...(result.goalId ? { goalId: result.goalId } : {}),
-      files: {} as Record<
-        string,
-        { kind: string; id: string | null; action: string }
-      >,
+      files: { ...manifestFiles },
     }
     for (const item of result.items) {
       manifest.files[item.path] = {
+        ...manifest.files[item.path],
         kind: item.kind,
         id: item.id,
         action: item.action,
@@ -588,13 +656,26 @@ export async function plansImportCommand(
         }
         // The import result aggregates document actions; the list describes their stored state.
         manifest.files[document.path] = {
+          ...manifest.files[document.path],
           kind: document.kind,
           id: document.id,
           action: 'unchanged',
         }
       }
     }
-    const manifestPath = path.join(folderPath, 'manifest.json')
+    for (const [filePath, base] of syncedBases) {
+      const entry = manifest.files[filePath]
+      if (entry && entry.action !== 'conflict') entry.base = base
+    }
+    for (const [filePath, content] of repoChanges) {
+      const original = apiFiles.find((file) => file.path === filePath)!
+      const destination = path.join(folderPath, filePath)
+      if (fs.readFileSync(destination, 'utf8') !== original.content) {
+        deps.print(`Changed during import: ${filePath}. Re-run to reconcile it.`)
+        return 1
+      }
+      fs.writeFileSync(destination, content, 'utf8')
+    }
     fs.writeFileSync(
       manifestPath,
       JSON.stringify(manifest, null, 2) + '\n',
@@ -602,7 +683,7 @@ export async function plansImportCommand(
     )
   }
 
-  return conflicts > 0 ? 3 : 0
+  return importFailed ? 1 : conflicts > 0 ? 3 : 0
 }
 
 export async function plansExportCommand(

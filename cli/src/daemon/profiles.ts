@@ -9,6 +9,7 @@ import {
 } from '@876/projects/delegation-policy'
 import { formatModelSelector, type BriefSize } from '@876/projects/preferences'
 import { usageReadingAge } from '@876/projects/usage-ledger'
+import { needsRootSandbox, rootSandboxSet } from './root-sandbox.js'
 import type { HostEnvironment } from '../env.js'
 import type { HarnessId } from '../harness.js'
 import { TRUSTED_ACCESS_FLAGS } from '../harnesses/command.js'
@@ -37,6 +38,8 @@ export const launchProfileEntrySchema = z
     effort: z.string().trim().min(1).optional(),
     access: z.enum(['standard', 'trusted']).optional(),
     env: z.record(z.string().min(1), z.string()).optional(),
+    /** Root installs: set IS_SANDBOX=1 so Claude accepts trusted headless launches. */
+    rootSandbox: z.boolean().optional(),
     args: z.array(z.string()).optional(),
     minMemoryMb: z.number().int().positive().optional(),
     authCheck: z.array(z.string()).optional(),
@@ -195,10 +198,24 @@ export function checkMissingAccountWarning(
 export async function addProfile(
   env: HostEnvironment,
   name: string,
-  entry: LaunchProfileEntry
+  entry: LaunchProfileEntry,
+  options: { isRoot?: boolean } = {}
 ): Promise<string[]> {
-  const validated = launchProfileEntrySchema.parse(entry)
+  const parsed = launchProfileEntrySchema.parse(entry)
+  // Root installs launch Claude trusted, which Claude refuses without
+  // IS_SANDBOX. Turning that on is the owner's choice (`--root-sandbox`), so
+  // it is never written automatically; the profile is flagged instead.
+  const validated = parsed
   const warnings = checkSecretLookingEnv(validated.env)
+  if (
+    parsed.runtime !== 't3' &&
+    needsRootSandbox(parsed, options.isRoot) &&
+    parsed.rootSandbox === undefined &&
+    !rootSandboxSet(parsed)
+  )
+    warnings.push(
+      `profile ${name} launches Claude as root without "rootSandbox": true; its workers will fail to start. Re-add it with --root-sandbox to allow trusted root launches.`
+    )
   const accessWarning = checkStandardAccessWarning(validated)
   if (accessWarning) warnings.push(accessWarning)
   const accountWarning = checkMissingAccountWarning(validated, env.homeDir)
@@ -268,7 +285,8 @@ export class ProfileResolutionError extends Error {
     public readonly code:
       | 'profile-not-found'
       | 'no-healthy-route'
-      | 'route-unavailable',
+      | 'route-unavailable'
+      | 'effort-unsupported',
     message: string,
     public readonly details: Record<string, unknown> = {}
   ) {
@@ -311,10 +329,55 @@ export interface ResolvedProfileResult {
   candidates: Array<{ name: string; profile: LaunchProfileEntry }>
 }
 
+/** Whether the harness can be given a reasoning effort on its command line. */
+export function harnessSupportsEffort(harness: string): boolean {
+  const launch = Object.hasOwn(HARNESS_LAUNCH_PROFILES, harness)
+    ? HARNESS_LAUNCH_PROFILES[harness as HarnessId]
+    : undefined
+  return Boolean(
+    launch?.effortFlags[0] ||
+    launch?.configEffortFlags[0] ||
+    harness === 'opencode'
+  )
+}
+
+/**
+ * An explicit effort overrides the route's own effort for this launch. A
+ * harness that cannot take an effort refuses it instead of dropping it.
+ */
+export function withRequestedEffort(
+  profileName: string,
+  profile: LaunchProfileEntry,
+  effort: string | undefined
+): LaunchProfileEntry {
+  if (!effort || effort === profile.effort) return profile
+  const unsupported =
+    profile.runtime === 't3'
+      ? 'the T3 runtime does not pass an effort'
+      : harnessSupportsEffort(profile.harness)
+        ? null
+        : `${profile.harness} does not support effort selection`
+  if (unsupported)
+    throw new ProfileResolutionError(
+      'effort-unsupported',
+      `Effort "${effort}" was requested for ${profileName}, but ${unsupported}. Choose a profile that already runs at that effort, or omit effort.`,
+      { profile: profileName, harness: profile.harness, effort }
+    )
+  return { ...profile, effort }
+}
+
 export function resolveLaunchProfile(
   input: ResolveLaunchProfileInput
 ): ResolvedProfileResult {
-  const resolved = resolveRoute(input)
+  const route = resolveRoute(input)
+  const resolved = {
+    ...route,
+    profile: withRequestedEffort(
+      route.profileName,
+      route.profile,
+      input.target?.effort
+    ),
+  }
   const explicit = Boolean(input.target?.profile || input.target?.harness || input.target?.model)
   const roleNames = [...new Set([
     ...(input.role ? input.profilesByRole?.[input.role] ?? [] : []),
@@ -331,9 +394,13 @@ export function resolveLaunchProfile(
           harnessKey: profile.harness, modelKey: profile.model, rawModel: profile.model,
           modelFamily: input.modelFamilies?.[profile.model] ?? null,
         }, input.rules, input.briefSize ?? null).ok)
-        return profile && allowed && name !== resolved.profileName
-          ? [{ name, profile }]
-          : []
+        if (!profile || !allowed || name === resolved.profileName) return []
+        // A requested effort holds for every fallback; skip routes that cannot take it.
+        const effort = input.target?.effort
+        if (!effort) return [{ name, profile }]
+        if (profile.runtime === 't3' || !harnessSupportsEffort(profile.harness))
+          return []
+        return [{ name, profile: { ...profile, effort } }]
       })
   return {
     ...resolved,

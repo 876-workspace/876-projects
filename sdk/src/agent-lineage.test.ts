@@ -27,6 +27,7 @@ import {
   removePidEntry,
   resolveAncestorEntry,
   resolveLineage,
+  isLaunchedEnv,
   pidRegistryDir,
   type ProcessIO,
   type PidEntry,
@@ -178,6 +179,26 @@ describe('native lineage', () => {
         io
       )
     ).toEqual({ kind: 'none' })
+  })
+  it('ignores execution and parent variables inherited without a launch (PROJ-220)', async () => {
+    const dir = await home()
+    const io = fakeProcess()
+    const inherited = {
+      PROJECTS_EXECUTION_ID: 'agex_stale',
+      PROJECTS_PARENT_SESSION: 'agex_stale_parent',
+    }
+    expect(isLaunchedEnv(inherited)).toBe(false)
+    expect(
+      await resolveLineage({ env: inherited, homeDir: dir }, io)
+    ).toEqual({ kind: 'none' })
+    expect(isLaunchedEnv({ ...inherited, PROJECTS_BRIEF_ID: 'b' })).toBe(true)
+    expect(
+      isLaunchedEnv({ ...inherited, PROJECTS_DELEGATION_TOKEN: 't' })
+    ).toBe(true)
+    expect(isLaunchedEnv({ ...inherited, PROJECTS_LAUNCHED_BY: 'eight76' })).toBe(
+      true
+    )
+    expect(isLaunchedEnv({ PROJECTS_LAUNCHED_BY: 'eight76' })).toBe(false)
   })
   it('reads the live Linux process start time', async () => {
     if (process.platform === 'linux')

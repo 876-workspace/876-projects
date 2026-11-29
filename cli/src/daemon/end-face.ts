@@ -8,6 +8,7 @@ import type { ExitClassification } from './classify.js'
 export const END_FACE_REASONS = [
   'out of quota',
   'crashed',
+  'oom-killed',
   'cancelled',
   'lost',
   'never started',
@@ -26,7 +27,7 @@ export type EndFace = {
  * Folds a classified exit into one face reason plus an optional reset time.
  * A clean or completed end has no reason. Sign-in refusals and startup
  * failures never started; a supervisor's cancel or runtime cap is cancelled;
- * any other failure crashed.
+ * an out-of-memory kill is oom-killed; any other failure crashed.
  */
 export function classifyEndFace(
   classification: Pick<
@@ -45,6 +46,7 @@ export function classifyEndFace(
   if (
     endReason === 'auth' ||
     endReason === 'startup-timeout' ||
+    endReason === 'no-work' ||
     runtimeStatus === 'startup_failed'
   )
     return face('never started')
@@ -59,6 +61,7 @@ export function classifyEndFace(
     return face('cancelled')
   if (outcome === 'handed_off') return face('taken over')
   if (outcome === 'completed' || endReason === 'completed') return null
+  if (endReason === 'oom') return face('oom-killed')
   return face('crashed')
 }
 
