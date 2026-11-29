@@ -726,6 +726,7 @@ describe('goals', () => {
     expect(repository.listGoals).toHaveBeenCalledWith(
       tenant.id,
       project.id,
+      undefined,
       undefined
     )
     expect(result.data?.[0]).toMatchObject({

@@ -871,6 +871,7 @@ export const workflowStatesListSchema = z
 
 export const goalsListSchema = z
   .object({
+    q: trimmedString.max(200).optional(),
     projectId: trimmedString
       .optional()
       .describe('Scope to project ID; omit for org-wide.'),
@@ -2919,6 +2920,7 @@ const decisionLookupField = deliveryRunRef('Decision ID, PROJ#0010 or 0010 withi
 
 export const decisionsListSchema = z
   .object({
+    q: trimmedString.max(200).optional(),
     run: deliveryRunRef('The Run ID.').optional(),
     plan: deliveryRunRef(
       'The Plan ID; lists Decisions scoped to the Plan.'

@@ -463,7 +463,8 @@ async function resolveProject(tenantId: string, projectId: string) {
 export async function listGoals(
   organizationId: string,
   projectId: string,
-  status?: string
+  status?: string,
+  q?: string
 ): Promise<ServiceResult<SerializedGoal[]>> {
   const resolved = await resolveTenant(organizationId)
   if (resolved.error) return { data: null, error: resolved.error }
@@ -471,7 +472,12 @@ export async function listGoals(
   if (project.error) return { data: null, error: project.error }
   return {
     data: (
-      await repository.listGoals(resolved.tenant.id, project.project.id, status)
+      await repository.listGoals(
+        resolved.tenant.id,
+        project.project.id,
+        status,
+        q
+      )
     ).map(serializeGoal),
     error: null,
   }

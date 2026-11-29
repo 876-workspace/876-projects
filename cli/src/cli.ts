@@ -55,7 +55,7 @@ import {
 import {
   isProjectsApiUnavailable,
   quotaCheckIn,
-  type DelegationRole,
+  delegationRoleSchema,
 } from '@876/projects'
 import { commandRun } from './daemon/run-command.js'
 import { daemonHeadroom, formatHeadroomLine } from './integration/headroom.js'
@@ -63,7 +63,10 @@ import { commandRunFinalize } from './run-finalize.js'
 import { commandReparent } from './daemon/reparent-command.js'
 import { commandResume } from './daemon/resume-command.js'
 import { connectT3 } from './daemon/runtimes/t3-connect.js'
-import { resolveDelegationApi } from './daemon/delegations.js'
+import {
+  resolveDelegationApi,
+  resolveLaunchCapabilities,
+} from './daemon/delegations.js'
 import { launchOffline } from './daemon/offline-launch.js'
 import {
   newOfflineExecutionId,
@@ -466,7 +469,7 @@ function usage(out: CliOutput): number {
     '       eight76 t3 connect --url <environment url> --pairing-code <code>'
   )
   out.log(
-    '       eight76 delegate --task <text>|--brief <id> [--parent <id>] [--role] [--profile|--harness --model --effort] [--cwd] [--scope <glob>…] [--forbid <glob>…] [--after <id>…] [--allow-open-decisions] [--max-runtime <ms>] [--wait [--timeout <ms>]] [--install] [--json]'
+    '       eight76 delegate --task <text>|--brief <id> [--parent <id>] [--role <role>] [--grant <cap,cap>] [--profile|--harness --model --effort] [--cwd] [--scope <glob>…] [--forbid <glob>…] [--after <id>…] [--allow-open-decisions] [--max-runtime <ms>] [--wait [--timeout <ms>]] [--install] [--json]'
   )
   out.log(
     '       eight76 run <profile>|--harness <h> --model <m> --name <name> [--title <text>] [--cwd <dir>] [--brief <id>] [--allow-open-decisions] [--report <path>] [--parent <id>] [--max-runtime <ms>] [--json] -- [prompt args]'
@@ -899,12 +902,29 @@ async function commandDelegateInner(
   const brief = flagValue(args, '--brief')
   if (!task && !brief) {
     out.log(
-      'Usage: eight76 delegate --task <text>|--brief <id> [--parent <id>] [--role] [--profile|--harness --model --effort] [--cwd] [--worktree] [--scope <glob>…] [--forbid <glob>…] [--after <id>…] [--allow-open-decisions] [--max-runtime <ms>] [--wait [--timeout <ms>]] [--install] [--json]'
+      'Usage: eight76 delegate --task <text>|--brief <id> [--parent <id>] [--role <role>] [--grant <cap,cap>] [--profile|--harness --model --effort] [--cwd] [--worktree] [--scope <glob>…] [--forbid <glob>…] [--after <id>…] [--allow-open-decisions] [--max-runtime <ms>] [--wait [--timeout <ms>]] [--install] [--json]'
     )
     return 2
   }
 
-  const role = flagValue(args, '--role') as DelegationRole | undefined
+  const role = delegationRoleSchema
+    .optional()
+    .safeParse(flagValue(args, '--role'))
+  if (!role.success || (args.includes('--role') && !role.data)) {
+    out.log('Invalid --role.')
+    return 2
+  }
+  const grants = flagValue(args, '--grant')
+    ?.split(',')
+    .map((capability) => capability.trim())
+  if (
+    args.includes('--grant') &&
+    (!grants?.length ||
+      grants.some((capability) => !capability || capability.startsWith('--')))
+  ) {
+    out.log('--grant needs a comma-separated list of capabilities.')
+    return 2
+  }
   const profile = flagValue(args, '--profile')
   const harness = flagValue(args, '--harness')
   const model = flagValue(args, '--model')
@@ -952,7 +972,7 @@ async function commandDelegateInner(
   const request = {
     task,
     briefId: brief,
-    role,
+    role: role.data,
     target,
     scopePaths: scopePaths.length ? scopePaths : undefined,
     forbiddenPaths: forbiddenPaths.length ? forbiddenPaths : undefined,
@@ -960,8 +980,18 @@ async function commandDelegateInner(
     ...(allowOpenDecisions ? { allowOpenDecisions: true } : {}),
   }
   const id = newOfflineExecutionId()
-  const offline = (outage: string) =>
-    launchOffline(env, out, {
+  const offline = async (outage: string) => {
+    if (
+      grants ||
+      role.data === 'orchestrator' ||
+      process.env.PROJECTS_DELEGATION_TOKEN
+    ) {
+      out.log(
+        `Cannot verify delegation grants while Projects is unavailable: ${outage}`
+      )
+      return 1
+    }
+    return launchOffline(env, out, {
       id,
       organizationId: api.organizationId,
       outage,
@@ -974,6 +1004,7 @@ async function commandDelegateInner(
       maxRuntimeMs,
       ...(wait ? { waitMs: timeoutMs } : {}),
     })
+  }
   if (!parentExecutionId) {
     const nativeId = nativeSessionIdFromEnv()
     const binding = nativeId ? await readState(env.homeDir, nativeId) : null
@@ -1006,6 +1037,17 @@ async function commandDelegateInner(
     out.log(message)
     if (json) emitCliError(out, message)
     return 2
+  }
+  const authority = await resolveLaunchCapabilities(
+    api,
+    parentExecutionId,
+    role.data === 'orchestrator',
+    grants
+  )
+  if (authority.error) {
+    out.log(authority.error)
+    if (json) emitCliError(out, authority.error)
+    return 1
   }
   if (target?.profile || target?.harness) {
     const profileCheck = await checkLocalProfileBeforeLaunch({
@@ -1086,6 +1128,12 @@ async function commandDelegateInner(
   })
 
   if (!client) {
+    if (grants || role.data === 'orchestrator' || authority.capabilities) {
+      out.log(
+        'A local 876 daemon is required to launch with delegation grants.'
+      )
+      return 1
+    }
     const command = await buildNativeWorkerCommand({
       env,
       brief: {
@@ -1140,6 +1188,10 @@ async function commandDelegateInner(
         install,
         ...(worktree ? { worktree: true } : {}),
         maxRuntimeMs,
+        ...(grants ? { grants } : {}),
+        ...(authority.capabilities
+          ? { capabilities: authority.capabilities }
+          : {}),
       },
       DELEGATION_START_TIMEOUT_MS
     )

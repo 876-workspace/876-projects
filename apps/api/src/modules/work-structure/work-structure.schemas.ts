@@ -95,6 +95,7 @@ export const updateWorkflowStateBodySchema = createWorkflowStateBodySchema
 export const goalListQuerySchema = z.strictObject({
   projectId: z.string().trim().min(1),
   status: goalStatusSchema.optional(),
+  q: z.string().trim().min(1).max(200).optional(),
 })
 export const createGoalBodySchema = z.strictObject({
   projectId: z.string().trim().min(1),

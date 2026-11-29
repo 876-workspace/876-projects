@@ -832,7 +832,7 @@ export const PROJECTS_ERRORS = {
   },
   'projects/delegation-capability-invalid': {
     message:
-      'Delegated capabilities must be a subset of the worker capability set.',
+      'Delegated capabilities must be a subset of the launcher’s capabilities.',
     httpStatus: 422 as HttpStatusCode,
   },
   'projects/delegation-execution-terminal': {

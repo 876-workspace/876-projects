@@ -51,6 +51,7 @@ function toQueryString(
 ) {
   const search = new URLSearchParams({ projectId })
   if (options.status) search.set('status', options.status)
+  if (options.q) search.set('q', options.q)
   return `?${search.toString()}`
 }
 

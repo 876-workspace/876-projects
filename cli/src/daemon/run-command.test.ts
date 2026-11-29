@@ -63,6 +63,7 @@ function setup(
   const runtimeUpdate = vi
     .fn()
     .mockResolvedValue({ data: { updated: true }, error: null })
+  const verify = vi.fn()
   const briefRetrieve = vi.fn().mockResolvedValue({
     data: options.brief ?? null,
     error: null,
@@ -107,7 +108,7 @@ function setup(
       projects: {
         delivery: {
           delegations: { create },
-          delegation: { runtimeUpdate },
+          delegation: { runtimeUpdate, verify },
           briefs: { retrieve: briefRetrieve },
         },
       },
@@ -122,6 +123,7 @@ function setup(
     sessionId: () => '11111111-1111-4111-8111-111111111111',
   }
   return {
+    verify,
     lines,
     create,
     runtimeUpdate,
@@ -284,6 +286,71 @@ describe('commandRun', () => {
       'p3: started as exe_child on profile claude2. You will get a notice when it ends and when its report is ready.',
       'tap: stream',
     ])
+  })
+
+  it('forwards the role and additional grants to the managed launch', async () => {
+    const { run, create, call } = setup()
+
+    const code = await run(
+      'claude2',
+      '--name',
+      'granted',
+      '--role',
+      'orchestrator',
+      '--grant',
+      'issue.update, goal.manage',
+      '--',
+      'Update project records'
+    )
+
+    expect(code).toBe(0)
+    expect(create).toHaveBeenCalledWith(
+      'org_1',
+      expect.objectContaining({
+        role: 'orchestrator',
+        parentExecutionId: 'exe_parent',
+      }),
+      expect.objectContaining({ signal: expect.any(AbortSignal) })
+    )
+    expect(call).toHaveBeenCalledWith(
+      'delegation.start',
+      {
+        executionId: 'exe_child',
+        cwd: '/work',
+        grants: ['issue.update', 'goal.manage'],
+      },
+      120_000
+    )
+  })
+
+  it('rejects a grant missing from the active launcher credential before creating a child', async () => {
+    vi.stubEnv('PROJECTS_DELEGATION_TOKEN', 'pjdt_test')
+    const { run, create, call, verify, lines } = setup()
+    verify.mockResolvedValue({
+      data: {
+        executionId: 'exe_parent',
+        scopeRole: 'worker',
+        capabilities: ['execution.delegate'],
+      },
+      error: null,
+    })
+
+    const code = await run(
+      'claude2',
+      '--name',
+      'denied',
+      '--grant',
+      'issue.update',
+      '--',
+      'Update a record'
+    )
+
+    expect(code).toBe(1)
+    expect(lines).toEqual([
+      'The launcher credential does not authorize this delegation.',
+    ])
+    expect(create).not.toHaveBeenCalled()
+    expect(call).not.toHaveBeenCalled()
   })
 
   it('sends --effort with --profile and prints the route the daemon launched (PROJ-230)', async () => {

@@ -1,4 +1,3 @@
-import { ROLE_CAPABILITIES } from '@876/projects/agent-authority'
 import { getError } from '../../http/errors.js'
 import { generateId } from '../../platform/ids.js'
 import { nowUnixSeconds, toDbUnixSeconds } from '../../platform/timestamps.js'
@@ -34,15 +33,6 @@ export async function createAccessRequest(
   const issue = await retrieveIssue(organizationId, input.issueId)
   if (issue.error || issue.data.projectId !== run.data.projectId)
     return { data: null, error: getError('projects/forbidden') }
-  const role = execution.role === 'orchestrator' ? 'orchestrator' : 'worker'
-  if (
-    !ROLE_CAPABILITIES[role].includes(input.capability) &&
-    input.capability !== 'issue.transition'
-  )
-    return {
-      data: null,
-      error: getError('projects/delegation-capability-invalid'),
-    }
   const access =
     input.capability === 'issue.read'
       ? 'read'

@@ -7,6 +7,7 @@ import {
   type Brief,
   type ProjectsClient,
 } from '@876/projects'
+import { ROLE_CAPABILITIES } from '@876/projects/agent-authority'
 import {
   daemonPaths,
   type DelegationStartResult,
@@ -107,6 +108,51 @@ export type DelegationApi = {
   userId?: string | null
   projects: ProjectsClient
   launch: LaunchProjectsClient
+}
+
+/** Limits nested CLI launches to the credential of the calling worker. */
+export async function resolveLaunchCapabilities(
+  api: DelegationApi,
+  parentExecutionId: string,
+  orchestrator: boolean,
+  grants: readonly string[] = []
+): Promise<
+  | { capabilities?: string[]; error?: never }
+  | { capabilities?: never; error: string }
+> {
+  const token = process.env.PROJECTS_DELEGATION_TOKEN
+  if (!token) return {}
+  const verified = await api.projects.delivery.delegation.verify(
+    api.organizationId,
+    token,
+    { signal: AbortSignal.timeout(15_000) }
+  )
+  if (verified.error) return { error: verified.error.message }
+  const parent = verified.data
+  const parentRole = parent.scopeRole ?? 'worker'
+  const ceiling = new Set<string>(
+    parent.capabilities ?? ROLE_CAPABILITIES[parentRole]
+  )
+  const defaults = ROLE_CAPABILITIES[orchestrator ? 'orchestrator' : 'worker']
+  if (
+    parent.executionId !== parentExecutionId ||
+    !ceiling.has('execution.delegate') ||
+    (orchestrator &&
+      (parentRole !== 'orchestrator' ||
+        defaults.some((capability) => !ceiling.has(capability)))) ||
+    grants.some((capability) => !ceiling.has(capability))
+  )
+    return {
+      error: 'The launcher credential does not authorize this delegation.',
+    }
+  return {
+    capabilities: [
+      ...new Set([
+        ...defaults.filter((capability) => ceiling.has(capability)),
+        ...grants,
+      ]),
+    ],
+  }
 }
 
 /** Stored credentials as SDK clients; null when nobody is logged in. */
@@ -267,6 +313,8 @@ export type StartDelegationOptions = DelegationContext & {
   maxRuntimeMs?: number
   /** A file the worker writes its report to; resolved against the working directory. */
   reportPath?: string
+  grants?: string[]
+  capabilities?: string[]
   startupRetry?: boolean
   /** Routes freshly refused by the harness itself during this launch's retries. */
   freshRefusals?: AgentRouteHealth[]
@@ -745,6 +793,16 @@ export async function startDelegation(
   }
 
   if (profile.runtime === 't3') {
+    if (options.grants?.length || execution.role === 'orchestrator')
+      return await failStartup(
+        {
+          ok: false,
+          executionId,
+          error:
+            'This launch requires a runtime that supports delegation credentials.',
+        },
+        'crashed'
+      )
     // T3 owns the thread after the same usage preflight as process launches.
     const lines = buildWorkerPreamble({
       brief,
@@ -801,11 +859,13 @@ export async function startDelegation(
 
   const maxRuntimeMs = options.maxRuntimeMs ?? profile.maxRuntimeMs
   const ttlSeconds = maxRuntimeMs
-    ? Math.ceil(maxRuntimeMs / 1000)
+    ? Math.min(86400, Math.max(60, Math.ceil(maxRuntimeMs / 1000)))
     : DEFAULT_TTL_SECONDS
   const issued = await launch.issueDelegationToken(executionId, {
     ttlSeconds,
     createdByExecutionId: execution.parentExecutionId ?? undefined,
+    ...(options.grants ? { additionalCapabilities: options.grants } : {}),
+    ...(options.capabilities ? { capabilities: options.capabilities } : {}),
   })
   if (issued.error || !issued.data)
     return await failStartup(
@@ -1297,6 +1357,8 @@ export async function handleDelegationExit(
     executionId: created.data.executionId,
     cwd: delegation.cwd,
     reportPath: delegation.options.reportPath,
+    grants: delegation.options.grants,
+    capabilities: delegation.options.capabilities,
     freshRefusals,
   })
   if (!started.ok)

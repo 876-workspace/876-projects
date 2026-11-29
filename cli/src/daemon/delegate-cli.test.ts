@@ -169,7 +169,9 @@ describe('eight76 delegate CLI', () => {
         '--task',
         'Run CLI delegation test',
         '--role',
-        'implementer',
+        'orchestrator',
+        '--grant',
+        'issue.update, goal.manage',
         '--profile',
         'claude',
       ],
@@ -183,10 +185,16 @@ describe('eight76 delegate CLI', () => {
       'Started claude (claude, sonnet) on Brief PRJ-B100 as task agex_child_cli.'
     )
     expect(output).toContain('You will get a notice when it finishes')
+    expect(fakeApi.projects.delivery.delegations.create).toHaveBeenCalledWith(
+      'org_test',
+      expect.objectContaining({ role: 'orchestrator' }),
+      expect.anything()
+    )
     expect(fakeClient.call).toHaveBeenCalledWith(
       'delegation.start',
       expect.objectContaining({
         executionId: 'agex_child_cli',
+        grants: ['issue.update', 'goal.manage'],
       }),
       expect.any(Number)
     )

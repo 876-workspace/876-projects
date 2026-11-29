@@ -224,6 +224,9 @@ export function requireToolCapability(
   const decision = authorizeCapability({
     role: effectiveAuthorityRole(config),
     capability,
+    capabilities: config.principal?.capabilities?.includes(capability)
+      ? config.principal.capabilities
+      : undefined,
   })
   return decision.allowed ? null : forbiddenError(decision.reason)
 }
@@ -269,6 +272,9 @@ export function requireWriteCapability(
   const decision = authorizeCapability({
     role,
     capability,
+    capabilities: config.principal?.capabilities?.includes(capability)
+      ? config.principal.capabilities
+      : undefined,
     scope: effectiveGrant(config, env),
     resource,
   })

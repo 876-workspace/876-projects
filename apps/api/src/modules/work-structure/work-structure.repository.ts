@@ -239,7 +239,8 @@ export async function countIssuesForWorkflowState(
 export async function listGoals(
   tenantId: string,
   projectId: string,
-  status?: string
+  status?: string,
+  q?: string
 ) {
   return prisma.goal.findMany({
     where: {
@@ -247,6 +248,15 @@ export async function listGoals(
       projectId,
       deletedAt: null,
       ...(status ? { status } : {}),
+      ...(q
+        ? {
+            OR: [
+              { name: { contains: q, mode: 'insensitive' } },
+              { key: { contains: q, mode: 'insensitive' } },
+              { summary: { contains: q, mode: 'insensitive' } },
+            ],
+          }
+        : {}),
     },
     orderBy: [{ position: 'asc' }, { key: 'asc' }],
   })

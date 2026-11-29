@@ -132,9 +132,11 @@ describe('planning tools', () => {
     })
     for (const tool of [list, get]) {
       expect(tool.annotations?.readOnlyHint).toBe(true)
-      expect(MCP_TOOL_POLICY[tool.registeredName]).toEqual(
-        MCP_TOOL_POLICY['plan.get']
-      )
+      expect(MCP_TOOL_POLICY[tool.registeredName]).toEqual({
+        access: 'read',
+        capability: 'documentation.read',
+        roles: ['orchestrator'],
+      })
     }
   })
 

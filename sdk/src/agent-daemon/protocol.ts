@@ -331,6 +331,8 @@ export type DaemonMethods = {
       worktree?: boolean
       maxRuntimeMs?: number
       reportPath?: string
+      grants?: string[]
+      capabilities?: string[]
     }
     result: DelegationStartResult
   }

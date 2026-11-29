@@ -15,6 +15,7 @@ export type LaunchProjectsConfig = {
 export type LaunchTokenInput = {
   ttlSeconds?: number
   capabilities?: string[]
+  additionalCapabilities?: string[]
   createdByExecutionId?: string
 }
 
