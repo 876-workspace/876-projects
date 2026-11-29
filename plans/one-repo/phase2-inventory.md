@@ -134,3 +134,22 @@ The standalone proof used a Git archive of `43773c64` and a fresh frozen pnpm in
 | `pnpm generate` | Passed. Prisma 7.9.1 generated its client from the committed schema. |
 | `pnpm build:api` | Passed. Prisma generation and the Express tsup build completed. |
 | `pnpm --filter @876/projects-mcp build` | Passed. The MCP server and CLI entrypoints bundled. |
+
+### Finishing pass at `c19045ce`
+
+Run on foxy-boxy in a detached checkout of the branch, one `eight76 heavy` job at a time, with `PROJECTS_SCHEMA_EXTENSIONS_DIR` and the provider and extension entrypoint variables unset. The worker memory cgroup is about 1.9 GB.
+
+| Command | Observed result |
+| --- | --- |
+| `NODE_OPTIONS=--max-old-space-size=2560 pnpm build:next` | **Failed at the Next.js type-check step.** Webpack compiled successfully (11.8 min), then `Running TypeScript ...` ran out of heap (`FATAL ERROR: Ineffective mark-compacts near heap limit`). This is a memory limit, not a reported type error. Not retried with a larger heap. |
+| API typecheck, `pnpm dlx @typescript/native-preview --noEmit` on `apps/api` | 241 diagnostics, none introduced by this branch (below). |
+
+Notes on the API typecheck:
+
+- `tsgo` rejects `"baseUrl"` (TS5102). The check used a temporary copy of `apps/api/tsconfig.json` without that line, since `paths` are already relative; the copy was deleted afterwards. The `baseUrl` entry in the committed config still works with `tsc` and was left alone.
+- Without a generated Prisma client the run reports 2,273 diagnostics, almost all cascading from the missing `db/generated/prisma` module. Run `pnpm generate` first. It reports 241.
+- The default `tsgo` run was killed by the cgroup at about 1.9 GB. `GOMEMLIMIT=1400MiB GOGC=50` with `--singleThreaded` completes.
+
+Classification against `origin/main` (`1c5e7e74`), using a separate worktree with its own frozen install and generated client, same command and flags: main reports 239 diagnostics. Compared by file, code and message with line numbers removed, the branch has no diagnostic that main lacks, except two `TS18047: 'parsed.plan' is possibly 'null'` in `delivery/delivery.plan-import.ts`. The branch does not change that file since the merge base; main has since edited it, so that difference comes from main's newer code, not from this branch. Five branch-changed files carry diagnostics (`agent-session.service.ts`, `delivery.context-service.ts`, `delivery.repository.ts`, `guidance.service.ts`); each has a matching diagnostic on main. The remaining diagnostics are in files the branch does not change, mostly tests and the reviews, guidance and delivery modules.
+
+Result: no diagnostics to fix on this branch, so no source files changed. The 239 on main are existing debt, not a Phase 2 blocker for the API.

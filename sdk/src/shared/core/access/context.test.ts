@@ -10,7 +10,7 @@ import {
 
 function context(overrides: Partial<AccessContext> = {}): AccessContext {
   return {
-    subject: { userId: 'user_695d45c54a374ff0a570003e15668891' },
+    subject: { userId: 'user_example' },
     modules: ['projects', 'issues'],
     permissions: ['users:read', 'organizations:list'],
     features: ['console_search_bar', 'console_widgets'],

@@ -76,7 +76,7 @@ const rows = [
   [
     'Triage',
     'TRI · Incoming requests and bugs',
-    'Raheem McDonald',
+    'Alex Example',
     'Active',
     'info',
     'On track',
@@ -122,7 +122,7 @@ function Specimen({ dialog }: { dialog: boolean }) {
         <ProjectsSidebar
           navigation={navigation as never}
           user={{
-            name: 'Raheem McDonald',
+            name: 'Alex Example',
             email: 'r@example.com',
             avatar: null,
           }}
@@ -304,7 +304,7 @@ function Specimen({ dialog }: { dialog: boolean }) {
               <FactRow label="Status">
                 <StatusChip tone="info">Active</StatusChip>
               </FactRow>
-              <FactRow label="Lead">Raheem McDonald</FactRow>
+              <FactRow label="Lead">Alex Example</FactRow>
               <FactRow label="Customer">Brookside Apartments</FactRow>
               <FactRow label="Target">Nov 14, 2026</FactRow>
             </dl>

@@ -93,7 +93,7 @@ const comment = (id: string, createdAt: number, body: string): Comment => ({
   id,
   tenantId: 'ten_1',
   issueId: issue.id,
-  authorUserId: 'raheem',
+  authorUserId: 'user_example',
   body,
   createdAt,
   updatedAt: createdAt,

@@ -344,7 +344,7 @@ e76_t5_json='[
   {"executionId":"agex_ghost_zombie","status":"running","pid":1003,"machine":"test-host"},
   {"executionId":"agex_live_pid","status":"running","pid":1001,"machine":"test-host"},
   {"executionId":"agex_live_env","status":"connected","machine":"test-host"},
-  {"executionId":"agex_other_machine","status":"running","pid":88888,"machine":"hz-main"},
+  {"executionId":"agex_other_machine","status":"running","pid":88888,"machine":"worker-2"},
   {"executionId":"agex_exited","status":"exited","pid":77777,"machine":"test-host"}
 ]'
 make_fake_eight76 "$t5/fake-eight76" "$e76_t5_json" 0

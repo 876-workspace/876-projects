@@ -1,6 +1,6 @@
 # fleet-reap
 
-Fleet machine health reporter and leftover cleaner for 876 fleet hosts (`hz-main`, `foxy-boxy`).
+Fleet machine health reporter and leftover cleaner for 876 fleet hosts (for example `worker-1`, `worker-2`).
 
 ## Usage
 

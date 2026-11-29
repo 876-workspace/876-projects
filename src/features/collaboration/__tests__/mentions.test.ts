@@ -6,9 +6,9 @@ describe('stripMentionTokens', () => {
   it('renders mention tokens as plain @labels', () => {
     expect(
       stripMentionTokens(
-        'This is a test @[Raheem McDonald](user:user_695d45c54a374f0a570003e15668891)'
+        'This is a test @[Alex Example](user:user_example)'
       )
-    ).toBe('This is a test @Raheem McDonald')
+    ).toBe('This is a test @Alex Example')
   })
 
   it('leaves ordinary markdown links untouched', () => {
