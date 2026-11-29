@@ -1,0 +1,3 @@
+Error: Configuration is invalid at /root/.config/opencode/opencode.json
+↳ Expected { readonly "type": "local", ... } | { readonly "type": "remote", ... }, got {"876-projects":{"type":"local","command":["/root/.local/bin/876-projects-mcp"]}} mcp.servers
+↳ Missing key mcp.servers.enabled
