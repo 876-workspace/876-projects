@@ -87,6 +87,14 @@ export async function countRevisions(planId: string): Promise<number> {
   return prisma.planRevision.count({ where: { planId } })
 }
 
+export function planImportRevisionAt(tenantId: string, planId: string, at: number) {
+  return prisma.planRevision.findFirst({
+    where: { tenantId, planId, createdAt: { lte: BigInt(at) } },
+    orderBy: { number: 'desc' },
+    select: { title: true, bodyMarkdown: true },
+  })
+}
+
 /**
  * Revision history, newest first. Numbers are the chronological plan
  * sequence (1, 2, 3, ...).

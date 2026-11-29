@@ -556,7 +556,8 @@ export function parsePlanningFolder(
     if (normPath === 'plan.md') {
       const { frontMatter, body } = parseFrontMatter(file.content)
       const headingMatch = body.match(/^#\s+(.+)$/m)
-      const title = headingMatch ? headingMatch[1].trim() : 'Plan'
+      const title = (typeof frontMatter.title === 'string' && frontMatter.title.trim())
+        || (headingMatch ? headingMatch[1].trim() : 'Plan')
       plan = { title, body }
       planGoal = extractPlanGoal(body, frontMatter)
       continue

@@ -1422,6 +1422,55 @@ describe('Planning folder CLI (eight76 plans)', () => {
       expect(manifest.importedAt).toBeGreaterThan(1234)
     })
 
+    it('sends manifest bases and --prefer, stores the new base, writes 876 edits to plan.md and prints conflict diffs (PROJ-211)', async () => {
+      fs.writeFileSync(path.join(tempDir, 'plan.md'), '# Intent\n\nOld.\n', 'utf8')
+      const base = { title: 'Intent', body: '# Intent\n\nOld.' }
+      fs.writeFileSync(
+        path.join(tempDir, 'manifest.json'),
+        JSON.stringify({
+          importedAt: 1234,
+          files: { 'plan.md': { kind: 'plan', id: 'pln_1', action: 'unchanged', base } },
+        }),
+        'utf8'
+      )
+      const remote = { title: 'Intent', body: '# Intent\n\nEdited in 876.' }
+      const { create, api } = importApi({
+        items: [item('unchanged')],
+        problems: [],
+        sync: { 'plan.md': { base: remote, repo: remote } },
+      })
+      const code = await plansImportCommand(
+        [tempDir, '--project', 'TEST', '--prefer', '876'],
+        { cwd: tempDir, api, print: () => {} }
+      )
+      expect(code).toBe(0)
+      expect(create).toHaveBeenCalledWith('org_1', 'prj_1', expect.objectContaining({
+        prefer: '876',
+        files: [expect.objectContaining({ path: 'plan.md', base })],
+      }))
+      expect(fs.readFileSync(path.join(tempDir, 'plan.md'), 'utf8')).toBe(remote.body)
+      const manifest = JSON.parse(fs.readFileSync(path.join(tempDir, 'manifest.json'), 'utf8'))
+      expect(manifest.files['plan.md'].base).toEqual(remote)
+
+      const conflicted = importApi({
+        items: [item('conflict', { reason: 'Edited in 876 since the last import.' })],
+        problems: [],
+        sync: { 'plan.md': { diff: '--- repo/plan.md\n+++ 876/plan.md\n' } },
+      })
+      const printed: string[] = []
+      expect(await plansImportCommand([tempDir, '--project', 'TEST'], {
+        cwd: tempDir, api: conflicted.api, print: (line) => printed.push(line),
+      })).toBe(3)
+      expect(printed).toContain('--- repo/plan.md\n+++ 876/plan.md\n')
+      expect(printed).toContain('Resolve content conflicts with --prefer repo or --prefer 876.')
+
+      const rejected: string[] = []
+      expect(await plansImportCommand([tempDir, '--project', 'TEST', '--prefer', 'both'], {
+        cwd: tempDir, api, print: (line) => rejected.push(line),
+      })).toBe(1)
+      expect(rejected[0]).toContain('[--prefer repo|876]')
+    })
+
     it('rejects a flag that takes the next flag as its value', async () => {
       fs.writeFileSync(path.join(tempDir, 'plan.md'), '# Intent\n', 'utf8')
       const { create, api } = importApi({ items: [], problems: [] })
