@@ -57,9 +57,7 @@ export type ApiJobExtension = {
 }
 
 /**
- * Build-time API extension slots. Community compiles the empty default in
- * `manifest.ts`; a hosted distribution substitutes that module through
- * `PROJECTS_API_EXTENSIONS_ENTRY` with one exporting the same shape.
+ * API extension slots. The empty default lives in `manifest.ts`.
  */
 export type ApiExtensions = {
   /** Mounted at `/v1/organizations/:organizationId/x/<module>` behind authentication. */

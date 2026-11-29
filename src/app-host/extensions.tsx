@@ -7,12 +7,7 @@ import type {
 import type { NavGroupDefinition } from '@876/projects/shared/core/access/index'
 
 /**
- * Build-time UI extension composition.
- *
- * The community build compiles this empty default. A hosted distribution may
- * replace this module at build time by pointing `PROJECTS_EXTENSIONS_ENTRY`
- * at a private TypeScript module that exports the same shape. The webpack
- * alias in next.config.ts performs the substitution; no runtime route or
+ * UI extension composition. The default is empty; no runtime route or
  * component injection exists.
  *
  * Locations are named and reviewed. A private extension that is not installed

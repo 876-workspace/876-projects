@@ -55,7 +55,6 @@ const env = {
   BILLING_API_URL: '',
   WORK_API_URL: '',
   STORAGE_API_URL: '',
-  PROJECTS_PROVIDERS_ENTRY: '',
 }
 let server
 let web
