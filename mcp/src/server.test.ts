@@ -20,6 +20,7 @@ import {
   buildProjectsMcpServerWithRegistry,
   buildProjectsOperatorClient,
 } from './server.js'
+import { withSessionActivity } from './agent-session-tools.js'
 import { callOperation } from './test-support/operations.js'
 
 /**
@@ -109,6 +110,34 @@ describe('server', () => {
     const headers = new Headers(fetch.mock.calls[0][1]?.headers)
     expect(headers.get('x-issue-actor-type')).toBe('agent')
     expect(headers.get('x-issue-actor-id')).toBe('aiexec_test')
+  })
+
+  it('attributes agent writes to the calling agent session when no worker principal is bound', async () => {
+    const fetch = vi.spyOn(globalThis, 'fetch').mockResolvedValue(
+      new Response(JSON.stringify({ data: mockIssue, error: null }), {
+        headers: { 'content-type': 'application/json' },
+      })
+    )
+    const client = buildProjectsOperatorClient({
+      ...config,
+      connectCredential: {
+        headersFor: async () => ({
+          data: { authorization: 'Bearer connect_test' },
+          error: null,
+        }),
+      },
+    })
+    await withSessionActivity('agex_session', () =>
+      client.issues.update(config.organizationId, mockIssue.identifier, {
+        priority: 'high',
+      })
+    )
+    const issueCall = fetch.mock.calls.find(([url]) =>
+      String(url).includes(`/issues/${mockIssue.identifier}`)
+    )
+    const headers = new Headers(issueCall?.[1]?.headers)
+    expect(headers.get('x-issue-actor-type')).toBe('agent')
+    expect(headers.get('x-issue-actor-id')).toBe('agex_session')
   })
 
   it('builds server with instructions, six gateway tools and all catalog operations', async () => {
