@@ -101,10 +101,12 @@ vi.mock('../../../providers/identity/local-auth.js', () => ({
 
 const {
   actorFromRequest,
+  attachOrganizationProjectScope,
   canReadSharedScope,
   canWriteSharedScope,
   evaluateProjectAccess,
   getAccessibleProjectScope,
+  getRequestProjectAccessScope,
   projectListWhere,
   readableTeamIdsFor,
   resolveProjectActor,
@@ -218,6 +220,109 @@ beforeEach(() => {
 })
 
 describe('Review 11 core access regressions (Wave 1)', () => {
+  it('lets a session without launcher headers work across the Run creator’s projects', async () => {
+    const editableProject = { ...PRV, id: 'prj_editable' }
+    mocks.projectFindMany.mockResolvedValue([PUB, PRV, editableProject])
+    mocks.projectFindFirst.mockImplementation(
+      async ({ where }) =>
+        [PUB, PRV, editableProject].find(({ id }) => id === where.id) ?? null
+    )
+    const roster = [
+      { projectId: PUB.id, role: 'viewer' },
+      { projectId: editableProject.id, role: 'editor' },
+    ]
+    mocks.projectMemberFindMany.mockImplementation(async ({ where }) =>
+      roster.filter(
+        ({ projectId }) => !where.projectId || projectId === where.projectId
+      )
+    )
+    mocks.executionFindFirst.mockResolvedValue({
+      run: { projectId: PUB.id, createdByUserId: MEMBER.userId },
+    })
+    const issueProjects = new Map([
+      ['PUB-1', PUB.id],
+      ['EDIT-1', editableProject.id],
+      ['PRV-1', PRV.id],
+    ])
+    mocks.resolveIssue.mockImplementation(async (_tenantId, ref) => ({
+      id: ref,
+      projectId: issueProjects.get(ref),
+      teamId: null,
+    }))
+
+    const app = express()
+    app.use((_req, res, next) => {
+      res.locals.projectsAuth = { userId: null, role: 'service' }
+      next()
+    })
+    app.get(
+      '/organizations/:organizationId/projects',
+      attachOrganizationProjectScope(),
+      (_req, res) => {
+        const scope = getRequestProjectAccessScope(res)!
+        res.json({
+          readable: [...scope.readableIds],
+          writable: [...scope.writableIds],
+        })
+      }
+    )
+    app.all(
+      '/organizations/:organizationId/issues/:issueRef',
+      issueTeamAuthorization(),
+      (_req, res) => res.sendStatus(204)
+    )
+
+    const headers = {
+      'x-876-agent-session': 'agex_on_pub',
+    }
+    const base = `/organizations/${ORG}`
+    await request(app)
+      .get(`${base}/projects`)
+      .set(headers)
+      .expect(200, {
+        readable: [PUB.id, editableProject.id],
+        writable: [editableProject.id],
+      })
+    await request(app).get(`${base}/issues/EDIT-1`).set(headers).expect(204)
+    await request(app).patch(`${base}/issues/EDIT-1`).set(headers).expect(204)
+    await request(app).patch(`${base}/issues/PUB-1`).set(headers).expect(403)
+    await request(app).get(`${base}/issues/PRV-1`).set(headers).expect(404)
+  })
+
+  it('denies a session without launcher headers when the Run has no creator', async () => {
+    mocks.executionFindFirst.mockResolvedValue({
+      run: { projectId: PUB.id, createdByUserId: null },
+    })
+    const actor = await resolveProjectActor(
+      fakeReq(
+        { organizationId: ORG },
+        { 'x-876-agent-session': 'agex_on_pub' }
+      ),
+      fakeRes({ projectsAuth: { userId: null, role: 'service' } }),
+      TENANT
+    )
+    expect(actor.launcher?.denied).toBe(true)
+    expect((await evaluateProjectAccess(PUB, actor, 'read')).allowed).toBe(
+      false
+    )
+  })
+
+  it('keeps the Run project fallback for a delegated credential', async () => {
+    mocks.executionFindFirst.mockResolvedValue({
+      run: { projectId: PUB.id, createdByUserId: MEMBER.userId },
+    })
+    const actor = await resolveProjectActor(
+      fakeReq({ organizationId: ORG }),
+      fakeRes({ projectsDelegation: { executionId: 'agex_worker' } }),
+      TENANT
+    )
+    expect(actor.delegatedProjectId).toBe(PUB.id)
+    expect((await evaluateProjectAccess(PUB, actor, 'read')).allowed).toBe(true)
+    expect((await evaluateProjectAccess(PRV, actor, 'read')).allowed).toBe(
+      false
+    )
+  })
+
   it('B1: getAccessibleProjectScope respects launcher roster (does not escalate viewer to write, does not hide private roster project)', async () => {
     // Launcher is viewer on PUB and editor on PRV.
     const rosterRows = [

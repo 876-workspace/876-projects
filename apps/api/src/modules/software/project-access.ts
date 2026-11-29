@@ -67,7 +67,7 @@ export type KnowledgeActor = {
   kind: 'person' | 'agent' | 'service'
   userId: string | null
   executionId: string | null
-  /** The project a delegated worker credential or Run-scoped agent is limited to. */
+  /** The project a delegated worker credential is limited to. */
   delegatedProjectId: string | null
   /** Organization ID used to resolve Core directory identity when not already on the actor. */
   organizationId?: string | null
@@ -433,7 +433,8 @@ async function resolvePersonFromDirectory(
 
 /**
  * Resolves the launcher person's authority ceiling for an agent or Execution.
- * Agents inherit the authority of the person or Run that launched them, never more.
+ * Ordinary sessions inherit the person's authority. A delegated credential
+ * can also use its Execution's Run project as a scope fallback.
  */
 async function resolveAgentLauncher(
   organizationId: string,
@@ -443,6 +444,7 @@ async function resolveAgentLauncher(
     explicitSessionHeader?: boolean
     launcherUserId?: string | null
     launcherMembershipId?: string | null
+    scopeToRunProject?: boolean
   }
 ): Promise<{
   delegatedProjectId: string | null
@@ -479,9 +481,13 @@ async function resolveAgentLauncher(
         })
       : null
     if (execution) {
-      delegatedProjectId = execution.run?.projectId ?? null
-      if (!launcherUserId && execution.run?.createdByUserId)
-        launcherUserId = execution.run.createdByUserId
+      if (options.scopeToRunProject) {
+        delegatedProjectId = execution.run?.projectId ?? null
+        launcherUserId ??= execution.run?.createdByUserId ?? null
+      } else if (!launcherUserId && !launcherMembershipId) {
+        launcherUserId = execution.run?.createdByUserId ?? null
+        if (!launcherUserId) return deniedLauncher()
+      }
     } else if (options.explicitSessionHeader) {
       // An explicit x-876-agent-session that is not in this tenant: fail closed,
       // whatever launcher headers came with it.
@@ -561,10 +567,19 @@ export async function resolveProjectActor(
       })
       launcher = inherited.launcher
     }
-    if ((!delegatedProjectId || !launcher) && delegation.executionId && tenantId) {
-      const inherited = await resolveAgentLauncher(organizationId ?? '', tenantId, {
-        executionId: delegation.executionId,
-      })
+    if (
+      (!delegatedProjectId || !launcher) &&
+      delegation.executionId &&
+      tenantId
+    ) {
+      const inherited = await resolveAgentLauncher(
+        organizationId ?? '',
+        tenantId,
+        {
+          executionId: delegation.executionId,
+          scopeToRunProject: true,
+        }
+      )
       if (!delegatedProjectId) delegatedProjectId = inherited.delegatedProjectId
       if (!launcher) launcher = inherited.launcher
     }
@@ -657,7 +672,7 @@ export async function resolveProjectActor(
     return actor
   }
 
-  // 4. Non-delegated agent caller on a service credential (inherits launcher/Run authority)
+  // 4. Non-delegated agent caller on a service credential (inherits launcher authority)
   if (isAgentRequest(req, res)) {
     const tenantId = await getTenantId()
     const explicitSessionHeader = Boolean(
@@ -682,7 +697,7 @@ export async function resolveProjectActor(
       kind: 'agent',
       userId: null,
       executionId,
-      delegatedProjectId: inherited.delegatedProjectId,
+      delegatedProjectId: null,
       organizationId,
       launcher: inherited.launcher,
     }
@@ -834,7 +849,7 @@ async function evaluateResolvedProjectAccess(
     return { allowed: false, reason: 'not-found', error: notFound }
   }
 
-  // Delegated worker or Run-scoped agent: strictly bound to its project and never exceeds launcher.
+  // A delegated worker is bound to its project and never exceeds its launcher.
   if (actor.delegatedProjectId) {
     if (actor.delegatedProjectId !== project.id) {
       return { allowed: false, reason: 'not-found', error: notFound }
@@ -991,7 +1006,7 @@ async function evaluateResolvedProjectAccess(
  *
  * Project visibility (`organization` | `private`), the unified roster
  * (`ProjectMember`: `lead`, `editor`, `viewer`), `ProjectTeam` grants,
- * organization admin/member/guest roles (D11), and agent/Run authority all
+ * organization admin/member/guest roles (D11), and agent/worker authority all
  * feed this single decision. Hidden projects always appear as not found, never
  * as a locked name.
  */
@@ -1028,7 +1043,7 @@ export async function canWriteProject(
 
 /**
  * Evaluates a launching person's or actor's live project ceiling so agents
- * inherit the authority of the person or Run that launched them, never more.
+ * inherit the authority of the person that launched them, never more.
  */
 export async function evaluateLauncherProjectCeiling(
   organizationId: string,
@@ -1247,7 +1262,7 @@ export async function resolveProjectScope(
 /**
  * Route guard for `/projects/:projectId/...` (or record-derived) routes:
  * uses the one access function so private projects, guests, viewers, team
- * grants, admins, and agent/Run credentials follow the same rule everywhere.
+ * grants, admins, and agent credentials follow the same rule everywhere.
  * A hidden project always answers 404 not found, never 403 locked.
  */
 export function requireProjectAccess(
