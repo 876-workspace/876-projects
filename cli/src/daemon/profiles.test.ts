@@ -25,6 +25,8 @@ describe('profiles configuration and resolution', () => {
   let env: HostEnvironment
 
   beforeEach(async () => {
+    // Root detection must not depend on who runs the suite.
+    vi.spyOn(process, 'getuid').mockReturnValue(1000)
     tempHome = await mkdtemp(join(tmpdir(), '876-profiles-test-'))
     env = {
       homeDir: tempHome,

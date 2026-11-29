@@ -9,6 +9,7 @@ import {
 } from '@876/projects/delegation-policy'
 import { formatModelSelector, type BriefSize } from '@876/projects/preferences'
 import { usageReadingAge } from '@876/projects/usage-ledger'
+import { needsRootSandbox, rootSandboxSet } from './root-sandbox.js'
 import type { HostEnvironment } from '../env.js'
 import type { HarnessId } from '../harness.js'
 import { TRUSTED_ACCESS_FLAGS } from '../harnesses/command.js'
@@ -37,6 +38,8 @@ export const launchProfileEntrySchema = z
     effort: z.string().trim().min(1).optional(),
     access: z.enum(['standard', 'trusted']).optional(),
     env: z.record(z.string().min(1), z.string()).optional(),
+    /** Root installs: set IS_SANDBOX=1 so Claude accepts trusted headless launches. */
+    rootSandbox: z.boolean().optional(),
     args: z.array(z.string()).optional(),
     minMemoryMb: z.number().int().positive().optional(),
     authCheck: z.array(z.string()).optional(),
@@ -195,10 +198,24 @@ export function checkMissingAccountWarning(
 export async function addProfile(
   env: HostEnvironment,
   name: string,
-  entry: LaunchProfileEntry
+  entry: LaunchProfileEntry,
+  options: { isRoot?: boolean } = {}
 ): Promise<string[]> {
-  const validated = launchProfileEntrySchema.parse(entry)
+  const parsed = launchProfileEntrySchema.parse(entry)
+  // Root installs launch Claude trusted, which Claude refuses without
+  // IS_SANDBOX. Turning that on is the owner's choice (`--root-sandbox`), so
+  // it is never written automatically; the profile is flagged instead.
+  const validated = parsed
   const warnings = checkSecretLookingEnv(validated.env)
+  if (
+    parsed.runtime !== 't3' &&
+    needsRootSandbox(parsed, options.isRoot) &&
+    parsed.rootSandbox === undefined &&
+    !rootSandboxSet(parsed)
+  )
+    warnings.push(
+      `profile ${name} launches Claude as root without "rootSandbox": true; its workers will fail to start. Re-add it with --root-sandbox to allow trusted root launches.`
+    )
   const accessWarning = checkStandardAccessWarning(validated)
   if (accessWarning) warnings.push(accessWarning)
   const accountWarning = checkMissingAccountWarning(validated, env.homeDir)

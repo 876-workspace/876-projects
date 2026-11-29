@@ -3077,6 +3077,7 @@ export class Engine {
     const ownedElsewhere = await this.ownedByOtherProcess(entry, session)
     if (executionId && !ownedElsewhere) {
       const quotaExit = classification.endReason === 'usage-limit'
+      const startupFailure = classification.runtimeStatus === 'startup_failed'
       const queueRecoveryReport = async () => {
         const report = buildRecoveryReport({
           executionId,
@@ -3095,9 +3096,17 @@ export class Engine {
           writtenReport: entry.launch?.reportPath
             ? await readFile(entry.launch.reportPath, 'utf8').catch(() => null)
             : null,
-          outputTail: entry.launch?.tap
-            ? 'Harness output stays on the machine; live capture sends metadata only.'
-            : outputTail,
+          // A worker that never started has nothing private in its stderr.
+          outputTail:
+            entry.launch?.tap && !startupFailure
+              ? 'Harness output stays on the machine; live capture sends metadata only.'
+              : outputTail,
+          ...(startupFailure
+            ? {
+                startupFailure: true,
+                launchCommand: entry.launch?.command ?? null,
+              }
+            : {}),
           ...(quotaExit ? { quotaAttempt: entry.startupAttempts.length } : {}),
         })
         await outbox.enqueue(`report:${report.sourceRef}`, executionId, {

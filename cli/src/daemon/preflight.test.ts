@@ -36,6 +36,8 @@ describe('runPreflight', () => {
   const now = 1762640000
 
   beforeEach(async () => {
+    // Root detection must not depend on who runs the suite.
+    vi.spyOn(process, 'getuid').mockReturnValue(1000)
     tempDir = await mkdtemp(join(tmpdir(), '876-preflight-test-'))
     host = {
       homeDir: tempDir,

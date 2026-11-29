@@ -380,6 +380,8 @@ describe('managed delegations through the daemon', () => {
   let daemons: RunningDaemon[] = []
 
   beforeEach(async () => {
+    // Root detection must not depend on who runs the suite.
+    vi.spyOn(process, 'getuid').mockReturnValue(1000)
     vi.clearAllMocks()
     delivered = []
     clearLiveCaptureCache()
@@ -1125,6 +1127,50 @@ if (args.includes('gpt-5.4')) {
   })
 
   describe('stream tap command and liveCapture policy', () => {
+    const rootClaudeSetup = async (profile: string) => {
+      vi.spyOn(process, 'getuid').mockReturnValue(0)
+      const claude = join(work, 'bin', 'claude')
+      await writeFile(
+        claude,
+        `#!/bin/sh\nexec "${process.execPath}" "${join(work, 'fake-harness.js')}" "$@"\n`
+      )
+      chmodSync(claude, 0o755)
+      await writeProfilesConfig({ homeDir: home } as HostEnvironment, {
+        profiles: {
+          bare: { harness: 'claude', model: 'sonnet' },
+          boxed: { harness: 'claude', model: 'sonnet', rootSandbox: true },
+        },
+      })
+      return await startDaemon(
+        fakeApi([{ ...initial, rawProfile: profile }]),
+        { ...PROBES, listModels: async () => ['sonnet'] }
+      )
+    }
+
+    it('gives a root trusted Claude worker IS_SANDBOX=1 from rootSandbox', async () => {
+      const client = await rootClaudeSetup('boxed')
+      const started = await client.call('delegation.start', {
+        executionId: 'exec_initial',
+        cwd: work,
+      })
+      expect(started).toMatchObject({ ok: true, profile: 'boxed' })
+      await nextEvent(client, 'exec_initial')
+      const launched = JSON.parse(
+        await readFile(join(work, 'launch.json'), 'utf8')
+      ) as { env: Record<string, string> }
+      expect(launched.env.IS_SANDBOX).toBe('1')
+    })
+
+    it('fails a root trusted Claude launch fast, naming rootSandbox, without the setting', async () => {
+      const client = await rootClaudeSetup('bare')
+      const refused = await client.call('delegation.start', {
+        executionId: 'exec_initial',
+        cwd: work,
+      })
+      expect(refused).toMatchObject({ ok: false })
+      expect(JSON.stringify(refused)).toContain('rootSandbox')
+    })
+
     it('adds Claude stream flags and a single --session-id while stripping parent OTLP and observer env', async () => {
       const claude = join(work, 'bin', 'claude')
       await writeFile(
