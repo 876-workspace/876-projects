@@ -1342,13 +1342,8 @@ export async function handleIssueComment(
         .join(', '),
     })
 
-  if (!config.defaultUserId && !config.principal)
-    return toolError({
-      code: 'projects/comment-author-required',
-      message:
-        'A default user ID is required to create comments so ownership remains enforceable.',
-    })
-
+  // Agent comments are attributed like agent-created Issues: the API records
+  // the agent actor and resolves its owning user from the agent's Run.
   const { issue, ...content } = parsed.data
   const resolved = await client.issues.retrieve(config.organizationId, issue)
   if (resolved.error !== null) return toolError(resolved.error)
