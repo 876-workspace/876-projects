@@ -284,6 +284,8 @@ export async function runDoctor(
   }
   if (options?.cwd) {
     const manifestResult = readProjectManifest(options.cwd)
+    const credentialOrganization =
+      connect?.organizationId ?? creds?.organizationId
     if (manifestResult.status === 'missing') {
       checks.push({
         name: 'project manifest',
@@ -296,6 +298,15 @@ export async function runDoctor(
         name: 'project manifest',
         ok: false,
         detail: `invalid (${manifestResult.path}): ${manifestResult.error}`,
+      })
+    } else if (
+      credentialOrganization &&
+      manifestResult.manifest.organization !== credentialOrganization
+    ) {
+      checks.push({
+        name: 'project manifest',
+        ok: false,
+        detail: `organization mismatch in ${manifestResult.path}: the manifest uses ${manifestResult.manifest.organization}, but the active credential uses ${credentialOrganization}. Set the manifest's "organization" to ${credentialOrganization} or sign in to the manifest organization.`,
       })
     } else {
       const { manifest } = manifestResult
