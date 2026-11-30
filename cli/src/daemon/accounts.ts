@@ -774,6 +774,47 @@ export async function mapLocalInstance(
   return config
 }
 
+/**
+ * Registers an instance for every local account that has none, using the
+ * config directory detection finds for the same account key: a
+ * `~/.claude-account3` directory, or a profile whose `CLAUDE_CONFIG_DIR`
+ * points at it. Accounts that already have an instance are left untouched,
+ * and nothing is invented for an account detection does not know.
+ */
+export async function attachDetectedInstances(
+  host: HostEnvironment,
+  config?: AccountsConfig
+): Promise<AccountsConfig> {
+  const current = config ?? (await readAccountsConfig(host.homeDir))
+  const missing = Object.values(current.accounts).filter(
+    (account) =>
+      !Object.values(current.instances).some(
+        (instance) => instance.accountKey === account.accountKey
+      )
+  )
+  if (missing.length === 0) return current
+
+  const proposals = await detectAccounts(host)
+  let changed = false
+  for (const account of missing) {
+    const proposal = proposals.find(
+      (item) =>
+        item.accountKey === account.accountKey && !current.instances[item.id]
+    )
+    if (!proposal) continue
+    current.instances[proposal.id] = localInstanceEntrySchema.parse({
+      id: proposal.id,
+      harness: proposal.harness,
+      accountKey: account.accountKey,
+      configDir: expandConfigLocation(proposal.configLocation, host.homeDir),
+      confidence: proposal.confidence,
+    })
+    changed = true
+  }
+  if (changed) await writeAccountsConfig(host.homeDir, current)
+  return current
+}
+
 export type ResolvedAccountInfo = {
   /** Human-facing display label (`profile.account ?? account.label ?? profile.harness`). */
   label: string
@@ -854,9 +895,9 @@ export async function resolveProfileAccount(
     ? inferAccountLabelFromEnv(profile.harness, profile.env, host.homeDir)
     : null
   const fallbackLabel = profile.account ?? inferredLabel ?? profile.harness
-  const config = await readAccountsConfig(host.homeDir).catch(
-    emptyAccountsConfig
-  )
+  const config = await readAccountsConfig(host.homeDir)
+    .then((loaded) => attachDetectedInstances(host, loaded).catch(() => loaded))
+    .catch(emptyAccountsConfig)
   const mergedEnv = { ...(options.env ?? {}), ...(profile.env ?? {}) }
   const dirFromEnv = accountInstance(profile.harness, mergedEnv, host.homeDir)
 

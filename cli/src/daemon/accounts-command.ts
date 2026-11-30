@@ -12,6 +12,7 @@ import {
   assertNoSecretText,
   assertSafeEnvMap,
   assertSafeEnvVarName,
+  attachDetectedInstances,
   defaultProviderForHarness,
   detectAccounts,
   mapLocalInstance,
@@ -128,7 +129,7 @@ export async function commandAccounts(
   try {
     switch (subcommand) {
       case 'list': {
-        const config = await readAccountsConfig(env.homeDir)
+        const config = await attachDetectedInstances(env)
         const cred = await readMachineCredential(env.homeDir)
         const machine = cred?.machineId ?? null
         const salt = cred?.accountRefSalt ?? null
@@ -233,12 +234,19 @@ export async function commandAccounts(
           ...(renew ? { renew } : {}),
           ...(notes ? { notes } : {}),
         }
-        await upsertLocalAccount(env, entry)
+        const saved = await attachDetectedInstances(
+          env,
+          await upsertLocalAccount(env, entry)
+        )
+        const instance = Object.values(saved.instances).find(
+          (item) => item.accountKey === entry.accountKey
+        )
 
         const cred = await readMachineCredential(env.homeDir)
         const resolved = await resolveAccountEntryRef({
           homeDir: env.homeDir,
           account: entry,
+          instance,
           salt: cred?.accountRefSalt ?? null,
           machineId: cred?.machineId ?? null,
         })
