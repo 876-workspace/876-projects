@@ -754,6 +754,17 @@ describe('agent sessions', () => {
         .data.map((row: { status: string }) => row.status)
     ).toEqual(['completed', 'in-progress', 'pending'])
   })
+  it('records the launching person as the creator of the Run a session starts', async () => {
+    await service.start(
+      'org',
+      { projectKey: 'PRJ', title: 'Build API' },
+      'usr_launcher'
+    )
+    expect(mocks.run).toHaveBeenCalledWith(
+      expect.objectContaining({ createdByUserId: 'usr_launcher' }),
+      tx
+    )
+  })
   it('root start creates a new issue, numbered run, execution and assigned tasks in one transaction', async () => {
     vi.stubEnv('PROJECTS_PUBLIC_URL', 'https://projects.example.test/')
     const result = await service.start('org', {

@@ -2,6 +2,7 @@ import type { Request, Response } from 'express'
 import { z } from 'zod'
 import { getError } from '../../http/errors.js'
 import { parseRequestInput, sendProjectsResult } from '../../http/result.js'
+import { getActorUserId } from '../../http/session-auth.js'
 import { getRequestProjectAccessScope } from '../software/project-access.js'
 import * as service from './agent-session.service.js'
 import {
@@ -23,7 +24,11 @@ export async function start(req: Request, res: Response) {
   if (body.error !== null) return sendProjectsResult(res, body)
   return sendProjectsResult(
     res,
-    await service.start(params.data.organizationId, body.data),
+    await service.start(
+      params.data.organizationId,
+      body.data,
+      getActorUserId(req, res)
+    ),
     201
   )
 }
