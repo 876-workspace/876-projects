@@ -41,3 +41,9 @@ Write `/root/wt/plan-fleet-board/plans/fleet-board/reports/01-projects-defects-r
   - a `stalled` or `idle` session with a dead or no process stops counting as running in the live view's counts.
 - **Defect D, new.** Session start with no Issue silently binds the session to an arbitrary open Issue of another project: the storage orchestrator's session landed on INV-235. Find where the Issue is chosen. With no Issue given, use the project given, or create an Issue there, as the current code does when it creates one. Never pick an open Issue from another project. Add a test.
 - The 13 remaining records must clear when your fix runs. Don't edit them by hand.
+
+## Defect E: the Projects API heap leak (added 2026-11-30 16:05)
+- **What happens.** On hostbox, `876-projects-api` (`node apps/api/dist/server.js`) grows until the V8 heap is full. It crashed three times on 2026-11-30 with "JavaScript heap out of memory", the last at about 450 MB after 3 h 41 min uptime, and each crash gives clients a 502.
+- **Stopgap already applied.** The drop-in `/etc/systemd/system/876-projects-api.service.d/heap.conf` sets `NODE_OPTIONS=--max-old-space-size=768` (`MemoryMax` is 900M).
+- **What to do.** Find the leak in the code: caches or maps that are never evicted, per-request listeners, the guidance or session caches, outbox buffers. Fix it. Then cap oversized responses: one `projects_session end` returned about 84 KB for a single session. Add a test that shows memory stays bounded across repeated requests where that's practical.
+- **Don't touch hostbox.** Report anything that needs a server change.
