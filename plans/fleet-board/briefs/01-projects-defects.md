@@ -47,3 +47,12 @@ Write `/root/wt/plan-fleet-board/plans/fleet-board/reports/01-projects-defects-r
 - **Stopgap already applied.** The drop-in `/etc/systemd/system/876-projects-api.service.d/heap.conf` sets `NODE_OPTIONS=--max-old-space-size=768` (`MemoryMax` is 900M).
 - **What to do.** Find the leak in the code: caches or maps that are never evicted, per-request listeners, the guidance or session caches, outbox buffers. Fix it. Then cap oversized responses: one `projects_session end` returned about 84 KB for a single session. Add a test that shows memory stays bounded across repeated requests where that's practical.
 - **Don't touch hostbox.** Report anything that needs a server change.
+
+## Defects F and G: orchestrator presence (added 2026-11-30 21:35)
+- **F. `projects_session start` with an Issue doesn't rebind an existing session.** The SessionStart hook had already created this orchestrator's session (agex_01a22d574d8d754b8e3014a991690139) under INV-235, titled "Agent sessions without an Issue". A later `start` with `issue: PROJ-215`, `role: orchestrator`, a title and tasks returned that session unchanged: still INV-235, same title, tasks dropped. (A later `update` did accept the tasks.)
+  - Fix it so `start` with an Issue on an existing open session for the same native ref moves the session to that Issue and project and applies the title.
+  - The move must go through Brief 03's claim rules.
+- **G. The orchestrator's own shell commands are recorded as delegated workers.** Each Bash or Monitor call of a Claude Code orchestrator appears as a child execution titled "claude-code worker: <command description>", with role implementer, and is never ended. Five such records sat under one orchestrator. Many "Delegated work" records also accumulate idle.
+  - Find where the hook classifies a process as a delegated worker and stop classifying the harness's own tool subprocesses that way.
+  - Only real child harness sessions launched by the orchestrator count as workers.
+- **Visibility.** Both orchestrators on hz-main appear only as "Agent sessions without an Issue" under unrelated Issues (INV-235, PROJ-221). The owner sees no meaningful presence. After D, F and G are fixed, the live view must show each orchestrator under its real Issue, with its title and plan.
