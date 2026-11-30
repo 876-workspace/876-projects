@@ -7,7 +7,7 @@ import {
   computeInstallAccountRef,
 } from '@876/projects/agent-daemon'
 import type { HostEnvironment } from '../env.js'
-import { readAccountsConfig } from './accounts.js'
+import { readAccountsConfig, writeAccountsConfig } from './accounts.js'
 import { commandAccounts, type AccountsOutput } from './accounts-command.js'
 import { UsageLedger } from './usage-ledger.js'
 import type { UsageStepDeps } from './usage-preflight.js'
@@ -350,6 +350,81 @@ describe('eight76 accounts CLI commands', () => {
     expect(rawDisk).not.toContain('cred-hz1-synthetic')
     expect(upsert).toHaveBeenCalledTimes(7)
     expect(upsertInstance).toHaveBeenCalledTimes(7)
+  })
+
+  it('lists the instance detected for an account that had none, at high confidence', async () => {
+    const dir = join(home, '.claude-account3')
+    await mkdir(join(home, '.876'), { recursive: true })
+    await writeFile(
+      join(home, '.876', 'machine-credential.json'),
+      JSON.stringify({
+        machineId: 'hz1',
+        credential: 'cred-hz1',
+        accountRefSalt: 'tenant-salt-list',
+      })
+    )
+    await mkdir(dir, { recursive: true })
+    await writeFile(
+      join(dir, '.claude.json'),
+      JSON.stringify({ oauthAccount: { accountUuid: 'uuid-claude3' } })
+    )
+    await writeAccountsConfig(home, {
+      accounts: {
+        claude3: {
+          accountKey: 'claude3',
+          label: 'claude3',
+          providerKey: 'anthropic',
+          kind: 'subscription',
+        },
+      },
+      instances: {},
+    })
+
+    const out = collector()
+    expect(await commandAccounts(env, out, ['list'])).toBe(0)
+    const text = out.lines.join('\n')
+    expect(text).toContain('claude3: claude3 (anthropic, subscription, active, confidence=high')
+    expect(text).toContain(
+      `instance claude3: harness=claude config=${dir}`
+    )
+
+    const saved = await readAccountsConfig(home)
+    expect(saved.instances.claude3).toMatchObject({
+      id: 'claude3',
+      harness: 'claude',
+      accountKey: 'claude3',
+      configDir: dir,
+      confidence: 'high',
+    })
+  })
+
+  it('maps a detected instance when an account is added, without a separate map step', async () => {
+    const dir = join(home, '.claude-account4')
+    await mkdir(dir, { recursive: true })
+    await writeFile(
+      join(dir, '.claude.json'),
+      JSON.stringify({ oauthAccount: { accountUuid: 'uuid-claude4' } })
+    )
+
+    const out = collector()
+    expect(
+      await commandAccounts(
+        env,
+        out,
+        ['add', 'claude4', '--provider', 'anthropic', '--json'],
+        { resolveProjectApi: (async () => null) as never }
+      )
+    ).toBe(0)
+    expect(JSON.parse(out.lines.join('\n')).confidence).toBe('high')
+
+    const saved = await readAccountsConfig(home)
+    expect(saved.instances.claude4).toMatchObject({
+      id: 'claude4',
+      harness: 'claude',
+      accountKey: 'claude4',
+      configDir: dir,
+      confidence: 'high',
+    })
   })
 
   it('records manual quota windows via set-window onto the ledger using canonical accountRef', async () => {
