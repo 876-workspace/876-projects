@@ -357,8 +357,29 @@ export const enrollMachineSchema = z
     label: z.string().min(1).max(200),
     role: z.enum(['interactive', 'agents']).default('agents'),
     facts: machineFactsSchema,
+    /** Who may see the machine; omitted keeps `private` (the enrolling user only). */
+    visibility: z.enum(['private', 'organization']).optional(),
   })
   .strict()
+export const machineVisibilitySchema = z.enum(['private', 'organization'])
+/** The accounts a machine wants to read now; each is read by one machine at a time. */
+export const collectionLeaseRequestSchema = z
+  .object({ accountRefs: z.array(z.string().min(1).max(200)).min(1).max(100) })
+  .strict()
+export const collectionLeaseSchema = z.object({
+  /** Accounts this machine may read now; the lease lasts 10 minutes. */
+  granted: z.array(z.string()),
+  /** Accounts another machine is reading, with that machine and the lapse time. */
+  held: z.array(
+    z.object({
+      accountRef: z.string(),
+      holderMachineId: z.string(),
+      expiresAt: z.number(),
+    })
+  ),
+})
+export type CollectionLeaseRequest = z.infer<typeof collectionLeaseRequestSchema>
+export type CollectionLease = z.infer<typeof collectionLeaseSchema>
 /** Paths one managed checkout has changed and not committed; paths only, never content. */
 export const checkoutReportSchema = z.object({
   /** Hash of the checkout path; the path itself stays on the machine. */
@@ -433,6 +454,8 @@ export const machineSchema = z.object({
   id: z.string(),
   label: z.string(),
   role: z.string(),
+  ownerUserId: z.string().nullable().optional(),
+  visibility: machineVisibilitySchema.optional(),
   online: z.boolean(),
   draining: z.boolean(),
   sampledAt: z.number().nullable(),

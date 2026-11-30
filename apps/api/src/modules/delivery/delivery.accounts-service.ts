@@ -17,6 +17,7 @@ import {
   toDbUnixSeconds,
 } from '../../platform/timestamps.js'
 import * as repository from './delivery.accounts-repository.js'
+import { canSee, type FleetViewer } from './delivery.fleet-access.js'
 import { resolveEnabledTenant, type ServiceResult } from './delivery.service.js'
 
 export function serializeAccountInstance(
@@ -111,11 +112,14 @@ export async function upsertAccount(
 
 export async function listAccounts(
   organizationId: string,
-  query: ListAccountsQuery = {}
+  query: ListAccountsQuery = {},
+  viewer?: FleetViewer
 ): Promise<ServiceResult<AccountList>> {
   const tenant = await resolveEnabledTenant(organizationId)
   if (tenant.error) return tenant
-  const rows = await repository.listAccounts(tenant.data.id, query)
+  const rows = (await repository.listAccounts(tenant.data.id, query)).filter(
+    (row) => canSee(viewer, row)
+  )
   return {
     data: {
       accounts: rows.map(serializeAccountWithInstances),
@@ -126,12 +130,14 @@ export async function listAccounts(
 
 export async function retrieveAccount(
   organizationId: string,
-  accountRef: string
+  accountRef: string,
+  viewer?: FleetViewer
 ): Promise<ServiceResult<AccountWithInstances>> {
   const tenant = await resolveEnabledTenant(organizationId)
   if (tenant.error) return tenant
   const row = await repository.findAccountByRef(tenant.data.id, accountRef)
-  if (!row) return { data: null, error: getError('projects/account-not-found') }
+  // Another user's private account is reported as absent, not as forbidden.
+  if (!row || !canSee(viewer, row)) return { data: null, error: getError('projects/account-not-found') }
   return { data: serializeAccountWithInstances(row), error: null }
 }
 

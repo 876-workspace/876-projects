@@ -284,6 +284,10 @@ vi.mock('../../../db/index.js', () => ({
         [...store.snapshots.values()].filter((s) => s.tenantId === where.tenantId)
       ),
     },
+    agentLimitReading: {
+      findFirst: vi.fn(async () => null),
+      createMany: vi.fn(async ({ data }) => ({ count: data.length })),
+    },
     agentRouteHealth: {
       findUnique: vi.fn(async ({ where }) =>
         store.routeHealth.get(

@@ -149,6 +149,13 @@ export async function collectUsageSnapshot(deps: UsageReaderDeps, options: {
   }
 
   const read = deps.reader ?? readHarnessUsage
+  // Only a recording refresh takes leases: a status view reads what the ledger holds.
+  let leased: Set<string> | null = null
+  if (options.record && deps.lease && !options.signal?.aborted)
+    leased = await deps.lease(
+      [...new Set([...groups.values()].map((entry) => entry.resolved.accountRef))],
+      options.signal
+    ).catch(() => null)
   const readings: LedgerRow[] = []
   const accounts = []
   const dir = options.runtimeDir ?? daemonPaths(deps.host.homeDir, process.env).dir
@@ -173,7 +180,9 @@ export async function collectUsageSnapshot(deps: UsageReaderDeps, options: {
         !deferred.has(row.bucket) &&
         (!options.reuseFresh || freshness(row.observedAt, startedAt) !== 'fresh' || quotaOf(row, startedAt) === 'unknown')
       )
-      const paused = !locked || options.signal?.aborted || configRequired || disabled || !hasDueBucket
+      // Another machine holds this account's lease: it reads, this one does not.
+      const heldElsewhere = leased !== null && !leased.has(resolved.accountRef)
+      const paused = !locked || options.signal?.aborted || configRequired || disabled || !hasDueBucket || heldElsewhere
       if (!paused && (state?.retryAt ?? 0) <= startedAt) {
         const timeoutMs = READER_TIMEOUT_MS[profile.harness] ?? 15_000
         const deadline = AbortSignal.timeout(timeoutMs)

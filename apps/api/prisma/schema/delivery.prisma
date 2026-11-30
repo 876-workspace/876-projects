@@ -1101,6 +1101,69 @@ model AgentLimitSnapshot {
   @@map("projects_agent_limit_snapshots")
 }
 
+/// Change-only history of a usage window: a row exists only when the percent moved
+/// by a point or more, the state changed or the reset moved. Never rewritten.
+model AgentLimitReading {
+  id                  String  @id
+  tenantId            String  @map("tenant_id")
+  observedOnMachineId String  @map("observed_on_machine_id")
+  harnessKey          String  @map("harness_key")
+  accountRef          String  @map("account_ref")
+  bucket              String
+  windowKind          String  @map("window_kind")
+  /// Empty string for an account-wide window, so the key has no null.
+  scopeModel          String  @default("") @map("scope_model")
+  state               String
+  cleared             Boolean @default(false)
+  usedPercent         Float?  @map("used_percent")
+  resetsAt            BigInt? @map("resets_at")
+  observedAt          BigInt  @map("observed_at")
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@unique([tenantId, harnessKey, accountRef, bucket, windowKind, scopeModel, observedAt], map: "projects_agent_limit_readings_window_time_key")
+  @@index([tenantId, accountRef, observedAt])
+  @@index([observedAt])
+  @@map("projects_agent_limit_readings")
+}
+
+/// One row per window and hour, folded from readings older than 90 days; kept 12 months.
+model AgentLimitReadingHourly {
+  tenantId    String  @map("tenant_id")
+  harnessKey  String  @map("harness_key")
+  accountRef  String  @map("account_ref")
+  bucket      String
+  windowKind  String  @map("window_kind")
+  scopeModel  String  @default("") @map("scope_model")
+  /// Start of the hour, unix seconds.
+  hourStart   BigInt  @map("hour_start")
+  minPercent  Float?  @map("min_percent")
+  maxPercent  Float?  @map("max_percent")
+  lastPercent Float?  @map("last_percent")
+  lastState   String  @map("last_state")
+  readings    Int
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@id([tenantId, harnessKey, accountRef, bucket, windowKind, scopeModel, hourStart], map: "projects_agent_limit_hourly_pkey")
+  @@index([hourStart])
+  @@map("projects_agent_limit_hourly")
+}
+
+/// The one machine reading an account right now. Another machine may take it over once it lapses.
+model AccountCollectionLease {
+  tenantId        String @map("tenant_id")
+  accountRef      String @map("account_ref")
+  holderMachineId String @map("holder_machine_id")
+  acquiredAt      BigInt @map("acquired_at")
+  expiresAt       BigInt @map("expires_at")
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@id([tenantId, accountRef])
+  @@map("projects_account_collection_leases")
+}
+
 model ExecutionReport {
   id                 String  @id
   tenantId           String  @map("tenant_id")

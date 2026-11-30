@@ -43,6 +43,8 @@ vi.mock('../delivery.service.js', () => shared)
 vi.mock('../delivery.repository.js', () => delivery)
 vi.mock('../delivery.route-health-service.js', () => routeHealth)
 vi.mock('../delivery.locks-repository.js', () => locksRepo)
+const leases = vi.hoisted(() => ({ acquireCollectionLeases: vi.fn() }))
+vi.mock('../delivery.usage-history.js', () => leases)
 vi.mock('../../tenants/index.js', () => ({
   resolveTenant: vi.fn(async () => ({ id: 'tenant', organizationId: 'org_1' })),
 }))
@@ -166,6 +168,34 @@ describe('delivery.machine enrollment and fleet routes', () => {
         typeof value === 'bigint' ? String(value) : value
       )
     ).not.toContain(secret)
+  })
+  it('records the enrolling person as the machine owner', async () => {
+    await enrollMachine('org_1', enrollment, null, 'usr_alice')
+    expect(repository.enrollMachine).toHaveBeenCalledWith(
+      expect.objectContaining({ ownerUserId: 'usr_alice' })
+    )
+    await enrollMachine('org_1', enrollment, null)
+    expect(repository.enrollMachine).toHaveBeenLastCalledWith(
+      expect.objectContaining({ ownerUserId: null })
+    )
+  })
+  it('grants collection leases only to a machine with a valid credential', async () => {
+    leases.acquireCollectionLeases.mockResolvedValue({ granted: ['a'], held: [] })
+    const ok = await request(app())
+      .post(`${base}/machines/machine/collection-lease`)
+      .set('x-876-machine-token', 'synthetic-credential')
+      .send({ accountRefs: ['a', 'b'] })
+    expect(ok.status).toBe(200)
+    expect(ok.body.data).toEqual({ granted: ['a'], held: [] })
+    expect(leases.acquireCollectionLeases).toHaveBeenCalledWith(
+      'tenant', 'machine', ['a', 'b'], expect.any(BigInt)
+    )
+    repository.findMachineCredential.mockResolvedValue(null)
+    const denied = await request(app())
+      .post(`${base}/machines/machine/collection-lease`)
+      .set('x-876-machine-token', 'synthetic-revoked-credential')
+      .send({ accountRefs: ['a'] })
+    expect(denied.status).toBe(403)
   })
   it('reuses the presented credential and refuses copied or revoked identities clearly', async () => {
     expect(

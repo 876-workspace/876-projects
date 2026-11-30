@@ -43,6 +43,10 @@ export function createDeliveryRouter(): Router {
   router.post('/delivery/machines/enroll', machineOperator, machines.enroll)
   router.post('/delivery/machines/:machineId/heartbeat', machines.heartbeat)
   router.post(
+    '/delivery/machines/:machineId/collection-lease',
+    machines.collectionLease
+  )
+  router.post(
     '/delivery/machines/:machineId/drain',
     machineOperator,
     machines.drain

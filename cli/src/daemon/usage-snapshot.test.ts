@@ -57,6 +57,31 @@ describe('usage snapshots', () => {
     expect(failed.snapshot.accounts[0]?.windows.map((window) => window.windowKind)).toEqual(['weekly'])
   })
 
+  it('reads an account only when the server grants this machine its lease', async () => {
+    reader.mockResolvedValue({ status: 'read', rows: [{ ...row, state: 'available', observedAt: 1500 }] })
+    const lease = vi.fn<NonNullable<UsageReaderDeps['lease']>>()
+    deps.lease = lease
+    lease.mockResolvedValueOnce(new Set())
+    const held = await collectUsageSnapshot(deps, { profiles, now: () => 1500, record: true })
+    expect(lease).toHaveBeenCalledWith(['agy1'], undefined)
+    expect(reader).not.toHaveBeenCalled()
+    expect(held.snapshot.accounts[0]).toMatchObject({ collectorHealth: 'paused' })
+    lease.mockResolvedValueOnce(new Set(['agy1']))
+    await collectUsageSnapshot(deps, { profiles, now: () => 1500, record: true })
+    expect(reader).toHaveBeenCalledOnce()
+  })
+
+  it('reads on its own when the lease cannot be asked, and never asks for a status view', async () => {
+    reader.mockResolvedValue({ status: 'read', rows: [{ ...row, state: 'available', observedAt: 1500 }] })
+    const lease = vi.fn<NonNullable<UsageReaderDeps['lease']>>().mockResolvedValue(null)
+    deps.lease = lease
+    await collectUsageSnapshot(deps, { profiles, now: () => 1500, record: true })
+    expect(reader).toHaveBeenCalledOnce()
+    lease.mockClear()
+    await collectUsageSnapshot(deps, { profiles, now: () => 1600 })
+    expect(lease).not.toHaveBeenCalled()
+  })
+
   it('avoids reading a spent account until five minutes before reset', async () => {
     await deps.ledger.record([row, {
       ...row, windowKind: 'five_hour', state: 'available', usedPercent: 20,

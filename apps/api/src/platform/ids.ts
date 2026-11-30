@@ -180,6 +180,7 @@ export const ENTITY_PREFIXES = {
   executionUsage: 'agexu_',
   usageObservation: 'usgobs_',
   limitSnapshot: 'lmtsnap_',
+  limitReading: 'lmtread_',
   runTask: 'itask_',
   runTaskAttempt: 'itaskatt_',
   developmentTrackingPolicy: 'dtpol_',

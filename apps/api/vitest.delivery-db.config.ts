@@ -38,6 +38,7 @@ export default defineConfig({
       'src/modules/delivery/__tests__/delivery.decision-migration.integration.test.ts',
       'src/modules/delivery/delivery.attribution-migration.integration.test.ts',
       'src/modules/delivery/delivery.usage-migration.integration.test.ts',
+      'src/modules/delivery/delivery.fleet-ownership.integration.test.ts',
       'src/modules/delivery/__tests__/delivery.model-guidance.integration.test.ts',
       'src/modules/delivery/__tests__/delivery.publication-refresh.integration.test.ts',
       'src/modules/delivery/__tests__/delivery.one-brief.integration.test.ts',

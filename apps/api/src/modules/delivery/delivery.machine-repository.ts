@@ -11,10 +11,18 @@ export async function enrollMachine(input: {
   tokenHash: string
   presentedHash: string | null
   credentialId: string
+  ownerUserId: string | null
   now: bigint
 }) {
-  const { tenantId, enrollment, tokenHash, presentedHash, credentialId, now } =
-    input
+  const {
+    tenantId,
+    enrollment,
+    tokenHash,
+    presentedHash,
+    credentialId,
+    ownerUserId,
+    now,
+  } = input
   return prisma.$transaction(async (tx) => {
     // Serialize first enrollment as well as re-enrollment of an existing ID.
     await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${`${tenantId}:${enrollment.machineId}`}, 0))`
@@ -60,10 +68,24 @@ export async function enrollMachine(input: {
         : {}),
       updatedAt: now,
     }
+    // The enrolling person owns the machine. Re-enrollment never takes a machine from its owner,
+    // but claims a machine enrolled before ownership existed.
+    const ownership = {
+      ...(ownerUserId && !existing?.ownerUserId ? { ownerUserId } : {}),
+      ...(enrollment.visibility && (!existing?.ownerUserId || existing.ownerUserId === ownerUserId)
+        ? { visibility: enrollment.visibility }
+        : {}),
+    }
     await tx.machine.upsert({
       where,
-      update: data,
-      create: { id: enrollment.machineId, tenantId, ...data, createdAt: now },
+      update: { ...data, ...ownership },
+      create: {
+        id: enrollment.machineId,
+        tenantId,
+        ...data,
+        ...ownership,
+        createdAt: now,
+      },
     })
     if (!existing?.osFingerprint)
       await tx.machineEnrollment.create({

@@ -21,6 +21,10 @@ model Machine {
   t3Version            String? @map("t3_version")
   t3LinkedEnvironments Json?   @map("t3_linked_environments")
   draining             Boolean @default(false)
+  /// The person who enrolled the machine; null on machines enrolled before ownership existed.
+  ownerUserId          String? @map("owner_user_id")
+  /// `private` (owner only) or `organization` (every member).
+  visibility           String  @default("private")
   createdAt            BigInt  @map("created_at")
   updatedAt            BigInt  @map("updated_at")
 
@@ -34,6 +38,7 @@ model Machine {
   uncommittedWork UncommittedWork[]
 
   @@id([tenantId, id])
+  @@index([tenantId, ownerUserId])
   @@map("projects_machines")
 }
 

@@ -8,6 +8,7 @@ import { resolveProfileAccount } from './accounts.js'
 import { createBucketMap, readBucketOverrides, type BucketMap } from './buckets.js'
 import { isRouteSuspended, type LaunchProfileEntry } from './profiles.js'
 import { bucketStatus, normalizeLedgerRow, UsageLedger } from './usage-ledger.js'
+import { readMachineCredential } from './machine-monitor.js'
 import { readHarnessUsage, spawnRunner, type RunCommand } from './usage-collector.js'
 import type { T3UsageWindowSource } from './usage-readers.js'
 
@@ -43,6 +44,11 @@ export type UsageReaderDeps = {
   t3Source?: T3UsageWindowSource
   fetch?: typeof fetch
   reader?: typeof readHarnessUsage
+  /**
+   * Asks the server which of these accounts this machine may read now (D02).
+   * Returns null when the server cannot be asked; the machine then reads them itself.
+   */
+  lease?: (accountRefs: string[], signal?: AbortSignal) => Promise<Set<string> | null>
 }
 
 export type UsageStepDeps = UsageReaderDeps & {
@@ -169,8 +175,23 @@ export function createUsageDependencies(input: {
           }
         : undefined,
   })
+  const lease: UsageReaderDeps['lease'] =
+    projects && organizationId
+      ? async (accountRefs, signal) => {
+          const credential = await readMachineCredential(host.homeDir)
+          if (!credential || credential.machineId !== input.machineId) return null
+          const result = await projects.delivery.machines.collectionLease(
+            organizationId,
+            input.machineId,
+            credential.credential,
+            { accountRefs },
+            { signal: signal ?? AbortSignal.timeout(5000) }
+          )
+          return result.data ? new Set(result.data.granted) : null
+        }
+      : undefined
   return {
-    host, run, ledger,
+    host, run, ledger, lease,
     buckets: createBucketMap(readBucketOverrides(host.homeDir)),
     machineId: input.machineId,
     t3Source: input.t3Source,

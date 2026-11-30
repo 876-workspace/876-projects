@@ -41,6 +41,7 @@ import {
   releaseForExecutions,
   releaseLapsed,
 } from '../issue-claims/index.js'
+import { pruneUsageHistoryIfDue } from '../delivery/delivery.usage-history.js'
 import { recordEndCheckpointSafely } from '../plans/index.js'
 import { missingChangesetNotices } from '../releases/index.js'
 import { createRunTaskInTransaction } from '../run-tasks/index.js'
@@ -2002,6 +2003,7 @@ export async function list(
       sessions: scopedRoots.filter(matches).slice(0, limit),
     }
   })
+  void pruneUsageHistoryIfDue(now())
   await checkpointEnded(ownerTenantId, endedIds)
   return result
 }

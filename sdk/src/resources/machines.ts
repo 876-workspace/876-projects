@@ -4,11 +4,13 @@ import type { RequestOptions } from '../types.js'
 import type { Runtime } from '../runtime.js'
 import {
   fleetStatusSchema,
+  collectionLeaseSchema,
   machineCommandSchema,
   machineEnrollmentSchema,
   machineHeartbeatResponseSchema,
   machineSchema,
   type CleanupReport,
+  type CollectionLeaseRequest,
   type EnrollMachine,
   type MachineCommandRequest,
   type MachineHeartbeat,
@@ -67,6 +69,25 @@ export function createMachinesResource(
             : undefined,
         },
         machineEnrollmentSchema
+      )
+    },
+    collectionLease(
+      organizationId: string,
+      machine: string,
+      credential: string,
+      input: CollectionLeaseRequest,
+      options: RequestOptions = {}
+    ) {
+      return request(
+        runtime,
+        {
+          method: 'POST',
+          path: `${base(organizationId)}/machines/${encodeURIComponent(machine)}/collection-lease`,
+          body: input,
+          signal: options.signal,
+          headers: { 'x-876-machine-token': credential },
+        },
+        collectionLeaseSchema
       )
     },
     heartbeat(

@@ -1192,7 +1192,8 @@ export async function usageSummary(req: Request, res: Response) {
     await usageService.usageSummary(
       params.organizationId,
       usageSummaryQuerySchema.parse(req.query),
-      readableProjectIds
+      readableProjectIds,
+      { userId: getActorUserId(req, res) }
     )
   )
 }

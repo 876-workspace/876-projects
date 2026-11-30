@@ -28,6 +28,7 @@ const m = vi.hoisted(() => ({
   resolveEnabledTenant: vi.fn(),
   resolveCatalogModel: vi.fn(),
   resolveForProject: vi.fn(),
+  recordReading: vi.fn(),
 }))
 
 vi.mock('../../db/index.js', () => {
@@ -64,6 +65,9 @@ vi.mock('./delivery.repository.js', () => ({
   findOpenParentExecutionIds: m.findOpenParentExecutionIds,
   createExecutionNotice: m.createExecutionNotice,
   clearBucketRouteSuspensions: m.clearBucketRouteSuspensions,
+}))
+vi.mock('./delivery.usage-history.js', () => ({
+  recordReadingIfChanged: m.recordReading,
 }))
 vi.mock('./delivery.accounts-repository.js', () => ({
   listAccounts: m.listAccounts,
@@ -465,6 +469,50 @@ describe('recordLimitSnapshots', () => {
     })
   })
 
+  it('refreshes only the time when the same reading is read again', async () => {
+    const stored = {
+      id: 'lmtsnap_1', observedAt: 5n, cleared: false, state: 'available',
+      usedPercent: 10, used: null, limit: null, resetsAt: null,
+      observedOnMachineId: 'h',
+    }
+    m.snapshotFind.mockResolvedValueOnce(stored)
+    await recordLimitSnapshots('org', {
+      snapshots: [{ ...snapshot, observedOnMachineId: 'other', observedAt: 9 }],
+    })
+    expect(m.snapshotUpdate).toHaveBeenCalledWith({
+      where: expect.objectContaining({ id: 'lmtsnap_1' }),
+      data: { observedAt: 9n, observedOnMachineId: 'other' },
+    })
+    expect(m.recordReading).not.toHaveBeenCalled()
+  })
+
+  it('treats redelivery of the same reading as a no-op', async () => {
+    m.snapshotFind.mockResolvedValueOnce({
+      id: 'lmtsnap_1', observedAt: 5n, cleared: false, state: 'available',
+      usedPercent: 10, used: null, limit: null, resetsAt: null,
+      observedOnMachineId: 'h',
+    })
+    await recordLimitSnapshots('org', { snapshots: [snapshot] })
+    expect(m.snapshotUpdate).not.toHaveBeenCalled()
+    expect(m.snapshotCreate).not.toHaveBeenCalled()
+    expect(m.recordReading).not.toHaveBeenCalled()
+  })
+
+  it('offers history a changed reading and finds an account-wide window by null, never any', async () => {
+    m.snapshotFind.mockResolvedValueOnce(null)
+    const { scopeModel: _omitted, ...withoutScope } = snapshot
+    await recordLimitSnapshots('org', { snapshots: [withoutScope] })
+    expect(m.snapshotFind).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({ scopeModel: null }),
+      })
+    )
+    expect(m.recordReading).toHaveBeenCalledWith(
+      expect.objectContaining({ scopeModel: null, accountRef: snapshot.accountRef }),
+      expect.objectContaining({ usedPercent: 10, observedAt: 5n })
+    )
+  })
+
   it('keeps a newer reading when an older one arrives', async () => {
     m.snapshotFind.mockResolvedValueOnce({ id: 'lmtsnap_1', observedAt: 99n })
     await recordLimitSnapshots('org', { snapshots: [snapshot] })
@@ -516,7 +564,7 @@ describe('recordLimitSnapshots', () => {
         windowKind: '90m',
         scopeModel: null,
       },
-      select: { id: true, observedAt: true, cleared: true },
+      select: expect.objectContaining({ id: true, observedAt: true, cleared: true }),
     })
     expect(m.snapshotUpdate).toHaveBeenCalledWith({
       where: {

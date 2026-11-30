@@ -8,6 +8,8 @@ import { resolveForProject } from '../preferences/index.js'
 import { produceBudgetWarningNotice } from './delivery.notice-service.js'
 import { listAccounts } from './delivery.accounts-repository.js'
 import { buildUsageAccountLimits } from './delivery.quota-windows.js'
+import { canSee, visibleAccountRefs, type FleetViewer } from './delivery.fleet-access.js'
+import { recordReadingIfChanged } from './delivery.usage-history.js'
 import * as repository from './delivery.repository.js'
 import { resolveEnabledTenant, type ServiceResult } from './delivery.service.js'
 import type { ExecutionUsageInput } from '@876/projects/ai-execution-runtime'
@@ -467,17 +469,28 @@ export async function recordLimitSnapshots(
       observedAt: toDbUnixSeconds(snapshot.observedAt),
     }
     // No machine in the key: a reading taken on one machine answers the others.
+    // A missing scopeModel is null, never "any": undefined would match every row.
     const key = {
       tenantId,
       harnessKey: snapshot.harnessKey,
       accountRef: snapshot.accountRef,
       bucket: snapshot.bucket,
       windowKind: snapshot.windowKind,
-      scopeModel: snapshot.scopeModel,
+      scopeModel: snapshot.scopeModel ?? null,
     }
     const existing = await prisma.agentLimitSnapshot.findFirst({
       where: key,
-      select: { id: true, observedAt: true, cleared: true },
+      select: {
+        id: true,
+        observedAt: true,
+        cleared: true,
+        state: true,
+        usedPercent: true,
+        used: true,
+        limit: true,
+        resetsAt: true,
+        observedOnMachineId: true,
+      },
     })
     // An older reading (another session on the same account) never replaces a newer one.
     if (existing && (existing.observedAt > values.observedAt ||
@@ -488,7 +501,25 @@ export async function recordLimitSnapshots(
         { observedAt: values.observedAt, cleared: false },
       ],
     }
-    if (existing) {
+    // The same reading delivered again, or the same value read again: only the time moves.
+    const unchanged =
+      existing &&
+      existing.cleared === values.cleared &&
+      existing.state === values.state &&
+      existing.usedPercent === values.usedPercent &&
+      existing.used === values.used &&
+      existing.limit === values.limit &&
+      existing.resetsAt === values.resetsAt
+    if (existing && unchanged) {
+      if (existing.observedAt < values.observedAt)
+        await prisma.agentLimitSnapshot.updateMany({
+          where: { id: existing.id, tenantId, ...observed },
+          data: {
+            observedAt: values.observedAt,
+            observedOnMachineId: values.observedOnMachineId,
+          },
+        })
+    } else if (existing) {
       await prisma.agentLimitSnapshot.updateMany({
         where: {
           id: existing.id,
@@ -515,6 +546,15 @@ export async function recordLimitSnapshots(
         })
       }
     }
+    if (!unchanged)
+      await recordReadingIfChanged(key, {
+        state: values.state,
+        cleared: values.cleared,
+        usedPercent: values.usedPercent,
+        resetsAt: values.resetsAt,
+        observedAt: values.observedAt,
+        observedOnMachineId: values.observedOnMachineId,
+      })
     if (snapshot.state === 'available' && !snapshot.cleared) {
       await repository.clearBucketRouteSuspensions({
         tenantId,
@@ -662,7 +702,8 @@ async function aggregateUsage(
 export async function usageSummary(
   organizationId: string,
   query: UsageSummaryQuery,
-  readableProjectIds?: string[]
+  readableProjectIds?: string[],
+  viewer?: FleetViewer
 ): Promise<ServiceResult<UsageSummary>> {
   const tenant = await resolveEnabledTenant(organizationId)
   if (tenant.error) return tenant
@@ -705,6 +746,13 @@ export async function usageSummary(
     listAccounts(tenantId),
   ])
 
+  // Another user's private account and its usage are not part of this viewer's summary.
+  const visibleAccounts = accounts.filter((account) => canSee(viewer, account))
+  const visibleRefs = visibleAccountRefs(viewer, accounts)
+  const visibleSnapshots = visibleRefs
+    ? snapshots.filter((row) => visibleRefs.has(row.accountRef))
+    : snapshots
+
   const groups = [...aggregated.entries()].map(([key, g]) => {
     // A cost that leaves out unpriced observations would read as complete: report none.
     const complete = g.unpriced === 0 && g.currencies.size === 1
@@ -725,8 +773,8 @@ export async function usageSummary(
       costLabel: 'estimate',
       groups,
       limits: buildUsageAccountLimits({
-        accounts,
-        snapshots,
+        accounts: visibleAccounts,
+        snapshots: visibleSnapshots,
         now,
       }),
     },

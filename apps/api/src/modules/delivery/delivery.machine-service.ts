@@ -17,6 +17,8 @@ import {
   type Machine,
   type MachineCommand,
   type MachineCommandRequest,
+  type CollectionLease,
+  type CollectionLeaseRequest,
   type MachineEnrollment,
   type MachineHeartbeat,
   type OperationLock,
@@ -41,6 +43,8 @@ import * as repository from './delivery.machine-repository.js'
 import * as deliveryRepository from './delivery.repository.js'
 import { buildFleetAccounts, toUsageLimitReading } from './delivery.quota-windows.js'
 import { listRouteHealth } from './delivery.route-health-service.js'
+import { acquireCollectionLeases } from './delivery.usage-history.js'
+import { canSee, visibleAccountRefs, type FleetViewer } from './delivery.fleet-access.js'
 
 const MACHINE_ONLINE_TTL_SECONDS = 180
 
@@ -188,6 +192,8 @@ export function serializeMachine(
     id: row.id,
     label: row.label,
     role: row.role,
+    ownerUserId: row.ownerUserId,
+    visibility: row.visibility === 'organization' ? 'organization' : 'private',
     draining: row.draining,
     online: isMachineOnline(row, now),
     sampledAt: row.sampledAt === null ? null : Number(row.sampledAt),
@@ -233,7 +239,8 @@ export function serializeMachine(
 export async function enrollMachine(
   organizationId: string,
   enrollment: EnrollMachine,
-  presented: string | null
+  presented: string | null,
+  ownerUserId: string | null = null
 ): Promise<ServiceResult<MachineEnrollment>> {
   const tenant = await resolveEnabledTenant(organizationId)
   if (tenant.error) return tenant
@@ -245,6 +252,7 @@ export async function enrollMachine(
     tokenHash: hash(credential),
     presentedHash: presented ? hash(presented) : null,
     credentialId: uuidv7Hex(),
+    ownerUserId,
     now: BigInt(nowUnixSeconds()),
   })
   if (result !== 'enrolled')
@@ -383,11 +391,13 @@ export async function machineHeartbeat(
 export async function fleetStatus(
   organizationId: string,
   machine?: string,
-  now = nowUnixSeconds()
+  now = nowUnixSeconds(),
+  viewer?: FleetViewer
 ): Promise<ServiceResult<FleetStatus>> {
   const tenant = await resolveEnabledTenant(organizationId)
   if (tenant.error) return tenant
-  const [rows, routes, bindings, limits, locks, accounts] = await Promise.all([
+  const [allRows, routes, allBindings, allLimits, allLocks, allAccounts] =
+    await Promise.all([
     repository.listMachines(tenant.data.id),
     listRouteHealth(organizationId, { active: true }, now),
     repository.listActiveBindings(tenant.data.id),
@@ -396,6 +406,18 @@ export async function fleetStatus(
     accountsRepository.listAccounts(tenant.data.id),
   ])
   if (routes.error) return routes
+  // Private machines, accounts and their usage never leave the service for other users.
+  const rows = allRows.filter((row) => canSee(viewer, row))
+  const visibleMachineIds = new Set(rows.map((row) => row.id))
+  const accounts = allAccounts.filter((account) => canSee(viewer, account))
+  const visibleRefs = visibleAccountRefs(viewer, allAccounts)
+  const limits = visibleRefs
+    ? allLimits.filter((row) => visibleRefs.has(row.accountRef))
+    : allLimits
+  const bindings = allBindings.filter((binding) =>
+    binding.machineId !== null && visibleMachineIds.has(binding.machineId)
+  )
+  const locks = allLocks.filter((lock) => visibleMachineIds.has(lock.machineId))
   const selected = machine ? selectMatchingMachines(rows, machine) : rows
   if (machine && selected.length !== 1)
     return {
@@ -442,7 +464,12 @@ export async function fleetStatus(
     }
   }
   const suspendedRoutes = routes.data.filter(
-    (route) => route.status === 'suspended'
+    (route) =>
+      route.status === 'suspended' &&
+      (!visibleRefs ||
+        !route.accountRef ||
+        route.accountRef === '*' ||
+        visibleRefs.has(route.accountRef))
   )
   const clearedWindows = limits.filter((row) => row.cleared)
     .map((row) => toUsageLimitReading(row, now))
@@ -629,4 +656,33 @@ export async function recordCleanupReport(
     BigInt(nowUnixSeconds())
   )
   return { data: { recorded }, error: null }
+}
+
+/** Grants the machine the accounts no other machine is reading; the caller reads only those. */
+export async function collectionLease(
+  organizationId: string,
+  machineId: string,
+  token: string | null,
+  request: CollectionLeaseRequest
+): Promise<ServiceResult<CollectionLease>> {
+  const tenant = await resolveEnabledTenant(organizationId)
+  if (tenant.error) return tenant
+  if (
+    !token ||
+    !(await repository.findMachineCredential(
+      tenant.data.id,
+      machineId,
+      hash(token)
+    ))
+  )
+    return { data: null, error: getError('projects/forbidden') }
+  return {
+    data: await acquireCollectionLeases(
+      tenant.data.id,
+      machineId,
+      request.accountRefs,
+      BigInt(nowUnixSeconds())
+    ),
+    error: null,
+  }
 }

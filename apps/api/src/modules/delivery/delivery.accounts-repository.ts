@@ -216,15 +216,21 @@ export async function upsertAccountInstance(
         accountRef: params.accountRef,
       },
     },
-    select: { id: true, accountRef: true },
+    select: { id: true, accountRef: true, ownerUserId: true },
   })
   if (!account) return { kind: 'account-not-found' }
 
   const machine = await prisma.machine.findUnique({
     where: { tenantId_id: { tenantId: params.tenantId, id: params.machineId } },
-    select: { id: true },
+    select: { id: true, ownerUserId: true },
   })
   if (!machine) return { kind: 'machine-not-found' }
+  // An account first seen on a person's machine belongs to that person (D04); it stays private.
+  if (!account.ownerUserId && machine.ownerUserId)
+    await prisma.account.updateMany({
+      where: { id: account.id, tenantId: params.tenantId, ownerUserId: null },
+      data: { ownerUserId: machine.ownerUserId, updatedAt: params.now },
+    })
 
   const instance = await prisma.accountInstance.upsert({
     where: {
