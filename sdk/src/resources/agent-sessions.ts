@@ -1,6 +1,7 @@
 import { z } from 'zod'
 import type { StoredEndReason } from '../agent-end-reason.js'
 import { request } from '../request.js'
+import { issueClaimLineSchema } from '../types/issue-claims.js'
 import type { RunMilestone } from '../run-milestones.js'
 import type { Runtime } from '../runtime.js'
 import type { ObserverHealth } from '../runtime/display-state.js'
@@ -377,6 +378,23 @@ export function createAgentSessionsResource(runtime: Runtime) {
           ...options,
         },
         z.object({ sessions: z.array(sessionSchema) }).loose()
+      )
+    },
+    /** Live Issue claims, one compact line each, for the context digest. */
+    claims(
+      organizationId: string,
+      query: { projectId?: string; limit?: number } = {},
+      options: RequestOptions = {}
+    ) {
+      return request(
+        runtime,
+        {
+          method: 'GET',
+          path: `/v1/organizations/${encodeURIComponent(organizationId)}/delivery/issue-claims`,
+          query: { ...query },
+          ...options,
+        },
+        z.object({ claims: z.array(issueClaimLineSchema) }).loose()
       )
     },
     retrieve(organizationId: string, id: string, options: RequestOptions = {}) {

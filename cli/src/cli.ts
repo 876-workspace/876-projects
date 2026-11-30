@@ -58,6 +58,7 @@ import {
   delegationRoleSchema,
 } from '@876/projects'
 import { commandRun } from './daemon/run-command.js'
+import { claimContext, claimRefusalLine } from './claim-context.js'
 import { daemonHeadroom, formatHeadroomLine } from './integration/headroom.js'
 import { commandRunFinalize } from './run-finalize.js'
 import { commandReparent } from './daemon/reparent-command.js'
@@ -469,10 +470,10 @@ function usage(out: CliOutput): number {
     '       eight76 t3 connect --url <environment url> --pairing-code <code>'
   )
   out.log(
-    '       eight76 delegate --task <text>|--brief <id> [--parent <id>] [--role <role>] [--grant <cap,cap>] [--profile|--harness --model --effort] [--cwd] [--scope <glob>…] [--forbid <glob>…] [--after <id>…] [--allow-open-decisions] [--max-runtime <ms>] [--wait [--timeout <ms>]] [--install] [--json]'
+    '       eight76 delegate --task <text>|--brief <id> [--parent <id>] [--role <role>] [--grant <cap,cap>] [--profile|--harness --model --effort] [--cwd] [--scope <glob>…] [--forbid <glob>…] [--after <id>…] [--allow-open-decisions] [--join] [--max-runtime <ms>] [--wait [--timeout <ms>]] [--install] [--json]'
   )
   out.log(
-    '       eight76 run <profile>|--harness <h> --model <m> --name <name> [--title <text>] [--cwd <dir>] [--brief <id>] [--allow-open-decisions] [--report <path>] [--parent <id>] [--max-runtime <ms>] [--json] -- [prompt args]'
+    '       eight76 run <profile>|--harness <h> --model <m> --name <name> [--title <text>] [--cwd <dir>] [--brief <id>] [--allow-open-decisions] [--join] [--report <path>] [--parent <id>] [--max-runtime <ms>] [--json] -- [prompt args]'
   )
   out.log(
     '       eight76 run finalize --run <id> [--pr <url>] [--plan <folder>] [--remove-plan-folder] [--dry-run]'
@@ -902,7 +903,7 @@ async function commandDelegateInner(
   const brief = flagValue(args, '--brief')
   if (!task && !brief) {
     out.log(
-      'Usage: eight76 delegate --task <text>|--brief <id> [--parent <id>] [--role <role>] [--grant <cap,cap>] [--profile|--harness --model --effort] [--cwd] [--worktree] [--scope <glob>…] [--forbid <glob>…] [--after <id>…] [--allow-open-decisions] [--max-runtime <ms>] [--wait [--timeout <ms>]] [--install] [--json]'
+      'Usage: eight76 delegate --task <text>|--brief <id> [--parent <id>] [--role <role>] [--grant <cap,cap>] [--profile|--harness --model --effort] [--cwd] [--worktree] [--scope <glob>…] [--forbid <glob>…] [--after <id>…] [--allow-open-decisions] [--join] [--max-runtime <ms>] [--wait [--timeout <ms>]] [--install] [--json]'
     )
     return 2
   }
@@ -942,6 +943,7 @@ async function commandDelegateInner(
     return 2
   }
   const allowOpenDecisions = args.includes('--allow-open-decisions')
+  const join = args.includes('--join')
   const maxRuntimeRaw = flagValue(args, '--max-runtime')
   const maxRuntimeMs = maxRuntimeRaw ? parseInt(maxRuntimeRaw, 10) : undefined
   const wait = args.includes('--wait')
@@ -1102,14 +1104,21 @@ async function commandDelegateInner(
   }
   const createdRes = await api.projects.delivery.delegations.create(
     api.organizationId,
-    { ...request, parentExecutionId, clientRequestId: id },
+    {
+      ...request,
+      parentExecutionId,
+      clientRequestId: id,
+      ...(join ? { join: true } : {}),
+      ...(brief ? await claimContext(env.homeDir, cwd) : {}),
+    },
     projectsRequestDeadline()
   )
 
   if (createdRes.error) {
     if (isProjectsApiUnavailable(createdRes.error))
       return offline(createdRes.error.message)
-    const message = `Error: ${createdRes.error.message}`
+    const message =
+      claimRefusalLine(createdRes.error) ?? `Error: ${createdRes.error.message}`
     out.log(message)
     if (json) emitCliError(out, message)
     return 1

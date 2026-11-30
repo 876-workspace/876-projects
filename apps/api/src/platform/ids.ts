@@ -43,6 +43,7 @@ export const ENTITY_PREFIXES = {
   entityLabel: 'elbl_',
   workItemType: 'wit_',
   workflowState: 'wfs_',
+  issueClaim: 'iclm_',
   goal: 'ms_',
   goalSection: 'msec_',
   goalCriterion: 'mcrt_',

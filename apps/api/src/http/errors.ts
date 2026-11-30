@@ -16,6 +16,16 @@ export const PROJECTS_ERRORS = {
       'This client is older than the Projects API supports. Update it and restart the harness.',
     httpStatus: 426 as HttpStatusCode,
   },
+  ISSUE_CLAIMED: {
+    message:
+      'This Issue is already claimed by {holder}. Pick other work, or join the claim if this is the same delivery, a review or a fix pass.',
+    httpStatus: 409 as HttpStatusCode,
+  },
+  SCOPE_CONFLICT: {
+    message:
+      'The declared path scope overlaps the live claim held by {holder} on the same repository and branch.',
+    httpStatus: 409 as HttpStatusCode,
+  },
   'agent-sessions/unfinished-children': {
     message: 'Unfinished child executions require acknowledgement.',
     httpStatus: 409 as HttpStatusCode,

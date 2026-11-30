@@ -7,6 +7,7 @@ import {
 import type { LabelRow, SerializedLabel } from '../labels/labels.serializers.js'
 import { serializeLabel } from '../labels/labels.serializers.js'
 import type { ShippedState } from '../releases/release-shipped.js'
+import type { IssueClaimSummary } from '../issue-claims/issue-claim.reads.js'
 import type {
   SerializedCustomFieldValue,
   SerializedGoal,
@@ -95,6 +96,8 @@ export type SerializedIssue = {
   branchName?: string
   /** Single-Issue reads: whether the work reached staging or production. */
   shipped?: ShippedState
+  /** Single-Issue reads: live agent claims, so nobody starts the same work twice. */
+  claims?: IssueClaimSummary[]
   externalWorkItems?: ExternalTrackingReference[]
   object: 'projects.issue'
   id: string

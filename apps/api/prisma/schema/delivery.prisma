@@ -590,6 +590,7 @@ model Execution {
   reports            ExecutionReport[]
   developmentLinks   WorkItemDevelopmentLink[]
   verifications      Verification[]
+  issueClaims        IssueClaim[]
   taskAttempts       RunTaskAttempt[]
   createdTasks       RunTask[]                 @relation("TaskCreator")
   assignedTasks      RunTask[]                 @relation("TaskAssignee")

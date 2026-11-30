@@ -103,6 +103,11 @@ export function createAgentSessionRouter(): Router {
     controller.list
   )
   router.get(
+    '/delivery/issue-claims',
+    [...auth, orgScope],
+    controller.listIssueClaims
+  )
+  router.get(
     '/delivery/agent-sessions/:sessionId',
     [...auth, guardSessionRead],
     controller.retrieve

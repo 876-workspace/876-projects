@@ -882,6 +882,7 @@ export type {
   RecordLimitSnapshotsResult,
 } from './types.js'
 export * from './branch-name.js'
+export * from './repository-identity.js'
 export * from './layout-rules.js'
 export * from './plans.js'
 export * from './plan-phases.js'

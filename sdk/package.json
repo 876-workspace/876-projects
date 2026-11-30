@@ -412,6 +412,12 @@
       "import": "./dist/branch-name.js",
       "default": "./dist/branch-name.js"
     },
+    "./repository-identity": {
+      "projects-source": "./src/repository-identity.ts",
+      "types": "./dist/repository-identity.d.ts",
+      "import": "./dist/repository-identity.js",
+      "default": "./dist/repository-identity.js"
+    },
     "./layout-rules": {
       "projects-source": "./src/layout-rules.ts",
       "types": "./dist/layout-rules.d.ts",

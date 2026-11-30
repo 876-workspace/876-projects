@@ -4,6 +4,7 @@ import { getError } from '../../http/errors.js'
 import { parseRequestInput, sendProjectsResult } from '../../http/result.js'
 import { getActorUserId } from '../../http/session-auth.js'
 import { getRequestProjectAccessScope } from '../software/project-access.js'
+import { listClaims } from '../issue-claims/issue-claim.list.js'
 import * as service from './agent-session.service.js'
 import {
   startSchema,
@@ -100,6 +101,30 @@ export async function end(req: Request, res: Response) {
       params.data.organizationId,
       params.data.sessionId,
       body.data
+    )
+  )
+}
+
+const claimsQuerySchema = z.object({
+  projectId: z.string().min(1).optional(),
+  limit: z.coerce.number().int().min(1).max(200).optional(),
+})
+export async function listIssueClaims(req: Request, res: Response) {
+  const params = parseRequestInput(organizationSchema, req.params, {
+    rootParam: 'params',
+  })
+  if (params.error !== null) return sendProjectsResult(res, params)
+  const query = parseRequestInput(claimsQuerySchema, req.query, {
+    rootParam: 'query',
+  })
+  if (query.error !== null) return sendProjectsResult(res, query)
+  const scope = getRequestProjectAccessScope(res)
+  return sendProjectsResult(
+    res,
+    await listClaims(
+      params.data.organizationId,
+      query.data,
+      scope && !scope.unrestricted ? scope.readableIds : undefined
     )
   )
 }

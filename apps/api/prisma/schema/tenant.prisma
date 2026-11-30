@@ -151,6 +151,7 @@ model Tenant {
   runDependencies                 RunDependency[]
   decisions                       Decision[]
   executions                      Execution[]
+  issueClaims                     IssueClaim[]
   delegationTokens                DelegationToken[]
   delegationAccessRequests        DelegationAccessRequest[]
   dispatchItems                   RunDispatchItem[]

@@ -35,6 +35,12 @@ import {
   isTerminalExecutionStatus,
 } from '../delivery/index.js'
 import { createIssueInTransaction, resolveIssue } from '../issues/index.js'
+import {
+  claimIssue,
+  claimRefusal,
+  releaseForExecutions,
+  releaseLapsed,
+} from '../issue-claims/index.js'
 import { recordEndCheckpointSafely } from '../plans/index.js'
 import { missingChangesetNotices } from '../releases/index.js'
 import { createRunTaskInTransaction } from '../run-tasks/index.js'
@@ -123,6 +129,8 @@ async function execute<T>(
   } catch (error) {
     if (error instanceof SessionError)
       return { data: null, error: getError(error.code, error.options) }
+    const refusal = claimRefusal(error)
+    if (refusal) return { data: null, error: refusal }
     // P2028: interactive transaction expired or could not start in time.
     if ((error as { code?: string } | null)?.code === 'P2028')
       return {
@@ -868,6 +876,11 @@ async function startOnBrief(
     ...(input.nativeRef ? { nativeRef: input.nativeRef } : {}),
     ...(input.parent ? { parent: input.parent } : {}),
     ...(input.identity ? { identity: input.identity } : {}),
+    ...(input.accountLabel ? { accountLabel: input.accountLabel } : {}),
+    ...(input.machineId ? { machineId: input.machineId } : {}),
+    ...(input.repository ? { repository: input.repository } : {}),
+    ...(input.branch ? { branch: input.branch } : {}),
+    ...(input.join !== undefined ? { join: input.join } : {}),
   })
   if (joined.error) return { data: null, error: joined.error }
   const id = joined.data.execution.id
@@ -1279,7 +1292,10 @@ export async function start(
       throw error
     }
   }
-  return execute(organizationId, async (tx, tenantId) => {
+  const startInTransaction = async (
+    tx: Prisma.TransactionClient,
+    tenantId: string
+  ) => {
     const timestamp = now()
     const existingByRef = input.nativeRef
       ? await findOpenByNativeRef(tx, tenantId, input.nativeRef)
@@ -1590,6 +1606,29 @@ export async function start(
         parent?.id ?? session.id
       ),
     }
+  }
+  return execute(organizationId, async (tx, tenantId) => {
+    const started = await startInTransaction(tx, tenantId)
+    // A session that names an existing Issue claims it in the same transaction.
+    if (input.issueKey && !input.unplanned)
+      await claimIssue(tx, {
+        organizationId,
+        tenantId,
+        projectId: started.session.projectId,
+        issueId: started.session.issueId,
+        runId: started.session.runId,
+        executionId: started.session.id,
+        parentExecutionId: started.session.parentId,
+        harnessKey: input.identity?.harness ?? null,
+        accountLabel: input.accountLabel ?? null,
+        machineId: input.machineId ?? null,
+        scopePaths: input.scope ?? [],
+        repository: input.repository ?? null,
+        branch: input.branch ?? null,
+        join: input.join ?? false,
+        timestamp: now(),
+      })
+    return started
   })
 }
 export async function retrieve(organizationId: string, id: string) {
@@ -1598,6 +1637,7 @@ export async function retrieve(organizationId: string, id: string) {
   const result = await execute(organizationId, async (tx, tenantId) => {
     ownerTenantId = tenantId
     endedIds = await repository.reconcile(tx, tenantId, now())
+    await releaseLapsed(tx, tenantId, now())
     const row = await repository.retrieve(tx, tenantId, id)
     if (!row) return fail('agent-sessions/not-found', { param: 'sessionId' })
     return mapped(tx, tenantId, id, row.runId)
@@ -1799,6 +1839,8 @@ export async function end(
       },
     })
     await expirePendingAccessRequests(tx, tenantId, [id], timestamp)
+    // The claim ends with the session; the Issue status follows the report.
+    await releaseForExecutions(tx, tenantId, [id], 'ended', timestamp)
     const taskStatus = outcome === 'completed' ? 'completed' : 'skipped'
     await tx.runTask.updateMany({
       where: {
@@ -1923,6 +1965,7 @@ export async function list(
   const result = await execute(organizationId, async (tx, tenantId) => {
     ownerTenantId = tenantId
     endedIds = await repository.reconcile(tx, tenantId, now())
+    await releaseLapsed(tx, tenantId, now())
     const tree = await treeWithReports(
       tx,
       tenantId,

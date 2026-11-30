@@ -72,6 +72,8 @@ export const listIssuesQuerySchema = z
     include_deleted: z.enum(['true', 'false']).optional(),
     include_archived: z.enum(['true', 'false']).optional(),
     creator: z.string().trim().min(1).optional(),
+    /** true: only Issues with a live agent claim; false: only unclaimed Issues. */
+    claimed: z.enum(['true', 'false']).optional(),
     order: issueOrderSchema.optional(),
     limit: z.coerce.number().int().min(1).max(100).optional(),
     starting_after: z.string().trim().min(1).optional(),

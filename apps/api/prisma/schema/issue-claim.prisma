@@ -1,0 +1,42 @@
+/// One agent session's hold on an Issue. A new table because no existing
+/// record fits: Execution.assignedIssueId has no scope, machine, previous
+/// state or release reason and stays set after the work ends, and
+/// OperationLock is keyed by an opaque scope string with a fencing token,
+/// not by an Issue and its previous workflow state.
+model IssueClaim {
+  id                  String  @id
+  tenantId            String  @map("tenant_id")
+  projectId           String  @map("project_id")
+  issueId             String  @map("issue_id")
+  runId               String  @map("run_id")
+  executionId         String  @map("execution_id")
+  parentExecutionId   String? @map("parent_execution_id")
+  harnessKey          String? @map("harness_key")
+  accountLabel        String? @map("account_label")
+  machineId           String? @map("machine_id")
+  scopePaths          String[] @map("scope_paths")
+  repository          String?
+  branch              String?
+  /// Workflow state key and id before the claim moved the Issue; null when the claim did not move it.
+  previousStatus      String? @map("previous_status")
+  previousStateId     String? @map("previous_state_id")
+  /// State the claim moved the Issue to; restore only applies while the Issue is still there.
+  startedStatus       String? @map("started_status")
+  joined              Boolean @default(false)
+  startedAt           BigInt  @map("started_at")
+  lastHeartbeatAt     BigInt  @map("last_heartbeat_at")
+  releasedAt          BigInt? @map("released_at")
+  releaseReason       String? @map("release_reason")
+  createdAt           BigInt  @map("created_at")
+  updatedAt           BigInt  @map("updated_at")
+
+  tenant    Tenant    @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  issue     Issue     @relation(fields: [tenantId, issueId], references: [tenantId, id], onDelete: Cascade)
+  execution Execution @relation(fields: [tenantId, executionId], references: [tenantId, id], onDelete: Cascade)
+
+  /// Claims on one Issue and on one repository branch are serialized by advisory locks in the claim service.
+  @@index([tenantId, issueId, releasedAt])
+  @@index([tenantId, projectId, releasedAt])
+  @@index([tenantId, executionId, releasedAt])
+  @@map("projects_issue_claims")
+}

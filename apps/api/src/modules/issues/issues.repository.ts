@@ -3,6 +3,7 @@ import { DEFAULT_BRANCH_FORMAT } from '@876/projects/branch-name'
 import type { IssueFilter } from '@876/projects/contracts'
 import { generateId } from '../../platform/ids.js'
 import { prisma } from '../../db/index.js'
+import { liveClaimWhere } from '../issue-claims/issue-claim.reads.js'
 import type { LabelRow } from '../labels/labels.serializers.js'
 import { issueFilterToPrismaWhere } from './issue-filter-query.js'
 import type { IssueEventRow, IssueRow } from './issues.serializers.js'
@@ -50,6 +51,7 @@ export type ListIssuesOptions = {
   includeDeleted: boolean
   includeArchived?: boolean
   creator?: string
+  claimed?: boolean
   order: 'manual' | 'updated' | 'created' | 'priority'
   limit: number
   startingAfter?: string
@@ -83,6 +85,7 @@ export type CountIssuesOptions = {
   includeDeleted: boolean
   includeArchived?: boolean
   creator?: string
+  claimed?: boolean
   readableProjectIds?: readonly string[]
   readableTeamIds?: readonly string[]
   allowUnassignedWorkspace?: boolean
@@ -293,6 +296,7 @@ export function buildWhereClause(
     includeDeleted?: boolean
     includeArchived?: boolean
     creator?: string
+    claimed?: boolean
     readableProjectIds?: readonly string[]
     readableTeamIds?: readonly string[]
     allowUnassignedWorkspace?: boolean
@@ -312,6 +316,10 @@ export function buildWhereClause(
   if (!options.includeArchived && !governsArchivedVisibility(options.filter))
     where.archivedAt = null
   if (options.creator) where.creatorUserId = options.creator
+  if (options.claimed !== undefined)
+    where.claims = options.claimed
+      ? { some: liveClaimWhere }
+      : { none: liveClaimWhere }
   if (options.github) {
     const external = {
       tenantId,

@@ -1,0 +1,374 @@
+import { getError, type ErrorOptions, type ProjectsErrorCode } from '../../http/errors.js'
+import { normalizeRepository } from '@876/projects/repository-identity'
+import { generateId } from '../../platform/ids.js'
+import { getLogger } from '../../platform/logger.js'
+import type { Prisma } from '../../db/generated/prisma/client.js'
+import {
+  createIssueTransaction,
+  moveForClaim,
+  restoreAfterLapsedClaim,
+} from '../issues/index.js'
+import { scopesOverlap } from './issue-claim.scope.js'
+
+/** A claim with no heartbeat for this long, whose session is gone, is released. */
+export const CLAIM_LAPSE_SECONDS = 15n * 60n
+const LIVE_EXECUTION_STATUSES = ['queued', 'running']
+const DEAD_RUNTIME_STATUSES = ['exited', 'startup_failed', 'cancelled', 'lost']
+
+/** Thrown inside a caller's transaction; services map it with `claimRefusal`. */
+export class ClaimRefusedError extends Error {
+  constructor(
+    readonly code: ProjectsErrorCode,
+    readonly options: ErrorOptions
+  ) {
+    super(code)
+  }
+}
+export function claimRefusal(error: unknown) {
+  return error instanceof ClaimRefusedError
+    ? getError(error.code, error.options)
+    : null
+}
+
+export type ClaimRequest = {
+  organizationId: string
+  tenantId: string
+  projectId: string
+  issueId: string
+  runId: string
+  executionId: string
+  parentExecutionId?: string | null
+  harnessKey?: string | null
+  accountLabel?: string | null
+  machineId?: string | null
+  scopePaths?: readonly string[]
+  repository?: string | null
+  branch?: string | null
+  /** The same delivery, a reviewer or a fix pass may share a claimed Issue. */
+  join?: boolean
+  timestamp: bigint
+}
+
+/** A claim counts only while its session or execution is still open. */
+const liveWhere = {
+  releasedAt: null,
+  execution: {
+    finishedAt: null,
+    sessionOutcome: null,
+    status: { in: LIVE_EXECUTION_STATUSES },
+  },
+} satisfies Prisma.IssueClaimWhereInput
+
+const holderInclude = {
+  execution: {
+    select: {
+      id: true,
+      harnessKey: true,
+      sessionTitle: true,
+      lastServerActivityAt: true,
+    },
+  },
+} satisfies Prisma.IssueClaimInclude
+
+type HeldClaim = Prisma.IssueClaimGetPayload<{ include: typeof holderInclude }>
+
+export function describeHolder(claim: HeldClaim, timestamp: bigint) {
+  const ageSeconds = Number(timestamp - claim.startedAt)
+  const harness = claim.harnessKey ?? claim.execution.harnessKey ?? 'agent'
+  const minutes = Math.max(0, Math.round(ageSeconds / 60))
+  return {
+    claimId: claim.id,
+    sessionId: claim.executionId,
+    issueId: claim.issueId,
+    runId: claim.runId,
+    harness,
+    machineId: claim.machineId,
+    accountLabel: claim.accountLabel,
+    repository: claim.repository,
+    branch: claim.branch,
+    scopePaths: claim.scopePaths,
+    startedAt: Number(claim.startedAt),
+    ageSeconds,
+    label: `${harness}${claim.machineId ? ` on ${claim.machineId}` : ''} (session ${claim.executionId}, ${minutes} min)`,
+  }
+}
+
+/** Serializes claims on one Issue and on one repository branch, in a fixed order. */
+async function lockClaimKeys(
+  tx: Prisma.TransactionClient,
+  request: ClaimRequest
+): Promise<void> {
+  const keys = [`issue-claim:${request.tenantId}:${request.issueId}`]
+  if (request.repository && request.scopePaths?.length)
+    keys.push(
+      `issue-claim-scope:${request.tenantId}:${request.repository}:${request.branch ?? ''}`
+    )
+  for (const key of keys.sort())
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${key}, 0))`
+}
+
+async function isAncestor(
+  tx: Prisma.TransactionClient,
+  tenantId: string,
+  candidateId: string,
+  executionId: string,
+  parentExecutionId: string | null | undefined
+): Promise<boolean> {
+  let next = parentExecutionId ?? null
+  for (let depth = 0; next && depth < 10; depth += 1) {
+    if (next === candidateId) return true
+    const parent = await tx.execution.findFirst({
+      where: { tenantId, id: next },
+      select: { parentExecutionId: true },
+    })
+    next = parent?.parentExecutionId ?? null
+  }
+  return candidateId === executionId
+}
+
+/**
+ * Claims an Issue for a session inside the caller's transaction: the conflict
+ * checks, the status move and the claim row are one unit, serialized per
+ * Issue, so exactly one of two concurrent claims wins. Throws ClaimRefusedError
+ * (ISSUE_CLAIMED, SCOPE_CONFLICT) and returns the claim id otherwise.
+ */
+export async function claimIssue(
+  tx: Prisma.TransactionClient,
+  request: ClaimRequest
+): Promise<{ claimId: string; created: boolean }> {
+  const repository = request.repository
+    ? normalizeRepository(request.repository) || null
+    : null
+  request = { ...request, repository }
+  const scopePaths = [...(request.scopePaths ?? [])]
+  await lockClaimKeys(tx, request)
+
+  const own = await tx.issueClaim.findFirst({
+    where: {
+      tenantId: request.tenantId,
+      issueId: request.issueId,
+      executionId: request.executionId,
+      releasedAt: null,
+    },
+    select: { id: true },
+  })
+  if (own) {
+    await tx.issueClaim.update({
+      where: { id: own.id },
+      data: { lastHeartbeatAt: request.timestamp, updatedAt: request.timestamp },
+    })
+    return { claimId: own.id, created: false }
+  }
+
+  const heldOnIssue = await tx.issueClaim.findMany({
+    where: {
+      tenantId: request.tenantId,
+      issueId: request.issueId,
+      ...liveWhere,
+    },
+    include: holderInclude,
+    orderBy: { startedAt: 'asc' },
+  })
+  const foreign = heldOnIssue.find((claim) => claim.runId !== request.runId)
+  if (foreign && !request.join) {
+    const holder = describeHolder(foreign, request.timestamp)
+    throw new ClaimRefusedError('ISSUE_CLAIMED', {
+      param: 'issueKey',
+      params: { holder: holder.label },
+      details: { holder },
+    })
+  }
+
+  if (scopePaths.length && request.repository) {
+    const sameBranch = await tx.issueClaim.findMany({
+      where: {
+        tenantId: request.tenantId,
+        repository: request.repository,
+        branch: request.branch ?? null,
+        scopePaths: { isEmpty: false },
+        ...liveWhere,
+      },
+      include: holderInclude,
+    })
+    for (const other of sameBranch) {
+      if (!scopesOverlap(scopePaths, other.scopePaths)) continue
+      // A worker never conflicts with its own orchestrator or itself.
+      if (
+        await isAncestor(
+          tx,
+          request.tenantId,
+          other.executionId,
+          request.executionId,
+          request.parentExecutionId
+        )
+      )
+        continue
+      const holder = describeHolder(other, request.timestamp)
+      throw new ClaimRefusedError('SCOPE_CONFLICT', {
+        param: 'scope',
+        params: { holder: holder.label },
+        details: { holder },
+      })
+    }
+  }
+
+  // Only the first live claim moves the Issue; joiners leave its status alone.
+  const move =
+    heldOnIssue.length === 0
+      ? await moveForClaim(
+          request.organizationId,
+          request.issueId,
+          createIssueTransaction(tx),
+          { type: 'agent', id: request.executionId }
+        )
+      : null
+  const claim = await tx.issueClaim.create({
+    data: {
+      id: generateId('issueClaim'),
+      tenantId: request.tenantId,
+      projectId: request.projectId,
+      issueId: request.issueId,
+      runId: request.runId,
+      executionId: request.executionId,
+      parentExecutionId: request.parentExecutionId ?? null,
+      harnessKey: request.harnessKey ?? null,
+      accountLabel: request.accountLabel ?? null,
+      machineId: request.machineId ?? null,
+      scopePaths,
+      repository: request.repository ?? null,
+      branch: request.branch ?? null,
+      previousStatus: move?.moved ? move.previousStatus : null,
+      previousStateId: move?.moved ? move.previousStateId : null,
+      startedStatus: move?.moved ? move.startedStatus : null,
+      joined: heldOnIssue.length > 0,
+      startedAt: request.timestamp,
+      lastHeartbeatAt: request.timestamp,
+      createdAt: request.timestamp,
+      updatedAt: request.timestamp,
+    },
+    select: { id: true },
+  })
+  return { claimId: claim.id, created: true }
+}
+
+/**
+ * Releases the live claims of finished sessions. The Issue status is left to
+ * the report-driven lifecycle: ending a session never restores a state.
+ */
+export async function releaseForExecutions(
+  tx: Prisma.TransactionClient,
+  tenantId: string,
+  executionIds: readonly string[],
+  reason: string,
+  timestamp: bigint
+): Promise<number> {
+  if (executionIds.length === 0) return 0
+  const result = await tx.issueClaim.updateMany({
+    where: { tenantId, executionId: { in: [...executionIds] }, releasedAt: null },
+    data: { releasedAt: timestamp, releaseReason: reason, updatedAt: timestamp },
+  })
+  return result.count
+}
+
+/**
+ * The cleanup cycle: releases claims whose execution already ended, and
+ * claims silent for 15 minutes whose process is gone, as `lapsed`. A lapsed
+ * claim hands the Issue back to its previous state, unless a report (or
+ * anyone else) moved it since or another live claim still holds it.
+ * The heartbeat is the session's own (server activity or runtime binding),
+ * so claims add no timer and no writes while the session is healthy.
+ */
+export async function releaseLapsed(
+  tx: Prisma.TransactionClient,
+  tenantId: string,
+  timestamp: bigint
+): Promise<{ released: number; restored: number }> {
+  const open = await tx.issueClaim.findMany({
+    where: { tenantId, releasedAt: null },
+    include: {
+      execution: {
+        select: {
+          status: true,
+          finishedAt: true,
+          sessionOutcome: true,
+          lastServerActivityAt: true,
+          runtimeBinding: { select: { runtimeStatus: true, heartbeatAt: true } },
+        },
+      },
+    },
+    take: 200,
+  })
+  if (open.length === 0) return { released: 0, restored: 0 }
+  const cutoff = timestamp - CLAIM_LAPSE_SECONDS
+  const ended: string[] = []
+  const lapsed: typeof open = []
+  for (const claim of open) {
+    const execution = claim.execution
+    const finished =
+      execution.finishedAt !== null ||
+      execution.sessionOutcome !== null ||
+      !LIVE_EXECUTION_STATUSES.includes(execution.status)
+    const beat = [
+      claim.lastHeartbeatAt,
+      execution.lastServerActivityAt,
+      execution.runtimeBinding?.heartbeatAt,
+    ].reduce<bigint>((latest, value) => (value && value > latest ? value : latest), 0n)
+    const processGone =
+      execution.runtimeBinding !== null &&
+      DEAD_RUNTIME_STATUSES.includes(execution.runtimeBinding.runtimeStatus)
+    if (finished && beat <= cutoff) lapsed.push(claim)
+    else if (finished) ended.push(claim.id)
+    else if (beat <= cutoff && processGone) lapsed.push(claim)
+  }
+  if (ended.length)
+    await tx.issueClaim.updateMany({
+      where: { tenantId, id: { in: ended }, releasedAt: null },
+      data: { releasedAt: timestamp, releaseReason: 'ended', updatedAt: timestamp },
+    })
+  let restored = 0
+  if (lapsed.length) {
+    await tx.issueClaim.updateMany({
+      where: { tenantId, id: { in: lapsed.map((claim) => claim.id) }, releasedAt: null },
+      data: { releasedAt: timestamp, releaseReason: 'lapsed', updatedAt: timestamp },
+    })
+    const organization = await tx.tenant.findUnique({
+      where: { id: tenantId },
+      select: { organizationId: true },
+    })
+    const mover = lapsed.filter(
+      (claim) => claim.previousStatus && claim.startedStatus
+    )
+    for (const claim of mover) {
+      const stillHeld = await tx.issueClaim.count({
+        where: { tenantId, issueId: claim.issueId, ...liveWhere },
+      })
+      if (stillHeld > 0 || !organization) continue
+      await tx.$executeRawUnsafe('SAVEPOINT claim_restore')
+      try {
+        if (
+          await restoreAfterLapsedClaim(
+            organization.organizationId,
+            claim.issueId,
+            {
+              startedStatus: claim.startedStatus!,
+              previousStatus: claim.previousStatus!,
+            },
+            createIssueTransaction(tx),
+            { type: 'system', id: 'issue-claims:lapse' }
+          )
+        )
+          restored += 1
+        await tx.$executeRawUnsafe('RELEASE SAVEPOINT claim_restore')
+      } catch (error) {
+        // A failed statement aborts the Postgres transaction; undo to the
+        // savepoint so the caller's later queries still run.
+        await tx.$executeRawUnsafe('ROLLBACK TO SAVEPOINT claim_restore')
+        getLogger('issue-claims').warn(
+          { claimId: claim.id, err: error },
+          'issue_claims.restore_failed'
+        )
+      }
+    }
+  }
+  return { released: ended.length + lapsed.length, restored }
+}

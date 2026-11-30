@@ -49,6 +49,7 @@ import {
 } from './delegations.js'
 import { daemonEntryOf } from './hook.js'
 import { machineId } from './machine.js'
+import { claimContext, claimRefusalLine } from '../claim-context.js'
 import { launchOffline } from './offline-launch.js'
 import {
   newOfflineExecutionId,
@@ -74,7 +75,7 @@ import { prepareIsolatedWorktree } from './worktree.js'
 const execFileAsync = promisify(execFile)
 
 export const RUN_USAGE =
-  'Usage: eight76 run <profile>|--harness <h> --model <m> --name <name> [--title <text>] [--cwd <dir>] [--worktree] [--brief <id>] [--role <role>] [--grant <cap,cap>] [--allow-open-decisions] [--report <path>] [--parent <id>] [--max-runtime <ms>] [--attach] [--json] -- [prompt args]'
+  'Usage: eight76 run <profile>|--harness <h> --model <m> --name <name> [--title <text>] [--cwd <dir>] [--worktree] [--brief <id>] [--role <role>] [--grant <cap,cap>] [--allow-open-decisions] [--join] [--report <path>] [--parent <id>] [--max-runtime <ms>] [--attach] [--json] -- [prompt args]'
 
 export type RunArgs = {
   profile?: string
@@ -89,6 +90,8 @@ export type RunArgs = {
   role?: DelegationRole
   grants?: string[]
   allowOpenDecisions?: boolean
+  /** Share an Issue another Run has claimed. */
+  join?: boolean
   report?: string
   parent?: string
   maxRuntimeMs?: number
@@ -142,6 +145,7 @@ export function parseRunArgs(
   const json = flags.includes('--json')
   const allowOpenDecisions = flags.includes('--allow-open-decisions')
   const worktree = flags.includes('--worktree')
+  const join = flags.includes('--join')
   const values: Record<string, string> = {}
   const positional: string[] = []
   for (let index = 0; index < flags.length; index++) {
@@ -150,6 +154,7 @@ export function parseRunArgs(
       flag === '--json' ||
       flag === '--attach' ||
       flag === '--allow-open-decisions' ||
+      flag === '--join' ||
       flag === '--worktree'
     )
       continue
@@ -204,6 +209,7 @@ export function parseRunArgs(
     ...(role.data ? { role: role.data } : {}),
     ...(grants ? { grants } : {}),
     ...(allowOpenDecisions ? { allowOpenDecisions: true } : {}),
+    ...(join ? { join: true } : {}),
     ...(values['--report'] ? { report: values['--report'] } : {}),
     ...(values['--parent'] ? { parent: values['--parent'] } : {}),
     ...(maxRuntime ? { maxRuntimeMs: Number(maxRuntime) } : {}),
@@ -1257,13 +1263,24 @@ export async function commandRun(
   }
   const created = await api.projects.delivery.delegations.create(
     api.organizationId,
-    { ...request, parentExecutionId, clientRequestId: id },
+    {
+      ...request,
+      parentExecutionId,
+      clientRequestId: id,
+      ...(args.join ? { join: true } : {}),
+      ...(args.brief ? await claimContext(env.homeDir, args.cwd) : {}),
+    },
     projectsRequestDeadline()
   )
   if (created.error) {
     if (isProjectsApiUnavailable(created.error))
       return offline(created.error.message)
-    out.log(`Error: ${created.error.message}`)
+    logError(
+      out,
+      args.json,
+      undefined,
+      claimRefusalLine(created.error) ?? `Error: ${created.error.message}`
+    )
     return 1
   }
   const client = deps.client

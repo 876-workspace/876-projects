@@ -48,6 +48,12 @@ vi.mock('../issues/index.js', () => ({
   createIssueInTransaction: mocks.issue,
   resolveIssue: mocks.resolveIssue,
 }))
+vi.mock('../issue-claims/index.js', () => ({
+  claimIssue: vi.fn(async () => ({ claimId: 'iclm_1', created: true })),
+  claimRefusal: () => null,
+  releaseForExecutions: vi.fn(async () => 0),
+  releaseLapsed: vi.fn(async () => ({ released: 0, restored: 0 })),
+}))
 vi.mock('../run-tasks/index.js', async (importOriginal) => ({
   serializeTaskWorkers: (
     await importOriginal<typeof import('../run-tasks/index.js')>()

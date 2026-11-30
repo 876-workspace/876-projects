@@ -90,6 +90,14 @@ export const startSchema = object({
   runRef: z.string().trim().min(1).max(200).optional(),
   t3Thread: z.boolean().optional(),
   machineId: z.string().trim().min(1).max(200).optional(),
+  /** Which harness account runs the session; shown on its Issue claim. */
+  accountLabel: z.string().trim().min(1).max(200).optional(),
+  /** Path globs the session declares it will change; overlapping live claims are refused. */
+  scope: z.array(z.string().trim().min(1).max(500)).max(200).optional(),
+  repository: z.string().trim().min(1).max(300).optional(),
+  branch: z.string().trim().min(1).max(300).optional(),
+  /** Share a claimed Issue: the same delivery, a reviewer or a fix pass. */
+  join: z.boolean().optional(),
   identity: identity.optional(),
 })
 const activity = object({

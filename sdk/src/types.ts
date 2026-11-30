@@ -1278,9 +1278,13 @@ export interface SetProjectLabelsInput {
 }
 
 export { shippedStateSchema, type ShippedState } from './types/shipped.js'
+export * from './types/issue-claims.js'
+import { issueClaimSchema } from './types/issue-claims.js'
 import { shippedStateSchema } from './types/shipped.js'
 
 export const issueSchema = z.object({
+  /** Single-Issue reads: live agent claims on this Issue. */
+  claims: z.array(issueClaimSchema).optional(),
   /** Single-Issue reads: the branch name in the project's configured format. */
   branchName: z.string().optional(),
   /** Single-Issue reads: whether the work reached staging or production. */
@@ -2110,6 +2114,8 @@ export interface ListIssuesQuery {
   includeDeleted?: boolean
   includeArchived?: boolean
   creator?: string
+  /** true: only Issues with a live agent claim; false: only unclaimed Issues. */
+  claimed?: boolean
   order?: IssueOrder
   limit?: number
   startingAfter?: string
