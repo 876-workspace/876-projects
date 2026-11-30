@@ -847,6 +847,18 @@ export function appendErrorDetails(
     : message
 }
 
+let identityNote: string | undefined
+/** Set once at startup when the MCP login has no user; see `missingUserNote`. */
+export function setIdentityNote(note: string | undefined) {
+  identityNote = note
+}
+/** The note, for text that explains an empty or hidden result. */
+export const getIdentityNote = () => identityNote
+const identityBlind = (code: string) =>
+  code.endsWith('/not-found') ||
+  code === 'projects/forbidden' ||
+  code === 'projects/unauthorized'
+
 export function toolError(
   error:
     | {
@@ -864,7 +876,12 @@ export function toolError(
   message?: string
 ): CallToolResult {
   const rawCode = typeof error === 'string' ? error : error.code
-  const detail = typeof error === 'string' ? (message ?? error) : error.message
+  const baseDetail =
+    typeof error === 'string' ? (message ?? error) : error.message
+  const detail =
+    identityNote && identityBlind(rawCode)
+      ? `${baseDetail} ${identityNote}`
+      : baseDetail
   const isUnexpected = rawCode === 'internal/tool-error'
   const isInvalidResponse = rawCode === 'projects/invalid-response'
   const isClientOutdated =

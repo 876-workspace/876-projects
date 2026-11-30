@@ -3,6 +3,7 @@ import {
   readState,
 } from '@876/projects/agent-session-state'
 import { CANONICAL_PROJECTS_MCP } from './canonical.js'
+import { withPhaseDeadline } from './daemon/phase-deadline.js'
 import { inspectMcpBuildCurrency } from './api-version.js'
 import { findStaleMcpServers, formatStaleMcpServers } from './mcp-processes.js'
 import {
@@ -950,7 +951,9 @@ async function commandDelegateInner(
   const install = args.includes('--install')
   const json = args.includes('--json')
 
-  const api = await resolveDelegationApi(env.homeDir)
+  const api = await withPhaseDeadline('reading saved credentials', () =>
+    resolveDelegationApi(env.homeDir)
+  )
   if (!api) {
     const message = 'No credentials: run eight76 login or connect first.'
     out.log(message)
@@ -958,9 +961,9 @@ async function commandDelegateInner(
     return 1
   }
 
-  let parentExecutionId = await resolveCallingExecutionId(
-    env.homeDir,
-    flagValue(args, '--parent')
+  let parentExecutionId = await withPhaseDeadline(
+    'finding the calling execution',
+    () => resolveCallingExecutionId(env.homeDir, flagValue(args, '--parent'))
   )
   const rawTarget =
     profile || harness || model || effort
@@ -1037,7 +1040,9 @@ async function commandDelegateInner(
     }
   }
   if (!parentExecutionId) {
-    const outage = await probeDelegationOutage(api)
+    const outage = await withPhaseDeadline('checking the Projects API', () =>
+      probeDelegationOutage(api)
+    )
     if (outage) return offline(outage.message)
     const message =
       'No calling execution found. Call projects_session start and retry, or pass --parent <executionId>.'
@@ -1045,11 +1050,15 @@ async function commandDelegateInner(
     if (json) emitCliError(out, message)
     return 2
   }
-  const authority = await resolveLaunchCapabilities(
-    api,
-    parentExecutionId,
-    role.data === 'orchestrator',
-    grants
+  const authority = await withPhaseDeadline(
+    'verifying the launcher credential',
+    () =>
+      resolveLaunchCapabilities(
+        api,
+        parentExecutionId,
+        role.data === 'orchestrator',
+        grants
+      )
   )
   if (authority.error) {
     out.log(authority.error)
@@ -1057,13 +1066,17 @@ async function commandDelegateInner(
     return 1
   }
   if (target?.profile || target?.harness) {
-    const profileCheck = await checkLocalProfileBeforeLaunch({
-      env,
-      cwd,
-      target,
-      checkBinary: Boolean(target.profile),
-      checkAuth: Boolean(target.profile),
-    })
+    const profileCheck = await withPhaseDeadline(
+      'checking the launch profile',
+      () =>
+        checkLocalProfileBeforeLaunch({
+          env,
+          cwd,
+          target,
+          checkBinary: Boolean(target.profile),
+          checkAuth: Boolean(target.profile),
+        })
+    )
     if (!profileCheck.ok) {
       const code =
         (profileCheck.code && PREFLIGHT_ERROR_CODES[profileCheck.code]) ??
@@ -1086,12 +1099,14 @@ async function commandDelegateInner(
     }
   }
   const connectDaemon = () =>
-    ensureDaemon({
-      homeDir: env.homeDir,
-      daemonEntry: daemonEntryOf(process.argv[1] ?? ''),
-      env: process.env,
-      startTimeoutMs: 3000,
-    })
+    withPhaseDeadline('connecting to the local daemon', () =>
+      ensureDaemon({
+        homeDir: env.homeDir,
+        daemonEntry: daemonEntryOf(process.argv[1] ?? ''),
+        env: process.env,
+        startTimeoutMs: 3000,
+      })
+    )
   const dependencyClient = after.length ? await connectDaemon() : undefined
   if (dependencyClient === null) {
     const message =
@@ -1142,7 +1157,8 @@ async function commandDelegateInner(
   if (created.briefId) {
     const briefRes = await api.projects.delivery.briefs.retrieve(
       api.organizationId,
-      created.briefId
+      created.briefId,
+      projectsRequestDeadline()
     )
     briefRecord = briefRes.data ?? null
     if (briefRecord?.key) briefKey = briefRecord.key

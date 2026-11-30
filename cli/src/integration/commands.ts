@@ -125,7 +125,13 @@ async function login(args: string[], env: HostEnvironment, io: IntegrationIo) {
     )
     return 2
   }
-  const stored = urlFlag ? await readCredentials(env.homeDir) : null
+  // `--user` alone amends the saved login: same key, API and organization.
+  const amendsLogin = Boolean(
+    args.includes('--user') && !urlFlag && !configuredUrl
+  )
+  const stored =
+    urlFlag || amendsLogin ? await readCredentials(env.homeDir) : null
+  if (amendsLogin && stored) apiUrl = stored.projectsApiUrl
   const storedKey =
     stored &&
     (isSecretKey(stored.apiKey) || sameApiUrl(stored.projectsApiUrl, apiUrl))
@@ -159,15 +165,24 @@ async function login(args: string[], env: HostEnvironment, io: IntegrationIo) {
     io.env.PROJECTS_PROJECT_KEY?.trim()
   if (projectKey === undefined && io.stdinIsTTY)
     projectKey = await io.ask('Default project key (optional): ')
+  const userId =
+    flag(args, '--user')?.trim() ||
+    stored?.userId ||
+    io.env.PROJECTS_DEFAULT_USER_ID?.trim() ||
+    ''
   const path = await writeCredentials(env.homeDir, {
     apiKey: key,
     apiUrl,
     projectsApiUrl: apiUrl,
     organizationId,
-    userId: flag(args, '--user') ?? stored?.userId ?? '',
+    userId,
     ...(projectKey ? { projectKey } : {}),
   })
   io.log(`ok   logged in; credentials written to ${path}`)
+  if (!userId)
+    io.log(
+      'WARN no user saved: 876 will show this login no projects or sessions. Run eight76 login --user <your user id>.'
+    )
   if (urlFlag) {
     const launcherKey =
       io.env.API_876_SECRET_KEY?.trim() || io.env.LOCAL_SERVICE_KEY?.trim()

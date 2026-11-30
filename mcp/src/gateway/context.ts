@@ -20,6 +20,7 @@ import {
 
 import { resolveCallerExecutionId } from '../delegate-tools.js'
 import { filterFeatureInstructions } from '../feature-policy.js'
+import { getIdentityNote } from '../format.js'
 import {
   CONTEXT_SECTIONS,
   HEADINGS,
@@ -89,8 +90,12 @@ const ROLE_DEFAULTS: Record<Role, { slug: string; bundled: string }> = {
 }
 
 /** Text for a section that needs an input the caller did not give. */
-const PROJECT_UNKNOWN =
+const PROJECT_UNKNOWN_BASE =
   'The project for this work is unknown. Pass project, or an issue that belongs to one.'
+const projectUnknown = () => {
+  const note = getIdentityNote()
+  return note ? `${PROJECT_UNKNOWN_BASE} ${note}` : PROJECT_UNKNOWN_BASE
+}
 
 /** Orchestrator by session or principal role, worker by delegation grant, else agent. */
 export function roleOf(deps: GatewayDeps): Role {
@@ -432,7 +437,7 @@ async function buildContext(
     },
     docs: async () => {
       if (!args.paths?.length) return undefined
-      if (!issueProject) return unavailable(manifestError ?? PROJECT_UNKNOWN)
+      if (!issueProject) return unavailable(manifestError ?? projectUnknown())
       const results: CallToolResult[] = []
       for (const path of args.paths)
         results.push(
@@ -470,7 +475,7 @@ async function buildContext(
       // A section the caller asked for by name must say why it is empty.
       (args.include
         ? {
-            text: name === 'project' ? PROJECT_UNKNOWN : emptySection(name),
+            text: name === 'project' ? projectUnknown() : emptySection(name),
             data: null,
             appended: [],
           }

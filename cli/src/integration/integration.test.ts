@@ -1840,6 +1840,87 @@ it.each([true, false])(
   }
 )
 
+describe('login user', () => {
+  const tokenOk = () =>
+    vi.fn(async () =>
+      Response.json({
+        object: 'service-token',
+        accessToken: 'signed',
+        tokenType: 'Bearer',
+        expiresIn: 300,
+        expiresAt: Math.floor(Date.now() / 1000) + 300,
+        audience: 'projects',
+        scopes: [],
+        organizationId: 'org_1',
+      })
+    ) as typeof fetch
+  const ioFor = (h: string, env: Record<string, string>, logs: string[]) =>
+    ({
+      log: (m: string) => logs.push(m),
+      ask: async () => '',
+      readStdin: async () => '',
+      stdinIsTTY: false,
+      env,
+      cwd: h,
+      fetch: tokenOk(),
+    }) satisfies IntegrationIo
+
+  it('saves the user from PROJECTS_DEFAULT_USER_ID, and warns when there is none', async () => {
+    const withEnv = home()
+    expect(
+      await runIntegrationCommand(
+        'login',
+        ['--key', '876_sk_test', '--org', 'org_1'],
+        envFor(withEnv),
+        ioFor(withEnv, { PROJECTS_DEFAULT_USER_ID: 'user_env' }, [])
+      )
+    ).toBe(0)
+    expect((await readCredentials(withEnv))?.userId).toBe('user_env')
+
+    const bare = home()
+    const logs: string[] = []
+    expect(
+      await runIntegrationCommand(
+        'login',
+        ['--key', '876_sk_test', '--org', 'org_1'],
+        envFor(bare),
+        ioFor(bare, {}, logs)
+      )
+    ).toBe(0)
+    expect((await readCredentials(bare))?.userId).toBe('')
+    expect(logs.join('\n')).toContain('eight76 login --user <your user id>')
+  })
+
+  it('--user alone amends the saved login without the key or a new API URL', async () => {
+    const h = home()
+    await writeCredentials(h, {
+      apiKey: '876_sk_saved',
+      apiUrl: 'https://projects-api.example.test',
+      projectsApiUrl: 'https://projects-api.example.test',
+      organizationId: 'org_1',
+      userId: '',
+      projectKey: 'PROJ',
+    })
+    const logs: string[] = []
+    expect(
+      await runIntegrationCommand(
+        'login',
+        ['--user', 'user_1'],
+        envFor(h),
+        ioFor(h, {}, logs)
+      )
+    ).toBe(0)
+    expect(await readCredentials(h)).toMatchObject({
+      apiKey: '876_sk_saved',
+      projectsApiUrl: 'https://projects-api.example.test',
+      organizationId: 'org_1',
+      userId: 'user_1',
+      projectKey: 'PROJ',
+    })
+    expect(logs.join('\n')).not.toContain('WARN no user saved')
+  })
+})
+
 describe('sub-agent visibility', () => {
   const agentPayload = (id: string, extra: Record<string, unknown> = {}) =>
     JSON.stringify({
