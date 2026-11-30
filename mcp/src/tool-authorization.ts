@@ -12,7 +12,7 @@ import { DelegationError, resolveDelegationPrincipal } from './principal.js'
 import { MCP_TOOL_POLICY } from './tool-policy.js'
 import { documentWritingWarnings } from '@876/projects/document-quality'
 import { issueTargetDefinition, normalizeIssueTarget } from './issue-targets.js'
-import { callerExecutionId } from './authorization.js'
+import { callerExecutionId, holdsGrantedCapability } from './authorization.js'
 import { authorizeWorkMutation } from './work-authorization.js'
 import { withWorkSession } from './work-session.js'
 
@@ -125,7 +125,11 @@ export function toolPolicyDenial(
     }
   }
   const role = effectiveAuthorityRole(config)
-  if (policy.roles && !policy.roles.includes(role))
+  if (
+    policy.roles &&
+    !policy.roles.includes(role) &&
+    !holdsGrantedCapability(config, policy.capability)
+  )
     return toolError({
       code: 'auth/forbidden-capability',
       message: `role '${role}' may not call '${name}'`,

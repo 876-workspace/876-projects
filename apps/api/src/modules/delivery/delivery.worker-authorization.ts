@@ -53,28 +53,45 @@ type WorkerRequest = {
   onDenied?: (claims: DelegationTokenClaims) => void
 }
 
+type ProjectReach = (
+  projectRef: string,
+  access: 'read' | 'write'
+) => Promise<boolean>
+
 async function canReadIssue(
   organizationId: string,
   grant: DelegationTokenClaims,
-  issueRef: string
+  issueRef: string,
+  reach: ProjectReach
 ): Promise<boolean> {
   const target = await retrieveIssue(organizationId, issueRef)
-  return !target.error && target.data.projectId === grant.projectId
+  if (target.error) return false
+  return (
+    target.data.projectId === grant.projectId ||
+    (await reach(target.data.projectId, 'read'))
+  )
 }
 
 async function canWriteIssue(
   organizationId: string,
   grant: DelegationTokenClaims,
-  issueRef: string
+  issueRef: string,
+  reach: ProjectReach
 ): Promise<boolean> {
   const seen = new Set<string>()
   let ref: string | null = issueRef
   while (ref && !seen.has(ref)) {
     seen.add(ref)
     const issue = await retrieveIssue(organizationId, ref)
-    if (issue.error || issue.data.projectId !== grant.projectId) return false
+    if (issue.error) return false
+    if (issue.data.projectId !== grant.projectId) {
+      // A credential holding a capability beyond its role set reaches every
+      // project its launcher can reach; plain workers stay in the Run project.
+      return reach(issue.data.projectId, 'write')
+    }
     if (grant.issueIds.includes(issue.data.id)) return true
-    if (grant.scopeRole !== 'orchestrator') return false
+    if (grant.scopeRole !== 'orchestrator')
+      return await reach(issue.data.projectId, 'write')
     ref = issue.data.parentIssueId
   }
   return false
@@ -82,13 +99,14 @@ async function canWriteIssue(
 
 function resolveDelegatedScope(
   organizationId: string,
-  grant: DelegationTokenClaims
+  grant: DelegationTokenClaims,
+  reach: ProjectReach
 ) {
   return {
     canReadIssue: (issueRef: string) =>
-      canReadIssue(organizationId, grant, issueRef),
+      canReadIssue(organizationId, grant, issueRef, reach),
     canWriteIssue: (issueRef: string) =>
-      canWriteIssue(organizationId, grant, issueRef),
+      canWriteIssue(organizationId, grant, issueRef, reach),
     orchestrator: grant.scopeRole === 'orchestrator',
   }
 }
@@ -96,12 +114,15 @@ function resolveDelegatedScope(
 async function matchesGrantedProject(
   organizationId: string,
   grant: DelegationTokenClaims,
-  projectRef: unknown
+  projectRef: unknown,
+  reach: ProjectReach,
+  access: 'read' | 'write' = 'read'
 ): Promise<boolean> {
   if (typeof projectRef !== 'string' || !projectRef) return false
   if (projectRef === grant.projectId) return true
   const project = await retrieveProject(organizationId, projectRef)
-  return !project.error && project.data.id === grant.projectId
+  if (project.error) return false
+  return project.data.id === grant.projectId || reach(project.data.id, access)
 }
 
 /** Exact route allowlist. Operator routes remain denied even when MCP policy is bypassed. */
@@ -147,12 +168,44 @@ async function authorizeGrantedWorkerRequest(
     )
     if (!ceiling.allowed) return false
   }
-  const scope = resolveDelegatedScope(input.organizationId, grant)
-  const orchestrator = scope.orchestrator
-  const capabilities = new Set(
-    grant.capabilities ??
-      ROLE_CAPABILITIES[orchestrator ? 'orchestrator' : 'worker']
-  )
+  const orchestrator = grant.scopeRole === 'orchestrator'
+  const roleCapabilities: readonly string[] =
+    ROLE_CAPABILITIES[orchestrator ? 'orchestrator' : 'worker']
+  const capabilities = new Set(grant.capabilities ?? roleCapabilities)
+  // A credential holding a capability beyond its role set reaches every
+  // project its launcher can reach, capped by the launcher's live authority.
+  // Plain workers keep the Run project.
+  const crossProject =
+    [...capabilities].some(
+      (capability) => !roleCapabilities.includes(capability)
+    ) && Boolean(grant.launchedByUserId)
+  const reachCache = new Map<string, Promise<boolean>>()
+  const reach: ProjectReach = (projectRef, access) => {
+    if (!crossProject) return Promise.resolve(false)
+    const key = `${access}:${projectRef}`
+    let cached = reachCache.get(key)
+    if (!cached) {
+      cached = (async () => {
+        const project = await retrieveProject(input.organizationId, projectRef)
+        if (project.error) return false
+        const tenant = await tenants.resolveTenant(input.organizationId)
+        if (!tenant || !grant.launchedByUserId) return false
+        const ceiling = await evaluateLauncherProjectCeiling(
+          input.organizationId,
+          tenant.id,
+          project.data.id,
+          { userId: grant.launchedByUserId },
+          access
+        )
+        return ceiling.allowed
+      })()
+      reachCache.set(key, cached)
+    }
+    return cached
+  }
+  const scope = resolveDelegatedScope(input.organizationId, grant, reach)
+  const projectAccess =
+    input.method === 'GET' || input.method === 'HEAD' ? 'read' : 'write'
   const allowed = (capability: AgentCapability) => capabilities.has(capability)
   const allowedIssueWrite = async (
     issueRef: string,
@@ -172,11 +225,14 @@ async function authorizeGrantedWorkerRequest(
   }
   const allowedIssueRead = async (issueRef: string) => {
     const issue = await retrieveIssue(input.organizationId, issueRef)
+    if (issue.error) return false
+    if (issue.data.projectId !== grant.projectId)
+      return (
+        allowed('issue.read') && (await reach(issue.data.projectId, 'read'))
+      )
     return (
-      !issue.error &&
-      issue.data.projectId === grant.projectId &&
-      (allowed('issue.read') ||
-        grant.readIssueIds?.includes(issue.data.id) === true)
+      allowed('issue.read') ||
+      grant.readIssueIds?.includes(issue.data.id) === true
     )
   }
   const route = `${input.method} ${input.route}`
@@ -395,7 +451,9 @@ async function authorizeGrantedWorkerRequest(
       (await matchesGrantedProject(
         input.organizationId,
         grant,
-        input.params.projectId
+        input.params.projectId,
+        reach,
+        projectAccess
       ))
     )
   }
@@ -907,13 +965,21 @@ async function authorizeGrantedWorkerRequest(
         (await matchesGrantedProject(
           input.organizationId,
           grant,
-          input.query.project
+          input.query.project,
+          reach,
+          projectAccess
         )))
     )
   if (route === 'GET /goals')
     return (
       allowed('projects.read') &&
-      matchesGrantedProject(input.organizationId, grant, input.query?.projectId)
+      matchesGrantedProject(
+        input.organizationId,
+        grant,
+        input.query?.projectId,
+        reach,
+        projectAccess
+      )
     )
   if (route === 'GET /goals/:id' || route === 'PATCH /goals/:id')
     return input.method === 'GET'
@@ -927,7 +993,13 @@ async function authorizeGrantedWorkerRequest(
   )
     return (
       allowed('documentation.read') &&
-      matchesGrantedProject(input.organizationId, grant, input.params.projectId)
+      matchesGrantedProject(
+        input.organizationId,
+        grant,
+        input.params.projectId,
+        reach,
+        projectAccess
+      )
     )
   if (
     [
@@ -937,7 +1009,13 @@ async function authorizeGrantedWorkerRequest(
   )
     return (
       allowed('run.read') &&
-      matchesGrantedProject(input.organizationId, grant, input.params.projectId)
+      matchesGrantedProject(
+        input.organizationId,
+        grant,
+        input.params.projectId,
+        reach,
+        projectAccess
+      )
     )
   if (
     [
@@ -975,7 +1053,10 @@ async function authorizeGrantedWorkerRequest(
       return allowedIssueWrite(input.params.issueRef, 'issue.transition')
     return allowedIssueWrite(input.params.issueRef, 'issue.transition.assigned')
   }
-  if (orchestrator && route === 'POST /issues/:issueRef/sub-issues')
+  if (
+    (orchestrator || crossProject) &&
+    route === 'POST /issues/:issueRef/sub-issues'
+  )
     return (
       allowed('issue.create') &&
       typeof input.params.issueRef === 'string' &&
@@ -987,6 +1068,18 @@ async function authorizeGrantedWorkerRequest(
       input.body.projectId === grant.projectId &&
       typeof input.body.parentIssueId === 'string' &&
       scope.canWriteIssue(input.body.parentIssueId)
+    )
+  if (crossProject && route === 'POST /issues')
+    return (
+      allowed('issue.create') &&
+      input.body.actorUserId == null &&
+      (await matchesGrantedProject(
+        input.organizationId,
+        grant,
+        input.body.projectId,
+        reach,
+        'write'
+      ))
     )
   if (
     route === 'GET /issues/:issueRef/development-links' ||
@@ -1011,7 +1104,9 @@ async function authorizeGrantedWorkerRequest(
       !(await matchesGrantedProject(
         input.organizationId,
         grant,
-        input.params.projectId
+        input.params.projectId,
+        reach,
+        projectAccess
       ))
     )
       return false
@@ -1068,7 +1163,13 @@ async function authorizeGrantedWorkerRequest(
   )
     return (
       allowed('documentation.read') &&
-      matchesGrantedProject(input.organizationId, grant, input.params.projectId)
+      matchesGrantedProject(
+        input.organizationId,
+        grant,
+        input.params.projectId,
+        reach,
+        projectAccess
+      )
     )
   if (
     [
@@ -1093,7 +1194,13 @@ async function authorizeGrantedWorkerRequest(
   )
     return (
       allowed('software.read') &&
-      matchesGrantedProject(input.organizationId, grant, input.params.projectId)
+      matchesGrantedProject(
+        input.organizationId,
+        grant,
+        input.params.projectId,
+        reach,
+        projectAccess
+      )
     )
   if (
     [
@@ -1114,7 +1221,13 @@ async function authorizeGrantedWorkerRequest(
   )
     return (
       (allowed('software_change.propose') || allowed('software.manage')) &&
-      matchesGrantedProject(input.organizationId, grant, input.params.projectId)
+      matchesGrantedProject(
+        input.organizationId,
+        grant,
+        input.params.projectId,
+        reach,
+        projectAccess
+      )
     )
   if (route === 'GET /glossary-terms') {
     if (!allowed('software.read')) return false
@@ -1122,7 +1235,9 @@ async function authorizeGrantedWorkerRequest(
       return matchesGrantedProject(
         input.organizationId,
         grant,
-        input.query.project
+        input.query.project,
+        reach,
+        projectAccess
       )
     if (input.query?.shared === 'true' || input.query?.shared === true)
       return true
@@ -1139,7 +1254,13 @@ async function authorizeGrantedWorkerRequest(
     if (input.body.project == null) return false
     return (
       (allowed('software_change.propose') || allowed('software.manage')) &&
-      matchesGrantedProject(input.organizationId, grant, input.body.project)
+      matchesGrantedProject(
+        input.organizationId,
+        grant,
+        input.body.project,
+        reach,
+        projectAccess
+      )
     )
   }
   if (route === 'PATCH /glossary-terms/:id') {
@@ -1206,7 +1327,13 @@ async function authorizeGrantedWorkerRequest(
   if (route === 'GET /projects/:projectId')
     return (
       allowed('projects.read') &&
-      matchesGrantedProject(input.organizationId, grant, input.params.projectId)
+      matchesGrantedProject(
+        input.organizationId,
+        grant,
+        input.params.projectId,
+        reach,
+        projectAccess
+      )
     )
   if (route === 'POST /delivery/harness-sessions')
     return (

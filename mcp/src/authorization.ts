@@ -1,5 +1,6 @@
 import {
   authorizeCapability,
+  ROLE_CAPABILITIES,
   type AgentAuthorityRole,
   type AgentCapability,
   type AgentResourceRef,
@@ -212,6 +213,38 @@ function checkBoundDimensions(
   return null
 }
 
+/** True when the delegated credential holds any capability beyond its role set. */
+export function holdsBeyondRoleGrant(config: Config): boolean {
+  const principal = config.principal
+  if (!principal?.capabilities) return false
+  const roleSet: readonly AgentCapability[] =
+    ROLE_CAPABILITIES[
+      principal.role === 'orchestrator' ? 'orchestrator' : 'worker'
+    ]
+  return principal.capabilities.some(
+    (capability) => !roleSet.includes(capability)
+  )
+}
+
+/**
+ * True when the delegated credential holds `capability` beyond its role's
+ * default set (a launcher grant). Such a capability is not narrowed to the
+ * role or to the Run's resources here: the API caps it by the launcher's
+ * live authority on every call.
+ */
+export function holdsGrantedCapability(
+  config: Config,
+  capability: AgentCapability
+): boolean {
+  const principal = config.principal
+  if (!principal?.capabilities?.includes(capability)) return false
+  const roleSet: readonly AgentCapability[] =
+    ROLE_CAPABILITIES[
+      principal.role === 'orchestrator' ? 'orchestrator' : 'worker'
+    ]
+  return !roleSet.includes(capability)
+}
+
 /** Tool-level authority; handlers additionally authorize resolved resources. */
 export function requireToolCapability(
   config: Config,
@@ -256,6 +289,11 @@ export function requireWriteCapability(
   }
   const bound = checkBoundDimensions(capability, resource)
   if (bound) return bound
+  if (
+    config.principal?.capabilities?.includes(capability) &&
+    holdsBeyondRoleGrant(config)
+  )
+    return null
   if (
     resource?.issueId &&
     config.principal?.extraIssueGrants?.some(
