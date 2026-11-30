@@ -30,6 +30,23 @@ Work only in `/root/wt/plan-fleet-board`. Don't edit `mcp/src/config.ts`, `mcp/s
    - The hook fails open after 1 s and when the daemon is down.
    - Install wiring goes in the report if it needs the reserved files.
 
+## Across machines and team members (required)
+Read the plan bullet "Across machines and team members". In short:
+- **The server is the authority.** The daemon index is a cache fed by server deltas (heartbeat response and claim events) for every project the user can see.
+- **`extend` for an unclaimed path is a synchronous server call**, made once per session per path. The local check only answers repeat edits and known blocks.
+- **Paths are repository-relative**, and the repository is the registered 876 Repository or the normalized remote URL. Fingerprints strip absolute paths, home directories, separators and harness wording.
+- **Same branch blocks; a different branch warns.**
+- **Teammates see only:** Issue, holder name, repository, branch, paths, age, and "private machine" when the machine is private. Uncommitted-work claims are shared only for organization-registered repositories.
+- **An offline machine's uncommitted claims** show "last seen" and only warn after 24 h. Early release is limited to the work's owner or a project admin, and is recorded on the Issue.
+
+Tests:
+- two sessions on two simulated machines extending the same path at once (exactly one wins);
+- two users in one organization, where the second sees the claim but not account or machine details;
+- a user outside the project sees nothing;
+- one failure string with Linux and macOS paths gives one fingerprint;
+- a different branch warns and the same branch blocks;
+- the offline 24 h downgrade.
+
 ## Efficiency
 No model turns and no polling. No API call per edit: the check is local. No new MCP tools. A block message is one line.
 
