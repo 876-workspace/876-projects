@@ -1,30 +1,17 @@
-# Brief 02: correct, zero-token, deduplicated usage readings
+# Brief 02: correct, zero-token, deduplicated usage readings (plan Phase 1)
 
-Plan: `plans/fleet-board/plan.md`. Read "The rule that governs every phase", the "What exists today" table, "Defects found" items 1, 3, 4 and 5, decisions D01 and D02, and Phase 1.
+Work only in `/root/wt/plan-fleet-board` (branch `feature/fleet-board`), on top of the committed earlier phases. Read `AGENTS.md`, `plans/fleet-board/plan.md` (all of "The rule that governs every phase", Decisions, "Issue claims", "Taken from ChatGPT's second plan") and the reports of earlier briefs in `plans/fleet-board/reports/`. Search for the existing owner before adding behaviour; extend, never duplicate.
 
-Work only in `/root/wt/plan-fleet-board` (branch `feature/fleet-board`). Read `AGENTS.md` first. Another orchestrator works in `/root/projects/876-projects`; don't touch it.
+Constraints: no commits, pushes, deploys, applied migrations or MCP writes; additive migration files only. Checks one at a time through `eight76 heavy --class check`, typechecks with `NODE_OPTIONS=--max-old-space-size=4096` only when `free -m` shows at least 4.5 GB available (otherwise `--max-wait 30m`; another orchestrator shares hz-main); scoped vitest with `--maxWorkers=1`, never the full suite. Never delete, skip or loosen a test. No compatibility shims. No model turns, polling loops or new MCP tools.
 
-## Do
-1. **Delete the model-turn probe.** That covers `PROBE_PROMPT`, `PROBE_PER_ACCOUNT_PER_DAY`, the budget and lock, and every caller (`cli/src/daemon/usage-probe.ts`, `usage-preflight.ts`, `usage-command.ts`). Readers return `read`, `auth-required`, `unsupported` or `failed`. Nothing is estimated. Search the repository, including guidance, skills and templates, for instructions telling agents to learn usage by prompting (`/quota` prompts, `reply ok`, `codex exec` probes), and remove them.
-2. **Profile guard.** A launch profile for a harness with more than one configured account must name its config location: `CLAUDE_CONFIG_DIR` for Claude, `HOME` for agy, `CODEX_HOME` for Codex. Without it, `eight76 profiles check` fails, and so does launch, with a message naming the variable. It must never inherit the caller's value. Find where profiles and accounts are resolved (`profiles.ts`, `accounts.ts`, `child-env.ts`).
-3. **One account per login.** Fix agy's accountRef (it hashes machine id + config path; see `cli/src/daemon/accounts.ts`, `sdk/src/agent-daemon/account-ref.ts`). The same login on two machines is one account with two instances. Use the account identity the CLI exposes; if there is none, use a stable id that doesn't include the machine. Write how existing ledger refs are merged; any server data step goes in the report, not run.
-4. **Clear stale buckets.** A bucket a fresh read no longer returns (`successful_turn`, `unknown`, an agy `five_hour` missing from the latest read) is removed from the current view, not kept stale.
-5. **Skip exhausted accounts.** An exhausted bucket with a known reset isn't re-read until 5 minutes before the reset. Reads run one at a time per machine (`claude -p /usage` starts a Node process).
-6. **Quota never refuses a launch** (owner rule, PROJ-169). Keep ranking available accounts first. Don't add a refusal.
+Carry out the existing plan Phase 1 in full; the earlier draft of this brief is replaced by this one.
+- Delete the model-turn probe (`usage-probe.ts` `PROBE_PROMPT`, the 12-per-day budget, its lock and callers) and any guidance, skill or template telling agents to learn usage by prompting.
+- Profile guard: a profile for a harness with more than one configured account must name its config location (`CLAUDE_CONFIG_DIR`, agy `HOME`, `CODEX_HOME`); `profiles check` and launch fail without it.
+- One account per login: fix agy accountRef (machine id + config path today; `cli/src/daemon/accounts.ts`, `sdk/src/agent-daemon/account-ref.ts`), use explicit user-confirmed linking where the CLI exposes no identity; describe the ledger merge for existing refs in the report (do not run data steps).
+- Separate dimensions per account: authentication, quota (available/exhausted/unknown), freshness (fresh/aging/stale), collector health (healthy/failing/unsupported/paused); after a known reset passes the bucket reads `needs verification`.
+- Clear buckets a fresh read no longer returns; skip re-reading an exhausted bucket until 5 minutes before its reset; one reader at a time per machine, own timeout and backoff per reader, jitter on the schedule.
+- Quota never refuses a launch (owner rule): keep ranking only.
+- Tests: captured-output fixtures for agy `/usage` JSON, `claude -p /usage`, Codex `account/rateLimits/read`; profile guard; dimensions; bucket clearing; skip-while-exhausted.
+- Live check (zero tokens): from this worktree's built CLI, `usage snapshot` with `CLAUDE_CONFIG_DIR` set to each of `/root/.claude`, `/root/.claude-account2`, `/root/.claude-account3` gives identical output matching `CLAUDE_CONFIG_DIR=<dir> claude -p /usage`. Do not install the build or restart the daemon.
 
-## Tests
-- A captured-output fixture per reader (agy `/usage` JSON, `claude -p /usage` text, Codex `account/rateLimits/read`). A test fails if the parser no longer reads the fixture.
-- The profile guard, bucket clearing, skipping exhausted accounts, and agy account identity.
-- No live calls in tests.
-
-## Check
-- Typecheck through `eight76 heavy --class check`, plus scoped vitest on `cli/src/daemon` with `--maxWorkers=1`.
-- Build the CLI in this worktree only (don't install it, don't restart the daemon). Then from this worktree's built CLI, run `usage snapshot` with `CLAUDE_CONFIG_DIR` set to `/root/.claude`, `/root/.claude-account2` and `/root/.claude-account3` in turn. The three outputs must match each other, and each must match `CLAUDE_CONFIG_DIR=<dir> claude -p /usage` (zero tokens).
-
-## Constraints
-- No commits, pushes, deploys, migrations, MCP writes, or edits to `~/.876` or the running daemon.
-- One heavy command at a time. hz-main has about 3.5 GB free and another orchestrator is running.
-- Never delete, skip or loosen a test, except the probe's own tests, which go with the probe. No compatibility shims.
-
-## Report
-Write `plans/fleet-board/reports/02-correct-readings-report.md` with what changed and why (file:line), each check with its real command and result, real snapshot output, and the follow-ups for the orchestrator.
+Report: `plans/fleet-board/reports/02-correct-readings-report.md` with what changed (file:line), the migration file if any, and every check with its real command and result.
