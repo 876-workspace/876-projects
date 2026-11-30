@@ -188,6 +188,28 @@ describe('agent authority inheritance (Item 5)', () => {
     expect(repository.createDelegationToken).toHaveBeenCalledTimes(1)
   })
 
+  it('stores the granted capabilities on the issued token row', async () => {
+    service.resolveRun.mockResolvedValue({
+      data: {
+        id: 'imprun_1',
+        projectId: 'prj_prv',
+        issueId: 'iss_1',
+        createdByUserId: null,
+      },
+      error: null,
+    })
+    const granted = ['issue.update', 'issue.transition', 'issue.comment.write']
+    const issued = await delegationService.issueDelegationToken(
+      'org_1',
+      'agex_1',
+      { additionalCapabilities: granted }
+    )
+    expect(issued.error).toBeNull()
+    const stored = repository.createDelegationToken.mock.calls[0]![0]
+    expect(stored.scopeRole).toBe('worker')
+    expect(stored.capabilities).toEqual(expect.arrayContaining(granted))
+  })
+
   it('attaches launchedByUserId on verified claims and enforces live launcher revocation and viewer ceiling on worker requests', async () => {
     service.resolveRun.mockResolvedValue({
       data: {

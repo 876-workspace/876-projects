@@ -938,6 +938,8 @@ async function ensureActiveRunForSession(
     existingIssue: boolean
     title: string
     timestamp: bigint
+    /** The person who started the session; the Run's launcher ceiling. */
+    createdByUserId?: string | null
   }
 ): Promise<string> {
   if (options.existingIssue) {
@@ -973,7 +975,7 @@ async function ensureActiveRunForSession(
       workingBranch: null,
       targets: [],
       sourceRef: null,
-      createdByUserId: null,
+      createdByUserId: options.createdByUserId ?? null,
       planId: null,
       planRevisionId: null,
       harnessSessionId: null,
@@ -1006,6 +1008,7 @@ async function createRootSessionFromContext(
     nativeRef?: string
     role?: string
     timestamp: bigint
+    createdByUserId?: string | null
   }
 ): Promise<{
   executionId: string
@@ -1044,6 +1047,7 @@ async function createRootSessionFromContext(
     existingIssue: Boolean(context.issue),
     title: options.title,
     timestamp: options.timestamp,
+    createdByUserId: options.createdByUserId,
   })
   const executionId = generateId('execution')
   const created = await createExecutionInTransaction(
@@ -1156,7 +1160,8 @@ async function resolveRootRun(
   tenantId: string,
   context: StartContext,
   input: StartAgentSessionInput,
-  timestamp: bigint
+  timestamp: bigint,
+  createdByUserId?: string | null
 ): Promise<{ runId: string; projectId: string; issueId: string }> {
   const { project } = context
   if (input.unplanned && !context.issue) {
@@ -1167,6 +1172,7 @@ async function resolveRootRun(
       existingIssue: !standing.created,
       title: UNPLANNED_ISSUE_TITLE,
       timestamp,
+      createdByUserId,
     })
     return { runId, projectId: project.id, issueId: standing.id }
   }
@@ -1200,6 +1206,7 @@ async function resolveRootRun(
     existingIssue: Boolean(context.issue),
     title: input.title,
     timestamp,
+    createdByUserId,
   })
   return { runId, projectId: project.id, issueId: issue.id }
 }
@@ -1224,7 +1231,8 @@ async function onStandingIssue(
 
 export async function start(
   organizationId: string,
-  input: StartAgentSessionInput
+  input: StartAgentSessionInput,
+  actorUserId?: string | null
 ): Promise<ServiceResult<AgentSessionStartResult>> {
   const tenant = await resolveEnabledTenant(organizationId)
   if (tenant.error)
@@ -1296,7 +1304,14 @@ export async function start(
         context &&
         !input.unplanned &&
         (reroot || (await onStandingIssue(tx, tenantId, existingByRef)))
-          ? await resolveRootRun(tx, tenantId, context, input, timestamp)
+          ? await resolveRootRun(
+            tx,
+            tenantId,
+            context,
+            input,
+            timestamp,
+            actorUserId
+          )
           : null
       await tx.execution.update({
         where: { id: existingByRef.id },
@@ -1387,6 +1402,7 @@ export async function start(
               nativeRef: input.parent.nativeRef,
               role: 'orchestrator',
               timestamp,
+              createdByUserId: actorUserId,
             }
           )
           parent = (await repository.retrieve(
@@ -1410,7 +1426,14 @@ export async function start(
 
     if (!runId) {
       if (!context) return fail('agent-sessions/project-required')
-      const root = await resolveRootRun(tx, tenantId, context, input, timestamp)
+      const root = await resolveRootRun(
+            tx,
+            tenantId,
+            context,
+            input,
+            timestamp,
+            actorUserId
+          )
       runId = root.runId
       projectId = root.projectId
       issueId = root.issueId
