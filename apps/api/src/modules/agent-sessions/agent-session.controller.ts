@@ -5,6 +5,13 @@ import { parseRequestInput, sendProjectsResult } from '../../http/result.js'
 import { getActorUserId } from '../../http/session-auth.js'
 import { getRequestProjectAccessScope } from '../software/project-access.js'
 import { listClaims } from '../issue-claims/issue-claim.list.js'
+import {
+  claimOrCreate,
+  claimOrCreateSchema,
+  pathCheck,
+  pathCheckSchema,
+  pathIndex,
+} from '../issue-claims/issue-claim.api.js'
 import * as service from './agent-session.service.js'
 import {
   startSchema,
@@ -124,6 +131,59 @@ export async function listIssueClaims(req: Request, res: Response) {
     await listClaims(
       params.data.organizationId,
       query.data,
+      scope && !scope.unrestricted ? scope.readableIds : undefined
+    )
+  )
+}
+
+export async function claimOrCreateIssue(req: Request, res: Response) {
+  const params = parseRequestInput(organizationSchema, req.params, {
+    rootParam: 'params',
+  })
+  if (params.error !== null) return sendProjectsResult(res, params)
+  const body = parseRequestInput(claimOrCreateSchema, req.body)
+  if (body.error !== null) return sendProjectsResult(res, body)
+  return sendProjectsResult(
+    res,
+    await claimOrCreate(
+      params.data.organizationId,
+      body.data,
+      getActorUserId(req, res)
+    )
+  )
+}
+
+export async function checkPath(req: Request, res: Response) {
+  const params = parseRequestInput(paramsSchema, req.params, {
+    rootParam: 'params',
+  })
+  if (params.error !== null) return sendProjectsResult(res, params)
+  const body = parseRequestInput(pathCheckSchema, req.body)
+  if (body.error !== null) return sendProjectsResult(res, body)
+  const scope = getRequestProjectAccessScope(res)
+  return sendProjectsResult(
+    res,
+    await pathCheck(
+      params.data.organizationId,
+      params.data.sessionId,
+      body.data,
+      getActorUserId(req, res),
+      scope && !scope.unrestricted ? scope.readableIds : undefined
+    )
+  )
+}
+
+export async function listPathIndex(req: Request, res: Response) {
+  const params = parseRequestInput(organizationSchema, req.params, {
+    rootParam: 'params',
+  })
+  if (params.error !== null) return sendProjectsResult(res, params)
+  const scope = getRequestProjectAccessScope(res)
+  return sendProjectsResult(
+    res,
+    await pathIndex(
+      params.data.organizationId,
+      getActorUserId(req, res),
       scope && !scope.unrestricted ? scope.readableIds : undefined
     )
   )

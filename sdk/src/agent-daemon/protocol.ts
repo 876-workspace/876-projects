@@ -348,6 +348,30 @@ export type DaemonMethods = {
     params: EventsNextParams
     result: { event: DaemonEvent | null }
   }
+  /**
+   * The local edit check: allow, extend or block for the paths a tool is about
+   * to change. Answers repeat edits and known blocks from the daemon's index;
+   * asks the server once per session per unclaimed path.
+   */
+  'paths.check': {
+    params: {
+      /** The caller's Projects session; without one only blocks are answered. */
+      sessionId?: string
+      cwd: string
+      /** Absolute, or relative to cwd. */
+      paths: string[]
+    }
+    result: {
+      decision: 'allow' | 'extend' | 'block'
+      /** One line for a block, or a warning that comes with an allow. */
+      line: string | null
+    }
+  }
+  /** Resolves when no live claim holds the Issue (or at timeout); woken by index changes, not polling. */
+  'claims.wait': {
+    params: { issue: string; timeoutMs: number }
+    result: { released: boolean; line: string }
+  }
   'notices.unseen': {
     params: { executionId: string }
     result: { notices: ExecutionNotice[] }

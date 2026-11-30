@@ -2,6 +2,7 @@ import { chmod, readFile, writeFile } from 'node:fs/promises'
 import { randomBytes } from 'node:crypto'
 import { join } from 'node:path'
 import type {
+  CheckoutReport,
   CleanupReport,
   MachineCommand,
   MachineEnrollment,
@@ -54,6 +55,7 @@ import {
   type MachineHeavyState,
 } from './machine.js'
 import type { ProcessObserver } from './observer.js'
+import { reportSignature } from './uncommitted.js'
 import {
   createT3VersionGuard,
   probeT3,
@@ -76,6 +78,16 @@ export type MachineMonitorOptions = {
   /** Heavy-work statistics for the fleet page; sent when they change, at most every ten minutes. */
   heavyStats?: () => MachineHeavyStats | null
   fleet?: MachineFleetHooks
+  /**
+   * Uncommitted paths of each managed checkout, attributed to the session
+   * whose process tree has it as cwd. Sent on change, at most once per
+   * heartbeat; paths only, never content.
+   */
+  checkouts?: (
+    processes: readonly { cwd: string | null; executionId: string | null }[]
+  ) => Promise<CheckoutReport[]>
+  /** The heartbeat's claims change marker; the path index refreshes when it moves. */
+  onClaimsVersion?: (version: string) => void
   probeT3?: () => Promise<T3ProbeResult>
   onAcceptedT3Executions?: (
     accepted: AcceptedT3Execution[]
@@ -105,6 +117,7 @@ export class MachineMonitor {
   private lastTick = 0
   private lastInventoryPublished = 0
   private sentCandidates: string | null = null
+  private sentCheckouts: string | null = null
   private sentHeavyStats: { key: string; at: number } | null = null
   private publishedT3Signature: string | null = null
   private readonly log: (message: string) => void
@@ -116,6 +129,8 @@ export class MachineMonitor {
   private readonly heavyState?: MachineHeavyProvider
   private readonly heavyStatsProvider?: () => MachineHeavyStats | null
   private readonly fleet?: MachineFleetHooks
+  private readonly checkoutsProvider?: MachineMonitorOptions['checkouts']
+  private readonly onClaimsVersion?: MachineMonitorOptions['onClaimsVersion']
   private readonly t3VersionGuard: ReturnType<typeof createT3VersionGuard>
   readonly sampler: MachineSampler
 
@@ -134,6 +149,8 @@ export class MachineMonitor {
     this.heavyState = options?.heavy
     this.heavyStatsProvider = options?.heavyStats
     this.fleet = options?.fleet
+    this.checkoutsProvider = options?.checkouts
+    this.onClaimsVersion = options?.onClaimsVersion
     this.t3VersionGuard = createT3VersionGuard((message) => this.log(message))
   }
 
@@ -257,6 +274,11 @@ export class MachineMonitor {
         )
     // Observation never blocks the heartbeat: a failed scan sends nothing new.
     const scan = await this.observer?.scan().catch(() => null)
+    // A failed scan reports nothing new: the next heartbeat tries again.
+    const checkouts = this.checkoutsProvider
+      ? await this.checkoutsProvider(scan?.processes ?? []).catch(() => null)
+      : null
+    const checkoutsKey = checkouts && reportSignature(checkouts)
     const candidates = this.fleet ? [...this.fleet.candidates()] : null
     const candidatesKey = candidates && JSON.stringify(candidates)
     const heavyStats =
@@ -276,6 +298,7 @@ export class MachineMonitor {
         ? { stopCandidates: candidates }
         : {}),
       ...(sendHeavyStats ? { heavyStats } : {}),
+      ...(checkouts && checkoutsKey !== this.sentCheckouts ? { checkouts } : {}),
       ...(publishSnapshot ? { snapshot: sample } : {}),
       ...(changedFacts ? { facts } : {}),
       ...(t3Changed ? t3Fields : {}),
@@ -284,6 +307,8 @@ export class MachineMonitor {
     if (t3Changed) this.publishedT3Signature = t3Signature
     if (scan?.changed) this.observer?.sentSet(scan.processes)
     if (candidatesKey) this.sentCandidates = candidatesKey
+    if (checkoutsKey) this.sentCheckouts = checkoutsKey
+    if (result.claimsVersion) this.onClaimsVersion?.(result.claimsVersion)
     if (heavyStatsKey)
       this.sentHeavyStats = { key: heavyStatsKey, at: Date.now() }
     if (result.commands?.length) this.fleet?.onCommands(result.commands)

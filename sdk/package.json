@@ -412,6 +412,18 @@
       "import": "./dist/branch-name.js",
       "default": "./dist/branch-name.js"
     },
+    "./defect-fingerprint": {
+      "projects-source": "./src/defect-fingerprint.ts",
+      "types": "./dist/defect-fingerprint.d.ts",
+      "import": "./dist/defect-fingerprint.js",
+      "default": "./dist/defect-fingerprint.js"
+    },
+    "./path-claims": {
+      "projects-source": "./src/path-claims.ts",
+      "types": "./dist/path-claims.d.ts",
+      "import": "./dist/path-claims.js",
+      "default": "./dist/path-claims.js"
+    },
     "./repository-identity": {
       "projects-source": "./src/repository-identity.ts",
       "types": "./dist/repository-identity.d.ts",

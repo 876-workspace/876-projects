@@ -8,7 +8,7 @@ import {
   moveForClaim,
   restoreAfterLapsedClaim,
 } from '../issues/index.js'
-import { scopesOverlap } from './issue-claim.scope.js'
+import { scopesOverlap } from '@876/projects/path-claims'
 
 /** A claim with no heartbeat for this long, whose session is gone, is released. */
 export const CLAIM_LAPSE_SECONDS = 15n * 60n
@@ -40,6 +40,9 @@ export type ClaimRequest = {
   parentExecutionId?: string | null
   harnessKey?: string | null
   accountLabel?: string | null
+  /** The person the claim works for; teammates see their name, never account or machine. */
+  ownerUserId?: string | null
+  ownerName?: string | null
   machineId?: string | null
   scopePaths?: readonly string[]
   repository?: string | null
@@ -233,6 +236,8 @@ export async function claimIssue(
       parentExecutionId: request.parentExecutionId ?? null,
       harnessKey: request.harnessKey ?? null,
       accountLabel: request.accountLabel ?? null,
+      ownerUserId: request.ownerUserId ?? null,
+      ownerName: request.ownerName ?? null,
       machineId: request.machineId ?? null,
       scopePaths,
       repository: request.repository ?? null,

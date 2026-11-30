@@ -59,6 +59,8 @@ import {
 } from '@876/projects'
 import { commandRun } from './daemon/run-command.js'
 import { claimContext, claimRefusalLine } from './claim-context.js'
+import { commandClaim, commandWaitIssue } from './claim-command.js'
+import { readHookStdin, runPathCheckHook } from './path-check-hook.js'
 import { daemonHeadroom, formatHeadroomLine } from './integration/headroom.js'
 import { commandRunFinalize } from './run-finalize.js'
 import { commandReparent } from './daemon/reparent-command.js'
@@ -447,7 +449,7 @@ async function commandEnsure(
 
 function usage(out: CliOutput): number {
   out.log(
-    'Usage: eight76 <login|connect|setup|doctor|hook|mcp|daemon|fleet|heavy|wait|children|reparent|cancel|profiles|accounts|delegate|run|usage|resume|t3|guidance|knowledge|software|commits|plans|release|deploy|routing|policy|repos|projects|labels|catalog>'
+    'Usage: eight76 <login|connect|setup|doctor|hook|mcp|daemon|fleet|heavy|claim|wait|children|reparent|cancel|profiles|accounts|delegate|run|usage|resume|t3|guidance|knowledge|software|commits|plans|release|deploy|routing|policy|repos|projects|labels|catalog>'
   )
   out.log('       eight76 connect [--url <origin>] [--device]')
   out.log('       eight76 login --org <id> [--project <key>] [--url <origin>]')
@@ -460,7 +462,10 @@ function usage(out: CliOutput): number {
     '       eight76 heavy [--class check|test|build|deploy|migrate] [--key <key>] [--max-wait 20m] [--lock <scope>] [--on <machine>] [--commit <sha>] [--verify <name> [--kind <kind>] [--level <level>]] -- command…'
   )
   out.log('       eight76 heavy queue [--json]')
-  out.log('       eight76 wait <executionId> | --any [--timeout <ms>] [--json]')
+  out.log('       eight76 wait <executionId> | --any | --issue <key> [--timeout <ms>] [--json]')
+  out.log(
+    '       eight76 claim --fingerprint-from <command|test id|error text> --title <text> [--scope <glob>…] [--evidence <text>] [--project <key>] [--join] [--json]'
+  )
   out.log('       eight76 children [--parent <id>] [--json]')
   out.log('       eight76 reparent <executionId> [--parent <id>] [--json]')
   out.log('       eight76 cancel <executionId> [--reason <text>]')
@@ -1358,6 +1363,18 @@ export async function runCli(
       ? 0
       : 1
   }
+  if (group === 'hook' && command === 'path-check') {
+    // The PreToolUse edit check: a local socket call that fails open.
+    const result = await runPathCheckHook(env, await readHookStdin())
+    if (result.stderr) out.error?.(result.stderr)
+    return result.code
+  }
+  if (group === 'claim')
+    return commandClaim(
+      env,
+      out,
+      [command, ...rest].filter((a): a is string => a !== undefined)
+    )
   if (
     group !== 'hook' &&
     group !== 'login' &&
@@ -1397,6 +1414,8 @@ export async function runCli(
     )
   if (group === 'wait' || group === 'children' || group === 'cancel') {
     const args = [command, ...rest].filter((a): a is string => a !== undefined)
+    if (group === 'wait' && args.includes('--issue'))
+      return commandWaitIssue(env, out, args)
     return group === 'wait'
       ? commandWait(env, out, args)
       : group === 'children'
@@ -1626,7 +1645,9 @@ if (isMain) {
     (code) => {
       process.exitCode = code
       // A harness may leave stdin open; hooks must never linger.
-      if (process.argv[2] === 'hook') process.exit(0)
+      // The edit check keeps its code: 2 blocks the edit.
+      if (process.argv[2] === 'hook')
+        process.exit(process.argv[3] === 'path-check' ? code : 0)
     },
     (error) => {
       console.error('eight76 failed:', error)

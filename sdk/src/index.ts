@@ -880,6 +880,10 @@ export type {
   LimitSnapshotInput,
   RecordLimitSnapshotsInput,
   RecordLimitSnapshotsResult,
+  ClaimOrCreateInput,
+  ClaimOrCreateResult,
+  PathCheckInput,
+  PathCheckResult,
 } from './types.js'
 export * from './branch-name.js'
 export * from './repository-identity.js'

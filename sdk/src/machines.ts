@@ -359,6 +359,17 @@ export const enrollMachineSchema = z
     facts: machineFactsSchema,
   })
   .strict()
+/** Paths one managed checkout has changed and not committed; paths only, never content. */
+export const checkoutReportSchema = z.object({
+  /** Hash of the checkout path; the path itself stays on the machine. */
+  checkout: z.string().min(1).max(200),
+  repository: z.string().min(1).max(300),
+  branch: z.string().min(1).max(300).nullable(),
+  /** The session whose process tree has the checkout as cwd; absent is unattributed. */
+  executionId: z.string().min(1).max(200).nullable().optional(),
+  paths: z.array(z.string().min(1).max(1000)).max(500),
+})
+export type CheckoutReport = z.infer<typeof checkoutReportSchema>
 export const machineHeartbeatSchema = z
   .object({
     sampledAt: z.number().int().nonnegative().optional(),
@@ -378,6 +389,8 @@ export const machineHeartbeatSchema = z
       .max(50)
       .nullable()
       .optional(),
+    /** The full set of checkouts with uncommitted changes, sent when it changes. */
+    checkouts: z.array(checkoutReportSchema).max(100).optional(),
   })
   .strict()
 export const acceptedT3ExecutionSchema = z.object({
@@ -394,6 +407,8 @@ export const machineHeartbeatResponseSchema = z.object({
   ),
   commands: z.array(machineCommandSchema).default([]),
   acceptedT3Executions: z.array(acceptedT3ExecutionSchema).optional(),
+  /** Changes whenever any claim or uncommitted work does; the daemon refreshes its path index when it moves. */
+  claimsVersion: z.string().optional(),
 })
 export const fleetAgentSchema = z.object({
   provenance: z.enum(['managed', 'reported', 'observed']),

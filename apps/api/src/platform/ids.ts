@@ -44,6 +44,8 @@ export const ENTITY_PREFIXES = {
   workItemType: 'wit_',
   workflowState: 'wfs_',
   issueClaim: 'iclm_',
+  issueFingerprint: 'ifp_',
+  uncommittedWork: 'uncw_',
   goal: 'ms_',
   goalSection: 'msec_',
   goalCriterion: 'mcrt_',

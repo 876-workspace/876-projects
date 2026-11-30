@@ -28,6 +28,8 @@ import {
   type UpdateVerificationInput,
   type Verification,
 } from '@876/projects'
+import type { PathCheckInput, PathCheckResult } from '@876/projects'
+import type { PathIndex } from '@876/projects/path-claims'
 import type { ServiceCredential } from '@876/projects/shared/core/service-auth/client'
 
 import { cliClientIdentity } from '../version.js'
@@ -49,6 +51,8 @@ import {
 } from './taps/observer-tokens.js'
 
 const READ_TIMEOUT_MS = 3000
+/** An edit waits on this call, and the hook gives up after one second. */
+const PATH_CHECK_TIMEOUT_MS = 700
 const WRITE_TIMEOUT_MS = 15_000
 const OBSERVER_TOKEN_TTL_SECONDS = 6 * 3600
 const OBSERVER_TOKEN_REFRESH_MARGIN_SECONDS = 5 * 60
@@ -100,7 +104,15 @@ export type DaemonApi = {
     repositories: { id: string; url: string | null }[]
     commands?: MachineCommand[]
     acceptedT3Executions?: AcceptedT3Execution[]
+    claimsVersion?: string
   }>
+  /** The server's verdict for an edit; made once per session per unclaimed path. */
+  pathCheck?(
+    sessionId: string,
+    input: PathCheckInput
+  ): Promise<PathCheckResult | null>
+  /** Every claim and uncommitted checkout this user may see, redacted for them. */
+  pathIndex?(): Promise<PathIndex | null>
   drainMachine?(machine: string, draining: boolean): Promise<boolean>
   /** Sends a cleanup report with the machine credential; completes the command it answers. */
   cleanupReport?(
@@ -314,6 +326,7 @@ export function createDaemonApi(
         repositories: { id: string; url: string | null }[]
         commands?: MachineCommand[]
         acceptedT3Executions?: AcceptedT3Execution[]
+        claimsVersion?: string
       }>(
         `/delivery/machines/${encodeURIComponent(machineId)}/heartbeat`,
         body,
@@ -323,6 +336,21 @@ export function createDaemonApi(
       if (result.error)
         throw new Error(`Machine heartbeat: ${result.error.message}`)
       return result.data
+    },
+    async pathCheck(sessionId, input) {
+      const result = await http.post<PathCheckResult>(
+        `/delivery/agent-sessions/${encodeURIComponent(sessionId)}/path-check`,
+        input,
+        AbortSignal.timeout(PATH_CHECK_TIMEOUT_MS)
+      )
+      return result.error ? null : result.data
+    },
+    async pathIndex() {
+      const result = await http.get<PathIndex>(
+        '/delivery/issue-claims/index',
+        read()
+      )
+      return result.error ? null : result.data
     },
     async drainMachine(machine, draining) {
       const result = await http.post(

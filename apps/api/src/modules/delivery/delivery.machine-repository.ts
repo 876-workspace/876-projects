@@ -1,4 +1,7 @@
 import type { EnrollMachine, MachineHeartbeat } from '@876/projects/contracts'
+import type { CheckoutReport } from '@876/projects/contracts'
+import { claimsVersion } from '../issue-claims/issue-claim.pathcheck.js'
+import { reportUncommitted } from '../issue-claims/issue-claim.uncommitted.js'
 import { Prisma } from '../../db/generated/prisma/client.js'
 import { prisma } from '../../db/index.js'
 
@@ -345,4 +348,34 @@ export async function listRunMachineIds(tenantId: string, runId: string) {
     distinct: ['machineId'],
   })
   return rows.flatMap((row) => row.machineId ?? [])
+}
+
+/**
+ * Replaces the uncommitted paths this machine's checkouts report. Only the
+ * organization's registered repositories are kept.
+ */
+export async function recordCheckouts(
+  tenantId: string,
+  machineId: string,
+  checkouts: readonly CheckoutReport[],
+  now: bigint
+) {
+  return prisma.$transaction(async (tx) => {
+    const registered = await tx.repository.findMany({
+      where: { tenantId },
+      select: { url: true },
+    })
+    return reportUncommitted(tx, {
+      tenantId,
+      machineId,
+      checkouts,
+      registeredRepositories: registered.map((row) => row.url),
+      timestamp: now,
+    })
+  })
+}
+
+/** The change marker the heartbeat response carries for the daemon's path index. */
+export async function readClaimsVersion(tenantId: string) {
+  return prisma.$transaction((tx) => claimsVersion(tx, tenantId))
 }

@@ -359,6 +359,7 @@ export const MCP_TOOL_POLICY: Record<string, McpToolPolicyEntry> = {
 
   // ---- Orchestrator writes ----
   'issue.create': agentWrite('issue.create'),
+  'issue.claim_or_create': agentWrite('issue.create'),
   'issue.update': workerWrite(
     'issue.transition.assigned',
     'resolved assigned issue'

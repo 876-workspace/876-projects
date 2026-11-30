@@ -55,6 +55,7 @@ model Issue {
   comments Comment[]
   assignedExecutions Execution[] @relation("ExecutionAssignedIssue")
   claims IssueClaim[]
+  fingerprints IssueFingerprint[]
   discussionLinks DiscussionIssueLink[]
   events   IssueEvent[]
   workflowState WorkflowState  @relation(fields: [workflowStateId, tenantId], references: [id, tenantId], onDelete: Restrict)

@@ -30,6 +30,8 @@ import { ObserverTokens } from './taps/observer-tokens.js'
 import { syncAccountsToApi } from './accounts.js'
 import { machineConfig, machineId } from './machine.js'
 import { MachineMonitor } from './machine-monitor.js'
+import { LocalPathIndex } from './path-index.js'
+import { collectCheckoutReports } from './uncommitted.js'
 import { ProcessObserver } from './observer.js'
 import {
   handleDelegationExit,
@@ -323,12 +325,22 @@ export async function runDaemon(
     },
     (message) => void log(message)
   )
+  // Claims and other checkouts' uncommitted paths, cached for the edit check.
+  const pathIndex = new LocalPathIndex({
+    machineId: id,
+    fetchIndex: async () => (await api()?.pathIndex?.()) ?? null,
+    serverCheck: async (sessionId, input) =>
+      (await api()?.pathCheck?.(sessionId, input)) ?? null,
+  })
   const machine: MachineMonitor = new MachineMonitor(
     options.homeDir,
     id,
     api,
     observer,
     {
+      checkouts: (processes) =>
+        collectCheckoutReports({ roots: machine.checkouts, processes }),
+      onClaimsVersion: (version) => void pathIndex.onVersion(version),
       heavy: () => heavy.liveSnapshot(),
       heavyStats: () =>
         costs.machineStats(7, memoryReserveMb(totalmem() / 1024 / 1024)),
@@ -834,6 +846,24 @@ export async function runDaemon(
         context?.signal
       ),
     }),
+    'paths.check': async (params) => {
+      if (
+        typeof params.cwd !== 'string' ||
+        !Array.isArray(params.paths) ||
+        params.paths.length > 50
+      )
+        throw new RequestError('bad-request', 'paths.check needs cwd and paths.')
+      return pathIndex.check(params)
+    },
+    'claims.wait': async (params, context) => {
+      if (typeof params.issue !== 'string' || !params.issue)
+        throw new RequestError('bad-request', 'claims.wait needs issue.')
+      return pathIndex.waitForRelease(
+        params.issue,
+        clampWait(params.timeoutMs),
+        context?.signal
+      )
+    },
     'notices.unseen': async (params) => {
       if (!params.executionId)
         throw new RequestError(

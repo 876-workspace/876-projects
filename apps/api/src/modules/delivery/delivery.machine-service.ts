@@ -281,6 +281,7 @@ export async function machineHeartbeat(
       runRef: string | null
       environmentUrl: string | null
     }[]
+    claimsVersion?: string
   }>
 > {
   const tenant = await resolveEnabledTenant(organizationId)
@@ -320,6 +321,15 @@ export async function machineHeartbeat(
     BigInt(now)
   )
   if (!row) return { data: null, error: getError('projects/invalid-request') }
+  // Uncommitted work is a claim: the machine's full set replaces what it reported before.
+  if (body.checkouts)
+    await repository.recordCheckouts(
+      tenant.data.id,
+      machineId,
+      body.checkouts,
+      BigInt(now)
+    )
+  const claimsVersion = await repository.readClaimsVersion(tenant.data.id)
   const [repositories, acceptedT3Bindings] = await Promise.all([
     deliveryRepository.listRepositories(tenant.data.id),
     repository.listAcceptedT3Bindings(tenant.data.id, row.id),
@@ -364,6 +374,7 @@ export async function machineHeartbeat(
       repositories: repositories.map(({ id, url }) => ({ id, url })),
       commands: commands.map(serializeCommand),
       acceptedT3Executions,
+      ...(claimsVersion ? { claimsVersion } : {}),
     },
     error: null,
   }

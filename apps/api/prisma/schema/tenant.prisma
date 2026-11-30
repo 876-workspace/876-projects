@@ -152,6 +152,8 @@ model Tenant {
   decisions                       Decision[]
   executions                      Execution[]
   issueClaims                     IssueClaim[]
+  issueFingerprints               IssueFingerprint[]
+  uncommittedWork                 UncommittedWork[]
   delegationTokens                DelegationToken[]
   delegationAccessRequests        DelegationAccessRequest[]
   dispatchItems                   RunDispatchItem[]
