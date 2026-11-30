@@ -89,6 +89,7 @@ const store = vi.hoisted(() => ({
       limit: number | null
       usedPercent: number | null
       state: string
+      cleared?: boolean
       provenance: string
       confidence: string
       resetsAt: bigint | null
@@ -251,7 +252,7 @@ vi.mock('../../../db/index.js', () => ({
     agentLimitSnapshot: {
       findFirst: vi.fn(async ({ where }) => {
         const row = store.snapshots.get(snapKey(where))
-        return row ? { id: row.id, observedAt: row.observedAt } : null
+        return row ? { id: row.id, observedAt: row.observedAt, cleared: row.cleared ?? false } : null
       }),
       create: vi.fn(async ({ data }) => {
         const key = snapKey(data)
@@ -267,7 +268,12 @@ vi.mock('../../../db/index.js', () => ({
       updateMany: vi.fn(async ({ where, data }) => {
         for (const [k, row] of store.snapshots.entries()) {
           const matchesId = where.id ? row.id === where.id : k === snapKey(where)
-          if (matchesId && row.observedAt <= where.observedAt.lte) {
+          const [older, sameTime] = where.OR ?? []
+          const matchesTime = where.observedAt
+            ? row.observedAt <= where.observedAt.lte
+            : row.observedAt < older.observedAt.lt ||
+              (row.observedAt === sameTime.observedAt && (row.cleared ?? false) === sameTime.cleared)
+          if (matchesId && matchesTime) {
             store.snapshots.set(k, { ...row, ...data })
             return { count: 1 }
           }

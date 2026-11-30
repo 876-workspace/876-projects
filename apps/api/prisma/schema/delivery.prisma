@@ -1079,8 +1079,10 @@ model AgentLimitSnapshot {
   unit                String?
   used                Float?
   limit               Float?
-  /// `available` or `exhausted`; `presumed-available` is derived when a reset time passes.
+  /// The state the provider reported. A passed reset requires a new observation.
   state               String  @default("available")
+  /// A later complete usage read stopped reporting this window.
+  cleared             Boolean @default(false)
   /// `t3`, `reader`, `reported`, `probed`, `error`, `inferred`, or `manual`.
   provenance          String  @default("reported")
   usedPercent         Float?  @map("used_percent")

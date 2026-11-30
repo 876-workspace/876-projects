@@ -5,9 +5,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   computeAccountRef,
   computeInstallAccountRef,
+  computeLinkedAccountRef,
 } from '@876/projects/agent-daemon'
 import type { HostEnvironment } from '../env.js'
-import { readAccountsConfig, writeAccountsConfig } from './accounts.js'
+import { readAccountsConfig, resolveProfileAccount, writeAccountsConfig } from './accounts.js'
 import { commandAccounts, type AccountsOutput } from './accounts-command.js'
 import { UsageLedger } from './usage-ledger.js'
 import type { UsageStepDeps } from './usage-preflight.js'
@@ -82,6 +83,33 @@ describe('eight76 accounts CLI commands', () => {
 
   afterEach(async () => {
     await rm(home, { recursive: true, force: true })
+  })
+
+  it('links agy installations across machines only after confirmation', async () => {
+    const linkId = 'c60508cf-2030-4b1f-b961-2a83c848a12f'
+    const salt = 'tenant-salt'
+    const getRef = (host: HostEnvironment, agyHome: string, machineId: string) =>
+      resolveProfileAccount(host, { harness: 'agy', model: 'gemini', env: { HOME: agyHome } }, { salt, machineId, readOnly: true })
+    const otherHome = join(home, 'machine2')
+    const destinations = [
+      { host: env, agyHome: join(home, 'agy2-home'), machineId: 'machine1' },
+      { host: { ...env, homeDir: otherHome }, agyHome: join(otherHome, 'agy3-home'), machineId: 'machine2' },
+    ]
+    const unlinked = []
+    for (const { host, agyHome, machineId } of destinations) {
+      const configDir = join(agyHome, '.gemini')
+      await mkdir(configDir, { recursive: true })
+      await writeFile(join(configDir, 'settings.json'), JSON.stringify({ id: 'shared-installation-id' }))
+      unlinked.push((await getRef(host, agyHome, machineId)).accountRef)
+      const args = ['map', 'local-install', '--harness', 'agy', '--account', 'owned-login', '--config-dir', configDir, '--link-id', linkId]
+      expect(await commandAccounts(host, collector(), args)).toBe(2)
+      expect((await readAccountsConfig(host.homeDir)).accounts).toEqual({})
+      expect(await commandAccounts(host, collector(), [...args, '--confirm-same-login'])).toBe(0)
+      expect((await getRef(host, agyHome, machineId)).accountRef).toBe(
+        computeLinkedAccountRef({ providerKey: 'google', salt, linkId })
+      )
+    }
+    expect(new Set(unlinked).size).toBe(2)
   })
 
   it('adds, maps (including OpenRouter apiKeyEnv), lists, and syncs accounts cleanly', async () => {

@@ -8,7 +8,7 @@ import { resolveProfileAccount } from './accounts.js'
 import { createBucketMap, readBucketOverrides, type BucketMap } from './buckets.js'
 import { isRouteSuspended, type LaunchProfileEntry } from './profiles.js'
 import { bucketStatus, normalizeLedgerRow, UsageLedger } from './usage-ledger.js'
-import { readHarnessUsage, spawnRunner, type RunCommand } from './usage-probe.js'
+import { readHarnessUsage, spawnRunner, type RunCommand } from './usage-collector.js'
 import type { T3UsageWindowSource } from './usage-readers.js'
 
 /** Built-in login status command for a harness when a profile sets no `authCheck`. */
@@ -115,16 +115,12 @@ export function createUsageDependencies(input: {
               organizationId,
               { signal: AbortSignal.timeout(3000) }
             )
-            return (
-              result.data?.accounts?.flatMap((account) =>
-                account.windows.map(
-                  ({
-                    resetsIn: _resetsIn,
-                    observedOnMachineId: _machineId,
-                    ...window
-                  }) => normalizeLedgerRow(window)
-                )
-              ) ?? null
+            if (!result.data) return null
+            return [
+              ...(result.data.accounts ?? []).flatMap((account) => account.windows),
+              ...result.data.clearedWindows ?? [],
+            ].map(({ resetsIn: _resetsIn, observedOnMachineId: _machineId, ...window }) =>
+              normalizeLedgerRow(window)
             )
           }
         : undefined,

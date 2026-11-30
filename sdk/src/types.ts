@@ -7265,6 +7265,7 @@ export const limitSnapshotInputSchema = z.strictObject({
   limit: z.number().finite().nullable().default(null),
   usedPercent: z.number().min(0).max(100).nullable(),
   state: limitStateSchema,
+  cleared: z.literal(true).optional(),
   provenance: limitProvenanceSchema,
   confidence: limitConfidenceSchema.default('medium'),
   resetsAt: z.number().int().nullable(),

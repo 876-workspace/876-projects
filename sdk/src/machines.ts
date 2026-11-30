@@ -485,6 +485,7 @@ export const fleetStatusSchema = z.object({
   protectedRules: z.array(z.string()),
   suspendedRoutes: z.array(agentRouteHealthSchema),
   accounts: z.array(fleetAccountSchema),
+  clearedWindows: z.array(usageLimitReadingSchema).optional(),
 })
 export const machineEnrollmentSchema = z.object({
   machineId: z.string(),

@@ -4,7 +4,7 @@ import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { commandUsage } from './usage-command.js'
 import { UsageLedger, normalizeLedgerRow } from './usage-ledger.js'
-import { spawnRunner } from './usage-probe.js'
+import { spawnRunner } from './usage-collector.js'
 import { writeProfilesConfig } from './profiles.js'
 import type { UsageStepDeps } from './usage-preflight.js'
 
@@ -45,7 +45,7 @@ describe('usage commands', () => {
       observedAt: 1000,
       resetsAt: 9000,
     })
-    const reader = vi.fn(async () => [fresh])
+    const reader = vi.fn(async () => ({ status: 'read' as const, rows: [fresh] }))
     expect(
       await commandUsage(
         deps.host,
@@ -165,17 +165,17 @@ describe('usage commands', () => {
         expect.objectContaining({ timeoutMs: 15000, env: { HOME: '/agy2' } }),
       ],
       [
-        ['claude', '-p', '/usage', '--output-format', 'json'],
+        ['claude', '-p', '/usage'],
         expect.objectContaining({
           timeoutMs: 15000,
-          env: { CLAUDE_CONFIG_DIR: '/claude2' },
+          env: { CLAUDE_CONFIG_DIR: '/claude2', HOME: deps.host.homeDir },
         }),
       ],
       [
         ['codex', 'app-server', '--listen', 'stdio://'],
         expect.objectContaining({
-          timeoutMs: 15000,
-          env: { CODEX_HOME: '/codex2' },
+          timeoutMs: 20000,
+          env: { CODEX_HOME: '/codex2', HOME: deps.host.homeDir },
           stdin: expect.stringContaining('account/rateLimits/read'),
         }),
       ],
@@ -192,11 +192,15 @@ describe('usage commands', () => {
         },
         {
           account: 'claude2',
-          status: 'unavailable',
+          status: 'failed',
+          authentication: 'unknown',
+          collectorHealth: 'failing',
+          quota: 'unknown',
+          freshness: 'stale',
           observedAt: 99,
           ageSeconds: 901,
           stale: true,
-          windows: [{ state: 'unknown', stale: true }],
+          windows: [{ state: 'needs-verification', stale: true }],
         },
         {
           account: 'codex2',

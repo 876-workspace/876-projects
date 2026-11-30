@@ -105,7 +105,7 @@ export async function commandUsage(
     projects: api?.projects, organizationId: api?.organizationId,
   })
   if (command === 'show') {
-    out.log(JSON.stringify((await usage.ledger.read()).map((row) => ({
+    out.log(JSON.stringify((await usage.ledger.read()).filter((row) => !row.cleared).map((row) => ({
       ...row, ...usageReadingAge(row.observedAt, now),
     })), null, 2))
     return 0
@@ -119,8 +119,9 @@ export async function commandUsage(
   }
   const profile: LaunchProfileEntry = { ...(deps.profile ?? matching?.[1]), harness: harness as HarnessId, account, model }
   const name = matching?.[0] ?? account
-  const { readings } = await collectUsageSnapshot(usage, { now: () => now, profiles: { [name]: profile } })
-  await usage.ledger.record(readings)
+  await collectUsageSnapshot(usage, {
+    now: () => now, profiles: { [name]: profile }, record: true, reuseFresh: true,
+  })
   const fleet = api ? await api.projects.delivery.fleet.retrieve(api.organizationId) : null
   const result = await runPreflight({
     profile, profileName: matching?.[0] ?? account, env: host, usageOnly: true,

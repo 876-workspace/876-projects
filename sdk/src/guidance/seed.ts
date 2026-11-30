@@ -660,11 +660,13 @@ const troubleshooting = [
       'projects/invalid-model',
       'projects/harness-unavailable',
       'projects/auth-required',
+      'projects/account-config-required',
       'projects/access-unsupported',
     ],
     rules: [
       'invalid-model: choose one of the listed model ids; never guess model names.',
       'auth-required: ask the user to log that harness in; never read or copy credentials.',
+      'account-config-required: pin the profile to its login with CLAUDE_CONFIG_DIR, HOME for agy, or CODEX_HOME.',
       'harness-unavailable or access-unsupported: choose another profile, or delegate without a target.',
     ],
   },

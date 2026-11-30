@@ -1,0 +1,389 @@
+import { spawn } from 'node:child_process'
+import { mkdir, mkdtemp, open, rm, type FileHandle } from 'node:fs/promises'
+import { join } from 'node:path'
+
+import { daemonPaths } from '@876/projects/agent-daemon'
+import { HARNESS_LAUNCH_PROFILES } from '@876/projects/ai-catalog/seed'
+import type { LimitConfidence } from '@876/projects/usage-ledger'
+
+import type { HostEnvironment } from '../env.js'
+import {
+  createBucketMap,
+  type BucketMap,
+} from './buckets.js'
+import { parseHarnessEnd } from './quota-parsers.js'
+import {
+  normalizeLedgerRow,
+  type LedgerRow,
+} from './usage-ledger.js'
+import {
+  readAgyUsage,
+  readClaudeUsage,
+  readCodexRollout,
+  readOptionalAccountUsage,
+  type T3UsageWindowSource,
+} from './usage-readers.js'
+
+export type RunResult = {
+  exitCode: number | null
+  stdout: string
+  stderr: string
+  timedOut: boolean
+}
+export type RunCommand = (
+  command: string[],
+  options: { env: Record<string, string>; timeoutMs: number; stdin?: string; signal?: AbortSignal }
+) => Promise<RunResult>
+
+type CommandOptions = Parameters<RunCommand>[1]
+
+async function readTail(file: FileHandle, limit: number): Promise<string> {
+  const { size } = await file.stat()
+  const buffer = Buffer.alloc(Math.min(size, limit))
+  const { bytesRead } = await file.read(buffer, 0, buffer.length, size - buffer.length)
+  return buffer.toString('utf8', 0, bytesRead)
+}
+
+async function runStatusCommand(
+  host: HostEnvironment,
+  command: string[],
+  { signal, timeoutMs }: CommandOptions,
+  env: NodeJS.ProcessEnv,
+): Promise<RunResult> {
+  const runtime = daemonPaths(host.homeDir, process.env).dir
+  await mkdir(runtime, { recursive: true, mode: 0o700 })
+  const directory = await mkdtemp(join(runtime, 'usage-output-'))
+  try {
+    // Node's spawned stdio pipes use sockets on Unix. Some sandboxes allow
+    // writing regular files but block the runtime's socket type detection.
+    const stdout = await open(join(directory, 'stdout'), 'w+', 0o600)
+    try {
+      const stderr = await open(join(directory, 'stderr'), 'w+', 0o600)
+      try {
+        const deadline = AbortSignal.timeout(timeoutMs)
+        const stop = signal ? AbortSignal.any([signal, deadline]) : deadline
+        let exitCode = null
+        if (!stop.aborted) {
+          exitCode = await new Promise<number | null>((resolve) => {
+            const child = spawn(command[0]!, command.slice(1), {
+              env, signal: stop, killSignal: 'SIGKILL',
+              stdio: ['ignore', stdout.fd, stderr.fd],
+            })
+            child.on('error', () => {}) // close follows an abort or failed spawn
+            child.on('close', resolve)
+          })
+        }
+        return {
+          exitCode, timedOut: stop.aborted,
+          stdout: await readTail(stdout, 200_000),
+          stderr: await readTail(stderr, 20_000),
+        }
+      } finally {
+        await stderr.close()
+      }
+    } finally {
+      await stdout.close()
+    }
+  } finally {
+    await rm(directory, { recursive: true, force: true })
+  }
+}
+
+/** Runs a harness command to completion; the real one spawns it with the profile's environment. */
+export function spawnRunner(host: HostEnvironment): RunCommand {
+  return (command, options) => {
+    const { env, timeoutMs, stdin, signal } = options
+    const path = [
+      ...host.pathDirs,
+      ...(process.env.PATH?.split(host.pathSeparator) ?? []),
+    ].filter(Boolean).join(host.pathSeparator)
+    const baseEnv = { ...process.env }
+    delete baseEnv.CLAUDECODE
+    delete baseEnv.CLAUDE_CODE_ENTRYPOINT
+    delete baseEnv.CLAUDE_CODE_SSE_PORT
+    const childEnv = { ...baseEnv, PATH: path, ...env }
+    if (!stdin) return runStatusCommand(host, command, options, childEnv)
+    return new Promise((resolve) => {
+      let stdout = ''
+      let stderr = ''
+      let settled = false
+      let timedOut = false
+      const requests = stdin.trim().split('\n')
+      let protocolBuffer = ''
+      let rpcAnswered = false
+      let child: ReturnType<typeof spawn>
+      let killTimer: ReturnType<typeof setTimeout> | undefined
+      const done = (exitCode: number | null) => {
+        if (settled) return
+        settled = true
+        clearTimeout(timer)
+        if (killTimer) clearTimeout(killTimer)
+        signal?.removeEventListener('abort', kill)
+        resolve({ exitCode, stdout, stderr, timedOut })
+      }
+      const kill = () => {
+        if (!rpcAnswered) timedOut = true
+        try {
+          child.kill('SIGKILL')
+        } catch {
+          // already gone
+        }
+      }
+      const timer = setTimeout(kill, timeoutMs)
+      timer.unref?.()
+      if (signal?.aborted) {
+        timedOut = true
+        done(null)
+        return
+      }
+      try {
+        child = spawn(command[0]!, command.slice(1), {
+          env: childEnv,
+          stdio: ['pipe', 'pipe', 'pipe'],
+        })
+        child.stdin?.on('error', () => {})
+        child.stdin?.write(requests[0] + '\n')
+      } catch {
+        done(null)
+        return
+      }
+      child.stdout?.on('data', (chunk) => {
+        stdout = (stdout + String(chunk)).slice(-200_000)
+        protocolBuffer += String(chunk)
+        const lines = protocolBuffer.split('\n')
+        protocolBuffer = lines.pop() ?? ''
+        for (const line of lines) {
+          try {
+            const event = JSON.parse(line)
+            if (event.id === 1 && event.result)
+              child.stdin?.write(requests.slice(1).join('\n') + '\n')
+            if (event.id === 2 && !rpcAnswered) {
+              rpcAnswered = true
+              clearTimeout(timer)
+              child.stdin?.end()
+              child.kill('SIGTERM')
+              killTimer = setTimeout(kill, 1000)
+              killTimer.unref?.()
+            }
+          } catch {
+            // An app-server log line is not a protocol response.
+          }
+        }
+      })
+      child.stderr?.on('data', (chunk) => {
+        stderr = (stderr + String(chunk)).slice(-20_000)
+      })
+      child.on('error', () => done(null))
+      child.on('close', (code) => done(rpcAnswered ? 0 : code))
+      signal?.addEventListener('abort', kill, { once: true })
+    })
+  }
+}
+
+/** The configured installation that owns a usage read. */
+export type UsageSubject = {
+  harness: string
+  /** The canonical account reference (or display label before enrollment) the ledger keys the account under. */
+  accountRef: string
+  /** Optional display label for diagnostics; defaults to `accountRef`. */
+  account?: string
+  model: string
+  env: Record<string, string>
+  /** Env variable name holding an API key (never the key itself). */
+  apiKeyEnv?: string | null
+  /** T3 runtime instance identifier when backed by T3. */
+  t3InstanceId?: string | null
+  confidence?: LimitConfidence
+}
+
+const binaryOf = (harness: string): string =>
+  (HARNESS_LAUNCH_PROFILES as Record<string, { binaries: string[] }>)[harness]
+    ?.binaries[0] ?? harness
+
+export type UsageRead =
+  | { status: 'read'; rows: LedgerRow[]; complete?: false }
+  | { status: 'auth-required' | 'unsupported' }
+  | { status: 'failed'; rows?: LedgerRow[] }
+
+const read = (rows: LedgerRow[]): UsageRead => ({ status: 'read', rows })
+const failed = { status: 'failed' } as const
+
+/** Reads the provider's quota view using a status command or RPC. */
+export async function readHarnessUsage(
+  subject: UsageSubject,
+  deps: {
+    host: HostEnvironment
+    run: RunCommand
+    buckets?: BucketMap
+    now: number
+    timeoutMs?: number
+    signal?: AbortSignal
+    machineId?: string
+    t3Source?: T3UsageWindowSource
+    fetch?: typeof fetch
+  }
+): Promise<UsageRead> {
+  const label = subject.account ?? subject.accountRef
+  const confidence = subject.confidence ?? 'high'
+  const ctx = {
+    accountRef: subject.accountRef,
+    buckets: deps.buckets,
+    observedAt: deps.now,
+    confidence,
+  }
+  const timeoutMs = deps.timeoutMs ?? 30_000
+  const failure = (result: RunResult): UsageRead => {
+    const parsed = parseHarnessEnd({
+      exitCode: result.exitCode,
+      signal: null,
+      tail: `${result.stdout}\n${result.stderr}`,
+      launch: { harness: subject.harness, account: label, model: subject.model },
+      now: deps.now,
+      buckets: deps.buckets,
+    })
+    if (parsed.class === 'auth') return { status: 'auth-required' }
+    if (parsed.class !== 'quota') return failed
+    return { status: 'failed', rows: [
+      normalizeLedgerRow({
+        harnessKey: subject.harness,
+        accountRef: subject.accountRef,
+        bucket: parsed.bucket!,
+        windowKind: parsed.windowInferred ? 'unknown' : parsed.windowKind ?? 'unknown',
+        windowMinutes: null,
+        scopeModel: null,
+        state: 'exhausted',
+        provenance: 'error',
+        confidence,
+        usedPercent: null,
+        resetsAt: parsed.resetsAt ?? null,
+        observedAt: deps.now,
+      }),
+    ] }
+  }
+  if (
+    (subject.t3InstanceId && deps.t3Source) ||
+    (subject.harness === 'openrouter' && subject.apiKeyEnv)
+  ) {
+    const fetcher = deps.fetch ?? fetch
+    let authRequired = false
+    const env = { ...process.env, ...subject.env }
+    if (subject.harness === 'openrouter' && subject.apiKeyEnv && !env[subject.apiKeyEnv])
+      return { status: 'auth-required' }
+    const optional = await readOptionalAccountUsage({
+      machineId: deps.machineId ?? 'local',
+      accountRef: subject.accountRef,
+      harnessKey: subject.harness,
+      confidence,
+      apiKeyEnv: subject.apiKeyEnv,
+      t3InstanceId: subject.t3InstanceId,
+      t3Source: deps.t3Source,
+      env,
+      observedAt: deps.now,
+      signal: deps.signal,
+      fetch: async (url, init) => {
+        const signal = deps.signal && init?.signal
+          ? AbortSignal.any([deps.signal, init.signal]) : deps.signal ?? init?.signal
+        const response = await fetcher(url, { ...init, signal })
+        if (response.status === 401) authRequired = true
+        return response
+      },
+    })
+    if (deps.signal?.aborted) return failed
+    if (!optional.length) return authRequired ? { status: 'auth-required' } : failed
+    // Independent endpoints and T3 observations can return partial results.
+    return {
+      status: 'read',
+      complete: false,
+      rows: optional.map(({ observedOnMachineId: _machine, ...row }) => row),
+    }
+  }
+  if (subject.harness === 'agy') {
+    const result = await deps.run(
+      [binaryOf('agy'), '-p', '/usage', '--output-format', 'json'],
+      { env: subject.env, timeoutMs, signal: deps.signal }
+    )
+    if (result.timedOut) return failed
+    if (result.exitCode !== 0) return failure(result)
+    const rows = readAgyUsage(result.stdout, ctx)
+    if (rows.length) return read(rows)
+    try {
+      const groups = JSON.parse(result.stdout).command?.data?.groups
+      if (Array.isArray(groups) && groups.every((group) =>
+        Array.isArray(group.buckets) && group.buckets.every((bucket: { disabled?: boolean }) => bucket.disabled === true)
+      )) return read([])
+    } catch {
+      // An unrecognized response cannot clear existing readings.
+    }
+    return failure(result)
+  }
+  if (subject.harness === 'claude') {
+    const result = await deps.run(
+      [binaryOf('claude'), '-p', '/usage'],
+      { env: subject.env, timeoutMs, signal: deps.signal }
+    )
+    if (result.timedOut) return failed
+    if (result.exitCode !== 0) return failure(result)
+    const rows = readClaudeUsage(result.stdout, ctx)
+    return rows.length ? read(rows) : failure(result)
+  }
+  if (subject.harness === 'codex') {
+    // OpenAI App Server account/rateLimits/read, verified 2026-11-15:
+    // https://learn.chatgpt.com/docs/app-server. This creates no thread or turn.
+    const rpc = await deps.run(
+      [binaryOf('codex'), 'app-server', '--listen', 'stdio://'],
+      {
+        env: subject.env,
+        timeoutMs,
+        signal: deps.signal,
+        stdin: [
+          { id: 1, method: 'initialize', params: { clientInfo: { name: 'eight76-usage', version: '1' }, capabilities: {} } },
+          { method: 'initialized', params: {} },
+          { id: 2, method: 'account/rateLimits/read', params: {} },
+        ].map((event) => JSON.stringify(event)).join('\n') + '\n',
+      }
+    )
+    if (rpc.timedOut) return failed
+    for (const line of rpc.stdout.split('\n')) {
+      try {
+        const event = JSON.parse(line)
+        if (event.id !== 2) continue
+        const error = event.error?.message
+        if (typeof error === 'string' && /authentication required|not logged in|unauthori[sz]ed|sign in/i.test(error))
+          return { status: 'auth-required' }
+        if (!event.result?.rateLimits) continue
+        const limits = event.result.rateLimits
+        const window = (value: Record<string, unknown> | null) => value && ({
+          used_percent: value.usedPercent,
+          window_minutes: value.windowDurationMins,
+          resets_at: value.resetsAt,
+        })
+        const parsed = readCodexRollout(JSON.stringify({
+          timestamp: new Date(deps.now * 1000).toISOString(),
+          type: 'event_msg',
+          payload: {
+            type: 'token_count',
+            rate_limits: {
+              ...(typeof limits.limitId === 'string' && limits.limitId
+                ? { limit_id: limits.limitId }
+                : {}),
+              primary: window(limits.primary),
+              secondary: window(limits.secondary),
+            },
+          },
+        }), {
+          sessionId: 'reader', machineId: deps.machineId ?? 'reader', accountRef: subject.accountRef,
+          fingerprint: 'reader', buckets: deps.buckets, confidence,
+        })
+        if (parsed.limits.length)
+          return read(parsed.limits.map(({ observedOnMachineId: _machine, ...row }) => row))
+        if (limits.primary === null && limits.secondary === null) return read([])
+      } catch {
+        // A non-protocol line cannot supply a reading.
+      }
+    }
+    return failure(rpc)
+  }
+  return { status: 'unsupported' }
+}
+
+/** A lock one holder at a time owns; the cross-machine OperationLock client satisfies it. */

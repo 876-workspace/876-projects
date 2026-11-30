@@ -1,0 +1,167 @@
+import { mkdtemp, readFile, rm } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { readHarnessUsage, spawnRunner, type RunCommand, type UsageSubject } from './usage-collector.js'
+
+const fixture = (name: string) => readFile(new URL(`./__fixtures__/usage/${name}`, import.meta.url), 'utf8')
+
+describe('turn-free usage readers', () => {
+  let home: string
+  let deps: Parameters<typeof readHarnessUsage>[1]
+  let subject: UsageSubject
+  const output = (stdout: string, exitCode = 0) => ({ exitCode, stdout, stderr: '', timedOut: false })
+  beforeEach(async () => {
+    home = await mkdtemp(join(tmpdir(), '876-usage-reader-test-'))
+    deps = {
+      host: { homeDir: home, pathDirs: [], platform: 'linux', pathSeparator: ':' },
+      run: vi.fn<RunCommand>(async () => output('')),
+      now: 1000,
+    }
+    subject = { harness: 'agy', accountRef: 'agy2', model: 'claude-opus-5-5', env: { HOME: '/synthetic/account' } }
+  })
+  afterEach(async () => { await rm(home, { recursive: true, force: true }) })
+
+  it('uses the captured Claude status output and calls only the local usage command', async () => {
+    const claude = { ...subject, harness: 'claude', env: { CLAUDE_CONFIG_DIR: '/account2' } }
+    vi.mocked(deps.run).mockResolvedValue(output(await fixture('claude.txt')))
+    expect(await readHarnessUsage(claude, deps)).toEqual({ status: 'read', rows: [
+      expect.objectContaining({ windowKind: 'five_hour', usedPercent: 0, resetsAt: null, state: 'available' }),
+      expect.objectContaining({ windowKind: 'weekly', usedPercent: 100, state: 'exhausted' }),
+    ] })
+    expect(deps.run).toHaveBeenCalledExactlyOnceWith(
+      ['claude', '-p', '/usage'], { env: claude.env, timeoutMs: 30_000, signal: undefined }
+    )
+  })
+
+  it('keeps explicit quota error evidence without inventing a percentage', async () => {
+    vi.mocked(deps.run).mockResolvedValue(output('{"type":"AGY_ERROR","message":"RESOURCE_EXHAUSTED (code 429): Individual quota reached. Resets in 20h48m"}', 3))
+    expect(await readHarnessUsage(subject, deps)).toEqual({ status: 'failed', rows: [
+      expect.objectContaining({ windowKind: 'unknown', windowMinutes: null, provenance: 'error', usedPercent: null, resetsAt: 1000 + 20 * 3600 + 48 * 60 }),
+    ] })
+    expect(deps.run).toHaveBeenCalledTimes(1)
+  })
+
+  it('fails closed when the provider responds with a model answer instead of a quota view', async () => {
+    vi.mocked(deps.run).mockResolvedValue(output('{"usage":{"input_tokens":20,"output_tokens":1}}'))
+    expect(await readHarnessUsage(subject, deps)).toEqual({ status: 'failed' })
+    expect(deps.run).toHaveBeenCalledTimes(1)
+  })
+
+  it('distinguishes a signed-out account from a collector failure', async () => {
+    vi.mocked(deps.run).mockResolvedValue(output('Not logged in. Please run /login', 1))
+    expect(await readHarnessUsage({ ...subject, harness: 'claude' }, deps)).toEqual({ status: 'auth-required' })
+    expect(deps.run).toHaveBeenCalledTimes(1)
+  })
+
+  it('treats a valid empty agy result as a complete reading', async () => {
+    vi.mocked(deps.run).mockResolvedValue(output('{"command":{"data":{"groups":[]}}}'))
+    expect(await readHarnessUsage(subject, deps)).toEqual({ status: 'read', rows: [] })
+    expect(deps.run).toHaveBeenCalledTimes(1)
+  })
+
+  it('discards output from a timed-out collector', async () => {
+    vi.mocked(deps.run).mockResolvedValue({ ...output(await fixture('agy.json')), timedOut: true })
+    expect(await readHarnessUsage(subject, deps)).toEqual({ status: 'failed' })
+    expect(deps.run).toHaveBeenCalledTimes(1)
+  })
+
+  it('uses only the status RPC when Codex has a failed read', async () => {
+    vi.mocked(deps.run).mockResolvedValue(output('{"id":2,"error":{"message":"Server unavailable"}}'))
+    expect(await readHarnessUsage({ ...subject, harness: 'codex' }, deps)).toEqual({ status: 'failed' })
+    expect(deps.run).toHaveBeenCalledTimes(1)
+  })
+
+  it.each(['opencode', 'cline', 'api', 'openrouter'])('runs no command for an unsupported %s installation', async (harness) => {
+    expect(await readHarnessUsage({ ...subject, harness }, deps)).toEqual({ status: 'unsupported' })
+    expect(deps.run).not.toHaveBeenCalled()
+  })
+  it('reads Codex rate limits through the turn-free app-server RPC with open windows', async () => {
+    vi.mocked(deps.run).mockResolvedValue(output(await fixture('codex.jsonl')))
+    const result = await readHarnessUsage({ ...subject, harness: 'codex' }, deps)
+    if (result.status !== 'read') throw new Error('Expected quota windows')
+    expect(result.rows.map((row) => [row.windowKind, row.state, row.provenance, row.rawId])).toEqual([
+      ['90m', 'available', 'reported', 'codex_main'],
+      ['weekly', 'exhausted', 'reported', 'codex_main'],
+    ])
+    expect(deps.run).toHaveBeenCalledWith(['codex', 'app-server', '--listen', 'stdio://'], expect.objectContaining({ stdin: expect.stringContaining('account/rateLimits/read') }))
+    expect(deps.run).toHaveBeenCalledTimes(1)
+  })
+
+  it('strips host Claude nesting variables and preserves answered RPC output even if the child ignores SIGTERM', async () => {
+    vi.stubEnv('CLAUDECODE', '1')
+    vi.stubEnv('CLAUDE_CODE_ENTRYPOINT', 'cli')
+    try {
+      const runner = spawnRunner({ homeDir: home, pathDirs: [], platform: process.platform, pathSeparator: ':' })
+      const envCheck = await runner(
+        [process.execPath, '-e', 'require("node:fs").writeSync(1, JSON.stringify({ cc: process.env.CLAUDECODE ?? null, ep: process.env.CLAUDE_CODE_ENTRYPOINT ?? null }))'],
+        { env: {}, timeoutMs: 5000 }
+      )
+      expect(envCheck.timedOut).toBe(false)
+      expect(envCheck.exitCode, envCheck.stderr).toBe(0)
+      expect(JSON.parse(envCheck.stdout)).toEqual({ cc: null, ep: null })
+
+      const rpcScript = `
+        const { createReadStream, writeSync } = require('node:fs')
+        const reply = (value) => writeSync(1, JSON.stringify(value) + '\\n')
+        process.on('SIGTERM', () => {})
+        let buf = ''
+        createReadStream(undefined, { fd: 0, autoClose: false }).on('data', (chunk) => {
+          buf += chunk
+          const lines = buf.split('\\n')
+          buf = lines.pop()
+          for (const line of lines) {
+            if (!line.trim()) continue
+            const msg = JSON.parse(line)
+            if (msg.id === 1) reply({ id: 1, result: {} })
+            if (msg.id === 2) reply({ id: 2, result: { rateLimits: { primary: { usedPercent: 10, windowDurationMins: 300, resetsAt: 5000 } } } })
+          }
+        })
+        setInterval(() => {}, 1000)
+      `
+      const rpcRes = await runner(
+        [process.execPath, '-e', rpcScript],
+        {
+          env: {},
+          timeoutMs: 2500,
+          stdin: [
+            JSON.stringify({ id: 1, method: 'initialize', params: {} }),
+            JSON.stringify({ method: 'initialized', params: {} }),
+            JSON.stringify({ id: 2, method: 'account/rateLimits/read', params: {} }),
+          ].join('\n') + '\n',
+        }
+      )
+      expect(rpcRes.timedOut).toBe(false)
+      expect(rpcRes.exitCode).toBe(0)
+      expect(rpcRes.stdout).toContain('"usedPercent":10')
+    } finally {
+      vi.unstubAllEnvs()
+    }
+  })
+
+  it('parses the verified agy local /usage output and omits the disabled window', async () => {
+    vi.mocked(deps.run).mockResolvedValue(output(await fixture('agy.json')))
+    expect(await readHarnessUsage(subject, deps)).toEqual({ status: 'read', rows: [expect.objectContaining({ accountRef: 'agy2', bucket: 'claude', windowKind: 'weekly', usedPercent: 100, state: 'exhausted', provenance: 'reported' })] })
+    expect(deps.run).toHaveBeenCalledExactlyOnceWith(['agy', '-p', '/usage', '--output-format', 'json'],
+      { env: subject.env, timeoutMs: 30_000, signal: undefined })
+  })
+
+  it('reads openrouter key/credits windows when apiKeyEnv is configured and never spends a probe', async () => {
+    const fetchMock = vi.fn(async (url: string | URL | Request) => {
+      const target = String(url)
+      if (target.endsWith('/key')) {
+        return new Response(JSON.stringify({ data: { limit: 100, limit_remaining: 25, usage: 75, limit_reset: 'monthly' } }), { status: 200 })
+      }
+      return new Response(JSON.stringify({ data: { total_credits: 50, total_usage: 12.5 } }), { status: 200 })
+    })
+    const rows = await readHarnessUsage(
+      { harness: 'openrouter', accountRef: 'or-ref-1', model: 'anthropic/claude-sonnet-4', apiKeyEnv: 'SYNTH_OR_KEY', env: { SYNTH_OR_KEY: 'sk-or-synthetic-unused-0000' } },
+      { ...deps, now: 1000, machineId: 'm_1', fetch: fetchMock as typeof fetch }
+    )
+    expect(rows).toEqual({ status: 'read', complete: false, rows: [
+      expect.objectContaining({ harnessKey: 'openrouter', accountRef: 'or-ref-1', windowKind: 'monthly', unit: 'usd', used: 75, limit: 100, usedPercent: 75, provenance: 'reader' }),
+      expect.objectContaining({ harnessKey: 'openrouter', accountRef: 'or-ref-1', windowKind: 'credits', unit: 'usd', used: 12.5, limit: 50, usedPercent: 25, provenance: 'reader' }),
+    ] })
+    expect(deps.run).not.toHaveBeenCalled()
+  })
+})

@@ -23,6 +23,7 @@ import { isValidModelToken } from '../model-token.js'
 import { registrationStatus } from '../registration.js'
 import { nonInteractiveGitEnv } from './git-env.js'
 import { accountInstance } from './observer.js'
+import { missingAccountConfig } from './accounts.js'
 import { parseHarnessEnd } from './quota-parsers.js'
 import {
   checkSecretLookingEnv,
@@ -312,6 +313,7 @@ export type PreflightCode =
   | 'mcp-unavailable'
   | 'access-unsupported'
   | 'profile-not-found'
+  | 'account-config-required'
   | 'no-healthy-route'
   | 'policy-refused'
 
@@ -325,6 +327,7 @@ export const PREFLIGHT_ERROR_CODES: Record<PreflightCode, string> = {
   'mcp-unavailable': 'projects/mcp-unavailable',
   'access-unsupported': 'projects/access-unsupported',
   'profile-not-found': 'projects/profile-not-found',
+  'account-config-required': 'projects/account-config-required',
   'no-healthy-route': 'projects/no-healthy-route',
   'policy-refused': 'projects/execution-policy-refused',
 }
@@ -1224,6 +1227,20 @@ export async function validateHarnessModel(options: {
   return { ok: true, resolvedModel }
 }
 
+async function checkAccountConfig(
+  host: HostEnvironment,
+  profile: LaunchProfileEntry,
+  name: string
+): Promise<PreflightResult | null> {
+  const variable = await missingAccountConfig(host, profile)
+  return variable ? {
+    ok: false,
+    code: 'account-config-required',
+    message: `Profile ${name} must set ${variable} because multiple ${profile.harness} accounts are configured.`,
+    details: { profile: name, harness: profile.harness, variable },
+  } : null
+}
+
 export async function runPreflight(
   options: RunPreflightOptions
 ): Promise<PreflightResult> {
@@ -1233,6 +1250,8 @@ export async function runPreflight(
   const host = options.env ?? hostEnvironmentFromProcess()
   const probes = options.probes ?? {}
   const warnings: string[] = []
+  const accountFailure = await checkAccountConfig(host, profile, profileName)
+  if (accountFailure) return accountFailure
 
   if (profile.runtime !== 't3' && !isValidModelToken(profile.model)) {
     return {
@@ -1303,6 +1322,12 @@ export async function runPreflight(
 
   // 2. Eligibility: may this route work on this Brief at all?
   let usageCandidates = options.usage?.candidates
+  if (usageCandidates) {
+    const checks = await Promise.all(usageCandidates.map(async (candidate) =>
+      (await missingAccountConfig(host, candidate.profile)) ? null : candidate
+    ))
+    usageCandidates = checks.filter((candidate) => candidate !== null)
+  }
   if (options.eligibility) {
     const eligibility = await runEligibilityStep(
       options.eligibility.candidates,
@@ -1323,6 +1348,8 @@ export async function runPreflight(
       const next = usageCandidates?.[0] ?? eligibility.eligible[0]!
       profile = next.profile
       profileName = next.name
+      const failure = await checkAccountConfig(host, profile, profileName)
+      if (failure) return failure
     }
   }
 
@@ -1822,6 +1849,8 @@ export async function checkLocalProfileBeforeLaunch(options: {
     profileName = harness
   }
 
+  const accountFailure = await checkAccountConfig(env, profile, profileName)
+  if (accountFailure) return accountFailure
   if (profile.runtime === 't3') return { ok: true }
 
   if (!Object.hasOwn(HARNESS_LAUNCH_PROFILES, profile.harness)) {

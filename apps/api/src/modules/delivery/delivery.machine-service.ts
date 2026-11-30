@@ -39,7 +39,7 @@ import * as locksRepository from './delivery.locks-repository.js'
 import { serializeOperationLock } from './delivery.locks-service.js'
 import * as repository from './delivery.machine-repository.js'
 import * as deliveryRepository from './delivery.repository.js'
-import { buildFleetAccounts } from './delivery.quota-windows.js'
+import { buildFleetAccounts, toUsageLimitReading } from './delivery.quota-windows.js'
 import { listRouteHealth } from './delivery.route-health-service.js'
 
 const MACHINE_ONLINE_TTL_SECONDS = 180
@@ -444,6 +444,8 @@ export async function fleetStatus(
   const suspendedRoutes = routes.data.filter(
     (route) => route.status === 'suspended'
   )
+  const clearedWindows = limits.filter((row) => row.cleared)
+    .map((row) => toUsageLimitReading(row, now))
   return {
     data: {
       object: 'fleet',
@@ -458,6 +460,7 @@ export async function fleetStatus(
         )
       ),
       suspendedRoutes,
+      ...(clearedWindows.length ? { clearedWindows } : {}),
       accounts: buildFleetAccounts({
         accounts,
         snapshots: limits,

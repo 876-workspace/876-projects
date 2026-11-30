@@ -4,7 +4,8 @@ import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { runCli, type CliOutput } from '../cli.js'
 import type { HostEnvironment } from '../env.js'
-import { readProfilesConfig } from './profiles.js'
+import { checkLocalProfileBeforeLaunch } from './preflight.js'
+import { readProfilesConfig, writeProfilesConfig, type LaunchProfileEntry } from './profiles.js'
 
 function collector(): CliOutput & { lines: string[] } {
   const lines: string[] = []
@@ -160,6 +161,29 @@ describe('eight76 profiles CLI', () => {
     expect(removeAgainOut.lines.join('\n')).toContain(
       'No profile named "temp-profile" found.'
     )
+  })
+
+  it.each([
+    ['claude', 'CLAUDE_CONFIG_DIR', '.claude', '.claude-account2'],
+    ['agy', 'HOME', '.gemini', 'agy2-home'],
+    ['codex', 'CODEX_HOME', '.codex', '.codex-account2'],
+  ] as const)('requires %s profiles to pin %s for multiple accounts', async (harness, variable, first, second) => {
+    await mkdir(join(tempHome, first))
+    await mkdir(join(tempHome, second))
+    const profile: LaunchProfileEntry = { harness, model: 'test-model', account: harness }
+    await writeProfilesConfig(env, { profiles: { unpinned: profile } })
+    vi.stubEnv(variable, join(tempHome, first))
+    const out = collector()
+    expect(await runCli(['profiles', 'check', 'unpinned', '--json'], env, out)).toBe(1)
+    expect(JSON.parse(out.lines.join('\n'))).toMatchObject({
+      code: 'account-config-required', details: { harness, variable },
+    })
+    const launch = (entry: LaunchProfileEntry) => checkLocalProfileBeforeLaunch({
+      env, target: { profile: 'unpinned' }, profiles: { unpinned: entry },
+      checkBinary: false, checkAuth: false,
+    })
+    await expect(launch(profile)).resolves.toMatchObject({ ok: false, code: 'account-config-required' })
+    await expect(launch({ ...profile, env: { [variable]: join(tempHome, second) } })).resolves.toMatchObject({ ok: true })
   })
 
   it('handles eight76 profiles check for existing profile', async () => {

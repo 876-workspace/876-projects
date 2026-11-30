@@ -29,7 +29,6 @@ import {
 } from '@876/projects/agent-lineage'
 
 import type { AgentSession, ExecutionReport } from '@876/projects'
-import type { ProbeTokens } from './usage-probe.js'
 
 import { catalogHarnessKey } from '../harness.js'
 import type { HookEvent, HookHarness } from '../integration/hook-normalize.js'
@@ -1524,25 +1523,6 @@ export class Engine {
         ? { queuedReason: this.queuedReason.get(id) }
         : {}),
     }
-  }
-
-  async recordProbeUsage(executionId: string, tokens: ProbeTokens) {
-    const id = `probe:${crypto.randomUUID()}`
-    await this.options.outbox.enqueue(id, executionId, {
-      kind: 'usage',
-      body: {
-        observations: [
-          {
-            ...tokens,
-            source: 'probe',
-            sourceEventId: id,
-            quality: 'reported',
-            observedAt: Math.floor(this.now() / 1000),
-          },
-        ],
-      },
-    })
-    await this.options.outbox.flush()
   }
 
   /** Called only after an owned startup attempt has exited. */

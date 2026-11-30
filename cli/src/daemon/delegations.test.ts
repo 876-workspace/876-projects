@@ -24,7 +24,6 @@ import {
 import { writeProfilesConfig } from './profiles.js'
 import { startT3Delegation } from './runtimes/t3.js'
 import { UsageLedger } from './usage-ledger.js'
-import { ProbeBudget, localProbeLock } from './usage-probe.js'
 
 vi.mock('./runtimes/t3.js', async (importActual) => ({
   ...(await importActual<typeof import('./runtimes/t3.js')>()),
@@ -470,11 +469,8 @@ console.log('ran ' + args.join(' '))
           return true
         },
       }),
-      budget: new ProbeBudget(join(home, 'budget.json')),
-      lock: localProbeLock(home),
       run: vi.fn(),
-      reader: async () => null,
-      probe: async () => ({ kind: 'no-probe' as const }),
+      reader: async () => ({ status: 'unsupported' as const }),
     }
   }
 

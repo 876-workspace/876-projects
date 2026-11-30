@@ -12,7 +12,7 @@ import { cliClientIdentity } from '../version.js'
 import { guardBinDir, installGuardBin } from './guard-bin.js'
 import { hostEnvironmentFromProcess } from '../env.js'
 import { createUsageDependencies } from './usage-preflight.js'
-import { collectUsageSnapshot, USAGE_REFRESH_MS } from './usage-snapshot.js'
+import { collectUsageSnapshot, usageRefreshDelay, type UsageReaderState } from './usage-snapshot.js'
 import { createBucketMap } from './buckets.js'
 
 import {
@@ -215,12 +215,15 @@ export async function runDaemon(
     })
   }
   const quotaStop = new AbortController()
+  const quotaReaders: UsageReaderState = new Map()
   let quotaRefresh: Promise<unknown> | undefined
   const refreshQuota = () => {
     quotaRefresh ??= (async () => {
       const usage = await quotaDeps()
-      const { readings } = await collectUsageSnapshot(usage, { signal: quotaStop.signal })
-      if (!quotaStop.signal.aborted) await usage.ledger.record(readings)
+      await usage.ledger.read()
+      await collectUsageSnapshot(usage, {
+        signal: quotaStop.signal, readerState: quotaReaders, runtimeDir: paths.dir, record: true,
+      })
     })().catch((error) => log(`Quota refresh failed: ${String(error)}`))
       .finally(() => { quotaRefresh = undefined })
   }
@@ -613,7 +616,7 @@ export async function runDaemon(
   let stopping: Promise<void> | null = null
   let stopLocalTools: () => void = () => {}
   let stopOfflineSync: () => void = () => {}
-  let quotaTimer: ReturnType<typeof setInterval> | undefined
+  let quotaTimer: ReturnType<typeof setTimeout> | undefined
   let offlineSync: Promise<boolean | void> | undefined
   const tickOffline = () => {
     offlineSync ??= syncOfflineExecutions(
@@ -635,7 +638,7 @@ export async function runDaemon(
     (stopping ??= (async () => {
       try {
         stopOfflineSync()
-        clearInterval(quotaTimer)
+        clearTimeout(quotaTimer)
         quotaStop.abort()
         stopLocalTools()
         commandChannel.stop()
@@ -910,11 +913,16 @@ export async function runDaemon(
       log(error instanceof Error ? error.message : 'Machine enrollment failed.')
     )
   await running.start()
-  if (!quotaStop.signal.aborted) {
-    quotaTimer = setInterval(refreshQuota, USAGE_REFRESH_MS)
-    quotaTimer.unref()
+  const scheduleQuota = () => {
+    if (quotaStop.signal.aborted) return
     refreshQuota()
+    void quotaRefresh?.then(() => {
+      if (quotaStop.signal.aborted) return
+      quotaTimer = setTimeout(scheduleQuota, usageRefreshDelay())
+      quotaTimer.unref()
+    })
   }
+  scheduleQuota()
   const offlineTimer = setInterval(tickOffline, 30_000)
   offlineTimer.unref()
   stopOfflineSync = () => clearInterval(offlineTimer)

@@ -455,14 +455,15 @@ export async function recordLimitSnapshots(
       scope: snapshot.scope ?? 'account',
       rawId: snapshot.rawId ?? null,
       unit: snapshot.unit ?? null,
-      used: snapshot.used ?? null,
-      limit: snapshot.limit ?? null,
+      used: snapshot.cleared ? null : snapshot.used ?? null,
+      limit: snapshot.cleared ? null : snapshot.limit ?? null,
       state: snapshot.state,
+      cleared: snapshot.cleared ?? false,
       provenance: snapshot.provenance,
-      usedPercent: snapshot.usedPercent,
+      usedPercent: snapshot.cleared ? null : snapshot.usedPercent,
       confidence: snapshot.confidence ?? 'medium',
       resetsAt:
-        snapshot.resetsAt === null ? null : toDbUnixSeconds(snapshot.resetsAt),
+        snapshot.cleared || snapshot.resetsAt === null ? null : toDbUnixSeconds(snapshot.resetsAt),
       observedAt: toDbUnixSeconds(snapshot.observedAt),
     }
     // No machine in the key: a reading taken on one machine answers the others.
@@ -476,16 +477,23 @@ export async function recordLimitSnapshots(
     }
     const existing = await prisma.agentLimitSnapshot.findFirst({
       where: key,
-      select: { id: true, observedAt: true },
+      select: { id: true, observedAt: true, cleared: true },
     })
     // An older reading (another session on the same account) never replaces a newer one.
-    if (existing && existing.observedAt > values.observedAt) continue
+    if (existing && (existing.observedAt > values.observedAt ||
+      (existing.observedAt === values.observedAt && existing.cleared && !values.cleared))) continue
+    const observed = values.cleared ? { observedAt: { lte: values.observedAt } } : {
+      OR: [
+        { observedAt: { lt: values.observedAt } },
+        { observedAt: values.observedAt, cleared: false },
+      ],
+    }
     if (existing) {
       await prisma.agentLimitSnapshot.updateMany({
         where: {
           id: existing.id,
           tenantId,
-          observedAt: { lte: values.observedAt },
+          ...observed,
         },
         data: values,
       })
@@ -502,12 +510,12 @@ export async function recordLimitSnapshots(
         )
           throw error
         await prisma.agentLimitSnapshot.updateMany({
-          where: { ...key, observedAt: { lte: values.observedAt } },
+          where: { ...key, ...observed },
           data: values,
         })
       }
     }
-    if (snapshot.state === 'available') {
+    if (snapshot.state === 'available' && !snapshot.cleared) {
       await repository.clearBucketRouteSuspensions({
         tenantId,
         harnessKey: snapshot.harnessKey,

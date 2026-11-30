@@ -1,0 +1,1 @@
+{"command":{"name":"usage","data":{"groups":[{"name":"Claude and GPT models","buckets":[{"window":"weekly","remaining_fraction":0,"reset_time":"2026-11-15T19:08:02Z"},{"window":"5h","disabled":true,"remaining_fraction":1}]}]}},"usage":{"input_tokens":0,"output_tokens":0}}

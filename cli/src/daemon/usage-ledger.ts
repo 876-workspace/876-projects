@@ -32,6 +32,7 @@ export type LedgerRow = {
   used: number | null
   limit: number | null
   state: LimitState
+  cleared?: true
   provenance: LimitProvenance
   confidence: LimitConfidence
   usedPercent: number | null
@@ -80,7 +81,8 @@ export function mergeRows(
   for (const set of sets)
     for (const row of set) {
       const known = merged.get(rowKey(row))
-      if (!known || row.observedAt >= known.observedAt)
+      if (!known || row.observedAt > known.observedAt ||
+        (row.observedAt === known.observedAt && (!known.cleared || row.cleared)))
         merged.set(rowKey(row), row)
     }
   return [...merged.values()]
@@ -116,11 +118,10 @@ export const isLiveReading = (row: LedgerRow) =>
   row.provenance === 'reported' ||
   row.provenance === 't3'
 
-/** Rows that guess a window: an error's text, a deduction, or a probe that named none. */
+/** Rows that infer a window from launch evidence. */
 export const isEstimate = (row: LedgerRow) =>
   row.provenance === 'error' ||
-  row.provenance === 'inferred' ||
-  (row.provenance === 'probed' && row.windowMinutes === null)
+  row.provenance === 'inferred'
 
 /** The state of one account's bucket for a model, from every window the ledger holds. */
 export function bucketStatus(
@@ -134,16 +135,20 @@ export function bucketStatus(
   now: number
 ): BucketStatus {
   const model = (scope.model ?? '').toLowerCase()
-  const relevant = rows.filter(
+  const applicable = mergeRows(rows).filter(
     (row) =>
       row.harnessKey === scope.harnessKey &&
       row.accountRef === scope.accountRef &&
       row.bucket === scope.bucket &&
       (row.scopeModel === null || model.includes(row.scopeModel.toLowerCase()))
   )
-  if (!relevant.length) return UNKNOWN
-  // A live reading of the bucket outranks any estimate made before it: an
-  // error's own text, or a probe's, only guessed which window was spent.
+  const relevant = applicable.filter((row) => !row.cleared && row.provenance !== 'probed')
+  if (!relevant.length) {
+    const clearedAt = applicable.reduce<number | null>((latest, row) =>
+      row.cleared ? Math.max(latest ?? row.observedAt, row.observedAt) : latest, null)
+    return clearedAt === null ? UNKNOWN : { ...UNKNOWN, observedAt: clearedAt }
+  }
+  // A live reading outranks an older launch error that inferred the window.
   const newestLive = relevant
     .filter(isLiveReading)
     .reduce((latest, row) => Math.max(latest, row.observedAt), -Infinity)
@@ -178,6 +183,7 @@ export function bucketStatus(
     }
   }
   const available = current.filter((row) => row.state === 'available' &&
+    (row.resetsAt === null || row.resetsAt > now) &&
     !usageReadingAge(row.observedAt, now).stale
   )
   const lastObserved = current.reduce((latest, row) => Math.max(latest, row.observedAt), 0)

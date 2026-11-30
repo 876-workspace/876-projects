@@ -86,6 +86,7 @@ import {
   recordUsage,
   usageSummary,
 } from './delivery.usage.js'
+import { buildUsageAccountLimits } from './delivery.quota-windows.js'
 
 const observation = {
   source: 'live-event' as const,
@@ -456,7 +457,10 @@ describe('recordLimitSnapshots', () => {
       snapshots: [{ ...snapshot, usedPercent: 40 }],
     })
     expect(m.snapshotUpdate).toHaveBeenCalledWith({
-      where: { id: 'lmtsnap_1', tenantId: 't1', observedAt: { lte: 5n } },
+      where: {
+        id: 'lmtsnap_1', tenantId: 't1',
+        OR: [{ observedAt: { lt: 5n } }, { observedAt: 5n, cleared: false }],
+      },
       data: expect.objectContaining({ usedPercent: 40 }),
     })
   })
@@ -466,6 +470,21 @@ describe('recordLimitSnapshots', () => {
     await recordLimitSnapshots('org', { snapshots: [snapshot] })
     expect(m.snapshotUpdate).not.toHaveBeenCalled()
     expect(m.snapshotCreate).not.toHaveBeenCalled()
+  })
+
+  it('stores a clear without quota quantities and rejects a same-time replay', async () => {
+    const cleared = { ...snapshot, cleared: true as const }
+    expect(limitSnapshotInputSchema.safeParse(cleared).success).toBe(true)
+    m.snapshotFind.mockResolvedValueOnce(null)
+    await recordLimitSnapshots('org', { snapshots: [cleared] })
+    expect(m.snapshotCreate).toHaveBeenCalledWith({
+      data: expect.objectContaining({ cleared: true, usedPercent: null, used: null, limit: null, resetsAt: null }),
+    })
+    m.snapshotFind.mockResolvedValueOnce({ id: 'lmtsnap_1', observedAt: 5n, cleared: true })
+    await recordLimitSnapshots('org', { snapshots: [snapshot] })
+    expect(m.snapshotUpdate).not.toHaveBeenCalled()
+    expect(m.clearBucketRouteSuspensions).not.toHaveBeenCalled()
+    expect(buildUsageAccountLimits({ accounts: [], snapshots: [snapshot, cleared], now: 6 })).toEqual([])
   })
 
   it('uses an account/bucket/window key across machines and accepts open windows without percentages', async () => {
@@ -497,10 +516,13 @@ describe('recordLimitSnapshots', () => {
         windowKind: '90m',
         scopeModel: null,
       },
-      select: { id: true, observedAt: true },
+      select: { id: true, observedAt: true, cleared: true },
     })
     expect(m.snapshotUpdate).toHaveBeenCalledWith({
-      where: { id: 'lmtsnap_1', tenantId: 't1', observedAt: { lte: 5n } },
+      where: {
+        id: 'lmtsnap_1', tenantId: 't1',
+        OR: [{ observedAt: { lt: 5n } }, { observedAt: 5n, cleared: false }],
+      },
       data: expect.objectContaining({
         observedOnMachineId: 'other-machine',
         scope: 'pool',
