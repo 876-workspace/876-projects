@@ -28,3 +28,16 @@ Write `/root/wt/plan-fleet-board/plans/fleet-board/reports/01-projects-defects-r
 - the files changed;
 - each check with its real command and result;
 - anything left for the orchestrator (a hosted-provider change, a rebuild, a deploy).
+
+## Added 2026-11-30 15:40: what the live view shows and what is already known
+- **The symptom.** The owner's live view showed ended and merged work as running. For example, Issue INV-235 ("One open-source Projects repository") showed 27 running and 8 queued.
+  - 41 stale sessions were cleaned up by hand. 13 still read idle or stalled after `eight76 cancel <id>`, because a cancel goes through the owning daemon and these have none. `eight76 cancel` even answers "is not running" for agex_01a22cb4e7b97243a393782d9855cdb5 and agex_01a22cb3e2907315b064bd23b349cc33, which still show `stalled`.
+  - Use those 13 as live reproductions; `projects_read session list` shows them.
+- **Causes the storage orchestrator found** (it handed this work to us):
+  1. Nothing ends an execution whose process died unless a daemon owns it. #232 (claude3) found this. `fleet-reap` only reports such executions.
+  2. An out-of-memory kill or a container restart kills a session without running its stop hook, so no session end is sent.
+- **Defect B, extended.** The server reconciles executions with no owning daemon and no heartbeat. After 15 minutes with no heartbeat and no live runtime binding, end them as `lost`, with a reason, in the existing reconcile path. Then:
+  - `eight76 cancel` of an execution no daemon owns ends it on the server instead of printing "cancelling" and doing nothing;
+  - a `stalled` or `idle` session with a dead or no process stops counting as running in the live view's counts.
+- **Defect D, new.** Session start with no Issue silently binds the session to an arbitrary open Issue of another project: the storage orchestrator's session landed on INV-235. Find where the Issue is chosen. With no Issue given, use the project given, or create an Issue there, as the current code does when it creates one. Never pick an open Issue from another project. Add a test.
+- The 13 remaining records must clear when your fix runs. Don't edit them by hand.
