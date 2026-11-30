@@ -56,3 +56,9 @@ Write `/root/wt/plan-fleet-board/plans/fleet-board/reports/01-projects-defects-r
   - Find where the hook classifies a process as a delegated worker and stop classifying the harness's own tool subprocesses that way.
   - Only real child harness sessions launched by the orchestrator count as workers.
 - **Visibility.** Both orchestrators on hz-main appear only as "Agent sessions without an Issue" under unrelated Issues (INV-235, PROJ-221). The owner sees no meaningful presence. After D, F and G are fixed, the live view must show each orchestrator under its real Issue, with its title and plan.
+
+## Defect H: closed runs still count as running (added 2026-11-30 21:50)
+- **What happens.** Twelve executions under INV-235 still count in the live view's "running" totals. A status update on them fails with "This run is closed and can no longer be changed." Examples: agex_01a22cffe0ee70eba566fbfa9c2efc4e and agex_01a22ccafbaf756c97a6bb3e9cacc155.
+- **Fix the live view.** It must not count an execution as running or idle when its run is closed. Closing a run ends its open executions as part of the close, and the reconcile path ends any already left behind.
+- **Live check.** After the fix, these 12 records must clear without being edited by hand.
+- **The owner's view.** Only two orchestrators are running: this one and the storage orchestrator. The live view must show exactly those two, each under its real Issue: this one under PROJ-215 (agex_01a22d574d8d754b8e3014a991690139), the storage one under its STO Goal. It must show zero phantom workers.
