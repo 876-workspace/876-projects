@@ -1,4 +1,4 @@
-import { execFile } from 'node:child_process'
+import { spawn } from 'node:child_process'
 import { dirname, join } from 'node:path'
 import { HARNESS_LAUNCH_PROFILES } from '@876/projects/ai-catalog/seed'
 
@@ -90,23 +90,72 @@ export function interpretListing(
   return { state: 'loaded', reason: line.trim().slice(0, 200) }
 }
 
-function run(
+/** Longest a harness may take to list its MCP servers before doctor gives up. */
+export const MCP_LISTING_TIMEOUT_MS = 10_000
+
+/**
+ * Switches off the update checks harness CLIs run at startup: they reach the
+ * npm registry and stall a listing when it is slow.
+ */
+const QUIET_PROBE_ENV = {
+  NO_UPDATE_NOTIFIER: '1',
+  NPM_CONFIG_UPDATE_NOTIFIER: 'false',
+  DISABLE_AUTOUPDATER: '1',
+  OPENCODE_DISABLE_AUTOUPDATE: 'true',
+}
+
+export interface ListingResult {
+  ok: boolean
+  output: string
+  timedOut?: boolean
+}
+
+/**
+ * Runs one listing command. The deadline kills the whole process group and
+ * settles at once: a shim that leaves a grandchild holding the output pipes
+ * would otherwise keep a plain `execFile` waiting long after its timeout.
+ */
+export function runListing(
   command: string,
   args: string[],
   env: Record<string, string | undefined>,
-  cwd?: string
-): Promise<{ ok: boolean; output: string }> {
+  cwd?: string,
+  timeoutMs = MCP_LISTING_TIMEOUT_MS
+): Promise<ListingResult> {
   return new Promise((resolve) => {
-    execFile(
-      command,
-      args,
-      { timeout: 30_000, env, cwd, maxBuffer: 1 << 20 },
-      (error, stdout, stderr) =>
-        resolve({
-          ok: !error,
-          output: `${stdout}${stderr}`.replace(/\u001b\[[0-9;]*m/g, ''),
-        })
-    )
+    let output = ''
+    let settled = false
+    const finish = (result: ListingResult) => {
+      if (settled) return
+      settled = true
+      clearTimeout(timer)
+      resolve({
+        ...result,
+        output: output.replace(/\u001b\[[0-9;]*m/g, ''),
+      })
+    }
+    const child = spawn(command, args, {
+      env: { ...QUIET_PROBE_ENV, ...env },
+      cwd,
+      detached: true,
+      stdio: ['ignore', 'pipe', 'pipe'],
+    })
+    const timer = setTimeout(() => {
+      try {
+        if (child.pid) process.kill(-child.pid, 'SIGKILL')
+      } catch {
+        child.kill('SIGKILL')
+      }
+      finish({ ok: false, output, timedOut: true })
+    }, timeoutMs)
+    timer.unref?.()
+    const collect = (chunk: Buffer) => {
+      if (output.length < 1 << 20) output += chunk.toString()
+    }
+    child.stdout?.on('data', collect)
+    child.stderr?.on('data', collect)
+    child.on('error', () => finish({ ok: false, output }))
+    child.on('close', (code) => finish({ ok: code === 0, output }))
   })
 }
 
@@ -120,7 +169,7 @@ export async function probeMcpLoadingAccounts(
   env: HostEnvironment,
   id: HarnessId,
   processEnv: Record<string, string | undefined> = process.env,
-  runCommand: typeof run = run,
+  runCommand: typeof runListing = runListing,
   pause: (ms: number) => Promise<void> = sleep
 ): Promise<McpLoadAccount[]> {
   const listing = LISTING[id]
@@ -161,6 +210,11 @@ export async function probeMcpLoadingAccounts(
       probeEnv,
       listing.settles ? env.homeDir : undefined
     )
+    if (result.timedOut)
+      return {
+        state: 'unverified',
+        reason: `${id} mcp list did not answer within ${MCP_LISTING_TIMEOUT_MS / 1000}s`,
+      }
     return result.ok
       ? interpretListing(result.output, serverName)
       : {
@@ -246,7 +300,7 @@ export async function probeMcpLoading(
   env: HostEnvironment,
   id: HarnessId,
   processEnv: Record<string, string | undefined> = process.env,
-  runCommand: typeof run = run,
+  runCommand: typeof runListing = runListing,
   pause: (ms: number) => Promise<void> = sleep
 ): Promise<McpLoadResult> {
   const answers = await probeMcpLoadingAccounts(

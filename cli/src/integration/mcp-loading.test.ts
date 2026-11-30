@@ -11,6 +11,7 @@ import {
   interpretListing,
   probeMcpLoading,
   probeMcpLoadingAccounts,
+  runListing,
 } from './mcp-loading.js'
 import type { HostEnvironment } from '../env.js'
 
@@ -324,5 +325,56 @@ describe('probeMcpLoadingAccounts with faked harness commands', () => {
       const [answer] = await probeMcpLoadingAccounts(env, id, {})
       expect(answer!.state).toBe('unverified')
     }
+  })
+})
+
+describe('listing deadline', () => {
+  const dirs: string[] = []
+  afterEach(async () => {
+    for (const dir of dirs.splice(0))
+      await rm(dir, { recursive: true, force: true })
+  })
+
+  it('settles at the deadline even when a grandchild keeps the output open', async () => {
+    const dir = await mkdtemp(join(tmpdir(), 'mcp-listing-'))
+    dirs.push(dir)
+    const shim = join(dir, 'harness')
+    // A shim that leaves a background child holding stdout, like the pnpm
+    // and npm wrappers around harness CLIs.
+    await writeFile(shim, '#!/bin/sh\nsleep 30 &\nsleep 30\n', { mode: 0o755 })
+    const started = Date.now()
+    const result = await runListing(shim, ['mcp', 'list'], {}, undefined, 300)
+    expect(result).toMatchObject({ ok: false, timedOut: true })
+    expect(Date.now() - started).toBeLessThan(3000)
+  })
+
+  it('reports a listing that timed out as unverified, without retrying', async () => {
+    const homeDir = await mkdtemp(join(tmpdir(), 'mcp-listing-'))
+    dirs.push(homeDir)
+    const bin = join(homeDir, 'bin')
+    await mkdir(bin)
+    await writeFile(join(bin, 'opencode'), '#!/bin/sh\nexit 0\n', {
+      mode: 0o755,
+    })
+    const env = {
+      homeDir,
+      pathDirs: [bin],
+      platform: 'linux',
+      pathSeparator: ':',
+    } as HostEnvironment
+    let calls = 0
+    const [answer] = await probeMcpLoadingAccounts(
+      env,
+      'opencode',
+      {},
+      async () => {
+        calls += 1
+        return { ok: false, output: '', timedOut: true }
+      },
+      async () => {}
+    )
+    expect(answer).toMatchObject({ state: 'unverified' })
+    expect(answer!.reason).toContain('did not answer within')
+    expect(calls).toBe(1)
   })
 })

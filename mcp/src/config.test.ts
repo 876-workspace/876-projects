@@ -8,6 +8,8 @@ import { afterEach, describe, expect, it } from 'vitest'
 import {
   ConfigError,
   DEFAULT_PROJECTS_API_URL,
+  MISSING_USER_NOTE,
+  missingUserNote,
   resolveConfig,
   validateConfig,
 } from './config.js'
@@ -176,6 +178,42 @@ describe('config', () => {
       PROJECTS_DEFAULT_USER_ID: '  usr_123  ',
     })
     expect(config.defaultUserId).toBe('usr_123')
+  })
+})
+
+describe('missing user note', () => {
+  const base = {
+    API_876_SECRET_KEY: '876_sk_test_secret',
+    PROJECTS_ORGANIZATION_ID: 'org_test',
+  }
+  it('names the fix when a platform key has no user', () => {
+    const note = missingUserNote(validateConfig(base))
+    expect(note).toBe(MISSING_USER_NOTE)
+    expect(note).toContain('PROJECTS_DEFAULT_USER_ID')
+    expect(note).toContain('eight76 login --user')
+  })
+  it('stays quiet when a user, delegation token or standalone key is set', () => {
+    expect(
+      missingUserNote(
+        validateConfig({ ...base, PROJECTS_DEFAULT_USER_ID: 'user_1' })
+      )
+    ).toBeUndefined()
+    expect(
+      missingUserNote(
+        validateConfig({
+          PROJECTS_ORGANIZATION_ID: 'org_test',
+          PROJECTS_DELEGATION_TOKEN: 'pjdt_x',
+        })
+      )
+    ).toBeUndefined()
+    expect(
+      missingUserNote(
+        validateConfig({
+          PROJECTS_ORGANIZATION_ID: 'org_test',
+          LOCAL_SERVICE_KEY: 'a'.repeat(64),
+        })
+      )
+    ).toBeUndefined()
   })
 })
 

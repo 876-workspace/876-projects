@@ -34,6 +34,24 @@ export interface Config {
   connectCredential?: ServiceCredential
 }
 
+/**
+ * A platform-key login with no user: 876 attributes every call to a service
+ * with no person behind it, so it shows no projects and answers sessions and
+ * issues with "not found". Names the missing piece and the fix.
+ */
+export const MISSING_USER_NOTE =
+  'This MCP has no user: PROJECTS_DEFAULT_USER_ID is unset and the saved login has no userId, so 876 shows it no projects or sessions. Run `eight76 login --user <your user id>` once on this machine (it covers every account) and restart the session.'
+
+export function missingUserNote(config: Config): string | undefined {
+  return isSecretKey(config.secretKey) &&
+    !config.defaultUserId &&
+    !config.delegationToken &&
+    !config.connectCredential &&
+    !config.principal
+    ? MISSING_USER_NOTE
+    : undefined
+}
+
 export function hasWriteScope(config: Config): boolean {
   if (config.scopes === undefined) return true
   return config.scopes.includes(PROJECTS_WRITE_SCOPE)

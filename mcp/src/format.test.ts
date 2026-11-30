@@ -6,10 +6,11 @@ import type {
   Verification,
 } from '@876/projects/contracts'
 import type { Discussion, DiscussionPost } from '@876/projects'
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it } from 'vitest'
 
 import {
   appendErrorDetails,
+  setIdentityNote,
   formatComment,
   formatDate,
   formatDiscussion,
@@ -689,5 +690,32 @@ describe('intake evidence formatters', () => {
     )
     const result = await wrapped({ ok: true }, { traceId: 'tr_9' })
     expect(textOf(result)).toBe('true:tr_9')
+  })
+})
+
+describe('identity note', () => {
+  afterEach(() => setIdentityNote(undefined))
+  const text = (result: ReturnType<typeof toolError>) =>
+    (result.content[0] as { text: string }).text
+
+  it('adds the missing-user fix to errors that hide records', () => {
+    setIdentityNote('No user. Run eight76 login --user <id>.')
+    expect(
+      text(toolError({ code: 'agent-sessions/not-found', message: 'Gone.' }))
+    ).toContain('Run eight76 login --user <id>.')
+    expect(
+      text(toolError({ code: 'projects/forbidden', message: 'No.' }))
+    ).toContain('eight76 login --user')
+  })
+
+  it('leaves unrelated errors and logged-in callers alone', () => {
+    setIdentityNote('No user.')
+    expect(
+      text(toolError({ code: 'validation/invalid-arguments', message: 'Bad.' }))
+    ).not.toContain('No user.')
+    setIdentityNote(undefined)
+    expect(
+      text(toolError({ code: 'agent-sessions/not-found', message: 'Gone.' }))
+    ).not.toContain('eight76 login')
   })
 })
