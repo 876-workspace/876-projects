@@ -259,6 +259,102 @@ describe('updateProcessRuntime', () => {
     expect(mocks.tx.runDispatchItem.findMany).not.toHaveBeenCalled()
     expect(mocks.tx.runDispatchItem.updateMany).not.toHaveBeenCalled()
   })
+
+  it('promotes queued or reserved RunDispatchItem rows to starting and running when runtime starts', async () => {
+    mocks.tx.execution.findFirst.mockResolvedValueOnce({
+      id: 'agex_queued',
+      status: 'queued',
+      startedAt: null,
+      harnessKey: 'codex',
+      runtimeBinding: null,
+    })
+    mocks.tx.runDispatchItem.findMany.mockResolvedValueOnce([
+      { id: 'rdi_queued' },
+    ])
+
+    await updateProcessRuntime({
+      tenantId: 'ten_1',
+      runId: 'run_1',
+      executionId: 'agex_queued',
+      runtimeStatus: 'starting',
+      pid: 4321,
+      updatedAt: 700n,
+    })
+
+    expect(mocks.tx.runDispatchItem.findMany).toHaveBeenCalledWith({
+      where: {
+        tenantId: 'ten_1',
+        taskId: 'agex_queued',
+        state: { in: ['requested', 'queued', 'blocked', 'reserved'] },
+      },
+      select: { id: true },
+    })
+    expect(mocks.tx.runDispatchItem.updateMany).toHaveBeenCalledWith({
+      where: { id: { in: ['rdi_queued'] } },
+      data: {
+        state: 'starting',
+        reasonCode: null,
+        reasonDetail: null,
+        leaseExpiresAt: 1300n,
+        updatedAt: 700n,
+      },
+    })
+    expect(mocks.tx.runDispatchAttempt.updateMany).toHaveBeenCalledWith({
+      where: {
+        tenantId: 'ten_1',
+        itemId: { in: ['rdi_queued'] },
+        finishedAt: null,
+      },
+      data: { heartbeatAt: 700n, leaseExpiresAt: 1300n, workerPid: 4321 },
+    })
+
+    mocks.tx.runDispatchItem.findMany.mockClear()
+    mocks.tx.runDispatchItem.updateMany.mockClear()
+    mocks.tx.execution.findFirst.mockResolvedValueOnce({
+      id: 'agex_queued',
+      status: 'queued',
+      startedAt: null,
+      harnessKey: 'codex',
+      runtimeBinding: {
+        executionId: 'agex_queued',
+        authority: 'projects',
+        runtimeStatus: 'starting',
+        heartbeatAt: 700n,
+        runtimeUpdatedAt: 700n,
+        metadata: null,
+      },
+    })
+    mocks.tx.runDispatchItem.findMany.mockResolvedValueOnce([
+      { id: 'rdi_queued' },
+    ])
+
+    await updateProcessRuntime({
+      tenantId: 'ten_1',
+      runId: 'run_1',
+      executionId: 'agex_queued',
+      runtimeStatus: 'running',
+      updatedAt: 720n,
+    })
+
+    expect(mocks.tx.runDispatchItem.findMany).toHaveBeenCalledWith({
+      where: {
+        tenantId: 'ten_1',
+        taskId: 'agex_queued',
+        state: { notIn: ['completed', 'failed', 'cancelled', 'expired'] },
+      },
+      select: { id: true },
+    })
+    expect(mocks.tx.runDispatchItem.updateMany).toHaveBeenCalledWith({
+      where: { id: { in: ['rdi_queued'] } },
+      data: {
+        state: 'running',
+        reasonCode: null,
+        reasonDetail: null,
+        leaseExpiresAt: 1320n,
+        updatedAt: 720n,
+      },
+    })
+  })
 })
 
 describe('bindExecutionRuntime', () => {

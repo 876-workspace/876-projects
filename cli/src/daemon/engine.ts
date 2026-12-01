@@ -1545,10 +1545,17 @@ export class Engine {
     if (tapRuntime) this.launchTapRuntime.set(id, tapRuntime)
     await this.record({ type: 'launch.requested', id, entry })
     await this.refreshMaxWorkers()
-    const round = await this.boardRound(
-      this.entries().filter((other) => other.phase === 'queued' && other.launch),
-      new Map()
+    const queued = this.entries().filter(
+      (other) =>
+        other.phase === 'queued' && other.launch && !this.spawning.has(other.id)
     )
+    const round = await this.boardRound(queued, new Map())
+    for (const other of queued) {
+      if (other.id === entry.id || !other.executionId) continue
+      if (round?.verdict(other.executionId).kind === 'granted') {
+        await this.admitEntry(other, undefined, round)
+      }
+    }
     await this.admitEntry(entry, undefined, round)
     const current = this.state.entries[id]!
     return {
@@ -1772,7 +1779,10 @@ export class Engine {
     const queued = this.options.machine?.isDraining
       ? []
       : this.entries().filter(
-          (entry) => entry.phase === 'queued' && entry.launch
+          (entry) =>
+            entry.phase === 'queued' &&
+            entry.launch &&
+            !this.spawning.has(entry.id)
         )
     if (queued.length === 0) {
       await this.renewBoardLeases()
@@ -2136,10 +2146,12 @@ export class Engine {
       'running',
       { pid: entry.pid, startTime: entry.startTime ?? '' }
     )
-    if (acknowledged === false)
+    if (acknowledged === false) {
+      this.serverLeases.delete(entry.id)
       this.options.log(
         `warning: the server no longer held ${entry.executionId}'s reservation when it started`
       )
+    }
   }
 
   /** Looks up one remote dependency Execution, sharing in-flight requests and caching terminal IDs. */

@@ -273,14 +273,14 @@ export async function recordMachineHeartbeat(
           : {}),
       },
     })
-    // A machine heartbeat confirms the machine is online; renew active
-    // execution-request leases for workers confirmed alive on this machine so
-    // quiet queues never let running workers lapse into recovering/MACHINE_OFFLINE.
+    // A machine heartbeat confirms the machine is online; promote started
+    // requests out of queued/reserved and renew active execution-request leases
+    // for workers confirmed alive on this machine.
     const openItems = await tx.runDispatchItem.findMany({
       where: {
         tenantId,
         machineId,
-        state: { in: ['starting', 'running', 'recovering'] },
+        state: { notIn: [...TERMINAL_STATES] },
       },
       select: { id: true, taskId: true, state: true },
     })

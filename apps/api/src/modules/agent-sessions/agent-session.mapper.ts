@@ -37,8 +37,6 @@ import {
   UNPLANNED_ACTOR_ID,
 } from '../delivery/delivery.lifecycle.js'
 
-export { UNPLANNED_ACTOR_ID }
-
 export const sessionInclude = {
   run: {
     include: {

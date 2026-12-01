@@ -4,6 +4,7 @@ import type {
   ClaimExecutionRequest,
   ClaimResult,
   ExecutionBoard,
+  ExecutionBoardOrchestrator,
   ExecutionRequest,
   FinishExecutionRequest,
   MoveExecutionRequest,
@@ -19,6 +20,8 @@ import {
   canSee,
   type FleetViewer,
 } from '../delivery/delivery.fleet-access.js'
+import { ORPHAN_SILENCE_SECONDS } from '../delivery/delivery.execution-sweep.js'
+import { TERMINAL_RUN_STATUSES } from '../delivery/delivery.lifecycle.js'
 import {
   canonicalizeMachines,
   latestTimestamp,
@@ -42,6 +45,20 @@ import {
 
 /** A machine whose heartbeat is older than this is offline on the board. */
 const MACHINE_ONLINE_SECONDS = 180
+const TERMINAL_RUNTIME_STATUSES = new Set([
+  'exited',
+  'startup_failed',
+  'cancelled',
+  'lost',
+])
+
+function latestOf(
+  ...values: readonly (bigint | null | undefined)[]
+): bigint | null {
+  let best: bigint | null = null
+  for (const value of values) best = latestTimestamp(best, value)
+  return best
+}
 
 type Item = RunDispatchItem
 type Tx = Prisma.TransactionClient
@@ -136,11 +153,10 @@ async function serialize(
       : null
     const machineOffline =
       machineId !== null && (offlineMachines?.has(machineId) ?? false)
+    const open = !(TERMINAL_STATES as readonly string[]).includes(item.state)
     const confirmedAlive =
       !machineOffline &&
-      (item.state === 'starting' ||
-        item.state === 'running' ||
-        item.state === 'recovering') &&
+      open &&
       (aliveExecutionKeys?.has(item.taskId) ?? false)
     const lapsed =
       !confirmedAlive &&
@@ -443,12 +459,14 @@ async function expireAndReconcile(
   live: ReadonlyMap<string, { pid?: number | null; startTime?: string | null }>,
   now: number
 ) {
+  const liveKeys = [...live.keys()]
   await tx.runDispatchItem.updateMany({
     where: {
       tenantId,
       machineId,
       state: inStates(WAITING_STATES),
       expiresAt: { lte: BigInt(now) },
+      ...(liveKeys.length > 0 ? { taskId: { notIn: liveKeys } } : {}),
     },
     data: { state: 'expired', reasonCode: null, reasonDetail: null, updatedAt: BigInt(now) },
   })
@@ -488,7 +506,9 @@ async function expireAndReconcile(
         (item) =>
           item.machineId !== null &&
           item.machineId !== machineId &&
-          (item.state === 'starting' || item.state === 'running')
+          (item.state === 'reserved' ||
+            item.state === 'starting' ||
+            item.state === 'running')
       )
       .map((item) => item.taskId)
     const freshCutoff = BigInt(now - RUNNING_LEASE_SECONDS)
@@ -518,7 +538,9 @@ async function expireAndReconcile(
       const isOnline = m ? isBoardMachineOnline(m, now) : false
       if (
         item.machineId !== machineId &&
-        (item.state === 'starting' || item.state === 'running') &&
+        (item.state === 'reserved' ||
+          item.state === 'starting' ||
+          item.state === 'running') &&
         isOnline &&
         m
       ) {
@@ -583,8 +605,20 @@ async function expireAndReconcile(
       })
     }
   }
+  // Reconcile both holding items and any waiting items whose process the
+  // machine already reports live (e.g. local-fallback start or lapsed lease).
   const holding = await tx.runDispatchItem.findMany({
-    where: { tenantId, machineId, state: inStates(HOLDING_STATES) },
+    where:
+      liveKeys.length > 0
+        ? {
+            tenantId,
+            machineId,
+            OR: [
+              { state: inStates(HOLDING_STATES) },
+              { state: inStates(WAITING_STATES), taskId: { in: liveKeys } },
+            ],
+          }
+        : { tenantId, machineId, state: inStates(HOLDING_STATES) },
   })
   for (const row of holding) {
     const seen = live.get(row.taskId)
@@ -600,14 +634,16 @@ async function expireAndReconcile(
           updatedAt: BigInt(now),
         },
       })
-      await tx.runDispatchAttempt.updateMany({
-        where: attemptWhere,
-        data: {
-          heartbeatAt: BigInt(now),
-          leaseExpiresAt: BigInt(now + RUNNING_LEASE_SECONDS),
-          ...(seen.pid ? { workerPid: seen.pid } : {}),
-        },
-      })
+      if (row.attemptCount > 0) {
+        await tx.runDispatchAttempt.updateMany({
+          where: { ...attemptWhere, finishedAt: null },
+          data: {
+            heartbeatAt: BigInt(now),
+            leaseExpiresAt: BigInt(now + RUNNING_LEASE_SECONDS),
+            ...(seen.pid ? { workerPid: seen.pid } : {}),
+          },
+        })
+      }
       continue
     }
     const attempt = await tx.runDispatchAttempt.findFirst({ where: attemptWhere })
@@ -973,13 +1009,18 @@ export async function executionBoard(
       .map((machine) => machine.id)
   )
 
+  const visibleMachineIdList = visibleMachines.map((machine) => machine.id)
+  const visibleMachineIds = new Set(visibleMachineIdList)
+  const canonicalMachineIds = new Set(machines.map((machine) => machine.id))
+
   // Cross-check live process observations and runtime heartbeats on online
-  // machines so a running worker is never shown as recovering/MACHINE_OFFLINE
-  // while its machine is online and its process is alive.
+  // machines so a running worker is never shown as queued or
+  // recovering/MACHINE_OFFLINE while its machine is online and its process is alive.
   const observedByMachine = new Map<
     string,
     { executionIds: Set<string>; pids: Set<number> }
   >()
+  const observedMachineByExecution = new Map<string, string>()
   for (const machine of visibleMachines) {
     const canonicalId = canonicalIdOf(machine.id)
     if (!online.has(canonicalId)) continue
@@ -988,27 +1029,26 @@ export async function executionBoard(
       executionIds: new Set<string>(),
       pids: new Set<number>(),
     }
-    for (const executionId of parsed.executionIds)
+    for (const executionId of parsed.executionIds) {
       bucket.executionIds.add(executionId)
+      if (!observedMachineByExecution.has(executionId))
+        observedMachineByExecution.set(executionId, canonicalId)
+    }
     for (const pid of parsed.pids) bucket.pids.add(pid)
     observedByMachine.set(canonicalId, bucket)
   }
 
-  const onlineHoldingItems = items.filter(
+  const onlineOpenItems = items.filter(
     (item) =>
-      item.machineId !== null &&
-      online.has(canonicalIdOf(item.machineId)) &&
-      (item.state === 'starting' ||
-        item.state === 'running' ||
-        item.state === 'recovering')
+      item.machineId !== null && online.has(canonicalIdOf(item.machineId))
   )
   const aliveExecutionKeys = new Set<string>()
-  if (onlineHoldingItems.length > 0) {
+  if (onlineOpenItems.length > 0) {
     const freshCutoff = BigInt(now - RUNNING_LEASE_SECONDS)
     const bindings = await prisma.executionRuntimeBinding.findMany({
       where: {
         tenantId,
-        executionId: { in: onlineHoldingItems.map((item) => item.taskId) },
+        executionId: { in: onlineOpenItems.map((item) => item.taskId) },
         runtimeStatus: { in: ['starting', 'connected', 'running'] },
       },
       select: {
@@ -1020,7 +1060,7 @@ export async function executionBoard(
       },
     })
     const bindingByExec = new Map(bindings.map((b) => [b.executionId, b]))
-    for (const item of onlineHoldingItems) {
+    for (const item of onlineOpenItems) {
       const canonicalId = canonicalIdOf(item.machineId!)
       const observed = observedByMachine.get(canonicalId)
       if (observed?.executionIds.has(item.taskId)) {
@@ -1052,11 +1092,278 @@ export async function executionBoard(
     aliveExecutionKeys,
     canonicalMachineIds: aliasToCanonical,
   })
+
+  // Collect every live top-level agent session (orchestrator) on visible
+  // machines, together with its Issue and running worker count, so
+  // orchestrators see each other before launching.
+  const orchestratorsByMachine = new Map<string, ExecutionBoardOrchestrator[]>()
+  if (visibleMachines.length > 0) {
+    const topLevelExecutions = await prisma.execution.findMany({
+      where: {
+        tenantId,
+        parentExecutionId: null,
+        finishedAt: null,
+        sessionOutcome: null,
+        status: { in: ['queued', 'running'] },
+        run: { status: { notIn: [...TERMINAL_RUN_STATUSES] } },
+      },
+      select: {
+        id: true,
+        runId: true,
+        assignedIssueId: true,
+        harnessKey: true,
+        sessionTitle: true,
+        startedAt: true,
+        createdAt: true,
+        lastServerActivityAt: true,
+        lastSessionUpdateAt: true,
+        assignedIssue: { select: { id: true, identifier: true } },
+        run: {
+          select: {
+            issueId: true,
+            issue: { select: { id: true, identifier: true } },
+          },
+        },
+        runtimeBinding: {
+          select: {
+            machineId: true,
+            pid: true,
+            harness: true,
+            runtimeStatus: true,
+            heartbeatAt: true,
+            runtimeUpdatedAt: true,
+          },
+        },
+      },
+      orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+    })
+
+    if (topLevelExecutions.length > 0) {
+      const unresolvedIds = topLevelExecutions
+        .filter(
+          (exec) =>
+            !observedMachineByExecution.has(exec.id) &&
+            !exec.runtimeBinding?.machineId
+        )
+        .map((exec) => exec.id)
+
+      const fallbackMachineByExec = new Map<string, string>()
+      if (unresolvedIds.length > 0) {
+        const sessionBindings = await prisma.runtimeSessionBinding.findMany({
+          where: {
+            tenantId,
+            executionId: { in: unresolvedIds },
+            endedAt: null,
+            machineId: { in: visibleMachineIdList },
+          },
+          select: { executionId: true, machineId: true, boundAt: true },
+          orderBy: { boundAt: 'desc' },
+        })
+        for (const binding of sessionBindings) {
+          if (
+            binding.executionId &&
+            binding.machineId &&
+            !fallbackMachineByExec.has(binding.executionId)
+          ) {
+            fallbackMachineByExec.set(
+              binding.executionId,
+              canonicalIdOf(binding.machineId)
+            )
+          }
+        }
+        const stillUnresolved = unresolvedIds.filter(
+          (id) => !fallbackMachineByExec.has(id)
+        )
+        if (stillUnresolved.length > 0) {
+          const claims = await prisma.issueClaim.findMany({
+            where: {
+              tenantId,
+              executionId: { in: stillUnresolved },
+              machineId: { in: visibleMachineIdList },
+              ...liveClaimWhere,
+            },
+            select: {
+              executionId: true,
+              machineId: true,
+              lastHeartbeatAt: true,
+            },
+            orderBy: { lastHeartbeatAt: 'desc' },
+          })
+          for (const claim of claims) {
+            if (
+              claim.machineId &&
+              !fallbackMachineByExec.has(claim.executionId)
+            ) {
+              fallbackMachineByExec.set(
+                claim.executionId,
+                canonicalIdOf(claim.machineId)
+              )
+            }
+          }
+        }
+      }
+
+      const mappedTopLevel: {
+        exec: (typeof topLevelExecutions)[number]
+        machineId: string
+      }[] = []
+      for (const exec of topLevelExecutions) {
+        const observedMachine = observedMachineByExecution.get(exec.id)
+        const bindingMachine =
+          exec.runtimeBinding?.machineId &&
+          visibleMachineIds.has(exec.runtimeBinding.machineId)
+            ? canonicalIdOf(exec.runtimeBinding.machineId)
+            : undefined
+        const machineId =
+          observedMachine ??
+          bindingMachine ??
+          fallbackMachineByExec.get(exec.id)
+        if (!machineId || !canonicalMachineIds.has(machineId)) continue
+        mappedTopLevel.push({ exec, machineId })
+      }
+
+      if (mappedTopLevel.length > 0) {
+        const allBoardRequestKeys = new Set(
+          requests.map((request) => request.key)
+        )
+        const runningWorkerIdsByOrch = new Map<string, Set<string>>()
+        for (const request of requests) {
+          if (!(HOLDING_STATES as readonly string[]).includes(request.state))
+            continue
+          const set =
+            runningWorkerIdsByOrch.get(request.orchestratorId) ??
+            new Set<string>()
+          set.add(request.key)
+          runningWorkerIdsByOrch.set(request.orchestratorId, set)
+        }
+
+        const candidateOrchIds = mappedTopLevel.map(({ exec }) => exec.id)
+        const childExecutions = await prisma.execution.findMany({
+          where: {
+            tenantId,
+            parentExecutionId: { in: candidateOrchIds },
+            finishedAt: null,
+            sessionOutcome: null,
+            status: 'running',
+            run: { status: { notIn: [...TERMINAL_RUN_STATUSES] } },
+          },
+          select: {
+            id: true,
+            parentExecutionId: true,
+            startedAt: true,
+            createdAt: true,
+            lastServerActivityAt: true,
+            lastSessionUpdateAt: true,
+            runtimeBinding: {
+              select: {
+                machineId: true,
+                pid: true,
+                runtimeStatus: true,
+                heartbeatAt: true,
+                runtimeUpdatedAt: true,
+              },
+            },
+          },
+        })
+
+        const liveSilenceSeconds = Number(ORPHAN_SILENCE_SECONDS)
+        for (const child of childExecutions) {
+          if (!child.parentExecutionId || allBoardRequestKeys.has(child.id))
+            continue
+          const binding = child.runtimeBinding
+          if (
+            binding?.machineId &&
+            !visibleMachineIds.has(binding.machineId)
+          )
+            continue
+          const obsMachine = observedMachineByExecution.get(child.id)
+          const childMachineId =
+            obsMachine ??
+            (binding?.machineId ? canonicalIdOf(binding.machineId) : null)
+          const observedPid =
+            childMachineId !== null &&
+            binding?.pid != null &&
+            (observedByMachine.get(childMachineId)?.pids.has(binding.pid) ??
+              false)
+          const isObserved = obsMachine !== undefined || observedPid
+          if (
+            !isObserved &&
+            binding &&
+            TERMINAL_RUNTIME_STATUSES.has(binding.runtimeStatus)
+          )
+            continue
+          const lastBeat = latestOf(
+            binding?.heartbeatAt,
+            binding?.runtimeUpdatedAt,
+            child.lastServerActivityAt,
+            child.lastSessionUpdateAt,
+            child.startedAt,
+            child.createdAt
+          )
+          const isFresh =
+            lastBeat !== null && now - Number(lastBeat) <= liveSilenceSeconds
+          if (!isObserved && !isFresh) continue
+          const set =
+            runningWorkerIdsByOrch.get(child.parentExecutionId) ??
+            new Set<string>()
+          set.add(child.id)
+          runningWorkerIdsByOrch.set(child.parentExecutionId, set)
+        }
+
+        for (const { exec, machineId } of mappedTopLevel) {
+          const runningWorkers = runningWorkerIdsByOrch.get(exec.id)?.size ?? 0
+          const binding = exec.runtimeBinding
+          const isObserved =
+            observedMachineByExecution.get(exec.id) === machineId ||
+            (binding?.pid != null &&
+              (observedByMachine.get(machineId)?.pids.has(binding.pid) ??
+                false))
+          if (
+            !isObserved &&
+            binding &&
+            TERMINAL_RUNTIME_STATUSES.has(binding.runtimeStatus)
+          )
+            continue
+          const lastActivity = latestOf(
+            binding?.heartbeatAt,
+            binding?.runtimeUpdatedAt,
+            exec.lastServerActivityAt,
+            exec.lastSessionUpdateAt,
+            exec.startedAt,
+            exec.createdAt
+          )
+          const isFresh =
+            lastActivity !== null &&
+            now - Number(lastActivity) <= liveSilenceSeconds
+          if (!isObserved && !isFresh && runningWorkers === 0) continue
+
+          const issueId = exec.assignedIssueId ?? exec.run.issueId
+          const issueIdentifier =
+            exec.assignedIssue?.identifier ?? exec.run.issue?.identifier ?? null
+          const startedAt = Number(exec.startedAt ?? exec.createdAt)
+          const list = orchestratorsByMachine.get(machineId) ?? []
+          list.push({
+            executionId: exec.id,
+            runId: exec.runId,
+            issueId,
+            issueIdentifier,
+            harness: binding?.harness ?? exec.harnessKey ?? null,
+            title: exec.sessionTitle ?? null,
+            runningWorkers,
+            ageSeconds: Math.max(0, now - startedAt),
+          })
+          orchestratorsByMachine.set(machineId, list)
+        }
+      }
+    }
+  }
+
   return {
     machines: machines.map((machine) => ({
       machineId: machine.id,
       label: machine.label,
       online: online.has(machine.id),
+      orchestrators: orchestratorsByMachine.get(machine.id) ?? [],
       requests: requests.filter((request) => request.machineId === machine.id),
     })),
   }

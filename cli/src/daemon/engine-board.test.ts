@@ -299,6 +299,50 @@ describe('the shared board in launch admission', () => {
 
     await engine.cancel('exe_live')
   })
+
+  it('admits and acknowledges an older queued launch when a new launch round grants it', async () => {
+    let roundCount = 0
+    const { board, calls } = fakeBoard(() => {
+      roundCount += 1
+      if (roundCount === 1) {
+        return {
+          exe_first: {
+            kind: 'wait',
+            code: 'MACHINE_AT_CAPACITY',
+            detail: 'full',
+          },
+        }
+      }
+      return {
+        exe_first: { kind: 'granted', leaseId: 'lease-first' },
+        exe_second: {
+          kind: 'wait',
+          code: 'MACHINE_AT_CAPACITY',
+          detail: 'another request was admitted first',
+        },
+      }
+    })
+    const engine = await createEngine({ admission: board })
+
+    const first = await engine.launch(worker('exe_first'))
+    expect(first.state).toBe('queued')
+
+    const second = await engine.launch(worker('exe_second'))
+    expect(second.state).toBe('queued')
+    const firstEntry = engine.state.entries['exec:exe_first']!
+    expect(firstEntry.phase).toBe('running')
+    expect(calls.acknowledged).toEqual([
+      {
+        key: 'exe_first',
+        leaseId: 'lease-first',
+        phase: 'running',
+        pid: firstEntry.pid,
+      },
+    ])
+
+    await engine.cancel('exe_first')
+    await engine.cancel('exe_second')
+  })
 })
 
 describe('board plumbing', () => {
