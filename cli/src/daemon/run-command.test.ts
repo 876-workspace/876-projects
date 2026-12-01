@@ -801,11 +801,11 @@ describe('commandRun', () => {
 
   it('reports a failed Execution create', async () => {
     const { run, call, lines } = setup({
-      created: { data: null, error: { message: 'Brief not found' } },
+      created: { data: null, error: { code: 'projects/brief-not-found', message: 'Brief not found' } },
     })
     expect(await run('claude2', '--name', 'n', '--brief', 'x')).toBe(1)
     expect(call).not.toHaveBeenCalled()
-    expect(lines).toEqual(['Error: Brief not found'])
+    expect(lines).toEqual(['Error [projects/brief-not-found]: Brief not found'])
   })
 
   it('prints usage for bad arguments without touching the API', async () => {

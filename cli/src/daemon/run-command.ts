@@ -49,6 +49,7 @@ import {
 } from './delegations.js'
 import { daemonEntryOf } from './hook.js'
 import { machineId } from './machine.js'
+import { describeApiError } from '../api-error.js'
 import { claimContext, claimRefusalLine } from '../claim-context.js'
 import { launchOffline } from './offline-launch.js'
 import {
@@ -1279,7 +1280,7 @@ export async function commandRun(
       out,
       args.json,
       undefined,
-      claimRefusalLine(created.error) ?? `Error: ${created.error.message}`
+      claimRefusalLine(created.error) ?? describeApiError(created.error)
     )
     return 1
   }

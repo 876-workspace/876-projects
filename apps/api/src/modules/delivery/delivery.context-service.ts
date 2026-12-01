@@ -13,7 +13,11 @@ import {
   findPreferenceDefinition,
   type ResolvedPreference,
 } from '@876/projects/preferences'
-import { briefSnapshotSchema, type BriefSnapshot } from '@876/projects'
+import {
+  briefSnapshotSchema,
+  type BriefSnapshot,
+  type RunHandoff,
+} from '@876/projects'
 import { getError } from '../../http/errors.js'
 import * as developmentLinks from '../development-links/index.js'
 import * as docs from '../docs/index.js'
@@ -239,7 +243,7 @@ export type BriefContextPayload = {
 }
 
 export type RunHandoffPayload = {
-  object: 'projects.handoff'
+  object: RunHandoff['object']
   externalWorkItems: ExternalTrackingReference[]
   issue: SerializedIssue
   run: SerializedRun
@@ -2271,7 +2275,7 @@ export async function getRunHandoff(
 
   return {
     data: {
-      object: 'projects.handoff',
+      object: 'projects.run-handoff',
       issue,
       run: serializeRun(run),
       steps: serializedSteps,
