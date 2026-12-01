@@ -114,6 +114,18 @@ export type DelegationStartResult =
     }
 export type DaemonEntryPhase = 'queued' | 'running' | 'exited' | 'finalized'
 
+/**
+ * Machine-readable reasons why `eight76 wait` returns when a worker stalls,
+ * loses its process, exhausts its account quota, or files a final report.
+ */
+export const WAIT_REASONS = [
+  'quota-exhausted',
+  'inactivity-timeout',
+  'process-gone',
+  'report-final',
+] as const
+export type WaitReason = (typeof WAIT_REASONS)[number]
+
 /** One process the daemon watches or manages. */
 export type DaemonProcessSummary = {
   executionId: string | null
@@ -124,19 +136,40 @@ export type DaemonProcessSummary = {
   phase: DaemonEntryPhase
   cwd: string
   startedAt: number | null
+  /** Epoch ms of the latest observed local worker activity (log/tap/report/spawn). */
+  lastActivityAt?: number | null
+  /** Launch route metadata used to match account quota exhaustion. */
+  harness?: string | null
+  model?: string | null
+  accountRef?: string | null
+  account?: string | null
+  /** Present once the daemon has detected quota exhaustion for this worker. */
+  quotaExhausted?: {
+    at: number
+    detail?: string | null
+    resetsAt?: number | null
+  } | null
   runtimeStatus: RuntimeStatus | null
   /** True when the live managed process is running without an 876 observer. */
   unobserved?: boolean
   endReason: StoredEndReason | null
   reportId: string | null
 }
-/** A terminal event; `seq` increases with every finalized process. */
+/** A terminal or stall wait event; `seq` increases with every finalized process. */
 export type DaemonEvent = {
   seq: number
   executionId: string | null
   parentExecutionId: string | null
-  runtimeStatus: RuntimeStatus | 'suspended' | 'restored' | 'healthy'
+  runtimeStatus:
+    | RuntimeStatus
+    | 'stalled'
+    | 'reported'
+    | 'suspended'
+    | 'restored'
+    | 'healthy'
   endReason: AgentEndReason | null
+  /** Machine-readable reason `eight76 wait` returned for quota, inactivity, lost process, or final report. */
+  waitReason?: WaitReason | null
   endDetail?: string
   reportId: string | null
   route?: {

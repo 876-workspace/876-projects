@@ -1233,7 +1233,9 @@ export async function handleDelegationExit(
           createBucketMap(readBucketOverrides(options.homeDir))
         ).bucketOf(profile.harness, profile.model)
       const resetAt =
-        parsed.resetsAt ?? parseQuotaReset(options.outputTail, observedAt)
+        parsed.resetsAt ??
+        classification.quota?.resetAt ??
+        parseQuotaReset(options.outputTail, observedAt)
       const route = buildRouteHealthScopeKey({
         harnessKey: profile.harness,
         accountRef,

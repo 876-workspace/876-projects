@@ -465,7 +465,7 @@ function usage(out: CliOutput): number {
     '       eight76 heavy [--class check|test|build|deploy|migrate] [--key <key>] [--max-wait 20m] [--lock <scope>] [--on <machine>] [--commit <sha>] [--verify <name> [--kind <kind>] [--level <level>]] -- command…'
   )
   out.log('       eight76 heavy queue [--json]')
-  out.log('       eight76 wait <executionId> | --any | --issue <key> | --fleet [--on claim|execution|account|machine] [--timeout <ms>] [--json]')
+  out.log('       eight76 wait <executionId> | --any | --issue <key> | --fleet [--on claim|execution|account|machine] [--timeout <ms>] [--inactivity-timeout <ms>] [--json]')
   out.log(
     '       eight76 claim --fingerprint-from <command|test id|error text> --title <text> [--scope <glob>…] [--evidence <text>] [--project <key>] [--join] [--json]'
   )
@@ -1319,6 +1319,9 @@ async function commandDelegateInner(
   if (wait) {
     if (!json)
       for (const warning of startResult.warnings ?? []) out.log(warning)
+    const inactivityRaw =
+      flagValue(args, '--inactivity-timeout') ??
+      flagValue(args, '--stall-timeout')
     return commandWait(
       env,
       out,
@@ -1326,6 +1329,9 @@ async function commandDelegateInner(
         created.executionId,
         '--timeout',
         String(timeoutMs),
+        ...(inactivityRaw !== undefined
+          ? ['--inactivity-timeout', inactivityRaw]
+          : []),
         ...(json ? ['--json'] : []),
       ],
       { readQuota, warnings: startResult.warnings ?? [] }

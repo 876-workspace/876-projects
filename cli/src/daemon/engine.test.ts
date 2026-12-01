@@ -2346,3 +2346,372 @@ describe('PROJ-217: recovery report delivery matching', () => {
     expect(isRecoveryReportKey(`report:daemon:recovery:${id}2`, id)).toBe(false)
   })
 })
+
+describe('PROJ-244: stalled worker and mid-run quota detection', () => {
+  it('stops and finalizes a connected worker that emits a quota error after the 90s startup window', async () => {
+    let clockOffset = 0
+    const { engine, outbox } = await createEngine({
+      now: () => Date.now() + clockOffset,
+      timing: {
+        ...TIMING,
+        pollMs: 20,
+        startupPollMs: 10,
+      },
+    })
+
+    const quotaLine = JSON.stringify({
+      type: 'error',
+      message: "You've hit your usage limit. Try again in 2 hours.",
+    })
+    const script = [
+      `console.log(JSON.stringify({ type: 'thread.started', thread_id: 'th_mid' }));`,
+      `setTimeout(() => console.log(${JSON.stringify(quotaLine)}), 80);`,
+      `setInterval(() => {}, 1000);`,
+    ].join(' ')
+
+    const waiter = engine.nextEvent({ executionId: 'exe_mid_quota', timeoutMs: 5000 })
+    await launch(engine, outbox, [process.execPath, '-e', script], {
+      executionId: 'exe_mid_quota',
+      harness: 'codex',
+      model: 'gpt-6.2-sol',
+      accountRef: 'acct_codex_1',
+    })
+
+    // Advance daemon clock past the 90s startup window once the worker is connected.
+    await until(() =>
+      engine.state.entries['exec:exe_mid_quota']?.phase === 'running'
+    )
+    clockOffset = 120_000
+
+    const event = await waiter
+    await outbox.flush()
+
+    expect(event).toMatchObject({
+      executionId: 'exe_mid_quota',
+      runtimeStatus: 'exited',
+      endReason: 'usage-limit',
+      waitReason: 'quota-exhausted',
+    })
+    const finalUpdate = ended()
+    expect(finalUpdate).toMatchObject({
+      runtimeStatus: 'exited',
+      endReason: 'usage-limit',
+      endClass: 'quota',
+    })
+  })
+
+  it('stops a silently stalled connected worker when its account quota is exhausted in the ledger', async () => {
+    let clockOffset = 0
+    let exhausted = false
+    const { engine, outbox } = await createEngine({
+      now: () => Date.now() + clockOffset,
+      timing: {
+        ...TIMING,
+        pollMs: 20,
+        quotaPollMs: 20,
+      },
+      checkAccountQuota: async (scope) => {
+        const nowSec = Math.floor((Date.now() + clockOffset) / 1000)
+        return exhausted && scope.accountRef === 'acct_agy3'
+          ? {
+              exhausted: true,
+              observedAt: nowSec,
+              resetsAt: nowSec + 3600,
+              detail: 'Account quota exhausted for agy/gemini.',
+              bucket: 'gemini',
+            }
+          : { exhausted: false }
+      },
+    })
+
+    const waiter = engine.nextEvent({ executionId: 'exe_acct_quota', timeoutMs: 5000 })
+    await launch(
+      engine,
+      outbox,
+      [process.execPath, '-e', 'setInterval(() => {}, 1000)'],
+      {
+        executionId: 'exe_acct_quota',
+        harness: 'agy',
+        model: 'gemini-4-neon',
+        accountRef: 'acct_agy3',
+      }
+    )
+
+    await until(() =>
+      engine.state.entries['exec:exe_acct_quota']?.phase === 'running'
+    )
+    clockOffset = 120_000
+    exhausted = true
+
+    const event = await waiter
+    await outbox.flush()
+
+    expect(event).toMatchObject({
+      executionId: 'exe_acct_quota',
+      runtimeStatus: 'exited',
+      endReason: 'usage-limit',
+      waitReason: 'quota-exhausted',
+    })
+    expect(ended()).toMatchObject({
+      runtimeStatus: 'exited',
+      endReason: 'usage-limit',
+      endClass: 'quota',
+    })
+  })
+
+  it('stops a running worker when a quota route suspension hits its account+bucket, sparing other accounts', async () => {
+    const { engine } = await createEngine({
+      timing: { ...TIMING, pollMs: 20 },
+    })
+
+    const victimWaiter = engine.nextEvent({
+      executionId: 'exe_victim',
+      timeoutMs: 5000,
+    })
+    await engine.launch({
+      executionId: 'exe_victim',
+      parentExecutionId: 'exe_parent',
+      command: [process.execPath, '-e', 'setInterval(() => {}, 1000)'],
+      env: {},
+      cwd,
+      harness: 'agy',
+      model: 'gemini-4-neon',
+      accountRef: 'acct_agy3',
+    })
+    await engine.launch({
+      executionId: 'exe_other',
+      parentExecutionId: 'exe_parent',
+      command: [process.execPath, '-e', 'setInterval(() => {}, 1000)'],
+      env: {},
+      cwd,
+      harness: 'agy',
+      model: 'gemini-4-neon',
+      accountRef: 'acct_agy2',
+    })
+    await engine.start()
+
+    await until(
+      () =>
+        engine.state.entries['exec:exe_victim']?.phase === 'running' &&
+        engine.state.entries['exec:exe_other']?.phase === 'running'
+    )
+
+    engine.recordRouteEvent({
+      scopeKey: 'agy|acct_agy3|*|gemini',
+      status: 'suspended',
+      reason: 'quota',
+      resetAt: Math.floor(Date.now() / 1000) + 3600,
+    })
+
+    const event = await victimWaiter
+    expect(event).toMatchObject({
+      executionId: 'exe_victim',
+      endReason: 'usage-limit',
+      waitReason: 'quota-exhausted',
+    })
+    expect(engine.state.entries['exec:exe_other']?.phase).toBe('running')
+    await engine.cancel('exe_other', 'cleanup')
+  })
+
+  it('stops a connected worker when the server session reports runtimeSummary.waiting.reason === quota', async () => {
+    let waitingQuota = false
+    const { engine, outbox } = await createEngine({
+      timing: { ...TIMING, pollMs: 20, sessionPollMs: 20, startupPollMs: 10 },
+      api: () =>
+        ({
+          async session() {
+            return {
+              id: 'exe_api_quota',
+              children: [],
+              currentTask: null,
+              note: null,
+              lastActivityAt: null,
+              processStatus: 'connected',
+              endedAt: null,
+              state: 'active',
+              runtimeSummary: waitingQuota
+                ? {
+                    source: 'stream',
+                    observerHealth: 'healthy',
+                    openTurnStartedAt: null,
+                    currentTool: null,
+                    filesTouched: { count: 0, recent: [] },
+                    tokens: null,
+                    lastActivityAt: null,
+                    waiting: {
+                      reason: 'quota',
+                      since: new Date().toISOString(),
+                      detail: 'Quota reached on server projection',
+                    },
+                    endClass: null,
+                  }
+                : undefined,
+            } as unknown as AgentSession
+          },
+          async reports() {
+            return []
+          },
+          async briefScope() {
+            return { scopePaths: [], forbiddenPaths: [] }
+          },
+        }) as unknown as DaemonApi,
+    })
+
+    const waiter = engine.nextEvent({
+      executionId: 'exe_api_quota',
+      timeoutMs: 5000,
+    })
+    await launch(
+      engine,
+      outbox,
+      [process.execPath, '-e', 'setInterval(() => {}, 1000)'],
+      {
+        executionId: 'exe_api_quota',
+        harness: 'agy',
+        model: 'gemini-4-neon',
+        accountRef: 'acct_agy3',
+      }
+    )
+
+    await until(
+      () => engine.state.entries['exec:exe_api_quota']?.phase === 'running'
+    )
+    waitingQuota = true
+
+    const event = await waiter
+    expect(event).toMatchObject({
+      executionId: 'exe_api_quota',
+      runtimeStatus: 'exited',
+      endReason: 'usage-limit',
+      waitReason: 'quota-exhausted',
+    })
+  })
+
+  it('catches account quota exhaustion even when local log activity happened after the quota observation', async () => {
+    let clockOffset = 0
+    let exhaustedAt: number | null = null
+    const { engine, outbox } = await createEngine({
+      now: () => Date.now() + clockOffset,
+      timing: {
+        ...TIMING,
+        pollMs: 20,
+        quotaPollMs: 20,
+      },
+      checkAccountQuota: async (scope) => {
+        if (exhaustedAt === null || scope.accountRef !== 'acct_agy3') {
+          return { exhausted: false }
+        }
+        return exhaustedAt >= scope.sinceSec
+          ? {
+              exhausted: true,
+              observedAt: exhaustedAt,
+              resetsAt: exhaustedAt + 3600,
+              detail: 'Account quota exhausted for agy/gemini.',
+              bucket: 'gemini',
+            }
+          : { exhausted: false }
+      },
+    })
+
+    const waiter = engine.nextEvent({
+      executionId: 'exe_tool_then_stall',
+      timeoutMs: 5000,
+    })
+    await launch(
+      engine,
+      outbox,
+      [
+        process.execPath,
+        '-e',
+        'setTimeout(() => console.log("local tool done"), 60); setInterval(() => {}, 1000);',
+      ],
+      {
+        executionId: 'exe_tool_then_stall',
+        harness: 'agy',
+        model: 'gemini-4-neon',
+        accountRef: 'acct_agy3',
+      }
+    )
+
+    await until(
+      () =>
+        engine.state.entries['exec:exe_tool_then_stall']?.phase === 'running'
+    )
+    const spawnedSec = Math.floor(
+      (engine.state.entries['exec:exe_tool_then_stall']!.spawnedAt ??
+        Date.now()) / 1000
+    )
+    // Advance clock so the local log line lands at spawnedSec + 10, while quota
+    // exhaustion was observed earlier at spawnedSec + 2.
+    clockOffset = 10_000
+    await pause(120)
+    exhaustedAt = spawnedSec + 2
+
+    const event = await waiter
+    expect(event).toMatchObject({
+      executionId: 'exe_tool_then_stall',
+      runtimeStatus: 'exited',
+      endReason: 'usage-limit',
+      waitReason: 'quota-exhausted',
+    })
+  })
+
+  it('reconciles a server-connected managed session on this machine whose PID is gone as lost / process-gone', async () => {
+    const { engine, outbox } = await createEngine({
+      api: () =>
+        ({
+          async session() {
+            return null
+          },
+          async reports() {
+            return []
+          },
+          async briefScope() {
+            return null
+          },
+          async liveSessions() {
+            return [
+              {
+                id: 'exe_connected_dead_pid',
+                parentId: 'exe_parent',
+                briefId: null,
+                nativeRef: null,
+                state: 'active',
+                endedAt: null,
+                processStatus: 'connected',
+                processAuthority: 'projects',
+                startedAt: new Date(Date.now() - 120_000).toISOString(),
+                runtime: {
+                  provider: '876-daemon',
+                  authority: 'projects',
+                  accessMode: 'trusted',
+                  machineId: 'machine_test',
+                  pid: 999_998,
+                  metadata: { pidStartTime: '12345' },
+                },
+              } as unknown as AgentSession,
+            ]
+          },
+        }) as unknown as DaemonApi,
+    })
+
+    const waiter = engine.nextEvent({
+      executionId: 'exe_connected_dead_pid',
+      timeoutMs: 5000,
+    })
+    await engine.start()
+
+    const event = await waiter
+    await outbox.flush()
+    expect(event).toMatchObject({
+      executionId: 'exe_connected_dead_pid',
+      runtimeStatus: 'lost',
+      endReason: 'lost',
+      waitReason: 'process-gone',
+    })
+    expect(ended()).toMatchObject({
+      runtimeStatus: 'lost',
+      endReason: 'lost',
+    })
+  })
+})
