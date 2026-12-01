@@ -1,23 +1,36 @@
 import { canAccess } from '@/lib/auth/access-context'
 import { Suspense } from 'react'
 import { notFound } from 'next/navigation'
+import {
+  ISSUE_PRIORITIES,
+  type IssuePriority,
+  type ListIssuesQuery,
+} from '@876/projects/contracts'
+
 import { IssuesData } from '@/features/projects/components/issues-data'
+import {
+  IssuesGridControlsProvider,
+  IssuesViewLayout,
+} from '@/features/projects/components/issues-grid-controls'
 import {
   requireAppAccess,
   requireProjectsContext,
 } from '@/lib/auth/require-projects-context'
 import { projects } from '@/lib/clients/projects'
 import { Callout } from '@/design-system/data/callout'
-import { Card, CardContent } from '@/design-system/data/card'
 import {
   DataTableSkeleton,
   type DataTableSkeletonColumn,
 } from '@/design-system/data/data-table-skeleton'
+import { ListViewPreferenceProvider } from '@/design-system/data/list-view-switcher'
 import { Page } from '@/design-system/layout/page'
 import { ProjectTabs } from '../_components/project-tabs.js'
-import { buildSaveableIssueFilter } from '@/features/projects/saved-views/work-filter'
+import {
+  buildProjectIssueViewSections,
+  buildSaveableIssueFilter,
+} from '@/features/projects/saved-views/work-filter'
 import { ProjectWorkTabs } from '@/features/projects/saved-views/project-work-tabs'
-import type { ListIssuesQuery } from '@876/projects/contracts'
+import { SavedViewsRail } from '@/features/projects/saved-views/saved-views-rail'
 
 const PROJECT_ISSUE_SKELETON_COLUMNS: DataTableSkeletonColumn[] = [
   { label: 'Identifier' },
@@ -84,12 +97,20 @@ export default async function ProjectIssuesPage({
   const savedViews = viewsResult.data?.data ?? []
   const currentView = search.view ?? 'all'
   const selectedTeamId = search.team || undefined
+  const selectedPriority: IssuePriority | undefined =
+    search.priority &&
+    ISSUE_PRIORITIES.includes(
+      search.priority as (typeof ISSUE_PRIORITIES)[number]
+    )
+      ? (search.priority as IssuePriority)
+      : undefined
 
   const baseQuery: ListIssuesQuery = {
     project: projectResult.data.id,
     limit: 25,
     startingAfter: search.cursor,
     ...(selectedTeamId ? { teamId: selectedTeamId } : {}),
+    ...(selectedPriority ? { priority: selectedPriority } : {}),
   }
 
   const query: ListIssuesQuery = { ...baseQuery }
@@ -150,54 +171,76 @@ export default async function ProjectIssuesPage({
   if (currentView && currentView !== 'all')
     pagingParams.set('view', currentView)
   if (selectedTeamId) pagingParams.set('team', selectedTeamId)
+  if (selectedPriority) pagingParams.set('priority', selectedPriority)
   const paginationHref = `/projects/${encodeURIComponent(
     projectResult.data.id
   )}/issues${pagingParams.size ? `?${pagingParams}` : ''}`
   const canCreate = canAccess(access, 'issues.create')
+  const viewSections = buildProjectIssueViewSections(
+    projectResult.data.id,
+    savedViews,
+    { teamId: selectedTeamId, priority: selectedPriority }
+  )
 
   return (
     <Page>
       <ProjectTabs projectId={projectResult.data.id} />
 
       <div className="mt-4">
-        <ProjectWorkTabs
-          title={`${projectResult.data.name} issues`}
-          projectId={projectResult.data.id}
-          currentView={currentView}
-          savedViews={savedViews}
-          participatingTeams={participatingTeams}
-          selectedTeamId={selectedTeamId}
-          currentFilters={buildSaveableIssueFilter({
-            filter: query.filter,
-            assignee: query.assignee,
-            team: query.teamId,
-          })}
-          canEdit={canCreate}
-          newIssueHref={
-            canCreate
-              ? `/issues/new?project=${encodeURIComponent(projectResult.data.id)}`
-              : undefined
-          }
-        />
+        <ListViewPreferenceProvider
+          resource="project-issues.layout"
+          options={['list', 'grid']}
+          defaultView="list"
+        >
+          <IssuesGridControlsProvider>
+            <ProjectWorkTabs
+              title={`${projectResult.data.name} issues`}
+              projectId={projectResult.data.id}
+              currentView={currentView}
+              savedViews={savedViews}
+              participatingTeams={participatingTeams}
+              selectedTeamId={selectedTeamId}
+              selectedPriority={selectedPriority}
+              currentFilters={buildSaveableIssueFilter({
+                filter: query.filter,
+                assignee: query.assignee,
+                team: query.teamId,
+                priority: query.priority,
+              })}
+              canEdit={canCreate}
+              newIssueHref={
+                canCreate
+                  ? `/issues/new?project=${encodeURIComponent(projectResult.data.id)}`
+                  : undefined
+              }
+            />
 
-        <Card className="py-2">
-          <CardContent className="px-0">
-            <Suspense
-              fallback={
-                <DataTableSkeleton
-                  columns={PROJECT_ISSUE_SKELETON_COLUMNS}
-                  card={false}
+            <IssuesViewLayout
+              savedViewsRail={
+                <SavedViewsRail
+                  sections={viewSections}
+                  activeValue={currentView}
+                  label="Project issue views"
                 />
               }
             >
-              <IssuesData
-                query={query}
-                groupBy="none"
-                paginationHref={paginationHref}
-              />
-            </Suspense>
-          </CardContent>
-        </Card>
+              <Suspense
+                fallback={
+                  <DataTableSkeleton
+                    columns={PROJECT_ISSUE_SKELETON_COLUMNS}
+                    card={false}
+                  />
+                }
+              >
+                <IssuesData
+                  query={query}
+                  groupBy="none"
+                  paginationHref={paginationHref}
+                />
+              </Suspense>
+            </IssuesViewLayout>
+          </IssuesGridControlsProvider>
+        </ListViewPreferenceProvider>
       </div>
     </Page>
   )

@@ -2,24 +2,53 @@
 
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
-import type { SavedView } from '@876/projects/contracts'
-import { createIssueFilter, type IssueFilter } from '@876/projects/contracts'
-import { CheckCircleIcon } from '@/components/ui/icons'
+import {
+  ISSUE_DISPLAY_GROUP_LABELS,
+  ISSUE_DISPLAY_PROPERTIES,
+  ISSUE_DISPLAY_PROPERTIES_LABELS,
+  createIssueFilter,
+  type IssueFilter,
+  type IssuePriority,
+  type SavedView,
+} from '@876/projects/contracts'
+
+import { cn } from '@/lib/utils'
+import {
+  CheckCircleIcon,
+  CheckIcon,
+  ChevronsUpDown,
+  EyeOff,
+  RectangleGroup,
+} from '@/components/ui/icons'
 import {
   ActiveFilterChips,
   FilterField,
   ListFilterMenu,
+  ListMenuButton,
   type ActiveFilterChip,
 } from '@/components/patterns/list-filter-menu'
-import { ResourceToolbar } from '@/design-system/data/resource-toolbar'
 import {
-  ViewHeading,
-  type ViewHeadingSection,
-} from '@/design-system/data/view-heading'
+  ListViewSwitcher,
+  useListViewPreferenceContext,
+} from '@/design-system/data/list-view-switcher'
+import { ResourceToolbar } from '@/design-system/data/resource-toolbar'
+import { ViewHeading } from '@/design-system/data/view-heading'
+import { Checkbox } from '@/design-system/forms/checkbox'
 import { Input } from '@/design-system/forms/input'
 import { NativeSelect } from '@/design-system/forms/native-select'
 import type { DropdownAction } from '@/design-system/layout/floating-actions'
 import { Button } from '@/design-system/primitives/button'
+import {
+  GROUP_OPTIONS,
+  PRIORITY_LABELS,
+} from '@/features/projects/components/issue-filter-bar'
+import { useIssuesGridControls } from '@/features/projects/components/issues-grid-controls'
+import { ISSUES_GRID_SORT_OPTIONS } from '@/features/projects/components/issues-grid-model'
+
+import {
+  buildProjectIssuesHref,
+  buildProjectIssueViewSections,
+} from './work-filter'
 
 export type ParticipatingTeam = {
   teamId: string
@@ -34,18 +63,15 @@ export type ProjectWorkTabsProps = {
   savedViews: SavedView[]
   participatingTeams: ParticipatingTeam[]
   selectedTeamId?: string
+  selectedPriority?: IssuePriority
   currentFilters?: IssueFilter
   canEdit: boolean
   newIssueHref?: string
 }
 
-const SYSTEM_VIEWS = [
-  { id: 'all', label: 'All' },
-  { id: 'mine', label: 'My work' },
-  { id: 'blocked', label: 'Blocked' },
-  { id: 'agent-active', label: 'Agent active' },
-  { id: 'needs-verification', label: 'Needs verification' },
-] as const
+const PROJECT_GROUP_OPTIONS = GROUP_OPTIONS.filter(
+  (option) => option.value !== 'project'
+)
 
 export function ProjectWorkTabs({
   title = 'Issues',
@@ -54,11 +80,15 @@ export function ProjectWorkTabs({
   savedViews,
   participatingTeams,
   selectedTeamId,
+  selectedPriority,
   currentFilters,
   canEdit,
   newIssueHref,
 }: ProjectWorkTabsProps) {
   const router = useRouter()
+  const viewContext = useListViewPreferenceContext()
+  const gridControls = useIssuesGridControls()
+  const isGridView = viewContext?.view === 'grid' && gridControls !== null
 
   const [isCreating, setIsCreating] = useState(false)
   const [newViewName, setNewViewName] = useState('')
@@ -72,17 +102,20 @@ export function ProjectWorkTabs({
 
   const basePath = `/projects/${encodeURIComponent(projectId)}/issues`
 
-  function buildHref(viewId: string, teamId?: string) {
-    const params = new URLSearchParams()
-    if (viewId && viewId !== 'all') {
-      params.set('view', viewId)
-    }
-    const team = teamId !== undefined ? teamId : selectedTeamId
-    if (team) {
-      params.set('team', team)
-    }
-    const qs = params.toString()
-    return `${basePath}${qs ? `?${qs}` : ''}`
+  function buildHref(
+    viewId: string,
+    overrides?: { teamId?: string; priority?: string }
+  ) {
+    const teamId =
+      overrides && 'teamId' in overrides ? overrides.teamId : selectedTeamId
+    const priority =
+      overrides && 'priority' in overrides
+        ? overrides.priority
+        : selectedPriority
+    return buildProjectIssuesHref(projectId, viewId, {
+      teamId: teamId || undefined,
+      priority: priority || undefined,
+    })
   }
 
   async function handleCreate(e: React.FormEvent) {
@@ -204,28 +237,10 @@ export function ProjectWorkTabs({
     }
   }
 
-  const sections: ViewHeadingSection[] = [
-    {
-      label: 'DEFAULT VIEWS',
-      views: SYSTEM_VIEWS.map((tab) => ({
-        value: tab.id,
-        label: tab.label,
-        href: buildHref(tab.id),
-      })),
-    },
-    ...(savedViews.length > 0
-      ? [
-          {
-            label: 'SAVED VIEWS',
-            views: savedViews.map((view) => ({
-              value: view.id,
-              label: view.name,
-              href: buildHref(view.id),
-            })),
-          },
-        ]
-      : []),
-  ]
+  const sections = buildProjectIssueViewSections(projectId, savedViews, {
+    teamId: selectedTeamId,
+    priority: selectedPriority,
+  })
 
   const activeSavedIndex = savedViews.findIndex((v) => v.id === currentView)
   const activeSavedView =
@@ -282,48 +297,281 @@ export function ProjectWorkTabs({
     ? participatingTeams.find((team) => team.teamId === selectedTeamId)
     : undefined
 
-  const chips: ActiveFilterChip[] = selectedTeam
-    ? [
-        {
-          id: 'team',
-          field: 'Team',
-          value: `${selectedTeam.name} (${selectedTeam.key})`,
-          onRemove: () => router.push(buildHref(currentView, '')),
-          removeLabel: 'Remove team filter',
-        },
-      ]
-    : []
+  const chips: ActiveFilterChip[] = []
+  if (selectedTeam) {
+    chips.push({
+      id: 'team',
+      field: 'Team',
+      value: `${selectedTeam.name} (${selectedTeam.key})`,
+      onRemove: () => router.push(buildHref(currentView, { teamId: '' })),
+      removeLabel: 'Remove team filter',
+    })
+  }
+  if (selectedPriority) {
+    chips.push({
+      id: 'priority',
+      field: 'Priority',
+      value: PRIORITY_LABELS[selectedPriority] ?? selectedPriority,
+      onRemove: () => router.push(buildHref(currentView, { priority: '' })),
+      removeLabel: 'Remove priority filter',
+    })
+  }
+  if (isGridView && gridControls.groupBy !== 'none') {
+    chips.push({
+      id: 'group',
+      field: 'Group',
+      value:
+        ISSUE_DISPLAY_GROUP_LABELS[gridControls.groupBy] ??
+        gridControls.groupBy,
+      onRemove: () => gridControls.setGroupBy('none'),
+      removeLabel: 'Remove group filter',
+    })
+  }
 
-  const filterControl =
-    participatingTeams.length > 0 ? (
-      <ListFilterMenu
-        label="Filter"
-        activeCount={chips.length}
-        onClear={
-          chips.length > 0
-            ? () => router.push(buildHref(currentView, ''))
-            : undefined
-        }
-      >
-        <FilterField label="Team" htmlFor="project-issues-team-filter">
-          <NativeSelect
-            id="project-issues-team-filter"
-            aria-label="Team"
-            value={selectedTeamId ?? ''}
-            onChange={(e) =>
-              router.push(buildHref(currentView, e.target.value))
+  const urlFilterCount =
+    (selectedTeam ? 1 : 0) + (selectedPriority ? 1 : 0)
+
+  const clearAllFilters = () => {
+    if (isGridView && gridControls.groupBy !== 'none') {
+      gridControls.setGroupBy('none')
+    }
+    if (urlFilterCount > 0) {
+      router.push(buildHref(currentView, { teamId: '', priority: '' }))
+    }
+  }
+
+  const showFilterMenu = participatingTeams.length > 0 || isGridView || Boolean(selectedPriority)
+  const hiddenPropertyCount = gridControls
+    ? ISSUE_DISPLAY_PROPERTIES.length - gridControls.properties.length
+    : 0
+  const currentSortLabel =
+    ISSUES_GRID_SORT_OPTIONS.find(
+      (option) => option.value === gridControls?.sortKey
+    )?.label ?? 'Sort'
+
+  const controls =
+    viewContext || showFilterMenu ? (
+      <>
+        {viewContext ? (
+          <ListViewSwitcher
+            value={viewContext.view}
+            options={viewContext.options}
+            onValueChange={viewContext.setView}
+            disabled={viewContext.pending}
+          />
+        ) : null}
+
+        {isGridView ? (
+          <ListMenuButton
+            label="Hide fields"
+            count={hiddenPropertyCount}
+            icon={
+              <EyeOff
+                aria-hidden="true"
+                className="text-fg-muted size-3.5 shrink-0"
+              />
             }
-            className="w-full"
+            contentClassName="w-60"
           >
-            <option value="">All teams</option>
-            {participatingTeams.map((team) => (
-              <option key={team.teamId} value={team.teamId}>
-                {team.name} ({team.key})
-              </option>
-            ))}
-          </NativeSelect>
-        </FilterField>
-      </ListFilterMenu>
+            <div className="flex flex-col gap-2">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-fg-muted text-caption font-medium">
+                  Visible columns
+                </span>
+                {hiddenPropertyCount > 0 ? (
+                  <button
+                    type="button"
+                    onClick={gridControls.showAllProperties}
+                    className="text-fg-muted hover:text-fg text-caption cursor-pointer font-medium underline-offset-4 hover:underline"
+                  >
+                    Show all
+                  </button>
+                ) : null}
+              </div>
+              <div className="flex flex-col gap-1.5">
+                {ISSUE_DISPLAY_PROPERTIES.map((property) => {
+                  const checked = gridControls.properties.includes(property)
+                  return (
+                    <label
+                      key={property}
+                      className="text-fg text-small hover:bg-hover rounded-control flex cursor-pointer items-center gap-2.5 px-1.5 py-1 transition-colors"
+                    >
+                      <Checkbox
+                        checked={checked}
+                        onCheckedChange={() =>
+                          gridControls.toggleProperty(property)
+                        }
+                      />
+                      <span>{ISSUE_DISPLAY_PROPERTIES_LABELS[property]}</span>
+                    </label>
+                  )
+                })}
+              </div>
+            </div>
+          </ListMenuButton>
+        ) : null}
+
+        {showFilterMenu ? (
+          <ListFilterMenu
+            label="Filter"
+            activeCount={urlFilterCount}
+            onClear={
+              urlFilterCount > 0
+                ? () =>
+                    router.push(
+                      buildHref(currentView, { teamId: '', priority: '' })
+                    )
+                : undefined
+            }
+          >
+            {participatingTeams.length > 0 ? (
+              <FilterField label="Team" htmlFor="project-issues-team-filter">
+                <NativeSelect
+                  id="project-issues-team-filter"
+                  aria-label="Team"
+                  value={selectedTeamId ?? ''}
+                  onChange={(e) =>
+                    router.push(buildHref(currentView, { teamId: e.target.value }))
+                  }
+                  className="w-full"
+                >
+                  <option value="">All teams</option>
+                  {participatingTeams.map((team) => (
+                    <option key={team.teamId} value={team.teamId}>
+                      {team.name} ({team.key})
+                    </option>
+                  ))}
+                </NativeSelect>
+              </FilterField>
+            ) : null}
+            <FilterField
+              label="Priority"
+              htmlFor="project-issues-priority-filter"
+            >
+              <NativeSelect
+                id="project-issues-priority-filter"
+                aria-label="Priority"
+                value={selectedPriority ?? ''}
+                onChange={(e) =>
+                  router.push(
+                    buildHref(currentView, { priority: e.target.value })
+                  )
+                }
+                className="w-full"
+              >
+                <option value="">All priorities</option>
+                <option value="urgent">Urgent</option>
+                <option value="high">High</option>
+                <option value="medium">Medium</option>
+                <option value="low">Low</option>
+                <option value="none">None</option>
+              </NativeSelect>
+            </FilterField>
+          </ListFilterMenu>
+        ) : null}
+
+        {isGridView ? (
+          <>
+            <ListMenuButton
+              label={
+                gridControls.groupBy === 'none'
+                  ? 'Group'
+                  : `Group: ${ISSUE_DISPLAY_GROUP_LABELS[gridControls.groupBy]}`
+              }
+              ariaLabel="Group issues"
+              icon={
+                <RectangleGroup
+                  aria-hidden="true"
+                  className="text-fg-muted size-3.5 shrink-0"
+                />
+              }
+              contentClassName="w-56"
+            >
+              <div
+                role="radiogroup"
+                aria-label="Group issues by"
+                className="flex flex-col gap-1"
+              >
+                {PROJECT_GROUP_OPTIONS.map((option) => {
+                  const active = gridControls.groupBy === option.value
+                  return (
+                    <button
+                      key={option.value}
+                      type="button"
+                      role="radio"
+                      aria-checked={active}
+                      onClick={() => gridControls.setGroupBy(option.value)}
+                      className={cn(
+                        'text-small rounded-control flex cursor-pointer items-center justify-between px-2.5 py-1.5 text-left transition-colors outline-none focus-visible:ring-2 focus-visible:ring-(--console-focus)',
+                        active
+                          ? 'bg-accent-soft text-fg font-medium'
+                          : 'text-fg hover:bg-hover'
+                      )}
+                    >
+                      <span>{option.label}</span>
+                      {active ? (
+                        <CheckIcon
+                          aria-hidden="true"
+                          className="text-accent-fg size-3.5 shrink-0"
+                        />
+                      ) : null}
+                    </button>
+                  )
+                })}
+              </div>
+            </ListMenuButton>
+
+            <ListMenuButton
+              label={
+                gridControls.sortKey === 'updated-desc'
+                  ? 'Sort'
+                  : currentSortLabel
+              }
+              ariaLabel="Sort issues"
+              icon={
+                <ChevronsUpDown
+                  aria-hidden="true"
+                  className="text-fg-muted size-3.5 shrink-0"
+                />
+              }
+              contentClassName="w-60"
+            >
+              <div
+                role="radiogroup"
+                aria-label="Sort issues by"
+                className="flex flex-col gap-1"
+              >
+                {ISSUES_GRID_SORT_OPTIONS.map((option) => {
+                  const active = gridControls.sortKey === option.value
+                  return (
+                    <button
+                      key={option.value}
+                      type="button"
+                      role="radio"
+                      aria-checked={active}
+                      onClick={() => gridControls.setSortKey(option.value)}
+                      className={cn(
+                        'text-small rounded-control flex cursor-pointer items-center justify-between px-2.5 py-1.5 text-left transition-colors outline-none focus-visible:ring-2 focus-visible:ring-(--console-focus)',
+                        active
+                          ? 'bg-accent-soft text-fg font-medium'
+                          : 'text-fg hover:bg-hover'
+                      )}
+                    >
+                      <span>{option.label}</span>
+                      {active ? (
+                        <CheckIcon
+                          aria-hidden="true"
+                          className="text-accent-fg size-3.5 shrink-0"
+                        />
+                      ) : null}
+                    </button>
+                  )
+                })}
+              </div>
+            </ListMenuButton>
+          </>
+        ) : null}
+      </>
     ) : undefined
 
   return (
@@ -339,16 +587,13 @@ export function ProjectWorkTabs({
             sections={sections}
           />
         }
-        controls={filterControl}
+        controls={controls}
         primaryLabel={newIssueHref ? 'New issue' : undefined}
         primaryHref={newIssueHref}
         dropdownActions={dropdownActions}
         filters={
           chips.length > 0 ? (
-            <ActiveFilterChips
-              chips={chips}
-              onClearAll={() => router.push(buildHref(currentView, ''))}
-            />
+            <ActiveFilterChips chips={chips} onClearAll={clearAllFilters} />
           ) : undefined
         }
       />

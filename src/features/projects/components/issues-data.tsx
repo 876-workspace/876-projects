@@ -14,11 +14,10 @@ import { loadWorkflowStateOptions } from '@/features/projects/workflow-state-opt
 import { loadMemberLabels } from '@/features/projects/member-labels'
 import { requireProjectsContext } from '@/lib/auth/require-projects-context'
 import { projects } from '@/lib/clients/projects'
-import { IssuesTable } from './issues-table.js'
+import { IssuesCollectionView } from './issues-grid-controls'
 import { DataTablePagination } from '@/design-system/data/data-table-pagination'
 import type { IssueGroupBy } from '@/types/issues'
 import { Callout } from '@/design-system/data/callout'
-import { SectionHeading } from '@/components/patterns/section'
 
 export async function IssuesData({
   query,
@@ -127,63 +126,40 @@ export async function IssuesData({
             {loadError.message}
           </Callout>
         ) : null}
-        {groupBy === 'none' || groups.length === 0 ? (
-          <>
-            <IssuesTable
-              issues={groupBy === 'none' ? rows : []}
-              issuesHref="/issues"
-              properties={ungroupedProperties}
-              userLabels={members.labels}
-              selectable={rows.length > 0}
-              actions={actions}
-              densityKey="issues"
-              constantNote={
-                singleFilteredStatus && rows.length >= 2
-                  ? `Every issue is ${singleFilteredStatus}.`
-                  : undefined
+        <IssuesCollectionView
+          rows={rows}
+          groups={groups}
+          groupBy={groupBy}
+          display={display}
+          ungroupedProperties={ungroupedProperties}
+          groupedProperties={groupedProperties}
+          userLabels={members.labels}
+          actions={actions}
+          constantNote={
+            singleFilteredStatus && rows.length >= 2
+              ? `Every issue is ${singleFilteredStatus}.`
+              : undefined
+          }
+          emptyTitle={filtered ? 'No matching issues' : 'No issues yet'}
+          emptyDescription={
+            filtered
+              ? 'Try adjusting the filters.'
+              : 'Create an issue to track a problem, request, or investigation.'
+          }
+          pagination={
+            <DataTablePagination
+              countLabel={
+                groupBy === 'none' || groups.length > 0
+                  ? countLabel
+                  : '0 issues in this view'
               }
-              emptyTitle={filtered ? 'No matching issues' : 'No issues yet'}
-              emptyDescription={
-                filtered
-                  ? 'Try adjusting the filters.'
-                  : 'Create an issue to track a problem, request, or investigation.'
-              }
+              previousHref={previousHref}
+              nextHref={nextHref}
+              previousLabel="First page"
+              nextLabel="Next page"
             />
-          </>
-        ) : (
-          <div className="flex flex-col gap-5">
-            {groups.map((group) => (
-              <section key={group.key} aria-label={group.label}>
-                <SectionHeading
-                  title={group.label}
-                  detail={`${group.issues.length} ${group.issues.length === 1 ? 'issue' : 'issues'}`}
-                />
-                <IssuesTable
-                  issues={group.issues}
-                  issuesHref="/issues"
-                  properties={groupedProperties}
-                  userLabels={members.labels}
-                  selectable
-                  actions={actions}
-                  densityKey="issues"
-                />
-              </section>
-            ))}
-          </div>
-        )}
-        <div className="pt-3">
-          <DataTablePagination
-            countLabel={
-              groupBy === 'none' || groups.length > 0
-                ? countLabel
-                : '0 issues in this view'
-            }
-            previousHref={previousHref}
-            nextHref={nextHref}
-            previousLabel="First page"
-            nextLabel="Next page"
-          />
-        </div>
+          }
+        />
         <IssueSelectionBar>
           <IssueBulkActions
             issues={rows}

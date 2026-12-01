@@ -10,8 +10,10 @@ import {
 } from '@tanstack/react-table/legacy'
 import {
   flexRender,
+  type OnChangeFn,
   type RowSelectionState,
   type SortingState,
+  type VisibilityState,
   type RowData,
 } from '@tanstack/react-table'
 
@@ -30,11 +32,29 @@ import { useViewPreference } from './use-view-preference'
 import {
   Table,
   TableBody,
+  TableCaption,
   TableCell,
+  TableFooter,
   TableHead,
   TableHeader,
   TableRow,
 } from './table'
+
+export type DataTableColumnMeta = {
+  mobile?: DataTableMobileRole
+  align?: 'left' | 'right'
+  headerClassName?: string
+  cellClassName?: string
+  footerClassName?: string
+}
+
+export type DataTableGroup<TData> = {
+  key: string
+  label: string
+  count?: number
+  badge?: React.ReactNode
+  rows: readonly TData[]
+}
 
 interface DataTableProps<TData extends RowData> {
   columns: LegacyColumnDef<TData, unknown>[]
@@ -44,6 +64,49 @@ interface DataTableProps<TData extends RowData> {
   className?: string
   rowClassName?: string | ((row: TData) => string)
   layout?: 'table' | 'grid'
+  /**
+   * `'default'` is Console's hairline table with lifted hover tiles.
+   * `'grid'` is the dense spreadsheet grid (f05.png): sticky header, cell
+   * grid hairlines, numbered rows, inline group headers, and summary footer,
+   * falling back to Console's phone list below `md`.
+   */
+  variant?: 'default' | 'grid'
+  /** Prepend a 1-based row number gutter (`#`) on desktop. */
+  numberedRows?: boolean
+  /** Starting 1-based offset for row numbers (defaults to 0, first row = 1). */
+  rowNumberOffset?: number
+  /** Pin the table header while scrolling inside the container. */
+  stickyHeader?: boolean
+  /** Render the column summary footer row (`<tfoot>`). */
+  showFooter?: boolean
+  /** Leading summary text in the footer (e.g. "21 runs (loaded page)"). */
+  footerSummary?: React.ReactNode
+  /** Optional summary metrics shown under Console's phone list when `showFooter` is set. */
+  phoneFooterMetrics?: React.ReactNode
+  /** Optional grouped sections rendered inline within one desktop grid table and phone list. */
+  groups?: readonly DataTableGroup<TData>[]
+  /** Controlled column visibility state. */
+  columnVisibility?: VisibilityState
+  onColumnVisibilityChange?: OnChangeFn<VisibilityState>
+  /** Controlled sorting state. */
+  sorting?: SortingState
+  onSortingChange?: OnChangeFn<SortingState>
+  manualSorting?: boolean
+  /** Controlled row selection state and stable row ID accessor. */
+  rowSelection?: RowSelectionState
+  onRowSelectionStateChange?: OnChangeFn<RowSelectionState>
+  getRowId?: (originalRow: TData, index: number) => string
+  /** Optional screen-reader caption for the table. */
+  caption?: string
+  /** Scroll wrapper class override for `variant="grid"`. */
+  scrollContainerClassName?: string
+  /** Optional per-row context menu, focus, and extra attributes. */
+  onRowContextMenu?: (row: TData, event: React.MouseEvent<HTMLElement>) => void
+  onRowFocus?: (row: TData) => void
+  getRowProps?: (
+    row: TData
+  ) => React.HTMLAttributes<HTMLTableRowElement> &
+    Record<`data-${string}`, string | undefined>
   /**
    * Toolbar content. Inside a `card` it sits on the title row, to the right of
    * `title`; without one it renders above the table, as before.
@@ -97,12 +160,18 @@ function mobileRoleOf(
   column: { id: string; columnDef: { meta?: unknown } },
   isFirst: boolean
 ): DataTableMobileRole {
-  const declared = (column.columnDef.meta as { mobile?: DataTableMobileRole })
+  const declared = (column.columnDef.meta as DataTableColumnMeta | undefined)
     ?.mobile
   if (declared) return declared
-  if (column.id === 'select') return 'hidden'
+  if (column.id === 'select' || column.id === 'rowNumber') return 'hidden'
   if (column.id === 'status' || column.id === 'actions') return 'trailing'
   return isFirst ? 'primary' : 'meta'
+}
+
+function columnMetaOf(column: {
+  columnDef: { meta?: unknown }
+}): DataTableColumnMeta | undefined {
+  return column.columnDef.meta as DataTableColumnMeta | undefined
 }
 
 /** A meta cell with nothing to say: an empty accessor value or a dash. */
@@ -199,6 +268,27 @@ function DataTable<TData extends RowData>({
   className,
   rowClassName,
   layout = 'table',
+  variant = 'default',
+  numberedRows = false,
+  rowNumberOffset = 0,
+  stickyHeader,
+  showFooter = false,
+  footerSummary,
+  phoneFooterMetrics,
+  groups,
+  columnVisibility: controlledColumnVisibility,
+  onColumnVisibilityChange,
+  sorting: controlledSorting,
+  onSortingChange,
+  manualSorting = false,
+  rowSelection: controlledRowSelection,
+  onRowSelectionStateChange,
+  getRowId,
+  caption,
+  scrollContainerClassName,
+  onRowContextMenu,
+  onRowFocus,
+  getRowProps,
   toolbar,
   enableRowSelection = false,
   onRowSelectionChange,
@@ -208,10 +298,16 @@ function DataTable<TData extends RowData>({
   density: densityProp = 'comfortable',
   densityPreference,
 }: DataTableProps<TData>) {
+  const isGridVariant = variant === 'grid'
+  const isStickyHeader = stickyHeader ?? isGridVariant
   const [storedDensity, setStoredDensity] = React.useState(() =>
     densityFromPreference(densityPreference?.initial)
   )
-  const density = densityPreference ? storedDensity : densityProp
+  const density = densityPreference
+    ? storedDensity
+    : isGridVariant
+      ? 'compact'
+      : densityProp
   const densitySwitch = densityPreference ? (
     <StoredDensitySwitch
       list={densityPreference.list}
@@ -227,8 +323,31 @@ function DataTable<TData extends RowData>({
       </>
     ) : null
 
-  const [sorting, setSorting] = React.useState<SortingState>([])
-  const [rowSelection, setRowSelection] = React.useState<RowSelectionState>({})
+  const [internalSorting, setInternalSorting] = React.useState<SortingState>([])
+  const [internalRowSelection, setInternalRowSelection] =
+    React.useState<RowSelectionState>({})
+  const [internalColumnVisibility, setInternalColumnVisibility] =
+    React.useState<VisibilityState>({})
+
+  const sorting = controlledSorting ?? internalSorting
+  const rowSelection = controlledRowSelection ?? internalRowSelection
+  const columnVisibility =
+    controlledColumnVisibility ?? internalColumnVisibility
+
+  const { effectiveData, groupKeyByRow } = React.useMemo(() => {
+    if (!groups) {
+      return { effectiveData: data, groupKeyByRow: null }
+    }
+    const flat: TData[] = []
+    const byRow = new Map<TData, string>()
+    for (const group of groups) {
+      for (const row of group.rows) {
+        flat.push(row)
+        byRow.set(row, group.key)
+      }
+    }
+    return { effectiveData: flat, groupKeyByRow: byRow }
+  }, [data, groups])
 
   const selectionColumn: LegacyColumnDef<TData, unknown> = React.useMemo(
     () =>
@@ -237,6 +356,11 @@ function DataTable<TData extends RowData>({
         enableSorting: false,
         enableHiding: false,
         size: 36,
+        meta: {
+          mobile: 'hidden',
+          headerClassName: 'w-9 px-2 text-center',
+          cellClassName: 'w-9 px-2 text-center',
+        } satisfies DataTableColumnMeta,
         header: ({ table }: { table: LegacyReactTable<TData> }) => {
           const allSelected = table.getIsAllPageRowsSelected()
           const someSelected = table.getIsSomePageRowsSelected()
@@ -273,39 +397,432 @@ function DataTable<TData extends RowData>({
     []
   )
 
-  const resolvedColumns = React.useMemo(
-    () => (enableRowSelection ? [selectionColumn, ...columns] : columns),
-    [enableRowSelection, selectionColumn, columns]
+  const rowNumberColumn: LegacyColumnDef<TData, unknown> = React.useMemo(
+    () =>
+      ({
+        id: 'rowNumber',
+        enableSorting: false,
+        enableHiding: false,
+        size: 42,
+        meta: {
+          mobile: 'hidden',
+          align: 'right',
+          headerClassName: 'w-10 px-2 text-right',
+          cellClassName: 'w-10 px-2 text-right text-caption text-fg-faint',
+        } satisfies DataTableColumnMeta,
+        header: () => (
+          <span aria-label="Row number" className="text-fg-faint font-mono">
+            #
+          </span>
+        ),
+        cell: ({ row }: { row: { id: string; index: number } }) => (
+          <span className="text-caption text-fg-faint font-mono tabular-nums">
+            {rowNumberOffset + row.index + 1}
+          </span>
+        ),
+      }) as unknown as LegacyColumnDef<TData, unknown>,
+    [rowNumberOffset]
   )
 
+  const resolvedColumns = React.useMemo(() => {
+    const leading: LegacyColumnDef<TData, unknown>[] = []
+    if (enableRowSelection) leading.push(selectionColumn)
+    if (numberedRows) leading.push(rowNumberColumn)
+    return leading.length > 0 ? [...leading, ...columns] : columns
+  }, [
+    enableRowSelection,
+    numberedRows,
+    selectionColumn,
+    rowNumberColumn,
+    columns,
+  ])
+
+  const handleSortingChange: OnChangeFn<SortingState> = (updater) => {
+    if (onSortingChange) {
+      onSortingChange(updater)
+      return
+    }
+    setInternalSorting(updater)
+  }
+
+  const handleColumnVisibilityChange: OnChangeFn<VisibilityState> = (
+    updater
+  ) => {
+    if (onColumnVisibilityChange) {
+      onColumnVisibilityChange(updater)
+      return
+    }
+    setInternalColumnVisibility(updater)
+  }
+
   const table = useLegacyTable<TData>({
-    data,
+    data: effectiveData,
     columns: resolvedColumns,
     state: {
       sorting,
       rowSelection,
+      columnVisibility,
     },
+    getRowId: getRowId
+      ? (row, index) => getRowId(row as TData, index)
+      : undefined,
     enableRowSelection,
-    onSortingChange: setSorting,
+    manualSorting,
+    onSortingChange: handleSortingChange,
+    onColumnVisibilityChange: handleColumnVisibilityChange,
     onRowSelectionChange: (
       updater:
-        RowSelectionState | ((old: RowSelectionState) => RowSelectionState)
+        | RowSelectionState
+        | ((old: RowSelectionState) => RowSelectionState)
     ) => {
       const next =
         typeof updater === 'function' ? updater(rowSelection) : updater
-      setRowSelection(next)
+      if (onRowSelectionStateChange) {
+        onRowSelectionStateChange(next)
+      } else {
+        setInternalRowSelection(next)
+      }
       if (onRowSelectionChange) {
-        const selectedRows = data.filter((_, idx) => next[idx])
+        const selectedRows = effectiveData.filter((row, idx) => {
+          const id = getRowId ? getRowId(row, idx) : String(idx)
+          return Boolean(next[id])
+        })
         onRowSelectionChange(selectedRows)
       }
     },
     getCoreRowModel: getCoreRowModel(),
-    getSortedRowModel: getSortedRowModel(),
+    ...(manualSorting ? {} : { getSortedRowModel: getSortedRowModel() }),
   })
+
+  const sortedRows = table.getRowModel().rows
+  const renderedSections = React.useMemo(() => {
+    if (!groups || !groupKeyByRow) return null
+    const bucketed = new Map<string, typeof sortedRows>()
+    for (const group of groups) bucketed.set(group.key, [])
+    for (const row of sortedRows) {
+      const key = groupKeyByRow.get(row.original as TData)
+      if (key !== undefined) bucketed.get(key)?.push(row)
+    }
+    return groups.map((group) => ({
+      ...group,
+      tableRows: bucketed.get(group.key) ?? [],
+    }))
+  }, [groups, groupKeyByRow, sortedRows])
+
+  // Keep continuous 1-based visual row numbers across flat and grouped views.
+  const visualRowNumbers = new Map<string, number>()
+  if (renderedSections) {
+    let cursor = rowNumberOffset
+    for (const section of renderedSections) {
+      for (const row of section.tableRows) {
+        cursor += 1
+        visualRowNumbers.set(row.id, cursor)
+      }
+    }
+  } else {
+    sortedRows.forEach((row, index) => {
+      visualRowNumbers.set(row.id, rowNumberOffset + index + 1)
+    })
+  }
+
+  const visibleLeafColCount = Math.max(1, table.getVisibleLeafColumns().length)
+  const hasVisibleRows = renderedSections
+    ? renderedSections.length > 0 &&
+      (renderedSections.some((section) => section.tableRows.length > 0) ||
+        !emptyState)
+    : sortedRows.length > 0
+
+  function renderDesktopRow(row: (typeof sortedRows)[number]) {
+    const extraProps = getRowProps ? getRowProps(row.original as TData) : undefined
+    const { className: extraRowClass, ...restRowProps } = extraProps ?? {}
+    return (
+      <TableRow
+        key={row.id}
+        data-state={row.getIsSelected() ? 'selected' : undefined}
+        className={cn(
+          isGridVariant &&
+            'bg-panel hover:bg-hover data-[state=selected]:bg-accent-soft transition-colors',
+          onRowClick && 'cursor-pointer',
+          typeof rowClassName === 'function'
+            ? rowClassName(row.original as TData)
+            : rowClassName,
+          extraRowClass
+        )}
+        onClick={
+          onRowClick ? () => onRowClick(row.original as TData) : undefined
+        }
+        onContextMenu={
+          onRowContextMenu
+            ? (event) => onRowContextMenu(row.original as TData, event)
+            : undefined
+        }
+        onFocus={
+          onRowFocus ? () => onRowFocus(row.original as TData) : undefined
+        }
+        {...restRowProps}
+      >
+        {row.getVisibleCells().map((cell) => {
+          const meta = columnMetaOf(cell.column)
+          return (
+            <TableCell
+              key={cell.id}
+              className={cn(
+                isGridVariant &&
+                  'border-divider text-small text-fg h-10 border-r border-b px-2.5 align-middle whitespace-nowrap last:border-r-0',
+                meta?.align === 'right' && 'text-right tabular-nums',
+                meta?.cellClassName
+              )}
+              style={
+                cell.column.columnDef.size !== undefined
+                  ? { width: cell.column.getSize() }
+                  : undefined
+              }
+            >
+              {cell.column.id === 'rowNumber' ? (
+                <span className="text-caption text-fg-faint font-mono tabular-nums">
+                  {visualRowNumbers.get(row.id) ??
+                    rowNumberOffset + row.index + 1}
+                </span>
+              ) : (
+                flexRender(cell.column.columnDef.cell, cell.getContext())
+              )}
+            </TableCell>
+          )
+        })}
+      </TableRow>
+    )
+  }
+
+  function renderPhoneRow(row: (typeof sortedRows)[number]) {
+    const cells = row.getVisibleCells()
+    const firstId = cells.find(
+      (c) => c.column.id !== 'select' && c.column.id !== 'rowNumber'
+    )?.column.id
+    const roleOf = (cell: (typeof cells)[number]) =>
+      mobileRoleOf(cell.column, cell.column.id === firstId)
+    const lead = cells.filter((c) => roleOf(c) === 'primary')
+    const meta = cells
+      .filter((c) => roleOf(c) === 'meta' && !isEmptyValue(c))
+      .slice(0, MAX_META_CANDIDATES)
+    const trailing = cells.filter((c) => roleOf(c) === 'trailing')
+
+    return (
+      <PhoneRow
+        key={row.id}
+        className={cn(
+          onRowClick && 'cursor-pointer',
+          typeof rowClassName === 'function'
+            ? rowClassName(row.original as TData)
+            : rowClassName
+        )}
+        data-state={row.getIsSelected() ? 'selected' : undefined}
+        data-clickable={onRowClick ? 'true' : undefined}
+        onClick={
+          onRowClick ? () => onRowClick(row.original as TData) : undefined
+        }
+        onContextMenu={
+          onRowContextMenu
+            ? (event) => onRowContextMenu(row.original as TData, event)
+            : undefined
+        }
+      >
+        <div className="ds-mrow-lead">
+          {lead.map((cell) => (
+            <React.Fragment key={cell.id}>
+              {flexRender(cell.column.columnDef.cell, cell.getContext())}
+            </React.Fragment>
+          ))}
+        </div>
+        {meta.length > 0 ? (
+          <div className="ds-mrow-meta">
+            {meta.map((cell) => (
+              <span key={cell.id}>
+                {flexRender(cell.column.columnDef.cell, cell.getContext())}
+              </span>
+            ))}
+          </div>
+        ) : null}
+        {trailing.length > 0 ? (
+          <div
+            className="ds-mrow-trailing"
+            onClick={(event) => event.stopPropagation()}
+          >
+            {trailing.map((cell) => (
+              <React.Fragment key={cell.id}>
+                {flexRender(cell.column.columnDef.cell, cell.getContext())}
+              </React.Fragment>
+            ))}
+          </div>
+        ) : null}
+        <ChevronRight aria-hidden="true" className="ds-mrow-chevron size-4" />
+      </PhoneRow>
+    )
+  }
+
+  function renderFooterRow() {
+    if (!showFooter) return null
+    const footerGroups = table.getFooterGroups()
+    const footerGroup = footerGroups[0]
+    if (!footerGroup) return null
+    const headers = footerGroup.headers
+
+    // Merge leading non-metric columns (`select`, `rowNumber`, and first data
+    // column when it defines no custom footer) so `footerSummary` renders flush-left
+    // without stretching narrow gutter columns (f05.png).
+    let summarySpan = 0
+    if (footerSummary) {
+      for (const header of headers) {
+        const hasCustomFooter =
+          !header.isPlaceholder && Boolean(header.column.columnDef.footer)
+        if (hasCustomFooter) break
+        summarySpan += 1
+        if (
+          header.column.id !== 'select' &&
+          header.column.id !== 'rowNumber'
+        ) {
+          break
+        }
+      }
+    }
+
+    return (
+      <TableFooter
+        data-slot="data-table-footer"
+        className={cn(
+          isGridVariant &&
+            'bg-panel sticky bottom-0 z-10 shadow-[0_-1px_0_0_var(--console-border)]'
+        )}
+      >
+        <TableRow>
+          {summarySpan > 0 ? (
+            <TableCell
+              colSpan={summarySpan}
+              data-slot="data-table-footer-summary"
+              className={cn(
+                'text-caption text-fg-muted h-9 px-2.5 font-medium whitespace-nowrap tabular-nums',
+                isGridVariant && 'border-line bg-panel border-t border-r'
+              )}
+            >
+              {footerSummary}
+            </TableCell>
+          ) : null}
+          {headers.slice(summarySpan).map((header) => {
+            const meta = columnMetaOf(header.column)
+            const content =
+              header.isPlaceholder || !header.column.columnDef.footer
+                ? null
+                : flexRender(
+                    header.column.columnDef.footer,
+                    header.getContext()
+                  )
+            return (
+              <TableCell
+                key={header.id}
+                className={cn(
+                  'text-caption text-fg-muted h-9 px-2.5 font-medium whitespace-nowrap tabular-nums',
+                  isGridVariant &&
+                    'border-line bg-panel border-t border-r last:border-r-0',
+                  meta?.align === 'right' && 'text-right',
+                  meta?.footerClassName
+                )}
+              >
+                {content}
+              </TableCell>
+            )
+          })}
+        </TableRow>
+      </TableFooter>
+    )
+  }
+
+  const desktopTableContent = (
+    <>
+      {caption ? <TableCaption className="sr-only">{caption}</TableCaption> : null}
+      <TableHeader
+        className={cn(
+          isStickyHeader &&
+            'bg-panel sticky top-0 z-10 shadow-[0_1px_0_0_var(--console-border)]'
+        )}
+      >
+        {table.getHeaderGroups().map((headerGroup) => (
+          <TableRow key={headerGroup.id}>
+            {headerGroup.headers.map((header) => {
+              const canSort = header.column.getCanSort()
+              const meta = columnMetaOf(header.column)
+              return (
+                <TableHead
+                  key={header.id}
+                  className={cn(
+                    canSort && 'cursor-pointer select-none',
+                    isGridVariant &&
+                      'border-line bg-panel text-caption text-fg-muted h-9 border-r border-b px-2.5 font-medium whitespace-nowrap last:border-r-0',
+                    meta?.align === 'right' && 'text-right',
+                    meta?.headerClassName
+                  )}
+                  style={
+                    header.column.columnDef.size !== undefined
+                      ? { width: header.column.getSize() }
+                      : undefined
+                  }
+                  onClick={
+                    canSort
+                      ? header.column.getToggleSortingHandler()
+                      : undefined
+                  }
+                >
+                  {header.isPlaceholder
+                    ? null
+                    : flexRender(
+                        header.column.columnDef.header,
+                        header.getContext()
+                      )}
+                </TableHead>
+              )
+            })}
+          </TableRow>
+        ))}
+      </TableHeader>
+      <TableBody>
+        {!hasVisibleRows && emptyState ? (
+          <TableRow>
+            <TableCell colSpan={visibleLeafColCount} className="py-8">
+              {emptyState}
+            </TableCell>
+          </TableRow>
+        ) : renderedSections ? (
+          renderedSections.map((section) => (
+            <React.Fragment key={section.key}>
+              <TableRow
+                data-slot="data-grid-group"
+                className="bg-filled/70 hover:bg-filled/70"
+              >
+                <TableCell
+                  colSpan={visibleLeafColCount}
+                  className="border-line text-caption text-fg h-8 border-b px-3 font-medium"
+                >
+                  <div className="flex items-center gap-2">
+                    <span>{section.label}</span>
+                    {section.badge}
+                    <span className="text-fg-muted font-normal tabular-nums">
+                      {section.count ?? section.tableRows.length}
+                    </span>
+                  </div>
+                </TableCell>
+              </TableRow>
+              {section.tableRows.map((row) => renderDesktopRow(row))}
+            </React.Fragment>
+          ))
+        ) : (
+          sortedRows.map((row) => renderDesktopRow(row))
+        )}
+      </TableBody>
+      {renderFooterRow()}
+    </>
+  )
 
   const body =
     layout === 'grid' ? (
-      data.length === 0 && emptyState ? (
+      effectiveData.length === 0 && emptyState ? (
         <>{emptyState}</>
       ) : (
         <div
@@ -315,10 +832,13 @@ function DataTable<TData extends RowData>({
             className
           )}
         >
-          {table.getRowModel().rows.map((row) => {
+          {sortedRows.map((row) => {
             const visibleCells = row
               .getVisibleCells()
-              .filter((cell) => cell.column.id !== 'select')
+              .filter(
+                (cell) =>
+                  cell.column.id !== 'select' && cell.column.id !== 'rowNumber'
+              )
             const firstCell = visibleCells[0]
             const otherCells = visibleCells.slice(1)
 
@@ -379,171 +899,71 @@ function DataTable<TData extends RowData>({
     ) : (
       <>
         <div className="max-md:hidden">
-          <Table className={className} density={density}>
-            <TableHeader>
-              {table.getHeaderGroups().map((headerGroup) => (
-                <TableRow key={headerGroup.id}>
-                  {headerGroup.headers.map((header) => {
-                    const canSort = header.column.getCanSort()
-                    return (
-                      <TableHead
-                        key={header.id}
-                        className={
-                          canSort ? 'cursor-pointer select-none' : undefined
-                        }
-                        style={
-                          header.column.columnDef.size !== undefined
-                            ? { width: header.column.getSize() }
-                            : undefined
-                        }
-                        onClick={
-                          canSort
-                            ? header.column.getToggleSortingHandler()
-                            : undefined
-                        }
-                      >
-                        {header.isPlaceholder
-                          ? null
-                          : flexRender(
-                              header.column.columnDef.header,
-                              header.getContext()
-                            )}
-                      </TableHead>
-                    )
-                  })}
-                </TableRow>
-              ))}
-            </TableHeader>
-            <TableBody>
-              {table.getRowModel().rows.length === 0 && emptyState ? (
-                <TableRow>
-                  <TableCell
-                    colSpan={table.getVisibleLeafColumns().length}
-                    className="py-8"
-                  >
-                    {emptyState}
-                  </TableCell>
-                </TableRow>
-              ) : (
-                table.getRowModel().rows.map((row) => (
-                  <TableRow
-                    key={row.id}
-                    data-state={row.getIsSelected() ? 'selected' : undefined}
-                    className={cn(
-                      onRowClick && 'cursor-pointer',
-                      typeof rowClassName === 'function'
-                        ? rowClassName(row.original as TData)
-                        : rowClassName
-                    )}
-                    onClick={
-                      onRowClick
-                        ? () => onRowClick(row.original as TData)
-                        : undefined
-                    }
-                  >
-                    {row.getVisibleCells().map((cell) => (
-                      <TableCell
-                        key={cell.id}
-                        style={
-                          cell.column.columnDef.size !== undefined
-                            ? { width: cell.column.getSize() }
-                            : undefined
-                        }
-                      >
-                        {flexRender(
-                          cell.column.columnDef.cell,
-                          cell.getContext()
-                        )}
-                      </TableCell>
-                    ))}
-                  </TableRow>
-                ))
+          {isGridVariant ? (
+            <div
+              data-console-ds
+              data-slot="data-grid-container"
+              className={cn(
+                'relative max-h-[min(72vh,48rem)] overflow-auto',
+                scrollContainerClassName
               )}
-            </TableBody>
-          </Table>
+            >
+              <table
+                data-slot="data-grid-table"
+                data-density={density}
+                className={cn(
+                  'w-full border-separate border-spacing-0 caption-bottom tabular-nums',
+                  className
+                )}
+              >
+                {desktopTableContent}
+              </table>
+            </div>
+          ) : (
+            <Table className={className} density={density}>
+              {desktopTableContent}
+            </Table>
+          )}
         </div>
 
         {/* Phone: no headers, one compact row per record. */}
         <div data-slot="data-table-rows" className="md:hidden">
-          {table.getRowModel().rows.length === 0 && emptyState ? (
+          {!hasVisibleRows && emptyState ? (
             <div className="px-3.5 py-8">{emptyState}</div>
+          ) : renderedSections ? (
+            <div className="divide-divider divide-y">
+              {renderedSections.map((section) => (
+                <section key={section.key} aria-label={section.label}>
+                  <div className="bg-filled/70 text-caption text-fg-muted flex items-center justify-between px-3.5 py-1.5 font-medium">
+                    <span>{section.label}</span>
+                    <span className="tabular-nums">
+                      {section.count ?? section.tableRows.length}
+                    </span>
+                  </div>
+                  <ul className="m-0 list-none p-0">
+                    {section.tableRows.map((row) => renderPhoneRow(row))}
+                  </ul>
+                </section>
+              ))}
+            </div>
           ) : (
             <ul className="m-0 list-none p-0">
-              {table.getRowModel().rows.map((row) => {
-                const cells = row.getVisibleCells()
-                const firstId = cells.find((c) => c.column.id !== 'select')
-                  ?.column.id
-                const roleOf = (cell: (typeof cells)[number]) =>
-                  mobileRoleOf(cell.column, cell.column.id === firstId)
-                const lead = cells.filter((c) => roleOf(c) === 'primary')
-                const meta = cells
-                  .filter((c) => roleOf(c) === 'meta' && !isEmptyValue(c))
-                  .slice(0, MAX_META_CANDIDATES)
-                const trailing = cells.filter((c) => roleOf(c) === 'trailing')
-
-                return (
-                  <PhoneRow
-                    key={row.id}
-                    className={cn(
-                      onRowClick && 'cursor-pointer',
-                      typeof rowClassName === 'function'
-                        ? rowClassName(row.original as TData)
-                        : rowClassName
-                    )}
-                    data-state={row.getIsSelected() ? 'selected' : undefined}
-                    data-clickable={onRowClick ? 'true' : undefined}
-                    onClick={
-                      onRowClick
-                        ? () => onRowClick(row.original as TData)
-                        : undefined
-                    }
-                  >
-                    <div className="ds-mrow-lead">
-                      {lead.map((cell) => (
-                        <React.Fragment key={cell.id}>
-                          {flexRender(
-                            cell.column.columnDef.cell,
-                            cell.getContext()
-                          )}
-                        </React.Fragment>
-                      ))}
-                    </div>
-                    {meta.length > 0 ? (
-                      <div className="ds-mrow-meta">
-                        {meta.map((cell) => (
-                          <span key={cell.id}>
-                            {flexRender(
-                              cell.column.columnDef.cell,
-                              cell.getContext()
-                            )}
-                          </span>
-                        ))}
-                      </div>
-                    ) : null}
-                    {trailing.length > 0 ? (
-                      <div
-                        className="ds-mrow-trailing"
-                        onClick={(event) => event.stopPropagation()}
-                      >
-                        {trailing.map((cell) => (
-                          <React.Fragment key={cell.id}>
-                            {flexRender(
-                              cell.column.columnDef.cell,
-                              cell.getContext()
-                            )}
-                          </React.Fragment>
-                        ))}
-                      </div>
-                    ) : null}
-                    <ChevronRight
-                      aria-hidden="true"
-                      className="ds-mrow-chevron size-4"
-                    />
-                  </PhoneRow>
-                )
-              })}
+              {sortedRows.map((row) => renderPhoneRow(row))}
             </ul>
           )}
+          {showFooter && (footerSummary || phoneFooterMetrics) ? (
+            <div
+              data-slot="data-table-phone-footer"
+              className="border-divider text-caption text-fg-muted flex flex-wrap items-center justify-between gap-2 border-t px-3.5 py-2 tabular-nums"
+            >
+              {footerSummary ? <span>{footerSummary}</span> : null}
+              {phoneFooterMetrics ? (
+                <div className="flex flex-wrap items-center gap-3">
+                  {phoneFooterMetrics}
+                </div>
+              ) : null}
+            </div>
+          ) : null}
         </div>
       </>
     )

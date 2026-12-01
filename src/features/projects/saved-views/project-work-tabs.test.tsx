@@ -1,9 +1,17 @@
 /** @vitest-environment jsdom */
 import '@testing-library/jest-dom/vitest'
-import { cleanup, fireEvent, render, screen } from '@testing-library/react'
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { ProjectWorkTabs } from './project-work-tabs.js'
 import type { SavedView } from '@876/projects/contracts'
+import { ListViewPreferenceProvider } from '@/design-system/data/list-view-switcher'
+import { IssuesGridControlsProvider } from '@/features/projects/components/issues-grid-controls'
 
 const pushMock = vi.fn()
 
@@ -83,6 +91,42 @@ describe('ProjectWorkTabs', () => {
     expect(screen.getByText('Engineering (ENG)')).toBeInTheDocument()
     expect(
       screen.getByRole('button', { name: 'Remove team filter' })
+    ).toBeInTheDocument()
+  })
+
+  it('switches to grid view and exposes Hide fields, Filter, Group, and Sort in the single toolbar', async () => {
+    window.localStorage.clear()
+    render(
+      <ListViewPreferenceProvider
+        resource="project-issues.layout"
+        options={['list', 'grid']}
+        defaultView="list"
+      >
+        <IssuesGridControlsProvider>
+          <ProjectWorkTabs
+            projectId="prj_1"
+            currentView="all"
+            savedViews={[MOCK_VIEW]}
+            participatingTeams={[]}
+            canEdit={true}
+          />
+        </IssuesGridControlsProvider>
+      </ListViewPreferenceProvider>
+    )
+
+    fireEvent.click(screen.getByRole('button', { name: 'Grid view' }))
+
+    await waitFor(() =>
+      expect(
+        screen.getByRole('button', { name: /^Hide fields/ })
+      ).toBeInTheDocument()
+    )
+    expect(screen.getByRole('button', { name: /^Filter/ })).toBeInTheDocument()
+    expect(
+      screen.getByRole('button', { name: 'Group issues' })
+    ).toBeInTheDocument()
+    expect(
+      screen.getByRole('button', { name: 'Sort issues' })
     ).toBeInTheDocument()
   })
 })

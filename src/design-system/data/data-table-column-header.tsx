@@ -13,6 +13,10 @@ interface DataTableColumnHeaderProps<
 > extends React.HTMLAttributes<HTMLDivElement> {
   column: LegacyColumn<TData, TValue>
   title: string
+  /** Optional small leading icon for dense grid column headers (f05.png). */
+  icon?: React.ReactNode
+  /** Alignment for numeric right-aligned columns. */
+  align?: 'left' | 'right'
 }
 
 /**
@@ -36,14 +40,30 @@ interface DataTableColumnHeaderProps<
 function DataTableColumnHeader<TData extends RowData, TValue>({
   column,
   title,
+  icon,
+  align = 'left',
   className,
 }: DataTableColumnHeaderProps<TData, TValue>) {
+  const iconNode = icon ? (
+    <span
+      aria-hidden="true"
+      className="text-fg-faint inline-flex shrink-0 items-center [&>svg]:size-3.5"
+    >
+      {icon}
+    </span>
+  ) : null
+
   if (!column.getCanSort())
     return (
       <div
         data-console-ds
-        className={cn('flex items-center space-x-2', className)}
+        className={cn(
+          'flex items-center gap-1.5',
+          align === 'right' && 'justify-end',
+          className
+        )}
       >
+        {iconNode}
         <span>{title}</span>
       </div>
     )
@@ -54,16 +74,24 @@ function DataTableColumnHeader<TData extends RowData, TValue>({
   return (
     <div
       data-console-ds
-      className={cn('flex items-center space-x-2', className)}
+      className={cn(
+        'flex items-center space-x-2',
+        align === 'right' && 'justify-end',
+        className
+      )}
     >
       <button
         type="button"
-        className="group/sort text-small text-fg-muted hover:text-fg rounded-control -ml-2 inline-flex h-8 items-center gap-1 px-2 transition-colors outline-none focus-visible:ring-2 focus-visible:ring-(--console-focus)"
+        className={cn(
+          'group/sort text-small text-fg-muted hover:text-fg rounded-control inline-flex h-8 cursor-pointer items-center gap-1.5 px-2 transition-colors outline-none focus-visible:ring-2 focus-visible:ring-(--console-focus)',
+          align === 'right' ? '-mr-2' : '-ml-2'
+        )}
         onClick={(event) => {
           event.stopPropagation()
           toggleSorting?.(event)
         }}
       >
+        {iconNode}
         <span>{title}</span>
         {sorted === 'desc' ? (
           <ChevronDown className="size-3.5" />

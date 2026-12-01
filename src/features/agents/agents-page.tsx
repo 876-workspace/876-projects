@@ -145,6 +145,7 @@ export function AgentsPage({
   viewer = { id: 'me' },
   title,
   description,
+  showFilters = true,
 }: {
   initialSessions: AgentSession[]
   initialSelectedId?: string
@@ -155,6 +156,7 @@ export function AgentsPage({
   viewer?: { id: string; name?: string | null }
   title?: string
   description?: string
+  showFilters?: boolean
 }) {
   const [filters, setFilters] = useState<AgentFilters>({
     state: 'live',
@@ -385,14 +387,14 @@ export function AgentsPage({
             controls={controls}
             filters={chipRow}
           />
-        ) : (
+        ) : showFilters ? (
           <div className="mb-4 flex flex-col gap-2.5" aria-label="Agent filters">
             <div className="flex flex-wrap items-center justify-end gap-2">
               {controls}
             </div>
             {chipRow}
           </div>
-        )}
+        ) : null}
         <div className="space-y-5">
         {live.failed || live.authRequired ? (
           <Callout

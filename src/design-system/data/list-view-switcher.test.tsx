@@ -1,7 +1,17 @@
-import { render, screen } from '@testing-library/react'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from '@testing-library/react'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { ListViewSwitcher } from './list-view-switcher'
+import {
+  ListViewPreferenceProvider,
+  ListViewSwitcher,
+  useStoredListView,
+} from './list-view-switcher'
 import { resolveListView } from '@/components/ui/lib/list-view'
 
 const navigation = vi.hoisted(() => ({
@@ -36,7 +46,10 @@ describe('ListViewSwitcher', () => {
   beforeEach(() => {
     navigation.replace.mockClear()
     navigation.searchParams = new URLSearchParams()
+    window.localStorage.clear()
   })
+
+  afterEach(cleanup)
 
   it('exposes exactly one pressed control matching the current value', () => {
     render(<ListViewSwitcher value="list" />)
@@ -81,5 +94,44 @@ describe('ListViewSwitcher', () => {
     expect(
       screen.queryByRole('button', { name: 'Cards view' })
     ).not.toBeInTheDocument()
+  })
+
+  it('switches between list and grid via stored view preference without writing URL params', async () => {
+    function Harness() {
+      const [view, setView] = useStoredListView(
+        'runs.layout',
+        ['list', 'grid'],
+        'list'
+      )
+      return (
+        <div>
+          <ListViewSwitcher
+            value={view}
+            options={['list', 'grid']}
+            onValueChange={setView}
+          />
+          <span data-testid="active-view">{view}</span>
+        </div>
+      )
+    }
+
+    render(
+      <ListViewPreferenceProvider
+        resource="runs.layout"
+        options={['list', 'grid']}
+        defaultView="list"
+      >
+        <Harness />
+      </ListViewPreferenceProvider>
+    )
+
+    expect(screen.getByTestId('active-view')).toHaveTextContent('list')
+    fireEvent.click(screen.getByRole('button', { name: 'Grid view' }))
+    await waitFor(() =>
+      expect(
+        window.localStorage.getItem('projects:view-preference:runs.layout')
+      ).toContain('system:grid')
+    )
+    expect(screen.getByTestId('active-view')).toHaveTextContent('grid')
   })
 })

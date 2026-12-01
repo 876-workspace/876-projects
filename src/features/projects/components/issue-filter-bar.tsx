@@ -3,13 +3,21 @@
 import { groupLabels } from '../label-groups.js'
 import {
   DEFAULT_ISSUE_DISPLAY,
+  ISSUE_DISPLAY_GROUP_LABELS,
+  ISSUE_DISPLAY_ORDER_LABELS,
+  ISSUE_DISPLAY_PROPERTIES,
+  ISSUE_DISPLAY_PROPERTIES_LABELS,
   ISSUE_FILTER_FIELD_LABELS,
   ISSUE_FILTER_OPERATOR_LABELS,
+  ISSUE_ORDERS,
   countIssueFilterConditions,
+  encodeIssueDisplayParam,
   encodeIssueFilterParam,
+  type IssueDisplayProperty,
   type IssueDisplayState,
   type IssueFilter,
   type IssueFilterCondition,
+  type IssueOrder,
   type Label,
   type Project,
 } from '@876/projects/contracts'
@@ -22,17 +30,35 @@ import {
   type ReactNode,
 } from 'react'
 
+import { cn } from '@/lib/utils'
+import {
+  CheckIcon,
+  ChevronsUpDown,
+  EyeOff,
+  RectangleGroup,
+} from '@/components/ui/icons'
 import {
   ActiveFilterChips,
   FilterField,
   ListFilterMenu,
+  ListMenuButton,
   type ActiveFilterChip,
 } from '@/components/patterns/list-filter-menu'
+import {
+  ListViewSwitcher,
+  useListViewPreferenceContext,
+} from '@/design-system/data/list-view-switcher'
 import { ResourceToolbar } from '@/design-system/data/resource-toolbar'
+import { Checkbox } from '@/design-system/forms/checkbox'
 import { InlineSearchInput } from '@/design-system/forms/inline-search-input'
 import { NativeSelect } from '@/design-system/forms/native-select'
 import type { IssueGroupBy, IssueSearchParams } from '@/types/issues'
 
+import {
+  displayStatesEqual,
+  loadIssueDisplayPreference,
+  saveIssueDisplayPreference,
+} from '../issue-display.js'
 import { IssueDisplayMenu } from './issue-display-menu.js'
 import { IssueFilterBuilder } from './issue-filter-builder.js'
 import { QuickCreateIssueButton } from './quick-create-issue.js'
@@ -138,6 +164,9 @@ export function IssueFilterBar({
 }: Props) {
   const router = useRouter()
   const searchParams = useSearchParams()
+  const viewContext = useListViewPreferenceContext()
+  const showViewSwitcher = action === '/issues' && viewContext !== null
+  const isGridView = showViewSwitcher && viewContext.view === 'grid'
   const [search, setSearch] = useState(values.q ?? '')
   const committedSearch = useRef(values.q ?? '')
   const searchTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
@@ -145,6 +174,54 @@ export function IssueFilterBar({
   const groupOptions = allowUngrouped
     ? GROUP_OPTIONS
     : GROUP_OPTIONS.filter((option) => option.value !== 'none')
+
+  useEffect(() => {
+    if (!isGridView || !orgId || !userId) return
+    if (searchParams.get('d')) return
+    if (
+      searchParams.get('group') ||
+      searchParams.get('order') ||
+      searchParams.get('f')
+    )
+      return
+    const stored = loadIssueDisplayPreference(orgId, userId)
+    if (!stored || displayStatesEqual(stored, display)) return
+    const params = new URLSearchParams(searchParams.toString())
+    params.set('d', encodeIssueDisplayParam(stored))
+    if (stored.group === 'none') params.delete('group')
+    else params.set('group', stored.group)
+    if (stored.order === 'updated') params.delete('order')
+    else params.set('order', stored.order)
+    const query = params.toString()
+    router.replace(query ? `${action}?${query}` : action)
+  }, [isGridView, action, display, orgId, router, searchParams, userId])
+
+  function updateDisplay(next: IssueDisplayState) {
+    saveIssueDisplayPreference(orgId, userId, next)
+    const params = new URLSearchParams(searchParams.toString())
+    params.delete('after')
+    params.delete('before')
+    params.set('d', encodeIssueDisplayParam(next))
+    if (next.group === 'none') params.delete('group')
+    else params.set('group', next.group)
+    if (next.order === 'updated') params.delete('order')
+    else params.set('order', next.order)
+    const query = params.toString()
+    router.push(query ? `${action}?${query}` : action)
+  }
+
+  function toggleDisplayProperty(property: IssueDisplayProperty) {
+    const selected = new Set(display.properties)
+    if (selected.has(property)) selected.delete(property)
+    else selected.add(property)
+    if (selected.size === 0) return
+    updateDisplay({
+      ...display,
+      properties: ISSUE_DISPLAY_PROPERTIES.filter((entry) =>
+        selected.has(entry)
+      ),
+    })
+  }
 
   function navigate(params: URLSearchParams, options?: { replace?: boolean }) {
     params.delete('after')
@@ -444,8 +521,91 @@ export function IssueFilterBar({
     </form>
   )
 
+  const hiddenPropertyCount =
+    ISSUE_DISPLAY_PROPERTIES.length - display.properties.length
+
   const controls = (
     <>
+      {showViewSwitcher ? (
+        <ListViewSwitcher
+          value={viewContext.view}
+          options={viewContext.options}
+          onValueChange={viewContext.setView}
+          disabled={viewContext.pending}
+        />
+      ) : null}
+      {isGridView ? (
+        <ListMenuButton
+          label="Hide fields"
+          count={hiddenPropertyCount}
+          icon={
+            <EyeOff
+              aria-hidden="true"
+              className="text-fg-muted size-3.5 shrink-0"
+            />
+          }
+          contentClassName="w-64"
+        >
+          <div className="flex flex-col gap-3">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-fg-muted text-caption font-medium">
+                Visible columns
+              </span>
+              {hiddenPropertyCount > 0 ? (
+                <button
+                  type="button"
+                  onClick={() =>
+                    updateDisplay({
+                      ...display,
+                      properties: [...ISSUE_DISPLAY_PROPERTIES],
+                    })
+                  }
+                  className="text-fg-muted hover:text-fg text-caption cursor-pointer font-medium underline-offset-4 hover:underline"
+                >
+                  Show all
+                </button>
+              ) : null}
+            </div>
+            <div className="flex flex-col gap-1.5">
+              {ISSUE_DISPLAY_PROPERTIES.map((property) => {
+                const checked = display.properties.includes(property)
+                return (
+                  <label
+                    key={property}
+                    className="text-fg text-small hover:bg-hover rounded-control flex cursor-pointer items-center gap-2.5 px-1.5 py-1 transition-colors"
+                  >
+                    <Checkbox
+                      checked={checked}
+                      onCheckedChange={() => toggleDisplayProperty(property)}
+                    />
+                    <span>{ISSUE_DISPLAY_PROPERTIES_LABELS[property]}</span>
+                  </label>
+                )
+              })}
+            </div>
+            <div className="border-divider flex flex-col gap-1.5 border-t pt-2.5">
+              <label className="text-fg text-small hover:bg-hover rounded-control flex cursor-pointer items-center gap-2.5 px-1.5 py-1 transition-colors">
+                <Checkbox
+                  checked={display.showSubIssues}
+                  onCheckedChange={(checked) =>
+                    updateDisplay({ ...display, showSubIssues: checked })
+                  }
+                />
+                <span>Show sub-issues</span>
+              </label>
+              <label className="text-fg text-small hover:bg-hover rounded-control flex cursor-pointer items-center gap-2.5 px-1.5 py-1 transition-colors">
+                <Checkbox
+                  checked={display.showEmptyGroups}
+                  onCheckedChange={(checked) =>
+                    updateDisplay({ ...display, showEmptyGroups: checked })
+                  }
+                />
+                <span>Show empty groups</span>
+              </label>
+            </div>
+          </div>
+        </ListMenuButton>
+      ) : null}
       <ListFilterMenu
         label="Filter"
         activeCount={chips.length}
@@ -473,13 +633,116 @@ export function IssueFilterBar({
           />
         </div>
       </ListFilterMenu>
-      <IssueDisplayMenu
-        action={action}
-        display={display}
-        orgId={orgId}
-        userId={userId}
-        allowUngrouped={allowUngrouped}
-      />
+      {isGridView ? (
+        <>
+          <ListMenuButton
+            label={
+              display.group === 'none'
+                ? 'Group'
+                : `Group: ${ISSUE_DISPLAY_GROUP_LABELS[display.group]}`
+            }
+            ariaLabel="Group issues"
+            icon={
+              <RectangleGroup
+                aria-hidden="true"
+                className="text-fg-muted size-3.5 shrink-0"
+              />
+            }
+            contentClassName="w-56"
+          >
+            <div
+              role="radiogroup"
+              aria-label="Group issues by"
+              className="flex flex-col gap-1"
+            >
+              {groupOptions.map((option) => {
+                const active = display.group === option.value
+                return (
+                  <button
+                    key={option.value}
+                    type="button"
+                    role="radio"
+                    aria-checked={active}
+                    onClick={() =>
+                      updateDisplay({ ...display, group: option.value })
+                    }
+                    className={cn(
+                      'text-small rounded-control flex cursor-pointer items-center justify-between px-2.5 py-1.5 text-left transition-colors outline-none focus-visible:ring-2 focus-visible:ring-(--console-focus)',
+                      active
+                        ? 'bg-accent-soft text-fg font-medium'
+                        : 'text-fg hover:bg-hover'
+                    )}
+                  >
+                    <span>{option.label}</span>
+                    {active ? (
+                      <CheckIcon
+                        aria-hidden="true"
+                        className="text-accent-fg size-3.5 shrink-0"
+                      />
+                    ) : null}
+                  </button>
+                )
+              })}
+            </div>
+          </ListMenuButton>
+          <ListMenuButton
+            label={
+              display.order === 'updated'
+                ? 'Sort'
+                : ISSUE_DISPLAY_ORDER_LABELS[display.order]
+            }
+            ariaLabel="Sort issues"
+            icon={
+              <ChevronsUpDown
+                aria-hidden="true"
+                className="text-fg-muted size-3.5 shrink-0"
+              />
+            }
+            contentClassName="w-56"
+          >
+            <div
+              role="radiogroup"
+              aria-label="Sort issues by"
+              className="flex flex-col gap-1"
+            >
+              {ISSUE_ORDERS.map((order: IssueOrder) => {
+                const active = display.order === order
+                return (
+                  <button
+                    key={order}
+                    type="button"
+                    role="radio"
+                    aria-checked={active}
+                    onClick={() => updateDisplay({ ...display, order })}
+                    className={cn(
+                      'text-small rounded-control flex cursor-pointer items-center justify-between px-2.5 py-1.5 text-left transition-colors outline-none focus-visible:ring-2 focus-visible:ring-(--console-focus)',
+                      active
+                        ? 'bg-accent-soft text-fg font-medium'
+                        : 'text-fg hover:bg-hover'
+                    )}
+                  >
+                    <span>{ISSUE_DISPLAY_ORDER_LABELS[order]}</span>
+                    {active ? (
+                      <CheckIcon
+                        aria-hidden="true"
+                        className="text-accent-fg size-3.5 shrink-0"
+                      />
+                    ) : null}
+                  </button>
+                )
+              })}
+            </div>
+          </ListMenuButton>
+        </>
+      ) : (
+        <IssueDisplayMenu
+          action={action}
+          display={display}
+          orgId={orgId}
+          userId={userId}
+          allowUngrouped={allowUngrouped}
+        />
+      )}
       {canCreate ? (
         <QuickCreateIssueButton
           context={{
