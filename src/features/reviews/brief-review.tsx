@@ -1,7 +1,7 @@
 import Link from 'next/link'
 import type { Execution, RunTask } from '@876/projects/contracts'
 import type { ExecutionReview, ReviewFinding } from '@876/projects/reviews'
-import { StatusChip } from '@/design-system/data/status-dot'
+import { Badge } from '@/design-system/primitives/badge'
 import { VERDICT_LABEL, VERDICT_TONE } from './review-labels'
 
 /** Attempts of one Brief with the latest review verdict of each. */
@@ -46,9 +46,9 @@ export function BriefAttempts({
                   {reviews === null ? (
                     'Review unavailable'
                   ) : latest ? (
-                    <StatusChip tone={VERDICT_TONE[latest.verdict]}>
+                    <Badge tone={VERDICT_TONE[latest.verdict]}>
                       {VERDICT_LABEL[latest.verdict]}
-                    </StatusChip>
+                    </Badge>
                   ) : (
                     'not reviewed'
                   )}

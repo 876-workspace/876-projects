@@ -15,7 +15,8 @@ import { IssueDuplicateAction } from '@/features/projects/components/issue-dupli
 import { IssueParentControl } from '@/features/projects/components/issue-parent-control'
 import { useId, type ReactNode } from 'react'
 
-import { FactRail, FactRow } from '@/design-system/layout/detail-fact-rail'
+import { Card, CardContent } from '@/design-system/data/card'
+import { FactList, FactRow } from '@/design-system/data/fact-row'
 
 function formatCustomFieldValue(
   value: Issue['customFields'][number]['value']
@@ -292,15 +293,22 @@ export function IssueMetaRail({
       >
         Details
       </h2>
-      <FactRail>
-        <dl>
-          {rows.map(([label, value]) => (
-            <FactRow key={label} label={label}>
-              {value}
-            </FactRow>
-          ))}
-        </dl>
-      </FactRail>
+      <aside className="min-w-0 lg:sticky lg:top-6 lg:w-[300px] lg:shrink-0 lg:self-start">
+        <Card className="py-2">
+          <CardContent>
+            <FactList>
+              {rows.map(([label, value]) => (
+                <FactRow
+                  key={label}
+                  label={label}
+                  value={value}
+                  className="min-h-10"
+                />
+              ))}
+            </FactList>
+          </CardContent>
+        </Card>
+      </aside>
     </section>
   )
 }

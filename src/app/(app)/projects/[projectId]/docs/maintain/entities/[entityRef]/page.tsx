@@ -6,7 +6,8 @@ import {
 } from '@/lib/auth/require-projects-context'
 import { projects } from '@/lib/clients/projects'
 import { canAccess } from '@/lib/auth/access-context'
-import { StatusDot } from '@/design-system/data/status-dot'
+import { Page, PageBack, PageTitle } from '@/design-system/layout/page'
+import { Badge } from '@/design-system/primitives/badge'
 import { SoftwareReviewActions } from '@/features/software/components/software-review-actions'
 import { SourceReviewActions } from '@/features/software/components/source-review-actions'
 import { ProjectBreadcrumb } from '../../../../_components/project-breadcrumb.js'
@@ -36,7 +37,8 @@ export default async function SoftwareEntityPage({ params }: Props) {
   const { projectId, entityRef } = await params
   const base = `/projects/${encodeURIComponent(projectId)}/docs/maintain`
   return (
-    <div className="projects-page">
+    <Page>
+      <PageBack href={base} label="Docs" />
       <ProjectBreadcrumb
         projectId={projectId}
         section={{ label: 'Docs', href: base }}
@@ -50,7 +52,7 @@ export default async function SoftwareEntityPage({ params }: Props) {
           canMaintain={canAccess(access, 'docs.maintain')}
         />
       </Suspense>
-    </div>
+    </Page>
   )
 }
 
@@ -95,13 +97,19 @@ async function SoftwareEntityData({
     <article className="flex max-w-5xl flex-col gap-8">
       <header className="border-line border-b pb-6">
         <div className="mb-2 flex flex-wrap gap-2">
-          <StatusDot tone="neutral">{softwareKindLabel(entity.kind)}</StatusDot>
-          <StatusDot tone="neutral">{entity.lifecycle}</StatusDot>
+          <Badge variant="dot" tone="neutral">
+            {softwareKindLabel(entity.kind)}
+          </Badge>
+          <Badge variant="dot" tone="neutral">
+            {entity.lifecycle}
+          </Badge>
           {entity.reviewState === 'proposed' ? (
-            <StatusDot tone="warning">Proposed</StatusDot>
+            <Badge variant="dot" tone="warning">
+              Proposed
+            </Badge>
           ) : null}
         </div>
-        <h1 className="projects-page-title">{entity.name}</h1>
+        <PageTitle>{entity.name}</PageTitle>
         <p className="text-fg text-small mt-3 max-w-3xl">
           {entity.summary ?? 'An overview has not been written yet.'}
         </p>
@@ -154,13 +162,17 @@ async function SoftwareEntityData({
                 {bindings.map((link) => (
                   <li key={link.id} className="text-small py-3">
                     <div className="flex flex-wrap items-center gap-2">
-                      <StatusDot tone="neutral">{link.role}</StatusDot>
+                      <Badge variant="dot" tone="neutral">
+                        {link.role}
+                      </Badge>
                       <span className="text-fg">
                         {link.label ??
                           link.binding.symbolName ??
                           link.binding.locator}
                       </span>
-                      <StatusDot tone="neutral">{link.freshness}</StatusDot>
+                      <Badge variant="dot" tone="neutral">
+                        {link.freshness}
+                      </Badge>
                     </div>
                     <p className="text-fg-muted text-caption mt-1 font-mono break-all">
                       {link.binding.locator}
@@ -258,7 +270,9 @@ async function SoftwareEntityData({
                     key={link.id}
                     className="flex flex-wrap items-center gap-2"
                   >
-                    <StatusDot tone="neutral">{link.relation}</StatusDot>
+                    <Badge variant="dot" tone="neutral">
+                      {link.relation}
+                    </Badge>
                     {link.subjectType === 'issue' ? (
                       <Link
                         className={linkClass}

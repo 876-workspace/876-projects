@@ -7,7 +7,12 @@ import {
   requireAppAccess,
   requireProjectsContext,
 } from '@/lib/auth/require-projects-context'
-import { ProjectsPageHeader } from '@/design-system/layout/projects-page-header'
+import {
+  Page,
+  PageDescription,
+  PageHeader,
+  PageTitle,
+} from '@/design-system/layout/page'
 import { ProjectBreadcrumb } from '../_components/project-breadcrumb.js'
 import { ProjectTabs } from '../_components/project-tabs.js'
 import { Skeleton } from '@/design-system/data/skeleton'
@@ -35,13 +40,16 @@ export default async function ProjectGanttPage({
   const { baselineId } = await searchParams
 
   return (
-    <div className="projects-page">
+    <Page>
       <ProjectBreadcrumb projectId={projectId} />
       <ProjectTabs projectId={projectId} />
-      <ProjectsPageHeader
-        title="Gantt"
-        description="Advisory schedule — dragging updates that work item's planned dates only."
-      />
+      <PageHeader>
+        <PageTitle>Gantt</PageTitle>
+        <PageDescription>
+          Advisory schedule — dragging updates that work item&apos;s planned
+          dates only.
+        </PageDescription>
+      </PageHeader>
       <Suspense fallback={<Skeleton className="h-80 w-full" />}>
         <GanttData
           orgId={orgId}
@@ -49,6 +57,6 @@ export default async function ProjectGanttPage({
           baselineId={baselineId}
         />
       </Suspense>
-    </div>
+    </Page>
   )
 }

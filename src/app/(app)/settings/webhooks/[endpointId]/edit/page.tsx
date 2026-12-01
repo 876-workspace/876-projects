@@ -7,7 +7,12 @@ import {
 } from '@/lib/auth/require-projects-context'
 import { WEBHOOK_EVENT_OPTIONS } from '@/lib/integration-mappers'
 import { integration } from '@/lib/clients/integration'
-import { ProjectsPageHeader } from '@/design-system/layout/projects-page-header'
+import {
+  PageBack,
+  PageDescription,
+  PageHeader,
+  PageTitle,
+} from '@/design-system/layout/page'
 
 import { WebhookEditForm } from './_components/webhook-edit-form.js'
 import { Callout } from '@/design-system/data/callout'
@@ -23,15 +28,14 @@ export default async function EditWebhookEndpointPage({ params }: Props) {
   const decodedId = decodeURIComponent(endpointId)
   const result = await integration.retrieveWebhookEndpoint(decodedId)
 
+  const endpointHref = `/settings/webhooks/${encodeURIComponent(decodedId)}`
   if (result.error?.code === 'projects/webhook-endpoint-not-found') notFound()
   if (result.error || !result.data)
     return (
       <div className="flex min-w-0 flex-col gap-4">
-        <p className="projects-eyebrow">
-          <Link
-            href={`/settings/webhooks/${encodeURIComponent(decodedId)}`}
-            className="hover:text-fg"
-          >
+        <PageBack href={endpointHref} label="Endpoint" />
+        <p className="text-fg-muted text-caption font-medium max-md:hidden">
+          <Link href={endpointHref} className="hover:text-fg">
             Endpoint
           </Link>
         </p>
@@ -45,17 +49,19 @@ export default async function EditWebhookEndpointPage({ params }: Props) {
       </div>
     )
 
+  const detailHref = `/settings/webhooks/${encodeURIComponent(result.data.id)}`
   return (
     <div className="flex min-w-0 flex-col gap-4">
-      <p className="projects-eyebrow">
-        <Link
-          href={`/settings/webhooks/${encodeURIComponent(result.data.id)}`}
-          className="hover:text-fg"
-        >
+      <PageBack href={detailHref} label="Endpoint" />
+      <p className="text-fg-muted text-caption font-medium max-md:hidden">
+        <Link href={detailHref} className="hover:text-fg">
           Endpoint
         </Link>
       </p>
-      <ProjectsPageHeader title="Edit endpoint" description={result.data.url} />
+      <PageHeader>
+        <PageTitle>Edit endpoint</PageTitle>
+        <PageDescription>{result.data.url}</PageDescription>
+      </PageHeader>
       <div className="max-w-3xl">
         <WebhookEditForm
           endpointId={result.data.id}

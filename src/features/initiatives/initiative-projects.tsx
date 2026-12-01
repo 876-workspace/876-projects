@@ -5,11 +5,11 @@ import { useRouter } from 'next/navigation'
 import { useState } from 'react'
 import type { InitiativeProject } from '@876/projects/contracts'
 
-import { StatusChip } from '@/design-system/data/status-dot'
+import { Badge } from '@/design-system/primitives/badge'
 import {
   projectHealthTone,
   projectStatusTone,
-} from '@/design-system/data/status-tones'
+} from '@/features/projects/status-tones'
 import {
   formatProjectHealth,
   formatProjectStatus,
@@ -99,16 +99,12 @@ export function InitiativeProjects({
                     : ''}
                 </span>
               </span>
-              <StatusChip
-                tone={projectStatusTone(link.project.status as never)}
-              >
+              <Badge tone={projectStatusTone(link.project.status as never)}>
                 {formatProjectStatus(link.project.status as never)}
-              </StatusChip>
-              <StatusChip
-                tone={projectHealthTone(link.project.health as never)}
-              >
+              </Badge>
+              <Badge tone={projectHealthTone(link.project.health as never)}>
                 {formatProjectHealth(link.project.health as never)}
-              </StatusChip>
+              </Badge>
               {canEdit ? (
                 <span className="flex gap-1">
                   <Button

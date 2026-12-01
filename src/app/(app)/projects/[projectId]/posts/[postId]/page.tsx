@@ -10,6 +10,7 @@ import {
   requireProjectsContext,
 } from '@/lib/auth/require-projects-context'
 import { PostFeedSkeleton } from '@/features/collaboration/components/post-skeleton'
+import { Page, PageBack } from '@/design-system/layout/page'
 import { ProjectBreadcrumb } from '../../_components/project-breadcrumb.js'
 import { ProjectTabs } from '../../_components/project-tabs.js'
 
@@ -32,7 +33,11 @@ export default async function PostThreadPage({ params }: Props) {
   const { projectId, postId } = await params
 
   return (
-    <div className="projects-page">
+    <Page>
+      <PageBack
+        href={`/projects/${encodeURIComponent(projectId)}/posts`}
+        label="Posts"
+      />
       <ProjectBreadcrumb
         projectId={projectId}
         section={{
@@ -50,6 +55,6 @@ export default async function PostThreadPage({ params }: Props) {
           canEdit={canAccess(access, 'projects.edit')}
         />
       </Suspense>
-    </div>
+    </Page>
   )
 }

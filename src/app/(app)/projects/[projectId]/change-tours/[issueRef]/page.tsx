@@ -5,8 +5,13 @@ import {
   requireProjectsContext,
 } from '@/lib/auth/require-projects-context'
 import { projects } from '@/lib/clients/projects'
-import { StatusDot } from '@/design-system/data/status-dot'
-import { ProjectsPageHeader } from '@/design-system/layout/projects-page-header'
+import { Badge } from '@/design-system/primitives/badge'
+import {
+  Page,
+  PageBack,
+  PageHeader,
+  PageTitle,
+} from '@/design-system/layout/page'
 import { ProjectBreadcrumb } from '../../_components/project-breadcrumb.js'
 import { ProjectTabs } from '../../_components/project-tabs.js'
 import { docsKeyByEntity, docsPageHref } from '@/features/docs/docs-tree'
@@ -32,13 +37,16 @@ export default async function ChangeTourPage({ params, searchParams }: Props) {
   const { projectId, issueRef } = await params
   const base = `/projects/${encodeURIComponent(projectId)}/activity`
   return (
-    <div className="projects-page">
+    <Page>
+      <PageBack href={base} label="Activity" />
       <ProjectBreadcrumb
         projectId={projectId}
         section={{ label: 'Activity', href: base }}
       />
       <ProjectTabs projectId={projectId} />
-      <ProjectsPageHeader title="Change Tour" />
+      <PageHeader>
+        <PageTitle>Change Tour</PageTitle>
+      </PageHeader>
       <Suspense fallback={<Skeleton className="h-64" />}>
         <TourData
           orgId={orgId}
@@ -47,7 +55,7 @@ export default async function ChangeTourPage({ params, searchParams }: Props) {
           searchParams={searchParams}
         />
       </Suspense>
-    </div>
+    </Page>
   )
 }
 
@@ -174,7 +182,10 @@ async function TourData({
                 key={`${item.name}:${index}`}
                 className="flex flex-wrap items-center gap-2"
               >
-                <StatusDot tone="neutral">{item.status}</StatusDot> {item.name}
+                <Badge variant="dot" tone="neutral">
+                  {item.status}
+                </Badge>{' '}
+                {item.name}
                 {item.summary ? ` — ${item.summary}` : ''}
               </li>
             ))}

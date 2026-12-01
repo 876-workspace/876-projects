@@ -6,7 +6,7 @@ import type {
   SoftwareModuleBook,
   SoftwareStatement,
 } from '@876/projects/contracts'
-import { StatusDot } from '@/design-system/data/status-dot'
+import { Badge } from '@/design-system/primitives/badge'
 import { DecisionLink } from '@/features/decisions/decision-link'
 import { statementFactWords } from '../module-words'
 import { RuleActions } from './rule-actions'
@@ -143,7 +143,9 @@ export function RuleCard({
                   {label}
                 </dt>
                 <dd>
-                  <StatusDot tone={words.tone[key]}>{text}</StatusDot>
+                  <Badge variant="dot" tone={words.tone[key]}>
+                    {text}
+                  </Badge>
                 </dd>
               </div>
             ))}

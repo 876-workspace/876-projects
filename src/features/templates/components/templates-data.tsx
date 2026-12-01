@@ -1,5 +1,5 @@
 import { projects } from '@/lib/clients/projects'
-import { ProjectsTableCard } from '@/design-system/data/projects-table-card'
+import { Card, CardContent, CardFooter } from '@/design-system/data/card'
 
 import { ProjectsTemplateList } from './template-list.js'
 import { Callout } from '@/design-system/data/callout'
@@ -18,15 +18,17 @@ export async function TemplatesData({ orgId }: { orgId: string }) {
           {result.error.message}
         </Callout>
       ) : null}
-      <ProjectsTableCard
-        ariaLabel="Templates"
-        footer={`${(result.data?.data ?? []).length} templates in this view`}
-      >
-        <ProjectsTemplateList
-          templates={result.data?.data ?? []}
-          hrefBase="/settings/templates"
-        />
-      </ProjectsTableCard>
+      <Card aria-label="Templates" className="py-2">
+        <CardContent className="px-0">
+          <ProjectsTemplateList
+            templates={result.data?.data ?? []}
+            hrefBase="/settings/templates"
+          />
+        </CardContent>
+        <CardFooter className="text-fg-muted text-caption pb-2">
+          {`${(result.data?.data ?? []).length} templates in this view`}
+        </CardFooter>
+      </Card>
     </div>
   )
 }

@@ -21,18 +21,7 @@ import {
   loadIssueDisplayPreference,
   saveIssueDisplayPreference,
 } from '../issue-display.js'
-import { projectsToolbarTriggerClass } from './toolbar-trigger.js'
-import {
-  Popover,
-  PopoverContent,
-  PopoverTrigger,
-} from '@/design-system/overlays/popover'
-import {
-  Sheet,
-  SheetContent,
-  SheetTitle,
-  SheetTrigger,
-} from '@/design-system/overlays/sheet'
+import { ListMenuButton } from '@/components/patterns/list-filter-menu'
 import { NativeSelect } from '@/design-system/forms/native-select'
 
 type Props = {
@@ -118,29 +107,9 @@ export function IssueDisplayMenu({
   )
 
   return (
-    <>
-      <div className="hidden sm:block">
-        <Popover>
-          <PopoverTrigger className={projectsToolbarTriggerClass()}>
-            Display
-          </PopoverTrigger>
-          <PopoverContent align="start" className="w-72">
-            {fields}
-          </PopoverContent>
-        </Popover>
-      </div>
-      <div className="sm:hidden">
-        <Sheet>
-          <SheetTrigger className={projectsToolbarTriggerClass()}>
-            Display
-          </SheetTrigger>
-          <SheetContent side="bottom" className="max-h-[85svh] overflow-y-auto">
-            <SheetTitle>Display</SheetTitle>
-            <div className="mt-3">{fields}</div>
-          </SheetContent>
-        </Sheet>
-      </div>
-    </>
+    <ListMenuButton label="Display" contentClassName="w-72">
+      {fields}
+    </ListMenuButton>
   )
 }
 

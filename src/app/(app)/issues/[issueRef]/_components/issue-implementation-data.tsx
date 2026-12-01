@@ -2,7 +2,8 @@ import Link from 'next/link'
 import type { Run } from '@876/projects/contracts'
 
 import { projects } from '@/lib/clients/projects'
-import { StatusDot, type StatusTone } from '@/design-system/data/status-dot'
+import { Badge } from '@/design-system/primitives/badge'
+import type { StatusTone } from '@/features/projects/status-tones'
 import { IssueAgentWorkSummary } from '@/features/projects/components/issue-agent-work-summary'
 import { runLabel } from '@/features/delivery/lib/run-label'
 import { Callout } from '@/design-system/data/callout'
@@ -102,9 +103,9 @@ export async function IssueImplementationData({
                       })}
                     </p>
                   </div>
-                  <StatusDot tone={RUN_TONE[run.status]}>
+                  <Badge variant="dot" tone={RUN_TONE[run.status]}>
                     {label(run.status)}
-                  </StatusDot>
+                  </Badge>
                 </div>
                 {run.id === latestRun?.id && latestRunIsTerminal ? (
                   <p className="text-fg-muted text-caption mt-2">

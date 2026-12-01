@@ -12,14 +12,14 @@ import {
   requireAppAccess,
   requireProjectsContext,
 } from '@/lib/auth/require-projects-context'
-import { ProjectsPageHeader } from '@/design-system/layout/projects-page-header'
-import { ProjectsTableCard } from '@/design-system/data/projects-table-card'
 import {
   Card,
   CardContent,
   CardHeader,
   CardTitle,
 } from '@/design-system/data/card'
+import { ResourceToolbar } from '@/design-system/data/resource-toolbar'
+import { Page } from '@/design-system/layout/page'
 
 export const metadata: Metadata = { title: 'My Work' }
 
@@ -31,17 +31,24 @@ export default async function MyWorkPage() {
   const myWork = loadMyWork(orgId, userId)
 
   return (
-    <div className="projects-page">
-      <ProjectsPageHeader
+    <Page>
+      <ResourceToolbar
         title="My Work"
         description="Everything assigned to you, due soon, or waiting on a reminder."
       />
-      <div className="mt-5 grid min-w-0 grid-cols-1 items-start gap-5 xl:grid-cols-[minmax(0,1fr)_320px]">
-        <ProjectsTableCard title="Assigned to me">
-          <Suspense fallback={<MyWorkSectionSkeleton />}>
-            <MyWorkIssues myWork={myWork} />
-          </Suspense>
-        </ProjectsTableCard>
+      <div className="grid min-w-0 grid-cols-1 items-start gap-5 xl:grid-cols-[minmax(0,1fr)_320px]">
+        <Card>
+          <CardHeader>
+            <CardTitle role="heading" aria-level={2}>
+              Assigned to me
+            </CardTitle>
+          </CardHeader>
+          <CardContent className="px-0">
+            <Suspense fallback={<MyWorkSectionSkeleton />}>
+              <MyWorkIssues myWork={myWork} />
+            </Suspense>
+          </CardContent>
+        </Card>
         <div className="flex min-w-0 flex-col gap-5">
           <Card>
             <CardHeader>
@@ -69,6 +76,6 @@ export default async function MyWorkPage() {
           </Card>
         </div>
       </div>
-    </div>
+    </Page>
   )
 }

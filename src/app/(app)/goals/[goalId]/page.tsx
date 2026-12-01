@@ -8,6 +8,7 @@ import {
   requireProjectsContext,
 } from '@/lib/auth/require-projects-context'
 import { GoalDetailData } from './_components/goal-detail-data.js'
+import { Page, PageBack } from '@/design-system/layout/page'
 import { Skeleton } from '@/design-system/data/skeleton'
 
 type Props = {
@@ -32,7 +33,8 @@ export default async function GoalDetailPage({ params, searchParams }: Props) {
   const [{ goalId }, { issue }] = await Promise.all([params, searchParams])
 
   return (
-    <div className="projects-page">
+    <Page>
+      <PageBack href="/goals" label="Goals" />
       <Suspense fallback={<Skeleton className="h-[32rem]" />}>
         <GoalDetailData
           orgId={orgId}
@@ -43,6 +45,6 @@ export default async function GoalDetailPage({ params, searchParams }: Props) {
           canCreate={canAccess(access, 'projects.create')}
         />
       </Suspense>
-    </div>
+    </Page>
   )
 }

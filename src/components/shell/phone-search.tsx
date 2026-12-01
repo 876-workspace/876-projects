@@ -310,7 +310,7 @@ export function PhoneSearch({
         type="button"
         aria-label="Search"
         onClick={() => setOpen(true)}
-        className="projects-dock-search focus-visible:outline-info focus-visible:outline-2 focus-visible:outline-offset-2"
+        className="ds-dock-search outline-none focus-visible:ring-2 focus-visible:ring-(--console-focus)"
       >
         <SearchIcon aria-hidden="true" className="size-6" />
       </button>
@@ -375,7 +375,7 @@ export function PhoneSearch({
                         key={`${group.key}:${entry.key}`}
                         type="button"
                         onClick={() => handleSelect(entry)}
-                        className="projects-nav-item h-12 gap-3 px-3 text-left [&_svg]:size-5"
+                        className="ds-nav-item h-12 gap-3 px-3 text-left [&_svg]:size-5"
                       >
                         {entry.key.startsWith('action:') ? (
                           <PlusIcon

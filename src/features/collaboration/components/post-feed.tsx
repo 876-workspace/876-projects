@@ -22,6 +22,7 @@ import { createReferenceResolver } from '@/lib/client/references'
 import { ReactionBar } from './reaction-bar.js'
 import { PostComposer } from './post-composer.js'
 import { Button } from '@/design-system/primitives/button'
+import { PageTitle } from '@/design-system/layout/page'
 
 type Scope = {
   orgId: string
@@ -431,7 +432,7 @@ export function PostFeed({
   return (
     <div className="mx-auto w-full max-w-3xl pb-28">
       <header className="mb-4 flex items-center justify-between gap-3">
-        <h1 className="projects-page-title">Posts</h1>
+        <PageTitle>Posts</PageTitle>
         <Button
           className="hidden min-h-11 sm:inline-flex"
           onClick={() => setComposer('root')}

@@ -8,7 +8,12 @@ import {
   requireAppAccess,
   requireProjectsContext,
 } from '@/lib/auth/require-projects-context'
-import { ProjectsPageHeader } from '@/design-system/layout/projects-page-header'
+import {
+  Page,
+  PageBack,
+  PageHeader,
+  PageTitle,
+} from '@/design-system/layout/page'
 import { Skeleton } from '@/design-system/data/skeleton'
 
 export const metadata: Metadata = { title: 'New project from template' }
@@ -23,16 +28,19 @@ export default async function NewProjectFromTemplatePage({
   const search = await searchParams
 
   return (
-    <div className="projects-page">
-      <p className="projects-eyebrow">
+    <Page>
+      <PageBack href="/projects" label="Projects" />
+      <p className="text-fg-muted text-caption font-medium max-md:hidden">
         <Link href="/projects" className="hover:text-fg">
           Projects
         </Link>
       </p>
-      <ProjectsPageHeader title="New project from template" />
+      <PageHeader>
+        <PageTitle>New project from template</PageTitle>
+      </PageHeader>
       <Suspense fallback={<Skeleton className="h-96 max-w-3xl" />}>
         <FromTemplateData orgId={orgId} search={search} />
       </Suspense>
-    </div>
+    </Page>
   )
 }

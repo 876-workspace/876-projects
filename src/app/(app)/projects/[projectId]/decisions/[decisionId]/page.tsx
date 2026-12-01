@@ -6,7 +6,13 @@ import {
   requireProjectsContext,
 } from '@/lib/auth/require-projects-context'
 import { projects } from '@/lib/clients/projects'
-import { ProjectsPageHeader } from '@/design-system/layout/projects-page-header'
+import {
+  Page,
+  PageBack,
+  PageDescription,
+  PageHeader,
+  PageTitle,
+} from '@/design-system/layout/page'
 import { ProjectBreadcrumb } from '../../_components/project-breadcrumb.js'
 import { ProjectTabs } from '../../_components/project-tabs.js'
 import { DecisionRecordView } from '@/features/decisions/decision-record-view'
@@ -68,7 +74,11 @@ export default async function ProjectDecisionPage({
   }
 
   return (
-    <div className="projects-page">
+    <Page>
+      <PageBack
+        href={`/projects/${encodeURIComponent(projectId)}/decisions`}
+        label="Decisions"
+      />
       <ProjectBreadcrumb
         projectId={projectId}
         section={{
@@ -77,11 +87,11 @@ export default async function ProjectDecisionPage({
         }}
       />
       <ProjectTabs projectId={projectId} />
-      <ProjectsPageHeader
-        title={`${decision.data.displayId ?? 'Decision'} ${decision.data.title}`}
-        description={`${projectResult.data.name} decision record`}
-      />
-      <div className="mt-4">
+      <PageHeader>
+        <PageTitle>{`${decision.data.displayId ?? 'Decision'} ${decision.data.title}`}</PageTitle>
+        <PageDescription>{`${projectResult.data.name} decision record`}</PageDescription>
+      </PageHeader>
+      <div>
         <DecisionRecordView
           projectId={projectId}
           decision={decision.data}
@@ -91,6 +101,6 @@ export default async function ProjectDecisionPage({
           glossaryTerms={glossaryTerms}
         />
       </div>
-    </div>
+    </Page>
   )
 }

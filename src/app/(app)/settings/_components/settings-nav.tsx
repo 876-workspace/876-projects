@@ -7,7 +7,8 @@ import {
   GroupedList,
   GroupedListRow,
   GroupedListSection,
-} from '@/components/shell/grouped-list'
+} from '@/design-system/navigation/grouped-list'
+import { PageHeader, PageTitle } from '@/design-system/layout/page'
 import { DestinationTile } from '@/components/shell/nav-icons'
 import { useShellChrome } from '@/components/shell/shell-chrome'
 import {
@@ -48,21 +49,19 @@ export function SettingsNav({ groups }: { groups: SettingsNavGroup[] }) {
       data-settings-view={isIndex ? 'index' : 'subpage'}
       className={cn(
         'flex min-w-0 flex-col gap-5',
-        !isIndex && 'max-sm:hidden',
-        'sm:[--console-list-icon:24px] sm:[--console-list-row:40px]'
+        !isIndex && 'max-md:hidden',
+        'md:[--console-list-icon:24px] md:[--console-list-row:40px]'
       )}
     >
       {isIndex ? (
-        <header className="projects-page-header sm:hidden">
-          <div className="min-w-0 flex-1">
-            <h1 className="projects-page-title">Settings</h1>
-          </div>
-        </header>
+        <PageHeader className="md:hidden">
+          <PageTitle>Settings</PageTitle>
+        </PageHeader>
       ) : null}
 
-      <GroupedList className="gap-5 sm:gap-4">
+      <GroupedList className="gap-5 md:gap-4">
         {isIndex && chrome ? (
-          <GroupedListSection className="sm:hidden">
+          <GroupedListSection className="md:hidden">
             <li>
               <AccountSheet
                 user={chrome.user}
@@ -78,7 +77,7 @@ export function SettingsNav({ groups }: { groups: SettingsNavGroup[] }) {
                   <button
                     type="button"
                     aria-label="Open account"
-                    className="projects-grouped-row hover:bg-hover active:bg-hover focus-visible:outline-info flex w-full items-center gap-3 px-4 py-3 text-left outline-none focus-visible:outline-2 focus-visible:-outline-offset-2"
+                    className="ds-grouped-row hover:bg-hover active:bg-hover flex w-full items-center gap-3 px-4 py-3 text-left outline-none focus-visible:ring-2 focus-visible:ring-(--console-focus) focus-visible:ring-inset"
                   >
                     <Avatar className="size-12 after:border-0">
                       {chrome.user.avatar ? (
@@ -120,7 +119,7 @@ export function SettingsNav({ groups }: { groups: SettingsNavGroup[] }) {
                 <DestinationTile
                   destination={item.icon}
                   fallbackIcon={item.icon}
-                  className="sm:[&>svg]:size-3.5"
+                  className="md:[&>svg]:size-3.5"
                 />
               )
 
@@ -134,7 +133,7 @@ export function SettingsNav({ groups }: { groups: SettingsNavGroup[] }) {
                     disabled
                     chevron={false}
                     rowTitle="Planned"
-                    className="sm:gap-2.5 sm:px-3 sm:py-1.5"
+                    className="md:gap-2.5 md:px-3 md:py-1.5"
                   />
                 )
               }
@@ -147,7 +146,7 @@ export function SettingsNav({ groups }: { groups: SettingsNavGroup[] }) {
                   title={item.label}
                   href={item.href}
                   current={active}
-                  className="sm:gap-2.5 sm:px-3 sm:py-1.5 sm:[&>svg:last-child]:hidden"
+                  className="md:gap-2.5 md:px-3 md:py-1.5 md:[&>svg:last-child]:hidden"
                 />
               )
             })}

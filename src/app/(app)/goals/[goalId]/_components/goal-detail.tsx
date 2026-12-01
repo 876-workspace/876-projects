@@ -14,10 +14,10 @@ import { GoalChildList } from '@/features/projects/goal-detail'
 import type { ReactNode } from 'react'
 
 import { DetailHero } from '@/components/patterns/detail/detail-hero'
-import { FactRail, FactRow } from '@/design-system/layout/detail-fact-rail'
+import { FactList, FactRow } from '@/design-system/data/fact-row'
 import { GOAL_SINGULAR } from '@/lib/goal-term'
 import { HatchBar } from '@/design-system/data/hatch-bar'
-import { StatusChip, StatusDot } from '@/design-system/data/status-dot'
+import { Badge } from '@/design-system/primitives/badge'
 import { CheckCircle, FlagIcon, Minus } from '@/components/ui/icons'
 import { IconTile } from '@/design-system/primitives/icon-tile'
 import { IssueHeader } from '@/app/(app)/issues/[issueRef]/_components/issue-header'
@@ -109,13 +109,13 @@ export function GoalDetailView({
         }
         title={goal.name}
         status={
-          <StatusChip tone={statusTone(goal.status)}>
+          <Badge tone={statusTone(goal.status)}>
             {goal.status === 'completed'
               ? 'Completed'
               : goal.status === 'canceled'
                 ? 'Canceled'
                 : 'Open'}
-          </StatusChip>
+          </Badge>
         }
         description={
           goal.summary || goal.description ? (
@@ -124,7 +124,7 @@ export function GoalDetailView({
                 <p className="text-fg text-small leading-6">{goal.summary}</p>
               ) : null}
               {goal.description ? (
-                <p className="projects-page-description">{goal.description}</p>
+                <p className="text-body text-fg-muted">{goal.description}</p>
               ) : null}
             </div>
           ) : undefined
@@ -272,7 +272,8 @@ export function GoalDetailView({
                           <span className="min-w-0 flex-1">
                             {criterion.description}
                           </span>
-                          <StatusDot
+                          <Badge
+                            variant="dot"
                             tone={
                               criterion.status === 'passed'
                                 ? 'positive'
@@ -280,7 +281,7 @@ export function GoalDetailView({
                             }
                           >
                             {criterion.status}
-                          </StatusDot>
+                          </Badge>
                         </li>
                       ))}
                     </ul>
@@ -367,16 +368,20 @@ export function GoalDetailView({
 
         <Section aria-label={`${goalNoun} details`}>
           <SectionHeader title="Details" />
-          <FactRail>
-            <dl>
-              <FactRow label="Project">{projectName}</FactRow>
-              <FactRow label="Owner">{owner}</FactRow>
-              <FactRow label="Start">{formatDate(goal.startDate)}</FactRow>
-              <FactRow label="Target">{formatDate(goal.targetDate)}</FactRow>
-              <FactRow label="Order">{String(goal.position)}</FactRow>
-              <FactRow label="Updated">{formatDate(goal.updatedAt)}</FactRow>
-            </dl>
-          </FactRail>
+          <aside className="min-w-0 lg:sticky lg:top-6 lg:w-[300px] lg:shrink-0 lg:self-start">
+            <Card className="py-2">
+              <CardContent>
+                <FactList>
+                  <FactRow label="Project" value={projectName} />
+                  <FactRow label="Owner" value={owner} />
+                  <FactRow label="Start" value={formatDate(goal.startDate)} />
+                  <FactRow label="Target" value={formatDate(goal.targetDate)} />
+                  <FactRow label="Order" value={String(goal.position)} />
+                  <FactRow label="Updated" value={formatDate(goal.updatedAt)} />
+                </FactList>
+              </CardContent>
+            </Card>
+          </aside>
         </Section>
       </div>
       {previewIssue ? (
@@ -386,7 +391,10 @@ export function GoalDetailView({
           className="border-line bg-raised fixed inset-0 z-40 overflow-y-auto border-l p-4 shadow-xl sm:inset-y-0 sm:left-auto sm:w-[min(32rem,90vw)] sm:p-6"
         >
           <div className="mb-4 flex items-center justify-between gap-3">
-            <h2 id="goal-issue-preview-title" className="projects-eyebrow">
+            <h2
+              id="goal-issue-preview-title"
+              className="text-caption text-fg-muted"
+            >
               Issue preview
             </h2>
             <Link

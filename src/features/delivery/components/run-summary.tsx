@@ -5,9 +5,9 @@ import type {
   AcceptanceCriterion,
 } from '@876/projects/contracts'
 import { EntityChip } from '@/components/patterns/entity-chip'
-import { StatusDot } from '@/design-system/data/status-dot'
-import { StatBlock } from '@/design-system/data/stat-block'
-import { VerificationBar } from '@/design-system/data/hatch-bar'
+import { Badge } from '@/design-system/primitives/badge'
+import { Stat } from '@/design-system/data/stat'
+import { VerificationBar } from './verification-bar.js'
 import { ExecutionAttribution } from './execution-attribution.js'
 import { runLabel } from '../lib/run-label'
 import { UNKNOWN_PERSON } from '@/lib/people/display'
@@ -37,12 +37,22 @@ export function VerificationSummary({
         label={`${counts.passed} passed, ${counts.failed} failed, ${counts.pending} pending, ${counts.skipped} skipped`}
       />
       <span className="flex min-w-0 flex-wrap gap-1.5">
-        <StatusDot tone="positive">{counts.passed} passed</StatusDot>
-        <StatusDot tone="negative">{counts.failed} failed</StatusDot>
-        <StatusDot tone="info">{counts.pending} pending</StatusDot>
-        <StatusDot tone="neutral">{counts.skipped} skipped</StatusDot>
+        <Badge variant="dot" tone="positive">
+          {counts.passed} passed
+        </Badge>
+        <Badge variant="dot" tone="negative">
+          {counts.failed} failed
+        </Badge>
+        <Badge variant="dot" tone="info">
+          {counts.pending} pending
+        </Badge>
+        <Badge variant="dot" tone="neutral">
+          {counts.skipped} skipped
+        </Badge>
         {counts.waived > 0 && (
-          <StatusDot tone="neutral">{counts.waived} waived</StatusDot>
+          <Badge variant="dot" tone="neutral">
+            {counts.waived} waived
+          </Badge>
         )}
       </span>
     </span>
@@ -106,12 +116,12 @@ export function RunSummary({
               number: run.number,
             })}
           </h2>
-          <StatusDot tone={runStatusTone(displayStatus)}>
+          <Badge variant="dot" tone={runStatusTone(displayStatus)}>
             <span className="capitalize">{displayStatus}</span>
-          </StatusDot>
-          <StatusDot tone="neutral">
+          </Badge>
+          <Badge variant="dot" tone="neutral">
             <span className="capitalize">{run.strategy}</span>
-          </StatusDot>
+          </Badge>
         </div>
         {issue ? (
           <div className="mt-2 max-w-full">
@@ -124,71 +134,95 @@ export function RunSummary({
       <Card>
         <CardContent>
           <div className="grid gap-x-4 gap-y-5 sm:grid-cols-2 lg:grid-cols-4">
-            <StatBlock
-              size="sm"
+            <Stat
               label="Owner"
-              value={owner ?? 'Not recorded'}
-              muted={!owner}
+              value={
+                <span className={!owner ? 'text-fg-muted text-heading' : 'text-heading'}>
+                  {owner ?? 'Not recorded'}
+                </span>
+              }
             />
-            <StatBlock
-              size="sm"
+            <Stat
               label="Executions"
-              value={executions?.length ?? 'Unavailable'}
-              muted={executions === null}
+              value={
+                <span
+                  className={
+                    executions === null
+                      ? 'text-fg-muted text-heading'
+                      : 'text-heading'
+                  }
+                >
+                  {executions?.length ?? 'Unavailable'}
+                </span>
+              }
             />
-            <StatBlock
-              size="sm"
+            <Stat
               label="Reports on this page"
               value={
-                reportCount === null
-                  ? 'Unavailable'
-                  : `${reportCount}${reportsHaveMore ? '+' : ''}`
+                <span
+                  className={
+                    reportCount === null
+                      ? 'text-fg-muted text-heading'
+                      : 'text-heading'
+                  }
+                >
+                  {reportCount === null
+                    ? 'Unavailable'
+                    : `${reportCount}${reportsHaveMore ? '+' : ''}`}
+                </span>
               }
-              muted={reportCount === null}
             />
-            <StatBlock
-              size="sm"
+            <Stat
               label="Acceptance"
               value={
-                criteria === null || resolvedCriteria === null
-                  ? 'Unavailable'
-                  : `${resolvedCriteria} / ${criteria.length} resolved`
+                <span
+                  className={
+                    criteria === null
+                      ? 'text-fg-muted text-heading'
+                      : 'text-heading'
+                  }
+                >
+                  {criteria === null || resolvedCriteria === null
+                    ? 'Unavailable'
+                    : `${resolvedCriteria} / ${criteria.length} resolved`}
+                </span>
               }
-              muted={criteria === null}
             />
-            <StatBlock
-              size="sm"
+            <Stat
               label="Base branch"
               value={
                 run.baseBranch ? (
                   <EntityChip mono>{run.baseBranch}</EntityChip>
                 ) : (
-                  'Not recorded'
+                  <span className="text-fg-muted text-heading">Not recorded</span>
                 )
               }
-              muted={!run.baseBranch}
             />
-            <StatBlock
-              size="sm"
+            <Stat
               label="Working branch"
               value={
                 run.workingBranch ? (
                   <EntityChip mono>{run.workingBranch}</EntityChip>
                 ) : (
-                  'Not recorded'
+                  <span className="text-fg-muted text-heading">Not recorded</span>
                 )
               }
-              muted={!run.workingBranch}
             />
-            <StatBlock
-              size="sm"
+            <Stat
               label="Duration"
               value={
-                duration === null
-                  ? 'Not started'
-                  : `${Math.floor(duration / 60)} minutes`
+                <span
+                  className={
+                    duration === null
+                      ? 'text-fg-muted text-heading'
+                      : 'text-heading'
+                  }
+                >
+                  {duration === null
+                    ? 'Not started'
+                    : `${Math.floor(duration / 60)} minutes`}
+                </span>
               }
-              muted={duration === null}
             />
             <div className="flex min-w-0 flex-col items-start gap-2">
               <span className="text-fg-muted text-caption block truncate">

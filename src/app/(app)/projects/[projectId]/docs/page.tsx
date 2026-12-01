@@ -14,6 +14,7 @@ import {
   DocsHomeData,
   DocsSearchResults,
 } from '@/features/docs/components/docs-data'
+import { Page, PageTitle } from '@/design-system/layout/page'
 import { Skeleton } from '@/design-system/data/skeleton'
 
 export async function generateMetadata({
@@ -43,7 +44,7 @@ export default async function DocsIndexPage({
 
   if (query.length === 0) {
     return (
-      <div className="projects-page">
+      <Page>
         <ProjectBreadcrumb projectId={projectId} />
         <ProjectTabs projectId={projectId} />
         <DocsModeToggle
@@ -52,7 +53,7 @@ export default async function DocsIndexPage({
           canMaintain={canAccess(access, 'docs.maintain')}
         />
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-          <h1 className="projects-page-title">Docs</h1>
+          <PageTitle>Docs</PageTitle>
           <DocsSearchForm base={base} query="" />
         </div>
         <Suspense fallback={<Skeleton className="h-64" />}>
@@ -63,16 +64,16 @@ export default async function DocsIndexPage({
             canMaintain={canAccess(access, 'docs.maintain')}
           />
         </Suspense>
-      </div>
+      </Page>
     )
   }
 
   return (
-    <div className="projects-page">
+    <Page>
       <ProjectBreadcrumb projectId={projectId} />
       <ProjectTabs projectId={projectId} />
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <h1 className="projects-page-title">Docs</h1>
+        <PageTitle>Docs</PageTitle>
         <DocsSearchForm base={base} query={query} />
       </div>
       <div className="max-w-[76ch] min-w-0">
@@ -90,6 +91,6 @@ export default async function DocsIndexPage({
           </Suspense>
         </div>
       </div>
-    </div>
+    </Page>
   )
 }

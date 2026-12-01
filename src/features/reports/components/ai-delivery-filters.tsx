@@ -1,6 +1,13 @@
 import { projects } from '@/lib/clients/projects'
 import type { AiDeliveryReportQuery } from '@/types/reporting'
+import {
+  ActiveFilterChips,
+  FilterField,
+  ListFilterMenu,
+  type ActiveFilterChip,
+} from '@/components/patterns/list-filter-menu'
 import { Callout } from '@/design-system/data/callout'
+import { ResourceToolbar } from '@/design-system/data/resource-toolbar'
 import { NativeSelect } from '@/design-system/forms/native-select'
 import { Button } from '@/design-system/primitives/button'
 
@@ -14,42 +21,88 @@ export async function AiDeliveryFilters({
   const result = await projects.projects.list(orgId)
   if (result.error)
     return (
-      <Callout tone="negative" role="alert" label="Project choices unavailable">
-        {result.error.message}
-      </Callout>
+      <>
+        <ResourceToolbar
+          title="AI runs"
+          description="Execution, orchestration, and result analytics for the selected period."
+        />
+        <div className="mb-4">
+          <Callout
+            tone="negative"
+            role="alert"
+            label="Project choices unavailable"
+          >
+            {result.error.message}
+          </Callout>
+        </div>
+      </>
     )
 
+  const clearHref = `/reports/ai-delivery?from=${period.from}&to=${period.to}`
+  const selectedProject = period.projectId
+    ? result.data.data.find((project) => project.id === period.projectId)
+    : undefined
+
+  const chips: ActiveFilterChip[] = period.projectId
+    ? [
+        {
+          id: 'projectId',
+          field: 'Project',
+          value: selectedProject?.name ?? 'Selected project',
+          removeHref: clearHref,
+          removeLabel: 'Remove project filter',
+        },
+      ]
+    : []
+
   return (
-    <form
-      action="/reports/ai-delivery"
-      method="get"
-      className="flex flex-wrap items-end gap-3"
-      aria-label="Analytics filters"
-    >
-      <input type="hidden" name="from" value={period.from} />
-      <input type="hidden" name="to" value={period.to} />
-      <label className="flex flex-col gap-1">
-        <span className="text-fg-muted text-caption font-medium">Project</span>
-        <NativeSelect
-          name="projectId"
-          defaultValue={period.projectId ?? ''}
-          className="min-w-48"
+    <ResourceToolbar
+      title="AI runs"
+      description="Execution, orchestration, and result analytics for the selected period."
+      controls={
+        <ListFilterMenu
+          label="Filter"
+          activeCount={chips.length}
+          clearHref={chips.length > 0 ? clearHref : undefined}
         >
-          <option value="">All projects</option>
-          {period.projectId &&
-          !result.data.data.some(
-            (project) => project.id === period.projectId
-          ) ? (
-            <option value={period.projectId}>Selected project</option>
-          ) : null}
-          {result.data.data.map((project) => (
-            <option key={project.id} value={project.id}>
-              {project.name}
-            </option>
-          ))}
-        </NativeSelect>
-      </label>
-      <Button type="submit">Apply filters</Button>
-    </form>
+          <form
+            action="/reports/ai-delivery"
+            method="get"
+            className="grid gap-3"
+            aria-label="Analytics filters"
+          >
+            <input type="hidden" name="from" value={period.from} />
+            <input type="hidden" name="to" value={period.to} />
+            <FilterField label="Project">
+              <NativeSelect
+                name="projectId"
+                defaultValue={period.projectId ?? ''}
+                className="w-full"
+              >
+                <option value="">All projects</option>
+                {period.projectId && !selectedProject ? (
+                  <option value={period.projectId}>Selected project</option>
+                ) : null}
+                {result.data.data.map((project) => (
+                  <option key={project.id} value={project.id}>
+                    {project.name}
+                  </option>
+                ))}
+              </NativeSelect>
+            </FilterField>
+            <div className="flex justify-end">
+              <Button type="submit" size="sm">
+                Apply filters
+              </Button>
+            </div>
+          </form>
+        </ListFilterMenu>
+      }
+      filters={
+        chips.length > 0 ? (
+          <ActiveFilterChips chips={chips} clearHref={clearHref} />
+        ) : undefined
+      }
+    />
   )
 }

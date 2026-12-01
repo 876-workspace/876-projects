@@ -6,11 +6,11 @@ import {
   requireProjectsContext,
 } from '@/lib/auth/require-projects-context'
 import { projects } from '@/lib/clients/projects'
-import { ProjectsPageHeader } from '@/design-system/layout/projects-page-header'
+import { Callout } from '@/design-system/data/callout'
+import { Page } from '@/design-system/layout/page'
 import { ProjectBreadcrumb } from '../_components/project-breadcrumb.js'
 import { ProjectTabs } from '../_components/project-tabs.js'
 import { ProjectRunsView } from '@/features/projects/runs/project-runs-view'
-import { Callout } from '@/design-system/data/callout'
 
 export async function generateMetadata({
   params,
@@ -44,9 +44,15 @@ export default async function ProjectRunsPage({
   if (projectResult.error?.code === 'projects/project-not-found') notFound()
   if (projectResult.error || !projectResult.data) {
     return (
-      <Callout tone="negative" role="alert" label="Project could not be loaded">
-        {projectResult.error?.message ?? 'Please try again.'}
-      </Callout>
+      <Page>
+        <Callout
+          tone="negative"
+          role="alert"
+          label="Project could not be loaded"
+        >
+          {projectResult.error?.message ?? 'Please try again.'}
+        </Callout>
+      </Page>
     )
   }
 
@@ -58,23 +64,23 @@ export default async function ProjectRunsPage({
 
   if (rollup.error || !rollup.data) {
     return (
-      <Callout tone="negative" role="alert" label="Runs could not be loaded">
-        {rollup.error?.message ?? 'Please try again.'}
-      </Callout>
+      <Page>
+        <Callout tone="negative" role="alert" label="Runs could not be loaded">
+          {rollup.error?.message ?? 'Please try again.'}
+        </Callout>
+      </Page>
     )
   }
 
   return (
-    <div className="projects-page">
+    <Page>
       <ProjectBreadcrumb projectId={projectId} />
       <ProjectTabs projectId={projectId} />
-      <ProjectsPageHeader
-        title={`${projectResult.data.name} Runs`}
-        description="Delivery runs, agent execution sessions, checks and pull requests."
-      />
 
       <div className="mt-4">
         <ProjectRunsView
+          title={`${projectResult.data.name} Runs`}
+          description="Delivery runs, agent execution sessions, checks and pull requests."
           projectId={projectId}
           data={rollup.data}
           currentFilters={{
@@ -84,6 +90,6 @@ export default async function ProjectRunsPage({
           }}
         />
       </div>
-    </div>
+    </Page>
   )
 }

@@ -7,7 +7,12 @@ import {
   requireAppAccess,
   requireProjectsContext,
 } from '@/lib/auth/require-projects-context'
-import { ProjectsPageHeader } from '@/design-system/layout/projects-page-header'
+import {
+  Page,
+  PageBack,
+  PageHeader,
+  PageTitle,
+} from '@/design-system/layout/page'
 
 import { RecordCreateForm } from './_components/record-create-form.js'
 import { Callout } from '@/design-system/data/callout'
@@ -32,7 +37,7 @@ export default async function NewRecordPage({ params }: Props) {
   if (loaded.status === 'not-found') notFound()
   if (loaded.status === 'error') {
     return (
-      <div className="projects-page">
+      <Page>
         <Callout
           tone="negative"
           role="alert"
@@ -40,7 +45,7 @@ export default async function NewRecordPage({ params }: Props) {
         >
           {loaded.error.message}
         </Callout>
-      </div>
+      </Page>
     )
   }
 
@@ -48,13 +53,16 @@ export default async function NewRecordPage({ params }: Props) {
   const base = `/m/${encodeURIComponent(bundle.module.key)}`
 
   return (
-    <div className="projects-page">
-      <p className="projects-eyebrow">
+    <Page>
+      <PageBack href={base} label={bundle.module.pluralName} />
+      <p className="text-fg-muted text-caption font-medium max-md:hidden">
         <Link href={base} className="hover:text-fg">
           {bundle.module.pluralName}
         </Link>
       </p>
-      <ProjectsPageHeader title={`New ${bundle.module.singularName}`} />
+      <PageHeader>
+        <PageTitle>{`New ${bundle.module.singularName}`}</PageTitle>
+      </PageHeader>
       {bundle.loadError ? (
         <Callout
           tone="negative"
@@ -75,6 +83,6 @@ export default async function NewRecordPage({ params }: Props) {
         cancelHref={base}
         successHrefBase={base}
       />
-    </div>
+    </Page>
   )
 }

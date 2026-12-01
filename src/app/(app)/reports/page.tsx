@@ -12,11 +12,35 @@ import {
   requireProjectsContext,
 } from '@/lib/auth/require-projects-context'
 import { resolvePeriod } from '@/lib/period'
-import { ProjectsPageHeader } from '@/design-system/layout/projects-page-header'
-import { ProjectsTableCard } from '@/design-system/data/projects-table-card'
-import { ProjectsTableSkeleton } from '@/design-system/data/projects-table'
+import {
+  Card,
+  CardAction,
+  CardContent,
+  CardHeader,
+  CardTitle,
+} from '@/design-system/data/card'
+import {
+  DataTableSkeleton,
+  type DataTableSkeletonColumn,
+} from '@/design-system/data/data-table-skeleton'
+import { ResourceToolbar } from '@/design-system/data/resource-toolbar'
+import { Page } from '@/design-system/layout/page'
 
 export const metadata: Metadata = { title: 'Reports' }
+
+const HEALTH_SKELETON_COLUMNS: DataTableSkeletonColumn[] = [
+  { label: 'Project' },
+  { label: 'Health', cell: 'badge' },
+  { label: 'Status', cell: 'badge' },
+  { label: 'Progress' },
+  { label: 'Target date' },
+]
+
+const WORK_SKELETON_COLUMNS: DataTableSkeletonColumn[] = [
+  { label: 'Project' },
+  { label: 'Completed' },
+  { label: 'Overdue' },
+]
 
 type Props = {
   searchParams: Promise<{ from?: string; to?: string }>
@@ -28,8 +52,8 @@ export default async function ReportsPage({ searchParams }: Props) {
   const period = resolvePeriod(await searchParams)
 
   return (
-    <div className="projects-page">
-      <ProjectsPageHeader
+    <Page>
+      <ResourceToolbar
         title="Reports"
         description="Project health and work analytics for the selected period."
       />
@@ -42,23 +66,35 @@ export default async function ReportsPage({ searchParams }: Props) {
         />
         <ReportLinks current={null} period={period} />
 
-        <ProjectsTableCard
-          title="Project health"
-          toolbar={
-            <CsvExportLink
-              href={csvExportHref('health')}
-              download="health-report.csv"
-            />
-          }
-        >
-          <Suspense fallback={<ProjectsTableSkeleton rows={5} columns={5} />}>
-            <HealthReportData
-              orgId={orgId}
-              userId={userId}
-              projectHrefBase="/projects"
-            />
-          </Suspense>
-        </ProjectsTableCard>
+        <Card>
+          <CardHeader>
+            <CardTitle role="heading" aria-level={2}>
+              Project health
+            </CardTitle>
+            <CardAction>
+              <CsvExportLink
+                href={csvExportHref('health')}
+                download="health-report.csv"
+              />
+            </CardAction>
+          </CardHeader>
+          <CardContent className="px-0">
+            <Suspense
+              fallback={
+                <DataTableSkeleton
+                  columns={HEALTH_SKELETON_COLUMNS}
+                  card={false}
+                />
+              }
+            >
+              <HealthReportData
+                orgId={orgId}
+                userId={userId}
+                projectHrefBase="/projects"
+              />
+            </Suspense>
+          </CardContent>
+        </Card>
 
         <section aria-labelledby="reports-work" className="flex flex-col gap-3">
           <div className="flex flex-wrap items-center justify-between gap-3">
@@ -72,15 +108,13 @@ export default async function ReportsPage({ searchParams }: Props) {
           </div>
           <Suspense
             fallback={
-              <div className="border-line min-w-0 overflow-x-auto border-y">
-                <ProjectsTableSkeleton rows={4} columns={3} />
-              </div>
+              <DataTableSkeleton columns={WORK_SKELETON_COLUMNS} rows={4} />
             }
           >
             <WorkReportData orgId={orgId} userId={userId} period={period} />
           </Suspense>
         </section>
       </div>
-    </div>
+    </Page>
   )
 }

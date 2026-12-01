@@ -6,7 +6,7 @@ import type {
   DecisionReferences,
 } from '@876/projects/contracts'
 import { Markdown } from '@/components/ui/components/markdown'
-import { StatusChip } from '@/design-system/data/status-dot'
+import { Badge } from '@/design-system/primitives/badge'
 import { formatDate } from '@/features/projects/format-date'
 import { GlossaryAnnotatedText } from '@/features/glossary/glossary-annotated-text'
 import { GlossaryContextProvider } from '@/features/glossary/glossary-context'
@@ -141,13 +141,13 @@ export function DecisionRecordView({
                 </div>
                 <div className="flex flex-wrap items-center gap-2">
                   {decision.knowledgeSource?.state === 'missing' ? (
-                    <StatusChip tone="warning">Missing in Git</StatusChip>
+                    <Badge tone="warning">Missing in Git</Badge>
                   ) : decision.knowledgeSource?.state === 'conflict' ? (
-                    <StatusChip tone="warning">Parse error in Git</StatusChip>
+                    <Badge tone="warning">Parse error in Git</Badge>
                   ) : null}
-                  <StatusChip tone={decisionStatusTone(decision.status)}>
+                  <Badge tone={decisionStatusTone(decision.status)}>
                     {decisionStatusLabel(decision.status)}
-                  </StatusChip>
+                  </Badge>
                 </div>
               </div>
               {decision.decidedAt !== null ? (

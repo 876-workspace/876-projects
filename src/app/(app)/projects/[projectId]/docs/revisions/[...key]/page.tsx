@@ -20,6 +20,7 @@ import {
 } from '@/features/docs/components/docs-revisions'
 import { docsPageHref } from '@/features/docs/docs-tree'
 import { Callout } from '@/design-system/data/callout'
+import { Page, PageTitle } from '@/design-system/layout/page'
 import { Skeleton } from '@/design-system/data/skeleton'
 
 export const metadata = { title: 'Revision history · Docs' }
@@ -41,12 +42,12 @@ export default async function DocsRevisionsPage({
   if (detail.error?.code === 'projects/docs-page-not-found') notFound()
   if (detail.error)
     return (
-      <div className="projects-page">
+      <Page>
         <ProjectTabs projectId={projectId} />
         <Callout tone="negative" role="alert" label="Docs page unavailable">
           {detail.error.message}
         </Callout>
-      </div>
+      </Page>
     )
   const page = detail.data.page
   const placement = detail.data.placement
@@ -59,7 +60,7 @@ export default async function DocsRevisionsPage({
       )
     : null
   return (
-    <div className="projects-page">
+    <Page>
       <ProjectBreadcrumb projectId={projectId} />
       <ProjectTabs projectId={projectId} />
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
@@ -94,7 +95,7 @@ export default async function DocsRevisionsPage({
           )
         }
       >
-        <h1 className="projects-page-title">Revision history</h1>
+        <PageTitle>Revision history</PageTitle>
         <div className="mt-4">
           <Suspense fallback={<Skeleton className="h-32" />}>
             <DocsRevisionsData
@@ -115,6 +116,6 @@ export default async function DocsRevisionsPage({
           </Suspense>
         ) : null}
       </DocsShell>
-    </div>
+    </Page>
   )
 }

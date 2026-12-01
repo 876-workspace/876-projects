@@ -14,6 +14,7 @@ import { PreferenceForm } from '@/features/preferences/preference-form'
 
 import { ProjectBreadcrumb } from '../_components/project-breadcrumb.js'
 import { ProjectTabs } from '../_components/project-tabs.js'
+import { Page, PageTitle } from '@/design-system/layout/page'
 import { Skeleton } from '@/design-system/data/skeleton'
 import { SectionHeading } from '@/components/patterns/section'
 import { Callout } from '@/design-system/data/callout'
@@ -42,10 +43,10 @@ export default async function ProjectSettingsPage({
   const { error } = (await searchParams) ?? {}
 
   return (
-    <div className="projects-page">
+    <Page>
       <ProjectBreadcrumb projectId={projectId} />
       <ProjectTabs projectId={projectId} />
-      <h1 className="projects-page-title">Settings</h1>
+      <PageTitle>Settings</PageTitle>
       <Suspense fallback={<Skeleton className="h-64" />}>
         <ProjectSettingsData
           orgId={orgId}
@@ -83,7 +84,7 @@ export default async function ProjectSettingsPage({
           />
         </Suspense>
       </section>
-    </div>
+    </Page>
   )
 }
 

@@ -14,8 +14,8 @@ import { loadWorkflowStateOptions } from '@/features/projects/workflow-state-opt
 import { loadMemberLabels } from '@/features/projects/member-labels'
 import { requireProjectsContext } from '@/lib/auth/require-projects-context'
 import { projects } from '@/lib/clients/projects'
-import { IssuesTable } from '@/design-system/data/issues-table'
-import { ProjectsPagination } from '@/design-system/data/projects-pagination'
+import { IssuesTable } from './issues-table.js'
+import { DataTablePagination } from '@/design-system/data/data-table-pagination'
 import type { IssueGroupBy } from '@/types/issues'
 import { Callout } from '@/design-system/data/callout'
 import { SectionHeading } from '@/components/patterns/section'
@@ -171,8 +171,8 @@ export async function IssuesData({
             ))}
           </div>
         )}
-        <div className="border-divider border-t px-4 pt-3 pb-1">
-          <ProjectsPagination
+        <div className="pt-3">
+          <DataTablePagination
             countLabel={
               groupBy === 'none' || groups.length > 0
                 ? countLabel

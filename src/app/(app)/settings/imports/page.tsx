@@ -1,22 +1,23 @@
+import Link from 'next/link'
+
 import {
   requireAppAccess,
   requireProjectsContext,
 } from '@/lib/auth/require-projects-context'
 import { IMPORT_SOURCE_VALUES, toUiImportJob } from '@/lib/integration-mappers'
 import { integration } from '@/lib/clients/integration'
-import { ProjectsPageHeader } from '@/design-system/layout/projects-page-header'
-
-import { ProjectsImportJobList } from './_components/import-job-list.js'
-import { ImportUploadForm } from './_components/import-upload-form.js'
+import { Callout } from '@/design-system/data/callout'
 import {
   Card,
   CardContent,
   CardHeader,
   CardTitle,
 } from '@/design-system/data/card'
+import { ResourceToolbar } from '@/design-system/data/resource-toolbar'
 import { buttonVariants } from '@/design-system/primitives/button'
-import { Callout } from '@/design-system/data/callout'
-import Link from 'next/link'
+
+import { ProjectsImportJobList } from './_components/import-job-list.js'
+import { ImportUploadForm } from './_components/import-upload-form.js'
 
 export const metadata = { title: 'Imports' }
 
@@ -28,12 +29,12 @@ export default async function ImportsPage() {
   const jobs = (result.data?.data ?? []).map(toUiImportJob)
 
   return (
-    <div className="flex min-w-0 flex-col gap-4">
-      <ProjectsPageHeader
+    <div className="flex min-w-0 flex-col">
+      <ResourceToolbar
         title="Imports"
         description="Files must be 5 MB or smaller."
       />
-      <div className="flex min-w-0 flex-col gap-8">
+      <div className="flex min-w-0 flex-col gap-6">
         <div className="max-w-3xl">
           <Card>
             <CardHeader>
@@ -55,13 +56,13 @@ export default async function ImportsPage() {
           <CardContent>
             <div className="flex flex-wrap gap-2">
               <Link
-                href={'/api/exports/work-items'}
+                href="/api/exports/work-items"
                 className={buttonVariants({ variant: 'secondary', size: 'sm' })}
               >
                 Export work items (CSV)
               </Link>
               <Link
-                href={'/api/exports/time-entries'}
+                href="/api/exports/time-entries"
                 className={buttonVariants({ variant: 'secondary', size: 'sm' })}
               >
                 Export time entries (CSV)

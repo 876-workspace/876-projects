@@ -5,7 +5,11 @@ import {
   requireProjectsContext,
 } from '@/lib/auth/require-projects-context'
 import { projects } from '@/lib/clients/projects'
-import { ProjectsPageHeader } from '@/design-system/layout/projects-page-header'
+import {
+  PageDescription,
+  PageHeader,
+  PageTitle,
+} from '@/design-system/layout/page'
 import { PreferenceForm } from '@/features/preferences/preference-form'
 import { Callout } from '@/design-system/data/callout'
 
@@ -26,10 +30,13 @@ export default async function AgentsSettingsPage({
 
   return (
     <div className="flex min-w-0 flex-col gap-4">
-      <ProjectsPageHeader
-        title="Agents & planning"
-        description="How agents plan, write, delegate and use AI in this organization. Your own instructions and repository instructions always come first."
-      />
+      <PageHeader>
+        <PageTitle>Agents &amp; planning</PageTitle>
+        <PageDescription>
+          How agents plan, write, delegate and use AI in this organization. Your
+          own instructions and repository instructions always come first.
+        </PageDescription>
+      </PageHeader>
       {error ? (
         <Callout
           tone="negative"

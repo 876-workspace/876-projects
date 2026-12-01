@@ -1,4 +1,4 @@
-import { StatusChip } from '@/design-system/data/status-dot'
+import { Badge } from '@/design-system/primitives/badge'
 import { Markdown } from '@/components/ui/components/markdown'
 import type { ExecutionReview, ReviewFinding } from '@876/projects/reviews'
 import { FindingContextProvider } from './finding-context'
@@ -30,9 +30,9 @@ export function ReviewPanel({
           .map((review) => (
             <li key={review.id} className="flex flex-col gap-2">
               <div className="flex flex-wrap items-center gap-2">
-                <StatusChip tone={VERDICT_TONE[review.verdict]}>
+                <Badge tone={VERDICT_TONE[review.verdict]}>
                   Verdict: {VERDICT_LABEL[review.verdict]}
-                </StatusChip>
+                </Badge>
                 <span className="text-fg-muted text-caption">
                   Reviewer: {reviewer(review)} ·{' '}
                   {formatReviewDate(review.createdAt)}

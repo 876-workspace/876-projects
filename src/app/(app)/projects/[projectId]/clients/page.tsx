@@ -10,6 +10,7 @@ import {
 } from '@/lib/auth/require-projects-context'
 import { ProjectBreadcrumb } from '../_components/project-breadcrumb.js'
 import { ProjectTabs } from '../_components/project-tabs.js'
+import { Page, PageTitle } from '@/design-system/layout/page'
 import { Skeleton } from '@/design-system/data/skeleton'
 
 export async function generateMetadata({
@@ -31,10 +32,10 @@ export default async function ProjectClientsPage({ params }: Props) {
   const { projectId } = await params
 
   return (
-    <div className="projects-page">
+    <Page>
       <ProjectBreadcrumb projectId={projectId} />
       <ProjectTabs projectId={projectId} />
-      <h1 className="projects-page-title">Clients</h1>
+      <PageTitle>Clients</PageTitle>
       <Suspense fallback={<Skeleton className="h-64" />}>
         <ProjectClientsData
           orgId={orgId}
@@ -42,6 +43,6 @@ export default async function ProjectClientsPage({ params }: Props) {
           canEdit={canAccess(access, 'projects.edit')}
         />
       </Suspense>
-    </div>
+    </Page>
   )
 }

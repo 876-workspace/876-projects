@@ -5,8 +5,12 @@ import {
   requireAppPermission,
   requireProjectsContext,
 } from '@/lib/auth/require-projects-context'
-import { ProjectsPageHeader } from '@/design-system/layout/projects-page-header'
-import { StatusDot } from '@/design-system/data/status-dot'
+import {
+  PageDescription,
+  PageHeader,
+  PageTitle,
+} from '@/design-system/layout/page'
+import { Badge } from '@/design-system/primitives/badge'
 import { resolveSettingsNav } from './_lib/resolve-settings-nav.js'
 import {
   Card,
@@ -26,10 +30,10 @@ export default async function SettingsPage() {
 
   return (
     <div className="flex min-w-0 flex-col gap-6">
-      <ProjectsPageHeader
-        title="Settings"
-        description="Workspace configuration for Projects."
-      />
+      <PageHeader>
+        <PageTitle>Settings</PageTitle>
+        <PageDescription>Workspace configuration for Projects.</PageDescription>
+      </PageHeader>
       {groups.map((group) => (
         <Card key={group.label}>
           <CardHeader>
@@ -69,7 +73,9 @@ export default async function SettingsPage() {
                     <span className="text-fg-muted text-small">
                       {item.label}
                     </span>
-                    <StatusDot tone="neutral">Planned</StatusDot>
+                    <Badge variant="dot" tone="neutral">
+                      Planned
+                    </Badge>
                   </li>
                 )
               )}

@@ -10,8 +10,19 @@ import {
   toUiUnmappedFields,
 } from '@/lib/integration-mappers'
 import { integration } from '@/lib/clients/integration'
-import { ProjectsPageHeader } from '@/design-system/layout/projects-page-header'
-import { ProjectsTableCard } from '@/design-system/data/projects-table-card'
+import {
+  Card,
+  CardContent,
+  CardFooter,
+  CardHeader,
+  CardTitle,
+} from '@/design-system/data/card'
+import {
+  PageBack,
+  PageDescription,
+  PageHeader,
+  PageTitle,
+} from '@/design-system/layout/page'
 
 import { loadUsers } from '../../users/_data'
 import { LinearPeopleMapping } from './_components/linear-people-mapping.js'
@@ -41,7 +52,8 @@ export default async function ImportJobPage({ params }: Props) {
   if (job.error || !job.data)
     return (
       <div className="flex min-w-0 flex-col gap-4">
-        <p className="projects-eyebrow">
+        <PageBack href="/settings/imports" label="Imports" />
+        <p className="text-fg-muted text-caption font-medium max-md:hidden">
           <Link href="/settings/imports" className="hover:text-fg">
             Imports
           </Link>
@@ -77,28 +89,41 @@ export default async function ImportJobPage({ params }: Props) {
 
   return (
     <div className="flex min-w-0 flex-col gap-4">
-      <p className="projects-eyebrow">
+      <PageBack href="/settings/imports" label="Imports" />
+      <p className="text-fg-muted text-caption font-medium max-md:hidden">
         <Link href="/settings/imports" className="hover:text-fg">
           Imports
         </Link>
       </p>
-      <ProjectsPageHeader
-        title="Import job"
-        description={`${job.data.source} · ${job.data.status} · ${job.data.rowCount} rows · ${job.data.successCount} ready · ${job.data.failureCount} with errors`}
-      />
+      <PageHeader>
+        <PageTitle>Import job</PageTitle>
+        <PageDescription>
+          {`${job.data.source} · ${job.data.status} · ${job.data.rowCount} rows · ${job.data.successCount} ready · ${job.data.failureCount} with errors`}
+        </PageDescription>
+      </PageHeader>
       <div className="flex max-w-4xl flex-col gap-8">
-        <ProjectsTableCard
-          title="Preview"
-          footer={`${preview.length} rows in this view`}
-        >
-          <ProjectsImportPreviewTable rows={preview} />
-        </ProjectsTableCard>
-        <ProjectsTableCard
-          title="Unmapped fields"
-          footer={`${unmapped.length} fields in this view`}
-        >
-          <ProjectsUnmappedFieldsTable fields={unmapped} />
-        </ProjectsTableCard>
+        <Card>
+          <CardHeader>
+            <CardTitle>Preview</CardTitle>
+          </CardHeader>
+          <CardContent className="px-0">
+            <ProjectsImportPreviewTable rows={preview} />
+          </CardContent>
+          <CardFooter className="text-fg-muted text-caption border-t">
+            {`${preview.length} rows in this view`}
+          </CardFooter>
+        </Card>
+        <Card>
+          <CardHeader>
+            <CardTitle>Unmapped fields</CardTitle>
+          </CardHeader>
+          <CardContent className="px-0">
+            <ProjectsUnmappedFieldsTable fields={unmapped} />
+          </CardContent>
+          <CardFooter className="text-fg-muted text-caption border-t">
+            {`${unmapped.length} fields in this view`}
+          </CardFooter>
+        </Card>
         <LinearUnmatchedSections unmatched={job.data.unmatched ?? null} />
         {isLinear ? (
           <>

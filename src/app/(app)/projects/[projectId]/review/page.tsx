@@ -7,7 +7,7 @@ import {
   requireProjectsContext,
 } from '@/lib/auth/require-projects-context'
 import { projects } from '@/lib/clients/projects'
-import { ProjectsPageHeader } from '@/design-system/layout/projects-page-header'
+import { Page, PageHeader, PageTitle } from '@/design-system/layout/page'
 import { ProjectBreadcrumb } from '../_components/project-breadcrumb.js'
 import { ProjectTabs } from '../_components/project-tabs.js'
 import { DailyReviewView } from '@/features/daily-review/components/daily-review-view'
@@ -53,11 +53,13 @@ export default async function ProjectDailyReviewPage({
   const canMaintain = canAccess(access, 'docs.maintain')
 
   return (
-    <div className="projects-page min-w-0">
+    <Page>
       <ProjectBreadcrumb projectId={projectId} />
       <ProjectTabs projectId={projectId} />
-      <ProjectsPageHeader title="Review" />
-      <div className="mt-4">
+      <PageHeader>
+        <PageTitle>Review</PageTitle>
+      </PageHeader>
+      <div>
         {result.error || !result.data ? (
           <Callout
             tone="negative"
@@ -75,6 +77,6 @@ export default async function ProjectDailyReviewPage({
           />
         )}
       </div>
-    </div>
+    </Page>
   )
 }

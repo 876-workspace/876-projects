@@ -544,6 +544,7 @@ it('shows the empty state and sends changed filters to the proxy', async () => {
   expect(
     screen.getByText(/session_start through the 876 Projects MCP/)
   ).toBeInTheDocument()
+  fireEvent.click(screen.getByRole('button', { name: /Filter/ }))
   fireEvent.change(screen.getByLabelText('State'), { target: { value: 'all' } })
   fireEvent.change(screen.getByLabelText('Harness'), {
     target: { value: 'codex' },

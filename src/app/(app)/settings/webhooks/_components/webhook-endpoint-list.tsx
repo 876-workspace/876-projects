@@ -1,6 +1,6 @@
 import type { WebhookEndpoint } from '@/features/platform/types'
 
-import { StatusDot } from '@/design-system/data/status-dot'
+import { Badge } from '@/design-system/primitives/badge'
 
 /** Projects-owned webhook endpoint list. */
 export function ProjectsWebhookEndpointList({
@@ -24,9 +24,9 @@ export function ProjectsWebhookEndpointList({
             <span className="text-fg text-caption min-w-0 flex-1 font-mono break-all">
               {endpoint.url}
             </span>
-            <StatusDot tone={endpoint.enabled ? 'positive' : 'neutral'}>
+            <Badge variant="dot" tone={endpoint.enabled ? 'positive' : 'neutral'}>
               {endpoint.enabled ? 'Enabled' : 'Disabled'}
-            </StatusDot>
+            </Badge>
           </div>
           <p className="text-fg-muted text-caption mt-2">
             {endpoint.eventTypes.length === 1

@@ -115,7 +115,7 @@ export function FloatingGlobalAdd({
         type="button"
         aria-label={contextual.action.label}
         onClick={contextual.action.onPress}
-        className="bg-primary text-action-fg fixed right-4 bottom-[var(--projects-mobile-fab-bottom)] z-40 flex size-14 items-center justify-center rounded-full shadow-lg sm:hidden"
+        className="bg-primary text-action-fg fixed right-4 bottom-[var(--projects-mobile-fab-bottom)] z-40 flex size-14 items-center justify-center rounded-full shadow-lg md:hidden"
       >
         <PlusIcon aria-hidden="true" className="size-7" />
       </button>
@@ -132,7 +132,7 @@ export function FloatingGlobalAdd({
         'fixed right-4 bottom-[var(--projects-mobile-fab-bottom)] z-40',
         hidden && 'pointer-events-none invisible',
         'flex size-14 items-center justify-center rounded-full',
-        'shadow-[0_8px_24px_-6px_rgb(0_0_0/0.35)] transition-transform duration-100 active:scale-95 sm:hidden'
+        'shadow-[0_8px_24px_-6px_rgb(0_0_0/0.35)] transition-transform duration-100 active:scale-95 md:hidden'
       )}
     >
       <PlusIcon className="size-7" strokeWidth={2.5} />

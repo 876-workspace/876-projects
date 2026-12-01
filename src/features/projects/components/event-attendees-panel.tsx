@@ -4,7 +4,8 @@ import type { AttendeeResponse, EventAttendee } from '@876/projects/contracts'
 import { useRouter } from 'next/navigation'
 import { useState } from 'react'
 
-import { StatusDot, type StatusTone } from '@/design-system/data/status-dot'
+import { Badge } from '@/design-system/primitives/badge'
+import type { StatusTone } from '@/features/projects/status-tones'
 import { eventsClient } from '@/lib/client/events'
 import { personLabel } from '@/lib/people/display'
 import {
@@ -108,11 +109,12 @@ export function EventAttendeesPanel({
                 >
                   <span className="text-fg flex items-center gap-2">
                     {nameOf(attendee.userId)}
-                    <StatusDot
+                    <Badge
+                      variant="dot"
                       tone={RESPONSE_TONES[attendee.response] ?? 'neutral'}
                     >
                       {RESPONSE_LABELS[attendee.response] ?? attendee.response}
-                    </StatusDot>
+                    </Badge>
                   </span>
                   {attendee.userId === currentUserId ? (
                     <span className="flex gap-1.5">

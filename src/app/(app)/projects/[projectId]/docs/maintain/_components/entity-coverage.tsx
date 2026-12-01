@@ -12,7 +12,7 @@ import {
   docsEntityDepthVocabulary,
   DOCS_KIND_LABELS,
 } from '@876/projects/docs-vocabulary'
-import { StatusDot } from '@/design-system/data/status-dot'
+import { Badge } from '@/design-system/primitives/badge'
 import {
   createDocumentationIssue,
   loadCoverageGaps,
@@ -90,7 +90,9 @@ export function EntityCoverage({
             {entity.name}
           </button>
           <span title={docsEntityDepthVocabulary[entity.docDepth].definition}>
-            <StatusDot tone="neutral">{entity.docDepth}</StatusDot>
+            <Badge variant="dot" tone="neutral">
+              {entity.docDepth}
+            </Badge>
           </span>
           {totals ? (
             <>
@@ -172,7 +174,9 @@ export function EntityCoverage({
                       {gap.unitKey ?? gap.suggestedUnitKey}
                     </td>
                     <td>
-                      <StatusDot tone="neutral">{gap.state}</StatusDot>
+                      <Badge variant="dot" tone="neutral">
+                        {gap.state}
+                      </Badge>
                       {gap.state === 'incomplete' ? (
                         <ul>
                           {gap.missingFields.map((field) => (

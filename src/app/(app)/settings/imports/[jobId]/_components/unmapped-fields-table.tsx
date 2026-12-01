@@ -1,9 +1,14 @@
 import type { UnmappedField } from '@/features/platform/types'
 
 import {
-  ProjectsTable,
-  ProjectsTableEmpty,
-} from '@/design-system/data/projects-table'
+  Table,
+  TableBody,
+  TableCaption,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '@/design-system/data/table'
 
 /** Projects-owned unmapped import fields table. */
 export function ProjectsUnmappedFieldsTable({
@@ -12,27 +17,38 @@ export function ProjectsUnmappedFieldsTable({
   fields: readonly UnmappedField[]
 }) {
   return (
-    <ProjectsTable
-      caption="Unmapped fields"
-      columns={[
-        { key: 'source', header: 'Source' },
-        { key: 'field', header: 'Field' },
-        { key: 'occurrences', header: 'Occurrences' },
-      ]}
-    >
-      {fields.length === 0 ? (
-        <ProjectsTableEmpty colSpan={3} title="No unmapped fields" />
-      ) : (
-        fields.map((field) => (
-          <tr key={`${field.source}:${field.field}`}>
-            <td className="text-fg text-small">{field.source}</td>
-            <td className="text-fg text-caption font-mono">{field.field}</td>
-            <td className="text-fg text-small text-right tabular-nums">
-              {field.occurrences}
-            </td>
-          </tr>
-        ))
-      )}
-    </ProjectsTable>
+    <Table>
+      <TableCaption className="sr-only">Unmapped fields</TableCaption>
+      <TableHeader>
+        <TableRow>
+          <TableHead>Source</TableHead>
+          <TableHead>Field</TableHead>
+          <TableHead>Occurrences</TableHead>
+        </TableRow>
+      </TableHeader>
+      <TableBody>
+        {fields.length === 0 ? (
+          <TableRow>
+            <TableCell colSpan={3} className="text-fg-muted py-12 text-center">
+              No unmapped fields
+            </TableCell>
+          </TableRow>
+        ) : (
+          fields.map((field) => (
+            <TableRow key={`${field.source}:${field.field}`}>
+              <TableCell className="text-fg text-small">
+                {field.source}
+              </TableCell>
+              <TableCell className="text-fg text-caption font-mono">
+                {field.field}
+              </TableCell>
+              <TableCell className="text-fg text-small text-right tabular-nums">
+                {field.occurrences}
+              </TableCell>
+            </TableRow>
+          ))
+        )}
+      </TableBody>
+    </Table>
   )
 }

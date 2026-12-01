@@ -2,7 +2,7 @@
 
 import Link from 'next/link'
 import type { Plan, PlanSummary } from '@876/projects/contracts'
-import { StatusChip } from '@/design-system/data/status-dot'
+import { Badge } from '@/design-system/primitives/badge'
 import { PlanSupersedeForm } from '@/features/collaboration/components/plan-supersede-form'
 import {
   TracesToSection,
@@ -152,13 +152,13 @@ export function ProjectPlanTabView({
                   <h3 className="text-fg truncate text-lg font-semibold">
                     {primaryPlan.plan.title}
                   </h3>
-                  <StatusChip
+                  <Badge
                     tone={friendlyTone(
                       toPlanFriendlyState(primaryPlan.plan.status)
                     )}
                   >
                     {toPlanFriendlyState(primaryPlan.plan.status)}
-                  </StatusChip>
+                  </Badge>
                   <span className="border-line bg-raised text-fg-muted rounded-xs border px-1.5 py-0.5 text-xs">
                     Rev {primaryPlan.plan.currentRevision}
                   </span>
@@ -288,9 +288,7 @@ export function ProjectPlanTabView({
                       >
                         {plan.title}
                       </Link>
-                      <StatusChip tone={friendlyTone(friendly)}>
-                        {friendly}
-                      </StatusChip>
+                      <Badge tone={friendlyTone(friendly)}>{friendly}</Badge>
                     </div>
                     {plan.summary && (
                       <p className="text-fg-muted line-clamp-2 text-xs">
@@ -348,9 +346,7 @@ export function ProjectPlanTabView({
                       >
                         {plan.title}
                       </Link>
-                      <StatusChip tone={friendlyTone(friendly)}>
-                        {friendly}
-                      </StatusChip>
+                      <Badge tone={friendlyTone(friendly)}>{friendly}</Badge>
                     </div>
                     {issueLink && (
                       <span className="text-fg-muted font-mono text-xs">

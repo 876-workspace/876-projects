@@ -2,6 +2,7 @@ import type { Metadata } from 'next'
 import { projectMetadata } from '@/lib/metadata/record-titles'
 import { Suspense } from 'react'
 
+import { Page, PageBack } from '@/design-system/layout/page'
 import { ProjectDetailData } from './_components/project-detail-data.js'
 import { ProjectDetailSkeleton } from './_components/project-detail-skeleton.js'
 import { canAccess } from '@/lib/auth/access-context'
@@ -29,7 +30,8 @@ export default async function ProjectDetailPage({ params }: Props) {
   const { projectId } = await params
 
   return (
-    <div className="projects-page">
+    <Page>
+      <PageBack href="/projects" label="Projects" />
       <Suspense fallback={<ProjectDetailSkeleton />}>
         <ProjectDetailData
           orgId={orgId}
@@ -39,6 +41,6 @@ export default async function ProjectDetailPage({ params }: Props) {
           roleKeys={access.permissions}
         />
       </Suspense>
-    </div>
+    </Page>
   )
 }

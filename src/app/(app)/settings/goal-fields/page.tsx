@@ -4,7 +4,11 @@ import {
   requireProjectsContext,
 } from '@/lib/auth/require-projects-context'
 import { projects } from '@/lib/clients/projects'
-import { ProjectsPageHeader } from '@/design-system/layout/projects-page-header'
+import {
+  PageDescription,
+  PageHeader,
+  PageTitle,
+} from '@/design-system/layout/page'
 import { Callout } from '@/design-system/data/callout'
 
 export const metadata = { title: 'Goal fields' }
@@ -19,10 +23,10 @@ export default async function GoalFieldsPage() {
 
   return (
     <div className="flex min-w-0 flex-col gap-4">
-      <ProjectsPageHeader
-        title="Goal fields"
-        description="Custom fields that appear on goals."
-      />
+      <PageHeader>
+        <PageTitle>Goal fields</PageTitle>
+        <PageDescription>Custom fields that appear on goals.</PageDescription>
+      </PageHeader>
       {fields.error ? (
         <Callout
           tone="negative"

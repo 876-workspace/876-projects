@@ -1,4 +1,5 @@
 'use client'
+import { Page, PageTitle } from '@/design-system/layout/page'
 import { Button } from '@/design-system/primitives/button'
 
 // Keeps the app shell mounted when a page below this layout throws while
@@ -12,9 +13,9 @@ export default function ErrorBoundary({
   retry: () => void
 }) {
   return (
-    <div className="projects-page">
+    <Page>
       <div className="flex max-w-xl flex-col gap-3 py-12">
-        <h1 className="projects-page-title">Something went wrong</h1>
+        <PageTitle>Something went wrong</PageTitle>
         <p className="text-fg-muted text-small">
           {error.message || 'This section could not be rendered.'}
         </p>
@@ -27,6 +28,6 @@ export default function ErrorBoundary({
           </Button>
         </div>
       </div>
-    </div>
+    </Page>
   )
 }

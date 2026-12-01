@@ -2,7 +2,6 @@
 
 import type { CustomModuleField } from '@876/projects/contracts'
 import type { ClientAppError } from '@876/projects/shared/core/client/index'
-import { ProjectsTableCard } from '@/design-system/data/projects-table-card'
 import { useRouter } from 'next/navigation'
 import { useState, type FormEvent } from 'react'
 
@@ -13,6 +12,7 @@ import { Button } from '@/design-system/primitives/button'
 import {
   Card,
   CardContent,
+  CardFooter,
   CardHeader,
   CardTitle,
 } from '@/design-system/data/card'
@@ -112,46 +112,56 @@ export function CustomModuleFieldsManager({
         </Callout>
       ) : null}
       {initial.length === 0 ? (
-        <ProjectsTableCard title="Fields">
-          <p className="text-fg-muted text-small py-12 text-center">
-            No fields yet. Add the first one below.
-          </p>
-        </ProjectsTableCard>
+        <Card>
+          <CardHeader>
+            <CardTitle>Fields</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <p className="text-fg-muted text-small py-12 text-center">
+              No fields yet. Add the first one below.
+            </p>
+          </CardContent>
+        </Card>
       ) : (
-        <ProjectsTableCard
-          title="Fields"
-          footer={`${initial.length} fields in this view`}
-        >
-          <ul className="divide-line divide-y">
-            {[...initial]
-              .sort((a, b) => a.position - b.position)
-              .map((field) => (
-                <li
-                  key={field.id}
-                  className="flex items-center justify-between gap-3 py-3"
-                >
-                  <div className="min-w-0">
-                    <p className="text-fg text-small truncate font-medium">
-                      {field.label}
-                    </p>
-                    <p className="text-fg-muted truncate font-mono text-xs">
-                      {field.key} · {field.fieldType}
-                      {field.required ? ' · required' : ''}
-                    </p>
-                  </div>
-                  <Button
-                    type="button"
-                    variant="secondary"
-                    size="sm"
-                    onClick={() => onDelete(field.id)}
-                    aria-label={`Delete field ${field.label}`}
+        <Card>
+          <CardHeader>
+            <CardTitle>Fields</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <ul className="divide-line divide-y">
+              {[...initial]
+                .sort((a, b) => a.position - b.position)
+                .map((field) => (
+                  <li
+                    key={field.id}
+                    className="flex items-center justify-between gap-3 py-3"
                   >
-                    Delete
-                  </Button>
-                </li>
-              ))}
-          </ul>
-        </ProjectsTableCard>
+                    <div className="min-w-0">
+                      <p className="text-fg text-small truncate font-medium">
+                        {field.label}
+                      </p>
+                      <p className="text-fg-muted truncate font-mono text-xs">
+                        {field.key} · {field.fieldType}
+                        {field.required ? ' · required' : ''}
+                      </p>
+                    </div>
+                    <Button
+                      type="button"
+                      variant="secondary"
+                      size="sm"
+                      onClick={() => onDelete(field.id)}
+                      aria-label={`Delete field ${field.label}`}
+                    >
+                      Delete
+                    </Button>
+                  </li>
+                ))}
+            </ul>
+          </CardContent>
+          <CardFooter className="text-fg-muted text-caption border-t">
+            {`${initial.length} fields in this view`}
+          </CardFooter>
+        </Card>
       )}
       <form onSubmit={onCreate} className="flex max-w-2xl flex-col gap-5">
         <Card>

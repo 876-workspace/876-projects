@@ -4,9 +4,15 @@ import type { BudgetVarianceReport } from '@/features/reports/types'
 import { formatDuration } from '@/features/reports/format-duration'
 
 import {
-  ProjectsTable,
-  ProjectsTableEmpty,
-} from '@/design-system/data/projects-table'
+  Table,
+  TableBody,
+  TableCaption,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '@/design-system/data/table'
+import { Empty, EmptyHeader, EmptyTitle } from '@/design-system/data/empty'
 
 export type BudgetVarianceTableProps = {
   report: BudgetVarianceReport
@@ -32,28 +38,29 @@ function Money({
 
 export function BudgetVarianceTable({ report }: BudgetVarianceTableProps) {
   return (
-    <div className="ds-table-wrap min-w-0">
-      <ProjectsTable
-        caption="Budget variance by project"
-        columns={[
-          { key: 'project', header: 'Project' },
-          { key: 'budget', header: 'Budget', className: 'text-right' },
-          { key: 'actual', header: 'Actual cost', className: 'text-right' },
-          { key: 'variance', header: 'Variance', className: 'text-right' },
-          {
-            key: 'budget-hours',
-            header: 'Budget hours',
-            className: 'text-right',
-          },
-          {
-            key: 'actual-hours',
-            header: 'Actual hours',
-            className: 'text-right',
-          },
-        ]}
-      >
+    <Table>
+      <TableCaption className="sr-only">Budget variance by project</TableCaption>
+      <TableHeader>
+        <TableRow>
+          <TableHead>Project</TableHead>
+          <TableHead className="text-right">Budget</TableHead>
+          <TableHead className="text-right">Actual cost</TableHead>
+          <TableHead className="text-right">Variance</TableHead>
+          <TableHead className="text-right">Budget hours</TableHead>
+          <TableHead className="text-right">Actual hours</TableHead>
+        </TableRow>
+      </TableHeader>
+      <TableBody>
         {report.data.length === 0 ? (
-          <ProjectsTableEmpty colSpan={6} title="No budgets to compare" />
+          <TableRow>
+            <TableCell colSpan={6} className="py-8">
+              <Empty>
+                <EmptyHeader>
+                  <EmptyTitle>No budgets to compare</EmptyTitle>
+                </EmptyHeader>
+              </Empty>
+            </TableCell>
+          </TableRow>
         ) : (
           report.data.map((row) => {
             const negative =
@@ -61,36 +68,38 @@ export function BudgetVarianceTable({ report }: BudgetVarianceTableProps) {
               row.varianceMinor.trim().startsWith('-')
 
             return (
-              <tr key={row.projectId}>
-                <td className="text-fg font-medium">{row.name}</td>
-                <td className="text-right tabular-nums">
+              <TableRow key={row.projectId}>
+                <TableCell className="text-fg font-medium">
+                  {row.name}
+                </TableCell>
+                <TableCell className="text-right tabular-nums">
                   <Money minor={row.budgetMinor} currency={row.currency} />
-                </td>
-                <td className="text-right tabular-nums">
+                </TableCell>
+                <TableCell className="text-right tabular-nums">
                   <Money minor={row.actualCostMinor} currency={row.currency} />
-                </td>
-                <td className="text-right tabular-nums">
+                </TableCell>
+                <TableCell className="text-right tabular-nums">
                   <Money
                     minor={row.varianceMinor}
                     currency={row.currency}
                     negative={negative}
                   />
-                </td>
-                <td className="text-right tabular-nums">
+                </TableCell>
+                <TableCell className="text-right tabular-nums">
                   {row.budgetMinutes === null ? (
                     <span className="text-fg-muted">—</span>
                   ) : (
                     formatDuration(row.budgetMinutes)
                   )}
-                </td>
-                <td className="text-right tabular-nums">
+                </TableCell>
+                <TableCell className="text-right tabular-nums">
                   {formatDuration(row.actualMinutes)}
-                </td>
-              </tr>
+                </TableCell>
+              </TableRow>
             )
           })
         )}
-      </ProjectsTable>
-    </div>
+      </TableBody>
+    </Table>
   )
 }

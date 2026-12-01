@@ -1,5 +1,3 @@
-import Link from 'next/link'
-import { Plus } from '@/components/ui/icons'
 import type { Metadata } from 'next'
 import { Suspense } from 'react'
 
@@ -19,15 +17,31 @@ import {
   requireProjectsContext,
 } from '@/lib/auth/require-projects-context'
 import { projects } from '@/lib/clients/projects'
-import { ProjectsPageHeader } from '@/design-system/layout/projects-page-header'
-import { ProjectsTableSkeleton } from '@/design-system/data/projects-table'
-import { ProjectsTableCard } from '@/design-system/data/projects-table-card'
-import type { IssueSearchParams } from '@/types/issues'
-import { FilterSelect } from '@/components/patterns/filter-select'
-import { buttonVariants } from '@/design-system/primitives/button'
 import { Callout } from '@/design-system/data/callout'
+import {
+  Card,
+  CardContent,
+  CardHeader,
+  CardTitle,
+} from '@/design-system/data/card'
+import {
+  DataTableSkeleton,
+  type DataTableSkeletonColumn,
+} from '@/design-system/data/data-table-skeleton'
+import { ViewHeading } from '@/design-system/data/view-heading'
+import { Page } from '@/design-system/layout/page'
+import type { IssueSearchParams } from '@/types/issues'
 
 export const metadata: Metadata = { title: 'Issues' }
+
+const ISSUE_SKELETON_COLUMNS: DataTableSkeletonColumn[] = [
+  { label: 'Identifier' },
+  { label: 'Title' },
+  { label: 'Status', cell: 'badge' },
+  { label: 'Priority' },
+  { label: 'Assignee' },
+  { label: 'Updated' },
+]
 
 type Props = { searchParams: Promise<IssueSearchParams> }
 
@@ -70,8 +84,8 @@ export default async function IssuesPage({ searchParams }: Props) {
     labelList.error ??
     memberResult.error
   const memberOptions = Object.entries(memberResult.labels).map(
-    ([userId, label]) => ({
-      userId,
+    ([memberId, label]) => ({
+      userId: memberId,
       label,
     })
   )
@@ -82,94 +96,70 @@ export default async function IssuesPage({ searchParams }: Props) {
     resolved.headingValue === 'all'
       ? 'Every issue in this organization, whatever its state.'
       : `Issues in ${activeState?.label ?? resolved.headingValue}.`
+  const canCreate = canAccess(access, 'issues.create')
 
   return (
-    <div className="projects-page">
-      <ProjectsPageHeader
-        title="Issues"
-        description={description}
-        actions={
-          <>
-            <FilterSelect
-              options={statusOptions.map((option) => ({
-                value: option.value,
-                label:
-                  option.value === 'all'
-                    ? 'State: All'
-                    : `State: ${option.label}`,
-                href: `/issues?status=${option.value}`,
-              }))}
-              value={resolved.headingValue}
-              ariaLabel="Filter by workflow state"
-              paramKey="status"
-              defaultValue="all"
-            />
-            {canAccess(access, 'issues.create') ? (
-              <Link href={'/issues/new'} className={buttonVariants()}>
-                <Plus aria-hidden="true" />
-                New issue
-              </Link>
-            ) : null}
-          </>
+    <Page>
+      <IssueFilterBar
+        titleView={
+          <ViewHeading
+            label="Issues"
+            paramKey="view"
+            basePath="/issues"
+            defaultValue="all"
+            value={params.view ?? 'all'}
+            views={[
+              { value: 'all', label: 'All Issues', href: '/issues' },
+              { value: 'mine', label: 'My Issues', href: '/issues?view=mine' },
+              {
+                value: 'created',
+                label: 'Created by me',
+                href: '/issues?view=created',
+              },
+            ]}
+          />
         }
+        description={description}
+        primaryLabel={canCreate ? 'New issue' : undefined}
+        primaryHref={canCreate ? '/issues/new' : undefined}
+        action="/issues"
+        values={values}
+        groupBy={filters.groupBy}
+        projects={projectList.data?.data ?? []}
+        labels={labelList.data?.data ?? []}
+        members={memberOptions}
+        states={stateOptions.states.map((state) => ({
+          key: state.key,
+          label: state.name,
+        }))}
+        statusOptions={statusOptions}
+        defaultStatus="all"
+        filter={filters.filter}
+        display={filters.display}
+        orgId={orgId}
+        userId={userId}
+        canCreate={canCreate}
       />
-      <nav aria-label="Issue views" className="projects-tab-rail">
-        <div className="projects-tab-track">
-          {(
-            [
-              { label: 'All', view: 'all' },
-              { label: 'My Issues', view: 'mine' },
-              { label: 'Created by me', view: 'created' },
-            ] as const
-          ).map((tab) => (
-            <Link
-              key={tab.view}
-              href={tab.view === 'all' ? '/issues' : `/issues?view=${tab.view}`}
-              aria-current={
-                (params.view ?? 'all') === tab.view ? 'page' : undefined
-              }
-              className="projects-tab"
-            >
-              {tab.label}
-            </Link>
-          ))}
+
+      {chromeError ? (
+        <div className="mb-4">
+          <Callout
+            tone="negative"
+            role="alert"
+            label="Some issue data could not be loaded"
+          >
+            {chromeError.message}
+          </Callout>
         </div>
-      </nav>
-      <div className="mt-5">
-        <ProjectsTableCard
-          ariaLabel="Issues"
-          toolbar={
-            <IssueFilterBar
-              action="/issues"
-              values={values}
-              groupBy={filters.groupBy}
-              projects={projectList.data?.data ?? []}
-              labels={labelList.data?.data ?? []}
-              members={memberOptions}
-              states={stateOptions.states.map((state) => ({
-                key: state.key,
-                label: state.name,
-              }))}
-              filter={filters.filter}
-              display={filters.display}
-              orgId={orgId}
-              userId={userId}
-              canCreate={canAccess(access, 'issues.create')}
-            />
-          }
-        >
-          {chromeError ? (
-            <div className="mb-3">
-              <Callout
-                tone="negative"
-                role="alert"
-                label="Some issue data could not be loaded"
-              >
-                {chromeError.message}
-              </Callout>
-            </div>
-          ) : null}
-          <Suspense fallback={<ProjectsTableSkeleton rows={6} columns={6} />}>
+      ) : null}
+
+      <Card className="py-2">
+        <CardContent className="px-0">
+          <Suspense
+            fallback={
+              <DataTableSkeleton columns={ISSUE_SKELETON_COLUMNS} card={false} />
+            }
+          >
             <IssuesData
               query={query}
               groupBy={filters.groupBy}
@@ -177,18 +167,24 @@ export default async function IssuesPage({ searchParams }: Props) {
               paginationHref={paginationHref}
             />
           </Suspense>
-        </ProjectsTableCard>
-      </div>
+        </CardContent>
+      </Card>
+
       {canAccessModule(access, 'delivery') &&
       canAccess(access, 'delivery.view') ? (
         <div className="mt-8">
-          <ProjectsTableCard title="Active now">
-            <Suspense fallback={null}>
-              <AgentSessionsData orgId={orgId} limit={5} />
-            </Suspense>
-          </ProjectsTableCard>
+          <Card>
+            <CardHeader>
+              <CardTitle>Active now</CardTitle>
+            </CardHeader>
+            <CardContent>
+              <Suspense fallback={null}>
+                <AgentSessionsData orgId={orgId} limit={5} />
+              </Suspense>
+            </CardContent>
+          </Card>
         </div>
       ) : null}
-    </div>
+    </Page>
   )
 }

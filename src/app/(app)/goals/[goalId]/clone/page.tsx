@@ -7,7 +7,12 @@ import {
   requireAppAccess,
   requireProjectsContext,
 } from '@/lib/auth/require-projects-context'
-import { ProjectsPageHeader } from '@/design-system/layout/projects-page-header'
+import {
+  Page,
+  PageBack,
+  PageHeader,
+  PageTitle,
+} from '@/design-system/layout/page'
 import { Skeleton } from '@/design-system/data/skeleton'
 
 type Props = { params: Promise<{ goalId: string }> }
@@ -29,11 +34,17 @@ export default async function CloneGoalPage({ params }: Props) {
   const { goalId } = await params
 
   return (
-    <div className="projects-page">
-      <ProjectsPageHeader eyebrow="Goals" title="Clone goal" />
+    <Page>
+      <PageBack href={`/goals/${encodeURIComponent(goalId)}`} label="Goal" />
+      <PageHeader>
+        <p className="text-fg-muted text-caption font-medium max-md:hidden">
+          Goals
+        </p>
+        <PageTitle>Clone goal</PageTitle>
+      </PageHeader>
       <Suspense fallback={<Skeleton className="h-72 max-w-2xl" />}>
         <CloneGoalData orgId={orgId} goalId={goalId} />
       </Suspense>
-    </div>
+    </Page>
   )
 }

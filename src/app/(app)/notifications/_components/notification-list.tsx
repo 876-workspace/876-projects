@@ -3,7 +3,7 @@ import Link from 'next/link'
 import { formatDay } from '@/features/finance/format-money'
 import type { ProjectNotification } from '@/features/automation/types'
 
-import { StatusDot } from '@/design-system/data/status-dot'
+import { Badge } from '@/design-system/primitives/badge'
 
 export type ProjectsNotificationListProps = {
   notifications: readonly ProjectNotification[]
@@ -79,7 +79,9 @@ export function ProjectsNotificationList({
               )}
               <span className="flex items-center gap-2">
                 {notification.read ? null : (
-                  <StatusDot tone="info">Unread</StatusDot>
+                  <Badge variant="dot" tone="info">
+                    Unread
+                  </Badge>
                 )}
                 <span className="text-fg-muted text-caption whitespace-nowrap">
                   {formatDay(notification.createdAt)}

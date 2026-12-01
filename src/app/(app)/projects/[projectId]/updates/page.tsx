@@ -11,6 +11,7 @@ import { projectMetadata } from '@/lib/metadata/record-titles'
 
 import { ProjectBreadcrumb } from '../_components/project-breadcrumb.js'
 import { ProjectTabs } from '../_components/project-tabs.js'
+import { Page, PageTitle } from '@/design-system/layout/page'
 import { Skeleton } from '@/design-system/data/skeleton'
 
 export async function generateMetadata({
@@ -34,10 +35,10 @@ export default async function ProjectUpdatesPage({
   const { projectId } = await params
 
   return (
-    <div className="projects-page">
+    <Page>
       <ProjectBreadcrumb projectId={projectId} />
       <ProjectTabs projectId={projectId} />
-      <h1 className="projects-page-title">Updates</h1>
+      <PageTitle>Updates</PageTitle>
       <Suspense fallback={<Skeleton className="h-64" />}>
         <UpdatesTabData
           orgId={orgId}
@@ -45,6 +46,6 @@ export default async function ProjectUpdatesPage({
           canEdit={canAccess(access, 'projects.edit')}
         />
       </Suspense>
-    </div>
+    </Page>
   )
 }

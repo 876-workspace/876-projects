@@ -10,6 +10,7 @@ import {
 import { canAccess } from '@/lib/auth/access-context'
 import { ProjectBreadcrumb } from '../../_components/project-breadcrumb.js'
 import { ProjectTabs } from '../../_components/project-tabs.js'
+import { Page, PageBack } from '@/design-system/layout/page'
 import { Skeleton } from '@/design-system/data/skeleton'
 
 export async function generateMetadata({
@@ -31,7 +32,11 @@ export default async function PlanPage({
   const { orgId, userId } = await requireProjectsContext()
   const { projectId, planId } = await params
   return (
-    <div className="projects-page">
+    <Page>
+      <PageBack
+        href={`/projects/${encodeURIComponent(projectId)}/plans`}
+        label="Plans"
+      />
       <ProjectBreadcrumb
         projectId={projectId}
         section={{
@@ -63,6 +68,6 @@ export default async function PlanPage({
           canEdit={canAccess(access, 'projects.edit')}
         />
       </Suspense>
-    </div>
+    </Page>
   )
 }

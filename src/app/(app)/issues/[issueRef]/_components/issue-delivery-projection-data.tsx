@@ -4,7 +4,8 @@ import type {
 } from '@876/projects/contracts'
 
 import { projects } from '@/lib/clients/projects'
-import { StatusDot, type StatusTone } from '@/design-system/data/status-dot'
+import { Badge } from '@/design-system/primitives/badge'
+import type { StatusTone } from '@/features/projects/status-tones'
 import { Callout } from '@/design-system/data/callout'
 import { Section, SectionHeader } from '@/components/patterns/section'
 import { Card, CardContent } from '@/design-system/data/card'
@@ -102,17 +103,21 @@ export async function IssueDeliveryProjectionData({
           <div className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-2">
             <span className="text-small inline-flex items-center gap-2">
               <span className="text-fg-muted">Workflow</span>
-              <StatusDot
+              <Badge
+                variant="dot"
                 tone={WORKFLOW_TONE[projection.workflowState] ?? 'neutral'}
               >
                 {label(projection.workflowState)}
-              </StatusDot>
+              </Badge>
             </span>
             <span className="text-small inline-flex items-center gap-2">
               <span className="text-fg-muted">Runs</span>
-              <StatusDot tone={DELIVERY_TONE[projection.deliveryState]}>
+              <Badge
+                variant="dot"
+                tone={DELIVERY_TONE[projection.deliveryState]}
+              >
                 {label(projection.deliveryState)}
-              </StatusDot>
+              </Badge>
             </span>
           </div>
           <p className="text-fg-muted text-small mt-2">
@@ -149,7 +154,9 @@ export async function IssueDeliveryProjectionData({
           {projection.drift ? (
             <p className="text-small mt-2 inline-flex items-center gap-2">
               <span className="text-fg-muted">Drift</span>
-              <StatusDot tone="warning">{label(projection.drift)}</StatusDot>
+              <Badge variant="dot" tone="warning">
+                {label(projection.drift)}
+              </Badge>
             </p>
           ) : null}
           {projection.recommendedTransition ? (

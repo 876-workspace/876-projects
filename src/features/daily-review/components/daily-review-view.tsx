@@ -9,7 +9,7 @@ import type {
   DailyReviewQuestion,
   DailyReviewUnreadKind,
 } from '@876/projects/contracts'
-import { StatusDot } from '@/design-system/data/status-dot'
+import { Badge } from '@/design-system/primitives/badge'
 import { client } from '@/lib/client'
 import { Button } from '@/design-system/primitives/button'
 import { Label } from '@/design-system/forms/label'
@@ -167,16 +167,24 @@ function ChangeRow({
             <span className="text-fg font-medium">
               {categoryLabel(change.category)}
             </span>
-            <StatusDot tone={riskTone}>{riskText}</StatusDot>
-            <StatusDot tone={testTone}>{testText}</StatusDot>
-            <StatusDot tone={reviewed ? 'positive' : 'warning'}>
+            <Badge variant="dot" tone={riskTone}>
+              {riskText}
+            </Badge>
+            <Badge variant="dot" tone={testTone}>
+              {testText}
+            </Badge>
+            <Badge variant="dot" tone={reviewed ? 'positive' : 'warning'}>
               {reviewed ? 'Reviewed by a person' : 'Not reviewed yet'}
-            </StatusDot>
+            </Badge>
             {change.unexpected ? (
-              <StatusDot tone="warning">Not in plan</StatusDot>
+              <Badge variant="dot" tone="warning">
+                Not in plan
+              </Badge>
             ) : null}
             {surprised ? (
-              <StatusDot tone="negative">Flagged as surprising</StatusDot>
+              <Badge variant="dot" tone="negative">
+                Flagged as surprising
+              </Badge>
             ) : null}
           </div>
           <p className="text-fg text-small font-medium">{change.summary}</p>
@@ -362,7 +370,9 @@ function QuestionCard({
             </Link>
             <span className="text-fg-muted">· {question.projectName}</span>
           </div>
-          <StatusDot tone={riskTone}>{riskText}</StatusDot>
+          <Badge variant="dot" tone={riskTone}>
+            {riskText}
+          </Badge>
         </div>
         <p className="text-fg text-small font-medium">{question.question}</p>
         <div className="border-line rounded-control text-small border p-2.5">
@@ -526,7 +536,9 @@ function UnreadPageKindsLine({
                   {entry.pageCount === 1 ? 'page' : 'pages'}
                 </span>
                 {stopped ? (
-                  <StatusDot tone="neutral">Generation stopped</StatusDot>
+                  <Badge variant="dot" tone="neutral">
+                    Generation stopped
+                  </Badge>
                 ) : canMaintain ? (
                   <Button
                     size="sm"
@@ -705,7 +717,9 @@ export function DailyReviewView({
                           <Link className={linkClass} href={item.moduleHref}>
                             {item.entityName}: {item.title}
                           </Link>
-                          <StatusDot tone={riskTone}>{riskText}</StatusDot>
+                          <Badge variant="dot" tone={riskTone}>
+            {riskText}
+          </Badge>
                         </div>
                         <div className="grid gap-2 sm:grid-cols-2">
                           <div className="border-line rounded-control text-small border p-2.5">

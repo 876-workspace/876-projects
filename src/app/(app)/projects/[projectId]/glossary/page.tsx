@@ -6,7 +6,7 @@ import {
   requireProjectsContext,
 } from '@/lib/auth/require-projects-context'
 import { projects } from '@/lib/clients/projects'
-import { ProjectsPageHeader } from '@/design-system/layout/projects-page-header'
+import { Page, PageHeader, PageTitle } from '@/design-system/layout/page'
 import { ProjectBreadcrumb } from '../_components/project-breadcrumb.js'
 import { ProjectTabs } from '../_components/project-tabs.js'
 import { GlossaryView } from '@/features/glossary/glossary-view'
@@ -50,42 +50,42 @@ export default async function ProjectGlossaryPage({
 
   if (termsResult.error || !termsResult.data) {
     return (
-      <div className="projects-page">
+      <Page>
         <ProjectBreadcrumb projectId={projectId} />
         <ProjectTabs projectId={projectId} />
-        <ProjectsPageHeader title={`${projectResult.data.name} Glossary`} />
-        <div className="mt-4">
-          <Callout
-            tone="negative"
-            role="alert"
-            label="Glossary could not be loaded"
-          >
-            {termsResult.error?.message ?? 'Please try again.'}
-          </Callout>
-        </div>
-      </div>
+        <PageHeader>
+          <PageTitle>{`${projectResult.data.name} Glossary`}</PageTitle>
+        </PageHeader>
+        <Callout
+          tone="negative"
+          role="alert"
+          label="Glossary could not be loaded"
+        >
+          {termsResult.error?.message ?? 'Please try again.'}
+        </Callout>
+      </Page>
     )
   }
 
   const base = `/projects/${encodeURIComponent(projectId)}`
 
   return (
-    <div className="projects-page">
+    <Page>
       <ProjectBreadcrumb projectId={projectId} />
       <ProjectTabs projectId={projectId} />
-      <ProjectsPageHeader title={`${projectResult.data.name} Glossary`} />
-      <div className="mt-4">
-        <GlossaryView
-          terms={termsResult.data.data}
-          initialHasMore={termsResult.data.has_more}
-          fetchParams={{ project: id }}
-          projectId={id}
-          projectName={projectResult.data.name}
-          docsHref={`${base}/docs`}
-          decisionsHref={`${base}/decisions`}
-          sharedGlossaryHref="/glossary"
-        />
-      </div>
-    </div>
+      <PageHeader>
+        <PageTitle>{`${projectResult.data.name} Glossary`}</PageTitle>
+      </PageHeader>
+      <GlossaryView
+        terms={termsResult.data.data}
+        initialHasMore={termsResult.data.has_more}
+        fetchParams={{ project: id }}
+        projectId={id}
+        projectName={projectResult.data.name}
+        docsHref={`${base}/docs`}
+        decisionsHref={`${base}/decisions`}
+        sharedGlossaryHref="/glossary"
+      />
+    </Page>
   )
 }

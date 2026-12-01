@@ -1,3 +1,4 @@
+import Link from 'next/link'
 import type { Metadata } from 'next'
 import { notFound } from 'next/navigation'
 import { Suspense } from 'react'
@@ -8,7 +9,12 @@ import {
   requireProjectsContext,
 } from '@/lib/auth/require-projects-context'
 import { projects } from '@/lib/clients/projects'
-import { ProjectsPageHeader } from '@/design-system/layout/projects-page-header'
+import {
+  Page,
+  PageBack,
+  PageHeader,
+  PageTitle,
+} from '@/design-system/layout/page'
 import { ProjectBreadcrumb } from '../../_components/project-breadcrumb.js'
 import { ProjectTabs } from '../../_components/project-tabs.js'
 import { ModuleBookView } from '@/features/software/components/module-book-view'
@@ -33,11 +39,11 @@ export default function ModulePage({
   searchParams: Promise<{ tab?: string }>
 }) {
   return (
-    <div className="projects-page">
+    <Page>
       <Suspense fallback={<Skeleton className="h-8 w-48" />}>
         <ModuleData params={params} searchParams={searchParams} />
       </Suspense>
-    </div>
+    </Page>
   )
 }
 
@@ -83,17 +89,22 @@ async function ModuleData({
         </div>
       ) : (
         <>
-          <ProjectsPageHeader
-            breadcrumbs={[
-              {
-                label: 'Software',
-                href: `/projects/${encodeURIComponent(projectId)}/software`,
-              },
-              { label: result.data.entity.name },
-            ]}
-            title={result.data.entity.name}
+          <PageBack
+            href={`/projects/${encodeURIComponent(projectId)}/software`}
+            label="Software"
           />
-          <div className="mt-4">
+          <PageHeader>
+            <p className="text-fg-muted text-caption font-medium max-md:hidden">
+              <Link
+                href={`/projects/${encodeURIComponent(projectId)}/software`}
+                className="hover:text-fg"
+              >
+                Software
+              </Link>
+            </p>
+            <PageTitle>{result.data.entity.name}</PageTitle>
+          </PageHeader>
+          <div>
             <ModuleBookView
               book={result.data}
               projectId={projectId}

@@ -1,6 +1,6 @@
 import type { InitiativeRollup } from '@876/projects/contracts'
 
-import { StatusChip } from '@/design-system/data/status-dot'
+import { Badge } from '@/design-system/primitives/badge'
 import {
   progressCounts,
   progressText,
@@ -58,7 +58,7 @@ export function InitiativeProgress({
         <span className="text-fg-muted text-caption">
           Active Projects health
         </span>
-        <StatusChip tone={health.tone}>{health.label}</StatusChip>
+        <Badge tone={health.tone}>{health.label}</Badge>
         <span className="text-fg text-small">{health.words}</span>
       </div>
     </section>

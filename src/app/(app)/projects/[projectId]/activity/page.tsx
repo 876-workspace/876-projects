@@ -9,6 +9,7 @@ import {
 } from '@/lib/auth/require-projects-context'
 import { ProjectBreadcrumb } from '../_components/project-breadcrumb.js'
 import { ProjectTabs } from '../_components/project-tabs.js'
+import { Page, PageTitle } from '@/design-system/layout/page'
 import { Skeleton } from '@/design-system/data/skeleton'
 
 export async function generateMetadata({
@@ -37,10 +38,10 @@ export default async function ProjectActivityPage({
   const { cursor } = await searchParams
 
   return (
-    <div className="projects-page">
+    <Page>
       <ProjectBreadcrumb projectId={projectId} />
       <ProjectTabs projectId={projectId} />
-      <h1 className="projects-page-title">Activity</h1>
+      <PageTitle>Activity</PageTitle>
       <Suspense fallback={<Skeleton className="h-64" />}>
         <ProjectActivityData
           orgId={orgId}
@@ -48,6 +49,6 @@ export default async function ProjectActivityPage({
           cursor={cursor}
         />
       </Suspense>
-    </div>
+    </Page>
   )
 }

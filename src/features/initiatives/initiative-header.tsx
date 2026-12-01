@@ -5,7 +5,7 @@ import type { Initiative } from '@876/projects/contracts'
 
 import { DetailHero } from '@/components/patterns/detail/detail-hero'
 import { SparklesIcon } from '@/components/ui/icons'
-import { StatusChip } from '@/design-system/data/status-dot'
+import { Badge } from '@/design-system/primitives/badge'
 import { IconTile } from '@/design-system/primitives/icon-tile'
 import { request } from '@/lib/client/request'
 import { LabelGroupPicker } from '@/features/projects/components/label-group-picker'
@@ -238,9 +238,9 @@ export function InitiativeHeader({
             title={base.name}
             status={
               base.health === 'at-risk' || base.health === 'off-track' ? (
-                <StatusChip tone={initiativeHealthTone(base.health)}>
+                <Badge tone={initiativeHealthTone(base.health)}>
                   {HEALTH_LABEL[base.health]}
-                </StatusChip>
+                </Badge>
               ) : undefined
             }
             description={base.summary ?? undefined}
@@ -354,9 +354,9 @@ export function InitiativeHeader({
         {field(
           'Health',
           <span className="flex flex-col gap-1">
-            <StatusChip tone={initiativeHealthTone(base.health)}>
+            <Badge tone={initiativeHealthTone(base.health)}>
               {HEALTH_LABEL[base.health]}
-            </StatusChip>
+            </Badge>
             <span className="text-fg-muted text-caption">
               Changes when you publish an Update.
             </span>

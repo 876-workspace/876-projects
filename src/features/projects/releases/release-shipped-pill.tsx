@@ -1,6 +1,6 @@
 import Link from 'next/link'
-import { StatusChip } from '@/design-system/data/status-dot'
-import type { StatusTone } from '@/design-system/data/status-dot'
+import { Badge } from '@/design-system/primitives/badge'
+import type { StatusTone } from '@/features/projects/status-tones'
 import {
   formatShippedState,
   type ShippedState,
@@ -21,7 +21,7 @@ export function ReleaseShippedPill({
 }) {
   if (!state) return null
   const label = formatShippedState(state, surface)
-  const chip = <StatusChip tone={shippedTone(state)}>{label}</StatusChip>
+  const chip = <Badge tone={shippedTone(state)}>{label}</Badge>
   if (state.href) {
     return (
       <Link

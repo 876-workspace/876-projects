@@ -9,7 +9,8 @@ import type {
   Verification,
 } from '@876/projects/contracts'
 import { Markdown } from '@/components/ui/components/markdown'
-import { StatusChip, type StatusTone } from '@/design-system/data/status-dot'
+import { Badge } from '@/design-system/primitives/badge'
+import type { StatusTone } from '@/features/projects/status-tones'
 import { formatDate } from '@/features/projects/format-date'
 import { BriefSizeBadge } from '../brief-size-badge'
 import { runLabel } from '../lib/run-label'
@@ -90,9 +91,7 @@ export function BriefDetailView({
                 {brief.title}
               </h2>
             </div>
-            <StatusChip tone={briefStatusTone(brief.status)}>
-              {brief.status}
-            </StatusChip>
+            <Badge tone={briefStatusTone(brief.status)}>{brief.status}</Badge>
           </div>
 
           <div className="text-fg-muted text-caption flex flex-wrap gap-x-4 gap-y-1">
@@ -199,11 +198,9 @@ export function BriefDetailView({
                         </span>
                       ) : null}
                       {note.kind === 'blocker' ? (
-                        <StatusChip
-                          tone={note.resolvedAt ? 'positive' : 'negative'}
-                        >
+                        <Badge tone={note.resolvedAt ? 'positive' : 'negative'}>
                           {note.resolvedAt ? 'Resolved' : 'Unresolved'}
-                        </StatusChip>
+                        </Badge>
                       ) : null}
                     </div>
                     <span className="text-fg-muted text-caption">
@@ -275,9 +272,9 @@ export function BriefDetailView({
                           {execution.id}
                         </Link>
                       </div>
-                      <StatusChip tone={briefStatusTone(execution.status)}>
+                      <Badge tone={briefStatusTone(execution.status)}>
                         {execution.status}
-                      </StatusChip>
+                      </Badge>
                     </div>
 
                     <ExecutionAttribution execution={execution} />
@@ -348,13 +345,13 @@ export function BriefDetailView({
                       <span className="text-fg-muted"> — {check.summary}</span>
                     ) : null}
                   </div>
-                  <StatusChip
+                  <Badge
                     tone={briefStatusTone(
                       check.status === 'passed' ? 'completed' : check.status
                     )}
                   >
                     {check.status}
-                  </StatusChip>
+                  </Badge>
                 </li>
               ))}
             </ul>

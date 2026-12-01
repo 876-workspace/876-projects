@@ -6,7 +6,7 @@ import { useState, type FormEvent } from 'react'
 
 import { automationRulesClient } from '@/lib/client'
 import type { ServiceAutomationTest } from '@/types/automations'
-import { StatusDot } from '@/design-system/data/status-dot'
+import { Badge } from '@/design-system/primitives/badge'
 import {
   Card,
   CardContent,
@@ -92,9 +92,9 @@ export function AutomationTestPanel({ ruleId }: Props) {
             className="border-line flex flex-col gap-3 rounded-[14px] border p-4"
           >
             <div className="flex flex-wrap items-center gap-2">
-              <StatusDot tone={result.matched ? 'positive' : 'neutral'}>
+              <Badge variant="dot" tone={result.matched ? 'positive' : 'neutral'}>
                 {result.matched ? 'Would run' : 'Would not run'}
-              </StatusDot>
+              </Badge>
               <span className="text-fg-muted text-caption">
                 {result.subjectType} · {result.subjectId}
               </span>
@@ -116,11 +116,12 @@ export function AutomationTestPanel({ ruleId }: Props) {
                       data-matched={condition.matched ? 'true' : 'false'}
                       className="text-caption flex flex-wrap items-center gap-2"
                     >
-                      <StatusDot
+                      <Badge
+                        variant="dot"
                         tone={condition.matched ? 'positive' : 'neutral'}
                       >
                         {condition.matched ? 'Matched' : 'Not matched'}
-                      </StatusDot>
+                      </Badge>
                       <span className="text-fg font-mono">
                         {condition.fieldKey}
                       </span>
@@ -142,9 +143,9 @@ export function AutomationTestPanel({ ruleId }: Props) {
                 <ul className="flex flex-wrap gap-x-4 gap-y-1.5">
                   {result.plannedActions.map((action, index) => (
                     <li key={`${action.type}-${index}`}>
-                      <StatusDot tone="info">
+                      <Badge variant="dot" tone="info">
                         {actionLabel(action.type)}
-                      </StatusDot>
+                      </Badge>
                     </li>
                   ))}
                 </ul>

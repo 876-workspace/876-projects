@@ -18,9 +18,9 @@ import {
 } from '@/lib/custom-modules/module-access'
 import { serviceWithRoleKeys } from '@/lib/custom-modules/service-with-roles'
 import {
-  ProjectsTabStrip,
-  type ProjectsTab,
-} from '@/design-system/layout/projects-tab-strip'
+  RouteTabs,
+  type RouteTabItem,
+} from '@/design-system/data/route-tabs'
 
 export type ProjectModuleTab = { key: string; pluralName: string }
 
@@ -35,11 +35,11 @@ export function buildProjectTabs(
     delivery?: boolean
     customers?: boolean
     contactPortal?: boolean
-    extensions?: readonly ProjectsTab[]
+    extensions?: readonly RouteTabItem[]
     hostedPages?: readonly HostedPage[]
     hostedProjectTabs?: readonly HostedProjectTab[]
   } = {}
-): ProjectsTab[] {
+): RouteTabItem[] {
   const base = `/projects/${encodeURIComponent(projectId)}`
   // Runs and Verification read the `delivery` module; hide them when it is off.
   const delivery = options.delivery ?? true
@@ -133,7 +133,7 @@ export async function ProjectTabs({
         )
       : []
   return (
-    <ProjectsTabStrip
+    <RouteTabs
       tabs={buildProjectTabs(projectId, modules, {
         delivery,
         customers:

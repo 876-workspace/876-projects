@@ -2,7 +2,6 @@
 
 import type { CustomModule, DashboardWidget } from '@876/projects/contracts'
 import type { ClientAppError } from '@876/projects/shared/core/client/index'
-import { ProjectsTableCard } from '@/design-system/data/projects-table-card'
 import { useRouter } from 'next/navigation'
 import { useState, type FormEvent } from 'react'
 
@@ -12,6 +11,7 @@ import { Button } from '@/design-system/primitives/button'
 import {
   Card,
   CardContent,
+  CardFooter,
   CardHeader,
   CardTitle,
 } from '@/design-system/data/card'
@@ -116,66 +116,76 @@ export function DashboardWidgetsManager({
         </Callout>
       ) : null}
       {ordered.length === 0 ? (
-        <ProjectsTableCard title="Widgets">
-          <p className="text-fg-muted text-small py-12 text-center">
-            No widgets yet. Add the first one below.
-          </p>
-        </ProjectsTableCard>
+        <Card>
+          <CardHeader>
+            <CardTitle>Widgets</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <p className="text-fg-muted text-small py-12 text-center">
+              No widgets yet. Add the first one below.
+            </p>
+          </CardContent>
+        </Card>
       ) : (
-        <ProjectsTableCard
-          title="Widgets"
-          footer={`${ordered.length} widgets in this view`}
-        >
-          <ul className="divide-line divide-y">
-            {ordered.map((widget, index) => (
-              <li
-                key={widget.id}
-                className="flex items-center justify-between gap-3 py-3"
-              >
-                <div className="min-w-0">
-                  <p className="text-fg text-small truncate font-medium">
-                    {moduleName(widget.moduleId)} · {widget.kind}
-                  </p>
-                  <p className="text-fg-muted truncate text-xs">
-                    {widget.userId === null ? 'Shared' : 'Personal'} · position{' '}
-                    {widget.position}
-                  </p>
-                </div>
-                <div className="flex shrink-0 gap-1">
-                  <Button
-                    type="button"
-                    variant="secondary"
-                    size="sm"
-                    disabled={index === 0}
-                    onClick={() => onMove(widget, -1)}
-                    aria-label={`Move widget ${widget.id} up`}
-                  >
-                    Up
-                  </Button>
-                  <Button
-                    type="button"
-                    variant="secondary"
-                    size="sm"
-                    disabled={index === ordered.length - 1}
-                    onClick={() => onMove(widget, 1)}
-                    aria-label={`Move widget ${widget.id} down`}
-                  >
-                    Down
-                  </Button>
-                  <Button
-                    type="button"
-                    variant="secondary"
-                    size="sm"
-                    onClick={() => onRemove(widget.id)}
-                    aria-label={`Remove widget ${widget.id}`}
-                  >
-                    Remove
-                  </Button>
-                </div>
-              </li>
-            ))}
-          </ul>
-        </ProjectsTableCard>
+        <Card>
+          <CardHeader>
+            <CardTitle>Widgets</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <ul className="divide-line divide-y">
+              {ordered.map((widget, index) => (
+                <li
+                  key={widget.id}
+                  className="flex items-center justify-between gap-3 py-3"
+                >
+                  <div className="min-w-0">
+                    <p className="text-fg text-small truncate font-medium">
+                      {moduleName(widget.moduleId)} · {widget.kind}
+                    </p>
+                    <p className="text-fg-muted truncate text-xs">
+                      {widget.userId === null ? 'Shared' : 'Personal'} ·
+                      position {widget.position}
+                    </p>
+                  </div>
+                  <div className="flex shrink-0 gap-1">
+                    <Button
+                      type="button"
+                      variant="secondary"
+                      size="sm"
+                      disabled={index === 0}
+                      onClick={() => onMove(widget, -1)}
+                      aria-label={`Move widget ${widget.id} up`}
+                    >
+                      Up
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="secondary"
+                      size="sm"
+                      disabled={index === ordered.length - 1}
+                      onClick={() => onMove(widget, 1)}
+                      aria-label={`Move widget ${widget.id} down`}
+                    >
+                      Down
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="secondary"
+                      size="sm"
+                      onClick={() => onRemove(widget.id)}
+                      aria-label={`Remove widget ${widget.id}`}
+                    >
+                      Remove
+                    </Button>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          </CardContent>
+          <CardFooter className="text-fg-muted text-caption border-t">
+            {`${ordered.length} widgets in this view`}
+          </CardFooter>
+        </Card>
       )}
       <form onSubmit={onCreate} className="flex max-w-2xl flex-col gap-5">
         <Card>

@@ -6,6 +6,7 @@ import { projectMetadata } from '@/lib/metadata/record-titles'
 import { ProjectBreadcrumb } from '../../_components/project-breadcrumb'
 import { ProjectTabs } from '../../_components/project-tabs'
 import { ProjectContactAccessData } from './_components/project-contact-access-data'
+import { Page, PageTitle } from '@/design-system/layout/page'
 import { Skeleton } from '@/design-system/data/skeleton'
 
 type Props = {
@@ -29,10 +30,10 @@ export default async function ProjectContactAccessPage({
   const { projectId } = await params
 
   return (
-    <div className="projects-page">
+    <Page>
       <ProjectBreadcrumb projectId={projectId} />
       <ProjectTabs projectId={projectId} />
-      <h1 className="projects-page-title">Client portal access</h1>
+      <PageTitle>Client portal access</PageTitle>
       <Suspense fallback={<Skeleton className="h-64" />}>
         <ProjectContactAccessData
           projectId={projectId}
@@ -40,6 +41,6 @@ export default async function ProjectContactAccessPage({
           canEdit={canAccess(access, 'projects.edit')}
         />
       </Suspense>
-    </div>
+    </Page>
   )
 }

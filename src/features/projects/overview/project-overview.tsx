@@ -15,9 +15,9 @@ import Link from 'next/link'
 import { useState, type ReactNode } from 'react'
 
 import { DetailHero } from '@/components/patterns/detail/detail-hero'
-import { StatusChip } from '@/design-system/data/status-dot'
+import { Badge } from '@/design-system/primitives/badge'
 import type { ActivityAgentIdentity } from '@/features/projects/activity-agent'
-import { projectStatusTone } from '@/design-system/data/status-tones'
+import { projectStatusTone } from '@/features/projects/status-tones'
 import { ProjectMark } from '@/features/projects/project-mark'
 import { formatProjectStatus } from '@/features/projects/status-badges'
 
@@ -175,9 +175,9 @@ export function ProjectOverview(props: ProjectOverviewProps) {
             />
           }
           status={
-            <StatusChip tone={projectStatusTone(project.status)}>
+            <Badge tone={projectStatusTone(project.status)}>
               {formatProjectStatus(project.status)}
-            </StatusChip>
+            </Badge>
           }
           description={
             <SummaryEditor

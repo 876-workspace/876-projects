@@ -1,7 +1,11 @@
 import Link from 'next/link'
 
 import { requireAppAccess } from '@/lib/auth/require-projects-context'
-import { ProjectsPageHeader } from '@/design-system/layout/projects-page-header'
+import {
+  PageBack,
+  PageHeader,
+  PageTitle,
+} from '@/design-system/layout/page'
 
 import { CustomModuleCreateForm } from './_components/custom-module-create-form.js'
 
@@ -15,12 +19,15 @@ export default async function NewCustomModulePage() {
 
   return (
     <div className="flex min-w-0 flex-col gap-4">
-      <p className="projects-eyebrow">
+      <PageBack href="/settings/custom-modules" label="Custom modules" />
+      <p className="text-fg-muted text-caption font-medium max-md:hidden">
         <Link href="/settings/custom-modules" className="hover:text-fg">
           Custom modules
         </Link>
       </p>
-      <ProjectsPageHeader title="New custom module" />
+      <PageHeader>
+        <PageTitle>New custom module</PageTitle>
+      </PageHeader>
       <CustomModuleCreateForm />
     </div>
   )

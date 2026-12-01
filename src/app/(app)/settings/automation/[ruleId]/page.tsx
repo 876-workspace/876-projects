@@ -9,8 +9,15 @@ import { serviceRuleToUi } from '@/lib/automation-mappers'
 import { projects } from '@/lib/clients/projects'
 import { DetailHero } from '@/components/patterns/detail/detail-hero'
 import { SparklesIcon } from '@/components/ui/icons'
-import { ProjectsTableCard } from '@/design-system/data/projects-table-card'
-import { StatusChip } from '@/design-system/data/status-dot'
+import {
+  Card,
+  CardContent,
+  CardFooter,
+  CardHeader,
+  CardTitle,
+} from '@/design-system/data/card'
+import { PageBack } from '@/design-system/layout/page'
+import { Badge } from '@/design-system/primitives/badge'
 import { IconTile } from '@/design-system/primitives/icon-tile'
 
 import { AutomationRuleForm } from '../_components/automation-rule-form.js'
@@ -40,7 +47,8 @@ export default async function EditAutomationRulePage({ params }: Props) {
   if (rule.error || !rule.data)
     return (
       <div className="flex min-w-0 flex-col gap-4">
-        <p className="projects-eyebrow">
+        <PageBack href="/settings/automation" label="Automation rules" />
+        <p className="text-fg-muted text-caption font-medium max-md:hidden">
           <Link href="/settings/automation" className="hover:text-fg">
             Automation rules
           </Link>
@@ -57,6 +65,7 @@ export default async function EditAutomationRulePage({ params }: Props) {
 
   return (
     <div className="flex min-w-0 flex-col gap-4">
+      <PageBack href="/settings/automation" label="Automation rules" />
       <DetailHero
         responsive
         iconDesktop="hide"
@@ -72,9 +81,7 @@ export default async function EditAutomationRulePage({ params }: Props) {
         }
         title={rule.data.name}
         status={
-          rule.data.enabled ? undefined : (
-            <StatusChip tone="neutral">Disabled</StatusChip>
-          )
+          rule.data.enabled ? undefined : <Badge tone="neutral">Disabled</Badge>
         }
         description="Edit automation rule"
       />
@@ -94,24 +101,29 @@ export default async function EditAutomationRulePage({ params }: Props) {
             {runs.error.message}
           </Callout>
         ) : (
-          <ProjectsTableCard
-            title="Runs"
-            footer={`${(runs.data?.data ?? []).length} runs in this view`}
-          >
-            <ProjectsAutomationRunTable
-              runs={(runs.data?.data ?? []).map((run) => ({
-                object: 'projects.automation-run' as const,
-                id: run.id,
-                ruleId: run.ruleId,
-                eventId: run.eventId,
-                status: run.status,
-                errorCode: run.errorCode,
-                attempt: run.attempt,
-                startedAt: run.startedAt,
-                finishedAt: run.finishedAt,
-              }))}
-            />
-          </ProjectsTableCard>
+          <Card>
+            <CardHeader>
+              <CardTitle>Runs</CardTitle>
+            </CardHeader>
+            <CardContent className="px-0">
+              <ProjectsAutomationRunTable
+                runs={(runs.data?.data ?? []).map((run) => ({
+                  object: 'projects.automation-run' as const,
+                  id: run.id,
+                  ruleId: run.ruleId,
+                  eventId: run.eventId,
+                  status: run.status,
+                  errorCode: run.errorCode,
+                  attempt: run.attempt,
+                  startedAt: run.startedAt,
+                  finishedAt: run.finishedAt,
+                }))}
+              />
+            </CardContent>
+            <CardFooter className="text-fg-muted text-caption border-t">
+              {`${(runs.data?.data ?? []).length} runs in this view`}
+            </CardFooter>
+          </Card>
         )}
       </div>
     </div>

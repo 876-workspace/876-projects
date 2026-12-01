@@ -4,7 +4,7 @@ import { ZodError } from 'zod'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { MoreHorizontalIcon } from '@/components/ui/icons'
-import { StatusDot } from '@/design-system/data/status-dot'
+import { Badge } from '@/design-system/primitives/badge'
 import {
   formalIssueDocumentSchema,
   type FormalIssueDocument,
@@ -362,12 +362,13 @@ export function ExternalTrackingPanel({
                   {link.repository} #{link.externalNumber}
                 </span>
               )}
-              <StatusDot
+              <Badge
+                variant="dot"
                 tone={link.externalState === 'closed' ? 'positive' : 'neutral'}
                 className="text-caption shrink-0 capitalize"
               >
                 {link.externalState ?? 'Unknown'}
-              </StatusDot>
+              </Badge>
               {canEdit &&
               link.provider === 'github' &&
               link.repositoryId !== null &&

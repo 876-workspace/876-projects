@@ -7,7 +7,15 @@ import { useState, type FormEvent } from 'react'
 
 import { formatDate } from '@/features/projects/format-date'
 import { baselinesClient } from '@/lib/client'
-import { ProjectsTable } from '@/design-system/data/projects-table'
+import {
+  Table,
+  TableBody,
+  TableCaption,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '@/design-system/data/table'
 import {
   Card,
   CardContent,
@@ -189,35 +197,42 @@ export function GanttBaselines({
               <h3 className="text-fg text-small font-medium">
                 Variance against baseline
               </h3>
-              <div className="border-line min-w-0 overflow-x-auto border-y">
-                <ProjectsTable
-                  caption="Variance against baseline"
-                  columns={[
-                    { key: 'item', header: 'Work item' },
-                    { key: 'baseline-start', header: 'Baseline start' },
-                    { key: 'baseline-finish', header: 'Baseline finish' },
-                    { key: 'current-start', header: 'Current start' },
-                    { key: 'current-finish', header: 'Current finish' },
-                    { key: 'start-variance', header: 'Start variance' },
-                    { key: 'finish-variance', header: 'Finish variance' },
-                  ]}
-                >
-                  {comparison.items.map((item) => (
-                    <tr key={item.issueId}>
-                      <td className="font-mono">{item.identifier}</td>
-                      <td>{formatDate(item.baselineStart)}</td>
-                      <td>{formatDate(item.baselineFinish)}</td>
-                      <td>{formatDate(item.currentStart)}</td>
-                      <td>{formatDate(item.currentFinish)}</td>
-                      <td className="tabular-nums">
-                        {formatVarianceDays(item.startVarianceMinutes)}
-                      </td>
-                      <td className="tabular-nums">
-                        {formatVarianceDays(item.finishVarianceMinutes)}
-                      </td>
-                    </tr>
-                  ))}
-                </ProjectsTable>
+              <div className="border-line min-w-0 border-y">
+                <Table>
+                  <TableCaption className="sr-only">
+                    Variance against baseline
+                  </TableCaption>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>Work item</TableHead>
+                      <TableHead>Baseline start</TableHead>
+                      <TableHead>Baseline finish</TableHead>
+                      <TableHead>Current start</TableHead>
+                      <TableHead>Current finish</TableHead>
+                      <TableHead>Start variance</TableHead>
+                      <TableHead>Finish variance</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {comparison.items.map((item) => (
+                      <TableRow key={item.issueId}>
+                        <TableCell className="font-mono">
+                          {item.identifier}
+                        </TableCell>
+                        <TableCell>{formatDate(item.baselineStart)}</TableCell>
+                        <TableCell>{formatDate(item.baselineFinish)}</TableCell>
+                        <TableCell>{formatDate(item.currentStart)}</TableCell>
+                        <TableCell>{formatDate(item.currentFinish)}</TableCell>
+                        <TableCell className="tabular-nums">
+                          {formatVarianceDays(item.startVarianceMinutes)}
+                        </TableCell>
+                        <TableCell className="tabular-nums">
+                          {formatVarianceDays(item.finishVarianceMinutes)}
+                        </TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
               </div>
               {comparison.items.length === 0 ? (
                 <p className="text-fg-muted text-small">

@@ -4,7 +4,7 @@ import Link from 'next/link'
 import { useEffect, useId, useRef, useState } from 'react'
 import type { DocsNavPage } from '@876/projects/contracts'
 
-import { StatusDot } from '@/design-system/data/status-dot'
+import { Badge } from '@/design-system/primitives/badge'
 import { buttonVariants } from '@/design-system/primitives/button'
 import { cn } from '@/lib/utils'
 
@@ -514,9 +514,9 @@ function DocsBulkActionsPanel({
                           </span>
                         ) : null}
                       </span>
-                      <StatusDot tone="positive">
+                      <Badge variant="dot" tone="positive">
                         {actionPastTense(lastResult.outcome.action)}
-                      </StatusDot>
+                      </Badge>
                     </li>
                   )
                 })}
@@ -538,7 +538,9 @@ function DocsBulkActionsPanel({
                           </span>
                         ) : null}
                       </span>
-                      <StatusDot tone="warning">Missing</StatusDot>
+                      <Badge variant="dot" tone="warning">
+                        Missing
+                      </Badge>
                     </li>
                   )
                 })}
@@ -560,11 +562,11 @@ function DocsBulkActionsPanel({
                           </span>
                         ) : null}
                       </span>
-                      <StatusDot tone="neutral">
+                      <Badge variant="dot" tone="neutral">
                         {lastResult.outcome.action === 'archive'
                           ? 'Already archived'
                           : 'Already active'}
-                      </StatusDot>
+                      </Badge>
                     </li>
                   )
                 })}
@@ -586,7 +588,9 @@ function DocsBulkActionsPanel({
                           </span>
                         ) : null}
                       </span>
-                      <StatusDot tone="negative">Failed</StatusDot>
+                      <Badge variant="dot" tone="negative">
+                        Failed
+                      </Badge>
                     </li>
                   )
                 })}
@@ -652,13 +656,15 @@ function DocsBulkActionsPanel({
                       </div>
 
                       <div className="flex shrink-0 flex-wrap items-center gap-2">
-                        <StatusDot tone="neutral">{page.mode}</StatusDot>
+                        <Badge variant="dot" tone="neutral">
+                          {page.mode}
+                        </Badge>
                         {archived ? (
-                          <StatusDot tone="warning">
+                          <Badge variant="dot" tone="warning">
                             {page.archivedAt
                               ? `Archived ${formatArchivedDate(page.archivedAt)}`
                               : 'Archived'}
-                          </StatusDot>
+                          </Badge>
                         ) : null}
                       </div>
                     </li>

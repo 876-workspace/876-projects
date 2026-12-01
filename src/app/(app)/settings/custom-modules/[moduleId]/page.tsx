@@ -8,7 +8,12 @@ import {
   requireProjectsContext,
 } from '@/lib/auth/require-projects-context'
 import { projects } from '@/lib/clients/projects'
-import { ProjectsPageHeader } from '@/design-system/layout/projects-page-header'
+import {
+  PageBack,
+  PageDescription,
+  PageHeader,
+  PageTitle,
+} from '@/design-system/layout/page'
 
 import { CustomModuleDetailTabs } from './_components/custom-module-detail-tabs.js'
 import { Callout } from '@/design-system/data/callout'
@@ -36,7 +41,8 @@ export default async function CustomModuleDetailPage({ params }: Props) {
   if (module.error || !module.data) {
     return (
       <div className="flex min-w-0 flex-col gap-4">
-        <p className="projects-eyebrow">
+        <PageBack href="/settings/custom-modules" label="Custom modules" />
+        <p className="text-fg-muted text-caption font-medium max-md:hidden">
           <Link href="/settings/custom-modules" className="hover:text-fg">
             Custom modules
           </Link>
@@ -69,15 +75,18 @@ export default async function CustomModuleDetailPage({ params }: Props) {
 
   return (
     <div className="flex min-w-0 flex-col gap-4">
-      <p className="projects-eyebrow">
+      <PageBack href="/settings/custom-modules" label="Custom modules" />
+      <p className="text-fg-muted text-caption font-medium max-md:hidden">
         <Link href="/settings/custom-modules" className="hover:text-fg">
           Custom modules
         </Link>
       </p>
-      <ProjectsPageHeader
-        title={module.data.pluralName}
-        description={`${module.data.key} · ${module.data.scope === 'org' ? 'Organization' : 'Project'} scope`}
-      />
+      <PageHeader>
+        <PageTitle>{module.data.pluralName}</PageTitle>
+        <PageDescription>
+          {`${module.data.key} · ${module.data.scope === 'org' ? 'Organization' : 'Project'} scope`}
+        </PageDescription>
+      </PageHeader>
       {loadError ? (
         <Callout
           tone="negative"

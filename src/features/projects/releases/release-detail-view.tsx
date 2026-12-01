@@ -11,10 +11,25 @@ import type {
 } from '@876/projects/contracts'
 import { DetailHero } from '@/components/patterns/detail/detail-hero'
 import { TagIcon } from '@/components/ui/icons'
-import { ProjectsTable } from '@/design-system/data/projects-table'
-import { ProjectsTableCard } from '@/design-system/data/projects-table-card'
-import { StatusChip, type StatusTone } from '@/design-system/data/status-dot'
+import {
+  Card,
+  CardAction,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from '@/design-system/data/card'
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '@/design-system/data/table'
+import { Badge } from '@/design-system/primitives/badge'
 import { IconTile } from '@/design-system/primitives/icon-tile'
+import type { StatusTone } from '@/features/projects/status-tones'
 import { issuesClient } from '@/lib/client'
 import {
   READINESS_CHECK_LABELS,
@@ -508,9 +523,9 @@ export function ReleaseDetailView({
         title={<span className="font-mono">{release.version}</span>}
         status={
           <>
-            <StatusChip tone={releaseStatusTone(release.status)}>
+            <Badge tone={releaseStatusTone(release.status)}>
               {RELEASE_STATUS_LABELS[release.status]}
-            </StatusChip>
+            </Badge>
             {hotfixCount !== null ? (
               <span className="text-amber-fg text-caption font-medium">
                 {`Hotfix: ${hotfixCount} commits not on main`}
@@ -545,21 +560,26 @@ export function ReleaseDetailView({
       />
 
       {readinessOpen && readiness ? (
-        <ProjectsTableCard title="Readiness checks">
-          <ul className="divide-line divide-y">
-            {readiness.items.map((item) => (
-              <li
-                key={item.key}
-                className="flex items-center justify-between gap-3 px-4 py-2.5 text-sm"
-              >
-                <span>{READINESS_CHECK_LABELS[item.key] ?? item.key}</span>
-                <span className="text-fg-muted text-caption">
-                  {item.detail ?? item.status}
-                </span>
-              </li>
-            ))}
-          </ul>
-        </ProjectsTableCard>
+        <Card>
+          <CardHeader>
+            <CardTitle>Readiness checks</CardTitle>
+          </CardHeader>
+          <CardContent className="px-0">
+            <ul className="divide-line divide-y">
+              {readiness.items.map((item) => (
+                <li
+                  key={item.key}
+                  className="px-card flex items-center justify-between gap-3 py-2.5 text-sm"
+                >
+                  <span>{READINESS_CHECK_LABELS[item.key] ?? item.key}</span>
+                  <span className="text-fg-muted text-caption">
+                    {item.detail ?? item.status}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </CardContent>
+        </Card>
       ) : null}
 
       {migrations.length > 0 ? (
@@ -578,52 +598,60 @@ export function ReleaseDetailView({
         </Callout>
       ) : null}
 
-      <ProjectsTableCard title="Changes">
-        {changeEntries.length === 0 ? (
-          <p className="text-fg-muted px-4 py-6 text-sm">
-            No change entries attached to this release.
-          </p>
-        ) : (
-          <ul className="divide-line divide-y">
-            {changeEntries.map((entry) => (
-              <li
-                key={entry.id}
-                className="flex flex-wrap items-center justify-between gap-2 px-4 py-3 text-sm"
-              >
-                <div className="min-w-0 space-y-0.5">
-                  <p className="text-fg">{entry.summary}</p>
-                  {entry.migration ? (
-                    <p className="text-fg-muted font-mono text-xs">
-                      Migration: {entry.migration}
-                    </p>
-                  ) : null}
-                </div>
-                <div className="flex flex-wrap items-center gap-2">
-                  {entry.breaking ? (
-                    <StatusChip tone="negative">breaking</StatusChip>
-                  ) : null}
-                  <span className="text-fg-muted text-caption">
-                    {entry.category}
-                  </span>
-                  {entry.pullRequestUrl ? (
-                    <a
-                      href={entry.pullRequestUrl}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="text-fg-body text-caption underline underline-offset-4"
-                    >
-                      PR
-                    </a>
-                  ) : null}
-                </div>
-              </li>
-            ))}
-          </ul>
-        )}
-      </ProjectsTableCard>
+      <Card>
+        <CardHeader>
+          <CardTitle>Changes</CardTitle>
+        </CardHeader>
+        <CardContent className="px-0">
+          {changeEntries.length === 0 ? (
+            <p className="text-fg-muted px-card py-6 text-sm">
+              No change entries attached to this release.
+            </p>
+          ) : (
+            <ul className="divide-line divide-y">
+              {changeEntries.map((entry) => (
+                <li
+                  key={entry.id}
+                  className="px-card flex flex-wrap items-center justify-between gap-2 py-3 text-sm"
+                >
+                  <div className="min-w-0 space-y-0.5">
+                    <p className="text-fg">{entry.summary}</p>
+                    {entry.migration ? (
+                      <p className="text-fg-muted font-mono text-xs">
+                        Migration: {entry.migration}
+                      </p>
+                    ) : null}
+                  </div>
+                  <div className="flex flex-wrap items-center gap-2">
+                    {entry.breaking ? (
+                      <Badge tone="negative">breaking</Badge>
+                    ) : null}
+                    <span className="text-fg-muted text-caption">
+                      {entry.category}
+                    </span>
+                    {entry.pullRequestUrl ? (
+                      <a
+                        href={entry.pullRequestUrl}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="text-fg-body text-caption underline underline-offset-4"
+                      >
+                        PR
+                      </a>
+                    ) : null}
+                  </div>
+                </li>
+              ))}
+            </ul>
+          )}
+        </CardContent>
+      </Card>
 
-      <ProjectsTableCard title="Notes">
-        <div className="p-4">
+      <Card>
+        <CardHeader>
+          <CardTitle>Notes</CardTitle>
+        </CardHeader>
+        <CardContent>
           <div
             role="tablist"
             aria-label="Release note views"
@@ -768,317 +796,354 @@ export function ReleaseDetailView({
               ) : null}
             </div>
           </div>
-        </div>
-      </ProjectsTableCard>
+        </CardContent>
+      </Card>
 
-      <ProjectsTableCard
-        title="Contents"
-        description="What this build contained. Inside the monorepo a package comes from the same commit; after a split it comes from a published version."
-        action={
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            onClick={handleCopyVerify}
-          >
-            {copiedVerify ? 'Copied verify command' : 'Copy verify command'}
-          </Button>
-        }
-      >
-        {bom.length === 0 ? (
-          <p className="text-fg-muted px-4 py-6 text-sm">
-            No bill of materials recorded for this release.
-          </p>
-        ) : (
-          <ProjectsTable
-            columns={[
-              { key: 'package', header: 'Package' },
-              { key: 'version', header: 'Version' },
-              { key: 'source', header: 'Source' },
-              { key: 'commit', header: 'Commit' },
-            ]}
-          >
-            {bom.map((item) => (
-              <tr key={`${item.package}@${item.version}`}>
-                <td className="font-mono text-xs">{item.package}</td>
-                <td className="font-mono text-xs tabular-nums">
-                  {item.version}
-                </td>
-                <td className="text-fg-muted text-small">{item.source}</td>
-                <td className="text-fg-muted font-mono text-xs">
-                  {item.commit ? item.commit.slice(0, 12) : '—'}
-                </td>
-              </tr>
-            ))}
-          </ProjectsTable>
-        )}
-      </ProjectsTableCard>
+      <Card>
+        <CardHeader>
+          <CardTitle>Contents</CardTitle>
+          <CardDescription>
+            What this build contained. Inside the monorepo a package comes from
+            the same commit; after a split it comes from a published version.
+          </CardDescription>
+          <CardAction>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={handleCopyVerify}
+            >
+              {copiedVerify ? 'Copied verify command' : 'Copy verify command'}
+            </Button>
+          </CardAction>
+        </CardHeader>
+        <CardContent className="px-0">
+          {bom.length === 0 ? (
+            <p className="text-fg-muted px-card py-6 text-sm">
+              No bill of materials recorded for this release.
+            </p>
+          ) : (
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Package</TableHead>
+                  <TableHead>Version</TableHead>
+                  <TableHead>Source</TableHead>
+                  <TableHead>Commit</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {bom.map((item) => (
+                  <TableRow key={`${item.package}@${item.version}`}>
+                    <TableCell className="font-mono text-xs">
+                      {item.package}
+                    </TableCell>
+                    <TableCell className="font-mono text-xs tabular-nums">
+                      {item.version}
+                    </TableCell>
+                    <TableCell className="text-fg-muted text-small">
+                      {item.source}
+                    </TableCell>
+                    <TableCell className="text-fg-muted font-mono text-xs">
+                      {item.commit ? item.commit.slice(0, 12) : '—'}
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          )}
+        </CardContent>
+      </Card>
 
       {(() => {
         const allNoEdition =
           deploymentRecords.length > 0 &&
           deploymentRecords.every((dep) => dep.edition === 'none')
         return (
-          <ProjectsTableCard title="Deployments">
-            {deploymentRecords.length === 0 && deployments.length === 0 ? (
-              <p className="text-fg-muted px-4 py-6 text-sm">
-                No deployments recorded for this release yet.
-              </p>
-            ) : deploymentRecords.length > 0 ? (
-              <ProjectsTable
-                columns={[
-                  { key: 'environment', header: 'Environment' },
-                  ...(!allNoEdition
-                    ? [{ key: 'edition', header: 'Edition' }]
-                    : []),
-                  { key: 'status', header: 'Status' },
-                  { key: 'provider', header: 'Provider' },
-                  { key: 'time', header: 'Time' },
-                  { key: 'actions', header: '' },
-                ]}
-              >
-                {deploymentRecords.map((dep) => {
-                  const smokeResult =
-                    dep.smoke?.status ?? dep.smokeStatus ?? null
-                  const canRollbackRow =
-                    canPromoteDeployments &&
-                    dep.environment === 'production' &&
-                    dep.status === 'succeeded' &&
-                    Boolean(rollbackTargetVersion)
-                  const smokeFailed = smokeResult === 'failed'
-                  return (
-                    <tr key={dep.id}>
-                      <td className="font-medium capitalize">
-                        {dep.environment}
-                      </td>
-                      {!allNoEdition ? (
-                        <td className="text-fg-muted">
-                          {dep.edition === 'none' ? '—' : dep.edition}
-                        </td>
-                      ) : null}
-                      <td>
-                        <div className="flex flex-wrap items-center gap-2">
-                          {smokeFailed ? (
-                            <>
-                              <StatusChip tone="negative">
-                                Smoke failed
-                              </StatusChip>
-                              <span className="text-fg-muted text-caption">
-                                {dep.status}
-                              </span>
-                            </>
-                          ) : dep.status === 'succeeded' ? (
-                            <>
-                              <span className="text-fg-muted text-small">
-                                {dep.status}
-                              </span>
-                              {smokeResult === 'passed' ? (
-                                <span className="text-good-fg text-caption">
-                                  Smoke passed
-                                </span>
-                              ) : null}
-                            </>
-                          ) : (
-                            <StatusChip tone={deploymentStatusTone(dep.status)}>
-                              {dep.status}
-                            </StatusChip>
-                          )}
-                        </div>
-                      </td>
-                      <td>
-                        {dep.url ? (
-                          <a
-                            href={dep.url}
-                            target="_blank"
-                            rel="noreferrer"
-                            className="underline underline-offset-4"
-                          >
-                            {dep.provider}
-                          </a>
-                        ) : (
-                          dep.provider
-                        )}
-                      </td>
-                      <td className="text-fg-muted">
-                        {formatReleaseDate(dep.finishedAt ?? dep.startedAt)}
-                      </td>
-                      <td className="text-right">
-                        {canRollbackRow && rollbackTargetVersion ? (
-                          <Button
-                            type="button"
-                            variant="outline"
-                            size="sm"
-                            onClick={() => {
-                              setRollbackEnv(dep.environment)
-                              setRollbackError(null)
-                              setRollbackOpen(true)
-                            }}
-                          >
-                            {`Roll back to ${rollbackTargetVersion}`}
-                          </Button>
-                        ) : null}
-                      </td>
-                    </tr>
-                  )
-                })}
-              </ProjectsTable>
-            ) : (
-              <ul className="divide-line divide-y">
-                {deployments.map((dep) => (
-                  <li key={dep.id} className="px-4 py-3 text-sm">
-                    <a
-                      href={dep.url}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="underline underline-offset-4"
-                    >
-                      {dep.title ?? dep.externalKey ?? dep.url}
-                    </a>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </ProjectsTableCard>
+          <Card>
+            <CardHeader>
+              <CardTitle>Deployments</CardTitle>
+            </CardHeader>
+            <CardContent className="px-0">
+              {deploymentRecords.length === 0 && deployments.length === 0 ? (
+                <p className="text-fg-muted px-card py-6 text-sm">
+                  No deployments recorded for this release yet.
+                </p>
+              ) : deploymentRecords.length > 0 ? (
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>Environment</TableHead>
+                      {!allNoEdition ? <TableHead>Edition</TableHead> : null}
+                      <TableHead>Status</TableHead>
+                      <TableHead>Provider</TableHead>
+                      <TableHead>Time</TableHead>
+                      <TableHead />
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {deploymentRecords.map((dep) => {
+                      const smokeResult =
+                        dep.smoke?.status ?? dep.smokeStatus ?? null
+                      const canRollbackRow =
+                        canPromoteDeployments &&
+                        dep.environment === 'production' &&
+                        dep.status === 'succeeded' &&
+                        Boolean(rollbackTargetVersion)
+                      const smokeFailed = smokeResult === 'failed'
+                      return (
+                        <TableRow key={dep.id}>
+                          <TableCell className="font-medium capitalize">
+                            {dep.environment}
+                          </TableCell>
+                          {!allNoEdition ? (
+                            <TableCell className="text-fg-muted">
+                              {dep.edition === 'none' ? '—' : dep.edition}
+                            </TableCell>
+                          ) : null}
+                          <TableCell>
+                            <div className="flex flex-wrap items-center gap-2">
+                              {smokeFailed ? (
+                                <>
+                                  <Badge tone="negative">Smoke failed</Badge>
+                                  <span className="text-fg-muted text-caption">
+                                    {dep.status}
+                                  </span>
+                                </>
+                              ) : dep.status === 'succeeded' ? (
+                                <>
+                                  <span className="text-fg-muted text-small">
+                                    {dep.status}
+                                  </span>
+                                  {smokeResult === 'passed' ? (
+                                    <span className="text-good-fg text-caption">
+                                      Smoke passed
+                                    </span>
+                                  ) : null}
+                                </>
+                              ) : (
+                                <Badge tone={deploymentStatusTone(dep.status)}>
+                                  {dep.status}
+                                </Badge>
+                              )}
+                            </div>
+                          </TableCell>
+                          <TableCell>
+                            {dep.url ? (
+                              <a
+                                href={dep.url}
+                                target="_blank"
+                                rel="noreferrer"
+                                className="underline underline-offset-4"
+                              >
+                                {dep.provider}
+                              </a>
+                            ) : (
+                              dep.provider
+                            )}
+                          </TableCell>
+                          <TableCell className="text-fg-muted">
+                            {formatReleaseDate(dep.finishedAt ?? dep.startedAt)}
+                          </TableCell>
+                          <TableCell className="text-right">
+                            {canRollbackRow && rollbackTargetVersion ? (
+                              <Button
+                                type="button"
+                                variant="outline"
+                                size="sm"
+                                onClick={() => {
+                                  setRollbackEnv(dep.environment)
+                                  setRollbackError(null)
+                                  setRollbackOpen(true)
+                                }}
+                              >
+                                {`Roll back to ${rollbackTargetVersion}`}
+                              </Button>
+                            ) : null}
+                          </TableCell>
+                        </TableRow>
+                      )
+                    })}
+                  </TableBody>
+                </Table>
+              ) : (
+                <ul className="divide-line divide-y">
+                  {deployments.map((dep) => (
+                    <li key={dep.id} className="px-card py-3 text-sm">
+                      <a
+                        href={dep.url}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="underline underline-offset-4"
+                      >
+                        {dep.title ?? dep.externalKey ?? dep.url}
+                      </a>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </CardContent>
+          </Card>
         )
       })()}
 
       {(combinedPullRequests.length > 0 || issues.length > 0) && (
         <div className="grid gap-5 md:grid-cols-2">
           {combinedPullRequests.length > 0 ? (
-            <ProjectsTableCard title="Pull requests">
-              <ul className="divide-line divide-y">
-                {combinedPullRequests.map((pr) => (
-                  <li key={pr.url} className="px-4 py-2.5 text-sm">
-                    <a
-                      href={pr.url}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="text-fg hover:underline"
-                    >
-                      {pr.label}
-                    </a>
-                  </li>
-                ))}
-              </ul>
-            </ProjectsTableCard>
+            <Card>
+              <CardHeader>
+                <CardTitle>Pull requests</CardTitle>
+              </CardHeader>
+              <CardContent className="px-0">
+                <ul className="divide-line divide-y">
+                  {combinedPullRequests.map((pr) => (
+                    <li key={pr.url} className="px-card py-2.5 text-sm">
+                      <a
+                        href={pr.url}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="text-fg hover:underline"
+                      >
+                        {pr.label}
+                      </a>
+                    </li>
+                  ))}
+                </ul>
+              </CardContent>
+            </Card>
           ) : null}
 
           {issues.length > 0 ? (
-            <ProjectsTableCard title="Issues">
-              <ul className="divide-line divide-y">
-                {issues.map((issue) => (
-                  <li key={issue.id} className="px-4 py-2.5 text-sm">
-                    <Link
-                      href={`/issues/${encodeURIComponent(issue.identifier ?? issue.key ?? issue.id)}`}
-                      className="text-fg hover:underline"
-                    >
-                      {`${issue.identifier ?? issue.key ?? ''} ${issue.title}`.trim()}
-                    </Link>
-                  </li>
-                ))}
-              </ul>
-            </ProjectsTableCard>
+            <Card>
+              <CardHeader>
+                <CardTitle>Issues</CardTitle>
+              </CardHeader>
+              <CardContent className="px-0">
+                <ul className="divide-line divide-y">
+                  {issues.map((issue) => (
+                    <li key={issue.id} className="px-card py-2.5 text-sm">
+                      <Link
+                        href={`/issues/${encodeURIComponent(issue.identifier ?? issue.key ?? issue.id)}`}
+                        className="text-fg hover:underline"
+                      >
+                        {`${issue.identifier ?? issue.key ?? ''} ${issue.title}`.trim()}
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              </CardContent>
+            </Card>
           ) : null}
         </div>
       )}
 
       {regressions.length > 0 && (
-        <ProjectsTableCard title="Known regressions">
-          {regressionError ? (
-            <div className="px-4 pt-3">
-              <Callout tone="negative" role="alert">
-                {regressionError}
-              </Callout>
-            </div>
-          ) : null}
-          <ul className="divide-line divide-y">
-            {regressions.map((bug) => {
-              const ref = bug.identifier ?? bug.key ?? bug.id
-              return (
-                <li
-                  key={bug.id}
-                  className="flex flex-wrap items-center justify-between gap-2 px-4 py-2.5 text-sm"
-                >
-                  <div className="flex items-center gap-2">
-                    <Link
-                      href={`/issues/${encodeURIComponent(ref)}`}
-                      className="text-fg hover:underline"
-                    >
-                      {`${bug.identifier ?? bug.key ?? ''} ${bug.title}`.trim()}
-                    </Link>
-                    {bug.status ? (
-                      <span className="text-fg-muted text-xs">
-                        {bug.status}
-                      </span>
+        <Card>
+          <CardHeader>
+            <CardTitle>Known regressions</CardTitle>
+          </CardHeader>
+          <CardContent className="px-0">
+            {regressionError ? (
+              <div className="px-card pt-3">
+                <Callout tone="negative" role="alert">
+                  {regressionError}
+                </Callout>
+              </div>
+            ) : null}
+            <ul className="divide-line divide-y">
+              {regressions.map((bug) => {
+                const ref = bug.identifier ?? bug.key ?? bug.id
+                return (
+                  <li
+                    key={bug.id}
+                    className="px-card flex flex-wrap items-center justify-between gap-2 py-2.5 text-sm"
+                  >
+                    <div className="flex items-center gap-2">
+                      <Link
+                        href={`/issues/${encodeURIComponent(ref)}`}
+                        className="text-fg hover:underline"
+                      >
+                        {`${bug.identifier ?? bug.key ?? ''} ${bug.title}`.trim()}
+                      </Link>
+                      {bug.status ? (
+                        <span className="text-fg-muted text-xs">
+                          {bug.status}
+                        </span>
+                      ) : null}
+                    </div>
+                    {canEditIssues ? (
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        disabled={regressionBusy}
+                        onClick={() => handleUnlinkRegression(ref)}
+                      >
+                        {/* TODO(guidance): Regression unlink button label has no copy in guidance/ui-copy.md. */}
+                        Unlink
+                      </Button>
                     ) : null}
-                  </div>
-                  {canEditIssues ? (
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="sm"
-                      disabled={regressionBusy}
-                      onClick={() => handleUnlinkRegression(ref)}
-                    >
-                      {/* TODO(guidance): Regression unlink button label has no copy in guidance/ui-copy.md. */}
-                      Unlink
-                    </Button>
-                  ) : null}
-                </li>
-              )
-            })}
-          </ul>
-          {canEditIssues ? (
-            <form
-              onSubmit={handleLinkRegression}
-              className="border-line flex flex-wrap items-center gap-2 border-t px-4 py-2.5"
-            >
-              <Input
-                aria-label="Link regression bug"
-                value={regressionInput}
-                onChange={(event) => setRegressionInput(event.target.value)}
-                placeholder="Issue key (e.g. ENG-42)"
-                className="w-48"
-                disabled={regressionBusy}
-              />
-              <Button
-                type="submit"
-                size="sm"
-                variant="secondary"
-                disabled={regressionBusy || !regressionInput.trim()}
+                  </li>
+                )
+              })}
+            </ul>
+            {canEditIssues ? (
+              <form
+                onSubmit={handleLinkRegression}
+                className="border-line px-card flex flex-wrap items-center gap-2 border-t py-2.5"
               >
-                {/* TODO(guidance): Regression link button label has no copy in guidance/ui-copy.md. */}
-                Add regression
-              </Button>
-            </form>
-          ) : null}
-        </ProjectsTableCard>
+                <Input
+                  aria-label="Link regression bug"
+                  value={regressionInput}
+                  onChange={(event) => setRegressionInput(event.target.value)}
+                  placeholder="Issue key (e.g. ENG-42)"
+                  className="w-48"
+                  disabled={regressionBusy}
+                />
+                <Button
+                  type="submit"
+                  size="sm"
+                  variant="secondary"
+                  disabled={regressionBusy || !regressionInput.trim()}
+                >
+                  {/* TODO(guidance): Regression link button label has no copy in guidance/ui-copy.md. */}
+                  Add regression
+                </Button>
+              </form>
+            ) : null}
+          </CardContent>
+        </Card>
       )}
 
-      <ProjectsTableCard title="Activity">
-        {activity.length === 0 ? (
-          <p className="text-fg-muted px-4 py-6 text-sm">
-            No release activity recorded yet.
-          </p>
-        ) : (
-          <ul className="divide-line divide-y">
-            {activity.map((event) => (
-              <li
-                key={event.id}
-                className="flex flex-wrap items-center justify-between gap-2 px-4 py-2.5 text-sm"
-              >
-                <span className="text-fg">
-                  {event.summary ?? event.eventType}
-                </span>
-                <span className="text-fg-muted text-caption">
-                  {event.actorName ? `${event.actorName} · ` : ''}
-                  {formatReleaseDate(event.createdAt)}
-                </span>
-              </li>
-            ))}
-          </ul>
-        )}
-      </ProjectsTableCard>
+      <Card>
+        <CardHeader>
+          <CardTitle>Activity</CardTitle>
+        </CardHeader>
+        <CardContent className="px-0">
+          {activity.length === 0 ? (
+            <p className="text-fg-muted px-card py-6 text-sm">
+              No release activity recorded yet.
+            </p>
+          ) : (
+            <ul className="divide-line divide-y">
+              {activity.map((event) => (
+                <li
+                  key={event.id}
+                  className="px-card flex flex-wrap items-center justify-between gap-2 py-2.5 text-sm"
+                >
+                  <span className="text-fg">
+                    {event.summary ?? event.eventType}
+                  </span>
+                  <span className="text-fg-muted text-caption">
+                    {event.actorName ? `${event.actorName} · ` : ''}
+                    {formatReleaseDate(event.createdAt)}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </CardContent>
+      </Card>
 
       <Dialog open={rollbackOpen} onOpenChange={setRollbackOpen}>
         <DialogContent>

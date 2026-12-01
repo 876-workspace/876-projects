@@ -5,6 +5,7 @@ import { useState } from 'react'
 import { client } from '@/lib/client'
 import { Label } from '@/design-system/forms/label'
 import { Input } from '@/design-system/forms/input'
+import { PageTitle } from '@/design-system/layout/page'
 import { Button } from '@/design-system/primitives/button'
 
 export function OnboardingForm({
@@ -46,9 +47,9 @@ export function OnboardingForm({
         className="border-line bg-raised flex w-full flex-col gap-5 rounded-[18px] border p-6"
       >
         <div>
-          <h1 className="projects-page-title">
+          <PageTitle>
             {existingOrgName ? 'Add 876 Projects' : 'Set up your organization'}
-          </h1>
+          </PageTitle>
           <p className="text-fg-muted text-small mt-1">
             {existingOrgName
               ? `Turn on 876 Projects for ${existingOrgName}.`

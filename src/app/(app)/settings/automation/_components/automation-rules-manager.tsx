@@ -8,7 +8,13 @@ import { useState } from 'react'
 import { automationRulesClient } from '@/lib/client'
 import { serviceRuleToUi } from '@/lib/automation-mappers'
 import type { ServiceAutomationRule } from '@/types/automations'
-import { ProjectsTableCard } from '@/design-system/data/projects-table-card'
+import {
+  Card,
+  CardContent,
+  CardFooter,
+  CardHeader,
+  CardTitle,
+} from '@/design-system/data/card'
 
 import { ProjectsAutomationRuleList } from './automation-rule-list.js'
 import { Callout } from '@/design-system/data/callout'
@@ -78,15 +84,20 @@ export function AutomationRulesManager({ initial, hrefBase }: Props) {
           {error.message}
         </Callout>
       ) : null}
-      <ProjectsTableCard
-        title="Automation rules"
-        footer={`${rules.length} rules in this view`}
-      >
-        <ProjectsAutomationRuleList
-          rules={rules.map(serviceRuleToUi)}
-          hrefBase={hrefBase}
-        />
-      </ProjectsTableCard>
+      <Card>
+        <CardHeader>
+          <CardTitle>Automation rules</CardTitle>
+        </CardHeader>
+        <CardContent className="px-0">
+          <ProjectsAutomationRuleList
+            rules={rules.map(serviceRuleToUi)}
+            hrefBase={hrefBase}
+          />
+        </CardContent>
+        <CardFooter className="text-fg-muted text-caption border-t">
+          {`${rules.length} rules in this view`}
+        </CardFooter>
+      </Card>
       {rules.length > 0 ? (
         <section
           aria-label="Manage automation rules"

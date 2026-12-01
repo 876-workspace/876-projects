@@ -1,5 +1,6 @@
 'use client'
 
+import type { ReactNode } from 'react'
 import { useRouter } from 'next/navigation'
 import { Bar, BarChart, CartesianGrid, XAxis, YAxis } from 'recharts'
 
@@ -14,6 +15,15 @@ import type {
   DeliveryReport,
 } from '@/features/reports/types'
 import { Card, CardContent } from '@/design-system/data/card'
+import { ResourceToolbar } from '@/design-system/data/resource-toolbar'
+import { NativeSelect } from '@/design-system/forms/native-select'
+import {
+  ActiveFilterChips,
+  FilterField,
+  ListFilterMenu,
+  type ActiveFilterChip,
+} from '@/components/patterns/list-filter-menu'
+import { CsvExportLink } from './csv-export-link.js'
 
 export type DeliveryFilterProjectOption = {
   id: string
@@ -31,6 +41,11 @@ export type DeliveryReportViewProps = {
   units: DeliveryFilterUnitOption[]
   selectedProjectId?: string
   selectedUnit?: string
+  /** When set, renders the single page `ResourceToolbar` with Filter + Export. */
+  title?: string
+  description?: string
+  exportHref?: string
+  subnav?: ReactNode
 }
 
 function formatDurationSeconds(seconds: number): string {
@@ -101,6 +116,10 @@ export function DeliveryReportView({
   units,
   selectedProjectId,
   selectedUnit,
+  title,
+  description,
+  exportHref,
+  subnav,
 }: DeliveryReportViewProps) {
   const router = useRouter()
 
@@ -120,56 +139,116 @@ export function DeliveryReportView({
     failures: point.failures,
   }))
 
-  return (
-    <div className="flex flex-col gap-4">
-      <div className="flex flex-wrap items-center gap-3">
-        <label className="text-small text-fg-muted flex items-center gap-2">
-          {/* TODO(guidance): Filter labels have no copy in guidance/ui-copy.md. */}
-          <span>Project</span>
-          <select
-            aria-label="Project filter"
-            value={selectedProjectId ?? ''}
+  const activeChips: ActiveFilterChip[] = []
+  if (selectedProjectId) {
+    const project = projects.find((p) => p.id === selectedProjectId)
+    activeChips.push({
+      id: 'projectId',
+      field: 'Project',
+      value: project?.name ?? selectedProjectId,
+      onRemove: () => updateFilters({ projectId: undefined, unit: undefined }),
+      removeLabel: 'Remove project filter',
+    })
+  }
+  if (selectedUnit) {
+    const unitOption = units.find((u) => u.id === selectedUnit)
+    activeChips.push({
+      id: 'unit',
+      field: 'Unit',
+      value: unitOption?.label ?? selectedUnit,
+      onRemove: () =>
+        updateFilters({ projectId: selectedProjectId, unit: undefined }),
+      removeLabel: 'Remove unit filter',
+    })
+  }
+
+  const clearAll = () => updateFilters({ projectId: undefined, unit: undefined })
+
+  const filterMenu = (
+    <ListFilterMenu
+      label="Filter"
+      activeCount={activeChips.length}
+      onClear={activeChips.length > 0 ? clearAll : undefined}
+    >
+      <FilterField label="Project">
+        <NativeSelect
+          aria-label="Project filter"
+          value={selectedProjectId ?? ''}
+          onChange={(e) =>
+            updateFilters({
+              projectId: e.target.value || undefined,
+              unit: undefined,
+            })
+          }
+          className="w-full"
+        >
+          <option value="">All projects</option>
+          {projects.map((project) => (
+            <option key={project.id} value={project.id}>
+              {project.name}
+            </option>
+          ))}
+        </NativeSelect>
+      </FilterField>
+
+      {units.length > 0 ? (
+        <FilterField label="Unit">
+          <NativeSelect
+            aria-label="Unit filter"
+            value={selectedUnit ?? ''}
             onChange={(e) =>
               updateFilters({
-                projectId: e.target.value || undefined,
-                unit: undefined,
+                projectId: selectedProjectId,
+                unit: e.target.value || undefined,
               })
             }
-            className="border-hairline bg-surface-1 text-fg text-small rounded-md border px-2.5 py-1.5"
+            className="w-full"
           >
-            <option value="">All projects</option>
-            {projects.map((project) => (
-              <option key={project.id} value={project.id}>
-                {project.name}
+            <option value="">All units</option>
+            {units.map((unit) => (
+              <option key={unit.id} value={unit.id}>
+                {unit.label}
               </option>
             ))}
-          </select>
-        </label>
+          </NativeSelect>
+        </FilterField>
+      ) : null}
+    </ListFilterMenu>
+  )
 
-        {units.length > 0 && (
-          <label className="text-small text-fg-muted flex items-center gap-2">
-            <span>Unit</span>
-            <select
-              aria-label="Unit filter"
-              value={selectedUnit ?? ''}
-              onChange={(e) =>
-                updateFilters({
-                  projectId: selectedProjectId,
-                  unit: e.target.value || undefined,
-                })
-              }
-              className="border-hairline bg-surface-1 text-fg text-small rounded-md border px-2.5 py-1.5"
-            >
-              <option value="">All units</option>
-              {units.map((unit) => (
-                <option key={unit.id} value={unit.id}>
-                  {unit.label}
-                </option>
-              ))}
-            </select>
-          </label>
-        )}
-      </div>
+  const chipRow =
+    activeChips.length > 0 ? (
+      <ActiveFilterChips chips={activeChips} onClearAll={clearAll} />
+    ) : undefined
+
+  return (
+    <div className="flex flex-col">
+      {title ? (
+        <ResourceToolbar
+          title={title}
+          description={description}
+          controls={
+            <>
+              {filterMenu}
+              {exportHref ? (
+                <CsvExportLink
+                  href={exportHref}
+                  download="delivery-report.csv"
+                />
+              ) : null}
+            </>
+          }
+          filters={chipRow}
+        />
+      ) : (
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+          <div className="min-w-0 flex-1">{chipRow}</div>
+          {filterMenu}
+        </div>
+      )}
+
+      <div className="flex flex-col gap-5">
+        {subnav}
 
       <dl className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <MetricCard
@@ -237,6 +316,7 @@ export function DeliveryReportView({
           )}
         </CardContent>
       </Card>
+      </div>
     </div>
   )
 }

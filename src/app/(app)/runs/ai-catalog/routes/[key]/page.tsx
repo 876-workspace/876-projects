@@ -5,7 +5,12 @@ import {
   requireAppAccess,
   requireProjectsContext,
 } from '@/lib/auth/require-projects-context'
-import { ProjectsPageHeader } from '@/design-system/layout/projects-page-header'
+import {
+  Page,
+  PageBack,
+  PageHeader,
+  PageTitle,
+} from '@/design-system/layout/page'
 import { CatalogueRelationshipData } from '../../_components/catalog-relationship-detail.js'
 import { Card, CardContent } from '@/design-system/data/card'
 import { Skeleton } from '@/design-system/data/skeleton'
@@ -19,13 +24,17 @@ export default async function CatalogueDetailPage({
   const { orgId } = await requireProjectsContext()
   const { key } = await params
   return (
-    <div className="projects-page">
-      <ProjectsPageHeader
-        eyebrow={
-          <Link href="/runs/ai-catalog?tab=routes">AI Runtime Catalogue</Link>
-        }
-        title={key}
+    <Page>
+      <PageBack
+        href="/runs/ai-catalog?tab=routes"
+        label="AI Runtime Catalogue"
       />
+      <PageHeader>
+        <p className="text-fg-muted text-caption font-medium max-md:hidden">
+          <Link href="/runs/ai-catalog?tab=routes">AI Runtime Catalogue</Link>
+        </p>
+        <PageTitle>{key}</PageTitle>
+      </PageHeader>
       <Card>
         <CardContent>
           <Suspense fallback={<Skeleton className="h-52" />}>
@@ -40,6 +49,6 @@ export default async function CatalogueDetailPage({
       <Suspense fallback={<Skeleton className="h-24" />}>
         <CatalogUsageData orgId={orgId} kind="route" entryKey={key} />
       </Suspense>
-    </div>
+    </Page>
   )
 }

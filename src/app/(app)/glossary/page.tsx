@@ -4,7 +4,7 @@ import {
   requireProjectsContext,
 } from '@/lib/auth/require-projects-context'
 import { projects } from '@/lib/clients/projects'
-import { ProjectsPageHeader } from '@/design-system/layout/projects-page-header'
+import { Page, PageHeader, PageTitle } from '@/design-system/layout/page'
 import { GlossaryView } from '@/features/glossary/glossary-view'
 import { Callout } from '@/design-system/data/callout'
 
@@ -26,18 +26,18 @@ export default async function SharedGlossaryPage() {
 
   if (termsResult.error || !termsResult.data) {
     return (
-      <div className="projects-page">
-        <ProjectsPageHeader title="Glossary" />
-        <div className="mt-4">
-          <Callout
-            tone="negative"
-            role="alert"
-            label="Glossary could not be loaded"
-          >
-            {termsResult.error?.message ?? 'Please try again.'}
-          </Callout>
-        </div>
-      </div>
+      <Page>
+        <PageHeader>
+          <PageTitle>Glossary</PageTitle>
+        </PageHeader>
+        <Callout
+          tone="negative"
+          role="alert"
+          label="Glossary could not be loaded"
+        >
+          {termsResult.error?.message ?? 'Please try again.'}
+        </Callout>
+      </Page>
     )
   }
 
@@ -47,17 +47,17 @@ export default async function SharedGlossaryPage() {
   }
 
   return (
-    <div className="projects-page">
-      <ProjectsPageHeader title="Shared glossary" />
-      <div className="mt-4">
-        <GlossaryView
-          terms={termsResult.data.data}
-          initialHasMore={termsResult.data.has_more}
-          fetchParams={{ shared: true }}
-          projectLabels={projectLabels}
-          docsHref="/docs"
-        />
-      </div>
-    </div>
+    <Page>
+      <PageHeader>
+        <PageTitle>Shared glossary</PageTitle>
+      </PageHeader>
+      <GlossaryView
+        terms={termsResult.data.data}
+        initialHasMore={termsResult.data.has_more}
+        fetchParams={{ shared: true }}
+        projectLabels={projectLabels}
+        docsHref="/docs"
+      />
+    </Page>
   )
 }

@@ -7,7 +7,7 @@ import {
   memberRoleLabel,
 } from '../../_lib/member-utils.js'
 import type { OrgMember } from '@/types/users'
-import { FactRail, FactRow } from '@/design-system/layout/detail-fact-rail'
+import { FactList, FactRow } from '@/design-system/data/fact-row'
 import type { SerializedTeam } from '@876/projects/teams'
 import { PersonTeamMemberships } from '@/features/projects/components/person-team-memberships'
 import { MemberRoleActions } from '../../_components/member-role-actions.js'
@@ -93,30 +93,34 @@ export function MemberOverview({
   return (
     <div className="flex flex-col gap-8">
       <Section title="Profile">
-        <FactRail>
-          <FactRow label="Name">{memberName(member)}</FactRow>
-          <FactRow label="Email">{member.email ?? '—'}</FactRow>
-          <FactRow label="Organization role">
-            {memberRoleLabel(member.role)}
-          </FactRow>
-          <FactRow label="Status">
-            <span className="capitalize">{member.status}</span>
-          </FactRow>
-          <FactRow label="Member since">
-            {formatMemberDate(member.created_at)}
-          </FactRow>
-          <FactRow label="Membership ID">
-            <span className="font-mono">{member.id}</span>
-          </FactRow>
+        <FactList>
+          <FactRow label="Name" value={memberName(member)} />
+          <FactRow label="Email" value={member.email ?? '—'} />
+          <FactRow
+            label="Organization role"
+            value={memberRoleLabel(member.role)}
+          />
+          <FactRow
+            label="Status"
+            value={<span className="capitalize">{member.status}</span>}
+          />
+          <FactRow
+            label="Member since"
+            value={formatMemberDate(member.created_at)}
+          />
+          <FactRow label="Membership ID" value={member.id} mono />
           {canManageMembers ? (
-            <FactRow label="Manage membership">
-              <MemberRoleActions
-                member={member}
-                isSelf={member.id === viewerMembershipId}
-              />
-            </FactRow>
+            <FactRow
+              label="Manage membership"
+              value={
+                <MemberRoleActions
+                  member={member}
+                  isSelf={member.id === viewerMembershipId}
+                />
+              }
+            />
           ) : null}
-        </FactRail>
+        </FactList>
       </Section>
       {employeeError ? (
         <Callout
@@ -128,44 +132,44 @@ export function MemberOverview({
         </Callout>
       ) : profile ? (
         <Section title="Employment">
-          <FactRail>
+          <FactList>
             {profile.employee_number ? (
-              <FactRow label="Employee number">
-                {profile.employee_number}
-              </FactRow>
+              <FactRow
+                label="Employee number"
+                value={profile.employee_number}
+              />
             ) : null}
             {profile.job_title ? (
-              <FactRow label="Job title">{profile.job_title}</FactRow>
+              <FactRow label="Job title" value={profile.job_title} />
             ) : null}
             {profile.department_id ? (
-              <FactRow label="Department">
-                <span className="font-mono">{profile.department_id}</span>
-              </FactRow>
+              <FactRow label="Department" value={profile.department_id} mono />
             ) : null}
             {profile.location_id ? (
-              <FactRow label="Location">
-                <span className="font-mono">{profile.location_id}</span>
-              </FactRow>
+              <FactRow label="Location" value={profile.location_id} mono />
             ) : null}
             {manager ? (
-              <FactRow label="Manager">{memberName(manager)}</FactRow>
+              <FactRow label="Manager" value={memberName(manager)} />
             ) : null}
             {profile.employment_type ? (
-              <FactRow label="Employment type">
-                {profile.employment_type}
-              </FactRow>
+              <FactRow
+                label="Employment type"
+                value={profile.employment_type}
+              />
             ) : null}
             {profile.employment_status ? (
-              <FactRow label="Employment status">
-                {profile.employment_status}
-              </FactRow>
+              <FactRow
+                label="Employment status"
+                value={profile.employment_status}
+              />
             ) : null}
             {profile.start_date ? (
-              <FactRow label="Start date">
-                {formatMemberDate(profile.start_date)}
-              </FactRow>
+              <FactRow
+                label="Start date"
+                value={formatMemberDate(profile.start_date)}
+              />
             ) : null}
-          </FactRail>
+          </FactList>
         </Section>
       ) : null}
       {showTeams ? (

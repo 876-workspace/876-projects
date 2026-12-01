@@ -69,6 +69,7 @@ it('groups live sessions by user then project, and switches between Me and Organ
   expect(groups[0]).toHaveTextContent('Me')
   expect(groups[0]).toHaveTextContent('1 running')
   expect(within(groups[0]!).getByText('PROJ')).toBeInTheDocument()
+  fireEvent.click(screen.getByRole('button', { name: 'Display' }))
   fireEvent.click(screen.getByRole('button', { name: 'Organization' }))
   groups = screen.getAllByTestId('user-group')
   expect(groups.map((group) => group.getAttribute('aria-label'))).toEqual([

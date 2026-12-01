@@ -81,6 +81,7 @@ describe('DeliveryReportView', () => {
       />
     )
 
+    fireEvent.click(screen.getByRole('button', { name: /Filter/ }))
     fireEvent.change(screen.getByLabelText('Unit filter'), {
       target: { value: 'unit_1' },
     })

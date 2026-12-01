@@ -8,7 +8,12 @@ import {
 } from '@/lib/auth/require-projects-context'
 import { termLabel } from '@876/projects/vocabulary'
 import { projects } from '@/lib/clients/projects'
-import { ProjectsPageHeader } from '@/design-system/layout/projects-page-header'
+import {
+  Page,
+  PageBack,
+  PageHeader,
+  PageTitle,
+} from '@/design-system/layout/page'
 import { Callout } from '@/design-system/data/callout'
 import { Skeleton } from '@/design-system/data/skeleton'
 import { NativeSelect } from '@/design-system/forms/native-select'
@@ -89,19 +94,18 @@ export default async function PlanWorkPage({
   const { orgId } = await requireProjectsContext()
   const { projectId, planId } = await params
   const memberLabels = loadMemberLabels(orgId)
+  const planHref = `/projects/${encodeURIComponent(projectId)}/plans/${encodeURIComponent(planId)}`
   return (
-    <div className="projects-page">
-      <ProjectsPageHeader
-        eyebrow={
-          <Link
-            href={`/projects/${encodeURIComponent(projectId)}/plans/${encodeURIComponent(planId)}`}
-            className="hover:text-fg"
-          >
+    <Page>
+      <PageBack href={planHref} label="Plan" />
+      <PageHeader>
+        <p className="text-fg-muted text-caption font-medium max-md:hidden">
+          <Link href={planHref} className="hover:text-fg">
             Plan
           </Link>
-        }
-        title="Create or link work"
-      />
+        </p>
+        <PageTitle>Create or link work</PageTitle>
+      </PageHeader>
       <Suspense fallback={<Skeleton className="h-40" />}>
         <WorkData
           orgId={orgId}
@@ -110,7 +114,7 @@ export default async function PlanWorkPage({
           memberLabels={memberLabels}
         />
       </Suspense>
-    </div>
+    </Page>
   )
 }
 

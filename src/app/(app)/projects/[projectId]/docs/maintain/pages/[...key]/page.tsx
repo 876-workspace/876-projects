@@ -14,6 +14,7 @@ import { canAccess } from '@/lib/auth/access-context'
 import { DocsApproval } from '@/features/projects/docs/docs-approval'
 import { readMaintainPageDetail } from '@/features/projects/docs/maintain-page-detail'
 import { Callout } from '@/design-system/data/callout'
+import { Page, PageBack, PageTitle } from '@/design-system/layout/page'
 import { Button } from '@/design-system/primitives/button'
 
 export default async function DocsProvenancePage({
@@ -92,10 +93,13 @@ export default async function DocsProvenancePage({
     )
   }
   return (
-    <article className="projects-page max-w-4xl">
-      <h1 className="projects-page-title">
-        {detail.page.title} — Source details
-      </h1>
+    <Page>
+      <PageBack
+        href={`/projects/${encodeURIComponent(projectId)}/docs/maintain`}
+        label="Maintain docs"
+      />
+      <article className="flex max-w-4xl flex-col gap-[var(--console-page-gap)]">
+        <PageTitle>{detail.page.title} — Source details</PageTitle>
       <DocsApproval
         projectId={projectId}
         pageRef={detail.page.id}
@@ -160,6 +164,7 @@ export default async function DocsProvenancePage({
           </pre>
         </section>
       ))}
-    </article>
+      </article>
+    </Page>
   )
 }

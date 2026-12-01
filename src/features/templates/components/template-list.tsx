@@ -4,9 +4,15 @@ import type { ProjectTemplate } from '@/features/templates/types'
 import { formatDay } from '@/features/finance/format-money'
 
 import {
-  ProjectsTable,
-  ProjectsTableEmpty,
-} from '@/design-system/data/projects-table'
+  Table,
+  TableBody,
+  TableCaption,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '@/design-system/data/table'
+import { Empty, EmptyHeader, EmptyTitle } from '@/design-system/data/empty'
 
 const EMPTY_TITLE = 'No templates yet'
 
@@ -39,51 +45,62 @@ export function ProjectsTemplateList({
   hrefBase: string
 }) {
   return (
-    <ProjectsTable
-      caption="Project templates"
-      columns={[
-        { key: 'template', header: 'Template' },
-        { key: 'key', header: 'Key' },
-        { key: 'version', header: 'Version' },
-        { key: 'counts', header: 'Counts' },
-        { key: 'updated', header: 'Updated' },
-      ]}
-    >
-      {templates.length === 0 ? (
-        <ProjectsTableEmpty colSpan={5} title={EMPTY_TITLE} />
-      ) : (
-        templates.map((template) => (
-          <tr key={template.id}>
-            <td>
-              <div className="min-w-0">
-                <Link
-                  className="text-fg focus-visible:outline-info text-small rounded-sm font-medium underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2"
-                  href={templateHref(hrefBase, template.id)}
-                >
-                  {template.name}
-                </Link>
-                {template.description ? (
-                  <p className="text-fg-muted text-caption max-w-md truncate">
-                    {template.description}
-                  </p>
-                ) : null}
-              </div>
-            </td>
-            <td className="text-fg-muted text-caption font-mono">
-              {template.key}
-            </td>
-            <td className="text-fg text-small tabular-nums">
-              {`v${template.currentVersion}`}
-            </td>
-            <td className="text-fg text-small tabular-nums">
-              {formatTemplateCounts(template.counts)}
-            </td>
-            <td className="text-fg-muted text-caption whitespace-nowrap">
-              {formatDay(template.updatedAt)}
-            </td>
-          </tr>
-        ))
-      )}
-    </ProjectsTable>
+    <Table>
+      <TableCaption className="sr-only">Project templates</TableCaption>
+      <TableHeader>
+        <TableRow>
+          <TableHead>Template</TableHead>
+          <TableHead>Key</TableHead>
+          <TableHead>Version</TableHead>
+          <TableHead>Counts</TableHead>
+          <TableHead>Updated</TableHead>
+        </TableRow>
+      </TableHeader>
+      <TableBody>
+        {templates.length === 0 ? (
+          <TableRow>
+            <TableCell colSpan={5} className="py-8">
+              <Empty>
+                <EmptyHeader>
+                  <EmptyTitle>{EMPTY_TITLE}</EmptyTitle>
+                </EmptyHeader>
+              </Empty>
+            </TableCell>
+          </TableRow>
+        ) : (
+          templates.map((template) => (
+            <TableRow key={template.id}>
+              <TableCell className="whitespace-normal">
+                <div className="min-w-0">
+                  <Link
+                    className="text-fg focus-visible:outline-info text-small rounded-sm font-medium underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2"
+                    href={templateHref(hrefBase, template.id)}
+                  >
+                    {template.name}
+                  </Link>
+                  {template.description ? (
+                    <p className="text-fg-muted text-caption max-w-md truncate">
+                      {template.description}
+                    </p>
+                  ) : null}
+                </div>
+              </TableCell>
+              <TableCell className="text-fg-muted text-caption font-mono">
+                {template.key}
+              </TableCell>
+              <TableCell className="text-fg text-small tabular-nums">
+                {`v${template.currentVersion}`}
+              </TableCell>
+              <TableCell className="text-fg text-small tabular-nums">
+                {formatTemplateCounts(template.counts)}
+              </TableCell>
+              <TableCell className="text-fg-muted text-caption whitespace-nowrap">
+                {formatDay(template.updatedAt)}
+              </TableCell>
+            </TableRow>
+          ))
+        )}
+      </TableBody>
+    </Table>
   )
 }

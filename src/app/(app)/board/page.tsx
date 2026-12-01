@@ -1,4 +1,3 @@
-import { Plus } from '@/components/ui/icons'
 import type { Metadata } from 'next'
 import { Suspense } from 'react'
 
@@ -17,13 +16,10 @@ import {
   requireProjectsContext,
 } from '@/lib/auth/require-projects-context'
 import { projects } from '@/lib/clients/projects'
-import { ProjectsPageHeader } from '@/design-system/layout/projects-page-header'
-import type { IssueGroupBy, IssueSearchParams } from '@/types/issues'
-import { FilterSelect } from '@/components/patterns/filter-select'
-import { buttonVariants } from '@/design-system/primitives/button'
 import { Callout } from '@/design-system/data/callout'
 import { Skeleton } from '@/design-system/data/skeleton'
-import Link from 'next/link'
+import { Page } from '@/design-system/layout/page'
+import type { IssueGroupBy, IssueSearchParams } from '@/types/issues'
 
 export const metadata: Metadata = { title: 'Board' }
 
@@ -61,65 +57,42 @@ export default async function BoardPage({ searchParams }: Props) {
     labelList.error ??
     memberResult.error
   const memberOptions = Object.entries(memberResult.labels).map(
-    ([userId, label]) => ({
-      userId,
+    ([memberId, label]) => ({
+      userId: memberId,
       label,
     })
   )
+  const canCreate = canAccess(access, 'issues.create')
 
   return (
-    <div className="projects-page">
-      <ProjectsPageHeader
+    <Page>
+      <IssueFilterBar
         title="Board"
         description="Drag work between states, or group it another way."
-        actions={
-          <>
-            <FilterSelect
-              options={statusOptions.map((option) => ({
-                value: option.value,
-                label:
-                  option.value === 'all'
-                    ? 'State: All'
-                    : `State: ${option.label}`,
-                href:
-                  option.value === 'active'
-                    ? '/board'
-                    : `/board?status=${option.value}`,
-              }))}
-              value={resolved.headingValue}
-              ariaLabel="Filter by workflow state"
-              paramKey="status"
-              defaultValue="active"
-            />
-            <Link href={'/issues/new'} className={buttonVariants()}>
-              <Plus aria-hidden="true" />
-              New issue
-            </Link>
-          </>
-        }
+        primaryLabel={canCreate ? 'New issue' : undefined}
+        primaryHref={canCreate ? '/issues/new' : undefined}
+        action="/board"
+        values={values}
+        groupBy={groupBy}
+        projects={projectList.data?.data ?? []}
+        labels={labelList.data?.data ?? []}
+        members={memberOptions}
+        states={stateOptions.states.map((state) => ({
+          key: state.key,
+          label: state.name,
+        }))}
+        statusOptions={statusOptions}
+        defaultStatus="active"
+        filter={filters.filter}
+        display={display}
+        orgId={orgId}
+        userId={userId}
+        allowUngrouped={false}
+        canCreate={canCreate}
       />
-      <div className="mt-4">
-        <IssueFilterBar
-          action="/board"
-          values={values}
-          groupBy={groupBy}
-          projects={projectList.data?.data ?? []}
-          labels={labelList.data?.data ?? []}
-          members={memberOptions}
-          states={stateOptions.states.map((state) => ({
-            key: state.key,
-            label: state.name,
-          }))}
-          filter={filters.filter}
-          display={display}
-          orgId={orgId}
-          userId={userId}
-          allowUngrouped={false}
-          canCreate={canAccess(access, 'issues.create')}
-        />
-      </div>
+
       {chromeError ? (
-        <div className="mb-3">
+        <div className="mb-4">
           <Callout
             tone="negative"
             role="alert"
@@ -129,6 +102,7 @@ export default async function BoardPage({ searchParams }: Props) {
           </Callout>
         </div>
       ) : null}
+
       <Suspense
         fallback={
           <div className="flex gap-3" aria-label="Loading board">
@@ -144,6 +118,6 @@ export default async function BoardPage({ searchParams }: Props) {
       >
         <BoardData query={query} groupBy={filters.groupBy} display={display} />
       </Suspense>
-    </div>
+    </Page>
   )
 }

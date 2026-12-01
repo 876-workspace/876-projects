@@ -2,13 +2,18 @@
 
 import type { GoalCustomField } from '@876/projects/contracts'
 import type { ClientAppError } from '@876/projects/shared/core/client/index'
-import { ProjectsTableCard } from '@/design-system/data/projects-table-card'
 import { useRouter } from 'next/navigation'
 import { useState, type FormEvent } from 'react'
 
 import { goalCustomFieldsClient } from '@/lib/client'
 import { Callout } from '@/design-system/data/callout'
-import { Card, CardContent } from '@/design-system/data/card'
+import {
+  Card,
+  CardContent,
+  CardFooter,
+  CardHeader,
+  CardTitle,
+} from '@/design-system/data/card'
 import { SectionHeading } from '@/components/patterns/section'
 import { FormRow } from '@/design-system/forms/form-row'
 import { Input } from '@/design-system/forms/input'
@@ -210,49 +215,54 @@ export function GoalCustomFieldSettings({
         </Card>
       </form>
 
-      <ProjectsTableCard
-        title="Goal fields"
-        footer={`${fields.length} fields in this view`}
-      >
-        <div className="divide-line divide-y">
-          {fields.length === 0 ? (
-            <p className="text-fg-muted text-small py-12 text-center">
-              No Goal custom fields yet.
-            </p>
-          ) : (
-            fields.map((field) => (
-              <div
-                key={field.id}
-                className="flex items-start justify-between gap-4 py-3"
-              >
-                <div className="min-w-0">
-                  <p className="text-fg text-small font-medium">
-                    {field.label}
-                  </p>
-                  <p className="text-fg-muted mt-0.5 font-mono text-xs">
-                    {field.key} · {field.fieldType}
-                    {field.required ? ' · required' : ''}
-                  </p>
-                  {field.description ? (
-                    <p className="text-fg-muted mt-1 text-xs">
-                      {field.description}
-                    </p>
-                  ) : null}
-                </div>
-                <Button
-                  type="button"
-                  variant="secondary"
-                  size="sm"
-                  disabled={pending}
-                  onClick={() => remove(field.id)}
+      <Card>
+        <CardHeader>
+          <CardTitle>Goal fields</CardTitle>
+        </CardHeader>
+        <CardContent>
+          <div className="divide-line divide-y">
+            {fields.length === 0 ? (
+              <p className="text-fg-muted text-small py-12 text-center">
+                No Goal custom fields yet.
+              </p>
+            ) : (
+              fields.map((field) => (
+                <div
+                  key={field.id}
+                  className="flex items-start justify-between gap-4 py-3"
                 >
-                  Remove
-                </Button>
-              </div>
-            ))
-          )}
-        </div>
-      </ProjectsTableCard>
+                  <div className="min-w-0">
+                    <p className="text-fg text-small font-medium">
+                      {field.label}
+                    </p>
+                    <p className="text-fg-muted mt-0.5 font-mono text-xs">
+                      {field.key} · {field.fieldType}
+                      {field.required ? ' · required' : ''}
+                    </p>
+                    {field.description ? (
+                      <p className="text-fg-muted mt-1 text-xs">
+                        {field.description}
+                      </p>
+                    ) : null}
+                  </div>
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    size="sm"
+                    disabled={pending}
+                    onClick={() => remove(field.id)}
+                  >
+                    Remove
+                  </Button>
+                </div>
+              ))
+            )}
+          </div>
+        </CardContent>
+        <CardFooter className="text-fg-muted text-caption">
+          {`${fields.length} fields in this view`}
+        </CardFooter>
+      </Card>
     </div>
   )
 }

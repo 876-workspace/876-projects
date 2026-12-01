@@ -4,7 +4,7 @@ import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { useState } from 'react'
 
-import { StatusChip } from '@/design-system/data/status-dot'
+import { Badge } from '@/design-system/primitives/badge'
 import { request } from '@/lib/client/request'
 
 import {
@@ -160,12 +160,12 @@ export function InitiativeTree({
               >
                 {node.name}
               </Link>
-              <StatusChip tone={initiativeStatusTone(node.status)}>
+              <Badge tone={initiativeStatusTone(node.status)}>
                 {STATUS_LABEL[node.status]}
-              </StatusChip>
-              <StatusChip tone={initiativeHealthTone(node.health)}>
+              </Badge>
+              <Badge tone={initiativeHealthTone(node.health)}>
                 {HEALTH_LABEL[node.health]}
-              </StatusChip>
+              </Badge>
               {mover(node.id, node.name, node.parentInitiativeId)}
             </li>
           ))}

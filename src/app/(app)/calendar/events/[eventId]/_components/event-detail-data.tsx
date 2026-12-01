@@ -15,9 +15,9 @@ import { loadMemberLabels } from '@/features/projects/member-labels'
 import { projects } from '@/lib/clients/projects'
 import { DetailHero } from '@/components/patterns/detail/detail-hero'
 import { Calendar } from '@/components/ui/icons'
-import { FactRail, FactRow } from '@/design-system/layout/detail-fact-rail'
+import { FactList, FactRow } from '@/design-system/data/fact-row'
 import { IconTile } from '@/design-system/primitives/icon-tile'
-import { StatusChip } from '@/design-system/data/status-dot'
+import { Badge } from '@/design-system/primitives/badge'
 import { Callout } from '@/design-system/data/callout'
 import { Skeleton } from '@/design-system/data/skeleton'
 import {
@@ -115,9 +115,9 @@ export async function EventDetailData({
         }
         title={event.title}
         status={
-          <StatusChip tone="info">
+          <Badge tone="info">
             {event.kind === 'meeting' ? 'Meeting' : 'Event'}
-          </StatusChip>
+          </Badge>
         }
         description={eventWindow(event)}
         actions={<EventActions eventId={event.id} />}
@@ -156,54 +156,64 @@ export async function EventDetailData({
               </CardTitle>
             </CardHeader>
             <CardContent>
-              <FactRail>
-                <dl>
-                  <FactRow label="Project">
+              <FactList>
+                <FactRow
+                  label="Project"
+                  value={
                     <Link
                       href={`/projects/${encodeURIComponent(event.projectId)}`}
                       className={linkClass}
                     >
                       {projectResult.data?.name ?? event.projectId}
                     </Link>
-                  </FactRow>
-                  {goalResult?.data ? (
-                    <FactRow label="Goal">
+                  }
+                />
+                {goalResult?.data ? (
+                  <FactRow
+                    label="Goal"
+                    value={
                       <Link
                         href={`/goals/${encodeURIComponent(goalResult.data.id)}`}
                         className={linkClass}
                       >
                         {goalResult.data.name}
                       </Link>
-                    </FactRow>
-                  ) : null}
-                  {issueResult?.data ? (
-                    <FactRow label="Work item">
+                    }
+                  />
+                ) : null}
+                {issueResult?.data ? (
+                  <FactRow
+                    label="Work item"
+                    value={
                       <Link
                         href={`/issues/${encodeURIComponent(issueResult.data.identifier)}`}
                         className={linkClass}
                       >
                         {issueResult.data.identifier}
                       </Link>
-                    </FactRow>
-                  ) : null}
-                  {event.location ? (
-                    <FactRow label="Location">{event.location}</FactRow>
-                  ) : null}
-                  {event.meetingUrl ? (
-                    <FactRow label="Meeting link">
+                    }
+                  />
+                ) : null}
+                {event.location ? (
+                  <FactRow label="Location" value={event.location} />
+                ) : null}
+                {event.meetingUrl ? (
+                  <FactRow
+                    label="Meeting link"
+                    value={
                       <a
                         href={event.meetingUrl}
                         className={`${linkClass} break-all`}
                       >
                         Join meeting
                       </a>
-                    </FactRow>
-                  ) : null}
-                  {recurrence ? (
-                    <FactRow label="Repeats">{recurrence}</FactRow>
-                  ) : null}
-                </dl>
-              </FactRail>
+                    }
+                  />
+                ) : null}
+                {recurrence ? (
+                  <FactRow label="Repeats" value={recurrence} />
+                ) : null}
+              </FactList>
             </CardContent>
           </Card>
         </section>

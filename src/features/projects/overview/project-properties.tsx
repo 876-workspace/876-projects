@@ -20,6 +20,7 @@ import { Input } from '@/design-system/forms/input'
 import { Textarea } from '@/design-system/forms/textarea'
 import { NativeSelect } from '@/design-system/forms/native-select'
 import { Callout } from '@/design-system/data/callout'
+import { PageTitle } from '@/design-system/layout/page'
 
 export const PROJECT_STATUS_OPTIONS = [
   'planned',
@@ -164,12 +165,7 @@ export function ProjectNameEditor({
     if (await mutation.save({ name })) setEditing(false)
   }
 
-  if (!canEdit)
-    return (
-      <h1 className="projects-page-title text-fg min-w-0 break-words">
-        {project.name}
-      </h1>
-    )
+  if (!canEdit) return <PageTitle>{project.name}</PageTitle>
   if (editing)
     return (
       <div className="flex min-w-0 flex-col gap-1">
@@ -226,9 +222,7 @@ export function ProjectNameEditor({
     )
   return (
     <div className="flex min-w-0 items-start gap-2">
-      <h1 className="projects-page-title text-fg min-w-0 break-words">
-        {project.name}
-      </h1>
+      <PageTitle>{project.name}</PageTitle>
       <Button
         variant="ghost"
         size="sm"

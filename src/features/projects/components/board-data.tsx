@@ -10,9 +10,9 @@ import { loadMemberLabels } from '@/features/projects/member-labels'
 import { requireProjectsContext } from '@/lib/auth/require-projects-context'
 import { projects } from '@/lib/clients/projects'
 import {
-  ProjectsBoard,
-  ProjectsBoardCard,
-} from '@/design-system/data/projects-board'
+  IssueBoard,
+  IssueBoardCard,
+} from './issue-board.js'
 import type { IssueGroupBy } from '@/types/issues'
 
 import { BoardDragBoard } from './board-drag-board.js'
@@ -109,13 +109,13 @@ export async function BoardData({
             showEmptyGroups={display.showEmptyGroups}
           />
         ) : (
-          <ProjectsBoard
+          <IssueBoard
             groups={groups}
             issuesHref="/issues"
             assigneeLabels={members.labels}
             properties={display.properties}
             renderCard={(issue) => (
-              <ProjectsBoardCard
+              <IssueBoardCard
                 issue={issue}
                 issuesHref="/issues"
                 assigneeLabels={members.labels}

@@ -12,6 +12,7 @@ import { DocsReaderHeader } from '@/features/docs/components/docs-reader-header'
 import { projectDocsBase } from '@/features/docs/docs-catalog'
 import { parseDocsLayerModeParam } from '@/features/docs/docs-layers'
 import { loadDocsCatalog } from '@/features/docs/docs-unit-data'
+import { Page, PageTitle } from '@/design-system/layout/page'
 import { Skeleton } from '@/design-system/data/skeleton'
 
 export async function generateMetadata({
@@ -40,7 +41,7 @@ export default async function DocsUndecidedPage({
   const base = projectDocsBase(projectId)
   const catalog = await loadDocsCatalog(orgId, projectId)
   return (
-    <div className="projects-page">
+    <Page>
       <DocsLayerProvider initialMode={initialMode}>
         <DocsReaderHeader
           base={base}
@@ -50,7 +51,7 @@ export default async function DocsUndecidedPage({
           sets={[]}
           canMaintain={canAccess(access, 'docs.maintain')}
         />
-        <h1 className="projects-page-title">Undecided</h1>
+        <PageTitle>Undecided</PageTitle>
         <Suspense fallback={<Skeleton className="h-64" />}>
           <DocsUndecidedData
             orgId={orgId}
@@ -59,6 +60,6 @@ export default async function DocsUndecidedPage({
           />
         </Suspense>
       </DocsLayerProvider>
-    </div>
+    </Page>
   )
 }

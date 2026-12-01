@@ -39,7 +39,12 @@ import {
 import { RadioGroup, RadioGroupItem } from '@/design-system/forms/radio-group'
 import { Switch } from '@/design-system/forms/switch'
 import { Textarea } from '@/design-system/forms/textarea'
-import { ProjectsPageHeader } from '@/design-system/layout/projects-page-header'
+import {
+  Page,
+  PageDescription,
+  PageHeader,
+  PageTitle,
+} from '@/design-system/layout/page'
 import { Avatar, AvatarFallback } from '@/design-system/primitives/avatar'
 import { Badge } from '@/design-system/primitives/badge'
 import { Button } from '@/design-system/primitives/button'
@@ -53,6 +58,7 @@ import { TONES, type ToneName } from '@/design-system/primitives/tone'
 import tokens from '@/design-system/theme/tokens.json'
 import { cn } from '@/lib/utils'
 
+import { DataLayoutSpecimens } from './_components/data-layout-specimens'
 import { FormSpecimens } from './_components/form-specimens'
 import { OverlaySpecimens } from './_components/overlay-specimens'
 
@@ -148,12 +154,14 @@ const TYPE_SAMPLES = [
  */
 export default function DesignPage() {
   return (
-    <div className="projects-page">
-      <ProjectsPageHeader
-        title="Design system"
-        description="Every token, primitive, form control and overlay, in both themes."
-        actions={<ThemeToggle className="w-auto" />}
-      />
+    <Page>
+      <PageHeader actions={<ThemeToggle className="w-auto" />}>
+        <PageTitle>Design system</PageTitle>
+        <PageDescription>
+          Every token, primitive, form control, overlay, data and layout module,
+          in both themes.
+        </PageDescription>
+      </PageHeader>
 
       <Section title="Colors">
         <div className="grid grid-cols-2 gap-x-4 gap-y-5 md:grid-cols-3 xl:grid-cols-4">
@@ -488,7 +496,11 @@ export default function DesignPage() {
       <Section title="Overlays">
         <OverlaySpecimens />
       </Section>
-    </div>
+
+      <Section title="Data, layout and navigation">
+        <DataLayoutSpecimens />
+      </Section>
+    </Page>
   )
 }
 

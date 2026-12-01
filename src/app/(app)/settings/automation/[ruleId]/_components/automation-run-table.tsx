@@ -3,10 +3,15 @@ import { RUN_STATUS_LABELS } from '@/features/automation/labels'
 import type { AutomationRun } from '@/features/automation/types'
 
 import {
-  ProjectsTable,
-  ProjectsTableEmpty,
-} from '@/design-system/data/projects-table'
-import { StatusChip } from '@/design-system/data/status-dot'
+  Table,
+  TableBody,
+  TableCaption,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '@/design-system/data/table'
+import { Badge } from '@/design-system/primitives/badge'
 
 function formatTime(timestamp: number): string {
   const date = new Date(timestamp * 1000)
@@ -29,70 +34,82 @@ export function ProjectsAutomationRunTable({
 }) {
   const allSucceeded =
     runs.length >= 2 && runs.every((run) => run.status === 'succeeded')
-  const columns = [
-    { key: 'rule', header: 'Rule' },
-    ...(!allSucceeded ? [{ key: 'status', header: 'Status' }] : []),
-    { key: 'error', header: 'Error' },
-    { key: 'attempt', header: 'Attempt' },
-    { key: 'started', header: 'Started' },
-    { key: 'finished', header: 'Finished' },
-  ]
+  const colCount = allSucceeded ? 5 : 6
   return (
     <div>
       {allSucceeded ? (
-        <p className="text-fg-muted text-caption border-divider border-b px-4 py-2">
+        <p className="text-fg-muted text-caption border-divider px-card border-b py-2">
           All succeeded
         </p>
       ) : null}
-      <ProjectsTable caption="Automation runs" columns={columns}>
-        {runs.length === 0 ? (
-          <ProjectsTableEmpty
-            colSpan={columns.length}
-            title="No automation runs yet"
-          />
-        ) : (
-          runs.map((run) => (
-            <tr key={run.id}>
-              <td className="text-fg text-caption font-mono">{run.ruleId}</td>
-              {!allSucceeded ? (
-                <td>
-                  {run.status === 'succeeded' ? (
-                    <span className="text-fg-muted text-small">
-                      {RUN_STATUS_LABELS[run.status]}
-                    </span>
+      <Table>
+        <TableCaption className="sr-only">Automation runs</TableCaption>
+        <TableHeader>
+          <TableRow>
+            <TableHead>Rule</TableHead>
+            {!allSucceeded ? <TableHead>Status</TableHead> : null}
+            <TableHead>Error</TableHead>
+            <TableHead>Attempt</TableHead>
+            <TableHead>Started</TableHead>
+            <TableHead>Finished</TableHead>
+          </TableRow>
+        </TableHeader>
+        <TableBody>
+          {runs.length === 0 ? (
+            <TableRow>
+              <TableCell
+                colSpan={colCount}
+                className="text-fg-muted py-12 text-center"
+              >
+                No automation runs yet
+              </TableCell>
+            </TableRow>
+          ) : (
+            runs.map((run) => (
+              <TableRow key={run.id}>
+                <TableCell className="text-fg text-caption font-mono">
+                  {run.ruleId}
+                </TableCell>
+                {!allSucceeded ? (
+                  <TableCell>
+                    {run.status === 'succeeded' ? (
+                      <span className="text-fg-muted text-small">
+                        {RUN_STATUS_LABELS[run.status]}
+                      </span>
+                    ) : (
+                      <Badge tone={statusTone(run.status)}>
+                        {RUN_STATUS_LABELS[run.status]}
+                      </Badge>
+                    )}
+                  </TableCell>
+                ) : null}
+                <TableCell>
+                  {run.errorCode === null ? (
+                    <span className="text-fg-muted">—</span>
                   ) : (
-                    <StatusChip tone={statusTone(run.status)}>
-                      {RUN_STATUS_LABELS[run.status]}
-                    </StatusChip>
+                    <span className="text-fg-muted text-caption font-mono">
+                      {run.errorCode}
+                    </span>
                   )}
-                </td>
-              ) : null}
-              <td>
-                {run.errorCode === null ? (
-                  <span className="text-fg-muted">—</span>
-                ) : (
-                  <span className="text-fg-muted text-caption font-mono">
-                    {run.errorCode}
-                  </span>
-                )}
-              </td>
-              <td className="text-fg text-small text-right tabular-nums">
-                {run.attempt}
-              </td>
-              <td className="text-fg-muted text-caption whitespace-nowrap">
-                {formatTime(run.startedAt)}
-              </td>
-              <td className="text-fg-muted text-caption whitespace-nowrap">
-                {run.finishedAt === null ? (
-                  <span>—</span>
-                ) : (
-                  formatTime(run.finishedAt)
-                )}
-              </td>
-            </tr>
-          ))
-        )}
-      </ProjectsTable>
+                </TableCell>
+                <TableCell className="text-fg text-small text-right tabular-nums">
+                  {run.attempt}
+                </TableCell>
+                <TableCell className="text-fg-muted text-caption whitespace-nowrap">
+                  {formatTime(run.startedAt)}
+                </TableCell>
+                <TableCell className="text-fg-muted text-caption whitespace-nowrap">
+                  {run.finishedAt === null ? (
+                    <span>—</span>
+                  ) : (
+                    formatTime(run.finishedAt)
+                  )}
+                </TableCell>
+              </TableRow>
+            ))
+          )}
+        </TableBody>
+      </Table>
     </div>
   )
 }

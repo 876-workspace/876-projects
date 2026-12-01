@@ -283,10 +283,6 @@ export default defineConfig([
     // the Projects visual boundary (876 Projects docs); do not extend without updating it.
     files: [
       'src/features/projects/components/record-summary.tsx',
-      'src/design-system/overlays/projects-sheet.tsx',
-      'src/design-system/overlays/projects-dialog.tsx',
-      'src/design-system/overlays/projects-popover.tsx',
-      'src/design-system/primitives/projects-menu.tsx',
       'src/features/projects/components/issue-comments.tsx',
       'src/features/projects/components/issue-form.tsx',
       'src/features/projects/components/phase-comments.tsx',

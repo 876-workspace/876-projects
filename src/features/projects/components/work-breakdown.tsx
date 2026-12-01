@@ -14,7 +14,7 @@ import { useMemo, useState } from 'react'
 
 import { formatDate } from '@/features/projects/format-date'
 import { taskListsClient } from '@/lib/client'
-import { StatusDot } from '@/design-system/data/status-dot'
+import { Badge } from '@/design-system/primitives/badge'
 import { Section, SectionHeader } from '@/components/patterns/section'
 import { Card, CardContent } from '@/design-system/data/card'
 import { Callout } from '@/design-system/data/callout'
@@ -172,7 +172,9 @@ export function WorkBreakdown({ breakdown, ownerLabels, canEdit }: Props) {
                             {item.taskList.name}
                           </span>
                           {item.taskList.archivedAt ? (
-                            <StatusDot tone="neutral">Archived</StatusDot>
+                            <Badge variant="dot" tone="neutral">
+                              Archived
+                            </Badge>
                           ) : null}
                         </div>
                         {item.issues.length > 0 ? (
@@ -270,7 +272,9 @@ export function WorkBreakdown({ breakdown, ownerLabels, canEdit }: Props) {
                                   {item.taskList.name}
                                 </span>
                                 {item.taskList.archivedAt ? (
-                                  <StatusDot tone="neutral">Archived</StatusDot>
+                                  <Badge variant="dot" tone="neutral">
+                              Archived
+                            </Badge>
                                 ) : null}
                               </div>
                               <div className="text-fg-muted text-caption mt-0.5">

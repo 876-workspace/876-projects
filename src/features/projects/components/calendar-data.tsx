@@ -15,15 +15,12 @@ import {
   calendarDayLabel,
   calendarDayNumber,
   calendarDays,
-  calendarHref,
 } from '@/features/projects/calendar-range'
 import type { CalendarView, ResolvedCalendarWindow } from '@/types/calendar'
 import { projects } from '@/lib/clients/projects'
 import { Card } from '@/design-system/data/card'
 import { Skeleton } from '@/design-system/data/skeleton'
 import { Callout } from '@/design-system/data/callout'
-import { NativeSelect } from '@/design-system/forms/native-select'
-import { Button } from '@/design-system/primitives/button'
 
 const WEEK_LENGTH = 7
 
@@ -220,6 +217,8 @@ export async function CalendarData({
   window,
   project,
   today,
+  projectList: preloadedProjects,
+  projectsError,
 }: {
   orgId: string
   view: CalendarView
@@ -227,6 +226,8 @@ export async function CalendarData({
   project: string | null
   /** Day-start timestamp the page resolved, so the grid marks one stable day. */
   today: number
+  projectList?: readonly Project[]
+  projectsError?: string
 }) {
   const [calendarResult, projectsResult] = await Promise.all([
     projects.calendar.retrieve(orgId, {
@@ -234,66 +235,33 @@ export async function CalendarData({
       to: window.to,
       ...(project ? { projectId: project } : {}),
     }),
-    projects.projects.list(orgId, { limit: 100 }),
+    preloadedProjects
+      ? Promise.resolve(null)
+      : projects.projects.list(orgId, { limit: 100 }),
   ])
 
-  const projectList = projectsResult.data?.data ?? []
+  const projectList = preloadedProjects ?? projectsResult?.data?.data ?? []
   const projectNames = new Map(
     projectList.map((entry: Project) => [entry.id, entry.name])
   )
   const entries = sortCalendarEntries(calendarResult.data?.entries ?? [])
   const days = calendarDays(window)
-  const loadError = calendarResult.error ?? projectsResult.error
+  const loadErrorMessage =
+    calendarResult.error?.message ??
+    projectsResult?.error?.message ??
+    projectsError
 
   return (
     <div className="space-y-4">
-      {loadError ? (
+      {loadErrorMessage ? (
         <Callout
           tone="negative"
           role="alert"
           label="Some calendar entries could not be loaded"
         >
-          {loadError.message}
+          {loadErrorMessage}
         </Callout>
       ) : null}
-
-      <form action="/calendar" className="flex flex-wrap items-end gap-3">
-        <input type="hidden" name="view" value={view} />
-        <input type="hidden" name="from" value={String(window.anchor)} />
-        <input type="hidden" name="to" value={String(window.to)} />
-        <label className="space-y-1">
-          <span className="text-fg-muted text-caption block font-medium">
-            Project
-          </span>
-          <NativeSelect
-            name="project"
-            defaultValue={project ?? ''}
-            className="min-w-44"
-          >
-            <option value="">All projects</option>
-            {projectList.map((entry) => (
-              <option key={entry.id} value={entry.id}>
-                {entry.name}
-              </option>
-            ))}
-          </NativeSelect>
-        </label>
-        <Button type="submit" variant="secondary">
-          Apply
-        </Button>
-        {project ? (
-          <Link
-            href={calendarHref({
-              view,
-              from: window.anchor,
-              to: window.to,
-            })}
-            className="text-fg-muted focus-visible:outline-info text-small rounded-sm pb-2 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2"
-          >
-            Clear
-          </Link>
-        ) : null}
-      </form>
 
       {view === 'list' ? (
         <CalendarListView

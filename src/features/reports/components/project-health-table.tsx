@@ -5,12 +5,19 @@ import type {
   ProjectHealthRow,
 } from '@/features/reports/types'
 
-import { StatusChip, type StatusTone } from '@/design-system/data/status-dot'
+import { Badge } from '@/design-system/primitives/badge'
+import type { StatusTone } from '@/features/projects/status-tones'
 import {
-  ProjectsTable,
-  ProjectsTableEmpty,
-} from '@/design-system/data/projects-table'
-import { ProjectsTableRow } from '@/design-system/data/projects-table-row'
+  Table,
+  TableBody,
+  TableCaption,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '@/design-system/data/table'
+import { Empty, EmptyHeader, EmptyTitle } from '@/design-system/data/empty'
+import { RecordTableRow } from '@/components/patterns/record-table-row'
 
 export type ProjectHealthTableProps = {
   report: HealthReport
@@ -43,7 +50,7 @@ function PercentCell({
   flagged?: boolean
 }) {
   return (
-    <td className="text-right tabular-nums">
+    <TableCell className="text-right tabular-nums">
       {value === null ? (
         <span className="text-fg-muted">—</span>
       ) : (
@@ -51,7 +58,7 @@ function PercentCell({
           {`${Math.round(value)}%`}
         </span>
       )}
-    </td>
+    </TableCell>
   )
 }
 
@@ -75,62 +82,79 @@ export function ProjectHealthTable({
           All {HEALTH_LABEL[report.data[0].health]}
         </p>
       ) : null}
-      <ProjectsTable caption="Project health" columns={columns}>
-        {report.data.length === 0 ? (
-          <ProjectsTableEmpty
-            colSpan={columns.length}
-            title="No projects to report"
-          />
-        ) : (
-          report.data.map((row) => {
-            const href = projectHref(projectHrefBase, row.projectId)
-            const isException =
-              row.health === 'at-risk' || row.health === 'off-track'
-            return (
-              <ProjectsTableRow key={row.projectId} href={href}>
-                <td>
-                  <Link
-                    className="focus-visible:outline-info text-fg text-body rounded-sm font-medium hover:underline focus-visible:outline-2 focus-visible:outline-offset-2"
-                    href={href}
-                  >
-                    {row.name}
-                  </Link>
-                </td>
-                {!foldHealth ? (
-                  <td>
-                    {isException ? (
-                      <StatusChip tone={HEALTH_TONE[row.health]}>
-                        {HEALTH_LABEL[row.health]}
-                      </StatusChip>
-                    ) : (
-                      <span className="text-fg-muted text-small">
-                        {HEALTH_LABEL[row.health]}
-                      </span>
-                    )}
-                  </td>
-                ) : null}
-                <PercentCell value={row.progressPercent} />
-                <td className="text-right tabular-nums">
-                  <span
-                    className={
-                      row.overdue > 0 ? 'text-bad font-medium' : undefined
+      <Table>
+        <TableCaption className="sr-only">Project health</TableCaption>
+        <TableHeader>
+          <TableRow>
+            {columns.map((column) => (
+              <TableHead key={column.key} className={column.className}>
+                {column.header}
+              </TableHead>
+            ))}
+          </TableRow>
+        </TableHeader>
+        <TableBody>
+          {report.data.length === 0 ? (
+            <TableRow>
+              <TableCell colSpan={columns.length} className="py-8">
+                <Empty>
+                  <EmptyHeader>
+                    <EmptyTitle>No projects to report</EmptyTitle>
+                  </EmptyHeader>
+                </Empty>
+              </TableCell>
+            </TableRow>
+          ) : (
+            report.data.map((row) => {
+              const href = projectHref(projectHrefBase, row.projectId)
+              const isException =
+                row.health === 'at-risk' || row.health === 'off-track'
+              return (
+                <RecordTableRow key={row.projectId} href={href}>
+                  <TableCell>
+                    <Link
+                      className="focus-visible:outline-info text-fg text-body rounded-sm font-medium hover:underline focus-visible:outline-2 focus-visible:outline-offset-2"
+                      href={href}
+                    >
+                      {row.name}
+                    </Link>
+                  </TableCell>
+                  {!foldHealth ? (
+                    <TableCell>
+                      {isException ? (
+                        <Badge tone={HEALTH_TONE[row.health]}>
+                          {HEALTH_LABEL[row.health]}
+                        </Badge>
+                      ) : (
+                        <span className="text-fg-muted text-small">
+                          {HEALTH_LABEL[row.health]}
+                        </span>
+                      )}
+                    </TableCell>
+                  ) : null}
+                  <PercentCell value={row.progressPercent} />
+                  <TableCell className="text-right tabular-nums">
+                    <span
+                      className={
+                        row.overdue > 0 ? 'text-bad font-medium' : undefined
+                      }
+                    >
+                      {row.overdue}
+                    </span>
+                  </TableCell>
+                  <PercentCell
+                    value={row.budgetConsumedPercent}
+                    flagged={
+                      row.budgetConsumedPercent !== null &&
+                      row.budgetConsumedPercent > 100
                     }
-                  >
-                    {row.overdue}
-                  </span>
-                </td>
-                <PercentCell
-                  value={row.budgetConsumedPercent}
-                  flagged={
-                    row.budgetConsumedPercent !== null &&
-                    row.budgetConsumedPercent > 100
-                  }
-                />
-              </ProjectsTableRow>
-            )
-          })
-        )}
-      </ProjectsTable>
+                  />
+                </RecordTableRow>
+              )
+            })
+          )}
+        </TableBody>
+      </Table>
     </div>
   )
 }

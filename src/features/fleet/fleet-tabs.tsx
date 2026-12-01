@@ -1,6 +1,6 @@
 'use client'
 
-import { ProjectsTabStrip } from '@/design-system/layout/projects-tab-strip'
+import { RouteTabs } from '@/design-system/data/route-tabs'
 
 const TABS = [
   { label: 'Machines', href: '/fleet', exact: true },
@@ -10,5 +10,5 @@ const TABS = [
 
 /** The three Fleet pages; a strip that scrolls sideways on a phone. */
 export function FleetTabs() {
-  return <ProjectsTabStrip tabs={TABS} />
+  return <RouteTabs tabs={TABS} />
 }

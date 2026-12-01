@@ -1,4 +1,3 @@
-import Link from 'next/link'
 import type { Metadata } from 'next'
 import { Suspense } from 'react'
 
@@ -8,8 +7,9 @@ import {
   requireProjectsContext,
 } from '@/lib/auth/require-projects-context'
 import { projects } from '@/lib/clients/projects'
-import { ProjectsPageHeader } from '@/design-system/layout/projects-page-header'
+import { ResourceToolbar } from '@/design-system/data/resource-toolbar'
 import { Skeleton } from '@/design-system/data/skeleton'
+import { Page, PageBack } from '@/design-system/layout/page'
 
 export const metadata: Metadata = { title: 'Activity' }
 
@@ -22,13 +22,9 @@ export default async function GlobalActivityPage() {
   const projectsResult = await projects.projects.list(orgId, { limit: 20 })
 
   return (
-    <div className="projects-page">
-      <p className="projects-eyebrow">
-        <Link href="/" className="hover:text-fg">
-          Home
-        </Link>
-      </p>
-      <ProjectsPageHeader title="Activity" />
+    <Page>
+      <PageBack href="/" label="Home" />
+      <ResourceToolbar title="Activity" />
       <Suspense fallback={<Skeleton className="h-64" />}>
         <GlobalActivityData
           orgId={orgId}
@@ -38,6 +34,6 @@ export default async function GlobalActivityPage() {
           }))}
         />
       </Suspense>
-    </div>
+    </Page>
   )
 }

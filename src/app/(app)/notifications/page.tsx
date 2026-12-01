@@ -4,10 +4,11 @@ import {
 } from '@/lib/auth/require-projects-context'
 import { serviceNotificationToUi } from '@/lib/notification-mappers'
 import { projects } from '@/lib/clients/projects'
-import { ProjectsPageHeader } from '@/design-system/layout/projects-page-header'
+import { Callout } from '@/design-system/data/callout'
+import { ResourceToolbar } from '@/design-system/data/resource-toolbar'
+import { Page } from '@/design-system/layout/page'
 
 import { NotificationsManager } from './_components/notifications-manager.js'
-import { Callout } from '@/design-system/data/callout'
 
 export const metadata = { title: 'Notifications' }
 
@@ -24,8 +25,8 @@ export default async function NotificationsPage() {
   const result = await projects.notifications.list(orgId, userId)
 
   return (
-    <div className="projects-page min-w-0">
-      <ProjectsPageHeader title="Notifications" />
+    <Page>
+      <ResourceToolbar title="Notifications" />
       {result.error ? (
         <Callout
           tone="negative"
@@ -40,6 +41,6 @@ export default async function NotificationsPage() {
           hrefFor={SUBJECT_HREFS}
         />
       )}
-    </div>
+    </Page>
   )
 }

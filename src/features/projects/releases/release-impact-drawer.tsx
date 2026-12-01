@@ -2,7 +2,7 @@
 
 import { useState } from 'react'
 import Link from 'next/link'
-import { StatusChip } from '@/design-system/data/status-dot'
+import { Badge } from '@/design-system/primitives/badge'
 import {
   readApiJson,
   unitDisplayName,
@@ -155,7 +155,7 @@ export function ReleaseImpactDrawer({
                         Runs {consumer.installedVersion ?? '—'}
                       </p>
                     </div>
-                    <StatusChip
+                    <Badge
                       tone={
                         consumer.breakingAvailable
                           ? 'negative'
@@ -165,7 +165,7 @@ export function ReleaseImpactDrawer({
                       }
                     >
                       {behindLabel}
-                    </StatusChip>
+                    </Badge>
                   </li>
                 )
               })}

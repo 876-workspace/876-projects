@@ -1,14 +1,25 @@
 'use client'
 
-import { useMemo, useState } from 'react'
+import { useMemo, useState, type ReactNode } from 'react'
 import Link from 'next/link'
 import type {
   CurrentDeployments,
   Deployment,
   ReleaseDetail,
 } from '@876/projects/contracts'
-import { ProjectsTable } from '@/design-system/data/projects-table'
-import { ProjectsTableCard } from '@/design-system/data/projects-table-card'
+import {
+  Card,
+  CardContent,
+} from '@/design-system/data/card'
+import { ResourceToolbar } from '@/design-system/data/resource-toolbar'
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '@/design-system/data/table'
 import { ReleaseCompareDrawer } from '@/features/projects/releases/release-compare-drawer'
 import {
   buildReleaseCompareData,
@@ -27,9 +38,14 @@ import {
   EmptyTitle,
 } from '@/design-system/data/empty'
 import { Button } from '@/design-system/primitives/button'
-import { Label } from '@/design-system/forms/label'
 import { Input } from '@/design-system/forms/input'
 import { NativeSelect } from '@/design-system/forms/native-select'
+import {
+  ActiveFilterChips,
+  FilterField,
+  ListFilterMenu,
+  type ActiveFilterChip,
+} from '@/components/patterns/list-filter-menu'
 
 type DeploymentEdition = Deployment['edition']
 
@@ -113,6 +129,9 @@ export function DeployedReportView({
   defaultFromDate = '',
   defaultToDate = '',
   preloadedDetailsById = {},
+  title,
+  description,
+  subnav,
 }: {
   items: CurrentDeployments['items']
   projectNames?: Record<string, string>
@@ -123,6 +142,9 @@ export function DeployedReportView({
   defaultFromDate?: string
   defaultToDate?: string
   preloadedDetailsById?: Record<string, ReleaseDetail>
+  title?: string
+  description?: string
+  subnav?: ReactNode
 }) {
   const [tab, setTab] = useState<'current' | 'shipped'>('current')
   const [editionFilter, setEditionFilter] = useState<string>('all')
@@ -241,277 +263,354 @@ export function DeployedReportView({
     URL.revokeObjectURL(url)
   }
 
-  return (
-    <div className="space-y-5">
-      {freeze ? (
-        <Callout tone="warning" role="status">
-          {formatFreezeBanner(freeze)}
-        </Callout>
-      ) : null}
+  const shippedChips: ActiveFilterChip[] = []
+  if (fromDate && fromDate !== defaultFromDate) {
+    shippedChips.push({
+      id: 'from',
+      field: 'From',
+      value: fromDate,
+      onRemove: () => setFromDate(defaultFromDate),
+      removeLabel: 'Remove from date filter',
+    })
+  }
+  if (toDate && toDate !== defaultToDate) {
+    shippedChips.push({
+      id: 'to',
+      field: 'To',
+      value: toDate,
+      onRemove: () => setToDate(defaultToDate),
+      removeLabel: 'Remove to date filter',
+    })
+  }
+  if (editionFilter !== 'all') {
+    shippedChips.push({
+      id: 'edition',
+      field: 'Edition',
+      value: editionFilter,
+      onRemove: () => setEditionFilter('all'),
+      removeLabel: 'Remove edition filter',
+    })
+  }
+  const clearShippedFilters = () => {
+    setFromDate(defaultFromDate)
+    setToDate(defaultToDate)
+    setEditionFilter('all')
+  }
 
-      <div>
-        <div
-          role="tablist"
-          aria-label="Deployment views"
-          className="ds-segmented"
+  const viewSwitch = (
+    <div role="tablist" aria-label="Deployment views" className="ds-segmented">
+      <button
+        type="button"
+        role="tab"
+        aria-selected={tab === 'current'}
+        aria-current={tab === 'current' ? 'true' : undefined}
+        onClick={() => setTab('current')}
+        className="ds-segment focus-visible:outline-info focus-visible:outline-2 focus-visible:outline-offset-1"
+      >
+        Current
+      </button>
+      <button
+        type="button"
+        role="tab"
+        aria-selected={tab === 'shipped'}
+        aria-current={tab === 'shipped' ? 'true' : undefined}
+        onClick={() => setTab('shipped')}
+        className="ds-segment focus-visible:outline-info focus-visible:outline-2 focus-visible:outline-offset-1"
+      >
+        Shipped
+      </button>
+    </div>
+  )
+
+  const shippedControls =
+    tab === 'shipped' ? (
+      <>
+        <ListFilterMenu
+          label="Filter"
+          activeCount={shippedChips.length}
+          onClear={shippedChips.length > 0 ? clearShippedFilters : undefined}
         >
-          <button
-            type="button"
-            role="tab"
-            aria-selected={tab === 'current'}
-            aria-current={tab === 'current' ? 'true' : undefined}
-            onClick={() => setTab('current')}
-            className="ds-segment focus-visible:outline-info focus-visible:outline-2 focus-visible:outline-offset-1"
-          >
-            Current
-          </button>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={tab === 'shipped'}
-            aria-current={tab === 'shipped' ? 'true' : undefined}
-            onClick={() => setTab('shipped')}
-            className="ds-segment focus-visible:outline-info focus-visible:outline-2 focus-visible:outline-offset-1"
-          >
-            Shipped
-          </button>
+          <FilterField label="From" htmlFor="shipped-from-date">
+            <Input
+              id="shipped-from-date"
+              type="date"
+              value={fromDate}
+              onChange={(event) => setFromDate(event.target.value)}
+            />
+          </FilterField>
+          <FilterField label="To" htmlFor="shipped-to-date">
+            <Input
+              id="shipped-to-date"
+              type="date"
+              value={toDate}
+              onChange={(event) => setToDate(event.target.value)}
+            />
+          </FilterField>
+          <FilterField label="Edition" htmlFor="shipped-edition">
+            <NativeSelect
+              id="shipped-edition"
+              value={editionFilter}
+              onChange={(event) => setEditionFilter(event.target.value)}
+              className="w-full"
+            >
+              <option value="all">All editions</option>
+              <option value="cloud">cloud</option>
+              <option value="community">community</option>
+              <option value="none">none</option>
+            </NativeSelect>
+          </FilterField>
+        </ListFilterMenu>
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          onClick={handleExportShippedCsv}
+        >
+          Export
+        </Button>
+      </>
+    ) : null
+
+  const activeChipRow =
+    tab === 'shipped' && shippedChips.length > 0 ? (
+      <ActiveFilterChips
+        chips={shippedChips}
+        onClearAll={clearShippedFilters}
+      />
+    ) : undefined
+
+  return (
+    <div className="flex flex-col">
+      {title ? (
+        <ResourceToolbar
+          title={title}
+          description={description}
+          controls={
+            <>
+              {viewSwitch}
+              {shippedControls}
+            </>
+          }
+          filters={activeChipRow}
+        />
+      ) : (
+        <div className="mb-4 flex flex-col gap-2.5">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            {viewSwitch}
+            {shippedControls ? (
+              <div className="flex items-center gap-2">{shippedControls}</div>
+            ) : null}
+          </div>
+          {activeChipRow}
         </div>
+      )}
+
+      <div className="space-y-5">
+        {subnav}
+        {freeze ? (
+          <Callout tone="warning" role="status">
+            {formatFreezeBanner(freeze)}
+          </Callout>
+        ) : null}
 
         {tab === 'current' ? (
-          <div role="tabpanel" className="pt-3">
-            <ProjectsTableCard ariaLabel="What's deployed">
-              {currentRows.length === 0 ? (
-                <Empty>
-                  <EmptyHeader>
-                    <EmptyTitle>No deployments recorded yet</EmptyTitle>
-                    <EmptyDescription>
-                      Deployments across the organization appear here once a
-                      unit has been deployed to an environment.
-                    </EmptyDescription>
-                  </EmptyHeader>
-                </Empty>
-              ) : (
-                <ProjectsTable
-                  columns={[
-                    { key: 'unit', header: 'Unit' },
-                    { key: 'project', header: 'Project' },
-                    { key: 'production', header: 'Production' },
-                    { key: 'staging', header: 'Staging' },
-                    { key: 'latest', header: 'Latest release' },
-                    {
-                      key: 'pending',
-                      header: 'Pending changes',
-                      className: 'text-right tabular-nums',
-                    },
-                    { key: 'compare', header: '' },
-                  ]}
-                >
-                  {currentRows.map((row) => {
-                    const canCompare =
-                      Boolean(row.production && row.staging) &&
-                      row.production?.releaseId !== row.staging?.releaseId
-                    return (
-                      <tr key={row.key}>
-                        <td>
-                          <Link
-                            href={`/projects/${encodeURIComponent(row.projectId)}/releases/units/${encodeURIComponent(row.unitId)}`}
-                            className="text-fg font-medium hover:underline"
-                          >
-                            {row.unitName}
-                          </Link>
-                        </td>
-                        <td>
-                          <Link
-                            href={`/projects/${encodeURIComponent(row.projectId)}/releases`}
-                            className="text-fg-muted hover:underline"
-                          >
-                            {row.projectName}
-                          </Link>
-                        </td>
-                        <td>
-                          {row.production ? (
-                            <div className="flex items-center gap-1.5">
+          <div role="tabpanel">
+            <Card aria-label="What's deployed" className="py-2">
+              <CardContent className="px-0">
+                {currentRows.length === 0 ? (
+                  <Empty>
+                    <EmptyHeader>
+                      <EmptyTitle>No deployments recorded yet</EmptyTitle>
+                      <EmptyDescription>
+                        Deployments across the organization appear here once a
+                        unit has been deployed to an environment.
+                      </EmptyDescription>
+                    </EmptyHeader>
+                  </Empty>
+                ) : (
+                  <Table>
+                    <TableHeader>
+                      <TableRow>
+                        <TableHead>Unit</TableHead>
+                        <TableHead>Project</TableHead>
+                        <TableHead>Production</TableHead>
+                        <TableHead>Staging</TableHead>
+                        <TableHead>Latest release</TableHead>
+                        <TableHead className="text-right tabular-nums">
+                          Pending changes
+                        </TableHead>
+                        <TableHead aria-label="Actions" />
+                      </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                      {currentRows.map((row) => {
+                        const canCompare =
+                          Boolean(row.production && row.staging) &&
+                          row.production?.releaseId !== row.staging?.releaseId
+                        return (
+                          <TableRow key={row.key}>
+                            <TableCell>
                               <Link
-                                href={`/projects/${encodeURIComponent(row.projectId)}/releases/${encodeURIComponent(row.production.releaseId)}`}
-                                className="font-mono text-xs font-medium hover:underline"
+                                href={`/projects/${encodeURIComponent(row.projectId)}/releases/units/${encodeURIComponent(row.unitId)}`}
+                                className="text-fg font-medium hover:underline"
                               >
-                                {row.production.version}
+                                {row.unitName}
                               </Link>
-                              {row.production.edition !== 'none' ? (
-                                <span className="text-fg-muted text-caption">
-                                  {row.production.edition}
-                                </span>
+                            </TableCell>
+                            <TableCell>
+                              <Link
+                                href={`/projects/${encodeURIComponent(row.projectId)}/releases`}
+                                className="text-fg-muted hover:underline"
+                              >
+                                {row.projectName}
+                              </Link>
+                            </TableCell>
+                            <TableCell>
+                              {row.production ? (
+                                <div className="flex items-center gap-1.5">
+                                  <Link
+                                    href={`/projects/${encodeURIComponent(row.projectId)}/releases/${encodeURIComponent(row.production.releaseId)}`}
+                                    className="font-mono text-xs font-medium hover:underline"
+                                  >
+                                    {row.production.version}
+                                  </Link>
+                                  {row.production.edition !== 'none' ? (
+                                    <span className="text-fg-muted text-caption">
+                                      {row.production.edition}
+                                    </span>
+                                  ) : null}
+                                </div>
+                              ) : (
+                                <span className="text-fg-muted">—</span>
+                              )}
+                            </TableCell>
+                            <TableCell>
+                              {row.staging ? (
+                                <Link
+                                  href={`/projects/${encodeURIComponent(row.projectId)}/releases/${encodeURIComponent(row.staging.releaseId)}`}
+                                  className="font-mono text-xs font-medium hover:underline"
+                                >
+                                  {row.staging.version}
+                                </Link>
+                              ) : (
+                                <span className="text-fg-muted">—</span>
+                              )}
+                            </TableCell>
+                            <TableCell>
+                              {row.latestRelease ? (
+                                <Link
+                                  href={`/projects/${encodeURIComponent(row.projectId)}/releases/${encodeURIComponent(row.latestRelease.releaseId)}`}
+                                  className="font-mono text-xs hover:underline"
+                                >
+                                  {row.latestRelease.version}
+                                </Link>
+                              ) : (
+                                <span className="text-fg-muted">—</span>
+                              )}
+                            </TableCell>
+                            <TableCell className="text-right tabular-nums">
+                              {row.pendingChanges !== null
+                                ? row.pendingChanges
+                                : '—'}
+                            </TableCell>
+                            <TableCell className="text-right">
+                              {canCompare ? (
+                                <Button
+                                  type="button"
+                                  variant="outline"
+                                  size="sm"
+                                  onClick={() =>
+                                    handleCompareStagingToProd(row)
+                                  }
+                                >
+                                  Compare
+                                </Button>
                               ) : null}
-                            </div>
-                          ) : (
-                            <span className="text-fg-muted">—</span>
-                          )}
-                        </td>
-                        <td>
-                          {row.staging ? (
-                            <Link
-                              href={`/projects/${encodeURIComponent(row.projectId)}/releases/${encodeURIComponent(row.staging.releaseId)}`}
-                              className="font-mono text-xs font-medium hover:underline"
-                            >
-                              {row.staging.version}
-                            </Link>
-                          ) : (
-                            <span className="text-fg-muted">—</span>
-                          )}
-                        </td>
-                        <td>
-                          {row.latestRelease ? (
-                            <Link
-                              href={`/projects/${encodeURIComponent(row.projectId)}/releases/${encodeURIComponent(row.latestRelease.releaseId)}`}
-                              className="font-mono text-xs hover:underline"
-                            >
-                              {row.latestRelease.version}
-                            </Link>
-                          ) : (
-                            <span className="text-fg-muted">—</span>
-                          )}
-                        </td>
-                        <td className="text-right tabular-nums">
-                          {row.pendingChanges !== null
-                            ? row.pendingChanges
-                            : '—'}
-                        </td>
-                        <td className="text-right">
-                          {canCompare ? (
-                            <Button
-                              type="button"
-                              variant="outline"
-                              size="sm"
-                              onClick={() => handleCompareStagingToProd(row)}
-                            >
-                              Compare
-                            </Button>
-                          ) : null}
-                        </td>
-                      </tr>
-                    )
-                  })}
-                </ProjectsTable>
-              )}
-            </ProjectsTableCard>
+                            </TableCell>
+                          </TableRow>
+                        )
+                      })}
+                    </TableBody>
+                  </Table>
+                )}
+              </CardContent>
+            </Card>
           </div>
         ) : (
-          <div role="tabpanel" className="pt-3">
-            <ProjectsTableCard
-              title="Shipped"
-              toolbar={
-                <div className="flex flex-wrap items-end justify-between gap-3">
-                  <div className="flex flex-wrap items-end gap-3">
-                    <div className="space-y-1">
-                      <Label htmlFor="shipped-from-date">From</Label>
-                      <Input
-                        id="shipped-from-date"
-                        type="date"
-                        value={fromDate}
-                        onChange={(event) => setFromDate(event.target.value)}
-                      />
-                    </div>
-                    <div className="space-y-1">
-                      <Label htmlFor="shipped-to-date">To</Label>
-                      <Input
-                        id="shipped-to-date"
-                        type="date"
-                        value={toDate}
-                        onChange={(event) => setToDate(event.target.value)}
-                      />
-                    </div>
-                    <div className="space-y-1">
-                      <Label htmlFor="shipped-edition">Edition</Label>
-                      <NativeSelect
-                        id="shipped-edition"
-                        value={editionFilter}
-                        onChange={(event) =>
-                          setEditionFilter(event.target.value)
-                        }
-                      >
-                        <option value="all">All editions</option>
-                        <option value="cloud">cloud</option>
-                        <option value="community">community</option>
-                        <option value="none">none</option>
-                      </NativeSelect>
-                    </div>
-                  </div>
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    onClick={handleExportShippedCsv}
-                  >
-                    Export
-                  </Button>
-                </div>
-              }
-            >
-              {filteredShipped.length === 0 ? (
-                <Empty>
-                  <EmptyHeader>
-                    <EmptyTitle>
-                      Nothing reached production in this period.
-                    </EmptyTitle>
-                  </EmptyHeader>
-                </Empty>
-              ) : (
-                (() => {
-                  const uniqueEditions = new Set(
-                    filteredShipped.map((r) => r.edition ?? 'none')
-                  )
-                  const foldEdition =
-                    filteredShipped.length >= 2 && uniqueEditions.size === 1
-                  return (
-                    <ProjectsTable
-                      columns={[
-                        { key: 'unit', header: 'Unit' },
-                        { key: 'project', header: 'Project' },
-                        { key: 'version', header: 'Version' },
-                        ...(!foldEdition
-                          ? [{ key: 'edition', header: 'Edition' }]
-                          : []),
-                        { key: 'shipped', header: 'Shipped' },
-                      ]}
-                    >
-                      {filteredShipped.map((row) => (
-                        <tr
-                          key={`${row.releaseId}-${row.edition ?? 'none'}-${row.shippedAt}`}
-                        >
-                          <td>
-                            <Link
-                              href={`/projects/${encodeURIComponent(row.projectId)}/releases/units/${encodeURIComponent(row.unitId)}`}
-                              className="text-fg font-medium hover:underline"
+          <div role="tabpanel">
+            <Card aria-label="Shipped" className="py-2">
+              <CardContent className="px-0">
+                {filteredShipped.length === 0 ? (
+                  <Empty>
+                    <EmptyHeader>
+                      <EmptyTitle>
+                        Nothing reached production in this period.
+                      </EmptyTitle>
+                    </EmptyHeader>
+                  </Empty>
+                ) : (
+                  (() => {
+                    const uniqueEditions = new Set(
+                      filteredShipped.map((r) => r.edition ?? 'none')
+                    )
+                    const foldEdition =
+                      filteredShipped.length >= 2 && uniqueEditions.size === 1
+                    return (
+                      <Table>
+                        <TableHeader>
+                          <TableRow>
+                            <TableHead>Unit</TableHead>
+                            <TableHead>Project</TableHead>
+                            <TableHead>Version</TableHead>
+                            {!foldEdition ? (
+                              <TableHead>Edition</TableHead>
+                            ) : null}
+                            <TableHead>Shipped</TableHead>
+                          </TableRow>
+                        </TableHeader>
+                        <TableBody>
+                          {filteredShipped.map((row) => (
+                            <TableRow
+                              key={`${row.releaseId}-${row.edition ?? 'none'}-${row.shippedAt}`}
                             >
-                              {row.unitName}
-                            </Link>
-                          </td>
-                          <td className="text-fg-muted">{row.projectName}</td>
-                          <td>
-                            <Link
-                              href={`/projects/${encodeURIComponent(row.projectId)}/releases/${encodeURIComponent(row.releaseId)}`}
-                              className="font-mono text-xs font-medium hover:underline"
-                            >
-                              {row.version}
-                            </Link>
-                          </td>
-                          {!foldEdition ? (
-                            <td className="text-fg-muted text-small">
-                              {row.edition && row.edition !== 'none'
-                                ? row.edition
-                                : '—'}
-                            </td>
-                          ) : null}
-                          <td className="text-fg-muted">
-                            {formatReleaseDate(row.shippedAt)}
-                          </td>
-                        </tr>
-                      ))}
-                    </ProjectsTable>
-                  )
-                })()
-              )}
-            </ProjectsTableCard>
+                              <TableCell>
+                                <Link
+                                  href={`/projects/${encodeURIComponent(row.projectId)}/releases/units/${encodeURIComponent(row.unitId)}`}
+                                  className="text-fg font-medium hover:underline"
+                                >
+                                  {row.unitName}
+                                </Link>
+                              </TableCell>
+                              <TableCell className="text-fg-muted">
+                                {row.projectName}
+                              </TableCell>
+                              <TableCell>
+                                <Link
+                                  href={`/projects/${encodeURIComponent(row.projectId)}/releases/${encodeURIComponent(row.releaseId)}`}
+                                  className="font-mono text-xs font-medium hover:underline"
+                                >
+                                  {row.version}
+                                </Link>
+                              </TableCell>
+                              {!foldEdition ? (
+                                <TableCell className="text-fg-muted text-small">
+                                  {row.edition && row.edition !== 'none'
+                                    ? row.edition
+                                    : '—'}
+                                </TableCell>
+                              ) : null}
+                              <TableCell className="text-fg-muted">
+                                {formatReleaseDate(row.shippedAt)}
+                              </TableCell>
+                            </TableRow>
+                          ))}
+                        </TableBody>
+                      </Table>
+                    )
+                  })()
+                )}
+              </CardContent>
+            </Card>
           </div>
         )}
       </div>

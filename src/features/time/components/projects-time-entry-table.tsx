@@ -4,13 +4,22 @@ import { useMemo, useState, type ReactNode } from 'react'
 import Link from 'next/link'
 import { formatMinutesToHMM } from '@/features/time/ui/duration'
 
-import { StatusChip, type StatusTone } from '@/design-system/data/status-dot'
+import { Badge } from '@/design-system/primitives/badge'
+import type { StatusTone } from '@/features/projects/status-tones'
 import {
-  ProjectsTable,
-  ProjectsTableEmpty,
-} from '@/design-system/data/projects-table'
-import { useTableDensity } from '@/design-system/data/table-density'
-import { TableDensityToggle } from '@/design-system/data/table-density-toggle'
+  Table,
+  TableBody,
+  TableCaption,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '@/design-system/data/table'
+import { Empty, EmptyHeader, EmptyTitle } from '@/design-system/data/empty'
+import {
+  DensityControl,
+  useListDensity,
+} from '@/components/patterns/density-control'
 import type { ProjectsTimeRow } from './time-entry-rows.js'
 import { Button } from '@/design-system/primitives/button'
 import {
@@ -76,7 +85,7 @@ export function ProjectsTimeEntryTable({
   onDelete,
 }: ProjectsTimeEntryTableProps) {
   const [hidden, setHidden] = useState<ReadonlySet<ColumnKey>>(new Set())
-  const [density, setDensity] = useTableDensity('time-entries')
+  const [density, setDensity] = useListDensity('time-entries')
   const visible = useMemo(
     () => ALL_COLUMNS.filter((column) => !hidden.has(column.key)),
     [hidden]
@@ -173,12 +182,9 @@ export function ProjectsTimeEntryTable({
               {entry.approvalStatus}
             </span>
           ) : (
-            <StatusChip
-              hideNormalOnPhone
-              tone={statusTone(entry.approvalStatus)}
-            >
+            <Badge tone={statusTone(entry.approvalStatus)}>
               <span className="capitalize">{entry.approvalStatus}</span>
-            </StatusChip>
+            </Badge>
           )}
           {entry.locked ? (
             <span className="text-fg-muted text-caption">Locked</span>
@@ -189,9 +195,9 @@ export function ProjectsTimeEntryTable({
     return (
       <>
         {visible.map((column) => (
-          <td key={column.key}>{byKey[column.key]}</td>
+          <TableCell key={column.key}>{byKey[column.key]}</TableCell>
         ))}
-        <td className="w-12 text-right">{rowMenu(entry)}</td>
+        <TableCell className="w-12 text-right">{rowMenu(entry)}</TableCell>
       </>
     )
   }
@@ -199,7 +205,7 @@ export function ProjectsTimeEntryTable({
   return (
     <div className="flex flex-col gap-2">
       <div className="flex items-center justify-end gap-2 px-4 pt-3">
-        <TableDensityToggle value={density} onChange={setDensity} />
+        <DensityControl value={density} onChange={setDensity} />
         <DropdownMenu>
           <DropdownMenuTrigger
             render={
@@ -222,28 +228,34 @@ export function ProjectsTimeEntryTable({
         </DropdownMenu>
       </div>
 
-      <div className="ds-table-wrap min-w-0">
-        <ProjectsTable
-          caption="Time entries"
-          density={density}
-          columns={[
-            ...visible.map((column) => ({
-              key: column.key,
-              header: column.label,
-            })),
-            { key: 'actions', header: '', ariaLabel: 'Actions' },
-          ]}
-        >
+      <Table density={density}>
+        <TableCaption className="sr-only">Time entries</TableCaption>
+        <TableHeader>
+          <TableRow>
+            {visible.map((column) => (
+              <TableHead key={column.key}>{column.label}</TableHead>
+            ))}
+            <TableHead aria-label="Actions" />
+          </TableRow>
+        </TableHeader>
+        <TableBody>
           {entries.length === 0 ? (
-            <ProjectsTableEmpty
-              colSpan={visible.length + 1}
-              title="No time entries"
-            />
+            <TableRow>
+              <TableCell colSpan={visible.length + 1} className="py-8">
+                <Empty>
+                  <EmptyHeader>
+                    <EmptyTitle>No time entries</EmptyTitle>
+                  </EmptyHeader>
+                </Empty>
+              </TableCell>
+            </TableRow>
           ) : (
-            entries.map((entry) => <tr key={entry.id}>{cells(entry)}</tr>)
+            entries.map((entry) => (
+              <TableRow key={entry.id}>{cells(entry)}</TableRow>
+            ))
           )}
-        </ProjectsTable>
-      </div>
+        </TableBody>
+      </Table>
     </div>
   )
 }

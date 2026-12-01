@@ -4,11 +4,15 @@ import { useRouter } from 'next/navigation'
 import { useState, type FormEvent } from 'react'
 
 import {
-  ProjectsTable,
-  ProjectsTableEmpty,
-} from '@/design-system/data/projects-table'
-import { ProjectsTableCard } from '@/design-system/data/projects-table-card'
-import { StatusDot } from '@/design-system/data/status-dot'
+  Table,
+  TableBody,
+  TableCaption,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '@/design-system/data/table'
+import { Badge } from '@/design-system/primitives/badge'
 import type { InviteToken } from '@/types/users'
 
 import type { InvitableProject } from '../_data.js'
@@ -17,7 +21,13 @@ import {
   memberRoleLabel,
   type AssignableOrgRole,
 } from '../_lib/member-utils.js'
-import { Card, CardContent } from '@/design-system/data/card'
+import {
+  Card,
+  CardContent,
+  CardFooter,
+  CardHeader,
+  CardTitle,
+} from '@/design-system/data/card'
 import { Callout } from '@/design-system/data/callout'
 import { Button } from '@/design-system/primitives/button'
 
@@ -388,74 +398,89 @@ export function UsersInvitationsSection({
           {invitesError.message}
         </Callout>
       ) : (
-        <ProjectsTableCard
-          title="Pending invitations"
-          footer={`${invites.length} pending invitation${invites.length === 1 ? '' : 's'}`}
-        >
-          <ProjectsTable
-            caption="Pending invitations"
-            columns={[
-              { key: 'email', header: 'Email' },
-              { key: 'role', header: 'Role' },
-              { key: 'expires', header: 'Expires' },
-              { key: 'actions', header: 'Actions' },
-            ]}
-          >
-            {invites.length === 0 ? (
-              <ProjectsTableEmpty colSpan={4} title="No pending invitations" />
-            ) : (
-              invites.map((invite) => {
-                const busy = busyInviteId === invite.id
-                return (
-                  <tr key={invite.id}>
-                    <td className="text-fg text-small font-medium">
-                      {invite.email}
-                    </td>
-                    <td>
-                      <StatusDot tone="neutral">
-                        {memberRoleLabel(invite.role)}
-                      </StatusDot>
-                    </td>
-                    <td className="text-fg-muted text-small">
-                      {formatMemberDate(invite.expires_at)}
-                    </td>
-                    <td>
-                      <div className="flex flex-wrap gap-2">
-                        <Button
-                          type="button"
-                          size="sm"
-                          variant="secondary"
-                          disabled={busy}
-                          onClick={() => void handleCopyLink(invite)}
-                        >
-                          Copy link
-                        </Button>
-                        <Button
-                          type="button"
-                          size="sm"
-                          variant="secondary"
-                          disabled={busy}
-                          onClick={() => void handleResend(invite)}
-                        >
-                          Resend
-                        </Button>
-                        <Button
-                          type="button"
-                          size="sm"
-                          variant="ghost"
-                          disabled={busy}
-                          onClick={() => void handleCancel(invite)}
-                        >
-                          Cancel
-                        </Button>
-                      </div>
-                    </td>
-                  </tr>
-                )
-              })
-            )}
-          </ProjectsTable>
-        </ProjectsTableCard>
+        <Card>
+          <CardHeader>
+            <CardTitle>Pending invitations</CardTitle>
+          </CardHeader>
+          <CardContent className="px-0">
+            <Table>
+              <TableCaption className="sr-only">Pending invitations</TableCaption>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Email</TableHead>
+                  <TableHead>Role</TableHead>
+                  <TableHead>Expires</TableHead>
+                  <TableHead>Actions</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {invites.length === 0 ? (
+                  <TableRow>
+                    <TableCell
+                      colSpan={4}
+                      className="text-fg-muted py-12 text-center"
+                    >
+                      No pending invitations
+                    </TableCell>
+                  </TableRow>
+                ) : (
+                  invites.map((invite) => {
+                    const busy = busyInviteId === invite.id
+                    return (
+                      <TableRow key={invite.id}>
+                        <TableCell className="text-fg text-small font-medium">
+                          {invite.email}
+                        </TableCell>
+                        <TableCell>
+                          <Badge variant="dot" tone="neutral">
+                            {memberRoleLabel(invite.role)}
+                          </Badge>
+                        </TableCell>
+                        <TableCell className="text-fg-muted text-small">
+                          {formatMemberDate(invite.expires_at)}
+                        </TableCell>
+                        <TableCell>
+                          <div className="flex flex-wrap gap-2">
+                            <Button
+                              type="button"
+                              size="sm"
+                              variant="secondary"
+                              disabled={busy}
+                              onClick={() => void handleCopyLink(invite)}
+                            >
+                              Copy link
+                            </Button>
+                            <Button
+                              type="button"
+                              size="sm"
+                              variant="secondary"
+                              disabled={busy}
+                              onClick={() => void handleResend(invite)}
+                            >
+                              Resend
+                            </Button>
+                            <Button
+                              type="button"
+                              size="sm"
+                              variant="ghost"
+                              disabled={busy}
+                              onClick={() => void handleCancel(invite)}
+                            >
+                              Cancel
+                            </Button>
+                          </div>
+                        </TableCell>
+                      </TableRow>
+                    )
+                  })
+                )}
+              </TableBody>
+            </Table>
+          </CardContent>
+          <CardFooter className="text-fg-muted text-caption border-t">
+            {`${invites.length} pending invitation${invites.length === 1 ? '' : 's'}`}
+          </CardFooter>
+        </Card>
       )}
     </div>
   )

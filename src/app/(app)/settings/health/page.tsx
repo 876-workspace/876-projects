@@ -1,7 +1,11 @@
 import { requireAppAccess } from '@/lib/auth/require-projects-context'
 import { toUiMetricsSummary } from '@/lib/integration-mappers'
 import { integration } from '@/lib/clients/integration'
-import { ProjectsPageHeader } from '@/design-system/layout/projects-page-header'
+import {
+  PageDescription,
+  PageHeader,
+  PageTitle,
+} from '@/design-system/layout/page'
 
 import { ProjectsMetricsSummaryPanel } from './_components/metrics-summary-panel.js'
 import { Callout } from '@/design-system/data/callout'
@@ -14,10 +18,12 @@ export default async function HealthPage() {
 
   return (
     <div className="flex min-w-0 flex-col gap-4">
-      <ProjectsPageHeader
-        title="Health"
-        description="Automation, webhook, and import reliability."
-      />
+      <PageHeader>
+        <PageTitle>Health</PageTitle>
+        <PageDescription>
+          Automation, webhook, and import reliability.
+        </PageDescription>
+      </PageHeader>
       {result.error || !result.data ? (
         <Callout
           tone="negative"

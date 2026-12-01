@@ -1,8 +1,19 @@
 import {
-  ProjectsTable,
-  ProjectsTableEmpty,
-} from '@/design-system/data/projects-table'
-import { ProjectsTableCard } from '@/design-system/data/projects-table-card'
+  Card,
+  CardContent,
+  CardFooter,
+  CardHeader,
+  CardTitle,
+} from '@/design-system/data/card'
+import {
+  Table,
+  TableBody,
+  TableCaption,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '@/design-system/data/table'
 
 type Entry = { value: string; count: number }
 export type LinearUnmatched = {
@@ -29,32 +40,48 @@ export function LinearUnmatchedSections({
       {SECTIONS.map((section) => {
         const entries = unmatched[section.key]
         return (
-          <ProjectsTableCard
-            key={section.key}
-            title={section.title}
-            footer={`${entries.length} in this view`}
-          >
-            <ProjectsTable
-              caption={section.title}
-              columns={[
-                { key: 'value', header: section.label },
-                { key: 'count', header: 'Rows' },
-              ]}
-            >
-              {entries.length === 0 ? (
-                <ProjectsTableEmpty colSpan={2} title="Everything matched" />
-              ) : (
-                entries.map((entry) => (
-                  <tr key={entry.value}>
-                    <td className="text-fg text-small">{entry.value}</td>
-                    <td className="text-fg text-small text-right tabular-nums">
-                      {entry.count}
-                    </td>
-                  </tr>
-                ))
-              )}
-            </ProjectsTable>
-          </ProjectsTableCard>
+          <Card key={section.key}>
+            <CardHeader>
+              <CardTitle>{section.title}</CardTitle>
+            </CardHeader>
+            <CardContent className="px-0">
+              <Table>
+                <TableCaption className="sr-only">{section.title}</TableCaption>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>{section.label}</TableHead>
+                    <TableHead>Rows</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {entries.length === 0 ? (
+                    <TableRow>
+                      <TableCell
+                        colSpan={2}
+                        className="text-fg-muted py-12 text-center"
+                      >
+                        Everything matched
+                      </TableCell>
+                    </TableRow>
+                  ) : (
+                    entries.map((entry) => (
+                      <TableRow key={entry.value}>
+                        <TableCell className="text-fg text-small">
+                          {entry.value}
+                        </TableCell>
+                        <TableCell className="text-fg text-small text-right tabular-nums">
+                          {entry.count}
+                        </TableCell>
+                      </TableRow>
+                    ))
+                  )}
+                </TableBody>
+              </Table>
+            </CardContent>
+            <CardFooter className="text-fg-muted text-caption border-t">
+              {`${entries.length} in this view`}
+            </CardFooter>
+          </Card>
         )
       })}
     </>

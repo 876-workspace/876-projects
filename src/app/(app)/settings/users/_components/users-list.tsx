@@ -1,25 +1,37 @@
 'use client'
 
-import { useMemo } from 'react'
+import { useEffect, useMemo } from 'react'
 import Link from 'next/link'
 import { useParams, useSearchParams } from 'next/navigation'
 
 import {
-  ProjectsTable,
-  ProjectsTableEmpty,
-} from '@/design-system/data/projects-table'
-import { ProjectsTableCard } from '@/design-system/data/projects-table-card'
-import { ProjectsTableRow } from '@/design-system/data/projects-table-row'
-import { StatusChip } from '@/design-system/data/status-dot'
-import { useTableDensity } from '@/design-system/data/table-density'
-import { TableDensityToggle } from '@/design-system/data/table-density-toggle'
+  Card,
+  CardContent,
+  CardDescription,
+  CardFooter,
+  CardHeader,
+  CardTitle,
+} from '@/design-system/data/card'
+import {
+  Table,
+  TableBody,
+  TableCaption,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '@/design-system/data/table'
+import { Empty, EmptyHeader, EmptyTitle } from '@/design-system/data/empty'
+import { Badge } from '@/design-system/primitives/badge'
+import { RecordTableRow } from '@/components/patterns/record-table-row'
+import { useListDensity } from '@/components/patterns/density-control'
 import { memberName, memberRoleLabel } from '../_lib/member-utils.js'
 import { resolveUserStatus } from '../_lib/user-status.js'
 import type { OrgMember } from '@/types/users'
 
 import { MemberAvatar } from './member-avatar.js'
 import { MemberRoleActions } from './member-role-actions.js'
-import { NativeSelect } from '@/design-system/forms/native-select'
+import { useUsersToolbar } from './users-shell.js'
 
 function memberHref(id: string): string {
   return `/settings/users/${encodeURIComponent(id)}`
@@ -52,7 +64,9 @@ export function UsersList({
 }) {
   const params = useParams()
   const searchParams = useSearchParams()
-  const [density, setDensity] = useTableDensity('settings-users')
+  const toolbar = useUsersToolbar()
+  const [fallbackDensity] = useListDensity('settings-users')
+  const density = toolbar?.density ?? fallbackDensity
   const peopleByMembership = useMemo(
     () => new Map(people.map((person) => [person.membershipId, person])),
     [people]
@@ -64,12 +78,20 @@ export function UsersList({
   const typeFilter = searchParams.get('member_type') ?? 'all'
   const roleFilter = searchParams.get('role') ?? 'all'
   const teamFilter = searchParams.get('team') ?? 'all'
+  const roleOptions = useMemo(
+    () => [...new Set(members.map((member) => member.role))].sort(),
+    [members]
+  )
   const teamOptions = useMemo(() => {
     const teams = new Map<string, string>()
     for (const person of people)
       for (const team of person.teams) teams.set(team.id, team.name)
     return [...teams].sort((a, b) => a[1].localeCompare(b[1]))
   }, [people])
+  const registerFilterOptions = toolbar?.registerFilterOptions
+  useEffect(() => {
+    registerFilterOptions?.(roleOptions, teamOptions)
+  }, [registerFilterOptions, roleOptions, teamOptions])
   // A layout receives no `searchParams`, so the filter is read here on the
   // client, where it stays current across navigations. Active is the default;
   // `all` is the explicit opt-out that keeps every row.
@@ -115,153 +137,125 @@ export function UsersList({
       ...(canManageMembers ? [{ key: 'actions', header: 'Manage' }] : []),
     ]
     return (
-      <ProjectsTableCard
-        title="Users"
-        description={allActive ? 'All active' : undefined}
-        action={
-          filteredRows.length > 0 ? (
-            <TableDensityToggle value={density} onChange={setDensity} />
-          ) : undefined
-        }
-        toolbar={
-          <form method="get" className="flex flex-wrap items-center gap-2">
-            <input
-              type="hidden"
-              name="status"
-              value={searchParams.get('status') ?? 'active'}
-            />
-            <NativeSelect
-              name="projects_access"
-              aria-label="Projects access"
-              defaultValue={accessFilter}
-              onChange={(event) => event.currentTarget.form?.requestSubmit()}
-            >
-              <option value="all">Access: All</option>
-              <option value="yes">Projects users</option>
-              <option value="no">No Projects access</option>
-            </NativeSelect>
-            <NativeSelect
-              name="member_type"
-              aria-label="Type"
-              defaultValue={typeFilter}
-              onChange={(event) => event.currentTarget.form?.requestSubmit()}
-            >
-              <option value="all">All types</option>
-              <option value="guest">Guests</option>
-            </NativeSelect>
-            <NativeSelect
-              name="role"
-              aria-label="Role"
-              defaultValue={roleFilter}
-              onChange={(event) => event.currentTarget.form?.requestSubmit()}
-            >
-              <option value="all">All roles</option>
-              {[...new Set(members.map((member) => member.role))]
-                .sort()
-                .map((role) => (
-                  <option key={role} value={role}>
-                    {role}
-                  </option>
+      <Card>
+        <CardHeader>
+          <CardTitle>Users</CardTitle>
+          {allActive ? <CardDescription>All active</CardDescription> : null}
+        </CardHeader>
+        <CardContent className="px-0">
+          <Table density={density}>
+            <TableCaption className="sr-only">Users</TableCaption>
+            <TableHeader>
+              <TableRow>
+                {columns.map((column) => (
+                  <TableHead key={column.key}>{column.header}</TableHead>
                 ))}
-            </NativeSelect>
-            <NativeSelect
-              name="team"
-              aria-label="Team"
-              defaultValue={teamFilter}
-              onChange={(event) => event.currentTarget.form?.requestSubmit()}
-            >
-              <option value="all">All Teams</option>
-              {teamOptions.map(([id, name]) => (
-                <option key={id} value={id}>
-                  {name}
-                </option>
-              ))}
-            </NativeSelect>
-          </form>
-        }
-        footer={`${filteredRows.length} ${filteredRows.length === 1 ? 'user' : 'users'} in this view`}
-      >
-        <ProjectsTable caption="Users" density={density} columns={columns}>
-          {filteredRows.length === 0 ? (
-            <ProjectsTableEmpty colSpan={columns.length} title="No users" />
-          ) : (
-            filteredRows.map((member) => {
-              const name = memberName(member)
-              const projectsPerson = peopleByMembership.get(member.id)
-              return (
-                <ProjectsTableRow key={member.id} href={memberHref(member.id)}>
-                  <td>
-                    <div className="flex items-center gap-3">
-                      <MemberAvatar member={member} />
-                      <div className="min-w-0">
-                        <Link
-                          href={memberHref(member.id)}
-                          aria-label={`View user ${name}`}
-                          className="text-fg focus-visible:outline-info text-body block truncate rounded-sm font-medium underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2"
-                        >
-                          {name}
-                        </Link>
-                        <p className="text-fg-muted text-caption truncate">
-                          {member.email ?? `@${member.user_id}`}
-                        </p>
-                      </div>
-                    </div>
-                  </td>
-                  <td className="text-fg-muted text-small">
-                    {member.position ?? '—'}
-                  </td>
-                  <td className="text-fg-muted text-small">
-                    {memberRoleLabel(member.role)}
-                  </td>
-                  {!allActive ? (
-                    <td>
-                      {member.status === 'active' ? (
-                        <span className="text-fg-muted text-small capitalize">
-                          {member.status}
-                        </span>
-                      ) : (
-                        <StatusChip tone="warning">
-                          <span className="capitalize">{member.status}</span>
-                        </StatusChip>
-                      )}
-                    </td>
-                  ) : null}
-                  <td className="text-fg-muted text-small">
-                    {projectsPerson
-                      ? projectsPerson.projectsAccess
-                        ? 'Active'
-                        : 'No access'
-                      : 'Unavailable'}
-                    {projectsPerson?.memberType === 'guest' ? ' · Guest' : ''}
-                  </td>
-                  <td className="text-fg-muted text-small">
-                    {projectsPerson?.teams.length
-                      ? projectsPerson.teams
-                          .map((team) => `${team.name} (${team.role})`)
-                          .join(', ')
-                      : '—'}
-                  </td>
-                  <td className="text-fg-muted text-small">
-                    {projectsPerson?.projects.length
-                      ? projectsPerson.projects
-                          .map((project) => `${project.name} (${project.role})`)
-                          .join(', ')
-                      : '—'}
-                  </td>
-                  {canManageMembers ? (
-                    <td>
-                      <MemberRoleActions
-                        member={member}
-                        isSelf={member.id === viewerMembershipId}
-                      />
-                    </td>
-                  ) : null}
-                </ProjectsTableRow>
-              )
-            })
-          )}
-        </ProjectsTable>
-      </ProjectsTableCard>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {filteredRows.length === 0 ? (
+                <TableRow>
+                  <TableCell colSpan={columns.length} className="py-8">
+                    <Empty>
+                      <EmptyHeader>
+                        <EmptyTitle>No users</EmptyTitle>
+                      </EmptyHeader>
+                    </Empty>
+                  </TableCell>
+                </TableRow>
+              ) : (
+                filteredRows.map((member) => {
+                  const name = memberName(member)
+                  const projectsPerson = peopleByMembership.get(member.id)
+                  return (
+                    <RecordTableRow
+                      key={member.id}
+                      href={memberHref(member.id)}
+                    >
+                      <TableCell>
+                        <div className="flex items-center gap-3">
+                          <MemberAvatar member={member} />
+                          <div className="min-w-0">
+                            <Link
+                              href={memberHref(member.id)}
+                              aria-label={`View user ${name}`}
+                              className="text-fg focus-visible:outline-info text-body block truncate rounded-sm font-medium underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2"
+                            >
+                              {name}
+                            </Link>
+                            <p className="text-fg-muted text-caption truncate">
+                              {member.email ?? `@${member.user_id}`}
+                            </p>
+                          </div>
+                        </div>
+                      </TableCell>
+                      <TableCell className="text-fg-muted text-small">
+                        {member.position ?? '—'}
+                      </TableCell>
+                      <TableCell className="text-fg-muted text-small">
+                        {memberRoleLabel(member.role)}
+                      </TableCell>
+                      {!allActive ? (
+                        <TableCell>
+                          {member.status === 'active' ? (
+                            <span className="text-fg-muted text-small capitalize">
+                              {member.status}
+                            </span>
+                          ) : (
+                            <Badge tone="warning">
+                              <span className="capitalize">
+                                {member.status}
+                              </span>
+                            </Badge>
+                          )}
+                        </TableCell>
+                      ) : null}
+                      <TableCell className="text-fg-muted text-small">
+                        {projectsPerson
+                          ? projectsPerson.projectsAccess
+                            ? 'Active'
+                            : 'No access'
+                          : 'Unavailable'}
+                        {projectsPerson?.memberType === 'guest'
+                          ? ' · Guest'
+                          : ''}
+                      </TableCell>
+                      <TableCell className="text-fg-muted text-small">
+                        {projectsPerson?.teams.length
+                          ? projectsPerson.teams
+                              .map((team) => `${team.name} (${team.role})`)
+                              .join(', ')
+                          : '—'}
+                      </TableCell>
+                      <TableCell className="text-fg-muted text-small">
+                        {projectsPerson?.projects.length
+                          ? projectsPerson.projects
+                              .map(
+                                (project) =>
+                                  `${project.name} (${project.role})`
+                              )
+                              .join(', ')
+                          : '—'}
+                      </TableCell>
+                      {canManageMembers ? (
+                        <TableCell>
+                          <MemberRoleActions
+                            member={member}
+                            isSelf={member.id === viewerMembershipId}
+                          />
+                        </TableCell>
+                      ) : null}
+                    </RecordTableRow>
+                  )
+                })
+              )}
+            </TableBody>
+          </Table>
+        </CardContent>
+        <CardFooter className="text-fg-muted text-caption">
+          {`${filteredRows.length} ${filteredRows.length === 1 ? 'user' : 'users'} in this view`}
+        </CardFooter>
+      </Card>
     )
   }
 
@@ -296,9 +290,9 @@ export function UsersList({
                 </span>
               </span>
               {member.status === 'active' ? null : (
-                <StatusChip tone="warning">
+                <Badge tone="warning">
                   <span className="capitalize">{member.status}</span>
-                </StatusChip>
+                </Badge>
               )}
             </Link>
           )

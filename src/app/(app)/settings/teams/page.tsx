@@ -1,3 +1,4 @@
+import Link from 'next/link'
 import {
   requireAppPermission,
   requireProjectsContext,
@@ -5,10 +6,16 @@ import {
 import { canAccess } from '@/lib/auth/access-context'
 import { projects } from '@/lib/clients/projects'
 import { resolveTeamActorMembershipId } from '@/lib/teams/actor'
-import { ProjectsPageHeader } from '@/design-system/layout/projects-page-header'
-import Link from 'next/link'
-import { TeamCreateForm } from './_components/team-create-form.js'
 import { Callout } from '@/design-system/data/callout'
+import {
+  Card,
+  CardContent,
+  CardHeader,
+  CardTitle,
+} from '@/design-system/data/card'
+import { ResourceToolbar } from '@/design-system/data/resource-toolbar'
+import { Badge } from '@/design-system/primitives/badge'
+import { TeamCreateForm } from './_components/team-create-form.js'
 
 export const metadata = { title: 'Teams' }
 
@@ -26,56 +33,76 @@ export default async function TeamsSettingsPage() {
   const teams = result?.data?.data ?? []
 
   return (
-    <div className="flex min-w-0 flex-col gap-4">
-      <ProjectsPageHeader
+    <div className="flex min-w-0 flex-col">
+      <ResourceToolbar
         title="Teams"
         description="Create and manage the groups that own work across your organization."
       />
-      {!membershipId ? (
-        <Callout tone="negative" role="alert" label="Teams could not be loaded">
-          Your organization Membership could not be verified.
-        </Callout>
-      ) : result?.error ? (
-        <Callout tone="negative" role="alert" label="Teams could not be loaded">
-          {result.error.message}
-        </Callout>
-      ) : null}
-      {canAccess(access, 'teams.create') ? <TeamCreateForm /> : null}
-      <section className="rounded-control border-line bg-raised border p-4">
-        <h2 className="text-fg text-small font-semibold">Organization Teams</h2>
-        {teams.length === 0 ? (
-          <p className="text-fg-muted text-caption mt-3">
-            No Teams are visible yet.
-          </p>
-        ) : (
-          <ul className="divide-line mt-3 divide-y">
-            {teams.map((team) => (
-              <li
-                key={team.id}
-                className="flex flex-wrap items-center justify-between gap-3 py-3"
-              >
-                <div className="min-w-0">
-                  <p className="text-fg text-small font-medium">{team.name}</p>
-                  <p className="text-fg-muted text-caption mt-0.5">
-                    {team.key} · {team.slug}
-                  </p>
-                </div>
-                <div className="flex items-center gap-3">
-                  <span className="text-fg-muted border-line text-caption rounded-full border px-2 py-1">
-                    {team.status === 'active' ? 'Open' : 'Retired'}
-                  </span>
-                  <Link
-                    className="text-fg text-caption underline"
-                    href={`/settings/teams/${encodeURIComponent(team.id)}`}
+      <div className="flex min-w-0 flex-col gap-4">
+        {!membershipId ? (
+          <Callout
+            tone="negative"
+            role="alert"
+            label="Teams could not be loaded"
+          >
+            Your organization Membership could not be verified.
+          </Callout>
+        ) : result?.error ? (
+          <Callout
+            tone="negative"
+            role="alert"
+            label="Teams could not be loaded"
+          >
+            {result.error.message}
+          </Callout>
+        ) : null}
+        {canAccess(access, 'teams.create') ? <TeamCreateForm /> : null}
+        <Card>
+          <CardHeader>
+            <CardTitle role="heading" aria-level={2}>
+              Organization Teams
+            </CardTitle>
+          </CardHeader>
+          <CardContent>
+            {teams.length === 0 ? (
+              <p className="text-fg-muted text-caption">
+                No Teams are visible yet.
+              </p>
+            ) : (
+              <ul className="divide-line divide-y">
+                {teams.map((team) => (
+                  <li
+                    key={team.id}
+                    className="flex flex-wrap items-center justify-between gap-3 py-3"
                   >
-                    Manage
-                  </Link>
-                </div>
-              </li>
-            ))}
-          </ul>
-        )}
-      </section>
+                    <div className="min-w-0">
+                      <p className="text-fg text-small font-medium">
+                        {team.name}
+                      </p>
+                      <p className="text-fg-muted text-caption mt-0.5">
+                        {team.key} · {team.slug}
+                      </p>
+                    </div>
+                    <div className="flex items-center gap-3">
+                      <Badge
+                        tone={team.status === 'active' ? 'positive' : 'neutral'}
+                      >
+                        {team.status === 'active' ? 'Open' : 'Retired'}
+                      </Badge>
+                      <Link
+                        className="text-fg text-caption underline underline-offset-4"
+                        href={`/settings/teams/${encodeURIComponent(team.id)}`}
+                      >
+                        Manage
+                      </Link>
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </CardContent>
+        </Card>
+      </div>
     </div>
   )
 }

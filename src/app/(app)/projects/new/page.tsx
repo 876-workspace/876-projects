@@ -7,7 +7,12 @@ import {
   requireProjectsContext,
 } from '@/lib/auth/require-projects-context'
 import { projects } from '@/lib/clients/projects'
-import { ProjectsPageHeader } from '@/design-system/layout/projects-page-header'
+import {
+  Page,
+  PageBack,
+  PageHeader,
+  PageTitle,
+} from '@/design-system/layout/page'
 import { resolveTeamActorMembershipId } from '@/lib/teams/actor'
 import { Callout } from '@/design-system/data/callout'
 
@@ -33,13 +38,16 @@ export default async function NewProjectPage() {
   )
 
   return (
-    <div className="projects-page">
-      <p className="projects-eyebrow">
+    <Page>
+      <PageBack href="/projects" label="Projects" />
+      <p className="text-fg-muted text-caption font-medium max-md:hidden">
         <Link href="/projects" className="hover:text-fg">
           Projects
         </Link>
       </p>
-      <ProjectsPageHeader title="New project" />
+      <PageHeader>
+        <PageTitle>New project</PageTitle>
+      </PageHeader>
       {loadError ? (
         <Callout
           tone="negative"
@@ -54,6 +62,6 @@ export default async function NewProjectPage() {
         customFields={fieldResult.data?.data ?? []}
         leadTeams={leadTeams}
       />
-    </div>
+    </Page>
   )
 }

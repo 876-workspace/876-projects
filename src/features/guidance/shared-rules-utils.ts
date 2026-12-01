@@ -7,7 +7,7 @@ import {
 } from '@876/projects/guidance'
 import type { GuidanceKind } from './types'
 
-import type { StatusTone } from '@/design-system/data/status-dot'
+import type { StatusTone } from '@/features/projects/status-tones'
 
 import type {
   ProjectRepositoryTotal,

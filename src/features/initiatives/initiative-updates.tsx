@@ -4,7 +4,7 @@ import { useRouter } from 'next/navigation'
 import { useState } from 'react'
 import type { StatusUpdate, StatusUpdateComment } from '@876/projects/contracts'
 
-import { StatusChip } from '@/design-system/data/status-dot'
+import { Badge } from '@/design-system/primitives/badge'
 import { formatDateTime } from '@/features/projects/format-date'
 import { request } from '@/lib/client/request'
 
@@ -210,9 +210,9 @@ export function InitiativeUpdates({
   const entry = (update: StatusUpdate, isDraft: boolean) => (
     <li key={update.id} className="flex flex-col gap-2 py-3">
       <div className="flex flex-wrap items-center gap-2">
-        <StatusChip tone={initiativeHealthTone(update.health)}>
+        <Badge tone={initiativeHealthTone(update.health)}>
           {HEALTH_LABEL[update.health]}
-        </StatusChip>
+        </Badge>
         <span className="text-fg-muted text-caption">
           {isDraft ? 'Draft' : formatDateTime(update.publishedAt)}
         </span>

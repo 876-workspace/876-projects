@@ -11,11 +11,23 @@ import {
   requireProjectsContext,
 } from '@/lib/auth/require-projects-context'
 import { resolvePeriod } from '@/lib/period'
-import { ProjectsTableSkeleton } from '@/design-system/data/projects-table'
-import { ProjectsPageHeader } from '@/design-system/layout/projects-page-header'
-import { Card } from '@/design-system/data/card'
+import {
+  DataTableSkeleton,
+  type DataTableSkeletonColumn,
+} from '@/design-system/data/data-table-skeleton'
+import { ResourceToolbar } from '@/design-system/data/resource-toolbar'
+import { Page } from '@/design-system/layout/page'
 
 export const metadata: Metadata = { title: 'Workload' }
+
+const WORKLOAD_SKELETON_COLUMNS: DataTableSkeletonColumn[] = [
+  { label: 'Member' },
+  { label: 'Assigned' },
+  { label: 'In progress' },
+  { label: 'Capacity' },
+  { label: 'Logged' },
+  { label: 'Utilisation' },
+]
 
 type Props = {
   searchParams: Promise<{ from?: string; to?: string }>
@@ -30,11 +42,11 @@ export default async function WorkloadReportPage({ searchParams }: Props) {
   const period = resolvePeriod(await searchParams)
 
   return (
-    <div className="projects-page">
-      <ProjectsPageHeader
+    <Page>
+      <ResourceToolbar
         title="Workload"
         description="Assigned work and capacity utilisation in the selected period."
-        actions={
+        controls={
           <CsvExportLink
             href={csvExportHref('workload', { period })}
             download="workload-report.csv"
@@ -51,15 +63,11 @@ export default async function WorkloadReportPage({ searchParams }: Props) {
         <ReportLinks current="workload" period={period} />
 
         <Suspense
-          fallback={
-            <Card className="gap-0 py-0">
-              <ProjectsTableSkeleton rows={5} columns={6} />
-            </Card>
-          }
+          fallback={<DataTableSkeleton columns={WORKLOAD_SKELETON_COLUMNS} />}
         >
           <WorkloadReportData orgId={orgId} userId={userId} period={period} />
         </Suspense>
       </div>
-    </div>
+    </Page>
   )
 }

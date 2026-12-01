@@ -18,13 +18,11 @@ import {
   toServerQuery,
 } from './initiative-filters'
 import { InitiativeList } from './initiative-list'
-import { InitiativeViewTabs } from './initiative-view-tabs'
 import {
   HEALTH_LABEL,
   PRIORITY_LABEL,
   STATUS_LABEL,
 } from './initiative-display'
-import { SaveViewForm } from './save-view-form'
 import { Callout } from '@/design-system/data/callout'
 import { buttonVariants } from '@/design-system/primitives/button'
 import Link from 'next/link'
@@ -32,7 +30,6 @@ import Link from 'next/link'
 type Params = Readonly<Record<string, string | string[] | undefined>>
 
 const ANY = { value: 'all', label: 'Any' }
-const PANEL_ID = 'initiative-list-panel'
 /** The rollup endpoint accepts at most 50 ids per call. */
 const PAGE_SIZE = 50
 
@@ -242,41 +239,36 @@ export async function InitiativesData({
   if (f.q) savedFilters.q = f.q
 
   return (
-    <div className="flex flex-col gap-4">
-      {error ? (
-        <Callout
-          tone="negative"
-          role="alert"
-          label="Some Initiative data could not be loaded"
-        >
-          {error.message}
-        </Callout>
-      ) : null}
-      <InitiativeViewTabs
-        activeId={resolved.view.id}
-        panelId={PANEL_ID}
-        tabs={views.map((view) => ({
-          id: view.id,
+    <div className="flex flex-col">
+      <InitiativeFilterBar
+        views={views.map((view) => ({
+          value: view.id,
           label: view.label,
           href: `/initiatives?view=${encodeURIComponent(view.id)}`,
         }))}
+        activeViewId={resolved.view.id}
+        filters={specs}
+        display={display}
+        canEdit={canEdit}
+        savedFilters={savedFilters}
+        savedDisplay={{
+          layout: 'list',
+          groupBy: resolved.group,
+          orderBy: resolved.sort,
+        }}
       />
-      <InitiativeFilterBar filters={specs} display={display} />
-      {canEdit ? (
-        <SaveViewForm
-          filters={savedFilters}
-          display={{
-            layout: 'list',
-            groupBy: resolved.group,
-            orderBy: resolved.sort,
-          }}
-        />
+      {error ? (
+        <div className="mb-4">
+          <Callout
+            tone="negative"
+            role="alert"
+            label="Some Initiative data could not be loaded"
+          >
+            {error.message}
+          </Callout>
+        </div>
       ) : null}
-      <div
-        id={PANEL_ID}
-        role="tabpanel"
-        aria-labelledby={`initiative-tab-${resolved.view.id}`}
-      >
+      <div>
         <InitiativeList
           groups={groups}
           rollups={rollups}

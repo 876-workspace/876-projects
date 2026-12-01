@@ -7,7 +7,12 @@ import {
 } from '@/lib/auth/require-projects-context'
 import { projects } from '@/lib/clients/projects'
 import { projectMetadata } from '@/lib/metadata/record-titles'
-import { ProjectsPageHeader } from '@/design-system/layout/projects-page-header'
+import {
+  Page,
+  PageDescription,
+  PageHeader,
+  PageTitle,
+} from '@/design-system/layout/page'
 import { ProjectBreadcrumb } from '../_components/project-breadcrumb.js'
 import { ProjectTabs } from '../_components/project-tabs.js'
 import {
@@ -75,15 +80,18 @@ export default async function ProjectContextPage({
   }))
 
   return (
-    <div className="projects-page">
+    <Page>
       <ProjectBreadcrumb projectId={projectId} />
       <ProjectTabs projectId={projectId} />
-      <ProjectsPageHeader
-        title={`${projectResult.data.name} Context`}
-        description="Project-scoped software entities, architecture, relations, and sources."
-      />
+      <PageHeader>
+        <PageTitle>{`${projectResult.data.name} Context`}</PageTitle>
+        <PageDescription>
+          Project-scoped software entities, architecture, relations, and
+          sources.
+        </PageDescription>
+      </PageHeader>
 
-      <div className="mt-4">
+      <div>
         <ProjectContextView
           projectId={projectId}
           entities={entities}
@@ -91,6 +99,6 @@ export default async function ProjectContextPage({
           canEdit={canAccess(access, 'projects.edit')}
         />
       </div>
-    </div>
+    </Page>
   )
 }

@@ -6,7 +6,7 @@ import { useId, useState } from 'react'
 
 import { issuesClient } from '@/lib/client'
 import { issueLinksClient } from '@/lib/client/issue-links'
-import { ProjectsRailSection } from '@/design-system/layout/projects-rail'
+import { RailSection } from '@/components/patterns/rail-section'
 import { Label } from '@/design-system/forms/label'
 import { Input } from '@/design-system/forms/input'
 import { Button } from '@/design-system/primitives/button'
@@ -141,7 +141,7 @@ export function IssuePlannedSchedulePanel({
         : `${plannedDurationMinutes} min`
 
   return (
-    <ProjectsRailSection title="Schedule" summary={scheduleSummary}>
+    <RailSection title="Schedule" summary={scheduleSummary}>
       <div className="space-y-3">
         <dl className="grid grid-cols-[64px_minmax(0,1fr)] gap-x-3 gap-y-2 text-xs">
           <dt className="text-fg-muted">Start</dt>
@@ -242,6 +242,6 @@ export function IssuePlannedSchedulePanel({
           </div>
         ) : null}
       </div>
-    </ProjectsRailSection>
+    </RailSection>
   )
 }

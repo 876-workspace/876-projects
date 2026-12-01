@@ -19,6 +19,7 @@ import { projectMetadata } from '@/lib/metadata/record-titles'
 import { ProjectBreadcrumb } from '../../../_components/project-breadcrumb.js'
 import { ProjectTabs } from '../../../_components/project-tabs.js'
 import { Callout } from '@/design-system/data/callout'
+import { Page, PageBack, PageTitle } from '@/design-system/layout/page'
 import { Skeleton } from '@/design-system/data/skeleton'
 
 export async function generateMetadata({
@@ -155,10 +156,14 @@ export default async function ProjectReleaseUnitPage({
   const { projectId, unitId } = await params
 
   return (
-    <div className="projects-page">
+    <Page>
+      <PageBack
+        href={`/projects/${encodeURIComponent(projectId)}/releases`}
+        label="Releases"
+      />
       <ProjectBreadcrumb projectId={projectId} />
       <ProjectTabs projectId={projectId} />
-      <h1 className="projects-page-title">Release unit</h1>
+      <PageTitle>Release unit</PageTitle>
       <Suspense fallback={<Skeleton className="h-64" />}>
         <ReleaseUnitData
           orgId={orgId}
@@ -170,6 +175,6 @@ export default async function ProjectReleaseUnitPage({
           }
         />
       </Suspense>
-    </div>
+    </Page>
   )
 }

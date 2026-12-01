@@ -7,12 +7,13 @@ import {
   requireProjectsContext,
 } from '@/lib/auth/require-projects-context'
 import { projects } from '@/lib/clients/projects'
-import { ProjectsPageHeader } from '@/design-system/layout/projects-page-header'
+import { Callout } from '@/design-system/data/callout'
+import { ResourceToolbar } from '@/design-system/data/resource-toolbar'
+import { Skeleton } from '@/design-system/data/skeleton'
+import { Page } from '@/design-system/layout/page'
 import { ProjectBreadcrumb } from '../_components/project-breadcrumb.js'
 import { ProjectTabs } from '../_components/project-tabs.js'
 import { SoftwareTree } from '@/features/software/components/software-tree'
-import { Skeleton } from '@/design-system/data/skeleton'
-import { Callout } from '@/design-system/data/callout'
 
 export async function generateMetadata({
   params,
@@ -28,11 +29,11 @@ export default function ProjectSoftwarePage({
   params: Promise<{ projectId: string }>
 }) {
   return (
-    <div className="projects-page">
+    <Page>
       <Suspense fallback={<Skeleton className="h-8 w-48" />}>
         <SoftwareHeader params={params} />
       </Suspense>
-    </div>
+    </Page>
   )
 }
 
@@ -53,8 +54,8 @@ async function SoftwareHeader({
     <>
       <ProjectBreadcrumb projectId={projectId} />
       <ProjectTabs projectId={projectId} />
-      <ProjectsPageHeader title="Software" />
       <div className="mt-4">
+        <ResourceToolbar title="Software" />
         {result.error || !result.data ? (
           <Callout
             tone="negative"

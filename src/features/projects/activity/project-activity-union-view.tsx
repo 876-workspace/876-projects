@@ -8,7 +8,7 @@ import {
   type ActivityAgentIdentity,
 } from '@/features/projects/activity-agent'
 import { ActivityAgentMark } from '@/features/projects/components/activity-agent-mark'
-import { StatusChip } from '@/design-system/data/status-dot'
+import { Badge } from '@/design-system/primitives/badge'
 import {
   Card,
   CardContent,
@@ -181,7 +181,7 @@ export function ProjectActivityUnionView({
                           >
                             {item.entityLabel}
                           </Link>
-                          <StatusChip tone={actorBadgeTone(item.actorKind)}>
+                          <Badge tone={actorBadgeTone(item.actorKind)}>
                             <span className="inline-flex items-center gap-1">
                               {agentMark ? (
                                 <ActivityAgentMark
@@ -191,7 +191,7 @@ export function ProjectActivityUnionView({
                               ) : null}
                               {label}
                             </span>
-                          </StatusChip>
+                          </Badge>
                         </div>
                         <p className="text-fg-body mt-1 text-xs">
                           {formatCanonicalEventDescription(item)}

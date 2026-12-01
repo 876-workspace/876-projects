@@ -6,7 +6,13 @@ import { useRouter } from 'next/navigation'
 import { useState } from 'react'
 
 import { layoutsClient } from '@/lib/client'
-import { ProjectsTableCard } from '@/design-system/data/projects-table-card'
+import {
+  Card,
+  CardContent,
+  CardFooter,
+  CardHeader,
+  CardTitle,
+} from '@/design-system/data/card'
 import { Callout } from '@/design-system/data/callout'
 import { Button, buttonVariants } from '@/design-system/primitives/button'
 import Link from 'next/link'
@@ -81,82 +87,91 @@ export function LayoutsSettings({
       </div>
 
       {groupKeys.length === 0 ? (
-        <ProjectsTableCard title="Layouts">
-          <p className="text-fg-muted text-small py-12 text-center">
-            No layouts yet. Create one to control which fields forms show.
-          </p>
-        </ProjectsTableCard>
+        <Card>
+          <CardHeader>
+            <CardTitle>Layouts</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <p className="text-fg-muted text-small py-12 text-center">
+              No layouts yet. Create one to control which fields forms show.
+            </p>
+          </CardContent>
+        </Card>
       ) : null}
 
       {groupKeys.map((groupKey) => {
         const [entity, typeId] = groupKey.split('::')
         const items = grouped.get(groupKey) ?? []
         return (
-          <ProjectsTableCard
-            key={groupKey}
-            title={`${entityTitle(entity ?? '')}${typeId ? ` · ${typeNames[typeId] ?? typeId}` : ''}`}
-            footer={`${items.length} layouts in this view`}
-          >
-            <div className="divide-line divide-y">
-              {items.map((layout) => (
-                <div
-                  key={layout.id}
-                  className="flex items-center justify-between gap-4 py-3"
-                >
-                  <div className="min-w-0">
-                    <p className="text-fg text-small font-medium">
-                      {layout.name}
-                      {layout.isDefault ? (
-                        <span className="text-fg-muted text-caption ml-2">
-                          Default
-                        </span>
+          <Card key={groupKey}>
+            <CardHeader>
+              <CardTitle>{`${entityTitle(entity ?? '')}${typeId ? ` · ${typeNames[typeId] ?? typeId}` : ''}`}</CardTitle>
+            </CardHeader>
+            <CardContent>
+              <div className="divide-line divide-y">
+                {items.map((layout) => (
+                  <div
+                    key={layout.id}
+                    className="flex items-center justify-between gap-4 py-3"
+                  >
+                    <div className="min-w-0">
+                      <p className="text-fg text-small font-medium">
+                        {layout.name}
+                        {layout.isDefault ? (
+                          <span className="text-fg-muted text-caption ml-2">
+                            Default
+                          </span>
+                        ) : null}
+                      </p>
+                      <p className="text-fg-muted text-caption mt-0.5">
+                        {layout.sections.length} section
+                        {layout.sections.length === 1 ? '' : 's'} · v
+                        {layout.version}
+                      </p>
+                    </div>
+                    <div className="flex shrink-0 gap-2">
+                      {layout.id && !layout.isDefault ? (
+                        <Button
+                          type="button"
+                          variant="secondary"
+                          size="sm"
+                          disabled={pendingId === layout.id}
+                          onClick={() => makeDefault(layout.id as string)}
+                        >
+                          Make default
+                        </Button>
                       ) : null}
-                    </p>
-                    <p className="text-fg-muted text-caption mt-0.5">
-                      {layout.sections.length} section
-                      {layout.sections.length === 1 ? '' : 's'} · v
-                      {layout.version}
-                    </p>
+                      {layout.id ? (
+                        <Link
+                          href={`/settings/layouts/${encodeURIComponent(layout.id)}/edit`}
+                          className={buttonVariants({
+                            variant: 'secondary',
+                            size: 'sm',
+                          })}
+                        >
+                          Edit
+                        </Link>
+                      ) : null}
+                      {layout.id ? (
+                        <Button
+                          type="button"
+                          variant="secondary"
+                          size="sm"
+                          disabled={pendingId === layout.id}
+                          onClick={() => remove(layout.id as string)}
+                        >
+                          Remove
+                        </Button>
+                      ) : null}
+                    </div>
                   </div>
-                  <div className="flex shrink-0 gap-2">
-                    {layout.id && !layout.isDefault ? (
-                      <Button
-                        type="button"
-                        variant="secondary"
-                        size="sm"
-                        disabled={pendingId === layout.id}
-                        onClick={() => makeDefault(layout.id as string)}
-                      >
-                        Make default
-                      </Button>
-                    ) : null}
-                    {layout.id ? (
-                      <Link
-                        href={`/settings/layouts/${encodeURIComponent(layout.id)}/edit`}
-                        className={buttonVariants({
-                          variant: 'secondary',
-                          size: 'sm',
-                        })}
-                      >
-                        Edit
-                      </Link>
-                    ) : null}
-                    {layout.id ? (
-                      <Button
-                        type="button"
-                        variant="secondary"
-                        size="sm"
-                        disabled={pendingId === layout.id}
-                        onClick={() => remove(layout.id as string)}
-                      >
-                        Remove
-                      </Button>
-                    ) : null}
-                  </div>
-                </div>
-              ))}
-            </div>
-          </ProjectsTableCard>
+                ))}
+              </div>
+            </CardContent>
+            <CardFooter className="text-fg-muted text-caption">
+              {`${items.length} layouts in this view`}
+            </CardFooter>
+          </Card>
         )
       })}
     </div>

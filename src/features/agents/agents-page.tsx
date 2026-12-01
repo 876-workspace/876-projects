@@ -29,6 +29,16 @@ import {
   EmptyHeader,
   EmptyTitle,
 } from '@/design-system/data/empty'
+import { ResourceToolbar } from '@/design-system/data/resource-toolbar'
+import { Input } from '@/design-system/forms/input'
+import { NativeSelect } from '@/design-system/forms/native-select'
+import {
+  ActiveFilterChips,
+  FilterField,
+  ListFilterMenu,
+  ListMenuButton,
+  type ActiveFilterChip,
+} from '@/components/patterns/list-filter-menu'
 
 export type AgentFilters = {
   state: 'live' | 'ended' | 'all'
@@ -133,6 +143,8 @@ export function AgentsPage({
   liveViewInclude,
   initialFleet = null,
   viewer = { id: 'me' },
+  title,
+  description,
 }: {
   initialSessions: AgentSession[]
   initialSelectedId?: string
@@ -141,6 +153,8 @@ export function AgentsPage({
   liveViewInclude?: string[]
   initialFleet?: FleetStatus | null
   viewer?: { id: string; name?: string | null }
+  title?: string
+  description?: string
 }) {
   const [filters, setFilters] = useState<AgentFilters>({
     state: 'live',
@@ -245,70 +259,141 @@ export function AgentsPage({
     setDetail(null)
     setDetailError(false)
   }
-  return (
-    <FleetFactsProvider fleet={fleet.data}>
-      <div className="space-y-5">
-        <div
-          className="text-fg-muted flex flex-wrap items-end gap-4 text-xs"
-          aria-label="Agent filters"
-        >
-          <label className="space-y-1">
-            State
-            <select
-              className="border-line bg-raised text-fg block min-h-11 rounded-lg border px-3"
-              value={filters.state}
-              onChange={(event) => update('state', event.target.value)}
-            >
-              <option value="live">Live</option>
-              <option value="ended">Ended</option>
-              <option value="all">All</option>
-            </select>
-          </label>
-          {(['harness', 'projectId'] as const).map((key) => (
-            <label key={key} className="space-y-1">
-              {key === 'harness' ? 'Harness' : 'Project'}
-              <input
-                className="border-line bg-raised text-fg block min-h-11 rounded-lg border px-3"
-                placeholder={key === 'harness' ? 'All harnesses' : 'Project ID'}
-                value={filters[key]}
-                onChange={(event) => update(key, event.target.value)}
-              />
-            </label>
-          ))}
-          <div
-            role="group"
-            aria-label="Whose agents"
-            className="border-line flex min-h-11 overflow-hidden rounded-lg border"
+  const clearFilters = () => {
+    setSelectedId(null)
+    setDetail(null)
+    setFilters({ state: 'live', harness: '', projectId: '' })
+  }
+  const activeChips: ActiveFilterChip[] = []
+  if (filters.state !== 'live') {
+    activeChips.push({
+      id: 'state',
+      field: 'State',
+      value: filters.state === 'ended' ? 'Ended' : 'All',
+      onRemove: () => update('state', 'live'),
+      removeLabel: 'Remove state filter',
+    })
+  }
+  if (filters.harness.trim()) {
+    activeChips.push({
+      id: 'harness',
+      field: 'Harness',
+      value: filters.harness.trim(),
+      onRemove: () => update('harness', ''),
+      removeLabel: 'Remove harness filter',
+    })
+  }
+  if (filters.projectId.trim()) {
+    activeChips.push({
+      id: 'projectId',
+      field: 'Project',
+      value: filters.projectId.trim(),
+      onRemove: () => update('projectId', ''),
+      removeLabel: 'Remove project filter',
+    })
+  }
+
+  const controls = (
+    <>
+      <ListFilterMenu
+        label="Filter"
+        activeCount={activeChips.length}
+        onClear={activeChips.length > 0 ? clearFilters : undefined}
+      >
+        <FilterField label="State" htmlFor="agent-filter-state">
+          <NativeSelect
+            id="agent-filter-state"
+            aria-label="State"
+            value={filters.state}
+            onChange={(event) => update('state', event.target.value)}
+            className="w-full"
           >
-            {(['me', 'organization'] as const).map((value) => (
-              <button
-                key={value}
-                type="button"
-                aria-pressed={scope === value}
-                onClick={() => setScope(value)}
-                className={cn(
-                  'focus-visible:outline-info px-3 focus-visible:outline-2',
-                  scope === value
-                    ? 'bg-filled text-fg'
-                    : 'bg-raised text-fg-muted'
-                )}
-              >
-                {value === 'me' ? 'Me' : 'Organization'}
-              </button>
-            ))}
+            <option value="live">Live</option>
+            <option value="ended">Ended</option>
+            <option value="all">All</option>
+          </NativeSelect>
+        </FilterField>
+        {(['harness', 'projectId'] as const).map((key) => (
+          <FilterField
+            key={key}
+            label={key === 'harness' ? 'Harness' : 'Project'}
+            htmlFor={`agent-filter-${key}`}
+          >
+            <Input
+              id={`agent-filter-${key}`}
+              aria-label={key === 'harness' ? 'Harness' : 'Project'}
+              placeholder={key === 'harness' ? 'All harnesses' : 'Project ID'}
+              value={filters[key]}
+              onChange={(event) => update(key, event.target.value)}
+            />
+          </FilterField>
+        ))}
+      </ListFilterMenu>
+
+      <ListMenuButton label="Display" contentClassName="w-64">
+        <div className="flex flex-col gap-3">
+          <div className="flex flex-col gap-1.5">
+            <span className="text-fg-muted text-caption font-medium">
+              Scope
+            </span>
+            <div
+              role="group"
+              aria-label="Whose agents"
+              className="ds-segmented w-fit"
+            >
+              {(['me', 'organization'] as const).map((value) => (
+                <button
+                  key={value}
+                  type="button"
+                  aria-pressed={scope === value}
+                  onClick={() => setScope(value)}
+                  className="ds-segment"
+                >
+                  {value === 'me' ? 'Me' : 'Organization'}
+                </button>
+              ))}
+            </div>
           </div>
           <button
             type="button"
             aria-pressed={groupByMachine}
             onClick={() => setGroupByMachine((value) => !value)}
             className={cn(
-              'border-line focus-visible:outline-info min-h-11 rounded-lg border px-3 focus-visible:outline-2',
+              'border-line focus-visible:outline-info text-small rounded-control min-h-9 border px-3 text-left font-medium transition-colors focus-visible:outline-2',
               groupByMachine ? 'bg-filled text-fg' : 'bg-raised text-fg-muted'
             )}
           >
             Group by machine
           </button>
         </div>
+      </ListMenuButton>
+    </>
+  )
+
+  const chipRow =
+    activeChips.length > 0 ? (
+      <ActiveFilterChips chips={activeChips} onClearAll={clearFilters} />
+    ) : undefined
+
+  return (
+    <FleetFactsProvider fleet={fleet.data}>
+      <div className="flex flex-col">
+        {title ? (
+          <ResourceToolbar
+            title={title}
+            description={description}
+            controls={controls}
+            filters={chipRow}
+          />
+        ) : (
+          <div className="mb-4 flex flex-col gap-2.5" aria-label="Agent filters">
+            <div className="flex flex-wrap items-center justify-end gap-2">
+              {controls}
+            </div>
+            {chipRow}
+          </div>
+        )}
+        <div className="space-y-5">
         {live.failed || live.authRequired ? (
           <Callout
             tone="negative"
@@ -462,6 +547,7 @@ export function AgentsPage({
             </CardContent>
           </Card>
         ) : null}
+        </div>
       </div>
     </FleetFactsProvider>
   )

@@ -6,8 +6,22 @@ import type { AiDeliveryReportQuery, AiDeliveryExport } from '@/types/reporting'
 import { CsvExportLink } from '@/features/reports/components/csv-export-link'
 import { aiDeliveryExportHref } from '../report-query.js'
 import { projects } from '@/lib/clients/projects'
-import { ProjectsTable } from '@/design-system/data/projects-table'
-import { ProjectsTableCard } from '@/design-system/data/projects-table-card'
+import {
+  Card,
+  CardAction,
+  CardContent,
+  CardHeader,
+  CardTitle,
+} from '@/design-system/data/card'
+import {
+  Table,
+  TableBody,
+  TableCaption,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '@/design-system/data/table'
 import { Callout } from '@/design-system/data/callout'
 
 const linkClass =
@@ -25,43 +39,47 @@ function Section({
   period: AiDeliveryReportQuery
 }) {
   return (
-    <ProjectsTableCard
-      title={title}
-      toolbar={
-        <CsvExportLink
-          href={aiDeliveryExportHref(report, period)}
-          download={`ai-delivery-${report.replace('/', '-')}.csv`}
-          label={`Export ${title.toLowerCase()} CSV`}
-        />
-      }
-    >
-      {children}
-    </ProjectsTableCard>
+    <Card>
+      <CardHeader>
+        <CardTitle>{title}</CardTitle>
+        <CardAction>
+          <CsvExportLink
+            href={aiDeliveryExportHref(report, period)}
+            download={`ai-delivery-${report.replace('/', '-')}.csv`}
+            label={`Export ${title.toLowerCase()} CSV`}
+          />
+        </CardAction>
+      </CardHeader>
+      <CardContent className="px-0">{children}</CardContent>
+    </Card>
   )
 }
 
 function MetricTable({ totals }: { totals: Record<string, number> }) {
   const entries = Object.entries(totals)
   if (entries.length === 0)
-    return <p className="text-fg-muted text-small">No activity</p>
+    return <p className="text-fg-muted text-small px-card">No activity</p>
 
   return (
-    <ProjectsTable
-      caption="Totals"
-      columns={[
-        { key: 'metric', header: 'Metric' },
-        { key: 'value', header: 'Value', className: 'text-right' },
-      ]}
-    >
-      {entries.map(([metric, count]) => (
-        <tr key={metric}>
-          <td className="text-fg capitalize">
-            {metric.replace(/([a-z])([A-Z])/g, '$1 $2')}
-          </td>
-          <td className="text-right tabular-nums">{count}</td>
-        </tr>
-      ))}
-    </ProjectsTable>
+    <Table>
+      <TableCaption className="sr-only">Totals</TableCaption>
+      <TableHeader>
+        <TableRow>
+          <TableHead>Metric</TableHead>
+          <TableHead className="text-right">Value</TableHead>
+        </TableRow>
+      </TableHeader>
+      <TableBody>
+        {entries.map(([metric, count]) => (
+          <TableRow key={metric}>
+            <TableCell className="text-fg capitalize">
+              {metric.replace(/([a-z])([A-Z])/g, '$1 $2')}
+            </TableCell>
+            <TableCell className="text-right tabular-nums">{count}</TableCell>
+          </TableRow>
+        ))}
+      </TableBody>
+    </Table>
   )
 }
 
@@ -205,27 +223,47 @@ export async function AiDeliveryRetriesData({
           {retries.error.message}
         </Callout>
       ) : retries.data.rows.length === 0 ? (
-        <p className="text-fg-muted text-small">No retries</p>
+        <p className="text-fg-muted text-small px-card">No retries</p>
       ) : (
-        <ProjectsTable caption="Retries by model" columns={RETRY_COLUMNS}>
-          {retries.data.rows.map((row, index) => (
-            <tr
-              key={`${row.modelKey ?? 'unknown'}-${row.harnessKey ?? 'unknown'}-${index}`}
-            >
-              <td className="text-fg">{row.modelKey ?? 'Unknown'}</td>
-              <td className="text-fg">{row.harnessKey ?? 'Unknown'}</td>
-              <td className="text-right tabular-nums">{row.executions}</td>
-              <td className="text-right tabular-nums">{row.retryExecutions}</td>
-              {[row.quotaExhausted, row.failed, row.killed].map(
-                (count, cellIndex) => (
-                  <td key={cellIndex} className="text-right tabular-nums">
-                    {count}
-                  </td>
-                )
-              )}
-            </tr>
-          ))}
-        </ProjectsTable>
+        <Table>
+          <TableCaption className="sr-only">Retries by model</TableCaption>
+          <TableHeader>
+            <TableRow>
+              {RETRY_COLUMNS.map((column) => (
+                <TableHead key={column.key} className={column.className}>
+                  {column.header}
+                </TableHead>
+              ))}
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {retries.data.rows.map((row, index) => (
+              <TableRow
+                key={`${row.modelKey ?? 'unknown'}-${row.harnessKey ?? 'unknown'}-${index}`}
+              >
+                <TableCell className="text-fg">
+                  {row.modelKey ?? 'Unknown'}
+                </TableCell>
+                <TableCell className="text-fg">
+                  {row.harnessKey ?? 'Unknown'}
+                </TableCell>
+                <TableCell className="text-right tabular-nums">
+                  {row.executions}
+                </TableCell>
+                <TableCell className="text-right tabular-nums">
+                  {row.retryExecutions}
+                </TableCell>
+                {[row.quotaExhausted, row.failed, row.killed].map(
+                  (count, cellIndex) => (
+                    <TableCell key={cellIndex} className="text-right tabular-nums">
+                      {count}
+                    </TableCell>
+                  )
+                )}
+              </TableRow>
+            ))}
+          </TableBody>
+        </Table>
       )}
     </Section>
   )
@@ -351,57 +389,78 @@ function UsageTable({
   projectId?: string
 }) {
   if (rows.length === 0)
-    return <p className="text-fg-muted text-small">No {dimension} usage</p>
+    return (
+      <p className="text-fg-muted text-small px-card">No {dimension} usage</p>
+    )
 
   return (
     <div className="min-w-0">
-      <ProjectsTable caption={`Usage by ${dimension}`} columns={USAGE_COLUMNS}>
-        {rows.map((row) => {
-          const params = new URLSearchParams()
-          if (row.key !== 'unknown')
-            params.set(
-              dimension === 'provider' ? 'modelProviderKey' : `${dimension}Key`,
-              row.key
-            )
-          if (role) params.set('role', role)
-          if (projectId) params.set('projectId', projectId)
+      <Table>
+        <TableCaption className="sr-only">
+          {`Usage by ${dimension}`}
+        </TableCaption>
+        <TableHeader>
+          <TableRow>
+            {USAGE_COLUMNS.map((column) => (
+              <TableHead key={column.key} className={column.className}>
+                {column.header}
+              </TableHead>
+            ))}
+          </TableRow>
+        </TableHeader>
+        <TableBody>
+          {rows.map((row) => {
+            const params = new URLSearchParams()
+            if (row.key !== 'unknown')
+              params.set(
+                dimension === 'provider'
+                  ? 'modelProviderKey'
+                  : `${dimension}Key`,
+                row.key
+              )
+            if (role) params.set('role', role)
+            if (projectId) params.set('projectId', projectId)
 
-          return (
-            <tr key={row.key}>
-              <td className="text-fg">
-                {row.key !== 'unknown' ? (
-                  <Link href={`/reports/runs?${params}`} className={linkClass}>
-                    {row.label}
-                  </Link>
-                ) : (
-                  row.label
-                )}
-              </td>
-              {[
-                row.executions,
-                row.orchestrator,
-                row.implementer,
-                row.reviewer,
-                row.researcher,
-                row.verifier,
-                row.completed,
-                row.failed,
-                row.finalReports,
-                row.averageDurationMs === null
-                  ? '—'
-                  : Math.round(row.averageDurationMs),
-                row.distinctRuns,
-                row.distinctIssues,
-              ].map((value, index) => (
-                <td key={index} className="text-right tabular-nums">
-                  {value}
-                </td>
-              ))}
-            </tr>
-          )
-        })}
-      </ProjectsTable>
-      <p className="text-fg-muted text-caption mt-2">
+            return (
+              <TableRow key={row.key}>
+                <TableCell className="text-fg">
+                  {row.key !== 'unknown' ? (
+                    <Link
+                      href={`/reports/runs?${params}`}
+                      className={linkClass}
+                    >
+                      {row.label}
+                    </Link>
+                  ) : (
+                    row.label
+                  )}
+                </TableCell>
+                {[
+                  row.executions,
+                  row.orchestrator,
+                  row.implementer,
+                  row.reviewer,
+                  row.researcher,
+                  row.verifier,
+                  row.completed,
+                  row.failed,
+                  row.finalReports,
+                  row.averageDurationMs === null
+                    ? '—'
+                    : Math.round(row.averageDurationMs),
+                  row.distinctRuns,
+                  row.distinctIssues,
+                ].map((value, index) => (
+                  <TableCell key={index} className="text-right tabular-nums">
+                    {value}
+                  </TableCell>
+                ))}
+              </TableRow>
+            )
+          })}
+        </TableBody>
+      </Table>
+      <p className="text-fg-muted text-caption px-card mt-2">
         Report links show submission history across all dates; execution counts
         use the selected creation period.
       </p>

@@ -7,7 +7,12 @@ import {
 } from '@/lib/auth/require-projects-context'
 import { serviceBlueprintToUi } from '@/lib/automation-mappers'
 import { projects } from '@/lib/clients/projects'
-import { ProjectsPageHeader } from '@/design-system/layout/projects-page-header'
+import {
+  PageBack,
+  PageDescription,
+  PageHeader,
+  PageTitle,
+} from '@/design-system/layout/page'
 
 import { BlueprintForm } from './_components/blueprint-form.js'
 import { Callout } from '@/design-system/data/callout'
@@ -63,7 +68,8 @@ export default async function WorkflowBlueprintPage({ params }: Props) {
   if (blueprint.error || !blueprint.data)
     return (
       <div className="flex min-w-0 flex-col gap-4">
-        <p className="projects-eyebrow">
+        <PageBack href="/settings/workflows" label="Workflows" />
+        <p className="text-fg-muted text-caption font-medium max-md:hidden">
           <Link href="/settings/workflows" className="hover:text-fg">
             Workflows
           </Link>
@@ -82,15 +88,19 @@ export default async function WorkflowBlueprintPage({ params }: Props) {
 
   return (
     <div className="flex min-w-0 flex-col gap-4">
-      <p className="projects-eyebrow">
+      <PageBack href="/settings/workflows" label="Workflows" />
+      <p className="text-fg-muted text-caption font-medium max-md:hidden">
         <Link href="/settings/workflows" className="hover:text-fg">
           Workflows
         </Link>
       </p>
-      <ProjectsPageHeader
-        title={`${type?.name ?? 'Work item type'} blueprint`}
-        description="Transitions say which state changes are allowed and what each one requires. An empty blueprint keeps every state change allowed."
-      />
+      <PageHeader>
+        <PageTitle>{`${type?.name ?? 'Work item type'} blueprint`}</PageTitle>
+        <PageDescription>
+          Transitions say which state changes are allowed and what each one
+          requires. An empty blueprint keeps every state change allowed.
+        </PageDescription>
+      </PageHeader>
       {loadError ? (
         <Callout
           tone="negative"

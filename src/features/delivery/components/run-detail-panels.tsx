@@ -9,7 +9,7 @@ import type {
   DeliveryRunDetail,
   DeliveryRunQuery,
 } from '@/types/delivery-run-detail'
-import { StatusDot } from '@/design-system/data/status-dot'
+import { Badge } from '@/design-system/primitives/badge'
 import { termLabel } from '@876/projects/vocabulary'
 import { ActivityTimeline } from './activity-timeline.js'
 import { ExecutionTree } from './execution-tree.js'
@@ -294,9 +294,9 @@ export function RunTrackingHealthPanel({
             <h3 className="text-fg text-heading leading-6 font-medium tracking-[-0.01em]">
               Tracking health
             </h3>
-            <StatusDot tone={tone}>
+            <Badge variant="dot" tone={tone}>
               {trackingHealth?.status.replaceAll('-', ' ') ?? 'unavailable'}
-            </StatusDot>
+            </Badge>
           </div>
           {trackingHealth ? (
             <ul className="grid gap-x-5 sm:grid-cols-2">
@@ -336,7 +336,8 @@ export function RunTrackingHealthPanel({
                         </span>
                       ) : null}
                     </span>
-                    <StatusDot
+                    <Badge
+                      variant="dot"
                       tone={
                         satisfied
                           ? 'positive'
@@ -346,7 +347,7 @@ export function RunTrackingHealthPanel({
                       }
                     >
                       {requirement.state}
-                    </StatusDot>
+                    </Badge>
                   </li>
                 )
               })}
@@ -1154,8 +1155,8 @@ export function RunTabs({
             ))}
           </div>
         ) : null}
-        <div className="projects-tab-rail mt-4 hidden sm:block">
-          <div className="projects-tab-track">
+        <div className="border-line mt-4 hidden border-b pb-1.5 sm:block">
+          <div className="flex min-w-0 items-center gap-1 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
             {sectionLabels.map((label) => {
               const active = activeSection === label.toLowerCase()
               return (

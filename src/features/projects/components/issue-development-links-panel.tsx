@@ -17,7 +17,7 @@ import type { PullRequestSummary } from '@876/projects/code'
 import type { ShippedState } from '@/features/projects/releases/release-helpers'
 import { ReleaseShippedPill } from '@/features/projects/releases/release-shipped-pill'
 import { PullRequestCard } from './issue-pull-request-card'
-import { ProjectsRailSection } from '@/design-system/layout/projects-rail'
+import { RailSection } from '@/components/patterns/rail-section'
 import { client } from '@/lib/client'
 
 const GROUPS = [
@@ -227,7 +227,7 @@ export function IssueDevelopmentLinksPanel({
   }
 
   return (
-    <ProjectsRailSection title="Development" summary={summary} defaultOpen>
+    <RailSection title="Development" summary={summary} defaultOpen>
       <div className="flex flex-col gap-3 text-xs">
         {/* Branch actions bar */}
         {issueRef ? (
@@ -479,6 +479,6 @@ export function IssueDevelopmentLinksPanel({
           </button>
         ) : null}
       </div>
-    </ProjectsRailSection>
+    </RailSection>
   )
 }

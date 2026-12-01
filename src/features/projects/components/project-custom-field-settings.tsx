@@ -2,13 +2,18 @@
 
 import type { ProjectCustomField } from '@876/projects/contracts'
 import type { ClientAppError } from '@876/projects/shared/core/client/index'
-import { ProjectsTableCard } from '@/design-system/data/projects-table-card'
 import { useRouter } from 'next/navigation'
 import { useState, type FormEvent } from 'react'
 
 import { projectCustomFieldsClient } from '@/lib/client'
 import { Callout } from '@/design-system/data/callout'
-import { Card, CardContent } from '@/design-system/data/card'
+import {
+  Card,
+  CardContent,
+  CardFooter,
+  CardHeader,
+  CardTitle,
+} from '@/design-system/data/card'
 import { SectionHeading } from '@/components/patterns/section'
 import { FormRow } from '@/design-system/forms/form-row'
 import { Input } from '@/design-system/forms/input'
@@ -237,112 +242,119 @@ export function ProjectCustomFieldSettings({
         </Card>
       </form>
 
-      <ProjectsTableCard
-        title="Project fields"
-        footer={`${fields.length} fields in this view`}
-      >
-        <div className="divide-line divide-y">
-          {fields.length === 0 ? (
-            <p className="text-fg-muted text-small py-12 text-center">
-              No Project custom fields yet.
-            </p>
-          ) : (
-            fields.map((field) => (
-              <div
-                key={field.id}
-                className="flex items-start justify-between gap-4 py-3"
-              >
-                <div className="min-w-0 flex-1">
-                  {editingId === field.id ? (
-                    <div className="space-y-3">
-                      <FormRow
-                        label="Label"
-                        htmlFor={`project-field-edit-${field.id}`}
-                        required
-                      >
-                        <Input
-                          id={`project-field-edit-${field.id}`}
-                          value={editLabel}
-                          onChange={(event) => setEditLabel(event.target.value)}
-                        />
-                      </FormRow>
-                      <FormRow
-                        label="Required"
-                        htmlFor={`project-field-required-${field.id}`}
-                      >
-                        <input
-                          id={`project-field-required-${field.id}`}
-                          type="checkbox"
-                          checked={editRequired}
-                          onChange={(event) =>
-                            setEditRequired(event.target.checked)
-                          }
-                        />
-                      </FormRow>
-                      <div className="flex gap-2">
-                        <Button
-                          type="button"
-                          size="sm"
-                          disabled={!editLabel.trim() || pending}
-                          onClick={() => saveEdit(field)}
+      <Card>
+        <CardHeader>
+          <CardTitle>Project fields</CardTitle>
+        </CardHeader>
+        <CardContent>
+          <div className="divide-line divide-y">
+            {fields.length === 0 ? (
+              <p className="text-fg-muted text-small py-12 text-center">
+                No Project custom fields yet.
+              </p>
+            ) : (
+              fields.map((field) => (
+                <div
+                  key={field.id}
+                  className="flex items-start justify-between gap-4 py-3"
+                >
+                  <div className="min-w-0 flex-1">
+                    {editingId === field.id ? (
+                      <div className="space-y-3">
+                        <FormRow
+                          label="Label"
+                          htmlFor={`project-field-edit-${field.id}`}
+                          required
                         >
-                          Save
-                        </Button>
-                        <Button
-                          type="button"
-                          variant="secondary"
-                          size="sm"
-                          disabled={pending}
-                          onClick={() => setEditingId(null)}
+                          <Input
+                            id={`project-field-edit-${field.id}`}
+                            value={editLabel}
+                            onChange={(event) =>
+                              setEditLabel(event.target.value)
+                            }
+                          />
+                        </FormRow>
+                        <FormRow
+                          label="Required"
+                          htmlFor={`project-field-required-${field.id}`}
                         >
-                          Cancel
-                        </Button>
+                          <input
+                            id={`project-field-required-${field.id}`}
+                            type="checkbox"
+                            checked={editRequired}
+                            onChange={(event) =>
+                              setEditRequired(event.target.checked)
+                            }
+                          />
+                        </FormRow>
+                        <div className="flex gap-2">
+                          <Button
+                            type="button"
+                            size="sm"
+                            disabled={!editLabel.trim() || pending}
+                            onClick={() => saveEdit(field)}
+                          >
+                            Save
+                          </Button>
+                          <Button
+                            type="button"
+                            variant="secondary"
+                            size="sm"
+                            disabled={pending}
+                            onClick={() => setEditingId(null)}
+                          >
+                            Cancel
+                          </Button>
+                        </div>
                       </div>
-                    </div>
-                  ) : (
-                    <>
-                      <p className="text-fg text-small font-medium">
-                        {field.label}
-                      </p>
-                      <p className="text-fg-muted mt-0.5 font-mono text-xs">
-                        {field.key} · {field.fieldType}
-                        {field.required ? ' · required' : ''}
-                      </p>
-                      {field.description ? (
-                        <p className="text-fg-muted mt-1 text-xs">
-                          {field.description}
+                    ) : (
+                      <>
+                        <p className="text-fg text-small font-medium">
+                          {field.label}
                         </p>
-                      ) : null}
-                    </>
+                        <p className="text-fg-muted mt-0.5 font-mono text-xs">
+                          {field.key} · {field.fieldType}
+                          {field.required ? ' · required' : ''}
+                        </p>
+                        {field.description ? (
+                          <p className="text-fg-muted mt-1 text-xs">
+                            {field.description}
+                          </p>
+                        ) : null}
+                      </>
+                    )}
+                  </div>
+                  {editingId === field.id ? null : (
+                    <div className="flex shrink-0 gap-2">
+                      <Button
+                        type="button"
+                        variant="secondary"
+                        size="sm"
+                        disabled={pending}
+                        onClick={() => startEdit(field)}
+                      >
+                        Edit
+                      </Button>
+                      <Button
+                        type="button"
+                        variant="secondary"
+                        size="sm"
+                        disabled={pending}
+                        onClick={() => remove(field.id)}
+                      >
+                        Remove
+                      </Button>
+                    </div>
                   )}
                 </div>
-                {editingId === field.id ? null : (
-                  <div className="flex shrink-0 gap-2">
-                    <Button
-                      type="button"
-                      variant="secondary"
-                      size="sm"
-                      disabled={pending}
-                      onClick={() => startEdit(field)}
-                    >
-                      Edit
-                    </Button>
-                    <Button
-                      type="button"
-                      variant="secondary"
-                      size="sm"
-                      disabled={pending}
-                      onClick={() => remove(field.id)}
-                    >
-                      Remove
-                    </Button>
-                  </div>
-                )}
-              </div>
-            ))
-          )}
-        </div>
-      </ProjectsTableCard>
+              ))
+            )}
+          </div>
+        </CardContent>
+        <CardFooter className="text-fg-muted text-caption">
+          {`${fields.length} fields in this view`}
+        </CardFooter>
+      </Card>
     </div>
   )
 }

@@ -10,6 +10,7 @@ import { getPortalClient } from '@/lib/clients/portal'
 import { PortalReplyForm } from './portal-reply-form.js'
 import type { PortalAccess } from '@/types/access'
 import { Callout } from '@/design-system/data/callout'
+import { PageTitle } from '@/design-system/layout/page'
 
 function portalBase(projectId: string): string {
   return `/portal/${encodeURIComponent(projectId)}`
@@ -180,7 +181,7 @@ export async function PortalGoalDetailData({
   return (
     <div className="flex flex-col gap-6">
       <div>
-        <h1 className="projects-page-title">{goal.data.name}</h1>
+        <PageTitle>{goal.data.name}</PageTitle>
         {goal.data.description ? (
           <p className="text-fg-muted text-small mt-2">
             {goal.data.description}
@@ -278,7 +279,7 @@ export async function PortalWorkDetailData({
   return (
     <div className="flex flex-col gap-6">
       <div>
-        <h1 className="projects-page-title">{issue.data.title}</h1>
+        <PageTitle>{issue.data.title}</PageTitle>
         <p className="text-fg-muted text-caption mt-1">
           {issue.data.identifier} · {issue.data.status} · {issue.data.priority}
         </p>

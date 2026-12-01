@@ -9,9 +9,16 @@ import { toUiWebhookDelivery } from '@/lib/integration-mappers'
 import { integration } from '@/lib/clients/integration'
 import { DetailHero } from '@/components/patterns/detail/detail-hero'
 import { Globe } from '@/components/ui/icons'
+import {
+  Card,
+  CardContent,
+  CardFooter,
+  CardHeader,
+  CardTitle,
+} from '@/design-system/data/card'
+import { PageBack } from '@/design-system/layout/page'
+import { Badge } from '@/design-system/primitives/badge'
 import { IconTile } from '@/design-system/primitives/icon-tile'
-import { ProjectsTableCard } from '@/design-system/data/projects-table-card'
-import { StatusChip } from '@/design-system/data/status-dot'
 
 import { ProjectsWebhookDeliveryTable } from './_components/webhook-delivery-table.js'
 import { WebhookDeliveryManager } from './_components/webhook-delivery-manager.js'
@@ -37,7 +44,8 @@ export default async function WebhookEndpointPage({ params }: Props) {
   if (endpoint.error || !endpoint.data)
     return (
       <div className="flex min-w-0 flex-col gap-4">
-        <p className="projects-eyebrow">
+        <PageBack href="/settings/webhooks" label="Webhooks" />
+        <p className="text-fg-muted text-caption font-medium max-md:hidden">
           <Link href="/settings/webhooks" className="hover:text-fg">
             Webhooks
           </Link>
@@ -56,6 +64,7 @@ export default async function WebhookEndpointPage({ params }: Props) {
 
   return (
     <div className="flex min-w-0 flex-col gap-4">
+      <PageBack href="/settings/webhooks" label="Webhooks" />
       <DetailHero
         responsive
         iconDesktop="hide"
@@ -72,11 +81,11 @@ export default async function WebhookEndpointPage({ params }: Props) {
         title={endpoint.data.url}
         status={
           endpoint.data.consecutiveFailures > 0 ? (
-            <StatusChip tone="negative">
+            <Badge tone="negative">
               {`${endpoint.data.consecutiveFailures} failures`}
-            </StatusChip>
+            </Badge>
           ) : !endpoint.data.enabled ? (
-            <StatusChip tone="neutral">Disabled</StatusChip>
+            <Badge tone="neutral">Disabled</Badge>
           ) : undefined
         }
         facts={[
@@ -105,12 +114,17 @@ export default async function WebhookEndpointPage({ params }: Props) {
             {deliveries.error.message}
           </Callout>
         ) : (
-          <ProjectsTableCard
-            title="Deliveries"
-            footer={`${rows.length} deliveries in this view`}
-          >
-            <ProjectsWebhookDeliveryTable deliveries={rows} />
-          </ProjectsTableCard>
+          <Card>
+            <CardHeader>
+              <CardTitle>Deliveries</CardTitle>
+            </CardHeader>
+            <CardContent className="px-0">
+              <ProjectsWebhookDeliveryTable deliveries={rows} />
+            </CardContent>
+            <CardFooter className="text-fg-muted text-caption border-t">
+              {`${rows.length} deliveries in this view`}
+            </CardFooter>
+          </Card>
         )}
         <WebhookDeliveryManager deliveries={rows} />
       </div>

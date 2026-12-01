@@ -10,10 +10,10 @@ import { Plus } from '@/components/ui/icons'
 import { issuesClient } from '@/lib/client'
 import { useOptimisticIssues } from '@/features/projects/issue-optimistic'
 import {
-  ProjectsBoardCard,
-  ProjectsBoardColumn,
-  ProjectsBoardStacked,
-} from '@/design-system/data/projects-board'
+  IssueBoardCard,
+  IssueBoardColumn,
+  IssueBoardStacked,
+} from './issue-board.js'
 import { formatDate } from '@/features/projects/format-date'
 import { openQuickCreateIssue } from '@/lib/quick-create'
 
@@ -215,8 +215,8 @@ export function BoardDragBoard({
           ) : null}
         </div>
       ) : null}
-      <div className="sm:hidden">
-        <ProjectsBoardStacked
+      <div className="md:hidden">
+        <IssueBoardStacked
           groups={columns.map(({ state, issues: columnIssues }) => ({
             key: state.key,
             label: state.label,
@@ -231,7 +231,7 @@ export function BoardDragBoard({
                 setOpenMenu({ id: issue.id, scope: 'mobile' })
               }}
             >
-              <ProjectsBoardCard
+              <IssueBoardCard
                 issue={issue}
                 issuesHref={issuesHref}
                 assigneeLabels={userLabels}
@@ -258,7 +258,7 @@ export function BoardDragBoard({
           )}
         />
       </div>
-      <div className="projects-no-scrollbar relative -mx-1 hidden snap-x snap-mandatory gap-3 overflow-x-auto px-1 pb-2 sm:flex">
+      <div className="relative -mx-1 hidden [scrollbar-width:none] snap-x snap-mandatory gap-3 overflow-x-auto px-1 pb-2 md:flex [&::-webkit-scrollbar]:hidden">
         {columns.map(({ state, issues: columnIssues }) => (
           <div
             key={state.key}
@@ -275,7 +275,7 @@ export function BoardDragBoard({
               if (issue) void requestMove(issue, state.key)
             }}
           >
-            <ProjectsBoardColumn
+            <IssueBoardColumn
               label={state.label}
               count={columnIssues.length}
               action={
@@ -431,7 +431,7 @@ export function BoardDragBoard({
                   </div>
                 ))
               )}
-            </ProjectsBoardColumn>
+            </IssueBoardColumn>
           </div>
         ))}
       </div>

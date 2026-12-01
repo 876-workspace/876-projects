@@ -7,7 +7,9 @@ import {
 } from '@/lib/auth/require-projects-context'
 import { canAccess } from '@/lib/auth/access-context'
 import { projects } from '@/lib/clients/projects'
-import { ProjectsPageHeader } from '@/design-system/layout/projects-page-header'
+import { Callout } from '@/design-system/data/callout'
+import { ResourceToolbar } from '@/design-system/data/resource-toolbar'
+import { Page } from '@/design-system/layout/page'
 import { ProjectBreadcrumb } from '../_components/project-breadcrumb.js'
 import { ProjectTabs } from '../_components/project-tabs.js'
 import {
@@ -15,7 +17,6 @@ import {
   type LineageItem,
 } from '@/features/projects/plans/project-plan-tab-view'
 import type { Plan } from '@876/projects/contracts'
-import { Callout } from '@/design-system/data/callout'
 
 export async function generateMetadata({
   params,
@@ -45,9 +46,15 @@ export default async function PlansPage({
   if (projectResult.error?.code === 'projects/project-not-found') notFound()
   if (projectResult.error || !projectResult.data) {
     return (
-      <Callout tone="negative" role="alert" label="Project could not be loaded">
-        {projectResult.error?.message ?? 'Please try again.'}
-      </Callout>
+      <Page>
+        <Callout
+          tone="negative"
+          role="alert"
+          label="Project could not be loaded"
+        >
+          {projectResult.error?.message ?? 'Please try again.'}
+        </Callout>
+      </Page>
     )
   }
 
@@ -99,15 +106,14 @@ export default async function PlansPage({
   )
 
   return (
-    <div className="projects-page">
+    <Page>
       <ProjectBreadcrumb projectId={projectId} />
       <ProjectTabs projectId={projectId} />
-      <ProjectsPageHeader
-        title={`${projectResult.data.name} Plans`}
-        description="Project plans, lineage history, and issue delivery plans."
-      />
-
       <div className="mt-4">
+        <ResourceToolbar
+          title={`${projectResult.data.name} Plans`}
+          description="Project plans, lineage history, and issue delivery plans."
+        />
         <ProjectPlanTabView
           projectId={projectId}
           primaryPlan={primaryWithLineage}
@@ -117,6 +123,6 @@ export default async function PlansPage({
           canEdit={canAccess(access, 'projects.edit')}
         />
       </div>
-    </div>
+    </Page>
   )
 }

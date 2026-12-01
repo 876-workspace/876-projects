@@ -14,8 +14,13 @@ import {
 } from './time-summary-rows.js'
 import { TimesheetCard } from './timesheet-card.js'
 import { TimesheetCreateButton } from './timesheet-create-button.js'
-import { ProjectsTableCard } from '@/design-system/data/projects-table-card'
-import { Card, CardContent } from '@/design-system/data/card'
+import {
+  Card,
+  CardContent,
+  CardFooter,
+  CardHeader,
+  CardTitle,
+} from '@/design-system/data/card'
 
 type Props = {
   orgId: string
@@ -138,25 +143,30 @@ export async function MyTimeData({
           </dl>
         </CardContent>
       </Card>
-      <ProjectsTableCard
-        title="Entries in this period"
-        footer={`${periodEntries.length} entries in this view`}
-      >
-        <TimeEntriesPanel
-          rows={toTimeEntryRows(
-            periodEntries,
-            { projectNames, issueTitles },
-            workerLabels
-          )}
-          projects={projectOptions}
-          baseHref={baseHref(period)}
-          defaultDate={todayEntryDate()}
-          canEdit={canEdit}
-          createOpen={entryParam === 'new'}
-          editingEntry={editingEntry}
-          emptyTitle="No time logged in this period."
-        />
-      </ProjectsTableCard>
+      <Card>
+        <CardHeader>
+          <CardTitle>Entries in this period</CardTitle>
+        </CardHeader>
+        <CardContent className="px-0">
+          <TimeEntriesPanel
+            rows={toTimeEntryRows(
+              periodEntries,
+              { projectNames, issueTitles },
+              workerLabels
+            )}
+            projects={projectOptions}
+            baseHref={baseHref(period)}
+            defaultDate={todayEntryDate()}
+            canEdit={canEdit}
+            createOpen={entryParam === 'new'}
+            editingEntry={editingEntry}
+            emptyTitle="No time logged in this period."
+          />
+        </CardContent>
+        <CardFooter className="text-fg-muted text-caption">
+          {`${periodEntries.length} entries in this view`}
+        </CardFooter>
+      </Card>
       <section className="flex flex-col gap-3">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <h2 className="text-fg text-small font-medium">Timesheets</h2>

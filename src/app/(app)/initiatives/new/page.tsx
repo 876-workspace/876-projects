@@ -1,6 +1,13 @@
 import type { Metadata } from 'next'
+import Link from 'next/link'
 
-import { ProjectsPageHeader } from '@/design-system/layout/projects-page-header'
+import {
+  Page,
+  PageBack,
+  PageDescription,
+  PageHeader,
+  PageTitle,
+} from '@/design-system/layout/page'
 import { InitiativeForm } from '@/features/initiatives/initiative-form'
 import { loadMemberLabels } from '@/features/projects/member-labels'
 import {
@@ -30,15 +37,19 @@ export default async function NewInitiativePage({ searchParams }: Props) {
   const loadError = members.error ?? parentResult.error
 
   return (
-    <div className="projects-page">
-      <ProjectsPageHeader
-        breadcrumbs={[
-          { label: 'Initiatives', href: '/initiatives' },
-          { label: 'New Initiative' },
-        ]}
-        title="New Initiative"
-        description="Only a name is required. Everything else can be set later."
-      />
+    <Page>
+      <PageBack href="/initiatives" label="Initiatives" />
+      <PageHeader>
+        <p className="text-fg-muted text-caption font-medium max-md:hidden">
+          <Link href="/initiatives" className="hover:text-fg">
+            Initiatives
+          </Link>
+        </p>
+        <PageTitle>New Initiative</PageTitle>
+        <PageDescription>
+          Only a name is required. Everything else can be set later.
+        </PageDescription>
+      </PageHeader>
       {loadError ? (
         <Callout
           tone="negative"
@@ -62,6 +73,6 @@ export default async function NewInitiativePage({ searchParams }: Props) {
         }))}
         defaultParentId={parent ?? ''}
       />
-    </div>
+    </Page>
   )
 }

@@ -14,6 +14,7 @@ import { projectMetadata } from '@/lib/metadata/record-titles'
 import { ProjectBreadcrumb } from '../_components/project-breadcrumb.js'
 import { ProjectTabs } from '../_components/project-tabs.js'
 import { Callout } from '@/design-system/data/callout'
+import { Page, PageTitle } from '@/design-system/layout/page'
 import { Skeleton } from '@/design-system/data/skeleton'
 
 export async function generateMetadata({
@@ -122,10 +123,10 @@ export default async function ProjectReleasesPage({
   const [{ projectId }, query] = await Promise.all([params, searchParams])
 
   return (
-    <div className="projects-page">
+    <Page>
       <ProjectBreadcrumb projectId={projectId} />
       <ProjectTabs projectId={projectId} />
-      <h1 className="projects-page-title">Releases</h1>
+      <PageTitle>Releases</PageTitle>
       <Suspense fallback={<Skeleton className="h-64" />}>
         <ReleasesTabData
           orgId={orgId}
@@ -134,6 +135,6 @@ export default async function ProjectReleasesPage({
           canManageReleases={canAccess(access, 'releases.manage')}
         />
       </Suspense>
-    </div>
+    </Page>
   )
 }

@@ -2,7 +2,7 @@
 
 import Link from 'next/link'
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { StatusChip } from '@/design-system/data/status-dot'
+import { Badge } from '@/design-system/primitives/badge'
 import {
   glossaryTermAnchorId,
   type GlossaryTermEntry,
@@ -367,11 +367,11 @@ export function GlossaryView({
                     </div>
                     <div className="flex flex-wrap items-center gap-2">
                       {stateWarning ? (
-                        <StatusChip tone="warning">{stateWarning}</StatusChip>
+                        <Badge tone="warning">{stateWarning}</Badge>
                       ) : null}
-                      <StatusChip tone={statusTone(entry.status)}>
+                      <Badge tone={statusTone(entry.status)}>
                         {entry.status}
-                      </StatusChip>
+                      </Badge>
                     </div>
                   </div>
 

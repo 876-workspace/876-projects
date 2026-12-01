@@ -8,6 +8,7 @@ import { Pencil } from '@/components/ui/icons'
 import { useIssuePropertyMutation } from './issue-property-mutation.js'
 import { Input } from '@/design-system/forms/input'
 import { Button } from '@/design-system/primitives/button'
+import { PageTitle } from '@/design-system/layout/page'
 
 export function IssueTitleEditor({
   issue,
@@ -102,13 +103,13 @@ export function IssueTitleEditor({
 
   return (
     <div className="flex min-w-0 items-start gap-1">
-      <h1
+      <PageTitle
         title={issue.title}
         onClick={startEditing}
-        className="projects-page-title text-fg line-clamp-3 cursor-text"
+        className="line-clamp-3 cursor-text"
       >
         {issue.title}
-      </h1>
+      </PageTitle>
       <Button
         variant="ghost"
         size="icon-sm"

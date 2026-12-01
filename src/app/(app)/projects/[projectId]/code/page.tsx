@@ -7,6 +7,7 @@ import {
 import { ProjectBreadcrumb } from '../_components/project-breadcrumb.js'
 import { ProjectTabs } from '../_components/project-tabs.js'
 import { ProjectCodeData } from './_components/project-code-data.js'
+import { Page, PageTitle } from '@/design-system/layout/page'
 import { Skeleton } from '@/design-system/data/skeleton'
 
 export const metadata: Metadata = { title: 'Code · Project' }
@@ -24,13 +25,13 @@ export default async function ProjectCodePage({ params }: Props) {
   const { projectId } = await params
 
   return (
-    <div className="projects-page">
+    <Page>
       <ProjectBreadcrumb projectId={projectId} />
       <ProjectTabs projectId={projectId} />
-      <h1 className="projects-page-title">Code</h1>
+      <PageTitle>Code</PageTitle>
       <Suspense fallback={<Skeleton className="h-64" />}>
         <ProjectCodeData orgId={orgId} projectId={projectId} />
       </Suspense>
-    </div>
+    </Page>
   )
 }

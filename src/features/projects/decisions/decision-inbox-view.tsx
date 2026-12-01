@@ -5,7 +5,7 @@ import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import type { DecisionInboxItem } from '@876/projects/contracts'
 import { Markdown } from '@/components/ui/components/markdown'
-import { StatusChip } from '@/design-system/data/status-dot'
+import { Badge } from '@/design-system/primitives/badge'
 import { deliveryClient } from '@/lib/client/delivery'
 import { decisionRecordHref } from '@/features/decisions/decision-link'
 import { decisionStatusLabel } from '@/features/decisions/decision-status'
@@ -158,11 +158,9 @@ function DecisionRow({
               {item.title}
             </Link>
           </h4>
-          <StatusChip
-            tone={item.status === 'accepted' ? 'positive' : 'neutral'}
-          >
+          <Badge tone={item.status === 'accepted' ? 'positive' : 'neutral'}>
             {decisionStatusLabel(item.status)}
-          </StatusChip>
+          </Badge>
         </div>
         <p className="text-fg-muted text-xs">
           {href ? (

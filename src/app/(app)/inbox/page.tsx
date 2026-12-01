@@ -4,11 +4,21 @@ import { Suspense } from 'react'
 import { CapturesData } from '@/features/projects/components/captures-data'
 import { requireAppAccess } from '@/lib/auth/require-projects-context'
 import { canAccess } from '@/lib/auth/access-context'
-import { ProjectsPageHeader } from '@/design-system/layout/projects-page-header'
-import { ProjectsTableSkeleton } from '@/design-system/data/projects-table'
-import { SegmentedLinks } from '@/components/patterns/segmented-links'
+import {
+  DataTableSkeleton,
+  type DataTableSkeletonColumn,
+} from '@/design-system/data/data-table-skeleton'
+import { ResourceToolbar } from '@/design-system/data/resource-toolbar'
+import { ViewHeading } from '@/design-system/data/view-heading'
+import { Page } from '@/design-system/layout/page'
 
 export const metadata: Metadata = { title: 'Inbox' }
+
+const INBOX_SKELETON_COLUMNS: DataTableSkeletonColumn[] = [
+  { label: 'Idea' },
+  { label: 'Status', cell: 'badge' },
+  { label: 'Project hint' },
+]
 type Props = { searchParams: Promise<{ status?: string }> }
 
 export default async function InboxPage({ searchParams }: Props) {
@@ -22,15 +32,16 @@ export default async function InboxPage({ searchParams }: Props) {
       ? selected
       : 'inbox'
   return (
-    <div className="projects-page">
-      <ProjectsPageHeader
-        title="Inbox"
-        description="Capture now, triage into plans when ready."
-        actions={
-          <SegmentedLinks
-            ariaLabel="Filter by capture status"
+    <Page>
+      <ResourceToolbar
+        titleView={
+          <ViewHeading
+            label="Inbox"
+            paramKey="status"
+            basePath="/inbox"
+            defaultValue="inbox"
             value={status}
-            options={[
+            views={[
               { value: 'inbox', label: 'Inbox', href: '/inbox' },
               {
                 value: 'promoted',
@@ -46,21 +57,14 @@ export default async function InboxPage({ searchParams }: Props) {
             ]}
           />
         }
+        description="Capture now, triage into plans when ready."
       />
-      <div className="mt-4">
-        <Suspense
-          fallback={
-            <div className="border-line min-w-0 overflow-x-auto border-y">
-              <ProjectsTableSkeleton rows={6} columns={3} />
-            </div>
-          }
-        >
-          <CapturesData
-            status={status === 'all' ? undefined : status}
-            canEdit={canAccess(access, 'projects.edit')}
-          />
-        </Suspense>
-      </div>
-    </div>
+      <Suspense fallback={<DataTableSkeleton columns={INBOX_SKELETON_COLUMNS} />}>
+        <CapturesData
+          status={status === 'all' ? undefined : status}
+          canEdit={canAccess(access, 'projects.edit')}
+        />
+      </Suspense>
+    </Page>
   )
 }

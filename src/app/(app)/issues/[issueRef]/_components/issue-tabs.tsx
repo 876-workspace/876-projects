@@ -4,8 +4,7 @@ import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import { EllipsisHorizontalIcon } from '@/components/ui/icons'
 
-import { ProjectsTabStrip } from '@/design-system/layout/projects-tab-strip'
-import { isProjectsTabActive } from '@/design-system/layout/projects-tab-strip'
+import { RouteTabs, isRouteTabActive } from '@/design-system/data/route-tabs'
 import {
   Sheet,
   SheetContent,
@@ -29,19 +28,19 @@ export function IssueTabs({
   ]
   const primaryTabs = tabs.slice(0, canViewDelivery ? 2 : 1)
   const moreTabs = tabs.slice(canViewDelivery ? 2 : 1)
-  const moreActive = moreTabs.some((tab) => isProjectsTabActive(tab, pathname))
+  const moreActive = moreTabs.some((tab) => isRouteTabActive(tab, pathname))
 
   return (
     <>
       <div className="mt-3 hidden sm:block">
-        <ProjectsTabStrip tabs={tabs} />
+        <RouteTabs tabs={tabs} />
       </div>
       <nav
         aria-label="Issue sections"
         className="border-line mt-3 grid min-w-0 grid-cols-4 border-b sm:hidden"
       >
         {primaryTabs.map((tab) => {
-          const active = isProjectsTabActive(tab, pathname)
+          const active = isRouteTabActive(tab, pathname)
           return (
             <Link
               key={tab.href}
@@ -79,7 +78,7 @@ export function IssueTabs({
             </div>
             <nav aria-label="More issue sections" className="grid gap-1 p-3">
               {moreTabs.map((tab) => {
-                const active = isProjectsTabActive(tab, pathname)
+                const active = isRouteTabActive(tab, pathname)
                 return (
                   <Link
                     key={tab.href}

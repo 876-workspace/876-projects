@@ -16,6 +16,7 @@ import {
   loadDocsSetMenu,
 } from '@/features/docs/docs-unit-data'
 import { Callout } from '@/design-system/data/callout'
+import { Page } from '@/design-system/layout/page'
 
 type Params = Promise<{ projectId: string; setKey: string }>
 
@@ -56,11 +57,11 @@ export default async function DocsProjectSetPage({
   if (catalog.error?.code === 'projects/not-found') notFound()
   if (catalog.error || !catalog.data)
     return (
-      <div className="projects-page">
+      <Page>
         <Callout tone="negative" role="alert" label="Docs are unavailable">
           {catalog.error?.message ?? 'Please try again.'}
         </Callout>
-      </div>
+      </Page>
     )
   if (!catalog.data.projectSets.some((set) => set.key === setKey.data))
     notFound()
@@ -68,14 +69,14 @@ export default async function DocsProjectSetPage({
   if (menu.error?.code === 'projects/not-found') notFound()
   if (menu.error || !menu.data)
     return (
-      <div className="projects-page">
+      <Page>
         <Callout tone="negative" role="alert" label="Docs are unavailable">
           {menu.error?.message ?? 'Please try again.'}
         </Callout>
-      </div>
+      </Page>
     )
   return (
-    <div className="projects-page">
+    <Page>
       <DocsLayerProvider initialMode={initialMode}>
         <DocsSetView
           catalog={catalog.data}
@@ -84,6 +85,6 @@ export default async function DocsProjectSetPage({
           canMaintain={canAccess(access, 'docs.maintain')}
         />
       </DocsLayerProvider>
-    </div>
+    </Page>
   )
 }

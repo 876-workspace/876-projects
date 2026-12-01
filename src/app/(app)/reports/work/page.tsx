@@ -11,11 +11,20 @@ import {
   requireProjectsContext,
 } from '@/lib/auth/require-projects-context'
 import { resolvePeriod } from '@/lib/period'
-import { ProjectsTableSkeleton } from '@/design-system/data/projects-table'
-import { ProjectsPageHeader } from '@/design-system/layout/projects-page-header'
-import { Card } from '@/design-system/data/card'
+import {
+  DataTableSkeleton,
+  type DataTableSkeletonColumn,
+} from '@/design-system/data/data-table-skeleton'
+import { ResourceToolbar } from '@/design-system/data/resource-toolbar'
+import { Page } from '@/design-system/layout/page'
 
 export const metadata: Metadata = { title: 'Work report' }
+
+const WORK_REPORT_SKELETON_COLUMNS: DataTableSkeletonColumn[] = [
+  { label: 'Project' },
+  { label: 'Completed' },
+  { label: 'Overdue' },
+]
 
 type Props = {
   searchParams: Promise<{ from?: string; to?: string }>
@@ -30,11 +39,11 @@ export default async function WorkReportPage({ searchParams }: Props) {
   const period = resolvePeriod(await searchParams)
 
   return (
-    <div className="projects-page">
-      <ProjectsPageHeader
+    <Page>
+      <ResourceToolbar
         title="Work report"
         description="Completed and overdue work in the selected period."
-        actions={
+        controls={
           <CsvExportLink
             href={csvExportHref('work', { period })}
             download="work-report.csv"
@@ -52,14 +61,15 @@ export default async function WorkReportPage({ searchParams }: Props) {
 
         <Suspense
           fallback={
-            <Card className="gap-0 py-0">
-              <ProjectsTableSkeleton rows={4} columns={3} />
-            </Card>
+            <DataTableSkeleton
+              columns={WORK_REPORT_SKELETON_COLUMNS}
+              rows={4}
+            />
           }
         >
           <WorkReportData orgId={orgId} userId={userId} period={period} />
         </Suspense>
       </div>
-    </div>
+    </Page>
   )
 }

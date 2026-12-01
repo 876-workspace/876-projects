@@ -1,17 +1,19 @@
 import { Children, type ReactNode } from 'react'
 
+import { PageTitle } from '@/design-system/layout/page'
 import { cn } from '@/lib/utils'
 
 /**
- * The phone's hero card at the top of a record (Console D05, as iOS Settings >
- * General): a large icon or the record's own logo, the name as the page title,
- * its status, and one sentence describing it.
+ * The phone's hero card at the top of a record (Console D05): a large icon or
+ * the record's own logo, the name as the page title, its status, and one
+ * sentence describing it.
  *
  * By default (`responsive = false`), renders as a phone-only hero card
- * (`sm:hidden`) beside a separate desktop header. With `responsive = true`,
- * renders a single semantic header that shows the phone hero card below `sm`
- * and transitions to the clean Console desktop record header at `sm` and wider
- * without duplicating headings or interactive editors.
+ * (`md:hidden`) beside a separate desktop header. With `responsive = true`,
+ * renders a single semantic header built on Console's `PageTitle` and card
+ * tokens (`bg-panel`, `border-line`, `rounded-card`) that shows the phone hero
+ * card below `md` and transitions to the Console desktop record header at `md`
+ * and wider without duplicating headings or interactive editors.
  */
 export function DetailHero({
   icon,
@@ -31,7 +33,7 @@ export function DetailHero({
   icon?: ReactNode
   /** Whether the icon stays visible on desktop when `responsive` is true. */
   iconDesktop?: 'show' | 'hide'
-  /** Optional breadcrumb/eyebrow shown above the title on desktop (and compactly on phone). */
+  /** Optional context shown above the title on desktop. */
   eyebrow?: ReactNode
   /** Plain title text or node rendered in the heading. Ignored when `titleSlot` is passed. */
   title?: ReactNode
@@ -51,14 +53,14 @@ export function DetailHero({
   className?: string
 }) {
   const shown = Children.toArray(facts).filter(Boolean)
-  const Heading = titleAs
 
   if (!responsive) {
     return (
       <section
         data-slot="detail-hero"
+        data-console-ds=""
         className={cn(
-          'bg-card border-line rounded-card flex flex-col items-start gap-3 border p-5 sm:hidden',
+          'bg-panel border-line rounded-card flex flex-col items-start gap-3 border p-5 md:hidden',
           className
         )}
       >
@@ -68,11 +70,14 @@ export function DetailHero({
           </div>
         ) : null}
         <div className="flex min-w-0 flex-col gap-1.5">
-          {titleSlot ?? (
-            <Heading className="projects-page-title text-fg break-words">
-              {title}
-            </Heading>
-          )}
+          {titleSlot ??
+            (titleAs === 'h1' ? (
+              <PageTitle>{title}</PageTitle>
+            ) : (
+              <h2 className="text-heading text-fg min-w-0 break-words">
+                {title}
+              </h2>
+            ))}
           {status ? <div className="flex flex-wrap gap-2">{status}</div> : null}
         </div>
         {description ? (
@@ -105,38 +110,37 @@ export function DetailHero({
     <header
       data-slot="detail-hero"
       data-responsive="true"
+      data-console-ds=""
       className={cn(
-        'flex min-w-0 flex-col gap-3 max-sm:rounded-card max-sm:border-line max-sm:bg-card max-sm:border max-sm:p-5 sm:gap-2',
+        'flex min-w-0 flex-col gap-3 max-md:rounded-card max-md:border-line max-md:bg-panel max-md:border max-md:p-5 md:gap-2',
         className
       )}
     >
-      {eyebrow ? <div className="projects-eyebrow">{eyebrow}</div> : null}
-      <div className="flex min-w-0 flex-col gap-3 sm:flex-row sm:items-start sm:justify-between sm:gap-6">
-        <div className="flex min-w-0 flex-1 flex-col items-start gap-3 sm:flex-row sm:items-start sm:gap-4">
+      {eyebrow ? (
+        <div className="text-caption text-fg-muted max-md:hidden">{eyebrow}</div>
+      ) : null}
+      <div className="flex min-w-0 flex-col gap-3 md:flex-row md:items-start md:justify-between md:gap-6">
+        <div className="flex min-w-0 flex-1 flex-col items-start gap-3 md:flex-row md:items-start md:gap-4">
           {icon ? (
             <div
               className={cn(
-                'flex shrink-0 max-sm:[&_img]:size-16 max-sm:[&>*]:size-16 sm:[&_img]:size-11 sm:[&>*]:size-11',
-                iconDesktop === 'hide' && 'sm:hidden'
+                'flex shrink-0 max-md:[&_img]:size-16 max-md:[&>*]:size-16 md:[&_img]:size-11 md:[&>*]:size-11',
+                iconDesktop === 'hide' && 'md:hidden'
               )}
             >
               {icon}
             </div>
           ) : null}
           <div className="flex min-w-0 flex-1 flex-col gap-1.5">
-            <div className="flex min-w-0 flex-col items-start gap-1.5 sm:flex-row sm:flex-wrap sm:items-center sm:gap-x-3 sm:gap-y-1.5">
-              {titleSlot ?? (
-                <Heading
-                  className={cn(
-                    titleAs === 'h1'
-                      ? 'projects-page-title'
-                      : 'text-heading text-fg font-semibold tracking-tight',
-                    'text-fg min-w-0 break-words'
-                  )}
-                >
-                  {title}
-                </Heading>
-              )}
+            <div className="flex min-w-0 flex-col items-start gap-1.5 md:flex-row md:flex-wrap md:items-center md:gap-x-3 md:gap-y-1.5">
+              {titleSlot ??
+                (titleAs === 'h1' ? (
+                  <PageTitle>{title}</PageTitle>
+                ) : (
+                  <h2 className="text-heading text-fg min-w-0 break-words">
+                    {title}
+                  </h2>
+                ))}
               {status ? (
                 <div className="flex shrink-0 flex-wrap items-center gap-2">
                   {status}
@@ -165,7 +169,7 @@ export function DetailHero({
           </div>
         </div>
         {actions ? (
-          <div className="flex shrink-0 flex-wrap items-center gap-2 max-sm:w-full">
+          <div className="flex shrink-0 flex-wrap items-center gap-2 max-md:w-full">
             {actions}
           </div>
         ) : null}

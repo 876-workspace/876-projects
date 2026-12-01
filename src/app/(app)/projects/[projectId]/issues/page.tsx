@@ -7,15 +7,26 @@ import {
   requireProjectsContext,
 } from '@/lib/auth/require-projects-context'
 import { projects } from '@/lib/clients/projects'
-import { ProjectsPageHeader } from '@/design-system/layout/projects-page-header'
-import { ProjectsTableSkeleton } from '@/design-system/data/projects-table'
+import { Callout } from '@/design-system/data/callout'
+import { Card, CardContent } from '@/design-system/data/card'
+import {
+  DataTableSkeleton,
+  type DataTableSkeletonColumn,
+} from '@/design-system/data/data-table-skeleton'
+import { Page } from '@/design-system/layout/page'
 import { ProjectTabs } from '../_components/project-tabs.js'
 import { buildSaveableIssueFilter } from '@/features/projects/saved-views/work-filter'
 import { ProjectWorkTabs } from '@/features/projects/saved-views/project-work-tabs'
 import type { ListIssuesQuery } from '@876/projects/contracts'
-import { Callout } from '@/design-system/data/callout'
-import { buttonVariants } from '@/design-system/primitives/button'
-import Link from 'next/link'
+
+const PROJECT_ISSUE_SKELETON_COLUMNS: DataTableSkeletonColumn[] = [
+  { label: 'Identifier' },
+  { label: 'Title' },
+  { label: 'Status', cell: 'badge' },
+  { label: 'Priority' },
+  { label: 'Assignee' },
+  { label: 'Updated' },
+]
 
 export default async function ProjectIssuesPage({
   params,
@@ -52,9 +63,15 @@ export default async function ProjectIssuesPage({
   if (projectResult.error?.code === 'projects/project-not-found') notFound()
   if (projectResult.error || !projectResult.data) {
     return (
-      <Callout tone="negative" role="alert" label="Project could not be loaded">
-        {projectResult.error?.message ?? 'Please try again.'}
-      </Callout>
+      <Page>
+        <Callout
+          tone="negative"
+          role="alert"
+          label="Project could not be loaded"
+        >
+          {projectResult.error?.message ?? 'Please try again.'}
+        </Callout>
+      </Page>
     )
   }
 
@@ -75,7 +92,7 @@ export default async function ProjectIssuesPage({
     ...(selectedTeamId ? { teamId: selectedTeamId } : {}),
   }
 
-  let query: ListIssuesQuery = { ...baseQuery }
+  const query: ListIssuesQuery = { ...baseQuery }
 
   if (currentView === 'mine') {
     query.assignee = userId
@@ -125,7 +142,7 @@ export default async function ProjectIssuesPage({
   } else if (currentView !== 'all') {
     const saved = savedViews.find((v) => v.id === currentView)
     if (saved && saved.filters) {
-      query.filter = saved.filters as any
+      query.filter = saved.filters as ListIssuesQuery['filter']
     }
   }
 
@@ -136,28 +153,15 @@ export default async function ProjectIssuesPage({
   const paginationHref = `/projects/${encodeURIComponent(
     projectResult.data.id
   )}/issues${pagingParams.size ? `?${pagingParams}` : ''}`
+  const canCreate = canAccess(access, 'issues.create')
 
   return (
-    <div className="projects-page">
-      <ProjectsPageHeader
-        title={`${projectResult.data.name} issues`}
-        actions={
-          canAccess(access, 'issues.create') ? (
-            <Link
-              href={`/issues/new?project=${encodeURIComponent(
-                projectResult.data.id
-              )}`}
-              className={buttonVariants()}
-            >
-              New issue
-            </Link>
-          ) : null
-        }
-      />
+    <Page>
       <ProjectTabs projectId={projectResult.data.id} />
 
-      <div className="mt-4 flex flex-col gap-4">
+      <div className="mt-4">
         <ProjectWorkTabs
+          title={`${projectResult.data.name} issues`}
           projectId={projectResult.data.id}
           currentView={currentView}
           savedViews={savedViews}
@@ -168,17 +172,33 @@ export default async function ProjectIssuesPage({
             assignee: query.assignee,
             team: query.teamId,
           })}
-          canEdit={canAccess(access, 'issues.create')}
+          canEdit={canCreate}
+          newIssueHref={
+            canCreate
+              ? `/issues/new?project=${encodeURIComponent(projectResult.data.id)}`
+              : undefined
+          }
         />
 
-        <Suspense fallback={<ProjectsTableSkeleton rows={8} columns={7} />}>
-          <IssuesData
-            query={query}
-            groupBy="none"
-            paginationHref={paginationHref}
-          />
-        </Suspense>
+        <Card className="py-2">
+          <CardContent className="px-0">
+            <Suspense
+              fallback={
+                <DataTableSkeleton
+                  columns={PROJECT_ISSUE_SKELETON_COLUMNS}
+                  card={false}
+                />
+              }
+            >
+              <IssuesData
+                query={query}
+                groupBy="none"
+                paginationHref={paginationHref}
+              />
+            </Suspense>
+          </CardContent>
+        </Card>
       </div>
-    </div>
+    </Page>
   )
 }

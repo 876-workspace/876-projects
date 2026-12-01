@@ -1,6 +1,11 @@
 import { notFound } from 'next/navigation'
 
-import { ProjectsPageHeader } from '@/design-system/layout/projects-page-header'
+import {
+  PageBack,
+  PageDescription,
+  PageHeader,
+  PageTitle,
+} from '@/design-system/layout/page'
 import { loadMemberLabels } from '@/features/projects/member-labels'
 import { requireProjectsContext } from '@/lib/auth/require-projects-context'
 import { projects } from '@/lib/clients/projects'
@@ -130,14 +135,13 @@ export async function InitiativeDetailData({
 
   return (
     <div className="flex min-w-0 flex-col gap-6">
-      <ProjectsPageHeader
-        breadcrumbs={[
-          { label: 'Initiatives', href: '/initiatives' },
-          { label: initiative.name },
-        ]}
-        title={initiative.name}
-        description={initiative.archivedAt ? 'Archived Initiative' : undefined}
-      />
+      <PageBack href="/initiatives" label="Initiatives" />
+      <PageHeader>
+        <PageTitle>{initiative.name}</PageTitle>
+        {initiative.archivedAt ? (
+          <PageDescription>Archived Initiative</PageDescription>
+        ) : null}
+      </PageHeader>
       {loadError ? (
         <Callout
           tone="negative"

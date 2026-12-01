@@ -3,10 +3,7 @@
 import { useEffect, useId, useRef, useState } from 'react'
 import { issuesClient } from '@/lib/client'
 import type { WorkItemOption } from '@/types/issues'
-import {
-  StatusDot,
-  toneForStateCategory,
-} from '@/design-system/data/status-dot'
+import { toneForStateCategory } from '@/features/projects/status-tones'
 import { Button } from '@/design-system/primitives/button'
 import { Input } from '@/design-system/forms/input'
 import { Skeleton } from '@/design-system/data/skeleton'
@@ -325,7 +322,11 @@ export function WorkItemCombobox({
                 onClick={() => choose(item)}
                 className={`focus-visible:outline-info flex min-h-9 w-full min-w-0 cursor-pointer items-center gap-2 rounded-lg px-2 text-left text-xs focus-visible:outline-2 focus-visible:outline-offset-1 ${index === activeOptionIndex ? 'bg-filled' : 'hover:bg-fg/[0.04]'}`}
               >
-                <StatusDot tone={toneForStateCategory(item.stateCategory)} />
+                <span
+                  data-tone={toneForStateCategory(item.stateCategory)}
+                  aria-hidden="true"
+                  className="size-1.5 shrink-0 rounded-full bg-(--tone)"
+                />
                 <span className="text-fg font-mono">{item.identifier}</span>
                 <span className="text-fg min-w-0 flex-1 truncate">
                   {item.title}

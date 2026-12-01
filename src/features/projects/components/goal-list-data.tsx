@@ -8,13 +8,32 @@ import { requireProjectsContext } from '@/lib/auth/require-projects-context'
 import { projects } from '@/lib/clients/projects'
 import { GoalFilterBar } from '@/features/projects/components/goal-filter-bar'
 import type { GoalFilterStatus } from '@/features/projects/goal-filters'
-import { StatusChip, type StatusTone } from '@/design-system/data/status-dot'
+import { Badge } from '@/design-system/primitives/badge'
+import type { StatusTone } from '@/features/projects/status-tones'
 import {
-  ProjectsTable,
-  ProjectsTableEmpty,
-} from '@/design-system/data/projects-table'
-import { ProjectsTableCard } from '@/design-system/data/projects-table-card'
-import { ProjectsTableRow } from '@/design-system/data/projects-table-row'
+  Card,
+  CardContent,
+  CardDescription,
+  CardFooter,
+  CardHeader,
+} from '@/design-system/data/card'
+import {
+  Table,
+  TableBody,
+  TableCaption,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '@/design-system/data/table'
+import {
+  Empty,
+  EmptyContent,
+  EmptyDescription,
+  EmptyHeader,
+  EmptyTitle,
+} from '@/design-system/data/empty'
+import { RecordTableRow } from '@/components/patterns/record-table-row'
 import type { GoalStatus } from '@/types/planning'
 import { Callout } from '@/design-system/data/callout'
 import { buttonVariants } from '@/design-system/primitives/button'
@@ -93,109 +112,141 @@ export async function GoalListData({
           {loadError.message}
         </Callout>
       ) : null}
-      <ProjectsTableCard
-        ariaLabel="Goals"
-        description={foldedSummary || undefined}
-        footer={`${rows.length} goals in this view`}
-      >
-        <div className="hidden sm:block">
-          <ProjectsTable caption="Goals" columns={columns}>
+      <Card aria-label="Goals" className={foldedSummary ? undefined : 'py-2'}>
+        {foldedSummary ? (
+          <CardHeader>
+            <CardDescription>{foldedSummary}</CardDescription>
+          </CardHeader>
+        ) : null}
+        <CardContent className="px-0">
+          <div className="hidden md:block">
+            <Table data-phone="table">
+              <TableCaption className="sr-only">Goals</TableCaption>
+              <TableHeader>
+                <TableRow>
+                  {columns.map((column) => (
+                    <TableHead key={column.key}>{column.header}</TableHead>
+                  ))}
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {rows.length === 0 ? (
+                  <TableRow>
+                    <TableCell colSpan={columns.length} className="py-8">
+                      <Empty>
+                        <EmptyHeader>
+                          <EmptyTitle>No goals in this view</EmptyTitle>
+                          <EmptyDescription>
+                            Goals group issues into a shippable scope with a
+                            target date.
+                          </EmptyDescription>
+                        </EmptyHeader>
+                        <EmptyContent>
+                          <Link
+                            href={'/goals/new'}
+                            className={buttonVariants({
+                              variant: 'ghost',
+                              size: 'sm',
+                            })}
+                          >
+                            New goal
+                          </Link>
+                        </EmptyContent>
+                      </Empty>
+                    </TableCell>
+                  </TableRow>
+                ) : (
+                  rows.map((goal) => (
+                    <GoalRow
+                      key={goal.id}
+                      goal={goal}
+                      projectName={
+                        projectNames.get(goal.projectId) ?? goal.projectId
+                      }
+                      owner={
+                        goal.ownerUserId
+                          ? (members.labels[goal.ownerUserId] ??
+                            goal.ownerUserId)
+                          : null
+                      }
+                      showProject={!foldProject}
+                      showStatus={!foldStatus}
+                      showTarget={hasTarget}
+                    />
+                  ))
+                )}
+              </TableBody>
+            </Table>
+          </div>
+          <div className="md:hidden">
             {rows.length === 0 ? (
-              <ProjectsTableEmpty
-                colSpan={columns.length}
-                title="No goals in this view"
-                description="Goals group issues into a shippable scope with a target date."
-                action={
+              <div className="flex flex-col items-center gap-1.5 px-4 py-10 text-center">
+                <p className="text-fg text-small font-medium">
+                  No goals in this view
+                </p>
+                <div className="mt-2.5">
                   <Link
                     href={'/goals/new'}
                     className={buttonVariants({ variant: 'ghost', size: 'sm' })}
                   >
                     New goal
                   </Link>
-                }
-              />
-            ) : (
-              rows.map((goal) => (
-                <GoalRow
-                  key={goal.id}
-                  goal={goal}
-                  projectName={
-                    projectNames.get(goal.projectId) ?? goal.projectId
-                  }
-                  owner={
-                    goal.ownerUserId
-                      ? (members.labels[goal.ownerUserId] ?? goal.ownerUserId)
-                      : null
-                  }
-                  showProject={!foldProject}
-                  showStatus={!foldStatus}
-                  showTarget={hasTarget}
-                />
-              ))
-            )}
-          </ProjectsTable>
-        </div>
-        <div className="sm:hidden">
-          {rows.length === 0 ? (
-            <div className="flex flex-col items-center gap-1.5 px-4 py-10 text-center">
-              <p className="text-fg text-small font-medium">
-                No goals in this view
-              </p>
-              <div className="mt-2.5">
-                <Link
-                  href={'/goals/new'}
-                  className={buttonVariants({ variant: 'ghost', size: 'sm' })}
-                >
-                  New goal
-                </Link>
+                </div>
               </div>
-            </div>
-          ) : (
-            <ul className="m-0 list-none p-0">
-              {rows.map((goal) => {
-                const projName =
-                  projectNames.get(goal.projectId) ?? goal.projectId
-                const metaItems = goal.summary
-                  ? [goal.summary]
-                  : [
-                      !foldProject ? projName : null,
-                      goal.targetDate ? formatDate(goal.targetDate) : null,
-                    ].filter((part): part is string => Boolean(part))
-                return (
-                  <li key={goal.id} className="ds-mrow" data-meta-ready="true">
-                    <div className="ds-mrow-lead">
-                      <Link
-                        href={`/goals/${encodeURIComponent(goal.id)}`}
-                        className="focus-visible:outline-info block truncate rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2"
-                      >
-                        {goal.name}
-                      </Link>
-                    </div>
-                    {metaItems.length > 0 ? (
-                      <div className="ds-mrow-meta">
-                        {metaItems.map((part, index) => (
-                          <span key={index}>{part}</span>
-                        ))}
+            ) : (
+              <ul className="m-0 list-none p-0">
+                {rows.map((goal) => {
+                  const projName =
+                    projectNames.get(goal.projectId) ?? goal.projectId
+                  const metaItems = goal.summary
+                    ? [goal.summary]
+                    : [
+                        !foldProject ? projName : null,
+                        goal.targetDate ? formatDate(goal.targetDate) : null,
+                      ].filter((part): part is string => Boolean(part))
+                  return (
+                    <li
+                      key={goal.id}
+                      className="ds-mrow"
+                      data-meta-ready="true"
+                    >
+                      <div className="ds-mrow-lead">
+                        <Link
+                          href={`/goals/${encodeURIComponent(goal.id)}`}
+                          className="focus-visible:outline-info block truncate rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2"
+                        >
+                          {goal.name}
+                        </Link>
                       </div>
-                    ) : null}
-                    {goal.status !== 'open' ? (
-                      <div className="ds-mrow-trailing">
-                        <StatusChip tone={goalTone(goal.status)}>
-                          {goalLabel(goal.status)}
-                        </StatusChip>
-                      </div>
-                    ) : null}
-                    <ChevronRight
-                      aria-hidden="true"
-                      className="ds-mrow-chevron size-4"
-                    />
-                  </li>
-                )
-              })}
-            </ul>
-          )}
-        </div>
-      </ProjectsTableCard>
+                      {metaItems.length > 0 ? (
+                        <div className="ds-mrow-meta">
+                          {metaItems.map((part, index) => (
+                            <span key={index}>{part}</span>
+                          ))}
+                        </div>
+                      ) : null}
+                      {goal.status !== 'open' ? (
+                        <div className="ds-mrow-trailing">
+                          <Badge tone={goalTone(goal.status)}>
+                            {goalLabel(goal.status)}
+                          </Badge>
+                        </div>
+                      ) : null}
+                      <ChevronRight
+                        aria-hidden="true"
+                        className="ds-mrow-chevron size-4"
+                      />
+                    </li>
+                  )
+                })}
+              </ul>
+            )}
+          </div>
+        </CardContent>
+        <CardFooter className="text-fg-muted text-caption pb-2">
+          {`${rows.length} goals in this view`}
+        </CardFooter>
+      </Card>
     </div>
   )
 }
@@ -216,55 +267,59 @@ function GoalRow({
   showTarget: boolean
 }) {
   const href = `/goals/${encodeURIComponent(goal.id)}`
+  const tone = goalTone(goal.status)
   return (
-    <ProjectsTableRow href={href}>
-      <td>
+    <RecordTableRow href={href}>
+      <TableCell className="whitespace-normal">
         <Link
           href={href}
-          className="projects-cell-title focus-visible:outline-info rounded-sm hover:underline focus-visible:outline-2 focus-visible:outline-offset-2"
+          className="text-fg text-body focus-visible:outline-info block min-w-0 truncate rounded-sm font-medium hover:underline focus-visible:outline-2 focus-visible:outline-offset-2"
         >
           {goal.name}
         </Link>
         {goal.summary ? (
-          <div className="projects-cell-meta line-clamp-1">{goal.summary}</div>
+          <div className="ds-cell-meta line-clamp-1">{goal.summary}</div>
         ) : (
-          <div className="projects-cell-meta font-mono">{goal.key}</div>
+          <div className="ds-cell-meta font-mono">{goal.key}</div>
         )}
-      </td>
+      </TableCell>
       {showProject ? (
-        <td className="text-fg-body text-small max-w-44 truncate">
+        <TableCell className="text-fg-body text-small max-w-44 truncate">
           {projectName}
-        </td>
+        </TableCell>
       ) : null}
       {showStatus ? (
-        <td>
+        <TableCell>
           {goal.status === 'open' ? (
             <span className="text-fg-muted text-small">
               {goalLabel(goal.status)}
             </span>
           ) : (
-            <StatusChip hideNormalOnPhone tone={goalTone(goal.status)}>
+            <Badge
+              className={tone === 'positive' ? 'max-md:hidden' : undefined}
+              tone={tone}
+            >
               {goalLabel(goal.status)}
-            </StatusChip>
+            </Badge>
           )}
-        </td>
+        </TableCell>
       ) : null}
-      <td>
+      <TableCell>
         {owner ? (
           <span className="text-fg-body text-small">{owner}</span>
         ) : (
           <span className="text-fg-muted text-small">Unassigned</span>
         )}
-      </td>
+      </TableCell>
       {showTarget ? (
-        <td className="text-fg-body text-small tabular-nums">
+        <TableCell className="text-fg-body text-small tabular-nums">
           {goal.targetDate ? (
             formatDate(goal.targetDate)
           ) : (
             <span className="text-fg-muted">—</span>
           )}
-        </td>
+        </TableCell>
       ) : null}
-    </ProjectsTableRow>
+    </RecordTableRow>
   )
 }

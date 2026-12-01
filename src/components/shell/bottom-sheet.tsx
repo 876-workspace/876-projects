@@ -46,7 +46,7 @@ function BottomSheetContent({
           data-slot="bottom-sheet-content"
           data-full={full || undefined}
           className={cn(
-            'projects-bottom-sheet bg-frame text-fg text-body shadow-modal relative flex w-full flex-col overflow-y-auto overscroll-contain outline-none',
+            'ds-bottom-sheet rounded-t-modal bg-frame text-fg text-body shadow-modal relative flex w-full flex-col overflow-y-auto overscroll-contain outline-none',
             full
               ? 'h-[calc(100dvh-env(safe-area-inset-top,0px)-12px)]'
               : 'max-h-[calc(100dvh-env(safe-area-inset-top,0px)-12px)]',

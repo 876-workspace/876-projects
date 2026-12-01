@@ -10,6 +10,7 @@ import {
   requireProjectsContext,
 } from '@/lib/auth/require-projects-context'
 import { canAccess } from '@/lib/auth/access-context'
+import { Page, PageBack } from '@/design-system/layout/page'
 import { IconTile } from '@/design-system/primitives/icon-tile'
 import { Skeleton } from '@/design-system/data/skeleton'
 
@@ -28,7 +29,8 @@ export default async function DeliveryExecutionPage({
   })
   const { orgId, userId } = await requireProjectsContext()
   return (
-    <div className="projects-page">
+    <Page>
+      <PageBack href="/runs" label="Runs" />
       <DetailHero
         responsive
         iconDesktop="hide"
@@ -63,6 +65,6 @@ export default async function DeliveryExecutionPage({
           searchParams={searchParams}
         />
       </Suspense>
-    </div>
+    </Page>
   )
 }

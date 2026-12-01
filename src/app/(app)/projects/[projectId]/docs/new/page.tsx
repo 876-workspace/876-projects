@@ -11,6 +11,7 @@ import {
 import { projects } from '@/lib/clients/projects'
 import { docsPageHref } from '@/features/docs/docs-tree'
 import { Callout } from '@/design-system/data/callout'
+import { Page, PageBack, PageTitle } from '@/design-system/layout/page'
 import { Input } from '@/design-system/forms/input'
 import { Button } from '@/design-system/primitives/button'
 
@@ -95,8 +96,9 @@ export default async function NewDocsPage({
     redirect(docsPageHref(base, result.data.pageKey))
   }
   return (
-    <div className="projects-page">
-      <h1 className="projects-page-title">Create documentation</h1>
+    <Page>
+      <PageBack href={base} label="Docs" />
+      <PageTitle>Create documentation</PageTitle>
       {error ? (
         <Callout tone="negative" role="alert" label="Page could not be created">
           {error}
@@ -133,6 +135,6 @@ export default async function NewDocsPage({
           <Button type="submit">Publish</Button>
         </div>
       </form>
-    </div>
+    </Page>
   )
 }

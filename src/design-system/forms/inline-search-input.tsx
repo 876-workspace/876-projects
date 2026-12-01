@@ -24,11 +24,14 @@ const FIELD =
   'pl-10 max-md:rounded-pill max-md:border-transparent max-md:shadow-none'
 
 export type InlineSearchInputProps = {
+  id?: string
+  name?: string
   value: string
   onChange: (value: string) => void
   /** Called when Enter is pressed, for callers that want an immediate submit. */
   onEnter?: () => void
   placeholder?: string
+  ariaLabel?: string
   className?: string
 }
 
@@ -38,10 +41,13 @@ export type InlineSearchInputProps = {
  * directly, with no separate Search button and no popup.
  */
 export function InlineSearchInput({
+  id,
+  name,
   value,
   onChange,
   onEnter,
   placeholder = 'Search…',
+  ariaLabel,
   className,
 }: InlineSearchInputProps) {
   function handleChange(event: ChangeEvent<HTMLInputElement>) {
@@ -51,6 +57,8 @@ export function InlineSearchInput({
   function handleKeyDown(event: KeyboardEvent<HTMLInputElement>) {
     if (event.key === 'Enter') onEnter?.()
   }
+
+  const resolvedPlaceholder = shortPlaceholder(placeholder)
 
   return (
     <div
@@ -62,10 +70,13 @@ export function InlineSearchInput({
         className="text-fg-faint pointer-events-none absolute left-3.5 size-4"
       />
       <Input
+        id={id}
+        name={name}
         value={value}
         onChange={handleChange}
         onKeyDown={handleKeyDown}
-        placeholder={shortPlaceholder(placeholder)}
+        placeholder={resolvedPlaceholder}
+        aria-label={ariaLabel ?? resolvedPlaceholder}
         className={FIELD}
       />
     </div>

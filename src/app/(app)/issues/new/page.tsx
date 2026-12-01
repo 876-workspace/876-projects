@@ -3,7 +3,13 @@ import type { Metadata } from 'next'
 
 import { NewIssueData } from '@/features/projects/components/new-issue-data'
 import { requireAppAccess } from '@/lib/auth/require-projects-context'
-import { ProjectsPageHeader } from '@/design-system/layout/projects-page-header'
+import {
+  Page,
+  PageBack,
+  PageDescription,
+  PageHeader,
+  PageTitle,
+} from '@/design-system/layout/page'
 import { Skeleton } from '@/design-system/data/skeleton'
 
 export const metadata: Metadata = { title: 'New issue' }
@@ -21,13 +27,18 @@ export default async function NewIssuePage({
   const parentRef = Array.isArray(query.parent) ? query.parent[0] : query.parent
 
   return (
-    <div className="projects-page">
-      <ProjectsPageHeader
-        eyebrow="Issues"
-        title="New issue"
-        description="Describe the work, then assign it to someone."
-      />
-      <div className="mt-5 max-w-3xl">
+    <Page>
+      <PageBack href="/issues" label="Issues" />
+      <PageHeader>
+        <p className="text-fg-muted text-caption font-medium max-md:hidden">
+          Issues
+        </p>
+        <PageTitle>New issue</PageTitle>
+        <PageDescription>
+          Describe the work, then assign it to someone.
+        </PageDescription>
+      </PageHeader>
+      <div className="max-w-3xl">
         <Suspense fallback={<Skeleton className="h-96 w-full" />}>
           <NewIssueData
             parentRef={parentRef}
@@ -37,6 +48,6 @@ export default async function NewIssuePage({
           />
         </Suspense>
       </div>
-    </div>
+    </Page>
   )
 }

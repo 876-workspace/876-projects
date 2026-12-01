@@ -2,7 +2,7 @@ import Link from 'next/link'
 import { Markdown } from '@/components/ui/components/markdown'
 import { ExecutionAttribution } from '@/features/delivery/components/execution-attribution'
 import { projects } from '@/lib/clients/projects'
-import { StatusChip } from '@/design-system/data/status-dot'
+import { Badge } from '@/design-system/primitives/badge'
 import {
   FINDING_STATUS_LABEL,
   FINDING_STATUS_TONE,
@@ -96,9 +96,9 @@ export async function CorrectionPage({
                   <span className="font-medium">{finding.label}</span>
                   <span>{finding.title}</span>
                   <span>Severity: {SEVERITY_LABEL[finding.severity]}</span>
-                  <StatusChip tone={FINDING_STATUS_TONE[finding.status]}>
+                  <Badge tone={FINDING_STATUS_TONE[finding.status]}>
                     Status: {FINDING_STATUS_LABEL[finding.status]}
-                  </StatusChip>
+                  </Badge>
                 </li>
               ))}
             </ul>

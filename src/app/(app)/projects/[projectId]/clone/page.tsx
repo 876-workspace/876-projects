@@ -8,7 +8,12 @@ import {
   requireAppAccess,
   requireProjectsContext,
 } from '@/lib/auth/require-projects-context'
-import { ProjectsPageHeader } from '@/design-system/layout/projects-page-header'
+import {
+  Page,
+  PageBack,
+  PageHeader,
+  PageTitle,
+} from '@/design-system/layout/page'
 import { Skeleton } from '@/design-system/data/skeleton'
 
 export async function generateMetadata({
@@ -25,24 +30,25 @@ export default async function CloneProjectPage({ params }: Props) {
   await requireAppAccess({ module: 'projects', permission: 'projects.edit' })
   const { orgId } = await requireProjectsContext()
   const { projectId } = await params
+  const projectHref = `/projects/${encodeURIComponent(projectId)}`
 
   return (
-    <div className="projects-page">
-      <p className="projects-eyebrow">
-        <Link
-          href={`/projects/${encodeURIComponent(projectId)}`}
-          className="hover:text-fg"
-        >
+    <Page>
+      <PageBack href={projectHref} label="Project" />
+      <p className="text-fg-muted text-caption font-medium max-md:hidden">
+        <Link href={projectHref} className="hover:text-fg">
           Project
         </Link>
       </p>
-      <ProjectsPageHeader title="Clone project" />
+      <PageHeader>
+        <PageTitle>Clone project</PageTitle>
+      </PageHeader>
       <Suspense fallback={<Skeleton className="h-96 max-w-3xl" />}>
         <CloneProjectData
           orgId={orgId}
           projectId={decodeURIComponent(projectId)}
         />
       </Suspense>
-    </div>
+    </Page>
   )
 }

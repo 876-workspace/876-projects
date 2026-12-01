@@ -1,6 +1,7 @@
 import Link from 'next/link'
 import { Markdown } from '@/components/ui/components/markdown'
-import { StatusDot } from '@/design-system/data/status-dot'
+import { Badge } from '@/design-system/primitives/badge'
+import { PageDescription, PageTitle } from '@/design-system/layout/page'
 import { ReportReviewContext } from '@/features/reviews/report-review-context'
 import { loadReportDetail } from '../lib/load-report-detail.js'
 import { ExecutionAttribution } from './execution-attribution.js'
@@ -78,10 +79,13 @@ export async function ReportDetailData({
       </nav>
       <header className="flex flex-col gap-3">
         <div className="flex flex-wrap items-center gap-2">
-          <h1 className="projects-page-title">{report.title}</h1>
-          <StatusDot tone={report.status === 'final' ? 'positive' : 'info'}>
+          <PageTitle>{report.title}</PageTitle>
+          <Badge
+            variant="dot"
+            tone={report.status === 'final' ? 'positive' : 'info'}
+          >
             <span className="capitalize">{report.status}</span>
-          </StatusDot>
+          </Badge>
         </div>
         <p className="text-fg-muted text-small capitalize">
           {report.kind} · {report.result ?? 'Result unknown'}
@@ -105,7 +109,7 @@ export async function ReportDetailData({
           </p>
         ) : null}
         {report.summary ? (
-          <p className="projects-page-description">{report.summary}</p>
+          <PageDescription>{report.summary}</PageDescription>
         ) : null}
       </header>
       {execution ? (

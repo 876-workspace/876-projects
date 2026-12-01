@@ -7,8 +7,9 @@ import type { ReactNode } from 'react'
 import { DetailHero } from '@/components/patterns/detail/detail-hero'
 import { IssueTitleEditor } from '@/features/projects/components/issue-title-editor'
 import { IconTile } from '@/design-system/primitives/icon-tile'
-import { StatusChip, StatusDot } from '@/design-system/data/status-dot'
-import { issueStatusTone } from '@/design-system/data/status-tones'
+import { Badge } from '@/design-system/primitives/badge'
+import { PageTitle } from '@/design-system/layout/page'
+import { issueStatusTone } from '@/features/projects/status-tones'
 import { claimsSummary } from '@/features/fleet/issue-claim-label'
 import { buttonVariants } from '@/design-system/primitives/button'
 
@@ -74,21 +75,18 @@ export function IssueHeader({
           canEdit ? (
             <IssueTitleEditor issue={issue} revision={revision} />
           ) : (
-            <h1
-              title={issue.title}
-              className="projects-page-title text-fg line-clamp-3"
-            >
+            <PageTitle title={issue.title} className="line-clamp-3">
               {issue.title}
-            </h1>
+            </PageTitle>
           )
         }
         status={
           issue.state?.name ? (
-            <StatusChip
+            <Badge
               tone={issueStatusTone(issue.state.category ?? issue.status)}
             >
               {issue.state.name}
-            </StatusChip>
+            </Badge>
           ) : undefined
         }
         facts={[
@@ -96,8 +94,9 @@ export function IssueHeader({
             {issue.identifier}
           </span>,
           issue.priority !== 'none' ? (
-            <StatusDot
+            <Badge
               key="priority"
+              variant="dot"
               tone={
                 issue.priority === 'urgent'
                   ? 'negative'
@@ -107,14 +106,14 @@ export function IssueHeader({
               }
             >
               {formatIssuePriority(issue.priority)}
-            </StatusDot>
+            </Badge>
           ) : null,
           issue.type?.name ?? issue.typeKey,
           claimsSummary(issue.claims, Math.floor(Date.now() / 1000)) ? (
-            <StatusDot key="claim" tone="info">
+            <Badge key="claim" variant="dot" tone="info">
               Claimed by{' '}
               {claimsSummary(issue.claims, Math.floor(Date.now() / 1000))}
-            </StatusDot>
+            </Badge>
           ) : null,
           parentIssue ? (
             <Link

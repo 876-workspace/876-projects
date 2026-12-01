@@ -7,6 +7,7 @@ import {
   requireAppAccess,
   requireProjectsContext,
 } from '@/lib/auth/require-projects-context'
+import { PageBack } from '@/design-system/layout/page'
 import { Skeleton } from '@/design-system/data/skeleton'
 
 export const metadata: Metadata = { title: 'Template' }
@@ -27,7 +28,8 @@ export default async function TemplateDetailPage({
 
   return (
     <div className="flex min-w-0 flex-col gap-4">
-      <p className="projects-eyebrow">
+      <PageBack href="/settings/templates" label="Templates" />
+      <p className="text-fg-muted text-caption font-medium max-md:hidden">
         <Link href="/settings/templates" className="hover:text-fg">
           Templates
         </Link>

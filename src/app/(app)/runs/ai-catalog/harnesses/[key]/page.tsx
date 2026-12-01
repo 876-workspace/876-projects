@@ -8,7 +8,12 @@ import {
   requireAppAccess,
   requireProjectsContext,
 } from '@/lib/auth/require-projects-context'
-import { ProjectsPageHeader } from '@/design-system/layout/projects-page-header'
+import {
+  Page,
+  PageBack,
+  PageHeader,
+  PageTitle,
+} from '@/design-system/layout/page'
 import { projects } from '@/lib/clients/projects'
 import {
   CatalogFacts,
@@ -148,21 +153,25 @@ export default async function AiCatalogHarnessPage({
   const { key } = await params
   if (!key.trim()) notFound()
   return (
-    <div className="projects-page">
-      <ProjectsPageHeader
-        eyebrow={
+    <Page>
+      <PageBack
+        href="/runs/ai-catalog?tab=harnesses"
+        label="AI Runtime Catalogue"
+      />
+      <PageHeader>
+        <p className="text-fg-muted text-caption font-medium max-md:hidden">
           <Link href="/runs/ai-catalog?tab=harnesses" className="hover:text-fg">
             AI Runtime Catalogue
           </Link>
-        }
-        title={decodeURIComponent(key)}
-      />
+        </p>
+        <PageTitle>{decodeURIComponent(key)}</PageTitle>
+      </PageHeader>
       <Suspense fallback={<Skeleton className="h-52" />}>
         <HarnessDetailData orgId={orgId} harnessKey={key} />
       </Suspense>
       <Suspense fallback={<Skeleton className="h-24" />}>
         <CatalogUsageData orgId={orgId} kind="harness" entryKey={key} />
       </Suspense>
-    </div>
+    </Page>
   )
 }

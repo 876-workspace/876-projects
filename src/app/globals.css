@@ -9,9 +9,6 @@
 @import '../design-system/theme/components.css';
 @import '../design-system/theme/phone.css';
 @import '../design-system/theme/sidebar.css';
-/* Projects-only rules for components that still use the projects-* classes. */
-@import '../design-system/layout/projects-layout.css';
-@import '../design-system/data/projects-table.css';
 
 /* Content sources so Tailwind generates every utility used here. */
 @source '../';
@@ -54,5 +51,15 @@ html {
     -webkit-tap-highlight-color: transparent;
     -webkit-font-smoothing: antialiased;
     overscroll-behavior-y: none;
+  }
+
+  body:has([data-has-fab='true']) [data-console-main] {
+    padding-bottom: var(--projects-mobile-content-bottom-clearance);
+  }
+
+  /* On /settings on phone, SettingsNav renders the iOS Settings grouped index;
+     hide the duplicate desktop index sibling column. */
+  div:has(> [data-slot='settings-nav'][data-settings-view='index']) + div {
+    display: none;
   }
 }

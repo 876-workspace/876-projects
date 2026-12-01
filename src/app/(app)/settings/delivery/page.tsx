@@ -6,7 +6,11 @@ import {
   requireProjectsContext,
 } from '@/lib/auth/require-projects-context'
 import { projects } from '@/lib/clients/projects'
-import { ProjectsPageHeader } from '@/design-system/layout/projects-page-header'
+import {
+  PageDescription,
+  PageHeader,
+  PageTitle,
+} from '@/design-system/layout/page'
 
 import { DeliveryCatalog } from './_components/delivery-catalog.js'
 import { DeliveryModuleToggle } from './_components/delivery-module-toggle.js'
@@ -23,9 +27,7 @@ export default async function DeliverySettingsPage() {
 
   return (
     <div className="flex min-w-0 flex-col gap-4">
-      <ProjectsPageHeader
-        title="Runs"
-        description="Orchestration providers and module state."
+      <PageHeader
         actions={
           <Suspense fallback={null}>
             <ModuleState
@@ -34,7 +36,12 @@ export default async function DeliverySettingsPage() {
             />
           </Suspense>
         }
-      />
+      >
+        <PageTitle>Runs</PageTitle>
+        <PageDescription>
+          Orchestration providers and module state.
+        </PageDescription>
+      </PageHeader>
       <DeliveryCatalog />
     </div>
   )

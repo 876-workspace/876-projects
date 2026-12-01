@@ -10,14 +10,9 @@ import { toast } from '@/components/ui/components/sonner'
 import { useRouter } from 'next/navigation'
 import { useId, useState } from 'react'
 
-import {
-  ProjectsIssueRefRow,
-  ProjectsRailSection,
-} from '@/design-system/layout/projects-rail'
-import {
-  StatusDot,
-  toneForStateCategory,
-} from '@/design-system/data/status-dot'
+import { RailSection } from '@/components/patterns/rail-section'
+import { IssueRefRow } from './issue-ref-row.js'
+import { toneForStateCategory } from '@/features/projects/status-tones'
 
 import { WorkItemCombobox } from './work-item-combobox.js'
 import { issueLinksClient } from '@/lib/client/issue-links'
@@ -280,7 +275,7 @@ export function IssueLinksPanel({
 
   return (
     <>
-      <ProjectsRailSection
+      <RailSection
         title="Relationships"
         summary={relationRows.length ? String(relationRows.length) : 'None'}
         defaultOpen={relations.length > 0}
@@ -298,7 +293,7 @@ export function IssueLinksPanel({
                   {group.name}
                 </h4>
                 {group.links.map((link) => (
-                  <ProjectsIssueRefRow
+                  <IssueRefRow
                     key={link.id}
                     identifier={link.item.identifier}
                     title={link.item.title}
@@ -359,9 +354,9 @@ export function IssueLinksPanel({
             )
           ) : null}
         </div>
-      </ProjectsRailSection>
+      </RailSection>
 
-      <ProjectsRailSection
+      <RailSection
         title="Dependencies"
         summary={
           waitingCount ? (
@@ -475,7 +470,7 @@ export function IssueLinksPanel({
             )
           ) : null}
         </div>
-      </ProjectsRailSection>
+      </RailSection>
     </>
   )
 }
@@ -517,14 +512,20 @@ function DependencyNode({
 
   return (
     <div className="relative flex min-h-8 min-w-0 items-center gap-1.5">
-      <StatusDot
-        tone={toneForStateCategory(link.item.stateCategory, waiting)}
-        label={
+      <span
+        data-tone={toneForStateCategory(link.item.stateCategory, waiting)}
+        role="img"
+        aria-label={
           waiting
             ? `${link.item.stateName ?? link.item.stateCategory}, waiting`
             : (link.item.stateName ?? link.item.stateCategory)
         }
-        className="ring-raised absolute top-1/2 -left-[22px] -translate-y-1/2 ring-2"
+        title={
+          waiting
+            ? `${link.item.stateName ?? link.item.stateCategory}, waiting`
+            : (link.item.stateName ?? link.item.stateCategory)
+        }
+        className="ring-raised absolute top-1/2 -left-[22px] size-1.5 shrink-0 -translate-y-1/2 rounded-full bg-(--tone) ring-2"
       />
       <Link
         href={`/issues/${encodeURIComponent(link.item.identifier)}`}

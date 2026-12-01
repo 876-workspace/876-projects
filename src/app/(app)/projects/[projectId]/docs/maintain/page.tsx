@@ -9,10 +9,13 @@ import {
 } from '@/lib/auth/require-projects-context'
 import { canAccess, canAccessModule } from '@/lib/auth/access-context'
 import { projects } from '@/lib/clients/projects'
-import { QuerySearchBar } from '@/components/patterns/query-search-bar'
-import { StatusChip, StatusDot } from '@/design-system/data/status-dot'
-import { ProjectsPageHeader } from '@/design-system/layout/projects-page-header'
-import { buildFilterHref } from '@/components/patterns/filter-href'
+import { buildActiveFilterChips } from '@/components/patterns/filter-chips'
+import {
+  ActiveFilterChips,
+  UrlFilterMenu,
+  UrlSearchControl,
+  type UrlFilterField,
+} from '@/components/patterns/list-filter-menu'
 import { ProjectBreadcrumb } from '../../_components/project-breadcrumb.js'
 import { ProjectTabs } from '../../_components/project-tabs.js'
 import { DocsModeToggle } from '@/features/docs/components/docs-mode-toggle'
@@ -21,8 +24,7 @@ import { DocsCategorySettings } from '@/features/docs/components/docs-category-s
 import { DocsSources } from '@/features/docs/components/docs-sources'
 import { ProjectDocsReadinessData } from '@/features/projects/docs/project-docs-readiness-data'
 import { EntityCoverageData } from './_components/entity-coverage-data'
-import { Skeleton } from '@/design-system/data/skeleton'
-import { FilterSelect } from '@/components/patterns/filter-select'
+import { Badge } from '@/design-system/primitives/badge'
 import { Callout } from '@/design-system/data/callout'
 import {
   Card,
@@ -37,6 +39,9 @@ import {
   EmptyHeader,
   EmptyTitle,
 } from '@/design-system/data/empty'
+import { ResourceToolbar } from '@/design-system/data/resource-toolbar'
+import { Skeleton } from '@/design-system/data/skeleton'
+import { Page } from '@/design-system/layout/page'
 
 export async function generateMetadata({
   params,
@@ -79,98 +84,90 @@ export default async function DocsMaintainPage({
     canAccess(access, 'docs.maintain') &&
     canAccessModule(access, 'documentation')
   const includeArchived = query.includeArchived === 'true'
+  const maintainBase = `${base}/maintain`
+  const maintainFields: UrlFilterField[] = [
+    {
+      kind: 'select',
+      paramKey: 'review_state',
+      label: 'Review state',
+      defaultValue: '',
+      options: [
+        { value: '', label: 'All concepts' },
+        { value: 'proposed', label: 'Proposed' },
+        { value: 'accepted', label: 'Accepted' },
+      ],
+    },
+  ]
+  const { chips, clearHref } = buildActiveFilterChips(
+    maintainBase,
+    query,
+    maintainFields
+  )
+
   return (
-    <div className="projects-page">
+    <Page>
       <ProjectBreadcrumb
         projectId={projectId}
         section={{ label: 'Docs', href: base }}
       />
       <ProjectTabs projectId={projectId} />
-      <DocsModeToggle
-        base={base}
-        userId={userId}
-        canMaintain={canMaintain}
-        mode="maintain"
-      />
-      <ProjectsPageHeader
-        title="Maintain"
-        description="Docs health at maintainer density: coverage, proposed names, stale bindings, and the software map behind the reader."
-      />
-      <Suspense fallback={<Skeleton className="h-48" />}>
-        <DocsBulkData
-          orgId={orgId}
-          projectId={projectId}
-          userId={userId}
+      <div className="mt-4 flex flex-col gap-5">
+        <DocsModeToggle
           base={base}
+          userId={userId}
           canMaintain={canMaintain}
-          initialShowArchived={includeArchived}
+          mode="maintain"
         />
-      </Suspense>
-      <Suspense fallback={<Skeleton className="h-28" />}>
-        <SoftwareOverview orgId={orgId} projectId={projectId} />
-      </Suspense>
-      <Suspense fallback={<Skeleton className="h-32" />}>
-        <DocsSources orgId={orgId} projectId={projectId} />
-      </Suspense>
-      <Suspense fallback={<Skeleton className="h-32" />}>
-        <DocsCategories orgId={orgId} projectId={projectId} />
-      </Suspense>
-      <Suspense fallback={<Skeleton className="h-40" />}>
-        <DocsCoverage orgId={orgId} projectId={projectId} />
-      </Suspense>
-      <div className="flex flex-wrap items-center gap-2">
-        <QuerySearchBar
-          param="q"
-          placeholder="Search features and systems"
-          ariaLabel="Search software"
-          className="min-w-0 flex-1 sm:max-w-xs"
+        <ResourceToolbar
+          title="Maintain"
+          description="Docs health at maintainer density: coverage, proposed names, stale bindings, and the software map behind the reader."
+          search={
+            <UrlSearchControl
+              basePath={maintainBase}
+              initialValue={query.q ?? ''}
+              placeholder="Search software"
+            />
+          }
+          controls={
+            <UrlFilterMenu
+              basePath={maintainBase}
+              fields={maintainFields}
+              values={{ review_state: query.review_state ?? '' }}
+            />
+          }
+          filters={
+            chips.length > 0 ? (
+              <ActiveFilterChips chips={chips} clearHref={clearHref} />
+            ) : undefined
+          }
         />
-        <FilterSelect
-          paramKey="review_state"
-          defaultValue=""
-          value={query.review_state ?? ''}
-          ariaLabel="Review state"
-          options={[
-            {
-              value: '',
-              label: 'All concepts',
-              href: buildFilterHref(
-                `${base}/maintain`,
-                query,
-                'review_state',
-                '',
-                ''
-              ),
-            },
-            {
-              value: 'proposed',
-              label: 'Proposed',
-              href: buildFilterHref(
-                `${base}/maintain`,
-                query,
-                'review_state',
-                'proposed',
-                ''
-              ),
-            },
-            {
-              value: 'accepted',
-              label: 'Accepted',
-              href: buildFilterHref(
-                `${base}/maintain`,
-                query,
-                'review_state',
-                'accepted',
-                ''
-              ),
-            },
-          ]}
-        />
+        <Suspense fallback={<Skeleton className="h-48" />}>
+          <DocsBulkData
+            orgId={orgId}
+            projectId={projectId}
+            userId={userId}
+            base={base}
+            canMaintain={canMaintain}
+            initialShowArchived={includeArchived}
+          />
+        </Suspense>
+        <Suspense fallback={<Skeleton className="h-28" />}>
+          <SoftwareOverview orgId={orgId} projectId={projectId} />
+        </Suspense>
+        <Suspense fallback={<Skeleton className="h-32" />}>
+          <DocsSources orgId={orgId} projectId={projectId} />
+        </Suspense>
+        <Suspense fallback={<Skeleton className="h-32" />}>
+          <DocsCategories orgId={orgId} projectId={projectId} />
+        </Suspense>
+        <Suspense fallback={<Skeleton className="h-40" />}>
+          <DocsCoverage orgId={orgId} projectId={projectId} />
+        </Suspense>
+        <Suspense fallback={<Skeleton className="h-64" />}>
+          <SoftwareList orgId={orgId} projectId={projectId} query={query} />
+        </Suspense>
       </div>
-      <Suspense fallback={<Skeleton className="h-64" />}>
-        <SoftwareList orgId={orgId} projectId={projectId} query={query} />
-      </Suspense>
-    </div>
+    </Page>
   )
 }
 
@@ -289,7 +286,7 @@ async function DocsCoverage({
                         >
                           {entry.entityName}
                         </Link>
-                        <StatusDot tone="neutral">{entry.state}</StatusDot>
+                        <Badge tone="neutral">{entry.state}</Badge>
                       </li>
                     ))}
                   </ul>
@@ -513,7 +510,7 @@ async function SoftwareList({
                     {entity.kind}
                   </span>
                   {entity.reviewState === 'proposed' ? (
-                    <StatusChip tone="warning">Proposed</StatusChip>
+                    <Badge tone="warning">Proposed</Badge>
                   ) : null}
                 </div>
               </li>

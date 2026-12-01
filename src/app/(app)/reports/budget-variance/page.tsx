@@ -12,11 +12,23 @@ import {
   requireProjectsContext,
 } from '@/lib/auth/require-projects-context'
 import { resolvePeriod } from '@/lib/period'
-import { ProjectsTableSkeleton } from '@/design-system/data/projects-table'
-import { ProjectsPageHeader } from '@/design-system/layout/projects-page-header'
-import { Card } from '@/design-system/data/card'
+import {
+  DataTableSkeleton,
+  type DataTableSkeletonColumn,
+} from '@/design-system/data/data-table-skeleton'
+import { ResourceToolbar } from '@/design-system/data/resource-toolbar'
+import { Page } from '@/design-system/layout/page'
 
 export const metadata: Metadata = { title: 'Budget variance' }
+
+const BUDGET_SKELETON_COLUMNS: DataTableSkeletonColumn[] = [
+  { label: 'Project' },
+  { label: 'Budget' },
+  { label: 'Actual' },
+  { label: 'Variance' },
+  { label: 'Hours' },
+  { label: 'Status', cell: 'badge' },
+]
 
 type Props = {
   searchParams: Promise<{ from?: string; to?: string }>
@@ -36,11 +48,11 @@ export default async function BudgetVarianceReportPage({
   const period = resolvePeriod(await searchParams)
 
   return (
-    <div className="projects-page">
-      <ProjectsPageHeader
+    <Page>
+      <ResourceToolbar
         title="Budget variance"
         description="Budgeted versus actual cost and hours in the selected period."
-        actions={
+        controls={
           <CsvExportLink
             href={csvExportHref('budget-variance', { period })}
             download="budget-variance-report.csv"
@@ -57,15 +69,11 @@ export default async function BudgetVarianceReportPage({
         <ReportLinks current="budget-variance" period={period} />
 
         <Suspense
-          fallback={
-            <Card className="gap-0 py-0">
-              <ProjectsTableSkeleton rows={5} columns={6} />
-            </Card>
-          }
+          fallback={<DataTableSkeleton columns={BUDGET_SKELETON_COLUMNS} />}
         >
           <BudgetVarianceData orgId={orgId} userId={userId} period={period} />
         </Suspense>
       </div>
-    </div>
+    </Page>
   )
 }

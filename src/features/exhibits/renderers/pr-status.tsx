@@ -3,7 +3,7 @@
 import { prStatusSchema } from '@876/projects/exhibits'
 import type { CodePullRequest } from '@876/projects/code'
 import { useEffect, useState } from 'react'
-import { StatusDot, StatusChip } from '@/design-system/data/status-dot'
+import { Badge } from '@/design-system/primitives/badge'
 import { codeClient } from '@/lib/client/code'
 import { useExhibitPlan } from '../plan-context.js'
 
@@ -114,7 +114,13 @@ export default function PrStatusExhibit({ data }: { data: unknown }) {
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2">
-          <StatusDot tone={prStateTone(pr.state)} label={pr.state} />
+          <span
+            data-tone={prStateTone(pr.state)}
+            role="img"
+            aria-label={pr.state}
+            title={pr.state}
+            className="size-1.5 shrink-0 rounded-full bg-(--tone)"
+          />
           <a
             href={prUrl}
             className="text-fg text-body focus-visible:outline-info font-medium hover:underline focus-visible:outline-2"
@@ -127,9 +133,9 @@ export default function PrStatusExhibit({ data }: { data: unknown }) {
             </span>
           ) : null}
         </div>
-        <StatusChip tone={prStateTone(pr.state)}>
+        <Badge tone={prStateTone(pr.state)}>
           <span className="capitalize">{pr.state}</span>
-        </StatusChip>
+        </Badge>
       </div>
 
       <div className="border-line text-caption grid grid-cols-1 gap-2 border-t pt-2 sm:grid-cols-2">
@@ -139,14 +145,14 @@ export default function PrStatusExhibit({ data }: { data: unknown }) {
         </div>
         <div>
           <span className="text-fg-muted text-caption block">Check Rollup</span>
-          <StatusDot tone={checkStateTone(checks.state)}>
+          <Badge variant="dot" tone={checkStateTone(checks.state)}>
             <span>
               {checks.state}
               {checks.total > 0
                 ? ` (${checks.failed} failed, ${checks.pending} pending, ${checks.total} total)`
                 : ''}
             </span>
-          </StatusDot>
+          </Badge>
         </div>
       </div>
 

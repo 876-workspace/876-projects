@@ -6,7 +6,8 @@ import { useState } from 'react'
 
 import type { ClientResult } from '@/types/client'
 import { timeClient } from '@/lib/client/time'
-import { StatusDot, type StatusTone } from '@/design-system/data/status-dot'
+import { Badge } from '@/design-system/primitives/badge'
+import type { StatusTone } from '@/features/projects/status-tones'
 
 import { toApprovalStatus } from './time-entry-rows.js'
 import type { TimesheetSummaryEntry } from './time-summary-rows.js'
@@ -113,9 +114,9 @@ export function TimesheetCard({
               </p>
             </div>
             <span className="flex items-center gap-2">
-              <StatusDot tone={statusTone(status)}>
+              <Badge variant="dot" tone={statusTone(status)}>
                 <span className="capitalize">{status}</span>
-              </StatusDot>
+              </Badge>
               {locked ? (
                 <span className="text-fg-muted text-caption">Locked</span>
               ) : null}

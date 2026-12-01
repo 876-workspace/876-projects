@@ -1,7 +1,12 @@
 import type { Metadata } from 'next'
-import Link from 'next/link'
 import { Suspense } from 'react'
 
+import { buildActiveFilterChips } from '@/components/patterns/filter-chips'
+import {
+  ActiveFilterChips,
+  UrlFilterMenu,
+  type UrlFilterField,
+} from '@/components/patterns/list-filter-menu'
 import { CsvExportLink } from '@/features/reports/components/csv-export-link'
 import { ReportLinks } from '@/features/reports/components/report-links'
 import { ReportPeriodNav } from '@/features/reports/components/report-period-nav'
@@ -10,7 +15,6 @@ import {
   csvExportHref,
   parseReportGroup,
   reportGroupLabel,
-  reportHref,
 } from '@/features/reports/report-query'
 import {
   requireAppAccess,
@@ -18,18 +22,25 @@ import {
 } from '@/lib/auth/require-projects-context'
 import { resolvePeriod } from '@/lib/period'
 import { REPORT_GROUPS } from '@/types/reporting'
-import { ProjectsTableSkeleton } from '@/design-system/data/projects-table'
-import { ProjectsPageHeader } from '@/design-system/layout/projects-page-header'
-import { Card } from '@/design-system/data/card'
+import {
+  DataTableSkeleton,
+  type DataTableSkeletonColumn,
+} from '@/design-system/data/data-table-skeleton'
+import { ResourceToolbar } from '@/design-system/data/resource-toolbar'
+import { Page } from '@/design-system/layout/page'
 
 export const metadata: Metadata = { title: 'Time report' }
+
+const TIME_REPORT_SKELETON_COLUMNS: DataTableSkeletonColumn[] = [
+  { label: 'Group' },
+  { label: 'Billable' },
+  { label: 'Non-billable' },
+  { label: 'Total' },
+]
 
 type Props = {
   searchParams: Promise<{ from?: string; to?: string; groupBy?: string }>
 }
-
-const GROUP_LINK_CLASS =
-  'focus-visible:outline-info rounded-sm text-small font-medium underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2'
 
 export default async function TimeReportPage({ searchParams }: Props) {
   await requireAppAccess({
@@ -41,16 +52,47 @@ export default async function TimeReportPage({ searchParams }: Props) {
   const period = resolvePeriod(query)
   const groupBy = parseReportGroup(query.groupBy)
 
+  const filterFields: UrlFilterField[] = [
+    {
+      kind: 'select',
+      paramKey: 'groupBy',
+      label: 'Group by',
+      defaultValue: REPORT_GROUPS[0],
+      options: REPORT_GROUPS.map((group) => ({
+        value: group,
+        label: reportGroupLabel(group),
+      })),
+    },
+  ]
+  const { chips, clearHref } = buildActiveFilterChips(
+    '/reports/time',
+    query,
+    filterFields,
+    { groupBy }
+  )
+
   return (
-    <div className="projects-page">
-      <ProjectsPageHeader
+    <Page>
+      <ResourceToolbar
         title="Time report"
         description="Billable and non-billable time in the selected period."
-        actions={
-          <CsvExportLink
-            href={csvExportHref('time', { period, groupBy })}
-            download="time-report.csv"
-          />
+        controls={
+          <>
+            <UrlFilterMenu
+              basePath="/reports/time"
+              fields={filterFields}
+              values={{ groupBy }}
+            />
+            <CsvExportLink
+              href={csvExportHref('time', { period, groupBy })}
+              download="time-report.csv"
+            />
+          </>
+        }
+        filters={
+          chips.length > 0 ? (
+            <ActiveFilterChips chips={chips} clearHref={clearHref} />
+          ) : undefined
         }
       />
 
@@ -62,37 +104,9 @@ export default async function TimeReportPage({ searchParams }: Props) {
         />
         <ReportLinks current="time" period={period} />
 
-        <nav
-          aria-label="Group time by"
-          className="flex flex-wrap items-center gap-x-4 gap-y-1"
-        >
-          <span className="text-fg-muted text-small">Group by</span>
-          {REPORT_GROUPS.map((group) =>
-            group === groupBy ? (
-              <span
-                key={group}
-                aria-current="true"
-                className="text-fg text-small font-medium"
-              >
-                {reportGroupLabel(group)}
-              </span>
-            ) : (
-              <Link
-                key={group}
-                href={reportHref('/reports/time', period, group)}
-                className={GROUP_LINK_CLASS}
-              >
-                {reportGroupLabel(group)}
-              </Link>
-            )
-          )}
-        </nav>
-
         <Suspense
           fallback={
-            <Card className="gap-0 py-0">
-              <ProjectsTableSkeleton rows={5} columns={4} />
-            </Card>
+            <DataTableSkeleton columns={TIME_REPORT_SKELETON_COLUMNS} />
           }
         >
           <TimeReportData
@@ -103,6 +117,6 @@ export default async function TimeReportPage({ searchParams }: Props) {
           />
         </Suspense>
       </div>
-    </div>
+    </Page>
   )
 }

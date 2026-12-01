@@ -8,7 +8,6 @@ import type {
   WorkflowState,
 } from '@876/projects/contracts'
 import type { ClientAppError } from '@876/projects/shared/core/client/index'
-import { ProjectsTableCard } from '@/design-system/data/projects-table-card'
 import { useRouter } from 'next/navigation'
 import { useState, type FormEvent } from 'react'
 
@@ -22,6 +21,7 @@ import { Callout } from '@/design-system/data/callout'
 import {
   Card,
   CardContent,
+  CardFooter,
   CardHeader,
   CardTitle,
 } from '@/design-system/data/card'
@@ -357,50 +357,57 @@ export function WorkStructureSettings(props: Props) {
           </CardContent>
         </Card>
       </form>
-      <ProjectsTableCard
-        title={title}
-        footer={`${props.items.length} ${title.toLowerCase()} in this view`}
-      >
-        <div className="divide-line divide-y">
-          {props.items.length === 0 ? (
-            <p className="text-fg-muted text-small py-12 text-center">
-              No {title.toLowerCase()} yet.
-            </p>
-          ) : (
-            props.items.map((item) => (
-              <div
-                key={item.id}
-                className="flex items-center justify-between gap-4 py-3"
-              >
-                <div>
-                  <p className="text-fg text-small font-medium">
-                    {'label' in item ? item.label : item.name}
-                  </p>
-                  <p className="text-fg-muted text-xs">{item.key}</p>
-                  {'fieldType' in item ? (
-                    <p className="text-fg-muted text-xs">{item.fieldType}</p>
-                  ) : null}
-                  {'category' in item ? (
-                    <p className="text-fg-muted text-xs">{item.category}</p>
-                  ) : null}
-                  {'status' in item ? (
-                    <p className="text-fg-muted text-xs">{item.status}</p>
-                  ) : null}
-                </div>
-                <Button
-                  type="button"
-                  variant="secondary"
-                  size="sm"
-                  disabled={pending || ('isDefault' in item && item.isDefault)}
-                  onClick={() => remove(item.id)}
+      <Card>
+        <CardHeader>
+          <CardTitle>{title}</CardTitle>
+        </CardHeader>
+        <CardContent>
+          <div className="divide-line divide-y">
+            {props.items.length === 0 ? (
+              <p className="text-fg-muted text-small py-12 text-center">
+                No {title.toLowerCase()} yet.
+              </p>
+            ) : (
+              props.items.map((item) => (
+                <div
+                  key={item.id}
+                  className="flex items-center justify-between gap-4 py-3"
                 >
-                  Remove
-                </Button>
-              </div>
-            ))
-          )}
-        </div>
-      </ProjectsTableCard>
+                  <div>
+                    <p className="text-fg text-small font-medium">
+                      {'label' in item ? item.label : item.name}
+                    </p>
+                    <p className="text-fg-muted text-xs">{item.key}</p>
+                    {'fieldType' in item ? (
+                      <p className="text-fg-muted text-xs">{item.fieldType}</p>
+                    ) : null}
+                    {'category' in item ? (
+                      <p className="text-fg-muted text-xs">{item.category}</p>
+                    ) : null}
+                    {'status' in item ? (
+                      <p className="text-fg-muted text-xs">{item.status}</p>
+                    ) : null}
+                  </div>
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    size="sm"
+                    disabled={
+                      pending || ('isDefault' in item && item.isDefault)
+                    }
+                    onClick={() => remove(item.id)}
+                  >
+                    Remove
+                  </Button>
+                </div>
+              ))
+            )}
+          </div>
+        </CardContent>
+        <CardFooter className="text-fg-muted text-caption">
+          {`${props.items.length} ${title.toLowerCase()} in this view`}
+        </CardFooter>
+      </Card>
     </div>
   )
 }

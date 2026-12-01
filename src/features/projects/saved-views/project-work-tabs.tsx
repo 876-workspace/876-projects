@@ -1,26 +1,25 @@
 'use client'
 
 import { useState } from 'react'
-import Link from 'next/link'
-import { useRouter, useSearchParams } from 'next/navigation'
+import { useRouter } from 'next/navigation'
 import type { SavedView } from '@876/projects/contracts'
 import { createIssueFilter, type IssueFilter } from '@876/projects/contracts'
+import { CheckCircleIcon } from '@/components/ui/icons'
 import {
-  MoreHorizontalIcon,
-  Plus,
-  CheckCircleIcon,
-  Globe,
-  Lock,
-} from '@/components/ui/icons'
+  ActiveFilterChips,
+  FilterField,
+  ListFilterMenu,
+  type ActiveFilterChip,
+} from '@/components/patterns/list-filter-menu'
+import { ResourceToolbar } from '@/design-system/data/resource-toolbar'
+import {
+  ViewHeading,
+  type ViewHeadingSection,
+} from '@/design-system/data/view-heading'
 import { Input } from '@/design-system/forms/input'
+import { NativeSelect } from '@/design-system/forms/native-select'
+import type { DropdownAction } from '@/design-system/layout/floating-actions'
 import { Button } from '@/design-system/primitives/button'
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuPortal,
-  DropdownMenuTrigger,
-} from '@/design-system/overlays/dropdown-menu'
 
 export type ParticipatingTeam = {
   teamId: string
@@ -29,6 +28,7 @@ export type ParticipatingTeam = {
 }
 
 export type ProjectWorkTabsProps = {
+  title?: string
   projectId: string
   currentView: string
   savedViews: SavedView[]
@@ -36,6 +36,7 @@ export type ProjectWorkTabsProps = {
   selectedTeamId?: string
   currentFilters?: IssueFilter
   canEdit: boolean
+  newIssueHref?: string
 }
 
 const SYSTEM_VIEWS = [
@@ -47,6 +48,7 @@ const SYSTEM_VIEWS = [
 ] as const
 
 export function ProjectWorkTabs({
+  title = 'Issues',
   projectId,
   currentView,
   savedViews,
@@ -54,9 +56,9 @@ export function ProjectWorkTabs({
   selectedTeamId,
   currentFilters,
   canEdit,
+  newIssueHref,
 }: ProjectWorkTabsProps) {
   const router = useRouter()
-  const searchParams = useSearchParams()
 
   const [isCreating, setIsCreating] = useState(false)
   const [newViewName, setNewViewName] = useState('')
@@ -68,6 +70,8 @@ export function ProjectWorkTabs({
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
+  const basePath = `/projects/${encodeURIComponent(projectId)}/issues`
+
   function buildHref(viewId: string, teamId?: string) {
     const params = new URLSearchParams()
     if (viewId && viewId !== 'all') {
@@ -78,7 +82,7 @@ export function ProjectWorkTabs({
       params.set('team', team)
     }
     const qs = params.toString()
-    return `/projects/${encodeURIComponent(projectId)}/issues${qs ? `?${qs}` : ''}`
+    return `${basePath}${qs ? `?${qs}` : ''}`
   }
 
   async function handleCreate(e: React.FormEvent) {
@@ -200,168 +204,188 @@ export function ProjectWorkTabs({
     }
   }
 
-  return (
-    <div className="flex flex-col gap-3">
-      {/* SavedView / System view tab rail */}
-      <div className="border-line flex flex-wrap items-center justify-between gap-2 border-b pb-1">
-        <nav
-          aria-label="Work views"
-          className="flex flex-wrap items-center gap-1"
-        >
-          {SYSTEM_VIEWS.map((tab) => {
-            const isActive = currentView === tab.id
-            return (
-              <Link
-                key={tab.id}
-                href={buildHref(tab.id)}
-                aria-current={isActive ? 'page' : undefined}
-                className={`inline-flex min-h-[44px] items-center rounded-sm px-3.5 py-2 text-sm font-medium transition-colors ${
-                  isActive
-                    ? 'bg-raised text-fg border-info border-b-2 font-semibold shadow-xs'
-                    : 'text-fg-muted hover:text-fg hover:bg-filled'
-                }`}
-              >
-                {tab.label}
-              </Link>
-            )
-          })}
+  const sections: ViewHeadingSection[] = [
+    {
+      label: 'DEFAULT VIEWS',
+      views: SYSTEM_VIEWS.map((tab) => ({
+        value: tab.id,
+        label: tab.label,
+        href: buildHref(tab.id),
+      })),
+    },
+    ...(savedViews.length > 0
+      ? [
+          {
+            label: 'SAVED VIEWS',
+            views: savedViews.map((view) => ({
+              value: view.id,
+              label: view.name,
+              href: buildHref(view.id),
+            })),
+          },
+        ]
+      : []),
+  ]
 
-          {savedViews.map((view, index) => {
-            const isActive = currentView === view.id
-            const isEditing = editingViewId === view.id
+  const activeSavedIndex = savedViews.findIndex((v) => v.id === currentView)
+  const activeSavedView =
+    activeSavedIndex >= 0 ? savedViews[activeSavedIndex] : undefined
 
-            if (isEditing) {
-              return (
-                <div
-                  key={view.id}
-                  className="inline-flex min-h-[44px] items-center gap-1.5 px-2"
-                >
-                  <Input
-                    value={renamedTitle}
-                    onChange={(e) => setRenamedTitle(e.target.value)}
-                    className="h-8 w-36 text-xs"
-                    autoFocus
-                  />
-                  <Button
-                    size="sm"
-                    onClick={() => handleRename(view.id)}
-                    disabled={busy}
-                    aria-label="Confirm rename"
-                  >
-                    <CheckCircleIcon className="size-3.5" />
-                  </Button>
-                  <Button
-                    size="sm"
-                    variant="ghost"
-                    onClick={() => setEditingViewId(null)}
-                  >
-                    Cancel
-                  </Button>
-                </div>
-              )
+  const dropdownActions: DropdownAction[] = []
+  if (canEdit) {
+    dropdownActions.push({
+      label: 'Save view',
+      onClick: () => {
+        setIsCreating(true)
+        setNewViewName('')
+      },
+    })
+  }
+  if (activeSavedView) {
+    dropdownActions.push({
+      label: 'Rename view',
+      separator: dropdownActions.length > 0,
+      onClick: () => {
+        setRenamedTitle(activeSavedView.name)
+        setEditingViewId(activeSavedView.id)
+      },
+    })
+    if (activeSavedIndex > 0) {
+      dropdownActions.push({
+        label: 'Move left',
+        onClick: () => handleReorder(activeSavedView.id, activeSavedIndex - 1),
+      })
+    }
+    if (activeSavedIndex < savedViews.length - 1) {
+      dropdownActions.push({
+        label: 'Move right',
+        onClick: () => handleReorder(activeSavedView.id, activeSavedIndex + 1),
+      })
+    }
+    dropdownActions.push({
+      label:
+        activeSavedView.visibility === 'shared'
+          ? 'Make personal'
+          : 'Share with team',
+      onClick: () => handleToggleVisibility(activeSavedView),
+    })
+    dropdownActions.push({
+      label: 'Delete view',
+      icon: 'delete',
+      destructive: true,
+      separator: true,
+      onClick: () => handleDelete(activeSavedView.id),
+    })
+  }
+
+  const selectedTeam = selectedTeamId
+    ? participatingTeams.find((team) => team.teamId === selectedTeamId)
+    : undefined
+
+  const chips: ActiveFilterChip[] = selectedTeam
+    ? [
+        {
+          id: 'team',
+          field: 'Team',
+          value: `${selectedTeam.name} (${selectedTeam.key})`,
+          onRemove: () => router.push(buildHref(currentView, '')),
+          removeLabel: 'Remove team filter',
+        },
+      ]
+    : []
+
+  const filterControl =
+    participatingTeams.length > 0 ? (
+      <ListFilterMenu
+        label="Filter"
+        activeCount={chips.length}
+        onClear={
+          chips.length > 0
+            ? () => router.push(buildHref(currentView, ''))
+            : undefined
+        }
+      >
+        <FilterField label="Team" htmlFor="project-issues-team-filter">
+          <NativeSelect
+            id="project-issues-team-filter"
+            aria-label="Team"
+            value={selectedTeamId ?? ''}
+            onChange={(e) =>
+              router.push(buildHref(currentView, e.target.value))
             }
+            className="w-full"
+          >
+            <option value="">All teams</option>
+            {participatingTeams.map((team) => (
+              <option key={team.teamId} value={team.teamId}>
+                {team.name} ({team.key})
+              </option>
+            ))}
+          </NativeSelect>
+        </FilterField>
+      </ListFilterMenu>
+    ) : undefined
 
-            return (
-              <div
-                key={view.id}
-                className={`inline-flex min-h-[44px] items-center gap-1 rounded-sm px-3 py-1 text-sm font-medium transition-colors ${
-                  isActive
-                    ? 'bg-raised text-fg border-info border-b-2 font-semibold shadow-xs'
-                    : 'text-fg-muted hover:text-fg hover:bg-filled'
-                }`}
-              >
-                <Link
-                  href={buildHref(view.id)}
-                  aria-current={isActive ? 'page' : undefined}
-                  className="inline-flex items-center gap-1.5"
-                >
-                  {view.visibility === 'shared' ? (
-                    <Globe
-                      className="text-fg-muted size-3"
-                      aria-label="Shared view"
-                    />
-                  ) : (
-                    <Lock
-                      className="text-fg-muted size-3"
-                      aria-label="Personal view"
-                    />
-                  )}
-                  <span>{view.name}</span>
-                </Link>
+  return (
+    <>
+      <ResourceToolbar
+        titleView={
+          <ViewHeading
+            label={title}
+            paramKey="view"
+            basePath={basePath}
+            defaultValue="all"
+            value={currentView}
+            sections={sections}
+          />
+        }
+        controls={filterControl}
+        primaryLabel={newIssueHref ? 'New issue' : undefined}
+        primaryHref={newIssueHref}
+        dropdownActions={dropdownActions}
+        filters={
+          chips.length > 0 ? (
+            <ActiveFilterChips
+              chips={chips}
+              onClearAll={() => router.push(buildHref(currentView, ''))}
+            />
+          ) : undefined
+        }
+      />
 
-                <DropdownMenu modal={false}>
-                  <DropdownMenuTrigger
-                    aria-label={`Actions for view ${view.name}`}
-                    className="focus-visible:outline-info text-fg-muted hover:text-fg inline-flex size-11 items-center justify-center rounded-sm focus-visible:outline-2"
-                  >
-                    <MoreHorizontalIcon className="size-4" />
-                  </DropdownMenuTrigger>
-                  <DropdownMenuPortal>
-                    <DropdownMenuContent align="end">
-                      <DropdownMenuItem
-                        onClick={() => {
-                          setRenamedTitle(view.name)
-                          setEditingViewId(view.id)
-                        }}
-                      >
-                        Rename
-                      </DropdownMenuItem>
-                      {index > 0 && (
-                        <DropdownMenuItem
-                          onClick={() => handleReorder(view.id, index - 1)}
-                        >
-                          Move left
-                        </DropdownMenuItem>
-                      )}
-                      {index < savedViews.length - 1 && (
-                        <DropdownMenuItem
-                          onClick={() => handleReorder(view.id, index + 1)}
-                        >
-                          Move right
-                        </DropdownMenuItem>
-                      )}
-                      <DropdownMenuItem
-                        onClick={() => handleToggleVisibility(view)}
-                      >
-                        {view.visibility === 'shared'
-                          ? 'Make personal'
-                          : 'Share with team'}
-                      </DropdownMenuItem>
-                      <DropdownMenuItem
-                        className="text-danger focus:text-danger"
-                        onClick={() => handleDelete(view.id)}
-                      >
-                        Delete view
-                      </DropdownMenuItem>
-                    </DropdownMenuContent>
-                  </DropdownMenuPortal>
-                </DropdownMenu>
-              </div>
-            )
-          })}
-        </nav>
-
-        {canEdit && !isCreating && (
+      {editingViewId ? (
+        <div className="border-line bg-card mb-4 flex flex-wrap items-center gap-2 rounded-xl border p-3">
+          <Input
+            aria-label="Rename saved view"
+            value={renamedTitle}
+            onChange={(e) => setRenamedTitle(e.target.value)}
+            className="w-56"
+            autoFocus
+          />
+          <Button
+            size="sm"
+            onClick={() => handleRename(editingViewId)}
+            disabled={busy || !renamedTitle.trim()}
+            aria-label="Confirm rename"
+          >
+            <CheckCircleIcon className="size-3.5" />
+            Save
+          </Button>
           <Button
             size="sm"
             variant="ghost"
-            onClick={() => {
-              setIsCreating(true)
-              setNewViewName('')
-            }}
-            className="min-h-[44px]"
+            onClick={() => setEditingViewId(null)}
           >
-            <Plus className="size-3.5" />
-            Save view
+            Cancel
           </Button>
-        )}
-      </div>
+          {error ? <span className="text-bad-fg text-xs">{error}</span> : null}
+        </div>
+      ) : null}
 
-      {/* Inline Create SavedView panel */}
-      {isCreating && (
+      {isCreating ? (
         <form
           onSubmit={handleCreate}
-          className="border-line bg-raised flex flex-wrap items-center gap-3 rounded-md border p-3"
+          className="border-line bg-card mb-4 flex flex-wrap items-end gap-3 rounded-xl border p-4"
         >
           <div className="flex flex-col gap-1">
             <label htmlFor="view-name" className="text-caption text-fg-muted">
@@ -372,7 +396,7 @@ export function ProjectWorkTabs({
               placeholder="e.g. High priority bugs"
               value={newViewName}
               onChange={(e) => setNewViewName(e.target.value)}
-              className="h-9 w-52"
+              className="w-52"
               autoFocus
             />
           </div>
@@ -380,19 +404,18 @@ export function ProjectWorkTabs({
             <label htmlFor="view-vis" className="text-caption text-fg-muted">
               Visibility
             </label>
-            <select
+            <NativeSelect
               id="view-vis"
               value={newViewVisibility}
               onChange={(e) =>
                 setNewViewVisibility(e.target.value as 'personal' | 'shared')
               }
-              className="border-line bg-raised text-fg h-9 rounded-sm border px-2 text-sm"
             >
               <option value="personal">Personal (only me)</option>
               <option value="shared">Shared (entire team)</option>
-            </select>
+            </NativeSelect>
           </div>
-          <div className="flex items-end gap-2 pt-5">
+          <div className="flex items-center gap-2">
             <Button
               type="submit"
               size="sm"
@@ -409,52 +432,9 @@ export function ProjectWorkTabs({
               Cancel
             </Button>
           </div>
-          {error && <span className="text-danger text-xs">{error}</span>}
+          {error ? <span className="text-bad-fg text-xs">{error}</span> : null}
         </form>
-      )}
-
-      {/* Participating Teams filter chips */}
-      {participatingTeams.length > 0 && (
-        <div className="flex flex-wrap items-center gap-2 pt-1">
-          <span className="text-caption text-fg-muted mr-1 font-medium">
-            Teams:
-          </span>
-          {participatingTeams.map((team) => {
-            const isSelected = selectedTeamId === team.teamId
-            return (
-              <button
-                key={team.teamId}
-                type="button"
-                onClick={() => {
-                  const nextTeam = isSelected ? undefined : team.teamId
-                  router.push(buildHref(currentView, nextTeam))
-                }}
-                data-active={isSelected}
-                className={`focus-visible:outline-info inline-flex min-h-[44px] items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-medium transition-colors focus-visible:outline-2 ${
-                  isSelected
-                    ? 'border-info bg-info/10 text-fg font-semibold'
-                    : 'border-line bg-raised text-fg-muted hover:border-line-hover hover:text-fg'
-                }`}
-              >
-                <span>{team.name}</span>
-                <span className="text-fg-muted text-[10px]">({team.key})</span>
-                {isSelected && (
-                  <span className="text-info ml-1 font-bold">×</span>
-                )}
-              </button>
-            )
-          })}
-          {selectedTeamId && (
-            <button
-              type="button"
-              onClick={() => router.push(buildHref(currentView, ''))}
-              className="text-caption text-info hover:underline"
-            >
-              Clear team filter
-            </button>
-          )}
-        </div>
-      )}
-    </div>
+      ) : null}
+    </>
   )
 }

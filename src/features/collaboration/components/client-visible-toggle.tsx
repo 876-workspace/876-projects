@@ -1,7 +1,7 @@
 'use client'
 
 import { useState } from 'react'
-import { StatusDot } from '@/design-system/data/status-dot'
+import { Badge } from '@/design-system/primitives/badge'
 import { DropdownMenuCheckboxItem } from '@/design-system/overlays/dropdown-menu'
 import { Button } from '@/design-system/primitives/button'
 
@@ -84,7 +84,11 @@ export function ClientVisibleToggle({
       data-slot="client-visible-toggle"
       className="inline-flex flex-wrap items-center gap-2"
     >
-      {visible ? <StatusDot tone="info">Client visible</StatusDot> : null}
+      {visible ? (
+        <Badge variant="dot" tone="info">
+          Client visible
+        </Badge>
+      ) : null}
       <Button
         type="button"
         variant="secondary"

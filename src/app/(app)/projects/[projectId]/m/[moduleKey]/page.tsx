@@ -11,14 +11,19 @@ import {
   requireAppAccess,
   requireProjectsContext,
 } from '@/lib/auth/require-projects-context'
-import { QuerySearchBar } from '@/components/patterns/query-search-bar'
+import { buildActiveFilterChips } from '@/components/patterns/filter-chips'
+import {
+  ActiveFilterChips,
+  UrlFilterMenu,
+  UrlSearchControl,
+  type UrlFilterField,
+} from '@/components/patterns/list-filter-menu'
 import { ProjectsRecordList } from '@/features/projects/components/record-list'
-import { ProjectsTableCard } from '@/design-system/data/projects-table-card'
-import { ProjectsPageHeader } from '@/design-system/layout/projects-page-header'
-import { buildFilterHref } from '@/components/patterns/filter-href'
 import { Callout } from '@/design-system/data/callout'
+import { Card, CardContent, CardFooter } from '@/design-system/data/card'
+import { ResourceToolbar } from '@/design-system/data/resource-toolbar'
+import { Page, PageBack } from '@/design-system/layout/page'
 import { buttonVariants } from '@/design-system/primitives/button'
-import { FilterSelect } from '@/components/patterns/filter-select'
 
 export async function generateMetadata({
   params,
@@ -54,7 +59,7 @@ export default async function ProjectModuleRecordsPage({
   if (loaded.status === 'not-found') notFound()
   if (loaded.status === 'error') {
     return (
-      <div className="projects-page">
+      <Page>
         <Callout
           tone="negative"
           role="alert"
@@ -62,7 +67,7 @@ export default async function ProjectModuleRecordsPage({
         >
           {loaded.error.message}
         </Callout>
-      </div>
+      </Page>
     )
   }
 
@@ -80,94 +85,95 @@ export default async function ProjectModuleRecordsPage({
 
   const base = `/m/${encodeURIComponent(bundle.module.key)}`
   const projectModuleBase = `/projects/${encodeURIComponent(decodedProjectId)}/m/${encodeURIComponent(bundle.module.key)}`
+  const filterFields: UrlFilterField[] = [
+    {
+      kind: 'select',
+      paramKey: 'status',
+      label: 'Status',
+      defaultValue: '',
+      options: [
+        { value: '', label: 'All statuses' },
+        ...bundle.statuses.map((status) => ({
+          value: status.key,
+          label: status.label,
+        })),
+      ],
+    },
+  ]
+  const { chips, clearHref } = buildActiveFilterChips(
+    projectModuleBase,
+    filters,
+    filterFields
+  )
+  const rows = records.data?.data ?? []
 
   return (
-    <div className="projects-page">
-      <p className="projects-eyebrow">
-        <Link
-          href={`/projects/${encodeURIComponent(decodedProjectId)}`}
-          className="hover:text-fg"
-        >
-          Project
-        </Link>
-      </p>
-      <ProjectsPageHeader
+    <Page>
+      <PageBack
+        href={`/projects/${encodeURIComponent(decodedProjectId)}`}
+        label="Project"
+      />
+      <ResourceToolbar
         title={bundle.module.pluralName}
-        actions={
+        search={
+          <UrlSearchControl
+            basePath={projectModuleBase}
+            initialValue={filters.q ?? ''}
+            placeholder="Search records"
+          />
+        }
+        controls={
           <>
+            <UrlFilterMenu
+              basePath={projectModuleBase}
+              fields={filterFields}
+              values={{ status: filters.status ?? '' }}
+            />
             <Link
               href={base}
-              className={buttonVariants({ variant: 'secondary' })}
+              className={buttonVariants({ variant: 'outline', size: 'sm' })}
             >
               All records
             </Link>
-            <Link href={`${base}/new`} className={buttonVariants()}>
-              New {bundle.module.singularName}
-            </Link>
           </>
         }
+        primaryLabel={`New ${bundle.module.singularName}`}
+        primaryHref={`${base}/new`}
+        filters={
+          chips.length > 0 ? (
+            <ActiveFilterChips chips={chips} clearHref={clearHref} />
+          ) : undefined
+        }
       />
-      <div className="flex flex-wrap items-center gap-2">
-        <QuerySearchBar
-          param="q"
-          placeholder="Search records"
-          ariaLabel="Search records"
-          className="min-w-0 flex-1 sm:max-w-xs"
-        />
-        <FilterSelect
-          paramKey="status"
-          defaultValue=""
-          value={filters.status ?? ''}
-          ariaLabel="Filter by status"
-          options={[
-            {
-              value: '',
-              label: 'All statuses',
-              href: buildFilterHref(
-                projectModuleBase,
-                filters,
-                'status',
-                '',
-                ''
-              ),
-            },
-            ...bundle.statuses.map((status) => ({
-              value: status.key,
-              label: status.label,
-              href: buildFilterHref(
-                projectModuleBase,
-                filters,
-                'status',
-                status.key,
-                ''
-              ),
-            })),
-          ]}
-        />
-      </div>
+
       {records.error ? (
-        <Callout
-          tone="negative"
-          role="alert"
-          label="Records could not be loaded"
-        >
-          {records.error.message}
-        </Callout>
+        <div className="mb-4">
+          <Callout
+            tone="negative"
+            role="alert"
+            label="Records could not be loaded"
+          >
+            {records.error.message}
+          </Callout>
+        </div>
       ) : null}
-      <ProjectsTableCard
-        ariaLabel={bundle.module.pluralName}
-        footer={`${(records.data?.data ?? []).length} ${(records.data?.data ?? []).length === 1 ? 'record' : 'records'} in this view`}
-      >
-        <ProjectsRecordList
-          records={(records.data?.data ?? []).map(toUiRecord)}
-          statuses={bundle.statuses}
-          columns={bundle.fields.map((field) => ({
-            fieldKey: field.key,
-            label: field.label,
-          }))}
-          hrefBase={base}
-        />
-      </ProjectsTableCard>
-    </div>
+
+      <Card aria-label={bundle.module.pluralName} className="py-2">
+        <CardContent className="px-0">
+          <ProjectsRecordList
+            records={rows.map(toUiRecord)}
+            statuses={bundle.statuses}
+            columns={bundle.fields.map((field) => ({
+              fieldKey: field.key,
+              label: field.label,
+            }))}
+            hrefBase={base}
+          />
+        </CardContent>
+        <CardFooter className="text-fg-muted text-caption pb-2">
+          {`${rows.length} ${rows.length === 1 ? 'record' : 'records'} in this view`}
+        </CardFooter>
+      </Card>
+    </Page>
   )
 }

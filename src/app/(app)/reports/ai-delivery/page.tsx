@@ -17,9 +17,10 @@ import {
   requireProjectsContext,
 } from '@/lib/auth/require-projects-context'
 import { resolvePeriod } from '@/lib/period'
-import { ProjectsPageHeader } from '@/design-system/layout/projects-page-header'
-import { Skeleton } from '@/design-system/data/skeleton'
 import { Callout } from '@/design-system/data/callout'
+import { ResourceToolbar } from '@/design-system/data/resource-toolbar'
+import { Skeleton } from '@/design-system/data/skeleton'
+import { Page } from '@/design-system/layout/page'
 
 export const metadata: Metadata = { title: 'AI runs analytics' }
 
@@ -38,19 +39,19 @@ function SectionSkeleton({ title }: { title: string }) {
 
 export default async function AiDeliveryPage({ searchParams }: Props) {
   await requireAppAccess({ module: 'delivery', permission: 'delivery.view' })
-  const { orgId, userId } = await requireProjectsContext()
+  const { orgId } = await requireProjectsContext()
   const query = await searchParams
   const project = aiDeliveryProjectSchema
     .optional()
     .safeParse(query.projectId || undefined)
   if (!project.success)
     return (
-      <div className="projects-page">
-        <ProjectsPageHeader title="AI runs" />
+      <Page>
+        <ResourceToolbar title="AI runs" />
         <Callout tone="negative" role="alert" label="Invalid project filter">
           Choose a valid project.
         </Callout>
-      </div>
+      </Page>
     )
   const period = {
     ...resolvePeriod(query),
@@ -58,11 +59,17 @@ export default async function AiDeliveryPage({ searchParams }: Props) {
   }
 
   return (
-    <div className="projects-page">
-      <ProjectsPageHeader
-        title="AI runs"
-        description={`Execution, orchestration, and ${'Result'.toLowerCase()} analytics for the selected period.`}
-      />
+    <Page>
+      <Suspense
+        fallback={
+          <ResourceToolbar
+            title="AI runs"
+            description="Execution, orchestration, and result analytics for the selected period."
+          />
+        }
+      >
+        <AiDeliveryFilters orgId={orgId} period={period} />
+      </Suspense>
 
       <div className="flex flex-col gap-5">
         <ReportPeriodNav
@@ -79,9 +86,6 @@ export default async function AiDeliveryPage({ searchParams }: Props) {
           period={period}
           projectId={period.projectId}
         />
-        <Suspense fallback={<Skeleton className="h-16" />}>
-          <AiDeliveryFilters orgId={orgId} period={period} />
-        </Suspense>
 
         <p className="text-fg-muted text-small">
           Executions and runs are counted by creation time; reports by
@@ -117,6 +121,6 @@ export default async function AiDeliveryPage({ searchParams }: Props) {
           )
         )}
       </div>
-    </div>
+    </Page>
   )
 }

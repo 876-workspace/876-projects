@@ -8,7 +8,11 @@ import {
 } from '@/lib/auth/require-projects-context'
 import { availableLayoutFields } from '@/lib/layout-available-fields'
 import { projects } from '@/lib/clients/projects'
-import { ProjectsPageHeader } from '@/design-system/layout/projects-page-header'
+import {
+  PageBack,
+  PageHeader,
+  PageTitle,
+} from '@/design-system/layout/page'
 import { Callout } from '@/design-system/data/callout'
 
 export const metadata = { title: 'New layout' }
@@ -54,12 +58,15 @@ export default async function NewLayoutPage() {
 
   return (
     <div className="flex min-w-0 flex-col gap-4">
-      <p className="projects-eyebrow">
+      <PageBack href="/settings/layouts" label="Layouts" />
+      <p className="text-fg-muted text-caption font-medium max-md:hidden">
         <Link href="/settings/layouts" className="hover:text-fg">
           Layouts
         </Link>
       </p>
-      <ProjectsPageHeader title="New layout" />
+      <PageHeader>
+        <PageTitle>New layout</PageTitle>
+      </PageHeader>
       {loadError ? (
         <Callout
           tone="negative"

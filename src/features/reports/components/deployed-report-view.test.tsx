@@ -116,6 +116,7 @@ describe('DeployedReportView', () => {
     fireEvent.click(screen.getByRole('tab', { name: 'Shipped' }))
     expect(screen.getByRole('button', { name: 'Export' })).toBeInTheDocument()
 
+    fireEvent.click(screen.getByRole('button', { name: 'Filter' }))
     fireEvent.change(screen.getByLabelText('Edition'), {
       target: { value: 'community' },
     })

@@ -4,7 +4,11 @@ import {
   requireProjectsContext,
 } from '@/lib/auth/require-projects-context'
 import { projects } from '@/lib/clients/projects'
-import { ProjectsPageHeader } from '@/design-system/layout/projects-page-header'
+import {
+  PageDescription,
+  PageHeader,
+  PageTitle,
+} from '@/design-system/layout/page'
 import { PreferenceForm } from '@/features/preferences/preference-form'
 import { Callout } from '@/design-system/data/callout'
 
@@ -24,10 +28,12 @@ export default async function PersonalAgentsSettingsPage({
 
   return (
     <div className="flex min-w-0 flex-col gap-4">
-      <ProjectsPageHeader
-        title="Your agent settings"
-        description="Personal choices within what your organization allows."
-      />
+      <PageHeader>
+        <PageTitle>Your agent settings</PageTitle>
+        <PageDescription>
+          Personal choices within what your organization allows.
+        </PageDescription>
+      </PageHeader>
       {error ? (
         <Callout
           tone="negative"

@@ -10,7 +10,7 @@ import { RefreshCw } from '@/components/ui/icons'
 import { formatDate } from '@/features/projects/format-date'
 import { cyclesClient } from '@/lib/client/cycles'
 import { IconTile } from '@/design-system/primitives/icon-tile'
-import { StatusChip } from '@/design-system/data/status-dot'
+import { Badge } from '@/design-system/primitives/badge'
 import { Button } from '@/design-system/primitives/button'
 import { Card, CardContent } from '@/design-system/data/card'
 
@@ -57,7 +57,7 @@ export function CycleHeader({
         }
         title={cycle.name}
         status={
-          <StatusChip
+          <Badge
             tone={
               cycle.status === 'completed'
                 ? 'positive'
@@ -67,7 +67,7 @@ export function CycleHeader({
             }
           >
             <span className="capitalize">{cycle.status}</span>
-          </StatusChip>
+          </Badge>
         }
         description={cycle.focus ?? undefined}
         facts={[

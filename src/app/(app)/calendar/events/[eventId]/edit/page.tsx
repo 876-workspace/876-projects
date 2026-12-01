@@ -6,7 +6,12 @@ import {
   requireAppAccess,
   requireProjectsContext,
 } from '@/lib/auth/require-projects-context'
-import { ProjectsPageHeader } from '@/design-system/layout/projects-page-header'
+import {
+  Page,
+  PageBack,
+  PageHeader,
+  PageTitle,
+} from '@/design-system/layout/page'
 import { Skeleton } from '@/design-system/data/skeleton'
 
 export const metadata: Metadata = { title: 'Edit event' }
@@ -18,12 +23,18 @@ export default async function EditEventPage({ params }: Props) {
   const { orgId } = await requireProjectsContext()
 
   return (
-    <div className="projects-page">
-      <ProjectsPageHeader eyebrow="Calendar" title="Edit event" />
+    <Page>
+      <PageBack href="/calendar" label="Calendar" />
+      <PageHeader>
+        <p className="text-fg-muted text-caption font-medium max-md:hidden">
+          Calendar
+        </p>
+        <PageTitle>Edit event</PageTitle>
+      </PageHeader>
       <Suspense fallback={<Skeleton className="h-96 w-full" />}>
         <EditEventDataFromParams orgId={orgId} params={params} />
       </Suspense>
-    </div>
+    </Page>
   )
 }
 

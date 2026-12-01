@@ -3,6 +3,7 @@ import { Suspense } from 'react'
 
 import { PortalOverviewData } from '@/features/portal/components/portal-data'
 import { requirePortalAccess } from '@/lib/portal-access'
+import { PageTitle } from '@/design-system/layout/page'
 import { Skeleton } from '@/design-system/data/skeleton'
 
 export const metadata: Metadata = { title: 'Client portal overview' }
@@ -16,7 +17,7 @@ export default async function PortalOverviewPage({ params }: Props) {
 
   return (
     <div className="flex flex-col gap-4">
-      <h1 className="projects-page-title">Overview</h1>
+      <PageTitle>Overview</PageTitle>
       <Suspense fallback={<Skeleton className="h-64" />}>
         <PortalOverviewData access={access} projectId={decoded} />
       </Suspense>

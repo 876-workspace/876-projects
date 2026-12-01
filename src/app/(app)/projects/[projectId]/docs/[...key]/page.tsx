@@ -54,6 +54,7 @@ import { GlossaryContextProvider } from '@/features/glossary/glossary-context'
 import { loadAllGlossaryTerms } from '@/features/glossary/load-glossary-terms'
 import { DocsPageReadTracker } from '@/features/docs/components/docs-page-read-tracker'
 import { Callout } from '@/design-system/data/callout'
+import { Page } from '@/design-system/layout/page'
 import {
   Empty,
   EmptyContent,
@@ -99,11 +100,11 @@ export default async function DocsPageDetailPage({
   if (result.error?.code === 'projects/docs-page-not-found') notFound()
   if (result.error)
     return (
-      <div className="projects-page">
+      <Page>
         <Callout tone="negative" role="alert" label="Docs page unavailable">
           {result.error.message}
         </Callout>
-      </div>
+      </Page>
     )
   const detail = result.data
   const unit = unitMetaFromPage(detail.page)
@@ -203,7 +204,7 @@ export default async function DocsPageDetailPage({
     (continuous || examples.length > 0 || hasGeneratedPanel)
 
   return (
-    <div className="projects-page">
+    <Page>
       {!archived && !hidden ? (
         <DocsPageReadTracker projectId={projectId} pageId={detail.page.id} />
       ) : null}
@@ -385,6 +386,6 @@ export default async function DocsPageDetailPage({
           </DocsScrollProvider>
         </DocsLayerProvider>
       </GlossaryContextProvider>
-    </div>
+    </Page>
   )
 }

@@ -17,8 +17,8 @@ import {
   SignalIcon,
   XCircle,
 } from '@/components/ui/icons'
-import { StatBlock } from '@/design-system/data/stat-block'
-import { StatusDot } from '@/design-system/data/status-dot'
+import { Stat } from '@/design-system/data/stat'
+import { Badge } from '@/design-system/primitives/badge'
 import { cn } from '../../lib/utils.js'
 
 import { useLiveSnapshot } from '@/features/agents/polling/use-live-snapshot'
@@ -84,12 +84,19 @@ function SummaryStrip({ summary }: { summary: HomeSummary }) {
         <div className="divide-divider grid grid-cols-1 divide-y sm:grid-cols-3 sm:divide-x sm:divide-y-0">
           {cells.map(({ label, value, href }) => (
             <div key={label} className="px-card min-w-0 py-5">
-              <StatBlock
-                label={label}
-                value={value}
+              <Link
                 href={href}
-                muted={value === 0}
-              />
+                className="block rounded-sm outline-none focus-visible:ring-2 focus-visible:ring-(--console-focus)"
+              >
+                <Stat
+                  label={label}
+                  value={
+                    <span className={value === 0 ? 'text-fg-muted' : undefined}>
+                      {value}
+                    </span>
+                  }
+                />
+              </Link>
             </div>
           ))}
         </div>
@@ -225,9 +232,9 @@ function ActiveProjects({
                         <span className="text-fg-muted text-caption mt-0.5 flex min-w-0 flex-wrap items-center gap-x-2">
                           <span>{project.key}</span>
                           {project.status !== 'active' ? (
-                            <StatusDot tone="neutral">
+                            <Badge variant="dot" tone="neutral">
                               {project.status}
-                            </StatusDot>
+                            </Badge>
                           ) : null}
                         </span>
                         {activity?.runs.size ? (
@@ -316,13 +323,14 @@ function RecentReports({
                     <span className="flex shrink-0 flex-col items-end gap-1">
                       {report.result === 'failed' ||
                       report.result === 'partial' ? (
-                        <StatusDot
+                        <Badge
+                          variant="dot"
                           tone={
                             report.result === 'failed' ? 'negative' : 'warning'
                           }
                         >
                           {report.result}
-                        </StatusDot>
+                        </Badge>
                       ) : null}
                       <time
                         suppressHydrationWarning

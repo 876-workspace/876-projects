@@ -7,8 +7,8 @@ import { useState } from 'react'
 
 import { Markdown } from '@/components/ui/components/markdown'
 import { formatAge, describeAuthor, presentHealth } from './overview-model.js'
-import { StatusChip } from '@/design-system/data/status-dot'
-import { projectHealthTone } from '@/design-system/data/status-tones'
+import { Badge } from '@/design-system/primitives/badge'
+import { projectHealthTone } from '@/features/projects/status-tones'
 import { projectOverviewClient } from './project-client.js'
 import { Textarea } from '@/design-system/forms/textarea'
 import { Button } from '@/design-system/primitives/button'
@@ -292,9 +292,7 @@ export function UpdateCard({
       className="border-line rounded-card flex flex-col gap-2 border p-3"
     >
       <header className="flex flex-wrap items-center gap-x-3 gap-y-1">
-        <StatusChip tone={projectHealthTone(update.health)}>
-          {health.label}
-        </StatusChip>
+        <Badge tone={projectHealthTone(update.health)}>{health.label}</Badge>
         <span className="text-fg-muted text-caption">
           {draft ? 'Draft, not published' : formatAge(when, now)}
           {update.editedAt ? ' · Edited' : ''}

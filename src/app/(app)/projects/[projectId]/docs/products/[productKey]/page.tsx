@@ -29,6 +29,7 @@ import {
   requireProjectsContext,
 } from '@/lib/auth/require-projects-context'
 import { Callout } from '@/design-system/data/callout'
+import { Page, PageTitle } from '@/design-system/layout/page'
 
 type Params = Promise<{ projectId: string; productKey: string }>
 
@@ -67,11 +68,11 @@ export default async function DocsProductPage({
   if (catalog.error?.code === 'projects/not-found') notFound()
   if (catalog.error || !catalog.data)
     return (
-      <div className="projects-page">
+      <Page>
         <Callout tone="negative" role="alert" label="Docs are unavailable">
           {catalog.error?.message ?? 'Please try again.'}
         </Callout>
-      </div>
+      </Page>
     )
   const product = findCatalogProduct(catalog.data, productKey)
   if (!product) notFound()
@@ -94,7 +95,7 @@ export default async function DocsProductPage({
       : null
 
   return (
-    <div className="projects-page">
+    <Page>
       <DocsLayerProvider initialMode={initialMode}>
         <DocsReaderHeader
           base={base}
@@ -110,7 +111,7 @@ export default async function DocsProductPage({
           canMaintain={canAccess(access, 'docs.maintain')}
         />
         <header>
-          <h1 className="projects-page-title">{product.name}</h1>
+          <PageTitle>{product.name}</PageTitle>
           {product.summary ? (
             <p className="text-fg-muted text-body mt-1 max-w-[68ch]">
               {product.summary}
@@ -166,6 +167,6 @@ export default async function DocsProductPage({
           </DocsShell>
         </DocsScrollProvider>
       </DocsLayerProvider>
-    </div>
+    </Page>
   )
 }

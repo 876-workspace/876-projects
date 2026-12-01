@@ -4,7 +4,7 @@ import { CheckIcon } from '@/components/ui/icons'
 import { formatDateTime } from '@/features/projects/format-date'
 
 import { projects } from '@/lib/clients/projects'
-import { StatusDot } from '@/design-system/data/status-dot'
+import { Badge } from '@/design-system/primitives/badge'
 import { Callout } from '@/design-system/data/callout'
 import { Section, SectionHeader } from '@/components/patterns/section'
 import { Card, CardContent } from '@/design-system/data/card'
@@ -99,12 +99,13 @@ export async function IssueAcceptanceCriteriaData({
                       </p>
                     ) : null}
                   </div>
-                  <StatusDot
+                  <Badge
+                    variant="dot"
                     tone={verified ? 'positive' : 'neutral'}
                     className="shrink-0 capitalize"
                   >
                     {criterion.status}
-                  </StatusDot>
+                  </Badge>
                 </li>
               )
             })}

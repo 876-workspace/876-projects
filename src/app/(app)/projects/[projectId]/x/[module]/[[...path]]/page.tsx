@@ -6,6 +6,7 @@ import { hostedSlots } from '@/app-host/hosted-slots'
 import { resolveHostedPageProps } from '@/app-host/hosted-page-props'
 import { requireAppAccess } from '@/lib/auth/require-projects-context'
 import { projectMetadata } from '@/lib/metadata/record-titles'
+import { Page } from '@/design-system/layout/page'
 import { ProjectBreadcrumb } from '../../../_components/project-breadcrumb.js'
 import { ProjectTabs } from '../../../_components/project-tabs.js'
 
@@ -38,10 +39,10 @@ export default async function HostedProjectModulePage({
   const common = await resolveHostedPageProps(searchParams)
   const { default: Component } = await page.load()
   return (
-    <div className="projects-page">
+    <Page>
       <ProjectBreadcrumb projectId={projectId} />
       <ProjectTabs projectId={projectId} />
       <Component path={path} projectId={projectId} {...common} />
-    </div>
+    </Page>
   )
 }

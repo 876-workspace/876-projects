@@ -1,8 +1,11 @@
+import type { ReactNode } from 'react'
 import type { ReportPeriod } from '@/types/reporting'
 import { projects } from '@/lib/clients/projects'
 import { resolveTeamActorMembershipId } from '@/lib/teams/actor'
 import { DeliveryReportView } from './delivery-report-view.js'
+import { CsvExportLink } from './csv-export-link.js'
 import { Callout } from '@/design-system/data/callout'
+import { ResourceToolbar } from '@/design-system/data/resource-toolbar'
 
 export async function DeliveryReportData({
   orgId,
@@ -10,23 +13,49 @@ export async function DeliveryReportData({
   period,
   projectId,
   unit,
+  title,
+  description,
+  exportHref,
+  subnav,
 }: {
   orgId: string
   userId: string
   period: ReportPeriod
   projectId?: string
   unit?: string
+  title?: string
+  description?: string
+  exportHref?: string
+  subnav?: ReactNode
 }) {
+  const fallbackChrome = title ? (
+    <>
+      <ResourceToolbar
+        title={title}
+        description={description}
+        controls={
+          exportHref ? (
+            <CsvExportLink href={exportHref} download="delivery-report.csv" />
+          ) : undefined
+        }
+      />
+      {subnav ? <div className="mb-5 flex flex-col gap-5">{subnav}</div> : null}
+    </>
+  ) : null
+
   const actorMembershipId = await resolveTeamActorMembershipId(orgId, userId)
   if (!actorMembershipId)
     return (
-      <Callout
-        tone="negative"
-        role="alert"
-        label="The delivery report could not be loaded"
-      >
-        Your organization Membership could not be verified.
-      </Callout>
+      <>
+        {fallbackChrome}
+        <Callout
+          tone="negative"
+          role="alert"
+          label="The delivery report could not be loaded"
+        >
+          Your organization Membership could not be verified.
+        </Callout>
+      </>
     )
 
   const [reportResult, projectsResult, unitsResult] = await Promise.all([
@@ -45,14 +74,17 @@ export async function DeliveryReportData({
 
   if (reportResult.error || !reportResult.data)
     return (
-      <Callout
-        tone="negative"
-        role="alert"
-        label="The delivery report could not be loaded"
-      >
-        {reportResult.error?.message ??
-          'The delivery report could not be loaded.'}
-      </Callout>
+      <>
+        {fallbackChrome}
+        <Callout
+          tone="negative"
+          role="alert"
+          label="The delivery report could not be loaded"
+        >
+          {reportResult.error?.message ??
+            'The delivery report could not be loaded.'}
+        </Callout>
+      </>
     )
 
   const projectOptions = (projectsResult.data?.data ?? []).map((p) => ({
@@ -72,6 +104,10 @@ export async function DeliveryReportData({
       units={unitOptions}
       selectedProjectId={projectId}
       selectedUnit={unit}
+      title={title}
+      description={description}
+      exportHref={exportHref}
+      subnav={subnav}
     />
   )
 }

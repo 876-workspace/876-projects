@@ -6,7 +6,7 @@ import {
   requireProjectsContext,
 } from '@/lib/auth/require-projects-context'
 import { projects } from '@/lib/clients/projects'
-import { ProjectsPageHeader } from '@/design-system/layout/projects-page-header'
+import { PageHeader, PageTitle } from '@/design-system/layout/page'
 import type { AccessContext } from '@876/projects/shared/core/access/index'
 import {
   resolveModuleRowStatus,
@@ -76,7 +76,9 @@ export default async function ModulesPage() {
   const access = await requireAppPermission('settings.view')
   return (
     <div className="flex min-w-0 flex-col gap-4">
-      <ProjectsPageHeader title="Modules" />
+      <PageHeader>
+        <PageTitle>Modules</PageTitle>
+      </PageHeader>
       <Suspense fallback={null}>
         <ModuleList access={access} />
       </Suspense>

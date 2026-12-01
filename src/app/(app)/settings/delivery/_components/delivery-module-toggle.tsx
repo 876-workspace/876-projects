@@ -3,7 +3,7 @@
 import { useState, useTransition } from 'react'
 
 import { client } from '@/lib/client'
-import { StatusDot } from '@/design-system/data/status-dot'
+import { Badge } from '@/design-system/primitives/badge'
 import { Switch } from '@/design-system/forms/switch'
 
 export function DeliveryModuleToggle({
@@ -33,9 +33,9 @@ export function DeliveryModuleToggle({
 
   return (
     <div className="flex items-center gap-3">
-      <StatusDot tone={enabled ? 'positive' : 'neutral'}>
+      <Badge variant="dot" tone={enabled ? 'positive' : 'neutral'}>
         {enabled ? 'Enabled' : 'Disabled'}
-      </StatusDot>
+      </Badge>
       <Switch
         checked={enabled}
         disabled={!canManage || isPending}
