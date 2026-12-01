@@ -33,6 +33,7 @@ import * as controller from './delivery.controller.js'
 import * as accounts from './delivery.accounts-controller.js'
 import * as planCatalog from './delivery.plan-catalog-controller.js'
 import * as machines from './delivery.machine-controller.js'
+import * as executionRequests from './delivery.execution-request-controller.js'
 import { delegationRateLimit } from './delivery.delegation-rate-limit.js'
 import { createOperationLocksRouter } from './delivery.locks-routes.js'
 import { createDaemonCommandsRouter } from './delivery.commands-routes.js'
@@ -45,6 +46,41 @@ export function createDeliveryRouter(): Router {
   router.post(
     '/delivery/machines/:machineId/collection-lease',
     machines.collectionLease
+  )
+  router.post(
+    '/delivery/machines/:machineId/execution-requests',
+    executionRequests.post
+  )
+  router.post(
+    '/delivery/machines/:machineId/execution-requests/claim',
+    executionRequests.claim
+  )
+  router.post(
+    '/delivery/machines/:machineId/execution-requests/:key/acknowledge',
+    executionRequests.acknowledge
+  )
+  router.post(
+    '/delivery/machines/:machineId/execution-requests/:key/release',
+    executionRequests.release
+  )
+  router.post(
+    '/delivery/machines/:machineId/execution-requests/:key/finish',
+    executionRequests.finish
+  )
+  router.get(
+    '/delivery/execution-requests',
+    machineOperator,
+    executionRequests.board
+  )
+  router.post(
+    '/delivery/execution-requests/:key/cancel',
+    machineOperator,
+    executionRequests.cancel
+  )
+  router.post(
+    '/delivery/execution-requests/:key/move',
+    machineOperator,
+    executionRequests.move
   )
   router.post(
     '/delivery/machines/:machineId/drain',

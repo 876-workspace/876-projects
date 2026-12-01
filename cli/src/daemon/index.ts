@@ -49,6 +49,7 @@ import { runRemoteHeavyJob } from './remote-job.js'
 import { cachedSessions, CleanupService } from './cleanup.js'
 import { readProcfs } from './observer.js'
 import { createSessionArtifacts } from './session-artifacts.js'
+import { ServerAdmission } from './admission-board.js'
 import { Engine, type EngineOptions } from './engine.js'
 import {
   cancelT3Delegation,
@@ -463,6 +464,12 @@ export async function runDaemon(
     machineId: id,
     machineLabel: (await machineConfig(options.homeDir)).label,
     machine,
+    admission: new ServerAdmission({
+      api,
+      homeDir: options.homeDir,
+      machineId: id,
+      log: (message) => void log(message),
+    }),
     state,
     journal,
     outbox,
@@ -720,7 +727,10 @@ export async function runDaemon(
           (typeof params.command !== 'string' ||
             params.command.length > 2000)) ||
         !validFingerprint ||
-        !validVerify
+        !validVerify ||
+        (params.repository !== undefined &&
+          (typeof params.repository !== 'string' ||
+            params.repository.length > 200))
       )
         throw new RequestError('bad-request', 'Invalid heavy job request.')
       // Priority and attribution come from the Execution, never client claims.
@@ -840,6 +850,12 @@ export async function runDaemon(
     children: async (params) => ({
       children: await running.childrenOf(params),
     }),
+    'admission.wait': async (params, context) =>
+      running.waitAdmitted(
+        params.executionId,
+        clampWait(params.timeoutMs),
+        context?.signal
+      ),
     'events.next': async (params, context) => ({
       event: await running.nextEvent(
         {

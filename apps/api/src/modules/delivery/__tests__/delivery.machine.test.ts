@@ -45,6 +45,17 @@ vi.mock('../delivery.route-health-service.js', () => routeHealth)
 vi.mock('../delivery.locks-repository.js', () => locksRepo)
 const leases = vi.hoisted(() => ({ acquireCollectionLeases: vi.fn() }))
 vi.mock('../delivery.usage-history.js', () => leases)
+const executionRequests = vi.hoisted(() => ({
+  claimExecutionRequest: vi.fn(),
+  postExecutionRequest: vi.fn(),
+  acknowledgeExecutionRequest: vi.fn(),
+  releaseExecutionRequest: vi.fn(),
+  finishExecutionRequest: vi.fn(),
+  cancelExecutionRequest: vi.fn(),
+  moveExecutionRequest: vi.fn(),
+  executionBoard: vi.fn(),
+}))
+vi.mock('../../execution-requests/index.js', () => executionRequests)
 vi.mock('../../tenants/index.js', () => ({
   resolveTenant: vi.fn(async () => ({ id: 'tenant', organizationId: 'org_1' })),
 }))
@@ -196,6 +207,40 @@ describe('delivery.machine enrollment and fleet routes', () => {
       .set('x-876-machine-token', 'synthetic-revoked-credential')
       .send({ accountRefs: ['a'] })
     expect(denied.status).toBe(403)
+  })
+  it('serves execution request claims only to a machine with a valid credential', async () => {
+    executionRequests.claimExecutionRequest.mockResolvedValue({
+      claimed: null, waiting: [], ended: [],
+    })
+    const claim = {
+      capacity: { maxWorkers: 2, availableMb: 4000, pressure: 0 },
+      live: [{ key: 'exe_1', pid: 7 }],
+    }
+    const ok = await request(app())
+      .post(`${base}/machines/machine/execution-requests/claim`)
+      .set('x-876-machine-token', 'synthetic-credential')
+      .send(claim)
+    expect(ok.status).toBe(200)
+    expect(executionRequests.claimExecutionRequest).toHaveBeenCalledWith(
+      'tenant', 'machine', expect.objectContaining({ holds: [], live: claim.live }), expect.any(Number)
+    )
+    const malformed = await request(app())
+      .post(`${base}/machines/machine/execution-requests/claim`)
+      .set('x-876-machine-token', 'synthetic-credential')
+      .send({ capacity: { maxWorkers: 0, availableMb: 1, pressure: 0 } })
+    expect(malformed.status).toBeGreaterThanOrEqual(400)
+    repository.findMachineCredential.mockResolvedValue(null)
+    const denied = await request(app())
+      .post(`${base}/machines/machine/execution-requests/claim`)
+      .set('x-876-machine-token', 'synthetic-revoked-credential')
+      .send(claim)
+    expect(denied.status).toBe(403)
+    const deniedFinish = await request(app())
+      .post(`${base}/machines/machine/execution-requests/exe_1/finish`)
+      .set('x-876-machine-token', 'synthetic-revoked-credential')
+      .send({ exitClass: 'oom' })
+    expect(deniedFinish.status).toBe(403)
+    expect(executionRequests.finishExecutionRequest).not.toHaveBeenCalled()
   })
   it('reuses the presented credential and refuses copied or revoked identities clearly', async () => {
     expect(

@@ -475,7 +475,7 @@ function usage(out: CliOutput): number {
     '       eight76 t3 connect --url <environment url> --pairing-code <code>'
   )
   out.log(
-    '       eight76 delegate --task <text>|--brief <id> [--parent <id>] [--role <role>] [--grant <cap,cap>] [--profile|--harness --model --effort] [--cwd] [--scope <glob>…] [--forbid <glob>…] [--after <id>…] [--allow-open-decisions] [--join] [--max-runtime <ms>] [--wait [--timeout <ms>]] [--install] [--json]'
+    '       eight76 delegate --task <text>|--brief <id> [--parent <id>] [--role <role>] [--grant <cap,cap>] [--profile|--harness --model --effort] [--cwd] [--scope <glob>…] [--forbid <glob>…] [--after <id>…] [--allow-open-decisions] [--join] [--max-runtime <ms>] [--max-wait <duration>] [--wait [--timeout <ms>]] [--install] [--json]'
   )
   out.log(
     '       eight76 run <profile>|--harness <h> --model <m> --name <name> [--title <text>] [--cwd <dir>] [--brief <id>] [--allow-open-decisions] [--join] [--report <path>] [--parent <id>] [--max-runtime <ms>] [--json] -- [prompt args]'
@@ -908,7 +908,7 @@ async function commandDelegateInner(
   const brief = flagValue(args, '--brief')
   if (!task && !brief) {
     out.log(
-      'Usage: eight76 delegate --task <text>|--brief <id> [--parent <id>] [--role <role>] [--grant <cap,cap>] [--profile|--harness --model --effort] [--cwd] [--worktree] [--scope <glob>…] [--forbid <glob>…] [--after <id>…] [--allow-open-decisions] [--join] [--max-runtime <ms>] [--wait [--timeout <ms>]] [--install] [--json]'
+      'Usage: eight76 delegate --task <text>|--brief <id> [--parent <id>] [--role <role>] [--grant <cap,cap>] [--profile|--harness --model --effort] [--cwd] [--worktree] [--scope <glob>…] [--forbid <glob>…] [--after <id>…] [--allow-open-decisions] [--join] [--max-runtime <ms>] [--max-wait <duration>] [--wait [--timeout <ms>]] [--install] [--json]'
     )
     return 2
   }
@@ -952,6 +952,12 @@ async function commandDelegateInner(
   const maxRuntimeRaw = flagValue(args, '--max-runtime')
   const maxRuntimeMs = maxRuntimeRaw ? parseInt(maxRuntimeRaw, 10) : undefined
   const wait = args.includes('--wait')
+  const maxWaitRaw = flagValue(args, '--max-wait')
+  const maxWaitMs = maxWaitRaw ? parseWaitDuration(maxWaitRaw) : undefined
+  if (maxWaitRaw && maxWaitMs === null) {
+    out.log('--max-wait needs a duration such as 90s, 20m or 2h (at most 24h).')
+    return 2
+  }
   const timeoutRaw = flagValue(args, '--timeout')
   const timeoutMs = timeoutRaw ? parseInt(timeoutRaw, 10) : 600000
   const install = args.includes('--install')
@@ -1263,6 +1269,35 @@ async function commandDelegateInner(
     return 1
   }
 
+  if (maxWaitMs && startResult.state !== 'running') {
+    // The daemon holds the wait; this process only blocks on its answer.
+    const admitted = await client
+      .call(
+        'admission.wait',
+        { executionId: created.executionId, timeoutMs: maxWaitMs },
+        maxWaitMs + 10_000
+      )
+      .catch(() => null)
+    if (admitted?.state === 'queued') {
+      await client
+        .call('cancel', {
+          executionId: created.executionId,
+          reason: `not admitted within ${maxWaitRaw}`,
+        })
+        .catch(() => undefined)
+      const line = `Not admitted within ${maxWaitRaw}: ${admitted.reason ?? startResult.queuedReason ?? 'waiting for the machine'}. The request was cancelled.`
+      out.log(line)
+      if (json) emitCliError(out, line)
+      return 75
+    }
+    if (admitted?.state === 'ended') {
+      const line = `The launch ended before it started: ${admitted.reason ?? 'no reason recorded'}.`
+      out.log(line)
+      if (json) emitCliError(out, line)
+      return 1
+    }
+  }
+
   if (wait) {
     if (!json)
       for (const warning of startResult.warnings ?? []) out.log(warning)
@@ -1317,6 +1352,15 @@ async function commandDelegateInner(
     out.log(quota.text)
   }
   return 0
+}
+
+/** `90s`, `20m`, `2h` or `500ms`, up to 24 hours; null when it does not parse. */
+export function parseWaitDuration(raw: string): number | null {
+  const match = /^(\d+(?:\.\d+)?)(ms|s|m|h)$/.exec(raw.trim())
+  if (!match) return null
+  const unit = { ms: 1, s: 1000, m: 60_000, h: 3_600_000 }[match[2] as 'ms']
+  const ms = Math.round(Number(match[1]) * unit)
+  return ms >= 1 && ms <= 86_400_000 ? ms : null
 }
 
 export async function runCli(

@@ -181,6 +181,8 @@ export const ENTITY_PREFIXES = {
   usageObservation: 'usgobs_',
   limitSnapshot: 'lmtsnap_',
   limitReading: 'lmtread_',
+  dispatchItem: 'dspitm_',
+  dispatchAttempt: 'dspatt_',
   runTask: 'itask_',
   runTaskAttempt: 'itaskatt_',
   developmentTrackingPolicy: 'dtpol_',

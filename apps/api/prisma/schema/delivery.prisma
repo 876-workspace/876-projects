@@ -174,6 +174,15 @@ model RunDispatchItem {
   leaseId           String? @map("lease_id")
   leaseExpiresAt    BigInt? @map("lease_expires_at")
   previousSummary   String? @map("previous_summary")
+  /// Execution request: the machine that will run it (the orchestrator is `parentExecutionId`).
+  machineId         String? @map("machine_id")
+  /// Why a request waits: MACHINE_AT_CAPACITY, ISSUE_CLAIMED, FAIR_SHARE, ...
+  reasonCode        String? @map("reason_code")
+  reasonDetail      String? @map("reason_detail")
+  /// Memory the request reserves while it starts.
+  memoryMb          Int? @map("memory_mb")
+  /// An unclaimed request lapses at this time.
+  expiresAt         BigInt? @map("expires_at")
   createdAt         BigInt @map("created_at")
   updatedAt         BigInt @map("updated_at")
   tenant            Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
@@ -181,6 +190,7 @@ model RunDispatchItem {
   attempts          RunDispatchAttempt[]
 
   @@unique([runId, taskId])
+  @@index([tenantId, machineId, state])
   @@index([tenantId, runId, state, priority])
   @@unique([tenantId, id])
   @@map("projects_run_dispatch_items")

@@ -1,6 +1,6 @@
 import { createInterface } from 'node:readline/promises'
 
-import type { CleanupReport } from '@876/projects'
+import type { CleanupReport, ExecutionBoard } from '@876/projects'
 import {
   createDaemonClient,
   daemonPaths,
@@ -13,6 +13,7 @@ import { machineConfig, machineId } from './machine.js'
 
 const USAGE = [
   'Usage: eight76 fleet status',
+  '       eight76 fleet board [--json]',
   '       eight76 fleet drain <machine> [--off]',
   '       eight76 fleet stop <machine> <pid>:<startTime> [--yes]',
   '       eight76 fleet cleanup [--run <runId>] [--on <machine> | --all]',
@@ -57,6 +58,36 @@ export function formatCleanupReport(report: CleanupReport): string {
       ? `Disk: ${report.disk.usedPercent}% used of ${report.disk.path}${report.disk.alert ? ' (ALERT)' : ''}`
       : 'Disk: unknown',
   ].join('\n')
+}
+
+function formatAge(seconds: number): string {
+  if (seconds < 90) return `${Math.round(seconds)}s`
+  if (seconds < 5400) return `${Math.round(seconds / 60)}m`
+  return `${Math.round(seconds / 3600)}h`
+}
+
+/** Every request by machine: state, Issue, orchestrator, age and the reason it waits. */
+export function formatExecutionBoard(board: ExecutionBoard): string {
+  if (board.machines.length === 0) return 'No machines.'
+  const lines: string[] = []
+  for (const machine of board.machines) {
+    const running = machine.requests.filter((request) =>
+      ['reserved', 'starting', 'running', 'recovering'].includes(request.state)
+    ).length
+    const waiting = machine.requests.length - running
+    lines.push(
+      `${machine.label} (${machine.online ? 'online' : 'offline'}): ${running} running, ${waiting} waiting`
+    )
+    for (const request of machine.requests) {
+      const reason = request.reasonCode
+        ? `  ${request.reasonCode}${request.reasonDetail ? `: ${request.reasonDetail}` : ''}`
+        : ''
+      lines.push(
+        `  ${request.state.padEnd(10)} ${(request.issueIdentifier ?? request.issueId).padEnd(10)} ${request.orchestratorId} ${formatAge(request.ageSeconds)}${reason}`
+      )
+    }
+  }
+  return lines.join('\n')
 }
 
 function option(flags: string[], name: string) {
@@ -185,6 +216,21 @@ export async function commandFleet(
       out.log(error instanceof Error ? error.message : 'Stop failed.')
       return 1
     }
+  }
+
+  if (action === 'board') {
+    const api = await resolveApi(homeDir)
+    const board = (await api?.executionBoard?.()) ?? null
+    if (!board) {
+      out.log('The board is unavailable: no Projects credentials or the server is unreachable.')
+      return 1
+    }
+    out.log(
+      rest.includes('--json')
+        ? JSON.stringify(board, null, 2)
+        : formatExecutionBoard(board)
+    )
+    return 0
   }
 
   if (action === 'cleanup') {

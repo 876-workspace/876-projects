@@ -199,6 +199,8 @@ export type HeavyRequest = {
   command?: string
   who?: string
   fingerprint?: string
+  /** The repository the command runs in; measured costs are kept per repository. */
+  repository?: string
   verify?: { name: string; kind?: string; level?: string; cwd?: string }
 }
 export type HeavyStatus = {
@@ -217,6 +219,7 @@ export type HeavyCheckParams = {
   jobClass?: HeavyClass
   key?: string
   costMb?: number
+  repository?: string
 }
 export type HeavyCheckAdmittedJob = {
   id: string
@@ -347,6 +350,17 @@ export type DaemonMethods = {
   'events.next': {
     params: EventsNextParams
     result: { event: DaemonEvent | null }
+  }
+  /**
+   * Holds until the launch for an Execution has started, ended or the wait
+   * runs out. The daemon waits; the caller makes no model turn and no polling call.
+   */
+  'admission.wait': {
+    params: { executionId: string; timeoutMs: number }
+    result: {
+      state: 'queued' | 'running' | 'ended' | 'unknown'
+      reason: string | null
+    }
   }
   /**
    * The local edit check: allow, extend or block for the paths a tool is about

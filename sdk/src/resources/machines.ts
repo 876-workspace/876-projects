@@ -16,6 +16,17 @@ import {
   type MachineHeartbeat,
 } from '../machines.js'
 import {
+  claimResultSchema,
+  executionBoardSchema,
+  executionRequestSchema,
+  type AcknowledgeExecutionRequest,
+  type ClaimExecutionRequest,
+  type FinishExecutionRequest,
+  type MoveExecutionRequest,
+  type PostExecutionRequest,
+  type ReleaseExecutionRequest,
+} from '../execution-requests.js'
+import {
   ackDaemonCommandResponseSchema,
   daemonCommandListSchema,
   daemonCommandSchema,
@@ -69,6 +80,152 @@ export function createMachinesResource(
             : undefined,
         },
         machineEnrollmentSchema
+      )
+    },
+    /** Posts an execution request for this machine; posting a key again returns the live request. */
+    postExecutionRequest(
+      organizationId: string,
+      machine: string,
+      credential: string,
+      input: PostExecutionRequest,
+      options: RequestOptions = {}
+    ) {
+      return request(
+        runtime,
+        {
+          method: 'POST',
+          path: `${base(organizationId)}/machines/${encodeURIComponent(machine)}/execution-requests`,
+          body: input,
+          signal: options.signal,
+          headers: { 'x-876-machine-token': credential },
+        },
+        executionRequestSchema
+      )
+    },
+    /** One claim round: the machine reports its state and takes at most one waiting request. */
+    claimExecutionRequest(
+      organizationId: string,
+      machine: string,
+      credential: string,
+      input: ClaimExecutionRequest,
+      options: RequestOptions = {}
+    ) {
+      return request(
+        runtime,
+        {
+          method: 'POST',
+          path: `${base(organizationId)}/machines/${encodeURIComponent(machine)}/execution-requests/claim`,
+          body: input,
+          signal: options.signal,
+          headers: { 'x-876-machine-token': credential },
+        },
+        claimResultSchema
+      )
+    },
+    acknowledgeExecutionRequest(
+      organizationId: string,
+      machine: string,
+      credential: string,
+      key: string,
+      input: AcknowledgeExecutionRequest,
+      options: RequestOptions = {}
+    ) {
+      return request(
+        runtime,
+        {
+          method: 'POST',
+          path: `${base(organizationId)}/machines/${encodeURIComponent(machine)}/execution-requests/${encodeURIComponent(key)}/acknowledge`,
+          body: input,
+          signal: options.signal,
+          headers: { 'x-876-machine-token': credential },
+        },
+        z.object({ acknowledged: z.boolean() })
+      )
+    },
+    releaseExecutionRequest(
+      organizationId: string,
+      machine: string,
+      credential: string,
+      key: string,
+      input: ReleaseExecutionRequest,
+      options: RequestOptions = {}
+    ) {
+      return request(
+        runtime,
+        {
+          method: 'POST',
+          path: `${base(organizationId)}/machines/${encodeURIComponent(machine)}/execution-requests/${encodeURIComponent(key)}/release`,
+          body: input,
+          signal: options.signal,
+          headers: { 'x-876-machine-token': credential },
+        },
+        z.object({ released: z.boolean() })
+      )
+    },
+    finishExecutionRequest(
+      organizationId: string,
+      machine: string,
+      credential: string,
+      key: string,
+      input: FinishExecutionRequest,
+      options: RequestOptions = {}
+    ) {
+      return request(
+        runtime,
+        {
+          method: 'POST',
+          path: `${base(organizationId)}/machines/${encodeURIComponent(machine)}/execution-requests/${encodeURIComponent(key)}/finish`,
+          body: input,
+          signal: options.signal,
+          headers: { 'x-876-machine-token': credential },
+        },
+        z.object({ finished: z.boolean() })
+      )
+    },
+    /** Every open execution request by machine, as the caller may see them. */
+    executionBoard(organizationId: string, options: RequestOptions = {}) {
+      return request(
+        runtime,
+        {
+          method: 'GET',
+          path: `${base(organizationId)}/execution-requests`,
+          signal: options.signal,
+        },
+        executionBoardSchema
+      )
+    },
+    cancelExecutionRequest(
+      organizationId: string,
+      key: string,
+      options: RequestOptions = {}
+    ) {
+      return request(
+        runtime,
+        {
+          method: 'POST',
+          path: `${base(organizationId)}/execution-requests/${encodeURIComponent(key)}/cancel`,
+          body: {},
+          signal: options.signal,
+        },
+        executionRequestSchema
+      )
+    },
+    /** `--move`: a waiting request goes to another machine or account in its route list. */
+    moveExecutionRequest(
+      organizationId: string,
+      key: string,
+      input: MoveExecutionRequest,
+      options: RequestOptions = {}
+    ) {
+      return request(
+        runtime,
+        {
+          method: 'POST',
+          path: `${base(organizationId)}/execution-requests/${encodeURIComponent(key)}/move`,
+          body: input,
+          signal: options.signal,
+        },
+        executionRequestSchema
       )
     },
     collectionLease(

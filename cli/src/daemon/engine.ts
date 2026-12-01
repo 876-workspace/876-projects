@@ -62,6 +62,13 @@ import {
   type ExitClassification,
   type OomTarget,
 } from './classify.js'
+import {
+  NO_ROUND,
+  type AdmissionRound,
+  type PostableLaunch,
+  type ServerAdmission,
+} from './admission-board.js'
+import { requestExitClass } from './request-exit-class.js'
 import { queueHeartbeats, HEARTBEAT_MS } from './heartbeat.js'
 import { identifySession } from './resume.js'
 import { findTranscript } from './session-artifacts.js'
@@ -262,6 +269,8 @@ export type EngineOptions = {
   /** Reads /proc/pressure/memory; tests inject it. */
   readPressure?: () => Promise<string>
   heavyIdleFloorMb?: () => Promise<number>
+  /** The shared execution board: the server claims capacity before this machine's own checks. */
+  admission?: ServerAdmission
   /** Most memory one worker's scope may use (systemd MemoryMax); unset leaves it uncapped. */
   workerMemoryMaxMb?: number
   /**
@@ -338,6 +347,22 @@ function isRemoteSessionTerminal(session: AgentSession): boolean {
     (session.processStatus != null &&
       TERMINAL_REMOTE_STATUSES.has(session.processStatus))
   )
+}
+
+export type AdmissionWaitResult = {
+  state: 'queued' | 'running' | 'ended' | 'unknown'
+  /** The last reason the launch waited, while it is still queued. */
+  reason: string | null
+}
+
+/** Maps the machine's own refusal text to the board's reason code. */
+export function localReasonCode(
+  reason: string
+): 'MEMORY_PRESSURE' | 'MACHINE_AT_CAPACITY' | 'INSUFFICIENT_MEMORY' | 'DEPENDENCY_PENDING' {
+  if (reason.startsWith('waiting for')) return 'DEPENDENCY_PENDING'
+  if (reason.startsWith('memory pressure')) return 'MEMORY_PRESSURE'
+  if (/workers? running/.test(reason)) return 'MACHINE_AT_CAPACITY'
+  return 'INSUFFICIENT_MEMORY'
 }
 
 type DepLookup =
@@ -497,6 +522,12 @@ export class Engine {
   private stopped = false
 
   private maxWorkers: number | undefined
+  /** Server reservations held by queued or just-started entries, by entry id. */
+  private readonly serverLeases = new Map<string, string>()
+  private admissionWaiters: {
+    executionId: string
+    resolve: (result: AdmissionWaitResult) => void
+  }[] = []
 
   constructor(private readonly options: EngineOptions) {
     this.state = options.state
@@ -1513,7 +1544,11 @@ export class Engine {
     if (tapRuntime) this.launchTapRuntime.set(id, tapRuntime)
     await this.record({ type: 'launch.requested', id, entry })
     await this.refreshMaxWorkers()
-    await this.admitEntry(entry)
+    const round = await this.boardRound(
+      this.entries().filter((other) => other.phase === 'queued' && other.launch),
+      new Map()
+    )
+    await this.admitEntry(entry, undefined, round)
     const current = this.state.entries[id]!
     return {
       accepted: true,
@@ -1745,16 +1780,155 @@ export class Engine {
         if (!this.byExecution(depId)) remoteIds.add(depId)
     const prefetched = await this.resolveRemoteDependencies([...remoteIds])
     if (this.stopped || this.options.machine?.isDraining) return
+    const round = await this.boardRound(queued, prefetched)
     for (const entry of queued) {
       if (this.stopped || this.options.machine?.isDraining) return
       if (entry.phase !== 'queued' || !entry.launch) continue
-      await this.admitEntry(entry, prefetched)
+      await this.admitEntry(entry, prefetched, round)
     }
+  }
+
+  /** Posts the queued launches to the shared board and takes one claim round; null when the server cannot answer. */
+  private async boardRound(
+    queued: readonly Entry[],
+    remote: ReadonlyMap<string, DepLookup>
+  ): Promise<AdmissionRound | null> {
+    const admission = this.options.admission
+    if (!admission) return null
+    const launches: PostableLaunch[] = []
+    const holds: {
+      key: string
+      code: 'DEPENDENCY_PENDING'
+      detail: string
+    }[] = []
+    for (const entry of queued) {
+      const launch = entry.launch
+      if (
+        !entry.executionId ||
+        !launch?.runId ||
+        !entry.parentExecutionId ||
+        !entry.briefId
+      )
+        continue
+      launches.push({
+        key: entry.executionId,
+        runId: launch.runId,
+        parentExecutionId: entry.parentExecutionId,
+        briefId: entry.briefId,
+        memoryMb: launch.minMemoryMb,
+        after: [...launch.after],
+        accountRef: launch.accountRef ?? null,
+      })
+      // A dependency not yet looked up is judged by admitEntry; judging it here would start its unreadable clock.
+      const known = launch.after.every(
+        (depId) => this.byExecution(depId) || remote.has(depId)
+      )
+      const deps = known ? this.evaluateDependencies(entry, remote) : null
+      if (deps?.status === 'wait')
+        holds.push({
+          key: entry.executionId,
+          code: 'DEPENDENCY_PENDING',
+          detail: deps.reason,
+        })
+    }
+    if (launches.length === 0) return null
+    const [availableMb, dead, pressure] = await Promise.all([
+      availableMemoryMb(this.options.readMeminfo),
+      this.deadWorkerEntries(),
+      memoryPressure(this.options.readPressure),
+    ])
+    const live = this.entries()
+      .filter(
+        (entry) =>
+          entry.managed &&
+          entry.executionId &&
+          this.isRunningWorker(entry) &&
+          !dead.has(entry)
+      )
+      .map((entry) => ({
+        key: entry.executionId!,
+        pid: entry.pid,
+        startTime: entry.startTime,
+      }))
+    return admission.round({
+      launches,
+      capacity: {
+        maxWorkers: this.maxWorkers ?? 256,
+        availableMb,
+        pressure,
+      },
+      live,
+      holds,
+    })
+  }
+
+  /**
+   * Resolves when the launch for `executionId` has started, ended, or the wait
+   * runs out. The daemon holds the wait; the caller makes no model turn.
+   */
+  waitAdmitted(
+    executionId: string,
+    timeoutMs: number,
+    signal?: AbortSignal
+  ): Promise<AdmissionWaitResult> {
+    const current = () => this.admissionState(executionId)
+    const now = current()
+    if (now.state !== 'queued' || timeoutMs <= 0 || signal?.aborted)
+      return Promise.resolve(now)
+    return new Promise((resolve) => {
+      const waiter = {
+        executionId,
+        resolve: (result: AdmissionWaitResult) => {
+          clearTimeout(timer)
+          signal?.removeEventListener('abort', onAbort)
+          this.admissionWaiters = this.admissionWaiters.filter(
+            (item) => item !== waiter
+          )
+          resolve(result)
+        },
+      }
+      const onAbort = () => waiter.resolve(current())
+      const timer = setTimeout(() => waiter.resolve(current()), timeoutMs)
+      signal?.addEventListener('abort', onAbort, { once: true })
+      this.admissionWaiters.push(waiter)
+    })
+  }
+
+  private admissionState(executionId: string): AdmissionWaitResult {
+    const entry = this.byExecution(executionId)
+    if (!entry) return { state: 'unknown', reason: null }
+    if (entry.phase === 'queued')
+      return { state: 'queued', reason: this.queuedReason.get(entry.id) ?? null }
+    if (entry.phase === 'running')
+      return { state: 'running', reason: null }
+    return { state: 'ended', reason: entry.exit?.detail ?? null }
+  }
+
+  private notifyAdmission(entry: Entry) {
+    if (!entry.executionId || this.admissionWaiters.length === 0) return
+    const state = this.admissionState(entry.executionId)
+    if (state.state === 'queued') return
+    for (const waiter of [...this.admissionWaiters])
+      if (waiter.executionId === entry.executionId) waiter.resolve(state)
+  }
+
+  /** The machine's own refusal of a reservation puts the request back in line. */
+  private async declineGrant(entry: Entry, reason: string) {
+    const leaseId = this.serverLeases.get(entry.id)
+    if (!leaseId || !entry.executionId) return
+    this.serverLeases.delete(entry.id)
+    await this.options.admission?.release(
+      entry.executionId,
+      leaseId,
+      localReasonCode(reason),
+      reason
+    )
   }
 
   private async admitEntry(
     entry: Entry,
-    prefetchedRemote?: ReadonlyMap<string, DepLookup>
+    prefetchedRemote?: ReadonlyMap<string, DepLookup>,
+    round: AdmissionRound | null = null
   ) {
     if (this.stopped || this.options.machine?.isDraining) return
     if (entry.phase !== 'queued' || !entry.launch) return
@@ -1797,6 +1971,24 @@ export class Engine {
           continue
         }
 
+        const verdict = (round ?? NO_ROUND).verdict(entry.executionId ?? '')
+        if (verdict.kind === 'ended') {
+          await this.cancel(
+            entry.executionId!,
+            `Execution request ${verdict.state}`
+          )
+          return
+        }
+        if (verdict.kind === 'wait') {
+          await this.setQueuedReason(
+            entry,
+            `${verdict.code}: ${verdict.detail}`
+          )
+          continue
+        }
+        if (verdict.kind === 'granted')
+          this.serverLeases.set(entry.id, verdict.leaseId)
+
         const [availableMb, deadWorkers, pressure, heavyIdleFloorMb] =
           await Promise.all([
             availableMemoryMb(this.options.readMeminfo),
@@ -1815,6 +2007,7 @@ export class Engine {
           heavyIdleFloorMb
         )
         if (!capacity.admit) {
+          await this.declineGrant(entry, capacity.reason)
           await this.setQueuedReason(entry, capacity.reason)
           continue
         }
@@ -1867,6 +2060,7 @@ export class Engine {
           heavyIdleFloorMb
         )
         if (!recheckCap.admit) {
+          await this.declineGrant(entry, recheckCap.reason)
           await this.setQueuedReason(entry, recheckCap.reason)
           continue
         }
@@ -1876,6 +2070,7 @@ export class Engine {
         } finally {
           this.spawning.delete(entry.id)
         }
+        await this.acknowledgeGrant(entry)
         return
       } while (
         this.admitEntryAgain.has(entry.id) &&
@@ -1887,6 +2082,28 @@ export class Engine {
       this.admittingEntries.delete(entry.id)
       this.admitEntryAgain.delete(entry.id)
     }
+  }
+
+  /** The reservation is acknowledged only once the process has really started. */
+  private async acknowledgeGrant(entry: Entry) {
+    const leaseId = this.serverLeases.get(entry.id)
+    if (!leaseId || !entry.executionId) return
+    if (entry.phase !== 'running' || entry.pid === null) {
+      // The launch did not start (the machine's checks refused it, or it died): back in line.
+      if (entry.phase === 'queued')
+        await this.declineGrant(entry, 'the machine declined to start it')
+      return
+    }
+    const acknowledged = await this.options.admission?.acknowledge(
+      entry.executionId,
+      leaseId,
+      'running',
+      { pid: entry.pid, startTime: entry.startTime ?? '' }
+    )
+    if (acknowledged === false)
+      this.options.log(
+        `warning: the server no longer held ${entry.executionId}'s reservation when it started`
+      )
   }
 
   /** Looks up one remote dependency Execution, sharing in-flight requests and caching terminal IDs. */
@@ -2110,6 +2327,7 @@ export class Engine {
         },
       })
       await this.removeQueuedEnv(entry.id)
+      this.notifyAdmission(entry)
       this.startTap(entry, childEnv)
       await this.markSharedTree(entry)
       void child.exited.then((exit) =>
@@ -2859,6 +3077,7 @@ export class Engine {
       patch: { phase: 'exited', exit: record },
     })
     if (wasQueued) await this.removeQueuedEnv(entry.id)
+    this.notifyAdmission(entry)
     if (this.stopped) return
     void this.admitQueued()
     void this.finalize(entry).catch((error) =>
@@ -3072,6 +3291,22 @@ export class Engine {
     }
     if (classification.endClass === 'ok' && !classification.modelError) {
       await this.recordModelStarted(entry)
+    }
+    if (executionId && this.options.admission) {
+      const leaseId = this.serverLeases.get(entry.id) ?? null
+      this.serverLeases.delete(entry.id)
+      await this.options.admission.finish(
+        executionId,
+        leaseId,
+        requestExitClass({
+          classification,
+          cause: exit.cause,
+          signal: exit.signal,
+          exitKnown: exit.known,
+          oomKilled,
+        }),
+        classification.endDetail
+      )
     }
     let reportId = workerReport?.id ?? null
     const ownedElsewhere = await this.ownedByOtherProcess(entry, session)
