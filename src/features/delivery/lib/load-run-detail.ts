@@ -1,10 +1,12 @@
 import 'server-only'
+import { nowUnixSeconds } from '@876/projects/shared/core/lib/timestamps'
 import { projects } from '@/lib/clients/projects'
 import type {
   DeliveryRunQuery,
   DeliveryRunResult,
   DeliveryRunSources,
 } from '@/types/delivery-run-detail'
+import { buildUsageSummaryQueryForRun } from '../components/timeline/timeline-model.js'
 
 export function startDeliveryRun(
   orgId: string,
@@ -13,6 +15,7 @@ export function startDeliveryRun(
   includeArchives = false
 ): DeliveryRunSources {
   const delivery = projects.delivery
+  const now = nowUnixSeconds()
   const run = delivery.runs.retrieve(orgId, runId)
   const sources: DeliveryRunSources = {
     run,
@@ -57,6 +60,15 @@ export function startDeliveryRun(
       limit: 50,
       startingAfter: query.activityCursor,
     }),
+    taskRollups: projects.runtime.taskRollups(orgId, runId),
+    usageSummary: run.then((result) =>
+      result.error
+        ? result
+        : delivery.usage.summary(
+            orgId,
+            buildUsageSummaryQueryForRun(result.data, now)
+          )
+    ),
     transcripts: includeArchives
       ? delivery.agentArtifacts.listTranscriptsForRun(orgId, runId)
       : Promise.resolve({ data: [], error: null }),
@@ -98,6 +110,8 @@ export async function loadDeliveryRun(
     checks,
     reports,
     activity,
+    taskRollups,
+    usageSummary,
   ] = await Promise.all([
     source.run,
     source.plan,
@@ -113,6 +127,8 @@ export async function loadDeliveryRun(
     source.checks,
     source.reports,
     source.activity,
+    source.taskRollups,
+    source.usageSummary,
   ])
   if (run.error) return run
   return {
@@ -131,6 +147,8 @@ export async function loadDeliveryRun(
       checks,
       reports,
       activity,
+      taskRollups,
+      usageSummary,
     },
     error: null,
   }

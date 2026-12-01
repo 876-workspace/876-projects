@@ -13,8 +13,19 @@ import { Badge } from '@/design-system/primitives/badge'
 import { termLabel } from '@876/projects/vocabulary'
 import { ActivityTimeline } from './activity-timeline.js'
 import { ExecutionTree } from './execution-tree.js'
-import { RunSummary } from './run-summary.js'
+import { VerificationSummary } from './run-summary.js'
 import { BriefSizeBadge } from '../brief-size-badge.js'
+import { runLabel } from '../lib/run-label'
+import { RunTimelineWorkspace } from './timeline/run-timeline-workspace.js'
+import { TimelineHeader } from './timeline/timeline-header.js'
+import {
+  formatTimelineDuration,
+  formatTimestampUtc,
+  summarizeUsageTotals,
+} from './timeline/timeline-model.js'
+import { EntityChip } from '@/components/patterns/entity-chip'
+import { UNKNOWN_PERSON } from '@/lib/people/display'
+import { FactList, FactRow } from '@/design-system/data/fact-row'
 import {
   TracesToSection,
   type TraceLinkItem,
@@ -117,6 +128,7 @@ export function RunOverviewPanel({
   trackingHealth = null,
   now,
   userLabels = {},
+  canDecide = false,
 }: {
   detail: Pick<
     DeliveryRunDetail,
@@ -127,12 +139,54 @@ export function RunOverviewPanel({
     | 'checks'
     | 'criteria'
     | 'reports'
-  >
+  > &
+    Partial<
+      Pick<
+        DeliveryRunDetail,
+        | 'steps'
+        | 'tasks'
+        | 'briefs'
+        | 'decisions'
+        | 'taskRollups'
+        | 'usageSummary'
+      >
+    >
   trackingHealth?: TrackingHealthResult | null
   now: number
   userLabels?: Readonly<Record<string, string>>
+  canDecide?: boolean
 }) {
-  const { run, issue, project, executions, checks, criteria, reports } = detail
+  const {
+    run,
+    issue,
+    project,
+    executions,
+    checks,
+    criteria,
+    reports,
+    steps,
+    tasks,
+    briefs,
+    decisions,
+    taskRollups,
+    usageSummary,
+  } = detail
+
+  const owner =
+    (run.createdByUserId ? (userLabels[run.createdByUserId] ?? null) : null) ??
+    (run.createdByUserId ? UNKNOWN_PERSON : null)
+  const duration =
+    run.startedAt === null
+      ? null
+      : Math.max(0, (run.completedAt ?? now) - run.startedAt)
+  const resolvedCriteria = criteria.data?.data
+    ? criteria.data.data.filter(
+        (c) => c.status === 'passed' || c.status === 'waived'
+      ).length
+    : null
+  const reportCount = reports.data?.data.length ?? null
+  const reportsHaveMore = reports.data?.has_more ?? false
+
   const traceItems: TraceLinkItem[] = [
     ...(issue.data
       ? [
@@ -176,8 +230,16 @@ export function RunOverviewPanel({
         ]
       : []),
   ]
-  return (
-    <div className="flex flex-col gap-4">
+
+  const evidenceErrors = [
+    executions.error,
+    checks.error,
+    criteria.error,
+    reports.error,
+  ].filter(Boolean)
+
+  const rightColumnExtra = (
+    <>
       {issue.error ? (
         <Callout
           tone="negative"
@@ -187,75 +249,169 @@ export function RunOverviewPanel({
           {issue.error.message}
         </Callout>
       ) : null}
-      <ResultRegion
-        result={project}
-        title="Project context could not be loaded"
-      >
-        {(data) => (
-          <Link
-            href={`/projects/${data.slug}`}
-            className={`${linkClass} text-small`}
-          >
-            {data.name}
-          </Link>
-        )}
-      </ResultRegion>
-      <TracesToSection items={traceItems} title="Traces to" />
-      <RunSummary
-        run={run}
-        issue={issue.data}
-        executions={executions.data?.data ?? null}
-        checks={checks.data?.data ?? null}
-        criteria={criteria.data?.data ?? null}
-        reportCount={reports.data?.data.length ?? null}
-        reportsHaveMore={reports.data?.has_more ?? false}
-        now={now}
-        ownerLabel={
-          run.createdByUserId ? (userLabels[run.createdByUserId] ?? null) : null
-        }
-      />
-      <RunTrackingHealthPanel trackingHealth={trackingHealth} />
-      {[executions.error, checks.error, criteria.error, reports.error].map(
-        (error, index) =>
-          error ? (
-            <Callout
-              tone="negative"
-              role="alert"
-              label="Some run evidence is unavailable"
-              key={index}
-            >
-              {error.message}
-            </Callout>
-          ) : null
-      )}
+
+      {project.error ? (
+        <Callout
+          tone="negative"
+          role="alert"
+          label="Project context could not be loaded"
+        >
+          {project.error.message}
+        </Callout>
+      ) : null}
+
+      {evidenceErrors.map((error, index) => (
+        <Callout
+          tone="negative"
+          role="alert"
+          label="Some run evidence is unavailable"
+          key={index}
+        >
+          {error!.message}
+        </Callout>
+      ))}
+
       <Card>
         <CardHeader>
           <CardTitle role="heading" aria-level={2}>
-            Timestamps
+            Run facts
           </CardTitle>
         </CardHeader>
-        <CardContent>
-          <dl className="text-small grid gap-3 sm:grid-cols-2">
-            <div>
-              <dt className="text-fg-muted">Started</dt>
-              <dd className="text-fg">
-                {run.startedAt === null
+        <CardContent className="flex flex-col gap-4">
+          {issue.data ? (
+            <div className="max-w-full">
+              <EntityChip href={`/issues/${issue.data.identifier}`}>
+                {issue.data.identifier} · {issue.data.title}
+              </EntityChip>
+            </div>
+          ) : null}
+
+          <FactList>
+            {project.data ? (
+              <FactRow
+                label="Project"
+                value={
+                  <Link
+                    href={`/projects/${project.data.slug}`}
+                    className="text-accent-fg hover:underline"
+                  >
+                    {project.data.name}
+                  </Link>
+                }
+              />
+            ) : null}
+            <FactRow label="Owner" value={owner ?? 'Not recorded'} />
+            <FactRow
+              label="Executions"
+              mono
+              value={executions.data?.data.length ?? 'Unavailable'}
+            />
+            <FactRow
+              label="Reports"
+              mono
+              value={
+                reportCount === null
+                  ? 'Unavailable'
+                  : `${reportCount}${reportsHaveMore ? '+' : ''}`
+              }
+            />
+            <FactRow
+              label="Acceptance"
+              mono
+              value={
+                criteria.data?.data && resolvedCriteria !== null
+                  ? `${resolvedCriteria} / ${criteria.data.data.length}`
+                  : 'Unavailable'
+              }
+            />
+            <FactRow
+              label="Base branch"
+              value={
+                run.baseBranch ? (
+                  <EntityChip mono>{run.baseBranch}</EntityChip>
+                ) : (
+                  <span className="text-fg-muted font-normal">
+                    Not recorded
+                  </span>
+                )
+              }
+            />
+            <FactRow
+              label="Working branch"
+              value={
+                run.workingBranch ? (
+                  <EntityChip mono>{run.workingBranch}</EntityChip>
+                ) : (
+                  <span className="text-fg-muted font-normal">
+                    Not recorded
+                  </span>
+                )
+              }
+            />
+            <FactRow
+              label="Duration"
+              mono
+              value={
+                duration === null
                   ? 'Not started'
-                  : new Date(run.startedAt * 1000).toISOString()}
-              </dd>
-            </div>
-            <div>
-              <dt className="text-fg-muted">Completed</dt>
-              <dd className="text-fg">
-                {run.completedAt === null
+                  : formatTimelineDuration(duration)
+              }
+            />
+            <FactRow
+              label="Started"
+              value={
+                run.startedAt === null
+                  ? 'Not started'
+                  : formatTimestampUtc(run.startedAt)
+              }
+            />
+            <FactRow
+              label="Completed"
+              value={
+                run.completedAt === null
                   ? 'Not completed'
-                  : new Date(run.completedAt * 1000).toISOString()}
-              </dd>
-            </div>
-          </dl>
+                  : formatTimestampUtc(run.completedAt)
+              }
+            />
+          </FactList>
+
+          <div className="border-divider flex flex-col gap-2 border-t pt-3">
+            <span className="text-caption text-fg-muted">Verification</span>
+            {checks.data ? (
+              <VerificationSummary checks={checks.data.data} />
+            ) : (
+              <span className="text-small text-fg-muted font-medium">
+                Unavailable
+              </span>
+            )}
+          </div>
         </CardContent>
       </Card>
-    </div>
+
+      {traceItems.length > 0 ? (
+        <TracesToSection items={traceItems} title="Traces to" />
+      ) : null}
+
+      <RunTrackingHealthPanel trackingHealth={trackingHealth} />
+    </>
+  )
+
+  return (
+    <RunTimelineWorkspace
+      run={run}
+      executions={executions.data?.data ?? []}
+      steps={steps?.data?.data ?? []}
+      tasks={tasks?.data?.data ?? []}
+      briefs={briefs?.data?.data ?? []}
+      decisions={decisions?.data?.data ?? []}
+      reports={reports.data?.data ?? []}
+      checks={checks.data?.data ?? []}
+      taskRollups={taskRollups?.data ?? []}
+      usageSummary={usageSummary?.data ?? null}
+      now={now}
+      canDecide={canDecide}
+      rightColumnExtra={rightColumnExtra}
+    />
   )
 }
 
@@ -1196,35 +1352,82 @@ export function RunDetailSections({
     DELIVERY_RUN_SECTIONS.find(
       (label) => label.toLowerCase() === activeSection
     ) ?? 'Overview'
+  const run = detail.run
+  const displayStatus = ['completed', 'failed', 'canceled'].includes(run.status)
+    ? (run.result ?? run.status)
+    : run.status
+  const durationSeconds =
+    run.startedAt !== null
+      ? Math.max(0, (run.completedAt ?? now) - run.startedAt)
+      : null
+  const usageTotals = summarizeUsageTotals(
+    detail.usageSummary?.error ? null : detail.usageSummary?.data,
+    detail.taskRollups?.error ? [] : (detail.taskRollups?.data ?? [])
+  )
   return (
-    <RunTabs runId={detail.run.id} query={query}>
-      <section aria-label={activeLabel}>
-        {activeSection === 'overview' ? (
-          <RunOverviewPanel detail={detail} now={now} />
-        ) : activeSection === 'plan' ? (
-          <RunPlanPanel detail={detail} query={query} />
-        ) : activeSection === 'steps' ? (
-          <RunStepsPanel detail={detail} />
-        ) : activeSection === 'tasks' ? (
-          <RunTasksPanel detail={detail} />
-        ) : activeSection === 'orchestration' ? (
-          <RunOrchestrationPanel detail={detail} now={now} query={query} />
-        ) : activeSection === 'briefs' ? (
-          <RunBriefsPanel detail={detail} />
-        ) : activeSection === 'reports' ? (
-          <RunReportsPanel detail={detail} query={query} />
-        ) : activeSection === 'decisions' ? (
-          <RunDecisionsPanel detail={detail} />
-        ) : activeSection === 'verification' ? (
-          <RunVerificationPanel detail={detail} />
-        ) : activeSection === 'development' ? (
-          <RunDevelopmentPanel detail={detail} />
-        ) : activeSection === 'activity' ? (
-          <RunActivityPanel detail={detail} query={query} />
-        ) : (
-          <RunOverviewPanel detail={detail} now={now} />
-        )}
-      </section>
-    </RunTabs>
+    <div className="flex min-w-0 flex-col gap-4">
+      <TimelineHeader
+        breadcrumbs={[
+          { label: 'Runs', href: '/runs' },
+          ...(detail.issue.data
+            ? [
+                {
+                  label: detail.issue.data.identifier,
+                  href: `/issues/${encodeURIComponent(detail.issue.data.identifier)}`,
+                },
+              ]
+            : []),
+        ]}
+        title={runLabel({
+          issueIdentifier: detail.issue.data?.identifier,
+          title: run.title,
+          number: run.number,
+        })}
+        status={displayStatus}
+        extraBadges={
+          <Badge variant="outline" tone="neutral">
+            <span className="capitalize">{run.strategy}</span>
+          </Badge>
+        }
+        recordId={run.id}
+        trigger={run.sourceRef ?? undefined}
+        startedAt={run.startedAt ?? run.createdAt}
+        durationSeconds={durationSeconds}
+        agentCount={detail.executions.data?.data.length ?? null}
+        totalTokens={usageTotals.totalTokens}
+        totalCostUsd={usageTotals.totalCostUsd}
+        costCurrency={usageTotals.costCurrency}
+        isCostEstimate={usageTotals.isCostEstimate}
+      />
+      <RunTabs runId={detail.run.id} query={query}>
+        <section aria-label={activeLabel} className="mt-4">
+          {activeSection === 'overview' ? (
+            <RunOverviewPanel detail={detail} now={now} />
+          ) : activeSection === 'plan' ? (
+            <RunPlanPanel detail={detail} query={query} />
+          ) : activeSection === 'steps' ? (
+            <RunStepsPanel detail={detail} />
+          ) : activeSection === 'tasks' ? (
+            <RunTasksPanel detail={detail} />
+          ) : activeSection === 'orchestration' ? (
+            <RunOrchestrationPanel detail={detail} now={now} query={query} />
+          ) : activeSection === 'briefs' ? (
+            <RunBriefsPanel detail={detail} />
+          ) : activeSection === 'reports' ? (
+            <RunReportsPanel detail={detail} query={query} />
+          ) : activeSection === 'decisions' ? (
+            <RunDecisionsPanel detail={detail} />
+          ) : activeSection === 'verification' ? (
+            <RunVerificationPanel detail={detail} />
+          ) : activeSection === 'development' ? (
+            <RunDevelopmentPanel detail={detail} />
+          ) : activeSection === 'activity' ? (
+            <RunActivityPanel detail={detail} query={query} />
+          ) : (
+            <RunOverviewPanel detail={detail} now={now} />
+          )}
+        </section>
+      </RunTabs>
+    </div>
   )
 }

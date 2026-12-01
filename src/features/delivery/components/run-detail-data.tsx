@@ -1,4 +1,5 @@
 import { Suspense } from 'react'
+import Link from 'next/link'
 import { MapIcon } from '@/components/ui/icons'
 import { nowUnixSeconds } from '@876/projects/shared/core/lib/timestamps'
 import { loadMemberLabels } from '@/features/projects/member-labels'
@@ -8,6 +9,7 @@ import type {
   DeliveryRunSources,
 } from '@/types/delivery-run-detail'
 import { startDeliveryRun } from '../lib/load-run-detail.js'
+import { runLabel } from '../lib/run-label'
 import { LinkedDocumentsData } from './linked-documents-data.js'
 import { AuthorizationEvidenceData } from './authorization-evidence-data.js'
 import {
@@ -29,11 +31,13 @@ import { RunTranscriptsPanel } from './run-transcripts-panel.js'
 import { RunRuntimeData } from './run-runtime-data.js'
 import { RunFinalization, RetryIssueLifecycle } from './run-finalization.js'
 import { RunBriefTimeline } from './run-brief-timeline.js'
+import { TimelineHeader } from './timeline/timeline-header.js'
+import { summarizeUsageTotals } from './timeline/timeline-model.js'
 import { loadRunReviews } from '@/features/reviews/load-review-data'
 import { Callout } from '@/design-system/data/callout'
+import { Badge } from '@/design-system/primitives/badge'
 import { buttonVariants } from '@/design-system/primitives/button'
 import { Skeleton } from '@/design-system/data/skeleton'
-import Link from 'next/link'
 
 async function RunPanelData({
   orgId,
@@ -42,6 +46,7 @@ async function RunPanelData({
   run,
   query,
   now,
+  canFinalize,
   canViewDocs,
   canViewTranscripts,
   canDownloadArchives,
@@ -53,6 +58,7 @@ async function RunPanelData({
   run: DeliveryRunDetail['run']
   query: DeliveryRunQuery
   now: number
+  canFinalize: boolean
   canViewDocs: boolean
   canViewTranscripts: boolean
   canDownloadArchives: boolean
@@ -64,19 +70,31 @@ async function RunPanelData({
         issue,
         project,
         executions,
+        steps,
+        tasks,
+        briefs,
+        decisions,
         checks,
         criteria,
         reports,
         tracking,
+        taskRollups,
+        usageSummary,
         members,
       ] = await Promise.all([
         sources.issue,
         sources.project,
         sources.executions,
+        sources.steps,
+        sources.tasks,
+        sources.briefs,
+        sources.decisions,
         sources.checks,
         sources.criteria,
         sources.reports,
         sources.trackingContext,
+        sources.taskRollups,
+        sources.usageSummary,
         loadMemberLabels(orgId),
       ])
       return (
@@ -86,15 +104,22 @@ async function RunPanelData({
             issue,
             project,
             executions,
+            steps,
+            tasks,
+            briefs,
+            decisions,
             checks,
             criteria,
             reports,
+            taskRollups,
+            usageSummary,
           }}
           trackingHealth={
             tracking && !tracking.error ? tracking.data.trackingHealth : null
           }
           now={now}
           userLabels={members.labels}
+          canDecide={canFinalize}
         />
       )
     }
@@ -320,90 +345,178 @@ export async function RunDetailData({
   const result = await sources.run
   if (result.error)
     return (
-      <Callout tone="negative" role="alert" label="Run could not be loaded">
-        {result.error.message}
-      </Callout>
+      <div className="flex flex-col gap-4">
+        <TimelineHeader
+          breadcrumbs={[{ label: 'Runs', href: '/runs' }]}
+          title="Run"
+          status="failed"
+          recordId={runId}
+          startedAt={null}
+        />
+        <Callout tone="negative" role="alert" label="Run could not be loaded">
+          {result.error.message}
+        </Callout>
+      </div>
     )
+  const run = result.data
   const now = nowUnixSeconds()
-  const finalizationTasks = canFinalize ? await sources.tasks : null
+  const [issue, executions, usageSummary, taskRollups, finalizationTasks] =
+    await Promise.all([
+      sources.issue,
+      sources.executions,
+      sources.usageSummary,
+      sources.taskRollups,
+      canFinalize ? sources.tasks : Promise.resolve(null),
+    ])
+
   const activeSection = resolveRunSection(query, canViewTranscripts)
   const activeLabel =
     DELIVERY_RUN_SECTIONS.find(
       (label) => label.toLowerCase() === activeSection
     ) ?? 'Overview'
   const docsAttention =
-    result.data.docsStatus === 'needs-attention' ||
-    result.data.docsStatus === 'failing'
-  return (
-    <>
-      {canFinalize &&
-      !result.data.issueLifecycleResolution &&
-      result.data.finalization?.issueLifecycle === 'blocked' ? (
-        <RetryIssueLifecycle
-          runId={result.data.id}
-          reason={result.data.finalization.issueLifecycleReason}
-        />
-      ) : null}
-      {canFinalize &&
-      !['completed', 'failed', 'canceled'].includes(result.data.status) ? (
-        <RunFinalization
-          runId={result.data.id}
-          tasks={
-            finalizationTasks && !finalizationTasks.error
-              ? finalizationTasks.data.data
-                  .filter(
-                    (task) =>
-                      task.taskClass !== 'system' &&
-                      !['completed', 'canceled'].includes(
-                        task.runAttempt?.status ?? task.status
-                      )
-                  )
-                  .map((task) => ({ id: task.id, title: task.title }))
-              : []
-          }
-        />
-      ) : null}
-      {canViewDocs ? (
-        <div className="mb-4 flex justify-end">
+    run.docsStatus === 'needs-attention' || run.docsStatus === 'failing'
+  const displayStatus = ['completed', 'failed', 'canceled'].includes(run.status)
+    ? (run.result ?? run.status)
+    : run.status
+  const durationSeconds =
+    run.startedAt !== null
+      ? Math.max(0, (run.completedAt ?? now) - run.startedAt)
+      : null
+  const usageTotals = summarizeUsageTotals(
+    usageSummary.error ? null : usageSummary.data,
+    taskRollups.error ? [] : taskRollups.data
+  )
+
+  const canRetryLifecycle =
+    canFinalize &&
+    !run.issueLifecycleResolution &&
+    run.finalization?.issueLifecycle === 'blocked'
+  const canResolveRun =
+    canFinalize && !['completed', 'failed', 'canceled'].includes(run.status)
+
+  const headerActions =
+    canViewDocs || canRetryLifecycle || canResolveRun ? (
+      <>
+        {canViewDocs ? (
           <Link
-            href={`/projects/${encodeURIComponent(result.data.projectId)}/change-tours/${encodeURIComponent(result.data.issueId)}?run=${encodeURIComponent(result.data.id)}`}
-            className={buttonVariants({ variant: 'ghost' })}
+            href={`/projects/${encodeURIComponent(run.projectId)}/change-tours/${encodeURIComponent(run.issueId)}?run=${encodeURIComponent(run.id)}`}
+            className={buttonVariants({ variant: 'outline', size: 'sm' })}
           >
-            <MapIcon aria-hidden="true" />
-            View Change Tour
+            <MapIcon aria-hidden="true" className="size-3.5" />
+            Change Tour
           </Link>
-        </div>
-      ) : null}
-      {canViewDocs && docsAttention ? (
-        <div className="mb-4">
-          <Callout
-            tone="warning"
-            role="status"
-            label={
-              result.data.docsStatus === 'failing'
-                ? 'Docs obligations are failing'
-                : 'Docs needs attention'
+        ) : null}
+        {canRetryLifecycle ? (
+          <RetryIssueLifecycle
+            runId={run.id}
+            reason={run.finalization?.issueLifecycleReason ?? null}
+          />
+        ) : null}
+        {canResolveRun ? (
+          <RunFinalization
+            runId={run.id}
+            tasks={
+              finalizationTasks && !finalizationTasks.error
+                ? finalizationTasks.data.data
+                    .filter(
+                      (task) =>
+                        task.taskClass !== 'system' &&
+                        !['completed', 'canceled'].includes(
+                          task.runAttempt?.status ?? task.status
+                        )
+                    )
+                    .map((task) => ({ id: task.id, title: task.title }))
+                : []
             }
-          >
-            {canMaintainDocs ? (
-              <a
-                href={`/projects/${encodeURIComponent(result.data.projectId)}/docs/maintain`}
-                className="underline underline-offset-4"
-              >
-                Open Docs Maintain to resolve open obligations.
-              </a>
-            ) : (
-              'Documentation obligations are unresolved for this Run.'
-            )}
-          </Callout>
-        </div>
+          />
+        ) : null}
+      </>
+    ) : undefined
+
+  const breadcrumbs = [
+    { label: 'Runs', href: '/runs' },
+    ...(issue.data
+      ? [
+          {
+            label: issue.data.identifier,
+            href: `/issues/${encodeURIComponent(issue.data.identifier)}`,
+          },
+        ]
+      : query.issueRef
+        ? [
+            {
+              label: query.issueRef,
+              href: `/issues/${encodeURIComponent(query.issueRef)}/runs`,
+            },
+          ]
+        : []),
+  ]
+
+  const triggerNode = run.sourceRef ? (
+    <span>
+      {run.strategy} · <span className="font-mono text-xs">{run.sourceRef}</span>
+    </span>
+  ) : (
+    <span className="capitalize">{run.strategy} run</span>
+  )
+
+  return (
+    <div className="flex min-w-0 flex-col gap-4">
+      <TimelineHeader
+        breadcrumbs={breadcrumbs}
+        title={runLabel({
+          issueIdentifier: issue.data?.identifier,
+          title: run.title,
+          number: run.number,
+        })}
+        status={displayStatus}
+        extraBadges={
+          <Badge variant="outline" tone="neutral">
+            <span className="capitalize">{run.strategy}</span>
+          </Badge>
+        }
+        actions={headerActions}
+        recordId={run.id}
+        trigger={triggerNode}
+        startedAt={run.startedAt ?? run.createdAt}
+        durationSeconds={durationSeconds}
+        agentCount={executions.data?.data.length ?? null}
+        totalTokens={usageTotals.totalTokens}
+        totalCostUsd={usageTotals.totalCostUsd}
+        costCurrency={usageTotals.costCurrency}
+        isCostEstimate={usageTotals.isCostEstimate}
+      />
+
+      {canViewDocs && docsAttention ? (
+        <Callout
+          tone="warning"
+          role="status"
+          label={
+            run.docsStatus === 'failing'
+              ? 'Docs obligations are failing'
+              : 'Docs needs attention'
+          }
+        >
+          {canMaintainDocs ? (
+            <a
+              href={`/projects/${encodeURIComponent(run.projectId)}/docs/maintain`}
+              className="underline underline-offset-4"
+            >
+              Open Docs Maintain to resolve open obligations.
+            </a>
+          ) : (
+            'Documentation obligations are unresolved for this Run.'
+          )}
+        </Callout>
       ) : null}
+
       <RunTabs
-        runId={result.data.id}
+        runId={run.id}
         query={query}
         canViewTranscripts={canViewTranscripts}
       >
-        <section aria-label={activeLabel}>
+        <section aria-label={activeLabel} className="mt-4">
           <Suspense
             fallback={
               <div role="status" aria-label={`Loading ${activeLabel}`}>
@@ -415,9 +528,10 @@ export async function RunDetailData({
               orgId={orgId}
               section={activeSection}
               sources={sources}
-              run={result.data}
+              run={run}
               query={query}
               now={now}
+              canFinalize={canFinalize}
               canViewDocs={canViewDocs}
               canViewTranscripts={canViewTranscripts}
               canDownloadArchives={canDownloadArchives}
@@ -426,6 +540,6 @@ export async function RunDetailData({
           </Suspense>
         </section>
       </RunTabs>
-    </>
+    </div>
   )
 }

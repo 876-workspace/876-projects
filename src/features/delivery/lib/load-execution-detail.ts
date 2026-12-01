@@ -1,5 +1,7 @@
 import 'server-only'
+import type { Run } from '@876/projects/contracts'
 import { projects } from '@/lib/clients/projects'
+import { buildUsageSummaryQueryForRun } from '../components/timeline/timeline-model.js'
 
 /** Resolve the tenant-scoped primary resource before requesting its evidence. */
 export async function loadExecutionDetail(
@@ -44,5 +46,47 @@ export async function loadExecutionDetail(
       development,
     },
     error: null,
+  } as const
+}
+
+/**
+ * Load timeline, step/task, decision, rollup, and usage context for the
+ * Execution detail workspace after the primary execution has been authorized.
+ */
+export async function loadExecutionTimelineContext(
+  orgId: string,
+  runId: string,
+  executionId: string,
+  run: Run | null,
+  now: number
+) {
+  const delivery = projects.delivery
+  const [
+    runtimeTimeline,
+    taskRollups,
+    steps,
+    tasks,
+    briefs,
+    decisions,
+    usageSummary,
+  ] = await Promise.all([
+    projects.runtime.timeline(orgId, executionId, { limit: 1000 }),
+    projects.runtime.taskRollups(orgId, runId),
+    delivery.steps.list(orgId, runId),
+    delivery.tasks.list(orgId, runId),
+    delivery.briefs.list(orgId, runId),
+    delivery.decisions.list(orgId, runId),
+    run
+      ? delivery.usage.summary(orgId, buildUsageSummaryQueryForRun(run, now))
+      : Promise.resolve({ data: null, error: null }),
+  ])
+  return {
+    runtimeTimeline,
+    taskRollups,
+    steps,
+    tasks,
+    briefs,
+    decisions,
+    usageSummary,
   } as const
 }

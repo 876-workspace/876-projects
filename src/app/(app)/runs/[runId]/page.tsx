@@ -1,9 +1,6 @@
 import type { Metadata } from 'next'
-import Link from 'next/link'
 import { Suspense } from 'react'
 
-import { DetailHero } from '@/components/patterns/detail/detail-hero'
-import { PlayCircleIcon } from '@/components/ui/icons'
 import { RunDetailData } from '@/features/delivery/components/run-detail-data'
 import {
   requireAppAccess,
@@ -12,7 +9,6 @@ import {
 import type { DeliveryRunQuery } from '@/types/delivery-run-detail'
 import { canAccess, canAccessModule } from '@/lib/auth/access-context'
 import { Page, PageBack } from '@/design-system/layout/page'
-import { IconTile } from '@/design-system/primitives/icon-tile'
 import { Skeleton } from '@/design-system/data/skeleton'
 
 export const metadata: Metadata = { title: 'Run' }
@@ -32,35 +28,25 @@ export default async function DeliveryRunPage({
   const query = await searchParams
   const returnHref = query.issueRef
     ? `/issues/${encodeURIComponent(query.issueRef)}/runs`
-    : '/issues'
-  const returnLabel = query.issueRef ? `${query.issueRef} delivery` : 'Issues'
+    : '/runs'
+  const returnLabel = query.issueRef ? `${query.issueRef} delivery` : 'Runs'
+
   return (
     <Page>
       <PageBack href={returnHref} label={returnLabel} />
-      <DetailHero
-        responsive
-        iconDesktop="hide"
-        icon={
-          <IconTile tone="violet" variant="solid" size="xl">
-            <PlayCircleIcon aria-hidden="true" />
-          </IconTile>
-        }
-        eyebrow={
-          <Link href={returnHref} className="hover:text-fg">
-            {returnLabel}
-          </Link>
-        }
-        title="Run"
-      />
       <Suspense
         fallback={
           <div
-            className="grid gap-4"
+            className="flex flex-col gap-4"
             aria-label="Loading run"
             aria-hidden="true"
           >
-            <Skeleton className="h-10" />
-            <Skeleton className="h-52" />
+            <Skeleton className="h-16" />
+            <Skeleton className="h-56" />
+            <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1fr)_340px]">
+              <Skeleton className="h-64" />
+              <Skeleton className="h-64" />
+            </div>
           </div>
         }
       >

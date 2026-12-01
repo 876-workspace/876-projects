@@ -18,6 +18,8 @@ const mocks = vi.hoisted(() => ({
   project: vi.fn(),
   criteria: vi.fn(),
   development: vi.fn(),
+  taskRollups: vi.fn(),
+  usageSummary: vi.fn(),
 }))
 vi.mock('@/lib/clients/projects', () => ({
   projects: {
@@ -36,6 +38,10 @@ vi.mock('@/lib/clients/projects', () => ({
       verifications: { list: mocks.checks },
       reports: { listByRun: mocks.reports },
       acceptanceCriteria: { list: mocks.criteria },
+      usage: { summary: mocks.usageSummary },
+    },
+    runtime: {
+      taskRollups: mocks.taskRollups,
     },
     issues: { retrieve: mocks.issue },
     projects: { retrieve: mocks.project },
@@ -90,6 +96,18 @@ beforeEach(() => {
   })
   mocks.project.mockResolvedValue({
     data: { slug: 'projects', name: 'Projects' },
+    error: null,
+  })
+  mocks.taskRollups.mockResolvedValue({ data: [], error: null })
+  mocks.usageSummary.mockResolvedValue({
+    data: {
+      since: '1970-01-01',
+      until: '1970-01-01',
+      groupBy: 'model',
+      costLabel: 'estimate',
+      groups: [],
+      limits: [],
+    },
     error: null,
   })
 })
