@@ -4,6 +4,7 @@ import type { NextFunction, Request, Response } from 'express'
 
 import { secretsMatch } from '../../http/internal-auth.js'
 import { sendProjectsError } from '../../http/result.js'
+import { RateBuckets } from '../../platform/rate-buckets.js'
 import { toDbUnixSeconds, nowUnixSeconds } from '../../platform/timestamps.js'
 import * as repository from './integration.repository.js'
 import type { IntegrationScope } from './integration.schemas.js'
@@ -11,9 +12,7 @@ import type { IntegrationScope } from './integration.schemas.js'
 export const INTEGRATION_RATE_LIMIT_PER_MINUTE = 600
 const RATE_LIMIT_WINDOW_MS = 60_000
 
-type RateBucket = { windowStart: number; count: number }
-
-const rateBuckets = new Map<string, RateBucket>()
+const rateBuckets = new RateBuckets(RATE_LIMIT_WINDOW_MS)
 
 export function resetIntegrationRateLimits(): void {
   rateBuckets.clear()
@@ -23,13 +22,7 @@ export function checkIntegrationRateLimit(
   clientId: string,
   nowMs: number = Date.now()
 ): boolean {
-  const bucket = rateBuckets.get(clientId)
-  if (!bucket || nowMs - bucket.windowStart >= RATE_LIMIT_WINDOW_MS) {
-    rateBuckets.set(clientId, { windowStart: nowMs, count: 1 })
-    return true
-  }
-  bucket.count += 1
-  return bucket.count <= INTEGRATION_RATE_LIMIT_PER_MINUTE
+  return rateBuckets.allow(clientId, INTEGRATION_RATE_LIMIT_PER_MINUTE, nowMs)
 }
 
 export type ParsedIntegrationToken = {

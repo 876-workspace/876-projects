@@ -189,13 +189,16 @@ const textOf = (result: Awaited<ReturnType<Client['callTool']>>) =>
     .map((c) => c.text)
     .join('\n')
 
+let sessionTestHome: string
 beforeEach(() => {
-  vi.stubEnv('HOME', mkdtempSync(resolve(tmpdir(), 'mcp-session-')))
+  sessionTestHome = mkdtempSync(resolve(tmpdir(), 'mcp-session-'))
+  vi.stubEnv('HOME', sessionTestHome)
   for (const name of [
     'PROJECTS_EXECUTION_ID',
     'PROJECTS_CALLER_EXECUTION_ID',
     'PROJECTS_BRIEF_ID',
     'PROJECTS_PROJECT_ID',
+    'PROJECTS_PROJECT_KEY',
     'PROJECTS_MODEL',
     'CLAUDECODE',
     'CLAUDE_PID',
@@ -234,7 +237,10 @@ beforeEach(() => {
   )
   vi.spyOn(defaultProcessIO, 'exec').mockRejectedValue(new Error('no ps'))
 })
-afterEach(() => vi.unstubAllEnvs())
+afterEach(() => {
+  vi.unstubAllEnvs()
+  rmSync(sessionTestHome, { recursive: true, force: true })
+})
 
 describe('agent sessions', () => {
   it('warns orchestrators about unfinished children and forwards acknowledgements', async () => {
@@ -1295,6 +1301,60 @@ describe('bundled role defaults', () => {
         model: 'claude-sonnet-4-6',
         effort: 'low',
       })
+    } finally {
+      await s.close()
+    }
+  })
+
+  it.each([
+    { args: { issue: 'PROJ-215' }, placement: { issueKey: 'PROJ-215' } },
+    { args: { project: 'STO' }, placement: { projectKey: 'STO' } },
+  ])('passes explicit placement through for an existing hook session', async ({ args, placement }) => {
+    vi.stubEnv('CLAUDE_CODE_SESSION_ID', 'claude-hooked')
+    vi.stubEnv('PROJECTS_PROJECT_ID', 'prj_inventory')
+    await writeState(process.env.HOME!, 'claude-hooked', {
+      organizationId: config.organizationId,
+      harness: 'claude-code',
+      sessionId: 'root',
+    })
+    const s = await setup()
+    s.retrieve.mockResolvedValueOnce({ data: {
+      id: 'root', runId: 'inventory-run', state: 'idle', nativeRef: 'claude-code:claude-hooked',
+    }, error: null } as never)
+    try {
+      const tasks = [{ title: 'Verify the fleet view', status: 'in_progress' }]
+      const result = await callOperation(s.registry, 'session.start', {
+        title: 'Fleet board', role: 'orchestrator', tasks, ...args,
+      })
+      expect(result.isError).toBeFalsy()
+      const input = s.start.mock.calls[0]?.[1]
+      expect(input).toMatchObject({
+        ...placement, title: 'Fleet board', tasks, nativeRef: 'claude-code:claude-hooked',
+        identity: { role: 'orchestrator' },
+      })
+      expect(input).not.toHaveProperty('projectId')
+      expect(input).not.toHaveProperty('parent')
+    } finally {
+      await s.close()
+    }
+  })
+
+  it('ends a session with a compact result when the API returns a large history', async () => {
+    const s = await setup()
+    s.end.mockResolvedValueOnce({ data: {
+      id: 'root', title: 'Fleet board', runId: 'run', stage: 'verifying',
+      state: 'ended', outcome: 'completed', endedAt: '2026-11-30T00:00:00Z',
+      children: [{ id: 'child', summary: 'x'.repeat(84_000) }],
+    }, error: null } as never)
+    try {
+      setCurrentSession('root')
+      const result = await callOperation(s.registry, 'session.end', {
+        outcome: 'completed', summary: 'Done',
+      })
+      expect(result.structuredContent).toMatchObject({
+        sessionId: 'root', runId: 'run', state: 'ended', outcome: 'completed',
+      })
+      expect(Buffer.byteLength(JSON.stringify(result))).toBeLessThan(3_000)
     } finally {
       await s.close()
     }

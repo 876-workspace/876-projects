@@ -4,6 +4,7 @@ import { claimsVersion } from '../issue-claims/issue-claim.pathcheck.js'
 import { reportUncommitted } from '../issue-claims/issue-claim.uncommitted.js'
 import { Prisma } from '../../db/generated/prisma/client.js'
 import { prisma } from '../../db/index.js'
+import { endClosedRunExecutions, endOrphanExecutions } from './delivery.execution-sweep.js'
 
 export async function enrollMachine(input: {
   tenantId: string
@@ -180,7 +181,7 @@ export async function recordMachineHeartbeat(
         ? body.t3LinkedEnvironments
         : body.facts?.t3LinkedEnvironments
 
-    return tx.machine.update({
+    const updated = await tx.machine.update({
       where,
       data: {
         lastHeartbeatAt: now,
@@ -222,6 +223,10 @@ export async function recordMachineHeartbeat(
           : {}),
       },
     })
+    // Include this heartbeat's observations in the tenant-wide cleanup cycle.
+    await endClosedRunExecutions(tx, tenantId, now)
+    await endOrphanExecutions(tx, tenantId, now)
+    return updated
   })
 }
 

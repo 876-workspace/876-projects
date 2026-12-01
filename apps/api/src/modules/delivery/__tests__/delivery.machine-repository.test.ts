@@ -2,7 +2,11 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 const { tx, database } = vi.hoisted(() => {
   const tx = {
     $executeRaw: vi.fn(),
-    machine: { findUnique: vi.fn(), upsert: vi.fn(), update: vi.fn() },
+    $queryRaw: vi.fn(),
+    execution: { findMany: vi.fn(), updateManyAndReturn: vi.fn() },
+    executionRuntimeBinding: { updateMany: vi.fn() },
+    delegationAccessRequest: { updateMany: vi.fn() },
+    machine: { findMany: vi.fn(), findUnique: vi.fn(), upsert: vi.fn(), update: vi.fn() },
     machineEnrollment: { findFirst: vi.fn(), create: vi.fn() },
   }
   return {
@@ -42,10 +46,42 @@ const input = {
 beforeEach(() => {
   vi.clearAllMocks()
   tx.machine.findUnique.mockResolvedValue(null)
+  tx.machine.findMany.mockResolvedValue([])
   tx.machineEnrollment.findFirst.mockResolvedValue(null)
+  tx.execution.findMany.mockResolvedValue([])
 })
 
 describe('delivery.machine repository', () => {
+  it('reconciles an orphan on a machine heartbeat without a live view request', async () => {
+    tx.machine.findUnique.mockResolvedValue({ sampledAt: null, inventories: null })
+    tx.execution.findMany.mockResolvedValueOnce([]).mockResolvedValueOnce([{ id: 'orphan' }])
+    tx.$queryRaw.mockResolvedValueOnce([{ id: 'orphan' }])
+    tx.execution.updateManyAndReturn.mockResolvedValueOnce([{ id: 'orphan' }])
+    await recordMachineHeartbeat('tenant', 'machine', {}, 10_000n)
+    expect(tx.execution.updateManyAndReturn).toHaveBeenCalledWith(expect.objectContaining({
+      where: expect.objectContaining({ tenantId: 'tenant', id: { in: ['orphan'] } }),
+      data: expect.objectContaining({ finishedAt: 10_000n, terminationReason: expect.stringMatching(/^lost: /) }),
+    }))
+  })
+
+  it('stores the incoming process observations before checking for orphans', async () => {
+    const process = {
+      pid: 42, startTime: '100', harness: 'codex', parents: [], cwd: null,
+      cpuPercent: null, rssBytes: null, account: null, executionId: 'live',
+      protected: false, protectedReason: null,
+    }
+    tx.machine.findUnique.mockResolvedValue({ sampledAt: null, inventories: null })
+    tx.machine.findMany.mockImplementationOnce(async () => [
+      { observedProcesses: tx.machine.update.mock.calls[0]?.[0].data.observedProcesses },
+    ])
+
+    await recordMachineHeartbeat('tenant', 'machine', { processes: [process] }, 10_000n)
+
+    expect(tx.execution.findMany).toHaveBeenLastCalledWith(expect.objectContaining({
+      where: expect.objectContaining({ NOT: { id: { in: ['live'] } } }),
+    }))
+  })
+
   it('serializes first enrollment and stores only the supplied hash', async () => {
     expect(await enrollMachine(input)).toBe('enrolled')
     expect(tx.$executeRaw).toHaveBeenCalledOnce()

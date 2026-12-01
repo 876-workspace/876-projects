@@ -820,7 +820,7 @@ describe('incident replay', () => {
     ).toMatchObject({
       kind: 'parent',
       source: 'ancestry',
-      parent: { executionId: 'agex_parent' },
+      parent: { nativeRef: { harness: 'claude-code', nativeSessionId: 'parent' } },
     })
   })
 })

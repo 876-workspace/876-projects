@@ -7,6 +7,7 @@ import {
 import { docsRequirementLine } from './docs-requirement-line.js'
 import {
   findHarnessPid,
+  formatNativeRef,
   hasT3Ancestor,
   PARENT_SESSION_ENV,
   parseParentSession,
@@ -674,8 +675,7 @@ export function registerAgentSessionTools(
           if (
             !config.principal &&
             boundSession &&
-            ((a.parent && a.parent !== boundSession) ||
-              (!a.parent && envBound !== undefined))
+              a.parent && a.parent !== boundSession
           )
             return toolError(
               'auth/forbidden-capability',
@@ -700,9 +700,16 @@ export function registerAgentSessionTools(
               ? await client.agentSessions.retrieve(org, boundId)
               : null
             if (bound?.error) return toolError(bound.error)
-            if (bound?.data && bound.data.state !== 'ended') {
+            const openBinding = bound?.data?.state !== 'ended' ? bound?.data : null
+            const namesWork = Boolean(a.issue || a.project)
+            if (!a.parent && envBound && (!namesWork || openBinding?.id !== envBound))
+              return toolError(
+                'auth/forbidden-capability',
+                'parent: use your bound session to create a child'
+              )
+            if (openBinding && !namesWork) {
               const boundIdentity = (
-                bound.data as {
+                openBinding as {
                   identity?: {
                     harness?: { value?: string | null }
                     model?: { value?: string | null }
@@ -724,8 +731,8 @@ export function registerAgentSessionTools(
                 (boundIdentity && !boundIdentity.reasoningEffort?.value
                   ? discovered.reasoningEffort
                   : undefined)
-              const updated = await withSessionActivity(bound.data.id, () =>
-                client.agentSessions.update(org, bound.data.id, {
+              const updated = await withSessionActivity(openBinding.id, () =>
+                client.agentSessions.update(org, openBinding.id, {
                   identity: {
                     ...(missingHarness
                       ? {
@@ -765,11 +772,11 @@ export function registerAgentSessionTools(
                   })
                 }
               }
-              if (!hasRequestThread()) setCurrentSession(bound.data.id)
-              noteSessionActivity(bound.data.id)
+              if (!hasRequestThread()) setCurrentSession(openBinding.id)
+              noteSessionActivity(openBinding.id)
               return toolSuccess(
-                `session: ${bound.data.id}\nexecution: ${bound.data.id}\nrun: ${bound.data.runId}\nAlready tracked; keep using your own todo tool.\n${await fleetSummary(client, org)}`,
-                { session: updated.data, sessionId: bound.data.id }
+                `session: ${openBinding.id}\nexecution: ${openBinding.id}\nrun: ${openBinding.runId}\nAlready tracked; keep using your own todo tool.\n${await fleetSummary(client, org)}`,
+                { session: updated.data, sessionId: openBinding.id }
               )
             }
             if (
@@ -794,8 +801,10 @@ export function registerAgentSessionTools(
             const resolvedEffort = a.parent
               ? a.reasoningEffort
               : (a.reasoningEffort ?? discovered.reasoningEffort)
-            const envProject =
-              process.env.PROJECTS_PROJECT_ID?.trim() || undefined
+            const envProject = a.issue
+              ? undefined
+              : process.env.PROJECTS_PROJECT_ID?.trim() ||
+                process.env.PROJECTS_PROJECT_KEY?.trim() || undefined
             const manifestResult =
               !a.project && !a.issue && !a.parent && !envProject
                 ? readProjectManifest(process.cwd())
@@ -828,13 +837,20 @@ export function registerAgentSessionTools(
             // orchestrator's PROJECTS_PARENT_SESSION: start under it, not as
             // a detached root.
             const inheritedParent =
-              !a.parent && !envBound
+              !a.parent && !envBound && !a.project && !a.issue && !openBinding
                 ? await inheritedParentSession(nativeId)
                 : undefined
+            const nativeHarness = resolvePidHarnessKey(observed?.name, process.env)
+            const nativeRef = openBinding?.nativeRef ?? (
+              nativeId && nativeHarness
+                ? formatNativeRef({ harness: nativeHarness, nativeSessionId: nativeId })
+                : undefined
+            )
             const startInput = {
               title: a.title,
               plan: a.plan,
-              ...(a.tasks?.length ? { tasks: a.tasks } : {}),
+              ...(a.tasks ? { tasks: a.tasks } : {}),
+              ...(nativeRef && !a.parent ? { nativeRef } : {}),
               stage: a.stage as 'planning' | 'implementing' | undefined,
               ...(project
                 ? /^(?:prj_|proj_|[0-9a-f]{8}-)/i.test(project)
@@ -1137,8 +1153,20 @@ export function registerAgentSessionTools(
           )
         }
         return toolSuccess(
-          `${id} ${r.data.stage} ${r.data.outcome ?? r.data.state}${warning}${docsLine}${releaseWarning}`,
-          { ...r.data, sessionId: id }
+          `${id} ${r.data.stage} ${r.data.outcome ?? r.data.state}${(docsLine + releaseWarning).slice(0, 2_000)}`,
+          {
+            id,
+            sessionId: id,
+            runId: r.data.runId,
+            projectId: r.data.projectId,
+            issueId: r.data.issueId,
+            title: r.data.title?.slice(0, 200),
+            stage: r.data.stage,
+            state: r.data.state,
+            outcome: r.data.outcome,
+            endedAt: r.data.endedAt,
+            endReason: r.data.endReason,
+          }
         )
       })
     )

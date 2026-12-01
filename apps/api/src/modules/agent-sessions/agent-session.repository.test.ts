@@ -13,6 +13,9 @@ import {
   touch,
   listRun,
   reconcile,
+  reconcileOrphans,
+  list,
+  SESSION_LIST_LIMIT,
   accessRequests,
   buildServerRecoveryReport,
   STALLED_CHILD_SECONDS,
@@ -567,5 +570,74 @@ describe('agent session activity repository', () => {
       }),
     ])
     expect(rows[0]).not.toHaveProperty('tokenId')
+  })
+})
+
+describe('session sweeps and bounded listing', () => {
+  it('excludes observed executions from silence and expired-lease reconciliation', async () => {
+    const findMany = vi.fn().mockResolvedValue([])
+    const tx = {
+      execution: { findMany },
+      executionRuntimeBinding: {},
+    } as unknown as Prisma.TransactionClient
+
+    expect(await reconcile(tx, 'tenant', 10_000n, new Set(['live']))).toEqual([])
+    const { OR } = findMany.mock.calls[0]![0].where
+    const observed = { id: { in: ['live'] } }
+    expect(OR.map((where: { NOT: unknown }) => where.NOT)).toEqual([
+      observed,
+      observed,
+      { AND: [observed, { runtimeBinding: { is: { runtimeStatus: 'lost' } } }] },
+      observed,
+    ])
+  })
+
+  it('reconcileOrphans ends closed-run and ownerless executions and expires their access requests', async () => {
+    const findMany = vi
+      .fn()
+      .mockResolvedValueOnce([{ id: 'closed' }])
+      .mockResolvedValueOnce([{ id: 'orphan' }])
+    const expire = vi.fn().mockResolvedValue({ count: 0 })
+    const tx = {
+      $queryRaw: vi.fn()
+        .mockResolvedValueOnce([{ id: 'closed' }])
+        .mockResolvedValueOnce([{ id: 'orphan' }]),
+      machine: { findMany: vi.fn().mockResolvedValue([]) },
+      execution: {
+        findMany,
+        updateManyAndReturn: vi.fn()
+          .mockResolvedValueOnce([{ id: 'closed' }])
+          .mockResolvedValueOnce([{ id: 'orphan' }]),
+      },
+      executionRuntimeBinding: { updateMany: vi.fn().mockResolvedValue({ count: 0 }) },
+      delegationAccessRequest: { updateMany: expire },
+    } as unknown as Prisma.TransactionClient
+    expect(await reconcileOrphans(tx, 'tenant', 10_000n)).toEqual([
+      'closed',
+      'orphan',
+    ])
+    expect(expire).toHaveBeenCalledTimes(2)
+    expect(expire).toHaveBeenCalledWith({
+      where: { tenantId: 'tenant', executionId: { in: ['closed'] }, status: 'pending' },
+      data: { status: 'expired', decidedAt: 10_000n },
+    })
+  })
+
+  it('list never loads more than the cap, and only recent history when windowed', async () => {
+    const findMany = vi.fn().mockResolvedValue([])
+    const tx = { execution: { findMany } } as unknown as Prisma.TransactionClient
+    await list(tx, 'tenant', 123n)
+    const args = findMany.mock.calls[0]![0] as {
+      take: number
+      where: { AND: unknown[] }
+    }
+    expect(args.take).toBe(SESSION_LIST_LIMIT)
+    expect(JSON.stringify(args.where.AND, (_k, v) => typeof v === 'bigint' ? v.toString() : v)).toContain(
+      '"finishedAt":{"gte":"123"}'
+    )
+    await list(tx, 'tenant')
+    expect(
+      (findMany.mock.calls[1]![0] as { where: { AND: unknown[] } }).where.AND
+    ).toHaveLength(1)
   })
 })

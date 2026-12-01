@@ -990,6 +990,10 @@ async function handle(
       state.effort = event.effort ?? state.effort ?? configured.effort
       state.version = event.version ?? configured.version ?? state.version
       if (event.role) state.role = event.role
+      // A session already adopted (or declared a child by its harness) stays one.
+      const adoptedChild = Boolean(
+        state.sessionId || state.parentNativeId || event.parentNativeId
+      )
       if (event.parentNativeId) state.parentNativeId = event.parentNativeId
       let parentExecutionId: string | undefined
       const lineage = await resolveLineage({
@@ -1007,6 +1011,14 @@ async function handle(
             ? lineage.parent.executionId
             : undefined)
         let title = 'Delegated work'
+        // A process that merely runs somewhere below a hooked harness (a
+        // one-shot `claude -p` or probe a tool started) is not a worker. Only
+        // a launch the orchestrator recorded as a delegate intent, a parent
+        // named in the environment, or a launcher-set Brief makes one.
+        let launchedByOrchestrator =
+          adoptedChild ||
+          lineage.source === 'env' ||
+          Boolean(lineage.briefId)
         if ('executionId' in lineage.parent)
           parentExecutionId = lineage.parent.executionId
         if (parentRef) {
@@ -1031,17 +1043,22 @@ async function handle(
                 if (intent) {
                   title = `${harness} worker${intent.description ? `: ${intent.description}` : ''}`
                   intent.matched = true
+                  launchedByOrchestrator = true
                 }
                 latest.delegating = delegatingUntil()
               }
             )
         }
-        await tolerate876(
-          homeDir,
-          'ensureSession',
-          () => ensureSession(title, parentInput(lineage.parent)),
-          undefined
-        )
+        if (launchedByOrchestrator || 'executionId' in lineage.parent) {
+          await tolerate876(
+            homeDir,
+            'ensureSession',
+            () => ensureSession(title, parentInput(lineage.parent)),
+            undefined
+          )
+        } else {
+          state.parentNativeId = undefined
+        }
       }
       await save()
       const parent = state.parentNativeId

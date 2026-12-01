@@ -1,6 +1,7 @@
 import type { NextFunction, Request, Response } from 'express'
 
 import { sendProjectsError } from '../../http/result.js'
+import { RateBuckets } from '../../platform/rate-buckets.js'
 
 const RATE_LIMIT_WINDOW_MS = 60_000
 
@@ -13,9 +14,7 @@ export const DELEGATION_RATE_LIMITS = {
 
 export type DelegationRateOperation = keyof typeof DELEGATION_RATE_LIMITS
 
-type RateBucket = { windowStart: number; count: number }
-
-const rateBuckets = new Map<string, RateBucket>()
+const rateBuckets = new RateBuckets(RATE_LIMIT_WINDOW_MS)
 
 export function resetDelegationRateLimits(): void {
   rateBuckets.clear()
@@ -27,14 +26,7 @@ export function checkDelegationRateLimit(
   nowMs: number = Date.now()
 ): boolean {
   const key = `${organizationId}:${operation}`
-  const limit = DELEGATION_RATE_LIMITS[operation]
-  const bucket = rateBuckets.get(key)
-  if (!bucket || nowMs - bucket.windowStart >= RATE_LIMIT_WINDOW_MS) {
-    rateBuckets.set(key, { windowStart: nowMs, count: 1 })
-    return true
-  }
-  bucket.count += 1
-  return bucket.count <= limit
+  return rateBuckets.allow(key, DELEGATION_RATE_LIMITS[operation], nowMs)
 }
 
 export function delegationRateLimit(operation: DelegationRateOperation) {

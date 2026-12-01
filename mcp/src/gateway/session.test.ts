@@ -290,7 +290,7 @@ describe('projects_session', () => {
         stage: 'planning',
         tasks: [
           { title: 'one', status: 'pending' },
-          { title: 'two', status: 'pending' },
+          { title: 'two', status: 'in_progress' },
         ],
       },
     })
@@ -299,7 +299,10 @@ describe('projects_session', () => {
       role: 'orchestrator',
       issue: 'PROJ-1',
       stage: 'planning',
-      plan: ['one', 'two'],
+      tasks: [
+        { title: 'one', status: 'pending' },
+        { title: 'two', status: 'in_progress' },
+      ],
     })
     expect(textOf(result).split('\n')[0]).toBe('session.start: Gateway work')
   })

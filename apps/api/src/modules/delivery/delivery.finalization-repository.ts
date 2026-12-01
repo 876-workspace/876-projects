@@ -1,4 +1,5 @@
 import { Prisma } from '../../db/generated/prisma/client.js'
+import { endClosedRunExecutions } from './delivery.execution-sweep.js'
 import {
   isSemanticTaskClass,
   tenantIdFromRow,
@@ -578,6 +579,9 @@ export function withRunCompletionWrite<T>(
           await tx.deliveryEvent.create({
             data: { ...event, metadata: event.metadata ?? Prisma.DbNull },
           })
+          // Closing a Run ends what it left open; a closed Run accepts no
+          // status writes, so nothing else could.
+          await endClosedRunExecutions(tx, tenantId, timestamp, runId)
           const rootEvent =
             EXECUTION_STATUS_EVENTS[
               (patch?.finalization?.execution?.status ??

@@ -45,8 +45,12 @@ export const TRANSITIONS_TO_VERIFYING: Record<
   verifying: [],
 }
 
+export const TERMINAL_RUN_STATUSES: readonly string[] = [
+  'completed', 'canceled', 'failed',
+]
+
 export function isTerminalRunStatus(status: string): boolean {
-  return status === 'completed' || status === 'canceled' || status === 'failed'
+  return TERMINAL_RUN_STATUSES.includes(status)
 }
 
 export function canTransitionRun(from: RunStatus, to: RunStatus): boolean {
