@@ -341,6 +341,8 @@ beforeEach(() => {
   tx.runTaskAttempt.createMany.mockImplementation(({ data }) => ({
     count: data.length,
   }))
+  tx.runTask.updateMany.mockResolvedValue({ count: 0 })
+  tx.runTaskAttempt.updateMany.mockResolvedValue({ count: 0 })
   tx.project.findFirst.mockResolvedValue({ id: 'project' })
   tx.issue.findFirst.mockResolvedValue({ id: 'issue' })
   tx.workflowState.findFirst.mockResolvedValue({ id: 'state', key: 'todo' })
@@ -2594,5 +2596,346 @@ describe('idleExpired', () => {
     expect(
       idleExpired(session(IDLE_DROP_MS, 'idle', [session(1000, 'ended')]), at)
     ).toBe(true)
+  })
+})
+
+describe('moving a no-Issue bucket session to a real Issue (PROJ-243)', () => {
+  const standingRow = (
+    id = 'orch-bucket',
+    extra: Record<string, unknown> = {}
+  ) =>
+    row(id, {
+      role: 'orchestrator',
+      runId: 'run-standing',
+      run: {
+        id: 'run-standing',
+        steps: [],
+        projectId: 'project-inv',
+        issueId: 'standing-inv-235',
+        issue: {
+          id: 'standing-inv-235',
+          identifier: 'INV-235',
+          goalId: null,
+          creatorActorId: 'agent-sessions:standing',
+        },
+      },
+      ...extra,
+    })
+
+  it('moves a standing-bucket session to a real Issue via update so later children follow its new Run', async () => {
+    const orch = standingRow('orch-bucket', {
+      assignedTasks: [
+        {
+          id: 'task-1',
+          title: 'Investigate',
+          status: 'in-progress',
+          position: 0,
+          issueId: 'standing-inv-235',
+          updatedAt: timestamp,
+        },
+      ],
+    })
+    rows.push(orch)
+    mocks.startLookups.mockResolvedValue({
+      project: { id: 'project-proj' },
+      goal: null,
+      issue: { id: 'issue-proj-243', creatorActorId: 'usr_1' },
+      state: null,
+      type: null,
+    })
+    mocks.findOpenRunByIssue.mockResolvedValue({
+      id: 'run-proj-243',
+      status: 'implementing',
+      startedAt: 1n,
+    })
+    tx.execution.update.mockImplementation(({ where, data }) => {
+      const target = rows.find((entry) => entry.id === where.id)!
+      Object.assign(
+        target,
+        Object.fromEntries(
+          Object.entries(data).filter(([, value]) => value !== undefined)
+        )
+      )
+      if (data.runId === 'run-proj-243') {
+        target.run = {
+          ...target.run,
+          id: 'run-proj-243',
+          projectId: 'project-proj',
+          issueId: 'issue-proj-243',
+          issue: {
+            id: 'issue-proj-243',
+            identifier: 'PROJ-243',
+            goalId: null,
+            creatorActorId: 'usr_1',
+          },
+        } as SessionRow['run']
+      }
+      return target
+    })
+
+    const moved = await service.update(
+      'org',
+      'orch-bucket',
+      {
+        issueKey: 'PROJ-243',
+        title: 'Fix session rebinding',
+        stage: 'planning',
+      },
+      { actorUserId: 'usr_1', canWriteProject: async () => true }
+    )
+    expect(moved.error).toBeNull()
+    expect(moved.data?.id).toBe('orch-bucket')
+    expect(moved.data?.runId).toBe('run-proj-243')
+    expect(moved.data?.projectId).toBe('project-proj')
+    expect(moved.data?.issueId).toBe('issue-proj-243')
+    expect(moved.data?.issueKey).toBe('PROJ-243')
+    expect(moved.data?.unplanned).toBeUndefined()
+
+    expect(tx.runTask.updateMany).toHaveBeenCalledWith({
+      where: expect.objectContaining({
+        assignedExecutionId: 'orch-bucket',
+        issueId: 'standing-inv-235',
+      }),
+      data: expect.objectContaining({
+        projectId: 'project-proj',
+        issueId: 'issue-proj-243',
+      }),
+    })
+    expect(tx.runTaskAttempt.updateMany).toHaveBeenCalledWith({
+      where: expect.objectContaining({
+        executionId: 'orch-bucket',
+        runId: 'run-standing',
+      }),
+      data: expect.objectContaining({ runId: 'run-proj-243' }),
+    })
+
+    const claims = await import('../issue-claims/index.js')
+    expect(claims.releaseForExecutions).toHaveBeenCalledWith(
+      tx,
+      'tenant',
+      ['orch-bucket'],
+      'moved',
+      expect.any(BigInt)
+    )
+    expect(claims.claimIssue).toHaveBeenCalledWith(
+      tx,
+      expect.objectContaining({
+        projectId: 'project-proj',
+        issueId: 'issue-proj-243',
+        runId: 'run-proj-243',
+        executionId: 'orch-bucket',
+        ownerUserId: 'usr_1',
+      })
+    )
+
+    // A later child started under the moved orchestrator follows into PROJ-243's Run.
+    mocks.execution.mockImplementation((input) => {
+      const parent = rows.find((entry) => entry.id === input.parentExecutionId)
+      rows.push(
+        row(input.id, {
+          ...input,
+          run: parent ? parent.run : row().run,
+        })
+      )
+      return rows.at(-1)
+    })
+    const child = await service.start('org', {
+      title: 'Implement fix',
+      parent: { sessionId: 'orch-bucket' },
+    })
+    expect(child.error).toBeNull()
+    expect(child.data?.session.parentId).toBe('orch-bucket')
+    expect(child.data?.session.runId).toBe('run-proj-243')
+    expect(child.data?.session.projectId).toBe('project-proj')
+    expect(child.data?.session.issueId).toBe('issue-proj-243')
+    expect(child.data?.session.issueKey).toBe('PROJ-243')
+  })
+
+  it('treats update with the Issue the session is already on as an idempotent no-op', async () => {
+    rows.push(
+      row('real-orch', {
+        role: 'orchestrator',
+        runId: 'run-proj-243',
+        run: {
+          id: 'run-proj-243',
+          steps: [],
+          projectId: 'project-proj',
+          issueId: 'issue-proj-243',
+          issue: {
+            id: 'issue-proj-243',
+            identifier: 'PROJ-243',
+            goalId: null,
+            creatorActorId: 'usr_1',
+          },
+        },
+      })
+    )
+    mocks.startLookups.mockResolvedValue({
+      project: { id: 'project-proj' },
+      goal: null,
+      issue: { id: 'issue-proj-243', creatorActorId: 'usr_1' },
+      state: null,
+      type: null,
+    })
+    const res = await service.update('org', 'real-orch', {
+      issueKey: 'PROJ-243',
+      stage: 'verifying',
+    })
+    expect(res.error).toBeNull()
+    expect(res.data?.runId).toBe('run-proj-243')
+    const claims = await import('../issue-claims/index.js')
+    expect(claims.releaseForExecutions).not.toHaveBeenCalled()
+    expect(claims.claimIssue).not.toHaveBeenCalled()
+  })
+
+  it('refuses moving via update for real-Issue, Brief, child, standing-target, or unwritable-project sessions', async () => {
+    rows.push(
+      row('real-orch', {
+        runId: 'run-real',
+        run: {
+          id: 'run-real',
+          steps: [],
+          projectId: 'project-proj',
+          issueId: 'issue-real',
+          issue: {
+            id: 'issue-real',
+            identifier: 'PROJ-10',
+            goalId: null,
+            creatorActorId: 'usr_1',
+          },
+        },
+      }),
+      standingRow('briefed', { briefId: 'impbrf_1' }),
+      standingRow('child-on-bucket', {
+        parentExecutionId: 'other-parent',
+        delegationDepth: 1,
+      }),
+      standingRow('bucket-ok')
+    )
+    tx.issue.findFirst.mockResolvedValue(null)
+    mocks.startLookups.mockResolvedValue({
+      project: { id: 'project-proj' },
+      goal: null,
+      issue: { id: 'issue-proj-243', creatorActorId: 'usr_1' },
+      state: null,
+      type: null,
+    })
+
+    const realMove = await service.update('org', 'real-orch', {
+      issueKey: 'PROJ-243',
+    })
+    expect(realMove.error?.code).toBe('projects/invalid-request')
+    expect(realMove.error?.message).toContain('standing no-Issue bucket')
+
+    const briefMove = await service.update('org', 'briefed', {
+      issueKey: 'PROJ-243',
+    })
+    expect(briefMove.error?.code).toBe('projects/invalid-request')
+    expect(briefMove.error?.message).toContain('Brief')
+
+    const childMove = await service.update('org', 'child-on-bucket', {
+      issueKey: 'PROJ-243',
+    })
+    expect(childMove.error?.code).toBe('projects/invalid-request')
+    expect(childMove.error?.message).toContain('child session')
+
+    const forbiddenProject = await service.update(
+      'org',
+      'bucket-ok',
+      { issueKey: 'PROJ-243' },
+      { canWriteProject: async () => false }
+    )
+    expect(forbiddenProject.error?.code).toBe('agent-sessions/issue-not-found')
+
+    mocks.startLookups.mockResolvedValueOnce({
+      project: { id: 'project-proj' },
+      goal: null,
+      issue: {
+        id: 'standing-other',
+        creatorActorId: 'agent-sessions:standing',
+      },
+      state: null,
+      type: null,
+    })
+    const bucketTarget = await service.update('org', 'bucket-ok', {
+      issueKey: 'PROJ-1',
+    })
+    expect(bucketTarget.error?.code).toBe('projects/invalid-request')
+    expect(bucketTarget.error?.message).toContain('real Issue')
+  })
+
+  it('moves a standing-bucket session to a real Issue via start by nativeRef so later children follow its new Run', async () => {
+    rows.push(
+      standingRow('orch-native', {
+        nativeRef: 'claude-code:orch-native',
+      })
+    )
+    mocks.startLookups.mockResolvedValue({
+      project: { id: 'project-proj' },
+      goal: null,
+      issue: { id: 'issue-proj-243', creatorActorId: 'usr_1' },
+      state: null,
+      type: null,
+    })
+    mocks.findOpenRunByIssue.mockResolvedValue({
+      id: 'run-proj-243',
+      status: 'implementing',
+      startedAt: 1n,
+    })
+    tx.execution.update.mockImplementation(({ where, data }) => {
+      const target = rows.find((entry) => entry.id === where.id)!
+      Object.assign(
+        target,
+        Object.fromEntries(
+          Object.entries(data).filter(([, value]) => value !== undefined)
+        )
+      )
+      if (data.runId === 'run-proj-243') {
+        target.run = {
+          ...target.run,
+          id: 'run-proj-243',
+          projectId: 'project-proj',
+          issueId: 'issue-proj-243',
+          issue: {
+            id: 'issue-proj-243',
+            identifier: 'PROJ-243',
+            goalId: null,
+            creatorActorId: 'usr_1',
+          },
+        } as SessionRow['run']
+      }
+      return target
+    })
+
+    const moved = await service.start('org', {
+      title: 'Fix PROJ-243',
+      issueKey: 'PROJ-243',
+      nativeRef: 'claude-code:orch-native',
+      identity: { role: 'orchestrator', source: 'reported' },
+    })
+    expect(moved.error).toBeNull()
+    expect(moved.data?.session.id).toBe('orch-native')
+    expect(moved.data?.session.runId).toBe('run-proj-243')
+    expect(moved.data?.session.issueKey).toBe('PROJ-243')
+    expect(moved.data?.session.unplanned).toBeUndefined()
+
+    mocks.execution.mockImplementation((input) => {
+      const parent = rows.find((entry) => entry.id === input.parentExecutionId)
+      rows.push(
+        row(input.id, {
+          ...input,
+          run: parent ? parent.run : row().run,
+        })
+      )
+      return rows.at(-1)
+    })
+    const child = await service.start('org', {
+      title: 'Child worker',
+      parent: { sessionId: 'orch-native' },
+    })
+    expect(child.error).toBeNull()
+    expect(child.data?.session.parentId).toBe('orch-native')
+    expect(child.data?.session.runId).toBe('run-proj-243')
+    expect(child.data?.session.issueKey).toBe('PROJ-243')
   })
 })

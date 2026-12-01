@@ -34,6 +34,9 @@ import { serializeTaskWorkers } from '../run-tasks/index.js'
 import { sortBriefAttempts } from '../delivery/brief-attempts.js'
 import { isTerminalRunStatus } from '../delivery/delivery.lifecycle.js'
 
+/** Marks the one standing Issue per project that holds unplanned hook sessions. */
+export const UNPLANNED_ACTOR_ID = 'agent-sessions:standing'
+
 export const sessionInclude = {
   run: {
     include: {
@@ -635,6 +638,9 @@ export function mapSession(
   const lastActivityAt = iso(latestServerActivity)
   const endReason = parseEndReason(row.terminationReason)
   const issue = row.assignedIssue ?? row.run.issue
+  const unplanned =
+    (issue as { creatorActorId?: string | null } | undefined)
+      ?.creatorActorId === UNPLANNED_ACTOR_ID
   const processStatus = (row.runtimeBinding?.runtimeStatus ??
     null) as RuntimeStatus | null
   const rawHeartbeat =
@@ -681,6 +687,7 @@ export function mapSession(
     projectId: row.run.projectId,
     issueId: issue.id,
     issueKey: issue.identifier,
+    ...(unplanned ? { unplanned: true } : {}),
     runId: row.runId,
     runSteps: row.run.steps.map((step) =>
       runStepSchema.parse(

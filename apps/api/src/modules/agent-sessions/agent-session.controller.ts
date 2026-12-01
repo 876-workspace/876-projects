@@ -97,13 +97,55 @@ export async function update(req: Request, res: Response) {
         param: 'parentId',
       }),
     })
+  const hasPlacement =
+    body.data.issueKey !== undefined ||
+    body.data.projectId !== undefined ||
+    body.data.projectKey !== undefined ||
+    body.data.goalId !== undefined
+  if (
+    hasPlacement &&
+    (res.locals as { projectsDelegation?: unknown }).projectsDelegation
+  )
+    return sendProjectsResult(res, {
+      data: null,
+      error: getError('projects/forbidden', {
+        param:
+          body.data.issueKey !== undefined
+            ? 'issueKey'
+            : body.data.projectId !== undefined
+              ? 'projectId'
+              : body.data.projectKey !== undefined
+                ? 'projectKey'
+                : 'goalId',
+      }),
+    })
   return sendProjectsResult(
     res,
-    await service.update(
-      params.data.organizationId,
-      params.data.sessionId,
-      body.data
-    )
+    hasPlacement
+      ? await service.update(
+          params.data.organizationId,
+          params.data.sessionId,
+          body.data,
+          {
+            actorUserId: getActorUserId(req, res),
+            canWriteProject: async (projectId) => {
+              const actor = await resolveProjectActor(req, res)
+              if (isPlainService(actor)) return !actor.operatorRead
+              const access = await resolveProjectScope(
+                params.data.organizationId,
+                projectId,
+                actor,
+                'write'
+              )
+              return access.error === null
+            },
+          }
+        )
+      : await service.update(
+          params.data.organizationId,
+          params.data.sessionId,
+          body.data
+        )
   )
 }
 export async function end(req: Request, res: Response) {

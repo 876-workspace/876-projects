@@ -89,6 +89,8 @@ export interface AgentSession {
   userName?: string | null
   issueId: string
   issueKey: string | null
+  /** True when the session's Run is on the project's standing no-Issue bucket. */
+  unplanned?: boolean
   runId: string
   goalId: string | null
   /** Name of the Issue's Goal, when it has one. */
@@ -328,6 +330,16 @@ export interface UpdateAgentSessionInput {
    * delegated worker credentials and for cycles.
    */
   parentId?: string
+  /** Moves an open root session on the standing no-Issue bucket to this Issue's Run. */
+  issueKey?: string
+  /** Target project id when moving an unplanned root session off the no-Issue bucket. */
+  projectId?: string
+  /** Target project key when moving an unplanned root session off the no-Issue bucket. */
+  projectKey?: string
+  /** Goal key or id; fills the target Issue's empty Goal when moving. */
+  goalId?: string
+  /** Share an Issue another Run has claimed when moving to it. */
+  join?: boolean
 }
 export interface EndAgentSessionInput {
   outcome: AgentSessionOutcome
