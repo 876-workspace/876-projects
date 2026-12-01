@@ -28,7 +28,18 @@ import {
   type UpdateVerificationInput,
   type Verification,
 } from '@876/projects'
-import type { PathCheckInput, PathCheckResult } from '@876/projects'
+import type {
+  AcknowledgeExecutionRequest,
+  ClaimExecutionRequest,
+  ClaimResult,
+  ExecutionBoard,
+  ExecutionRequest,
+  FinishExecutionRequest,
+  PathCheckInput,
+  PathCheckResult,
+  PostExecutionRequest,
+  ReleaseExecutionRequest,
+} from '@876/projects'
 import type { PathIndex } from '@876/projects/path-claims'
 import type { ServiceCredential } from '@876/projects/shared/core/service-auth/client'
 
@@ -114,6 +125,39 @@ export type DaemonApi = {
   /** Every claim and uncommitted checkout this user may see, redacted for them. */
   pathIndex?(): Promise<PathIndex | null>
   drainMachine?(machine: string, draining: boolean): Promise<boolean>
+  /** Every open execution request by machine, as this user may see them; null when unreachable. */
+  executionBoard?(): Promise<ExecutionBoard | null>
+  /** Execution requests: the shared board's admission calls, made with the machine credential. */
+  executionRequests?: {
+    post(
+      machineId: string,
+      credential: string,
+      body: PostExecutionRequest
+    ): Promise<ExecutionRequest>
+    claim(
+      machineId: string,
+      credential: string,
+      body: ClaimExecutionRequest
+    ): Promise<ClaimResult>
+    acknowledge(
+      machineId: string,
+      credential: string,
+      key: string,
+      body: AcknowledgeExecutionRequest
+    ): Promise<boolean>
+    release(
+      machineId: string,
+      credential: string,
+      key: string,
+      body: ReleaseExecutionRequest
+    ): Promise<boolean>
+    finish(
+      machineId: string,
+      credential: string,
+      key: string,
+      body: FinishExecutionRequest
+    ): Promise<boolean>
+  }
   /** Sends a cleanup report with the machine credential; completes the command it answers. */
   cleanupReport?(
     machineId: string,
@@ -353,6 +397,70 @@ export function createDaemonApi(
         read()
       )
       return result.error ? null : result.data
+    },
+    async executionBoard() {
+      const result = await http.get<ExecutionBoard>(
+        '/delivery/execution-requests',
+        read()
+      )
+      return result.error ? null : result.data
+    },
+    executionRequests: {
+      async post(machineId, credential, body) {
+        const result = await http.post<ExecutionRequest>(
+          `/delivery/machines/${encodeURIComponent(machineId)}/execution-requests`,
+          body,
+          AbortSignal.timeout(WRITE_TIMEOUT_MS),
+          { 'x-876-machine-token': credential }
+        )
+        if (result.error)
+          throw new Error(`Execution request: ${result.error.message}`)
+        return result.data
+      },
+      async claim(machineId, credential, body) {
+        const result = await http.post<ClaimResult>(
+          `/delivery/machines/${encodeURIComponent(machineId)}/execution-requests/claim`,
+          body,
+          AbortSignal.timeout(WRITE_TIMEOUT_MS),
+          { 'x-876-machine-token': credential }
+        )
+        if (result.error)
+          throw new Error(`Execution request claim: ${result.error.message}`)
+        return result.data
+      },
+      async acknowledge(machineId, credential, key, body) {
+        const result = await http.post<{ acknowledged: boolean }>(
+          `/delivery/machines/${encodeURIComponent(machineId)}/execution-requests/${encodeURIComponent(key)}/acknowledge`,
+          body,
+          AbortSignal.timeout(WRITE_TIMEOUT_MS),
+          { 'x-876-machine-token': credential }
+        )
+        if (result.error)
+          throw new Error(`Execution request acknowledge: ${result.error.message}`)
+        return result.data.acknowledged
+      },
+      async release(machineId, credential, key, body) {
+        const result = await http.post<{ released: boolean }>(
+          `/delivery/machines/${encodeURIComponent(machineId)}/execution-requests/${encodeURIComponent(key)}/release`,
+          body,
+          AbortSignal.timeout(WRITE_TIMEOUT_MS),
+          { 'x-876-machine-token': credential }
+        )
+        if (result.error)
+          throw new Error(`Execution request release: ${result.error.message}`)
+        return result.data.released
+      },
+      async finish(machineId, credential, key, body) {
+        const result = await http.post<{ finished: boolean }>(
+          `/delivery/machines/${encodeURIComponent(machineId)}/execution-requests/${encodeURIComponent(key)}/finish`,
+          body,
+          AbortSignal.timeout(WRITE_TIMEOUT_MS),
+          { 'x-876-machine-token': credential }
+        )
+        if (result.error)
+          throw new Error(`Execution request finish: ${result.error.message}`)
+        return result.data.finished
+      },
     },
     async drainMachine(machine, draining) {
       const result = await http.post(

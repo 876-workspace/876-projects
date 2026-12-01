@@ -78,6 +78,7 @@
     "./vocabulary",
     "./vocabulary-analytics",
     "./work-item-icons",
+    "./work-lints",
     "./delegations",
     "./delivery-capabilities",
     "./notices",

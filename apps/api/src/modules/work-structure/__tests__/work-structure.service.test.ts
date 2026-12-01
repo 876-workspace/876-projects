@@ -718,6 +718,23 @@ describe('workflow states', () => {
 })
 
 describe('goals', () => {
+  it('rejects Goal labels and run details without persisting the changes', async () => {
+    const created = await service.createGoal('org_1', {
+      projectId: 'prj_1',
+      key: 'storage-access',
+      name: 'Storage Wave 1',
+    })
+    expect(created.error?.message).toContain('TITLE_LABEL_CODE')
+    expect(repository.createGoal).not.toHaveBeenCalled()
+
+    repository.retrieveGoal.mockResolvedValue(goalRow)
+    const updated = await service.updateGoal('org_1', 'ms_1', {
+      summary: 'Use Sonnet with high effort.',
+    })
+    expect(updated.error?.message).toContain('RECORD_RUN_DETAIL')
+    expect(repository.updateGoal).not.toHaveBeenCalled()
+  })
+
   it('lists goals scoped to the project', async () => {
     repository.listGoals.mockResolvedValue([goalRow])
 

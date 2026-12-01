@@ -92,6 +92,7 @@ export type IssueEventRow = {
 }
 
 export type SerializedIssue = {
+  writingWarnings?: string[]
   /** Present on single-Issue reads: the branch name in the project's configured format. */
   branchName?: string
   /** Single-Issue reads: whether the work reached staging or production. */

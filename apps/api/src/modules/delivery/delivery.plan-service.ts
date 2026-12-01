@@ -9,6 +9,7 @@ import {
 import { checkPlanningCompleteness } from '../plans/plans.service.js'
 import { findPlanByKey } from '../plans/index.js'
 import { generateId } from '../../platform/ids.js'
+import { validateRecordWriting } from '../../platform/record-writing.js'
 import {
   nowUnixSeconds,
   nullableToDbUnixSeconds,
@@ -78,7 +79,18 @@ function now() {
 
 export type BriefWithWarnings = SerializedBrief & {
   warnings: ScopeOverlapWarning[]
+  writingWarnings?: string[]
   missingSections?: string[]
+}
+
+function validateBriefWriting(
+  body: Pick<UpdateBriefBody, 'title' | 'bodyMarkdown' | 'objective'>
+) {
+  return validateRecordWriting('brief', {
+    title: body.title,
+    description: body.bodyMarkdown,
+    summary: body.objective,
+  })
 }
 
 /**
@@ -557,6 +569,8 @@ export async function createPhaseBrief(
     return { data: null, error: getError('projects/plan-phase-not-found') }
   if (await repository.isPlanCompleted(tenantId, phase.planId))
     return { data: null, error: getError('plan/completed') }
+  const writing = validateBriefWriting(body)
+  if (writing.error) return { data: null, error: writing.error }
   if (body.executionId) {
     const author = await repository.retrieveExecution(tenantId, body.executionId)
     const authorRun = author
@@ -679,6 +693,7 @@ export async function createPhaseBrief(
     data: {
       ...serializeBrief(updatedRow),
       warnings,
+      ...writing.fields,
       ...(completeness.data.length
         ? { missingSections: completeness.data[0].missingSections }
         : {}),
@@ -701,6 +716,8 @@ export async function createBrief(
   if (run.error !== null) return run
   const immutable = assertRunMutable(run.data)
   if (immutable !== null) return { data: null, error: immutable }
+  const writing = validateBriefWriting(body)
+  if (writing.error) return { data: null, error: writing.error }
   const attribution = await validateExecution(
     tenantId,
     run.data.id,
@@ -839,6 +856,7 @@ export async function createBrief(
     data: {
       ...serializeBrief(updatedRow),
       warnings,
+      ...writing.fields,
       ...(completeness.data.length
         ? { missingSections: completeness.data[0].missingSections }
         : {}),
@@ -984,6 +1002,8 @@ export async function updateBrief(
   const { run, projectId, planId } = scope.data
   const immutable = await assertBriefScopeMutable(tenantId, scope.data)
   if (immutable !== null) return { data: null, error: immutable }
+  const writing = validateBriefWriting(body)
+  if (writing.error) return { data: null, error: writing.error }
   const attribution = await validateBriefExecutionAttribution(
     tenantId,
     existing,
@@ -1255,6 +1275,7 @@ export async function updateBrief(
     data: {
       ...serializeBrief(row),
       warnings,
+      ...writing.fields,
       ...(completeness.data.length
         ? { missingSections: completeness.data[0].missingSections }
         : {}),

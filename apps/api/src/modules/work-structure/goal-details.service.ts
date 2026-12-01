@@ -117,7 +117,10 @@ export async function createGoal(
       ownerUserId: input.ownerUserId,
     })
     if (withOwner.error || !withOwner.data) return withOwner
-    goal = withOwner.data
+    goal = {
+      ...withOwner.data,
+      ...(goal.writingWarnings ? { writingWarnings: goal.writingWarnings } : {}),
+    }
   }
 
   await addEvent(

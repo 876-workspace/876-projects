@@ -355,6 +355,7 @@ export const goalSchema = z.object({
   parentGoalId: z.string().nullable(),
   key: z.string(),
   name: z.string(),
+  writingWarnings: z.array(z.string()).optional(),
   summary: z.string().max(280).nullable().optional(),
   description: z.string().nullable(),
   status: z.string(),
@@ -1283,6 +1284,7 @@ import { issueClaimSchema } from './types/issue-claims.js'
 import { shippedStateSchema } from './types/shipped.js'
 
 export const issueSchema = z.object({
+  writingWarnings: z.array(z.string()).optional(),
   /** Single-Issue reads: live agent claims on this Issue. */
   claims: z.array(issueClaimSchema).optional(),
   /** Single-Issue reads: the branch name in the project's configured format. */
@@ -5361,6 +5363,7 @@ export const briefSchema = z.object({
   updatedAt: z.number(),
   /** Advisory scope overlaps; only returned by create and update. */
   warnings: z.array(briefScopeOverlapSchema).optional(),
+  writingWarnings: z.array(z.string()).optional(),
   missingSections: z.array(z.string()).optional(),
 })
 export type Brief = z.infer<typeof briefSchema>

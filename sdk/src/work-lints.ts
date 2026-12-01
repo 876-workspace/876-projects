@@ -1,10 +1,12 @@
 /**
- * 876 Projects Work Structure v3 — advisory lints.
+ * 876 Projects Work Structure v3 — validation and advisory lints.
  *
  * Warnings are returned to the model at mutation time. They never silently
  * delete or rewrite user work. Pattern lists are owned and version-controlled
  * by the Projects server; this module is that canonical owner.
  */
+
+import { ISSUE_KEY_PATTERN } from './agent-work-name.js'
 
 export type LintSeverity = 'warning'
 
@@ -249,6 +251,139 @@ export function lintTaskList(
     })
 
   return lints
+}
+
+// ---------------------------------------------------------------------------
+// Issue, Goal and Brief writing checks
+// ---------------------------------------------------------------------------
+
+export type RecordWritingFinding = {
+  severity: 'error' | LintSeverity
+  field: 'title' | 'description' | 'summary'
+  message: string
+}
+
+const labelCode = /\b(?:P\d+[a-z]?|[MG]\d+|R-[A-Z]|Wave[ \t]+\d+)\b:?/gi
+const ticketKey = new RegExp(`${ISSUE_KEY_PATTERN}:?`, 'g')
+const bracketedTag = /\[(?!\s*\])[^\][\r\n]+\](?!\(|\[)/g
+const typePrefix =
+  /\b(?:Audit|Gap|Research|Feature|Bug|Enhancement|Refactor|Documentation|Testing|Task|Issue|Goal|Brief|Plan|Report|Decision|OPEN):/gi
+const effortWord = '(?:low|medium|high|xhigh|max)'
+const modelName =
+  '(?:(?:Codex|GPT[- ]?\\d+(?:\\.\\d+)*)(?:\\s+Sol)?|Sonnet|Opus|Claude\\d*|Gemini(?:\\s+(?:Neon|Hydrogen))?|agy(?:N|\\d+)?|OpenCode|Cline|Haiku|Grok|Fable|Antigravity)'
+// A run note: it belongs in run settings, so it is rejected.
+const runNotePatterns = [
+  new RegExp(
+    `\\b${modelName}(?:[ \\t,]+[\\w.-]+){0,3}?[ \\t,]+${effortWord}\\b`,
+    'gi'
+  ),
+  /\bsystemd\s+unit\b(?:\s+[\w@.-]+)?/gi,
+  /\b(?:account|model|harness|unit)[ \t]*[:=][ \t]*[\w@.-]+/gi,
+]
+// Any other model or harness mention is allowed but flagged.
+const modelMentionPattern = new RegExp(
+  `\\b(?:${modelName}|[\\w@.-]+\\.service(?![.\\w-]))\\b`,
+  'gi'
+)
+const outcomeClaim =
+  /\b(?:deployed and verified|works|match(?:es)? the code|audited|is complete|are complete|tests pass)\s*[.!]?$/i
+
+function isFilePointer(text: string): boolean {
+  const pointer = text
+    .replace(/^(?:see|refer to|brief|file(?: path)?|path)[ \t]*:?[ \t]+/i, '')
+    .replace(/\.$/, '')
+  const wrapped = pointer.match(
+    /^(?:`([^`\r\n]+)`|<([^<>\r\n]+)>|\[[^\]\r\n]+\]\(([^)\r\n]+)\))$/
+  )
+  const target = wrapped?.[1] ?? wrapped?.[2] ?? wrapped?.[3] ?? pointer
+  return (
+    (wrapped !== null || !/\s/.test(target)) &&
+    !/[\r\n<>]/.test(target) &&
+    !/^https?:\/\/[^/]+$/i.test(target) &&
+    /(?:\.[a-z][a-z0-9]{0,11}|(?:^|[\\/])(?:README|Dockerfile|Makefile))(?::\d+(?::\d+)?|#[^\s]+)?$/i.test(
+      target
+    )
+  )
+}
+
+export function checkRecordWriting(
+  kind: 'issue' | 'goal' | 'brief',
+  input: {
+    title?: string
+    description?: string | null
+    summary?: string | null
+  }
+): RecordWritingFinding[] {
+  const findings: RecordWritingFinding[] = []
+  for (const field of ['title', 'description', 'summary'] as const) {
+    const text = input[field]?.trim()
+    if (!text) continue
+    // Markdown formatting on an opening label does not make it prose.
+    const opening = text.replace(
+      /^(?:(?:#{1,6}|>|[-+*](?:\s+\[[ xX]\])?|\d+[.)])\s+)+/u,
+      ''
+    )
+    const labelText = field === 'title' ? text : opening.replace(/^[*_`]+/, '')
+    const labels = new Set(
+      [labelCode, ticketKey, bracketedTag, typePrefix].flatMap((pattern) =>
+        [...labelText.matchAll(pattern)]
+          .filter((match) => field === 'title' || match.index === 0)
+          .map((match) => match[0])
+      )
+    )
+    for (const label of labels) {
+      findings.push({
+        severity: 'error',
+        field,
+        message: `${field.toUpperCase()}_LABEL_CODE: remove ${JSON.stringify(label)} — see projects/titles`,
+      })
+    }
+
+    if (kind !== 'brief') {
+      const notes = new Set(
+        runNotePatterns.flatMap((pattern) =>
+          [...text.matchAll(pattern)].map((match) => match[0])
+        )
+      )
+      for (const note of notes) {
+        findings.push({
+          severity: 'error',
+          field,
+          message: `RECORD_RUN_DETAIL: move ${JSON.stringify(note)} to run settings — see projects/writing`,
+        })
+      }
+      const mentions = new Set(
+        [...text.matchAll(modelMentionPattern)]
+          .map((match) => match[0])
+          .filter((mention) => ![...notes].some((n) => n.includes(mention)))
+      )
+      for (const mention of mentions) {
+        findings.push({
+          severity: 'warning',
+          field,
+          message: `RECORD_MODEL_MENTION: ${JSON.stringify(mention)} belongs in run settings unless the work is about it — see projects/writing`,
+        })
+      }
+    }
+
+    if (field !== 'title' && isFilePointer(opening)) {
+      findings.push({
+        severity: 'error',
+        field,
+        message:
+          'DESCRIPTION_FILE_POINTER: describe the work in plain words — see projects/writing',
+      })
+    }
+    if (field === 'title' && outcomeClaim.test(text)) {
+      findings.push({
+        severity: 'warning',
+        field,
+        message:
+          'TITLE_OUTCOME_CLAIM: name the work and move the outcome to acceptance criteria — see projects/titles',
+      })
+    }
+  }
+  return findings
 }
 
 // ---------------------------------------------------------------------------

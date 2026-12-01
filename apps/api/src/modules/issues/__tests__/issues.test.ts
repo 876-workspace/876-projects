@@ -1,4 +1,5 @@
 import express from 'express'
+import request from 'supertest'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 const {
@@ -396,12 +397,7 @@ const todoState = {
   updatedAt: 1787767200n,
 }
 
-async function requestJson(
-  method: string,
-  path: string,
-  body?: unknown,
-  headers: Record<string, string> = {}
-) {
+function issuesApp() {
   const app = express()
   app.use(express.json())
   app.use(
@@ -409,6 +405,16 @@ async function requestJson(
     createIssuesRouter((_req, _res, next) => next())
   )
   app.use(errorHandler)
+  return app
+}
+
+async function requestJson(
+  method: string,
+  path: string,
+  body?: unknown,
+  headers: Record<string, string> = {}
+) {
+  const app = issuesApp()
   const server = app.listen(0)
   await new Promise<void>((resolve) => server.once('listening', resolve))
   const address = server.address()
@@ -550,6 +556,37 @@ beforeEach(() => {
 })
 
 describe('issues module', () => {
+  it('rejects Issue labels and run details on create and update', async () => {
+    const url = '/v1/organizations/org_test_1/issues'
+    const create = await request(issuesApp())
+      .post(url)
+      .set('x-876-service-token', 'scoped-test-token')
+      .send({ title: 'P10: Apply storage migrations' })
+    expect(create.status).toBe(400)
+    expect(create.body.error.message).toBe('TITLE_LABEL_CODE: remove "P10:" — see projects/titles')
+    expect(txMock.createIssue).not.toHaveBeenCalled()
+
+    repository.retrieve.mockResolvedValue(mockIssueRow)
+    const update = await request(issuesApp())
+      .patch(`${url}/${mockIssueRow.id}`)
+      .set('x-876-service-token', 'scoped-test-token')
+      .send({ description: 'Run with Codex Sol high.' })
+    expect(update.status).toBe(400)
+    expect(update.body.error.message).toContain('RECORD_RUN_DETAIL')
+    expect(txMock.updateIssue).not.toHaveBeenCalled()
+  })
+
+  it('returns an advisory with a created Issue that claims an outcome', async () => {
+    const response = await request(issuesApp())
+      .post('/v1/organizations/org_test_1/issues')
+      .set('x-876-service-token', 'scoped-test-token')
+      .send({ projectId: mockProjectRow.id, title: 'Storage enforcement works' })
+    expect(response.status).toBe(201)
+    expect(response.body.data.writingWarnings).toEqual([
+      expect.stringContaining('TITLE_OUTCOME_CLAIM'),
+    ])
+  })
+
   it('rejects more than 250 bulk issue ids before opening a transaction', async () => {
     const result = await service.bulkUpdate(
       tenant.organizationId,

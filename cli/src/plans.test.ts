@@ -193,6 +193,43 @@ describe('Planning folder CLI (eight76 plans)', () => {
   })
 
   describe('2. eight76 plans import', () => {
+    it('reports violations in different import groups before sending any writes', async () => {
+      fs.writeFileSync(path.join(tempDir, 'plan.md'), '# P10: Apply storage migrations\n')
+      fs.mkdirSync(path.join(tempDir, 'briefs'), { recursive: true })
+      fs.writeFileSync(path.join(tempDir, 'briefs', '01-work.md'), '# Storage Wave 3\n')
+      // Real imports split this folder into multiple requests.
+      for (let phase = 2; phase < 20; phase++)
+        fs.writeFileSync(
+          path.join(tempDir, 'briefs', `${String(phase).padStart(2, '0')}-work.md`),
+          `# Phase ${phase}: Apply storage quotas\n`
+        )
+      fs.writeFileSync(path.join(tempDir, 'briefs', '20-work.md'), '---\ntitle: Apply quotas\n---\n\n`briefs/01-work.md`')
+
+      const create = vi.fn()
+      const list = vi.fn()
+      const api = {
+        organizationId: 'org_1',
+        projects: { projects: { list }, delivery: { planImports: { create } } },
+      } as unknown as DelegationApi
+      const printed: string[] = []
+      const code = await plansImportCommand(
+        [tempDir, '--project', 'TEST', '--goal', 'G2: Storage access'],
+        { api, cwd: tempDir, print: (line) => printed.push(line) }
+      )
+
+      expect(code).toBe(1)
+      expect(printed).toEqual([
+        expect.stringContaining('Could not import'),
+        'plan.md: TITLE_LABEL_CODE: remove "P10:" — see projects/titles',
+        'plan.md#goal: TITLE_LABEL_CODE: remove "G2:" — see projects/titles',
+        'briefs/01-work.md: TITLE_LABEL_CODE: remove "Wave 3" — see projects/titles',
+        expect.stringContaining('briefs/20-work.md: DESCRIPTION_FILE_POINTER'),
+      ])
+      expect(list).not.toHaveBeenCalled()
+      expect(create).not.toHaveBeenCalled()
+      expect(fs.existsSync(path.join(tempDir, 'manifest.json'))).toBe(false)
+    })
+
     it('with mocked SDK: prints exact summary line and conflict/staged lines, writes manifest with ids, and returns 0 / 3 / 1', async () => {
       // Create test planning folder
       fs.writeFileSync(path.join(tempDir, 'plan.md'), '# Intent\n', 'utf8')

@@ -476,6 +476,8 @@ A worker reads the shared rules and its own Brief first, then any companion \`NN
 
 ## Uploading
 
+Use plain words in the Issue description to explain the work. Put Brief paths, phase numbers, model choices and unit names in the Run and Brief.
+
 Upload with the plan.import workflow (or eight76 plans import with \`--issue\` and \`--goal\` for the existing Issue and the Goal) at three moments: when the plan and decisions are written, each time a phase is accepted, and when the delivery is complete. Importing again updates what changed and never duplicates. Every file except tools/ is stored in 876: plan, decisions, briefs and reports as records, and runbook, guidance, research, verification and references as documents of the Plan.
 
 When the delivery is merged, run eight76 run finalize: it completes the Run, imports the folder a final time and cleans up. After a delivery, run the plan.reconcile workflow (dryRun) or eight76 plans reconcile and see nothing left before removing the plan folder. Delete the folder in the same pull request once the final import and reconcile dryRun report no remaining changes or problems.
@@ -868,6 +870,7 @@ translate meaning, not word order.`,
 
 **Skip when:** making a small untracked edit with no plan, Run, Decision, or 876 Projects lifecycle step.
 
+- **Describe the work in plain words.** Put Brief paths, phase numbers, model choices and unit names in the Run and Brief.
 - **Import plans with the existing Issue and Goal.** Pass \`--issue\` and \`--goal\` (or set \`Goal:\` in \`plan.md\` / \`goal\` in \`manifest.json\`) when running \`plan.import\` or \`eight76 plans import\`, so the Plan, existing Issue, and Goal link together instead of creating duplicates.
 - **Issue status is live.** An Issue moves to In progress (\`in-progress\`) when a worker or orchestrator starts it, In review (\`in-review\`) when its PR opens or only owner-led verification remains, and Done (\`done\`) when its PR merges; back to To do or Canceled when work is abandoned. 876 makes these moves automatically (delegation start, a final completed report, a merged linked PR, finalize and reconcile); they only go forward, never touch Canceled Issues, and are recorded in Issue history with the actor.
 - **Statuses flow on their own.** Briefs, phases/Steps, Runs, Plans, Run-linked Issues, and Goals update server-side from final Execution Reports, Run completion, and Issue state transitions. Submit a final Execution Report and complete the Run instead of closing each layer by hand.

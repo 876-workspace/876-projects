@@ -8,6 +8,7 @@ import { issueFilterToPrismaWhere } from './issue-filter-query.js'
 import { issueLifecycle } from './issue-lifecycle.js'
 import { getError, type ProjectsError } from '../../http/errors.js'
 import { getLogger } from '../../platform/logger.js'
+import { validateRecordWriting } from '../../platform/record-writing.js'
 import { generateId } from '../../platform/ids.js'
 import {
   nowUnixSeconds,
@@ -600,6 +601,8 @@ export async function create(
   if (authorization) return { data: null, error: authorization }
   if (!body.title.trim())
     return { data: null, error: getError('projects/invalid-request') }
+  const writing = validateRecordWriting('issue', body)
+  if (writing.error) return { data: null, error: writing.error }
   const projectResolution = body.projectId
     ? await resolveProject(tenant, body.projectId)
     : null
@@ -965,9 +968,10 @@ export async function create(
 
   if (context?.transaction)
     return {
-      data: serializeIssue(createdRow, {
-        projectKey: targetProject?.key ?? '',
-      }),
+      data: {
+        ...serializeIssue(createdRow, { projectKey: targetProject?.key ?? '' }),
+        ...writing.fields,
+      },
       error: null,
     }
 
@@ -1000,16 +1004,19 @@ export async function create(
   )
 
   return {
-    data: serializeIssue(createdRow, {
-      projectKey: targetProject?.key ?? '',
-      labels: details?.labels,
-      commentCount: details?.commentCount ?? 0,
-      subIssueCount: details?.subIssueCount ?? 0,
-      blocked: linkSummary?.blocked ?? false,
-      relationCount: linkSummary?.relationCount ?? 0,
-      dependencyCount: linkSummary?.dependencyCount ?? 0,
-      ...structure,
-    }),
+    data: {
+      ...serializeIssue(createdRow, {
+        projectKey: targetProject?.key ?? '',
+        labels: details?.labels,
+        commentCount: details?.commentCount ?? 0,
+        subIssueCount: details?.subIssueCount ?? 0,
+        blocked: linkSummary?.blocked ?? false,
+        relationCount: linkSummary?.relationCount ?? 0,
+        dependencyCount: linkSummary?.dependencyCount ?? 0,
+        ...structure,
+      }),
+      ...writing.fields,
+    },
     error: null,
   }
 }
@@ -1141,6 +1148,8 @@ async function updateWithoutOutbound(
           action: 'edit',
         })
   if (authorization) return { data: null, error: authorization }
+  const writing = validateRecordWriting('issue', body)
+  if (writing.error) return { data: null, error: writing.error }
   if (
     body.creatorUserId !== undefined &&
     body.creatorUserId !== existing.creatorUserId
@@ -2002,16 +2011,19 @@ async function updateWithoutOutbound(
   )
 
   return {
-    data: serializeIssue(updatedRow, {
-      projectKey: targetProjectKey,
-      labels: details?.labels,
-      commentCount: details?.commentCount ?? 0,
-      subIssueCount: details?.subIssueCount ?? 0,
-      blocked: linkSummary?.blocked ?? false,
-      relationCount: linkSummary?.relationCount ?? 0,
-      dependencyCount: linkSummary?.dependencyCount ?? 0,
-      ...structure,
-    }),
+    data: {
+      ...serializeIssue(updatedRow, {
+        projectKey: targetProjectKey,
+        labels: details?.labels,
+        commentCount: details?.commentCount ?? 0,
+        subIssueCount: details?.subIssueCount ?? 0,
+        blocked: linkSummary?.blocked ?? false,
+        relationCount: linkSummary?.relationCount ?? 0,
+        dependencyCount: linkSummary?.dependencyCount ?? 0,
+        ...structure,
+      }),
+      ...writing.fields,
+    },
     error: null,
   }
 }
@@ -2967,6 +2979,11 @@ export async function createSubIssues(
           action: 'create',
         })
   if (authorization) return { data: null, error: authorization }
+  const writingChecks = parsed.data.titles.map((title) =>
+    validateRecordWriting('issue', { title })
+  )
+  const writingError = writingChecks.find((check) => check.error)?.error
+  if (writingError) return { data: null, error: writingError }
   const childTypeResult = await resolveChildWorkItemType(
     organizationId,
     resolved.tenant.id,
@@ -3042,10 +3059,10 @@ export async function createSubIssues(
     throw error
   }
   const items: SerializedIssue[] = []
-  for (const id of createdIds) {
+  for (const [index, id] of createdIds.entries()) {
     const result = await retrieve(organizationId, id)
     if (result.error) return { data: null, error: result.error }
-    items.push(result.data)
+    items.push({ ...result.data, ...writingChecks[index]?.fields })
   }
   return { data: items, error: null }
 }

@@ -122,6 +122,7 @@ export type SerializedWorkflowState = {
   updatedAt: number
 }
 export type SerializedGoal = {
+  writingWarnings?: string[]
   object: 'projects.goal'
   id: string
   tenantId: string
