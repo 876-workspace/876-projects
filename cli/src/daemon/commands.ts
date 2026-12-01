@@ -641,7 +641,11 @@ async function childrenOf(
     .call('children', { parentExecutionId: parentId })
     .then((result) => result.children)
     .catch(() => [] as DaemonProcessSummary[])
-  const remote = (await api?.session(parentId))?.children ?? []
+  // Only this session's own workers: a session sharing the Run with others
+  // (the no-Issue bucket) never lists their children as its own.
+  const remote = (
+    (await api?.session(parentId))?.children ?? []
+  ).filter((child) => child.parentId === undefined || child.parentId === parentId)
   const known = new Set(remote.map((child) => child.id))
   return [
     ...remote.map(childStatusOf),

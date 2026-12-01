@@ -206,6 +206,29 @@ describe('daemon commands', () => {
     await commandWait(host(), out, ['agex_k', '--timeout', '5000'])
   })
 
+  it('lists only the caller\'s own workers when sessions share a Run (PROJ-245)', async () => {
+    const identity = { harness: { value: 'codex' }, model: { value: 'gpt' } }
+    const session: DaemonApi['session'] = async () =>
+      ({
+        children: [
+          { id: 'agex_mine', parentId: 'agex_p', identity, processStatus: 'running', startedAt: '2026-11-24T00:00:00Z' },
+          { id: 'agex_other_orchestrator', parentId: 'agex_root', identity, processStatus: 'running', startedAt: '2026-11-24T00:00:00Z' },
+        ],
+      }) as Awaited<ReturnType<DaemonApi['session']>>
+    const resolveApi = vi.spyOn(daemonApi, 'resolveDaemonApi').mockResolvedValue({
+      ...api,
+      session,
+    })
+    try {
+      expect(await commandChildren(host(), out, ['--parent', 'agex_p', '--json'])).toBe(0)
+      expect(JSON.parse(lines[0]!).map((c: { executionId: string }) => c.executionId)).toEqual([
+        'agex_mine',
+      ])
+    } finally {
+      resolveApi.mockRestore()
+    }
+  })
+
   it('lists distinct execution IDs for workers linked to the same task', async () => {
     const executionIds = ['agex_worker_one', 'agex_worker_two']
     const taskId = 'itask_shared'

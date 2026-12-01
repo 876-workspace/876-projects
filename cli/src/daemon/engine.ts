@@ -3588,7 +3588,9 @@ export class Engine {
       .map((entry) => this.summary(entry))
     const known = new Set(local.map((child) => child.executionId))
     const remote = parentId
-      ? ((await this.options.api()?.session(parentId))?.children ?? [])
+      ? ((await this.options.api()?.session(parentId))?.children ?? []).filter(
+          (child) => child.parentId === undefined || child.parentId === parentId
+        )
       : []
     for (const child of remote)
       if (!known.has(child.id))
