@@ -524,6 +524,7 @@ export class Engine {
   private maxWorkers: number | undefined
   /** Server reservations held by queued or just-started entries, by entry id. */
   private readonly serverLeases = new Map<string, string>()
+  private renewingBoard = false
   private admissionWaiters: {
     executionId: string
     resolve: (result: AdmissionWaitResult) => void
@@ -1766,12 +1767,17 @@ export class Engine {
   }
 
   async admitQueued() {
-    if (this.stopped || this.options.machine?.isDraining) return
+    if (this.stopped) return
     await this.refreshMaxWorkers()
-    const queued = this.entries().filter(
-      (entry) => entry.phase === 'queued' && entry.launch
-    )
-    if (queued.length === 0) return
+    const queued = this.options.machine?.isDraining
+      ? []
+      : this.entries().filter(
+          (entry) => entry.phase === 'queued' && entry.launch
+        )
+    if (queued.length === 0) {
+      await this.renewBoardLeases()
+      return
+    }
     // Deduplicate and resolve all remote --after dependencies once in parallel
     // without holding any admission lock across network I/O.
     const remoteIds = new Set<string>()
@@ -1785,6 +1791,54 @@ export class Engine {
       if (this.stopped || this.options.machine?.isDraining) return
       if (entry.phase !== 'queued' || !entry.launch) continue
       await this.admitEntry(entry, prefetched, round)
+    }
+  }
+
+  private async boardCapacityAndLive() {
+    const [availableMb, dead, pressure] = await Promise.all([
+      availableMemoryMb(this.options.readMeminfo),
+      this.deadWorkerEntries(),
+      memoryPressure(this.options.readPressure),
+    ])
+    const live = this.entries()
+      .filter(
+        (entry) =>
+          entry.managed &&
+          entry.executionId &&
+          this.isRunningWorker(entry) &&
+          !dead.has(entry)
+      )
+      .map((entry) => ({
+        key: entry.executionId!,
+        pid: entry.pid,
+        startTime: entry.startTime,
+      }))
+    return {
+      capacity: {
+        maxWorkers: this.maxWorkers ?? 256,
+        availableMb,
+        pressure,
+      },
+      live,
+    }
+  }
+
+  /** Renews board leases for live workers while the queue is empty or draining. */
+  private async renewBoardLeases(): Promise<void> {
+    const admission = this.options.admission
+    if (!admission || this.renewingBoard) return
+    const hasRunning = this.entries().some(
+      (entry) =>
+        entry.managed && entry.executionId && this.isRunningWorker(entry)
+    )
+    if (!hasRunning) return
+    this.renewingBoard = true
+    try {
+      const { capacity, live } = await this.boardCapacityAndLive()
+      if (live.length === 0 || this.stopped) return
+      await admission.renew({ capacity, live })
+    } finally {
+      this.renewingBoard = false
     }
   }
 
@@ -1831,32 +1885,14 @@ export class Engine {
           detail: deps.reason,
         })
     }
-    if (launches.length === 0) return null
-    const [availableMb, dead, pressure] = await Promise.all([
-      availableMemoryMb(this.options.readMeminfo),
-      this.deadWorkerEntries(),
-      memoryPressure(this.options.readPressure),
-    ])
-    const live = this.entries()
-      .filter(
-        (entry) =>
-          entry.managed &&
-          entry.executionId &&
-          this.isRunningWorker(entry) &&
-          !dead.has(entry)
-      )
-      .map((entry) => ({
-        key: entry.executionId!,
-        pid: entry.pid,
-        startTime: entry.startTime,
-      }))
+    if (launches.length === 0) {
+      await this.renewBoardLeases()
+      return null
+    }
+    const { capacity, live } = await this.boardCapacityAndLive()
     return admission.round({
       launches,
-      capacity: {
-        maxWorkers: this.maxWorkers ?? 256,
-        availableMb,
-        pressure,
-      },
+      capacity,
       live,
       holds,
     })

@@ -11,6 +11,8 @@ const mocks = vi.hoisted(() => {
       update: vi.fn(),
     },
     executionLaunchProvenance: { updateMany: vi.fn() },
+    runDispatchItem: { findMany: vi.fn(), updateMany: vi.fn() },
+    runDispatchAttempt: { updateMany: vi.fn() },
   }
   return {
     tx,
@@ -32,6 +34,9 @@ describe('updateProcessRuntime', () => {
     vi.clearAllMocks()
     mocks.tx.run.findFirst.mockResolvedValue({ issueId: 'iss_1' })
     mocks.tx.$queryRaw.mockResolvedValue([{ id: 'iss_1' }])
+    mocks.tx.runDispatchItem.findMany.mockResolvedValue([])
+    mocks.tx.runDispatchItem.updateMany.mockResolvedValue({ count: 0 })
+    mocks.tx.runDispatchAttempt.updateMany.mockResolvedValue({ count: 0 })
   })
 
   it('persists provider, authority, harness, threadRef, and runRef on creation and preserves projects authority', async () => {
@@ -179,6 +184,81 @@ describe('updateProcessRuntime', () => {
     })
     expect(mocks.tx.execution.update).not.toHaveBeenCalled()
   })
+
+  it('renews active and recovering RunDispatchItem leases on runtime heartbeats and not on terminal exits', async () => {
+    mocks.tx.execution.findFirst.mockResolvedValueOnce({
+      id: 'agex_live',
+      status: 'running',
+      startedAt: 100n,
+      harnessKey: 'codex',
+      runtimeBinding: {
+        executionId: 'agex_live',
+        authority: 'projects',
+        runtimeStatus: 'running',
+        heartbeatAt: 200n,
+        runtimeUpdatedAt: 200n,
+        metadata: null,
+      },
+    })
+    mocks.tx.runDispatchItem.findMany.mockResolvedValueOnce([
+      { id: 'rdi_1' },
+    ])
+
+    await updateProcessRuntime({
+      tenantId: 'ten_1',
+      runId: 'run_1',
+      executionId: 'agex_live',
+      heartbeat: true,
+      updatedAt: 500n,
+    })
+
+    expect(mocks.tx.runDispatchItem.updateMany).toHaveBeenCalledWith({
+      where: { id: { in: ['rdi_1'] } },
+      data: {
+        state: 'running',
+        reasonCode: null,
+        reasonDetail: null,
+        leaseExpiresAt: 1100n,
+        updatedAt: 500n,
+      },
+    })
+    expect(mocks.tx.runDispatchAttempt.updateMany).toHaveBeenCalledWith({
+      where: {
+        tenantId: 'ten_1',
+        itemId: { in: ['rdi_1'] },
+        finishedAt: null,
+      },
+      data: { heartbeatAt: 500n, leaseExpiresAt: 1100n },
+    })
+
+    mocks.tx.runDispatchItem.findMany.mockClear()
+    mocks.tx.runDispatchItem.updateMany.mockClear()
+    mocks.tx.execution.findFirst.mockResolvedValueOnce({
+      id: 'agex_live',
+      status: 'running',
+      startedAt: 100n,
+      harnessKey: 'codex',
+      runtimeBinding: {
+        executionId: 'agex_live',
+        authority: 'projects',
+        runtimeStatus: 'running',
+        heartbeatAt: 500n,
+        runtimeUpdatedAt: 500n,
+        metadata: null,
+      },
+    })
+
+    await updateProcessRuntime({
+      tenantId: 'ten_1',
+      runId: 'run_1',
+      executionId: 'agex_live',
+      runtimeStatus: 'exited',
+      updatedAt: 600n,
+    })
+
+    expect(mocks.tx.runDispatchItem.findMany).not.toHaveBeenCalled()
+    expect(mocks.tx.runDispatchItem.updateMany).not.toHaveBeenCalled()
+  })
 })
 
 describe('bindExecutionRuntime', () => {
@@ -186,6 +266,9 @@ describe('bindExecutionRuntime', () => {
     vi.clearAllMocks()
     mocks.tx.run.findFirst.mockResolvedValue({ issueId: 'iss_1' })
     mocks.tx.$queryRaw.mockResolvedValue([{ id: 'iss_1' }])
+    mocks.tx.runDispatchItem.findMany.mockResolvedValue([])
+    mocks.tx.runDispatchItem.updateMany.mockResolvedValue({ count: 0 })
+    mocks.tx.runDispatchAttempt.updateMany.mockResolvedValue({ count: 0 })
   })
 
   const baseBinding = {

@@ -478,10 +478,10 @@ function usage(out: CliOutput): number {
     '       eight76 t3 connect --url <environment url> --pairing-code <code>'
   )
   out.log(
-    '       eight76 delegate --task <text>|--brief <id> [--parent <id>] [--role <role>] [--grant <cap,cap>] [--profile|--harness --model --effort] [--cwd] [--scope <glob>…] [--forbid <glob>…] [--after <id>…] [--allow-open-decisions] [--join] [--max-runtime <ms>] [--max-wait <duration>] [--wait [--timeout <ms>]] [--install] [--json]'
+    '       eight76 delegate --task <text>|--brief <id> [--issue <key>] [--parent <id>] [--role <role>] [--grant <cap,cap>] [--profile|--harness --model --effort] [--cwd] [--scope <glob>…] [--forbid <glob>…] [--after <id>…] [--allow-open-decisions] [--join] [--max-runtime <ms>] [--max-wait <duration>] [--wait [--timeout <ms>]] [--install] [--json]'
   )
   out.log(
-    '       eight76 run <profile>|--harness <h> --model <m> --name <name> [--title <text>] [--cwd <dir>] [--brief <id>] [--allow-open-decisions] [--join] [--report <path>] [--parent <id>] [--max-runtime <ms>] [--json] -- [prompt args]'
+    '       eight76 run <profile>|--harness <h> --model <m> --name <name> [--title <text>] [--cwd <dir>] [--brief <id>] [--issue <key>] [--allow-open-decisions] [--join] [--report <path>] [--parent <id>] [--max-runtime <ms>] [--json] -- [prompt args]'
   )
   out.log(
     '       eight76 run finalize --run <id> [--pr <url>] [--plan <folder>] [--remove-plan-folder] [--dry-run]'
@@ -911,8 +911,13 @@ async function commandDelegateInner(
   const brief = flagValue(args, '--brief')
   if (!task && !brief) {
     out.log(
-      'Usage: eight76 delegate --task <text>|--brief <id> [--parent <id>] [--role <role>] [--grant <cap,cap>] [--profile|--harness --model --effort] [--cwd] [--worktree] [--scope <glob>…] [--forbid <glob>…] [--after <id>…] [--allow-open-decisions] [--join] [--max-runtime <ms>] [--max-wait <duration>] [--wait [--timeout <ms>]] [--install] [--json]'
+      'Usage: eight76 delegate --task <text>|--brief <id> [--issue <key>] [--parent <id>] [--role <role>] [--grant <cap,cap>] [--profile|--harness --model --effort] [--cwd] [--worktree] [--scope <glob>…] [--forbid <glob>…] [--after <id>…] [--allow-open-decisions] [--join] [--max-runtime <ms>] [--max-wait <duration>] [--wait [--timeout <ms>]] [--install] [--json]'
     )
+    return 2
+  }
+  const issue = flagValue(args, '--issue')?.trim()
+  if (args.includes('--issue') && (!issue || issue.startsWith('--'))) {
+    out.log('--issue needs an Issue key or ID.')
     return 2
   }
 
@@ -997,6 +1002,7 @@ async function commandDelegateInner(
   const request = {
     task,
     briefId: brief,
+    ...(issue ? { issue } : {}),
     role: role.data,
     target,
     scopePaths: scopePaths.length ? scopePaths : undefined,
@@ -1137,7 +1143,7 @@ async function commandDelegateInner(
       parentExecutionId,
       clientRequestId: id,
       ...(join ? { join: true } : {}),
-      ...(brief ? await claimContext(env.homeDir, cwd) : {}),
+      ...(brief || issue ? await claimContext(env.homeDir, cwd) : {}),
     },
     projectsRequestDeadline()
   )

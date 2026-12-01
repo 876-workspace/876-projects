@@ -28,7 +28,10 @@ import {
   resolveDelegationDepth,
   validateBriefPlacement,
 } from './delivery.execution-service.js'
-import { isTerminalRunStatus } from './delivery.lifecycle.js'
+import {
+  isTerminalRunStatus,
+  UNPLANNED_ACTOR_ID,
+} from './delivery.lifecycle.js'
 import { OpenChildLimitReachedError } from './delivery.delegation-errors.js'
 import type { RunRow } from './delivery.serializers.js'
 import * as repository from './delivery.repository.js'
@@ -86,11 +89,60 @@ export function defaultBriefTitleFromTask(task: string): string {
   return singleLine.slice(0, 80).trim() || 'Delegated task'
 }
 
-const TASK_ISSUE_REF = /\b[A-Za-z][A-Za-z0-9]{1,9}-\d+\b/
+const TASK_ISSUE_REFS = /\b[A-Za-z][A-Za-z0-9]{1,9}-\d+\b/g
+
+/** Distinct Issue identifiers a task names, in order, uppercased. */
+export function issueRefsInTask(task: string): string[] {
+  const seen = new Set<string>()
+  const refs: string[] = []
+  for (const match of task.matchAll(TASK_ISSUE_REFS)) {
+    const ref = match[0].toUpperCase()
+    if (seen.has(ref)) continue
+    seen.add(ref)
+    refs.push(ref)
+  }
+  return refs
+}
 
 /** The first Issue identifier a task names, uppercased, or null. */
 export function issueRefInTask(task: string): string | null {
-  return task.match(TASK_ISSUE_REF)?.[0]?.toUpperCase() ?? null
+  return issueRefsInTask(task)[0] ?? null
+}
+
+async function resolveTaskIssue(
+  tenantId: string,
+  text: string
+): Promise<Awaited<ReturnType<typeof resolveIssue>>> {
+  for (const ref of issueRefsInTask(text).slice(0, 5)) {
+    const candidate = await resolveIssue(tenantId, ref)
+    if (candidate && candidate.creatorActorId !== UNPLANNED_ACTOR_ID) {
+      return candidate
+    }
+  }
+  return null
+}
+
+async function openOrFindRunForIssue(
+  tenantId: string,
+  issue: NonNullable<Awaited<ReturnType<typeof resolveIssue>>>,
+  title: string,
+  actorUserId: string | null | undefined,
+  timestamp: bigint
+): Promise<RunRow | null> {
+  const issueRuns = await repository.listRunsByIssue(tenantId, issue.id)
+  const openRun = issueRuns.find(
+    (candidate) => !isTerminalRunStatus(candidate.status)
+  )
+  if (openRun) return openRun
+  if (!issue.projectId) return null
+  return repository.findOrCreateOpenRunForIssue({
+    tenantId,
+    issueId: issue.id,
+    projectId: issue.projectId,
+    title,
+    createdByUserId: actorUserId ?? null,
+    timestamp,
+  })
 }
 
 /**
@@ -218,6 +270,7 @@ export async function createDelegation(
   if (body.issue && !resolvedIssue) {
     return { data: null, error: getError('projects/issue-not-found') }
   }
+  let effectiveIssue = resolvedIssue
 
   const timestamp = now()
   let targetRun: RunRow
@@ -281,10 +334,37 @@ export async function createDelegation(
       } else {
         targetRun = run.data
       }
+    } else if (effectiveIssue) {
+      const issueRun = await openOrFindRunForIssue(
+        tenantId,
+        effectiveIssue,
+        brief.title,
+        actorUserId,
+        timestamp
+      )
+      if (issueRun) {
+        targetRun = issueRun
+      } else {
+        const run = await resolveRun(tenantId, parent.runId)
+        if (run.error !== null) return run
+        targetRun = run.data
+      }
     } else {
       const run = await resolveRun(tenantId, parent.runId)
       if (run.error !== null) return run
       targetRun = run.data
+    }
+
+    if (!effectiveIssue) {
+      const briefText = [brief.title, brief.objective, brief.bodyMarkdown]
+        .filter((part): part is string => Boolean(part))
+        .join(' ')
+      if (issueRefsInTask(briefText).length > 0) {
+        const runIssue = await resolveIssue(tenantId, targetRun.issueId)
+        if (runIssue?.creatorActorId === UNPLANNED_ACTOR_ID) {
+          effectiveIssue = await resolveTaskIssue(tenantId, briefText)
+        }
+      }
     }
 
     const immutable = closedDelegationRunError(targetRun, parent.runId)
@@ -367,16 +447,17 @@ export async function createDelegation(
       const run = await resolveRun(tenantId, body.runId)
       if (run.error !== null) return run
       targetRun = run.data
-    } else if (resolvedIssue) {
-      const issueRuns = await repository.listRunsByIssue(
+    } else if (effectiveIssue) {
+      const issueRun = await openOrFindRunForIssue(
         tenantId,
-        resolvedIssue.id
+        effectiveIssue,
+        body.title?.trim() ||
+          deriveTaskBriefTitle(taskText, effectiveIssue.title),
+        actorUserId,
+        timestamp
       )
-      const openRun = issueRuns.find(
-        (candidate) => !isTerminalRunStatus(candidate.status)
-      )
-      if (openRun) {
-        targetRun = openRun
+      if (issueRun) {
+        targetRun = issueRun
       } else {
         const run = await resolveRun(tenantId, parent.runId)
         if (run.error !== null) return run
@@ -385,14 +466,33 @@ export async function createDelegation(
     } else {
       const run = await resolveRun(tenantId, parent.runId)
       if (run.error !== null) return run
-      targetRun = run.data
+      let resolvedTargetRun = run.data
+      if (issueRefsInTask(taskText).length > 0) {
+        const parentIssue = await resolveIssue(tenantId, run.data.issueId)
+        if (parentIssue?.creatorActorId === UNPLANNED_ACTOR_ID) {
+          const taskIssue = await resolveTaskIssue(tenantId, taskText)
+          if (taskIssue) {
+            effectiveIssue = taskIssue
+            const issueRun = await openOrFindRunForIssue(
+              tenantId,
+              taskIssue,
+              body.title?.trim() ||
+                deriveTaskBriefTitle(taskText, taskIssue.title),
+              actorUserId,
+              timestamp
+            )
+            if (issueRun) resolvedTargetRun = issueRun
+          }
+        }
+      }
+      targetRun = resolvedTargetRun
     }
 
     const immutable = closedDelegationRunError(targetRun, parent.runId)
     if (immutable !== null) return { data: null, error: immutable }
 
     briefId = generateId('brief')
-    let titleIssue = resolvedIssue
+    let titleIssue = effectiveIssue
     if (!body.title?.trim() && !titleIssue) {
       const ref = issueRefInTask(taskText)
       titleIssue = ref ? await resolveIssue(tenantId, ref) : null
@@ -532,7 +632,7 @@ export async function createDelegation(
     run: {
       id: targetRun.id,
       projectId: targetRun.projectId,
-      issueId: resolvedIssue?.id ?? targetRun.issueId,
+      issueId: effectiveIssue?.id ?? targetRun.issueId,
     },
     brief: {
       id: body.briefId ?? null,
@@ -577,7 +677,7 @@ export async function createDelegation(
       maxOpenChildren: rules.maxConcurrentWorkers,
       execution: {
         id: executionId,
-        assignedIssueId: resolvedIssue?.id ?? targetRun.issueId,
+        assignedIssueId: effectiveIssue?.id ?? targetRun.issueId,
         stepId: briefStepId,
         briefId,
         parentExecutionId: parent.id,
@@ -631,8 +731,8 @@ export async function createDelegation(
         await claimIssue(tx, {
           organizationId,
           tenantId,
-          projectId: targetRun.projectId,
-          issueId: resolvedIssue?.id ?? targetRun.issueId,
+          projectId: effectiveIssue?.projectId ?? targetRun.projectId,
+          issueId: effectiveIssue?.id ?? targetRun.issueId,
           runId: targetRun.id,
           executionId,
           parentExecutionId: parent.id,
@@ -691,7 +791,7 @@ export async function createDelegation(
   // A started worker moves its unstarted Issues to In progress (forward only).
   await advanceForDeliverySafely(
     organizationId,
-    [targetRun.issueId, resolvedIssue?.id ?? targetRun.issueId],
+    effectiveIssue ? [effectiveIssue.id] : [targetRun.issueId],
     'in-progress',
     { type: 'agent', id: parent.id }
   )

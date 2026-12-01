@@ -125,4 +125,24 @@ describe('ServerAdmission', () => {
     const noApi = new ServerAdmission({ api: () => null, homeDir: home, machineId: 'm1', log: () => {} })
     expect(await noApi.round(input)).toBeNull()
   })
+
+  it('renews live workers with keys: [] when the queue is empty and skips when no workers are live', async () => {
+    const claim = vi.fn(async (..._args: unknown[]) => ({ claimed: null, waiting: [], ended: [] }))
+    const admission = new ServerAdmission({
+      api: () => ({ executionRequests: { post: vi.fn(), claim } }) as unknown as DaemonApi,
+      homeDir: home, machineId: 'm1', log: () => {},
+    })
+    const capacity = { maxWorkers: 2, availableMb: 4000, pressure: 0 }
+    expect(await admission.renew({ capacity, live: [] })).toBe(false)
+    expect(claim).not.toHaveBeenCalled()
+
+    const live = [{ key: 'exe_live', pid: 4242, startTime: '12345' }]
+    expect(await admission.renew({ capacity, live })).toBe(true)
+    expect(claim).toHaveBeenCalledWith('m1', 'secret', {
+      capacity,
+      live,
+      holds: [],
+      keys: [],
+    })
+  })
 })
