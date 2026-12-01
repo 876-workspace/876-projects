@@ -84,6 +84,9 @@ export interface AgentSession {
   parentId: string | null
   depth: number
   projectId: string
+  /** Who started the session. Absent until the server reports it; the live view then assumes the viewer. */
+  userId?: string | null
+  userName?: string | null
   issueId: string
   issueKey: string | null
   runId: string

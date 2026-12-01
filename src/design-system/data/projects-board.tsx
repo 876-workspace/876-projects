@@ -10,6 +10,7 @@ import {
 import { WorkItemIcon } from '@/design-system/data/work-item-icon'
 import { WorkItemRow } from '@/design-system/data/work-item-row'
 import { formatDate } from '@/features/projects/format-date'
+import { BoardClaim } from '@/features/fleet/board-claim'
 import { personLabel } from '@/lib/people/display'
 import { IssueBoardSelection } from '@/features/projects/components/issue-board-selection'
 
@@ -55,6 +56,7 @@ export function ProjectsBoardCard({
         ) : null}
         {actions}
       </div>
+      <BoardClaim issue={issue} />
       <WorkItemRow
         className="mt-2"
         icon={

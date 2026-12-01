@@ -487,6 +487,14 @@ export const machineSchema = z.object({
     .nullable(),
   cleanupReport: cleanupReportSchema.nullable().optional(),
 })
+/** Recorded percent changes of one window: `[observedAt, usedPercent | null]`. */
+export const fleetAccountHistorySchema = z.object({
+  harnessKey: z.string(),
+  bucket: z.string(),
+  windowKind: z.string(),
+  scopeModel: z.string().nullable(),
+  points: z.array(z.tuple([z.number().int(), z.number().nullable()])),
+})
 /** Aggregated account state, enrolled machines, tightest window, suspensions, and bucket readings. */
 export const fleetAccountSchema = z.object({
   accountRef: z.string(),
@@ -500,6 +508,13 @@ export const fleetAccountSchema = z.object({
   stale: z.boolean(),
   nextAvailableAt: z.number().int().nullable(),
   windows: z.array(usageLimitReadingSchema),
+  /** Change-only history per window, newest last; only readings the server recorded. */
+  history: z.array(fleetAccountHistorySchema).optional(),
+  /** The machine reading this account now; null when no collector holds a live lease. */
+  collector: z
+    .object({ machineId: z.string(), expiresAt: z.number().int() })
+    .nullable()
+    .optional(),
 })
 export const fleetStatusSchema = z.object({
   object: z.literal('fleet'),

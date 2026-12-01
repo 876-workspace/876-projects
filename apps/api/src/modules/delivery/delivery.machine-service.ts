@@ -43,7 +43,7 @@ import * as repository from './delivery.machine-repository.js'
 import * as deliveryRepository from './delivery.repository.js'
 import { buildFleetAccounts, toUsageLimitReading } from './delivery.quota-windows.js'
 import { listRouteHealth } from './delivery.route-health-service.js'
-import { acquireCollectionLeases } from './delivery.usage-history.js'
+import { acquireCollectionLeases, readAccountTrends } from './delivery.usage-history.js'
 import { canSee, visibleAccountRefs, type FleetViewer } from './delivery.fleet-access.js'
 
 const MACHINE_ONLINE_TTL_SECONDS = 180
@@ -473,6 +473,11 @@ export async function fleetStatus(
   )
   const clearedWindows = limits.filter((row) => row.cleared)
     .map((row) => toUsageLimitReading(row, now))
+  const trends = await readAccountTrends(
+    tenant.data.id,
+    accounts.map((account) => account.accountRef),
+    now
+  )
   return {
     data: {
       object: 'fleet',
@@ -493,6 +498,13 @@ export async function fleetStatus(
         snapshots: limits,
         suspendedRoutes,
         now,
+      }).map((account) => {
+        const trend = trends.get(account.accountRef)
+        return {
+          ...account,
+          history: trend?.history ?? [],
+          collector: trend?.collector ?? null,
+        }
       }),
     },
     error: null,

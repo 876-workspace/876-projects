@@ -2,12 +2,21 @@ import type { Machine } from '@876/projects/contracts'
 import { ProjectsCard } from '@/design-system/primitives/projects-card'
 import { cn } from '@/lib/utils'
 import { FleetBadge, type FleetTone } from './fleet-badge'
+import { capacityView, diskView, formatGiB, formatMb } from './fleet-model'
 import {
-  capacityView,
-  diskView,
-  formatGiB,
-  machineStateLabel,
-} from './fleet-model'
+  MACHINE_STATE_LABEL,
+  type MachineLoad,
+  type MachineState,
+} from './fleet-view-model'
+
+const STATE_TONE: Record<MachineState, FleetTone> = {
+  online: 'good',
+  degraded: 'warn',
+  'at-capacity': 'warn',
+  draining: 'warn',
+  stale: 'warn',
+  offline: 'neutral',
+}
 
 function Bar({
   label,
@@ -50,12 +59,15 @@ function Bar({
 /** One machine: what it is, how much room it has, and what it has learned it cannot do. */
 export function MachineCard({
   machine,
+  state,
+  load,
   children,
 }: {
   machine: Machine
+  state: MachineState
+  load: MachineLoad
   children?: React.ReactNode
 }) {
-  const state = machineStateLabel(machine)
   const capacity = capacityView(machine)
   const disk = diskView(machine)
   const facts = machine.facts
@@ -74,7 +86,7 @@ export function MachineCard({
       <article
         aria-label={`Machine ${machine.label}`}
         data-testid="machine-card"
-        data-state={state.toLowerCase()}
+        data-state={state}
         className="@container min-w-0 space-y-4"
       >
         <header className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
@@ -82,17 +94,11 @@ export function MachineCard({
             {machine.label}
           </h2>
           <FleetBadge
-            tone={
-              state === 'Offline'
-                ? 'neutral'
-                : state === 'Draining'
-                  ? 'warn'
-                  : 'good'
-            }
-            live={state === 'Online'}
-            dot={state !== 'Online'}
+            tone={STATE_TONE[state]}
+            live={state === 'online'}
+            dot={state !== 'online'}
           >
-            {state}
+            {MACHINE_STATE_LABEL[state]}
           </FleetBadge>
           <p className="text-fg-muted w-full text-xs">{specs.join(' · ')}</p>
         </header>
@@ -114,6 +120,22 @@ export function MachineCard({
             }
           />
         </div>
+        <dl
+          aria-label={`Load on ${machine.label}`}
+          className="text-fg-muted grid grid-cols-2 gap-x-3 gap-y-1 text-xs @min-[28rem]:grid-cols-4"
+        >
+          {[
+            ['Load', load.loadPercent === null ? 'Unknown' : `${load.loadPercent}%`],
+            ['Running', String(load.running)],
+            ['Waiting', String(load.waiting)],
+            ['Reserved', load.reservedMb > 0 ? formatMb(load.reservedMb) : 'None'],
+          ].map(([label, value]) => (
+            <div key={label} className="min-w-0">
+              <dt>{label}</dt>
+              <dd className="text-fg tabular-nums">{value}</dd>
+            </div>
+          ))}
+        </dl>
         <p className="text-fg-muted text-xs">
           Pressure{' '}
           <span

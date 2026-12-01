@@ -43,7 +43,10 @@ vi.mock('../delivery.service.js', () => shared)
 vi.mock('../delivery.repository.js', () => delivery)
 vi.mock('../delivery.route-health-service.js', () => routeHealth)
 vi.mock('../delivery.locks-repository.js', () => locksRepo)
-const leases = vi.hoisted(() => ({ acquireCollectionLeases: vi.fn() }))
+const leases = vi.hoisted(() => ({
+  acquireCollectionLeases: vi.fn(),
+  readAccountTrends: vi.fn(async () => new Map()),
+}))
 vi.mock('../delivery.usage-history.js', () => leases)
 const executionRequests = vi.hoisted(() => ({
   claimExecutionRequest: vi.fn(),

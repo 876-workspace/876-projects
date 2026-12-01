@@ -201,3 +201,95 @@ export async function releaseCollectionLeases(
   })
   return result.count
 }
+
+/** The Usage page shows the last week of recorded changes, at most this many points per window. */
+export const TREND_WINDOW_SECONDS = 7 * 86_400
+export const TREND_MAX_POINTS = 40
+
+export type AccountTrend = {
+  history: {
+    harnessKey: string
+    bucket: string
+    windowKind: string
+    scopeModel: string | null
+    points: [number, number | null][]
+  }[]
+  collector: { machineId: string; expiresAt: number } | null
+}
+
+/**
+ * Recorded history and collection lease of the given accounts, one read each.
+ * Only rows that exist are returned; nothing is interpolated.
+ */
+export async function readAccountTrends(
+  tenantId: string,
+  accountRefs: string[],
+  now: number
+): Promise<Map<string, AccountTrend>> {
+  const trends = new Map<string, AccountTrend>()
+  if (accountRefs.length === 0) return trends
+  const [rows, leases] = await Promise.all([
+    prisma.agentLimitReading.findMany({
+      where: {
+        tenantId,
+        accountRef: { in: accountRefs },
+        observedAt: { gte: BigInt(now - TREND_WINDOW_SECONDS) },
+        cleared: false,
+      },
+      orderBy: { observedAt: 'asc' },
+      select: {
+        accountRef: true,
+        harnessKey: true,
+        bucket: true,
+        windowKind: true,
+        scopeModel: true,
+        usedPercent: true,
+        observedAt: true,
+      },
+    }),
+    prisma.accountCollectionLease.findMany({
+      where: { tenantId, accountRef: { in: accountRefs } },
+    }),
+  ])
+  const trendOf = (accountRef: string) => {
+    const found = trends.get(accountRef)
+    if (found) return found
+    const created: AccountTrend = { history: [], collector: null }
+    trends.set(accountRef, created)
+    return created
+  }
+  for (const row of rows) {
+    const trend = trendOf(row.accountRef)
+    const scopeModel = row.scopeModel === '' ? null : row.scopeModel
+    let series = trend.history.find(
+      (entry) =>
+        entry.harnessKey === row.harnessKey &&
+        entry.bucket === row.bucket &&
+        entry.windowKind === row.windowKind &&
+        entry.scopeModel === scopeModel
+    )
+    if (!series) {
+      series = {
+        harnessKey: row.harnessKey,
+        bucket: row.bucket,
+        windowKind: row.windowKind,
+        scopeModel,
+        points: [],
+      }
+      trend.history.push(series)
+    }
+    series.points.push([Number(row.observedAt), row.usedPercent])
+  }
+  for (const trend of trends.values())
+    for (const series of trend.history)
+      if (series.points.length > TREND_MAX_POINTS)
+        series.points = series.points.slice(-TREND_MAX_POINTS)
+  for (const lease of leases) {
+    if (Number(lease.expiresAt) <= now) continue
+    trendOf(lease.accountRef).collector = {
+      machineId: lease.holderMachineId,
+      expiresAt: Number(lease.expiresAt),
+    }
+  }
+  return trends
+}
