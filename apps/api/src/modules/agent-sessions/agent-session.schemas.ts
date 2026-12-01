@@ -136,6 +136,11 @@ export const updateSchema = object({
     .optional(),
   identity: identity.optional(),
   parentId: z.string().trim().min(1).optional(),
+  issueKey: z.string().trim().min(1).optional(),
+  projectId: z.string().trim().min(1).optional(),
+  projectKey: z.string().trim().min(1).optional(),
+  goalId: z.string().trim().min(1).optional(),
+  join: z.boolean().optional(),
 })
 export const endSchema = object({
   outcome: enumValue('outcome', AGENT_SESSION_OUTCOMES),

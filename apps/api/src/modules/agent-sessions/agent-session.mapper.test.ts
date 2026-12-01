@@ -984,3 +984,37 @@ describe('mapSession closed runs (defect H)', () => {
     expect(open('implementing')).not.toBe('ended')
   })
 })
+
+describe('mapSession unplanned no-Issue bucket flag (PROJ-243)', () => {
+  it('marks sessions on the standing no-Issue bucket as unplanned and omits it on real Issues', () => {
+    const standing = mapSession(
+      row({
+        id: 'bucket',
+        run: {
+          ...run,
+          issue: {
+            ...run.issue,
+            creatorActorId: 'agent-sessions:standing',
+          },
+        },
+      }),
+      'bucket'
+    )
+    expect(standing.unplanned).toBe(true)
+
+    const real = mapSession(
+      row({
+        id: 'real',
+        run: {
+          ...run,
+          issue: {
+            ...run.issue,
+            creatorActorId: 'usr_1',
+          },
+        },
+      }),
+      'real'
+    )
+    expect(real.unplanned).toBeUndefined()
+  })
+})

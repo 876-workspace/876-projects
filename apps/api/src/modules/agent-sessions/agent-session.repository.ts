@@ -886,7 +886,8 @@ export async function startLookups(
   }
 ) {
   let project: { id: string } | null = null
-  let preloadedIssue: { id: string } | null = null
+  let preloadedIssue: { id: string; creatorActorId?: string | null } | null =
+    null
   if (input.projectId || input.projectKey) {
     project = await prisma.project.findFirst({
       where: {
@@ -904,11 +905,14 @@ export async function startLookups(
         deletedAt: null,
         OR: [{ identifier: input.issueKey }, { id: input.issueKey }],
       },
-      select: { id: true, projectId: true },
+      select: { id: true, projectId: true, creatorActorId: true },
     })
     if (foundIssue && foundIssue.projectId) {
       project = { id: foundIssue.projectId }
-      preloadedIssue = { id: foundIssue.id }
+      preloadedIssue = {
+        id: foundIssue.id,
+        creatorActorId: foundIssue.creatorActorId,
+      }
     }
   }
   if (!project)
@@ -935,7 +939,7 @@ export async function startLookups(
               deletedAt: null,
               OR: [{ identifier: input.issueKey }, { id: input.issueKey }],
             },
-            select: { id: true },
+            select: { id: true, creatorActorId: true },
           })
         : null,
     prisma.workflowState.findFirst({

@@ -205,3 +205,51 @@ describe('re-parent owner check (PROJ-210)', () => {
     })
   })
 })
+
+describe('rebind placement owner check (PROJ-243)', () => {
+  it('refuses issueKey or project placement from a delegated worker credential', async () => {
+    let status = 0
+    let body: { error?: { code?: string; param?: string } } = {}
+    const res = {
+      locals: { projectsDelegation: { executionId: 'agex_worker' } },
+      status(code: number) {
+        status = code
+        return this
+      },
+      json(payload: typeof body) {
+        body = payload
+        return this
+      },
+    }
+    await controller.update(
+      {
+        params: { organizationId: 'org', sessionId: 'agex_worker' },
+        body: { issueKey: 'PROJ-243' },
+      } as never,
+      res as never
+    )
+    expect(status).toBe(403)
+    expect(body.error?.code).toBe('projects/forbidden')
+    expect(body.error?.param).toBe('issueKey')
+    expect(service.update).not.toHaveBeenCalled()
+  })
+
+  it("passes issueKey with project write-check options for the person's own credentials", async () => {
+    service.update.mockResolvedValue({
+      data: { id: 'agex_bucket', runId: 'run_243', issueKey: 'PROJ-243' },
+      error: null,
+    })
+    const response = await request(createApp())
+      .post(`${basePath}/agex_bucket/update`)
+      .send({ issueKey: 'PROJ-243', title: 'Fix PROJ-243' })
+    expect(response.status).toBe(200)
+    expect(service.update).toHaveBeenCalledWith(
+      'org',
+      'agex_bucket',
+      { issueKey: 'PROJ-243', title: 'Fix PROJ-243' },
+      expect.objectContaining({
+        canWriteProject: expect.any(Function),
+      })
+    )
+  })
+})

@@ -516,6 +516,9 @@ export const sessionSchemas = {
     session: text.optional(),
     title: text.max(200).optional(),
     role: text.optional(),
+    issue: text.optional(),
+    project: text.optional(),
+    goal: text.optional(),
     stage: stage.optional(),
     note: text.max(1000).optional(),
     tasks: z
@@ -702,7 +705,7 @@ export function registerAgentSessionTools(
             if (bound?.error) return toolError(bound.error)
             const openBinding = bound?.data?.state !== 'ended' ? bound?.data : null
             const namesWork = Boolean(a.issue || a.project)
-            if (!a.parent && envBound && (!namesWork || openBinding?.id !== envBound))
+            if (!a.parent && envBound && !namesWork)
               return toolError(
                 'auth/forbidden-capability',
                 'parent: use your bound session to create a child'
@@ -779,16 +782,49 @@ export function registerAgentSessionTools(
                 { session: updated.data, sessionId: openBinding.id }
               )
             }
+            let rebindingBound: typeof openBinding = null
             if (
               !config.principal &&
               !a.parent &&
               boundSession &&
               !isSessionEnded(boundSession)
-            )
-              return toolError(
-                'auth/forbidden-capability',
-                'parent: use your bound session to create a child'
-              )
+            ) {
+              if (!namesWork)
+                return toolError(
+                  'auth/forbidden-capability',
+                  'parent: use your bound session to create a child'
+                )
+              const currentBound =
+                openBinding?.id === boundSession
+                  ? { data: openBinding, error: null }
+                  : await client.agentSessions.retrieve(org, boundSession)
+              if (currentBound.error)
+                return toolError(
+                  'auth/forbidden-capability',
+                  'parent: use your bound session to create a child'
+                )
+              if (currentBound.data.state === 'ended') {
+                if (envBound)
+                  return toolError(
+                    'auth/forbidden-capability',
+                    'parent: use your bound session to create a child'
+                  )
+                markSessionEnded(boundSession)
+              } else {
+                const canRebindBucket =
+                  currentBound.data.unplanned === true &&
+                  !currentBound.data.briefId &&
+                  (!currentBound.data.parentId ||
+                    (a.role === 'orchestrator' &&
+                      Boolean(currentBound.data.nativeRef)))
+                if (!canRebindBucket)
+                  return toolError(
+                    'auth/forbidden-capability',
+                    'parent: use your bound session to create a child'
+                  )
+                rebindingBound = currentBound.data
+              }
+            }
             const resolvedHarness = a.parent
               ? a.harness
               : (discovered.observedHarness ?? a.harness ?? discovered.harness)
@@ -828,6 +864,65 @@ export function registerAgentSessionTools(
               (manifestResult?.status === 'ok'
                 ? manifestResult.manifest.project
                 : undefined)
+            if (rebindingBound && !rebindingBound.nativeRef) {
+              const planTasks =
+                a.tasks ??
+                a.plan?.map((title) => ({
+                  title,
+                  status: 'pending' as const,
+                }))
+              const moved = await withSessionActivity(rebindingBound.id, () =>
+                client.agentSessions.update(org, rebindingBound.id, {
+                  title: a.title,
+                  ...(a.stage
+                    ? { stage: a.stage as 'planning' | 'implementing' }
+                    : {}),
+                  ...(planTasks ? { tasks: planTasks } : {}),
+                  ...(a.issue ? { issueKey: a.issue } : {}),
+                  ...(project
+                    ? /^(?:prj_|proj_|[0-9a-f]{8}-)/i.test(project)
+                      ? { projectId: project }
+                      : { projectKey: project }
+                    : {}),
+                  ...(a.goal ? { goalId: a.goal } : {}),
+                  identity: {
+                    harness: resolvedHarness,
+                    harnessVersion: resolvedVersion,
+                    model: resolvedModel,
+                    reasoningEffort: resolvedEffort,
+                    role: a.role,
+                    source: 'reported',
+                  },
+                })
+              )
+              if (moved.error) return toolError(moved.error)
+              const session = moved.data
+              endedBoundSessionOrgs.delete(org)
+              if (!hasRequestThread()) setCurrentSession(session.id)
+              noteSessionActivity(session.id)
+              if (nativeId && (!binding || binding.sessionId === session.id))
+                await writeState(homedir(), nativeId, {
+                  ...binding,
+                  harness: resolvedHarness ?? binding?.harness ?? 'unknown',
+                  ...(resolvedVersion ? { version: resolvedVersion } : {}),
+                  ...(resolvedModel ? { model: resolvedModel } : {}),
+                  ...(resolvedEffort ? { effort: resolvedEffort } : {}),
+                  organizationId: org,
+                  sessionId: session.id,
+                })
+              return toolSuccess(
+                [
+                  `session: ${session.id}`,
+                  `execution: ${session.id}`,
+                  `run: ${session.runId}`,
+                  `issue: ${session.issueKey ?? session.issueId}`,
+                  await fleetSummary(client, org),
+                  'To give another agent work, use the delegate.start workflow or launch it with the Brief id in its prompt.',
+                  `next: keep using your own todo tool; send plan progress with projects_session update`,
+                ].join('\n'),
+                { session, sessionId: session.id }
+              )
+            }
             const threadRef = readT3EnvThreadRef(process.env)
             const t3Thread =
               Boolean(threadRef) ||
@@ -837,15 +932,21 @@ export function registerAgentSessionTools(
             // orchestrator's PROJECTS_PARENT_SESSION: start under it, not as
             // a detached root.
             const inheritedParent =
-              !a.parent && !envBound && !a.project && !a.issue && !openBinding
+              !a.parent &&
+              !envBound &&
+              !a.project &&
+              !a.issue &&
+              !openBinding &&
+              !rebindingBound
                 ? await inheritedParentSession(nativeId)
                 : undefined
             const nativeHarness = resolvePidHarnessKey(observed?.name, process.env)
-            const nativeRef = openBinding?.nativeRef ?? (
-              nativeId && nativeHarness
+            const nativeRef =
+              rebindingBound?.nativeRef ??
+              openBinding?.nativeRef ??
+              (nativeId && nativeHarness
                 ? formatNativeRef({ harness: nativeHarness, nativeSessionId: nativeId })
-                : undefined
-            )
+                : undefined)
             const startInput = {
               title: a.title,
               plan: a.plan,
@@ -889,7 +990,7 @@ export function registerAgentSessionTools(
             } else {
               registerOwnedChildSession(org, a.parent, session.id)
             }
-            if (nativeId)
+            if (nativeId && (!envBound || !binding || binding.sessionId === session.id))
               await writeState(homedir(), nativeId, {
                 ...binding,
                 harness: resolvedHarness ?? 'unknown',
@@ -1043,6 +1144,22 @@ export function registerAgentSessionTools(
             `session "${a.session}" is not an owned session on this connection.`
           )
         }
+        if (
+          name === 'session.update' &&
+          config.principal &&
+          (a.issue || a.project || a.goal)
+        ) {
+          return toolError(
+            'auth/forbidden-capability',
+            'Delegated worker sessions cannot move to another Issue or Project.'
+          )
+        }
+        const updateProject =
+          name === 'session.update' && a.project
+            ? /^(?:prj_|proj_|[0-9a-f]{8}-)/i.test(a.project)
+              ? { projectId: a.project }
+              : { projectKey: a.project }
+            : {}
         const r =
           name === 'session.update'
             ? await withSessionActivity(id, () =>
@@ -1051,6 +1168,9 @@ export function registerAgentSessionTools(
                   stage: a.stage,
                   note: a.note,
                   tasks: a.tasks,
+                  ...(a.issue ? { issueKey: a.issue } : {}),
+                  ...updateProject,
+                  ...(a.goal ? { goalId: a.goal } : {}),
                   ...(a.role
                     ? {
                         identity: { role: a.role, source: 'reported' as const },
@@ -1135,11 +1255,19 @@ export function registerAgentSessionTools(
             ...(r.data.warnings?.map((w) => w.message) ?? []),
             ...(r.data.releaseNotices?.map((n) => n.message) ?? []),
           ]
+          const placementLine =
+            a.issue || a.project
+              ? `\nrun: ${r.data.runId}\nissue: ${r.data.issueKey ?? r.data.issueId}`
+              : ''
           return toolSuccess(
-            `${id} ${r.data.stage} ${r.data.outcome ?? r.data.state}${warning}`,
+            `${id} ${r.data.stage} ${r.data.outcome ?? r.data.state}${placementLine}${warning}`,
             {
               id: r.data.id ?? id,
               sessionId: id,
+              ...(r.data.runId ? { runId: r.data.runId } : {}),
+              ...(r.data.projectId ? { projectId: r.data.projectId } : {}),
+              ...(r.data.issueId ? { issueId: r.data.issueId } : {}),
+              ...(r.data.issueKey ? { issueKey: r.data.issueKey } : {}),
               ...(r.data.title ? { title: r.data.title } : {}),
               stage: r.data.stage,
               state: r.data.state,

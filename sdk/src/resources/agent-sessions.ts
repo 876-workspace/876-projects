@@ -288,6 +288,7 @@ const sessionSchema: z.ZodType<AgentSession> = z.lazy(() =>
       projectId: z.string().default(''),
       issueId: z.string().default(''),
       issueKey: z.string().nullable().default(null),
+      unplanned: tolerantOptional(z.boolean()),
       runId: z.string().default(''),
       goalId: z.string().nullable().default(null),
       goalName: z.string().nullable().optional(),

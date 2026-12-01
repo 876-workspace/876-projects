@@ -82,6 +82,19 @@ describe('agent session input leniency', () => {
       tasks: [{ title: 'Test', status: 'in_progress' }],
       identity: { reasoningEffort: 'low' },
     })
+    expect(
+      updateSchema.parse({
+        issue_key: 'PROJ-243',
+        project_key: 'PROJ',
+        goal_id: 'goal_1',
+        join: true,
+      })
+    ).toEqual({
+      issueKey: 'PROJ-243',
+      projectKey: 'PROJ',
+      goalId: 'goal_1',
+      join: true,
+    })
   })
   it('accepts end paths as a string and deduplicates arrays', () => {
     expect(

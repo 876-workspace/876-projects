@@ -52,6 +52,7 @@ import { missingChangesetNotices } from '../releases/index.js'
 import { createRunTaskInTransaction } from '../run-tasks/index.js'
 import * as repository from './agent-session.repository.js'
 import {
+  UNPLANNED_ACTOR_ID,
   sessionInclude,
   sessionTree,
   type RuntimeEventInput,
@@ -59,6 +60,8 @@ import {
   type RuntimeItemInput,
   type SessionRow,
 } from './agent-session.mapper.js'
+
+export { UNPLANNED_ACTOR_ID }
 
 class SessionError extends Error {
   constructor(
@@ -723,7 +726,7 @@ Without Projects access, return report for orchestrator to save, then:
 }
 type StartContext = {
   project: { id: string }
-  issue: { id: string } | null
+  issue: { id: string; creatorActorId?: string | null } | null
   state: { id: string; key: string } | null
   type: { id: string; key: string } | null
   /** The resolved Goal (input is a key or id); only ever fills an Issue with none. */
@@ -1123,8 +1126,6 @@ async function createRootSessionFromContext(
   }
 }
 
-/** Marks the one standing Issue per project that holds unplanned hook sessions. */
-export const UNPLANNED_ACTOR_ID = 'agent-sessions:standing'
 const UNPLANNED_ISSUE_TITLE = 'Agent sessions without an Issue'
 
 /** Finds or creates the project's standing Issue, serialized per project. */
@@ -1235,6 +1236,11 @@ async function onStandingIssue(
   tenantId: string,
   row: SessionRow
 ): Promise<boolean> {
+  if (
+    (row.run.issue as { creatorActorId?: string | null } | undefined)
+      ?.creatorActorId === UNPLANNED_ACTOR_ID
+  )
+    return true
   return Boolean(
     await tx.issue.findFirst({
       where: {
@@ -1245,6 +1251,42 @@ async function onStandingIssue(
       select: { id: true },
     })
   )
+}
+
+/** Moves ad-hoc session tasks and attempts created on the old Run/Issue to the new Run/Issue. */
+async function moveSessionTasks(
+  tx: Prisma.TransactionClient,
+  row: SessionRow,
+  previous: { runId: string; issueId: string },
+  moved: { runId: string; projectId: string; issueId: string },
+  timestamp: bigint
+): Promise<void> {
+  if (row.assignedTasks.length === 0) return
+  await tx.runTask.updateMany({
+    where: {
+      tenantId: row.tenantId,
+      assignedExecutionId: row.id,
+      issueId: previous.issueId,
+      planId: null,
+      key: null,
+    },
+    data: {
+      projectId: moved.projectId,
+      issueId: moved.issueId,
+      updatedAt: timestamp,
+    },
+  })
+  await tx.runTaskAttempt.updateMany({
+    where: {
+      tenantId: row.tenantId,
+      executionId: row.id,
+      runId: previous.runId,
+    },
+    data: {
+      runId: moved.runId,
+      updatedAt: timestamp,
+    },
+  })
 }
 
 export async function start(
@@ -1363,6 +1405,8 @@ export async function start(
             actorUserId
           )
           : null
+      const previousRunId = existingByRef.runId
+      const previousIssueId = existingByRef.run.issueId
       await tx.execution.update({
         where: { id: existingByRef.id },
         data: {
@@ -1375,7 +1419,14 @@ export async function start(
           ...identityPatch(input.identity, existingByRef),
         },
       })
-      if (moved && moved.issueId !== existingByRef.run.issueId) {
+      if (moved && moved.issueId !== previousIssueId) {
+        await moveSessionTasks(
+          tx,
+          existingByRef,
+          { runId: previousRunId, issueId: previousIssueId },
+          moved,
+          timestamp
+        )
         // Claims follow the session: the old Issue is released here, and the
         // new one is claimed under the claim rules when the start completes.
         await releaseForExecutions(
@@ -1760,14 +1811,127 @@ async function reparent(
   }
 }
 
-export function update(
+export async function update(
   organizationId: string,
   id: string,
-  input: UpdateAgentSessionInput
+  input: UpdateAgentSessionInput,
+  options?: {
+    actorUserId?: string | null
+    canWriteProject?: (projectId: string) => Promise<boolean>
+  }
 ) {
+  const hasPlacement =
+    input.issueKey !== undefined ||
+    input.projectId !== undefined ||
+    input.projectKey !== undefined ||
+    input.goalId !== undefined
+  let targetContext: StartContext | null = null
+  if (hasPlacement) {
+    const tenant = await resolveEnabledTenant(organizationId)
+    if (tenant.error)
+      return {
+        data: null,
+        error: withErrorField(tenant.error, 'organizationId'),
+      }
+    try {
+      targetContext = await startContext(tenant.data.id, {
+        title: input.title ?? 'Agent session',
+        issueKey: input.issueKey,
+        projectId: input.projectId,
+        projectKey: input.projectKey,
+        goalId: input.goalId,
+      })
+    } catch (error) {
+      if (error instanceof SessionError)
+        return { data: null, error: getError(error.code, error.options) }
+      throw error
+    }
+  }
   return execute(organizationId, async (tx, tenantId) => {
     const row = await lockedSession(tx, tenantId, id)
     const timestamp = now()
+    let moved: { runId: string; projectId: string; issueId: string } | null =
+      null
+    if (targetContext) {
+      const placementParam =
+        input.issueKey !== undefined
+          ? 'issueKey'
+          : input.projectId !== undefined
+            ? 'projectId'
+            : input.projectKey !== undefined
+              ? 'projectKey'
+              : 'goalId'
+      if (
+        options?.canWriteProject &&
+        targetContext.project.id !== row.run.projectId &&
+        !(await options.canWriteProject(targetContext.project.id))
+      ) {
+        fail(
+          input.issueKey
+            ? 'agent-sessions/issue-not-found'
+            : 'projects/project-not-found',
+          { param: placementParam }
+        )
+      }
+      const alreadyOnTargetIssue = Boolean(
+        targetContext.issue &&
+          targetContext.issue.id === row.run.issueId &&
+          !row.assignedIssueId
+      )
+      if (alreadyOnTargetIssue) {
+        await adoptGoalForExistingIssue(tx, tenantId, targetContext)
+      } else {
+        if (targetContext.issue?.creatorActorId === UNPLANNED_ACTOR_ID) {
+          const description =
+            'Target Issue must be a real Issue, not the standing no-Issue bucket.'
+          fail('projects/invalid-request', {
+            param: placementParam,
+            message: `Invalid ${placementParam}: ${description}`,
+            description,
+          })
+        }
+        if (row.briefId) {
+          const description =
+            'A session delegated on a Brief cannot move to another Issue.'
+          fail('projects/invalid-request', {
+            param: placementParam,
+            message: `Invalid ${placementParam}: ${description}`,
+            description,
+          })
+        }
+        if (input.parentId !== undefined || row.parentExecutionId) {
+          const description = 'A child session cannot move to another Issue.'
+          fail('projects/invalid-request', {
+            param: placementParam,
+            message: `Invalid ${placementParam}: ${description}`,
+            description,
+          })
+        }
+        if (!(await onStandingIssue(tx, tenantId, row))) {
+          const description =
+            'Only a session on the standing no-Issue bucket can move to another Issue.'
+          fail('projects/invalid-request', {
+            param: placementParam,
+            message: `Invalid ${placementParam}: ${description}`,
+            description,
+          })
+        }
+        moved = await resolveRootRun(
+          tx,
+          tenantId,
+          targetContext,
+          {
+            title: input.title ?? row.sessionTitle ?? 'Agent session',
+            issueKey: input.issueKey,
+            projectId: input.projectId,
+            projectKey: input.projectKey,
+            goalId: input.goalId,
+          },
+          timestamp,
+          options?.actorUserId
+        )
+      }
+    }
     if (
       input.parentId !== undefined &&
       input.parentId !== row.parentExecutionId
@@ -1778,9 +1942,12 @@ export function update(
     const activity = input.activity
       ? activityColumns(input.activity, timestamp)
       : {}
+    const previousRunId = row.runId
+    const previousIssueId = row.run.issueId
     await tx.execution.update({
       where: { id },
       data: {
+        ...(moved ? { runId: moved.runId, assignedIssueId: null } : {}),
         sessionStage: input.stage,
         sessionTitle: input.title,
         sessionNote: input.note,
@@ -1791,25 +1958,71 @@ export function update(
         ...identityPatch(input.identity, row),
       },
     })
-    await refreshObservedRuntimeHeartbeat(tx, tenantId, id, timestamp)
-    if (input.stage && stageChanged)
-      await recordStage(tx, {
-        tenantId,
-        projectId: row.run.projectId,
-        issueId: row.assignedIssueId ?? row.run.issueId,
-        runId: row.runId,
-        executionId: id,
-        stage: input.stage,
-        timestamp,
-      })
-    if (input.tasks)
-      await replaceTasks(
+    if (moved) {
+      await moveSessionTasks(
         tx,
-        { ...row, role: input.identity?.role ?? row.role },
-        input.tasks,
+        row,
+        { runId: previousRunId, issueId: previousIssueId },
+        moved,
         timestamp
       )
-    return mapped(tx, tenantId, id, row.runId)
+      if (moved.issueId !== previousIssueId) {
+        await releaseForExecutions(tx, tenantId, [id], 'moved', timestamp)
+      }
+      if (input.issueKey) {
+        await claimIssue(tx, {
+          organizationId,
+          tenantId,
+          projectId: moved.projectId,
+          issueId: moved.issueId,
+          runId: moved.runId,
+          executionId: id,
+          parentExecutionId: null,
+          harnessKey: input.identity?.harness ?? row.harnessKey ?? null,
+          accountLabel: null,
+          ownerUserId: options?.actorUserId ?? null,
+          ownerName: null,
+          machineId: row.runtimeBinding?.machineId ?? null,
+          scopePaths: [],
+          repository: null,
+          branch: null,
+          join: input.join ?? false,
+          timestamp,
+        })
+      }
+    }
+    await refreshObservedRuntimeHeartbeat(tx, tenantId, id, timestamp)
+    if (moved || (input.stage && stageChanged))
+      await recordStage(tx, {
+        tenantId,
+        projectId: moved?.projectId ?? row.run.projectId,
+        issueId: moved?.issueId ?? row.assignedIssueId ?? row.run.issueId,
+        runId: moved?.runId ?? row.runId,
+        executionId: id,
+        stage:
+          input.stage ??
+          (row.sessionStage as AgentSession['stage'] | null) ??
+          'implementing',
+        timestamp,
+      })
+    if (input.tasks) {
+      const taskRow = moved
+        ? {
+            ...row,
+            runId: moved.runId,
+            assignedIssueId: null,
+            run: {
+              ...row.run,
+              id: moved.runId,
+              projectId: moved.projectId,
+              issueId: moved.issueId,
+            },
+            role: input.identity?.role ?? row.role,
+          }
+        : { ...row, role: input.identity?.role ?? row.role }
+      await replaceTasks(tx, taskRow, input.tasks, timestamp)
+    }
+    return mapped(tx, tenantId, id, moved?.runId ?? row.runId)
   })
 }
 export async function end(

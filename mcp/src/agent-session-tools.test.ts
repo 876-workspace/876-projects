@@ -1339,6 +1339,69 @@ describe('bundled role defaults', () => {
     }
   })
 
+  it('moves an adopted hook session on the standing no-Issue bucket to a named Issue without rejecting as bound (PROJ-243)', async () => {
+    vi.stubEnv('CLAUDE_CODE_SESSION_ID', 'claude-bucket')
+    vi.stubEnv('PROJECTS_PROJECT_ID', 'prj_inventory')
+    await writeState(process.env.HOME!, 'claude-bucket', {
+      organizationId: config.organizationId,
+      harness: 'claude-code',
+      sessionId: 'agex_bucket',
+    })
+    const s = await setup()
+    setCurrentSession('agex_bucket')
+    s.retrieve.mockResolvedValueOnce({
+      data: {
+        id: 'agex_bucket',
+        runId: 'run_standing',
+        issueId: 'iss_inv_235',
+        issueKey: 'INV-235',
+        unplanned: true,
+        state: 'active',
+        nativeRef: 'claude-code:claude-bucket',
+        briefId: null,
+        parentId: null,
+      },
+      error: null,
+    } as never)
+    s.start.mockResolvedValueOnce({
+      data: {
+        session: {
+          id: 'agex_bucket',
+          runId: 'run_proj_243',
+          issueId: 'iss_proj_243',
+          issueKey: 'PROJ-243',
+          stage: 'planning',
+          state: 'active',
+          outcome: null,
+        },
+        url: 'https://example.test/agents',
+        workerBrief: '',
+      },
+      error: null,
+    } as never)
+    try {
+      const result = await callOperation(s.registry, 'session.start', {
+        title: 'Fix PROJ-243',
+        issue: 'PROJ-243',
+        role: 'orchestrator',
+      })
+      expect(result.isError, textOf(result)).toBeFalsy()
+      expect(s.retrieve).toHaveBeenCalledTimes(1)
+      expect(s.start).toHaveBeenCalledWith(
+        config.organizationId,
+        expect.objectContaining({
+          title: 'Fix PROJ-243',
+          issueKey: 'PROJ-243',
+          nativeRef: 'claude-code:claude-bucket',
+          identity: expect.objectContaining({ role: 'orchestrator' }),
+        })
+      )
+      expect(getCurrentSession()).toBe('agex_bucket')
+    } finally {
+      await s.close()
+    }
+  })
+
   it('ends a session with a compact result when the API returns a large history', async () => {
     const s = await setup()
     s.end.mockResolvedValueOnce({ data: {

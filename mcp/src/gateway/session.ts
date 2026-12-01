@@ -92,7 +92,7 @@ type Action = SessionArgs['action']
 /** Fields each action accepts; everything else sent with it is refused. */
 const FIELDS: Record<Action, readonly (keyof SessionArgs)[]> = {
   start: ['title', 'role', 'issue', 'project', 'parent', 'stage', 'tasks'],
-  update: ['session', 'title', 'role', 'stage', 'tasks', 'note'],
+  update: ['session', 'title', 'role', 'issue', 'project', 'stage', 'tasks', 'note'],
   end: ['session', 'outcome', 'summary', 'changedPaths', 'acknowledgements'],
 }
 
