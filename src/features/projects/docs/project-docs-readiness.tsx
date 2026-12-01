@@ -261,7 +261,7 @@ export function ProjectDocsReadiness({
                         ))}
                       </ul>
                     ) : (
-                      <span className="text-fg-subtle">—</span>
+                      <span className="text-fg-muted">—</span>
                     )}
                   </td>
                   <td className="projects-numeric text-fg-muted text-xs">

@@ -19,7 +19,7 @@ describe('StatBlock', () => {
     render(<StatBlock label="Live" value={0} muted />)
 
     const value = screen.getByText('0')
-    expect(value).toHaveClass('text-fg-subtle')
+    expect(value).toHaveClass('text-fg-muted')
     expect(value).toHaveClass('text-stat')
   })
 

@@ -15,12 +15,12 @@ const iconTileVariants = cva(
   {
     variants: {
       variant: {
-        soft: 'rounded-(--projects-radius-pill) bg-(--tone-soft) text-(--tone-fg)',
+        soft: 'rounded-(--console-radius-pill) bg-(--tone-soft) text-(--tone-fg)',
         solid: 'bg-(--tone) text-on-tone',
       },
       size: {
         sm: "size-7 [&_svg:not([class*='size-'])]:size-4",
-        md: "size-(--projects-list-icon) [&_svg:not([class*='size-'])]:size-[17px]",
+        md: "size-(--console-list-icon) [&_svg:not([class*='size-'])]:size-[17px]",
         lg: "size-11 [&_svg:not([class*='size-'])]:size-[22px]",
         xl: "size-[58px] [&_svg:not([class*='size-'])]:size-[30px]",
       },
@@ -29,17 +29,17 @@ const iconTileVariants = cva(
       {
         variant: 'solid',
         size: ['sm', 'md'],
-        className: 'rounded-(--projects-radius-icon)',
+        className: 'rounded-(--console-radius-icon)',
       },
       {
         variant: 'solid',
         size: 'lg',
-        className: 'rounded-[calc(var(--projects-radius-icon)*1.5)]',
+        className: 'rounded-[calc(var(--console-radius-icon)*1.5)]',
       },
       {
         variant: 'solid',
         size: 'xl',
-        className: 'rounded-[calc(var(--projects-radius-icon)*2)]',
+        className: 'rounded-[calc(var(--console-radius-icon)*2)]',
       },
     ],
     defaultVariants: {

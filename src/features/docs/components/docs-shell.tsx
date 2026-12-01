@@ -108,7 +108,7 @@ export function DocsSearchForm({
       </label>
       <SearchIcon
         aria-hidden="true"
-        className="text-fg-subtle pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2"
+        className="text-fg-muted pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2"
       />
       <input
         id="docs-search"
@@ -117,7 +117,7 @@ export function DocsSearchForm({
         defaultValue={query}
         placeholder="Search Docs"
         autoComplete="off"
-        className="ds-search border-line-strong bg-raised text-fg placeholder:text-fg-subtle focus-visible:outline-info h-control rounded-control text-body w-full border pr-3 pl-9 transition-colors outline-none focus-visible:outline-2 focus-visible:outline-offset-1"
+        className="ds-search border-line-strong bg-raised text-fg placeholder:text-fg-muted focus-visible:outline-info h-control rounded-control text-body w-full border pr-3 pl-9 transition-colors outline-none focus-visible:outline-2 focus-visible:outline-offset-1"
       />
     </form>
   )

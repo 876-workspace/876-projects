@@ -196,7 +196,7 @@ export function RunSummary({
             {checks ? (
               <VerificationSummary checks={checks} />
             ) : (
-              <span className="text-fg-subtle text-heading block leading-snug font-medium tracking-tight">
+              <span className="text-fg-muted text-heading block leading-snug font-medium tracking-tight">
                 Unavailable
               </span>
             )}

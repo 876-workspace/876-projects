@@ -104,8 +104,8 @@ describe('SettingsNav', () => {
     expect(nav).toHaveAttribute('data-settings-view', 'subpage')
     expect(nav).toHaveClass('max-sm:hidden')
     expect(nav).toHaveClass(
-      'sm:[--projects-phone-list-icon:24px]',
-      'sm:[--projects-phone-list-row:40px]'
+      'sm:[--console-list-icon:24px]',
+      'sm:[--console-list-row:40px]'
     )
     expect(nav.className).not.toContain('md:')
     expect(within(nav).getByRole('link', { name: 'Teams' })).toHaveAttribute(

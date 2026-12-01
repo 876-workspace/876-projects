@@ -90,7 +90,7 @@ export function MemberRoleActions({
           onChange={(event) =>
             void handleRoleChange(event.target.value as AssignableOrgRole)
           }
-          className="rounded-control border-line bg-surface text-fg text-caption border px-2 py-1"
+          className="rounded-control border-line bg-raised text-fg text-caption border px-2 py-1"
         >
           <option value="admin">Admin</option>
           <option value="member">Member</option>

@@ -295,7 +295,7 @@ export function RunTrackingHealthPanel({
                   ) : notRequired ? (
                     <Minus
                       aria-hidden="true"
-                      className="text-fg-subtle size-4 shrink-0"
+                      className="text-fg-muted size-4 shrink-0"
                     />
                   ) : (
                     <Clock
@@ -723,7 +723,7 @@ export function RunVerificationPanel({
                         .evidenceProvenance === 'external' ||
                       (check as { kind?: string }).kind === 'github-checks' ||
                       check.name.toLowerCase().includes('github') ? (
-                        <span className="bg-surface-muted text-fg-muted text-tiny ml-2 rounded px-1.5 py-0.5 font-medium">
+                        <span className="bg-surface-muted text-fg-muted text-caption ml-2 rounded px-1.5 py-0.5 font-medium">
                           GitHub evidence
                         </span>
                       ) : null}
@@ -824,7 +824,7 @@ export function RunDevelopmentPanel({
                 />
                 <div className="border-line bg-surface-muted/30 grid gap-3 rounded-md border p-3 text-xs sm:grid-cols-2 lg:grid-cols-4">
                   <div>
-                    <span className="text-fg-muted text-tiny block">
+                    <span className="text-fg-muted text-caption block">
                       Repository
                     </span>
                     <span className="text-fg font-medium">
@@ -832,7 +832,7 @@ export function RunDevelopmentPanel({
                     </span>
                   </div>
                   <div>
-                    <span className="text-fg-muted text-tiny block">
+                    <span className="text-fg-muted text-caption block">
                       Branch
                     </span>
                     <span className="text-fg font-medium">
@@ -840,7 +840,7 @@ export function RunDevelopmentPanel({
                     </span>
                   </div>
                   <div>
-                    <span className="text-fg-muted text-tiny block">
+                    <span className="text-fg-muted text-caption block">
                       Pull requests
                     </span>
                     <div className="flex flex-col gap-1">
@@ -856,7 +856,7 @@ export function RunDevelopmentPanel({
                               className="text-info inline-flex min-h-[44px] items-center gap-1 font-medium hover:underline"
                             >
                               <span>{pr.label ?? `#${pr.externalId}`}</span>
-                              <span className="text-fg-muted text-tiny">
+                              <span className="text-fg-muted text-caption">
                                 [{pr.state ?? 'unknown'}]
                               </span>
                             </a>
@@ -877,14 +877,14 @@ export function RunDevelopmentPanel({
                     </div>
                   </div>
                   <div>
-                    <span className="text-fg-muted text-tiny block">
+                    <span className="text-fg-muted text-caption block">
                       Checks & Merge
                     </span>
                     <span className="text-fg block font-medium">
                       {checksSummary ?? 'No checks'}
                     </span>
                     {mergeStatus ? (
-                      <span className="text-fg-muted text-tiny block">
+                      <span className="text-fg-muted text-caption block">
                         {mergeStatus}
                       </span>
                     ) : null}
@@ -1083,7 +1083,7 @@ export function RunTabs({
                   className={cn(
                     'focus-visible:outline-info text-small flex h-8 shrink-0 items-center rounded-sm px-2.5 font-medium whitespace-nowrap transition-colors duration-180 focus-visible:outline-2 focus-visible:outline-offset-1',
                     active
-                      ? 'bg-surface text-fg shadow-raised'
+                      ? 'bg-raised text-fg shadow-raised'
                       : 'text-fg-muted hover:text-fg'
                   )}
                 >

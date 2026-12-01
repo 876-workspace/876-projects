@@ -344,7 +344,7 @@ export function MobileDock({
               ) : null}
             </BottomSheetTrigger>
 
-            <BottomSheetContent className="pb-[calc(var(--projects-phone-safe-bottom)+16px)]">
+            <BottomSheetContent className="pb-[calc(var(--console-safe-bottom)+16px)]">
               <div className="px-5 pt-6 pb-2">
                 <BottomSheetTitle className="projects-page-title">
                   More

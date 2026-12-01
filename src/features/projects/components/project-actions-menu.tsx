@@ -198,8 +198,8 @@ function ProjectAppearanceDialog({
                     className={cn(
                       'focus-visible:outline-info rounded-control flex size-11 items-center justify-center border transition-colors focus-visible:outline-2 focus-visible:outline-offset-2',
                       selected
-                        ? 'border-fg bg-surface'
-                        : 'border-line hover:border-line-strong bg-surface'
+                        ? 'border-fg bg-raised'
+                        : 'border-line hover:border-line-strong bg-raised'
                     )}
                   >
                     <ProjectMark

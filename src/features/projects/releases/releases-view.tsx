@@ -541,7 +541,7 @@ export function ReleasesView({
                             ) : null}
                           </div>
                           {readinessExpanded && readiness ? (
-                            <ul className="border-line bg-surface-2 space-y-1 rounded-md border p-2 text-xs">
+                            <ul className="border-line bg-filled space-y-1 rounded-md border p-2 text-xs">
                               {readiness.items.map((item) => (
                                 <li
                                   key={item.key}

@@ -115,7 +115,7 @@ function MyWork({ issues }: { issues: HomeDashboardIssueSummary[] }) {
                         ? 'bg-warn'
                         : issue.startedAt
                           ? 'bg-info'
-                          : 'bg-fg-subtle'
+                          : 'bg-fg-muted'
                     )}
                     aria-hidden="true"
                   />
@@ -123,7 +123,7 @@ function MyWork({ issues }: { issues: HomeDashboardIssueSummary[] }) {
                     <span className="text-fg text-small block truncate font-medium">
                       {issue.title}
                     </span>
-                    <span className="text-fg-muted text-tiny mt-0.5 block truncate">
+                    <span className="text-fg-muted text-caption mt-0.5 block truncate">
                       {issue.identifier} · {issue.status}
                       {issue.dueDate
                         ? ` · Due ${new Date(issue.dueDate * 1000).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}`
@@ -131,7 +131,7 @@ function MyWork({ issues }: { issues: HomeDashboardIssueSummary[] }) {
                     </span>
                   </span>
                   {issue.priority === 'urgent' || issue.priority === 'high' ? (
-                    <span className="text-bad text-tiny shrink-0 font-medium capitalize">
+                    <span className="text-bad text-caption shrink-0 font-medium capitalize">
                       {issue.priority}
                     </span>
                   ) : null}
@@ -207,7 +207,7 @@ function ActiveProjects({
                       <span className="text-fg text-small block truncate font-medium">
                         {project.name}
                       </span>
-                      <span className="text-fg-muted text-tiny mt-0.5 flex min-w-0 flex-wrap items-center gap-x-2">
+                      <span className="text-fg-muted text-caption mt-0.5 flex min-w-0 flex-wrap items-center gap-x-2">
                         <span>{project.key}</span>
                         {project.status !== 'active' ? (
                           <StatusDot tone="neutral">
@@ -216,7 +216,7 @@ function ActiveProjects({
                         ) : null}
                       </span>
                       {activity?.runs.size ? (
-                        <span className="text-fg-muted text-tiny mt-1 block max-w-full truncate tabular-nums">
+                        <span className="text-fg-muted text-caption mt-1 block max-w-full truncate tabular-nums">
                           {activity.runs.size}{' '}
                           {activity.runs.size === 1 ? 'run' : 'runs'} ·{' '}
                           {activity.agents.size} agents
@@ -306,7 +306,7 @@ function RecentReports({
                         report.submittedAt * 1000
                       ).toISOString()}
                       title={new Date(report.submittedAt * 1000).toISOString()}
-                      className="text-fg-muted text-tiny tabular-nums"
+                      className="text-fg-muted text-caption tabular-nums"
                     >
                       {relativeActivity(report.submittedAt, now)}
                     </time>

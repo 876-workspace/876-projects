@@ -75,7 +75,7 @@ export function IssueWorkPanel({
               aria-valuemin={0}
               aria-valuemax={subIssues.length}
               aria-valuenow={completed}
-              className="bg-surface-2 h-1.5 overflow-hidden rounded-full"
+              className="bg-filled h-1.5 overflow-hidden rounded-full"
             >
               <div
                 className="bg-good h-full rounded-full"

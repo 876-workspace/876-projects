@@ -343,7 +343,7 @@ export function IssueFilterBuilder({
         >
           Clear
         </ProjectsButton>
-        <span className="text-fg-subtle text-caption">
+        <span className="text-fg-muted text-caption">
           {conditionCount}/{ISSUE_FILTER_MAX_CONDITIONS} conditions
         </span>
       </div>
@@ -373,13 +373,13 @@ function GroupChildren({
   return (
     <div className="grid gap-2">
       {group.children.length === 0 ? (
-        <p className="text-fg-subtle text-caption">No conditions yet.</p>
+        <p className="text-fg-muted text-caption">No conditions yet.</p>
       ) : null}
       {group.children.map((child, index) =>
         child.kind === 'group' ? (
           <div
             key={`group-${index}`}
-            className="border-line bg-surface-2/60 rounded-[10px] border p-2.5"
+            className="border-line bg-filled/60 rounded-[10px] border p-2.5"
           >
             <div className="mb-2 flex items-center justify-between gap-2">
               <GroupOpToggle
@@ -417,7 +417,7 @@ function GroupChildren({
             </div>
             <div className="grid gap-2">
               {child.children.length === 0 ? (
-                <p className="text-fg-subtle text-caption">
+                <p className="text-fg-muted text-caption">
                   Add a condition to this group.
                 </p>
               ) : null}
@@ -520,7 +520,7 @@ function GroupOpToggle({
           aria-pressed={op === value}
           onClick={() => onChange(value)}
           className={`px-2 py-1 text-[11px] font-medium uppercase ${
-            op === value ? 'bg-primary text-primary-fg' : 'text-fg-muted'
+            op === value ? 'bg-primary text-action-fg' : 'text-fg-muted'
           }`}
         >
           {value}
@@ -738,7 +738,7 @@ function ConditionValue({
             Array.from(event.target.selectedOptions, (option) => option.value)
           )
         }
-        className="border-line bg-surface text-fg min-h-8 w-full rounded-[8px] border px-1.5 py-1 text-xs"
+        className="border-line bg-raised text-fg min-h-8 w-full rounded-[8px] border px-1.5 py-1 text-xs"
       >
         <FilterOptions options={options} />
       </select>
@@ -860,7 +860,7 @@ function DateInput({
         const parsed = Date.parse(`${event.target.value}T00:00:00Z`)
         onChange(Number.isFinite(parsed) ? Math.floor(parsed / 1000) : undefined)
       }}
-      className="border-line bg-surface text-fg h-8 w-full min-w-0 rounded-[8px] border px-1.5 text-xs"
+      className="border-line bg-raised text-fg h-8 w-full min-w-0 rounded-[8px] border px-1.5 text-xs"
     />
   )
 }
@@ -884,7 +884,7 @@ function NumberInput({
           event.target.value === '' ? undefined : Number(event.target.value)
         )
       }
-      className="border-line bg-surface text-fg h-8 w-full min-w-0 rounded-[8px] border px-1.5 text-xs"
+      className="border-line bg-raised text-fg h-8 w-full min-w-0 rounded-[8px] border px-1.5 text-xs"
     />
   )
 }

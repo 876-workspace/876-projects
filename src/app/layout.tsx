@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from 'next'
-import { Geist, Geist_Mono } from 'next/font/google'
+import { Geist_Mono, Inter } from 'next/font/google'
 import type { ReactNode } from 'react'
 
 import { ServiceWorkerRegistration } from '@/components/ui/components/service-worker-registration'
@@ -11,7 +11,11 @@ import './globals.css'
 const PROJECTS_URL =
   process.env.NEXT_PUBLIC_PROJECTS_URL?.trim() || 'http://localhost:3008'
 
-const geistSans = Geist({ variable: '--font-geist-sans', subsets: ['latin'] })
+const inter = Inter({
+  variable: '--font-inter',
+  subsets: ['latin'],
+  axes: ['opsz'],
+})
 const geistMono = Geist_Mono({
   variable: '--font-geist-mono',
   subsets: ['latin'],
@@ -50,7 +54,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
     <html
       lang="en"
       suppressHydrationWarning
-      className={`${geistSans.variable} ${geistMono.variable}`}
+      className={`${inter.variable} ${geistMono.variable}`}
     >
       <head>
         <ThemeScript />

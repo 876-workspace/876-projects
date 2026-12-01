@@ -337,7 +337,7 @@ export function InitiativeList({
                       </div>
                       <ChevronRight
                         aria-hidden="true"
-                        className="text-fg-subtle size-4 shrink-0"
+                        className="text-fg-muted size-4 shrink-0"
                       />
                     </Link>
                   </li>

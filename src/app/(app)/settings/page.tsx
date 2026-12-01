@@ -45,7 +45,7 @@ export default async function SettingsPage() {
                     </span>
                     <span
                       aria-hidden="true"
-                      className="text-fg-subtle text-small"
+                      className="text-fg-muted text-small"
                     >
                       →
                     </span>
@@ -56,7 +56,7 @@ export default async function SettingsPage() {
                   key={item.label}
                   className="flex items-center justify-between gap-3 py-2.5"
                 >
-                  <span className="text-fg-subtle text-small">
+                  <span className="text-fg-muted text-small">
                     {item.label}
                   </span>
                   <StatusDot tone="neutral">Planned</StatusDot>

@@ -72,7 +72,7 @@ export function TeamMembersManager({
                   <div className="flex items-center gap-2">
                     <select
                       aria-label={`Role for ${member.label}`}
-                      className="rounded-control border-line bg-surface text-fg border px-2 py-1 text-caption"
+                      className="rounded-control border-line bg-raised text-fg border px-2 py-1 text-caption"
                       value={member.role}
                       disabled={Boolean(pending)}
                       onChange={(event) => void mutate(`/api/teams/${encodeURIComponent(teamId)}/members/${encodeURIComponent(member.membershipId)}`, 'PATCH', { role: event.target.value })}
@@ -109,7 +109,7 @@ export function TeamMembersManager({
             <label className="text-fg text-caption flex min-w-64 flex-col gap-1.5 font-medium">
               Add an organization member
               <select
-                className="rounded-control border-line bg-surface text-fg border px-3 py-2"
+                className="rounded-control border-line bg-raised text-fg border px-3 py-2"
                 value={target}
                 onChange={(event) => setTarget(event.target.value)}
                 required

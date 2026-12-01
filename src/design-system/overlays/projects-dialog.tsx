@@ -33,10 +33,10 @@ export function ProjectsDialogContent({
 }) {
   return (
     <DialogPrimitive.Portal>
-      <DialogPrimitive.Backdrop className="bg-overlay data-closed:animate-out data-closed:fade-out-0 data-open:animate-in data-open:fade-in-0 fixed inset-0 z-50 duration-100" />
+      <DialogPrimitive.Backdrop className="bg-scrim data-closed:animate-out data-closed:fade-out-0 data-open:animate-in data-open:fade-in-0 fixed inset-0 z-50 duration-100" />
       <DialogPrimitive.Popup
         className={cn(
-          'bg-surface text-fg shadow-modal rounded-card p-card data-closed:animate-out data-closed:fade-out-0 data-closed:zoom-out-95 data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95 fixed top-1/2 left-1/2 z-50 grid max-h-[calc(100dvh-2rem)] w-full max-w-[calc(100%-2rem)] -translate-x-1/2 -translate-y-1/2 gap-5 overflow-y-auto duration-100 outline-none sm:max-w-[440px]',
+          'bg-raised text-fg shadow-modal rounded-card p-card data-closed:animate-out data-closed:fade-out-0 data-closed:zoom-out-95 data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95 fixed top-1/2 left-1/2 z-50 grid max-h-[calc(100dvh-2rem)] w-full max-w-[calc(100%-2rem)] -translate-x-1/2 -translate-y-1/2 gap-5 overflow-y-auto duration-100 outline-none sm:max-w-[440px]',
           className
         )}
         {...props}
@@ -45,7 +45,7 @@ export function ProjectsDialogContent({
         {showCloseButton ? (
           <DialogPrimitive.Close
             aria-label="Close"
-            className="focus-visible:outline-info border-line text-fg-body hover:text-fg hover:border-line-strong bg-surface absolute top-4 right-4 inline-flex size-8 cursor-pointer items-center justify-center rounded-full border focus-visible:outline-2 focus-visible:outline-offset-2"
+            className="focus-visible:outline-info border-line text-fg-body hover:text-fg hover:border-line-strong bg-raised absolute top-4 right-4 inline-flex size-8 cursor-pointer items-center justify-center rounded-full border focus-visible:outline-2 focus-visible:outline-offset-2"
           >
             <XMarkIcon aria-hidden="true" className="size-4" />
           </DialogPrimitive.Close>
@@ -104,7 +104,7 @@ export function ProjectsDialogDescription({
 }: DialogPrimitive.Description.Props) {
   return (
     <DialogPrimitive.Description
-      className={cn('text-fg-subtle text-caption pr-10', className)}
+      className={cn('text-fg-muted text-caption pr-10', className)}
       {...props}
     />
   )

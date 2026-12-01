@@ -101,7 +101,7 @@ export function ProjectsTabStrip({ tabs }: { tabs: ProjectsTab[] }) {
           {moreOpen ? (
             <ul
               id={moreId}
-              className="border-line bg-surface absolute right-0 z-20 mt-1 min-w-44 rounded-lg border p-1 shadow-lg"
+              className="border-line bg-raised absolute right-0 z-20 mt-1 min-w-44 rounded-lg border p-1 shadow-lg"
             >
               {moreTabs.map((tab) => {
                 const active = isProjectsTabActive(tab, pathname)

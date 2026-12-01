@@ -33,7 +33,7 @@ export function ProjectsSheetContent({
 }: ComponentProps<typeof SharedContent>) {
   return (
     <SharedContent
-      className={cn('border-line bg-surface text-fg', className)}
+      className={cn('border-line bg-raised text-fg', className)}
       overlayClassName={cn('bg-black/30', overlayClassName)}
       {...props}
     />

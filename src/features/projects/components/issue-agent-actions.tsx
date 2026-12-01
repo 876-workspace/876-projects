@@ -69,7 +69,7 @@ export function IssueAgentActions({
         className={`flex-col items-start gap-0.5 ${menuItemsClassName ?? ''}`}
       >
         <span>Copy full brief</span>
-        <span className="text-fg-muted text-tiny">
+        <span className="text-fg-muted text-caption">
           For an agent without MCP access
         </span>
       </ProjectsMenuItem>
@@ -115,7 +115,7 @@ export function IssueAgentActions({
       </ProjectsButton>
       <DropdownMenu>
         <DropdownMenuTrigger
-          className="border-line bg-surface text-fg-muted hover:bg-surface-2 hover:text-fg inline-flex size-8 cursor-pointer items-center justify-center rounded-[9px] border transition-colors"
+          className="border-line bg-raised text-fg-muted hover:bg-filled hover:text-fg inline-flex size-8 cursor-pointer items-center justify-center rounded-[9px] border transition-colors"
           aria-label="More copy options"
           title="More copy options"
         >

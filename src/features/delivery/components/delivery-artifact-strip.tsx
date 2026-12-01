@@ -217,9 +217,9 @@ export function DeliveryArtifactStrip({
                   onClick={() =>
                     setSelected(selected === item.id ? null : item.id)
                   }
-                  className={`focus-visible:outline-info border-line w-48 shrink-0 rounded-[10px] border p-3 text-left focus-visible:outline-2 focus-visible:outline-offset-2 ${selected === item.id ? 'border-fg bg-surface-2' : 'bg-surface hover:bg-surface-2'}`}
+                  className={`focus-visible:outline-info border-line w-48 shrink-0 rounded-[10px] border p-3 text-left focus-visible:outline-2 focus-visible:outline-offset-2 ${selected === item.id ? 'border-fg bg-filled' : 'bg-raised hover:bg-filled'}`}
                 >
-                  <span className="text-fg-muted text-tiny block tracking-wide uppercase">
+                  <span className="text-fg-muted text-caption block tracking-wide uppercase">
                     {documentKindLabel(item.kind)}
                   </span>
                   <span className="text-fg text-small mt-1 block font-medium">

@@ -91,7 +91,7 @@ export function MachineCleanup({
               type="button"
               onClick={loadProposals}
               disabled={proposals.kind === 'loading'}
-              className="border-line text-fg hover:bg-surface-2 focus-visible:outline-info min-h-11 rounded-lg border px-3 text-xs focus-visible:outline-2"
+              className="border-line text-fg hover:bg-filled focus-visible:outline-info min-h-11 rounded-lg border px-3 text-xs focus-visible:outline-2"
             >
               {proposals.kind === 'loading'
                 ? 'Loading proposals…'

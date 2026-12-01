@@ -66,7 +66,7 @@ export function DecisionChip({ planKey, number, label }: DecisionChipProps) {
         aria-expanded={open}
         onFocus={show}
         onClick={() => (open ? setOpen(false) : show())}
-        className="border-line bg-surface focus-visible:outline-info inline-flex items-center rounded-full border px-2 text-xs font-medium focus-visible:outline-2"
+        className="border-line bg-raised focus-visible:outline-info inline-flex items-center rounded-full border px-2 text-xs font-medium focus-visible:outline-2"
       >
         {label}
       </button>
@@ -74,7 +74,7 @@ export function DecisionChip({ planKey, number, label }: DecisionChipProps) {
         <span
           role="dialog"
           aria-label={`Decision ${label} details`}
-          className="border-line bg-surface text-fg shadow-pop rounded-tile absolute top-full left-0 z-50 mt-1 block w-72 max-w-[calc(100vw-2rem)] border p-3"
+          className="border-line bg-raised text-fg shadow-pop rounded-row absolute top-full left-0 z-50 mt-1 block w-72 max-w-[calc(100vw-2rem)] border p-3"
         >
           <DecisionCard state={state} />
         </span>

@@ -339,7 +339,7 @@ export function ProjectDependenciesPanel({
               <select
                 aria-label="Depends on project"
                 required
-                className="rounded-control border-line bg-surface min-h-11 border px-3 py-2"
+                className="rounded-control border-line bg-raised min-h-11 border px-3 py-2"
                 value={selectedProjectId}
                 onChange={(event) => setSelectedProjectId(event.target.value)}
               >
@@ -358,7 +358,7 @@ export function ProjectDependenciesPanel({
                 aria-label="Dependency note"
                 maxLength={500}
                 placeholder="Why this prerequisite is needed"
-                className="rounded-control border-line bg-surface min-h-11 border px-3 py-2"
+                className="rounded-control border-line bg-raised min-h-11 border px-3 py-2"
                 value={note}
                 onChange={(event) => setNote(event.target.value)}
               />

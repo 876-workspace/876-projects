@@ -61,7 +61,7 @@ export function ActivityFeed({
                     key={item.id}
                     className="text-small relative pb-4 pl-5 last:pb-0"
                   >
-                    <span className="bg-fg-subtle absolute top-1.5 -left-[3px] size-1.5 rounded-full" />
+                    <span className="bg-fg-muted absolute top-1.5 -left-[3px] size-1.5 rounded-full" />
                     <div className="text-fg-muted text-caption">
                       {item.kind}
                     </div>

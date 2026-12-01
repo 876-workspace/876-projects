@@ -18,7 +18,7 @@ export function ProjectsNativeSelect({
   return (
     <span className={cn('relative inline-flex min-w-0', className)}>
       <select
-        className="focus-visible:outline-info border-line-strong bg-surface text-fg rounded-control text-small hover:border-fg-subtle/40 h-control w-full min-w-0 cursor-pointer appearance-none border pr-8 pl-3 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 disabled:opacity-50"
+        className="focus-visible:outline-info border-line-strong bg-raised text-fg rounded-control text-small hover:border-fg-muted/40 h-control w-full min-w-0 cursor-pointer appearance-none border pr-8 pl-3 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 disabled:opacity-50"
         {...props}
       >
         {children}

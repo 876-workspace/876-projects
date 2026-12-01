@@ -33,7 +33,7 @@ export function ProjectCustomFieldsPanel({
         <dl className="grid gap-x-6 gap-y-3 sm:grid-cols-3">
           {fields.map((field) => (
             <div key={field.id}>
-              <dt className="text-fg-muted text-tiny font-medium">
+              <dt className="text-fg-muted text-caption font-medium">
                 {field.label}
               </dt>
               <dd className="text-fg text-small mt-1">

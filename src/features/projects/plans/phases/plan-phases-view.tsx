@@ -45,7 +45,7 @@ const NOTE_KINDS: Record<string, { label: string; icon: ReactNode }> = {
     icon: (
       <span
         aria-hidden
-        className="border-fg-subtle size-3 shrink-0 rounded-full border"
+        className="border-fg-muted size-3 shrink-0 rounded-full border"
       />
     ),
   },

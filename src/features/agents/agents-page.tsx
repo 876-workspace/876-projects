@@ -253,7 +253,7 @@ export function AgentsPage({
           <label className="space-y-1">
             State
             <select
-              className="border-line bg-surface text-fg block min-h-11 rounded-lg border px-3"
+              className="border-line bg-raised text-fg block min-h-11 rounded-lg border px-3"
               value={filters.state}
               onChange={(event) => update('state', event.target.value)}
             >
@@ -266,7 +266,7 @@ export function AgentsPage({
             <label key={key} className="space-y-1">
               {key === 'harness' ? 'Harness' : 'Project'}
               <input
-                className="border-line bg-surface text-fg block min-h-11 rounded-lg border px-3"
+                className="border-line bg-raised text-fg block min-h-11 rounded-lg border px-3"
                 placeholder={key === 'harness' ? 'All harnesses' : 'Project ID'}
                 value={filters[key]}
                 onChange={(event) => update(key, event.target.value)}
@@ -287,8 +287,8 @@ export function AgentsPage({
                 className={cn(
                   'focus-visible:outline-info px-3 focus-visible:outline-2',
                   scope === value
-                    ? 'bg-surface-2 text-fg'
-                    : 'bg-surface text-fg-muted'
+                    ? 'bg-filled text-fg'
+                    : 'bg-raised text-fg-muted'
                 )}
               >
                 {value === 'me' ? 'Me' : 'Organization'}
@@ -302,8 +302,8 @@ export function AgentsPage({
             className={cn(
               'border-line focus-visible:outline-info min-h-11 rounded-lg border px-3 focus-visible:outline-2',
               groupByMachine
-                ? 'bg-surface-2 text-fg'
-                : 'bg-surface text-fg-muted'
+                ? 'bg-filled text-fg'
+                : 'bg-raised text-fg-muted'
             )}
           >
             Group by machine

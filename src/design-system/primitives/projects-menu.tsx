@@ -19,7 +19,7 @@ export function ProjectsMenuContent({
   return (
     <SharedContent
       className={cn(
-        'border-line bg-surface text-fg shadow-pop rounded-control min-w-52 p-1.5 ring-0',
+        'border-line bg-raised text-fg shadow-pop rounded-control min-w-52 p-1.5 ring-0',
         className
       )}
       {...props}
@@ -84,7 +84,7 @@ export function ProjectsMenuSubContent({
   return (
     <SharedSubContent
       className={cn(
-        'border-line bg-surface text-fg shadow-pop rounded-control min-w-52 p-1.5 ring-0',
+        'border-line bg-raised text-fg shadow-pop rounded-control min-w-52 p-1.5 ring-0',
         className
       )}
       {...props}

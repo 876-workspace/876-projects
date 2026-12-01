@@ -1,0 +1,197 @@
+/* Cards, section headers, filter chips, segmented control and status pill.
+   Projects-only rules for the components that still use the projects-* classes.
+   Console tokens only. Replaced when Phases 2 and 3 swap in Console components. */
+
+@layer components {
+  .projects-card {
+    min-width: 0;
+    border: 1px solid var(--console-border);
+    border-radius: var(--console-radius-card);
+    background: var(--console-card);
+    box-shadow: var(--console-shadow-card);
+  }
+
+  .projects-card-header {
+    display: flex;
+    min-width: 0;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 12px;
+  }
+
+  .projects-card-title {
+    color: var(--console-fg);
+    font-size: var(--console-text-card-title);
+    line-height: 1.3;
+    font-weight: var(--console-heading-weight);
+    letter-spacing: var(--console-tracking-heading);
+    overflow-wrap: anywhere;
+  }
+
+  .projects-card-description {
+    margin-top: 3px;
+    color: var(--console-fg-muted);
+    font-size: var(--console-text-micro);
+    line-height: 1.4;
+  }
+
+  .projects-section-header {
+    display: flex;
+    flex-wrap: wrap;
+    min-width: 0;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 12px;
+  }
+
+  .projects-section-title {
+    color: var(--console-fg);
+    font-size: var(--console-text-section-title);
+    line-height: 1.3;
+    font-weight: var(--console-heading-weight);
+    letter-spacing: var(--console-tracking-heading);
+    overflow-wrap: anywhere;
+  }
+
+  .projects-section-detail {
+    color: var(--console-fg-muted);
+    font-size: var(--console-text-micro);
+    line-height: 1.4;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .projects-section-action {
+    display: inline-flex;
+    align-items: center;
+    gap: 2px;
+    color: var(--console-fg-body);
+    font-size: var(--console-text-small);
+    line-height: 1.4;
+    font-weight: 500;
+    flex-shrink: 0;
+  }
+
+  .projects-section-action:hover {
+    color: var(--console-fg);
+  }
+
+  .projects-chip {
+    display: inline-flex;
+    height: var(--console-control-sm);
+    max-width: 100%;
+    min-width: 0;
+    align-items: center;
+    gap: 6px;
+    padding: 0 12px;
+    border: 1px solid var(--console-border);
+    border-radius: var(--console-radius-pill);
+    background: var(--console-raised);
+    color: var(--console-fg);
+    font-size: var(--console-text-small);
+    font-weight: 500;
+    white-space: nowrap;
+    transition:
+      border-color 120ms ease,
+      background-color 120ms ease,
+      color 120ms ease;
+  }
+
+  .projects-chip:is(a, button):hover {
+    background: var(--console-hover);
+    border-color: var(--console-border-strong);
+  }
+
+  .projects-chip strong {
+    color: inherit;
+    font-weight: 600;
+  }
+  .projects-chip[data-active='true'],
+  .projects-chip[aria-pressed='true'] {
+    border-color: transparent;
+    background: var(--console-fg);
+    color: var(--console-frame);
+  }
+
+  .projects-chip[data-active='true'] strong,
+  .projects-chip[aria-pressed='true'] strong {
+    color: inherit;
+  }
+  .projects-segmented {
+    display: inline-flex;
+    max-width: 100%;
+    min-width: 0;
+    height: var(--console-control);
+    align-items: stretch;
+    gap: 2px;
+    padding: 4px;
+    overflow-x: auto;
+    border-radius: var(--console-radius-control);
+    background: var(--console-secondary);
+    scrollbar-width: none;
+  }
+
+  .projects-segmented::-webkit-scrollbar {
+    display: none;
+  }
+
+  .projects-segment {
+    display: inline-flex;
+    flex-shrink: 0;
+    align-items: center;
+    padding: 0 12px;
+    border-radius: var(--console-radius-sm);
+    color: var(--console-fg-faint);
+    font-size: var(--console-text-body);
+    font-weight: 500;
+    white-space: nowrap;
+    transition:
+      background-color 180ms ease,
+      color 180ms ease;
+  }
+
+  .projects-segment:hover {
+    color: var(--console-fg);
+  }
+
+  .projects-segment[aria-current='true'],
+  .projects-segment[aria-current='page'],
+  .projects-segment[aria-selected='true'],
+  .projects-segment[aria-pressed='true'],
+  .projects-segment[data-active='true'] {
+    background: var(--console-raised);
+    color: var(--console-fg);
+    box-shadow: var(--console-shadow-control);
+  }
+  .projects-status-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    max-width: 100%;
+    height: var(--console-control-xs);
+    padding-inline: 10px;
+    border-radius: var(--console-radius-pill);
+    background: var(--tone-soft, var(--console-slate-soft));
+    box-shadow: inset 0 0 0 1px var(--tone-line, var(--console-slate-line));
+    color: var(--tone-fg, var(--console-slate-fg));
+    font-size: var(--console-text-caption);
+    font-weight: 500;
+    white-space: nowrap;
+  }
+
+  .projects-status-pill[data-variant='outline'] {
+    background: transparent;
+    box-shadow: inset 0 0 0 1px var(--console-border-strong);
+    color: var(--console-fg);
+  }
+
+  .projects-status-pill[data-variant='dot'] {
+    height: auto;
+    padding-inline: 0;
+    background: none;
+    box-shadow: none;
+    color: var(--console-fg-muted);
+    font-weight: 400;
+  }
+}

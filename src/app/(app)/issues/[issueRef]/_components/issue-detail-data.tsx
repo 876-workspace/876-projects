@@ -205,7 +205,7 @@ export async function IssueDetailData({
             <DropdownMenuTrigger
               aria-label="More issue actions"
               title="More issue actions"
-              className="border-line bg-surface hover:bg-surface-2 inline-flex size-8 cursor-pointer items-center justify-center rounded-[9px] border sm:hidden"
+              className="border-line bg-raised hover:bg-filled inline-flex size-8 cursor-pointer items-center justify-center rounded-[9px] border sm:hidden"
             >
               <MoreHorizontalIcon aria-hidden="true" className="size-4" />
             </DropdownMenuTrigger>
@@ -251,7 +251,7 @@ export async function IssueDetailData({
                 <DropdownMenuTrigger
                   aria-label="More issue actions"
                   title="More issue actions"
-                  className="border-line bg-surface hover:bg-surface-2 hidden size-8 cursor-pointer items-center justify-center rounded-[9px] border sm:inline-flex"
+                  className="border-line bg-raised hover:bg-filled hidden size-8 cursor-pointer items-center justify-center rounded-[9px] border sm:inline-flex"
                 >
                   <MoreHorizontalIcon aria-hidden="true" className="size-4" />
                 </DropdownMenuTrigger>

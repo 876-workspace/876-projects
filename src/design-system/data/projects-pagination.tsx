@@ -4,7 +4,7 @@ import { ChevronLeft, ChevronRight } from '@/components/ui/icons'
 import { cn } from '@/lib/utils'
 
 const PAGER_BUTTON =
-  'border-line-strong text-fg hover:bg-hover focus-visible:ring-(--projects-focus) inline-flex size-control-sm items-center justify-center rounded-pill border bg-transparent transition-colors outline-none focus-visible:ring-2 disabled:pointer-events-none disabled:opacity-40'
+  'border-line-strong text-fg hover:bg-hover focus-visible:ring-(--console-focus) inline-flex size-control-sm items-center justify-center rounded-pill border bg-transparent transition-colors outline-none focus-visible:ring-2 disabled:pointer-events-none disabled:opacity-40'
 
 /**
  * Console-styled cursor pagination bar rendered below a list/table card:

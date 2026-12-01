@@ -42,7 +42,7 @@ export function TableDensityToggle({
           onClick={() => {
             if (option !== value) onChange(option)
           }}
-          className="projects-segment text-small outline-none focus-visible:ring-2 focus-visible:ring-(--projects-focus)"
+          className="projects-segment text-small outline-none focus-visible:ring-2 focus-visible:ring-(--console-focus)"
         >
           {DENSITY_LABELS[option]}
         </button>

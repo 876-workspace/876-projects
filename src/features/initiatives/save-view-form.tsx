@@ -63,7 +63,7 @@ export function SaveViewForm({
           onChange={(event) => setName(event.target.value)}
           placeholder="View name"
           maxLength={100}
-          className="rounded-control border-line bg-surface text-fg min-h-11 border px-3"
+          className="rounded-control border-line bg-raised text-fg min-h-11 border px-3"
         />
       </label>
       <ProjectsButton type="submit" disabled={pending || !name.trim()}>

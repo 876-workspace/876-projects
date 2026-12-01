@@ -24,7 +24,7 @@ export function FactRow({
 }) {
   return (
     <div className="flex min-h-10 items-center justify-between gap-3 py-2">
-      <dt className="text-fg-subtle text-caption shrink-0">{label}</dt>
+      <dt className="text-fg-muted text-caption shrink-0">{label}</dt>
       <dd className="text-fg text-small min-w-0 text-right break-words">
         {children}
       </dd>

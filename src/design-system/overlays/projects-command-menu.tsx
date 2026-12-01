@@ -257,7 +257,7 @@ export function ProjectsCommandMenu({
         type="button"
         onClick={() => setOpen(true)}
         className={cn(
-          'border-line bg-surface text-fg-subtle hover:border-line-strong focus-visible:outline-info rounded-control text-caption relative flex h-8 w-full min-w-0 cursor-pointer items-center border pr-10 pl-2.5 shadow-sm transition-colors focus-visible:outline-2 focus-visible:outline-offset-2',
+          'border-line bg-raised text-fg-muted hover:border-line-strong focus-visible:outline-info rounded-control text-caption relative flex h-8 w-full min-w-0 cursor-pointer items-center border pr-10 pl-2.5 shadow-sm transition-colors focus-visible:outline-2 focus-visible:outline-offset-2',
           className
         )}
       >

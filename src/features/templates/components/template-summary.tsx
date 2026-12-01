@@ -15,7 +15,7 @@ function Fact({
 }) {
   return (
     <div>
-      <dt className="text-fg-muted text-tiny">{label}</dt>
+      <dt className="text-fg-muted text-caption">{label}</dt>
       <dd
         className={
           mono
@@ -32,7 +32,7 @@ function Fact({
 function Count({ label, value }: { label: string; value: number }) {
   return (
     <div>
-      <dt className="text-fg-muted text-tiny">{label}</dt>
+      <dt className="text-fg-muted text-caption">{label}</dt>
       <dd className="text-fg text-small mt-0.5 font-medium tabular-nums">
         {value}
       </dd>

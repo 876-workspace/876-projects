@@ -71,7 +71,7 @@ export default function PrStatusExhibit({ data }: { data: unknown }) {
         <div className="flex items-center gap-2">
           <span className="bg-fg-muted/40 size-2 animate-pulse rounded-full" />
           <span className="text-fg-muted text-small">{label}</span>
-          <span className="text-tiny text-fg-subtle ml-auto">Loading...</span>
+          <span className="text-caption text-fg-muted ml-auto">Loading...</span>
         </div>
       </div>
     )
@@ -91,7 +91,7 @@ export default function PrStatusExhibit({ data }: { data: unknown }) {
           >
             {label}
           </a>
-          <span className="text-tiny text-bad font-medium">Unavailable</span>
+          <span className="text-caption text-bad font-medium">Unavailable</span>
         </div>
       </div>
     )
@@ -122,7 +122,7 @@ export default function PrStatusExhibit({ data }: { data: unknown }) {
             #{pr.number} · {pr.title ?? label}
           </a>
           {pr.draft ? (
-            <span className="text-fg-muted text-tiny rounded border px-1 py-0.5">
+            <span className="text-fg-muted text-caption rounded border px-1 py-0.5">
               Draft
             </span>
           ) : null}
@@ -134,11 +134,11 @@ export default function PrStatusExhibit({ data }: { data: unknown }) {
 
       <div className="border-line text-caption grid grid-cols-1 gap-2 border-t pt-2 sm:grid-cols-2">
         <div>
-          <span className="text-fg-muted text-tiny block">Review State</span>
+          <span className="text-fg-muted text-caption block">Review State</span>
           <span className="text-fg font-medium">{pr.reviewState}</span>
         </div>
         <div>
-          <span className="text-fg-muted text-tiny block">Check Rollup</span>
+          <span className="text-fg-muted text-caption block">Check Rollup</span>
           <StatusDot tone={checkStateTone(checks.state)}>
             <span>
               {checks.state}
@@ -152,12 +152,12 @@ export default function PrStatusExhibit({ data }: { data: unknown }) {
 
       {pr.reviewers && pr.reviewers.length > 0 ? (
         <div className="border-line border-t pt-2">
-          <span className="text-fg-muted text-tiny mb-1 block">Reviewers</span>
+          <span className="text-fg-muted text-caption mb-1 block">Reviewers</span>
           <div className="flex flex-wrap gap-1.5">
             {pr.reviewers.map((reviewer) => (
               <span
                 key={reviewer.login}
-                className="text-tiny border-line bg-canvas-subtle inline-flex items-center gap-1 rounded border px-2 py-0.5"
+                className="text-caption border-line bg-canvas-subtle inline-flex items-center gap-1 rounded border px-2 py-0.5"
               >
                 <span>{reviewer.login}</span>
                 <span className="text-fg-muted">({reviewer.state})</span>

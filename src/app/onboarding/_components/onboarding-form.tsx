@@ -44,7 +44,7 @@ export function OnboardingForm({
     <main className="mx-auto flex min-h-screen w-full max-w-lg items-center px-4 py-10">
       <form
         onSubmit={handleSubmit}
-        className="border-line bg-surface flex w-full flex-col gap-5 rounded-[18px] border p-6"
+        className="border-line bg-raised flex w-full flex-col gap-5 rounded-[18px] border p-6"
       >
         <div>
           <h1 className="projects-page-title">

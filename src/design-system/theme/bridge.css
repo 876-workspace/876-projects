@@ -1,0 +1,157 @@
+/* ─────────────────────────────────────────────────────────────────────────
+   Bridge: shared 876 tokens -> Console tokens.
+
+   Console still renders shared screens (@876/invoice/react, @876/ui/crm,
+   @876/ui/work, widgets) that read the shared names. Pointing those names at
+   Console tokens makes them follow this system in light and dark without
+   touching any shared package. Scoped to Console: only this app imports it.
+
+   Console's own components read --console-* directly, never these names.
+   ───────────────────────────────────────────────────────────────────────── */
+:root,
+.dark {
+  --background: var(--console-frame);
+  --foreground: var(--console-fg);
+
+  --card: var(--console-card);
+  --card-foreground: var(--console-fg);
+  --popover: var(--console-raised);
+  --popover-foreground: var(--console-fg);
+
+  --primary: var(--console-primary);
+  --primary-foreground: var(--console-primary-fg);
+  --secondary: var(--console-secondary);
+  --secondary-foreground: var(--console-fg);
+  --muted: var(--console-secondary);
+  --muted-foreground: var(--console-fg-muted);
+  --accent: var(--console-hover);
+  --accent-foreground: var(--console-fg);
+
+  --destructive: var(--console-negative);
+  --error: var(--console-negative);
+  --success: var(--console-positive);
+  --warning: var(--console-warning);
+  --warning-foreground: var(--console-warning-fg);
+  --info: var(--console-info);
+
+  --border: var(--console-border);
+  --border-strong: var(--console-border-strong);
+  --input: var(--console-border-strong);
+  --ring: var(--console-focus);
+  --radius: var(--console-radius-control);
+
+  /* Categorical order (D06): blue, violet, teal, green, amber. */
+  --chart-1: var(--console-blue);
+  --chart-2: var(--console-violet);
+  --chart-3: var(--console-teal);
+  --chart-4: var(--console-green);
+  --chart-5: var(--console-amber);
+
+  --sidebar: var(--console-frame);
+  --sidebar-foreground: var(--console-fg);
+  --sidebar-primary: var(--console-primary);
+  --sidebar-primary-foreground: var(--console-primary-fg);
+  --sidebar-accent: var(--console-hover);
+  --sidebar-accent-foreground: var(--console-fg);
+  --sidebar-border: transparent;
+  --sidebar-ring: var(--console-focus);
+
+  --876-chrome: var(--console-frame);
+  --876-canvas: var(--console-frame);
+  --876-surface: var(--console-card);
+  --876-surface-border: var(--console-border);
+  /* The shared brand names take app tones: green is the apps' green (good),
+     never identity green; orange does not exist here and becomes amber. */
+  --876-blue: var(--console-info);
+  --876-green: var(--console-positive);
+  --876-orange: var(--console-amber);
+  --876-red: var(--console-negative);
+  --876-purple: var(--console-violet);
+  --876-accent-fg: var(--console-fg);
+  --876-accent-surface: var(--console-hover);
+  --876-accent-surface-hover: var(--console-secondary);
+
+  /* Tailwind's blue steps back the shared "info" button variant. */
+  --color-blue-700: var(--console-primary);
+  --color-blue-800: var(--console-primary-hover);
+}
+
+.dark {
+  /* The shared "info" button uses blue-900 in dark mode. */
+  --color-blue-900: var(--console-secondary-hover);
+}
+
+/* ── Shared screens only ──────────────────────────────────────────────────
+   Console's own primitives carry data-console-ds, so these reach only the
+   @876/ui components still rendered inside shared product screens. They are
+   unlayered on purpose: geometry there is set by layered Tailwind utilities,
+   and an unlayered rule is the only way to change it without forking them. */
+[data-slot='button']:not([data-console-ds]) {
+  border-radius: var(--console-radius-control);
+  font-weight: 500;
+}
+[data-slot='input']:not([data-console-ds]),
+[data-slot='textarea']:not([data-console-ds]),
+[data-slot='select-trigger']:not([data-console-ds]) {
+  border-radius: var(--console-radius-control);
+  background-color: var(--console-raised);
+}
+[data-slot='card']:not([data-console-ds]),
+[class~='876-card'],
+[class~='876-surface'] {
+  border-radius: var(--console-radius-card);
+  background-color: var(--console-card);
+  border: 1px solid var(--console-border);
+  background-image: none;
+  box-shadow: var(--console-shadow-card);
+}
+[data-slot='dialog-content']:not([data-console-ds]),
+[data-slot='alert-dialog-content']:not([data-console-ds]) {
+  border-radius: var(--console-radius-modal);
+  background-color: var(--console-raised);
+  box-shadow: var(--console-shadow-modal);
+}
+[data-slot='dialog-overlay']:not([data-console-ds]),
+[data-slot='alert-dialog-overlay']:not([data-console-ds]) {
+  background-color: var(--console-scrim);
+  backdrop-filter: none;
+}
+[class~='876-header-row'] {
+  background: transparent;
+  box-shadow: none;
+}
+
+/* ── Old page classes ─────────────────────────────────────────────────────
+   Console's own code no longer uses these classes (no-raw-colours.test.ts
+   enforces it), but shared package screens rendered inside Console
+   (@876/invoice/react, @876/ui/crm, @876/ui/work, widgets) still do, so they
+   keep Console padding and type here. Delete this block when those packages
+   move to the apps theme. */
+[class~='876-card'].p-4,
+[class~='876-card'].p-5,
+[class~='876-card'].p-6 {
+  padding: var(--console-card-pad);
+}
+[class~='876-page-title'],
+[class~='876-page-title-lg'],
+[class~='876-page-title-lg'] [class~='876-page-title'] {
+  font-size: var(--console-text-title);
+  line-height: 1.08;
+  font-weight: var(--console-title-weight);
+  letter-spacing: var(--console-tracking-title);
+}
+[class~='876-section-title'] {
+  color: var(--console-fg);
+  font-size: var(--console-text-heading);
+  line-height: 1.3;
+  font-weight: var(--console-heading-weight);
+  letter-spacing: var(--console-tracking-heading);
+}
+[class~='876-eyebrow'] {
+  color: var(--console-fg-muted);
+  font-size: var(--console-text-small);
+  font-weight: 400;
+  letter-spacing: 0;
+  text-transform: none;
+}
+

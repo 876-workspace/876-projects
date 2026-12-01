@@ -159,9 +159,9 @@ export function ProjectActivityUnionView({
                       key={item.id}
                       className="text-small relative pb-4 pl-5 last:pb-0"
                     >
-                      <span className="bg-fg-subtle absolute top-2 -left-[3px] size-1.5 rounded-full" />
+                      <span className="bg-fg-muted absolute top-2 -left-[3px] size-1.5 rounded-full" />
                       <div className="flex flex-wrap items-center gap-2">
-                        <span className="border-line bg-surface-2 text-fg-muted rounded-xs border px-1.5 py-0.5 text-[10px] font-semibold tracking-wide uppercase">
+                        <span className="border-line bg-filled text-fg-muted rounded-xs border px-1.5 py-0.5 text-[10px] font-semibold tracking-wide uppercase">
                           {ENTITY_BADGES[item.entityType]}
                         </span>
                         <Link
@@ -197,7 +197,7 @@ export function ProjectActivityUnionView({
         <div>
           <Link
             href={nextHref}
-            className="border-line bg-surface hover:bg-surface-2 focus-visible:outline-info text-fg inline-flex min-h-[44px] items-center rounded-sm border px-3.5 py-2 text-xs font-medium focus-visible:outline-2"
+            className="border-line bg-raised hover:bg-filled focus-visible:outline-info text-fg inline-flex min-h-[44px] items-center rounded-sm border px-3.5 py-2 text-xs font-medium focus-visible:outline-2"
           >
             Load more activity
           </Link>

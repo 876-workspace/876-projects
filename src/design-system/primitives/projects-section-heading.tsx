@@ -27,7 +27,7 @@ export function ProjectsSectionHeading({
           {title}
         </h2>
         {detail ? (
-          <span className="text-fg-muted text-tiny truncate">{detail}</span>
+          <span className="text-fg-muted text-caption truncate">{detail}</span>
         ) : null}
       </div>
       {href ? (

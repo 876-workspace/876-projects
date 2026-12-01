@@ -1606,7 +1606,7 @@ export function DocsReference({
                   >
                     <summary className="text-small cursor-pointer font-medium">
                       <span
-                        className={`text-tiny mr-2 inline-block rounded px-1.5 py-0.5 font-mono ${
+                        className={`text-caption mr-2 inline-block rounded px-1.5 py-0.5 font-mono ${
                           /^2/.test(status)
                             ? 'bg-fg/[0.08]'
                             : /^[45]/.test(status)

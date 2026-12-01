@@ -466,7 +466,7 @@ function DocsBulkActionsPanel({
             tabIndex={-1}
             role="status"
             aria-live="polite"
-            className="border-line bg-surface mt-3 rounded-lg border p-3 outline-none focus-visible:outline-info focus-visible:outline-2 focus-visible:outline-offset-2"
+            className="border-line bg-raised mt-3 rounded-lg border p-3 outline-none focus-visible:outline-info focus-visible:outline-2 focus-visible:outline-offset-2"
           >
             <div className="flex flex-wrap items-center justify-between gap-2">
               <p className="text-fg text-small font-medium">
@@ -610,7 +610,7 @@ function DocsBulkActionsPanel({
                     data-archived={archived ? 'true' : 'false'}
                     className={cn(
                       'flex flex-wrap items-start justify-between gap-3 px-2 py-3',
-                      archived && 'bg-sunken/40'
+                      archived && 'bg-track/40'
                     )}
                   >
                     <div className="flex min-w-0 items-start gap-3">

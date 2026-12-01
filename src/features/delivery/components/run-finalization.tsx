@@ -69,7 +69,7 @@ export function RunFinalization({
           Outcome
           <select
             name="result"
-            className="bg-surface border-line block rounded border p-2"
+            className="bg-raised border-line block rounded border p-2"
           >
             <option value="completed">Finalize</option>
             <option value="partial">Finalize with gaps</option>
@@ -85,7 +85,7 @@ export function RunFinalization({
             name="summary"
             required
             maxLength={5000}
-            className="bg-surface border-line block w-full rounded border p-2"
+            className="bg-raised border-line block w-full rounded border p-2"
           />
         </label>
         {tasks.length > 0 && (

@@ -104,7 +104,7 @@ export function Callout({
           <span className="text-fg-muted text-caption">{tone.label}</span>
         ) : null}
         {region ? (
-          <span className="border-line bg-surface text-fg-muted text-caption rounded border px-1.5 py-0.5 font-mono">
+          <span className="border-line bg-raised text-fg-muted text-caption rounded border px-1.5 py-0.5 font-mono">
             {region}
           </span>
         ) : null}

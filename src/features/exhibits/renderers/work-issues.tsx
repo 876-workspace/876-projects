@@ -86,7 +86,7 @@ export default function WorkIssuesExhibit({ data }: { data: unknown }) {
                     </span>
                   }
                   metadata={
-                    <span className="text-tiny text-fg-subtle">Loading...</span>
+                    <span className="text-caption text-fg-muted">Loading...</span>
                   }
                 />
               </li>
@@ -112,7 +112,7 @@ export default function WorkIssuesExhibit({ data }: { data: unknown }) {
                     </a>
                   }
                   metadata={
-                    <span className="text-tiny text-bad font-medium">
+                    <span className="text-caption text-bad font-medium">
                       Unavailable
                     </span>
                   }
@@ -152,7 +152,7 @@ export default function WorkIssuesExhibit({ data }: { data: unknown }) {
                   </a>
                 }
                 metadata={
-                  <span className="text-tiny text-fg-muted flex flex-wrap items-center gap-2">
+                  <span className="text-caption text-fg-muted flex flex-wrap items-center gap-2">
                     {resolved.status ? <span>{resolved.status}</span> : null}
                     {resolved.assignee ? (
                       <span>Assignee: {resolved.assignee}</span>

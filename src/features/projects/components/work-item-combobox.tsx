@@ -221,7 +221,7 @@ export function WorkItemCombobox({
       {label ? <label htmlFor={inputId}>{label}</label> : null}
       {selectedItem ? (
         <div className="flex items-center gap-2">
-          <p className="border-line bg-surface text-fg min-w-0 flex-1 truncate rounded-[9px] border p-2 text-xs">
+          <p className="border-line bg-raised text-fg min-w-0 flex-1 truncate rounded-[9px] border p-2 text-xs">
             {selectedItem.identifier} · {selectedItem.title}
           </p>
           {onClear ? (
@@ -266,7 +266,7 @@ export function WorkItemCombobox({
         />
       )}
       {expanded ? (
-        <div className="border-line bg-surface shadow-pop absolute top-full right-0 left-0 z-30 mt-1 overflow-hidden rounded-[14px] border">
+        <div className="border-line bg-raised shadow-pop absolute top-full right-0 left-0 z-30 mt-1 overflow-hidden rounded-[14px] border">
           <div
             id={listId}
             role="listbox"
@@ -323,7 +323,7 @@ export function WorkItemCombobox({
                 aria-selected={index === activeOptionIndex}
                 onMouseEnter={() => setActiveIndex(index)}
                 onClick={() => choose(item)}
-                className={`focus-visible:outline-info flex min-h-9 w-full min-w-0 cursor-pointer items-center gap-2 rounded-lg px-2 text-left text-xs focus-visible:outline-2 focus-visible:outline-offset-1 ${index === activeOptionIndex ? 'bg-surface-2' : 'hover:bg-fg/[0.04]'}`}
+                className={`focus-visible:outline-info flex min-h-9 w-full min-w-0 cursor-pointer items-center gap-2 rounded-lg px-2 text-left text-xs focus-visible:outline-2 focus-visible:outline-offset-1 ${index === activeOptionIndex ? 'bg-filled' : 'hover:bg-fg/[0.04]'}`}
               >
                 <StatusDot tone={toneForStateCategory(item.stateCategory)} />
                 <span className="text-fg font-mono">{item.identifier}</span>

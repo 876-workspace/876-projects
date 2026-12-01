@@ -83,7 +83,7 @@ export function DetailHero({
             {shown.map((fact, index) => (
               <span key={index} className="inline-flex items-center gap-2">
                 {index > 0 ? (
-                  <span aria-hidden="true" className="text-fg-subtle">
+                  <span aria-hidden="true" className="text-fg-muted">
                     ·
                   </span>
                 ) : null}
@@ -153,7 +153,7 @@ export function DetailHero({
                 {shown.map((fact, index) => (
                   <span key={index} className="inline-flex items-center gap-2">
                     {index > 0 ? (
-                      <span aria-hidden="true" className="text-fg-subtle">
+                      <span aria-hidden="true" className="text-fg-muted">
                         ·
                       </span>
                     ) : null}

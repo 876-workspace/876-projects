@@ -168,10 +168,10 @@ export function RuleDiffModal({
                     line.type === 'added' && 'bg-good-soft text-good'
                   )}
                 >
-                  <span className="text-fg-subtle w-7 shrink-0 text-right select-none">
+                  <span className="text-fg-muted w-7 shrink-0 text-right select-none">
                     {line.oldLineNumber ?? ''}
                   </span>
-                  <span className="text-fg-subtle w-7 shrink-0 text-right select-none">
+                  <span className="text-fg-muted w-7 shrink-0 text-right select-none">
                     {line.newLineNumber ?? ''}
                   </span>
                   <span className="w-3 shrink-0 select-none">

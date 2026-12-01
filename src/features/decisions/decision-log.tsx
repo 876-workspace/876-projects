@@ -60,7 +60,7 @@ export function DecisionLog({ projectId, decisions }: DecisionLogProps) {
           onChange={(event) => setQuery(event.target.value)}
           placeholder="Search decisions"
           aria-label="Search decisions"
-          className="border-line bg-surface text-fg placeholder:text-fg-muted focus-visible:outline-info h-8 w-56 max-w-full rounded-md border px-2.5 text-xs focus-visible:outline-2"
+          className="border-line bg-raised text-fg placeholder:text-fg-muted focus-visible:outline-info h-8 w-56 max-w-full rounded-md border px-2.5 text-xs focus-visible:outline-2"
         />
         <fieldset className="flex flex-wrap gap-3">
           <legend className="sr-only">Status</legend>

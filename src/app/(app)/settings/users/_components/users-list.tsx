@@ -286,8 +286,8 @@ export function UsersList({
               aria-current={selected ? 'true' : undefined}
               className={
                 selected
-                  ? 'bg-surface-2 flex items-center gap-3 rounded-[9px] px-2 py-2'
-                  : 'hover:bg-surface-2 focus-visible:outline-info flex items-center gap-3 rounded-[9px] px-2 py-2 focus-visible:outline-2 focus-visible:outline-offset-2'
+                  ? 'bg-filled flex items-center gap-3 rounded-[9px] px-2 py-2'
+                  : 'hover:bg-filled focus-visible:outline-info flex items-center gap-3 rounded-[9px] px-2 py-2 focus-visible:outline-2 focus-visible:outline-offset-2'
               }
             >
               <MemberAvatar member={member} size="sm" />

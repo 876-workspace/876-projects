@@ -141,7 +141,7 @@ export function ProjectPlanTabView({
                   <StatusChip tone={friendlyTone(toPlanFriendlyState(primaryPlan.plan.status))}>
                     {toPlanFriendlyState(primaryPlan.plan.status)}
                   </StatusChip>
-                  <span className="border-line bg-surface text-fg-muted rounded-xs border px-1.5 py-0.5 text-xs">
+                  <span className="border-line bg-raised text-fg-muted rounded-xs border px-1.5 py-0.5 text-xs">
                     Rev {primaryPlan.plan.currentRevision}
                   </span>
                 </div>
@@ -150,7 +150,7 @@ export function ProjectPlanTabView({
                     {primaryPlan.plan.summary}
                   </p>
                 )}
-                <span className="text-fg-subtle text-xs">
+                <span className="text-fg-muted text-xs">
                   Updated {formatDateTime(primaryPlan.plan.updatedAt)}
                 </span>
               </div>
@@ -195,7 +195,7 @@ export function ProjectPlanTabView({
                           Replaces {item.predecessorIds.length} previous plan(s)
                         </span>
                       )}
-                      <span className="text-fg-subtle">· {formatDateTime(item.createdAt)}</span>
+                      <span className="text-fg-muted">· {formatDateTime(item.createdAt)}</span>
                       {item.reason && <span className="text-fg-muted italic">({item.reason})</span>}
                     </div>
                   ))}
@@ -216,7 +216,7 @@ export function ProjectPlanTabView({
         ) : (
           <ProjectsCard className="p-6 text-center">
             <p className="text-fg-muted text-sm">No primary plan set for this project.</p>
-            <p className="text-fg-subtle mt-1 text-xs">
+            <p className="text-fg-muted mt-1 text-xs">
               Create a plan or designate an existing plan as primary to guide delivery.
             </p>
           </ProjectsCard>
@@ -257,7 +257,7 @@ export function ProjectPlanTabView({
                     items={buildPlanTraceItems(projectId, plan)}
                     compact
                   />
-                  <div className="flex items-center justify-between text-fg-subtle text-[11px] pt-1 border-t border-line">
+                  <div className="flex items-center justify-between text-fg-muted text-[11px] pt-1 border-t border-line">
                     <span>Rev {plan.currentRevision} · {plan.kind}</span>
                     <span>{formatDateTime(plan.updatedAt)}</span>
                   </div>
@@ -296,7 +296,7 @@ export function ProjectPlanTabView({
                       <StatusChip tone={friendlyTone(friendly)}>{friendly}</StatusChip>
                     </div>
                     {issueLink && (
-                      <span className="text-fg-subtle font-mono text-xs">
+                      <span className="text-fg-muted font-mono text-xs">
                         Linked issue: {issueLink.title || issueLink.targetId}
                       </span>
                     )}
@@ -305,7 +305,7 @@ export function ProjectPlanTabView({
                     items={buildPlanTraceItems(projectId, plan)}
                     compact
                   />
-                  <div className="flex items-center justify-between text-fg-subtle text-[11px] pt-1 border-t border-line">
+                  <div className="flex items-center justify-between text-fg-muted text-[11px] pt-1 border-t border-line">
                     <span>Rev {plan.currentRevision}</span>
                     <span>{formatDateTime(plan.updatedAt)}</span>
                   </div>

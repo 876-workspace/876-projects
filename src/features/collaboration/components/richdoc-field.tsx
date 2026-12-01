@@ -103,7 +103,7 @@ export function ReferencePicker({
         if (event.target === event.currentTarget) onResolve(null)
       }}
     >
-      <div className="bg-surface border-line shadow-modal flex w-full flex-col gap-3 rounded-t-[18px] border p-[18px] sm:max-w-lg sm:rounded-[18px]">
+      <div className="bg-raised border-line shadow-modal flex w-full flex-col gap-3 rounded-t-[18px] border p-[18px] sm:max-w-lg sm:rounded-[18px]">
         <div className="flex items-center justify-between">
           <h2 className="text-fg text-small font-medium">
             Pick a project reference
@@ -185,7 +185,7 @@ export function ReferencePicker({
                   <li key={match.id}>
                     <button
                       type="button"
-                      className="hover:bg-surface-2 text-fg text-small w-full rounded px-2 py-1 text-left"
+                      className="hover:bg-filled text-fg text-small w-full rounded px-2 py-1 text-left"
                       onClick={() => selectMatch(match)}
                     >
                       {match.identifier} · {match.title}

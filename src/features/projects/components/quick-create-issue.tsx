@@ -357,7 +357,7 @@ export function QuickCreateIssueHost({
                 rows={4}
                 value={draft.titles}
                 onChange={(event) => update('titles', event.target.value)}
-                className="border-line bg-surface text-fg rounded-[9px] border px-3 py-2 text-sm"
+                className="border-line bg-raised text-fg rounded-[9px] border px-3 py-2 text-sm"
               />
             </label>
           ) : null}

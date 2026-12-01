@@ -92,7 +92,7 @@ function errorMessage(error: { code: string; message: string }): string {
 export function TemplatePreview({ draft, stateNames }: { draft: Draft; stateNames: Map<string, string> }) {
   const titles = draft.subIssues.map((title) => title.trim()).filter(Boolean)
   return (
-    <section aria-label="Template preview" className="rounded-control border-line bg-surface-2 border p-3">
+    <section aria-label="Template preview" className="rounded-control border-line bg-filled border p-3">
       <h4 className="text-fg text-small font-semibold">
         {[draft.titlePrefix.trim(), 'Your title'].filter(Boolean).join(' ')}
       </h4>
@@ -269,7 +269,7 @@ export function TeamIssueTemplatesManager({
             <ProjectsInput value={draft.titlePrefix} maxLength={300} onChange={(event) => setDraft({ ...draft, titlePrefix: event.target.value })} />
           </label>
           <label className="text-fg text-caption flex flex-col gap-1.5 font-medium">Description (Markdown)
-            <textarea className="rounded-control border-line bg-surface text-fg min-h-24 border p-2" value={draft.body} maxLength={10000} onChange={(event) => setDraft({ ...draft, body: event.target.value })} />
+            <textarea className="rounded-control border-line bg-raised text-fg min-h-24 border p-2" value={draft.body} maxLength={10000} onChange={(event) => setDraft({ ...draft, body: event.target.value })} />
           </label>
           <div className="flex flex-wrap gap-3">
             <label className="text-fg text-caption flex flex-col gap-1.5 font-medium">Priority

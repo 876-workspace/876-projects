@@ -173,7 +173,7 @@ export function BoardDragBoard({
             description={error.message}
           />
           {needsComment ? (
-            <div className="border-line bg-surface flex flex-col gap-2 rounded-[14px] border p-3.5">
+            <div className="border-line bg-raised flex flex-col gap-2 rounded-[14px] border p-3.5">
               <ProjectsFieldLabel htmlFor="board-move-comment">
                 Comment (required by this transition)
               </ProjectsFieldLabel>
@@ -304,7 +304,7 @@ export function BoardDragBoard({
                       event.dataTransfer.setData('text/plain', issue.id)
                       event.dataTransfer.effectAllowed = 'move'
                     }}
-                    className="border-line bg-surface rounded-tile hover:border-line-strong relative flex min-w-0 cursor-grab flex-col gap-2 border p-3 shadow-sm transition-colors active:cursor-grabbing"
+                    className="border-line bg-raised rounded-row hover:border-line-strong relative flex min-w-0 cursor-grab flex-col gap-2 border p-3 shadow-sm transition-colors active:cursor-grabbing"
                   >
                     <IssueBoardSelection
                       id={issue.id}

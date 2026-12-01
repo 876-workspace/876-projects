@@ -16,7 +16,7 @@ export function IssueSelectionBar({ children }: { children?: ReactNode }) {
     <div
       role="toolbar"
       aria-label="Selected issue actions"
-      className="border-line bg-surface shadow-pop rounded-control fixed inset-x-3 bottom-3 z-30 mx-auto flex max-w-xl flex-wrap items-center gap-2 border px-3 py-2"
+      className="border-line bg-raised shadow-pop rounded-control fixed inset-x-3 bottom-3 z-30 mx-auto flex max-w-xl flex-wrap items-center gap-2 border px-3 py-2"
     >
       <span
         role="status"

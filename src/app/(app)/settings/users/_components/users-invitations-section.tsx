@@ -278,7 +278,7 @@ export function UsersInvitationsSection({
             <ProjectsNotice tone="info" title={statusMessage} />
           ) : null}
           {latestLink ? (
-            <div className="border-line bg-surface-2 flex flex-wrap items-center justify-between gap-2 rounded-lg border px-3 py-2">
+            <div className="border-line bg-filled flex flex-wrap items-center justify-between gap-2 rounded-lg border px-3 py-2">
               <div className="min-w-0 flex-1">
                 <p className="text-fg text-caption font-medium">
                   Invitation link for {latestLink.email}
@@ -308,7 +308,7 @@ export function UsersInvitationsSection({
                   value={email}
                   onChange={(event) => setEmail(event.target.value)}
                   placeholder="name@company.com"
-                  className="rounded-control border-line bg-surface text-fg text-small border px-2.5 py-1.5"
+                  className="rounded-control border-line bg-raised text-fg text-small border px-2.5 py-1.5"
                 />
               </label>
               <label className="text-fg-muted text-caption flex flex-col gap-1">
@@ -320,7 +320,7 @@ export function UsersInvitationsSection({
                   onChange={(event) =>
                     setRole(event.target.value as AssignableOrgRole)
                   }
-                  className="rounded-control border-line bg-surface text-fg text-small border px-2.5 py-1.5"
+                  className="rounded-control border-line bg-raised text-fg text-small border px-2.5 py-1.5"
                 >
                   <option value="admin">Admin</option>
                   <option value="member">Member</option>

@@ -340,7 +340,7 @@ export function PlanFeedbackPanel({
                     {itemText}
                   </a>
                   {isResolved ? (
-                    <span className="text-fg-muted text-tiny">Resolved</span>
+                    <span className="text-fg-muted text-caption">Resolved</span>
                   ) : null}
                 </div>
                 <div className="flex items-center justify-between gap-2">
@@ -380,7 +380,7 @@ export function PlanFeedbackPanel({
           aria-label="Select block"
           value={activeBlockId}
           onChange={(e) => setSelectedBlockId(e.target.value)}
-          className="border-line bg-canvas text-fg text-small focus-visible:outline-info rounded-md border p-1.5"
+          className="border-line bg-frame text-fg text-small focus-visible:outline-info rounded-md border p-1.5"
         >
           {targetBlocks.map((b) => (
             <option key={b.id} value={b.id}>
@@ -402,7 +402,7 @@ export function PlanFeedbackPanel({
           value={commentBody}
           onChange={(e) => setCommentBody(e.target.value)}
           placeholder="Add a comment…"
-          className="border-line bg-canvas text-fg text-small focus-visible:outline-info rounded-md border p-1.5"
+          className="border-line bg-frame text-fg text-small focus-visible:outline-info rounded-md border p-1.5"
         />
 
         {submitError ? (

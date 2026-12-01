@@ -726,7 +726,7 @@ export function ReleaseDetailView({
               <p className="text-fg-muted text-xs">{notesSavedNotice}</p>
             ) : null}
             {notesWarnings.length > 0 ? (
-              <ul className="border-line bg-surface-2 space-y-1 rounded-lg border p-2.5 text-xs">
+              <ul className="border-line bg-filled space-y-1 rounded-lg border p-2.5 text-xs">
                 {notesWarnings.map((w, idx) => (
                   <li key={`${w.code}-${idx}`} className="text-status-warning">
                     {w.message}

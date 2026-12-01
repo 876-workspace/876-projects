@@ -622,7 +622,7 @@ export function ChangeOrderEditorView({
 
         {!engagement?.billingProjectId ? (
           <p
-            className="rounded border border-amber-500/40 bg-amber-500/10 p-3 text-xs text-amber-800 dark:text-amber-200"
+            className="border-warn-line bg-warn-soft text-warn-fg rounded border p-3 text-xs"
             data-testid="missing-billing-project-warning"
           >
             This engagement does not have a <code>billingProjectId</code> yet.
@@ -790,7 +790,7 @@ export function ChangeOrderEditorView({
                       : ''}
                   </div>
                   {approval.exceptions ? (
-                    <div className="text-amber-700 dark:text-amber-300">
+                    <div className="text-warn-fg">
                       Exceptions: {approval.exceptions}
                     </div>
                   ) : null}

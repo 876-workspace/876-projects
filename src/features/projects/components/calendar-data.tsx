@@ -121,7 +121,7 @@ function DayGrid({
 
   return (
     <ProjectsCard padding={false}>
-      <div className="text-fg-muted border-line text-tiny grid grid-cols-7 border-b font-medium">
+      <div className="text-fg-muted border-line text-caption grid grid-cols-7 border-b font-medium">
         {CALENDAR_WEEKDAY_LABELS.map((label) => (
           <div key={label} className="px-3 py-2">
             {label}
@@ -141,7 +141,7 @@ function DayGrid({
               <p
                 className={`text-caption font-medium ${
                   calendarDayIsToday(day, today)
-                    ? 'bg-primary text-primary-fg inline-flex size-5 items-center justify-center rounded-full tabular-nums'
+                    ? 'bg-primary text-action-fg inline-flex size-5 items-center justify-center rounded-full tabular-nums'
                     : 'text-fg-muted'
                 }`}
               >

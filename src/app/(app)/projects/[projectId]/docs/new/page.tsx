@@ -134,7 +134,7 @@ export default async function NewDocsPage({
             minLength={40}
             maxLength={12000}
             rows={16}
-            className="border-line bg-surface text-fg block w-full rounded-md border p-3"
+            className="border-line bg-raised text-fg block w-full rounded-md border p-3"
           />
         </FormRow>
         <div>

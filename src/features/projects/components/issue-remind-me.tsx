@@ -49,8 +49,8 @@ export function IssueRemindMe({ issueId, reminders }: { issueId: string; reminde
       <summary className="text-fg-muted hover:text-fg border-line inline-flex min-h-8 cursor-pointer items-center rounded-lg border px-2 text-xs">
         {upcoming ? `Reminder · ${new Date(upcoming.remindAt! * 1000).toLocaleString(undefined, { weekday: 'short', hour: 'numeric', minute: '2-digit' })}` : 'Remind me'}
       </summary>
-      <div className="bg-surface border-line absolute right-0 z-30 mt-1 w-56 space-y-1 rounded-xl border p-2 shadow-lg">
-        {options.map((option) => <button key={option.key} type="button" disabled={busy} onClick={() => void create(reminderQuickTime(option.key, new Date()))} className="text-fg hover:bg-surface-2 block w-full rounded-lg px-2 py-1.5 text-left text-xs">{option.label}</button>)}
+      <div className="bg-raised border-line absolute right-0 z-30 mt-1 w-56 space-y-1 rounded-xl border p-2 shadow-lg">
+        {options.map((option) => <button key={option.key} type="button" disabled={busy} onClick={() => void create(reminderQuickTime(option.key, new Date()))} className="text-fg hover:bg-filled block w-full rounded-lg px-2 py-1.5 text-left text-xs">{option.label}</button>)}
         <label className="text-fg-muted block px-2 pt-1 text-xs" htmlFor="issue-reminder-custom">Custom date and time</label>
         <input id="issue-reminder-custom" aria-label="Custom date and time" type="datetime-local" value={custom} onChange={(event) => setCustom(event.target.value)} className="border-line w-full rounded-lg border p-1 text-xs" />
         <ProjectsButton type="button" size="sm" disabled={busy || !custom} onClick={() => void create(Math.floor(new Date(custom).getTime() / 1000))}>Set reminder</ProjectsButton>

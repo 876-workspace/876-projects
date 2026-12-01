@@ -62,7 +62,7 @@ export function IssueActivityTimeline({
                   key={event.id}
                   className="relative grid gap-1 pb-5 pl-5 last:pb-0 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center"
                 >
-                  <span className="bg-fg-subtle absolute top-1.5 -left-[3px] size-1.5 rounded-full" />
+                  <span className="bg-fg-muted absolute top-1.5 -left-[3px] size-1.5 rounded-full" />
                   <p className="text-fg text-small min-w-0">
                     <span className="inline-flex items-center gap-1.5 font-medium">
                       {agentMark ? (

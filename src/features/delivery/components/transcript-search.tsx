@@ -80,7 +80,7 @@ export function TranscriptSearch({
               {result.results.map((item) => (
                 <li
                   key={item.messageIndex}
-                  className="bg-surface-2 text-small rounded-md p-3"
+                  className="bg-filled text-small rounded-md p-3"
                 >
                   <p className="text-fg-muted text-caption mb-1">
                     Message {item.messageIndex}

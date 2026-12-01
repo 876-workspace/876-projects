@@ -170,7 +170,7 @@ export function GrantInviteForm({ projectId }: { projectId: string }) {
                       >
                         <button
                           type="button"
-                          className="hover:bg-surface-2 text-fg text-small w-full rounded px-2 py-1 text-left"
+                          className="hover:bg-filled text-fg text-small w-full rounded px-2 py-1 text-left"
                           onClick={() => {
                             setSelected(option)
                             setOptions([])

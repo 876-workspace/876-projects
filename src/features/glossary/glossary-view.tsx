@@ -252,13 +252,13 @@ export function GlossaryView({
             onChange={(event) => setQuery(event.target.value)}
             placeholder="Search terms, definitions, or words to avoid"
             aria-label="Search glossary"
-            className="border-line bg-surface text-fg placeholder:text-fg-muted focus-visible:outline-info h-9 w-72 max-w-full rounded-md border px-3 text-sm focus-visible:outline-2"
+            className="border-line bg-raised text-fg placeholder:text-fg-muted focus-visible:outline-info h-9 w-72 max-w-full rounded-md border px-3 text-sm focus-visible:outline-2"
           />
           {projectId ? (
             <div
               role="group"
               aria-label="Glossary scope"
-              className="border-line bg-surface inline-flex rounded-md border p-0.5 text-xs"
+              className="border-line bg-raised inline-flex rounded-md border p-0.5 text-xs"
             >
               {(
                 [
@@ -431,7 +431,7 @@ export function GlossaryView({
             type="button"
             disabled={loadingMore}
             onClick={handleLoadMore}
-            className="border-line bg-surface text-fg hover:bg-muted rounded-md border px-4 py-1.5 text-sm font-medium disabled:opacity-50"
+            className="border-line bg-raised text-fg hover:bg-muted rounded-md border px-4 py-1.5 text-sm font-medium disabled:opacity-50"
           >
             {loadingMore ? 'Loading…' : 'Load more terms'}
           </button>

@@ -92,7 +92,7 @@ export function IssueMetaRail({
     <span className="flex min-w-0 items-center justify-end gap-2">
       <span
         aria-hidden="true"
-        className="bg-surface-2 text-fg-muted inline-flex size-5 shrink-0 items-center justify-center rounded-full text-[9px] font-semibold"
+        className="bg-filled text-fg-muted inline-flex size-5 shrink-0 items-center justify-center rounded-full text-[9px] font-semibold"
       >
         {initials(assigneeName)}
       </span>
@@ -254,7 +254,7 @@ export function IssueMetaRail({
           {issue.labels.map((label) => (
             <span
               key={label.id}
-              className="text-fg-muted text-tiny inline-flex items-center gap-1"
+              className="text-fg-muted text-caption inline-flex items-center gap-1"
             >
               <span
                 aria-hidden="true"
@@ -288,7 +288,7 @@ export function IssueMetaRail({
     <section data-issue-details-card aria-labelledby={titleId}>
       <h2
         id={titleId}
-        className="text-fg-muted text-tiny mb-2 px-1 font-medium"
+        className="text-fg-muted text-caption mb-2 px-1 font-medium"
       >
         Details
       </h2>

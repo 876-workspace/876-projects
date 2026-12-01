@@ -30,7 +30,7 @@ export default async function TeamsSettingsPage() {
         <ProjectsNotice title="Teams could not be loaded" description={result.error.message} />
       ) : null}
       {canAccess(access, 'teams.create') ? <TeamCreateForm /> : null}
-      <section className="rounded-control border-line bg-surface border p-4">
+      <section className="rounded-control border-line bg-raised border p-4">
         <h2 className="text-fg text-small font-semibold">Organization Teams</h2>
         {teams.length === 0 ? (
           <p className="text-fg-muted mt-3 text-caption">No Teams are visible yet.</p>

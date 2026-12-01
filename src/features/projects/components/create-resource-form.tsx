@@ -100,7 +100,7 @@ export function CreateResourceForm({
             required
             value={leadTeamId}
             onChange={(event) => setLeadTeamId(event.target.value)}
-            className="border-line bg-surface text-fg rounded-control min-h-9 w-full border px-3 text-small"
+            className="border-line bg-raised text-fg rounded-control min-h-9 w-full border px-3 text-small"
           >
             <option value="">Choose a lead Team</option>
             {leadTeams.map((team) => (

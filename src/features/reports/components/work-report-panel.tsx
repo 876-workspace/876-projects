@@ -34,7 +34,7 @@ function CountBreakdown({
                 <span className="tabular-nums">{row.count}</span>
               </div>
               <div
-                className="bg-surface-2 h-1.5 w-full overflow-hidden rounded-full"
+                className="bg-filled h-1.5 w-full overflow-hidden rounded-full"
                 role="img"
                 aria-label={`${row.label}: ${row.count}`}
               >
@@ -71,7 +71,7 @@ export function WorkReportPanel({ report }: WorkReportPanelProps) {
       <ProjectsCard padding={false}>
         <dl className="grid gap-4 p-[18px] sm:grid-cols-2">
           <div>
-            <dt className="text-fg-muted text-tiny font-medium tracking-wide uppercase">
+            <dt className="text-fg-muted text-caption font-medium tracking-wide uppercase">
               Items
             </dt>
             <dd className="text-fg mt-1 text-[22px] leading-none font-medium tabular-nums">
@@ -79,7 +79,7 @@ export function WorkReportPanel({ report }: WorkReportPanelProps) {
             </dd>
           </div>
           <div>
-            <dt className="text-fg-muted text-tiny font-medium tracking-wide uppercase">
+            <dt className="text-fg-muted text-caption font-medium tracking-wide uppercase">
               Overdue
             </dt>
             <dd className="mt-1 text-[22px] leading-none font-medium tabular-nums">

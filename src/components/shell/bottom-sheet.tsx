@@ -39,14 +39,14 @@ function BottomSheetContent({
     <DrawerPrimitive.Portal>
       <DrawerPrimitive.Backdrop
         data-slot="sheet-overlay"
-        className="bg-overlay fixed inset-0 z-50 transition-opacity duration-300 data-ending-style:opacity-0 data-starting-style:opacity-0"
+        className="bg-scrim fixed inset-0 z-50 transition-opacity duration-300 data-ending-style:opacity-0 data-starting-style:opacity-0"
       />
       <DrawerPrimitive.Viewport className="fixed inset-0 z-50 flex items-end justify-center">
         <DrawerPrimitive.Popup
           data-slot="bottom-sheet-content"
           data-full={full || undefined}
           className={cn(
-            'projects-bottom-sheet bg-canvas text-fg text-body shadow-modal relative flex w-full flex-col overflow-y-auto overscroll-contain outline-none',
+            'projects-bottom-sheet bg-frame text-fg text-body shadow-modal relative flex w-full flex-col overflow-y-auto overscroll-contain outline-none',
             full
               ? 'h-[calc(100dvh-env(safe-area-inset-top,0px)-12px)]'
               : 'max-h-[calc(100dvh-env(safe-area-inset-top,0px)-12px)]',

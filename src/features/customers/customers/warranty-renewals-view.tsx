@@ -47,7 +47,7 @@ function RenewalDraftCard({
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex flex-wrap items-center gap-2">
           <span
-            className="rounded-full bg-amber-500/15 px-2.5 py-0.5 text-xs font-medium text-amber-700 dark:text-amber-300"
+            className="bg-warn-soft text-warn-fg rounded-full px-2.5 py-0.5 text-xs font-medium"
             data-testid="renewal-draft-only-badge"
           >
             Draft only — no automatic sends
@@ -59,7 +59,7 @@ function RenewalDraftCard({
             className={`rounded-full px-2 py-0.5 text-xs font-medium ${
               draft.isExpired
                 ? 'bg-destructive/15 text-destructive'
-                : 'bg-sky-500/15 text-sky-700 dark:text-sky-300'
+                : 'bg-data-soft text-data-fg'
             }`}
           >
             {draft.isExpired ? 'Expired' : `${draft.daysRemaining}d remaining`}
@@ -160,7 +160,7 @@ export function WarrantyRenewalsView({
                 and warranty windows. Draft only — no automatic sends.
               </p>
             </div>
-            <span className="rounded-full bg-amber-500/15 px-2.5 py-0.5 text-xs font-medium text-amber-700 dark:text-amber-300">
+            <span className="bg-warn-soft text-warn-fg rounded-full px-2.5 py-0.5 text-xs font-medium">
               Draft only — no automatic sends
             </span>
           </div>

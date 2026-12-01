@@ -104,7 +104,7 @@ export function ProjectCollaboratorsManager({
                     <div className="flex gap-2">
                       <select
                         aria-label={`Role for ${person?.name ?? c.membershipId}`}
-                        className="rounded-control border-line bg-surface text-caption border px-2 py-1"
+                        className="rounded-control border-line bg-raised text-caption border px-2 py-1"
                         value={c.role}
                         disabled={pending}
                         onChange={(event) =>
@@ -160,7 +160,7 @@ export function ProjectCollaboratorsManager({
               Add a person
               <select
                 required
-                className="rounded-control border-line bg-surface border px-3 py-2"
+                className="rounded-control border-line bg-raised border px-3 py-2"
                 value={memberId}
                 onChange={(event) => setMemberId(event.target.value)}
               >
@@ -176,7 +176,7 @@ export function ProjectCollaboratorsManager({
             <label className="text-fg text-caption flex min-w-36 flex-col gap-1.5 font-medium">
               Role
               <select
-                className="rounded-control border-line bg-surface border px-3 py-2"
+                className="rounded-control border-line bg-raised border px-3 py-2"
                 value={role}
                 onChange={(event) =>
                   setRole(event.target.value as 'lead' | 'editor' | 'viewer')

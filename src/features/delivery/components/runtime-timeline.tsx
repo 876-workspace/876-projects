@@ -217,7 +217,7 @@ export function RuntimeTimeline({
               className={
                 off
                   ? 'border-line text-fg-muted rounded-full border px-2 py-1 text-xs line-through'
-                  : 'bg-surface-2 text-fg rounded-full px-2 py-1 text-xs'
+                  : 'bg-filled text-fg rounded-full px-2 py-1 text-xs'
               }
             >
               {group.label}

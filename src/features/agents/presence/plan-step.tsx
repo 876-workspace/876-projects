@@ -42,7 +42,7 @@ export function StepGlyph({ status }: { status: PresenceTodoStatus }) {
     return (
       <span
         aria-hidden
-        className="border-line text-fg-subtle flex size-5 items-center justify-center rounded-full border-2 border-dashed"
+        className="border-line text-fg-muted flex size-5 items-center justify-center rounded-full border-2 border-dashed"
       >
         <Minus className="size-3" />
       </span>
@@ -141,7 +141,7 @@ export function PlanStepItem({
         <div className="flex min-w-0 items-start gap-2">
           <div className="min-w-0 flex-1">{children}</div>
           {needsYou ? (
-            <span className="bg-warn-soft text-fg text-tiny shrink-0 rounded-full px-2 py-0.5">
+            <span className="bg-warn-soft text-fg text-caption shrink-0 rounded-full px-2 py-0.5">
               Needs you
             </span>
           ) : shown === 'in-progress' && verb ? (
@@ -157,7 +157,7 @@ export function PlanStepItem({
           ) : status === 'completed' && duration ? (
             <span
               data-testid="step-duration"
-              className="text-fg-subtle shrink-0 text-xs tabular-nums"
+              className="text-fg-muted shrink-0 text-xs tabular-nums"
             >
               {duration}
             </span>
@@ -180,7 +180,7 @@ export function PlanStepItem({
                     'size-1.5 shrink-0 rounded-full',
                     sub.current
                       ? 'bg-good live-delivery-breathe'
-                      : 'bg-fg-subtle'
+                      : 'bg-fg-muted'
                   )}
                 />
                 <span

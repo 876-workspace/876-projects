@@ -280,7 +280,7 @@ export function ProjectsBlueprintEditor({
             </div>
 
             <fieldset>
-              <legend className="text-fg-muted text-tiny font-medium tracking-wide uppercase">
+              <legend className="text-fg-muted text-caption font-medium tracking-wide uppercase">
                 Required fields
               </legend>
               {availableFieldKeys.length === 0 ? (

@@ -181,7 +181,7 @@ export function ReactionBar({
           onKeyDown={(event) => {
             if (event.key === 'Escape') closePicker()
           }}
-          className="border-line bg-surface flex flex-wrap gap-1 rounded-lg border p-1"
+          className="border-line bg-raised flex flex-wrap gap-1 rounded-lg border p-1"
         >
           {REACTION_EMOJI.map((emoji) => (
             <button

@@ -221,7 +221,7 @@ export function TeamWorkflowManager({
                     </div>
                   ) : null}
                   {archiving?.id === state.id ? (
-                    <div className="rounded-control border-line bg-surface-2 w-full border p-3">
+                    <div className="rounded-control border-line bg-filled w-full border p-3">
                       <label className="text-fg text-caption flex flex-col gap-1.5 font-medium">
                         Replacement state for {state.name}
                         <ProjectsNativeSelect value={archiving.replacementId} onChange={(event) => setArchiving({ ...archiving, replacementId: event.target.value })}>

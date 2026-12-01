@@ -74,7 +74,7 @@ export function TeamHierarchyManager({
             <label className="text-fg text-caption flex min-w-56 flex-col gap-1.5 font-medium">
               Parent Team
               <select
-                className="rounded-control border-line bg-surface text-fg border px-3 py-2"
+                className="rounded-control border-line bg-raised text-fg border px-3 py-2"
                 value={nextParent}
                 onChange={(event) => { setNextParent(event.target.value); setPreview(null) }}
               >
@@ -89,7 +89,7 @@ export function TeamHierarchyManager({
             </ProjectsButton>
           </form>
           {preview ? (
-            <div className="rounded-control border-line bg-surface-2 mt-3 border p-3">
+            <div className="rounded-control border-line bg-filled mt-3 border p-3">
               <p className="text-fg text-caption font-medium">
                 {preview.change.affectedTeamIds.length} Team(s) will move. Hierarchy depth changes from {preview.change.currentDepth} to {preview.change.resultingDepth}.
               </p>

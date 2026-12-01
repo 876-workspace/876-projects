@@ -64,7 +64,7 @@ export function TeamGroupBindingsManager({ teamId, groups, bindings }: { teamId:
         </ul>
       ) : <p className="text-fg-muted text-caption mt-3">No Groups are connected to this Team.</p>}
       {preview ? (
-        <div className="rounded-control border-line bg-surface-2 mt-3 border p-3">
+        <div className="rounded-control border-line bg-filled mt-3 border p-3">
           <p className="text-fg text-caption font-medium">Unbind affects {preview.data.affectedMemberships} memberships. {preview.data.membershipLosses} would lose Team access; {preview.data.retainedMemberships} have another source.</p>
           <div className="mt-3 flex flex-wrap gap-2">
             <ProjectsButton type="button" disabled={pending} onClick={async () => {
@@ -85,13 +85,13 @@ export function TeamGroupBindingsManager({ teamId, groups, bindings }: { teamId:
         if (result) { setGroupId(''); router.refresh() }
       }}>
         <label className="text-fg text-caption flex min-w-56 flex-col gap-1.5 font-medium">Core Group
-          <select className="rounded-control border-line bg-surface text-fg border px-3 py-2" value={groupId} onChange={(event) => setGroupId(event.target.value)} required>
+          <select className="rounded-control border-line bg-raised text-fg border px-3 py-2" value={groupId} onChange={(event) => setGroupId(event.target.value)} required>
             <option value="">Choose a Group</option>
             {groups.filter((group) => !bindings.some((binding) => binding.groupId === group.id)).map((group) => <option key={group.id} value={group.id}>{group.name}</option>)}
           </select>
         </label>
         <label className="text-fg text-caption flex min-w-56 flex-col gap-1.5 font-medium">When unbinding
-          <select className="rounded-control border-line bg-surface text-fg border px-3 py-2" value={onUnbind} onChange={(event) => setOnUnbind(event.target.value as Binding['onUnbind'])}>
+          <select className="rounded-control border-line bg-raised text-fg border px-3 py-2" value={onUnbind} onChange={(event) => setOnUnbind(event.target.value as Binding['onUnbind'])}>
             <option value="remove_group_sourced">Remove Group sourced membership</option>
             <option value="convert_to_direct">Keep current members directly</option>
           </select>

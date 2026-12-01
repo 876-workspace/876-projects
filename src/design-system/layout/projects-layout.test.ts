@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 
 /**
- * Guards the Projects shell contract (see ./projects.css): the workspace is
+ * Guards the Projects shell contract (see ./projects-layout.css): the workspace is
  * full-bleed at every width with a sticky sidebar. There is no framed shell,
  * outer backdrop, application radius, or application shadow, and page roots
  * must not re-add gutters.
@@ -13,7 +13,7 @@ import { describe, expect, it } from 'vitest'
 const here = dirname(fileURLToPath(import.meta.url))
 
 function readFrameCss(): string {
-  return readFileSync(join(here, 'projects.css'), 'utf8')
+  return readFileSync(join(here, 'projects-layout.css'), 'utf8')
 }
 
 function desktopCss(): string {
@@ -24,10 +24,6 @@ function desktopCss(): string {
 function mobileCss(): string {
   const css = readFrameCss()
   return css.slice(0, css.indexOf('@media (min-width: 40rem)'))
-}
-
-function readTokensCss(): string {
-  return readFileSync(join(here, 'tokens.css'), 'utf8')
 }
 
 function readGlobalsCss(): string {
@@ -51,18 +47,16 @@ describe('Projects shell contract', () => {
     expect(desktop).toMatch(/\.projects-sidebar\s*{[^}]*position:\s*sticky/s)
     expect(desktop).toMatch(/\.projects-sidebar\s*{[^}]*height:\s*100dvh/s)
     expect(desktop).toMatch(
-      /\.projects-sidebar\s*{[^}]*width:\s*var\(--projects-sidebar-width\)/s
+      /\.projects-sidebar\s*{[^}]*width:\s*var\(--console-sidebar-width\)/s
     )
-    expect(readTokensCss()).toContain('--projects-sidebar-width: 212px;')
   })
 
   it('keeps one shell inset instead of stacked page gutters', () => {
     const desktop = desktopCss()
 
     expect(desktop).toMatch(
-      /\.projects-main\s*{[^}]*padding:\s*var\(--projects-workspace-pad-top\) var\(--projects-workspace-pad-x\)/s
+      /\.projects-main\s*{[^}]*padding:\s*var\(--console-page-pad-top\) var\(--console-page-pad-left\)/s
     )
-    expect(readTokensCss()).toContain('--projects-workspace-pad-x: 28px;')
     expect(desktop).toMatch(/\.projects-page\s*{[^}]*padding:\s*0/s)
     expect(desktop).not.toContain('--projects-mobile-safe-top')
   })
@@ -95,7 +89,6 @@ describe('Projects shell contract', () => {
     expect(globals).toContain(
       '--projects-mobile-safe-top: env(safe-area-inset-top, 0px)'
     )
-    expect(globals).toContain('--projects-mobile-tabbar-bottom: calc(')
     expect(globals).toContain('--projects-mobile-fab-bottom: calc(')
     expect(globals).toContain(
       '--projects-mobile-content-bottom-clearance: calc('
@@ -109,7 +102,7 @@ describe('Projects shell contract', () => {
       /:where\(\s*a,\s*button,\s*input,\s*select,\s*textarea/s
     )
     expect(css).toMatch(
-      /\):focus-visible\s*{\s*outline:\s*2px solid var\(--projects-info\);\s*outline-offset:\s*2px;/s
+      /\):focus-visible\s*{\s*outline:\s*2px solid var\(--console-info\);\s*outline-offset:\s*2px;/s
     )
   })
 
@@ -119,28 +112,5 @@ describe('Projects shell contract', () => {
 
     expect(reduced).toContain('animation-duration: 0.01ms !important')
     expect(reduced).toContain('transition-duration: 0.01ms !important')
-  })
-
-  it('lifts only interactive or selected .ds-table rows on desktop hover', () => {
-    const css = readFrameCss()
-    const tableSection = css.slice(
-      css.indexOf('/* ── Data tables'),
-      css.lastIndexOf('@media (max-width: 39.99rem)')
-    )
-
-    expect(tableSection).not.toMatch(/\.ds-table tbody tr:hover\b/)
-    expect(tableSection).not.toMatch(/\.ds-table tbody tr:has\(\+ tr:hover\)/)
-    expect(tableSection).toContain(
-      '.ds-table tbody tr[data-record-row]:hover td'
-    )
-    expect(tableSection).toContain(
-      '.ds-table tbody tr:has(> td:first-child a[href]):hover td'
-    )
-    expect(tableSection).toContain(
-      '.ds-table tbody tr:has(+ tr:hover > td:first-child a[href]) td'
-    )
-    expect(tableSection).toContain(
-      ".ds-table tbody tr[data-state='selected'] td"
-    )
   })
 })

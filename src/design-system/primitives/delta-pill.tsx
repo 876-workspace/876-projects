@@ -30,7 +30,7 @@ function DeltaPill({
       data-direction={direction}
       data-tone={resolvedTone}
       className={cn(
-        'text-small inline-flex h-(--projects-control-xs) w-fit shrink-0 items-center gap-1.5 rounded-(--projects-radius-pill) bg-(--tone-soft) px-2.5 font-medium whitespace-nowrap text-(--tone-fg) tabular-nums shadow-[inset_0_0_0_1px_var(--tone-line)]',
+        'text-small inline-flex h-(--console-control-xs) w-fit shrink-0 items-center gap-1.5 rounded-(--console-radius-pill) bg-(--tone-soft) px-2.5 font-medium whitespace-nowrap text-(--tone-fg) tabular-nums shadow-[inset_0_0_0_1px_var(--tone-line)]',
         className
       )}
       {...props}

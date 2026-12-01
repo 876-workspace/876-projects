@@ -191,7 +191,7 @@ export function ProjectsSidebar({
         >
           <span
             aria-hidden="true"
-            className="bg-primary text-primary-fg text-small flex size-7 shrink-0 items-center justify-center rounded-[8px] font-semibold"
+            className="bg-primary text-action-fg text-small flex size-7 shrink-0 items-center justify-center rounded-[8px] font-semibold"
           >
             P
           </span>
@@ -351,7 +351,7 @@ export function ProjectsSidebar({
           >
             <span
               aria-hidden="true"
-              className="bg-secondary text-fg-body ring-surface outline-line text-tiny flex size-9 shrink-0 items-center justify-center overflow-hidden rounded-full font-semibold ring-2 outline-1"
+              className="bg-secondary text-fg-body ring-raised outline-line text-caption flex size-9 shrink-0 items-center justify-center overflow-hidden rounded-full font-semibold ring-2 outline-1"
             >
               {user.avatar ? (
                 // eslint-disable-next-line @next/next/no-img-element
@@ -372,14 +372,14 @@ export function ProjectsSidebar({
                   <span className="text-fg text-small block truncate leading-[18px] font-medium">
                     {user.name}
                   </span>
-                  <span className="text-fg-subtle text-tiny block truncate leading-4">
+                  <span className="text-fg-muted text-caption block truncate leading-4">
                     {currentOrg.name ?? 'Organization'}
                     {orgRole ? ` · ${orgRole}` : ''}
                   </span>
                 </span>
                 <MoreHorizontalIcon
                   aria-hidden="true"
-                  className="text-fg-subtle size-4 shrink-0"
+                  className="text-fg-muted size-4 shrink-0"
                 />
               </>
             ) : null}
@@ -392,7 +392,7 @@ export function ProjectsSidebar({
               <>
                 <div
                   aria-hidden="true"
-                  className="text-fg-muted text-tiny px-2.5 pt-1 pb-1 font-medium"
+                  className="text-fg-muted text-caption px-2.5 pt-1 pb-1 font-medium"
                 >
                   Organization
                 </div>
@@ -407,14 +407,14 @@ export function ProjectsSidebar({
                         aria-hidden="true"
                         className={cn(
                           'size-1.5 shrink-0 rounded-full',
-                          current ? 'bg-good' : 'bg-fg-subtle'
+                          current ? 'bg-good' : 'bg-fg-muted'
                         )}
                       />
                       <span className="min-w-0 flex-1 truncate">
                         {org.name ?? 'Organization'}
                       </span>
                       {current ? (
-                        <span className="text-fg-muted text-tiny">Current</span>
+                        <span className="text-fg-muted text-caption">Current</span>
                       ) : null}
                     </ProjectsMenuItem>
                   )

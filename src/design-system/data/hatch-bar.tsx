@@ -5,18 +5,18 @@ import type { StatusTone } from './status-dot.js'
 import type { ToneName } from '../primitives/tone.js'
 
 const TONE_HATCH: Record<ToneName, string> = {
-  positive: 'var(--projects-positive)',
-  negative: 'var(--projects-negative)',
-  info: 'var(--projects-info)',
-  warning: 'var(--projects-warning)',
-  neutral: 'var(--projects-hatch-neutral)',
-  blue: 'var(--projects-blue)',
-  violet: 'var(--projects-violet)',
-  pink: 'var(--projects-pink)',
-  green: 'var(--projects-green)',
-  amber: 'var(--projects-amber)',
-  teal: 'var(--projects-teal)',
-  slate: 'var(--projects-slate)',
+  positive: 'var(--console-positive)',
+  negative: 'var(--console-negative)',
+  info: 'var(--console-info)',
+  warning: 'var(--console-warning)',
+  neutral: 'var(--console-hatch-neutral)',
+  blue: 'var(--console-blue)',
+  violet: 'var(--console-violet)',
+  pink: 'var(--console-pink)',
+  green: 'var(--console-green)',
+  amber: 'var(--console-amber)',
+  teal: 'var(--console-teal)',
+  slate: 'var(--console-slate)',
 }
 
 function percent(value: number, max: number): number {
@@ -61,7 +61,7 @@ export function HatchBar({
         style={
           {
             width: `${width}%`,
-            '--projects-hatch-c': TONE_HATCH[tone],
+            '--console-hatch-c': TONE_HATCH[tone],
           } as CSSProperties
         }
       />
@@ -123,7 +123,7 @@ export function VerificationBar({
               {
                 left: `${left}%`,
                 width: `${width}%`,
-                '--projects-hatch-c': TONE_HATCH[segment.tone],
+                '--console-hatch-c': TONE_HATCH[segment.tone],
               } as CSSProperties
             }
           />

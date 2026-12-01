@@ -22,7 +22,7 @@ import {
 } from '@/components/ui/icons'
 
 const touchBtn =
-  'focus-visible:outline-info border-line bg-surface text-fg hover:border-line-strong inline-flex min-h-[44px] min-w-[44px] cursor-pointer items-center justify-center rounded-md border px-3 text-xs font-medium focus-visible:outline-2 focus-visible:outline-offset-2 disabled:cursor-not-allowed disabled:opacity-50'
+  'focus-visible:outline-info border-line bg-raised text-fg hover:border-line-strong inline-flex min-h-[44px] min-w-[44px] cursor-pointer items-center justify-center rounded-md border px-3 text-xs font-medium focus-visible:outline-2 focus-visible:outline-offset-2 disabled:cursor-not-allowed disabled:opacity-50'
 
 export function GitHubIntegrationsManager({
   overview,
@@ -188,7 +188,7 @@ export function GitHubIntegrationsManager({
       {message ? (
         <div
           role="status"
-          className="border-line bg-surface text-fg rounded-md border p-3 text-xs font-medium"
+          className="border-line bg-raised text-fg rounded-md border p-3 text-xs font-medium"
         >
           {message}
         </div>
@@ -218,12 +218,12 @@ export function GitHubIntegrationsManager({
                   {connection.state.replace('_', ' ')}
                 </span>
                 {connection.accountLogin ? (
-                  <span className="text-fg-muted text-tiny">
+                  <span className="text-fg-muted text-caption">
                     ({connection.accountLogin})
                   </span>
                 ) : null}
               </div>
-              <span className="text-fg-muted text-tiny">
+              <span className="text-fg-muted text-caption">
                 App Installation: {connection.installationId ?? 'None'}
               </span>
             </div>
@@ -253,7 +253,7 @@ export function GitHubIntegrationsManager({
 
             {/* Missing permissions / events */}
             {connection.missingPermissions.length > 0 ? (
-              <div className="text-danger text-tiny flex flex-col gap-1">
+              <div className="text-danger text-caption flex flex-col gap-1">
                 <span className="font-medium">Missing GitHub App permissions:</span>
                 <ul className="list-disc pl-4">
                   {connection.missingPermissions.map((p) => (
@@ -272,7 +272,7 @@ export function GitHubIntegrationsManager({
           title="Repositories"
           detail="Connected GitHub repositories, mappings, and access toggles."
         />
-        <div className="divide-line border-line bg-surface flex flex-col divide-y rounded-md border">
+        <div className="divide-line border-line bg-raised flex flex-col divide-y rounded-md border">
           {repositories.length ? (
             repositories.map((repo) => (
               <div
@@ -282,21 +282,21 @@ export function GitHubIntegrationsManager({
                 <div className="flex min-w-0 flex-col gap-1">
                   <div className="flex items-center gap-2">
                     <span className="text-fg font-medium">{repo.fullName}</span>
-                    <span className="bg-surface-muted text-fg-muted rounded px-1.5 py-0.5 text-tiny capitalize">
+                    <span className="bg-surface-muted text-fg-muted rounded px-1.5 py-0.5 text-caption capitalize">
                       {repo.access}
                     </span>
                     {repo.isPrivate ? (
-                      <span className="bg-surface-muted text-fg-muted rounded px-1.5 py-0.5 text-tiny">
+                      <span className="bg-surface-muted text-fg-muted rounded px-1.5 py-0.5 text-caption">
                         Private
                       </span>
                     ) : null}
                     {repo.isArchived ? (
-                      <span className="bg-warning/15 text-warning rounded px-1.5 py-0.5 text-tiny">
+                      <span className="bg-warning/15 text-warning rounded px-1.5 py-0.5 text-caption">
                         Archived
                       </span>
                     ) : null}
                   </div>
-                  <div className="text-fg-muted text-tiny flex flex-wrap items-center gap-3">
+                  <div className="text-fg-muted text-caption flex flex-wrap items-center gap-3">
                     <span>Default branch: {repo.defaultBranch ?? 'none'}</span>
                     {repo.projects.length ? (
                       <span>
@@ -346,7 +346,7 @@ export function GitHubIntegrationsManager({
                 className="border-line bg-surface-muted/20 grid gap-3 rounded-md border p-3 sm:grid-cols-4 items-end"
               >
                 <div>
-                  <label htmlFor="user-id" className="text-fg-muted text-tiny block mb-1">
+                  <label htmlFor="user-id" className="text-fg-muted text-caption block mb-1">
                     876 User ID
                   </label>
                   <input
@@ -356,11 +356,11 @@ export function GitHubIntegrationsManager({
                     value={newUserId}
                     onChange={(e) => setNewUserId(e.target.value)}
                     required
-                    className="border-line bg-surface text-fg min-h-[44px] w-full rounded border px-2 text-xs"
+                    className="border-line bg-raised text-fg min-h-[44px] w-full rounded border px-2 text-xs"
                   />
                 </div>
                 <div>
-                  <label htmlFor="gh-user-id" className="text-fg-muted text-tiny block mb-1">
+                  <label htmlFor="gh-user-id" className="text-fg-muted text-caption block mb-1">
                     GitHub User ID (numeric)
                   </label>
                   <input
@@ -371,11 +371,11 @@ export function GitHubIntegrationsManager({
                     onChange={(e) => setNewGithubUserId(e.target.value)}
                     required
                     pattern="^[1-9][0-9]{0,18}$"
-                    className="border-line bg-surface text-fg min-h-[44px] w-full rounded border px-2 text-xs"
+                    className="border-line bg-raised text-fg min-h-[44px] w-full rounded border px-2 text-xs"
                   />
                 </div>
                 <div>
-                  <label htmlFor="gh-login" className="text-fg-muted text-tiny block mb-1">
+                  <label htmlFor="gh-login" className="text-fg-muted text-caption block mb-1">
                     GitHub Login
                   </label>
                   <input
@@ -385,7 +385,7 @@ export function GitHubIntegrationsManager({
                     value={newGithubLogin}
                     onChange={(e) => setNewGithubLogin(e.target.value)}
                     required
-                    className="border-line bg-surface text-fg min-h-[44px] w-full rounded border px-2 text-xs"
+                    className="border-line bg-raised text-fg min-h-[44px] w-full rounded border px-2 text-xs"
                   />
                 </div>
                 <button
@@ -451,7 +451,7 @@ export function GitHubIntegrationsManager({
         <ProjectsCard>
           <div className="flex flex-col gap-4">
             {/* Precedence explanation */}
-            <div className="border-line bg-surface-muted/20 rounded-md border p-3 text-tiny">
+            <div className="border-line bg-surface-muted/20 rounded-md border p-3 text-caption">
               <span className="text-fg font-medium block mb-1">
                 Rule Precedence Order
               </span>
@@ -483,7 +483,7 @@ export function GitHubIntegrationsManager({
                             {rule.name}
                           </span>
                           <span
-                            className={`rounded px-1.5 py-0.5 text-tiny font-medium ${
+                            className={`rounded px-1.5 py-0.5 text-caption font-medium ${
                               rule.mode === 'active'
                                 ? 'bg-success/15 text-success'
                                 : 'bg-warning/15 text-warning'
@@ -491,11 +491,11 @@ export function GitHubIntegrationsManager({
                           >
                             {rule.mode.toUpperCase()}
                           </span>
-                          <span className="bg-surface-muted text-fg-muted rounded px-1.5 py-0.5 text-tiny">
+                          <span className="bg-surface-muted text-fg-muted rounded px-1.5 py-0.5 text-caption">
                             Priority: {rule.priority}
                           </span>
                         </div>
-                        <div className="text-fg-muted text-tiny flex flex-wrap items-center gap-2">
+                        <div className="text-fg-muted text-caption flex flex-wrap items-center gap-2">
                           <span>
                             Scope:{' '}
                             <strong className="text-fg font-medium">
@@ -552,7 +552,7 @@ export function GitHubIntegrationsManager({
                   ))}
                 </div>
               ) : (
-                <p className="text-fg-muted text-tiny">
+                <p className="text-fg-muted text-caption">
                   No development automation rules configured yet.
                 </p>
               )}
@@ -565,7 +565,7 @@ export function GitHubIntegrationsManager({
                   <p className="text-fg text-small font-medium">
                     Suggested Automation Defaults
                   </p>
-                  <p className="text-fg-muted text-tiny">
+                  <p className="text-fg-muted text-caption">
                     One-click add the plan&apos;s suggested defaults as a shadow-mode
                     set (never active initially).
                   </p>
@@ -588,14 +588,14 @@ export function GitHubIntegrationsManager({
               <span className="text-fg font-medium">Preview Event Against Rules</span>
               <div className="flex flex-wrap items-end gap-3">
                 <div className="flex-1 min-w-[200px]">
-                  <label htmlFor="preview-event" className="text-fg-muted text-tiny block mb-1">
+                  <label htmlFor="preview-event" className="text-fg-muted text-caption block mb-1">
                     Event Trigger
                   </label>
                   <select
                     id="preview-event"
                     value={previewEvent}
                     onChange={(e) => setPreviewEvent(e.target.value)}
-                    className="border-line bg-surface text-fg min-h-[44px] w-full rounded border px-2 text-xs"
+                    className="border-line bg-raised text-fg min-h-[44px] w-full rounded border px-2 text-xs"
                   >
                     <option value="development.pull-request.opened">
                       PR Opened
@@ -612,7 +612,7 @@ export function GitHubIntegrationsManager({
                   </select>
                 </div>
                 <div className="w-36">
-                  <label htmlFor="preview-branch" className="text-fg-muted text-tiny block mb-1">
+                  <label htmlFor="preview-branch" className="text-fg-muted text-caption block mb-1">
                     Target Branch
                   </label>
                   <input
@@ -620,7 +620,7 @@ export function GitHubIntegrationsManager({
                     type="text"
                     value={previewBranch}
                     onChange={(e) => setPreviewBranch(e.target.value)}
-                    className="border-line bg-surface text-fg min-h-[44px] w-full rounded border px-2 text-xs"
+                    className="border-line bg-raised text-fg min-h-[44px] w-full rounded border px-2 text-xs"
                   />
                 </div>
                 <button
@@ -636,7 +636,7 @@ export function GitHubIntegrationsManager({
               </div>
 
               {previewResult ? (
-                <div className="border-line bg-surface-muted/30 mt-2 flex flex-col gap-1.5 rounded border p-3 text-tiny">
+                <div className="border-line bg-surface-muted/30 mt-2 flex flex-col gap-1.5 rounded border p-3 text-caption">
                   <p className="text-fg font-medium">Evaluation Results:</p>
                   <div className="text-fg-muted">
                     <span className="text-fg font-medium">Active mode: </span>
@@ -684,12 +684,12 @@ export function GitHubIntegrationsManager({
                     >
                       <div>
                         <span className="text-fg font-medium">{r.ruleName}</span>
-                        <p className="text-fg-muted text-tiny">
+                        <p className="text-fg-muted text-caption">
                           Trigger: {r.trigger} · Reason: {r.reason}
                         </p>
                       </div>
                       <span
-                        className={`rounded px-1.5 py-0.5 text-tiny font-medium ${
+                        className={`rounded px-1.5 py-0.5 text-caption font-medium ${
                           r.wouldChange
                             ? 'bg-warning/15 text-warning'
                             : 'bg-surface-muted text-fg-muted'
@@ -701,7 +701,7 @@ export function GitHubIntegrationsManager({
                   ))}
                 </div>
               ) : (
-                <p className="text-fg-muted text-tiny">
+                <p className="text-fg-muted text-caption">
                   No recent shadow runs recorded.
                 </p>
               )}
@@ -725,7 +725,7 @@ export function GitHubIntegrationsManager({
                     {opt.projectName}
                   </span>
                   <span
-                    className={`rounded px-1.5 py-0.5 text-tiny font-medium ${
+                    className={`rounded px-1.5 py-0.5 text-caption font-medium ${
                       opt.configured
                         ? 'bg-success/15 text-success'
                         : 'bg-surface-muted text-fg-muted'
@@ -734,7 +734,7 @@ export function GitHubIntegrationsManager({
                     {opt.configured ? 'Configured' : 'Default'}
                   </span>
                 </div>
-                <dl className="text-fg-muted text-tiny grid grid-cols-2 gap-1.5 pt-1">
+                <dl className="text-fg-muted text-caption grid grid-cols-2 gap-1.5 pt-1">
                   <div>
                     <dt>Branch format:</dt>
                     <dd className="text-fg font-mono">{opt.branchFormat}</dd>
@@ -783,7 +783,7 @@ export function GitHubIntegrationsManager({
         <ProjectsCard>
           <div className="grid gap-3 sm:grid-cols-3 text-xs">
             <div>
-              <span className="text-fg-muted text-tiny block">Last Webhook</span>
+              <span className="text-fg-muted text-caption block">Last Webhook</span>
               <span className="text-fg font-medium">
                 {health.lastWebhookAt
                   ? new Date(health.lastWebhookAt * 1000).toLocaleString()
@@ -791,7 +791,7 @@ export function GitHubIntegrationsManager({
               </span>
             </div>
             <div>
-              <span className="text-fg-muted text-tiny block">Last Reconcile</span>
+              <span className="text-fg-muted text-caption block">Last Reconcile</span>
               <span className="text-fg font-medium">
                 {health.lastReconcileAt
                   ? new Date(health.lastReconcileAt * 1000).toLocaleString()
@@ -799,7 +799,7 @@ export function GitHubIntegrationsManager({
               </span>
             </div>
             <div>
-              <span className="text-fg-muted text-tiny block">Pending Webhooks</span>
+              <span className="text-fg-muted text-caption block">Pending Webhooks</span>
               <span className="text-fg font-medium">
                 {health.pendingWebhooks}
               </span>
@@ -808,10 +808,10 @@ export function GitHubIntegrationsManager({
 
           {health.recentFailures.length > 0 ? (
             <div className="mt-4 flex flex-col gap-2">
-              <span className="text-danger text-tiny font-medium">
+              <span className="text-danger text-caption font-medium">
                 Recent Webhook Failures:
               </span>
-              <ul className="text-fg-muted text-tiny list-disc pl-4 space-y-1">
+              <ul className="text-fg-muted text-caption list-disc pl-4 space-y-1">
                 {health.recentFailures.map((f, i) => (
                   <li key={i}>
                     Event: <code className="text-fg">{f.eventKind}</code> · {f.attempts} attempts · At:{' '}
@@ -821,7 +821,7 @@ export function GitHubIntegrationsManager({
               </ul>
             </div>
           ) : (
-            <div className="mt-3 flex items-center gap-2 text-tiny text-fg-muted">
+            <div className="mt-3 flex items-center gap-2 text-caption text-fg-muted">
               <CheckCircle aria-hidden="true" className="text-success size-4 shrink-0" />
               <span>No webhook failures recorded.</span>
             </div>

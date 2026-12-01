@@ -544,7 +544,7 @@ function CommentItem({
       {editing ? (
         <section
           aria-label="Edit comment"
-          className="border-line bg-surface-2/50 mt-3 space-y-3 rounded-[14px] border p-3"
+          className="border-line bg-filled/50 mt-3 space-y-3 rounded-[14px] border p-3"
         >
           {storedRichDoc(comment) === null ? (
             <div className="flex justify-end">

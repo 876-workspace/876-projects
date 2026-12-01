@@ -181,14 +181,14 @@ export function formatContactName(
 export function engagementStatusBadgeClass(status: string): string {
   switch (status) {
     case 'active':
-      return 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
+      return 'bg-good-soft text-good-fg '
     case 'proposed':
     case 'agreed':
     case 'delivered':
     case 'aftercare':
-      return 'bg-sky-500/15 text-sky-700 dark:text-sky-300'
+      return 'bg-data-soft text-data-fg '
     case 'on_hold':
-      return 'bg-amber-500/15 text-amber-700 dark:text-amber-300'
+      return 'bg-warn-soft text-warn-fg '
     case 'cancelled':
       return 'bg-destructive/15 text-destructive'
     default:
@@ -486,14 +486,14 @@ export function formatApprovalMethod(method: string): string {
 export function requestDispositionBadgeClass(disposition: string): string {
   switch (disposition) {
     case 'pending':
-      return 'bg-amber-500/15 text-amber-700 dark:text-amber-300'
+      return 'bg-warn-soft text-warn-fg '
     case 'in_scope':
     case 'warranty':
     case 'covered_by_agreement':
-      return 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
+      return 'bg-good-soft text-good-fg '
     case 'change_order':
     case 'new_engagement':
-      return 'bg-sky-500/15 text-sky-700 dark:text-sky-300'
+      return 'bg-data-soft text-data-fg '
     case 'rejected':
       return 'bg-destructive/15 text-destructive'
     default:
@@ -506,11 +506,11 @@ export function changeOrderStatusBadgeClass(status: string): string {
     case 'approved':
     case 'scheduled':
     case 'implemented':
-      return 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
+      return 'bg-good-soft text-good-fg '
     case 'assessed':
     case 'internal_review':
     case 'sent':
-      return 'bg-sky-500/15 text-sky-700 dark:text-sky-300'
+      return 'bg-data-soft text-data-fg '
     case 'declined':
     case 'expired':
       return 'bg-destructive/15 text-destructive'
@@ -522,13 +522,13 @@ export function changeOrderStatusBadgeClass(status: string): string {
 export function approvalDecisionBadgeClass(decision: string): string {
   switch (decision) {
     case 'approved':
-      return 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
+      return 'bg-good-soft text-good-fg '
     case 'conditional':
-      return 'bg-amber-500/15 text-amber-700 dark:text-amber-300'
+      return 'bg-warn-soft text-warn-fg '
     case 'rejected':
       return 'bg-destructive/15 text-destructive'
     case 'pending':
-      return 'bg-sky-500/15 text-sky-700 dark:text-sky-300'
+      return 'bg-data-soft text-data-fg '
     default:
       return 'bg-muted text-muted-foreground'
   }
@@ -667,9 +667,9 @@ export function formatHandoverItemStatus(status: string): string {
 export function handoverItemStatusBadgeClass(status: string): string {
   switch (status) {
     case 'completed':
-      return 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
+      return 'bg-good-soft text-good-fg '
     case 'pending':
-      return 'bg-amber-500/15 text-amber-700 dark:text-amber-300'
+      return 'bg-warn-soft text-warn-fg '
     case 'not_applicable':
       return 'bg-muted text-muted-foreground'
     default:
@@ -715,7 +715,7 @@ export function formatWarrantyStatus(status: WarrantyStatus): string {
 export function warrantyStatusBadgeClass(status: WarrantyStatus): string {
   switch (status) {
     case 'active':
-      return 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
+      return 'bg-good-soft text-good-fg '
     case 'expired':
       return 'bg-destructive/15 text-destructive'
     case 'not_set':

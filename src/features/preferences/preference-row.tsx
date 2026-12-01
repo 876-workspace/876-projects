@@ -122,7 +122,7 @@ export function PreferenceRow({
             <span id={labelId} className="text-small text-fg font-medium">
               {definition.label}
             </span>
-            <span className="text-tiny text-fg-muted font-normal">
+            <span className="text-caption text-fg-muted font-normal">
               {srcText}
             </span>
           </div>

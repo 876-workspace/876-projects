@@ -219,8 +219,8 @@ export function ProjectWorkTabs({
                 aria-current={isActive ? 'page' : undefined}
                 className={`inline-flex min-h-[44px] items-center rounded-sm px-3.5 py-2 text-sm font-medium transition-colors ${
                   isActive
-                    ? 'bg-surface text-fg border-info border-b-2 font-semibold shadow-xs'
-                    : 'text-fg-muted hover:text-fg hover:bg-surface-2'
+                    ? 'bg-raised text-fg border-info border-b-2 font-semibold shadow-xs'
+                    : 'text-fg-muted hover:text-fg hover:bg-filled'
                 }`}
               >
                 {tab.label}
@@ -268,8 +268,8 @@ export function ProjectWorkTabs({
                 key={view.id}
                 className={`inline-flex min-h-[44px] items-center gap-1 rounded-sm px-3 py-1 text-sm font-medium transition-colors ${
                   isActive
-                    ? 'bg-surface text-fg border-info border-b-2 font-semibold shadow-xs'
-                    : 'text-fg-muted hover:text-fg hover:bg-surface-2'
+                    ? 'bg-raised text-fg border-info border-b-2 font-semibold shadow-xs'
+                    : 'text-fg-muted hover:text-fg hover:bg-filled'
                 }`}
               >
                 <Link
@@ -363,7 +363,7 @@ export function ProjectWorkTabs({
       {isCreating && (
         <form
           onSubmit={handleCreate}
-          className="border-line bg-surface flex flex-wrap items-center gap-3 rounded-md border p-3"
+          className="border-line bg-raised flex flex-wrap items-center gap-3 rounded-md border p-3"
         >
           <div className="flex flex-col gap-1">
             <label htmlFor="view-name" className="text-caption text-fg-muted">
@@ -388,7 +388,7 @@ export function ProjectWorkTabs({
               onChange={(e) =>
                 setNewViewVisibility(e.target.value as 'personal' | 'shared')
               }
-              className="border-line bg-surface text-fg h-9 rounded-sm border px-2 text-sm"
+              className="border-line bg-raised text-fg h-9 rounded-sm border px-2 text-sm"
             >
               <option value="personal">Personal (only me)</option>
               <option value="shared">Shared (entire team)</option>
@@ -435,11 +435,11 @@ export function ProjectWorkTabs({
                 className={`focus-visible:outline-info inline-flex min-h-[44px] items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-medium transition-colors focus-visible:outline-2 ${
                   isSelected
                     ? 'border-info bg-info/10 text-fg font-semibold'
-                    : 'border-line bg-surface text-fg-muted hover:border-line-hover hover:text-fg'
+                    : 'border-line bg-raised text-fg-muted hover:border-line-hover hover:text-fg'
                 }`}
               >
                 <span>{team.name}</span>
-                <span className="text-fg-subtle text-[10px]">({team.key})</span>
+                <span className="text-fg-muted text-[10px]">({team.key})</span>
                 {isSelected && (
                   <span className="text-info ml-1 font-bold">×</span>
                 )}

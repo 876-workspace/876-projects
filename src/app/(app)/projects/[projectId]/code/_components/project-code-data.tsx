@@ -49,7 +49,7 @@ export async function ProjectCodeData({
                       {repo.fullName ?? repo.name}
                     </span>
                     <span
-                      className={`text-tiny rounded px-1.5 py-0.5 font-medium tracking-wide uppercase ${
+                      className={`text-caption rounded px-1.5 py-0.5 font-medium tracking-wide uppercase ${
                         repo.access === 'active'
                           ? 'bg-success/15 text-success'
                           : 'bg-surface-muted text-fg-muted'
@@ -58,7 +58,7 @@ export async function ProjectCodeData({
                       {repo.access}
                     </span>
                   </div>
-                  <div className="text-fg-muted text-tiny flex items-center gap-3">
+                  <div className="text-fg-muted text-caption flex items-center gap-3">
                     {repo.defaultBranch ? (
                       <span>Branch: {repo.defaultBranch}</span>
                     ) : null}
@@ -91,7 +91,7 @@ export async function ProjectCodeData({
             {data.failingChecks.map((fc) => (
               <div
                 key={fc.pullRequestId}
-                className="border-line bg-surface flex min-h-[44px] flex-wrap items-center justify-between gap-3 rounded-md border p-3"
+                className="border-line bg-raised flex min-h-[44px] flex-wrap items-center justify-between gap-3 rounded-md border p-3"
               >
                 <div className="flex min-w-0 items-center gap-2">
                   <AlertCircle
@@ -103,7 +103,7 @@ export async function ProjectCodeData({
                       {fc.repositoryName}#{fc.number}:{' '}
                       {fc.title ?? 'Untitled PR'}
                     </p>
-                    <p className="text-fg-muted text-tiny">
+                    <p className="text-fg-muted text-caption">
                       {fc.checksFailed} of {fc.checksTotal} checks failed
                       {fc.headSha ? ` on commit ${fc.headSha.slice(0, 7)}` : ''}
                     </p>
@@ -152,7 +152,7 @@ export async function ProjectCodeData({
           detail="Recently merged pull requests for project work."
         />
         {data.recentMerges.length ? (
-          <div className="divide-line border-line bg-surface flex flex-col divide-y rounded-md border">
+          <div className="divide-line border-line bg-raised flex flex-col divide-y rounded-md border">
             {data.recentMerges.map((pr) => (
               <div
                 key={pr.id}
@@ -178,7 +178,7 @@ export async function ProjectCodeData({
                         className="text-fg-muted ml-1 size-3.5 shrink-0"
                       />
                     </a>
-                    <p className="text-fg-muted text-tiny">
+                    <p className="text-fg-muted text-caption">
                       Merged{' '}
                       {pr.mergedAt
                         ? new Date(pr.mergedAt * 1000).toLocaleDateString()
@@ -187,7 +187,7 @@ export async function ProjectCodeData({
                     </p>
                   </div>
                 </div>
-                <span className="bg-info/10 text-info text-tiny rounded px-1.5 py-0.5 font-medium">
+                <span className="bg-info/10 text-info text-caption rounded px-1.5 py-0.5 font-medium">
                   Merged
                 </span>
               </div>
@@ -209,7 +209,7 @@ export async function ProjectCodeData({
           detail="Workflow rules managing development transitions for this project."
         />
         {data.automationScope.length ? (
-          <div className="divide-line border-line bg-surface flex flex-col divide-y rounded-md border">
+          <div className="divide-line border-line bg-raised flex flex-col divide-y rounded-md border">
             {data.automationScope.map((rule) => (
               <div
                 key={rule.id}
@@ -217,7 +217,7 @@ export async function ProjectCodeData({
               >
                 <div className="min-w-0">
                   <p className="text-fg truncate font-medium">{rule.name}</p>
-                  <p className="text-fg-muted text-tiny">
+                  <p className="text-fg-muted text-caption">
                     Trigger: <code className="text-fg">{rule.trigger}</code> ·
                     Scope:{' '}
                     {rule.scope === 'project'
@@ -226,7 +226,7 @@ export async function ProjectCodeData({
                   </p>
                 </div>
                 <span
-                  className={`text-tiny rounded px-1.5 py-0.5 font-medium ${
+                  className={`text-caption rounded px-1.5 py-0.5 font-medium ${
                     rule.mode === 'active'
                       ? 'bg-success/15 text-success'
                       : 'bg-warning/15 text-warning'

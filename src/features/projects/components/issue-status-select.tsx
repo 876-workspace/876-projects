@@ -126,7 +126,7 @@ export function IssueStatusSelect({
       ? 'bg-good'
       : selectedCategory === 'started' || selectedCategory === 'in-progress'
         ? 'bg-info'
-        : 'bg-fg-subtle'
+        : 'bg-fg-muted'
 
   return (
     <div
@@ -169,7 +169,7 @@ export function IssueStatusSelect({
           <div className="flex flex-col gap-2">
             <div
               role="alert"
-              className="border-bad/30 bg-surface shadow-pop rounded-[14px] border p-3"
+              className="border-bad/30 bg-raised shadow-pop rounded-[14px] border p-3"
             >
               <p className="text-fg text-small font-medium">
                 {error.code === 'projects/transition-not-allowed'
@@ -179,7 +179,7 @@ export function IssueStatusSelect({
               <p className="text-fg-muted mt-0.5 text-xs">{error.message}</p>
             </div>
             {needsComment ? (
-              <div className="bg-surface shadow-pop border-line flex flex-col gap-2 rounded-[14px] border p-3">
+              <div className="bg-raised shadow-pop border-line flex flex-col gap-2 rounded-[14px] border p-3">
                 <ProjectsFieldLabel htmlFor={`issue-status-comment-${id}`}>
                   Comment (required by this transition)
                 </ProjectsFieldLabel>
@@ -219,7 +219,7 @@ export function IssueStatusSelect({
         {pending ? (
           <span
             role="status"
-            className="bg-surface text-fg-muted border-line shadow-pop text-caption inline-block rounded-lg border px-2 py-1"
+            className="bg-raised text-fg-muted border-line shadow-pop text-caption inline-block rounded-lg border px-2 py-1"
           >
             Updating…
           </span>

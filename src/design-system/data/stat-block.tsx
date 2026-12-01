@@ -25,7 +25,7 @@ export function StatBlock({
 }) {
   const body = (
     <>
-      <span className="text-fg-subtle text-caption block truncate">
+      <span className="text-fg-muted text-caption block truncate">
         {label}
       </span>
       <span
@@ -34,7 +34,7 @@ export function StatBlock({
           size === 'lg'
             ? 'text-stat leading-none'
             : 'text-heading leading-snug',
-          muted ? 'text-fg-subtle' : 'text-fg'
+          muted ? 'text-fg-muted' : 'text-fg'
         )}
       >
         {value}

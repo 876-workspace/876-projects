@@ -118,7 +118,7 @@ export function BriefRevisionDiff({
                 onChange={(event) =>
                   setFromRevision(Number(event.target.value))
                 }
-                className="border-line bg-surface text-fg rounded-control border px-2 py-1 text-xs"
+                className="border-line bg-raised text-fg rounded-control border px-2 py-1 text-xs"
               >
                 {orderedAsc.map((rev) => (
                   <option key={rev.id} value={rev.revision}>
@@ -133,7 +133,7 @@ export function BriefRevisionDiff({
                 aria-label="To revision"
                 value={toRecord?.revision ?? defaultTo}
                 onChange={(event) => setToRevision(Number(event.target.value))}
-                className="border-line bg-surface text-fg rounded-control border px-2 py-1 text-xs"
+                className="border-line bg-raised text-fg rounded-control border px-2 py-1 text-xs"
               >
                 {orderedAsc.map((rev) => (
                   <option key={rev.id} value={rev.revision}>

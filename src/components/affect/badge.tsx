@@ -153,19 +153,19 @@ const STROKE = 2
 const css = /* css */ `
 /* Colors as variables – override them on .ui-bdg (see Theming in the docs) */
 .ui-bdg {
-  --ui-bdg-neutral-bg: var(--projects-slate-soft);
-  --ui-bdg-neutral-fg: var(--projects-slate-fg);
-  --ui-bdg-neutral-dot: var(--projects-slate);
-  --ui-bdg-info-bg: var(--projects-blue-soft);
-  --ui-bdg-info-fg: var(--projects-blue-fg);
-  --ui-bdg-success-bg: var(--projects-green-soft);
-  --ui-bdg-success-fg: var(--projects-green-fg);
-  --ui-bdg-warning-bg: var(--projects-amber-soft);
-  --ui-bdg-warning-fg: var(--projects-amber-fg);
-  --ui-bdg-danger-bg: var(--projects-pink-soft);
-  --ui-bdg-danger-fg: var(--projects-pink-fg);
-  --ui-bdg-purple-bg: var(--projects-violet-soft);
-  --ui-bdg-purple-fg: var(--projects-violet-fg);
+  --ui-bdg-neutral-bg: var(--console-slate-soft);
+  --ui-bdg-neutral-fg: var(--console-slate-fg);
+  --ui-bdg-neutral-dot: var(--console-slate);
+  --ui-bdg-info-bg: var(--console-blue-soft);
+  --ui-bdg-info-fg: var(--console-blue-fg);
+  --ui-bdg-success-bg: var(--console-green-soft);
+  --ui-bdg-success-fg: var(--console-green-fg);
+  --ui-bdg-warning-bg: var(--console-amber-soft);
+  --ui-bdg-warning-fg: var(--console-amber-fg);
+  --ui-bdg-danger-bg: var(--console-pink-soft);
+  --ui-bdg-danger-fg: var(--console-pink-fg);
+  --ui-bdg-purple-bg: var(--console-violet-soft);
+  --ui-bdg-purple-fg: var(--console-violet-fg);
 
   --bg: var(--ui-bdg-neutral-bg);
   --fg: var(--ui-bdg-neutral-fg);

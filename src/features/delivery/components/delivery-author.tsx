@@ -17,7 +17,7 @@ function UserMark({
     <span className="inline-flex items-center gap-2">
       <span
         aria-hidden="true"
-        className="bg-surface-2 text-fg-muted inline-flex size-5 items-center justify-center rounded-full text-[9px] font-semibold"
+        className="bg-filled text-fg-muted inline-flex size-5 items-center justify-center rounded-full text-[9px] font-semibold"
       >
         {name.slice(0, 2)}
       </span>

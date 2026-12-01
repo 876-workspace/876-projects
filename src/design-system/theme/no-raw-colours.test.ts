@@ -3,9 +3,9 @@ import { join, relative, resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
 
 /**
- * Guard for D06: Projects colours come from the 876 apps theme tokens only.
- * Fails on raw Tailwind palette colours, `dark:` colour overrides, hex colours
- * in a className or style, the retired 876 page classes, and any orange class.
+ * Guard for D06: Projects colours come from the apps theme tokens only. Fails
+ * on raw Tailwind palette colours, `dark:` colour overrides, hex colours in a
+ * className or style, the retired 876 page classes and any orange class.
  */
 
 const SRC = resolve(process.cwd(), 'src')

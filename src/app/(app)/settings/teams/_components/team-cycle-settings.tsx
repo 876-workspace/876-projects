@@ -173,7 +173,7 @@ export function TeamCycleSettings({
               <label className="text-caption flex flex-col gap-1">
                 Timezone (IANA name)
                 <input
-                  className="border-line bg-surface text-small rounded-md border px-2 py-1.5"
+                  className="border-line bg-raised text-small rounded-md border px-2 py-1.5"
                   value={value.timezone}
                   disabled={fieldsLocked}
                   onChange={(event) => patch({ timezone: event.target.value })}

@@ -1,0 +1,334 @@
+/* Data tables, record cells, list surface and phone list rows.
+   Projects-only rules for the components that still use the projects-* classes.
+   Console tokens only. Replaced when Phases 2 and 3 swap in Console components. */
+
+@layer components {
+  .projects-table {
+    width: 100%;
+    border-collapse: separate;
+    border-spacing: 0;
+    font-size: var(--console-text-body);
+    font-variant-numeric: tabular-nums;
+    line-height: 1.4;
+  }
+
+  .projects-table thead th {
+    height: var(--console-table-head);
+    padding: 0 var(--console-table-cell-x);
+    color: var(--console-fg-muted);
+    font-size: var(--console-text-small);
+    line-height: 1.35;
+    font-weight: 400;
+    text-align: left;
+    white-space: nowrap;
+  }
+
+  .projects-table thead th,
+  .projects-table tbody td {
+    background-image: linear-gradient(
+      var(--console-divider),
+      var(--console-divider)
+    );
+    background-repeat: no-repeat;
+    background-position: left bottom;
+    background-size: 100% 1px;
+  }
+
+  .projects-table tr > :first-child {
+    background-position: right bottom;
+    background-size: calc(100% - var(--console-table-cell-x)) 1px;
+  }
+
+  .projects-table tr > :last-child {
+    background-size: calc(100% - var(--console-table-cell-x)) 1px;
+  }
+
+  .projects-table tbody td {
+    height: var(--console-table-row);
+    padding: 8px var(--console-table-cell-x);
+    color: var(--console-fg);
+    vertical-align: middle;
+    background-clip: padding-box;
+    transition: background-color 120ms ease;
+  }
+
+  .projects-table[data-density='compact'] tbody td {
+    height: var(--console-table-row-compact);
+    padding-block: 5px;
+  }
+
+  .projects-table tbody tr:last-child td {
+    background-image: none;
+  }
+
+  .projects-table tbody tr[data-record-row] {
+    cursor: pointer;
+  }
+
+  .projects-table tbody tr[data-record-row]:hover td,
+  .projects-table tbody tr[data-selected='true'] td,
+  .projects-table tbody tr[aria-selected='true'] td {
+    background-color: var(--console-raised);
+    background-image: none;
+  }
+  .projects-table tbody tr:has(+ tr[data-record-row]:hover) td,
+  .projects-table tbody tr:has(+ tr[data-selected='true']) td {
+    background-image: none;
+  }
+
+  .projects-table tbody tr[data-record-row]:hover td:first-child,
+  .projects-table tbody tr[data-selected='true'] td:first-child,
+  .projects-table tbody tr[aria-selected='true'] td:first-child {
+    border-start-start-radius: var(--console-radius-row);
+    border-end-start-radius: var(--console-radius-row);
+  }
+
+  .projects-table tbody tr[data-record-row]:hover td:last-child,
+  .projects-table tbody tr[data-selected='true'] td:last-child,
+  .projects-table tbody tr[aria-selected='true'] td:last-child {
+    border-start-end-radius: var(--console-radius-row);
+    border-end-end-radius: var(--console-radius-row);
+  }
+
+  .projects-table tbody tr[data-record-row]:hover,
+  .projects-table tbody tr[data-selected='true'] {
+    filter: drop-shadow(0 4px 10px rgb(0 0 0 / 0.05));
+  }
+
+  .projects-table tr[data-record-row]:focus-visible {
+    outline: 2px solid var(--console-accent);
+    outline-offset: -2px;
+  }
+  .projects-cell-title {
+    display: block;
+    min-width: 0;
+    overflow: hidden;
+    color: var(--console-fg);
+    font-size: var(--console-text-body);
+    font-weight: 500;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .projects-cell-meta {
+    display: block;
+    min-width: 0;
+    margin-top: 1px;
+    overflow: hidden;
+    color: var(--console-fg-muted);
+    font-size: var(--console-text-small);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .projects-table .projects-numeric {
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+
+  .projects-table th.projects-numeric,
+  .projects-table td.projects-numeric {
+    text-align: right;
+  }
+}
+
+.projects-table tbody td:first-child a {
+  color: var(--console-fg);
+  font-weight: 500;
+  text-decoration: none;
+}
+
+.projects-table tbody td:first-child a:hover {
+  color: var(--console-fg);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+@media (max-width: 39.99rem) {
+  .projects-table-card-content:has(> .projects-table:not([data-phone='table'])),
+  div:has(> .projects-table:not([data-phone='table'])) {
+    margin-inline: 0;
+    overflow-x: visible;
+  }
+
+  .projects-table:not([data-phone='table']),
+  .projects-table:not([data-phone='table']) tbody,
+  .projects-table:not([data-phone='table']) tfoot {
+    display: block;
+  }
+
+  .projects-table:not([data-phone='table']) thead {
+    display: none;
+  }
+
+  .projects-table:not([data-phone='table']) tr {
+    position: relative;
+    display: block;
+    min-height: var(--console-list-row);
+    padding: 12px 14px;
+    color: var(--console-fg-muted);
+    font-size: var(--console-text-small);
+    line-height: 1.4;
+  }
+
+  .projects-table:not([data-phone='table']) tr + tr::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    right: 0;
+    left: 14px;
+    height: 1px;
+    background: var(--console-divider);
+  }
+
+  .projects-table:not([data-phone='table']) tbody td,
+  .projects-table:not([data-phone='table']) tfoot td {
+    display: inline;
+    width: auto;
+    min-width: 0;
+    max-width: none;
+    height: auto;
+    padding: 0;
+    background: none;
+    background-image: none;
+    border: 0;
+    white-space: normal;
+    text-align: left;
+    color: inherit;
+  }
+
+  .projects-table:not([data-phone='table']) tbody td:first-child,
+  .projects-table:not([data-phone='table']) tfoot td:first-child {
+    display: block;
+    margin-bottom: 3px;
+    color: var(--console-fg);
+    font-size: 15px;
+    font-weight: 500;
+  }
+
+  .projects-table:not([data-phone='table']) tbody td[colspan] {
+    display: block;
+    margin-bottom: 0;
+    font-size: var(--console-text-small);
+    font-weight: 400;
+  }
+
+  .projects-table:not([data-phone='table']) tbody td:empty {
+    display: none;
+  }
+
+  .projects-table:not([data-phone='table'])
+    tbody
+    td:not(:first-child, :empty)
+    ~ td:not(:empty)::before,
+  .projects-table:not([data-phone='table'])
+    tfoot
+    td:not(:first-child, :empty)
+    ~ td:not(:empty)::before {
+    content: '\00a0·\00a0';
+    color: var(--console-fg-faint);
+  }
+
+  .projects-table:not([data-phone='table']) tbody tr:hover td,
+  .projects-table:not([data-phone='table']) tbody tr[data-record-row]:hover {
+    background: none;
+    filter: none;
+  }
+}
+
+@layer components {
+  .projects-table-card {
+    min-width: 0;
+    border: 1px solid var(--console-border);
+    border-radius: var(--console-radius-card);
+    background: var(--console-card);
+    box-shadow: var(--console-shadow-card);
+  }
+
+  .projects-table-card-header {
+    display: flex;
+    min-width: 0;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 12px;
+    padding: var(--console-card-pad) var(--console-card-pad) 10px;
+  }
+
+  .projects-table-card-toolbar,
+  .projects-table-card-filters {
+    min-width: 0;
+    padding: 0 var(--console-card-pad) 12px;
+  }
+
+  .projects-table-card-header + .projects-table-card-content,
+  .projects-table-card-toolbar + .projects-table-card-content,
+  .projects-table-card-filters + .projects-table-card-content {
+    padding-top: 0;
+  }
+
+  .projects-table-card-content {
+    min-width: 0;
+    overflow-x: auto;
+    padding: 10px 12px 12px;
+  }
+
+  .projects-table-card-footer {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 4px var(--console-card-pad) 16px;
+    color: var(--console-fg-muted);
+    font-size: var(--console-text-micro);
+  }
+
+  .projects-table tr[data-last-viewed='true'] td {
+    animation: projects-returned-row 1800ms ease-out;
+  }
+
+  @keyframes projects-returned-row {
+    from {
+      background-color: var(--console-accent-soft);
+    }
+    to {
+      background-color: transparent;
+    }
+  }
+  .projects-list-rows {
+    display: flex;
+    min-width: 0;
+    flex-direction: column;
+  }
+
+  .projects-list-row {
+    display: flex;
+    min-width: 0;
+    align-items: center;
+    gap: 12px;
+    min-height: var(--console-list-row);
+    padding: 10px;
+    border-bottom: 1px solid var(--console-divider);
+    border-radius: 0;
+  }
+
+  .projects-list-row:last-child {
+    border-bottom-color: transparent;
+  }
+
+  .projects-list-row:is(a):active {
+    border-radius: var(--console-radius-row);
+    background: var(--console-raised);
+  }
+
+  @media (max-width: 39.99rem) {
+    .projects-table-card-content {
+      padding: 4px 0;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .projects-table tr[data-last-viewed='true'] td {
+      animation: none;
+    }
+  }
+}

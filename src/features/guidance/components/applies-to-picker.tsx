@@ -105,7 +105,7 @@ export function AppliesToPicker({
 
         <div className="flex max-h-80 flex-col gap-5 overflow-y-auto pr-1">
           <fieldset className="flex flex-col gap-2">
-            <legend className="text-caption text-fg-subtle font-medium">
+            <legend className="text-caption text-fg-muted font-medium">
               Projects
             </legend>
             {projects.length === 0 ? (
@@ -145,7 +145,7 @@ export function AppliesToPicker({
           </fieldset>
 
           <fieldset className="flex flex-col gap-2">
-            <legend className="text-caption text-fg-subtle font-medium">
+            <legend className="text-caption text-fg-muted font-medium">
               Repositories
             </legend>
             {repositories.length === 0 ? (

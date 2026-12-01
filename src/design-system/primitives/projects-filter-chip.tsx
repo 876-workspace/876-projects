@@ -20,7 +20,7 @@ export function ProjectsFilterChip({
       <Link
         href={removeHref}
         aria-label={removeLabel}
-        className="hover:text-frame/75 inline-flex size-5 items-center justify-center rounded-full outline-none focus-visible:ring-2 focus-visible:ring-(--projects-focus)"
+        className="hover:text-frame/75 inline-flex size-5 items-center justify-center rounded-full outline-none focus-visible:ring-2 focus-visible:ring-(--console-focus)"
       >
         <XMarkIcon className="size-3" aria-hidden="true" />
       </Link>

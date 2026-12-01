@@ -38,7 +38,7 @@ export function ProjectsBoardCard({
     visible ? visible.has(property) : false
   const href = `${issuesHref}/${encodeURIComponent(issue.identifier)}`
   return (
-    <div className="border-line bg-surface rounded-tile hover:border-line-strong min-w-0 border p-3 shadow-sm transition-colors">
+    <div className="border-line bg-raised rounded-row hover:border-line-strong min-w-0 border p-3 shadow-sm transition-colors">
       <div className="flex items-center gap-2">
         <IssueBoardSelection id={issue.id} identifier={issue.identifier} />
         {!visible || shows('identifier') ? (
@@ -182,13 +182,13 @@ export function ProjectsBoardColumn({
   return (
     <section
       aria-label={label}
-      className="bg-sunken rounded-tile w-72 shrink-0 snap-start p-2.5"
+      className="bg-track rounded-row w-72 shrink-0 snap-start p-2.5"
     >
       <div className="flex h-8 items-center gap-2 px-1.5">
         <h3 className="text-fg text-small min-w-0 flex-1 truncate font-medium">
           {label}
         </h3>
-        <span className="bg-surface text-fg-muted rounded-pill text-caption px-2 py-0.5 tabular-nums">
+        <span className="bg-raised text-fg-muted rounded-pill text-caption px-2 py-0.5 tabular-nums">
           {count}
         </span>
         {action}

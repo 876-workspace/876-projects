@@ -385,7 +385,7 @@ export function IssuesTable({
                             issue.assigneeUserId}
                         </span>
                       ) : (
-                        <span className="text-fg-subtle">—</span>
+                        <span className="text-fg-muted">—</span>
                       )}
                     </td>
                   ) : null}
@@ -422,7 +422,7 @@ export function IssuesTable({
                           ))}
                         </span>
                       ) : (
-                        <span className="text-fg-subtle">—</span>
+                        <span className="text-fg-muted">—</span>
                       )}
                     </td>
                   ) : null}
@@ -539,7 +539,7 @@ export function IssuesTable({
                   {!actions ? (
                     <ChevronRight
                       aria-hidden="true"
-                      className="text-fg-subtle size-4 shrink-0"
+                      className="text-fg-muted size-4 shrink-0"
                     />
                   ) : null}
                 </Link>

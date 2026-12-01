@@ -42,7 +42,7 @@ export function projectsButtonClass(
   size: ProjectsButtonSize = 'md'
 ): string {
   return cn(
-    'rounded-control inline-flex shrink-0 cursor-pointer items-center justify-center gap-1.5 font-medium whitespace-nowrap transition-[background-color,color,box-shadow,border-color] duration-120 outline-none select-none focus-visible:ring-2 focus-visible:ring-(--projects-focus) disabled:pointer-events-none disabled:opacity-50 aria-disabled:pointer-events-none aria-disabled:opacity-50 [&_svg]:size-4 [&_svg]:shrink-0',
+    'rounded-control inline-flex shrink-0 cursor-pointer items-center justify-center gap-1.5 font-medium whitespace-nowrap transition-[background-color,color,box-shadow,border-color] duration-120 outline-none select-none focus-visible:ring-2 focus-visible:ring-(--console-focus) disabled:pointer-events-none disabled:opacity-50 aria-disabled:pointer-events-none aria-disabled:opacity-50 [&_svg]:size-4 [&_svg]:shrink-0',
     VARIANT_CLASSES[variant],
     SIZE_CLASSES[size]
   )

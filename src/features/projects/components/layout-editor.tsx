@@ -614,7 +614,7 @@ export function ProjectsLayoutEditor({
             </div>
 
             <div className="flex flex-col gap-2">
-              <span className="text-fg-muted text-tiny font-medium tracking-wide uppercase">
+              <span className="text-fg-muted text-caption font-medium tracking-wide uppercase">
                 When
               </span>
               {rule.when.map((condition, index) => (
@@ -689,7 +689,7 @@ export function ProjectsLayoutEditor({
             </div>
 
             <div className="flex flex-col gap-2">
-              <span className="text-fg-muted text-tiny font-medium tracking-wide uppercase">
+              <span className="text-fg-muted text-caption font-medium tracking-wide uppercase">
                 Then
               </span>
               {rule.then.map((effect, index) => (

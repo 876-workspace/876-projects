@@ -76,7 +76,7 @@ function linkState(link: DevelopmentLink): string | null {
 }
 
 const touchBtn =
-  'focus-visible:outline-info border-line bg-surface text-fg hover:border-line-strong inline-flex min-h-[44px] min-w-[44px] cursor-pointer items-center justify-center rounded-md border px-3 text-xs font-medium focus-visible:outline-2 focus-visible:outline-offset-2 disabled:cursor-not-allowed disabled:opacity-50'
+  'focus-visible:outline-info border-line bg-raised text-fg hover:border-line-strong inline-flex min-h-[44px] min-w-[44px] cursor-pointer items-center justify-center rounded-md border px-3 text-xs font-medium focus-visible:outline-2 focus-visible:outline-offset-2 disabled:cursor-not-allowed disabled:opacity-50'
 
 export function IssueDevelopmentLinksPanel({
   links,
@@ -309,7 +309,7 @@ export function IssueDevelopmentLinksPanel({
         {actionMessage ? (
           <div
             role="status"
-            className="text-fg-muted border-line bg-surface rounded-md border p-2 text-tiny"
+            className="text-fg-muted border-line bg-raised rounded-md border p-2 text-caption"
           >
             {actionMessage}
           </div>
@@ -319,11 +319,11 @@ export function IssueDevelopmentLinksPanel({
         {showLinkForm ? (
           <form
             onSubmit={handleAddLink}
-            className="border-line bg-surface flex flex-col gap-2 rounded-md border p-2.5"
+            className="border-line bg-raised flex flex-col gap-2 rounded-md border p-2.5"
           >
-            <p className="text-fg text-tiny font-medium">Link development item</p>
+            <p className="text-fg text-caption font-medium">Link development item</p>
             <div className="flex flex-col gap-1.5">
-              <label htmlFor="dev-link-kind" className="text-fg-muted text-tiny">
+              <label htmlFor="dev-link-kind" className="text-fg-muted text-caption">
                 Kind
               </label>
               <select
@@ -334,7 +334,7 @@ export function IssueDevelopmentLinksPanel({
                     e.target.value as 'branch' | 'pull-request' | 'commit'
                   )
                 }
-                className="border-line bg-surface text-fg min-h-[44px] rounded border px-2 text-xs"
+                className="border-line bg-raised text-fg min-h-[44px] rounded border px-2 text-xs"
               >
                 <option value="pull-request">Pull request</option>
                 <option value="branch">Branch</option>
@@ -342,7 +342,7 @@ export function IssueDevelopmentLinksPanel({
               </select>
             </div>
             <div className="flex flex-col gap-1.5">
-              <label htmlFor="dev-link-url" className="text-fg-muted text-tiny">
+              <label htmlFor="dev-link-url" className="text-fg-muted text-caption">
                 URL
               </label>
               <input
@@ -352,7 +352,7 @@ export function IssueDevelopmentLinksPanel({
                 value={newLinkUrl}
                 onChange={(e) => setNewLinkUrl(e.target.value)}
                 required
-                className="border-line bg-surface text-fg min-h-[44px] rounded border px-2 text-xs"
+                className="border-line bg-raised text-fg min-h-[44px] rounded border px-2 text-xs"
               />
             </div>
             <div className="flex items-center gap-2 pt-1">
@@ -388,7 +388,7 @@ export function IssueDevelopmentLinksPanel({
         {/* Grouped links (Branches, PRs, Commits, Deployments) */}
         {visible.map((group) => (
           <div key={group.kind} className="space-y-1">
-            <p className="text-fg-muted text-tiny py-1 font-medium">
+            <p className="text-fg-muted text-caption py-1 font-medium">
               {group.title}
             </p>
             {group.links.map((link) => {
@@ -400,7 +400,7 @@ export function IssueDevelopmentLinksPanel({
               return (
                 <div
                   key={link.id}
-                  className="border-line bg-surface/50 flex min-h-[44px] min-w-0 flex-wrap items-center justify-between gap-2 rounded border px-2 py-1 text-xs"
+                  className="border-line bg-raised/50 flex min-h-[44px] min-w-0 flex-wrap items-center justify-between gap-2 rounded border px-2 py-1 text-xs"
                 >
                   <div className="flex min-w-0 flex-1 items-center gap-2">
                     <GitCommitVertical
@@ -427,7 +427,7 @@ export function IssueDevelopmentLinksPanel({
                       </a>
 
                       {/* Plain words tier and target branch */}
-                      <div className="text-fg-muted flex flex-wrap items-center gap-1.5 text-tiny">
+                      <div className="text-fg-muted flex flex-wrap items-center gap-1.5 text-caption">
                         {tier ? (
                           <span className="bg-surface-muted rounded px-1 py-0.5 font-medium">
                             {tier}

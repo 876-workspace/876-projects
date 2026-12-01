@@ -51,7 +51,7 @@ export function ProjectsNotificationList({
             className={
               notification.read
                 ? 'border-line border-b py-3'
-                : 'border-line bg-info-soft/40 -mx-2 border-b px-2 py-3'
+                : 'border-line bg-data-soft/40 -mx-2 border-b px-2 py-3'
             }
           >
             <div className="flex flex-wrap items-center justify-between gap-2">

@@ -34,7 +34,7 @@ export function IssueDetailsRail({
         overlayClassName="bg-black/40 supports-backdrop-filter:backdrop-blur-none"
         className="h-[78svh] max-h-[78svh] gap-0 overflow-hidden rounded-t-2xl p-0 pb-[env(safe-area-inset-bottom)] motion-reduce:transition-none min-[901px]:hidden"
       >
-        <div className="bg-surface/95 border-line sticky top-0 z-10 flex items-center justify-between border-b px-4 py-3">
+        <div className="bg-raised/95 border-line sticky top-0 z-10 flex items-center justify-between border-b px-4 py-3">
           <div className="flex items-center gap-3">
             <span
               aria-hidden="true"

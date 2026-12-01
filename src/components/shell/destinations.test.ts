@@ -50,13 +50,13 @@ describe('phone.css contract', () => {
   )
 
   it('applies the iOS system font stack and bold 30px titles on phone viewports', () => {
-    const desktopMediaIndex = tokensCss.indexOf('@media (min-width: 40rem)')
+    const desktopMediaIndex = tokensCss.indexOf('@media (min-width: 48rem)')
     expect(desktopMediaIndex).toBeGreaterThan(-1)
     expect(tokensCss.slice(0, desktopMediaIndex)).toContain(
       "-apple-system, BlinkMacSystemFont, 'SF Pro Text'"
     )
     expect(tokensCss.slice(desktopMediaIndex)).toMatch(
-      /--projects-font-sans:\s*var\(--font-geist-sans,\s*'Geist'\)/
+      /--console-font-sans:\s*var\(--font-inter\),\s*'Inter'/
     )
     expect(css).toContain('font-size: 30px;')
     expect(css).toContain('font-weight: 700;')
@@ -64,7 +64,7 @@ describe('phone.css contract', () => {
 
   it('starts phone pages under the safe-area status bar and reserves top bar clearance for back buttons', () => {
     expect(css).toContain('env(safe-area-inset-top, 0px)')
-    expect(css).toContain('--projects-phone-bar-clearance')
+    expect(css).toContain('--console-phone-bar-clearance')
     expect(css).toContain("[data-slot='context-back']")
     expect(css).toContain("[data-slot='page-back']")
   })
@@ -81,10 +81,10 @@ describe('phone.css contract', () => {
 
   it('reads Phase 1 apps-theme tokens with no hard-coded hex fallbacks', () => {
     expect(css).not.toMatch(/#[0-9a-fA-F]{3,8}\b/)
-    expect(css).toContain('var(--projects-on-tone)')
-    expect(css).toContain('var(--projects-accent)')
-    expect(css).toContain('var(--projects-accent-fg)')
-    expect(css).toContain('var(--projects-shadow-dock)')
+    expect(css).toContain('var(--console-on-tone)')
+    expect(css).toContain('var(--console-accent)')
+    expect(css).toContain('var(--console-dock-active-fg)')
+    expect(css).toContain('var(--console-shadow-dock)')
     for (const tone of [
       'blue',
       'violet',
@@ -94,7 +94,7 @@ describe('phone.css contract', () => {
       'teal',
       'slate',
     ]) {
-      expect(css).toContain(`var(--projects-${tone})`)
+      expect(css).toContain(`var(--console-${tone})`)
     }
   })
 })

@@ -61,7 +61,7 @@ function AssigneeValue({
     <span className="flex min-w-0 items-center justify-end gap-2">
       <span
         aria-hidden="true"
-        className="bg-surface-2 text-fg-muted inline-flex size-5 shrink-0 items-center justify-center rounded-full text-[9px] font-semibold"
+        className="bg-filled text-fg-muted inline-flex size-5 shrink-0 items-center justify-center rounded-full text-[9px] font-semibold"
       >
         {initials(name)}
       </span>
@@ -79,7 +79,7 @@ function LabelValues({ labels }: { labels: Issue['labels'] }) {
       {labels.map((label) => (
         <span
           key={label.id}
-          className="text-fg-muted text-tiny inline-flex items-center gap-1"
+          className="text-fg-muted text-caption inline-flex items-center gap-1"
         >
           <span
             aria-hidden="true"

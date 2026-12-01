@@ -76,7 +76,7 @@ export function ProjectTeamsManager({
                   <div className="flex items-center gap-2">
                     <select
                       aria-label={`Role for ${association.team.name}`}
-                      className="rounded-control border-line bg-surface text-fg border px-2 py-1 text-caption"
+                      className="rounded-control border-line bg-raised text-fg border px-2 py-1 text-caption"
                       value={association.role}
                       disabled={pending}
                       onChange={(event) => {
@@ -103,13 +103,13 @@ export function ProjectTeamsManager({
             if (await mutate(path, 'POST', { teamId, role })) setTeamId('')
           }}>
             <label className="text-fg text-caption flex min-w-56 flex-col gap-1.5 font-medium">Add a Team
-              <select className="rounded-control border-line bg-surface text-fg border px-3 py-2" value={teamId} onChange={(event) => setTeamId(event.target.value)} required>
+              <select className="rounded-control border-line bg-raised text-fg border px-3 py-2" value={teamId} onChange={(event) => setTeamId(event.target.value)} required>
                 <option value="">Choose a Team</option>
                 {available.map((team) => <option key={team.id} value={team.id}>{team.name} ({team.key})</option>)}
               </select>
             </label>
             <label className="text-fg text-caption flex min-w-40 flex-col gap-1.5 font-medium">Role
-              <select className="rounded-control border-line bg-surface text-fg border px-3 py-2" value={role} onChange={(event) => setRole(event.target.value as 'lead' | 'contributor')}>
+              <select className="rounded-control border-line bg-raised text-fg border px-3 py-2" value={role} onChange={(event) => setRole(event.target.value as 'lead' | 'contributor')}>
                 <option value="lead">Lead Team</option>
                 <option value="contributor" disabled={!associations.some((association) => association.role === 'lead')}>Contributor</option>
               </select>

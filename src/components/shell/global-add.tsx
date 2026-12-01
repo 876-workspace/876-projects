@@ -77,7 +77,7 @@ export function GlobalAdd({ actions }: { actions: CreateAction[] }) {
     <CreateMenuTrigger
       actions={actions}
       className={cn(
-        'bg-primary text-primary-fg focus-visible:outline-info inline-flex items-center justify-center focus-visible:outline-2 focus-visible:outline-offset-2',
+        'bg-primary text-action-fg focus-visible:outline-info inline-flex items-center justify-center focus-visible:outline-2 focus-visible:outline-offset-2',
         // A filled button reads heavier than the ghost icons beside it, so it
         // is set a step smaller to sit level with them optically.
         'h-7 w-7 rounded-lg shadow-sm'
@@ -115,7 +115,7 @@ export function FloatingGlobalAdd({
         type="button"
         aria-label={contextual.action.label}
         onClick={contextual.action.onPress}
-        className="bg-primary text-primary-fg fixed right-4 bottom-[var(--projects-mobile-fab-bottom)] z-40 flex size-14 items-center justify-center rounded-full shadow-lg sm:hidden"
+        className="bg-primary text-action-fg fixed right-4 bottom-[var(--projects-mobile-fab-bottom)] z-40 flex size-14 items-center justify-center rounded-full shadow-lg sm:hidden"
       >
         <PlusIcon aria-hidden="true" className="size-7" />
       </button>
@@ -128,7 +128,7 @@ export function FloatingGlobalAdd({
       actions={actions}
       touch
       className={cn(
-        'bg-primary text-primary-fg focus-visible:outline-info inline-flex items-center justify-center focus-visible:outline-2 focus-visible:outline-offset-2',
+        'bg-primary text-action-fg focus-visible:outline-info inline-flex items-center justify-center focus-visible:outline-2 focus-visible:outline-offset-2',
         'fixed right-4 bottom-[var(--projects-mobile-fab-bottom)] z-40',
         hidden && 'pointer-events-none invisible',
         'flex size-14 items-center justify-center rounded-full',

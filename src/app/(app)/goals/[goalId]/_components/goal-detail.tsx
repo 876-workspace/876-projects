@@ -192,14 +192,14 @@ export function GoalDetailView({
                         href={`/goals/${encodeURIComponent(goal.id)}?issue=${encodeURIComponent(issue.identifier)}`}
                         className="text-fg text-small font-medium hover:underline"
                       >
-                        <span className="text-fg-muted text-tiny mr-2 font-mono">
+                        <span className="text-fg-muted text-caption mr-2 font-mono">
                           {issue.identifier}
                         </span>
                         {issue.title}
                       </Link>
                       <Link
                         href={`/issues/${encodeURIComponent(issue.identifier)}`}
-                        className="text-fg-muted text-tiny ml-2 hover:underline"
+                        className="text-fg-muted text-caption ml-2 hover:underline"
                       >
                         Open full issue
                       </Link>
@@ -258,7 +258,7 @@ export function GoalDetailView({
                         ) : (
                           <Minus
                             aria-label={criterion.status}
-                            className="text-fg-subtle size-4 shrink-0"
+                            className="text-fg-muted size-4 shrink-0"
                           />
                         )}
                         <span className="min-w-0 flex-1">
@@ -319,7 +319,7 @@ export function GoalDetailView({
                       key={event.id}
                       className="text-small relative pb-5 pl-5 last:pb-0"
                     >
-                      <span className="bg-fg-subtle absolute top-1.5 -left-[3px] size-1.5 rounded-full" />
+                      <span className="bg-fg-muted absolute top-1.5 -left-[3px] size-1.5 rounded-full" />
                       <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
                         <span className="text-fg font-medium">
                           {event.actorUserId
@@ -374,7 +374,7 @@ export function GoalDetailView({
         <aside
           role="complementary"
           aria-labelledby="goal-issue-preview-title"
-          className="border-line bg-surface fixed inset-0 z-40 overflow-y-auto border-l p-4 shadow-xl sm:inset-y-0 sm:left-auto sm:w-[min(32rem,90vw)] sm:p-6"
+          className="border-line bg-raised fixed inset-0 z-40 overflow-y-auto border-l p-4 shadow-xl sm:inset-y-0 sm:left-auto sm:w-[min(32rem,90vw)] sm:p-6"
         >
           <div className="mb-4 flex items-center justify-between gap-3">
             <h2 id="goal-issue-preview-title" className="projects-eyebrow">

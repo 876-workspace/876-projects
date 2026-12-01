@@ -27,7 +27,7 @@ export function HeaderTimer({
             aria-label="Timer project"
             value={projectId}
             onChange={(event) => setProjectId(event.target.value)}
-            className="border-line bg-surface text-fg rounded-control h-8 max-w-40 min-w-0 cursor-pointer border px-1.5 text-xs font-medium"
+            className="border-line bg-raised text-fg rounded-control h-8 max-w-40 min-w-0 cursor-pointer border px-1.5 text-xs font-medium"
           >
             {projects.map((project) => (
               <option key={project.id} value={project.id}>

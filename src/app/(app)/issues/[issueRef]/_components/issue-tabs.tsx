@@ -89,7 +89,7 @@ export function IssueTabs({
                     aria-current={active ? 'page' : undefined}
                     className={`text-small flex min-h-11 items-center rounded-lg px-3 ${
                       active
-                        ? 'bg-surface-2 text-fg font-medium'
+                        ? 'bg-filled text-fg font-medium'
                         : 'text-fg-muted'
                     }`}
                   >

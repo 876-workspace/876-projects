@@ -42,7 +42,7 @@ function Bar({
         aria-valuemax={100}
         aria-valuenow={percent ?? undefined}
         aria-valuetext={detail}
-        className="bg-surface-2 h-2 overflow-hidden rounded-full"
+        className="bg-filled h-2 overflow-hidden rounded-full"
       >
         <div
           className={cn(

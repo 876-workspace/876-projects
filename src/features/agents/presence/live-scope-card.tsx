@@ -41,7 +41,7 @@ function Dot({ live }: { live: boolean }) {
       <span
         className={cn(
           'relative size-2 rounded-full',
-          live ? 'bg-good' : 'bg-fg-subtle'
+          live ? 'bg-good' : 'bg-fg-muted'
         )}
       />
     </span>
@@ -252,7 +252,7 @@ export function LiveScopeCard({
             aria-expanded={expanded}
             aria-controls={id}
             aria-label={`${expanded ? 'Collapse' : 'Expand'} ${title}`}
-            className="text-fg-muted hover:text-fg hover:bg-surface-2 focus-visible:outline-info -my-2.5 -mr-2.5 flex size-11 shrink-0 items-center justify-center rounded-xl focus-visible:outline-2"
+            className="text-fg-muted hover:text-fg hover:bg-filled focus-visible:outline-info -my-2.5 -mr-2.5 flex size-11 shrink-0 items-center justify-center rounded-xl focus-visible:outline-2"
           >
             <ChevronDown
               className={cn(
@@ -293,7 +293,7 @@ export function LiveScopeCard({
                 </span>
               ))}
               {children.length > 4 ? (
-                <span className="bg-surface-2 text-fg-muted ring-card -ms-1.5 inline-flex h-7 min-w-7 items-center justify-center rounded-[10px] px-1 text-[11px] font-medium tabular-nums ring-2">
+                <span className="bg-filled text-fg-muted ring-card -ms-1.5 inline-flex h-7 min-w-7 items-center justify-center rounded-[10px] px-1 text-[11px] font-medium tabular-nums ring-2">
                   +{children.length - 4}
                 </span>
               ) : null}
@@ -382,7 +382,7 @@ export function LiveScopeCard({
             <time
               suppressHydrationWarning
               data-testid="last-sync"
-              className="text-fg-subtle ms-auto shrink-0 text-xs tabular-nums"
+              className="text-fg-muted ms-auto shrink-0 text-xs tabular-nums"
               dateTime={new Date(model.lastActivityAt * 1000).toISOString()}
               title={syncHint}
             >

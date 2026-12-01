@@ -1,144 +1,56 @@
 @import '../components/ui/styles.css';
 @import '../components/ui/876.css';
-/* Projects-owned design system (namespaced tokens + Tailwind theme map). */
+/* Console design system, copied file for file. Order matters: tokens, then the
+   Tailwind map, then the bridge that points shared 876 names at the tokens, so
+   the Console values win over the two shared imports above. */
 @import '../design-system/theme/tokens.css';
 @import '../design-system/theme/theme.css';
-@import '../design-system/theme/projects.css';
-@import '../design-system/theme/lists.css';
+@import '../design-system/theme/bridge.css';
+@import '../design-system/theme/components.css';
+@import '../design-system/theme/phone.css';
+@import '../design-system/theme/sidebar.css';
+/* Projects-only rules for components that still use the projects-* classes. */
+@import '../design-system/layout/projects-layout.css';
+@import '../design-system/primitives/projects-primitives.css';
+@import '../design-system/data/projects-table.css';
 
 /* Content sources so Tailwind generates every utility used here. */
 @source '../';
-/* UI sources now live inside this app and are covered by @source '../'. */
+/* UI sources live inside this app and are covered by @source '../'. */
+
+html {
+  font-family: var(--console-font-sans);
+  background: var(--console-frame);
+  -webkit-font-smoothing: antialiased;
+}
 
 /* ─────────────────────────────────────────────────────────────────────────
-   Projects-specific shell geometry. Visual tokens live in the design
-   system (../design-system/theme); this file only wires them in.
+   Projects-only shell geometry (floating add button). Visual tokens live in
+   the design system (../design-system/theme).
    ───────────────────────────────────────────────────────────────────────── */
 :root {
-  /* Phone shell geometry: one token per measurement, one token per derived
-     overlay position, so the frame, tab bar, and FAB never copy calc()s. */
+  /* Floating add button geometry, placed above the Console phone dock. */
   --projects-mobile-safe-top: env(safe-area-inset-top, 0px);
-  --projects-mobile-safe-right: env(safe-area-inset-right, 0px);
-  --projects-mobile-safe-bottom: env(safe-area-inset-bottom, 0px);
-  --projects-mobile-safe-left: env(safe-area-inset-left, 0px);
-
-  --projects-mobile-tabbar-height: 3.75rem;
-  --projects-mobile-tabbar-inline-inset: 0.75rem;
-  --projects-mobile-tabbar-bottom-gap: 0.75rem;
-  --projects-mobile-tabbar-radius: 1.75rem;
-
   --projects-mobile-fab-size: 3.5rem;
   --projects-mobile-fab-gap: 0.75rem;
-
-  --projects-mobile-tabbar-bottom: calc(
-    var(--projects-mobile-safe-bottom) +
-      var(--projects-mobile-tabbar-bottom-gap)
-  );
   --projects-mobile-fab-bottom: calc(
-    var(--projects-mobile-tabbar-bottom) +
-      var(--projects-mobile-tabbar-height) + var(--projects-mobile-fab-gap)
+    var(--console-dock-bottom) + var(--console-dock-height) +
+      var(--projects-mobile-fab-gap)
   );
   --projects-mobile-content-bottom-clearance: calc(
     var(--projects-mobile-fab-bottom) + var(--projects-mobile-fab-size) + 1rem
   );
 }
 
-/* Scales rem-based spacing, icons and text along with desktop comfortable
-   density (D04: 15px root on desktop). Media queries are unaffected. */
-@media (min-width: 40rem) {
+/* Scales rem-based spacing, icons and text along with the desktop tokens
+   (15px root, as in Console). Media queries are unaffected. */
+@media (min-width: 48rem) {
   html {
     font-size: 15px;
   }
 }
 
-/* ─────────────────────────────────────────────────────────────────────────
-   Shared 876 tokens → Projects apps theme tokens. Components still rendered
-   from local UI surfaces read the shared names (bg-muted, border,
-   text-muted-foreground, --chart-*, …); pointing those names at the
-   Projects apps theme tokens makes them match without per-component
-   overrides. Declared on <body> so it outranks :root / .dark by inheritance
-   and portalled menus and dialogs inherit it.
-   ───────────────────────────────────────────────────────────────────────── */
-body {
-  --background: var(--projects-frame);
-  --foreground: var(--projects-fg);
-  --card: var(--projects-card);
-  --card-foreground: var(--projects-fg);
-  --popover: var(--projects-raised);
-  --popover-foreground: var(--projects-fg);
-  --primary: var(--projects-primary);
-  --primary-foreground: var(--projects-primary-fg);
-  --secondary: var(--projects-secondary);
-  --secondary-foreground: var(--projects-fg);
-  --muted: var(--projects-secondary);
-  --muted-foreground: var(--projects-fg-muted);
-  --accent: var(--projects-hover);
-  --accent-foreground: var(--projects-fg);
-  --destructive: var(--projects-negative);
-  --error: var(--projects-negative);
-  --success: var(--projects-positive);
-  --warning: var(--projects-warning);
-  --warning-foreground: var(--projects-warning-fg);
-  --info: var(--projects-info);
-  --border: var(--projects-border);
-  --border-strong: var(--projects-border-strong);
-  --input: var(--projects-border-strong);
-  --ring: var(--projects-focus);
-  --radius: var(--projects-radius-control);
-
-  /* Categorical chart order (D06): blue, violet, teal, green, amber. No orange. */
-  --chart-1: var(--projects-blue);
-  --chart-2: var(--projects-violet);
-  --chart-3: var(--projects-teal);
-  --chart-4: var(--projects-green);
-  --chart-5: var(--projects-amber);
-
-  --sidebar: var(--projects-frame);
-  --sidebar-foreground: var(--projects-fg);
-  --sidebar-primary: var(--projects-primary);
-  --sidebar-primary-foreground: var(--projects-primary-fg);
-  --sidebar-accent: var(--projects-hover);
-  --sidebar-accent-foreground: var(--projects-fg);
-  --sidebar-border: transparent;
-  --sidebar-ring: var(--projects-focus);
-
-  --876-chrome: var(--projects-frame);
-  --876-canvas: var(--projects-frame);
-  --876-surface: var(--projects-card);
-  --876-surface-border: var(--projects-border);
-  --876-blue: var(--projects-info);
-  --876-green: var(--projects-positive);
-  --876-orange: var(--projects-amber);
-  --876-red: var(--projects-negative);
-  --876-purple: var(--projects-violet);
-  --876-accent-fg: var(--projects-fg);
-  --876-accent-surface: var(--projects-hover);
-  --876-accent-surface-hover: var(--projects-secondary);
-  --876-scroll-thumb: var(--projects-scrollbar);
-}
-
-/* ─────────────────────────────────────────────────────────────────────────
-   Phone (below `sm`): native app spacing, flat inset cards, a floating
-   translucent bottom pill, and no web tap flashes.
-   ───────────────────────────────────────────────────────────────────────── */
-.tab-bar {
-  background-color: color-mix(
-    in oklab,
-    var(--projects-surface) 86%,
-    transparent
-  );
-  border-color: var(--projects-border);
-  box-shadow:
-    0 12px 36px rgb(0 0 0 / 0.14),
-    0 2px 8px rgb(0 0 0 / 0.06);
-}
-.dark .tab-bar {
-  box-shadow:
-    0 16px 42px rgb(0 0 0 / 0.36),
-    0 2px 10px rgb(0 0 0 / 0.24);
-}
-
-@media (max-width: 39.99rem) {
+@media (max-width: 47.99rem) {
   body {
     -webkit-tap-highlight-color: transparent;
     -webkit-font-smoothing: antialiased;

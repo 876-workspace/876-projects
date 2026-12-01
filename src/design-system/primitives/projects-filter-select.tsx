@@ -56,7 +56,7 @@ export function ProjectsFilterSelect<T extends string>({
           )
           if (next) router.push(next.href)
         }}
-        className="focus-visible:outline-info bg-secondary text-fg rounded-control text-small hover:bg-secondary-hover h-control max-w-full min-w-0 cursor-pointer appearance-none pr-8 pl-3 font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2"
+        className="focus-visible:outline-info bg-secondary text-fg rounded-control text-small hover:bg-filled-hover h-control max-w-full min-w-0 cursor-pointer appearance-none pr-8 pl-3 font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2"
       >
         {options.map((option) => (
           <option key={option.value} value={option.value}>

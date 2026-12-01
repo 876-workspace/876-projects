@@ -70,7 +70,7 @@ export function PlanSupersedeForm({
           Work this plan replaces
           <select
             name="target"
-            className="bg-surface border-line mt-1 w-full rounded border p-2"
+            className="bg-raised border-line mt-1 w-full rounded border p-2"
           >
             {targets.map((target, index) => (
               <option key={index} value={index}>
@@ -98,7 +98,7 @@ export function PlanSupersedeForm({
           <textarea
             name="reason"
             maxLength={2000}
-            className="bg-surface border-line mt-1 w-full rounded border p-2"
+            className="bg-raised border-line mt-1 w-full rounded border p-2"
           />
         </label>
         {error ? (

@@ -55,7 +55,7 @@ export function DocsLayerToggle({ className = '' }: { className?: string }) {
             onKeyDown={(event) => onKeyDown(index, event)}
             className={`focus-visible:outline-info text-caption cursor-pointer rounded px-2 py-1 font-medium whitespace-nowrap transition-colors focus-visible:outline-2 focus-visible:outline-offset-1 ${
               active
-                ? 'bg-surface text-fg shadow-xs'
+                ? 'bg-raised text-fg shadow-xs'
                 : 'text-fg-muted hover:text-fg'
             }`}
           >

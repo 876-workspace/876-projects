@@ -81,7 +81,7 @@ export function SoftwareSeedAction({ projectId }: { projectId: string }) {
         <select
           name="rootKind"
           defaultValue="app"
-          className="border-line bg-surface text-fg text-small h-9 rounded-md border px-2"
+          className="border-line bg-raised text-fg text-small h-9 rounded-md border px-2"
         >
           {SOFTWARE_SEED_ROOT_KINDS.map((kind) => (
             <option key={kind} value={kind}>

@@ -91,11 +91,11 @@ export function ProjectVisibilityManager({
             className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full border transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 ${
               isPrivateDraft
                 ? 'border-accent bg-accent'
-                : 'border-line bg-surface-2'
+                : 'border-line bg-filled'
             } ${!canEdit || pending ? 'cursor-not-allowed opacity-50' : 'cursor-pointer'}`}
           >
             <span
-              className={`bg-surface inline-block h-4 w-4 rounded-full transition-transform ${
+              className={`bg-raised inline-block h-4 w-4 rounded-full transition-transform ${
                 isPrivateDraft ? 'translate-x-5' : 'translate-x-1'
               }`}
             />
@@ -113,7 +113,7 @@ export function ProjectVisibilityManager({
           <div
             role="region"
             aria-label="Visibility change effect"
-            className="border-line bg-surface-2 flex flex-col gap-3 rounded-lg border p-3"
+            className="border-line bg-filled flex flex-col gap-3 rounded-lg border p-3"
           >
             <div className="flex flex-col gap-1">
               <p className="text-fg text-small font-medium">

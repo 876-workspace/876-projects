@@ -38,7 +38,7 @@ describe('HatchBar', () => {
 
     expect(
       container.querySelector('.hatch-fill')?.getAttribute('style')
-    ).toContain('--projects-hatch-c: var(--projects-positive)')
+    ).toContain('--console-hatch-c: var(--console-positive)')
   })
 
   it('marks the target position', () => {

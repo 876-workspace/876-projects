@@ -55,7 +55,7 @@ export async function IssueAcceptanceCriteriaData({
           aria-valuemin={0}
           aria-valuemax={criteria.length}
           aria-valuenow={verifiedCount}
-          className="bg-surface-2 h-1.5 overflow-hidden rounded-full"
+          className="bg-filled h-1.5 overflow-hidden rounded-full"
         >
           <div
             className="bg-good h-full rounded-full"
@@ -81,8 +81,8 @@ export async function IssueAcceptanceCriteriaData({
                   className={[
                     'mt-0.5 inline-flex size-4 shrink-0 items-center justify-center rounded border',
                     verified
-                      ? 'border-good bg-good text-primary-fg'
-                      : 'border-line bg-surface text-transparent',
+                      ? 'border-good bg-good text-action-fg'
+                      : 'border-line bg-raised text-transparent',
                   ].join(' ')}
                 >
                   <CheckIcon className="size-3" strokeWidth={3} />

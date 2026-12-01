@@ -76,7 +76,7 @@ function MetricCard({
 }) {
   return (
     <ProjectsCard>
-      <dt className="text-fg-muted text-tiny font-medium tracking-wide uppercase">
+      <dt className="text-fg-muted text-caption font-medium tracking-wide uppercase">
         {label}
       </dt>
       <dd className="text-fg mt-2 text-[22px] leading-none font-medium tabular-nums">

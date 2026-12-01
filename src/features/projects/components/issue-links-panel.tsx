@@ -405,7 +405,7 @@ export function IssueLinksPanel({
                   onRemove={removeDependency}
                 />
               ))}
-              <div className="bg-surface-2 relative flex min-h-8 items-center gap-2 rounded-md px-2 text-xs">
+              <div className="bg-filled relative flex min-h-8 items-center gap-2 rounded-md px-2 text-xs">
                 <span
                   aria-label={`This issue, ${issueStateCategory}`}
                   title={`This issue, ${issueStateCategory}`}
@@ -524,7 +524,7 @@ function DependencyNode({
             ? `${link.item.stateName ?? link.item.stateCategory}, waiting`
             : (link.item.stateName ?? link.item.stateCategory)
         }
-        className="ring-surface absolute top-1/2 -left-[22px] -translate-y-1/2 ring-2"
+        className="ring-raised absolute top-1/2 -left-[22px] -translate-y-1/2 ring-2"
       />
       <Link
         href={`/issues/${encodeURIComponent(link.item.identifier)}`}
@@ -547,7 +547,7 @@ function DependencyNode({
                 type="button"
                 title={dependencyTooltip(link.type, link.lagMinutes)}
                 aria-label={`${dependencyTooltip(link.type, link.lagMinutes)} for ${link.item.identifier}`}
-                className="bg-surface-2 text-fg-muted shrink-0 rounded px-1.5 py-0.5 font-mono text-[0.6875rem]"
+                className="bg-filled text-fg-muted shrink-0 rounded px-1.5 py-0.5 font-mono text-[0.6875rem]"
               />
             }
           >
@@ -625,7 +625,7 @@ function DependencyNode({
       ) : (
         <span
           title={dependencyTooltip(link.type, link.lagMinutes)}
-          className="bg-surface-2 text-fg-muted shrink-0 rounded px-1.5 py-0.5 font-mono text-[0.6875rem]"
+          className="bg-filled text-fg-muted shrink-0 rounded px-1.5 py-0.5 font-mono text-[0.6875rem]"
         >
           {label}
         </span>

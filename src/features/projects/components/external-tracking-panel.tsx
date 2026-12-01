@@ -363,7 +363,7 @@ export function ExternalTrackingPanel({
               )}
               <StatusDot
                 tone={link.externalState === 'closed' ? 'positive' : 'neutral'}
-                className="text-tiny shrink-0 capitalize"
+                className="text-caption shrink-0 capitalize"
               >
                 {link.externalState ?? 'Unknown'}
               </StatusDot>
@@ -559,7 +559,7 @@ export function ExternalTrackingPanel({
               <p className="text-fg text-small font-medium">
                 {preview.repository.name} · {preview.githubType}
               </p>
-              <pre className="bg-surface-2 text-fg text-caption rounded-[9px] p-3 whitespace-pre-wrap">
+              <pre className="bg-filled text-fg text-caption rounded-[9px] p-3 whitespace-pre-wrap">
                 {preview.body}
               </pre>
               <p className="text-fg-muted text-caption">
@@ -637,7 +637,7 @@ export function ExternalTrackingPanel({
               <h3 className="text-fg text-small mb-2 font-medium">
                 Current GitHub body
               </h3>
-              <pre className="bg-surface-2 text-fg text-caption rounded-[9px] p-3 whitespace-pre-wrap">
+              <pre className="bg-filled text-fg text-caption rounded-[9px] p-3 whitespace-pre-wrap">
                 {editing.remoteBody}
               </pre>
               {editing.changed && (

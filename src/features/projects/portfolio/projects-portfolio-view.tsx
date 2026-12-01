@@ -912,7 +912,7 @@ export function ProjectsPortfolioView({
             <section
               key={group.key}
               aria-label={group.label}
-              className="border-line bg-surface flex flex-col gap-3 rounded-xl border p-3"
+              className="border-line bg-raised flex flex-col gap-3 rounded-xl border p-3"
             >
               <header className="flex items-center justify-between px-1">
                 <h3 className="text-fg text-small font-semibold">
@@ -1086,7 +1086,7 @@ function PortfolioTableRow({
       )}
 
       {visibleColumns.includes('lead') && (
-        <td className={project.leadUserId ? 'text-fg-body' : 'text-fg-subtle'}>
+        <td className={project.leadUserId ? 'text-fg-body' : 'text-fg-muted'}>
           {personLabel(people, project.leadUserId, 'No lead')}
         </td>
       )}
@@ -1094,19 +1094,19 @@ function PortfolioTableRow({
       {visibleColumns.includes('teams') && (
         <td>
           {teams.length === 0 ? (
-            <span className="text-fg-subtle text-xs">—</span>
+            <span className="text-fg-muted text-xs">—</span>
           ) : (
             <div className="flex flex-wrap gap-1">
               {teams.slice(0, 2).map((t) => (
                 <span
                   key={t.teamId}
-                  className="border-line bg-surface-2 text-fg-muted rounded-xs border px-1.5 py-0.5 text-xs"
+                  className="border-line bg-filled text-fg-muted rounded-xs border px-1.5 py-0.5 text-xs"
                 >
                   {t.key}
                 </span>
               ))}
               {teams.length > 2 && (
-                <span className="text-fg-subtle text-xs">
+                <span className="text-fg-muted text-xs">
                   +{teams.length - 2}
                 </span>
               )}
@@ -1209,7 +1209,7 @@ function PortfolioBoardCard({
           >
             {project.name}
           </Link>
-          <span className="text-fg-subtle font-mono text-xs">
+          <span className="text-fg-muted font-mono text-xs">
             {project.key}
           </span>
         </div>
@@ -1259,7 +1259,7 @@ function PortfolioBoardCard({
         </span>
       </div>
 
-      <div className="text-fg-subtle flex items-center justify-between text-[11px]">
+      <div className="text-fg-muted flex items-center justify-between text-[11px]">
         <span>{personLabel(people, project.leadUserId, 'No lead')}</span>
         <span>
           {project.targetDate ? formatDate(project.targetDate) : 'No target'}

@@ -29,7 +29,7 @@ export function ProjectsOneTimeSecret({ secret }: { secret: string }) {
       </p>
       <code
         data-slot="one-time-secret-value"
-        className="bg-surface-2 text-fg text-small block rounded-[9px] px-3 py-2 font-mono break-all"
+        className="bg-filled text-fg text-small block rounded-[9px] px-3 py-2 font-mono break-all"
       >
         {secret}
       </code>

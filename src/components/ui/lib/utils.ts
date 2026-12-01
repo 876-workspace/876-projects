@@ -12,7 +12,7 @@ const twMerge = extendTailwindMerge({
         'text-body',
         'text-caption',
         'text-small',
-        'text-tiny',
+        'text-caption',
       ],
     },
   },

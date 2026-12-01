@@ -27,7 +27,7 @@ export function BriefSizeBadge({ size }: BriefSizeBadgeProps) {
 
   return (
     <span
-      className="border-line text-fg-muted text-tiny inline-flex items-center justify-center rounded-sm border px-1.5 py-0 font-mono font-semibold uppercase"
+      className="border-line text-fg-muted text-caption inline-flex items-center justify-center rounded-sm border px-1.5 py-0 font-mono font-semibold uppercase"
       title={config.label}
       aria-label={config.label}
     >

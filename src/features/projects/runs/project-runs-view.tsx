@@ -66,7 +66,7 @@ export function ProjectRunsView({
         </p>
       )}
       {/* Filter Bar */}
-      <div className="border-line bg-surface flex flex-wrap items-center gap-3 rounded-lg border p-3">
+      <div className="border-line bg-raised flex flex-wrap items-center gap-3 rounded-lg border p-3">
         <div className="flex flex-col gap-1">
           <label
             htmlFor="filter-team"
@@ -78,7 +78,7 @@ export function ProjectRunsView({
             id="filter-team"
             value={currentFilters.team ?? ''}
             onChange={(e) => updateFilter('team', e.target.value)}
-            className="border-line bg-surface text-fg h-9 min-h-[44px] min-w-36 rounded-sm border px-2.5 text-xs"
+            className="border-line bg-raised text-fg h-9 min-h-[44px] min-w-36 rounded-sm border px-2.5 text-xs"
           >
             <option value="">All teams</option>
             {data.availableTeams.map((t) => (
@@ -100,7 +100,7 @@ export function ProjectRunsView({
             id="filter-issue"
             value={currentFilters.issue ?? ''}
             onChange={(e) => updateFilter('issue', e.target.value)}
-            className="border-line bg-surface text-fg h-9 min-h-[44px] min-w-44 rounded-sm border px-2.5 text-xs"
+            className="border-line bg-raised text-fg h-9 min-h-[44px] min-w-44 rounded-sm border px-2.5 text-xs"
           >
             <option value="">All issues</option>
             {data.availableIssues.map((iss) => (
@@ -122,7 +122,7 @@ export function ProjectRunsView({
             id="filter-agent"
             value={currentFilters.agent ?? ''}
             onChange={(e) => updateFilter('agent', e.target.value)}
-            className="border-line bg-surface text-fg h-9 min-h-[44px] min-w-36 rounded-sm border px-2.5 text-xs"
+            className="border-line bg-raised text-fg h-9 min-h-[44px] min-w-36 rounded-sm border px-2.5 text-xs"
           >
             <option value="">All agents</option>
             {data.availableAgents.map((ag) => (
@@ -214,7 +214,7 @@ export function ProjectRunsView({
       </section>
 
       {/* Provenance note */}
-      <div className="border-line bg-surface-2 text-fg-muted rounded-md border p-3 text-center text-xs">
+      <div className="border-line bg-filled text-fg-muted rounded-md border p-3 text-center text-xs">
         Starting a Run stays on the Issue or Plan to preserve provenance and
         traceability.
       </div>
@@ -285,7 +285,7 @@ function RunCard({ run }: { run: ProjectRunItem }) {
               {run.status.slice(0, 1).toUpperCase() + run.status.slice(1)}
             </StatusChip>
             {run.issue.teamName && (
-              <span className="border-line bg-surface text-fg-muted rounded-xs border px-1.5 py-0.5 text-xs">
+              <span className="border-line bg-raised text-fg-muted rounded-xs border px-1.5 py-0.5 text-xs">
                 {run.issue.teamName}
               </span>
             )}
@@ -302,7 +302,7 @@ function RunCard({ run }: { run: ProjectRunItem }) {
           {run.latestExecution && (
             <Link
               href={`/delivery/agent-sessions/${encodeURIComponent(run.latestExecution.id)}`}
-              className="border-line bg-surface hover:bg-surface-2 focus-visible:outline-info text-fg inline-flex min-h-[44px] items-center gap-1.5 rounded-sm border px-3 py-1.5 text-xs font-medium transition-colors focus-visible:outline-2"
+              className="border-line bg-raised hover:bg-filled focus-visible:outline-info text-fg inline-flex min-h-[44px] items-center gap-1.5 rounded-sm border px-3 py-1.5 text-xs font-medium transition-colors focus-visible:outline-2"
             >
               <Terminal className="text-info size-3.5" />
               <span>Session</span>
@@ -311,7 +311,7 @@ function RunCard({ run }: { run: ProjectRunItem }) {
 
           <Link
             href={`/runs/${encodeURIComponent(run.id)}`}
-            className="border-line bg-surface hover:bg-surface-2 focus-visible:outline-info text-fg inline-flex min-h-[44px] items-center gap-1.5 rounded-sm border px-3 py-1.5 text-xs font-medium transition-colors focus-visible:outline-2"
+            className="border-line bg-raised hover:bg-filled focus-visible:outline-info text-fg inline-flex min-h-[44px] items-center gap-1.5 rounded-sm border px-3 py-1.5 text-xs font-medium transition-colors focus-visible:outline-2"
           >
             <span>Run details</span>
           </Link>
@@ -329,7 +329,7 @@ function RunCard({ run }: { run: ProjectRunItem }) {
           >
             {run.issue.identifier}
           </Link>
-          <span className="text-fg-subtle max-w-xs truncate">
+          <span className="text-fg-muted max-w-xs truncate">
             {run.issue.title}
           </span>
         </div>
@@ -354,7 +354,7 @@ function RunCard({ run }: { run: ProjectRunItem }) {
                 href={pr.url}
                 target="_blank"
                 rel="noreferrer"
-                className="border-line bg-surface hover:bg-surface-2 focus-visible:outline-info text-info inline-flex min-h-[36px] items-center gap-1 rounded-sm border px-2 py-0.5 font-mono text-xs hover:underline focus-visible:outline-2"
+                className="border-line bg-raised hover:bg-filled focus-visible:outline-info text-info inline-flex min-h-[36px] items-center gap-1 rounded-sm border px-2 py-0.5 font-mono text-xs hover:underline focus-visible:outline-2"
               >
                 <span>#{pr.number}</span>
                 <span

@@ -70,7 +70,7 @@ export function ClientChangelogView({
                   </div>
                   <div className="flex flex-wrap items-center gap-2 text-xs">
                     {entry.approvalDecision ? (
-                      <span className="rounded-full bg-emerald-500/15 px-2.5 py-0.5 font-medium text-emerald-700 dark:text-emerald-300">
+                      <span className="bg-good-soft text-good-fg rounded-full px-2.5 py-0.5 font-medium">
                         {formatApprovalDecision(entry.approvalDecision)}
                       </span>
                     ) : null}
@@ -82,7 +82,7 @@ export function ClientChangelogView({
 
                 {entry.approvalExceptions ? (
                   <p
-                    className="rounded border border-amber-500/30 bg-amber-500/10 p-2 text-xs text-amber-800 dark:text-amber-200"
+                    className="border-warn-line bg-warn-soft text-warn-fg rounded border p-2 text-xs"
                     data-testid={`changelog-exceptions-${entry.deliverableId}`}
                   >
                     <strong>Conditional exceptions:</strong>{' '}

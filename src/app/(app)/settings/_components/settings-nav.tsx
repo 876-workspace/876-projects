@@ -49,7 +49,7 @@ export function SettingsNav({ groups }: { groups: SettingsNavGroup[] }) {
       className={cn(
         'flex min-w-0 flex-col gap-5',
         !isIndex && 'max-sm:hidden',
-        'sm:[--projects-phone-list-icon:24px] sm:[--projects-phone-list-row:40px]'
+        'sm:[--console-list-icon:24px] sm:[--console-list-row:40px]'
       )}
     >
       {isIndex ? (
@@ -104,7 +104,7 @@ export function SettingsNav({ groups }: { groups: SettingsNavGroup[] }) {
                     </span>
                     <ChevronRight
                       aria-hidden="true"
-                      className="text-fg-subtle size-4 shrink-0"
+                      className="text-fg-muted size-4 shrink-0"
                     />
                   </button>
                 }
