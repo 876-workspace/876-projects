@@ -89,6 +89,10 @@ vi.mock('../../ai-catalog/index.js', () => aiCatalog)
 vi.mock('../../issues/index.js', () => issues)
 vi.mock('../../preferences/index.js', () => preferences)
 vi.mock('../delivery.usage.js', () => usage)
+vi.mock('../../issue-claims/index.js', () => ({
+  claimIssue: vi.fn(async () => ({ claimId: 'iclm_1', created: true })),
+  claimRefusal: () => null,
+}))
 vi.mock('../delivery.execution-policy-service.js', () => executionPolicy)
 
 const {
@@ -306,6 +310,52 @@ describe('delivery.managed-delegation-service', () => {
             provider: '876-daemon',
             runtimeStatus: 'pending',
           }),
+        })
+      )
+    })
+
+    it('records the caller and a display name as the owner of the worker\'s Issue claim', async () => {
+      repository.findDelegationSnapshotBySourceRef.mockResolvedValueOnce(null)
+      let afterCreate: ((tx: unknown) => Promise<void>) | undefined
+      repository.createManagedDelegation.mockImplementationOnce(
+        async (params) => {
+          afterCreate = params.afterCreate
+          return {
+            id: params.execution.id,
+            runId: params.runId,
+            parentExecutionId: params.execution.parentExecutionId,
+            briefId: params.execution.briefId,
+            status: 'queued',
+            runtimeBinding: {
+              authority: params.runtimeBinding.authority,
+              provider: params.runtimeBinding.provider,
+              runtimeStatus: params.runtimeBinding.runtimeStatus,
+              harness: params.runtimeBinding.harness,
+              model: params.runtimeBinding.model,
+            },
+            reports: [],
+            pendingAccessRequests: [],
+          }
+        }
+      )
+      await createDelegation(
+        'org_1',
+        {
+          parentExecutionId: 'exec_parent',
+          task: 'Build the route health probe and verify status.',
+          holderName: 'Ada Lovelace',
+        },
+        null,
+        'user_ada'
+      )
+      const tx = {}
+      await afterCreate!(tx)
+      const claims = await import('../../issue-claims/index.js')
+      expect(claims.claimIssue).toHaveBeenCalledWith(
+        tx,
+        expect.objectContaining({
+          ownerUserId: 'user_ada',
+          ownerName: 'Ada Lovelace',
         })
       )
     })

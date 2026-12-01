@@ -104,6 +104,7 @@ describe('delegations HTTP routes', () => {
         task: 'Implement chunk 05a.',
         role: 'implementer',
       }),
+      null,
       null
     )
   })
@@ -219,6 +220,7 @@ describe('delegations HTTP routes', () => {
         briefId: 'impbrf_blocked',
         allowOpenDecisions: true,
       }),
+      null,
       null
     )
   })

@@ -1673,6 +1673,8 @@ export async function start(
         parentExecutionId: started.session.parentId,
         harnessKey: input.identity?.harness ?? null,
         accountLabel: input.accountLabel ?? null,
+        ownerUserId: actorUserId ?? null,
+        ownerName: input.holderName ?? null,
         machineId: input.machineId ?? null,
         scopePaths: input.scope ?? [],
         repository: input.repository ?? null,

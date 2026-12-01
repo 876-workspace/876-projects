@@ -3,7 +3,12 @@ import { describe, expect, it } from 'vitest'
 
 import type { SessionState } from '@876/projects/agent-session-state'
 import type { HookSessionApi } from './hook-client.js'
-import { FLEET_CHECK_MS, fleetDigestText, isRootSession } from './hook-run.js'
+import {
+  FLEET_CHECK_MS,
+  FLEET_READ_TIMEOUT_MS,
+  fleetDigestText,
+  isRootSession,
+} from './hook-run.js'
 
 const fleet = (online: boolean): FleetStatus => ({
   object: 'fleet',
@@ -111,5 +116,21 @@ describe('fleet digest in hooks', () => {
         async () => {}
       )
     ).toBe('')
+  })
+
+  it('returns nothing within the limit when the server is slow', async () => {
+    const slow = {
+      fleetDigest: () => new Promise(() => {}),
+    } as unknown as HookSessionApi
+    const started = Date.now()
+    expect(
+      await fleetDigestText(
+        { harness: 'x' } as SessionState,
+        slow,
+        'prompt',
+        async () => {}
+      )
+    ).toBe('')
+    expect(Date.now() - started).toBeLessThan(FLEET_READ_TIMEOUT_MS + 400)
   })
 })

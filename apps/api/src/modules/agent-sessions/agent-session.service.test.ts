@@ -1780,6 +1780,23 @@ describe('session activity', () => {
     expect(result.data?.session.runId).toBe('run_existing')
   })
 
+  it('records the caller and a display name as the owner of the Issue claim a session start makes', async () => {
+    const result = await service.start(
+      'org',
+      { title: 'Claimed work', issueKey: 'PRJ-1', holderName: 'Ada Lovelace' },
+      'user_ada'
+    )
+    expect(result.error).toBeNull()
+    const claims = await import('../issue-claims/index.js')
+    expect(claims.claimIssue).toHaveBeenCalledWith(
+      tx,
+      expect.objectContaining({
+        ownerUserId: 'user_ada',
+        ownerName: 'Ada Lovelace',
+      })
+    )
+  })
+
   it('gives an existing Issue the requested Goal only when it has none', async () => {
     mocks.startLookups.mockResolvedValueOnce({
       project: { id: 'project' },

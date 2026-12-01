@@ -165,7 +165,8 @@ function toStatusFromSnapshot(
 export async function createDelegation(
   organizationId: string,
   body: CreateDelegationBody & { allowOpenDecisions?: boolean },
-  callerPrincipal?: DelegationCallerPrincipal | null
+  callerPrincipal?: DelegationCallerPrincipal | null,
+  actorUserId?: string | null
 ): Promise<ServiceResult<DelegationStatus>> {
   if (
     callerPrincipal &&
@@ -637,6 +638,8 @@ export async function createDelegation(
           parentExecutionId: parent.id,
           harnessKey: attribution.harnessKey ?? requestedHarness,
           accountLabel: body.accountLabel ?? null,
+          ownerUserId: actorUserId ?? null,
+          ownerName: body.holderName ?? null,
           machineId: body.machineId ?? null,
           scopePaths: briefScopePaths,
           repository: body.repository ?? null,

@@ -1231,6 +1231,8 @@ export const createDelegationBodySchema = z
     allowOpenDecisions: z.boolean().optional(),
     /** Issue claim details: which account and machine run the work, where, and whether to share a claimed Issue. */
     accountLabel: requiredText(200).optional(),
+    /** Name teammates see on the worker's Issue claim; the claim's owner user is the caller. */
+    holderName: requiredText(200).optional(),
     machineId: requiredText(200).optional(),
     repository: requiredText(300).optional(),
     branch: requiredText(300).optional(),

@@ -292,6 +292,8 @@ export interface StartAgentSessionInput {
   machineId?: string
   /** Harness account that runs the session; shown on its Issue claim. */
   accountLabel?: string
+  /** Name teammates see on this session's Issue claim. */
+  holderName?: string
   /** Path globs this session will change; a live claim with an overlapping scope on the same repository and branch is refused (SCOPE_CONFLICT). */
   scope?: string[]
   repository?: string

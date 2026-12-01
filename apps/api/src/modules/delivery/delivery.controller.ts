@@ -1665,7 +1665,8 @@ export async function createDelegation(req: Request, res: Response) {
     await managedDelegationService.createDelegation(
       params.organizationId,
       body,
-      callerPrincipal
+      callerPrincipal,
+      getActorUserId(req, res)
     ),
     201
   )

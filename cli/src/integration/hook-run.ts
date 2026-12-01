@@ -537,6 +537,9 @@ export function isRootSession(
 /** The fleet digest is re-read at most this often; between reads a prompt costs no network. */
 export const FLEET_CHECK_MS = 60_000
 
+/** The longest a hook waits for the fleet digest before it fails open. */
+export const FLEET_READ_TIMEOUT_MS = 800
+
 /**
  * Fleet digest text for a root (non-worker) session. At session start it is
  * the full digest; afterwards only changes, and nothing at all while the
@@ -554,7 +557,14 @@ export async function fleetDigestText(
   if (trigger === 'prompt' && previous && now - previous.checkedAt < FLEET_CHECK_MS)
     return ''
   try {
-    const digest = await api.fleetDigest(state.sessionId ?? null)
+    // A prompt must never wait on a slow server: give up after 800 ms.
+    let timer: ReturnType<typeof setTimeout> | undefined
+    const digest = await Promise.race([
+      api.fleetDigest(state.sessionId ?? null),
+      new Promise<null>((resolve) => {
+        timer = setTimeout(() => resolve(null), FLEET_READ_TIMEOUT_MS)
+      }),
+    ]).finally(() => clearTimeout(timer))
     if (!digest) return ''
     const answer = fleetDigestFor(
       digest,
