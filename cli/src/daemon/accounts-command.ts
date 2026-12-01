@@ -7,6 +7,7 @@ import {
   type AccountVisibility,
 } from '@876/projects/accounts'
 import { LIMIT_STATES, type LimitState } from '@876/projects/usage-ledger'
+import { z } from 'zod'
 import type { HostEnvironment } from '../env.js'
 import {
   assertNoSecretText,
@@ -288,11 +289,20 @@ export async function commandAccounts(
         const accountKey = flagValue(rest, '--account')
         if (!instanceId || !harness || !accountKey) {
           out.log(
-            'Usage: eight76 accounts map <instanceId> --harness <harness> --account <accountKey> [--config-dir <path>] [--env <VAR_NAME|KEY=VALUE>] [--api-key-env <VAR_NAME>] [--t3-instance <id>] [--provider <providerKey>] [--label <label>] [--kind <subscription|api|install>] [--provider-account-id <id>] [--json]'
+            'Usage: eight76 accounts map <instanceId> --harness <harness> --account <accountKey> [--config-dir <path>] [--env <VAR_NAME|KEY=VALUE>] [--api-key-env <VAR_NAME>] [--t3-instance <id>] [--provider <providerKey>] [--label <label>] [--kind <subscription|api|install>] [--provider-account-id <id>] [--link-id <uuid> --confirm-same-login] [--json]'
           )
           return 2
         }
         const configDir = flagValue(rest, '--config-dir') ?? null
+        let linkId: string | undefined
+        if (rest.includes('--link-id') || rest.includes('--confirm-same-login')) {
+          const parsed = z.uuid().safeParse(flagValue(rest, '--link-id'))
+          if (!parsed.success || !rest.includes('--confirm-same-login') || harness !== 'agy' || !configDir) {
+            out.log('For agy account linking, pass --config-dir, --link-id <uuid> and --confirm-same-login.')
+            return 2
+          }
+          linkId = parsed.data.toLowerCase()
+        }
         const t3InstanceId = flagValue(rest, '--t3-instance') ?? null
         let apiKeyEnv = flagValue(rest, '--api-key-env') ?? null
         const envFlags = flagValues(rest, '--env')
@@ -329,6 +339,14 @@ export async function commandAccounts(
             })
           : null
 
+        if (linkId && (explicitProviderId || metadata?.hashIdentity || account?.providerAccountId ||
+          account?.accountRef || (account && (account.kind !== 'subscription' || account.providerKey !== metadata?.providerKey)) ||
+          (providerFlag && providerFlag !== metadata?.providerKey) ||
+          (flagValue(rest, '--kind') && flagValue(rest, '--kind') !== 'subscription') ||
+          (account?.linkId && account.linkId !== linkId))) {
+          out.log('The confirmed link requires an agy subscription without a provider ID or a conflicting account reference.')
+          return 2
+        }
         if (!account) {
           const providerKey =
             providerFlag ?? metadata?.providerKey ?? defaultProviderForHarness(harness)
@@ -351,8 +369,8 @@ export async function commandAccounts(
               ? { providerAccountId: explicitProviderId ?? metadata?.providerAccountId }
               : {}),
           }
-          await upsertLocalAccount(env, account)
         }
+        if (linkId) account = { ...account, linkId }
 
         const confidence =
           explicitProviderId || metadata?.providerAccountId || account.providerAccountId
@@ -369,7 +387,7 @@ export async function commandAccounts(
           ...(t3InstanceId ? { t3InstanceId } : {}),
           confidence,
         }
-        await mapLocalInstance(env, instanceEntry)
+        await mapLocalInstance(env, instanceEntry, linkId || !config.accounts[accountKey] ? account : undefined)
 
         const cred = await readMachineCredential(env.homeDir)
         const salt = cred?.accountRefSalt ?? null

@@ -1197,6 +1197,12 @@ export const joinBriefAttemptBodySchema = z.strictObject({
   correction: requiredText(200).nullish(),
   identity: briefAttemptIdentitySchema.optional(),
   allowOpenDecisions: z.boolean().optional(),
+  /** Issue claim details: which account and machine run the work, where, and whether to share a claimed Issue. */
+  accountLabel: requiredText(200).optional(),
+  machineId: requiredText(200).optional(),
+  repository: requiredText(300).optional(),
+  branch: requiredText(300).optional(),
+  join: z.boolean().optional(),
 })
 
 export const delegationTargetBodySchema = z.strictObject({
@@ -1223,6 +1229,14 @@ export const createDelegationBodySchema = z
     continuationNote: z.string().trim().min(1).max(10000).optional(),
     clientRequestId: requiredText(200).optional(),
     allowOpenDecisions: z.boolean().optional(),
+    /** Issue claim details: which account and machine run the work, where, and whether to share a claimed Issue. */
+    accountLabel: requiredText(200).optional(),
+    /** Name teammates see on the worker's Issue claim; the claim's owner user is the caller. */
+    holderName: requiredText(200).optional(),
+    machineId: requiredText(200).optional(),
+    repository: requiredText(300).optional(),
+    branch: requiredText(300).optional(),
+    join: z.boolean().optional(),
   })
   .refine((data) => Boolean(data.task || data.briefId), {
     message: 'Provide task or briefId when creating a delegation.',

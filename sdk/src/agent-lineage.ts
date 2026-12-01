@@ -321,24 +321,29 @@ export async function resolveLineage(
       ...brief,
     }
   const parent = parseParentSession(opts.env[PARENT_SESSION_ENV])
-  if (
-    parent &&
-    (('nativeRef' in parent
-      ? formatNativeRef(parent.nativeRef) !== opts.selfNativeRef
-      : !executionId))
-  )
-    return { kind: 'parent', parent, source: 'env', ...brief }
   const ancestor = await resolveAncestorEntry(
     opts.homeDir,
     { excludePid: opts.selfHarnessPid },
     io
   )
+  if (
+    parent &&
+    (('nativeRef' in parent
+      ? formatNativeRef(parent.nativeRef) !== opts.selfNativeRef
+      : !executionId)) &&
+    // Hooks export their own ref for their shell's descendants. When the
+    // process tree confirms that ref, the hook must match a launch intent.
+    (!ancestor || brief.briefId || ('nativeRef' in parent
+      ? formatNativeRef(parent.nativeRef) !== ancestor.nativeRef
+      : parent.executionId !== ancestor.executionId))
+  )
+    return { kind: 'parent', parent, source: 'env', ...brief }
   if (ancestor && ancestor.nativeRef !== opts.selfNativeRef)
     return {
       kind: 'parent',
-      parent: ancestor.executionId
-        ? { executionId: ancestor.executionId }
-        : { nativeRef: parseNativeRef(ancestor.nativeRef)! },
+      // Keep the native ref even after the ancestor has been bound. It
+      // identifies the local state containing the orchestrator's launch intent.
+      parent: { nativeRef: parseNativeRef(ancestor.nativeRef)! },
       source: 'ancestry',
       ...brief,
     }

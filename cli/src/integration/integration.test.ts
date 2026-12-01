@@ -1102,6 +1102,35 @@ describe('setup', () => {
       'TodoWrite|TaskCreate|TaskUpdate|mcp__.*876.*__session_start',
     ])
   })
+  it('installs the edit path check for Claude and agy, and replaces or removes it cleanly', () => {
+    const pathCheck = (hooks: Record<string, unknown[]>) =>
+      (hooks.PreToolUse as { matcher?: string; hooks: { command: string; timeout: number; async?: boolean }[] }[])
+        .filter((e) => e.hooks.some((h) => h.command.endsWith('hook path-check')))
+    const claude = mergeHooks('claude-code', undefined, ['eight76'])
+    expect(pathCheck(claude)).toEqual([
+      {
+        matcher: 'Edit|MultiEdit|Write|NotebookEdit',
+        hooks: [{ type: 'command', command: 'eight76 hook path-check', timeout: 2 }],
+      },
+    ])
+    // Installing again replaces it; it never doubles.
+    expect(pathCheck(mergeHooks('claude-code', claude, ['node', '/x/cli.js']))).toHaveLength(1)
+    expect(
+      pathCheck(mergeHooks('claude-code', claude, ['node', '/x/cli.js']))[0]!.hooks[0]!.command
+    ).toBe('node /x/cli.js hook path-check')
+    const agy = mergeHooks('agy', undefined, ['eight76'])
+    expect(pathCheck(agy)).toEqual([
+      {
+        matcher: 'write_to_file|replace_file_content|multi_replace_file_content',
+        hooks: [{ type: 'command', command: 'eight76 hook path-check', timeout: 2 }],
+      },
+    ])
+    // The entry counts as ours: a foreign hook next to it survives, ours is the one removed.
+    const foreign = { matcher: 'Edit', hooks: [{ type: 'command', command: 'lint' }] }
+    const mixed = { ...claude, PreToolUse: [...(claude.PreToolUse as unknown[]), foreign] }
+    expect(hooksPresent('claude-code', { PreToolUse: [pathCheck(mixed)[0]] })).toBe(true)
+    expect(hooksPresent('claude-code', { PreToolUse: [foreign] })).toBe(false)
+  })
   it('hook templates stay in sync with the generator', () => {
     const dir = join(__dirname, '../../../mcp/templates/hooks')
     const cmd = ['eight76']
@@ -2118,6 +2147,7 @@ describe('sub-agent visibility', () => {
     expect(flat('PreToolUse')).toEqual([
       ['Bash', false],
       ['Agent|Task', false],
+      ['Edit|MultiEdit|Write|NotebookEdit', false],
     ])
     expect(flat('PostToolUse').map(([, a]) => a)).toEqual([false, true, false])
   })

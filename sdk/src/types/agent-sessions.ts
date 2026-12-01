@@ -84,6 +84,9 @@ export interface AgentSession {
   parentId: string | null
   depth: number
   projectId: string
+  /** Who started the session. Absent until the server reports it; the live view then assumes the viewer. */
+  userId?: string | null
+  userName?: string | null
   issueId: string
   issueKey: string | null
   runId: string
@@ -287,6 +290,16 @@ export interface StartAgentSessionInput {
   runRef?: string
   t3Thread?: boolean
   machineId?: string
+  /** Harness account that runs the session; shown on its Issue claim. */
+  accountLabel?: string
+  /** Name teammates see on this session's Issue claim. */
+  holderName?: string
+  /** Path globs this session will change; a live claim with an overlapping scope on the same repository and branch is refused (SCOPE_CONFLICT). */
+  scope?: string[]
+  repository?: string
+  branch?: string
+  /** Share an Issue another Run has claimed: the same delivery, a reviewer or a fix pass. Without it the start fails with ISSUE_CLAIMED. */
+  join?: boolean
   identity?: {
     harness?: string
     harnessVersion?: string

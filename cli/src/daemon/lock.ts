@@ -1,4 +1,5 @@
-import { readFile, rm, writeFile } from 'node:fs/promises'
+import { randomUUID } from 'node:crypto'
+import { link, readFile, rm, writeFile } from 'node:fs/promises'
 
 import { processStartTime } from '@876/projects/agent-lineage'
 
@@ -6,7 +7,7 @@ import { isProcessAlive } from './watcher.js'
 
 export type LockRecord = { pid: number; startTime: string | null }
 
-/** Reads `daemon.lock`; null when missing or malformed. */
+/** Reads the process identity written by acquireLock. */
 export async function readLock(file: string): Promise<LockRecord | null> {
   try {
     const raw = JSON.parse(await readFile(file, 'utf8')) as Partial<LockRecord>
@@ -20,23 +21,31 @@ export async function readLock(file: string): Promise<LockRecord | null> {
   }
 }
 
-/** Takes `daemon.lock`; false when a live instance already holds it. */
+/** Claims a local process lock. False when a live process holds it. */
 export async function acquireLock(file: string): Promise<boolean> {
   const record: LockRecord = {
     pid: process.pid,
     startTime: await processStartTime(process.pid),
   }
-  for (let attempt = 0; attempt < 2; attempt++) {
-    try {
-      await writeFile(file, JSON.stringify(record), { flag: 'wx', mode: 0o600 })
-      return true
-    } catch (error) {
-      if ((error as NodeJS.ErrnoException).code !== 'EEXIST') throw error
+  const pending = `${file}.${process.pid}.${randomUUID()}.tmp`
+  // Publish the complete identity atomically so a contender never sees an
+  // empty lock file while its live owner is still writing it.
+  await writeFile(pending, JSON.stringify(record), { flag: 'wx', mode: 0o600 })
+  try {
+    for (let attempt = 0; attempt < 2; attempt++) {
+      try {
+        await link(pending, file)
+        return true
+      } catch (error) {
+        if ((error as NodeJS.ErrnoException).code !== 'EEXIST') throw error
+      }
+      const holder = await readLock(file)
+      if (holder && (await isProcessAlive(holder.pid, holder.startTime)))
+        return false
+      await rm(file, { force: true })
     }
-    const holder = await readLock(file)
-    if (holder && (await isProcessAlive(holder.pid, holder.startTime)))
-      return false
-    await rm(file, { force: true })
+    return false
+  } finally {
+    await rm(pending, { force: true })
   }
-  return false
 }

@@ -1,0 +1,128 @@
+import { mkdtemp, mkdir, rm, writeFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import type { ExecutionBoard, ExecutionRequest } from '@876/projects'
+
+import { parseWaitDuration } from '../cli.js'
+import { ServerAdmission } from './admission-board.js'
+import type { DaemonApi } from './api.js'
+import { commandFleet, formatExecutionBoard } from './fleet-command.js'
+
+const request = (over: Partial<ExecutionRequest>): ExecutionRequest => ({
+  id: 'i', key: 'k', state: 'queued', reasonCode: null, reasonDetail: null,
+  machineId: 'hz-main', orchestratorId: 'exe_orch', runId: 'r', issueId: 'iss',
+  issueIdentifier: 'PROJ-215', memoryMb: 1500, accountRef: null, ageSeconds: 30,
+  expiresAt: null, leaseId: null, attemptNumber: 0, ...over,
+})
+
+const board: ExecutionBoard = {
+  machines: [
+    {
+      machineId: 'hz-main',
+      label: 'hz-main',
+      online: true,
+      requests: [
+        request({ key: 'a', state: 'running', ageSeconds: 4000 }),
+        request({
+          key: 'b', state: 'queued', issueIdentifier: 'PROJ-216', orchestratorId: 'exe_two',
+          reasonCode: 'MACHINE_AT_CAPACITY', reasonDetail: '3 workers hold the machine\'s 3 slots',
+        }),
+      ],
+    },
+    { machineId: 'foxy', label: 'foxy-boxy', online: false, requests: [] },
+  ],
+}
+
+describe('eight76 fleet board', () => {
+  it('lists every request by machine with orchestrator, Issue, age and reason', () => {
+    const text = formatExecutionBoard(board)
+    expect(text).toContain('hz-main (online): 1 running, 1 waiting')
+    expect(text).toMatch(/running\s+PROJ-215\s+exe_orch 67m/)
+    expect(text).toMatch(
+      /queued\s+PROJ-216\s+exe_two 30s\s+MACHINE_AT_CAPACITY: 3 workers hold the machine's 3 slots/
+    )
+    expect(text).toContain('foxy-boxy (offline): 0 running, 0 waiting')
+  })
+
+  it('prints the board through the command, and says so when the server is unreachable', async () => {
+    const lines: string[] = []
+    const out = { log: (message: string) => void lines.push(message) }
+    const api = { executionBoard: async () => board } as unknown as DaemonApi
+    expect(await commandFleet('/h', out, ['board'], { resolveApi: async () => api })).toBe(0)
+    expect(lines.join('\n')).toContain('PROJ-216')
+    lines.length = 0
+    expect(
+      await commandFleet('/h', out, ['board'], {
+        resolveApi: async () => ({ executionBoard: async () => null }) as unknown as DaemonApi,
+      })
+    ).toBe(1)
+    expect(lines.join('\n')).toContain('unavailable')
+  })
+})
+
+describe('--max-wait', () => {
+  it('parses durations up to a day', () => {
+    expect(parseWaitDuration('90s')).toBe(90_000)
+    expect(parseWaitDuration('20m')).toBe(1_200_000)
+    expect(parseWaitDuration('2h')).toBe(7_200_000)
+    expect(parseWaitDuration('25h')).toBeNull()
+    expect(parseWaitDuration('soon')).toBeNull()
+  })
+})
+
+describe('ServerAdmission', () => {
+  let home: string
+  beforeEach(async () => {
+    home = await mkdtemp(join(tmpdir(), '876-sadm-'))
+    await mkdir(join(home, '.876'), { recursive: true })
+    await writeFile(
+      join(home, '.876', 'machine-credential.json'),
+      JSON.stringify({ machineId: 'm1', credential: 'secret' })
+    )
+  })
+  afterEach(() => rm(home, { recursive: true, force: true }))
+
+  const launch = {
+    key: 'exe_1', runId: 'r', parentExecutionId: 'o', briefId: 'b', memoryMb: 1000, after: [],
+  }
+  const input = {
+    launches: [launch],
+    capacity: { maxWorkers: 2, availableMb: 4000, pressure: 0 },
+    live: [], holds: [],
+  }
+
+  it('posts a launch once and claims with the machine credential', async () => {
+    const post = vi.fn(async (..._args: unknown[]) => request({}))
+    const claim = vi.fn(async (..._args: unknown[]) => ({ claimed: null, waiting: [], ended: [] }))
+    const admission = new ServerAdmission({
+      api: () => ({ executionRequests: { post, claim } }) as unknown as DaemonApi,
+      homeDir: home, machineId: 'm1', log: () => {},
+    })
+    expect(await admission.round(input)).not.toBeNull()
+    await admission.round(input)
+    expect(post).toHaveBeenCalledTimes(1)
+    expect(post).toHaveBeenCalledWith('m1', 'secret', expect.objectContaining({ key: 'exe_1', machineId: 'm1' }))
+    expect(claim).toHaveBeenCalledTimes(2)
+    expect(claim.mock.calls[0]![2]).toMatchObject({ keys: ['exe_1'] })
+  })
+
+  it('answers null (the machine\'s own checks decide) when the server fails or the machine has no credential', async () => {
+    const logs: string[] = []
+    const failing = new ServerAdmission({
+      api: () => ({
+        executionRequests: { post: async () => { throw new Error('503') }, claim: vi.fn() },
+      }) as unknown as DaemonApi,
+      homeDir: home, machineId: 'm1', log: (m) => logs.push(m),
+    })
+    expect(await failing.round(input)).toBeNull()
+    expect(logs[0]).toContain("using this machine's own checks")
+    const otherMachine = new ServerAdmission({
+      api: () => ({ executionRequests: { post: vi.fn(), claim: vi.fn() } }) as unknown as DaemonApi,
+      homeDir: home, machineId: 'not-this-machine', log: () => {},
+    })
+    expect(await otherMachine.round(input)).toBeNull()
+    const noApi = new ServerAdmission({ api: () => null, homeDir: home, machineId: 'm1', log: () => {} })
+    expect(await noApi.round(input)).toBeNull()
+  })
+})

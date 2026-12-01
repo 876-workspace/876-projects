@@ -1,4 +1,5 @@
 import type {
+  IssueClaim,
   IssueDisplayState,
   ListIssuesQuery,
 } from '@876/projects/contracts'
@@ -33,15 +34,29 @@ export async function BoardData({
   display?: IssueDisplayState
 }) {
   const { orgId, userId } = await requireProjectsContext()
-  const [result, statesResult, members, projectList, labels] =
+  const [result, statesResult, members, projectList, labels, claimsResult] =
     await Promise.all([
       projects.issues.list(orgId, { ...query, limit: 100 }),
       projects.workflowStates.list(orgId),
       loadMemberLabels(orgId),
       projects.projects.list(orgId, { limit: 100 }),
       projects.labels.list(orgId),
+      projects.agentSessions.claims(orgId, { limit: 200 }),
     ])
-  const rows = (result.data?.data ?? []).filter(
+  // A failed claims read only hides the claim line; it never blocks the board.
+  const claimsByIssue = new Map<string, IssueClaim[]>()
+  for (const claim of claimsResult.data?.claims ?? [])
+    claimsByIssue.set(claim.issueId, [
+      ...(claimsByIssue.get(claim.issueId) ?? []),
+      claim,
+    ])
+  const rows = (result.data?.data ?? [])
+    .map((issue) =>
+      claimsByIssue.has(issue.id)
+        ? { ...issue, claims: claimsByIssue.get(issue.id) }
+        : issue
+    )
+    .filter(
     (issue) => display.showSubIssues || !issue.parentIssueId
   )
   const loadError =

@@ -26,6 +26,7 @@ export interface T3UsageWindowSource {
   readWindows(input: {
     t3InstanceId: string
     harnessKey: string
+    signal?: AbortSignal
   }): Promise<readonly T3UsageWindow[]>
 }
 
@@ -64,11 +65,13 @@ export async function readT3UsageWindows(
     harnessKey: string
     t3InstanceId: string
     confidence?: LimitConfidence
+    signal?: AbortSignal
   }
 ): Promise<LimitInput[]> {
   const windows = await source.readWindows({
     t3InstanceId: input.t3InstanceId,
     harnessKey: input.harnessKey,
+    ...(input.signal ? { signal: input.signal } : {}),
   })
   return windows.map((window) => {
     const used = window.used ?? null

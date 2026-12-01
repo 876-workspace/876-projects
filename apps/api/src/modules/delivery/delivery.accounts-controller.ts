@@ -8,6 +8,7 @@ import {
   upsertAccountInstanceInputSchema,
 } from '@876/projects/contracts'
 import { sendProjectsResult } from '../../http/result.js'
+import { getActorUserId } from '../../http/session-auth.js'
 import * as service from './delivery.accounts-service.js'
 
 const organizationParams = z.object({ organizationId: z.string().min(1) })
@@ -33,7 +34,8 @@ export async function listAccounts(req: Request, res: Response) {
     res,
     await service.listAccounts(
       organizationId,
-      listAccountsQuerySchema.parse(req.query)
+      listAccountsQuerySchema.parse(req.query),
+      { userId: getActorUserId(req, res) }
     )
   )
 }
@@ -42,7 +44,9 @@ export async function retrieveAccount(req: Request, res: Response) {
   const { organizationId, accountRef } = accountParams.parse(req.params)
   return sendProjectsResult(
     res,
-    await service.retrieveAccount(organizationId, accountRef)
+    await service.retrieveAccount(organizationId, accountRef, {
+      userId: getActorUserId(req, res),
+    })
   )
 }
 

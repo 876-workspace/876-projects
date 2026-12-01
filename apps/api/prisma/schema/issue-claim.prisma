@@ -1,0 +1,92 @@
+/// One agent session's hold on an Issue. A new table because no existing
+/// record fits: Execution.assignedIssueId has no scope, machine, previous
+/// state or release reason and stays set after the work ends, and
+/// OperationLock is keyed by an opaque scope string with a fencing token,
+/// not by an Issue and its previous workflow state.
+model IssueClaim {
+  id                  String  @id
+  tenantId            String  @map("tenant_id")
+  projectId           String  @map("project_id")
+  issueId             String  @map("issue_id")
+  runId               String  @map("run_id")
+  executionId         String  @map("execution_id")
+  parentExecutionId   String? @map("parent_execution_id")
+  harnessKey          String? @map("harness_key")
+  accountLabel        String? @map("account_label")
+  machineId           String? @map("machine_id")
+  scopePaths          String[] @map("scope_paths")
+  repository          String?
+  branch              String?
+  /// Workflow state key and id before the claim moved the Issue; null when the claim did not move it.
+  previousStatus      String? @map("previous_status")
+  previousStateId     String? @map("previous_state_id")
+  /// State the claim moved the Issue to; restore only applies while the Issue is still there.
+  startedStatus       String? @map("started_status")
+  joined              Boolean @default(false)
+  /// The person the claim works for; shown to teammates as the holder name, never their account or machine.
+  ownerUserId         String? @map("owner_user_id")
+  ownerName           String? @map("owner_name")
+  startedAt           BigInt  @map("started_at")
+  lastHeartbeatAt     BigInt  @map("last_heartbeat_at")
+  releasedAt          BigInt? @map("released_at")
+  releaseReason       String? @map("release_reason")
+  createdAt           BigInt  @map("created_at")
+  updatedAt           BigInt  @map("updated_at")
+
+  tenant    Tenant    @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  issue     Issue     @relation(fields: [tenantId, issueId], references: [tenantId, id], onDelete: Cascade)
+  execution Execution @relation(fields: [tenantId, executionId], references: [tenantId, id], onDelete: Cascade)
+
+  /// Claims on one Issue and on one repository branch are serialized by advisory locks in the claim service.
+  @@index([tenantId, issueId, releasedAt])
+  @@index([tenantId, projectId, releasedAt])
+  @@index([tenantId, executionId, releasedAt])
+  @@map("projects_issue_claims")
+}
+
+/// One recurring failure of a repository, held by an open Issue. An open
+/// fingerprint is unique per Project (partial unique index in the migration,
+/// `closed_at IS NULL`); closing the Issue frees it for a recurrence. An Issue
+/// may carry several fingerprints, merged on review.
+model IssueFingerprint {
+  id          String  @id
+  tenantId    String  @map("tenant_id")
+  projectId   String  @map("project_id")
+  issueId     String  @map("issue_id")
+  fingerprint String
+  /// The normalized parts as one readable line, so a person can see why two failures matched.
+  normalized  String
+  createdAt   BigInt  @map("created_at")
+  closedAt    BigInt? @map("closed_at")
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  issue  Issue  @relation(fields: [tenantId, issueId], references: [tenantId, id], onDelete: Cascade)
+
+  @@index([tenantId, issueId])
+  @@index([tenantId, projectId, fingerprint])
+  @@map("projects_issue_fingerprints")
+}
+
+/// Paths one checkout has changed and not committed, reported by the daemon on
+/// its machine heartbeat (paths only, never content). It counts as a claim of
+/// kind `uncommitted`. Kept only for organization-registered repositories.
+model UncommittedWork {
+  id          String  @id
+  tenantId    String  @map("tenant_id")
+  machineId   String  @map("machine_id")
+  /// Hash of the checkout path; the path itself never leaves the machine.
+  checkout    String
+  repository  String
+  branch      String?
+  /// The session whose process tree has this checkout as cwd; null is `unattributed`.
+  executionId String? @map("execution_id")
+  paths       String[]
+  reportedAt  BigInt  @map("reported_at")
+
+  tenant  Tenant  @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  machine Machine @relation(fields: [tenantId, machineId], references: [tenantId, id], onDelete: Cascade)
+
+  @@unique([tenantId, machineId, checkout])
+  @@index([tenantId, repository])
+  @@map("projects_uncommitted_work")
+}

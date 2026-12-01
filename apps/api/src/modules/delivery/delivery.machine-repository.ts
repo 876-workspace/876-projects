@@ -1,6 +1,10 @@
 import type { EnrollMachine, MachineHeartbeat } from '@876/projects/contracts'
+import type { CheckoutReport } from '@876/projects/contracts'
+import { claimsVersion } from '../issue-claims/issue-claim.pathcheck.js'
+import { reportUncommitted } from '../issue-claims/issue-claim.uncommitted.js'
 import { Prisma } from '../../db/generated/prisma/client.js'
 import { prisma } from '../../db/index.js'
+import { endClosedRunExecutions, endOrphanExecutions } from './delivery.execution-sweep.js'
 
 export async function enrollMachine(input: {
   tenantId: string
@@ -8,10 +12,18 @@ export async function enrollMachine(input: {
   tokenHash: string
   presentedHash: string | null
   credentialId: string
+  ownerUserId: string | null
   now: bigint
 }) {
-  const { tenantId, enrollment, tokenHash, presentedHash, credentialId, now } =
-    input
+  const {
+    tenantId,
+    enrollment,
+    tokenHash,
+    presentedHash,
+    credentialId,
+    ownerUserId,
+    now,
+  } = input
   return prisma.$transaction(async (tx) => {
     // Serialize first enrollment as well as re-enrollment of an existing ID.
     await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${`${tenantId}:${enrollment.machineId}`}, 0))`
@@ -57,10 +69,24 @@ export async function enrollMachine(input: {
         : {}),
       updatedAt: now,
     }
+    // The enrolling person owns the machine. Re-enrollment never takes a machine from its owner,
+    // but claims a machine enrolled before ownership existed.
+    const ownership = {
+      ...(ownerUserId && !existing?.ownerUserId ? { ownerUserId } : {}),
+      ...(enrollment.visibility && (!existing?.ownerUserId || existing.ownerUserId === ownerUserId)
+        ? { visibility: enrollment.visibility }
+        : {}),
+    }
     await tx.machine.upsert({
       where,
-      update: data,
-      create: { id: enrollment.machineId, tenantId, ...data, createdAt: now },
+      update: { ...data, ...ownership },
+      create: {
+        id: enrollment.machineId,
+        tenantId,
+        ...data,
+        ...ownership,
+        createdAt: now,
+      },
     })
     if (!existing?.osFingerprint)
       await tx.machineEnrollment.create({
@@ -155,7 +181,7 @@ export async function recordMachineHeartbeat(
         ? body.t3LinkedEnvironments
         : body.facts?.t3LinkedEnvironments
 
-    return tx.machine.update({
+    const updated = await tx.machine.update({
       where,
       data: {
         lastHeartbeatAt: now,
@@ -197,6 +223,10 @@ export async function recordMachineHeartbeat(
           : {}),
       },
     })
+    // Include this heartbeat's observations in the tenant-wide cleanup cycle.
+    await endClosedRunExecutions(tx, tenantId, now)
+    await endOrphanExecutions(tx, tenantId, now)
+    return updated
   })
 }
 
@@ -345,4 +375,34 @@ export async function listRunMachineIds(tenantId: string, runId: string) {
     distinct: ['machineId'],
   })
   return rows.flatMap((row) => row.machineId ?? [])
+}
+
+/**
+ * Replaces the uncommitted paths this machine's checkouts report. Only the
+ * organization's registered repositories are kept.
+ */
+export async function recordCheckouts(
+  tenantId: string,
+  machineId: string,
+  checkouts: readonly CheckoutReport[],
+  now: bigint
+) {
+  return prisma.$transaction(async (tx) => {
+    const registered = await tx.repository.findMany({
+      where: { tenantId },
+      select: { url: true },
+    })
+    return reportUncommitted(tx, {
+      tenantId,
+      machineId,
+      checkouts,
+      registeredRepositories: registered.map((row) => row.url),
+      timestamp: now,
+    })
+  })
+}
+
+/** The change marker the heartbeat response carries for the daemon's path index. */
+export async function readClaimsVersion(tenantId: string) {
+  return prisma.$transaction((tx) => claimsVersion(tx, tenantId))
 }

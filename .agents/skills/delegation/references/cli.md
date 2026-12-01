@@ -250,12 +250,7 @@ Gemini experience and is not true of the whole tool. Measured 2026-09-06:
 | Gemini models         | 66%    | 100%     |
 | Claude and GPT models | 0%     | disabled |
 
-**Check before delegating, never guess** — quota state is a one-line query that
-costs nothing and needs no agent turn:
-
-```bash
-agy --output-format json --print-timeout 60s -p "/quota"
-```
+Check recorded quota with `eight76 usage snapshot` before delegating.
 
 An exhausted bucket does not fail loudly. It returns `"status":"ERROR"` with
 `"error":"Individual quota reached…"` in the `stream-json` result — and under

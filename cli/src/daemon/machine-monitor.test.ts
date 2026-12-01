@@ -123,6 +123,44 @@ describe('machine monitor heartbeat integration', () => {
       enrollMachine.mock.calls[0]![1]
     )
   })
+  it('reports uncommitted checkouts on change only, attributed by the observed processes, and passes on the claims marker', async () => {
+    const dir = await home()
+    const report = {
+      checkout: 'chk1',
+      repository: 'github.com/acme/repo',
+      branch: 'main',
+      executionId: 'ex_a',
+      paths: ['a.ts'],
+    }
+    let current = [report]
+    const checkouts = vi.fn(async () => current)
+    const onClaimsVersion = vi.fn()
+    const machineHeartbeat = vi
+      .fn()
+      .mockResolvedValue({ draining: false, repositories: [], claimsVersion: 'v7' })
+    const api = {
+      enrollMachine: async (_input: unknown, credential: string) => ({ machineId: 'machine', credential }),
+      machineHeartbeat,
+    } as unknown as DaemonApi
+    const observer = {
+      scan: async () => ({ changed: false, processes: [{ cwd: '/repo', executionId: 'ex_a' }] }),
+      sentSet: vi.fn(),
+    }
+    const monitor = new MachineMonitor(dir, 'machine', () => api, observer as never, {
+      ...noT3Options,
+      checkouts,
+      onClaimsVersion,
+    })
+    await monitor.tick([], 0, true)
+    expect(checkouts).toHaveBeenCalledWith([{ cwd: '/repo', executionId: 'ex_a' }])
+    expect(machineHeartbeat.mock.calls[0]![2]).toMatchObject({ checkouts: [report] })
+    expect(onClaimsVersion).toHaveBeenCalledWith('v7')
+    await monitor.tick([], 0, true)
+    expect(machineHeartbeat.mock.calls[1]![2]).not.toHaveProperty('checkouts')
+    current = []
+    await monitor.tick([], 0, true)
+    expect(machineHeartbeat.mock.calls[2]![2]).toMatchObject({ checkouts: [] })
+  })
   it('retries an offline enrollment with the same identity and token', async () => {
     const dir = await home()
     const enrollMachine = vi

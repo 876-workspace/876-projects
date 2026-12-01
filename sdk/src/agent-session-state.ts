@@ -62,6 +62,8 @@ export interface SessionState {
   kinds?: Record<string, string>
   /** Last time (ms) a hook sent a throttled signal, keyed by 876 session id. */
   sent?: Record<string, number>
+  /** The fleet digest this session last saw: injected only when its revision moves. */
+  fleet?: { revision: string; values: Record<string, string>; checkedAt: number }
   /** Set when a daemon tap owns session bookkeeping so hooks skip duplicate updates. */
   tapped?: { by: 'stream' | 'transcript'; at: number }
 }

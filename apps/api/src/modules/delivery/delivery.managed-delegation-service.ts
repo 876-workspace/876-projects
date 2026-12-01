@@ -35,6 +35,7 @@ import * as repository from './delivery.repository.js'
 import { budgetStatus } from './delivery.usage.js'
 import { checkDelegation } from './delivery.execution-policy-service.js'
 import { advanceForDeliverySafely, resolveIssue } from '../issues/index.js'
+import { claimIssue, claimRefusal } from '../issue-claims/index.js'
 import type {
   CreateDelegationBody,
   ListDelegationsQuery,
@@ -164,7 +165,8 @@ function toStatusFromSnapshot(
 export async function createDelegation(
   organizationId: string,
   body: CreateDelegationBody & { allowOpenDecisions?: boolean },
-  callerPrincipal?: DelegationCallerPrincipal | null
+  callerPrincipal?: DelegationCallerPrincipal | null,
+  actorUserId?: string | null
 ): Promise<ServiceResult<DelegationStatus>> {
   if (
     callerPrincipal &&
@@ -623,8 +625,33 @@ export async function createDelegation(
         runtimeUpdatedAt: timestamp,
       },
       eventId: generateId('deliveryEvent'),
+      // The Issue claim, its conflict checks and the status move share the
+      // delegation's transaction: a refused claim creates no worker.
+      afterCreate: async (tx) => {
+        await claimIssue(tx, {
+          organizationId,
+          tenantId,
+          projectId: targetRun.projectId,
+          issueId: resolvedIssue?.id ?? targetRun.issueId,
+          runId: targetRun.id,
+          executionId,
+          parentExecutionId: parent.id,
+          harnessKey: attribution.harnessKey ?? requestedHarness,
+          accountLabel: body.accountLabel ?? null,
+          ownerUserId: actorUserId ?? null,
+          ownerName: body.holderName ?? null,
+          machineId: body.machineId ?? null,
+          scopePaths: briefScopePaths,
+          repository: body.repository ?? null,
+          branch: body.branch ?? null,
+          join: body.join ?? false,
+          timestamp,
+        })
+      },
     })
   } catch (error) {
+    const claimRefused = claimRefusal(error)
+    if (claimRefused) return { data: null, error: claimRefused }
     const placementTxError = mapBriefPlacementTxError(error)
     if (placementTxError !== null) {
       return { data: null, error: placementTxError }

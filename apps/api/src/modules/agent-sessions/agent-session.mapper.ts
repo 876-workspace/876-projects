@@ -32,6 +32,7 @@ import type { Prisma } from '../../db/generated/prisma/client.js'
 import { serializeRunStep } from '../delivery/index.js'
 import { serializeTaskWorkers } from '../run-tasks/index.js'
 import { sortBriefAttempts } from '../delivery/brief-attempts.js'
+import { isTerminalRunStatus } from '../delivery/delivery.lifecycle.js'
 
 export const sessionInclude = {
   run: {
@@ -659,7 +660,10 @@ export function mapSession(
   const process = processStatus
     ? { status: processStatus, heartbeatAt: processHeartbeatAt }
     : null
-  const state: AgentSession['state'] = row.sessionOutcome
+  // A closed Run accepts no status writes, so its open executions are ended
+  // here even before the sweep records it; the live view never counts them.
+  const state: AgentSession['state'] =
+    row.sessionOutcome || isTerminalRunStatus(row.run.status ?? '')
     ? 'ended'
     : agentSessionState({ endedAt, startedAt, lastActivityAt, process }, now)
   const runtimeSummary = buildRuntimeSummary(

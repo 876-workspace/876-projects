@@ -1,6 +1,14 @@
 import { z } from 'zod'
 import type { StoredEndReason } from '../agent-end-reason.js'
 import { request } from '../request.js'
+import {
+  claimOrCreateResultSchema,
+  issueClaimLineSchema,
+  pathCheckResultSchema,
+  pathIndexSchema,
+  type ClaimOrCreateInput,
+  type PathCheckInput,
+} from '../types/issue-claims.js'
 import type { RunMilestone } from '../run-milestones.js'
 import type { Runtime } from '../runtime.js'
 import type { ObserverHealth } from '../runtime/display-state.js'
@@ -377,6 +385,74 @@ export function createAgentSessionsResource(runtime: Runtime) {
           ...options,
         },
         z.object({ sessions: z.array(sessionSchema) }).loose()
+      )
+    },
+    /** Live Issue claims, one compact line each, for the context digest. */
+    claims(
+      organizationId: string,
+      query: { projectId?: string; limit?: number } = {},
+      options: RequestOptions = {}
+    ) {
+      return request(
+        runtime,
+        {
+          method: 'GET',
+          path: `/v1/organizations/${encodeURIComponent(organizationId)}/delivery/issue-claims`,
+          query: { ...query },
+          ...options,
+        },
+        z.object({ claims: z.array(issueClaimLineSchema) }).loose()
+      )
+    },
+    /**
+     * Claims the open Issue with this defect fingerprint, or creates and claims
+     * one, in one transaction. Another holder fails with ISSUE_CLAIMED, whose
+     * details name the Issue and the holder.
+     */
+    claimOrCreate(
+      organizationId: string,
+      input: ClaimOrCreateInput,
+      options: RequestOptions = {}
+    ) {
+      return request(
+        runtime,
+        {
+          method: 'POST',
+          path: `/v1/organizations/${encodeURIComponent(organizationId)}/delivery/issue-claims/claim-or-create`,
+          body: input,
+          ...options,
+        },
+        claimOrCreateResultSchema
+      )
+    },
+    /** The server's verdict for one edit: allow, extend (the path joins the session's claim) or block. */
+    pathCheck(
+      organizationId: string,
+      sessionId: string,
+      input: PathCheckInput,
+      options: RequestOptions = {}
+    ) {
+      return request(
+        runtime,
+        {
+          method: 'POST',
+          path: `/v1/organizations/${encodeURIComponent(organizationId)}/delivery/agent-sessions/${encodeURIComponent(sessionId)}/path-check`,
+          body: input,
+          ...options,
+        },
+        pathCheckResultSchema
+      )
+    },
+    /** Every claim and uncommitted checkout the caller may see, redacted for them: the daemon's local path index. */
+    pathIndex(organizationId: string, options: RequestOptions = {}) {
+      return request(
+        runtime,
+        {
+          method: 'GET',
+          path: `/v1/organizations/${encodeURIComponent(organizationId)}/delivery/issue-claims/index`,
+          ...options,
+        },
+        pathIndexSchema
       )
     },
     retrieve(organizationId: string, id: string, options: RequestOptions = {}) {

@@ -853,3 +853,95 @@ describe('advanceForDelivery', () => {
     }
   )
 })
+
+describe('moveForClaim', () => {
+  const actor = { type: 'agent' as const, id: 'exe_1' }
+  const unstarted = {
+    id: 'wfs_todo',
+    key: 'todo',
+    category: 'unstarted',
+    position: 1,
+    archivedAt: null,
+  }
+  const started = {
+    id: 'wfs_in-progress',
+    key: 'in-progress',
+    category: 'started',
+    position: 2,
+    archivedAt: null,
+  }
+
+  function claimTx(options: { hasStarted: boolean; taken?: string[] }) {
+    const row = issueRow()
+    const create = vi.fn().mockResolvedValue({})
+    const tx = {
+      ...activeTx,
+      retrieveIssueForUpdate: vi.fn().mockResolvedValue(row),
+      transactionClient: {
+        issue: {
+          findFirst: vi.fn().mockResolvedValue({
+            tenantId: tenant.id,
+            status: 'todo',
+            workflowStateId: 'wfs_todo',
+            teamId: null,
+          }),
+        },
+        workflowState: {
+          findFirst: vi
+            .fn()
+            .mockResolvedValueOnce(options.hasStarted ? { id: 'x' } : null)
+            .mockResolvedValue({ position: 1 }),
+          findMany: vi
+            .fn()
+            .mockResolvedValue((options.taken ?? []).map((key) => ({ key }))),
+          create,
+        },
+        projectDevelopmentPolicy: {
+          findFirst: vi.fn().mockResolvedValue(null),
+        },
+      },
+    }
+    repository.retrieve.mockResolvedValue(row)
+    workStructure.listWorkflowStates.mockReset()
+    workStructure.listWorkflowStates.mockResolvedValue({
+      data: [unstarted, started],
+      error: null,
+    })
+    return { tx, create }
+  }
+
+  it('creates an In progress started state when the workflow has none, then moves the Issue and records where it was', async () => {
+    const { tx, create } = claimTx({ hasStarted: false })
+    const move = await service.moveForClaim(
+      'org_1',
+      'iss_1',
+      tx as unknown as Parameters<typeof service.moveForClaim>[2],
+      actor
+    )
+    expect(create).toHaveBeenCalledWith({
+      data: expect.objectContaining({
+        key: 'in-progress',
+        name: 'In progress',
+        category: 'started',
+      }),
+    })
+    expect(move).toMatchObject({
+      moved: true,
+      previousStatus: 'todo',
+      previousStateId: 'wfs_todo',
+      startedStatus: 'in-progress',
+    })
+  })
+
+  it('creates nothing when the workflow already has a started state', async () => {
+    const { tx, create } = claimTx({ hasStarted: true })
+    const move = await service.moveForClaim(
+      'org_1',
+      'iss_1',
+      tx as unknown as Parameters<typeof service.moveForClaim>[2],
+      actor
+    )
+    expect(create).not.toHaveBeenCalled()
+    expect(move.moved).toBe(true)
+  })
+})

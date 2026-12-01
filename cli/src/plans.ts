@@ -3,7 +3,12 @@ import path from 'node:path'
 import { PLAN_DOCUMENT_MAX_BYTES } from '@876/projects'
 import type { PlanImportContent, PlanImportResult, PlanReconcileChange } from '@876/projects'
 import { mergePlanImportResults, planImportBatches } from './plans-batches.js'
-import { formatPlanImportSummary, parsePlanningFolder } from '@876/projects/planning-folder'
+import {
+  checkPlanningFolderWriting,
+  formatPlanImportSummary,
+  parsePlanningFolder,
+  planImportGoal,
+} from '@876/projects/planning-folder'
 import type { DelegationApi } from './daemon/delegations.js'
 import { resolveDelegationApi } from './daemon/delegations.js'
 
@@ -494,6 +499,19 @@ export async function plansImportCommand(
     return base ? { ...file, base } : file
   })
 
+  const parsed = parsePlanningFolder(apiFiles)
+  const goalCandidate = planImportGoal(parsed, effectiveGoal)
+  const writingFindings = checkPlanningFolderWriting(parsed, {
+    createIssue: !effectiveIssue && !parsed.issueKey,
+    newGoalName: goalCandidate?.name ?? goalCandidate?.key ?? null,
+  })
+  if (writingFindings.some((finding) => finding.severity === 'error')) {
+    deps.print(`Could not import ${folderName}:`)
+    for (const { path, message } of writingFindings)
+      deps.print(`${path}: ${message}`)
+    return 1
+  }
+
   const api =
     deps.api ??
     (await resolveDelegationApi(deps.homeDir ?? process.env.HOME ?? ''))
@@ -517,7 +535,7 @@ export async function plansImportCommand(
 
   const { batches, notUploaded } = dryRun
     ? { batches: [apiFiles], notUploaded: [] }
-    : planImportBatches(apiFiles)
+    : planImportBatches(apiFiles, parsed)
   const results: PlanImportResult[] = []
   const repoChanges = new Map<string, string>()
   const syncedBases = new Map<string, PlanImportContent>()
@@ -560,12 +578,18 @@ export async function plansImportCommand(
     }
     if (res.error) {
       deps.print(`Could not import ${folderName}: ${res.error.message}`)
-      // TODO(guidance): Planning-folder API error code and details output format.
       deps.print(res.error.code)
-      if (res.error.details !== undefined) {
-        deps.print(JSON.stringify(res.error.details))
+      const details = res.error.details
+      const violations =
+        details && typeof details === 'object' && 'violations' in details
+          ? details.violations
+          : undefined
+      if (res.error.code === 'projects/plan-import-invalid' && Array.isArray(violations)) {
+        for (const { path, message } of violations) deps.print(`${path}: ${message}`)
+      } else if (details !== undefined) {
+        deps.print(JSON.stringify(details))
       }
-      if (batches.length > 1) {
+      if (index > 0) {
         deps.print(
           `Groups 1 to ${index} were imported; run the command again to continue.`
         )

@@ -758,6 +758,10 @@ export const OPERATION_CATALOG: Readonly<Record<string, CatalogRecord>> = {
     route: 'read',
     effect: 'read',
   },
+  'issue.claim_or_create': {
+    route: 'write',
+    effect: 'write',
+  },
   'issue.create': {
     route: 'write',
     effect: 'write',

@@ -355,6 +355,7 @@ export const goalSchema = z.object({
   parentGoalId: z.string().nullable(),
   key: z.string(),
   name: z.string(),
+  writingWarnings: z.array(z.string()).optional(),
   summary: z.string().max(280).nullable().optional(),
   description: z.string().nullable(),
   status: z.string(),
@@ -1278,9 +1279,14 @@ export interface SetProjectLabelsInput {
 }
 
 export { shippedStateSchema, type ShippedState } from './types/shipped.js'
+export * from './types/issue-claims.js'
+import { issueClaimSchema } from './types/issue-claims.js'
 import { shippedStateSchema } from './types/shipped.js'
 
 export const issueSchema = z.object({
+  writingWarnings: z.array(z.string()).optional(),
+  /** Single-Issue reads: live agent claims on this Issue. */
+  claims: z.array(issueClaimSchema).optional(),
   /** Single-Issue reads: the branch name in the project's configured format. */
   branchName: z.string().optional(),
   /** Single-Issue reads: whether the work reached staging or production. */
@@ -2110,6 +2116,8 @@ export interface ListIssuesQuery {
   includeDeleted?: boolean
   includeArchived?: boolean
   creator?: string
+  /** true: only Issues with a live agent claim; false: only unclaimed Issues. */
+  claimed?: boolean
   order?: IssueOrder
   limit?: number
   startingAfter?: string
@@ -5355,6 +5363,7 @@ export const briefSchema = z.object({
   updatedAt: z.number(),
   /** Advisory scope overlaps; only returned by create and update. */
   warnings: z.array(briefScopeOverlapSchema).optional(),
+  writingWarnings: z.array(z.string()).optional(),
   missingSections: z.array(z.string()).optional(),
 })
 export type Brief = z.infer<typeof briefSchema>
@@ -7259,6 +7268,7 @@ export const limitSnapshotInputSchema = z.strictObject({
   limit: z.number().finite().nullable().default(null),
   usedPercent: z.number().min(0).max(100).nullable(),
   state: limitStateSchema,
+  cleared: z.literal(true).optional(),
   provenance: limitProvenanceSchema,
   confidence: limitConfidenceSchema.default('medium'),
   resetsAt: z.number().int().nullable(),

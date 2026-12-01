@@ -113,7 +113,8 @@ export function sessionInput(args: SessionArgs): Record<string, unknown> {
       input[field] = rest[field as keyof typeof rest]
   }
   if (tasks !== undefined) {
-    if (action === 'start') input.plan = tasks.map((task) => task.title)
+    if (action === 'start')
+      input.tasks = tasks.map(({ title, status }) => ({ title, status }))
     else input.tasks = tasks
   }
   return input

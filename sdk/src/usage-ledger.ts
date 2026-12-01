@@ -66,6 +66,7 @@ export const usageLimitReadingSchema = z.object({
   resetsIn: z.number().int().nullable(),
   observedAt: z.number().int(),
   observedOnMachineId: z.string().nullable(),
+  cleared: z.literal(true).optional(),
 })
 export type UsageLimitReading = z.infer<typeof usageLimitReadingSchema>
 
@@ -85,16 +86,16 @@ export function formatUsageReadingAge(observedAt: number, now: number): string {
 export const SUCCESSFUL_TURN_WINDOW = 'successful_turn'
 
 export function currentUsageReadings<T extends Pick<UsageLimitReading,
-  'harnessKey' | 'accountRef' | 'bucket' | 'windowKind' | 'scopeModel' | 'state' | 'observedAt'
+  'harnessKey' | 'accountRef' | 'bucket' | 'windowKind' | 'scopeModel' | 'state' | 'observedAt' | 'cleared'
 >>(rows: readonly T[]): T[] {
-  return rows.filter((row) => row.state !== 'exhausted' || !rows.some((other) =>
-    other.state === 'available' && other.observedAt > row.observedAt &&
+  return rows.filter((row) => !row.cleared && (row.state !== 'exhausted' || !rows.some((other) =>
+    !other.cleared && other.state === 'available' && other.observedAt > row.observedAt &&
     other.harnessKey === row.harnessKey && other.accountRef === row.accountRef &&
     other.bucket === row.bucket &&
     (other.scopeModel === null || other.scopeModel === row.scopeModel) &&
     (other.windowKind === row.windowKind ||
       other.windowKind === SUCCESSFUL_TURN_WINDOW || row.windowKind === 'unknown')
-  ))
+  )))
 }
 
 function formatLimitNumber(value: number): string {

@@ -8,6 +8,7 @@ import { issueFilterToPrismaWhere } from './issue-filter-query.js'
 import { issueLifecycle } from './issue-lifecycle.js'
 import { getError, type ProjectsError } from '../../http/errors.js'
 import { getLogger } from '../../platform/logger.js'
+import { validateRecordWriting } from '../../platform/record-writing.js'
 import { generateId } from '../../platform/ids.js'
 import {
   nowUnixSeconds,
@@ -24,6 +25,7 @@ import * as tenants from '../tenants/index.js'
 import * as workflows from '../workflows/index.js'
 import * as workStructure from '../work-structure/index.js'
 import { summarizeLinks } from './issue-links.service.js'
+import { liveClaimsForIssues } from '../issue-claims/issue-claim.reads.js'
 import * as repository from './issues.repository.js'
 import type { Prisma } from '../../db/generated/prisma/client.js'
 
@@ -495,6 +497,9 @@ export async function list(
     includeDeleted,
     includeArchived: query.include_archived === 'true',
     creator: query.creator,
+    ...(query.claimed !== undefined
+      ? { claimed: query.claimed === 'true' }
+      : {}),
     order,
     limit,
     startingAfter: query.starting_after,
@@ -534,6 +539,9 @@ export async function list(
     includeDeleted,
     includeArchived: query.include_archived === 'true',
     creator: query.creator,
+    ...(query.claimed !== undefined
+      ? { claimed: query.claimed === 'true' }
+      : {}),
     readableTeamIds,
     ...idScope,
   })
@@ -593,6 +601,8 @@ export async function create(
   if (authorization) return { data: null, error: authorization }
   if (!body.title.trim())
     return { data: null, error: getError('projects/invalid-request') }
+  const writing = validateRecordWriting('issue', body)
+  if (writing.error) return { data: null, error: writing.error }
   const projectResolution = body.projectId
     ? await resolveProject(tenant, body.projectId)
     : null
@@ -958,9 +968,10 @@ export async function create(
 
   if (context?.transaction)
     return {
-      data: serializeIssue(createdRow, {
-        projectKey: targetProject?.key ?? '',
-      }),
+      data: {
+        ...serializeIssue(createdRow, { projectKey: targetProject?.key ?? '' }),
+        ...writing.fields,
+      },
       error: null,
     }
 
@@ -993,16 +1004,19 @@ export async function create(
   )
 
   return {
-    data: serializeIssue(createdRow, {
-      projectKey: targetProject?.key ?? '',
-      labels: details?.labels,
-      commentCount: details?.commentCount ?? 0,
-      subIssueCount: details?.subIssueCount ?? 0,
-      blocked: linkSummary?.blocked ?? false,
-      relationCount: linkSummary?.relationCount ?? 0,
-      dependencyCount: linkSummary?.dependencyCount ?? 0,
-      ...structure,
-    }),
+    data: {
+      ...serializeIssue(createdRow, {
+        projectKey: targetProject?.key ?? '',
+        labels: details?.labels,
+        commentCount: details?.commentCount ?? 0,
+        subIssueCount: details?.subIssueCount ?? 0,
+        blocked: linkSummary?.blocked ?? false,
+        relationCount: linkSummary?.relationCount ?? 0,
+        dependencyCount: linkSummary?.dependencyCount ?? 0,
+        ...structure,
+      }),
+      ...writing.fields,
+    },
     error: null,
   }
 }
@@ -1033,6 +1047,7 @@ export async function retrieve(
   const shipped = (
     await releases.shippedStateForIssues(tenant.id, [row.id])
   ).get(row.id)
+  const claims = (await liveClaimsForIssues(tenant.id, [row.id])).get(row.id)
 
   return {
     data: {
@@ -1048,6 +1063,7 @@ export async function retrieve(
         ...structure,
       }),
       ...(shipped ? { shipped } : {}),
+      ...(claims?.length ? { claims } : {}),
     },
     error: null,
   }
@@ -1132,6 +1148,8 @@ async function updateWithoutOutbound(
           action: 'edit',
         })
   if (authorization) return { data: null, error: authorization }
+  const writing = validateRecordWriting('issue', body)
+  if (writing.error) return { data: null, error: writing.error }
   if (
     body.creatorUserId !== undefined &&
     body.creatorUserId !== existing.creatorUserId
@@ -1993,16 +2011,19 @@ async function updateWithoutOutbound(
   )
 
   return {
-    data: serializeIssue(updatedRow, {
-      projectKey: targetProjectKey,
-      labels: details?.labels,
-      commentCount: details?.commentCount ?? 0,
-      subIssueCount: details?.subIssueCount ?? 0,
-      blocked: linkSummary?.blocked ?? false,
-      relationCount: linkSummary?.relationCount ?? 0,
-      dependencyCount: linkSummary?.dependencyCount ?? 0,
-      ...structure,
-    }),
+    data: {
+      ...serializeIssue(updatedRow, {
+        projectKey: targetProjectKey,
+        labels: details?.labels,
+        commentCount: details?.commentCount ?? 0,
+        subIssueCount: details?.subIssueCount ?? 0,
+        blocked: linkSummary?.blocked ?? false,
+        relationCount: linkSummary?.relationCount ?? 0,
+        dependencyCount: linkSummary?.dependencyCount ?? 0,
+        ...structure,
+      }),
+      ...writing.fields,
+    },
     error: null,
   }
 }
@@ -2371,6 +2392,132 @@ export async function advanceForDelivery(
   if (result.data.status === current.status)
     return { moved: false, reason: 'not-forward' }
   return { moved: true, from: current.status, to: result.data.status }
+}
+
+export type ClaimMove = {
+  /** The Issue moved to a started state; undefined when it was already started or closed. */
+  moved: boolean
+  previousStatus: string | null
+  previousStateId: string | null
+  startedStatus: string | null
+}
+
+const CLAIM_STATE_KEYS = ['in-progress', 'claim-in-progress'] as const
+
+/**
+ * Moves a claimed Issue to its workflow's started state. A workflow without
+ * any started state gets an `In progress` one first, so claims work in every
+ * project. The move itself is the delivery advance, so history, ordering and
+ * the "never move backwards" rule stay in one place.
+ */
+export async function moveForClaim(
+  organizationId: string,
+  issueRef: string,
+  transaction: repository.TransactionRepo,
+  actor: IssueActor
+): Promise<ClaimMove> {
+  const client = transaction.transactionClient
+  const issue = await client.issue.findFirst({
+    where: { id: issueRef, tenant: { organizationId }, deletedAt: null },
+    select: {
+      tenantId: true,
+      status: true,
+      workflowStateId: true,
+      teamId: true,
+    },
+  })
+  const none: ClaimMove = {
+    moved: false,
+    previousStatus: null,
+    previousStateId: null,
+    startedStatus: null,
+  }
+  if (!issue) return none
+  const hasStarted = await client.workflowState.findFirst({
+    where: {
+      tenantId: issue.tenantId,
+      category: 'started',
+      archivedAt: null,
+      OR: [{ teamId: issue.teamId }, { teamId: null }],
+    },
+    select: { id: true },
+  })
+  if (!hasStarted) {
+    const taken = await client.workflowState.findMany({
+      where: {
+        tenantId: issue.tenantId,
+        teamId: issue.teamId,
+        key: { in: [...CLAIM_STATE_KEYS] },
+      },
+      select: { key: true },
+    })
+    const key = CLAIM_STATE_KEYS.find(
+      (candidate) => !taken.some((state) => state.key === candidate)
+    )
+    if (!key) return none
+    const last = await client.workflowState.findFirst({
+      where: { tenantId: issue.tenantId, teamId: issue.teamId },
+      orderBy: { position: 'desc' },
+      select: { position: true },
+    })
+    const timestamp = BigInt(Math.floor(Date.now() / 1000))
+    await client.workflowState.create({
+      data: {
+        id: generateId('workflowState'),
+        tenantId: issue.tenantId,
+        teamId: issue.teamId,
+        key,
+        name: 'In progress',
+        category: 'started',
+        color: '#2563eb',
+        isDefault: false,
+        position: (last?.position ?? 0) + 1,
+        createdAt: timestamp,
+        updatedAt: timestamp,
+      },
+    })
+  }
+  const advanced = await advanceForDelivery(
+    organizationId,
+    issueRef,
+    'in-progress',
+    transaction,
+    actor
+  )
+  if (!advanced.moved) return none
+  return {
+    moved: true,
+    previousStatus: issue.status,
+    previousStateId: issue.workflowStateId,
+    startedStatus: advanced.to,
+  }
+}
+
+/**
+ * Puts an Issue back where it was before a lapsed claim moved it. Only while
+ * the Issue still sits in the state the claim set: a report, a person or
+ * another claim that moved it since owns the status now.
+ */
+export async function restoreAfterLapsedClaim(
+  organizationId: string,
+  issueRef: string,
+  expected: { startedStatus: string; previousStatus: string },
+  transaction: repository.TransactionRepo,
+  actor: IssueActor
+): Promise<boolean> {
+  const current = await transaction.transactionClient.issue.findFirst({
+    where: { id: issueRef, tenant: { organizationId }, deletedAt: null },
+    select: { status: true },
+  })
+  if (!current || current.status !== expected.startedStatus) return false
+  const result = await updateWithoutOutbound(
+    organizationId,
+    issueRef,
+    { status: expected.previousStatus, actor },
+    undefined,
+    transaction
+  )
+  return result.error === null
 }
 
 /** Opens its own transaction; failures never block the caller's work. */
@@ -2832,6 +2979,11 @@ export async function createSubIssues(
           action: 'create',
         })
   if (authorization) return { data: null, error: authorization }
+  const writingChecks = parsed.data.titles.map((title) =>
+    validateRecordWriting('issue', { title })
+  )
+  const writingError = writingChecks.find((check) => check.error)?.error
+  if (writingError) return { data: null, error: writingError }
   const childTypeResult = await resolveChildWorkItemType(
     organizationId,
     resolved.tenant.id,
@@ -2907,10 +3059,10 @@ export async function createSubIssues(
     throw error
   }
   const items: SerializedIssue[] = []
-  for (const id of createdIds) {
+  for (const [index, id] of createdIds.entries()) {
     const result = await retrieve(organizationId, id)
     if (result.error) return { data: null, error: result.error }
-    items.push(result.data)
+    items.push({ ...result.data, ...writingChecks[index]?.fields })
   }
   return { data: items, error: null }
 }

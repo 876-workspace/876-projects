@@ -565,7 +565,7 @@ describe('daemon', () => {
         },
         reader: async () => {
           readerCalls += 1
-          return [row]
+          return { status: 'read', rows: [row] }
         },
       },
     })

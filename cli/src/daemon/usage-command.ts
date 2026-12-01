@@ -8,31 +8,53 @@ import { runPreflight, type RunPreflightOptions } from './preflight.js'
 import { parseHarnessEnd } from './quota-parsers.js'
 import { buildRouteHealthScopeKey } from '@876/projects/route-health'
 import { usageReadingAge } from '@876/projects/usage-ledger'
+import { quotaCheckIn, type FleetStatus } from '@876/projects'
 import { createBucketMap } from './buckets.js'
 import type { HostEnvironment } from '../env.js'
 import type { HarnessId } from '../harness.js'
 import { collectUsageSnapshot, formatUsageSnapshot } from './usage-snapshot.js'
 
-export const USAGE_HELP = 'Usage: eight76 usage snapshot [--json] | check|classify|show --harness <h> --account <a> --model <m> [--exit-code <n>] [--signal <s>] [--observed-at <epoch-seconds>]'
+export const USAGE_HELP = 'Usage: eight76 usage snapshot [--local] [--json] | check|classify|show --harness <h> --account <a> --model <m> [--exit-code <n>] [--signal <s>] [--observed-at <epoch-seconds>]'
 
 /** The same preflight used by managed launches, or a classifier for an exit tail on stdin. */
 export async function commandUsage(
   host: HostEnvironment,
   out: { log(message: string): void },
   argv: string[],
-  deps: { usage?: Omit<UsageStepDeps, 'now'>; stdin?: () => Promise<string>; now?: number; profile?: LaunchProfileEntry; probes?: RunPreflightOptions['probes'] } = {}
+  deps: { readFleet?: () => Promise<FleetStatus | null>; usage?: Omit<UsageStepDeps, 'now'>; stdin?: () => Promise<string>; now?: number; profile?: LaunchProfileEntry; probes?: RunPreflightOptions['probes'] } = {}
 ): Promise<number> {
   const [command, ...flags] = argv
   if (command === 'snapshot') {
-    if (flags.length && !(flags.length === 1 && flags[0] === '--json')) {
+    if (flags.some((flag) => flag !== '--json' && flag !== '--local')) {
       out.log(USAGE_HELP)
       return 2
+    }
+    const json = flags.includes('--json')
+    if (!flags.includes('--local')) {
+      // Every account the caller may see, read from the server (no model turn).
+      const fleet = deps.readFleet
+        ? await deps.readFleet()
+        : await (async () => {
+            const api = await resolveDelegationApi(host.homeDir)
+            const result = api
+              ? await api.projects.delivery.fleet
+                  .retrieve(api.organizationId, { signal: AbortSignal.timeout(5000) })
+                  .catch(() => null)
+              : null
+            return result?.data ?? null
+          })()
+      if (fleet) {
+        const quota = quotaCheckIn(fleet.accounts ?? [], deps.now)
+        out.log(json ? JSON.stringify(quota, null, 2) : quota.text)
+        return 0
+      }
+      out.log('The server is unreachable; reading this machine only.')
     }
     const usage = deps.usage ?? createUsageDependencies({ host, machineId: 'local' })
     const { snapshot } = await collectUsageSnapshot(usage, {
       now: deps.now === undefined ? undefined : () => deps.now!,
     })
-    out.log(flags.length ? JSON.stringify(snapshot, null, 2) : formatUsageSnapshot(snapshot))
+    out.log(json ? JSON.stringify(snapshot, null, 2) : formatUsageSnapshot(snapshot))
     return 0
   }
   const values: Record<string, string> = {}
@@ -105,7 +127,7 @@ export async function commandUsage(
     projects: api?.projects, organizationId: api?.organizationId,
   })
   if (command === 'show') {
-    out.log(JSON.stringify((await usage.ledger.read()).map((row) => ({
+    out.log(JSON.stringify((await usage.ledger.read()).filter((row) => !row.cleared).map((row) => ({
       ...row, ...usageReadingAge(row.observedAt, now),
     })), null, 2))
     return 0
@@ -119,8 +141,9 @@ export async function commandUsage(
   }
   const profile: LaunchProfileEntry = { ...(deps.profile ?? matching?.[1]), harness: harness as HarnessId, account, model }
   const name = matching?.[0] ?? account
-  const { readings } = await collectUsageSnapshot(usage, { now: () => now, profiles: { [name]: profile } })
-  await usage.ledger.record(readings)
+  await collectUsageSnapshot(usage, {
+    now: () => now, profiles: { [name]: profile }, record: true, reuseFresh: true,
+  })
   const fleet = api ? await api.projects.delivery.fleet.retrieve(api.organizationId) : null
   const result = await runPreflight({
     profile, profileName: matching?.[0] ?? account, env: host, usageOnly: true,

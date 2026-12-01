@@ -1,6 +1,8 @@
 import { parse as parseYaml } from 'yaml'
 import { PHASE_NOTE_KINDS, type PhaseNoteKind } from './plan-phases.js'
 import type { PlanDocumentKind } from './plans.js'
+import { ISSUE_KEY_PATTERN } from './agent-work-name.js'
+import { checkRecordWriting } from './work-lints.js'
 import {
   mapReviewVerdict,
   parseOrchestratorReviews,
@@ -400,7 +402,7 @@ const REPORT_FILE_RE = /^(.+)-report\.md$/
 const WORKER_LINE_RE =
   /^Worker:\s*([^/\n]+?)\s*\/\s*([^/\n]+?)(?:\s*\/\s*([^\n]+))?\s*$/im
 const GOAL_KEY_RE = /^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/
-const TITLE_ISSUE_KEY_RE = /\b([A-Z]+-\d+)\b/
+const TITLE_ISSUE_KEY_RE = new RegExp(ISSUE_KEY_PATTERN)
 const GOAL_LABEL_PATTERN =
   '(?:\\*\\*Goal:\\*\\*|__Goal:__|(?:\\*\\*Goal\\*\\*|__Goal__|Goal)\\s*:)'
 const GOAL_LINE_RE = new RegExp(
@@ -522,8 +524,7 @@ function extractManifestIssue(manifest: unknown): string | null {
 }
 
 function extractTitleIssueKey(title: string): string | null {
-  const match = title.match(TITLE_ISSUE_KEY_RE)
-  return match ? match[1]! : null
+  return title.match(TITLE_ISSUE_KEY_RE)?.[0] ?? null
 }
 
 type RawBrief = Omit<ParsedBrief, 'parentKey'> & {
@@ -914,6 +915,40 @@ export function parsePlanningFolder(
     manifest,
     problems,
   }
+}
+
+export function planImportGoal(
+  parsed: ParsedFolder,
+  override?: string
+): ParsedGoal | null {
+  const input = override?.trim()
+  return input
+    ? { key: GOAL_KEY_RE.test(input) ? input : null, name: input }
+    : parsed.goal
+}
+
+export function checkPlanningFolderWriting(
+  parsed: ParsedFolder,
+  candidates: { createIssue: boolean; newGoalName: string | null }
+) {
+  return [
+    ...(candidates.createIssue && parsed.plan
+      ? checkRecordWriting('issue', { title: parsed.plan.title }).map(
+          (finding) => ({ path: 'plan.md', ...finding })
+        )
+      : []),
+    ...(candidates.newGoalName
+      ? checkRecordWriting('goal', { title: candidates.newGoalName }).map(
+          (finding) => ({ path: 'plan.md#goal', ...finding })
+        )
+      : []),
+    ...parsed.briefs.flatMap((brief) =>
+      checkRecordWriting('brief', {
+        title: brief.title,
+        description: brief.body,
+      }).map((finding) => ({ path: brief.path, ...finding }))
+    ),
+  ]
 }
 
 /** The folder name for an import whose files were passed without one: a slug of the plan's heading. */

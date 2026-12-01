@@ -35,6 +35,18 @@ import {
   isTerminalExecutionStatus,
 } from '../delivery/index.js'
 import { createIssueInTransaction, resolveIssue } from '../issues/index.js'
+import {
+  claimIssue,
+  claimRefusal,
+  releaseForExecutions,
+  releaseLapsed,
+} from '../issue-claims/index.js'
+import { pruneUsageHistoryIfDue } from '../delivery/delivery.usage-history.js'
+import {
+  liveObservedExecutionIds,
+  liveRuntimeBinding,
+  ORPHAN_SILENCE_SECONDS,
+} from '../delivery/delivery.execution-sweep.js'
 import { recordEndCheckpointSafely } from '../plans/index.js'
 import { missingChangesetNotices } from '../releases/index.js'
 import { createRunTaskInTransaction } from '../run-tasks/index.js'
@@ -123,6 +135,8 @@ async function execute<T>(
   } catch (error) {
     if (error instanceof SessionError)
       return { data: null, error: getError(error.code, error.options) }
+    const refusal = claimRefusal(error)
+    if (refusal) return { data: null, error: refusal }
     // P2028: interactive transaction expired or could not start in time.
     if ((error as { code?: string } | null)?.code === 'P2028')
       return {
@@ -418,18 +432,16 @@ async function mapped(
   id: string,
   runId?: string
 ) {
-  const rows = runId
-    ? await repository.listRun(tx, tenantId, runId)
-    : await repository.list(tx, tenantId)
+  // Read one Run's tree, never the tenant's whole history.
+  const treeRunId = runId ?? (await repository.retrieve(tx, tenantId, id))?.runId
+  if (!treeRunId) return fail('agent-sessions/not-found', { param: 'sessionId' })
+  const rows = await repository.listRun(tx, tenantId, treeRunId)
   const result = findSession(await treeWithReports(tx, tenantId, rows), id)
   if (result) return result
   if (runId) {
-    const allRows = await repository.list(tx, tenantId)
-    const fallback = findSession(
-      await treeWithReports(tx, tenantId, allRows),
-      id
-    )
-    if (fallback) return fallback
+    // The session moved Runs: read it by id, then its own Run's tree.
+    const moved = await repository.retrieve(tx, tenantId, id)
+    if (moved && moved.runId !== runId) return mapped(tx, tenantId, id, moved.runId)
   }
   return fail('agent-sessions/not-found', { param: 'sessionId' })
 }
@@ -502,14 +514,46 @@ async function loadRuntimeInputs(
 
   const projections = await tx.executionRuntimeProjection.findMany({
     where: { tenantId, executionId: { in: executionIds } },
+    select: {
+      executionId: true,
+      observerHealth: true,
+      nativeSessionState: true,
+      currentActivity: true,
+      currentActivityAt: true,
+      lastRuntimeEventAt: true,
+      lastMcpActivityAt: true,
+      quotaStateJson: true,
+      openTurnStartedAt: true,
+      approvalRequestedAt: true,
+      approvalDecidedAt: true,
+      quotaExhaustedAt: true,
+    },
   })
   const items = await tx.executionItem.findMany({
     where: { tenantId, executionId: { in: executionIds } },
-    include: { modelCall: true },
+    select: {
+      id: true,
+      executionId: true,
+      kind: true,
+      title: true,
+      status: true,
+      startedAt: true,
+      endedAt: true,
+      safeAttributesJson: true,
+      modelCall: { select: { tokensIn: true, tokensOut: true, tokensCached: true } },
+    },
     orderBy: [{ startedAt: 'desc' }, { id: 'desc' }],
   })
   const runtimeEvents = await tx.runtimeEvent.findMany({
     where: { tenantId, executionId: { in: executionIds } },
+    select: {
+      executionId: true,
+      kind: true,
+      occurredAt: true,
+      receivedAt: true,
+      source: true,
+      safeAttributesJson: true,
+    },
     orderBy: [{ occurredAt: 'desc' }, { receivedAt: 'desc' }, { id: 'desc' }],
   })
 
@@ -868,6 +912,11 @@ async function startOnBrief(
     ...(input.nativeRef ? { nativeRef: input.nativeRef } : {}),
     ...(input.parent ? { parent: input.parent } : {}),
     ...(input.identity ? { identity: input.identity } : {}),
+    ...(input.accountLabel ? { accountLabel: input.accountLabel } : {}),
+    ...(input.machineId ? { machineId: input.machineId } : {}),
+    ...(input.repository ? { repository: input.repository } : {}),
+    ...(input.branch ? { branch: input.branch } : {}),
+    ...(input.join !== undefined ? { join: input.join } : {}),
   })
   if (joined.error) return { data: null, error: joined.error }
   const id = joined.data.execution.id
@@ -895,38 +944,7 @@ async function findOpenByNativeRef(
   tenantId: string,
   nativeRef: string
 ): Promise<SessionRow | null> {
-  const all = await repository.list(tx, tenantId)
-  const matches = all
-    .filter(
-      (row) =>
-        row.nativeRef === nativeRef &&
-        row.finishedAt === null &&
-        row.sessionOutcome === null &&
-        row.status !== 'completed' &&
-        row.status !== 'failed' &&
-        row.status !== 'cancelled' &&
-        row.status !== 'canceled'
-    )
-    .sort(
-      (a, b) =>
-        Number((b.startedAt ?? b.createdAt) - (a.startedAt ?? a.createdAt)) ||
-        b.id.localeCompare(a.id)
-    )
-  if (matches[0]) return matches[0]
-  if (typeof tx.execution?.findFirst === 'function') {
-    return tx.execution.findFirst({
-      where: {
-        tenantId,
-        nativeRef,
-        finishedAt: null,
-        sessionOutcome: null,
-        status: { notIn: ['completed', 'failed', 'cancelled', 'canceled'] },
-      },
-      orderBy: [{ startedAt: 'desc' }, { createdAt: 'desc' }, { id: 'desc' }],
-      include: sessionInclude,
-    })
-  }
-  return null
+  return repository.findOpenByNativeRef(tx, tenantId, nativeRef)
 }
 
 async function ensureActiveRunForSession(
@@ -1232,7 +1250,8 @@ async function onStandingIssue(
 export async function start(
   organizationId: string,
   input: StartAgentSessionInput,
-  actorUserId?: string | null
+  actorUserId?: string | null,
+  canWriteExistingProject?: (projectId: string) => Promise<boolean>
 ): Promise<ServiceResult<AgentSessionStartResult>> {
   const tenant = await resolveEnabledTenant(organizationId)
   if (tenant.error)
@@ -1279,13 +1298,25 @@ export async function start(
       throw error
     }
   }
-  return execute(organizationId, async (tx, tenantId) => {
+  const startInTransaction = async (
+    tx: Prisma.TransactionClient,
+    tenantId: string
+  ) => {
     const timestamp = now()
+    if (input.nativeRef)
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${`native-session:${tenantId}:${input.nativeRef}`}, 0))`
     const existingByRef = input.nativeRef
       ? await findOpenByNativeRef(tx, tenantId, input.nativeRef)
       : null
 
     if (existingByRef) {
+      if (
+        canWriteExistingProject &&
+        context?.project.id !== existingByRef.run.projectId &&
+        !(await canWriteExistingProject(existingByRef.run.projectId))
+      ) {
+        fail('agent-sessions/not-found', { param: 'nativeRef' })
+      }
       // An unplanned session moves to the real Issue's Run when the agent
       // names its work; the Execution (and its live card) stays the same.
       // PROJ-220: a session wrongly registered as another orchestrator's
@@ -1300,10 +1331,29 @@ export async function start(
           // A worker delegated on a Brief stays under its orchestrator.
           !existingByRef.briefId
       )
+      // A session that starts again naming an Issue other than its own moves
+      // to it (an orchestrator the hook registered before it knew its Issue).
+      // A worker delegated on a Brief or under a parent keeps its place.
+      const assignsRoot = Boolean(
+        context &&
+          !input.unplanned &&
+          !input.parent &&
+          !existingByRef.briefId &&
+          (!existingByRef.parentExecutionId || reroot)
+      )
+      const namesOtherWork = Boolean(
+        context &&
+          assignsRoot &&
+          (context.issue
+            ? context.issue.id !== existingByRef.run.issueId
+            : context.project.id !== existingByRef.run.projectId)
+      )
       const moved =
         context &&
         !input.unplanned &&
-        (reroot || (await onStandingIssue(tx, tenantId, existingByRef)))
+        (reroot ||
+          namesOtherWork ||
+          (assignsRoot && (await onStandingIssue(tx, tenantId, existingByRef))))
           ? await resolveRootRun(
             tx,
             tenantId,
@@ -1319,20 +1369,38 @@ export async function start(
           lastServerActivityAt: timestamp,
           updatedAt: timestamp,
           ...(reroot ? { parentExecutionId: null } : {}),
-          ...(moved ? { runId: moved.runId, sessionTitle: input.title } : {}),
+          ...(moved ? { runId: moved.runId, assignedIssueId: null } : {}),
+          ...(assignsRoot ? { sessionTitle: input.title } : {}),
+          ...(assignsRoot && input.stage ? { sessionStage: input.stage } : {}),
           ...identityPatch(input.identity, existingByRef),
         },
       })
-      if (moved)
+      if (moved && moved.issueId !== existingByRef.run.issueId) {
+        // Claims follow the session: the old Issue is released here, and the
+        // new one is claimed under the claim rules when the start completes.
+        await releaseForExecutions(
+          tx, tenantId, [existingByRef.id], 'moved', timestamp
+        )
+      }
+      if (moved || (assignsRoot && input.stage && input.stage !== existingByRef.sessionStage)) {
         await recordStage(tx, {
           tenantId,
-          projectId: moved.projectId,
-          issueId: moved.issueId,
-          runId: moved.runId,
+          projectId: moved?.projectId ?? existingByRef.run.projectId,
+          issueId: moved?.issueId ?? existingByRef.run.issueId,
+          runId: moved?.runId ?? existingByRef.runId,
           executionId: existingByRef.id,
-          stage: input.stage ?? 'implementing',
+          stage: input.stage ?? (existingByRef.sessionStage as AgentSession['stage'] | null) ?? 'implementing',
           timestamp,
         })
+      }
+      const plan = input.tasks ?? input.plan?.map((title) => ({
+        title,
+        status: 'pending' as const,
+      }))
+      if (assignsRoot && plan) {
+        const row = await repository.retrieve(tx, tenantId, existingByRef.id)
+        if (row) await replaceTasks(tx, row, plan, timestamp)
+      }
       await refreshObservedRuntimeHeartbeat(
         tx,
         tenantId,
@@ -1590,6 +1658,31 @@ export async function start(
         parent?.id ?? session.id
       ),
     }
+  }
+  return execute(organizationId, async (tx, tenantId) => {
+    const started = await startInTransaction(tx, tenantId)
+    // A session that names an existing Issue claims it in the same transaction.
+    if (input.issueKey && !input.unplanned)
+      await claimIssue(tx, {
+        organizationId,
+        tenantId,
+        projectId: started.session.projectId,
+        issueId: started.session.issueId,
+        runId: started.session.runId,
+        executionId: started.session.id,
+        parentExecutionId: started.session.parentId,
+        harnessKey: input.identity?.harness ?? null,
+        accountLabel: input.accountLabel ?? null,
+        ownerUserId: actorUserId ?? null,
+        ownerName: input.holderName ?? null,
+        machineId: input.machineId ?? null,
+        scopePaths: input.scope ?? [],
+        repository: input.repository ?? null,
+        branch: input.branch ?? null,
+        join: input.join ?? false,
+        timestamp: now(),
+      })
+    return started
   })
 }
 export async function retrieve(organizationId: string, id: string) {
@@ -1597,7 +1690,7 @@ export async function retrieve(organizationId: string, id: string) {
   let ownerTenantId = ''
   const result = await execute(organizationId, async (tx, tenantId) => {
     ownerTenantId = tenantId
-    endedIds = await repository.reconcile(tx, tenantId, now())
+    endedIds = await reconcileSessions(tx, tenantId, now())
     const row = await repository.retrieve(tx, tenantId, id)
     if (!row) return fail('agent-sessions/not-found', { param: 'sessionId' })
     return mapped(tx, tenantId, id, row.runId)
@@ -1722,13 +1815,36 @@ export function update(
 export async function end(
   organizationId: string,
   id: string,
-  input: EndAgentSessionInput
+  input: EndAgentSessionInput & { onlyUnowned?: true }
 ) {
   let ownerTenantId = ''
+  let closedRunExecutions: string[] = []
   const result = await execute(organizationId, async (tx, tenantId) => {
     ownerTenantId = tenantId
     const row = await lockedSession(tx, tenantId, id)
     const timestamp = now()
+    if (input.onlyUnowned) {
+      if (input.outcome !== 'cancelled')
+        fail('projects/invalid-request', { param: 'outcome' })
+      const cutoff = timestamp - ORPHAN_SILENCE_SECONDS
+      const owner = await tx.executionRuntimeBinding.findFirst({
+        where: {
+          tenantId,
+          executionId: id,
+          AND: [{
+            OR: [
+              { provider: { not: 'local' } },
+              { authority: 'projects' },
+              { pid: { not: null } },
+            ],
+          }],
+          ...liveRuntimeBinding(cutoff),
+        },
+        select: { executionId: true },
+      })
+      if (owner || (await liveObservedExecutionIds(tx, tenantId, cutoff)).has(id))
+        fail('agent-sessions/runtime-owned', { param: 'sessionId' })
+    }
     if (input.outcome === 'completed' && row.role === 'orchestrator') {
       const unfinished = unfinishedChildren(
         await mapped(tx, tenantId, id, row.runId)
@@ -1799,6 +1915,8 @@ export async function end(
       },
     })
     await expirePendingAccessRequests(tx, tenantId, [id], timestamp)
+    // The claim ends with the session; the Issue status follows the report.
+    await releaseForExecutions(tx, tenantId, [id], 'ended', timestamp)
     const taskStatus = outcome === 'completed' ? 'completed' : 'skipped'
     await tx.runTask.updateMany({
       where: {
@@ -1826,7 +1944,7 @@ export async function end(
         updatedAt: timestamp,
       },
     })
-    if (!row.parentExecutionId)
+    if (!row.parentExecutionId && !input.onlyUnowned) {
       await tx.run.update({
         where: { id: row.runId },
         data: {
@@ -1835,10 +1953,15 @@ export async function end(
           updatedAt: timestamp,
         },
       })
+      closedRunExecutions = await repository.endClosedRunExecutions(
+        tx, tenantId, timestamp, row.runId
+      )
+      await releaseForExecutions(tx, tenantId, closedRunExecutions, 'ended', timestamp)
+    }
     return mapped(tx, tenantId, id, row.runId)
   })
   if (result.error === null) {
-    await checkpointEnded(ownerTenantId, [id])
+    await checkpointEnded(ownerTenantId, [id, ...closedRunExecutions])
     const changedPaths = result.data.changedPaths ?? input.changedPaths ?? []
     if (changedPaths.length > 0 && ownerTenantId) {
       const { notices, required } = await missingChangesetNotices({
@@ -1896,6 +2019,8 @@ function sessionsInScope(
  * active list after this long unless one of its workers is still open. A
  * shared host process can keep a heartbeat fresh long after its work ended.
  */
+/** Ended sessions stay in the live tree this long, so a parent outlives its last child. */
+const ENDED_SESSION_WINDOW_SECONDS = 24n * 60n * 60n
 export const IDLE_DROP_MS = 60 * 60_000
 export function idleExpired(session: AgentSession, at = Date.now()): boolean {
   const last = Date.parse(session.lastActivityAt ?? session.startedAt)
@@ -1907,6 +2032,18 @@ export function idleExpired(session: AgentSession, at = Date.now()): boolean {
         open(node.children)
     )
   return !open(session.children)
+}
+
+async function reconcileSessions(
+  tx: Prisma.TransactionClient,
+  tenantId: string,
+  timestamp: bigint
+) {
+  const observed = await liveObservedExecutionIds(tx, tenantId, timestamp - ORPHAN_SILENCE_SECONDS)
+  const orphaned = await repository.reconcileOrphans(tx, tenantId, timestamp, observed)
+  const reconciled = await repository.reconcile(tx, tenantId, timestamp, observed)
+  await releaseLapsed(tx, tenantId, timestamp)
+  return [...orphaned, ...reconciled]
 }
 
 /**
@@ -1922,11 +2059,18 @@ export async function list(
   let ownerTenantId = ''
   const result = await execute(organizationId, async (tx, tenantId) => {
     ownerTenantId = tenantId
-    endedIds = await repository.reconcile(tx, tenantId, now())
+    endedIds = await reconcileSessions(tx, tenantId, now())
     const tree = await treeWithReports(
       tx,
       tenantId,
-      await repository.list(tx, tenantId)
+      await repository.list(
+        tx,
+        tenantId,
+        query.state === 'all' || query.state === 'ended'
+          ? undefined
+          : now() - ENDED_SESSION_WINDOW_SECONDS,
+        readableProjectIds ? [...readableProjectIds] : undefined
+      )
     )
     const roots = readableProjectIds
       ? sessionsInScope(tree, readableProjectIds)
@@ -1959,6 +2103,7 @@ export async function list(
       sessions: scopedRoots.filter(matches).slice(0, limit),
     }
   })
+  void pruneUsageHistoryIfDue(now())
   await checkpointEnded(ownerTenantId, endedIds)
   return result
 }

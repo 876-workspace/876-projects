@@ -3407,6 +3407,8 @@ export async function createExecution(
       metadata?: Prisma.InputJsonObject | null
       occurredAt: bigint
     } | null
+    /** Runs in the creating transaction once the Execution exists; a throw rolls it back (Issue claims). */
+    afterCreate?: (tx: Prisma.TransactionClient) => Promise<void>
   },
   transaction?: Prisma.TransactionClient
 ): Promise<ExecutionRow | null> {
@@ -3421,6 +3423,7 @@ export async function createExecution(
         exclusiveTask,
         briefSnapshot,
         placeBrief,
+        afterCreate,
         ...rest
       } = params
       const data = {
@@ -3505,6 +3508,7 @@ export async function createExecution(
           },
         })
       }
+      await afterCreate?.(tx)
       if (event) {
         const { id, ...draft } = event
         await tx.deliveryEvent.create({
@@ -3555,8 +3559,11 @@ export async function attachChildExecutionToBrief(params: {
     issuedAt: bigint
   }
   updatedAt: bigint
+  /** Runs in the attaching transaction; a throw rolls the attach back (Issue claims). */
+  afterAttach?: (tx: Prisma.TransactionClient) => Promise<void>
 }): Promise<ExecutionRow | null> {
-  const { tenantId, id, briefStatusUpdate, requireBriefRun, ...data } = params
+  const { tenantId, id, briefStatusUpdate, requireBriefRun, afterAttach, ...data } =
+    params
   return withRunTransaction(tenantId, params.runId, async (tx, run) => {
     if (isTerminalRunStatus(run.status)) return null
     // Lock the child Execution row first so racing joins or a concurrent
@@ -3628,6 +3635,7 @@ export async function attachChildExecutionToBrief(params: {
       },
       include: { briefRevision: { select: { revision: true } } },
     })
+    await afterAttach?.(tx)
     return row as ExecutionRow
   })
 }
@@ -4519,6 +4527,8 @@ export async function createManagedDelegation(params: {
   /** Counted again inside the transaction, so parallel delegations cannot pass the limit together. */
   maxOpenChildren: number
   eventId: string
+  /** Runs in the creating transaction once the Execution exists; a throw rolls the delegation back (Issue claims). */
+  afterCreate?: (tx: Prisma.TransactionClient) => Promise<void>
 }): Promise<DelegationSnapshotRow | null> {
   return withRunTransaction(params.tenantId, params.runId, async (tx, run) => {
     if (isTerminalRunStatus(run.status)) return null
@@ -4725,6 +4735,8 @@ export async function createManagedDelegation(params: {
         }
       ),
     })
+
+    await params.afterCreate?.(tx)
 
     const created = await tx.execution.findUniqueOrThrow({
       where: { id: params.execution.id },

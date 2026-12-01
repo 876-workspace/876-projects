@@ -276,6 +276,62 @@ describe('delivery.plan-import', () => {
   }
   beforeEach(setDefaults)
 
+  it('returns all record writing violations before any planning-folder write', async () => {
+    const result = await importPlanningFolder(orgId, projectId, {
+      folder: 'test-folder',
+      goal: 'G3: Storage access',
+      files: [
+        { path: 'plan.md', content: '# P10: Apply storage migrations' },
+        { path: 'briefs/01-migrate.md', content: '---\ntitle: Apply storage migrations\n---\n\n`briefs/02-backfill.md`' },
+        { path: 'briefs/02-backfill.md', content: '# Backfill [urgent]' },
+        { path: 'research/audit.md', content: '# Storage audit' },
+      ],
+    })
+
+    expect(result.error).toMatchObject({
+      code: 'projects/plan-import-invalid',
+      details: {
+        violations: [
+          expect.objectContaining({ path: 'plan.md', message: expect.stringContaining('TITLE_LABEL_CODE') }),
+          expect.objectContaining({ path: 'plan.md#goal', message: expect.stringContaining('TITLE_LABEL_CODE') }),
+          expect.objectContaining({ path: 'briefs/01-migrate.md', message: expect.stringContaining('DESCRIPTION_FILE_POINTER') }),
+          expect.objectContaining({ path: 'briefs/02-backfill.md', message: expect.stringContaining('TITLE_LABEL_CODE') }),
+        ],
+      },
+    })
+    for (const write of [
+      mocks.plansCreate,
+      mocks.documentCreate,
+      mocks.issuesCreate,
+      mocks.workStructureCreateGoal,
+      mocks.deliveryCreateRun,
+      mocks.planServiceCreateBrief,
+      mocks.planServiceCreatePhaseBrief,
+    ]) expect(write).not.toHaveBeenCalled()
+  })
+
+  it('accepts numbered phases and open Decision titles and reports outcome claims as warnings', async () => {
+    const result = await importPlanningFolder(orgId, projectId, {
+      folder: 'test-folder',
+      dryRun: true,
+      files: [
+        { path: 'plan.md', content: '# Storage enforcement works' },
+        { path: 'briefs/01-schema.md', content: '# Phase 1: Schema\n\nAdd storage quota tables.' },
+        { path: 'decisions/D01-quota.md', content: '# OPEN: Default storage quota\n\n## Decision\nChoose a workspace default.' },
+      ],
+    })
+
+    expect(result.error).toBeNull()
+    expect(result.data?.items).toEqual(expect.arrayContaining([
+      expect.objectContaining({ kind: 'brief', action: 'created' }),
+      expect.objectContaining({ kind: 'decision', action: 'created' }),
+    ]))
+    expect(result.data?.problems).toContainEqual({
+      path: 'plan.md',
+      message: expect.stringContaining('TITLE_OUTCOME_CLAIM'),
+    })
+  })
+
   const longPlan = readFileSync(
     new URL('./__fixtures__/long-plan/plan.md', import.meta.url),
     'utf8'
@@ -2797,17 +2853,11 @@ describe('delivery.plan-import', () => {
     expect(mocks.workStructureCreateGoal).not.toHaveBeenCalled()
   })
 
-  it('24. a title key for an Issue in another Project is a warning and falls through to existing Run Issue or creates a new Issue', async () => {
+  it('24. a title key from another Project cannot become a new Issue title and still falls through to an existing Run Issue', async () => {
     mockFresh()
     mocks.workStructureListGoals.mockResolvedValue(ok([]))
     mocks.issuesRetrieve.mockResolvedValue(
       ok({ id: 'iss_77', identifier: 'OTHER-77', projectId: 'prj_elsewhere' })
-    )
-    mocks.workStructureCreateGoal.mockResolvedValue(
-      ok({ id: 'ms_new', key: 'new-goal', name: 'New Goal' })
-    )
-    mocks.issuesCreate.mockResolvedValue(
-      ok({ id: 'iss_new', identifier: 'PROJ-1', projectId, goalId: 'ms_new' })
     )
     const freshResult = await importPlanningFolder(orgId, projectId, {
       folder: 'title-key-elsewhere',
@@ -2818,17 +2868,20 @@ describe('delivery.plan-import', () => {
         },
       ],
     })
-    expect(freshResult.error).toBeNull()
-    expect(freshResult.data?.issueId).toBe('iss_new')
-    expect(mocks.issuesCreate).toHaveBeenCalledTimes(1)
-    expect(freshResult.data?.problems).toEqual(
-      expect.arrayContaining([
-        expect.objectContaining({
-          path: 'plan.md',
-          message: expect.stringContaining('OTHER-77'),
-        }),
-      ])
-    )
+    expect(freshResult.error).toMatchObject({
+      code: 'projects/plan-import-invalid',
+      details: {
+        violations: [
+          expect.objectContaining({
+            path: 'plan.md',
+            message: 'TITLE_LABEL_CODE: remove "OTHER-77" — see projects/titles',
+          }),
+        ],
+      },
+    })
+    expect(mocks.plansCreate).not.toHaveBeenCalled()
+    expect(mocks.workStructureCreateGoal).not.toHaveBeenCalled()
+    expect(mocks.issuesCreate).not.toHaveBeenCalled()
 
     // With an existing Run, falls through to existingRun.issueId instead of creating a new Issue
     setDefaults()

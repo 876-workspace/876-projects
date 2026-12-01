@@ -25,7 +25,7 @@ describe('usage preflight and ledger', () => {
     deps = {
       host: { homeDir: home, platform: 'linux', pathDirs: [], pathSeparator: ':' },
       now: 2000, ledger: new UsageLedger({ homeDir: home }),
-      run: vi.fn(), reader: vi.fn(async () => null),
+      run: vi.fn(), reader: vi.fn(async () => ({ status: 'unsupported' as const })),
     }
   })
   afterEach(async () => { await rm(home, { recursive: true, force: true }) })
@@ -244,15 +244,19 @@ describe('usage preflight and ledger', () => {
         environmentUrl: 'https://t3.example.test',
       } as LaunchProfileEntry,
     }
-    const { readings } = await collectUsageSnapshot(
+    const { readings, snapshot } = await collectUsageSnapshot(
       { ...deps, reader: undefined, t3Source },
-      { profiles: { [target.name]: target.profile }, now: () => deps.now }
+      { profiles: { [target.name]: target.profile }, now: () => 4000 }
     )
     expect(t3Source.readWindows).toHaveBeenCalledWith({
       t3InstanceId: 't3_inst_claude2',
       harnessKey: 'claude',
+      signal: expect.any(AbortSignal),
     })
     expect(readings).toEqual([expect.objectContaining({ state: 'exhausted', observedAt: 1900 })])
+    expect(snapshot.accounts[0]).toMatchObject({
+      observedAt: 1900, freshness: 'stale', collectorHealth: 'healthy', quota: 'exhausted',
+    })
   })
 
 
@@ -301,7 +305,7 @@ describe('usage preflight and ledger', () => {
         now: 1000,
         reader: vi.fn(async (subject) => {
           if (subject.accountRef === 'agy2') {
-            return [
+            return { status: 'read' as const, rows: [
               {
                 harnessKey: 'agy',
                 accountRef: 'agy2',
@@ -321,9 +325,9 @@ describe('usage preflight and ledger', () => {
                 resetsAt: 4600,
                 observedAt: 1000,
               },
-            ]
+            ] }
           }
-          return null
+          return { status: 'failed' as const }
         }),
       }
     )

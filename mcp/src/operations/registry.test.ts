@@ -176,6 +176,7 @@ describe('operation registry', () => {
         'glossary_term.update',
         'goal.delete',
         'issue.check_client_delegation',
+        'issue.claim_or_create',
         'knowledge_source.get',
         'knowledge_source.list',
         'knowledge_source.update',

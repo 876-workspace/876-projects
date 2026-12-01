@@ -56,6 +56,7 @@ function toQueryString(params?: ListIssuesQuery): string {
   }
   if (params.assignee) search.set('assignee', params.assignee)
   if (params.creator) search.set('creator', params.creator)
+  if (params.claimed !== undefined) search.set('claimed', String(params.claimed))
   if (params.includeArchived !== undefined)
     search.set('include_archived', String(params.includeArchived))
   if (params.label) {

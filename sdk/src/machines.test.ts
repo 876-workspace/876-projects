@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import {
   agentLine,
+  collectionLeaseRequestSchema,
+  enrollMachineSchema,
   heavyEntryLine,
   heavyWaiterLine,
   machineFactsSchema,
@@ -477,5 +479,26 @@ describe('machine heavy stats', () => {
         totals: { waitMinutes: 1, exit75Count: -1 },
       }).success
     ).toBe(false)
+  })
+})
+
+describe('fleet ownership contracts', () => {
+  it('accepts a visibility at enrollment and rejects an unknown one', () => {
+    const facts = {
+      os: 'linux', arch: 'x64', kernel: '7', cpuModel: 'c', cpuCount: 2,
+      totalMemoryBytes: 1, diskTotalBytes: null, diskFreeBytes: null,
+      osFingerprint: 'a'.repeat(64),
+    }
+    expect(
+      enrollMachineSchema.safeParse({ machineId: 'm', label: 'm', facts, visibility: 'organization' }).success
+    ).toBe(true)
+    expect(
+      enrollMachineSchema.safeParse({ machineId: 'm', label: 'm', facts, visibility: 'public' }).success
+    ).toBe(false)
+  })
+  it('bounds a collection lease request', () => {
+    expect(collectionLeaseRequestSchema.safeParse({ accountRefs: [] }).success).toBe(false)
+    expect(collectionLeaseRequestSchema.safeParse({ accountRefs: ['a'] }).success).toBe(true)
+    expect(collectionLeaseRequestSchema.safeParse({ accountRefs: ['a'], x: 1 }).success).toBe(false)
   })
 })

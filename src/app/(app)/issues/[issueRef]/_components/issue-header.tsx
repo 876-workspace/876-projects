@@ -10,6 +10,7 @@ import { IconTile } from '@/design-system/primitives/icon-tile'
 import { ProjectsButton } from '@/design-system/primitives/projects-button'
 import { StatusChip, StatusDot } from '@/design-system/data/status-dot'
 import { issueStatusTone } from '@/design-system/data/status-tones'
+import { claimsSummary } from '@/features/fleet/issue-claim-label'
 
 export type IssueHeaderProps = {
   issue: Issue
@@ -109,6 +110,12 @@ export function IssueHeader({
             </StatusDot>
           ) : null,
           issue.type?.name ?? issue.typeKey,
+          claimsSummary(issue.claims, Math.floor(Date.now() / 1000)) ? (
+            <StatusDot key="claim" tone="info">
+              Claimed by{' '}
+              {claimsSummary(issue.claims, Math.floor(Date.now() / 1000))}
+            </StatusDot>
+          ) : null,
           parentIssue ? (
             <Link
               key="parent"
