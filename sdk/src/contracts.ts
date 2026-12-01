@@ -1,4 +1,5 @@
 export * from './types/agent-sessions.js'
+export * from './types/issue-claims.js'
 export * from './delegations.js'
 export * from './accounts.js'
 export * from './plan-catalog.js'
