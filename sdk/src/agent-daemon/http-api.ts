@@ -91,12 +91,41 @@ export function createDaemonHttpApi(options: {
   client?: ClientIdentity
 }): DaemonHttpApi {
   const root = `/v1/organizations/${encodeURIComponent(options.organizationId)}`
-  async function send<T>(
+  /** Ends a wait when the caller's signal fires, whatever the wait is stuck on. */
+  function boundBy<T>(
+    work: Promise<T>,
+    signal: AbortSignal | undefined,
+    onAbort: () => T
+  ): Promise<T> {
+    if (!signal) return work
+    if (signal.aborted) return Promise.resolve(onAbort())
+    return new Promise<T>((resolve, reject) => {
+      const abort = () => resolve(onAbort())
+      signal.addEventListener('abort', abort, { once: true })
+      work.then(resolve, reject).finally(() =>
+        signal.removeEventListener('abort', abort)
+      )
+    })
+  }
+  function send<T>(
     method: 'GET' | 'POST' | 'PATCH',
     path: string,
     body: object | undefined,
     signal: AbortSignal | undefined,
     additionalHeaders: Record<string, string> = {}
+  ): Promise<DaemonHttpResult<T>> {
+    return boundBy(
+      sendUnbounded<T>(method, path, body, signal, additionalHeaders),
+      signal,
+      () => ({ data: null, error: OFFLINE })
+    )
+  }
+  async function sendUnbounded<T>(
+    method: 'GET' | 'POST' | 'PATCH',
+    path: string,
+    body: object | undefined,
+    signal: AbortSignal | undefined,
+    additionalHeaders: Record<string, string>
   ): Promise<DaemonHttpResult<T>> {
     const machineIngestion =
       method === 'POST' && /^\/delivery\/machines\/[^/]+\/heartbeat$/.test(path)

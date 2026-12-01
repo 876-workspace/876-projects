@@ -59,6 +59,7 @@ import {
   delegationRoleSchema,
 } from '@876/projects'
 import { commandRun } from './daemon/run-command.js'
+import { describeApiError } from './api-error.js'
 import { claimContext, claimRefusalLine } from './claim-context.js'
 import { commandClaim, commandWaitIssue } from './claim-command.js'
 import { commandWaitFleet } from './fleet-wait.js'
@@ -1044,7 +1045,7 @@ async function commandDelegateInner(
       if (session.error && isProjectsApiUnavailable(session.error))
         return offline(session.error.message)
       if (session.error && session.error.code !== 'agent-sessions/not-found') {
-        const message = `Error: ${session.error.message}`
+        const message = describeApiError(session.error)
         out.log(message)
         if (json) emitCliError(out, message)
         return 1
@@ -1145,7 +1146,7 @@ async function commandDelegateInner(
     if (isProjectsApiUnavailable(createdRes.error))
       return offline(createdRes.error.message)
     const message =
-      claimRefusalLine(createdRes.error) ?? `Error: ${createdRes.error.message}`
+      claimRefusalLine(createdRes.error) ?? describeApiError(createdRes.error)
     out.log(message)
     if (json) emitCliError(out, message)
     return 1
