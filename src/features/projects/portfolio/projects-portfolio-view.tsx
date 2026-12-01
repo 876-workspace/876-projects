@@ -15,20 +15,7 @@ import {
   formatProjectStatus,
 } from '@/features/projects/status-badges'
 import { personLabel, type PersonLabels } from '@/lib/people/display'
-import {
-  DropdownMenu,
-  DropdownMenuTrigger,
-  DropdownMenuPortal,
-} from '@/components/ui/components/dropdown-menu'
 import { InlineSearchInput } from '@/components/ui/components/inline-search-input'
-import {
-  ProjectsMenuContent,
-  ProjectsMenuItem,
-} from '@/design-system/primitives/projects-menu'
-import { ProjectsButton } from '@/design-system/primitives/projects-button'
-import { ProjectsInput } from '@/design-system/primitives/projects-input'
-import { ProjectsNativeSelect } from '@/design-system/primitives/projects-native-select'
-import { ProjectsCard } from '@/design-system/primitives/projects-card'
 import {
   ProjectsTable,
   ProjectsTableEmpty,
@@ -42,7 +29,6 @@ import {
 } from '@/design-system/data/status-tones'
 import { useTableDensity } from '@/design-system/data/table-density'
 import { TableDensityToggle } from '@/design-system/data/table-density-toggle'
-import { ProjectsEmptyState } from '@/design-system/surfaces/projects-empty-state'
 import {
   CheckCircleIcon,
   Globe,
@@ -50,6 +36,25 @@ import {
   MoreHorizontalIcon,
   Plus,
 } from '@/components/ui/icons'
+import { Input } from '@/design-system/forms/input'
+import { Button, buttonVariants } from '@/design-system/primitives/button'
+import { FilterChip } from '@/design-system/primitives/filter-chip'
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuPortal,
+  DropdownMenuTrigger,
+} from '@/design-system/overlays/dropdown-menu'
+import { NativeSelect } from '@/design-system/forms/native-select'
+import { Card } from '@/design-system/data/card'
+import {
+  Empty,
+  EmptyContent,
+  EmptyDescription,
+  EmptyHeader,
+  EmptyTitle,
+} from '@/design-system/data/empty'
 
 export type PortfolioColumnKey =
   | 'health'
@@ -430,27 +435,27 @@ export function ProjectsPortfolioView({
                   key={view.id}
                   className="inline-flex min-h-10 items-center gap-1.5 px-2"
                 >
-                  <ProjectsInput
+                  <Input
                     value={renamedTitle}
                     onChange={(e) => setRenamedTitle(e.target.value)}
                     className="h-9 w-36 text-xs"
                     autoFocus
                   />
-                  <ProjectsButton
+                  <Button
                     size="sm"
                     onClick={() => handleRenameView(view.id)}
                     disabled={busy}
                     aria-label="Confirm rename"
                   >
                     <CheckCircleIcon className="size-3.5" />
-                  </ProjectsButton>
-                  <ProjectsButton
+                  </Button>
+                  <Button
                     size="sm"
                     variant="ghost"
                     onClick={() => setEditingViewId(null)}
                   >
                     Cancel
-                  </ProjectsButton>
+                  </Button>
                 </div>
               )
             }
@@ -488,43 +493,43 @@ export function ProjectsPortfolioView({
                     <MoreHorizontalIcon className="size-4" />
                   </DropdownMenuTrigger>
                   <DropdownMenuPortal>
-                    <ProjectsMenuContent align="end">
-                      <ProjectsMenuItem
+                    <DropdownMenuContent align="end">
+                      <DropdownMenuItem
                         onClick={() => {
                           setRenamedTitle(view.name)
                           setEditingViewId(view.id)
                         }}
                       >
                         Rename
-                      </ProjectsMenuItem>
+                      </DropdownMenuItem>
                       {idx > 0 && (
-                        <ProjectsMenuItem
+                        <DropdownMenuItem
                           onClick={() => handleReorderView(view.id, idx - 1)}
                         >
                           Move left
-                        </ProjectsMenuItem>
+                        </DropdownMenuItem>
                       )}
                       {idx < savedViews.length - 1 && (
-                        <ProjectsMenuItem
+                        <DropdownMenuItem
                           onClick={() => handleReorderView(view.id, idx + 2)}
                         >
                           Move right
-                        </ProjectsMenuItem>
+                        </DropdownMenuItem>
                       )}
-                      <ProjectsMenuItem
+                      <DropdownMenuItem
                         onClick={() => handleToggleVisibility(view)}
                       >
                         {view.visibility === 'shared'
                           ? 'Make personal'
                           : 'Share with workspace'}
-                      </ProjectsMenuItem>
-                      <ProjectsMenuItem
+                      </DropdownMenuItem>
+                      <DropdownMenuItem
                         className="text-bad-fg focus:text-bad-fg"
                         onClick={() => handleDeleteView(view.id)}
                       >
                         Delete view
-                      </ProjectsMenuItem>
-                    </ProjectsMenuContent>
+                      </DropdownMenuItem>
+                    </DropdownMenuContent>
                   </DropdownMenuPortal>
                 </DropdownMenu>
               </div>
@@ -533,7 +538,7 @@ export function ProjectsPortfolioView({
         </nav>
 
         {canEdit && !isCreatingView && (
-          <ProjectsButton
+          <Button
             size="sm"
             variant="ghost"
             onClick={() => {
@@ -543,7 +548,7 @@ export function ProjectsPortfolioView({
           >
             <Plus className="size-3.5" />
             Save view
-          </ProjectsButton>
+          </Button>
         )}
       </div>
 
@@ -559,7 +564,7 @@ export function ProjectsPortfolioView({
             >
               View Name
             </label>
-            <ProjectsInput
+            <Input
               id="portfolio-view-name"
               placeholder="e.g. Q4 At-risk deliveries"
               value={newViewName}
@@ -575,7 +580,7 @@ export function ProjectsPortfolioView({
             >
               Visibility
             </label>
-            <ProjectsNativeSelect
+            <NativeSelect
               id="portfolio-view-vis"
               value={newViewVisibility}
               onChange={(e) =>
@@ -584,24 +589,24 @@ export function ProjectsPortfolioView({
             >
               <option value="personal">Personal (only me)</option>
               <option value="shared">Shared (workspace)</option>
-            </ProjectsNativeSelect>
+            </NativeSelect>
           </div>
           <div className="flex items-center gap-2">
-            <ProjectsButton
+            <Button
               type="submit"
               size="sm"
               disabled={busy || !newViewName.trim()}
             >
               Save
-            </ProjectsButton>
-            <ProjectsButton
+            </Button>
+            <Button
               type="button"
               variant="ghost"
               size="sm"
               onClick={() => setIsCreatingView(false)}
             >
               Cancel
-            </ProjectsButton>
+            </Button>
           </div>
           {error && <span className="text-bad-fg text-xs">{error}</span>}
         </form>
@@ -612,10 +617,7 @@ export function ProjectsPortfolioView({
         <div className="flex flex-wrap items-end gap-2.5">
           {/* Search */}
           <div className="min-w-0 flex-1 sm:max-w-xs">
-            <label
-              htmlFor="portfolio-q"
-              className="sr-only"
-            >
+            <label htmlFor="portfolio-q" className="sr-only">
               Search
             </label>
             <InlineSearchInput
@@ -629,7 +631,7 @@ export function ProjectsPortfolioView({
           </div>
 
           {/* Status */}
-          <ProjectsNativeSelect
+          <NativeSelect
             id="portfolio-status"
             aria-label="Status"
             value={appliedFilters.status?.[0] ?? 'active'}
@@ -645,10 +647,10 @@ export function ProjectsPortfolioView({
             <option value="paused">Status: Paused</option>
             <option value="completed">Status: Completed</option>
             <option value="canceled">Status: Canceled</option>
-          </ProjectsNativeSelect>
+          </NativeSelect>
 
           {/* Health */}
-          <ProjectsNativeSelect
+          <NativeSelect
             id="portfolio-health"
             aria-label="Health"
             value={appliedFilters.health?.join(',') ?? ''}
@@ -661,10 +663,10 @@ export function ProjectsPortfolioView({
             <option value="at-risk">Health: At risk</option>
             <option value="off-track">Health: Off track</option>
             <option value="no-signal">Health: No signal</option>
-          </ProjectsNativeSelect>
+          </NativeSelect>
 
           {/* Lead */}
-          <ProjectsNativeSelect
+          <NativeSelect
             id="portfolio-lead"
             aria-label="Lead"
             value={appliedFilters.leadUserId?.[0] ?? ''}
@@ -678,10 +680,10 @@ export function ProjectsPortfolioView({
                 {label}
               </option>
             ))}
-          </ProjectsNativeSelect>
+          </NativeSelect>
 
           {/* Participating Team */}
-          <ProjectsNativeSelect
+          <NativeSelect
             id="portfolio-team"
             aria-label="Team"
             value={appliedFilters.teamId?.[0] ?? ''}
@@ -695,10 +697,10 @@ export function ProjectsPortfolioView({
                 {team.name} ({team.key})
               </option>
             ))}
-          </ProjectsNativeSelect>
+          </NativeSelect>
 
           {/* Collaborator / Member */}
-          <ProjectsNativeSelect
+          <NativeSelect
             id="portfolio-member"
             aria-label="Member"
             value={appliedFilters.memberUserId?.[0] ?? ''}
@@ -712,11 +714,11 @@ export function ProjectsPortfolioView({
                 {label}
               </option>
             ))}
-          </ProjectsNativeSelect>
+          </NativeSelect>
 
           {/* Client / Customer */}
           {availableCustomers.length > 0 && (
-            <ProjectsNativeSelect
+            <NativeSelect
               id="portfolio-customer"
               aria-label="Client"
               value={appliedFilters.customerId?.[0] ?? ''}
@@ -730,11 +732,11 @@ export function ProjectsPortfolioView({
                   {c}
                 </option>
               ))}
-            </ProjectsNativeSelect>
+            </NativeSelect>
           )}
 
           {/* Latest update age */}
-          <ProjectsNativeSelect
+          <NativeSelect
             id="portfolio-update-age"
             aria-label="Updated within"
             value={
@@ -750,7 +752,7 @@ export function ProjectsPortfolioView({
             <option value="7">Updated: Last 7 days</option>
             <option value="14">Updated: Last 14 days</option>
             <option value="30">Updated: Last 30 days</option>
-          </ProjectsNativeSelect>
+          </NativeSelect>
         </div>
 
         {/* Signal filter chips + Layout & Grouping bar */}
@@ -788,25 +790,23 @@ export function ProjectsPortfolioView({
                 active: appliedFilters.docsPending === true,
               },
             ].map((chip) => (
-              <button
+              <FilterChip
                 key={chip.key}
-                type="button"
                 aria-pressed={chip.active}
                 onClick={() =>
                   updateSearchParam({
                     [chip.key]: chip.active ? null : 'true',
                   })
                 }
-                className="projects-chip"
               >
-                <span>{chip.label}</span>
-              </button>
+                {chip.label}
+              </FilterChip>
             ))}
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
             {/* Group By */}
-            <ProjectsNativeSelect
+            <NativeSelect
               id="portfolio-group-by"
               aria-label="Group by"
               value={groupBy}
@@ -818,7 +818,7 @@ export function ProjectsPortfolioView({
               <option value="lead">Group: Lead</option>
               <option value="team">Group: Team</option>
               <option value="targetDate">Group: Target date</option>
-            </ProjectsNativeSelect>
+            </NativeSelect>
 
             {/* Density toggle (desktop list mode) */}
             {layout === 'list' ? (
@@ -829,13 +829,13 @@ export function ProjectsPortfolioView({
             <div
               role="group"
               aria-label="Portfolio layout"
-              className="projects-segmented"
+              className="ds-segmented"
             >
               <button
                 type="button"
                 aria-pressed={layout === 'list'}
                 onClick={() => setLayout('list')}
-                className="projects-segment"
+                className="ds-segment"
               >
                 List
               </button>
@@ -843,14 +843,14 @@ export function ProjectsPortfolioView({
                 type="button"
                 aria-pressed={layout === 'board'}
                 onClick={() => setLayout('board')}
-                className="projects-segment"
+                className="ds-segment"
               >
                 Board
               </button>
             </div>
 
             {/* Column configuration */}
-            <ProjectsButton
+            <Button
               type="button"
               variant="outline"
               size="sm"
@@ -859,7 +859,7 @@ export function ProjectsPortfolioView({
               className="max-sm:hidden"
             >
               Columns ({visibleColumns.length})
-            </ProjectsButton>
+            </Button>
           </div>
         </div>
 
@@ -891,18 +891,28 @@ export function ProjectsPortfolioView({
 
       {/* Portfolio Content: List or Board */}
       {items.length === 0 ? (
-        <ProjectsCard padding={false}>
-          <ProjectsEmptyState
-            title="No projects yet"
-            description="Create a project or adjust your portfolio filters to see matching projects."
-            action={
-              <ProjectsButton href="/projects/new" size="sm">
-                <Plus aria-hidden="true" />
-                New project
-              </ProjectsButton>
-            }
-          />
-        </ProjectsCard>
+        <Card className="gap-0 py-0">
+          <Empty>
+            <EmptyHeader>
+              <EmptyTitle>No projects yet</EmptyTitle>
+              <EmptyDescription>
+                Create a project or adjust your portfolio filters to see
+                matching projects.
+              </EmptyDescription>
+            </EmptyHeader>
+            <EmptyContent>
+              {
+                <Link
+                  href={'/projects/new'}
+                  className={buttonVariants({ size: 'sm' })}
+                >
+                  <Plus aria-hidden="true" />
+                  New project
+                </Link>
+              }
+            </EmptyContent>
+          </Empty>
+        </Card>
       ) : layout === 'board' ? (
         <div
           data-slot="portfolio-board"
@@ -1200,7 +1210,7 @@ function PortfolioBoardCard({
     project.health === 'at-risk' || project.health === 'off-track'
   const isStatusNormal = project.status === 'active'
   return (
-    <ProjectsCard className="flex flex-col gap-2.5 p-3.5">
+    <Card className="flex flex-col gap-2.5 p-3.5">
       <div className="flex items-start justify-between gap-2">
         <div className="min-w-0">
           <Link
@@ -1209,9 +1219,7 @@ function PortfolioBoardCard({
           >
             {project.name}
           </Link>
-          <span className="text-fg-muted font-mono text-xs">
-            {project.key}
-          </span>
+          <span className="text-fg-muted font-mono text-xs">{project.key}</span>
         </div>
         {isHealthException ? (
           <StatusChip
@@ -1240,10 +1248,7 @@ function PortfolioBoardCard({
           </span>
         )}
         {teams.map((t) => (
-          <span
-            key={t.teamId}
-            className="text-fg-muted font-mono text-[11px]"
-          >
+          <span key={t.teamId} className="text-fg-muted font-mono text-[11px]">
             {t.key}
           </span>
         ))}
@@ -1265,6 +1270,6 @@ function PortfolioBoardCard({
           {project.targetDate ? formatDate(project.targetDate) : 'No target'}
         </span>
       </div>
-    </ProjectsCard>
+    </Card>
   )
 }

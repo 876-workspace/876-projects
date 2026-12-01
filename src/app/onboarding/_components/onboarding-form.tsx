@@ -1,12 +1,11 @@
 'use client'
-
-import { ProjectsButton } from '@/design-system/primitives/projects-button'
-import { ProjectsFieldLabel } from '@/design-system/primitives/projects-field-label'
-import { ProjectsInput } from '@/design-system/primitives/projects-input'
 import { useRouter } from 'next/navigation'
 import { useState } from 'react'
 
 import { client } from '@/lib/client'
+import { Label } from '@/design-system/forms/label'
+import { Input } from '@/design-system/forms/input'
+import { Button } from '@/design-system/primitives/button'
 
 export function OnboardingForm({
   existingOrgName,
@@ -59,10 +58,8 @@ export function OnboardingForm({
 
         {existingOrgName ? null : (
           <div>
-            <ProjectsFieldLabel htmlFor="organization-name">
-              Organization name
-            </ProjectsFieldLabel>
-            <ProjectsInput
+            <Label htmlFor="organization-name">Organization name</Label>
+            <Input
               id="organization-name"
               name="name"
               value={name}
@@ -82,9 +79,8 @@ export function OnboardingForm({
           </p>
         ) : null}
 
-        <ProjectsButton
+        <Button
           type="submit"
-          variant="primary"
           className="w-full"
           disabled={submitting || (!existingOrgName && !name.trim())}
         >
@@ -93,7 +89,7 @@ export function OnboardingForm({
             : existingOrgName
               ? 'Add 876 Projects'
               : 'Continue'}
-        </ProjectsButton>
+        </Button>
       </form>
     </main>
   )

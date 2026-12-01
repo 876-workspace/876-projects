@@ -15,10 +15,10 @@ import { QuerySearchBar } from '@/components/patterns/query-search-bar'
 import { ProjectsRecordList } from '@/features/projects/components/record-list'
 import { ProjectsTableCard } from '@/design-system/data/projects-table-card'
 import { ProjectsPageHeader } from '@/design-system/layout/projects-page-header'
-import { ProjectsButton } from '@/design-system/primitives/projects-button'
-import { buildFilterHref } from '@/design-system/primitives/projects-filter-href'
-import { ProjectsFilterSelect } from '@/design-system/primitives/projects-filter-select'
-import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
+import { buildFilterHref } from '@/components/patterns/filter-href'
+import { Callout } from '@/design-system/data/callout'
+import { buttonVariants } from '@/design-system/primitives/button'
+import { FilterSelect } from '@/components/patterns/filter-select'
 
 export async function generateMetadata({
   params,
@@ -55,10 +55,13 @@ export default async function ProjectModuleRecordsPage({
   if (loaded.status === 'error') {
     return (
       <div className="projects-page">
-        <ProjectsNotice
-          title="Records could not be loaded"
-          description={loaded.error.message}
-        />
+        <Callout
+          tone="negative"
+          role="alert"
+          label="Records could not be loaded"
+        >
+          {loaded.error.message}
+        </Callout>
       </div>
     )
   }
@@ -92,12 +95,15 @@ export default async function ProjectModuleRecordsPage({
         title={bundle.module.pluralName}
         actions={
           <>
-            <ProjectsButton variant="secondary" href={base}>
+            <Link
+              href={base}
+              className={buttonVariants({ variant: 'secondary' })}
+            >
               All records
-            </ProjectsButton>
-            <ProjectsButton href={`${base}/new`}>
+            </Link>
+            <Link href={`${base}/new`} className={buttonVariants()}>
               New {bundle.module.singularName}
-            </ProjectsButton>
+            </Link>
           </>
         }
       />
@@ -108,7 +114,7 @@ export default async function ProjectModuleRecordsPage({
           ariaLabel="Search records"
           className="min-w-0 flex-1 sm:max-w-xs"
         />
-        <ProjectsFilterSelect
+        <FilterSelect
           paramKey="status"
           defaultValue=""
           value={filters.status ?? ''}
@@ -140,10 +146,13 @@ export default async function ProjectModuleRecordsPage({
         />
       </div>
       {records.error ? (
-        <ProjectsNotice
-          title="Records could not be loaded"
-          description={records.error.message}
-        />
+        <Callout
+          tone="negative"
+          role="alert"
+          label="Records could not be loaded"
+        >
+          {records.error.message}
+        </Callout>
       ) : null}
       <ProjectsTableCard
         ariaLabel={bundle.module.pluralName}

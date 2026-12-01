@@ -6,18 +6,14 @@ import { plansClient } from '@/lib/client/plans'
 import { GOAL_LOWER, GOAL_SINGULAR } from '@/lib/goal-term'
 import { WorkItemCombobox } from '@/features/projects/components/work-item-combobox'
 import type { WorkItemOption } from '@/types/issues'
-import { ProjectsButton } from '@/design-system/primitives/projects-button'
-import { ProjectsInput } from '@/design-system/primitives/projects-input'
-import { ProjectsNativeSelect } from '@/design-system/primitives/projects-native-select'
-import { ProjectsTextarea } from '@/design-system/primitives/projects-textarea'
-import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
+import { Callout } from '@/design-system/data/callout'
+import { NativeSelect } from '@/design-system/forms/native-select'
+import { Textarea } from '@/design-system/forms/textarea'
+import { Input } from '@/design-system/forms/input'
+import { Button } from '@/design-system/primitives/button'
 
 type WorkAction =
-  | 'link-issue'
-  | 'link-goal'
-  | 'create-issues'
-  | 'create-goal'
-  | 'plan'
+  'link-issue' | 'link-goal' | 'create-issues' | 'create-goal' | 'plan'
 
 const LINK_RELATION = 'plans' as const
 
@@ -211,16 +207,15 @@ export function PlanWorkForm({
   return (
     <form onSubmit={submit} className="flex max-w-2xl flex-col gap-5">
       {error ? (
-        <ProjectsNotice
-          title="The work was not saved"
-          description={error.message}
-        />
+        <Callout tone="negative" role="alert" label="The work was not saved">
+          {error.message}
+        </Callout>
       ) : null}
       <div className="flex flex-col gap-1">
         <label htmlFor="work-action" className="text-fg text-small font-medium">
           Action
         </label>
-        <ProjectsNativeSelect
+        <NativeSelect
           id="work-action"
           value={action}
           onChange={(event) => setAction(event.target.value as WorkAction)}
@@ -233,7 +228,7 @@ export function PlanWorkForm({
           {plan.kind !== 'implementation' ? (
             <option value="plan">Create or replace canonical Issue Plan</option>
           ) : null}
-        </ProjectsNativeSelect>
+        </NativeSelect>
       </div>
       {action === 'link-issue' ? (
         <WorkItemCombobox
@@ -255,12 +250,7 @@ export function PlanWorkForm({
             >
               Issue titles · one per line, up to 20
             </label>
-            <ProjectsTextarea
-              id="work-titles"
-              name="titles"
-              required
-              rows={6}
-            />
+            <Textarea id="work-titles" name="titles" required rows={6} />
           </div>
           <div className="flex flex-col gap-1">
             <label
@@ -269,7 +259,7 @@ export function PlanWorkForm({
             >
               Work item type
             </label>
-            <ProjectsNativeSelect
+            <NativeSelect
               id="work-type"
               value={issueTypeKey}
               onChange={(event) => setIssueTypeKey(event.target.value)}
@@ -281,7 +271,7 @@ export function PlanWorkForm({
                   {type.label}
                 </option>
               ))}
-            </ProjectsNativeSelect>
+            </NativeSelect>
             <p className="text-fg-muted text-caption mt-1">
               Every new issue uses this configured type; it is submitted for
               each row.
@@ -294,7 +284,7 @@ export function PlanWorkForm({
             >
               {goalNoun}
             </label>
-            <ProjectsNativeSelect
+            <NativeSelect
               id="work-goal"
               value={hierarchyGoal}
               onChange={(event) => setHierarchyGoal(event.target.value)}
@@ -307,7 +297,7 @@ export function PlanWorkForm({
                   {goal.label}
                 </option>
               ))}
-            </ProjectsNativeSelect>
+            </NativeSelect>
             <p className="text-fg-muted text-caption mt-1">
               {planGoalIds.length === 1
                 ? `Preselected from this Plan’s single linked ${goalLower}.`
@@ -358,12 +348,7 @@ export function PlanWorkForm({
             >
               Goal
             </label>
-            <ProjectsInput
-              id="goal-name"
-              name="name"
-              required
-              maxLength={100}
-            />
+            <Input id="goal-name" name="name" required maxLength={100} />
           </div>
           <div className="flex flex-col gap-1">
             <label
@@ -372,7 +357,7 @@ export function PlanWorkForm({
             >
               {goalNoun} key
             </label>
-            <ProjectsInput
+            <Input
               id="goal-key"
               name="key"
               required
@@ -387,11 +372,7 @@ export function PlanWorkForm({
             >
               Description (optional)
             </label>
-            <ProjectsTextarea
-              id="goal-description"
-              name="description"
-              rows={3}
-            />
+            <Textarea id="goal-description" name="description" rows={3} />
           </div>
           <div className="grid gap-4 sm:grid-cols-2">
             <div className="flex flex-col gap-1">
@@ -401,11 +382,7 @@ export function PlanWorkForm({
               >
                 Start date (optional)
               </label>
-              <ProjectsInput
-                id="goal-start"
-                name="startDate"
-                type="date"
-              />
+              <Input id="goal-start" name="startDate" type="date" />
             </div>
             <div className="flex flex-col gap-1">
               <label
@@ -414,11 +391,7 @@ export function PlanWorkForm({
               >
                 Target date (optional)
               </label>
-              <ProjectsInput
-                id="goal-target"
-                name="targetDate"
-                type="date"
-              />
+              <Input id="goal-target" name="targetDate" type="date" />
             </div>
           </div>
           {goalOwnerField}
@@ -431,7 +404,7 @@ export function PlanWorkForm({
           >
             Goal
           </label>
-          <ProjectsNativeSelect
+          <NativeSelect
             id="work-target"
             name="targetId"
             required
@@ -443,13 +416,13 @@ export function PlanWorkForm({
                 {option.label}
               </option>
             ))}
-          </ProjectsNativeSelect>
+          </NativeSelect>
         </div>
       )}
       <div>
-        <ProjectsButton type="submit" disabled={pending}>
+        <Button type="submit" disabled={pending}>
           {pending ? 'Saving…' : 'Save work'}
-        </ProjectsButton>
+        </Button>
       </div>
     </form>
   )

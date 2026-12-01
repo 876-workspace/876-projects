@@ -5,7 +5,6 @@ import {
   requireAppAccess,
   requireProjectsContext,
 } from '@/lib/auth/require-projects-context'
-import { ProjectsSkeleton } from '@/design-system/surfaces/projects-skeleton'
 import { DocsChangesData } from '@/features/docs/components/docs-changes-data'
 import { canAccess } from '@/lib/auth/access-context'
 import { DocsLayerProvider } from '@/features/docs/components/docs-layer-context'
@@ -13,6 +12,7 @@ import { DocsReaderHeader } from '@/features/docs/components/docs-reader-header'
 import { projectDocsBase } from '@/features/docs/docs-catalog'
 import { parseDocsLayerModeParam } from '@/features/docs/docs-layers'
 import { loadDocsCatalog } from '@/features/docs/docs-unit-data'
+import { Skeleton } from '@/design-system/data/skeleton'
 
 export async function generateMetadata({
   params,
@@ -55,7 +55,7 @@ export default async function DocsChangesPage({
           canMaintain={canAccess(access, 'docs.maintain')}
         />
         <h1 className="projects-page-title">What changed</h1>
-        <Suspense fallback={<ProjectsSkeleton className="h-64" />}>
+        <Suspense fallback={<Skeleton className="h-64" />}>
           <DocsChangesData
             orgId={orgId}
             projectId={projectId}

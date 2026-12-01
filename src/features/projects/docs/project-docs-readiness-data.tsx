@@ -1,5 +1,4 @@
 import { projects } from '@/lib/clients/projects'
-import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
 import { placementLabelsByPageKey } from '@/features/docs/docs-catalog'
 import { loadAllDocsMenus } from '@/features/docs/docs-unit-data'
 import { ProjectDocsReadiness } from './project-docs-readiness.js'
@@ -8,6 +7,7 @@ import {
   type TraceLinkItem,
 } from '@/features/projects/traces/traces-to-section'
 import { runLabel } from '@/features/delivery/lib/run-label'
+import { Callout } from '@/design-system/data/callout'
 
 function isScopeMissing(code: string | undefined) {
   return (
@@ -30,10 +30,13 @@ export async function ProjectDocsReadinessData({
   if (isScopeMissing(result.error?.code)) return null
   if (result.error || !result.data) {
     return (
-      <ProjectsNotice
-        title="Documentation readiness could not be loaded"
-        description={result.error?.message ?? 'Please try again.'}
-      />
+      <Callout
+        tone="negative"
+        role="alert"
+        label="Documentation readiness could not be loaded"
+      >
+        {result.error?.message ?? 'Please try again.'}
+      </Callout>
     )
   }
 
@@ -67,10 +70,9 @@ export async function DocsPageProvenanceData({
   if (isScopeMissing(result.error?.code)) return null
   if (result.error || !result.data) {
     return (
-      <ProjectsNotice
-        title="Traces could not be loaded"
-        description={result.error?.message ?? 'Please try again.'}
-      />
+      <Callout tone="negative" role="alert" label="Traces could not be loaded">
+        {result.error?.message ?? 'Please try again.'}
+      </Callout>
     )
   }
   const provenance = result.data

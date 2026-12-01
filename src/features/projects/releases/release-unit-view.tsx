@@ -14,7 +14,6 @@ import { ProjectsTable } from '@/design-system/data/projects-table'
 import { ProjectsTableCard } from '@/design-system/data/projects-table-card'
 import { StatusChip } from '@/design-system/data/status-dot'
 import { IconTile } from '@/design-system/primitives/icon-tile'
-import { ProjectsButton } from '@/design-system/primitives/projects-button'
 import { ReleaseImpactDrawer } from './release-impact-drawer.js'
 import {
   RELEASE_STATUS_LABELS,
@@ -23,6 +22,7 @@ import {
   unitDisplayName,
   type UnitConsumerImpactRow,
 } from './release-helpers.js'
+import { Button } from '@/design-system/primitives/button'
 
 export interface UnitDependencyRow {
   id: string
@@ -109,26 +109,26 @@ export function ReleaseUnitView({
           unit.sourcePath ? `Path: ${unit.sourcePath}` : null,
         ]}
         actions={
-          <ProjectsButton
+          <Button
             type="button"
             variant="outline"
             size="sm"
             onClick={() => setImpactOpen(true)}
           >
             Who this affects
-          </ProjectsButton>
+          </Button>
         }
       />
 
       <div>
-        <div role="tablist" aria-label="Unit views" className="projects-segmented">
+        <div role="tablist" aria-label="Unit views" className="ds-segmented">
           <button
             type="button"
             role="tab"
             aria-selected={tab === 'overview'}
             aria-current={tab === 'overview' ? 'true' : undefined}
             onClick={() => setTab('overview')}
-            className="projects-segment focus-visible:outline-info focus-visible:outline-2 focus-visible:outline-offset-1"
+            className="ds-segment focus-visible:outline-info focus-visible:outline-2 focus-visible:outline-offset-1"
           >
             Overview
           </button>
@@ -138,7 +138,7 @@ export function ReleaseUnitView({
             aria-selected={tab === 'changelog'}
             aria-current={tab === 'changelog' ? 'true' : undefined}
             onClick={() => setTab('changelog')}
-            className="projects-segment focus-visible:outline-info focus-visible:outline-2 focus-visible:outline-offset-1"
+            className="ds-segment focus-visible:outline-info focus-visible:outline-2 focus-visible:outline-offset-1"
           >
             Changelog
           </button>
@@ -242,7 +242,8 @@ export function ReleaseUnitView({
             {(() => {
               const recent = releases.slice(0, 10)
               const uniqueChannels = new Set(recent.map((r) => r.channel))
-              const foldChannel = recent.length >= 2 && uniqueChannels.size === 1
+              const foldChannel =
+                recent.length >= 2 && uniqueChannels.size === 1
               return (
                 <ProjectsTableCard
                   title="Latest releases"

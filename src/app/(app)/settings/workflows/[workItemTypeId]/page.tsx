@@ -8,9 +8,9 @@ import {
 import { serviceBlueprintToUi } from '@/lib/automation-mappers'
 import { projects } from '@/lib/clients/projects'
 import { ProjectsPageHeader } from '@/design-system/layout/projects-page-header'
-import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
 
 import { BlueprintForm } from './_components/blueprint-form.js'
+import { Callout } from '@/design-system/data/callout'
 
 export const metadata = { title: 'Workflow blueprint' }
 
@@ -68,12 +68,13 @@ export default async function WorkflowBlueprintPage({ params }: Props) {
             Workflows
           </Link>
         </p>
-        <ProjectsNotice
-          title="The blueprint could not be loaded"
-          description={
-            blueprint.error?.message ?? 'The blueprint could not be loaded.'
-          }
-        />
+        <Callout
+          tone="negative"
+          role="alert"
+          label="The blueprint could not be loaded"
+        >
+          {blueprint.error?.message ?? 'The blueprint could not be loaded.'}
+        </Callout>
       </div>
     )
 
@@ -91,10 +92,13 @@ export default async function WorkflowBlueprintPage({ params }: Props) {
         description="Transitions say which state changes are allowed and what each one requires. An empty blueprint keeps every state change allowed."
       />
       {loadError ? (
-        <ProjectsNotice
-          title="Some blueprint options could not be loaded"
-          description={loadError.message}
-        />
+        <Callout
+          tone="negative"
+          role="alert"
+          label="Some blueprint options could not be loaded"
+        >
+          {loadError.message}
+        </Callout>
       ) : null}
       <BlueprintForm
         workItemTypeId={decodedId}

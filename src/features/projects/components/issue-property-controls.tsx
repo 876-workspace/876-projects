@@ -10,16 +10,16 @@ import { labelsClient } from '@/lib/client'
 
 import { toggleLabelSelection } from '../label-groups.js'
 import { LabelGroupPicker } from './label-group-picker.js'
-import {
-  ProjectsPopover,
-  ProjectsPopoverContent,
-  ProjectsPopoverTrigger,
-} from '@/design-system/overlays/projects-popover'
-import { ProjectsButton } from '@/design-system/primitives/projects-button'
-import { ProjectsInput } from '@/design-system/primitives/projects-input'
-import { ProjectsNativeSelect } from '@/design-system/primitives/projects-native-select'
 
 import { useIssuePropertyMutation } from './issue-property-mutation.js'
+import { NativeSelect } from '@/design-system/forms/native-select'
+import { Button } from '@/design-system/primitives/button'
+import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from '@/design-system/overlays/popover'
+import { Input } from '@/design-system/forms/input'
 
 const READ_ONLY_TITLE = "You don't have permission to edit issues"
 const PRIORITIES: readonly IssuePriority[] = [
@@ -170,7 +170,7 @@ export function IssuePriorityControl({
     return <span title={READ_ONLY_TITLE}>{formatIssuePriority(priority)}</span>
 
   return (
-    <ProjectsNativeSelect
+    <NativeSelect
       aria-label="Priority"
       value={selected}
       disabled={pending}
@@ -192,7 +192,7 @@ export function IssuePriorityControl({
           {formatIssuePriority(value)}
         </option>
       ))}
-    </ProjectsNativeSelect>
+    </NativeSelect>
   )
 }
 
@@ -231,7 +231,7 @@ export function IssueAssigneeControl({
 
   return (
     <span className="flex min-w-0 flex-col items-end gap-1">
-      <ProjectsNativeSelect
+      <NativeSelect
         aria-label="Assignee"
         value={selected ?? ''}
         disabled={pending}
@@ -254,9 +254,9 @@ export function IssueAssigneeControl({
             {option.name}
           </option>
         ))}
-      </ProjectsNativeSelect>
+      </NativeSelect>
       {currentUserId !== assigneeUserId ? (
-        <ProjectsButton
+        <Button
           variant="ghost"
           size="sm"
           className="text-caption h-auto px-1 py-0.5"
@@ -273,7 +273,7 @@ export function IssueAssigneeControl({
           }}
         >
           Assign to me
-        </ProjectsButton>
+        </Button>
       ) : null}
     </span>
   )
@@ -342,8 +342,8 @@ export function IssueLabelsControl({
   )
 
   return (
-    <ProjectsPopover open={open} onOpenChange={handleOpenChange}>
-      <ProjectsPopoverTrigger
+    <Popover open={open} onOpenChange={handleOpenChange}>
+      <PopoverTrigger
         aria-label="Edit labels"
         className="focus-visible:outline-info inline-flex max-w-full min-w-0 cursor-pointer flex-wrap items-center justify-end gap-x-2 gap-y-0.5 rounded-sm text-right focus-visible:outline-2 focus-visible:outline-offset-2"
       >
@@ -352,8 +352,8 @@ export function IssueLabelsControl({
         ) : (
           <span className="text-fg-muted">—</span>
         )}
-      </ProjectsPopoverTrigger>
-      <ProjectsPopoverContent
+      </PopoverTrigger>
+      <PopoverContent
         align="end"
         aria-label="Labels"
         className="max-h-72 overflow-y-auto"
@@ -368,14 +368,14 @@ export function IssueLabelsControl({
             <p role="alert" className="text-bad text-small">
               {loadError}
             </p>
-            <ProjectsButton
+            <Button
               type="button"
               size="sm"
               variant="secondary"
               onClick={() => void loadOptions()}
             >
               Try again
-            </ProjectsButton>
+            </Button>
           </div>
         ) : options && options.length ? (
           <LabelGroupPicker
@@ -387,8 +387,8 @@ export function IssueLabelsControl({
         ) : (
           <p className="text-fg-muted text-small">No labels yet.</p>
         )}
-      </ProjectsPopoverContent>
-    </ProjectsPopover>
+      </PopoverContent>
+    </Popover>
   )
 }
 
@@ -451,7 +451,7 @@ export function IssueEstimateControl({
     )
 
   return (
-    <ProjectsInput
+    <Input
       aria-label="Estimate"
       type="number"
       min={0}
@@ -525,7 +525,7 @@ export function IssueDueDateControl({
 
   return (
     <span className="flex min-w-0 items-center justify-end gap-1">
-      <ProjectsInput
+      <Input
         aria-label="Due date"
         type="date"
         value={draft}
@@ -534,7 +534,7 @@ export function IssueDueDateControl({
         className="w-40 max-w-full"
       />
       {draft ? (
-        <ProjectsButton
+        <Button
           type="button"
           variant="ghost"
           size="icon-sm"
@@ -544,7 +544,7 @@ export function IssueDueDateControl({
           onClick={() => commitDueDate('')}
         >
           <XMarkIcon aria-hidden="true" />
-        </ProjectsButton>
+        </Button>
       ) : null}
     </span>
   )
@@ -593,7 +593,7 @@ export function IssueIntroducedInReleaseControl({
   }
 
   return (
-    <ProjectsNativeSelect
+    <NativeSelect
       // TODO(guidance): "Introduced in" control aria-label has no copy in guidance/ui-copy.md.
       aria-label="Introduced in"
       value={draft}
@@ -618,6 +618,6 @@ export function IssueIntroducedInReleaseControl({
           {formatIntroducedInReleaseLabel(release)}
         </option>
       ))}
-    </ProjectsNativeSelect>
+    </NativeSelect>
   )
 }

@@ -9,14 +9,17 @@ import {
   requireProjectsContext,
 } from '@/lib/auth/require-projects-context'
 import { ProjectsPageHeader } from '@/design-system/layout/projects-page-header'
-import { ProjectsCard } from '@/design-system/primitives/projects-card'
 import { ProjectsTableSkeleton } from '@/design-system/data/projects-table'
+import { Card } from '@/design-system/data/card'
 
 export const metadata: Metadata = { title: 'Time approvals' }
 
 export default async function TimeApprovalsPage() {
   redirectToHostedPage('/time/approvals')
-  await requireAppAccess({ module: 'time-tracking', permission: 'projects.edit' })
+  await requireAppAccess({
+    module: 'time-tracking',
+    permission: 'projects.edit',
+  })
   const { orgId, userId } = await requireProjectsContext()
 
   return (
@@ -32,9 +35,9 @@ export default async function TimeApprovalsPage() {
       />
       <Suspense
         fallback={
-          <ProjectsCard padding={false}>
+          <Card className="gap-0 py-0">
             <ProjectsTableSkeleton rows={4} columns={2} />
-          </ProjectsCard>
+          </Card>
         }
       >
         <TimesheetApprovalsData orgId={orgId} userId={userId} />

@@ -8,13 +8,13 @@ import {
 import { projects } from '@/lib/clients/projects'
 import { projectMetadata } from '@/lib/metadata/record-titles'
 import { ProjectsPageHeader } from '@/design-system/layout/projects-page-header'
-import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
 import { ProjectBreadcrumb } from '../_components/project-breadcrumb.js'
 import { ProjectTabs } from '../_components/project-tabs.js'
 import {
   ProjectContextView,
   type EntityWithDetail,
 } from '@/features/projects/context/project-context-view'
+import { Callout } from '@/design-system/data/callout'
 
 export async function generateMetadata({
   params,
@@ -47,10 +47,9 @@ export default async function ProjectContextPage({
   if (projectResult.error?.code === 'projects/project-not-found') notFound()
   if (projectResult.error || !projectResult.data) {
     return (
-      <ProjectsNotice
-        title="Project could not be loaded"
-        description={projectResult.error?.message ?? 'Please try again.'}
-      />
+      <Callout tone="negative" role="alert" label="Project could not be loaded">
+        {projectResult.error?.message ?? 'Please try again.'}
+      </Callout>
     )
   }
 

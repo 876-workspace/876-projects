@@ -9,10 +9,11 @@ import {
 } from '@/features/projects/goal-filters'
 import { requireAppAccess } from '@/lib/auth/require-projects-context'
 import { ProjectsPageHeader } from '@/design-system/layout/projects-page-header'
-import { ProjectsButton } from '@/design-system/primitives/projects-button'
-import { ProjectsCard } from '@/design-system/primitives/projects-card'
 import { ProjectsTableSkeleton } from '@/design-system/data/projects-table'
 import type { GoalSearchParams } from '@/types/planning'
+import { buttonVariants } from '@/design-system/primitives/button'
+import { Card } from '@/design-system/data/card'
+import Link from 'next/link'
 
 export const metadata: Metadata = { title: 'Goals' }
 
@@ -23,9 +24,8 @@ export default async function GoalsPage({ searchParams }: Props) {
   const filters = parseGoalFilters(await searchParams)
 
   const statusLabel =
-    GOAL_FILTER_OPTIONS.find(
-      (option) => option.value === filters.filterStatus
-    )?.label ?? 'Active'
+    GOAL_FILTER_OPTIONS.find((option) => option.value === filters.filterStatus)
+      ?.label ?? 'Active'
   const description =
     filters.filterStatus === 'all'
       ? 'Every goal in this organization, whatever its status.'
@@ -37,18 +37,18 @@ export default async function GoalsPage({ searchParams }: Props) {
         title="Goals"
         description={description}
         actions={
-          <ProjectsButton href="/goals/new">
+          <Link href={'/goals/new'} className={buttonVariants()}>
             <Plus aria-hidden="true" />
             New goal
-          </ProjectsButton>
+          </Link>
         }
       />
       <div className="mt-4">
         <Suspense
           fallback={
-            <ProjectsCard padding={false}>
+            <Card className="gap-0 py-0">
               <ProjectsTableSkeleton rows={8} columns={5} />
-            </ProjectsCard>
+            </Card>
           }
         >
           <GoalListData

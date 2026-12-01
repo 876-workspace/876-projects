@@ -6,8 +6,8 @@ import {
 } from '@/lib/auth/require-projects-context'
 import { canAccess } from '@/lib/auth/access-context'
 import { ProjectsPageHeader } from '@/design-system/layout/projects-page-header'
-import { ProjectsSkeleton } from '@/design-system/surfaces/projects-skeleton'
 import { GitHubIntegrationData } from './_components/github-integration-data.js'
+import { Skeleton } from '@/design-system/data/skeleton'
 
 export const metadata: Metadata = { title: 'GitHub · Integrations · Settings' }
 
@@ -24,7 +24,7 @@ export default async function SettingsGitHubIntegrationPage() {
         title="GitHub integration"
         description="Manage GitHub App connection, repositories, user mappings, automation rules, and sync health."
       />
-      <Suspense fallback={<ProjectsSkeleton className="h-64" />}>
+      <Suspense fallback={<Skeleton className="h-64" />}>
         <GitHubIntegrationData
           orgId={orgId}
           canEdit={canAccess(access, 'projects.edit')}

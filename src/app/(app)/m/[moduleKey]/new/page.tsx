@@ -8,9 +8,9 @@ import {
   requireProjectsContext,
 } from '@/lib/auth/require-projects-context'
 import { ProjectsPageHeader } from '@/design-system/layout/projects-page-header'
-import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
 
 import { RecordCreateForm } from './_components/record-create-form.js'
+import { Callout } from '@/design-system/data/callout'
 
 export const metadata = { title: 'New record' }
 
@@ -33,10 +33,13 @@ export default async function NewRecordPage({ params }: Props) {
   if (loaded.status === 'error') {
     return (
       <div className="projects-page">
-        <ProjectsNotice
-          title="The record form could not be loaded"
-          description={loaded.error.message}
-        />
+        <Callout
+          tone="negative"
+          role="alert"
+          label="The record form could not be loaded"
+        >
+          {loaded.error.message}
+        </Callout>
       </div>
     )
   }
@@ -53,10 +56,13 @@ export default async function NewRecordPage({ params }: Props) {
       </p>
       <ProjectsPageHeader title={`New ${bundle.module.singularName}`} />
       {bundle.loadError ? (
-        <ProjectsNotice
-          title="Some form options could not be loaded"
-          description={bundle.loadError.message}
-        />
+        <Callout
+          tone="negative"
+          role="alert"
+          label="Some form options could not be loaded"
+        >
+          {bundle.loadError.message}
+        </Callout>
       ) : null}
       <RecordCreateForm
         moduleId={bundle.module.id}

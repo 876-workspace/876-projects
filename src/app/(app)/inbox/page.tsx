@@ -5,8 +5,8 @@ import { CapturesData } from '@/features/projects/components/captures-data'
 import { requireAppAccess } from '@/lib/auth/require-projects-context'
 import { canAccess } from '@/lib/auth/access-context'
 import { ProjectsPageHeader } from '@/design-system/layout/projects-page-header'
-import { ProjectsSegmentedControl } from '@/design-system/primitives/projects-segmented-control'
 import { ProjectsTableSkeleton } from '@/design-system/data/projects-table'
+import { SegmentedLinks } from '@/components/patterns/segmented-links'
 
 export const metadata: Metadata = { title: 'Inbox' }
 type Props = { searchParams: Promise<{ status?: string }> }
@@ -27,7 +27,7 @@ export default async function InboxPage({ searchParams }: Props) {
         title="Inbox"
         description="Capture now, triage into plans when ready."
         actions={
-          <ProjectsSegmentedControl
+          <SegmentedLinks
             ariaLabel="Filter by capture status"
             value={status}
             options={[

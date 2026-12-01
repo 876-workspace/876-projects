@@ -3,11 +3,11 @@
 import Link from 'next/link'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { StatusChip } from '@/design-system/data/status-dot'
-import { ProjectsCard } from '@/design-system/primitives/projects-card'
 import {
   glossaryTermAnchorId,
   type GlossaryTermEntry,
 } from './glossary-matcher'
+import { Card } from '@/design-system/data/card'
 
 export type GlossaryViewProps = {
   terms: readonly GlossaryTermEntry[]
@@ -326,11 +326,11 @@ export function GlossaryView({
       </div>
 
       {visible.length === 0 ? (
-        <ProjectsCard className="text-fg-muted p-6 text-center text-sm">
+        <Card className="text-fg-muted p-6 text-center text-sm">
           {trimmed
             ? 'No glossary terms match your search.'
             : 'No glossary terms yet.'}
-        </ProjectsCard>
+        </Card>
       ) : (
         <ul className="flex flex-col gap-3">
           {visible.map((entry) => {
@@ -350,7 +350,7 @@ export function GlossaryView({
                 key={entry.id}
                 id={glossaryTermAnchorId(entry.term, entry.context)}
               >
-                <ProjectsCard className="flex flex-col gap-2 p-4">
+                <Card className="flex flex-col gap-2 p-4">
                   <div className="flex flex-wrap items-start justify-between gap-2">
                     <div className="flex flex-wrap items-baseline gap-2">
                       <h2 className="text-fg text-base font-semibold">
@@ -361,7 +361,9 @@ export function GlossaryView({
                           {entry.context}
                         </span>
                       ) : null}
-                      <span className="text-fg-muted text-xs">{scopeLabel}</span>
+                      <span className="text-fg-muted text-xs">
+                        {scopeLabel}
+                      </span>
                     </div>
                     <div className="flex flex-wrap items-center gap-2">
                       {stateWarning ? (
@@ -406,7 +408,7 @@ export function GlossaryView({
                       in Git.
                     </p>
                   ) : null}
-                </ProjectsCard>
+                </Card>
               </li>
             )
           })}

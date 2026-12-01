@@ -9,9 +9,9 @@ import {
   requireProjectsContext,
 } from '@/lib/auth/require-projects-context'
 import { ProjectsPageHeader } from '@/design-system/layout/projects-page-header'
-import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
 
 import { RecordEditForm } from './_components/record-edit-form.js'
+import { Callout } from '@/design-system/data/callout'
 
 export const metadata = { title: 'Edit record' }
 
@@ -31,10 +31,13 @@ export default async function EditRecordPage({ params }: Props) {
   if (loaded.status === 'error') {
     return (
       <div className="projects-page">
-        <ProjectsNotice
-          title="The record could not be loaded"
-          description={loaded.error.message}
-        />
+        <Callout
+          tone="negative"
+          role="alert"
+          label="The record could not be loaded"
+        >
+          {loaded.error.message}
+        </Callout>
       </div>
     )
   }
@@ -51,12 +54,13 @@ export default async function EditRecordPage({ params }: Props) {
   if (record.error || !record.data) {
     return (
       <div className="projects-page">
-        <ProjectsNotice
-          title="The record could not be loaded"
-          description={
-            record.error?.message ?? 'The record could not be loaded.'
-          }
-        />
+        <Callout
+          tone="negative"
+          role="alert"
+          label="The record could not be loaded"
+        >
+          {record.error?.message ?? 'The record could not be loaded.'}
+        </Callout>
       </div>
     )
   }

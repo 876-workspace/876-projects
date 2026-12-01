@@ -4,8 +4,8 @@ import { useEffect, useMemo, useState } from 'react'
 import type { RichDoc } from '@876/projects/richdoc'
 import { richDocToPlainText } from '@876/projects/richdoc'
 import type { PlanFeedback } from '@876/projects/contracts'
-import { ProjectsButton } from '@/design-system/primitives/projects-button'
 import { planFeedbackClient } from '@/lib/client/plan-feedback'
+import { Button } from '@/design-system/primitives/button'
 
 export type PlanFeedbackPanelProps = {
   projectId: string
@@ -348,14 +348,14 @@ export function PlanFeedbackPanel({
                     {item.authorUserId}
                   </span>
                   {canEdit && !isResolved ? (
-                    <ProjectsButton
+                    <Button
                       type="button"
                       variant="outline"
                       size="sm"
                       onClick={() => void handleResolve(item.id)}
                     >
                       Mark resolved
-                    </ProjectsButton>
+                    </Button>
                   ) : null}
                 </div>
               </li>
@@ -411,25 +411,25 @@ export function PlanFeedbackPanel({
           </p>
         ) : null}
 
-        <ProjectsButton
+        <Button
           type="submit"
           size="sm"
           disabled={submitting || !commentBody.trim() || !activeBlockId}
         >
           {submitting ? 'Submitting…' : 'Submit'}
-        </ProjectsButton>
+        </Button>
       </form>
 
       {/* Copy as prompt */}
       <div className="flex flex-wrap items-center gap-3 pt-2">
-        <ProjectsButton
+        <Button
           type="button"
           variant="outline"
           size="sm"
           onClick={() => void copyPrompt()}
         >
           Copy as prompt
-        </ProjectsButton>
+        </Button>
         {copyStatus ? (
           <span role="status" className="text-fg-muted text-small">
             {copyStatus}

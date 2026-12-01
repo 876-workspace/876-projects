@@ -9,9 +9,9 @@ import {
 } from '@/lib/auth/require-projects-context'
 import { projects } from '@/lib/clients/projects'
 import { ProjectsPageHeader } from '@/design-system/layout/projects-page-header'
-import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
 
 import { CustomModuleDetailTabs } from './_components/custom-module-detail-tabs.js'
+import { Callout } from '@/design-system/data/callout'
 
 export const metadata = { title: 'Custom module' }
 
@@ -41,12 +41,13 @@ export default async function CustomModuleDetailPage({ params }: Props) {
             Custom modules
           </Link>
         </p>
-        <ProjectsNotice
-          title="The custom module could not be loaded"
-          description={
-            module.error?.message ?? 'The custom module could not be loaded.'
-          }
-        />
+        <Callout
+          tone="negative"
+          role="alert"
+          label="The custom module could not be loaded"
+        >
+          {module.error?.message ?? 'The custom module could not be loaded.'}
+        </Callout>
       </div>
     )
   }
@@ -78,10 +79,13 @@ export default async function CustomModuleDetailPage({ params }: Props) {
         description={`${module.data.key} · ${module.data.scope === 'org' ? 'Organization' : 'Project'} scope`}
       />
       {loadError ? (
-        <ProjectsNotice
-          title="Some module settings could not be loaded"
-          description={loadError.message}
-        />
+        <Callout
+          tone="negative"
+          role="alert"
+          label="Some module settings could not be loaded"
+        >
+          {loadError.message}
+        </Callout>
       ) : null}
       <CustomModuleDetailTabs
         module={module.data}

@@ -7,7 +7,7 @@ import {
 } from '@/lib/work-structure-data'
 
 import { NewIssueForm } from './issue-form.js'
-import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
+import { Callout } from '@/design-system/data/callout'
 
 export async function NewIssueData({ parentRef }: { parentRef?: string }) {
   const { orgId } = await requireProjectsContext()
@@ -62,18 +62,19 @@ export async function NewIssueData({ parentRef }: { parentRef?: string }) {
   return (
     <div className="space-y-4">
       {loadError ? (
-        <ProjectsNotice
-          title="Some issue options could not be loaded"
-          description={loadError.message}
-        />
+        <Callout
+          tone="negative"
+          role="alert"
+          label="Some issue options could not be loaded"
+        >
+          {loadError.message}
+        </Callout>
       ) : null}
       <NewIssueForm
         workItemTypes={types.data?.data ?? []}
         workflowStates={states.data?.data ?? []}
         projects={projectItems}
-        goals={goalResults.flatMap(
-          (result) => result.data?.data ?? []
-        )}
+        goals={goalResults.flatMap((result) => result.data?.data ?? [])}
         taskLists={taskListResults.flatMap((result) => result.data?.data ?? [])}
         cycles={cycles.data?.data ?? []}
         customFields={fields.data?.data ?? []}

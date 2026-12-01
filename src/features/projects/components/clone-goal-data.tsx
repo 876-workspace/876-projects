@@ -1,9 +1,8 @@
 import { notFound } from 'next/navigation'
 
-import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
-
 import { CloneGoalForm } from '@/features/projects/components/clone-goal-form'
 import { projects } from '@/lib/clients/projects'
+import { Callout } from '@/design-system/data/callout'
 
 export async function CloneGoalData({
   orgId,
@@ -17,12 +16,13 @@ export async function CloneGoalData({
   if (result.error?.code === 'projects/goal-not-found') notFound()
   if (result.error || !result.data)
     return (
-      <ProjectsNotice
-        title="The goal could not be loaded"
-        description={
-          result.error?.message ?? 'The goal could not be loaded.'
-        }
-      />
+      <Callout
+        tone="negative"
+        role="alert"
+        label="The goal could not be loaded"
+      >
+        {result.error?.message ?? 'The goal could not be loaded.'}
+      </Callout>
     )
 
   return <CloneGoalForm goal={result.data} />

@@ -1,7 +1,6 @@
-import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
-
 import { listMaintainerDocsPages } from '../docs-bulk-server.js'
 import { DocsBulkActions } from './docs-bulk-actions.js'
+import { Callout } from '@/design-system/data/callout'
 
 /**
  * Server loader for the maintainer Docs pages list and bulk management panel.
@@ -31,10 +30,13 @@ export async function DocsBulkData({
   })
   if (result.error)
     return (
-      <ProjectsNotice
-        title="Docs pages could not be loaded"
-        description={result.error.message}
-      />
+      <Callout
+        tone="negative"
+        role="alert"
+        label="Docs pages could not be loaded"
+      >
+        {result.error.message}
+      </Callout>
     )
   return (
     <DocsBulkActions

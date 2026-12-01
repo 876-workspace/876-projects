@@ -2,7 +2,7 @@ import { GoalForm } from '@/features/projects/components/goal-form'
 import { loadMemberLabels } from '@/features/projects/member-labels'
 import { requireProjectsContext } from '@/lib/auth/require-projects-context'
 import { projects } from '@/lib/clients/projects'
-import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
+import { Callout } from '@/design-system/data/callout'
 
 export async function NewGoalData() {
   const { orgId } = await requireProjectsContext()
@@ -28,10 +28,13 @@ export async function NewGoalData() {
   return (
     <div className="space-y-4">
       {loadError ? (
-        <ProjectsNotice
-          title="Some goal form data could not be loaded"
-          description={loadError.message}
-        />
+        <Callout
+          tone="negative"
+          role="alert"
+          label="Some goal form data could not be loaded"
+        >
+          {loadError.message}
+        </Callout>
       ) : null}
       <GoalForm
         mode="create"

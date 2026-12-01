@@ -6,23 +6,21 @@ import { useRouter, useSearchParams } from 'next/navigation'
 import type { SavedView } from '@876/projects/contracts'
 import { createIssueFilter, type IssueFilter } from '@876/projects/contracts'
 import {
-  DropdownMenu,
-  DropdownMenuTrigger,
-  DropdownMenuPortal,
-} from '@/components/ui/components/dropdown-menu'
-import {
-  ProjectsMenuContent,
-  ProjectsMenuItem,
-} from '@/design-system/primitives/projects-menu'
-import { ProjectsButton } from '@/design-system/primitives/projects-button'
-import { ProjectsInput } from '@/design-system/primitives/projects-input'
-import {
   MoreHorizontalIcon,
   Plus,
   CheckCircleIcon,
   Globe,
   Lock,
 } from '@/components/ui/icons'
+import { Input } from '@/design-system/forms/input'
+import { Button } from '@/design-system/primitives/button'
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuPortal,
+  DropdownMenuTrigger,
+} from '@/design-system/overlays/dropdown-menu'
 
 export type ParticipatingTeam = {
   teamId: string
@@ -238,27 +236,27 @@ export function ProjectWorkTabs({
                   key={view.id}
                   className="inline-flex min-h-[44px] items-center gap-1.5 px-2"
                 >
-                  <ProjectsInput
+                  <Input
                     value={renamedTitle}
                     onChange={(e) => setRenamedTitle(e.target.value)}
                     className="h-8 w-36 text-xs"
                     autoFocus
                   />
-                  <ProjectsButton
+                  <Button
                     size="sm"
                     onClick={() => handleRename(view.id)}
                     disabled={busy}
                     aria-label="Confirm rename"
                   >
                     <CheckCircleIcon className="size-3.5" />
-                  </ProjectsButton>
-                  <ProjectsButton
+                  </Button>
+                  <Button
                     size="sm"
                     variant="ghost"
                     onClick={() => setEditingViewId(null)}
                   >
                     Cancel
-                  </ProjectsButton>
+                  </Button>
                 </div>
               )
             }
@@ -299,43 +297,43 @@ export function ProjectWorkTabs({
                     <MoreHorizontalIcon className="size-4" />
                   </DropdownMenuTrigger>
                   <DropdownMenuPortal>
-                    <ProjectsMenuContent align="end">
-                      <ProjectsMenuItem
+                    <DropdownMenuContent align="end">
+                      <DropdownMenuItem
                         onClick={() => {
                           setRenamedTitle(view.name)
                           setEditingViewId(view.id)
                         }}
                       >
                         Rename
-                      </ProjectsMenuItem>
+                      </DropdownMenuItem>
                       {index > 0 && (
-                        <ProjectsMenuItem
+                        <DropdownMenuItem
                           onClick={() => handleReorder(view.id, index - 1)}
                         >
                           Move left
-                        </ProjectsMenuItem>
+                        </DropdownMenuItem>
                       )}
                       {index < savedViews.length - 1 && (
-                        <ProjectsMenuItem
+                        <DropdownMenuItem
                           onClick={() => handleReorder(view.id, index + 1)}
                         >
                           Move right
-                        </ProjectsMenuItem>
+                        </DropdownMenuItem>
                       )}
-                      <ProjectsMenuItem
+                      <DropdownMenuItem
                         onClick={() => handleToggleVisibility(view)}
                       >
                         {view.visibility === 'shared'
                           ? 'Make personal'
                           : 'Share with team'}
-                      </ProjectsMenuItem>
-                      <ProjectsMenuItem
+                      </DropdownMenuItem>
+                      <DropdownMenuItem
                         className="text-danger focus:text-danger"
                         onClick={() => handleDelete(view.id)}
                       >
                         Delete view
-                      </ProjectsMenuItem>
-                    </ProjectsMenuContent>
+                      </DropdownMenuItem>
+                    </DropdownMenuContent>
                   </DropdownMenuPortal>
                 </DropdownMenu>
               </div>
@@ -344,7 +342,7 @@ export function ProjectWorkTabs({
         </nav>
 
         {canEdit && !isCreating && (
-          <ProjectsButton
+          <Button
             size="sm"
             variant="ghost"
             onClick={() => {
@@ -355,7 +353,7 @@ export function ProjectWorkTabs({
           >
             <Plus className="size-3.5" />
             Save view
-          </ProjectsButton>
+          </Button>
         )}
       </div>
 
@@ -369,7 +367,7 @@ export function ProjectWorkTabs({
             <label htmlFor="view-name" className="text-caption text-fg-muted">
               View Name
             </label>
-            <ProjectsInput
+            <Input
               id="view-name"
               placeholder="e.g. High priority bugs"
               value={newViewName}
@@ -395,21 +393,21 @@ export function ProjectWorkTabs({
             </select>
           </div>
           <div className="flex items-end gap-2 pt-5">
-            <ProjectsButton
+            <Button
               type="submit"
               size="sm"
               disabled={busy || !newViewName.trim()}
             >
               Save
-            </ProjectsButton>
-            <ProjectsButton
+            </Button>
+            <Button
               type="button"
               variant="ghost"
               size="sm"
               onClick={() => setIsCreating(false)}
             >
               Cancel
-            </ProjectsButton>
+            </Button>
           </div>
           {error && <span className="text-danger text-xs">{error}</span>}
         </form>

@@ -12,7 +12,7 @@ import {
 } from '@/lib/auth/require-projects-context'
 import { ProjectsPageHeader } from '@/design-system/layout/projects-page-header'
 import { ProjectsTableCard } from '@/design-system/data/projects-table-card'
-import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
+import { Callout } from '@/design-system/data/callout'
 
 export const metadata = { title: 'Module report' }
 
@@ -32,10 +32,13 @@ export default async function ModuleReportPage({ params }: Props) {
   if (loaded.status === 'error') {
     return (
       <div className="projects-page">
-        <ProjectsNotice
-          title="The report could not be loaded"
-          description={loaded.error.message}
-        />
+        <Callout
+          tone="negative"
+          role="alert"
+          label="The report could not be loaded"
+        >
+          {loaded.error.message}
+        </Callout>
       </div>
     )
   }
@@ -58,10 +61,13 @@ export default async function ModuleReportPage({ params }: Props) {
       <ProjectsPageHeader title={`${bundle.module.pluralName} report`} />
       <div className="flex min-w-0 flex-col gap-8">
         {byStatus.error ? (
-          <ProjectsNotice
-            title="The status report could not be loaded"
-            description={byStatus.error.message}
-          />
+          <Callout
+            tone="negative"
+            role="alert"
+            label="The status report could not be loaded"
+          >
+            {byStatus.error.message}
+          </Callout>
         ) : (
           <ProjectsTableCard
             title="By status"
@@ -93,10 +99,13 @@ export default async function ModuleReportPage({ params }: Props) {
           </ProjectsTableCard>
         )}
         {created.error ? (
-          <ProjectsNotice
-            title="The created report could not be loaded"
-            description={created.error.message}
-          />
+          <Callout
+            tone="negative"
+            role="alert"
+            label="The created report could not be loaded"
+          >
+            {created.error.message}
+          </Callout>
         ) : (
           <ProjectsTableCard
             title="Created"

@@ -1,9 +1,13 @@
 'use client'
 
 import { useEffect, useRef, useState } from 'react'
-import { ProjectsButton } from '@/design-system/primitives/projects-button'
-import { ProjectsCard } from '@/design-system/primitives/projects-card'
-import { ProjectsSectionHeading } from '@/design-system/primitives/projects-section-heading'
+import { Button } from '@/design-system/primitives/button'
+import {
+  Card,
+  CardContent,
+  CardHeader,
+  CardTitle,
+} from '@/design-system/data/card'
 
 type Platform = 'ios' | 'android' | 'desktop'
 
@@ -87,23 +91,29 @@ export function InstallGuide() {
     <div className="flex flex-col gap-4">
       {canPrompt ? (
         <div>
-          <ProjectsButton disabled={prompting} onClick={() => void install()}>
+          <Button disabled={prompting} onClick={() => void install()}>
             Install
-          </ProjectsButton>
+          </Button>
         </div>
       ) : null}
       {platformOrder.map((platform) => (
         <PlatformInstructions key={platform} platform={platform} />
       ))}
       <section>
-        <ProjectsCard>
-          <ProjectsSectionHeading title="After you install" />
-          <ul className="text-fg-muted text-small flex list-disc flex-col gap-2 pl-5">
-            <li>Opens without browser chrome.</li>
-            <li>Keeps you signed in.</li>
-            <li>Opens a /i/&lt;ref&gt; link straight to that issue.</li>
-          </ul>
-        </ProjectsCard>
+        <Card>
+          <CardHeader>
+            <CardTitle role="heading" aria-level={2}>
+              After you install
+            </CardTitle>
+          </CardHeader>
+          <CardContent>
+            <ul className="text-fg-muted text-small flex list-disc flex-col gap-2 pl-5">
+              <li>Opens without browser chrome.</li>
+              <li>Keeps you signed in.</li>
+              <li>Opens a /i/&lt;ref&gt; link straight to that issue.</li>
+            </ul>
+          </CardContent>
+        </Card>
       </section>
     </div>
   )
@@ -113,19 +123,25 @@ function PlatformInstructions({ platform }: { platform: Platform }) {
   if (platform === 'ios') {
     return (
       <section>
-        <ProjectsCard>
-          <ProjectsSectionHeading title="iPhone / iPad (Safari)" />
-          <ol className="text-fg-muted text-small flex list-decimal flex-col gap-2 pl-5">
-            <li>
-              Open 876 Projects in Safari; Chrome on iOS cannot install a web
-              app.
-            </li>
-            <li>Tap Share.</li>
-            <li>
-              Tap <em>Add to Home Screen</em>, then Add.
-            </li>
-          </ol>
-        </ProjectsCard>
+        <Card>
+          <CardHeader>
+            <CardTitle role="heading" aria-level={2}>
+              iPhone / iPad (Safari)
+            </CardTitle>
+          </CardHeader>
+          <CardContent>
+            <ol className="text-fg-muted text-small flex list-decimal flex-col gap-2 pl-5">
+              <li>
+                Open 876 Projects in Safari; Chrome on iOS cannot install a web
+                app.
+              </li>
+              <li>Tap Share.</li>
+              <li>
+                Tap <em>Add to Home Screen</em>, then Add.
+              </li>
+            </ol>
+          </CardContent>
+        </Card>
       </section>
     )
   }
@@ -133,33 +149,45 @@ function PlatformInstructions({ platform }: { platform: Platform }) {
   if (platform === 'android') {
     return (
       <section>
-        <ProjectsCard>
-          <ProjectsSectionHeading title="Android (Chrome)" />
-          <ol className="text-fg-muted text-small flex list-decimal flex-col gap-2 pl-5">
-            <li>Open the ⋮ menu.</li>
-            <li>
-              Tap <em>Add to Home screen</em> or <em>Install app</em>.
-            </li>
-            <li>Tap Install.</li>
-          </ol>
-        </ProjectsCard>
+        <Card>
+          <CardHeader>
+            <CardTitle role="heading" aria-level={2}>
+              Android (Chrome)
+            </CardTitle>
+          </CardHeader>
+          <CardContent>
+            <ol className="text-fg-muted text-small flex list-decimal flex-col gap-2 pl-5">
+              <li>Open the ⋮ menu.</li>
+              <li>
+                Tap <em>Add to Home screen</em> or <em>Install app</em>.
+              </li>
+              <li>Tap Install.</li>
+            </ol>
+          </CardContent>
+        </Card>
       </section>
     )
   }
 
   return (
     <section>
-      <ProjectsCard>
-        <ProjectsSectionHeading title="Desktop (Chrome / Edge)" />
-        <ol className="text-fg-muted text-small flex list-decimal flex-col gap-2 pl-5">
-          <li>
-            Click the install icon in the address bar, or open the ⋮ menu.
-          </li>
-          <li>
-            Click <em>Install 876 Projects</em>.
-          </li>
-        </ol>
-      </ProjectsCard>
+      <Card>
+        <CardHeader>
+          <CardTitle role="heading" aria-level={2}>
+            Desktop (Chrome / Edge)
+          </CardTitle>
+        </CardHeader>
+        <CardContent>
+          <ol className="text-fg-muted text-small flex list-decimal flex-col gap-2 pl-5">
+            <li>
+              Click the install icon in the address bar, or open the ⋮ menu.
+            </li>
+            <li>
+              Click <em>Install 876 Projects</em>.
+            </li>
+          </ol>
+        </CardContent>
+      </Card>
     </section>
   )
 }

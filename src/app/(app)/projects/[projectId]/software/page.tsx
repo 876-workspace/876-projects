@@ -8,11 +8,11 @@ import {
 } from '@/lib/auth/require-projects-context'
 import { projects } from '@/lib/clients/projects'
 import { ProjectsPageHeader } from '@/design-system/layout/projects-page-header'
-import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
-import { ProjectsSkeleton } from '@/design-system/surfaces/projects-skeleton'
 import { ProjectBreadcrumb } from '../_components/project-breadcrumb.js'
 import { ProjectTabs } from '../_components/project-tabs.js'
 import { SoftwareTree } from '@/features/software/components/software-tree'
+import { Skeleton } from '@/design-system/data/skeleton'
+import { Callout } from '@/design-system/data/callout'
 
 export async function generateMetadata({
   params,
@@ -29,7 +29,7 @@ export default function ProjectSoftwarePage({
 }) {
   return (
     <div className="projects-page">
-      <Suspense fallback={<ProjectsSkeleton className="h-8 w-48" />}>
+      <Suspense fallback={<Skeleton className="h-8 w-48" />}>
         <SoftwareHeader params={params} />
       </Suspense>
     </div>
@@ -56,14 +56,17 @@ async function SoftwareHeader({
       <ProjectsPageHeader title="Software" />
       <div className="mt-4">
         {result.error || !result.data ? (
-          <ProjectsNotice
-            title={
+          <Callout
+            tone="negative"
+            role="alert"
+            label={
               result.error?.code === 'projects/forbidden'
                 ? 'You do not have access to this project’s software'
                 : 'Software could not be loaded'
             }
-            description={result.error?.message ?? 'Please try again.'}
-          />
+          >
+            {result.error?.message ?? 'Please try again.'}
+          </Callout>
         ) : (
           <SoftwareTree catalog={result.data} projectId={projectId} />
         )}

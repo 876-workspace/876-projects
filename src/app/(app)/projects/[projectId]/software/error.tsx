@@ -1,6 +1,5 @@
 'use client'
-
-import { ProjectsButton } from '@/design-system/primitives/projects-button'
+import { Button } from '@/design-system/primitives/button'
 
 export default function SoftwareError({
   error,
@@ -17,9 +16,9 @@ export default function SoftwareError({
           {error.message || 'This page could not be rendered.'}
         </p>
         <div>
-          <ProjectsButton type="button" onClick={retry}>
+          <Button type="button" onClick={retry}>
             Try again
-          </ProjectsButton>
+          </Button>
         </div>
       </div>
     </div>

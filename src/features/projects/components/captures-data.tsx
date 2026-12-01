@@ -7,7 +7,7 @@ import {
   ProjectsTableEmpty,
 } from '@/design-system/data/projects-table'
 import { ProjectsTableCard } from '@/design-system/data/projects-table-card'
-import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
+import { Callout } from '@/design-system/data/callout'
 
 function captureTone(status: string): StatusTone {
   if (status === 'promoted') return 'positive'
@@ -30,10 +30,13 @@ export async function CapturesData({
     : null
   if (projectOptions?.error)
     return (
-      <ProjectsNotice
-        title="Projects could not be loaded"
-        description={projectOptions.error.message}
-      />
+      <Callout
+        tone="negative"
+        role="alert"
+        label="Projects could not be loaded"
+      >
+        {projectOptions.error.message}
+      </Callout>
     )
   const options =
     projectOptions?.data?.data.map((project) => ({
@@ -53,10 +56,13 @@ export async function CapturesData({
   return (
     <div className="flex flex-col gap-3">
       {result.error ? (
-        <ProjectsNotice
-          title="Some inbox data could not be loaded"
-          description={result.error.message}
-        />
+        <Callout
+          tone="negative"
+          role="alert"
+          label="Some inbox data could not be loaded"
+        >
+          {result.error.message}
+        </Callout>
       ) : null}
       <ProjectsTableCard
         ariaLabel="Inbox"
@@ -70,7 +76,10 @@ export async function CapturesData({
         <div className="hidden min-w-0 sm:block">
           <ProjectsTable caption="Inbox captures" columns={columns}>
             {captures.length === 0 ? (
-              <ProjectsTableEmpty colSpan={columns.length} title="No captures" />
+              <ProjectsTableEmpty
+                colSpan={columns.length}
+                title="No captures"
+              />
             ) : (
               captures.map((capture) => (
                 <tr key={capture.id}>

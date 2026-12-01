@@ -19,11 +19,11 @@ import {
 } from '@/features/projects/calendar-range'
 import type { CalendarView, ResolvedCalendarWindow } from '@/types/calendar'
 import { projects } from '@/lib/clients/projects'
-import { ProjectsButton } from '@/design-system/primitives/projects-button'
-import { ProjectsCard } from '@/design-system/primitives/projects-card'
-import { ProjectsNativeSelect } from '@/design-system/primitives/projects-native-select'
-import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
-import { ProjectsSkeleton } from '@/design-system/surfaces/projects-skeleton'
+import { Card } from '@/design-system/data/card'
+import { Skeleton } from '@/design-system/data/skeleton'
+import { Callout } from '@/design-system/data/callout'
+import { NativeSelect } from '@/design-system/forms/native-select'
+import { Button } from '@/design-system/primitives/button'
 
 const WEEK_LENGTH = 7
 
@@ -65,13 +65,13 @@ export function CalendarLegend() {
 /** Neutral filler: the toolbar, view switch and label above it stay put. */
 export function CalendarGridSkeleton() {
   return (
-    <ProjectsCard padding={false}>
+    <Card className="gap-0 py-0">
       <div className="grid grid-cols-7 gap-2 p-4">
         {Array.from({ length: 35 }, (_, index) => (
-          <ProjectsSkeleton key={index} className="h-16" />
+          <Skeleton key={index} className="h-16" />
         ))}
       </div>
-    </ProjectsCard>
+    </Card>
   )
 }
 
@@ -120,7 +120,7 @@ function DayGrid({
   const byDay = calendarEntriesByDay(entries, days)
 
   return (
-    <ProjectsCard padding={false}>
+    <Card className="gap-0 py-0">
       <div className="text-fg-muted border-line text-caption grid grid-cols-7 border-b font-medium">
         {CALENDAR_WEEKDAY_LABELS.map((label) => (
           <div key={label} className="px-3 py-2">
@@ -158,7 +158,7 @@ function DayGrid({
           ))}
         </div>
       ))}
-    </ProjectsCard>
+    </Card>
   )
 }
 
@@ -248,10 +248,13 @@ export async function CalendarData({
   return (
     <div className="space-y-4">
       {loadError ? (
-        <ProjectsNotice
-          title="Some calendar entries could not be loaded"
-          description={loadError.message}
-        />
+        <Callout
+          tone="negative"
+          role="alert"
+          label="Some calendar entries could not be loaded"
+        >
+          {loadError.message}
+        </Callout>
       ) : null}
 
       <form action="/calendar" className="flex flex-wrap items-end gap-3">
@@ -262,7 +265,7 @@ export async function CalendarData({
           <span className="text-fg-muted text-caption block font-medium">
             Project
           </span>
-          <ProjectsNativeSelect
+          <NativeSelect
             name="project"
             defaultValue={project ?? ''}
             className="min-w-44"
@@ -273,11 +276,11 @@ export async function CalendarData({
                 {entry.name}
               </option>
             ))}
-          </ProjectsNativeSelect>
+          </NativeSelect>
         </label>
-        <ProjectsButton type="submit" variant="secondary">
+        <Button type="submit" variant="secondary">
           Apply
-        </ProjectsButton>
+        </Button>
         {project ? (
           <Link
             href={calendarHref({

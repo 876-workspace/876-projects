@@ -12,9 +12,9 @@ import {
   requireProjectsContext,
 } from '@/lib/auth/require-projects-context'
 import { resolvePeriod } from '@/lib/period'
-import { ProjectsCard } from '@/design-system/primitives/projects-card'
 import { ProjectsTableSkeleton } from '@/design-system/data/projects-table'
 import { ProjectsPageHeader } from '@/design-system/layout/projects-page-header'
+import { Card } from '@/design-system/data/card'
 
 export const metadata: Metadata = { title: 'Budget variance' }
 
@@ -58,9 +58,9 @@ export default async function BudgetVarianceReportPage({
 
         <Suspense
           fallback={
-            <ProjectsCard padding={false}>
+            <Card className="gap-0 py-0">
               <ProjectsTableSkeleton rows={5} columns={6} />
-            </ProjectsCard>
+            </Card>
           }
         >
           <BudgetVarianceData orgId={orgId} userId={userId} period={period} />

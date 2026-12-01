@@ -3,19 +3,23 @@
 import type { CustomModuleField } from '@876/projects/contracts'
 import type { ClientAppError } from '@876/projects/shared/core/client/index'
 import { ProjectsTableCard } from '@/design-system/data/projects-table-card'
-import { ProjectsButton } from '@/design-system/primitives/projects-button'
-import { ProjectsCard } from '@/design-system/primitives/projects-card'
-import { ProjectsSectionHeading } from '@/design-system/primitives/projects-section-heading'
-import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
-import { ProjectsFormRow } from '@/design-system/forms/projects-form-row'
-import { ProjectsInput } from '@/design-system/primitives/projects-input'
-import { ProjectsNativeSelect } from '@/design-system/primitives/projects-native-select'
-import { ProjectsTextarea } from '@/design-system/primitives/projects-textarea'
 import { useRouter } from 'next/navigation'
 import { useState, type FormEvent } from 'react'
 
 import { customModuleFieldsClient } from '@/lib/client'
 import { keyFromName } from '@/lib/custom-modules/module-access'
+import { Callout } from '@/design-system/data/callout'
+import { Button } from '@/design-system/primitives/button'
+import {
+  Card,
+  CardContent,
+  CardHeader,
+  CardTitle,
+} from '@/design-system/data/card'
+import { FormRow } from '@/design-system/forms/form-row'
+import { Input } from '@/design-system/forms/input'
+import { NativeSelect } from '@/design-system/forms/native-select'
+import { Textarea } from '@/design-system/forms/textarea'
 
 const FIELD_TYPES = [
   'text',
@@ -103,7 +107,9 @@ export function CustomModuleFieldsManager({
   return (
     <div className="flex flex-col gap-6">
       {error ? (
-        <ProjectsNotice title="Fields not saved" description={error.message} />
+        <Callout tone="negative" role="alert" label="Fields not saved">
+          {error.message}
+        </Callout>
       ) : null}
       {initial.length === 0 ? (
         <ProjectsTableCard title="Fields">
@@ -133,7 +139,7 @@ export function CustomModuleFieldsManager({
                       {field.required ? ' · required' : ''}
                     </p>
                   </div>
-                  <ProjectsButton
+                  <Button
                     type="button"
                     variant="secondary"
                     size="sm"
@@ -141,82 +147,84 @@ export function CustomModuleFieldsManager({
                     aria-label={`Delete field ${field.label}`}
                   >
                     Delete
-                  </ProjectsButton>
+                  </Button>
                 </li>
               ))}
           </ul>
         </ProjectsTableCard>
       )}
       <form onSubmit={onCreate} className="flex max-w-2xl flex-col gap-5">
-        <ProjectsCard>
-          <ProjectsSectionHeading title="New field" />
-          <div className="grid gap-5 sm:grid-cols-2">
-            <ProjectsFormRow
-              label="Label"
-              htmlFor="module-field-label"
-              required
-            >
-              <ProjectsInput
-                id="module-field-label"
-                value={label}
-                onChange={(event) => setLabel(event.target.value)}
-                placeholder="Severity"
-              />
-            </ProjectsFormRow>
-            <ProjectsFormRow label="Key" htmlFor="module-field-key">
-              <ProjectsInput
-                id="module-field-key"
-                value={key}
-                onChange={(event) => setKey(event.target.value)}
-                placeholder={keyFromName(label) || 'severity'}
-              />
-            </ProjectsFormRow>
-          </div>
-          <div className="grid gap-5 sm:grid-cols-2">
-            <ProjectsFormRow label="Type" htmlFor="module-field-type">
-              <ProjectsNativeSelect
-                id="module-field-type"
-                value={fieldType}
-                onChange={(event) => setFieldType(event.target.value)}
+        <Card>
+          <CardHeader>
+            <CardTitle role="heading" aria-level={2}>
+              New field
+            </CardTitle>
+          </CardHeader>
+          <CardContent>
+            <div className="grid gap-5 sm:grid-cols-2">
+              <FormRow label="Label" htmlFor="module-field-label" required>
+                <Input
+                  id="module-field-label"
+                  value={label}
+                  onChange={(event) => setLabel(event.target.value)}
+                  placeholder="Severity"
+                />
+              </FormRow>
+              <FormRow label="Key" htmlFor="module-field-key">
+                <Input
+                  id="module-field-key"
+                  value={key}
+                  onChange={(event) => setKey(event.target.value)}
+                  placeholder={keyFromName(label) || 'severity'}
+                />
+              </FormRow>
+            </div>
+            <div className="grid gap-5 sm:grid-cols-2">
+              <FormRow label="Type" htmlFor="module-field-type">
+                <NativeSelect
+                  id="module-field-type"
+                  value={fieldType}
+                  onChange={(event) => setFieldType(event.target.value)}
+                >
+                  {FIELD_TYPES.map((option) => (
+                    <option key={option} value={option}>
+                      {option}
+                    </option>
+                  ))}
+                </NativeSelect>
+              </FormRow>
+              <FormRow label="Required" htmlFor="module-field-required">
+                <input
+                  id="module-field-required"
+                  type="checkbox"
+                  checked={required}
+                  onChange={(event) => setRequired(event.target.checked)}
+                  className="border-line-strong accent-primary size-4 cursor-pointer rounded"
+                />
+              </FormRow>
+            </div>
+            {optionField ? (
+              <FormRow
+                label="Options"
+                htmlFor="module-field-options"
+                hint="One option per line."
               >
-                {FIELD_TYPES.map((option) => (
-                  <option key={option} value={option}>
-                    {option}
-                  </option>
-                ))}
-              </ProjectsNativeSelect>
-            </ProjectsFormRow>
-            <ProjectsFormRow label="Required" htmlFor="module-field-required">
-              <input
-                id="module-field-required"
-                type="checkbox"
-                checked={required}
-                onChange={(event) => setRequired(event.target.checked)}
-                className="border-line-strong accent-primary size-4 cursor-pointer rounded"
-              />
-            </ProjectsFormRow>
-          </div>
-          {optionField ? (
-            <ProjectsFormRow
-              label="Options"
-              htmlFor="module-field-options"
-              hint="One option per line."
-            >
-              <ProjectsTextarea
-                id="module-field-options"
-                value={optionsText}
-                onChange={(event) => setOptionsText(event.target.value)}
-                rows={4}
-                placeholder={'Low\nHigh'}
-              />
-            </ProjectsFormRow>
-          ) : null}
-          <div>
-            <ProjectsButton type="submit" disabled={pending}>
-              {pending ? 'Adding…' : 'Add field'}
-            </ProjectsButton>
-          </div>
-        </ProjectsCard>
+                <Textarea
+                  id="module-field-options"
+                  value={optionsText}
+                  onChange={(event) => setOptionsText(event.target.value)}
+                  rows={4}
+                  placeholder={'Low\nHigh'}
+                />
+              </FormRow>
+            ) : null}
+            <div>
+              <Button type="submit" disabled={pending}>
+                {pending ? 'Adding…' : 'Add field'}
+              </Button>
+            </div>
+          </CardContent>
+        </Card>
       </form>
     </div>
   )

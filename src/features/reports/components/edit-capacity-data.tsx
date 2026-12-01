@@ -2,10 +2,10 @@ import { notFound } from 'next/navigation'
 
 import { loadMemberLabels } from '@/features/projects/member-labels'
 import { projects } from '@/lib/clients/projects'
-import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
 
 import { toMemberOptions } from '../capacity-members.js'
 import { CapacityForm } from './capacity-form.js'
+import { Callout } from '@/design-system/data/callout'
 
 export async function EditCapacityData({
   orgId,
@@ -27,21 +27,25 @@ export async function EditCapacityData({
 
   if (capacity === null)
     return (
-      <ProjectsNotice
-        title="The capacity could not be loaded"
-        description={
-          capacityResult.error?.message ?? 'The capacity could not be loaded.'
-        }
-      />
+      <Callout
+        tone="negative"
+        role="alert"
+        label="The capacity could not be loaded"
+      >
+        {capacityResult.error?.message ?? 'The capacity could not be loaded.'}
+      </Callout>
     )
 
   return (
     <div className="flex flex-col gap-4">
       {members.error ? (
-        <ProjectsNotice
-          title="The member list could not be loaded"
-          description={members.error.message}
-        />
+        <Callout
+          tone="negative"
+          role="alert"
+          label="The member list could not be loaded"
+        >
+          {members.error.message}
+        </Callout>
       ) : null}
       <CapacityForm
         mode="edit"

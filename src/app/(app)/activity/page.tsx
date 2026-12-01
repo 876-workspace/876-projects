@@ -9,7 +9,7 @@ import {
 } from '@/lib/auth/require-projects-context'
 import { projects } from '@/lib/clients/projects'
 import { ProjectsPageHeader } from '@/design-system/layout/projects-page-header'
-import { ProjectsSkeleton } from '@/design-system/surfaces/projects-skeleton'
+import { Skeleton } from '@/design-system/data/skeleton'
 
 export const metadata: Metadata = { title: 'Activity' }
 
@@ -29,7 +29,7 @@ export default async function GlobalActivityPage() {
         </Link>
       </p>
       <ProjectsPageHeader title="Activity" />
-      <Suspense fallback={<ProjectsSkeleton className="h-64" />}>
+      <Suspense fallback={<Skeleton className="h-64" />}>
         <GlobalActivityData
           orgId={orgId}
           projects={(projectsResult.data?.data ?? []).map((project) => ({

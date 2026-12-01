@@ -4,10 +4,11 @@ import {
 } from '@/lib/auth/require-projects-context'
 import { projects } from '@/lib/clients/projects'
 import { ProjectsPageHeader } from '@/design-system/layout/projects-page-header'
-import { ProjectsButton } from '@/design-system/primitives/projects-button'
-import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
 
 import { AutomationRulesManager } from './_components/automation-rules-manager.js'
+import { buttonVariants } from '@/design-system/primitives/button'
+import { Callout } from '@/design-system/data/callout'
+import Link from 'next/link'
 
 export const metadata = { title: 'Automation rules' }
 
@@ -25,16 +26,19 @@ export default async function AutomationPage() {
         title="Automation rules"
         description="Rules react to work events — created, updated, state changed — and run actions such as assigning, labeling, reminding, or notifying."
         actions={
-          <ProjectsButton href="/settings/automation/new">
+          <Link href={'/settings/automation/new'} className={buttonVariants()}>
             New rule
-          </ProjectsButton>
+          </Link>
         }
       />
       {result.error ? (
-        <ProjectsNotice
-          title="Automation rules could not be loaded"
-          description={result.error.message}
-        />
+        <Callout
+          tone="negative"
+          role="alert"
+          label="Automation rules could not be loaded"
+        >
+          {result.error.message}
+        </Callout>
       ) : null}
       <AutomationRulesManager
         initial={result.data?.data ?? []}

@@ -4,8 +4,8 @@ import { useState, type FormEvent } from 'react'
 import type { AgentTraceEventsResponse } from '@876/projects/contracts'
 
 import { deliveryClient } from '@/lib/client/delivery'
-import { ProjectsButton } from '@/design-system/primitives/projects-button'
-import { ProjectsInput } from '@/design-system/primitives/projects-input'
+import { Input } from '@/design-system/forms/input'
+import { Button } from '@/design-system/primitives/button'
 
 export function TraceTimeline({
   runId,
@@ -46,7 +46,7 @@ export function TraceTimeline({
       <form onSubmit={load} className="mt-3 flex flex-wrap items-center gap-3">
         <label className="text-fg text-small flex items-center gap-2">
           <span>Tool</span>
-          <ProjectsInput
+          <Input
             name="tool"
             maxLength={120}
             placeholder="All tools"
@@ -61,9 +61,9 @@ export function TraceTimeline({
           />
           Failures only
         </label>
-        <ProjectsButton type="submit" variant="secondary" disabled={pending}>
+        <Button type="submit" variant="secondary" disabled={pending}>
           {pending ? 'Loading…' : 'Load events'}
-        </ProjectsButton>
+        </Button>
       </form>
       {error ? (
         <p role="alert" className="text-bad text-small mt-2">

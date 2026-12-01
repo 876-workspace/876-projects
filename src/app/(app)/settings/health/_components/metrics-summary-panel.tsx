@@ -1,7 +1,10 @@
 import type { MetricsSummary } from '@/features/platform/types'
-
-import { ProjectsCard } from '@/design-system/primitives/projects-card'
-import { ProjectsSectionHeading } from '@/design-system/primitives/projects-section-heading'
+import {
+  Card,
+  CardContent,
+  CardHeader,
+  CardTitle,
+} from '@/design-system/data/card'
 
 export const METRICS_WINDOW_LABELS: Record<'24h' | '7d', string> = {
   '24h': 'Last 24 hours',
@@ -36,11 +39,13 @@ export function ProjectsMetricsSummaryPanel({
 }) {
   if (summary.windows.length === 0) {
     return (
-      <ProjectsCard>
-        <p className="text-fg-muted text-small py-12 text-center">
-          No metrics yet
-        </p>
-      </ProjectsCard>
+      <Card>
+        <CardContent>
+          <p className="text-fg-muted text-small py-12 text-center">
+            No metrics yet
+          </p>
+        </CardContent>
+      </Card>
     )
   }
 
@@ -50,33 +55,39 @@ export function ProjectsMetricsSummaryPanel({
       className="grid gap-6 lg:grid-cols-2"
     >
       {summary.windows.map((entry) => (
-        <ProjectsCard key={entry.window}>
-          <ProjectsSectionHeading title={METRICS_WINDOW_LABELS[entry.window]} />
-          <dl className="divide-line divide-y">
-            {SECTIONS.map((section) => {
-              const counts = entry[section.key]
-              return (
-                <div
-                  key={section.key}
-                  className="text-small flex items-baseline justify-between gap-3 py-2"
-                >
-                  <dt className="text-fg font-medium">{section.label}</dt>
-                  <dd className="text-fg-muted tabular-nums">
-                    {counts.total} total · {counts.failed} failed ·{' '}
-                    <span
-                      data-slot={`failure-rate-${entry.window}-${section.key}`}
-                      className={
-                        counts.failed > 0 ? 'text-bad font-medium' : undefined
-                      }
-                    >
-                      {formatFailureRate(counts.total, counts.failed)}
-                    </span>
-                  </dd>
-                </div>
-              )
-            })}
-          </dl>
-        </ProjectsCard>
+        <Card key={entry.window}>
+          <CardHeader>
+            <CardTitle role="heading" aria-level={2}>
+              {METRICS_WINDOW_LABELS[entry.window]}
+            </CardTitle>
+          </CardHeader>
+          <CardContent>
+            <dl className="divide-line divide-y">
+              {SECTIONS.map((section) => {
+                const counts = entry[section.key]
+                return (
+                  <div
+                    key={section.key}
+                    className="text-small flex items-baseline justify-between gap-3 py-2"
+                  >
+                    <dt className="text-fg font-medium">{section.label}</dt>
+                    <dd className="text-fg-muted tabular-nums">
+                      {counts.total} total · {counts.failed} failed ·{' '}
+                      <span
+                        data-slot={`failure-rate-${entry.window}-${section.key}`}
+                        className={
+                          counts.failed > 0 ? 'text-bad font-medium' : undefined
+                        }
+                      >
+                        {formatFailureRate(counts.total, counts.failed)}
+                      </span>
+                    </dd>
+                  </div>
+                )
+              })}
+            </dl>
+          </CardContent>
+        </Card>
       ))}
     </div>
   )

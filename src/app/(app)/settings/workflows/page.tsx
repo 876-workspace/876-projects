@@ -7,7 +7,7 @@ import {
 import { projects } from '@/lib/clients/projects'
 import { ProjectsTableCard } from '@/design-system/data/projects-table-card'
 import { ProjectsPageHeader } from '@/design-system/layout/projects-page-header'
-import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
+import { Callout } from '@/design-system/data/callout'
 
 export const metadata = { title: 'Workflows' }
 
@@ -24,10 +24,13 @@ export default async function WorkflowsPage() {
         description="Each work item type has a blueprint: the transitions its states allow. Until the first transition is added, every state change stays allowed."
       />
       {result.error ? (
-        <ProjectsNotice
-          title="Work item types could not be loaded"
-          description={result.error.message}
-        />
+        <Callout
+          tone="negative"
+          role="alert"
+          label="Work item types could not be loaded"
+        >
+          {result.error.message}
+        </Callout>
       ) : null}
       <ProjectsTableCard
         title="Workflows"

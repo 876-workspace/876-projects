@@ -1,19 +1,17 @@
 'use client'
 
 import { ChevronDown, Copy } from '@/components/ui/icons'
-import {
-  DropdownMenu,
-  DropdownMenuTrigger,
-} from '@/components/ui/components/dropdown-menu'
 import { useState, type ReactElement } from 'react'
 
 import { formatAgentPrompt } from '@876/projects/agent-brief'
 import { issueBranchName } from '@/features/projects/branch-name'
-import { ProjectsButton } from '@/design-system/primitives/projects-button'
 import {
-  ProjectsMenuContent,
-  ProjectsMenuItem,
-} from '@/design-system/primitives/projects-menu'
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from '@/design-system/overlays/dropdown-menu'
+import { Button } from '@/design-system/primitives/button'
 
 export function IssueAgentActions({
   issueRef,
@@ -46,25 +44,27 @@ export function IssueAgentActions({
 
   const items = (
     <>
-      <ProjectsMenuItem
+      <DropdownMenuItem
         onClick={() => void copy('Copied ref', issueRef)}
         className={menuItemsClassName}
       >
         Copy ref
-      </ProjectsMenuItem>
-      <ProjectsMenuItem
+      </DropdownMenuItem>
+      <DropdownMenuItem
         onClick={() => void copy('Copied link', issueUrl)}
         className={menuItemsClassName}
       >
         Copy link
-      </ProjectsMenuItem>
-      <ProjectsMenuItem
-        onClick={() => void copy('Copied branch name', issueBranchName(issueRef, title))}
+      </DropdownMenuItem>
+      <DropdownMenuItem
+        onClick={() =>
+          void copy('Copied branch name', issueBranchName(issueRef, title))
+        }
         className={menuItemsClassName}
       >
         Copy branch name
-      </ProjectsMenuItem>
-      <ProjectsMenuItem
+      </DropdownMenuItem>
+      <DropdownMenuItem
         onClick={() => void copy('Copied full brief', brief)}
         className={`flex-col items-start gap-0.5 ${menuItemsClassName ?? ''}`}
       >
@@ -72,7 +72,7 @@ export function IssueAgentActions({
         <span className="text-fg-muted text-caption">
           For an agent without MCP access
         </span>
-      </ProjectsMenuItem>
+      </DropdownMenuItem>
     </>
   )
 
@@ -80,7 +80,7 @@ export function IssueAgentActions({
   if (mode === 'icon') {
     return (
       <>
-        <ProjectsButton
+        <Button
           type="button"
           variant="secondary"
           size="icon"
@@ -89,7 +89,7 @@ export function IssueAgentActions({
           title="Copy for agent"
         >
           <Copy aria-hidden="true" />
-        </ProjectsButton>
+        </Button>
         {copyError ? (
           <span role="alert" className="sr-only">
             Could not copy. Try again.
@@ -105,14 +105,14 @@ export function IssueAgentActions({
 
   return (
     <div className="flex items-center gap-1">
-      <ProjectsButton
+      <Button
         type="button"
         variant="secondary"
         onClick={() => void copy('Copied for agent', prompt)}
       >
         <Copy aria-hidden="true" />
         {copied ?? 'Copy for agent'}
-      </ProjectsButton>
+      </Button>
       <DropdownMenu>
         <DropdownMenuTrigger
           className="border-line bg-raised text-fg-muted hover:bg-filled hover:text-fg inline-flex size-8 cursor-pointer items-center justify-center rounded-[9px] border transition-colors"
@@ -121,14 +121,14 @@ export function IssueAgentActions({
         >
           <ChevronDown aria-hidden="true" className="size-3.5" />
         </DropdownMenuTrigger>
-        <ProjectsMenuContent align="end" className="w-64">
-          <ProjectsMenuItem
+        <DropdownMenuContent align="end" className="w-64">
+          <DropdownMenuItem
             onClick={() => void copy('Copied for agent', prompt)}
           >
             Copy for agent
-          </ProjectsMenuItem>
+          </DropdownMenuItem>
           {items}
-        </ProjectsMenuContent>
+        </DropdownMenuContent>
       </DropdownMenu>
       {copyError ? (
         <span role="alert" className="text-bad text-xs">

@@ -1,11 +1,11 @@
 import Link from 'next/link'
 import type { SoftwareModuleBook } from '@876/projects/contracts'
-import { ProjectsCard } from '@/design-system/primitives/projects-card'
 import { formatDate } from '@/features/projects/format-date'
 import { DocsWhyPanel } from '@/features/docs/components/docs-why-panel'
 import { DecisionLink } from '@/features/decisions/decision-link'
 import { relationSentence } from '../module-words'
 import { RuleCard } from './rule-card'
+import { Card, CardContent } from '@/design-system/data/card'
 
 const linkClass =
   'focus-visible:outline-info rounded-sm underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2'
@@ -24,11 +24,18 @@ function ModuleDecisionSummary({
   const links = book.decisionLinks ?? []
   if (!links.length) return null
   const names = new Map([
-    ...book.understanding.statements.map(({ id, title }) => [id, title] as const),
-    ...book.settings.map(({ setting, entity }) => [setting.id, entity.name] as const),
+    ...book.understanding.statements.map(
+      ({ id, title }) => [id, title] as const
+    ),
+    ...book.settings.map(
+      ({ setting, entity }) => [setting.id, entity.name] as const
+    ),
   ])
   return (
-    <section aria-label="Rule and setting decisions" className="flex flex-col gap-2">
+    <section
+      aria-label="Rule and setting decisions"
+      className="flex flex-col gap-2"
+    >
       <Heading>Rule and setting decisions</Heading>
       <ul className="flex flex-col gap-1 text-sm">
         {links.map((link) => (
@@ -184,7 +191,10 @@ export function RulesTab({
             (binding) => binding.statementId === statement.id
           )}
           issue={issues.find((issue) => issue.id === statement.issueId) ?? null}
-          decision={book.decisionLinks?.find((link) => link.targetType === 'statement' && link.targetId === statement.id)}
+          decision={book.decisionLinks?.find(
+            (link) =>
+              link.targetType === 'statement' && link.targetId === statement.id
+          )}
           projectId={projectId}
           entityRef={book.entity.key}
           canAct={canAct}
@@ -202,52 +212,54 @@ export function FlowsTab({ book }: { book: SoftwareModuleBook }) {
         const allowed = lifecycle.transitions.filter((t) => t.allowed)
         const refused = lifecycle.transitions.filter((t) => !t.allowed)
         return (
-          <ProjectsCard key={entity.id} className="flex flex-col gap-3">
-            <h2 className="text-base font-semibold">{entity.name}</h2>
-            <h3 className="text-fg-muted text-caption font-medium">States</h3>
-            <ul className="text-small">
-              {lifecycle.states.map((state) => (
-                <li key={state.id}>
-                  <strong>{state.label}</strong>
-                  {state.terminal ? ' (final)' : ''}
-                  {state.derived ? ' (worked out, not set)' : ''}:{' '}
-                  {state.meaning}
-                </li>
-              ))}
-            </ul>
-            {allowed.length > 0 ? (
-              <>
-                <h3 className="text-fg-muted text-caption font-medium">
-                  Moves
-                </h3>
-                <ul className="text-small">
-                  {allowed.map((t) => (
-                    <li key={t.id}>
-                      From {label.get(t.from) ?? t.from} to{' '}
-                      {label.get(t.to) ?? t.to} when {t.trigger}.
-                      {t.guard ? ` Only if ${t.guard}.` : ''}
-                      {t.permission ? ` Needs ${t.permission}.` : ''}
-                    </li>
-                  ))}
-                </ul>
-              </>
-            ) : null}
-            {refused.length > 0 ? (
-              <>
-                <h3 className="text-fg-muted text-caption font-medium">
-                  Not allowed
-                </h3>
-                <ul className="text-small">
-                  {refused.map((t) => (
-                    <li key={t.id}>
-                      From {label.get(t.from) ?? t.from} to{' '}
-                      {label.get(t.to) ?? t.to}.
-                    </li>
-                  ))}
-                </ul>
-              </>
-            ) : null}
-          </ProjectsCard>
+          <Card key={entity.id}>
+            <CardContent className="flex flex-col gap-3">
+              <h2 className="text-base font-semibold">{entity.name}</h2>
+              <h3 className="text-fg-muted text-caption font-medium">States</h3>
+              <ul className="text-small">
+                {lifecycle.states.map((state) => (
+                  <li key={state.id}>
+                    <strong>{state.label}</strong>
+                    {state.terminal ? ' (final)' : ''}
+                    {state.derived ? ' (worked out, not set)' : ''}:{' '}
+                    {state.meaning}
+                  </li>
+                ))}
+              </ul>
+              {allowed.length > 0 ? (
+                <>
+                  <h3 className="text-fg-muted text-caption font-medium">
+                    Moves
+                  </h3>
+                  <ul className="text-small">
+                    {allowed.map((t) => (
+                      <li key={t.id}>
+                        From {label.get(t.from) ?? t.from} to{' '}
+                        {label.get(t.to) ?? t.to} when {t.trigger}.
+                        {t.guard ? ` Only if ${t.guard}.` : ''}
+                        {t.permission ? ` Needs ${t.permission}.` : ''}
+                      </li>
+                    ))}
+                  </ul>
+                </>
+              ) : null}
+              {refused.length > 0 ? (
+                <>
+                  <h3 className="text-fg-muted text-caption font-medium">
+                    Not allowed
+                  </h3>
+                  <ul className="text-small">
+                    {refused.map((t) => (
+                      <li key={t.id}>
+                        From {label.get(t.from) ?? t.from} to{' '}
+                        {label.get(t.to) ?? t.to}.
+                      </li>
+                    ))}
+                  </ul>
+                </>
+              ) : null}
+            </CardContent>
+          </Card>
         )
       })}
     </div>
@@ -260,36 +272,67 @@ const EFFECT: Record<string, string> = {
   all: 'Existing records change too',
 }
 
-export function SettingsTab({ book, projectId }: { book: SoftwareModuleBook; projectId: string }) {
+export function SettingsTab({
+  book,
+  projectId,
+}: {
+  book: SoftwareModuleBook
+  projectId: string
+}) {
   return (
     <div className="flex flex-col gap-4">
       {book.settings.map(({ entity, setting, needsReview }) => (
-        <ProjectsCard key={setting.id}>
-          <h2 id={`setting-${setting.id}`} className="text-base font-semibold">{entity.name}</h2>
-          {needsReview ? <p className="text-warn text-small">Needs review</p> : null}
-          {book.decisionLinks?.filter((link) => link.targetType === 'software-setting' && link.targetId === setting.id).map((link) => (
-            <p key={link.id} className="text-small"><DecisionLink projectId={projectId} decision={link} /></p>
-          ))}
-          <dl className="text-small mt-2 grid gap-1 sm:grid-cols-[10rem_1fr]">
-            <dt className="text-fg-muted">Applies to</dt>
-            <dd>{setting.scope}</dd>
-            <dt className="text-fg-muted">Default</dt>
-            <dd>
-              {setting.defaultValue === null
-                ? 'None'
-                : JSON.stringify(setting.defaultValue)}
-              {book.decisionLinks?.filter((link) => link.targetType === 'software-setting-default' && link.targetId === setting.id).map((link) => (
-                <span key={link.id} className="block"><DecisionLink projectId={projectId} decision={link} /></span>
+        <Card key={setting.id}>
+          <CardContent>
+            <h2
+              id={`setting-${setting.id}`}
+              className="text-base font-semibold"
+            >
+              {entity.name}
+            </h2>
+            {needsReview ? (
+              <p className="text-warn text-small">Needs review</p>
+            ) : null}
+            {book.decisionLinks
+              ?.filter(
+                (link) =>
+                  link.targetType === 'software-setting' &&
+                  link.targetId === setting.id
+              )
+              .map((link) => (
+                <p key={link.id} className="text-small">
+                  <DecisionLink projectId={projectId} decision={link} />
+                </p>
               ))}
-            </dd>
-            <dt className="text-fg-muted">When it changes</dt>
-            <dd>
-              {EFFECT[setting.effectOnExisting] ?? setting.effectOnExisting}
-            </dd>
-            <dt className="text-fg-muted">Who can change it</dt>
-            <dd>{setting.changePermission ?? 'Not stated'}</dd>
-          </dl>
-        </ProjectsCard>
+            <dl className="text-small mt-2 grid gap-1 sm:grid-cols-[10rem_1fr]">
+              <dt className="text-fg-muted">Applies to</dt>
+              <dd>{setting.scope}</dd>
+              <dt className="text-fg-muted">Default</dt>
+              <dd>
+                {setting.defaultValue === null
+                  ? 'None'
+                  : JSON.stringify(setting.defaultValue)}
+                {book.decisionLinks
+                  ?.filter(
+                    (link) =>
+                      link.targetType === 'software-setting-default' &&
+                      link.targetId === setting.id
+                  )
+                  .map((link) => (
+                    <span key={link.id} className="block">
+                      <DecisionLink projectId={projectId} decision={link} />
+                    </span>
+                  ))}
+              </dd>
+              <dt className="text-fg-muted">When it changes</dt>
+              <dd>
+                {EFFECT[setting.effectOnExisting] ?? setting.effectOnExisting}
+              </dd>
+              <dt className="text-fg-muted">Who can change it</dt>
+              <dd>{setting.changePermission ?? 'Not stated'}</dd>
+            </dl>
+          </CardContent>
+        </Card>
       ))}
     </div>
   )

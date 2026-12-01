@@ -8,11 +8,11 @@ import {
 } from '@/lib/auth/require-projects-context'
 import { projects } from '@/lib/clients/projects'
 import { ProjectsPageHeader } from '@/design-system/layout/projects-page-header'
-import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
 import { ProjectBreadcrumb } from '../_components/project-breadcrumb.js'
 import { ProjectTabs } from '../_components/project-tabs.js'
 import { DecisionLog } from '@/features/decisions/decision-log'
 import { DecisionInboxView } from '@/features/projects/decisions/decision-inbox-view'
+import { Callout } from '@/design-system/data/callout'
 
 export async function generateMetadata({
   params,
@@ -43,10 +43,9 @@ export default async function ProjectDecisionsPage({
   if (projectResult.error?.code === 'projects/project-not-found') notFound()
   if (projectResult.error || !projectResult.data) {
     return (
-      <ProjectsNotice
-        title="Project could not be loaded"
-        description={projectResult.error?.message ?? 'Please try again.'}
-      />
+      <Callout tone="negative" role="alert" label="Project could not be loaded">
+        {projectResult.error?.message ?? 'Please try again.'}
+      </Callout>
     )
   }
 
@@ -80,10 +79,13 @@ export default async function ProjectDecisionsPage({
     })
     if (all.error || !all.data) {
       return (
-        <ProjectsNotice
-          title="Decisions could not be loaded"
-          description={all.error?.message ?? 'Please try again.'}
-        />
+        <Callout
+          tone="negative"
+          role="alert"
+          label="Decisions could not be loaded"
+        >
+          {all.error?.message ?? 'Please try again.'}
+        </Callout>
       )
     }
     content = <DecisionLog projectId={projectId} decisions={all.data.data} />
@@ -105,10 +107,13 @@ export default async function ProjectDecisionsPage({
     const failed = proposed.error ?? accepted.error ?? replaced.error
     if (failed || !proposed.data || !accepted.data || !replaced.data) {
       return (
-        <ProjectsNotice
-          title="Decisions could not be loaded"
-          description={failed?.message ?? 'Please try again.'}
-        />
+        <Callout
+          tone="negative"
+          role="alert"
+          label="Decisions could not be loaded"
+        >
+          {failed?.message ?? 'Please try again.'}
+        </Callout>
       )
     }
     content = (

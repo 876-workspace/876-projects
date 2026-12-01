@@ -11,8 +11,8 @@ import {
   ProjectsTable,
   ProjectsTableEmpty,
 } from '@/design-system/data/projects-table'
-import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
 import type { CycleStatus } from '@/types/planning'
+import { Callout } from '@/design-system/data/callout'
 
 const STATUS_TONE: Record<CycleStatus, StatusTone> = {
   active: 'info',
@@ -72,10 +72,13 @@ export async function CycleListData({
   return (
     <div className="flex flex-col gap-3">
       {loadError ? (
-        <ProjectsNotice
-          title="Some cycle data could not be loaded"
-          description={loadError.message}
-        />
+        <Callout
+          tone="negative"
+          role="alert"
+          label="Some cycle data could not be loaded"
+        >
+          {loadError.message}
+        </Callout>
       ) : null}
       <ProjectsTableCard
         ariaLabel="Cycles"
@@ -155,11 +158,7 @@ export async function CycleListData({
                   `${cycle.progress.completed}/${cycle.progress.total}`,
                 ].filter((part): part is string => Boolean(part))
                 return (
-                  <li
-                    key={cycle.id}
-                    className="ds-mrow"
-                    data-meta-ready="true"
-                  >
+                  <li key={cycle.id} className="ds-mrow" data-meta-ready="true">
                     <div className="ds-mrow-lead">
                       <Link
                         href={`/cycles/${encodeURIComponent(cycle.id)}`}

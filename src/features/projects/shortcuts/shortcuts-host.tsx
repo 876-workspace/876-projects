@@ -3,12 +3,7 @@
 import { useRouter } from 'next/navigation'
 import { useEffect, useRef, useState } from 'react'
 
-import { openProjectsCommandMenu } from '@/design-system/overlays/projects-command-menu'
-import {
-  ProjectsDialog,
-  ProjectsDialogContent,
-  ProjectsDialogTitle,
-} from '@/design-system/overlays/projects-dialog'
+import { openCommandMenu } from '@/components/patterns/command-menu'
 import { openQuickCreateIssue } from '@/lib/quick-create'
 
 import {
@@ -18,6 +13,11 @@ import {
   shortcutLabel,
   type ShortcutAction,
 } from './registry'
+import {
+  Dialog,
+  DialogContent,
+  DialogTitle,
+} from '@/design-system/overlays/dialog'
 
 type Handler = () => void
 const handlers = new Map<ShortcutAction, Set<Handler>>()
@@ -90,7 +90,7 @@ export function ProjectsShortcutsHost({
         setHelpOpen(true)
       } else if (action === 'search') {
         event.preventDefault()
-        openProjectsCommandMenu()
+        openCommandMenu()
       } else if (action === 'create-issue') {
         event.preventDefault()
         openQuickCreateIssue()
@@ -104,9 +104,9 @@ export function ProjectsShortcutsHost({
 
   const groups = ['Global', 'Navigation', 'Issues'] as const
   return (
-    <ProjectsDialog open={helpOpen} onOpenChange={setHelpOpen}>
-      <ProjectsDialogContent aria-label="Keyboard shortcuts">
-        <ProjectsDialogTitle>Keyboard shortcuts</ProjectsDialogTitle>
+    <Dialog open={helpOpen} onOpenChange={setHelpOpen}>
+      <DialogContent aria-label="Keyboard shortcuts">
+        <DialogTitle>Keyboard shortcuts</DialogTitle>
         {groups.map((group) => (
           <section key={group} aria-label={group}>
             <h3 className="text-fg-muted text-caption pb-1 font-medium">
@@ -126,7 +126,7 @@ export function ProjectsShortcutsHost({
             </dl>
           </section>
         ))}
-      </ProjectsDialogContent>
-    </ProjectsDialog>
+      </DialogContent>
+    </Dialog>
   )
 }

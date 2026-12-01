@@ -1,7 +1,6 @@
 import type { Metadata } from 'next'
 
 import { ProjectsPageHeader } from '@/design-system/layout/projects-page-header'
-import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
 import { InitiativeForm } from '@/features/initiatives/initiative-form'
 import { loadMemberLabels } from '@/features/projects/member-labels'
 import {
@@ -10,6 +9,7 @@ import {
 } from '@/lib/auth/require-projects-context'
 import { projects } from '@/lib/clients/projects'
 import { resolveTeamActorMembershipId } from '@/lib/teams/actor'
+import { Callout } from '@/design-system/data/callout'
 
 export const metadata: Metadata = { title: 'New Initiative' }
 
@@ -40,10 +40,13 @@ export default async function NewInitiativePage({ searchParams }: Props) {
         description="Only a name is required. Everything else can be set later."
       />
       {loadError ? (
-        <ProjectsNotice
-          title="Some form options could not be loaded"
-          description={loadError.message}
-        />
+        <Callout
+          tone="negative"
+          role="alert"
+          label="Some form options could not be loaded"
+        >
+          {loadError.message}
+        </Callout>
       ) : null}
       <InitiativeForm
         owners={(members.memberOptions ?? []).map((m) => ({

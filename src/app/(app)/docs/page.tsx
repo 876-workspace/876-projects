@@ -4,13 +4,13 @@ import { Suspense } from 'react'
 
 import { canAccess } from '@/lib/auth/access-context'
 import { ProjectsPageHeader } from '@/design-system/layout/projects-page-header'
-import { ProjectsSkeleton } from '@/design-system/surfaces/projects-skeleton'
 import { SystemMapData } from '@/features/docs/components/system-map-data'
 import { DocsHubData } from '@/features/docs/components/docs-hub-data'
 import {
   requireAppAccess,
   requireProjectsContext,
 } from '@/lib/auth/require-projects-context'
+import { Skeleton } from '@/design-system/data/skeleton'
 
 export async function generateMetadata(): Promise<Metadata> {
   return { title: 'Docs' }
@@ -36,10 +36,10 @@ export default async function DocsHubPage() {
           </Link>
         }
       />
-      <Suspense fallback={<ProjectsSkeleton className="h-40" />}>
+      <Suspense fallback={<Skeleton className="h-40" />}>
         <SystemMapData orgId={orgId} />
       </Suspense>
-      <Suspense fallback={<ProjectsSkeleton className="h-64" />}>
+      <Suspense fallback={<Skeleton className="h-64" />}>
         <DocsHubData orgId={orgId} canMaintain={canMaintain} />
       </Suspense>
     </div>

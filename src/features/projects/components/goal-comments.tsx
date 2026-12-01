@@ -8,8 +8,8 @@ import { useState } from 'react'
 import { formatDateTime } from '@/features/projects/format-date'
 import { ClientVisibleToggle } from '@/features/collaboration/components/client-visible-toggle'
 import { goalsClient } from '@/lib/client'
-import { ProjectsButton } from '@/design-system/primitives/projects-button'
-import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
+import { Button } from '@/design-system/primitives/button'
+import { Callout } from '@/design-system/data/callout'
 
 export function GoalComments({
   goalId,
@@ -70,11 +70,7 @@ export function GoalComments({
     if (!trimmed || pending) return
     setPending(true)
     setError(null)
-    const result = await goalsClient.comments.update(
-      goalId,
-      commentId,
-      trimmed
-    )
+    const result = await goalsClient.comments.update(goalId, commentId, trimmed)
     setPending(false)
     if (result.error || !result.data) {
       setError(
@@ -98,10 +94,7 @@ export function GoalComments({
     if (pending) return
     setPending(true)
     setError(null)
-    const result = await goalsClient.comments.delete(
-      goalId,
-      commentId
-    )
+    const result = await goalsClient.comments.delete(goalId, commentId)
     setPending(false)
     if (result.error || !result.data?.deleted) {
       setError(
@@ -156,7 +149,7 @@ export function GoalComments({
                       name="body"
                     />
                     <div className="flex justify-end gap-2">
-                      <ProjectsButton
+                      <Button
                         type="button"
                         variant="secondary"
                         size="sm"
@@ -167,15 +160,15 @@ export function GoalComments({
                         }}
                       >
                         Cancel
-                      </ProjectsButton>
-                      <ProjectsButton
+                      </Button>
+                      <Button
                         type="button"
                         size="sm"
                         disabled={pending || !draft.trim()}
                         onClick={() => save(comment.id)}
                       >
                         Save
-                      </ProjectsButton>
+                      </Button>
                     </div>
                   </div>
                 ) : (
@@ -196,7 +189,7 @@ export function GoalComments({
                     ) : null}
                     {own && canEdit ? (
                       <div className="mt-3 flex justify-end gap-2">
-                        <ProjectsButton
+                        <Button
                           type="button"
                           variant="secondary"
                           size="sm"
@@ -207,8 +200,8 @@ export function GoalComments({
                           }}
                         >
                           Edit
-                        </ProjectsButton>
-                        <ProjectsButton
+                        </Button>
+                        <Button
                           type="button"
                           variant="secondary"
                           size="sm"
@@ -216,7 +209,7 @@ export function GoalComments({
                           onClick={() => remove(comment.id)}
                         >
                           Delete
-                        </ProjectsButton>
+                        </Button>
                       </div>
                     ) : null}
                   </>
@@ -229,10 +222,9 @@ export function GoalComments({
 
       {error ? (
         <div className="mt-3">
-          <ProjectsNotice
-            title="Comment action failed"
-            description={error.message}
-          />
+          <Callout tone="negative" role="alert" label="Comment action failed">
+            {error.message}
+          </Callout>
         </div>
       ) : null}
 
@@ -254,13 +246,13 @@ export function GoalComments({
             name="body"
           />
           <div className="mt-3 flex justify-end">
-            <ProjectsButton
+            <Button
               type="button"
               disabled={pending || !body.trim()}
               onClick={create}
             >
               {pending ? 'Commenting…' : 'Comment'}
-            </ProjectsButton>
+            </Button>
           </div>
         </div>
       ) : null}

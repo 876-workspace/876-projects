@@ -9,7 +9,7 @@ import {
   requireProjectsContext,
 } from '@/lib/auth/require-projects-context'
 import { ProjectsPageHeader } from '@/design-system/layout/projects-page-header'
-import { ProjectsSkeleton } from '@/design-system/surfaces/projects-skeleton'
+import { Skeleton } from '@/design-system/data/skeleton'
 
 type Props = { params: Promise<{ taskListId: string }> }
 
@@ -31,7 +31,7 @@ export default async function EditTaskListPage({ params }: Props) {
         </Link>
       </p>
       <ProjectsPageHeader title="Edit task list" />
-      <Suspense fallback={<ProjectsSkeleton className="h-96 max-w-3xl" />}>
+      <Suspense fallback={<Skeleton className="h-96 max-w-3xl" />}>
         <EditTaskListData
           orgId={orgId}
           userId={userId}

@@ -15,7 +15,7 @@ import {
   loadDocsCatalog,
   loadDocsSetMenu,
 } from '@/features/docs/docs-unit-data'
-import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
+import { Callout } from '@/design-system/data/callout'
 
 type Params = Promise<{ projectId: string; setKey: string }>
 
@@ -57,10 +57,9 @@ export default async function DocsProjectSetPage({
   if (catalog.error || !catalog.data)
     return (
       <div className="projects-page">
-        <ProjectsNotice
-          title="Docs are unavailable"
-          description={catalog.error?.message ?? 'Please try again.'}
-        />
+        <Callout tone="negative" role="alert" label="Docs are unavailable">
+          {catalog.error?.message ?? 'Please try again.'}
+        </Callout>
       </div>
     )
   if (!catalog.data.projectSets.some((set) => set.key === setKey.data))
@@ -70,10 +69,9 @@ export default async function DocsProjectSetPage({
   if (menu.error || !menu.data)
     return (
       <div className="projects-page">
-        <ProjectsNotice
-          title="Docs are unavailable"
-          description={menu.error?.message ?? 'Please try again.'}
-        />
+        <Callout tone="negative" role="alert" label="Docs are unavailable">
+          {menu.error?.message ?? 'Please try again.'}
+        </Callout>
       </div>
     )
   return (

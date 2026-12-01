@@ -8,9 +8,9 @@ import {
   requireAppAccess,
   requireProjectsContext,
 } from '@/lib/auth/require-projects-context'
-import { ProjectsSkeleton } from '@/design-system/surfaces/projects-skeleton'
 import { ProjectBreadcrumb } from '../_components/project-breadcrumb.js'
 import { ProjectTabs } from '../_components/project-tabs.js'
+import { Skeleton } from '@/design-system/data/skeleton'
 
 export async function generateMetadata({
   params,
@@ -35,7 +35,7 @@ export default async function ProjectClientsPage({ params }: Props) {
       <ProjectBreadcrumb projectId={projectId} />
       <ProjectTabs projectId={projectId} />
       <h1 className="projects-page-title">Clients</h1>
-      <Suspense fallback={<ProjectsSkeleton className="h-64" />}>
+      <Suspense fallback={<Skeleton className="h-64" />}>
         <ProjectClientsData
           orgId={orgId}
           projectId={projectId}

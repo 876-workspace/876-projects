@@ -6,11 +6,11 @@ import {
   requireAppPermission,
   requireProjectsContext,
 } from '@/lib/auth/require-projects-context'
-import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
 
 import { UsersListData } from './_components/users-list-data.js'
 import { UsersListSkeleton } from './_components/users-list-skeleton.js'
 import { UsersShell } from './_components/users-shell.js'
+import { Callout } from '@/design-system/data/callout'
 
 export default async function UsersLayout({
   children,
@@ -26,10 +26,11 @@ export default async function UsersLayout({
   if (result.status === 'unavailable')
     return (
       <UsersShell list={null}>
-        <ProjectsNotice
-          title="Access could not be verified"
-          description={`Member access is temporarily unavailable (${result.code}). Try again shortly.`}
-        />
+        <Callout
+          tone="negative"
+          role="alert"
+          label="Access could not be verified"
+        >{`Member access is temporarily unavailable (${result.code}). Try again shortly.`}</Callout>
       </UsersShell>
     )
 

@@ -7,11 +7,11 @@ import {
 import { projects } from '@/lib/clients/projects'
 import { StatusDot } from '@/design-system/data/status-dot'
 import { ProjectsPageHeader } from '@/design-system/layout/projects-page-header'
-import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
-import { ProjectsSkeleton } from '@/design-system/surfaces/projects-skeleton'
 import { ProjectBreadcrumb } from '../../_components/project-breadcrumb.js'
 import { ProjectTabs } from '../../_components/project-tabs.js'
 import { docsKeyByEntity, docsPageHref } from '@/features/docs/docs-tree'
+import { Skeleton } from '@/design-system/data/skeleton'
+import { Callout } from '@/design-system/data/callout'
 
 type Props = {
   params: Promise<{ projectId: string; issueRef: string }>
@@ -39,7 +39,7 @@ export default async function ChangeTourPage({ params, searchParams }: Props) {
       />
       <ProjectTabs projectId={projectId} />
       <ProjectsPageHeader title="Change Tour" />
-      <Suspense fallback={<ProjectsSkeleton className="h-64" />}>
+      <Suspense fallback={<Skeleton className="h-64" />}>
         <TourData
           orgId={orgId}
           projectId={projectId}
@@ -71,10 +71,13 @@ async function TourData({
   )
   if (result.error)
     return (
-      <ProjectsNotice
-        title="Change Tour could not be loaded"
-        description={result.error.message}
-      />
+      <Callout
+        tone="negative"
+        role="alert"
+        label="Change Tour could not be loaded"
+      >
+        {result.error.message}
+      </Callout>
     )
   const tour = result.data
   const docsResult = await projects.docs.pages(orgId, projectId)

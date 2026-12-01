@@ -8,8 +8,6 @@ import {
 import { projects } from '@/lib/clients/projects'
 import { ProjectBreadcrumb } from '../../../_components/project-breadcrumb.js'
 import { ProjectTabs } from '../../../_components/project-tabs.js'
-import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
-import { ProjectsSkeleton } from '@/design-system/surfaces/projects-skeleton'
 import {
   DocsShell,
   DocsSearchForm,
@@ -21,6 +19,8 @@ import {
   DocsRevisionsData,
 } from '@/features/docs/components/docs-revisions'
 import { docsPageHref } from '@/features/docs/docs-tree'
+import { Callout } from '@/design-system/data/callout'
+import { Skeleton } from '@/design-system/data/skeleton'
 
 export const metadata = { title: 'Revision history · Docs' }
 
@@ -43,10 +43,9 @@ export default async function DocsRevisionsPage({
     return (
       <div className="projects-page">
         <ProjectTabs projectId={projectId} />
-        <ProjectsNotice
-          title="Docs page unavailable"
-          description={detail.error.message}
-        />
+        <Callout tone="negative" role="alert" label="Docs page unavailable">
+          {detail.error.message}
+        </Callout>
       </div>
     )
   const page = detail.data.page
@@ -97,7 +96,7 @@ export default async function DocsRevisionsPage({
       >
         <h1 className="projects-page-title">Revision history</h1>
         <div className="mt-4">
-          <Suspense fallback={<ProjectsSkeleton className="h-32" />}>
+          <Suspense fallback={<Skeleton className="h-32" />}>
             <DocsRevisionsData
               orgId={orgId}
               projectId={projectId}
@@ -106,7 +105,7 @@ export default async function DocsRevisionsPage({
           </Suspense>
         </div>
         {runId ? (
-          <Suspense fallback={<ProjectsSkeleton className="h-32" />}>
+          <Suspense fallback={<Skeleton className="h-32" />}>
             <DocsDraftReview
               orgId={orgId}
               projectId={projectId}

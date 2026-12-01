@@ -9,30 +9,29 @@ import {
   projectTypeSchema,
 } from '@876/projects/project-identity'
 import { ProjectMark } from '@/features/projects/project-mark'
-import { DropdownMenu, DropdownMenuTrigger } from '@/components/ui/components/dropdown-menu'
 import { MoreHorizontalIcon } from '@/components/ui/icons'
 import { cn } from '../../../lib/utils.js'
 
 import { client } from '@/lib/client'
+import { buttonVariants } from '@/design-system/primitives/button'
 import {
-  ProjectsButton,
-  projectsButtonClass,
-} from '@/design-system/primitives/projects-button'
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from '@/design-system/overlays/dropdown-menu'
 import {
-  ProjectsMenuContent,
-  ProjectsMenuItem,
-} from '@/design-system/primitives/projects-menu'
-import {
-  ProjectsDialog,
-  ProjectsDialogContent,
-  ProjectsDialogDescription,
-  ProjectsDialogFooter,
-  ProjectsDialogHeader,
-  ProjectsDialogTitle,
-} from '@/design-system/overlays/projects-dialog'
-import { ProjectsFormRow } from '@/design-system/forms/projects-form-row'
-import { ProjectsNativeSelect } from '@/design-system/primitives/projects-native-select'
-import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@/design-system/overlays/dialog'
+import { FormRow } from '@/design-system/forms/form-row'
+import { NativeSelect } from '@/design-system/forms/native-select'
+import { Callout } from '@/design-system/data/callout'
+import { Button } from '@/design-system/primitives/button'
 
 const ICON_OPTIONS = [
   '',
@@ -64,25 +63,25 @@ export function ProjectActionsMenu({ project }: { project: Project }) {
       <DropdownMenu>
         <DropdownMenuTrigger
           aria-label="More project actions"
-          className={projectsButtonClass('outline', 'icon')}
+          className={buttonVariants({ variant: 'outline', size: 'icon' })}
         >
           <MoreHorizontalIcon aria-hidden="true" />
         </DropdownMenuTrigger>
-        <ProjectsMenuContent align="end">
-          <ProjectsMenuItem onClick={() => setAppearanceOpen(true)}>
+        <DropdownMenuContent align="end">
+          <DropdownMenuItem onClick={() => setAppearanceOpen(true)}>
             Appearance…
-          </ProjectsMenuItem>
-          <ProjectsMenuItem
+          </DropdownMenuItem>
+          <DropdownMenuItem
             render={<Link href={`/projects/${encodedId}/save-as-template`} />}
           >
             Save as template
-          </ProjectsMenuItem>
-          <ProjectsMenuItem
+          </DropdownMenuItem>
+          <DropdownMenuItem
             render={<Link href={`/projects/${encodedId}/clone`} />}
           >
             Clone
-          </ProjectsMenuItem>
-        </ProjectsMenuContent>
+          </DropdownMenuItem>
+        </DropdownMenuContent>
       </DropdownMenu>
       <ProjectAppearanceDialog
         project={project}
@@ -144,9 +143,9 @@ function ProjectAppearanceDialog({
       : { ...(project.identity ?? {}), icon: { kind: 'icon', key: iconKey } }
 
   return (
-    <ProjectsDialog open={open} onOpenChange={onOpenChange}>
-      <ProjectsDialogContent className="sm:max-w-[480px]">
-        <ProjectsDialogHeader
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="sm:max-w-[480px]">
+        <DialogHeader
           icon={
             <ProjectMark
               name={project.name}
@@ -155,15 +154,15 @@ function ProjectAppearanceDialog({
             />
           }
         >
-          <ProjectsDialogTitle>Project appearance</ProjectsDialogTitle>
-          <ProjectsDialogDescription>
+          <DialogTitle>Project appearance</DialogTitle>
+          <DialogDescription>
             The type and mark shown for {project.name} across lists and Home.
-          </ProjectsDialogDescription>
-        </ProjectsDialogHeader>
+          </DialogDescription>
+        </DialogHeader>
 
         <div className="flex flex-col gap-4">
-          <ProjectsFormRow label="Type" htmlFor="project-appearance-type">
-            <ProjectsNativeSelect
+          <FormRow label="Type" htmlFor="project-appearance-type">
+            <NativeSelect
               id="project-appearance-type"
               value={type}
               disabled={pending}
@@ -176,9 +175,9 @@ function ProjectAppearanceDialog({
                   {typeLabel(option)}
                 </option>
               ))}
-            </ProjectsNativeSelect>
-          </ProjectsFormRow>
-          <ProjectsFormRow label="Mark">
+            </NativeSelect>
+          </FormRow>
+          <FormRow label="Mark">
             <div
               role="radiogroup"
               aria-label="Project mark"
@@ -218,49 +217,48 @@ function ProjectAppearanceDialog({
                 )
               })}
             </div>
-          </ProjectsFormRow>
+          </FormRow>
         </div>
 
         {error ? (
-          <ProjectsNotice title="Appearance not saved" description={error} />
+          <Callout tone="negative" role="alert" label="Appearance not saved">
+            {error}
+          </Callout>
         ) : null}
 
-        <ProjectsDialogFooter className="flex-wrap justify-between">
+        <DialogFooter className="flex-wrap justify-between">
           <div className="flex gap-1">
-            <ProjectsButton
+            <Button
               variant="ghost"
               size="sm"
               disabled={pending}
               onClick={() => void save('reset')}
             >
               Use automatic
-            </ProjectsButton>
-            <ProjectsButton
+            </Button>
+            <Button
               variant="ghost"
               size="sm"
               disabled={pending}
               onClick={() => void save('refresh')}
             >
               Re-run detection
-            </ProjectsButton>
+            </Button>
           </div>
           <div className="flex gap-2">
-            <ProjectsButton
+            <Button
               variant="secondary"
               disabled={pending}
               onClick={() => onOpenChange(false)}
             >
               Cancel
-            </ProjectsButton>
-            <ProjectsButton
-              disabled={pending}
-              onClick={() => void save('save')}
-            >
+            </Button>
+            <Button disabled={pending} onClick={() => void save('save')}>
               Save appearance
-            </ProjectsButton>
+            </Button>
           </div>
-        </ProjectsDialogFooter>
-      </ProjectsDialogContent>
-    </ProjectsDialog>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
   )
 }

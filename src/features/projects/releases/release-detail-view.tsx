@@ -14,21 +14,7 @@ import { TagIcon } from '@/components/ui/icons'
 import { ProjectsTable } from '@/design-system/data/projects-table'
 import { ProjectsTableCard } from '@/design-system/data/projects-table-card'
 import { StatusChip, type StatusTone } from '@/design-system/data/status-dot'
-import {
-  ProjectsDialog,
-  ProjectsDialogClose,
-  ProjectsDialogContent,
-  ProjectsDialogDescription,
-  ProjectsDialogFooter,
-  ProjectsDialogHeader,
-  ProjectsDialogTitle,
-} from '@/design-system/overlays/projects-dialog'
 import { IconTile } from '@/design-system/primitives/icon-tile'
-import { ProjectsButton } from '@/design-system/primitives/projects-button'
-import { ProjectsFieldLabel } from '@/design-system/primitives/projects-field-label'
-import { ProjectsInput } from '@/design-system/primitives/projects-input'
-import { ProjectsTextarea } from '@/design-system/primitives/projects-textarea'
-import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
 import { issuesClient } from '@/lib/client'
 import {
   READINESS_CHECK_LABELS,
@@ -45,6 +31,20 @@ import {
   type ReleaseReadiness,
   type SmokeCheckInfo,
 } from './release-helpers.js'
+import { Callout } from '@/design-system/data/callout'
+import { Label } from '@/design-system/forms/label'
+import { Textarea } from '@/design-system/forms/textarea'
+import { Button } from '@/design-system/primitives/button'
+import { Input } from '@/design-system/forms/input'
+import {
+  Dialog,
+  DialogClose,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@/design-system/overlays/dialog'
 
 export interface ReleaseIssueSummary {
   id: string
@@ -90,9 +90,12 @@ type NoteTabKey = (typeof NOTE_TABS)[number]['key']
 
 const STORE_LIMITS = { apple: 4000, google: 500 } as const
 
-function extractStoreState(
-  notes: Record<string, unknown> | null | undefined
-): { apple: string; google: string; generic: boolean; isDraft: boolean } {
+function extractStoreState(notes: Record<string, unknown> | null | undefined): {
+  apple: string
+  google: string
+  generic: boolean
+  isDraft: boolean
+} {
   if (!notes) return { apple: '', google: '', generic: false, isDraft: false }
   const raw = notes.store
   if (typeof raw === 'string') {
@@ -534,9 +537,7 @@ export function ReleaseDetailView({
         facts={[
           release.channel,
           release.tag ? `Tag ${release.tag}` : 'No tag yet',
-          release.commitSha
-            ? `Commit ${release.commitSha.slice(0, 12)}`
-            : null,
+          release.commitSha ? `Commit ${release.commitSha.slice(0, 12)}` : null,
           release.releasedAt !== null
             ? `Released ${formatReleaseDate(release.releasedAt)}`
             : null,
@@ -562,15 +563,19 @@ export function ReleaseDetailView({
       ) : null}
 
       {migrations.length > 0 ? (
-        <ProjectsNotice
+        <Callout
           tone="warning"
-          title={`This release includes ${migrations.length} migrations. Run them before the service deploy.`}
-          description={migrations.join(', ')}
-        />
+          role="status"
+          label={`This release includes ${migrations.length} migrations. Run them before the service deploy.`}
+        >
+          {migrations.join(', ')}
+        </Callout>
       ) : null}
 
       {rollbackSuccess ? (
-        <ProjectsNotice tone="info" title={rollbackSuccess} />
+        <Callout tone="info" role="status">
+          {rollbackSuccess}
+        </Callout>
       ) : null}
 
       <ProjectsTableCard title="Changes">
@@ -619,7 +624,11 @@ export function ReleaseDetailView({
 
       <ProjectsTableCard title="Notes">
         <div className="p-4">
-          <div role="tablist" aria-label="Release note views" className="projects-segmented">
+          <div
+            role="tablist"
+            aria-label="Release note views"
+            className="ds-segmented"
+          >
             {NOTE_TABS.map((tab) => {
               const view = extractNoteViewContent(notesObj, tab.key)
               const selected = activeNoteTab === tab.key
@@ -631,7 +640,7 @@ export function ReleaseDetailView({
                   aria-selected={selected}
                   aria-current={selected ? 'true' : undefined}
                   onClick={() => setActiveNoteTab(tab.key)}
-                  className="projects-segment focus-visible:outline-info focus-visible:outline-2 focus-visible:outline-offset-1"
+                  className="ds-segment focus-visible:outline-info focus-visible:outline-2 focus-visible:outline-offset-1"
                 >
                   <span>{tab.label}</span>
                   {view.isDraft ? (
@@ -649,14 +658,14 @@ export function ReleaseDetailView({
               <div className="space-y-4">
                 <div className="space-y-1.5">
                   <div className="flex items-center justify-between gap-2 text-xs">
-                    <ProjectsFieldLabel htmlFor="release-notes-store-apple">
+                    <Label htmlFor="release-notes-store-apple">
                       Apple App Store
-                    </ProjectsFieldLabel>
+                    </Label>
                     <span className="text-fg-muted tabular-nums">
                       {`${storeApple.length} / ${STORE_LIMITS.apple} characters`}
                     </span>
                   </div>
-                  <ProjectsTextarea
+                  <Textarea
                     id="release-notes-store-apple"
                     aria-label="Apple App Store notes"
                     rows={4}
@@ -668,14 +677,14 @@ export function ReleaseDetailView({
 
                 <div className="space-y-1.5">
                   <div className="flex items-center justify-between gap-2 text-xs">
-                    <ProjectsFieldLabel htmlFor="release-notes-store-google">
+                    <Label htmlFor="release-notes-store-google">
                       Google Play
-                    </ProjectsFieldLabel>
+                    </Label>
                     <span className="text-fg-muted tabular-nums">
                       {`${storeGoogle.length} / ${STORE_LIMITS.google} characters`}
                     </span>
                   </div>
-                  <ProjectsTextarea
+                  <Textarea
                     id="release-notes-store-google"
                     aria-label="Google Play notes"
                     rows={3}
@@ -699,10 +708,10 @@ export function ReleaseDetailView({
               </div>
             ) : (
               <div className="space-y-1.5">
-                <ProjectsFieldLabel
+                <Label
                   htmlFor={`release-notes-${activeNoteTab}`}
-                >{`${activeTabMeta.label} notes`}</ProjectsFieldLabel>
-                <ProjectsTextarea
+                >{`${activeTabMeta.label} notes`}</Label>
+                <Textarea
                   id={`release-notes-${activeNoteTab}`}
                   aria-label={`${activeTabMeta.label} notes`}
                   rows={8}
@@ -736,16 +745,16 @@ export function ReleaseDetailView({
             ) : null}
 
             <div className="flex flex-wrap items-center gap-2">
-              <ProjectsButton
+              <Button
                 type="button"
                 size="sm"
                 disabled={savingNotes}
                 onClick={handleSaveNotes}
               >
                 {savingNotes ? 'Saving...' : 'Save notes'}
-              </ProjectsButton>
+              </Button>
               {canPublishReleases ? (
-                <ProjectsButton
+                <Button
                   type="button"
                   variant="outline"
                   size="sm"
@@ -755,7 +764,7 @@ export function ReleaseDetailView({
                   {approvingView === activeNoteTab
                     ? 'Approving...'
                     : `Approve ${activeNoteTab} notes`}
-                </ProjectsButton>
+                </Button>
               ) : null}
             </div>
           </div>
@@ -766,14 +775,14 @@ export function ReleaseDetailView({
         title="Contents"
         description="What this build contained. Inside the monorepo a package comes from the same commit; after a split it comes from a published version."
         action={
-          <ProjectsButton
+          <Button
             type="button"
             variant="outline"
             size="sm"
             onClick={handleCopyVerify}
           >
             {copiedVerify ? 'Copied verify command' : 'Copy verify command'}
-          </ProjectsButton>
+          </Button>
         }
       >
         {bom.length === 0 ? (
@@ -795,143 +804,143 @@ export function ReleaseDetailView({
                 <td className="font-mono text-xs tabular-nums">
                   {item.version}
                 </td>
-                  <td className="text-fg-muted text-small">{item.source}</td>
-                  <td className="text-fg-muted font-mono text-xs">
-                    {item.commit ? item.commit.slice(0, 12) : '—'}
-                  </td>
-                </tr>
-              ))}
-            </ProjectsTable>
-          )}
-        </ProjectsTableCard>
+                <td className="text-fg-muted text-small">{item.source}</td>
+                <td className="text-fg-muted font-mono text-xs">
+                  {item.commit ? item.commit.slice(0, 12) : '—'}
+                </td>
+              </tr>
+            ))}
+          </ProjectsTable>
+        )}
+      </ProjectsTableCard>
 
-        {(() => {
-          const allNoEdition =
-            deploymentRecords.length > 0 &&
-            deploymentRecords.every((dep) => dep.edition === 'none')
-          return (
-            <ProjectsTableCard title="Deployments">
-              {deploymentRecords.length === 0 && deployments.length === 0 ? (
-                <p className="text-fg-muted px-4 py-6 text-sm">
-                  No deployments recorded for this release yet.
-                </p>
-              ) : deploymentRecords.length > 0 ? (
-                <ProjectsTable
-                  columns={[
-                    { key: 'environment', header: 'Environment' },
-                    ...(!allNoEdition
-                      ? [{ key: 'edition', header: 'Edition' }]
-                      : []),
-                    { key: 'status', header: 'Status' },
-                    { key: 'provider', header: 'Provider' },
-                    { key: 'time', header: 'Time' },
-                    { key: 'actions', header: '' },
-                  ]}
-                >
-                  {deploymentRecords.map((dep) => {
-                    const smokeResult =
-                      dep.smoke?.status ?? dep.smokeStatus ?? null
-                    const canRollbackRow =
-                      canPromoteDeployments &&
-                      dep.environment === 'production' &&
-                      dep.status === 'succeeded' &&
-                      Boolean(rollbackTargetVersion)
-                    const smokeFailed = smokeResult === 'failed'
-                    return (
-                      <tr key={dep.id}>
-                        <td className="font-medium capitalize">
-                          {dep.environment}
-                        </td>
-                        {!allNoEdition ? (
-                          <td className="text-fg-muted">
-                            {dep.edition === 'none' ? '—' : dep.edition}
-                          </td>
-                        ) : null}
-                        <td>
-                          <div className="flex flex-wrap items-center gap-2">
-                            {smokeFailed ? (
-                              <>
-                                <StatusChip tone="negative">
-                                  Smoke failed
-                                </StatusChip>
-                                <span className="text-fg-muted text-caption">
-                                  {dep.status}
-                                </span>
-                              </>
-                            ) : dep.status === 'succeeded' ? (
-                              <>
-                                <span className="text-fg-muted text-small">
-                                  {dep.status}
-                                </span>
-                                {smokeResult === 'passed' ? (
-                                  <span className="text-good-fg text-caption">
-                                    Smoke passed
-                                  </span>
-                                ) : null}
-                              </>
-                            ) : (
-                              <StatusChip tone={deploymentStatusTone(dep.status)}>
-                                {dep.status}
-                              </StatusChip>
-                            )}
-                          </div>
-                        </td>
-                        <td>
-                          {dep.url ? (
-                            <a
-                              href={dep.url}
-                              target="_blank"
-                              rel="noreferrer"
-                              className="underline underline-offset-4"
-                            >
-                              {dep.provider}
-                            </a>
-                          ) : (
-                            dep.provider
-                          )}
-                        </td>
+      {(() => {
+        const allNoEdition =
+          deploymentRecords.length > 0 &&
+          deploymentRecords.every((dep) => dep.edition === 'none')
+        return (
+          <ProjectsTableCard title="Deployments">
+            {deploymentRecords.length === 0 && deployments.length === 0 ? (
+              <p className="text-fg-muted px-4 py-6 text-sm">
+                No deployments recorded for this release yet.
+              </p>
+            ) : deploymentRecords.length > 0 ? (
+              <ProjectsTable
+                columns={[
+                  { key: 'environment', header: 'Environment' },
+                  ...(!allNoEdition
+                    ? [{ key: 'edition', header: 'Edition' }]
+                    : []),
+                  { key: 'status', header: 'Status' },
+                  { key: 'provider', header: 'Provider' },
+                  { key: 'time', header: 'Time' },
+                  { key: 'actions', header: '' },
+                ]}
+              >
+                {deploymentRecords.map((dep) => {
+                  const smokeResult =
+                    dep.smoke?.status ?? dep.smokeStatus ?? null
+                  const canRollbackRow =
+                    canPromoteDeployments &&
+                    dep.environment === 'production' &&
+                    dep.status === 'succeeded' &&
+                    Boolean(rollbackTargetVersion)
+                  const smokeFailed = smokeResult === 'failed'
+                  return (
+                    <tr key={dep.id}>
+                      <td className="font-medium capitalize">
+                        {dep.environment}
+                      </td>
+                      {!allNoEdition ? (
                         <td className="text-fg-muted">
-                          {formatReleaseDate(dep.finishedAt ?? dep.startedAt)}
+                          {dep.edition === 'none' ? '—' : dep.edition}
                         </td>
-                        <td className="text-right">
-                          {canRollbackRow && rollbackTargetVersion ? (
-                            <ProjectsButton
-                              type="button"
-                              variant="outline"
-                              size="sm"
-                              onClick={() => {
-                                setRollbackEnv(dep.environment)
-                                setRollbackError(null)
-                                setRollbackOpen(true)
-                              }}
-                            >
-                              {`Roll back to ${rollbackTargetVersion}`}
-                            </ProjectsButton>
-                          ) : null}
-                        </td>
-                      </tr>
-                    )
-                  })}
-                </ProjectsTable>
-              ) : (
-                <ul className="divide-line divide-y">
-                  {deployments.map((dep) => (
-                    <li key={dep.id} className="px-4 py-3 text-sm">
-                      <a
-                        href={dep.url}
-                        target="_blank"
-                        rel="noreferrer"
-                        className="underline underline-offset-4"
-                      >
-                        {dep.title ?? dep.externalKey ?? dep.url}
-                      </a>
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </ProjectsTableCard>
-          )
-        })()}
+                      ) : null}
+                      <td>
+                        <div className="flex flex-wrap items-center gap-2">
+                          {smokeFailed ? (
+                            <>
+                              <StatusChip tone="negative">
+                                Smoke failed
+                              </StatusChip>
+                              <span className="text-fg-muted text-caption">
+                                {dep.status}
+                              </span>
+                            </>
+                          ) : dep.status === 'succeeded' ? (
+                            <>
+                              <span className="text-fg-muted text-small">
+                                {dep.status}
+                              </span>
+                              {smokeResult === 'passed' ? (
+                                <span className="text-good-fg text-caption">
+                                  Smoke passed
+                                </span>
+                              ) : null}
+                            </>
+                          ) : (
+                            <StatusChip tone={deploymentStatusTone(dep.status)}>
+                              {dep.status}
+                            </StatusChip>
+                          )}
+                        </div>
+                      </td>
+                      <td>
+                        {dep.url ? (
+                          <a
+                            href={dep.url}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="underline underline-offset-4"
+                          >
+                            {dep.provider}
+                          </a>
+                        ) : (
+                          dep.provider
+                        )}
+                      </td>
+                      <td className="text-fg-muted">
+                        {formatReleaseDate(dep.finishedAt ?? dep.startedAt)}
+                      </td>
+                      <td className="text-right">
+                        {canRollbackRow && rollbackTargetVersion ? (
+                          <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            onClick={() => {
+                              setRollbackEnv(dep.environment)
+                              setRollbackError(null)
+                              setRollbackOpen(true)
+                            }}
+                          >
+                            {`Roll back to ${rollbackTargetVersion}`}
+                          </Button>
+                        ) : null}
+                      </td>
+                    </tr>
+                  )
+                })}
+              </ProjectsTable>
+            ) : (
+              <ul className="divide-line divide-y">
+                {deployments.map((dep) => (
+                  <li key={dep.id} className="px-4 py-3 text-sm">
+                    <a
+                      href={dep.url}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="underline underline-offset-4"
+                    >
+                      {dep.title ?? dep.externalKey ?? dep.url}
+                    </a>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </ProjectsTableCard>
+        )
+      })()}
 
       {(combinedPullRequests.length > 0 || issues.length > 0) && (
         <div className="grid gap-5 md:grid-cols-2">
@@ -977,7 +986,9 @@ export function ReleaseDetailView({
         <ProjectsTableCard title="Known regressions">
           {regressionError ? (
             <div className="px-4 pt-3">
-              <ProjectsNotice tone="error" title={regressionError} />
+              <Callout tone="negative" role="alert">
+                {regressionError}
+              </Callout>
             </div>
           ) : null}
           <ul className="divide-line divide-y">
@@ -996,11 +1007,13 @@ export function ReleaseDetailView({
                       {`${bug.identifier ?? bug.key ?? ''} ${bug.title}`.trim()}
                     </Link>
                     {bug.status ? (
-                      <span className="text-fg-muted text-xs">{bug.status}</span>
+                      <span className="text-fg-muted text-xs">
+                        {bug.status}
+                      </span>
                     ) : null}
                   </div>
                   {canEditIssues ? (
-                    <ProjectsButton
+                    <Button
                       type="button"
                       variant="ghost"
                       size="sm"
@@ -1009,7 +1022,7 @@ export function ReleaseDetailView({
                     >
                       {/* TODO(guidance): Regression unlink button label has no copy in guidance/ui-copy.md. */}
                       Unlink
-                    </ProjectsButton>
+                    </Button>
                   ) : null}
                 </li>
               )
@@ -1020,7 +1033,7 @@ export function ReleaseDetailView({
               onSubmit={handleLinkRegression}
               className="border-line flex flex-wrap items-center gap-2 border-t px-4 py-2.5"
             >
-              <ProjectsInput
+              <Input
                 aria-label="Link regression bug"
                 value={regressionInput}
                 onChange={(event) => setRegressionInput(event.target.value)}
@@ -1028,7 +1041,7 @@ export function ReleaseDetailView({
                 className="w-48"
                 disabled={regressionBusy}
               />
-              <ProjectsButton
+              <Button
                 type="submit"
                 size="sm"
                 variant="secondary"
@@ -1036,7 +1049,7 @@ export function ReleaseDetailView({
               >
                 {/* TODO(guidance): Regression link button label has no copy in guidance/ui-copy.md. */}
                 Add regression
-              </ProjectsButton>
+              </Button>
             </form>
           ) : null}
         </ProjectsTableCard>
@@ -1067,29 +1080,29 @@ export function ReleaseDetailView({
         )}
       </ProjectsTableCard>
 
-      <ProjectsDialog open={rollbackOpen} onOpenChange={setRollbackOpen}>
-        <ProjectsDialogContent>
+      <Dialog open={rollbackOpen} onOpenChange={setRollbackOpen}>
+        <DialogContent>
           <form onSubmit={handleRollback} className="space-y-4">
-            <ProjectsDialogHeader>
-              <ProjectsDialogTitle>
+            <DialogHeader>
+              <DialogTitle>
                 {rollbackTargetVersion
                   ? `Roll back to ${rollbackTargetVersion}`
                   : 'Roll back'}
-              </ProjectsDialogTitle>
-              <ProjectsDialogDescription>
+              </DialogTitle>
+              <DialogDescription>
                 {`Redeploy ${rollbackTargetVersion ?? 'previous'}'s build to ${rollbackEnv}. Nothing is rebuilt.`}
-              </ProjectsDialogDescription>
-            </ProjectsDialogHeader>
+              </DialogDescription>
+            </DialogHeader>
 
             {rollbackError ? (
-              <ProjectsNotice tone="error" title={rollbackError} />
+              <Callout tone="negative" role="alert">
+                {rollbackError}
+              </Callout>
             ) : null}
 
             <div className="space-y-2">
-              <ProjectsFieldLabel htmlFor="rollback-reason">
-                Reason
-              </ProjectsFieldLabel>
-              <ProjectsTextarea
+              <Label htmlFor="rollback-reason">Reason</Label>
+              <Textarea
                 id="rollback-reason"
                 value={rollbackReason}
                 onChange={(event) => setRollbackReason(event.target.value)}
@@ -1109,24 +1122,24 @@ export function ReleaseDetailView({
               <span>{`Also withdraw ${release.version}`}</span>
             </label>
 
-            <ProjectsDialogFooter>
-              <ProjectsDialogClose
-                render={<ProjectsButton type="button" variant="secondary" />}
+            <DialogFooter>
+              <DialogClose
+                render={<Button type="button" variant="secondary" />}
               >
                 Cancel
-              </ProjectsDialogClose>
-              <ProjectsButton
+              </DialogClose>
+              <Button
                 type="submit"
                 disabled={rollingBack || !rollbackReason.trim()}
               >
                 {rollingBack
                   ? 'Rolling back…'
                   : `Roll back to ${rollbackTargetVersion ?? ''}`}
-              </ProjectsButton>
-            </ProjectsDialogFooter>
+              </Button>
+            </DialogFooter>
           </form>
-        </ProjectsDialogContent>
-      </ProjectsDialog>
+        </DialogContent>
+      </Dialog>
     </div>
   )
 }

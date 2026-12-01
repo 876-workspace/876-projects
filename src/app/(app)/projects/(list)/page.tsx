@@ -12,10 +12,11 @@ import {
   type PortfolioQueryParams,
 } from '@/features/projects/components/projects-data'
 import { requireAppAccess } from '@/lib/auth/require-projects-context'
-import { ProjectsButton } from '@/design-system/primitives/projects-button'
-import { ProjectsCard } from '@/design-system/primitives/projects-card'
 import { ProjectsPageHeader } from '@/design-system/layout/projects-page-header'
 import { ProjectsTableSkeleton } from '@/design-system/data/projects-table'
+import { buttonVariants } from '@/design-system/primitives/button'
+import { Card } from '@/design-system/data/card'
+import Link from 'next/link'
 
 export const metadata: Metadata = { title: 'Projects' }
 
@@ -42,17 +43,17 @@ export default async function ProjectsPage({ searchParams }: Props) {
         title="Projects"
         description={description}
         actions={
-          <ProjectsButton href="/projects/new">
+          <Link href={'/projects/new'} className={buttonVariants()}>
             <Plus aria-hidden="true" />
             New project
-          </ProjectsButton>
+          </Link>
         }
       />
       <Suspense
         fallback={
-          <ProjectsCard padding={false}>
+          <Card className="gap-0 py-0">
             <ProjectsTableSkeleton rows={5} columns={6} />
-          </ProjectsCard>
+          </Card>
         }
       >
         <ProjectsData status={selectedStatus} queryParams={params} />

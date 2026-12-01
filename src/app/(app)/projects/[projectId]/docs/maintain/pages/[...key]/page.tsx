@@ -5,16 +5,16 @@ import {
   errorCatalogSnapshotSchema,
   errorAnnotationEvidenceSchema,
 } from '@876/projects/contracts'
-import { ProjectsButton } from '@/design-system/primitives/projects-button'
 import {
   requireAppAccess,
   requireProjectsContext,
 } from '@/lib/auth/require-projects-context'
 import { projects } from '@/lib/clients/projects'
-import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
 import { canAccess } from '@/lib/auth/access-context'
 import { DocsApproval } from '@/features/projects/docs/docs-approval'
 import { readMaintainPageDetail } from '@/features/projects/docs/maintain-page-detail'
+import { Callout } from '@/design-system/data/callout'
+import { Button } from '@/design-system/primitives/button'
 
 export default async function DocsProvenancePage({
   params,
@@ -37,10 +37,9 @@ export default async function DocsProvenancePage({
   if (result.error?.code === 'projects/docs-page-not-found') notFound()
   if (result.error)
     return (
-      <ProjectsNotice
-        title="Source details unavailable"
-        description={result.error.message}
-      />
+      <Callout tone="negative" role="alert" label="Source details unavailable">
+        {result.error.message}
+      </Callout>
     )
   const detail = result.data
   const pageKey = key.join('/')
@@ -135,9 +134,9 @@ export default async function DocsProvenancePage({
               name="version"
               value={entry.annotationVersion ?? 0}
             />
-            <ProjectsButton type="submit" variant="secondary">
+            <Button type="submit" variant="secondary">
               Mark reviewed
-            </ProjectsButton>
+            </Button>
           </form>
         ))}
       {detail.sections.map((section) => (

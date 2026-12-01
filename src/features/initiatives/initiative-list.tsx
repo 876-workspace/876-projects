@@ -4,7 +4,6 @@ import type { Initiative, InitiativeRollup } from '@876/projects/contracts'
 import { ChevronRight } from '@/components/ui/icons'
 import { ProjectsTableRow } from '@/design-system/data/projects-table-row'
 import { StatusChip } from '@/design-system/data/status-dot'
-import { ProjectsEmptyState } from '@/design-system/surfaces/projects-empty-state'
 import { formatPrecisionDate } from './initiative-display'
 import {
   HEALTH_LABEL,
@@ -16,6 +15,13 @@ import {
   progressText,
 } from './initiative-display'
 import type { InitiativeGroupBucket } from './initiative-filters'
+import {
+  Empty,
+  EmptyContent,
+  EmptyDescription,
+  EmptyHeader,
+  EmptyTitle,
+} from '@/design-system/data/empty'
 
 export type InitiativeListProps = {
   groups: readonly InitiativeGroupBucket[]
@@ -137,11 +143,15 @@ export function InitiativeList({
   const total = groups.reduce((sum, group) => sum + group.items.length, 0)
   if (total === 0)
     return (
-      <ProjectsEmptyState
-        title="No Initiatives match"
-        description="Change the view or filters, or create an Initiative."
-        action={emptyAction}
-      />
+      <Empty>
+        <EmptyHeader>
+          <EmptyTitle>No Initiatives match</EmptyTitle>
+          <EmptyDescription>
+            Change the view or filters, or create an Initiative.
+          </EmptyDescription>
+        </EmptyHeader>
+        <EmptyContent>{emptyAction}</EmptyContent>
+      </Empty>
     )
 
   const ownerOf = (item: Initiative) =>
@@ -178,7 +188,7 @@ export function InitiativeList({
               <header className="projects-table-card-header">
                 <div className="min-w-0">
                   {showGroupHeader ? (
-                    <h2 className="projects-card-title">
+                    <h2 className="text-heading text-fg">
                       {group.label}{' '}
                       <span className="text-fg-muted font-normal">
                         {group.items.length}
@@ -189,7 +199,7 @@ export function InitiativeList({
                     <p
                       className={
                         showGroupHeader
-                          ? 'projects-card-description'
+                          ? 'text-small text-fg-muted'
                           : 'text-fg-muted text-caption'
                       }
                     >

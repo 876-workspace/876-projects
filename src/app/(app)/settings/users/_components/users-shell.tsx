@@ -4,9 +4,9 @@ import type { ReactNode } from 'react'
 import { useParams, useSearchParams } from 'next/navigation'
 
 import { ProjectsPageHeader } from '@/design-system/layout/projects-page-header'
-import { ProjectsFilterSelect } from '@/design-system/primitives/projects-filter-select'
 
 import { USER_STATUS_OPTIONS, resolveUserStatus } from '../_lib/user-status.js'
+import { FilterSelect } from '@/components/patterns/filter-select'
 
 export function UsersShell({
   list,
@@ -26,7 +26,7 @@ export function UsersShell({
       <ProjectsPageHeader
         title="Users"
         actions={
-          <ProjectsFilterSelect
+          <FilterSelect
             ariaLabel="Filter by status"
             paramKey="status"
             defaultValue="active"

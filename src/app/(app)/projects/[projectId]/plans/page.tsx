@@ -8,7 +8,6 @@ import {
 import { canAccess } from '@/lib/auth/access-context'
 import { projects } from '@/lib/clients/projects'
 import { ProjectsPageHeader } from '@/design-system/layout/projects-page-header'
-import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
 import { ProjectBreadcrumb } from '../_components/project-breadcrumb.js'
 import { ProjectTabs } from '../_components/project-tabs.js'
 import {
@@ -16,6 +15,7 @@ import {
   type LineageItem,
 } from '@/features/projects/plans/project-plan-tab-view'
 import type { Plan } from '@876/projects/contracts'
+import { Callout } from '@/design-system/data/callout'
 
 export async function generateMetadata({
   params,
@@ -45,10 +45,9 @@ export default async function PlansPage({
   if (projectResult.error?.code === 'projects/project-not-found') notFound()
   if (projectResult.error || !projectResult.data) {
     return (
-      <ProjectsNotice
-        title="Project could not be loaded"
-        description={projectResult.error?.message ?? 'Please try again.'}
-      />
+      <Callout tone="negative" role="alert" label="Project could not be loaded">
+        {projectResult.error?.message ?? 'Please try again.'}
+      </Callout>
     )
   }
 
@@ -74,7 +73,11 @@ export default async function PlansPage({
 
   let primaryWithLineage: { plan: Plan; lineage: LineageItem[] } | null = null
   if (primary) {
-    const lineageRes = await projects.plans.lineage(orgId, projectId, primary.id)
+    const lineageRes = await projects.plans.lineage(
+      orgId,
+      projectId,
+      primary.id
+    )
     const lineageData = (lineageRes.data?.data ?? []).map((l) => ({
       id: l.id,
       successorId: l.successorId,

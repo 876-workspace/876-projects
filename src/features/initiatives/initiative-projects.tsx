@@ -10,16 +10,16 @@ import {
   projectHealthTone,
   projectStatusTone,
 } from '@/design-system/data/status-tones'
-import { ProjectsButton } from '@/design-system/primitives/projects-button'
-import { ProjectsInput } from '@/design-system/primitives/projects-input'
-import { ProjectsNativeSelect } from '@/design-system/primitives/projects-native-select'
-import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
 import {
   formatProjectHealth,
   formatProjectStatus,
 } from '@/features/projects/status-badges'
 import { formatDate } from '@/features/projects/format-date'
 import { request } from '@/lib/client/request'
+import { Callout } from '@/design-system/data/callout'
+import { Button } from '@/design-system/primitives/button'
+import { NativeSelect } from '@/design-system/forms/native-select'
+import { Input } from '@/design-system/forms/input'
 
 type Option = { value: string; label: string }
 
@@ -70,7 +70,9 @@ export function InitiativeProjects({
     <section aria-label="Projects" className="flex flex-col gap-3">
       <h2 className="text-fg text-small font-semibold">Projects</h2>
       {error ? (
-        <ProjectsNotice title="Projects not changed" description={error} />
+        <Callout tone="negative" role="alert" label="Projects not changed">
+          {error}
+        </Callout>
       ) : null}
       {links.length === 0 ? (
         <p className="text-fg-muted text-small">
@@ -109,7 +111,7 @@ export function InitiativeProjects({
               </StatusChip>
               {canEdit ? (
                 <span className="flex gap-1">
-                  <ProjectsButton
+                  <Button
                     type="button"
                     variant="secondary"
                     aria-label={`Move ${link.project.name} up`}
@@ -118,8 +120,8 @@ export function InitiativeProjects({
                     className="min-h-11 min-w-11"
                   >
                     Up
-                  </ProjectsButton>
-                  <ProjectsButton
+                  </Button>
+                  <Button
                     type="button"
                     variant="secondary"
                     aria-label={`Move ${link.project.name} down`}
@@ -128,8 +130,8 @@ export function InitiativeProjects({
                     className="min-h-11 min-w-11"
                   >
                     Down
-                  </ProjectsButton>
-                  <ProjectsButton
+                  </Button>
+                  <Button
                     type="button"
                     variant="secondary"
                     aria-label={`Detach ${link.project.name}`}
@@ -143,7 +145,7 @@ export function InitiativeProjects({
                     className="min-h-11"
                   >
                     Detach
-                  </ProjectsButton>
+                  </Button>
                 </span>
               ) : null}
             </li>
@@ -170,7 +172,7 @@ export function InitiativeProjects({
               <span className="text-fg-muted text-caption">
                 Attach a Project
               </span>
-              <ProjectsNativeSelect
+              <NativeSelect
                 id="attach-project-select"
                 aria-label="Attach a Project"
                 value={attachId}
@@ -182,15 +184,15 @@ export function InitiativeProjects({
                     {o.label}
                   </option>
                 ))}
-              </ProjectsNativeSelect>
+              </NativeSelect>
             </label>
-            <ProjectsButton
+            <Button
               type="submit"
               disabled={pending || !attachId}
               className="min-h-11"
             >
               Attach
-            </ProjectsButton>
+            </Button>
           </form>
           <form
             className="flex flex-wrap items-end gap-2"
@@ -207,7 +209,7 @@ export function InitiativeProjects({
               <span className="text-fg-muted text-caption">
                 New Project name
               </span>
-              <ProjectsInput
+              <Input
                 id="new-project-name"
                 aria-label="New Project name"
                 value={newName}
@@ -215,13 +217,13 @@ export function InitiativeProjects({
                 onChange={(e) => setNewName(e.target.value)}
               />
             </label>
-            <ProjectsButton
+            <Button
               type="submit"
               disabled={pending || !newName.trim()}
               className="min-h-11"
             >
               Create Project
-            </ProjectsButton>
+            </Button>
           </form>
         </div>
       ) : null}

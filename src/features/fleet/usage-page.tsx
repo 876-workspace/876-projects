@@ -1,9 +1,6 @@
 'use client'
 
 import type { FleetAccount, FleetStatus } from '@876/projects/contracts'
-import { ProjectsCard } from '@/design-system/primitives/projects-card'
-import { ProjectsEmptyState } from '@/design-system/surfaces/projects-empty-state'
-import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
 import { useLiveSnapshot } from '@/features/agents/polling/use-live-snapshot'
 import { FleetBadge, type FleetTone } from './fleet-badge'
 import { FLEET_REFRESH_MS } from './fleet-data'
@@ -20,6 +17,14 @@ import {
   type Freshness,
   type WindowUsage,
 } from './fleet-view-model'
+import { Card, CardContent } from '@/design-system/data/card'
+import { Callout } from '@/design-system/data/callout'
+import {
+  Empty,
+  EmptyDescription,
+  EmptyHeader,
+  EmptyTitle,
+} from '@/design-system/data/empty'
 
 const FRESHNESS_TONE: Record<Freshness, FleetTone> = {
   fresh: 'good',
@@ -88,47 +93,52 @@ function AccountCard({
   const collector = collectorOf(account, (id) => machineLabel(machines, id))
   const windows = windowUsages(account, now)
   return (
-    <ProjectsCard>
-      <article
-        aria-label={`Account ${account.label}`}
-        className="min-w-0 space-y-2"
-      >
-        <header className="flex min-w-0 flex-wrap items-center gap-2">
-          <h3 className="text-fg min-w-0 truncate text-sm font-semibold">
-            {account.label}
-          </h3>
-          <FleetBadge tone={FRESHNESS_TONE[freshness]}>
-            {FRESHNESS_LABEL[freshness]}
-            {observedAt !== null ? ` · ${formatAge(now - observedAt)}` : ''}
-          </FleetBadge>
-          {account.status === 'exhausted' ? (
-            <FleetBadge tone="bad">Out of quota</FleetBadge>
-          ) : null}
-        </header>
-        <p className="text-fg-muted text-xs" data-testid="instances">
-          {account.machines.length === 0
-            ? 'No machine has this account'
-            : `On ${account.machines.map((id) => machineLabel(machines, id)).join(', ')}`}
-        </p>
-        <p className="flex items-center gap-2 text-xs" data-testid="collector">
-          <FleetBadge tone={collector.tone} dot>
-            Collector
-          </FleetBadge>
-          <span className="text-fg-muted">{collector.label}</span>
-        </p>
-        {windows.length === 0 ? (
-          <p className="text-fg-muted text-xs">
-            No usage windows reported for this account.
+    <Card>
+      <CardContent>
+        <article
+          aria-label={`Account ${account.label}`}
+          className="min-w-0 space-y-2"
+        >
+          <header className="flex min-w-0 flex-wrap items-center gap-2">
+            <h3 className="text-fg min-w-0 truncate text-sm font-semibold">
+              {account.label}
+            </h3>
+            <FleetBadge tone={FRESHNESS_TONE[freshness]}>
+              {FRESHNESS_LABEL[freshness]}
+              {observedAt !== null ? ` · ${formatAge(now - observedAt)}` : ''}
+            </FleetBadge>
+            {account.status === 'exhausted' ? (
+              <FleetBadge tone="bad">Out of quota</FleetBadge>
+            ) : null}
+          </header>
+          <p className="text-fg-muted text-xs" data-testid="instances">
+            {account.machines.length === 0
+              ? 'No machine has this account'
+              : `On ${account.machines.map((id) => machineLabel(machines, id)).join(', ')}`}
           </p>
-        ) : (
-          <ul className="divide-line divide-y">
-            {windows.map((window) => (
-              <WindowRow key={window.key} window={window} now={now} />
-            ))}
-          </ul>
-        )}
-      </article>
-    </ProjectsCard>
+          <p
+            className="flex items-center gap-2 text-xs"
+            data-testid="collector"
+          >
+            <FleetBadge tone={collector.tone} dot>
+              Collector
+            </FleetBadge>
+            <span className="text-fg-muted">{collector.label}</span>
+          </p>
+          {windows.length === 0 ? (
+            <p className="text-fg-muted text-xs">
+              No usage windows reported for this account.
+            </p>
+          ) : (
+            <ul className="divide-line divide-y">
+              {windows.map((window) => (
+                <WindowRow key={window.key} window={window} now={now} />
+              ))}
+            </ul>
+          )}
+        </article>
+      </CardContent>
+    </Card>
   )
 }
 
@@ -156,18 +166,27 @@ export function UsagePage({
   return (
     <div className="@container space-y-6">
       {live.failed || live.authRequired ? (
-        <ProjectsNotice
-          title="Usage could not be refreshed"
-          description="Showing the last available readings."
-        />
+        <Callout
+          tone="negative"
+          role="alert"
+          label="Usage could not be refreshed"
+        >
+          Showing the last available readings.
+        </Callout>
       ) : null}
       {groups.length === 0 ? (
-        <ProjectsCard>
-          <ProjectsEmptyState
-            title="No accounts reporting."
-            description="Accounts appear here once a machine reads their usage."
-          />
-        </ProjectsCard>
+        <Card>
+          <CardContent>
+            <Empty>
+              <EmptyHeader>
+                <EmptyTitle>No accounts reporting.</EmptyTitle>
+                <EmptyDescription>
+                  Accounts appear here once a machine reads their usage.
+                </EmptyDescription>
+              </EmptyHeader>
+            </Empty>
+          </CardContent>
+        </Card>
       ) : (
         groups.map((group) => (
           <section

@@ -1,7 +1,7 @@
 import { requireAppAccess } from '@/lib/auth/require-projects-context'
 import { NotificationPreferences } from '@/features/collaboration/components/notification-preferences'
 import { ProjectsPageHeader } from '@/design-system/layout/projects-page-header'
-import { ProjectsCard } from '@/design-system/primitives/projects-card'
+import { Card, CardContent } from '@/design-system/data/card'
 
 export const metadata = { title: 'Notification preferences' }
 
@@ -14,9 +14,11 @@ export default async function NotificationPreferencesPage() {
         title="Notification preferences"
         description="Choose which notifications reach your Inbox. These apply only to you."
       />
-      <ProjectsCard className="max-w-3xl">
-        <NotificationPreferences />
-      </ProjectsCard>
+      <Card className="max-w-3xl">
+        <CardContent>
+          <NotificationPreferences />
+        </CardContent>
+      </Card>
     </div>
   )
 }

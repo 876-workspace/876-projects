@@ -10,9 +10,9 @@ import { RefreshCw } from '@/components/ui/icons'
 import { formatDate } from '@/features/projects/format-date'
 import { cyclesClient } from '@/lib/client/cycles'
 import { IconTile } from '@/design-system/primitives/icon-tile'
-import { ProjectsButton } from '@/design-system/primitives/projects-button'
-import { ProjectsCard } from '@/design-system/primitives/projects-card'
 import { StatusChip } from '@/design-system/data/status-dot'
+import { Button } from '@/design-system/primitives/button'
+import { Card, CardContent } from '@/design-system/data/card'
 
 export function CycleHeader({
   cycle,
@@ -78,60 +78,62 @@ export function CycleHeader({
         actions={
           canEdit ? (
             <>
-              <ProjectsButton
+              <Button
                 variant="secondary"
                 onClick={() =>
                   router.push(`/cycles/${encodeURIComponent(cycle.id)}/edit`)
                 }
               >
                 Edit
-              </ProjectsButton>
-              <ProjectsButton
+              </Button>
+              <Button
                 variant="secondary"
                 onClick={removeCycle}
                 disabled={pending}
               >
                 Delete
-              </ProjectsButton>
+              </Button>
             </>
           ) : undefined
         }
       />
-      <ProjectsCard>
-        <dl className="text-small grid gap-4 sm:grid-cols-2">
-          <div>
-            <dt className="text-fg-muted text-caption">Focus</dt>
-            <dd className="text-fg">{cycle.focus ?? '—'}</dd>
-          </div>
-          <div>
-            <dt className="text-fg-muted text-caption">Project</dt>
-            <dd>{projectName ?? '—'}</dd>
-          </div>
-          <div>
-            <dt className="text-fg-muted text-caption">Dates</dt>
-            <dd>
-              {formatDate(cycle.startsAt)} → {formatDate(cycle.endsAt)}
-            </dd>
-          </div>
-          <div>
-            <dt className="text-fg-muted text-caption">Progress</dt>
-            <dd>
-              {cycle.progress.completed}/{cycle.progress.total} ·{' '}
-              {cycle.progress.completedEstimatePoints}/
-              {cycle.progress.estimatePoints} points
-            </dd>
-          </div>
-          <div>
-            <dt className="text-fg-muted text-caption">Throughput</dt>
-            <dd>{cycle.throughput.completedInWindow} completed in window</dd>
-          </div>
-        </dl>
-        {cycle.description ? (
-          <div className="text-fg-muted text-small mt-4">
-            {cycle.description}
-          </div>
-        ) : null}
-      </ProjectsCard>
+      <Card>
+        <CardContent>
+          <dl className="text-small grid gap-4 sm:grid-cols-2">
+            <div>
+              <dt className="text-fg-muted text-caption">Focus</dt>
+              <dd className="text-fg">{cycle.focus ?? '—'}</dd>
+            </div>
+            <div>
+              <dt className="text-fg-muted text-caption">Project</dt>
+              <dd>{projectName ?? '—'}</dd>
+            </div>
+            <div>
+              <dt className="text-fg-muted text-caption">Dates</dt>
+              <dd>
+                {formatDate(cycle.startsAt)} → {formatDate(cycle.endsAt)}
+              </dd>
+            </div>
+            <div>
+              <dt className="text-fg-muted text-caption">Progress</dt>
+              <dd>
+                {cycle.progress.completed}/{cycle.progress.total} ·{' '}
+                {cycle.progress.completedEstimatePoints}/
+                {cycle.progress.estimatePoints} points
+              </dd>
+            </div>
+            <div>
+              <dt className="text-fg-muted text-caption">Throughput</dt>
+              <dd>{cycle.throughput.completedInWindow} completed in window</dd>
+            </div>
+          </dl>
+          {cycle.description ? (
+            <div className="text-fg-muted text-small mt-4">
+              {cycle.description}
+            </div>
+          ) : null}
+        </CardContent>
+      </Card>
     </div>
   )
 }

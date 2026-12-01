@@ -18,7 +18,7 @@ import {
   type PortfolioGroupBy,
   type PortfolioLayout,
 } from '@/features/projects/portfolio/projects-portfolio-view'
-import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
+import { Callout } from '@/design-system/data/callout'
 
 export type PortfolioQueryParams = {
   view?: string
@@ -155,12 +155,13 @@ export async function ProjectsData({
   })
   if (portfolioResult.error || !portfolioResult.data) {
     return (
-      <ProjectsNotice
-        title="Some project data could not be loaded"
-        description={
-          portfolioResult.error?.message ?? 'Could not load project portfolio.'
-        }
-      />
+      <Callout
+        tone="negative"
+        role="alert"
+        label="Some project data could not be loaded"
+      >
+        {portfolioResult.error?.message ?? 'Could not load project portfolio.'}
+      </Callout>
     )
   }
 

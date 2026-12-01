@@ -1,5 +1,4 @@
 import { Suspense } from 'react'
-import { ProjectsSkeleton } from '@/design-system/surfaces/projects-skeleton'
 import { customersAccess } from '@/features/customers/data/action-client'
 import { canAccess } from '@/lib/auth/access-context'
 import { requireAppAccess } from '@/lib/auth/require-projects-context'
@@ -7,6 +6,7 @@ import { projectMetadata } from '@/lib/metadata/record-titles'
 import { ProjectBreadcrumb } from '../../_components/project-breadcrumb'
 import { ProjectTabs } from '../../_components/project-tabs'
 import { ProjectContactAccessData } from './_components/project-contact-access-data'
+import { Skeleton } from '@/design-system/data/skeleton'
 
 type Props = {
   params: Promise<{ projectId: string }>
@@ -33,7 +33,7 @@ export default async function ProjectContactAccessPage({
       <ProjectBreadcrumb projectId={projectId} />
       <ProjectTabs projectId={projectId} />
       <h1 className="projects-page-title">Client portal access</h1>
-      <Suspense fallback={<ProjectsSkeleton className="h-64" />}>
+      <Suspense fallback={<Skeleton className="h-64" />}>
         <ProjectContactAccessData
           projectId={projectId}
           searchParams={searchParams}

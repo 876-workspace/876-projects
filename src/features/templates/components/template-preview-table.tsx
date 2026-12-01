@@ -6,7 +6,7 @@ import {
   ProjectsTableEmpty,
 } from '@/design-system/data/projects-table'
 import { ProjectsTableCard } from '@/design-system/data/projects-table-card'
-import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
+import { Callout } from '@/design-system/data/callout'
 
 type MissingGroup = { label: string; keys: string[] }
 
@@ -41,7 +41,11 @@ export function ProjectsTemplatePreviewTable({
   return (
     <div className="flex flex-col gap-5">
       {missing.length > 0 ? (
-        <ProjectsNotice title="Some references are missing here">
+        <Callout
+          tone="negative"
+          role="alert"
+          label="Some references are missing here"
+        >
           <ul className="text-fg-muted text-caption ml-4 flex list-disc flex-col gap-1">
             {missing.map((group) => (
               <li key={group.label}>
@@ -49,7 +53,7 @@ export function ProjectsTemplatePreviewTable({
               </li>
             ))}
           </ul>
-        </ProjectsNotice>
+        </Callout>
       ) : null}
 
       <p className="text-fg-muted text-small">
@@ -73,9 +77,7 @@ export function ProjectsTemplatePreviewTable({
           ) : (
             preview.goals.map((goal) => (
               <tr key={goal.ref}>
-                <td className="text-fg text-small font-medium">
-                  {goal.name}
-                </td>
+                <td className="text-fg text-small font-medium">{goal.name}</td>
                 <DateCell value={goal.start} />
                 <DateCell value={goal.end} />
               </tr>

@@ -16,8 +16,9 @@ import { MyTimeData } from '@/features/time/components/my-time-data'
 import { HeaderTimer } from '@/features/time/components/header-timer'
 import { TimePeriodNav } from '@/features/time/components/time-period-nav'
 import { ProjectsPageHeader } from '@/design-system/layout/projects-page-header'
-import { ProjectsButton } from '@/design-system/primitives/projects-button'
 import { ProjectsTableSkeleton } from '@/design-system/data/projects-table'
+import { buttonVariants } from '@/design-system/primitives/button'
+import Link from 'next/link'
 
 export const metadata: Metadata = { title: 'My time' }
 
@@ -64,14 +65,18 @@ export default async function TimePage({ searchParams }: Props) {
               {timerProjects.length > 0 ? (
                 <HeaderTimer projects={timerProjects} />
               ) : null}
-              <ProjectsButton href="/time/approvals" variant="ghost">
+              <Link
+                href={'/time/approvals'}
+                className={buttonVariants({ variant: 'ghost' })}
+              >
                 Approvals
-              </ProjectsButton>
-              <ProjectsButton
+              </Link>
+              <Link
                 href={`/time?from=${period.from}&to=${period.to}&entry=new`}
+                className={buttonVariants()}
               >
                 Add entry
-              </ProjectsButton>
+              </Link>
             </div>
           ) : undefined
         }

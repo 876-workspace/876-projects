@@ -11,7 +11,7 @@ import {
 } from '@/lib/auth/require-projects-context'
 import { canAccess } from '@/lib/auth/access-context'
 import { IconTile } from '@/design-system/primitives/icon-tile'
-import { ProjectsSkeleton } from '@/design-system/surfaces/projects-skeleton'
+import { Skeleton } from '@/design-system/data/skeleton'
 
 export const metadata: Metadata = { title: 'Agent execution' }
 
@@ -51,8 +51,8 @@ export default async function DeliveryExecutionPage({
             aria-label="Loading agent execution"
             aria-hidden="true"
           >
-            <ProjectsSkeleton className="h-10" />
-            <ProjectsSkeleton className="h-52" />
+            <Skeleton className="h-10" />
+            <Skeleton className="h-52" />
           </div>
         }
       >

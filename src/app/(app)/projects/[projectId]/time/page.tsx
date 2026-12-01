@@ -14,10 +14,11 @@ import {
   requireProjectsContext,
 } from '@/lib/auth/require-projects-context'
 import { ProjectsPageHeader } from '@/design-system/layout/projects-page-header'
-import { ProjectsButton } from '@/design-system/primitives/projects-button'
-import { ProjectsSkeleton } from '@/design-system/surfaces/projects-skeleton'
 import { ProjectBreadcrumb } from '../_components/project-breadcrumb.js'
 import { ProjectTabs } from '../_components/project-tabs.js'
+import { buttonVariants } from '@/design-system/primitives/button'
+import { Skeleton } from '@/design-system/data/skeleton'
+import Link from 'next/link'
 
 export async function generateMetadata({
   params,
@@ -52,14 +53,15 @@ export default async function ProjectTimePage({ params, searchParams }: Props) {
       <ProjectsPageHeader
         title="Time"
         actions={
-          <ProjectsButton
+          <Link
             href={withEntryParam(projectTimeHref(projectId), 'new')}
+            className={buttonVariants()}
           >
             Add
-          </ProjectsButton>
+          </Link>
         }
       />
-      <Suspense fallback={<ProjectsSkeleton className="h-64" />}>
+      <Suspense fallback={<Skeleton className="h-64" />}>
         <ProjectTimeData
           orgId={orgId}
           userId={userId}

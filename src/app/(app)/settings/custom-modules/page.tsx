@@ -5,10 +5,11 @@ import {
 } from '@/lib/auth/require-projects-context'
 import { projects } from '@/lib/clients/projects'
 import { ProjectsPageHeader } from '@/design-system/layout/projects-page-header'
-import { ProjectsButton } from '@/design-system/primitives/projects-button'
-import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
 
 import { ProjectsCustomModuleList } from './_components/custom-module-list.js'
+import { buttonVariants } from '@/design-system/primitives/button'
+import { Callout } from '@/design-system/data/callout'
+import Link from 'next/link'
 
 export const metadata = { title: 'Custom modules' }
 
@@ -41,16 +42,22 @@ export default async function CustomModulesPage() {
         title="Custom modules"
         description="Define your own record types — risks, decisions, vendors — with fields, statuses, and layouts."
         actions={
-          <ProjectsButton href="/settings/custom-modules/new">
+          <Link
+            href={'/settings/custom-modules/new'}
+            className={buttonVariants()}
+          >
             New module
-          </ProjectsButton>
+          </Link>
         }
       />
       {result.error ? (
-        <ProjectsNotice
-          title="Custom modules could not be loaded"
-          description={result.error.message}
-        />
+        <Callout
+          tone="negative"
+          role="alert"
+          label="Custom modules could not be loaded"
+        >
+          {result.error.message}
+        </Callout>
       ) : null}
       <ProjectsCustomModuleList
         modules={modules.map((module, index) =>

@@ -2,8 +2,8 @@ import Link from 'next/link'
 import type { Plan } from '@876/projects/contracts'
 import { formatDateTime } from '@/features/projects/format-date'
 import { projects } from '@/lib/clients/projects'
-import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
 import { PlanSupersedeForm } from './plan-supersede-form.js'
+import { Callout } from '@/design-system/data/callout'
 
 export async function PlanLineageData({
   orgId,
@@ -22,10 +22,9 @@ export async function PlanLineageData({
   ])
   if (history.error)
     return (
-      <ProjectsNotice
-        title="Plan history unavailable"
-        description={history.error.message}
-      />
+      <Callout tone="negative" role="alert" label="Plan history unavailable">
+        {history.error.message}
+      </Callout>
     )
   return (
     <section className="flex flex-col gap-3">
@@ -53,10 +52,9 @@ export async function PlanLineageData({
         </div>
       ))}
       {candidates?.error ? (
-        <ProjectsNotice
-          title="Plan choices unavailable"
-          description={candidates.error.message}
-        />
+        <Callout tone="negative" role="alert" label="Plan choices unavailable">
+          {candidates.error.message}
+        </Callout>
       ) : null}
       {canEdit && candidates?.data ? (
         <PlanSupersedeForm

@@ -12,25 +12,25 @@ import {
 } from '@/features/projects/shortcuts/registry'
 import { useShortcutHandler } from '@/features/projects/shortcuts/shortcuts-host'
 import {
-  openProjectsCommandMenu,
-  type ProjectsCommandItem,
-} from '@/design-system/overlays/projects-command-menu'
+  openCommandMenu,
+  type CommandMenuItem,
+} from '@/components/patterns/command-menu'
 
-import { useProjectsCommandItems } from '@/design-system/overlays/projects-command-menu'
-import {
-  ProjectsDialog,
-  ProjectsDialogContent,
-  ProjectsDialogDescription,
-  ProjectsDialogFooter,
-  ProjectsDialogHeader,
-  ProjectsDialogTitle,
-} from '@/design-system/overlays/projects-dialog'
-import { ProjectsButton } from '@/design-system/primitives/projects-button'
-import { ProjectsFormRow } from '@/design-system/forms/projects-form-row'
-import { ProjectsNativeSelect } from '@/design-system/primitives/projects-native-select'
+import { useCommandMenuItems } from '@/components/patterns/command-menu'
 import { useIssueSelection } from '@/features/projects/issue-selection'
 
 import { useIssueBulkUpdate } from './issue-bulk-mutation.js'
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@/design-system/overlays/dialog'
+import { FormRow } from '@/design-system/forms/form-row'
+import { NativeSelect } from '@/design-system/forms/native-select'
+import { Button } from '@/design-system/primitives/button'
 
 /**
  * Selection-scoped commands for the global palette. While issues are
@@ -89,7 +89,7 @@ export function IssueSelectionCommands({
   }
   const withTarget = (query: string) => () => {
     if (selectedIds.size === 0 && highlighted) selection.toggle(highlighted.id)
-    openProjectsCommandMenu(query)
+    openCommandMenu(query)
   }
   const hasRows = issues.length > 0
   useShortcutHandler('move-down', hasRows ? () => moveHighlight(1) : null)
@@ -101,7 +101,8 @@ export function IssueSelectionCommands({
   useShortcutHandler(
     'open',
     highlighted
-      ? () => router.push(`/issues/${encodeURIComponent(highlighted.identifier)}`)
+      ? () =>
+          router.push(`/issues/${encodeURIComponent(highlighted.identifier)}`)
       : null
   )
   useShortcutHandler(
@@ -131,7 +132,7 @@ export function IssueSelectionCommands({
     keywords: string[],
     onSelect: () => void,
     action?: ShortcutAction
-  ): ProjectsCommandItem => ({
+  ): CommandMenuItem => ({
     group,
     title,
     keywords: [...keywords, 'selected', 'issues'],
@@ -144,7 +145,7 @@ export function IssueSelectionCommands({
       : undefined
     return parent ? `${parent.name} / ${label.name}` : label.name
   }
-  const commandItems: ProjectsCommandItem[] =
+  const commandItems: CommandMenuItem[] =
     count === 0
       ? []
       : [
@@ -171,7 +172,10 @@ export function IssueSelectionCommands({
                   'Assign to me',
                   ['assignee', 'assign'],
                   () =>
-                    void mutate({ type: 'set-assignee', userId: currentUserId }),
+                    void mutate({
+                      type: 'set-assignee',
+                      userId: currentUserId,
+                    }),
                   'set-assignee'
                 ),
               ]
@@ -208,10 +212,8 @@ export function IssueSelectionCommands({
             ]),
           ...(projects.length > 0
             ? [
-                item(
-                  'Move to project…',
-                  ['move', 'project'],
-                  () => setMoveOpen(true)
+                item('Move to project…', ['move', 'project'], () =>
+                  setMoveOpen(true)
                 ),
               ]
             : []),
@@ -261,9 +263,10 @@ export function IssueSelectionCommands({
             () =>
               void copyText(
                 selected
-                  .map((issue) =>
-                    issue.branchName ??
-                    issueBranchName(issue.identifier, issue.title)
+                  .map(
+                    (issue) =>
+                      issue.branchName ??
+                      issueBranchName(issue.identifier, issue.title)
                   )
                   .join('\n'),
                 'Branch name copied'
@@ -275,7 +278,7 @@ export function IssueSelectionCommands({
             () => void mutate({ type: 'archive' })
           ),
         ]
-  useProjectsCommandItems(commandItems)
+  useCommandMenuItems(commandItems)
 
   async function move() {
     const moved = await mutate({
@@ -286,20 +289,20 @@ export function IssueSelectionCommands({
   }
 
   return (
-    <ProjectsDialog open={moveOpen} onOpenChange={setMoveOpen}>
-      <ProjectsDialogContent>
-        <ProjectsDialogHeader>
-          <ProjectsDialogTitle>
+    <Dialog open={moveOpen} onOpenChange={setMoveOpen}>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>
             Move {selected.length} {selected.length === 1 ? 'issue' : 'issues'}{' '}
             to project
-          </ProjectsDialogTitle>
-          <ProjectsDialogDescription>
+          </DialogTitle>
+          <DialogDescription>
             The selected issues move together. Goal, task list and cycle
             associations that belong to the current project are cleared.
-          </ProjectsDialogDescription>
-        </ProjectsDialogHeader>
-        <ProjectsFormRow label="Project" htmlFor="issue-move-project">
-          <ProjectsNativeSelect
+          </DialogDescription>
+        </DialogHeader>
+        <FormRow label="Project" htmlFor="issue-move-project">
+          <NativeSelect
             id="issue-move-project"
             value={projectId}
             disabled={pending}
@@ -311,26 +314,26 @@ export function IssueSelectionCommands({
                 {project.name}
               </option>
             ))}
-          </ProjectsNativeSelect>
-        </ProjectsFormRow>
-        <ProjectsDialogFooter>
-          <ProjectsButton
+          </NativeSelect>
+        </FormRow>
+        <DialogFooter>
+          <Button
             type="button"
             variant="secondary"
             disabled={pending}
             onClick={() => setMoveOpen(false)}
           >
             Cancel
-          </ProjectsButton>
-          <ProjectsButton
+          </Button>
+          <Button
             type="button"
             disabled={pending || selected.length === 0}
             onClick={() => void move()}
           >
             Move
-          </ProjectsButton>
-        </ProjectsDialogFooter>
-      </ProjectsDialogContent>
-    </ProjectsDialog>
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
   )
 }

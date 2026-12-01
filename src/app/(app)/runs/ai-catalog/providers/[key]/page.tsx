@@ -6,9 +6,9 @@ import {
   requireProjectsContext,
 } from '@/lib/auth/require-projects-context'
 import { ProjectsPageHeader } from '@/design-system/layout/projects-page-header'
-import { ProjectsCard } from '@/design-system/primitives/projects-card'
-import { ProjectsSkeleton } from '@/design-system/surfaces/projects-skeleton'
 import { CatalogueRelationshipData } from '../../_components/catalog-relationship-detail.js'
+import { Card, CardContent } from '@/design-system/data/card'
+import { Skeleton } from '@/design-system/data/skeleton'
 
 export default async function CatalogueDetailPage({
   params,
@@ -28,16 +28,18 @@ export default async function CatalogueDetailPage({
         }
         title={key}
       />
-      <ProjectsCard>
-        <Suspense fallback={<ProjectsSkeleton className="h-52" />}>
-          <CatalogueRelationshipData
-            orgId={orgId}
-            entryKey={key}
-            kind="providers"
-          />
-        </Suspense>
-      </ProjectsCard>
-      <Suspense fallback={<ProjectsSkeleton className="h-24" />}>
+      <Card>
+        <CardContent>
+          <Suspense fallback={<Skeleton className="h-52" />}>
+            <CatalogueRelationshipData
+              orgId={orgId}
+              entryKey={key}
+              kind="providers"
+            />
+          </Suspense>
+        </CardContent>
+      </Card>
+      <Suspense fallback={<Skeleton className="h-24" />}>
         <CatalogUsageData orgId={orgId} kind="provider" entryKey={key} />
       </Suspense>
     </div>

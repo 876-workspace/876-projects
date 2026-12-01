@@ -8,10 +8,6 @@ import type {
 import { ProjectsLayoutRenderer } from '@/features/projects/components/layout-renderer'
 import { ProjectsRecordStatusBadge } from '@/features/projects/components/record-status-badge'
 import type { ClientAppError } from '@876/projects/shared/core/client/index'
-import { ProjectsFormRow } from '@/design-system/forms/projects-form-row'
-import { ProjectsButton } from '@/design-system/primitives/projects-button'
-import { ProjectsNativeSelect } from '@/design-system/primitives/projects-native-select'
-import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
 import { useRouter } from 'next/navigation'
 import { useState, type FormEvent } from 'react'
 
@@ -22,6 +18,10 @@ import {
   toLayoutFieldDescriptors,
   toRecordFieldInputs,
 } from '@/lib/custom-modules/record-form-helpers'
+import { Callout } from '@/design-system/data/callout'
+import { FormRow } from '@/design-system/forms/form-row'
+import { NativeSelect } from '@/design-system/forms/native-select'
+import { Button } from '@/design-system/primitives/button'
 
 export function RecordCreateForm({
   moduleId,
@@ -106,15 +106,18 @@ export function RecordCreateForm({
   return (
     <form onSubmit={onSubmit} className="flex max-w-3xl flex-col gap-6">
       {error ? (
-        <ProjectsNotice
-          title={`${pluralName} record not created`}
-          description={error.message}
-        />
+        <Callout
+          tone="negative"
+          role="alert"
+          label={`${pluralName} record not created`}
+        >
+          {error.message}
+        </Callout>
       ) : null}
       <div className="max-w-2xl">
-        <ProjectsFormRow label="Status" htmlFor="record-status">
+        <FormRow label="Status" htmlFor="record-status">
           <div className="flex items-center gap-3">
-            <ProjectsNativeSelect
+            <NativeSelect
               id="record-status"
               value={statusKey}
               onChange={(event) => setStatusKey(event.target.value)}
@@ -124,26 +127,26 @@ export function RecordCreateForm({
                   {status.label}
                 </option>
               ))}
-            </ProjectsNativeSelect>
+            </NativeSelect>
             <ProjectsRecordStatusBadge
               statusKey={statusKey}
               statuses={statuses}
             />
           </div>
-        </ProjectsFormRow>
+        </FormRow>
       </div>
       <ProjectsLayoutRenderer layout={effectiveLayout} fields={descriptors} />
       <div className="flex gap-2">
-        <ProjectsButton type="submit" disabled={pending}>
+        <Button type="submit" disabled={pending}>
           {pending ? 'Creating…' : 'Create record'}
-        </ProjectsButton>
-        <ProjectsButton
+        </Button>
+        <Button
           type="button"
           variant="secondary"
           onClick={() => router.push(cancelHref)}
         >
           Cancel
-        </ProjectsButton>
+        </Button>
       </div>
     </form>
   )

@@ -9,12 +9,6 @@ import type {
 } from '@876/projects/contracts'
 import { ProjectsTable } from '@/design-system/data/projects-table'
 import { ProjectsTableCard } from '@/design-system/data/projects-table-card'
-import { ProjectsButton } from '@/design-system/primitives/projects-button'
-import { ProjectsFieldLabel } from '@/design-system/primitives/projects-field-label'
-import { ProjectsInput } from '@/design-system/primitives/projects-input'
-import { ProjectsNativeSelect } from '@/design-system/primitives/projects-native-select'
-import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
-import { ProjectsEmptyState } from '@/design-system/surfaces/projects-empty-state'
 import { ReleaseCompareDrawer } from '@/features/projects/releases/release-compare-drawer'
 import {
   buildReleaseCompareData,
@@ -25,6 +19,17 @@ import {
   type ReleaseCompareData,
   type ShippedReportRow,
 } from '@/features/projects/releases/release-helpers'
+import { Callout } from '@/design-system/data/callout'
+import {
+  Empty,
+  EmptyDescription,
+  EmptyHeader,
+  EmptyTitle,
+} from '@/design-system/data/empty'
+import { Button } from '@/design-system/primitives/button'
+import { Label } from '@/design-system/forms/label'
+import { Input } from '@/design-system/forms/input'
+import { NativeSelect } from '@/design-system/forms/native-select'
 
 type DeploymentEdition = Deployment['edition']
 
@@ -127,7 +132,9 @@ export function DeployedReportView({
   const [compareOpen, setCompareOpen] = useState(false)
   const [compareLoading, setCompareLoading] = useState(false)
   const [compareError, setCompareError] = useState<string | null>(null)
-  const [compareData, setCompareData] = useState<ReleaseCompareData | null>(null)
+  const [compareData, setCompareData] = useState<ReleaseCompareData | null>(
+    null
+  )
 
   const currentRows = useMemo(
     () =>
@@ -223,7 +230,9 @@ export function DeployedReportView({
         ].join(',')
       ),
     ]
-    const blob = new Blob([lines.join('\n')], { type: 'text/csv;charset=utf-8' })
+    const blob = new Blob([lines.join('\n')], {
+      type: 'text/csv;charset=utf-8',
+    })
     const url = URL.createObjectURL(blob)
     const link = document.createElement('a')
     link.href = url
@@ -235,14 +244,16 @@ export function DeployedReportView({
   return (
     <div className="space-y-5">
       {freeze ? (
-        <ProjectsNotice tone="warning" title={formatFreezeBanner(freeze)} />
+        <Callout tone="warning" role="status">
+          {formatFreezeBanner(freeze)}
+        </Callout>
       ) : null}
 
       <div>
         <div
           role="tablist"
           aria-label="Deployment views"
-          className="projects-segmented"
+          className="ds-segmented"
         >
           <button
             type="button"
@@ -250,7 +261,7 @@ export function DeployedReportView({
             aria-selected={tab === 'current'}
             aria-current={tab === 'current' ? 'true' : undefined}
             onClick={() => setTab('current')}
-            className="projects-segment focus-visible:outline-info focus-visible:outline-2 focus-visible:outline-offset-1"
+            className="ds-segment focus-visible:outline-info focus-visible:outline-2 focus-visible:outline-offset-1"
           >
             Current
           </button>
@@ -260,7 +271,7 @@ export function DeployedReportView({
             aria-selected={tab === 'shipped'}
             aria-current={tab === 'shipped' ? 'true' : undefined}
             onClick={() => setTab('shipped')}
-            className="projects-segment focus-visible:outline-info focus-visible:outline-2 focus-visible:outline-offset-1"
+            className="ds-segment focus-visible:outline-info focus-visible:outline-2 focus-visible:outline-offset-1"
           >
             Shipped
           </button>
@@ -270,10 +281,15 @@ export function DeployedReportView({
           <div role="tabpanel" className="pt-3">
             <ProjectsTableCard ariaLabel="What's deployed">
               {currentRows.length === 0 ? (
-                <ProjectsEmptyState
-                  title="No deployments recorded yet"
-                  description="Deployments across the organization appear here once a unit has been deployed to an environment."
-                />
+                <Empty>
+                  <EmptyHeader>
+                    <EmptyTitle>No deployments recorded yet</EmptyTitle>
+                    <EmptyDescription>
+                      Deployments across the organization appear here once a
+                      unit has been deployed to an environment.
+                    </EmptyDescription>
+                  </EmptyHeader>
+                </Empty>
               ) : (
                 <ProjectsTable
                   columns={[
@@ -362,14 +378,14 @@ export function DeployedReportView({
                         </td>
                         <td className="text-right">
                           {canCompare ? (
-                            <ProjectsButton
+                            <Button
                               type="button"
                               variant="outline"
                               size="sm"
                               onClick={() => handleCompareStagingToProd(row)}
                             >
                               Compare
-                            </ProjectsButton>
+                            </Button>
                           ) : null}
                         </td>
                       </tr>
@@ -387,10 +403,8 @@ export function DeployedReportView({
                 <div className="flex flex-wrap items-end justify-between gap-3">
                   <div className="flex flex-wrap items-end gap-3">
                     <div className="space-y-1">
-                      <ProjectsFieldLabel htmlFor="shipped-from-date">
-                        From
-                      </ProjectsFieldLabel>
-                      <ProjectsInput
+                      <Label htmlFor="shipped-from-date">From</Label>
+                      <Input
                         id="shipped-from-date"
                         type="date"
                         value={fromDate}
@@ -398,10 +412,8 @@ export function DeployedReportView({
                       />
                     </div>
                     <div className="space-y-1">
-                      <ProjectsFieldLabel htmlFor="shipped-to-date">
-                        To
-                      </ProjectsFieldLabel>
-                      <ProjectsInput
+                      <Label htmlFor="shipped-to-date">To</Label>
+                      <Input
                         id="shipped-to-date"
                         type="date"
                         value={toDate}
@@ -409,10 +421,8 @@ export function DeployedReportView({
                       />
                     </div>
                     <div className="space-y-1">
-                      <ProjectsFieldLabel htmlFor="shipped-edition">
-                        Edition
-                      </ProjectsFieldLabel>
-                      <ProjectsNativeSelect
+                      <Label htmlFor="shipped-edition">Edition</Label>
+                      <NativeSelect
                         id="shipped-edition"
                         value={editionFilter}
                         onChange={(event) =>
@@ -423,22 +433,28 @@ export function DeployedReportView({
                         <option value="cloud">cloud</option>
                         <option value="community">community</option>
                         <option value="none">none</option>
-                      </ProjectsNativeSelect>
+                      </NativeSelect>
                     </div>
                   </div>
-                  <ProjectsButton
+                  <Button
                     type="button"
                     variant="outline"
                     size="sm"
                     onClick={handleExportShippedCsv}
                   >
                     Export
-                  </ProjectsButton>
+                  </Button>
                 </div>
               }
             >
               {filteredShipped.length === 0 ? (
-                <ProjectsEmptyState title="Nothing reached production in this period." />
+                <Empty>
+                  <EmptyHeader>
+                    <EmptyTitle>
+                      Nothing reached production in this period.
+                    </EmptyTitle>
+                  </EmptyHeader>
+                </Empty>
               ) : (
                 (() => {
                   const uniqueEditions = new Set(

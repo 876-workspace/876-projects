@@ -9,8 +9,6 @@ import {
 } from '@/design-system/data/projects-table'
 import { ProjectsTableCard } from '@/design-system/data/projects-table-card'
 import { ProjectsTableRow } from '@/design-system/data/projects-table-row'
-import { ProjectsButton } from '@/design-system/primitives/projects-button'
-import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
 
 import {
   LARGE_RULE_WARNING_COPY,
@@ -19,6 +17,8 @@ import {
   formatTokenEstimate,
 } from '../shared-rules-utils'
 import type { ProjectRuleItem, ProjectRulesData } from '../types'
+import { Callout } from '@/design-system/data/callout'
+import { Button } from '@/design-system/primitives/button'
 
 type ProjectRulesSectionProps = {
   initialData: ProjectRulesData
@@ -75,21 +75,29 @@ export function ProjectRulesSection({
   return (
     <div className="flex flex-col gap-4">
       {initialData.error ? (
-        <ProjectsNotice
-          title="Rules and skills could not be loaded"
-          description={initialData.error}
-        />
+        <Callout
+          tone="negative"
+          role="alert"
+          label="Rules and skills could not be loaded"
+        >
+          {initialData.error}
+        </Callout>
       ) : null}
 
       {actionError ? (
-        <ProjectsNotice
-          title="Promote to shared rule failed"
-          description={actionError}
-        />
+        <Callout
+          tone="negative"
+          role="alert"
+          label="Promote to shared rule failed"
+        >
+          {actionError}
+        </Callout>
       ) : null}
 
       {promotedNotice ? (
-        <ProjectsNotice tone="info" title={promotedNotice} />
+        <Callout tone="info" role="status">
+          {promotedNotice}
+        </Callout>
       ) : null}
 
       <ProjectsTableCard ariaLabel="Rules and skills">
@@ -150,7 +158,7 @@ export function ProjectRulesSection({
                   </td>
                   <td className="text-right">
                     {rule.canPromote && canEdit ? (
-                      <ProjectsButton
+                      <Button
                         variant="outline"
                         size="sm"
                         onClick={() => handlePromote(rule)}
@@ -159,7 +167,7 @@ export function ProjectRulesSection({
                         {promotingId === rule.id
                           ? 'Promoting…'
                           : 'Promote to shared rule'}
-                      </ProjectsButton>
+                      </Button>
                     ) : null}
                   </td>
                 </ProjectsTableRow>
@@ -185,8 +193,7 @@ export function ProjectRulesSection({
                   {total.repositoryName}
                 </td>
                 <td className="text-small text-fg-body">
-                  {total.ruleCount}{' '}
-                  {total.ruleCount === 1 ? 'rule' : 'rules'}
+                  {total.ruleCount} {total.ruleCount === 1 ? 'rule' : 'rules'}
                 </td>
                 <td>
                   <div className="flex flex-col gap-0.5">

@@ -7,7 +7,7 @@ import {
   requireAppAccess,
   requireProjectsContext,
 } from '@/lib/auth/require-projects-context'
-import { ProjectsSkeleton } from '@/design-system/surfaces/projects-skeleton'
+import { Skeleton } from '@/design-system/data/skeleton'
 
 export const metadata: Metadata = { title: 'Template' }
 
@@ -32,7 +32,7 @@ export default async function TemplateDetailPage({
           Templates
         </Link>
       </p>
-      <Suspense fallback={<ProjectsSkeleton className="h-96" />}>
+      <Suspense fallback={<Skeleton className="h-96" />}>
         <TemplateDetailData
           orgId={orgId}
           templateId={decodeURIComponent(templateId)}

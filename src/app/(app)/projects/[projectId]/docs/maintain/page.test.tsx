@@ -31,12 +31,23 @@ vi.mock('@/lib/auth/access-context', () => ({
 vi.mock('@/lib/clients/projects', () => ({
   projects: {
     docs: {
-      projectConfig: vi.fn().mockResolvedValue({ data: null, error: { message: 'stub' } }),
-      coverage: vi.fn().mockResolvedValue({ data: null, error: { message: 'stub' } }),
+      projectConfig: vi
+        .fn()
+        .mockResolvedValue({ data: null, error: { message: 'stub' } }),
+      coverage: vi
+        .fn()
+        .mockResolvedValue({ data: null, error: { message: 'stub' } }),
     },
     software: {
-      overview: vi.fn().mockResolvedValue({ data: null, error: { message: 'stub' } }),
-      list: vi.fn().mockResolvedValue({ data: { data: [], has_more: false }, error: null }),
+      overview: vi
+        .fn()
+        .mockResolvedValue({ data: null, error: { message: 'stub' } }),
+      list: vi
+        .fn()
+        .mockResolvedValue({
+          data: { data: [], has_more: false },
+          error: null,
+        }),
     },
   },
 }))
@@ -67,17 +78,13 @@ vi.mock('@/features/projects/docs/project-docs-readiness-data', () => ({
 vi.mock('./_components/entity-coverage-data', () => ({
   EntityCoverageData: () => null,
 }))
-vi.mock('@/design-system/primitives/projects-filter-select', async (importOriginal) => {
+vi.mock('@/components/patterns/filter-select', async (importOriginal) => {
   const actual =
-    await importOriginal<
-      typeof import('@/design-system/primitives/projects-filter-select')
-    >()
+    await importOriginal<typeof import('@/components/patterns/filter-select')>()
   return {
-    ProjectsFilterSelect: (
-      props: Parameters<typeof actual.ProjectsFilterSelect>[0]
-    ) => {
+    FilterSelect: (props: Parameters<typeof actual.FilterSelect>[0]) => {
       mocks.filterSelect(props)
-      return actual.ProjectsFilterSelect(props)
+      return actual.FilterSelect(props)
     },
   }
 })
@@ -161,7 +168,7 @@ describe('DocsMaintainPage', () => {
     expect(mocks.docsBulkData).not.toHaveBeenCalled()
   })
 
-  it('builds ProjectsFilterSelect option hrefs from the current query without pagination cursors', async () => {
+  it('builds FilterSelect option hrefs from the current query without pagination cursors', async () => {
     render(
       await DocsMaintainPage({
         params: Promise.resolve({ projectId: 'prj_1' }),

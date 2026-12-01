@@ -3,16 +3,16 @@ import { projectMetadata } from '@/lib/metadata/record-titles'
 import { redirect } from 'next/navigation'
 import { revalidatePath } from 'next/cache'
 import { docsApplyPatchInputSchema } from '@876/projects/contracts'
-import { ProjectsFormRow as FormRow } from '@/design-system/forms/projects-form-row'
+import { FormRow } from '@/design-system/forms/form-row'
 import {
   requireAppAccess,
   requireProjectsContext,
 } from '@/lib/auth/require-projects-context'
 import { projects } from '@/lib/clients/projects'
-import { ProjectsInput } from '@/design-system/primitives/projects-input'
-import { ProjectsButton } from '@/design-system/primitives/projects-button'
-import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
 import { docsPageHref } from '@/features/docs/docs-tree'
+import { Callout } from '@/design-system/data/callout'
+import { Input } from '@/design-system/forms/input'
+import { Button } from '@/design-system/primitives/button'
 
 export async function generateMetadata({
   params,
@@ -98,19 +98,16 @@ export default async function NewDocsPage({
     <div className="projects-page">
       <h1 className="projects-page-title">Create documentation</h1>
       {error ? (
-        <ProjectsNotice title="Page could not be created" description={error} />
+        <Callout tone="negative" role="alert" label="Page could not be created">
+          {error}
+        </Callout>
       ) : null}
       <form action={create} className="grid max-w-3xl gap-4">
         <FormRow label="Title" htmlFor="docs-title" required>
-          <ProjectsInput
-            id="docs-title"
-            name="title"
-            required
-            maxLength={300}
-          />
+          <Input id="docs-title" name="title" required maxLength={300} />
         </FormRow>
         <FormRow label="Page key" htmlFor="docs-key" required>
-          <ProjectsInput
+          <Input
             id="docs-key"
             name="key"
             required
@@ -119,12 +116,7 @@ export default async function NewDocsPage({
           />
         </FormRow>
         <FormRow label="Summary" htmlFor="docs-summary" required>
-          <ProjectsInput
-            id="docs-summary"
-            name="summary"
-            required
-            maxLength={160}
-          />
+          <Input id="docs-summary" name="summary" required maxLength={160} />
         </FormRow>
         <FormRow label="Content" htmlFor="docs-body" required>
           <textarea
@@ -138,7 +130,7 @@ export default async function NewDocsPage({
           />
         </FormRow>
         <div>
-          <ProjectsButton type="submit">Publish</ProjectsButton>
+          <Button type="submit">Publish</Button>
         </div>
       </form>
     </div>

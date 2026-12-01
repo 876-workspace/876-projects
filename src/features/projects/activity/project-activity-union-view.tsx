@@ -8,9 +8,13 @@ import {
   type ActivityAgentIdentity,
 } from '@/features/projects/activity-agent'
 import { ActivityAgentMark } from '@/features/projects/components/activity-agent-mark'
-import { ProjectsCard } from '@/design-system/primitives/projects-card'
-import { ProjectsSectionHeading } from '@/design-system/primitives/projects-section-heading'
 import { StatusChip } from '@/design-system/data/status-dot'
+import {
+  Card,
+  CardContent,
+  CardHeader,
+  CardTitle,
+} from '@/design-system/data/card'
 
 export type ProjectActivityUnionViewProps = {
   projectId: string
@@ -55,7 +59,9 @@ function actorBadgeLabel(
   agentActors: Readonly<Record<string, ActivityAgentIdentity>>
 ): string {
   if (item.actorKind === 'human') {
-    const name = item.actorId ? (userLabels[item.actorId] ?? item.actorId) : 'Member'
+    const name = item.actorId
+      ? (userLabels[item.actorId] ?? item.actorId)
+      : 'Member'
     return `Human · ${name}`
   }
   if (item.actorKind === 'agent') {
@@ -130,66 +136,72 @@ export function ProjectActivityUnionView({
       className="flex flex-col gap-4"
     >
       {items.length === 0 ? (
-        <ProjectsCard className="p-8 text-center">
+        <Card className="p-8 text-center">
           <p className="text-fg-muted text-sm">
             No canonical activity events recorded yet for this project or its
             Issues, Plans, and Runs.
           </p>
-        </ProjectsCard>
+        </Card>
       ) : (
         Array.from(days, ([day, entries]) => (
           <section key={day} aria-label={day}>
-            <ProjectsCard>
-              <ProjectsSectionHeading title={day} />
-              <ul className="border-line border-l">
-                {entries.map((item) => {
-                  const execId = itemAgentExecutionId(item)
-                  const agentActor = execId ? agentActors[execId] : undefined
-                  const label = actorBadgeLabel(item, userLabels, agentActors)
-                  const agentMark =
-                    item.actorKind === 'agent'
-                      ? resolveActivityAgentIcon({
-                          actor: agentActor,
-                          label,
-                          metadata: item.metadata,
-                        })
-                      : null
-                  return (
-                    <li
-                      key={item.id}
-                      className="text-small relative pb-4 pl-5 last:pb-0"
-                    >
-                      <span className="bg-fg-muted absolute top-2 -left-[3px] size-1.5 rounded-full" />
-                      <div className="flex flex-wrap items-center gap-2">
-                        <span className="border-line bg-filled text-fg-muted rounded-xs border px-1.5 py-0.5 text-[10px] font-semibold tracking-wide uppercase">
-                          {ENTITY_BADGES[item.entityType]}
-                        </span>
-                        <Link
-                          href={item.href}
-                          className="focus-visible:outline-info text-fg hover:text-info font-medium hover:underline focus-visible:outline-2"
-                        >
-                          {item.entityLabel}
-                        </Link>
-                        <StatusChip tone={actorBadgeTone(item.actorKind)}>
-                          <span className="inline-flex items-center gap-1">
-                            {agentMark ? (
-                              <ActivityAgentMark
-                                iconKey={agentMark.iconKey}
-                                name={agentMark.iconName}
-                              />
-                            ) : null}
-                            {label}
+            <Card>
+              <CardHeader>
+                <CardTitle role="heading" aria-level={2}>
+                  {day}
+                </CardTitle>
+              </CardHeader>
+              <CardContent>
+                <ul className="border-line border-l">
+                  {entries.map((item) => {
+                    const execId = itemAgentExecutionId(item)
+                    const agentActor = execId ? agentActors[execId] : undefined
+                    const label = actorBadgeLabel(item, userLabels, agentActors)
+                    const agentMark =
+                      item.actorKind === 'agent'
+                        ? resolveActivityAgentIcon({
+                            actor: agentActor,
+                            label,
+                            metadata: item.metadata,
+                          })
+                        : null
+                    return (
+                      <li
+                        key={item.id}
+                        className="text-small relative pb-4 pl-5 last:pb-0"
+                      >
+                        <span className="bg-fg-muted absolute top-2 -left-[3px] size-1.5 rounded-full" />
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="border-line bg-filled text-fg-muted rounded-xs border px-1.5 py-0.5 text-[10px] font-semibold tracking-wide uppercase">
+                            {ENTITY_BADGES[item.entityType]}
                           </span>
-                        </StatusChip>
-                      </div>
-                      <p className="text-fg-body mt-1 text-xs">
-                        {formatCanonicalEventDescription(item)}
-                      </p>
-                    </li>
-                  )
-                })}
-              </ul>
-            </ProjectsCard>
+                          <Link
+                            href={item.href}
+                            className="focus-visible:outline-info text-fg hover:text-info font-medium hover:underline focus-visible:outline-2"
+                          >
+                            {item.entityLabel}
+                          </Link>
+                          <StatusChip tone={actorBadgeTone(item.actorKind)}>
+                            <span className="inline-flex items-center gap-1">
+                              {agentMark ? (
+                                <ActivityAgentMark
+                                  iconKey={agentMark.iconKey}
+                                  name={agentMark.iconName}
+                                />
+                              ) : null}
+                              {label}
+                            </span>
+                          </StatusChip>
+                        </div>
+                        <p className="text-fg-body mt-1 text-xs">
+                          {formatCanonicalEventDescription(item)}
+                        </p>
+                      </li>
+                    )
+                  })}
+                </ul>
+              </CardContent>
+            </Card>
           </section>
         ))
       )}

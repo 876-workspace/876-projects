@@ -3,22 +3,17 @@
 import { useRouter } from 'next/navigation'
 import { useState } from 'react'
 
+import type { ProjectOption, RepositoryOption, SharedRuleItem } from '../types'
 import {
-  ProjectsDialog,
-  ProjectsDialogContent,
-  ProjectsDialogDescription,
-  ProjectsDialogFooter,
-  ProjectsDialogHeader,
-  ProjectsDialogTitle,
-} from '@/design-system/overlays/projects-dialog'
-import { ProjectsButton } from '@/design-system/primitives/projects-button'
-import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
-
-import type {
-  ProjectOption,
-  RepositoryOption,
-  SharedRuleItem,
-} from '../types'
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@/design-system/overlays/dialog'
+import { Callout } from '@/design-system/data/callout'
+import { Button } from '@/design-system/primitives/button'
 
 type AppliesToPickerProps = {
   rule: SharedRuleItem | null
@@ -90,17 +85,19 @@ export function AppliesToPicker({
   }
 
   return (
-    <ProjectsDialog open onOpenChange={onOpenChange}>
-      <ProjectsDialogContent className="sm:max-w-lg">
-        <ProjectsDialogHeader>
-          <ProjectsDialogTitle>Applies to — {rule.title}</ProjectsDialogTitle>
-          <ProjectsDialogDescription>
+    <Dialog open onOpenChange={onOpenChange}>
+      <DialogContent className="sm:max-w-lg">
+        <DialogHeader>
+          <DialogTitle>Applies to — {rule.title}</DialogTitle>
+          <DialogDescription>
             Leave all unchecked to apply this rule across All Projects.
-          </ProjectsDialogDescription>
-        </ProjectsDialogHeader>
+          </DialogDescription>
+        </DialogHeader>
 
         {error ? (
-          <ProjectsNotice title="Could not save scope" description={error} />
+          <Callout tone="negative" role="alert" label="Could not save scope">
+            {error}
+          </Callout>
         ) : null}
 
         <div className="flex max-h-80 flex-col gap-5 overflow-y-auto pr-1">
@@ -182,23 +179,19 @@ export function AppliesToPicker({
           </fieldset>
         </div>
 
-        <ProjectsDialogFooter>
-          <ProjectsButton
+        <DialogFooter>
+          <Button
             variant="secondary"
             onClick={() => onOpenChange(false)}
             disabled={saving}
           >
             Cancel
-          </ProjectsButton>
-          <ProjectsButton
-            variant="primary"
-            onClick={handleSave}
-            disabled={saving}
-          >
+          </Button>
+          <Button onClick={handleSave} disabled={saving}>
             {saving ? 'Saving…' : 'Save'}
-          </ProjectsButton>
-        </ProjectsDialogFooter>
-      </ProjectsDialogContent>
-    </ProjectsDialog>
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
   )
 }

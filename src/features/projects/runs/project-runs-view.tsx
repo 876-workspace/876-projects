@@ -3,8 +3,6 @@
 import Link from 'next/link'
 import { useRouter, useSearchParams } from 'next/navigation'
 import type { ProjectRunsGrouped, ProjectRunItem } from '@876/projects'
-import { ProjectsCard } from '@/design-system/primitives/projects-card'
-import { ProjectsSectionHeader } from '@/design-system/primitives/projects-section-header'
 import { StatusChip } from '@/design-system/data/status-dot'
 import { runLabel } from '@/features/delivery/lib/run-label'
 import {
@@ -17,6 +15,8 @@ import {
   AlertCircle,
   CheckCircleIcon,
 } from '@/components/ui/icons'
+import { SectionHeader } from '@/components/patterns/section'
+import { Card } from '@/design-system/data/card'
 
 export type ProjectRunsViewProps = {
   projectId: string
@@ -174,14 +174,14 @@ export function ProjectRunsView({
         aria-labelledby="active-runs-heading"
         className="flex flex-col gap-3"
       >
-        <ProjectsSectionHeader
+        <SectionHeader
           title="Active Runs"
           detail={`${data.active.length} in progress`}
         />
         {data.active.length === 0 ? (
-          <ProjectsCard className="text-fg-muted p-4 text-center text-xs">
+          <Card className="text-fg-muted p-4 text-center text-xs">
             No active runs right now.
-          </ProjectsCard>
+          </Card>
         ) : (
           <div className="flex flex-col gap-3">
             {data.active.map((run) => (
@@ -196,14 +196,14 @@ export function ProjectRunsView({
         aria-labelledby="completed-runs-heading"
         className="flex flex-col gap-3"
       >
-        <ProjectsSectionHeader
+        <SectionHeader
           title="Completed Runs"
           detail={`${data.completed.length} runs finished`}
         />
         {data.completed.length === 0 ? (
-          <ProjectsCard className="text-fg-muted p-4 text-center text-xs">
+          <Card className="text-fg-muted p-4 text-center text-xs">
             No completed runs.
-          </ProjectsCard>
+          </Card>
         ) : (
           <div className="flex flex-col gap-3">
             {data.completed.map((run) => (
@@ -261,7 +261,7 @@ function RunCard({ run }: { run: ProjectRunItem }) {
   ]
 
   return (
-    <ProjectsCard className="flex flex-col gap-3 p-4">
+    <Card className="flex flex-col gap-3 p-4">
       {/* Header */}
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="flex min-w-0 flex-col gap-1">
@@ -376,6 +376,6 @@ function RunCard({ run }: { run: ProjectRunItem }) {
       </div>
 
       <TracesToSection items={traceItems} compact />
-    </ProjectsCard>
+    </Card>
   )
 }

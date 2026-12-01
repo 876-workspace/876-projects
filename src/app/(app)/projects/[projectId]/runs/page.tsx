@@ -7,10 +7,10 @@ import {
 } from '@/lib/auth/require-projects-context'
 import { projects } from '@/lib/clients/projects'
 import { ProjectsPageHeader } from '@/design-system/layout/projects-page-header'
-import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
 import { ProjectBreadcrumb } from '../_components/project-breadcrumb.js'
 import { ProjectTabs } from '../_components/project-tabs.js'
 import { ProjectRunsView } from '@/features/projects/runs/project-runs-view'
+import { Callout } from '@/design-system/data/callout'
 
 export async function generateMetadata({
   params,
@@ -44,10 +44,9 @@ export default async function ProjectRunsPage({
   if (projectResult.error?.code === 'projects/project-not-found') notFound()
   if (projectResult.error || !projectResult.data) {
     return (
-      <ProjectsNotice
-        title="Project could not be loaded"
-        description={projectResult.error?.message ?? 'Please try again.'}
-      />
+      <Callout tone="negative" role="alert" label="Project could not be loaded">
+        {projectResult.error?.message ?? 'Please try again.'}
+      </Callout>
     )
   }
 
@@ -59,10 +58,9 @@ export default async function ProjectRunsPage({
 
   if (rollup.error || !rollup.data) {
     return (
-      <ProjectsNotice
-        title="Runs could not be loaded"
-        description={rollup.error?.message ?? 'Please try again.'}
-      />
+      <Callout tone="negative" role="alert" label="Runs could not be loaded">
+        {rollup.error?.message ?? 'Please try again.'}
+      </Callout>
     )
   }
 

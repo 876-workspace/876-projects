@@ -7,10 +7,10 @@ import type { ReactNode } from 'react'
 import { DetailHero } from '@/components/patterns/detail/detail-hero'
 import { IssueTitleEditor } from '@/features/projects/components/issue-title-editor'
 import { IconTile } from '@/design-system/primitives/icon-tile'
-import { ProjectsButton } from '@/design-system/primitives/projects-button'
 import { StatusChip, StatusDot } from '@/design-system/data/status-dot'
 import { issueStatusTone } from '@/design-system/data/status-tones'
 import { claimsSummary } from '@/features/fleet/issue-claim-label'
+import { buttonVariants } from '@/design-system/primitives/button'
 
 export type IssueHeaderProps = {
   issue: Issue
@@ -122,8 +122,7 @@ export function IssueHeader({
               href={`${issuesHref}/${encodeURIComponent(parentIssue.identifier)}`}
               className="text-fg-muted hidden max-w-[28ch] truncate hover:underline sm:inline"
             >
-              Parent{' '}
-              <span className="font-mono">{parentIssue.identifier}</span>
+              Parent <span className="font-mono">{parentIssue.identifier}</span>
             </Link>
           ) : null,
         ]}
@@ -132,30 +131,35 @@ export function IssueHeader({
             <div className="hidden shrink-0 items-center gap-1.5 sm:flex">
               {actions}
               {editHref ? (
-                <ProjectsButton variant="secondary" href={editHref}>
+                <Link
+                  href={editHref}
+                  className={buttonVariants({ variant: 'secondary' })}
+                >
                   <Pencil aria-hidden="true" />
                   Edit
-                </ProjectsButton>
+                </Link>
               ) : null}
             </div>
           ) : undefined
         }
       />
-      {(detailsTrigger || mobileActions) ? (
+      {detailsTrigger || mobileActions ? (
         <div className="flex flex-wrap items-center gap-1.5 min-[901px]:hidden">
           {mobileActions ? (
             <div className="flex min-w-0 flex-1 items-center gap-1.5 sm:hidden">
               {mobileActions}
               {editHref ? (
-                <ProjectsButton
-                  variant="secondary"
-                  size="icon"
+                <Link
                   href={editHref}
                   aria-label="Edit issue"
                   title="Edit issue"
+                  className={buttonVariants({
+                    variant: 'secondary',
+                    size: 'icon',
+                  })}
                 >
                   <Pencil aria-hidden="true" />
-                </ProjectsButton>
+                </Link>
               ) : null}
             </div>
           ) : null}

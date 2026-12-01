@@ -2,9 +2,9 @@ import { notFound } from 'next/navigation'
 
 import { loadMemberLabels } from '@/features/projects/member-labels'
 import { projects } from '@/lib/clients/projects'
-import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
 
 import { UpdatesTab } from './updates-tab.js'
+import { Callout } from '@/design-system/data/callout'
 
 /** Every published Update and, with projects.edit, the agent drafts. */
 export async function UpdatesTabData({
@@ -29,10 +29,9 @@ export async function UpdatesTabData({
   const error = updatesResult.error ?? draftsResult?.error
   if (error)
     return (
-      <ProjectsNotice
-        title="Updates could not be loaded"
-        description={error.message}
-      />
+      <Callout tone="negative" role="alert" label="Updates could not be loaded">
+        {error.message}
+      </Callout>
     )
   // eslint-disable-next-line react-hooks/purity -- request-time capture in Server Component
   const now = Math.floor(Date.now() / 1000)

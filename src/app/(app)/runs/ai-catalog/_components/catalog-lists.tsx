@@ -1,9 +1,9 @@
 import Link from 'next/link'
 
 import { projects } from '@/lib/clients/projects'
-import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
 import { LifecycleBadge } from '@/features/delivery/components/catalog-entries'
 import { CatalogObservationReview } from '@/features/delivery/components/catalog-observation-review'
+import { Callout } from '@/design-system/data/callout'
 
 const linkClass =
   'focus-visible:outline-info rounded-sm underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2'
@@ -15,10 +15,9 @@ export async function CatalogReviewData({ orgId, query, search }: ListProps) {
   })
   if (result.error)
     return (
-      <ProjectsNotice
-        title="Observations unavailable"
-        description={result.error.message}
-      />
+      <Callout tone="negative" role="alert" label="Observations unavailable">
+        {result.error.message}
+      </Callout>
     )
   return (
     <>
@@ -126,10 +125,9 @@ export async function CatalogModelsData({ orgId, query, search }: ListProps) {
   const result = await projects.delivery.catalog.models(orgId, query)
   if (result.error)
     return (
-      <ProjectsNotice
-        title="Models unavailable"
-        description={result.error.message}
-      />
+      <Callout tone="negative" role="alert" label="Models unavailable">
+        {result.error.message}
+      </Callout>
     )
   return (
     <>
@@ -161,10 +159,9 @@ export async function CatalogHarnessesData({
   const result = await projects.delivery.catalog.harnesses(orgId, query)
   if (result.error)
     return (
-      <ProjectsNotice
-        title="Harnesses unavailable"
-        description={result.error.message}
-      />
+      <Callout tone="negative" role="alert" label="Harnesses unavailable">
+        {result.error.message}
+      </Callout>
     )
   return (
     <>
@@ -196,10 +193,9 @@ export async function CatalogProvidersData({
   const result = await projects.delivery.catalog.providers(orgId, query)
   if (result.error)
     return (
-      <ProjectsNotice
-        title="Providers unavailable"
-        description={result.error.message}
-      />
+      <Callout tone="negative" role="alert" label="Providers unavailable">
+        {result.error.message}
+      </Callout>
     )
   return (
     <>
@@ -226,10 +222,9 @@ export async function CatalogRoutesData({ orgId, query, search }: ListProps) {
   const result = await projects.delivery.catalog.routes(orgId, query)
   if (result.error)
     return (
-      <ProjectsNotice
-        title="Routes unavailable"
-        description={result.error.message}
-      />
+      <Callout tone="negative" role="alert" label="Routes unavailable">
+        {result.error.message}
+      </Callout>
     )
   return (
     <>
@@ -261,10 +256,9 @@ export async function CatalogOrganizationsData({
   const result = await projects.delivery.catalog.organizations(orgId, query)
   if (result.error)
     return (
-      <ProjectsNotice
-        title="Organizations unavailable"
-        description={result.error.message}
-      />
+      <Callout tone="negative" role="alert" label="Organizations unavailable">
+        {result.error.message}
+      </Callout>
     )
   return (
     <>

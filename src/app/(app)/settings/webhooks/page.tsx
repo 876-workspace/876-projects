@@ -7,11 +7,11 @@ import {
 import { toUiWebhookEndpoint } from '@/lib/integration-mappers'
 import { integration } from '@/lib/clients/integration'
 import { ProjectsPageHeader } from '@/design-system/layout/projects-page-header'
-import { ProjectsButton } from '@/design-system/primitives/projects-button'
 import { ProjectsTableCard } from '@/design-system/data/projects-table-card'
-import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
 
 import { ProjectsWebhookEndpointList } from './_components/webhook-endpoint-list.js'
+import { buttonVariants } from '@/design-system/primitives/button'
+import { Callout } from '@/design-system/data/callout'
 
 export const metadata = { title: 'Webhooks' }
 
@@ -28,16 +28,19 @@ export default async function WebhooksPage() {
         title="Webhooks"
         description="Signed https endpoints that receive project events. Rotate a secret when it may have leaked — the new value is shown once."
         actions={
-          <ProjectsButton href="/settings/webhooks/new">
+          <Link href={'/settings/webhooks/new'} className={buttonVariants()}>
             New endpoint
-          </ProjectsButton>
+          </Link>
         }
       />
       {result.error ? (
-        <ProjectsNotice
-          title="Webhook endpoints could not be loaded"
-          description={result.error.message}
-        />
+        <Callout
+          tone="negative"
+          role="alert"
+          label="Webhook endpoints could not be loaded"
+        >
+          {result.error.message}
+        </Callout>
       ) : null}
       <div className="flex min-w-0 flex-col gap-4">
         <ProjectsTableCard

@@ -12,14 +12,14 @@ import {
   docsEntityDepthVocabulary,
   DOCS_KIND_LABELS,
 } from '@876/projects/docs-vocabulary'
-import { ProjectsButton } from '@/design-system/primitives/projects-button'
 import { StatusDot } from '@/design-system/data/status-dot'
-import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
-import { ProjectsSkeleton } from '@/design-system/surfaces/projects-skeleton'
 import {
   createDocumentationIssue,
   loadCoverageGaps,
 } from '../_lib/coverage-actions'
+import { Callout } from '@/design-system/data/callout'
+import { Skeleton } from '@/design-system/data/skeleton'
+import { Button } from '@/design-system/primitives/button'
 
 type Props = {
   projectId: string
@@ -146,8 +146,12 @@ export function EntityCoverage({
       ))}
       <ul>{areas.filter((area) => productFor(area) === null).map(row)}</ul>
       <div id="entity-coverage-gaps" aria-busy={pending} aria-live="polite">
-        {error ? <ProjectsNotice title={error} /> : null}
-        {pending ? <ProjectsSkeleton className="h-20" /> : null}
+        {error ? (
+          <Callout tone="negative" role="alert">
+            {error}
+          </Callout>
+        ) : null}
+        {pending ? <Skeleton className="h-20" /> : null}
         {gaps ? (
           <>
             <table className="text-small w-full text-left">
@@ -182,14 +186,14 @@ export function EntityCoverage({
               </tbody>
             </table>
             {gaps.hasMore && gaps.nextCursor && selected ? (
-              <ProjectsButton
+              <Button
                 variant="secondary"
                 disabled={pending}
                 onClick={() => select(selected, gaps.nextCursor!)}
               >
                 Page
                 <ChevronRightIcon aria-hidden="true" />
-              </ProjectsButton>
+              </Button>
             ) : null}
           </>
         ) : null}
@@ -235,7 +239,7 @@ function DocumentArea({
           {issue.identifier}
         </Link>
       ) : (
-        <ProjectsButton
+        <Button
           variant="secondary"
           disabled={pending}
           onClick={() =>
@@ -255,9 +259,13 @@ function DocumentArea({
           }
         >
           Document this area
-        </ProjectsButton>
+        </Button>
       )}
-      {error ? <ProjectsNotice title={error} /> : null}
+      {error ? (
+        <Callout tone="negative" role="alert">
+          {error}
+        </Callout>
+      ) : null}
     </>
   )
 }

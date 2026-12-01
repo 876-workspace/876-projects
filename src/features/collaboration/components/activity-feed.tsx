@@ -2,9 +2,12 @@ import Link from 'next/link'
 import type { UiActivityItem } from '@/types/collaboration'
 import type { ActivityAgentIdentity } from '@/features/projects/activity-agent'
 import { ActivityAgentMark } from '@/features/projects/components/activity-agent-mark'
-
-import { ProjectsCard } from '@/design-system/primitives/projects-card'
-import { ProjectsSectionHeading } from '@/design-system/primitives/projects-section-heading'
+import {
+  Card,
+  CardContent,
+  CardHeader,
+  CardTitle,
+} from '@/design-system/data/card'
 
 function subjectHref(
   hrefBases: Record<UiActivityItem['subjectType'], string>,
@@ -53,40 +56,46 @@ export function ActivityFeed({
       ) : (
         Array.from(days, ([day, entries]) => (
           <section key={day} aria-label={day}>
-            <ProjectsCard>
-              <ProjectsSectionHeading title={day} />
-              <ul className="border-line border-l">
-                {entries.map((item) => (
-                  <li
-                    key={item.id}
-                    className="text-small relative pb-4 pl-5 last:pb-0"
-                  >
-                    <span className="bg-fg-muted absolute top-1.5 -left-[3px] size-1.5 rounded-full" />
-                    <div className="text-fg-muted text-caption">
-                      {item.kind}
-                    </div>
-                    <Link
-                      href={subjectHref(hrefBases, item)}
-                      className={`${linkClass} text-fg font-medium`}
+            <Card>
+              <CardHeader>
+                <CardTitle role="heading" aria-level={2}>
+                  {day}
+                </CardTitle>
+              </CardHeader>
+              <CardContent>
+                <ul className="border-line border-l">
+                  {entries.map((item) => (
+                    <li
+                      key={item.id}
+                      className="text-small relative pb-4 pl-5 last:pb-0"
                     >
-                      {item.subjectLabel}
-                    </Link>
-                    <p className="text-fg mt-0.5">{item.summary}</p>
-                    {item.actorLabel !== null ? (
-                      <p className="text-fg-muted text-caption mt-0.5 flex items-center gap-1.5">
-                        {agentActors[item.id] ? (
-                          <ActivityAgentMark
-                            iconKey={agentActors[item.id]!.iconKey}
-                            name={agentActors[item.id]!.iconName}
-                          />
-                        ) : null}
-                        <span>{item.actorLabel}</span>
-                      </p>
-                    ) : null}
-                  </li>
-                ))}
-              </ul>
-            </ProjectsCard>
+                      <span className="bg-fg-muted absolute top-1.5 -left-[3px] size-1.5 rounded-full" />
+                      <div className="text-fg-muted text-caption">
+                        {item.kind}
+                      </div>
+                      <Link
+                        href={subjectHref(hrefBases, item)}
+                        className={`${linkClass} text-fg font-medium`}
+                      >
+                        {item.subjectLabel}
+                      </Link>
+                      <p className="text-fg mt-0.5">{item.summary}</p>
+                      {item.actorLabel !== null ? (
+                        <p className="text-fg-muted text-caption mt-0.5 flex items-center gap-1.5">
+                          {agentActors[item.id] ? (
+                            <ActivityAgentMark
+                              iconKey={agentActors[item.id]!.iconKey}
+                              name={agentActors[item.id]!.iconName}
+                            />
+                          ) : null}
+                          <span>{item.actorLabel}</span>
+                        </p>
+                      ) : null}
+                    </li>
+                  ))}
+                </ul>
+              </CardContent>
+            </Card>
           </section>
         ))
       )}

@@ -1,16 +1,18 @@
 import type * as React from 'react'
 
-import { cn } from '../../lib/utils.js'
+import { cn } from '@/lib/utils'
 
 type DeltaDirection = 'up' | 'down'
+/** Sentiment. */
 type DeltaTone = 'good' | 'bad' | 'neutral'
 
 const TONE = { good: 'positive', bad: 'negative', neutral: 'neutral' } as const
 
 /**
  * A tinted pill with a triangle and a value, such as `▼ 1.2 pts` or `▲ 6.2%`.
- * Direction is not sentiment, so the tone defaults from the direction (up
- * green, down pink) and a caller overrides it when the two differ.
+ * Direction is not sentiment (a cost going up is bad), so the tone defaults
+ * from the direction (up green, down pink) and a caller overrides it when the
+ * two differ.
  */
 function DeltaPill({
   direction,
@@ -27,6 +29,7 @@ function DeltaPill({
   return (
     <span
       data-slot="delta-pill"
+      data-console-ds=""
       data-direction={direction}
       data-tone={resolvedTone}
       className={cn(

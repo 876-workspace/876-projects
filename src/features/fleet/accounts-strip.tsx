@@ -1,5 +1,4 @@
 import type { FleetStatus } from '@876/projects/contracts'
-import { ProjectsCard } from '@/design-system/primitives/projects-card'
 import { FleetBadge, type FleetTone } from './fleet-badge'
 import {
   accountIsStale,
@@ -7,6 +6,7 @@ import {
   nextAvailableByFamily,
   type BucketState,
 } from './fleet-model'
+import { Card, CardContent } from '@/design-system/data/card'
 
 const STATE_LABEL: Record<BucketState, string> = {
   available: 'Available',
@@ -57,60 +57,64 @@ export function AccountsStrip({
           )
           return (
             <li key={account.accountRef} className="min-w-0">
-              <ProjectsCard>
-                <article
-                  aria-label={`Account ${account.label}`}
-                  className="min-w-0 space-y-2"
-                >
-                  <header className="flex min-w-0 flex-wrap items-center gap-2">
-                    <h3 className="text-fg min-w-0 truncate text-sm font-semibold">
-                      {account.label}
-                    </h3>
-                    <span className="text-fg-muted text-xs">
-                      {account.providerKey}
-                    </span>
-                    {account.status === 'exhausted' ? (
-                      <FleetBadge tone="bad">Out of quota</FleetBadge>
-                    ) : null}
-                    {stale ? (
-                      <FleetBadge
-                        tone="warn"
-                        title="No recent reading for this account."
-                      >
-                        Stale
-                      </FleetBadge>
-                    ) : null}
-                  </header>
-                  {buckets.length === 0 ? (
-                    <p className="text-fg-muted text-xs">No quota readings.</p>
-                  ) : (
-                    <ul className="divide-line divide-y">
-                      {buckets.map((bucket) => (
-                        <li
-                          key={bucket.key}
-                          data-testid="bucket"
-                          className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5 py-2"
+              <Card>
+                <CardContent>
+                  <article
+                    aria-label={`Account ${account.label}`}
+                    className="min-w-0 space-y-2"
+                  >
+                    <header className="flex min-w-0 flex-wrap items-center gap-2">
+                      <h3 className="text-fg min-w-0 truncate text-sm font-semibold">
+                        {account.label}
+                      </h3>
+                      <span className="text-fg-muted text-xs">
+                        {account.providerKey}
+                      </span>
+                      {account.status === 'exhausted' ? (
+                        <FleetBadge tone="bad">Out of quota</FleetBadge>
+                      ) : null}
+                      {stale ? (
+                        <FleetBadge
+                          tone="warn"
+                          title="No recent reading for this account."
                         >
-                          <span className="text-fg min-w-0 flex-1 truncate text-xs">
-                            {bucket.bucket}
-                          </span>
-                          <FleetBadge tone={STATE_TONE[bucket.state]}>
-                            {STATE_LABEL[bucket.state]}
-                          </FleetBadge>
-                          <p className="text-fg-muted w-full text-xs">
-                            {bucket.window} · {bucket.usage}
-                            {bucket.resetCountdown
-                              ? ` · resets in ${bucket.resetCountdown}`
-                              : ''}
-                            {` · ${bucket.provenance}`}
-                            {bucket.stale ? ' · stale' : ''}
-                          </p>
-                        </li>
-                      ))}
-                    </ul>
-                  )}
-                </article>
-              </ProjectsCard>
+                          Stale
+                        </FleetBadge>
+                      ) : null}
+                    </header>
+                    {buckets.length === 0 ? (
+                      <p className="text-fg-muted text-xs">
+                        No quota readings.
+                      </p>
+                    ) : (
+                      <ul className="divide-line divide-y">
+                        {buckets.map((bucket) => (
+                          <li
+                            key={bucket.key}
+                            data-testid="bucket"
+                            className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5 py-2"
+                          >
+                            <span className="text-fg min-w-0 flex-1 truncate text-xs">
+                              {bucket.bucket}
+                            </span>
+                            <FleetBadge tone={STATE_TONE[bucket.state]}>
+                              {STATE_LABEL[bucket.state]}
+                            </FleetBadge>
+                            <p className="text-fg-muted w-full text-xs">
+                              {bucket.window} · {bucket.usage}
+                              {bucket.resetCountdown
+                                ? ` · resets in ${bucket.resetCountdown}`
+                                : ''}
+                              {` · ${bucket.provenance}`}
+                              {bucket.stale ? ' · stale' : ''}
+                            </p>
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+                  </article>
+                </CardContent>
+              </Card>
             </li>
           )
         })}

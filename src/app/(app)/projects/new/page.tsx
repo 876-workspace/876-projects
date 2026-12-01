@@ -8,8 +8,8 @@ import {
 } from '@/lib/auth/require-projects-context'
 import { projects } from '@/lib/clients/projects'
 import { ProjectsPageHeader } from '@/design-system/layout/projects-page-header'
-import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
 import { resolveTeamActorMembershipId } from '@/lib/teams/actor'
+import { Callout } from '@/design-system/data/callout'
 
 export const metadata: Metadata = { title: 'New project' }
 
@@ -41,10 +41,13 @@ export default async function NewProjectPage() {
       </p>
       <ProjectsPageHeader title="New project" />
       {loadError ? (
-        <ProjectsNotice
-          title="Some project form data could not be loaded"
-          description={loadError.message}
-        />
+        <Callout
+          tone="negative"
+          role="alert"
+          label="Some project form data could not be loaded"
+        >
+          {loadError.message}
+        </Callout>
       ) : null}
       <NewProjectForm
         layout={layoutResult.data ?? null}

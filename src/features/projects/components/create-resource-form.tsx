@@ -1,15 +1,15 @@
 'use client'
 
 import type { ClientAppError } from '@876/projects/shared/core/client/index'
-import { ProjectsFormRow } from '@/design-system/forms/projects-form-row'
-import { ProjectsButton } from '@/design-system/primitives/projects-button'
-import { ProjectsInput } from '@/design-system/primitives/projects-input'
-import { ProjectsTextarea } from '@/design-system/primitives/projects-textarea'
-import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
 import { useRouter } from 'next/navigation'
 import { useState, type FormEvent } from 'react'
 
 import type { ClientResult } from '@/types/client'
+import { Callout } from '@/design-system/data/callout'
+import { FormRow } from '@/design-system/forms/form-row'
+import { Input } from '@/design-system/forms/input'
+import { Textarea } from '@/design-system/forms/textarea'
+import { Button } from '@/design-system/primitives/button'
 
 type CreatedResource = { id: string }
 type TeamOption = { id: string; name: string; key: string }
@@ -78,11 +78,13 @@ export function CreateResourceForm({
   return (
     <form onSubmit={onSubmit} className="flex max-w-2xl flex-col gap-4">
       {error ? (
-        <ProjectsNotice title="Not created" description={error.message} />
+        <Callout tone="negative" role="alert" label="Not created">
+          {error.message}
+        </Callout>
       ) : null}
 
-      <ProjectsFormRow label={nameLabel} htmlFor="name" required hint={hint}>
-        <ProjectsInput
+      <FormRow label={nameLabel} htmlFor="name" required hint={hint}>
+        <Input
           id="name"
           name="name"
           value={name}
@@ -90,17 +92,17 @@ export function CreateResourceForm({
           placeholder={namePlaceholder}
           autoFocus
         />
-      </ProjectsFormRow>
+      </FormRow>
 
       {leadTeams.length > 0 ? (
-        <ProjectsFormRow label="Lead Team" htmlFor="leadTeamId" required>
+        <FormRow label="Lead Team" htmlFor="leadTeamId" required>
           <select
             id="leadTeamId"
             name="leadTeamId"
             required
             value={leadTeamId}
             onChange={(event) => setLeadTeamId(event.target.value)}
-            className="border-line bg-raised text-fg rounded-control min-h-9 w-full border px-3 text-small"
+            className="border-line bg-raised text-fg rounded-control text-small min-h-9 w-full border px-3"
           >
             <option value="">Choose a lead Team</option>
             {leadTeams.map((team) => (
@@ -109,30 +111,26 @@ export function CreateResourceForm({
               </option>
             ))}
           </select>
-        </ProjectsFormRow>
+        </FormRow>
       ) : null}
 
-      <ProjectsFormRow label="Description" htmlFor="description">
-        <ProjectsTextarea
+      <FormRow label="Description" htmlFor="description">
+        <Textarea
           id="description"
           name="description"
           value={description}
           onChange={(event) => setDescription(event.target.value)}
           rows={4}
         />
-      </ProjectsFormRow>
+      </FormRow>
 
       <div className="flex justify-end gap-2">
-        <ProjectsButton
-          type="button"
-          variant="secondary"
-          onClick={() => router.back()}
-        >
+        <Button type="button" variant="secondary" onClick={() => router.back()}>
           Cancel
-        </ProjectsButton>
-        <ProjectsButton type="submit" disabled={!name.trim() || pending}>
+        </Button>
+        <Button type="submit" disabled={!name.trim() || pending}>
           {pending ? 'Creating…' : 'Create'}
-        </ProjectsButton>
+        </Button>
       </div>
     </form>
   )

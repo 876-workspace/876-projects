@@ -5,10 +5,14 @@ import { useRouter } from 'next/navigation'
 import { useState } from 'react'
 
 import { cyclesClient } from '@/lib/client/cycles'
-import { ProjectsButton } from '@/design-system/primitives/projects-button'
-import { ProjectsCard } from '@/design-system/primitives/projects-card'
-import { ProjectsSectionHeading } from '@/design-system/primitives/projects-section-heading'
-import { ProjectsNativeSelect } from '@/design-system/primitives/projects-native-select'
+import {
+  Card,
+  CardContent,
+  CardHeader,
+  CardTitle,
+} from '@/design-system/data/card'
+import { NativeSelect } from '@/design-system/forms/native-select'
+import { Button } from '@/design-system/primitives/button'
 
 export function CycleIssuePicker({
   cycleId,
@@ -38,27 +42,33 @@ export function CycleIssuePicker({
 
   return (
     <section aria-label="Add work items">
-      <ProjectsCard>
-        <ProjectsSectionHeading title="Add work items" />
-        <div className="flex flex-wrap gap-2">
-          <ProjectsNativeSelect
-            aria-label="Unassigned work items"
-            value={selected}
-            onChange={(event) => setSelected(event.target.value)}
-            className="max-w-md flex-1"
-          >
-            <option value="">Select a work item</option>
-            {unassignedIssues.map((issue) => (
-              <option key={issue.id} value={issue.id}>
-                {issue.identifier} · {issue.title}
-              </option>
-            ))}
-          </ProjectsNativeSelect>
-          <ProjectsButton onClick={addSelected} disabled={!selected || pending}>
-            Add
-          </ProjectsButton>
-        </div>
-      </ProjectsCard>
+      <Card>
+        <CardHeader>
+          <CardTitle role="heading" aria-level={2}>
+            Add work items
+          </CardTitle>
+        </CardHeader>
+        <CardContent>
+          <div className="flex flex-wrap gap-2">
+            <NativeSelect
+              aria-label="Unassigned work items"
+              value={selected}
+              onChange={(event) => setSelected(event.target.value)}
+              className="max-w-md flex-1"
+            >
+              <option value="">Select a work item</option>
+              {unassignedIssues.map((issue) => (
+                <option key={issue.id} value={issue.id}>
+                  {issue.identifier} · {issue.title}
+                </option>
+              ))}
+            </NativeSelect>
+            <Button onClick={addSelected} disabled={!selected || pending}>
+              Add
+            </Button>
+          </div>
+        </CardContent>
+      </Card>
     </section>
   )
 }

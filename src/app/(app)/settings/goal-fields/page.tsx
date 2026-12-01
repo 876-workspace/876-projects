@@ -5,7 +5,7 @@ import {
 } from '@/lib/auth/require-projects-context'
 import { projects } from '@/lib/clients/projects'
 import { ProjectsPageHeader } from '@/design-system/layout/projects-page-header'
-import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
+import { Callout } from '@/design-system/data/callout'
 
 export const metadata = { title: 'Goal fields' }
 
@@ -24,10 +24,13 @@ export default async function GoalFieldsPage() {
         description="Custom fields that appear on goals."
       />
       {fields.error ? (
-        <ProjectsNotice
-          title="Goal fields could not be loaded"
-          description={fields.error.message}
-        />
+        <Callout
+          tone="negative"
+          role="alert"
+          label="Goal fields could not be loaded"
+        >
+          {fields.error.message}
+        </Callout>
       ) : null}
       <GoalCustomFieldSettings fields={fields.data?.data ?? []} />
     </div>

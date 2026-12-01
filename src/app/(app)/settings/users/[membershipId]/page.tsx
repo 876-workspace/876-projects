@@ -3,13 +3,13 @@ import { notFound } from 'next/navigation'
 import { resolveCrmAccessViewer } from '@/lib/auth/app-access'
 import { requireProjectsContext } from '@/lib/auth/require-projects-context'
 import { getWorkspace } from '@/lib/clients/workspace'
-import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
 import { projects } from '@/lib/clients/projects'
 import { resolveTeamActorMembershipId } from '@/lib/teams/actor'
 
 import { buildAccessEntries } from '@/components/access/entries'
 import { loadMember, loadMemberAppMemberships, loadUsers } from '../_data.js'
 import { MemberOverview } from './_components/member-overview.js'
+import { Callout } from '@/design-system/data/callout'
 
 export default async function MemberOverviewPage({
   params,
@@ -35,10 +35,9 @@ export default async function MemberOverviewPage({
   ])
   if (memberResult.error)
     return (
-      <ProjectsNotice
-        title="User could not be loaded"
-        description={memberResult.error.message}
-      />
+      <Callout tone="negative" role="alert" label="User could not be loaded">
+        {memberResult.error.message}
+      </Callout>
     )
   if (!memberResult.member) notFound()
 

@@ -3,9 +3,9 @@ import { Geist_Mono, Inter } from 'next/font/google'
 import type { ReactNode } from 'react'
 
 import { ServiceWorkerRegistration } from '@/components/ui/components/service-worker-registration'
-import { Toaster } from '@/components/ui/components/sonner'
 import { ThemeProvider } from '@/components/ui/components/theme'
 import { ThemeScript } from '@/components/ui/components/theme-script'
+import { Toaster } from '@/design-system/overlays/sonner'
 import './globals.css'
 
 const PROJECTS_URL =

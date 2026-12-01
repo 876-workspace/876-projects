@@ -331,4 +331,36 @@
       animation: none;
     }
   }
+
+  /* Status pill for `status-dot.tsx`, kept until Phase 3 replaces it. */
+  .projects-status-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    max-width: 100%;
+    height: var(--console-control-xs);
+    padding-inline: 10px;
+    border-radius: var(--console-radius-pill);
+    background: var(--tone-soft, var(--console-slate-soft));
+    box-shadow: inset 0 0 0 1px var(--tone-line, var(--console-slate-line));
+    color: var(--tone-fg, var(--console-slate-fg));
+    font-size: var(--console-text-caption);
+    font-weight: 500;
+    white-space: nowrap;
+  }
+
+  .projects-status-pill[data-variant='outline'] {
+    background: transparent;
+    box-shadow: inset 0 0 0 1px var(--console-border-strong);
+    color: var(--console-fg);
+  }
+
+  .projects-status-pill[data-variant='dot'] {
+    height: auto;
+    padding-inline: 0;
+    background: none;
+    box-shadow: none;
+    color: var(--console-fg-muted);
+    font-weight: 400;
+  }
 }

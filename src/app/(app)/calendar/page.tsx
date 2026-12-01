@@ -23,8 +23,8 @@ import {
 } from '@/lib/auth/require-projects-context'
 import { CALENDAR_VIEWS } from '@/types/calendar'
 import { ProjectsPageHeader } from '@/design-system/layout/projects-page-header'
-import { ProjectsButton } from '@/design-system/primitives/projects-button'
-import { ProjectsSegmentedControl } from '@/design-system/primitives/projects-segmented-control'
+import { buttonVariants } from '@/design-system/primitives/button'
+import { SegmentedLinks } from '@/components/patterns/segmented-links'
 
 export const metadata: Metadata = { title: 'Calendar' }
 
@@ -57,15 +57,15 @@ export default async function CalendarPage({ searchParams }: Props) {
       <ProjectsPageHeader
         title="Calendar"
         actions={
-          <ProjectsButton href="/calendar/events/new">Add event</ProjectsButton>
+          <Link href={'/calendar/events/new'} className={buttonVariants()}>
+            Add event
+          </Link>
         }
       />
 
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-1.5">
-          <ProjectsButton
-            variant="secondary"
-            size="icon"
+          <Link
             href={calendarNavHref({
               view,
               anchor: window.anchor,
@@ -73,12 +73,11 @@ export default async function CalendarPage({ searchParams }: Props) {
               direction: 'previous',
             })}
             aria-label="Previous period"
+            className={buttonVariants({ variant: 'secondary', size: 'icon' })}
           >
             <span aria-hidden="true">‹</span>
-          </ProjectsButton>
-          <ProjectsButton
-            variant="secondary"
-            size="icon"
+          </Link>
+          <Link
             href={calendarNavHref({
               view,
               anchor: window.anchor,
@@ -86,26 +85,27 @@ export default async function CalendarPage({ searchParams }: Props) {
               direction: 'next',
             })}
             aria-label="Next period"
+            className={buttonVariants({ variant: 'secondary', size: 'icon' })}
           >
             <span aria-hidden="true">›</span>
-          </ProjectsButton>
-          <ProjectsButton
-            variant="secondary"
+          </Link>
+          <Link
             href={calendarNavHref({
               view,
               anchor: window.anchor,
               project,
               direction: 'today',
             })}
+            className={buttonVariants({ variant: 'secondary' })}
           >
             Today
-          </ProjectsButton>
+          </Link>
           <h2 className="text-fg text-heading ml-2 font-medium tracking-tight">
             {calendarWindowLabel(view, window)}
           </h2>
         </div>
 
-        <ProjectsSegmentedControl
+        <SegmentedLinks
           ariaLabel="View"
           value={view}
           options={CALENDAR_VIEWS.map((option) => ({

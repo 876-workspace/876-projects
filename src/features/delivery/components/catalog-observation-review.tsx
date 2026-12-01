@@ -3,8 +3,8 @@
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { deliveryClient } from '@/lib/client/delivery'
-import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
 import { AI_MODEL_KEY_MAX } from '@876/projects/ai-runtime'
+import { Callout } from '@/design-system/data/callout'
 
 export function CatalogObservationReview({
   observationId,
@@ -62,7 +62,9 @@ export function CatalogObservationReview({
         </button>
       </div>
       {error ? (
-        <ProjectsNotice title="Review could not be saved" description={error} />
+        <Callout tone="negative" role="alert" label="Review could not be saved">
+          {error}
+        </Callout>
       ) : null}
     </div>
   )

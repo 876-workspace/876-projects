@@ -7,7 +7,11 @@ import {
   resolveActivityAgentIcon,
   type ActivityAgentIdentity,
 } from '@/features/projects/activity-agent'
-import { buildIssueTimeline, issueEventActor, issueEventGroupText } from '@/features/projects/issue-timeline'
+import {
+  buildIssueTimeline,
+  issueEventActor,
+  issueEventGroupText,
+} from '@/features/projects/issue-timeline'
 import { ActivityAgentMark } from './activity-agent-mark.js'
 import { validateRichDoc, type RichDoc } from '@876/projects/richdoc'
 import { formatDateTime } from '@/features/projects/format-date'
@@ -25,34 +29,31 @@ import type {
   PickedReference,
   RichDocEditorMember,
 } from '@/features/richdoc/editor'
-import { DropdownMenu, DropdownMenuTrigger } from '@/components/ui/components/dropdown-menu'
 import { MoreHorizontalIcon, Pencil, Trash } from '@/components/ui/icons'
 import { Markdown } from '@/components/ui/components/markdown'
 import { MarkdownEditor } from '@/components/ui/components/markdown-editor'
 import { useState } from 'react'
 
 import { ReactionBar } from '@/features/collaboration/components/reaction-bar'
-
+import { Section, SectionHeader } from '@/components/patterns/section'
+import { Card, CardContent } from '@/design-system/data/card'
+import { Button } from '@/design-system/primitives/button'
+import { Callout } from '@/design-system/data/callout'
 import {
-  ProjectsDialog,
-  ProjectsDialogClose,
-  ProjectsDialogContent,
-  ProjectsDialogDescription,
-  ProjectsDialogFooter,
-  ProjectsDialogHeader,
-  ProjectsDialogTitle,
-} from '@/design-system/overlays/projects-dialog'
-import { ProjectsButton } from '@/design-system/primitives/projects-button'
-import { ProjectsCard } from '@/design-system/primitives/projects-card'
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from '@/design-system/overlays/dropdown-menu'
 import {
-  ProjectsMenuContent,
-  ProjectsMenuItem,
-} from '@/design-system/primitives/projects-menu'
-import {
-  ProjectsSection,
-  ProjectsSectionHeader,
-} from '@/design-system/primitives/projects-section-header'
-import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
+  Dialog,
+  DialogClose,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@/design-system/overlays/dialog'
 
 type CommentResult = {
   data: Comment | null
@@ -188,167 +189,172 @@ export function IssueComments({
   }
 
   return (
-    <ProjectsSection aria-label={events.length ? 'Timeline' : 'Comments'}>
-      <ProjectsSectionHeader title={events.length ? 'Timeline' : 'Comments'} />
-      <ProjectsCard className="space-y-4">
-        {items.length === 0 && events.length === 0 ? (
-          <p className="text-fg-muted text-small">
-            No comments yet. Start the discussion below.
-          </p>
-        ) : (
-          <div>
-            {(() => {
-              const mergedAgentLabels = {
-                ...activityAgentLabels(agentActors),
-                ...agentLabels,
-              }
-              return buildIssueTimeline(events, items).map((entry) => {
-                if (entry.kind === 'event') {
-                  const first = entry.events[0]
-                  const actorText = issueEventActor(
-                    first,
-                    userLabels,
-                    mergedAgentLabels
-                  )
-                  const executionId = issueEventExecutionId(first)
-                  const agentMark =
-                    first.actorType === 'agent'
-                      ? resolveActivityAgentIcon({
-                          actor: executionId ? agentActors[executionId] : null,
-                          label:
-                            (executionId
-                              ? mergedAgentLabels[executionId]
-                              : null) ?? actorText,
-                          metadata: first.metadata,
-                        })
-                      : null
-                  return (
-                    <article
-                      key={`event-${first.id}`}
-                      className="border-line border-b py-4 first:pt-0 last:border-b-0"
-                    >
-                      <div className="flex items-baseline justify-between gap-3">
-                        <p className="text-fg text-small">
-                          <span className="inline-flex items-center gap-1.5 font-medium">
-                            {agentMark ? (
-                              <ActivityAgentMark
-                                iconKey={agentMark.iconKey}
-                                name={agentMark.iconName}
-                              />
-                            ) : null}
-                            {actorText}
-                          </span>{' '}
-                          {issueEventGroupText(entry.events)}
-                        </p>
-                        <time
-                          className="text-fg-muted text-caption shrink-0"
-                          dateTime={new Date(entry.createdAt * 1000).toISOString()}
-                        >
-                          {formatDateTime(entry.createdAt)}
-                        </time>
-                      </div>
-                    </article>
-                  )
-                }
-                return (
-                  <CommentItem
-                    key={entry.comment.id}
-                    comment={entry.comment}
-                    canModify={
-                      currentUserId != null &&
-                      entry.comment.authorUserId === currentUserId
-                    }
-                    authorLabel={
-                      entry.comment.authorUserId
-                        ? (userLabels[entry.comment.authorUserId] ??
-                          'Unknown member')
-                        : 'Unknown member'
-                    }
-                    members={members}
-                    userLabels={userLabels}
-                    currentUserId={currentUserId}
-                    onUpdateComment={onUpdateComment}
-                    onDeleteComment={onDeleteComment}
-                    onUpdated={replaceComment}
-                    onDeleted={removeComment}
-                    onPickReference={onPickReference}
-                    resolveReference={resolveReference}
-                  />
-                )
-              })
-            })()}
-          </div>
-        )}
-        <section
-          aria-label="Add a comment"
-          className="border-line border-t pt-5"
-        >
-          <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-            <h3 className="text-fg text-small font-medium">Add a comment</h3>
-            <div className="flex items-center gap-2">
-              <span className="text-fg-muted text-caption">
-                {richMode ? 'Rich text' : 'Markdown supported'}
-              </span>
-              <ProjectsButton
-                type="button"
-                variant="ghost"
-                size="sm"
-                disabled={pending}
-                onClick={() => {
-                  if (richMode && fieldValue.contentFormat === 'markdown')
-                    setBody(fieldValue.body)
-                  setRichMode((mode) => !mode)
-                }}
-              >
-                {richMode ? 'Use Markdown' : 'Use rich editor'}
-              </ProjectsButton>
-            </div>
-          </div>
-          {richMode ? (
-            <RichDocField
-              key={formKey}
-              id="comment-body-rich"
-              label="Comment"
-              profile="comment"
-              initialFormat="markdown"
-              markdown={body}
-              members={members}
-              disabled={pending}
-              rows={6}
-              onPickReference={onPickReference}
-              onChange={setFieldValue}
-            />
+    <Section aria-label={events.length ? 'Timeline' : 'Comments'}>
+      <SectionHeader title={events.length ? 'Timeline' : 'Comments'} />
+      <Card>
+        <CardContent className="space-y-4">
+          {items.length === 0 && events.length === 0 ? (
+            <p className="text-fg-muted text-small">
+              No comments yet. Start the discussion below.
+            </p>
           ) : (
-            <MarkdownEditor
-              value={body}
-              onValueChange={setBody}
-              placeholder="Add a comment in Markdown…"
-              disabled={pending}
-              minRows={4}
-              id="comment-body"
-              name="body"
-            />
-          )}
-          {error ? (
-            <div className="mt-3">
-              <ProjectsNotice
-                title="Comment not added"
-                description={error.message}
-              />
+            <div>
+              {(() => {
+                const mergedAgentLabels = {
+                  ...activityAgentLabels(agentActors),
+                  ...agentLabels,
+                }
+                return buildIssueTimeline(events, items).map((entry) => {
+                  if (entry.kind === 'event') {
+                    const first = entry.events[0]
+                    const actorText = issueEventActor(
+                      first,
+                      userLabels,
+                      mergedAgentLabels
+                    )
+                    const executionId = issueEventExecutionId(first)
+                    const agentMark =
+                      first.actorType === 'agent'
+                        ? resolveActivityAgentIcon({
+                            actor: executionId
+                              ? agentActors[executionId]
+                              : null,
+                            label:
+                              (executionId
+                                ? mergedAgentLabels[executionId]
+                                : null) ?? actorText,
+                            metadata: first.metadata,
+                          })
+                        : null
+                    return (
+                      <article
+                        key={`event-${first.id}`}
+                        className="border-line border-b py-4 first:pt-0 last:border-b-0"
+                      >
+                        <div className="flex items-baseline justify-between gap-3">
+                          <p className="text-fg text-small">
+                            <span className="inline-flex items-center gap-1.5 font-medium">
+                              {agentMark ? (
+                                <ActivityAgentMark
+                                  iconKey={agentMark.iconKey}
+                                  name={agentMark.iconName}
+                                />
+                              ) : null}
+                              {actorText}
+                            </span>{' '}
+                            {issueEventGroupText(entry.events)}
+                          </p>
+                          <time
+                            className="text-fg-muted text-caption shrink-0"
+                            dateTime={new Date(
+                              entry.createdAt * 1000
+                            ).toISOString()}
+                          >
+                            {formatDateTime(entry.createdAt)}
+                          </time>
+                        </div>
+                      </article>
+                    )
+                  }
+                  return (
+                    <CommentItem
+                      key={entry.comment.id}
+                      comment={entry.comment}
+                      canModify={
+                        currentUserId != null &&
+                        entry.comment.authorUserId === currentUserId
+                      }
+                      authorLabel={
+                        entry.comment.authorUserId
+                          ? (userLabels[entry.comment.authorUserId] ??
+                            'Unknown member')
+                          : 'Unknown member'
+                      }
+                      members={members}
+                      userLabels={userLabels}
+                      currentUserId={currentUserId}
+                      onUpdateComment={onUpdateComment}
+                      onDeleteComment={onDeleteComment}
+                      onUpdated={replaceComment}
+                      onDeleted={removeComment}
+                      onPickReference={onPickReference}
+                      resolveReference={resolveReference}
+                    />
+                  )
+                })
+              })()}
             </div>
-          ) : null}
-          <div className="mt-3 flex justify-end">
-            <ProjectsButton
-              type="button"
-              onClick={() => void submit()}
-              disabled={!canSubmit || pending}
-            >
-              {pending ? 'Adding comment…' : 'Add comment'}
-            </ProjectsButton>
-          </div>
-        </section>
-      </ProjectsCard>
-    </ProjectsSection>
+          )}
+          <section
+            aria-label="Add a comment"
+            className="border-line border-t pt-5"
+          >
+            <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+              <h3 className="text-fg text-small font-medium">Add a comment</h3>
+              <div className="flex items-center gap-2">
+                <span className="text-fg-muted text-caption">
+                  {richMode ? 'Rich text' : 'Markdown supported'}
+                </span>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  disabled={pending}
+                  onClick={() => {
+                    if (richMode && fieldValue.contentFormat === 'markdown')
+                      setBody(fieldValue.body)
+                    setRichMode((mode) => !mode)
+                  }}
+                >
+                  {richMode ? 'Use Markdown' : 'Use rich editor'}
+                </Button>
+              </div>
+            </div>
+            {richMode ? (
+              <RichDocField
+                key={formKey}
+                id="comment-body-rich"
+                label="Comment"
+                profile="comment"
+                initialFormat="markdown"
+                markdown={body}
+                members={members}
+                disabled={pending}
+                rows={6}
+                onPickReference={onPickReference}
+                onChange={setFieldValue}
+              />
+            ) : (
+              <MarkdownEditor
+                value={body}
+                onValueChange={setBody}
+                placeholder="Add a comment in Markdown…"
+                disabled={pending}
+                minRows={4}
+                id="comment-body"
+                name="body"
+              />
+            )}
+            {error ? (
+              <div className="mt-3">
+                <Callout tone="negative" role="alert" label="Comment not added">
+                  {error.message}
+                </Callout>
+              </div>
+            ) : null}
+            <div className="mt-3 flex justify-end">
+              <Button
+                type="button"
+                onClick={() => void submit()}
+                disabled={!canSubmit || pending}
+              >
+                {pending ? 'Adding comment…' : 'Add comment'}
+              </Button>
+            </div>
+          </section>
+        </CardContent>
+      </Card>
+    </Section>
   )
 }
 
@@ -476,15 +482,15 @@ function CommentItem({
               >
                 <MoreHorizontalIcon aria-hidden="true" className="size-4" />
               </DropdownMenuTrigger>
-              <ProjectsMenuContent align="end" className="w-36">
+              <DropdownMenuContent align="end" className="w-36">
                 {canEdit ? (
-                  <ProjectsMenuItem onClick={beginEdit}>
+                  <DropdownMenuItem onClick={beginEdit}>
                     <Pencil aria-hidden="true" />
                     Edit
-                  </ProjectsMenuItem>
+                  </DropdownMenuItem>
                 ) : null}
                 {canDelete ? (
-                  <ProjectsMenuItem
+                  <DropdownMenuItem
                     onClick={() => {
                       setDeleteError(null)
                       setConfirmingDelete(true)
@@ -493,51 +499,52 @@ function CommentItem({
                   >
                     <Trash aria-hidden="true" />
                     Delete
-                  </ProjectsMenuItem>
+                  </DropdownMenuItem>
                 ) : null}
-              </ProjectsMenuContent>
+              </DropdownMenuContent>
             </DropdownMenu>
           ) : null}
           {canDelete ? (
-            <ProjectsDialog
+            <Dialog
               open={confirmingDelete}
               onOpenChange={(open) => {
                 setConfirmingDelete(open)
                 if (!open) setDeleteError(null)
               }}
             >
-              <ProjectsDialogContent>
-                <ProjectsDialogHeader>
-                  <ProjectsDialogTitle>Delete comment</ProjectsDialogTitle>
-                  <ProjectsDialogDescription>
-                    This cannot be undone.
-                  </ProjectsDialogDescription>
-                </ProjectsDialogHeader>
+              <DialogContent>
+                <DialogHeader>
+                  <DialogTitle>Delete comment</DialogTitle>
+                  <DialogDescription>This cannot be undone.</DialogDescription>
+                </DialogHeader>
                 {deleteError ? (
-                  <ProjectsNotice
-                    title="Comment not deleted"
-                    description={deleteError.message}
-                  />
+                  <Callout
+                    tone="negative"
+                    role="alert"
+                    label="Comment not deleted"
+                  >
+                    {deleteError.message}
+                  </Callout>
                 ) : null}
-                <ProjectsDialogFooter>
-                  <ProjectsDialogClose
+                <DialogFooter>
+                  <DialogClose
                     render={
-                      <ProjectsButton type="button" variant="secondary">
+                      <Button type="button" variant="secondary">
                         Cancel
-                      </ProjectsButton>
+                      </Button>
                     }
                   />
-                  <ProjectsButton
+                  <Button
                     type="button"
                     onClick={() => void confirmDelete()}
                     className="bg-bad hover:bg-bad/90"
                     disabled={pending}
                   >
                     {pending ? 'Deleting…' : 'Delete'}
-                  </ProjectsButton>
-                </ProjectsDialogFooter>
-              </ProjectsDialogContent>
-            </ProjectsDialog>
+                  </Button>
+                </DialogFooter>
+              </DialogContent>
+            </Dialog>
           ) : null}
         </div>
       </div>
@@ -548,7 +555,7 @@ function CommentItem({
         >
           {storedRichDoc(comment) === null ? (
             <div className="flex justify-end">
-              <ProjectsButton
+              <Button
                 type="button"
                 variant="ghost"
                 size="sm"
@@ -561,7 +568,7 @@ function CommentItem({
                 }}
               >
                 {richEdit ? 'Use Markdown' : 'Use rich editor'}
-              </ProjectsButton>
+              </Button>
             </div>
           ) : null}
           {richEdit ? (
@@ -589,13 +596,12 @@ function CommentItem({
             />
           )}
           {error ? (
-            <ProjectsNotice
-              title="Comment not updated"
-              description={error.message}
-            />
+            <Callout tone="negative" role="alert" label="Comment not updated">
+              {error.message}
+            </Callout>
           ) : null}
           <div className="flex justify-end gap-2">
-            <ProjectsButton
+            <Button
               type="button"
               variant="secondary"
               onClick={() => {
@@ -605,14 +611,14 @@ function CommentItem({
               disabled={pending}
             >
               Cancel
-            </ProjectsButton>
-            <ProjectsButton
+            </Button>
+            <Button
               type="button"
               onClick={() => void saveEdit()}
               disabled={!canSave || pending}
             >
               {pending ? 'Saving…' : 'Save'}
-            </ProjectsButton>
+            </Button>
           </div>
         </section>
       ) : (

@@ -4,8 +4,6 @@ import { notFound } from 'next/navigation'
 import { Suspense } from 'react'
 
 import { ProjectsPageHeader } from '@/design-system/layout/projects-page-header'
-import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
-import { ProjectsSkeleton } from '@/design-system/surfaces/projects-skeleton'
 import { BriefDetailView } from '@/features/delivery/components/brief-detail-view'
 import { loadBriefDetail } from '@/features/delivery/lib/load-brief-detail'
 import { runLabel } from '@/features/delivery/lib/run-label'
@@ -13,6 +11,8 @@ import {
   requireAppAccess,
   requireProjectsContext,
 } from '@/lib/auth/require-projects-context'
+import { Callout } from '@/design-system/data/callout'
+import { Skeleton } from '@/design-system/data/skeleton'
 
 export const metadata: Metadata = { title: 'Brief' }
 
@@ -47,9 +47,7 @@ async function BriefDetailData({
     problems,
     sectionErrors,
   } = loaded.data
-  const backHref = run
-    ? `/runs/${encodeURIComponent(run.id)}`
-    : '/issues'
+  const backHref = run ? `/runs/${encodeURIComponent(run.id)}` : '/issues'
   const backLabel = run
     ? runLabel({ number: run.number, title: run.title })
     : 'Issues'
@@ -66,11 +64,13 @@ async function BriefDetailData({
       />
       {problems.length > 0 ? (
         <div className="mb-4">
-          <ProjectsNotice
-            title="Some of this page could not be loaded"
-            description={problems.join(' ')}
+          <Callout
             tone="warning"
-          />
+            role="status"
+            label="Some of this page could not be loaded"
+          >
+            {problems.join(' ')}
+          </Callout>
         </div>
       ) : null}
       <BriefDetailView
@@ -107,8 +107,8 @@ export default async function DeliveryBriefPage({
             aria-label="Loading brief"
             aria-hidden="true"
           >
-            <ProjectsSkeleton className="h-10" />
-            <ProjectsSkeleton className="h-52" />
+            <Skeleton className="h-10" />
+            <Skeleton className="h-52" />
           </div>
         }
       >

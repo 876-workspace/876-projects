@@ -6,11 +6,11 @@ import { useRouter } from 'next/navigation'
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
 
 import { importJobsClient } from '@/lib/client'
-import { ProjectsButton } from '@/design-system/primitives/projects-button'
-import { ProjectsFieldLabel } from '@/design-system/primitives/projects-field-label'
-import { ProjectsInput } from '@/design-system/primitives/projects-input'
-import { ProjectsNativeSelect } from '@/design-system/primitives/projects-native-select'
-import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
+import { Callout } from '@/design-system/data/callout'
+import { Button } from '@/design-system/primitives/button'
+import { Label } from '@/design-system/forms/label'
+import { Input } from '@/design-system/forms/input'
+import { NativeSelect } from '@/design-system/forms/native-select'
 
 function formatResume(pausedUntil: number | null | undefined): string {
   if (!pausedUntil) return 'shortly'
@@ -103,13 +103,15 @@ export function LinearApiImportForm() {
     return (
       <div className="flex flex-col gap-4">
         {error ? (
-          <ProjectsNotice title="Import problem" description={error.message} />
+          <Callout tone="negative" role="alert" label="Import problem">
+            {error.message}
+          </Callout>
         ) : null}
         {failed ? (
-          <ProjectsNotice
-            title="Linear import failed"
-            description="Linear rejected the token or could not be reached. Start again with a valid token."
-          />
+          <Callout tone="negative" role="alert" label="Linear import failed">
+            Linear rejected the token or could not be reached. Start again with
+            a valid token.
+          </Callout>
         ) : null}
         <p role="status" className="text-small">
           {failed
@@ -122,16 +124,16 @@ export function LinearApiImportForm() {
         </p>
         <div className="flex gap-2">
           {paused || (error && !failed) ? (
-            <ProjectsButton
+            <Button
               type="button"
               disabled={pending}
               onClick={() => void advance(job.id)}
             >
               {pending ? 'Resuming…' : 'Resume'}
-            </ProjectsButton>
+            </Button>
           ) : null}
           {failed ? (
-            <ProjectsButton
+            <Button
               type="button"
               variant="secondary"
               onClick={() => {
@@ -140,7 +142,7 @@ export function LinearApiImportForm() {
               }}
             >
               Start over
-            </ProjectsButton>
+            </Button>
           ) : null}
         </div>
       </div>
@@ -150,13 +152,13 @@ export function LinearApiImportForm() {
   return (
     <form onSubmit={onSubmit} className="flex flex-col gap-4">
       {error ? (
-        <ProjectsNotice title="Import not started" description={error.message} />
+        <Callout tone="negative" role="alert" label="Import not started">
+          {error.message}
+        </Callout>
       ) : null}
       <div>
-        <ProjectsFieldLabel htmlFor="linear-token">
-          Linear token
-        </ProjectsFieldLabel>
-        <ProjectsInput
+        <Label htmlFor="linear-token">Linear token</Label>
+        <Input
           id="linear-token"
           name="token"
           type="password"
@@ -167,10 +169,8 @@ export function LinearApiImportForm() {
         />
       </div>
       <div>
-        <ProjectsFieldLabel htmlFor="linear-token-type">
-          Token type
-        </ProjectsFieldLabel>
-        <ProjectsNativeSelect
+        <Label htmlFor="linear-token-type">Token type</Label>
+        <NativeSelect
           id="linear-token-type"
           value={tokenType}
           onChange={(event) =>
@@ -179,13 +179,11 @@ export function LinearApiImportForm() {
         >
           <option value="api-key">API key</option>
           <option value="oauth">OAuth</option>
-        </ProjectsNativeSelect>
+        </NativeSelect>
       </div>
       <div>
-        <ProjectsFieldLabel htmlFor="linear-slug">
-          Linear workspace slug (optional)
-        </ProjectsFieldLabel>
-        <ProjectsInput
+        <Label htmlFor="linear-slug">Linear workspace slug (optional)</Label>
+        <Input
           id="linear-slug"
           value={slug}
           onChange={(event) => setSlug(event.target.value)}
@@ -194,10 +192,8 @@ export function LinearApiImportForm() {
         />
       </div>
       <div>
-        <ProjectsFieldLabel htmlFor="linear-project">
-          Target project ID (optional)
-        </ProjectsFieldLabel>
-        <ProjectsInput
+        <Label htmlFor="linear-project">Target project ID (optional)</Label>
+        <Input
           id="linear-project"
           value={projectId}
           onChange={(event) => setProjectId(event.target.value)}
@@ -206,9 +202,9 @@ export function LinearApiImportForm() {
         />
       </div>
       <div>
-        <ProjectsButton type="submit" disabled={pending}>
+        <Button type="submit" disabled={pending}>
           {pending ? 'Connecting…' : 'Fetch from Linear'}
-        </ProjectsButton>
+        </Button>
       </div>
     </form>
   )

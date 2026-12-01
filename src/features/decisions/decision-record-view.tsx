@@ -7,14 +7,14 @@ import type {
 } from '@876/projects/contracts'
 import { Markdown } from '@/components/ui/components/markdown'
 import { StatusChip } from '@/design-system/data/status-dot'
-import { ProjectsCard } from '@/design-system/primitives/projects-card'
-import { ProjectsSectionHeader } from '@/design-system/primitives/projects-section-header'
 import { formatDate } from '@/features/projects/format-date'
 import { GlossaryAnnotatedText } from '@/features/glossary/glossary-annotated-text'
 import { GlossaryContextProvider } from '@/features/glossary/glossary-context'
 import type { GlossaryTermEntry } from '@/features/glossary/glossary-matcher'
 import { DecisionContextProvider } from './decision-context'
 import { decisionStatusLabel, decisionStatusTone } from './decision-status'
+import { SectionHeader } from '@/components/patterns/section'
+import { Card } from '@/design-system/data/card'
 
 export type DecisionRecordViewProps = {
   projectId: string
@@ -123,192 +123,206 @@ export function DecisionRecordView({
         terms: glossaryTerms,
       }}
     >
-    <DecisionContextProvider value={{ projectId }}>
-      <div className="flex flex-col gap-8">
-        <section aria-label="Overview" className="flex flex-col gap-3">
-          <ProjectsSectionHeader title="Overview" />
-          <ProjectsCard className="flex flex-col gap-2 p-4">
-            <div className="flex flex-wrap items-start justify-between gap-2">
-              <div className="flex flex-wrap items-center gap-2">
-                <h2 className="text-fg text-base font-semibold">
-                  {displayId} {decision.title}
-                </h2>
-                {decision.category ? (
-                  <span className="border-line bg-muted text-fg-muted rounded px-1.5 py-0.5 text-xs">
-                    {decision.category}
-                  </span>
-                ) : null}
+      <DecisionContextProvider value={{ projectId }}>
+        <div className="flex flex-col gap-8">
+          <section aria-label="Overview" className="flex flex-col gap-3">
+            <SectionHeader title="Overview" />
+            <Card className="flex flex-col gap-2 p-4">
+              <div className="flex flex-wrap items-start justify-between gap-2">
+                <div className="flex flex-wrap items-center gap-2">
+                  <h2 className="text-fg text-base font-semibold">
+                    {displayId} {decision.title}
+                  </h2>
+                  {decision.category ? (
+                    <span className="border-line bg-muted text-fg-muted rounded px-1.5 py-0.5 text-xs">
+                      {decision.category}
+                    </span>
+                  ) : null}
+                </div>
+                <div className="flex flex-wrap items-center gap-2">
+                  {decision.knowledgeSource?.state === 'missing' ? (
+                    <StatusChip tone="warning">Missing in Git</StatusChip>
+                  ) : decision.knowledgeSource?.state === 'conflict' ? (
+                    <StatusChip tone="warning">Parse error in Git</StatusChip>
+                  ) : null}
+                  <StatusChip tone={decisionStatusTone(decision.status)}>
+                    {decisionStatusLabel(decision.status)}
+                  </StatusChip>
+                </div>
               </div>
-              <div className="flex flex-wrap items-center gap-2">
-                {decision.knowledgeSource?.state === 'missing' ? (
-                  <StatusChip tone="warning">Missing in Git</StatusChip>
-                ) : decision.knowledgeSource?.state === 'conflict' ? (
-                  <StatusChip tone="warning">Parse error in Git</StatusChip>
-                ) : null}
-                <StatusChip tone={decisionStatusTone(decision.status)}>
-                  {decisionStatusLabel(decision.status)}
-                </StatusChip>
-              </div>
-            </div>
-            {decision.decidedAt !== null ? (
-              <p className="text-fg-muted text-xs">
-                Decided {formatDate(decision.decidedAt)}
-                {decision.decidedByExecutionId
-                  ? ' by an agent session'
-                  : decision.decidedByUserId
-                    ? ' by a person'
-                    : ''}
-              </p>
-            ) : null}
-            {isGitOwned ? (
-              <p className="text-fg-muted text-xs">
-                Read-only in Projects · Owned by Git file{' '}
-                <code className="font-mono">{gitPath}</code>. Edit{' '}
-                <code className="font-mono">{gitPath}</code> in the repository
-                instead.
-              </p>
-            ) : decision.provenance === 'imported' && decision.sourceRef ? (
-              <p className="text-fg-muted text-xs">
-                Imported from {decision.sourceRef}
-              </p>
-            ) : null}
-          </ProjectsCard>
-        </section>
-
-        <section aria-label="Decision" className="flex flex-col gap-3">
-          <ProjectsSectionHeader title="Decision" />
-          <ProjectsCard className="flex flex-col gap-4 p-4">
-            {decision.bodyMarkdown.trim() ? (
-              <div>
-                <Markdown content={decision.bodyMarkdown} />
-              </div>
-            ) : null}
-            {decision.alternatives.length > 0 ? (
-              <div>
-                <h3 className="text-fg text-sm font-semibold">
-                  Considered options
-                </h3>
-                <ul className="mt-1 list-disc pl-5 text-sm">
-                  {decision.alternatives.map((alternative) => (
-                    <li key={alternative.option}>
-                      <strong>{alternative.option}</strong>
-                      {': '}
-                      <GlossaryAnnotatedText>
-                        {alternative.reason}
-                      </GlossaryAnnotatedText>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            ) : null}
-            {decision.consequencesMarkdown.trim() ? (
-              <div>
-                <h3 className="text-fg text-sm font-semibold">Consequences</h3>
-                <Markdown content={decision.consequencesMarkdown} />
-              </div>
-            ) : null}
-          </ProjectsCard>
-        </section>
-
-        {impact.dependents?.length ? (
-          <section aria-label="Dependents" className="flex flex-col gap-3">
-            <ProjectsSectionHeader title="Dependents" />
-            <ProjectsCard className="p-4">
-              <ul className="flex flex-col gap-2 text-sm">
-                {impact.dependents.map((item) => (
-                  <li key={`${item.type}:${item.id}`}>
-                    {DEPENDENT_LABELS[item.type]}{' · '}
-                    {item.href ? (
-                      <Link href={item.href} className="underline underline-offset-4">{item.label}</Link>
-                    ) : item.label}
-                    {item.status ? ` · ${item.status}` : null}
-                  </li>
-                ))}
-              </ul>
-            </ProjectsCard>
+              {decision.decidedAt !== null ? (
+                <p className="text-fg-muted text-xs">
+                  Decided {formatDate(decision.decidedAt)}
+                  {decision.decidedByExecutionId
+                    ? ' by an agent session'
+                    : decision.decidedByUserId
+                      ? ' by a person'
+                      : ''}
+                </p>
+              ) : null}
+              {isGitOwned ? (
+                <p className="text-fg-muted text-xs">
+                  Read-only in Projects · Owned by Git file{' '}
+                  <code className="font-mono">{gitPath}</code>. Edit{' '}
+                  <code className="font-mono">{gitPath}</code> in the repository
+                  instead.
+                </p>
+              ) : decision.provenance === 'imported' && decision.sourceRef ? (
+                <p className="text-fg-muted text-xs">
+                  Imported from {decision.sourceRef}
+                </p>
+              ) : null}
+            </Card>
           </section>
-        ) : null}
 
-        <section aria-label="Links" className="flex flex-col gap-3">
-          <ProjectsSectionHeader title="Links" />
-          <ProjectsCard className="flex flex-col gap-3 p-4">
-            {hasLinks ? (
-              <>
-                <ReferenceList
-                  title="References"
-                  items={references.references}
-                />
-                <ReferenceList
-                  title="Referenced by"
-                  items={references.referencedBy}
-                />
-              </>
-            ) : (
-              <p className="text-fg-muted text-xs">No links yet.</p>
-            )}
-          </ProjectsCard>
-        </section>
-
-        <section aria-label="History" className="flex flex-col gap-3">
-          <ProjectsSectionHeader title="History" />
-          <ProjectsCard className="flex flex-col gap-3 p-4">
-            <ul className="flex flex-col gap-2 text-sm">
-              {revisions.map((revision) => (
-                <li key={revision.id}>
-                  Revision {revision.revision} ·{' '}
-                  {formatDate(revision.createdAt)}
-                  {revision.note ? ` · ${revision.note}` : ''}
-                </li>
-              ))}
-            </ul>
-            {history.supersedes.length > 0 ? (
-              <p className="text-xs">
-                Replaces{' '}
-                {history.supersedes
-                  .map((item) => item.displayId ?? item.id)
-                  .join(', ')}
-                .
-              </p>
-            ) : null}
-            {history.supersededBy ? (
-              <p className="text-xs">
-                  {decision.status === 'superseded' ? 'Superseded by ' : 'Proposed replacement '}
-                {history.supersededBy.displayId ?? history.supersededBy.id}.
-              </p>
-            ) : null}
-          </ProjectsCard>
-        </section>
-
-        {impactGroups.length || !impact.dependents?.length ? <section aria-label="Impact" className="flex flex-col gap-3">
-          <ProjectsSectionHeader title="Impact" />
-          <ProjectsCard className="flex flex-col gap-3 p-4">
-            {impactGroups.length === 0 ? (
-              <p className="text-fg-muted text-xs">
-                Nothing links to {displayId} yet.
-              </p>
-            ) : (
-              impactGroups.map(([key, title]) => (
-                <div key={key}>
-                  <p className="text-caption text-fg-muted font-medium">
-                    {title}
-                  </p>
-                  <ul className="text-sm">
-                    {impact[key].map((item) => (
-                      <li key={`${item.type}:${item.id}`}>
-                        {item.label}
-                        {item.status ? ` · ${item.status}` : ''}
-                        {' · '}
-                        {item.relation}
+          <section aria-label="Decision" className="flex flex-col gap-3">
+            <SectionHeader title="Decision" />
+            <Card className="flex flex-col gap-4 p-4">
+              {decision.bodyMarkdown.trim() ? (
+                <div>
+                  <Markdown content={decision.bodyMarkdown} />
+                </div>
+              ) : null}
+              {decision.alternatives.length > 0 ? (
+                <div>
+                  <h3 className="text-fg text-sm font-semibold">
+                    Considered options
+                  </h3>
+                  <ul className="mt-1 list-disc pl-5 text-sm">
+                    {decision.alternatives.map((alternative) => (
+                      <li key={alternative.option}>
+                        <strong>{alternative.option}</strong>
+                        {': '}
+                        <GlossaryAnnotatedText>
+                          {alternative.reason}
+                        </GlossaryAnnotatedText>
                       </li>
                     ))}
                   </ul>
                 </div>
-              ))
-            )}
-          </ProjectsCard>
-        </section> : null}
-      </div>
-    </DecisionContextProvider>
+              ) : null}
+              {decision.consequencesMarkdown.trim() ? (
+                <div>
+                  <h3 className="text-fg text-sm font-semibold">
+                    Consequences
+                  </h3>
+                  <Markdown content={decision.consequencesMarkdown} />
+                </div>
+              ) : null}
+            </Card>
+          </section>
+
+          {impact.dependents?.length ? (
+            <section aria-label="Dependents" className="flex flex-col gap-3">
+              <SectionHeader title="Dependents" />
+              <Card className="p-4">
+                <ul className="flex flex-col gap-2 text-sm">
+                  {impact.dependents.map((item) => (
+                    <li key={`${item.type}:${item.id}`}>
+                      {DEPENDENT_LABELS[item.type]}
+                      {' · '}
+                      {item.href ? (
+                        <Link
+                          href={item.href}
+                          className="underline underline-offset-4"
+                        >
+                          {item.label}
+                        </Link>
+                      ) : (
+                        item.label
+                      )}
+                      {item.status ? ` · ${item.status}` : null}
+                    </li>
+                  ))}
+                </ul>
+              </Card>
+            </section>
+          ) : null}
+
+          <section aria-label="Links" className="flex flex-col gap-3">
+            <SectionHeader title="Links" />
+            <Card className="flex flex-col gap-3 p-4">
+              {hasLinks ? (
+                <>
+                  <ReferenceList
+                    title="References"
+                    items={references.references}
+                  />
+                  <ReferenceList
+                    title="Referenced by"
+                    items={references.referencedBy}
+                  />
+                </>
+              ) : (
+                <p className="text-fg-muted text-xs">No links yet.</p>
+              )}
+            </Card>
+          </section>
+
+          <section aria-label="History" className="flex flex-col gap-3">
+            <SectionHeader title="History" />
+            <Card className="flex flex-col gap-3 p-4">
+              <ul className="flex flex-col gap-2 text-sm">
+                {revisions.map((revision) => (
+                  <li key={revision.id}>
+                    Revision {revision.revision} ·{' '}
+                    {formatDate(revision.createdAt)}
+                    {revision.note ? ` · ${revision.note}` : ''}
+                  </li>
+                ))}
+              </ul>
+              {history.supersedes.length > 0 ? (
+                <p className="text-xs">
+                  Replaces{' '}
+                  {history.supersedes
+                    .map((item) => item.displayId ?? item.id)
+                    .join(', ')}
+                  .
+                </p>
+              ) : null}
+              {history.supersededBy ? (
+                <p className="text-xs">
+                  {decision.status === 'superseded'
+                    ? 'Superseded by '
+                    : 'Proposed replacement '}
+                  {history.supersededBy.displayId ?? history.supersededBy.id}.
+                </p>
+              ) : null}
+            </Card>
+          </section>
+
+          {impactGroups.length || !impact.dependents?.length ? (
+            <section aria-label="Impact" className="flex flex-col gap-3">
+              <SectionHeader title="Impact" />
+              <Card className="flex flex-col gap-3 p-4">
+                {impactGroups.length === 0 ? (
+                  <p className="text-fg-muted text-xs">
+                    Nothing links to {displayId} yet.
+                  </p>
+                ) : (
+                  impactGroups.map(([key, title]) => (
+                    <div key={key}>
+                      <p className="text-caption text-fg-muted font-medium">
+                        {title}
+                      </p>
+                      <ul className="text-sm">
+                        {impact[key].map((item) => (
+                          <li key={`${item.type}:${item.id}`}>
+                            {item.label}
+                            {item.status ? ` · ${item.status}` : ''}
+                            {' · '}
+                            {item.relation}
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  ))
+                )}
+              </Card>
+            </section>
+          ) : null}
+        </div>
+      </DecisionContextProvider>
     </GlossaryContextProvider>
   )
 }

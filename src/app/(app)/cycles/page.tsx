@@ -9,11 +9,12 @@ import {
 } from '@/features/projects/cycle-filters'
 import { requireAppAccess } from '@/lib/auth/require-projects-context'
 import { ProjectsPageHeader } from '@/design-system/layout/projects-page-header'
-import { ProjectsButton } from '@/design-system/primitives/projects-button'
-import { ProjectsSegmentedControl } from '@/design-system/primitives/projects-segmented-control'
-import { ProjectsCard } from '@/design-system/primitives/projects-card'
 import { ProjectsTableSkeleton } from '@/design-system/data/projects-table'
 import type { CycleSearchParams } from '@/types/planning'
+import { SegmentedLinks } from '@/components/patterns/segmented-links'
+import { buttonVariants } from '@/design-system/primitives/button'
+import { Card } from '@/design-system/data/card'
+import Link from 'next/link'
 
 export const metadata: Metadata = { title: 'Cycles' }
 
@@ -30,7 +31,7 @@ export default async function CyclesPage({ searchParams }: Props) {
         description="Time-boxed iterations and their progress."
         actions={
           <>
-            <ProjectsSegmentedControl
+            <SegmentedLinks
               ariaLabel="Filter by cycle status"
               value={filters.values.status}
               options={CYCLE_STATUS_OPTIONS.map((option) => ({
@@ -42,19 +43,19 @@ export default async function CyclesPage({ searchParams }: Props) {
                     : `/cycles?status=${option.value}`,
               }))}
             />
-            <ProjectsButton href="/cycles/new">
+            <Link href={'/cycles/new'} className={buttonVariants()}>
               <Plus aria-hidden="true" />
               New cycle
-            </ProjectsButton>
+            </Link>
           </>
         }
       />
       <div className="mt-4">
         <Suspense
           fallback={
-            <ProjectsCard padding={false}>
+            <Card className="gap-0 py-0">
               <ProjectsTableSkeleton rows={8} columns={5} />
-            </ProjectsCard>
+            </Card>
           }
         >
           <CycleListData project={filters.project} status={filters.status} />

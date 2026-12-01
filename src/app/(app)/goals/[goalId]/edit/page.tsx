@@ -8,7 +8,7 @@ import {
   requireProjectsContext,
 } from '@/lib/auth/require-projects-context'
 import { ProjectsPageHeader } from '@/design-system/layout/projects-page-header'
-import { ProjectsSkeleton } from '@/design-system/surfaces/projects-skeleton'
+import { Skeleton } from '@/design-system/data/skeleton'
 
 type Props = { params: Promise<{ goalId: string }> }
 
@@ -28,7 +28,7 @@ export default async function EditGoalPage({ params }: Props) {
   return (
     <div className="projects-page">
       <ProjectsPageHeader eyebrow="Goals" title="Edit goal" />
-      <Suspense fallback={<ProjectsSkeleton className="h-96 max-w-3xl" />}>
+      <Suspense fallback={<Skeleton className="h-96 max-w-3xl" />}>
         <EditGoalData orgId={orgId} goalId={goalId} />
       </Suspense>
     </div>

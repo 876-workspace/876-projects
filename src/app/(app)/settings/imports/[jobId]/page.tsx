@@ -12,7 +12,6 @@ import {
 import { integration } from '@/lib/clients/integration'
 import { ProjectsPageHeader } from '@/design-system/layout/projects-page-header'
 import { ProjectsTableCard } from '@/design-system/data/projects-table-card'
-import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
 
 import { loadUsers } from '../../users/_data'
 import { LinearPeopleMapping } from './_components/linear-people-mapping.js'
@@ -21,6 +20,7 @@ import { LinearUnmatchedSections } from './_components/linear-unmatched-sections
 import { ImportJobCommitPanel } from './_components/import-job-commit-panel.js'
 import { ProjectsImportPreviewTable } from './_components/import-preview-table.js'
 import { ProjectsUnmappedFieldsTable } from './_components/unmapped-fields-table.js'
+import { Callout } from '@/design-system/data/callout'
 
 export const metadata = { title: 'Import job' }
 
@@ -46,12 +46,13 @@ export default async function ImportJobPage({ params }: Props) {
             Imports
           </Link>
         </p>
-        <ProjectsNotice
-          title="The import job could not be loaded"
-          description={
-            job.error?.message ?? 'The import job could not be loaded.'
-          }
-        />
+        <Callout
+          tone="negative"
+          role="alert"
+          label="The import job could not be loaded"
+        >
+          {job.error?.message ?? 'The import job could not be loaded.'}
+        </Callout>
       </div>
     )
 
@@ -59,7 +60,16 @@ export default async function ImportJobPage({ params }: Props) {
   const roster = isLinear ? await loadUsers(orgId) : null
   const members = (roster?.members ?? []).flatMap((member) =>
     member.status === 'active' && member.user_id
-      ? [{ userId: member.user_id, name: [member.first_name, member.last_name].filter(Boolean).join(' ') || member.email || member.user_id, email: member.email ?? null }]
+      ? [
+          {
+            userId: member.user_id,
+            name:
+              [member.first_name, member.last_name].filter(Boolean).join(' ') ||
+              member.email ||
+              member.user_id,
+            email: member.email ?? null,
+          },
+        ]
       : []
   )
   const preview = toUiImportPreview(job.data.preview)
@@ -96,16 +106,25 @@ export default async function ImportJobPage({ params }: Props) {
               jobId={job.data.id}
               people={job.data.people ?? []}
               members={members}
-              editable={job.data.status === 'preview' && job.data.fetchStatus === 'complete'}
+              editable={
+                job.data.status === 'preview' &&
+                job.data.fetchStatus === 'complete'
+              }
             />
-            <LinearReportPanel jobId={job.data.id} report={job.data.report ?? null} />
+            <LinearReportPanel
+              jobId={job.data.id}
+              report={job.data.report ?? null}
+            />
           </>
         ) : null}
         {rows.error ? (
-          <ProjectsNotice
-            title="Import rows could not be loaded"
-            description={rows.error.message}
-          />
+          <Callout
+            tone="negative"
+            role="alert"
+            label="Import rows could not be loaded"
+          >
+            {rows.error.message}
+          </Callout>
         ) : null}
         <ImportJobCommitPanel
           jobId={job.data.id}

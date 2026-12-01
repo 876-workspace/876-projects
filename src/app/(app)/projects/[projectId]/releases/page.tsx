@@ -10,11 +10,11 @@ import {
 } from '@/lib/auth/require-projects-context'
 import { projects } from '@/lib/clients/projects'
 import { projectMetadata } from '@/lib/metadata/record-titles'
-import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
-import { ProjectsSkeleton } from '@/design-system/surfaces/projects-skeleton'
 
 import { ProjectBreadcrumb } from '../_components/project-breadcrumb.js'
 import { ProjectTabs } from '../_components/project-tabs.js'
+import { Callout } from '@/design-system/data/callout'
+import { Skeleton } from '@/design-system/data/skeleton'
 
 export async function generateMetadata({
   params,
@@ -45,17 +45,23 @@ async function ReleasesTabData({
   if (projectResult.error?.code === 'projects/project-not-found') notFound()
   if (releasesResult.error)
     return (
-      <ProjectsNotice
-        title="Releases could not be loaded"
-        description={releasesResult.error.message}
-      />
+      <Callout
+        tone="negative"
+        role="alert"
+        label="Releases could not be loaded"
+      >
+        {releasesResult.error.message}
+      </Callout>
     )
   if (unitsResult.error)
     return (
-      <ProjectsNotice
-        title="Release units could not be loaded"
-        description={unitsResult.error.message}
-      />
+      <Callout
+        tone="negative"
+        role="alert"
+        label="Release units could not be loaded"
+      >
+        {unitsResult.error.message}
+      </Callout>
     )
 
   const units = unitsResult.data?.items ?? []
@@ -120,7 +126,7 @@ export default async function ProjectReleasesPage({
       <ProjectBreadcrumb projectId={projectId} />
       <ProjectTabs projectId={projectId} />
       <h1 className="projects-page-title">Releases</h1>
-      <Suspense fallback={<ProjectsSkeleton className="h-64" />}>
+      <Suspense fallback={<Skeleton className="h-64" />}>
         <ReleasesTabData
           orgId={orgId}
           projectId={projectId}

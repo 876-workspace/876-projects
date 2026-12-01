@@ -2,8 +2,8 @@
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { plansClient } from '@/lib/client/plans'
-import { ProjectsButton } from '@/design-system/primitives/projects-button'
-import { ProjectsNativeSelect } from '@/design-system/primitives/projects-native-select'
+import { NativeSelect } from '@/design-system/forms/native-select'
+import { Button } from '@/design-system/primitives/button'
 
 export function DevelopCapture({
   captureId,
@@ -46,7 +46,7 @@ export function DevelopCapture({
         </span>
       ) : null}
       {!projectId ? (
-        <ProjectsNativeSelect
+        <NativeSelect
           aria-label="Project for this Plan"
           value={selected}
           onChange={(event) => setSelected(event.target.value)}
@@ -57,16 +57,16 @@ export function DevelopCapture({
               {project.name}
             </option>
           ))}
-        </ProjectsNativeSelect>
+        </NativeSelect>
       ) : null}
-      <ProjectsButton
+      <Button
         size="sm"
         variant="secondary"
         disabled={pending || !selected}
         onClick={() => void develop()}
       >
         {pending ? 'Creating…' : 'Develop into plan'}
-      </ProjectsButton>
+      </Button>
     </span>
   )
 }

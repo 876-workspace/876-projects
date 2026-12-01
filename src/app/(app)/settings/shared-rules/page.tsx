@@ -1,13 +1,13 @@
 import { Suspense } from 'react'
 
 import { ProjectsPageHeader } from '@/design-system/layout/projects-page-header'
-import { ProjectsSkeleton } from '@/design-system/surfaces/projects-skeleton'
 import { SharedRulesData } from '@/features/guidance/components/shared-rules-data'
 import { canAccess } from '@/lib/auth/access-context'
 import {
   requireAppAccess,
   requireProjectsContext,
 } from '@/lib/auth/require-projects-context'
+import { Skeleton } from '@/design-system/data/skeleton'
 
 export const metadata = { title: 'Shared rules' }
 
@@ -25,7 +25,7 @@ export default async function SharedRulesPage() {
         title="Shared rules"
         description="Rules and skills written once and used by the Projects and repositories you choose."
       />
-      <Suspense fallback={<ProjectsSkeleton className="h-64" />}>
+      <Suspense fallback={<Skeleton className="h-64" />}>
         <SharedRulesData orgId={orgId} canEdit={canEdit} />
       </Suspense>
     </div>

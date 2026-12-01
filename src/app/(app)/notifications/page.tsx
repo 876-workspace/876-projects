@@ -5,9 +5,9 @@ import {
 import { serviceNotificationToUi } from '@/lib/notification-mappers'
 import { projects } from '@/lib/clients/projects'
 import { ProjectsPageHeader } from '@/design-system/layout/projects-page-header'
-import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
 
 import { NotificationsManager } from './_components/notifications-manager.js'
+import { Callout } from '@/design-system/data/callout'
 
 export const metadata = { title: 'Notifications' }
 
@@ -27,10 +27,13 @@ export default async function NotificationsPage() {
     <div className="projects-page min-w-0">
       <ProjectsPageHeader title="Notifications" />
       {result.error ? (
-        <ProjectsNotice
-          title="Notifications could not be loaded"
-          description={result.error.message}
-        />
+        <Callout
+          tone="negative"
+          role="alert"
+          label="Notifications could not be loaded"
+        >
+          {result.error.message}
+        </Callout>
       ) : (
         <NotificationsManager
           initial={(result.data?.data ?? []).map(serviceNotificationToUi)}

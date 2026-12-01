@@ -2,8 +2,7 @@ import type {
   BillingProject,
   BillingProjectProfitability,
 } from '@876/projects/shared/billing/types/index'
-
-import { ProjectsCard } from '@/design-system/primitives/projects-card'
+import { Card, CardContent } from '@/design-system/data/card'
 
 export type BillingProjectionProps = {
   project: BillingProject | null
@@ -33,35 +32,37 @@ export function BillingProjection({
     )
 
   return (
-    <ProjectsCard>
-      <div className="flex items-center justify-between gap-3">
-        <h3 className="text-fg text-small font-medium">Billing projection</h3>
-        <span className="text-fg-muted text-caption">
-          {project.billingBasis}
-        </span>
-      </div>
-      <dl className="text-small mt-3 grid gap-3 sm:grid-cols-2">
-        <div>
-          <dt className="text-fg-muted text-caption">Billing project</dt>
-          <dd className="text-fg mt-0.5 font-medium">{project.name}</dd>
+    <Card>
+      <CardContent>
+        <div className="flex items-center justify-between gap-3">
+          <h3 className="text-fg text-small font-medium">Billing projection</h3>
+          <span className="text-fg-muted text-caption">
+            {project.billingBasis}
+          </span>
         </div>
-        <div>
-          <dt className="text-fg-muted text-caption">Currency</dt>
-          <dd className="text-fg mt-0.5">{project.currency}</dd>
-        </div>
-        <div>
-          <dt className="text-fg-muted text-caption">Status</dt>
-          <dd className="text-fg mt-0.5">{project.status}</dd>
-        </div>
-        <div>
-          <dt className="text-fg-muted text-caption">Revenue</dt>
-          <dd className="text-fg mt-0.5 tabular-nums">
-            {profitability
-              ? formatMinor(profitability.revenueMinor, project.currency)
-              : '—'}
-          </dd>
-        </div>
-      </dl>
-    </ProjectsCard>
+        <dl className="text-small mt-3 grid gap-3 sm:grid-cols-2">
+          <div>
+            <dt className="text-fg-muted text-caption">Billing project</dt>
+            <dd className="text-fg mt-0.5 font-medium">{project.name}</dd>
+          </div>
+          <div>
+            <dt className="text-fg-muted text-caption">Currency</dt>
+            <dd className="text-fg mt-0.5">{project.currency}</dd>
+          </div>
+          <div>
+            <dt className="text-fg-muted text-caption">Status</dt>
+            <dd className="text-fg mt-0.5">{project.status}</dd>
+          </div>
+          <div>
+            <dt className="text-fg-muted text-caption">Revenue</dt>
+            <dd className="text-fg mt-0.5 tabular-nums">
+              {profitability
+                ? formatMinor(profitability.revenueMinor, project.currency)
+                : '—'}
+            </dd>
+          </div>
+        </dl>
+      </CardContent>
+    </Card>
   )
 }

@@ -7,8 +7,8 @@ import {
   type SoftwareSeedRootKind,
 } from '@876/projects/contracts'
 import { client } from '@/lib/client'
-import { ProjectsButton } from '@/design-system/primitives/projects-button'
-import { ProjectsInput } from '@/design-system/primitives/projects-input'
+import { Input } from '@/design-system/forms/input'
+import { Button } from '@/design-system/primitives/button'
 
 export function SoftwareSeedAction({ projectId }: { projectId: string }) {
   const router = useRouter()
@@ -60,19 +60,19 @@ export function SoftwareSeedAction({ projectId }: { projectId: string }) {
         <span className="text-fg-muted text-caption font-medium">
           Linked repository ID (optional)
         </span>
-        <ProjectsInput name="repositoryId" maxLength={200} />
+        <Input name="repositoryId" maxLength={200} />
       </label>
       <label className="flex flex-col gap-1">
         <span className="text-fg-muted text-caption font-medium">
           Application key
         </span>
-        <ProjectsInput name="applicationKey" required maxLength={120} />
+        <Input name="applicationKey" required maxLength={120} />
       </label>
       <label className="flex flex-col gap-1">
         <span className="text-fg-muted text-caption font-medium">
           Application name
         </span>
-        <ProjectsInput name="applicationName" required maxLength={160} />
+        <Input name="applicationName" required maxLength={160} />
       </label>
       <label className="flex flex-col gap-1">
         <span className="text-fg-muted text-caption font-medium">
@@ -94,18 +94,18 @@ export function SoftwareSeedAction({ projectId }: { projectId: string }) {
         <span className="text-fg-muted text-caption font-medium">
           Repository root path
         </span>
-        <ProjectsInput name="rootPath" required maxLength={1024} />
+        <Input name="rootPath" required maxLength={1024} />
       </label>
       <label className="flex flex-col gap-1">
         <span className="text-fg-muted text-caption font-medium">
           Root name
         </span>
-        <ProjectsInput name="rootName" required maxLength={160} />
+        <Input name="rootName" required maxLength={160} />
       </label>
       <div className="flex flex-wrap items-center gap-3 sm:col-span-2">
-        <ProjectsButton type="submit" disabled={busy}>
+        <Button type="submit" disabled={busy}>
           {busy ? 'Seeding…' : 'Seed software map'}
-        </ProjectsButton>
+        </Button>
         {message ? (
           <p role="status" className="text-fg-muted text-caption">
             {message}

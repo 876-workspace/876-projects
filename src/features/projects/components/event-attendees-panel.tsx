@@ -5,12 +5,17 @@ import { useRouter } from 'next/navigation'
 import { useState } from 'react'
 
 import { StatusDot, type StatusTone } from '@/design-system/data/status-dot'
-import { ProjectsButton } from '@/design-system/primitives/projects-button'
-import { ProjectsCard } from '@/design-system/primitives/projects-card'
-import { ProjectsSectionHeading } from '@/design-system/primitives/projects-section-heading'
-import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
 import { eventsClient } from '@/lib/client/events'
 import { personLabel } from '@/lib/people/display'
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from '@/design-system/data/card'
+import { Callout } from '@/design-system/data/callout'
+import { Button } from '@/design-system/primitives/button'
 
 const RESPONSE_LABELS: Record<string, string> = {
   invited: 'Invited',
@@ -74,61 +79,67 @@ export function EventAttendeesPanel({
 
   return (
     <section aria-label="Attendees" className="min-w-0">
-      <ProjectsCard>
-        <ProjectsSectionHeading
-          title="Attendees"
-          detail={`${attendees.length} invited`}
-        />
+      <Card>
+        <CardHeader>
+          <CardTitle role="heading" aria-level={2}>
+            Attendees
+          </CardTitle>
+          <CardDescription>{`${attendees.length} invited`}</CardDescription>
+        </CardHeader>
+        <CardContent>
+          {error ? (
+            <Callout
+              tone="negative"
+              role="alert"
+              label="The response was not saved"
+            >
+              {error.message}
+            </Callout>
+          ) : null}
 
-        {error ? (
-          <ProjectsNotice
-            title="The response was not saved"
-            description={error.message}
-          />
-        ) : null}
-
-        {attendees.length === 0 ? (
-          <p className="text-fg-muted text-small">Nobody invited yet.</p>
-        ) : (
-          <ul aria-label="Attendees" className="divide-line divide-y">
-            {attendees.map((attendee) => (
-              <li
-                key={attendee.id}
-                className="text-small flex flex-wrap items-center justify-between gap-3 py-2 first:pt-0 last:pb-0"
-              >
-                <span className="text-fg flex items-center gap-2">
-                  {nameOf(attendee.userId)}
-                  <StatusDot
-                    tone={RESPONSE_TONES[attendee.response] ?? 'neutral'}
-                  >
-                    {RESPONSE_LABELS[attendee.response] ?? attendee.response}
-                  </StatusDot>
-                </span>
-                {attendee.userId === currentUserId ? (
-                  <span className="flex gap-1.5">
-                    {RESPONSE_ACTIONS.map((action) => (
-                      <ProjectsButton
-                        key={action.response}
-                        type="button"
-                        variant="secondary"
-                        size="sm"
-                        onClick={() =>
-                          respond(attendee.userId, action.response)
-                        }
-                        disabled={
-                          pending || attendee.response === action.response
-                        }
-                      >
-                        {action.label}
-                      </ProjectsButton>
-                    ))}
+          {attendees.length === 0 ? (
+            <p className="text-fg-muted text-small">Nobody invited yet.</p>
+          ) : (
+            <ul aria-label="Attendees" className="divide-line divide-y">
+              {attendees.map((attendee) => (
+                <li
+                  key={attendee.id}
+                  className="text-small flex flex-wrap items-center justify-between gap-3 py-2 first:pt-0 last:pb-0"
+                >
+                  <span className="text-fg flex items-center gap-2">
+                    {nameOf(attendee.userId)}
+                    <StatusDot
+                      tone={RESPONSE_TONES[attendee.response] ?? 'neutral'}
+                    >
+                      {RESPONSE_LABELS[attendee.response] ?? attendee.response}
+                    </StatusDot>
                   </span>
-                ) : null}
-              </li>
-            ))}
-          </ul>
-        )}
-      </ProjectsCard>
+                  {attendee.userId === currentUserId ? (
+                    <span className="flex gap-1.5">
+                      {RESPONSE_ACTIONS.map((action) => (
+                        <Button
+                          key={action.response}
+                          type="button"
+                          variant="secondary"
+                          size="sm"
+                          onClick={() =>
+                            respond(attendee.userId, action.response)
+                          }
+                          disabled={
+                            pending || attendee.response === action.response
+                          }
+                        >
+                          {action.label}
+                        </Button>
+                      ))}
+                    </span>
+                  ) : null}
+                </li>
+              ))}
+            </ul>
+          )}
+        </CardContent>
+      </Card>
     </section>
   )
 }

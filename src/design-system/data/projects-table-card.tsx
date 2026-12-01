@@ -35,12 +35,12 @@ export function ProjectsTableCard({
       {title || description || action ? (
         <header className="projects-table-card-header">
           <div className="min-w-0">
-            {title ? <h2 className="projects-card-title">{title}</h2> : null}
+            {title ? <h2 className="text-heading text-fg">{title}</h2> : null}
             {description ? (
               <p
                 className={cn(
                   title
-                    ? 'projects-card-description'
+                    ? 'text-small text-fg-muted'
                     : 'text-fg-muted text-small'
                 )}
               >

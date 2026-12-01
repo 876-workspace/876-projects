@@ -4,11 +4,11 @@ import type { ReactNode } from 'react'
 import { DetailHero } from '@/components/patterns/detail/detail-hero'
 import { StatusChip } from '@/design-system/data/status-dot'
 import { ProjectsTabStrip } from '@/design-system/layout/projects-tab-strip'
-import { ProjectsCard } from '@/design-system/primitives/projects-card'
 import { memberName, memberRoleLabel } from '../../_lib/member-utils.js'
 import type { OrgMember } from '@/types/users'
 
 import { MemberAvatar } from '../../_components/member-avatar.js'
+import { Card, CardContent } from '@/design-system/data/card'
 
 export function MemberCard({
   membershipId,
@@ -28,7 +28,9 @@ export function MemberCard({
       >
         ← Users
       </Link>
-      <ProjectsCard>{header}</ProjectsCard>
+      <Card>
+        <CardContent>{header}</CardContent>
+      </Card>
       <ProjectsTabStrip
         tabs={[
           { label: 'Overview', href: base },

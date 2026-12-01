@@ -5,16 +5,20 @@ import {
 import { toUiIntegrationClient } from '@/lib/integration-mappers'
 import { integration } from '@/lib/clients/integration'
 import { ProjectsPageHeader } from '@/design-system/layout/projects-page-header'
-import { ProjectsButton } from '@/design-system/primitives/projects-button'
-import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
 
 import { ProjectsIntegrationClientList } from './_components/integration-client-list.js'
 import { IntegrationClientsManager } from './_components/integration-clients-manager.js'
+import { buttonVariants } from '@/design-system/primitives/button'
+import { Callout } from '@/design-system/data/callout'
+import Link from 'next/link'
 
 export const metadata = { title: 'Integrations' }
 
 export default async function IntegrationsPage() {
-  await requireAppAccess({ module: 'integrations', permission: 'projects.view' })
+  await requireAppAccess({
+    module: 'integrations',
+    permission: 'projects.view',
+  })
   const { orgId } = await requireProjectsContext()
   const result = await integration.listClients(orgId)
 
@@ -27,20 +31,29 @@ export default async function IntegrationsPage() {
         description="Integration clients call the Projects API with scoped credentials. Secrets are shown once when a client is created and never again."
         actions={
           <div className="flex items-center gap-2">
-            <ProjectsButton href="/settings/integrations/github">
+            <Link
+              href={'/settings/integrations/github'}
+              className={buttonVariants()}
+            >
               GitHub App
-            </ProjectsButton>
-            <ProjectsButton href="/settings/integrations/new">
+            </Link>
+            <Link
+              href={'/settings/integrations/new'}
+              className={buttonVariants()}
+            >
               New client
-            </ProjectsButton>
+            </Link>
           </div>
         }
       />
       {result.error ? (
-        <ProjectsNotice
-          title="Integration clients could not be loaded"
-          description={result.error.message}
-        />
+        <Callout
+          tone="negative"
+          role="alert"
+          label="Integration clients could not be loaded"
+        >
+          {result.error.message}
+        </Callout>
       ) : null}
       <div className="flex min-w-0 flex-col gap-6">
         <ProjectsIntegrationClientList

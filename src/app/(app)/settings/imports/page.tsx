@@ -5,13 +5,18 @@ import {
 import { IMPORT_SOURCE_VALUES, toUiImportJob } from '@/lib/integration-mappers'
 import { integration } from '@/lib/clients/integration'
 import { ProjectsPageHeader } from '@/design-system/layout/projects-page-header'
-import { ProjectsButton } from '@/design-system/primitives/projects-button'
-import { ProjectsCard } from '@/design-system/primitives/projects-card'
-import { ProjectsSectionHeading } from '@/design-system/primitives/projects-section-heading'
-import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
 
 import { ProjectsImportJobList } from './_components/import-job-list.js'
 import { ImportUploadForm } from './_components/import-upload-form.js'
+import {
+  Card,
+  CardContent,
+  CardHeader,
+  CardTitle,
+} from '@/design-system/data/card'
+import { buttonVariants } from '@/design-system/primitives/button'
+import { Callout } from '@/design-system/data/callout'
+import Link from 'next/link'
 
 export const metadata = { title: 'Imports' }
 
@@ -30,36 +35,49 @@ export default async function ImportsPage() {
       />
       <div className="flex min-w-0 flex-col gap-8">
         <div className="max-w-3xl">
-          <ProjectsCard>
-            <ProjectsSectionHeading title="New import" />
-            <ImportUploadForm sources={[...IMPORT_SOURCE_VALUES]} />
-          </ProjectsCard>
+          <Card>
+            <CardHeader>
+              <CardTitle role="heading" aria-level={2}>
+                New import
+              </CardTitle>
+            </CardHeader>
+            <CardContent>
+              <ImportUploadForm sources={[...IMPORT_SOURCE_VALUES]} />
+            </CardContent>
+          </Card>
         </div>
-        <ProjectsCard>
-          <ProjectsSectionHeading title="Exports" />
-          <div className="flex flex-wrap gap-2">
-            <ProjectsButton
-              variant="secondary"
-              size="sm"
-              href="/api/exports/work-items"
-            >
-              Export work items (CSV)
-            </ProjectsButton>
-            <ProjectsButton
-              variant="secondary"
-              size="sm"
-              href="/api/exports/time-entries"
-            >
-              Export time entries (CSV)
-            </ProjectsButton>
-          </div>
-        </ProjectsCard>
+        <Card>
+          <CardHeader>
+            <CardTitle role="heading" aria-level={2}>
+              Exports
+            </CardTitle>
+          </CardHeader>
+          <CardContent>
+            <div className="flex flex-wrap gap-2">
+              <Link
+                href={'/api/exports/work-items'}
+                className={buttonVariants({ variant: 'secondary', size: 'sm' })}
+              >
+                Export work items (CSV)
+              </Link>
+              <Link
+                href={'/api/exports/time-entries'}
+                className={buttonVariants({ variant: 'secondary', size: 'sm' })}
+              >
+                Export time entries (CSV)
+              </Link>
+            </div>
+          </CardContent>
+        </Card>
         <div className="flex flex-col gap-3">
           {result.error ? (
-            <ProjectsNotice
-              title="Import jobs could not be loaded"
-              description={result.error.message}
-            />
+            <Callout
+              tone="negative"
+              role="alert"
+              label="Import jobs could not be loaded"
+            >
+              {result.error.message}
+            </Callout>
           ) : null}
           <ProjectsImportJobList jobs={jobs} />
           {jobs.length > 0 ? (

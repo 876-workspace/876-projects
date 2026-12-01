@@ -9,11 +9,11 @@ import {
   ChartTooltipContent,
   type ChartConfig,
 } from '@/components/ui/components/chart'
-import { ProjectsCard } from '@/design-system/primitives/projects-card'
 import type {
   DeliveryMetricFigure,
   DeliveryReport,
 } from '@/features/reports/types'
+import { Card, CardContent } from '@/design-system/data/card'
 
 export type DeliveryFilterProjectOption = {
   id: string
@@ -39,7 +39,8 @@ function formatDurationSeconds(seconds: number): string {
   if (minutes < 60) return `${minutes}m`
   const hours = Math.floor(minutes / 60)
   const remMinutes = minutes % 60
-  if (hours < 24) return remMinutes > 0 ? `${hours}h ${remMinutes}m` : `${hours}h`
+  if (hours < 24)
+    return remMinutes > 0 ? `${hours}h ${remMinutes}m` : `${hours}h`
   const days = Math.floor(hours / 24)
   const remHours = hours % 24
   return remHours > 0 ? `${days}d ${remHours}h` : `${days}d`
@@ -75,20 +76,22 @@ function MetricCard({
   formatValue: (value: number) => string
 }) {
   return (
-    <ProjectsCard>
-      <dt className="text-fg-muted text-caption font-medium tracking-wide uppercase">
-        {label}
-      </dt>
-      <dd className="text-fg mt-2 text-[22px] leading-none font-medium tabular-nums">
-        {figure.value === null ? '—' : formatValue(figure.value)}
-      </dd>
-      <p className="text-fg-muted text-xs mt-2">
-        {figure.value === null
-          ? (figure.reason ?? 'Not enough deployments yet')
-          : // TODO(guidance): Sample count caption has no copy in guidance/ui-copy.md.
-            `Based on ${figure.sampleSize} samples`}
-      </p>
-    </ProjectsCard>
+    <Card>
+      <CardContent>
+        <dt className="text-fg-muted text-caption font-medium tracking-wide uppercase">
+          {label}
+        </dt>
+        <dd className="text-fg mt-2 text-[22px] leading-none font-medium tabular-nums">
+          {figure.value === null ? '—' : formatValue(figure.value)}
+        </dd>
+        <p className="text-fg-muted mt-2 text-xs">
+          {figure.value === null
+            ? (figure.reason ?? 'Not enough deployments yet')
+            : // TODO(guidance): Sample count caption has no copy in guidance/ui-copy.md.
+              `Based on ${figure.sampleSize} samples`}
+        </p>
+      </CardContent>
+    </Card>
   )
 }
 
@@ -191,41 +194,49 @@ export function DeliveryReportView({
         />
       </dl>
 
-      <ProjectsCard>
-        <div className="mb-3 flex items-baseline justify-between gap-3">
-          {/* TODO(guidance): Weekly deployments chart heading has no copy in guidance/ui-copy.md. */}
-          <h3 className="text-fg text-small font-medium">Weekly deployments</h3>
-        </div>
-        {chartData.length === 0 ? (
-          <p className="text-fg-muted text-small">
-            Not enough deployments yet
-          </p>
-        ) : (
-          <ChartContainer config={chartConfig} className="h-64 w-full">
-            <BarChart data={chartData} accessibilityLayer>
-              <CartesianGrid vertical={false} />
-              <XAxis
-                dataKey="week"
-                tickLine={false}
-                axisLine={false}
-                tickMargin={8}
-              />
-              <YAxis allowDecimals={false} tickLine={false} axisLine={false} />
-              <ChartTooltip content={<ChartTooltipContent />} />
-              <Bar
-                dataKey="deployments"
-                fill="var(--color-deployments)"
-                radius={[4, 4, 0, 0]}
-              />
-              <Bar
-                dataKey="failures"
-                fill="var(--color-failures)"
-                radius={[4, 4, 0, 0]}
-              />
-            </BarChart>
-          </ChartContainer>
-        )}
-      </ProjectsCard>
+      <Card>
+        <CardContent>
+          <div className="mb-3 flex items-baseline justify-between gap-3">
+            {/* TODO(guidance): Weekly deployments chart heading has no copy in guidance/ui-copy.md. */}
+            <h3 className="text-fg text-small font-medium">
+              Weekly deployments
+            </h3>
+          </div>
+          {chartData.length === 0 ? (
+            <p className="text-fg-muted text-small">
+              Not enough deployments yet
+            </p>
+          ) : (
+            <ChartContainer config={chartConfig} className="h-64 w-full">
+              <BarChart data={chartData} accessibilityLayer>
+                <CartesianGrid vertical={false} />
+                <XAxis
+                  dataKey="week"
+                  tickLine={false}
+                  axisLine={false}
+                  tickMargin={8}
+                />
+                <YAxis
+                  allowDecimals={false}
+                  tickLine={false}
+                  axisLine={false}
+                />
+                <ChartTooltip content={<ChartTooltipContent />} />
+                <Bar
+                  dataKey="deployments"
+                  fill="var(--color-deployments)"
+                  radius={[4, 4, 0, 0]}
+                />
+                <Bar
+                  dataKey="failures"
+                  fill="var(--color-failures)"
+                  radius={[4, 4, 0, 0]}
+                />
+              </BarChart>
+            </ChartContainer>
+          )}
+        </CardContent>
+      </Card>
     </div>
   )
 }

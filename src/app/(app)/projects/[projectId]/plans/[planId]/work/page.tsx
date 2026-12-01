@@ -9,9 +9,9 @@ import {
 import { termLabel } from '@876/projects/vocabulary'
 import { projects } from '@/lib/clients/projects'
 import { ProjectsPageHeader } from '@/design-system/layout/projects-page-header'
-import { ProjectsNativeSelect } from '@/design-system/primitives/projects-native-select'
-import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
-import { ProjectsSkeleton } from '@/design-system/surfaces/projects-skeleton'
+import { Callout } from '@/design-system/data/callout'
+import { Skeleton } from '@/design-system/data/skeleton'
+import { NativeSelect } from '@/design-system/forms/native-select'
 
 export const metadata = { title: 'Plan work' }
 async function WorkData({
@@ -32,24 +32,33 @@ async function WorkData({
   ])
   if (plan.error)
     return (
-      <ProjectsNotice
-        title="The plan could not be loaded"
-        description={plan.error.message}
-      />
+      <Callout
+        tone="negative"
+        role="alert"
+        label="The plan could not be loaded"
+      >
+        {plan.error.message}
+      </Callout>
     )
   if (goals.error)
     return (
-      <ProjectsNotice
-        title={`${termLabel('goal', { plural: true })} could not be loaded`}
-        description={goals.error.message}
-      />
+      <Callout
+        tone="negative"
+        role="alert"
+        label={`${termLabel('goal', { plural: true })} could not be loaded`}
+      >
+        {goals.error.message}
+      </Callout>
     )
   if (types.error)
     return (
-      <ProjectsNotice
-        title="Work item types could not be loaded"
-        description={types.error.message}
-      />
+      <Callout
+        tone="negative"
+        role="alert"
+        label="Work item types could not be loaded"
+      >
+        {types.error.message}
+      </Callout>
     )
   return (
     <PlanWorkForm
@@ -64,7 +73,7 @@ async function WorkData({
         .filter((type) => type.archivedAt === null)
         .map((type) => ({ key: type.key, label: type.name }))}
       goalOwnerField={
-        <Suspense fallback={<ProjectsSkeleton className="h-10" />}>
+        <Suspense fallback={<Skeleton className="h-10" />}>
           <PlanGoalOwnerField members={memberLabels} />
         </Suspense>
       }
@@ -93,7 +102,7 @@ export default async function PlanWorkPage({
         }
         title="Create or link work"
       />
-      <Suspense fallback={<ProjectsSkeleton className="h-40" />}>
+      <Suspense fallback={<Skeleton className="h-40" />}>
         <WorkData
           orgId={orgId}
           projectId={projectId}
@@ -113,29 +122,25 @@ async function PlanGoalOwnerField({
   const result = await members
   return (
     <div className="flex flex-col gap-1">
-      <label
-        htmlFor="goal-owner"
-        className="text-fg text-small font-medium"
-      >
+      <label htmlFor="goal-owner" className="text-fg text-small font-medium">
         Owner (optional)
       </label>
-      <ProjectsNativeSelect
-        id="goal-owner"
-        name="ownerUserId"
-        className="w-full"
-      >
+      <NativeSelect id="goal-owner" name="ownerUserId" className="w-full">
         <option value="">Unassigned</option>
         {Object.entries(result.labels).map(([userId, label]) => (
           <option key={userId} value={userId}>
             {label}
           </option>
         ))}
-      </ProjectsNativeSelect>
+      </NativeSelect>
       {result.error ? (
-        <ProjectsNotice
-          title={`${termLabel('goal')} owner options could not be loaded`}
-          description={result.error.message}
-        />
+        <Callout
+          tone="negative"
+          role="alert"
+          label={`${termLabel('goal')} owner options could not be loaded`}
+        >
+          {result.error.message}
+        </Callout>
       ) : null}
     </div>
   )

@@ -10,11 +10,6 @@ import { DetailHero } from '@/components/patterns/detail/detail-hero'
 import { Badge } from '@/components/ui/components/badge'
 import { buttonVariants } from '@/components/ui/components/button'
 import { IconTile } from '@/design-system/primitives/icon-tile'
-import { ProjectsCard } from '@/design-system/primitives/projects-card'
-import {
-  ProjectsSection,
-  ProjectsSectionHeader,
-} from '@/design-system/primitives/projects-section-header'
 import {
   DetailCardFact,
   DetailCardFacts,
@@ -24,6 +19,8 @@ import { Calendar, Folder, Pencil, User } from '@/components/ui/icons'
 import Link from 'next/link'
 
 import { formatDate } from './format-date.js'
+import { Section, SectionHeader } from '@/components/patterns/section'
+import { Card, CardContent } from '@/design-system/data/card'
 
 export type GoalDetailProps = {
   goal: GoalDetail
@@ -51,32 +48,34 @@ export function GoalChildList({
   if (childGoals.length === 0) return null
 
   return (
-    <ProjectsSection aria-label="Child Goals">
-      <ProjectsSectionHeader title="Child Goals" />
-      <ProjectsCard>
-        <ul className="divide-line divide-y">
-          {childGoals.map((child) => (
-            <li
-              key={child.id}
-              className="flex flex-wrap items-center justify-between gap-2 py-2.5 text-sm"
-            >
-              <Link
-                href={`/goals/${encodeURIComponent(child.id)}`}
-                className="font-medium hover:underline"
+    <Section aria-label="Child Goals">
+      <SectionHeader title="Child Goals" />
+      <Card>
+        <CardContent>
+          <ul className="divide-line divide-y">
+            {childGoals.map((child) => (
+              <li
+                key={child.id}
+                className="flex flex-wrap items-center justify-between gap-2 py-2.5 text-sm"
               >
-                {child.name}
-              </Link>
-              <div className="flex items-center gap-2">
-                {statusBadge(child.status)}
-                <span className="tabular-nums">
-                  {`${child.progress.completedIssueCount} of ${child.progress.issueCount} issues complete · ${child.progress.progressPercent}%`}
-                </span>
-              </div>
-            </li>
-          ))}
-        </ul>
-      </ProjectsCard>
-    </ProjectsSection>
+                <Link
+                  href={`/goals/${encodeURIComponent(child.id)}`}
+                  className="font-medium hover:underline"
+                >
+                  {child.name}
+                </Link>
+                <div className="flex items-center gap-2">
+                  {statusBadge(child.status)}
+                  <span className="tabular-nums">
+                    {`${child.progress.completedIssueCount} of ${child.progress.issueCount} issues complete · ${child.progress.progressPercent}%`}
+                  </span>
+                </div>
+              </li>
+            ))}
+          </ul>
+        </CardContent>
+      </Card>
+    </Section>
   )
 }
 
@@ -123,8 +122,12 @@ export function GoalDetail({
         description={
           goal.summary || goal.description ? (
             <>
-              {goal.summary ? <span className="text-fg block">{goal.summary}</span> : null}
-              {goal.description ? <span className="block">{goal.description}</span> : null}
+              {goal.summary ? (
+                <span className="text-fg block">{goal.summary}</span>
+              ) : null}
+              {goal.description ? (
+                <span className="block">{goal.description}</span>
+              ) : null}
             </>
           ) : undefined
         }
@@ -261,10 +264,7 @@ export function GoalDetail({
                 label="Target"
                 value={formatDate(goal.targetDate)}
               />
-              <DetailCardFact
-                label="Order"
-                value={String(goal.position)}
-              />
+              <DetailCardFact label="Order" value={String(goal.position)} />
               <DetailCardFact
                 label="Updated"
                 value={formatDate(goal.updatedAt)}

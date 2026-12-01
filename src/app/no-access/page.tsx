@@ -1,5 +1,6 @@
-import { ProjectsButton } from '@/design-system/primitives/projects-button'
 import { isLocalIdentity } from '@/lib/configuration'
+import { buttonVariants } from '@/design-system/primitives/button'
+import Link from 'next/link'
 
 export default function NoAccessPage() {
   const accountUrl = isLocalIdentity()
@@ -14,13 +15,16 @@ export default function NoAccessPage() {
           Projects.
         </p>
         <div className="flex justify-center gap-2">
-          <ProjectsButton variant="secondary" href="/login">
+          <Link
+            href={'/login'}
+            className={buttonVariants({ variant: 'secondary' })}
+          >
             Change account
-          </ProjectsButton>
+          </Link>
           {accountUrl && (
-            <ProjectsButton href={accountUrl}>
+            <Link href={accountUrl} className={buttonVariants()}>
               Go to my 876 account
-            </ProjectsButton>
+            </Link>
           )}
         </div>
       </div>

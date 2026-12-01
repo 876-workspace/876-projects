@@ -4,10 +4,6 @@ import { ExternalTrackingData } from '@/features/projects/components/external-tr
 import { LinkedDocumentsData } from '@/features/delivery/components/linked-documents-data'
 import { formatAgentBrief } from '@876/projects/agent-brief'
 import { projectsWebOrigin } from '@876/projects/shared/projects-origins'
-import {
-  DropdownMenu,
-  DropdownMenuTrigger,
-} from '@/components/ui/components/dropdown-menu'
 import { MoreHorizontalIcon } from '@/components/ui/icons'
 import { notFound, redirect } from 'next/navigation'
 import { Suspense } from 'react'
@@ -33,10 +29,6 @@ import { loadActivityAgentMap } from '@/features/projects/load-activity-agents'
 import { loadMemberLabels } from '@/features/projects/member-labels'
 import { projects } from '@/lib/clients/projects'
 import { getIssueVisibility } from '@/lib/visibility'
-import { ProjectsMenuContent } from '@/design-system/primitives/projects-menu'
-import { ProjectsSheetTrigger } from '@/design-system/overlays/projects-sheet'
-import { ProjectsSkeleton } from '@/design-system/surfaces/projects-skeleton'
-import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
 
 import { IssueActivityTimeline } from './issue-activity.js'
 import { IssueHeader } from './issue-header.js'
@@ -50,6 +42,14 @@ import { IssueDetailsRail } from './issue-details-rail.js'
 import { IssueWorkPanel } from './issue-work-panel.js'
 import { IssueTabs } from './issue-tabs.js'
 import type { IssuePageSection } from './issue-route-page.js'
+import { Callout } from '@/design-system/data/callout'
+import { SheetTrigger } from '@/design-system/overlays/sheet'
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuTrigger,
+} from '@/design-system/overlays/dropdown-menu'
+import { Skeleton } from '@/design-system/data/skeleton'
 
 export async function IssueDetailData({
   orgId,
@@ -80,12 +80,13 @@ export async function IssueDetailData({
   if (issueResult.error?.code === 'projects/issue-not-found') notFound()
   if (issueResult.error || !issueResult.data)
     return (
-      <ProjectsNotice
-        title="The issue could not be loaded"
-        description={
-          issueResult.error?.message ?? 'The issue could not be loaded.'
-        }
-      />
+      <Callout
+        tone="negative"
+        role="alert"
+        label="The issue could not be loaded"
+      >
+        {issueResult.error?.message ?? 'The issue could not be loaded.'}
+      </Callout>
     )
 
   const issue = issueResult.data
@@ -182,10 +183,10 @@ export async function IssueDetailData({
   return (
     <div className="w-full" data-issue-view>
       {issue.archivedAt != null ? (
-        <ProjectsNotice
-          title="This issue is archived"
-          description="Its status and history are preserved. Restore it to return it to issue lists."
-        />
+        <Callout tone="negative" role="alert" label="This issue is archived">
+          Its status and history are preserved. Restore it to return it to issue
+          lists.
+        </Callout>
       ) : null}
       {canEdit ? (
         <IssueArchiveAction
@@ -211,9 +212,9 @@ export async function IssueDetailData({
             </DropdownMenuTrigger>
           }
           detailsTrigger={
-            <ProjectsSheetTrigger className="focus-visible:outline-info text-fg-muted hover:text-fg min-h-8 cursor-pointer px-1 text-xs hover:underline focus-visible:outline-2">
+            <SheetTrigger className="focus-visible:outline-info text-fg-muted hover:text-fg min-h-8 cursor-pointer px-1 text-xs hover:underline focus-visible:outline-2">
               Details ›
-            </ProjectsSheetTrigger>
+            </SheetTrigger>
           }
           actions={
             <>
@@ -289,7 +290,7 @@ export async function IssueDetailData({
             </>
           }
         />
-        <ProjectsMenuContent align="end" className="w-64">
+        <DropdownMenuContent align="end" className="w-64">
           <SubscribeButton
             subjectType="work-item"
             subjectId={issue.identifier}
@@ -311,15 +312,18 @@ export async function IssueDetailData({
             mode="menu-items"
             menuItemsClassName="sm:hidden"
           />
-        </ProjectsMenuContent>
+        </DropdownMenuContent>
       </DropdownMenu>
       <IssueTabs issueRef={issue.identifier} canViewDelivery={canUseDelivery} />
       {enrichmentError ? (
         <div className="pt-3">
-          <ProjectsNotice
-            title="Some issue details could not be loaded"
-            description={enrichmentError.message}
-          />
+          <Callout
+            tone="negative"
+            role="alert"
+            label="Some issue details could not be loaded"
+          >
+            {enrichmentError.message}
+          </Callout>
         </div>
       ) : null}
       <div
@@ -343,8 +347,8 @@ export async function IssueDetailData({
                   <Suspense
                     fallback={
                       <div className="space-y-3">
-                        <ProjectsSkeleton className="h-4 w-36" />
-                        <ProjectsSkeleton className="h-24 w-full" />
+                        <Skeleton className="h-4 w-36" />
+                        <Skeleton className="h-24 w-full" />
                       </div>
                     }
                   >
@@ -385,10 +389,13 @@ export async function IssueDetailData({
                 />
               </div>
               {timelineEventsResult?.error ? (
-                <ProjectsNotice
-                  title="Some activity could not be loaded"
-                  description={timelineEventsResult.error.message}
-                />
+                <Callout
+                  tone="negative"
+                  role="alert"
+                  label="Some activity could not be loaded"
+                >
+                  {timelineEventsResult.error.message}
+                </Callout>
               ) : null}
               {canViewDocs && issue.projectId ? (
                 <Suspense
@@ -413,8 +420,8 @@ export async function IssueDetailData({
             <Suspense
               fallback={
                 <div className="space-y-3">
-                  <ProjectsSkeleton className="h-5 w-40" />
-                  <ProjectsSkeleton className="h-40 w-full" />
+                  <Skeleton className="h-5 w-40" />
+                  <Skeleton className="h-40 w-full" />
                 </div>
               }
             >
@@ -434,8 +441,8 @@ export async function IssueDetailData({
             <Suspense
               fallback={
                 <div className="space-y-3">
-                  <ProjectsSkeleton className="h-16 w-full" />
-                  <ProjectsSkeleton className="h-16 w-full" />
+                  <Skeleton className="h-16 w-full" />
+                  <Skeleton className="h-16 w-full" />
                 </div>
               }
             >
@@ -457,9 +464,9 @@ export async function IssueDetailData({
             <Suspense
               fallback={
                 <div className="space-y-3">
-                  <ProjectsSkeleton className="h-8 w-full" />
-                  <ProjectsSkeleton className="h-8 w-full" />
-                  <ProjectsSkeleton className="h-8 w-full" />
+                  <Skeleton className="h-8 w-full" />
+                  <Skeleton className="h-8 w-full" />
+                  <Skeleton className="h-8 w-full" />
                 </div>
               }
             >
@@ -474,8 +481,8 @@ export async function IssueDetailData({
             <Suspense
               fallback={
                 <div className="space-y-3">
-                  <ProjectsSkeleton className="h-12 w-full" />
-                  <ProjectsSkeleton className="h-12 w-full" />
+                  <Skeleton className="h-12 w-full" />
+                  <Skeleton className="h-12 w-full" />
                 </div>
               }
             >
@@ -532,8 +539,8 @@ export async function IssueDetailData({
           <Suspense
             fallback={
               <div className="space-y-2 px-3.5 py-3">
-                <ProjectsSkeleton className="h-4 w-24" />
-                <ProjectsSkeleton className="h-16 w-full" />
+                <Skeleton className="h-4 w-24" />
+                <Skeleton className="h-16 w-full" />
               </div>
             }
           >
@@ -553,7 +560,7 @@ export async function IssueDetailData({
           <Suspense
             fallback={
               <div className="border-line border-t px-3.5 py-3">
-                <ProjectsSkeleton className="h-8 w-full" />
+                <Skeleton className="h-8 w-full" />
               </div>
             }
           >
@@ -600,10 +607,13 @@ async function IssueActivityData({
   ])
   if (events.error)
     return (
-      <ProjectsNotice
-        title="Activity could not be loaded"
-        description={events.error.message}
-      />
+      <Callout
+        tone="negative"
+        role="alert"
+        label="Activity could not be loaded"
+      >
+        {events.error.message}
+      </Callout>
     )
 
   const eventList = events.data?.data ?? []

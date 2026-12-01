@@ -1,10 +1,10 @@
 'use client'
 
 import { useState } from 'react'
-import { ProjectsButton } from '@/design-system/primitives/projects-button'
-import { ProjectsCard } from '@/design-system/primitives/projects-card'
-import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
 import { request } from '@/lib/client/request'
+import { Card, CardContent } from '@/design-system/data/card'
+import { Callout } from '@/design-system/data/callout'
+import { Button } from '@/design-system/primitives/button'
 
 export type DependencyProjectSummary = {
   id: string
@@ -33,7 +33,9 @@ export type ProjectCandidateOption = {
 
 const TERMINAL_PROJECT_STATUSES = new Set(['completed', 'canceled'])
 
-export function isBlockingDependencyStatus(status: string | undefined): boolean {
+export function isBlockingDependencyStatus(
+  status: string | undefined
+): boolean {
   if (!status) return true
   return !TERMINAL_PROJECT_STATUSES.has(status)
 }
@@ -71,7 +73,9 @@ export function formatDependencyStatusLabel(status: string | undefined): {
     default:
       return {
         glyph: '○',
-        statusLabel: status ? status.charAt(0).toUpperCase() + status.slice(1) : 'Planned',
+        statusLabel: status
+          ? status.charAt(0).toUpperCase() + status.slice(1)
+          : 'Planned',
         stateText: 'Active blocker',
       }
   }
@@ -184,195 +188,214 @@ export function ProjectDependenciesPanel({
   ).length
 
   return (
-    <ProjectsCard>
-      <div className="flex flex-col gap-4">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div>
-            <h2 className="text-fg text-small font-semibold">
-              Project dependencies
-            </h2>
-            <p className="text-fg-muted text-caption mt-1">
-              Directed prerequisites (depends on) and downstream projects
-              (depended on by).
-            </p>
+    <Card>
+      <CardContent>
+        <div className="flex flex-col gap-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 className="text-fg text-small font-semibold">
+                Project dependencies
+              </h2>
+              <p className="text-fg-muted text-caption mt-1">
+                Directed prerequisites (depends on) and downstream projects
+                (depended on by).
+              </p>
+            </div>
+            <span
+              className="rounded-control border-line bg-surface-muted text-fg text-caption inline-flex min-h-11 items-center gap-1.5 border px-3 py-1.5 font-medium"
+              aria-label="Active dependency blockers"
+            >
+              <span aria-hidden="true">
+                {activeBlockerCount > 0 ? '!' : '✓'}
+              </span>
+              <span>
+                {activeBlockerCount === 0
+                  ? '0 active blockers'
+                  : `${activeBlockerCount} active ${activeBlockerCount === 1 ? 'blocker' : 'blockers'}`}
+              </span>
+            </span>
           </div>
-          <span
-            className="rounded-control border-line bg-surface-muted text-fg inline-flex min-h-11 items-center gap-1.5 border px-3 py-1.5 text-caption font-medium"
-            aria-label="Active dependency blockers"
-          >
-            <span aria-hidden="true">
-              {activeBlockerCount > 0 ? '!' : '✓'}
-            </span>
-            <span>
-              {activeBlockerCount === 0
-                ? '0 active blockers'
-                : `${activeBlockerCount} active ${activeBlockerCount === 1 ? 'blocker' : 'blockers'}`}
-            </span>
-          </span>
-        </div>
 
-        {error ? (
-          <ProjectsNotice
-            title="Dependency update failed"
-            description={error}
-          />
-        ) : null}
-
-        <div className="grid gap-4 md:grid-cols-2">
-          <section aria-labelledby="depends-on-heading" className="flex flex-col gap-2">
-            <h3
-              id="depends-on-heading"
-              className="text-fg text-caption font-semibold uppercase tracking-wide"
+          {error ? (
+            <Callout
+              tone="negative"
+              role="alert"
+              label="Dependency update failed"
             >
-              Depends on ({dependsOn.length})
-            </h3>
-            {dependsOn.length === 0 ? (
-              <p className="text-fg-muted text-caption">
-                No upstream project dependencies.
-              </p>
-            ) : (
-              <ul className="divide-line divide-y">
-                {dependsOn.map((edge) => {
-                  const target = edge.project
-                  const statusMeta = formatDependencyStatusLabel(target?.status)
-                  const targetName = target
-                    ? `${target.key} · ${target.name}`
-                    : edge.dependsOnProjectId
-                  return (
-                    <li
-                      key={edge.id}
-                      className="flex flex-wrap items-center justify-between gap-3 py-2.5"
-                    >
-                      <div className="flex flex-col gap-1">
-                        <a
-                          href={`/projects/${encodeURIComponent(edge.dependsOnProjectId)}`}
-                          className="text-fg inline-flex min-h-11 items-center text-small font-medium underline-offset-2 hover:underline"
-                        >
-                          {targetName}
-                        </a>
-                        <div className="text-fg-muted flex flex-wrap items-center gap-2 text-caption">
-                          <span>
-                            <span aria-hidden="true">{statusMeta.glyph} </span>
-                            Status: {statusMeta.statusLabel} ({statusMeta.stateText})
-                          </span>
-                          {edge.note ? <span>· Note: {edge.note}</span> : null}
-                        </div>
-                      </div>
-                      {canEdit ? (
-                        <ProjectsButton
-                          type="button"
-                          variant="secondary"
-                          className="min-h-11 min-w-11 px-3"
-                          disabled={pending}
-                          aria-label={`Remove dependency on ${target?.name ?? edge.dependsOnProjectId}`}
-                          onClick={() => void handleRemove(edge.id)}
-                        >
-                          Remove
-                        </ProjectsButton>
-                      ) : null}
-                    </li>
-                  )
-                })}
-              </ul>
-            )}
-          </section>
+              {error}
+            </Callout>
+          ) : null}
 
-          <section
-            aria-labelledby="depended-on-by-heading"
-            className="flex flex-col gap-2"
-          >
-            <h3
-              id="depended-on-by-heading"
-              className="text-fg text-caption font-semibold uppercase tracking-wide"
+          <div className="grid gap-4 md:grid-cols-2">
+            <section
+              aria-labelledby="depends-on-heading"
+              className="flex flex-col gap-2"
             >
-              Depended on by ({dependedOnBy.length})
-            </h3>
-            {dependedOnBy.length === 0 ? (
-              <p className="text-fg-muted text-caption">
-                No downstream projects depend on this project.
-              </p>
-            ) : (
-              <ul className="divide-line divide-y">
-                {dependedOnBy.map((edge) => {
-                  const dependent = edge.project
-                  const statusMeta = formatDependencyStatusLabel(
-                    dependent?.status
-                  )
-                  const dependentName = dependent
-                    ? `${dependent.key} · ${dependent.name}`
-                    : edge.projectId
-                  return (
-                    <li
-                      key={edge.id}
-                      className="flex flex-wrap items-center justify-between gap-3 py-2.5"
-                    >
-                      <div className="flex flex-col gap-1">
-                        <a
-                          href={`/projects/${encodeURIComponent(edge.projectId)}`}
-                          className="text-fg inline-flex min-h-11 items-center text-small font-medium underline-offset-2 hover:underline"
-                        >
-                          {dependentName}
-                        </a>
-                        <div className="text-fg-muted flex flex-wrap items-center gap-2 text-caption">
-                          <span>
-                            <span aria-hidden="true">{statusMeta.glyph} </span>
-                            Status: {statusMeta.statusLabel}
-                          </span>
-                          {edge.note ? <span>· Note: {edge.note}</span> : null}
-                        </div>
-                      </div>
-                    </li>
-                  )
-                })}
-              </ul>
-            )}
-          </section>
-        </div>
-
-        {canEdit ? (
-          <form
-            className="border-line flex flex-wrap items-end gap-3 border-t pt-3"
-            onSubmit={(event) => void handleAdd(event)}
-          >
-            <label className="text-fg text-caption flex min-w-56 flex-col gap-1.5 font-medium">
-              Depends on project
-              <select
-                aria-label="Depends on project"
-                required
-                className="rounded-control border-line bg-raised min-h-11 border px-3 py-2"
-                value={selectedProjectId}
-                onChange={(event) => setSelectedProjectId(event.target.value)}
+              <h3
+                id="depends-on-heading"
+                className="text-fg text-caption font-semibold tracking-wide uppercase"
               >
-                <option value="">Choose a project</option>
-                {selectableProjects.map((candidate) => (
-                  <option key={candidate.id} value={candidate.id}>
-                    {candidate.key} · {candidate.name}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label className="text-fg text-caption flex min-w-56 flex-1 flex-col gap-1.5 font-medium">
-              Dependency note (optional)
-              <input
-                type="text"
-                aria-label="Dependency note"
-                maxLength={500}
-                placeholder="Why this prerequisite is needed"
-                className="rounded-control border-line bg-raised min-h-11 border px-3 py-2"
-                value={note}
-                onChange={(event) => setNote(event.target.value)}
-              />
-            </label>
-            <ProjectsButton
-              type="submit"
-              className="min-h-11 min-w-11 px-4"
-              disabled={pending || !selectedProjectId}
+                Depends on ({dependsOn.length})
+              </h3>
+              {dependsOn.length === 0 ? (
+                <p className="text-fg-muted text-caption">
+                  No upstream project dependencies.
+                </p>
+              ) : (
+                <ul className="divide-line divide-y">
+                  {dependsOn.map((edge) => {
+                    const target = edge.project
+                    const statusMeta = formatDependencyStatusLabel(
+                      target?.status
+                    )
+                    const targetName = target
+                      ? `${target.key} · ${target.name}`
+                      : edge.dependsOnProjectId
+                    return (
+                      <li
+                        key={edge.id}
+                        className="flex flex-wrap items-center justify-between gap-3 py-2.5"
+                      >
+                        <div className="flex flex-col gap-1">
+                          <a
+                            href={`/projects/${encodeURIComponent(edge.dependsOnProjectId)}`}
+                            className="text-fg text-small inline-flex min-h-11 items-center font-medium underline-offset-2 hover:underline"
+                          >
+                            {targetName}
+                          </a>
+                          <div className="text-fg-muted text-caption flex flex-wrap items-center gap-2">
+                            <span>
+                              <span aria-hidden="true">
+                                {statusMeta.glyph}{' '}
+                              </span>
+                              Status: {statusMeta.statusLabel} (
+                              {statusMeta.stateText})
+                            </span>
+                            {edge.note ? (
+                              <span>· Note: {edge.note}</span>
+                            ) : null}
+                          </div>
+                        </div>
+                        {canEdit ? (
+                          <Button
+                            type="button"
+                            variant="secondary"
+                            className="min-h-11 min-w-11 px-3"
+                            disabled={pending}
+                            aria-label={`Remove dependency on ${target?.name ?? edge.dependsOnProjectId}`}
+                            onClick={() => void handleRemove(edge.id)}
+                          >
+                            Remove
+                          </Button>
+                        ) : null}
+                      </li>
+                    )
+                  })}
+                </ul>
+              )}
+            </section>
+
+            <section
+              aria-labelledby="depended-on-by-heading"
+              className="flex flex-col gap-2"
             >
-              Add dependency
-            </ProjectsButton>
-          </form>
-        ) : null}
-      </div>
-    </ProjectsCard>
+              <h3
+                id="depended-on-by-heading"
+                className="text-fg text-caption font-semibold tracking-wide uppercase"
+              >
+                Depended on by ({dependedOnBy.length})
+              </h3>
+              {dependedOnBy.length === 0 ? (
+                <p className="text-fg-muted text-caption">
+                  No downstream projects depend on this project.
+                </p>
+              ) : (
+                <ul className="divide-line divide-y">
+                  {dependedOnBy.map((edge) => {
+                    const dependent = edge.project
+                    const statusMeta = formatDependencyStatusLabel(
+                      dependent?.status
+                    )
+                    const dependentName = dependent
+                      ? `${dependent.key} · ${dependent.name}`
+                      : edge.projectId
+                    return (
+                      <li
+                        key={edge.id}
+                        className="flex flex-wrap items-center justify-between gap-3 py-2.5"
+                      >
+                        <div className="flex flex-col gap-1">
+                          <a
+                            href={`/projects/${encodeURIComponent(edge.projectId)}`}
+                            className="text-fg text-small inline-flex min-h-11 items-center font-medium underline-offset-2 hover:underline"
+                          >
+                            {dependentName}
+                          </a>
+                          <div className="text-fg-muted text-caption flex flex-wrap items-center gap-2">
+                            <span>
+                              <span aria-hidden="true">
+                                {statusMeta.glyph}{' '}
+                              </span>
+                              Status: {statusMeta.statusLabel}
+                            </span>
+                            {edge.note ? (
+                              <span>· Note: {edge.note}</span>
+                            ) : null}
+                          </div>
+                        </div>
+                      </li>
+                    )
+                  })}
+                </ul>
+              )}
+            </section>
+          </div>
+
+          {canEdit ? (
+            <form
+              className="border-line flex flex-wrap items-end gap-3 border-t pt-3"
+              onSubmit={(event) => void handleAdd(event)}
+            >
+              <label className="text-fg text-caption flex min-w-56 flex-col gap-1.5 font-medium">
+                Depends on project
+                <select
+                  aria-label="Depends on project"
+                  required
+                  className="rounded-control border-line bg-raised min-h-11 border px-3 py-2"
+                  value={selectedProjectId}
+                  onChange={(event) => setSelectedProjectId(event.target.value)}
+                >
+                  <option value="">Choose a project</option>
+                  {selectableProjects.map((candidate) => (
+                    <option key={candidate.id} value={candidate.id}>
+                      {candidate.key} · {candidate.name}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label className="text-fg text-caption flex min-w-56 flex-1 flex-col gap-1.5 font-medium">
+                Dependency note (optional)
+                <input
+                  type="text"
+                  aria-label="Dependency note"
+                  maxLength={500}
+                  placeholder="Why this prerequisite is needed"
+                  className="rounded-control border-line bg-raised min-h-11 border px-3 py-2"
+                  value={note}
+                  onChange={(event) => setNote(event.target.value)}
+                />
+              </label>
+              <Button
+                type="submit"
+                className="min-h-11 min-w-11 px-4"
+                disabled={pending || !selectedProjectId}
+              >
+                Add dependency
+              </Button>
+            </form>
+          ) : null}
+        </div>
+      </CardContent>
+    </Card>
   )
 }

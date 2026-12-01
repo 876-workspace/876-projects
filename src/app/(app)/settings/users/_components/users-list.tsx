@@ -13,13 +13,13 @@ import { ProjectsTableRow } from '@/design-system/data/projects-table-row'
 import { StatusChip } from '@/design-system/data/status-dot'
 import { useTableDensity } from '@/design-system/data/table-density'
 import { TableDensityToggle } from '@/design-system/data/table-density-toggle'
-import { ProjectsNativeSelect } from '@/design-system/primitives/projects-native-select'
 import { memberName, memberRoleLabel } from '../_lib/member-utils.js'
 import { resolveUserStatus } from '../_lib/user-status.js'
 import type { OrgMember } from '@/types/users'
 
 import { MemberAvatar } from './member-avatar.js'
 import { MemberRoleActions } from './member-role-actions.js'
+import { NativeSelect } from '@/design-system/forms/native-select'
 
 function memberHref(id: string): string {
   return `/settings/users/${encodeURIComponent(id)}`
@@ -130,7 +130,7 @@ export function UsersList({
               name="status"
               value={searchParams.get('status') ?? 'active'}
             />
-            <ProjectsNativeSelect
+            <NativeSelect
               name="projects_access"
               aria-label="Projects access"
               defaultValue={accessFilter}
@@ -139,8 +139,8 @@ export function UsersList({
               <option value="all">Access: All</option>
               <option value="yes">Projects users</option>
               <option value="no">No Projects access</option>
-            </ProjectsNativeSelect>
-            <ProjectsNativeSelect
+            </NativeSelect>
+            <NativeSelect
               name="member_type"
               aria-label="Type"
               defaultValue={typeFilter}
@@ -148,8 +148,8 @@ export function UsersList({
             >
               <option value="all">All types</option>
               <option value="guest">Guests</option>
-            </ProjectsNativeSelect>
-            <ProjectsNativeSelect
+            </NativeSelect>
+            <NativeSelect
               name="role"
               aria-label="Role"
               defaultValue={roleFilter}
@@ -163,8 +163,8 @@ export function UsersList({
                     {role}
                   </option>
                 ))}
-            </ProjectsNativeSelect>
-            <ProjectsNativeSelect
+            </NativeSelect>
+            <NativeSelect
               name="team"
               aria-label="Team"
               defaultValue={teamFilter}
@@ -176,16 +176,12 @@ export function UsersList({
                   {name}
                 </option>
               ))}
-            </ProjectsNativeSelect>
+            </NativeSelect>
           </form>
         }
         footer={`${filteredRows.length} ${filteredRows.length === 1 ? 'user' : 'users'} in this view`}
       >
-        <ProjectsTable
-          caption="Users"
-          density={density}
-          columns={columns}
-        >
+        <ProjectsTable caption="Users" density={density} columns={columns}>
           {filteredRows.length === 0 ? (
             <ProjectsTableEmpty colSpan={columns.length} title="No users" />
           ) : (

@@ -2,12 +2,12 @@
 
 import { useState } from 'react'
 import Link from 'next/link'
-import { ProjectsButton } from '@/design-system/primitives/projects-button'
-import { ProjectsCard } from '@/design-system/primitives/projects-card'
-import { ProjectsNativeSelect } from '@/design-system/primitives/projects-native-select'
-import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
-import { ProjectsSwitch } from '@/design-system/primitives/projects-switch'
 import { request } from '@/lib/client/request'
+import { Card, CardContent } from '@/design-system/data/card'
+import { Callout } from '@/design-system/data/callout'
+import { Switch } from '@/design-system/forms/switch'
+import { NativeSelect } from '@/design-system/forms/native-select'
+import { Button } from '@/design-system/primitives/button'
 
 export type TeamCycleSettingsValue = {
   enabled: boolean
@@ -76,173 +76,183 @@ export function TeamCycleSettings({
   const fieldsLocked = locked || !value?.enabled
 
   return (
-    <ProjectsCard>
-      <section
-        aria-labelledby="team-cycles-heading"
-        className="flex flex-col gap-4 p-4"
-      >
-        <div>
-          <h2
-            id="team-cycles-heading"
-            className="text-fg text-heading font-medium"
-          >
-            Cycles
-          </h2>
-          <p className="text-fg-muted text-caption">
-            Run this Team on a repeating cadence. Upcoming cycles are created
-            automatically.{' '}
-            <Link
-              href={`/teams/${encodeURIComponent(teamId)}/cycles`}
-              className="underline"
+    <Card>
+      <CardContent>
+        <section
+          aria-labelledby="team-cycles-heading"
+          className="flex flex-col gap-4 p-4"
+        >
+          <div>
+            <h2
+              id="team-cycles-heading"
+              className="text-fg text-heading font-medium"
             >
-              View Team cycles
-            </Link>
-          </p>
-        </div>
-        {loadError || !value ? (
-          <ProjectsNotice
-            title="Cycle settings could not be loaded"
-            description={loadError ?? 'Reload the page to try again.'}
-          />
-        ) : (
-          <>
-            {error ? (
-              <ProjectsNotice
-                title="Cycle settings were not saved"
-                description={error}
-              />
-            ) : null}
-            <div className="flex items-center gap-3">
-              <ProjectsSwitch
-                aria-label="Enable cycles"
-                checked={value.enabled}
-                disabled={locked}
-                onCheckedChange={(enabled) => patch({ enabled })}
-              />
-              <span className="text-small">Enable cycles for this Team</span>
-            </div>
-            <div className="grid gap-3 sm:grid-cols-2">
-              <label className="text-caption flex flex-col gap-1">
-                Cycle duration
-                <ProjectsNativeSelect
-                  value={value.durationWeeks}
-                  disabled={fieldsLocked}
-                  onChange={(event) =>
-                    patch({ durationWeeks: Number(event.target.value) })
-                  }
+              Cycles
+            </h2>
+            <p className="text-fg-muted text-caption">
+              Run this Team on a repeating cadence. Upcoming cycles are created
+              automatically.{' '}
+              <Link
+                href={`/teams/${encodeURIComponent(teamId)}/cycles`}
+                className="underline"
+              >
+                View Team cycles
+              </Link>
+            </p>
+          </div>
+          {loadError || !value ? (
+            <Callout
+              tone="negative"
+              role="alert"
+              label="Cycle settings could not be loaded"
+            >
+              {loadError ?? 'Reload the page to try again.'}
+            </Callout>
+          ) : (
+            <>
+              {error ? (
+                <Callout
+                  tone="negative"
+                  role="alert"
+                  label="Cycle settings were not saved"
                 >
-                  {range(1, 8).map((weeks) => (
-                    <option key={weeks} value={weeks}>
-                      {weeks} {weeks === 1 ? 'week' : 'weeks'}
-                    </option>
-                  ))}
-                </ProjectsNativeSelect>
-              </label>
-              <label className="text-caption flex flex-col gap-1">
-                Cooldown between cycles
-                <ProjectsNativeSelect
-                  value={value.cooldownWeeks}
-                  disabled={fieldsLocked}
-                  onChange={(event) =>
-                    patch({ cooldownWeeks: Number(event.target.value) })
-                  }
-                >
-                  {range(0, 2).map((weeks) => (
-                    <option key={weeks} value={weeks}>
-                      {weeks} {weeks === 1 ? 'week' : 'weeks'}
-                    </option>
-                  ))}
-                </ProjectsNativeSelect>
-              </label>
-              <label className="text-caption flex flex-col gap-1">
-                Cycles start on
-                <ProjectsNativeSelect
-                  value={value.startWeekday}
-                  disabled={fieldsLocked}
-                  onChange={(event) =>
-                    patch({ startWeekday: Number(event.target.value) })
-                  }
-                >
-                  {WEEKDAYS.map((day, index) => (
-                    <option key={day} value={index}>
-                      {day}
-                    </option>
-                  ))}
-                </ProjectsNativeSelect>
-              </label>
-              <label className="text-caption flex flex-col gap-1">
-                Timezone (IANA name)
-                <input
-                  className="border-line bg-raised text-small rounded-md border px-2 py-1.5"
-                  value={value.timezone}
-                  disabled={fieldsLocked}
-                  onChange={(event) => patch({ timezone: event.target.value })}
-                />
-              </label>
-              <label className="text-caption flex flex-col gap-1">
-                Upcoming cycles to keep created
-                <ProjectsNativeSelect
-                  value={value.upcomingCount}
-                  disabled={fieldsLocked}
-                  onChange={(event) =>
-                    patch({ upcomingCount: Number(event.target.value) })
-                  }
-                >
-                  {range(1, 6).map((count) => (
-                    <option key={count} value={count}>
-                      {count}
-                    </option>
-                  ))}
-                </ProjectsNativeSelect>
-              </label>
-            </div>
-            <div className="flex items-center gap-3">
-              <ProjectsSwitch
-                aria-label="Auto-add active issues"
-                checked={value.autoAddActiveIssues}
-                disabled={fieldsLocked}
-                onCheckedChange={(autoAddActiveIssues) =>
-                  patch({ autoAddActiveIssues })
-                }
-              />
-              <span className="text-small">
-                Automatically add active issues to the current cycle
-              </span>
-            </div>
-            <div className="flex items-center gap-3">
-              <ProjectsSwitch
-                aria-label="Roll over unfinished issues"
-                checked={value.rollover}
-                disabled={fieldsLocked}
-                onCheckedChange={(rollover) => patch({ rollover })}
-              />
-              <span className="text-small">
-                Move unfinished issues to the next cycle when a cycle ends
-              </span>
-            </div>
-            {canManage ? (
+                  {error}
+                </Callout>
+              ) : null}
               <div className="flex items-center gap-3">
-                <ProjectsButton
-                  size="sm"
-                  disabled={pending}
-                  onClick={() => void save()}
-                >
-                  Save cycle settings
-                </ProjectsButton>
-                {saved ? (
-                  <span role="status" className="text-fg-muted text-caption">
-                    Saved
-                  </span>
-                ) : null}
+                <Switch
+                  aria-label="Enable cycles"
+                  checked={value.enabled}
+                  disabled={locked}
+                  onCheckedChange={(enabled) => patch({ enabled })}
+                />
+                <span className="text-small">Enable cycles for this Team</span>
               </div>
-            ) : (
-              <p className="text-fg-muted text-caption">
-                Only Team owners can change cycle settings.
-              </p>
-            )}
-          </>
-        )}
-      </section>
-    </ProjectsCard>
+              <div className="grid gap-3 sm:grid-cols-2">
+                <label className="text-caption flex flex-col gap-1">
+                  Cycle duration
+                  <NativeSelect
+                    value={value.durationWeeks}
+                    disabled={fieldsLocked}
+                    onChange={(event) =>
+                      patch({ durationWeeks: Number(event.target.value) })
+                    }
+                  >
+                    {range(1, 8).map((weeks) => (
+                      <option key={weeks} value={weeks}>
+                        {weeks} {weeks === 1 ? 'week' : 'weeks'}
+                      </option>
+                    ))}
+                  </NativeSelect>
+                </label>
+                <label className="text-caption flex flex-col gap-1">
+                  Cooldown between cycles
+                  <NativeSelect
+                    value={value.cooldownWeeks}
+                    disabled={fieldsLocked}
+                    onChange={(event) =>
+                      patch({ cooldownWeeks: Number(event.target.value) })
+                    }
+                  >
+                    {range(0, 2).map((weeks) => (
+                      <option key={weeks} value={weeks}>
+                        {weeks} {weeks === 1 ? 'week' : 'weeks'}
+                      </option>
+                    ))}
+                  </NativeSelect>
+                </label>
+                <label className="text-caption flex flex-col gap-1">
+                  Cycles start on
+                  <NativeSelect
+                    value={value.startWeekday}
+                    disabled={fieldsLocked}
+                    onChange={(event) =>
+                      patch({ startWeekday: Number(event.target.value) })
+                    }
+                  >
+                    {WEEKDAYS.map((day, index) => (
+                      <option key={day} value={index}>
+                        {day}
+                      </option>
+                    ))}
+                  </NativeSelect>
+                </label>
+                <label className="text-caption flex flex-col gap-1">
+                  Timezone (IANA name)
+                  <input
+                    className="border-line bg-raised text-small rounded-md border px-2 py-1.5"
+                    value={value.timezone}
+                    disabled={fieldsLocked}
+                    onChange={(event) =>
+                      patch({ timezone: event.target.value })
+                    }
+                  />
+                </label>
+                <label className="text-caption flex flex-col gap-1">
+                  Upcoming cycles to keep created
+                  <NativeSelect
+                    value={value.upcomingCount}
+                    disabled={fieldsLocked}
+                    onChange={(event) =>
+                      patch({ upcomingCount: Number(event.target.value) })
+                    }
+                  >
+                    {range(1, 6).map((count) => (
+                      <option key={count} value={count}>
+                        {count}
+                      </option>
+                    ))}
+                  </NativeSelect>
+                </label>
+              </div>
+              <div className="flex items-center gap-3">
+                <Switch
+                  aria-label="Auto-add active issues"
+                  checked={value.autoAddActiveIssues}
+                  disabled={fieldsLocked}
+                  onCheckedChange={(autoAddActiveIssues) =>
+                    patch({ autoAddActiveIssues })
+                  }
+                />
+                <span className="text-small">
+                  Automatically add active issues to the current cycle
+                </span>
+              </div>
+              <div className="flex items-center gap-3">
+                <Switch
+                  aria-label="Roll over unfinished issues"
+                  checked={value.rollover}
+                  disabled={fieldsLocked}
+                  onCheckedChange={(rollover) => patch({ rollover })}
+                />
+                <span className="text-small">
+                  Move unfinished issues to the next cycle when a cycle ends
+                </span>
+              </div>
+              {canManage ? (
+                <div className="flex items-center gap-3">
+                  <Button
+                    size="sm"
+                    disabled={pending}
+                    onClick={() => void save()}
+                  >
+                    Save cycle settings
+                  </Button>
+                  {saved ? (
+                    <span role="status" className="text-fg-muted text-caption">
+                      Saved
+                    </span>
+                  ) : null}
+                </div>
+              ) : (
+                <p className="text-fg-muted text-caption">
+                  Only Team owners can change cycle settings.
+                </p>
+              )}
+            </>
+          )}
+        </section>
+      </CardContent>
+    </Card>
   )
 }

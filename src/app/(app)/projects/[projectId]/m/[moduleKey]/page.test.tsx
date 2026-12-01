@@ -34,8 +34,8 @@ vi.mock('@/lib/custom-modules/service-with-roles', () => ({
 vi.mock('@/features/projects/components/record-list', () => ({
   ProjectsRecordList: () => <div data-testid="record-list" />,
 }))
-vi.mock('@/design-system/primitives/projects-filter-select', () => ({
-  ProjectsFilterSelect: (props: Record<string, unknown>) => {
+vi.mock('@/components/patterns/filter-select', () => ({
+  FilterSelect: (props: Record<string, unknown>) => {
     mocks.filterSelect(props)
     return <select aria-label="Filter by status" />
   },

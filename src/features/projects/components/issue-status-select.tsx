@@ -11,10 +11,10 @@ import {
   recordIssueRevision,
   offerPropertyUndo,
 } from './issue-property-mutation.js'
-import { ProjectsButton } from '@/design-system/primitives/projects-button'
-import { ProjectsFieldLabel } from '@/design-system/primitives/projects-field-label'
-import { ProjectsNativeSelect } from '@/design-system/primitives/projects-native-select'
-import { ProjectsTextarea } from '@/design-system/primitives/projects-textarea'
+import { Label } from '@/design-system/forms/label'
+import { NativeSelect } from '@/design-system/forms/native-select'
+import { Textarea } from '@/design-system/forms/textarea'
+import { Button } from '@/design-system/primitives/button'
 
 export type IssueStatusOption = {
   key: string
@@ -134,15 +134,15 @@ export function IssueStatusSelect({
       data-variant={variant}
       className={`relative flex min-w-0 flex-col gap-2 ${className}`}
     >
-      <ProjectsFieldLabel htmlFor={`issue-status-${id}`} className="sr-only">
+      <Label htmlFor={`issue-status-${id}`} className="sr-only">
         Status
-      </ProjectsFieldLabel>
+      </Label>
       <span className="relative inline-flex min-w-0">
         <span
           aria-hidden="true"
           className={`pointer-events-none absolute top-1/2 left-2.5 z-10 size-1.5 -translate-y-1/2 rounded-full ${statusDot}`}
         />
-        <ProjectsNativeSelect
+        <NativeSelect
           id={`issue-status-${id}`}
           aria-label="Status"
           title={
@@ -162,7 +162,7 @@ export function IssueStatusSelect({
               {status.label}
             </option>
           ))}
-        </ProjectsNativeSelect>
+        </NativeSelect>
       </span>
       <div className="absolute top-full right-0 z-30 mt-2 w-72">
         {error ? (
@@ -180,10 +180,10 @@ export function IssueStatusSelect({
             </div>
             {needsComment ? (
               <div className="bg-raised shadow-pop border-line flex flex-col gap-2 rounded-[14px] border p-3">
-                <ProjectsFieldLabel htmlFor={`issue-status-comment-${id}`}>
+                <Label htmlFor={`issue-status-comment-${id}`}>
                   Comment (required by this transition)
-                </ProjectsFieldLabel>
-                <ProjectsTextarea
+                </Label>
+                <Textarea
                   id={`issue-status-comment-${id}`}
                   value={comment}
                   onChange={(event) => setComment(event.target.value)}
@@ -191,7 +191,7 @@ export function IssueStatusSelect({
                   placeholder="Explain why this state is changing"
                 />
                 <div className="flex items-center gap-2">
-                  <ProjectsButton
+                  <Button
                     type="button"
                     size="sm"
                     disabled={
@@ -202,15 +202,15 @@ export function IssueStatusSelect({
                     }
                   >
                     Retry with comment
-                  </ProjectsButton>
-                  <ProjectsButton
+                  </Button>
+                  <Button
                     type="button"
                     size="sm"
                     variant="secondary"
                     onClick={cancel}
                   >
                     Cancel
-                  </ProjectsButton>
+                  </Button>
                 </div>
               </div>
             ) : null}

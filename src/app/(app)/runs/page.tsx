@@ -9,9 +9,10 @@ import {
   requireProjectsContext,
 } from '@/lib/auth/require-projects-context'
 import { ProjectsPageHeader } from '@/design-system/layout/projects-page-header'
-import { ProjectsButton } from '@/design-system/primitives/projects-button'
-import { ProjectsCard } from '@/design-system/primitives/projects-card'
-import { ProjectsSkeleton } from '@/design-system/surfaces/projects-skeleton'
+import { buttonVariants } from '@/design-system/primitives/button'
+import { Card, CardContent } from '@/design-system/data/card'
+import { Skeleton } from '@/design-system/data/skeleton'
+import Link from 'next/link'
 
 export const metadata: Metadata = { title: 'Runs' }
 
@@ -26,12 +27,18 @@ export default async function DeliveryLandingPage() {
         description="Active orchestration work and run reports."
         actions={
           <>
-            <ProjectsButton variant="secondary" href="/runs/ai-catalog">
+            <Link
+              href={'/runs/ai-catalog'}
+              className={buttonVariants({ variant: 'secondary' })}
+            >
               AI catalogue
-            </ProjectsButton>
-            <ProjectsButton variant="secondary" href="/reports/runs">
+            </Link>
+            <Link
+              href={'/reports/runs'}
+              className={buttonVariants({ variant: 'secondary' })}
+            >
               Run reports
-            </ProjectsButton>
+            </Link>
           </>
         }
       />
@@ -46,13 +53,15 @@ export default async function DeliveryLandingPage() {
         <p className="text-fg-muted text-small mb-3">
           Agent sessions show current work and worker progress.
         </p>
-        <ProjectsCard>
-          <Suspense fallback={<ProjectsSkeleton className="h-24" />}>
-            <AgentSessionsData orgId={orgId} limit={100} />
-          </Suspense>
-        </ProjectsCard>
+        <Card>
+          <CardContent>
+            <Suspense fallback={<Skeleton className="h-24" />}>
+              <AgentSessionsData orgId={orgId} limit={100} />
+            </Suspense>
+          </CardContent>
+        </Card>
       </section>
-      <Suspense fallback={<ProjectsSkeleton className="h-24" />}>
+      <Suspense fallback={<Skeleton className="h-24" />}>
         <LifecycleHealthData orgId={orgId} />
       </Suspense>
       <section aria-labelledby="delivery-quality">
@@ -62,11 +71,13 @@ export default async function DeliveryLandingPage() {
         >
           Review quality
         </h2>
-        <ProjectsCard>
-          <Suspense fallback={<ProjectsSkeleton className="h-24" />}>
-            <QualitySummaryData orgId={orgId} />
-          </Suspense>
-        </ProjectsCard>
+        <Card>
+          <CardContent>
+            <Suspense fallback={<Skeleton className="h-24" />}>
+              <QualitySummaryData orgId={orgId} />
+            </Suspense>
+          </CardContent>
+        </Card>
       </section>
     </div>
   )

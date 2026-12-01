@@ -1,15 +1,15 @@
 'use client'
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
-import { ProjectsButton } from '@/design-system/primitives/projects-button'
-import { ProjectsInput } from '@/design-system/primitives/projects-input'
-import { ProjectsNativeSelect } from '@/design-system/primitives/projects-native-select'
-import { ProjectsTextarea } from '@/design-system/primitives/projects-textarea'
 import {
   githubConfigInputSchema,
   type GitHubProjectConfig,
 } from '@876/projects/external-work-items'
 import { client } from '@/lib/client'
+import { NativeSelect } from '@/design-system/forms/native-select'
+import { Button } from '@/design-system/primitives/button'
+import { Input } from '@/design-system/forms/input'
+import { Textarea } from '@/design-system/forms/textarea'
 
 export function GitHubConfiguration({
   config,
@@ -153,7 +153,7 @@ export function GitHubConfiguration({
         <legend>Project repositories</legend>
         <label className="text-small grid gap-1.5">
           Existing repository
-          <ProjectsNativeSelect
+          <NativeSelect
             value={associatedRepository}
             onChange={(event) => setAssociatedRepository(event.target.value)}
           >
@@ -168,17 +168,17 @@ export function GitHubConfiguration({
                   {item.name}
                 </option>
               ))}
-          </ProjectsNativeSelect>
+          </NativeSelect>
         </label>
-        <ProjectsButton
+        <Button
           disabled={!associatedRepository}
           onClick={() => void associate()}
         >
           Associate repository
-        </ProjectsButton>
+        </Button>
         <label className="text-small grid gap-1.5">
           New repository name
-          <ProjectsInput
+          <Input
             value={newRepositoryName}
             onChange={(event) => setNewRepositoryName(event.target.value)}
             placeholder="owner/repository"
@@ -186,18 +186,18 @@ export function GitHubConfiguration({
         </label>
         <label className="text-small grid gap-1.5">
           Default branch
-          <ProjectsInput
+          <Input
             value={defaultBranch}
             onChange={(event) => setDefaultBranch(event.target.value)}
           />
         </label>
-        <ProjectsButton
+        <Button
           disabled={!newRepositoryName.trim() || !defaultBranch.trim()}
           variant="secondary"
           onClick={() => void registerRepository()}
         >
           Register repository
-        </ProjectsButton>
+        </Button>
         <p className="text-fg-muted text-sm">
           This registers an existing repository in Projects. It does not create
           a GitHub repository.
@@ -210,7 +210,7 @@ export function GitHubConfiguration({
         <legend>Publication policy and mappings</legend>
         <label className="text-small grid gap-1.5">
           Publication policy
-          <ProjectsNativeSelect
+          <NativeSelect
             value={policy}
             onChange={(event) => {
               const parsed =
@@ -223,7 +223,7 @@ export function GitHubConfiguration({
             <option value="disabled">Disabled</option>
             <option value="manual">Manual</option>
             <option value="suggest">Suggest</option>
-          </ProjectsNativeSelect>
+          </NativeSelect>
         </label>
         <p className="text-fg-muted text-sm">
           Manual and Suggest require an explicit Publish action. Automatic
@@ -231,7 +231,7 @@ export function GitHubConfiguration({
         </p>
         <label className="text-small grid gap-1.5">
           Primary repository
-          <ProjectsNativeSelect
+          <NativeSelect
             value={primary}
             onChange={(event) => setPrimary(event.target.value)}
           >
@@ -241,7 +241,7 @@ export function GitHubConfiguration({
                 {item.name}
               </option>
             ))}
-          </ProjectsNativeSelect>
+          </NativeSelect>
         </label>
         <label className="text-small flex min-h-11 items-center gap-3">
           <input
@@ -264,7 +264,7 @@ export function GitHubConfiguration({
         {workItemTypes.map((item) => (
           <label className="text-small grid gap-1.5" key={item.key}>
             {item.name}
-            <ProjectsNativeSelect
+            <NativeSelect
               value={mappings[item.key] ?? ''}
               onChange={(event) => {
                 const value = event.target.value
@@ -279,12 +279,12 @@ export function GitHubConfiguration({
               <option>Bug</option>
               <option>Feature</option>
               <option>Task</option>
-            </ProjectsNativeSelect>
+            </NativeSelect>
           </label>
         ))}
         <label className="text-small grid gap-1.5">
           Public label mappings
-          <ProjectsTextarea
+          <Textarea
             value={labels}
             onChange={(event) => setLabels(event.target.value)}
             placeholder="projects = area:projects"
@@ -295,9 +295,7 @@ export function GitHubConfiguration({
           exposed.
         </p>
         <div>
-          <ProjectsButton onClick={() => void save()}>
-            Save settings
-          </ProjectsButton>
+          <Button onClick={() => void save()}>Save settings</Button>
         </div>
       </fieldset>
       <fieldset
@@ -317,7 +315,7 @@ export function GitHubConfiguration({
         )}
         <label className="text-small grid gap-1.5">
           Projects repository
-          <ProjectsNativeSelect
+          <NativeSelect
             value={repository}
             onChange={(event) => setRepository(event.target.value)}
           >
@@ -327,11 +325,11 @@ export function GitHubConfiguration({
                 {item.name}
               </option>
             ))}
-          </ProjectsNativeSelect>
+          </NativeSelect>
         </label>
         <label className="text-small grid gap-1.5">
           GitHub installation ID
-          <ProjectsInput
+          <Input
             inputMode="numeric"
             value={installation}
             onChange={(event) => setInstallation(event.target.value)}
@@ -339,13 +337,13 @@ export function GitHubConfiguration({
         </label>
         <label className="text-small grid gap-1.5">
           GitHub repository ID
-          <ProjectsInput
+          <Input
             inputMode="numeric"
             value={remoteId}
             onChange={(event) => setRemoteId(event.target.value)}
           />
         </label>
-        <ProjectsButton
+        <Button
           disabled={
             !repository ||
             !/^\d+$/.test(installation) ||
@@ -354,7 +352,7 @@ export function GitHubConfiguration({
           onClick={() => void connect()}
         >
           Connect repository
-        </ProjectsButton>
+        </Button>
       </fieldset>
     </div>
   )

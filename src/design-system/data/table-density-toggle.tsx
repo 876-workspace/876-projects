@@ -29,7 +29,7 @@ export function TableDensityToggle({
       role="group"
       aria-label="Row density"
       className={cn(
-        'projects-segmented h-control-sm shrink-0 max-sm:hidden',
+        'ds-segmented h-control-sm shrink-0 max-sm:hidden',
         className
       )}
     >
@@ -42,7 +42,7 @@ export function TableDensityToggle({
           onClick={() => {
             if (option !== value) onChange(option)
           }}
-          className="projects-segment text-small outline-none focus-visible:ring-2 focus-visible:ring-(--console-focus)"
+          className="ds-segment text-small outline-none focus-visible:ring-2 focus-visible:ring-(--console-focus)"
         >
           {DENSITY_LABELS[option]}
         </button>

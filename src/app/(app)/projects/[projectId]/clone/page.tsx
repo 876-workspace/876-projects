@@ -9,7 +9,7 @@ import {
   requireProjectsContext,
 } from '@/lib/auth/require-projects-context'
 import { ProjectsPageHeader } from '@/design-system/layout/projects-page-header'
-import { ProjectsSkeleton } from '@/design-system/surfaces/projects-skeleton'
+import { Skeleton } from '@/design-system/data/skeleton'
 
 export async function generateMetadata({
   params,
@@ -37,7 +37,7 @@ export default async function CloneProjectPage({ params }: Props) {
         </Link>
       </p>
       <ProjectsPageHeader title="Clone project" />
-      <Suspense fallback={<ProjectsSkeleton className="h-96 max-w-3xl" />}>
+      <Suspense fallback={<Skeleton className="h-96 max-w-3xl" />}>
         <CloneProjectData
           orgId={orgId}
           projectId={decodeURIComponent(projectId)}

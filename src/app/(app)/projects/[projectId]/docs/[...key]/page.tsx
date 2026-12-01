@@ -8,7 +8,6 @@ import {
 } from '@/lib/auth/require-projects-context'
 import { canAccess } from '@/lib/auth/access-context'
 import { projects } from '@/lib/clients/projects'
-import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
 import { DocsShell } from '@/features/docs/components/docs-shell'
 import { DocsLayerProvider } from '@/features/docs/components/docs-layer-context'
 import { DocsReaderHeader } from '@/features/docs/components/docs-reader-header'
@@ -16,7 +15,6 @@ import { DocsMobileSections } from '@/features/docs/components/docs-mobile'
 import { DocsAboutPage } from '@/features/docs/components/docs-about-page'
 import { DocsSources } from '@/features/docs/components/docs-sources'
 import { DocsWhyData } from '@/features/docs/components/docs-why-data'
-import { ProjectsEmptyState } from '@/design-system/surfaces/projects-empty-state'
 import { DocsSetMenuNav } from '@/features/docs/components/docs-set-menu'
 import { DocsContinuousReader } from '@/features/docs/components/docs-continuous-reader'
 import { DocsScrollProvider } from '@/features/docs/components/docs-scroll-context'
@@ -55,6 +53,14 @@ import { DocsPageProvenanceData } from '@/features/projects/docs/project-docs-re
 import { GlossaryContextProvider } from '@/features/glossary/glossary-context'
 import { loadAllGlossaryTerms } from '@/features/glossary/load-glossary-terms'
 import { DocsPageReadTracker } from '@/features/docs/components/docs-page-read-tracker'
+import { Callout } from '@/design-system/data/callout'
+import {
+  Empty,
+  EmptyContent,
+  EmptyDescription,
+  EmptyHeader,
+  EmptyTitle,
+} from '@/design-system/data/empty'
 
 export async function generateMetadata({
   params,
@@ -94,18 +100,16 @@ export default async function DocsPageDetailPage({
   if (result.error)
     return (
       <div className="projects-page">
-        <ProjectsNotice
-          title="Docs page unavailable"
-          description={result.error.message}
-        />
+        <Callout tone="negative" role="alert" label="Docs page unavailable">
+          {result.error.message}
+        </Callout>
       </div>
     )
   const detail = result.data
   const unit = unitMetaFromPage(detail.page)
   const archived = detail.page.lifecycle === 'archived'
   const hidden = !archived && isDocsPageHidden(detail, unit)
-  const examples =
-    hidden || archived ? [] : docsPagePanelExamples(detail, unit)
+  const examples = hidden || archived ? [] : docsPagePanelExamples(detail, unit)
   const hasGeneratedPanel =
     !hidden && !archived && hasGeneratedCodeExamples(detail)
   const { fields, kind } = docsStoredFields(detail, unit)
@@ -210,85 +214,131 @@ export default async function DocsPageDetailPage({
           terms: glossaryTerms,
         }}
       >
-      <DocsLayerProvider initialMode={initialMode}>
-        <DocsReaderHeader
-          base={base}
-          projectName={catalogData?.project.name ?? 'Project'}
-          product={placement?.product ?? null}
-          current={placement?.set ?? null}
-          sets={
-            placement && catalogData
-              ? placementTabs(base, catalogData, placement)
-              : []
-          }
-          canMaintain={canMaintain}
-        />
-        <DocsScrollProvider
-          continuous={continuous}
-          initialActiveId={initialActiveId}
-        >
-        <DocsShell
-          reference={isReference}
-          nav={
-            menuData ? (
-              <DocsSetMenuNav
-                menu={menuData}
-                base={base}
-                activePageId={detail.page.id}
-              />
-            ) : (
-              <span />
-            )
-          }
-          toc={
-            hidden || archived || continuous ? undefined : (
-              <DocsToc detail={detail} unit={unit} />
-            )
-          }
-          aside={showAside ? <DocsPageAside examples={examples} /> : undefined}
-        >
-          {hidden ? (
-            <ProjectsEmptyState
-              title="No documentation yet"
-              description="Docs build up as work is done on this project."
-              action={
-                <Link href={base} className="underline underline-offset-4">
-                  Docs
-                </Link>
+        <DocsLayerProvider initialMode={initialMode}>
+          <DocsReaderHeader
+            base={base}
+            projectName={catalogData?.project.name ?? 'Project'}
+            product={placement?.product ?? null}
+            current={placement?.set ?? null}
+            sets={
+              placement && catalogData
+                ? placementTabs(base, catalogData, placement)
+                : []
+            }
+            canMaintain={canMaintain}
+          />
+          <DocsScrollProvider
+            continuous={continuous}
+            initialActiveId={initialActiveId}
+          >
+            <DocsShell
+              reference={isReference}
+              nav={
+                menuData ? (
+                  <DocsSetMenuNav
+                    menu={menuData}
+                    base={base}
+                    activePageId={detail.page.id}
+                  />
+                ) : (
+                  <span />
+                )
               }
-            />
-          ) : continuous ? (
-            <DocsContinuousReader
-              projectId={projectId}
-              base={base}
-              manifest={manifest}
-              initialPages={initialPages}
-              initialStartIndex={initialWindow.targetIndex}
-              initialEndIndex={initialWindow.endIndex}
-              targetKey={detail.page.key}
-              canMaintain={canMaintain}
-              linkedFields={linkedFields}
-            />
-          ) : (
-            <>
-              <DocsMobileSections detail={detail} unit={unit} />
-              <DocsDetail
-                detail={detail}
-                unit={unit}
-                canMaintain={canMaintain}
-                linkedFields={linkedFields}
-              />
-            </>
-          )}
-          {continuous ? (
-            archived || hidden ? null : (
-              <footer aria-label={`About ${detail.page.title}`}>
-                <DocsAboutPage
-                  detail={detail}
+              toc={
+                hidden || archived || continuous ? undefined : (
+                  <DocsToc detail={detail} unit={unit} />
+                )
+              }
+              aside={
+                showAside ? <DocsPageAside examples={examples} /> : undefined
+              }
+            >
+              {hidden ? (
+                <Empty>
+                  <EmptyHeader>
+                    <EmptyTitle>No documentation yet</EmptyTitle>
+                    <EmptyDescription>
+                      Docs build up as work is done on this project.
+                    </EmptyDescription>
+                  </EmptyHeader>
+                  <EmptyContent>
+                    {
+                      <Link
+                        href={base}
+                        className="underline underline-offset-4"
+                      >
+                        Docs
+                      </Link>
+                    }
+                  </EmptyContent>
+                </Empty>
+              ) : continuous ? (
+                <DocsContinuousReader
+                  projectId={projectId}
                   base={base}
-                  label={`About ${detail.page.title}`}
-                >
-                  {detail.page.entityId ? (
+                  manifest={manifest}
+                  initialPages={initialPages}
+                  initialStartIndex={initialWindow.targetIndex}
+                  initialEndIndex={initialWindow.endIndex}
+                  targetKey={detail.page.key}
+                  canMaintain={canMaintain}
+                  linkedFields={linkedFields}
+                />
+              ) : (
+                <>
+                  <DocsMobileSections detail={detail} unit={unit} />
+                  <DocsDetail
+                    detail={detail}
+                    unit={unit}
+                    canMaintain={canMaintain}
+                    linkedFields={linkedFields}
+                  />
+                </>
+              )}
+              {continuous ? (
+                archived || hidden ? null : (
+                  <footer aria-label={`About ${detail.page.title}`}>
+                    <DocsAboutPage
+                      detail={detail}
+                      base={base}
+                      label={`About ${detail.page.title}`}
+                    >
+                      {detail.page.entityId ? (
+                        <Suspense fallback={null}>
+                          <DocsEntityRelations
+                            orgId={orgId}
+                            projectId={projectId}
+                            entityId={detail.page.entityId}
+                            canMaintain={canMaintain}
+                          />
+                        </Suspense>
+                      ) : null}
+                      {canMaintain ? (
+                        <Suspense fallback={null}>
+                          <DocsSources orgId={orgId} projectId={projectId} />
+                        </Suspense>
+                      ) : null}
+                      <Suspense fallback={null}>
+                        <DocsWhyData
+                          orgId={orgId}
+                          projectId={projectId}
+                          entityId={detail.page.entityId}
+                          pageId={detail.page.id}
+                        />
+                      </Suspense>
+                      <Suspense fallback={null}>
+                        <DocsPageProvenanceData
+                          orgId={orgId}
+                          projectId={projectId}
+                          pageId={detail.page.id}
+                        />
+                      </Suspense>
+                    </DocsAboutPage>
+                  </footer>
+                )
+              ) : (
+                <>
+                  {detail.page.entityId && !archived && !hidden ? (
                     <Suspense fallback={null}>
                       <DocsEntityRelations
                         orgId={orgId}
@@ -298,77 +348,42 @@ export default async function DocsPageDetailPage({
                       />
                     </Suspense>
                   ) : null}
-                  {canMaintain ? (
-                    <Suspense fallback={null}>
-                      <DocsSources orgId={orgId} projectId={projectId} />
-                    </Suspense>
+                  {archived || hidden ? null : (
+                    <DocsAboutPage detail={detail} base={base}>
+                      {canMaintain ? (
+                        <Suspense fallback={null}>
+                          <DocsSources orgId={orgId} projectId={projectId} />
+                        </Suspense>
+                      ) : null}
+                      <Suspense fallback={null}>
+                        <DocsWhyData
+                          orgId={orgId}
+                          projectId={projectId}
+                          entityId={detail.page.entityId}
+                          pageId={detail.page.id}
+                        />
+                      </Suspense>
+                      <Suspense fallback={null}>
+                        <DocsPageProvenanceData
+                          orgId={orgId}
+                          projectId={projectId}
+                          pageId={detail.page.id}
+                        />
+                      </Suspense>
+                    </DocsAboutPage>
+                  )}
+                  {menuData && !hidden ? (
+                    <DocsPrevNext
+                      menu={menuData}
+                      base={base}
+                      currentId={detail.page.id}
+                    />
                   ) : null}
-                  <Suspense fallback={null}>
-                    <DocsWhyData
-                      orgId={orgId}
-                      projectId={projectId}
-                      entityId={detail.page.entityId}
-                      pageId={detail.page.id}
-                    />
-                  </Suspense>
-                  <Suspense fallback={null}>
-                    <DocsPageProvenanceData
-                      orgId={orgId}
-                      projectId={projectId}
-                      pageId={detail.page.id}
-                    />
-                  </Suspense>
-                </DocsAboutPage>
-              </footer>
-            )
-          ) : (
-            <>
-              {detail.page.entityId && !archived && !hidden ? (
-                <Suspense fallback={null}>
-                  <DocsEntityRelations
-                    orgId={orgId}
-                    projectId={projectId}
-                    entityId={detail.page.entityId}
-                    canMaintain={canMaintain}
-                  />
-                </Suspense>
-              ) : null}
-              {archived || hidden ? null : (
-                <DocsAboutPage detail={detail} base={base}>
-                  {canMaintain ? (
-                    <Suspense fallback={null}>
-                      <DocsSources orgId={orgId} projectId={projectId} />
-                    </Suspense>
-                  ) : null}
-                  <Suspense fallback={null}>
-                    <DocsWhyData
-                      orgId={orgId}
-                      projectId={projectId}
-                      entityId={detail.page.entityId}
-                      pageId={detail.page.id}
-                    />
-                  </Suspense>
-                  <Suspense fallback={null}>
-                    <DocsPageProvenanceData
-                      orgId={orgId}
-                      projectId={projectId}
-                      pageId={detail.page.id}
-                    />
-                  </Suspense>
-                </DocsAboutPage>
+                </>
               )}
-              {menuData && !hidden ? (
-                <DocsPrevNext
-                  menu={menuData}
-                  base={base}
-                  currentId={detail.page.id}
-                />
-              ) : null}
-            </>
-          )}
-        </DocsShell>
-        </DocsScrollProvider>
-      </DocsLayerProvider>
+            </DocsShell>
+          </DocsScrollProvider>
+        </DocsLayerProvider>
       </GlossaryContextProvider>
     </div>
   )

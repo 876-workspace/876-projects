@@ -5,10 +5,6 @@ import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import type { SerializedEntity, SoftwareEntityDetail } from '@876/projects'
 import { projectOverviewClient } from '@/features/projects/overview/project-client'
-import { ProjectsButton } from '@/design-system/primitives/projects-button'
-import { ProjectsInput } from '@/design-system/primitives/projects-input'
-import { ProjectsCard } from '@/design-system/primitives/projects-card'
-import { ProjectsSectionHeader } from '@/design-system/primitives/projects-section-header'
 import {
   Plus,
   Trash,
@@ -16,6 +12,10 @@ import {
   CheckCircleIcon,
   AlertCircle,
 } from '@/components/ui/icons'
+import { Button } from '@/design-system/primitives/button'
+import { Input } from '@/design-system/forms/input'
+import { SectionHeader } from '@/components/patterns/section'
+import { Card } from '@/design-system/data/card'
 
 export type EntityWithDetail = {
   entity: SerializedEntity
@@ -159,14 +159,14 @@ export function ProjectContextView({
           </p>
         </div>
         {canEdit && !isAdding && (
-          <ProjectsButton
+          <Button
             size="sm"
             onClick={() => setIsAdding(true)}
             className="min-h-[44px]"
           >
             <Plus className="size-3.5" />
             Add entity
-          </ProjectsButton>
+          </Button>
         )}
       </div>
 
@@ -190,7 +190,7 @@ export function ProjectContextView({
               <label htmlFor="ent-name" className="text-caption text-fg-muted">
                 Name *
               </label>
-              <ProjectsInput
+              <Input
                 id="ent-name"
                 placeholder="e.g. Authentication Service"
                 value={newName}
@@ -203,7 +203,7 @@ export function ProjectContextView({
               <label htmlFor="ent-key" className="text-caption text-fg-muted">
                 Key / Identifier *
               </label>
-              <ProjectsInput
+              <Input
                 id="ent-key"
                 placeholder="e.g. auth-svc"
                 value={newKey}
@@ -250,7 +250,7 @@ export function ProjectContextView({
             <label htmlFor="ent-summary" className="text-caption text-fg-muted">
               Summary / Responsibility
             </label>
-            <ProjectsInput
+            <Input
               id="ent-summary"
               placeholder="Primary responsibilities and architectural boundaries"
               value={newSummary}
@@ -259,21 +259,21 @@ export function ProjectContextView({
           </div>
 
           <div className="flex items-center gap-2 pt-2">
-            <ProjectsButton
+            <Button
               type="submit"
               size="sm"
               disabled={busy || !newKey.trim() || !newName.trim()}
             >
               Save entity
-            </ProjectsButton>
-            <ProjectsButton
+            </Button>
+            <Button
               type="button"
               variant="ghost"
               size="sm"
               onClick={() => setIsAdding(false)}
             >
               Cancel
-            </ProjectsButton>
+            </Button>
             {error && <span className="text-danger text-xs">{error}</span>}
           </div>
         </form>
@@ -315,13 +315,13 @@ export function ProjectContextView({
         aria-labelledby="all-entities-heading"
         className="flex flex-col gap-3"
       >
-        <ProjectsSectionHeader
+        <SectionHeader
           title="Entities & Services"
           detail={`${entities.length} total entities`}
         />
 
         {entities.length === 0 ? (
-          <ProjectsCard className="p-8 text-center">
+          <Card className="p-8 text-center">
             <p className="text-fg-muted text-sm">
               No software entities registered yet.
             </p>
@@ -329,7 +329,7 @@ export function ProjectContextView({
               Add services, components, and packages to anchor execution traces,
               plans, and docs.
             </p>
-          </ProjectsCard>
+          </Card>
         ) : (
           <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
             {regularEntities.map((item) => (
@@ -353,16 +353,13 @@ export function ProjectContextView({
           aria-labelledby="sources-heading"
           className="flex flex-col gap-3"
         >
-          <ProjectsSectionHeader
+          <SectionHeader
             title="Project Sources & Repositories"
             detail={`${sources.length} sources`}
           />
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 md:grid-cols-3">
             {sources.map((src) => (
-              <ProjectsCard
-                key={src.id}
-                className="flex flex-col gap-1.5 p-3.5"
-              >
+              <Card className="flex flex-col gap-1.5 p-3.5" key={src.id}>
                 <span className="text-fg font-medium">
                   {src.name || src.key}
                 </span>
@@ -374,7 +371,7 @@ export function ProjectContextView({
                     {src.repositoryUrl}
                   </span>
                 )}
-              </ProjectsCard>
+              </Card>
             ))}
           </div>
         </section>
@@ -448,7 +445,7 @@ function EntityCard({
   const isConfirmed = entity.verificationState === 'confirmed'
 
   return (
-    <ProjectsCard className="flex flex-col gap-3.5 p-4">
+    <Card className="flex flex-col gap-3.5 p-4">
       {/* Header */}
       <div className="flex items-start justify-between gap-3">
         <div className="flex min-w-0 flex-col gap-1">
@@ -666,6 +663,6 @@ function EntityCard({
           </div>
         </div>
       )}
-    </ProjectsCard>
+    </Card>
   )
 }

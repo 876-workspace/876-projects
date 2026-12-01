@@ -8,10 +8,6 @@ import type {
 } from '@876/projects/contracts'
 import { ProjectsLayoutRenderer } from '@/features/projects/components/layout-renderer'
 import type { ClientAppError } from '@876/projects/shared/core/client/index'
-import { ProjectsFormRow } from '@/design-system/forms/projects-form-row'
-import { ProjectsButton } from '@/design-system/primitives/projects-button'
-import { ProjectsNativeSelect } from '@/design-system/primitives/projects-native-select'
-import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
 import { useRouter } from 'next/navigation'
 import { useState, type FormEvent } from 'react'
 
@@ -22,6 +18,10 @@ import {
   toLayoutFieldDescriptors,
   toRecordFieldInputs,
 } from '@/lib/custom-modules/record-form-helpers'
+import { Callout } from '@/design-system/data/callout'
+import { FormRow } from '@/design-system/forms/form-row'
+import { NativeSelect } from '@/design-system/forms/native-select'
+import { Button } from '@/design-system/primitives/button'
 
 export function RecordEditForm({
   moduleId,
@@ -116,10 +116,9 @@ export function RecordEditForm({
   return (
     <form onSubmit={onSubmit} className="flex max-w-3xl flex-col gap-6">
       {error ? (
-        <ProjectsNotice
-          title="Record not updated"
-          description={error.message}
-        />
+        <Callout tone="negative" role="alert" label="Record not updated">
+          {error.message}
+        </Callout>
       ) : null}
       {saved ? (
         <p role="status" className="text-good text-small font-medium">
@@ -127,8 +126,8 @@ export function RecordEditForm({
         </p>
       ) : null}
       <div className="max-w-2xl">
-        <ProjectsFormRow label="Status" htmlFor="record-status">
-          <ProjectsNativeSelect
+        <FormRow label="Status" htmlFor="record-status">
+          <NativeSelect
             id="record-status"
             value={statusKey}
             onChange={(event) => setStatusKey(event.target.value)}
@@ -138,8 +137,8 @@ export function RecordEditForm({
                 {status.label}
               </option>
             ))}
-          </ProjectsNativeSelect>
-        </ProjectsFormRow>
+          </NativeSelect>
+        </FormRow>
       </div>
       <ProjectsLayoutRenderer
         layout={effectiveLayout}
@@ -147,24 +146,24 @@ export function RecordEditForm({
         values={recordInitialValues(record)}
       />
       <div className="flex gap-2">
-        <ProjectsButton type="submit" disabled={pending}>
+        <Button type="submit" disabled={pending}>
           {pending ? 'Saving…' : 'Save record'}
-        </ProjectsButton>
-        <ProjectsButton
+        </Button>
+        <Button
           type="button"
           variant="secondary"
           onClick={() => router.push(cancelHref)}
         >
           Cancel
-        </ProjectsButton>
-        <ProjectsButton
+        </Button>
+        <Button
           type="button"
           variant="secondary"
           onClick={onDelete}
           disabled={pending}
         >
           Delete
-        </ProjectsButton>
+        </Button>
       </div>
     </form>
   )

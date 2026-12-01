@@ -1,11 +1,10 @@
 import type { ReactNode } from 'react'
-
-import { ProjectsButton } from '@/design-system/primitives/projects-button'
 import {
-  ProjectsSheetClose,
-  ProjectsSheetContent,
-  ProjectsSheetTitle,
-} from '@/design-system/overlays/projects-sheet'
+  SheetClose,
+  SheetContent,
+  SheetTitle,
+} from '@/design-system/overlays/sheet'
+import { Button } from '@/design-system/primitives/button'
 
 export function IssueDetailsRail({
   details,
@@ -28,7 +27,7 @@ export function IssueDetailsRail({
           </div>
         </div>
       </aside>
-      <ProjectsSheetContent
+      <SheetContent
         side="bottom"
         showCloseButton={false}
         overlayClassName="bg-black/40 supports-backdrop-filter:backdrop-blur-none"
@@ -40,13 +39,13 @@ export function IssueDetailsRail({
               aria-hidden="true"
               className="bg-line-strong h-1.5 w-8 rounded-full"
             />
-            <ProjectsSheetTitle>Details</ProjectsSheetTitle>
+            <SheetTitle>Details</SheetTitle>
           </div>
-          <ProjectsSheetClose
+          <SheetClose
             render={
-              <ProjectsButton type="button" variant="ghost" size="sm">
+              <Button type="button" variant="ghost" size="sm">
                 Close
-              </ProjectsButton>
+              </Button>
             }
           />
         </div>
@@ -56,7 +55,7 @@ export function IssueDetailsRail({
             <div className="overflow-hidden">{children}</div>
           </div>
         </div>
-      </ProjectsSheetContent>
+      </SheetContent>
     </>
   )
 }

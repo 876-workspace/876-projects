@@ -1,8 +1,8 @@
 import type { ReportPeriod, ReportGroup } from '@/types/reporting'
 import { projects } from '@/lib/clients/projects'
 import { resolveTeamActorMembershipId } from '@/lib/teams/actor'
-import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
 import { TimeReportTable } from './time-report-table.js'
+import { Callout } from '@/design-system/data/callout'
 
 export async function TimeReportData({
   orgId,
@@ -18,10 +18,13 @@ export async function TimeReportData({
   const actorMembershipId = await resolveTeamActorMembershipId(orgId, userId)
   if (!actorMembershipId)
     return (
-      <ProjectsNotice
-        title="The time report could not be loaded"
-        description="Your organization Membership could not be verified."
-      />
+      <Callout
+        tone="negative"
+        role="alert"
+        label="The time report could not be loaded"
+      >
+        Your organization Membership could not be verified.
+      </Callout>
     )
 
   const result = await projects.reports.time(orgId, {
@@ -33,12 +36,13 @@ export async function TimeReportData({
 
   if (result.error || !result.data)
     return (
-      <ProjectsNotice
-        title="The time report could not be loaded"
-        description={
-          result.error?.message ?? 'The time report could not be loaded.'
-        }
-      />
+      <Callout
+        tone="negative"
+        role="alert"
+        label="The time report could not be loaded"
+      >
+        {result.error?.message ?? 'The time report could not be loaded.'}
+      </Callout>
     )
 
   return <TimeReportTable report={result.data} />

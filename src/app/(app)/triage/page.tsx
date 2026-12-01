@@ -3,8 +3,6 @@ import Link from 'next/link'
 
 import { TriageInbox } from '@/features/triage/components/triage-inbox'
 import { ProjectsPageHeader } from '@/design-system/layout/projects-page-header'
-import { ProjectsEmptyState } from '@/design-system/surfaces/projects-empty-state'
-import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
 import { canAccess } from '@/lib/auth/access-context'
 import {
   requireAppAccess,
@@ -12,6 +10,13 @@ import {
 } from '@/lib/auth/require-projects-context'
 import { projects } from '@/lib/clients/projects'
 import { getTriageTeams } from '@/lib/triage/summary'
+import { Callout } from '@/design-system/data/callout'
+import {
+  Empty,
+  EmptyDescription,
+  EmptyHeader,
+  EmptyTitle,
+} from '@/design-system/data/empty'
 
 export const metadata: Metadata = { title: 'Triage' }
 type Props = { searchParams: Promise<{ team?: string }> }
@@ -42,15 +47,18 @@ export default async function TriagePage({ searchParams }: Props) {
         description="Review new items for your Teams, oldest first."
       />
       {!actorMembershipId ? (
-        <ProjectsNotice
-          title="Triage is unavailable"
-          description="Your organization Membership could not be verified."
-        />
+        <Callout tone="negative" role="alert" label="Triage is unavailable">
+          Your organization Membership could not be verified.
+        </Callout>
       ) : teams.length === 0 || !team ? (
-        <ProjectsEmptyState
-          title="No Team has triage turned on"
-          description="A Team owner can turn on triage in the Team settings."
-        />
+        <Empty>
+          <EmptyHeader>
+            <EmptyTitle>No Team has triage turned on</EmptyTitle>
+            <EmptyDescription>
+              A Team owner can turn on triage in the Team settings.
+            </EmptyDescription>
+          </EmptyHeader>
+        </Empty>
       ) : (
         <>
           {teams.length > 1 ? (

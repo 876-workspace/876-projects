@@ -3,8 +3,8 @@
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { client } from '@/lib/client'
-import { ProjectsButton } from '@/design-system/primitives/projects-button'
 import type { CompleteRunInput } from '@876/projects/contracts'
+import { Button } from '@/design-system/primitives/button'
 
 export function RunFinalization({
   runId,
@@ -55,9 +55,9 @@ export function RunFinalization({
         Resume this Run in your agent to continue the work. Finalize only from
         verified evidence; unfinished work remains on the Issue.
       </p>
-      <ProjectsButton disabled={busy} variant="secondary" onClick={resume}>
+      <Button disabled={busy} variant="secondary" onClick={resume}>
         Resume
-      </ProjectsButton>
+      </Button>
       {resumePrompt ? (
         <p className="mt-3 text-sm">
           Paste into your agent:{' '}
@@ -100,9 +100,9 @@ export function RunFinalization({
           </fieldset>
         )}
         {error && <p role="alert">{error}</p>}
-        <ProjectsButton type="submit" disabled={busy}>
+        <Button type="submit" disabled={busy}>
           {busy ? 'Finalizing…' : 'Record outcome'}
-        </ProjectsButton>
+        </Button>
       </form>
     </details>
   )
@@ -134,9 +134,9 @@ export function RetryIssueLifecycle({
   return (
     <div className="border-line rounded-lg border p-4">
       <p className="mb-3 text-sm">{message}</p>
-      <ProjectsButton disabled={busy} onClick={retry}>
+      <Button disabled={busy} onClick={retry}>
         Retry Issue completion
-      </ProjectsButton>
+      </Button>
     </div>
   )
 }

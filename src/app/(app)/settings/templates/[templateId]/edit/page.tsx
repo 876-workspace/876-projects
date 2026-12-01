@@ -8,7 +8,7 @@ import {
   requireProjectsContext,
 } from '@/lib/auth/require-projects-context'
 import { ProjectsPageHeader } from '@/design-system/layout/projects-page-header'
-import { ProjectsSkeleton } from '@/design-system/surfaces/projects-skeleton'
+import { Skeleton } from '@/design-system/data/skeleton'
 
 export const metadata: Metadata = { title: 'Edit template' }
 
@@ -30,7 +30,7 @@ export default async function EditTemplatePage({ params }: Props) {
         </Link>
       </p>
       <ProjectsPageHeader title="Edit template" />
-      <Suspense fallback={<ProjectsSkeleton className="h-96 max-w-3xl" />}>
+      <Suspense fallback={<Skeleton className="h-96 max-w-3xl" />}>
         <EditTemplateData
           orgId={orgId}
           templateId={decodeURIComponent(templateId)}

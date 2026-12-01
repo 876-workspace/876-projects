@@ -1,7 +1,7 @@
 import Link from 'next/link'
 import { projects } from '@/lib/clients/projects'
-import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
 import { DocsChangesView } from './docs-changes'
+import { Callout } from '@/design-system/data/callout'
 
 const linkClass =
   'focus-visible:outline-info rounded-sm underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2'
@@ -28,7 +28,12 @@ export async function DocsChangesData({
       limit: 50,
     }),
   ])
-  if (result.error) return <ProjectsNotice title={result.error.message} />
+  if (result.error)
+    return (
+      <Callout tone="negative" role="alert">
+        {result.error.message}
+      </Callout>
+    )
   const base = `/projects/${encodeURIComponent(projectId)}/docs/changes`
   const filter = (key?: string) =>
     key ? `${base}?${new URLSearchParams({ entity: key })}` : base

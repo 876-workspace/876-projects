@@ -6,11 +6,11 @@ import { loadActivityAgentMap } from '@/features/projects/load-activity-agents'
 import { loadMemberLabels } from '@/features/projects/member-labels'
 import { projects } from '@/lib/clients/projects'
 import { ProjectActivityUnionView } from '@/features/projects/activity/project-activity-union-view'
-import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
 
 import { mapActivityItem } from '../mappers.js'
 import { ActivityFeed } from './activity-feed.js'
 import type { UiActivityItem } from '@/types/collaboration'
+import { Callout } from '@/design-system/data/callout'
 
 const PAGE_LIMIT = 25
 
@@ -32,26 +32,33 @@ export async function ProjectActivityData({
   ])
   if (unionResult.error?.code === 'projects/tenant-not-found')
     return (
-      <ProjectsNotice
-        title="Activity could not be loaded"
-        description="Tenant could not be resolved."
-      />
+      <Callout
+        tone="negative"
+        role="alert"
+        label="Activity could not be loaded"
+      >
+        Tenant could not be resolved.
+      </Callout>
     )
   if (unionResult.error?.code === 'projects/project-not-found')
     return (
-      <ProjectsNotice
-        title="Activity could not be loaded"
-        description="Project not found."
-      />
+      <Callout
+        tone="negative"
+        role="alert"
+        label="Activity could not be loaded"
+      >
+        Project not found.
+      </Callout>
     )
   if (unionResult.error || !unionResult.data)
     return (
-      <ProjectsNotice
-        title="Activity could not be loaded"
-        description={
-          unionResult.error?.message ?? 'Activity could not be loaded.'
-        }
-      />
+      <Callout
+        tone="negative"
+        role="alert"
+        label="Activity could not be loaded"
+      >
+        {unionResult.error?.message ?? 'Activity could not be loaded.'}
+      </Callout>
     )
 
   const agentActors = await loadActivityAgentMap(

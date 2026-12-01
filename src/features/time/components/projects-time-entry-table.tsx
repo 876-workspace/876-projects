@@ -3,11 +3,6 @@
 import { useMemo, useState, type ReactNode } from 'react'
 import Link from 'next/link'
 import { formatMinutesToHMM } from '@/features/time/ui/duration'
-import {
-  DropdownMenu,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from '@/components/ui/components/dropdown-menu'
 
 import { StatusChip, type StatusTone } from '@/design-system/data/status-dot'
 import {
@@ -16,13 +11,16 @@ import {
 } from '@/design-system/data/projects-table'
 import { useTableDensity } from '@/design-system/data/table-density'
 import { TableDensityToggle } from '@/design-system/data/table-density-toggle'
-import { ProjectsButton } from '@/design-system/primitives/projects-button'
-import {
-  ProjectsMenuCheckboxItem,
-  ProjectsMenuContent,
-  ProjectsMenuItem,
-} from '@/design-system/primitives/projects-menu'
 import type { ProjectsTimeRow } from './time-entry-rows.js'
+import { Button } from '@/design-system/primitives/button'
+import {
+  DropdownMenu,
+  DropdownMenuCheckboxItem,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from '@/design-system/overlays/dropdown-menu'
 
 const ALL_COLUMNS = [
   { key: 'date', label: 'Date' },
@@ -107,39 +105,39 @@ export function ProjectsTimeEntryTable({
       <DropdownMenu>
         <DropdownMenuTrigger
           render={
-            <ProjectsButton
+            <Button
               type="button"
               variant="ghost"
               size="icon"
               aria-label={`Actions for ${entry.contextLabel}`}
             >
               <span aria-hidden="true">···</span>
-            </ProjectsButton>
+            </Button>
           }
         />
-        <ProjectsMenuContent align="end">
+        <DropdownMenuContent align="end">
           {canEdit && onEdit ? (
-            <ProjectsMenuItem onClick={() => onEdit(entry.id)}>
+            <DropdownMenuItem onClick={() => onEdit(entry.id)}>
               Edit
-            </ProjectsMenuItem>
+            </DropdownMenuItem>
           ) : null}
           {canClone && onClone ? (
-            <ProjectsMenuItem onClick={() => onClone(entry.id)}>
+            <DropdownMenuItem onClick={() => onClone(entry.id)}>
               Clone
-            </ProjectsMenuItem>
+            </DropdownMenuItem>
           ) : null}
           {canRemove && onDelete ? (
             <>
               <DropdownMenuSeparator />
-              <ProjectsMenuItem
+              <DropdownMenuItem
                 onClick={() => onDelete(entry.id)}
                 className="text-bad focus:text-bad"
               >
                 Delete
-              </ProjectsMenuItem>
+              </DropdownMenuItem>
             </>
           ) : null}
-        </ProjectsMenuContent>
+        </DropdownMenuContent>
       </DropdownMenu>
     )
   }
@@ -205,22 +203,22 @@ export function ProjectsTimeEntryTable({
         <DropdownMenu>
           <DropdownMenuTrigger
             render={
-              <ProjectsButton type="button" variant="secondary" size="sm">
+              <Button type="button" variant="secondary" size="sm">
                 Columns
-              </ProjectsButton>
+              </Button>
             }
           />
-          <ProjectsMenuContent align="end" aria-label="Column visibility">
+          <DropdownMenuContent align="end" aria-label="Column visibility">
             {ALL_COLUMNS.map((column) => (
-              <ProjectsMenuCheckboxItem
+              <DropdownMenuCheckboxItem
                 key={column.key}
                 checked={!hidden.has(column.key)}
                 onCheckedChange={(next) => toggleColumn(column.key, next)}
               >
                 {column.label}
-              </ProjectsMenuCheckboxItem>
+              </DropdownMenuCheckboxItem>
             ))}
-          </ProjectsMenuContent>
+          </DropdownMenuContent>
         </DropdownMenu>
       </div>
 

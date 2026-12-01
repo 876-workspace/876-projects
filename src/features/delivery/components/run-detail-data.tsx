@@ -2,9 +2,6 @@ import { Suspense } from 'react'
 import { MapIcon } from '@/components/ui/icons'
 import { nowUnixSeconds } from '@876/projects/shared/core/lib/timestamps'
 import { loadMemberLabels } from '@/features/projects/member-labels'
-import { ProjectsButton } from '@/design-system/primitives/projects-button'
-import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
-import { ProjectsSkeleton } from '@/design-system/surfaces/projects-skeleton'
 import type {
   DeliveryRunDetail,
   DeliveryRunQuery,
@@ -33,6 +30,10 @@ import { RunRuntimeData } from './run-runtime-data.js'
 import { RunFinalization, RetryIssueLifecycle } from './run-finalization.js'
 import { RunBriefTimeline } from './run-brief-timeline.js'
 import { loadRunReviews } from '@/features/reviews/load-review-data'
+import { Callout } from '@/design-system/data/callout'
+import { buttonVariants } from '@/design-system/primitives/button'
+import { Skeleton } from '@/design-system/data/skeleton'
+import Link from 'next/link'
 
 async function RunPanelData({
   orgId,
@@ -140,8 +141,9 @@ async function RunPanelData({
       return (
         <>
           <RunTasksPanel detail={{ tasks }} />
-          <Suspense fallback={<p role="status">Loading agent checklist…</p>}>
-          </Suspense>
+          <Suspense
+            fallback={<p role="status">Loading agent checklist…</p>}
+          ></Suspense>
           <Suspense
             fallback={<p role="status">Loading authorization evidence…</p>}
           >
@@ -169,16 +171,37 @@ async function RunPanelData({
       )
     }
     case 'briefs': {
-      const [briefs, executions, reports] = await Promise.all([sources.briefs, sources.executions, sources.reports])
+      const [briefs, executions, reports] = await Promise.all([
+        sources.briefs,
+        sources.executions,
+        sources.reports,
+      ])
       const failure = briefs.error ?? executions.error ?? reports.error
-      if (failure) return <ProjectsNotice title="Brief timeline could not be loaded" description={failure.message} />
+      if (failure)
+        return (
+          <Callout
+            tone="negative"
+            role="alert"
+            label="Brief timeline could not be loaded"
+          >
+            {failure.message}
+          </Callout>
+        )
       const [taskList, review] = await Promise.all([
         sources.tasks,
-        loadRunReviews(orgId, run.id, executions.data!.data.map((execution) => execution.id)),
+        loadRunReviews(
+          orgId,
+          run.id,
+          executions.data!.data.map((execution) => execution.id)
+        ),
       ])
       return (
         <>
-          {review.error ? <ProjectsNotice title="Reviews unavailable" description={review.error.message} /> : null}
+          {review.error ? (
+            <Callout tone="negative" role="alert" label="Reviews unavailable">
+              {review.error.message}
+            </Callout>
+          ) : null}
           <RunBriefTimeline
             briefs={briefs.data!.data}
             executions={executions.data!.data}
@@ -297,10 +320,9 @@ export async function RunDetailData({
   const result = await sources.run
   if (result.error)
     return (
-      <ProjectsNotice
-        title="Run could not be loaded"
-        description={result.error.message}
-      />
+      <Callout tone="negative" role="alert" label="Run could not be loaded">
+        {result.error.message}
+      </Callout>
     )
   const now = nowUnixSeconds()
   const finalizationTasks = canFinalize ? await sources.tasks : null
@@ -343,37 +365,37 @@ export async function RunDetailData({
       ) : null}
       {canViewDocs ? (
         <div className="mb-4 flex justify-end">
-          <ProjectsButton
-            variant="ghost"
+          <Link
             href={`/projects/${encodeURIComponent(result.data.projectId)}/change-tours/${encodeURIComponent(result.data.issueId)}?run=${encodeURIComponent(result.data.id)}`}
+            className={buttonVariants({ variant: 'ghost' })}
           >
             <MapIcon aria-hidden="true" />
             View Change Tour
-          </ProjectsButton>
+          </Link>
         </div>
       ) : null}
       {canViewDocs && docsAttention ? (
         <div className="mb-4">
-          <ProjectsNotice
-            title={
+          <Callout
+            tone="warning"
+            role="status"
+            label={
               result.data.docsStatus === 'failing'
                 ? 'Docs obligations are failing'
                 : 'Docs needs attention'
             }
-            description={
-              canMaintainDocs ? (
-                <a
-                  href={`/projects/${encodeURIComponent(result.data.projectId)}/docs/maintain`}
-                  className="underline underline-offset-4"
-                >
-                  Open Docs Maintain to resolve open obligations.
-                </a>
-              ) : (
-                'Documentation obligations are unresolved for this Run.'
-              )
-            }
-            tone="warning"
-          />
+          >
+            {canMaintainDocs ? (
+              <a
+                href={`/projects/${encodeURIComponent(result.data.projectId)}/docs/maintain`}
+                className="underline underline-offset-4"
+              >
+                Open Docs Maintain to resolve open obligations.
+              </a>
+            ) : (
+              'Documentation obligations are unresolved for this Run.'
+            )}
+          </Callout>
         </div>
       ) : null}
       <RunTabs
@@ -385,7 +407,7 @@ export async function RunDetailData({
           <Suspense
             fallback={
               <div role="status" aria-label={`Loading ${activeLabel}`}>
-                <ProjectsSkeleton className="h-52" />
+                <Skeleton className="h-52" />
               </div>
             }
           >

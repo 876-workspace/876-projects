@@ -6,10 +6,14 @@ import {
   requireProjectsContext,
 } from '@/lib/auth/require-projects-context'
 import { ProjectsPageHeader } from '@/design-system/layout/projects-page-header'
-import { ProjectsCard } from '@/design-system/primitives/projects-card'
-import { ProjectsSectionHeading } from '@/design-system/primitives/projects-section-heading'
 import { StatusDot } from '@/design-system/data/status-dot'
 import { resolveSettingsNav } from './_lib/resolve-settings-nav.js'
+import {
+  Card,
+  CardContent,
+  CardHeader,
+  CardTitle,
+} from '@/design-system/data/card'
 
 export const metadata = { title: 'Settings' }
 
@@ -27,44 +31,51 @@ export default async function SettingsPage() {
         description="Workspace configuration for Projects."
       />
       {groups.map((group) => (
-        <ProjectsCard key={group.label}>
-          <ProjectsSectionHeading
-            title={group.label}
-            id={`settings-${group.label}`}
-          />
-          <ul className="divide-line divide-y">
-            {group.items.map((item) =>
-              item.availability === 'available' && item.href ? (
-                <li key={item.label}>
-                  <Link
-                    href={item.href}
-                    className="focus-visible:outline-info group flex items-center justify-between gap-3 py-2.5 focus-visible:outline-2 focus-visible:outline-offset-2"
+        <Card key={group.label}>
+          <CardHeader>
+            <CardTitle
+              role="heading"
+              aria-level={2}
+              id={`settings-${group.label}`}
+            >
+              {group.label}
+            </CardTitle>
+          </CardHeader>
+          <CardContent>
+            <ul className="divide-line divide-y">
+              {group.items.map((item) =>
+                item.availability === 'available' && item.href ? (
+                  <li key={item.label}>
+                    <Link
+                      href={item.href}
+                      className="focus-visible:outline-info group flex items-center justify-between gap-3 py-2.5 focus-visible:outline-2 focus-visible:outline-offset-2"
+                    >
+                      <span className="text-fg text-small font-medium group-hover:underline">
+                        {item.label}
+                      </span>
+                      <span
+                        aria-hidden="true"
+                        className="text-fg-muted text-small"
+                      >
+                        →
+                      </span>
+                    </Link>
+                  </li>
+                ) : (
+                  <li
+                    key={item.label}
+                    className="flex items-center justify-between gap-3 py-2.5"
                   >
-                    <span className="text-fg text-small font-medium group-hover:underline">
+                    <span className="text-fg-muted text-small">
                       {item.label}
                     </span>
-                    <span
-                      aria-hidden="true"
-                      className="text-fg-muted text-small"
-                    >
-                      →
-                    </span>
-                  </Link>
-                </li>
-              ) : (
-                <li
-                  key={item.label}
-                  className="flex items-center justify-between gap-3 py-2.5"
-                >
-                  <span className="text-fg-muted text-small">
-                    {item.label}
-                  </span>
-                  <StatusDot tone="neutral">Planned</StatusDot>
-                </li>
-              )
-            )}
-          </ul>
-        </ProjectsCard>
+                    <StatusDot tone="neutral">Planned</StatusDot>
+                  </li>
+                )
+              )}
+            </ul>
+          </CardContent>
+        </Card>
       ))}
     </div>
   )

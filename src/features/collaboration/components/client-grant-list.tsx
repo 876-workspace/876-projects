@@ -6,7 +6,7 @@ import { useState } from 'react'
 import { clientGrantsClient } from '@/lib/client/collaboration'
 import type { UiClientGrant } from '@/types/collaboration'
 import { StatusDot } from '@/design-system/data/status-dot'
-import { ProjectsButton } from '@/design-system/primitives/projects-button'
+import { Button } from '@/design-system/primitives/button'
 
 export function ClientGrantList({
   projectId,
@@ -54,7 +54,7 @@ export function ClientGrantList({
           </div>
           {grant.revokedAt === null && canRevoke ? (
             <div className="mt-3">
-              <ProjectsButton
+              <Button
                 type="button"
                 variant="secondary"
                 size="sm"
@@ -62,7 +62,7 @@ export function ClientGrantList({
                 onClick={() => revoke(grant.id)}
               >
                 {pendingId === grant.id ? 'Revoking…' : 'Revoke'}
-              </ProjectsButton>
+              </Button>
             </div>
           ) : null}
         </li>

@@ -4,14 +4,14 @@ import type {
   Verification,
   AcceptanceCriterion,
 } from '@876/projects/contracts'
-import { EntityChip } from '@/design-system/primitives/entity-chip'
+import { EntityChip } from '@/components/patterns/entity-chip'
 import { StatusDot } from '@/design-system/data/status-dot'
 import { StatBlock } from '@/design-system/data/stat-block'
 import { VerificationBar } from '@/design-system/data/hatch-bar'
-import { ProjectsCard } from '@/design-system/primitives/projects-card'
 import { ExecutionAttribution } from './execution-attribution.js'
 import { runLabel } from '../lib/run-label'
 import { UNKNOWN_PERSON } from '@/lib/people/display'
+import { Card, CardContent } from '@/design-system/data/card'
 
 export function VerificationSummary({
   checks,
@@ -121,96 +121,98 @@ export function RunSummary({
           </div>
         ) : null}
       </div>
-      <ProjectsCard>
-        <div className="grid gap-x-4 gap-y-5 sm:grid-cols-2 lg:grid-cols-4">
-          <StatBlock
-            size="sm"
-            label="Owner"
-            value={owner ?? 'Not recorded'}
-            muted={!owner}
-          />
-          <StatBlock
-            size="sm"
-            label="Executions"
-            value={executions?.length ?? 'Unavailable'}
-            muted={executions === null}
-          />
-          <StatBlock
-            size="sm"
-            label="Reports on this page"
-            value={
-              reportCount === null
-                ? 'Unavailable'
-                : `${reportCount}${reportsHaveMore ? '+' : ''}`
-            }
-            muted={reportCount === null}
-          />
-          <StatBlock
-            size="sm"
-            label="Acceptance"
-            value={
-              criteria === null || resolvedCriteria === null
-                ? 'Unavailable'
-                : `${resolvedCriteria} / ${criteria.length} resolved`
-            }
-            muted={criteria === null}
-          />
-          <StatBlock
-            size="sm"
-            label="Base branch"
-            value={
-              run.baseBranch ? (
-                <EntityChip mono>{run.baseBranch}</EntityChip>
-              ) : (
-                'Not recorded'
-              )
-            }
-            muted={!run.baseBranch}
-          />
-          <StatBlock
-            size="sm"
-            label="Working branch"
-            value={
-              run.workingBranch ? (
-                <EntityChip mono>{run.workingBranch}</EntityChip>
-              ) : (
-                'Not recorded'
-              )
-            }
-            muted={!run.workingBranch}
-          />
-          <StatBlock
-            size="sm"
-            label="Duration"
-            value={
-              duration === null
-                ? 'Not started'
-                : `${Math.floor(duration / 60)} minutes`
-            }
-            muted={duration === null}
-          />
-          <div className="flex min-w-0 flex-col items-start gap-2">
-            <span className="text-fg-muted text-caption block truncate">
-              Verification
-            </span>
-            {checks ? (
-              <VerificationSummary checks={checks} />
-            ) : (
-              <span className="text-fg-muted text-heading block leading-snug font-medium tracking-tight">
-                Unavailable
+      <Card>
+        <CardContent>
+          <div className="grid gap-x-4 gap-y-5 sm:grid-cols-2 lg:grid-cols-4">
+            <StatBlock
+              size="sm"
+              label="Owner"
+              value={owner ?? 'Not recorded'}
+              muted={!owner}
+            />
+            <StatBlock
+              size="sm"
+              label="Executions"
+              value={executions?.length ?? 'Unavailable'}
+              muted={executions === null}
+            />
+            <StatBlock
+              size="sm"
+              label="Reports on this page"
+              value={
+                reportCount === null
+                  ? 'Unavailable'
+                  : `${reportCount}${reportsHaveMore ? '+' : ''}`
+              }
+              muted={reportCount === null}
+            />
+            <StatBlock
+              size="sm"
+              label="Acceptance"
+              value={
+                criteria === null || resolvedCriteria === null
+                  ? 'Unavailable'
+                  : `${resolvedCriteria} / ${criteria.length} resolved`
+              }
+              muted={criteria === null}
+            />
+            <StatBlock
+              size="sm"
+              label="Base branch"
+              value={
+                run.baseBranch ? (
+                  <EntityChip mono>{run.baseBranch}</EntityChip>
+                ) : (
+                  'Not recorded'
+                )
+              }
+              muted={!run.baseBranch}
+            />
+            <StatBlock
+              size="sm"
+              label="Working branch"
+              value={
+                run.workingBranch ? (
+                  <EntityChip mono>{run.workingBranch}</EntityChip>
+                ) : (
+                  'Not recorded'
+                )
+              }
+              muted={!run.workingBranch}
+            />
+            <StatBlock
+              size="sm"
+              label="Duration"
+              value={
+                duration === null
+                  ? 'Not started'
+                  : `${Math.floor(duration / 60)} minutes`
+              }
+              muted={duration === null}
+            />
+            <div className="flex min-w-0 flex-col items-start gap-2">
+              <span className="text-fg-muted text-caption block truncate">
+                Verification
               </span>
-            )}
+              {checks ? (
+                <VerificationSummary checks={checks} />
+              ) : (
+                <span className="text-fg-muted text-heading block leading-snug font-medium tracking-tight">
+                  Unavailable
+                </span>
+              )}
+            </div>
           </div>
-        </div>
-        {orchestrators.length ? (
-          <div className="mt-4 flex flex-col gap-2">
-            <h3 className="text-fg text-small font-medium">Orchestrators</h3>
-            {orchestrators.map((e) => (
-              <ExecutionAttribution key={e.id} execution={e} />
-            ))}
-          </div>
-        ) : null}
-      </ProjectsCard>
+          {orchestrators.length ? (
+            <div className="mt-4 flex flex-col gap-2">
+              <h3 className="text-fg text-small font-medium">Orchestrators</h3>
+              {orchestrators.map((e) => (
+                <ExecutionAttribution key={e.id} execution={e} />
+              ))}
+            </div>
+          ) : null}
+        </CardContent>
+      </Card>
     </div>
   )
 }

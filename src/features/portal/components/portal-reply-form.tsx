@@ -1,9 +1,8 @@
 'use client'
-
-import { ProjectsButton } from '@/design-system/primitives/projects-button'
-import { ProjectsTextarea } from '@/design-system/primitives/projects-textarea'
 import { useRouter } from 'next/navigation'
 import { useState, useRef } from 'react'
+import { Textarea } from '@/design-system/forms/textarea'
+import { Button } from '@/design-system/primitives/button'
 
 /**
  * Portal reply form. Posts to the portal route family, which resolves the
@@ -71,7 +70,7 @@ export function PortalReplyForm({
       >
         {label}
       </label>
-      <ProjectsTextarea
+      <Textarea
         id={`portal-reply-${label}`}
         value={body}
         disabled={pending}
@@ -89,9 +88,9 @@ export function PortalReplyForm({
         </p>
       ) : null}
       <div>
-        <ProjectsButton type="submit" disabled={pending || !body.trim()}>
+        <Button type="submit" disabled={pending || !body.trim()}>
           {pending ? 'Posting…' : 'Reply'}
-        </ProjectsButton>
+        </Button>
       </div>
     </form>
   )

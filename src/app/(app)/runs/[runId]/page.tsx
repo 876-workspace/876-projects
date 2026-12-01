@@ -12,7 +12,7 @@ import {
 import type { DeliveryRunQuery } from '@/types/delivery-run-detail'
 import { canAccess, canAccessModule } from '@/lib/auth/access-context'
 import { IconTile } from '@/design-system/primitives/icon-tile'
-import { ProjectsSkeleton } from '@/design-system/surfaces/projects-skeleton'
+import { Skeleton } from '@/design-system/data/skeleton'
 
 export const metadata: Metadata = { title: 'Run' }
 
@@ -57,8 +57,8 @@ export default async function DeliveryRunPage({
             aria-label="Loading run"
             aria-hidden="true"
           >
-            <ProjectsSkeleton className="h-10" />
-            <ProjectsSkeleton className="h-52" />
+            <Skeleton className="h-10" />
+            <Skeleton className="h-52" />
           </div>
         }
       >

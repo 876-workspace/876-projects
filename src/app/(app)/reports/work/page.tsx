@@ -11,9 +11,9 @@ import {
   requireProjectsContext,
 } from '@/lib/auth/require-projects-context'
 import { resolvePeriod } from '@/lib/period'
-import { ProjectsCard } from '@/design-system/primitives/projects-card'
 import { ProjectsTableSkeleton } from '@/design-system/data/projects-table'
 import { ProjectsPageHeader } from '@/design-system/layout/projects-page-header'
+import { Card } from '@/design-system/data/card'
 
 export const metadata: Metadata = { title: 'Work report' }
 
@@ -52,9 +52,9 @@ export default async function WorkReportPage({ searchParams }: Props) {
 
         <Suspense
           fallback={
-            <ProjectsCard padding={false}>
+            <Card className="gap-0 py-0">
               <ProjectsTableSkeleton rows={4} columns={3} />
-            </ProjectsCard>
+            </Card>
           }
         >
           <WorkReportData orgId={orgId} userId={userId} period={period} />

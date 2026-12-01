@@ -8,9 +8,9 @@ import {
   requireProjectsContext,
 } from '@/lib/auth/require-projects-context'
 import { canAccess } from '@/lib/auth/access-context'
-import { ProjectsSkeleton } from '@/design-system/surfaces/projects-skeleton'
 import { ProjectBreadcrumb } from '../../_components/project-breadcrumb.js'
 import { ProjectTabs } from '../../_components/project-tabs.js'
+import { Skeleton } from '@/design-system/data/skeleton'
 
 export async function generateMetadata({
   params,
@@ -51,7 +51,7 @@ export default async function PlanPage({
       <Suspense
         fallback={
           <div role="status" aria-label="Loading plan">
-            <ProjectsSkeleton className="h-64" />
+            <Skeleton className="h-64" />
           </div>
         }
       >

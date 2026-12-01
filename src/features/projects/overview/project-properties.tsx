@@ -4,12 +4,6 @@ import type { Label, Project } from '@876/projects/contracts'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { useState } from 'react'
-
-import { ProjectsButton } from '@/design-system/primitives/projects-button'
-import { ProjectsInput } from '@/design-system/primitives/projects-input'
-import { ProjectsNativeSelect } from '@/design-system/primitives/projects-native-select'
-import { ProjectsTextarea } from '@/design-system/primitives/projects-textarea'
-import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
 import { labelsClient } from '@/lib/client'
 import { LabelGroupPicker } from '@/features/projects/components/label-group-picker'
 import { toggleLabelSelection } from '@/features/projects/label-groups'
@@ -21,6 +15,11 @@ import {
   useProjectMutation,
   type ProjectConflict,
 } from './use-project-mutation.js'
+import { Button } from '@/design-system/primitives/button'
+import { Input } from '@/design-system/forms/input'
+import { Textarea } from '@/design-system/forms/textarea'
+import { NativeSelect } from '@/design-system/forms/native-select'
+import { Callout } from '@/design-system/data/callout'
 
 export const PROJECT_STATUS_OPTIONS = [
   'planned',
@@ -122,22 +121,22 @@ export function ConflictBanner({
         ))}
       </ul>
       <div className="mt-3 flex flex-wrap gap-2">
-        <ProjectsButton
+        <Button
           size="sm"
           className="max-sm:min-h-11"
           disabled={mutation.pending}
           onClick={() => void mutation.save(conflict.patch)}
         >
           Retry my change
-        </ProjectsButton>
-        <ProjectsButton
+        </Button>
+        <Button
           size="sm"
           variant="secondary"
           className="max-sm:min-h-11"
           onClick={mutation.dismissConflict}
         >
           Discard my change
-        </ProjectsButton>
+        </Button>
       </div>
     </div>
   )
@@ -174,7 +173,7 @@ export function ProjectNameEditor({
   if (editing)
     return (
       <div className="flex min-w-0 flex-col gap-1">
-        <ProjectsInput
+        <Input
           aria-label="Project name"
           aria-invalid={empty || undefined}
           value={draft}
@@ -196,15 +195,15 @@ export function ProjectNameEditor({
           className="text-lg font-medium"
         />
         <div className="flex gap-2">
-          <ProjectsButton
+          <Button
             size="sm"
             className="max-sm:min-h-11"
             onClick={() => void commit()}
             disabled={mutation.pending}
           >
             Save name
-          </ProjectsButton>
-          <ProjectsButton
+          </Button>
+          <Button
             size="sm"
             variant="secondary"
             className="max-sm:min-h-11"
@@ -216,7 +215,7 @@ export function ProjectNameEditor({
             }}
           >
             Cancel
-          </ProjectsButton>
+          </Button>
         </div>
         {empty ? (
           <p role="alert" className="text-bad text-caption">
@@ -230,7 +229,7 @@ export function ProjectNameEditor({
       <h1 className="projects-page-title text-fg min-w-0 break-words">
         {project.name}
       </h1>
-      <ProjectsButton
+      <Button
         variant="ghost"
         size="sm"
         className="max-sm:min-h-11 max-sm:min-w-11"
@@ -241,7 +240,7 @@ export function ProjectNameEditor({
         }}
       >
         Edit
-      </ProjectsButton>
+      </Button>
     </div>
   )
 }
@@ -261,7 +260,7 @@ function SummaryEditor({
   if (editing)
     return (
       <div className="flex flex-col gap-2">
-        <ProjectsTextarea
+        <Textarea
           aria-label="Project summary"
           value={draft}
           autoFocus
@@ -269,7 +268,7 @@ function SummaryEditor({
           onChange={(event) => setDraft(event.target.value)}
         />
         <div className="flex gap-2">
-          <ProjectsButton
+          <Button
             size="sm"
             className="max-sm:min-h-11"
             disabled={mutation.pending}
@@ -281,8 +280,8 @@ function SummaryEditor({
             }}
           >
             Save summary
-          </ProjectsButton>
-          <ProjectsButton
+          </Button>
+          <Button
             size="sm"
             variant="secondary"
             className="max-sm:min-h-11"
@@ -293,7 +292,7 @@ function SummaryEditor({
             }}
           >
             Cancel
-          </ProjectsButton>
+          </Button>
         </div>
       </div>
     )
@@ -303,7 +302,7 @@ function SummaryEditor({
         {text || (canEdit ? 'No summary yet.' : '')}
       </p>
       {canEdit ? (
-        <ProjectsButton
+        <Button
           variant="ghost"
           size="sm"
           className="max-sm:min-h-11 max-sm:min-w-11"
@@ -314,7 +313,7 @@ function SummaryEditor({
           }}
         >
           Edit
-        </ProjectsButton>
+        </Button>
       ) : null}
     </div>
   )
@@ -354,7 +353,7 @@ function DateRow({
     dateDraft !== secondsToInput(date) || precisionDraft !== precision
   return (
     <span className="flex flex-wrap items-center gap-2">
-      <ProjectsInput
+      <Input
         type="date"
         aria-label={`${label} date`}
         value={dateDraft}
@@ -362,7 +361,7 @@ function DateRow({
         onChange={(event) => setDateDraft(event.target.value)}
         className="w-40 max-sm:min-h-11"
       />
-      <ProjectsNativeSelect
+      <NativeSelect
         aria-label={`${label} date precision`}
         value={precisionDraft}
         disabled={mutation.pending}
@@ -376,9 +375,9 @@ function DateRow({
             {titleCase(value)}
           </option>
         ))}
-      </ProjectsNativeSelect>
+      </NativeSelect>
       {dirty ? (
-        <ProjectsButton
+        <Button
           size="sm"
           className="max-sm:min-h-11"
           disabled={mutation.pending}
@@ -390,7 +389,7 @@ function DateRow({
           }
         >
           Save {label.toLowerCase()} date
-        </ProjectsButton>
+        </Button>
       ) : null}
       <span className="text-fg-muted text-caption">
         {formatPrecisionDate(date, precision)}
@@ -431,7 +430,7 @@ function LabelsRow({
       </ul>
       {canEdit ? (
         <>
-          <ProjectsButton
+          <Button
             size="sm"
             variant="secondary"
             className="w-fit max-sm:min-h-11"
@@ -446,7 +445,7 @@ function LabelsRow({
             }}
           >
             Edit labels
-          </ProjectsButton>
+          </Button>
           {open && options ? (
             <fieldset className="border-line rounded-card flex flex-col gap-1 border p-2">
               <legend className="text-caption px-1">Project labels</legend>
@@ -463,7 +462,7 @@ function LabelsRow({
                   }
                 />
               )}
-              <ProjectsButton
+              <Button
                 size="sm"
                 className="w-fit max-sm:min-h-11"
                 onClick={async () => {
@@ -481,7 +480,7 @@ function LabelsRow({
                 }}
               >
                 Save labels
-              </ProjectsButton>
+              </Button>
               {message ? (
                 <p role="alert" className="text-bad text-caption">
                   {message}
@@ -555,7 +554,7 @@ export function ProjectProperties({
     <dl className="divide-line divide-y">
       <Row label="Status">
         {canEdit ? (
-          <ProjectsNativeSelect
+          <NativeSelect
             aria-label="Status"
             value={status}
             disabled={mutation.pending}
@@ -571,14 +570,14 @@ export function ProjectProperties({
                 {formatProjectStatus(value)}
               </option>
             ))}
-          </ProjectsNativeSelect>
+          </NativeSelect>
         ) : (
           <span title={READ_ONLY}>{formatProjectStatus(project.status)}</span>
         )}
       </Row>
       <Row label="Priority">
         {canEdit ? (
-          <ProjectsNativeSelect
+          <NativeSelect
             aria-label="Priority"
             value={priority}
             disabled={mutation.pending}
@@ -594,14 +593,14 @@ export function ProjectProperties({
                 {titleCase(value)}
               </option>
             ))}
-          </ProjectsNativeSelect>
+          </NativeSelect>
         ) : (
           <span title={READ_ONLY}>{titleCase(project.priority)}</span>
         )}
       </Row>
       <Row label="Lead">
         {canEdit ? (
-          <ProjectsNativeSelect
+          <NativeSelect
             aria-label="Lead"
             value={lead}
             disabled={mutation.pending}
@@ -617,7 +616,7 @@ export function ProjectProperties({
                 {name}
               </option>
             ))}
-          </ProjectsNativeSelect>
+          </NativeSelect>
         ) : (
           <span title={READ_ONLY}>{leadName}</span>
         )}
@@ -715,7 +714,9 @@ export function ConflictAndErrors({
         />
       ) : null}
       {mutation.error ? (
-        <ProjectsNotice title="Not saved" description={mutation.error} />
+        <Callout tone="negative" role="alert" label="Not saved">
+          {mutation.error}
+        </Callout>
       ) : null}
     </>
   )

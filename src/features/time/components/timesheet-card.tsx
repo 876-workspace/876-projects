@@ -7,13 +7,13 @@ import { useState } from 'react'
 import type { ClientResult } from '@/types/client'
 import { timeClient } from '@/lib/client/time'
 import { StatusDot, type StatusTone } from '@/design-system/data/status-dot'
-import { ProjectsButton } from '@/design-system/primitives/projects-button'
-import { ProjectsCard } from '@/design-system/primitives/projects-card'
-import { ProjectsInput } from '@/design-system/primitives/projects-input'
-import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
 
 import { toApprovalStatus } from './time-entry-rows.js'
 import type { TimesheetSummaryEntry } from './time-summary-rows.js'
+import { Card, CardContent } from '@/design-system/data/card'
+import { Callout } from '@/design-system/data/callout'
+import { Input } from '@/design-system/forms/input'
+import { Button } from '@/design-system/primitives/button'
 
 type Props = {
   timesheet: Timesheet
@@ -88,136 +88,142 @@ export function TimesheetCard({
   const canDecide = status === 'submitted' && canApprove && !isOwner
 
   return (
-    <ProjectsCard>
-      <div className="flex flex-col gap-3">
-        {error ? (
-          <ProjectsNotice
-            title="The timesheet was not updated"
-            description={error.message}
-          />
-        ) : null}
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <p className="text-fg text-small font-medium tabular-nums">
-              {timesheet.periodStart} – {timesheet.periodEnd}
-            </p>
-            <p className="text-fg-muted text-caption">
-              {entries.length} {entries.length === 1 ? 'entry' : 'entries'} ·{' '}
-              {Math.floor(totalMinutes / 60)}h {totalMinutes % 60}m
-              {submittedBy ? ` · by ${submittedBy}` : ''}
-              {decidedBy ? ` · decided by ${decidedBy}` : ''}
-            </p>
+    <Card>
+      <CardContent>
+        <div className="flex flex-col gap-3">
+          {error ? (
+            <Callout
+              tone="negative"
+              role="alert"
+              label="The timesheet was not updated"
+            >
+              {error.message}
+            </Callout>
+          ) : null}
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <p className="text-fg text-small font-medium tabular-nums">
+                {timesheet.periodStart} – {timesheet.periodEnd}
+              </p>
+              <p className="text-fg-muted text-caption">
+                {entries.length} {entries.length === 1 ? 'entry' : 'entries'} ·{' '}
+                {Math.floor(totalMinutes / 60)}h {totalMinutes % 60}m
+                {submittedBy ? ` · by ${submittedBy}` : ''}
+                {decidedBy ? ` · decided by ${decidedBy}` : ''}
+              </p>
+            </div>
+            <span className="flex items-center gap-2">
+              <StatusDot tone={statusTone(status)}>
+                <span className="capitalize">{status}</span>
+              </StatusDot>
+              {locked ? (
+                <span className="text-fg-muted text-caption">Locked</span>
+              ) : null}
+            </span>
           </div>
-          <span className="flex items-center gap-2">
-            <StatusDot tone={statusTone(status)}>
-              <span className="capitalize">{status}</span>
-            </StatusDot>
-            {locked ? (
-              <span className="text-fg-muted text-caption">Locked</span>
-            ) : null}
-          </span>
-        </div>
-        <ul className="divide-line text-small divide-y">
-          {entries.map((entry) => (
-            <li
-              key={entry.id}
-              className="text-fg flex items-center justify-between gap-3 py-2"
-            >
-              <span className="min-w-0 truncate">{entry.projectName}</span>
-              <span className="tabular-nums">
-                {Math.floor(entry.durationMinutes / 60)}h{' '}
-                {entry.durationMinutes % 60}m
-              </span>
-            </li>
-          ))}
-        </ul>
-        {rejecting && canDecide ? (
-          <div className="flex flex-wrap items-center gap-2">
-            <ProjectsInput
-              aria-label="Rejection reason"
-              placeholder="Reason for rejection"
-              value={reason}
-              onChange={(event) => setReason(event.target.value)}
-              className="w-64"
-            />
-            <ProjectsButton
-              variant="ghost"
-              size="sm"
-              onClick={() => {
-                setRejecting(false)
-                setReason('')
-              }}
-            >
-              Cancel
-            </ProjectsButton>
-            <ProjectsButton
-              size="sm"
-              disabled={reason.trim().length === 0 || pending}
-              onClick={() =>
-                run(
-                  () => timeClient.rejectTimesheet(timesheet.id, reason.trim()),
-                  'The timesheet could not be rejected.'
-                )
-              }
-              className="bg-bad hover:bg-bad/90"
-            >
-              Reject
-            </ProjectsButton>
-          </div>
-        ) : (
-          <div className="flex flex-wrap items-center gap-2">
-            {canSubmit ? (
-              <ProjectsButton size="sm" disabled={pending} onClick={submit}>
-                Submit
-              </ProjectsButton>
-            ) : null}
-            {canRecall ? (
-              <ProjectsButton
-                variant="secondary"
+          <ul className="divide-line text-small divide-y">
+            {entries.map((entry) => (
+              <li
+                key={entry.id}
+                className="text-fg flex items-center justify-between gap-3 py-2"
+              >
+                <span className="min-w-0 truncate">{entry.projectName}</span>
+                <span className="tabular-nums">
+                  {Math.floor(entry.durationMinutes / 60)}h{' '}
+                  {entry.durationMinutes % 60}m
+                </span>
+              </li>
+            ))}
+          </ul>
+          {rejecting && canDecide ? (
+            <div className="flex flex-wrap items-center gap-2">
+              <Input
+                aria-label="Rejection reason"
+                placeholder="Reason for rejection"
+                value={reason}
+                onChange={(event) => setReason(event.target.value)}
+                className="w-64"
+              />
+              <Button
+                variant="ghost"
                 size="sm"
-                disabled={pending}
+                onClick={() => {
+                  setRejecting(false)
+                  setReason('')
+                }}
+              >
+                Cancel
+              </Button>
+              <Button
+                size="sm"
+                disabled={reason.trim().length === 0 || pending}
                 onClick={() =>
                   run(
-                    () => timeClient.recallTimesheet(timesheet.id),
-                    'The timesheet could not be recalled.'
+                    () =>
+                      timeClient.rejectTimesheet(timesheet.id, reason.trim()),
+                    'The timesheet could not be rejected.'
                   )
                 }
+                className="bg-bad hover:bg-bad/90"
               >
-                Recall
-              </ProjectsButton>
-            ) : null}
-            {canDecide ? (
-              <>
-                <ProjectsButton
+                Reject
+              </Button>
+            </div>
+          ) : (
+            <div className="flex flex-wrap items-center gap-2">
+              {canSubmit ? (
+                <Button size="sm" disabled={pending} onClick={submit}>
+                  Submit
+                </Button>
+              ) : null}
+              {canRecall ? (
+                <Button
+                  variant="secondary"
                   size="sm"
                   disabled={pending}
                   onClick={() =>
                     run(
-                      () => timeClient.approveTimesheet(timesheet.id),
-                      'The timesheet could not be approved.'
+                      () => timeClient.recallTimesheet(timesheet.id),
+                      'The timesheet could not be recalled.'
                     )
                   }
                 >
-                  Approve & lock
-                </ProjectsButton>
-                <ProjectsButton
-                  variant="secondary"
-                  size="sm"
-                  disabled={pending}
-                  onClick={() => setRejecting(true)}
-                >
-                  Reject
-                </ProjectsButton>
-              </>
-            ) : null}
-            {status === 'rejected' && isOwner ? (
-              <ProjectsButton size="sm" disabled={pending} onClick={submit}>
-                Resubmit
-              </ProjectsButton>
-            ) : null}
-          </div>
-        )}
-      </div>
-    </ProjectsCard>
+                  Recall
+                </Button>
+              ) : null}
+              {canDecide ? (
+                <>
+                  <Button
+                    size="sm"
+                    disabled={pending}
+                    onClick={() =>
+                      run(
+                        () => timeClient.approveTimesheet(timesheet.id),
+                        'The timesheet could not be approved.'
+                      )
+                    }
+                  >
+                    Approve & lock
+                  </Button>
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    disabled={pending}
+                    onClick={() => setRejecting(true)}
+                  >
+                    Reject
+                  </Button>
+                </>
+              ) : null}
+              {status === 'rejected' && isOwner ? (
+                <Button size="sm" disabled={pending} onClick={submit}>
+                  Resubmit
+                </Button>
+              ) : null}
+            </div>
+          )}
+        </div>
+      </CardContent>
+    </Card>
   )
 }

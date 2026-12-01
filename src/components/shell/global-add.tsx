@@ -5,14 +5,14 @@ import { usePrimaryAction } from './primary-action.js'
 import { useEffect, useState } from 'react'
 
 import { ExclamationCircleIcon, Folder, PlusIcon } from '@/components/ui/icons'
-import { DropdownMenu, DropdownMenuTrigger } from '@/components/ui/components/dropdown-menu'
 import { cn } from '../../lib/utils.js'
-
-import {
-  ProjectsMenuContent,
-  ProjectsMenuItem,
-} from '@/design-system/primitives/projects-menu'
 import type { CreateAction } from '@/lib/auth/create-actions'
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from '@/design-system/overlays/dropdown-menu'
 
 const CREATE_ACTION_ICONS: Record<string, typeof ExclamationCircleIcon> = {
   '/issues/new': ExclamationCircleIcon,
@@ -40,7 +40,7 @@ function CreateMenuTrigger({
       <DropdownMenuTrigger aria-label="Create new" className={className}>
         {children}
       </DropdownMenuTrigger>
-      <ProjectsMenuContent
+      <DropdownMenuContent
         align="end"
         side={touch ? 'top' : 'bottom'}
         sideOffset={touch ? 12 : 6}
@@ -49,7 +49,7 @@ function CreateMenuTrigger({
         {actions.map((action) => {
           const Icon = CREATE_ACTION_ICONS[action.href] ?? PlusIcon
           return (
-            <ProjectsMenuItem
+            <DropdownMenuItem
               key={action.href}
               className={
                 touch
@@ -63,10 +63,10 @@ function CreateMenuTrigger({
                 className={touch ? 'text-fg-muted !size-5' : 'text-fg-muted'}
               />
               {action.label}
-            </ProjectsMenuItem>
+            </DropdownMenuItem>
           )
         })}
-      </ProjectsMenuContent>
+      </DropdownMenuContent>
     </DropdownMenu>
   )
 }

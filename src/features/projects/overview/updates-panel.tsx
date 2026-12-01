@@ -6,20 +6,20 @@ import { useRouter } from 'next/navigation'
 import { useState } from 'react'
 
 import { Markdown } from '@/components/ui/components/markdown'
-import {
-  ProjectsDialog,
-  ProjectsDialogContent,
-  ProjectsDialogDescription,
-  ProjectsDialogFooter,
-  ProjectsDialogHeader,
-  ProjectsDialogTitle,
-} from '@/design-system/overlays/projects-dialog'
-import { ProjectsButton } from '@/design-system/primitives/projects-button'
-import { ProjectsTextarea } from '@/design-system/primitives/projects-textarea'
 import { formatAge, describeAuthor, presentHealth } from './overview-model.js'
 import { StatusChip } from '@/design-system/data/status-dot'
 import { projectHealthTone } from '@/design-system/data/status-tones'
 import { projectOverviewClient } from './project-client.js'
+import { Textarea } from '@/design-system/forms/textarea'
+import { Button } from '@/design-system/primitives/button'
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@/design-system/overlays/dialog'
 
 type Health = 'on-track' | 'at-risk' | 'off-track'
 const HEALTHS: ReadonlyArray<{ value: Health; label: string }> = [
@@ -104,7 +104,7 @@ export function UpdateComposer({
       </fieldset>
       <label className="text-small flex flex-col gap-1 font-medium">
         Update (Markdown)
-        <ProjectsTextarea
+        <Textarea
           value={body}
           rows={5}
           disabled={pending}
@@ -117,21 +117,17 @@ export function UpdateComposer({
         </p>
       ) : null}
       <div className="flex gap-2">
-        <ProjectsButton
-          type="submit"
-          className="max-sm:min-h-11"
-          disabled={pending}
-        >
+        <Button type="submit" className="max-sm:min-h-11" disabled={pending}>
           {edit ? 'Save update' : 'Post update'}
-        </ProjectsButton>
-        <ProjectsButton
+        </Button>
+        <Button
           type="button"
           variant="secondary"
           className="max-sm:min-h-11"
           onClick={onCancel}
         >
           Cancel
-        </ProjectsButton>
+        </Button>
       </div>
     </form>
   )
@@ -161,14 +157,14 @@ function Comments({
   if (comments === null)
     return (
       <div>
-        <ProjectsButton
+        <Button
           size="sm"
           variant="ghost"
           className="max-sm:min-h-11"
           onClick={() => void load()}
         >
           Show comments
-        </ProjectsButton>
+        </Button>
         {error ? (
           <p role="alert" className="text-bad text-caption">
             {error}
@@ -218,19 +214,15 @@ function Comments({
             await load()
           }}
         >
-          <ProjectsTextarea
+          <Textarea
             aria-label="Comment on this update"
             rows={2}
             value={draft}
             onChange={(event) => setDraft(event.target.value)}
           />
-          <ProjectsButton
-            type="submit"
-            size="sm"
-            className="w-fit max-sm:min-h-11"
-          >
+          <Button type="submit" size="sm" className="w-fit max-sm:min-h-11">
             Comment
-          </ProjectsButton>
+          </Button>
           {error ? (
             <p role="alert" className="text-bad text-caption">
               {error}
@@ -328,7 +320,7 @@ export function UpdateCard({
       {canEdit ? (
         <div className="flex flex-wrap gap-2">
           {draft ? (
-            <ProjectsButton
+            <Button
               size="sm"
               className="max-sm:min-h-11"
               disabled={pending}
@@ -339,24 +331,24 @@ export function UpdateCard({
               }
             >
               Publish
-            </ProjectsButton>
+            </Button>
           ) : null}
-          <ProjectsButton
+          <Button
             size="sm"
             variant="secondary"
             className="max-sm:min-h-11"
             onClick={() => setEditing(true)}
           >
             Edit
-          </ProjectsButton>
-          <ProjectsButton
+          </Button>
+          <Button
             size="sm"
             variant="secondary"
             className="max-sm:min-h-11"
             onClick={() => setConfirmDelete(true)}
           >
             Delete
-          </ProjectsButton>
+          </Button>
         </div>
       ) : null}
       {draft ? null : (
@@ -367,24 +359,24 @@ export function UpdateCard({
           memberLabels={memberLabels}
         />
       )}
-      <ProjectsDialog open={confirmDelete} onOpenChange={setConfirmDelete}>
-        <ProjectsDialogContent className={MOTION_SAFE}>
-          <ProjectsDialogHeader>
-            <ProjectsDialogTitle>Delete this update?</ProjectsDialogTitle>
-            <ProjectsDialogDescription>
+      <Dialog open={confirmDelete} onOpenChange={setConfirmDelete}>
+        <DialogContent className={MOTION_SAFE}>
+          <DialogHeader>
+            <DialogTitle>Delete this update?</DialogTitle>
+            <DialogDescription>
               The update and its comments are removed. Project health is not
               rewritten by deleting an update.
-            </ProjectsDialogDescription>
-          </ProjectsDialogHeader>
-          <ProjectsDialogFooter>
-            <ProjectsButton
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <Button
               variant="secondary"
               className="max-sm:min-h-11"
               onClick={() => setConfirmDelete(false)}
             >
               Keep update
-            </ProjectsButton>
-            <ProjectsButton
+            </Button>
+            <Button
               className="max-sm:min-h-11"
               disabled={pending}
               onClick={async () => {
@@ -397,10 +389,10 @@ export function UpdateCard({
               }}
             >
               Delete update
-            </ProjectsButton>
-          </ProjectsDialogFooter>
-        </ProjectsDialogContent>
-      </ProjectsDialog>
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </article>
   )
 }
@@ -439,13 +431,13 @@ export function UpdatesPanel({
       <div className="flex items-center justify-between gap-2">
         <h2 className="text-fg text-small font-semibold">Latest update</h2>
         {canEdit && !composerOpen ? (
-          <ProjectsButton
+          <Button
             size="sm"
             className="max-sm:min-h-11"
             onClick={() => onComposerChange(true)}
           >
             Post update
-          </ProjectsButton>
+          </Button>
         ) : null}
       </div>
       {composerOpen && canEdit ? (

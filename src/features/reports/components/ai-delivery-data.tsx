@@ -8,7 +8,7 @@ import { aiDeliveryExportHref } from '../report-query.js'
 import { projects } from '@/lib/clients/projects'
 import { ProjectsTable } from '@/design-system/data/projects-table'
 import { ProjectsTableCard } from '@/design-system/data/projects-table-card'
-import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
+import { Callout } from '@/design-system/data/callout'
 
 const linkClass =
   'focus-visible:outline-info rounded-sm underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2'
@@ -76,10 +76,13 @@ export async function AiDeliveryOverviewData({
   return (
     <Section title="Overview" report="overview" period={period}>
       {overview.error ? (
-        <ProjectsNotice
-          title="The AI runs overview could not be loaded"
-          description={overview.error.message}
-        />
+        <Callout
+          tone="negative"
+          role="alert"
+          label="The AI runs overview could not be loaded"
+        >
+          {overview.error.message}
+        </Callout>
       ) : (
         <MetricTable totals={overview.data.totals} />
       )}
@@ -107,10 +110,13 @@ export async function AiDeliveryUsageData({
       period={period}
     >
       {result.error ? (
-        <ProjectsNotice
-          title={`${dimension[0].toUpperCase()}${dimension.slice(1)} usage could not be loaded`}
-          description={result.error.message}
-        />
+        <Callout
+          tone="negative"
+          role="alert"
+          label={`${dimension[0].toUpperCase()}${dimension.slice(1)} usage could not be loaded`}
+        >
+          {result.error.message}
+        </Callout>
       ) : (
         <UsageTable
           rows={result.data.rows}
@@ -136,10 +142,13 @@ export async function AiDeliveryOrchestrationData({
   return (
     <Section title="Orchestration" report="orchestration" period={period}>
       {orchestration.error ? (
-        <ProjectsNotice
-          title="Orchestration could not be loaded"
-          description={orchestration.error.message}
-        />
+        <Callout
+          tone="negative"
+          role="alert"
+          label="Orchestration could not be loaded"
+        >
+          {orchestration.error.message}
+        </Callout>
       ) : (
         <div className="flex flex-col gap-4">
           <MetricTable totals={orchestration.data.totals} />
@@ -188,10 +197,13 @@ export async function AiDeliveryRetriesData({
   return (
     <Section title="Retries" report="retries" period={period}>
       {retries.error ? (
-        <ProjectsNotice
-          title="Retries could not be loaded"
-          description={retries.error.message}
-        />
+        <Callout
+          tone="negative"
+          role="alert"
+          label="Retries could not be loaded"
+        >
+          {retries.error.message}
+        </Callout>
       ) : retries.data.rows.length === 0 ? (
         <p className="text-fg-muted text-small">No retries</p>
       ) : (
@@ -231,10 +243,13 @@ export async function AiDeliveryResultsData({
   return (
     <Section title={plural} report="results" period={period}>
       {results.error ? (
-        <ProjectsNotice
-          title={`${plural} could not be loaded`}
-          description={results.error.message}
-        />
+        <Callout
+          tone="negative"
+          role="alert"
+          label={`${plural} could not be loaded`}
+        >
+          {results.error.message}
+        </Callout>
       ) : results.data.executions.length === 0 &&
         results.data.reports.length === 0 ? (
         <p className="text-fg-muted text-small">No {plural.toLowerCase()}</p>
@@ -355,10 +370,7 @@ function UsageTable({
             <tr key={row.key}>
               <td className="text-fg">
                 {row.key !== 'unknown' ? (
-                  <Link
-                    href={`/reports/runs?${params}`}
-                    className={linkClass}
-                  >
+                  <Link href={`/reports/runs?${params}`} className={linkClass}>
                     {row.label}
                   </Link>
                 ) : (

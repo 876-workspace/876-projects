@@ -18,11 +18,12 @@ import {
 } from '@/lib/auth/require-projects-context'
 import { projects } from '@/lib/clients/projects'
 import { ProjectsPageHeader } from '@/design-system/layout/projects-page-header'
-import { ProjectsButton } from '@/design-system/primitives/projects-button'
-import { ProjectsFilterSelect } from '@/design-system/primitives/projects-filter-select'
-import { ProjectsSkeleton } from '@/design-system/surfaces/projects-skeleton'
-import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
 import type { IssueGroupBy, IssueSearchParams } from '@/types/issues'
+import { FilterSelect } from '@/components/patterns/filter-select'
+import { buttonVariants } from '@/design-system/primitives/button'
+import { Callout } from '@/design-system/data/callout'
+import { Skeleton } from '@/design-system/data/skeleton'
+import Link from 'next/link'
 
 export const metadata: Metadata = { title: 'Board' }
 
@@ -73,7 +74,7 @@ export default async function BoardPage({ searchParams }: Props) {
         description="Drag work between states, or group it another way."
         actions={
           <>
-            <ProjectsFilterSelect
+            <FilterSelect
               options={statusOptions.map((option) => ({
                 value: option.value,
                 label:
@@ -90,10 +91,10 @@ export default async function BoardPage({ searchParams }: Props) {
               paramKey="status"
               defaultValue="active"
             />
-            <ProjectsButton href="/issues/new">
+            <Link href={'/issues/new'} className={buttonVariants()}>
               <Plus aria-hidden="true" />
               New issue
-            </ProjectsButton>
+            </Link>
           </>
         }
       />
@@ -119,10 +120,13 @@ export default async function BoardPage({ searchParams }: Props) {
       </div>
       {chromeError ? (
         <div className="mb-3">
-          <ProjectsNotice
-            title="Some board data could not be loaded"
-            description={chromeError.message}
-          />
+          <Callout
+            tone="negative"
+            role="alert"
+            label="Some board data could not be loaded"
+          >
+            {chromeError.message}
+          </Callout>
         </div>
       ) : null}
       <Suspense
@@ -130,9 +134,9 @@ export default async function BoardPage({ searchParams }: Props) {
           <div className="flex gap-3" aria-label="Loading board">
             {[0, 1, 2, 3].map((column) => (
               <div key={column} className="flex w-72 flex-col gap-1.5">
-                <ProjectsSkeleton className="h-8 w-full rounded-[16px]" />
-                <ProjectsSkeleton className="h-24 w-full rounded-[14px]" />
-                <ProjectsSkeleton className="h-24 w-full rounded-[14px]" />
+                <Skeleton className="h-8 w-full rounded-[16px]" />
+                <Skeleton className="h-24 w-full rounded-[14px]" />
+                <Skeleton className="h-24 w-full rounded-[14px]" />
               </div>
             ))}
           </div>

@@ -204,7 +204,7 @@ describe('WorkBreakdown', () => {
 
     expect(desktopBreakdown().getByText('No goal')).toBeInTheDocument()
     expect(desktopBreakdown().getByText('Operations')).toBeInTheDocument()
-    expect(container.querySelector('.projects-card')).not.toBeNull()
+    expect(container.querySelector('[data-slot="card"]')).not.toBeNull()
   })
 
   it('keeps work items outside any task list in an unlisted group', () => {

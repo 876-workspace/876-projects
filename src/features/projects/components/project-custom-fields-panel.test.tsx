@@ -67,7 +67,7 @@ describe('ProjectCustomFieldsPanel', () => {
     )
     expect(screen.getByText('Business unit')).toBeInTheDocument()
     expect(screen.getByText('Retail')).toBeInTheDocument()
-    expect(container.querySelector('.projects-card')).not.toBeNull()
+    expect(container.querySelector('[data-slot="card"]')).not.toBeNull()
   })
 
   it('formats booleans and missing values', () => {

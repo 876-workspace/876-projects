@@ -14,14 +14,10 @@ import {
   PanelLeftIcon,
   Sun,
 } from '@/components/ui/icons'
-import {
-  DropdownMenu,
-  DropdownMenuTrigger,
-} from '@/components/ui/components/dropdown-menu'
 import { useTheme } from '@/components/ui/components/theme'
-import { ProjectsCommandMenu } from '@/design-system/overlays/projects-command-menu'
+import { CommandMenu } from '@/components/patterns/command-menu'
 import { issuesClient } from '@/lib/client'
-import type { ProjectsCommandItem } from '@/design-system/overlays/projects-command-menu'
+import type { CommandMenuItem } from '@/components/patterns/command-menu'
 import {
   navigationShortcut,
   shortcutLabel,
@@ -30,15 +26,17 @@ import { openQuickCreateIssue } from '@/lib/quick-create'
 import type { OrgSwitcherOrg } from '@/components/ui/components/org-switcher'
 
 import type { ProjectsUiFeatures } from '@/types/features'
-import {
-  ProjectsMenuContent,
-  ProjectsMenuItem,
-} from '@/design-system/primitives/projects-menu'
 import { request } from '@/lib/client/request'
 import { NavIcon } from '@/components/shell/nav-icons'
 
 import { isActiveProjectsPath } from './nav-path.js'
 import type { CreateAction } from '@/lib/auth/create-actions'
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from '@/design-system/overlays/dropdown-menu'
 
 const SIDEBAR_STATE_COOKIE = 'sidebar_state'
 
@@ -68,7 +66,7 @@ function unreadLabel(count: number): string {
 async function searchIssueItems(
   query: string,
   signal: AbortSignal
-): Promise<ProjectsCommandItem[]> {
+): Promise<CommandMenuItem[]> {
   const result = await issuesClient.search({ q: query }, signal)
   return (result.data?.results ?? []).slice(0, 8).map((issue) => ({
     group: 'Issues',
@@ -214,7 +212,7 @@ export function ProjectsSidebar({
       {!collapsed ? headerActions : null}
       {!collapsed && uiFeatures.searchBar ? (
         <div className="mt-4">
-          <ProjectsCommandMenu
+          <CommandMenu
             items={searchItems}
             onNavigate={(href) => router.push(href)}
             onSearch={searchIssueItems}
@@ -284,7 +282,9 @@ export function ProjectsSidebar({
         {triageCount !== null ? (
           <Link
             href="/triage"
-            aria-label={triageCount > 0 ? `Triage, ${triageCount} waiting` : 'Triage'}
+            aria-label={
+              triageCount > 0 ? `Triage, ${triageCount} waiting` : 'Triage'
+            }
             title={collapsed ? 'Triage' : undefined}
             aria-current={
               isActiveProjectsPath(pathname, '/triage') ? 'page' : undefined
@@ -384,7 +384,7 @@ export function ProjectsSidebar({
               </>
             ) : null}
           </DropdownMenuTrigger>
-          <ProjectsMenuContent
+          <DropdownMenuContent
             align={collapsed ? 'start' : 'center'}
             side="top"
           >
@@ -399,7 +399,7 @@ export function ProjectsSidebar({
                 {orgs.map((org) => {
                   const current = org.id === currentOrg.id
                   return (
-                    <ProjectsMenuItem
+                    <DropdownMenuItem
                       key={org.id}
                       onClick={() => handleSelectOrg(org.id)}
                     >
@@ -414,9 +414,11 @@ export function ProjectsSidebar({
                         {org.name ?? 'Organization'}
                       </span>
                       {current ? (
-                        <span className="text-fg-muted text-caption">Current</span>
+                        <span className="text-fg-muted text-caption">
+                          Current
+                        </span>
                       ) : null}
-                    </ProjectsMenuItem>
+                    </DropdownMenuItem>
                   )
                 })}
                 <div
@@ -425,15 +427,15 @@ export function ProjectsSidebar({
                 />
               </>
             ) : null}
-            <ProjectsMenuItem render={<Link href="/install" />}>
+            <DropdownMenuItem render={<Link href="/install" />}>
               <ArrowDownFromLine
                 aria-hidden="true"
                 className="text-fg-muted size-4"
               />
               Install app
-            </ProjectsMenuItem>
+            </DropdownMenuItem>
             {uiFeatures.themeSwitcher ? (
-              <ProjectsMenuItem
+              <DropdownMenuItem
                 onClick={() =>
                   setTheme(resolvedTheme === 'dark' ? 'light' : 'dark')
                 }
@@ -446,13 +448,13 @@ export function ProjectsSidebar({
                 {resolvedTheme === 'dark'
                   ? 'Switch to light theme'
                   : 'Switch to dark theme'}
-              </ProjectsMenuItem>
+              </DropdownMenuItem>
             ) : null}
-            <ProjectsMenuItem onClick={handleSignOut}>
+            <DropdownMenuItem onClick={handleSignOut}>
               <LogOut aria-hidden="true" className="text-fg-muted size-4" />
               Sign out
-            </ProjectsMenuItem>
-          </ProjectsMenuContent>
+            </DropdownMenuItem>
+          </DropdownMenuContent>
         </DropdownMenu>
       </div>
     </aside>

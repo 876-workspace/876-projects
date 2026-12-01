@@ -1,8 +1,7 @@
 'use client'
 
 import { useState } from 'react'
-
-import { ProjectsButton } from '@/design-system/primitives/projects-button'
+import { Button } from '@/design-system/primitives/button'
 
 /** Projects-owned one-time secret reveal with copy action. */
 export function ProjectsOneTimeSecret({ secret }: { secret: string }) {
@@ -34,7 +33,7 @@ export function ProjectsOneTimeSecret({ secret }: { secret: string }) {
         {secret}
       </code>
       <div>
-        <ProjectsButton
+        <Button
           type="button"
           variant="secondary"
           onClick={() => {
@@ -42,7 +41,7 @@ export function ProjectsOneTimeSecret({ secret }: { secret: string }) {
           }}
         >
           {copied ? 'Copied' : 'Copy'}
-        </ProjectsButton>
+        </Button>
       </div>
     </section>
   )

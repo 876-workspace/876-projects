@@ -1,8 +1,6 @@
 import type { Metadata } from 'next'
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
-
-import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
 import { DocsDetail, DocsToc } from '@/features/docs/components/docs-data'
 import { DocsLayerProvider } from '@/features/docs/components/docs-layer-context'
 import { DocsReaderHeader } from '@/features/docs/components/docs-reader-header'
@@ -30,6 +28,7 @@ import {
   requireAppAccess,
   requireProjectsContext,
 } from '@/lib/auth/require-projects-context'
+import { Callout } from '@/design-system/data/callout'
 
 type Params = Promise<{ projectId: string; productKey: string }>
 
@@ -69,10 +68,9 @@ export default async function DocsProductPage({
   if (catalog.error || !catalog.data)
     return (
       <div className="projects-page">
-        <ProjectsNotice
-          title="Docs are unavailable"
-          description={catalog.error?.message ?? 'Please try again.'}
-        />
+        <Callout tone="negative" role="alert" label="Docs are unavailable">
+          {catalog.error?.message ?? 'Please try again.'}
+        </Callout>
       </div>
     )
   const product = findCatalogProduct(catalog.data, productKey)

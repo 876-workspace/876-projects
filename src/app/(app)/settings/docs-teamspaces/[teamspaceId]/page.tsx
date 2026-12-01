@@ -5,9 +5,9 @@ import { requireProjectsContext } from '@/lib/auth/require-projects-context'
 import { projects } from '@/lib/clients/projects'
 import { resolveTeamActorMembershipId } from '@/lib/teams/actor'
 import { ProjectsPageHeader } from '@/design-system/layout/projects-page-header'
-import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
 import { TeamspaceBindingsManager } from './_components/teamspace-bindings-manager.js'
 import { TeamspacePageLinksManager } from './_components/teamspace-page-links-manager.js'
+import { Callout } from '@/design-system/data/callout'
 export const metadata = { title: 'Manage Docs Teamspace' }
 export default async function DocsTeamspaceDetailPage({
   params,
@@ -20,10 +20,13 @@ export default async function DocsTeamspaceDetailPage({
   const membershipId = await resolveTeamActorMembershipId(orgId, userId)
   if (!membershipId)
     return (
-      <ProjectsNotice
-        title="Teamspace could not be loaded"
-        description="Your organization Membership could not be verified."
-      />
+      <Callout
+        tone="negative"
+        role="alert"
+        label="Teamspace could not be loaded"
+      >
+        Your organization Membership could not be verified.
+      </Callout>
     )
   const options = { actorMembershipId: membershipId }
   const [space, teamBindings, groupBindings, members, pages] =
@@ -55,16 +58,17 @@ export default async function DocsTeamspaceDetailPage({
       groupBindings.error ||
       members.error ||
       pages.error ? (
-        <ProjectsNotice
-          title="Teamspace settings could not be loaded"
-          description={
-            teamBindings.error?.message ??
+        <Callout
+          tone="negative"
+          role="alert"
+          label="Teamspace settings could not be loaded"
+        >
+          {teamBindings.error?.message ??
             groupBindings.error?.message ??
             members.error?.message ??
             pages.error?.message ??
-            'Try again later.'
-          }
-        />
+            'Try again later.'}
+        </Callout>
       ) : null}
       <TeamspacePageLinksManager
         teamspaceId={teamspaceId}

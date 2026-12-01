@@ -4,10 +4,10 @@ import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import type { SoftwareStatement } from '@876/projects/contracts'
 import { client } from '@/lib/client'
-import { ProjectsButton } from '@/design-system/primitives/projects-button'
-import { ProjectsFieldLabel } from '@/design-system/primitives/projects-field-label'
-import { ProjectsInput } from '@/design-system/primitives/projects-input'
-import { ProjectsTextarea } from '@/design-system/primitives/projects-textarea'
+import { Button } from '@/design-system/primitives/button'
+import { Label } from '@/design-system/forms/label'
+import { Textarea } from '@/design-system/forms/textarea'
+import { Input } from '@/design-system/forms/input'
 
 type Mode = 'wording' | 'answer' | 'example' | 'problem' | null
 
@@ -75,16 +75,12 @@ export function RuleActions({
         aria-label={`Actions for ${statement.title}`}
       >
         {statement.question && idle ? (
-          <ProjectsButton
-            size="sm"
-            disabled={busy}
-            onClick={() => setMode('answer')}
-          >
+          <Button size="sm" disabled={busy} onClick={() => setMode('answer')}>
             Answer
-          </ProjectsButton>
+          </Button>
         ) : null}
         {statement.intent !== 'agreed' ? (
-          <ProjectsButton
+          <Button
             size="sm"
             variant="secondary"
             disabled={busy}
@@ -97,10 +93,10 @@ export function RuleActions({
             }
           >
             Agree
-          </ProjectsButton>
+          </Button>
         ) : null}
         {statement.intent !== 'rejected' ? (
-          <ProjectsButton
+          <Button
             size="sm"
             variant="secondary"
             disabled={busy}
@@ -113,42 +109,42 @@ export function RuleActions({
             }
           >
             Reject
-          </ProjectsButton>
+          </Button>
         ) : null}
-        <ProjectsButton
+        <Button
           size="sm"
           variant="outline"
           disabled={busy}
           onClick={() => setMode('wording')}
         >
           Change the wording
-        </ProjectsButton>
+        </Button>
         {!statement.facts.reviewed ? (
-          <ProjectsButton
+          <Button
             size="sm"
             variant="outline"
             disabled={busy || !decided}
             onClick={() => patch({ ...base, reviewed: true })}
           >
             Mark reviewed
-          </ProjectsButton>
+          </Button>
         ) : null}
-        <ProjectsButton
+        <Button
           size="sm"
           variant="outline"
           disabled={busy}
           onClick={() => setMode('example')}
         >
           Add an example
-        </ProjectsButton>
-        <ProjectsButton
+        </Button>
+        <Button
           size="sm"
           variant="outline"
           disabled={busy}
           onClick={() => setMode('problem')}
         >
           Report a problem
-        </ProjectsButton>
+        </Button>
       </div>
 
       {mode === 'wording' ? (
@@ -163,10 +159,8 @@ export function RuleActions({
             })
           }}
         >
-          <ProjectsFieldLabel htmlFor={`wording-${statement.id}`}>
-            New wording
-          </ProjectsFieldLabel>
-          <ProjectsTextarea
+          <Label htmlFor={`wording-${statement.id}`}>New wording</Label>
+          <Textarea
             id={`wording-${statement.id}`}
             value={wording}
             onChange={(e) => setWording(e.target.value)}
@@ -198,10 +192,8 @@ export function RuleActions({
           }}
         >
           <p className="text-small">{statement.question}</p>
-          <ProjectsFieldLabel htmlFor={`answer-${statement.id}`}>
-            Your answer
-          </ProjectsFieldLabel>
-          <ProjectsTextarea
+          <Label htmlFor={`answer-${statement.id}`}>Your answer</Label>
+          <Textarea
             id={`answer-${statement.id}`}
             value={answer}
             onChange={(e) => setAnswer(e.target.value)}
@@ -236,38 +228,30 @@ export function RuleActions({
             )
           }}
         >
-          <ProjectsFieldLabel htmlFor={`ex-title-${statement.id}`}>
-            Name
-          </ProjectsFieldLabel>
-          <ProjectsInput
+          <Label htmlFor={`ex-title-${statement.id}`}>Name</Label>
+          <Input
             id={`ex-title-${statement.id}`}
             value={example.title}
             onChange={(e) => setExample({ ...example, title: e.target.value })}
             maxLength={300}
             required
           />
-          <ProjectsFieldLabel htmlFor={`ex-given-${statement.id}`}>
-            Starting point
-          </ProjectsFieldLabel>
-          <ProjectsTextarea
+          <Label htmlFor={`ex-given-${statement.id}`}>Starting point</Label>
+          <Textarea
             id={`ex-given-${statement.id}`}
             value={example.given}
             onChange={(e) => setExample({ ...example, given: e.target.value })}
             required
           />
-          <ProjectsFieldLabel htmlFor={`ex-when-${statement.id}`}>
-            Action
-          </ProjectsFieldLabel>
-          <ProjectsTextarea
+          <Label htmlFor={`ex-when-${statement.id}`}>Action</Label>
+          <Textarea
             id={`ex-when-${statement.id}`}
             value={example.when}
             onChange={(e) => setExample({ ...example, when: e.target.value })}
             required
           />
-          <ProjectsFieldLabel htmlFor={`ex-then-${statement.id}`}>
-            Expected result
-          </ProjectsFieldLabel>
-          <ProjectsTextarea
+          <Label htmlFor={`ex-then-${statement.id}`}>Expected result</Label>
+          <Textarea
             id={`ex-then-${statement.id}`}
             value={example.then}
             onChange={(e) => setExample({ ...example, then: e.target.value })}
@@ -301,20 +285,16 @@ export function RuleActions({
             )
           }}
         >
-          <ProjectsFieldLabel htmlFor={`pb-title-${statement.id}`}>
-            What is wrong
-          </ProjectsFieldLabel>
-          <ProjectsInput
+          <Label htmlFor={`pb-title-${statement.id}`}>What is wrong</Label>
+          <Input
             id={`pb-title-${statement.id}`}
             value={problem.title}
             onChange={(e) => setProblem({ ...problem, title: e.target.value })}
             maxLength={300}
             required
           />
-          <ProjectsFieldLabel htmlFor={`pb-desc-${statement.id}`}>
-            What you saw
-          </ProjectsFieldLabel>
-          <ProjectsTextarea
+          <Label htmlFor={`pb-desc-${statement.id}`}>What you saw</Label>
+          <Textarea
             id={`pb-desc-${statement.id}`}
             value={problem.description}
             onChange={(e) =>
@@ -352,12 +332,12 @@ function FormButtons({
 }) {
   return (
     <div className="flex gap-2">
-      <ProjectsButton type="submit" size="sm" disabled={busy || disabled}>
+      <Button type="submit" size="sm" disabled={busy || disabled}>
         {submit}
-      </ProjectsButton>
-      <ProjectsButton type="button" size="sm" variant="ghost" onClick={cancel}>
+      </Button>
+      <Button type="button" size="sm" variant="ghost" onClick={cancel}>
         Cancel
-      </ProjectsButton>
+      </Button>
     </div>
   )
 }

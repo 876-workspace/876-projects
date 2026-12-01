@@ -10,10 +10,10 @@ import {
   DELIVERY_MODELS,
   DELIVERY_HARNESSES,
 } from '@876/projects/delivery-catalog'
-import { ProjectsButton } from '@/design-system/primitives/projects-button'
-import { ProjectsInput } from '@/design-system/primitives/projects-input'
-import { ProjectsNativeSelect } from '@/design-system/primitives/projects-native-select'
-import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
+import { Input } from '@/design-system/forms/input'
+import { NativeSelect } from '@/design-system/forms/native-select'
+import { Callout } from '@/design-system/data/callout'
+import { Button } from '@/design-system/primitives/button'
 
 export async function ReportLibraryFilters({
   orgId,
@@ -50,7 +50,7 @@ export async function ReportLibraryFilters({
           <span className="text-fg-muted text-caption font-medium">
             {field.label}
           </span>
-          <ProjectsInput
+          <Input
             name={field.key}
             type={field.type}
             maxLength={field.max}
@@ -65,7 +65,7 @@ export async function ReportLibraryFilters({
       ))}
       <label className="flex flex-col gap-1">
         <span className="text-fg-muted text-caption font-medium">Project</span>
-        <ProjectsNativeSelect
+        <NativeSelect
           name="projectId"
           defaultValue={value('projectId')}
           className="w-full"
@@ -82,13 +82,16 @@ export async function ReportLibraryFilters({
               {project.name}
             </option>
           ))}
-        </ProjectsNativeSelect>
+        </NativeSelect>
       </label>
       {projectOptions.error ? (
-        <ProjectsNotice
-          title="Project choices unavailable"
-          description={projectOptions.error.message}
-        />
+        <Callout
+          tone="negative"
+          role="alert"
+          label="Project choices unavailable"
+        >
+          {projectOptions.error.message}
+        </Callout>
       ) : null}
       <datalist id="modelKey">
         {DELIVERY_MODELS.map((model) => (
@@ -118,7 +121,7 @@ export async function ReportLibraryFilters({
           <span className="text-fg-muted text-caption font-medium">
             {field.label}
           </span>
-          <ProjectsNativeSelect
+          <NativeSelect
             name={field.key}
             defaultValue={value(field.key)}
             className="w-full"
@@ -129,11 +132,11 @@ export async function ReportLibraryFilters({
                 {option}
               </option>
             ))}
-          </ProjectsNativeSelect>
+          </NativeSelect>
         </label>
       ))}
       <div className="flex items-end gap-4">
-        <ProjectsButton type="submit">Apply filters</ProjectsButton>
+        <Button type="submit">Apply filters</Button>
         <Link
           className="focus-visible:outline-info text-small rounded-sm pb-2 underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2"
           href="/reports/runs"

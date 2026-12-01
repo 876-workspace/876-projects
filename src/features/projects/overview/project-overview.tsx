@@ -18,13 +18,6 @@ import { DetailHero } from '@/components/patterns/detail/detail-hero'
 import { StatusChip } from '@/design-system/data/status-dot'
 import type { ActivityAgentIdentity } from '@/features/projects/activity-agent'
 import { projectStatusTone } from '@/design-system/data/status-tones'
-import {
-  ProjectsSheet,
-  ProjectsSheetContent,
-  ProjectsSheetTitle,
-  ProjectsSheetTrigger,
-} from '@/design-system/overlays/projects-sheet'
-import { ProjectsNativeSelect } from '@/design-system/primitives/projects-native-select'
 import { ProjectMark } from '@/features/projects/project-mark'
 import { formatProjectStatus } from '@/features/projects/status-badges'
 
@@ -42,6 +35,13 @@ import { ReadinessPanel } from './readiness-panel.js'
 import { ResourcesPanel } from './resources-panel.js'
 import { UpdatesPanel } from './updates-panel.js'
 import { useProjectMutation } from './use-project-mutation.js'
+import { NativeSelect } from '@/design-system/forms/native-select'
+import {
+  Sheet,
+  SheetContent,
+  SheetTitle,
+  SheetTrigger,
+} from '@/design-system/overlays/sheet'
 
 export type ActiveIssue = { id: string; identifier: string; title: string }
 
@@ -165,9 +165,7 @@ export function ProjectOverview(props: ProjectOverviewProps) {
         <DetailHero
           responsive
           iconDesktop="hide"
-          icon={
-            <ProjectMark name={project.name} identity={project.identity} />
-          }
+          icon={<ProjectMark name={project.name} identity={project.identity} />}
           eyebrow={project.key}
           titleSlot={
             <ProjectNameEditor
@@ -208,7 +206,7 @@ export function ProjectOverview(props: ProjectOverviewProps) {
           {canEdit ? (
             <label className="text-caption flex items-center gap-2">
               Health
-              <ProjectsNativeSelect
+              <NativeSelect
                 aria-label="Change health"
                 value=""
                 onChange={(event) => {
@@ -224,7 +222,7 @@ export function ProjectOverview(props: ProjectOverviewProps) {
                 <option value="on-track">On track</option>
                 <option value="at-risk">At risk</option>
                 <option value="off-track">Off track</option>
-              </ProjectsNativeSelect>
+              </NativeSelect>
             </label>
           ) : null}
         </div>
@@ -237,18 +235,18 @@ export function ProjectOverview(props: ProjectOverviewProps) {
           <ProjectProperties key={mutation.generation} {...propertyProps} />
         </div>
         <div className="md:hidden">
-          <ProjectsSheet>
-            <ProjectsSheetTrigger className="border-line rounded-control text-small min-h-11 w-full border px-3">
+          <Sheet>
+            <SheetTrigger className="border-line rounded-control text-small min-h-11 w-full border px-3">
               Project details
-            </ProjectsSheetTrigger>
-            <ProjectsSheetContent
+            </SheetTrigger>
+            <SheetContent
               side="bottom"
               className="max-h-[85svh] overflow-y-auto p-4 motion-reduce:transition-none"
             >
-              <ProjectsSheetTitle>Project details</ProjectsSheetTitle>
+              <SheetTitle>Project details</SheetTitle>
               <ProjectProperties key={mutation.generation} {...propertyProps} />
-            </ProjectsSheetContent>
-          </ProjectsSheet>
+            </SheetContent>
+          </Sheet>
         </div>
       </div>
 

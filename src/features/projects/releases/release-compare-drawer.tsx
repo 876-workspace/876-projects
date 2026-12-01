@@ -1,14 +1,15 @@
 'use client'
 
-import { EntityChip } from '@/design-system/primitives/entity-chip'
-import {
-  ProjectsSheet,
-  ProjectsSheetContent,
-  ProjectsSheetTitle,
-} from '@/design-system/overlays/projects-sheet'
-import { ProjectsEmptyState } from '@/design-system/surfaces/projects-empty-state'
-import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
+import { EntityChip } from '@/components/patterns/entity-chip'
 import type { ReleaseCompareData } from './release-helpers.js'
+import { Sheet, SheetContent, SheetTitle } from '@/design-system/overlays/sheet'
+import { Callout } from '@/design-system/data/callout'
+import {
+  Empty,
+  EmptyDescription,
+  EmptyHeader,
+  EmptyTitle,
+} from '@/design-system/data/empty'
 
 export function ReleaseCompareDrawer({
   open,
@@ -28,12 +29,16 @@ export function ReleaseCompareDrawer({
     : 'Compare releases'
 
   return (
-    <ProjectsSheet open={open} onOpenChange={onOpenChange}>
-      <ProjectsSheetContent className="w-full overflow-y-auto sm:max-w-xl">
+    <Sheet open={open} onOpenChange={onOpenChange}>
+      <SheetContent className="w-full overflow-y-auto sm:max-w-xl">
         <div className="space-y-6 p-6">
-          <ProjectsSheetTitle>{title}</ProjectsSheetTitle>
+          <SheetTitle>{title}</SheetTitle>
 
-          {error ? <ProjectsNotice tone="error" title={error} /> : null}
+          {error ? (
+            <Callout tone="negative" role="alert">
+              {error}
+            </Callout>
+          ) : null}
 
           {loading ? (
             <p className="text-fg-muted text-small">Loading comparison…</p>
@@ -124,13 +129,18 @@ export function ReleaseCompareDrawer({
               </section>
             </div>
           ) : (
-            <ProjectsEmptyState
-              title="Select two releases to compare"
-              description="Choose two versions from the table to inspect changes, breaking items, migrations, and packages."
-            />
+            <Empty>
+              <EmptyHeader>
+                <EmptyTitle>Select two releases to compare</EmptyTitle>
+                <EmptyDescription>
+                  Choose two versions from the table to inspect changes,
+                  breaking items, migrations, and packages.
+                </EmptyDescription>
+              </EmptyHeader>
+            </Empty>
           )}
         </div>
-      </ProjectsSheetContent>
-    </ProjectsSheet>
+      </SheetContent>
+    </Sheet>
   )
 }

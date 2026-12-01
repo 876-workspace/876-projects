@@ -14,13 +14,19 @@ import {
 } from '@/lib/auth/require-projects-context'
 import { ProjectsPageHeader } from '@/design-system/layout/projects-page-header'
 import { ProjectsTableCard } from '@/design-system/data/projects-table-card'
-import { ProjectsCard } from '@/design-system/primitives/projects-card'
-import { ProjectsSectionHeading } from '@/design-system/primitives/projects-section-heading'
+import {
+  Card,
+  CardContent,
+  CardHeader,
+  CardTitle,
+} from '@/design-system/data/card'
 
 export const metadata: Metadata = { title: 'My Work' }
 
 export default async function MyWorkPage() {
-  await requireAppAccess({ anyPermission: ['projects.view', 'issues.view', 'delivery.view'] })
+  await requireAppAccess({
+    anyPermission: ['projects.view', 'issues.view', 'delivery.view'],
+  })
   const { orgId, userId } = await requireProjectsContext()
   const myWork = loadMyWork(orgId, userId)
 
@@ -37,18 +43,30 @@ export default async function MyWorkPage() {
           </Suspense>
         </ProjectsTableCard>
         <div className="flex min-w-0 flex-col gap-5">
-          <ProjectsCard>
-            <ProjectsSectionHeading title="Upcoming events" />
-            <Suspense fallback={<MyWorkSectionSkeleton />}>
-              <MyWorkEvents myWork={myWork} />
-            </Suspense>
-          </ProjectsCard>
-          <ProjectsCard>
-            <ProjectsSectionHeading title="Reminders" />
-            <Suspense fallback={<MyWorkSectionSkeleton />}>
-              <MyWorkReminders myWork={myWork} />
-            </Suspense>
-          </ProjectsCard>
+          <Card>
+            <CardHeader>
+              <CardTitle role="heading" aria-level={2}>
+                Upcoming events
+              </CardTitle>
+            </CardHeader>
+            <CardContent>
+              <Suspense fallback={<MyWorkSectionSkeleton />}>
+                <MyWorkEvents myWork={myWork} />
+              </Suspense>
+            </CardContent>
+          </Card>
+          <Card>
+            <CardHeader>
+              <CardTitle role="heading" aria-level={2}>
+                Reminders
+              </CardTitle>
+            </CardHeader>
+            <CardContent>
+              <Suspense fallback={<MyWorkSectionSkeleton />}>
+                <MyWorkReminders myWork={myWork} />
+              </Suspense>
+            </CardContent>
+          </Card>
         </div>
       </div>
     </div>

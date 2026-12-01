@@ -2,19 +2,19 @@
 
 import type { GoalCustomField } from '@876/projects/contracts'
 import type { ClientAppError } from '@876/projects/shared/core/client/index'
-import { ProjectsFormRow } from '@/design-system/forms/projects-form-row'
 import { ProjectsTableCard } from '@/design-system/data/projects-table-card'
-import { ProjectsButton } from '@/design-system/primitives/projects-button'
-import { ProjectsCard } from '@/design-system/primitives/projects-card'
-import { ProjectsInput } from '@/design-system/primitives/projects-input'
-import { ProjectsNativeSelect } from '@/design-system/primitives/projects-native-select'
-import { ProjectsSectionHeading } from '@/design-system/primitives/projects-section-heading'
-import { ProjectsTextarea } from '@/design-system/primitives/projects-textarea'
-import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
 import { useRouter } from 'next/navigation'
 import { useState, type FormEvent } from 'react'
 
 import { goalCustomFieldsClient } from '@/lib/client'
+import { Callout } from '@/design-system/data/callout'
+import { Card, CardContent } from '@/design-system/data/card'
+import { SectionHeading } from '@/components/patterns/section'
+import { FormRow } from '@/design-system/forms/form-row'
+import { Input } from '@/design-system/forms/input'
+import { NativeSelect } from '@/design-system/forms/native-select'
+import { Textarea } from '@/design-system/forms/textarea'
+import { Button } from '@/design-system/primitives/button'
 
 type FieldType =
   | 'text'
@@ -120,106 +120,94 @@ export function GoalCustomFieldSettings({
   return (
     <div className="flex flex-col gap-6">
       {error ? (
-        <ProjectsNotice
-          title="Goal fields not saved"
-          description={error.message}
-        />
+        <Callout tone="negative" role="alert" label="Goal fields not saved">
+          {error.message}
+        </Callout>
       ) : null}
 
       <form onSubmit={submit} className="flex max-w-2xl min-w-0 flex-col gap-4">
-        <ProjectsCard className="flex flex-col gap-4">
-          <div>
-            <ProjectsSectionHeading title="Add Goal field" />
-            <p className="text-fg-muted mt-1 text-xs">
-              These fields apply to Goals only and do not appear on work
-              items.
-            </p>
-          </div>
-          <ProjectsFormRow
-            label="Label"
-            htmlFor="goal-field-label"
-            required
-          >
-            <ProjectsInput
-              id="goal-field-label"
-              value={label}
-              onChange={(event) => setLabel(event.target.value)}
-            />
-          </ProjectsFormRow>
-          <ProjectsFormRow label="Key" htmlFor="goal-field-key">
-            <ProjectsInput
-              id="goal-field-key"
-              value={key}
-              onChange={(event) => setKey(event.target.value)}
-              placeholder={keyFromName(label) || 'auto-generated'}
-            />
-          </ProjectsFormRow>
-          <ProjectsFormRow
-            label="Field type"
-            htmlFor="goal-field-type"
-            required
-          >
-            <ProjectsNativeSelect
-              id="goal-field-type"
-              value={fieldType}
-              onChange={(event) =>
-                setFieldType(event.target.value as FieldType)
-              }
-              className="w-full"
-            >
-              {FIELD_TYPES.map((type) => (
-                <option key={type} value={type}>
-                  {type}
-                </option>
-              ))}
-            </ProjectsNativeSelect>
-          </ProjectsFormRow>
-          {optionField ? (
-            <ProjectsFormRow
-              label="Options"
-              htmlFor="goal-field-options"
-              required
-            >
-              <ProjectsTextarea
-                id="goal-field-options"
-                value={optionsText}
-                onChange={(event) => setOptionsText(event.target.value)}
-                rows={4}
-                placeholder="One option per line"
+        <Card>
+          <CardContent className="flex flex-col gap-4">
+            <div>
+              <SectionHeading title="Add Goal field" />
+              <p className="text-fg-muted mt-1 text-xs">
+                These fields apply to Goals only and do not appear on work
+                items.
+              </p>
+            </div>
+            <FormRow label="Label" htmlFor="goal-field-label" required>
+              <Input
+                id="goal-field-label"
+                value={label}
+                onChange={(event) => setLabel(event.target.value)}
               />
-            </ProjectsFormRow>
-          ) : null}
-          <ProjectsFormRow
-            label="Description"
-            htmlFor="goal-field-description"
-          >
-            <ProjectsTextarea
-              id="goal-field-description"
-              value={description}
-              onChange={(event) => setDescription(event.target.value)}
-              rows={2}
-            />
-          </ProjectsFormRow>
-          <ProjectsFormRow label="Required" htmlFor="goal-field-required">
-            <input
-              id="goal-field-required"
-              type="checkbox"
-              className="border-line-strong accent-primary size-4 cursor-pointer rounded"
-              checked={required}
-              onChange={(event) => setRequired(event.target.checked)}
-            />
-          </ProjectsFormRow>
-          <div className="flex justify-end">
-            <ProjectsButton
-              type="submit"
-              disabled={
-                !label.trim() || pending || (optionField && !optionsText.trim())
-              }
-            >
-              {pending ? 'Saving…' : 'Add'}
-            </ProjectsButton>
-          </div>
-        </ProjectsCard>
+            </FormRow>
+            <FormRow label="Key" htmlFor="goal-field-key">
+              <Input
+                id="goal-field-key"
+                value={key}
+                onChange={(event) => setKey(event.target.value)}
+                placeholder={keyFromName(label) || 'auto-generated'}
+              />
+            </FormRow>
+            <FormRow label="Field type" htmlFor="goal-field-type" required>
+              <NativeSelect
+                id="goal-field-type"
+                value={fieldType}
+                onChange={(event) =>
+                  setFieldType(event.target.value as FieldType)
+                }
+                className="w-full"
+              >
+                {FIELD_TYPES.map((type) => (
+                  <option key={type} value={type}>
+                    {type}
+                  </option>
+                ))}
+              </NativeSelect>
+            </FormRow>
+            {optionField ? (
+              <FormRow label="Options" htmlFor="goal-field-options" required>
+                <Textarea
+                  id="goal-field-options"
+                  value={optionsText}
+                  onChange={(event) => setOptionsText(event.target.value)}
+                  rows={4}
+                  placeholder="One option per line"
+                />
+              </FormRow>
+            ) : null}
+            <FormRow label="Description" htmlFor="goal-field-description">
+              <Textarea
+                id="goal-field-description"
+                value={description}
+                onChange={(event) => setDescription(event.target.value)}
+                rows={2}
+              />
+            </FormRow>
+            <FormRow label="Required" htmlFor="goal-field-required">
+              <input
+                id="goal-field-required"
+                type="checkbox"
+                className="border-line-strong accent-primary size-4 cursor-pointer rounded"
+                checked={required}
+                onChange={(event) => setRequired(event.target.checked)}
+              />
+            </FormRow>
+            <div className="flex justify-end">
+              <Button
+                type="submit"
+                disabled={
+                  !label.trim() ||
+                  pending ||
+                  (optionField && !optionsText.trim())
+                }
+              >
+                {pending ? 'Saving…' : 'Add'}
+              </Button>
+            </div>
+          </CardContent>
+        </Card>
       </form>
 
       <ProjectsTableCard
@@ -251,7 +239,7 @@ export function GoalCustomFieldSettings({
                     </p>
                   ) : null}
                 </div>
-                <ProjectsButton
+                <Button
                   type="button"
                   variant="secondary"
                   size="sm"
@@ -259,7 +247,7 @@ export function GoalCustomFieldSettings({
                   onClick={() => remove(field.id)}
                 >
                   Remove
-                </ProjectsButton>
+                </Button>
               </div>
             ))
           )}

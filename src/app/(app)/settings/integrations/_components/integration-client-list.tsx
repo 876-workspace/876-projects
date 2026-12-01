@@ -3,7 +3,7 @@ import type { IntegrationClient } from '@/features/platform/types'
 
 import { StatusDot } from '@/design-system/data/status-dot'
 import { ProjectsTableCard } from '@/design-system/data/projects-table-card'
-import { ProjectsButton } from '@/design-system/primitives/projects-button'
+import { Button } from '@/design-system/primitives/button'
 
 function trimBase(base: string): string {
   return base.replace(/\/+$/, '')
@@ -82,9 +82,9 @@ export function ProjectsIntegrationClientList({
                   method="post"
                   className="mt-3"
                 >
-                  <ProjectsButton type="submit" variant="secondary" size="sm">
+                  <Button type="submit" variant="secondary" size="sm">
                     Revoke
-                  </ProjectsButton>
+                  </Button>
                 </form>
               ) : null}
             </li>

@@ -5,11 +5,16 @@ import {
 import { appPermissionCatalogs } from '@876/projects/shared/core/access/catalogs'
 
 import { requireProjectsContext } from '@/lib/auth/require-projects-context'
-import { ProjectsCard } from '@/design-system/primitives/projects-card'
-import { ProjectsSectionHeading } from '@/design-system/primitives/projects-section-heading'
-import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
 
 import { loadMemberAppMemberships } from '../../_data.js'
+import { Callout } from '@/design-system/data/callout'
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from '@/design-system/data/card'
 
 export default async function MemberPermissionsPage({
   params,
@@ -22,10 +27,13 @@ export default async function MemberPermissionsPage({
 
   if (result.error)
     return (
-      <ProjectsNotice
-        title="Permissions could not be loaded"
-        description={result.error.message}
-      />
+      <Callout
+        tone="negative"
+        role="alert"
+        label="Permissions could not be loaded"
+      >
+        {result.error.message}
+      </Callout>
     )
 
   return (
@@ -35,25 +43,28 @@ export default async function MemberPermissionsPage({
         .map((membership) => {
           const catalog = appPermissionCatalogs[membership.app_slug]
           return (
-            <ProjectsCard
-              key={membership.app_id}
-              className="flex flex-col gap-3"
-            >
-              <ProjectsSectionHeading
-                title={membership.app_name}
-                detail={membership.app_role?.name ?? 'No access'}
-              />
-              {catalog ? (
-                <PermissionMatrix
-                  modules={matrixModulesFromCatalog(catalog)}
-                  held={membership.effective_permissions}
-                />
-              ) : (
-                <p className="text-fg-muted text-small">
-                  Permission details are not available for this app.
-                </p>
-              )}
-            </ProjectsCard>
+            <Card key={membership.app_id}>
+              <CardHeader>
+                <CardTitle role="heading" aria-level={2}>
+                  {membership.app_name}
+                </CardTitle>
+                <CardDescription>
+                  {membership.app_role?.name ?? 'No access'}
+                </CardDescription>
+              </CardHeader>
+              <CardContent className="flex flex-col gap-3">
+                {catalog ? (
+                  <PermissionMatrix
+                    modules={matrixModulesFromCatalog(catalog)}
+                    held={membership.effective_permissions}
+                  />
+                ) : (
+                  <p className="text-fg-muted text-small">
+                    Permission details are not available for this app.
+                  </p>
+                )}
+              </CardContent>
+            </Card>
           )
         })}
     </div>

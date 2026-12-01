@@ -11,7 +11,6 @@
 @import '../design-system/theme/sidebar.css';
 /* Projects-only rules for components that still use the projects-* classes. */
 @import '../design-system/layout/projects-layout.css';
-@import '../design-system/primitives/projects-primitives.css';
 @import '../design-system/data/projects-table.css';
 
 /* Content sources so Tailwind generates every utility used here. */

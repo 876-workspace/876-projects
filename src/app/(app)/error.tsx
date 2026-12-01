@@ -1,6 +1,5 @@
 'use client'
-
-import { ProjectsButton } from '@/design-system/primitives/projects-button'
+import { Button } from '@/design-system/primitives/button'
 
 // Keeps the app shell mounted when a page below this layout throws while
 // rendering, instead of escalating to global-error. It does not catch a throw
@@ -23,9 +22,9 @@ export default function ErrorBoundary({
           <p className="text-fg-muted text-caption font-mono">{error.digest}</p>
         ) : null}
         <div>
-          <ProjectsButton type="button" onClick={retry}>
+          <Button type="button" onClick={retry}>
             Try again
-          </ProjectsButton>
+          </Button>
         </div>
       </div>
     </div>

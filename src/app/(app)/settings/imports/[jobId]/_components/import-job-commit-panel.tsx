@@ -5,10 +5,14 @@ import { useRouter } from 'next/navigation'
 import { useState } from 'react'
 
 import { importJobsClient } from '@/lib/client'
-import { ProjectsButton } from '@/design-system/primitives/projects-button'
-import { ProjectsCard } from '@/design-system/primitives/projects-card'
-import { ProjectsSectionHeading } from '@/design-system/primitives/projects-section-heading'
-import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
+import {
+  Card,
+  CardContent,
+  CardHeader,
+  CardTitle,
+} from '@/design-system/data/card'
+import { Callout } from '@/design-system/data/callout'
+import { Button } from '@/design-system/primitives/button'
 
 type Props = {
   jobId: string
@@ -42,39 +46,44 @@ export function ImportJobCommitPanel({ jobId, status, failureCount }: Props) {
   }
 
   return (
-    <ProjectsCard className="flex flex-col gap-3">
-      <ProjectsSectionHeading title="Commit" />
-      {failureCount > 0 ? (
-        <p className="text-fg-muted text-small">
-          {failureCount} {failureCount === 1 ? 'row has' : 'rows have'} errors
-          and will be skipped. Committing is idempotent per job and row.
-        </p>
-      ) : (
-        <p className="text-fg-muted text-small">
-          Committing writes the previewed rows. Committing is idempotent per job
-          and row.
-        </p>
-      )}
-      {error ? (
-        <ProjectsNotice
-          title="Import not committed"
-          description={error.message}
-        />
-      ) : null}
-      {committed ? (
-        <p role="status" className="text-good text-small font-medium">
-          Import committed.
-        </p>
-      ) : null}
-      <div>
-        <ProjectsButton
-          type="button"
-          disabled={pending || !committable}
-          onClick={() => void onCommit()}
-        >
-          {pending ? 'Committing…' : 'Commit import'}
-        </ProjectsButton>
-      </div>
-    </ProjectsCard>
+    <Card>
+      <CardHeader>
+        <CardTitle role="heading" aria-level={2}>
+          Commit
+        </CardTitle>
+      </CardHeader>
+      <CardContent className="flex flex-col gap-3">
+        {failureCount > 0 ? (
+          <p className="text-fg-muted text-small">
+            {failureCount} {failureCount === 1 ? 'row has' : 'rows have'} errors
+            and will be skipped. Committing is idempotent per job and row.
+          </p>
+        ) : (
+          <p className="text-fg-muted text-small">
+            Committing writes the previewed rows. Committing is idempotent per
+            job and row.
+          </p>
+        )}
+        {error ? (
+          <Callout tone="negative" role="alert" label="Import not committed">
+            {error.message}
+          </Callout>
+        ) : null}
+        {committed ? (
+          <p role="status" className="text-good text-small font-medium">
+            Import committed.
+          </p>
+        ) : null}
+        <div>
+          <Button
+            type="button"
+            disabled={pending || !committable}
+            onClick={() => void onCommit()}
+          >
+            {pending ? 'Committing…' : 'Commit import'}
+          </Button>
+        </div>
+      </CardContent>
+    </Card>
   )
 }

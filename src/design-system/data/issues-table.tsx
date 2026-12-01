@@ -22,7 +22,10 @@ import {
   ProjectsTable,
   ProjectsTableEmpty,
 } from '@/design-system/data/projects-table'
-import { useTableDensity, type TableDensity } from '@/design-system/data/table-density'
+import {
+  useTableDensity,
+  type TableDensity,
+} from '@/design-system/data/table-density'
 import { TableDensityToggle } from '@/design-system/data/table-density-toggle'
 import { WorkItemIcon } from '@/design-system/data/work-item-icon'
 import { WorkItemRow } from '@/design-system/data/work-item-row'
@@ -32,7 +35,7 @@ import {
   issueStatusTone,
 } from '@/design-system/data/status-tones'
 import { ProjectsTableRow } from '@/design-system/data/projects-table-row'
-import { isEditableTarget } from '@/design-system/overlays/projects-command-menu'
+import { isEditableTarget } from '@/components/patterns/command-menu'
 
 /**
  * Projects-native issues table: identifier, quiet title, one pill per row,
@@ -230,7 +233,7 @@ export function IssuesTable({
 
   return (
     <div data-slot="issues-table" onKeyDown={handleKeyDown}>
-      {(effectiveConstantNote || (densityKey && issues.length > 0)) ? (
+      {effectiveConstantNote || (densityKey && issues.length > 0) ? (
         <div className="border-divider hidden items-center justify-between gap-3 border-b px-4 py-2 sm:flex">
           <p className="text-fg-muted text-caption">
             {effectiveConstantNote ?? ''}

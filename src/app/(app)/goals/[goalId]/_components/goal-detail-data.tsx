@@ -11,11 +11,8 @@ import { GoalCustomFieldsForm } from '@/features/projects/components/goal-custom
 import { loadMemberLabels } from '@/features/projects/member-labels'
 import { projects } from '@/lib/clients/projects'
 import { GOAL_LOWER } from '@/lib/goal-term'
-import {
-  getGoalVisibility,
-  listGoalCommentVisibility,
-} from '@/lib/visibility'
-import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
+import { getGoalVisibility, listGoalCommentVisibility } from '@/lib/visibility'
+import { Callout } from '@/design-system/data/callout'
 
 export async function GoalDetailData({
   orgId,
@@ -42,13 +39,14 @@ export async function GoalDetailData({
   if (workspaceResult.error?.code === 'projects/goal-not-found') notFound()
   if (workspaceResult.error || !workspaceResult.data)
     return (
-      <ProjectsNotice
-        title={`The ${goalWord} could not be loaded`}
-        description={
-          workspaceResult.error?.message ??
-          `The ${goalWord} could not be loaded.`
-        }
-      />
+      <Callout
+        tone="negative"
+        role="alert"
+        label={`The ${goalWord} could not be loaded`}
+      >
+        {workspaceResult.error?.message ??
+          `The ${goalWord} could not be loaded.`}
+      </Callout>
     )
 
   const { goal, summary, planning } = workspaceResult.data
@@ -71,9 +69,7 @@ export async function GoalDetailData({
     projects.goals.customFields.list(orgId),
     projects.goals.customFields.values.list(orgId, goal.id),
     loadMemberLabels(orgId),
-    canEdit
-      ? getGoalVisibility(orgId, goal.id)
-      : Promise.resolve(null),
+    canEdit ? getGoalVisibility(orgId, goal.id) : Promise.resolve(null),
     canEdit
       ? listGoalCommentVisibility(orgId, goal.id)
       : Promise.resolve({} as Readonly<Record<string, boolean>>),
@@ -92,10 +88,13 @@ export async function GoalDetailData({
   return (
     <div className="flex flex-col gap-4">
       {enrichmentError ? (
-        <ProjectsNotice
-          title="Some goal details could not be loaded"
-          description={enrichmentError.message}
-        />
+        <Callout
+          tone="negative"
+          role="alert"
+          label="Some goal details could not be loaded"
+        >
+          {enrichmentError.message}
+        </Callout>
       ) : null}
 
       <GoalDetailView
@@ -129,14 +128,10 @@ export async function GoalDetailData({
           ) : undefined
         }
         editHref={
-          canEdit
-            ? `/goals/${encodeURIComponent(goal.id)}/edit`
-            : undefined
+          canEdit ? `/goals/${encodeURIComponent(goal.id)}/edit` : undefined
         }
         cloneHref={
-          canCreate
-            ? `/goals/${encodeURIComponent(goal.id)}/clone`
-            : undefined
+          canCreate ? `/goals/${encodeURIComponent(goal.id)}/clone` : undefined
         }
       />
 
@@ -148,10 +143,7 @@ export async function GoalDetailData({
       />
 
       <section aria-labelledby="goal-plans">
-        <h2
-          id="goal-plans"
-          className="text-fg text-small mb-2 font-medium"
-        >
+        <h2 id="goal-plans" className="text-fg text-small mb-2 font-medium">
           Linked plans
         </h2>
         <Suspense

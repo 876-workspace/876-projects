@@ -1,7 +1,7 @@
 import { projects } from '@/lib/clients/projects'
 import { resolveTeamActorMembershipId } from '@/lib/teams/actor'
-import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
 import { ProjectHealthTable } from './project-health-table.js'
+import { Callout } from '@/design-system/data/callout'
 
 export async function HealthReportData({
   orgId,
@@ -15,21 +15,25 @@ export async function HealthReportData({
   const actorMembershipId = await resolveTeamActorMembershipId(orgId, userId)
   if (!actorMembershipId)
     return (
-      <ProjectsNotice
-        title="The health report could not be loaded"
-        description="Your organization Membership could not be verified."
-      />
+      <Callout
+        tone="negative"
+        role="alert"
+        label="The health report could not be loaded"
+      >
+        Your organization Membership could not be verified.
+      </Callout>
     )
   const result = await projects.reports.health(orgId, { actorMembershipId })
 
   if (result.error || !result.data)
     return (
-      <ProjectsNotice
-        title="The health report could not be loaded"
-        description={
-          result.error?.message ?? 'The health report could not be loaded.'
-        }
-      />
+      <Callout
+        tone="negative"
+        role="alert"
+        label="The health report could not be loaded"
+      >
+        {result.error?.message ?? 'The health report could not be loaded.'}
+      </Callout>
     )
 
   return (

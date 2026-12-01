@@ -10,8 +10,8 @@ import {
 import { projects } from '@/lib/clients/projects'
 import { resolvePeriod } from '@/lib/period'
 import { ProjectsPageHeader } from '@/design-system/layout/projects-page-header'
-import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
-import { ProjectsSkeleton } from '@/design-system/surfaces/projects-skeleton'
+import { Callout } from '@/design-system/data/callout'
+import { Skeleton } from '@/design-system/data/skeleton'
 
 export const metadata: Metadata = { title: "What's deployed" }
 
@@ -35,10 +35,13 @@ async function DeployedReportData({
 
   if (currentResult.error)
     return (
-      <ProjectsNotice
-        title="Current deployments could not be loaded"
-        description={currentResult.error.message}
-      />
+      <Callout
+        tone="negative"
+        role="alert"
+        label="Current deployments could not be loaded"
+      >
+        {currentResult.error.message}
+      </Callout>
     )
 
   const projectNames: Record<string, string> = {}
@@ -76,7 +79,7 @@ export default async function DeployedReportPage({ searchParams }: Props) {
       />
       <div className="flex flex-col gap-5">
         <ReportLinks current="deployed" period={period} />
-        <Suspense fallback={<ProjectsSkeleton className="h-64" />}>
+        <Suspense fallback={<Skeleton className="h-64" />}>
           <DeployedReportData
             orgId={orgId}
             defaultFromDate={defaultFromDate}

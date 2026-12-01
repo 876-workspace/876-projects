@@ -9,7 +9,6 @@ import type { PlansQuery, DocumentLink } from '@876/projects/contracts'
 import { projects } from '@/lib/clients/projects'
 import { loadMemberLabels } from '@/features/projects/member-labels'
 import { IconTile } from '@/design-system/primitives/icon-tile'
-import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
 import {
   ProjectsTable,
   ProjectsTableEmpty,
@@ -32,6 +31,7 @@ import { PlanSectionNav } from './plan-section-nav.js'
 import { RichDocView } from './richdoc-view.js'
 import { PlanFeedbackPanel } from './plan-feedback-panel.js'
 import { mapMentionMembers, planKindLabel } from '../mappers.js'
+import { Callout } from '@/design-system/data/callout'
 
 const linkClass =
   'focus-visible:outline-info rounded-sm underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2'
@@ -96,10 +96,9 @@ export async function PlansData({
   const result = await projects.plans.list(orgId, projectId, query)
   if (result.error)
     return (
-      <ProjectsNotice
-        title="Plans could not be loaded"
-        description={result.error.message}
-      />
+      <Callout tone="negative" role="alert" label="Plans could not be loaded">
+        {result.error.message}
+      </Callout>
     )
   const base = `/projects/${encodeURIComponent(projectId)}/plans`
   const rows = result.data.data
@@ -230,10 +229,13 @@ export async function PlanData({
   if (result.error?.code === 'projects/plan-not-found') notFound()
   if (result.error)
     return (
-      <ProjectsNotice
-        title="The Plan could not be loaded"
-        description={result.error.message}
-      />
+      <Callout
+        tone="negative"
+        role="alert"
+        label="The Plan could not be loaded"
+      >
+        {result.error.message}
+      </Callout>
     )
   const plan = result.data
   if (editing && plan.kind !== 'implementation') {
@@ -465,10 +467,13 @@ export async function PlanData({
         <section>
           <h2 className="text-fg mb-2 font-medium">Revisions</h2>
           {history.error ? (
-            <ProjectsNotice
-              title="Revisions could not be loaded"
-              description={history.error.message}
-            />
+            <Callout
+              tone="negative"
+              role="alert"
+              label="Revisions could not be loaded"
+            >
+              {history.error.message}
+            </Callout>
           ) : (
             <ol className="flex flex-col gap-3">
               {history.data.data.map((revision) => (

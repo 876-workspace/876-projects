@@ -14,29 +14,36 @@ import {
   type Project,
 } from '@876/projects/contracts'
 import { useRouter, useSearchParams } from 'next/navigation'
-import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
+import {
+  useEffect,
+  useRef,
+  useState,
+  type FormEvent,
+  type ReactNode,
+} from 'react'
 
 import { InlineSearchInput } from '@/components/ui/components/inline-search-input'
-import {
-  ProjectsPopover,
-  ProjectsPopoverContent,
-  ProjectsPopoverTrigger,
-} from '@/design-system/overlays/projects-popover'
-import {
-  ProjectsSheet,
-  ProjectsSheetContent,
-  ProjectsSheetTitle,
-  ProjectsSheetTrigger,
-} from '@/design-system/overlays/projects-sheet'
-import { ProjectsButton } from '@/design-system/primitives/projects-button'
-import { ProjectsFilterChip } from '@/design-system/primitives/projects-filter-chip'
-import { ProjectsNativeSelect } from '@/design-system/primitives/projects-native-select'
 import type { IssueGroupBy, IssueSearchParams } from '@/types/issues'
 
 import { IssueDisplayMenu } from './issue-display-menu.js'
 import { IssueFilterBuilder } from './issue-filter-builder.js'
 import { QuickCreateIssueButton } from './quick-create-issue.js'
 import { projectsToolbarTriggerClass } from './toolbar-trigger.js'
+import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from '@/design-system/overlays/popover'
+import {
+  Sheet,
+  SheetContent,
+  SheetTitle,
+  SheetTrigger,
+} from '@/design-system/overlays/sheet'
+import { RemovableFilterChip } from '@/components/patterns/removable-filter-chip'
+import { buttonVariants } from '@/design-system/primitives/button'
+import { NativeSelect } from '@/design-system/forms/native-select'
+import Link from 'next/link'
 type MemberOption = { userId: string; label: string }
 type StateOption = { key: string; label: string }
 
@@ -116,10 +123,7 @@ export function IssueFilterBar({
     ? GROUP_OPTIONS
     : GROUP_OPTIONS.filter((option) => option.value !== 'none')
 
-  function navigate(
-    params: URLSearchParams,
-    options?: { replace?: boolean }
-  ) {
+  function navigate(params: URLSearchParams, options?: { replace?: boolean }) {
     params.delete('after')
     params.delete('before')
     const query = params.toString()
@@ -381,31 +385,31 @@ export function IssueFilterBar({
     <div className="mb-4 space-y-2">
       <div className="flex items-center gap-2">
         <div className="hidden sm:block">
-          <ProjectsPopover>
-            <ProjectsPopoverTrigger className={projectsToolbarTriggerClass()}>
+          <Popover>
+            <PopoverTrigger className={projectsToolbarTriggerClass()}>
               {triggerLabel}
-            </ProjectsPopoverTrigger>
-            <ProjectsPopoverContent
+            </PopoverTrigger>
+            <PopoverContent
               align="start"
               className="max-h-[70vh] w-96 overflow-y-auto"
             >
               {filterPanel}
-            </ProjectsPopoverContent>
-          </ProjectsPopover>
+            </PopoverContent>
+          </Popover>
         </div>
         <div className="sm:hidden">
-          <ProjectsSheet>
-            <ProjectsSheetTrigger className={projectsToolbarTriggerClass()}>
+          <Sheet>
+            <SheetTrigger className={projectsToolbarTriggerClass()}>
               {triggerLabel}
-            </ProjectsSheetTrigger>
-            <ProjectsSheetContent
+            </SheetTrigger>
+            <SheetContent
               side="bottom"
               className="max-h-[85svh] overflow-y-auto"
             >
-              <ProjectsSheetTitle>Filters</ProjectsSheetTitle>
+              <SheetTitle>Filters</SheetTitle>
               <div className="mt-3">{filterPanel}</div>
-            </ProjectsSheetContent>
-          </ProjectsSheet>
+            </SheetContent>
+          </Sheet>
         </div>
         <IssueDisplayMenu
           action={action}
@@ -452,16 +456,19 @@ export function IssueFilterBar({
       {chips.length > 0 ? (
         <div className="flex flex-wrap items-center gap-1.5">
           {chips.map((chip) => (
-            <ProjectsFilterChip
+            <RemovableFilterChip
               key={chip.key}
               label={chip.label}
               removeHref={chip.href}
               removeLabel={chip.removeLabel ?? `Remove ${chip.key} filter`}
             />
           ))}
-          <ProjectsButton variant="ghost" size="sm" href={action}>
+          <Link
+            href={action}
+            className={buttonVariants({ variant: 'ghost', size: 'sm' })}
+          >
             Clear all
-          </ProjectsButton>
+          </Link>
         </div>
       ) : null}
     </div>
@@ -601,14 +608,14 @@ function FilterSelect({
   return (
     <label className="block space-y-1">
       <span className="text-fg-muted text-caption font-medium">{label}</span>
-      <ProjectsNativeSelect
+      <NativeSelect
         value={value}
         onChange={(event) => onChange(event.target.value)}
         className="w-full"
         aria-label={label}
       >
         {children}
-      </ProjectsNativeSelect>
+      </NativeSelect>
     </label>
   )
 }

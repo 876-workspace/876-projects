@@ -9,7 +9,7 @@ import {
 import { availableLayoutFields } from '@/lib/layout-available-fields'
 import { projects } from '@/lib/clients/projects'
 import { ProjectsPageHeader } from '@/design-system/layout/projects-page-header'
-import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
+import { Callout } from '@/design-system/data/callout'
 
 export const metadata = { title: 'Edit layout' }
 
@@ -39,12 +39,13 @@ export default async function EditLayoutPage({ params }: Props) {
             Layouts
           </Link>
         </p>
-        <ProjectsNotice
-          title="The layout could not be loaded"
-          description={
-            layout.error?.message ?? 'The layout could not be loaded.'
-          }
-        />
+        <Callout
+          tone="negative"
+          role="alert"
+          label="The layout could not be loaded"
+        >
+          {layout.error?.message ?? 'The layout could not be loaded.'}
+        </Callout>
       </div>
     )
 
@@ -63,10 +64,13 @@ export default async function EditLayoutPage({ params }: Props) {
       </p>
       <ProjectsPageHeader title="Edit layout" />
       {loadError ? (
-        <ProjectsNotice
-          title="Some layout options could not be loaded"
-          description={loadError.message}
-        />
+        <Callout
+          tone="negative"
+          role="alert"
+          label="Some layout options could not be loaded"
+        >
+          {loadError.message}
+        </Callout>
       ) : null}
       <LayoutForm
         mode="edit"

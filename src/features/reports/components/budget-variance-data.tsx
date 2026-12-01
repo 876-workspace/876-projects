@@ -1,8 +1,8 @@
 import type { ReportPeriod } from '@/types/reporting'
 import { projects } from '@/lib/clients/projects'
 import { resolveTeamActorMembershipId } from '@/lib/teams/actor'
-import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
 import { BudgetVarianceTable } from './budget-variance-table.js'
+import { Callout } from '@/design-system/data/callout'
 
 export async function BudgetVarianceData({
   orgId,
@@ -16,10 +16,13 @@ export async function BudgetVarianceData({
   const actorMembershipId = await resolveTeamActorMembershipId(orgId, userId)
   if (!actorMembershipId)
     return (
-      <ProjectsNotice
-        title="The budget variance report could not be loaded"
-        description="Your organization Membership could not be verified."
-      />
+      <Callout
+        tone="negative"
+        role="alert"
+        label="The budget variance report could not be loaded"
+      >
+        Your organization Membership could not be verified.
+      </Callout>
     )
 
   const result = await projects.reports.budgetVariance(orgId, {
@@ -30,13 +33,14 @@ export async function BudgetVarianceData({
 
   if (result.error || !result.data)
     return (
-      <ProjectsNotice
-        title="The budget variance report could not be loaded"
-        description={
-          result.error?.message ??
-          'The budget variance report could not be loaded.'
-        }
-      />
+      <Callout
+        tone="negative"
+        role="alert"
+        label="The budget variance report could not be loaded"
+      >
+        {result.error?.message ??
+          'The budget variance report could not be loaded.'}
+      </Callout>
     )
 
   return <BudgetVarianceTable report={result.data} />

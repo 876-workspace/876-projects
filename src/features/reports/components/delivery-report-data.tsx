@@ -1,8 +1,8 @@
 import type { ReportPeriod } from '@/types/reporting'
 import { projects } from '@/lib/clients/projects'
 import { resolveTeamActorMembershipId } from '@/lib/teams/actor'
-import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
 import { DeliveryReportView } from './delivery-report-view.js'
+import { Callout } from '@/design-system/data/callout'
 
 export async function DeliveryReportData({
   orgId,
@@ -20,10 +20,13 @@ export async function DeliveryReportData({
   const actorMembershipId = await resolveTeamActorMembershipId(orgId, userId)
   if (!actorMembershipId)
     return (
-      <ProjectsNotice
-        title="The delivery report could not be loaded"
-        description="Your organization Membership could not be verified."
-      />
+      <Callout
+        tone="negative"
+        role="alert"
+        label="The delivery report could not be loaded"
+      >
+        Your organization Membership could not be verified.
+      </Callout>
     )
 
   const [reportResult, projectsResult, unitsResult] = await Promise.all([
@@ -42,13 +45,14 @@ export async function DeliveryReportData({
 
   if (reportResult.error || !reportResult.data)
     return (
-      <ProjectsNotice
-        title="The delivery report could not be loaded"
-        description={
-          reportResult.error?.message ??
-          'The delivery report could not be loaded.'
-        }
-      />
+      <Callout
+        tone="negative"
+        role="alert"
+        label="The delivery report could not be loaded"
+      >
+        {reportResult.error?.message ??
+          'The delivery report could not be loaded.'}
+      </Callout>
     )
 
   const projectOptions = (projectsResult.data?.data ?? []).map((p) => ({

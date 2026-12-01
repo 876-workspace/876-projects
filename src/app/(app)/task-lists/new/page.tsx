@@ -5,7 +5,7 @@ import { Suspense } from 'react'
 import { NewTaskListData } from '@/features/projects/components/new-task-list-data'
 import { requireAppAccess } from '@/lib/auth/require-projects-context'
 import { ProjectsPageHeader } from '@/design-system/layout/projects-page-header'
-import { ProjectsSkeleton } from '@/design-system/surfaces/projects-skeleton'
+import { Skeleton } from '@/design-system/data/skeleton'
 
 export const metadata: Metadata = { title: 'New task list' }
 
@@ -23,7 +23,7 @@ export default async function NewTaskListPage({ searchParams }: Props) {
         </Link>
       </p>
       <ProjectsPageHeader title="New task list" />
-      <Suspense fallback={<ProjectsSkeleton className="h-96 max-w-3xl" />}>
+      <Suspense fallback={<Skeleton className="h-96 max-w-3xl" />}>
         <NewTaskListData projectId={project} />
       </Suspense>
     </div>

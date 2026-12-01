@@ -5,17 +5,17 @@ import { useRouter } from 'next/navigation'
 import { useEffect, useMemo, useRef, useState } from 'react'
 
 import { PlusIcon, SearchIcon } from '@/components/ui/icons'
-import {
-  ProjectsDialog,
-  ProjectsDialogContent,
-  ProjectsDialogDescription,
-  ProjectsDialogTitle,
-} from '@/design-system/overlays/projects-dialog'
 import type { CreateAction } from '@/lib/auth/create-actions'
 import { issuesClient } from '@/lib/client'
 import { openQuickCreateIssue } from '@/lib/quick-create'
 
 import { NavIcon } from './nav-icons.js'
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogTitle,
+} from '@/design-system/overlays/dialog'
 
 export type PhoneSearchEntry = {
   key: string
@@ -315,7 +315,7 @@ export function PhoneSearch({
         <SearchIcon aria-hidden="true" className="size-6" />
       </button>
 
-      <ProjectsDialog
+      <Dialog
         open={open}
         onOpenChange={(next) => {
           setOpen(next)
@@ -324,17 +324,15 @@ export function PhoneSearch({
           }
         }}
       >
-        <ProjectsDialogContent
+        <DialogContent
           showCloseButton={false}
           aria-label="Search Projects"
           className="top-[10%] max-h-[75dvh] translate-y-0 gap-0 overflow-hidden p-0"
         >
-          <ProjectsDialogTitle className="sr-only">
-            Search Projects
-          </ProjectsDialogTitle>
-          <ProjectsDialogDescription className="sr-only">
+          <DialogTitle className="sr-only">Search Projects</DialogTitle>
+          <DialogDescription className="sr-only">
             Go to a page or issue in Projects
-          </ProjectsDialogDescription>
+          </DialogDescription>
 
           <div className="border-line flex items-center gap-2.5 border-b px-4">
             <SearchIcon
@@ -400,8 +398,8 @@ export function PhoneSearch({
               </div>
             )}
           </div>
-        </ProjectsDialogContent>
-      </ProjectsDialog>
+        </DialogContent>
+      </Dialog>
     </>
   )
 }

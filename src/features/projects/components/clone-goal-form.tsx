@@ -3,12 +3,11 @@
 import type { GoalDetail } from '@876/projects/contracts'
 import { useRouter } from 'next/navigation'
 import { useState, type FormEvent } from 'react'
-
-import { ProjectsFormRow } from '@/design-system/forms/projects-form-row'
-import { ProjectsButton } from '@/design-system/primitives/projects-button'
-import { ProjectsInput } from '@/design-system/primitives/projects-input'
-import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
 import { goalsClient } from '@/lib/client'
+import { Callout } from '@/design-system/data/callout'
+import { FormRow } from '@/design-system/forms/form-row'
+import { Input } from '@/design-system/forms/input'
+import { Button } from '@/design-system/primitives/button'
 
 function keyFromName(value: string) {
   return value
@@ -18,11 +17,7 @@ function keyFromName(value: string) {
     .replace(/^-|-$/g, '')
 }
 
-export function CloneGoalForm({
-  goal,
-}: {
-  goal: GoalDetail
-}) {
+export function CloneGoalForm({ goal }: { goal: GoalDetail }) {
   const router = useRouter()
   const [name, setName] = useState(`${goal.name} copy`)
   const [key, setKey] = useState(`${goal.key}-copy`)
@@ -61,10 +56,9 @@ export function CloneGoalForm({
   return (
     <form onSubmit={onSubmit} className="max-w-2xl space-y-5">
       {error ? (
-        <ProjectsNotice
-          title="Goal not cloned"
-          description={error.message}
-        />
+        <Callout tone="negative" role="alert" label="Goal not cloned">
+          {error.message}
+        </Callout>
       ) : null}
       <div className="border-line border-y py-3">
         <p className="text-fg text-small font-medium">Clone configuration</p>
@@ -74,37 +68,37 @@ export function CloneGoalForm({
           goal starts open.
         </p>
       </div>
-      <ProjectsFormRow label="Name" htmlFor="goal-clone-name" required>
-        <ProjectsInput
+      <FormRow label="Name" htmlFor="goal-clone-name" required>
+        <Input
           id="goal-clone-name"
           value={name}
           onChange={(event) => setName(event.target.value)}
           autoFocus
         />
-      </ProjectsFormRow>
-      <ProjectsFormRow label="Key" htmlFor="goal-clone-key" required>
-        <ProjectsInput
+      </FormRow>
+      <FormRow label="Key" htmlFor="goal-clone-key" required>
+        <Input
           id="goal-clone-key"
           value={key}
           onChange={(event) => setKey(event.target.value)}
           placeholder={keyFromName(name)}
         />
-      </ProjectsFormRow>
+      </FormRow>
       <div className="flex justify-end gap-2">
-        <ProjectsButton
+        <Button
           type="button"
           variant="secondary"
           onClick={() => router.back()}
           disabled={pending}
         >
           Cancel
-        </ProjectsButton>
-        <ProjectsButton
+        </Button>
+        <Button
           type="submit"
           disabled={pending || !name.trim() || !keyFromName(key || name)}
         >
           {pending ? 'Cloning…' : 'Clone goal'}
-        </ProjectsButton>
+        </Button>
       </div>
     </form>
   )

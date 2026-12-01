@@ -1,19 +1,23 @@
 'use client'
 
 import type { ClientAppError } from '@876/projects/shared/core/client/index'
-import { ProjectsButton } from '@/design-system/primitives/projects-button'
-import { ProjectsCard } from '@/design-system/primitives/projects-card'
-import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
-import { ProjectsFormRow } from '@/design-system/forms/projects-form-row'
-import { ProjectsInput } from '@/design-system/primitives/projects-input'
-import { ProjectsSectionHeading } from '@/design-system/primitives/projects-section-heading'
-import { ProjectsNativeSelect } from '@/design-system/primitives/projects-native-select'
-import { ProjectsTextarea } from '@/design-system/primitives/projects-textarea'
 import { useRouter } from 'next/navigation'
 import { useState, type FormEvent } from 'react'
 
 import { customModulesClient } from '@/lib/client'
 import { keyFromName } from '@/lib/custom-modules/module-access'
+import { Callout } from '@/design-system/data/callout'
+import {
+  Card,
+  CardContent,
+  CardHeader,
+  CardTitle,
+} from '@/design-system/data/card'
+import { FormRow } from '@/design-system/forms/form-row'
+import { Input } from '@/design-system/forms/input'
+import { NativeSelect } from '@/design-system/forms/native-select'
+import { Textarea } from '@/design-system/forms/textarea'
+import { Button } from '@/design-system/primitives/button'
 
 const ICON_OPTIONS = [
   'forms',
@@ -82,96 +86,97 @@ export function CustomModuleCreateForm() {
   return (
     <form onSubmit={onSubmit} className="flex max-w-2xl flex-col gap-5">
       {error ? (
-        <ProjectsNotice
-          title="Module not created"
-          description={error.message}
-        />
+        <Callout tone="negative" role="alert" label="Module not created">
+          {error.message}
+        </Callout>
       ) : null}
-      <ProjectsCard>
-        <ProjectsSectionHeading title="Module" />
-        <div className="grid gap-5 sm:grid-cols-2">
-          <ProjectsFormRow
-            label="Singular name"
-            htmlFor="module-singular"
-            required
-          >
-            <ProjectsInput
-              id="module-singular"
-              value={singularName}
-              onChange={(event) => setSingularName(event.target.value)}
-              placeholder="Risk"
-              autoFocus
-            />
-          </ProjectsFormRow>
-          <ProjectsFormRow label="Plural name" htmlFor="module-plural" required>
-            <ProjectsInput
-              id="module-plural"
-              value={pluralName}
-              onChange={(event) => setPluralName(event.target.value)}
-              placeholder="Risks"
-            />
-          </ProjectsFormRow>
-        </div>
-        <div className="grid gap-5 sm:grid-cols-2">
-          <ProjectsFormRow
-            label="Key"
-            htmlFor="module-key"
-            hint="Kebab-case, used in URLs and layouts."
-          >
-            <ProjectsInput
-              id="module-key"
-              value={key}
-              onChange={(event) => setKey(event.target.value)}
-              placeholder={keyFromName(pluralName) || 'risks'}
-            />
-          </ProjectsFormRow>
-          <ProjectsFormRow label="Scope" htmlFor="module-scope">
-            <ProjectsNativeSelect
-              id="module-scope"
-              value={scope}
-              onChange={(event) =>
-                setScope(event.target.value as 'org' | 'project')
-              }
+      <Card>
+        <CardHeader>
+          <CardTitle role="heading" aria-level={2}>
+            Module
+          </CardTitle>
+        </CardHeader>
+        <CardContent>
+          <div className="grid gap-5 sm:grid-cols-2">
+            <FormRow label="Singular name" htmlFor="module-singular" required>
+              <Input
+                id="module-singular"
+                value={singularName}
+                onChange={(event) => setSingularName(event.target.value)}
+                placeholder="Risk"
+                autoFocus
+              />
+            </FormRow>
+            <FormRow label="Plural name" htmlFor="module-plural" required>
+              <Input
+                id="module-plural"
+                value={pluralName}
+                onChange={(event) => setPluralName(event.target.value)}
+                placeholder="Risks"
+              />
+            </FormRow>
+          </div>
+          <div className="grid gap-5 sm:grid-cols-2">
+            <FormRow
+              label="Key"
+              htmlFor="module-key"
+              hint="Kebab-case, used in URLs and layouts."
             >
-              <option value="org">Organization</option>
-              <option value="project">Project</option>
-            </ProjectsNativeSelect>
-          </ProjectsFormRow>
-        </div>
-        <div className="grid gap-5 sm:grid-cols-2">
-          <ProjectsFormRow label="Icon" htmlFor="module-icon">
-            <ProjectsNativeSelect
-              id="module-icon"
-              value={icon}
-              onChange={(event) => setIcon(event.target.value)}
+              <Input
+                id="module-key"
+                value={key}
+                onChange={(event) => setKey(event.target.value)}
+                placeholder={keyFromName(pluralName) || 'risks'}
+              />
+            </FormRow>
+            <FormRow label="Scope" htmlFor="module-scope">
+              <NativeSelect
+                id="module-scope"
+                value={scope}
+                onChange={(event) =>
+                  setScope(event.target.value as 'org' | 'project')
+                }
+              >
+                <option value="org">Organization</option>
+                <option value="project">Project</option>
+              </NativeSelect>
+            </FormRow>
+          </div>
+          <div className="grid gap-5 sm:grid-cols-2">
+            <FormRow label="Icon" htmlFor="module-icon">
+              <NativeSelect
+                id="module-icon"
+                value={icon}
+                onChange={(event) => setIcon(event.target.value)}
+              >
+                {ICON_OPTIONS.map((option) => (
+                  <option key={option} value={option}>
+                    {option}
+                  </option>
+                ))}
+              </NativeSelect>
+            </FormRow>
+            <FormRow
+              label="Restricted role keys"
+              htmlFor="module-roles"
+              hint="One per line. Empty means every viewer may use the module."
             >
-              {ICON_OPTIONS.map((option) => (
-                <option key={option} value={option}>
-                  {option}
-                </option>
-              ))}
-            </ProjectsNativeSelect>
-          </ProjectsFormRow>
-          <ProjectsFormRow
-            label="Restricted role keys"
-            htmlFor="module-roles"
-            hint="One per line. Empty means every viewer may use the module."
-          >
-            <ProjectsTextarea
-              id="module-roles"
-              value={roleKeys}
-              onChange={(event) => setRoleKeys(event.target.value)}
-              placeholder={'admin\nmanager'}
-              rows={3}
-            />
-          </ProjectsFormRow>
-        </div>
-        <div>
-          <ProjectsButton type="submit" disabled={pending}>
-            {pending ? 'Creating…' : 'Create module'}
-          </ProjectsButton>
-        </div>
-      </ProjectsCard>
+              <Textarea
+                id="module-roles"
+                value={roleKeys}
+                onChange={(event) => setRoleKeys(event.target.value)}
+                placeholder={'admin\nmanager'}
+                rows={3}
+              />
+            </FormRow>
+          </div>
+          <div>
+            <Button type="submit" disabled={pending}>
+              {pending ? 'Creating…' : 'Create module'}
+            </Button>
+          </div>
+        </CardContent>
+      </Card>
     </form>
   )
 }

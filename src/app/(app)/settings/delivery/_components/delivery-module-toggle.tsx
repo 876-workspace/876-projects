@@ -4,7 +4,7 @@ import { useState, useTransition } from 'react'
 
 import { client } from '@/lib/client'
 import { StatusDot } from '@/design-system/data/status-dot'
-import { ProjectsSwitch } from '@/design-system/primitives/projects-switch'
+import { Switch } from '@/design-system/forms/switch'
 
 export function DeliveryModuleToggle({
   enabled: initialEnabled,
@@ -36,7 +36,7 @@ export function DeliveryModuleToggle({
       <StatusDot tone={enabled ? 'positive' : 'neutral'}>
         {enabled ? 'Enabled' : 'Disabled'}
       </StatusDot>
-      <ProjectsSwitch
+      <Switch
         checked={enabled}
         disabled={!canManage || isPending}
         aria-label="Runs enabled"

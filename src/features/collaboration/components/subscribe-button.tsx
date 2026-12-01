@@ -1,10 +1,9 @@
 'use client'
 
 import { useEffect, useState } from 'react'
-
-import { ProjectsButton } from '@/design-system/primitives/projects-button'
-import { ProjectsMenuItem } from '@/design-system/primitives/projects-menu'
 import { subscriptionsClient } from '@/lib/client/collaboration'
+import { DropdownMenuItem } from '@/design-system/overlays/dropdown-menu'
+import { Button } from '@/design-system/primitives/button'
 
 type SubscribeButtonProps = {
   subjectType: 'project' | 'work-item'
@@ -88,18 +87,18 @@ export function SubscribeButton({
 
   if (menuItem)
     return (
-      <ProjectsMenuItem
+      <DropdownMenuItem
         disabled={state.status !== 'ready' || pending}
         onClick={() => void toggle()}
         className={className}
       >
         {actionError ?? label}
-      </ProjectsMenuItem>
+      </DropdownMenuItem>
     )
 
   return (
     <span className="inline-flex flex-col items-start gap-1">
-      <ProjectsButton
+      <Button
         type="button"
         variant="secondary"
         aria-busy={state.status === 'loading' || pending}
@@ -108,7 +107,7 @@ export function SubscribeButton({
         className={className}
       >
         {label}
-      </ProjectsButton>
+      </Button>
       {state.status === 'ready' ? (
         <span role="status" className="text-fg-muted text-caption">
           {subscribed ? 'You are subscribed' : 'You are not subscribed'}

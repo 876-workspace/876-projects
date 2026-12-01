@@ -5,8 +5,8 @@ import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import type { Plan } from '@876/projects/contracts'
 import { plansClient } from '@/lib/client/plans'
-import { ProjectsNativeSelect } from '@/design-system/primitives/projects-native-select'
-import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
+import { Callout } from '@/design-system/data/callout'
+import { NativeSelect } from '@/design-system/forms/native-select'
 
 const linkClass =
   'focus-visible:outline-info rounded-sm underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2'
@@ -35,10 +35,9 @@ export function PlanActions({
   return (
     <div className="text-small flex flex-col gap-3">
       {error ? (
-        <ProjectsNotice
-          title="The plan was not updated"
-          description={error.message}
-        />
+        <Callout tone="negative" role="alert" label="The plan was not updated">
+          {error.message}
+        </Callout>
       ) : null}
       {plan.kind !== 'implementation' ? (
         <>
@@ -52,7 +51,7 @@ export function PlanActions({
             <label htmlFor="plan-status" className="sr-only">
               Plan status
             </label>
-            <ProjectsNativeSelect
+            <NativeSelect
               id="plan-status"
               value={plan.status}
               disabled={pending}
@@ -73,7 +72,7 @@ export function PlanActions({
                   {status}
                 </option>
               ))}
-            </ProjectsNativeSelect>
+            </NativeSelect>
           </div>
         </>
       ) : null}

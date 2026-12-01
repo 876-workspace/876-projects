@@ -1,6 +1,4 @@
 import type { DocsCatalog } from '@876/projects/contracts'
-import { ProjectsEmptyState } from '@/design-system/surfaces/projects-empty-state'
-import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
 import { projects } from '@/lib/clients/projects'
 
 import { catalogHasPages, projectDocsBase } from '../docs-catalog.js'
@@ -10,6 +8,13 @@ import {
   type DocsEmptyProjectMaintainerDetail,
 } from './docs-project-block.js'
 import { DocsSearchForm } from './docs-shell.js'
+import { Callout } from '@/design-system/data/callout'
+import {
+  Empty,
+  EmptyDescription,
+  EmptyHeader,
+  EmptyTitle,
+} from '@/design-system/data/empty'
 
 /** Page size when loading readable Projects for the hub. */
 export const DOCS_HUB_PROJECT_LIMIT = 25
@@ -27,7 +32,9 @@ function summarizeEmptyProjectGaps(input: {
   if (input.awaitingApproval > 0)
     parts.push(`${input.awaitingApproval} awaiting approval`)
   if (input.missing > 0)
-    parts.push(`${input.missing} missing ${input.missing === 1 ? 'page' : 'pages'}`)
+    parts.push(
+      `${input.missing} missing ${input.missing === 1 ? 'page' : 'pages'}`
+    )
   if (input.stub > 0)
     parts.push(`${input.stub} ${input.stub === 1 ? 'stub' : 'stubs'}`)
   if (input.stale > 0) parts.push(`${input.stale} stale`)
@@ -116,10 +123,9 @@ export async function DocsHubData({
   const list = await listReadableHubProjects(orgId)
   if (list.error || !list.data)
     return (
-      <ProjectsNotice
-        title="Docs are unavailable"
-        description={list.error?.message ?? 'Please try again.'}
-      />
+      <Callout tone="negative" role="alert" label="Docs are unavailable">
+        {list.error?.message ?? 'Please try again.'}
+      </Callout>
     )
   const readable = list.data
   const catalogs = await Promise.all(
@@ -134,14 +140,17 @@ export async function DocsHubData({
   const maintainerDetails = new Map<string, DocsEmptyProjectMaintainerDetail>()
   if (canMaintain && withoutPages.length > 0) {
     const details = await Promise.all(
-      withoutPages.map(async (catalog) => [
-        catalog.project.id,
-        await loadEmptyProjectMaintainerDetail(
-          orgId,
-          catalog.project.id,
-          projectDocsBase(catalog.project.id)
-        ),
-      ] as const)
+      withoutPages.map(
+        async (catalog) =>
+          [
+            catalog.project.id,
+            await loadEmptyProjectMaintainerDetail(
+              orgId,
+              catalog.project.id,
+              projectDocsBase(catalog.project.id)
+            ),
+          ] as const
+      )
     )
     for (const [projectId, detail] of details) {
       maintainerDetails.set(projectId, detail)
@@ -154,10 +163,14 @@ export async function DocsHubData({
         <DocsSearchForm base={projectDocsBase(only.id)} query="" />
       ) : null}
       {blocks.length === 0 ? (
-        <ProjectsEmptyState
-          title="Nothing here yet."
-          description="Docs build up as work is done on your projects."
-        />
+        <Empty>
+          <EmptyHeader>
+            <EmptyTitle>Nothing here yet.</EmptyTitle>
+            <EmptyDescription>
+              Docs build up as work is done on your projects.
+            </EmptyDescription>
+          </EmptyHeader>
+        </Empty>
       ) : (
         <div className="flex flex-col gap-10">
           {blocks.map((catalog) => (

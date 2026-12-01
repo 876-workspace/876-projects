@@ -11,13 +11,6 @@ import type {
 import { useRouter } from 'next/navigation'
 import { useState, type FormEvent } from 'react'
 
-import { ProjectsFormRow } from '@/design-system/forms/projects-form-row'
-import { ProjectsButton } from '@/design-system/primitives/projects-button'
-import { ProjectsInput } from '@/design-system/primitives/projects-input'
-import { ProjectsNativeSelect } from '@/design-system/primitives/projects-native-select'
-import { ProjectsTextarea } from '@/design-system/primitives/projects-textarea'
-import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
-
 import { goalsClient } from '@/lib/client'
 import {
   customFieldInputValue,
@@ -32,6 +25,12 @@ import {
   goalToLayoutValues,
   readLayoutFormValues,
 } from './layout-form-helpers.js'
+import { FormRow } from '@/design-system/forms/form-row'
+import { NativeSelect } from '@/design-system/forms/native-select'
+import { Callout } from '@/design-system/data/callout'
+import { Input } from '@/design-system/forms/input'
+import { Button } from '@/design-system/primitives/button'
+import { Textarea } from '@/design-system/forms/textarea'
 
 export type GoalMemberOption = { userId: string; label: string }
 
@@ -101,10 +100,7 @@ export function GoalForm(props: Props) {
   const layout = props.layout ?? null
   const useLayout = layout !== null
   const layoutFields = props.customFields ?? []
-  const layoutDescriptors = goalLayoutDescriptors(
-    layoutFields,
-    props.members
-  )
+  const layoutDescriptors = goalLayoutDescriptors(layoutFields, props.members)
   const layoutSeed: LayoutValues = {
     ...(goal
       ? goalToLayoutValues({
@@ -126,8 +122,8 @@ export function GoalForm(props: Props) {
       : {}
   const parentPicker =
     props.mode === 'edit' && props.parentGoals?.length ? (
-      <ProjectsFormRow label="Parent Goal" htmlFor="goal-parent">
-        <ProjectsNativeSelect
+      <FormRow label="Parent Goal" htmlFor="goal-parent">
+        <NativeSelect
           id="goal-parent"
           value={parentGoalId}
           onChange={(event) => setParentGoalId(event.target.value)}
@@ -139,8 +135,8 @@ export function GoalForm(props: Props) {
               {parent.key} · {parent.name}
             </option>
           ))}
-        </ProjectsNativeSelect>
-      </ProjectsFormRow>
+        </NativeSelect>
+      </FormRow>
     ) : null
 
   function layoutCustomWrites(formValues: LayoutValues) {
@@ -230,7 +226,10 @@ export function GoalForm(props: Props) {
 
     const result =
       props.mode === 'edit'
-        ? await goalsClient.update(props.goal.id, { ...common, ...parentChange })
+        ? await goalsClient.update(props.goal.id, {
+            ...common,
+            ...parentChange,
+          })
         : await goalsClient.create({
             ...common,
             projectId,
@@ -295,7 +294,10 @@ export function GoalForm(props: Props) {
 
     const result =
       props.mode === 'edit'
-        ? await goalsClient.update(props.goal.id, { ...common, ...parentChange })
+        ? await goalsClient.update(props.goal.id, {
+            ...common,
+            ...parentChange,
+          })
         : await goalsClient.create({
             ...common,
             projectId,
@@ -321,10 +323,9 @@ export function GoalForm(props: Props) {
     return (
       <form onSubmit={onSubmit} className="max-w-3xl space-y-5">
         {error ? (
-          <ProjectsNotice
-            title="Goal not saved"
-            description={error.message}
-          />
+          <Callout tone="negative" role="alert" label="Goal not saved">
+            {error.message}
+          </Callout>
         ) : null}
         {ruleFields.length > 0 ? (
           <ul
@@ -340,8 +341,8 @@ export function GoalForm(props: Props) {
         ) : null}
 
         {!editing ? (
-          <ProjectsFormRow label="Project" htmlFor="goal-project" required>
-            <ProjectsNativeSelect
+          <FormRow label="Project" htmlFor="goal-project" required>
+            <NativeSelect
               id="goal-project"
               value={projectId}
               onChange={(event) => setProjectId(event.target.value)}
@@ -355,13 +356,13 @@ export function GoalForm(props: Props) {
                   {project.name}
                 </option>
               ))}
-            </ProjectsNativeSelect>
-          </ProjectsFormRow>
+            </NativeSelect>
+          </FormRow>
         ) : null}
 
         {!editing ? (
-          <ProjectsFormRow label="Key" htmlFor="goal-key" required>
-            <ProjectsInput
+          <FormRow label="Key" htmlFor="goal-key" required>
+            <Input
               id="goal-key"
               value={key}
               onChange={(event) => setKey(event.target.value)}
@@ -370,7 +371,7 @@ export function GoalForm(props: Props) {
                 'launch-readiness'
               }
             />
-          </ProjectsFormRow>
+          </FormRow>
         ) : null}
 
         <ProjectsLayoutRenderer
@@ -381,41 +382,37 @@ export function GoalForm(props: Props) {
 
         {parentPicker}
 
-        <ProjectsFormRow label="Summary" htmlFor="goal-summary">
-          <ProjectsInput
+        <FormRow label="Summary" htmlFor="goal-summary">
+          <Input
             id="goal-summary"
             value={summary}
             onChange={(event) => setSummary(event.target.value)}
             maxLength={280}
             placeholder="A short, plain-language goal summary."
           />
-        </ProjectsFormRow>
+        </FormRow>
 
-        <ProjectsFormRow label="Order" htmlFor="goal-position">
-          <ProjectsInput
+        <FormRow label="Order" htmlFor="goal-position">
+          <Input
             id="goal-position"
             type="number"
             value={position}
             onChange={(event) => setPosition(event.target.value)}
           />
-        </ProjectsFormRow>
+        </FormRow>
 
         <div className="flex justify-end gap-2 pt-2">
-          <ProjectsButton
+          <Button
             type="button"
             variant="secondary"
             onClick={() => router.back()}
             disabled={pending}
           >
             Cancel
-          </ProjectsButton>
-          <ProjectsButton type="submit" disabled={pending}>
-            {pending
-              ? 'Saving…'
-              : editing
-                ? 'Save changes'
-                : 'Create goal'}
-          </ProjectsButton>
+          </Button>
+          <Button type="submit" disabled={pending}>
+            {pending ? 'Saving…' : editing ? 'Save changes' : 'Create goal'}
+          </Button>
         </div>
       </form>
     )
@@ -424,15 +421,14 @@ export function GoalForm(props: Props) {
   return (
     <form onSubmit={onSubmit} className="max-w-3xl space-y-5">
       {error ? (
-        <ProjectsNotice
-          title="Goal not saved"
-          description={error.message}
-        />
+        <Callout tone="negative" role="alert" label="Goal not saved">
+          {error.message}
+        </Callout>
       ) : null}
 
       {!editing ? (
-        <ProjectsFormRow label="Project" htmlFor="goal-project" required>
-          <ProjectsNativeSelect
+        <FormRow label="Project" htmlFor="goal-project" required>
+          <NativeSelect
             id="goal-project"
             value={projectId}
             onChange={(event) => setProjectId(event.target.value)}
@@ -446,55 +442,55 @@ export function GoalForm(props: Props) {
                 {project.name}
               </option>
             ))}
-          </ProjectsNativeSelect>
-        </ProjectsFormRow>
+          </NativeSelect>
+        </FormRow>
       ) : null}
 
-      <ProjectsFormRow label="Name" htmlFor="goal-name" required>
-        <ProjectsInput
+      <FormRow label="Name" htmlFor="goal-name" required>
+        <Input
           id="goal-name"
           value={name}
           onChange={(event) => setName(event.target.value)}
           placeholder="Launch readiness"
           autoFocus
         />
-      </ProjectsFormRow>
+      </FormRow>
 
       {parentPicker}
 
-      <ProjectsFormRow label="Summary" htmlFor="goal-summary">
-        <ProjectsInput
+      <FormRow label="Summary" htmlFor="goal-summary">
+        <Input
           id="goal-summary"
           value={summary}
           onChange={(event) => setSummary(event.target.value)}
           maxLength={280}
           placeholder="A short, plain-language goal summary."
         />
-      </ProjectsFormRow>
+      </FormRow>
 
-      <ProjectsFormRow label="Key" htmlFor="goal-key" required>
-        <ProjectsInput
+      <FormRow label="Key" htmlFor="goal-key" required>
+        <Input
           id="goal-key"
           value={key}
           onChange={(event) => setKey(event.target.value)}
           placeholder={keyFromName(name) || 'launch-readiness'}
           disabled={editing}
         />
-      </ProjectsFormRow>
+      </FormRow>
 
-      <ProjectsFormRow label="Description" htmlFor="goal-description">
-        <ProjectsTextarea
+      <FormRow label="Description" htmlFor="goal-description">
+        <Textarea
           id="goal-description"
           value={description}
           onChange={(event) => setDescription(event.target.value)}
           rows={5}
           placeholder="What this goal is intended to accomplish."
         />
-      </ProjectsFormRow>
+      </FormRow>
 
       <div className="grid gap-5 sm:grid-cols-2">
-        <ProjectsFormRow label="Status" htmlFor="goal-status">
-          <ProjectsNativeSelect
+        <FormRow label="Status" htmlFor="goal-status">
+          <NativeSelect
             id="goal-status"
             value={status}
             onChange={(event) => setStatus(event.target.value)}
@@ -503,11 +499,11 @@ export function GoalForm(props: Props) {
             <option value="open">Open</option>
             <option value="completed">Completed</option>
             <option value="canceled">Canceled</option>
-          </ProjectsNativeSelect>
-        </ProjectsFormRow>
+          </NativeSelect>
+        </FormRow>
 
-        <ProjectsFormRow label="Owner" htmlFor="goal-owner">
-          <ProjectsNativeSelect
+        <FormRow label="Owner" htmlFor="goal-owner">
+          <NativeSelect
             id="goal-owner"
             value={ownerUserId}
             onChange={(event) => setOwnerUserId(event.target.value)}
@@ -519,55 +515,55 @@ export function GoalForm(props: Props) {
                 {member.label}
               </option>
             ))}
-          </ProjectsNativeSelect>
-        </ProjectsFormRow>
+          </NativeSelect>
+        </FormRow>
       </div>
 
       <div className="grid gap-5 sm:grid-cols-2">
-        <ProjectsFormRow label="Start date" htmlFor="goal-start-date">
-          <ProjectsInput
+        <FormRow label="Start date" htmlFor="goal-start-date">
+          <Input
             id="goal-start-date"
             type="date"
             value={startDate}
             onChange={(event) => setStartDate(event.target.value)}
           />
-        </ProjectsFormRow>
-        <ProjectsFormRow label="Target date" htmlFor="goal-target-date">
-          <ProjectsInput
+        </FormRow>
+        <FormRow label="Target date" htmlFor="goal-target-date">
+          <Input
             id="goal-target-date"
             type="date"
             value={targetDate}
             onChange={(event) => setTargetDate(event.target.value)}
           />
-        </ProjectsFormRow>
+        </FormRow>
       </div>
 
-      <ProjectsFormRow label="Order" htmlFor="goal-position">
-        <ProjectsInput
+      <FormRow label="Order" htmlFor="goal-position">
+        <Input
           id="goal-position"
           type="number"
           value={position}
           onChange={(event) => setPosition(event.target.value)}
         />
-      </ProjectsFormRow>
+      </FormRow>
 
       <div className="flex justify-end gap-2 pt-2">
-        <ProjectsButton
+        <Button
           type="button"
           variant="secondary"
           onClick={() => router.back()}
           disabled={pending}
         >
           Cancel
-        </ProjectsButton>
-        <ProjectsButton
+        </Button>
+        <Button
           type="submit"
           disabled={
             !name.trim() || !resolvedKey || (!editing && !projectId) || pending
           }
         >
           {pending ? 'Saving…' : editing ? 'Save changes' : 'Create goal'}
-        </ProjectsButton>
+        </Button>
       </div>
     </form>
   )

@@ -3,12 +3,12 @@ import { notFound } from 'next/navigation'
 import { loadMemberLabels } from '@/features/projects/member-labels'
 import { projects } from '@/lib/clients/projects'
 import { getTimeClient } from '@/lib/clients/time'
-import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
 
 import { projectTimeHref } from './time-links.js'
 import { TimeEntriesPanel } from './time-entries-panel.js'
 import { todayEntryDate } from './time-entry-input.js'
 import { toTimeEntryRows } from './time-entry-rows.js'
+import { Callout } from '@/design-system/data/callout'
 
 type Props = {
   orgId: string
@@ -62,10 +62,13 @@ export async function ProjectTimeData({
   return (
     <div className="flex flex-col gap-4">
       {loadError ? (
-        <ProjectsNotice
-          title="Some time data could not be loaded"
-          description={loadError.message}
-        />
+        <Callout
+          tone="negative"
+          role="alert"
+          label="Some time data could not be loaded"
+        >
+          {loadError.message}
+        </Callout>
       ) : null}
       <p className="text-fg-muted text-small">
         Project time reads from the shared Time service with parent project{' '}

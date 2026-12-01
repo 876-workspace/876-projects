@@ -2,7 +2,7 @@ import { notFound } from 'next/navigation'
 
 import { CycleForm } from '@/features/projects/components/cycle-form'
 import { projects } from '@/lib/clients/projects'
-import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
+import { Callout } from '@/design-system/data/callout'
 
 export async function EditCycleData({
   orgId,
@@ -19,21 +19,25 @@ export async function EditCycleData({
   if (cycleResult.error?.code === 'projects/cycle-not-found') notFound()
   if (cycleResult.error || !cycleResult.data)
     return (
-      <ProjectsNotice
-        title="The cycle could not be loaded"
-        description={
-          cycleResult.error?.message ?? 'The cycle could not be loaded.'
-        }
-      />
+      <Callout
+        tone="negative"
+        role="alert"
+        label="The cycle could not be loaded"
+      >
+        {cycleResult.error?.message ?? 'The cycle could not be loaded.'}
+      </Callout>
     )
 
   return (
     <div className="space-y-4">
       {projectList.error ? (
-        <ProjectsNotice
-          title="Some cycle form data could not be loaded"
-          description={projectList.error.message}
-        />
+        <Callout
+          tone="negative"
+          role="alert"
+          label="Some cycle form data could not be loaded"
+        >
+          {projectList.error.message}
+        </Callout>
       ) : null}
       <CycleForm
         mode="edit"

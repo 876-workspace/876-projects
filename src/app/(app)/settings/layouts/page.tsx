@@ -5,7 +5,7 @@ import {
 } from '@/lib/auth/require-projects-context'
 import { projects } from '@/lib/clients/projects'
 import { ProjectsPageHeader } from '@/design-system/layout/projects-page-header'
-import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
+import { Callout } from '@/design-system/data/callout'
 
 export const metadata = { title: 'Layouts' }
 
@@ -29,10 +29,13 @@ export default async function LayoutsPage() {
         description="Which fields each form shows."
       />
       {loadError ? (
-        <ProjectsNotice
-          title="Layouts could not be loaded"
-          description={loadError.message}
-        />
+        <Callout
+          tone="negative"
+          role="alert"
+          label="Layouts could not be loaded"
+        >
+          {loadError.message}
+        </Callout>
       ) : null}
       <LayoutsSettings
         layouts={layouts.data?.data ?? []}

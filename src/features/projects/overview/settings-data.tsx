@@ -6,8 +6,8 @@ import { ProjectVisibilityManager } from '@/features/projects/components/project
 import { projects } from '@/lib/clients/projects'
 import { getWorkspace } from '@/lib/clients/workspace'
 import { resolveTeamActorMembershipId } from '@/lib/teams/actor'
-import { ProjectsSectionHeading } from '@/design-system/primitives/projects-section-heading'
-import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
+import { Callout } from '@/design-system/data/callout'
+import { SectionHeading } from '@/components/patterns/section'
 
 /** The API answers not-found for Teams routes while the Teams flags are off. */
 function teamsDisabled(error: { code?: string }) {
@@ -30,19 +30,25 @@ export async function ProjectSettingsData({
   if (projectResult.error?.code === 'projects/project-not-found') notFound()
   if (projectResult.error || !projectResult.data)
     return (
-      <ProjectsNotice
-        title="The project could not be loaded"
-        description={projectResult.error?.message ?? 'Try again.'}
-      />
+      <Callout
+        tone="negative"
+        role="alert"
+        label="The project could not be loaded"
+      >
+        {projectResult.error?.message ?? 'Try again.'}
+      </Callout>
     )
   const project = projectResult.data
   const teamActorId = await resolveTeamActorMembershipId(orgId, userId)
   if (!teamActorId)
     return (
-      <ProjectsNotice
-        title="Teams and collaborators are unavailable"
-        description="Your organization Membership could not be verified."
-      />
+      <Callout
+        tone="negative"
+        role="alert"
+        label="Teams and collaborators are unavailable"
+      >
+        Your organization Membership could not be verified.
+      </Callout>
     )
   const [projectTeamsResult, collaboratorsResult, workspace, teamsResult] =
     await Promise.all([
@@ -73,20 +79,25 @@ export async function ProjectSettingsData({
 
   return (
     <section className="flex min-w-0 flex-col gap-4">
-      <ProjectsSectionHeading title="People and teams" />
+      <SectionHeading title="People and teams" />
       <ProjectVisibilityManager
         projectId={project.id}
-        visibility={project.visibility === 'private' ? 'private' : 'organization'}
+        visibility={
+          project.visibility === 'private' ? 'private' : 'organization'
+        }
         peopleCount={peopleList.length}
         teamsCount={teamsList.length}
         canEdit={canEdit}
       />
       {collaboratorsResult.error &&
       !teamsDisabled(collaboratorsResult.error) ? (
-        <ProjectsNotice
-          title="Project people could not be loaded"
-          description={collaboratorsResult.error.message}
-        />
+        <Callout
+          tone="negative"
+          role="alert"
+          label="Project people could not be loaded"
+        >
+          {collaboratorsResult.error.message}
+        </Callout>
       ) : collaboratorsResult.data ? (
         <ProjectCollaboratorsManager
           projectId={project.id}
@@ -96,10 +107,13 @@ export async function ProjectSettingsData({
         />
       ) : null}
       {projectTeamsResult.error && !teamsDisabled(projectTeamsResult.error) ? (
-        <ProjectsNotice
-          title="Team ownership could not be loaded"
-          description={projectTeamsResult.error.message}
-        />
+        <Callout
+          tone="negative"
+          role="alert"
+          label="Team ownership could not be loaded"
+        >
+          {projectTeamsResult.error.message}
+        </Callout>
       ) : projectTeamsResult.data ? (
         <ProjectTeamsManager
           projectId={project.id}

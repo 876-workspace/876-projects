@@ -6,8 +6,8 @@ import {
 } from '@/lib/auth/require-projects-context'
 import { projects } from '@/lib/clients/projects'
 import { ProjectsPageHeader } from '@/design-system/layout/projects-page-header'
-import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
 import { DailyReviewView } from '@/features/daily-review/components/daily-review-view'
+import { Callout } from '@/design-system/data/callout'
 
 export const metadata: Metadata = { title: 'Review' }
 
@@ -37,10 +37,13 @@ export default async function DailyReviewPage({
       <ProjectsPageHeader title="Review" />
       <div className="mt-4">
         {result.error || !result.data ? (
-          <ProjectsNotice
-            title="Daily review could not be loaded"
-            description={result.error?.message ?? 'Please try again.'}
-          />
+          <Callout
+            tone="negative"
+            role="alert"
+            label="Daily review could not be loaded"
+          >
+            {result.error?.message ?? 'Please try again.'}
+          </Callout>
         ) : (
           <DailyReviewView
             review={result.data}

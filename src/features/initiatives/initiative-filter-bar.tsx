@@ -1,6 +1,5 @@
 'use client'
-
-import { ProjectsFilterSelect } from '@/design-system/primitives/projects-filter-select'
+import { FilterSelect } from '@/components/patterns/filter-select'
 
 export type FilterOption = { value: string; label: string }
 export type FilterSpec = {
@@ -22,7 +21,7 @@ export function InitiativeFilterBar({
   display: readonly FilterSpec[]
 }) {
   const render = (spec: FilterSpec) => (
-    <ProjectsFilterSelect
+    <FilterSelect
       key={spec.param}
       ariaLabel={spec.label}
       paramKey={spec.param}

@@ -1,7 +1,6 @@
 import { notFound } from 'next/navigation'
 
 import { ProjectsPageHeader } from '@/design-system/layout/projects-page-header'
-import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
 import { loadMemberLabels } from '@/features/projects/member-labels'
 import { requireProjectsContext } from '@/lib/auth/require-projects-context'
 import { projects } from '@/lib/clients/projects'
@@ -13,6 +12,7 @@ import { InitiativeProgress } from './initiative-progress'
 import { InitiativeProjects } from './initiative-projects'
 import { InitiativeTree, type TreeNode } from './initiative-tree'
 import { InitiativeUpdates } from './initiative-updates'
+import { Callout } from '@/design-system/data/callout'
 
 const MAX_TREE_NODES = 40
 
@@ -32,13 +32,14 @@ export async function InitiativeDetailData({
     notFound()
   if (initiativeResult.error || !initiativeResult.data)
     return (
-      <ProjectsNotice
-        title="The Initiative could not be loaded"
-        description={
-          initiativeResult.error?.message ??
-          'The Initiative could not be loaded.'
-        }
-      />
+      <Callout
+        tone="negative"
+        role="alert"
+        label="The Initiative could not be loaded"
+      >
+        {initiativeResult.error?.message ??
+          'The Initiative could not be loaded.'}
+      </Callout>
     )
   const initiative = initiativeResult.data
   const membershipId = await resolveTeamActorMembershipId(orgId, userId)
@@ -138,10 +139,13 @@ export async function InitiativeDetailData({
         description={initiative.archivedAt ? 'Archived Initiative' : undefined}
       />
       {loadError ? (
-        <ProjectsNotice
-          title="Some Initiative data could not be loaded"
-          description={loadError.message}
-        />
+        <Callout
+          tone="negative"
+          role="alert"
+          label="Some Initiative data could not be loaded"
+        >
+          {loadError.message}
+        </Callout>
       ) : null}
       <InitiativeHeader
         initiative={initiative}

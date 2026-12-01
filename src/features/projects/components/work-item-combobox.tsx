@@ -7,9 +7,9 @@ import {
   StatusDot,
   toneForStateCategory,
 } from '@/design-system/data/status-dot'
-import { ProjectsButton } from '@/design-system/primitives/projects-button'
-import { ProjectsInput } from '@/design-system/primitives/projects-input'
-import { ProjectsSkeleton } from '@/design-system/surfaces/projects-skeleton'
+import { Button } from '@/design-system/primitives/button'
+import { Input } from '@/design-system/forms/input'
+import { Skeleton } from '@/design-system/data/skeleton'
 
 type SearchStatus = 'idle' | 'searching' | 'loading-more' | 'ready' | 'failed'
 type SearchState = {
@@ -225,7 +225,7 @@ export function WorkItemCombobox({
             {selectedItem.identifier} · {selectedItem.title}
           </p>
           {onClear ? (
-            <ProjectsButton
+            <Button
               type="button"
               variant="ghost"
               size="sm"
@@ -235,11 +235,11 @@ export function WorkItemCombobox({
               }}
             >
               Change
-            </ProjectsButton>
+            </Button>
           ) : null}
         </div>
       ) : (
-        <ProjectsInput
+        <Input
           ref={inputRef}
           id={inputId}
           autoFocus={autoFocus}
@@ -283,7 +283,7 @@ export function WorkItemCombobox({
                 className="text-fg-muted flex h-9 items-center gap-2 px-2 text-xs"
                 aria-live="polite"
               >
-                <ProjectsSkeleton className="size-3 rounded-full" /> Searching…
+                <Skeleton className="size-3 rounded-full" /> Searching…
               </div>
             ) : null}
             {currentSearch.status === 'loading-more' ? (
@@ -299,14 +299,14 @@ export function WorkItemCombobox({
                 <span className="text-bad">
                   Couldn&apos;t search. Try again.
                 </span>
-                <ProjectsButton
+                <Button
                   type="button"
                   variant="ghost"
                   size="sm"
                   onClick={() => setRetry((value) => value + 1)}
                 >
                   Retry
-                </ProjectsButton>
+                </Button>
               </div>
             ) : null}
             {currentSearch.status === 'ready' && options.length === 0 ? (
@@ -340,7 +340,7 @@ export function WorkItemCombobox({
             {currentSearch.status === 'ready' &&
             currentSearch.hasMore &&
             currentSearch.nextCursor ? (
-              <ProjectsButton
+              <Button
                 type="button"
                 variant="ghost"
                 size="sm"
@@ -354,7 +354,7 @@ export function WorkItemCombobox({
                 }}
               >
                 Load more results
-              </ProjectsButton>
+              </Button>
             ) : null}
           </div>
           {allowAllProjects ? (

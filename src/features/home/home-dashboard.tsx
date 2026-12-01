@@ -17,16 +17,8 @@ import {
   SignalIcon,
   XCircle,
 } from '@/components/ui/icons'
-import { ProjectsCard } from '@/design-system/primitives/projects-card'
-import { ProjectsButton } from '@/design-system/primitives/projects-button'
-import { ProjectsEmptyState } from '@/design-system/surfaces/projects-empty-state'
 import { StatBlock } from '@/design-system/data/stat-block'
 import { StatusDot } from '@/design-system/data/status-dot'
-import {
-  ProjectsSection,
-  ProjectsSectionHeader,
-} from '@/design-system/primitives/projects-section-header'
-import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
 import { cn } from '../../lib/utils.js'
 
 import { useLiveSnapshot } from '@/features/agents/polling/use-live-snapshot'
@@ -37,6 +29,18 @@ import type {
   LiveSnapshotRequest,
   LiveSnapshotResult,
 } from '@/types/agent-session-polling'
+import { Card, CardContent } from '@/design-system/data/card'
+import { Section, SectionHeader } from '@/components/patterns/section'
+import {
+  Empty,
+  EmptyContent,
+  EmptyDescription,
+  EmptyHeader,
+  EmptyMedia,
+  EmptyTitle,
+} from '@/design-system/data/empty'
+import { buttonVariants } from '@/design-system/primitives/button'
+import { Callout } from '@/design-system/data/callout'
 
 const ISSUE_LIMIT = 5
 const PROJECT_LIMIT = 5
@@ -76,7 +80,7 @@ function SummaryStrip({ summary }: { summary: HomeSummary }) {
   ]
   return (
     <section className="min-w-0 lg:col-span-12">
-      <ProjectsCard padding={false}>
+      <Card className="gap-0 py-0">
         <div className="divide-divider grid grid-cols-1 divide-y sm:grid-cols-3 sm:divide-x sm:divide-y-0">
           {cells.map(({ label, value, href }) => (
             <div key={label} className="px-card min-w-0 py-5">
@@ -89,7 +93,7 @@ function SummaryStrip({ summary }: { summary: HomeSummary }) {
             </div>
           ))}
         </div>
-      </ProjectsCard>
+      </Card>
     </section>
   )
 }
@@ -97,62 +101,72 @@ function SummaryStrip({ summary }: { summary: HomeSummary }) {
 function MyWork({ issues }: { issues: HomeDashboardIssueSummary[] }) {
   const rows = [...issues].sort(issueOrder).slice(0, ISSUE_LIMIT)
   return (
-    <ProjectsSection className="lg:col-span-5">
-      <ProjectsSectionHeader title="My work" href="/issues" />
-      <ProjectsCard>
-        {rows.length ? (
-          <ul className="divide-line divide-y">
-            {rows.map((issue) => (
-              <li key={issue.id}>
-                <Link
-                  href={`/issues/${issue.identifier}`}
-                  className="focus-visible:outline-info flex min-h-14 min-w-0 items-center gap-3 rounded-sm py-2 focus-visible:outline-2 focus-visible:outline-offset-2"
-                >
-                  <span
-                    className={cn(
-                      'size-1.5 shrink-0 rounded-full',
-                      issue.blocked
-                        ? 'bg-warn'
-                        : issue.startedAt
-                          ? 'bg-info'
-                          : 'bg-fg-muted'
-                    )}
-                    aria-hidden="true"
-                  />
-                  <span className="min-w-0 flex-1">
-                    <span className="text-fg text-small block truncate font-medium">
-                      {issue.title}
+    <Section className="lg:col-span-5">
+      <SectionHeader title="My work" href="/issues" />
+      <Card>
+        <CardContent>
+          {rows.length ? (
+            <ul className="divide-line divide-y">
+              {rows.map((issue) => (
+                <li key={issue.id}>
+                  <Link
+                    href={`/issues/${issue.identifier}`}
+                    className="focus-visible:outline-info flex min-h-14 min-w-0 items-center gap-3 rounded-sm py-2 focus-visible:outline-2 focus-visible:outline-offset-2"
+                  >
+                    <span
+                      className={cn(
+                        'size-1.5 shrink-0 rounded-full',
+                        issue.blocked
+                          ? 'bg-warn'
+                          : issue.startedAt
+                            ? 'bg-info'
+                            : 'bg-fg-muted'
+                      )}
+                      aria-hidden="true"
+                    />
+                    <span className="min-w-0 flex-1">
+                      <span className="text-fg text-small block truncate font-medium">
+                        {issue.title}
+                      </span>
+                      <span className="text-fg-muted text-caption mt-0.5 block truncate">
+                        {issue.identifier} · {issue.status}
+                        {issue.dueDate
+                          ? ` · Due ${new Date(issue.dueDate * 1000).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}`
+                          : ''}
+                      </span>
                     </span>
-                    <span className="text-fg-muted text-caption mt-0.5 block truncate">
-                      {issue.identifier} · {issue.status}
-                      {issue.dueDate
-                        ? ` · Due ${new Date(issue.dueDate * 1000).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}`
-                        : ''}
-                    </span>
-                  </span>
-                  {issue.priority === 'urgent' || issue.priority === 'high' ? (
-                    <span className="text-bad text-caption shrink-0 font-medium capitalize">
-                      {issue.priority}
-                    </span>
-                  ) : null}
-                </Link>
-              </li>
-            ))}
-          </ul>
-        ) : (
-          <ProjectsEmptyState
-            icon={<InboxIcon />}
-            title="You're clear"
-            description="Nothing is assigned to you."
-            action={
-              <ProjectsButton href="/issues" variant="ghost" size="sm">
-                Browse open work
-              </ProjectsButton>
-            }
-          />
-        )}
-      </ProjectsCard>
-    </ProjectsSection>
+                    {issue.priority === 'urgent' ||
+                    issue.priority === 'high' ? (
+                      <span className="text-bad text-caption shrink-0 font-medium capitalize">
+                        {issue.priority}
+                      </span>
+                    ) : null}
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <Empty>
+              <EmptyHeader>
+                <EmptyMedia variant="icon">{<InboxIcon />}</EmptyMedia>
+                <EmptyTitle>You&apos;re clear</EmptyTitle>
+                <EmptyDescription>Nothing is assigned to you.</EmptyDescription>
+              </EmptyHeader>
+              <EmptyContent>
+                {
+                  <Link
+                    href={'/issues'}
+                    className={buttonVariants({ variant: 'ghost', size: 'sm' })}
+                  >
+                    Browse open work
+                  </Link>
+                }
+              </EmptyContent>
+            </Empty>
+          )}
+        </CardContent>
+      </Card>
+    </Section>
   )
 }
 
@@ -186,62 +200,73 @@ function ActiveProjects({
     .slice(0, PROJECT_LIMIT)
 
   return (
-    <ProjectsSection className="lg:col-span-7">
-      <ProjectsSectionHeader title="Projects" href="/projects" />
-      <ProjectsCard>
-        {rows.length ? (
-          <ul className="divide-line divide-y">
-            {rows.map((project) => {
-              const activity = counts.get(project.id)
-              return (
-                <li key={project.id}>
-                  <Link
-                    href={`/projects/${project.id}`}
-                    className="focus-visible:outline-info flex min-h-14 min-w-0 items-center gap-3 rounded-sm py-2 focus-visible:outline-2 focus-visible:outline-offset-2"
-                  >
-                    <ProjectMark
-                      name={project.name}
-                      identity={project.identity}
-                    />
-                    <span className="min-w-0 flex-1">
-                      <span className="text-fg text-small block truncate font-medium">
-                        {project.name}
-                      </span>
-                      <span className="text-fg-muted text-caption mt-0.5 flex min-w-0 flex-wrap items-center gap-x-2">
-                        <span>{project.key}</span>
-                        {project.status !== 'active' ? (
-                          <StatusDot tone="neutral">
-                            {project.status}
-                          </StatusDot>
+    <Section className="lg:col-span-7">
+      <SectionHeader title="Projects" href="/projects" />
+      <Card>
+        <CardContent>
+          {rows.length ? (
+            <ul className="divide-line divide-y">
+              {rows.map((project) => {
+                const activity = counts.get(project.id)
+                return (
+                  <li key={project.id}>
+                    <Link
+                      href={`/projects/${project.id}`}
+                      className="focus-visible:outline-info flex min-h-14 min-w-0 items-center gap-3 rounded-sm py-2 focus-visible:outline-2 focus-visible:outline-offset-2"
+                    >
+                      <ProjectMark
+                        name={project.name}
+                        identity={project.identity}
+                      />
+                      <span className="min-w-0 flex-1">
+                        <span className="text-fg text-small block truncate font-medium">
+                          {project.name}
+                        </span>
+                        <span className="text-fg-muted text-caption mt-0.5 flex min-w-0 flex-wrap items-center gap-x-2">
+                          <span>{project.key}</span>
+                          {project.status !== 'active' ? (
+                            <StatusDot tone="neutral">
+                              {project.status}
+                            </StatusDot>
+                          ) : null}
+                        </span>
+                        {activity?.runs.size ? (
+                          <span className="text-fg-muted text-caption mt-1 block max-w-full truncate tabular-nums">
+                            {activity.runs.size}{' '}
+                            {activity.runs.size === 1 ? 'run' : 'runs'} ·{' '}
+                            {activity.agents.size} agents
+                          </span>
                         ) : null}
                       </span>
-                      {activity?.runs.size ? (
-                        <span className="text-fg-muted text-caption mt-1 block max-w-full truncate tabular-nums">
-                          {activity.runs.size}{' '}
-                          {activity.runs.size === 1 ? 'run' : 'runs'} ·{' '}
-                          {activity.agents.size} agents
-                        </span>
-                      ) : null}
-                    </span>
+                    </Link>
+                  </li>
+                )
+              })}
+            </ul>
+          ) : (
+            <Empty>
+              <EmptyHeader>
+                <EmptyMedia variant="icon">{<FolderIcon />}</EmptyMedia>
+                <EmptyTitle>No active projects</EmptyTitle>
+                <EmptyDescription>
+                  Projects you can access will appear here.
+                </EmptyDescription>
+              </EmptyHeader>
+              <EmptyContent>
+                {
+                  <Link
+                    href={'/projects/new'}
+                    className={buttonVariants({ variant: 'ghost', size: 'sm' })}
+                  >
+                    New project
                   </Link>
-                </li>
-              )
-            })}
-          </ul>
-        ) : (
-          <ProjectsEmptyState
-            icon={<FolderIcon />}
-            title="No active projects"
-            description="Projects you can access will appear here."
-            action={
-              <ProjectsButton href="/projects/new" variant="ghost" size="sm">
-                New project
-              </ProjectsButton>
-            }
-          />
-        )}
-      </ProjectsCard>
-    </ProjectsSection>
+                }
+              </EmptyContent>
+            </Empty>
+          )}
+        </CardContent>
+      </Card>
+    </Section>
   )
 }
 
@@ -253,86 +278,93 @@ function RecentReports({
   now: number
 }) {
   return (
-    <ProjectsSection className="lg:col-span-5">
-      <ProjectsSectionHeader
-        title="Recently completed"
-        href="/reports/runs"
-      />
-      <ProjectsCard>
-        {reports.length ? (
-          <ul className="divide-line min-w-0 divide-y">
-            {reports.slice(0, REPORTS_LIMIT).map((report) => (
-              <li key={report.id} className="min-w-0 py-2.5 first:pt-0">
-                <Link
-                  href={`/reports/runs/${report.id}`}
-                  className="focus-visible:outline-info flex min-h-11 min-w-0 items-start gap-2 rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2"
-                >
-                  {report.result === 'failed' ? (
-                    <XCircle
-                      className="text-bad mt-0.5 size-4 shrink-0"
-                      aria-hidden="true"
-                    />
-                  ) : (
-                    <CheckCircle
-                      className="text-good mt-0.5 size-4 shrink-0"
-                      aria-hidden="true"
-                    />
-                  )}
-                  <span className="min-w-0 flex-1">
-                    <span className="text-fg text-small block truncate font-medium">
-                      {report.projectKey} · {report.issueIdentifier} · {report.title}
-                      {report.runNumber > 1
-                        ? ` · attempt ${report.runNumber}`
-                        : ''}
+    <Section className="lg:col-span-5">
+      <SectionHeader title="Recently completed" href="/reports/runs" />
+      <Card>
+        <CardContent>
+          {reports.length ? (
+            <ul className="divide-line min-w-0 divide-y">
+              {reports.slice(0, REPORTS_LIMIT).map((report) => (
+                <li key={report.id} className="min-w-0 py-2.5 first:pt-0">
+                  <Link
+                    href={`/reports/runs/${report.id}`}
+                    className="focus-visible:outline-info flex min-h-11 min-w-0 items-start gap-2 rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2"
+                  >
+                    {report.result === 'failed' ? (
+                      <XCircle
+                        className="text-bad mt-0.5 size-4 shrink-0"
+                        aria-hidden="true"
+                      />
+                    ) : (
+                      <CheckCircle
+                        className="text-good mt-0.5 size-4 shrink-0"
+                        aria-hidden="true"
+                      />
+                    )}
+                    <span className="min-w-0 flex-1">
+                      <span className="text-fg text-small block truncate font-medium">
+                        {report.projectKey} · {report.issueIdentifier} ·{' '}
+                        {report.title}
+                        {report.runNumber > 1
+                          ? ` · attempt ${report.runNumber}`
+                          : ''}
+                      </span>
+                      <span className="text-fg-muted text-caption mt-0.5 line-clamp-2 block break-words">
+                        {report.summary || report.title}
+                      </span>
                     </span>
-                    <span className="text-fg-muted text-caption mt-0.5 line-clamp-2 block break-words">
-                      {report.summary || report.title}
-                    </span>
-                  </span>
-                  <span className="flex shrink-0 flex-col items-end gap-1">
-                    {report.result === 'failed' ||
-                    report.result === 'partial' ? (
-                      <StatusDot
-                        tone={
-                          report.result === 'failed' ? 'negative' : 'warning'
-                        }
+                    <span className="flex shrink-0 flex-col items-end gap-1">
+                      {report.result === 'failed' ||
+                      report.result === 'partial' ? (
+                        <StatusDot
+                          tone={
+                            report.result === 'failed' ? 'negative' : 'warning'
+                          }
+                        >
+                          {report.result}
+                        </StatusDot>
+                      ) : null}
+                      <time
+                        suppressHydrationWarning
+                        dateTime={new Date(
+                          report.submittedAt * 1000
+                        ).toISOString()}
+                        title={new Date(
+                          report.submittedAt * 1000
+                        ).toISOString()}
+                        className="text-fg-muted text-caption tabular-nums"
                       >
-                        {report.result}
-                      </StatusDot>
-                    ) : null}
-                    <time
-                      suppressHydrationWarning
-                      dateTime={new Date(
-                        report.submittedAt * 1000
-                      ).toISOString()}
-                      title={new Date(report.submittedAt * 1000).toISOString()}
-                      className="text-fg-muted text-caption tabular-nums"
-                    >
-                      {relativeActivity(report.submittedAt, now)}
-                    </time>
-                  </span>
-                </Link>
-              </li>
-            ))}
-          </ul>
-        ) : (
-          <ProjectsEmptyState
-            icon={<ChartBarIcon />}
-            title="No completed runs yet"
-            description="Finished runs and their reports will appear here."
-            action={
-              <ProjectsButton
-                href="/reports/runs"
-                variant="ghost"
-                size="sm"
-              >
-                Browse reports
-              </ProjectsButton>
-            }
-          />
-        )}
-      </ProjectsCard>
-    </ProjectsSection>
+                        {relativeActivity(report.submittedAt, now)}
+                      </time>
+                    </span>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <Empty>
+              <EmptyHeader>
+                <EmptyMedia variant="icon">{<ChartBarIcon />}</EmptyMedia>
+                <EmptyTitle>No completed runs yet</EmptyTitle>
+                <EmptyDescription>
+                  Finished runs and their reports will appear here.
+                </EmptyDescription>
+              </EmptyHeader>
+              <EmptyContent>
+                {
+                  <Link
+                    href={'/reports/runs'}
+                    className={buttonVariants({ variant: 'ghost', size: 'sm' })}
+                  >
+                    Browse reports
+                  </Link>
+                }
+              </EmptyContent>
+            </Empty>
+          )}
+        </CardContent>
+      </Card>
+    </Section>
   )
 }
 
@@ -381,18 +413,21 @@ export function HomeDashboard({
   return (
     <div className="grid min-w-0 grid-cols-1 gap-4 lg:grid-cols-12">
       <SummaryStrip summary={summary} />
-      <ProjectsSection className="lg:col-span-7">
-        <ProjectsSectionHeader
+      <Section className="lg:col-span-7">
+        <SectionHeader
           title="Agents"
           href={canViewDelivery ? '/agents' : undefined}
         />
         {canViewDelivery && liveAgents.length ? (
           <div className="space-y-3">
             {agents.failed || agents.authRequired ? (
-              <ProjectsNotice
-                title="Agents could not be refreshed"
-                description="Showing the last available sessions."
-              />
+              <Callout
+                tone="negative"
+                role="alert"
+                label="Agents could not be refreshed"
+              >
+                Showing the last available sessions.
+              </Callout>
             ) : null}
             <ul className="space-y-3">
               {liveAgents.map((session) => (
@@ -414,25 +449,34 @@ export function HomeDashboard({
             </ul>
           </div>
         ) : (
-          <ProjectsCard>
-            {agents.failed || agents.authRequired ? (
-              <ProjectsNotice
-                title="Agents could not be refreshed"
-                description="Showing the last available sessions."
-              />
-            ) : null}
-            {!canViewDelivery ? (
-              <p>Agent activity is not available for this workspace.</p>
-            ) : !agents.failed ? (
-              <ProjectsEmptyState
-                icon={<SignalIcon />}
-                title="No agents running."
-                description="Active agent sessions will appear here."
-              />
-            ) : null}
-          </ProjectsCard>
+          <Card>
+            <CardContent>
+              {agents.failed || agents.authRequired ? (
+                <Callout
+                  tone="negative"
+                  role="alert"
+                  label="Agents could not be refreshed"
+                >
+                  Showing the last available sessions.
+                </Callout>
+              ) : null}
+              {!canViewDelivery ? (
+                <p>Agent activity is not available for this workspace.</p>
+              ) : !agents.failed ? (
+                <Empty>
+                  <EmptyHeader>
+                    <EmptyMedia variant="icon">{<SignalIcon />}</EmptyMedia>
+                    <EmptyTitle>No agents running.</EmptyTitle>
+                    <EmptyDescription>
+                      Active agent sessions will appear here.
+                    </EmptyDescription>
+                  </EmptyHeader>
+                </Empty>
+              ) : null}
+            </CardContent>
+          </Card>
         )}
-      </ProjectsSection>
+      </Section>
       <MyWork issues={issues} />
       <ActiveProjects projects={projects} active={agents.data} />
       <RecentReports reports={reports} now={agents.now} />

@@ -15,11 +15,11 @@ import {
 } from '@/lib/auth/require-projects-context'
 import { projects } from '@/lib/clients/projects'
 import { projectMetadata } from '@/lib/metadata/record-titles'
-import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
-import { ProjectsSkeleton } from '@/design-system/surfaces/projects-skeleton'
 
 import { ProjectBreadcrumb } from '../../_components/project-breadcrumb.js'
 import { ProjectTabs } from '../../_components/project-tabs.js'
+import { Callout } from '@/design-system/data/callout'
+import { Skeleton } from '@/design-system/data/skeleton'
 
 export async function generateMetadata({
   params,
@@ -55,10 +55,9 @@ async function ReleaseDetailData({
     notFound()
   if (pageResult.error || !pageResult.data)
     return (
-      <ProjectsNotice
-        title="Release could not be loaded"
-        description={pageResult.error?.message ?? 'Unknown error'}
-      />
+      <Callout tone="negative" role="alert" label="Release could not be loaded">
+        {pageResult.error?.message ?? 'Unknown error'}
+      </Callout>
     )
 
   const release = pageResult.data.release
@@ -155,7 +154,7 @@ export default async function ProjectReleaseDetailPage({
       <ProjectBreadcrumb projectId={projectId} />
       <ProjectTabs projectId={projectId} />
       <h1 className="projects-page-title">Release</h1>
-      <Suspense fallback={<ProjectsSkeleton className="h-64" />}>
+      <Suspense fallback={<Skeleton className="h-64" />}>
         <ReleaseDetailData
           orgId={orgId}
           projectId={projectId}

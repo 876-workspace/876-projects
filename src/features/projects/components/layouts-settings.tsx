@@ -7,8 +7,9 @@ import { useState } from 'react'
 
 import { layoutsClient } from '@/lib/client'
 import { ProjectsTableCard } from '@/design-system/data/projects-table-card'
-import { ProjectsButton } from '@/design-system/primitives/projects-button'
-import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
+import { Callout } from '@/design-system/data/callout'
+import { Button, buttonVariants } from '@/design-system/primitives/button'
+import Link from 'next/link'
 
 const ENTITY_ORDER = ['project', 'goal', 'work-item'] as const
 
@@ -65,13 +66,18 @@ export function LayoutsSettings({
   return (
     <div className="flex flex-col gap-6">
       {error ? (
-        <ProjectsNotice title="Layouts not saved" description={error.message} />
+        <Callout tone="negative" role="alert" label="Layouts not saved">
+          {error.message}
+        </Callout>
       ) : null}
 
       <div className="flex justify-end">
-        <ProjectsButton size="sm" href="/settings/layouts/new">
+        <Link
+          href={'/settings/layouts/new'}
+          className={buttonVariants({ size: 'sm' })}
+        >
           New layout
-        </ProjectsButton>
+        </Link>
       </div>
 
       {groupKeys.length === 0 ? (
@@ -114,7 +120,7 @@ export function LayoutsSettings({
                   </div>
                   <div className="flex shrink-0 gap-2">
                     {layout.id && !layout.isDefault ? (
-                      <ProjectsButton
+                      <Button
                         type="button"
                         variant="secondary"
                         size="sm"
@@ -122,19 +128,21 @@ export function LayoutsSettings({
                         onClick={() => makeDefault(layout.id as string)}
                       >
                         Make default
-                      </ProjectsButton>
+                      </Button>
                     ) : null}
                     {layout.id ? (
-                      <ProjectsButton
-                        variant="secondary"
-                        size="sm"
+                      <Link
                         href={`/settings/layouts/${encodeURIComponent(layout.id)}/edit`}
+                        className={buttonVariants({
+                          variant: 'secondary',
+                          size: 'sm',
+                        })}
                       >
                         Edit
-                      </ProjectsButton>
+                      </Link>
                     ) : null}
                     {layout.id ? (
-                      <ProjectsButton
+                      <Button
                         type="button"
                         variant="secondary"
                         size="sm"
@@ -142,7 +150,7 @@ export function LayoutsSettings({
                         onClick={() => remove(layout.id as string)}
                       >
                         Remove
-                      </ProjectsButton>
+                      </Button>
                     ) : null}
                   </div>
                 </div>

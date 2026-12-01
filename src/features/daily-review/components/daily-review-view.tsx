@@ -10,11 +10,11 @@ import type {
   DailyReviewUnreadKind,
 } from '@876/projects/contracts'
 import { StatusDot } from '@/design-system/data/status-dot'
-import { ProjectsButton } from '@/design-system/primitives/projects-button'
-import { ProjectsCard } from '@/design-system/primitives/projects-card'
-import { ProjectsFieldLabel } from '@/design-system/primitives/projects-field-label'
-import { ProjectsTextarea } from '@/design-system/primitives/projects-textarea'
 import { client } from '@/lib/client'
+import { Button } from '@/design-system/primitives/button'
+import { Label } from '@/design-system/forms/label'
+import { Textarea } from '@/design-system/forms/textarea'
+import { Card, CardContent } from '@/design-system/data/card'
 
 type StatusTone = 'positive' | 'negative' | 'warning' | 'neutral' | 'info'
 
@@ -163,7 +163,7 @@ function ChangeRow({
     <li className="border-line rounded-control border p-3">
       <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
         <div className="min-w-0 flex-1 space-y-1">
-          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-caption">
+          <div className="text-caption flex flex-wrap items-center gap-x-3 gap-y-1">
             <span className="text-fg font-medium">
               {categoryLabel(change.category)}
             </span>
@@ -199,7 +199,8 @@ function ChangeRow({
           <div className="text-caption text-fg-muted flex flex-wrap gap-x-3 gap-y-1 pt-1">
             {change.changeTourHref ? (
               <Link className={linkClass} href={change.changeTourHref}>
-                Change tour{change.issueIdentifier ? ` (${change.issueIdentifier})` : ''}
+                Change tour
+                {change.issueIdentifier ? ` (${change.issueIdentifier})` : ''}
               </Link>
             ) : null}
             {change.pullRequest ? (
@@ -229,24 +230,24 @@ function ChangeRow({
         {canMaintain ? (
           <div className="flex shrink-0 flex-wrap gap-2">
             {!reviewed ? (
-              <ProjectsButton
+              <Button
                 size="sm"
                 variant="secondary"
                 disabled={busy}
                 onClick={() => void handleMarkReviewed()}
               >
                 Mark reviewed
-              </ProjectsButton>
+              </Button>
             ) : null}
             {!surprised ? (
-              <ProjectsButton
+              <Button
                 size="sm"
                 variant="outline"
                 disabled={busy}
                 onClick={() => setShowSurpriseForm((open) => !open)}
               >
                 This surprised me
-              </ProjectsButton>
+              </Button>
             ) : null}
           </div>
         ) : null}
@@ -257,25 +258,20 @@ function ChangeRow({
           className="mt-3 flex flex-col gap-2"
           onSubmit={(event) => void handleSurprise(event)}
         >
-          <ProjectsFieldLabel htmlFor={`surprise-note-${change.id}`}>
+          <Label htmlFor={`surprise-note-${change.id}`}>
             Why was this unexpected? (optional)
-          </ProjectsFieldLabel>
-          <ProjectsTextarea
+          </Label>
+          <Textarea
             id={`surprise-note-${change.id}`}
             value={note}
             onChange={(e) => setNote(e.target.value)}
             maxLength={4000}
           />
           <div className="flex flex-wrap gap-2">
-            <ProjectsButton
-              type="submit"
-              size="sm"
-              variant="primary"
-              disabled={busy}
-            >
+            <Button type="submit" size="sm" disabled={busy}>
               File issue and mark undecided
-            </ProjectsButton>
-            <ProjectsButton
+            </Button>
+            <Button
               type="button"
               size="sm"
               variant="ghost"
@@ -283,7 +279,7 @@ function ChangeRow({
               onClick={() => setShowSurpriseForm(false)}
             >
               Cancel
-            </ProjectsButton>
+            </Button>
           </div>
         </form>
       ) : null}
@@ -357,109 +353,111 @@ function QuestionCard({
   }
 
   return (
-    <ProjectsCard className="flex flex-col gap-2">
-      <div className="flex flex-wrap items-center justify-between gap-2 text-caption">
-        <div className="flex flex-wrap items-center gap-2">
-          <Link className={linkClass} href={question.moduleHref}>
-            {question.entityName}
-          </Link>
-          <span className="text-fg-muted">· {question.projectName}</span>
+    <Card>
+      <CardContent className="flex flex-col gap-2">
+        <div className="text-caption flex flex-wrap items-center justify-between gap-2">
+          <div className="flex flex-wrap items-center gap-2">
+            <Link className={linkClass} href={question.moduleHref}>
+              {question.entityName}
+            </Link>
+            <span className="text-fg-muted">· {question.projectName}</span>
+          </div>
+          <StatusDot tone={riskTone}>{riskText}</StatusDot>
         </div>
-        <StatusDot tone={riskTone}>{riskText}</StatusDot>
-      </div>
-      <p className="text-fg text-small font-medium">{question.question}</p>
-      <div className="border-line rounded-control border p-2.5 text-small">
-        <p className="text-fg-muted text-caption font-medium">
-          Recommended answer
-        </p>
-        <p className="text-fg mt-0.5">{question.recommendedAnswer}</p>
-      </div>
-      {resolvedLabel ? (
-        <p role="status" className="text-fg-muted text-caption">
-          {resolvedLabel}
-        </p>
-      ) : canMaintain ? (
-        <div
-          className="flex flex-wrap gap-2 pt-1"
-          role="group"
-          aria-label={`Actions for ${question.title}`}
-        >
-          <ProjectsButton
-            size="sm"
-            disabled={busy}
-            onClick={() =>
-              void submitAnswer(
-                question.recommendedAnswer,
-                'Accepted recommended answer in daily review.'
-              )
-            }
-          >
-            Use recommendation
-          </ProjectsButton>
-          <ProjectsButton
-            size="sm"
-            variant="secondary"
-            disabled={busy}
-            onClick={() => setAnswering((open) => !open)}
-          >
-            Answer
-          </ProjectsButton>
-          <ProjectsButton
-            size="sm"
-            variant="ghost"
-            disabled={busy}
-            onClick={() => void handleLater()}
-          >
-            Later
-          </ProjectsButton>
+        <p className="text-fg text-small font-medium">{question.question}</p>
+        <div className="border-line rounded-control text-small border p-2.5">
+          <p className="text-fg-muted text-caption font-medium">
+            Recommended answer
+          </p>
+          <p className="text-fg mt-0.5">{question.recommendedAnswer}</p>
         </div>
-      ) : null}
-
-      {answering ? (
-        <form
-          className="mt-2 flex flex-col gap-2"
-          onSubmit={(event) => {
-            event.preventDefault()
-            void submitAnswer(answerText, 'Answered in daily review.')
-          }}
-        >
-          <ProjectsFieldLabel htmlFor={`daily-answer-${question.statementId}`}>
-            Your answer
-          </ProjectsFieldLabel>
-          <ProjectsTextarea
-            id={`daily-answer-${question.statementId}`}
-            value={answerText}
-            onChange={(e) => setAnswerText(e.target.value)}
-            maxLength={8000}
-            required
-          />
-          <div className="flex flex-wrap gap-2">
-            <ProjectsButton
-              type="submit"
+        {resolvedLabel ? (
+          <p role="status" className="text-fg-muted text-caption">
+            {resolvedLabel}
+          </p>
+        ) : canMaintain ? (
+          <div
+            className="flex flex-wrap gap-2 pt-1"
+            role="group"
+            aria-label={`Actions for ${question.title}`}
+          >
+            <Button
               size="sm"
-              disabled={busy || !answerText.trim()}
+              disabled={busy}
+              onClick={() =>
+                void submitAnswer(
+                  question.recommendedAnswer,
+                  'Accepted recommended answer in daily review.'
+                )
+              }
             >
-              Save answer
-            </ProjectsButton>
-            <ProjectsButton
-              type="button"
+              Use recommendation
+            </Button>
+            <Button
+              size="sm"
+              variant="secondary"
+              disabled={busy}
+              onClick={() => setAnswering((open) => !open)}
+            >
+              Answer
+            </Button>
+            <Button
               size="sm"
               variant="ghost"
               disabled={busy}
-              onClick={() => setAnswering(false)}
+              onClick={() => void handleLater()}
             >
-              Cancel
-            </ProjectsButton>
+              Later
+            </Button>
           </div>
-        </form>
-      ) : null}
+        ) : null}
 
-      {error ? (
-        <p role="alert" className="text-bad text-caption">
-          {error}
-        </p>
-      ) : null}
-    </ProjectsCard>
+        {answering ? (
+          <form
+            className="mt-2 flex flex-col gap-2"
+            onSubmit={(event) => {
+              event.preventDefault()
+              void submitAnswer(answerText, 'Answered in daily review.')
+            }}
+          >
+            <Label htmlFor={`daily-answer-${question.statementId}`}>
+              Your answer
+            </Label>
+            <Textarea
+              id={`daily-answer-${question.statementId}`}
+              value={answerText}
+              onChange={(e) => setAnswerText(e.target.value)}
+              maxLength={8000}
+              required
+            />
+            <div className="flex flex-wrap gap-2">
+              <Button
+                type="submit"
+                size="sm"
+                disabled={busy || !answerText.trim()}
+              >
+                Save answer
+              </Button>
+              <Button
+                type="button"
+                size="sm"
+                variant="ghost"
+                disabled={busy}
+                onClick={() => setAnswering(false)}
+              >
+                Cancel
+              </Button>
+            </div>
+          </form>
+        ) : null}
+
+        {error ? (
+          <p role="alert" className="text-bad text-caption">
+            {error}
+          </p>
+        ) : null}
+      </CardContent>
+    </Card>
   )
 }
 
@@ -520,7 +518,7 @@ function UnreadPageKindsLine({
             return (
               <li
                 key={key}
-                className="border-line rounded-control flex flex-wrap items-center gap-2 border px-2.5 py-1.5 text-small"
+                className="border-line rounded-control text-small flex flex-wrap items-center gap-2 border px-2.5 py-1.5"
               >
                 <span className="text-fg font-medium">{entry.kind}</span>
                 <span className="text-fg-muted text-caption">
@@ -530,14 +528,14 @@ function UnreadPageKindsLine({
                 {stopped ? (
                   <StatusDot tone="neutral">Generation stopped</StatusDot>
                 ) : canMaintain ? (
-                  <ProjectsButton
+                  <Button
                     size="sm"
                     variant="outline"
                     disabled={busyKey === key}
                     onClick={() => void handleStop(entry)}
                   >
                     Stop generating
-                  </ProjectsButton>
+                  </Button>
                 ) : null}
               </li>
             )
@@ -576,7 +574,7 @@ export function DailyReviewView({
     <div className="flex min-w-0 flex-col gap-6">
       <nav
         aria-label="Review day"
-        className="border-line flex flex-wrap items-center justify-between gap-2 border-b pb-3 text-small"
+        className="border-line text-small flex flex-wrap items-center justify-between gap-2 border-b pb-3"
       >
         <div className="flex flex-wrap items-center gap-3">
           <Link
@@ -603,17 +601,22 @@ export function DailyReviewView({
       </nav>
 
       {review.empty ? (
-        <ProjectsCard>
-          <p
-            data-slot="daily-review-empty"
-            className="text-fg-muted text-small py-6 text-center"
-          >
-            {review.emptyMessage ?? 'Nothing changed'}
-          </p>
-        </ProjectsCard>
+        <Card>
+          <CardContent>
+            <p
+              data-slot="daily-review-empty"
+              className="text-fg-muted text-small py-6 text-center"
+            >
+              {review.emptyMessage ?? 'Nothing changed'}
+            </p>
+          </CardContent>
+        </Card>
       ) : (
         <>
-          <section aria-labelledby="daily-review-changed-heading" className="space-y-3">
+          <section
+            aria-labelledby="daily-review-changed-heading"
+            className="space-y-3"
+          >
             <h2
               id="daily-review-changed-heading"
               className="text-fg text-base font-semibold"
@@ -625,38 +628,43 @@ export function DailyReviewView({
             ) : (
               <div className="flex flex-col gap-4">
                 {review.changed.map((group) => (
-                  <ProjectsCard key={group.groupKey} className="space-y-3">
-                    <div className="flex flex-wrap items-baseline justify-between gap-2">
-                      <h3 className="text-fg text-small font-semibold">
-                        {group.moduleHref ? (
-                          <Link className={linkClass} href={group.moduleHref}>
-                            {group.moduleName}
-                          </Link>
-                        ) : (
-                          group.moduleName
-                        )}
-                      </h3>
-                      <span className="text-fg-muted text-caption">
-                        {group.projectName}
-                      </span>
-                    </div>
-                    <ul className="flex flex-col gap-2">
-                      {group.changes.map((change) => (
-                        <ChangeRow
-                          key={change.id}
-                          change={change}
-                          canMaintain={canMaintain}
-                        />
-                      ))}
-                    </ul>
-                  </ProjectsCard>
+                  <Card key={group.groupKey}>
+                    <CardContent className="space-y-3">
+                      <div className="flex flex-wrap items-baseline justify-between gap-2">
+                        <h3 className="text-fg text-small font-semibold">
+                          {group.moduleHref ? (
+                            <Link className={linkClass} href={group.moduleHref}>
+                              {group.moduleName}
+                            </Link>
+                          ) : (
+                            group.moduleName
+                          )}
+                        </h3>
+                        <span className="text-fg-muted text-caption">
+                          {group.projectName}
+                        </span>
+                      </div>
+                      <ul className="flex flex-col gap-2">
+                        {group.changes.map((change) => (
+                          <ChangeRow
+                            key={change.id}
+                            change={change}
+                            canMaintain={canMaintain}
+                          />
+                        ))}
+                      </ul>
+                    </CardContent>
+                  </Card>
                 ))}
               </div>
             )}
           </section>
 
           {review.needsYou.length > 0 ? (
-            <section aria-labelledby="daily-review-needs-heading" className="space-y-3">
+            <section
+              aria-labelledby="daily-review-needs-heading"
+              className="space-y-3"
+            >
               <h2
                 id="daily-review-needs-heading"
                 className="text-fg text-base font-semibold"
@@ -677,7 +685,10 @@ export function DailyReviewView({
           ) : null}
 
           {review.differs.length > 0 ? (
-            <section aria-labelledby="daily-review-differs-heading" className="space-y-3">
+            <section
+              aria-labelledby="daily-review-differs-heading"
+              className="space-y-3"
+            >
               <h2
                 id="daily-review-differs-heading"
                 className="text-fg text-base font-semibold"
@@ -688,40 +699,42 @@ export function DailyReviewView({
                 {review.differs.map((item) => {
                   const [riskText, riskTone] = riskLabel(item.risk)
                   return (
-                    <ProjectsCard key={item.statementId} className="space-y-2">
-                      <div className="flex flex-wrap items-center justify-between gap-2 text-caption">
-                        <Link className={linkClass} href={item.moduleHref}>
-                          {item.entityName}: {item.title}
-                        </Link>
-                        <StatusDot tone={riskTone}>{riskText}</StatusDot>
-                      </div>
-                      <div className="grid gap-2 sm:grid-cols-2">
-                        <div className="border-line rounded-control border p-2.5 text-small">
-                          <p className="text-fg-muted text-caption font-medium">
-                            What was agreed
-                          </p>
-                          <p className="text-fg mt-0.5">{item.agreedText}</p>
-                        </div>
-                        <div className="border-bad/40 rounded-control border p-2.5 text-small">
-                          <p className="text-fg-muted text-caption font-medium">
-                            What the code does
-                          </p>
-                          <p className="text-fg mt-0.5">
-                            {item.observedText ?? 'Differs from agreed text.'}
-                          </p>
-                        </div>
-                      </div>
-                      {item.issueIdentifier ? (
-                        <p className="text-caption">
-                          <Link
-                            className={linkClass}
-                            href={`/issues/${encodeURIComponent(item.issueIdentifier)}`}
-                          >
-                            {item.issueIdentifier}
+                    <Card key={item.statementId}>
+                      <CardContent className="space-y-2">
+                        <div className="text-caption flex flex-wrap items-center justify-between gap-2">
+                          <Link className={linkClass} href={item.moduleHref}>
+                            {item.entityName}: {item.title}
                           </Link>
-                        </p>
-                      ) : null}
-                    </ProjectsCard>
+                          <StatusDot tone={riskTone}>{riskText}</StatusDot>
+                        </div>
+                        <div className="grid gap-2 sm:grid-cols-2">
+                          <div className="border-line rounded-control text-small border p-2.5">
+                            <p className="text-fg-muted text-caption font-medium">
+                              What was agreed
+                            </p>
+                            <p className="text-fg mt-0.5">{item.agreedText}</p>
+                          </div>
+                          <div className="border-bad/40 rounded-control text-small border p-2.5">
+                            <p className="text-fg-muted text-caption font-medium">
+                              What the code does
+                            </p>
+                            <p className="text-fg mt-0.5">
+                              {item.observedText ?? 'Differs from agreed text.'}
+                            </p>
+                          </div>
+                        </div>
+                        {item.issueIdentifier ? (
+                          <p className="text-caption">
+                            <Link
+                              className={linkClass}
+                              href={`/issues/${encodeURIComponent(item.issueIdentifier)}`}
+                            >
+                              {item.issueIdentifier}
+                            </Link>
+                          </p>
+                        ) : null}
+                      </CardContent>
+                    </Card>
                   )
                 })}
               </div>
@@ -729,18 +742,21 @@ export function DailyReviewView({
           ) : null}
 
           {review.worthReading.length > 0 ? (
-            <section aria-labelledby="daily-review-worth-heading" className="space-y-2">
+            <section
+              aria-labelledby="daily-review-worth-heading"
+              className="space-y-2"
+            >
               <h2
                 id="daily-review-worth-heading"
                 className="text-fg text-base font-semibold"
               >
                 Worth reading
               </h2>
-              <ul className="divide-line border-line divide-y rounded-control border">
+              <ul className="divide-line border-line rounded-control divide-y border">
                 {review.worthReading.map((item) => (
                   <li
                     key={item.href}
-                    className="flex flex-wrap items-center justify-between gap-2 px-3 py-2.5 text-small"
+                    className="text-small flex flex-wrap items-center justify-between gap-2 px-3 py-2.5"
                   >
                     <Link className={linkClass} href={item.href}>
                       {item.title}

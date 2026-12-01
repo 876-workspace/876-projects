@@ -1,32 +1,15 @@
-// @vitest-environment jsdom
-import '@testing-library/jest-dom/vitest'
-import { cleanup, render, screen } from '@testing-library/react'
-import { afterEach, describe, expect, it } from 'vitest'
+import { fireEvent, render, screen } from '@testing-library/react'
+import { describe, expect, it } from 'vitest'
 
-import { CHART_TONES, TONES, chartTone, resolveTone } from './tone.js'
-import { IconTile } from './icon-tile.js'
-import { DeltaPill } from './delta-pill.js'
-import { StatusChip } from '../data/status-dot.js'
-import { Callout } from '../surfaces/callout.js'
-import { parseTableDensity } from '../data/table-density.js'
+import { Badge } from './badge'
+import { DeltaPill } from './delta-pill'
+import { FilterChip } from './filter-chip'
+import { IconTile } from './icon-tile'
+import { OrgAvatar } from './org-avatar'
+import { CHART_TONES, chartTone, resolveTone } from './tone'
 
-afterEach(cleanup)
-
-describe('tone helpers', () => {
-  it('defines the seven apps theme tones with no orange', () => {
-    expect(TONES).toEqual([
-      'blue',
-      'violet',
-      'pink',
-      'green',
-      'amber',
-      'teal',
-      'slate',
-    ])
-    expect(CHART_TONES).not.toContain('orange')
-  })
-
-  it('resolves semantic aliases onto tones', () => {
+describe('tones', () => {
+  it('resolves the semantic aliases to their tones', () => {
     expect(resolveTone('positive')).toBe('green')
     expect(resolveTone('negative')).toBe('pink')
     expect(resolveTone('warning')).toBe('amber')
@@ -35,99 +18,90 @@ describe('tone helpers', () => {
     expect(resolveTone('violet')).toBe('violet')
   })
 
-  it('cycles categorical chart tones deterministically', () => {
+  it('orders chart series blue, violet, teal, green, amber, pink, slate', () => {
+    expect(CHART_TONES).toEqual([
+      'blue',
+      'violet',
+      'teal',
+      'green',
+      'amber',
+      'pink',
+      'slate',
+    ])
     expect(chartTone(0)).toBe('blue')
-    expect(chartTone(1)).toBe('violet')
-    expect(chartTone(CHART_TONES.length)).toBe('blue')
+    expect(chartTone(7)).toBe('blue')
   })
 })
 
-describe('apps theme primitives', () => {
-  it('renders IconTile in soft and solid variants with tone attributes', () => {
-    const { rerender } = render(
-      <IconTile tone="blue" data-testid="tile">
-        <span>A</span>
-      </IconTile>
+describe('Badge', () => {
+  it('is a neutral pill unless given a tone and a form', () => {
+    render(
+      <>
+        <Badge>Draft</Badge>
+        <Badge tone="positive">Paid</Badge>
+        <Badge tone="amber" variant="dot">
+          Expiring
+        </Badge>
+      </>
     )
-    const tile = screen.getByTestId('tile')
-    expect(tile).toHaveAttribute('data-tone', 'blue')
-    expect(tile).toHaveAttribute('data-variant', 'soft')
-    expect(tile).toHaveClass('bg-(--tone-soft)', 'text-(--tone-fg)')
+    expect(screen.getByText('Draft')).toHaveAttribute('data-tone', 'neutral')
+    expect(screen.getByText('Draft')).toHaveAttribute('data-variant', 'pill')
+    expect(screen.getByText('Paid')).toHaveAttribute('data-tone', 'positive')
+    expect(screen.getByText('Expiring')).toHaveAttribute('data-variant', 'dot')
+    expect(screen.getByText('Expiring')).toHaveClass('ds-status')
+  })
+})
 
-    rerender(
-      <IconTile tone="violet" variant="solid" size="lg" data-testid="tile">
-        <span>B</span>
-      </IconTile>
+describe('IconTile', () => {
+  it('writes its tone and form', () => {
+    render(
+      <IconTile tone="violet" variant="solid" size="xl" aria-label="Orgs" />
     )
+    const tile = screen.getByLabelText('Orgs')
     expect(tile).toHaveAttribute('data-tone', 'violet')
     expect(tile).toHaveAttribute('data-variant', 'solid')
-    expect(tile).toHaveClass('bg-(--tone)', 'text-on-tone')
   })
+})
 
-  it('renders DeltaPill tinted by direction and custom tone', () => {
-    const { rerender } = render(<DeltaPill direction="up">+12%</DeltaPill>)
-    expect(screen.getByText('+12%')).toHaveAttribute('data-tone', 'positive')
-
-    rerender(<DeltaPill direction="down">-4%</DeltaPill>)
-    expect(screen.getByText('-4%')).toHaveAttribute('data-tone', 'negative')
-
-    rerender(
-      <DeltaPill direction="down" tone="good">
-        -4% cost
-      </DeltaPill>
-    )
-    expect(screen.getByText('-4% cost')).toHaveAttribute(
-      'data-tone',
-      'positive'
-    )
-  })
-
-  it('renders StatusChip with tinted pill/dot/outline variants and hideNormalOnPhone', () => {
-    const { rerender } = render(
-      <StatusChip tone="positive" hideNormalOnPhone>
+describe('FilterChip', () => {
+  it('shows a count and marks the active chip', () => {
+    render(
+      <FilterChip label="Status" count={12} active>
         Active
-      </StatusChip>
+      </FilterChip>
     )
-    const chip = screen.getByText('Active').closest('.projects-status-pill')
-    expect(chip).toHaveAttribute('data-tone', 'positive')
-    expect(chip).toHaveAttribute('data-variant', 'pill')
-    expect(chip).toHaveClass('projects-status-pill', 'max-sm:hidden')
-
-    rerender(
-      <StatusChip tone="warning" variant="dot" hideNormalOnPhone>
-        Paused
-      </StatusChip>
-    )
-    const warningChip = screen
-      .getByText('Paused')
-      .closest('.projects-status-pill')
-    expect(warningChip).toHaveAttribute('data-variant', 'dot')
-    expect(warningChip).not.toHaveClass('max-sm:hidden')
+    const chip = screen.getByRole('button')
+    expect(chip).toHaveTextContent('StatusActive12')
+    expect(chip).toHaveAttribute('aria-current', 'true')
   })
+})
 
-  it('renders Callout with amber default and semantic tones', () => {
+describe('DeltaPill', () => {
+  it('defaults the tone from the direction and honours an override', () => {
+    render(
+      <>
+        <DeltaPill direction="up">6.2%</DeltaPill>
+        <DeltaPill direction="down">1.2 pts</DeltaPill>
+        <DeltaPill direction="up" tone="bad">
+          Cost
+        </DeltaPill>
+      </>
+    )
+    expect(screen.getByText('6.2%')).toHaveAttribute('data-tone', 'positive')
+    expect(screen.getByText('1.2 pts')).toHaveAttribute('data-tone', 'negative')
+    expect(screen.getByText('Cost')).toHaveAttribute('data-tone', 'negative')
+  })
+})
+
+describe('OrgAvatar', () => {
+  it('falls back to the monogram when the logo fails, and retries a new src', () => {
     const { container, rerender } = render(
-      <Callout label="Heads up">Details here.</Callout>
+      <OrgAvatar name="Acme Corp" src="https://example.test/a.png" />
     )
-    const callout = container.querySelector('[data-slot="callout"]')
-    expect(callout).toHaveAttribute('data-tone', 'amber')
-    expect(callout).toHaveAttribute('data-variant', 'soft')
-    expect(screen.getByText('Heads up')).toBeInTheDocument()
-    expect(screen.getByText('Details here.')).toBeInTheDocument()
+    fireEvent.error(container.querySelector('img')!)
+    expect(screen.getByText('AC')).toBeInTheDocument()
 
-    rerender(
-      <Callout label="Warning" tone="negative" variant="white">
-        Something failed.
-      </Callout>
-    )
-    expect(callout).toHaveAttribute('data-tone', 'negative')
-    expect(callout).toHaveAttribute('data-variant', 'white')
-  })
-
-  it('parses table density values safely', () => {
-    expect(parseTableDensity('compact')).toBe('compact')
-    expect(parseTableDensity('comfortable')).toBe('comfortable')
-    expect(parseTableDensity('unknown')).toBe('comfortable')
-    expect(parseTableDensity(null)).toBe('comfortable')
+    rerender(<OrgAvatar name="Acme Corp" src="https://example.test/b.png" />)
+    expect(container.querySelector('img')).not.toBeNull()
   })
 })

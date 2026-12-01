@@ -18,8 +18,8 @@ import { Folder } from '@/components/ui/icons'
 import { ProjectsRecordSummary } from '@/features/projects/components/record-summary'
 import { ProjectsTableCard } from '@/design-system/data/projects-table-card'
 import { IconTile } from '@/design-system/primitives/icon-tile'
-import { ProjectsButton } from '@/design-system/primitives/projects-button'
-import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
+import { Callout } from '@/design-system/data/callout'
+import { buttonVariants } from '@/design-system/primitives/button'
 
 export const metadata = { title: 'Record' }
 
@@ -39,10 +39,13 @@ export default async function RecordDetailPage({ params }: Props) {
   if (loaded.status === 'error') {
     return (
       <div className="projects-page">
-        <ProjectsNotice
-          title="The record could not be loaded"
-          description={loaded.error.message}
-        />
+        <Callout
+          tone="negative"
+          role="alert"
+          label="The record could not be loaded"
+        >
+          {loaded.error.message}
+        </Callout>
       </div>
     )
   }
@@ -62,12 +65,13 @@ export default async function RecordDetailPage({ params }: Props) {
   if (record.error || !record.data) {
     return (
       <div className="projects-page">
-        <ProjectsNotice
-          title="The record could not be loaded"
-          description={
-            record.error?.message ?? 'The record could not be loaded.'
-          }
-        />
+        <Callout
+          tone="negative"
+          role="alert"
+          label="The record could not be loaded"
+        >
+          {record.error?.message ?? 'The record could not be loaded.'}
+        </Callout>
       </div>
     )
   }
@@ -93,12 +97,12 @@ export default async function RecordDetailPage({ params }: Props) {
         title={record.data.title}
         facts={[bundle.module.singularName]}
         actions={
-          <ProjectsButton
-            size="sm"
+          <Link
             href={`${base}/${encodeURIComponent(record.data.id)}/edit`}
+            className={buttonVariants({ size: 'sm' })}
           >
             Edit
-          </ProjectsButton>
+          </Link>
         }
       />
       <div className="flex max-w-3xl flex-col gap-8">
@@ -111,10 +115,13 @@ export default async function RecordDetailPage({ params }: Props) {
           }))}
         />
         {links.error ? (
-          <ProjectsNotice
-            title="Links could not be loaded"
-            description={links.error.message}
-          />
+          <Callout
+            tone="negative"
+            role="alert"
+            label="Links could not be loaded"
+          >
+            {links.error.message}
+          </Callout>
         ) : (
           <ProjectsTableCard
             title="Links"

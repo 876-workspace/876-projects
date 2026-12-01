@@ -2,20 +2,20 @@
 
 import { useEffect, useRef, useState } from 'react'
 import {
-  ProjectsDialog as Dialog,
-  ProjectsDialogContent as DialogContent,
-  ProjectsDialogTitle as DialogTitle,
-  ProjectsDialogDescription as DialogDescription,
-} from '@/design-system/overlays/projects-dialog'
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogTitle,
+} from '@/design-system/overlays/dialog'
 import {
   RichDocField,
   richDocFieldIsEmpty,
   type RichDocFieldValue,
 } from '@/features/richdoc/field'
 import { discussionsClient } from '@/lib/client/collaboration'
-import { ProjectsButton } from '@/design-system/primitives/projects-button'
 import { MentionInput } from './mention-input.js'
 import type { MentionMember } from '@/types/collaboration'
+import { Button } from '@/design-system/primitives/button'
 
 type Draft = {
   body: string
@@ -236,7 +236,7 @@ export function PostComposer({
           <div className="text-fg-muted flex items-center gap-2 text-sm">
             <span>@ Mention</span>
             {parent ? (
-              <ProjectsButton
+              <Button
                 type="button"
                 variant="ghost"
                 disabled={
@@ -250,7 +250,7 @@ export function PostComposer({
                 }}
               >
                 {rich ? 'Use Markdown' : 'Use rich editor'}
-              </ProjectsButton>
+              </Button>
             ) : null}
           </div>
           {error ? (
@@ -259,13 +259,13 @@ export function PostComposer({
             </p>
           ) : null}
           <div className="flex justify-end">
-            <ProjectsButton
+            <Button
               className="min-h-11"
               type="submit"
               disabled={pending || !canSubmit}
             >
               {pending ? 'Posting…' : parent ? 'Reply' : 'Post'}
-            </ProjectsButton>
+            </Button>
           </div>
         </form>
       </DialogContent>

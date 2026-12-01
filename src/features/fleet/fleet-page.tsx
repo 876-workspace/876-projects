@@ -1,21 +1,22 @@
 'use client'
 
-import type { ExecutionBoard, FleetStatus, Machine } from '@876/projects/contracts'
-import { ProjectsCard } from '@/design-system/primitives/projects-card'
-import { ProjectsEmptyState } from '@/design-system/surfaces/projects-empty-state'
-import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
+import type {
+  ExecutionBoard,
+  FleetStatus,
+  Machine,
+} from '@876/projects/contracts'
 import { useLiveSnapshot } from '@/features/agents/polling/use-live-snapshot'
 import type {
   LiveSnapshotRequest,
   LiveSnapshotResult,
 } from '@/types/agent-session-polling'
 import { AccountsStrip } from './accounts-strip'
+import { EMPTY_BOARD, FLEET_REFRESH_MS, fetchBoard } from './fleet-data'
 import {
-  EMPTY_BOARD,
-  FLEET_REFRESH_MS,
-  fetchBoard,
-} from './fleet-data'
-import { machineLoad, machineState, requestsOnMachine } from './fleet-view-model'
+  machineLoad,
+  machineState,
+  requestsOnMachine,
+} from './fleet-view-model'
 import { MachineAgents } from './machine-agents'
 import { MachineCard } from './machine-card'
 import { MachineCleanup } from './machine-cleanup'
@@ -23,6 +24,14 @@ import { MachineLocks } from './machine-locks'
 import { MachineQueue } from './machine-queue'
 import { MachineStats } from './machine-stats'
 import { MachineWorkers } from './machine-workers'
+import { Callout } from '@/design-system/data/callout'
+import { Card, CardContent } from '@/design-system/data/card'
+import {
+  Empty,
+  EmptyDescription,
+  EmptyHeader,
+  EmptyTitle,
+} from '@/design-system/data/empty'
 
 export { FLEET_REFRESH_MS }
 
@@ -90,25 +99,32 @@ export function FleetPage({
   return (
     <div className="@container space-y-6">
       {live.failed || live.authRequired ? (
-        <ProjectsNotice
-          title="The fleet could not be refreshed"
-          description={
-            live.authRequired
-              ? live.status === 403
-                ? 'Agents are not enabled for this workspace, or you do not have access.'
-                : 'Sign in again to view the fleet.'
-              : 'Showing the last available machines.'
-          }
-        />
+        <Callout
+          tone="negative"
+          role="alert"
+          label="The fleet could not be refreshed"
+        >
+          {live.authRequired
+            ? live.status === 403
+              ? 'Agents are not enabled for this workspace, or you do not have access.'
+              : 'Sign in again to view the fleet.'
+            : 'Showing the last available machines.'}
+        </Callout>
       ) : null}
       <AccountsStrip fleet={fleet} now={live.now} />
       {fleet.machines.length === 0 ? (
-        <ProjectsCard>
-          <ProjectsEmptyState
-            title="No machines enrolled."
-            description="Machines appear here once the 876 daemon runs on them."
-          />
-        </ProjectsCard>
+        <Card>
+          <CardContent>
+            <Empty>
+              <EmptyHeader>
+                <EmptyTitle>No machines enrolled.</EmptyTitle>
+                <EmptyDescription>
+                  Machines appear here once the 876 daemon runs on them.
+                </EmptyDescription>
+              </EmptyHeader>
+            </Empty>
+          </CardContent>
+        </Card>
       ) : (
         <ul
           aria-label="Machines"
@@ -117,24 +133,24 @@ export function FleetPage({
           {fleet.machines.map((machine) => {
             const requests = requestsOnMachine(board, machine.id)
             return (
-            <li key={machine.id} className="min-w-0">
-              <MachineCard
-                machine={machine}
-                state={machineState(machine, requests, live.now)}
-                load={machineLoad(machine, requests)}
-              >
-                <MachineWorkers machine={machine} requests={requests} />
-                <MachineAgents
+              <li key={machine.id} className="min-w-0">
+                <MachineCard
                   machine={machine}
-                  now={live.now}
-                  stoppable={stoppableOf(machine)}
-                />
-                <MachineQueue machine={machine} now={live.now} />
-                <MachineLocks machine={machine} now={live.now} />
-                <MachineCleanup machine={machine} now={live.now} />
-                <MachineStats machine={machine} />
-              </MachineCard>
-            </li>
+                  state={machineState(machine, requests, live.now)}
+                  load={machineLoad(machine, requests)}
+                >
+                  <MachineWorkers machine={machine} requests={requests} />
+                  <MachineAgents
+                    machine={machine}
+                    now={live.now}
+                    stoppable={stoppableOf(machine)}
+                  />
+                  <MachineQueue machine={machine} now={live.now} />
+                  <MachineLocks machine={machine} now={live.now} />
+                  <MachineCleanup machine={machine} now={live.now} />
+                  <MachineStats machine={machine} />
+                </MachineCard>
+              </li>
             )
           })}
         </ul>

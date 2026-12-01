@@ -5,7 +5,6 @@ import {
   reportLibraryHref,
   resolveReportLibraryQuery,
 } from '../lib/report-library-query.js'
-import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
 import {
   ProjectsTable,
   ProjectsTableEmpty,
@@ -13,6 +12,7 @@ import {
 import { ProjectsPagination } from '@/design-system/data/projects-pagination'
 import { ProjectsTableRow } from '@/design-system/data/projects-table-row'
 import { StatusChip } from '@/design-system/data/status-dot'
+import { Callout } from '@/design-system/data/callout'
 
 const linkClass =
   'focus-visible:outline-info rounded-sm underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2'
@@ -30,18 +30,16 @@ export async function ReportLibraryData({
   const query = resolveReportLibraryQuery(raw)
   if (!query.success)
     return (
-      <ProjectsNotice
-        title="Invalid report filters"
-        description="Check dates and selected values."
-      />
+      <Callout tone="negative" role="alert" label="Invalid report filters">
+        Check dates and selected values.
+      </Callout>
     )
   const result = await projects.delivery.reports.list(orgId, query.data)
   if (result.error)
     return (
-      <ProjectsNotice
-        title="Run reports unavailable"
-        description={result.error.message}
-      />
+      <Callout tone="negative" role="alert" label="Run reports unavailable">
+        {result.error.message}
+      </Callout>
     )
   const rows = result.data.data
   const uniqueKinds = new Set(rows.map((r) => r.kind))

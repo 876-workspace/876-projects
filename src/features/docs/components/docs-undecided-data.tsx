@@ -1,7 +1,7 @@
 import Link from 'next/link'
 import { projects } from '@/lib/clients/projects'
-import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
 import { DocsUndecidedView } from './docs-undecided'
+import { Callout } from '@/design-system/data/callout'
 
 export async function DocsUndecidedData({
   orgId,
@@ -16,7 +16,12 @@ export async function DocsUndecidedData({
     limit: 50,
     startingAfter,
   })
-  if (result.error) return <ProjectsNotice title={result.error.message} />
+  if (result.error)
+    return (
+      <Callout tone="negative" role="alert">
+        {result.error.message}
+      </Callout>
+    )
   return (
     <div className="space-y-4">
       <DocsUndecidedView data={result.data} projectId={projectId} />

@@ -5,11 +5,11 @@ import type { ClientAppError } from '@876/projects/shared/core/client/index'
 import { useState } from 'react'
 
 import { notificationsClient } from '@/lib/client'
-import { ProjectsButton } from '@/design-system/primitives/projects-button'
-import { ProjectsCard } from '@/design-system/primitives/projects-card'
-import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
 
 import { ProjectsNotificationList } from './notification-list.js'
+import { Callout } from '@/design-system/data/callout'
+import { Button } from '@/design-system/primitives/button'
+import { Card, CardContent } from '@/design-system/data/card'
 
 type Props = {
   initial: readonly ProjectNotification[]
@@ -55,10 +55,9 @@ export function NotificationsManager({ initial, hrefFor }: Props) {
   return (
     <div className="flex flex-col gap-4">
       {error ? (
-        <ProjectsNotice
-          title="Notification not updated"
-          description={error.message}
-        />
+        <Callout tone="negative" role="alert" label="Notification not updated">
+          {error.message}
+        </Callout>
       ) : null}
       <div className="flex flex-wrap items-center justify-between gap-2">
         <p role="status" className="text-fg-muted text-small">
@@ -67,7 +66,7 @@ export function NotificationsManager({ initial, hrefFor }: Props) {
             : `${unread.length} unread notification${unread.length === 1 ? '' : 's'}`}
         </p>
         {unread.length > 0 ? (
-          <ProjectsButton
+          <Button
             type="button"
             variant="secondary"
             size="sm"
@@ -75,15 +74,17 @@ export function NotificationsManager({ initial, hrefFor }: Props) {
             onClick={() => void markAllRead()}
           >
             Mark all as read
-          </ProjectsButton>
+          </Button>
         ) : null}
       </div>
-      <ProjectsCard>
-        <ProjectsNotificationList
-          notifications={notifications}
-          hrefFor={hrefFor}
-        />
-      </ProjectsCard>
+      <Card>
+        <CardContent>
+          <ProjectsNotificationList
+            notifications={notifications}
+            hrefFor={hrefFor}
+          />
+        </CardContent>
+      </Card>
       {unread.length > 0 ? (
         <section
           aria-label="Mark notifications read"
@@ -97,7 +98,7 @@ export function NotificationsManager({ initial, hrefFor }: Props) {
               <span className="text-fg-muted text-caption min-w-0 flex-1 truncate">
                 {notification.title}
               </span>
-              <ProjectsButton
+              <Button
                 type="button"
                 variant="secondary"
                 size="sm"
@@ -105,7 +106,7 @@ export function NotificationsManager({ initial, hrefFor }: Props) {
                 onClick={() => void markRead(notification.id)}
               >
                 Mark &ldquo;{notification.title}&rdquo; as read
-              </ProjectsButton>
+              </Button>
             </div>
           ))}
         </section>

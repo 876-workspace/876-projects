@@ -1,10 +1,9 @@
 import type { Metadata } from 'next'
 import { Suspense } from 'react'
 
-import { ProjectsSkeleton } from '@/design-system/surfaces/projects-skeleton'
-
 import { PortalInvoicesData } from '@/features/portal/components/portal-data'
 import { requirePortalAccess } from '@/lib/portal-access'
+import { Skeleton } from '@/design-system/data/skeleton'
 
 export const metadata: Metadata = { title: 'Client portal invoices' }
 
@@ -18,7 +17,7 @@ export default async function PortalInvoicesPage({ params }: Props) {
   return (
     <div className="flex flex-col gap-4">
       <h1 className="projects-page-title">Invoices</h1>
-      <Suspense fallback={<ProjectsSkeleton className="h-64" />}>
+      <Suspense fallback={<Skeleton className="h-64" />}>
         <PortalInvoicesData access={access} projectId={decoded} />
       </Suspense>
     </div>

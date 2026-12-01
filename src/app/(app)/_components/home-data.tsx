@@ -1,9 +1,8 @@
-import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
-
 import { requireProjectsContext } from '@/lib/auth/require-projects-context'
 import { projects } from '@/lib/clients/projects'
 import { HomeDashboard } from '@/features/home/home-dashboard'
-import { ProjectsCard } from '@/design-system/primitives/projects-card'
+import { Callout } from '@/design-system/data/callout'
+import { Card, CardContent } from '@/design-system/data/card'
 
 const EMPTY_SUMMARY = {
   mine: 0,
@@ -34,10 +33,13 @@ export async function HomeData({
   return (
     <div className="flex min-w-0 flex-col gap-4">
       {result.error ? (
-        <ProjectsNotice
-          title="Home dashboard could not be loaded"
-          description={result.error.message}
-        />
+        <Callout
+          tone="negative"
+          role="alert"
+          label="Home dashboard could not be loaded"
+        >
+          {result.error.message}
+        </Callout>
       ) : null}
       <HomeDashboard
         canViewDelivery={canViewDelivery && agentsEnabled}
@@ -62,17 +64,19 @@ function SkeletonCard({
 }) {
   return (
     <div className={className}>
-      <ProjectsCard>
-        <div className="bg-fg/[0.06] h-4 w-32 animate-pulse rounded" />
-        <div className="divide-line mt-3 divide-y">
-          {Array.from({ length: rows }, (_, index) => (
-            <div key={index} className="space-y-2 py-3">
-              <div className="bg-fg/[0.06] h-3 w-2/3 animate-pulse rounded" />
-              <div className="bg-fg/[0.06] h-3 w-1/3 animate-pulse rounded" />
-            </div>
-          ))}
-        </div>
-      </ProjectsCard>
+      <Card>
+        <CardContent>
+          <div className="bg-fg/[0.06] h-4 w-32 animate-pulse rounded" />
+          <div className="divide-line mt-3 divide-y">
+            {Array.from({ length: rows }, (_, index) => (
+              <div key={index} className="space-y-2 py-3">
+                <div className="bg-fg/[0.06] h-3 w-2/3 animate-pulse rounded" />
+                <div className="bg-fg/[0.06] h-3 w-1/3 animate-pulse rounded" />
+              </div>
+            ))}
+          </div>
+        </CardContent>
+      </Card>
     </div>
   )
 }
@@ -84,7 +88,7 @@ export function HomeSkeleton() {
       aria-hidden="true"
     >
       <div className="lg:col-span-12">
-        <ProjectsCard padding={false}>
+        <Card className="gap-0 py-0">
           <div className="grid grid-cols-2 gap-2 p-[18px] sm:grid-cols-4">
             {['one', 'two', 'three', 'four'].map((key) => (
               <div key={key} className="flex flex-col items-center gap-2 py-1">
@@ -93,7 +97,7 @@ export function HomeSkeleton() {
               </div>
             ))}
           </div>
-        </ProjectsCard>
+        </Card>
       </div>
       <SkeletonCard rows={3} className="lg:col-span-7" />
       <SkeletonCard rows={3} className="lg:col-span-5" />

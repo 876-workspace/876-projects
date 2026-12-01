@@ -1,10 +1,10 @@
 import { Suspense } from 'react'
-import { ProjectsSkeleton } from '@/design-system/surfaces/projects-skeleton'
 import type { Metadata } from 'next'
 
 import { NewIssueData } from '@/features/projects/components/new-issue-data'
 import { requireAppAccess } from '@/lib/auth/require-projects-context'
 import { ProjectsPageHeader } from '@/design-system/layout/projects-page-header'
+import { Skeleton } from '@/design-system/data/skeleton'
 
 export const metadata: Metadata = { title: 'New issue' }
 
@@ -28,7 +28,7 @@ export default async function NewIssuePage({
         description="Describe the work, then assign it to someone."
       />
       <div className="mt-5 max-w-3xl">
-        <Suspense fallback={<ProjectsSkeleton className="h-96 w-full" />}>
+        <Suspense fallback={<Skeleton className="h-96 w-full" />}>
           <NewIssueData
             parentRef={parentRef}
             projectId={

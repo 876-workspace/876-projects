@@ -12,11 +12,11 @@ import { SparklesIcon } from '@/components/ui/icons'
 import { ProjectsTableCard } from '@/design-system/data/projects-table-card'
 import { StatusChip } from '@/design-system/data/status-dot'
 import { IconTile } from '@/design-system/primitives/icon-tile'
-import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
 
 import { AutomationRuleForm } from '../_components/automation-rule-form.js'
 import { ProjectsAutomationRunTable } from './_components/automation-run-table.js'
 import { AutomationTestPanel } from './_components/automation-test-panel.js'
+import { Callout } from '@/design-system/data/callout'
 
 export const metadata = { title: 'Edit automation rule' }
 
@@ -45,10 +45,13 @@ export default async function EditAutomationRulePage({ params }: Props) {
             Automation rules
           </Link>
         </p>
-        <ProjectsNotice
-          title="The rule could not be loaded"
-          description={rule.error?.message ?? 'The rule could not be loaded.'}
-        />
+        <Callout
+          tone="negative"
+          role="alert"
+          label="The rule could not be loaded"
+        >
+          {rule.error?.message ?? 'The rule could not be loaded.'}
+        </Callout>
       </div>
     )
 
@@ -83,10 +86,13 @@ export default async function EditAutomationRulePage({ params }: Props) {
         />
         <AutomationTestPanel ruleId={rule.data.id} />
         {runs.error ? (
-          <ProjectsNotice
-            title="Runs could not be loaded"
-            description={runs.error.message}
-          />
+          <Callout
+            tone="negative"
+            role="alert"
+            label="Runs could not be loaded"
+          >
+            {runs.error.message}
+          </Callout>
         ) : (
           <ProjectsTableCard
             title="Runs"

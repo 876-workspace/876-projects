@@ -1,8 +1,8 @@
 import { projects } from '@/lib/clients/projects'
 import { ProjectsTableCard } from '@/design-system/data/projects-table-card'
-import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
 
 import { ProjectsTemplateList } from './template-list.js'
+import { Callout } from '@/design-system/data/callout'
 
 export async function TemplatesData({ orgId }: { orgId: string }) {
   const result = await projects.projectTemplates.list(orgId)
@@ -10,10 +10,13 @@ export async function TemplatesData({ orgId }: { orgId: string }) {
   return (
     <div className="flex flex-col gap-4">
       {result.error ? (
-        <ProjectsNotice
-          title="Templates could not be loaded"
-          description={result.error.message}
-        />
+        <Callout
+          tone="negative"
+          role="alert"
+          label="Templates could not be loaded"
+        >
+          {result.error.message}
+        </Callout>
       ) : null}
       <ProjectsTableCard
         ariaLabel="Templates"

@@ -5,8 +5,8 @@ import {
 } from '@/lib/auth/require-projects-context'
 import { projects } from '@/lib/clients/projects'
 import { ProjectsPageHeader } from '@/design-system/layout/projects-page-header'
-import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
 import { PreferenceForm } from '@/features/preferences/preference-form'
+import { Callout } from '@/design-system/data/callout'
 
 export const metadata = { title: 'Your agent settings' }
 
@@ -29,10 +29,13 @@ export default async function PersonalAgentsSettingsPage({
         description="Personal choices within what your organization allows."
       />
       {error ? (
-        <ProjectsNotice
-          title="Preference could not be saved"
-          description={error}
-        />
+        <Callout
+          tone="negative"
+          role="alert"
+          label="Preference could not be saved"
+        >
+          {error}
+        </Callout>
       ) : null}
       <Suspense fallback={null}>
         <PersonalAgentsSettingsData orgId={orgId} userId={userId} />
@@ -55,19 +58,25 @@ async function PersonalAgentsSettingsData({
 
   if (defsResult.error) {
     return (
-      <ProjectsNotice
-        title="Settings could not be loaded"
-        description={defsResult.error.message}
-      />
+      <Callout
+        tone="negative"
+        role="alert"
+        label="Settings could not be loaded"
+      >
+        {defsResult.error.message}
+      </Callout>
     )
   }
 
   if (valsResult.error) {
     return (
-      <ProjectsNotice
-        title="Settings could not be loaded"
-        description={valsResult.error.message}
-      />
+      <Callout
+        tone="negative"
+        role="alert"
+        label="Settings could not be loaded"
+      >
+        {valsResult.error.message}
+      </Callout>
     )
   }
 

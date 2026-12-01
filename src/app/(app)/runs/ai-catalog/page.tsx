@@ -8,11 +8,6 @@ import {
 } from '@/lib/auth/require-projects-context'
 import { QuerySearchBar } from '@/components/patterns/query-search-bar'
 import { ProjectsPageHeader } from '@/design-system/layout/projects-page-header'
-import { ProjectsButton } from '@/design-system/primitives/projects-button'
-import { ProjectsCard } from '@/design-system/primitives/projects-card'
-import { ProjectsInput } from '@/design-system/primitives/projects-input'
-import { ProjectsNativeSelect } from '@/design-system/primitives/projects-native-select'
-import { ProjectsSkeleton } from '@/design-system/surfaces/projects-skeleton'
 import {
   CatalogHarnessesData,
   CatalogModelsData,
@@ -21,6 +16,11 @@ import {
   CatalogRoutesData,
   CatalogReviewData,
 } from './_components/catalog-lists.js'
+import { Input } from '@/design-system/forms/input'
+import { NativeSelect } from '@/design-system/forms/native-select'
+import { Button } from '@/design-system/primitives/button'
+import { Card, CardContent } from '@/design-system/data/card'
+import { Skeleton } from '@/design-system/data/skeleton'
 
 export const metadata: Metadata = { title: 'AI Runtime Catalogue' }
 
@@ -105,7 +105,7 @@ export default async function AiCatalogPage({
             <span className="text-fg-muted text-caption font-medium">
               Search
             </span>
-            <ProjectsInput
+            <Input
               name="q"
               type="search"
               defaultValue={params.q}
@@ -118,7 +118,7 @@ export default async function AiCatalogPage({
                 <span className="text-fg-muted text-caption font-medium">
                   Provider
                 </span>
-                <ProjectsInput
+                <Input
                   name="provider"
                   defaultValue={params.provider}
                   placeholder="Any"
@@ -129,7 +129,7 @@ export default async function AiCatalogPage({
                 <span className="text-fg-muted text-caption font-medium">
                   Developer
                 </span>
-                <ProjectsInput
+                <Input
                   name="organization"
                   defaultValue={params.organization}
                   placeholder="Any"
@@ -140,7 +140,7 @@ export default async function AiCatalogPage({
                 <span className="text-fg-muted text-caption font-medium">
                   Family
                 </span>
-                <ProjectsInput
+                <Input
                   name="family"
                   defaultValue={params.family}
                   placeholder="Any"
@@ -151,7 +151,7 @@ export default async function AiCatalogPage({
                 <span className="text-fg-muted text-caption font-medium">
                   Lifecycle
                 </span>
-                <ProjectsInput
+                <Input
                   name="lifecycle"
                   defaultValue={params.lifecycle}
                   placeholder="Any"
@@ -162,14 +162,14 @@ export default async function AiCatalogPage({
                 <span className="text-fg-muted text-caption font-medium">
                   Reasoning
                 </span>
-                <ProjectsNativeSelect
+                <NativeSelect
                   name="reasoning"
                   defaultValue={params.reasoning ?? ''}
                 >
                   <option value="">Any</option>
                   <option value="true">Supported</option>
                   <option value="false">Not reported as supported</option>
-                </ProjectsNativeSelect>
+                </NativeSelect>
               </label>
             </>
           ) : (
@@ -178,7 +178,7 @@ export default async function AiCatalogPage({
                 <span className="text-fg-muted text-caption font-medium">
                   Organization
                 </span>
-                <ProjectsInput
+                <Input
                   name="organization"
                   defaultValue={params.organization}
                   placeholder="Any"
@@ -189,7 +189,7 @@ export default async function AiCatalogPage({
                 <span className="text-fg-muted text-caption font-medium">
                   Kind
                 </span>
-                <ProjectsInput
+                <Input
                   name="kind"
                   defaultValue={params.kind}
                   placeholder="Any"
@@ -200,7 +200,7 @@ export default async function AiCatalogPage({
                 <span className="text-fg-muted text-caption font-medium">
                   Status
                 </span>
-                <ProjectsInput
+                <Input
                   name="status"
                   defaultValue={params.status}
                   placeholder="Any"
@@ -211,7 +211,7 @@ export default async function AiCatalogPage({
                 <span className="text-fg-muted text-caption font-medium">
                   Capability
                 </span>
-                <ProjectsInput
+                <Input
                   name="capability"
                   defaultValue={params.capability}
                   placeholder="Any"
@@ -220,9 +220,9 @@ export default async function AiCatalogPage({
               </label>
             </>
           )}
-          <ProjectsButton type="submit" variant="secondary">
+          <Button type="submit" variant="secondary">
             Apply filters
-          </ProjectsButton>
+          </Button>
         </form>
       ) : (
         <QuerySearchBar
@@ -232,27 +232,37 @@ export default async function AiCatalogPage({
           className="sm:max-w-xs"
         />
       )}
-      <ProjectsCard>
-        <Suspense fallback={<ProjectsSkeleton className="h-24" />}>
-          {tab === 'models' ? (
-            <CatalogModelsData orgId={orgId} query={query} search={search} />
-          ) : tab === 'harnesses' ? (
-            <CatalogHarnessesData orgId={orgId} query={query} search={search} />
-          ) : tab === 'providers' ? (
-            <CatalogProvidersData orgId={orgId} query={query} search={search} />
-          ) : tab === 'routes' ? (
-            <CatalogRoutesData orgId={orgId} query={query} search={search} />
-          ) : tab === 'review' ? (
-            <CatalogReviewData orgId={orgId} query={query} search={search} />
-          ) : (
-            <CatalogOrganizationsData
-              orgId={orgId}
-              query={query}
-              search={search}
-            />
-          )}
-        </Suspense>
-      </ProjectsCard>
+      <Card>
+        <CardContent>
+          <Suspense fallback={<Skeleton className="h-24" />}>
+            {tab === 'models' ? (
+              <CatalogModelsData orgId={orgId} query={query} search={search} />
+            ) : tab === 'harnesses' ? (
+              <CatalogHarnessesData
+                orgId={orgId}
+                query={query}
+                search={search}
+              />
+            ) : tab === 'providers' ? (
+              <CatalogProvidersData
+                orgId={orgId}
+                query={query}
+                search={search}
+              />
+            ) : tab === 'routes' ? (
+              <CatalogRoutesData orgId={orgId} query={query} search={search} />
+            ) : tab === 'review' ? (
+              <CatalogReviewData orgId={orgId} query={query} search={search} />
+            ) : (
+              <CatalogOrganizationsData
+                orgId={orgId}
+                query={query}
+                search={search}
+              />
+            )}
+          </Suspense>
+        </CardContent>
+      </Card>
     </div>
   )
 }

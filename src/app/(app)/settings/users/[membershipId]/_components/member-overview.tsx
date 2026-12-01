@@ -8,12 +8,16 @@ import {
 } from '../../_lib/member-utils.js'
 import type { OrgMember } from '@/types/users'
 import { FactRail, FactRow } from '@/design-system/layout/detail-fact-rail'
-import { ProjectsCard } from '@/design-system/primitives/projects-card'
-import { ProjectsSectionHeading } from '@/design-system/primitives/projects-section-heading'
-import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
 import type { SerializedTeam } from '@876/projects/teams'
 import { PersonTeamMemberships } from '@/features/projects/components/person-team-memberships'
 import { MemberRoleActions } from '../../_components/member-role-actions.js'
+import {
+  Card,
+  CardContent,
+  CardHeader,
+  CardTitle,
+} from '@/design-system/data/card'
+import { Callout } from '@/design-system/data/callout'
 
 type PersonTeam = {
   id: string
@@ -41,10 +45,14 @@ function Section({
   children: React.ReactNode
 }) {
   return (
-    <ProjectsCard>
-      <ProjectsSectionHeading title={title} />
-      {children}
-    </ProjectsCard>
+    <Card>
+      <CardHeader>
+        <CardTitle role="heading" aria-level={2}>
+          {title}
+        </CardTitle>
+      </CardHeader>
+      <CardContent>{children}</CardContent>
+    </Card>
   )
 }
 
@@ -111,10 +119,13 @@ export function MemberOverview({
         </FactRail>
       </Section>
       {employeeError ? (
-        <ProjectsNotice
-          title="Employment details could not be loaded"
-          description={employeeError.message}
-        />
+        <Callout
+          tone="negative"
+          role="alert"
+          label="Employment details could not be loaded"
+        >
+          {employeeError.message}
+        </Callout>
       ) : profile ? (
         <Section title="Employment">
           <FactRail>
@@ -160,10 +171,13 @@ export function MemberOverview({
       {showTeams ? (
         <Section title="Projects access">
           {teamManagementError ? (
-            <ProjectsNotice
-              title="Team membership could not be loaded"
-              description={teamManagementError.message}
-            />
+            <Callout
+              tone="negative"
+              role="alert"
+              label="Team membership could not be loaded"
+            >
+              {teamManagementError.message}
+            </Callout>
           ) : (
             <PersonTeamMemberships
               membershipId={membershipId}
@@ -176,10 +190,13 @@ export function MemberOverview({
       ) : null}
       <Section title="App access">
         {accessError ? (
-          <ProjectsNotice
-            title="App access could not be loaded"
-            description={accessError.message}
-          />
+          <Callout
+            tone="negative"
+            role="alert"
+            label="App access could not be loaded"
+          >
+            {accessError.message}
+          </Callout>
         ) : (
           <AppAccessSummary entries={accessEntries} />
         )}

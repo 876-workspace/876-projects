@@ -15,22 +15,6 @@ import { ProjectsTableCard } from '@/design-system/data/projects-table-card'
 import { StatusChip } from '@/design-system/data/status-dot'
 import { useTableDensity } from '@/design-system/data/table-density'
 import { TableDensityToggle } from '@/design-system/data/table-density-toggle'
-import {
-  ProjectsDialog,
-  ProjectsDialogClose,
-  ProjectsDialogContent,
-  ProjectsDialogDescription,
-  ProjectsDialogFooter,
-  ProjectsDialogHeader,
-  ProjectsDialogTitle,
-  ProjectsDialogTrigger,
-} from '@/design-system/overlays/projects-dialog'
-import { ProjectsButton } from '@/design-system/primitives/projects-button'
-import { ProjectsFieldLabel } from '@/design-system/primitives/projects-field-label'
-import { ProjectsInput } from '@/design-system/primitives/projects-input'
-import { ProjectsNativeSelect } from '@/design-system/primitives/projects-native-select'
-import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
-import { ProjectsEmptyState } from '@/design-system/surfaces/projects-empty-state'
 import { ReleaseCompareDrawer } from './release-compare-drawer.js'
 import {
   READINESS_CHECK_LABELS,
@@ -48,6 +32,27 @@ import {
   type ReleaseCompareData,
   type ReleaseReadiness,
 } from './release-helpers.js'
+import { Callout } from '@/design-system/data/callout'
+import { NativeSelect } from '@/design-system/forms/native-select'
+import { Button } from '@/design-system/primitives/button'
+import {
+  Dialog,
+  DialogClose,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from '@/design-system/overlays/dialog'
+import { Label } from '@/design-system/forms/label'
+import { Input } from '@/design-system/forms/input'
+import {
+  Empty,
+  EmptyDescription,
+  EmptyHeader,
+  EmptyTitle,
+} from '@/design-system/data/empty'
 
 export interface ReleasesViewProps {
   projectId: string
@@ -91,7 +96,9 @@ export function ReleasesView({
   const [prepareVersion, setPrepareVersion] = useState(
     unitStatus?.proposedVersion ?? ''
   )
-  const [preparePre, setPreparePre] = useState<'none' | 'alpha' | 'beta'>('none')
+  const [preparePre, setPreparePre] = useState<'none' | 'alpha' | 'beta'>(
+    'none'
+  )
   const [preparing, setPreparing] = useState(false)
   const [prepareError, setPrepareError] = useState<string | null>(null)
 
@@ -102,7 +109,9 @@ export function ReleasesView({
   const [compareOpen, setCompareOpen] = useState(false)
   const [compareLoading, setCompareLoading] = useState(false)
   const [compareError, setCompareError] = useState<string | null>(null)
-  const [compareData, setCompareData] = useState<ReleaseCompareData | null>(null)
+  const [compareData, setCompareData] = useState<ReleaseCompareData | null>(
+    null
+  )
   const [density, setDensity] = useTableDensity('project-releases')
 
   const unitById = useMemo(
@@ -112,11 +121,12 @@ export function ReleasesView({
 
   function resolveUnitLabel(unit: ReleaseUnit): string {
     return (
-      unitNamesBySoftwareEntityId[unit.softwareEntityId] ?? unitDisplayName(unit)
+      unitNamesBySoftwareEntityId[unit.softwareEntityId] ??
+      unitDisplayName(unit)
     )
   }
 
-  const activeUnit = activeUnitId ? unitById.get(activeUnitId) ?? null : null
+  const activeUnit = activeUnitId ? (unitById.get(activeUnitId) ?? null) : null
   const activeUnitLabel = activeUnit ? resolveUnitLabel(activeUnit) : 'unit'
 
   const filteredReleases = useMemo(() => {
@@ -270,10 +280,16 @@ export function ReleasesView({
   return (
     <div className="space-y-5">
       {freeze ? (
-        <ProjectsNotice tone="warning" title={formatFreezeBanner(freeze)} />
+        <Callout tone="warning" role="status">
+          {formatFreezeBanner(freeze)}
+        </Callout>
       ) : null}
 
-      {loadError ? <ProjectsNotice tone="error" title={loadError} /> : null}
+      {loadError ? (
+        <Callout tone="negative" role="alert">
+          {loadError}
+        </Callout>
+      ) : null}
 
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap items-center gap-3">
@@ -285,7 +301,7 @@ export function ReleasesView({
               >
                 Unit
               </label>
-              <ProjectsNativeSelect
+              <NativeSelect
                 id="release-unit-switcher"
                 value={activeUnitId ?? ''}
                 onChange={(event) => handleSelectUnit(event.target.value)}
@@ -296,7 +312,7 @@ export function ReleasesView({
                     {resolveUnitLabel(unit)}
                   </option>
                 ))}
-              </ProjectsNativeSelect>
+              </NativeSelect>
             </div>
           ) : activeUnit ? (
             <span className="text-fg-muted text-small">{activeUnitLabel}</span>
@@ -314,18 +330,18 @@ export function ReleasesView({
 
         <div className="flex flex-wrap items-center gap-2">
           {selectedForCompare.length === 2 ? (
-            <ProjectsButton
+            <Button
               type="button"
               variant="outline"
               size="sm"
               onClick={openCompareDrawer}
             >
               Compare selected
-            </ProjectsButton>
+            </Button>
           ) : null}
 
           {canManageReleases && activeUnit ? (
-            <ProjectsDialog
+            <Dialog
               open={prepareOpen}
               onOpenChange={(open) => {
                 setPrepareOpen(open)
@@ -335,43 +351,41 @@ export function ReleasesView({
                 }
               }}
             >
-              <ProjectsDialogTrigger
-                render={<ProjectsButton size="sm" />}
-              >
+              <DialogTrigger render={<Button size="sm" />}>
                 Prepare release
-              </ProjectsDialogTrigger>
-              <ProjectsDialogContent>
+              </DialogTrigger>
+              <DialogContent>
                 <form onSubmit={handlePrepare} className="space-y-4">
-                  <ProjectsDialogHeader>
-                    <ProjectsDialogTitle>
+                  <DialogHeader>
+                    <DialogTitle>
                       {`Prepare ${activeUnitLabel} ${proposedVersion}`}
-                    </ProjectsDialogTitle>
-                    <ProjectsDialogDescription>
+                    </DialogTitle>
+                    <DialogDescription>
                       {`${pendingEntries.length} changes since ${latestReleasedVersion}`}
-                    </ProjectsDialogDescription>
-                  </ProjectsDialogHeader>
+                    </DialogDescription>
+                  </DialogHeader>
 
                   {prepareError ? (
-                    <ProjectsNotice tone="error" title={prepareError} />
+                    <Callout tone="negative" role="alert">
+                      {prepareError}
+                    </Callout>
                   ) : null}
 
                   <div className="space-y-2">
-                    <ProjectsFieldLabel htmlFor="prepare-release-version">
-                      Version
-                    </ProjectsFieldLabel>
-                    <ProjectsInput
+                    <Label htmlFor="prepare-release-version">Version</Label>
+                    <Input
                       id="prepare-release-version"
                       value={prepareVersion}
-                      onChange={(event) => setPrepareVersion(event.target.value)}
+                      onChange={(event) =>
+                        setPrepareVersion(event.target.value)
+                      }
                       placeholder="0.1.0"
                     />
                   </div>
 
                   <div className="space-y-2">
-                    <ProjectsFieldLabel htmlFor="prepare-release-channel">
-                      Channel
-                    </ProjectsFieldLabel>
-                    <ProjectsNativeSelect
+                    <Label htmlFor="prepare-release-channel">Channel</Label>
+                    <NativeSelect
                       id="prepare-release-channel"
                       value={preparePre}
                       onChange={(event) =>
@@ -383,24 +397,22 @@ export function ReleasesView({
                       <option value="none">stable</option>
                       <option value="alpha">alpha</option>
                       <option value="beta">beta</option>
-                    </ProjectsNativeSelect>
+                    </NativeSelect>
                   </div>
 
-                  <ProjectsDialogFooter>
-                    <ProjectsDialogClose
-                      render={
-                        <ProjectsButton type="button" variant="secondary" />
-                      }
+                  <DialogFooter>
+                    <DialogClose
+                      render={<Button type="button" variant="secondary" />}
                     >
                       Cancel
-                    </ProjectsDialogClose>
-                    <ProjectsButton type="submit" disabled={preparing}>
+                    </DialogClose>
+                    <Button type="submit" disabled={preparing}>
                       {preparing ? 'Preparing…' : 'Prepare release'}
-                    </ProjectsButton>
-                  </ProjectsDialogFooter>
+                    </Button>
+                  </DialogFooter>
                 </form>
-              </ProjectsDialogContent>
-            </ProjectsDialog>
+              </DialogContent>
+            </Dialog>
           ) : null}
         </div>
       </div>
@@ -450,16 +462,20 @@ export function ReleasesView({
             }
           >
             {filteredReleases.length === 0 ? (
-              <ProjectsEmptyState
-                title="Nothing released yet"
-                description={
-                  <>
-                    Nothing released yet. Releases appear here when a unit is
-                    prepared with <code>eight76 release prepare</code> or from
-                    this page.
-                  </>
-                }
-              />
+              <Empty>
+                <EmptyHeader>
+                  <EmptyTitle>Nothing released yet</EmptyTitle>
+                  <EmptyDescription>
+                    {
+                      <>
+                        Nothing released yet. Releases appear here when a unit
+                        is prepared with <code>eight76 release prepare</code> or
+                        from this page.
+                      </>
+                    }
+                  </EmptyDescription>
+                </EmptyHeader>
+              </Empty>
             ) : (
               <ProjectsTable
                 density={density}

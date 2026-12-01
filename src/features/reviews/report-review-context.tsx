@@ -1,8 +1,8 @@
 import type { ReactNode } from 'react'
 import Link from 'next/link'
-import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
 import { projects } from '@/lib/clients/projects'
 import { FindingContextProvider } from './finding-context'
+import { Callout } from '@/design-system/data/callout'
 
 /**
  * Wraps a report body so `[[finding:F01]]` resolves inside its Execution, and
@@ -78,10 +78,9 @@ export async function ReportReviewContext({
           {data.model.reasoningEffort ?? 'Not recorded'}
         </p>
         {task?.error ? (
-          <ProjectsNotice
-            title="Correction unavailable"
-            description={task.error.message}
-          />
+          <Callout tone="negative" role="alert" label="Correction unavailable">
+            {task.error.message}
+          </Callout>
         ) : null}
       </section>
       {context}

@@ -20,12 +20,12 @@ import {
 } from '@/lib/auth/require-projects-context'
 import { projects } from '@/lib/clients/projects'
 import { ProjectsPageHeader } from '@/design-system/layout/projects-page-header'
-import { ProjectsButton } from '@/design-system/primitives/projects-button'
-import { ProjectsFilterSelect } from '@/design-system/primitives/projects-filter-select'
 import { ProjectsTableSkeleton } from '@/design-system/data/projects-table'
 import { ProjectsTableCard } from '@/design-system/data/projects-table-card'
-import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
 import type { IssueSearchParams } from '@/types/issues'
+import { FilterSelect } from '@/components/patterns/filter-select'
+import { buttonVariants } from '@/design-system/primitives/button'
+import { Callout } from '@/design-system/data/callout'
 
 export const metadata: Metadata = { title: 'Issues' }
 
@@ -90,7 +90,7 @@ export default async function IssuesPage({ searchParams }: Props) {
         description={description}
         actions={
           <>
-            <ProjectsFilterSelect
+            <FilterSelect
               options={statusOptions.map((option) => ({
                 value: option.value,
                 label:
@@ -105,10 +105,10 @@ export default async function IssuesPage({ searchParams }: Props) {
               defaultValue="all"
             />
             {canAccess(access, 'issues.create') ? (
-              <ProjectsButton href="/issues/new">
+              <Link href={'/issues/new'} className={buttonVariants()}>
                 <Plus aria-hidden="true" />
                 New issue
-              </ProjectsButton>
+              </Link>
             ) : null}
           </>
         }
@@ -160,10 +160,13 @@ export default async function IssuesPage({ searchParams }: Props) {
         >
           {chromeError ? (
             <div className="mb-3">
-              <ProjectsNotice
-                title="Some issue data could not be loaded"
-                description={chromeError.message}
-              />
+              <Callout
+                tone="negative"
+                role="alert"
+                label="Some issue data could not be loaded"
+              >
+                {chromeError.message}
+              </Callout>
             </div>
           ) : null}
           <Suspense fallback={<ProjectsTableSkeleton rows={6} columns={6} />}>

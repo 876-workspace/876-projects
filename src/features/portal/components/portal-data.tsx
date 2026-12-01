@@ -5,19 +5,22 @@ import { stripMentionTokens } from '@/features/collaboration/mentions'
 import { loadMemberLabels } from '@/features/projects/member-labels'
 import Link from 'next/link'
 
-import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
-
 import { getPortalClient } from '@/lib/clients/portal'
 
 import { PortalReplyForm } from './portal-reply-form.js'
 import type { PortalAccess } from '@/types/access'
+import { Callout } from '@/design-system/data/callout'
 
 function portalBase(projectId: string): string {
   return `/portal/${encodeURIComponent(projectId)}`
 }
 
 function fail(title: string, message: string) {
-  return <ProjectsNotice title={title} description={message} />
+  return (
+    <Callout tone="negative" role="alert" label={title}>
+      {message}
+    </Callout>
+  )
 }
 
 export async function PortalOverviewData({
@@ -128,10 +131,7 @@ export async function PortalGoalsData({
     limit: 100,
   })
   if (result.error || !result.data)
-    return fail(
-      'Goals could not be loaded',
-      'The portal data was unavailable.'
-    )
+    return fail('Goals could not be loaded', 'The portal data was unavailable.')
   if (result.data.data.length === 0)
     return (
       <p className="text-fg-muted text-small py-12 text-center">
@@ -152,9 +152,7 @@ export async function PortalGoalsData({
             {goal.name}
           </Link>
           {goal.description ? (
-            <p className="text-fg-muted text-small mt-1">
-              {goal.description}
-            </p>
+            <p className="text-fg-muted text-small mt-1">{goal.description}</p>
           ) : null}
           <p className="text-fg-muted text-caption mt-1">{goal.status}</p>
         </li>
@@ -178,10 +176,7 @@ export async function PortalGoalDetailData({
     portal.listGoalComments(access.orgId, projectId, goalId),
   ])
   if (goal.error || !goal.data)
-    return fail(
-      'Goal could not be loaded',
-      'The portal data was unavailable.'
-    )
+    return fail('Goal could not be loaded', 'The portal data was unavailable.')
   return (
     <div className="flex flex-col gap-6">
       <div>
@@ -191,9 +186,7 @@ export async function PortalGoalDetailData({
             {goal.data.description}
           </p>
         ) : null}
-        <p className="text-fg-muted text-caption mt-1">
-          {goal.data.status}
-        </p>
+        <p className="text-fg-muted text-caption mt-1">{goal.data.status}</p>
       </div>
       <section aria-label="Goal comments" className="flex flex-col gap-2">
         <h2 className="text-fg text-small font-medium">Comments</h2>

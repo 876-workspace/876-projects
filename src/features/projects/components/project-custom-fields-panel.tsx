@@ -2,12 +2,8 @@ import type {
   ProjectCustomField,
   ProjectCustomFieldValue,
 } from '@876/projects/contracts'
-
-import { ProjectsCard } from '@/design-system/primitives/projects-card'
-import {
-  ProjectsSection,
-  ProjectsSectionHeader,
-} from '@/design-system/primitives/projects-section-header'
+import { Section, SectionHeader } from '@/components/patterns/section'
+import { Card, CardContent } from '@/design-system/data/card'
 
 function formatValue(value: ProjectCustomFieldValue['value']): string {
   if (value === null) return '—'
@@ -27,22 +23,24 @@ export function ProjectCustomFieldsPanel({
   const byId = new Map(values.map((entry) => [entry.fieldId, entry]))
 
   return (
-    <ProjectsSection aria-label="Project fields">
-      <ProjectsSectionHeader title="Project fields" />
-      <ProjectsCard>
-        <dl className="grid gap-x-6 gap-y-3 sm:grid-cols-3">
-          {fields.map((field) => (
-            <div key={field.id}>
-              <dt className="text-fg-muted text-caption font-medium">
-                {field.label}
-              </dt>
-              <dd className="text-fg text-small mt-1">
-                {formatValue(byId.get(field.id)?.value ?? null)}
-              </dd>
-            </div>
-          ))}
-        </dl>
-      </ProjectsCard>
-    </ProjectsSection>
+    <Section aria-label="Project fields">
+      <SectionHeader title="Project fields" />
+      <Card>
+        <CardContent>
+          <dl className="grid gap-x-6 gap-y-3 sm:grid-cols-3">
+            {fields.map((field) => (
+              <div key={field.id}>
+                <dt className="text-fg-muted text-caption font-medium">
+                  {field.label}
+                </dt>
+                <dd className="text-fg text-small mt-1">
+                  {formatValue(byId.get(field.id)?.value ?? null)}
+                </dd>
+              </div>
+            ))}
+          </dl>
+        </CardContent>
+      </Card>
+    </Section>
   )
 }

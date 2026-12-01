@@ -1,8 +1,5 @@
 import type { ReactNode } from 'react'
 
-import { ProjectsCard } from '@/design-system/primitives/projects-card'
-import { ProjectsSectionHeading } from '@/design-system/primitives/projects-section-heading'
-
 import {
   DELIVERY_HARNESSES,
   DELIVERY_MODELS,
@@ -14,6 +11,12 @@ import {
 } from '@876/projects/delivery-catalog'
 
 import { AiBrandIcon as AiMark } from '../../../../../ai/branding/react/ai-brand-icon.js'
+import {
+  Card,
+  CardContent,
+  CardHeader,
+  CardTitle,
+} from '@/design-system/data/card'
 
 function CatalogSection({
   title,
@@ -23,10 +26,16 @@ function CatalogSection({
   children: ReactNode
 }) {
   return (
-    <ProjectsCard>
-      <ProjectsSectionHeading title={title} />
-      <ul className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">{children}</ul>
-    </ProjectsCard>
+    <Card>
+      <CardHeader>
+        <CardTitle role="heading" aria-level={2}>
+          {title}
+        </CardTitle>
+      </CardHeader>
+      <CardContent>
+        <ul className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">{children}</ul>
+      </CardContent>
+    </Card>
   )
 }
 

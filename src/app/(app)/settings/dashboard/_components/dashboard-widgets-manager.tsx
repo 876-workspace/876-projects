@@ -2,18 +2,22 @@
 
 import type { CustomModule, DashboardWidget } from '@876/projects/contracts'
 import type { ClientAppError } from '@876/projects/shared/core/client/index'
-import { ProjectsFormRow } from '@/design-system/forms/projects-form-row'
 import { ProjectsTableCard } from '@/design-system/data/projects-table-card'
-import { ProjectsButton } from '@/design-system/primitives/projects-button'
-import { ProjectsCard } from '@/design-system/primitives/projects-card'
-import { ProjectsInput } from '@/design-system/primitives/projects-input'
-import { ProjectsNativeSelect } from '@/design-system/primitives/projects-native-select'
-import { ProjectsSectionHeading } from '@/design-system/primitives/projects-section-heading'
-import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
 import { useRouter } from 'next/navigation'
 import { useState, type FormEvent } from 'react'
 
 import { dashboardWidgetsClient } from '@/lib/client'
+import { Callout } from '@/design-system/data/callout'
+import { Button } from '@/design-system/primitives/button'
+import {
+  Card,
+  CardContent,
+  CardHeader,
+  CardTitle,
+} from '@/design-system/data/card'
+import { FormRow } from '@/design-system/forms/form-row'
+import { NativeSelect } from '@/design-system/forms/native-select'
+import { Input } from '@/design-system/forms/input'
 
 const KINDS = ['record-count', 'status-breakdown', 'recent-records'] as const
 
@@ -107,7 +111,9 @@ export function DashboardWidgetsManager({
   return (
     <div className="flex flex-col gap-6">
       {error ? (
-        <ProjectsNotice title="Widgets not saved" description={error.message} />
+        <Callout tone="negative" role="alert" label="Widgets not saved">
+          {error.message}
+        </Callout>
       ) : null}
       {ordered.length === 0 ? (
         <ProjectsTableCard title="Widgets">
@@ -136,7 +142,7 @@ export function DashboardWidgetsManager({
                   </p>
                 </div>
                 <div className="flex shrink-0 gap-1">
-                  <ProjectsButton
+                  <Button
                     type="button"
                     variant="secondary"
                     size="sm"
@@ -145,8 +151,8 @@ export function DashboardWidgetsManager({
                     aria-label={`Move widget ${widget.id} up`}
                   >
                     Up
-                  </ProjectsButton>
-                  <ProjectsButton
+                  </Button>
+                  <Button
                     type="button"
                     variant="secondary"
                     size="sm"
@@ -155,8 +161,8 @@ export function DashboardWidgetsManager({
                     aria-label={`Move widget ${widget.id} down`}
                   >
                     Down
-                  </ProjectsButton>
-                  <ProjectsButton
+                  </Button>
+                  <Button
                     type="button"
                     variant="secondary"
                     size="sm"
@@ -164,7 +170,7 @@ export function DashboardWidgetsManager({
                     aria-label={`Remove widget ${widget.id}`}
                   >
                     Remove
-                  </ProjectsButton>
+                  </Button>
                 </div>
               </li>
             ))}
@@ -172,72 +178,77 @@ export function DashboardWidgetsManager({
         </ProjectsTableCard>
       )}
       <form onSubmit={onCreate} className="flex max-w-2xl flex-col gap-5">
-        <ProjectsCard className="flex flex-col gap-5">
-          <ProjectsSectionHeading title="New widget" />
-          <div className="grid gap-5 sm:grid-cols-2">
-            <ProjectsFormRow label="Module" htmlFor="widget-module">
-              <ProjectsNativeSelect
-                id="widget-module"
-                value={moduleId}
-                onChange={(event) => setModuleId(event.target.value)}
+        <Card>
+          <CardHeader>
+            <CardTitle role="heading" aria-level={2}>
+              New widget
+            </CardTitle>
+          </CardHeader>
+          <CardContent className="flex flex-col gap-5">
+            <div className="grid gap-5 sm:grid-cols-2">
+              <FormRow label="Module" htmlFor="widget-module">
+                <NativeSelect
+                  id="widget-module"
+                  value={moduleId}
+                  onChange={(event) => setModuleId(event.target.value)}
+                >
+                  {modules.map((module) => (
+                    <option key={module.id} value={module.id}>
+                      {module.pluralName}
+                    </option>
+                  ))}
+                </NativeSelect>
+              </FormRow>
+              <FormRow label="Kind" htmlFor="widget-kind">
+                <NativeSelect
+                  id="widget-kind"
+                  value={kind}
+                  onChange={(event) =>
+                    setKind(event.target.value as typeof kind)
+                  }
+                >
+                  {KINDS.map((option) => (
+                    <option key={option} value={option}>
+                      {option}
+                    </option>
+                  ))}
+                </NativeSelect>
+              </FormRow>
+            </div>
+            <div className="grid gap-5 sm:grid-cols-2">
+              <FormRow
+                label="Title"
+                htmlFor="widget-title"
+                hint="Optional. Defaults to the module name."
               >
-                {modules.map((module) => (
-                  <option key={module.id} value={module.id}>
-                    {module.pluralName}
-                  </option>
-                ))}
-              </ProjectsNativeSelect>
-            </ProjectsFormRow>
-            <ProjectsFormRow label="Kind" htmlFor="widget-kind">
-              <ProjectsNativeSelect
-                id="widget-kind"
-                value={kind}
-                onChange={(event) => setKind(event.target.value as typeof kind)}
+                <Input
+                  id="widget-title"
+                  value={title}
+                  onChange={(event) => setTitle(event.target.value)}
+                  placeholder="Risks by status"
+                />
+              </FormRow>
+              <FormRow
+                label="Shared"
+                htmlFor="widget-shared"
+                hint="Shared widgets show for everyone."
               >
-                {KINDS.map((option) => (
-                  <option key={option} value={option}>
-                    {option}
-                  </option>
-                ))}
-              </ProjectsNativeSelect>
-            </ProjectsFormRow>
-          </div>
-          <div className="grid gap-5 sm:grid-cols-2">
-            <ProjectsFormRow
-              label="Title"
-              htmlFor="widget-title"
-              hint="Optional. Defaults to the module name."
-            >
-              <ProjectsInput
-                id="widget-title"
-                value={title}
-                onChange={(event) => setTitle(event.target.value)}
-                placeholder="Risks by status"
-              />
-            </ProjectsFormRow>
-            <ProjectsFormRow
-              label="Shared"
-              htmlFor="widget-shared"
-              hint="Shared widgets show for everyone."
-            >
-              <input
-                id="widget-shared"
-                type="checkbox"
-                checked={shared}
-                onChange={(event) => setShared(event.target.checked)}
-                className="border-line-strong accent-primary size-4 cursor-pointer rounded"
-              />
-            </ProjectsFormRow>
-          </div>
-          <div>
-            <ProjectsButton
-              type="submit"
-              disabled={pending || modules.length === 0}
-            >
-              {pending ? 'Adding…' : 'Add widget'}
-            </ProjectsButton>
-          </div>
-        </ProjectsCard>
+                <input
+                  id="widget-shared"
+                  type="checkbox"
+                  checked={shared}
+                  onChange={(event) => setShared(event.target.checked)}
+                  className="border-line-strong accent-primary size-4 cursor-pointer rounded"
+                />
+              </FormRow>
+            </div>
+            <div>
+              <Button type="submit" disabled={pending || modules.length === 0}>
+                {pending ? 'Adding…' : 'Add widget'}
+              </Button>
+            </div>
+          </CardContent>
+        </Card>
       </form>
     </div>
   )

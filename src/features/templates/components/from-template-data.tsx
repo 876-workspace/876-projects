@@ -2,10 +2,6 @@ import { Suspense } from 'react'
 
 import { formatDateInput, todaySeconds } from '@/lib/date-input'
 import { projects } from '@/lib/clients/projects'
-import { ProjectsCard } from '@/design-system/primitives/projects-card'
-import { ProjectsSectionHeading } from '@/design-system/primitives/projects-section-heading'
-import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
-import { ProjectsSkeleton } from '@/design-system/surfaces/projects-skeleton'
 
 import { parseTemplatePreviewQuery } from '../template-preview-query.js'
 import type { TemplatePreviewQuery } from '@/types/templates'
@@ -13,6 +9,14 @@ import { FromTemplateForm } from './from-template-form.js'
 import { TemplatePreviewData } from './template-preview-data.js'
 
 import type { FromTemplateSearch } from '@/types/templates'
+import { Callout } from '@/design-system/data/callout'
+import {
+  Card,
+  CardContent,
+  CardHeader,
+  CardTitle,
+} from '@/design-system/data/card'
+import { Skeleton } from '@/design-system/data/skeleton'
 
 export async function FromTemplateData({
   orgId,
@@ -28,10 +32,13 @@ export async function FromTemplateData({
   return (
     <div className="flex flex-col gap-5">
       {listResult.error ? (
-        <ProjectsNotice
-          title="Templates could not be loaded"
-          description={listResult.error.message}
-        />
+        <Callout
+          tone="negative"
+          role="alert"
+          label="Templates could not be loaded"
+        >
+          {listResult.error.message}
+        </Callout>
       ) : null}
 
       <FromTemplateForm
@@ -55,16 +62,22 @@ export async function FromTemplateData({
 
       {query === null ? (
         <div className="max-w-3xl">
-          <ProjectsCard>
-            <ProjectsSectionHeading title="Preview" />
-            <p className="text-fg-muted text-small mt-1">
-              Choose a template and a start date to preview the project it
-              creates.
-            </p>
-          </ProjectsCard>
+          <Card>
+            <CardHeader>
+              <CardTitle role="heading" aria-level={2}>
+                Preview
+              </CardTitle>
+            </CardHeader>
+            <CardContent>
+              <p className="text-fg-muted text-small mt-1">
+                Choose a template and a start date to preview the project it
+                creates.
+              </p>
+            </CardContent>
+          </Card>
         </div>
       ) : (
-        <Suspense fallback={<ProjectsSkeleton className="h-64" />}>
+        <Suspense fallback={<Skeleton className="h-64" />}>
           <TemplatePreviewData
             orgId={orgId}
             templateId={query.templateId}

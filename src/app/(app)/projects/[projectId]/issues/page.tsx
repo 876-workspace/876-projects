@@ -8,13 +8,14 @@ import {
 } from '@/lib/auth/require-projects-context'
 import { projects } from '@/lib/clients/projects'
 import { ProjectsPageHeader } from '@/design-system/layout/projects-page-header'
-import { ProjectsButton } from '@/design-system/primitives/projects-button'
 import { ProjectsTableSkeleton } from '@/design-system/data/projects-table'
-import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
 import { ProjectTabs } from '../_components/project-tabs.js'
 import { buildSaveableIssueFilter } from '@/features/projects/saved-views/work-filter'
 import { ProjectWorkTabs } from '@/features/projects/saved-views/project-work-tabs'
 import type { ListIssuesQuery } from '@876/projects/contracts'
+import { Callout } from '@/design-system/data/callout'
+import { buttonVariants } from '@/design-system/primitives/button'
+import Link from 'next/link'
 
 export default async function ProjectIssuesPage({
   params,
@@ -51,10 +52,9 @@ export default async function ProjectIssuesPage({
   if (projectResult.error?.code === 'projects/project-not-found') notFound()
   if (projectResult.error || !projectResult.data) {
     return (
-      <ProjectsNotice
-        title="Project could not be loaded"
-        description={projectResult.error?.message ?? 'Please try again.'}
-      />
+      <Callout tone="negative" role="alert" label="Project could not be loaded">
+        {projectResult.error?.message ?? 'Please try again.'}
+      </Callout>
     )
   }
 
@@ -143,13 +143,14 @@ export default async function ProjectIssuesPage({
         title={`${projectResult.data.name} issues`}
         actions={
           canAccess(access, 'issues.create') ? (
-            <ProjectsButton
+            <Link
               href={`/issues/new?project=${encodeURIComponent(
                 projectResult.data.id
               )}`}
+              className={buttonVariants()}
             >
               New issue
-            </ProjectsButton>
+            </Link>
           ) : null
         }
       />

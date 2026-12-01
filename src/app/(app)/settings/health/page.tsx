@@ -2,9 +2,9 @@ import { requireAppAccess } from '@/lib/auth/require-projects-context'
 import { toUiMetricsSummary } from '@/lib/integration-mappers'
 import { integration } from '@/lib/clients/integration'
 import { ProjectsPageHeader } from '@/design-system/layout/projects-page-header'
-import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
 
 import { ProjectsMetricsSummaryPanel } from './_components/metrics-summary-panel.js'
+import { Callout } from '@/design-system/data/callout'
 
 export const metadata = { title: 'Platform health' }
 
@@ -19,10 +19,13 @@ export default async function HealthPage() {
         description="Automation, webhook, and import reliability."
       />
       {result.error || !result.data ? (
-        <ProjectsNotice
-          title="Metrics could not be loaded"
-          description={result.error?.message ?? 'Metrics could not be loaded.'}
-        />
+        <Callout
+          tone="negative"
+          role="alert"
+          label="Metrics could not be loaded"
+        >
+          {result.error?.message ?? 'Metrics could not be loaded.'}
+        </Callout>
       ) : (
         <div className="max-w-4xl">
           <ProjectsMetricsSummaryPanel

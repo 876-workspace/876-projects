@@ -3,9 +3,6 @@
 import Link from 'next/link'
 import type { Plan, PlanSummary } from '@876/projects/contracts'
 import { StatusChip } from '@/design-system/data/status-dot'
-import { ProjectsCard } from '@/design-system/primitives/projects-card'
-import { ProjectsSectionHeader } from '@/design-system/primitives/projects-section-header'
-import { ProjectsButton } from '@/design-system/primitives/projects-button'
 import { PlanSupersedeForm } from '@/features/collaboration/components/plan-supersede-form'
 import {
   TracesToSection,
@@ -13,6 +10,10 @@ import {
 } from '@/features/projects/traces/traces-to-section'
 import { formatDateTime } from '@/features/projects/format-date'
 import { ArrowRight, Star } from '@/components/ui/icons'
+import { buttonVariants } from '@/design-system/primitives/button'
+import { cn } from '@/lib/utils'
+import { Card } from '@/design-system/data/card'
+import { SectionHeader } from '@/components/patterns/section'
 
 function buildPlanTraceItems(projectId: string, plan: Plan): TraceLinkItem[] {
   const items: TraceLinkItem[] = []
@@ -73,7 +74,9 @@ export type ProjectPlanTabViewProps = {
   canEdit: boolean
 }
 
-export function toPlanFriendlyState(status?: string | null): 'Draft' | 'Current' | 'Superseded' | 'Archived' {
+export function toPlanFriendlyState(
+  status?: string | null
+): 'Draft' | 'Current' | 'Superseded' | 'Archived' {
   switch (status) {
     case 'draft':
       return 'Draft'
@@ -89,7 +92,9 @@ export function toPlanFriendlyState(status?: string | null): 'Draft' | 'Current'
   }
 }
 
-function friendlyTone(friendly: 'Draft' | 'Current' | 'Superseded' | 'Archived'): 'neutral' | 'positive' | 'warning' {
+function friendlyTone(
+  friendly: 'Draft' | 'Current' | 'Superseded' | 'Archived'
+): 'neutral' | 'positive' | 'warning' {
   switch (friendly) {
     case 'Current':
       return 'positive'
@@ -115,30 +120,43 @@ export function ProjectPlanTabView({
   return (
     <div className="flex flex-col gap-8">
       {/* Primary Project Plan */}
-      <section aria-labelledby="primary-plan-heading" className="flex flex-col gap-3">
+      <section
+        aria-labelledby="primary-plan-heading"
+        className="flex flex-col gap-3"
+      >
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2">
-            <Star className="size-4 text-warning" />
-            <h2 id="primary-plan-heading" className="text-fg text-sm font-semibold uppercase tracking-wider">
+            <Star className="text-warning size-4" />
+            <h2
+              id="primary-plan-heading"
+              className="text-fg text-sm font-semibold tracking-wider uppercase"
+            >
               Primary Project Plan
             </h2>
           </div>
           {canEdit && (
-            <ProjectsButton href={`${base}/new`} size="sm" className="min-h-[44px]">
+            <Link
+              href={`${base}/new`}
+              className={cn(buttonVariants({ size: 'sm' }), 'min-h-[44px]')}
+            >
               New plan
-            </ProjectsButton>
+            </Link>
           )}
         </div>
 
         {primaryPlan ? (
-          <ProjectsCard className="flex flex-col gap-4 p-5 border-info/30 shadow-xs">
+          <Card className="border-info/30 flex flex-col gap-4 p-5 shadow-xs">
             <div className="flex flex-wrap items-start justify-between gap-3">
-              <div className="flex flex-col gap-1 min-w-0">
+              <div className="flex min-w-0 flex-col gap-1">
                 <div className="flex flex-wrap items-center gap-2">
-                  <h3 className="text-fg text-lg font-semibold truncate">
+                  <h3 className="text-fg truncate text-lg font-semibold">
                     {primaryPlan.plan.title}
                   </h3>
-                  <StatusChip tone={friendlyTone(toPlanFriendlyState(primaryPlan.plan.status))}>
+                  <StatusChip
+                    tone={friendlyTone(
+                      toPlanFriendlyState(primaryPlan.plan.status)
+                    )}
+                  >
                     {toPlanFriendlyState(primaryPlan.plan.status)}
                   </StatusChip>
                   <span className="border-line bg-raised text-fg-muted rounded-xs border px-1.5 py-0.5 text-xs">
@@ -146,7 +164,7 @@ export function ProjectPlanTabView({
                   </span>
                 </div>
                 {primaryPlan.plan.summary && (
-                  <p className="text-fg-body text-sm max-w-prose line-clamp-2">
+                  <p className="text-fg-body line-clamp-2 max-w-prose text-sm">
                     {primaryPlan.plan.summary}
                   </p>
                 )}
@@ -155,16 +173,17 @@ export function ProjectPlanTabView({
                 </span>
               </div>
 
-              <div className="flex items-center gap-2 shrink-0">
-                <ProjectsButton
+              <div className="flex shrink-0 items-center gap-2">
+                <Link
                   href={`${base}/${encodeURIComponent(primaryPlan.plan.id)}`}
-                  variant="secondary"
-                  size="sm"
-                  className="min-h-[44px]"
+                  className={cn(
+                    buttonVariants({ variant: 'secondary', size: 'sm' }),
+                    'min-h-[44px]'
+                  )}
                 >
                   <span>Open plan</span>
                   <ArrowRight className="size-3.5" />
-                </ProjectsButton>
+                </Link>
               </div>
             </div>
 
@@ -176,16 +195,21 @@ export function ProjectPlanTabView({
             {/* Lineage History */}
             {primaryPlan.lineage.length > 0 && (
               <div className="border-line border-t pt-3">
-                <h4 className="text-caption text-fg-muted font-medium mb-1.5">Lineage History:</h4>
+                <h4 className="text-caption text-fg-muted mb-1.5 font-medium">
+                  Lineage History:
+                </h4>
                 <div className="flex flex-col gap-1.5">
                   {primaryPlan.lineage.map((item) => (
-                    <div key={item.id} className="text-fg-body text-xs flex flex-wrap items-baseline gap-1.5">
+                    <div
+                      key={item.id}
+                      className="text-fg-body flex flex-wrap items-baseline gap-1.5 text-xs"
+                    >
                       {item.predecessorIds.includes(primaryPlan.plan.id) ? (
                         <span>
                           Superseded by successor plan{' '}
                           <Link
                             href={`${base}/${encodeURIComponent(item.successorId)}`}
-                            className="text-info underline hover:text-info/80"
+                            className="text-info hover:text-info/80 underline"
                           >
                             {item.successorId}
                           </Link>
@@ -195,8 +219,14 @@ export function ProjectPlanTabView({
                           Replaces {item.predecessorIds.length} previous plan(s)
                         </span>
                       )}
-                      <span className="text-fg-muted">· {formatDateTime(item.createdAt)}</span>
-                      {item.reason && <span className="text-fg-muted italic">({item.reason})</span>}
+                      <span className="text-fg-muted">
+                        · {formatDateTime(item.createdAt)}
+                      </span>
+                      {item.reason && (
+                        <span className="text-fg-muted italic">
+                          ({item.reason})
+                        </span>
+                      )}
                     </div>
                   ))}
                 </div>
@@ -208,60 +238,77 @@ export function ProjectPlanTabView({
               <div className="border-line border-t pt-3">
                 <PlanSupersedeForm
                   plan={primaryPlan.plan}
-                  candidates={allCandidates.filter((c) => c.id !== primaryPlan.plan.id)}
+                  candidates={allCandidates.filter(
+                    (c) => c.id !== primaryPlan.plan.id
+                  )}
                 />
               </div>
             )}
-          </ProjectsCard>
+          </Card>
         ) : (
-          <ProjectsCard className="p-6 text-center">
-            <p className="text-fg-muted text-sm">No primary plan set for this project.</p>
-            <p className="text-fg-muted mt-1 text-xs">
-              Create a plan or designate an existing plan as primary to guide delivery.
+          <Card className="p-6 text-center">
+            <p className="text-fg-muted text-sm">
+              No primary plan set for this project.
             </p>
-          </ProjectsCard>
+            <p className="text-fg-muted mt-1 text-xs">
+              Create a plan or designate an existing plan as primary to guide
+              delivery.
+            </p>
+          </Card>
         )}
       </section>
 
       {/* Supporting Plans */}
-      <section aria-labelledby="supporting-plans-heading" className="flex flex-col gap-3">
-        <ProjectsSectionHeader
+      <section
+        aria-labelledby="supporting-plans-heading"
+        className="flex flex-col gap-3"
+      >
+        <SectionHeader
           title="Supporting Plans"
           detail={`${supportingPlans.length} plans`}
         />
         {supportingPlans.length === 0 ? (
-          <ProjectsCard className="p-4 text-center text-fg-muted text-xs">
+          <Card className="text-fg-muted p-4 text-center text-xs">
             No supporting project plans found.
-          </ProjectsCard>
+          </Card>
         ) : (
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             {supportingPlans.map((plan) => {
               const friendly = toPlanFriendlyState(plan.status)
               return (
-                <ProjectsCard key={plan.id} className="flex flex-col justify-between gap-3 p-4">
+                <Card
+                  className="flex flex-col justify-between gap-3 p-4"
+                  key={plan.id}
+                >
                   <div className="flex flex-col gap-1">
                     <div className="flex items-center justify-between gap-2">
                       <Link
                         href={`${base}/${encodeURIComponent(plan.id)}`}
-                        className="text-fg hover:text-info font-medium text-sm truncate hover:underline"
+                        className="text-fg hover:text-info truncate text-sm font-medium hover:underline"
                       >
                         {plan.title}
                       </Link>
-                      <StatusChip tone={friendlyTone(friendly)}>{friendly}</StatusChip>
+                      <StatusChip tone={friendlyTone(friendly)}>
+                        {friendly}
+                      </StatusChip>
                     </div>
                     {plan.summary && (
-                      <p className="text-fg-muted text-xs line-clamp-2">{plan.summary}</p>
+                      <p className="text-fg-muted line-clamp-2 text-xs">
+                        {plan.summary}
+                      </p>
                     )}
                   </div>
                   <TracesToSection
                     items={buildPlanTraceItems(projectId, plan)}
                     compact
                   />
-                  <div className="flex items-center justify-between text-fg-muted text-[11px] pt-1 border-t border-line">
-                    <span>Rev {plan.currentRevision} · {plan.kind}</span>
+                  <div className="text-fg-muted border-line flex items-center justify-between border-t pt-1 text-[11px]">
+                    <span>
+                      Rev {plan.currentRevision} · {plan.kind}
+                    </span>
                     <span>{formatDateTime(plan.updatedAt)}</span>
                   </div>
-                </ProjectsCard>
+                </Card>
               )
             })}
           </div>
@@ -269,31 +316,41 @@ export function ProjectPlanTabView({
       </section>
 
       {/* Issue Plans */}
-      <section aria-labelledby="issue-plans-heading" className="flex flex-col gap-3">
-        <ProjectsSectionHeader
+      <section
+        aria-labelledby="issue-plans-heading"
+        className="flex flex-col gap-3"
+      >
+        <SectionHeader
           title="Issue Plans"
           detail={`${issuePlans.length} plans`}
         />
         {issuePlans.length === 0 ? (
-          <ProjectsCard className="p-4 text-center text-fg-muted text-xs">
+          <Card className="text-fg-muted p-4 text-center text-xs">
             No issue plans attached to this project.
-          </ProjectsCard>
+          </Card>
         ) : (
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             {issuePlans.map((plan) => {
               const friendly = toPlanFriendlyState(plan.status)
-              const issueLink = plan.associations.find((a) => a.targetType === 'issue')
+              const issueLink = plan.associations.find(
+                (a) => a.targetType === 'issue'
+              )
               return (
-                <ProjectsCard key={plan.id} className="flex flex-col justify-between gap-3 p-4">
+                <Card
+                  className="flex flex-col justify-between gap-3 p-4"
+                  key={plan.id}
+                >
                   <div className="flex flex-col gap-1">
                     <div className="flex items-center justify-between gap-2">
                       <Link
                         href={`${base}/${encodeURIComponent(plan.id)}`}
-                        className="text-fg hover:text-info font-medium text-sm truncate hover:underline"
+                        className="text-fg hover:text-info truncate text-sm font-medium hover:underline"
                       >
                         {plan.title}
                       </Link>
-                      <StatusChip tone={friendlyTone(friendly)}>{friendly}</StatusChip>
+                      <StatusChip tone={friendlyTone(friendly)}>
+                        {friendly}
+                      </StatusChip>
                     </div>
                     {issueLink && (
                       <span className="text-fg-muted font-mono text-xs">
@@ -305,11 +362,11 @@ export function ProjectPlanTabView({
                     items={buildPlanTraceItems(projectId, plan)}
                     compact
                   />
-                  <div className="flex items-center justify-between text-fg-muted text-[11px] pt-1 border-t border-line">
+                  <div className="text-fg-muted border-line flex items-center justify-between border-t pt-1 text-[11px]">
                     <span>Rev {plan.currentRevision}</span>
                     <span>{formatDateTime(plan.updatedAt)}</span>
                   </div>
-                </ProjectsCard>
+                </Card>
               )
             })}
           </div>

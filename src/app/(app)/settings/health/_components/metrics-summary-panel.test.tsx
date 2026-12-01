@@ -23,7 +23,7 @@ describe('ProjectsMetricsSummaryPanel', () => {
     expect(
       screen.getByRole('heading', { name: 'Last 24 hours' })
     ).toBeInTheDocument()
-    expect(document.querySelector('.projects-card')).toBeInTheDocument()
+    expect(document.querySelector('[data-slot="card"]')).toBeInTheDocument()
   })
 
   it('renders the empty state as a card', () => {
@@ -34,6 +34,6 @@ describe('ProjectsMetricsSummaryPanel', () => {
     )
 
     expect(screen.getByText('No metrics yet')).toBeInTheDocument()
-    expect(document.querySelector('.projects-card')).toBeInTheDocument()
+    expect(document.querySelector('[data-slot="card"]')).toBeInTheDocument()
   })
 })

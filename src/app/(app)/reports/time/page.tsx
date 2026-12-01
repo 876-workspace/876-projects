@@ -18,9 +18,9 @@ import {
 } from '@/lib/auth/require-projects-context'
 import { resolvePeriod } from '@/lib/period'
 import { REPORT_GROUPS } from '@/types/reporting'
-import { ProjectsCard } from '@/design-system/primitives/projects-card'
 import { ProjectsTableSkeleton } from '@/design-system/data/projects-table'
 import { ProjectsPageHeader } from '@/design-system/layout/projects-page-header'
+import { Card } from '@/design-system/data/card'
 
 export const metadata: Metadata = { title: 'Time report' }
 
@@ -90,9 +90,9 @@ export default async function TimeReportPage({ searchParams }: Props) {
 
         <Suspense
           fallback={
-            <ProjectsCard padding={false}>
+            <Card className="gap-0 py-0">
               <ProjectsTableSkeleton rows={5} columns={4} />
-            </ProjectsCard>
+            </Card>
           }
         >
           <TimeReportData

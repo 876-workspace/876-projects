@@ -9,8 +9,8 @@ import {
 import { projects } from '@/lib/clients/projects'
 import { resolveTeamActorMembershipId } from '@/lib/teams/actor'
 import { ProjectsPageHeader } from '@/design-system/layout/projects-page-header'
-import { ProjectsSkeleton } from '@/design-system/surfaces/projects-skeleton'
 import { TeamCyclesView } from '@/features/projects/components/team-cycles-view'
+import { Skeleton } from '@/design-system/data/skeleton'
 
 export const metadata: Metadata = { title: 'Team cycles' }
 
@@ -59,7 +59,7 @@ export default async function TeamCyclesPage({
         description="Current, upcoming and past cycles with progress."
       />
       <div className="mt-4">
-        <Suspense fallback={<ProjectsSkeleton className="h-[24rem]" />}>
+        <Suspense fallback={<Skeleton className="h-[24rem]" />}>
           <TeamCyclesData teamId={teamId} />
         </Suspense>
       </div>

@@ -3,12 +3,13 @@ import { Suspense } from 'react'
 
 import { Plus } from '@/components/ui/icons'
 import { ProjectsPageHeader } from '@/design-system/layout/projects-page-header'
-import { ProjectsButton } from '@/design-system/primitives/projects-button'
-import { ProjectsCard } from '@/design-system/primitives/projects-card'
 import { ProjectsTableSkeleton } from '@/design-system/data/projects-table'
 import { InitiativesData } from '@/features/initiatives/initiatives-data'
 import { canAccess } from '@/lib/auth/access-context'
 import { requireAppAccess } from '@/lib/auth/require-projects-context'
+import { buttonVariants } from '@/design-system/primitives/button'
+import { Card } from '@/design-system/data/card'
+import Link from 'next/link'
 
 export const metadata: Metadata = { title: 'Initiatives' }
 
@@ -30,18 +31,18 @@ export default async function InitiativesPage({ searchParams }: Props) {
         description="Strategic outcomes that group Projects, with progress and health rolled up."
         actions={
           canAccess(access, 'projects.edit') ? (
-            <ProjectsButton href="/initiatives/new">
+            <Link href={'/initiatives/new'} className={buttonVariants()}>
               <Plus aria-hidden="true" />
               New Initiative
-            </ProjectsButton>
+            </Link>
           ) : null
         }
       />
       <Suspense
         fallback={
-          <ProjectsCard padding={false} className="p-3">
+          <Card className="gap-0 p-3 py-0">
             <ProjectsTableSkeleton rows={5} columns={5} />
-          </ProjectsCard>
+          </Card>
         }
       >
         <InitiativesData

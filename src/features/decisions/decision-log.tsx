@@ -4,7 +4,6 @@ import Link from 'next/link'
 import { useMemo, useState } from 'react'
 import type { DecisionInboxItem } from '@876/projects/contracts'
 import { StatusChip } from '@/design-system/data/status-dot'
-import { ProjectsCard } from '@/design-system/primitives/projects-card'
 import { formatDate } from '@/features/projects/format-date'
 import { decisionRecordHref } from './decision-link'
 import {
@@ -12,6 +11,7 @@ import {
   decisionStatusLabel,
   decisionStatusTone,
 } from './decision-status'
+import { Card } from '@/design-system/data/card'
 
 export type DecisionLogProps = {
   projectId: string
@@ -91,14 +91,14 @@ export function DecisionLog({ projectId, decisions }: DecisionLogProps) {
         </label>
       </div>
       {visible.length === 0 ? (
-        <ProjectsCard className="text-fg-muted p-4 text-center text-xs">
+        <Card className="text-fg-muted p-4 text-center text-xs">
           No decisions match these filters.
-        </ProjectsCard>
+        </Card>
       ) : (
         <ul className="flex flex-col gap-2">
           {visible.map((item) => (
             <li key={item.id}>
-              <ProjectsCard className="flex flex-col gap-1.5 p-3">
+              <Card className="flex flex-col gap-1.5 p-3">
                 <div className="flex flex-wrap items-center gap-3">
                   <span className="text-fg-muted font-mono text-xs">
                     {item.displayId ?? item.id}
@@ -131,7 +131,7 @@ export function DecisionLog({ projectId, decisions }: DecisionLogProps) {
                     {item.bodyMarkdown.trim().split('\n')[0]}
                   </p>
                 ) : null}
-              </ProjectsCard>
+              </Card>
             </li>
           ))}
         </ul>

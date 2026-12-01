@@ -9,8 +9,8 @@ import {
   requireProjectsContext,
 } from '@/lib/auth/require-projects-context'
 import { ProjectsPageHeader } from '@/design-system/layout/projects-page-header'
-import { ProjectsSkeleton } from '@/design-system/surfaces/projects-skeleton'
 import { ProjectsTableCard } from '@/design-system/data/projects-table-card'
+import { Skeleton } from '@/design-system/data/skeleton'
 
 export const metadata: Metadata = { title: 'Run reports' }
 
@@ -36,7 +36,7 @@ export default async function DeliveryReportLibraryPage({
         title="Submission history"
         description="Newest submissions first."
         toolbar={
-          <Suspense fallback={<ProjectsSkeleton className="h-32" />}>
+          <Suspense fallback={<Skeleton className="h-32" />}>
             <ReportLibraryFilters
               orgId={orgId}
 
@@ -52,8 +52,8 @@ export default async function DeliveryReportLibraryPage({
               aria-label="Loading run reports"
               aria-hidden="true"
             >
-              <ProjectsSkeleton className="h-10" />
-              <ProjectsSkeleton className="h-52" />
+              <Skeleton className="h-10" />
+              <Skeleton className="h-52" />
             </div>
           }
         >

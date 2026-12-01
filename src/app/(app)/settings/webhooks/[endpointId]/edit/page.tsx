@@ -8,9 +8,9 @@ import {
 import { WEBHOOK_EVENT_OPTIONS } from '@/lib/integration-mappers'
 import { integration } from '@/lib/clients/integration'
 import { ProjectsPageHeader } from '@/design-system/layout/projects-page-header'
-import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
 
 import { WebhookEditForm } from './_components/webhook-edit-form.js'
+import { Callout } from '@/design-system/data/callout'
 
 export const metadata = { title: 'Edit webhook endpoint' }
 
@@ -35,12 +35,13 @@ export default async function EditWebhookEndpointPage({ params }: Props) {
             Endpoint
           </Link>
         </p>
-        <ProjectsNotice
-          title="The endpoint could not be loaded"
-          description={
-            result.error?.message ?? 'The endpoint could not be loaded.'
-          }
-        />
+        <Callout
+          tone="negative"
+          role="alert"
+          label="The endpoint could not be loaded"
+        >
+          {result.error?.message ?? 'The endpoint could not be loaded.'}
+        </Callout>
       </div>
     )
 

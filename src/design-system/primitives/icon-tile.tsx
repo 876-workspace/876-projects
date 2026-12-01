@@ -1,8 +1,9 @@
 import type * as React from 'react'
 import { cva, type VariantProps } from 'class-variance-authority'
 
-import { cn } from '../../lib/utils.js'
-import type { ToneName } from './tone.js'
+import { cn } from '@/lib/utils'
+
+import type { ToneName } from './tone'
 
 /*
  * `soft` is a round tile with the tone's soft fill and a tone glyph. `solid`
@@ -61,6 +62,7 @@ function IconTile({
   return (
     <span
       data-slot="icon-tile"
+      data-console-ds=""
       data-tone={tone}
       data-variant={variant}
       className={cn(iconTileVariants({ variant, size }), className)}

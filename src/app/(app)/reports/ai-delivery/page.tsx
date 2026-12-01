@@ -18,9 +18,8 @@ import {
 } from '@/lib/auth/require-projects-context'
 import { resolvePeriod } from '@/lib/period'
 import { ProjectsPageHeader } from '@/design-system/layout/projects-page-header'
-import { ProjectsCard } from '@/design-system/primitives/projects-card'
-import { ProjectsSkeleton } from '@/design-system/surfaces/projects-skeleton'
-import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
+import { Skeleton } from '@/design-system/data/skeleton'
+import { Callout } from '@/design-system/data/callout'
 
 export const metadata: Metadata = { title: 'AI runs analytics' }
 
@@ -32,7 +31,7 @@ function SectionSkeleton({ title }: { title: string }) {
   return (
     <section className="flex flex-col gap-3" aria-label={`Loading ${title}`}>
       <h2 className="text-fg text-small font-medium">{title}</h2>
-      <ProjectsSkeleton className="h-32" />
+      <Skeleton className="h-32" />
     </section>
   )
 }
@@ -48,10 +47,9 @@ export default async function AiDeliveryPage({ searchParams }: Props) {
     return (
       <div className="projects-page">
         <ProjectsPageHeader title="AI runs" />
-        <ProjectsNotice
-          title="Invalid project filter"
-          description="Choose a valid project."
-        />
+        <Callout tone="negative" role="alert" label="Invalid project filter">
+          Choose a valid project.
+        </Callout>
       </div>
     )
   const period = {
@@ -81,7 +79,7 @@ export default async function AiDeliveryPage({ searchParams }: Props) {
           period={period}
           projectId={period.projectId}
         />
-        <Suspense fallback={<ProjectsSkeleton className="h-16" />}>
+        <Suspense fallback={<Skeleton className="h-16" />}>
           <AiDeliveryFilters orgId={orgId} period={period} />
         </Suspense>
 

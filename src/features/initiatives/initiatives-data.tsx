@@ -1,7 +1,4 @@
 import type { InitiativeRollup } from '@876/projects/contracts'
-
-import { ProjectsButton } from '@/design-system/primitives/projects-button'
-import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
 import { loadMemberLabels } from '@/features/projects/member-labels'
 import { requireProjectsContext } from '@/lib/auth/require-projects-context'
 import { projects } from '@/lib/clients/projects'
@@ -28,6 +25,9 @@ import {
   STATUS_LABEL,
 } from './initiative-display'
 import { SaveViewForm } from './save-view-form'
+import { Callout } from '@/design-system/data/callout'
+import { buttonVariants } from '@/design-system/primitives/button'
+import Link from 'next/link'
 
 type Params = Readonly<Record<string, string | string[] | undefined>>
 
@@ -244,10 +244,13 @@ export async function InitiativesData({
   return (
     <div className="flex flex-col gap-4">
       {error ? (
-        <ProjectsNotice
-          title="Some Initiative data could not be loaded"
-          description={error.message}
-        />
+        <Callout
+          tone="negative"
+          role="alert"
+          label="Some Initiative data could not be loaded"
+        >
+          {error.message}
+        </Callout>
       ) : null}
       <InitiativeViewTabs
         activeId={resolved.view.id}
@@ -283,9 +286,12 @@ export async function InitiativesData({
           now={now}
           emptyAction={
             canEdit ? (
-              <ProjectsButton href="/initiatives/new" size="sm">
+              <Link
+                href={'/initiatives/new'}
+                className={buttonVariants({ size: 'sm' })}
+              >
                 New Initiative
-              </ProjectsButton>
+              </Link>
             ) : undefined
           }
         />

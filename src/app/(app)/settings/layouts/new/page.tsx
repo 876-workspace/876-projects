@@ -9,7 +9,7 @@ import {
 import { availableLayoutFields } from '@/lib/layout-available-fields'
 import { projects } from '@/lib/clients/projects'
 import { ProjectsPageHeader } from '@/design-system/layout/projects-page-header'
-import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
+import { Callout } from '@/design-system/data/callout'
 
 export const metadata = { title: 'New layout' }
 
@@ -39,13 +39,12 @@ const BLANK_LAYOUT: Layout = {
 export default async function NewLayoutPage() {
   await requireAppPermission('settings.edit')
   const { orgId } = await requireProjectsContext()
-  const [projectFields, goalFields, workItemFields, types] =
-    await Promise.all([
-      projects.projectCustomFields.list(orgId),
-      projects.goals.customFields.list(orgId),
-      projects.customFields.list(orgId),
-      projects.workItemTypes.list(orgId),
-    ])
+  const [projectFields, goalFields, workItemFields, types] = await Promise.all([
+    projects.projectCustomFields.list(orgId),
+    projects.goals.customFields.list(orgId),
+    projects.customFields.list(orgId),
+    projects.workItemTypes.list(orgId),
+  ])
 
   const loadError =
     projectFields.error ??
@@ -62,10 +61,13 @@ export default async function NewLayoutPage() {
       </p>
       <ProjectsPageHeader title="New layout" />
       {loadError ? (
-        <ProjectsNotice
-          title="Some layout options could not be loaded"
-          description={loadError.message}
-        />
+        <Callout
+          tone="negative"
+          role="alert"
+          label="Some layout options could not be loaded"
+        >
+          {loadError.message}
+        </Callout>
       ) : null}
       <LayoutForm
         mode="create"

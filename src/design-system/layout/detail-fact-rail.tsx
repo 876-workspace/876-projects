@@ -8,7 +8,7 @@ import type { ReactNode } from 'react'
 export function FactRail({ children }: { children: ReactNode }) {
   return (
     <aside className="min-w-0 lg:sticky lg:top-6 lg:w-[300px] lg:shrink-0 lg:self-start">
-      <div className="projects-card divide-line px-card divide-y py-2">
+      <div className="ds-card divide-line px-card divide-y py-2">
         {children}
       </div>
     </aside>

@@ -14,11 +14,6 @@ import {
   ProjectsBoardColumn,
   ProjectsBoardStacked,
 } from '@/design-system/data/projects-board'
-import { ProjectsButton } from '@/design-system/primitives/projects-button'
-import { ProjectsFieldLabel } from '@/design-system/primitives/projects-field-label'
-import { ProjectsNativeSelect } from '@/design-system/primitives/projects-native-select'
-import { ProjectsTextarea } from '@/design-system/primitives/projects-textarea'
-import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
 import { formatDate } from '@/features/projects/format-date'
 import { openQuickCreateIssue } from '@/lib/quick-create'
 
@@ -32,6 +27,11 @@ import {
   offerPropertyUndo,
   recordIssueRevision,
 } from './issue-property-mutation.js'
+import { Callout } from '@/design-system/data/callout'
+import { Label } from '@/design-system/forms/label'
+import { Textarea } from '@/design-system/forms/textarea'
+import { Button } from '@/design-system/primitives/button'
+import { NativeSelect } from '@/design-system/forms/native-select'
 
 export type BoardStatusOption = { key: string; label: string }
 
@@ -164,20 +164,23 @@ export function BoardDragBoard({
     <div data-slot="board-drag-board" className="flex flex-col gap-3">
       {error && failedMove ? (
         <div className="flex flex-col gap-3">
-          <ProjectsNotice
-            title={
+          <Callout
+            tone="negative"
+            role="alert"
+            label={
               error.code === 'projects/transition-not-allowed'
                 ? `Move to ${failedMove.toStatus} not allowed`
                 : `“${failedMove.title}” not moved`
             }
-            description={error.message}
-          />
+          >
+            {error.message}
+          </Callout>
           {needsComment ? (
             <div className="border-line bg-raised flex flex-col gap-2 rounded-[14px] border p-3.5">
-              <ProjectsFieldLabel htmlFor="board-move-comment">
+              <Label htmlFor="board-move-comment">
                 Comment (required by this transition)
-              </ProjectsFieldLabel>
-              <ProjectsTextarea
+              </Label>
+              <Textarea
                 id="board-move-comment"
                 value={comment}
                 onChange={(event) => setComment(event.target.value)}
@@ -185,7 +188,7 @@ export function BoardDragBoard({
                 placeholder="Explain why this state is changing"
               />
               <div className="flex items-center gap-2">
-                <ProjectsButton
+                <Button
                   type="button"
                   size="sm"
                   disabled={pendingId !== null || comment.trim() === ''}
@@ -198,15 +201,15 @@ export function BoardDragBoard({
                   }}
                 >
                   Retry with comment
-                </ProjectsButton>
-                <ProjectsButton
+                </Button>
+                <Button
                   type="button"
                   size="sm"
                   variant="secondary"
                   onClick={cancelMove}
                 >
                   Cancel
-                </ProjectsButton>
+                </Button>
               </div>
             </div>
           ) : null}
@@ -402,13 +405,13 @@ export function BoardDragBoard({
                       ) : null}
                     </div>
                     <div className="flex items-center gap-1.5">
-                      <ProjectsFieldLabel
+                      <Label
                         htmlFor={`board-move-${issue.id}`}
                         className="sr-only"
                       >
                         Move {issue.identifier} to state
-                      </ProjectsFieldLabel>
-                      <ProjectsNativeSelect
+                      </Label>
+                      <NativeSelect
                         id={`board-move-${issue.id}`}
                         aria-label={`Move ${issue.identifier} to state`}
                         value={issue.status}
@@ -423,7 +426,7 @@ export function BoardDragBoard({
                             {option.label}
                           </option>
                         ))}
-                      </ProjectsNativeSelect>
+                      </NativeSelect>
                     </div>
                   </div>
                 ))

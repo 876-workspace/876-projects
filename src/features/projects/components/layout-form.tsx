@@ -6,22 +6,24 @@ import { useRouter } from 'next/navigation'
 import { useState, type FormEvent } from 'react'
 
 import { layoutsClient } from '@/lib/client'
-import { ProjectsFormRow } from '@/design-system/forms/projects-form-row'
-import { ProjectsButton } from '@/design-system/primitives/projects-button'
-import { ProjectsCard } from '@/design-system/primitives/projects-card'
-import { ProjectsInput } from '@/design-system/primitives/projects-input'
-import { ProjectsNativeSelect } from '@/design-system/primitives/projects-native-select'
-import { ProjectsSectionHeading } from '@/design-system/primitives/projects-section-heading'
-import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
 
 import { ProjectsLayoutEditor } from './layout-editor.js'
+import { Callout } from '@/design-system/data/callout'
+import {
+  Card,
+  CardContent,
+  CardHeader,
+  CardTitle,
+} from '@/design-system/data/card'
+import { FormRow } from '@/design-system/forms/form-row'
+import { Input } from '@/design-system/forms/input'
+import { NativeSelect } from '@/design-system/forms/native-select'
+import { Button } from '@/design-system/primitives/button'
 
 type EntityOption = 'project' | 'goal' | 'work-item'
 
 function isBuiltInEntity(entity: LayoutEntity): entity is EntityOption {
-  return (
-    entity === 'project' || entity === 'goal' || entity === 'work-item'
-  )
+  return entity === 'project' || entity === 'goal' || entity === 'work-item'
 }
 
 type TypeOption = { id: string; key: string; name: string }
@@ -114,70 +116,73 @@ export function LayoutForm({
   return (
     <form onSubmit={onSubmit} className="flex max-w-4xl flex-col gap-5">
       {error ? (
-        <ProjectsNotice
-          title={editing ? 'Layout not updated' : 'Layout not created'}
-          description={error.message}
-        />
+        <Callout
+          tone="negative"
+          role="alert"
+          label={editing ? 'Layout not updated' : 'Layout not created'}
+        >
+          {error.message}
+        </Callout>
       ) : null}
 
-      <ProjectsCard className="flex flex-col gap-5">
-        <ProjectsSectionHeading
-          title={editing ? 'Edit layout' : 'New layout'}
-        />
-        <div className="grid gap-5 sm:grid-cols-2">
-          <ProjectsFormRow label="Name" htmlFor="layout-name" required>
-            <ProjectsInput
-              id="layout-name"
-              name="layout-name"
-              value={name}
-              onChange={(event) => setName(event.target.value)}
-              placeholder="Default project layout"
-              autoFocus
-            />
-          </ProjectsFormRow>
-          {!editing ? (
-            <ProjectsFormRow
-              label="Applies to"
-              htmlFor="layout-entity"
-              required
-            >
-              <ProjectsNativeSelect
-                id="layout-entity"
-                name="layout-entity"
-                value={entity}
-                onChange={(event) => {
-                  setEntity(event.target.value as LayoutEntity)
-                  setWorkItemTypeId('')
-                }}
+      <Card>
+        <CardHeader>
+          <CardTitle role="heading" aria-level={2}>
+            {editing ? 'Edit layout' : 'New layout'}
+          </CardTitle>
+        </CardHeader>
+        <CardContent className="flex flex-col gap-5">
+          <div className="grid gap-5 sm:grid-cols-2">
+            <FormRow label="Name" htmlFor="layout-name" required>
+              <Input
+                id="layout-name"
+                name="layout-name"
+                value={name}
+                onChange={(event) => setName(event.target.value)}
+                placeholder="Default project layout"
+                autoFocus
+              />
+            </FormRow>
+            {!editing ? (
+              <FormRow label="Applies to" htmlFor="layout-entity" required>
+                <NativeSelect
+                  id="layout-entity"
+                  name="layout-entity"
+                  value={entity}
+                  onChange={(event) => {
+                    setEntity(event.target.value as LayoutEntity)
+                    setWorkItemTypeId('')
+                  }}
+                  className="w-full"
+                >
+                  <option value="project">Projects</option>
+                  <option value="goal">Goals</option>
+                  <option value="work-item">Work items</option>
+                </NativeSelect>
+              </FormRow>
+            ) : null}
+          </div>
+
+          {!editing && showType ? (
+            <FormRow label="Work item type" htmlFor="layout-type">
+              <NativeSelect
+                id="layout-type"
+                name="layout-type"
+                value={workItemTypeId}
+                onChange={(event) => setWorkItemTypeId(event.target.value)}
                 className="w-full"
               >
-                <option value="project">Projects</option>
-                <option value="goal">Goals</option>
-                <option value="work-item">Work items</option>
-              </ProjectsNativeSelect>
-            </ProjectsFormRow>
+                <option value="">All work item types (entity default)</option>
+                {workItemTypes.map((type) => (
+                  <option key={type.id} value={type.id}>
+                    {type.name}
+                  </option>
+                ))}
+              </NativeSelect>
+            </FormRow>
           ) : null}
-        </div>
-
-        {!editing && showType ? (
-          <ProjectsFormRow label="Work item type" htmlFor="layout-type">
-            <ProjectsNativeSelect
-              id="layout-type"
-              name="layout-type"
-              value={workItemTypeId}
-              onChange={(event) => setWorkItemTypeId(event.target.value)}
-              className="w-full"
-            >
-              <option value="">All work item types (entity default)</option>
-              {workItemTypes.map((type) => (
-                <option key={type.id} value={type.id}>
-                  {type.name}
-                </option>
-              ))}
-            </ProjectsNativeSelect>
-          </ProjectsFormRow>
-        ) : null}
-      </ProjectsCard>
+        </CardContent>
+      </Card>
 
       <ProjectsLayoutEditor
         initial={layout}
@@ -185,17 +190,17 @@ export function LayoutForm({
       />
 
       <div className="flex justify-end gap-2 pt-2">
-        <ProjectsButton
+        <Button
           type="button"
           variant="secondary"
           onClick={() => router.back()}
           disabled={pending}
         >
           Cancel
-        </ProjectsButton>
-        <ProjectsButton type="submit" disabled={!name.trim() || pending}>
+        </Button>
+        <Button type="submit" disabled={!name.trim() || pending}>
           {pending ? 'Saving…' : editing ? 'Save changes' : 'Create layout'}
-        </ProjectsButton>
+        </Button>
       </div>
     </form>
   )

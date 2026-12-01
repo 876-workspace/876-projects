@@ -90,11 +90,11 @@ describe('TeamTriageSettings', () => {
       screen.queryByRole('button', { name: 'Save triage settings' })
     ).toBeNull()
     expect(
-      (
-        screen.getByRole('switch', {
+      screen
+        .getByRole('switch', {
           name: 'Enable triage',
-        }) as HTMLButtonElement
-      ).disabled
-    ).toBe(true)
+        })
+        .getAttribute('aria-disabled')
+    ).toBe('true')
   })
 })

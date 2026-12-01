@@ -1,8 +1,5 @@
 import Link from 'next/link'
 import { projects } from '@/lib/clients/projects'
-import { ProjectsCard } from '@/design-system/primitives/projects-card'
-import { ProjectsSectionHeading } from '@/design-system/primitives/projects-section-heading'
-import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
 import {
   ExternalLink,
   GitCommitVertical,
@@ -10,6 +7,9 @@ import {
   CheckCircle,
 } from '@/components/ui/icons'
 import { PullRequestCard } from '@/features/projects/components/issue-pull-request-card'
+import { Callout } from '@/design-system/data/callout'
+import { SectionHeading } from '@/components/patterns/section'
+import { Card, CardContent } from '@/design-system/data/card'
 
 export async function ProjectCodeData({
   orgId,
@@ -22,10 +22,13 @@ export async function ProjectCodeData({
 
   if (result.error) {
     return (
-      <ProjectsNotice
-        title="Could not load Project code context"
-        description={result.error.message}
-      />
+      <Callout
+        tone="negative"
+        role="alert"
+        label="Could not load Project code context"
+      >
+        {result.error.message}
+      </Callout>
     )
   }
 
@@ -35,55 +38,59 @@ export async function ProjectCodeData({
     <div className="flex flex-col gap-6">
       {/* 1. Mapped Repositories */}
       <section className="flex flex-col gap-3">
-        <ProjectsSectionHeading
+        <SectionHeading
           title="Mapped Repositories"
           detail="Source code repositories linked to this project."
         />
         {data.repositories.length ? (
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
             {data.repositories.map((repo) => (
-              <ProjectsCard key={repo.repositoryId}>
-                <div className="flex min-h-[44px] flex-col justify-between gap-2">
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="text-fg text-small truncate font-medium">
-                      {repo.fullName ?? repo.name}
-                    </span>
-                    <span
-                      className={`text-caption rounded px-1.5 py-0.5 font-medium tracking-wide uppercase ${
-                        repo.access === 'active'
-                          ? 'bg-success/15 text-success'
-                          : 'bg-surface-muted text-fg-muted'
-                      }`}
-                    >
-                      {repo.access}
-                    </span>
+              <Card key={repo.repositoryId}>
+                <CardContent>
+                  <div className="flex min-h-[44px] flex-col justify-between gap-2">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-fg text-small truncate font-medium">
+                        {repo.fullName ?? repo.name}
+                      </span>
+                      <span
+                        className={`text-caption rounded px-1.5 py-0.5 font-medium tracking-wide uppercase ${
+                          repo.access === 'active'
+                            ? 'bg-success/15 text-success'
+                            : 'bg-surface-muted text-fg-muted'
+                        }`}
+                      >
+                        {repo.access}
+                      </span>
+                    </div>
+                    <div className="text-fg-muted text-caption flex items-center gap-3">
+                      {repo.defaultBranch ? (
+                        <span>Branch: {repo.defaultBranch}</span>
+                      ) : null}
+                      {repo.isPrivate !== null ? (
+                        <span>{repo.isPrivate ? 'Private' : 'Public'}</span>
+                      ) : null}
+                    </div>
                   </div>
-                  <div className="text-fg-muted text-caption flex items-center gap-3">
-                    {repo.defaultBranch ? (
-                      <span>Branch: {repo.defaultBranch}</span>
-                    ) : null}
-                    {repo.isPrivate !== null ? (
-                      <span>{repo.isPrivate ? 'Private' : 'Public'}</span>
-                    ) : null}
-                  </div>
-                </div>
-              </ProjectsCard>
+                </CardContent>
+              </Card>
             ))}
           </div>
         ) : (
-          <ProjectsCard>
-            <p className="text-fg-muted text-small">
-              No repositories mapped to this project yet. Associate repositories
-              in GitHub Settings.
-            </p>
-          </ProjectsCard>
+          <Card>
+            <CardContent>
+              <p className="text-fg-muted text-small">
+                No repositories mapped to this project yet. Associate
+                repositories in GitHub Settings.
+              </p>
+            </CardContent>
+          </Card>
         )}
       </section>
 
       {/* 2. Failing Checks */}
       {data.failingChecks.length > 0 ? (
         <section className="flex flex-col gap-3">
-          <ProjectsSectionHeading
+          <SectionHeading
             title="Failing Checks"
             detail="Active pull requests with broken CI or checks."
           />
@@ -123,7 +130,7 @@ export async function ProjectCodeData({
 
       {/* 3. Active Pull Requests */}
       <section className="flex flex-col gap-3">
-        <ProjectsSectionHeading
+        <SectionHeading
           title="Active Pull Requests"
           detail="Open pull requests delivering work for this project."
         />
@@ -134,20 +141,25 @@ export async function ProjectCodeData({
             ))}
           </div>
         ) : (
-          <ProjectsCard>
-            <div className="flex items-center gap-2">
-              <CheckCircle aria-hidden="true" className="text-success size-4" />
-              <p className="text-fg-muted text-small">
-                No active pull requests for this project.
-              </p>
-            </div>
-          </ProjectsCard>
+          <Card>
+            <CardContent>
+              <div className="flex items-center gap-2">
+                <CheckCircle
+                  aria-hidden="true"
+                  className="text-success size-4"
+                />
+                <p className="text-fg-muted text-small">
+                  No active pull requests for this project.
+                </p>
+              </div>
+            </CardContent>
+          </Card>
         )}
       </section>
 
       {/* 4. Recent Merges */}
       <section className="flex flex-col gap-3">
-        <ProjectsSectionHeading
+        <SectionHeading
           title="Recent Merges"
           detail="Recently merged pull requests for project work."
         />
@@ -194,17 +206,19 @@ export async function ProjectCodeData({
             ))}
           </div>
         ) : (
-          <ProjectsCard>
-            <p className="text-fg-muted text-small">
-              No merged pull requests recorded yet.
-            </p>
-          </ProjectsCard>
+          <Card>
+            <CardContent>
+              <p className="text-fg-muted text-small">
+                No merged pull requests recorded yet.
+              </p>
+            </CardContent>
+          </Card>
         )}
       </section>
 
       {/* 5. Automation Scope */}
       <section className="flex flex-col gap-3">
-        <ProjectsSectionHeading
+        <SectionHeading
           title="Automation Scope"
           detail="Workflow rules managing development transitions for this project."
         />
@@ -238,11 +252,13 @@ export async function ProjectCodeData({
             ))}
           </div>
         ) : (
-          <ProjectsCard>
-            <p className="text-fg-muted text-small">
-              No development automation rules configured.
-            </p>
-          </ProjectsCard>
+          <Card>
+            <CardContent>
+              <p className="text-fg-muted text-small">
+                No development automation rules configured.
+              </p>
+            </CardContent>
+          </Card>
         )}
       </section>
     </div>

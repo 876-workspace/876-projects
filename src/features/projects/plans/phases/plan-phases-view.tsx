@@ -8,9 +8,9 @@ import {
   Flag,
   Users,
 } from '@/components/ui/icons'
-import { ProjectsCard } from '@/design-system/primitives/projects-card'
 import { StatusIcon } from '@/features/agents/presence/row-status-ui'
 import { sessionBadge } from './session-badge'
+import { Card, CardContent } from '@/design-system/data/card'
 
 type Phase = WorkContext['phases'][number]
 type Note = NonNullable<Phase['latestNote']>
@@ -87,104 +87,108 @@ function NoteBlock({ note }: { note: Note }) {
 function PhaseCard({ phase, projectId }: { phase: Phase; projectId: string }) {
   return (
     <li data-phase-number={phase.number}>
-      <ProjectsCard className="flex flex-col gap-3">
-        <div className="flex flex-wrap items-baseline justify-between gap-2">
-          <h3 className="text-body text-fg min-w-0 font-medium break-words">
-            <span className="text-fg-muted">Phase {phase.number}</span>
-            {' · '}
-            {phase.title}
-          </h3>
-          <span className="text-caption border-line rounded-control border px-2 py-0.5">
-            {phase.status}
-          </span>
-        </div>
+      <Card>
+        <CardContent className="flex flex-col gap-3">
+          <div className="flex flex-wrap items-baseline justify-between gap-2">
+            <h3 className="text-body text-fg min-w-0 font-medium break-words">
+              <span className="text-fg-muted">Phase {phase.number}</span>
+              {' · '}
+              {phase.title}
+            </h3>
+            <span className="text-caption border-line rounded-control border px-2 py-0.5">
+              {phase.status}
+            </span>
+          </div>
 
-        {phase.needsSuccessor ? (
-          <p
-            role="note"
-            className="text-small text-fg flex items-center gap-1.5 font-medium"
-          >
-            <Flag aria-hidden className="text-warn size-4 shrink-0" />
-            Needs successor
-          </p>
-        ) : null}
-
-        {phase.overlaps.length > 0 ? (
-          <ul aria-label="Overlap warnings" className="flex flex-col gap-1">
-            {phase.overlaps.map((overlap) => (
-              <li
-                key={overlap.briefId}
-                className="text-small text-fg flex items-start gap-1.5"
-              >
-                <AlertCircle
-                  aria-hidden
-                  className="text-warn mt-0.5 size-4 shrink-0"
-                />
-                <span className="min-w-0 break-words">
-                  <span className="font-medium">Overlap</span> with{' '}
-                  {overlap.phaseNumber !== undefined
-                    ? `Phase ${overlap.phaseNumber}: `
-                    : ''}
-                  {overlap.title} ({overlap.paths.join(', ')})
-                </span>
-              </li>
-            ))}
-          </ul>
-        ) : null}
-
-        {phase.issues.length > 0 ? (
-          <ul aria-label="Linked issues" className="flex flex-wrap gap-x-4">
-            {phase.issues.map((issue) => (
-              <li key={issue.id}>
-                <Link
-                  href={`/issues/${encodeURIComponent(issue.identifier)}`}
-                  className={linkClass}
-                >
-                  {issue.identifier}
-                </Link>{' '}
-                <span className="text-fg-muted">{issue.title}</span>
-              </li>
-            ))}
-          </ul>
-        ) : null}
-
-        {phase.currentBrief ? (
-          <p className="text-small text-fg-muted">
-            Current brief:{' '}
-            <Link
-              href={`/runs/briefs/${encodeURIComponent(phase.currentBrief.id)}`}
-              className={linkClass}
+          {phase.needsSuccessor ? (
+            <p
+              role="note"
+              className="text-small text-fg flex items-center gap-1.5 font-medium"
             >
-              {phase.currentBrief.title}
-            </Link>{' '}
-            ({phase.currentBrief.status})
-          </p>
-        ) : null}
+              <Flag aria-hidden className="text-warn size-4 shrink-0" />
+              Needs successor
+            </p>
+          ) : null}
 
-        {phase.latestNote ? <NoteBlock note={phase.latestNote} /> : null}
-
-        {phase.sessions.length > 0 ? (
-          <ul aria-label="Sessions" className="flex flex-col">
-            {phase.sessions.map((session) => {
-              const badge = sessionBadge(session)
-              return (
-                <li key={session.executionId}>
-                  <Link
-                    href={`/agents/${encodeURIComponent(session.executionId)}`}
-                    className="text-small text-fg flex min-h-11 items-center gap-2"
-                  >
-                    <StatusIcon status={badge} />
-                    <span className="font-medium">{badge.label}</span>
-                    <span className="text-fg-muted min-w-0 truncate">
-                      {session.title ?? session.harness ?? session.executionId}
-                    </span>
-                  </Link>
+          {phase.overlaps.length > 0 ? (
+            <ul aria-label="Overlap warnings" className="flex flex-col gap-1">
+              {phase.overlaps.map((overlap) => (
+                <li
+                  key={overlap.briefId}
+                  className="text-small text-fg flex items-start gap-1.5"
+                >
+                  <AlertCircle
+                    aria-hidden
+                    className="text-warn mt-0.5 size-4 shrink-0"
+                  />
+                  <span className="min-w-0 break-words">
+                    <span className="font-medium">Overlap</span> with{' '}
+                    {overlap.phaseNumber !== undefined
+                      ? `Phase ${overlap.phaseNumber}: `
+                      : ''}
+                    {overlap.title} ({overlap.paths.join(', ')})
+                  </span>
                 </li>
-              )
-            })}
-          </ul>
-        ) : null}
-      </ProjectsCard>
+              ))}
+            </ul>
+          ) : null}
+
+          {phase.issues.length > 0 ? (
+            <ul aria-label="Linked issues" className="flex flex-wrap gap-x-4">
+              {phase.issues.map((issue) => (
+                <li key={issue.id}>
+                  <Link
+                    href={`/issues/${encodeURIComponent(issue.identifier)}`}
+                    className={linkClass}
+                  >
+                    {issue.identifier}
+                  </Link>{' '}
+                  <span className="text-fg-muted">{issue.title}</span>
+                </li>
+              ))}
+            </ul>
+          ) : null}
+
+          {phase.currentBrief ? (
+            <p className="text-small text-fg-muted">
+              Current brief:{' '}
+              <Link
+                href={`/runs/briefs/${encodeURIComponent(phase.currentBrief.id)}`}
+                className={linkClass}
+              >
+                {phase.currentBrief.title}
+              </Link>{' '}
+              ({phase.currentBrief.status})
+            </p>
+          ) : null}
+
+          {phase.latestNote ? <NoteBlock note={phase.latestNote} /> : null}
+
+          {phase.sessions.length > 0 ? (
+            <ul aria-label="Sessions" className="flex flex-col">
+              {phase.sessions.map((session) => {
+                const badge = sessionBadge(session)
+                return (
+                  <li key={session.executionId}>
+                    <Link
+                      href={`/agents/${encodeURIComponent(session.executionId)}`}
+                      className="text-small text-fg flex min-h-11 items-center gap-2"
+                    >
+                      <StatusIcon status={badge} />
+                      <span className="font-medium">{badge.label}</span>
+                      <span className="text-fg-muted min-w-0 truncate">
+                        {session.title ??
+                          session.harness ??
+                          session.executionId}
+                      </span>
+                    </Link>
+                  </li>
+                )
+              })}
+            </ul>
+          ) : null}
+        </CardContent>
+      </Card>
     </li>
   )
 }

@@ -1,10 +1,9 @@
 'use client'
 
 import { useState } from 'react'
-
-import { ProjectsButton } from '@/design-system/primitives/projects-button'
-import { ProjectsMenuCheckboxItem } from '@/design-system/primitives/projects-menu'
 import { StatusDot } from '@/design-system/data/status-dot'
+import { DropdownMenuCheckboxItem } from '@/design-system/overlays/dropdown-menu'
+import { Button } from '@/design-system/primitives/button'
 
 type ClientVisibleToggleProps = {
   endpoint: string
@@ -63,14 +62,14 @@ export function ClientVisibleToggle({
   if (menuItem) {
     return (
       <>
-        <ProjectsMenuCheckboxItem
+        <DropdownMenuCheckboxItem
           checked={visible}
           disabled={pending}
           aria-label={`Client visible: ${label}`}
           onCheckedChange={() => void toggle()}
         >
           Client visible
-        </ProjectsMenuCheckboxItem>
+        </DropdownMenuCheckboxItem>
         {error ? (
           <span role="alert" className="text-bad block px-2 py-1 text-xs">
             {error}
@@ -86,7 +85,7 @@ export function ClientVisibleToggle({
       className="inline-flex flex-wrap items-center gap-2"
     >
       {visible ? <StatusDot tone="info">Client visible</StatusDot> : null}
-      <ProjectsButton
+      <Button
         type="button"
         variant="secondary"
         disabled={pending}
@@ -99,7 +98,7 @@ export function ClientVisibleToggle({
           : visible
             ? 'Hide from client'
             : 'Share with client'}
-      </ProjectsButton>
+      </Button>
       {error ? (
         <span role="alert" className="text-bad text-xs">
           {error}

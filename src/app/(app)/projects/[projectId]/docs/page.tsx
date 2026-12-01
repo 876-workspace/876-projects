@@ -9,12 +9,12 @@ import {
 } from '@/lib/auth/require-projects-context'
 import { ProjectBreadcrumb } from '../_components/project-breadcrumb.js'
 import { ProjectTabs } from '../_components/project-tabs.js'
-import { ProjectsSkeleton } from '@/design-system/surfaces/projects-skeleton'
 import { DocsSearchForm } from '@/features/docs/components/docs-shell'
 import {
   DocsHomeData,
   DocsSearchResults,
 } from '@/features/docs/components/docs-data'
+import { Skeleton } from '@/design-system/data/skeleton'
 
 export async function generateMetadata({
   params,
@@ -55,7 +55,7 @@ export default async function DocsIndexPage({
           <h1 className="projects-page-title">Docs</h1>
           <DocsSearchForm base={base} query="" />
         </div>
-        <Suspense fallback={<ProjectsSkeleton className="h-64" />}>
+        <Suspense fallback={<Skeleton className="h-64" />}>
           <DocsHomeData
             orgId={orgId}
             projectId={projectId}
@@ -80,7 +80,7 @@ export default async function DocsIndexPage({
           Results for “{query}”
         </h2>
         <div className="mt-4">
-          <Suspense fallback={<ProjectsSkeleton className="h-32" />}>
+          <Suspense fallback={<Skeleton className="h-32" />}>
             <DocsSearchResults
               orgId={orgId}
               projectId={projectId}

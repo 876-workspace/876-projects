@@ -1,4 +1,7 @@
-import { formatDate, formatDateTime } from '@876/projects/shared/core/lib/timestamps'
+import {
+  formatDate,
+  formatDateTime,
+} from '@876/projects/shared/core/lib/timestamps'
 import type { ProjectEvent } from '@876/projects/contracts'
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
@@ -14,11 +17,15 @@ import { DetailHero } from '@/components/patterns/detail/detail-hero'
 import { Calendar } from '@/components/ui/icons'
 import { FactRail, FactRow } from '@/design-system/layout/detail-fact-rail'
 import { IconTile } from '@/design-system/primitives/icon-tile'
-import { ProjectsCard } from '@/design-system/primitives/projects-card'
-import { ProjectsSectionHeading } from '@/design-system/primitives/projects-section-heading'
 import { StatusChip } from '@/design-system/data/status-dot'
-import { ProjectsSkeleton } from '@/design-system/surfaces/projects-skeleton'
-import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
+import { Callout } from '@/design-system/data/callout'
+import { Skeleton } from '@/design-system/data/skeleton'
+import {
+  Card,
+  CardContent,
+  CardHeader,
+  CardTitle,
+} from '@/design-system/data/card'
 
 function eventWindow(event: ProjectEvent) {
   const start = event.allDay
@@ -52,12 +59,13 @@ export async function EventDetailData({
   if (eventResult.error?.code === 'projects/event-not-found') notFound()
   if (eventResult.error || !eventResult.data)
     return (
-      <ProjectsNotice
-        title="The event could not be loaded"
-        description={
-          eventResult.error?.message ?? 'The event could not be loaded.'
-        }
-      />
+      <Callout
+        tone="negative"
+        role="alert"
+        label="The event could not be loaded"
+      >
+        {eventResult.error?.message ?? 'The event could not be loaded.'}
+      </Callout>
     )
 
   const event = eventResult.data
@@ -79,10 +87,13 @@ export async function EventDetailData({
   return (
     <div className="flex flex-col gap-4">
       {loadError ? (
-        <ProjectsNotice
-          title="Some event details could not be loaded"
-          description={loadError.message}
-        />
+        <Callout
+          tone="negative"
+          role="alert"
+          label="Some event details could not be loaded"
+        >
+          {loadError.message}
+        </Callout>
       ) : null}
 
       <DetailHero
@@ -127,7 +138,7 @@ export async function EventDetailData({
             memberNames={membersResult.labels}
           />
 
-          <Suspense fallback={<ProjectsSkeleton className="h-40 w-full" />}>
+          <Suspense fallback={<Skeleton className="h-40 w-full" />}>
             <RemindersData
               orgId={orgId}
               userId={userId}
@@ -138,57 +149,63 @@ export async function EventDetailData({
         </div>
 
         <section aria-label="Event details">
-          <ProjectsCard>
-            <ProjectsSectionHeading title="Details" />
-            <FactRail>
-              <dl>
-                <FactRow label="Project">
-                  <Link
-                    href={`/projects/${encodeURIComponent(event.projectId)}`}
-                    className={linkClass}
-                  >
-                    {projectResult.data?.name ?? event.projectId}
-                  </Link>
-                </FactRow>
-                {goalResult?.data ? (
-                  <FactRow label="Goal">
+          <Card>
+            <CardHeader>
+              <CardTitle role="heading" aria-level={2}>
+                Details
+              </CardTitle>
+            </CardHeader>
+            <CardContent>
+              <FactRail>
+                <dl>
+                  <FactRow label="Project">
                     <Link
-                      href={`/goals/${encodeURIComponent(goalResult.data.id)}`}
+                      href={`/projects/${encodeURIComponent(event.projectId)}`}
                       className={linkClass}
                     >
-                      {goalResult.data.name}
+                      {projectResult.data?.name ?? event.projectId}
                     </Link>
                   </FactRow>
-                ) : null}
-                {issueResult?.data ? (
-                  <FactRow label="Work item">
-                    <Link
-                      href={`/issues/${encodeURIComponent(issueResult.data.identifier)}`}
-                      className={linkClass}
-                    >
-                      {issueResult.data.identifier}
-                    </Link>
-                  </FactRow>
-                ) : null}
-                {event.location ? (
-                  <FactRow label="Location">{event.location}</FactRow>
-                ) : null}
-                {event.meetingUrl ? (
-                  <FactRow label="Meeting link">
-                    <a
-                      href={event.meetingUrl}
-                      className={`${linkClass} break-all`}
-                    >
-                      Join meeting
-                    </a>
-                  </FactRow>
-                ) : null}
-                {recurrence ? (
-                  <FactRow label="Repeats">{recurrence}</FactRow>
-                ) : null}
-              </dl>
-            </FactRail>
-          </ProjectsCard>
+                  {goalResult?.data ? (
+                    <FactRow label="Goal">
+                      <Link
+                        href={`/goals/${encodeURIComponent(goalResult.data.id)}`}
+                        className={linkClass}
+                      >
+                        {goalResult.data.name}
+                      </Link>
+                    </FactRow>
+                  ) : null}
+                  {issueResult?.data ? (
+                    <FactRow label="Work item">
+                      <Link
+                        href={`/issues/${encodeURIComponent(issueResult.data.identifier)}`}
+                        className={linkClass}
+                      >
+                        {issueResult.data.identifier}
+                      </Link>
+                    </FactRow>
+                  ) : null}
+                  {event.location ? (
+                    <FactRow label="Location">{event.location}</FactRow>
+                  ) : null}
+                  {event.meetingUrl ? (
+                    <FactRow label="Meeting link">
+                      <a
+                        href={event.meetingUrl}
+                        className={`${linkClass} break-all`}
+                      >
+                        Join meeting
+                      </a>
+                    </FactRow>
+                  ) : null}
+                  {recurrence ? (
+                    <FactRow label="Repeats">{recurrence}</FactRow>
+                  ) : null}
+                </dl>
+              </FactRail>
+            </CardContent>
+          </Card>
         </section>
       </div>
     </div>

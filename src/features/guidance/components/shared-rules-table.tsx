@@ -10,8 +10,6 @@ import {
 import { ProjectsTableCard } from '@/design-system/data/projects-table-card'
 import { ProjectsTableRow } from '@/design-system/data/projects-table-row'
 import { StatusDot } from '@/design-system/data/status-dot'
-import { ProjectsButton } from '@/design-system/primitives/projects-button'
-import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
 
 import {
   LARGE_RULE_WARNING_COPY,
@@ -27,6 +25,8 @@ import type {
 } from '../types'
 import { AppliesToPicker } from './applies-to-picker'
 import { RuleDiffModal } from './rule-diff-modal'
+import { Callout } from '@/design-system/data/callout'
+import { Button } from '@/design-system/primitives/button'
 
 type SharedRulesTableProps = {
   initialData: OrganizationSharedRulesData
@@ -104,21 +104,25 @@ export function SharedRulesTable({
   return (
     <div className="flex flex-col gap-6">
       {initialData.error ? (
-        <ProjectsNotice
-          title="Shared rules could not be loaded"
-          description={initialData.error}
-        />
+        <Callout
+          tone="negative"
+          role="alert"
+          label="Shared rules could not be loaded"
+        >
+          {initialData.error}
+        </Callout>
       ) : null}
 
       {actionError ? (
-        <ProjectsNotice
-          title="Shared rule action failed"
-          description={actionError}
-        />
+        <Callout tone="negative" role="alert" label="Shared rule action failed">
+          {actionError}
+        </Callout>
       ) : null}
 
       {promotedNotice ? (
-        <ProjectsNotice tone="info" title={promotedNotice} />
+        <Callout tone="info" role="status">
+          {promotedNotice}
+        </Callout>
       ) : null}
 
       <ProjectsTableCard ariaLabel="Shared rules">
@@ -170,7 +174,7 @@ export function SharedRulesTable({
                       <button
                         type="button"
                         onClick={() => setEditingRule(rule)}
-                        className="text-small text-fg hover:text-primary focus-visible:outline-info cursor-pointer underline decoration-line-strong underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2"
+                        className="text-small text-fg hover:text-primary focus-visible:outline-info decoration-line-strong cursor-pointer underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2"
                       >
                         {appliesLabel}
                       </button>
@@ -207,7 +211,7 @@ export function SharedRulesTable({
                             statuses: syncSummary.actionable,
                           })
                         }
-                        className="focus-visible:outline-info inline-flex cursor-pointer items-center underline decoration-line-strong underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2"
+                        className="focus-visible:outline-info decoration-line-strong inline-flex cursor-pointer items-center underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2"
                       >
                         <StatusDot tone={syncSummary.tone}>
                           {syncSummary.label}
@@ -267,7 +271,7 @@ export function SharedRulesTable({
                 </td>
                 <td>
                   {canEdit ? (
-                    <ProjectsButton
+                    <Button
                       variant="outline"
                       size="sm"
                       onClick={() => handlePromote(rule)}
@@ -276,7 +280,7 @@ export function SharedRulesTable({
                       {promotingId === rule.id
                         ? 'Promoting…'
                         : 'Promote to shared rule'}
-                    </ProjectsButton>
+                    </Button>
                   ) : null}
                 </td>
               </ProjectsTableRow>

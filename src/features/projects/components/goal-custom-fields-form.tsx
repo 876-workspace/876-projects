@@ -9,12 +9,12 @@ import { useRouter } from 'next/navigation'
 import { useMemo, useState } from 'react'
 
 import { goalsClient } from '@/lib/client'
-import { ProjectsFormRow } from '@/design-system/forms/projects-form-row'
-import { ProjectsButton } from '@/design-system/primitives/projects-button'
-import { ProjectsInput } from '@/design-system/primitives/projects-input'
-import { ProjectsNativeSelect } from '@/design-system/primitives/projects-native-select'
-import { ProjectsTextarea } from '@/design-system/primitives/projects-textarea'
-import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
+import { FormRow } from '@/design-system/forms/form-row'
+import { Textarea } from '@/design-system/forms/textarea'
+import { NativeSelect } from '@/design-system/forms/native-select'
+import { Input } from '@/design-system/forms/input'
+import { Callout } from '@/design-system/data/callout'
+import { Button } from '@/design-system/primitives/button'
 
 type FieldValue = SetCustomFieldValueInput['value']
 
@@ -121,14 +121,14 @@ export function GoalCustomFieldsForm({
         const id = `goal-field-${field.id}`
 
         return (
-          <ProjectsFormRow
+          <FormRow
             key={field.id}
             label={field.label}
             htmlFor={id}
             required={field.required}
           >
             {field.fieldType === 'textarea' ? (
-              <ProjectsTextarea
+              <Textarea
                 id={id}
                 value={typeof value === 'string' ? value : ''}
                 onChange={(event) => set(field.id, event.target.value)}
@@ -147,7 +147,7 @@ export function GoalCustomFieldsForm({
                 Enabled
               </label>
             ) : field.fieldType === 'select' ? (
-              <ProjectsNativeSelect
+              <NativeSelect
                 id={id}
                 value={typeof value === 'string' ? value : ''}
                 onChange={(event) => set(field.id, event.target.value || null)}
@@ -160,7 +160,7 @@ export function GoalCustomFieldsForm({
                     {option.label}
                   </option>
                 ))}
-              </ProjectsNativeSelect>
+              </NativeSelect>
             ) : field.fieldType === 'multi-select' ? (
               <div id={id} className="flex flex-wrap gap-x-4 gap-y-2">
                 {fieldOptions.map((option) => {
@@ -191,7 +191,7 @@ export function GoalCustomFieldsForm({
                 })}
               </div>
             ) : field.fieldType === 'date' ? (
-              <ProjectsInput
+              <Input
                 id={id}
                 type="date"
                 value={toDateInput(value)}
@@ -210,7 +210,7 @@ export function GoalCustomFieldsForm({
                 }
               />
             ) : field.fieldType === 'number' ? (
-              <ProjectsInput
+              <Input
                 id={id}
                 type="number"
                 value={typeof value === 'number' ? String(value) : ''}
@@ -225,7 +225,7 @@ export function GoalCustomFieldsForm({
                 }
               />
             ) : (
-              <ProjectsInput
+              <Input
                 id={id}
                 type={field.fieldType === 'url' ? 'url' : 'text'}
                 value={typeof value === 'string' ? value : ''}
@@ -233,31 +233,28 @@ export function GoalCustomFieldsForm({
                 onChange={(event) => set(field.id, event.target.value)}
               />
             )}
-          </ProjectsFormRow>
+          </FormRow>
         )
       })}
 
       {missingRequired ? (
-        <p className="text-bad text-xs">
-          Complete all required goal fields.
-        </p>
+        <p className="text-bad text-xs">Complete all required goal fields.</p>
       ) : null}
       {error ? (
-        <ProjectsNotice
-          title="Custom fields not saved"
-          description={error.message}
-        />
+        <Callout tone="negative" role="alert" label="Custom fields not saved">
+          {error.message}
+        </Callout>
       ) : null}
       {saved ? <p className="text-fg-muted text-xs">Saved.</p> : null}
       {canEdit ? (
         <div className="flex justify-end">
-          <ProjectsButton
+          <Button
             type="button"
             onClick={save}
             disabled={pending || missingRequired}
           >
             {pending ? 'Saving…' : 'Save fields'}
-          </ProjectsButton>
+          </Button>
         </div>
       ) : null}
     </section>

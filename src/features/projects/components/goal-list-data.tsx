@@ -9,15 +9,15 @@ import { projects } from '@/lib/clients/projects'
 import { GoalFilterBar } from '@/features/projects/components/goal-filter-bar'
 import type { GoalFilterStatus } from '@/features/projects/goal-filters'
 import { StatusChip, type StatusTone } from '@/design-system/data/status-dot'
-import { ProjectsButton } from '@/design-system/primitives/projects-button'
 import {
   ProjectsTable,
   ProjectsTableEmpty,
 } from '@/design-system/data/projects-table'
 import { ProjectsTableCard } from '@/design-system/data/projects-table-card'
 import { ProjectsTableRow } from '@/design-system/data/projects-table-row'
-import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
 import type { GoalStatus } from '@/types/planning'
+import { Callout } from '@/design-system/data/callout'
+import { buttonVariants } from '@/design-system/primitives/button'
 
 function goalTone(status: string): StatusTone {
   if (status === 'completed') return 'positive'
@@ -85,10 +85,13 @@ export async function GoalListData({
         status={filterStatus}
       />
       {loadError ? (
-        <ProjectsNotice
-          title="Some goal data could not be loaded"
-          description={loadError.message}
-        />
+        <Callout
+          tone="negative"
+          role="alert"
+          label="Some goal data could not be loaded"
+        >
+          {loadError.message}
+        </Callout>
       ) : null}
       <ProjectsTableCard
         ariaLabel="Goals"
@@ -103,13 +106,12 @@ export async function GoalListData({
                 title="No goals in this view"
                 description="Goals group issues into a shippable scope with a target date."
                 action={
-                  <ProjectsButton
-                    href="/goals/new"
-                    variant="ghost"
-                    size="sm"
+                  <Link
+                    href={'/goals/new'}
+                    className={buttonVariants({ variant: 'ghost', size: 'sm' })}
                   >
                     New goal
-                  </ProjectsButton>
+                  </Link>
                 }
               />
             ) : (
@@ -122,8 +124,7 @@ export async function GoalListData({
                   }
                   owner={
                     goal.ownerUserId
-                      ? (members.labels[goal.ownerUserId] ??
-                        goal.ownerUserId)
+                      ? (members.labels[goal.ownerUserId] ?? goal.ownerUserId)
                       : null
                   }
                   showProject={!foldProject}
@@ -141,13 +142,12 @@ export async function GoalListData({
                 No goals in this view
               </p>
               <div className="mt-2.5">
-                <ProjectsButton
-                  href="/goals/new"
-                  variant="ghost"
-                  size="sm"
+                <Link
+                  href={'/goals/new'}
+                  className={buttonVariants({ variant: 'ghost', size: 'sm' })}
                 >
                   New goal
-                </ProjectsButton>
+                </Link>
               </div>
             </div>
           ) : (
@@ -162,11 +162,7 @@ export async function GoalListData({
                       goal.targetDate ? formatDate(goal.targetDate) : null,
                     ].filter((part): part is string => Boolean(part))
                 return (
-                  <li
-                    key={goal.id}
-                    className="ds-mrow"
-                    data-meta-ready="true"
-                  >
+                  <li key={goal.id} className="ds-mrow" data-meta-ready="true">
                     <div className="ds-mrow-lead">
                       <Link
                         href={`/goals/${encodeURIComponent(goal.id)}`}

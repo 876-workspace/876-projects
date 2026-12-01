@@ -1,6 +1,5 @@
 import type { CountRow, WorkReport } from '@/features/reports/types'
-
-import { ProjectsCard } from '@/design-system/primitives/projects-card'
+import { Card, CardContent } from '@/design-system/data/card'
 
 export type WorkReportPanelProps = {
   report: WorkReport
@@ -21,34 +20,36 @@ function CountBreakdown({
   const largest = rows.reduce((top, row) => Math.max(top, row.count), 0)
 
   return (
-    <ProjectsCard>
-      <h3 className="text-fg text-small mb-3 font-medium">{title}</h3>
-      {rows.length === 0 ? (
-        <p className="text-fg-muted text-small">No items</p>
-      ) : (
-        <ul className="flex flex-col gap-3">
-          {rows.map((row) => (
-            <li key={row.key} className="flex flex-col gap-1.5">
-              <div className="text-fg text-small flex items-baseline justify-between gap-3">
-                <span className="font-medium">{row.label}</span>
-                <span className="tabular-nums">{row.count}</span>
-              </div>
-              <div
-                className="bg-filled h-1.5 w-full overflow-hidden rounded-full"
-                role="img"
-                aria-label={`${row.label}: ${row.count}`}
-              >
+    <Card>
+      <CardContent>
+        <h3 className="text-fg text-small mb-3 font-medium">{title}</h3>
+        {rows.length === 0 ? (
+          <p className="text-fg-muted text-small">No items</p>
+        ) : (
+          <ul className="flex flex-col gap-3">
+            {rows.map((row) => (
+              <li key={row.key} className="flex flex-col gap-1.5">
+                <div className="text-fg text-small flex items-baseline justify-between gap-3">
+                  <span className="font-medium">{row.label}</span>
+                  <span className="tabular-nums">{row.count}</span>
+                </div>
                 <div
-                  className="bg-info h-full rounded-full"
-                  data-count-bar={row.key}
-                  style={{ width: `${barWidth(row.count, largest)}%` }}
-                />
-              </div>
-            </li>
-          ))}
-        </ul>
-      )}
-    </ProjectsCard>
+                  className="bg-filled h-1.5 w-full overflow-hidden rounded-full"
+                  role="img"
+                  aria-label={`${row.label}: ${row.count}`}
+                >
+                  <div
+                    className="bg-info h-full rounded-full"
+                    data-count-bar={row.key}
+                    style={{ width: `${barWidth(row.count, largest)}%` }}
+                  />
+                </div>
+              </li>
+            ))}
+          </ul>
+        )}
+      </CardContent>
+    </Card>
   )
 }
 
@@ -68,7 +69,7 @@ export function WorkReportPanel({ report }: WorkReportPanelProps) {
 
   return (
     <div className="flex flex-col gap-4">
-      <ProjectsCard padding={false}>
+      <Card className="gap-0 py-0">
         <dl className="grid gap-4 p-[18px] sm:grid-cols-2">
           <div>
             <dt className="text-fg-muted text-caption font-medium tracking-wide uppercase">
@@ -89,7 +90,7 @@ export function WorkReportPanel({ report }: WorkReportPanelProps) {
             </dd>
           </div>
         </dl>
-      </ProjectsCard>
+      </Card>
       <div className="grid gap-4 lg:grid-cols-3">
         <CountBreakdown title="By state" rows={report.byState} />
         <CountBreakdown title="By type" rows={report.byType} />

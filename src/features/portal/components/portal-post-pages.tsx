@@ -4,10 +4,10 @@ import Link from 'next/link'
 import { useRef, useState } from 'react'
 import type { PortalDiscussionList } from '@876/projects/portal'
 import { Markdown } from '@/components/ui/components/markdown'
-import { ProjectsButton } from '@/design-system/primitives/projects-button'
 import { request } from '@/lib/client/request'
 import { stripMentionTokens } from '@/features/collaboration/mentions'
 import type { PortalReplyPage, PortalReplyRow } from '../post-pages.js'
+import { Button } from '@/design-system/primitives/button'
 
 type Page<T> = { items: T[]; hasMore: boolean }
 function usePortalPages<T extends { id: string }>(
@@ -108,14 +108,14 @@ export function PortalPosts({
       )}
       {page.error ? <p role="alert">{page.error}</p> : null}
       {page.hasMore ? (
-        <ProjectsButton
+        <Button
           variant="ghost"
           className="min-h-11"
           onClick={page.loadMore}
           disabled={page.pending}
         >
           {page.pending ? 'Loading…' : 'Load more'}
-        </ProjectsButton>
+        </Button>
       ) : null}
     </>
   )
@@ -164,14 +164,14 @@ export function PortalPostReplies({
       )}
       {page.error ? <p role="alert">{page.error}</p> : null}
       {page.hasMore ? (
-        <ProjectsButton
+        <Button
           variant="ghost"
           className="min-h-11"
           onClick={page.loadMore}
           disabled={page.pending}
         >
           {page.pending ? 'Loading…' : 'Load more replies'}
-        </ProjectsButton>
+        </Button>
       ) : null}
     </section>
   )

@@ -5,9 +5,6 @@ import Link from 'next/link'
 import { type AgentSession, type FleetStatus } from '@876/projects/contracts'
 import { cn } from '@/lib/utils'
 import { FleetBadge } from '@/features/fleet/fleet-badge'
-import { ProjectsCard } from '@/design-system/primitives/projects-card'
-import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
-import { ProjectsEmptyState } from '@/design-system/surfaces/projects-empty-state'
 import { AgentPresenceCard } from '@/features/agents/agent-presence-card'
 import { isLiveSession } from '@/features/agents/presence/adapter'
 import { useLiveSnapshot } from '@/features/agents/polling/use-live-snapshot'
@@ -19,14 +16,19 @@ import { FleetFactsProvider } from './fleet/fleet-facts'
 import { SessionFleetLine } from './fleet/session-fleet-line'
 import { SessionTimeline } from './fleet/session-timeline'
 import { groupSessionsByMachine } from './fleet/group-by-machine'
-import {
-  groupSessionsByUser,
-  type LiveViewScope,
-} from './fleet/group-by-user'
+import { groupSessionsByUser, type LiveViewScope } from './fleet/group-by-user'
 import type {
   LiveSnapshotRequest,
   LiveSnapshotResult,
 } from '@/types/agent-session-polling'
+import { Callout } from '@/design-system/data/callout'
+import { Card, CardContent } from '@/design-system/data/card'
+import {
+  Empty,
+  EmptyDescription,
+  EmptyHeader,
+  EmptyTitle,
+} from '@/design-system/data/empty'
 
 export type AgentFilters = {
   state: 'live' | 'ended' | 'all'
@@ -301,25 +303,24 @@ export function AgentsPage({
             onClick={() => setGroupByMachine((value) => !value)}
             className={cn(
               'border-line focus-visible:outline-info min-h-11 rounded-lg border px-3 focus-visible:outline-2',
-              groupByMachine
-                ? 'bg-filled text-fg'
-                : 'bg-raised text-fg-muted'
+              groupByMachine ? 'bg-filled text-fg' : 'bg-raised text-fg-muted'
             )}
           >
             Group by machine
           </button>
         </div>
         {live.failed || live.authRequired ? (
-          <ProjectsNotice
-            title="Agents could not be refreshed"
-            description={
-              live.authRequired
-                ? live.status === 403
-                  ? 'Agents are not enabled for this workspace, or you do not have access.'
-                  : 'Sign in again to view agents.'
-                : 'Showing the last available sessions.'
-            }
-          />
+          <Callout
+            tone="negative"
+            role="alert"
+            label="Agents could not be refreshed"
+          >
+            {live.authRequired
+              ? live.status === 403
+                ? 'Agents are not enabled for this workspace, or you do not have access.'
+                : 'Sign in again to view agents.'
+              : 'Showing the last available sessions.'}
+          </Callout>
         ) : null}
         {hasHiddenSessions ? (
           <p className="text-fg-muted text-sm">
@@ -426,28 +427,40 @@ export function AgentsPage({
             </div>
           )
         ) : !live.failed ? (
-          <ProjectsCard>
-            <ProjectsEmptyState
-              title="No agents running."
-              description="Agents appear here when an AI agent calls session_start through the 876 Projects MCP."
-            />
-          </ProjectsCard>
+          <Card>
+            <CardContent>
+              <Empty>
+                <EmptyHeader>
+                  <EmptyTitle>No agents running.</EmptyTitle>
+                  <EmptyDescription>
+                    Agents appear here when an AI agent calls session_start
+                    through the 876 Projects MCP.
+                  </EmptyDescription>
+                </EmptyHeader>
+              </Empty>
+            </CardContent>
+          </Card>
         ) : null}
         {selectedId ? (
-          <ProjectsCard>
-            {detailError ? (
-              <ProjectsNotice
-                title="Agent session could not be loaded"
-                description="Select the session again to retry."
-              />
-            ) : detail ? (
-              <SessionDetails session={detail} now={live.now} />
-            ) : (
-              <p role="status" className="text-fg-muted text-sm">
-                Loading agent session…
-              </p>
-            )}
-          </ProjectsCard>
+          <Card>
+            <CardContent>
+              {detailError ? (
+                <Callout
+                  tone="negative"
+                  role="alert"
+                  label="Agent session could not be loaded"
+                >
+                  Select the session again to retry.
+                </Callout>
+              ) : detail ? (
+                <SessionDetails session={detail} now={live.now} />
+              ) : (
+                <p role="status" className="text-fg-muted text-sm">
+                  Loading agent session…
+                </p>
+              )}
+            </CardContent>
+          </Card>
         ) : null}
       </div>
     </FleetFactsProvider>

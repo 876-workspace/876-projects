@@ -4,9 +4,9 @@ import { useRouter } from 'next/navigation'
 import { useState } from 'react'
 
 import { followsClient } from '@/lib/client/collaboration'
-import { ProjectsButton } from '@/design-system/primitives/projects-button'
-import { ProjectsMenuItem } from '@/design-system/primitives/projects-menu'
 import type { FollowSubjectType } from '@/types/collaboration'
+import { DropdownMenuItem } from '@/design-system/overlays/dropdown-menu'
+import { Button } from '@/design-system/primitives/button'
 
 type FollowButtonProps = {
   subjectType: FollowSubjectType
@@ -46,7 +46,9 @@ export function FollowButton({
     )
     setPending(false)
     if (result.error || !result.data) {
-      setError(result.error?.message ?? 'The follow setting could not be updated.')
+      setError(
+        result.error?.message ?? 'The follow setting could not be updated.'
+      )
       return
     }
     setFollowing(result.data.following)
@@ -55,19 +57,19 @@ export function FollowButton({
 
   if (menuItem) {
     return (
-      <ProjectsMenuItem
+      <DropdownMenuItem
         disabled={pending}
         onClick={() => void toggle()}
         className={className}
       >
         {error ?? (pending ? 'Updating…' : following ? 'Unfollow' : 'Follow')}
-      </ProjectsMenuItem>
+      </DropdownMenuItem>
     )
   }
 
   return (
     <span>
-      <ProjectsButton
+      <Button
         type="button"
         variant="secondary"
         aria-pressed={following}
@@ -76,7 +78,7 @@ export function FollowButton({
         className={className}
       >
         {pending ? 'Updating…' : following ? 'Following' : 'Follow'}
-      </ProjectsButton>
+      </Button>
       {error ? <span role="alert">{error}</span> : null}
     </span>
   )

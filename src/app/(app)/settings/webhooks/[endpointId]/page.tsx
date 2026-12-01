@@ -10,13 +10,13 @@ import { integration } from '@/lib/clients/integration'
 import { DetailHero } from '@/components/patterns/detail/detail-hero'
 import { Globe } from '@/components/ui/icons'
 import { IconTile } from '@/design-system/primitives/icon-tile'
-import { ProjectsButton } from '@/design-system/primitives/projects-button'
 import { ProjectsTableCard } from '@/design-system/data/projects-table-card'
 import { StatusChip } from '@/design-system/data/status-dot'
-import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
 
 import { ProjectsWebhookDeliveryTable } from './_components/webhook-delivery-table.js'
 import { WebhookDeliveryManager } from './_components/webhook-delivery-manager.js'
+import { Callout } from '@/design-system/data/callout'
+import { buttonVariants } from '@/design-system/primitives/button'
 
 export const metadata = { title: 'Webhook endpoint' }
 
@@ -42,12 +42,13 @@ export default async function WebhookEndpointPage({ params }: Props) {
             Webhooks
           </Link>
         </p>
-        <ProjectsNotice
-          title="The endpoint could not be loaded"
-          description={
-            endpoint.error?.message ?? 'The endpoint could not be loaded.'
-          }
-        />
+        <Callout
+          tone="negative"
+          role="alert"
+          label="The endpoint could not be loaded"
+        >
+          {endpoint.error?.message ?? 'The endpoint could not be loaded.'}
+        </Callout>
       </div>
     )
 
@@ -86,21 +87,23 @@ export default async function WebhookEndpointPage({ params }: Props) {
           `${endpoint.data.consecutiveFailures} consecutive failures`,
         ]}
         actions={
-          <ProjectsButton
-            variant="secondary"
-            size="sm"
+          <Link
             href={`/settings/webhooks/${encodeURIComponent(endpoint.data.id)}/edit`}
+            className={buttonVariants({ variant: 'secondary', size: 'sm' })}
           >
             Edit
-          </ProjectsButton>
+          </Link>
         }
       />
       <div className="flex min-w-0 flex-col gap-6">
         {deliveries.error ? (
-          <ProjectsNotice
-            title="Deliveries could not be loaded"
-            description={deliveries.error.message}
-          />
+          <Callout
+            tone="negative"
+            role="alert"
+            label="Deliveries could not be loaded"
+          >
+            {deliveries.error.message}
+          </Callout>
         ) : (
           <ProjectsTableCard
             title="Deliveries"

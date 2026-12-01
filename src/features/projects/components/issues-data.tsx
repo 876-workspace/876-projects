@@ -16,9 +16,9 @@ import { requireProjectsContext } from '@/lib/auth/require-projects-context'
 import { projects } from '@/lib/clients/projects'
 import { IssuesTable } from '@/design-system/data/issues-table'
 import { ProjectsPagination } from '@/design-system/data/projects-pagination'
-import { ProjectsSectionHeading } from '@/design-system/primitives/projects-section-heading'
-import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
 import type { IssueGroupBy } from '@/types/issues'
+import { Callout } from '@/design-system/data/callout'
+import { SectionHeading } from '@/components/patterns/section'
 
 export async function IssuesData({
   query,
@@ -47,14 +47,17 @@ export async function IssuesData({
     result.error ?? members.error ?? stateOptions.error ?? labels.error
   if (result.error)
     return (
-      <ProjectsNotice
-        title={
+      <Callout
+        tone="negative"
+        role="alert"
+        label={
           result.error.code === 'projects/forbidden'
             ? 'You do not have access to these issues'
             : 'Issues could not be loaded'
         }
-        description={result.error.message}
-      />
+      >
+        {result.error.message}
+      </Callout>
     )
   const filtered = Boolean(
     query.q || query.status || query.priority || query.assignee || query.creator
@@ -116,10 +119,13 @@ export async function IssuesData({
     <IssueSelectionProvider visibleIds={rows.map((issue) => issue.id)}>
       <div className="flex flex-col gap-3">
         {loadError ? (
-          <ProjectsNotice
-            title="Some issue data could not be loaded"
-            description={loadError.message}
-          />
+          <Callout
+            tone="negative"
+            role="alert"
+            label="Some issue data could not be loaded"
+          >
+            {loadError.message}
+          </Callout>
         ) : null}
         {groupBy === 'none' || groups.length === 0 ? (
           <>
@@ -148,7 +154,7 @@ export async function IssuesData({
           <div className="flex flex-col gap-5">
             {groups.map((group) => (
               <section key={group.key} aria-label={group.label}>
-                <ProjectsSectionHeading
+                <SectionHeading
                   title={group.label}
                   detail={`${group.issues.length} ${group.issues.length === 1 ? 'issue' : 'issues'}`}
                 />

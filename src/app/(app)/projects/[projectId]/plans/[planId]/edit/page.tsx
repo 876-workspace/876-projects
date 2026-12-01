@@ -6,7 +6,7 @@ import {
   requireProjectsContext,
 } from '@/lib/auth/require-projects-context'
 import { ProjectsPageHeader } from '@/design-system/layout/projects-page-header'
-import { ProjectsSkeleton } from '@/design-system/surfaces/projects-skeleton'
+import { Skeleton } from '@/design-system/data/skeleton'
 
 export const metadata = { title: 'Edit plan' }
 export default async function EditPlanPage({
@@ -33,7 +33,7 @@ export default async function EditPlanPage({
       <Suspense
         fallback={
           <div role="status" aria-label="Loading editor">
-            <ProjectsSkeleton className="h-64" />
+            <Skeleton className="h-64" />
           </div>
         }
       >

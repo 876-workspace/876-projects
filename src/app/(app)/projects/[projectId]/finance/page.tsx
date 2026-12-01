@@ -10,9 +10,9 @@ import {
   requireProjectsContext,
 } from '@/lib/auth/require-projects-context'
 import { ProjectsPageHeader } from '@/design-system/layout/projects-page-header'
-import { ProjectsSkeleton } from '@/design-system/surfaces/projects-skeleton'
 import { ProjectBreadcrumb } from '../_components/project-breadcrumb.js'
 import { ProjectTabs } from '../_components/project-tabs.js'
+import { Skeleton } from '@/design-system/data/skeleton'
 
 export async function generateMetadata({
   params,
@@ -51,7 +51,7 @@ export default async function ProjectFinancePage({
         title="Finance"
         description="Billing projection, invoice handoff, and hour budgets."
       />
-      <Suspense fallback={<ProjectsSkeleton className="h-80 w-full" />}>
+      <Suspense fallback={<Skeleton className="h-80 w-full" />}>
         <FinanceData projectId={projectId} period={period} />
       </Suspense>
     </div>
