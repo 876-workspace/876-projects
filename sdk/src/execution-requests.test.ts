@@ -4,6 +4,7 @@ import {
   EXECUTION_REQUEST_REASONS,
   EXECUTION_REQUEST_STATES,
   claimExecutionRequestSchema,
+  executionBoardSchema,
   finishExecutionRequestSchema,
   postExecutionRequestSchema,
 } from './execution-requests.js'
@@ -39,5 +40,62 @@ describe('execution request contracts', () => {
       })
     ).toThrow()
     expect(() => finishExecutionRequestSchema.parse({ exitClass: 'quota-ish' })).toThrow()
+  })
+
+  it('parses execution boards with and without live orchestrators', () => {
+    const withOrchestrators = executionBoardSchema.parse({
+      machines: [
+        {
+          machineId: 'mch_1',
+          label: 'hz-main',
+          online: true,
+          orchestrators: [
+            {
+              executionId: 'agex_orch',
+              runId: 'run_1',
+              issueId: 'iss_246',
+              issueIdentifier: 'PROJ-246',
+              harness: 'claude-code',
+              title: 'Fleet board follow-up',
+              runningWorkers: 2,
+              ageSeconds: 45,
+            },
+          ],
+          requests: [],
+        },
+      ],
+    })
+    expect(withOrchestrators.machines[0]!.orchestrators).toHaveLength(1)
+    expect(withOrchestrators.machines[0]!.orchestrators![0]!.runningWorkers).toBe(2)
+
+    const withoutOrchestrators = executionBoardSchema.parse({
+      machines: [{ machineId: 'mch_2', label: 'foxy-boxy', online: false, requests: [] }],
+    })
+    expect(withoutOrchestrators.machines[0]!.orchestrators).toBeUndefined()
+
+    expect(() =>
+      executionBoardSchema.parse({
+        machines: [
+          {
+            machineId: 'mch_1',
+            label: 'hz-main',
+            online: true,
+            orchestrators: [
+              {
+                executionId: 'agex_orch',
+                runId: 'run_1',
+                issueId: 'iss_246',
+                issueIdentifier: 'PROJ-246',
+                harness: null,
+                title: null,
+                runningWorkers: -1,
+                ageSeconds: 0,
+              },
+            ],
+            requests: [],
+          },
+        ],
+      })
+    ).toThrow()
   })
 })

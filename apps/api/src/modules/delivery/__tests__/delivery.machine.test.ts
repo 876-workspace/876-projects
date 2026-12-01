@@ -1049,4 +1049,68 @@ describe('delivery.machine enrollment and fleet routes', () => {
       }),
     ])
   })
+
+  it('canonicalizes duplicate machine rows in fleetStatus and rolls aliased bindings onto the active machine (PROJ-246)', async () => {
+    const now = 4000
+    repository.listMachines.mockResolvedValueOnce([
+      {
+        ...row,
+        id: 'hz-main',
+        label: 'hz-main',
+        osFingerprint: null,
+        sampledAt: null,
+        lastHeartbeatAt: null,
+        enrollments: [],
+      },
+      {
+        ...row,
+        id: 'mch_old',
+        label: 'hz-main',
+        osFingerprint: facts.osFingerprint,
+        sampledAt: 1000n,
+        lastHeartbeatAt: 1000n,
+        enrollments: [{ revokedAt: 2000n }],
+      },
+      {
+        ...row,
+        id: 'mch_live',
+        label: 'hz-main',
+        osFingerprint: facts.osFingerprint,
+        sampledAt: 3980n,
+        lastHeartbeatAt: 3980n,
+        enrollments: [{ revokedAt: null }],
+      },
+    ])
+    repository.listActiveBindings.mockResolvedValueOnce([
+      {
+        executionId: 'exe_aliased',
+        machineId: 'mch_old',
+        provider: '876-daemon',
+        authority: 'projects',
+        harness: 'codex',
+        model: 'gpt-5',
+        account: null,
+        pid: 901,
+        threadRef: null,
+        runRef: null,
+        runtimeStatus: 'running',
+        execution: { runId: 'run_1', startedAt: 3900n, createdAt: 3900n },
+      },
+    ])
+
+    const fleet = await fleetStatus('org_1', undefined, now)
+    expect(fleet.error).toBeNull()
+    expect(fleet.data?.machines).toHaveLength(1)
+    expect(fleet.data?.machines[0]).toMatchObject({
+      id: 'mch_live',
+      label: 'hz-main',
+      online: true,
+    })
+    expect(fleet.data?.machines[0]?.agents).toEqual([
+      expect.objectContaining({
+        executionId: 'exe_aliased',
+        pid: 901,
+      }),
+    ])
+  })
 })

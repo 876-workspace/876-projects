@@ -32,10 +32,10 @@ import type { Prisma } from '../../db/generated/prisma/client.js'
 import { serializeRunStep } from '../delivery/index.js'
 import { serializeTaskWorkers } from '../run-tasks/index.js'
 import { sortBriefAttempts } from '../delivery/brief-attempts.js'
-import { isTerminalRunStatus } from '../delivery/delivery.lifecycle.js'
-
-/** Marks the one standing Issue per project that holds unplanned hook sessions. */
-export const UNPLANNED_ACTOR_ID = 'agent-sessions:standing'
+import {
+  isTerminalRunStatus,
+  UNPLANNED_ACTOR_ID,
+} from '../delivery/delivery.lifecycle.js'
 
 export const sessionInclude = {
   run: {

@@ -92,18 +92,30 @@ function formatAge(seconds: number): string {
   return `${Math.round(seconds / 3600)}h`
 }
 
-/** Every request by machine: state, Issue, orchestrator, age and the reason it waits. */
+/** Every live orchestrator and open request by machine: Issue, worker count, state, age and wait reason. */
 export function formatExecutionBoard(board: ExecutionBoard): string {
   if (board.machines.length === 0) return 'No machines.'
   const lines: string[] = []
   for (const machine of board.machines) {
+    const orchestrators = machine.orchestrators ?? []
     const running = machine.requests.filter((request) =>
       ['reserved', 'starting', 'running', 'recovering'].includes(request.state)
     ).length
     const waiting = machine.requests.length - running
+    const orchSummary =
+      orchestrators.length > 0
+        ? `, ${orchestrators.length} orchestrator${orchestrators.length === 1 ? '' : 's'}`
+        : ''
     lines.push(
-      `${machine.label} (${machine.online ? 'online' : 'offline'}): ${running} running, ${waiting} waiting`
+      `${machine.label} (${machine.online ? 'online' : 'offline'}): ${running} running, ${waiting} waiting${orchSummary}`
     )
+    for (const orch of orchestrators) {
+      const workers = `${orch.runningWorkers} running worker${orch.runningWorkers === 1 ? '' : 's'}`
+      const harness = orch.harness ? `  [${orch.harness}]` : ''
+      lines.push(
+        `  orchestrator ${(orch.issueIdentifier ?? orch.issueId).padEnd(10)} ${orch.executionId} ${formatAge(orch.ageSeconds)}  ${workers}${harness}`
+      )
+    }
     for (const request of machine.requests) {
       const reason = request.reasonCode
         ? `  ${request.reasonCode}${request.reasonDetail ? `: ${request.reasonDetail}` : ''}`

@@ -28,9 +28,14 @@ import { deliveryEventData } from './delivery.event-repository.js'
 import { allocateDecisionNumber } from './delivery.decision-number.repository.js'
 import { flagDecisionDependentsForReview } from './delivery.decision-dependents.repository.js'
 import {
+  RUNNING_LEASE_SECONDS,
+  TERMINAL_STATES,
+} from '../execution-requests/execution-request.policy.js'
+import {
   isTerminalExecutionStatus,
   isTerminalRunStatus,
   TERMINAL_EXECUTION_STATUS_LIST,
+  TERMINAL_RUN_STATUSES,
 } from './delivery.lifecycle.js'
 import {
   createIssueTransaction,
@@ -340,6 +345,66 @@ export async function createNumberedRun(
     ? await write(transaction)
     : await prisma.$transaction(write)
   return row as RunRow
+}
+
+/**
+ * Returns the newest non-terminal Run on `issueId`, or atomically opens a new
+ * `implementing` Run on that Issue under the Issue row lock so concurrent
+ * delegations onto the same Issue share one open Run.
+ */
+export async function findOrCreateOpenRunForIssue(params: {
+  tenantId: string
+  issueId: string
+  projectId: string
+  title: string
+  createdByUserId: string | null
+  timestamp: bigint
+}): Promise<RunRow> {
+  return prisma.$transaction(async (tx) => {
+    await tx.$queryRaw(Prisma.sql`
+      SELECT id FROM projects_issues
+      WHERE tenant_id = ${params.tenantId} AND id = ${params.issueId} FOR UPDATE
+    `)
+    const existing = await tx.run.findFirst({
+      where: {
+        tenantId: params.tenantId,
+        issueId: params.issueId,
+        status: { notIn: [...TERMINAL_RUN_STATUSES] },
+      },
+      orderBy: [{ number: 'desc' }, { createdAt: 'desc' }],
+    })
+    if (existing) return existing as RunRow
+    const run = await createNumberedRun(
+      {
+        id: generateId('run'),
+        tenantId: params.tenantId,
+        issueId: params.issueId,
+        projectId: params.projectId,
+        title: params.title,
+        strategy: 'direct',
+        baseBranch: null,
+        workingBranch: null,
+        targets: [],
+        sourceRef: null,
+        createdByUserId: params.createdByUserId,
+        planId: null,
+        planRevisionId: null,
+        harnessSessionId: null,
+        executionPattern: null,
+        baseRevision: null,
+        result: null,
+        completionSummary: null,
+        createdAt: params.timestamp,
+        updatedAt: params.timestamp,
+      },
+      tx
+    )
+    const started = await tx.run.update({
+      where: { id: run.id },
+      data: { status: 'implementing', startedAt: params.timestamp },
+    })
+    return started as RunRow
+  })
 }
 
 export async function updateRun(
@@ -2868,6 +2933,56 @@ export async function updateProcessRuntime(params: {
             updatedAt: params.updatedAt,
           },
         })
+      }
+      // A live runtime start, connected/running transition or heartbeat proves
+      // the worker process has started: promote any queued/reserved request out
+      // of the queue and renew its lease so it never stays queued or lapses
+      // into recovering/MACHINE_OFFLINE.
+      if (
+        !TERMINAL_PROCESS_STATUSES.has(nextStatus) &&
+        (params.heartbeat === true ||
+          params.runtimeStatus === 'starting' ||
+          params.runtimeStatus === 'connected' ||
+          params.runtimeStatus === 'running')
+      ) {
+        const isStartingOnly =
+          params.runtimeStatus === 'starting' && params.heartbeat !== true
+        const leaseExpiresAt = params.updatedAt + BigInt(RUNNING_LEASE_SECONDS)
+        const openItems = await tx.runDispatchItem.findMany({
+          where: {
+            tenantId: params.tenantId,
+            taskId: execution.id,
+            state: isStartingOnly
+              ? { in: ['requested', 'queued', 'blocked', 'reserved'] }
+              : { notIn: [...TERMINAL_STATES] },
+          },
+          select: { id: true },
+        })
+        if (openItems.length > 0) {
+          const itemIds = openItems.map((item) => item.id)
+          await tx.runDispatchItem.updateMany({
+            where: { id: { in: itemIds } },
+            data: {
+              state: isStartingOnly ? 'starting' : 'running',
+              reasonCode: null,
+              reasonDetail: null,
+              leaseExpiresAt,
+              updatedAt: params.updatedAt,
+            },
+          })
+          await tx.runDispatchAttempt.updateMany({
+            where: {
+              tenantId: params.tenantId,
+              itemId: { in: itemIds },
+              finishedAt: null,
+            },
+            data: {
+              heartbeatAt: params.updatedAt,
+              leaseExpiresAt,
+              ...(params.pid != null ? { workerPid: params.pid } : {}),
+            },
+          })
+        }
       }
       return { kind: 'updated' as const, runtimeStatus: nextStatus }
     }

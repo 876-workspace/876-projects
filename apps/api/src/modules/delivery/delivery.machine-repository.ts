@@ -1,10 +1,15 @@
 import type { EnrollMachine, MachineHeartbeat } from '@876/projects/contracts'
 import type { CheckoutReport } from '@876/projects/contracts'
+import {
+  RUNNING_LEASE_SECONDS,
+  TERMINAL_STATES,
+} from '../execution-requests/execution-request.policy.js'
 import { claimsVersion } from '../issue-claims/issue-claim.pathcheck.js'
 import { reportUncommitted } from '../issue-claims/issue-claim.uncommitted.js'
 import { Prisma } from '../../db/generated/prisma/client.js'
 import { prisma } from '../../db/index.js'
 import { endClosedRunExecutions, endOrphanExecutions } from './delivery.execution-sweep.js'
+import { latestTimestamp, observedProcessIds } from './delivery.machine-identity.js'
 
 export async function enrollMachine(input: {
   tenantId: string
@@ -25,8 +30,9 @@ export async function enrollMachine(input: {
     now,
   } = input
   return prisma.$transaction(async (tx) => {
-    // Serialize first enrollment as well as re-enrollment of an existing ID.
-    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${`${tenantId}:${enrollment.machineId}`}, 0))`
+    // Serialize enrollments per tenant so concurrent re-enrollments of the
+    // same OS fingerprint or machine ID cannot race into duplicate rows.
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${`${tenantId}:machine-enroll`}, 0))`
     const where = { tenantId_id: { tenantId, id: enrollment.machineId } }
     const existing = await tx.machine.findUnique({ where })
     if (
@@ -98,6 +104,49 @@ export async function enrollMachine(input: {
           createdAt: now,
         },
       })
+    // Retire older rows for this same physical machine (re-enrollment after
+    // losing ~/.876/machine-id, or legacy backfilled rows) and fold any open
+    // execution requests onto the active machine ID.
+    const duplicates = await tx.machine.findMany({
+      where: {
+        tenantId,
+        id: { not: enrollment.machineId },
+        OR: [
+          { osFingerprint: enrollment.facts.osFingerprint },
+          {
+            osFingerprint: null,
+            lastHeartbeatAt: null,
+            sampledAt: null,
+            label: enrollment.label,
+          },
+        ],
+      },
+      select: { id: true, ownerUserId: true },
+    })
+    const supersededIds = duplicates
+      .filter(
+        (dup) =>
+          !ownerUserId || !dup.ownerUserId || dup.ownerUserId === ownerUserId
+      )
+      .map((dup) => dup.id)
+    if (supersededIds.length > 0) {
+      await tx.machineEnrollment.updateMany({
+        where: {
+          tenantId,
+          machineId: { in: supersededIds },
+          revokedAt: null,
+        },
+        data: { revokedAt: now },
+      })
+      await tx.runDispatchItem.updateMany({
+        where: {
+          tenantId,
+          machineId: { in: supersededIds },
+          state: { notIn: [...TERMINAL_STATES] },
+        },
+        data: { machineId: enrollment.machineId, updatedAt: now },
+      })
+    }
     return 'enrolled' as const
   })
 }
@@ -115,6 +164,7 @@ export function findMachineCredential(
 export function listMachines(tenantId: string) {
   return prisma.machine.findMany({
     where: { tenantId },
+    include: { enrollments: { select: { revokedAt: true } } },
     orderBy: [{ label: 'asc' }, { id: 'asc' }],
   })
 }
@@ -223,6 +273,71 @@ export async function recordMachineHeartbeat(
           : {}),
       },
     })
+    // A machine heartbeat confirms the machine is online; promote started
+    // requests out of queued/reserved and renew active execution-request leases
+    // for workers confirmed alive on this machine.
+    const openItems = await tx.runDispatchItem.findMany({
+      where: {
+        tenantId,
+        machineId,
+        state: { notIn: [...TERMINAL_STATES] },
+      },
+      select: { id: true, taskId: true, state: true },
+    })
+    if (openItems.length > 0) {
+      const observed = observedProcessIds(updated?.observedProcesses)
+      const freshCutoff = now - BigInt(RUNNING_LEASE_SECONDS)
+      const activeBindings = await tx.executionRuntimeBinding.findMany({
+        where: {
+          tenantId,
+          executionId: { in: openItems.map((item) => item.taskId) },
+          runtimeStatus: { in: ['starting', 'connected', 'running'] },
+        },
+        select: {
+          executionId: true,
+          machineId: true,
+          pid: true,
+          heartbeatAt: true,
+          runtimeUpdatedAt: true,
+          runtimeStatus: true,
+        },
+      })
+      const liveExecutionIds = new Set<string>(observed.executionIds)
+      for (const binding of activeBindings) {
+        const lastBeat = latestTimestamp(
+          binding.heartbeatAt,
+          binding.runtimeUpdatedAt
+        )
+        const onThisMachine =
+          binding.machineId === null || binding.machineId === machineId
+        if (
+          (onThisMachine && lastBeat !== null && lastBeat > freshCutoff) ||
+          (binding.pid !== null && observed.pids.has(binding.pid))
+        ) {
+          liveExecutionIds.add(binding.executionId)
+        }
+      }
+      const aliveIds = openItems
+        .filter((item) => liveExecutionIds.has(item.taskId))
+        .map((item) => item.id)
+      if (aliveIds.length > 0) {
+        const leaseExpiresAt = now + BigInt(RUNNING_LEASE_SECONDS)
+        await tx.runDispatchItem.updateMany({
+          where: { id: { in: aliveIds } },
+          data: {
+            state: 'running',
+            reasonCode: null,
+            reasonDetail: null,
+            leaseExpiresAt,
+            updatedAt: now,
+          },
+        })
+        await tx.runDispatchAttempt.updateMany({
+          where: { tenantId, itemId: { in: aliveIds }, finishedAt: null },
+          data: { heartbeatAt: now, leaseExpiresAt },
+        })
+      }
+    }
     // Include this heartbeat's observations in the tenant-wide cleanup cycle.
     await endClosedRunExecutions(tx, tenantId, now)
     await endOrphanExecutions(tx, tenantId, now)

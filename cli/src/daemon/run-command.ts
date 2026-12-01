@@ -76,7 +76,7 @@ import { prepareIsolatedWorktree } from './worktree.js'
 const execFileAsync = promisify(execFile)
 
 export const RUN_USAGE =
-  'Usage: eight76 run <profile>|--harness <h> --model <m> --name <name> [--title <text>] [--cwd <dir>] [--worktree] [--brief <id>] [--role <role>] [--grant <cap,cap>] [--allow-open-decisions] [--join] [--report <path>] [--parent <id>] [--max-runtime <ms>] [--attach] [--json] -- [prompt args]'
+  'Usage: eight76 run <profile>|--harness <h> --model <m> --name <name> [--title <text>] [--cwd <dir>] [--worktree] [--brief <id>] [--issue <key>] [--role <role>] [--grant <cap,cap>] [--allow-open-decisions] [--join] [--report <path>] [--parent <id>] [--max-runtime <ms>] [--attach] [--json] -- [prompt args]'
 
 export type RunArgs = {
   profile?: string
@@ -88,6 +88,7 @@ export type RunArgs = {
   cwd: string
   worktree?: boolean
   brief?: string
+  issue?: string
   role?: DelegationRole
   grants?: string[]
   allowOpenDecisions?: boolean
@@ -126,6 +127,7 @@ const VALUE_FLAGS = [
   '--title',
   '--cwd',
   '--brief',
+  '--issue',
   '--role',
   '--grant',
   '--report',
@@ -207,6 +209,7 @@ export function parseRunArgs(
     cwd: resolve(cwd, values['--cwd'] ?? '.'),
     ...(worktree ? { worktree: true } : {}),
     ...(values['--brief'] ? { brief: values['--brief'] } : {}),
+    ...(values['--issue']?.trim() ? { issue: values['--issue'].trim() } : {}),
     ...(role.data ? { role: role.data } : {}),
     ...(grants ? { grants } : {}),
     ...(allowOpenDecisions ? { allowOpenDecisions: true } : {}),
@@ -989,6 +992,10 @@ async function createParentOrchestratorExecution(
     }
   }
 
+  if (!issueKey && args.issue) {
+    issueKey = args.issue
+  }
+
   if (!projectId && !issueKey) {
     const manifest = readProjectManifest(args.cwd)
     if (manifest.status === 'ok') {
@@ -1073,6 +1080,7 @@ export async function commandRun(
   const title = await resolveRunTitle(args)
   const request = {
     ...(title ? { title } : {}),
+    ...(args.issue ? { issue: args.issue } : {}),
     ...(args.brief
       ? { briefId: args.brief }
       : { task: args.prompt || 'Interactive session' }),
@@ -1269,7 +1277,7 @@ export async function commandRun(
       parentExecutionId,
       clientRequestId: id,
       ...(args.join ? { join: true } : {}),
-      ...(args.brief ? await claimContext(env.homeDir, args.cwd) : {}),
+      ...(args.brief || args.issue ? await claimContext(env.homeDir, args.cwd) : {}),
     },
     projectsRequestDeadline()
   )

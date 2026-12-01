@@ -45,16 +45,18 @@ import { buildFleetAccounts, toUsageLimitReading } from './delivery.quota-window
 import { listRouteHealth } from './delivery.route-health-service.js'
 import { acquireCollectionLeases, readAccountTrends } from './delivery.usage-history.js'
 import { canSee, visibleAccountRefs, type FleetViewer } from './delivery.fleet-access.js'
+import { canonicalizeMachines, latestTimestamp } from './delivery.machine-identity.js'
 
 const MACHINE_ONLINE_TTL_SECONDS = 180
 
 export function isMachineOnline(
-  row: MachineRow,
+  row: Pick<MachineRow, 'sampledAt' | 'lastHeartbeatAt'>,
   now = nowUnixSeconds()
 ): boolean {
+  const freshAt = latestTimestamp(row.lastHeartbeatAt, row.sampledAt)
   return (
-    row.sampledAt !== null &&
-    now - Number(row.sampledAt) <= MACHINE_ONLINE_TTL_SECONDS
+    freshAt !== null &&
+    now - Number(freshAt) <= MACHINE_ONLINE_TTL_SECONDS
   )
 }
 
@@ -68,7 +70,12 @@ export function selectMatchingMachines(
 }
 
 const hash = (value: string) => createHash('sha256').update(value).digest('hex')
-type MachineRow = Awaited<ReturnType<typeof repository.listMachines>>[number]
+type ListedMachineRow = Awaited<
+  ReturnType<typeof repository.listMachines>
+>[number]
+type MachineRow = Omit<ListedMachineRow, 'enrollments'> & {
+  enrollments?: ListedMachineRow['enrollments']
+}
 type BindingRow = Awaited<
   ReturnType<typeof repository.listActiveBindings>
 >[number]
@@ -407,17 +414,30 @@ export async function fleetStatus(
   ])
   if (routes.error) return routes
   // Private machines, accounts and their usage never leave the service for other users.
-  const rows = allRows.filter((row) => canSee(viewer, row))
-  const visibleMachineIds = new Set(rows.map((row) => row.id))
+  const visibleRows = allRows.filter((row) => canSee(viewer, row))
+  const { machines: rows, aliasToCanonical } = canonicalizeMachines(
+    visibleRows,
+    { isOnline: (row) => isMachineOnline(row, now) }
+  )
+  const visibleMachineIds = new Set(visibleRows.map((row) => row.id))
+  const canonicalIdOf = (id: string) => aliasToCanonical.get(id) ?? id
   const accounts = allAccounts.filter((account) => canSee(viewer, account))
   const visibleRefs = visibleAccountRefs(viewer, allAccounts)
   const limits = visibleRefs
     ? allLimits.filter((row) => visibleRefs.has(row.accountRef))
     : allLimits
-  const bindings = allBindings.filter((binding) =>
-    binding.machineId !== null && visibleMachineIds.has(binding.machineId)
-  )
-  const locks = allLocks.filter((lock) => visibleMachineIds.has(lock.machineId))
+  const bindings = allBindings
+    .filter(
+      (binding) =>
+        binding.machineId !== null && visibleMachineIds.has(binding.machineId)
+    )
+    .map((binding) => ({
+      ...binding,
+      machineId: canonicalIdOf(binding.machineId!),
+    }))
+  const locks = allLocks
+    .filter((lock) => visibleMachineIds.has(lock.machineId))
+    .map((lock) => ({ ...lock, machineId: canonicalIdOf(lock.machineId) }))
   const selected = machine ? selectMatchingMachines(rows, machine) : rows
   if (machine && selected.length !== 1)
     return {
@@ -458,7 +478,7 @@ export async function fleetStatus(
     accountLookup.byRef.set(account.accountRef, entry)
     for (const instance of account.instances) {
       accountLookup.byInstance.set(
-        `${instance.machineId}\0${instance.harnessKey}\0${instance.configLocation}`,
+        `${canonicalIdOf(instance.machineId)}\0${instance.harnessKey}\0${instance.configLocation}`,
         entry
       )
     }
@@ -516,7 +536,10 @@ export async function resolveAvailableTargetMachine(
   target: string,
   now = nowUnixSeconds()
 ): Promise<ServiceResult<MachineRow>> {
-  const rows = await repository.listMachines(tenantId)
+  const { machines: rows } = canonicalizeMachines(
+    await repository.listMachines(tenantId),
+    { isOnline: (row) => isMachineOnline(row, now) }
+  )
   const matches = selectMatchingMachines(rows, target)
   if (matches.length === 0)
     return { data: null, error: getError('projects/machine-not-found') }

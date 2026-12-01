@@ -49,6 +49,7 @@ afterEach(async () => {
 
 type Calls = {
   rounds: Parameters<ServerAdmission['round']>[0][]
+  renews: Parameters<ServerAdmission['renew']>[0][]
   acknowledged: { key: string; leaseId: string; phase: string; pid?: number }[]
   released: { key: string; leaseId: string; code: string; detail: string }[]
   finished: { key: string; leaseId: string | null; exitClass: string }[]
@@ -56,16 +57,26 @@ type Calls = {
 
 /** A board that answers each round with `verdicts[key]`, or nothing when `answer` is null. */
 function fakeBoard(answer: () => Record<string, Verdict> | null) {
-  const calls: Calls = { rounds: [], acknowledged: [], released: [], finished: [] }
+  const calls: Calls = {
+    rounds: [],
+    renews: [],
+    acknowledged: [],
+    released: [],
+    finished: [],
+  }
   const board: Pick<
     ServerAdmission,
-    'round' | 'acknowledge' | 'release' | 'finish'
+    'round' | 'renew' | 'acknowledge' | 'release' | 'finish'
   > = {
     async round(input) {
       calls.rounds.push(input)
       const verdicts = answer()
       if (!verdicts) return null
       return { verdict: (key: string) => verdicts[key] ?? { kind: 'none' } }
+    },
+    async renew(input) {
+      calls.renews.push(input)
+      return true
     },
     async acknowledge(key, leaseId, phase, process) {
       calls.acknowledged.push({ key, leaseId, phase, pid: process?.pid })
@@ -249,6 +260,88 @@ describe('the shared board in launch admission', () => {
       reason: null,
     })
     await engine.cancel('exe_h')
+  })
+
+  it('renews leases for running workers on admitQueued when the queue is empty and skips when idle (PROJ-246)', async () => {
+    let draining = false
+    const { board, calls } = fakeBoard(() => ({
+      exe_live: { kind: 'granted', leaseId: 'lease-live' },
+    }))
+    const engine = await createEngine({
+      admission: board,
+      machine: {
+        tick: async () => {},
+        get isDraining() {
+          return draining
+        },
+      },
+    })
+
+    // Idle machine: no renewal calls.
+    await engine.admitQueued()
+    expect(calls.renews).toEqual([])
+
+    const started = await engine.launch(worker('exe_live'))
+    expect(started.state).toBe('running')
+    const entry = engine.state.entries['exec:exe_live']!
+
+    // Queue is now empty while exe_live runs: admitQueued renews its lease.
+    await engine.admitQueued()
+    expect(calls.renews).toHaveLength(1)
+    expect(calls.renews[0]!.live).toEqual([
+      { key: 'exe_live', pid: entry.pid, startTime: entry.startTime },
+    ])
+
+    // Draining still renews already-running workers without admitting new ones.
+    draining = true
+    await engine.admitQueued()
+    expect(calls.renews).toHaveLength(2)
+
+    await engine.cancel('exe_live')
+  })
+
+  it('admits and acknowledges an older queued launch when a new launch round grants it', async () => {
+    let roundCount = 0
+    const { board, calls } = fakeBoard(() => {
+      roundCount += 1
+      if (roundCount === 1) {
+        return {
+          exe_first: {
+            kind: 'wait',
+            code: 'MACHINE_AT_CAPACITY',
+            detail: 'full',
+          },
+        }
+      }
+      return {
+        exe_first: { kind: 'granted', leaseId: 'lease-first' },
+        exe_second: {
+          kind: 'wait',
+          code: 'MACHINE_AT_CAPACITY',
+          detail: 'another request was admitted first',
+        },
+      }
+    })
+    const engine = await createEngine({ admission: board })
+
+    const first = await engine.launch(worker('exe_first'))
+    expect(first.state).toBe('queued')
+
+    const second = await engine.launch(worker('exe_second'))
+    expect(second.state).toBe('queued')
+    const firstEntry = engine.state.entries['exec:exe_first']!
+    expect(firstEntry.phase).toBe('running')
+    expect(calls.acknowledged).toEqual([
+      {
+        key: 'exe_first',
+        leaseId: 'lease-first',
+        phase: 'running',
+        pid: firstEntry.pid,
+      },
+    ])
+
+    await engine.cancel('exe_first')
+    await engine.cancel('exe_second')
   })
 })
 
