@@ -13,7 +13,11 @@ import { guardBinDir, installGuardBin } from './guard-bin.js'
 import { hostEnvironmentFromProcess } from '../env.js'
 import { createUsageDependencies } from './usage-preflight.js'
 import { collectUsageSnapshot, usageRefreshDelay, type UsageReaderState } from './usage-snapshot.js'
-import { createBucketMap } from './buckets.js'
+import { createBucketMap, readBucketOverrides } from './buckets.js'
+import {
+  createLocalAccountQuotaChecker,
+  evaluateAccountQuota,
+} from './wait-health.js'
 
 import {
   createDaemonApi,
@@ -225,6 +229,9 @@ export async function runDaemon(
       await collectUsageSnapshot(usage, {
         signal: quotaStop.signal, readerState: quotaReaders, runtimeDir: paths.dir, record: true,
       })
+      if (!quotaStop.signal.aborted) {
+        await running?.checkRunningWorkersQuota()
+      }
     })().catch((error) => log(`Quota refresh failed: ${String(error)}`))
       .finally(() => { quotaRefresh = undefined })
   }
@@ -552,6 +559,26 @@ export async function runDaemon(
         harnessKey: launch.harness, accountRef: launch.accountRef, bucket,
       }, observedAt)
     },
+    checkAccountQuota: options.usage
+      ? async (scope) => {
+          const [rows, routes] = await Promise.all([
+            options.usage!.ledger.cached(),
+            options.usage!.ledger.routes(),
+          ])
+          if (rows.length === 0 && routes.length === 0)
+            return { exhausted: false }
+          const buckets =
+            options.usage!.buckets ??
+            createBucketMap(readBucketOverrides(options.homeDir))
+          return evaluateAccountQuota(
+            rows,
+            routes,
+            scope,
+            Math.floor(Date.now() / 1000),
+            buckets
+          )
+        }
+      : createLocalAccountQuotaChecker(options.homeDir),
     onManagedExit: async (entry, classification, outputTail) => {
       if (!entry.executionId) return
       directObserverRetries.delete(entry.executionId)

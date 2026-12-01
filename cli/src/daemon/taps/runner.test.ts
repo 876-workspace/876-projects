@@ -609,4 +609,53 @@ describe('TapRunner', () => {
     await okRunner.stop({ endClass: 'ok', at: Date.now() })
     expect(onModelTurnSucceeded).toHaveBeenCalledTimes(1)
   })
+
+  it('invokes onActivity for work events and onQuotaExhausted for quota events without treating quota as activity', async () => {
+    const dir = await mkdtemp(join(tmpdir(), 'tap-quota-activity-'))
+    dirs.push(dir)
+    const file = join(dir, 'claude-quota.jsonl')
+    const onActivity = vi.fn()
+    const onQuotaExhausted = vi.fn(async () => {})
+    const initLine = JSON.stringify({
+      type: 'system',
+      subtype: 'init',
+      session_id: 'native_q',
+      model: 'claude-sonnet-5-5',
+    })
+    const quotaLine = JSON.stringify({
+      type: 'rate_limit_event',
+      rate_limit_info: { status: 'rejected', resetsAt: 1800003600 },
+      session_id: 'native_q',
+    })
+    await writeFile(file, `${initLine}\n${quotaLine}\n`)
+
+    const runner = new TapRunner({
+      executionId: 'exec_quota',
+      harness: 'claude-code',
+      harnessVersion: '2.1.330',
+      organizationId: 'org_1',
+      projectId: 'prj_1',
+      file,
+      cwd: dir,
+      level: 'lifecycle',
+      provenance: 'stream',
+      parser: createClaudeStreamParser({ cwd: dir, nativeSessionId: 'native_q' }),
+      sink: {
+        ensureObserver: async () => ({ observerId: 'obs_q' }),
+        enqueue: async () => {},
+        handleHook: async () => {},
+        onActivity,
+        onQuotaExhausted,
+      },
+      nativeSessionId: 'native_q',
+      homeDir: dir,
+    })
+
+    await runner.stop({ endClass: 'quota', at: Date.now() })
+    expect(onActivity).toHaveBeenCalledTimes(1)
+    expect(onQuotaExhausted).toHaveBeenCalledTimes(1)
+    expect(onQuotaExhausted).toHaveBeenCalledWith(
+      expect.objectContaining({ resetsAt: 1800003600 })
+    )
+  })
 })

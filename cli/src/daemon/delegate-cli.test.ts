@@ -104,12 +104,12 @@ describe('eight76 delegate CLI', () => {
     await rm(tempHome, { recursive: true, force: true })
   })
 
-  it('prints usage including --parent and returns 2 when neither task nor brief is passed', async () => {
+  it('prints usage including --issue and --parent and returns 2 when neither task nor brief is passed', async () => {
     const out = collector()
     const code = await runCli(['delegate'], env, out)
     expect(code).toBe(2)
     expect(out.lines.join('\n')).toContain(
-      'Usage: eight76 delegate --task <text>|--brief <id> [--parent <id>]'
+      'Usage: eight76 delegate --task <text>|--brief <id> [--issue <key>] [--parent <id>]'
     )
   })
 
@@ -855,6 +855,59 @@ describe('eight76 delegate CLI', () => {
         worktree: true,
       }),
       expect.any(Number)
+    )
+  })
+
+  it('forwards --issue to delegations.create and rejects a missing --issue value (PROJ-246)', async () => {
+    process.env.PROJECTS_EXECUTION_ID = 'agex_parent_root'
+
+    const missingOut = collector()
+    expect(
+      await runCli(['delegate', '--task', 'Fix board', '--issue'], env, missingOut)
+    ).toBe(2)
+    expect(missingOut.lines).toEqual(['--issue needs an Issue key or ID.'])
+    expect(fakeApi.projects.delivery.delegations.create).not.toHaveBeenCalled()
+
+    fakeApi.projects.delivery.delegations.create.mockResolvedValueOnce({
+      data: {
+        taskId: 'agex_child_iss',
+        executionId: 'agex_child_iss',
+        briefId: 'brief_iss',
+        runId: 'run_246',
+        status: 'queued',
+        workState: 'none',
+        hasPendingQuestion: false,
+      },
+      error: null,
+    })
+    fakeApi.projects.delivery.briefs.retrieve.mockResolvedValueOnce({
+      data: { id: 'brief_iss', key: 'PRJ-246', title: 'Fleet board' },
+      error: null,
+    })
+    fakeClient.call.mockResolvedValueOnce({
+      ok: true,
+      executionId: 'agex_child_iss',
+      profile: 'codex',
+      state: 'running',
+      warnings: [],
+    })
+
+    const out = collector()
+    expect(
+      await runCli(
+        ['delegate', '--task', 'Fix board', '--issue', 'PROJ-246'],
+        env,
+        out
+      )
+    ).toBe(0)
+    expect(fakeApi.projects.delivery.delegations.create).toHaveBeenCalledWith(
+      'org_test',
+      expect.objectContaining({
+        task: 'Fix board',
+        issue: 'PROJ-246',
+        parentExecutionId: 'agex_parent_root',
+      }),
+      expect.objectContaining({ signal: expect.any(AbortSignal) })
     )
   })
 })

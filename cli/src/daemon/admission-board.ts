@@ -107,6 +107,34 @@ export class ServerAdmission {
     }
   }
 
+  /**
+   * Renews leases for live workers when nothing is queued (`keys: []` claims
+   * nothing while letting the server refresh active leases and reconcile dead ones).
+   */
+  async renew(input: {
+    capacity: ClaimExecutionRequest['capacity']
+    live: readonly { key: string; pid?: number | null; startTime?: string | null }[]
+  }): Promise<boolean> {
+    const access = await this.access()
+    if (!access || input.live.length === 0) return false
+    try {
+      await access.api.claim(
+        this.deps.machineId,
+        access.credential,
+        {
+          capacity: input.capacity,
+          live: [...input.live],
+          holds: [],
+          keys: [],
+        }
+      )
+      return true
+    } catch (error) {
+      this.fail('renew', error)
+      return false
+    }
+  }
+
   /** The process exists (or is about to): the reservation becomes a running request. */
   async acknowledge(
     key: string,

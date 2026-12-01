@@ -426,6 +426,39 @@ describe('classifyWorkerEnd', () => {
         fromHarnessEvent: true,
       })
     })
+
+    it('extracts a rejected Claude rate_limit_event with resetsAt, ignores allowed events, and clears on later success', () => {
+      const rejected = [
+        JSON.stringify({ type: 'system', subtype: 'init', session_id: 's1' }),
+        JSON.stringify({
+          type: 'rate_limit_event',
+          rate_limit_info: { status: 'rejected', resetsAt: 1800000000 },
+        }),
+      ].join('\n')
+      expect(
+        extractTerminalFailure(rejected, false, { alive: true })
+      ).toMatchObject({
+        fromHarnessEvent: true,
+        message: expect.stringContaining('usage limit reached'),
+      })
+
+      const allowed = [
+        JSON.stringify({ type: 'system', subtype: 'init', session_id: 's1' }),
+        JSON.stringify({
+          type: 'rate_limit_event',
+          rate_limit_info: { status: 'allowed', resetsAt: 1800000000 },
+        }),
+      ].join('\n')
+      expect(extractTerminalFailure(allowed, false, { alive: true })).toBeNull()
+
+      const recovered = [
+        rejected,
+        JSON.stringify({ type: 'result', subtype: 'success', is_error: false }),
+      ].join('\n')
+      expect(
+        extractTerminalFailure(recovered, false, { alive: true })
+      ).toBeNull()
+    })
   })
 })
 

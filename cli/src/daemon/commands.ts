@@ -20,6 +20,7 @@ import {
   findLiveSessionByNativeRef,
   PARENT_SESSION_ENV,
   parseParentSession,
+  readMachineId,
   resolveAncestorEntry,
   resolveParentSessionExecution,
 } from '@876/projects/agent-lineage'
@@ -49,6 +50,20 @@ import {
   uninstallService,
 } from './service.js'
 import { isProcessAlive } from './watcher.js'
+import {
+  createLocalAccountQuotaChecker,
+  DEFAULT_WAIT_INACTIVITY_MS,
+  finalReportEvent,
+  inactivityTimeoutEvent,
+  latestWorkerActivityMs,
+  normalizeLaunchHarness,
+  parseIsoMs,
+  parseWaitDurationMs,
+  processGoneEvent,
+  quotaWaitEvent,
+  waitReasonFor,
+  type AccountQuotaChecker,
+} from './wait-health.js'
 
 export interface DaemonOutput {
   log(message: string): void
@@ -431,47 +446,110 @@ export const terminalLine = (session: AgentSession): DaemonEvent | null => {
         ? 'cancelled'
         : 'exited'
   }
-  return status && TERMINAL.has(status)
-    ? {
-        seq: 0,
-        executionId: session.id,
-        parentExecutionId: session.parentId,
-        runtimeStatus: status as DaemonEvent['runtimeStatus'],
-        endReason:
-          (session.endReason?.reason as DaemonEvent['endReason']) ?? null,
-        ...(session.endReason?.detail
-          ? { endDetail: session.endReason.detail }
-          : {}),
-        reportId: session.report?.id ?? null,
-      }
-    : null
-}
-
-async function apiTerminal(
-  api: DaemonApi | null,
-  executionId: string | null,
-  parentId: string | null,
-  excludeIds?: ReadonlySet<string>
-): Promise<DaemonEvent | null> {
-  const sessions = executionId
-    ? [await api?.session(executionId).catch(() => null)]
-    : ((await (parentId ? api?.session(parentId).catch(() => null) : null))
-        ?.children ?? [])
-  for (const session of sessions) {
-    if (!session) continue
-    if (excludeIds?.has(session.id)) continue
-    const event = terminalLine(session)
-    if (event) return event
+  if (!status || !TERMINAL.has(status)) return null
+  const endReason =
+    (session.endReason?.reason as DaemonEvent['endReason']) ?? null
+  const waitReason = waitReasonFor({
+    runtimeStatus: status as DaemonEvent['runtimeStatus'],
+    endReason,
+  })
+  return {
+    seq: 0,
+    executionId: session.id,
+    parentExecutionId: session.parentId,
+    runtimeStatus: status as DaemonEvent['runtimeStatus'],
+    endReason,
+    ...(waitReason ? { waitReason } : {}),
+    ...(session.endReason?.detail
+      ? { endDetail: session.endReason.detail }
+      : {}),
+    reportId: session.report?.id ?? null,
   }
-  return null
 }
 
 export type WaitDeps = {
   client?: DaemonClient
   api?: DaemonApi | null
   pollMs?: number
+  /** Silence limit before returning `inactivity-timeout`; 0 disables. */
+  inactivityTimeoutMs?: number
+  now?: () => number
+  machineId?: string | null
+  isProcessAlive?: (pid: number, startTime: string | null) => Promise<boolean>
+  checkAccountQuota?: AccountQuotaChecker
   readQuota?: () => Promise<QuotaCheckIn>
   warnings?: string[]
+}
+
+function resolveInactivityTimeoutMs(
+  args: string[],
+  deps: WaitDeps
+): { ok: true; ms: number } | { ok: false; error: string } {
+  const rawFlag = flag(args, '--inactivity-timeout') ?? flag(args, '--stall-timeout')
+  if (rawFlag !== undefined) {
+    const parsed = parseWaitDurationMs(rawFlag)
+    if (parsed === null) {
+      return {
+        ok: false,
+        error:
+          'Invalid --inactivity-timeout: pass a non-negative duration (e.g. 600000, 5m, 30s) or 0 to disable.',
+      }
+    }
+    return { ok: true, ms: parsed }
+  }
+  if (deps.inactivityTimeoutMs !== undefined) {
+    if (
+      !Number.isFinite(deps.inactivityTimeoutMs) ||
+      deps.inactivityTimeoutMs < 0
+    ) {
+      return {
+        ok: false,
+        error:
+          'Invalid --inactivity-timeout: pass a non-negative duration (e.g. 600000, 5m, 30s) or 0 to disable.',
+      }
+    }
+    return { ok: true, ms: deps.inactivityTimeoutMs }
+  }
+  const rawEnv = process.env.PROJECTS_WAIT_INACTIVITY_MS
+  if (rawEnv !== undefined && rawEnv.trim() !== '') {
+    const parsed = parseWaitDurationMs(rawEnv)
+    if (parsed !== null) return { ok: true, ms: parsed }
+  }
+  return { ok: true, ms: DEFAULT_WAIT_INACTIVITY_MS }
+}
+
+function indexLocalProcesses(
+  processes: readonly DaemonProcessSummary[] | null
+): Map<string, DaemonProcessSummary> {
+  const map = new Map<string, DaemonProcessSummary>()
+  if (!processes) return map
+  for (const proc of processes) {
+    if (!proc.executionId) continue
+    const existing = map.get(proc.executionId)
+    if (
+      !existing ||
+      (proc.managed && !existing.managed) ||
+      (proc.phase !== 'finalized' && existing.phase === 'finalized')
+    ) {
+      map.set(proc.executionId, proc)
+    }
+  }
+  return map
+}
+
+function finalizedLocalEvent(proc: DaemonProcessSummary): DaemonEvent {
+  const runtimeStatus = (proc.runtimeStatus ?? 'exited') as DaemonEvent['runtimeStatus']
+  const endReason = (proc.endReason as DaemonEvent['endReason']) ?? null
+  const waitReason = waitReasonFor({ runtimeStatus, endReason })
+  return {
+    seq: 0,
+    executionId: proc.executionId,
+    parentExecutionId: proc.parentExecutionId,
+    runtimeStatus,
+    endReason,
+    ...(waitReason ? { waitReason } : {}),
+    reportId: proc.reportId,
+  }
 }
 
 export async function commandWait(
@@ -483,13 +561,18 @@ export async function commandWait(
   const executionId = args.find(
     (arg, index) =>
       !arg.startsWith('--') &&
-      !['--timeout', '--parent'].includes(args[index - 1] ?? '')
+      ![
+        '--timeout',
+        '--parent',
+        '--inactivity-timeout',
+        '--stall-timeout',
+      ].includes(args[index - 1] ?? '')
   )
   const any = args.includes('--any')
   const json = args.includes('--json')
   if (!executionId && !any) {
     out.log(
-      'Usage: eight76 wait <executionId> | --any [--timeout <ms>] [--json]'
+      'Usage: eight76 wait <executionId> | --any [--timeout <ms>] [--inactivity-timeout <ms>] [--json]'
     )
     return 2
   }
@@ -505,30 +588,64 @@ export async function commandWait(
     out.log('Invalid --timeout: pass a non-negative number of milliseconds.')
     return 2
   }
+  const inactivity = resolveInactivityTimeoutMs(args, deps)
+  if (!inactivity.ok) {
+    out.log(inactivity.error)
+    return 2
+  }
+  const inactivityTimeoutMs = inactivity.ms
+  const now = deps.now ?? Date.now
   const pollMs = deps.pollMs ?? API_POLL_MS
   const client = deps.client ?? clientFor(env)
   const api =
     deps.api !== undefined ? deps.api : await resolveDaemonApi(env.homeDir)
-  const started = Date.now()
+  const localMachineId =
+    deps.machineId !== undefined
+      ? deps.machineId
+      : await readMachineId(env.homeDir).catch(() => null)
+  const checkAlive = deps.isProcessAlive ?? isProcessAlive
+  const checkAccountQuota =
+    deps.checkAccountQuota ??
+    createLocalAccountQuotaChecker(env.homeDir, () => Math.floor(now() / 1000))
+  const started = now()
   const print = async (event: DaemonEvent) => {
+    const waitReason = waitReasonFor(event)
+    const normalized: DaemonEvent =
+      waitReason && !event.waitReason ? { ...event, waitReason } : event
     const quota = await deps.readQuota?.()
     if (json) {
       out.log(
         JSON.stringify({
-          ...event,
+          ...normalized,
+          reason: normalized.waitReason ?? normalized.endReason ?? null,
           ...(quota ? { quota } : {}),
           ...(deps.warnings?.length ? { warnings: deps.warnings } : {}),
         })
       )
     } else {
-      out.log(formatWaitLine(event))
+      out.log(formatWaitLine(normalized))
       if (quota) out.log(quota.text)
+    }
+  }
+  const printTimeout = (waitedMs: number, running: number) => {
+    if (json) {
+      out.log(
+        JSON.stringify({
+          timedOut: true,
+          reason: 'timeout',
+          waitedMs,
+          running,
+          ...(executionId ? { executionId } : { parentExecutionId: parentId }),
+        })
+      )
+    } else {
+      out.log(formatWaitTimeout(waitedMs, running))
     }
   }
 
   // For --any, first return any unconsumed daemon event immediately, then record
-  // children already terminal on the API so earlier finished children never
-  // satisfy subsequent --any waits while another child is still running.
+  // children already terminal or final-reported on the API so earlier finished
+  // children never satisfy subsequent --any waits while another child is still running.
   const baselineApiTerminal = new Set<string>()
   if (!executionId && parentId) {
     const immediate = await client
@@ -544,7 +661,8 @@ export async function commandWait(
       : Promise.resolve(null))
     const initialChildren = parentSession?.children ?? []
     for (const child of initialChildren) {
-      if (terminalLine(child)) baselineApiTerminal.add(child.id)
+      if (terminalLine(child) || finalReportEvent(child))
+        baselineApiTerminal.add(child.id)
     }
     const hasLiveApiChild = initialChildren.some(
       (child) => !baselineApiTerminal.has(child.id)
@@ -565,15 +683,25 @@ export async function commandWait(
         }))
         .catch(() => ({ ok: false as const, live: false }))
       if (daemonCheck.ok && !daemonCheck.live) {
-        out.log(formatWaitTimeout(Date.now() - started, 0))
+        printTimeout(now() - started, 0)
         return 2
       }
     }
   }
 
+  const seenLocalRunning = new Set<string>()
+  const observedActivityAt = new Map<string, number>()
+  const firstObservedAt = new Map<string, number>()
+  const checkStep =
+    inactivityTimeoutMs > 0
+      ? Math.min(pollMs, Math.max(50, Math.floor(inactivityTimeoutMs / 2)))
+      : pollMs
+  let iteration = 0
+
   do {
-    const remaining = Math.max(0, timeoutMs - (Date.now() - started))
-    const slice = Math.min(pollMs, remaining)
+    const remaining = Math.max(0, timeoutMs - (now() - started))
+    const slice = iteration === 0 ? 0 : Math.min(checkStep, remaining)
+    iteration += 1
     let daemonError = false
     const event = await client
       .call(
@@ -593,42 +721,293 @@ export async function commandWait(
       await print(event)
       return 0
     }
-    const remoteEvent = await apiTerminal(
-      api,
-      executionId ?? null,
-      parentId,
-      executionId ? undefined : baselineApiTerminal
-    )
-    if (remoteEvent) {
-      // A session can end on the server before its local worker exits.
-      const stillTracked =
-        executionId &&
-        (await client
+
+    const daemonProcesses = daemonError
+      ? null
+      : await client
           .call('status', {}, 1500)
-          .then(({ processes }) =>
-            processes.some(
-              (process) =>
-                process.executionId === executionId && process.phase !== 'finalized'
-            )
-          )
-          .catch(() => false))
-      if (!stillTracked) {
-        await print(remoteEvent)
-        return 0
+          .then((res) => (Array.isArray(res?.processes) ? res.processes : null))
+          .catch(() => null)
+    const localByExec = indexLocalProcesses(daemonProcesses)
+
+    const remoteSessions: AgentSession[] = executionId
+      ? await (api
+          ? api
+              .session(executionId)
+              .then((s) => (s ? [s] : []))
+              .catch(() => [])
+          : Promise.resolve([]))
+      : ((await (api && parentId
+          ? api.session(parentId).catch(() => null)
+          : Promise.resolve(null)))?.children ?? [])
+    const sessionById = new Map<string, AgentSession>()
+    for (const session of remoteSessions) {
+      if (!executionId && baselineApiTerminal.has(session.id)) continue
+      sessionById.set(session.id, session)
+    }
+
+    const candidateIds: string[] = []
+    if (executionId) {
+      candidateIds.push(executionId)
+    } else {
+      const seen = new Set<string>()
+      for (const id of sessionById.keys()) {
+        seen.add(id)
+        candidateIds.push(id)
+      }
+      for (const proc of daemonProcesses ?? []) {
+        if (
+          proc.executionId &&
+          proc.parentExecutionId === parentId &&
+          !baselineApiTerminal.has(proc.executionId) &&
+          !seen.has(proc.executionId)
+        ) {
+          seen.add(proc.executionId)
+          candidateIds.push(proc.executionId)
+        }
       }
     }
-    if (daemonError) {
-      const waitLeft = timeoutMs - (Date.now() - started)
-      if (waitLeft > 0) await sleep(Math.min(Math.min(1000, pollMs), waitLeft))
+
+    const checkNow = now()
+    for (const id of candidateIds) {
+      const session = sessionById.get(id) ?? null
+      const local = localByExec.get(id) ?? null
+
+      // 1. Daemon already finalized the targeted or observed execution (race with events.next).
+      if ((executionId || seenLocalRunning.has(id)) && local?.phase === 'finalized') {
+        await print(finalizedLocalEvent(local))
+        return 0
+      }
+
+      // 2. Final report filed on 876 Projects (even if the harness process is lingering).
+      let reportEvent = finalReportEvent(session, null, id, parentId)
+      if (!reportEvent && executionId && session?.report === undefined && api) {
+        const reports = await api.reports(executionId).catch(() => null)
+        reportEvent = finalReportEvent(session, reports, id, parentId)
+      }
+      if (reportEvent) {
+        await print(reportEvent)
+        return 0
+      }
+
+      const queued =
+        local?.phase === 'queued' || session?.processStatus === 'pending'
+      if (!firstObservedAt.has(id)) firstObservedAt.set(id, checkNow)
+      const activityMs = latestWorkerActivityMs(
+        local,
+        session,
+        observedActivityAt.get(id),
+        firstObservedAt.get(id)!
+      )
+      if (local !== null || session !== null) {
+        observedActivityAt.set(id, activityMs)
+      }
+
+      // 3. Worker's account hit its quota limit (daemon, API runtime waiting, or usage ledger).
+      if (local?.quotaExhausted) {
+        await print(
+          quotaWaitEvent({
+            executionId: id,
+            parentExecutionId:
+              local.parentExecutionId ?? session?.parentId ?? parentId,
+            runtimeStatus:
+              local.phase === 'exited' || local.phase === 'finalized'
+                ? 'exited'
+                : 'stalled',
+            detail: local.quotaExhausted.detail,
+            reportId: session?.report?.id ?? local.reportId ?? null,
+          })
+        )
+        return 0
+      }
+      if (
+        session?.runtimeSummary?.waiting?.reason === 'quota' ||
+        session?.endReason?.reason === 'usage-limit'
+      ) {
+        await print(
+          quotaWaitEvent({
+            executionId: id,
+            parentExecutionId: session.parentId ?? parentId,
+            runtimeStatus:
+              session.processStatus && TERMINAL.has(session.processStatus)
+                ? (session.processStatus as DaemonEvent['runtimeStatus'])
+                : 'stalled',
+            detail:
+              session.runtimeSummary?.waiting?.detail ??
+              session.endReason?.detail,
+            reportId: session.report?.id ?? local?.reportId ?? null,
+          })
+        )
+        return 0
+      }
+      if (!queued && (local !== null || session !== null)) {
+        const rawHarness =
+          local?.harness ?? session?.identity?.harness?.value ?? null
+        const harness = rawHarness ? normalizeLaunchHarness(rawHarness) : null
+        const model = local?.model ?? session?.identity?.model?.value ?? null
+        const runtimeWithAccount = session?.runtime as
+          | (NonNullable<AgentSession['runtime']> & {
+              accountRef?: string | null
+            })
+          | null
+          | undefined
+        const accountRef =
+          local?.accountRef ??
+          runtimeWithAccount?.accountRef ??
+          (typeof runtimeWithAccount?.metadata?.accountRef === 'string'
+            ? runtimeWithAccount.metadata.accountRef
+            : null)
+        if (harness && accountRef) {
+          const startedMs =
+            local?.startedAt ??
+            parseIsoMs(session?.startedAt) ??
+            firstObservedAt.get(id)!
+          const quotaCheck = await checkAccountQuota({
+            harness,
+            accountRef,
+            model,
+            sinceSec: Math.floor(startedMs / 1000),
+          }).catch(() => null)
+          if (quotaCheck?.exhausted) {
+            await print(
+              quotaWaitEvent({
+                executionId: id,
+                parentExecutionId:
+                  session?.parentId ?? local?.parentExecutionId ?? parentId,
+                runtimeStatus: 'stalled',
+                detail: quotaCheck.detail,
+                reportId: session?.report?.id ?? local?.reportId ?? null,
+              })
+            )
+            return 0
+          }
+        }
+      }
+
+      // 4. Server terminal session (preserving local-process precedence when still alive).
+      const remoteEvent = session ? terminalLine(session) : null
+      if (remoteEvent) {
+        const stillTracked =
+          Boolean(executionId && local && local.phase !== 'finalized') &&
+          remoteEvent.waitReason !== 'quota-exhausted' &&
+          remoteEvent.waitReason !== 'process-gone'
+        if (!stillTracked) {
+          await print(remoteEvent)
+          return 0
+        }
+      }
+
+      // 5. Worker process is gone on this machine (or vanished from daemon status).
+      if (daemonProcesses !== null && seenLocalRunning.has(id) && !local) {
+        await print(
+          processGoneEvent({
+            executionId: id,
+            parentExecutionId: session?.parentId ?? parentId,
+            detail: 'Worker process is no longer tracked by the local daemon.',
+            reportId: session?.report?.id ?? null,
+          })
+        )
+        return 0
+      }
+      if (!local && session && !queued) {
+        const runtime = session.runtime
+        const sameMachine = Boolean(
+          runtime &&
+            ((localMachineId && runtime.machineId === localMachineId) ||
+              (!runtime.machineId &&
+                (runtime.provider === 'local' ||
+                  runtime.provider === '876-daemon')))
+        )
+        if (sameMachine && runtime && runtime.provider !== 't3') {
+          const runtimeMeta = runtime as typeof runtime & {
+            pidStartTime?: string | null
+          }
+          if (
+            typeof runtime.pid === 'number' &&
+            Number.isInteger(runtime.pid) &&
+            runtime.pid > 0
+          ) {
+            const pidStartTime =
+              typeof runtimeMeta.pidStartTime === 'string'
+                ? runtimeMeta.pidStartTime
+                : typeof runtime.metadata?.pidStartTime === 'string'
+                  ? runtime.metadata.pidStartTime
+                  : null
+            const alive = await checkAlive(runtime.pid, pidStartTime)
+            if (!alive) {
+              await print(
+                processGoneEvent({
+                  executionId: id,
+                  parentExecutionId: session.parentId ?? parentId,
+                  detail: `Worker process pid ${runtime.pid} is no longer running.`,
+                  reportId: session.report?.id ?? null,
+                })
+              )
+              return 0
+            }
+          } else if (
+            daemonProcesses !== null &&
+            localMachineId &&
+            runtime.machineId === localMachineId &&
+            (session.processAuthority ?? runtime.authority) === 'projects' &&
+            (session.processStatus === 'connected' ||
+              session.processStatus === 'running')
+          ) {
+            await print(
+              processGoneEvent({
+                executionId: id,
+                parentExecutionId: session.parentId ?? parentId,
+                detail:
+                  'Worker is not tracked by the local daemon and has no live process.',
+                reportId: session.report?.id ?? null,
+              })
+            )
+            return 0
+          }
+        }
+      }
+
+      // 6. Configurable inactivity period elapsed with no worker activity.
+      if (
+        inactivityTimeoutMs > 0 &&
+        !queued &&
+        local?.phase !== 'exited' &&
+        (local !== null || session !== null)
+      ) {
+        const idleMs = Math.max(0, checkNow - activityMs)
+        if (idleMs >= inactivityTimeoutMs) {
+          await print(
+            inactivityTimeoutEvent({
+              executionId: id,
+              parentExecutionId:
+                session?.parentId ?? local?.parentExecutionId ?? parentId,
+              idleMs,
+              limitMs: inactivityTimeoutMs,
+              reportId: session?.report?.id ?? local?.reportId ?? null,
+            })
+          )
+          return 0
+        }
+      }
+
+      if (local && local.phase === 'running') {
+        seenLocalRunning.add(id)
+      }
     }
-  } while (Date.now() - started < timeoutMs)
+
+    if (daemonError) {
+      const waitLeft = timeoutMs - (now() - started)
+      if (waitLeft > 0)
+        await sleep(Math.min(Math.min(1000, checkStep), waitLeft))
+    }
+  } while (now() - started < timeoutMs)
   // A single execution that timed out is still running; for a parent, count its children.
   const running = executionId
     ? 1
     : (await childrenOf(client, api, parentId!)).filter(
         (child) => !TERMINAL.has(child.status)
       ).length
-  out.log(formatWaitTimeout(Date.now() - started, running))
+  printTimeout(now() - started, running)
   return 2
 }
 
@@ -641,7 +1020,11 @@ async function childrenOf(
     .call('children', { parentExecutionId: parentId })
     .then((result) => result.children)
     .catch(() => [] as DaemonProcessSummary[])
-  const remote = (await api?.session(parentId))?.children ?? []
+  // Only this session's own workers: a session sharing the Run with others
+  // (the no-Issue bucket) never lists their children as its own.
+  const remote = (
+    (await api?.session(parentId))?.children ?? []
+  ).filter((child) => child.parentId === undefined || child.parentId === parentId)
   const known = new Set(remote.map((child) => child.id))
   return [
     ...remote.map(childStatusOf),

@@ -50,9 +50,9 @@ import {
 import { recordEndCheckpointSafely } from '../plans/index.js'
 import { missingChangesetNotices } from '../releases/index.js'
 import { createRunTaskInTransaction } from '../run-tasks/index.js'
+import { UNPLANNED_ACTOR_ID } from '../delivery/delivery.lifecycle.js'
 import * as repository from './agent-session.repository.js'
 import {
-  UNPLANNED_ACTOR_ID,
   sessionInclude,
   sessionTree,
   type RuntimeEventInput,
@@ -60,8 +60,6 @@ import {
   type RuntimeItemInput,
   type SessionRow,
 } from './agent-session.mapper.js'
-
-export { UNPLANNED_ACTOR_ID }
 
 class SessionError extends Error {
   constructor(

@@ -59,6 +59,73 @@ describe('eight76 fleet board', () => {
     ).toBe(1)
     expect(lines.join('\n')).toContain('unavailable')
   })
+
+  it('lists live orchestrators on each machine with Issue and running worker count', async () => {
+    const withOrchestrators: ExecutionBoard = {
+      machines: [
+        {
+          machineId: 'hz-main',
+          label: 'hz-main',
+          online: true,
+          orchestrators: [
+            {
+              executionId: 'agex_orch_1',
+              runId: 'run_246',
+              issueId: 'iss_246',
+              issueIdentifier: 'PROJ-246',
+              harness: 'claude-code',
+              title: 'Fleet board follow-up',
+              runningWorkers: 1,
+              ageSeconds: 720,
+            },
+            {
+              executionId: 'agex_orch_2',
+              runId: 'run_247',
+              issueId: 'iss_247',
+              issueIdentifier: 'PROJ-247',
+              harness: 'codex',
+              title: null,
+              runningWorkers: 0,
+              ageSeconds: 45,
+            },
+          ],
+          requests: [request({ key: 'a', state: 'running', ageSeconds: 300 })],
+        },
+        {
+          machineId: 'foxy',
+          label: 'foxy-boxy',
+          online: true,
+          orchestrators: [],
+          requests: [],
+        },
+      ],
+    }
+
+    const text = formatExecutionBoard(withOrchestrators)
+    expect(text).toContain(
+      'hz-main (online): 1 running, 0 waiting, 2 orchestrators'
+    )
+    expect(text).toMatch(
+      /orchestrator\s+PROJ-246\s+agex_orch_1 12m\s+1 running worker\s+\[claude-code\]/
+    )
+    expect(text).toMatch(
+      /orchestrator\s+PROJ-247\s+agex_orch_2 45s\s+0 running workers\s+\[codex\]/
+    )
+    expect(text).toContain('foxy-boxy (online): 0 running, 0 waiting')
+
+    const lines: string[] = []
+    const out = { log: (message: string) => void lines.push(message) }
+    const api = {
+      executionBoard: async () => withOrchestrators,
+    } as unknown as DaemonApi
+    expect(
+      await commandFleet('/h', out, ['board', '--json'], {
+        resolveApi: async () => api,
+      })
+    ).toBe(0)
+    const parsed = JSON.parse(lines.join('\n')) as ExecutionBoard
+    expect(parsed.machines[0]!.orchestrators).toHaveLength(2)
+  })
 })
 
 describe('--max-wait', () => {
@@ -124,5 +191,25 @@ describe('ServerAdmission', () => {
     expect(await otherMachine.round(input)).toBeNull()
     const noApi = new ServerAdmission({ api: () => null, homeDir: home, machineId: 'm1', log: () => {} })
     expect(await noApi.round(input)).toBeNull()
+  })
+
+  it('renews live workers with keys: [] when the queue is empty and skips when no workers are live', async () => {
+    const claim = vi.fn(async (..._args: unknown[]) => ({ claimed: null, waiting: [], ended: [] }))
+    const admission = new ServerAdmission({
+      api: () => ({ executionRequests: { post: vi.fn(), claim } }) as unknown as DaemonApi,
+      homeDir: home, machineId: 'm1', log: () => {},
+    })
+    const capacity = { maxWorkers: 2, availableMb: 4000, pressure: 0 }
+    expect(await admission.renew({ capacity, live: [] })).toBe(false)
+    expect(claim).not.toHaveBeenCalled()
+
+    const live = [{ key: 'exe_live', pid: 4242, startTime: '12345' }]
+    expect(await admission.renew({ capacity, live })).toBe(true)
+    expect(claim).toHaveBeenCalledWith('m1', 'secret', {
+      capacity,
+      live,
+      holds: [],
+      keys: [],
+    })
   })
 })

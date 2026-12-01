@@ -32,10 +32,10 @@ import type { Prisma } from '../../db/generated/prisma/client.js'
 import { serializeRunStep } from '../delivery/index.js'
 import { serializeTaskWorkers } from '../run-tasks/index.js'
 import { sortBriefAttempts } from '../delivery/brief-attempts.js'
-import { isTerminalRunStatus } from '../delivery/delivery.lifecycle.js'
-
-/** Marks the one standing Issue per project that holds unplanned hook sessions. */
-export const UNPLANNED_ACTOR_ID = 'agent-sessions:standing'
+import {
+  isTerminalRunStatus,
+  UNPLANNED_ACTOR_ID,
+} from '../delivery/delivery.lifecycle.js'
 
 export const sessionInclude = {
   run: {
@@ -859,13 +859,19 @@ export function sessionTree(
       runRoots.set(row.runId, row)
   }
   const rootIds = new Set<string>([...runRoots.values()].map((row) => row.id))
+  // The standing no-Issue Run holds every unplanned harness session on the
+  // project, each started by a different orchestrator. Its sessions share a
+  // Run, never a root: each one is its own root and owns only its own workers.
+  const onStandingRun = (row: SessionRow) =>
+    (row.run.issue as { creatorActorId?: string | null } | undefined)
+      ?.creatorActorId === UNPLANNED_ACTOR_ID
   for (const row of ordered) {
     if (
       !row.parentExecutionId &&
       row.delegationDepth === 0 &&
-      !isLiveRow(row) &&
       runRoots.has(row.runId) &&
-      runRoots.get(row.runId)!.id !== row.id
+      runRoots.get(row.runId)!.id !== row.id &&
+      (onStandingRun(row) || !isLiveRow(row))
     ) {
       rootIds.add(row.id)
     }

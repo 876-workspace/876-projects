@@ -203,11 +203,14 @@ describe('parseRunArgs', () => {
           'n',
           '--brief',
           'brf_1',
+          '--issue',
+          'PROJ-246',
           '--allow-open-decisions',
         ],
         cwd
       )
     ).toMatchObject({
+      issue: 'PROJ-246',
       harness: 'codex',
       model: 'gpt-5',
       brief: 'brf_1',
@@ -646,6 +649,77 @@ describe('commandRun', () => {
       expect.objectContaining({ signal: expect.any(AbortSignal) })
     )
     expect(lines[0]).toContain('agex_auto_parent')
+  })
+
+  it('forwards --issue to delegations.create and uses it when auto-creating a parent orchestrator (PROJ-246)', async () => {
+    vi.stubEnv('PROJECTS_PARENT_SESSION', '')
+    const lines: string[] = []
+    const create = vi.fn().mockResolvedValue({
+      data: { executionId: 'exe_child', runId: 'run_246' },
+      error: null,
+    })
+    const sessionStart = vi.fn().mockResolvedValue({
+      data: {
+        session: { id: 'agex_auto_246' },
+        url: '/agents/agex_auto_246',
+        workerBrief: '',
+      },
+      error: null,
+    })
+    const call = vi.fn().mockResolvedValue({
+      ok: true,
+      executionId: 'exe_child',
+      profile: 'claude2',
+      state: 'running',
+      warnings: [],
+    })
+
+    const code = await commandRun(
+      env,
+      { log: (line) => lines.push(line) },
+      [
+        'claude2',
+        '--name',
+        'worker-246',
+        '--issue',
+        'PROJ-246',
+        '--',
+        'Fix fleet board attribution',
+      ],
+      {
+        cwd,
+        profiles: DEFAULT_PROFILES,
+        parentExecutionId: async () => undefined,
+        api: {
+          organizationId: 'org_1',
+          projects: {
+            agentSessions: { start: sessionStart },
+            delivery: {
+              delegations: { create },
+            },
+          },
+        } as unknown as DelegationApi,
+        client: async () => ({ call }),
+      }
+    )
+
+    expect(code).toBe(0)
+    expect(sessionStart).toHaveBeenCalledWith(
+      'org_1',
+      expect.objectContaining({
+        issueKey: 'PROJ-246',
+      }),
+      expect.objectContaining({ signal: expect.any(AbortSignal) })
+    )
+    expect(create).toHaveBeenCalledWith(
+      'org_1',
+      expect.objectContaining({
+        issue: 'PROJ-246',
+        task: 'Fix fleet board attribution',
+        parentExecutionId: 'agex_auto_246',
+      }),
+      expect.objectContaining({ signal: expect.any(AbortSignal) })
+    )
   })
 
   describe('auto-created parent (PROJ-210)', () => {

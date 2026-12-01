@@ -196,12 +196,28 @@ export const moveExecutionRequestSchema = z
   .strict()
 export type MoveExecutionRequest = z.infer<typeof moveExecutionRequestSchema>
 
+/** A live top-level agent session (orchestrator) running on a machine. */
+export const executionBoardOrchestratorSchema = z.object({
+  executionId: z.string(),
+  runId: z.string(),
+  issueId: z.string(),
+  issueIdentifier: z.string().nullable(),
+  harness: z.string().nullable(),
+  title: z.string().nullable(),
+  runningWorkers: z.number().int().min(0),
+  ageSeconds: z.number(),
+})
+export type ExecutionBoardOrchestrator = z.infer<
+  typeof executionBoardOrchestratorSchema
+>
+
 export const executionBoardSchema = z.object({
   machines: z.array(
     z.object({
       machineId: z.string(),
       label: z.string(),
       online: z.boolean(),
+      orchestrators: z.array(executionBoardOrchestratorSchema).optional(),
       requests: z.array(executionRequestSchema),
     })
   ),
