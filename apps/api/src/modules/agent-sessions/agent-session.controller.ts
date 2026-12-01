@@ -3,7 +3,12 @@ import { z } from 'zod'
 import { getError } from '../../http/errors.js'
 import { parseRequestInput, sendProjectsResult } from '../../http/result.js'
 import { getActorUserId } from '../../http/session-auth.js'
-import { getRequestProjectAccessScope } from '../software/project-access.js'
+import {
+  getRequestProjectAccessScope,
+  isPlainService,
+  resolveProjectActor,
+  resolveProjectScope,
+} from '../software/project-access.js'
 import { listClaims } from '../issue-claims/issue-claim.list.js'
 import {
   claimOrCreate,
@@ -35,7 +40,13 @@ export async function start(req: Request, res: Response) {
     await service.start(
       params.data.organizationId,
       body.data,
-      getActorUserId(req, res)
+      getActorUserId(req, res),
+      async (projectId) => {
+        const actor = await resolveProjectActor(req, res)
+        if (isPlainService(actor)) return !actor.operatorRead
+        const access = await resolveProjectScope(params.data.organizationId, projectId, actor, 'write')
+        return access.error === null
+      }
     ),
     201
   )

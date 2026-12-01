@@ -128,6 +128,8 @@ export type DaemonApi = {
   /** Asks every machine that ran the Run's Executions for a cleanup pass. */
   runCleanup?(runId: string): Promise<MachineCommand[]>
   activity?(executionId: string, text: string, running: boolean): Promise<void>
+  /** Ends an execution no daemon owns, on the server. Null when it is absent or already ended. */
+  endUnowned?(executionId: string, summary: string): Promise<boolean | null>
   session(executionId: string): Promise<AgentSession | null>
   /** Distinguishes an absent Execution (not_found) from transient/auth/network errors (unreadable). */
   sessionLookup?(executionId: string): Promise<SessionLookupResult>
@@ -404,6 +406,17 @@ export function createDaemonApi(
         },
         AbortSignal.timeout(WRITE_TIMEOUT_MS)
       )
+    },
+    async endUnowned(executionId, summary) {
+      const result = await http.post(
+        DAEMON_ENDPOINTS.endSession(executionId),
+        { outcome: 'cancelled', endReason: 'canceled', summary, onlyUnowned: true },
+        AbortSignal.timeout(WRITE_TIMEOUT_MS)
+      )
+      if (!result.error) return true
+      return ['agent-sessions/not-found', 'agent-sessions/ended'].includes(result.error.code ?? '')
+        ? null
+        : false
     },
     async session(executionId) {
       return (await http.session(executionId, read())).data

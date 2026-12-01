@@ -16,6 +16,9 @@ const mocks = vi.hoisted(() => ({
   startLookups: vi.fn(),
   findOpenRunByIssue: vi.fn(),
   reconcile: vi.fn(),
+  reconcileOrphans: vi.fn(),
+  endClosedRunExecutions: vi.fn(),
+  findOpenByNativeRef: vi.fn(),
   replaceWorkers: vi.fn(),
   diagnoseInvalidWorkers: vi.fn(),
   checkpoint: vi.fn(async () => undefined),
@@ -70,6 +73,9 @@ vi.mock('./agent-session.repository.js', () => ({
   startLookups: mocks.startLookups,
   findOpenRunByIssue: mocks.findOpenRunByIssue,
   reconcile: mocks.reconcile,
+  reconcileOrphans: mocks.reconcileOrphans,
+  endClosedRunExecutions: mocks.endClosedRunExecutions,
+  findOpenByNativeRef: mocks.findOpenByNativeRef,
   replaceTaskWorkers: mocks.replaceWorkers,
   diagnoseInvalidTaskWorkers: mocks.diagnoseInvalidWorkers,
 }))
@@ -217,7 +223,9 @@ const tx = {
   workItemType: { findFirst: vi.fn() },
   run: { update: vi.fn() },
   execution: { update: vi.fn() },
+  machine: { findMany: vi.fn(), findUnique: vi.fn() },
   executionRuntimeBinding: {
+    findFirst: vi.fn(),
     findUnique: vi.fn(),
     create: vi.fn(),
     update: vi.fn(),
@@ -243,6 +251,30 @@ beforeEach(() => {
   vi.spyOn(Date, 'now').mockReturnValue(Number(timestamp) * 1000)
   rows = []
   mocks.reconcile.mockResolvedValue([])
+  mocks.reconcileOrphans.mockResolvedValue([])
+  mocks.endClosedRunExecutions.mockResolvedValue([])
+  tx.machine.findMany.mockResolvedValue([])
+  tx.machine.findUnique.mockImplementation(async ({ where }) => ({ id: where.tenantId_id.id }))
+  // The same rule the repository query applies: newest open row for the ref.
+  mocks.findOpenByNativeRef.mockImplementation(
+    async (_tx: unknown, _tenant: string, nativeRef: string) =>
+      ((await mocks.list()) as SessionRow[])
+        .filter(
+          (row) =>
+            row.nativeRef === nativeRef &&
+            row.finishedAt === null &&
+            row.sessionOutcome === null &&
+            !['completed', 'failed', 'cancelled', 'canceled'].includes(
+              row.status
+            )
+        )
+        .sort(
+          (a, b) =>
+            Number(
+              (b.startedAt ?? b.createdAt) - (a.startedAt ?? a.createdAt)
+            ) || b.id.localeCompare(a.id)
+        )[0] ?? null
+  )
   tx.runtimeSessionBinding.findMany.mockResolvedValue([])
   tx.executionRuntimeProjection.findMany.mockResolvedValue([])
   tx.executionItem.findMany.mockResolvedValue([])
@@ -1235,7 +1267,7 @@ Without Projects access, return report for orchestrator to save, then:
     expect(mocks.issue).not.toHaveBeenCalled()
   })
   it.each(['completed', 'failed', 'cancelled', 'handed_off'] as const)(
-    'ends with outcome %s and completes the root run, leaving children alone',
+    'ends with outcome %s and closes all executions on the root run',
     async (outcome) => {
       rows.push(
         row(),
@@ -1253,7 +1285,7 @@ Without Projects access, return report for orchestrator to save, then:
       expect(rows[0]?.status).toBe(
         outcome === 'handed_off' ? 'completed' : outcome
       )
-      expect(rows[1]?.finishedAt).toBeNull()
+      expect(mocks.endClosedRunExecutions).toHaveBeenCalledWith(tx, 'tenant', timestamp, 'run')
       expect(tx.run.update).toHaveBeenCalledWith(
         expect.objectContaining({
           data: expect.objectContaining({ status: 'completed' }),
@@ -1261,6 +1293,38 @@ Without Projects access, return report for orchestrator to save, then:
       )
     }
   )
+
+  it('only cancels an unowned execution and leaves its run open', async () => {
+    rows.push(row())
+    tx.executionRuntimeBinding.findFirst.mockResolvedValueOnce({ executionId: 'root' })
+    const input = { outcome: 'cancelled', summary: 'Cancel', onlyUnowned: true } as const
+    expect((await service.end('org', 'root', input)).error?.code).toBe('agent-sessions/runtime-owned')
+    expect(tx.execution.update).not.toHaveBeenCalled()
+
+    tx.executionRuntimeBinding.findFirst.mockResolvedValueOnce(null)
+    expect((await service.end('org', 'root', input)).data?.outcome).toBe('cancelled')
+    expect(tx.run.update).not.toHaveBeenCalled()
+  })
+  it('refuses to cancel an execution named by a fresh observed process', async () => {
+    rows.push(row())
+    tx.executionRuntimeBinding.findFirst.mockResolvedValueOnce(null)
+    tx.machine.findMany.mockResolvedValueOnce([
+      { observedProcesses: [{ executionId: 'root' }] },
+    ])
+
+    const result = await service.end('org', 'root', {
+      outcome: 'cancelled',
+      summary: 'Cancel',
+      onlyUnowned: true,
+    })
+
+    expect(result.error?.code).toBe('agent-sessions/runtime-owned')
+    expect(tx.machine.findMany).toHaveBeenCalledWith({
+      where: { tenantId: 'tenant', lastHeartbeatAt: { gt: timestamp - 900n } },
+      select: { observedProcesses: true },
+    })
+    expect(tx.execution.update).not.toHaveBeenCalled()
+  })
   it('lists root trees and preserves all owned workers independent of their state', async () => {
     rows.push(
       row('live'),
@@ -1299,7 +1363,7 @@ Without Projects access, return report for orchestrator to save, then:
       })
     )
     expect((await service.list('org')).data?.sessions).toEqual([])
-    expect(mocks.reconcile).toHaveBeenCalledWith(tx, 'tenant', timestamp)
+    expect(mocks.reconcile).toHaveBeenCalledWith(tx, 'tenant', timestamp, new Set())
     expect(
       (await service.list('org', { state: 'all' })).data?.sessions
     ).toHaveLength(2)
@@ -1584,14 +1648,28 @@ describe('session activity', () => {
     const expectedIds = sessionRows.map((entry) => entry.id)
     expect(tx.executionRuntimeProjection.findMany).toHaveBeenCalledWith({
       where: { tenantId: 'tenant', executionId: { in: expectedIds } },
+      select: {
+        executionId: true, observerHealth: true, nativeSessionState: true,
+        currentActivity: true, currentActivityAt: true, lastRuntimeEventAt: true,
+        lastMcpActivityAt: true, quotaStateJson: true, openTurnStartedAt: true,
+        approvalRequestedAt: true, approvalDecidedAt: true, quotaExhaustedAt: true,
+      },
     })
     expect(tx.executionItem.findMany).toHaveBeenCalledWith({
       where: { tenantId: 'tenant', executionId: { in: expectedIds } },
-      include: { modelCall: true },
+      select: {
+        id: true, executionId: true, kind: true, title: true, status: true,
+        startedAt: true, endedAt: true, safeAttributesJson: true,
+        modelCall: { select: { tokensIn: true, tokensOut: true, tokensCached: true } },
+      },
       orderBy: [{ startedAt: 'desc' }, { id: 'desc' }],
     })
     expect(tx.runtimeEvent.findMany).toHaveBeenCalledWith({
       where: { tenantId: 'tenant', executionId: { in: expectedIds } },
+      select: {
+        executionId: true, kind: true, occurredAt: true, receivedAt: true,
+        source: true, safeAttributesJson: true,
+      },
       orderBy: [{ occurredAt: 'desc' }, { receivedAt: 'desc' }, { id: 'desc' }],
     })
 
@@ -1641,10 +1719,7 @@ describe('session activity', () => {
   })
 
   it('marks provider t3 from t3Thread ancestry and drops unknown machineId to avoid FK failure', async () => {
-    const txWithMachine = tx as typeof tx & {
-      machine: { findUnique: ReturnType<typeof vi.fn> }
-    }
-    txWithMachine.machine = { findUnique: vi.fn().mockResolvedValue(null) }
+    tx.machine.findUnique.mockResolvedValueOnce(null)
     tx.executionRuntimeBinding.findUnique.mockResolvedValueOnce(null)
     const result = await service.start('org', {
       title: 'Observed T3 ancestor session',
@@ -1654,7 +1729,7 @@ describe('session activity', () => {
       identity: { harness: 'claude-code', source: 'reported' },
     })
     expect(result.error).toBeNull()
-    expect(txWithMachine.machine.findUnique).toHaveBeenCalledWith({
+    expect(tx.machine.findUnique).toHaveBeenCalledWith({
       where: {
         tenantId_id: { tenantId: 'tenant', id: 'mach_unenrolled' },
       },
@@ -1667,7 +1742,6 @@ describe('session activity', () => {
         threadRef: null,
       }),
     })
-    delete (tx as { machine?: unknown }).machine
   })
 
   it('does not create a local runtime binding when only machineId is supplied on start', async () => {
@@ -1855,7 +1929,7 @@ describe('session activity', () => {
         { type: 'agent', id: 'agent-sessions:standing' }
       )
       expect(mocks.run).toHaveBeenCalledTimes(1)
-      expect(tx.$executeRaw).toHaveBeenCalledTimes(2)
+      expect(tx.$executeRaw.mock.calls.filter(([, key]) => key === 'standing-issue:tenant:project')).toHaveLength(2)
     })
 
     it('moves the live unplanned session to the real Issue without a duplicate', async () => {
@@ -1893,6 +1967,122 @@ describe('session activity', () => {
         data: expect.objectContaining({ sessionTitle: 'Real work' }),
       })
       expect(rows.filter((r) => r.finishedAt === null)).toHaveLength(1)
+    })
+  })
+
+  describe('rebinding and Issue choice', () => {
+    it('moves an open session to the Issue a later start names, with its title and tasks (defect F)', async () => {
+      rows.push(
+        row('hooked', {
+          nativeRef: 'claude-code:o',
+          runId: 'run-other',
+          run: {
+            id: 'run-other',
+            steps: [],
+            projectId: 'project',
+            issueId: 'other',
+            issue: { id: 'other', identifier: 'INV-235', goalId: null },
+          },
+        })
+      )
+      mocks.findOpenRunByIssue.mockResolvedValue({
+        id: 'run-215',
+        status: 'implementing',
+        startedAt: 1n,
+      })
+      const result = await service.start('org', {
+        title: 'Fleet board',
+        issueKey: 'PRJ-215',
+        nativeRef: 'claude-code:o',
+        identity: { role: 'orchestrator', source: 'reported' },
+        tasks: [{ title: 'Fix the live view', status: 'in_progress' }],
+      })
+      expect(result.error).toBeNull()
+      expect(mocks.execution).not.toHaveBeenCalled()
+      expect(tx.execution.update).toHaveBeenCalledWith({
+        where: { id: 'hooked' },
+        data: expect.objectContaining({
+          runId: 'run-215',
+          sessionTitle: 'Fleet board',
+        }),
+      })
+      const claims = await import('../issue-claims/index.js')
+      expect(claims.releaseForExecutions).toHaveBeenCalledWith(
+        tx,
+        'tenant',
+        ['hooked'],
+        'moved',
+        expect.any(BigInt)
+      )
+      // The claim on the new Issue goes through the same claim rules as a fresh start.
+      expect(claims.claimIssue).toHaveBeenCalledWith(
+        tx,
+        expect.objectContaining({ executionId: 'hooked' })
+      )
+    })
+
+    it('never moves a worker delegated on a Brief when it names an Issue', async () => {
+      tx.issue.findFirst.mockResolvedValue(null)
+      rows.push(
+        row('worker', {
+          nativeRef: 'claude-code:w',
+          briefId: 'brief',
+          runId: 'run-brief',
+          run: {
+            id: 'run-brief',
+            steps: [],
+            projectId: 'project',
+            issueId: 'other',
+            issue: { id: 'other', identifier: 'INV-1', goalId: null },
+          },
+        })
+      )
+      await service.start('org', {
+        title: 'x',
+        issueKey: 'PRJ-215',
+        nativeRef: 'claude-code:w',
+      })
+      expect(tx.execution.update).not.toHaveBeenCalledWith({
+        where: { id: 'worker' },
+        data: expect.objectContaining({ runId: expect.any(String) }),
+      })
+    })
+
+    it('starts with a project and no Issue in that project, never on another project (defect D)', async () => {
+      tx.issue.findFirst.mockResolvedValue(null)
+      const result = await service.start('org', {
+        title: 'Storage work',
+        projectKey: 'STO',
+        nativeRef: 'claude-code:s',
+      })
+      expect(result.error).toBeNull()
+      expect(mocks.issue).toHaveBeenCalledWith(
+        tx,
+        expect.objectContaining({ projectId: 'project', title: 'Storage work' }),
+        { type: 'agent' }
+      )
+      // Every Issue lookup the start made is scoped to the project it was given.
+      for (const [args] of tx.issue.findFirst.mock.calls)
+        expect(args.where.projectId ?? 'project').toBe('project')
+    })
+
+    it('refuses a start that names neither a project nor an Issue', async () => {
+      const result = await service.start('org', { title: 'Lost' })
+      expect(result.error?.code).toBe('agent-sessions/project-required')
+      expect(mocks.issue).not.toHaveBeenCalled()
+    })
+  })
+
+  describe('bounded live listing (defect E)', () => {
+    it('loads only open and recently ended rows, never the whole history', async () => {
+      await service.list('org', {})
+      const since = mocks.list.mock.calls.at(-1)![2] as bigint
+      expect(since).toBe(timestamp - 24n * 60n * 60n)
+    })
+
+    it('lists ended history without a window but capped by the repository', async () => {
+      await service.list('org', { state: 'ended' })
+      expect(mocks.list.mock.calls.at(-1)![2]).toBeUndefined()
     })
   })
 

@@ -140,6 +140,7 @@ export const endSchema = object({
   summary: z.string().max(2000),
   endReason: enumValue('endReason', AGENT_END_REASONS).optional(),
   endDetail: z.string().max(900).optional(),
+  onlyUnowned: z.literal(true).optional(),
   acknowledgements: z
     .array(
       z

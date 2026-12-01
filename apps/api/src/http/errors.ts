@@ -42,6 +42,10 @@ export const PROJECTS_ERRORS = {
     message: 'This agent session has ended.',
     httpStatus: 409 as HttpStatusCode,
   },
+  'agent-sessions/runtime-owned': {
+    message: 'A runtime still owns this execution. Cancel it through its daemon.',
+    httpStatus: 409 as HttpStatusCode,
+  },
   'agent-sessions/project-required': {
     message: 'A project is required.',
     httpStatus: 422 as HttpStatusCode,

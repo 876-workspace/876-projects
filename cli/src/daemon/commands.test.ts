@@ -707,3 +707,35 @@ describe('daemon commands', () => {
     await commandWait(host(), out, ['agex_unobs', '--timeout', '5000'])
   }, 15_000)
 })
+
+describe('commandCancel for an execution no daemon owns', () => {
+  it('ends it on the server instead of reporting that nothing is running', async () => {
+    const endUnowned = vi.fn(async () => true)
+    const code = await commandCancel(
+      host(),
+      out,
+      ['agex_ghost', '--reason', 'stale'],
+      { api: { ...api, endUnowned } }
+    )
+    expect(code).toBe(0)
+    expect(endUnowned).toHaveBeenCalledWith('agex_ghost', 'stale')
+    expect(lines.join('\n')).toContain('ended agex_ghost on the server')
+  })
+
+  it('says it is not running when the server has no such session', async () => {
+    const endUnowned = vi.fn(async () => null)
+    const code = await commandCancel(host(), out, ['agex_gone'], {
+      api: { ...api, endUnowned },
+    })
+    expect(code).toBe(1)
+    expect(lines).toEqual(['agex_gone is not running'])
+  })
+
+  it('reports a server refusal instead of claiming success', async () => {
+    const code = await commandCancel(host(), out, ['agex_x'], {
+      api: { ...api, endUnowned: async () => false },
+    })
+    expect(code).toBe(1)
+    expect(lines.join('\n')).toContain('the server did not end it')
+  })
+})

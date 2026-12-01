@@ -961,3 +961,26 @@ describe('mapSession runtimeSummary', () => {
     ])
   })
 })
+
+describe('mapSession closed runs (defect H)', () => {
+  const open = (runStatus: string, now = Date.now()) =>
+    mapSession(
+      row({
+        id: 'w',
+        startedAt: BigInt(Math.floor(now / 1000)),
+        lastServerActivityAt: BigInt(Math.floor(now / 1000)),
+        run: { ...run, status: runStatus },
+      }),
+      'root',
+      now
+    ).state
+  it.each(['completed', 'canceled', 'failed'])(
+    'never counts an open execution of a %s run as live',
+    (status) => {
+      expect(open(status)).toBe('ended')
+    }
+  )
+  it('still counts an open execution of an active run', () => {
+    expect(open('implementing')).not.toBe('ended')
+  })
+})

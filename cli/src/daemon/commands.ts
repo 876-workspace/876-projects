@@ -692,24 +692,48 @@ export async function commandChildren(
 export async function commandCancel(
   env: HostEnvironment,
   out: DaemonOutput,
-  args: string[]
+  args: string[],
+  deps: { api?: DaemonApi | null } = {}
 ): Promise<number> {
   const executionId = args.find((arg) => !arg.startsWith('--'))
   if (!executionId) {
     out.log('Usage: eight76 cancel <executionId> [--reason <text>]')
     return 2
   }
+  const reason = flag(args, '--reason')
+  let daemonCancelled = false
   try {
-    const { cancelled } = await clientFor(env).call('cancel', {
-      executionId,
-      reason: flag(args, '--reason'),
-    })
-    out.log(
-      cancelled ? `cancelling ${executionId}` : `${executionId} is not running`
-    )
-    return cancelled ? 0 : 1
+    daemonCancelled = (
+      await clientFor(env).call('cancel', { executionId, reason })
+    ).cancelled
   } catch {
-    out.log('The daemon is not running, so nothing can be cancelled.')
+    // No daemon is running, or it did not answer: fall through to the server.
+  }
+  if (daemonCancelled) {
+    out.log(`cancelling ${executionId}`)
+    return 0
+  }
+  // No daemon owns this execution, so nothing local can stop it. End it on the
+  // server so it stops counting as running in the live view.
+  try {
+    const api =
+      deps.api !== undefined ? deps.api : await resolveDaemonApi(env.homeDir)
+    const ended = await api?.endUnowned?.(
+      executionId,
+      reason ?? 'Cancelled with no owning daemon.'
+    )
+    if (ended) {
+      out.log(`ended ${executionId} on the server (no daemon owns it)`)
+      return 0
+    }
+    out.log(
+      ended === null
+        ? `${executionId} is not running`
+        : `${executionId} is not running here, and the server did not end it.`
+    )
+    return 1
+  } catch {
+    out.log(`${executionId} is not running, and the server could not be reached.`)
     return 1
   }
 }
