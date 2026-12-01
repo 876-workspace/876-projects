@@ -16,7 +16,7 @@ Those routes, their feature components in `src/features/delivery/` and `src/feat
 
 1. A grid view beside the existing list views, switched with Console's `ListViewSwitcher` and saved with the existing view preference.
 2. Numbered rows, sticky header, column icons, status pills, chips for agent or assignee, dates, durations, and cost and token columns where present.
-3. Toolbar: hide fields, filter, group and sort, reusing Projects' existing filter and saved-view logic. No new query parameters unless the list already supports the option.
+3. Toolbar, in the single toolbar row Phase 3 built (no filters elsewhere on the page): hide fields, filter, group and sort, reusing Projects' existing filter and saved-view logic. No new query parameters unless the list already supports the option.
 4. Footer: record count, and average or sum for numeric columns from the loaded page, labelled as such.
 5. Saved views in the left list or sidebar where Projects already has saved views.
 6. Phone: falls back to Console's phone list.

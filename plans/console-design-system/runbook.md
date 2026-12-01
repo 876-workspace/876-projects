@@ -6,13 +6,13 @@ Orchestrator: Claude in `/root/wt/projects-design-system`, branch `feat/console-
 
 | Phase | Brief | Worker | Status | Report |
 | --- | --- | --- | --- | --- |
-| Phase 1 | 01-console-theme-and-tokens | Codex `gpt-6.2-sol` medium | Not started | |
-| Phase 2 | 02-primitives-forms-and-overlays | Codex `gpt-6.2-sol` medium | Not started | |
-| Phase 3 | 03-data-layout-and-navigation | Codex `gpt-6.2-sol` medium | Not started | |
-| Phase 4 | 04-agent-timeline | Codex `gpt-6.2-sol` medium | Not started | |
-| Phase 5 | 05-grid-view | Codex `gpt-6.2-sol` medium | Not started | |
-| Phase 6 | 06-report-and-usage-dashboards | Codex `gpt-6.2-sol` medium | Not started | |
-| Phase 7 | 07-rota-and-week-calendar | Codex `gpt-6.2-sol` medium | Not started | |
+| Phase 1 | 01-console-theme-and-tokens | `claude3-sonnet-medium` (Codex and Gemini out of quota on 2026-12-01) | Running: `agex_01a231b0d57377409b1696fba72b399c` | |
+| Phase 2 | 02-primitives-forms-and-overlays | `claude3-sonnet-high` or agy Neon | Not started | |
+| Phase 3 | 03-data-layout-and-navigation | `claude3-sonnet-high` or agy Neon | Not started | |
+| Phase 4 | 04-agent-timeline | `claude3-sonnet-high` or agy Neon | Not started | |
+| Phase 5 | 05-grid-view | `claude3-sonnet-high` or agy Neon | Not started | |
+| Phase 6 | 06-report-and-usage-dashboards | `claude3-sonnet-high` or agy Neon | Not started | |
+| Phase 7 | 07-rota-and-week-calendar | `claude3-sonnet-high` or agy Neon | Not started | |
 | Phase 8 | 08-documentation | Gemini Neon or Hydrogen | Not started | |
 
 ## Per phase

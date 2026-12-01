@@ -19,7 +19,8 @@ Copy Console's `data/`, `layout/` and `navigation/` modules into Projects, move 
 5. Copy the 876 modules Console's `Dashboard` needs (`@876/ui/dashboard/spans`, `charts/sr-table`, `@876/core/dashboards/layout`, `@876/core/metrics/result`) into Projects only as far as the copied modules need them, under `src/components/ui/dashboard/` and `src/lib/`. List them in the report.
 6. Keep domain components such as `work-item-icon` and `work-item-row`, moved into `src/features/` or `src/components/patterns/` without the `projects-` prefix.
 7. Phone layouts follow Console's README (headerless phone lists, floating actions, phone title bar).
-8. Take light and dark, desktop and phone screenshots of Home, Issues, a Project, Runs, a Run, Settings and Fleet into `plans/console-design-system/reports/03-screenshots/`.
+8. **List pages carry one filter control, not scattered filters** (owner, 2026-12-01: "there are a lot of filters on the page scattered all about, and I don't like it. I want to remove them"). On every list page (Issues, project Issues, Runs, Goals, Projects, Cycles, Decisions, Inbox, My work, Triage, Reports and Settings lists), remove standalone filter bars, status tabs, select rows and inline filter links. Replace them with Console's `ResourceToolbar`: a view heading with saved views on the left, and on the right one Filter button that opens a menu of every existing filter, plus Sort and Display. Active filters show as removable chips in one row under the toolbar, as in `research/frames/f09.png`. Keep the existing URL query parameters and filter logic; only the controls move. List each page changed and the controls removed in the report.
+9. Take light and dark, desktop and phone screenshots of Home, Issues, a Project, Runs, a Run, Settings and Fleet into `plans/console-design-system/reports/03-screenshots/`.
 
 ## Out of scope
 
