@@ -845,3 +845,67 @@ describe('projects_context', () => {
     }
   })
 })
+
+describe('fleet digest section', () => {
+  const emptyFleet = {
+    object: 'fleet' as const,
+    machines: [],
+    protectedRules: [],
+    suspendedRoutes: [],
+    accounts: [],
+  }
+  const stubFleet = (g: Awaited<ReturnType<typeof connectedGateway>>) => {
+    const retrieve = vi
+      .spyOn(g.operator.delivery.fleet, 'retrieve')
+      .mockResolvedValue({ data: emptyFleet, error: null } as never)
+    vi.spyOn(g.operator.agentSessions, 'claims').mockResolvedValue({
+      data: { claims: [] },
+      error: null,
+    } as never)
+    const board = vi
+      .spyOn(g.operator.delivery.machines, 'executionBoard')
+      .mockResolvedValue({ data: { machines: [] }, error: null } as never)
+    return { retrieve, board }
+  }
+
+  it('returns a revision, then exactly one line while nothing changed, then a fresh digest for an unknown revision', async () => {
+    const g = await connectedGateway(orchestrator)
+    close = g.close
+    stubAll(g, 3)
+    const { retrieve } = stubFleet(g)
+    const first = await g.client.callTool({ name: 'projects_context', arguments: {} })
+    const firstText = textOf(first)
+    expect(firstText).toMatch(/## Fleet\nrevision \S+\nFleet: unavailable|## Fleet\nrevision \S+\n/)
+    const revision = (first.structuredContent as { fleet: { data: { revision: string } } })
+      .fleet.data.revision
+    // Quota and the digest share one fleet read.
+    expect(retrieve).toHaveBeenCalledTimes(1)
+
+    const again = await g.client.callTool({
+      name: 'projects_context',
+      arguments: { fleet: revision, include: ['guidance'] },
+    })
+    expect(textOf(again)).toContain(`## Fleet\nrevision ${revision}\nNo relevant changes`)
+
+    const stale = await g.client.callTool({
+      name: 'projects_context',
+      arguments: { fleet: 'not-a-revision', include: ['guidance'] },
+    })
+    const staleData = (stale.structuredContent as { fleet: { data: { changed: boolean } } }).fleet.data
+    expect(staleData.changed).toBe(true)
+    expect(textOf(stale)).not.toContain('No relevant changes')
+  })
+
+  it('is never given to a worker', async () => {
+    const w = await connectedGateway(worker)
+    close = w.close
+    stubAll(w, 3)
+    const { board } = stubFleet(w)
+    const result = await w.client.callTool({
+      name: 'projects_context',
+      arguments: { brief: 'brf_1', fleet: 'abc' },
+    })
+    expect(textOf(result)).not.toContain('## Fleet')
+    expect(board).not.toHaveBeenCalled()
+  })
+})

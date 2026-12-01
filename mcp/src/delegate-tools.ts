@@ -27,7 +27,7 @@ import { getRequestSession, isSessionEnded } from './agent-session-tools.js'
 import { nativeWorkSessionKey } from './work-session.js'
 import type { Config } from './config.js'
 import { toolError, toolSuccess, withToolErrorBoundary } from './format.js'
-import { fleetCheckIn } from './fleet.js'
+import { fleetCheckIn, readPlacement } from './fleet.js'
 
 const annotations = {
   readOnlyHint: false,
@@ -675,9 +675,16 @@ export function registerDelegateTools(
         client,
         config.organizationId
       )
+      const placement = await readPlacement(
+        client,
+        config.organizationId,
+        created.executionId,
+        startResult.queuedReason
+      )
       return toolSuccess(
         [
           currentStatus.summary ?? summary,
+          placement,
           currentStatus.latestTerminalReason,
           questionText,
           startResult.chose,
@@ -690,6 +697,7 @@ export function registerDelegateTools(
         {
           ...currentStatus,
           quota,
+          ...(placement ? { placement } : {}),
           ...(startResult.warnings?.length
             ? { warnings: startResult.warnings }
             : {}),

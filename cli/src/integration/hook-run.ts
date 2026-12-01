@@ -1,4 +1,8 @@
-import type { AgentSessionParentInput } from '@876/projects'
+import {
+  cursorOf,
+  fleetDigestFor,
+  type AgentSessionParentInput,
+} from '@876/projects'
 import {
   createConnectServiceCredential,
   readConnectAccessToken,
@@ -515,6 +519,53 @@ async function noticeContext(
   return trigger === 'stop'
     ? contextOutput(harness, 'identity', `${STOP_NOTICE_LEAD}\n${block}`)
     : contextOutput(harness, trigger === 'tool' ? 'tool' : 'prompt', block)
+}
+
+/** A root session (not a launched worker or sub-agent) is the one that plans and launches work. */
+export function isRootSession(
+  state: SessionState,
+  env: Record<string, string | undefined>
+): boolean {
+  return (
+    !state.parentNativeId &&
+    !env.PROJECTS_BRIEF_ID &&
+    !env.PROJECTS_DELEGATION_TOKEN &&
+    !isLaunchedEnv(env)
+  )
+}
+
+/** The fleet digest is re-read at most this often; between reads a prompt costs no network. */
+export const FLEET_CHECK_MS = 60_000
+
+/**
+ * Fleet digest text for a root (non-worker) session. At session start it is
+ * the full digest; afterwards only changes, and nothing at all while the
+ * revision has not moved. Fails open to ''.
+ */
+export async function fleetDigestText(
+  state: SessionState,
+  api: HookSessionApi | null,
+  trigger: 'start' | 'prompt',
+  save: (fleet: NonNullable<SessionState['fleet']>) => Promise<void>,
+  now = Date.now()
+): Promise<string> {
+  if (!api?.fleetDigest) return ''
+  const previous = state.fleet
+  if (trigger === 'prompt' && previous && now - previous.checkedAt < FLEET_CHECK_MS)
+    return ''
+  try {
+    const digest = await api.fleetDigest(state.sessionId ?? null)
+    if (!digest) return ''
+    const answer = fleetDigestFor(
+      digest,
+      trigger === 'start' ? null : previous
+    )
+    await save({ ...cursorOf(digest), checkedAt: now })
+    if (!answer.changed) return ''
+    return `Fleet (revision ${answer.revision}):\n${answer.text}`
+  } catch {
+    return ''
+  }
 }
 
 /** The notice-only tool hook: reads local state first and stays offline unless delegating. */
@@ -1116,12 +1167,20 @@ async function handle(
             }),
           undefined
         )
+      const nudge = state.sessionId
+        ? `${GUIDANCE_NUDGE} ${ACTIVE_LINE(state.sessionId, parentExecutionId, deps.env.PROJECTS_BRIEF_ID)}`
+        : GUIDANCE_NUDGE
+      const fleet = isRootSession(state, deps.env)
+        ? await fleetDigestText(state, api, 'start', (cursor) =>
+            commit((latest) => {
+              latest.fleet = cursor
+            })
+          )
+        : ''
       return contextOutput(
         harness,
         event.kind,
-        state.sessionId
-          ? `${GUIDANCE_NUDGE} ${ACTIVE_LINE(state.sessionId, parentExecutionId, deps.env.PROJECTS_BRIEF_ID)}`
-          : GUIDANCE_NUDGE
+        fleet ? `${nudge}\n${fleet}` : nudge
       )
     }
     case 'prompt': {
@@ -1169,9 +1228,22 @@ async function handle(
           },
           true
         )
-      return noticeContext(harness, 'prompt', state, deps, () =>
+      const notices = await noticeContext(harness, 'prompt', state, deps, () =>
         Promise.resolve(api)
       )
+      // Notices win the turn; the fleet digest waits, so its cursor stays put.
+      if (
+        notices ||
+        !(NOTICE_HARNESSES.prompt as readonly string[]).includes(harness) ||
+        !isRootSession(state, deps.env)
+      )
+        return notices
+      const fleet = await fleetDigestText(state, api, 'prompt', (cursor) =>
+        commit((latest) => {
+          latest.fleet = cursor
+        })
+      )
+      return fleet ? contextOutput(harness, 'prompt', fleet) : ''
     }
     case 'identity': {
       if (event.agentId) {

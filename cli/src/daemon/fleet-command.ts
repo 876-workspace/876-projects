@@ -1,6 +1,12 @@
 import { createInterface } from 'node:readline/promises'
 
-import type { CleanupReport, ExecutionBoard } from '@876/projects'
+import {
+  machinesSummary,
+  quotaCheckIn,
+  type CleanupReport,
+  type ExecutionBoard,
+  type FleetStatus,
+} from '@876/projects'
 import {
   createDaemonClient,
   daemonPaths,
@@ -9,11 +15,12 @@ import {
 } from '@876/projects/agent-daemon'
 
 import { resolveDaemonApi, type DaemonApi } from './api.js'
+import { resolveDelegationApi } from './delegations.js'
 import { machineConfig, machineId } from './machine.js'
 
 const USAGE = [
-  'Usage: eight76 fleet status',
-  '       eight76 fleet board [--json]',
+  'Usage: eight76 fleet status [--local] [--json]',
+  '       eight76 fleet board [--local] [--json]',
   '       eight76 fleet drain <machine> [--off]',
   '       eight76 fleet stop <machine> <pid>:<startTime> [--yes]',
   '       eight76 fleet cleanup [--run <runId>] [--on <machine> | --all]',
@@ -26,6 +33,25 @@ export type FleetDependencies = {
   confirm?: (question: string) => Promise<boolean>
   /** This machine's id and label, to decide between the local daemon and the server. */
   local?: () => Promise<{ id: string; label: string }>
+  /** Every machine and account the caller may see, from the server; null when unreachable. */
+  readFleet?: (homeDir: string) => Promise<FleetStatus | null>
+}
+
+async function readServerFleet(homeDir: string): Promise<FleetStatus | null> {
+  const api = await resolveDelegationApi(homeDir)
+  if (!api) return null
+  const result = await api.projects.delivery.fleet
+    .retrieve(api.organizationId, { signal: AbortSignal.timeout(5000) })
+    .catch(() => null)
+  return result?.data ?? null
+}
+
+/** Every machine and account the server shows the caller: machines, then each account's quota. */
+export function formatServerFleet(fleet: FleetStatus): string {
+  return [
+    machinesSummary(fleet),
+    quotaCheckIn(fleet.accounts ?? []).text,
+  ].join('\n')
 }
 
 async function askTerminal(question: string) {
@@ -118,9 +144,25 @@ export async function commandFleet(
   const [action, ...rest] = args
 
   if (action === 'status') {
-    if (rest.length > 0) {
+    if (rest.some((flag) => flag !== '--local' && flag !== '--json')) {
       out.log(USAGE)
       return 1
+    }
+    if (!rest.includes('--local')) {
+      const fleet = await (dependencies.readFleet ?? readServerFleet)(homeDir)
+      if (fleet) {
+        out.log(
+          rest.includes('--json')
+            ? JSON.stringify(
+                { fleet, quota: quotaCheckIn(fleet.accounts ?? []) },
+                null,
+                2
+              )
+            : formatServerFleet(fleet)
+        )
+        return 0
+      }
+      out.log('The server is unreachable; showing this machine only.')
     }
     const self = await local()
     try {
@@ -225,10 +267,19 @@ export async function commandFleet(
       out.log('The board is unavailable: no Projects credentials or the server is unreachable.')
       return 1
     }
+    const self = rest.includes('--local') ? await local() : null
+    const shown: ExecutionBoard = self
+      ? {
+          machines: board.machines.filter(
+            (machine) =>
+              machine.machineId === self.id || machine.label === self.label
+          ),
+        }
+      : board
     out.log(
       rest.includes('--json')
-        ? JSON.stringify(board, null, 2)
-        : formatExecutionBoard(board)
+        ? JSON.stringify(shown, null, 2)
+        : formatExecutionBoard(shown)
     )
     return 0
   }

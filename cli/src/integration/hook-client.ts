@@ -1,6 +1,8 @@
 import {
   createProjectsClient,
   createProjectsServiceCredential,
+  readFleetDigest,
+  type FleetDigest,
 } from '@876/projects'
 import type { AgentActivityInput } from '@876/projects/agent-activity'
 import type { ExecutionNotice } from '@876/projects/notices'
@@ -73,6 +75,8 @@ export interface HookSessionApi {
     ids: string[],
     timeoutMs: number
   ): Promise<string[]>
+  /** The fleet digest as this caller may see it; null when the server cannot be read. */
+  fleetDigest?(executionId: string | null): Promise<FleetDigest | null>
   /** Returns false when the session is already ended (or unknown). */
   isOpen(id: string): Promise<boolean>
   end(id: string, input: HookEndInput): Promise<void>
@@ -206,6 +210,9 @@ export function createHookClient(
           { signal: AbortSignal.timeout(timeoutMs) }
         )
       ).seen
+    },
+    async fleetDigest(executionId) {
+      return readFleetDigest(projects, org, { executionId })
     },
     async isOpen(id) {
       const result = await projects.agentSessions.retrieve(org, id, options())

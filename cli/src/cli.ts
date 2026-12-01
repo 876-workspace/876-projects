@@ -60,6 +60,7 @@ import {
 import { commandRun } from './daemon/run-command.js'
 import { claimContext, claimRefusalLine } from './claim-context.js'
 import { commandClaim, commandWaitIssue } from './claim-command.js'
+import { commandWaitFleet } from './fleet-wait.js'
 import { readHookStdin, runPathCheckHook } from './path-check-hook.js'
 import { daemonHeadroom, formatHeadroomLine } from './integration/headroom.js'
 import { commandRunFinalize } from './run-finalize.js'
@@ -462,7 +463,7 @@ function usage(out: CliOutput): number {
     '       eight76 heavy [--class check|test|build|deploy|migrate] [--key <key>] [--max-wait 20m] [--lock <scope>] [--on <machine>] [--commit <sha>] [--verify <name> [--kind <kind>] [--level <level>]] -- command…'
   )
   out.log('       eight76 heavy queue [--json]')
-  out.log('       eight76 wait <executionId> | --any | --issue <key> [--timeout <ms>] [--json]')
+  out.log('       eight76 wait <executionId> | --any | --issue <key> | --fleet [--on claim|execution|account|machine] [--timeout <ms>] [--json]')
   out.log(
     '       eight76 claim --fingerprint-from <command|test id|error text> --title <text> [--scope <glob>…] [--evidence <text>] [--project <key>] [--join] [--json]'
   )
@@ -1460,6 +1461,8 @@ export async function runCli(
     const args = [command, ...rest].filter((a): a is string => a !== undefined)
     if (group === 'wait' && args.includes('--issue'))
       return commandWaitIssue(env, out, args)
+    if (group === 'wait' && args.includes('--fleet'))
+      return commandWaitFleet(env, out, args)
     return group === 'wait'
       ? commandWait(env, out, args)
       : group === 'children'
