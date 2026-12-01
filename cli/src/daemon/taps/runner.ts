@@ -42,6 +42,10 @@ export interface TapSink {
   handleHook(harness: HookHarness, event: HookEvent): Promise<void>
   /** Called once a parsed stream line gives evidence of a successful model turn. */
   onModelTurnSucceeded?(observedAt: number): Promise<void>
+  /** Called when a parsed stream line gives evidence of live worker activity (tool/turn/model/session). */
+  onActivity?(atMs: number): void
+  /** Called when a parsed stream line reports that the harness hit its quota limit. */
+  onQuotaExhausted?(info: { at: number; resetsAt?: number }): Promise<void>
 }
 
 export interface TapRunnerOptions {
@@ -282,6 +286,44 @@ export class TapRunner {
         await this.options.sink.handleHook(this.options.harness, hook)
       } catch {
         // Hook delivery failures must never interrupt tap parsing.
+      }
+    }
+
+    if (this.options.sink.onActivity) {
+      const active = parsed.taps.some(
+        (tap) =>
+          tap.kind !== 'quota.exhausted' &&
+          tap.kind !== 'observer.warning' &&
+          tap.kind !== 'session.ended' &&
+          tap.kind !== 'turn.failed'
+      )
+      if (active) {
+        try {
+          this.options.sink.onActivity(toMs(this.now()))
+        } catch {
+          // Activity tracking must never interrupt tap parsing.
+        }
+      }
+    }
+
+    if (this.options.sink.onQuotaExhausted) {
+      const quotaEvent = parsed.taps.find(
+        (tap) => tap.kind === 'quota.exhausted'
+      )
+      if (quotaEvent) {
+        const resetsAt =
+          typeof quotaEvent.attrs.resetsAt === 'number' &&
+          Number.isFinite(quotaEvent.attrs.resetsAt)
+            ? toSeconds(quotaEvent.attrs.resetsAt)
+            : undefined
+        try {
+          await this.options.sink.onQuotaExhausted({
+            at: toSeconds(quotaEvent.at),
+            ...(resetsAt !== undefined ? { resetsAt } : {}),
+          })
+        } catch {
+          // Quota observation failures must never interrupt tap parsing.
+        }
       }
     }
 
