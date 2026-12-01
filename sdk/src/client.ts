@@ -138,6 +138,12 @@ function createBaseProjectsClient(runtime: Runtime) {
     plans: createPlansResource(runtime),
     planArtifacts: createPlanArtifactsResource(runtime),
     recordAttachments: createRecordAttachmentsResource(runtime),
+  }
+}
+
+/** Second half of the base client, split so each inferred type stays serializable in declarations. */
+function createBaseProjectsClientRest(runtime: Runtime) {
+  return {
     clientGrants: createClientGrantsResource(runtime),
     goals: createGoalsResource(runtime),
     taskLists: createTaskListsResource(runtime),
@@ -170,6 +176,7 @@ function createBaseProjectsClient(runtime: Runtime) {
 }
 
 export type ProjectsClient = ReturnType<typeof createBaseProjectsClient> &
+  ReturnType<typeof createBaseProjectsClientRest> &
   ReturnType<typeof createCustomerResources> & {
     deliveryLibrary: ReturnType<typeof createDeliveryLibraryResource>
   }
@@ -178,6 +185,7 @@ export function createProjectsClient(options: ClientOptions): ProjectsClient {
   const runtime = buildRuntime(options)
   return {
     ...createBaseProjectsClient(runtime),
+    ...createBaseProjectsClientRest(runtime),
     ...createCustomerResources(runtime),
     deliveryLibrary: createDeliveryLibraryResource(runtime),
   }
